@@ -383,7 +383,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (event.kind === "hit" && event.by === me && event.skill) {
           const heading = localCast?.skill === event.skill ? localCast.heading : (aimFrom?.heading ?? 0);
           const lunged = event.skill === "pierce" || isLungeStab(event.skill) || isRushSkill(event.skill);
-          const knock = skillKnock({ skill: event.skill, pull: event.pull, pushedFrom: event.pushedFrom, burn: event.burn, burst: event.burst }, lastShown.get(event.monster), aimFrom, heading, lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS);
+          const knock = skillKnock({ skill: event.skill, pull: event.pull, pushedFrom: event.pushedFrom, burn: event.burn, burst: event.burst, carried: event.carried }, lastShown.get(event.monster), aimFrom, heading, lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS);
           if (knock) land(event.monster, event.damage, knock.push, event.skill, knock.dragged);
           // Assassinate killed: the room has it ready again at once.
           if (event.again === true) readyAt = { ...readyAt, [event.skill]: 0 };
@@ -653,6 +653,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           const held = Math.round(now - localCharge);
           charge(null, null);
           if (held < chargeNeeds(skill) || ask.phase === "drop") {
+            // Tempest has spun from the moment it was held, so the room starts its cooldown however the hold ends.
+            if (spinsWhileHeld(skill)) readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
             put(ws0, { t: "skill", skill, phase: "cancel", ...timing(), at: Date.now() });
             continue;
           }

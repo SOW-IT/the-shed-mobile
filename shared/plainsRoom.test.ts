@@ -3275,6 +3275,18 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       expect(seen[0].rallyUntil).toBeGreaterThan(made.field().now);
       expect(named(to("eight"), "cast")).toEqual(["warcry"]);
     });
+
+    // Fable on #1023: a phone from before round 9 doesn't predict the lift's pace, so the room doesn't give it one.
+    test("a player whose phone is from before round 9 is lifted in damage, not pace; one on round 9 in both", async () => {
+      const made = await room9();
+      const field = made.field();
+      Object.assign(field.fighters.nine, { x: 2, z: 0 });
+      Object.assign(field.fighters.eight, { x: 0, z: 2 });
+      await made.room.message("a", JSON.stringify({ t: "skill", skill: "ironwall", phase: "cast" }));
+      made.step(4);
+      expect(field.fighters.nine.rally?.walk).toBeUndefined();
+      expect(field.fighters.eight.rally).toMatchObject({ more: rallyOf(1), walk: false });
+    });
   });
 
   describe("the seventh round: the Archer's layer 3", () => {

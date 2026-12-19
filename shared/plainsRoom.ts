@@ -507,6 +507,7 @@ export class PlainsRoom<Conn> {
     // Through inBounds too, so a kept spot is always on this map's ground (map-layouts.md, "Standing where there is no ground any more").
     const fighter = newFighter(userId, joined, again ? inBounds(again, this.map) : arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions, skills, job, jobSkills);
     if (again) Object.assign(fighter, { heading: again.heading, shoved: again.shoved });
+    if (upgradeSet < RALLY_SET) fighter.paceBefore9 = true;
     const readySaved = combatOf(joined.combat, now).readyAt ?? {};
     const readyAt = laterCooldowns(readySaved, ...queued.map((sent) => runningCooldowns(sent.combat?.readyAt, now)));
     fighter.readyAt = { ...readyAt };
@@ -1189,6 +1190,8 @@ const learnedFields = (learned: LearnedJobSkills, set: number): { jobSkills: Lea
  */
 /** The round that brought the `burn` flag on a hit (the Mage's layer 3, 18 Dec 2026): a phone before it plays a hit's knockback whatever. */
 const BURN_SET = jobSkillRow("pyroblast").set ?? 6;
+/** The round that brought Rallying Cry's lift (the Warrior's layer 3): a phone before it doesn't walk its player faster. */
+const RALLY_SET = jobSkillRow("rallyingcry").set ?? 9;
 
 const eventKnownBefore = (event: FieldEvent, set: number): FieldEvent => {
   // A burn's tick or a torn barb pushes nothing. A phone from before the `burn` flag predicts a knockback for any hit of

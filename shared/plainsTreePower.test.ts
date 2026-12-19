@@ -78,12 +78,20 @@ describe("the tree's power", () => {
     expect(at75).toEqual({ mage: [2.35, 2.09], archer: [2.62, 2.27], rogue: [2.77, 2.57], warrior: [2.41, 2.2] });
   });
 
-  test("PRs 2 to 6: at every level the table is the best build with the top rank's 10% and every class's layer 3 over the best of the tree before any, held to the plan's final curve", () => {
+  test("PRs 2 to 6: at every level the table is the best build with the top rank's 10% and every class's layer 3 over the best of the tree before any, held to the plan's final curve, and never below a lower level's", () => {
+    let highest = 1;
     for (let level = 1; level <= HIGHEST; level++) {
       const points = jobPoints(level);
       const power = points === 0 ? 1 : averageOver((job) => bestDps(job, points, JOB_SKILL_MAX) / bestDps(job, points, JOB_SKILL_MAX, WITHOUT_TOP_BONUS, false));
-      expect(treePower(level), `Lv. ${level}`).toBe(Math.min(Math.round(power * 100) / 100, Math.floor(finalCurve(level) * 100) / 100));
+      // The model dips where a class can first afford a layer 3 and not yet much else (Lv. 21 to 23 with the Warrior's):
+      // a monster never gets lighter as the levels rise (Fable on #1023).
+      highest = Math.max(highest, Math.min(Math.round(power * 100) / 100, Math.floor(finalCurve(level) * 100) / 100));
+      expect(treePower(level), `Lv. ${level}`).toBe(highest);
     }
+  });
+
+  test("monster HP never falls from one level to the next", () => {
+    for (let level = 2; level <= HIGHEST + 1; level++) expect(treePower(level), `Lv. ${level}`).toBeGreaterThanOrEqual(treePower(level - 1));
   });
 
   test("no level's monsters grow past the plan's curve for all ten PRs, at any level (Fable on #1003: Lv. 12 to 19 were over it)", () => {

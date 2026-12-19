@@ -42,6 +42,14 @@ describe("the clock a fighter is drawn at", () => {
     expect(artClock(warded, 7500)).toBe(artClock(fighter(), 7500));
   });
 
+  // CodeRabbit on #1023: a Warrior standing still after Juggernaut lost the glow on their greatsword once the cast ended.
+  test("with Juggernaut's sure swing or a Rallying Cry's lift, every frame is drawn until it ends", () => {
+    for (const lifted of [fighter({ sureUntil: 3000 }), fighter({ rallyUntil: 3000 })]) {
+      expect(artClock(lifted, 2500)).toBe(2500);
+      expect(artClock(lifted, 3000)).toBe(artClock(fighter(), 3000));
+    }
+  });
+
   test("walking, every frame is drawn", () => {
     expect(artClock(fighter({ walking: true }), 1016)).toBe(1016);
   });

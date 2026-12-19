@@ -3,7 +3,7 @@
 // which the plan doesn't give, and its six hits are decided without Daniel); the Warrior stays inside the 15% rule
 // (plainsTreePower.test.ts). Older phones: plainsRoom.test.ts ("the ninth round: the Warrior's layer 3").
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, askCast, HEAP_MS, newField, newFighter, STEP_MS, type Field, type FieldEvent, type Monster, type MonsterKind } from "./plains";
+import { addFighter, advance, askCast, CRYSTAL_SPIDER_KIND, HEAP_MS, litCrystals, MONSTERS, newField, newFighter, PLAINS, STEP_MS, type Field, type FieldEvent, type Monster, type MonsterKind } from "./plains";
 import {
   carryOf,
   castAs,
@@ -122,6 +122,22 @@ describe("Stagger Blow", () => {
     }
   });
 
+  // CodeRabbit on #1023: its lights-out runs on a timer of its own, which the hush didn't hold.
+  test("a Crystal Spider staggered just before its lights-out doesn't screech until the hush is over", () => {
+    const field = newField("caverns4", T0, 3);
+    monsters(field, []);
+    const at = PLAINS.caverns4.boss?.at ?? { x: 0, z: 0 };
+    warrior(taking("staggerblow"), "me", { x: at.x - 5, z: at.z }, field);
+    const spider: Monster = { ...monsters(field, [at], CRYSTAL_SPIDER_KIND, { chasing: "me", nextMoveAt: Infinity, nextStompAt: Infinity })[0], hp: MONSTERS[CRYSTAL_SPIDER_KIND].hp };
+    field.monsters = [spider];
+    spider.hushedUntil = field.now + 1000;
+    spider.nextLightsOutAt = field.now;
+    run(field, 600);
+    expect(spider.move?.kind).not.toBe("screech");
+    run(field, 800);
+    expect(spider.move?.kind).toBe("screech");
+  });
+
   test("a boss is staggered too, for half as long", () => {
     const field = warrior(taking("staggerblow", JOB_SKILL_MAX));
     const [boss] = monsters(field, [{ x: 0, z: 2 }], "giant-snail", { nextStompAt: 0 });
@@ -151,6 +167,45 @@ describe("Tempest", () => {
     expect(me.readyAt.tempest ?? 0).toBeGreaterThanOrEqual(letGo + jobCooldownOf("tempest", 1));
     expect(me.readyAt.tempest ?? 0).toBeLessThanOrEqual(letGo + STEP_MS + jobCooldownOf("tempest", 1));
     expect(me.charging).toBeNull();
+  });
+
+  // Fable and CodeRabbit on #1023: a tap the phone cancels (under 400 ms), or a release the room refuses, ended the hold
+  // with no cooldown, so each tap was a free hit all round.
+  test("a hold that has hit starts its cooldown however it ends: tapped and cancelled, let go too soon, or cancelled after a full spin", () => {
+    for (const end of ["cancel", "early release", "cancel at 2 s"] as const) {
+      const field = warrior(taking("tempest"));
+      const [near] = monsters(field, [{ x: 0, z: 2 }]);
+      const heldMs = end === "cancel at 2 s" ? 2000 : 100;
+      askCast(field, "me", "cleave", "charge", null);
+      const events = run(field, heldMs);
+      if (end === "early release") askCast(field, "me", "cleave", "release", null, false, heldMs);
+      else askCast(field, "me", "cleave", "cancel", null);
+      events.push(...run(field, STEP_MS));
+      const me = field.fighters.me;
+      expect(me.charging, end).toBeNull();
+      expect(me.readyAt.tempest ?? 0, end).toBeGreaterThan(field.now + jobCooldownOf("tempest", 1) - 500);
+      // Tapping on: the room refuses the next hold until the cooldown is over.
+      for (let tap = 0; tap < 5; tap++) {
+        askCast(field, "me", "cleave", "charge", null);
+        events.push(...run(field, 100));
+        askCast(field, "me", "cleave", "cancel", null);
+        events.push(...run(field, STEP_MS));
+      }
+      expect(ofKind(events, "hit").filter((hit) => hit.monster === near.id && hit.skill === "tempest").length, end).toBe(end === "cancel at 2 s" ? tempestOf(1).hits : 1);
+    }
+  });
+
+  test("each spin lights the crystals in its ring, as Whirlwind's does (CodeRabbit on #1023)", () => {
+    const crystal = PLAINS.caverns1.cave?.crystals[0];
+    if (!crystal) throw new Error("the Caverns 1 has crystals");
+    const field = newField("caverns1", T0, 3);
+    monsters(field, []);
+    // Beside it, facing away: a swing wouldn't reach it, a spin's ring does.
+    warrior(taking("tempest"), "me", { x: crystal.x - 2.5, z: crystal.z }, field);
+    expect(litCrystals(field)).toBeNull();
+    askCast(field, "me", "cleave", "charge", null);
+    run(field, 200);
+    expect(Object.keys(litCrystals(field) ?? {})).toContain(crystal.id);
   });
 
   test("let go after 1 s: three hits, then none", () => {
@@ -291,6 +346,48 @@ describe("Battering Ram", () => {
     expect(near.map((m) => m.id)).toEqual(six.slice(0, 4).map((m) => m.id));
   });
 
+  // Fable and CodeRabbit on #1023: it dragged a pinned monster out of an Archer's rain, and a golem winding up its stomp.
+  test("a monster a hit can't move isn't carried: one pinned, one winding up a stomp", () => {
+    for (const [kind, patch] of [["slime", { pinnedUntil: Infinity }], ["stone-golem", { stompAt: T0 }]] as const) {
+      const field = warrior(taking("batteringram"));
+      const [held] = monsters(field, [{ x: 0, z: 1.2 }], kind, patch);
+      const at = { x: held.x, z: held.z };
+      press(field, "rush");
+      const events = [...run(field, STEP_MS), ...run(field, 700)];
+      expect(held.hp, kind).toBeLessThan(50_000);
+      expect(distance(held, at), `${kind} stays`).toBeLessThan(0.3);
+      expect(ofKind(events, "hit").find((hit) => hit.monster === held.id)?.carried, kind).toBeUndefined();
+    }
+  });
+
+  test("one pinned, or pushed by another hit, on the way is let go for good", () => {
+    const field = warrior(taking("batteringram"));
+    const [pinnedLater, pushedLater, kept] = monsters(field, [{ x: 0, z: 1 }, { x: 0.3, z: 1.6 }, { x: -0.3, z: 2.2 }]);
+    press(field, "rush");
+    run(field, STEP_MS);
+    run(field, 100);
+    pinnedLater.pinnedUntil = Infinity;
+    pushedLater.push = { x: 1, z: 0, speed: 8, left: 2, wait: 0 };
+    const [pinnedAt, pushedAt] = [{ x: pinnedLater.x, z: pinnedLater.z }, { x: pushedLater.x, z: pushedLater.z }];
+    run(field, 700);
+    const me = field.fighters.me;
+    expect(distance(pinnedLater, pinnedAt), "the pinned one stays where it was pinned").toBeLessThan(0.05);
+    expect(distance(pushedLater, me), "the pushed one goes its own way").toBeGreaterThan(1.6);
+    expect(distance(pushedLater, pushedAt)).toBeGreaterThan(0.5);
+    expect(distance(kept, me), "the rest are still carried").toBeLessThan(1.6);
+  });
+
+  test("a carried monster's hit says so, so the phone plays no knock for it; one knocked aside says where from", () => {
+    const field = warrior(taking("batteringram"));
+    const six = monsters(field, [0.9, 1.6, 2.3, 3.0, 3.7].map((z) => ({ x: 0, z })));
+    press(field, "rush");
+    const hits = ofKind([...run(field, STEP_MS), ...run(field, 700)], "hit");
+    const on = (m: Monster) => hits.find((hit) => hit.monster === m.id);
+    for (const m of six.slice(0, 4)) expect(on(m)?.carried, `${m.id}`).toBe(true);
+    expect(on(six[4])?.carried).toBeUndefined();
+    expect(on(six[4])?.pushedFrom).toBeDefined();
+  });
+
   test("a boss is hit, not carried; the heap stays still a moment after landing", () => {
     const field = warrior(taking("batteringram"));
     const [boss] = monsters(field, [{ x: 0, z: 1.5 }], "giant-snail");
@@ -350,6 +447,40 @@ describe("Rallying Cry", () => {
     const farFrom = { x: far.x, z: far.z };
     run(field, 500);
     expect(distance(ally, from) / distance(far, farFrom)).toBeCloseTo(1 + more, 2);
+  });
+
+  // Fable and CodeRabbit on #1023: a Rogue's primed stab is rolled apart from `weaponHit`, and missed the lift.
+  test("a rallied Rogue's primed stab does its share more as well", () => {
+    const stab = (rallied: boolean) => {
+      const field = newField("plains1", T0, 11);
+      addFighter(field, newFighter("me", { level: 30, exp: 0 }, { x: 0, z: 0 }, T0, undefined, {}, [], "rogue", []));
+      const [slime] = monsters(field, [{ x: 0, z: 1 }]);
+      const me = field.fighters.me;
+      me.primed = { until: Infinity, bonus: 0.5 };
+      if (rallied) me.rally = { until: Infinity, more: 0.2, by: "other" };
+      me.input.attack = true;
+      return ofKind(run(field, 800), "hit").find((hit) => hit.monster === slime.id);
+    };
+    const [plain, rallied] = [stab(false), stab(true)];
+    expect(plain?.crit).toBe(true);
+    expect((rallied?.damage ?? 0) / (plain?.damage ?? 1)).toBeCloseTo(1.2, 1);
+  });
+
+  // Fable on #1023: a phone from before round 9 doesn't walk its player faster, and was out of step for the whole cry.
+  test("a player on a phone from before round 9 gets the damage, not the pace", () => {
+    const field = warrior(taking("rallyingcry"));
+    warrior([], "old", { x: 2, z: 0 }, field);
+    warrior([], "far", { x: 8, z: 0 }, field);
+    const { old, far } = field.fighters;
+    old.paceBefore9 = true;
+    press(field, "ironwall");
+    run(field, STEP_MS);
+    expect(old.rally).toMatchObject({ more: rallyOf(1), walk: false });
+    const [oldFrom, farFrom] = [{ x: old.x, z: old.z }, { x: far.x, z: far.z }];
+    old.input.stick = { x: 0, z: -1 };
+    far.input.stick = { x: 0, z: -1 };
+    run(field, 500);
+    expect(distance(old, oldFrom) / distance(far, farFrom)).toBeCloseTo(1, 2);
   });
 
   test("a rallied swing does its share more than the same swing without", () => {

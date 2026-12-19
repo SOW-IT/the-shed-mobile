@@ -517,11 +517,12 @@ export const monsterExp = (level: number) =>
  * Lv. 75): 1.23 from Lv. 52. PR 6 adds the Warrior's (about 14% for the Warrior at Lv. 75): 1.26 from Lv. 51.
  * It never goes over the plan's curve for all ten PRs ("no PR leaves monsters ahead of the skills"): from Lv. 12 to 17
  * the top rank's 10% would, so there it is that curve, rounded down (1.05 at Lv. 16, the lobster's 1,141).
+ * Nor does it ever fall from one level to the next: where the model dips (Lv. 21 to 23) it holds the level below's.
  * `shared/plainsTreePower.test.ts` works it out again from the skill table and the plan, and fails when either changes.
  */
 const TREE_POWER_FROM = 10;
 const TREE_POWER: readonly number[] = [
-  1, 1, 1.01, 1.02, 1.03, 1.04, 1.05, 1.07, 1.1, 1.11, 1.11, 1.1, 1.1, 1.1, 1.11,
+  1, 1, 1.01, 1.02, 1.03, 1.04, 1.05, 1.07, 1.1, 1.11, 1.11, 1.11, 1.11, 1.11, 1.11,
   1.12, 1.12, 1.12, 1.13, 1.15, 1.16, 1.16, 1.17, 1.18, 1.19, 1.19, 1.2, 1.2, 1.21, 1.21,
   1.22, 1.22, 1.22, 1.22, 1.22, 1.23, 1.23, 1.24, 1.24, 1.25, 1.25, 1.26, 1.26,
 ];
@@ -2601,7 +2602,9 @@ export type Fighter = {
   /** A guard (Iron Wall and what grows from it). Thornwall's `thorns`: what each monster that hurts them takes back, in weapon hits. */
   wall: { until: number; cut: number; steady?: boolean; thorns?: number } | null;
   /** Rallying Cry from another player: until when they hit `more` harder and walk `more` quicker. */
-  rally?: { until: number; more: number; by: string } | null;
+  rally?: { until: number; more: number; by: string; /** False for a phone from before round 9: it gets the damage, not the pace, which it couldn't predict. */ walk?: false } | null;
+  /** Their phone is from before Rallying Cry (round 9): a lift doesn't hurry them, as the phone wouldn't walk them faster. */
+  paceBefore9?: true;
   /** Guardian Light's shield: the HP it still soaks up, until it runs out or its time is up. */
   shield?: { until: number; left: number } | null;
   volley: Volley | null;
@@ -2647,8 +2650,8 @@ export const ultimateHaste = (f: { ultimate?: Pick<UltimateOn, "skill" | "until"
 export const ultimatePace = (f: { ultimate?: Pick<UltimateOn, "skill" | "until"> | null }, now: number) => (ultimateNow(f, "rage", now) ? RAGE.walk : ultimateNow(f, "arcanebeam", now) ? BEAM.walk : 1);
 export const CHILLED_PACE = 0.55;
 /** How fast someone walks for the moment: an Ultimate's pace, and the Great Yeti's ice breath on them. */
-export const walkPace = (f: { ultimate?: Pick<UltimateOn, "skill" | "until"> | null; chilledUntil?: number; rally?: Pick<Rally, "until" | "more"> | null }, now: number) =>
-  ultimatePace(f, now) * (f.chilledUntil !== undefined && now < f.chilledUntil ? CHILLED_PACE : 1) * rallied(f.rally, now);
+export const walkPace = (f: { ultimate?: Pick<UltimateOn, "skill" | "until"> | null; chilledUntil?: number; rally?: Pick<Rally, "until" | "more" | "walk"> | null }, now: number) =>
+  ultimatePace(f, now) * (f.chilledUntil !== undefined && now < f.chilledUntil ? CHILLED_PACE : 1) * (f.rally?.walk === false ? 1 : rallied(f.rally, now));
 type Rally = NonNullable<Fighter["rally"]>;
 /** Rallying Cry's lift, on someone it covers: 1 and its share more while it lasts, else 1. */
 export const rallied = (rally: Pick<Rally, "until" | "more"> | null | undefined, now: number) => (rally && now < rally.until ? 1 + rally.more : 1);
@@ -2768,7 +2771,7 @@ export const shellTakes = (m: Pick<Monster, "kind" | "x" | "z" | "heading" | "mo
 export const outOfReach = (m: Pick<Monster, "aloftSince">, at: number) => m.aloftSince !== undefined && m.aloftSince !== null && at >= m.aloftSince;
 
 export type FieldEvent =
-  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** Its shell took SHELL_TAKES of it (the crystal crab, the boulder bug curled up): drawn grey, with a small shield. */ shell?: true; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot; /** A burn's tick (Pyroblast, Hallowed Ground): it neither stuns nor pushes its monster, so the phone plays no knockback for it. */ burn?: true; /** Barbed Volley's barb torn out (`tearBarb`): a red tear. */ torn?: true; /** Stagger Blow broke the move this monster was making, and it can't start another for a while: its wind-up ring shatters. */ staggered?: true; /** Assassinate killed: it is ready again at once. */ again?: true; /** The sure crit of a skill that has one (Deadeye's third arrow): the phone draws its arrow gold, and a lucky crit plain. */ sure?: true }
+  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** Its shell took SHELL_TAKES of it (the crystal crab, the boulder bug curled up): drawn grey, with a small shield. */ shell?: true; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot; /** A burn's tick (Pyroblast, Hallowed Ground): it neither stuns nor pushes its monster, so the phone plays no knockback for it. */ burn?: true; /** Barbed Volley's barb torn out (`tearBarb`): a red tear. */ torn?: true; /** Stagger Blow broke the move this monster was making, and it can't start another for a while: its wind-up ring shatters. */ staggered?: true; /** Battering Ram carries this monster: the room moves it, so the phone plays no knockback for it. */ carried?: true; /** Assassinate killed: it is ready again at once. */ again?: true; /** The sure crit of a skill that has one (Deadeye's third arrow): the phone draws its arrow gold, and a lucky crit plain. */ sure?: true }
   | { kind: "cast"; fighter: string; skill: CastSkill; at: number; x: number; z: number; heading: number; to?: Spot; target?: number | null; size?: number; lasts?: number; spot?: Spot }
   | { kind: "fizzle"; fighter: string; skill: CastSkill }
   | { kind: "heal"; fighter: string; by: string; healed: number; /** A healing spot's tick (The Outpost's bonfire), not a skill's. */ rest?: true; /** Lifeward's ward kept them from falling: `healed` counts the 1 HP they were left on. */ saved?: true }
@@ -3567,8 +3570,7 @@ export const setJob = (field: Field, id: string, job: Job | undefined, jobSkills
   // A charge the new class doesn't grant could never be released: drop it (the phone cancels its own, usePlainsRoom).
   const held = chargedSkill(f);
   if (held !== null && castLevelOf(f, held) < 1) {
-    f.charging = null;
-    f.charged = null;
+    letGo(f, field.now);
   }
   const cap = maxHp(f.level, f.job);
   if (!f.dead && f.hp > cap) f.hp = cap;
@@ -4157,7 +4159,8 @@ const lifesteal = (f: Fighter, dealt: number, events: FieldEvent[]) => {
  */
 const primedStab = (f: Fighter, monster: Monster, share: number, now: number) => {
   if (!f.job || !f.primed || now >= f.primed.until) return null;
-  const base = weaponRoll(f, monster, "sword", share);
+  // Rallying Cry lifts a primed stab as any other hit (Fable and CodeRabbit on #1023).
+  const base = weaponRoll(f, monster, "sword", share) * rallied(f.rally, now);
   return { damage: Math.max(1, Math.round(base * (critMultiplierOf(f.job) + f.primed.bonus))), crit: true };
 };
 
@@ -4602,8 +4605,7 @@ const beginCast = (field: Field, f: Fighter, ask: CastAsk & { skill: SkillId }, 
     events.push({ kind: "cast", fighter: f.id, skill: "dash", at, ...from, heading, to: pushEnd(from, f.push, field.map) });
     return;
   }
-  f.charging = null;
-  f.charged = null;
+  letGo(f, field.now);
   const seen = seenBy(field, f);
   const charged = pierceCharge(level, held);
   const { target, distance } = pierceTarget(at, from, heading, seen, charged.reach);
@@ -4692,8 +4694,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   const motion = landBehindNow(field, skill, from, jobMotion(skill, level, { ...from, lockedOn: f.lockedOn }, aimHeading(ask.aim, isDodgeSkill(skill) ? f.heading + Math.PI / 2 : f.heading), at, seen));
   if (NEEDS_TARGET.includes(skill) && !motion.target) return false;
   const heading = motion.heading;
-  f.charging = null;
-  f.charged = null;
+  letGo(f, field.now);
   f.heading = heading;
   f.facingHold = castHoldsFacing(skill) ? heading : null;
   f.swingAt = null;
@@ -5120,11 +5121,14 @@ const trampleThrough = (field: Field, f: Fighter, events: FieldEvent[]) => {
     const { damage, crit } = weaponHit(f, hit.real, `${run.skill}:0`, dealt, field.now);
     run.hit.push(hit.real.id);
     struck.push(hit.real);
-    // Carried along to where the Warrior stops, up to the most it can: never a boss, the Runaway Engine or a monster
-    // mid-move (a hit doesn't push those either).
-    if (run.carried && carry && run.carried.length < carry.most && !isBossKind(hit.real.kind) && !MONSTERS[hit.real.kind].engine && !moving(hit.real)) {
+    // Carried along to where the Warrior stops, up to the most it can, if a hit could move it at all (`carriable`).
+    if (run.carried && carry && run.carried.length < carry.most && carriable(field, hit.real, field.now - f.rewind)) {
       run.carried.push(hit.real.id);
       strike(field, f, hit.real, damage, knockFor(f, hit, run.heading, 0, 0), events, run.skill, crit);
+      hit.real.push = null;
+      // The room moves it, not a knock: the phone plays none (Fable on #1023).
+      const landed = events.findLast((event) => event.kind === "hit" && event.monster === hit.real.id);
+      if (landed?.kind === "hit") landed.carried = true;
       continue;
     }
     // Thrown aside, off the way, never on ahead where the Warrior stops: one in the middle of it goes to a side by its id.
@@ -5141,6 +5145,13 @@ const trampleThrough = (field: Field, f: Fighter, events: FieldEvent[]) => {
 };
 
 /**
+ * Whether Battering Ram can carry a monster: only one a hit could push (`strike`). Never a boss, the Runaway Engine, a
+ * pinned monster (Pinning or Nailing Shot), one mid-move or winding up a stomp, or one up in the air (Fable on #1023).
+ */
+const carriable = (field: Field, m: Monster, seenAt: number) =>
+  !isBossKind(m.kind) && !MONSTERS[m.kind].engine && MONSTERS[m.kind].steady !== true && !moving(m) && (m.stompAt ?? null) === null && !pinned(m, field.now) && !aloftSinceThen(field, m, seenAt);
+
+/**
  * Battering Ram's carried monsters, each tick of its run: held just ahead of where the Warrior has reached, stunned, and
  * at its end left there in a heap, still a moment (`HEAP_MS`). One killed on the way, or pushed off by a later hit, is
  * let go.
@@ -5148,9 +5159,15 @@ const trampleThrough = (field: Field, f: Fighter, events: FieldEvent[]) => {
 const carryAlong = (field: Field, run: Trample, reached: Spot, end: boolean) => {
   const ends = run.at + run.moveMs;
   let nth = 0;
-  for (const id of run.carried ?? []) {
+  // Let go for good: one killed, pinned since, winding up a stomp or moving, or pushed by another hit (the carry clears
+  // its push each tick, so a push now is someone else's) (CodeRabbit on #1023).
+  run.carried = (run.carried ?? []).filter((id) => {
     const m = field.monsters.find((monster) => monster.id === id);
-    if (!m || moving(m)) continue;
+    return m !== undefined && m.push === null && carriable(field, m, field.now);
+  });
+  for (const id of run.carried) {
+    const m = field.monsters.find((monster) => monster.id === id);
+    if (!m) continue;
     const spot = carrySpot(field, reached, run.heading, nth++);
     m.x = spot.x;
     m.z = spot.z;
@@ -5201,7 +5218,9 @@ const rallyAround = (field: Field, f: Fighter, at: Spot, radius: number, rally: 
   for (const other of Object.values(field.fighters)) {
     if (other === f || other.dead || other.away || Math.hypot(other.x - at.x, other.z - at.z) > radius) continue;
     if (other.rally && field.now < other.rally.until && other.rally.more > rally.more) continue;
-    other.rally = { ...rally };
+    // A phone from before round 9 doesn't walk its player faster, so the room doesn't either: it would be out of step
+    // for the whole cry, corrected state by state (Fable on #1023). It still gets the damage.
+    other.rally = other.paceBefore9 ? { ...rally, walk: false } : { ...rally };
   }
 };
 
@@ -5464,6 +5483,21 @@ const burnOn = (field: Field, f: Fighter, events: FieldEvent[]) => {
  * Tempest, held: a hit on every monster all round the Warrior as the hold starts, and every `everyMs` on, wherever they
  * have walked to, up to its most hits. Letting go ends it (the release starts its cooldown).
  */
+/**
+ * Ends what `f` holds. Tempest's hits land while it is held, so a hold that has landed one starts its cooldown however
+ * it ends: let go too soon (the phone's cancel, a release the room refuses), another skill or an ultimate cast over it,
+ * a class change, a death (Fable on #1023: taps were a free hit all round each). A full release sets the same in
+ * `beginJobCast`.
+ */
+const letGo = (f: Fighter, now: number) => {
+  if (f.charged === "tempest" && (f.spun ?? 0) > 0) {
+    const level = castLevelOf(f, "tempest");
+    if (level > 0) f.readyAt.tempest = Math.max(f.readyAt.tempest ?? 0, now + jobCooldownOf("tempest", level));
+  }
+  f.charging = null;
+  f.charged = null;
+};
+
 const tempestSpin = (field: Field, f: Fighter, events: FieldEvent[]) => {
   if (f.charging === null || f.charged !== "tempest") return;
   const level = castLevelOf(f, "tempest");
@@ -5476,6 +5510,9 @@ const tempestSpin = (field: Field, f: Fighter, events: FieldEvent[]) => {
     const nth = f.spun ?? 0;
     f.spun = nth + 1;
     const middle = { x: f.x, z: f.z };
+    // Each spin lights the crystals in its ring, as Whirlwind's does (CodeRabbit on #1023).
+    const crystals = PLAINS[field.map].cave?.crystals.map((crystal, id) => ({ id, x: crystal.x, z: crystal.z, bornAt: -Infinity, crystal }));
+    if (crystals) for (const { crystal } of ringTargets(field.now, middle, crystals, spin.radius + TREE_TRUNK)) lightCrystal(field, crystal);
     const struck: Monster[] = [];
     for (const hit of ringTargets(field.now, middle, seen, spin.radius)) {
       if (!field.monsters.includes(hit.real)) continue;
@@ -5515,8 +5552,7 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
     if (ask.phase === "cancel") {
       if (!isChargeSkill(ask.skill)) continue;
       if (chargedSkill(f) === null || chargedSkill(f) === ask.skill) {
-        f.charging = null;
-        f.charged = null;
+        letGo(f, field.now);
       }
       const cancelled = ask.skill;
       waiting = waiting.filter((held) => held.skill !== cancelled);
@@ -5530,8 +5566,7 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
     }
     if (level < 1 || busy || !castOk(f, ask, field.now)) {
       if (ask.phase === "release" && (chargedSkill(f) === ask.skill || level < 1)) {
-        f.charging = null;
-        f.charged = null;
+        letGo(f, field.now);
       }
       events.push({ kind: "fizzle", fighter: f.id, skill: ask.skill });
       continue;
@@ -5584,8 +5619,7 @@ const beginUltimate = (field: Field, f: Fighter, ask: CastAsk, skill: UltimateId
   const from = { x: f.x, z: f.z };
   const steered = skill === "galearrow" ? aimHeading(ask.spot ?? ask.aim, f.heading) : f.heading;
   const heading = skill === "arcanebeam" ? (headingToLock(lockedTarget(field, f), f) ?? aimHeading(ask.aim, f.heading)) : steered;
-  f.charging = null;
-  f.charged = null;
+  letGo(f, field.now);
   f.heading = heading;
   f.facingHold = castHoldsFacing(skill) ? heading : null;
   f.swingAt = null;
@@ -5785,8 +5819,7 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
   f.pressedAt = null;
   f.drinking = null;
   f.cast = null;
-  f.charging = null;
-  f.charged = null;
+  letGo(f, field.now);
   f.safe = null;
   f.wall = null;
   f.shield = null;
@@ -6958,7 +6991,8 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     // About every 25 s of a fight the Crystal Spider screeches and puts the lights out.
     if (spec.lightsOut) {
       m.nextLightsOutAt ??= field.now + spec.lightsOut.everyMs;
-      if (field.now >= m.nextLightsOutAt) {
+      // A Stagger Blow's hush holds it too: the screech waits, due, until the hush ends (CodeRabbit on #1023).
+      if (field.now >= m.nextLightsOutAt && field.now >= (m.hushedUntil ?? 0)) {
         m.nextLightsOutAt = field.now + spec.lightsOut.everyMs;
         m.moving = false;
         m.move = { kind: "screech", at: field.now, from: { x: m.x, z: m.z }, to: { x: m.x, z: m.z } };
