@@ -5,9 +5,10 @@
 // arrow for a pass, the summary with the words and the scores, the next
 // player's round, the leave question (Stay, then Leave back to the setup
 // with the scores kept), the word library (a deck's words, a search, a deck
-// of your own made and played), and Guess! in the offline games. On a phone held
+// of your own made and played), a shared deck added and kept off the setup's
+// grid until its list is opened, and Guess! in the offline games. On a phone held
 // upright the round is drawn sideways.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
@@ -17,6 +18,8 @@ const arg = (name) => {
   return index === -1 ? undefined : process.argv[index + 1];
 };
 const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const OUT = arg("out") ?? "check-guess";
 const TIMEOUT_MS = 60_000;
 const QUESTION = "Leave this game?";
@@ -167,12 +170,16 @@ await run("library", { viewport: { width: 430, height: 900 } }, async (page) => 
   await page.screenshot({ path: `${OUT}/guess-setup-decks.png`, fullPage: true });
   await id(page, "guess-library").click();
   await expect(page, "See the words opens the library", shows(id(page, "guess-library-screen")));
-  // Shared decks show signed out too, in their own list, closed until opened; the check's backend has none yet.
-  await expect(page, "signed out, the library has a Shared decks list", shows(id(page, "guess-library-shared-toggle")));
-  await expect(page, "the Shared decks list starts closed", Promise.resolve((await page.getByText("Nobody has shared a deck yet.").count()) === 0));
+  // Shared decks show signed out too, in their own list, closed until opened. The count shows once the list
+  // has loaded: wait for it, so "closed" isn't just "not loaded yet".
+  const libraryToggle = id(page, "guess-library-shared-toggle");
+  await expect(page, "signed out, the library has a Shared decks list", shows(libraryToggle.getByText(/^Shared decks \(\d+\)$/)));
+  await expect(page, "the Shared decks list starts closed", libraryToggle.getAttribute("aria-expanded").then((open) => open === "false"));
+  await expect(page, "closed, it lists none", Promise.resolve((await page.getByText(/^(Nobody has shared a deck yet\.|Made by .+)$/).count()) === 0));
   await page.screenshot({ path: `${OUT}/guess-library.png`, fullPage: true });
   await id(page, "guess-library-shared-toggle").click();
-  await expect(page, "opened, it says nobody has shared a deck", shows(page.getByText("Nobody has shared a deck yet.")));
+  // The check's backend has none on a first run; the shared-deck run below adds one for any repeat.
+  await expect(page, "opened, it lists the shared decks, or says there are none", shows(page.getByText(/^(Nobody has shared a deck yet\.|Made by .+)$/).first()));
   await page.screenshot({ path: `${OUT}/guess-library-shared-open.png`, fullPage: true });
 
   await id(page, "guess-library-deck-sports").click();
@@ -246,6 +253,64 @@ await run("landscape", { viewport: { width: 844, height: 390 }, isMobile: true, 
   await page.goto(`${BASE}/games/guess?preview=got`);
   await id(page, "guess-flash-got").waitFor();
   await page.screenshot({ path: `${OUT}/guess-phone-got.png` });
+});
+
+await run("shared-deck", { viewport: { width: 430, height: 900 } }, async (page) => {
+  // A Leader makes a deck public; signed out, someone adds it from the library. On the setup it isn't in the
+  // deck grid: it's behind the closed Shared decks row until that's opened (Daniel, 19 Dec 2026).
+  const name = `Youth camp ${Date.now() % 100000}`;
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.leader)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await page.goto(`${BASE}/games/guess-words`);
+  await id(page, "guess-library-new").click();
+  await page.waitForURL(/\/games\/guess-words\/my-/);
+  await id(page, "guess-deck-name").fill(name);
+  await id(page, "guess-deck-name").press("Enter");
+  await id(page, "guess-deck-add-input").fill("Abseiling, Raft building, Night hike, Bonfire, Glow sticks, Talent quest, Water fight, Camp chef, Bunk beds, Mud run");
+  await id(page, "guess-deck-add").click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="guess-deck-word"]').length === 10);
+  await id(page, "guess-deck-publish").click();
+  await expect(page, "the Leader's deck is public", shows(id(page, "guess-deck-unpublish")));
+
+  const other = await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 } });
+  try {
+    const guest = await other.newPage();
+    guest.setDefaultTimeout(TIMEOUT_MS);
+    guest.on("pageerror", (error) => pageErrors.push(`shared-deck (signed out): ${failureLine(error)}`));
+    await guest.goto(`${BASE}/games/guess-words`);
+    await id(guest, "guess-library-shared-toggle").click();
+    const row = guest.getByRole("button", { name: new RegExp(`^${name}\\. Made by `) });
+    await expect(guest, "the shared deck is listed with who made it", shows(row));
+    await row.click();
+    await id(guest, "guess-deck-toggle-added").click();
+    await expect(guest, "it's added", shows(guest.getByRole("button", { name: "Remove from my decks" })));
+
+    await guest.goto(`${BASE}/games/guess`);
+    await id(guest, "guess-setup").waitFor();
+    const toggle = id(guest, "guess-shared-toggle");
+    await expect(guest, "the setup has a Shared decks row", shows(toggle.getByText("Shared decks (1)")));
+    await expect(guest, "the row starts closed", toggle.getAttribute("aria-expanded").then((open) => open === "false"));
+    const tile = guest.getByRole("radio", { name: new RegExp(`^${name}\\. Made by `) });
+    await expect(guest, "closed, the shared deck isn't on the setup", Promise.resolve((await tile.count()) === 0));
+    await toggle.scrollIntoViewIfNeeded();
+    await guest.screenshot({ path: `${OUT}/guess-setup-shared-closed.png` });
+    await toggle.click();
+    await expect(guest, "opened, the shared deck is in its own list", shows(id(guest, "guess-shared-decks").getByRole("radio", { name: new RegExp(`^${name}\\. Made by `) })));
+    await expect(guest, "opened, it's still not in the deck grid", Promise.resolve((await id(guest, "guess-decks").getByRole("radio", { name: new RegExp(`^${name}\\.`) }).count()) === 0));
+    await tile.click();
+    await expect(guest, "picked", shows(guest.getByRole("radio", { name: new RegExp(`^${name}\\.`), checked: true })));
+    await tile.scrollIntoViewIfNeeded();
+    await guest.screenshot({ path: `${OUT}/guess-setup-shared-open.png` });
+    await toggle.click();
+    await expect(guest, "closed again, the row names the deck in play", shows(toggle.getByText(`Shared decks (1): playing ${name}`)));
+    await expect(guest, "and says it to a screen reader", toggle.getAttribute("aria-label").then((label) => label === `Shared decks, 1, playing ${name}`));
+  } finally {
+    await other.close();
+  }
+
+  // Made private again, so a repeat of this check starts from the same backend.
+  await id(page, "guess-deck-unpublish").click();
+  await expect(page, "the Leader's deck is private again", shows(id(page, "guess-deck-publish")));
 });
 
 await run("offline", { viewport: { width: 430, height: 900 } }, async (page) => {

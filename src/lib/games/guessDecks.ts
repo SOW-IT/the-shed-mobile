@@ -46,7 +46,7 @@ export const GUESS_DECKS = [
       "Jonah and the big fish", "Pillar of salt", "Rebuilding the wall", "Solomon and the baby", "Jesus in the temple", "Jesus is baptised", "Water into wine", "The great catch of fish", "Sermon on the mount", "Calming the storm",
       "Walking on water", "Feeding the five thousand", "Healing the blind man", "Lowered through the roof", "Raising Lazarus", "The good Samaritan", "The prodigal son", "The lost sheep", "House on the rock", "Sowing seeds",
       "Zacchaeus in the tree", "Palm Sunday", "Washing feet", "The Last Supper", "The kiss of Judas", "The rooster crows", "The crucifixion", "The resurrection", "Doubting Thomas", "Jesus goes up to heaven",
-      "Pentecost", "Singing in prison", "Shipwreck", "Elijah and the ravens", "Fire from heaven", "Escape from Egypt", "Hannah's prayer", "David the shepherd boy", "The widow's offering", "Esther saves her people",
+      "Pentecost", "Singing in prison", "Shipwreck", "Elijah and the ravens", "Fire from heaven", "Gideon's fleece", "Hannah's prayer", "David the shepherd boy", "The widow's offering", "Esther saves her people",
     ],
   },
   {
@@ -174,7 +174,7 @@ export const GUESS_DECKS = [
       "Carpenter", "Mechanic", "Scientist", "Lawyer", "Judge", "Librarian", "Pharmacist", "Paramedic", "Surgeon", "Baker",
       "Butcher", "Gardener", "Cleaner", "Waiter", "Cashier", "Receptionist", "Tour guide", "Photographer", "Journalist", "Newsreader",
       "Architect", "Engineer", "Soldier", "Flight attendant", "Train driver", "Taxi driver", "Crane operator", "Miner", "Shearer", "Jockey",
-      "Referee", "Personal trainer", "Dog groomer", "Locksmith", "Beekeeper", "Crossing guard", "Florist", "Tailor", "Optometrist", "Physio",
+      "Referee", "Personal trainer", "Dog groomer", "Locksmith", "Beekeeper", "Lollipop person", "Florist", "Tailor", "Optometrist", "Physio",
       "Actor", "Comedian", "Missionary", "Detective", "Security guard", "Real estate agent", "Accountant", "Park ranger", "Air traffic controller", "Game designer",
     ],
   },
@@ -211,7 +211,7 @@ export const GUESS_DECKS = [
     words: [
       "Thongs", "Esky", "Ute", "Vegemite", "Hills Hoist", "Slip slop slap", "Drop bear", "Lolly bag", "Tim Tam", "Akubra",
       "Cork hat", "Boomerang", "Billycan", "Swag", "Outback", "Road train", "Bush dance", "Damper", "Pie floater", "Vanilla slice",
-      "Snag", "Democracy sausage", "Footy tipping", "Grand final", "State of Origin", "Bathers", "G'day mate", "No worries", "She'll be right", "Arvo",
+      "Snag", "Democracy sausage", "Servo", "Grand final", "State of Origin", "Bathers", "G'day mate", "No worries", "She'll be right", "Arvo",
       "Mozzie", "Cane toad", "Swooping magpie", "Redback", "Huntsman", "Galah", "Bin chicken", "Zinc cream", "Between the flags", "Anzac Day",
       "Easter Show", "Milo", "Weet-Bix", "Ugg boots", "Opal", "Gold rush", "Daylight saving", "Wet season", "Big Banana", "Big Pineapple",
       "Roo crossing", "Flat white", "Smashed avo", "Aussie salute", "Bushranger", "Billabong", "Dunny", "Wattle", "Fair dinkum", "Cockatoo",

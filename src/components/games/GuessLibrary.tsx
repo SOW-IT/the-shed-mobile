@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { MY_DECKS_MAX } from "@shared/guessWords";
 import { Screen, SearchField } from "@/components/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useOffline } from "@/hooks/useOffline";
 import { useSignedOut } from "@/hooks/useSignedOut";
 import { backOr } from "@/lib/goBack";
 import { currentMyDecks, setMyDecks, useAddedDecks, useMyDecks } from "@/lib/games/guessDeckStore";
@@ -24,6 +25,7 @@ export const GuessLibrary = () => {
   const t = useAppTheme();
   const router = useRouter();
   const signedOut = useSignedOut();
+  const offline = useOffline();
   const [mine] = useMyDecks();
   const [added] = useAddedDecks();
   const [term, setTerm] = useState("");
@@ -84,7 +86,8 @@ export const GuessLibrary = () => {
                   <Row
                     key={`shared:${deck.id}:${word}`}
                     title={word}
-                    detail={`In ${deck.name}, made by ${deck.ownerName}`}
+                    // Search is the one place shared decks show with their list closed: say they're shared.
+                    detail={`In ${deck.name}, a shared deck made by ${deck.ownerName}`}
                     onPress={() => router.push(deckHref(addedDeckId(deck.id)))}
                   />
                 ))
@@ -151,33 +154,40 @@ export const GuessLibrary = () => {
 
             {/* Other people's decks: a list of their own, closed until opened (Daniel, 19 Dec 2026), after the built-in decks and yours. */}
             <View style={styles.list}>
-              <Pressable
-                onPress={() => setSharedOpen((open) => !open)}
-                accessibilityRole="button"
-                aria-expanded={sharedOpen}
-                accessibilityLabel={`Shared decks${sharedCount === null ? "" : `, ${sharedCount}`}`}
-                testID="guess-library-shared-toggle"
-                style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}
-              >
-                <Text style={[typography.section, styles.toggleText, { color: t.text }]} accessibilityRole="header">
-                  Shared decks{sharedCount === null ? "" : ` (${sharedCount})`}
-                </Text>
-                <Ionicons name={sharedOpen ? "chevron-up" : "chevron-down"} size={20} color={t.muted} />
-              </Pressable>
+              {/* A heading around the button (the disclosure pattern): heading navigation still finds Shared decks on web. */}
+              <View accessibilityRole="header">
+                <Pressable
+                  onPress={() => setSharedOpen((open) => !open)}
+                  accessibilityRole="button"
+                  aria-expanded={sharedOpen}
+                  accessibilityLabel={`Shared decks${sharedCount === null ? "" : `, ${sharedCount}`}`}
+                  testID="guess-library-shared-toggle"
+                  style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}
+                >
+                  <Text style={[typography.section, styles.toggleText, { color: t.text }]}>
+                    Shared decks{sharedCount === null ? "" : ` (${sharedCount})`}
+                  </Text>
+                  <Ionicons name={sharedOpen ? "chevron-up" : "chevron-down"} size={20} color={t.muted} />
+                </Pressable>
+              </View>
               {sharedOpen ? (
                 <>
                   {addedOnly.map((deck) => (
                     <Row
                       key={deck.id}
                       title={deck.name}
-                      detail={deck.paused ? `${madeBy(deck.ownerName)}. Hidden after reports, for now` : madeBy(deck.ownerName)}
+                      detail={deck.paused ? `Hidden after reports, for now. ${madeBy(deck.ownerName)}` : madeBy(deck.ownerName)}
                       note={wordCountLabel(deck.words.length)}
                       badge="Added"
                       onPress={() => router.push(deckHref(deck.id))}
                       testID={`guess-library-shared-${deck.publicId}`}
                     />
                   ))}
-                  {shared === undefined ? null : others.length === 0 && addedOnly.length === 0 ? (
+                  {shared === undefined ? (
+                    <Text style={[typography.body, { color: t.muted }]} testID="guess-library-shared-waiting">
+                      {offline ? "You're offline. Other people's decks show when you're back online." : "Loading shared decks…"}
+                    </Text>
+                  ) : others.length === 0 && addedOnly.length === 0 ? (
                     <Text style={[typography.body, { color: t.muted }]}>Nobody has shared a deck yet.</Text>
                   ) : (
                     others.map((deck) => (

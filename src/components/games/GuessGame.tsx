@@ -411,7 +411,7 @@ const Setup = ({
               onPress={() => setSharedOpen((open) => !open)}
               accessibilityRole="button"
               aria-expanded={sharedOpen}
-              accessibilityLabel={`Shared decks, ${sharedDecks.length}`}
+              accessibilityLabel={`Shared decks, ${sharedDecks.length}${!sharedOpen && sharedPicked ? `, playing ${sharedPicked.title}` : ""}`}
               testID="guess-shared-toggle"
               style={({ pressed }) => [styles.sharedRow, { backgroundColor: t.card, borderColor: t.border }, pressed && styles.pressed]}
             >

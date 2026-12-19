@@ -66,7 +66,8 @@ export const deckChoices = (mine: readonly MyDeck[], added: readonly AddedDeck[]
   ...added.map((deck) => ({
     id: deck.id,
     title: deck.name,
-    blurb: deck.paused ? `${madeBy(deck.ownerName)}. Hidden after reports, for now` : madeBy(deck.ownerName),
+    // Hidden first: a tile shows two lines, and a long name would cut off why it's greyed out.
+    blurb: deck.paused ? `Hidden after reports, for now. ${madeBy(deck.ownerName)}` : madeBy(deck.ownerName),
     words: deck.words,
     kind: "added" as const,
     playable: !deck.paused && wordsToPlay(deck.words.length) === 0,

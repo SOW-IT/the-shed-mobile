@@ -65,12 +65,18 @@ onFlowComplete:
       id: guess-library-shared-toggle
     direction: DOWN
     visibilityPercentage: 100
-# Checked with the toggle on screen, where the list's first line would be.
-- assertNotVisible: "Nobody has shared a deck yet."
+# The count is in the toggle's label once the list has loaded: wait for it,
+# so "closed" isn't just "not loaded yet". Then nothing of the list shows
+# where its first line would be. A repeat on the same backend may find a
+# deck the web check shared, so either line will do.
+- extendedWaitUntil:
+    visible: "Shared decks, \\d+"
+    timeout: 20000
+- assertNotVisible: "Nobody has shared a deck yet\\.|.*Made by .*"
 - tapOn:
     id: guess-library-shared-toggle
 - extendedWaitUntil:
-    visible: "Nobody has shared a deck yet."
+    visible: "Nobody has shared a deck yet\\.|.*Made by .*"
     timeout: 10000
 - takeScreenshot: "${OUT}/check-guess-library-shared-open"
 - scrollUntilVisible:
