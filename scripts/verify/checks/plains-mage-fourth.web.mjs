@@ -46,7 +46,7 @@ const traceFrames = () => {
     seen.now = frame.now;
     seen.charging = frame.skills.charging;
     for (const effect of frame.effects)
-      if (effect.kind === "zone" && !seen.zones.some((zone) => zone.id === effect.id)) seen.zones.push({ id: effect.id, skill: effect.skill, x: effect.x, z: effect.z });
+      if (effect.kind === "zone" && !seen.zones.some((zone) => zone.id === effect.id)) seen.zones.push({ id: effect.id, skill: effect.skill, x: effect.x, z: effect.z, at: effect.at });
     for (const id of ["plains-zone-meteorshower", "plains-zone-chainreaction", "plains-starfall-aim"]) if (document.querySelector(`[data-testid="${id}"]`)) seen.ids[id] = true;
     const shower = document.querySelector('[data-testid="plains-zone-meteorshower"]');
     if (shower) seen.meteors = Math.max(seen.meteors, shower.querySelectorAll('[data-testid="plains-zone-meteor"]').length);
@@ -101,6 +101,8 @@ const ringKey = (page, name) =>
     return ring ? ring.getAttribute("data-testid").replace("plains-skill-", "") : null;
   }, `${name}, ready`, { timeout: 30_000 }).then((handle) => handle.jsonValue());
 const zoneOf = (page, skill) => page.waitForFunction((skill) => window.seen.zones.find((zone) => zone.skill === skill) ?? null, skill, { timeout: 10_000 }).then((zone) => zone.jsonValue(), () => null);
+/** Waits until `ms` of the room's clock have passed since `zone` was cast. */
+const zoneAged = (page, zone, ms) => page.waitForFunction(({ at, ms }) => window.seen.now - at >= ms, { at: zone.at, ms }, { timeout: 10_000, polling: 30 });
 const drew = (page, id) => page.waitForFunction((id) => window.seen.ids[id] === true, id, { timeout: 10_000 }).then(() => true, () => false);
 
 try {
@@ -146,8 +148,8 @@ try {
   await expect(meteor, "letting go casts Meteor Shower", fell !== null);
   if (fell) {
     await expect(meteor, "Meteor Shower is drawn", drew(meteor, "plains-zone-meteorshower"));
-    // All three are in the air together before the first lands.
-    await meteor.waitForFunction(() => window.seen.meteors >= 3, undefined, { timeout: 5_000, polling: 30 }).catch(() => {});
+    // The first has landed and the other two are coming down (they land 0.6 s after the release, 0.3 s apart).
+    await zoneAged(meteor, fell, 700);
     await meteor.screenshot({ path: `${OUT}/plains-mage-fourth-4-shower.png` });
     const meteors = await meteor.evaluate(() => window.seen.meteors);
     await expect(meteor, `Meteor Shower drops three meteors (drew ${meteors})`, meteors === 3);
@@ -158,11 +160,18 @@ try {
   // 3. The Chain Mage: a press of the fourth key rolls the orb.
   const chainer = await signIn(FOURTH_CHAIN);
   await intoPlains(chainer);
+  // The world's veil fades out as the map comes in: wait it out, so the picture is of the field.
+  await chainer.waitForFunction(() => {
+    const veil = document.querySelector('[data-testid="world-veil"]');
+    return veil === null || Number(getComputedStyle(veil).opacity) === 0;
+  }, undefined, { timeout: 10_000, polling: 50 });
   await chainer.keyboard.press(await ringKey(chainer, "Chain Reaction"));
   const rolled = await zoneOf(chainer, "chainreaction");
   await expect(chainer, "a press of Chain Reaction rolls its orb", rolled !== null);
   if (rolled) {
     await expect(chainer, "the orb is drawn", drew(chainer, "plains-zone-chainreaction"));
+    // Halfway along its 5 units, at 4 a second.
+    await zoneAged(chainer, rolled, 600);
     await chainer.screenshot({ path: `${OUT}/plains-mage-fourth-5-orb.png` });
   }
   await backToGarden(chainer);

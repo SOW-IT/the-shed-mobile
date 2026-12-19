@@ -2616,6 +2616,11 @@ export type Fighter = {
   /** Guardian Light's shield: the HP it still soaks up, until it runs out or its time is up. */
   shield?: { until: number; left: number } | null;
   volley: Volley | null;
+  /**
+   * The Mage's Meteor Orb or Meteor Shower, falling: a volley of its own, so a meteor and a Warp or Singularity cast
+   * after it don't cancel each other (Fable on #1025). Undefined on a fighter saved before it.
+   */
+  meteor?: Volley | null;
   /** The Sanctuary this Mage laid, while it heals. */
   haven?: Haven | null;
   /** The monster this Mage's last Pyroblast left burning, while it burns. */
@@ -4802,7 +4807,9 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     // One volley of one arrow (a Meteor Orb's burning star): it lands on the mark, on whatever stands there by then.
     const star = fallingStar(level, skill);
     const spot = aimed ?? rainSpot(from, heading, locked, jobReach(skill, level), field.map, ask.steered);
-    f.volley = { ...spot, at: at + star.landsMs, every: star.landsMs, ticks: 1, landed: 0, radius: star.radius, share: star.share, skill };
+    const falling: Volley = { ...spot, at: at + star.landsMs, every: star.landsMs, ticks: 1, landed: 0, radius: star.radius, share: star.share, skill };
+    if (skill === "meteororb") f.meteor = falling;
+    else f.volley = falling;
     events.push(castEvent(f, cast, from, { spot, size: star.radius, lasts: star.landsMs }));
     return true;
   }
@@ -4813,7 +4820,9 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     const spot = aimed ?? rainSpot(from, heading, locked, jobReach(skill, level), field.map, ask.steered);
     const along = headingFromTo(from, spot, heading);
     const marks = starfallMarks(spot, along, fall.stars, fall.step);
-    f.volley = { ...spot, at: at + fall.landsMs, every: fall.gapMs, ticks: fall.stars, landed: 0, radius: fall.radius, share: fall.share, skill, marks };
+    const falling: Volley = { ...spot, at: at + fall.landsMs, every: fall.gapMs, ticks: fall.stars, landed: 0, radius: fall.radius, share: fall.share, skill, marks };
+    if (skill === "meteorshower") f.meteor = falling;
+    else f.volley = falling;
     events.push(castEvent(f, cast, from, { spot, size: fall.radius, lasts: fall.lastsMs, heading: along }));
     return true;
   }
@@ -5423,7 +5432,8 @@ const orbRoll = (field: Field, f: Fighter, events: FieldEvent[]) => {
   roll.rolled = Math.min(roll.length, ((field.now - roll.at) / 1000) * orb.speed);
   const struck: Monster[] = [];
   for (const m of field.monsters) {
-    if (!hittable(field, f, m) || roll.touched.some((touch) => touch.id === m.id)) continue;
+    // Not one still rising from the ground (as a rain's ring), nor one a burst has just killed (Fable on #1025).
+    if (!hittable(field, f, m) || spawning(field, m) || m.hp <= 0 || roll.touched.some((touch) => touch.id === m.id)) continue;
     const near = nearestOn(m, { x: roll.x + way.x * was, z: roll.z + way.z * was }, { x: roll.x + way.x * roll.rolled, z: roll.z + way.z * roll.rolled }, true);
     if (Math.hypot(m.x - near.x, m.z - near.z) > orb.radius) continue;
     roll.touched.push({ id: m.id, at: field.now, landed: 0 });
@@ -5444,7 +5454,8 @@ const orbRoll = (field: Field, f: Fighter, events: FieldEvent[]) => {
     }
   }
   if (roll.rolled >= roll.length && roll.touched.every((touch) => touch.landed >= orb.hits)) f.orb = null;
-  if (struck.length > 0) followHits(field, f, struck);
+  // As a rain's: a hand-picked lock stays where it is, not moved onto what the orb passes (Fable on #1025).
+  if (struck.length > 0 && f.lockedOn === null) followHits(field, f, struck);
 };
 
 /** A burst round `centre`: `share` to every monster within `radius` of it, it too. Chain Reaction: one it kills bursts again. */
@@ -5472,8 +5483,8 @@ const orbBurst = (field: Field, f: Fighter, roll: OrbRolling, centre: Monster, s
   }
 };
 
-const rain = (field: Field, f: Fighter, events: FieldEvent[]) => {
-  const volley = f.volley;
+const rain = (field: Field, f: Fighter, events: FieldEvent[], which: "volley" | "meteor" = "volley") => {
+  const volley = f[which];
   if (!volley) return;
   const skill = volley.skill ?? "arrowrain";
   // A Falling Star lands when its mark says, 800 ms after the release, however far ahead the Archer's phone runs:
@@ -5518,7 +5529,7 @@ const rain = (field: Field, f: Fighter, events: FieldEvent[]) => {
     }
     if (f.lockedOn === null) followHits(field, f, struck);
   }
-  if (volley.landed >= volley.ticks) f.volley = null;
+  if (volley.landed >= volley.ticks) f[which] = null;
 };
 
 /** Sanctuary's heals: everyone standing on the circle, each time it comes due. */
@@ -5626,6 +5637,7 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
   }
   trampleThrough(field, f, events);
   rain(field, f, events);
+  rain(field, f, events, "meteor");
   orbRoll(field, f, events);
   shelter(field, f, events);
   burnOn(field, f, events);
@@ -5911,6 +5923,7 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
   f.wall = null;
   f.shield = null;
   f.volley = null;
+  f.meteor = null;
   f.haven = null;
   f.burning = null;
   f.ward = null;

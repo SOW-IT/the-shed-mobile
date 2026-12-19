@@ -1906,7 +1906,7 @@ const LiveRain = ({ frames, flat }: { frames: Frames<FieldView>; flat: PlainsCam
       ) : view.me.charged === "fallingstar" || view.me.charged === "meteororb" ? (
         <StarAim cam={flat} at={rainAim} radius={jobRadius(view.me.charged, Math.max(1, jobSkillLevel(view.skills.jobLearned, view.me.charged)))} now={view.now} />
       ) : view.me.charged === "starfall" || view.me.charged === "meteorshower" ? (
-        <StarfallAim cam={flat} from={view.me} at={rainAim} radius={jobRadius(view.me.charged, Math.max(1, jobSkillLevel(view.skills.jobLearned, view.me.charged)))} now={view.now} />
+        <StarfallAim cam={flat} from={view.me} at={rainAim} radius={jobRadius(view.me.charged, Math.max(1, jobSkillLevel(view.skills.jobLearned, view.me.charged)))} now={view.now} skill={view.me.charged} />
       ) : view.me.charged === "stormwall" ? (
         <StormWallAim cam={flat} from={view.me} at={rainAim} length={stormWall(Math.max(1, jobSkillLevel(view.skills.jobLearned, "stormwall"))).length} now={view.now} />
       ) : (

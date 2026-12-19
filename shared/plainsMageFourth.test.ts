@@ -2,7 +2,7 @@
 // Lv. 20, with Meteor Orb and Orb Explosion under it and Meteor Shower and Chain Reaction under those. The room's
 // messages to older phones are in plainsRoom.test.ts ("the tenth round").
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, askCast, newField, newFighter, STEP_MS, type Field, type FieldEvent } from "./plains";
+import { addFighter, advance, askCast, GIANT_BULL_KIND, newField, newFighter, STEP_MS, type Field, type FieldEvent, type MonsterKind } from "./plains";
 import { aimsCircle, groundAimOf } from "./plainsGroundAim";
 import {
   canRaiseJobSkill,
@@ -15,6 +15,7 @@ import {
   opensAtOf,
   orbOf,
   skillLineDps,
+  starfall,
   unknownTo,
   UPGRADE_SET,
   upgradesOf,
@@ -31,8 +32,8 @@ const mage = (learned: LearnedJobSkills, level = 45, field = newField("plains1",
   addFighter(field, newFighter("me", { level, exp: 0 }, { x: 0, z: 0 }, T0, undefined, {}, [], "mage", learned));
   return field;
 };
-const monsters = (field: Field, spots: { x: number; z: number; hp?: number }[]) => {
-  field.monsters = spots.map((at, n) => ({ id: 100 + n, kind: "slime", x: at.x, z: at.z, heading: 0, moving: false, hp: at.hp ?? 50_000, chasing: null, farSince: null, wanderTo: null, restUntil: Infinity, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: -Infinity }));
+const monsters = (field: Field, spots: { x: number; z: number; hp?: number; kind?: MonsterKind; bornAt?: number }[]) => {
+  field.monsters = spots.map((at, n) => ({ id: 100 + n, kind: at.kind ?? "slime", x: at.x, z: at.z, heading: 0, moving: false, hp: at.hp ?? 50_000, chasing: null, farSince: null, wanderTo: null, restUntil: Infinity, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: at.bornAt ?? -Infinity }));
   field.respawns = Array.from({ length: 30 }, () => Infinity);
   field.bossAt = null;
   return field.monsters;
@@ -146,14 +147,75 @@ describe("the meteors", () => {
     expect(hits(events, "meteororb").map((e) => e.monster).sort()).toEqual([100, 101, 102]);
   });
 
-  test("Meteor Shower: three stars along the aim, 300 ms apart", () => {
-    const field = mage(withOrb("meteorshower"));
-    monsters(field, [{ x: 0, z: 5 }]);
-    askCast(field, "me", "arcaneorb", "charge", null);
-    run(field, 300);
-    askCast(field, "me", "arcaneorb", "release", null, false, 300, { x: 0, z: 5 });
+  test("Meteor Shower: three stars along the aim, 300 ms apart, and a monster on the spot takes all three, a boss too", () => {
+    // Its marks are a unit apart and its push is small, so the first two stars don't throw a free monster out of the
+    // third's reach (Fable on #1025: at Starfall's step a monster just past the spot took two).
+    for (const [kind, past] of [["slime", 0], ["slime", 0.3], ["slime", -0.3], ["bull", 0.3], [GIANT_BULL_KIND, 0.3]] as const) {
+      const field = mage(withOrb("meteorshower"));
+      monsters(field, [{ x: 0, z: 5 + past, kind, hp: 500_000 }]);
+      askCast(field, "me", "arcaneorb", "charge", null);
+      run(field, 300);
+      askCast(field, "me", "arcaneorb", "release", null, false, 300, { x: 0, z: 5 });
+      const fell = hits(run(field, 2000), "meteorshower");
+      expect(fell.map((e) => e.at - fell[0].at), `${kind} ${past} past the spot`).toEqual([0, 300, 600]);
+    }
+    expect(starfall(1, "meteorshower").step).toBe(1);
+  });
+});
+
+describe("the orb and the meteors beside the rest (Fable on #1025)", () => {
+  test("a Meteor Orb and a Warp's wormhole cast one after the other both land: each has its own volley", () => {
+    const learned: LearnedJobSkills = [{ id: "twinclaw", level: 5 }, { id: "blink", level: 5 }, { id: "warp", level: 5 }, { id: "groupheal", level: 5 }, { id: "arcaneorb", level: 5 }, { id: "meteororb", level: 5 }];
+    for (const warpFirst of [true, false]) {
+      const field = mage(learned);
+      monsters(field, [{ x: 0, z: 0.5 }, { x: 0, z: 5 }]);
+      const meteor = () => {
+        askCast(field, "me", "arcaneorb", "charge", null);
+        run(field, 300);
+        askCast(field, "me", "arcaneorb", "release", null, false, 300, { x: 0, z: 5 });
+      };
+      const events: FieldEvent[] = [];
+      if (warpFirst) {
+        askCast(field, "me", "blink", "cast", null);
+        events.push(...run(field, STEP_MS));
+        meteor();
+      } else {
+        meteor();
+        askCast(field, "me", "blink", "cast", null);
+      }
+      events.push(...run(field, 3000));
+      expect(hits(events, "meteororb").length, `warp first: ${warpFirst}`).toBeGreaterThan(0);
+      expect(hits(events, "warp").length, `warp first: ${warpFirst}`).toBeGreaterThan(1);
+    }
+  });
+
+  test("the orb keeps a hand-picked lock where it is, as a rain does", () => {
+    const field = mage(withOrb("arcaneorb"));
+    // Locked on one straight ahead, past the orb's 5 units and within lock range (8): the orb rolls at it and hits the one on the way, which is
+    // past the Mage's basic reach (4.5), so no swing of theirs moves the lock either.
+    monsters(field, [{ x: 0, z: 4.8 }, { x: 0, z: 7 }]);
+    field.fighters.me.lockedOn = 101;
+    askCast(field, "me", "arcaneorb", "cast", null);
+    expect(hits(run(field, 2000), "arcaneorb").filter((e) => e.monster === 100)).toHaveLength(3);
+    expect(field.fighters.me.lockedOn).toBe(101);
+  });
+
+  test("a monster a burst kills bursts once, and the orb rolling on to it later doesn't burst it again", () => {
+    const field = mage(withOrb("chainreaction"));
+    // The first's burst kills the second, on the orb's path further on; the second's chain burst reaches the third.
+    monsters(field, [{ x: 0, z: 1.5 }, { x: 0, z: 2.8, hp: 1 }, { x: 1.2, z: 3.4 }]);
+    askCast(field, "me", "arcaneorb", "cast", null);
     const events = run(field, 2000);
-    expect(hits(events, "meteorshower").length).toBeGreaterThanOrEqual(1);
-    expect(new Set(hits(events, "meteorshower").map((e) => e.at)).size).toBe(hits(events, "meteorshower").length);
+    // The second dies to the first hit it takes, so its own burst's ring is drawn on the third, with no hit on itself.
+    expect(hits(events, "chainreaction").filter((e) => e.monster === 101)).toHaveLength(1);
+    expect(hits(events, "chainreaction").filter((e) => e.monster === 102)).toHaveLength(1);
+    expect(hits(events, "chainreaction").filter((e) => e.burst !== undefined).map((e) => e.monster)).toEqual([100]);
+  });
+
+  test("the orb passes a monster still rising from the ground without touching it", () => {
+    const field = mage(withOrb("orbexplosion"));
+    monsters(field, [{ x: 0, z: 2, bornAt: T0 }]);
+    askCast(field, "me", "arcaneorb", "cast", null);
+    expect(hits(run(field, 2000), "orbexplosion")).toHaveLength(0);
   });
 });

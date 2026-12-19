@@ -251,7 +251,7 @@ export const JOB_SKILL_TABLE = {
   arcaneorb: { job: "mage", name: "Arcane Orb", blurb: "A slow orb of arcane light rolls out ahead of you. Each monster it passes is hit three times.", set: 10, opensAt: 20, charge: false, cooldownMs: [8460, 0], lastsMs: 300, damage: [0.375, 0.025], radius: [0.9, 0], distance: [5, 0], speed: 4, pulses: 3, gapMs: 200, knockback: 0.1, stunMs: RANGED_STUN_MS },
   meteororb: { job: "mage", name: "Meteor Orb", blurb: "Hold and aim, let go to call a burning star down on the spot. It lands a moment later, on a mark everyone can see, and hits every monster there.", from: "arcaneorb", set: 10, charge: true, cooldownMs: [7690, 0], lastsMs: 300, damage: [1.95, 0.05], radius: [2, 0], reach: [6, 0], fullMs: 300, minHoldMs: 300, pulses: 1, landsMs: 600, knockback: 0.6, stunMs: RANGED_STUN_MS },
   orbexplosion: { job: "mage", name: "Orb Explosion", blurb: "Arcane Orb's orb, and each monster it touches bursts, hurting every monster around it.", from: "arcaneorb", set: 10, charge: false, cooldownMs: [7690, 0], lastsMs: 300, damage: [0.6, 0], radius: [0.9, 0], distance: [5, 0], speed: 4, pulses: 3, gapMs: 200, burst: [0.3875, 0.0125], burstRadius: 1.5, knockback: 0.1, stunMs: RANGED_STUN_MS },
-  meteorshower: { job: "mage", name: "Meteor Shower", blurb: "Hold and aim, let go to call three burning stars down one after another, along your aim. Each lands on a mark everyone can see.", from: "meteororb", set: 10, charge: true, cooldownMs: [7690, 0], lastsMs: 300, damage: [0.8375, 0.0125], radius: [1.5, 0], reach: [6, 0], fullMs: 300, minHoldMs: 300, pulses: 3, landsMs: 600, gapMs: 300, knockback: 0.6, stunMs: RANGED_STUN_MS },
+  meteorshower: { job: "mage", name: "Meteor Shower", blurb: "Hold and aim, let go to call three burning stars down one after another, along your aim. Each lands on a mark everyone can see.", from: "meteororb", set: 10, charge: true, cooldownMs: [7690, 0], lastsMs: 300, damage: [0.8375, 0.0125], radius: [1.5, 0], reach: [6, 0], fullMs: 300, minHoldMs: 300, pulses: 3, landsMs: 600, gapMs: 300, knockback: 0.3, stunMs: RANGED_STUN_MS },
   chainreaction: { job: "mage", name: "Chain Reaction", blurb: "Orb Explosion's orb and bursts, bigger, and a monster a burst kills bursts again.", from: "orbexplosion", set: 10, charge: false, cooldownMs: [7690, 0], lastsMs: 300, damage: [0.6, 0], radius: [0.9, 0], distance: [5, 0], speed: 4, pulses: 3, gapMs: 200, burst: [0.54375, 0.00625], burstRadius: 1.5, chain: 1, knockback: 0.1, stunMs: RANGED_STUN_MS },
   // The Rogue's layer 3 (docs/plains/plans/skills-layer3.md, section 3), the eighth round, as the Mage's and the
   // Archer's. Flurry's 6.1 s to 5.9 s and Smoke Screen's 8 s to 6 s are 4692.31 to 4538.46 and 6153.85 to 4615.38
@@ -575,12 +575,18 @@ export const STORM_WALL_HITS = 7;
 /** How far apart Starfall's marks are along the aim: close enough that a monster on the middle one takes all three. */
 const STARFALL_STEP = 1.5;
 /**
+ * Meteor Shower's marks are closer: its stars are 1.5 units wide to Starfall's 1.8, and a step of 1.5 left a monster
+ * just past the middle mark out of the third (Fable on #1025). At 1 one anywhere within half a unit of the spot takes
+ * all three, pushed along by the first two as a free monster is.
+ */
+const METEOR_STEP = 1;
+/**
  * Starfall: three great arrows on three marks along the aim, the middle one on the spot aimed at, the first nearest the
  * Archer. The first lands `landsMs` after the release, as a Falling Star, the next ones `gapMs` apart.
  */
 export const starfall = (rank: number, id: "starfall" | "meteorshower" = "starfall") => {
   const row = JOB_SKILL_TABLE[id];
-  return { stars: row.pulses, radius: jobRadius(id, rank), share: jobDamageShare(id, rank), landsMs: row.landsMs, gapMs: row.gapMs, step: STARFALL_STEP, lastsMs: row.landsMs + (row.pulses - 1) * row.gapMs };
+  return { stars: row.pulses, radius: jobRadius(id, rank), share: jobDamageShare(id, rank), landsMs: row.landsMs, gapMs: row.gapMs, step: id === "meteorshower" ? METEOR_STEP : STARFALL_STEP, lastsMs: row.landsMs + (row.pulses - 1) * row.gapMs };
 };
 /** The way from `from` to `spot` as a heading (0 is +z); aimed at the Archer's own feet, `fallback`. */
 export const headingFromTo = (from: { x: number; z: number }, spot: { x: number; z: number }, fallback: number) => (Math.hypot(spot.x - from.x, spot.z - from.z) > 1e-6 ? Math.atan2(spot.x - from.x, spot.z - from.z) : fallback);

@@ -71,7 +71,7 @@ export const MovePreview = memo(function MovePreview({ job, move, t }: { job: Jo
           ) : charged === "fallingstar" || charged === "meteororb" ? (
             <StarAim cam={FLAT} at={aim} radius={jobRadius(charged, 1)} now={t} />
           ) : charged === "starfall" || charged === "meteorshower" ? (
-            <StarfallAim cam={FLAT} from={fighter} at={aim} radius={jobRadius(charged, 1)} now={t} />
+            <StarfallAim cam={FLAT} from={fighter} at={aim} radius={jobRadius(charged, 1)} now={t} skill={charged} />
           ) : charged === "stormwall" ? (
             <StormWallAim cam={FLAT} from={fighter} at={aim} length={PREVIEW_WALL_LENGTH} now={t} />
           ) : charged === "arrowrain" || charged === "arrowstorm" ? (
