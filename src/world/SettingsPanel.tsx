@@ -184,7 +184,8 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 14,
     borderRadius: 28,
-    backgroundColor: glass.panel,
+    // The Plains menus' glass: nearly solid, as a phone blurs nothing behind it and the garden showed through the rows.
+    backgroundColor: menu.card,
     borderWidth: 1,
     borderColor: menu.edge,
     paddingTop: 12,

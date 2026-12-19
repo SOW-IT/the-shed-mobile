@@ -57,6 +57,8 @@ const slotKey = (slot: number, bindings: Bindings) => (slot < 0 ? null : Platfor
 
 const PULSE_MS = 120;
 const SHORT_MAX = 400;
+/** The least height of a wide window whose tree has room for a name under each tile. */
+const NAMED_MIN = 560;
 
 export const SkillsCard = ({ onClose, onLearned }: Props) => (
   <PanelFrame head={<PanelTitle icon="sparkles" title="Skills" />} onClose={onClose} closeLabel="Close skills" testID="plains-skills-card" closeTestID="plains-skills-close">
@@ -73,7 +75,11 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   const panel = usePanelSize();
   const wide = panel.wide;
   const short = wide && panel.height < SHORT_MAX;
-  const tileSize = short ? 48 : 54;
+  // Each tile is named under it where the tree still fits without scrolling: a phone upright, a tablet, a computer.
+  // A phone on its side (the iPhone 17 Pro is 402 points tall there) has no room: a tap names it in the detail beside
+  // the tree, and holding a tile shows its name over it (19 Dec 2026).
+  const named = !wide || panel.height >= NAMED_MIN;
+  const tileSize = named ? 54 : 48;
   const [picked, setPicked] = useState<Pick | null>(null);
   const [asking, setAsking] = useState<CastSkill | null>(null);
   const [busy, setBusy] = useState(false);
@@ -176,7 +182,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   const thirdSize = tight ? 30 : wide ? 34 : 38;
   // A short landscape phone has no height for a row of its own for the class and level: the basic attack sits
   // between the class badge and the points, so the three rows of the tree fit without scrolling.
-  const compact = job !== undefined && short && hasPairs;
+  const compact = job !== undefined && !named && hasPairs;
   const everyRow = [...rows, ...pairs.flat(), ...thirds];
   const shown: Pick = picked === "basic" && job ? "basic" : (everyRow.find((row) => row.id === picked) ?? rows.find((row) => row.open) ?? rows[0]).id;
   const ask = (id: CastSkill) => {
@@ -233,7 +239,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
       {job && ranksBack ? <RanksBack points={ranksBack} onDone={() => void sawRanksBack({}).catch(() => undefined)} /> : null}
       {job && !compact ? <BasicNode job={job} selected={shown === "basic"} onPress={() => pick("basic")} /> : null}
       {job ? (
-        <View style={[styles.rail, short && hasPairs ? styles.railShort : null, tight ? styles.railTight : null]} pointerEvents="none">
+        <View style={[styles.rail, !named && hasPairs ? styles.railShort : null, tight ? styles.railTight : null]} pointerEvents="none">
           <View style={styles.trunk} />
           <View style={[styles.railBar, rows.some((row) => row.at > 0) ? styles.lineOn : null]} />
           <View style={styles.stubs}>
@@ -268,13 +274,13 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
               />
               {/* Each skill is named under its tile, and learned from the detail: a gold ring marks one a point can go
                   in, where a + button under every tile did (19 Dec 2026). */}
-              <Text style={styles.tileName} numberOfLines={1}>{row.name}</Text>
+              {named ? <Text style={styles.tileName} numberOfLines={1}>{row.name}</Text> : <View style={styles.unnamed} />}
             </View>
           );
         })}
       </View>
       {hasPairs ? (
-        <View style={[styles.pairs, short ? styles.pairsShort : null, tight ? styles.pairsTight : null]} testID="plains-skill-upgrades">
+        <View style={[styles.pairs, !named ? styles.pairsShort : null, tight ? styles.pairsTight : null]} testID="plains-skill-upgrades">
           {rows.map((row, n) => {
             const pair = pairs[n];
             return (
@@ -311,8 +317,8 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
                               testID={`plains-skill-row-${up.id}`}
                               levelTestID={`plains-skill-level-${up.id}`}
                             />
-                            {short ? null : <PairName name={up.name} off={state === "closed"} />}
-                            {third ? <ThirdNode row={third} size={thirdSize} tight={tight} short={short} selected={shown === third.id} pop={pop.id === third.id ? pop.n : 0} onPress={() => pick(third.id)} /> : null}
+                            {named ? <PairName name={up.name} off={state === "closed"} /> : null}
+                            {third ? <ThirdNode row={third} size={thirdSize} tight={tight} named={named} selected={shown === third.id} pop={pop.id === third.id ? pop.n : 0} onPress={() => pick(third.id)} /> : null}
                           </View>
                         );
                       })}
@@ -398,7 +404,7 @@ type DetailProps = { row: Row; job: Job | undefined; wide: boolean; asking: bool
  * An upgrade's layer 3, the tree's third tier, under it: faded while locked or off your path, bright once the upgrade
  * is at its top rank, as a locked upgrade is under its skill (Daniel, 19 Dec 2026: "show it as a faded skill like layer 2").
  */
-const ThirdNode = ({ row, size, tight, short, selected, pop, onPress }: { row: Row; size: number; tight: boolean; short: boolean; selected: boolean; pop: number; onPress: () => void }) => {
+const ThirdNode = ({ row, size, tight, named, selected, pop, onPress }: { row: Row; size: number; tight: boolean; named: boolean; selected: boolean; pop: number; onPress: () => void }) => {
   const state = row.upgrade?.state ?? "locked";
   const from = row.upgrade ? JOB_SKILL_TABLE[row.upgrade.from].name : "";
   const opens = state === "locked" ? `, max ${from} to open` : "";
@@ -424,11 +430,11 @@ const ThirdNode = ({ row, size, tight, short, selected, pop, onPress }: { row: R
         testID={`plains-skill-row-${row.id}`}
         levelTestID={`plains-skill-level-${row.id}`}
       />
-      {short ? null : (
+      {named ? (
         <View style={styles.thirdName}>
           <PairName name={row.name} off={state === "closed"} />
         </View>
-      )}
+      ) : null}
     </>
   );
 };
@@ -599,6 +605,7 @@ const styles = StyleSheet.create({
   pairNameBox: { alignSelf: "stretch", marginTop: 4, paddingHorizontal: PAIR_NAME_PAD },
   pairNameOff: { opacity: 0.5 },
   note: { color: menu.muted, fontSize: 12, fontWeight: "600" },
+  unnamed: { height: 4 },
   tileName: { color: menu.ink, fontSize: 11, fontWeight: "600", maxWidth: "100%", marginTop: -2, marginBottom: 4 },
   inspector: { gap: 10, padding: 14, borderRadius: 22, backgroundColor: menu.soft },
   inspectorWide: { flexGrow: 1 },
