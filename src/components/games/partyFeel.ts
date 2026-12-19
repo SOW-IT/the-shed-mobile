@@ -20,7 +20,8 @@ export const partySoundStore = storedValue<boolean>({
 
 /** The haptic and the sound for a good answer ("got"), a miss ("pass"), or the end. */
 export const feel = (what: "got" | "pass" | "end", sound: boolean) => {
-  void playSound(what === "got" ? GOT_SOUND : what === "pass" ? PASS_SOUND : END_SOUND, { always: sound });
+  // Their own switch, then the World's Sound switch and Master (the "game" group).
+  if (sound) void playSound(what === "got" ? GOT_SOUND : what === "pass" ? PASS_SOUND : END_SOUND, { group: "game" });
   if (Platform.OS === "web") return;
   const done =
     what === "got"
