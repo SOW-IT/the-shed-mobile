@@ -1,8 +1,8 @@
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
-import { avalancheLanes, BOULDER_RADIUS, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecOf, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap } from "@shared/plains";
+import { avalancheLanes, BOULDER_RADIUS, flightOf, flyHigh, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecFor, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap, type Shot } from "@shared/plains";
 import { plains as colours } from "../palette";
 import { THROW_FOLLOW_MS } from "./monsterPose";
-import { MONSTER_ART } from "./plainsArt";
+import { MONSTER_ART, SPOIL_ART } from "./plainsArt";
 import { depthOf, laneOnScreen, TILT, type PlainsCamera } from "./plainsCamera";
 
 type Spot = { x: number; z: number };
@@ -59,8 +59,10 @@ const shotsInFlight = (spec: MoveSpec, move: Move, now: number) => (move.shots ?
  * flight. A barrage winds up once, then throws each coconut in turn: a quick follow-through and a quick cock between.
  */
 export const poseClock = (monsterKind: MonsterKind, move: Move, now: number): { kind: MoveKind; windup: number; flown: number; flightMs: number } | null => {
-  const spec = moveSpecOf(monsterKind, move.kind);
+  const spec = moveSpecFor(monsterKind, move);
   if (!spec) return null;
+  // The vulture lets its bones go as it glides: no throw, its wings held as they are (`hawkHeight` brings it down).
+  if (spec.kind === "barrage" && spec.high !== undefined) return { kind: "drop", windup: Math.max(0, Math.min(1, (now - move.at) / spec.windupMs)), flown: 0, flightMs: spec.flightMs };
   if (spec.kind === "barrage" && spec.shots) {
     const since = now - move.at - spec.windupMs;
     if (since < 0) return { kind: "throw", windup: Math.max(0, (now - move.at) / spec.windupMs), flown: 0, flightMs: spec.flightMs };
@@ -77,13 +79,52 @@ export const poseClock = (monsterKind: MonsterKind, move: Move, now: number): { 
 /** Where a monster mid-move looks: where its latest coconut goes, or where the move lands. */
 export const moveAim = (move: Move): Spot => move.shots?.at(-1)?.to ?? move.to;
 
-const Ring = ({ cam, at: spot, radius, fill, owner }: { cam: PlainsCamera; at: Spot; radius: number; fill: number; owner: number }) => {
+// Keep the outside edge on the room's hit radius. The symbols sit near the rim so
+// a fighter standing in the middle cannot hide the warning, even with the bird offscreen.
+const FlyerWarning = ({ kind, spec, r, k, fill }: { kind: MonsterKind; spec: MoveSpec; r: number; k: number; fill: number }) => {
+  // The eagle's shock wave: a second, wider ring round its mark, where whoever isn't in the mark is caught after.
+  if (spec.wave) {
+    const inner = r * (0.95 - fill * 0.58);
+    const outer = spec.wave.radius * k;
+    return (
+      <View style={styles.centre}>
+        <View style={{ position: "absolute", left: -inner, top: -inner * TILT, width: inner * 2, height: inner * 2 * TILT, borderRadius: inner, borderWidth: 2, borderColor: colours.stompRing }} />
+        <View testID="plains-move-wave" style={{ position: "absolute", left: -outer, top: -outer * TILT, width: outer * 2, height: outer * 2 * TILT, borderRadius: outer, borderWidth: 2, borderStyle: "dashed", borderColor: colours.stompRing, opacity: 0.35 + 0.5 * fill }} />
+      </View>
+    );
+  }
+  if (kind === "bat") {
+    return (
+      <View style={styles.centre}>
+        {[-1, 1].map((side) => (
+          <View key={side} style={{ position: "absolute", left: r * (side * 0.48 - 0.12), top: -r * TILT * 0.86, borderLeftWidth: r * 0.12, borderRightWidth: r * 0.12, borderTopWidth: r * (0.27 + fill * 0.18), borderColor: "transparent", borderTopColor: colours.stompRing }} />
+        ))}
+      </View>
+    );
+  }
+  if (kind === "lamp-moth") {
+    const inner = k * MOTH_DUST_CORE;
+    return <View style={{ position: "absolute", width: inner * 2, height: inner * 2 * TILT, borderRadius: inner, borderWidth: 2, borderColor: colours.starCore, backgroundColor: colours.starFill }} />;
+  }
+  if (kind !== "cave-wisp") return null;
+  return (
+    <View style={styles.centre}>
+      {[0, 1, 2, 3].map((i) => {
+        const a = (i + fill) * Math.PI / 2;
+        return <View key={i} style={{ position: "absolute", left: (Math.cos(a) * 0.8 - 0.09) * r, top: (Math.sin(a) * 0.8 * TILT - 0.09) * r, width: r * 0.18, height: r * 0.18, borderRadius: r, backgroundColor: colours.glow }} />;
+      })}
+    </View>
+  );
+};
+
+const Ring = ({ cam, at: spot, radius, fill, owner, kind, spec }: { kind?: MonsterKind; spec?: MoveSpec; cam: PlainsCamera; at: Spot; radius: number; fill: number; owner: number }) => {
   const at = cam.project([spot.x, 0, spot.z]);
   const width = radius * 2 * cam.k;
   const height = width * TILT;
   return (
     <View pointerEvents="none" style={[styles.ring, { left: at.x - width / 2, top: at.y - height / 2, width, height, borderRadius: width / 2 }]} testID={markId(owner)}>
       <View style={{ width: width * fill, height: height * fill, borderRadius: width / 2, backgroundColor: colours.stompFill }} />
+      {kind && spec ? <FlyerWarning kind={kind} spec={spec} r={width / 2} k={cam.k} fill={fill} /> : null}
     </View>
   );
 };
@@ -97,10 +138,15 @@ const markId = (owner: number) => `plains-move-mark-${owner}`;
  * has a ring for each of its coconuts, and a barrage one for each coconut from when it is thrown until it lands.
  */
 export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCamera; map: PlainsMap; kind: MonsterKind; move: Move; now: number; owner: number }) => {
-  const spec = moveSpecOf(kind, move.kind);
+  const spec = moveSpecFor(kind, move);
   if (!spec) return null;
   if (spec.kind === "barrage") {
     const flying = shotsInFlight(spec, move, now);
+    // A flier's (the vulture's) first bone is marked from the start of its wind-up, where it will fall: the mark follows
+    // whoever it chases until the bone is let go (Fable on #984).
+    if (flying.length === 0 && flightOf(kind) === spec && !move.shots?.length && now < shotAt(spec, move, 0)) {
+      return <Ring cam={cam} at={move.to} radius={spec.radius} fill={Math.max(0.12, Math.min(1, (now - move.at) / spec.windupMs))} owner={owner} />;
+    }
     return flying.length === 0 ? null : (
       <>
         {flying.map((shot) => (
@@ -110,7 +156,9 @@ export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCame
     );
   }
   const { wound, flown } = moveProgress(move, windupOf(spec, move), spec.flightMs, now);
-  if (flown >= 1) return null;
+  // The eagle's mark, its shock wave's dashed ring with it, stays until the wave lands (Fable on #984).
+  const waveLeft = spec.wave ? move.at + windupOf(spec, move) + spec.flightMs + spec.wave.ms - now : 0;
+  if (flown >= 1 && waveLeft <= 0) return null;
   const fill = Math.max(0.12, wound);
   if (spec.kind === "star") {
     return (
@@ -123,7 +171,7 @@ export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCame
   }
   const shape = markShape(move.kind);
   if (shape === "none") return null;
-  if (shape === "ring") return <Ring cam={cam} at={move.to} radius={spec.radius} fill={fill} owner={owner} />;
+  if (shape === "ring") return <Ring kind={kind} spec={spec} cam={cam} at={move.to} radius={spec.radius} fill={fill} owner={owner} />;
   if (shape === "cone") return <Cone cam={cam} move={move} spec={spec} fill={fill} owner={owner} />;
   if (shape === "lanes") {
     return (
@@ -134,7 +182,30 @@ export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCame
       </>
     );
   }
-  return <Lane cam={cam} from={move.from} to={move.to} radius={spec.radius} fill={fill} owner={owner} />;
+  return (
+    <>
+      <Lane cam={cam} from={move.from} to={move.to} radius={spec.radius} fill={fill} owner={owner} />
+      {spec.high !== undefined ? <StrafeArrows cam={cam} move={move} radius={spec.radius} fill={fill} /> : null}
+    </>
+  );
+};
+
+/** The hawk's strafe: chevrons down its lane, the way it will come, brighter as the wind-up runs. */
+const StrafeArrows = ({ cam, move, radius, fill }: { cam: PlainsCamera; move: Move; radius: number; fill: number }) => {
+  const a = cam.project([move.from.x, 0, move.from.z]);
+  const b = cam.project([move.to.x, 0, move.to.z]);
+  const angle = Math.atan2(b.y - a.y, b.x - a.x);
+  const size = radius * cam.k * 0.7;
+  return (
+    <View pointerEvents="none" style={styles.shot} testID="plains-strafe-arrows">
+      {[0.3, 0.5, 0.7, 0.9].map((part) => (
+        <View
+          key={part}
+          style={{ position: "absolute", left: a.x + (b.x - a.x) * part - size / 2, top: a.y + (b.y - a.y) * part - size / 2, width: size, height: size, borderTopWidth: 3, borderRightWidth: 3, borderColor: colours.stompRing, opacity: 0.3 + 0.7 * fill, transform: [{ rotate: `${angle + Math.PI / 4}rad` }] }}
+        />
+      ))}
+    </View>
+  );
 };
 
 /** A lane on the ground, filling from its start as `fill` goes to 1: a monster's lunge, or a train's warning on The Metro (`testID` its own). */
@@ -232,16 +303,20 @@ const RightTriangle = ({ corner, up, along, colour }: { corner: ScreenSpot; up: 
  * each of a star's rings, and each of a barrage's that is in the air.
  */
 export const MoveShot = ({ cam, map, kind, move, now }: { cam: PlainsCamera; map: PlainsMap; kind: MonsterKind; move: Move; now: number }) => {
-  const spec = moveSpecOf(kind, move.kind);
+  const spec = moveSpecFor(kind, move);
   if (!spec) return null;
   const scale = handScale(kind);
   const art = shotArtOf(kind);
   if (spec.kind === "barrage") {
     return (
       <>
-        {shotsInFlight(spec, move, now).map((shot) => (
-          <Coconut key={shot.at} cam={cam} from={move.from} to={shot.to} flown={(now - shot.at) / spec.flightMs} scale={scale} art={art} />
-        ))}
+        {shotsInFlight(spec, move, now).map((shot) =>
+          shot.from ? (
+            <FallingBone key={shot.at} cam={cam} shot={shot} from={shot.from} high={flyHigh(kind)} flown={(now - shot.at) / spec.flightMs} />
+          ) : (
+            <Coconut key={shot.at} cam={cam} from={move.from} to={shot.to} flown={(now - shot.at) / spec.flightMs} scale={scale} art={art} />
+          ),
+        )}
       </>
     );
   }
@@ -257,7 +332,44 @@ export const MoveShot = ({ cam, map, kind, move, now }: { cam: PlainsCamera; map
       </>
     );
   }
+  if (kind === "cave-wisp" || kind === "lamp-moth") {
+    if (flown <= 0 || flown >= 1) return null;
+    const x = move.from.x + (move.to.x - move.from.x) * flown;
+    const z = move.from.z + (move.to.z - move.from.z) * flown;
+    const at = cam.project([x, (1 - flown) * 0.95, z]);
+    const k = cam.k;
+    return (
+      <View pointerEvents="none" testID="plains-move-shot" style={[styles.centre, { left: at.x, top: at.y, zIndex: depthOf(z) + 1 }]}>
+        {kind === "cave-wisp" ? (
+          <Image source={SPOIL_ART["wisp-ember"]} style={{ position: "absolute", left: -0.28 * k, top: -0.28 * k, width: 0.56 * k, height: 0.56 * k }} />
+        ) : (
+          [0, 1, 2, 3, 4, 5, 6].map((i) => {
+            const angle = i * 2.4;
+            const d = k * spec.radius * flown * Math.sqrt(i / 7);
+            const size = k * (0.12 + 0.12 * flown);
+            return <View key={i} style={{ position: "absolute", left: Math.cos(angle) * d - size / 2, top: Math.sin(angle) * d * TILT - size / 2, width: size, height: size, borderRadius: size, backgroundColor: i % 2 ? colours.starGlow : colours.starCore }} />;
+          })
+        )}
+      </View>
+    );
+  }
   return <Coconut cam={cam} from={move.from} to={move.to} flown={flown} scale={scale} art={art} />;
+};
+
+const BONE = SPOIL_ART["old-bone"];
+const BONE_SIZE = 0.5;
+/** One of the vulture's bones: let go from where it glided, at its height, it falls tumbling onto its ring. */
+const FallingBone = ({ cam, shot, from, high, flown }: { cam: PlainsCamera; shot: Shot; from: Spot; high: number; flown: number }) => {
+  if (flown <= 0 || flown >= 1) return null;
+  const x = from.x + (shot.to.x - from.x) * flown;
+  const z = from.z + (shot.to.z - from.z) * flown;
+  const at = cam.project([x, high * (1 - flown * flown), z]);
+  const size = BONE_SIZE * cam.k;
+  return (
+    <View pointerEvents="none" style={[styles.shot, { zIndex: depthOf(z) + 1 }]} testID="plains-move-shot">
+      <Image source={BONE} style={{ position: "absolute", left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, transform: [{ rotate: `${flown * 3 * Math.PI}rad` }] }} />
+    </View>
+  );
 };
 
 /** An avalanche's boulders, one a lane, rolling down the field from the fence once its wind-up is over. */
@@ -340,6 +452,7 @@ const Coconut = ({ cam, from, to, flown, scale, art }: { cam: PlainsCamera; from
 };
 
 const styles = StyleSheet.create({
+  centre: { position: "absolute", width: 0, height: 0 },
   ring: { position: "absolute", borderWidth: 2.5, borderColor: colours.stompRing, alignItems: "center", justifyContent: "center" },
   lane: { position: "absolute", borderWidth: 2.5, borderColor: colours.stompRing, justifyContent: "center", overflow: "hidden" },
   shot: { position: "absolute", left: 0, top: 0 },
