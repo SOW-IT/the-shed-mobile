@@ -73,7 +73,9 @@ import { aimsCircle } from "../../../shared/plainsGroundAim";
 import { aimingStick, easeAim, fineStick, groundAim, holdAim, lockHolds, nextAim, NO_AIM, NO_EASED_AIM, NO_KEY_AIM, restartKeyAim, steerKeyAim, walkKeyAim, type AimState, type EasedAim, type HeldAim, type KeyAim } from "./groundAim";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick, type UltimateShown } from "../../../shared/plainsRoom";
 import { PARTY_REFUSALS, type PartyAskKind } from "../../../shared/plainsParty";
+import { playEffect } from "../effects";
 import { effectsOf, flightMs, keptFor, trailOf } from "./fieldEffects";
+import { cuesOf, SKILL_SOUND, swingOf } from "./fieldSounds";
 import { timeShots, type ShotTime, type Volleys } from "./shotTiming";
 import { afterStall, firstCopy, linkStalled, newKnownState, retryWait, roomStalled, STALL_MS, wholeState, withProfiles } from "./roomWire";
 
@@ -305,6 +307,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let seen: { welcomedAt: number | null; stateAt: number | null; drawnAt: number | null } = { welcomedAt: null, stateAt: null, drawnAt: null };
     const roundTrip = () => (roundTrips.length === 0 ? ROUND_TRIP_MS : [...roundTrips].sort((a, b) => a - b)[Math.floor(roundTrips.length / 2)]);
     let localSwing: LocalSwing = { at: null, lastEnd: 0 };
+    /** The swing whose sound has played: each plays once, as it starts here. */
+    let swingHeard: number | null = null;
     let learned: Learned = [];
     let jobLearned: LearnedJobSkills = [];
     let readyAt: Partial<Record<CastSkill, number>> = {};
@@ -426,6 +430,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         }),
       ];
       midKnock.clear();
+      if (!stale) for (const cue of cuesOf(events, me, { at: where, jobOf: (fighter) => where(fighter)?.job, kindOf: (monster) => lastShown.get(monster)?.kind })) playEffect(cue.sound, cue.volume);
       if (events.some((event) => event.kind === "hurt" && event.fighter === me)) hurtAt.current = local;
       for (const event of events) {
         if (event.kind === "died" && event.fighter === me) setDefeated({ lost: event.lost });
@@ -530,6 +535,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const pressedAt = pressRef.current;
       const press: Press | null = pressedAt === null || castingNow || stalled ? null : { id: pressedAt, ago: local - pressedAt };
       localSwing = nextLocalSwing(localSwing, sentAttack.current && !castingNow, seenMe.dead, now, press, swingDuration);
+      if (localSwing.at !== null && localSwing.at !== swingHeard) {
+        swingHeard = localSwing.at;
+        playEffect(swingOf(myJob));
+      }
       const swingAt = shownSwingAt(localSwing, seenMe.swingAt, now, swingDuration);
       if (!own) own = startOwn(newest, local);
       if (heardAt !== latest.at) {
@@ -661,6 +670,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
           const stab = isLungeStab(skill) ? jobMotion(skill, level, { ...me, lockedOn }, heading, now, shownMonsters) : null;
           localCast = { skill, at: now, heading, level, landed: firstHitMs(skill) === null, ...(stab ? { moveMs: stab.moveMs } : {}) };
+          playEffect(SKILL_SOUND[skill]);
           safeUntil = safeAfterRelease(skill, held, now, safeUntil);
           if (skill === "galearrow") {
             const length = galeLength(me, heading, map);
@@ -695,6 +705,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         localSwing = { at: null, lastEnd: now };
         readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
         localCast = { skill, at: now, heading: castHeading, level, landed: firstHitMs(skill) === null, ...(motion && isRushSkill(skill) ? { moveMs: motion.moveMs } : {}) };
+        playEffect(SKILL_SOUND[skill]);
         safeUntil = safeAfterRush(skill, motion?.moveMs ?? 0, now, safeAfterCast(skill, level, now, safeUntil));
         if (isUltimateId(skill)) localUlt = { skill, at: now, until: now + ultimateLastsMs(skill) };
         const push = skill === "dash" ? dashPush(heading) : (motion?.push ?? null);

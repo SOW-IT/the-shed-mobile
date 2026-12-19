@@ -1,0 +1,242 @@
+import type { FieldEvent, MonsterKind } from "../../../shared/plains";
+import type { CastSkill, Job } from "../../../shared/plainsJobs";
+import type { EffectName } from "../effects";
+
+/**
+ * What the field sounds like: which effect each skill, class and monster
+ * plays, and which effects a batch of the room's events plays. Your own
+ * swings and casts play the moment you make them (usePlainsRoom), not when
+ * the room's word comes back; everything else plays as it's shown.
+ */
+
+/** Other players' sounds, beside your own at 1. */
+export const OTHERS_VOLUME = 0.35;
+
+/** How far from you, about a screen, another player's sounds are heard: they're heard only when on screen. */
+export const HEAR_X = 10;
+const HEAR_Z = 7;
+
+/** A basic attack's sound, by class: a sword for anyone before they choose one. */
+export const swingOf = (job: Job | undefined): EffectName => (job === "mage" ? "swing-staff" : job === "archer" ? "swing-bow" : job === "rogue" ? "swing-dagger" : "swing-sword");
+
+/** Each skill's sound, by its family. A skill added without one fails the typecheck. */
+export const SKILL_SOUND: Record<CastSkill, EffectName> = {
+  // Everyone's
+  heavy: "skill-strike",
+  dash: "skill-rush",
+  pierce: "skill-rush",
+  // The Mage
+  twinclaw: "skill-strike",
+  tripleclaw: "skill-strike",
+  clawbarrage: "skill-strike",
+  fireball: "skill-fire",
+  pyroblast: "skill-fire",
+  meteororb: "skill-fire",
+  meteorshower: "skill-fire",
+  arcaneorb: "skill-arcane",
+  orbexplosion: "skill-arcane",
+  chainreaction: "skill-arcane",
+  warp: "skill-blink",
+  novastep: "skill-blink",
+  blink: "skill-blink",
+  singularity: "skill-blink",
+  shockstep: "skill-blink",
+  sanctuary: "skill-heal",
+  guardianlight: "skill-heal",
+  groupheal: "skill-heal",
+  hallowedground: "skill-heal",
+  lifeward: "skill-heal",
+  // The Archer
+  tripleshot: "skill-volley",
+  doubleshot: "skill-volley",
+  piercingarrow: "skill-volley",
+  deadeye: "skill-volley",
+  ballistabolt: "skill-volley",
+  pinningshot: "skill-volley",
+  scattershot: "skill-volley",
+  nailingshot: "skill-volley",
+  suppressingfire: "skill-volley",
+  rollshot: "skill-volley",
+  arrowrain: "skill-rain",
+  arrowstorm: "skill-rain",
+  stormwall: "skill-rain",
+  fallingstar: "skill-rain",
+  starfall: "skill-rain",
+  hawkcompanion: "skill-hawk",
+  raptor: "skill-hawk",
+  scouthawk: "skill-hawk",
+  skyhunter: "skill-hawk",
+  eagleeye: "skill-hawk",
+  // The Warrior
+  staggerblow: "skill-strike",
+  crushingblow: "skill-strike",
+  cleave: "skill-strike",
+  whirlwind: "skill-spin",
+  tempest: "skill-spin",
+  rush: "skill-rush",
+  stunningcharge: "skill-rush",
+  trample: "skill-rush",
+  ironwall: "skill-shout",
+  fortress: "skill-shout",
+  warcry: "skill-shout",
+  juggernaut: "skill-rush",
+  batteringram: "skill-rush",
+  thornwall: "skill-shout",
+  rallyingcry: "skill-shout",
+  // The Rogue
+  flurry: "skill-strike",
+  twinstab: "skill-strike",
+  triplestab: "skill-strike",
+  cyclone: "skill-spin",
+  fanofknives: "skill-spin",
+  bladestorm: "skill-spin",
+  barbedvolley: "skill-volley",
+  daggervolley: "skill-volley",
+  assassinate: "skill-blink",
+  backstab: "skill-blink",
+  twinshadows: "skill-blink",
+  shadowstep: "skill-blink",
+  dodge: "skill-blink",
+  smokescreen: "skill-blink",
+  smokebomb: "skill-blink",
+  // Ultimates
+  arcanebeam: "ultimate",
+  galearrow: "ultimate",
+  rage: "ultimate",
+  shadowveil: "ultimate",
+};
+
+type Size = "small" | "mid" | "big";
+
+/** How big each monster sounds when it's hurt. A monster added without one fails the typecheck. */
+const MONSTER_SIZE: Record<MonsterKind, Size> = {
+  "green-snail": "small",
+  "blue-snail": "small",
+  "red-snail": "small",
+  mushroom: "small",
+  slime: "small",
+  "blue-slime": "small",
+  crab: "small",
+  snake: "small",
+  bat: "small",
+  scorpion: "small",
+  "glow-worm": "small",
+  mole: "small",
+  "pale-newt": "small",
+  spiderling: "small",
+  "cave-wisp": "small",
+  "tunnel-rat": "small",
+  "lamp-moth": "small",
+  "track-cricket": "small",
+  "fuse-sprite": "small",
+  stump: "mid",
+  "horned-mushroom": "mid",
+  monkey: "mid",
+  pig: "mid",
+  "ribboned-pig": "mid",
+  lobster: "mid",
+  deer: "mid",
+  boar: "mid",
+  hawk: "mid",
+  skeleton: "mid",
+  mummy: "mid",
+  "mountain-goat": "mid",
+  wolf: "mid",
+  eagle: "mid",
+  vulture: "mid",
+  "sand-worm": "mid",
+  "crystal-crab": "mid",
+  "boulder-bug": "mid",
+  "drain-eel": "mid",
+  "rust-centipede": "mid",
+  "clockwork-porter": "mid",
+  bull: "big",
+  "stone-golem": "big",
+  yeti: "big",
+  "giant-snail": "big",
+  "giant-monkey": "big",
+  "giant-bull": "big",
+  "golem-king": "big",
+  "great-yeti": "big",
+  "sand-wyrm": "big",
+  "crystal-spider": "big",
+  "runaway-engine": "big",
+};
+
+export const hurtOf = (kind: MonsterKind): EffectName => `hurt-${MONSTER_SIZE[kind]}`;
+
+type Cue = { sound: EffectName; volume: number };
+
+type Spot = { x: number; z: number };
+
+type Seen = {
+  /** Where a fighter is, or null if they've gone. */
+  at: (fighter: string) => Spot | null;
+  jobOf: (fighter: string) => Job | undefined;
+  /** What kind a monster is, if it's still known. */
+  kindOf: (monster: number) => MonsterKind | undefined;
+};
+
+/**
+ * The effects a batch of the room's events plays for `me`: your own at full
+ * volume, another player's at OTHERS_VOLUME and only when it's about a screen
+ * from you, and what only happens to you (hurt, a level up, a pickup) only
+ * for you. Your own swings and casts aren't here: they played as you made
+ * them.
+ */
+export const cuesOf = (events: readonly FieldEvent[], me: string, seen: Seen): Cue[] => {
+  const here = seen.at(me);
+  const near = (spot: Spot | null) => here !== null && spot !== null && Math.abs(spot.x - here.x) <= HEAR_X && Math.abs(spot.z - here.z) <= HEAR_Z;
+  const theirs = (spot: Spot | null) => (near(spot) ? OTHERS_VOLUME : 0);
+  const cues: Cue[] = [];
+  const add = (sound: EffectName, volume: number) => {
+    if (volume > 0) cues.push({ sound, volume });
+  };
+  for (const event of events) {
+    switch (event.kind) {
+      case "hit": {
+        const volume = event.by === me ? 1 : theirs(event);
+        // Another player's basic swing comes with its hit; their skills came with their cast.
+        if (event.by !== me && event.skill === undefined) add(swingOf(seen.jobOf(event.by)), volume);
+        add(event.crit ? "crit" : "hit", volume);
+        const kind = seen.kindOf(event.monster);
+        if (kind) add(hurtOf(kind), volume);
+        break;
+      }
+      case "miss":
+        if (event.fighter !== me) add(swingOf(seen.jobOf(event.fighter)), theirs(seen.at(event.fighter)));
+        break;
+      case "cast":
+        if (event.fighter !== me) add(SKILL_SOUND[event.skill], theirs(event));
+        break;
+      case "kill":
+        add("defeated", event.exp[me] !== undefined ? 1 : theirs(event));
+        break;
+      case "hurt":
+        if (event.fighter === me && (event.damage > 0 || event.blocked === undefined)) add("you-hurt", event.poison ? 0.6 : 1);
+        break;
+      case "died":
+        if (event.fighter === me) add("you-down", 1);
+        break;
+      case "level":
+        add("level-up", event.fighter === me ? 1 : theirs(seen.at(event.fighter)));
+        break;
+      case "spoil":
+      case "gear":
+        if (event.to === me) add("pickup", 1);
+        break;
+      case "drink":
+        if (event.fighter === me) add("potion", 1);
+        break;
+      case "portal":
+        if (event.fighter === me) add("arrive", 1);
+        break;
+      case "boss":
+        add("boss-roar", 1);
+        break;
+      default:
+        break;
+    }
+  }
+  return cues;
+};

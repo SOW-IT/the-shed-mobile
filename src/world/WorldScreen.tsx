@@ -115,6 +115,7 @@ import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
 import { useMahjong } from "./mahjong/useMahjong";
 import { placeInSentence } from "./view";
+import { playEffect } from "./effects";
 
 const PLAINS_CHAT_LINES = 3;
 
@@ -182,7 +183,10 @@ const RoundButton = ({
   badge?: number;
 }) => (
   <Pressable
-    onPress={onPress}
+    onPress={() => {
+      playEffect("ui-tap");
+      onPress();
+    }}
     accessibilityRole="button"
     accessibilityLabel={badge > 0 ? `${label}, ${badge} online` : label}
     testID={testID}

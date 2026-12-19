@@ -22,6 +22,7 @@ import { PotionIcon } from "./PotionIcon";
 import { PopIn } from "./PopIn";
 import { TapBox } from "./TapBox";
 import { useShopTraded } from "../shopArea";
+import { playEffect } from "../effects";
 
 
 type GearShopTab = "swords" | "armour" | "potions" | "sell";
@@ -44,12 +45,13 @@ export const GearShop = ({ keeper, tab, balance, itemStyle, onDone }: { keeper: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<SpoilId | null>(null);
-  const run = async (work: () => Promise<string>) => {
+  const run = async (work: () => Promise<string>, sound: "buy" | "sell" = "buy") => {
     setBusy(true);
     setError(null);
     equip.clear();
     try {
       onDone(await work());
+      playEffect(sound);
       traded?.();
     } catch (e) {
       setError(failure(e));
@@ -194,7 +196,7 @@ export const GearShop = ({ keeper, tab, balance, itemStyle, onDone }: { keeper: 
                     stat={<StatChip icon={statIcon(GEAR[id].slot === "sword")} value={statValue(id)} />}
                     footer={
                       <TapBox
-                        onPress={() => void run(async () => `Sold for ${(await sellGear({ item: id, keeper })).coins} coins.`)}
+                        onPress={() => void run(async () => `Sold for ${(await sellGear({ item: id, keeper })).coins} coins.`, "sell")}
                         disabled={working}
                         accessibilityRole="button"
                         accessibilityLabel={`Sell the ${GEAR[id].name} for ${sellPrice(id)} coins`}
@@ -222,7 +224,7 @@ export const GearShop = ({ keeper, tab, balance, itemStyle, onDone }: { keeper: 
             ) : null}
             {choice ? (
               <TapBox
-                onPress={() => void run(async () => `Sold for ${coinCount((await sellSpoils({ stack: choice, keeper })).coins)}.`)}
+                onPress={() => void run(async () => `Sold for ${coinCount((await sellSpoils({ stack: choice, keeper })).coins)}.`, "sell")}
                 disabled={working}
                 accessibilityRole="button"
                 accessibilityLabel={`Sell these spoils for ${coinCount((spoils.find(([id]) => id === choice)?.[1] ?? 0) * spoilPrice(choice))}`}
@@ -237,7 +239,7 @@ export const GearShop = ({ keeper, tab, balance, itemStyle, onDone }: { keeper: 
             ) : null}
             {spoils.length > 0 ? (
               <TapBox
-                onPress={() => void run(async () => `Sold for ${coinCount((await sellSpoils({ keeper })).coins)}.`)}
+                onPress={() => void run(async () => `Sold for ${coinCount((await sellSpoils({ keeper })).coins)}.`, "sell")}
                 disabled={working}
                 accessibilityRole="button"
                 accessibilityLabel={`Sell all spoils for ${coinCount(allSpoils)}`}

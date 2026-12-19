@@ -7,10 +7,12 @@
 //
 // Music goes to assets/sounds/music/<name>.m4a: loudness-matched to -16 LUFS
 // (two-pass loudnorm), AAC 96 kbps stereo. Effects go to
-// assets/sounds/effects/<name>.wav: 16-bit mono, peaking at -3 dBFS, so they
-// start without a decoder's delay. Needs ffmpeg on the PATH.
+// assets/sounds/effects/<name>.wav: 16-bit mono, each peaking at its own
+// level (`peak`, -3 dBFS at most), so they start without a decoder's delay;
+// their lengths go to assets/sounds/effects/lengths.json, which the app's
+// effects limit counts by. Needs ffmpeg on the PATH.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -57,14 +59,21 @@ try {
     ffmpeg(["-y", "-loglevel", "error", "-i", wav, "-af", `${norm},aresample=${SR}`, "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "-map_metadata", "-1", "-fflags", "+bitexact", out]);
     console.log(`music/${name}.m4a: ${(audio.L.length / SR).toFixed(1)} s`);
   }
-  for (const [name, render] of Object.entries(EFFECTS)) {
+  const lengthsFile = join(ROOT, "assets/sounds/effects/lengths.json");
+  const lengths = JSON.parse(readFileSync(lengthsFile, "utf8"));
+  for (const [name, { render, peak }] of Object.entries(EFFECTS)) {
     if (!wanted(name)) continue;
-    const { L, R } = normalize(render(), 0.708); // -3 dBFS
+    if (!(peak > 0 && peak <= 0.708)) throw new Error(`effects/${name}: peak ${peak} isn't above 0 and at most 0.708 (-3 dBFS)`);
+    const { L, R } = normalize(render(), 0.708);
     const mono = L.map((v, i) => (v + R[i]) / 2);
     const out = join(ROOT, "assets/sounds/effects", `${name}.wav`);
-    writeWav(out, normalize({ L: mono, R: mono }, 0.708), { channels: 1 });
+    writeWav(out, normalize({ L: mono, R: mono }, peak), { channels: 1 });
+    lengths[name] = Math.round((L.length / SR) * 1000);
     console.log(`effects/${name}.wav: ${(L.length / SR).toFixed(2)} s`);
   }
+  // Every effect there is, in the score's order: one taken out of the score leaves the table too.
+  const sorted = Object.fromEntries(Object.keys(EFFECTS).filter((name) => lengths[name] !== undefined).map((name) => [name, lengths[name]]));
+  writeFileSync(lengthsFile, `${JSON.stringify(sorted, null, 2)}\n`);
 } finally {
   rmSync(work, { recursive: true, force: true });
 }
