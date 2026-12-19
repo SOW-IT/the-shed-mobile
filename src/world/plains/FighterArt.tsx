@@ -18,7 +18,7 @@ import { WardWings } from "./MageLayer3Fx";
 import { PrimedGlow } from "./RogueFx";
 import { RallyBanner, SureSwingGlow, TempestRings, ThornSpikes } from "./WarriorLayer3Fx";
 import { CompanionHawk } from "./ArcherFourthFx";
-import { ShadowFigure, shadowSpots } from "./RogueFourthFx";
+import { ShadowFigure, shadowLook, shadowSpots } from "./RogueFourthFx";
 import { FortressGlow, WhirlCharge } from "./WarriorFx";
 import { AT_REST, bowPose, mixPose, motionOf, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
@@ -164,7 +164,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
       {shadows !== null
         ? shadowSpots(cam, shadows.skill).map((spot) => (
             <ShadowFigure key={spot.key} spot={spot} foot={figure.foot} at={shadows.at} until={shadows.until} now={now}>
-              <Avatar figure={figure} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} />
+              <Avatar figure={figure} pose={pose} look={shadowLook(look)} t={0} seed={1} stride={stride} doing={doing} capColour={colours.shadowSmudge} />
             </ShadowFigure>
           ))
         : null}

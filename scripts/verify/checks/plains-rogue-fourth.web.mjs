@@ -3,7 +3,8 @@
 // rules, how much of each hit a shadow copies among them). Two seeded Lv. 45 Rogues, Shadow Clone at rank 5:
 //  - On the Twin Fang path: Shadow Dance hangs under Twin Fang at rank 2, Shadow Army off its path. In The Highlands 1 a
 //    press of the fourth key calls one shadow, which stands by the Rogue while they stab a monster.
-//  - On the Split Shade path: Shadow Army's three shadows stand by the Rogue.
+//  - On the Split Shade path: Shadow Army's three shadows stand by the Rogue, and go when their time is up. The check
+//    waits for that at the gate it came in by, having hit nothing: standing among the boars for 8 s got a Rogue killed.
 // Nothing is learned, so one of each serves every run.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -68,9 +69,14 @@ const signIn = async (who) => {
   if ((await page.getByTestId("plains-me").count()) > 0) await backToGarden(page);
   return page;
 };
+/** Back to the Garden: through the leave menu, or the defeat card's button if a boar beat the Rogue while they hunted. */
 const backToGarden = async (page) => {
-  await page.getByTestId("plains-leave").click();
-  await page.getByTestId("plains-leave-garden").click();
+  const defeated = page.getByTestId("plains-defeated").getByText("Back to the Garden", { exact: true });
+  if ((await page.getByTestId("plains-defeated").count()) > 0) await defeated.click();
+  else {
+    await page.getByTestId("plains-leave").click();
+    await page.getByTestId("plains-leave-garden").click();
+  }
   await page.getByTestId("world-me").waitFor({ state: "attached" });
 };
 const openSkills = async (page) => {
@@ -159,7 +165,8 @@ try {
   await armyRogue.keyboard.press(await ringKey(armyRogue, "Shadow Army"));
   await expect(armyRogue, "a press of Shadow Army calls the shadows", armyRogue.waitForFunction(() => window.seen.shadows?.skill === "shadowarmy").then(() => true, () => false));
   await expect(armyRogue, "three shadows stand by the Rogue", armyRogue.waitForFunction(() => window.seen.drawn === 3, undefined, { timeout: 5_000 }).then(() => true, () => false));
-  await hunt(armyRogue, () => window.seen.hurt && window.seen.shadows !== null);
+  // The shadows fade in over 0.3 s: the picture is of them once they're in.
+  await armyRogue.waitForFunction(() => window.seen.shadows !== null && window.seen.now >= window.seen.shadows.at + 800);
   await armyRogue.screenshot({ path: `${OUT}/plains-rogue-fourth-3-army.png` });
   // Gone, none is drawn.
   await expect(armyRogue, "the shadows go when their time is up", armyRogue.waitForFunction(() => window.seen.shadows === null && document.querySelectorAll('[data-testid="plains-me"] [data-testid="plains-shadow-clone"]').length === 0, undefined, { timeout: 15_000 }).then(() => true, () => false));
