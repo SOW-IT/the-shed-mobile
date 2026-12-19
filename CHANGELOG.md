@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.197] - 2026-12-19
+
+### Changed
+- Each flying monster now moves and attacks its own way. Hawks hover beside you, then strafe through you in a straight line and shove you aside. Bats in The Ruins zig-zag under control, then swoop in three quick bites on curving arcs, healing a little each time (shown as a green +N). Only the eagle circles: it stoops from above and its landing sends out a shock wave. Vultures glide back and forth over you dropping three bones, then land beside the last one. Lamp moths jink as they chase and flutter over the spot before dusting it. Cave wisps aim ahead of where you are walking. Phones on an older app keep seeing the old dives and aren't hurt by attacks they can't draw.
+
 ## [2.17.196] - 2026-12-19
 
 ### Added
