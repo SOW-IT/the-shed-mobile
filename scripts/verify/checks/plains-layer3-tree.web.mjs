@@ -69,6 +69,10 @@ const openSkills = async (page) => {
 };
 
 /** Whether an element's whole box is inside the window. */
+// 44 points, less a hundredth: Chromium lays a 44-point box out at 43.99998 on some runs (CI, 19 Dec 2026), one
+// run in three. A box that really is short of 44 is a whole point or more short.
+const TAP_LEAST = 43.99;
+
 const inView = async (page, testId, viewport) => {
   const box = await page.getByTestId(testId).boundingBox();
   return box !== null && box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height;
@@ -89,7 +93,7 @@ const readTree = async (page, where, want, viewport) => {
     if (!viewport) continue;
     await expect(page, `${where}: ${skill}'s node is in view without scrolling`, inView(page, id, viewport));
     const box = await page.getByTestId(id).boundingBox();
-    await expect(page, `${where}: ${skill}'s node is at least 44 points to tap (got ${box ? `${box.width}x${box.height}` : "none"})`, box !== null && box.width >= 44 && box.height >= 44);
+    await expect(page, `${where}: ${skill}'s node is at least 44 points to tap (got ${box ? `${box.width}x${box.height}` : "none"})`, box !== null && box.width >= TAP_LEAST && box.height >= TAP_LEAST);
   }
 };
 

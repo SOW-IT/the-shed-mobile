@@ -81,6 +81,11 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   const named = !wide || panel.height >= NAMED_MIN;
   const tileSize = named ? 54 : 48;
   const [picked, setPicked] = useState<Pick | null>(null);
+  // The tile being held for its name: its column and pair are drawn over their neighbours, so the bubble shows whole.
+  const [held, setHeld] = useState<CastSkill | null>(null);
+  const hold = (id: CastSkill) => (on: boolean) => setHeld((was) => (on ? id : was === id ? null : was));
+  /** Which way a name bubble runs: inward from the tree's outer edges. */
+  const edgeOf = (n: number, of: number): "start" | "center" | "end" => (n === 0 ? "start" : n === of - 1 ? "end" : "center");
   const [asking, setAsking] = useState<CastSkill | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -252,11 +257,11 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
         </View>
       ) : null}
       <View style={[styles.tiles, job ? null : styles.tilesAlone]}>
-        {rows.map((row) => {
+        {rows.map((row, n) => {
           const state = tileState(row.at, row.max, row.open);
           const key = slotKey(slots.indexOf(row.id), bindings);
           return (
-            <View key={row.id} style={styles.column}>
+            <View key={row.id} style={[styles.column, held === row.id ? styles.onTop : null]}>
               <SkillTile
                 icon={SKILL_ICONS[row.id]}
                 at={row.at}
@@ -268,6 +273,8 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
                 pop={pop.id === row.id ? pop.n : 0}
                 label={`${row.name}, ${job ? "rank" : "skill level"} ${row.at} of ${row.max}${row.open && row.at < row.max ? ", ready to learn" : ""}${key ? `, on ${key}` : ""}`}
                 name={row.name}
+                bubble={edgeOf(n, rows.length)}
+                onHold={hold(row.id)}
                 onPress={() => pick(row.id)}
                 testID={`plains-skill-row-${row.id}`}
                 levelTestID={`plains-skill-level-${row.id}`}
@@ -283,8 +290,9 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
         <View style={[styles.pairs, !named ? styles.pairsShort : null, tight ? styles.pairsTight : null]} testID="plains-skill-upgrades">
           {rows.map((row, n) => {
             const pair = pairs[n];
+            const holding = pair.some((up) => up.id === held || thirds.some((one) => one.id === held && one.upgrade?.from === up.id));
             return (
-              <View key={row.id} style={styles.column}>
+              <View key={row.id} style={[styles.column, holding ? styles.onTop : null]}>
                 {pair.length > 0 ? (
                   <>
                     <View style={[styles.fork, tight ? styles.forkTight : null]} pointerEvents="none">
@@ -292,14 +300,14 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
                       <View style={[styles.forkBar, row.at >= row.max ? styles.lineOn : null]} />
                     </View>
                     <View style={styles.pair}>
-                      {pair.map((up) => {
+                      {pair.map((up, k) => {
                         const state = up.upgrade?.state ?? "locked";
                         const third = thirds.find((one) => one.upgrade?.from === up.id);
                         // A layer 3 takes its upgrade's slot: the key shows on the upgrade's tile, where the path is.
                         const key = slotKey(Math.max(slots.indexOf(up.id), third ? slots.indexOf(third.id) : -1), bindings);
                         const words = state === "locked" ? "locked" : state === "open" ? (up.open ? "ready to choose" : "needs a class point") : state === "closed" ? "not chosen" : `rank ${up.at} of ${up.max}`;
                         return (
-                          <View key={up.id} style={styles.pairItem}>
+                          <View key={up.id} style={[styles.pairItem, held === up.id || (third !== undefined && held === third.id) ? styles.onTop : null]}>
                             <View style={[styles.forkDrop, state === "taken" ? styles.lineOn : null]} pointerEvents="none" />
                             <SkillTile
                               icon={SKILL_ICONS[up.id]}
@@ -313,12 +321,14 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
                               ranked={state === "taken"}
                               label={`${up.name}, ${words}${key ? `, on ${key}` : ""}`}
                               name={up.name}
+                              bubble={edgeOf(n * pair.length + k, rows.length * pair.length)}
+                              onHold={hold(up.id)}
                               onPress={() => pick(up.id)}
                               testID={`plains-skill-row-${up.id}`}
                               levelTestID={`plains-skill-level-${up.id}`}
                             />
                             {named ? <PairName name={up.name} off={state === "closed"} /> : null}
-                            {third ? <ThirdNode row={third} size={thirdSize} tight={tight} named={named} selected={shown === third.id} pop={pop.id === third.id ? pop.n : 0} onPress={() => pick(third.id)} /> : null}
+                            {third ? <ThirdNode row={third} size={thirdSize} tight={tight} named={named} bubble={edgeOf(n * pair.length + k, rows.length * pair.length)} onHold={hold(third.id)} selected={shown === third.id} pop={pop.id === third.id ? pop.n : 0} onPress={() => pick(third.id)} /> : null}
                           </View>
                         );
                       })}
@@ -404,7 +414,7 @@ type DetailProps = { row: Row; job: Job | undefined; wide: boolean; asking: bool
  * An upgrade's layer 3, the tree's third tier, under it: faded while locked or off your path, bright once the upgrade
  * is at its top rank, as a locked upgrade is under its skill (Daniel, 19 Dec 2026: "show it as a faded skill like layer 2").
  */
-const ThirdNode = ({ row, size, tight, named, selected, pop, onPress }: { row: Row; size: number; tight: boolean; named: boolean; selected: boolean; pop: number; onPress: () => void }) => {
+const ThirdNode = ({ row, size, tight, named, bubble, onHold, selected, pop, onPress }: { row: Row; size: number; tight: boolean; named: boolean; bubble: "start" | "center" | "end"; onHold: (held: boolean) => void; selected: boolean; pop: number; onPress: () => void }) => {
   const state = row.upgrade?.state ?? "locked";
   const from = row.upgrade ? JOB_SKILL_TABLE[row.upgrade.from].name : "";
   const opens = state === "locked" ? `, max ${from} to open` : "";
@@ -426,6 +436,8 @@ const ThirdNode = ({ row, size, tight, named, selected, pop, onPress }: { row: R
         minBox={tight ? THIRD_BOX : 0}
         label={`${row.name}, layer 3, ${standing(row)}${opens}`}
         name={row.name}
+        bubble={bubble}
+        onHold={onHold}
         onPress={onPress}
         testID={`plains-skill-row-${row.id}`}
         levelTestID={`plains-skill-level-${row.id}`}
@@ -457,13 +469,15 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
   const from = upgrade ? JOB_SKILL_TABLE[upgrade.from] : null;
   const other = upgrade?.other ? JOB_SKILL_TABLE[upgrade.other].name : null;
   // A word or two each (19 Dec 2026): what it means in full is in the tile's screen-reader label.
+  // Read out in full: "0 → 1" alone is bare numbers to a screen reader (Fable on #1022).
+  const said = upgrade?.state === "open" && !open ? "Needs a class point" : upgrade?.state === "locked" ? "Locked" : upgrade?.state === "closed" ? (upgrade.layer3 ? "Not on your path" : "Not chosen") : choosing ? "Ready to choose" : at >= max ? "Max rank" : `Rank ${at} to ${at + 1}`;
   const tag = upgrade?.state === "open" && !open ? "Needs a point" : upgrade?.state === "locked" ? "Locked" : upgrade?.state === "closed" ? "Off path" : choosing ? "Pick one" : at >= max ? "Max" : `${at} → ${at + 1}`;
   const waiting = upgrade !== undefined && upgrade.state !== "taken";
   return (
     <>
       <View style={styles.detailTop}>
         <Text style={styles.detailName}>{name}</Text>
-        <Text style={styles.detailTag} testID="plains-skill-detail-tag">{tag}</Text>
+        <Text style={styles.detailTag} accessibilityLabel={said} testID="plains-skill-detail-tag">{tag}</Text>
       </View>
       {upgrade && job && isJobSkillId(id) ? (
         // An upgrade plays what it does, as the Class tab's Moves card does, whether locked, ready or taken.
@@ -486,7 +500,7 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
         <ChangeChips changes={statChanges(id, at, max)} testID={`plains-skill-next-${id}`} />
       )}
       {upgrade?.state === "locked" && from ? (
-        <Text style={styles.note} testID="plains-skill-locked-note">{`Needs ${from.name} ${max}/${max}`}</Text>
+        <Text style={styles.note} testID="plains-skill-locked-note">{`Needs ${from.name} ${max}/${max}. Shown: its rank 1 beside ${from.name} ${max}/${max}.`}</Text>
       ) : upgrade?.state === "closed" && from ? (
         <Text style={styles.note} testID="plains-skill-closed-note">{upgrade.layer3 ? "Other path. Wilfred can switch it." : `You took ${other ?? "the other"}.`}</Text>
       ) : at >= max ? null : asking ? (
@@ -508,7 +522,7 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
       ) : (
         <TapBox box={[styles.spendBox, wide ? styles.bottom : null]} look={open ? styles.spend : styles.spendOff} disabled={!open} accessibilityRole="button" accessibilityLabel={`${verb} ${name}`} onPress={onAsk} testID="plains-skill-spend">
           <Ionicons name={open ? (choosing ? "git-branch" : "add-circle") : "star-outline"} size={16} color={open ? menu.onGold : menu.muted} />
-          <Text style={open ? styles.spendText : styles.spendOffText}>{open ? verb : "Needs a point"}</Text>
+          <Text style={open ? styles.spendText : styles.spendOffText}>{open ? verb : "Level up for a point"}</Text>
         </TapBox>
       )}
     </>
@@ -606,6 +620,7 @@ const styles = StyleSheet.create({
   pairNameOff: { opacity: 0.5 },
   note: { color: menu.muted, fontSize: 12, fontWeight: "600" },
   unnamed: { height: 4 },
+  onTop: { zIndex: 1 },
   tileName: { color: menu.ink, fontSize: 11, fontWeight: "600", maxWidth: "100%", marginTop: -2, marginBottom: 4 },
   inspector: { gap: 10, padding: 14, borderRadius: 22, backgroundColor: menu.soft },
   inspectorWide: { flexGrow: 1 },

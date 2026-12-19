@@ -28,6 +28,13 @@ type Props = {
   minBox?: number;
   /** Shown in a bubble over the tile while it is held: where the tree has no room to name it under the tile. */
   name?: string | undefined;
+  /**
+   * Which way the bubble runs from the tile: from its left edge rightward on the tree's left edge, from its right edge
+   * leftward on the right, centred between, so a long name stays inside the board (Fable on #1022).
+   */
+  bubble?: "start" | "center" | "end";
+  /** Told when the tile is held and let go, so the tree can draw the held tile's column over its neighbours. */
+  onHold?: (held: boolean) => void;
 };
 
 /** Under this a tile is small: its rank pill shrinks to its corner, clear of its icon. */
@@ -36,7 +43,7 @@ const SMALL_TILE = 34;
 const PUNCH_MS = 80;
 const BURST_MS = 750;
 
-export const SkillTile = ({ icon, at, max, state, size, selected, slotKey, pop, label, onPress, testID, levelTestID, ranked = true, minBox = 0, name }: Props) => {
+export const SkillTile = ({ icon, at, max, state, size, selected, slotKey, pop, label, onPress, testID, levelTestID, ranked = true, minBox = 0, name, bubble = "center", onHold }: Props) => {
   const [punch] = useState(() => new Animated.Value(0));
   const [burst] = useState(() => new Animated.Value(0));
   const [held, setHeld] = useState(false);
@@ -58,15 +65,26 @@ export const SkillTile = ({ icon, at, max, state, size, selected, slotKey, pop, 
   const ringScale = burst.interpolate({ inputRange: [0, 1], outputRange: [1.35, 1] });
   const rise = burst.interpolate({ inputRange: [0, 1], outputRange: [-26, 0] });
   const tileLook = state === "maxed" ? styles.maxed : state === "learned" ? styles.learned : state === "learnable" ? styles.learnable : state === "closed" ? styles.closed : styles.locked;
-  const iconColour = state === "maxed" ? menu.onGold : state === "locked" || state === "closed" ? menu.faint : menu.ink;
+  const iconColour = state === "maxed" ? menu.onGold : state === "locked" ? menu.faint : state === "closed" ? menu.muted : menu.ink;
   const radius = size / 2;
   const box = Math.max(size + 12, minBox);
   const small = size < SMALL_TILE;
   return (
     <Pressable
       onPress={onPress}
-      onLongPress={name ? () => setHeld(true) : undefined}
-      onPressOut={() => setHeld(false)}
+      onLongPress={
+        name
+          ? () => {
+              setHeld(true);
+              onHold?.(true);
+            }
+          : undefined
+      }
+      onPressOut={() => {
+        if (!held) return;
+        setHeld(false);
+        onHold?.(false);
+      }}
       delayLongPress={HOLD_MS}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -76,7 +94,9 @@ export const SkillTile = ({ icon, at, max, state, size, selected, slotKey, pop, 
     >
       <Animated.View style={[styles.lift, { transform: [{ scale }] }]}>
         <Animated.View pointerEvents="none" style={[styles.ring, { width: size + 8, height: size + 8, borderRadius: radius + 4, opacity: burst, transform: [{ scale: ringScale }] }]} />
-        <View style={[styles.tile, tileLook, { width: size, height: size, borderRadius: radius }, selected && styles.selected]}>
+        {/* Outside the tile, on the board: it shows on a gold tile as well, where a cream edge didn't (Fable on #1022). */}
+        {selected ? <View pointerEvents="none" style={[styles.selected, { width: size + 8, height: size + 8, borderRadius: radius + 4 }]} /> : null}
+        <View style={[styles.tile, tileLook, { width: size, height: size, borderRadius: radius }]}>
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.glow, { borderRadius: radius, opacity: burst }]} />
           <Ionicons name={icon} size={Math.round(size * 0.44)} color={iconColour} />
         </View>
@@ -95,7 +115,7 @@ export const SkillTile = ({ icon, at, max, state, size, selected, slotKey, pop, 
         </Animated.Text>
       </Animated.View>
       {held && name ? (
-        <View style={[styles.bubbleSpot, { left: (box - BUBBLE_ROOM) / 2 }]} pointerEvents="none" importantForAccessibility="no-hide-descendants" testID={`${testID}-name`}>
+        <View style={[styles.bubbleSpot, bubble === "start" ? { left: (box - size) / 2, alignItems: "flex-start" } : bubble === "end" ? { right: (box - size) / 2, alignItems: "flex-end" } : { left: (box - BUBBLE_ROOM) / 2 }]} pointerEvents="none" importantForAccessibility="no-hide-descendants" testID={`${testID}-name`}>
           <Text style={styles.bubble} numberOfLines={1}>
             {name}
           </Text>
@@ -121,10 +141,11 @@ const styles = StyleSheet.create({
   tile: { alignItems: "center", justifyContent: "center", borderWidth: 1, overflow: "hidden" },
   locked: { backgroundColor: menu.well, borderColor: menu.edge, borderStyle: "dashed" },
   learnable: { backgroundColor: menu.goldFill, borderColor: gold.light, borderWidth: 1.5 },
-  closed: { backgroundColor: menu.well, borderColor: menu.hairline, opacity: 0.45 },
+  // Faded, but still readable with no name under it on a phone on its side (Fable on #1022).
+  closed: { backgroundColor: menu.well, borderColor: menu.edge, opacity: 0.7 },
   learned: { backgroundColor: menu.greenFill, borderColor: menu.green },
   maxed: { backgroundColor: gold.light, borderColor: gold.light },
-  selected: { borderColor: menu.ink, borderWidth: 2, borderStyle: "solid" },
+  selected: { position: "absolute", borderWidth: 2, borderColor: menu.ink },
   glow: { backgroundColor: colours.skillGlow },
   rank: { position: "absolute", top: 0, right: 0, minWidth: 26, height: 17, paddingHorizontal: 4, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: menu.card, borderWidth: 1, borderColor: menu.edge },
   rankOpen: { borderColor: gold.light },

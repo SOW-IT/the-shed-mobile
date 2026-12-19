@@ -50,7 +50,7 @@ const Choice = <K extends WorldSettingKey>({
           style={({ pressed }) => [styles.choiceTap, fill && styles.choiceFill, pressed && styles.pressed]}
         >
           <View style={[styles.choice, value === option.value && styles.choiceOn]}>
-            <Text style={styles.choiceText} numberOfLines={1}>
+            <Text style={[styles.choiceText, value === option.value && styles.choiceTextOn]} numberOfLines={1}>
               {option.text}
             </Text>
           </View>
@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   scroll: { flexGrow: 0 },
   rows: { gap: 8, paddingHorizontal: 12, paddingBottom: 12 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 18, backgroundColor: menu.soft, shadowColor: menu.shadow, shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 18, backgroundColor: menu.soft },
   rowIcon: { width: 22, textAlign: "center" },
   rowText: { flex: 1, gap: 1 },
   rowTitle: { fontSize: 15, fontWeight: "600", color: menu.ink },
@@ -211,17 +211,20 @@ const styles = StyleSheet.create({
   toggle: { width: 44, height: 26, borderRadius: 13, padding: 3, backgroundColor: menu.raised },
   toggleOn: { backgroundColor: menu.green },
   knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: menu.ink },
-  knobOn: { transform: [{ translateX: 18 }] },
+  // Dark on the green track, so on reads by more than the track's colour.
+  knobOn: { transform: [{ translateX: 18 }], backgroundColor: menu.onGold },
   choices: { flexDirection: "row", gap: 4, padding: 3, borderRadius: 16, backgroundColor: glass.scrim },
   // Each 28pt chip takes a 44pt tap: its box reaches 5pt past the control's edge, into the row's padding.
   choiceTap: { minHeight: 44, marginVertical: -8, borderRadius: 22, justifyContent: "center" },
   choice: { minWidth: 46, height: 28, paddingHorizontal: 10, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  choiceOn: { backgroundColor: menu.raised },
+  // Cream with dark ink: the chosen one has to stand out on a phone outdoors (Fable on #1022).
+  choiceOn: { backgroundColor: menu.ink },
   choicesFill: { alignSelf: "stretch" },
   choiceFill: { flex: 1, minWidth: 0 },
   stacked: { flexDirection: "column", alignItems: "stretch" },
   stackedHead: { flexDirection: "row", alignItems: "center", gap: 10 },
   choiceText: { color: menu.ink, fontWeight: "700", fontSize: 13 },
+  choiceTextOn: { color: menu.onGold, fontWeight: "800" },
   pingSample: { flexDirection: "row", alignItems: "center", gap: 4 },
   pingMs: { color: menu.ink, fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] },
 });
