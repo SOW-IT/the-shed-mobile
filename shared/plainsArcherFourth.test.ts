@@ -292,6 +292,19 @@ describe("the hawk's upgrades", () => {
     expect(new Set(hits(rained, "arrowrain").map((e) => e.monster)).size, "the rain hit all three adds").toBe(3);
     expect(boss.spotted?.until, "the boss keeps its mark").toBeGreaterThan(field.now);
     expect(adds.filter((m) => m.spotted !== undefined && m.spotted.until > field.now).length).toBe(2);
+    // A new call takes the old hawk's marks with it, so no more than three are ever held (CodeRabbit on #1026).
+    const again = archer(withHawk("eagleeye"));
+    const four = monsters(again, [{ x: -2, z: 3 }, { x: -0.7, z: 3 }, { x: 0.7, z: 3 }, { x: 2, z: 3 }]);
+    askCast(again, "me", "eagleeye", "cast", null);
+    run(again, 600);
+    for (const m of four.slice(0, 3)) m.spotted = { by: "me", until: again.now + 4000, more: 0.1 };
+    const old = again.fighters.me.hawk;
+    if (old) old.marked = [102, 101, 100];
+    again.fighters.me.readyAt = {};
+    askCast(again, "me", "eagleeye", "cast", null);
+    run(again, 100);
+    expect(again.fighters.me.hawk).not.toBe(old);
+    expect(four.filter((m) => m.spotted !== undefined && m.spotted.until > again.now)).toHaveLength(0);
     // The hawk's time up (brought on here): every mark it laid ends with it, though each had 4 s to run.
     const flying = field.fighters.me.hawk;
     if (flying) flying.until = field.now + 200;
