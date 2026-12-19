@@ -67,7 +67,8 @@ const oneCast = (id: JobSkillId, rank: number) => {
 
 describe("which skills are the Archer's upgrades", () => {
   test("every Archer skill opens a pair", () => {
-    expect(skillsOfJob("archer")).toEqual(["doubleshot", "rollshot", "arrowrain"]);
+    expect(skillsOfJob("archer")).toEqual(["doubleshot", "rollshot", "arrowrain", "hawkcompanion"]);
+    expect(upgradesOf("hawkcompanion")).toEqual(["raptor", "scouthawk"]);
     expect(upgradesOf("doubleshot")).toEqual(["tripleshot", "piercingarrow"]);
     expect(upgradesOf("rollshot")).toEqual(["pinningshot", "scattershot"]);
     expect(upgradesOf("arrowrain")).toEqual(["arrowstorm", "fallingstar"]);
