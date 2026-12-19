@@ -9,12 +9,17 @@ import { blurBehind, itemStyle, popStyle, scrimStyle, useOverlayClock, WifiBars 
 import { glass, hud } from "./palette";
 import { TapBox } from "./plains/TapBox";
 import { saverOn, useWorldSetting, type WorldSettingKey, type WorldSettingValue } from "./settings";
+import { playSound, soundAvailable } from "@/lib/sound";
+import { setSoundSettings, useSoundSettings } from "@/lib/soundSettings";
+import { VolumeSlider } from "./VolumeSlider";
 
 export const Toggle = ({ on, label, hint, onChange, testID }: { on: boolean; label: string; hint?: string; onChange: (on: boolean) => void; testID: string }) => (
   <Pressable
     onPress={() => onChange(!on)}
     accessibilityRole="switch"
     accessibilityState={{ checked: on }}
+    // react-native-web reads aria-checked, not accessibilityState: without it a browser can't tell the switch is on.
+    aria-checked={on}
     accessibilityLabel={label}
     accessibilityHint={hint}
     testID={testID}
@@ -88,6 +93,9 @@ const StackedRow = ({ icon, title, children, style }: { icon: string; title: str
 
 const SAMPLE_TIME = "[2:15 PM]";
 
+// Played when the Effects slider is let go, to hear the new level.
+const EFFECT_SAMPLE = require("../../assets/sounds/effects/sample.wav") as number;
+
 export const SettingsPanel = ({
   open,
   top,
@@ -103,12 +111,13 @@ export const SettingsPanel = ({
   onFarmReminders: (on: boolean) => void;
   onClose: () => void;
 }) => {
-  const overlay = useOverlayClock(open, 7);
+  const overlay = useOverlayClock(open, 9);
   const { width, height } = useWindowDimensions();
   const [times, setTimes] = useWorldSetting("chatTimes");
   const [ping, setPing] = useWorldSetting("pingMs");
   const [motion, setMotion] = useWorldSetting("motion");
   const systemReduce = useReducedMotion();
+  const sound = useSoundSettings();
   if (!overlay.mounted) return null;
   const saver = saverOn(motion, systemReduce);
   const name = myName || "Your Name";
@@ -129,25 +138,42 @@ export const SettingsPanel = ({
             Settings
           </Text>
           <View style={styles.grow} />
-          <TapBox onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" look={styles.close} box={styles.closeTap}>
+          <TapBox onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" look={styles.close} box={styles.closeTap} testID="world-settings-x">
             <Ionicons name="close" size={18} color={glass.text} />
           </TapBox>
         </Animated.View>
         <SharpScrollView style={styles.scroll} contentContainerStyle={styles.rows}>
-          <Row icon="🕑" title="Chat times" note={times === "on" ? SAMPLE_TIME : undefined} style={itemStyle(overlay, 1)}>
+          <Row icon={sound.on ? "🔊" : "🔇"} title="Sound" note={soundAvailable() ? undefined : "Needs the latest app from the App Store"} style={itemStyle(overlay, 1)}>
+            <Toggle on={sound.on} label="Sound" hint="Music and effects" onChange={(on) => setSoundSettings({ on })} testID="world-setting-sound" />
+          </Row>
+          <StackedRow icon="🎚️" title="Volume" style={itemStyle(overlay, 2)}>
+            <View style={styles.sliders}>
+              <VolumeSlider label="Master" value={sound.master} dim={!sound.on} onChange={(master) => setSoundSettings({ master })} testID="world-setting-volume-master" />
+              <VolumeSlider label="Music" value={sound.music} dim={!sound.on} onChange={(music) => setSoundSettings({ music })} testID="world-setting-volume-music" />
+              <VolumeSlider
+                label="Effects"
+                value={sound.effects}
+                dim={!sound.on}
+                onChange={(effects) => setSoundSettings({ effects })}
+                onDone={() => void playSound(EFFECT_SAMPLE)}
+                testID="world-setting-volume-effects"
+              />
+            </View>
+          </StackedRow>
+          <Row icon="🕑" title="Chat times" note={times === "on" ? SAMPLE_TIME : undefined} style={itemStyle(overlay, 3)}>
             <Toggle on={times === "on"} label="Chat times" onChange={(on) => setTimes(on ? "on" : "off")} testID="world-setting-chatTimes" />
           </Row>
-          <Row icon="📶" title="Ping" style={itemStyle(overlay, 2)}>
+          <Row icon="📶" title="Ping" style={itemStyle(overlay, 4)}>
             <View style={styles.pingSample}>
               {ping === "on" ? <Text style={styles.pingMs}>42 ms</Text> : null}
               <WifiBars bars={4} size={18} off={glass.row} />
             </View>
             <Toggle on={ping === "on"} label="Show ping in milliseconds" onChange={(on) => setPing(on ? "on" : "off")} testID="world-setting-pingMs" />
           </Row>
-          <Row icon="🔋" title="Battery saver" note={motion === "auto" && systemReduce ? "On with Reduce Motion" : undefined} style={itemStyle(overlay, 3)}>
+          <Row icon="🔋" title="Battery saver" note={motion === "auto" && systemReduce ? "On with Reduce Motion" : undefined} style={itemStyle(overlay, 5)}>
             <Toggle on={saver} label="Battery saver" hint="Fewer animations" onChange={(on) => setMotion(on ? "saver" : "full")} testID="world-setting-motion" />
           </Row>
-          <Row icon="🏷️" title="Name tags" style={itemStyle(overlay, 4)}>
+          <Row icon="🏷️" title="Name tags" style={itemStyle(overlay, 6)}>
             <Choice
               setting="nameTags"
               label="Name tags"
@@ -157,10 +183,10 @@ export const SettingsPanel = ({
               ]}
             />
           </Row>
-          <Row icon="🌱" title="Farm reminders" note="6 pm" style={itemStyle(overlay, 5)}>
+          <Row icon="🌱" title="Farm reminders" note="6 pm" style={itemStyle(overlay, 7)}>
             <Toggle on={farmReminders ?? true} label="Farm reminders" onChange={onFarmReminders} testID="world-setting-farmReminders" />
           </Row>
-          <StackedRow icon="🪪" title="Names" style={itemStyle(overlay, 6)}>
+          <StackedRow icon="🪪" title="Names" style={itemStyle(overlay, 8)}>
             <Choice
               setting="names"
               label="Names"
@@ -221,6 +247,7 @@ const styles = StyleSheet.create({
   choiceFill: { flex: 1, minWidth: 0 },
   stacked: { flexDirection: "column", alignItems: "stretch" },
   stackedHead: { flexDirection: "row", alignItems: "center", gap: 10 },
+  sliders: { gap: 2, paddingLeft: 4 },
   choiceText: { color: glass.text, fontWeight: "800", fontSize: 13 },
   pingSample: { flexDirection: "row", alignItems: "center", gap: 4 },
   pingMs: { color: glass.text, fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] },

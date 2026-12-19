@@ -1,0 +1,52 @@
+appId: au.org.sow.theshed
+---
+# The Sound section of the World's Settings on an iPhone: the switch turns
+# off and on, and a tap on the Music slider moves it (the middle of the
+# track is 50%). Nothing can be heard here; the web check
+# (world-sound.web.mjs) watches the music start, follow the switch and the
+# sliders, and the settings survive a reload. It also drags a slider.
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow: flows/open-world-menu.yaml
+- tapOn:
+    id: world-menu-settings
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-setting-volume-music
+    timeout: 10000
+- assertVisible:
+    id: world-setting-volume-master
+- assertVisible:
+    id: world-setting-volume-effects
+- takeScreenshot: "${OUT}/check-world-sound-settings"
+# Off, then on again (each run leaves it on, as it starts for everyone).
+- tapOn:
+    id: world-setting-sound
+- assertVisible:
+    id: world-setting-sound
+    checked: false
+- tapOn:
+    id: world-setting-sound
+- assertVisible:
+    id: world-setting-sound
+    checked: true
+- tapOn:
+    id: world-setting-volume-music
+- extendedWaitUntil:
+    visible:
+      id: world-setting-volume-music-value
+      text: "50%"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-world-sound-music-50"
+- tapOn:
+    id: world-settings-x
+- extendedWaitUntil:
+    notVisible:
+      id: world-settings
+    timeout: 10000

@@ -15,8 +15,8 @@ const has = (name: string) => requireOptionalNativeModule(name) !== null;
 
 /**
  * Test builds only: which of the native modules the games rely on this build
- * has, and a button that plays a short test sound (sounds are otherwise off,
- * and no game plays one yet). A store build goes to the Games list instead.
+ * has, and a button that plays a short test sound whatever the Sound
+ * settings say. A store build goes to the Games list instead.
  */
 export default function NativeCheckScreen() {
   const router = useRouter();
@@ -38,7 +38,7 @@ export default function NativeCheckScreen() {
           </Txt>
         ))}
       </Card>
-      <Muted>The test sound plays even though game sounds are off. It mixes with music and keeps to the silent switch.</Muted>
+      <Muted>The test sound plays even with the World&apos;s Sound switched off. It mixes with music and keeps to the silent switch.</Muted>
       <Btn title="Play the test sound" icon="volume-high-outline" onPress={() => void playSound(TEST_BEEP, { always: true }).then(setPlayed)} />
       {played === false ? <Muted>The test sound didn&apos;t play.</Muted> : null}
     </Screen>
