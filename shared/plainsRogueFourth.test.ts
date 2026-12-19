@@ -3,7 +3,7 @@
 // messages to older phones are in plainsRoom.test.ts ("the twelfth round").
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, askCast, newField, newFighter, setJob, type Field, type FieldEvent, type MonsterKind } from "./plains";
-import { canRaiseJobSkill, cloneOf, cloneShare, critMultiplierOf, jobCooldownOf, jobSkillNumbers, jobSkillRow, JOB_SKILL_MAX, knownBefore, opensAtOf, skillLineDps, topThreeDps, unknownTo, upgradesOf, type JobSkillId, type LearnedJobSkills } from "./plainsJobs";
+import { canRaiseJobSkill, cloneOf, shadowStepOf, cloneShare, critMultiplierOf, jobCooldownOf, jobSkillNumbers, jobSkillRow, JOB_SKILL_MAX, knownBefore, opensAtOf, skillLineDps, topThreeDps, unknownTo, upgradesOf, type JobSkillId, type LearnedJobSkills } from "./plainsJobs";
 
 const T0 = 1_000_000;
 const THREE: LearnedJobSkills = [{ id: "twinstab", level: 5 }, { id: "dodge", level: 5 }, { id: "fanofknives", level: 5 }];
@@ -132,7 +132,7 @@ describe("the shadows", () => {
     field.fighters.me.lockedOn = slime.id;
     // One hit of the Rogue's to copy, as `strike` queues it: a copy of it per shadow, three, and no more.
     Object.assign(slime, { stunUntil: 0, push: null });
-    field.copies = [{ by: "me", monster: slime, struck: 1000, crit: false, onTarget: true }];
+    field.copies = [{ by: "me", monster: slime, struck: 1000, plain: 1000, crit: false, onTarget: true }];
     const copies = hitsOf(run(field, 50)).filter((e) => e.skill === "shadowarmy");
     expect(copies).toHaveLength(3);
     expect([slime.stunUntil, slime.push]).toEqual([0, null]);
@@ -180,15 +180,16 @@ describe("the shadows", () => {
     }
   });
 
-  test("Shadow Dance copies a critical stab as one; Twin Fang as the stab it would have been", () => {
+  test("Shadow Dance copies a primed stab's critical hit as one; Twin Fang as the stab it would have been", () => {
     for (const id of ["shadowdance", "twinfang"] as const) {
       const field = rogue(withShadow(id));
       const [slime] = monsters(field, [{ x: 0, z: 1.2 }]);
       askCast(field, "me", id, "cast", null);
       run(field, 400);
       const out = field.fighters.me.shadows;
-      // A Shadow Step's priming makes the next stab a sure critical hit, its multiplier and no more.
-      field.fighters.me.primed = { until: field.now + 5000, bonus: 0 };
+      // A rank-5 Shadow Step's priming: the next stab is a sure critical hit, with the priming's bonus on its multiplier.
+      const { bonus } = shadowStepOf(5, "shadowstep");
+      field.fighters.me.primed = { until: field.now + 5000, bonus };
       const events = landStab(field, slime.id);
       const own = hitsOf(events).find((e) => e.by === "me" && e.skill === undefined);
       expect(own?.crit, id).toBe(true);
@@ -196,7 +197,8 @@ describe("the shadows", () => {
       const share = cloneShare(cloneOf(1, id), (own?.at ?? 0) - (out?.at ?? 0));
       const damage = own?.damage ?? 0;
       if (id === "shadowdance") expect([copy.crit, copy.damage]).toEqual([true, Math.round(damage * share)]);
-      else expect([copy.crit, copy.damage]).toEqual([undefined, Math.round((damage / critMultiplierOf("rogue")) * share)]);
+      // Twin Fang's is the stab it would have been: the multiplier and the priming's bonus on it both off (CodeRabbit on #1028).
+      else expect([copy.crit, copy.damage]).toEqual([undefined, Math.round((damage / (critMultiplierOf("rogue") + bonus)) * share)]);
     }
   });
 

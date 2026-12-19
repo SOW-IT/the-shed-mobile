@@ -3399,7 +3399,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       await made.room.message("a", JSON.stringify({ t: "skill", skill: "shadowclone", phase: "cast" }));
       made.step(8);
       // A hit of the Rogue's for the shadows to copy, as `strike` queues it.
-      field.copies = [{ by: "a", monster: field.monsters[0], struck: 1000, crit: false, onTarget: true }];
+      field.copies = [{ by: "a", monster: field.monsters[0], struck: 1000, plain: 1000, crit: false, onTarget: true }];
       made.step(8);
       const hitsTo = (conn: string) => statesOf(made.to(conn)).flatMap((state) => state.events).filter((e) => e.kind === "hit" && e.monster === 900);
       for (const conn of ["twelve", "eleven", "none"]) expect(hitsTo(conn).length, conn).toBeGreaterThan(0);

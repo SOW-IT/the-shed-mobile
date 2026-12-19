@@ -2713,6 +2713,8 @@ type Copied = {
   by: string;
   monster: Monster;
   struck: number;
+  /** `struck` as it would have been without its crit: what a shadow copies but Shadow Dance's. */
+  plain: number;
   crit: boolean;
   /** The skill whose hit it copies (none, a basic stab): a copy that kills what Assassinate struck makes it ready again. */
   skill?: CastSkill;
@@ -4069,7 +4071,7 @@ const hawkFly = (field: Field, f: Fighter, events: FieldEvent[]) => {
   if (field.now >= flying.until) hawkGone(field, f);
 };
 
-const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind, burn = false, torn = false) => {
+const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind, burn = false, torn = false, critBonus = 0) => {
   const spec = MONSTERS[target.kind];
   const shell = shellTakes(target, from ?? f);
   // Nailed by this Archer: their own hits on it do more while it lasts, whatever the hit.
@@ -4140,7 +4142,9 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
       // the monster they hit last (Fable on #1028: locked on a boss out of reach, stabs on the add were copied by none).
       const area = skill !== undefined && (VOLLEY_HITS.has(skill) || SPREAD_HITS.has(skill));
       const onTarget = !area || target.id === (f.lockedOn ?? f.lastHit?.id);
-      (field.copies ??= []).push({ by: f.id, monster: target, struck, crit, ...(skill === undefined ? {} : { skill }), onTarget });
+      // What the hit would have been without its crit (and a primed stab's bonus on it), for the shadows that copy it so.
+      const plain = crit ? struck / (critMultiplierOf(f.job) + critBonus) : struck;
+      (field.copies ??= []).push({ by: f.id, monster: target, struck, plain, crit, ...(skill === undefined ? {} : { skill }), onTarget });
     }
     return dealt;
   }
@@ -4268,12 +4272,16 @@ const landBasic = (field: Field, f: Fighter, job: Job, aimer: Spot & { heading: 
   for (const hit of targets) {
     if (!field.monsters.includes(hit.real)) continue;
     const sure = f.sureSwing && f.sureSwing.monster === hit.real.id && field.now < f.sureSwing.until;
-    const { damage, crit } = primedStab(f, hit.real, basic.share, field.now) ?? weaponHit(f, hit.real, "sword", basic.share, field.now, sure ? 1 : undefined);
+    const primed = primedStab(f, hit.real, basic.share, field.now);
+    const { damage, crit } = primed ?? weaponHit(f, hit.real, "sword", basic.share, field.now, sure ? 1 : undefined);
+    // A primed stab's bonus on its critical multiplier, read before the stab spends the priming: a shadow's copy of it
+    // takes the bonus off with the multiplier (CodeRabbit on #1028).
+    const critBonus = primed && f.primed ? f.primed.bonus : 0;
     if (sure) f.sureSwing = null;
     // The stab that lands spends the priming, primed or not by now; Twin Shadows' first of two leaves the second.
     if (f.primed) f.primed = f.primed.left !== undefined && f.primed.left > 1 && field.now < f.primed.until ? { ...f.primed, left: f.primed.left - 1 } : null;
     struck.push(hit.real);
-    dealt += strike(field, f, hit.real, damage, knockFor(aimer, hit, aimer.heading, knock, HIT_STOP_MS), events, undefined, crit, ranged ? aimer : undefined, field.now - rewind);
+    dealt += strike(field, f, hit.real, damage, knockFor(aimer, hit, aimer.heading, knock, HIT_STOP_MS), events, undefined, crit, ranged ? aimer : undefined, field.now - rewind, false, false, critBonus);
     if (sure) {
       const landed = events.findLast((event) => event.kind === "hit" && event.monster === hit.real.id);
       if (landed?.kind === "hit") landed.sure = true;
@@ -5227,7 +5235,7 @@ const shadowCopies = (field: Field, events: FieldEvent[]) => {
     if (clone.onTarget && !copy.onTarget) continue;
     const share = cloneShare(clone, field.now - out.at);
     const crit = copy.crit && clone.crits;
-    const struck = copy.crit && !clone.crits ? copy.struck / critMultiplierOf(f.job) : copy.struck;
+    const struck = clone.crits ? copy.struck : copy.plain;
     for (let n = 0; n < clone.clones; n++) {
       if (!field.monsters.includes(copy.monster) || copy.monster.hp <= 0) break;
       strike(field, f, copy.monster, Math.max(1, Math.round(struck * share)), { x: 0, z: 0, speed: 0, left: 0, wait: HIT_STOP_MS }, events, out.skill, crit, undefined, field.now);
