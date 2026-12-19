@@ -3,9 +3,10 @@
 // Web Audio is watched from inside (an init script wraps AudioContext): every
 // buffer source started, whether it loops, and every gain it's sent to.
 //
-// - Opening the World starts no sound until the page is pressed (the
-//   browser's rule); the first press starts the area music, looping, at the
-//   default Music level (60% of 100%: a gain of 0.36).
+// - Opening the World starts no sound until the page is pressed (a
+//   browser's rule, which the watcher enforces: headless Chromium doesn't);
+//   the first press starts the area music, looping, at the default Music
+//   level (60% of 100%: a gain of 0.36).
 // - Settings has a Sound section: the switch, and Master, Music and Effects
 //   at 100%, 60% and 80%.
 // - Sound off takes the music's gain to 0, and on brings it back.
@@ -34,11 +35,17 @@ const MUSIC_MIN_SECONDS = 20;
 const watchAudio = () => {
   const record = { contexts: [], sources: [], lastGain: null };
   window.__sound = record;
+  // Headless Chromium lets any page play sound. A browser people use doesn't: a context starts suspended
+  // and resumes only during a press. These contexts do the same, so the app's unlock-on-press is what's tested.
   const Real = window.AudioContext;
   window.AudioContext = class extends Real {
     constructor(...args) {
       super(...args);
       record.contexts.push(this);
+      void super.suspend();
+    }
+    resume() {
+      return navigator.userActivation?.isActive ? super.resume() : Promise.reject(new DOMException("not allowed to start", "NotAllowedError"));
     }
   };
   const createGain = BaseAudioContext.prototype.createGain;
@@ -72,8 +79,7 @@ const watchAudio = () => {
 };
 
 mkdirSync(OUT, { recursive: true });
-// Playwright's Chromium lets any page play sound; a browser people use waits for a press, so this one does too.
-const browser = await chromium.launch({ args: ["--autoplay-policy=user-gesture-required"] });
+const browser = await chromium.launch();
 const failures = [];
 const context = await browser.newContext({ ...PINNED, viewport: { width: 1280, height: 800 } });
 await context.addInitScript(watchAudio);
