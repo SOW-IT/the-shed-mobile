@@ -2,9 +2,13 @@ appId: au.org.sow.theshed
 ---
 # The Sound section of the World's Settings on an iPhone: the switch turns
 # off and on, and a tap on the Music slider moves it from 60% to the middle
-# of the track (48-52%: the tap lands on a whole point, so 49% is as right). Nothing can be heard here; the web check
-# (world-sound.web.mjs) watches the music start, follow the switch and the
-# sliders, and the settings survive a reload. It also drags a slider.
+# of the track (48-52%: the tap lands on a whole point, so 49% is as
+# right). Nothing can be heard here; the web check (world-sound.web.mjs)
+# watches the music start, follow the switch and the sliders, and the
+# settings survive a reload. It also drags a slider.
+# Each tap waits at most 2 s for the screen to settle and isn't retried:
+# the World keeps moving behind the panel, and Maestro's own wait (3 s,
+# about 12 times) made each tap take 30 s.
 - openLink: "theshedmobile://world"
 - extendedWaitUntil:
     visible:
@@ -28,16 +32,22 @@ appId: au.org.sow.theshed
 # Off, then on again (each run leaves it on, as it starts for everyone).
 - tapOn:
     id: world-setting-sound
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
 - assertVisible:
     id: world-setting-sound
     checked: false
 - tapOn:
     id: world-setting-sound
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
 - assertVisible:
     id: world-setting-sound
     checked: true
 - tapOn:
     id: world-setting-volume-music
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
 - extendedWaitUntil:
     visible:
       id: world-setting-volume-music-value
@@ -46,6 +56,8 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/check-world-sound-music-50"
 - tapOn:
     id: world-settings-x
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
 - extendedWaitUntil:
     notVisible:
       id: world-settings
