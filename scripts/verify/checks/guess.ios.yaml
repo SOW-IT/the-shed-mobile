@@ -91,6 +91,12 @@ onFlowComplete:
     visible:
       id: guess-library-screen
     timeout: 10000
+# The library keeps its scroll, and opening Shared decks above left its top
+# bar off screen: scroll back up to reach Go back.
+- scrollUntilVisible:
+    element: "Go back"
+    direction: UP
+    timeout: 20000
 - tapOn: "Go back"
 - extendedWaitUntil:
     visible:
