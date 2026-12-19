@@ -78,7 +78,7 @@ try {
   const notice = page.getByTestId("plains-ranks-back");
   await notice.waitFor();
   const said = (await notice.textContent()) ?? "";
-  await expect(page, `the notice says ${RANKS_BACK_POINTS} class points came back (got "${said}")`, said.includes(`Skills now go to rank 5.`) && said.includes(`${RANKS_BACK_POINTS} class points came back`));
+  await expect(page, `the notice says ${RANKS_BACK_POINTS} class points came back (got "${said}")`, said.includes("Ranks go to 5 now.") && said.includes(`+${RANKS_BACK_POINTS} back.`));
   for (const skill of SKILLS) {
     const shown = await rankOf(page, skill);
     await expect(page, `${skill} reads 5/5 (got "${shown}")`, shown === "5/5");

@@ -698,6 +698,30 @@ export const home = {
 
 export const gold = worldColours.gold;
 
+/**
+ * The Plains menu, the Garden's Skills window and the World's Settings panel: dark glass with 1-point hairlines, soft
+ * rounded cards inside it, gold to spend (Daniel, 19 Dec 2026: "I like glass A and a bit of B soft cards elements").
+ */
+export const menu = {
+  card: "rgba(14, 32, 30, 0.97)",
+  edge: "rgba(255, 255, 255, 0.14)",
+  hairline: "rgba(255, 255, 255, 0.09)",
+  /** The skill tree's board, a shade lighter than the card. */
+  well: "rgba(255, 255, 255, 0.04)",
+  /** A soft card inside the glass: a settings row, the skill detail. */
+  soft: "rgba(255, 255, 255, 0.07)",
+  /** The open tab, the close button, a pressed row. */
+  raised: "rgba(255, 255, 255, 0.12)",
+  ink: worldColours.glass.text,
+  muted: worldColours.glass.muted,
+  faint: "rgba(245, 243, 227, 0.35)",
+  green: "#8FCB9B",
+  greenFill: "rgba(143, 203, 155, 0.26)",
+  goldFill: "rgba(246, 211, 101, 0.1)",
+  onGold: "#0F2523",
+  shadow: "#000000",
+} as const;
+
 export const wallpapers = {
   plain: { base: "#F6ECDC", accent: "#F6ECDC", pattern: "plain" },
   mint: { base: "#D8EFE2", accent: "#A9D8BC", pattern: "stripes" },

@@ -31,17 +31,15 @@ appId: au.org.sow.theshed
 - tapOn:
     id: world-menu-skills
     waitToSettleTimeoutMs: 2000
-# The second row, under Twin Claw: both upgrades, each with its Choose tag.
+# The second row, under Twin Claw: both upgrades, each ready to choose (a gold ring, and its label says so).
 - extendedWaitUntil:
     visible:
       id: plains-skill-upgrades
     timeout: 30000
 - assertVisible:
     id: plains-skill-row-tripleclaw
-- assertVisible:
-    id: plains-skill-choose-tag-tripleclaw
-- assertVisible:
-    id: plains-skill-choose-tag-fireball
+- assertVisible: "Triple Claw, ready to choose.*"
+- assertVisible: "Fireball, ready to choose.*"
 - takeScreenshot: "${OUT}/check-plains-skill-tree-ready"
 # Fireball's detail: ready to choose, with its numbers beside Twin Claw's.
 - tapOn:
@@ -66,7 +64,7 @@ appId: au.org.sow.theshed
     visible:
       id: plains-skill-confirm
     timeout: 10000
-- assertVisible: ".*Take the Fireball path.*Triple Claw stays locked for good.*"
+- assertVisible: "Triple Claw locks for good."
 - takeScreenshot: "${OUT}/check-plains-skill-tree-warning"
 # Cancel: the warning goes and both are still there to choose.
 - tapOn:
@@ -76,10 +74,8 @@ appId: au.org.sow.theshed
     notVisible:
       id: plains-skill-confirm
     timeout: 10000
-- assertVisible:
-    id: plains-skill-choose-tag-tripleclaw
-- assertVisible:
-    id: plains-skill-choose-tag-fireball
+- assertVisible: "Triple Claw, ready to choose.*"
+- assertVisible: "Fireball, ready to choose.*"
 - tapOn:
     id: plains-skills-close
     waitToSettleTimeoutMs: 2000

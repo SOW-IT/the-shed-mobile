@@ -1,28 +1,39 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { garden, hud, plains as colours } from "../palette";
+import { menu } from "../palette";
 import { useWorldSetting } from "../settings";
 import { usePanelSize } from "./MenuPanel";
 
-const Switch = ({ on, label, onChange, testID }: { on: boolean; label: string; onChange: (on: boolean) => void; testID: string }) => (
-  <Pressable onPress={() => onChange(!on)} accessibilityRole="switch" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={label} hitSlop={8} testID={testID} style={[styles.switch, on ? styles.switchOn : null]}>
-    <View style={[styles.knob, on ? styles.knobOn : null]} />
+/**
+ * A setting's whole card is its switch: a 52-point tap on web as well, which has no hitSlop (Fable on #1022, where the
+ * 26-point switch alone was the tap).
+ */
+const SwitchCard = ({ on, label, hint, icon, onChange, testID }: { on: boolean; label: string; hint: string; icon: keyof typeof Ionicons.glyphMap; onChange: (on: boolean) => void; testID: string }) => (
+  <Pressable onPress={() => onChange(!on)} accessibilityRole="switch" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={label} accessibilityHint={hint} testID={testID} style={({ pressed }) => [styles.card, pressed ? styles.pressed : null]}>
+    <Row icon={icon} title={label}>
+      <View style={[styles.switch, on ? styles.switchOn : null]}>
+        <View style={[styles.knob, on ? styles.knobOn : null]} />
+      </View>
+    </Row>
   </Pressable>
 );
 
+/** A setting on a soft card of its own: an outline icon, a word or two, and its switch. */
 const Row = ({ icon, title, children }: { icon: keyof typeof Ionicons.glyphMap; title: string; children: ReactNode }) => (
-  <View style={styles.row}>
-    <View style={styles.icon}>
-      <Ionicons name={icon} size={18} color={hud.cream} />
-    </View>
-    <Text style={styles.title} numberOfLines={2}>
+  <>
+    <Ionicons name={icon} size={20} color={menu.muted} />
+    <Text style={styles.title} numberOfLines={1}>
       {title}
     </Text>
     {children}
-  </View>
+  </>
 );
 
+/**
+ * The Plains menu's Settings. Each row is a soft card inside the glass, named in a word or two ("Small map", not
+ * "Small minimap"); what a switch does in full is its screen-reader hint (19 Dec 2026).
+ */
 export const SettingsTab = ({ onEditHud, caves = false }: { onEditHud: () => void; /** Whether there is a dark map to light: without one the "Cave light" row would do nothing. */ caves?: boolean }) => {
   const [minimap, setMinimap] = useWorldSetting("plainsMinimap");
   const [autoLock, setAutoLock] = useWorldSetting("plainsAutoLock");
@@ -30,26 +41,12 @@ export const SettingsTab = ({ onEditHud, caves = false }: { onEditHud: () => voi
   const { wide } = usePanelSize();
   return (
     <ScrollView contentContainerStyle={[styles.body, wide ? styles.bodyWide : null]}>
-      <View style={styles.group}>
-        <Row icon="map" title="Small minimap">
-          <Switch on={minimap === "small"} label="Small minimap" onChange={(on) => setMinimap(on ? "small" : "big")} testID="plains-setting-minimap" />
-        </Row>
-        <View style={styles.rule} />
-        <Row icon="locate" title="Auto-lock on hit">
-          <Switch on={autoLock === "on"} label="Auto-lock on hit" onChange={(on) => setAutoLock(on ? "on" : "off")} testID="plains-setting-auto-lock" />
-        </Row>
-        {caves ? (
-          <>
-            <View style={styles.rule} />
-            <Row icon="flashlight" title="Bright cave light">
-              <Switch on={caveLight === "bright"} label="Bright cave light" onChange={(on) => setCaveLight(on ? "bright" : "normal")} testID="plains-setting-cave-light" />
-            </Row>
-          </>
-        ) : null}
-      </View>
-      <Pressable onPress={onEditHud} accessibilityRole="button" accessibilityLabel="Edit HUD" testID="plains-setting-edit-hud" style={({ pressed }) => [styles.group, pressed ? styles.pressed : null]}>
-        <Row icon="grid" title="Edit HUD">
-          <Ionicons name="chevron-forward" size={18} color={garden.ink} style={styles.chevron} />
+      <SwitchCard icon="map-outline" on={minimap === "small"} label="Small map" hint="Draws the minimap in the corner smaller" onChange={(on) => setMinimap(on ? "small" : "big")} testID="plains-setting-minimap" />
+      <SwitchCard icon="locate-outline" on={autoLock === "on"} label="Auto-lock" hint="Locks on to what you hit" onChange={(on) => setAutoLock(on ? "on" : "off")} testID="plains-setting-auto-lock" />
+      {caves ? <SwitchCard icon="flashlight-outline" on={caveLight === "bright"} label="Bright caves" hint="Lifts the dark on a cave map" onChange={(on) => setCaveLight(on ? "bright" : "normal")} testID="plains-setting-cave-light" /> : null}
+      <Pressable onPress={onEditHud} accessibilityRole="button" accessibilityLabel="Edit HUD" testID="plains-setting-edit-hud" style={({ pressed }) => [styles.card, pressed ? styles.pressed : null]}>
+        <Row icon="grid-outline" title="Edit HUD">
+          <Ionicons name="chevron-forward" size={16} color={menu.muted} />
         </Row>
       </Pressable>
     </ScrollView>
@@ -57,17 +54,13 @@ export const SettingsTab = ({ onEditHud, caves = false }: { onEditHud: () => voi
 };
 
 const styles = StyleSheet.create({
-  body: { gap: 10, padding: 12 },
+  body: { gap: 8, padding: 12, paddingTop: 6 },
   bodyWide: { alignSelf: "center", width: "100%", maxWidth: 520 },
-  group: { borderRadius: 16, borderWidth: 1.5, borderBottomWidth: 3, borderColor: hud.chipRing, backgroundColor: hud.card },
-  pressed: { opacity: 0.75 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingHorizontal: 12 },
-  rule: { height: 1, marginLeft: 62, backgroundColor: hud.primarySoft },
-  icon: { width: 38, height: 38, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: colours.skillBoard, borderWidth: 1.5, borderColor: colours.skillLineOn },
-  title: { flex: 1, color: garden.ink, fontSize: 15, fontWeight: "700" },
-  chevron: { opacity: 0.6, marginLeft: "auto" },
-  switch: { width: 50, height: 30, borderRadius: 15, padding: 3, backgroundColor: hud.chipRing, borderWidth: 1.5, borderColor: hud.chipRing },
-  switchOn: { backgroundColor: hud.primary, borderColor: hud.primary },
-  knob: { width: 21, height: 21, borderRadius: 10.5, backgroundColor: hud.card, borderWidth: 1, borderColor: hud.chipRing },
-  knobOn: { transform: [{ translateX: 20 }], borderColor: hud.card },
+  card: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 14, borderRadius: 18, backgroundColor: menu.soft },
+  pressed: { backgroundColor: menu.raised },
+  title: { flex: 1, color: menu.ink, fontSize: 15, fontWeight: "600" },
+  switch: { width: 44, height: 26, borderRadius: 13, padding: 3, backgroundColor: menu.raised },
+  switchOn: { backgroundColor: menu.green },
+  knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: menu.ink },
+  knobOn: { transform: [{ translateX: 18 }], backgroundColor: menu.onGold },
 });

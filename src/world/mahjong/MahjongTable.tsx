@@ -696,22 +696,22 @@ const TableOptions = ({ open, top, right, width, twoRows, rowsMatter, labels, la
         </Animated.View>
         <View style={styles.optionsRows}>
           {/* Where a whole hand fits in one row at the bigger size (a tablet, a desktop window), there's nothing to choose. */}
-          <Row icon="📱" title="On its side" note="Landscape, your hand in one row" style={itemStyle(overlay, 1)}>
+          <Row icon="phone-landscape-outline" title="On its side" note="Landscape, your hand in one row" style={itemStyle(overlay, 1)}>
             <Toggle on={landscape} label="Play the table on its side" onChange={onLandscape} testID="mahjong-option-landscape" />
             {/* Says which way it's set, for the iOS check, which can't read a switch: the option is kept in the Keychain, past the simulator's resets. */}
             <View collapsable={false} style={styles.marker} testID={landscape ? "mahjong-landscape-on" : "mahjong-landscape-off"} />
           </Row>
           {/* Your hand is one row on its side, so there's nothing to choose then. */}
           {rowsMatter && !landscape ? (
-            <Row icon="🀄" title="Bigger hand" note="Your tiles in two rows" style={itemStyle(overlay, 2)}>
+            <Row icon="albums-outline" title="Bigger hand" note="Your tiles in two rows" style={itemStyle(overlay, 2)}>
               <Toggle on={twoRows} label="Bigger hand in two rows" onChange={onRows} testID="mahjong-option-rows" />
             </Row>
           ) : null}
-          <Row icon="🧭" title="Side players' tiles face me" note="Off: turned to their seats" style={itemStyle(overlay, 3)}>
+          <Row icon="compass-outline" title="Side players' tiles face me" note="Off: turned to their seats" style={itemStyle(overlay, 3)}>
             <Toggle on={facingMe} label="Side players' tiles face me" onChange={onFacingMe} testID="mahjong-option-side-tiles" />
             <View collapsable={false} style={styles.marker} testID={facingMe ? "mahjong-side-tiles-me" : "mahjong-side-tiles-owner"} />
           </Row>
-          <Row icon="🔢" title="Numbers on tiles" note="1–9, E S W N, C F P" style={itemStyle(overlay, 4)}>
+          <Row icon="keypad-outline" title="Numbers on tiles" note="1–9, E S W N, C F P" style={itemStyle(overlay, 4)}>
             <Toggle on={labels} label="Numbers and letters on tiles" onChange={onLabels} testID="mahjong-option-labels" />
           </Row>
         </View>

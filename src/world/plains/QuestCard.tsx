@@ -5,7 +5,7 @@ import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDime
 import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { levelToEnter, MONSTERS, PLAINS, PLAINS_MAPS, progressTotal, questCount, questExp, questGoal, questOpen, questProgress, questProgressText, questReady, QUESTS, questsOn, questTargets, recommendedLabel, settledProgress, type Kills, type MonsterKind, type PlainsMap, type QuestId, type QuestState } from "@shared/plains";
-import { garden, hud, plains as colours } from "../palette";
+import { garden, glass, hud, menu, plains as colours } from "../palette";
 import { FloatNote } from "./FloatNote";
 import { PanelFrame, PanelTitle } from "./MenuPanel";
 import { MONSTER_ART } from "./plainsArt";
@@ -396,9 +396,10 @@ const styles = StyleSheet.create({
   bodyWide: { flexDirection: "row", alignItems: "flex-start", gap: 20 },
   column: { flex: 1 },
   section: { gap: 8 },
-  heading: { color: garden.ink, fontSize: 13, fontWeight: "800", opacity: 0.75, textTransform: "uppercase" },
+  // On the card's dark glass (19 Dec 2026), not on a cream quest card: the menu's ink.
+  heading: { color: menu.muted, fontSize: 13, fontWeight: "800", textTransform: "uppercase" },
   row: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  text: { color: garden.ink, fontSize: 13, flexShrink: 1 },
+  text: { color: menu.ink, fontSize: 13, flexShrink: 1 },
   quest: { gap: 8, padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: hud.primarySoft, backgroundColor: hud.card },
   questFlat: { borderWidth: 0, borderTopWidth: 1, borderColor: hud.primarySoft, borderRadius: 0, paddingHorizontal: 12, paddingVertical: 12 },
   questReady: { borderColor: hud.accent, backgroundColor: hud.accentSoft },
@@ -410,7 +411,7 @@ const styles = StyleSheet.create({
   rewardExpText: { color: hud.primary },
   rewardCoins: { backgroundColor: colours.skillReady },
   rewardCoinsText: { color: colours.skillBadge },
-  mapHeading: { color: garden.ink, fontSize: 12, fontWeight: "800", opacity: 0.75, marginTop: 4 },
+  mapHeading: { color: menu.muted, fontSize: 12, fontWeight: "800", marginTop: 4 },
   reward: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, height: 22, borderRadius: 999, backgroundColor: hud.accent },
   rewardText: { color: hud.onAccent, fontSize: 12, fontWeight: "900", fontVariant: ["tabular-nums"] },
   targets: { gap: 6 },
@@ -436,5 +437,5 @@ const styles = StyleSheet.create({
   fill: { height: 10, borderRadius: 5, backgroundColor: hud.accent },
   fillDone: { backgroundColor: hud.primary },
   count: { color: garden.ink, fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] },
-  problem: { color: garden.ink, fontSize: 12 },
+  problem: { color: glass.error, fontSize: 12, fontWeight: "700" },
 });
