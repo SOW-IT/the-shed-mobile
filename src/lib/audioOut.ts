@@ -123,7 +123,13 @@ const webOut = (): AudioOut => {
   let context: AudioContext | null = null;
   let active = true;
   // Made by the first sound asked for, not before: a page that never plays one has no context.
-  const ctx = () => (context ??= new window.AudioContext());
+  const ctx = () => {
+    if (context) return context;
+    context = new window.AudioContext();
+    // Made while the page is hidden: it waits, like one suspended then, until the page is seen again.
+    if (!active) void context.suspend().catch(() => undefined);
+    return context;
+  };
   // A browser lets a page make sound only after a tap or key press on it: a context starts suspended,
   // and the next such press resumes it. Music asked for before then starts there.
   const unlock = () => {

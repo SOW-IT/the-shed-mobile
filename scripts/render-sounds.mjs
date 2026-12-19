@@ -37,7 +37,7 @@ const measure = (wav) => {
 };
 
 const asked = process.argv.slice(2);
-const unknown = asked.filter((name) => !(name in MUSIC) && !(name in EFFECTS));
+const unknown = asked.filter((name) => !Object.hasOwn(MUSIC, name) && !Object.hasOwn(EFFECTS, name));
 if (unknown.length) {
   console.error(`No track or effect called ${unknown.join(", ")}. There are: ${[...Object.keys(MUSIC), ...Object.keys(EFFECTS)].join(", ")}`);
   process.exit(1);
