@@ -27,11 +27,14 @@ import {
   wordCountLabel,
 } from "./guessLibrary";
 
-// Agreed with Daniel, 19 Dec 2026 (the guess-words grill).
+// Agreed with Daniel, 19 Dec 2026 (the guess-words grill; the six decks of
+// guess-decks-more, "all of them").
 const SIZES = {
   "bible-people": 52,
   "bible-places": 45,
+  "bible-stories": 60,
   "church-life": 46,
+  christmas: 60,
   animals: 70,
   food: 48,
   "act-it-out": 70,
@@ -39,6 +42,10 @@ const SIZES = {
   "famous-places": 45,
   "everyday-objects": 52,
   "everyday-life": 60,
+  jobs: 60,
+  music: 60,
+  "weather-nature": 60,
+  "australian-things": 60,
   "easy-words": 60,
 };
 
@@ -94,6 +101,16 @@ describe("the built-in decks", () => {
     expect(words("easy-words")).toEqual(expect.arrayContaining(["Aeroplane", "Boat"]));
     expect(words("act-it-out")).toEqual(expect.arrayContaining(["Sneezing", "Coughing", "Sleeping"]));
   });
+
+  it("have the proposed words in the six newer decks", () => {
+    const words = (id: string) => GUESS_DECKS.find((deck) => deck.id === id)?.words ?? [];
+    expect(words("jobs")).toEqual(expect.arrayContaining(["Plumber", "Pilot", "Vet", "Astronaut", "Magician"]));
+    expect(words("bible-stories")).toEqual(expect.arrayContaining(["Creation", "The burning bush", "Walking on water", "The prodigal son"]));
+    expect(words("christmas")).toEqual(expect.arrayContaining(["Wise men", "Tinsel", "Bon-bon", "Boxing Day", "Christmas tree"]));
+    expect(words("music")).toEqual(expect.arrayContaining(["Piano", "Didgeridoo", "Ukulele", "Karaoke"]));
+    expect(words("weather-nature")).toEqual(expect.arrayContaining(["Thunderstorm", "Tornado", "Bushfire", "Waterfall"]));
+    expect(words("australian-things")).toEqual(expect.arrayContaining(["Thongs", "Esky", "Ute", "Hills Hoist", "Drop bear"]));
+  });
 });
 
 describe("the word library", () => {
@@ -112,9 +129,10 @@ describe("the word library", () => {
       ["Youth night", "Yours: 5 words", "mine", true],
       ["Short", "Add 4 more words", "mine", false],
       ["Youth night", "Public: 5 words", "mine", true],
-      ["Camp", "Shared by Sam Lee", "added", true],
+      ["Camp", "Made by Sam Lee", "added", true],
     ]);
     expect(deckChoices([mineDeck({ words: ["A", "B", "C", "D"] })], [])[GUESS_DECKS.length].blurb).toBe("Add 1 more word");
+    expect(deckChoices([], [addedDeck({ paused: true })])[GUESS_DECKS.length].blurb).toBe("Hidden after reports, for now. Made by Sam Lee");
   });
 
   it("plays the picked deck, or the first deck when it's gone or too short", () => {
@@ -142,6 +160,7 @@ describe("the word library", () => {
       "Dog (Animals)",
       "Hot dog (Food)",
       "Walking a dog (Act it out)",
+      "Dog groomer (Jobs)",
       "Doggo (Youth night)",
     ]);
     expect(searchWords("a", choices, 3)).toHaveLength(3);
@@ -228,7 +247,7 @@ describe("shared decks kept on the phone", () => {
       ["p6", "Renamed", 5, 7, false],
     ]);
     const choices = deckChoices([], next ?? []);
-    expect(choices.find((choice) => choice.id === addedDeckId("p3"))).toMatchObject({ playable: false, blurb: "Hidden after reports, for now" });
+    expect(choices.find((choice) => choice.id === addedDeckId("p3"))).toMatchObject({ playable: false, blurb: "Hidden after reports, for now. Made by Sam Lee" });
   });
 
   it("keep your public decks' state, and turn private only what the server let go", () => {

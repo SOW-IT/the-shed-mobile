@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { percent } from "@/lib/soundMix";
-import { glass, hud } from "./palette";
+import { menu } from "./palette";
 
 const THUMB = 24;
 const STEP = 0.05;
@@ -102,11 +102,12 @@ export const VolumeSlider = ({
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
   dim: { opacity: 0.45 },
-  label: { width: 62, color: glass.text, fontWeight: "800", fontSize: 13 },
+  label: { width: 62, color: menu.ink, fontWeight: "600", fontSize: 13 },
   // The 24pt thumb in a 44pt-tall track, so the whole row height takes the touch.
   track: { flex: 1, height: 44, justifyContent: "center" },
-  rail: { height: 8, borderRadius: 4, backgroundColor: glass.rowPressed, overflow: "hidden" },
-  filled: { height: 8, backgroundColor: hud.accent },
-  thumb: { position: "absolute", top: (44 - THUMB) / 2, width: THUMB, height: THUMB, borderRadius: THUMB / 2, backgroundColor: glass.text, borderWidth: 2, borderColor: hud.accent },
-  value: { width: 46, textAlign: "right", color: glass.text, fontWeight: "800", fontSize: 13, fontVariant: ["tabular-nums"] },
+  rail: { height: 8, borderRadius: 4, backgroundColor: menu.raised, overflow: "hidden" },
+  // The same green as a switch that is on (the Settings panel, palette.ts menu).
+  filled: { height: 8, backgroundColor: menu.green },
+  thumb: { position: "absolute", top: (44 - THUMB) / 2, width: THUMB, height: THUMB, borderRadius: THUMB / 2, backgroundColor: menu.ink, borderWidth: 2, borderColor: menu.green },
+  value: { width: 46, textAlign: "right", color: menu.ink, fontWeight: "700", fontSize: 13, fontVariant: ["tabular-nums"] },
 });

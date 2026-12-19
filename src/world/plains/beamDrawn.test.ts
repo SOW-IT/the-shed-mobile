@@ -83,6 +83,9 @@ test("a burn's tick plays no knockback; a wormhole drags by its own row's pull; 
   const target = { x: 0, z: 2 };
   expect(skillKnock({ skill: "pyroblast", burn: true }, target, me, 0, HIT_STOP_MS)).toBeNull();
   expect(skillKnock({ skill: "hallowedground", burn: true }, target, me, 0, HIT_STOP_MS)).toBeNull();
+  // Fable on #1023: Battering Ram's carried monsters are moved by the room, so the phone plays no knock for them.
+  expect(skillKnock({ skill: "batteringram", carried: true }, target, me, 0, HIT_STOP_MS)).toBeNull();
+  expect(skillKnock({ skill: "batteringram" }, target, me, 0, HIT_STOP_MS)?.push).toBeDefined();
   const hole = { x: 0, z: 0 };
   expect(skillKnock({ skill: "singularity", pull: hole }, target, me, 0, HIT_STOP_MS)?.push?.left).toBeCloseTo(0.8);
   expect(skillKnock({ skill: "warp", pull: hole }, target, me, 0, HIT_STOP_MS)?.push?.left).toBeCloseTo(0.6);

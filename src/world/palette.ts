@@ -698,6 +698,30 @@ export const home = {
 
 export const gold = worldColours.gold;
 
+/**
+ * The Plains menu, the Garden's Skills window and the World's Settings panel: dark glass with 1-point hairlines, soft
+ * rounded cards inside it, gold to spend (Daniel, 19 Dec 2026: "I like glass A and a bit of B soft cards elements").
+ */
+export const menu = {
+  card: "rgba(14, 32, 30, 0.97)",
+  edge: "rgba(255, 255, 255, 0.14)",
+  hairline: "rgba(255, 255, 255, 0.09)",
+  /** The skill tree's board, a shade lighter than the card. */
+  well: "rgba(255, 255, 255, 0.04)",
+  /** A soft card inside the glass: a settings row, the skill detail. */
+  soft: "rgba(255, 255, 255, 0.07)",
+  /** The open tab, the close button, a pressed row. */
+  raised: "rgba(255, 255, 255, 0.12)",
+  ink: worldColours.glass.text,
+  muted: worldColours.glass.muted,
+  faint: "rgba(245, 243, 227, 0.35)",
+  green: "#8FCB9B",
+  greenFill: "rgba(143, 203, 155, 0.26)",
+  goldFill: "rgba(246, 211, 101, 0.1)",
+  onGold: "#0F2523",
+  shadow: "#000000",
+} as const;
+
 export const wallpapers = {
   plain: { base: "#F6ECDC", accent: "#F6ECDC", pattern: "plain" },
   mint: { base: "#D8EFE2", accent: "#A9D8BC", pattern: "stripes" },
@@ -1032,6 +1056,12 @@ export const plains = {
   starMark: "rgba(255, 205, 96, 0.95)",
   starGlow: "#FFD76E",
   starCore: "#FFF8DC",
+  /** The Mage's Meteor Orb and Meteor Shower: a Falling Star's fall, burning. */
+  meteorGlow: "#FF9548",
+  /** Arcane Orb's orb, and the bursts of Orb Explosion and Chain Reaction. */
+  orbCore: "#F3E6FF",
+  orbGlow: "rgba(176, 120, 255, 0.55)",
+  orbTrail: "rgba(176, 120, 255, 0.25)",
   pinFill: "rgba(255, 236, 170, 0.14)",
   pinEdge: "#F2D58A",
   smokeFill: "rgba(178, 184, 196, 0.62)",
@@ -1099,6 +1129,20 @@ export const plains = {
   hushMark: "#8A8F99",
   hushStrike: "#D9DDE4",
   wallFill: "rgba(118, 140, 196, 0.2)",
+  /** The Rogue's layer 3: Barbed Volley's barb in a monster, and the red tear when it is pulled out. */
+  barbSpike: "#8C3A2B",
+  barbTip: "#E9D8C4",
+  barbTear: "rgba(214, 40, 40, 0.95)",
+  /** The Warrior's layer 3: Tempest's rings, Juggernaut's glow on the greatsword, Thornwall's spikes and its thorns' flash, Rallying Cry's banner, Stagger Blow's shattered ring. */
+  tempestRing: "#FF9A3D",
+  tempestGlow: "rgba(255, 154, 61, 0.18)",
+  sureGlow: "rgba(255, 196, 64, 0.6)",
+  sureCore: "#FFF3C9",
+  thornSpike: "#B8453A",
+  thornFlash: "rgba(230, 60, 48, 0.95)",
+  rallyPole: "#6B4A2F",
+  rallyBanner: "#D8342B",
+  staggerShard: "#FFE1B0",
   dodge: "#9FE8B8",
   dodgeCore: "#E9FFF0",
   dust: "rgba(176, 138, 98, 0.85)",

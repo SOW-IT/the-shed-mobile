@@ -9,6 +9,7 @@ import { GroundRing, Streak } from "./fxParts";
 import { ArrowStormFx, FallingStarFx } from "./ArcherFx";
 import { GuardianLightFx, NovaBurstFx, SanctuaryFx, WormholeFx } from "./MageFx";
 import { HallowedGroundFx, LifewardFx, ShockStepFx, SingularityFx } from "./MageLayer3Fx";
+import { OrbFx } from "./MageFourthFx";
 import { BladeStormFx, DaggerVolleyFx, SmokeBombFx } from "./RogueFx";
 import { CrushingBlowFx, WarCryFx, WhirlwindFx } from "./WarriorFx";
 import type { WeaponLook } from "./gearLook";
@@ -277,12 +278,28 @@ export const ZoneFx = ({ cam, skill, at, heading, size, lasts, age }: { cam: Pla
   if (skill === "fallingstar") return <FallingStarFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "stormwall") return <StormWallFx cam={cam} at={at} heading={heading} size={size} lasts={lasts} age={age} />;
   if (skill === "starfall") return <StarfallFx cam={cam} at={at} heading={heading} size={size} lasts={lasts} age={age} />;
+  // The Mage's fourth skill: the orb rolls; its meteors fall as the Archer's stars, burning.
+  if (skill === "arcaneorb" || skill === "orbexplosion" || skill === "chainreaction") return <OrbFx cam={cam} skill={skill} at={at} heading={heading} size={size} lasts={lasts} age={age} />;
+  if (skill === "meteororb")
+    return (
+      <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-zone-meteororb">
+        <FallingStarFx cam={cam} at={at} size={size} lasts={lasts} age={age} meteor />
+      </View>
+    );
+  if (skill === "meteorshower") return <StarfallFx cam={cam} at={at} heading={heading} size={size} lasts={lasts} age={age} skill="meteorshower" />;
   if (skill === "bladestorm") return <BladeStormFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "daggervolley") return <DaggerVolleyFx cam={cam} at={at} heading={heading} half={JOB_SKILL_TABLE.daggervolley.halfAngle} size={size} lasts={lasts} age={age} />;
   if (skill === "smokebomb") return <SmokeBombFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
+  // The Rogue's layer 3 draw as their upgrades: Cyclone's ring has five hits, Smoke Screen's cloud stays and thins.
+  if (skill === "cyclone") return <BladeStormFx cam={cam} at={at} size={size} lasts={lasts} age={age} hits={JOB_SKILL_TABLE.cyclone.hitsAtMs ?? []} testID="plains-zone-cyclone" />;
+  if (skill === "barbedvolley") return <DaggerVolleyFx cam={cam} at={at} heading={heading} half={JOB_SKILL_TABLE.barbedvolley.halfAngle} size={size} lasts={lasts} age={age} />;
+  if (skill === "smokescreen") return <SmokeBombFx cam={cam} at={at} size={size} lasts={lasts} age={age} thins testID="plains-zone-smokescreen" />;
   if (skill === "crushingblow") return <CrushingBlowFx cam={cam} at={at} heading={heading} size={size} lasts={lasts} age={age} />;
   if (skill === "whirlwind") return <WhirlwindFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "warcry") return <WarCryFx cam={cam} at={at} size={size} age={age} />;
+  // The Warrior's layer 3 draw as their upgrades: Stagger Blow's crack is Crushing Blow's, Rallying Cry's rings War Cry's.
+  if (skill === "staggerblow") return <CrushingBlowFx cam={cam} at={at} heading={heading} size={size} lasts={lasts} age={age} />;
+  if (skill === "rallyingcry") return <WarCryFx cam={cam} at={at} size={size} age={age} testID="plains-zone-rallyingcry" />;
   if (skill === "cleave")
     return (
       <>

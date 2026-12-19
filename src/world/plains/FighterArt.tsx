@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { castLasts, chargeNeeds, HIT_AT_MS, PIERCE_CHARGE_MS, PIERCE_MS, SWING_MS } from "@shared/plains";
-import { healCircle, heldSwing, isJobSkillId, isLungeStab, isRushSkill, jobDistance, jobSkillRow, rankFromOld, type CastSkill } from "@shared/plainsJobs";
+import { healCircle, heldSwing, tempestOf, isJobSkillId, isLungeStab, isRushSkill, jobDistance, jobSkillRow, rankFromOld, type CastSkill } from "@shared/plainsJobs";
 import { gearSeen } from "@shared/plainsGear";
 import type { SeenFighter } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
@@ -16,6 +16,7 @@ import { Bow, CleaveCharge, HealCharge, IronWallGlow, RushAura, StompDust, Weapo
 import { ShieldBubble } from "./MageFx";
 import { WardWings } from "./MageLayer3Fx";
 import { PrimedGlow } from "./RogueFx";
+import { RallyBanner, SureSwingGlow, TempestRings, ThornSpikes } from "./WarriorLayer3Fx";
 import { FortressGlow, WhirlCharge } from "./WarriorFx";
 import { AT_REST, bowPose, mixPose, motionOf, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
@@ -51,6 +52,10 @@ export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.shieldUntil === b.fighter.shieldUntil &&
   a.fighter.wardUntil === b.fighter.wardUntil &&
   a.fighter.primedUntil === b.fighter.primedUntil &&
+  a.fighter.primedStabs === b.fighter.primedStabs &&
+  a.fighter.thorny === b.fighter.thorny &&
+  a.fighter.sureUntil === b.fighter.sureUntil &&
+  a.fighter.rallyUntil === b.fighter.rallyUntil &&
   a.fighter.ultimate?.skill === b.fighter.ultimate?.skill &&
   a.fighter.ultimate?.until === b.fighter.ultimate?.until &&
   a.rank === b.rank &&
@@ -110,6 +115,8 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
   const shielded = fighter.shieldUntil !== undefined && now < fighter.shieldUntil && !fighter.dead ? fighter.shieldUntil - now : null;
   const warded = fighter.wardUntil !== undefined && now < fighter.wardUntil && !fighter.dead ? fighter.wardUntil - now : null;
   const primed = fighter.primedUntil !== undefined && now < fighter.primedUntil && !fighter.dead ? fighter.primedUntil - now : null;
+  const sure = fighter.sureUntil !== undefined && now < fighter.sureUntil && !fighter.dead ? fighter.sureUntil - now : null;
+  const rallied = fighter.rallyUntil !== undefined && now < fighter.rallyUntil && !fighter.dead ? fighter.rallyUntil - now : null;
   const ultimate = fighter.ultimate && now < fighter.ultimate.until && !fighter.dead ? fighter.ultimate.skill : null;
   // Awakening, the Warrior's ultimate: the stronger form stands taller, from the feet.
   const awake = ultimate === "rage";
@@ -127,12 +134,15 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
     <View pointerEvents="none" style={[styles.origin, { opacity: (hurt ? 0.6 : 1) * (1 - fall * 0.6) * (ultimate === "shadowveil" ? VEIL_FADE : 1), transformOrigin: "0px 0px", transform: [{ rotate: `${fall * 90 * side}deg` }] }]}>
       {portal !== null ? <PortalAura cam={cam} since={portal} now={now} /> : null}
       {charging !== null && charged === "groupheal" ? <HealCharge cam={cam} at={HERE} radius={healCircle(rank, heldFor).radius} full={heldFor >= chargeFull} now={now} /> : null}
-      {charging !== null && (charged === "cleave" || charged === "crushingblow") ? <CleaveCharge cam={cam} at={HERE} heading={previewHeading} reach={heldSwing(charged, rank, heldFor).reach} /> : null}
+      {charging !== null && (charged === "cleave" || charged === "crushingblow" || charged === "staggerblow") ? <CleaveCharge cam={cam} at={HERE} heading={previewHeading} reach={heldSwing(charged, rank, heldFor).reach} /> : null}
       {charging !== null && charged === "whirlwind" ? <WhirlCharge cam={cam} at={HERE} reach={heldSwing(charged, rank, heldFor).reach} /> : null}
+      {charging !== null && charged === "tempest" ? <TempestRings cam={cam} at={HERE} radius={tempestOf(rank).radius} held={heldFor} everyMs={tempestOf(rank).everyMs} hits={tempestOf(rank).hits} /> : null}
       {charging !== null ? <ChargeGlow cam={cam} at={HERE} since={charging} now={now} fullMs={chargeFull} /> : null}
       {!name && charging !== null && charged === "pierce" ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} length={pierceAimLength(heldFor)} /> : null}
       {!name && charging !== null && isLungeStab(charged) ? <PierceAim cam={cam} at={HERE} heading={previewHeading} since={charging} now={now} fullMs={chargeFull} length={lungeAimLength(heldFor, chargeNeeds(charged), jobDistance(charged, rank), jobDistance(charged, rank))} /> : null}
       {walled ? fighter.steady ? <FortressGlow cam={cam} at={HERE} now={now} /> : <IronWallGlow cam={cam} at={HERE} now={now} /> : null}
+      {walled && fighter.thorny ? <ThornSpikes cam={cam} at={HERE} now={now} /> : null}
+      {rallied !== null ? <RallyBanner cam={cam} at={HERE} left={rallied} /> : null}
       {shielded !== null ? <ShieldBubble cam={cam} at={HERE} now={now} left={shielded} /> : null}
       {warded !== null ? <WardWings cam={cam} at={HERE} now={now} left={warded} /> : null}
       {ultimate === "rage" ? <RageAura cam={cam} now={now} behind /> : null}
@@ -145,7 +155,8 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
             {towardCamera ? null : sword}
             {doing !== null && SPLIT_HOLD ? <HoldAvatar figure={figure} pose={pose} look={look} stride={stride} doing={doing} capColour={capColour} /> : <Avatar figure={figure} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} />}
             {towardCamera ? sword : null}
-            {primed !== null ? <PrimedGlow cam={cam} hand={hand} now={now} left={primed} /> : null}
+            {primed !== null ? <PrimedGlow cam={cam} hand={hand} now={now} left={primed} stabs={fighter.primedStabs ?? 1} /> : null}
+            {sure !== null ? <SureSwingGlow cam={cam} hand={hand} now={now} left={sure} /> : null}
           </View>
         </View>
         {!bare && name ? (

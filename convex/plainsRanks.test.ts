@@ -90,3 +90,24 @@ describe("ranks to 5", () => {
     expect(await anna.query(api.plains.mine, {})).not.toHaveProperty("ranksBack");
   });
 });
+
+// The Mage's fourth skill (PR 7, docs/plains/plans/skills-layer3.md, section 4): Arcane Orb opens at Lv. 20.
+describe("a fourth class skill", () => {
+  // 11 of a Lv. 20's 13 points: one or two left.
+  const MAXED = { job: "mage" as const, classRanks: [{ id: "twinclaw", level: 5 }, { id: "blink", level: 3 }, { id: "groupheal", level: 3 }] };
+
+  test("Arcane Orb can't be learned before Lv. 20, and says so", async () => {
+    const { t, anna } = await withProfile({ ...MAXED, level: 19 });
+    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "arcaneorb" })).rejects.toThrow("Arcane Orb opens at Lv. 20.");
+    await expect(anna.mutation(api.plains.learnJobSkill, { skill: "meteororb" })).rejects.toThrow();
+    expect((await rowOf(t))?.classRanks).toEqual(MAXED.classRanks);
+  });
+
+  test("from Lv. 20 it is learned as a class skill, and saved with the others", async () => {
+    const { t, anna } = await withProfile({ ...MAXED, level: 20 });
+    await anna.mutation(api.plains.learnJobSkill, { skill: "arcaneorb" });
+    expect((await rowOf(t))?.classRanks).toEqual([...MAXED.classRanks, { id: "arcaneorb", level: 1 }]);
+    // Older apps read it in their old ranks too, and leave out an id they don't know.
+    expect((await rowOf(t))?.jobSkills).toContainEqual({ id: "arcaneorb", level: 2 });
+  });
+});

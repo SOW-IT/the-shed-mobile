@@ -1,5 +1,5 @@
 import { HEAVY_HIT_MS, STEP_MS, type FieldEvent } from "../../../shared/plains";
-import { isJobSkillId, jobSkillRow, type CastSkill } from "../../../shared/plainsJobs";
+import { isJobSkillId, isTrampleRun, jobSkillRow, type CastSkill } from "../../../shared/plainsJobs";
 import type { SeenMonster } from "../../../shared/plainsRoom";
 import { shotOf } from "./fieldEffects";
 
@@ -8,13 +8,13 @@ const HOLD_MAX_MS = 150;
 
 export type Unlanded = { sword: boolean; cast: CastSkill | null };
 
-const LUNGES: readonly CastSkill[] = ["pierce", "twinstab", "triplestab", "rush", "stunningcharge", "trample"];
+const LUNGES: readonly CastSkill[] = ["pierce", "twinstab", "triplestab", "flurry", "rush", "stunningcharge", "trample", "juggernaut", "batteringram"];
 
 /**
  * Whether your hit with `skill` lands where your lunge ends, so it waits to show until you get there. Trample's don't:
  * the room hits each monster as you reach it along the run, so each shows as it comes (CodeRabbit on #867).
  */
-export const landsAtLungeEnd = (skill: CastSkill | undefined) => skill !== undefined && skill !== "trample" && LUNGES.includes(skill);
+export const landsAtLungeEnd = (skill: CastSkill | undefined) => skill !== undefined && !isTrampleRun(skill) && LUNGES.includes(skill);
 
 export const firstHitMs = (skill: CastSkill): number | null => {
   if (skill === "heavy") return HEAVY_HIT_MS;

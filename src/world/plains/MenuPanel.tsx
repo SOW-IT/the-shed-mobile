@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { glass, hud, plains as colours } from "../palette";
+import { gold, glass, menu } from "../palette";
 import { MenuTabs, type MenuTab } from "./MenuTabs";
 import { PopIn } from "./PopIn";
 import { TapBox } from "./TapBox";
@@ -63,8 +63,8 @@ export const PanelFrame = ({ head, onClose, closeLabel, testID, closeTestID, wid
       <PopIn style={[styles.card, { maxWidth: wide ? wideMax : 440, maxHeight: screen.height - top - edge.bottom }]} accessibilityViewIsModal>
         <View style={[styles.head, wide ? styles.headWide : null]}>
           {head}
-          <TapBox look={styles.close} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} testID={closeTestID}>
-            <Ionicons name="close" size={20} color={hud.cream} />
+          <TapBox box={styles.closeBox} look={styles.close} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} testID={closeTestID}>
+            <Ionicons name="close" size={18} color={menu.muted} />
           </TapBox>
         </View>
         <View style={styles.body}>
@@ -77,7 +77,7 @@ export const PanelFrame = ({ head, onClose, closeLabel, testID, closeTestID, wid
 
 export const PanelTitle = ({ icon, title }: { icon: keyof typeof Ionicons.glyphMap; title: string }) => (
   <View style={styles.title}>
-    <Ionicons name={icon} size={16} color={colours.skillLineOn} />
+    <Ionicons name={icon} size={16} color={gold.light} />
     <Text style={styles.titleText} accessibilityRole="header" numberOfLines={1}>
       {title}
     </Text>
@@ -106,11 +106,14 @@ export const MenuPanel = ({ tab, onTab, skillsWaiting, questsReady, onClose, chi
 
 const styles = StyleSheet.create({
   scrim: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: glass.scrimDeep, alignItems: "center" },
-  card: { width: "100%", borderRadius: 24, overflow: "hidden", backgroundColor: hud.cream, borderWidth: 4, borderColor: colours.skillBoard, shadowColor: colours.skillBadge, shadowOpacity: 0.38, shadowRadius: 28, shadowOffset: { width: 0, height: 12 }, elevation: 12 },
-  head: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 8, paddingRight: 4, paddingTop: 6, paddingBottom: 10, backgroundColor: colours.skillBoard },
-  headWide: { paddingTop: 4, paddingBottom: 6, justifyContent: "space-between" },
-  close: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: colours.skillTile, borderWidth: 1, borderColor: colours.skillEdge },
+  // Dark glass with a 1-point hairline (19 Dec 2026): it was cream in a 4-point dark green frame under a dark green
+  // head band, which Daniel found "too verbose and sharp and thick".
+  card: { width: "100%", borderRadius: 28, overflow: "hidden", backgroundColor: menu.card, borderWidth: 1, borderColor: menu.edge, shadowColor: menu.shadow, shadowOpacity: 0.35, shadowRadius: 30, shadowOffset: { width: 0, height: 14 }, elevation: 12 },
+  head: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 12, paddingRight: 6, paddingTop: 8, paddingBottom: 4 },
+  headWide: { paddingTop: 6, paddingBottom: 2, justifyContent: "space-between" },
+  close: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: menu.raised },
+  closeBox: { marginLeft: "auto" },
   body: { flexShrink: 1 },
   title: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingLeft: 4 },
-  titleText: { color: hud.cream, fontSize: 17, fontWeight: "800", flexShrink: 1 },
+  titleText: { color: menu.ink, fontSize: 17, fontWeight: "800", flexShrink: 1 },
 });

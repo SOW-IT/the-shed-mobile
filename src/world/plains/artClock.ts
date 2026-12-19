@@ -14,6 +14,8 @@ export const artClock = (fighter: SeenFighter, now: number) => {
   const empowered = fighter.ultimate !== undefined && now < fighter.ultimate.until;
   // Lifeward's wings beat for the whole ward, which outlasts its shield (CodeRabbit on #1013).
   const warded = fighter.wardUntil !== undefined && now < fighter.wardUntil;
-  if (fighter.dead || fighter.walking || swinging || casting || charging || walled || shielded || travelling || empowered || warded) return now;
+  // Juggernaut's glow pulses until the sure swing, and Rallying Cry's banner fades as it runs out (CodeRabbit on #1023).
+  const lifted = (fighter.sureUntil !== undefined && now < fighter.sureUntil) || (fighter.rallyUntil !== undefined && now < fighter.rallyUntil);
+  if (fighter.dead || fighter.walking || swinging || casting || charging || walled || shielded || travelling || empowered || warded || lifted) return now;
   return now < fighter.guardUntil ? Math.floor(now / BLINK_MS) * BLINK_MS : SETTLED;
 };

@@ -2,7 +2,17 @@ import type Ionicons from "@expo/vector-icons/Ionicons";
 import { DASH_DISTANCE, PIERCE_DISTANCE } from "../../../shared/plains";
 import { cooldownOf, damageShare, type SkillId } from "../../../shared/plainsSkills";
 import {
+  carryOf,
+  rallyOf,
+  staggerOf,
+  SURE_SWING_MS,
+  tempestOf,
+  thornsOf,
   backstabCritOf,
+  barbOf,
+  castPace,
+  smokeScreenOf,
+  stabCritOf,
   cleaveArea,
   chargeDazeMsOf,
   dazeMsOf,
@@ -18,6 +28,10 @@ import {
   isHavenSkill,
   isLightSkill,
   isRainSkill,
+  isOneStar,
+  isOrbSkill,
+  isStarLine,
+  orbOf,
   JOB_BASICS,
   JOB_SKILL_TABLE,
   jobCooldownOf,
@@ -46,7 +60,7 @@ import {
 } from "../../../shared/plainsJobs";
 import { BEAM, BEAM_TICKS, beamShare, GALE, galeShare, isUltimateId, RAGE, VEIL, type UltimateId } from "../../../shared/plainsUltimates";
 
-export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "guardOthers" | "steady" | "shield" | "pin" | "stun" | "lost" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown" | "burn" | "collapse" | "ward" | "knock" | "nail" | "hush";
+export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "guardOthers" | "steady" | "shield" | "pin" | "stun" | "lost" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown" | "burn" | "collapse" | "ward" | "knock" | "nail" | "hush" | "barb" | "again" | "pace" | "carry" | "thorns" | "rally" | "chain";
 
 export type Stat = { kind: StatKind; value: string };
 
@@ -80,6 +94,13 @@ export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
   knock: "return-up-back",
   nail: "hammer",
   hush: "ban",
+  barb: "add-circle",
+  again: "refresh",
+  pace: "walk",
+  carry: "albums",
+  thorns: "nuclear",
+  rally: "flag",
+  chain: "git-network",
 };
 
 export const STAT_TAGS: Record<StatKind, string> = {
@@ -110,6 +131,13 @@ export const STAT_TAGS: Record<StatKind, string> = {
   knock: "Knock",
   nail: "Yours",
   hush: "No moves",
+  barb: "Barb",
+  again: "Kill",
+  pace: "Walk",
+  carry: "Carry",
+  thorns: "Thorns",
+  rally: "Rally",
+  chain: "Chain",
 };
 
 export const STAT_NAMES: Record<StatKind, string> = {
@@ -140,6 +168,13 @@ export const STAT_NAMES: Record<StatKind, string> = {
   knock: "knocked back",
   nail: "more from your hits on it",
   hush: "can't start a move for",
+  barb: "more on the next hit from anyone",
+  again: "on a kill",
+  pace: "walking pace",
+  carry: "monsters carried, and each one's share",
+  thorns: "back on each monster that hurts you",
+  rally: "harder hits and quicker walk for players near you",
+  chain: "damage round a monster a burst kills, once each",
 };
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
@@ -186,6 +221,19 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
   if (id === "smokebomb") return [{ kind: "safe", value: `${safeSeconds(id, rank)}s` }, { kind: "lost", value: seconds(smokeMsOf(rank)) }, cooldown];
   if (id === "backstab") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "crit", value: percent(backstabCritOf(rank)) }, ...reach, cooldown];
   if (id === "bladestorm") return [{ kind: "damage", value: `3×${percent(jobDamageShare(id, rank))}` }, { kind: "area", value: units(jobRadius(id, rank)) }, cooldown];
+  // The Rogue's layer 3.
+  if (id === "flurry") return [{ kind: "damage", value: `5×${percent(jobDamageShare(id, rank))}` }, cooldown];
+  if (id === "assassinate") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "crit", value: percent(stabCritOf(id, rank)) }, { kind: "again", value: "Ready" }, ...reach, cooldown];
+  if (id === "twinshadows") {
+    const step = shadowStepOf(rank, id);
+    return [{ kind: "safe", value: `${safeSeconds(id, rank)}s` }, { kind: "crit", value: `${step.stabs}× ×${Math.round((JOBS.rogue.critMultiplier + step.bonus) * 100) / 100}` }, { kind: "lasts", value: seconds(step.ms) }, cooldown];
+  }
+  if (id === "smokescreen") {
+    const cloud = smokeScreenOf(rank);
+    return [{ kind: "safe", value: `${safeSeconds(id, rank)}s` }, { kind: "lost", value: seconds(cloud.ms) }, { kind: "area", value: units(cloud.radius) }, cooldown];
+  }
+  if (id === "cyclone") return [{ kind: "damage", value: `${JOB_SKILL_TABLE.cyclone.hitsAtMs?.length ?? 0}×${percent(jobDamageShare(id, rank))}` }, { kind: "area", value: units(jobRadius(id, rank)) }, { kind: "pace", value: percent(castPace(id)) }, cooldown];
+  if (id === "barbedvolley") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "barb", value: `+${percent(barbOf(rank).more)}` }, ...reach, cooldown];
   if (id === "ironwall") {
     const wall = ironWallOf(rank);
     return [{ kind: "guard", value: `-${percent(wall.cut)} ${seconds(wall.ms)}` }, cooldown];
@@ -202,6 +250,24 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
   if (id === "whirlwind") return [{ kind: "damage", value: percent(heldSwing(id, rank, Infinity).share) }, { kind: "area", value: units(heldSwing(id, rank, Infinity).reach) }, cooldown];
   if (id === "stunningcharge") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "stun", value: `${Math.round(dazeMsOf(rank) / 10) / 100}s` }, { kind: "distance", value: units(jobDistance(id, rank)) }, cooldown];
   if (id === "trample") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "distance", value: units(jobDistance(id, rank)) }, cooldown];
+  if (id === "staggerblow") return [{ kind: "damage", value: percent(heldSwing(id, rank, Infinity).share) }, { kind: "hush", value: seconds(staggerOf(rank).ms) }, { kind: "reach", value: units(heldSwing(id, rank, Infinity).reach) }, cooldown];
+  if (id === "tempest") {
+    const spin = tempestOf(rank);
+    return [{ kind: "damage", value: `${spin.hits}×${percent(spin.share)}` }, { kind: "speed", value: seconds(spin.everyMs) }, { kind: "area", value: units(spin.radius) }, { kind: "pace", value: percent(spin.pace) }, cooldown];
+  }
+  if (id === "juggernaut") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "stun", value: `${Math.round(dazeMsOf(rank, id) / 10) / 100}s` }, { kind: "crit", value: `Next ${seconds(SURE_SWING_MS)}` }, cooldown];
+  if (id === "batteringram") {
+    const carry = carryOf(rank);
+    return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "carry", value: `${carry.most}×${percent(carry.share)}` }, { kind: "distance", value: units(jobDistance(id, rank)) }, cooldown];
+  }
+  if (id === "thornwall") {
+    const guard = guardOf(id, rank);
+    return [{ kind: "guard", value: `-${percent(guard.cut)} ${seconds(guard.ms)}` }, { kind: "thorns", value: percent(thornsOf(rank)) }, { kind: "steady", value: "Never" }, cooldown];
+  }
+  if (id === "rallyingcry") {
+    const cry = guardOf(id, rank);
+    return [{ kind: "guard", value: `-${percent(cry.cut)} ${seconds(cry.ms)}` }, { kind: "guardOthers", value: `-${percent(cry.others)}` }, { kind: "rally", value: `+${percent(rallyOf(rank))}` }, { kind: "area", value: units(cry.radius) }, cooldown];
+  }
   if (TWO_HITS.includes(id)) return [{ kind: "damage", value: `2×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
   if (id === "tripleclaw" || id === "tripleshot" || id === "triplestab") return [{ kind: "damage", value: `3×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
   if (id === "clawbarrage") return [{ kind: "damage", value: `4×${percent(jobDamageShare(id, rank))}` }, ...reach, cooldown];
@@ -221,16 +287,27 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
     const wall = stormWall(rank);
     return [{ kind: "damage", value: `${wall.ticks}×${percent(wall.share)}` }, { kind: "area", value: `${units(wall.length)}×${units(wall.depth)}` }, { kind: "knock", value: units(JOB_SKILL_TABLE.stormwall.knockback) }, ...reach, cooldown];
   }
-  if (id === "starfall") {
-    const fall = starfall(rank);
+  if (isOrbSkill(id)) {
+    // The Mage's fourth skill: its hits on each monster passed, the burst round each it touches, a kill's burst.
+    const orb = orbOf(rank, id);
+    return [
+      { kind: "damage", value: `${orb.hits}×${percent(orb.share)}` },
+      ...(orb.burst > 0 ? [{ kind: "splash" as const, value: percent(orb.burst) }, { kind: "area" as const, value: units(orb.burstRadius) }] : []),
+      ...(orb.chain > 0 ? [{ kind: "chain" as const, value: percent(orb.chain) }] : []),
+      { kind: "distance", value: units(orb.length) },
+      cooldown,
+    ];
+  }
+  if (isStarLine(id)) {
+    const fall = starfall(rank, id);
     return [{ kind: "damage", value: `${fall.stars}×${percent(fall.share)}` }, { kind: "area", value: units(fall.radius) }, ...reach, cooldown];
   }
   // Those behind the first in its line, not around it (CodeRabbit on #864).
   if (id === "piercingarrow") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "behind", value: percent(jobSplashShare(id, rank)) }, ...reach, cooldown];
   if (id === "pinningshot") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "pin", value: `${Math.round(pinMsOf(rank) / 10) / 100}s` }, ...reach, cooldown];
   if (id === "scattershot") return [{ kind: "damage", value: `${percent(jobDamageShare(id, rank))} ×${JOB_SKILL_TABLE.scattershot.fan}` }, ...reach, cooldown];
-  if (id === "fallingstar") {
-    const star = fallingStar(rank);
+  if (isOneStar(id)) {
+    const star = fallingStar(rank, id);
     return [{ kind: "damage", value: percent(star.share) }, { kind: "area", value: units(star.radius) }, ...reach, cooldown];
   }
   if (id === "fireball") return [{ kind: "damage", value: percent(jobDamageShare(id, rank)) }, { kind: "splash", value: percent(jobSplashShare(id, rank)) }, { kind: "area", value: units(jobRadius(id, rank)) }, ...reach, cooldown];

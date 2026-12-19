@@ -8,6 +8,46 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.202] - 2026-12-20
+
+### Changed
+- **Lighter menus.** The Plains menu (Skills, Quests, Settings), the Garden's Skills window and the World's Settings panel are now dark glass with thin edges and round corners. The cream card in a thick green frame is gone.
+- **Skills tree.** Skills are round tiles that fill green once learned and gold at the top rank. A gold ring marks a skill you can put a point in. You learn a skill from its detail, so the + button under each tile is gone. Hold a tile to see its name where there's no room to show it under the tile.
+- **Fewer words.** For example "Learn" for "Learn for 1 point", "Pick one" for "Ready to choose", "Needs Twin Claw 5/5" for the sentence about when an upgrade unlocks, and "Small map" for "Small minimap". Screen readers still read the full wording.
+- **Settings.** Each setting is on a soft card of its own, with an outline icon in place of the emoji, and switches turn green when on.
+
+## [2.17.201] - 2026-12-19
+
+### Added
+- The Plains: the Mage's fourth class skill, Arcane Orb, from Lv. 20, on the fourth button. An orb of arcane light rolls out ahead and hits each monster it passes three times. At its top rank it opens a pair as the other skills do: Meteor Orb (hold and aim: a burning star falls on the spot) or Orb Explosion (each monster the orb touches bursts, hurting all round it). Each of those opens one more: Meteor Shower (three burning stars along the aim) and Chain Reaction (a monster a burst kills bursts again).
+
+### Changed
+- The Plains: monsters from Lv. 20 have about 1% more HP, rising to about 2.5% more from Lv. 45 and 3% from Lv. 66, as the Mage's fourth skill makes the average class's skills hit harder.
+
+## [2.17.200] - 2026-12-19
+
+### Added
+- The Plains: the Warrior's layer 3. Each upgrade opens one more skill at its top rank: Stagger Blow (a held blow that breaks the move a monster is making, a boss's too, and keeps it from starting another for a while), Tempest (hold to spin as you walk, hitting all round you up to six times), Juggernaut (a rush that stuns, and your next swing at that monster is a sure critical hit), Battering Ram (a run that carries the monsters in your way along with you and heaps them where you stop), Thornwall (Fortress's guard, and whatever hurts you is hurt back) and Rallying Cry (War Cry's guard, and those near you hit harder and walk faster for a while).
+
+### Changed
+- The Plains: monsters from Lv. 18 have about 1% more HP, rising to about 3% more from Lv. 29, as the Warrior's layer 3 makes the average class's skills hit harder.
+
+## [2.17.199] - 2026-12-19
+
+### Added
+- **Six new Guess! decks, 60 words each:** **Bible stories** (The burning bush, Walking on water, The prodigal son…), **Christmas** (Wise men, Tinsel, Bon-bon, Boxing Day…), **Jobs** (Plumber, Pilot, Astronaut…), **Music** (Piano, Didgeridoo, Ukulele, Karaoke…), **Weather and nature** (Thunderstorm, Bushfire, Waterfall…) and **Australian things** (Thongs, Esky, Ute, Hills Hoist…). Guess! now has 17 decks and 968 words, still with no word in two decks.
+
+### Changed
+- **Shared Guess! decks say who made them and have a list of their own.** Each reads "Made by" its owner. On the setup and in the word library they're in a "Shared decks" list that's closed until you open it, after the built-in decks and your own. A word search still finds words in shared decks, and says they're shared.
+
+## [2.17.198] - 2026-12-19
+
+### Added
+- The Plains: the Rogue's layer 3. Each upgrade opens one more skill at its top rank: Flurry (lunge in and stab five times, standing firm while the stabs land), Assassinate (a near-sure critical stab from behind, ready again at once if it kills), Twin Shadows (a sidestep that makes your next two stabs sure critical hits), Smoke Screen (a cloud that hides every teammate in it from what chases them), Cyclone (spin your knives five times while you walk) and Barbed Volley (daggers that leave a barb your next hit tears out for more).
+
+### Changed
+- The Plains: monsters from Lv. 28 have about 1% more HP, rising to 3.5% more from Lv. 50, as the Rogue's layer 3 makes the average class's skills hit harder.
+
 ## [2.17.197] - 2026-12-19
 
 ### Changed

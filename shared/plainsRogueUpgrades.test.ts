@@ -147,7 +147,7 @@ describe("the numbers Daniel decided (8 Dec; his rank 1 is old rank 1, before ra
     expect(jobCooldownOf("shadowstep", 1)).toBeGreaterThan(jobCooldownOf("dodge", 5));
     expect([1, 2, 3, 4, 5].map((rank) => shadowStepOf(rank).ms)).toEqual([1300, 1500, 1600, 1800, 2000]);
     expect(jobSkillRow("shadowstep").primed?.[0]).toBe(0.5);
-    expect(shadowStepOf(1)).toEqual({ ms: 1300, bonus: 0.5778 });
+    expect(shadowStepOf(1)).toEqual({ ms: 1300, bonus: 0.5778, stabs: 1 });
     expect(shadowStepOf(5).bonus).toBeCloseTo(1.2, 3);
     expect(jobSkillRow("smokebomb").lostMs?.[0]).toBe(1500);
     expect(smokeMsOf(1)).toBe(1667);

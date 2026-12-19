@@ -112,7 +112,7 @@ describe("the numbers Daniel decided (8 Dec; his rank 1 is old rank 1, before ra
     expect(jobSkillRow("stunningcharge").dazeMs?.[0]).toBe(1500);
     expect(jobSkillRow("trample").damage?.[0]).toBe(2.6);
     expect(jobSkillRow("trample").distance?.[0]).toBe(4);
-    expect([1, 2, 3, 4, 5].map(dazeMsOf)).toEqual([1667, 2000, 2333, 2667, 3000]);
+    expect([1, 2, 3, 4, 5].map((rank) => dazeMsOf(rank))).toEqual([1667, 2000, 2333, 2667, 3000]);
     expect(jobSkillNumbers("stunningcharge", 1)).toBe("323% damage, stunned 1.67 s, 7.4 s cooldown");
     expect(jobSkillNumbers("stunningcharge", 5)).toBe("440% damage, stunned 3 s, 7.4 s cooldown");
     expect(jobSkillNumbers("trample", 1)).toBe("298% damage to every monster along 4.1 units, 7.4 s cooldown");

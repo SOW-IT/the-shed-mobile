@@ -1,6 +1,6 @@
 import { castLasts, HEAVY_HIT_MS, HEAVY_MS, hitAtMs, swingMs, ultimateHaste } from "../../../shared/plains";
 import { GALE, RAGE, type UltimateId } from "../../../shared/plainsUltimates";
-import { chargeGrowth, isHeldSwing, isJobSkillId, isLungeStab, isPierceSkill, isRollSkill, isRushSkill, isTripleArrow, jobSkillRow, type CastSkill, type Job } from "../../../shared/plainsJobs";
+import { chargeGrowth, isBackstab, isDaggerFan, isHeldSwing, isJobSkillId, isLungeStab, isPierceSkill, isRollSkill, isRushSkill, isTripleArrow, jobSkillRow, type CastSkill, type Job } from "../../../shared/plainsJobs";
 
 export type Pose = { hand: [number, number]; angle: number; lean: number; lunge: number };
 export type BowDraw = { raise: number; draw: number; nocked: boolean; sky: boolean };
@@ -179,7 +179,7 @@ const castMotion = (skill: CastSkill, at: number, now: number, lunged: number | 
     return { kind: "pose", pose: keyed(age, keysOf(skill, row.lastsMs, [lunged], () => stabKeys(row.lastsMs, [Math.max(STAB_LEAST_MS, lunged), ...hits.map((ms) => lunged + ms)]))) };
   }
   // Backstab's one stab from behind, and Dagger Volley's throw: a thrust at the hit.
-  if (skill === "backstab" || skill === "daggervolley") return { kind: "pose", pose: keyed(age, keysOf(skill, row.lastsMs, hits, () => stabKeys(row.lastsMs, hits))) };
+  if (isBackstab(skill) || isDaggerFan(skill)) return { kind: "pose", pose: keyed(age, keysOf(skill, row.lastsMs, hits, () => stabKeys(row.lastsMs, hits))) };
   if (isRushSkill(skill)) return { kind: "pose", pose: keyed(age, keysOf(skill, row.lastsMs, [Math.round(moveMs)], () => rushKeys(row.lastsMs, Math.round(moveMs)))) };
   return null;
 };
@@ -192,6 +192,13 @@ export const motionOf = (fighter: Moving, now: number): Motion => {
   if (fighter.ultimate && now < fighter.ultimate.until) {
     const held = castMotion(fighter.ultimate.skill, fighter.ultimate.at, now, undefined);
     if (held) return held;
+  }
+  // Tempest, held: a big swing all round for each of its hits, one after another, until its last.
+  if (fighter.charging !== null && fighter.charging !== undefined && fighter.charged === "tempest") {
+    const spin = jobSkillRow("tempest");
+    const every = spin.spinMs ?? 400;
+    const nth = Math.floor((now - fighter.charging) / every);
+    if (nth >= 0 && nth < (spin.pulses ?? 0)) return { kind: "swing", at: fighter.charging + nth * every, ms: every, hitShare: 0.05, big: true, stomp: false };
   }
   if (fighter.charging !== null && fighter.charging !== undefined && fighter.charged === "galearrow") {
     const raised = ease(clamp01((now - fighter.charging) / BOW_RAISE_MS));

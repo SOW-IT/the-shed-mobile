@@ -90,7 +90,13 @@ const ROUNDED_FROM = 20;
 // Lv. 39, the first on The Mountains 2, since the Archer's layer 3 (PR 4 of the skills rework) lifted the tree's power
 // there by 0.01 to 0.02: whole hits a kill on either side of it moved, and it came out 5.4% quicker than Lv. 38 (was 0.6%).
 const NEW_MAP_QUICKER: Readonly<Record<number, number>> = { 39: 0.94, 52: 0.9, 65: 0.87, 70: 0.9 };
-const quickestAt = (level: number, otherwise: number) => NEW_MAP_QUICKER[level] ?? otherwise;
+/**
+ * Levels on no new map that come out quicker than the one before by more than 3%, from whole hits a kill: Lv. 43, since
+ * the Rogue's layer 3 (PR 5 of the skills rework) set the tree's power at Lv. 42 0.02 lower and at Lv. 43 0.01 lower,
+ * and a kill there takes one hit fewer than at Lv. 42 (5.1% quicker). The tree's power is the model's, not set by hand.
+ */
+const ROUNDED_QUICKER: Readonly<Record<number, number>> = { 43: 0.94 };
+const quickestAt = (level: number, otherwise: number) => NEW_MAP_QUICKER[level] ?? ROUNDED_QUICKER[level] ?? otherwise;
 /** The geometric mean: the typical step from one level to the next. */
 /**
  * Lv. 30's weapon makes its level only 0.4% quicker since 17 Dec 2026 (was 3%): a hit gains 2 a level, so the weapon is
@@ -223,6 +229,7 @@ describe("the levelling pace, hunting on the right map", () => {
     // Metro 1 alone, 9 and 5.5), from Lv. 70 The Metro 3 (with The Metro 2 the last, 5.3), and from Lv. 73 The Metro 4
     // (with The Metro 3 the last, 5.1). The 17 Dec damage curve and monster HP took 0.1 to 0.2 off Lv. 20 to 60 and
     // Lv. 70 to 75 (3.7, 4.9, 5.8, 6.9 and 5 before), the levels where a new map's monsters no longer take 5% less.
-    expect(hours).toEqual([0.7, 2.4, 3.6, 4.8, 5.6, 6.7, 8.9, 4.9]);
+    // The Mage's Arcane Orb (PR 7) moved the HP table's steps: Lv. 20 to 30 rounds to 3.5 (3.6), Lv. 60 to 70 to 9 (8.9).
+    expect(hours).toEqual([0.7, 2.4, 3.5, 4.8, 5.6, 6.7, 9, 4.9]);
   });
 });

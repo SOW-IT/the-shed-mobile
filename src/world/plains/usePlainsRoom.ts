@@ -66,7 +66,7 @@ import { barHp, cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepL
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
-import { basicKnockbackOf, castCooldownOf, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isPinShot, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, rankFromOld, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
+import { basicKnockbackOf, castCooldownOf, castPace, heldPace, spinsWhileHeld, flurryFirmUntil, isBackstab, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isPinShot, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, rankFromOld, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { aimsCircle } from "../../../shared/plainsGroundAim";
@@ -118,6 +118,11 @@ export type Effect =
   | { id: number; kind: "shot"; shot: "claw" | "arrow" | "fireball"; from: { x: number; z: number }; to: { x: number; z: number }; at: number; by: string; nth?: number; monster?: number; rolled?: true; /** A Piercing Arrow: drawn bigger, and it flies its whole line. A Pyroblast: a bigger ball. */ heavy?: true; /** Deadeye's sure critical hit: a gold arrow. */ gold?: true; burst?: number }
   /** A burn's tick on a monster (Pyroblast's, Hallowed Ground's): small flames where it was hit. */
   | { id: number; kind: "flare"; x: number; z: number; at: number }
+  /** Barbed Volley's barb torn out of a monster: a red tear. */
+  | { id: number; kind: "tear"; x: number; z: number; at: number; /** The monster it was torn from: drawn at its side, up in the air if it flies. */ monster: number }
+  /** A Thornwall's thorn back on a monster that hurt the Warrior (a red flash), or a move Stagger Blow broke (its ring flying apart). */
+  | { id: number; kind: "thorn"; x: number; z: number; at: number; monster: number }
+  | { id: number; kind: "shatter"; x: number; z: number; at: number; monster: number }
   /** `by`: the fighter a zone moves with (Blade Storm spins round the Rogue wherever they walk); the rest stay put. */
   | { id: number; kind: "zone"; skill: ZoneSkill; x: number; z: number; heading: number; size: number; lasts: number; at: number; by?: string }
   | { id: number; kind: "banner"; text: string; at: number }
@@ -125,7 +130,7 @@ export type Effect =
   | { id: number; kind: "gale"; from: { x: number; z: number }; to: { x: number; z: number }; heading: number; at: number };
 
 export type TrailSkill = "dash" | "pierce" | "blink" | "dodge" | "rollshot" | "twinstab" | "rush";
-export type ZoneSkill = "groupheal" | "arrowrain" | "arrowstorm" | "fallingstar" | "fanofknives" | "bladestorm" | "daggervolley" | "smokebomb" | "cleave" | "crushingblow" | "whirlwind" | "warcry" | "warp" | "novastep" | "sanctuary" | "guardianlight" | "singularity" | "shockstep" | "hallowedground" | "lifeward" | "stormwall" | "starfall";
+export type ZoneSkill = "groupheal" | "arrowrain" | "arrowstorm" | "fallingstar" | "arcaneorb" | "orbexplosion" | "chainreaction" | "meteororb" | "meteorshower" | "fanofknives" | "bladestorm" | "daggervolley" | "smokebomb" | "cyclone" | "barbedvolley" | "smokescreen" | "cleave" | "crushingblow" | "whirlwind" | "warcry" | "warp" | "novastep" | "sanctuary" | "guardianlight" | "singularity" | "shockstep" | "hallowedground" | "lifeward" | "stormwall" | "starfall" | "staggerblow" | "rallyingcry";
 
 type ChargeAim = { heading: number; spot: { x: number; z: number } | null };
 
@@ -378,12 +383,14 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (event.kind === "hit" && event.by === me && event.skill) {
           const heading = localCast?.skill === event.skill ? localCast.heading : (aimFrom?.heading ?? 0);
           const lunged = event.skill === "pierce" || isLungeStab(event.skill) || isRushSkill(event.skill);
-          const knock = skillKnock({ skill: event.skill, pull: event.pull, pushedFrom: event.pushedFrom, burn: event.burn, burst: event.burst }, lastShown.get(event.monster), aimFrom, heading, lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS);
+          const knock = skillKnock({ skill: event.skill, pull: event.pull, pushedFrom: event.pushedFrom, burn: event.burn, burst: event.burst, carried: event.carried }, lastShown.get(event.monster), aimFrom, heading, lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS);
           if (knock) land(event.monster, event.damage, knock.push, event.skill, knock.dragged);
+          // Assassinate killed: the room has it ready again at once.
+          if (event.again === true) readyAt = { ...readyAt, [event.skill]: 0 };
         } else if (event.kind === "fizzle" && event.fighter === me) {
           readyAt = { ...readyAt, [event.skill]: 0 };
           if (localCast?.skill === event.skill) localCast = null;
-          if (isDodgeSkill(event.skill) || isRushSkill(event.skill) || event.skill === "pierce" || event.skill === "novastep" || event.skill === "shockstep" || event.skill === "backstab") safeUntil = 0;
+          if (isDodgeSkill(event.skill) || isRushSkill(event.skill) || event.skill === "pierce" || event.skill === "novastep" || event.skill === "shockstep" || isBackstab(event.skill)) safeUntil = 0;
           if (isUltimateId(event.skill)) localUlt = null;
           if (localCharged === event.skill || (localCharged === null && event.skill === "pierce")) charge(null, null);
         } else if ((event.kind === "hit" && event.by === me) || (event.kind === "miss" && event.fighter === me)) {
@@ -532,8 +539,15 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       if (stopWalkRef.current) own = { ...own, walkTo: null };
       stopWalkRef.current = false;
       // The room stops your fighter once it hasn't heard from this phone for AWAY_MS, so the phone stops it then too.
-      const rootedNow = localCast !== null && castRoots(localCast.skill) && now < localCast.at + castLasts(localCast.skill);
-      own = moveOwn(own, { map, stick: seenMe.dead || quietFor >= AWAY_MS ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + swingDuration) || localCharge !== null || rootedNow, job: myJob, pace: walkPace({ ...ultNow, chilledUntil: newest.chilledUntil }, now) }, local);
+      const spinning = localCast !== null && now < localCast.at + castLasts(localCast.skill);
+      const rootedNow = spinning && localCast !== null && castRoots(localCast.skill);
+      // Cyclone walks at 60% while it spins, and Tempest at half while it is held, as the room has it.
+      const castSlows = spinning && localCast !== null ? castPace(localCast.skill) : 1;
+      const heldSpin = localCharge !== null && spinsWhileHeld(localCharged);
+      const heldSlows = heldSpin ? heldPace(localCharged) : 1;
+      // Rallying Cry from another player: quicker while it lasts.
+      const rally = newest.rallyUntil !== undefined && newest.rally !== undefined ? { until: newest.rallyUntil, more: newest.rally } : null;
+      own = moveOwn(own, { map, stick: seenMe.dead || quietFor >= AWAY_MS ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + swingDuration) || (localCharge !== null && !heldSpin) || rootedNow, job: myJob, pace: walkPace({ ...ultNow, chilledUntil: newest.chilledUntil, rally }, now) * castSlows * heldSlows }, local);
       const dt = Math.min(0.1, elapsed / 1000);
       for (const [monster, until] of gone) if (local > until) gone.delete(monster);
       for (const [monster, flash] of flashes) if (local - flash.at > FLASH_KEEP_MS) flashes.delete(monster);
@@ -554,7 +568,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const strike = strikes.get(m.id);
         const placed = placedFor(m, strike, now);
         const hp = barHp(m.hp, hpKnown.get(m.id), shownAt);
-        return { ...placed, hp, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt + behind } : {}), ...(m.move ? { move: { ...m.move, at: m.move.at + behind, ...(m.move.shots ? { shots: m.move.shots.map((shot) => ({ ...shot, at: shot.at + behind })) } : {}) } } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince + behind } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil + behind } : {}), ...(m.pinnedUntil !== undefined ? { pinnedUntil: m.pinnedUntil + behind } : {}), ...(m.pinnedAt !== undefined ? { pinnedAt: m.pinnedAt + behind } : {}), ...(m.dazedUntil !== undefined ? { dazedUntil: m.dazedUntil + behind } : {}), ...(m.nailedUntil !== undefined ? { nailedUntil: m.nailedUntil + behind } : {}), ...(m.hushedUntil !== undefined ? { hushedUntil: m.hushedUntil + behind } : {}), ...(m.blinkAt !== undefined ? { blinkAt: m.blinkAt + behind } : {}), moving: stalled ? false : placed.moving };
+        return { ...placed, hp, hitAt: strike ? Math.max(hitAt, strike.at) : hitAt, bornAt: m.bornAt + behind, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt + behind } : {}), ...(m.move ? { move: { ...m.move, at: m.move.at + behind, ...(m.move.shots ? { shots: m.move.shots.map((shot) => ({ ...shot, at: shot.at + behind })) } : {}) } } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince + behind } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil + behind } : {}), ...(m.pinnedUntil !== undefined ? { pinnedUntil: m.pinnedUntil + behind } : {}), ...(m.pinnedAt !== undefined ? { pinnedAt: m.pinnedAt + behind } : {}), ...(m.dazedUntil !== undefined ? { dazedUntil: m.dazedUntil + behind } : {}), ...(m.nailedUntil !== undefined ? { nailedUntil: m.nailedUntil + behind } : {}), ...(m.hushedUntil !== undefined ? { hushedUntil: m.hushedUntil + behind } : {}), ...(m.barbedUntil !== undefined ? { barbedUntil: m.barbedUntil + behind } : {}), ...(m.blinkAt !== undefined ? { blinkAt: m.blinkAt + behind } : {}), moving: stalled ? false : placed.moving };
       });
       lastShown = new Map(shownMonsters.map((m) => [m.id, m]));
       const asked = lockRef.current;
@@ -639,6 +653,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           const held = Math.round(now - localCharge);
           charge(null, null);
           if (held < chargeNeeds(skill) || ask.phase === "drop") {
+            // Tempest has spun from the moment it was held, so the room starts its cooldown however the hold ends.
+            if (spinsWhileHeld(skill)) readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
             put(ws0, { t: "skill", skill, phase: "cancel", ...timing(), at: Date.now() });
             continue;
           }
@@ -716,8 +732,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const touching = shownMonsters.find((m) => !outOfReach(m, now) && !buried(m, now) && !m.asleep && !gone.has(m.id) && !spawning({ now }, m) && !m.move && !(m.dazedUntil !== undefined && now < m.dazedUntil) && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
         if (touching) {
           localGuard = now + BUMP_GUARD_MS;
-          // Rage, and Fortress while it lasts: nothing knocks you back.
-          const steady = raging(ultNow, now) || (seenMe.steady === true && seenMe.wallUntil !== undefined && now < seenMe.wallUntil);
+          // Rage, Fortress while it lasts, and a Flurry while its stabs are still to land: nothing knocks you back, as in the
+          // room (`standsFirm`; Fable on #1020: the phone slid a Flurrying Rogue back a unit the room held still).
+          const flurrying = localCast?.skill === "flurry" && now < flurryFirmUntil(localCast.at, localCast.moveMs ?? 0);
+          const steady = raging(ultNow, now) || (seenMe.steady === true && seenMe.wallUntil !== undefined && now < seenMe.wallUntil) || flurrying;
           if (!steady) own = pushOwn(own, knockFor(touching, me, touching.heading, KNOCKBACK));
           put(ws, { t: "touch", monster: touching.id, rewind: rewind(), at: local });
         }

@@ -71,7 +71,7 @@ import {
   SAID_BOSSES,
 } from "./plains";
 import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
-import { classLearnedOf, isCastSkill, isJobSkillId, isWormholeSkill, jobOf, jobSkillLevel, knownBefore, oldRankOf, oldUnits, starfall, starfallMarks, UPGRADE_SET, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
+import { classLearnedOf, isCastSkill, isJobSkillId, isWormholeSkill, jobOf, jobSkillLevel, jobSkillRow, knownBefore, oldRankOf, oldUnits, starfall, starfallMarks, unknownTo, UPGRADE_SET, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import { learnedOf, type Learned } from "./plainsSkills";
@@ -169,6 +169,8 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
     wallUntil?: number;
     /** Fortress: nothing knocks them back while their guard lasts. */
     steady?: true;
+    /** Thornwall: what hurts them is hurt back while their guard lasts (spikes on Fortress's shell). */
+    thorny?: true;
     /** Until when Guardian Light's shield is on them, while it still has HP left to soak up. */
     shieldUntil?: number;
     /** Until when Lifeward's ward keeps them from falling, while it hasn't saved them yet: gold wings over them. */
@@ -179,6 +181,14 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
     dimmedUntil?: number;
     /** Until when a Shadow Step primes their next stab, while it hasn't landed yet: the dagger glows. */
     primedUntil?: number;
+    /** Twin Shadows: how many stabs are still primed, when more than one (a second glow on the dagger). */
+    primedStabs?: number;
+    /** Juggernaut: until when their next swing on `sureOn` is a sure critical hit, while it hasn't landed yet: the greatsword glows. */
+    sureUntil?: number;
+    sureOn?: number;
+    /** Rallying Cry on them: until when they hit `rally` harder and walk `rally` quicker (a red banner over them). */
+    rallyUntil?: number;
+    rally?: number;
     ult?: number;
     ultimate?: UltimateShown;
   };
@@ -187,7 +197,7 @@ export type UltimateShown = { skill: UltimateId; at: number; until: number };
 export type Profile = { name: string; look: Look; gear?: Equipped; job?: Job; party?: string; partyable?: true; member?: string };
 /** A fighter as the state message carries it: the profile only the first time this phone sees them (or when it changes). */
 export type SentFighter = Omit<SeenFighter, keyof Profile> & Partial<Profile>;
-export type SeenMonster = Pick<Monster, "drained" | "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { /** Its top HP, which phones draw its HP bar against. An app from before it was sent draws against its own copy of the table, so it is sent `hp` as a share of that (`hpKnownBefore`). */ top?: number;  stompAt?: number | null; /** The stomp it winds up is its second in a row (the Giant Bull). */ stompAgain?: boolean; move?: Move | null; aloftSince?: number | null; lowUntil?: number; /** Until when a Pinning Shot holds it where it is, and since when. */ pinnedUntil?: number; pinnedAt?: number; /** Until when a Stunning Charge stuns it (or a crystal dazzles the Crystal Spider). */ dazedUntil?: number; /** Nailing Shot: until when the Archer's own hits on it do more (phones draw a red ring). */ nailedUntil?: number; /** Until when a Suppressing Fire arrow keeps it from starting a move. */ hushedUntil?: number; /** A pale newt asleep in the light. */ asleep?: true; /** When a cave wisp last blinked: phones fade it out and in round it. */ blinkAt?: number };
+export type SeenMonster = Pick<Monster, "drained" | "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { /** Its top HP, which phones draw its HP bar against. An app from before it was sent draws against its own copy of the table, so it is sent `hp` as a share of that (`hpKnownBefore`). */ top?: number;  stompAt?: number | null; /** The stomp it winds up is its second in a row (the Giant Bull). */ stompAgain?: boolean; move?: Move | null; aloftSince?: number | null; lowUntil?: number; /** Until when a Pinning Shot holds it where it is, and since when. */ pinnedUntil?: number; pinnedAt?: number; /** Until when a Stunning Charge stuns it (or a crystal dazzles the Crystal Spider). */ dazedUntil?: number; /** Nailing Shot: until when the Archer's own hits on it do more (phones draw a red ring). */ nailedUntil?: number; /** Until when a Suppressing Fire arrow keeps it from starting a move. */ hushedUntil?: number; /** Until when Barbed Volley's barb is in it: the next hit tears it out. */ barbedUntil?: number; /** A pale newt asleep in the light. */ asleep?: true; /** When a cave wisp last blinked: phones fade it out and in round it. */ blinkAt?: number };
 
 export type ServerMessage =
   | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; /** In ranks 1 to 5; `jobSkills` and `jobUpgrades` are its copy in old ranks for older apps. */ classRanks?: LearnedJobSkills; slots?: Slots; readyAt?: ReadyAt }
@@ -497,6 +507,7 @@ export class PlainsRoom<Conn> {
     // Through inBounds too, so a kept spot is always on this map's ground (map-layouts.md, "Standing where there is no ground any more").
     const fighter = newFighter(userId, joined, again ? inBounds(again, this.map) : arrivalSpot(this.map, from), now, gearSeen(joined.equipped), potions, skills, job, jobSkills);
     if (again) Object.assign(fighter, { heading: again.heading, shoved: again.shoved });
+    if (upgradeSet < RALLY_SET) fighter.paceBefore9 = true;
     const readySaved = combatOf(joined.combat, now).readyAt ?? {};
     const readyAt = laterCooldowns(readySaved, ...queued.map((sent) => runningCooldowns(sent.combat?.readyAt, now)));
     fighter.readyAt = { ...readyAt };
@@ -912,11 +923,13 @@ export class PlainsRoom<Conn> {
         charging: f.charging,
         ...(f.charging !== null && f.charged !== null && f.charged !== "pierce" ? { charged: f.charged } : {}),
         ...(f.charging !== null && f.charged !== null && isJobSkillId(f.charged) ? { chargedRank: oldRankOf(Math.max(1, jobSkillLevel(f.jobSkills ?? [], f.charged))) } : {}),
-        ...(f.wall && f.wall.until > field.now ? { wallUntil: f.wall.until, ...(f.wall.steady ? { steady: true as const } : {}) } : {}),
+        ...(f.wall && f.wall.until > field.now ? { wallUntil: f.wall.until, ...(f.wall.steady ? { steady: true as const } : {}), ...(f.wall.thorns !== undefined ? { thorny: true as const } : {}) } : {}),
         ...(f.shield && shieldLeft(f, field.now) > 0 ? { shieldUntil: f.shield.until } : {}),
         ...(f.ward && field.now < f.ward.until ? { wardUntil: f.ward.until } : {}),
-        ...(f.primed && field.now < f.primed.until ? { primedUntil: f.primed.until } : {}),
+        ...(f.primed && field.now < f.primed.until ? { primedUntil: f.primed.until, ...(f.primed.left !== undefined && f.primed.left > 1 ? { primedStabs: f.primed.left } : {}) } : {}),
         ...(f.chilledUntil !== undefined && field.now < f.chilledUntil ? { chilledUntil: f.chilledUntil } : {}),
+        ...(f.sureSwing && field.now < f.sureSwing.until ? { sureUntil: f.sureSwing.until, sureOn: f.sureSwing.monster } : {}),
+        ...(f.rally && field.now < f.rally.until ? { rallyUntil: f.rally.until, rally: f.rally.more } : {}),
         ...(f.dimmedUntil !== undefined && field.now < f.dimmedUntil ? { dimmedUntil: f.dimmedUntil } : {}),
         ...(f.job ? { ult: meterFull(f.ult) ? 1 : Math.floor(f.ult * 100) / 100 } : {}),
         ...(f.ultimate && f.ultimate.until > field.now ? { ultimate: { skill: f.ultimate.skill, at: f.ultimate.at, until: Math.round(f.ultimate.until) } } : {}),
@@ -1079,7 +1092,7 @@ const moveSeen = (move: Move): Move => ({
   ...(move.shots === undefined ? {} : { shots: move.shots.map((shot) => ({ at: shot.at, to: spot2(shot.to), ...(shot.from === undefined ? {} : { from: spot2(shot.from) }) })) }),
 });
 
-export const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, top: MONSTERS[m.kind].hp, hitAt: m.hitAt, bornAt: m.bornAt, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt, ...(m.stompAgain ? { stompAgain: true } : {}) } : {}), ...(m.move ? { move: moveSeen(m.move) } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince } : {}), ...(m.drained !== undefined ? { drained: m.drained } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil } : {}), ...(m.pinnedUntil !== undefined ? { pinnedUntil: m.pinnedUntil, ...(m.pinnedAt !== undefined ? { pinnedAt: m.pinnedAt } : {}) } : {}), ...(m.dazedUntil !== undefined ? { dazedUntil: m.dazedUntil } : {}), ...(m.nailed !== undefined ? { nailedUntil: m.nailed.until } : {}), ...(m.hushedUntil !== undefined ? { hushedUntil: m.hushedUntil } : {}), ...(m.asleep ? { asleep: true } : {}), ...(m.blinkAt !== undefined ? { blinkAt: m.blinkAt } : {}) });
+export const seenMonster = (m: Monster): SeenMonster => ({ id: m.id, kind: m.kind, x: round2(m.x), z: round2(m.z), heading: round2(m.heading), moving: m.moving, hp: m.hp, top: MONSTERS[m.kind].hp, hitAt: m.hitAt, bornAt: m.bornAt, ...(m.stompAt !== undefined && m.stompAt !== null ? { stompAt: m.stompAt, ...(m.stompAgain ? { stompAgain: true } : {}) } : {}), ...(m.move ? { move: moveSeen(m.move) } : {}), ...(m.aloftSince !== undefined && m.aloftSince !== null ? { aloftSince: m.aloftSince } : {}), ...(m.drained !== undefined ? { drained: m.drained } : {}), ...(m.lowUntil !== undefined ? { lowUntil: m.lowUntil } : {}), ...(m.pinnedUntil !== undefined ? { pinnedUntil: m.pinnedUntil, ...(m.pinnedAt !== undefined ? { pinnedAt: m.pinnedAt } : {}) } : {}), ...(m.dazedUntil !== undefined ? { dazedUntil: m.dazedUntil } : {}), ...(m.nailed !== undefined ? { nailedUntil: m.nailed.until } : {}), ...(m.hushedUntil !== undefined ? { hushedUntil: m.hushedUntil } : {}), ...(m.barb !== undefined ? { barbedUntil: m.barb.until } : {}), ...(m.asleep ? { asleep: true } : {}), ...(m.blinkAt !== undefined ? { blinkAt: m.blinkAt } : {}) });
 
 const splitAfterDeath = (events: readonly FieldEvent[], me: string): (readonly FieldEvent[])[] => {
   const after = events.findIndex((e) => e.kind === "died" && e.fighter === me) + 1;
@@ -1127,8 +1140,14 @@ export const filterStateFor = (
   const flyers = can(version, "flyers");
   const monsters = flyers ? hpShown : hpShown.map((m) => (m.move && newFlierMove(m.kind, m.move) ? withoutMove(m) : m));
   const classes = can(version, "class-skills");
+  const set = can(version, "upgrades") ? upgradeSet : 0;
   const events: FieldEvent[] = [];
-  for (const sentEvent of state.events) {
+  for (const raw of state.events) {
+    // First what this round of upgrades doesn't know, then what a phone from before classes doesn't: a fourth skill's
+    // hit loses its skill there, and with it what says it is one, so its burst would go to a phone before classes
+    // (CodeRabbit on #1025).
+    const sentEvent = set >= UPGRADE_SET ? raw : eventKnownBefore(raw, set);
+    if (sentEvent === null) continue;
     const skilled = classes ? sentEvent : withoutClassSkills(sentEvent);
     if (skilled === null) continue;
     const event = topped ? skilled : leftKnownBefore(skilled, monsterKinds);
@@ -1152,9 +1171,8 @@ export const filterStateFor = (
   const skilled = classes ? unlocked : unlocked.map(fighterWithoutClassSkills);
   const armed = can(version, "class-weapons") ? skilled : skilled.map(withoutClassWeapon);
   const chatting = can(version, "chat") ? armed : armed.map(withoutMember);
-  const set = can(version, "upgrades") ? upgradeSet : 0;
   if (set >= UPGRADE_SET) return { ...state, fighters: chatting, monsters, events };
-  return { ...state, fighters: chatting.map((f) => fighterKnownBefore(f, set)), monsters, events: events.map((event) => eventKnownBefore(event, set)) };
+  return { ...state, fighters: chatting.map((f) => fighterKnownBefore(f, set)), monsters, events };
 };
 
 const upgradeSetOf = (said: unknown) => (typeof said === "number" && Number.isFinite(said) ? Math.max(1, Math.floor(said)) : 1);
@@ -1165,7 +1183,7 @@ const upgradeSetOf = (said: unknown) => (typeof said === "number" && Number.isFi
  * `jobSkills` and `jobUpgrades`, its copy in old ranks (1 to 10) that apps from before ranks went to 5 read.
  */
 const learnedFields = (learned: LearnedJobSkills, set: number): { jobSkills: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; classRanks: LearnedJobSkills } => {
-  const drawn = learned.filter((entry) => isCastSkill(entry.id) && knownBefore(entry.id, set) === entry.id);
+  const drawn = learned.filter((entry) => isCastSkill(entry.id) && knownBefore(entry.id, set) === entry.id && !unknownTo(entry.id, set));
   const { jobSkills, jobUpgrades } = oldUnits(drawn);
   return { jobSkills, ...(jobUpgrades.length > 0 ? { jobUpgrades } : {}), classRanks: drawn };
 };
@@ -1175,7 +1193,25 @@ const learnedFields = (learned: LearnedJobSkills, set: number): { jobSkills: Lea
  * skill it comes from, which that phone can draw. A wormhole's drag is told as a push from the monster's far side,
  * which the first build with upgrades plays (`pushedFrom`).
  */
-const eventKnownBefore = (event: FieldEvent, set: number): FieldEvent => {
+/** The round that brought the `burn` flag on a hit (the Mage's layer 3, 18 Dec 2026): a phone before it plays a hit's knockback whatever. */
+const BURN_SET = jobSkillRow("pyroblast").set ?? 6;
+/** The round that brought Rallying Cry's lift (the Warrior's layer 3): a phone before it doesn't walk its player faster. */
+const RALLY_SET = jobSkillRow("rallyingcry").set ?? 9;
+
+const eventKnownBefore = (event: FieldEvent, set: number): FieldEvent | null => {
+  // A fourth class skill this phone doesn't know: nothing of its casts, and its hits as plain hits.
+  if ((event.kind === "cast" || event.kind === "fizzle" || event.kind === "shot") && unknownTo(event.skill, set)) return null;
+  if (event.kind === "hit" && unknownTo(event.skill, set)) {
+    // Without `from` too: a phone draws a Mage's hit with a `from` and no skill as Twin Claw's claw flying.
+    const { skill: _skill, burst: _burst, burstFrom: _burstFrom, from: _from, ...plain } = event;
+    return plain;
+  }
+  // A burn's tick or a torn barb pushes nothing. A phone from before the `burn` flag predicts a knockback for any hit of
+  // its own that names a skill, so it is told one as a plain hit: a number, no push (Fable on #1020).
+  if (event.kind === "hit" && event.burn && set < BURN_SET) {
+    const { skill: _skill, burn: _burn, torn: _torn, ...plain } = event;
+    return plain;
+  }
   if (event.kind !== "hit" && event.kind !== "cast" && event.kind !== "fizzle" && event.kind !== "shot") return event;
   if (event.skill === undefined || knownBefore(event.skill, set) === event.skill) return event;
   const known = { ...event, skill: knownBefore(event.skill, set) };
@@ -1197,6 +1233,16 @@ const eventKnownBefore = (event: FieldEvent, set: number): FieldEvent => {
 };
 
 const fighterKnownBefore = (f: SentFighter, set: number): SentFighter => {
+  if ((f.cast !== undefined && f.cast !== null && unknownTo(f.cast.skill, set)) || unknownTo(f.charged, set)) {
+    const plain: SentFighter = { ...f };
+    if (unknownTo(f.cast?.skill, set)) plain.cast = null;
+    if (unknownTo(f.charged, set)) {
+      delete plain.charged;
+      delete plain.chargedRank;
+      plain.charging = null;
+    }
+    return fighterKnownBefore(plain, set);
+  }
   const cast = f.cast !== undefined && f.cast !== null && knownBefore(f.cast.skill, set) !== f.cast.skill ? { ...f.cast, skill: knownBefore(f.cast.skill, set) } : f.cast;
   const charged = f.charged !== undefined && knownBefore(f.charged, set) !== f.charged ? knownBefore(f.charged, set) : f.charged;
   if (cast === f.cast && charged === f.charged) return f;
@@ -1206,7 +1252,7 @@ const fighterKnownBefore = (f: SentFighter, set: number): SentFighter => {
 /** Running cooldowns for a phone that can't draw every upgrade: one it can't goes on the skill it comes from. */
 const readyKnownBefore = (readyAt: ReadyAt, set: number): ReadyAt => {
   const known: ReadyAt = {};
-  for (const [skill, at] of Object.entries(readyAt)) if (isCastSkill(skill) && at !== undefined) known[knownBefore(skill, set)] = Math.max(known[knownBefore(skill, set)] ?? 0, at);
+  for (const [skill, at] of Object.entries(readyAt)) if (isCastSkill(skill) && at !== undefined && !unknownTo(skill, set)) known[knownBefore(skill, set)] = Math.max(known[knownBefore(skill, set)] ?? 0, at);
   return known;
 };
 
@@ -1237,15 +1283,21 @@ const withoutClassSkills = (event: FieldEvent): FieldEvent | null => {
 
 const fighterWithoutClassSkills = (f: SentFighter): SentFighter => {
   const classCast = f.cast !== undefined && f.cast !== null && isJobSkillId(f.cast.skill);
-  if (!classCast && f.charged === undefined && f.wallUntil === undefined && f.shieldUntil === undefined && f.wardUntil === undefined && f.primedUntil === undefined && f.steady === undefined) return f;
+  if (!classCast && f.charged === undefined && f.wallUntil === undefined && f.shieldUntil === undefined && f.wardUntil === undefined && f.primedUntil === undefined && f.steady === undefined && f.sureUntil === undefined && f.rallyUntil === undefined) return f;
   const plain: SentFighter = { ...f };
   delete plain.charged;
   delete plain.chargedRank;
   delete plain.wallUntil;
   delete plain.steady;
+  delete plain.thorny;
   delete plain.shieldUntil;
   delete plain.wardUntil;
   delete plain.primedUntil;
+  delete plain.primedStabs;
+  delete plain.sureUntil;
+  delete plain.sureOn;
+  delete plain.rallyUntil;
+  delete plain.rally;
   if (classCast) plain.cast = null;
   if (f.charged !== undefined && isJobSkillId(f.charged)) plain.charging = null;
   return plain;

@@ -74,7 +74,8 @@ describe("which skills are the Mage's upgrades", () => {
     expect(upgradesOf("twinclaw")).toEqual(["tripleclaw", "fireball"]);
     expect(upgradesOf("blink")).toEqual(["warp", "novastep"]);
     expect(upgradesOf("groupheal")).toEqual(["sanctuary", "guardianlight"]);
-    expect(skillsOfJob("mage")).toEqual(["twinclaw", "blink", "groupheal"]);
+    expect(skillsOfJob("mage")).toEqual(["twinclaw", "blink", "groupheal", "arcaneorb"]);
+    expect(upgradesOf("arcaneorb")).toEqual(["meteororb", "orbexplosion"]);
   });
 
   test("Blink's upgrades are blinks; Sanctuary is held and aimed, Guardian Light a single press", () => {

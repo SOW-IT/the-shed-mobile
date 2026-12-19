@@ -179,7 +179,8 @@ try {
   if (!(await page.evaluate(knowsPierce))) {
     await page.getByTestId("plains-settings").click();
     await page.getByTestId("plains-tab-skills").click();
-    await page.getByTestId("plains-skill-learn-pierce").click();
+    await page.getByTestId("plains-skill-row-pierce").click();
+    await page.getByTestId("plains-skill-spend").click();
     await page.getByTestId("plains-skill-confirm-yes").click();
     await page.getByTestId("plains-skill-level-pierce").filter({ hasText: "1/3" }).waitFor();
     await page.getByTestId("plains-skills-close").click();

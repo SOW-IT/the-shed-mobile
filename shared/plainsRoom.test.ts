@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { acceptClaim, advance, hpKnownBefore, MONSTERS_BEFORE, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
-import { CLASS_MIN_APP_VERSION, JOB_BASICS, starfallMarks } from "./plainsJobs";
+import { CLASS_MIN_APP_VERSION, JOB_BASICS, rallyOf, starfallMarks } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
 import { mergeDelta, NO_KEYS, PROFILE_KEYS, type KnownFields } from "./plainsDelta";
@@ -1556,6 +1556,18 @@ describe("the map room", () => {
     expect(events.some((e) => e.kind === "fizzle" && e.fighter === "old")).toBe(true);
   });
 
+  test("a phone older than classes is sent a fourth skill's burst as a plain hit too, its burst and where from gone (CodeRabbit on #1025)", () => {
+    const burst = { kind: "hit" as const, monster: 7, by: "a", damage: 30, x: 1, z: 2, at: 1, skill: "chainreaction" as const, burst: 1.5, burstFrom: { x: 0, z: 2 }, pushedFrom: { x: 0, z: 2 } };
+    const state: Extract<ServerMessage, { t: "state" }> = { t: "state", now: 1, fighters: [], monsters: [], events: [burst] };
+    const plain = { kind: "hit", monster: 7, by: "a", damage: 30, x: 1, z: 2, at: 1, pushedFrom: { x: 0, z: 2 } };
+    // The room says from each phone's hello whether it knows upgrades at all (`canDraw`), as here.
+    const before = (version: string | undefined, capability: Parameters<typeof supports>[1]) => capability !== "upgrades" && supports(version, capability);
+    const knows = (version: string | undefined, capability: Parameters<typeof supports>[1]) => capability === "upgrades" || supports(version, capability);
+    expect(filterStateFor("2.15.6", state, new Map(), before).events).toEqual([plain]);
+    expect(filterStateFor(CLASS_MIN_APP_VERSION, state, new Map(), knows, 9).events).toEqual([plain]);
+    expect(filterStateFor(CLASS_MIN_APP_VERSION, state, new Map(), knows, 10).events).toEqual([burst]);
+  });
+
   test("a phone older than classes sees an archer's arrow with no target as a plain miss, and no loosed shots", () => {
     const miss = { kind: "miss" as const, fighter: "a", from: { x: 0, z: 0 }, to: { x: 0, z: 6.5 } };
     const shot = { kind: "shot" as const, fighter: "a", skill: "doubleshot" as const, from: { x: 0, z: 0 }, to: { x: 6.5, z: 0 } };
@@ -3103,15 +3115,19 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       }
     });
 
-    test("a Pyroblast pressed as Twin Claw lands with its burn, told as a Fireball to rounds 1 to 5 and as Twin Claw before upgrades", async () => {
+    test("a Pyroblast pressed as Twin Claw lands with its burn, told as a Fireball to rounds 1 to 5 and as Twin Claw before upgrades; its burn's ticks to them as plain hits", async () => {
       const { room, step, to, field } = await room6();
       await room.message("a", JSON.stringify({ t: "skill", skill: "twinclaw", phase: "cast" }));
       // The ball lands 550 ms in, and the three burns a second apart after it.
       step(90);
       expect(field().fighters.a.readyAt.pyroblast).toBeGreaterThan(0);
       for (const conn of ["a", "six"]) expect([named(to(conn), "cast"), named(to(conn), "hit")], conn).toEqual([["pyroblast"], ["pyroblast"]]);
-      for (const conn of ["five", "one"]) expect([named(to(conn), "cast"), named(to(conn), "hit")], conn).toEqual([["fireball"], ["fireball"]]);
-      expect([named(to("none"), "cast"), named(to("none"), "hit")], "none").toEqual([["twinclaw"], ["twinclaw"]]);
+      // A phone before the `burn` flag (round 6) plays a knockback for any of its own hits that names a skill: it is told
+      // each tick as a plain hit, a number with no push (Fable on #1020).
+      for (const conn of ["five", "one"]) expect([named(to(conn), "cast"), named(to(conn), "hit")], conn).toEqual([["fireball"], ["fireball", undefined]]);
+      expect([named(to("none"), "cast"), named(to("none"), "hit")], "none").toEqual([["twinclaw"], ["twinclaw", undefined]]);
+      const ticks = eventsOf(to("five")).filter((e) => e.kind === "hit" && e.monster === 900);
+      expect(ticks.map((e) => e.kind === "hit" && [e.skill, e.burn])).toEqual([["fireball", undefined], [undefined, undefined], [undefined, undefined], [undefined, undefined]]);
       for (const conn of ["five", "one", "none"]) expect(to(conn).some((m) => LAYER3.test(JSON.stringify(m))), conn).toBe(false);
       // The burn's ticks are hits on the first slime after the ball's: no shot is drawn for them.
       const burns = eventsOf(to("six")).filter((e) => e.kind === "hit" && e.monster === 900);
@@ -3131,6 +3147,222 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       expect(hits("one").some((hit) => hit.pushedFrom !== undefined)).toBe(true);
     });
   });
+  describe("the eighth round: the Rogue's layer 3", () => {
+    // Fan of Knives, Blade Storm and Cyclone; Fan of Knives, Dagger Volley and Barbed Volley.
+    const ROGUE = (third: "cyclone" | "barbedvolley"): Joined => ({ name: "Rogue A", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "rogue", classRanks: [{ id: "twinstab", level: 5 }, { id: "dodge", level: 5 }, { id: "fanofknives", level: 5 }, { id: third === "cyclone" ? "bladestorm" : "daggervolley", level: 5 }, { id: third, level: 1 }], jobSince: 900_000 });
+    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
+    };
+    const room8 = async (third: "cyclone" | "barbedvolley") => {
+      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? ROGUE(third) : WATCHER) });
+      await says(made.room, "a", { upgrades: true, upgradeSet: 8 });
+      await says(made.room, "eight", { upgrades: true, upgradeSet: 8 });
+      await says(made.room, "seven", { upgrades: true, upgradeSet: 7 });
+      await says(made.room, "none", {});
+      const field = made.field();
+      for (const id of ["a", "eight", "seven", "none"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, hp: 9999 });
+      field.fighters.a.heading = Math.PI / 2;
+      field.monsters = [slime(900, 1.5)];
+      field.respawns = Array.from({ length: 30 }, () => Infinity);
+      return made;
+    };
+    const statesFor = (messages: WholeServerMessage[]) => statesOf(messages);
+    const named = (messages: WholeServerMessage[], kind: "cast" | "hit") => [...new Set(statesFor(messages).flatMap((state) => state.events).flatMap((e) => (e.kind === kind ? [e.skill] : [])))];
+    const LAYER3 = /flurry|assassinate|twinshadows|smokescreen|cyclone|barbedvolley/;
+
+    test("the welcome lists a layer 3 only to a phone that knows the eighth round; others get the upgrade it grows from", async () => {
+      for (const [extra, upgrades] of [
+        [{ upgrades: true, upgradeSet: 8 }, ["bladestorm", "cyclone"]],
+        [{ upgrades: true, upgradeSet: 7 }, ["bladestorm"]],
+        [{}, undefined],
+      ] as const) {
+        const { room, to } = setup({ joined: () => ROGUE("cyclone") });
+        await says(room, "a", extra);
+        const welcome = to("a").find((m) => m.t === "welcome");
+        const sent = welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades?.map((entry) => entry.id) : undefined;
+        expect(sent, JSON.stringify(extra)).toEqual(upgrades);
+      }
+    });
+
+    test("a Cyclone pressed as Fan of Knives is told as a Blade Storm to round 7 and as Fan of Knives before upgrades", async () => {
+      const { room, step, to } = await room8("cyclone");
+      await room.message("a", JSON.stringify({ t: "skill", skill: "fanofknives", phase: "cast" }));
+      step(30);
+      for (const conn of ["a", "eight"]) expect([named(to(conn), "cast"), named(to(conn), "hit")], conn).toEqual([["cyclone"], ["cyclone"]]);
+      expect([named(to("seven"), "cast"), named(to("seven"), "hit")]).toEqual([["bladestorm"], ["bladestorm"]]);
+      expect([named(to("none"), "cast"), named(to("none"), "hit")]).toEqual([["fanofknives"], ["fanofknives"]]);
+      for (const conn of ["seven", "none"]) expect(to(conn).some((m) => LAYER3.test(JSON.stringify(m))), conn).toBe(false);
+    });
+
+    test("a torn barb is told to a phone from before the `burn` flag as a plain hit, which it plays no push for", async () => {
+      const made = await room8("barbedvolley");
+      const { room, step, to } = made;
+      await says(room, "five", { upgrades: true, upgradeSet: 5 });
+      Object.assign(made.field().fighters.five, { x: -6, z: 0, hp: 9999 });
+      // Close, so the Rogue's stabs reach it after the volley's push.
+      made.field().monsters[0].x = 0.8;
+      await room.message("a", JSON.stringify({ t: "skill", skill: "fanofknives", phase: "cast" }));
+      step(12);
+      made.field().fighters.a.input.attack = true;
+      step(30);
+      const hits = (conn: string) => statesFor(to(conn)).flatMap((state) => state.events).filter((e): e is Extract<typeof e, { kind: "hit" }> => e.kind === "hit" && e.by === "a");
+      const torn = hits("eight").filter((e) => e.torn);
+      expect(torn.length).toBeGreaterThanOrEqual(1);
+      expect(torn.every((e) => e.burn && e.skill === "barbedvolley")).toBe(true);
+      const plain = hits("five").filter((e) => e.at === torn[0].at && e.damage === torn[0].damage);
+      expect(plain).toHaveLength(1);
+      expect([plain[0].skill, plain[0].burn, plain[0].torn]).toEqual([undefined, undefined, undefined]);
+      // Round 7 knows `burn`: it keeps the hit, told as the Dagger Volley it knows.
+      expect(hits("seven").filter((e) => e.torn).map((e) => e.skill)).toEqual(torn.map(() => "daggervolley"));
+    });
+
+    test("a barb travels on the monster it is in (`barbedUntil`), which an older phone ignores", async () => {
+      const { room, step, to } = await room8("barbedvolley");
+      await room.message("a", JSON.stringify({ t: "skill", skill: "fanofknives", phase: "cast" }));
+      step(12);
+      const seen = statesFor(to("seven")).flatMap((state) => state.monsters ?? []).find((m) => m.id === 900 && m.barbedUntil !== undefined);
+      expect(seen?.barbedUntil).toBeGreaterThan(0);
+      expect(named(to("seven"), "hit")).toEqual(["daggervolley"]);
+    });
+  });
+
+  describe("the ninth round: the Warrior's layer 3", () => {
+    // Cleave, Whirlwind and Tempest; Iron Wall, War Cry and Rallying Cry.
+    const WARRIOR: Joined = { name: "Warrior A", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "warrior", classRanks: [{ id: "cleave", level: 5 }, { id: "rush", level: 5 }, { id: "ironwall", level: 5 }, { id: "whirlwind", level: 5 }, { id: "tempest", level: 1 }, { id: "warcry", level: 5 }, { id: "rallyingcry", level: 1 }], jobSince: 900_000 };
+    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
+    };
+    const room9 = async () => {
+      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? WARRIOR : WATCHER) });
+      await says(made.room, "a", { upgrades: true, upgradeSet: 9 });
+      await says(made.room, "nine", { upgrades: true, upgradeSet: 9 });
+      await says(made.room, "eight", { upgrades: true, upgradeSet: 8 });
+      await says(made.room, "none", {});
+      const field = made.field();
+      for (const id of ["a", "nine", "eight", "none"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, hp: 9999 });
+      field.monsters = [slime(900, 1.5)];
+      field.respawns = Array.from({ length: 30 }, () => Infinity);
+      return made;
+    };
+    const named = (messages: WholeServerMessage[], kind: "cast" | "hit") => [...new Set(statesOf(messages).flatMap((state) => state.events).flatMap((e) => (e.kind === kind ? [e.skill] : [])))];
+    const LAYER3 = /staggerblow|tempest|juggernaut|batteringram|thornwall|rallyingcry/;
+
+    test("the welcome lists a layer 3 only to a phone that knows the ninth round; others get the upgrade it grows from", async () => {
+      for (const [extra, upgrades] of [
+        [{ upgrades: true, upgradeSet: 9 }, ["whirlwind", "warcry", "tempest", "rallyingcry"]],
+        [{ upgrades: true, upgradeSet: 8 }, ["whirlwind", "warcry"]],
+        [{}, undefined],
+      ] as const) {
+        const { room, to } = setup({ joined: () => WARRIOR });
+        await says(room, "a", extra);
+        const welcome = to("a").find((m) => m.t === "welcome");
+        const sent = welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades?.map((entry) => entry.id) : undefined;
+        expect(sent, JSON.stringify(extra)).toEqual(upgrades);
+      }
+    });
+
+    test("a Tempest held as Cleave hits while held, told as a Whirlwind to round 8 and as Cleave before upgrades, held and hitting alike", async () => {
+      const { room, step, to } = await room9();
+      await room.message("a", JSON.stringify({ t: "skill", skill: "cleave", phase: "charge" }));
+      step(20);
+      for (const conn of ["a", "nine"]) expect(named(to(conn), "hit"), conn).toEqual(["tempest"]);
+      expect(named(to("eight"), "hit")).toEqual(["whirlwind"]);
+      expect(named(to("none"), "hit")).toEqual(["cleave"]);
+      const charged = (conn: string) => [...new Set(statesOf(to(conn)).flatMap((state) => state.fighters).flatMap((f) => (f.id === "a" && f.charged !== undefined ? [f.charged] : [])))];
+      expect([charged("nine"), charged("eight"), charged("none")]).toEqual([["tempest"], ["whirlwind"], ["cleave"]]);
+      for (const conn of ["eight", "none"]) expect(to(conn).some((m) => LAYER3.test(JSON.stringify(m))), conn).toBe(false);
+    });
+
+    test("a Rallying Cry pressed as Iron Wall: the players near it are told their lift, with when it ends", async () => {
+      const made = await room9();
+      const { room, step, to } = made;
+      Object.assign(made.field().fighters.nine, { x: 2, z: 0 });
+      await room.message("a", JSON.stringify({ t: "skill", skill: "ironwall", phase: "cast" }));
+      step(4);
+      const seen = statesOf(to("nine")).flatMap((state) => state.fighters).filter((f) => f.id === "nine" && f.rally !== undefined);
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen[0].rally).toBeCloseTo(rallyOf(1), 5);
+      expect(seen[0].rallyUntil).toBeGreaterThan(made.field().now);
+      expect(named(to("eight"), "cast")).toEqual(["warcry"]);
+    });
+
+    // Fable on #1023: a phone from before round 9 doesn't predict the lift's pace, so the room doesn't give it one.
+    test("a player whose phone is from before round 9 is lifted in damage, not pace; one on round 9 in both", async () => {
+      const made = await room9();
+      const field = made.field();
+      Object.assign(field.fighters.nine, { x: 2, z: 0 });
+      Object.assign(field.fighters.eight, { x: 0, z: 2 });
+      await made.room.message("a", JSON.stringify({ t: "skill", skill: "ironwall", phase: "cast" }));
+      made.step(4);
+      expect(field.fighters.nine.rally?.walk).toBeUndefined();
+      expect(field.fighters.eight.rally).toMatchObject({ more: rallyOf(1), walk: false });
+    });
+  });
+
+  describe("the tenth round: the Mage's fourth skill", () => {
+    // Twin Claw, Blink, Group Heal at the top; Arcane Orb from Lv. 20, Orb Explosion under it.
+    const MAGE: Joined = { name: "Mage A", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "mage", classRanks: [{ id: "twinclaw", level: 5 }, { id: "blink", level: 5 }, { id: "groupheal", level: 5 }, { id: "arcaneorb", level: 5 }, { id: "orbexplosion", level: 1 }], jobSince: 900_000 };
+    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
+    };
+    const ORB = /arcaneorb|meteororb|orbexplosion|meteorshower|chainreaction/;
+
+    test("the welcome lists Arcane Orb and Orb Explosion only to a phone that knows the tenth round", async () => {
+      for (const [extra, knows] of [
+        [{ upgrades: true, upgradeSet: 10 }, true],
+        [{ upgrades: true, upgradeSet: 9 }, false],
+        [{}, false],
+      ] as const) {
+        const { room, to } = setup({ joined: () => MAGE });
+        await says(room, "a", extra);
+        const welcome = to("a").find((m) => m.t === "welcome");
+        expect(ORB.test(JSON.stringify(welcome)), JSON.stringify(extra)).toBe(knows);
+        expect(JSON.stringify(welcome), JSON.stringify(extra)).toContain("groupheal");
+      }
+    });
+
+    test("an orb is told only to a phone that knows the tenth round; to the others its hits are plain hits", async () => {
+      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? MAGE : WATCHER) });
+      await says(made.room, "a", { upgrades: true, upgradeSet: 10 });
+      await says(made.room, "ten", { upgrades: true, upgradeSet: 10 });
+      await says(made.room, "nine", { upgrades: true, upgradeSet: 9 });
+      await says(made.room, "none", {});
+      const field = made.field();
+      for (const id of ["a", "ten", "nine", "none"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, heading: 0, hp: 9999 });
+      field.monsters = [{ ...slime(900, 0), z: 2 }];
+      field.respawns = Array.from({ length: 30 }, () => Infinity);
+      await made.room.message("a", JSON.stringify({ t: "skill", skill: "arcaneorb", phase: "cast" }));
+      made.step(40);
+      const hitsTo = (conn: string) => statesOf(made.to(conn)).flatMap((state) => state.events).filter((e) => e.kind === "hit" && e.monster === 900);
+      for (const conn of ["ten", "nine", "none"]) expect(hitsTo(conn).length, conn).toBeGreaterThan(0);
+      expect(ORB.test(JSON.stringify(made.to("ten")))).toBe(true);
+      for (const conn of ["nine", "none"]) expect(ORB.test(JSON.stringify(made.to(conn))), conn).toBe(false);
+      // No `from`, or an older phone draws each as a claw flying from the Mage.
+      for (const conn of ["nine", "none"]) expect(hitsTo(conn).every((e) => !("from" in e)), conn).toBe(true);
+    });
+
+    test("a Mage holding a Meteor Shower is sent to an older phone as holding nothing, and to a round-10 phone as holding it", async () => {
+      const SHOWER: Joined = { ...MAGE, classRanks: [{ id: "twinclaw", level: 5 }, { id: "blink", level: 5 }, { id: "groupheal", level: 5 }, { id: "arcaneorb", level: 5 }, { id: "meteororb", level: 5 }, { id: "meteorshower", level: 1 }] };
+      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? SHOWER : WATCHER) });
+      await says(made.room, "a", { upgrades: true, upgradeSet: 10 });
+      await says(made.room, "ten", { upgrades: true, upgradeSet: 10 });
+      await says(made.room, "nine", { upgrades: true, upgradeSet: 9 });
+      const field = made.field();
+      for (const id of ["a", "ten", "nine"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, hp: 9999 });
+      field.monsters = [];
+      field.respawns = Array.from({ length: 30 }, () => Infinity);
+      await made.room.message("a", JSON.stringify({ t: "skill", skill: "arcaneorb", phase: "charge" }));
+      made.step(5);
+      const held = (conn: string) => statesOf(made.to(conn)).flatMap((state) => state.fighters).filter((f) => f.id === "a");
+      expect(held("ten").some((f) => f.charged === "meteorshower" && f.charging !== null)).toBe(true);
+      expect(held("nine").length).toBeGreaterThan(0);
+      expect(held("nine").every((f) => f.charged === undefined && f.chargedRank === undefined && (f.charging ?? null) === null)).toBe(true);
+    });
+  });
+
   describe("the seventh round: the Archer's layer 3", () => {
     // Double Shot, Piercing Arrow and Ballista Bolt; Arrow Rain, Arrow Storm and Storm Wall, and Falling Star's way too.
     const ARCHER = (third: "stormwall" | "starfall"): Joined => ({ name: "Archer A", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "archer", classRanks: [{ id: "doubleshot", level: 5 }, { id: "arrowrain", level: 5 }, { id: "piercingarrow", level: 5 }, { id: third === "stormwall" ? "arrowstorm" : "fallingstar", level: 5 }, { id: "ballistabolt", level: 1 }, { id: third, level: 1 }], jobSince: 900_000 });

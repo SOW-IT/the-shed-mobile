@@ -53,6 +53,7 @@ import {
   JOB_BASICS,
   JOBS,
   JOB_SKILL_IDS,
+  MELEE_STUN_MS,
   JOB_SKILL_MAX,
   JOB_SKILL_TABLE,
   jobCooldownOf,
@@ -91,13 +92,38 @@ const slimes = (field: Field, spots: { x: number; z: number }[], patch: Partial<
 const run = (field: Field, ms: number) => advance(field, field.now + ms);
 const ofKind = <K extends FieldEvent["kind"]>(events: FieldEvent[], kind: K) => events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
 
+describe("every row that hits more than once states its stun", () => {
+  // A row with no `stunMs` falls back to the room's 800 ms a hit. On a row that hits again and again that holds
+  // whatever it hits for most of the cast: Pyroblast's burn and Hallowed Ground (#1013), then Flurry and Cyclone (#1020)
+  // shipped that way. So a row that hits more than once, or over time, says how long each hit stuns, even when that is
+  // the 800 ms (MELEE_STUN_MS).
+  test("a row with two or more hits, a lunge and its stabs, pulses or a burn has a stunMs of its own", () => {
+    const missing = JOB_SKILL_IDS.filter((id) => {
+      const row = jobSkillRow(id);
+      if (!row.damage && !row.burn) return false;
+      const hits = row.hitsAtMs?.length ?? 0;
+      const lunge = row.charge && row.moveMs !== undefined && hits >= 1;
+      const many = hits >= 2 || lunge || row.pulses !== undefined || row.burn !== undefined;
+      return many && row.stunMs === undefined;
+    });
+    expect(missing).toEqual([]);
+  });
+
+  test("the rows that keep a melee hit's 800 ms say so, and the Rogue's layer 3 stun less", () => {
+    expect(HIT_STUN_MS).toBe(MELEE_STUN_MS);
+    expect((["twinstab", "triplestab", "bladestorm"] as const).map((id) => jobSkillRow(id).stunMs)).toEqual([800, 800, 800]);
+    expect([jobSkillRow("flurry").stunMs, jobSkillRow("cyclone").stunMs]).toEqual([300, 150]);
+  });
+});
+
 describe("the class skill table", () => {
-  test("each class has three skills of five ranks, and every rank shortens the cooldown", () => {
-    for (const job of ["mage", "archer", "rogue", "warrior"] as const) expect(skillsOfJob(job)).toHaveLength(3);
+  test("each class has three skills of five ranks, the Mage a fourth from Lv. 20 (PR 7), and every rank shortens the cooldown", () => {
+    for (const job of ["archer", "rogue", "warrior"] as const) expect(skillsOfJob(job)).toHaveLength(3);
+    expect(skillsOfJob("mage")).toHaveLength(4);
     const classSkills = (["mage", "archer", "rogue", "warrior"] as const).flatMap(skillsOfJob);
-    expect(classSkills).toHaveLength(12);
-    // The rest are upgrades and the Mage's and the Archer's layer 3s, which keep their own cooldown rules (shared/plainsUpgrades.test.ts, shared/plainsMageLayer3.test.ts, shared/plainsArcherLayer3.test.ts).
-    expect(JOB_SKILL_IDS.filter((id) => !classSkills.includes(id)).sort()).toEqual(["arrowstorm", "backstab", "ballistabolt", "bladestorm", "clawbarrage", "crushingblow", "daggervolley", "deadeye", "fallingstar", "fireball", "fortress", "guardianlight", "hallowedground", "lifeward", "nailingshot", "novastep", "piercingarrow", "pinningshot", "pyroblast", "sanctuary", "scattershot", "shadowstep", "shockstep", "singularity", "smokebomb", "starfall", "stormwall", "stunningcharge", "suppressingfire", "trample", "tripleclaw", "tripleshot", "triplestab", "warcry", "warp", "whirlwind"]);
+    expect(classSkills).toHaveLength(13);
+    // The rest are upgrades and every class's layer 3s, which keep their own cooldown rules (shared/plainsUpgrades.test.ts, shared/plainsMageLayer3.test.ts, shared/plainsArcherLayer3.test.ts).
+    expect(JOB_SKILL_IDS.filter((id) => !classSkills.includes(id)).sort()).toEqual(["arrowstorm", "assassinate", "backstab", "ballistabolt", "barbedvolley", "batteringram", "bladestorm", "chainreaction", "clawbarrage", "crushingblow", "cyclone", "daggervolley", "deadeye", "fallingstar", "fireball", "flurry", "fortress", "guardianlight", "hallowedground", "juggernaut", "lifeward", "meteororb", "meteorshower", "nailingshot", "novastep", "orbexplosion", "piercingarrow", "pinningshot", "pyroblast", "rallyingcry", "sanctuary", "scattershot", "shadowstep", "shockstep", "singularity", "smokebomb", "smokescreen", "staggerblow", "starfall", "stormwall", "stunningcharge", "suppressingfire", "tempest", "thornwall", "trample", "tripleclaw", "tripleshot", "triplestab", "twinshadows", "warcry", "warp", "whirlwind"]);
     expect(JOB_SKILL_MAX).toBe(5);
     for (const id of classSkills) {
       for (let rank = 2; rank <= 5; rank++) expect(jobCooldownOf(id, rank)).toBeLessThanOrEqual(jobCooldownOf(id, rank - 1));
@@ -1048,8 +1074,8 @@ describe("a Mage or an Archer slows a monster but lets it get closer, only slowe
     }
   });
 
-  test("ranged hits knock back and stun for less; the Warrior's, the Rogue's and a beginner's are as they were", () => {
-    expect(JOB_SKILL_IDS.filter((id) => hitStunOf(JOB_SKILL_TABLE[id].job, id) !== undefined).sort()).toEqual(["arrowrain", "arrowstorm", "ballistabolt", "clawbarrage", "deadeye", "doubleshot", "fallingstar", "fireball", "hallowedground", "nailingshot", "piercingarrow", "pinningshot", "pyroblast", "rollshot", "scattershot", "singularity", "starfall", "stormwall", "suppressingfire", "tripleclaw", "tripleshot", "twinclaw", "warp"]);
+  test("ranged hits knock back and stun for less; the Warrior's, the Rogue's and a beginner's are as they were (the Rogue's multi-hit rows say their stun: 800 ms, or less on its layer 3, as Tempest does)", () => {
+    expect(JOB_SKILL_IDS.filter((id) => hitStunOf(JOB_SKILL_TABLE[id].job, id) !== undefined).sort()).toEqual(["arcaneorb", "arrowrain", "arrowstorm", "ballistabolt", "bladestorm", "chainreaction", "clawbarrage", "cyclone", "deadeye", "doubleshot", "fallingstar", "fireball", "flurry", "hallowedground", "meteororb", "meteorshower", "nailingshot", "orbexplosion", "piercingarrow", "pinningshot", "pyroblast", "rollshot", "scattershot", "singularity", "starfall", "stormwall", "suppressingfire", "tempest", "tripleclaw", "tripleshot", "triplestab", "twinclaw", "twinstab", "warp"]);
     expect([hitStunOf("mage", undefined), hitStunOf("archer", undefined)]).toEqual([340, 400]);
     expect(hitStunOf("mage", "twinclaw")).toBe(300);
     expect(hitStunOf("archer", "arrowrain")).toBe(200);
