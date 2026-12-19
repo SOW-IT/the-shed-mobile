@@ -58,6 +58,26 @@ onFlowComplete:
       id: guess-library-screen
     timeout: 10000
 - takeScreenshot: "${OUT}/check-guess-library"
+# Shared decks are a list of their own, closed until opened, below the
+# built-in decks and yours.
+- scrollUntilVisible:
+    element:
+      id: guess-library-shared-toggle
+    direction: DOWN
+    visibilityPercentage: 100
+# Checked with the toggle on screen, where the list's first line would be.
+- assertNotVisible: "Nobody has shared a deck yet."
+- tapOn:
+    id: guess-library-shared-toggle
+- extendedWaitUntil:
+    visible: "Nobody has shared a deck yet."
+    timeout: 10000
+- takeScreenshot: "${OUT}/check-guess-library-shared-open"
+- scrollUntilVisible:
+    element:
+      id: guess-library-deck-animals
+    direction: UP
+    visibilityPercentage: 100
 - tapOn:
     id: guess-library-deck-animals
 - extendedWaitUntil:

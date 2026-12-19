@@ -43,6 +43,9 @@ export const newMyDeckId = (random: () => number = Math.random): string =>
 
 export const wordCountLabel = (count: number): string => `${count} ${count === 1 ? "word" : "words"}`;
 
+/** Who made a shared deck, as its tile and rows say it: a name, never an email (the server sends "A Leader" when there's none). */
+export const madeBy = (ownerName: string): string => `Made by ${ownerName}`;
+
 const myBlurb = (deck: MyDeck): string => {
   const short = wordsToPlay(deck.words.length);
   if (short > 0) return `Add ${short} more ${short === 1 ? "word" : "words"}`;
@@ -63,7 +66,7 @@ export const deckChoices = (mine: readonly MyDeck[], added: readonly AddedDeck[]
   ...added.map((deck) => ({
     id: deck.id,
     title: deck.name,
-    blurb: deck.paused ? "Hidden after reports, for now" : `Shared by ${deck.ownerName}`,
+    blurb: deck.paused ? `${madeBy(deck.ownerName)}. Hidden after reports, for now` : madeBy(deck.ownerName),
     words: deck.words,
     kind: "added" as const,
     playable: !deck.paused && wordsToPlay(deck.words.length) === 0,

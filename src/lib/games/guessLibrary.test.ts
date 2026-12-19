@@ -129,9 +129,10 @@ describe("the word library", () => {
       ["Youth night", "Yours: 5 words", "mine", true],
       ["Short", "Add 4 more words", "mine", false],
       ["Youth night", "Public: 5 words", "mine", true],
-      ["Camp", "Shared by Sam Lee", "added", true],
+      ["Camp", "Made by Sam Lee", "added", true],
     ]);
     expect(deckChoices([mineDeck({ words: ["A", "B", "C", "D"] })], [])[GUESS_DECKS.length].blurb).toBe("Add 1 more word");
+    expect(deckChoices([], [addedDeck({ paused: true })])[GUESS_DECKS.length].blurb).toBe("Made by Sam Lee. Hidden after reports, for now");
   });
 
   it("plays the picked deck, or the first deck when it's gone or too short", () => {
@@ -246,7 +247,7 @@ describe("shared decks kept on the phone", () => {
       ["p6", "Renamed", 5, 7, false],
     ]);
     const choices = deckChoices([], next ?? []);
-    expect(choices.find((choice) => choice.id === addedDeckId("p3"))).toMatchObject({ playable: false, blurb: "Hidden after reports, for now" });
+    expect(choices.find((choice) => choice.id === addedDeckId("p3"))).toMatchObject({ playable: false, blurb: "Made by Sam Lee. Hidden after reports, for now" });
   });
 
   it("keep your public decks' state, and turn private only what the server let go", () => {

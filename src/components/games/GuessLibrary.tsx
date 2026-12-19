@@ -9,7 +9,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useSignedOut } from "@/hooks/useSignedOut";
 import { backOr } from "@/lib/goBack";
 import { currentMyDecks, setMyDecks, useAddedDecks, useMyDecks } from "@/lib/games/guessDeckStore";
-import { addedDeckId, canMakeDeck, deckChoices, type DeckChoice, newDeckName, newMyDeckId, searchWords, wordCountLabel } from "@/lib/games/guessLibrary";
+import { addedDeckId, canMakeDeck, deckChoices, type DeckChoice, madeBy, newDeckName, newMyDeckId, searchWords, wordCountLabel } from "@/lib/games/guessLibrary";
 import { fonts, typography, useAppTheme } from "@/theme";
 import { api } from "../../../convex/_generated/api";
 
@@ -55,6 +55,9 @@ export const GuessLibrary = () => {
   const builtIn = choices.filter((choice) => choice.kind === "built-in");
   const own = choices.filter((choice) => choice.kind === "mine");
   const searching = settled.length > 0;
+  const [sharedOpen, setSharedOpen] = useState(false);
+  // Unknown until the list loads, unless you've added some (offline, they're all there is).
+  const sharedCount = shared === undefined ? (addedOnly.length > 0 ? addedOnly.length : null) : others.length + addedOnly.length;
 
   return (
     <Screen title="Guess! words" onBack={() => backOr(router, "/games/guess")} maxWidth={560}>
@@ -81,7 +84,7 @@ export const GuessLibrary = () => {
                   <Row
                     key={`shared:${deck.id}:${word}`}
                     title={word}
-                    detail={`In ${deck.name}, shared by ${deck.ownerName}`}
+                    detail={`In ${deck.name}, made by ${deck.ownerName}`}
                     onPress={() => router.push(deckHref(addedDeckId(deck.id)))}
                   />
                 ))
@@ -137,7 +140,7 @@ export const GuessLibrary = () => {
                   <Row
                     key={deck.id}
                     title={deck.name}
-                    detail={`Shared by ${deck.ownerName}${deck.ownerLeft ? ", made private since" : ""}`}
+                    detail={`${madeBy(deck.ownerName)}${deck.ownerLeft ? ", made private since" : ""}`}
                     note={adminState(deck.status, deck.held, true, deck.reportCount)}
                     onPress={() => router.push(deckHref(addedDeckId(deck.id)))}
                     testID={`guess-library-admin-${deck.id}`}
@@ -146,34 +149,52 @@ export const GuessLibrary = () => {
               </Section>
             ) : null}
 
-            <Section title="Shared decks">
-              {addedOnly.map((deck) => (
-                <Row
-                  key={deck.id}
-                  title={deck.name}
-                  detail={deck.paused ? "Hidden after reports, for now" : `Shared by ${deck.ownerName}`}
-                  note={wordCountLabel(deck.words.length)}
-                  badge="Added"
-                  onPress={() => router.push(deckHref(deck.id))}
-                  testID={`guess-library-shared-${deck.publicId}`}
-                />
-              ))}
-              {shared === undefined ? null : others.length === 0 && addedOnly.length === 0 ? (
-                <Text style={[typography.body, { color: t.muted }]}>Nobody has shared a deck yet.</Text>
-              ) : (
-                others.map((deck) => (
-                  <Row
-                    key={deck.id}
-                    title={deck.name}
-                    detail={`Shared by ${deck.ownerName}`}
-                    note={wordCountLabel(deck.wordCount)}
-                    badge={addedIds.has(deck.id) ? "Added" : undefined}
-                    onPress={() => router.push(deckHref(addedDeckId(deck.id)))}
-                    testID={`guess-library-shared-${deck.id}`}
-                  />
-                ))
-              )}
-            </Section>
+            {/* Other people's decks: a list of their own, closed until opened (Daniel, 19 Dec 2026), after the built-in decks and yours. */}
+            <View style={styles.list}>
+              <Pressable
+                onPress={() => setSharedOpen((open) => !open)}
+                accessibilityRole="button"
+                aria-expanded={sharedOpen}
+                accessibilityLabel={`Shared decks${sharedCount === null ? "" : `, ${sharedCount}`}`}
+                testID="guess-library-shared-toggle"
+                style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}
+              >
+                <Text style={[typography.section, styles.toggleText, { color: t.text }]} accessibilityRole="header">
+                  Shared decks{sharedCount === null ? "" : ` (${sharedCount})`}
+                </Text>
+                <Ionicons name={sharedOpen ? "chevron-up" : "chevron-down"} size={20} color={t.muted} />
+              </Pressable>
+              {sharedOpen ? (
+                <>
+                  {addedOnly.map((deck) => (
+                    <Row
+                      key={deck.id}
+                      title={deck.name}
+                      detail={deck.paused ? `${madeBy(deck.ownerName)}. Hidden after reports, for now` : madeBy(deck.ownerName)}
+                      note={wordCountLabel(deck.words.length)}
+                      badge="Added"
+                      onPress={() => router.push(deckHref(deck.id))}
+                      testID={`guess-library-shared-${deck.publicId}`}
+                    />
+                  ))}
+                  {shared === undefined ? null : others.length === 0 && addedOnly.length === 0 ? (
+                    <Text style={[typography.body, { color: t.muted }]}>Nobody has shared a deck yet.</Text>
+                  ) : (
+                    others.map((deck) => (
+                      <Row
+                        key={deck.id}
+                        title={deck.name}
+                        detail={madeBy(deck.ownerName)}
+                        note={wordCountLabel(deck.wordCount)}
+                        badge={addedIds.has(deck.id) ? "Added" : undefined}
+                        onPress={() => router.push(deckHref(addedDeckId(deck.id)))}
+                        testID={`guess-library-shared-${deck.id}`}
+                      />
+                    ))
+                  )}
+                </>
+              ) : null}
+            </View>
           </>
         )}
       </View>
@@ -257,6 +278,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16, borderWidth: 1 },
   rowText: { flex: 1, gap: 2 },
   rowTitle: { fontFamily: fonts.display, fontSize: 16 },
+  toggle: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },
+  toggleText: { flex: 1 },
   newRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 48, borderRadius: 16, borderWidth: 1.5, borderStyle: "dashed" },
   newText: { fontFamily: fonts.display, fontSize: 15 },
 });

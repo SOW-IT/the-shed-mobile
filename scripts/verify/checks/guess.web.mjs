@@ -167,9 +167,13 @@ await run("library", { viewport: { width: 430, height: 900 } }, async (page) => 
   await page.screenshot({ path: `${OUT}/guess-setup-decks.png`, fullPage: true });
   await id(page, "guess-library").click();
   await expect(page, "See the words opens the library", shows(id(page, "guess-library-screen")));
-  // Shared decks show signed out too; the check's backend has none yet.
-  await expect(page, "signed out, the library has a Shared decks section", shows(page.getByText("Nobody has shared a deck yet.")));
+  // Shared decks show signed out too, in their own list, closed until opened; the check's backend has none yet.
+  await expect(page, "signed out, the library has a Shared decks list", shows(id(page, "guess-library-shared-toggle")));
+  await expect(page, "the Shared decks list starts closed", Promise.resolve((await page.getByText("Nobody has shared a deck yet.").count()) === 0));
   await page.screenshot({ path: `${OUT}/guess-library.png`, fullPage: true });
+  await id(page, "guess-library-shared-toggle").click();
+  await expect(page, "opened, it says nobody has shared a deck", shows(page.getByText("Nobody has shared a deck yet.")));
+  await page.screenshot({ path: `${OUT}/guess-library-shared-open.png`, fullPage: true });
 
   await id(page, "guess-library-deck-sports").click();
   await expect(page, "Sports opens on its words", shows(id(page, "guess-deck-words")));

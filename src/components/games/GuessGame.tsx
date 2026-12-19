@@ -278,6 +278,43 @@ const Setup = ({
   const router = useRouter();
   // Shared decks you added, and your own public ones, brought up to date while online.
   useSharedDeckSync();
+  const ownDecks = choices.filter((deck) => deck.kind !== "added");
+  const sharedDecks = choices.filter((deck) => deck.kind === "added");
+  const sharedPicked = sharedDecks.find((deck) => deck.id === deckId);
+  const [sharedOpen, setSharedOpen] = useState(false);
+  const tile = (deck: DeckChoice) => {
+    const on = deck.id === deckId;
+    // One of yours too short to play opens its page, to add the words it needs. A shared one hidden for now can't be picked.
+    const toFill = !deck.playable && deck.kind === "mine";
+    return (
+      <Pressable
+        key={deck.id}
+        onPress={() =>
+          toFill ? router.push({ pathname: "/games/guess-words/[deck]", params: { deck: deck.id } }) : onDeck(deck.id)
+        }
+        disabled={!deck.playable && !toFill}
+        accessibilityRole={toFill ? "button" : "radio"}
+        aria-checked={toFill ? undefined : on}
+        aria-disabled={!deck.playable && !toFill}
+        accessibilityLabel={`${deck.title}. ${deck.blurb}`}
+        testID={`guess-deck-${deck.id}`}
+        style={({ pressed }) => [
+          styles.deck,
+          { backgroundColor: on ? c.pick : t.card, borderColor: on ? c.pick : t.border },
+          deck.kind !== "built-in" && !on && styles.deckOwn,
+          !deck.playable && styles.deckShort,
+          pressed && !on && styles.pressed,
+        ]}
+      >
+        <Text style={[styles.deckTitle, { color: on ? c.onPick : t.text }]} numberOfLines={1}>
+          {deck.title}
+        </Text>
+        <Text style={[styles.deckBlurb, { color: on ? c.onPick : t.muted }]} numberOfLines={2}>
+          {deck.blurb}
+        </Text>
+      </Pressable>
+    );
+  };
   return (
     <Screen
       title="Guess!"
@@ -364,41 +401,33 @@ const Setup = ({
             {deckNote}
           </Text>
         ) : null}
-        <View style={styles.decks} accessibilityRole="radiogroup">
-          {choices.map((deck) => {
-            const on = deck.id === deckId;
-            // One of yours too short to play opens its page, to add the words it needs. A shared one hidden for now can't be picked.
-            const toFill = !deck.playable && deck.kind === "mine";
-            return (
-              <Pressable
-                key={deck.id}
-                onPress={() =>
-                  toFill ? router.push({ pathname: "/games/guess-words/[deck]", params: { deck: deck.id } }) : onDeck(deck.id)
-                }
-                disabled={!deck.playable && !toFill}
-                accessibilityRole={toFill ? "button" : "radio"}
-                aria-checked={toFill ? undefined : on}
-                aria-disabled={!deck.playable && !toFill}
-                accessibilityLabel={`${deck.title}. ${deck.blurb}`}
-                testID={`guess-deck-${deck.id}`}
-                style={({ pressed }) => [
-                  styles.deck,
-                  { backgroundColor: on ? c.pick : t.card, borderColor: on ? c.pick : t.border },
-                  deck.kind !== "built-in" && !on && styles.deckOwn,
-                  !deck.playable && styles.deckShort,
-                  pressed && !on && styles.pressed,
-                ]}
-              >
-                <Text style={[styles.deckTitle, { color: on ? c.onPick : t.text }]} numberOfLines={1}>
-                  {deck.title}
-                </Text>
-                <Text style={[styles.deckBlurb, { color: on ? c.onPick : t.muted }]} numberOfLines={2}>
-                  {deck.blurb}
-                </Text>
-              </Pressable>
-            );
-          })}
+        <View style={styles.decks} accessibilityRole="radiogroup" testID="guess-decks">
+          {ownDecks.map(tile)}
         </View>
+        {/* Shared decks you added sit in their own list, closed until opened (Daniel, 19 Dec 2026), so the built-in decks and yours come first. */}
+        {sharedDecks.length > 0 ? (
+          <>
+            <Pressable
+              onPress={() => setSharedOpen((open) => !open)}
+              accessibilityRole="button"
+              aria-expanded={sharedOpen}
+              accessibilityLabel={`Shared decks, ${sharedDecks.length}`}
+              testID="guess-shared-toggle"
+              style={({ pressed }) => [styles.sharedRow, { backgroundColor: t.card, borderColor: t.border }, pressed && styles.pressed]}
+            >
+              <Ionicons name="people-outline" size={20} color={t.text} />
+              <Text style={[typography.body, styles.howText, { color: t.text }]}>
+                Shared decks ({sharedDecks.length}){!sharedOpen && sharedPicked ? `: playing ${sharedPicked.title}` : ""}
+              </Text>
+              <Ionicons name={sharedOpen ? "chevron-up" : "chevron-down"} size={20} color={t.muted} />
+            </Pressable>
+            {sharedOpen ? (
+              <View style={styles.decks} accessibilityRole="radiogroup" testID="guess-shared-decks">
+                {sharedDecks.map(tile)}
+              </View>
+            ) : null}
+          </>
+        ) : null}
 
         {/* The whole row is the switch: a big target, and the knob is drawn. */}
         <Pressable
@@ -574,6 +603,7 @@ const styles = StyleSheet.create({
   nameInput: { flex: 1, minHeight: 44, fontFamily: fonts.display, fontSize: 16, paddingVertical: 10 },
   points: { minWidth: 24, textAlign: "right", fontFamily: fonts.display, fontSize: 17, fontVariant: ["tabular-nums"] },
   remove: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  sharedRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1 },
   addRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 48, borderRadius: 16, borderWidth: 1.5, borderStyle: "dashed" },
   addText: { fontFamily: fonts.display, fontSize: 15 },
   decks: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
