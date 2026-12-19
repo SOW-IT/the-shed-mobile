@@ -55,6 +55,8 @@ const nativeOut = (): AudioOut => {
           })
       : Promise.resolve(null));
   const effects = new Map<number, Player>();
+  /** How many times the effects were let go: a play or preload that waited across one is left out. */
+  let releases = 0;
   const loops = new Set<{ player: Player; playing: boolean }>();
   let active = true;
   return {
@@ -95,8 +97,10 @@ const nativeOut = (): AudioOut => {
       }
     },
     playOnce: async (source, gain) => {
+      const since = releases;
       const module = await load();
-      if (!module || !active) return false;
+      // Let go while the module loaded (the World closed): left out, so no player is made after the release.
+      if (!module || !active || since !== releases) return false;
       try {
         let player = effects.get(source);
         if (!player) {
@@ -115,8 +119,9 @@ const nativeOut = (): AudioOut => {
       }
     },
     preload: (source) => {
+      const since = releases;
       void load().then((module) => {
-        if (!module || effects.has(source)) return;
+        if (!module || since !== releases || effects.has(source)) return;
         try {
           effects.set(source, module.createAudioPlayer(source));
         } catch {
@@ -125,6 +130,7 @@ const nativeOut = (): AudioOut => {
       });
     },
     releaseOnce: () => {
+      releases += 1;
       for (const player of effects.values()) player.remove();
       effects.clear();
     },
@@ -167,6 +173,10 @@ const webOut = (): AudioOut => {
   // Effects are short and played again and again, so each is decoded once and kept. A track is
   // decoded for its voice only (a minute of music is about 20 MB decoded), and let go when it stops.
   const effects = new Map<number, Promise<AudioBuffer | null>>();
+  /** Each effect's voice still sounding, stopped when it plays again. */
+  const sounding = new Map<number, AudioBufferSourceNode>();
+  /** How many times the effects were let go: a play that waited across one is left out. */
+  let released = 0;
   const effect = (source: number) => {
     let found = effects.get(source);
     if (!found) {
@@ -228,16 +238,29 @@ const webOut = (): AudioOut => {
     },
     playOnce: async (source, gain) => {
       if (!available || !active) return false;
+      const since = released;
       const data = await effect(source);
-      if (!data || ctx().state !== "running") return false;
-      play(data, gain, false);
+      if (!data || since !== released || ctx().state !== "running") return false;
+      // As on the phone, where each sound has one player: playing it again stops the one still sounding.
+      try {
+        sounding.get(source)?.stop();
+      } catch {
+        // Already ended.
+      }
+      const { node } = play(data, gain, false);
+      sounding.set(source, node);
+      node.onended = () => {
+        if (sounding.get(source) === node) sounding.delete(source);
+      };
       return true;
     },
     preload: (source) => {
       if (available) void effect(source);
     },
     releaseOnce: () => {
+      released += 1;
       effects.clear();
+      sounding.clear();
     },
     setActive: (now) => {
       active = now;

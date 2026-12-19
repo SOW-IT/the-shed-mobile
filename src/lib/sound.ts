@@ -47,4 +47,8 @@ export const preloadSounds = (sources: readonly number[]) => {
 };
 
 /** Lets go of every one-off sound kept ready (leaving the World); each is made again when next played. */
-export const releaseSounds = () => audioOut.releaseOnce();
+export const releaseSounds = () => {
+  audioOut.releaseOnce();
+  // What they were playing went with them, so it no longer counts against the limit.
+  gate = openGate<number>();
+};

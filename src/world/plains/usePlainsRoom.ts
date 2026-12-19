@@ -315,6 +315,19 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     const swungShots = new WeakSet<FieldEvent>();
     /** Sounds waiting to be heard with what they go with (a level up after a quest claim), cleared when the field closes. */
     const cueTimers = new Set<ReturnType<typeof setTimeout>>();
+    /** Plays a sound now, or after `wait` ms with what it goes with; a lost connection or the field closing calls it off (`hush`). */
+    const later = (wait: number, play: () => void) => {
+      if (wait <= 0) return play();
+      const timer = setTimeout(() => {
+        cueTimers.delete(timer);
+        play();
+      }, wait);
+      cueTimers.add(timer);
+    };
+    const hush = () => {
+      for (const timer of cueTimers) clearTimeout(timer);
+      cueTimers.clear();
+    };
     // The sounds a fight plays most, ready before the first swing.
     preloadEffects(FIELD_EFFECTS);
     let learned: Learned = [];
@@ -453,20 +466,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         };
         // A level up a quest claim brought is shown a moment after the claim (`claimLevelAfter`), and heard then too.
         const levelLater = Math.max(0, claimLevelAfter - effectAt);
-        for (const cue of cuesOf(events, me, seen)) {
-          if (cue.sound === "level-up" && cue.volume >= 1 && levelLater > 0) {
-            const timer = setTimeout(() => {
-              cueTimers.delete(timer);
-              playEffect(cue.sound, cue.volume);
-            }, levelLater);
-            cueTimers.add(timer);
-          } else playEffect(cue.sound, cue.volume);
-        }
+        for (const cue of cuesOf(events, me, seen)) later(cue.sound === "level-up" && cue.volume >= 1 ? levelLater : 0, () => playEffect(cue.sound, cue.volume));
       }
-      for (const event of events) {
-        if (event.kind === "hit" && event.by === me) myHits.add(event.monster);
-        if (event.kind === "kill") myHits.delete(event.monster);
-      }
+      // A kill's sound has used your part in it; a hit of yours still held back for its flight doesn't add it again (`loose` noted it).
+      for (const event of events) if (event.kind === "kill") myHits.delete(event.monster);
       if (events.some((event) => event.kind === "hurt" && event.fighter === me)) hurtAt.current = local;
       for (const event of events) {
         if (event.kind === "died" && event.fighter === me) setDefeated({ lost: event.lost });
@@ -496,9 +499,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const { shown, landing } = splitLandings(events, me, landsIn);
       for (const { wait, events: held } of landing) {
         if (!stale) {
-          const { cues, swung } = loosedCuesOf(held, me, { at: where, jobOf });
+          const { cues, swung } = loosedCuesOf(held, me, { at: where, jobOf, waitOf: (event) => shotTimes.get(event)?.wait ?? 0 });
           for (const event of swung) swungShots.add(event);
-          for (const cue of cues) playEffect(cue.sound, cue.volume);
+          // Each sounds as its shot is loosed, when the shot shows (`effectsOf`, after the room's playout wait).
+          for (const cue of cues) later(cue.wait, () => playEffect(cue.sound, cue.volume));
         }
         hold(held, local + wait, shown);
         effects = [...effects, ...effectsOf(held.filter((event) => event.kind === "hit"), me, where, id, effectAt, undefined, (event) => shotTimes.get(event)).filter((e) => e.kind === "shot")];
@@ -938,6 +942,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           for (const [event, time] of timeShots(message.events, fighters, you, message.now, local + (ahead ?? 0), drawnBehind(shownBehind ?? 0), volleys, localCast)) shotTimes.set(event, time);
           const early = splitEarly(message.events, you, unlanded());
           countEvents(message.events, message.now);
+          // Your part in a monster counts as the room tells it, before any hit is held back: a kill shown first is still yours (`cuesOf`).
+          for (const event of message.events) if (event.kind === "hit" && event.by === you) myHits.add(event.monster);
           if (early.held.length > 0) {
             const struck = new Set(early.held.flatMap((event) => (event.kind === "hit" ? [event.monster] : [])));
             const kept = before ? before.monsters.filter((m) => struck.has(m.id)) : [];
@@ -949,6 +955,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       };
       const lost = (reason: string) => {
         if (socket.current === ws) socket.current = null;
+        // What was still to sound belonged to the field just lost.
+        hush();
         dropNow = null;
         asksRef.current = [];
         const done = leaving.current;
@@ -1069,7 +1077,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     }, PING_MS);
     return () => {
       closed = true;
-      for (const timer of cueTimers) clearTimeout(timer);
+      hush();
       appState.remove();
       cancelAnimationFrame(raf);
       if (ping) clearInterval(ping);

@@ -1955,7 +1955,8 @@ const PortalTicks = ({ frames, map }: { frames: Frames<FieldView>; map: PlainsMa
   const second = useFrame(frames, (view) => {
     if (view === null || view.me.portalSince === null || portalAt(map, view.me) === null) return null;
     const waited = view.now - view.me.portalSince;
-    return waited < PORTAL_STAND_MS ? Math.floor(waited / 1000) : null;
+    // A newer snapshot's wait can start a moment ahead of the clock: no tick until it has.
+    return waited >= 0 && waited < PORTAL_STAND_MS ? Math.floor(waited / 1000) : null;
   });
   useEffect(() => {
     if (second !== null) playEffect("gate-tick");

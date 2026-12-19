@@ -265,20 +265,26 @@ export const cuesOf = (events: readonly FieldEvent[], me: string, seen: Seen): C
 
 /**
  * Another player's arrows and bolts held back for their flight (`loose`):
- * their bow or staff sounds as the shot is loosed, not when it lands, and
- * those hits are `swung`.
+ * their bow or staff sounds as the shot is loosed, `wait` ms from now (the
+ * room's playout wait, `waitOf`), not when it lands, and those hits are
+ * `swung`.
  */
-export const loosedCuesOf = (held: readonly FieldEvent[], me: string, seen: Pick<Seen, "at" | "jobOf">): { cues: Cue[]; swung: FieldEvent[] } => {
+export const loosedCuesOf = (
+  held: readonly FieldEvent[],
+  me: string,
+  seen: Pick<Seen, "at" | "jobOf"> & { waitOf: (event: FieldEvent) => number }
+): { cues: (Cue & { wait: number })[]; swung: FieldEvent[] } => {
   const here = seen.at(me);
+  const near = (spot: Spot | null) => here !== null && spot !== null && Math.abs(spot.x - here.x) <= HEAR_X && Math.abs(spot.z - here.z) <= HEAR_Z;
   const swung = held.filter((event) => event.kind === "hit" && event.by !== me && event.skill === undefined && shoots(seen.jobOf(event.by)));
-  const cues = swung.flatMap((event) => {
-    if (event.kind !== "hit" || here === null) return [];
-    const near = Math.abs(event.x - here.x) <= HEAR_X && Math.abs(event.z - here.z) <= HEAR_Z;
-    const from = seen.at(event.by);
-    const nearFrom = from !== null && Math.abs(from.x - here.x) <= HEAR_X && Math.abs(from.z - here.z) <= HEAR_Z;
-    return near || nearFrom ? [{ sound: swingOf(seen.jobOf(event.by)), volume: OTHERS_VOLUME }] : [];
-  });
-  return { cues: loudest(cues), swung };
+  // Shots loosed together sound once.
+  const kept = new Map<string, Cue & { wait: number }>();
+  for (const event of swung) {
+    if (event.kind !== "hit" || !(near(event) || near(seen.at(event.by)))) continue;
+    const cue = { sound: swingOf(seen.jobOf(event.by)), volume: OTHERS_VOLUME, wait: Math.max(0, seen.waitOf(event)) };
+    kept.set(`${cue.sound}@${cue.wait}`, cue);
+  }
+  return { cues: [...kept.values()], swung };
 };
 
 /** The field's sounds that come often, ready as it opens so the first of each plays on time. */

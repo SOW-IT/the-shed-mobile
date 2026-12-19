@@ -110,14 +110,18 @@ describe("what the field plays", () => {
 describe("another player's shots", () => {
   it("sound their bow or staff as the shot is loosed, not again when it lands", () => {
     const shot = hit("near", 2, 13);
-    const { cues: loosed, swung } = loosedCuesOf([shot, hit("me", 1, 11)], "me", seen);
-    expect(loosed).toEqual([{ sound: "swing-bow", volume: OTHERS_VOLUME }]);
+    const { cues: loosed, swung } = loosedCuesOf([shot, hit("me", 1, 11)], "me", { ...seen, waitOf: () => 0 });
+    expect(loosed).toEqual([{ sound: "swing-bow", volume: OTHERS_VOLUME, wait: 0 }]);
     expect(swung).toEqual([shot]);
     expect(cuesOf([shot], "me", { ...seen, swung: (e) => e === shot }).map((c) => c.sound)).toEqual(["hit", "hurt-mid"]);
   });
 
   it("leaves a sword's swing to its hit", () => {
-    expect(loosedCuesOf([hit("near", 2, 13)], "me", { ...seen, jobOf: () => "warrior" }).swung).toEqual([]);
+    expect(loosedCuesOf([hit("near", 2, 13)], "me", { ...seen, jobOf: () => "warrior", waitOf: () => 0 }).swung).toEqual([]);
+  });
+
+  it("sound when the shot is loosed, after the room's playout wait", () => {
+    expect(loosedCuesOf([hit("near", 2, 13)], "me", { ...seen, waitOf: () => 120 }).cues).toEqual([{ sound: "swing-bow", volume: OTHERS_VOLUME, wait: 120 }]);
   });
 });
 
