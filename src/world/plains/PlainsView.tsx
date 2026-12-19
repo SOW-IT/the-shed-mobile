@@ -38,6 +38,7 @@ import { SanctuaryAim } from "./MageFx";
 import { BurnFlare, FLARE_MS, SaveBurst } from "./MageLayer3Fx";
 import { PinMark, StarAim } from "./ArcherFx";
 import { HushMark, NailMark, StarfallAim, StompWave, StormWallAim } from "./ArcherLayer3Fx";
+import { BarbMark, BarbTear, TEAR_MS } from "./RogueLayer3Fx";
 import { DazedStars } from "./WarriorFx";
 import { CHIRP_MS, chirpAge } from "./chirp";
 import { ChirpMarks } from "./ChirpMarks";
@@ -2160,7 +2161,10 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const nailLeft = monster.nailedUntil !== undefined && tick < monster.nailedUntil ? monster.nailedUntil - tick : null;
   const hushLeft = monster.hushedUntil !== undefined && tick < monster.hushedUntil ? monster.hushedUntil - tick : null;
   const hushHigh = hushLeft === null ? 0 : dazeHeight(monster.kind, flying) + (flying ? hawkHeight(monster, tick) : 0);
-  return { k, kind: monster.kind, nailLeft, hushLeft, hushHigh, barKey: id, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
+  // Barbed Volley's barb in its side, halfway up, until it is torn out or its time is up.
+  const barbLeft = monster.barbedUntil !== undefined && tick < monster.barbedUntil ? monster.barbedUntil - tick : null;
+  const barbHigh = barbLeft === null ? 0 : dazeHeight(monster.kind, flying) / 2 + (flying ? hawkHeight(monster, tick) : 0);
+  return { k, kind: monster.kind, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, barKey: id, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
 };
 
 const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));
@@ -2178,7 +2182,7 @@ const FieldMonster = ({ frames, flat, id, dark }: { frames: Frames<FieldView>; f
   const art = useFrame(frames, (view) => monsterLook(flat.k, view, id), sameLook);
   const style = useAnimatedStyle(() => placed(place));
   if (!art) return null;
-  const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, nailLeft, hushLeft, hushHigh, ...still } = art;
+  const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, ...still } = art;
   return (
     <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : art.state === "buried" ? "plains-monster-buried" : "plains-monster"}>
       <MovingMonsterArt {...still} pale={dark !== null} eyes={dark?.eyes ?? false} motion={place} />
@@ -2187,6 +2191,7 @@ const FieldMonster = ({ frames, flat, id, dark }: { frames: Frames<FieldView>; f
       {dazeLeft !== null ? <DazedStars cam={flat} at={FOOT} left={dazeLeft} now={dazeAt} height={dazeHigh} /> : null}
       {nailLeft !== null ? <NailMark cam={flat} at={FOOT} left={nailLeft} /> : null}
       {hushLeft !== null ? <HushMark cam={flat} at={FOOT} left={hushLeft} height={hushHigh} /> : null}
+      {barbLeft !== null ? <BarbMark cam={flat} at={FOOT} left={barbLeft} height={barbHigh} /> : null}
       {MONSTERS[art.kind].chirps ? <FieldChirp frames={frames} flat={flat} id={id} kind={art.kind} /> : null}
     </Reanimated.View>
   );
@@ -2256,6 +2261,21 @@ const OPEN_SHOT_RISE = 0.76;
 /** Where a stunned monster's stars circle: just over its head. */
 const dazeHeight = (kind: keyof typeof ART, flying: boolean) => (flying && ART[kind].flying !== undefined ? (ART[kind].flyingWidth ?? ART[kind].width) : ART[kind].width) * ART[kind].aspect + 0.15;
 
+/**
+ * Where a barb's tear is drawn: halfway up its monster, where its barb was (`barbHigh`), up in the air with a flier
+ * (CodeRabbit on #1020). A monster the tear killed is drawn from its corpse's kind, on the ground.
+ */
+const tearRise = (view: FieldView, id: number) => {
+  const monster = view.monsters.find((m) => m.id === id);
+  if (monster) {
+    const tick = stepped(view.now, ART_STEP_MS);
+    const flying = flightOf(monster.kind) !== undefined && hawkHeight(monster, tick) > 0;
+    return dazeHeight(monster.kind, flying) / 2 + (flying ? hawkHeight(monster, tick) : 0);
+  }
+  const corpse = view.effects.find((e): e is Extract<Effect, { kind: "corpse" }> => e.kind === "corpse" && e.of === id);
+  return corpse ? dazeHeight(corpse.monster, false) / 2 : FLARE_RISE;
+};
+
 const shotRise = (view: FieldView, monster: number | undefined, k: number) => {
   const kind = monster === undefined ? undefined : (view.monsters.find((m) => m.id === monster)?.kind ?? view.effects.find((e): e is Extract<Effect, { kind: "corpse" }> => e.kind === "corpse" && e.of === monster)?.monster);
   return kind ? (ART[kind].width * ART[kind].aspect * k) / 2 : OPEN_SHOT_RISE * k;
@@ -2288,6 +2308,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
         if (e.kind === "shot" && e.shot === "fireball") return age < 0 || age > FIREBALL_FLIGHT_MS + FIREBALL_BURST_MS ? null : <FireballShot key={e.id} cam={cam} from={e.from} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} burst={e.burst ?? 0} big={e.heavy === true} />;
         if (e.kind === "shot") return e.shot === "arrow" || age < 0 || age > SHOT_MS ? null : <ClawShot key={e.id} cam={cam} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} gold={(e.nth ?? 0) === 3} />;
         if (e.kind === "flare") return age < 0 || age > FLARE_MS ? null : <BurnFlare key={e.id} cam={cam} at={e} rise={FLARE_RISE} age={age} />;
+        if (e.kind === "tear") return age < 0 || age > TEAR_MS ? null : <BarbTear key={e.id} cam={cam} at={e} rise={tearRise(view, e.monster)} age={age} />;
         if (e.kind === "zone") return age < 0 || age > zoneLasts(e.skill, e.lasts) || isGroundZone(e.skill) ? null : <ZoneFx key={e.id} cam={cam} skill={e.skill} at={zoneSpot(view, e)} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
         if (e.kind === "levelup") {
           const who = e.fighter === me.id ? me : othersById(view).get(e.fighter);

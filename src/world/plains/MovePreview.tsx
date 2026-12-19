@@ -4,6 +4,7 @@ import { gearSeen } from "@shared/plainsGear";
 import { chargeGrowth, isHavenSkill, jobRadius, type Job } from "@shared/plainsJobs";
 import { PinMark, StarAim } from "./ArcherFx";
 import { HushMark, NailMark, StarfallAim, StompWave, StormWallAim } from "./ArcherLayer3Fx";
+import { BarbMark } from "./RogueLayer3Fx";
 import { ClawShot, CritSpark, FireballShot, RainCharge, SHOT_MS, ZoneFx } from "./ClassFx";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, isGroundZone, zoneLasts } from "./fieldEffects";
 import { artClock } from "./artClock";
@@ -88,6 +89,7 @@ export const MovePreview = memo(function MovePreview({ job, move, t }: { job: Jo
             {snail.daze !== null ? <DazedStars cam={FLAT} at={FOOT} left={snail.daze} now={t} height={DAZE_HEIGHT} /> : null}
             {snail.nail !== null ? <NailMark cam={FLAT} at={FOOT} left={snail.nail} /> : null}
             {snail.hush !== null ? <HushMark cam={FLAT} at={FOOT} left={snail.hush} height={DAZE_HEIGHT} /> : null}
+            {snail.barb !== null ? <BarbMark cam={FLAT} at={FOOT} left={snail.barb} height={SNAIL_TALL / 2} /> : null}
           </View>
         );
       })}

@@ -125,7 +125,7 @@ const closeShop = async (page) => {
 
 // The basic attack, the three skills and their six upgrades (docs/plains/DESIGN.md, "Plan: upgrades", item 7), then a
 // layer 3 under each upgrade for the classes that have them (docs/plains/plans/skills-layer3.md): the Archer from PR 4.
-const ROWS = { archer: 16, rogue: 10 };
+const ROWS = { archer: 16, rogue: 16 };
 
 const rowsOf = async (page, job) => {
   const rows = await page.locator(`[data-testid="class-moves-${job}"] [data-testid^="class-move-preview-"]`).count();

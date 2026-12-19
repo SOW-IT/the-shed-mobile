@@ -8,7 +8,7 @@ const HOLD_MAX_MS = 150;
 
 export type Unlanded = { sword: boolean; cast: CastSkill | null };
 
-const LUNGES: readonly CastSkill[] = ["pierce", "twinstab", "triplestab", "rush", "stunningcharge", "trample"];
+const LUNGES: readonly CastSkill[] = ["pierce", "twinstab", "triplestab", "flurry", "rush", "stunningcharge", "trample"];
 
 /**
  * Whether your hit with `skill` lands where your lunge ends, so it waits to show until you get there. Trample's don't:

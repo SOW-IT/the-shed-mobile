@@ -1,6 +1,6 @@
 import { castLasts, HEAVY_HIT_MS, HEAVY_MS, hitAtMs, swingMs, ultimateHaste } from "../../../shared/plains";
 import { GALE, RAGE, type UltimateId } from "../../../shared/plainsUltimates";
-import { chargeGrowth, isHeldSwing, isJobSkillId, isLungeStab, isPierceSkill, isRollSkill, isRushSkill, isTripleArrow, jobSkillRow, type CastSkill, type Job } from "../../../shared/plainsJobs";
+import { chargeGrowth, isBackstab, isDaggerFan, isHeldSwing, isJobSkillId, isLungeStab, isPierceSkill, isRollSkill, isRushSkill, isTripleArrow, jobSkillRow, type CastSkill, type Job } from "../../../shared/plainsJobs";
 
 export type Pose = { hand: [number, number]; angle: number; lean: number; lunge: number };
 export type BowDraw = { raise: number; draw: number; nocked: boolean; sky: boolean };
@@ -179,7 +179,7 @@ const castMotion = (skill: CastSkill, at: number, now: number, lunged: number | 
     return { kind: "pose", pose: keyed(age, keysOf(skill, row.lastsMs, [lunged], () => stabKeys(row.lastsMs, [Math.max(STAB_LEAST_MS, lunged), ...hits.map((ms) => lunged + ms)]))) };
   }
   // Backstab's one stab from behind, and Dagger Volley's throw: a thrust at the hit.
-  if (skill === "backstab" || skill === "daggervolley") return { kind: "pose", pose: keyed(age, keysOf(skill, row.lastsMs, hits, () => stabKeys(row.lastsMs, hits))) };
+  if (isBackstab(skill) || isDaggerFan(skill)) return { kind: "pose", pose: keyed(age, keysOf(skill, row.lastsMs, hits, () => stabKeys(row.lastsMs, hits))) };
   if (isRushSkill(skill)) return { kind: "pose", pose: keyed(age, keysOf(skill, row.lastsMs, [Math.round(moveMs)], () => rushKeys(row.lastsMs, Math.round(moveMs)))) };
   return null;
 };

@@ -51,6 +51,7 @@ export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.shieldUntil === b.fighter.shieldUntil &&
   a.fighter.wardUntil === b.fighter.wardUntil &&
   a.fighter.primedUntil === b.fighter.primedUntil &&
+  a.fighter.primedStabs === b.fighter.primedStabs &&
   a.fighter.ultimate?.skill === b.fighter.ultimate?.skill &&
   a.fighter.ultimate?.until === b.fighter.ultimate?.until &&
   a.rank === b.rank &&
@@ -145,7 +146,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
             {towardCamera ? null : sword}
             {doing !== null && SPLIT_HOLD ? <HoldAvatar figure={figure} pose={pose} look={look} stride={stride} doing={doing} capColour={capColour} /> : <Avatar figure={figure} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} />}
             {towardCamera ? sword : null}
-            {primed !== null ? <PrimedGlow cam={cam} hand={hand} now={now} left={primed} /> : null}
+            {primed !== null ? <PrimedGlow cam={cam} hand={hand} now={now} left={primed} stabs={fighter.primedStabs ?? 1} /> : null}
           </View>
         </View>
         {!bare && name ? (
