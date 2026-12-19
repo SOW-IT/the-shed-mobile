@@ -1791,7 +1791,7 @@ const Cast = ({ frames, size, bottomClear, flat, look, map, calm, dark }: { fram
   const roster = useFrame(frames, (view) => rosterOf(camFor(size, view, bottomClear), view, map), sameRoster);
   useEffect(() => {
     bossNear.see(roster.boss);
-  }, [roster.boss]);
+  }, [roster.boss, map]);
   // A fight's music doesn't follow you to the next map, or out of the field.
   useEffect(() => () => bossNear.reset(), [map]);
   return (
