@@ -303,8 +303,6 @@ export const castPace = (skill: CastSkill) => (isJobSkillId(skill) ? (jobSkillRo
 export const isBackstab = (skill: CastSkill | undefined): skill is "backstab" | "assassinate" => skill === "backstab" || skill === "assassinate";
 /** Shadow Step and Twin Shadows: a sidestep that primes the stabs after it. */
 export const isPrimeSkill = (skill: CastSkill | undefined): skill is "shadowstep" | "twinshadows" => skill === "shadowstep" || skill === "twinshadows";
-/** Smoke Bomb and Smoke Screen: a sidestep in smoke the monsters chasing you lose you in. */
-export const isSmokeSkill = (skill: CastSkill | undefined): skill is "smokebomb" | "smokescreen" => skill === "smokebomb" || skill === "smokescreen";
 /** Blade Storm and Cyclone: a spin hitting every monster all round you, wherever you are as each hit lands. */
 export const isBladeRing = (skill: CastSkill | undefined): skill is "bladestorm" | "cyclone" => skill === "bladestorm" || skill === "cyclone";
 /** Dagger Volley and Barbed Volley: a fan of daggers thrown ahead. */
