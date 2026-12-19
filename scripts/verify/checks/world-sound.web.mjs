@@ -9,8 +9,10 @@
 //   level (60% of 100%: a gain of 0.36).
 // - Settings has a Sound section: the switch, and Master, Music and Effects
 //   at 100%, 60% and 80%.
-// - Sound off takes the music's gain to 0, and on brings it back.
-// - Dragging the Music slider changes its percentage and the music's gain.
+// - Sound off pauses the music (no track left playing silently), and on
+//   brings it back at the same gain.
+// - Dragging the Music slider changes its percentage (also to a screen
+//   reader: aria-valuenow) and the music's gain.
 // - Letting go of the Effects slider plays its sample once, not looping.
 // - The settings are still there after a reload.
 import { mkdirSync, readFileSync } from "node:fs";
@@ -131,7 +133,7 @@ try {
   await page.getByTestId("world-settings").screenshot({ path: `${OUT}/world-sound-settings.png` });
 
   await page.getByTestId("world-setting-sound").click();
-  await musicGainNear(0, "Sound off");
+  await page.waitForFunction(() => window.__soundState().music === 0, null, { timeout: 10_000 }).catch(() => failures.push("Sound off left the music playing"));
   await page.getByTestId("world-settings").screenshot({ path: `${OUT}/world-sound-off.png` });
   await page.getByTestId("world-setting-sound").click();
   await musicGainNear(0.36, "Sound back on");
@@ -147,6 +149,8 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-testid="world-setting-volume-music-value"]')?.textContent !== "60%");
   const dragged = Number.parseInt((await percentOf("music")) ?? "", 10);
   if (!(Math.abs(dragged - 20) <= 3)) failures.push(`the Music slider went to ${dragged}%, not about 20%`);
+  const told = await page.getByTestId("world-setting-volume-music").getAttribute("aria-valuenow");
+  if (told !== String(dragged)) failures.push(`the Music slider tells a screen reader ${told}, not ${dragged}`);
   else await musicGainNear((dragged / 100) ** 2, `Music at ${dragged}%`);
 
   const before = (await state()).once;
@@ -174,7 +178,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "World sound: no sound before a press, then the area music loops at Music 60% (gain 0.36); Settings' Sound switch silences and restores it, the Music slider drags and sets its gain, the Effects slider plays its sample, and the settings survive a reload."
+    ? "World sound: no sound before a press, then the area music loops at Music 60% (gain 0.36); Settings' Sound switch pauses and restores it, the Music slider drags, says its level to a screen reader and sets the gain, the Effects slider plays its sample, and the settings survive a reload."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

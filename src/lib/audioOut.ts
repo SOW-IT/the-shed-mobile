@@ -122,29 +122,34 @@ const webOut = (): AudioOut => {
   const available = typeof window !== "undefined" && typeof window.AudioContext === "function";
   let context: AudioContext | null = null;
   let active = true;
-  // A browser lets a page make sound only after a tap or key press on it: the context starts
-  // suspended, and the first such press resumes it. Music asked for before then starts there.
+  // Made by the first sound asked for, not before: a page that never plays one has no context.
   const ctx = () => (context ??= new window.AudioContext());
+  // A browser lets a page make sound only after a tap or key press on it: a context starts suspended,
+  // and the next such press resumes it. Music asked for before then starts there.
   const unlock = () => {
-    if (active) void ctx().resume().catch(() => undefined);
+    if (active && context) void context.resume().catch(() => undefined);
   };
   if (available) for (const kind of ["pointerdown", "keydown", "touchend"] as const) window.addEventListener(kind, unlock, { capture: true, passive: true });
-  const buffers = new Map<number, Promise<AudioBuffer | null>>();
-  const buffer = (source: number) => {
-    let found = buffers.get(source);
+  const decode = (source: number) =>
+    fetch(Asset.fromModule(source).uri)
+      .then((reply) => (reply.ok ? reply.arrayBuffer() : Promise.reject(new Error(`${reply.status}`))))
+      .then((bytes) => ctx().decodeAudioData(bytes))
+      .catch(() => null);
+  // Effects are short and played again and again, so each is decoded once and kept. A track is
+  // decoded for its voice only (a minute of music is about 20 MB decoded), and let go when it stops.
+  const effects = new Map<number, Promise<AudioBuffer | null>>();
+  const effect = (source: number) => {
+    let found = effects.get(source);
     if (!found) {
-      found = fetch(Asset.fromModule(source).uri)
-        .then((reply) => (reply.ok ? reply.arrayBuffer() : Promise.reject(new Error(`${reply.status}`))))
-        .then((bytes) => ctx().decodeAudioData(bytes))
-        .catch(() => {
-          buffers.delete(source); // try again next time
-          return null;
-        });
-      buffers.set(source, found);
+      found = decode(source).then((data) => {
+        if (!data) effects.delete(source); // try again next time
+        return data;
+      });
+      effects.set(source, found);
     }
     return found;
   };
-  const voice = (data: AudioBuffer, gain: number, loop: boolean) => {
+  const play = (data: AudioBuffer, gain: number, loop: boolean, offset = 0) => {
     const audio = ctx();
     const node = audio.createBufferSource();
     node.buffer = data;
@@ -152,41 +157,50 @@ const webOut = (): AudioOut => {
     const level = audio.createGain();
     level.gain.value = gain;
     node.connect(level).connect(audio.destination);
-    node.start();
-    return { node, level, audio };
+    node.start(0, offset);
+    return { node, level, audio, startedAt: audio.currentTime - offset };
   };
   return {
     available,
     startLoop: async (source, gain) => {
       if (!available) return null;
-      const data = await buffer(source);
+      let data: AudioBuffer | null = await decode(source);
       if (!data) return null;
-      const { node, level, audio } = voice(data, gain, true);
-      // A paused loop is cut off from the speakers but keeps its place, so it carries on from there.
-      let paused = false;
+      let now: ReturnType<typeof play> | null = play(data, gain, true);
+      let volume = gain;
+      // Where in the track a paused loop stopped, so it carries on from there.
+      let place = 0;
+      const halt = () => {
+        if (!now) return;
+        now.node.stop();
+        now.node.disconnect();
+        now.level.disconnect();
+        now = null;
+      };
       return {
         setVolume: (value) => {
-          if (!paused) level.gain.setTargetAtTime(value, audio.currentTime, 0.02);
+          volume = value;
+          now?.level.gain.setTargetAtTime(value, now.audio.currentTime, 0.02);
         },
         pause: () => {
-          paused = true;
-          level.gain.setTargetAtTime(0, audio.currentTime, 0.02);
+          if (!now || !data) return;
+          place = (now.audio.currentTime - now.startedAt) % data.duration;
+          halt();
         },
         resume: () => {
-          paused = false;
+          if (!now && data) now = play(data, volume, true, place);
         },
         stop: () => {
-          node.stop();
-          node.disconnect();
-          level.disconnect();
+          halt();
+          data = null;
         },
       };
     },
     playOnce: async (source, gain) => {
       if (!available || !active) return false;
-      const data = await buffer(source);
+      const data = await effect(source);
       if (!data || ctx().state !== "running") return false;
-      voice(data, gain, false);
+      play(data, gain, false);
       return true;
     },
     setActive: (now) => {

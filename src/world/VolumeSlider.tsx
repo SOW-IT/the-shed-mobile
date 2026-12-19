@@ -76,6 +76,11 @@ export const VolumeSlider = ({
           accessibilityRole="adjustable"
           accessibilityLabel={label}
           accessibilityValue={{ min: 0, max: 100, now: percent(value), text: `${percent(value)}%` }}
+          // react-native-web reads these, not accessibilityValue: without them a browser's screen reader hears no level.
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent(value)}
+          aria-valuetext={`${percent(value)}%`}
           accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
           onAccessibilityAction={(e) => step(e.nativeEvent.actionName === "increment" ? STEP : -STEP)}
           testID={testID}

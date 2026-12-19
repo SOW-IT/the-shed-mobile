@@ -626,11 +626,12 @@ export const WorldScreen = ({
   const mahjongCovers = shownPreview !== null || playingAtTable(mahjong.mine, sat) || (world.place === "cafe" && mahjongWatch !== null);
   // Nor is the arcade left open over the table (a preview opened from it, or watching a game from beside the cabinet): its cards would take the table's taps.
   if (arcadeOpen && mahjongCovers) setArcadeOpen(false);
-  // The area's music, faded out while a game or another screen covers the World.
+  // The area's music, faded out while a game covers the World: an arcade game or another screen (away), a mahjong
+  // table or a Café game. The arcade's list of games is a panel, and the music plays on under it.
   useWorldMusic({
     place: world.status === "in" ? world.place : null,
     up: active,
-    covered: away || arcadeOpen || mahjongCovers || liveCafeGame !== null,
+    covered: away || mahjongCovers || liveCafeGame !== null,
   });
   // The table itself is up, opaque over the whole World (a watched table may still be loading, with the World showing).
   const tableDrawn = shownPreview !== null || playingAtTable(mahjong.mine, sat);

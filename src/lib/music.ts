@@ -8,13 +8,14 @@ import { soundSettingsStore } from "./soundSettings";
  * when it changes. `setMusic` says which track is wanted (null for none);
  * `holdMusic` fades it all out and back while something covers the World (a
  * game). The Music slider and the Sound switch apply at once. A track that
- * can't be heard (held, or the slider at 0) is paused, not left playing
- * silently, and it all stops while the app is in the background.
+ * can't be heard (held, Sound off, or the slider at 0) isn't started, or is
+ * paused where it is, not left playing silently; it all stops while the app
+ * is in the background, and a track that fails to start is tried again.
  */
 
 const TICK_MS = 50;
 
-type Voice = { voice: LoopVoice | null; starting: boolean; stopped: boolean; paused: boolean };
+type Voice = { voice: LoopVoice | null; stopped: boolean; paused: boolean };
 
 let layers: Layer<number>[] = [];
 const voices = new Map<number, Voice>();
@@ -23,23 +24,32 @@ let holding = false;
 let timer: ReturnType<typeof setInterval> | null = null;
 let last = 0;
 
-const gainOf = (layer: Layer<number>) => fadeGain(layer.level) * (1 - held) * groupGain(soundSettingsStore.get(), "music");
+/** How loud the music can be now, before any fade: 0 while held, with Sound off or Music at 0. */
+const reach = () => (1 - held) * groupGain(soundSettingsStore.get(), "music");
+const gainOf = (layer: Layer<number>) => fadeGain(layer.level) * reach();
+
+/** A track that couldn't start (a dropped connection, say) is tried again this long after. */
+const RETRY_MS = 3000;
 
 const apply = () => {
   for (const layer of layers) {
     let entry = voices.get(layer.track);
     const gain = gainOf(layer);
     if (!entry) {
-      if (gain <= 0 && layer.target === 0) continue;
-      entry = { voice: null, starting: true, stopped: false, paused: false };
+      // Nothing starts that nobody would hear: it starts when the music can be heard again.
+      if (layer.target === 0 || reach() <= 0) continue;
+      entry = { voice: null, stopped: false, paused: false };
       voices.set(layer.track, entry);
       const starting = entry;
       void audioOut.startLoop(layer.track, gain).then((voice) => {
-        starting.starting = false;
         if (starting.stopped) voice?.stop();
-        else {
+        else if (voice) {
           starting.voice = voice;
           apply();
+        } else {
+          // Forgotten, so the next apply starts it again.
+          voices.delete(layer.track);
+          setTimeout(apply, RETRY_MS);
         }
       });
       continue;
