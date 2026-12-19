@@ -204,7 +204,7 @@ try {
   await locked.getByTestId("plains-skill-row-fireball").click();
   await locked.getByTestId("plains-skill-locked-note").waitFor();
   const lockedDetail = await detailOf(locked);
-  await expect(locked, `a locked Fireball can be read: its name, why it's locked and its rank 1 damage (got "${lockedDetail}")`, /Fireball/.test(lockedDetail) && /Unlocks when Twin Claw reaches rank 5 \(you're at 4\)/.test(lockedDetail) && /353%/.test(lockedDetail));
+  await expect(locked, `a locked Fireball can be read: its name, why it's locked and its rank 1 damage (got "${lockedDetail}")`, /Fireball/.test(lockedDetail) && /Needs Twin Claw 5\/5/.test(lockedDetail) && /353%/.test(lockedDetail));
   await expect(locked, `its tag says Locked (got "${await tagOf(locked)}")`, (await tagOf(locked)) === "Locked");
   await expect(locked, "a locked upgrade has nothing to spend a point on", (await locked.getByTestId("plains-skill-spend").count()) === 0);
   await expect(locked, "a locked Fireball's preview throws its ball", plays(locked, "fireball", "plains-shot-fireball"));
@@ -219,11 +219,10 @@ try {
   for (const skill of PAIR) {
     const label = (await labelOf(chooser, skill)) ?? "";
     await expect(chooser, `${skill} is ready to choose with Twin Claw at rank 5 (got "${label}")`, /ready to choose/.test(label));
-    await expect(chooser, `${skill} carries a Choose tag`, (await chooser.getByTestId(`plains-skill-choose-tag-${skill}`).count()) === 1);
   }
   await chooser.screenshot({ path: `${OUT}/plains-skill-tree-2-ready.png` });
   await chooser.getByTestId("plains-skill-row-tripleclaw").click();
-  await chooser.getByTestId("plains-skill-detail-tag").filter({ hasText: "Ready to choose" }).waitFor();
+  await chooser.getByTestId("plains-skill-detail-tag").filter({ hasText: "Pick one" }).waitFor();
   await expect(chooser, "Triple Claw's preview, ready to choose, lands its third claw", plays(chooser, "tripleclaw", "plains-shot-claw-third"));
   const offered = await detailOf(chooser);
   await expect(chooser, `Triple Claw's rank 1 is shown beside Twin Claw's rank 5 (got "${offered}")`, /2×160%/.test(offered) && /3×126%/.test(offered));
@@ -236,7 +235,7 @@ try {
   const yes = await chooser.getByTestId("plains-skill-confirm-yes").boundingBox();
   await expect(chooser, `the confirm's Choose button is on screen without scrolling by hand (bottom at ${yes ? Math.round(yes.y + yes.height) : "none"} of ${PORTRAIT.height})`, yes !== null && yes.y >= 0 && yes.y + yes.height <= PORTRAIT.height);
   const warning = (await chooser.getByTestId("plains-skill-confirm").textContent()) ?? "";
-  await expect(chooser, `the warning says Fireball closes for good (got "${warning}")`, /Take the Triple Claw path/.test(warning) && /Fireball stays locked for good/.test(warning));
+  await expect(chooser, `the warning says Fireball closes for good (got "${warning}")`, /Fireball locks for good/.test(warning));
   await chooser.screenshot({ path: `${OUT}/plains-skill-tree-3-warning.png` });
 
   // Cancel changes nothing.
@@ -259,16 +258,16 @@ try {
   await chooser.getByTestId("plains-skill-row-fireball").click();
   await chooser.getByTestId("plains-skill-closed-note").waitFor();
   const closedNote = (await chooser.getByTestId("plains-skill-closed-note").textContent()) ?? "";
-  await expect(chooser, `tapping Fireball says the path wasn't chosen (got "${closedNote}")`, /You didn't choose this path/.test(closedNote) && /Triple Claw/.test(closedNote));
+  await expect(chooser, `tapping Fireball says the path wasn't chosen (got "${closedNote}")`, /You took Triple Claw/.test(closedNote));
   await expect(chooser, "a path not chosen has nothing to spend a point on", (await chooser.getByTestId("plains-skill-spend").count()) === 0);
   await chooser.screenshot({ path: `${OUT}/plains-skill-tree-4-chosen.png` });
 
   // Raising the upgrade is an ordinary rank.
   await chooser.getByTestId("plains-skill-row-tripleclaw").click();
-  await chooser.getByTestId("plains-skill-detail-tag").filter({ hasText: "Rank 1 → 2" }).waitFor();
+  await chooser.getByTestId("plains-skill-detail-tag").filter({ hasText: "1 → 2" }).waitFor();
   await chooser.getByTestId("plains-skill-spend").click();
   const raise = (await chooser.getByTestId("plains-skill-confirm").textContent()) ?? "";
-  await expect(chooser, `raising it asks the ordinary question, with no path warning (got "${raise}")`, /Raise Triple Claw for 1 class point/.test(raise) && !/for good/.test(raise));
+  await expect(chooser, `raising it asks the ordinary question, with no path warning (got "${raise}")`, /1 point\. Can't undo\./.test(raise) && !/for good/.test(raise));
   await chooser.getByTestId("plains-skill-confirm-yes").click();
   await chooser.getByTestId("plains-skill-level-tripleclaw").filter({ hasText: /^2\/5$/ }).waitFor();
 

@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { hud, plains as colours } from "../palette";
+import { gold, menu } from "../palette";
 
 export type MenuTab = "skills" | "quests" | "settings";
 
@@ -12,6 +12,10 @@ const TABS: readonly { id: MenuTab; label: string; icon: keyof typeof Ionicons.g
 
 type Props = { tab: MenuTab; onTab: (tab: MenuTab) => void; skillsWaiting: number; questsReady: number };
 
+/**
+ * The menu's tabs: an icon each, and the open one named (19 Dec 2026, the glass look). A count waiting on a tab
+ * (points to spend, quests to claim) shows as a small gold number on its icon, and in full to a screen reader.
+ */
 export const MenuTabs = ({ tab, onTab, skillsWaiting, questsReady }: Props) => (
   <View style={styles.tabs} accessibilityRole="tablist" testID="plains-menu-tabs">
     {TABS.map(({ id, label, icon }) => {
@@ -29,7 +33,7 @@ export const MenuTabs = ({ tab, onTab, skillsWaiting, questsReady }: Props) => (
           style={({ pressed }) => [styles.tab, on && styles.tabOn, pressed && !on && styles.pressed]}
         >
           <View>
-            <Ionicons name={icon} size={16} color={on ? colours.skillBadge : hud.cream} style={on ? null : styles.dim} />
+            <Ionicons name={on ? icon : OUTLINE[id]} size={18} color={on ? menu.ink : menu.muted} />
             {waiting ? (
               <View style={styles.badgeSpot} pointerEvents="none">
                 <Text style={styles.badge} numberOfLines={1} testID={`plains-tab-${id}-badge`}>
@@ -38,25 +42,27 @@ export const MenuTabs = ({ tab, onTab, skillsWaiting, questsReady }: Props) => (
               </View>
             ) : null}
           </View>
-          <Text style={[styles.label, on && styles.labelOn]} numberOfLines={1}>
-            {label}
-          </Text>
+          {on ? (
+            <Text style={styles.label} numberOfLines={1}>
+              {label}
+            </Text>
+          ) : null}
         </Pressable>
       );
     })}
   </View>
 );
 
+const OUTLINE: Record<MenuTab, keyof typeof Ionicons.glyphMap> = { skills: "sparkles-outline", quests: "flag-outline", settings: "settings-outline" };
+
 const styles = StyleSheet.create({
-  tabs: { flex: 1, flexDirection: "row", gap: 4, padding: 4, borderRadius: 14, backgroundColor: colours.skillBadge },
-  tab: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 44, paddingHorizontal: 2, borderRadius: 10 },
-  tabOn: { backgroundColor: hud.cream },
-  pressed: { backgroundColor: colours.skillLine },
-  dim: { opacity: 0.7 },
-  label: { color: hud.cream, fontSize: 13, fontWeight: "800", opacity: 0.85, flexShrink: 1 },
-  labelOn: { color: colours.skillBadge, opacity: 1 },
-  // Placed in a holder wider than the 16-point icon, so a count of 10 or more stays on one line and grows to the left
+  tabs: { flexDirection: "row", gap: 2, padding: 3, borderRadius: 24, backgroundColor: menu.soft },
+  tab: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minWidth: 48, minHeight: 44, paddingHorizontal: 14, borderRadius: 22 },
+  tabOn: { backgroundColor: menu.raised },
+  pressed: { backgroundColor: menu.hairline },
+  label: { color: menu.ink, fontSize: 14, fontWeight: "800", flexShrink: 1 },
+  // Placed in a holder wider than the icon, so a count of 10 or more stays on one line and grows to the left
   // (it wrapped to "1" over "2" inside the icon's width, iPhone 17 Pro Max, 11 Dec 2026).
-  badgeSpot: { position: "absolute", top: -8, right: -7, width: 40, alignItems: "flex-end" },
-  badge: { minWidth: 16, paddingHorizontal: 4, borderRadius: 8, overflow: "hidden", backgroundColor: hud.accent, color: hud.onAccent, fontSize: 10, fontWeight: "900", textAlign: "center", lineHeight: 16, borderWidth: 1.5, borderColor: colours.skillBadge },
+  badgeSpot: { position: "absolute", top: -7, right: -8, width: 40, alignItems: "flex-end" },
+  badge: { minWidth: 15, paddingHorizontal: 4, borderRadius: 8, overflow: "hidden", backgroundColor: gold.light, color: menu.onGold, fontSize: 10, fontWeight: "900", textAlign: "center", lineHeight: 15 },
 });

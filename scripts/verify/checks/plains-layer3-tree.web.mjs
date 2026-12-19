@@ -131,7 +131,7 @@ try {
   await openSkills(page);
   await readTree(page, "wide", BEFORE);
   await page.getByTestId("plains-skill-row-clawbarrage").click();
-  await page.getByTestId("plains-skill-detail-tag").filter({ hasText: /^Rank 0 → 1$/ }).waitFor();
+  await page.getByTestId("plains-skill-detail-tag").filter({ hasText: /^0 → 1$/ }).waitFor();
   await page.screenshot({ path: `${OUT}/plains-layer3-tree-2-ready.png` });
   await page.getByTestId("plains-skill-spend").click();
   await page.getByTestId("plains-skill-confirm").waitFor();

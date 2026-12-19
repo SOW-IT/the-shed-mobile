@@ -62,6 +62,10 @@ const badgeTopRight = async (page, skill) => {
   return badge.x + badge.width / 2 > middle.x && badge.y + badge.height / 2 < middle.y && badge.x + badge.width <= tile.x + tile.width + 1 && badge.y >= tile.y - 1;
 };
 
+// A skill a point can go in says so in its tile's label (its gold ring, on screen): there is no "+" under the tile
+// since the glass look (19 Dec 2026); it is learned from the detail.
+const readyToLearn = async (page, skill) => /ready to learn/.test((await page.getByTestId(`plains-skill-row-${skill}`).getAttribute("aria-label")) ?? "");
+
 const inView = async (page, testId, viewport) => {
   const box = await page.getByTestId(testId).boundingBox();
   return box !== null && box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height;
@@ -82,7 +86,8 @@ try {
   for (const [skill, rank] of [["cleave", "4/5"], ["rush", "2/5"], ["ironwall", "0/5"]]) {
     const shown = await rankOf(warrior, skill);
     await expect(warrior, `the Warrior's ${skill} badge reads ${rank} (got "${shown}")`, shown === rank);
-    await expect(warrior, `${skill}'s "+" is on screen in landscape`, inView(warrior, `plains-skill-learn-${skill}`, WIDE));
+    await expect(warrior, `${skill}'s tile is on screen in landscape`, inView(warrior, `plains-skill-row-${skill}`, WIDE));
+    await expect(warrior, `${skill} says it is ready to learn`, readyToLearn(warrior, skill));
   }
   await warrior.getByTestId("plains-skill-row-ironwall").click();
   const detail = (await warrior.getByTestId("plains-skill-detail").textContent()) ?? "";
@@ -99,7 +104,8 @@ try {
   if (target !== null) {
     const before = Number(/^(\d+)\//.exec((await rankOf(rogue, target)) ?? "")?.[1] ?? NaN);
     const points = await pointsOf(rogue);
-    await rogue.getByTestId(`plains-skill-learn-${target}`).click();
+    await rogue.getByTestId(`plains-skill-row-${target}`).click();
+    await rogue.getByTestId("plains-skill-spend").click();
     await rogue.getByTestId("plains-skill-confirm").waitFor();
     await expect(rogue, `the rank stays ${before} until the spend is confirmed`, (await rankOf(rogue, target)) === `${before}/5`);
     await rogue.screenshot({ path: `${OUT}/plains-skills-hud-confirm.png` });
@@ -114,10 +120,10 @@ try {
   const mage = await openSkills(SKILLS_MAXED, PORTRAIT);
   for (const skill of ["twinclaw", "blink"]) {
     await expect(mage, `${skill} reads 5/5`, (await rankOf(mage, skill)) === "5/5");
-    await expect(mage, `a maxed ${skill} has no "+"`, (await mage.getByTestId(`plains-skill-learn-${skill}`).count()) === 0);
+    await expect(mage, `a maxed ${skill} isn't ready to learn`, !(await readyToLearn(mage, skill)));
   }
   await expect(mage, "the Mage has no points left", (await pointsOf(mage)) === 0);
-  await expect(mage, "Group Heal has no \"+\" with no points left", (await mage.getByTestId("plains-skill-learn-groupheal").count()) === 0);
+  await expect(mage, "Group Heal isn't ready to learn with no points left", !(await readyToLearn(mage, "groupheal")));
   await mage.getByTestId("plains-skill-row-groupheal").click();
   await expect(mage, "Group Heal's raise button is off with no points left", (await mage.getByTestId("plains-skill-spend").getAttribute("aria-disabled")) === "true");
   await mage.screenshot({ path: `${OUT}/plains-skills-hud-maxed.png` });
@@ -125,7 +131,7 @@ try {
   const small = await openSkills(SKILLS_BEGINNER, SMALL);
   for (const skill of ["heavy", "dash", "pierce"]) {
     await expect(small, `${skill}'s tile fits a 667x375 phone`, inView(small, `plains-skill-row-${skill}`, SMALL));
-    await expect(small, `${skill}'s "+" fits a 667x375 phone`, inView(small, `plains-skill-learn-${skill}`, SMALL));
+    await expect(small, `${skill} says it is ready to learn on a 667x375 phone`, readyToLearn(small, skill));
   }
   await small.screenshot({ path: `${OUT}/plains-skills-hud-small.png` });
 } catch (error) {
