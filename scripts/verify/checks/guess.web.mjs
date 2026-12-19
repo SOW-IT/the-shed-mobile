@@ -161,6 +161,10 @@ await run("library", { viewport: { width: 430, height: 900 } }, async (page) => 
   await page.goto(`${BASE}/games/guess?seconds=12`);
   await id(page, "guess-setup").waitFor();
   await expect(page, "the setup has the new decks", shows(id(page, "guess-deck-sports")));
+  for (const deck of ["bible-stories", "christmas", "jobs", "music", "weather-nature", "australian-things"]) {
+    await expect(page, `the setup has the ${deck} deck`, shows(id(page, `guess-deck-${deck}`)));
+  }
+  await page.screenshot({ path: `${OUT}/guess-setup-decks.png`, fullPage: true });
   await id(page, "guess-library").click();
   await expect(page, "See the words opens the library", shows(id(page, "guess-library-screen")));
   // Shared decks show signed out too; the check's backend has none yet.
@@ -178,6 +182,8 @@ await run("library", { viewport: { width: 430, height: 900 } }, async (page) => 
   await expect(page, "a search lists matches from each deck", shows(page.getByRole("button", { name: "Dog. Animals" })));
   await expect(page, "a search finds a word inside a longer one", shows(page.getByRole("button", { name: "Hot dog. Food" })));
   await page.screenshot({ path: `${OUT}/guess-library-search.png` });
+  await page.getByPlaceholder("Find a word in any deck").fill("thongs");
+  await expect(page, "a search finds a word in a newer deck", shows(page.getByRole("button", { name: "Thongs. Australian things" })));
   await page.getByRole("button", { name: "Clear search" }).click();
 
   // A deck of your own: too short to play at 4 words, playable at 5.

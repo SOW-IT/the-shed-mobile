@@ -27,11 +27,14 @@ import {
   wordCountLabel,
 } from "./guessLibrary";
 
-// Agreed with Daniel, 19 Dec 2026 (the guess-words grill).
+// Agreed with Daniel, 19 Dec 2026 (the guess-words grill; the six decks of
+// guess-decks-more, "all of them").
 const SIZES = {
   "bible-people": 52,
   "bible-places": 45,
+  "bible-stories": 60,
   "church-life": 46,
+  christmas: 60,
   animals: 70,
   food: 48,
   "act-it-out": 70,
@@ -39,6 +42,10 @@ const SIZES = {
   "famous-places": 45,
   "everyday-objects": 52,
   "everyday-life": 60,
+  jobs: 60,
+  music: 60,
+  "weather-nature": 60,
+  "australian-things": 60,
   "easy-words": 60,
 };
 
@@ -94,6 +101,16 @@ describe("the built-in decks", () => {
     expect(words("easy-words")).toEqual(expect.arrayContaining(["Aeroplane", "Boat"]));
     expect(words("act-it-out")).toEqual(expect.arrayContaining(["Sneezing", "Coughing", "Sleeping"]));
   });
+
+  it("have the proposed words in the six newer decks", () => {
+    const words = (id: string) => GUESS_DECKS.find((deck) => deck.id === id)?.words ?? [];
+    expect(words("jobs")).toEqual(expect.arrayContaining(["Plumber", "Pilot", "Vet", "Astronaut", "Magician"]));
+    expect(words("bible-stories")).toEqual(expect.arrayContaining(["Creation", "The burning bush", "Walking on water", "The prodigal son"]));
+    expect(words("christmas")).toEqual(expect.arrayContaining(["Wise men", "Tinsel", "Bon-bon", "Boxing Day", "Christmas tree"]));
+    expect(words("music")).toEqual(expect.arrayContaining(["Piano", "Didgeridoo", "Ukulele", "Karaoke"]));
+    expect(words("weather-nature")).toEqual(expect.arrayContaining(["Thunderstorm", "Tornado", "Bushfire", "Waterfall"]));
+    expect(words("australian-things")).toEqual(expect.arrayContaining(["Thongs", "Esky", "Ute", "Hills Hoist", "Drop bear"]));
+  });
 });
 
 describe("the word library", () => {
@@ -142,6 +159,7 @@ describe("the word library", () => {
       "Dog (Animals)",
       "Hot dog (Food)",
       "Walking a dog (Act it out)",
+      "Dog groomer (Jobs)",
       "Doggo (Youth night)",
     ]);
     expect(searchWords("a", choices, 3)).toHaveLength(3);

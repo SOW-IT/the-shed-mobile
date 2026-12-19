@@ -76,6 +76,14 @@ onFlowComplete:
     visible:
       id: guess-setup
     timeout: 10000
+# The last built-in deck before Easy words: the newer decks are all on the
+# setup. Start stays in the footer, so the round below needs no scroll back.
+- scrollUntilVisible:
+    element:
+      id: guess-deck-australian-things
+    direction: DOWN
+    visibilityPercentage: 100
+- takeScreenshot: "${OUT}/check-guess-setup-new-decks"
 - tapOn:
     id: guess-start
 - setOrientation: LANDSCAPE_LEFT

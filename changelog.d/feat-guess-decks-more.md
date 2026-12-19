@@ -1,0 +1,2 @@
+### Added
+- **Six new Guess! decks, 60 words each:** **Bible stories** (The burning bush, Walking on water, The prodigal son…), **Christmas** (Wise men, Tinsel, Bon-bon, Boxing Day…), **Jobs** (Plumber, Pilot, Astronaut…), **Music** (Piano, Didgeridoo, Ukulele, Karaoke…), **Weather and nature** (Thunderstorm, Bushfire, Waterfall…) and **Australian things** (Thongs, Esky, Ute, Hills Hoist…). Guess! now has 17 decks and 968 words, still with no word in two decks.
