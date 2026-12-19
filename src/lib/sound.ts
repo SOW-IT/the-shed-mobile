@@ -22,14 +22,18 @@ let gate = openGate<number>();
  * Plays a bundled sound (`require("…/x.wav")`), once each time, at its
  * group's gain times `volume` (others' attacks play quieter). Does nothing
  * while that gain is 0 or without an audio module, unless `always` (the test
- * screen's button, to prove the module works). Never rejects: it says whether
- * the sound played.
+ * screen's button, to prove the module works). `lengthMs` is how long the
+ * sound plays, so the effects limit counts it until it ends. Never rejects:
+ * it says whether the sound played.
  */
-export const playSound = async (source: number, { always = false, group = "effects", volume = 1 }: { always?: boolean; group?: SoundGroup; volume?: number } = {}): Promise<boolean> => {
+export const playSound = async (
+  source: number,
+  { always = false, group = "effects", volume = 1, lengthMs }: { always?: boolean; group?: SoundGroup; volume?: number; lengthMs?: number } = {}
+): Promise<boolean> => {
   const gain = always ? 1 : groupGain(soundSettingsStore.get(), group) * volume;
   if (gain <= 0) return false;
   if (group === "effects" && !always) {
-    const admitted = admitEffect(gate, source, Date.now());
+    const admitted = admitEffect(gate, source, Date.now(), lengthMs);
     gate = admitted.gate;
     if (!admitted.play) return false;
   }

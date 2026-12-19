@@ -10,7 +10,7 @@ import { glass, hud } from "./palette";
 import { TapBox } from "./plains/TapBox";
 import { saverOn, useWorldSetting, type WorldSettingKey, type WorldSettingValue } from "./settings";
 import { playSound, soundAvailable } from "@/lib/sound";
-import { setSoundSettings, useSoundSettings } from "@/lib/soundSettings";
+import { saveSoundSettingsNow, setSoundSettings, useSoundSettings } from "@/lib/soundSettings";
 import { VolumeSlider } from "./VolumeSlider";
 
 export const Toggle = ({ on, label, hint, onChange, testID }: { on: boolean; label: string; hint?: string; onChange: (on: boolean) => void; testID: string }) => (
@@ -95,6 +95,8 @@ const SAMPLE_TIME = "[2:15 PM]";
 
 // Played when the Effects slider is let go, to hear the new level.
 const EFFECT_SAMPLE = require("../../assets/sounds/effects/sample.wav") as number;
+/** How long the sample plays (scripts/sounds/effects.mjs). */
+const EFFECT_SAMPLE_MS = 1200;
 
 export const SettingsPanel = ({
   open,
@@ -144,18 +146,30 @@ export const SettingsPanel = ({
         </Animated.View>
         <SharpScrollView style={styles.scroll} contentContainerStyle={styles.rows}>
           <Row icon={sound.on ? "🔊" : "🔇"} title="Sound" note={soundAvailable() ? undefined : "Needs the latest app from the App Store"} style={itemStyle(overlay, 1)}>
-            <Toggle on={sound.on} label="Sound" hint="Music and effects" onChange={(on) => setSoundSettings({ on })} testID="world-setting-sound" />
+            <Toggle
+              on={sound.on}
+              label="Sound"
+              hint="Music and effects"
+              onChange={(on) => {
+                setSoundSettings({ on });
+                saveSoundSettingsNow();
+              }}
+              testID="world-setting-sound"
+            />
           </Row>
           <StackedRow icon="🎚️" title="Volume" style={itemStyle(overlay, 2)}>
             <View style={styles.sliders}>
-              <VolumeSlider label="Master" value={sound.master} dim={!sound.on} onChange={(master) => setSoundSettings({ master })} testID="world-setting-volume-master" />
-              <VolumeSlider label="Music" value={sound.music} dim={!sound.on} onChange={(music) => setSoundSettings({ music })} testID="world-setting-volume-music" />
+              <VolumeSlider label="Master" value={sound.master} dim={!sound.on} onChange={(master) => setSoundSettings({ master })} onDone={saveSoundSettingsNow} testID="world-setting-volume-master" />
+              <VolumeSlider label="Music" value={sound.music} dim={!sound.on} onChange={(music) => setSoundSettings({ music })} onDone={saveSoundSettingsNow} testID="world-setting-volume-music" />
               <VolumeSlider
                 label="Effects"
                 value={sound.effects}
                 dim={!sound.on}
                 onChange={(effects) => setSoundSettings({ effects })}
-                onDone={() => void playSound(EFFECT_SAMPLE)}
+                onDone={() => {
+                  saveSoundSettingsNow();
+                  void playSound(EFFECT_SAMPLE, { lengthMs: EFFECT_SAMPLE_MS });
+                }}
                 testID="world-setting-volume-effects"
               />
             </View>

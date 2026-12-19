@@ -26,7 +26,10 @@ export const play = (mix, bus, inst, notes, bpm, { gain = 1, pan = 0, vel = 0.8,
   }
 };
 
-/** A drum pattern ("X" loud, "x" soft, "." rest; one character per 16th) repeated over `bars`. */
+/**
+ * A drum pattern ("X" loud, "x" soft, "." rest; one character per 16th) repeated over `bars`.
+ * Each hit has its own `vel` (1 or 0.6), which `play` takes over its `vel` option: scale a part with `gain`.
+ */
 export const drums = (pattern, bars, { steps = 16, beatsPerBar = 4 } = {}) => {
   const out = [];
   for (let b = 0; b < bars; b++)

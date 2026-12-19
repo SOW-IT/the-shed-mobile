@@ -15,7 +15,7 @@ import { soundSettingsStore } from "./soundSettings";
 
 const TICK_MS = 50;
 
-type Voice = { voice: LoopVoice | null; stopped: boolean; paused: boolean };
+type Voice = { voice: LoopVoice | null; stopped: boolean; paused: boolean; retry?: ReturnType<typeof setTimeout> };
 
 let layers: Layer<number>[] = [];
 const voices = new Map<number, Voice>();
@@ -47,9 +47,13 @@ const apply = () => {
           starting.voice = voice;
           apply();
         } else {
-          // Forgotten, so the next apply starts it again.
-          voices.delete(layer.track);
-          setTimeout(apply, RETRY_MS);
+          // It stays in `voices` with no voice, so nothing starts it again until the back-off is over.
+          const track = layer.track;
+          starting.retry = setTimeout(() => {
+            if (voices.get(track) !== starting) return;
+            voices.delete(track);
+            apply();
+          }, RETRY_MS);
         }
       });
       continue;
@@ -59,6 +63,8 @@ const apply = () => {
       entry.paused = true;
       entry.voice.pause();
     } else if (gain > 0) {
+      // A paused track on its way out (left the World under a game) stays silent until it stops.
+      if (entry.paused && layer.target === 0) continue;
       if (entry.paused) {
         entry.paused = false;
         entry.voice.resume();
@@ -70,6 +76,7 @@ const apply = () => {
   for (const [track, entry] of voices) {
     if (layers.some((layer) => layer.track === track)) continue;
     entry.stopped = true;
+    if (entry.retry) clearTimeout(entry.retry);
     entry.voice?.stop();
     voices.delete(track);
   }

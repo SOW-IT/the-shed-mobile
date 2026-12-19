@@ -23,9 +23,10 @@ const plains = () => {
   play(mix, "pad", warmPad(), fix(pads(chords).map((n) => ({ ...n, note: midi(n.note) + 12 }))), bpm, { vel: 0.2, r, legato: 1 });
   play(mix, "strings", strings(), fix(pads(chords).filter((n) => n.beat >= 32)), bpm, { vel: 0.16, r, legato: 1 });
   play(mix, "bass", S.pluck({ decay: 0.993, bright: 0.12, body: 160, r: 0.15 }), fix(roots(bass, [[0, 1.5], [2.5, 1, 7]])), bpm, { vel: 0.8, r, swing: 0.05 });
-  play(mix, "kick", softKick, drums("X.........x.....", bars), bpm, { vel: 0.45, r });
-  play(mix, "brush", brush, drums("....x.......x...", bars), bpm, { vel: 0.22, r, humanize: 0.01 });
-  play(mix, "shaker", shaker, drums("..x...x...x...x.", bars), bpm, { vel: 0.1, r, pan: 0.45, humanize: 0.012, swing: 0.05 });
+  // Each hit carries its own level (drums()), the levels of the draft Daniel chose; to make a part quieter, give it a `gain`.
+  play(mix, "kick", softKick, drums("X.........x.....", bars), bpm, { r });
+  play(mix, "brush", brush, drums("....x.......x...", bars), bpm, { r, humanize: 0.01 });
+  play(mix, "shaker", shaker, drums("..x...x...x...x.", bars), bpm, { r, pan: 0.45, humanize: 0.012, swing: 0.05 });
   const b = mix.buses;
   const send = S.sum(mix.n, [b.ep], [b.flute], [b.glock], [b.harp], [b.pad], [b.strings], [b.brush, 0.4]);
   const rv = S.reverb(send, { room: 0.88, damp: 0.45, wet: 0.42 });

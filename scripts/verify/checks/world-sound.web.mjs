@@ -160,7 +160,21 @@ try {
   const effects = await percentOf("effects");
 
   // The settings are kept: after a reload the sliders show the same.
-  await page.waitForFunction(() => (localStorage.getItem("soundSettings") ?? "").includes('"music":0.'), null, { timeout: 5_000 }).catch(() => failures.push("the settings weren't saved"));
+  const want = { music: dragged, effects: Number.parseInt(effects ?? "", 10) };
+  await page
+    .waitForFunction(
+      (target) => {
+        try {
+          const saved = JSON.parse(localStorage.getItem("soundSettings") ?? "null");
+          return Math.round(saved.music * 100) === target.music && Math.round(saved.effects * 100) === target.effects;
+        } catch {
+          return false;
+        }
+      },
+      want,
+      { timeout: 5_000 }
+    )
+    .catch(() => failures.push(`the settings weren't saved as Music ${want.music}% and Effects ${want.effects}%`));
   await page.reload();
   await page.getByTestId("world-title").waitFor();
   await openSettings();
