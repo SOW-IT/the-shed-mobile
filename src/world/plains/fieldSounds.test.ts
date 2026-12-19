@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { FieldEvent, MonsterKind } from "../../../shared/plains";
 import type { Job } from "../../../shared/plainsJobs";
-import { cuesOf, HEAR_X, hurtOf, OTHERS_VOLUME, SKILL_SOUND, swingOf } from "./fieldSounds";
+import { admitEffect, openGate } from "../../lib/soundMix";
+import { cuesOf, FIELD_EFFECTS, HEAR_X, hurtOf, loosedCuesOf, OTHERS_VOLUME, SKILL_SOUND, swingOf } from "./fieldSounds";
 
 const EFFECTS_DIR = join(__dirname, "../../../assets/sounds/effects");
 
@@ -13,7 +14,7 @@ const where: Record<string, { x: number; z: number; job?: Job }> = {
   far: { x: 10 + HEAR_X + 5, z: 10, job: "mage" },
 };
 const kinds: Record<number, MonsterKind> = { 1: "green-snail", 2: "pig", 3: "giant-snail" };
-const seen = { at: (f: string) => where[f] ?? null, jobOf: (f: string) => where[f]?.job, kindOf: (m: number) => kinds[m] };
+const seen = { at: (f: string) => where[f] ?? null, jobOf: (f: string) => where[f]?.job, kindOf: (m: number) => kinds[m], hitByMe: () => false, travels: () => true, swung: () => false };
 const cues = (...events: FieldEvent[]) => cuesOf(events, "me", seen);
 const hit = (by: string, monster: number, x: number, extra: Partial<Extract<FieldEvent, { kind: "hit" }>> = {}): FieldEvent => ({ kind: "hit", monster, by, damage: 10, x, z: 10, at: 0, ...extra });
 
@@ -48,12 +49,40 @@ describe("what the field plays", () => {
     expect(cues(cast("me"), { kind: "miss", fighter: "me" })).toEqual([]);
   });
 
-  it("plays a monster beaten loud when you shared in it, quiet when someone near beat it", () => {
-    expect(cues({ kind: "kill", monster: 1, monsterKind: "green-snail", x: 11, z: 10, exp: { me: 5 } })).toEqual([{ sound: "defeated", volume: 1 }]);
-    expect(cues({ kind: "kill", monster: 1, monsterKind: "green-snail", x: 13, z: 10, exp: { near: 5 } })).toEqual([{ sound: "defeated", volume: OTHERS_VOLUME }]);
+  it("plays a monster beaten loud when your hit was in it, this batch or before", () => {
+    const kill = (x: number): FieldEvent => ({ kind: "kill", monster: 1, monsterKind: "green-snail", x, z: 10, exp: { me: 5 } });
+    expect(cues(hit("me", 1, 11), kill(11)).find((c) => c.sound === "defeated")).toEqual({ sound: "defeated", volume: 1 });
+    expect(cuesOf([kill(11)], "me", { ...seen, hitByMe: (m) => m === 1 })).toEqual([{ sound: "defeated", volume: 1 }]);
   });
 
-  it("plays what happens to you only for you", () => {
+  it("plays a party mate's kill as theirs: quiet near you, and nothing across the map, though you share its EXP", () => {
+    expect(cues({ kind: "kill", monster: 2, monsterKind: "pig", x: 13, z: 10, exp: { me: 5, near: 5 } })).toEqual([{ sound: "defeated", volume: OTHERS_VOLUME }]);
+    expect(cues({ kind: "kill", monster: 2, monsterKind: "pig", x: 10 + HEAR_X + 5, z: 10, exp: { me: 5, far: 5 } })).toEqual([]);
+  });
+
+  it("plays your hit loud when a mate's hit comes first in the same batch", () => {
+    expect(cues(hit("near", 2, 13, { skill: "tripleshot" }), hit("me", 1, 11))).toEqual([
+      { sound: "hit", volume: 1 },
+      { sound: "hurt-mid", volume: OTHERS_VOLUME },
+      { sound: "hurt-small", volume: 1 },
+    ]);
+  });
+
+  it("keeps your level up and the kill in a full batch: the limit leaves out the hits first", () => {
+    // A Fireball you cast a moment ago kills a snail, a pig and a bull, and you level.
+    const batch = cues(hit("me", 1, 11), hit("me", 2, 11), hit("me", 3, 11), { kind: "kill", monster: 1, monsterKind: "green-snail", x: 11, z: 10, exp: { me: 5 } }, { kind: "spoil", item: "green-snail-shell", to: "me", x: 11, z: 10 }, { kind: "level", fighter: "me", level: 7 });
+    const moments = new Set(["level-up"]);
+    let gate = openGate<string>();
+    ({ gate } = admitEffect(gate, "skill-fire", 0, 900, true));
+    const played = batch.filter((cue) => {
+      const admitted = admitEffect(gate, cue.sound, 10, 500, moments.has(cue.sound));
+      gate = admitted.gate;
+      return admitted.play;
+    });
+    expect(played.map((c) => c.sound)).toEqual(["hit", "hurt-small", "hurt-mid", "hurt-big", "defeated", "level-up"]);
+  });
+
+  it("plays what happens to you only for you, and another player's level up as theirs", () => {
     const mine: FieldEvent[] = [
       { kind: "hurt", fighter: "me", damage: 5 },
       { kind: "died", fighter: "me", lost: 10 },
@@ -63,6 +92,7 @@ describe("what the field plays", () => {
       { kind: "portal", fighter: "me", to: "plains2" },
     ];
     expect(cues(...mine).map((c) => c.sound)).toEqual(["you-hurt", "you-down", "level-up", "pickup", "potion", "arrive"]);
+    expect(cuesOf(mine, "me", { ...seen, travels: () => false }).map((c) => c.sound)).not.toContain("arrive");
     const theirs = mine.map((e) => ({ ...e, ...("fighter" in e ? { fighter: "near" } : { to: "near" }) }) as FieldEvent);
     expect(cues(...theirs)).toEqual([{ sound: "level-up", volume: OTHERS_VOLUME }]);
   });
@@ -77,6 +107,20 @@ describe("what the field plays", () => {
   });
 });
 
+describe("another player's shots", () => {
+  it("sound their bow or staff as the shot is loosed, not again when it lands", () => {
+    const shot = hit("near", 2, 13);
+    const { cues: loosed, swung } = loosedCuesOf([shot, hit("me", 1, 11)], "me", seen);
+    expect(loosed).toEqual([{ sound: "swing-bow", volume: OTHERS_VOLUME }]);
+    expect(swung).toEqual([shot]);
+    expect(cuesOf([shot], "me", { ...seen, swung: (e) => e === shot }).map((c) => c.sound)).toEqual(["hit", "hurt-mid"]);
+  });
+
+  it("leaves a sword's swing to its hit", () => {
+    expect(loosedCuesOf([hit("near", 2, 13)], "me", { ...seen, jobOf: () => "warrior" }).swung).toEqual([]);
+  });
+});
+
 describe("the effects", () => {
   it("swings by class, with a sword for anyone yet to choose one", () => {
     expect([swingOf("warrior"), swingOf("mage"), swingOf("archer"), swingOf("rogue"), swingOf(undefined)]).toEqual(["swing-sword", "swing-staff", "swing-bow", "swing-dagger", "swing-sword"]);
@@ -86,14 +130,13 @@ describe("the effects", () => {
     for (const kind of ["giant-snail", "giant-monkey", "giant-bull", "golem-king", "great-yeti", "sand-wyrm", "crystal-spider", "runaway-engine"] as const) expect(hurtOf(kind), kind).toBe("hurt-big");
   });
 
-  it("has a rendered file and a length for every effect a skill or event can play, and no file without one", () => {
+  it("has a rendered file and a length for every effect, and no file without one", () => {
     const lengths = JSON.parse(readFileSync(join(EFFECTS_DIR, "lengths.json"), "utf8")) as Record<string, number>;
-    const named = new Set([...Object.values(SKILL_SOUND), "hit", "crit", "hurt-small", "hurt-mid", "hurt-big", "defeated", "boss-roar", "you-hurt", "you-down", "level-up", "pickup", "potion", "arrive", "swing-sword", "swing-staff", "swing-bow", "swing-dagger"]);
-    for (const name of named) {
+    const files = readdirSync(EFFECTS_DIR).filter((f) => f.endsWith(".wav")).map((f) => f.replace(/\.wav$/, ""));
+    expect(new Set(files)).toEqual(new Set(Object.keys(lengths)));
+    for (const name of [...Object.values(SKILL_SOUND), ...FIELD_EFFECTS]) {
       expect(existsSync(join(EFFECTS_DIR, `${name}.wav`)), name).toBe(true);
       expect(lengths[name], name).toBeGreaterThan(0);
     }
-    const files = readdirSync(EFFECTS_DIR).filter((f) => f.endsWith(".wav")).map((f) => f.replace(/\.wav$/, ""));
-    expect(new Set(files)).toEqual(new Set(Object.keys(lengths)));
   });
 });

@@ -1,4 +1,4 @@
-import { playSound } from "@/lib/sound";
+import { playSound, preloadSounds, releaseSounds } from "@/lib/sound";
 import LENGTHS from "../../assets/sounds/effects/lengths.json";
 
 // Made in code by scripts/render-sounds.mjs (scripts/sounds/effects.mjs; assets/sounds/README.md).
@@ -32,7 +32,6 @@ const EFFECTS = {
   "quest-accept": require("../../assets/sounds/effects/quest-accept.wav") as number,
   "quest-done": require("../../assets/sounds/effects/quest-done.wav") as number,
   pickup: require("../../assets/sounds/effects/pickup.wav") as number,
-  coins: require("../../assets/sounds/effects/coins.wav") as number,
   potion: require("../../assets/sounds/effects/potion.wav") as number,
   "gate-tick": require("../../assets/sounds/effects/gate-tick.wav") as number,
   arrive: require("../../assets/sounds/effects/arrive.wav") as number,
@@ -43,11 +42,21 @@ const EFFECTS = {
 
 export type EffectName = keyof typeof EFFECTS;
 
+/** Your moments, which always play over the limit of effects at once: the limit leaves out hits and other players' sounds first. Another player's level up is no moment of yours. */
+const MOMENTS: ReadonlySet<EffectName> = new Set(["level-up", "you-down", "boss-roar", "quest-accept", "quest-done", "arrive", "buy", "sell"]);
+
 /**
  * Plays an effect at the Effects level times `volume` (other players' sounds
- * play at OTHERS_VOLUME). Fire and forget: one that can't play, or is over
- * the limit of effects at once, is left out.
+ * play at OTHERS_VOLUME). `mine`: your own swing or cast, which always plays,
+ * as the moments do. Fire and forget: one that can't play, or is over the
+ * limit of effects at once, is left out.
  */
-export const playEffect = (name: EffectName, volume = 1) => {
-  void playSound(EFFECTS[name], { volume, lengthMs: LENGTHS[name] });
+export const playEffect = (name: EffectName, volume = 1, mine = false) => {
+  void playSound(EFFECTS[name], { volume, lengthMs: LENGTHS[name], priority: mine || (MOMENTS.has(name) && volume >= 1) });
 };
+
+/** Gets these effects ready, so the first of each plays on time: the field's combat sounds, as it opens. */
+export const preloadEffects = (names: readonly EffectName[]) => preloadSounds(names.map((name) => EFFECTS[name]));
+
+/** Lets go of every effect kept ready, on leaving the World; each is made again when it next plays. */
+export const releaseEffects = releaseSounds;

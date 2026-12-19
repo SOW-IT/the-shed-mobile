@@ -73,9 +73,9 @@ import { aimsCircle } from "../../../shared/plainsGroundAim";
 import { aimingStick, easeAim, fineStick, groundAim, holdAim, lockHolds, nextAim, NO_AIM, NO_EASED_AIM, NO_KEY_AIM, restartKeyAim, steerKeyAim, walkKeyAim, type AimState, type EasedAim, type HeldAim, type KeyAim } from "./groundAim";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick, type UltimateShown } from "../../../shared/plainsRoom";
 import { PARTY_REFUSALS, type PartyAskKind } from "../../../shared/plainsParty";
-import { playEffect } from "../effects";
+import { playEffect, preloadEffects } from "../effects";
 import { effectsOf, flightMs, keptFor, trailOf } from "./fieldEffects";
-import { cuesOf, SKILL_SOUND, swingOf } from "./fieldSounds";
+import { cuesOf, FIELD_EFFECTS, loosedCuesOf, SKILL_SOUND, swingOf } from "./fieldSounds";
 import { timeShots, type ShotTime, type Volleys } from "./shotTiming";
 import { afterStall, firstCopy, linkStalled, newKnownState, retryWait, roomStalled, STALL_MS, wholeState, withProfiles } from "./roomWire";
 
@@ -309,6 +309,12 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let localSwing: LocalSwing = { at: null, lastEnd: 0 };
     /** The swing whose sound has played: each plays once, as it starts here. */
     let swingHeard: number | null = null;
+    /** Monsters a hit of yours has shown on: their kill plays loud, as yours (`cuesOf`). */
+    const myHits = new Set<number>();
+    /** Other players' shots whose bow or staff sounded as they were loosed (`loosedCuesOf`). */
+    const swungShots = new WeakSet<FieldEvent>();
+    // The sounds a fight plays most, ready before the first swing.
+    preloadEffects(FIELD_EFFECTS);
     let learned: Learned = [];
     let jobLearned: LearnedJobSkills = [];
     let readyAt: Partial<Record<CastSkill, number>> = {};
@@ -430,7 +436,25 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         }),
       ];
       midKnock.clear();
-      if (!stale) for (const cue of cuesOf(events, me, { at: where, jobOf: (fighter) => where(fighter)?.job, kindOf: (monster) => lastShown.get(monster)?.kind })) playEffect(cue.sound, cue.volume);
+      if (!stale) {
+        const seen = {
+          at: where,
+          jobOf: (fighter: string) => where(fighter)?.job,
+          kindOf: (monster: number) => lastShown.get(monster)?.kind,
+          hitByMe: (monster: number) => myHits.has(monster),
+          // As below: only a portal event with you on its gate in the same message takes you anywhere.
+          travels: (event: Extract<FieldEvent, { kind: "portal" }>) => {
+            const at = where(event.fighter);
+            return at !== null && portalAt(map, at) !== null;
+          },
+          swung: (event: FieldEvent) => swungShots.has(event),
+        };
+        for (const cue of cuesOf(events, me, seen)) playEffect(cue.sound, cue.volume);
+      }
+      for (const event of events) {
+        if (event.kind === "hit" && event.by === me) myHits.add(event.monster);
+        if (event.kind === "kill") myHits.delete(event.monster);
+      }
       if (events.some((event) => event.kind === "hurt" && event.fighter === me)) hurtAt.current = local;
       for (const event of events) {
         if (event.kind === "died" && event.fighter === me) setDefeated({ lost: event.lost });
@@ -459,6 +483,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const landsIn = (hit: Extract<FieldEvent, { kind: "hit" }>) => (lunging(hit) ? lungeLeft : (shotTimes.get(hit)?.wait ?? 0) + flightMs(hit, jobOf(hit.by)));
       const { shown, landing } = splitLandings(events, me, landsIn);
       for (const { wait, events: held } of landing) {
+        if (!stale) {
+          const { cues, swung } = loosedCuesOf(held, me, { at: where, jobOf });
+          for (const event of swung) swungShots.add(event);
+          for (const cue of cues) playEffect(cue.sound, cue.volume);
+        }
         hold(held, local + wait, shown);
         effects = [...effects, ...effectsOf(held.filter((event) => event.kind === "hit"), me, where, id, effectAt, undefined, (event) => shotTimes.get(event)).filter((e) => e.kind === "shot")];
       }
@@ -537,7 +566,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       localSwing = nextLocalSwing(localSwing, sentAttack.current && !castingNow, seenMe.dead, now, press, swingDuration);
       if (localSwing.at !== null && localSwing.at !== swingHeard) {
         swingHeard = localSwing.at;
-        playEffect(swingOf(myJob));
+        playEffect(swingOf(myJob), 1, true);
       }
       const swingAt = shownSwingAt(localSwing, seenMe.swingAt, now, swingDuration);
       if (!own) own = startOwn(newest, local);
@@ -670,7 +699,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
           const stab = isLungeStab(skill) ? jobMotion(skill, level, { ...me, lockedOn }, heading, now, shownMonsters) : null;
           localCast = { skill, at: now, heading, level, landed: firstHitMs(skill) === null, ...(stab ? { moveMs: stab.moveMs } : {}) };
-          playEffect(SKILL_SOUND[skill]);
+          playEffect(SKILL_SOUND[skill], 1, true);
           safeUntil = safeAfterRelease(skill, held, now, safeUntil);
           if (skill === "galearrow") {
             const length = galeLength(me, heading, map);
@@ -705,7 +734,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         localSwing = { at: null, lastEnd: now };
         readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
         localCast = { skill, at: now, heading: castHeading, level, landed: firstHitMs(skill) === null, ...(motion && isRushSkill(skill) ? { moveMs: motion.moveMs } : {}) };
-        playEffect(SKILL_SOUND[skill]);
+        playEffect(SKILL_SOUND[skill], 1, true);
         safeUntil = safeAfterRush(skill, motion?.moveMs ?? 0, now, safeAfterCast(skill, level, now, safeUntil));
         if (isUltimateId(skill)) localUlt = { skill, at: now, until: now + ultimateLastsMs(skill) };
         const push = skill === "dash" ? dashPush(heading) : (motion?.push ?? null);
@@ -951,6 +980,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         attackFacing = null;
         claimLevelAfter = 0;
         lastShown = new Map();
+        myHits.clear();
         lungeUntil = 0;
         freshAt = null;
         catchingFrom = null;

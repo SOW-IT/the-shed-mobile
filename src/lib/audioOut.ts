@@ -25,6 +25,10 @@ type AudioOut = {
   startLoop: (source: number, gain: number, from?: number) => Promise<LoopVoice | null>;
   /** Plays `source` once at `gain`, saying whether it did. */
   playOnce: (source: number, gain: number) => Promise<boolean>;
+  /** Gets `source` ready to play once, so its first play isn't late. */
+  preload: (source: number) => void;
+  /** Lets go of every sound `playOnce` kept ready: they're made again when next played. */
+  releaseOnce: () => void;
   /** The app went to the background (false) or came back (true). */
   setActive: (active: boolean) => void;
 };
@@ -98,15 +102,31 @@ const nativeOut = (): AudioOut => {
         if (!player) {
           player = module.createAudioPlayer(source);
           effects.set(source, player);
+        } else if (player.currentTime > 0) {
+          // A new player starts at its beginning; one played before goes back there (and stops what it was playing).
+          await player.seekTo(0);
         }
         player.volume = gain;
-        await player.seekTo(0);
         player.play();
         return true;
       } catch {
         // A sound that can't play is left out; the app goes on without it.
         return false;
       }
+    },
+    preload: (source) => {
+      void load().then((module) => {
+        if (!module || effects.has(source)) return;
+        try {
+          effects.set(source, module.createAudioPlayer(source));
+        } catch {
+          // Made when it's first played instead.
+        }
+      });
+    },
+    releaseOnce: () => {
+      for (const player of effects.values()) player.remove();
+      effects.clear();
     },
     setActive: (now) => {
       active = now;
@@ -212,6 +232,12 @@ const webOut = (): AudioOut => {
       if (!data || ctx().state !== "running") return false;
       play(data, gain, false);
       return true;
+    },
+    preload: (source) => {
+      if (available) void effect(source);
+    },
+    releaseOnce: () => {
+      effects.clear();
     },
     setActive: (now) => {
       active = now;

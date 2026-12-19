@@ -115,7 +115,7 @@ import { inLobbyAt, playingAtTable, useSatIn } from "./mahjong/sat";
 import { mahjongTags, mahjongTap, tableToWatch, takeoverSeats } from "./mahjong/tap";
 import { useMahjong } from "./mahjong/useMahjong";
 import { placeInSentence } from "./view";
-import { playEffect } from "./effects";
+import { playEffect, releaseEffects } from "./effects";
 
 const PLAINS_CHAT_LINES = 3;
 
@@ -637,6 +637,8 @@ export const WorldScreen = ({
     up: active,
     covered: away || mahjongCovers || liveCafeGame !== null || watching !== null,
   });
+  // Leaving the World lets go of the effects kept ready: each is made again when it next plays.
+  useEffect(() => () => releaseEffects(), []);
   // The table itself is up, opaque over the whole World (a watched table may still be loading, with the World showing).
   const tableDrawn = shownPreview !== null || playingAtTable(mahjong.mine, sat);
   // At the mahjong table the phone may turn on its side (the table lays itself out for it), and then the chat bar waits behind the table's chat button.

@@ -254,11 +254,6 @@ const pickup = fx(144, 0.55, 0.25, 0.45, (m, r) => {
   m.add("x", 0, harp({ r: 0.4 })(hz("G5"), 0.15, 0.4, r));
   m.add("x", 0.06, harp({ r: 0.4 })(hz("D6"), 0.2, 0.4, r));
 });
-/** Coins: two small metallic tings. */
-const coins = fx(145, 0.6, 0.25, 0.45, (m) => {
-  m.add("x", 0, coin(hz("E6"), 0.15, 0.4), { pan: -0.2 });
-  m.add("x", 0.07, coin(hz("B6"), 0.2, 0.35), { pan: 0.2 });
-});
 /** A potion drunk: a soft gulp and a rising sparkle. */
 const potion = fx(146, 1.3, 0.3, 0.5, (m) => {
   m.add("x", 0, glide({ from: 260, to: 420, len: 0.12, decay: 0.05 }));
@@ -314,6 +309,6 @@ export const EFFECTS = {
   "skill-strike": skillStrike, "skill-spin": skillSpin, "skill-rush": skillRush, "skill-blink": skillBlink, "skill-fire": skillFire, "skill-arcane": skillArcane,
   "skill-heal": skillHeal, "skill-volley": skillVolley, "skill-rain": skillRain, "skill-shout": skillShout, "skill-hawk": skillHawk, ultimate,
   hit, crit, "hurt-small": hurtSmall, "hurt-mid": hurtMid, "hurt-big": hurtBig, defeated, "boss-roar": bossRoar, "you-hurt": youHurt, "you-down": youDown,
-  "level-up": levelUp, "quest-accept": questAccept, "quest-done": questDone, pickup, coins, potion, "gate-tick": gateTick, arrive,
+  "level-up": levelUp, "quest-accept": questAccept, "quest-done": questDone, pickup, potion, "gate-tick": gateTick, arrive,
   "ui-tap": uiTap, buy, sell,
 };
