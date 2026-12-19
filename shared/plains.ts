@@ -1,6 +1,10 @@
 import { compareVersions, isAppVersion } from "./appLinks";
 import { BARE, classWeaponAt, defenceOf, GEAR_DROP_CHANCE, gearDropAt, gearDropsAt, gearSeen, hitGrowth, hitTaken, isGearId, swordDamage, type Equipped, type GearId } from "./plainsGear";
 import {
+  isOneStar,
+  isStarLine,
+  isOrbSkill,
+  orbOf,
   basicKnockbackOf,
   basicShareOf,
   castLevelOf,
@@ -514,7 +518,8 @@ export const monsterExp = (level: number) =>
  * 1.11 once every skill a class has is at rank 5; each layer-3 and fourth-skill PR raises it for its class. PR 3 adds the
  * Mage's layer 3 (about 14% for the Mage at Lv. 75, so a quarter of that on the average): 1.15 from Lv. 47. PR 4 adds the
  * Archer's (about 11.5% for the Archer at Lv. 75): 1.19 from Lv. 52. PR 5 adds the Rogue's (about 15% for the Rogue at
- * Lv. 75): 1.23 from Lv. 52. PR 6 adds the Warrior's (about 14% for the Warrior at Lv. 75): 1.26 from Lv. 51.
+ * Lv. 75): 1.23 from Lv. 52. PR 6 adds the Warrior's (about 14% for the Warrior at Lv. 75): 1.26 from Lv. 51. PR 7
+ * adds the Mage's fourth skill, Arcane Orb, from Lv. 20 (about 10.5% for the Mage at Lv. 75): 1.3 from Lv. 66.
  * It never goes over the plan's curve for all ten PRs ("no PR leaves monsters ahead of the skills"): from Lv. 12 to 17
  * the top rank's 10% would, so there it is that curve, rounded down (1.05 at Lv. 16, the lobster's 1,141).
  * Nor does it ever fall from one level to the next: where the model dips (Lv. 21 to 23) it holds the level below's.
@@ -522,9 +527,10 @@ export const monsterExp = (level: number) =>
  */
 const TREE_POWER_FROM = 10;
 const TREE_POWER: readonly number[] = [
-  1, 1, 1.01, 1.02, 1.03, 1.04, 1.05, 1.07, 1.1, 1.11, 1.11, 1.11, 1.11, 1.11, 1.11,
-  1.12, 1.12, 1.12, 1.13, 1.15, 1.16, 1.16, 1.17, 1.18, 1.19, 1.19, 1.2, 1.2, 1.21, 1.21,
-  1.22, 1.22, 1.22, 1.22, 1.22, 1.23, 1.23, 1.24, 1.24, 1.25, 1.25, 1.26, 1.26,
+  1, 1, 1.01, 1.02, 1.03, 1.04, 1.05, 1.07, 1.1, 1.11, 1.12, 1.12, 1.12, 1.12, 1.12,
+  1.12, 1.12, 1.13, 1.14, 1.15, 1.16, 1.17, 1.18, 1.19, 1.2, 1.2, 1.21, 1.22, 1.23, 1.23,
+  1.24, 1.24, 1.25, 1.25, 1.25, 1.26, 1.26, 1.27, 1.27, 1.27, 1.28, 1.28, 1.29, 1.29, 1.29,
+  1.29, 1.29, 1.29, 1.29, 1.29, 1.29, 1.29, 1.29, 1.29, 1.29, 1.29, 1.3,
 ];
 export const treePower = (level: number) => (level < TREE_POWER_FROM ? 1 : TREE_POWER[Math.min(TREE_POWER.length - 1, Math.floor(level) - TREE_POWER_FROM)]);
 /**
@@ -2605,6 +2611,8 @@ export type Fighter = {
   rally?: { until: number; more: number; by: string; /** False for a phone from before round 9: it gets the damage, not the pace, which it couldn't predict. */ walk?: false } | null;
   /** Their phone is from before Rallying Cry (round 9): a lift doesn't hurry them, as the phone wouldn't walk them faster. */
   paceBefore9?: true;
+  /** Arcane Orb's orb, rolling (`orbRoll`). */
+  orb?: OrbRolling | null;
   /** Guardian Light's shield: the HP it still soaks up, until it runs out or its time is up. */
   shield?: { until: number; left: number } | null;
   volley: Volley | null;
@@ -2663,6 +2671,12 @@ export const CAST_PHASES: readonly CastPhase[] = ["cast", "charge", "release", "
 export type Cast = { skill: CastSkill; at: number; heading: number; level: number; landed: boolean; target?: number | null; hitsAt?: number[]; size?: number; share?: number; moveMs?: number; /** Where Nova Step landed, or Dagger Volley was thrown from: its burst or fan is there, wherever the caster has been moved since. */ spot?: Spot };
 type CastAsk = { skill: CastSkill; phase: CastPhase; aim: Spot | null; steered?: boolean; heldMs?: number; spot?: Spot; at: number };
 /** Pulses on a spot: Arrow Rain's volleys, or (`skill: "warp"`) a wormhole, whose pulses drag `pull` units toward its middle. */
+/**
+ * Arcane Orb's orb (or Orb Explosion's, Chain Reaction's): it rolls from (`x`, `z`) along `heading`, `rolled` units so
+ * far of `length`. Each monster it has touched, when, and how many of its hits have landed on it.
+ */
+export type OrbRolling = Spot & { skill: "arcaneorb" | "orbexplosion" | "chainreaction"; level: number; heading: number; at: number; length: number; rolled: number; touched: { id: number; at: number; landed: number }[] };
+
 export type Volley = Spot & { at: number; every: number; ticks: number; landed: number; radius: number; share: number; skill?: JobSkillId; pull?: number; /** Singularity: its last pulse is a collapse of this share, and drags nothing. */ collapse?: number; /** Storm Wall: its volleys land on a wall across the aim, `dx`/`dz` the way from the Archer to the spot, not on a circle. */ wall?: { dx: number; dz: number; length: number; depth: number }; /** Starfall: where each great arrow lands, one a tick, in place of the spot. */ marks?: Spot[] };
 /** A healing circle that stays: heals everyone on it each `every` ms, `ticks` times. Hallowed Ground's also burns every monster on it for `burn` of a weapon hit. */
 export type Haven = Spot & { at: number; every: number; ticks: number; landed: number; radius: number; amount: number; others: number; burn?: number };
@@ -4784,23 +4798,31 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     events.push(castEvent(f, cast, from, { spot, size: volley.radius, lasts: volley.lastsMs }));
     return true;
   }
-  if (skill === "fallingstar") {
-    // One volley of one arrow: it lands on the mark, on whatever stands there by then.
-    const star = fallingStar(level);
+  if (isOneStar(skill)) {
+    // One volley of one arrow (a Meteor Orb's burning star): it lands on the mark, on whatever stands there by then.
+    const star = fallingStar(level, skill);
     const spot = aimed ?? rainSpot(from, heading, locked, jobReach(skill, level), field.map, ask.steered);
     f.volley = { ...spot, at: at + star.landsMs, every: star.landsMs, ticks: 1, landed: 0, radius: star.radius, share: star.share, skill };
     events.push(castEvent(f, cast, from, { spot, size: star.radius, lasts: star.landsMs }));
     return true;
   }
-  if (skill === "starfall") {
-    // Three great arrows on three marks along the aim (`starfallMarks`), each a volley of one: phones work the marks out
-    // from the spot and the cast's heading, as the room does.
-    const fall = starfall(level);
+  if (isStarLine(skill)) {
+    // Three great arrows (a Meteor Shower's three stars) on three marks along the aim (`starfallMarks`), each a volley of
+    // one: phones work the marks out from the spot and the cast's heading, as the room does.
+    const fall = starfall(level, skill);
     const spot = aimed ?? rainSpot(from, heading, locked, jobReach(skill, level), field.map, ask.steered);
     const along = headingFromTo(from, spot, heading);
     const marks = starfallMarks(spot, along, fall.stars, fall.step);
     f.volley = { ...spot, at: at + fall.landsMs, every: fall.gapMs, ticks: fall.stars, landed: 0, radius: fall.radius, share: fall.share, skill, marks };
     events.push(castEvent(f, cast, from, { spot, size: fall.radius, lasts: fall.lastsMs, heading: along }));
+    return true;
+  }
+  if (isOrbSkill(skill)) {
+    // The orb rolls out ahead and hits what it passes (`orbRoll`), whatever the Mage does meanwhile.
+    const orb = orbOf(level, skill);
+    const length = reachInMap(from, Math.sin(heading), Math.cos(heading), orb.length, field.map);
+    f.orb = { skill, level, x: from.x, z: from.z, heading, at, length, rolled: 0, touched: [] };
+    events.push(castEvent(f, cast, from, { to: shotEnd(from, heading, length), size: orb.radius, lasts: Math.round((length / orb.speed) * 1000) }));
     return true;
   }
   if (skill === "stormwall") {
@@ -5387,6 +5409,69 @@ export const pullFor = (to: Spot, from: Spot, distance: number): Push | null => 
   return { x: (to.x - from.x) / gap, z: (to.z - from.z) / gap, speed: distance / (KNOCK_MS / 1000), left: Math.min(distance, gap), wait: HIT_STOP_MS };
 };
 
+/**
+ * Arcane Orb's orb, each tick: rolls on, and each monster it comes within its radius of for the first time is touched,
+ * then takes its hits `gapMs` apart from then. Orb Explosion's (and Chain Reaction's) touch bursts as well, hurting every
+ * monster round the one touched; a monster a Chain Reaction burst kills bursts again, once.
+ */
+const orbRoll = (field: Field, f: Fighter, events: FieldEvent[]) => {
+  const roll = f.orb;
+  if (!roll) return;
+  const orb = orbOf(roll.level, roll.skill);
+  const way = facing(roll.heading);
+  const was = roll.rolled;
+  roll.rolled = Math.min(roll.length, ((field.now - roll.at) / 1000) * orb.speed);
+  const struck: Monster[] = [];
+  for (const m of field.monsters) {
+    if (!hittable(field, f, m) || roll.touched.some((touch) => touch.id === m.id)) continue;
+    const near = nearestOn(m, { x: roll.x + way.x * was, z: roll.z + way.z * was }, { x: roll.x + way.x * roll.rolled, z: roll.z + way.z * roll.rolled }, true);
+    if (Math.hypot(m.x - near.x, m.z - near.z) > orb.radius) continue;
+    roll.touched.push({ id: m.id, at: field.now, landed: 0 });
+    if (orb.burst > 0) orbBurst(field, f, roll, m, orb.burst, orb.burstRadius, events, struck);
+  }
+  for (const touch of roll.touched) {
+    while (touch.landed < orb.hits && field.now >= touch.at + touch.landed * orb.gapMs) {
+      const n = touch.landed;
+      touch.landed += 1;
+      const m = field.monsters.find((monster) => monster.id === touch.id);
+      if (!m || !hittable(field, f, m)) continue;
+      const { damage, crit } = weaponHit(f, m, `${roll.skill}:${n}`, orb.share, field.now);
+      struck.push(m);
+      strike(field, f, m, damage, knockFor({ x: m.x - way.x, z: m.z - way.z }, m, roll.heading, castKnockback(roll.skill), HIT_STOP_MS), events, roll.skill, crit, undefined, field.now);
+      // Pushed the way the orb rolls, not away from the Mage: the phone is told where from.
+      const landed = events.findLast((event) => event.kind === "hit" && event.monster === m.id);
+      if (landed?.kind === "hit") landed.pushedFrom = { x: m.x - way.x, z: m.z - way.z };
+    }
+  }
+  if (roll.rolled >= roll.length && roll.touched.every((touch) => touch.landed >= orb.hits)) f.orb = null;
+  if (struck.length > 0) followHits(field, f, struck);
+};
+
+/** A burst round `centre`: `share` to every monster within `radius` of it, it too. Chain Reaction: one it kills bursts again. */
+const orbBurst = (field: Field, f: Fighter, roll: OrbRolling, centre: Monster, share: number, radius: number, events: FieldEvent[], struck: Monster[], chained: Set<number> = new Set()) => {
+  const at = { x: centre.x, z: centre.z };
+  const caught = ringTargets(field.now, at, field.monsters.filter((m) => hittable(field, f, m)), radius);
+  const killed: Monster[] = [];
+  for (const m of caught) {
+    if (!field.monsters.includes(m) || m.hp <= 0) continue;
+    const { damage, crit } = weaponHit(f, m, `${roll.skill}:burst:${centre.id}`, share, field.now);
+    struck.push(m);
+    strike(field, f, m, damage, knockFor(at, m, roll.heading, castKnockback(roll.skill), HIT_STOP_MS), events, roll.skill, crit, undefined, field.now);
+    const landed = events.findLast((event) => event.kind === "hit" && event.monster === m.id);
+    if (landed?.kind === "hit") {
+      landed.pushedFrom = at;
+      if (m === centre) landed.burst = radius;
+    }
+    if (m.hp <= 0 && !chained.has(m.id)) killed.push(m);
+  }
+  const chain = orbOf(roll.level, roll.skill).chain;
+  if (chain <= 0) return;
+  for (const m of killed) {
+    chained.add(m.id);
+    orbBurst(field, f, roll, m, chain, radius, events, struck, chained);
+  }
+};
+
 const rain = (field: Field, f: Fighter, events: FieldEvent[]) => {
   const volley = f.volley;
   if (!volley) return;
@@ -5541,6 +5626,7 @@ const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
   }
   trampleThrough(field, f, events);
   rain(field, f, events);
+  orbRoll(field, f, events);
   shelter(field, f, events);
   burnOn(field, f, events);
   if (f.cast && field.now >= f.cast.at + castLasts(f.cast.skill)) {
@@ -5819,6 +5905,7 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
   f.pressedAt = null;
   f.drinking = null;
   f.cast = null;
+  f.orb = null;
   letGo(f, field.now);
   f.safe = null;
   f.wall = null;

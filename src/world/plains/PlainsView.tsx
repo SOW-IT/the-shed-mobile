@@ -1903,10 +1903,10 @@ const LiveRain = ({ frames, flat }: { frames: Frames<FieldView>; flat: PlainsCam
     <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
       {isHavenSkill(view.me.charged) ? (
         <SanctuaryAim cam={flat} at={rainAim} radius={jobRadius(view.me.charged, Math.max(1, jobSkillLevel(view.skills.jobLearned, view.me.charged)))} now={view.now} />
-      ) : view.me.charged === "fallingstar" ? (
-        <StarAim cam={flat} at={rainAim} radius={jobRadius("fallingstar", Math.max(1, jobSkillLevel(view.skills.jobLearned, "fallingstar")))} now={view.now} />
-      ) : view.me.charged === "starfall" ? (
-        <StarfallAim cam={flat} from={view.me} at={rainAim} radius={jobRadius("starfall", Math.max(1, jobSkillLevel(view.skills.jobLearned, "starfall")))} now={view.now} />
+      ) : view.me.charged === "fallingstar" || view.me.charged === "meteororb" ? (
+        <StarAim cam={flat} at={rainAim} radius={jobRadius(view.me.charged, Math.max(1, jobSkillLevel(view.skills.jobLearned, view.me.charged)))} now={view.now} />
+      ) : view.me.charged === "starfall" || view.me.charged === "meteorshower" ? (
+        <StarfallAim cam={flat} from={view.me} at={rainAim} radius={jobRadius(view.me.charged, Math.max(1, jobSkillLevel(view.skills.jobLearned, view.me.charged)))} now={view.now} />
       ) : view.me.charged === "stormwall" ? (
         <StormWallAim cam={flat} from={view.me} at={rainAim} length={stormWall(Math.max(1, jobSkillLevel(view.skills.jobLearned, "stormwall"))).length} now={view.now} />
       ) : (

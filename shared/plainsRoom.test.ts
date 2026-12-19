@@ -3289,6 +3289,50 @@ describe("upgrades in the room (docs/adr/0026)", () => {
     });
   });
 
+  describe("the tenth round: the Mage's fourth skill", () => {
+    // Twin Claw, Blink, Group Heal at the top; Arcane Orb from Lv. 20, Orb Explosion under it.
+    const MAGE: Joined = { name: "Mage A", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "mage", classRanks: [{ id: "twinclaw", level: 5 }, { id: "blink", level: 5 }, { id: "groupheal", level: 5 }, { id: "arcaneorb", level: 5 }, { id: "orbexplosion", level: 1 }], jobSince: 900_000 };
+    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
+    };
+    const ORB = /arcaneorb|meteororb|orbexplosion|meteorshower|chainreaction/;
+
+    test("the welcome lists Arcane Orb and Orb Explosion only to a phone that knows the tenth round", async () => {
+      for (const [extra, knows] of [
+        [{ upgrades: true, upgradeSet: 10 }, true],
+        [{ upgrades: true, upgradeSet: 9 }, false],
+        [{}, false],
+      ] as const) {
+        const { room, to } = setup({ joined: () => MAGE });
+        await says(room, "a", extra);
+        const welcome = to("a").find((m) => m.t === "welcome");
+        expect(ORB.test(JSON.stringify(welcome)), JSON.stringify(extra)).toBe(knows);
+        expect(JSON.stringify(welcome), JSON.stringify(extra)).toContain("groupheal");
+      }
+    });
+
+    test("an orb is told only to a phone that knows the tenth round; to the others its hits are plain hits", async () => {
+      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? MAGE : WATCHER) });
+      await says(made.room, "a", { upgrades: true, upgradeSet: 10 });
+      await says(made.room, "ten", { upgrades: true, upgradeSet: 10 });
+      await says(made.room, "nine", { upgrades: true, upgradeSet: 9 });
+      await says(made.room, "none", {});
+      const field = made.field();
+      for (const id of ["a", "ten", "nine", "none"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, heading: 0, hp: 9999 });
+      field.monsters = [{ ...slime(900, 0), z: 2 }];
+      field.respawns = Array.from({ length: 30 }, () => Infinity);
+      await made.room.message("a", JSON.stringify({ t: "skill", skill: "arcaneorb", phase: "cast" }));
+      made.step(40);
+      const hitsTo = (conn: string) => statesOf(made.to(conn)).flatMap((state) => state.events).filter((e) => e.kind === "hit" && e.monster === 900);
+      for (const conn of ["ten", "nine", "none"]) expect(hitsTo(conn).length, conn).toBeGreaterThan(0);
+      expect(ORB.test(JSON.stringify(made.to("ten")))).toBe(true);
+      for (const conn of ["nine", "none"]) expect(ORB.test(JSON.stringify(made.to(conn))), conn).toBe(false);
+      // No `from`, or an older phone draws each as a claw flying from the Mage.
+      for (const conn of ["nine", "none"]) expect(hitsTo(conn).every((e) => !("from" in e)), conn).toBe(true);
+    });
+  });
+
   describe("the seventh round: the Archer's layer 3", () => {
     // Double Shot, Piercing Arrow and Ballista Bolt; Arrow Rain, Arrow Storm and Storm Wall, and Falling Star's way too.
     const ARCHER = (third: "stormwall" | "starfall"): Joined => ({ name: "Archer A", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "archer", classRanks: [{ id: "doubleshot", level: 5 }, { id: "arrowrain", level: 5 }, { id: "piercingarrow", level: 5 }, { id: third === "stormwall" ? "arrowstorm" : "fallingstar", level: 5 }, { id: "ballistabolt", level: 1 }, { id: third, level: 1 }], jobSince: 900_000 });

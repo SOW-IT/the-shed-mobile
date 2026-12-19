@@ -1032,6 +1032,12 @@ export const plains = {
   starMark: "rgba(255, 205, 96, 0.95)",
   starGlow: "#FFD76E",
   starCore: "#FFF8DC",
+  /** The Mage's Meteor Orb and Meteor Shower: a Falling Star's fall, burning. */
+  meteorGlow: "#FF9548",
+  /** Arcane Orb's orb, and the bursts of Orb Explosion and Chain Reaction. */
+  orbCore: "#F3E6FF",
+  orbGlow: "rgba(176, 120, 255, 0.55)",
+  orbTrail: "rgba(176, 120, 255, 0.25)",
   pinFill: "rgba(255, 236, 170, 0.14)",
   pinEdge: "#F2D58A",
   smokeFill: "rgba(178, 184, 196, 0.62)",

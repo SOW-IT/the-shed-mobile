@@ -37,6 +37,10 @@ import {
   wormhole,
   type Job,
   type JobSkillId,
+  isOneStar,
+  isOrbSkill,
+  isStarLine,
+  orbOf,
 } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import type { Look } from "../../../shared/world";
@@ -405,6 +409,31 @@ const mageScript = (id: JobSkillId): Script | null => {
   const home = spot(HOME_X);
   if (id === "twinclaw" || id === "tripleclaw" || id === "clawbarrage") return volleyScript(id, "claw");
   if (id === "blink" || id === "warp" || id === "novastep" || id === "singularity" || id === "shockstep") return blinkScript(id);
+  // Meteor Orb and Meteor Shower fall as the Archer's Falling Star and Starfall do.
+  if (id === "meteororb" || id === "meteorshower") return archerScript(id);
+  if (isOrbSkill(id)) {
+    // The orb rolls through two snails, three hits on each as it reaches it; Orb Explosion's (and Chain Reaction's)
+    // touch bursts on each, a ring that also catches the other.
+    const orb = orbOf(1, id);
+    const snails = [spot(0.2), spot(1.3, -0.2)];
+    const reach = (at: Spot) => LEAD_MS + Math.round(((at.x - home.x) / scaled(orb.speed)) * 1000);
+    const hits = snails.flatMap((at, on) => [
+      ...Array.from({ length: orb.hits }, (_, n) => ({ at: reach(at) + n * orb.gapMs, knock: knockOf(id), on })),
+      ...(orb.burst > 0 ? [{ at: reach(at), knock: knockOf(id), on: 1 - on }] : []),
+    ]);
+    const rollMs = Math.round((scaled(orb.length) / scaled(orb.speed)) * 1000);
+    return {
+      home,
+      snail: snails[0],
+      others: snails.slice(1),
+      endMs: Math.max(LEAD_MS + rollMs + ZONE_MS, ...hits.map((hit) => hit.at)) + SETTLE_MS,
+      still: reach(snails[0]) + 60,
+      hits: hits.sort((a, b) => a.at - b.at),
+      effects: [zone(1, id, home, orb.radius, rollMs, LEAD_MS), ...(orb.burst > 0 ? snails.map((at, n): Effect => ({ id: 2 + n, kind: "stomp", ...at, radius: orb.burstRadius, at: reach(at) })) : [])],
+      pose: castFrom(id, LEAD_MS),
+      moved: stays,
+    };
+  }
   if (id === "fireball" || id === "pyroblast") {
     const snail = spot(1.3);
     const near = spot(2.1, -0.3);
@@ -488,10 +517,11 @@ const archerScript = (id: JobSkillId): Script | null => {
       moved: stays,
     };
   }
-  if (id === "starfall") {
+  if (isStarLine(id)) {
     // Aimed at the snail: it stands on the middle mark, so all three land on it; the first and last push it from theirs.
+    // (Meteor Shower's three, the Mage's, too.)
     const release = LEAD_MS + (row.minHoldMs ?? 0);
-    const fall = starfall(1);
+    const fall = starfall(1, id);
     const mark = spot(0.9);
     const marks = starfallMarks(mark, FACING, fall.stars, fall.step);
     const lands = marks.map((_, n) => release + fall.landsMs + n * fall.gapMs);
@@ -527,9 +557,9 @@ const archerScript = (id: JobSkillId): Script | null => {
       moved: stays,
     };
   }
-  if (id === "fallingstar") {
+  if (isOneStar(id)) {
     const release = LEAD_MS + (row.minHoldMs ?? 0);
-    const star = fallingStar(1);
+    const star = fallingStar(1, id);
     const mark = spot(1.5);
     const near = spot(2.2, -0.3);
     const lands = release + star.landsMs;

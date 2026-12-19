@@ -68,7 +68,7 @@ describe("the Warrior's layer 3 in the tree", () => {
       expect(jobSkillRow(id).set, id).toBe(9);
       expect(jobSkillRow(id).job, id).toBe("warrior");
     }
-    expect(UPGRADE_SET).toBe(9);
+    expect(UPGRADE_SET).toBeGreaterThanOrEqual(9);
   });
 
   test("each damage line's rank 1 beats its upgrade's rank 5", () => {
