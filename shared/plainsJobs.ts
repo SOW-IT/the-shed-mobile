@@ -266,9 +266,9 @@ export const JOB_SKILL_TABLE = {
   // Raptor and Scout Hawk, and a layer 3 under each. Its pecks don't push or stun (but Sky Hunter's dives).
   hawkcompanion: { job: "archer", name: "Hawk Companion", blurb: "Call your hawk. For 10 seconds it pecks the monster you hit last once a second, following you from target to target.", set: 11, opensAt: 20, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.2375, 0.0125], hawkMs: 10000, gapMs: 1000, knockback: 0, stunMs: 0 },
   raptor: { job: "archer", name: "Raptor", blurb: "A bigger hawk that stays longer and pecks harder, always at the monster you hit last.", from: "hawkcompanion", set: 11, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.3925, 0.0025], hawkMs: 12000, gapMs: 1000, knockback: 0, stunMs: 0 },
-  scouthawk: { job: "archer", name: "Scout Hawk", blurb: "Your hawk pecks the monster you hit last, and marks it: while marked it takes more damage from everyone.", from: "hawkcompanion", set: 11, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.295, 0.005], hawkMs: 12000, gapMs: 1000, knockback: 0, stunMs: 0, spot: 0.1, markMs: 1500 },
+  scouthawk: { job: "archer", name: "Scout Hawk", blurb: "Your hawk pecks the monster you hit last, and marks it: while marked it takes more damage from everyone.", from: "hawkcompanion", set: 11, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.215, 0.005], hawkMs: 12000, gapMs: 1000, knockback: 0, stunMs: 0, spot: 0.1, markMs: 1500 },
   skyhunter: { job: "archer", name: "Sky Hunter", blurb: "Raptor's hawk, and every fourth peck is a dive: a heavy hit that stuns its monster for a moment. A steady boss isn't stunned.", from: "raptor", set: 11, charge: false, cooldownMs: [16923, 0], lastsMs: 300, damage: [0.4, 0.005], hawkMs: 12000, gapMs: 1000, knockback: 0, stunMs: 0, dive: [0.7, 0.005], diveEvery: 4, diveStunMs: 500 },
-  eagleeye: { job: "archer", name: "Eagle Eye", blurb: "Scout Hawk's hawk, staying longer, and every monster you hit is marked for 4 seconds, the last three at once: they take more damage from everyone.", from: "scouthawk", set: 11, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.295, 0.005], hawkMs: 14000, gapMs: 1000, knockback: 0, stunMs: 0, spot: 0.1, markMs: 4000, marks: 3 },
+  eagleeye: { job: "archer", name: "Eagle Eye", blurb: "Scout Hawk's hawk, staying longer, and every monster you hit is marked for 4 seconds, the last three at once: they take more damage from everyone.", from: "scouthawk", set: 11, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.195, 0.005], hawkMs: 14000, gapMs: 1000, knockback: 0, stunMs: 0, spot: 0.1, markMs: 4000, marks: 3 },
   // The Mage's fourth skill (PR 7, docs/plains/plans/skills-layer3.md, section 4): Arcane Orb from Lv. 20, then Meteor
   // Orb and Orb Explosion, and a layer 3 under each.
   arcaneorb: { job: "mage", name: "Arcane Orb", blurb: "A slow orb of arcane light rolls out ahead of you. Each monster it passes is hit three times.", set: 10, opensAt: 20, charge: false, cooldownMs: [8460, 0], lastsMs: 300, damage: [0.375, 0.025], radius: [0.9, 0], distance: [5, 0], speed: 4, pulses: 3, gapMs: 200, knockback: 0.1, stunMs: RANGED_STUN_MS },
@@ -792,11 +792,16 @@ export const skillLineDps = (job: Job, id: JobSkillId, rank: number, read: RankR
   // Juggernaut's sure critical swing on the monster it stunned: a basic swing doing the whole multiplier, where the rest
   // average it (counted, as Twin Shadows' primed stabs are: Fable on #1020).
   const swing = row.sureSwingMs === undefined ? 0 : JOB_BASICS[job].share * (spec.critMultiplier - crits);
-  // Sky Hunter's dives in place of every fourth peck, and Scout Hawk's and Eagle Eye's mark on the one monster: the
-  // Archer's basic arrows do its share more for the hawk's stay (counted as Nailing Shot's are; not the pecks or skills).
+  // Sky Hunter's dives in place of every fourth peck.
   const hawk = isHawkSkill(id) ? hawkOf(rank, id) : null;
   const dives = hawk && hawk.diveEvery > 0 ? Math.floor(hawk.pecks / hawk.diveEvery) * (hawk.dive - hawk.share) * crits : 0;
-  const marked = hawk ? hawk.spot * basicDpsOf(job) * (hawk.ms / 1000) : 0;
+  // Scout Hawk's and Eagle Eye's mark: every hit on the monster does its share more, the Archer's whole damage on it and
+  // the pecks too, for as long as the mark holds there (Fable on #1026: counted on the basic arrows alone, it came to
+  // 0.36 where the room gives 0.62). Eagle Eye's holds the whole stay on a monster the Archer keeps shooting; Scout
+  // Hawk's from the first peck, a second in. Both end with the hawk. Other players' hits on it aren't counted.
+  const markedMs = hawk && hawk.spot > 0 ? hawk.ms - (hawk.marks > 0 ? 0 : hawk.gapMs) : 0;
+  const pecked = hits * crits + dives;
+  const marked = hawk && markedMs > 0 ? hawk.spot * (sustainedDps(job, JOB_SKILL_MAX) * (markedMs / 1000) + pecked) : 0;
   return { dps: (((hits + moreOnOne(id, rank)) * crits + sure + nailed + swing + dives + marked) * 1000) / everyMs, busy: (hold + row.lastsMs) / everyMs };
 };
 

@@ -23,8 +23,9 @@ const bigHawk = (skill: HawkSkill) => skill === "raptor" || skill === "skyhunter
  * A companion hawk circling `height` units over `at`, `left` ms before it goes, at `now` (the art clock): a hawk with a
  * green band, so it reads as someone's, not a monster.
  */
-export const CompanionHawk = ({ cam, at, height, skill, left, now }: { cam: PlainsCamera; at: Spot; height: number; skill: HawkSkill; left: number; now: number }) => {
-  const turn = ((now % CIRCLE_MS) / CIRCLE_MS) * Math.PI * 2;
+/** `half`: a second hawk on the same monster, half a turn round from the first. */
+export const CompanionHawk = ({ cam, at, height, skill, left, now, half = false }: { cam: PlainsCamera; at: Spot; height: number; skill: HawkSkill; left: number; now: number; half?: boolean }) => {
+  const turn = ((now % CIRCLE_MS) / CIRCLE_MS) * Math.PI * 2 + (half ? Math.PI : 0);
   const radius = 0.4;
   const here = cam.project([at.x + Math.cos(turn) * radius, height + Math.sin(turn * 2) * 0.06, at.z + Math.sin(turn) * radius]);
   const size = Math.max(18, (bigHawk(skill) ? 0.85 : 0.65) * cam.k);

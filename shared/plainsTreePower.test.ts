@@ -109,7 +109,9 @@ describe("the tree's power", () => {
     const points = jobPoints(75);
     const withHawk = bestDps("archer", points, JOB_SKILL_MAX, undefined, true, 75);
     expect(Math.round((withHawk / bestDps("archer", points, JOB_SKILL_MAX)) * 1000) / 1000).toBe(1.119);
-    expect(Math.round(withHawk * 100) / 100).toBe(3.28);
+    // The mark counted on the Archer's whole damage for its real hold (Fable on #1026); Scout Hawk's and Eagle Eye's
+    // pecks cut to keep the best build here, beside Sky Hunter's.
+    expect(Math.round(withHawk * 100) / 100).toBe(3.27);
     expect(bestDps("archer", jobPoints(19), JOB_SKILL_MAX, undefined, true, 19)).toBe(bestDps("archer", jobPoints(19), JOB_SKILL_MAX));
     expect(treePower(75)).toBe(1.34);
   });

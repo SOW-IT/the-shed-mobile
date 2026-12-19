@@ -2619,8 +2619,11 @@ export type Fighter = {
   orb?: OrbRolling | null;
   /** Hawk Companion's hawk (or an upgrade's), while it stays (`hawkFly`). Undefined on a fighter saved before it. */
   hawk?: HawkFlying | null;
-  /** The monsters this fighter hit last, newest first, three at most: what their hawk pecks, and Eagle Eye marks. */
-  lastHits?: number[];
+  /**
+   * The monster this fighter last aimed a hit at (`hitLast`): what their hawk pecks. A rain, a wall or a star moves it
+   * only when nothing is there. Forgotten when they die or call a hawk.
+   */
+  lastHit?: { id: number; at: number } | null;
   /** Guardian Light's shield: the HP it still soaks up, until it runs out or its time is up. */
   shield?: { until: number; left: number } | null;
   volley: Volley | null;
@@ -2806,7 +2809,7 @@ export const shellTakes = (m: Pick<Monster, "kind" | "x" | "z" | "heading" | "mo
 export const outOfReach = (m: Pick<Monster, "aloftSince">, at: number) => m.aloftSince !== undefined && m.aloftSince !== null && at >= m.aloftSince;
 
 export type FieldEvent =
-  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** Its shell took SHELL_TAKES of it (the crystal crab, the boulder bug curled up): drawn grey, with a small shield. */ shell?: true; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where that burst is drawn, when not on this hit's monster: a Chain Reaction burst round a monster it killed. */ burstFrom?: Spot; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot; /** A burn's tick (Pyroblast, Hallowed Ground): it neither stuns nor pushes its monster, so the phone plays no knockback for it. */ burn?: true; /** Barbed Volley's barb torn out (`tearBarb`): a red tear. */ torn?: true; /** Stagger Blow broke the move this monster was making, and it can't start another for a while: its wind-up ring shatters. */ staggered?: true; /** Battering Ram carries this monster: the room moves it, so the phone plays no knockback for it. */ carried?: true; /** Assassinate killed: it is ready again at once. */ again?: true; /** The sure crit of a skill that has one (Deadeye's third arrow): the phone draws its arrow gold, and a lucky crit plain. */ sure?: true; /** Sky Hunter's dive: the hawk stoops from high up, and the monster is stunned a moment. */ dive?: true }
+  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** Its shell took SHELL_TAKES of it (the crystal crab, the boulder bug curled up): drawn grey, with a small shield. */ shell?: true; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where that burst is drawn, when not on this hit's monster: a Chain Reaction burst round a monster it killed. */ burstFrom?: Spot; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot; /** A burn's tick (Pyroblast, Hallowed Ground): it neither stuns nor pushes its monster, so the phone plays no knockback for it. */ burn?: true; /** Barbed Volley's barb torn out (`tearBarb`): a red tear. */ torn?: true; /** Stagger Blow broke the move this monster was making, and it can't start another for a while: its wind-up ring shatters. */ staggered?: true; /** Battering Ram carries this monster: the room moves it, so the phone plays no knockback for it. */ carried?: true; /** Assassinate killed: it is ready again at once. */ again?: true; /** The sure crit of a skill that has one (Deadeye's third arrow): the phone draws its arrow gold, and a lucky crit plain. */ sure?: true; /** Sky Hunter's dive: phones draw a burst on the ground under its monster, and stars over it while it is stunned (`dazedUntil`). */ dive?: true }
   | { kind: "cast"; fighter: string; skill: CastSkill; at: number; x: number; z: number; heading: number; to?: Spot; target?: number | null; size?: number; lasts?: number; spot?: Spot }
   | { kind: "fizzle"; fighter: string; skill: CastSkill }
   | { kind: "heal"; fighter: string; by: string; healed: number; /** A healing spot's tick (The Outpost's bonfire), not a skill's. */ rest?: true; /** Lifeward's ward kept them from falling: `healed` counts the 1 HP they were left on. */ saved?: true }
@@ -3602,7 +3605,7 @@ export const setJob = (field: Field, id: string, job: Job | undefined, jobSkills
     f.ult = 0;
     f.ultimate = null;
     // A hawk is an Archer's: it leaves with the class.
-    f.hawk = null;
+    hawkGone(field, f);
   }
   // A charge the new class doesn't grant could never be released: drop it (the phone cancels its own, usePlainsRoom).
   const held = chargedSkill(f);
@@ -3960,18 +3963,33 @@ const rallyPack = (field: Field, leader: Monster, fighter: string) => {
 };
 
 /**
- * `target` is the monster `f` hit last: first of their last three. With Eagle Eye's hawk up it is marked as well, and
- * the oldest of the hawk's marks past three is let go.
+ * Hits that land on whatever is in their circle or line over time, not on a monster the Archer aimed at: a rain, a
+ * storm, a wall, a star, the Gale Arrow (Fable on #1026: each volley moved the hawk off the boss onto the adds).
  */
-const hitLast = (field: Field, f: Fighter, target: Monster) => {
-  f.lastHits = [target.id, ...(f.lastHits ?? []).filter((id) => id !== target.id)].slice(0, 3);
+const VOLLEY_HITS: ReadonlySet<CastSkill> = new Set<CastSkill>(["arrowrain", "arrowstorm", "stormwall", "fallingstar", "starfall", "galearrow"]);
+
+/**
+ * `f` hit `target`. An aimed hit makes it the monster their hawk pecks, the first one a shot hits when it hits several
+ * at once (a Piercing Arrow's line, a Scatter Shot's fan); a volley's only when there is none (not on the lock either:
+ * the room locks a monster that comes near, often an add under the rain). With Eagle Eye's hawk up every hit marks its monster, and past three marks the oldest is let go,
+ * never the one the hawk pecks.
+ */
+const hitLast = (field: Field, f: Fighter, target: Monster, skill: CastSkill | undefined) => {
+  const was = f.lastHit ?? null;
+  const volley = skill !== undefined && VOLLEY_HITS.has(skill);
+  const open = was === null || !field.monsters.some((m) => m.id === was.id && m.hp > 0);
+  const firstThisTick = was === null || was.at < field.now || was.id === target.id;
+  if (volley ? open : firstThisTick || open) f.lastHit = { id: target.id, at: field.now };
   const flying = f.hawk;
   if (!flying || field.now >= flying.until) return;
   const hawk = hawkOf(flying.level, flying.skill);
   if (hawk.marks === 0) return;
-  markSpotted(target, f.id, hawk.spot, field.now + hawk.markMs);
+  markSpotted(target, f.id, hawk.spot, Math.min(field.now + hawk.markMs, flying.until));
   flying.marked = [target.id, ...flying.marked.filter((id) => id !== target.id)];
-  for (const id of flying.marked.splice(hawk.marks)) {
+  while (flying.marked.length > hawk.marks) {
+    const kept = f.lastHit?.id;
+    const at = flying.marked.findLastIndex((id) => id !== kept);
+    const [id] = flying.marked.splice(at, 1);
     const gone = field.monsters.find((m) => m.id === id);
     if (gone?.spotted?.by === f.id) gone.spotted.until = Math.min(gone.spotted.until, field.now);
   }
@@ -3980,6 +3998,13 @@ const hitLast = (field: Field, f: Fighter, target: Monster) => {
 const markSpotted = (m: Monster, by: string, more: number, until: number) => {
   const was = m.spotted;
   m.spotted = was && was.by !== by && was.until > until ? was : { by, until, more: Math.max(more, was && was.until > until ? was.more : 0) };
+};
+
+/** The hawk leaves (its time is up, its Archer died, changed class or called another): its marks go with it. */
+const hawkGone = (field: Field, f: Fighter) => {
+  if (!f.hawk) return;
+  for (const m of field.monsters) if (m.spotted?.by === f.id) m.spotted.until = Math.min(m.spotted.until, field.now);
+  f.hawk = null;
 };
 
 /**
@@ -3991,7 +4016,7 @@ const hawkFly = (field: Field, f: Fighter, events: FieldEvent[]) => {
   const flying = f.hawk;
   if (!flying) return;
   const hawk = hawkOf(flying.level, flying.skill);
-  const last = f.lastHits?.[0];
+  const last = f.lastHit?.id;
   const target = last === undefined ? undefined : field.monsters.find((m) => m.id === last && m.hp > 0 && hittable(field, f, m) && !spawning(field, m) && Math.hypot(m.x - f.x, m.z - f.z) <= hawk.reach);
   flying.on = target?.id ?? null;
   while (flying.next <= Math.min(field.now, flying.until)) {
@@ -4005,10 +4030,14 @@ const hawkFly = (field: Field, f: Fighter, events: FieldEvent[]) => {
     if (landed?.kind === "hit" && dive) landed.dive = true;
     if (dive && target.hp > 0 && !isBossKind(target.kind) && MONSTERS[target.kind].steady !== true && !moving(target) && (target.stompAt === undefined || target.stompAt === null)) {
       target.stunUntil = Math.max(target.stunUntil, field.now + hawk.diveStunMs);
+      // Phones draw the stun's stars from `dazedUntil` (Fable on #1026: nothing showed why it stopped). Not on a
+      // monster a daze does more to: it would bring a digger up, or make the Runaway Engine take twice.
+      const spec = MONSTERS[target.kind];
+      if (spec.digs === undefined && spec.engine !== true) target.dazedUntil = Math.max(target.dazedUntil ?? 0, field.now + hawk.diveStunMs);
     }
-    if (hawk.spot > 0 && hawk.marks === 0) markSpotted(target, f.id, hawk.spot, field.now + hawk.markMs);
+    if (hawk.spot > 0 && hawk.marks === 0) markSpotted(target, f.id, hawk.spot, Math.min(field.now + hawk.markMs, flying.until));
   }
-  if (field.now >= flying.until) f.hawk = null;
+  if (field.now >= flying.until) hawkGone(field, f);
 };
 
 const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind, burn = false, torn = false) => {
@@ -4036,7 +4065,7 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
   if (!burn) target.struck = { by: f.id, at: field.now };
   // The Archer's own hit (not a burn's tick, a torn barb or their hawk's peck): their hawk goes for it next.
   const peck = isHawkSkill(skill);
-  if (!burn && !torn && !peck) hitLast(field, f, target);
+  if (!burn && !torn && !peck) hitLast(field, f, target, skill);
   // A burn's tick only hurts: it doesn't stun its monster or stop a push under way (Fable on #1013: Hallowed Ground's
   // ticks took the sword's 800 ms stun, holding every monster on the circle 80% of its 6 s).
   if (!stomping && !burn) {
@@ -4907,6 +4936,9 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   if (isHawkSkill(skill)) {
     // The hawk comes at once and stays, pecking what the Archer hits (`hawkFly`), whatever they do meanwhile.
     const hawk = hawkOf(level, skill);
+    // A new hawk starts from the Archer's next hit, not one long before the call (Fable on #1026).
+    hawkGone(field, f);
+    f.lastHit = null;
     f.hawk = { skill, level, at, until: at + hawk.ms, next: at + hawk.gapMs, pecks: 0, on: null, marked: [] };
     events.push(castEvent(f, cast, from, { lasts: hawk.ms }));
     return true;
@@ -6016,7 +6048,8 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
   f.drinking = null;
   f.cast = null;
   f.orb = null;
-  f.hawk = null;
+  hawkGone(field, f);
+  f.lastHit = null;
   letGo(f, field.now);
   f.safe = null;
   f.wall = null;

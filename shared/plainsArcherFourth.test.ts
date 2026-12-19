@@ -3,7 +3,7 @@
 // older phones are in plainsRoom.test.ts ("the eleventh round").
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, askCast, GIANT_BULL_KIND, newField, newFighter, setJob, type Field, type FieldEvent, type MonsterKind } from "./plains";
-import { canRaiseJobSkill, hawkOf, HAWK_LEASH, jobCooldownOf, jobPointsToSpend, jobSkillRow, JOB_SKILL_MAX, knownBefore, opensAtOf, skillLineDps, unknownTo, upgradesOf, type JobSkillId, type LearnedJobSkills } from "./plainsJobs";
+import { canRaiseJobSkill, hawkOf, HAWK_LEASH, JOBS, jobCooldownOf, jobPointsToSpend, jobSkillRow, JOB_SKILL_MAX, knownBefore, opensAtOf, skillLineDps, sustainedDps, unknownTo, upgradesOf, type JobSkillId, type LearnedJobSkills } from "./plainsJobs";
 
 const T0 = 1_000_000;
 const THREE: LearnedJobSkills = [{ id: "doubleshot", level: 5 }, { id: "rollshot", level: 5 }, { id: "arrowrain", level: 5 }];
@@ -74,6 +74,17 @@ describe("the Archer's fourth skill in the tree", () => {
   test("each layer beats the one above it at rank 1, the upgrades Hawk Companion at rank 5, the layer 3s their upgrade at rank 5", () => {
     const dps = (id: JobSkillId, rank: number) => skillLineDps("archer", id, rank).dps;
     for (const [low, high] of [["hawkcompanion", "raptor"], ["hawkcompanion", "scouthawk"], ["raptor", "skyhunter"], ["scouthawk", "eagleeye"]] as const) expect(dps(high, 1), `${high} over ${low}`).toBeGreaterThan(dps(low, 5));
+  });
+
+  test("the model counts a mark on all the Archer's damage on its monster for as long as it holds there (Fable on #1026)", () => {
+    const crits = 1 + JOBS.archer.critChance * (JOBS.archer.critMultiplier - 1);
+    const all = sustainedDps("archer", JOB_SKILL_MAX);
+    for (const [id, heldMs] of [["eagleeye", 14_000], ["scouthawk", 11_000]] as const) {
+      const hawk = hawkOf(5, id);
+      const pecks = hawk.pecks * hawk.share * crits;
+      const expected = ((pecks + hawk.spot * (all * (heldMs / 1000) + pecks)) * 1000) / jobCooldownOf(id, 5);
+      expect(skillLineDps("archer", id, 5).dps, id).toBeCloseTo(expected, 6);
+    }
   });
 });
 
@@ -147,6 +158,53 @@ describe("the hawk", () => {
     expect(changed.fighters.me.hawk).toBeNull();
     expect(hits(run(changed, 3000), "hawkcompanion")).toHaveLength(0);
   });
+
+  test("stays on the boss its Archer shoots while their rain falls on the adds (Fable on #1026)", () => {
+    const field = archer(withHawk("hawkcompanion"));
+    // The boss straight ahead, three adds off to the side under the rain, all within the leash.
+    const [boss, ...adds] = monsters(field, [{ x: -2.5, z: 3, kind: GIANT_BULL_KIND }, { x: 3, z: 3 }, { x: 3, z: 3 }, { x: 3, z: 3 }]);
+    // Held where they stand, under the rain, not walking off at the Archer.
+    for (const m of adds) m.stunUntil = Infinity;
+    callAndShoot(field, "hawkcompanion", boss.id, 1500);
+    field.fighters.me.lockedOn = null;
+    askCast(field, "me", "arrowrain", "charge", null);
+    // A full hold: the widest, longest rain.
+    run(field, 1500);
+    askCast(field, "me", "arrowrain", "release", null, false, 1500, { x: 3, z: 3 });
+    run(field, 50);
+    // The adds gathered where it lands, before it does.
+    const rain = field.fighters.me.volley;
+    expect(rain).not.toBeNull();
+    adds.forEach((m, n) => Object.assign(m, { x: (rain?.x ?? 3) + (n - 1) * 0.3, z: rain?.z ?? 3 }));
+    const events = run(field, 6000);
+    expect(hits(events, "arrowrain").filter((e) => adds.some((m) => m.id === e.monster)).length, "the rain fell on the adds").toBeGreaterThanOrEqual(3);
+    const pecks = hits(events, "hawkcompanion");
+    expect(pecks.length).toBeGreaterThanOrEqual(5);
+    expect(pecks.map((e) => e.monster)).toEqual(pecks.map(() => boss.id));
+  });
+
+  test("a new hawk starts from its Archer's next hit, not one before the call; a death forgets it too", () => {
+    const field = archer(withHawk("hawkcompanion"));
+    const [slime] = monsters(field, [{ x: 0, z: 3 }]);
+    shoot(field, slime.id);
+    run(field, 1000);
+    field.fighters.me.lockedOn = null;
+    askCast(field, "me", "hawkcompanion", "cast", null);
+    expect(hits(run(field, 3000), "hawkcompanion")).toHaveLength(0);
+    expect(field.fighters.me.hawk?.on).toBeNull();
+
+    // A basic arrow (Double Shot is cooling down).
+    field.fighters.me.lockedOn = slime.id;
+    field.fighters.me.input.attack = true;
+    run(field, 2000);
+    field.fighters.me.input.attack = false;
+    expect(field.fighters.me.lastHit?.id).toBe(slime.id);
+    // A snake's poison takes the last of their HP.
+    Object.assign(field.fighters.me, { hp: 1, poison: { monster: slime.id, kind: "scorpion", left: 4, next: field.now } });
+    run(field, 100);
+    expect(field.fighters.me.dead).toBe(true);
+    expect(field.fighters.me.lastHit ?? null).toBeNull();
+  });
 });
 
 describe("the hawk's upgrades", () => {
@@ -160,11 +218,19 @@ describe("the hawk's upgrades", () => {
     const dive = pecks[3];
     expect(dive.damage).toBeGreaterThan(pecks[2].damage * 1.4);
     expect(slime.stunUntil).toBeGreaterThanOrEqual(pecks[11].at + 500);
+    // Phones draw the stun from `dazedUntil` (a boss's stays unset, below): just after a dive, it is set to the stun's end.
+    const again = archer(withHawk("skyhunter"));
+    const [next] = monsters(again, [{ x: 0, z: 3 }]);
+    let dove = callAndShoot(again, "skyhunter", 100, 50);
+    for (let n = 0; n < 200 && !hits(dove, "skyhunter").some((e) => e.dive === true); n++) dove = run(again, 50);
+    expect(next.dazedUntil).toBe(next.stunUntil);
+    expect(next.dazedUntil).toBeGreaterThan(again.now);
 
     const boss = archer(withHawk("skyhunter"));
     const [bull] = monsters(boss, [{ x: 0, z: 3, kind: GIANT_BULL_KIND }]);
     callAndShoot(boss, "skyhunter", 100, 12_500);
     expect(bull.stunUntil).toBeLessThan(boss.now - 200);
+    expect(bull.dazedUntil).toBeUndefined();
   });
 
   test("Scout Hawk marks what it pecks: everyone's hits on it do 10% more while it holds", () => {
@@ -203,5 +269,34 @@ describe("the hawk's upgrades", () => {
     const last = ms[3].spotted?.until ?? field.now;
     run(field, last - field.now + 50);
     expect(ms[3].spotted?.until).toBeLessThanOrEqual(field.now);
+  });
+
+  test("Eagle Eye: a rain's hits mark too, but never let go the monster the hawk pecks; the marks leave with the hawk", () => {
+    const field = archer(withHawk("eagleeye"));
+    const [boss, ...adds] = monsters(field, [{ x: -2.5, z: 3, kind: GIANT_BULL_KIND }, { x: 3, z: 3 }, { x: 3, z: 3 }, { x: 3, z: 3 }]);
+    // Held where they stand, under the rain, not walking off at the Archer.
+    for (const m of adds) m.stunUntil = Infinity;
+    callAndShoot(field, "eagleeye", boss.id, 1500);
+    field.fighters.me.lockedOn = null;
+    askCast(field, "me", "arrowrain", "charge", null);
+    // A full hold: the widest, longest rain.
+    run(field, 1500);
+    askCast(field, "me", "arrowrain", "release", null, false, 1500, { x: 3, z: 3 });
+    run(field, 50);
+    // The adds gathered where it lands, before it does.
+    const rain = field.fighters.me.volley;
+    expect(rain).not.toBeNull();
+    adds.forEach((m, n) => Object.assign(m, { x: (rain?.x ?? 3) + (n - 1) * 0.3, z: rain?.z ?? 3 }));
+    // The first volley, while the boss's mark from its arrows still holds.
+    const rained = run(field, 700);
+    expect(new Set(hits(rained, "arrowrain").map((e) => e.monster)).size, "the rain hit all three adds").toBe(3);
+    expect(boss.spotted?.until, "the boss keeps its mark").toBeGreaterThan(field.now);
+    expect(adds.filter((m) => m.spotted !== undefined && m.spotted.until > field.now).length).toBe(2);
+    // The hawk's time up (brought on here): every mark it laid ends with it, though each had 4 s to run.
+    const flying = field.fighters.me.hawk;
+    if (flying) flying.until = field.now + 200;
+    run(field, 300);
+    expect(field.fighters.me.hawk ?? null).toBeNull();
+    expect([boss, ...adds].every((m) => m.spotted === undefined || m.spotted.until <= field.now)).toBe(true);
   });
 });

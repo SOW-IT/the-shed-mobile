@@ -3397,8 +3397,9 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       field.monsters = [{ ...slime(900, 0), z: 2, hp: 500_000 }];
       field.respawns = Array.from({ length: 30 }, () => Infinity);
       await made.room.message("a", JSON.stringify({ t: "skill", skill: "hawkcompanion", phase: "cast" }));
-      // As though the Archer had just shot it.
-      field.fighters.a.lastHits = [900];
+      made.step(1);
+      // As though the Archer had just shot it (the call forgets hits before it).
+      field.fighters.a.lastHit = { id: 900, at: field.now };
       made.step(60);
       const hitsTo = (conn: string) => statesOf(made.to(conn)).flatMap((state) => state.events).filter((e) => e.kind === "hit" && e.monster === 900);
       for (const conn of ["eleven", "ten", "none"]) expect(hitsTo(conn).length, conn).toBeGreaterThan(0);

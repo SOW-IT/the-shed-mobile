@@ -13,6 +13,8 @@ const ZONES: readonly CastSkill[] = ["arcaneorb", "orbexplosion", "chainreaction
 const TIMED_ZONES: readonly CastSkill[] = ["arcaneorb", "orbexplosion", "chainreaction", "meteororb", "meteorshower", "arrowrain", "arrowstorm", "fallingstar", "stormwall", "starfall", "bladestorm", "cyclone", "daggervolley", "barbedvolley", "smokebomb", "smokescreen", "cleave", "crushingblow", "staggerblow", "whirlwind", "warp", "sanctuary", "singularity", "hallowedground"];
 /** Zones drawn round their caster as they move: the room centres each of Blade Storm's (and Cyclone's) hits on the Rogue where they are then. */
 const MOVING_ZONES: readonly CastSkill[] = ["bladestorm", "cyclone"];
+/** How wide the burst is drawn where Sky Hunter's hawk dives on its monster. */
+const DIVE_BURST = 0.7;
 /** How long a Falling Star's strike shows after the arrow lands. */
 export const STAR_BURST_MS = 450;
 /** Zones that fade out after the room's time for them is up, rather than within it. */
@@ -108,7 +110,7 @@ export const effectsOf = (
       // (`burst`) leaves a shock ring there, with its number: the hit is held until its arrow lands (CodeRabbit on #1017).
       // A torn barb (Barbed Volley) is a red tear, and a Thornwall's thorn a red flash, not a burn's flames. A move Stagger
       // Blow broke flies apart.
-      const flare: Effect[] = event.torn === true ? [{ id: id(), kind: "tear", x: event.x, z: event.z, at, monster: event.monster }] : event.skill === "thornwall" ? [{ id: id(), kind: "thorn", x: event.x, z: event.z, at, monster: event.monster }] : event.staggered === true ? [{ id: id(), kind: "shatter", x: event.x, z: event.z, at, monster: event.monster }] : event.burn === true ? [{ id: id(), kind: "flare", x: event.x, z: event.z, at }] : (event.skill === "ballistabolt" || event.skill === "orbexplosion" || event.skill === "chainreaction") && event.burst !== undefined ? [{ id: id(), kind: "stomp", ...(event.burstFrom ?? { x: event.x, z: event.z }), radius: event.burst, at }] : [];
+      const flare: Effect[] = event.torn === true ? [{ id: id(), kind: "tear", x: event.x, z: event.z, at, monster: event.monster }] : event.skill === "thornwall" ? [{ id: id(), kind: "thorn", x: event.x, z: event.z, at, monster: event.monster }] : event.staggered === true ? [{ id: id(), kind: "shatter", x: event.x, z: event.z, at, monster: event.monster }] : event.burn === true ? [{ id: id(), kind: "flare", x: event.x, z: event.z, at }] : event.dive === true ? [{ id: id(), kind: "stomp", x: event.x, z: event.z, radius: DIVE_BURST, at }] : (event.skill === "ballistabolt" || event.skill === "orbexplosion" || event.skill === "chainreaction") && event.burst !== undefined ? [{ id: id(), kind: "stomp", ...(event.burstFrom ?? { x: event.x, z: event.z }), radius: event.burst, at }] : [];
       return shot && event.from ? [{ id: id(), kind: "shot", shot, from: event.from, to: { x: event.x, z: event.z }, monster: event.monster, ...shotAt(event, event.by), ...(event.burst === undefined ? {} : { burst: event.burst }) }, damage] : [...flare, damage];
     }
     // A train ran it over (The Metro): its number, as a hit's, though nobody struck it.
