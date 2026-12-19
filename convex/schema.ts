@@ -819,6 +819,52 @@ export default defineSchema({
     lastSeen: v.number(),
   }).index("by_email", ["email"]),
 
+  // Guess! decks people share (public decks). Private decks never leave the
+  // phone. The words are in guessDeckWords, so listing decks reads names and
+  // counts only.
+  guessDecks: defineTable({
+    ownerEmail: v.string(),
+    ownerName: v.string(),
+    name: v.string(),
+    wordCount: v.number(),
+    // public: everyone sees it, signed out too. hidden: reported by
+    // REPORTS_TO_HIDE people, or shared again after a take-down (held),
+    // waiting for an admin. takenDown: an admin took it down.
+    status: v.union(v.literal("public"), v.literal("hidden"), v.literal("takenDown")),
+    reportCount: v.number(),
+    // Set while it has reports, or a hold, an admin hasn't dealt with.
+    reportedAt: v.optional(v.number()),
+    editedAt: v.number(),
+    // Shared again by an owner with a hidden or taken-down deck like it:
+    // hidden until an admin puts it up.
+    held: v.optional(v.boolean()),
+    // Its owner made it private while it was hidden or taken down: kept, with
+    // its reports, for admins, and so a republish of it is held.
+    ownerLeft: v.optional(v.boolean()),
+  })
+    .index("by_status", ["status"])
+    // An owner's shared decks (ownerLeft unset), and their decks that admins acted on (hidden or taken down, made private since or not).
+    .index("by_ownerEmail_and_ownerLeft", ["ownerEmail", "ownerLeft"])
+    .index("by_ownerEmail_and_status", ["ownerEmail", "status"])
+    .index("by_reportedAt", ["reportedAt"]),
+
+  guessDeckWords: defineTable({
+    deckId: v.id("guessDecks"),
+    words: v.array(v.string()),
+    // The words joined, for search. Its deck's status, to search public ones only.
+    text: v.string(),
+    status: v.union(v.literal("public"), v.literal("hidden"), v.literal("takenDown")),
+  })
+    .index("by_deckId", ["deckId"])
+    .searchIndex("search_text", { searchField: "text", filterFields: ["status"] }),
+
+  guessDeckReports: defineTable({
+    deckId: v.id("guessDecks"),
+    reporterEmail: v.string(),
+    reason: v.string(),
+    createdAt: v.number(),
+  }).index("by_deckId_and_reporterEmail", ["deckId", "reporterEmail"]),
+
   appUpdatePolicy: defineTable({
     platform: v.union(v.literal("ios"), v.literal("android")),
     minimum: v.optional(v.string()),

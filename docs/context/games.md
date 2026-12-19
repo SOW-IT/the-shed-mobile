@@ -82,10 +82,27 @@ Tipping it down (or tapping the right half) is got it, a point; tipping it up
 _Avoid_: run (that's an arcade game's), round (in copy)
 
 **Deck** (Guess!):
-A list of words a turn draws from, written for SOW and bundled with the app.
-A word that has shown, answered or not, doesn't come up twice in one sitting
-until the whole deck has.
+A list of words a turn draws from. The built-in decks are written for SOW and
+bundled with the app, and no word is in two of them. A word that has shown,
+answered or not, doesn't come up twice in one sitting until the whole deck
+has.
 _Avoid_: category, pack
+
+**Word library** (Guess!):
+The screen, opened from the Guess! setup only, that lists every deck's words
+A-Z and searches them. It's where your own decks are made and shared decks
+are found.
+_Avoid_: word list, dictionary
+
+**Your deck** (Guess!):
+A deck someone made on their phone: kept there, private, and playable once it
+has 5 words. A Leader can make theirs a **public deck**, which everyone sees in
+the word library, signed in or not ("Shared by" its owner), and can add to
+their setup or copy as a deck of their own. Anyone signed in can report one.
+A take-down sticks: made private, a taken-down deck stays for admins, and a
+deck like it shared again waits for an admin. Two reports hide a public deck
+until an admin takes it down or puts it back.
+_Avoid_: custom deck, category (in copy)
 
 **Spot On**:
 The party game where the clue-giver alone sees a secret spot on a scale

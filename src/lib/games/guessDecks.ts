@@ -19,7 +19,7 @@ export const GUESS_DECKS = [
       "Adam", "Eve", "Noah", "Abraham", "Sarah", "Isaac", "Jacob", "Joseph", "Moses", "Aaron",
       "Miriam", "Joshua", "Rahab", "Gideon", "Samson", "Ruth", "Naomi", "Boaz", "Hannah", "Samuel",
       "King Saul", "King David", "Goliath", "Jonathan", "Solomon", "Elijah", "Elisha", "Jonah", "Daniel", "Esther",
-      "Job", "Isaiah", "Jeremiah", "Nehemiah", "Mary", "Mary Magdalene", "John the Baptist", "Peter", "Andrew", "Matthew",
+      "Job", "Isaiah", "Jeremiah", "Nehemiah", "Mary", "Deborah", "John the Baptist", "Peter", "Andrew", "Matthew",
       "Thomas", "Judas", "Zacchaeus", "Lazarus", "Martha", "Nicodemus", "Paul", "Barnabas", "Timothy", "Lydia",
       "Stephen", "Pontius Pilate",
     ],
@@ -58,6 +58,8 @@ export const GUESS_DECKS = [
       "Panda", "Camel", "Horse", "Donkey", "Sheep", "Goat", "Pig", "Cow", "Chicken", "Duck",
       "Owl", "Eagle", "Parrot", "Flamingo", "Peacock", "Snake", "Frog", "Turtle", "Snail", "Butterfly",
       "Bee", "Spider", "Ant", "Rabbit", "Hedgehog", "Squirrel", "Bat", "Whale", "Seal", "Crab",
+      "Cat", "Dog", "Mouse", "Hamster", "Goldfish", "Bear", "Echidna", "Fox", "Wolf", "Deer",
+      "Hippo", "Rhino", "Cheetah", "Ostrich", "Swan", "Seagull", "Pelican", "Lizard", "Starfish", "Ladybird",
     ],
   },
   {
@@ -77,11 +79,26 @@ export const GUESS_DECKS = [
     title: "Act it out",
     blurb: "No talking for the clue-givers.",
     words: [
-      "Swimming", "Brushing your teeth", "Riding a bike", "Skipping rope", "Juggling", "Fishing", "Surfing", "Skiing", "Playing guitar", "Playing drums",
-      "Conducting an orchestra", "Painting a wall", "Mowing the lawn", "Washing the dishes", "Ironing", "Taking a selfie", "Sneezing", "Yawning", "Snoring", "Crying",
-      "Laughing", "Dancing", "Ballet", "Karate", "Boxing", "Golf", "Bowling", "Basketball", "Soccer", "Tennis",
+      "Brushing your teeth", "Riding a bike", "Skipping rope", "Juggling", "Fishing", "Playing guitar", "Playing drums", "Conducting an orchestra", "Painting a wall", "Mowing the lawn",
+      "Washing the dishes", "Ironing", "Taking a selfie", "Sneezing", "Yawning", "Snoring", "Crying", "Laughing", "Dancing", "Ballet",
       "Rowing a boat", "Climbing a ladder", "Walking a dog", "Milking a cow", "Flying a kite", "Blowing bubbles", "Typing", "Texting", "Driving a car", "Changing a nappy",
-      "Making the bed", "Baking a cake", "Chopping wood", "Hula hoop", "Limbo", "Lifting weights", "Slipping on a banana",
+      "Making the bed", "Baking a cake", "Chopping wood", "Hula hoop", "Limbo", "Lifting weights", "Slipping on a banana", "Coughing", "Sleeping", "Hiccuping",
+      "Stretching", "Shivering", "Clapping", "Whistling", "Waving", "Hugging", "Tiptoeing", "Crawling", "Jumping", "Hopping",
+      "Marching", "Sneaking", "Eating spaghetti", "Drinking through a straw", "Blowing out candles", "Opening a present", "Brushing your hair", "Tying your shoelaces", "Reading a book", "Praying",
+      "Singing", "Whispering", "Sweeping the floor", "Hanging out the washing", "Climbing a tree", "Getting a haircut", "Taking a shower", "Putting on a jumper", "Walking on ice", "Carrying a heavy box",
+    ],
+  },
+  {
+    id: "sports",
+    title: "Sports",
+    blurb: "From the backyard to the Olympics.",
+    words: [
+      "Swimming", "Surfing", "Skiing", "Golf", "Bowling", "Basketball", "Soccer", "Tennis", "Boxing", "Karate",
+      "Figure skating", "Ice hockey", "Cricket", "AFL", "Rugby", "Netball", "Volleyball", "Baseball", "Badminton", "Lacrosse",
+      "Gymnastics", "Diving", "Water polo", "Snowboarding", "Skateboarding", "Rock climbing", "Archery", "Fencing", "Horse riding", "BMX",
+      "Marathon", "High jump", "Long jump", "Pole vault", "Hurdles", "Relay race", "Javelin", "Shot put", "Wrestling", "Judo",
+      "Taekwondo", "Cycling", "Kayaking", "Sailing", "Squash", "Triathlon", "Darts", "Lawn bowls", "Dodgeball", "Ultimate frisbee",
+      "Touch football", "Curling", "Bobsleigh", "Ski jumping", "Tug of war", "Egg-and-spoon race", "Sack race", "Softball", "Speed skating", "Bodyboarding",
     ],
   },
   {
@@ -109,9 +126,35 @@ export const GUESS_DECKS = [
       "Trampoline", "Wheelbarrow",
     ],
   },
+  {
+    id: "everyday-life",
+    title: "Everyday life",
+    blurb: "Places, people and moments from a normal week.",
+    words: [
+      "Supermarket", "Checkout", "Shopping trolley", "Bus stop", "Train station", "Traffic jam", "Traffic lights", "Petrol station", "Car wash", "Post office",
+      "Library", "Playground", "Swimming pool", "Hospital", "Dentist", "Doctor", "Hairdresser", "Bakery", "Café", "Food court",
+      "Shopping centre", "Cinema", "Park", "Backyard", "Kitchen", "Bathroom", "Garage", "Classroom", "School bell", "Homework",
+      "Lunchbox", "School uniform", "Teacher", "Bus driver", "Police officer", "Firefighter", "Postie", "Chef", "Nurse", "Lifeguard",
+      "Delivery driver", "Barbecue", "Picnic", "Birthday party", "Sleepover", "Road trip", "Family dinner", "Shopping list", "Bin night", "Laundry basket",
+      "Rainy day", "Heatwave", "Blackout", "Flat tyre", "Wi-Fi password", "Group chat", "Video call", "Monday morning", "Weekend", "Public holiday",
+    ],
+  },
+  {
+    id: "easy-words",
+    title: "Easy words",
+    blurb: "Short and simple, for kids and first-timers.",
+    words: [
+      "Aeroplane", "Boat", "Car", "Bus", "Train", "Truck", "Bicycle", "Helicopter", "Rocket", "Tractor",
+      "Key", "Ambulance", "House", "Tree", "Flower", "Sun", "Star", "Rainbow", "Cloud", "Snowman",
+      "Ball", "Kite", "Book", "Chair", "Table", "Bed", "Door", "Window", "Hat", "Shoe",
+      "Cup", "Spoon", "Fork", "Bread", "Egg", "Balloon", "Teddy bear", "Robot", "Castle", "Crown",
+      "Baby", "Pirate", "Clown", "Swing", "Slide", "Sandcastle", "Bridge", "Mountain", "Beach", "River",
+      "Bath", "Bell", "Drum", "Present", "Lamp", "Lightning", "Volcano", "Island", "Fire", "Glasses",
+    ],
+  },
 ] as const satisfies readonly GuessDeck[];
 
-export type GuessDeckId = (typeof GUESS_DECKS)[number]["id"];
+type GuessDeckId = (typeof GUESS_DECKS)[number]["id"];
 
 export const isGuessDeckId = (value: unknown): value is GuessDeckId => GUESS_DECKS.some((deck) => deck.id === value);
 
