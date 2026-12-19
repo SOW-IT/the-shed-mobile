@@ -75,6 +75,25 @@ from 2 Dec 2026; Café games before then show as one "Earlier Café games" row.
 Arcade scores and scissors paper rock duels aren't head to head.
 _Avoid_: versus, rivalry
 
+## Sound
+
+**Area music**:
+The music of the place you're in, looping while the World is up. When it
+changes, the old track fades out as the new one fades in (1.5 s). It fades out
+while an arcade or Café game, a mahjong table or another screen covers the
+World, and stops when you leave the World or the app goes to the background.
+For now every place plays The Plains' theme.
+_Avoid_: soundtrack, BGM (in copy)
+
+**Sound settings**:
+The Sound switch and the Master, Music and Effects sliders at the top of the
+World's Settings, kept on the phone, not the account. Sound starts on, with
+Master at 100%, Music at 60% and Effects at 80%. The switch and Master also
+cover the party games' sounds, which keep their own switch too. On an iPhone
+the silent switch mutes all of it, and it plays alongside other apps' audio.
+In a browser, sound starts at the first tap or key press.
+_Avoid_: audio settings, mute (for the switch)
+
 ## Talking
 
 **Line**:

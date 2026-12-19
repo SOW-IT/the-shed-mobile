@@ -92,6 +92,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { gameLabel, gameToWatch, playingByPerson } from "./cafe";
 import { CafeLayer, CafePicker } from "./CafeGames";
+import { useWorldMusic } from "./useWorldMusic";
 import { useCafe } from "./useCafe";
 import { MahjongLayer } from "./mahjong/MahjongLayer";
 import { mahjongPreviewOf, type MahjongPreview } from "./mahjong/preview";
@@ -625,6 +626,13 @@ export const WorldScreen = ({
   const mahjongCovers = shownPreview !== null || playingAtTable(mahjong.mine, sat) || (world.place === "cafe" && mahjongWatch !== null);
   // Nor is the arcade left open over the table (a preview opened from it, or watching a game from beside the cabinet): its cards would take the table's taps.
   if (arcadeOpen && mahjongCovers) setArcadeOpen(false);
+  // The area's music, faded out while a game covers the World: an arcade game or another screen (away), a mahjong
+  // table or a Café game. The arcade's list of games is a panel, and the music plays on under it.
+  useWorldMusic({
+    place: world.status === "in" ? world.place : null,
+    up: active,
+    covered: away || mahjongCovers || liveCafeGame !== null,
+  });
   // The table itself is up, opaque over the whole World (a watched table may still be loading, with the World showing).
   const tableDrawn = shownPreview !== null || playingAtTable(mahjong.mine, sat);
   // At the mahjong table the phone may turn on its side (the table lays itself out for it), and then the chat bar waits behind the table's chat button.

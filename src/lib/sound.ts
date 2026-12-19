@@ -1,81 +1,37 @@
-import { requireOptionalNativeModule } from "expo";
-import { Platform } from "react-native";
+import { audioOut } from "./audioOut";
+import { admitEffect, groupGain, openGate, type SoundGroup } from "./soundMix";
+import { soundSettingsStore } from "./soundSettings";
 
 /**
- * Game sounds, ready for later: nothing in the app plays one yet, and they're
- * off until Daniel decides (`setSoundOn`). The audio module came with the
- * build that added it, so this is a safe no-op on web and on an app built
- * before it: expo-audio's own JS throws on import without its native module,
- * so it's only imported once the module is known to be there.
- *
- * The audio session mixes with whatever is already playing (music, a
- * podcast, a call is never interrupted) and keeps to the silent switch: on
- * iOS, `playsInSilentMode: false` is the ambient category, so the mute
- * switch silences game sounds.
+ * One-off sounds: the World's effects and the party games' sounds. Each
+ * plays at its group's gain from the World's Sound settings (`groupGain`),
+ * so the Sound switch and Master cover them all, and effects keep to the
+ * limits in `admitEffect`. Area music is `music.ts`.
  */
-const available = Platform.OS !== "web" && requireOptionalNativeModule("ExpoAudio") !== null;
 
-type ExpoAudio = typeof import("expo-audio"); // native-guarded: a type only, nothing loads
-type Player = ReturnType<ExpoAudio["createAudioPlayer"]>;
+/** Whether this phone or browser can play sounds at all. */
+export const soundAvailable = () => audioOut.available;
 
-let on = false;
-let audio: Promise<ExpoAudio | null> | null = null;
-const players = new Map<number, Player>();
+// The settings load from the phone on their first subscriber: this one, so a sound played before the World
+// opens (a party game's) already keeps to them.
+soundSettingsStore.subscribe(() => undefined);
+
+let gate = openGate<number>();
 
 /**
- * The audio module with its session set up, once. A setup that fails gives
- * null and is forgotten, so the next sound tries again.
+ * Plays a bundled sound (`require("…/x.wav")`), once each time, at its
+ * group's gain times `volume` (others' attacks play quieter). Does nothing
+ * while that gain is 0 or without an audio module, unless `always` (the test
+ * screen's button, to prove the module works). Never rejects: it says whether
+ * the sound played.
  */
-const load = () =>
-  (audio ??= available
-    ? import("expo-audio") // native-guarded: only once ExpoAudio is known to be there
-        .then(async (module) => {
-          await module.setAudioModeAsync({
-            playsInSilentMode: false,
-            interruptionMode: "mixWithOthers",
-            shouldPlayInBackground: false,
-            allowsRecording: false,
-          });
-          return module;
-        })
-        .catch(() => {
-          audio = null;
-          return null;
-        })
-    : Promise.resolve(null));
-
-/** Whether this build can play sounds at all. */
-export const soundAvailable = () => available;
-
-/**
- * Turns game sounds on or off (off to start with).
- * @public For the settings Daniel decides on later; nothing turns sounds on yet.
- */
-export const setSoundOn = (value: boolean) => {
-  on = value;
-};
-
-/**
- * Plays a bundled sound (`require("…/x.wav")`), once each time. Does nothing
- * while sounds are off, on web, or without the audio module, unless `always`
- * (the test screen's button, to prove the module works). Never rejects: it
- * says whether the sound played.
- */
-export const playSound = async (source: number, { always = false }: { always?: boolean } = {}): Promise<boolean> => {
-  if (!on && !always) return false;
-  const module = await load();
-  if (!module) return false;
-  try {
-    let player = players.get(source);
-    if (!player) {
-      player = module.createAudioPlayer(source);
-      players.set(source, player);
-    }
-    await player.seekTo(0);
-    player.play();
-    return true;
-  } catch {
-    // A sound that can't play is left out; the game goes on without it.
-    return false;
+export const playSound = async (source: number, { always = false, group = "effects", volume = 1 }: { always?: boolean; group?: SoundGroup; volume?: number } = {}): Promise<boolean> => {
+  const gain = always ? 1 : groupGain(soundSettingsStore.get(), group) * volume;
+  if (gain <= 0) return false;
+  if (group === "effects" && !always) {
+    const admitted = admitEffect(gate, source, Date.now());
+    gate = admitted.gate;
+    if (!admitted.play) return false;
   }
+  return audioOut.playOnce(source, gain);
 };
