@@ -16,13 +16,13 @@ import { Platform } from "react-native";
  * module gets no sound, and nothing breaks.
  */
 
-/** A track looping until it's stopped. */
-export type LoopVoice = { setVolume: (gain: number) => void; pause: () => void; resume: () => void; stop: () => void };
+/** A track looping until it's stopped. `position`: how far into the track it is, in seconds. */
+export type LoopVoice = { setVolume: (gain: number) => void; pause: () => void; resume: () => void; stop: () => void; position: () => number };
 
 type AudioOut = {
   available: boolean;
-  /** Starts `source` looping at `gain`, or null if it can't. */
-  startLoop: (source: number, gain: number) => Promise<LoopVoice | null>;
+  /** Starts `source` looping at `gain`, `from` seconds in, or null if it can't. */
+  startLoop: (source: number, gain: number, from?: number) => Promise<LoopVoice | null>;
   /** Plays `source` once at `gain`, saying whether it did. */
   playOnce: (source: number, gain: number) => Promise<boolean>;
   /** The app went to the background (false) or came back (true). */
@@ -55,13 +55,15 @@ const nativeOut = (): AudioOut => {
   let active = true;
   return {
     available,
-    startLoop: async (source, gain) => {
+    startLoop: async (source, gain, from = 0) => {
       const module = await load();
       if (!module) return null;
       try {
         const player = module.createAudioPlayer(source);
         player.loop = true;
         player.volume = gain;
+        // A seek that fails leaves it at the beginning, which is only a loss of place.
+        if (from > 0) await player.seekTo(from).catch(() => undefined);
         const loop = { player, playing: true };
         loops.add(loop);
         if (active) player.play();
@@ -82,6 +84,7 @@ const nativeOut = (): AudioOut => {
             player.pause();
             player.remove();
           },
+          position: () => player.currentTime,
         };
       } catch {
         return null;
@@ -168,11 +171,11 @@ const webOut = (): AudioOut => {
   };
   return {
     available,
-    startLoop: async (source, gain) => {
+    startLoop: async (source, gain, from = 0) => {
       if (!available) return null;
       let data: AudioBuffer | null = await decode(source);
       if (!data) return null;
-      let now: ReturnType<typeof play> | null = play(data, gain, true);
+      let now: ReturnType<typeof play> | null = play(data, gain, true, from % data.duration);
       let volume = gain;
       // Where in the track a paused loop stopped, so it carries on from there.
       let place = 0;
@@ -200,6 +203,7 @@ const webOut = (): AudioOut => {
           halt();
           data = null;
         },
+        position: () => (now && data ? (now.audio.currentTime - now.startedAt) % data.duration : place),
       };
     },
     playOnce: async (source, gain) => {

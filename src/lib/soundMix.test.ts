@@ -9,6 +9,8 @@ import {
   percent,
   REPEAT_GAP_MS,
   restoreSoundSettings,
+  RESUME_MS,
+  resumeFrom,
   settled,
   SOUND_DEFAULTS,
   stepLayers,
@@ -103,6 +105,25 @@ describe("music crossfade", () => {
     expect(fadeGain(0.5) ** 2 * 2).toBeCloseTo(1);
     expect(fadeGain(2)).toBe(1);
     expect(fadeGain(-1)).toBe(0);
+  });
+
+  test("waits for the new track to be ready, so the old one doesn't fade out into a gap", () => {
+    const mix = wantTrack([{ track: "a", level: 1, target: 1 }], "b");
+    const waiting = stepLayers(mix, 1, 1.5, (t) => t !== "b");
+    expect(waiting).toEqual(mix);
+    const going = stepLayers(waiting, 0.75, 1.5, () => true);
+    expect(going.find((l) => l.track === "a")?.level).toBeCloseTo(0.5);
+    expect(going.find((l) => l.track === "b")?.level).toBeCloseTo(0.5);
+  });
+
+  test("fades the music out on leaving, with nothing to wait for", () => {
+    expect(stepLayers(wantTrack([{ track: "a", level: 1, target: 1 }], null), 2, 1.5, () => false)).toEqual([]);
+  });
+
+  test("a track wanted back soon carries on from where it stopped; later, from its beginning", () => {
+    expect(resumeFrom({ at: 21.5, when: 1000 }, 1000 + 30_000)).toBe(21.5);
+    expect(resumeFrom({ at: 21.5, when: 1000 }, 1000 + RESUME_MS)).toBe(0);
+    expect(resumeFrom(undefined, 5000)).toBe(0);
   });
 });
 

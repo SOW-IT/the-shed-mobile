@@ -22,6 +22,7 @@ import { corpseShare, hurtShown, ownDrop, takeShare } from "./hpDrain";
 import { hpShare } from "./overheadHp";
 import { depthOf, inView, originCamera, plainsCamera, plainsSight, sightAround, sightCell, TILT, type PlainsCamera } from "./plainsCamera";
 import { useBatterySaver, useWorldSetting } from "../settings";
+import { bossNear, bossSightOf, type BossSight } from "../worldMusic";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, isGroundZone, zoneLasts } from "./fieldEffects";
 import { BANNER_MS, usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
 import { keysAimNow } from "./groundAim";
@@ -1761,11 +1762,12 @@ const FieldBirds = ({ frames, size, now }: { frames: Frames<FieldView>; size: St
   return <Birds width={size.width} height={size.height} now={now} flying={flying} />;
 };
 
-type Roster = { monsters: readonly number[]; others: readonly string[]; me: string; under: boolean; rain: boolean; timer: boolean };
+/** `boss`: where the map's boss is, for its fight music (`bossNear`). */
+type Roster = { monsters: readonly number[]; others: readonly string[]; me: string; under: boolean; rain: boolean; timer: boolean; boss: BossSight };
 
-const NO_ROSTER: Roster = { monsters: [], others: [], me: "", under: false, rain: false, timer: false };
+const NO_ROSTER: Roster = { monsters: [], others: [], me: "", under: false, rain: false, timer: false, boss: "none" };
 
-const sameRoster = (a: Roster, b: Roster) => a.me === b.me && a.under === b.under && a.rain === b.rain && a.timer === b.timer && sameList(a.monsters, b.monsters) && sameList(a.others, b.others);
+const sameRoster = (a: Roster, b: Roster) => a.me === b.me && a.boss === b.boss && a.under === b.under && a.rain === b.rain && a.timer === b.timer && sameList(a.monsters, b.monsters) && sameList(a.others, b.others);
 
 const monsterInView = (cam: PlainsCamera, m: SeenMonster) => inView(cam, m, isBossKind(m.kind) ? (stompOf(m.kind)?.radius ?? STOMP_RADIUS) + 1 : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : flightOf(m.kind) ? MONSTER_TALL + flyHigh(m.kind) : MONSTER_TALL);
 
@@ -1775,8 +1777,10 @@ const rainAimOf = (view: FieldView) => (view.me.charged !== undefined && aimsCir
 const rosterOf = (cam: PlainsCamera | null, view: FieldView | null, map: PlainsMap): Roster => {
   if (!cam || !view) return NO_ROSTER;
   const { now } = view;
+  const inSight = (m: SeenMonster) => monsterInView(cam, m);
   return {
-    monsters: view.monsters.filter((m) => monsterInView(cam, m)).map((m) => m.id),
+    monsters: view.monsters.filter(inSight).map((m) => m.id),
+    boss: bossSightOf(view.monsters, inSight),
     others: view.others.map((f) => f.id),
     me: view.me.id,
     under: view.effects.some((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e)) || (e.kind === "trail" && now - e.at <= TRAIL_MS) || (e.kind === "zone" && isGroundZone(e.skill) && now - e.at <= zoneLasts(e.skill, e.lasts)) || (e.kind === "shot" && e.shot === "arrow" && now - e.at <= SHOT_MS)),
@@ -1787,6 +1791,11 @@ const rosterOf = (cam: PlainsCamera | null, view: FieldView | null, map: PlainsM
 
 const Cast = ({ frames, size, bottomClear, flat, look, map, calm, dark }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; look: Look; map: PlainsMap; calm: boolean; dark: Dark | null }) => {
   const roster = useFrame(frames, (view) => rosterOf(camFor(size, view, bottomClear), view, map), sameRoster);
+  useEffect(() => {
+    bossNear.follow(map, roster.boss);
+  }, [map, roster.boss]);
+  // A fight's music doesn't follow you out of the field.
+  useEffect(() => () => bossNear.reset(), []);
   return (
     <>
       {roster.under ? <LiveUnder frames={frames} flat={flat} look={look} /> : null}

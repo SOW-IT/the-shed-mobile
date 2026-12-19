@@ -82,8 +82,20 @@ The music of the place you're in, looping while the World is up. When it
 changes, the old track fades out as the new one fades in (1.5 s). It fades out
 while an arcade or Café game, a mahjong table or another screen covers the
 World, and stops when you leave the World or the app goes to the background.
-For now every place plays The Plains' theme.
+Each area of The Plains has its own track, shared by its maps so it plays on
+from one to the next (The Outpost and the Cave Camp have their own), and so
+does each place of the World; Home and the Backyard share one. The World's
+Beach and The Beach 1 and 2 are different tracks.
 _Avoid_: soundtrack, BGM (in copy)
+
+**Boss music**:
+An area's tense version of its theme, played instead of it once a living
+boss comes into sight. The area's theme comes back 4 s after the boss is
+beaten, 20 s after it's out of sight while still alive (longer than the
+Runaway Engine's lap takes it out of sight), and at once when you leave the
+map. It carries on from where it was when the fight began. Each of the eight
+areas with a boss has its own.
+_Avoid_: battle music, fight theme
 
 **Sound settings**:
 The Sound switch and the Master, Music and Effects sliders at the top of the
