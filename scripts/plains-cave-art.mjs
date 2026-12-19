@@ -2,15 +2,16 @@
 // Draws the dark's pictures (docs/plains/plans/caverns.md, "How the dark is drawn"):
 //   light-edge.png      the soft edge of every light, from litShare in src/world/plains/caveLight.ts. Run this again if that changes.
 //   dark-*.{jpg,png}    flat stand-ins for the test map only: a cave's ground, a stalagmite and a crystal, unlit and lit.
-//   field-caverns-*.jpg The Caverns' fields, stand-ins drawn from their layouts in shared/plains.ts: rock where the
-//                       room has blocks, so the two can't disagree. Run this again if a layout changes.
+//   field-caverns-{1,2,3}.jpg The Caverns' fields, stand-ins drawn from their layouts in shared/plains.ts: rock where
+//                       the room has blocks, so the two can't disagree. Run this again if a layout changes. The Caverns
+//                       4's field is painted, so it's no longer drawn here: if its layout changes, repaint it from this
+//                       script's drawing (add caverns4 back to PICTURES for a stand-in to paint over).
 //   field-cave-camp.jpg The Lantern Camp's field, the same way, with its campfire, lanterns and Wilfred's rug.
 //   pale-newt*.png, crystal-crab*.png, boulder-bug*.png and their spoils: stand-ins for The Caverns 2's and 3's
 //                       monsters until their painted art comes. The mole, its mound and its claw are painted, so
 //                       they're no longer drawn here.
-//   crystal-spider*.png, wisp-ember.png, spider-silk.png: stand-ins for The Caverns 4's boss and its monsters'
-//                       spoils, the same way. The cave wisp and the spiderling are painted, so they're no longer
-//                       drawn here.
+//   The Caverns 4's cave wisp, spiderling, Crystal Spider, Wisp ember and Spider silk are painted, so they're no
+//                       longer drawn here.
 //   node scripts/plains-cave-art.mjs
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -190,24 +191,11 @@ const bug = (state) =>
         ? `<path d="M30 140 Q128 250 226 140 Z" fill="#8f8577"/><path d="M60 140 l-10 -30 M96 140 l-4 -34 M160 140 l4 -34 M196 140 l10 -30" stroke-width="8"/>${shut(80, 170)}`
         : `<path d="M22 196 Q34 92 128 84 Q222 92 234 196 Z" fill="#8f8577"/><path d="M72 196 Q76 110 92 92 M128 196 V86 M184 196 Q180 110 164 92" fill="none" stroke-width="6"/><path d="M40 200 l-6 20 M90 200 l-2 22 M166 200 l2 22 M216 200 l6 20" stroke-width="8"/><path d="M30 120 q-20 -30 -10 -50 M40 112 q-6 -36 12 -48" fill="none" stroke-width="5"/>`,
   );
-const legs = (cx, cy, span, lift, width) =>
-  [-1, 1]
-    .flatMap((side) => [0, 1, 2, 3].map((n) => `<path d="M${cx + side * 20} ${cy} Q${cx + side * (span * 0.55)} ${cy - lift - n * 6} ${cx + side * span} ${cy + 20 + n * 16}" fill="none" stroke-width="${width}"/>`))
-    .join("");
-const eyes = (cx, cy, r) => [-1, 1].flatMap((side) => [[side * r * 1.3, 0], [side * r * 3.4, -r * 0.6]].map(([dx, dy]) => `<circle cx="${cx + dx}" cy="${cy + dy}" r="${r}" fill="#ff3b3b" stroke="none"/>`)).join("");
-const spider = (beaten) =>
-  sprite(
-    beaten
-      ? `<ellipse cx="128" cy="180" rx="92" ry="40" fill="#3b3550"/>${legs(128, 176, 124, -30, 10)}<path d="M84 170 l20 -40 l20 40 M132 170 l20 -40 l20 40" fill="#9bf3fb"/>${shut(106, 186)}${shut(150, 186)}`
-      : `${legs(128, 150, 124, 56, 10)}<ellipse cx="128" cy="140" rx="84" ry="64" fill="#3b3550"/><path d="M84 112 l18 -50 l18 50 Z M122 104 l14 -62 l14 62 Z M160 112 l16 -44 l16 44 Z" fill="#9bf3fb"/><ellipse cx="128" cy="166" rx="40" ry="28" fill="#4a4360"/>${eyes(128, 166, 6)}`,
-  );
 const spoil = (body) => sprite(body, 160, 139);
 const SPOILS = {
   "newt-tail": spoil(`<path d="M30 100 Q60 30 120 50 Q140 70 110 90 Q90 70 70 90 Q60 110 30 100 Z" fill="#f2dfe0"/>`),
   "crystal-shard": spoil(`<path d="M60 120 L48 60 L80 14 L112 60 L100 120 Z" fill="#9fd4ef"/><path d="M68 60 L80 26 L84 112" fill="none" stroke="#e8f8ff" stroke-width="5"/>`),
   "bug-plate": spoil(`<path d="M20 100 Q80 20 140 100 Q80 70 20 100 Z" fill="#8f8577"/>`),
-  "wisp-ember": spoil(`<circle cx="80" cy="74" r="44" fill="#7fe6f0" opacity="0.35" stroke="none"/><path d="M80 24 Q112 70 98 100 Q90 116 80 118 Q70 116 62 100 Q48 70 80 24 Z" fill="#bff7fb"/>`),
-  "spider-silk": spoil(`<ellipse cx="80" cy="76" rx="54" ry="40" fill="#f4f1fb"/><path d="M36 64 Q80 40 124 64 M30 82 Q80 58 130 82 M38 98 Q80 76 122 98" fill="none" stroke-width="4"/>`),
 };
 
 const PICTURES = [
@@ -219,7 +207,6 @@ const PICTURES = [
   { name: "field-caverns-1.jpg", ...caveField("caverns1") },
   { name: "field-caverns-2.jpg", ...caveField("caverns2") },
   { name: "field-caverns-3.jpg", ...caveField("caverns3") },
-  { name: "field-caverns-4.jpg", ...caveField("caverns4") },
   { name: "field-cave-camp.jpg", ...campField() },
   ...[
     ["pale-newt.png", newt(false)],
@@ -229,8 +216,6 @@ const PICTURES = [
     ["boulder-bug.png", bug("standing")],
     ["boulder-bug-curled.png", bug("curled")],
     ["boulder-bug-dying.png", bug("beaten")],
-    ["crystal-spider.png", spider(false)],
-    ["crystal-spider-dying.png", spider(true)],
   ].map(([name, svg]) => ({ name, svg, width: 256, height: 256 })),
   ...Object.entries(SPOILS).map(([id, svg]) => ({ name: `${id}.png`, svg, width: 160, height: 139 })),
 ];
