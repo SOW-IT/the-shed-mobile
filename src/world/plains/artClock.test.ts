@@ -50,6 +50,14 @@ describe("the clock a fighter is drawn at", () => {
     }
   });
 
+  test("with a hawk circling over them, every frame is drawn until it leaves or finds a monster (CodeRabbit on #1026)", () => {
+    const circling = fighter({ hawk: { skill: "raptor", until: 3000, on: null } });
+    expect(artClock(circling, 2500)).toBe(2500);
+    expect(artClock(circling, 3000)).toBe(artClock(fighter(), 3000));
+    // Over a monster it is drawn there, on the monster's clock.
+    expect(artClock(fighter({ hawk: { skill: "raptor", until: 3000, on: 7 } }), 2500)).toBe(artClock(fighter(), 2500));
+  });
+
   test("walking, every frame is drawn", () => {
     expect(artClock(fighter({ walking: true }), 1016)).toBe(1016);
   });

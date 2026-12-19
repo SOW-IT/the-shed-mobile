@@ -17,6 +17,7 @@ import { ShieldBubble } from "./MageFx";
 import { WardWings } from "./MageLayer3Fx";
 import { PrimedGlow } from "./RogueFx";
 import { RallyBanner, SureSwingGlow, TempestRings, ThornSpikes } from "./WarriorLayer3Fx";
+import { CompanionHawk } from "./ArcherFourthFx";
 import { FortressGlow, WhirlCharge } from "./WarriorFx";
 import { AT_REST, bowPose, mixPose, motionOf, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
@@ -56,6 +57,9 @@ export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.thorny === b.fighter.thorny &&
   a.fighter.sureUntil === b.fighter.sureUntil &&
   a.fighter.rallyUntil === b.fighter.rallyUntil &&
+  a.fighter.hawk?.skill === b.fighter.hawk?.skill &&
+  a.fighter.hawk?.until === b.fighter.hawk?.until &&
+  a.fighter.hawk?.on === b.fighter.hawk?.on &&
   a.fighter.ultimate?.skill === b.fighter.ultimate?.skill &&
   a.fighter.ultimate?.until === b.fighter.ultimate?.until &&
   a.rank === b.rank &&
@@ -117,6 +121,8 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
   const primed = fighter.primedUntil !== undefined && now < fighter.primedUntil && !fighter.dead ? fighter.primedUntil - now : null;
   const sure = fighter.sureUntil !== undefined && now < fighter.sureUntil && !fighter.dead ? fighter.sureUntil - now : null;
   const rallied = fighter.rallyUntil !== undefined && now < fighter.rallyUntil && !fighter.dead ? fighter.rallyUntil - now : null;
+  // Their hawk, circling over them while it has nothing to peck (over the monster when it has: PlainsView).
+  const hawk = fighter.hawk && fighter.hawk.on === null && now < fighter.hawk.until && !fighter.dead ? fighter.hawk : null;
   const ultimate = fighter.ultimate && now < fighter.ultimate.until && !fighter.dead ? fighter.ultimate.skill : null;
   // Awakening, the Warrior's ultimate: the stronger form stands taller, from the feet.
   const awake = ultimate === "rage";
@@ -143,6 +149,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
       {walled ? fighter.steady ? <FortressGlow cam={cam} at={HERE} now={now} /> : <IronWallGlow cam={cam} at={HERE} now={now} /> : null}
       {walled && fighter.thorny ? <ThornSpikes cam={cam} at={HERE} now={now} /> : null}
       {rallied !== null ? <RallyBanner cam={cam} at={HERE} left={rallied} /> : null}
+      {hawk !== null ? <CompanionHawk cam={cam} at={HERE} height={1.95} skill={hawk.skill} left={hawk.until - now} now={now} /> : null}
       {shielded !== null ? <ShieldBubble cam={cam} at={HERE} now={now} left={shielded} /> : null}
       {warded !== null ? <WardWings cam={cam} at={HERE} now={now} left={warded} /> : null}
       {ultimate === "rage" ? <RageAura cam={cam} now={now} behind /> : null}

@@ -368,3 +368,11 @@ test("a Lifeward save draws its own burst, and a burn's tick its flames, from th
   expect(effects.filter((e) => e.kind === "heal")).toEqual([expect.objectContaining({ amount: 141, saved: true }), expect.not.objectContaining({ saved: true })]);
   expect(effects.filter((e) => e.kind === "flare")).toHaveLength(1);
 });
+
+test("Sky Hunter's dive draws a burst on the ground under its monster; a plain peck doesn't (Fable on #1026)", () => {
+  const effects = shown([
+    { kind: "hit", monster: 7, by: "me", damage: 90, x: 1, z: 2, at: 900, skill: "skyhunter", dive: true },
+    { kind: "hit", monster: 7, by: "me", damage: 50, x: 1, z: 2, at: 900, skill: "skyhunter" },
+  ]);
+  expect(effects.filter((e) => e.kind === "stomp")).toEqual([expect.objectContaining({ x: 1, z: 2, radius: 0.7 })]);
+});

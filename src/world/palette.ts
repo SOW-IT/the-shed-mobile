@@ -1061,6 +1061,11 @@ export const plains = {
   /** Arcane Orb's orb, and the bursts of Orb Explosion and Chain Reaction. */
   orbCore: "#F3E6FF",
   orbGlow: "rgba(176, 120, 255, 0.55)",
+  // The Archer's Hawk Companion: the gold eye of Scout Hawk's and Eagle Eye's mark, and the ring a companion hawk wears.
+  spotEye: "#F2C230",
+  spotEdge: "#7A5A12",
+  spotBack: "rgba(20, 16, 4, 0.35)",
+  hawkBand: "#2F8F4E",
   orbTrail: "rgba(176, 120, 255, 0.25)",
   pinFill: "rgba(255, 236, 170, 0.14)",
   pinEdge: "#F2D58A",

@@ -958,10 +958,23 @@ _Avoid_: tier 3, third upgrade, ultimate (an Ultimate is the meter skill)
 
 **Fourth skill**:
 A class's fourth class skill, from Lv. 20, on the fourth button: the Mage's
-Arcane Orb from 19 Dec 2026, the other classes' to come. It has its own pair of
+Arcane Orb from 19 Dec 2026, the Archer's Hawk Companion from 20 Dec 2026, the
+other classes' to come. It has its own pair of
 **Upgrades** and a **Layer 3** under each, as the first three do. Before
 Lv. 20 it shows in the **Skill tree**, shut.
 _Avoid_: fourth slot skill, bonus skill, ultimate (an Ultimate is the meter skill)
+
+**Hawk**:
+The Archer's companion from **Hawk Companion** (their **Fourth skill**) and its
+upgrades: for a while it pecks the monster its Archer hit last, once a second,
+and circles them while they have hit nothing. Not the Highlands' hawk, a monster.
+_Avoid_: pet, familiar, summon
+
+**Mark** (a hawk's):
+Scout Hawk's and Eagle Eye's gold eye over a monster: while it lasts, everyone's
+hits on that monster do 10% more. Not Nailing Shot's red ring, which is the
+Archer's own.
+_Avoid_: debuff, spot
 
 **Path**:
 The **Upgrade** you chose from a pair, with the **Layer 3** under it. Wilfred

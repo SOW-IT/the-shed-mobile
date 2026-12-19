@@ -3363,6 +3363,59 @@ describe("upgrades in the room (docs/adr/0026)", () => {
     });
   });
 
+  describe("the eleventh round: the Archer's fourth skill", () => {
+    // Double Shot, Roll Shot, Arrow Rain at the top; Hawk Companion from Lv. 20, Scout Hawk under it.
+    const ARCHER: Joined = { name: "Archer A", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "archer", classRanks: [{ id: "doubleshot", level: 5 }, { id: "rollshot", level: 5 }, { id: "arrowrain", level: 5 }, { id: "hawkcompanion", level: 5 }, { id: "scouthawk", level: 1 }], jobSince: 900_000 };
+    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
+    };
+    const HAWK = /hawkcompanion|raptor|scouthawk|skyhunter|eagleeye/;
+
+    test("the welcome lists Hawk Companion and Scout Hawk only to a phone that knows the eleventh round", async () => {
+      for (const [extra, knows] of [
+        [{ upgrades: true, upgradeSet: 11 }, true],
+        [{ upgrades: true, upgradeSet: 10 }, false],
+        [{}, false],
+      ] as const) {
+        const { room, to } = setup({ joined: () => ARCHER });
+        await says(room, "a", extra);
+        const welcome = to("a").find((m) => m.t === "welcome");
+        expect(HAWK.test(JSON.stringify(welcome)), JSON.stringify(extra)).toBe(knows);
+        expect(JSON.stringify(welcome), JSON.stringify(extra)).toContain("arrowrain");
+      }
+    });
+
+    test("a hawk is told only to a phone that knows the eleventh round; to the others its pecks are plain hits", async () => {
+      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? ARCHER : WATCHER) });
+      await says(made.room, "a", { upgrades: true, upgradeSet: 11 });
+      await says(made.room, "eleven", { upgrades: true, upgradeSet: 11 });
+      await says(made.room, "ten", { upgrades: true, upgradeSet: 10 });
+      await says(made.room, "none", {});
+      const field = made.field();
+      for (const id of ["a", "eleven", "ten", "none"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, heading: 0, hp: 9999 });
+      field.monsters = [{ ...slime(900, 0), z: 2, hp: 500_000 }];
+      field.respawns = Array.from({ length: 30 }, () => Infinity);
+      await made.room.message("a", JSON.stringify({ t: "skill", skill: "hawkcompanion", phase: "cast" }));
+      made.step(1);
+      // As though the Archer had just shot it (the call forgets hits before it).
+      field.fighters.a.lastHit = { id: 900, at: field.now };
+      made.step(60);
+      const hitsTo = (conn: string) => statesOf(made.to(conn)).flatMap((state) => state.events).filter((e) => e.kind === "hit" && e.monster === 900);
+      for (const conn of ["eleven", "ten", "none"]) expect(hitsTo(conn).length, conn).toBeGreaterThan(0);
+      const fightersTo = (conn: string) => statesOf(made.to(conn)).flatMap((state) => state.fighters).filter((f) => f.id === "a");
+      expect(fightersTo("eleven").some((f) => f.hawk?.skill === "scouthawk" && f.hawk.on === 900)).toBe(true);
+      expect(HAWK.test(JSON.stringify(made.to("eleven")))).toBe(true);
+      for (const conn of ["ten", "none"]) {
+        expect(HAWK.test(JSON.stringify(made.to(conn))), conn).toBe(false);
+        expect(fightersTo(conn).every((f) => f.hawk === undefined), conn).toBe(true);
+      }
+      // Scout Hawk's mark is on the monster for everyone: a phone that doesn't know it draws nothing for it.
+      const seen = statesOf(made.to("eleven")).flatMap((state) => state.monsters).filter((m) => m.id === 900);
+      expect(seen.some((m) => m.spottedUntil !== undefined && m.spottedUntil > 0)).toBe(true);
+    });
+  });
+
   describe("the seventh round: the Archer's layer 3", () => {
     // Double Shot, Piercing Arrow and Ballista Bolt; Arrow Rain, Arrow Storm and Storm Wall, and Falling Star's way too.
     const ARCHER = (third: "stormwall" | "starfall"): Joined => ({ name: "Archer A", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "archer", classRanks: [{ id: "doubleshot", level: 5 }, { id: "arrowrain", level: 5 }, { id: "piercingarrow", level: 5 }, { id: third === "stormwall" ? "arrowstorm" : "fallingstar", level: 5 }, { id: "ballistabolt", level: 1 }, { id: third, level: 1 }], jobSince: 900_000 });

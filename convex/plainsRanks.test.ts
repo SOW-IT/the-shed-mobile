@@ -110,4 +110,13 @@ describe("a fourth class skill", () => {
     // Older apps read it in their old ranks too, and leave out an id they don't know.
     expect((await rowOf(t))?.jobSkills).toContainEqual({ id: "arcaneorb", level: 2 });
   });
+
+  test("the Archer's Hawk Companion opens at Lv. 20 the same way (PR 8)", async () => {
+    const ARCHER = { job: "archer" as const, classRanks: [{ id: "doubleshot", level: 5 }, { id: "rollshot", level: 3 }, { id: "arrowrain", level: 3 }] };
+    const early = await withProfile({ ...ARCHER, level: 19 });
+    await expect(early.anna.mutation(api.plains.learnJobSkill, { skill: "hawkcompanion" })).rejects.toThrow("Hawk Companion opens at Lv. 20.");
+    const { t, anna } = await withProfile({ ...ARCHER, level: 20 });
+    await anna.mutation(api.plains.learnJobSkill, { skill: "hawkcompanion" });
+    expect((await rowOf(t))?.classRanks).toEqual([...ARCHER.classRanks, { id: "hawkcompanion", level: 1 }]);
+  });
 });

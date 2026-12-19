@@ -16,6 +16,8 @@ export const artClock = (fighter: SeenFighter, now: number) => {
   const warded = fighter.wardUntil !== undefined && now < fighter.wardUntil;
   // Juggernaut's glow pulses until the sure swing, and Rallying Cry's banner fades as it runs out (CodeRabbit on #1023).
   const lifted = (fighter.sureUntil !== undefined && now < fighter.sureUntil) || (fighter.rallyUntil !== undefined && now < fighter.rallyUntil);
-  if (fighter.dead || fighter.walking || swinging || casting || charging || walled || shielded || travelling || empowered || warded || lifted) return now;
+  // A hawk circling over its Archer flies round every frame, standing still or not (CodeRabbit on #1026).
+  const circled = fighter.hawk !== undefined && fighter.hawk.on === null && now < fighter.hawk.until;
+  if (fighter.dead || fighter.walking || swinging || casting || charging || walled || shielded || travelling || empowered || warded || lifted || circled) return now;
   return now < fighter.guardUntil ? Math.floor(now / BLINK_MS) * BLINK_MS : SETTLED;
 };

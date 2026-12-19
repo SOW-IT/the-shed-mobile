@@ -1,5 +1,5 @@
 import { castKnockback, dragFor, HIT_KNOCKBACK, HIT_STOP_MS, KNOCK_MS, knockFor, MONSTERS, moveLasts, moveSpecFor, slideStep, STEP_MS, type MonsterKind, type Move, type PlainsMap, type Push } from "../../../shared/plains";
-import { isJobSkillId, JOB_SKILL_TABLE, jobSkillRow, type CastSkill } from "../../../shared/plainsJobs";
+import { isHawkSkill, isJobSkillId, JOB_SKILL_TABLE, jobSkillRow, type CastSkill } from "../../../shared/plainsJobs";
 import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
 
 export const BEHIND_MS = 100;
@@ -118,6 +118,7 @@ export const drawnLater = (fighter: SeenFighter, by: number): SeenFighter => ({
   ...(fighter.primedUntil === undefined ? {} : { primedUntil: fighter.primedUntil + by }),
   ...(fighter.chilledUntil === undefined ? {} : { chilledUntil: fighter.chilledUntil + by }),
   ...(fighter.dimmedUntil === undefined ? {} : { dimmedUntil: fighter.dimmedUntil + by }),
+  ...(fighter.hawk === undefined ? {} : { hawk: { ...fighter.hawk, until: fighter.hawk.until + by } }),
   ...(fighter.ultimate ? { ultimate: { ...fighter.ultimate, at: fighter.ultimate.at + by, until: fighter.ultimate.until + by } } : {}),
 });
 
@@ -187,7 +188,8 @@ export const stepStrike = (strike: Strike, seen: { x: number; z: number; pinnedU
  * then slid it to where the room had it, often towards the Mage (Daniel, 15 Dec 2026: "teleporting towards the player").
  * The room pushes it up the beam smoothly enough to show as it comes.
  */
-const drawnAsRoom = (skill: CastSkill) => skill === "arcanebeam";
+/** Hits the phone plays no knockback for: the Arcane Beam's, and a hawk's pecks, which push nothing. */
+const drawnAsRoom = (skill: CastSkill) => skill === "arcanebeam" || isHawkSkill(skill);
 
 type Spot = { x: number; z: number };
 /** How far a wormhole's pulse drags: its own row's (Singularity's 0.8), Warp's for any other. */

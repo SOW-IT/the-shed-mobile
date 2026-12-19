@@ -69,8 +69,12 @@ The Warrior's six (Stagger Blow, Tempest, Juggernaut, Battering Ram, Thornwall, 
 
 Arcane Orb, the Mage's fourth class skill, with Meteor Orb and Orb Explosion under it and Meteor Shower and Chain Reaction under those, is round 10, and this build says `upgradeSet: 10`. Unlike every round before it, a fourth skill has no skill above it for an older phone to be told it as: so to a phone on round 9 or earlier the room says nothing of it (`unknownTo`), as it says nothing of an Ultimate to a phone without them. Its casts, fizzles and shots go unsent, a fighter casting or holding it is sent as doing neither, its hits go as plain hits without their skill, burst or `from` (with a `from` and no skill a phone draws a Mage's hit as Twin Claw's claw), and it is left out of the welcome's lists and the cooldowns sent. Convex saves it in `jobSkills` and `classRanks` as any class skill; an older app leaves out an id it doesn't know, so it shows those points as free and Convex refuses the spend, as for upgrades above. Tested in `shared/plainsRoom.test.ts` ("the tenth round").
 
+## An eleventh round: the Archer's fourth skill (20 Dec 2026, skills rework PR 8)
+
+Hawk Companion, the Archer's fourth class skill, with Raptor and Scout Hawk under it and Sky Hunter and Eagle Eye under those, is round 11, and this build says `upgradeSet: 11`. As with round 10, a phone on round 10 or earlier is told nothing of it (`unknownTo`): its casts go unsent, its pecks go as plain hits, and the fighter's `hawk` (which hawk, until when, and the monster it pecks) is left off. Scout Hawk's and Eagle Eye's mark goes to every phone as the monster's `spottedUntil`; a phone that doesn't know it draws nothing for it. Tested in `shared/plainsRoom.test.ts` ("the eleventh round").
+
 ## Consequences
 
 - An older app's Skills window counts only `jobSkills`, so it shows the points spent on upgrades as free. Convex refuses the spend ("You have no class points left").
 - Points spent are the sum of both fields; a class reset clears both.
-- A third layer is another entry in the same field, keyed by the upgrade it came from (round 6, the Mage, 18 Dec 2026; round 7, the Archer, round 8, the Rogue, and round 9, the Warrior, 19 Dec 2026). A fourth class skill (round 10, the Mage's Arcane Orb) is another entry in `jobSkills`, with a level it opens at (`opensAt`).
+- A third layer is another entry in the same field, keyed by the upgrade it came from (round 6, the Mage, 18 Dec 2026; round 7, the Archer, round 8, the Rogue, and round 9, the Warrior, 19 Dec 2026). A fourth class skill (round 10, the Mage's Arcane Orb; round 11, the Archer's Hawk Companion) is another entry in `jobSkills`, with a level it opens at (`opensAt`).
