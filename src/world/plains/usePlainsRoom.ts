@@ -66,7 +66,7 @@ import { barHp, cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepL
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
-import { basicKnockbackOf, castCooldownOf, castPace, isBackstab, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isPinShot, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, rankFromOld, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
+import { basicKnockbackOf, castCooldownOf, castPace, flurryFirmUntil, isBackstab, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isPinShot, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, rankFromOld, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { aimsCircle } from "../../../shared/plainsGroundAim";
@@ -119,7 +119,7 @@ export type Effect =
   /** A burn's tick on a monster (Pyroblast's, Hallowed Ground's): small flames where it was hit. */
   | { id: number; kind: "flare"; x: number; z: number; at: number }
   /** Barbed Volley's barb torn out of a monster: a red tear. */
-  | { id: number; kind: "tear"; x: number; z: number; at: number }
+  | { id: number; kind: "tear"; x: number; z: number; at: number; /** The monster it was torn from: drawn at its side, up in the air if it flies. */ monster: number }
   /** `by`: the fighter a zone moves with (Blade Storm spins round the Rogue wherever they walk); the rest stay put. */
   | { id: number; kind: "zone"; skill: ZoneSkill; x: number; z: number; heading: number; size: number; lasts: number; at: number; by?: string }
   | { id: number; kind: "banner"; text: string; at: number }
@@ -723,8 +723,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const touching = shownMonsters.find((m) => !outOfReach(m, now) && !buried(m, now) && !m.asleep && !gone.has(m.id) && !spawning({ now }, m) && !m.move && !(m.dazedUntil !== undefined && now < m.dazedUntil) && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
         if (touching) {
           localGuard = now + BUMP_GUARD_MS;
-          // Rage, and Fortress while it lasts: nothing knocks you back.
-          const steady = raging(ultNow, now) || (seenMe.steady === true && seenMe.wallUntil !== undefined && now < seenMe.wallUntil);
+          // Rage, Fortress while it lasts, and a Flurry while its stabs are still to land: nothing knocks you back, as in the
+          // room (`standsFirm`; Fable on #1020: the phone slid a Flurrying Rogue back a unit the room held still).
+          const flurrying = localCast?.skill === "flurry" && now < flurryFirmUntil(localCast.at, localCast.moveMs ?? 0);
+          const steady = raging(ultNow, now) || (seenMe.steady === true && seenMe.wallUntil !== undefined && now < seenMe.wallUntil) || flurrying;
           if (!steady) own = pushOwn(own, knockFor(touching, me, touching.heading, KNOCKBACK));
           put(ws, { t: "touch", monster: touching.id, rewind: rewind(), at: local });
         }

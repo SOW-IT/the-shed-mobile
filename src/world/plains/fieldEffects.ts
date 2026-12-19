@@ -107,7 +107,7 @@ export const effectsOf = (
       // A burn's tick comes from no shooter: small flames on the monster with its number. A Ballista Bolt's first hit
       // (`burst`) leaves a shock ring there, with its number: the hit is held until its arrow lands (CodeRabbit on #1017).
       // A torn barb (Barbed Volley) is a red tear, not a burn's flames.
-      const flare: Effect[] = event.torn === true ? [{ id: id(), kind: "tear", x: event.x, z: event.z, at }] : event.burn === true ? [{ id: id(), kind: "flare", x: event.x, z: event.z, at }] : event.skill === "ballistabolt" && event.burst !== undefined ? [{ id: id(), kind: "stomp", x: event.x, z: event.z, radius: event.burst, at }] : [];
+      const flare: Effect[] = event.torn === true ? [{ id: id(), kind: "tear", x: event.x, z: event.z, at, monster: event.monster }] : event.burn === true ? [{ id: id(), kind: "flare", x: event.x, z: event.z, at }] : event.skill === "ballistabolt" && event.burst !== undefined ? [{ id: id(), kind: "stomp", x: event.x, z: event.z, radius: event.burst, at }] : [];
       return shot && event.from ? [{ id: id(), kind: "shot", shot, from: event.from, to: { x: event.x, z: event.z }, monster: event.monster, ...shotAt(event, event.by), ...(event.burst === undefined ? {} : { burst: event.burst }) }, damage] : [...flare, damage];
     }
     // A train ran it over (The Metro): its number, as a hit's, though nobody struck it.

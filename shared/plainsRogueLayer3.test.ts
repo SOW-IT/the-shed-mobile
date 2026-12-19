@@ -1,19 +1,22 @@
 // The Rogue's layer 3 (docs/plains/plans/skills-layer3.md, PR 5): Flurry, Assassinate, Twin Shadows, Smoke Screen,
-// Cyclone and Barbed Volley, one under each of the Rogue's upgrades. The numbers are the plan's, before the 10% a layer
-// 3 carries from its upgrade's rank 5; the barb's rank 5 is trimmed from the plan's +120% to +115% to keep the Rogue
-// inside the 15% rule (plainsTreePower.test.ts). Older phones: plainsRoom.test.ts ("the eighth round of upgrades").
+// Cyclone and Barbed Volley, one under each of the Rogue's upgrades. Their shapes are the plan's; their damage is cut so
+// that each damage line adds about the same over its upgrade at rank 5 and the Rogue keeps inside the 15% rule
+// (plainsTreePower.test.ts), with Twin Shadows' primed stabs counted (Fable on #1020). Older phones: plainsRoom.test.ts
+// ("the eighth round: the Rogue's layer 3").
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, askCast, isCrit, newField, newFighter, STEP_MS, type Field, type FieldEvent, type Monster, type MonsterKind } from "./plains";
 import {
   barbOf,
   castAs,
   castPace,
+  flurryFirmUntil,
   isLayer3,
   JOB_SKILL_MAX,
   jobCooldownOf,
   jobSkillRow,
   knownBefore,
   shadowStepOf,
+  skillLineDps,
   smokeScreenOf,
   UPGRADE_SET,
   upgradeFrom,
@@ -53,6 +56,10 @@ const holdAndLetGo = (field: Field, skill: JobSkillId, heldMs: number) => {
   askCast(field, "me", skill, "release", null, false, heldMs);
   return [...charged, ...run(field, STEP_MS)];
 };
+/** Sets the monster's HP to one at which a hit `prefix` doesn't crit by the class's chance, so its roll is the plain one. */
+const plainRollAt = (m: Monster, prefix: string) => {
+  while (isCrit({ id: "me", job: "rogue" }, m, prefix)) m.hp -= 1;
+};
 /** Runs on until `count` hits have landed, or 3 s have passed. */
 const hitsUntil = (field: Field, count: number) => {
   let hits: Extract<FieldEvent, { kind: "hit" }>[] = [];
@@ -69,6 +76,17 @@ describe("the Rogue's layer 3 in the tree", () => {
       expect(jobSkillRow(id).job, id).toBe("rogue");
     }
     expect(UPGRADE_SET).toBe(8);
+  });
+
+  test("each damage line's rank 1 beats its upgrade's rank 5, and at rank 5 each adds about 0.17 weapon hits a second over it", () => {
+    const line = (id: JobSkillId, rank: number) => skillLineDps("rogue", id, rank).dps;
+    for (const id of ["flurry", "assassinate", "twinshadows", "cyclone", "barbedvolley"] as const) {
+      // Twin Shadows is counted as what it adds over a rank-5 Shadow Step, which the model counts as nothing.
+      const upgrade = line(UPGRADE_OF[id], JOB_SKILL_MAX);
+      expect(line(id, 1), id).toBeGreaterThan(upgrade);
+      expect(line(id, JOB_SKILL_MAX) - upgrade, id).toBeGreaterThan(0.15);
+      expect(line(id, JOB_SKILL_MAX) - upgrade, id).toBeLessThan(0.2);
+    }
   });
 
   test("a press of the class skill, or of the upgrade (an older phone's), casts the layer 3", () => {
@@ -99,6 +117,14 @@ describe("Flurry", () => {
     expect(hits.every((hit) => hit.monster === slime.id)).toBe(true);
   });
 
+  test("a lunge as long as it goes (a monster 3.5 off) still lands all five: the cast lasts to its last stab (CodeRabbit on #1020)", () => {
+    const field = rogue(taking("flurry"));
+    const [slime] = monsters(field, [{ x: 0, z: 3.5 }]);
+    const events = [...holdAndLetGo(field, "twinstab", 350), ...run(field, 1000)];
+    expect(ofKind(events, "cast")).toMatchObject([{ skill: "flurry", target: slime.id }]);
+    expect(ofKind(events, "hit").filter((hit) => hit.monster === slime.id)).toHaveLength(5);
+  });
+
   test("a monster chasing the Rogue, free to move, takes all five: each stab's small push doesn't carry it out of reach", () => {
     const field = rogue(taking("flurry"));
     const [slime] = monsters(field, [{ x: 0, z: 2.5 }], "slime", { chasing: "me", restUntil: 0 });
@@ -106,16 +132,30 @@ describe("Flurry", () => {
     expect(ofKind(events, "hit").filter((hit) => hit.monster === slime.id)).toHaveLength(5);
   });
 
-  test("the Rogue stands firm while its stabs land: a touch still hurts, but doesn't shove them out of reach of the rest", () => {
+  test("the Rogue stands firm while its stabs land: a touch still hurts, but doesn't shove them back", () => {
     const field = rogue(taking("flurry"));
     const me = field.fighters.me;
     // A slime close enough after the lunge that its touch lands between the stabs (it did on the plan's numbers).
     const [slime] = monsters(field, [{ x: 0, z: 2.5 }]);
-    const events = [...holdAndLetGo(field, "twinstab", 350), ...run(field, 900)];
+    let events = holdAndLetGo(field, "twinstab", 350);
+    const cast = me.cast;
+    expect(cast?.skill).toBe("flurry");
+    // Through the lunge, then step by step to the last stab: once forward, the Rogue never goes back.
+    events = [...events, ...run(field, 250)];
+    const landed = me.z;
+    let back = 0;
+    while (me.cast?.hitsAt && me.cast.hitsAt.length > 0) {
+      events = [...events, ...run(field, STEP_MS)];
+      back = Math.max(back, landed - me.z);
+    }
     expect(ofKind(events, "hurt").length).toBeGreaterThanOrEqual(1);
+    expect(back).toBe(0);
     expect(ofKind(events, "hit").filter((hit) => hit.monster === slime.id)).toHaveLength(5);
-    // Once its stabs are done, a touch shoves the Rogue as any.
-    expect(me.cast).toBeNull();
+    // The phone stands firm as long (usePlainsRoom): to the last stab, which the room lands at the step it falls in.
+    const lastStab = ofKind(events, "hit").at(-1)?.at ?? 0;
+    const firmUntil = flurryFirmUntil(cast?.at ?? 0, cast?.moveMs ?? 0);
+    expect(lastStab - firmUntil).toBeGreaterThanOrEqual(0);
+    expect(lastStab - firmUntil).toBeLessThan(STEP_MS);
   });
 });
 
@@ -141,6 +181,67 @@ describe("Assassinate", () => {
   });
 });
 
+describe("Assassinate and a barb (CodeRabbit on #1020)", () => {
+  /** A Rogue with both, a slime in front barbed by their own volley, then Assassinate at `hp`. */
+  const assassinateBarbed = (hp: number) => {
+    const field = rogue([...taking("assassinate"), ...taking("barbedvolley").slice(1)]);
+    const me = field.fighters.me;
+    const [slime] = monsters(field, [{ x: 0, z: 1.2 }]);
+    press(field, "fanofknives");
+    run(field, STEP_MS);
+    run(field, 400);
+    slime.hp = hp;
+    me.readyAt.assassinate = 0;
+    press(field, "backstab");
+    const events = [...run(field, STEP_MS), ...run(field, 400)];
+    return { field, me, slime, hits: ofKind(events, "hit").filter((hit) => hit.monster === slime.id) };
+  };
+
+  test("the barb torn by Assassinate's stab comes after it, as its own hit: the stab keeps what marks it", () => {
+    const { slime, hits } = assassinateBarbed(50_000);
+    expect(slime.barb).toBeUndefined();
+    expect(hits.map((hit) => [hit.skill, hit.torn ?? false])).toEqual([["assassinate", false], ["barbedvolley", true]]);
+  });
+
+  test("a kill the barb makes, after a stab that left the monster alive, doesn't make Assassinate ready again", () => {
+    // The HP at which the stab leaves it alive and the barb kills it: searched, as each roll depends on the HP.
+    let found: ReturnType<typeof assassinateBarbed> | undefined;
+    const { hits: big } = assassinateBarbed(50_000);
+    const [stab, tear] = big.map((hit) => hit.damage);
+    for (let hp = stab - 40; hp < stab + tear + 40 && !found; hp++) {
+      const tried = assassinateBarbed(hp);
+      const [stab, tear] = tried.hits;
+      if (stab?.skill === "assassinate" && (stab.left ?? 0) > 0 && tear?.torn && tear.left === 0) found = tried;
+    }
+    expect(found).toBeDefined();
+    if (!found) return;
+    expect(found.hits.some((hit) => hit.again)).toBe(false);
+    expect(found.me.readyAt.assassinate).toBeGreaterThan(found.field.now);
+  });
+});
+
+describe("a barb torn by another class's skill (CodeRabbit on #1020)", () => {
+  test("a Mage's Fireball on a barbed monster keeps its burst on its own hit; the tear is a hit of its own after it", () => {
+    const field = rogue(taking("barbedvolley"));
+    addFighter(field, newFighter("mage", { level: 30, exp: 0 }, { x: 0, z: -1.5 }, T0, undefined, {}, [], "mage", [{ id: "twinclaw", level: JOB_SKILL_MAX }, { id: "blink", level: JOB_SKILL_MAX }, { id: "groupheal", level: JOB_SKILL_MAX }, { id: "fireball", level: JOB_SKILL_MAX }]));
+    const [slime] = monsters(field, [{ x: 0, z: 1.2 }]);
+    press(field, "fanofknives");
+    run(field, STEP_MS);
+    run(field, 400);
+    expect(slime.barb?.by).toBe("me");
+    askCast(field, "mage", "twinclaw", "cast", null);
+    let events: FieldEvent[] = [];
+    for (let ms = 0; ms < 2000 && !events.some((e) => e.kind === "hit" && e.torn); ms += STEP_MS) events = [...events, ...run(field, STEP_MS)];
+    const hits = ofKind(events, "hit").filter((hit) => hit.monster === slime.id);
+    const ball = hits.find((hit) => hit.by === "mage" && hit.skill === "fireball");
+    const torn = hits.find((hit) => hit.torn);
+    expect(ball?.burst).toBeGreaterThan(0);
+    expect(torn?.by).toBe("me");
+    expect(torn?.burst).toBeUndefined();
+    expect(hits.findIndex((hit) => hit.torn)).toBeGreaterThan(hits.findIndex((hit) => hit.by === "mage" && hit.skill === "fireball"));
+  });
+});
+
 describe("Twin Shadows", () => {
   test("a sidestep, then the next two stabs are sure critical hits, and the third rolls as any", () => {
     const field = rogue(taking("twinshadows"));
@@ -152,12 +253,15 @@ describe("Twin Shadows", () => {
     expect(me.primed).toEqual({ until: cast[0].at + step.ms, bonus: step.bonus, left: 2 });
     run(field, 200);
     const [slime] = monsters(field, [{ x: me.x + Math.sin(me.heading), z: me.z + Math.cos(me.heading) }]);
-    // A plain roll for the third stab, so it shows the priming is spent.
-    while (isCrit({ id: "me", job: "rogue" }, slime, "sword")) slime.hp -= 1;
     me.input.attack = true;
     const hits = hitsUntil(field, 2);
     expect(hits.slice(0, 2).map((hit) => hit.crit)).toEqual([true, true]);
     expect(me.primed).toBeNull();
+    // The third rolls as any stab: at an HP where the roll is a plain one, it is.
+    plainRollAt(slime, "sword");
+    const [third] = hitsUntil(field, 1);
+    me.input.attack = false;
+    expect(third.crit).toBeUndefined();
   });
 });
 
@@ -184,6 +288,29 @@ describe("Smoke Screen", () => {
   });
 });
 
+describe("Smoke Screen, hit from inside", () => {
+  test("a teammate in the cloud who hits a monster is found by it, and it stays on them while they're in the cloud; the others it lost stay lost", () => {
+    const field = rogue(taking("smokescreen"));
+    rogue([], "inside", { x: 1, z: 0 }, field);
+    const [hit, other] = monsters(field, [{ x: 1, z: 1.4 }, { x: -3, z: 3 }], "slime", { restUntil: 0, chasing: "inside" });
+    other.chasing = "me";
+    press(field, "dodge");
+    run(field, STEP_MS);
+    expect([hit.chasing, other.chasing]).toEqual([null, null]);
+    // The teammate swings at the slime beside them, from inside the cloud.
+    const inside = field.fighters.inside;
+    inside.heading = 0;
+    inside.input.attack = true;
+    let landed = false;
+    for (let ms = 0; ms < 1500 && !landed; ms += STEP_MS) landed = ofKind(run(field, STEP_MS), "hit").some((e) => e.monster === hit.id && e.by === "inside");
+    inside.input.attack = false;
+    expect(landed).toBe(true);
+    run(field, 600);
+    expect(hit.chasing).toBe("inside");
+    expect(other.chasing).toBeNull();
+  });
+});
+
 describe("Cyclone", () => {
   test("five hits on what is round the Rogue, who can walk while spinning, at 60% of their pace", () => {
     const field = rogue(taking("cyclone"));
@@ -194,6 +321,23 @@ describe("Cyclone", () => {
     expect(ofKind(events, "hit").filter((hit) => hit.monster === near.id)).toHaveLength(5);
     expect(out.hp).toBe(50_000);
     expect(castPace("cyclone")).toBe(0.6);
+  });
+
+  test("the Rogue walks at 60% of their pace while it spins", () => {
+    const walked = (spin: boolean) => {
+      const field = rogue(taking("cyclone"));
+      monsters(field, []);
+      const me = field.fighters.me;
+      if (spin) {
+        press(field, "fanofknives");
+        run(field, STEP_MS);
+      }
+      const from = { x: me.x, z: me.z };
+      me.input.stick = { x: 1, z: 0 };
+      run(field, 500);
+      return Math.hypot(me.x - from.x, me.z - from.z);
+    };
+    expect(walked(true) / walked(false)).toBeCloseTo(0.6, 2);
   });
 
   test("a monster chasing the Rogue, free to move, takes nearly every spin: the push is small enough to keep it in", () => {
@@ -231,5 +375,27 @@ describe("Barbed Volley", () => {
     me.input.attack = true;
     const late = hitsUntil(field, 2);
     expect(late.filter((hit) => hit.torn)).toEqual([]);
+  });
+
+  test("another player's hit tears it: the extra is the Rogue's, and the monster stays on the one who tore it", () => {
+    const field = rogue(taking("barbedvolley"));
+    rogue([], "ally", { x: 0, z: 2.6 }, field);
+    const [slime] = monsters(field, [{ x: 0, z: 1.6 }], "slime", { restUntil: 0 });
+    press(field, "fanofknives");
+    run(field, STEP_MS);
+    run(field, 400);
+    expect(slime.barb?.by).toBe("me");
+    // The ally, beyond the slime, turns and stabs it.
+    const ally = field.fighters.ally;
+    ally.heading = Math.PI;
+    ally.input.attack = true;
+    let events: FieldEvent[] = [];
+    for (let ms = 0; ms < 1500 && !events.some((e) => e.kind === "hit" && e.torn); ms += STEP_MS) events = [...events, ...run(field, STEP_MS)];
+    ally.input.attack = false;
+    const hits = ofKind(events, "hit").filter((hit) => hit.monster === slime.id);
+    expect(hits.find((hit) => hit.by === "ally" && !hit.torn)).toBeDefined();
+    expect(hits.find((hit) => hit.torn)?.by).toBe("me");
+    expect(slime.barb).toBeUndefined();
+    expect(slime.chasing).toBe("ally");
   });
 });

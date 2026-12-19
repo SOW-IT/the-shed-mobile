@@ -71,7 +71,7 @@ import {
   SAID_BOSSES,
 } from "./plains";
 import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
-import { classLearnedOf, isCastSkill, isJobSkillId, isWormholeSkill, jobOf, jobSkillLevel, knownBefore, oldRankOf, oldUnits, starfall, starfallMarks, UPGRADE_SET, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
+import { classLearnedOf, isCastSkill, isJobSkillId, isWormholeSkill, jobOf, jobSkillLevel, jobSkillRow, knownBefore, oldRankOf, oldUnits, starfall, starfallMarks, UPGRADE_SET, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import { learnedOf, type Learned } from "./plainsSkills";
@@ -1177,7 +1177,16 @@ const learnedFields = (learned: LearnedJobSkills, set: number): { jobSkills: Lea
  * skill it comes from, which that phone can draw. A wormhole's drag is told as a push from the monster's far side,
  * which the first build with upgrades plays (`pushedFrom`).
  */
+/** The round that brought the `burn` flag on a hit (the Mage's layer 3, 18 Dec 2026): a phone before it plays a hit's knockback whatever. */
+const BURN_SET = jobSkillRow("pyroblast").set ?? 6;
+
 const eventKnownBefore = (event: FieldEvent, set: number): FieldEvent => {
+  // A burn's tick or a torn barb pushes nothing. A phone from before the `burn` flag predicts a knockback for any hit of
+  // its own that names a skill, so it is told one as a plain hit: a number, no push (Fable on #1020).
+  if (event.kind === "hit" && event.burn && set < BURN_SET) {
+    const { skill: _skill, burn: _burn, torn: _torn, ...plain } = event;
+    return plain;
+  }
   if (event.kind !== "hit" && event.kind !== "cast" && event.kind !== "fizzle" && event.kind !== "shot") return event;
   if (event.skill === undefined || knownBefore(event.skill, set) === event.skill) return event;
   const known = { ...event, skill: knownBefore(event.skill, set) };

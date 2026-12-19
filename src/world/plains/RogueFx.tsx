@@ -56,7 +56,7 @@ export const BladeStormFx = ({ cam, at, size, lasts, age, hits = BLADE_HITS_MS, 
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fade }]} testID={testID}>
       <GroundRing cam={cam} at={at} radius={Math.max(0.05, size * open)} fill={colours.bladeGlow} edge={colours.bladeShadow} opacity={0.5 + 0.4 * pulse} width={2.2 + 1.8 * pulse} />
       <GroundRing cam={cam} at={at} radius={Math.max(0.05, size * 0.56 * open)} fill="transparent" edge={colours.bladeGlow} opacity={0.3 + 0.4 * pulse} width={1.4} />
-      {BLADE_HITS_MS.map((hitMs) => {
+      {hits.map((hitMs) => {
         if (age < hitMs || age - hitMs >= 180) return null;
         const u = (age - hitMs) / 180;
         return (

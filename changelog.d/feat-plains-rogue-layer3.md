@@ -4,4 +4,4 @@
 
 ### Changed
 
-- The Plains: monsters from Lv. 19 have about 1% more HP, rising to 3.5% more from Lv. 35, as the Rogue's layer 3 makes the average class's skills hit harder.
+- The Plains: monsters from Lv. 28 have about 1% more HP, rising to 3.5% more from Lv. 50, as the Rogue's layer 3 makes the average class's skills hit harder.

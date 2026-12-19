@@ -43,7 +43,7 @@ import {
   type JobSkillId,
   type LearnedJobSkills,
 } from "./plainsJobs";
-import { stabCritOf, barbOf, castAs, castPace, CHARGE_BOSS_DAZE, isBackstab, isBladeRing, isDaggerFan, isPrimeSkill, smokeScreenOf, hushMsOf, isFanShot, isPierceSkill, isPinShot, isStarSkill, isTripleArrow, headingFromTo, nailOf, starfall, starfallMarks, stormWall, sureCritOf, chargeDazeMsOf, dazeMsOf, guardOf, heldSwing, isDodgeSkill, isGuardSkill, isHeldSwing, isLungeStab, isRushSkill, isTeleportSkill, jobSplashShare, RUSH_GRACE_MS, shadowStepOf, smokeMsOf } from "./plainsJobs";
+import { MELEE_STUN_MS, stabCritOf, barbOf, castAs, castPace, CHARGE_BOSS_DAZE, isBackstab, isBladeRing, isDaggerFan, isPrimeSkill, smokeScreenOf, hushMsOf, isFanShot, isPierceSkill, isPinShot, isStarSkill, isTripleArrow, headingFromTo, nailOf, starfall, starfallMarks, stormWall, sureCritOf, chargeDazeMsOf, dazeMsOf, guardOf, heldSwing, isDodgeSkill, isGuardSkill, isHeldSwing, isLungeStab, isRushSkill, isTeleportSkill, jobSplashShare, RUSH_GRACE_MS, shadowStepOf, smokeMsOf } from "./plainsJobs";
 import { GROUND_AIM_DEAD_ZONE, groundAimOf, groundAimSpot } from "./plainsGroundAim";
 import { BEAM, beamShare, damageCut, GALE, galeShare, isUltimateId, METER_FILL_SECONDS, meterAfter, meterFull, RAGE, ULTIMATES, ultimateLastsMs, VEIL, type UltimateId } from "./plainsUltimates";
 import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Potions } from "./plainsPotions";
@@ -113,7 +113,7 @@ export const walkSpeed = (job?: Job) => WALK_SPEED * walkMultiplier(job);
 export const BUMP_GUARD_MS = 1000;
 export const KNOCKBACK = 1;
 export const HIT_KNOCKBACK = 0.5;
-export const HIT_STUN_MS = 800;
+export const HIT_STUN_MS = MELEE_STUN_MS;
 export const KNOCK_MS = 200;
 export const HIT_STOP_MS = 70;
 export const SPAWN_MS = 1000;
@@ -521,9 +521,9 @@ export const monsterExp = (level: number) =>
  */
 const TREE_POWER_FROM = 10;
 const TREE_POWER: readonly number[] = [
-  1, 1, 1.01, 1.02, 1.03, 1.04, 1.05, 1.07, 1.09, 1.1, 1.11, 1.11, 1.11, 1.11, 1.11,
-  1.11, 1.11, 1.11, 1.12, 1.14, 1.15, 1.15, 1.16, 1.16, 1.17, 1.18, 1.18, 1.19, 1.19, 1.2,
-  1.2, 1.2, 1.2, 1.2, 1.21, 1.21, 1.21, 1.21, 1.22, 1.22, 1.22, 1.22, 1.23,
+  1, 1, 1.01, 1.02, 1.03, 1.04, 1.05, 1.07, 1.09, 1.09, 1.1, 1.1, 1.1, 1.1, 1.1,
+  1.11, 1.11, 1.11, 1.12, 1.12, 1.13, 1.14, 1.14, 1.15, 1.15, 1.16, 1.16, 1.17, 1.17, 1.18,
+  1.18, 1.18, 1.18, 1.19, 1.19, 1.19, 1.2, 1.2, 1.21, 1.21, 1.22, 1.22, 1.23,
 ];
 export const treePower = (level: number) => (level < TREE_POWER_FROM ? 1 : TREE_POWER[Math.min(TREE_POWER.length - 1, Math.floor(level) - TREE_POWER_FROM)]);
 /**
@@ -2610,7 +2610,7 @@ export type Fighter = {
   /** `left`: how many stabs it still primes (Twin Shadows' two); one when not given. */
   primed?: { until: number; bonus: number; left?: number } | null;
   /** Smoke Screen's cloud, where the Rogue stepped from: every player in it is lost to the monsters chasing them until `until`. */
-  cloud?: Spot & { radius: number; until: number };
+  cloud?: Spot & { radius: number; at: number; until: number };
   chilledUntil?: number;
   /** Until when the Crystal Spider's lights out keeps their own light at DIMMED_SHARE of its reach. */
   dimmedUntil?: number;
@@ -2672,6 +2672,8 @@ export type Monster = {
   restUntil: number;
   damage: Record<string, number>;
   hitAt: number;
+  /** Who last hit it, and when (not a burn's tick or a torn barb): Smoke Screen doesn't hide a player from a monster they hit while in it. The room's own. */
+  struck?: { by: string; at: number };
   stunUntil: number;
   push: Push | null;
   bornAt: number;
@@ -2789,6 +2791,8 @@ export type Field = {
   now: number;
   fighters: Record<string, Fighter>;
   monsters: Monster[];
+  /** Barbed monsters hit this step, whose barbs are torn out once the hit that tore each is done (`tearBarbs`). */
+  tears?: Monster[];
   respawns: number[];
   /**
    * The kind each kill took, oldest first, beside `respawns` (every respawn
@@ -3920,6 +3924,7 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
   if (skill === undefined || !isUltimateId(skill)) fillMeter(field, f, dealt);
   target.hp -= damage;
   target.hitAt = field.now;
+  if (!burn) target.struck = { by: f.id, at: field.now };
   // A burn's tick only hurts: it doesn't stun its monster or stop a push under way (Fable on #1013: Hallowed Ground's
   // ticks took the sword's 800 ms stun, holding every monster on the circle 80% of its 6 s).
   if (!stomping && !burn) {
@@ -3935,11 +3940,12 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
   target.damage[f.id] = (target.damage[f.id] ?? 0) + damage;
   // A hit wakes a sleeping pale newt.
   delete target.asleep;
-  // Hit by the Rogue it lost in the smoke: it has found them again.
-  if (target.lost?.fighter === f.id) delete target.lost;
+  // Hit by the Rogue it lost in the smoke: it has found them again. A torn barb doesn't find them.
+  if (target.lost?.fighter === f.id && !torn) delete target.lost;
   // A monster a War Cry turned on its Warrior stays on them until the cry is over, whoever else hits it.
   const taunted = target.taunt !== undefined && target.taunt.fighter !== f.id && field.now < target.taunt.until && field.fighters[target.taunt.fighter]?.dead === false;
-  if (!veiled(f, field.now) && !taunted) {
+  // A torn barb is the thrower's hit, but whoever tore it keeps the monster: it doesn't turn on the thrower (Fable on #1020).
+  if (!veiled(f, field.now) && !taunted && !torn) {
     const starts = target.chasing !== f.id;
     target.chasing = f.id;
     target.farSince = null;
@@ -3949,8 +3955,10 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
   }
   events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(armoured ? { shell: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}), ...(burn ? { burn: true as const } : {}), ...(torn ? { torn: true as const } : {}) });
   if (target.hp > 0) {
-    // Any hit on a barbed monster, from anyone, tears Barbed Volley's barb out.
-    tearBarb(field, target, events);
+    // Any hit on a barbed monster, from anyone, tears Barbed Volley's barb out: once this fighter's own hit is done
+    // (`tearBarbs`), so what their skill marks on its hit (Assassinate's `again`, a sure crit, a burst) marks that hit,
+    // and a kill the barb makes isn't taken for theirs (CodeRabbit on #1020).
+    if (target.barb) (field.tears ??= []).push(target);
     return dealt;
   }
   slay(field, target, f.id, push, events);
@@ -4691,7 +4699,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   if (skill === "smokescreen") {
     // A cloud that stays where the Rogue stepped from: every player in it is lost to the monsters chasing them (`hideInSmoke`).
     const cloud = smokeScreenOf(level);
-    f.cloud = { x: from.x, z: from.z, radius: cloud.radius, until: at + cloud.ms };
+    f.cloud = { x: from.x, z: from.z, radius: cloud.radius, at, until: at + cloud.ms };
     hideInSmoke(field);
     events.push(castEvent(f, cast, from, { ...to, spot: from, size: cloud.radius, lasts: cloud.ms }));
     return true;
@@ -4963,6 +4971,14 @@ const landDaggerVolley = (field: Field, f: Fighter, cast: Cast, skill: JobSkillI
  * Barbed Volley's barb: the next hit on its monster, from anyone, tears it out for `more` of a weapon hit of the Rogue
  * who threw it, credited to them. Torn, it only hurts: no stun, no push, as a burn's tick. A barb outstays its 5 s unused.
  */
+/** The barbs hits tore out this step, struck now, after the hits that tore them. */
+const tearBarbs = (field: Field, events: FieldEvent[]) => {
+  const tears = field.tears;
+  if (!tears || tears.length === 0) return;
+  delete field.tears;
+  for (const target of new Set(tears)) tearBarb(field, target, events);
+};
+
 const tearBarb = (field: Field, target: Monster, events: FieldEvent[]) => {
   const barb = target.barb;
   if (!barb) return;
@@ -4997,9 +5013,12 @@ const hideInSmoke = (field: Field) => {
   });
   if (clouds.length === 0) return;
   for (const p of Object.values(field.fighters)) {
-    if (p.dead || p.away || !clouds.some((cloud) => Math.hypot(p.x - cloud.x, p.z - cloud.z) <= cloud.radius)) continue;
+    const inside = clouds.filter((cloud) => Math.hypot(p.x - cloud.x, p.z - cloud.z) <= cloud.radius);
+    if (p.dead || p.away || inside.length === 0) continue;
     const until = field.now + SMOKE_LINGER_MS;
-    loseChasers(field, p, until);
+    // A monster this player has hit since the cloud they stand in was thrown has found them: it keeps the chase (Fable on #1020).
+    const laid = Math.min(...inside.map((cloud) => cloud.at));
+    loseChasers(field, p, until, (m) => m.struck !== undefined && m.struck.by === p.id && m.struck.at >= laid);
     for (const m of field.monsters) if (m.lost?.fighter === p.id && m.lost.until < until) m.lost.until = until;
   }
 };
@@ -5008,9 +5027,9 @@ const hideInSmoke = (field: Field) => {
  * Smoke Bomb: every monster chasing the Rogue stops and loses them until `until`, when it takes up the chase again
  * if it has no one else to chase. Hitting it before then ends that at once (`strike`). A boss is never fooled.
  */
-const loseChasers = (field: Field, f: Fighter, until: number) => {
+const loseChasers = (field: Field, f: Fighter, until: number, spared: (m: Monster) => boolean = () => false) => {
   for (const m of field.monsters) {
-    if (m.chasing !== f.id || isBossKind(m.kind)) continue;
+    if (m.chasing !== f.id || isBossKind(m.kind) || spared(m)) continue;
     stopChasing(m);
     m.lost = { fighter: f.id, until };
   }
@@ -6943,7 +6962,9 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     ultimateTick(field, f, events);
     swing(field, f, events);
     drink(field, f, events);
+    tearBarbs(field, events);
   }
+  tearBarbs(field, events);
   hideInSmoke(field);
   for (const m of field.monsters) moveMonster(field, m, dt, events);
   // Trains after touches: a monster's bump in the same step would otherwise take the place of the train's throw and

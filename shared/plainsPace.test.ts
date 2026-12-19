@@ -90,7 +90,13 @@ const ROUNDED_FROM = 20;
 // Lv. 39, the first on The Mountains 2, since the Archer's layer 3 (PR 4 of the skills rework) lifted the tree's power
 // there by 0.01 to 0.02: whole hits a kill on either side of it moved, and it came out 5.4% quicker than Lv. 38 (was 0.6%).
 const NEW_MAP_QUICKER: Readonly<Record<number, number>> = { 39: 0.94, 52: 0.9, 65: 0.87, 70: 0.9 };
-const quickestAt = (level: number, otherwise: number) => NEW_MAP_QUICKER[level] ?? otherwise;
+/**
+ * Levels on no new map that come out quicker than the one before by more than 3%, from whole hits a kill: Lv. 43, since
+ * the Rogue's layer 3 (PR 5 of the skills rework) set the tree's power at Lv. 42 0.02 lower and at Lv. 43 0.01 lower,
+ * and a kill there takes one hit fewer than at Lv. 42 (5.1% quicker). The tree's power is the model's, not set by hand.
+ */
+const ROUNDED_QUICKER: Readonly<Record<number, number>> = { 43: 0.94 };
+const quickestAt = (level: number, otherwise: number) => NEW_MAP_QUICKER[level] ?? ROUNDED_QUICKER[level] ?? otherwise;
 /** The geometric mean: the typical step from one level to the next. */
 /**
  * Lv. 30's weapon makes its level only 0.4% quicker since 17 Dec 2026 (was 3%): a hit gains 2 a level, so the weapon is

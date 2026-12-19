@@ -105,11 +105,11 @@ describe("the tree's power", () => {
     expect(Math.round(archerGain * 1000) / 1000).toBe(1.115);
   });
 
-  test("the Rogue's layer 3 (PR 5) adds about 15% for the Rogue at Lv. 75 (the plan's 2.78 to 3.17 is 14%), so 1.19 there goes to 1.23; the Warrior has none yet", () => {
+  test("the Rogue's layer 3 (PR 5) adds about 14.5% for the Rogue at Lv. 75 (the plan's 2.78 to 3.17 is 14%), so 1.19 there goes to 1.23; the Warrior has none yet", () => {
     const points = jobPoints(75);
     const rogueGain = bestDps("rogue", points, JOB_SKILL_MAX) / bestDps("rogue", points, JOB_SKILL_MAX, undefined, false);
-    expect(Math.round(rogueGain * 1000) / 1000).toBe(1.15);
-    expect(Math.round(bestDps("rogue", points, JOB_SKILL_MAX) * 100) / 100).toBe(3.19);
+    expect(Math.round(rogueGain * 1000) / 1000).toBe(1.145);
+    expect(Math.round(bestDps("rogue", points, JOB_SKILL_MAX) * 100) / 100).toBe(3.18);
     expect(bestDps("warrior", points, JOB_SKILL_MAX)).toBe(bestDps("warrior", points, JOB_SKILL_MAX, undefined, false));
     expect(treePower(75)).toBe(1.23);
   });
@@ -123,14 +123,15 @@ describe("the tree's power", () => {
       const strongest = Math.max(...JOB_IDS.map((job) => bestDps(job, points, JOB_SKILL_MAX, undefined, false)));
       for (const job of JOB_IDS) expect(bestDps(job, points, JOB_SKILL_MAX) / strongest, `${job} at Lv. ${level}`).toBeLessThanOrEqual(1.15);
     }
-    // At Lv. 75 the Rogue's 3.19 with its layer 3 is the strongest, 15% (just under) past its own 2.77 without, the
-    // strongest without any. The Archer's 2.93 is 8% under it and the Mage's 2.69 16%. Its Flurry and Barbed Volley
-    // together are what reach the edge, from Lv. 37: the barb's +120% (before the top rank's 10%) is +115% to stay under.
+    // At Lv. 75 the Rogue's 3.18 with its layer 3 is the strongest, 14.5% past its own 2.77 without, the strongest
+    // without any. The Archer's 2.93 is 8% under it and the Mage's 2.69 15%. Twin Shadows' two primed stabs count (what
+    // they add over a rank-5 Shadow Step's one), so the Rogue's three damage lines share the 15%: each of its layer 3s
+    // adds about 0.17 weapon hits a second over its upgrade at rank 5 (Fable on #1020; plainsRogueLayer3.test.ts).
     const points = jobPoints(75);
     const rogue = bestDps("rogue", points, JOB_SKILL_MAX);
     const strongestWithout = Math.max(...JOB_IDS.map((job) => bestDps(job, points, JOB_SKILL_MAX, undefined, false)));
     expect(strongestWithout).toBe(bestDps("rogue", points, JOB_SKILL_MAX, undefined, false));
-    expect(Math.round((rogue / strongestWithout) * 1000) / 1000).toBe(1.15);
+    expect(Math.round((rogue / strongestWithout) * 1000) / 1000).toBe(1.145);
     expect(Math.round(bestDps("mage", points, JOB_SKILL_MAX) * 100) / 100).toBe(2.69);
     expect(Math.round(bestDps("archer", points, JOB_SKILL_MAX) * 100) / 100).toBe(2.93);
   });
