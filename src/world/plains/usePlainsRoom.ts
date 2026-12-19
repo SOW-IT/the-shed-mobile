@@ -130,7 +130,7 @@ export type Effect =
   | { id: number; kind: "gale"; from: { x: number; z: number }; to: { x: number; z: number }; heading: number; at: number };
 
 export type TrailSkill = "dash" | "pierce" | "blink" | "dodge" | "rollshot" | "twinstab" | "rush";
-export type ZoneSkill = "groupheal" | "arrowrain" | "arrowstorm" | "fallingstar" | "fanofknives" | "bladestorm" | "daggervolley" | "smokebomb" | "cyclone" | "barbedvolley" | "smokescreen" | "cleave" | "crushingblow" | "whirlwind" | "warcry" | "warp" | "novastep" | "sanctuary" | "guardianlight" | "singularity" | "shockstep" | "hallowedground" | "lifeward" | "stormwall" | "starfall" | "staggerblow" | "rallyingcry";
+export type ZoneSkill = "groupheal" | "arrowrain" | "arrowstorm" | "fallingstar" | "arcaneorb" | "orbexplosion" | "chainreaction" | "meteororb" | "meteorshower" | "fanofknives" | "bladestorm" | "daggervolley" | "smokebomb" | "cyclone" | "barbedvolley" | "smokescreen" | "cleave" | "crushingblow" | "whirlwind" | "warcry" | "warp" | "novastep" | "sanctuary" | "guardianlight" | "singularity" | "shockstep" | "hallowedground" | "lifeward" | "stormwall" | "starfall" | "staggerblow" | "rallyingcry";
 
 type ChargeAim = { heading: number; spot: { x: number; z: number } | null };
 

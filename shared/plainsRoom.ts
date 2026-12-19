@@ -71,7 +71,7 @@ import {
   SAID_BOSSES,
 } from "./plains";
 import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
-import { classLearnedOf, isCastSkill, isJobSkillId, isWormholeSkill, jobOf, jobSkillLevel, jobSkillRow, knownBefore, oldRankOf, oldUnits, starfall, starfallMarks, UPGRADE_SET, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
+import { classLearnedOf, isCastSkill, isJobSkillId, isWormholeSkill, jobOf, jobSkillLevel, jobSkillRow, knownBefore, oldRankOf, oldUnits, starfall, starfallMarks, unknownTo, UPGRADE_SET, type CastSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import { learnedOf, type Learned } from "./plainsSkills";
@@ -1140,8 +1140,14 @@ export const filterStateFor = (
   const flyers = can(version, "flyers");
   const monsters = flyers ? hpShown : hpShown.map((m) => (m.move && newFlierMove(m.kind, m.move) ? withoutMove(m) : m));
   const classes = can(version, "class-skills");
+  const set = can(version, "upgrades") ? upgradeSet : 0;
   const events: FieldEvent[] = [];
-  for (const sentEvent of state.events) {
+  for (const raw of state.events) {
+    // First what this round of upgrades doesn't know, then what a phone from before classes doesn't: a fourth skill's
+    // hit loses its skill there, and with it what says it is one, so its burst would go to a phone before classes
+    // (CodeRabbit on #1025).
+    const sentEvent = set >= UPGRADE_SET ? raw : eventKnownBefore(raw, set);
+    if (sentEvent === null) continue;
     const skilled = classes ? sentEvent : withoutClassSkills(sentEvent);
     if (skilled === null) continue;
     const event = topped ? skilled : leftKnownBefore(skilled, monsterKinds);
@@ -1165,9 +1171,8 @@ export const filterStateFor = (
   const skilled = classes ? unlocked : unlocked.map(fighterWithoutClassSkills);
   const armed = can(version, "class-weapons") ? skilled : skilled.map(withoutClassWeapon);
   const chatting = can(version, "chat") ? armed : armed.map(withoutMember);
-  const set = can(version, "upgrades") ? upgradeSet : 0;
   if (set >= UPGRADE_SET) return { ...state, fighters: chatting, monsters, events };
-  return { ...state, fighters: chatting.map((f) => fighterKnownBefore(f, set)), monsters, events: events.map((event) => eventKnownBefore(event, set)) };
+  return { ...state, fighters: chatting.map((f) => fighterKnownBefore(f, set)), monsters, events };
 };
 
 const upgradeSetOf = (said: unknown) => (typeof said === "number" && Number.isFinite(said) ? Math.max(1, Math.floor(said)) : 1);
@@ -1178,7 +1183,7 @@ const upgradeSetOf = (said: unknown) => (typeof said === "number" && Number.isFi
  * `jobSkills` and `jobUpgrades`, its copy in old ranks (1 to 10) that apps from before ranks went to 5 read.
  */
 const learnedFields = (learned: LearnedJobSkills, set: number): { jobSkills: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; classRanks: LearnedJobSkills } => {
-  const drawn = learned.filter((entry) => isCastSkill(entry.id) && knownBefore(entry.id, set) === entry.id);
+  const drawn = learned.filter((entry) => isCastSkill(entry.id) && knownBefore(entry.id, set) === entry.id && !unknownTo(entry.id, set));
   const { jobSkills, jobUpgrades } = oldUnits(drawn);
   return { jobSkills, ...(jobUpgrades.length > 0 ? { jobUpgrades } : {}), classRanks: drawn };
 };
@@ -1193,7 +1198,14 @@ const BURN_SET = jobSkillRow("pyroblast").set ?? 6;
 /** The round that brought Rallying Cry's lift (the Warrior's layer 3): a phone before it doesn't walk its player faster. */
 const RALLY_SET = jobSkillRow("rallyingcry").set ?? 9;
 
-const eventKnownBefore = (event: FieldEvent, set: number): FieldEvent => {
+const eventKnownBefore = (event: FieldEvent, set: number): FieldEvent | null => {
+  // A fourth class skill this phone doesn't know: nothing of its casts, and its hits as plain hits.
+  if ((event.kind === "cast" || event.kind === "fizzle" || event.kind === "shot") && unknownTo(event.skill, set)) return null;
+  if (event.kind === "hit" && unknownTo(event.skill, set)) {
+    // Without `from` too: a phone draws a Mage's hit with a `from` and no skill as Twin Claw's claw flying.
+    const { skill: _skill, burst: _burst, burstFrom: _burstFrom, from: _from, ...plain } = event;
+    return plain;
+  }
   // A burn's tick or a torn barb pushes nothing. A phone from before the `burn` flag predicts a knockback for any hit of
   // its own that names a skill, so it is told one as a plain hit: a number, no push (Fable on #1020).
   if (event.kind === "hit" && event.burn && set < BURN_SET) {
@@ -1221,6 +1233,16 @@ const eventKnownBefore = (event: FieldEvent, set: number): FieldEvent => {
 };
 
 const fighterKnownBefore = (f: SentFighter, set: number): SentFighter => {
+  if ((f.cast !== undefined && f.cast !== null && unknownTo(f.cast.skill, set)) || unknownTo(f.charged, set)) {
+    const plain: SentFighter = { ...f };
+    if (unknownTo(f.cast?.skill, set)) plain.cast = null;
+    if (unknownTo(f.charged, set)) {
+      delete plain.charged;
+      delete plain.chargedRank;
+      plain.charging = null;
+    }
+    return fighterKnownBefore(plain, set);
+  }
   const cast = f.cast !== undefined && f.cast !== null && knownBefore(f.cast.skill, set) !== f.cast.skill ? { ...f.cast, skill: knownBefore(f.cast.skill, set) } : f.cast;
   const charged = f.charged !== undefined && knownBefore(f.charged, set) !== f.charged ? knownBefore(f.charged, set) : f.charged;
   if (cast === f.cast && charged === f.charged) return f;
@@ -1230,7 +1252,7 @@ const fighterKnownBefore = (f: SentFighter, set: number): SentFighter => {
 /** Running cooldowns for a phone that can't draw every upgrade: one it can't goes on the skill it comes from. */
 const readyKnownBefore = (readyAt: ReadyAt, set: number): ReadyAt => {
   const known: ReadyAt = {};
-  for (const [skill, at] of Object.entries(readyAt)) if (isCastSkill(skill) && at !== undefined) known[knownBefore(skill, set)] = Math.max(known[knownBefore(skill, set)] ?? 0, at);
+  for (const [skill, at] of Object.entries(readyAt)) if (isCastSkill(skill) && at !== undefined && !unknownTo(skill, set)) known[knownBefore(skill, set)] = Math.max(known[knownBefore(skill, set)] ?? 0, at);
   return known;
 };
 

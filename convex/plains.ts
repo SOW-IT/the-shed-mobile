@@ -3,7 +3,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
 import { acceptClaim, classQuestExp, gainExp, GIANT_SNAIL_KIND, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, questReady, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
 import { canEquip, classLockOf, classWeaponOf, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearCatalogue, type GearSlot, type GearSpec } from "../shared/plainsGear";
-import { canChooseClassVersion, canRaiseJobSkill, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, classLearnedOf, isJobSkillId, oldUnits, ranksBackOf, JOB_MIN_LEVEL, JOB_RESET_COINS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobArticle, jobOf, jobPointsLeft, JOBS, jobSkillLevel, pathReset, raisedJobSkill, upgradeFrom, upgradeState, type Job, type LearnedJobSkills } from "../shared/plainsJobs";
+import { canChooseClassVersion, canRaiseJobSkill, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, classLearnedOf, isJobSkillId, oldUnits, ranksBackOf, JOB_MIN_LEVEL, JOB_RESET_COINS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobArticle, jobOf, jobPointsLeft, JOBS, jobSkillLevel, opensAtOf, pathReset, raisedJobSkill, rootOf, upgradeFrom, upgradeState, type Job, type LearnedJobSkills } from "../shared/plainsJobs";
 import { afterDrinking, isPotionId, packPrice, packsThatFit, POTION_CARRY_MAX, POTIONS, potionsOf } from "../shared/plainsPotions";
 import { GEAR_KEEPER_NPCS, keeperFirstName, sellsGear, sellsPotion, soldElsewhere, type GearKeeper } from "../shared/plainsShops";
 import { hpNow, hpToKeep, restForCap } from "../shared/plainsFountain";
@@ -458,6 +458,7 @@ export const learnJobSkill = mutation({
     const state = upgradeState(learned, skill);
     if (from !== undefined && state === "locked") throw new ConvexError(`${spec.name} unlocks when ${JOB_SKILL_TABLE[from].name} reaches rank ${JOB_SKILL_MAX}.`);
     if (from !== undefined && state === "closed") throw new ConvexError(`You chose the other path from ${JOB_SKILL_TABLE[from].name}. ${spec.name} stays locked.`);
+    if (level < opensAtOf(skill)) throw new ConvexError(`${JOB_SKILL_TABLE[rootOf(skill)].name} opens at Lv. ${opensAtOf(skill)}.`);
     if (jobPointsLeft(level, learned) < 1 || !canRaiseJobSkill(level, job, learned, skill)) throw new ConvexError("You have no class points left. You get one each level.");
     const patch = classPatchOf(row, job, raisedJobSkill(learned, skill));
     await ctx.db.patch("plainsProfiles", row._id, patch);

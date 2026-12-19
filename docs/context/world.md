@@ -937,6 +937,13 @@ is layer 2 and the
 class skill layer 1.
 _Avoid_: tier 3, third upgrade, ultimate (an Ultimate is the meter skill)
 
+**Fourth skill**:
+A class's fourth class skill, from Lv. 20, on the fourth button: the Mage's
+Arcane Orb from 19 Dec 2026, the other classes' to come. It has its own pair of
+**Upgrades** and a **Layer 3** under each, as the first three do. Before
+Lv. 20 it shows in the **Skill tree**, shut.
+_Avoid_: fourth slot skill, bonus skill, ultimate (an Ultimate is the meter skill)
+
 **Path**:
 The **Upgrade** you chose from a pair, with the **Layer 3** under it. Wilfred
 switches one: 50 coins for a layer 3 alone, 100 for an upgrade with its layer

@@ -156,6 +156,18 @@ type JobSkillRow = {
   rally?: Scale;
   /** The next swing on the monster it hits, within this many ms, is a sure critical hit (Juggernaut). */
   sureSwingMs?: number;
+  /**
+   * A fourth class skill (docs/plains/plans/skills-layer3.md, section 4): it opens at this level, on the F ring, where
+   * the first three open from the start.
+   */
+  opensAt?: number;
+  /** How fast it travels, in units a second (Arcane Orb's orb), and how far apart its hits on one monster land. */
+  speed?: number;
+  /** Each monster it touches bursts (Orb Explosion): this share to every monster within `burstRadius` of it, it too. */
+  burst?: Scale;
+  burstRadius?: number;
+  /** A monster a burst kills bursts again, once, at this share (Chain Reaction). */
+  chain?: number;
   heal?: Scale;
   radius?: Scale;
   reach?: Scale;
@@ -234,6 +246,13 @@ export const JOB_SKILL_TABLE = {
   batteringram: { job: "warrior", name: "Battering Ram", blurb: "Rush right through the monsters in your way and carry them along with you to where you stop.", from: "trample", set: 9, charge: false, cooldownMs: [6300, 0], lastsMs: 550, damage: [3.675, 0.025], distance: [4.9375, 0.0625], radius: [1, 0], moveMs: 500, knockback: 1.2, carry: [3.75, 0.25], carried: 0.75 },
   thornwall: { job: "warrior", name: "Thornwall", blurb: "Brace yourself harder than ever: take far less damage for a while, nothing knocks you back, and every monster that hurts you is hurt back.", from: "fortress", set: 9, charge: false, cooldownMs: [15500, 0], lastsMs: 300, cut: [0.615, 0.005], wallMs: [13750, 250], steady: true, thorns: [0.1125, 0.0075] },
   rallyingcry: { job: "warrior", name: "Rallying Cry", blurb: "A great shout: you, and every player near you, take less damage for a while, the others hit harder and walk quicker, and the monsters near you, a boss too, turn on you.", from: "warcry", set: 9, charge: false, cooldownMs: [15500, 0], lastsMs: 300, cut: [0.55, 0], othersCut: [0.44375, 0.00625], radius: [4.4375, 0.0625], wallMs: [12000, 0], rally: [0.09375, 0.00625] },
+  // The Mage's fourth skill (PR 7, docs/plains/plans/skills-layer3.md, section 4): Arcane Orb from Lv. 20, then Meteor
+  // Orb and Orb Explosion, and a layer 3 under each.
+  arcaneorb: { job: "mage", name: "Arcane Orb", blurb: "A slow orb of arcane light rolls out ahead of you. Each monster it passes is hit three times.", set: 10, opensAt: 20, charge: false, cooldownMs: [8460, 0], lastsMs: 300, damage: [0.375, 0.025], radius: [0.9, 0], distance: [5, 0], speed: 4, pulses: 3, gapMs: 200, knockback: 0.1, stunMs: RANGED_STUN_MS },
+  meteororb: { job: "mage", name: "Meteor Orb", blurb: "Hold and aim, let go to call a burning star down on the spot. It lands a moment later, on a mark everyone can see, and hits every monster there.", from: "arcaneorb", set: 10, charge: true, cooldownMs: [7690, 0], lastsMs: 300, damage: [1.95, 0.05], radius: [2, 0], reach: [6, 0], fullMs: 300, minHoldMs: 300, pulses: 1, landsMs: 600, knockback: 0.6, stunMs: RANGED_STUN_MS },
+  orbexplosion: { job: "mage", name: "Orb Explosion", blurb: "Arcane Orb's orb, and each monster it touches bursts, hurting every monster around it.", from: "arcaneorb", set: 10, charge: false, cooldownMs: [7690, 0], lastsMs: 300, damage: [0.6, 0], radius: [0.9, 0], distance: [5, 0], speed: 4, pulses: 3, gapMs: 200, burst: [0.3875, 0.0125], burstRadius: 1.5, knockback: 0.1, stunMs: RANGED_STUN_MS },
+  meteorshower: { job: "mage", name: "Meteor Shower", blurb: "Hold and aim, let go to call three burning stars down one after another, along your aim. Each lands on a mark everyone can see.", from: "meteororb", set: 10, charge: true, cooldownMs: [7690, 0], lastsMs: 300, damage: [0.8375, 0.0125], radius: [1.5, 0], reach: [6, 0], fullMs: 300, minHoldMs: 300, pulses: 3, landsMs: 600, gapMs: 300, knockback: 0.3, stunMs: RANGED_STUN_MS },
+  chainreaction: { job: "mage", name: "Chain Reaction", blurb: "Orb Explosion's orb and bursts, bigger, and a monster a burst kills bursts again.", from: "orbexplosion", set: 10, charge: false, cooldownMs: [7690, 0], lastsMs: 300, damage: [0.6, 0], radius: [0.9, 0], distance: [5, 0], speed: 4, pulses: 3, gapMs: 200, burst: [0.54375, 0.00625], burstRadius: 1.5, chain: 1, knockback: 0.1, stunMs: RANGED_STUN_MS },
   // The Rogue's layer 3 (docs/plains/plans/skills-layer3.md, section 3), the eighth round, as the Mage's and the
   // Archer's. Flurry's 6.1 s to 5.9 s and Smoke Screen's 8 s to 6 s are 4692.31 to 4538.46 and 6153.85 to 4615.38
   // before `longerCooldown`; the rest keep their upgrade's at rank 5. Twin Shadows' "+130% to +160%" is what each primed
@@ -289,12 +308,16 @@ export const isLayer3 = (id: JobSkillId) => {
   return from !== undefined && isUpgrade(from);
 };
 /** The class skill an upgrade or layer 3 grows from, at the top of its path; a class skill is its own. */
-const rootOf = (id: JobSkillId): JobSkillId => {
+export const rootOf = (id: JobSkillId): JobSkillId => {
   const from = upgradeFrom(id);
   return from === undefined ? id : rootOf(from);
 };
-/** The latest round of upgrades this build knows: what a phone says in its hello (`upgradeSet`). Rounds 6 to 9 are the Mage's, the Archer's, the Rogue's and the Warrior's layer 3. */
-export const UPGRADE_SET = 9;
+/**
+ * The latest round of upgrades this build knows: what a phone says in its hello (`upgradeSet`). Rounds 6 to 9 are the
+ * Mage's, the Archer's, the Rogue's and the Warrior's layer 3; round 10 the Mage's fourth skill, Arcane Orb, with its
+ * upgrades and layer 3s.
+ */
+export const UPGRADE_SET = 10;
 const upgradeSetOf = (id: JobSkillId) => jobSkillRow(id).set ?? 1;
 /** Blink and its upgrades: you vanish and are at once where it lands. */
 const BLINKS: readonly CastSkill[] = ["blink", "warp", "novastep", "singularity", "shockstep"];
@@ -319,8 +342,15 @@ export const isPinShot = (skill: CastSkill | undefined): skill is PinShot => ski
 /** Triple Shot and Deadeye: three arrows at one monster. */
 export const isTripleArrow = (skill: CastSkill | undefined): skill is "tripleshot" | "deadeye" => skill === "tripleshot" || skill === "deadeye";
 /** Falling Star and Starfall: great arrows called down on marks, landing a moment after the release. */
-type StarSkill = "fallingstar" | "starfall";
-export const isStarSkill = (skill: CastSkill | undefined): skill is StarSkill => skill === "fallingstar" || skill === "starfall";
+type StarSkill = "fallingstar" | "starfall" | "meteororb" | "meteorshower";
+export const isStarSkill = (skill: CastSkill | undefined): skill is StarSkill => skill === "fallingstar" || skill === "starfall" || skill === "meteororb" || skill === "meteorshower";
+/** One star on the spot aimed at: Falling Star, and the Mage's Meteor Orb. */
+export const isOneStar = (skill: CastSkill | undefined): skill is "fallingstar" | "meteororb" => skill === "fallingstar" || skill === "meteororb";
+/** Several stars on marks along the aim, one after another: Starfall, and the Mage's Meteor Shower. */
+export const isStarLine = (skill: CastSkill | undefined): skill is "starfall" | "meteorshower" => skill === "starfall" || skill === "meteorshower";
+/** Arcane Orb and the upgrades that keep its orb: an orb rolling out ahead, hitting each monster it passes. */
+type OrbSkill = "arcaneorb" | "orbexplosion" | "chainreaction";
+export const isOrbSkill = (skill: CastSkill | undefined): skill is OrbSkill => skill === "arcaneorb" || skill === "orbexplosion" || skill === "chainreaction";
 /** Twin Stab, Triple Stab and Flurry: hold briefly, lunge into the first monster in the way and stab it. */
 type LungeStab = "twinstab" | "triplestab" | "flurry";
 export const isLungeStab = (skill: CastSkill | undefined): skill is LungeStab => skill === "twinstab" || skill === "triplestab" || skill === "flurry";
@@ -474,7 +504,27 @@ export const rainVolley = (rank: number, heldMs: number, id: RainSkill = "arrowr
 };
 
 /** Falling Star: one great arrow on the spot, `landsMs` after the Archer lets go. */
-export const fallingStar = (rank: number) => ({ radius: jobRadius("fallingstar", rank), share: jobDamageShare("fallingstar", rank), landsMs: JOB_SKILL_TABLE.fallingstar.landsMs });
+export const fallingStar = (rank: number, id: "fallingstar" | "meteororb" = "fallingstar") => ({ radius: jobRadius(id, rank), share: jobDamageShare(id, rank), landsMs: JOB_SKILL_TABLE[id].landsMs });
+
+/**
+ * Arcane Orb (or Orb Explosion, Chain Reaction): the orb rolls `length` units ahead at `speed`, and each monster it
+ * comes within `radius` of takes `hits` hits `gapMs` apart from that moment. Orb Explosion's bursts too: each monster it
+ * touches bursts, `burst` to every monster within `burstRadius` of it; Chain Reaction's kill-bursts at `chain`.
+ */
+export const orbOf = (rank: number, id: OrbSkill = "arcaneorb") => {
+  const row: JobSkillRow = jobSkillRow(id);
+  const length = jobDistance(id, rank);
+  return { share: jobDamageShare(id, rank), hits: row.pulses ?? 1, gapMs: row.gapMs ?? 0, radius: jobRadius(id, rank), length, speed: row.speed ?? 1, rollMs: Math.round((length / (row.speed ?? 1)) * 1000), burst: row.burst ? strongerAtRank(id, row.burst, rank) : 0, burstRadius: row.burstRadius ?? 0, chain: row.chain ?? 0 };
+};
+
+/** A fourth class skill, or an upgrade or layer 3 under one: the level its skill opens at (Lv. 20), or 0 for the rest. */
+export const opensAtOf = (id: JobSkillId) => jobSkillRow(rootOf(id)).opensAt ?? 0;
+/**
+ * A fourth class skill (or one under it) that a phone drawing upgrades only up to round `set` doesn't know. It has no
+ * skill above it to be told as, so that phone is told nothing of it: its casts go unsaid and its hits are plain hits,
+ * as Ultimates are to a phone without them (docs/plains/plans/skills-layer3.md, section 6).
+ */
+export const unknownTo = (skill: CastSkill | undefined, set: number) => skill !== undefined && isJobSkillId(skill) && opensAtOf(skill) > 0 && upgradeSetOf(rootOf(skill)) > set;
 
 /** Backstab's chance of a critical hit. */
 /** Backstab's (or Assassinate's) own chance of a critical hit. */
@@ -525,12 +575,18 @@ export const STORM_WALL_HITS = 7;
 /** How far apart Starfall's marks are along the aim: close enough that a monster on the middle one takes all three. */
 const STARFALL_STEP = 1.5;
 /**
+ * Meteor Shower's marks are closer: its stars are 1.5 units wide to Starfall's 1.8, and a step of 1.5 left a monster
+ * just past the middle mark out of the third (Fable on #1025). At 1 one anywhere within half a unit of the spot takes
+ * all three, pushed along by the first two as a free monster is.
+ */
+const METEOR_STEP = 1;
+/**
  * Starfall: three great arrows on three marks along the aim, the middle one on the spot aimed at, the first nearest the
  * Archer. The first lands `landsMs` after the release, as a Falling Star, the next ones `gapMs` apart.
  */
-export const starfall = (rank: number) => {
-  const row = JOB_SKILL_TABLE.starfall;
-  return { stars: row.pulses, radius: jobRadius("starfall", rank), share: jobDamageShare("starfall", rank), landsMs: row.landsMs, gapMs: row.gapMs, step: STARFALL_STEP, lastsMs: row.landsMs + (row.pulses - 1) * row.gapMs };
+export const starfall = (rank: number, id: "starfall" | "meteorshower" = "starfall") => {
+  const row = JOB_SKILL_TABLE[id];
+  return { stars: row.pulses, radius: jobRadius(id, rank), share: jobDamageShare(id, rank), landsMs: row.landsMs, gapMs: row.gapMs, step: id === "meteorshower" ? METEOR_STEP : STARFALL_STEP, lastsMs: row.landsMs + (row.pulses - 1) * row.gapMs };
 };
 /** The way from `from` to `spot` as a heading (0 is +z); aimed at the Archer's own feet, `fallback`. */
 export const headingFromTo = (from: { x: number; z: number }, spot: { x: number; z: number }, fallback: number) => (Math.hypot(spot.x - from.x, spot.z - from.z) > 1e-6 ? Math.atan2(spot.x - from.x, spot.z - from.z) : fallback);
@@ -628,7 +684,9 @@ const moreOnOne = (id: JobSkillId, rank: number) => {
   const burn = row.burn ? strongerAtRank(id, row.burn, rank) * (row.pulses ?? 0) : 0;
   // Barbed Volley's barb, torn out by the Rogue's own next hit when no one else's comes first.
   const barb = row.barb ? strongerAtRank(id, row.barb, rank) : 0;
-  return burn + (row.collapse ? strongerAtRank(id, row.collapse, rank) : 0) + barb;
+  // Orb Explosion's burst on the monster the orb touched (one monster: Chain Reaction's kill-burst has nothing to reach).
+  const burst = row.burst ? strongerAtRank(id, row.burst, rank) : 0;
+  return burn + (row.collapse ? strongerAtRank(id, row.collapse, rank) : 0) + barb + burst;
 };
 
 const hitsOnOne = (id: JobSkillId, rank: number) => {
@@ -694,14 +752,16 @@ export const skillLineDps = (job: Job, id: JobSkillId, rank: number, read: RankR
 };
 
 /**
- * Damage a second on one monster, in weapon hits, with every class skill at
- * `rank`. `taken` puts one upgrade or layer 3, at its own rank, in place of the
+ * Damage a second on one monster, in weapon hits, with each of the three first class skills at
+ * `rank` (a fourth, from Lv. 20, isn't counted). `taken` puts one upgrade or layer 3, at its own rank, in place of the
  * skill it grows from.
  */
 export const sustainedDps = (job: Job, rank: number, taken?: { id: JobSkillId; rank: number }) => {
   let fromSkills = 0;
   let busyShare = 0;
-  for (const skill of skillsOfJob(job)) {
+  // The three class skills every class has from the start: the 15% rule and the order between classes are held
+  // before the fourth skill (docs/plains/plans/skills-layer3.md, section 5), which goes past them on purpose.
+  for (const skill of skillsOfJob(job).filter((id) => opensAtOf(id) === 0)) {
     const swapped = taken !== undefined && taken.id !== skill && rootOf(taken.id) === skill;
     const line = skillLineDps(job, swapped ? taken.id : skill, swapped ? taken.rank : rank);
     fromSkills += line.dps;
@@ -904,7 +964,7 @@ export const upgradeState = (learned: LearnedJobSkills, id: JobSkillId): Upgrade
 };
 
 export const canRaiseJobSkill = (level: number, job: Job | undefined, learned: LearnedJobSkills, id: JobSkillId) => {
-  if (job === undefined || JOB_SKILL_TABLE[id].job !== job || jobSkillLevel(learned, id) >= JOB_SKILL_MAX || jobPointsLeft(level, learned) < 1) return false;
+  if (job === undefined || JOB_SKILL_TABLE[id].job !== job || jobSkillLevel(learned, id) >= JOB_SKILL_MAX || jobPointsLeft(level, learned) < 1 || level < opensAtOf(id)) return false;
   const state = upgradeState(learned, id);
   return state === null || state === "open" || state === "taken";
 };
@@ -912,14 +972,14 @@ export const canRaiseJobSkill = (level: number, job: Job | undefined, learned: L
  * Ranks a class can still buy: each class skill to the top, and one of its upgrades (the one taken, or either) to the
  * top. Past Lv. 37 a class has more points than this (30 fill one), so the badge and the Skills card count only what can be spent.
  */
-const jobRanksLeft = (job: Job, learned: LearnedJobSkills) => skillsOfJob(job).reduce((sum, id) => sum + ranksLeftBelow(learned, id), 0);
+const jobRanksLeft = (job: Job, learned: LearnedJobSkills, level = Infinity) => skillsOfJob(job).filter((id) => level >= opensAtOf(id)).reduce((sum, id) => sum + ranksLeftBelow(learned, id), 0);
 /** Ranks still to buy in `id` and down one path under it: the one taken, or either. */
 const ranksLeftBelow = (learned: LearnedJobSkills, id: JobSkillId): number => {
   const next = upgradeTaken(learned, id) ?? upgradesOf(id)[0];
   return JOB_SKILL_MAX - jobSkillLevel(learned, id) + (next === undefined ? 0 : ranksLeftBelow(learned, next));
 };
 /** Class points you can spend now: those left, but no more than the ranks still to buy. The Skills card's pill shows this. */
-export const jobPointsToSpend = (level: number, job: Job, learned: LearnedJobSkills) => Math.min(jobPointsLeft(level, learned), jobRanksLeft(job, learned));
+export const jobPointsToSpend = (level: number, job: Job, learned: LearnedJobSkills) => Math.min(jobPointsLeft(level, learned), jobRanksLeft(job, learned, level));
 /** The badge on the menu and the HUD: the points to spend, while some rank can be raised. */
 export const jobSkillsWaiting = (level: number, job: Job, learned: LearnedJobSkills) => (JOB_SKILL_IDS.some((id) => canRaiseJobSkill(level, job, learned, id)) ? jobPointsToSpend(level, job, learned) : 0);
 /**
@@ -1056,15 +1116,21 @@ export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
     const wall = stormWall(rank);
     return `${percent(wall.share)} damage a volley, up to ${wall.ticks} volleys, on a wall ${wall.length.toFixed(1)} by ${wall.depth.toFixed(1)} units${reach}, pushed ${JOB_SKILL_TABLE.stormwall.knockback} units away from you, ${cooldown}`;
   }
-  if (id === "starfall") {
-    const fall = starfall(rank);
+  if (isOrbSkill(id)) {
+    const orb = orbOf(rank, id);
+    const burst = orb.burst > 0 ? `, and each bursts for ${percent(orb.burst)} within ${orb.burstRadius} units` : "";
+    const chain = orb.chain > 0 ? `; a monster a burst kills bursts again for ${percent(orb.chain)}` : "";
+    return `${orb.hits} x ${percent(orb.share)} damage to each monster it passes, rolling ${orb.length} units${burst}${chain}, ${cooldown}`;
+  }
+  if (isStarLine(id)) {
+    const fall = starfall(rank, id);
     return `${fall.stars} x ${percent(fall.share)} damage in ${fall.radius.toFixed(1)} units, ${fall.gapMs / 1000} s apart${reach}, the first after ${fall.landsMs / 1000} s, ${cooldown}`;
   }
   if (id === "pinningshot") return `${percent(jobDamageShare(id, rank))} damage${reach}, pinned ${Math.round(pinMsOf(rank) / 10) / 100} s, ${cooldown}`;
   if (id === "scattershot") return `${percent(jobDamageShare(id, rank))} damage each to up to ${JOB_SKILL_TABLE.scattershot.fan} monsters${reach}, ${cooldown}`;
   if (id === "arrowstorm") return `${percent(jobDamageShare(id, rank))} damage a volley, up to ${rainVolley(rank, Infinity, id).ticks}, in ${jobRadius(id, rank).toFixed(1)} units${reach}, ${cooldown}`;
-  if (id === "fallingstar") {
-    const star = fallingStar(rank);
+  if (isOneStar(id)) {
+    const star = fallingStar(rank, id);
     return `${percent(star.share)} damage in ${star.radius.toFixed(1)} units${reach}, lands after ${star.landsMs / 1000} s, ${cooldown}`;
   }
   if (id === "tripleclaw" || id === "tripleshot" || id === "triplestab") return `3 x ${percent(jobDamageShare(id, rank))} damage${reach}, ${cooldown}`;

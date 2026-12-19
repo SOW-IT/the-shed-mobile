@@ -65,16 +65,16 @@ const hitTimes = (job: Job, move: MoveId, on = 0) => {
 const effectTimes = (job: Job, move: MoveId, kind: string) => previewFrame(job, move, previewLoopMs(job, move)).effects.filter((e) => e.kind === kind).map((e) => e.at);
 
 describe("the Moves card's rows", () => {
-  test("each class shows its basic attack, its three skills, each skill's two upgrades, then each upgrade's layer 3, in the Skills card's order", () => {
+  test("each class shows its basic attack, its skills (the Mage's four), each skill's two upgrades, then each upgrade's layer 3, in the Skills card's order", () => {
     for (const job of JOB_IDS) {
       const upgrades = skillsOfJob(job).flatMap((id) => upgradesOf(id));
       expect(movesOf(job)).toEqual(["basic", ...skillsOfJob(job), ...upgrades, ...upgrades.flatMap((id) => upgradesOf(id))]);
     }
-    expect(movesOf("mage").slice(-6)).toEqual(["clawbarrage", "pyroblast", "singularity", "shockstep", "hallowedground", "lifeward"]);
+    expect(movesOf("mage").slice(-8)).toEqual(["clawbarrage", "pyroblast", "singularity", "shockstep", "hallowedground", "lifeward", "meteorshower", "chainreaction"]);
     expect(movesOf("archer").slice(-6)).toEqual(["deadeye", "ballistabolt", "nailingshot", "suppressingfire", "stormwall", "starfall"]);
     expect(movesOf("rogue").slice(-6)).toEqual(["flurry", "assassinate", "twinshadows", "smokescreen", "cyclone", "barbedvolley"]);
     expect(movesOf("warrior").slice(-6)).toEqual(["staggerblow", "tempest", "juggernaut", "batteringram", "thornwall", "rallyingcry"]);
-    expect(everyMove).toHaveLength(64);
+    expect(everyMove).toHaveLength(69);
   });
 
   test("every skill and upgrade in the table has a preview, so a new row can't be added without one", () => {

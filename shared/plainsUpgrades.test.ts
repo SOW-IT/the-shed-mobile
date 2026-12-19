@@ -64,8 +64,8 @@ describe("which skills are upgrades", () => {
     expect(upgradeFrom("tripleclaw")).toBe("twinclaw");
     expect(upgradeFrom("fireball")).toBe("twinclaw");
     expect(upgradeFrom("twinclaw")).toBeUndefined();
-    // A class still has three class skills: upgrades aren't among them.
-    expect(skillsOfJob("mage")).toEqual(["twinclaw", "blink", "groupheal"]);
+    // Upgrades aren't among a class's class skills: the Mage has its three and, from PR 7, Arcane Orb from Lv. 20.
+    expect(skillsOfJob("mage")).toEqual(["twinclaw", "blink", "groupheal", "arcaneorb"]);
     // Every upgrade comes from a skill of its own class.
     for (const id of JOB_SKILL_IDS) {
       const from = upgradeFrom(id);
@@ -122,7 +122,8 @@ describe("which skills are upgrades", () => {
     // At Lv. 50 (43 points, 28 left) the three upgrades' 15 ranks, then their layer 3s' 15, can take all 28.
     expect(jobSkillsWaiting(50, "rogue", rogueMaxed)).toBe(28);
     expect(jobSkillsWaiting(30, "rogue", [...rogueMaxed, { id: "triplestab", level: JOB_SKILL_MAX }, { id: "shadowstep", level: 3 }])).toBe(0);
-    const mageSkills: LearnedJobSkills = skillsOfJob("mage").map((id) => ({ id, level: JOB_SKILL_MAX }));
+    // The three the Mage has from the start (Arcane Orb's ranks are counted in plainsMageFourth.test.ts).
+    const mageSkills: LearnedJobSkills = skillsOfJob("mage").slice(0, 3).map((id) => ({ id, level: JOB_SKILL_MAX }));
     expect(jobSkillsWaiting(26, "mage", mageSkills)).toBe(4);
     const mageHalfway: LearnedJobSkills = [...mageSkills, { id: "tripleclaw", level: 2 }];
     expect(jobSkillsWaiting(32, "mage", mageHalfway)).toBe(8);
