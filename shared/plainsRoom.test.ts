@@ -3331,6 +3331,24 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       // No `from`, or an older phone draws each as a claw flying from the Mage.
       for (const conn of ["nine", "none"]) expect(hitsTo(conn).every((e) => !("from" in e)), conn).toBe(true);
     });
+
+    test("a Mage holding a Meteor Shower is sent to an older phone as holding nothing, and to a round-10 phone as holding it", async () => {
+      const SHOWER: Joined = { ...MAGE, classRanks: [{ id: "twinclaw", level: 5 }, { id: "blink", level: 5 }, { id: "groupheal", level: 5 }, { id: "arcaneorb", level: 5 }, { id: "meteororb", level: 5 }, { id: "meteorshower", level: 1 }] };
+      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? SHOWER : WATCHER) });
+      await says(made.room, "a", { upgrades: true, upgradeSet: 10 });
+      await says(made.room, "ten", { upgrades: true, upgradeSet: 10 });
+      await says(made.room, "nine", { upgrades: true, upgradeSet: 9 });
+      const field = made.field();
+      for (const id of ["a", "ten", "nine"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, hp: 9999 });
+      field.monsters = [];
+      field.respawns = Array.from({ length: 30 }, () => Infinity);
+      await made.room.message("a", JSON.stringify({ t: "skill", skill: "arcaneorb", phase: "charge" }));
+      made.step(5);
+      const held = (conn: string) => statesOf(made.to(conn)).flatMap((state) => state.fighters).filter((f) => f.id === "a");
+      expect(held("ten").some((f) => f.charged === "meteorshower" && f.charging !== null)).toBe(true);
+      expect(held("nine").length).toBeGreaterThan(0);
+      expect(held("nine").every((f) => f.charged === undefined && f.chargedRank === undefined && (f.charging ?? null) === null)).toBe(true);
+    });
   });
 
   describe("the seventh round: the Archer's layer 3", () => {
