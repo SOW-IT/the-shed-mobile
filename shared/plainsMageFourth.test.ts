@@ -206,10 +206,12 @@ describe("the orb and the meteors beside the rest (Fable on #1025)", () => {
     monsters(field, [{ x: 0, z: 1.5 }, { x: 0, z: 2.8, hp: 1 }, { x: 1.2, z: 3.4 }]);
     askCast(field, "me", "arcaneorb", "cast", null);
     const events = run(field, 2000);
-    // The second dies to the first hit it takes, so its own burst's ring is drawn on the third, with no hit on itself.
+    // The second dies to the first hit it takes, and is gone: its own burst's ring rides on the hit it lands on the third,
+    // drawn where the second fell (CodeRabbit on #1025).
     expect(hits(events, "chainreaction").filter((e) => e.monster === 101)).toHaveLength(1);
     expect(hits(events, "chainreaction").filter((e) => e.monster === 102)).toHaveLength(1);
-    expect(hits(events, "chainreaction").filter((e) => e.burst !== undefined).map((e) => e.monster)).toEqual([100]);
+    const rings = hits(events, "chainreaction").filter((e) => e.burst !== undefined);
+    expect(rings.map((e) => e.burstFrom)).toEqual([undefined, { x: 0, z: 2.8 }]);
   });
 
   test("the orb passes a monster still rising from the ground without touching it", () => {
@@ -217,5 +219,14 @@ describe("the orb and the meteors beside the rest (Fable on #1025)", () => {
     monsters(field, [{ x: 0, z: 2, bornAt: T0 }]);
     askCast(field, "me", "arcaneorb", "cast", null);
     expect(hits(run(field, 2000), "orbexplosion")).toHaveLength(0);
+  });
+
+  test("an orb and a meteor already on their way land while their Mage is away; nothing new is cast (CodeRabbit on #1025)", () => {
+    const field = mage(withOrb("orbexplosion"));
+    monsters(field, [{ x: 0, z: 3 }]);
+    askCast(field, "me", "arcaneorb", "cast", null);
+    run(field, STEP_MS);
+    field.fighters.me.away = true;
+    expect(hits(run(field, 2000), "orbexplosion")).toHaveLength(4);
   });
 });

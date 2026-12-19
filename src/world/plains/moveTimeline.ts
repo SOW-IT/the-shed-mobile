@@ -416,12 +416,14 @@ const mageScript = (id: JobSkillId): Script | null => {
     // touch bursts on each, a ring that also catches the other.
     const orb = orbOf(1, id);
     const snails = [spot(0.2), spot(1.3, -0.2)];
-    const reach = (at: Spot) => LEAD_MS + Math.round(((at.x - home.x) / scaled(orb.speed)) * 1000);
+    // The card draws the orb rolling at its own speed (`OrbFx`) over the card's shorter ground: each snail is hit as the
+    // drawn orb reaches it (CodeRabbit on #1025).
+    const reach = (at: Spot) => LEAD_MS + Math.round(((at.x - home.x) / orb.speed) * 1000);
     const hits = snails.flatMap((at, on) => [
       ...Array.from({ length: orb.hits }, (_, n) => ({ at: reach(at) + n * orb.gapMs, knock: knockOf(id), on })),
       ...(orb.burst > 0 ? [{ at: reach(at), knock: knockOf(id), on: 1 - on }] : []),
     ]);
-    const rollMs = Math.round((scaled(orb.length) / scaled(orb.speed)) * 1000);
+    const rollMs = Math.round((scaled(orb.length) / orb.speed) * 1000);
     return {
       home,
       snail: snails[0],

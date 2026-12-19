@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { USE_NATIVE_DRIVER } from "@/theme";
@@ -179,6 +179,11 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   // between the class badge and the points, so the three rows of the tree fit without scrolling.
   const compact = job !== undefined && short && hasPairs;
   const everyRow = [...rows, ...pairs.flat(), ...thirds];
+  // A phone held upright has room for three columns of pairs, not four (the Mage's, with Arcane Orb): each pair's two
+  // tap boxes side by side, a gap either side. Past that the tree scrolls sideways, its tiles kept whole and apart
+  // (CodeRabbit on #1025). Null: it fits.
+  const pairBox = Math.max(pairSize + 12, 44);
+  const spread = !wide && rows.length > 3 ? rows.length * (2 * pairBox + 12) : null;
   const shown: Pick = picked === "basic" && job ? "basic" : (everyRow.find((row) => row.id === picked) ?? rows.find((row) => row.open) ?? rows[0]).id;
   const ask = (id: CastSkill) => {
     setProblem(null);
@@ -234,6 +239,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
       </View>
       {job && ranksBack ? <RanksBack points={ranksBack} onDone={() => void sawRanksBack({}).catch(() => undefined)} /> : null}
       {job && !compact ? <BasicNode job={job} selected={shown === "basic"} onPress={() => pick("basic")} /> : null}
+      <Spread width={spread}>
       {job ? (
         <View style={[styles.rail, short && hasPairs ? styles.railShort : null, tight ? styles.railTight : null]} pointerEvents="none">
           <View style={styles.trunk} />
@@ -341,6 +347,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
           })}
         </View>
       ) : null}
+      </Spread>
     </View>
   );
   const shownRow = shown === "basic" ? null : (everyRow.find((row) => row.id === shown) ?? null);
@@ -409,6 +416,17 @@ const BasicNode = ({ job, selected, onPress }: { job: Job; selected: boolean; on
     <Text style={styles.basicTag}>Basic</Text>
   </Pressable>
 );
+
+/** The tree's rows, scrolled sideways together when they are `width` wide (see `spread`); as they are otherwise. */
+const Spread = ({ width, children }: { width: number | null; children: ReactNode }) =>
+  width === null ? (
+    <>{children}</>
+  ) : (
+    // As wide as the board, not its content: centred in the board at its content's width, it would spill off both edges.
+    <ScrollView horizontal showsHorizontalScrollIndicator style={styles.spread} contentContainerStyle={{ width }} testID="plains-skill-tree-scroll">
+      <View style={{ width }}>{children}</View>
+    </ScrollView>
+  );
 
 type DetailProps = { row: Row; job: Job | undefined; wide: boolean; asking: boolean; busy: boolean; problem: string | null; onAsk: () => void; onCancel: () => void; onConfirm: () => void };
 
@@ -598,6 +616,7 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: "row", alignSelf: "stretch", justifyContent: "space-around", marginTop: 2 },
   tilesAlone: { marginTop: 10 },
   column: { alignItems: "center", flex: 1, minWidth: 0 },
+  spread: { alignSelf: "stretch", flexGrow: 0 },
   pairs: { flexDirection: "row", alignSelf: "stretch", justifyContent: "space-around", marginTop: 2 },
   pairsShort: { marginTop: -6 },
   railShort: { height: 14 },

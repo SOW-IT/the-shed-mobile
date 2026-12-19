@@ -1556,6 +1556,18 @@ describe("the map room", () => {
     expect(events.some((e) => e.kind === "fizzle" && e.fighter === "old")).toBe(true);
   });
 
+  test("a phone older than classes is sent a fourth skill's burst as a plain hit too, its burst and where from gone (CodeRabbit on #1025)", () => {
+    const burst = { kind: "hit" as const, monster: 7, by: "a", damage: 30, x: 1, z: 2, at: 1, skill: "chainreaction" as const, burst: 1.5, burstFrom: { x: 0, z: 2 }, pushedFrom: { x: 0, z: 2 } };
+    const state: Extract<ServerMessage, { t: "state" }> = { t: "state", now: 1, fighters: [], monsters: [], events: [burst] };
+    const plain = { kind: "hit", monster: 7, by: "a", damage: 30, x: 1, z: 2, at: 1, pushedFrom: { x: 0, z: 2 } };
+    // The room says from each phone's hello whether it knows upgrades at all (`canDraw`), as here.
+    const before = (version: string | undefined, capability: Parameters<typeof supports>[1]) => capability !== "upgrades" && supports(version, capability);
+    const knows = (version: string | undefined, capability: Parameters<typeof supports>[1]) => capability === "upgrades" || supports(version, capability);
+    expect(filterStateFor("2.15.6", state, new Map(), before).events).toEqual([plain]);
+    expect(filterStateFor(CLASS_MIN_APP_VERSION, state, new Map(), knows, 9).events).toEqual([plain]);
+    expect(filterStateFor(CLASS_MIN_APP_VERSION, state, new Map(), knows, 10).events).toEqual([burst]);
+  });
+
   test("a phone older than classes sees an archer's arrow with no target as a plain miss, and no loosed shots", () => {
     const miss = { kind: "miss" as const, fighter: "a", from: { x: 0, z: 0 }, to: { x: 0, z: 6.5 } };
     const shot = { kind: "shot" as const, fighter: "a", skill: "doubleshot" as const, from: { x: 0, z: 0 }, to: { x: 6.5, z: 0 } };

@@ -23,6 +23,9 @@ const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
 const SMALL = { width: 667, height: 375 };
+const PORTRAIT = { width: 390, height: 844 };
+/** The Mage's upgrades left to right, two under each of its four skills. */
+const UPGRADES = ["tripleclaw", "fireball", "warp", "novastep", "sanctuary", "guardianlight", "meteororb", "orbexplosion"];
 // Long enough past Meteor Shower's least hold (300 ms) that letting go casts.
 const HOLD_MS = 500;
 
@@ -125,6 +128,26 @@ try {
   await expect(shut, "it has no Learn button below Lv. 20", shut.getByTestId("plains-skill-learn-arcaneorb").count().then((n) => n === 0));
   await shut.screenshot({ path: `${OUT}/plains-mage-fourth-1-shut.png` });
   await shut.context().close();
+
+  // 1b. Upright, four columns of pairs don't fit side by side: the tree scrolls sideways and no two upgrades' tap boxes
+  // overlap (CodeRabbit on #1025).
+  const upright = await signIn(FOURTH_SHUT, PORTRAIT);
+  await openSkills(upright);
+  await expect(upright, "an upright phone scrolls the four-column tree sideways", upright.getByTestId("plains-skill-tree-scroll").isVisible());
+  // It opens at its start, within the board: the first column whole, the last scrolled to.
+  const board = await upright.getByTestId("plains-skill-board").boundingBox();
+  const first = await upright.getByTestId("plains-skill-row-twinclaw").boundingBox();
+  await expect(upright, `upright, Twin Claw's tile starts inside the board (tile at ${first ? Math.round(first.x) : "none"}, board at ${board ? Math.round(board.x) : "none"})`, first !== null && board !== null && first.x >= board.x);
+  const scrolls = await upright.getByTestId("plains-skill-tree-scroll").evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+  await expect(upright, "upright, the tree is wider than its scroller, so it scrolls", scrolls);
+  const boxes = await Promise.all(UPGRADES.map((skill) => upright.getByTestId(`plains-skill-row-${skill}`).boundingBox()));
+  for (let n = 1; n < UPGRADES.length; n++) {
+    const [left, right] = [boxes[n - 1], boxes[n]];
+    const gap = left && right ? Math.round(right.x - (left.x + left.width)) : null;
+    await expect(upright, `upright, ${UPGRADES[n - 1]} and ${UPGRADES[n]} don't overlap (gap ${gap})`, gap !== null && gap >= 0);
+  }
+  await upright.screenshot({ path: `${OUT}/plains-mage-fourth-1b-upright.png` });
+  await upright.context().close();
 
   // 2. The Meteor Mage: the tree, then Meteor Shower.
   const meteor = await signIn(FOURTH_METEOR);

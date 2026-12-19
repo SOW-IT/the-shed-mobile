@@ -1140,8 +1140,14 @@ export const filterStateFor = (
   const flyers = can(version, "flyers");
   const monsters = flyers ? hpShown : hpShown.map((m) => (m.move && newFlierMove(m.kind, m.move) ? withoutMove(m) : m));
   const classes = can(version, "class-skills");
+  const set = can(version, "upgrades") ? upgradeSet : 0;
   const events: FieldEvent[] = [];
-  for (const sentEvent of state.events) {
+  for (const raw of state.events) {
+    // First what this round of upgrades doesn't know, then what a phone from before classes doesn't: a fourth skill's
+    // hit loses its skill there, and with it what says it is one, so its burst would go to a phone before classes
+    // (CodeRabbit on #1025).
+    const sentEvent = set >= UPGRADE_SET ? raw : eventKnownBefore(raw, set);
+    if (sentEvent === null) continue;
     const skilled = classes ? sentEvent : withoutClassSkills(sentEvent);
     if (skilled === null) continue;
     const event = topped ? skilled : leftKnownBefore(skilled, monsterKinds);
@@ -1165,9 +1171,8 @@ export const filterStateFor = (
   const skilled = classes ? unlocked : unlocked.map(fighterWithoutClassSkills);
   const armed = can(version, "class-weapons") ? skilled : skilled.map(withoutClassWeapon);
   const chatting = can(version, "chat") ? armed : armed.map(withoutMember);
-  const set = can(version, "upgrades") ? upgradeSet : 0;
   if (set >= UPGRADE_SET) return { ...state, fighters: chatting, monsters, events };
-  return { ...state, fighters: chatting.map((f) => fighterKnownBefore(f, set)), monsters, events: events.flatMap((event) => eventKnownBefore(event, set) ?? []) };
+  return { ...state, fighters: chatting.map((f) => fighterKnownBefore(f, set)), monsters, events };
 };
 
 const upgradeSetOf = (said: unknown) => (typeof said === "number" && Number.isFinite(said) ? Math.max(1, Math.floor(said)) : 1);
@@ -1198,7 +1203,7 @@ const eventKnownBefore = (event: FieldEvent, set: number): FieldEvent | null => 
   if ((event.kind === "cast" || event.kind === "fizzle" || event.kind === "shot") && unknownTo(event.skill, set)) return null;
   if (event.kind === "hit" && unknownTo(event.skill, set)) {
     // Without `from` too: a phone draws a Mage's hit with a `from` and no skill as Twin Claw's claw flying.
-    const { skill: _skill, burst: _burst, from: _from, ...plain } = event;
+    const { skill: _skill, burst: _burst, burstFrom: _burstFrom, from: _from, ...plain } = event;
     return plain;
   }
   // A burn's tick or a torn barb pushes nothing. A phone from before the `burn` flag predicts a knockback for any hit of

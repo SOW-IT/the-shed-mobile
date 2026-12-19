@@ -2790,7 +2790,7 @@ export const shellTakes = (m: Pick<Monster, "kind" | "x" | "z" | "heading" | "mo
 export const outOfReach = (m: Pick<Monster, "aloftSince">, at: number) => m.aloftSince !== undefined && m.aloftSince !== null && at >= m.aloftSince;
 
 export type FieldEvent =
-  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** Its shell took SHELL_TAKES of it (the crystal crab, the boulder bug curled up): drawn grey, with a small shield. */ shell?: true; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot; /** A burn's tick (Pyroblast, Hallowed Ground): it neither stuns nor pushes its monster, so the phone plays no knockback for it. */ burn?: true; /** Barbed Volley's barb torn out (`tearBarb`): a red tear. */ torn?: true; /** Stagger Blow broke the move this monster was making, and it can't start another for a while: its wind-up ring shatters. */ staggered?: true; /** Battering Ram carries this monster: the room moves it, so the phone plays no knockback for it. */ carried?: true; /** Assassinate killed: it is ready again at once. */ again?: true; /** The sure crit of a skill that has one (Deadeye's third arrow): the phone draws its arrow gold, and a lucky crit plain. */ sure?: true }
+  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** Its shell took SHELL_TAKES of it (the crystal crab, the boulder bug curled up): drawn grey, with a small shield. */ shell?: true; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where that burst is drawn, when not on this hit's monster: a Chain Reaction burst round a monster it killed. */ burstFrom?: Spot; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot; /** A burn's tick (Pyroblast, Hallowed Ground): it neither stuns nor pushes its monster, so the phone plays no knockback for it. */ burn?: true; /** Barbed Volley's barb torn out (`tearBarb`): a red tear. */ torn?: true; /** Stagger Blow broke the move this monster was making, and it can't start another for a while: its wind-up ring shatters. */ staggered?: true; /** Battering Ram carries this monster: the room moves it, so the phone plays no knockback for it. */ carried?: true; /** Assassinate killed: it is ready again at once. */ again?: true; /** The sure crit of a skill that has one (Deadeye's third arrow): the phone draws its arrow gold, and a lucky crit plain. */ sure?: true }
   | { kind: "cast"; fighter: string; skill: CastSkill; at: number; x: number; z: number; heading: number; to?: Spot; target?: number | null; size?: number; lasts?: number; spot?: Spot }
   | { kind: "fizzle"; fighter: string; skill: CastSkill }
   | { kind: "heal"; fighter: string; by: string; healed: number; /** A healing spot's tick (The Outpost's bonfire), not a skill's. */ rest?: true; /** Lifeward's ward kept them from falling: `healed` counts the 1 HP they were left on. */ saved?: true }
@@ -5463,6 +5463,8 @@ const orbBurst = (field: Field, f: Fighter, roll: OrbRolling, centre: Monster, s
   const at = { x: centre.x, z: centre.z };
   const caught = ringTargets(field.now, at, field.monsters.filter((m) => hittable(field, f, m)), radius);
   const killed: Monster[] = [];
+  const before = events.length;
+  let ringed = false;
   for (const m of caught) {
     if (!field.monsters.includes(m) || m.hp <= 0) continue;
     const { damage, crit } = weaponHit(f, m, `${roll.skill}:burst:${centre.id}`, share, field.now);
@@ -5471,9 +5473,19 @@ const orbBurst = (field: Field, f: Fighter, roll: OrbRolling, centre: Monster, s
     const landed = events.findLast((event) => event.kind === "hit" && event.monster === m.id);
     if (landed?.kind === "hit") {
       landed.pushedFrom = at;
-      if (m === centre) landed.burst = radius;
+      if (m === centre) {
+        landed.burst = radius;
+        ringed = true;
+      }
     }
     if (m.hp <= 0 && !chained.has(m.id)) killed.push(m);
+  }
+  // A Chain Reaction burst round a monster already gone: its ring goes on the first hit it lands, drawn where that
+  // monster fell (CodeRabbit on #1025).
+  const first = ringed ? undefined : events.slice(before).find((event) => event.kind === "hit");
+  if (first?.kind === "hit") {
+    first.burst = radius;
+    first.burstFrom = at;
   }
   const chain = orbOf(roll.level, roll.skill).chain;
   if (chain <= 0) return;
@@ -7222,6 +7234,9 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
       // A knockback already under way finishes; nothing new starts.
       if (f.push) moveFighter(f, dt, field.map, field.now);
       rain(field, f, events);
+      // A meteor and an orb already on their way land as they would: only new casts wait for the player (CodeRabbit on #1025).
+      rain(field, f, events, "meteor");
+      orbRoll(field, f, events);
       shelter(field, f, events);
       burnOn(field, f, events);
       ultimateTick(field, f, events);
