@@ -8,6 +8,14 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.206] - 2026-12-20
+
+### Changed
+- The Caverns 4's last stand-in pictures are painted: the Crystal Spider standing and beaten, the Wisp ember, the Spider silk, and The Caverns 4's cave floor, in the same style as the cave wisp and the spiderling.
+
+### Fixed
+- In the dark, the Crystal Spider's glowing eyes sit on its face instead of its back.
+
 ## [2.17.205] - 2026-12-20
 
 ### Added
