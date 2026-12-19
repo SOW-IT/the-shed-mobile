@@ -340,7 +340,9 @@ jobs:
     needs: plan
     if: ${{ !cancelled() && needs.plan.outputs.verify-run == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # A core change's screen shard opens every route as every role, before and after: on 19 Dec 2026 each half took
+    # 14-14.5 min, so 30 cut the after half off on 2-5 of 9 shards in every run of #1024 (and on #1025).
+    timeout-minutes: 45
     strategy:
       # Every shard finishes, so one run lists every failing check and screen.
       fail-fast: false
