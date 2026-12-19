@@ -1066,6 +1066,8 @@ export const plains = {
   spotEdge: "#7A5A12",
   spotBack: "rgba(20, 16, 4, 0.35)",
   hawkBand: "#2F8F4E",
+  /** The dark smudge under a Rogue's shadow (Shadow Clone). */
+  shadowSmudge: "#2A1838",
   orbTrail: "rgba(176, 120, 255, 0.25)",
   pinFill: "rgba(255, 236, 170, 0.14)",
   pinEdge: "#F2D58A",

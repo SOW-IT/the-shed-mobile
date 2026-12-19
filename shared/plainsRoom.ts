@@ -71,7 +71,7 @@ import {
   SAID_BOSSES,
 } from "./plains";
 import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
-import { classLearnedOf, isCastSkill, isJobSkillId, isWormholeSkill, jobOf, jobSkillLevel, jobSkillRow, knownBefore, oldRankOf, oldUnits, starfall, starfallMarks, unknownTo, UPGRADE_SET, type CastSkill, type HawkSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
+import { classLearnedOf, isCastSkill, isJobSkillId, isWormholeSkill, jobOf, jobSkillLevel, jobSkillRow, knownBefore, oldRankOf, oldUnits, starfall, starfallMarks, unknownTo, UPGRADE_SET, type CastSkill, type CloneSkill, type HawkSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
 import { learnedOf, type Learned } from "./plainsSkills";
@@ -191,11 +191,14 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
     rally?: number;
     /** Their hawk (Hawk Companion or an upgrade): which, until when it stays, and the monster it is pecking (none: it circles them). */
     hawk?: HawkShown;
+    /** Their shadows (Shadow Clone or an upgrade): which, since when and until when they stay beside them. */
+    shadows?: ShadowsShown;
     ult?: number;
     ultimate?: UltimateShown;
   };
 export type UltimateShown = { skill: UltimateId; at: number; until: number };
 export type HawkShown = { skill: HawkSkill; until: number; on: number | null };
+export type ShadowsShown = { skill: CloneSkill; at: number; until: number };
 /** What doesn't change while someone is in a map (gear can't be changed there): sent to each phone once, then left out. */
 export type Profile = { name: string; look: Look; gear?: Equipped; job?: Job; party?: string; partyable?: true; member?: string };
 /** A fighter as the state message carries it: the profile only the first time this phone sees them (or when it changes). */
@@ -934,6 +937,7 @@ export class PlainsRoom<Conn> {
         ...(f.sureSwing && field.now < f.sureSwing.until ? { sureUntil: f.sureSwing.until, sureOn: f.sureSwing.monster } : {}),
         ...(f.rally && field.now < f.rally.until ? { rallyUntil: f.rally.until, rally: f.rally.more } : {}),
         ...(f.hawk && field.now < f.hawk.until ? { hawk: { skill: f.hawk.skill, until: f.hawk.until, on: f.hawk.on } } : {}),
+        ...(f.shadows && field.now < f.shadows.until ? { shadows: { skill: f.shadows.skill, at: f.shadows.at, until: f.shadows.until } } : {}),
         ...(f.dimmedUntil !== undefined && field.now < f.dimmedUntil ? { dimmedUntil: f.dimmedUntil } : {}),
         ...(f.job ? { ult: meterFull(f.ult) ? 1 : Math.floor(f.ult * 100) / 100 } : {}),
         ...(f.ultimate && f.ultimate.until > field.now ? { ultimate: { skill: f.ultimate.skill, at: f.ultimate.at, until: Math.round(f.ultimate.until) } } : {}),
@@ -1237,9 +1241,10 @@ const eventKnownBefore = (event: FieldEvent, set: number): FieldEvent | null => 
 };
 
 const fighterKnownBefore = (f: SentFighter, set: number): SentFighter => {
-  if ((f.cast !== undefined && f.cast !== null && unknownTo(f.cast.skill, set)) || unknownTo(f.charged, set) || (f.hawk !== undefined && unknownTo(f.hawk.skill, set))) {
+  if ((f.cast !== undefined && f.cast !== null && unknownTo(f.cast.skill, set)) || unknownTo(f.charged, set) || (f.hawk !== undefined && unknownTo(f.hawk.skill, set)) || (f.shadows !== undefined && unknownTo(f.shadows.skill, set))) {
     const plain: SentFighter = { ...f };
     if (f.hawk !== undefined && unknownTo(f.hawk.skill, set)) delete plain.hawk;
+    if (f.shadows !== undefined && unknownTo(f.shadows.skill, set)) delete plain.shadows;
     if (unknownTo(f.cast?.skill, set)) plain.cast = null;
     if (unknownTo(f.charged, set)) {
       delete plain.charged;
@@ -1288,7 +1293,7 @@ const withoutClassSkills = (event: FieldEvent): FieldEvent | null => {
 
 const fighterWithoutClassSkills = (f: SentFighter): SentFighter => {
   const classCast = f.cast !== undefined && f.cast !== null && isJobSkillId(f.cast.skill);
-  if (!classCast && f.charged === undefined && f.wallUntil === undefined && f.shieldUntil === undefined && f.wardUntil === undefined && f.primedUntil === undefined && f.steady === undefined && f.sureUntil === undefined && f.rallyUntil === undefined && f.hawk === undefined) return f;
+  if (!classCast && f.charged === undefined && f.wallUntil === undefined && f.shieldUntil === undefined && f.wardUntil === undefined && f.primedUntil === undefined && f.steady === undefined && f.sureUntil === undefined && f.rallyUntil === undefined && f.hawk === undefined && f.shadows === undefined) return f;
   const plain: SentFighter = { ...f };
   delete plain.charged;
   delete plain.chargedRank;
@@ -1304,6 +1309,7 @@ const fighterWithoutClassSkills = (f: SentFighter): SentFighter => {
   delete plain.rallyUntil;
   delete plain.rally;
   delete plain.hawk;
+  delete plain.shadows;
   if (classCast) plain.cast = null;
   if (f.charged !== undefined && isJobSkillId(f.charged)) plain.charging = null;
   return plain;

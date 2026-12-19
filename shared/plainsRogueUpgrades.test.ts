@@ -83,7 +83,8 @@ const oneCast = (id: JobSkillId, rank: number) => {
 
 describe("which skills are the Rogue's upgrades", () => {
   test("every Rogue skill opens a pair", () => {
-    expect(skillsOfJob("rogue")).toEqual(["twinstab", "dodge", "fanofknives"]);
+    // Shadow Clone, from Lv. 20, is the fourth (PR 9: shared/plainsRogueFourth.test.ts).
+    expect(skillsOfJob("rogue")).toEqual(["twinstab", "dodge", "fanofknives", "shadowclone"]);
     expect(upgradesOf("twinstab")).toEqual(["triplestab", "backstab"]);
     expect(upgradesOf("dodge")).toEqual(["shadowstep", "smokebomb"]);
     expect(upgradesOf("fanofknives")).toEqual(["bladestorm", "daggervolley"]);

@@ -958,8 +958,8 @@ _Avoid_: tier 3, third upgrade, ultimate (an Ultimate is the meter skill)
 
 **Fourth skill**:
 A class's fourth class skill, from Lv. 20, on the fourth button: the Mage's
-Arcane Orb from 19 Dec 2026, the Archer's Hawk Companion from 20 Dec 2026, the
-other classes' to come. It has its own pair of
+Arcane Orb from 19 Dec 2026, the Archer's Hawk Companion and the Rogue's Shadow
+Clone from 20 Dec 2026, the Warrior's to come. It has its own pair of
 **Upgrades** and a **Layer 3** under each, as the first three do. Before
 Lv. 20 it shows in the **Skill tree**, shut.
 _Avoid_: fourth slot skill, bonus skill, ultimate (an Ultimate is the meter skill)
@@ -975,6 +975,14 @@ Scout Hawk's and Eagle Eye's gold eye over a monster: while it lasts, everyone's
 hits on that monster do 10% more. Not Nailing Shot's red ring, which is the
 Archer's own.
 _Avoid_: debuff, spot
+
+**Shadow**:
+A faint copy of the Rogue beside them, from **Shadow Clone** (their **Fourth
+skill**) and its upgrades: for a few seconds it copies the Rogue's hits on the
+same monster, at a share that grows while it stays. Split Shade has two, Shadow
+Army three. A copy pushes and stuns nothing. Not Shadow Step, a sidestep, or
+Shadow Veil, the Rogue's **Ultimate**.
+_Avoid_: clone (in copy; the skill is Shadow Clone), decoy, double
 
 **Path**:
 The **Upgrade** you chose from a pair, with the **Layer 3** under it. Wilfred

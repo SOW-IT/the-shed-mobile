@@ -65,16 +65,24 @@ const hitTimes = (job: Job, move: MoveId, on = 0) => {
 const effectTimes = (job: Job, move: MoveId, kind: string) => previewFrame(job, move, previewLoopMs(job, move)).effects.filter((e) => e.kind === kind).map((e) => e.at);
 
 describe("the Moves card's rows", () => {
-  test("each class shows its basic attack, its skills (the Mage's and the Archer's four), each skill's two upgrades, then each upgrade's layer 3, in the Skills card's order", () => {
+  test("each class shows its basic attack, its skills (the Mage's, the Archer's and the Rogue's four), each skill's two upgrades, then each upgrade's layer 3, in the Skills card's order", () => {
     for (const job of JOB_IDS) {
       const upgrades = skillsOfJob(job).flatMap((id) => upgradesOf(id));
       expect(movesOf(job)).toEqual(["basic", ...skillsOfJob(job), ...upgrades, ...upgrades.flatMap((id) => upgradesOf(id))]);
     }
     expect(movesOf("mage").slice(-8)).toEqual(["clawbarrage", "pyroblast", "singularity", "shockstep", "hallowedground", "lifeward", "meteorshower", "chainreaction"]);
     expect(movesOf("archer").slice(-8)).toEqual(["deadeye", "ballistabolt", "nailingshot", "suppressingfire", "stormwall", "starfall", "skyhunter", "eagleeye"]);
-    expect(movesOf("rogue").slice(-6)).toEqual(["flurry", "assassinate", "twinshadows", "smokescreen", "cyclone", "barbedvolley"]);
+    expect(movesOf("rogue").slice(-8)).toEqual(["flurry", "assassinate", "twinshadows", "smokescreen", "cyclone", "barbedvolley", "shadowdance", "shadowarmy"]);
     expect(movesOf("warrior").slice(-6)).toEqual(["staggerblow", "tempest", "juggernaut", "batteringram", "thornwall", "rallyingcry"]);
-    expect(everyMove).toHaveLength(74);
+    expect(everyMove).toHaveLength(79);
+  });
+
+  test("the shadows stand by the Rogue while they stab, and copy each stab a moment after it, pushing nothing", () => {
+    for (const move of ["shadowclone", "splitshade", "shadowarmy"] as const) {
+      const shown = previewFrame("rogue", move, stillAt("rogue", move)).fighter.shadows;
+      expect(shown?.skill, move).toBe(move);
+      expect(previewFrame("rogue", move, previewLoopMs("rogue", move) - 1).fighter.shadows, move).toBeUndefined();
+    }
   });
 
   test("every skill and upgrade in the table has a preview, so a new row can't be added without one", () => {

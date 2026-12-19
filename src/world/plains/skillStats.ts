@@ -32,6 +32,8 @@ import {
   isOrbSkill,
   isHawkSkill,
   hawkOf,
+  cloneOf,
+  isCloneSkill,
   isStarLine,
   orbOf,
   JOB_BASICS,
@@ -62,7 +64,7 @@ import {
 } from "../../../shared/plainsJobs";
 import { BEAM, BEAM_TICKS, beamShare, GALE, galeShare, isUltimateId, RAGE, VEIL, type UltimateId } from "../../../shared/plainsUltimates";
 
-export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "guardOthers" | "steady" | "shield" | "pin" | "stun" | "lost" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown" | "burn" | "collapse" | "ward" | "knock" | "nail" | "hush" | "barb" | "again" | "pace" | "carry" | "thorns" | "rally" | "chain" | "dive" | "mark";
+export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "guardOthers" | "steady" | "shield" | "pin" | "stun" | "lost" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown" | "burn" | "collapse" | "ward" | "knock" | "nail" | "hush" | "barb" | "again" | "pace" | "carry" | "thorns" | "rally" | "chain" | "dive" | "mark" | "copy" | "shadows";
 
 export type Stat = { kind: StatKind; value: string };
 
@@ -105,6 +107,8 @@ export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
   chain: "git-network",
   dive: "arrow-down-circle",
   mark: "eye",
+  copy: "copy",
+  shadows: "people",
 };
 
 export const STAT_TAGS: Record<StatKind, string> = {
@@ -144,6 +148,8 @@ export const STAT_TAGS: Record<StatKind, string> = {
   chain: "Chain",
   dive: "Dive",
   mark: "Mark",
+  copy: "Copies",
+  shadows: "Shadows",
 };
 
 export const STAT_NAMES: Record<StatKind, string> = {
@@ -183,6 +189,8 @@ export const STAT_NAMES: Record<StatKind, string> = {
   chain: "damage round a monster a burst kills, once each",
   dive: "damage of every fourth peck, which stuns",
   mark: "more damage from everyone on a monster it marks",
+  copy: "of each hit you land, at the start of its stay and at the end",
+  shadows: "shadows copying your hits at once",
 };
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
@@ -294,6 +302,11 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
   if (id === "stormwall") {
     const wall = stormWall(rank);
     return [{ kind: "damage", value: `${wall.ticks}×${percent(wall.share)}` }, { kind: "area", value: `${units(wall.length)}×${units(wall.depth)}` }, { kind: "knock", value: units(JOB_SKILL_TABLE.stormwall.knockback) }, ...reach, cooldown];
+  }
+  if (isCloneSkill(id)) {
+    // The Rogue's fourth skill: a share of each hit you land, rising across the shadows' stay.
+    const clone = cloneOf(rank, id);
+    return [{ kind: "copy", value: `${percent(clone.from)}→${percent(clone.to)}` }, ...(clone.clones > 1 ? [{ kind: "shadows" as const, value: `${clone.clones}` }] : []), ...(clone.crits ? [{ kind: "crit" as const, value: "copied" }] : []), { kind: "lasts", value: seconds(clone.ms) }, cooldown];
   }
   if (isHawkSkill(id)) {
     // The Archer's fourth skill: a peck a second on what you hit last, for as long as the hawk stays.

@@ -246,6 +246,8 @@ describe("another player is drawn behind the room, their swing and casts include
     expect(still).not.toHaveProperty("shieldUntil");
     expect(still).not.toHaveProperty("ultimate");
     expect(drawnLater({ ...archer, ultimate: { skill: "shadowveil", at: 2000, until: 12000 } }, 150).ultimate).toEqual({ skill: "shadowveil", at: 2150, until: 12150 });
+    expect(drawnLater({ ...archer, shadows: { skill: "splitshade", at: 2000, until: 9000 } }, 150).shadows).toEqual({ skill: "splitshade", at: 2150, until: 9150 });
+    expect(still).not.toHaveProperty("shadows");
   });
 
   test("the delay moves in steps, so a gliding playout doesn't redraw everyone each frame", () => {

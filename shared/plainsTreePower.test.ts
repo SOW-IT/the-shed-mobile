@@ -105,15 +105,24 @@ describe("the tree's power", () => {
     expect(treePower(75)).toBeGreaterThanOrEqual(1.3);
   });
 
-  test("the Archer's fourth skill (PR 8) adds about 12% for the Archer at Lv. 75, from Lv. 20: 1.3 there goes to 1.34", () => {
+  test("the Archer's fourth skill (PR 8) adds about 15% for the Archer at Lv. 75, from Lv. 20: the plan's 3.36", () => {
     const points = jobPoints(75);
     const withHawk = bestDps("archer", points, JOB_SKILL_MAX, undefined, true, 75);
-    expect(Math.round((withHawk / bestDps("archer", points, JOB_SKILL_MAX)) * 1000) / 1000).toBe(1.119);
-    // The mark counted on the Archer's whole damage for its real hold (Fable on #1026); Scout Hawk's and Eagle Eye's
-    // pecks cut to keep the best build here, beside Sky Hunter's.
-    expect(Math.round(withHawk * 100) / 100).toBe(3.27);
+    // The mark counted on all the Archer's damage on its monster for its real hold (Fable on #1026), that damage being
+    // their best three-skill build, layer 3s in (`topThreeDps`, PR 9; PR 8 counted the three skills alone, 12%).
+    expect(Math.round((withHawk / bestDps("archer", points, JOB_SKILL_MAX)) * 1000) / 1000).toBe(1.153);
+    expect(Math.round(withHawk * 100) / 100).toBe(3.37);
     expect(bestDps("archer", jobPoints(19), JOB_SKILL_MAX, undefined, true, 19)).toBe(bestDps("archer", jobPoints(19), JOB_SKILL_MAX));
-    expect(treePower(75)).toBe(1.34);
+    expect(treePower(75)).toBeGreaterThanOrEqual(1.34);
+  });
+
+  test("the Rogue's fourth skill (PR 9) adds about 11.5% for the Rogue at Lv. 75, from Lv. 20: the plan's 3.52; 1.38 at the top", () => {
+    const points = jobPoints(75);
+    const withShadows = bestDps("rogue", points, JOB_SKILL_MAX, undefined, true, 75);
+    expect(Math.round((withShadows / bestDps("rogue", points, JOB_SKILL_MAX)) * 1000) / 1000).toBe(1.114);
+    expect(Math.round(withShadows * 100) / 100).toBe(3.54);
+    expect(bestDps("rogue", jobPoints(19), JOB_SKILL_MAX, undefined, true, 19)).toBe(bestDps("rogue", jobPoints(19), JOB_SKILL_MAX));
+    expect(treePower(75)).toBe(1.38);
   });
 
   test("monster HP never falls from one level to the next", () => {

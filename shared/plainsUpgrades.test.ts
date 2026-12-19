@@ -117,7 +117,8 @@ describe("which skills are upgrades", () => {
     const warriorDone: LearnedJobSkills = [...warriorUpgraded, ...(["staggerblow", "batteringram", "thornwall"] as const).map((id) => ({ id, level: JOB_SKILL_MAX }))];
     expect(jobSkillsWaiting(MAX_LEVEL, "warrior", warriorDone)).toBe(0);
     // A Rogue's go into its upgrades (the fourth round), until the points run out.
-    const rogueMaxed: LearnedJobSkills = skillsOfJob("rogue").map((id) => ({ id, level: JOB_SKILL_MAX }));
+    // The three the Rogue has from the start (Shadow Clone's ranks are counted in plainsRogueFourth.test.ts).
+    const rogueMaxed: LearnedJobSkills = skillsOfJob("rogue").slice(0, 3).map((id) => ({ id, level: JOB_SKILL_MAX }));
     expect(jobSkillsWaiting(23, "rogue", rogueMaxed)).toBe(1);
     // At Lv. 50 (43 points, 28 left) the three upgrades' 15 ranks, then their layer 3s' 15, can take all 28.
     expect(jobSkillsWaiting(50, "rogue", rogueMaxed)).toBe(28);
