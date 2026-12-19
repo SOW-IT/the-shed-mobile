@@ -1,8 +1,8 @@
 appId: au.org.sow.theshed
 ---
 # The Sound section of the World's Settings on an iPhone: the switch turns
-# off and on, and a tap on the Music slider moves it (the middle of the
-# track is 50%). Nothing can be heard here; the web check
+# off and on, and a tap on the Music slider moves it from 60% to the middle
+# of the track (48-52%: the tap lands on a whole point, so 49% is as right). Nothing can be heard here; the web check
 # (world-sound.web.mjs) watches the music start, follow the switch and the
 # sliders, and the settings survive a reload. It also drags a slider.
 - openLink: "theshedmobile://world"
@@ -41,7 +41,7 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible:
       id: world-setting-volume-music-value
-      text: "50%"
+      text: "(4[89]|5[0-2])%"
     timeout: 5000
 - takeScreenshot: "${OUT}/check-world-sound-music-50"
 - tapOn:
