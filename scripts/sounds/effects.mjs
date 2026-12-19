@@ -134,7 +134,7 @@ const skillArcane = fx(116, 1.2, 0.45, 0.5, (m, r) => {
 });
 /** Healing (Guardian Light, Group Heal, Sanctuary, Hallowed Ground, Lifeward): the draft's spell, shorter: a harp run up and bells. */
 const skillHeal = fx(117, 1.6, 0.45, 0.55, (m, r) => {
-  ["C5", "E5", "G5", "C6", "E6"].forEach((n, i) => m.add("x", i * 0.04, harp({ r: 0.6 })(hz(n), 0.5, 0.32), { pan: (i - 2) / 4 }));
+  ["C5", "E5", "G5", "C6", "E6"].forEach((n, i) => m.add("x", i * 0.04, harp({ r: 0.6 })(hz(n), 0.5, 0.32, r), { pan: (i - 2) / 4 }));
   ["G6", "C7"].forEach((n, i) => m.add("x", 0.25 + i * 0.08, glock(hz(n), 0.8, 0.18), { pan: i - 0.5 }));
   for (const n of ["C4", "G4"]) m.add("x", 0.05, warmPad({ e: { a: 0.3, d: 0.3, s: 0.7, r: 0.7 }, cutEnv: 1000 })(hz(n), 0.4, 0.2, r));
 });
@@ -223,7 +223,7 @@ const youHurt = fx(138, 0.45, 0.15, 0.55, (m, r) => {
 });
 /** You fall: a slow harp run down to a low chord. */
 const youDown = fx(139, 3, 0.45, 0.55, (m, r) => {
-  ["A5", "F5", "D5", "A4", "F4", "D4"].forEach((n, i) => m.add("x", i * 0.08, harp({ r: 0.8 })(hz(n), 0.6, 0.32), { pan: (2.5 - i) / 4 }));
+  ["A5", "F5", "D5", "A4", "F4", "D4"].forEach((n, i) => m.add("x", i * 0.08, harp({ r: 0.8 })(hz(n), 0.6, 0.32, r), { pan: (2.5 - i) / 4 }));
   for (const n of ["D3", "A3", "F4"]) m.add("x", 0.5, warmPad({ e: { a: 0.2, d: 0.4, s: 0.7, r: 1 }, cutEnv: 700 })(hz(n), 0.8, 0.22, r));
 });
 
@@ -231,7 +231,7 @@ const youDown = fx(139, 3, 0.45, 0.55, (m, r) => {
 
 /** A level up: the draft's harp roll, electric piano chord, flute and bell sparkle. */
 const levelUp = fx(141, 3.2, 0.45, 0.708, (m, r) => {
-  ["F3", "A3", "C4", "F4", "A4", "C5", "F5"].forEach((n, i) => m.add("x", i * 0.06, harp({ r: 1 })(hz(n), 1.5, 0.4), { pan: (i - 3) / 5 }));
+  ["F3", "A3", "C4", "F4", "A4", "C5", "F5"].forEach((n, i) => m.add("x", i * 0.06, harp({ r: 1 })(hz(n), 1.5, 0.4, r), { pan: (i - 3) / 5 }));
   ["F4", "A4", "C5", "E5"].forEach((n, i) => m.add("x", 0.36 + i * 0.02, epiano(hz(n), 1.4, 0.4)));
   m.add("x", 0.36, flute({ e: { a: 0.05, d: 0.1, s: 0.9, r: 0.5 } })(hz("A5"), 0.25, 0.45, r));
   m.add("x", 0.6, flute({ e: { a: 0.04, d: 0.1, s: 0.9, r: 0.7 } })(hz("C6"), 1.0, 0.45, r));

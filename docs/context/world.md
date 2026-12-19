@@ -104,7 +104,10 @@ monsters hurt (by size), a monster beaten, a boss waking, you hurt or down,
 level ups, quests taken and done, pickups, potions, a gate's countdown and
 arrival, and taps on the World's main buttons, buying and selling. Other
 players' play at about a third of the level, and only when they're about a
-screen from you. At most 6 play at once.
+screen from you; a kill is yours, at full level, only when your hit is in
+it. At most 6 play at once, and your moments (a level up, a quest, being
+knocked down, a boss waking, arrival, buying and selling, your own swing and
+cast) play over that limit.
 _Avoid_: SFX (in copy)
 
 **Sound settings**:

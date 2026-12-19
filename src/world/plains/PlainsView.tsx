@@ -1950,9 +1950,13 @@ const LiveGaleAim = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: P
   );
 };
 
-/** A soft tick each second you stand on a gate, from the moment you step on (`PORTAL_STAND_MS`). */
+/** A soft tick each second you stand on a gate, from the moment you step on until the wait is up (`PORTAL_STAND_MS`): a stalled room's clock running on doesn't tick on. */
 const PortalTicks = ({ frames, map }: { frames: Frames<FieldView>; map: PlainsMap }) => {
-  const second = useFrame(frames, (view) => (view === null || view.me.portalSince === null || portalAt(map, view.me) === null ? null : Math.floor((view.now - view.me.portalSince) / 1000)));
+  const second = useFrame(frames, (view) => {
+    if (view === null || view.me.portalSince === null || portalAt(map, view.me) === null) return null;
+    const waited = view.now - view.me.portalSince;
+    return waited < PORTAL_STAND_MS ? Math.floor(waited / 1000) : null;
+  });
   useEffect(() => {
     if (second !== null) playEffect("gate-tick");
   }, [second]);

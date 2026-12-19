@@ -313,6 +313,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     const myHits = new Set<number>();
     /** Other players' shots whose bow or staff sounded as they were loosed (`loosedCuesOf`). */
     const swungShots = new WeakSet<FieldEvent>();
+    /** Sounds waiting to be heard with what they go with (a level up after a quest claim), cleared when the field closes. */
+    const cueTimers = new Set<ReturnType<typeof setTimeout>>();
     // The sounds a fight plays most, ready before the first swing.
     preloadEffects(FIELD_EFFECTS);
     let learned: Learned = [];
@@ -449,7 +451,17 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           },
           swung: (event: FieldEvent) => swungShots.has(event),
         };
-        for (const cue of cuesOf(events, me, seen)) playEffect(cue.sound, cue.volume);
+        // A level up a quest claim brought is shown a moment after the claim (`claimLevelAfter`), and heard then too.
+        const levelLater = Math.max(0, claimLevelAfter - effectAt);
+        for (const cue of cuesOf(events, me, seen)) {
+          if (cue.sound === "level-up" && cue.volume >= 1 && levelLater > 0) {
+            const timer = setTimeout(() => {
+              cueTimers.delete(timer);
+              playEffect(cue.sound, cue.volume);
+            }, levelLater);
+            cueTimers.add(timer);
+          } else playEffect(cue.sound, cue.volume);
+        }
       }
       for (const event of events) {
         if (event.kind === "hit" && event.by === me) myHits.add(event.monster);
@@ -699,7 +711,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
           const stab = isLungeStab(skill) ? jobMotion(skill, level, { ...me, lockedOn }, heading, now, shownMonsters) : null;
           localCast = { skill, at: now, heading, level, landed: firstHitMs(skill) === null, ...(stab ? { moveMs: stab.moveMs } : {}) };
-          playEffect(SKILL_SOUND[skill], 1, true);
+          // Tempest's sound played as its spin began, with the hold (below).
+          if (!spinsWhileHeld(skill)) playEffect(SKILL_SOUND[skill], 1, true);
           safeUntil = safeAfterRelease(skill, held, now, safeUntil);
           if (skill === "galearrow") {
             const length = galeLength(me, heading, map);
@@ -725,6 +738,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (isUltimateId(skill) && (!meterFull(me.ult ?? 0) || me.ultimate !== undefined)) continue;
         if (isChargeSkill(skill)) {
           charge(skill, now, ask.at);
+          // Tempest spins, and hits, from the moment it's held.
+          if (spinsWhileHeld(skill)) playEffect(SKILL_SOUND[skill], 1, true);
           put(ws0, { t: "skill", skill, phase: "charge", ...timing(), at: Date.now() });
           continue;
         }
@@ -1054,6 +1069,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     }, PING_MS);
     return () => {
       closed = true;
+      for (const timer of cueTimers) clearTimeout(timer);
       appState.remove();
       cancelAnimationFrame(raf);
       if (ping) clearInterval(ping);
