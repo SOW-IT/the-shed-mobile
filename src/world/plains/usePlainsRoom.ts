@@ -23,6 +23,8 @@ import {
   HIT_KNOCKBACK,
   HIT_STOP_MS,
   headingToLock,
+  friendInTrouble,
+  leapLanding,
   jobMotion,
   needsTarget,
   outOfReach,
@@ -66,7 +68,7 @@ import { barHp, cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepL
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
-import { basicKnockbackOf, castCooldownOf, castPace, heldPace, spinsWhileHeld, flurryFirmUntil, isBackstab, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isPinShot, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, rankFromOld, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
+import { leapOf, isLeapSkill, basicKnockbackOf, castCooldownOf, castPace, heldPace, spinsWhileHeld, flurryFirmUntil, isBackstab, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isPinShot, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, rankFromOld, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { aimsCircle } from "../../../shared/plainsGroundAim";
@@ -132,7 +134,7 @@ export type Effect =
   | { id: number; kind: "gale"; from: { x: number; z: number }; to: { x: number; z: number }; heading: number; at: number };
 
 export type TrailSkill = "dash" | "pierce" | "blink" | "dodge" | "rollshot" | "twinstab" | "rush";
-export type ZoneSkill = "groupheal" | "arrowrain" | "arrowstorm" | "fallingstar" | "arcaneorb" | "orbexplosion" | "chainreaction" | "meteororb" | "meteorshower" | "fanofknives" | "bladestorm" | "daggervolley" | "smokebomb" | "cyclone" | "barbedvolley" | "smokescreen" | "cleave" | "crushingblow" | "whirlwind" | "warcry" | "warp" | "novastep" | "sanctuary" | "guardianlight" | "singularity" | "shockstep" | "hallowedground" | "lifeward" | "stormwall" | "starfall" | "staggerblow" | "rallyingcry";
+export type ZoneSkill = "groupheal" | "arrowrain" | "arrowstorm" | "fallingstar" | "arcaneorb" | "orbexplosion" | "chainreaction" | "meteororb" | "meteorshower" | "fanofknives" | "bladestorm" | "daggervolley" | "smokebomb" | "cyclone" | "barbedvolley" | "smokescreen" | "cleave" | "crushingblow" | "whirlwind" | "warcry" | "warp" | "novastep" | "sanctuary" | "guardianlight" | "singularity" | "shockstep" | "hallowedground" | "lifeward" | "stormwall" | "starfall" | "staggerblow" | "rallyingcry" | "leap" | "earthquake" | "aftershock" | "guardianleap" | "laststand";
 
 type ChargeAim = { heading: number; spot: { x: number; z: number } | null };
 
@@ -564,7 +566,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       shownBehind = playout(shownBehind, behindNow(late), elapsed, latest.at - (local + shownAhead - (shownBehind ?? 0)));
       const serverNow = local + shownAhead;
       const shownAt = serverNow - shownBehind;
-      const seenMe = sampleAt(snapshots, (s) => s.fighters, serverNow).find((f) => f.id === you);
+      const seenFighters = sampleAt(snapshots, (s) => s.fighters, serverNow);
+      const seenMe = seenFighters.find((f) => f.id === you);
       const newest = latest.fighters.find((f) => f.id === you);
       if (!seenMe || !newest) return;
       const now = serverNow;
@@ -718,6 +721,15 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           // Tempest's sound played as its spin began, with the hold (below).
           if (!spinsWhileHeld(skill)) playEffect(SKILL_SOUND[skill], 1, true);
           safeUntil = safeAfterRelease(skill, held, now, safeUntil);
+          if (isLeapSkill(skill) && ground) {
+            // The leap: the room's own pick of where it lands, from what this phone is shown (`leapLanding`), and unhurt
+            // until it does.
+            const leap = leapOf(level, skill);
+            const friend = leap.guard ? friendInTrouble({ id: you, x: me.x, z: me.z, party: seenMe.party }, seenFighters, leap.guard.reach) : null;
+            const landing = leapLanding(me, ground.spot, friend, leap.airMs, map);
+            if (landing.push) own = pushOwn(own, landing.push);
+            safeUntil = safeAfterCast(skill, level, now, safeUntil);
+          }
           if (skill === "galearrow") {
             const length = galeLength(me, heading, map);
             localUlt = { skill, at: now, until: now + GALE.gatherMs + (length / GALE.speed) * 1000 };
@@ -794,7 +806,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           // Rage, Fortress while it lasts, and a Flurry while its stabs are still to land: nothing knocks you back, as in the
           // room (`standsFirm`; Fable on #1020: the phone slid a Flurrying Rogue back a unit the room held still).
           const flurrying = localCast?.skill === "flurry" && now < flurryFirmUntil(localCast.at, localCast.moveMs ?? 0);
-          const steady = raging(ultNow, now) || (seenMe.steady === true && seenMe.wallUntil !== undefined && now < seenMe.wallUntil) || flurrying;
+          const steady = raging(ultNow, now) || (seenMe.steady === true && seenMe.wallUntil !== undefined && now < seenMe.wallUntil) || (seenMe.steadyUntil !== undefined && now < seenMe.steadyUntil) || flurrying;
           if (!steady) own = pushOwn(own, knockFor(touching, me, touching.heading, KNOCKBACK));
           put(ws, { t: "touch", monster: touching.id, rewind: rewind(), at: local });
         }

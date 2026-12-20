@@ -66,10 +66,11 @@ const oneCast = (id: JobSkillId, rank: number) => (isHeldSwing(id) ? heldSwing(i
 
 describe("which skills are the Warrior's upgrades", () => {
   test("every Warrior skill opens a pair", () => {
-    expect(skillsOfJob("warrior")).toEqual(["cleave", "rush", "ironwall"]);
+    expect(skillsOfJob("warrior")).toEqual(["cleave", "rush", "ironwall", "leap"]);
     expect(upgradesOf("cleave")).toEqual(["crushingblow", "whirlwind"]);
     expect(upgradesOf("rush")).toEqual(["stunningcharge", "trample"]);
     expect(upgradesOf("ironwall")).toEqual(["fortress", "warcry"]);
+    expect(upgradesOf("leap")).toEqual(["earthquake", "guardianleap"]);
   });
 
   test("Cleave's upgrades are held as it is; Charge's and Iron Wall's are pressed", () => {

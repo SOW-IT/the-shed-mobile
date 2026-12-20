@@ -169,6 +169,8 @@ export type SeenFighter = Pick<Fighter, "id" | "x" | "z" | "heading" | "walking"
     wallUntil?: number;
     /** Fortress: nothing knocks them back while their guard lasts. */
     steady?: true;
+    /** Last Stand: until when nothing knocks them back, guard or not. */
+    steadyUntil?: number;
     /** Thornwall: what hurts them is hurt back while their guard lasts (spikes on Fortress's shell). */
     thorny?: true;
     /** Until when Guardian Light's shield is on them, while it still has HP left to soak up. */
@@ -930,6 +932,7 @@ export class PlainsRoom<Conn> {
         ...(f.charging !== null && f.charged !== null && f.charged !== "pierce" ? { charged: f.charged } : {}),
         ...(f.charging !== null && f.charged !== null && isJobSkillId(f.charged) ? { chargedRank: oldRankOf(Math.max(1, jobSkillLevel(f.jobSkills ?? [], f.charged))) } : {}),
         ...(f.wall && f.wall.until > field.now ? { wallUntil: f.wall.until, ...(f.wall.steady ? { steady: true as const } : {}), ...(f.wall.thorns !== undefined ? { thorny: true as const } : {}) } : {}),
+        ...(f.steadyUntil !== undefined && field.now < f.steadyUntil ? { steadyUntil: f.steadyUntil } : {}),
         ...(f.shield && shieldLeft(f, field.now) > 0 ? { shieldUntil: f.shield.until } : {}),
         ...(f.ward && field.now < f.ward.until ? { wardUntil: f.ward.until } : {}),
         ...(f.primed && field.now < f.primed.until ? { primedUntil: f.primed.until, ...(f.primed.left !== undefined && f.primed.left > 1 ? { primedStabs: f.primed.left } : {}) } : {}),
@@ -1241,8 +1244,10 @@ const eventKnownBefore = (event: FieldEvent, set: number): FieldEvent | null => 
 };
 
 const fighterKnownBefore = (f: SentFighter, set: number): SentFighter => {
-  if ((f.cast !== undefined && f.cast !== null && unknownTo(f.cast.skill, set)) || unknownTo(f.charged, set) || (f.hawk !== undefined && unknownTo(f.hawk.skill, set)) || (f.shadows !== undefined && unknownTo(f.shadows.skill, set))) {
+  if ((f.cast !== undefined && f.cast !== null && unknownTo(f.cast.skill, set)) || unknownTo(f.charged, set) || (f.hawk !== undefined && unknownTo(f.hawk.skill, set)) || (f.shadows !== undefined && unknownTo(f.shadows.skill, set)) || (f.steadyUntil !== undefined && unknownTo("laststand", set))) {
     const plain: SentFighter = { ...f };
+    // Last Stand's steadiness: a phone from before it would knock its Warrior back where the room doesn't, and be put right.
+    if (unknownTo("laststand", set)) delete plain.steadyUntil;
     if (f.hawk !== undefined && unknownTo(f.hawk.skill, set)) delete plain.hawk;
     if (f.shadows !== undefined && unknownTo(f.shadows.skill, set)) delete plain.shadows;
     if (unknownTo(f.cast?.skill, set)) plain.cast = null;
@@ -1293,12 +1298,13 @@ const withoutClassSkills = (event: FieldEvent): FieldEvent | null => {
 
 const fighterWithoutClassSkills = (f: SentFighter): SentFighter => {
   const classCast = f.cast !== undefined && f.cast !== null && isJobSkillId(f.cast.skill);
-  if (!classCast && f.charged === undefined && f.wallUntil === undefined && f.shieldUntil === undefined && f.wardUntil === undefined && f.primedUntil === undefined && f.steady === undefined && f.sureUntil === undefined && f.rallyUntil === undefined && f.hawk === undefined && f.shadows === undefined) return f;
+  if (!classCast && f.charged === undefined && f.wallUntil === undefined && f.shieldUntil === undefined && f.wardUntil === undefined && f.primedUntil === undefined && f.steady === undefined && f.steadyUntil === undefined && f.sureUntil === undefined && f.rallyUntil === undefined && f.hawk === undefined && f.shadows === undefined) return f;
   const plain: SentFighter = { ...f };
   delete plain.charged;
   delete plain.chargedRank;
   delete plain.wallUntil;
   delete plain.steady;
+  delete plain.steadyUntil;
   delete plain.thorny;
   delete plain.shieldUntil;
   delete plain.wardUntil;

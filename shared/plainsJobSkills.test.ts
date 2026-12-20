@@ -70,6 +70,7 @@ import {
   type Job,
   type JobSkillId,
   type LearnedJobSkills,
+  opensAtOf,
 } from "./plainsJobs";
 import type { Learned } from "./plainsSkills";
 
@@ -117,13 +118,12 @@ describe("every row that hits more than once states its stun", () => {
 });
 
 describe("the class skill table", () => {
-  test("each class has three skills of five ranks, the Mage, the Archer and the Rogue a fourth from Lv. 20 (PRs 7 to 9), and every rank shortens the cooldown", () => {
-    for (const job of ["warrior"] as const) expect(skillsOfJob(job)).toHaveLength(3);
-    for (const job of ["mage", "archer", "rogue"] as const) expect(skillsOfJob(job)).toHaveLength(4);
+  test("each class has four skills of five ranks, the fourth from Lv. 20 (PRs 7 to 10), and every rank shortens the cooldown", () => {
+    for (const job of ["mage", "archer", "rogue", "warrior"] as const) expect(skillsOfJob(job)).toHaveLength(4);
     const classSkills = (["mage", "archer", "rogue", "warrior"] as const).flatMap(skillsOfJob);
-    expect(classSkills).toHaveLength(15);
+    expect(classSkills).toHaveLength(16);
     // The rest are upgrades and every class's layer 3s, which keep their own cooldown rules (shared/plainsUpgrades.test.ts, shared/plainsMageLayer3.test.ts, shared/plainsArcherLayer3.test.ts).
-    expect(JOB_SKILL_IDS.filter((id) => !classSkills.includes(id)).sort()).toEqual(["arrowstorm", "assassinate", "backstab", "ballistabolt", "barbedvolley", "batteringram", "bladestorm", "chainreaction", "clawbarrage", "crushingblow", "cyclone", "daggervolley", "deadeye", "eagleeye", "fallingstar", "fireball", "flurry", "fortress", "guardianlight", "hallowedground", "juggernaut", "lifeward", "meteororb", "meteorshower", "nailingshot", "novastep", "orbexplosion", "piercingarrow", "pinningshot", "pyroblast", "rallyingcry", "raptor", "sanctuary", "scattershot", "scouthawk", "shadowarmy", "shadowdance", "shadowstep", "shockstep", "singularity", "skyhunter", "smokebomb", "smokescreen", "splitshade", "staggerblow", "starfall", "stormwall", "stunningcharge", "suppressingfire", "tempest", "thornwall", "trample", "tripleclaw", "tripleshot", "triplestab", "twinfang", "twinshadows", "warcry", "warp", "whirlwind"]);
+    expect(JOB_SKILL_IDS.filter((id) => !classSkills.includes(id)).sort()).toEqual(["aftershock", "arrowstorm", "assassinate", "backstab", "ballistabolt", "barbedvolley", "batteringram", "bladestorm", "chainreaction", "clawbarrage", "crushingblow", "cyclone", "daggervolley", "deadeye", "eagleeye", "earthquake", "fallingstar", "fireball", "flurry", "fortress", "guardianleap", "guardianlight", "hallowedground", "juggernaut", "laststand", "lifeward", "meteororb", "meteorshower", "nailingshot", "novastep", "orbexplosion", "piercingarrow", "pinningshot", "pyroblast", "rallyingcry", "raptor", "sanctuary", "scattershot", "scouthawk", "shadowarmy", "shadowdance", "shadowstep", "shockstep", "singularity", "skyhunter", "smokebomb", "smokescreen", "splitshade", "staggerblow", "starfall", "stormwall", "stunningcharge", "suppressingfire", "tempest", "thornwall", "trample", "tripleclaw", "tripleshot", "triplestab", "twinfang", "twinshadows", "warcry", "warp", "whirlwind"]);
     expect(JOB_SKILL_MAX).toBe(5);
     for (const id of classSkills) {
       for (let rank = 2; rank <= 5; rank++) expect(jobCooldownOf(id, rank)).toBeLessThanOrEqual(jobCooldownOf(id, rank - 1));
@@ -1020,7 +1020,8 @@ describe("a Mage or an Archer slows a monster but lets it get closer, only slowe
     const me = field.fighters.me;
     lockOn(field, "me", monster.id);
     steer(field, "me", { attack: true });
-    const using = skills ? skillsOfJob(job).filter((id) => jobSkillRow(id).damage !== undefined && jobSkillRow(id).distance === undefined) : [];
+    // Only what this Lv. 15 can cast: a fourth skill opens at Lv. 20 (Leap's hold would fizzle).
+    const using = skills ? skillsOfJob(job).filter((id) => jobSkillRow(id).damage !== undefined && jobSkillRow(id).distance === undefined && opensAtOf(id) <= me.level) : [];
     let charged: JobSkillId | null = null;
     let asked: JobSkillId | null = null;
     const end = field.now + CREEP_MS;

@@ -12,6 +12,7 @@ import { HallowedGroundFx, LifewardFx, ShockStepFx, SingularityFx } from "./Mage
 import { OrbFx } from "./MageFourthFx";
 import { BladeStormFx, DaggerVolleyFx, SmokeBombFx } from "./RogueFx";
 import { CrushingBlowFx, WarCryFx, WhirlwindFx } from "./WarriorFx";
+import { LeapFx } from "./WarriorFourthFx";
 import type { WeaponLook } from "./gearLook";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { ZoneSkill } from "./usePlainsRoom";
@@ -300,6 +301,8 @@ export const ZoneFx = ({ cam, skill, at, heading, size, lasts, age }: { cam: Pla
   // The Warrior's layer 3 draw as their upgrades: Stagger Blow's crack is Crushing Blow's, Rallying Cry's rings War Cry's.
   if (skill === "staggerblow") return <CrushingBlowFx cam={cam} at={at} heading={heading} size={size} lasts={lasts} age={age} />;
   if (skill === "rallyingcry") return <WarCryFx cam={cam} at={at} size={size} age={age} testID="plains-zone-rallyingcry" />;
+  // The Warrior's fourth skill: the mark where they will land, then the landing's ring (Aftershock's two).
+  if (skill === "leap" || skill === "earthquake" || skill === "aftershock" || skill === "guardianleap" || skill === "laststand") return <LeapFx cam={cam} skill={skill} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "cleave")
     return (
       <>

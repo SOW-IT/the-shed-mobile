@@ -16,6 +16,12 @@ const GROUND_AIMED: Partial<Record<CastSkill, { lockWins: boolean; bearingOnly: 
   // The Mage's Meteor Orb and Meteor Shower are held and aimed as Falling Star and Starfall are.
   meteororb: { lockWins: true, bearingOnly: false, rest: "ahead" },
   meteorshower: { lockWins: true, bearingOnly: false, rest: "ahead" },
+  // The Warrior's Leap and its upgrades, held and aimed as the rains are: onto the monster locked on, else where aimed.
+  leap: { lockWins: true, bearingOnly: false, rest: "ahead" },
+  earthquake: { lockWins: true, bearingOnly: false, rest: "ahead" },
+  aftershock: { lockWins: true, bearingOnly: false, rest: "ahead" },
+  guardianleap: { lockWins: true, bearingOnly: false, rest: "ahead" },
+  laststand: { lockWins: true, bearingOnly: false, rest: "ahead" },
   galearrow: { lockWins: false, bearingOnly: true, rest: "ahead" },
   sanctuary: { lockWins: false, bearingOnly: false, rest: "here" },
   hallowedground: { lockWins: false, bearingOnly: false, rest: "here" },

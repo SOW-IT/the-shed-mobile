@@ -26,6 +26,7 @@ import {
   type Job,
   type JobSkillId,
   stormWall,
+  leapOf,
 } from "../../../shared/plainsJobs";
 import { ARROW_FLIGHT_MS, FIREBALL_FLIGHT_MS, NOVA_MS, WAR_CRY_MS } from "./fieldEffects";
 import {
@@ -65,7 +66,7 @@ const hitTimes = (job: Job, move: MoveId, on = 0) => {
 const effectTimes = (job: Job, move: MoveId, kind: string) => previewFrame(job, move, previewLoopMs(job, move)).effects.filter((e) => e.kind === kind).map((e) => e.at);
 
 describe("the Moves card's rows", () => {
-  test("each class shows its basic attack, its skills (the Mage's, the Archer's and the Rogue's four), each skill's two upgrades, then each upgrade's layer 3, in the Skills card's order", () => {
+  test("each class shows its basic attack, its four skills, each skill's two upgrades, then each upgrade's layer 3, in the Skills card's order", () => {
     for (const job of JOB_IDS) {
       const upgrades = skillsOfJob(job).flatMap((id) => upgradesOf(id));
       expect(movesOf(job)).toEqual(["basic", ...skillsOfJob(job), ...upgrades, ...upgrades.flatMap((id) => upgradesOf(id))]);
@@ -73,8 +74,8 @@ describe("the Moves card's rows", () => {
     expect(movesOf("mage").slice(-8)).toEqual(["clawbarrage", "pyroblast", "singularity", "shockstep", "hallowedground", "lifeward", "meteorshower", "chainreaction"]);
     expect(movesOf("archer").slice(-8)).toEqual(["deadeye", "ballistabolt", "nailingshot", "suppressingfire", "stormwall", "starfall", "skyhunter", "eagleeye"]);
     expect(movesOf("rogue").slice(-8)).toEqual(["flurry", "assassinate", "twinshadows", "smokescreen", "cyclone", "barbedvolley", "shadowdance", "shadowarmy"]);
-    expect(movesOf("warrior").slice(-6)).toEqual(["staggerblow", "tempest", "juggernaut", "batteringram", "thornwall", "rallyingcry"]);
-    expect(everyMove).toHaveLength(79);
+    expect(movesOf("warrior").slice(-8)).toEqual(["staggerblow", "tempest", "juggernaut", "batteringram", "thornwall", "rallyingcry", "aftershock", "laststand"]);
+    expect(everyMove).toHaveLength(84);
   });
 
   test("the shadows stand by the Rogue while they stab, and copy each stab a moment after it, pushing nothing", () => {
@@ -83,6 +84,18 @@ describe("the Moves card's rows", () => {
       expect(shown?.skill, move).toBe(move);
       expect(previewFrame("rogue", move, previewLoopMs("rogue", move) - 1).fighter.shadows, move).toBeUndefined();
     }
+  });
+
+  test("the Warrior leaps onto the snail as the room would, landing on it, and Aftershock's landing holds it for its second ring", () => {
+    for (const move of ["leap", "earthquake", "aftershock", "guardianleap", "laststand"] as const) {
+      const still = previewFrame("warrior", move, stillAt("warrior", move));
+      expect(still.snails[0].hitAt, move).toBeGreaterThan(0);
+      // Landed within the ring the room measures from: the snail is inside it.
+      expect(Math.hypot(still.snails[0].x - still.fighter.x, still.snails[0].z - still.fighter.z), move).toBeLessThan(leapOf(1, move).radius);
+    }
+    const quake = previewFrame("warrior", "aftershock", stillAt("warrior", "aftershock"));
+    expect(quake.snails[0].daze).not.toBeNull();
+    expect(previewFrame("warrior", "laststand", stillAt("warrior", "laststand")).fighter.steady).toBe(true);
   });
 
   test("every skill and upgrade in the table has a preview, so a new row can't be added without one", () => {

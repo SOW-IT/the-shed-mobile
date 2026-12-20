@@ -3363,6 +3363,56 @@ describe("upgrades in the room (docs/adr/0026)", () => {
     });
   });
 
+  describe("the thirteenth round: the Warrior's fourth skill", () => {
+    // Cleave, Charge, Iron Wall at the top; Leap from Lv. 20, Guardian Leap and Last Stand under it.
+    const WARRIOR: Joined = { name: "Warrior W", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "warrior", classRanks: [{ id: "cleave", level: 5 }, { id: "rush", level: 5 }, { id: "ironwall", level: 5 }, { id: "leap", level: 5 }, { id: "guardianleap", level: 5 }, { id: "laststand", level: 1 }], jobSince: 900_000 };
+    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
+    };
+    const LEAPS = /"(leap|earthquake|aftershock|guardianleap|laststand)"/;
+
+    test("the welcome lists Leap and its upgrades only to a phone that knows the thirteenth round", async () => {
+      for (const [extra, knows] of [
+        [{ upgrades: true, upgradeSet: 13 }, true],
+        [{ upgrades: true, upgradeSet: 12 }, false],
+        [{}, false],
+      ] as const) {
+        const { room, to } = setup({ joined: () => WARRIOR });
+        await says(room, "a", extra);
+        const welcome = to("a").find((m) => m.t === "welcome");
+        expect(LEAPS.test(JSON.stringify(welcome)), JSON.stringify(extra)).toBe(knows);
+        expect(JSON.stringify(welcome), JSON.stringify(extra)).toContain("ironwall");
+      }
+    });
+
+    test("a Last Stand's leap and steadiness are told only to a phone that knows the thirteenth round; to the others its landing is plain hits", async () => {
+      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? WARRIOR : WATCHER) });
+      await says(made.room, "a", { upgrades: true, upgradeSet: 13 });
+      await says(made.room, "thirteen", { upgrades: true, upgradeSet: 13 });
+      await says(made.room, "twelve", { upgrades: true, upgradeSet: 12 });
+      await says(made.room, "none", {});
+      const field = made.field();
+      for (const id of ["a", "thirteen", "twelve", "none"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, heading: 0, hp: 9999 });
+      field.monsters = [{ ...slime(900, 0), z: 3.3, hp: 500_000 }];
+      field.respawns = Array.from({ length: 30 }, () => Infinity);
+      await made.room.message("a", JSON.stringify({ t: "skill", skill: "laststand", phase: "charge" }));
+      made.step(8);
+      await made.room.message("a", JSON.stringify({ t: "skill", skill: "laststand", phase: "release", heldMs: 400, spot: { x: 0, z: 3 } }));
+      made.step(20);
+      expect(field.fighters.a.steadyUntil ?? 0).toBeGreaterThan(field.now);
+      const hitsTo = (conn: string) => statesOf(made.to(conn)).flatMap((state) => state.events).filter((e) => e.kind === "hit" && e.monster === 900);
+      for (const conn of ["thirteen", "twelve", "none"]) expect(hitsTo(conn).length, conn).toBeGreaterThan(0);
+      const fightersTo = (conn: string) => statesOf(made.to(conn)).flatMap((state) => state.fighters).filter((f) => f.id === "a");
+      expect(fightersTo("thirteen").some((f) => f.steadyUntil !== undefined)).toBe(true);
+      expect(LEAPS.test(JSON.stringify(made.to("thirteen")))).toBe(true);
+      for (const conn of ["twelve", "none"]) {
+        expect(LEAPS.test(JSON.stringify(made.to(conn))), conn).toBe(false);
+        expect(fightersTo(conn).every((f) => f.steadyUntil === undefined), conn).toBe(true);
+      }
+    });
+  });
+
   describe("the twelfth round: the Rogue's fourth skill", () => {
     // Twin Stab, Dodge, Fan of Knives at the top; Shadow Clone from Lv. 20, Split Shade under it.
     const ROGUE: Joined = { name: "Rogue R", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "rogue", classRanks: [{ id: "twinstab", level: 5 }, { id: "dodge", level: 5 }, { id: "fanofknives", level: 5 }, { id: "shadowclone", level: 5 }, { id: "splitshade", level: 1 }], jobSince: 900_000 };

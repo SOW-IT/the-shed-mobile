@@ -9,9 +9,9 @@ import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { coinCount } from "@shared/coins";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { artOf, atSignpost, buried, DRAIN_SHOWN_MS, flightOf, flyHigh, onRoof, ROOF_HIGH, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, hasMeadow, hasSky, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecFor, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { artOf, atSignpost, buried, friendInTrouble, leapLanding, DRAIN_SHOWN_MS, flightOf, flyHigh, onRoof, ROOF_HIGH, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, hasMeadow, hasSky, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecFor, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import type { MapBox } from "@shared/plainsLayout";
-import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isHavenSkill, isJobSkillId, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, stormWall, type CastSkill } from "@shared/plainsJobs";
+import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isHavenSkill, isJobSkillId, isLeapSkill, leapOf, type LeapSkill, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, stormWall, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import { peckersOf } from "./hawks";
@@ -36,6 +36,7 @@ import { PARTY_PANEL_HEIGHT, PartyAskCard, PartyCard, PartyPanel, partyActionFor
 import { weaponLook } from "./gearLook";
 import { GEAR, gearSeen } from "@shared/plainsGear";
 import { ClawShot, CritSpark, FireballShot, RainCharge, SHOT_MS, StompDust, STOMP_DUST_MS, ZoneFx } from "./ClassFx";
+import { LeapAim } from "./WarriorFourthFx";
 import { SanctuaryAim } from "./MageFx";
 import { BurnFlare, FLARE_MS, SaveBurst } from "./MageLayer3Fx";
 import { PinMark, StarAim } from "./ArcherFx";
@@ -1816,7 +1817,7 @@ const Cast = ({ frames, size, bottomClear, flat, look, map, calm, dark }: { fram
       {roster.others.map((id) => (
         <FieldFighter key={id} frames={frames} flat={flat} id={id} look={null} pale={dark !== null} />
       ))}
-      {roster.rain ? <LiveRain frames={frames} flat={flat} /> : null}
+      {roster.rain ? <LiveRain frames={frames} flat={flat} map={map} /> : null}
       {roster.rain ? <LiveGaleAim frames={frames} flat={flat} map={map} /> : null}
       {roster.me ? <FieldFighter key={roster.me} frames={frames} flat={flat} id={roster.me} look={look} /> : null}
       <View pointerEvents="none" style={[styles.origin, { zIndex: TOP_DEPTH }]}>
@@ -1916,7 +1917,17 @@ const LiveUnder = ({ frames, flat, look }: { frames: Frames<FieldView>; flat: Pl
   );
 };
 
-const LiveRain = ({ frames, flat }: { frames: Frames<FieldView>; flat: PlainsCamera }) => {
+/**
+ * Where a held Leap will land, as the room will work it out (`leapLanding`): Guardian Leap's beside the party member in
+ * most trouble, when there is one, else the aim.
+ */
+const leapAimOf = (view: FieldView, skill: LeapSkill, aim: { x: number; z: number }, map: PlainsMap) => {
+  const leap = leapOf(Math.max(1, jobSkillLevel(view.skills.jobLearned, skill)), skill);
+  const friend = leap.guard ? friendInTrouble({ id: view.me.id, x: view.me.x, z: view.me.z, party: view.me.party }, view.others, leap.guard.reach) : null;
+  return friend ? leapLanding(view.me, aim, friend, leap.airMs, map).to : aim;
+};
+
+const LiveRain = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: PlainsCamera; map: PlainsMap }) => {
   const view = useFrame(frames, (frame) => frame);
   const rainAim = view ? rainAimOf(view) : null;
   if (!view || !rainAim || view.me.charging === null || view.me.charging === undefined) return null;
@@ -1924,7 +1935,9 @@ const LiveRain = ({ frames, flat }: { frames: Frames<FieldView>; flat: PlainsCam
   const rained = view.me.charged === "arrowstorm" ? "arrowstorm" : "arrowrain";
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
-      {isHavenSkill(view.me.charged) ? (
+      {isLeapSkill(view.me.charged) ? (
+        <LeapAim cam={flat} at={leapAimOf(view, view.me.charged, rainAim, map)} radius={leapOf(Math.max(1, jobSkillLevel(view.skills.jobLearned, view.me.charged)), view.me.charged).radius} now={view.now} />
+      ) : isHavenSkill(view.me.charged) ? (
         <SanctuaryAim cam={flat} at={rainAim} radius={jobRadius(view.me.charged, Math.max(1, jobSkillLevel(view.skills.jobLearned, view.me.charged)))} now={view.now} />
       ) : view.me.charged === "fallingstar" || view.me.charged === "meteororb" ? (
         <StarAim cam={flat} at={rainAim} radius={jobRadius(view.me.charged, Math.max(1, jobSkillLevel(view.skills.jobLearned, view.me.charged)))} now={view.now} />

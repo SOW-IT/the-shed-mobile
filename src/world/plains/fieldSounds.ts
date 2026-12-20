@@ -83,6 +83,12 @@ export const SKILL_SOUND: Record<CastSkill, EffectName> = {
   batteringram: "skill-rush",
   thornwall: "skill-shout",
   rallyingcry: "skill-shout",
+  // Leap and its upgrades land as Charge rushes in.
+  leap: "skill-rush",
+  earthquake: "skill-rush",
+  aftershock: "skill-rush",
+  guardianleap: "skill-rush",
+  laststand: "skill-rush",
   // The Rogue
   flurry: "skill-strike",
   twinstab: "skill-strike",

@@ -318,6 +318,11 @@ export const FOURTH_EAGLE = 354;
 // shadows in The Highlands 1 and learns nothing, so one each serves every run.
 export const FOURTH_DANCE = 355;
 export const FOURTH_ARMY = 356;
+// The Warrior's fourth skill (plains-warrior-fourth): Lv. 45 Warriors with Leap at rank 5, one on the Earthquake path
+// with Aftershock at rank 2, one on the Guardian Leap path with Last Stand at rank 2. The check leaps with each in The
+// Highlands 1 and learns nothing, so one each serves every run.
+export const FOURTH_QUAKE = 357;
+export const FOURTH_STAND = 358;
 // The boss checks' Lv. 30 Warriors, one a boss: each waits out its boss's first coming and draws its moves.
 export const BOSS_MONKEY_FIGHTER = 93;
 export const BOSS_BULL_FIGHTER = 94;
@@ -565,6 +570,9 @@ const FOURTH_EAGLE_ROW = { level: 45, ...ARCHER_KIT, jobSkills: ARCHER_WITH_HAWK
 const ROGUE_WITH_SHADOWS = [...ROGUE_MAXED, { id: "shadowclone", level: 5 }];
 const FOURTH_DANCE_ROW = { level: 45, ...ROGUE_KIT, jobSkills: ROGUE_WITH_SHADOWS, jobUpgrades: [{ id: "twinfang", level: 5 }, { id: "shadowdance", level: 2 }] };
 const FOURTH_ARMY_ROW = { level: 45, ...ROGUE_KIT, jobSkills: ROGUE_WITH_SHADOWS, jobUpgrades: [{ id: "splitshade", level: 5 }, { id: "shadowarmy", level: 2 }] };
+const WARRIOR_WITH_LEAP = [...WARRIOR_MAXED, { id: "leap", level: 5 }];
+const FOURTH_QUAKE_ROW = { level: 45, ...WARRIOR_KIT, jobSkills: WARRIOR_WITH_LEAP, jobUpgrades: [{ id: "earthquake", level: 5 }, { id: "aftershock", level: 2 }] };
+const FOURTH_STAND_ROW = { level: 45, ...WARRIOR_KIT, jobSkills: WARRIOR_WITH_LEAP, jobUpgrades: [{ id: "guardianleap", level: 5 }, { id: "laststand", level: 2 }] };
 const LAYER3_THORNS_ROW = { level: 45, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobUpgrades: [{ id: "crushingblow", level: 5 }, { id: "stunningcharge", level: 5 }, { id: "fortress", level: 5 }, { id: "staggerblow", level: 2 }, { id: "juggernaut", level: 2 }, { id: "thornwall", level: 2 }] };
 const LAYER3_RALLY_ROW = { level: 45, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobUpgrades: [{ id: "whirlwind", level: 5 }, { id: "trample", level: 5 }, { id: "warcry", level: 5 }, { id: "tempest", level: 2 }, { id: "batteringram", level: 2 }, { id: "rallyingcry", level: 2 }] };
 const UPGRADE_WHIRLER_ROW = { level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobUpgrades: [{ id: "whirlwind", level: 2 }, { id: "trample", level: 2 }, { id: "warcry", level: 2 }] };
@@ -643,6 +651,8 @@ const plainsRows = (now) => [
   plainsRow(person(FOURTH_EAGLE).email, now, { ...FOURTH_EAGLE_ROW, jobSince: now - DAY }),
   plainsRow(person(FOURTH_DANCE).email, now, { ...FOURTH_DANCE_ROW, jobSince: now - DAY }),
   plainsRow(person(FOURTH_ARMY).email, now, { ...FOURTH_ARMY_ROW, jobSince: now - DAY }),
+  plainsRow(person(FOURTH_QUAKE).email, now, { ...FOURTH_QUAKE_ROW, jobSince: now - DAY }),
+  plainsRow(person(FOURTH_STAND).email, now, { ...FOURTH_STAND_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_TRIPLE).email, now, { kills: 900, ...UPGRADE_TRIPLE_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_PIERCER).email, now, { kills: 900, ...UPGRADE_PIERCER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_STABBER).email, now, { kills: 900, ...UPGRADE_STABBER_ROW, jobSince: now - DAY }),
