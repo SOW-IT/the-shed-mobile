@@ -99,6 +99,12 @@ export const SKILL_SOUND: Record<CastSkill, EffectName> = {
   dodge: "skill-blink",
   smokescreen: "skill-blink",
   smokebomb: "skill-blink",
+  // Shadow Clone and its upgrades call shadows, as Shadow Step steps through them.
+  shadowclone: "skill-blink",
+  twinfang: "skill-blink",
+  splitshade: "skill-blink",
+  shadowdance: "skill-blink",
+  shadowarmy: "skill-blink",
   // Ultimates
   arcanebeam: "ultimate",
   galearrow: "ultimate",
