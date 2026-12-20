@@ -319,8 +319,8 @@ describe("Mage skills", () => {
     slimes(field, []);
     askCast(field, "me", "blink", "cast", { x: 1, z: 0 });
     const cast = ofKind(run(field, 2 * STEP_MS), "cast");
-    expect(field.fighters.me.x).toBeCloseTo(4.85, 5);
-    expect(cast[0].to?.x).toBeCloseTo(4.85, 5);
+    expect(field.fighters.me.x).toBeCloseTo(3.395, 5);
+    expect(cast[0].to?.x).toBeCloseTo(3.395, 5);
     expect(skillAim("blink", null, { x: 0, z: 0, heading: 0 }, { x: 3, z: 0 })).toEqual({ x: 0, z: 1 });
   });
 
@@ -330,8 +330,9 @@ describe("Mage skills", () => {
     through.fighters.me.push = { x: 1, z: 0, speed: 6, left: 1, wait: 0 };
     askCast(through, "me", "blink", "cast", { x: 0, z: 1 });
     const cast = ofKind(run(through, STEP_MS), "cast")[0];
-    expect(through.fighters.me.z).toBeCloseTo(4.65, 5);
-    expect(cast.to?.z).toBeCloseTo(4.65, 5);
+    // Past the tree at (-2.6, 1.8), 2.555 units on from z 1.
+    expect(through.fighters.me.z).toBeCloseTo(3.555, 5);
+    expect(cast.to?.z).toBeCloseTo(3.555, 5);
     expect(through.fighters.me.push).toBeNull();
     const edge = classed("mage", [{ id: "blink", level: 1 }], { x: 10, z: 0 });
     slimes(edge, []);

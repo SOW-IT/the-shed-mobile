@@ -38,11 +38,13 @@ export const SettingsTab = ({ onEditHud, caves = false }: { onEditHud: () => voi
   const [minimap, setMinimap] = useWorldSetting("plainsMinimap");
   const [autoLock, setAutoLock] = useWorldSetting("plainsAutoLock");
   const [caveLight, setCaveLight] = useWorldSetting("plainsCaveLight");
+  const [reach, setReach] = useWorldSetting("plainsReach");
   const { wide } = usePanelSize();
   return (
     <ScrollView contentContainerStyle={[styles.body, wide ? styles.bodyWide : null]}>
       <SwitchCard icon="map-outline" on={minimap === "small"} label="Small map" hint="Draws the minimap in the corner smaller" onChange={(on) => setMinimap(on ? "small" : "big")} testID="plains-setting-minimap" />
       <SwitchCard icon="locate-outline" on={autoLock === "on"} label="Auto-lock" hint="Locks on to what you hit" onChange={(on) => setAutoLock(on ? "on" : "off")} testID="plains-setting-auto-lock" />
+      <SwitchCard icon="radio-button-off-outline" on={reach === "on"} label="Attack range" hint="Draws a faint ring round you as far as your basic attack reaches" onChange={(on) => setReach(on ? "on" : "off")} testID="plains-setting-reach" />
       {caves ? <SwitchCard icon="flashlight-outline" on={caveLight === "bright"} label="Bright caves" hint="Lifts the dark on a cave map" onChange={(on) => setCaveLight(on ? "bright" : "normal")} testID="plains-setting-cave-light" /> : null}
       <Pressable onPress={onEditHud} accessibilityRole="button" accessibilityLabel="Edit HUD" testID="plains-setting-edit-hud" style={({ pressed }) => [styles.card, pressed ? styles.pressed : null]}>
         <Row icon="grid-outline" title="Edit HUD">

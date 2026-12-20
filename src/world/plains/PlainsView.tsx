@@ -22,6 +22,7 @@ import { corpseShare, hurtShown, ownDrop, takeShare } from "./hpDrain";
 import { hpShare } from "./overheadHp";
 import { depthOf, inView, originCamera, plainsCamera, plainsSight, sightAround, sightCell, TILT, type PlainsCamera } from "./plainsCamera";
 import { useBatterySaver, useWorldSetting } from "../settings";
+import { reachRingOf } from "./reachRing";
 import { bossNear, bossSightOf, type BossSight } from "../worldMusic";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, isGroundZone, zoneLasts } from "./fieldEffects";
 import { BANNER_MS, usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
@@ -1810,6 +1811,7 @@ const Cast = ({ frames, size, bottomClear, flat, look, map, calm, dark }: { fram
   return (
     <>
       {roster.under ? <LiveUnder frames={frames} flat={flat} look={look} /> : null}
+      {roster.me ? <FieldReach frames={frames} flat={flat} id={roster.me} /> : null}
       {roster.monsters.map((id) => (
         <FieldMonster key={`m${id}`} frames={frames} flat={flat} id={id} dark={dark} />
       ))}
@@ -2301,6 +2303,28 @@ const FieldFighter = ({ frames, flat, id, look, pale = false }: { frames: Frames
   );
 };
 
+/**
+ * Your attack range: a faint ring at your feet, under the monsters, as far as your class's basic attack lands
+ * (`reachRingOf`). It follows you on the UI thread like your fighter does, so it costs no render a frame.
+ */
+const FieldReach = ({ frames, flat, id }: { frames: Frames<FieldView>; flat: PlainsCamera; id: string }) => {
+  const [setting] = useWorldSetting("plainsReach");
+  const radius = useFrame(frames, (view) => reachRingOf(view && view.me.id === id ? view.me : null, setting));
+  const place = useDrawn(frames, (view) => {
+    const at = fighterPlace(flat, view, id);
+    return { ...at, zIndex: GROUND_DEPTH + 1 };
+  });
+  const style = useAnimatedStyle(() => placed(place));
+  if (radius === null) return null;
+  const width = 2 * radius * flat.k;
+  const height = width * TILT;
+  return (
+    <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID="plains-reach-ring">
+      <View style={[styles.reachRing, { left: -width / 2, top: -height / 2, width, height, borderRadius: width / 2 }]} />
+    </Reanimated.View>
+  );
+};
+
 const FieldFighterArt = ({ frames, flat, id, look, pale }: { frames: Frames<FieldView>; flat: PlainsCamera; id: string; look: Look | null; pale: boolean }) => {
   const art = useFrame(frames, (view) => fighterLook(flat, view, id, look), sameFighterLook);
   return art ? <FighterArt {...art} pale={pale} /> : null;
@@ -2749,6 +2773,7 @@ const styles = StyleSheet.create({
   signText: { color: garden.ink, fontWeight: "800" },
   portalText: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "700" },
   restRing: { position: "absolute", backgroundColor: "transparent" },
+  reachRing: { position: "absolute", borderWidth: 1.5, borderColor: colours.reachRing, backgroundColor: colours.reachFill },
   bossBanner: { position: "absolute", alignSelf: "center", backgroundColor: colours.bossBannerBg, borderWidth: 1.5, borderColor: colours.bossBannerRim, borderRadius: 16, paddingHorizontal: 18, paddingVertical: 8 },
   bossBannerText: { color: colours.exp, fontSize: 14, fontWeight: "900", ...textShadow },
   damage: { position: "absolute", width: 80, textAlign: "center", color: hud.card, fontSize: 22, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },

@@ -70,6 +70,8 @@ export const WORLD_SETTINGS = {
   plainsMinimap: choice("worldPlainsMinimap", ["big", "small"] as const, "big"),
   plainsAutoLock: choice("worldPlainsAutoLock", ["on", "off"] as const, "on"),
   plainsCaveLight: choice("worldPlainsCaveLight", ["normal", "bright"] as const, "normal"),
+  // A faint ring round your own fighter at your class's basic attack reach: on for everyone unless turned off (Daniel, 20 Dec 2026).
+  plainsReach: choice("worldPlainsReach", ["on", "off"] as const, "on"),
 };
 
 /** Screens shorter than this get the one-row hand unless the player picks two. */

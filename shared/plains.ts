@@ -4246,17 +4246,24 @@ const swingFromAim = (field: Field, f: Fighter): Fighter["swingFrom"] => {
 };
 
 /**
+ * How far a basic attack reaches, from the fighter's foot to a monster's: the Warrior's swing, the Rogue's stab, the
+ * Archer's and Mage's shot, and with no class the sword's. `basicTargets` hits by it and the phone draws its ring.
+ */
+export const basicReach = (job?: Job) => (job ? JOB_BASICS[job].reach : SWORD_REACH);
+
+/**
  * Who a basic attack hits and how far it knocks them, for the room landing it and the phone showing it first
  * (Daniel, 4 Dec: "show the knockback on the client first"). No class: the sword's one target.
  */
 export const basicTargets = <M extends SwingTargetable>(now: number, aimer: Spot & { heading: number; lockedOn: number | null }, monsters: readonly M[], job?: Job): { targets: M[]; knock: number } => {
+  const reach = basicReach(job);
   if (!job) {
-    const one = pickSwingTarget(now, aimer, monsters);
+    const one = pickSwingTarget(now, aimer, monsters, reach);
     return { targets: one ? [one] : [], knock: HIT_KNOCKBACK };
   }
   const basic = JOB_BASICS[job];
-  const one = basic.shape === "ranged" ? rangedTarget(now, aimer, monsters, basic.reach) : basic.shape === "stab" ? pickSwingTarget(now, aimer, monsters, basic.reach) : null;
-  return { targets: basic.shape === "arc" ? arcTargets(now, aimer, monsters, basic.reach) : one ? [one] : [], knock: basicKnockbackOf(job) ?? HIT_KNOCKBACK };
+  const one = basic.shape === "ranged" ? rangedTarget(now, aimer, monsters, reach) : basic.shape === "stab" ? pickSwingTarget(now, aimer, monsters, reach) : null;
+  return { targets: basic.shape === "arc" ? arcTargets(now, aimer, monsters, reach) : one ? [one] : [], knock: basicKnockbackOf(job) ?? HIT_KNOCKBACK };
 };
 
 const landBasic = (field: Field, f: Fighter, job: Job, aimer: Spot & { heading: number; lockedOn: number | null }, events: FieldEvent[]) => {
