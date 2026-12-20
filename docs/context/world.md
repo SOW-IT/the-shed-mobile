@@ -97,6 +97,19 @@ map. It carries on from where it was when the fight began. Each of the eight
 areas with a boss has its own.
 _Avoid_: battle music, fight theme
 
+**Sound effects**:
+The short sounds of the World and its fields, at the Effects level: your
+swing (by class) and each skill's family as you make them, hits, crits and
+monsters hurt (by size), a monster beaten, a boss waking, you hurt or down,
+level ups, quests taken and done, pickups, potions, a gate's countdown and
+arrival, and taps on the World's main buttons, buying and selling. Other
+players' play at about a third of the level, and only when they're about a
+screen from you; a kill is yours, at full level, only when your hit is in
+it. At most 6 play at once, and your moments (a level up, a quest, being
+knocked down, a boss waking, arrival, buying and selling, your own swing and
+cast) play over that limit.
+_Avoid_: SFX (in copy)
+
 **Sound settings**:
 The Sound switch and the Master, Music and Effects sliders at the top of the
 World's Settings, kept on the phone, not the account. Sound starts on, with

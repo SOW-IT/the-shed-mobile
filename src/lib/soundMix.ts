@@ -109,14 +109,18 @@ export const openGate = <T>(): EffectGate<T> => ({ playing: [], last: new Map() 
 
 /**
  * Whether an effect may play now, and the gate after it does. It's left out
- * when the same effect played under REPEAT_GAP_MS ago or EFFECT_LIMIT are
- * already playing.
+ * when the same effect played under REPEAT_GAP_MS ago, or when EFFECT_LIMIT
+ * are already playing, unless it's a `priority` one (a level up, a quest
+ * done, your own swing): those always play, and the limit leaves out the
+ * rest first. An effect counts once however often it's playing, as its one
+ * player restarts.
  */
-export const admitEffect = <T>(gate: EffectGate<T>, source: T, now: number, lengthMs = EFFECT_GUESS_MS): { play: boolean; gate: EffectGate<T> } => {
+export const admitEffect = <T>(gate: EffectGate<T>, source: T, now: number, lengthMs = EFFECT_GUESS_MS, priority = false): { play: boolean; gate: EffectGate<T> } => {
   const playing = gate.playing.filter((effect) => effect.until > now);
   const last = gate.last.get(source);
-  if ((last !== undefined && now - last < REPEAT_GAP_MS) || playing.length >= EFFECT_LIMIT) return { play: false, gate: { playing, last: gate.last } };
+  const others = playing.filter((effect) => effect.source !== source);
+  if ((last !== undefined && now - last < REPEAT_GAP_MS) || (!priority && others.length >= EFFECT_LIMIT)) return { play: false, gate: { playing, last: gate.last } };
   const nextLast = new Map(gate.last);
   nextLast.set(source, now);
-  return { play: true, gate: { playing: [...playing, { source, until: now + lengthMs }], last: nextLast } };
+  return { play: true, gate: { playing: [...others, { source, until: now + lengthMs }], last: nextLast } };
 };

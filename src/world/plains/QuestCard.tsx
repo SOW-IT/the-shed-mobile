@@ -11,6 +11,7 @@ import { PanelFrame, PanelTitle } from "./MenuPanel";
 import { MONSTER_ART } from "./plainsArt";
 import { openQuestMap, questDefeated, questDefeatedLabel, questMaps, type QuestMapGroup } from "./questMaps";
 import { TapBox } from "./TapBox";
+import { playEffect } from "../effects";
 
 const WIDE = 640;
 // A row of monster chips read as one label. On web a div's aria-label needs a role some screen readers will name it by,
@@ -38,7 +39,9 @@ const useQuestActions = (onClaim: Claim, onClose: () => void) => {
   const [claiming, setClaiming] = useState<QuestId | null>(null);
   const take = (quest: QuestId) => {
     setProblem(null);
-    accept({ quest }).catch(() => setProblem("Couldn't accept that quest. Try again."));
+    accept({ quest })
+      .then(() => playEffect("quest-accept"))
+      .catch(() => setProblem("Couldn't accept that quest. Try again."));
   };
   const claim = (quest: QuestId) => {
     if (!onClaim || claiming !== null) return;
@@ -46,8 +49,10 @@ const useQuestActions = (onClaim: Claim, onClose: () => void) => {
     setClaiming(quest);
     onClaim(quest)
       .then((ok) => {
-        if (ok) onClose();
-        else setProblem("Stand by the signpost to claim that quest.");
+        if (ok) {
+          playEffect("quest-done");
+          onClose();
+        } else setProblem("Stand by the signpost to claim that quest.");
       })
       .catch(() => setProblem("Couldn't claim that quest. Try again."))
       .finally(() => setClaiming((was) => (was === quest ? null : was)));

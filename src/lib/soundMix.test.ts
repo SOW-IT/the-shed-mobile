@@ -154,4 +154,21 @@ describe("effect limits", () => {
     expect(refused.play).toBe(false);
     expect(admitEffect(refused.gate, "hit", REPEAT_GAP_MS).play).toBe(true);
   });
+
+  test("a priority effect plays over a full limit, and the rest are left out first", () => {
+    let gate = openGate<string>();
+    // A Fireball kills three monsters and you level: six effects are already playing when the level up comes.
+    for (const fx of ["skill-fire", "hit", "hurt-small", "hurt-mid", "hurt-big", "defeated"]) ({ gate } = admitEffect(gate, fx, 0, 1000));
+    expect(admitEffect(gate, "pickup", 5, 500).play).toBe(false);
+    const level = admitEffect(gate, "level-up", 5, 3000, true);
+    expect(level.play).toBe(true);
+    expect(admitEffect(level.gate, "pickup", 10, 500).play).toBe(false);
+  });
+
+  test("an effect playing again takes one slot, as its one player restarts", () => {
+    let gate = openGate<string>();
+    for (let t = 0; t < 1000; t += 100) ({ gate } = admitEffect(gate, "swing-staff", t, 900));
+    for (const fx of ["a", "b", "c", "d", "e"]) ({ gate } = admitEffect(gate, fx, 1000, 500));
+    expect(gate.playing).toHaveLength(6);
+  });
 });

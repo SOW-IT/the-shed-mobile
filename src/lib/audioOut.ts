@@ -25,6 +25,10 @@ type AudioOut = {
   startLoop: (source: number, gain: number, from?: number) => Promise<LoopVoice | null>;
   /** Plays `source` once at `gain`, saying whether it did. */
   playOnce: (source: number, gain: number) => Promise<boolean>;
+  /** Gets `source` ready to play once, so its first play isn't late. */
+  preload: (source: number) => void;
+  /** Lets go of every sound `playOnce` kept ready: they're made again when next played. */
+  releaseOnce: () => void;
   /** The app went to the background (false) or came back (true). */
   setActive: (active: boolean) => void;
 };
@@ -51,6 +55,8 @@ const nativeOut = (): AudioOut => {
           })
       : Promise.resolve(null));
   const effects = new Map<number, Player>();
+  /** How many times the effects were let go: a play or preload that waited across one is left out. */
+  let releases = 0;
   const loops = new Set<{ player: Player; playing: boolean }>();
   let active = true;
   return {
@@ -91,22 +97,42 @@ const nativeOut = (): AudioOut => {
       }
     },
     playOnce: async (source, gain) => {
+      const since = releases;
       const module = await load();
-      if (!module || !active) return false;
+      // Let go while the module loaded (the World closed): left out, so no player is made after the release.
+      if (!module || !active || since !== releases) return false;
       try {
         let player = effects.get(source);
         if (!player) {
           player = module.createAudioPlayer(source);
           effects.set(source, player);
+        } else if (player.currentTime > 0) {
+          // A new player starts at its beginning; one played before goes back there (and stops what it was playing).
+          await player.seekTo(0);
         }
         player.volume = gain;
-        await player.seekTo(0);
         player.play();
         return true;
       } catch {
         // A sound that can't play is left out; the app goes on without it.
         return false;
       }
+    },
+    preload: (source) => {
+      const since = releases;
+      void load().then((module) => {
+        if (!module || since !== releases || effects.has(source)) return;
+        try {
+          effects.set(source, module.createAudioPlayer(source));
+        } catch {
+          // Made when it's first played instead.
+        }
+      });
+    },
+    releaseOnce: () => {
+      releases += 1;
+      for (const player of effects.values()) player.remove();
+      effects.clear();
     },
     setActive: (now) => {
       active = now;
@@ -147,6 +173,10 @@ const webOut = (): AudioOut => {
   // Effects are short and played again and again, so each is decoded once and kept. A track is
   // decoded for its voice only (a minute of music is about 20 MB decoded), and let go when it stops.
   const effects = new Map<number, Promise<AudioBuffer | null>>();
+  /** Each effect's voice still sounding, stopped when it plays again. */
+  const sounding = new Map<number, AudioBufferSourceNode>();
+  /** How many times the effects were let go: a play that waited across one is left out. */
+  let released = 0;
   const effect = (source: number) => {
     let found = effects.get(source);
     if (!found) {
@@ -208,10 +238,29 @@ const webOut = (): AudioOut => {
     },
     playOnce: async (source, gain) => {
       if (!available || !active) return false;
+      const since = released;
       const data = await effect(source);
-      if (!data || ctx().state !== "running") return false;
-      play(data, gain, false);
+      if (!data || since !== released || ctx().state !== "running") return false;
+      // As on the phone, where each sound has one player: playing it again stops the one still sounding.
+      try {
+        sounding.get(source)?.stop();
+      } catch {
+        // Already ended.
+      }
+      const { node } = play(data, gain, false);
+      sounding.set(source, node);
+      node.onended = () => {
+        if (sounding.get(source) === node) sounding.delete(source);
+      };
       return true;
+    },
+    preload: (source) => {
+      if (available) void effect(source);
+    },
+    releaseOnce: () => {
+      released += 1;
+      effects.clear();
+      sounding.clear();
     },
     setActive: (now) => {
       active = now;

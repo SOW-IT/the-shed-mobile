@@ -111,6 +111,7 @@ import { closeTopmost, drinksPotion, swallowsHeldPress, fighterPanelOf, keyOutco
 import { currentBindings, keyCapturing, keyLabel, keyName, SKILL_ACTIONS } from "../keyBindings";
 import { useKeyBindings } from "../useKeyBindings";
 import { ShopArea, ShopTraded } from "../shopArea";
+import { playEffect } from "../effects";
 
 /** How high on a monster a burn's flames start, in units. */
 const FLARE_RISE = 0.35;
@@ -1140,7 +1141,17 @@ const Bars = ({ frames, bottom, left, width, level, job, joined, onLevel }: { fr
 const BagButton = ({ frames, bottom, right, onPress }: { frames: Frames<FieldView>; bottom: number; right: number; onPress: () => void }) => {
   const bag = useFrame(frames, (view) => view?.bag ?? 0);
   return (
-    <TapBox box={[styles.bagBox, { bottom, right }]} look={styles.bag} accessibilityRole="button" accessibilityLabel={`Bag, ${bag} ${bag === 1 ? "item" : "items"}`} onPress={onPress} testID="plains-bag">
+    <TapBox
+      box={[styles.bagBox, { bottom, right }]}
+      look={styles.bag}
+      accessibilityRole="button"
+      accessibilityLabel={`Bag, ${bag} ${bag === 1 ? "item" : "items"}`}
+      onPress={() => {
+        playEffect("ui-tap");
+        onPress();
+      }}
+      testID="plains-bag"
+    >
       <Ionicons name="bag-handle-outline" size={16} color={hud.card} />
       <Text style={styles.bagCount}>{bag}</Text>
     </TapBox>
@@ -1812,6 +1823,7 @@ const Cast = ({ frames, size, bottomClear, flat, look, map, calm, dark }: { fram
         {hasMeadow(map) && !dark ? <FieldButterflies frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} /> : null}
       </View>
       {roster.timer ? <LivePortalTimer frames={frames} flat={flat} map={map} /> : null}
+      {roster.timer ? <PortalTicks frames={frames} map={map} /> : null}
     </>
   );
 };
@@ -1936,6 +1948,20 @@ const LiveGaleAim = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: P
       <GaleAim cam={flat} at={view.me} heading={heading} length={galeLength(view.me, heading, map)} now={view.now} />
     </View>
   );
+};
+
+/** A soft tick each second you stand on a gate, from the moment you step on until the wait is up (`PORTAL_STAND_MS`): a stalled room's clock running on doesn't tick on. */
+const PortalTicks = ({ frames, map }: { frames: Frames<FieldView>; map: PlainsMap }) => {
+  const second = useFrame(frames, (view) => {
+    if (view === null || view.me.portalSince === null || portalAt(map, view.me) === null) return null;
+    const waited = view.now - view.me.portalSince;
+    // A newer snapshot's wait can start a moment ahead of the clock: no tick until it has.
+    return waited >= 0 && waited < PORTAL_STAND_MS ? Math.floor(waited / 1000) : null;
+  });
+  useEffect(() => {
+    if (second !== null) playEffect("gate-tick");
+  }, [second]);
+  return null;
 };
 
 const LivePortalTimer = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: PlainsCamera; map: PlainsMap }) => {

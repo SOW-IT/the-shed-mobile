@@ -21,6 +21,7 @@ import { KEEPERS, SHOP_TABS, type Keeper, type Tab } from "./shopTabs";
 import { Days } from "./FarmPanels";
 import { GearShop } from "./plains/GearShop";
 import { ClassTab } from "./plains/ClassTab";
+import { playEffect } from "./effects";
 
 type Wallet = { balance: number; items: Record<string, number>; wallpapers: string[] };
 type FarmShop = {
@@ -160,7 +161,10 @@ export const ShopPanel = ({
     const problem = await farm.buySeeds(id, many);
     setBusy(false);
     if (problem) setError(problem);
-    else onBought(`${many} ${CROPS[id as CropId].label} seed${many === 1 ? "" : "s"} bought.`);
+    else {
+      playEffect("buy");
+      onBought(`${many} ${CROPS[id as CropId].label} seed${many === 1 ? "" : "s"} bought.`);
+    }
   };
   const sendSell = async (stack?: string) => {
     setBusy(true);
@@ -170,6 +174,7 @@ export const ShopPanel = ({
     if (typeof reply === "string") setError(reply);
     else {
       setPicked(null);
+      playEffect("sell");
       onBought(`Sold for ${reply.coins} coins.`);
     }
   };
@@ -178,6 +183,7 @@ export const ShopPanel = ({
     setError(null);
     try {
       await buy({ item: id });
+      playEffect("buy");
       onBought(`${labelOf(id)} bought.`);
       setPicked(null);
     } catch (e) {
