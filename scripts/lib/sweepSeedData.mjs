@@ -323,6 +323,9 @@ export const FOURTH_ARMY = 356;
 // Highlands 1 and learns nothing, so one each serves every run.
 export const FOURTH_QUAKE = 357;
 export const FOURTH_STAND = 358;
+// The attack range ring (plains-reach-ring): a Lv. 20 fighter of each class, ring on by default. The check only looks
+// and flips a setting saved in its own browser, so one each serves every run.
+export const REACH_PEOPLE = { warrior: 380, archer: 381, mage: 382, rogue: 383 };
 // The boss checks' Lv. 30 Warriors, one a boss: each waits out its boss's first coming and draws its moves.
 export const BOSS_MONKEY_FIGHTER = 93;
 export const BOSS_BULL_FIGHTER = 94;
@@ -653,6 +656,12 @@ const plainsRows = (now) => [
   plainsRow(person(FOURTH_ARMY).email, now, { ...FOURTH_ARMY_ROW, jobSince: now - DAY }),
   plainsRow(person(FOURTH_QUAKE).email, now, { ...FOURTH_QUAKE_ROW, jobSince: now - DAY }),
   plainsRow(person(FOURTH_STAND).email, now, { ...FOURTH_STAND_ROW, jobSince: now - DAY }),
+  ...[
+    [REACH_PEOPLE.warrior, WARRIOR_KIT, WARRIOR_MAXED],
+    [REACH_PEOPLE.archer, ARCHER_KIT, ARCHER_MAXED],
+    [REACH_PEOPLE.mage, MAGE_KIT, MAGE_MAXED],
+    [REACH_PEOPLE.rogue, ROGUE_KIT, ROGUE_MAXED],
+  ].map(([i, kit, jobSkills]) => plainsRow(person(i).email, now, { level: 20, ...kit, jobSkills, jobSince: now - DAY })),
   plainsRow(person(UPGRADE_TRIPLE).email, now, { kills: 900, ...UPGRADE_TRIPLE_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_PIERCER).email, now, { kills: 900, ...UPGRADE_PIERCER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_STABBER).email, now, { kills: 900, ...UPGRADE_STABBER_ROW, jobSince: now - DAY }),

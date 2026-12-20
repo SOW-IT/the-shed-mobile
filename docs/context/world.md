@@ -254,6 +254,13 @@ Outpost's far gate) and The Desert (through The Highlands 3's far gate or
 The Mountains 3's far gate). The Ruins 3 is a dead end.
 _Avoid_: dungeon, RPG (in copy), zone
 
+**Attack range**:
+How far your basic attack lands, from your feet: the Warrior's swing 2 units,
+the Rogue's stab 1.5, the Mage's claw 4.5, the Archer's arrow 5.5. Drawn as a
+faint ring round your own fighter unless "Attack range" is turned off in the
+Plains menu's Settings (saved on the device).
+_Avoid_: aggro range (that is a monster's), radius
+
 **The Plains**:
 The first field, made of The Plains 1, 2 and 3.
 

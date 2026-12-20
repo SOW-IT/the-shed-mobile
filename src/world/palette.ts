@@ -959,6 +959,9 @@ export const plains = {
   skillGlow: "rgba(246, 211, 101, 0.45)",
   fountainRing: "rgba(155, 232, 157, 0.35)",
   fountainRingOn: "rgba(155, 232, 157, 0.75)",
+  // Your attack range ring: thin and faint, so it reads on grass, sand, snow and cave floor without hiding anything.
+  reachRing: "rgba(255, 255, 255, 0.32)",
+  reachFill: "rgba(255, 255, 255, 0.04)",
   mapGround: "#CFE7B9",
   mapPath: "#E9D9A8",
   mapEdge: "rgba(31, 58, 51, 0.25)",

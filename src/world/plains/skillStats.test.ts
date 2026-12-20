@@ -27,7 +27,7 @@ describe("the Skills card's stat chips", () => {
   test("reach, area and distance chips come from the shared getters at that rank", () => {
     expect(statsOf("arrowrain", 5)).toContainEqual({ kind: "area", value: jobRadius("arrowrain", 5).toFixed(1) });
     expect(statsOf("cleave", 5)).toContainEqual({ kind: "reach", value: jobReach("cleave", 5).toFixed(1) });
-    expect(statsOf("blink", 2)).toContainEqual({ kind: "distance", value: "4.0" });
+    expect(statsOf("blink", 2)).toContainEqual({ kind: "distance", value: "2.8" });
   });
 
   test("the beginner skills read as their table says", () => {
@@ -65,9 +65,9 @@ describe("the Skills card's stat chips", () => {
   });
 
   test("the Mage's second upgrades show what they add: a wormhole, a burst, a heal a second, a shield", () => {
-    expect(statsOf("warp", 1)).toEqual([{ kind: "distance", value: "5.1" }, { kind: "damage", value: "6×12%" }, { kind: "area", value: "1.7" }, { kind: "cooldown", value: "6.2s" }]);
-    expect(statsOf("warp", 5).slice(0, 3)).toEqual([{ kind: "distance", value: "5.5" }, { kind: "damage", value: "6×22%" }, { kind: "area", value: "2.2" }]);
-    expect(statsOf("novastep", 1)).toEqual([{ kind: "distance", value: "5.1" }, { kind: "damage", value: "176%" }, { kind: "area", value: "1.6" }, { kind: "safe", value: "0.43s" }, { kind: "cooldown", value: "6.2s" }]);
+    expect(statsOf("warp", 1)).toEqual([{ kind: "distance", value: "3.5" }, { kind: "damage", value: "6×12%" }, { kind: "area", value: "1.7" }, { kind: "cooldown", value: "6.2s" }]);
+    expect(statsOf("warp", 5).slice(0, 3)).toEqual([{ kind: "distance", value: "3.9" }, { kind: "damage", value: "6×22%" }, { kind: "area", value: "2.2" }]);
+    expect(statsOf("novastep", 1)).toEqual([{ kind: "distance", value: "3.5" }, { kind: "damage", value: "176%" }, { kind: "area", value: "1.6" }, { kind: "safe", value: "0.43s" }, { kind: "cooldown", value: "6.2s" }]);
     expect(statsOf("novastep", 5)).toContainEqual({ kind: "safe", value: "0.7s" });
     expect(statsOf("sanctuary", 1)).toEqual([{ kind: "heal", value: "+15/s" }, { kind: "healOthers", value: "+30/s" }, { kind: "lasts", value: "6s" }, { kind: "area", value: "3.5" }, { kind: "reach", value: "4.5" }, { kind: "cooldown", value: "12.3s" }]);
     expect(statsOf("guardianlight", 1)).toEqual([{ kind: "heal", value: "+66" }, { kind: "healOthers", value: "+132" }, { kind: "shield", value: "26 5s" }, { kind: "area", value: "3.4" }, { kind: "cooldown", value: "12.3s" }]);
