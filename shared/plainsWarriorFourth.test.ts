@@ -2,7 +2,7 @@
 // Lv. 20, with Earthquake and Guardian Leap under it and Aftershock and Last Stand under those. The room's messages to
 // older phones are in plainsRoom.test.ts ("the thirteenth round").
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, askCast, friendInTrouble, leapLanding, LEAP_BESIDE, maxHp, newField, newFighter, inBounds, PLAINS, setAway, slideStep, treesOf, type Field, type FieldEvent, type MonsterKind, type Push } from "./plains";
+import { addFighter, advance, askCast, friendInTrouble, leapLanding, LEAP_BESIDE, maxHp, newField, newFighter, inBounds, PLAINS, setAway, slideStep, steer, treesOf, type Field, type FieldEvent, type MonsterKind, type Push } from "./plains";
 import { canRaiseJobSkill, jobCooldownOf, jobSkillNumbers, jobSkillRow, JOB_SKILL_MAX, knownBefore, leapOf, opensAtOf, unknownTo, upgradesOf, type LearnedJobSkills } from "./plainsJobs";
 import { groundAimOf } from "./plainsGroundAim";
 
@@ -156,6 +156,21 @@ describe("Leap in the room", () => {
     expect(hitsOf(run(field, 500)).filter((e) => e.skill === "aftershock")).toEqual([]);
   });
 
+  test("a Leap already in the air when the Warrior goes away lands on time, and its second ring 0.6 s after (CodeRabbit on #1032)", () => {
+    const field = warrior(withLeap("aftershock"));
+    const [inner] = monsters(field, [{ x: 0, z: 3.5 }]);
+    leapTo(field, "aftershock", { x: 0, z: 3 }, 100);
+    const released = field.fighters.me.cast?.at ?? 0;
+    expect(field.fighters.me.quake ?? null).toBeNull();
+    setAway(field, "me", true);
+    const landing = hitsOf(run(field, 800)).filter((e) => e.skill === "aftershock");
+    expect(landing.map((e) => e.monster)).toEqual([inner.id]);
+    expect(landing[0]?.held).toBe(true);
+    expect(field.fighters.me.quake?.at).toBe(released + 1200);
+    const ring = hitsOf(run(field, 400)).filter((e) => e.skill === "aftershock");
+    expect(ring.map((e) => [e.monster, e.held])).toEqual([[inner.id, undefined]]);
+  });
+
   test("it clears a trunk on its way and comes down on its ring, where on foot the trunk would stop it (Fable on #1032)", () => {
     // The Plains 1's first tree, with open ground 2 units before and after it.
     const tree = treesOf("plains1")[0];
@@ -259,6 +274,16 @@ describe("Guardian Leap and Last Stand", () => {
     expect(round.taunt?.fighter).toBe("me");
     expect(round.taunt?.until ?? 0).toBeGreaterThan(field.now + 3000);
     expect(away.chasing).toBe("friend");
+  });
+
+  test("with the friend already beside the Warrior, it goes nowhere: the stick can't walk them off the spot it lands on (CodeRabbit on #1032)", () => {
+    const field = party("guardianleap", (top) => Math.round(top / 2), { x: 0.5, z: 0 });
+    const [there] = monsters(field, [{ x: 0, z: -1.5 }]);
+    leapTo(field, "guardianleap", { x: 0, z: 3 }, 0);
+    steer(field, "me", { stick: { x: 0, z: 1 } });
+    const air = run(field, 550);
+    expect(Math.hypot(field.fighters.me.x, field.fighters.me.z)).toBeLessThan(1e-9);
+    expect(hitsOf([...air, ...run(field, 100)]).map((e) => e.monster)).toEqual([there.id]);
   });
 
   test("with no one hurt, or no party, it lands where aimed", () => {

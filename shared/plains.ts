@@ -3069,7 +3069,9 @@ const AIMED_SHOTS: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball",
 /** The Mage's aimed skills, and Backstab: with no monster in reach there is nothing to cast at. */
 const NEEDS_TARGET: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball", "clawbarrage", "pyroblast", "backstab", "assassinate"];
 export const needsTarget = (skill: CastSkill) => NEEDS_TARGET.includes(skill);
-export const castRoots = (skill: CastSkill) => skill === "heavy" || NEEDS_TARGET.includes(skill) || skill === "doubleshot" || isTripleArrow(skill) || isPierceSkill(skill) || isDaggerFan(skill) || isHeldSwing(skill) || skill === "galearrow";
+// A Leap roots its Warrior in the air too: its push carries them, and one that goes nowhere (a friend already beside
+// them) mustn't let them walk off the spot it lands on (CodeRabbit on #1032).
+export const castRoots = (skill: CastSkill) => skill === "heavy" || NEEDS_TARGET.includes(skill) || skill === "doubleshot" || isTripleArrow(skill) || isPierceSkill(skill) || isDaggerFan(skill) || isHeldSwing(skill) || skill === "galearrow" || isLeapSkill(skill);
 const castHoldsFacing = (skill: CastSkill) => skill === "heavy" || skill === "pierce" || skill === "galearrow" || (isJobSkillId(skill) && !isBlinkSkill(skill) && !isDodgeSkill(skill) && !isGuardSkill(skill));
 const ultimateKnockback = (skill: UltimateId) => (skill === "galearrow" ? GALE.knockback : skill === "arcanebeam" ? BEAM.knockback : HIT_KNOCKBACK);
 export const castKnockback = (skill: CastSkill) => (isUltimateId(skill) ? ultimateKnockback(skill) : isJobSkillId(skill) ? (jobSkillRow(skill).knockback ?? HIT_KNOCKBACK) : skill === "pierce" ? PIERCE_KNOCKBACK : HEAVY_KNOCKBACK);
@@ -5970,21 +5972,25 @@ const tempestSpin = (field: Field, f: Fighter, events: FieldEvent[]) => {
   }
 };
 
+/** A cast's hits that are due land. */
+const landDueHits = (field: Field, f: Fighter, events: FieldEvent[]) => {
+  const cast = f.cast;
+  if (!cast?.hitsAt || cast.hitsAt.length === 0) return;
+  const total = isJobSkillId(cast.skill) ? (jobSkillRow(cast.skill).hitsAtMs ?? []).length : 0;
+  while (cast.hitsAt.length > 0 && field.now >= cast.hitsAt[0] - f.lead) {
+    cast.hitsAt = cast.hitsAt.slice(1);
+    // A lunge's stabs come after the hit the lunge itself lands (hit 0).
+    landJobHit(field, f, cast, isLungeStab(cast.skill) ? total - cast.hitsAt.length : total - cast.hitsAt.length - 1, events);
+  }
+};
+
 const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
   tempestSpin(field, f, events);
   if (f.cast?.skill === "heavy" && !f.cast.landed && field.now - f.cast.at >= HEAVY_HIT_MS - f.lead) {
     f.cast.landed = true;
     landHeavy(field, f, f.cast, events);
   }
-  const cast = f.cast;
-  if (cast?.hitsAt && cast.hitsAt.length > 0) {
-    const total = isJobSkillId(cast.skill) ? (jobSkillRow(cast.skill).hitsAtMs ?? []).length : 0;
-    while (cast.hitsAt.length > 0 && field.now >= cast.hitsAt[0] - f.lead) {
-      cast.hitsAt = cast.hitsAt.slice(1);
-      // A lunge's stabs come after the hit the lunge itself lands (hit 0).
-      landJobHit(field, f, cast, isLungeStab(cast.skill) ? total - cast.hitsAt.length : total - cast.hitsAt.length - 1, events);
-    }
-  }
+  landDueHits(field, f, events);
   trampleThrough(field, f, events);
   rain(field, f, events);
   rain(field, f, events, "meteor");
@@ -7582,7 +7588,9 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
       // A meteor and an orb already on their way land as they would: only new casts wait for the player (CodeRabbit on #1025).
       rain(field, f, events, "meteor");
       orbRoll(field, f, events);
-      // Aftershock's second ring keeps its time too, not landing late on whatever stands there when they are back.
+      // A Leap already in the air lands on time, and Aftershock's second ring keeps its time after it, not both landing
+      // late on whatever stands there when they are back (CodeRabbit on #1032).
+      if (f.cast && isLeapSkill(f.cast.skill)) landDueHits(field, f, events);
       aftershock(field, f, events);
       // A hawk already called stays its time, pecking what its Archer hit last.
       hawkFly(field, f, events);
