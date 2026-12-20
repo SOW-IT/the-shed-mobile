@@ -22,7 +22,7 @@ import { corpseShare, hurtShown, ownDrop, takeShare } from "./hpDrain";
 import { hpShare } from "./overheadHp";
 import { depthOf, inView, originCamera, plainsCamera, plainsSight, sightAround, sightCell, TILT, type PlainsCamera } from "./plainsCamera";
 import { useBatterySaver, useWorldSetting } from "../settings";
-import { reachRingOf } from "./reachRing";
+import { reachRingBox, reachRingOf } from "./reachRing";
 import { bossNear, bossSightOf, type BossSight } from "../worldMusic";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, isGroundZone, zoneLasts } from "./fieldEffects";
 import { BANNER_MS, usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
@@ -2316,11 +2316,9 @@ const FieldReach = ({ frames, flat, id }: { frames: Frames<FieldView>; flat: Pla
   });
   const style = useAnimatedStyle(() => placed(place));
   if (radius === null) return null;
-  const width = 2 * radius * flat.k;
-  const height = width * TILT;
   return (
     <Reanimated.View pointerEvents="none" style={[styles.origin, style]}>
-      <View style={[styles.reachRing, { left: -width / 2, top: -height / 2, width, height, borderRadius: width / 2 }]} testID="plains-reach-ring" />
+      <View style={[styles.reachRing, reachRingBox(radius, flat.k)]} testID="plains-reach-ring" />
     </Reanimated.View>
   );
 };
@@ -2773,7 +2771,7 @@ const styles = StyleSheet.create({
   signText: { color: garden.ink, fontWeight: "800" },
   portalText: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: "hidden", backgroundColor: colours.pill, color: hud.card, fontSize: 11, fontWeight: "700" },
   restRing: { position: "absolute", backgroundColor: "transparent" },
-  reachRing: { position: "absolute", borderWidth: 1.5, borderColor: colours.reachRing, backgroundColor: colours.reachFill },
+  reachRing: { position: "absolute", borderColor: colours.reachRing, backgroundColor: colours.reachFill },
   bossBanner: { position: "absolute", alignSelf: "center", backgroundColor: colours.bossBannerBg, borderWidth: 1.5, borderColor: colours.bossBannerRim, borderRadius: 16, paddingHorizontal: 18, paddingVertical: 8 },
   bossBannerText: { color: colours.exp, fontSize: 14, fontWeight: "900", ...textShadow },
   damage: { position: "absolute", width: 80, textAlign: "center", color: hud.card, fontSize: 22, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
