@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.207] - 2026-12-20
+
+### Added
+- Sound effects in the World and The Plains: a swing for each class and a sound for each family of skills and the ultimates, hits and crits, monsters hurt (bigger ones sound bigger), a monster beaten, a boss waking, getting hit or knocked down, level ups, quests taken and done, pickups, potions, a gate's countdown and going through it, and soft taps on the World's main buttons, buying and selling. They follow the Effects slider. Other players' sounds play quieter, and only when they're on your screen.
+
 ## [2.17.206] - 2026-12-20
 
 ### Changed
