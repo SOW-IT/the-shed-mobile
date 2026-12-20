@@ -47,3 +47,12 @@ export const lineAim = (skill: CastSkill, level: number, stick: Spot | null, me:
   const orb = orbOf(Math.max(1, level), skill);
   return { skill, heading, length: Math.min(orb.length, galeLength(me, heading, map)), width: orb.radius * 2 };
 };
+
+/** What the last drawn frame aimed from: you (your spot and heading) and your lock, as the lane was drawn. */
+export type AimSeen = { me: Spot & { heading: number }; locked: Spot | undefined };
+
+/**
+ * The aim an orb keeps as it is let go: the lane last drawn, stick, lock or facing alike, so neither a steering key let
+ * go nor a turn before the next frame moves it (CodeRabbit on #1033). Other skills, or before any frame, keep none.
+ */
+export const releaseAim = (skill: CastSkill, stick: Spot | null, seen: AimSeen | null): Spot | undefined => (aimsLine(skill) && seen ? skillAim(skill, stick, seen.me, seen.locked) : undefined);

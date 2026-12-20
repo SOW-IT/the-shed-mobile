@@ -43,9 +43,12 @@ const expect = async (page, what, ok) => {
 // Keeps what each frame drew: every zone, how many meteors were ever falling at once, and which test ids were ever in
 // the page (a held aim is gone again once the key is up).
 const traceFrames = () => {
-  window.seen = { me: null, zones: [], ids: {}, meteors: 0, charging: null, now: 0, line: null, lastLine: null };
+  window.seen = { me: null, zones: [], ids: {}, meteors: 0, charging: null, now: 0, line: null, lastLine: null, frames: 0, keyups: [] };
+  // The frames drawn by each key's coming up, counted in the page so no round trip to the check widens the gap.
+  window.addEventListener("keyup", () => window.seen.keyups.push(window.seen.frames), true);
   window.plainsTrace = (frame) => {
     const seen = window.seen;
+    seen.frames += 1;
     seen.me = { id: frame.me.id, x: frame.me.x, z: frame.me.z };
     seen.now = frame.now;
     seen.charging = frame.skills.charging;
@@ -197,26 +200,42 @@ try {
     return veil === null || Number(getComputedStyle(veil).opacity) === 0;
   }, undefined, { timeout: 10_000, polling: 50 });
   const orbKey = await ringKey(chainer, "Chain Reaction");
-  await chainer.keyboard.down(orbKey);
-  await expect(chainer, "holding Chain Reaction draws its lane", drew(chainer, "plains-orb-aim"));
-  const held = await chainer.evaluate(() => window.seen.line);
-  // Five units, the orb's roll, or less where the map ends ahead.
-  await expect(chainer, `the lane is no longer than the orb rolls (got ${held?.length})`, held !== null && held.length > 0 && held.length <= 5);
-  await expect(chainer, "holding it starts no charge", chainer.evaluate(() => window.seen.charging === null));
-  // The arrow keys walk the Mage, and the lane turns with them: the way it isn't already pointing (right is +x).
-  const turnKey = turnBetween(held?.heading ?? 0, Math.PI / 2) > 1 ? "ArrowRight" : "ArrowLeft";
-  await chainer.keyboard.down(turnKey);
-  const turned = await chainer
-    .waitForFunction((from) => window.seen.line !== null && Math.abs(Math.atan2(Math.sin(window.seen.line.heading - from), Math.cos(window.seen.line.heading - from))) > 0.5, held?.heading ?? 0, { timeout: 10_000 })
-    .then(() => true, () => false);
-  await expect(chainer, "the arrow keys turn the held lane", turned);
-  await chainer.screenshot({ path: `${OUT}/plains-mage-fourth-5-orb-aim.png` });
-  // The steering key comes up straight after the orb's, before a frame can pass: the orb still rolls where the lane
-  // pointed as it was let go (CodeRabbit on #1033).
-  await chainer.keyboard.up(orbKey);
-  await chainer.keyboard.up(turnKey);
+  // The steering key comes up straight after the orb's: the orb still rolls where the lane pointed as it was let go
+  // (CodeRabbit on #1033). A frame between the two would take the orb's press while the steering key was still down,
+  // and so pass even if the press read the stick only then. Each key's coming up is counted against the frames drawn,
+  // in the page; a try that a frame got between proves nothing, so its orb is let roll and the hold is tried again.
+  let held = null;
+  let framesBetween = NaN;
+  let ups = [];
+  let tries = 0;
+  for (; tries < 3 && framesBetween !== 0; tries += 1) {
+    await chainer.keyboard.down(orbKey);
+    // Its lane shows once it's ready: at once the first time, and after its 7.7 s cooldown on a retry.
+    const lane = await chainer.waitForFunction(() => window.seen.line !== null, undefined, { timeout: 12_000 }).then(() => true, () => false);
+    await expect(chainer, "holding Chain Reaction draws its lane", lane && drew(chainer, "plains-orb-aim"));
+    if (!lane) break;
+    held = await chainer.evaluate(() => window.seen.line);
+    // Five units, the orb's roll, or less where the map ends ahead.
+    await expect(chainer, `the lane is no longer than the orb rolls (got ${held?.length})`, held !== null && held.length > 0 && held.length <= 5);
+    await expect(chainer, "holding it starts no charge", chainer.evaluate(() => window.seen.charging === null));
+    // The arrow keys walk the Mage, and the lane turns with them: the way it isn't already pointing (right is +x).
+    const turnKey = turnBetween(held?.heading ?? 0, Math.PI / 2) > 1 ? "ArrowRight" : "ArrowLeft";
+    await chainer.keyboard.down(turnKey);
+    const turned = await chainer
+      .waitForFunction((from) => window.seen.line !== null && Math.abs(Math.atan2(Math.sin(window.seen.line.heading - from), Math.cos(window.seen.line.heading - from))) > 0.5, held?.heading ?? 0, { timeout: 10_000 })
+      .then(() => true, () => false);
+    await expect(chainer, "the arrow keys turn the held lane", turned);
+    if (tries === 0) await chainer.screenshot({ path: `${OUT}/plains-mage-fourth-5-orb-aim.png` });
+    await chainer.evaluate(() => (window.seen.keyups = []));
+    // Both sent at once, so nothing on the check's side waits between them.
+    await Promise.all([chainer.keyboard.up(orbKey), chainer.keyboard.up(turnKey)]);
+    ups = await chainer.evaluate(() => window.seen.keyups);
+    framesBetween = ups.length === 2 ? ups[1] - ups[0] : NaN;
+    if (framesBetween !== 0 && ups.length === 2) await zoneOf(chainer, "chainreaction", tries);
+  }
+  await expect(chainer, `no frame passed between letting go of the orb key and the steering key in ${tries} tries (${ups.length} keyups seen, ${framesBetween} frames between)`, framesBetween === 0);
   const aimed = await chainer.evaluate(() => window.seen.lastLine);
-  const rolled = await zoneOf(chainer, "chainreaction");
+  const rolled = await zoneOf(chainer, "chainreaction", tries - 1);
   await expect(chainer, "letting go of Chain Reaction rolls its orb", rolled !== null);
   if (rolled) {
     await chainer.screenshot({ path: `${OUT}/plains-mage-fourth-6-orb-cast.png` });
@@ -229,7 +248,7 @@ try {
   }
   // Once it's ready again, a quick press still rolls one at once.
   await chainer.keyboard.press(await ringKey(chainer, "Chain Reaction"));
-  await expect(chainer, "a quick press of Chain Reaction rolls its orb", zoneOf(chainer, "chainreaction", 1).then((zone) => zone !== null));
+  await expect(chainer, "a quick press of Chain Reaction rolls its orb", zoneOf(chainer, "chainreaction", tries).then((zone) => zone !== null));
   await backToGarden(chainer);
 } catch (error) {
   failures.push(failureLine(error));

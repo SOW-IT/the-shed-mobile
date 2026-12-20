@@ -70,7 +70,7 @@ import { basicKnockbackOf, castCooldownOf, castPace, heldPace, spinsWhileHeld, f
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { aimsCircle } from "../../../shared/plainsGroundAim";
-import { aimsLine, holdLines, lineAim, lineShown, newestLine, type LineAim } from "./lineAim";
+import { holdLines, lineAim, lineShown, newestLine, releaseAim, type AimSeen, type LineAim } from "./lineAim";
 import { aimingStick, easeAim, fineStick, groundAim, holdAim, lockHolds, nextAim, NO_AIM, NO_EASED_AIM, NO_KEY_AIM, restartKeyAim, steerKeyAim, walkKeyAim, type AimState, type EasedAim, type HeldAim, type KeyAim } from "./groundAim";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick, type UltimateShown } from "../../../shared/plainsRoom";
 import { PARTY_REFUSALS, type PartyAskKind } from "../../../shared/plainsParty";
@@ -246,6 +246,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   const chargedRef = useRef<CastSkill>("pierce");
   /** The single-press skill held down to aim it (`holdLine`): its lane is drawn, and the room hears of it only when it casts. */
   const lineRef = useRef<Map<string, CastSkill>>(new Map());
+  const aimSeenRef = useRef<AimSeen | null>(null);
   useEffect(() => {
     tokenRef.current = token;
     portalRef.current = onPortal;
@@ -683,6 +684,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const lineLevel = lineHeld ? castLevelOf({ job: myJob, skills: learned, jobSkills: jobLearned }, lineHeld) : 0;
       const lineNow = lineShown(lineHeld, lineLevel, { dead: seenMe.dead, charging: localCharge !== null, stalled, readyAt: lineHeld ? readyAt[lineHeld] : undefined, at: now });
       const line = lineNow ? lineAim(lineNow, lineLevel, sentStick.current, me, lockTarget, map) : null;
+      aimSeenRef.current = seenMe.dead ? null : { me, locked: lockTarget };
       const held = heldRef.current;
       const potions = sipping ? { ...held, [sipping.potion]: Math.max(0, (held[sipping.potion] ?? 0) - 1) } : held;
       const ws0 = socket.current;
@@ -706,9 +708,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           continue;
         }
         if (level < 1 || seenMe.dead || !ws0) continue;
-        const stick = ask.stick !== undefined ? ask.stick : sentStick.current;
+        const stick = sentStick.current;
         const ground = groundAim(ask.skill, level, aimingStick(aimStick.current, local), me, lockTarget, now, map, localCharged === ask.skill ? heldAim : null);
-        const aim = ground ? ground.offset : skillAim(ask.skill, stick, me, lockTarget);
+        const aim = ground ? ground.offset : (ask.aim ?? skillAim(ask.skill, stick, me, lockTarget));
         const heading = ground ? ground.heading : Math.atan2(aim.x, aim.z);
         const skill = ask.skill;
         if (ask.phase !== "press") {
@@ -1144,9 +1146,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     [send],
   );
   const pressSkill = useCallback((skill: CastSkill) => {
-    // An orb rolls the way its lane pointed as it was let go, whatever the stick does before the next frame.
-    const aimed = aimsLine(skill) ? { stick: sentStick.current } : {};
-    asksRef.current = [...asksRef.current, { skill, phase: "press", at: Date.now(), ...aimed }];
+    // An orb rolls the way its lane pointed as it was let go, whatever the stick or your heading does before the next frame.
+    const aim = releaseAim(skill, sentStick.current, aimSeenRef.current);
+    asksRef.current = [...asksRef.current, { skill, phase: "press", at: Date.now(), ...(aim ? { aim } : {}) }];
   }, []);
   const releaseSkill = useCallback((skill: CastSkill, drop = false) => {
     if (isChargeSkill(skill)) asksRef.current = [...asksRef.current, { skill, phase: drop ? "drop" : "release", at: Date.now() }];

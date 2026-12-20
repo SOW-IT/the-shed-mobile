@@ -376,6 +376,9 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const shortcutRef = useRef(onShortcut);
   const playFree = () => playKeysFree(keyBusy, panelNow());
   const playFreeRef = useRef(playFree);
+  // Chat opened by mouse takes play too, though no key reaches it: an orb key held under it casts nothing (CodeRabbit on #1033).
+  const orbFree = () => !chatOpen && playFree();
+  const orbFreeRef = useRef(orbFree);
   const drinkSlot = () => drink(slotPotion);
   const drinkRef = useRef(drinkSlot);
   const leaveBox = useWebFocusTrap(leaveOpen);
@@ -392,6 +395,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     editingRef.current = editingHud;
     shortcutRef.current = onShortcut;
     playFreeRef.current = playFree;
+    orbFreeRef.current = orbFree;
     drinkRef.current = drinkSlot;
   });
   const camNow = useCallback(() => camFor(stageRef.current, frames.get(), stageRef.current.bottomClear), [frames]);
@@ -510,7 +514,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           heldLines.delete(key);
           holdLine(`key:${key}`, null);
           // Cast only what the lane showed, and only if play wasn't taken away meanwhile (a menu, chat, the HUD editor).
-          if (skill === orb && !editingRef.current && playFreeRef.current() && !typingIn(event.target) && !keyCapturing()) pressSkill(orb);
+          if (skill === orb && !editingRef.current && orbFreeRef.current() && !typingIn(event.target) && !keyCapturing()) pressSkill(orb);
         } else if (skill) releaseSkill(skill, editingRef.current);
       }
       if (held.has(key)) event.preventDefault();
@@ -546,7 +550,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     // the room ends while its key is still down, a lock gained or lost mid-hold, a pressed key whose charge never came.
     const unhear = frames.subscribe(() => {
       // The HUD editor, a menu or chat taking play away ends an orb key's hold: letting go then casts nothing.
-      if (editingRef.current || !playFreeRef.current()) dropLines();
+      if (editingRef.current || !orbFreeRef.current()) dropLines();
       const aiming = keysAim();
       if (aiming === wasAiming) return;
       // With no key down there's nothing to move, and a touch stick on the web mustn't be let go of.

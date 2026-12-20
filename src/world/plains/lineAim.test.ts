@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, askCast, newField, newFighter, skillAim, STEP_MS, type FieldEvent } from "../../../shared/plains";
 import { isChargeSkill, orbOf, type LearnedJobSkills } from "../../../shared/plainsJobs";
-import { aimsLine, holdLines, lineAim, lineHeld, lineShown, newestLine } from "./lineAim";
+import { aimsLine, holdLines, lineAim, lineHeld, lineShown, newestLine, releaseAim } from "./lineAim";
 import { touchAsk } from "./skillQueue";
 
 // Arcane Orb held to aim (Daniel, 20 Dec 2026): a held press shows the lane its orb rolls along, the stick turns it,
@@ -115,5 +115,29 @@ describe("each input's hold is its own (CodeRabbit on #1033)", () => {
     expect(newestLine(holds)).toBeNull();
     // Letting go of an input that holds nothing changes nothing.
     expect(newestLine(holdLines(holdLines(new Map(), "key:f", "arcaneorb"), "ring:skill4", null))).toBe("arcaneorb");
+  });
+});
+
+describe("the aim an orb keeps as it is let go (CodeRabbit on #1033)", () => {
+  const heading = (aim: { x: number; z: number } | undefined) => (aim ? Math.atan2(aim.x, aim.z) : NaN);
+
+  test("with no stick and no lock it keeps the facing shown, though you turn before the next frame", () => {
+    const shown = { me, locked: undefined };
+    const kept = releaseAim("arcaneorb", null, shown);
+    expect(heading(kept)).toBeCloseTo(lineAim("arcaneorb", 1, null, me, undefined, "plains1")?.heading ?? NaN);
+    // The next frame faces east: the kept aim still rolls the orb straight ahead, where the lane was.
+    expect(rolled(kept ?? null)?.heading).toBeCloseTo(0);
+    expect(heading(skillAim("arcaneorb", null, { ...me, heading: Math.PI / 2 }, undefined))).toBeCloseTo(Math.PI / 2);
+  });
+
+  test("it keeps a lock's aim and a pushed stick's, as the lane showed them", () => {
+    expect(heading(releaseAim("chainreaction", null, { me, locked: { x: -3, z: 0 } }))).toBeCloseTo(-Math.PI / 2);
+    expect(heading(releaseAim("orbexplosion", east, { me, locked: { x: -3, z: 0 } }))).toBeCloseTo(Math.PI / 2);
+  });
+
+  test("other skills, and a press before any frame was drawn, keep none and aim when the press is sent", () => {
+    expect(releaseAim("fireball", east, { me, locked: undefined })).toBeUndefined();
+    expect(releaseAim("meteororb", east, { me, locked: undefined })).toBeUndefined();
+    expect(releaseAim("arcaneorb", east, null)).toBeUndefined();
   });
 });
