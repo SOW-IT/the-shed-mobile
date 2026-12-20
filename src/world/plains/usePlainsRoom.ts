@@ -410,14 +410,14 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (event.kind === "hit" && event.by === me && event.skill) {
           const heading = localCast?.skill === event.skill ? localCast.heading : (aimFrom?.heading ?? 0);
           const lunged = event.skill === "pierce" || isLungeStab(event.skill) || isRushSkill(event.skill);
-          const knock = skillKnock({ skill: event.skill, pull: event.pull, pushedFrom: event.pushedFrom, burn: event.burn, burst: event.burst, carried: event.carried }, lastShown.get(event.monster), aimFrom, heading, lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS);
+          const knock = skillKnock({ skill: event.skill, pull: event.pull, pushedFrom: event.pushedFrom, burn: event.burn, burst: event.burst, carried: event.carried, held: event.held }, lastShown.get(event.monster), aimFrom, heading, lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS);
           if (knock) land(event.monster, event.damage, knock.push, event.skill, knock.dragged);
           // Assassinate killed: the room has it ready again at once.
           if (event.again === true) readyAt = { ...readyAt, [event.skill]: 0 };
         } else if (event.kind === "fizzle" && event.fighter === me) {
           readyAt = { ...readyAt, [event.skill]: 0 };
           if (localCast?.skill === event.skill) localCast = null;
-          if (isDodgeSkill(event.skill) || isRushSkill(event.skill) || event.skill === "pierce" || event.skill === "novastep" || event.skill === "shockstep" || isBackstab(event.skill)) safeUntil = 0;
+          if (isDodgeSkill(event.skill) || isRushSkill(event.skill) || event.skill === "pierce" || event.skill === "novastep" || event.skill === "shockstep" || isBackstab(event.skill) || isLeapSkill(event.skill)) safeUntil = 0;
           if (isUltimateId(event.skill)) localUlt = null;
           if (localCharged === event.skill || (localCharged === null && event.skill === "pierce")) charge(null, null);
         } else if ((event.kind === "hit" && event.by === me) || (event.kind === "miss" && event.fighter === me)) {
@@ -727,7 +727,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             const leap = leapOf(level, skill);
             const friend = leap.guard ? friendInTrouble({ id: you, x: me.x, z: me.z, party: seenMe.party }, seenFighters, leap.guard.reach) : null;
             const landing = leapLanding(me, ground.spot, friend, leap.airMs, map);
-            if (landing.push) own = pushOwn(own, landing.push);
+            // As the room: the landing's push replaces any knockback the hold took, even when it goes nowhere (CodeRabbit on #1032).
+            own = { ...own, push: landing.push, walkTo: null };
             safeUntil = safeAfterCast(skill, level, now, safeUntil);
           }
           if (skill === "galearrow") {

@@ -196,7 +196,8 @@ type Spot = { x: number; z: number };
 /** How far a wormhole's pulse drags: its own row's (Singularity's 0.8), Warp's for any other. */
 const pullOf = (skill: CastSkill) => (isJobSkillId(skill) ? jobSkillRow(skill).pull : undefined) ?? JOB_SKILL_TABLE.warp.pull;
 /** `burst`: on a Ballista Bolt, set on its first hit alone, the one it throws well back. */
-type SkillHit = { skill: CastSkill; pull?: Spot; pushedFrom?: Spot; burn?: true; burst?: number; carried?: true };
+/** `held`: Aftershock's landing, which holds its monster where it stands for the second ring. */
+type SkillHit = { skill: CastSkill; pull?: Spot; pushedFrom?: Spot; burn?: true; burst?: number; carried?: true; held?: true };
 
 /**
  * The knockback the phone plays for a hit of one of your own skills, from where the monster is drawn (`target`) and
@@ -206,7 +207,7 @@ type SkillHit = { skill: CastSkill; pull?: Spot; pushedFrom?: Spot; burn?: true;
  */
 export const skillKnock = (hit: SkillHit, target: Spot | undefined, from: (Spot & { heading: number }) | null, heading: number, wait: number): { push?: Push; dragged?: true } | null => {
   // Battering Ram's carried monsters are moved by the room itself, so they take no knock either (Fable on #1023).
-  if (drawnAsRoom(hit.skill) || hit.burn === true || hit.carried === true) return null;
+  if (drawnAsRoom(hit.skill) || hit.burn === true || hit.carried === true || hit.held === true) return null;
   if (!target || !from) return {};
   if (hit.pull) return { push: dragFor(hit.pull, target, pullOf(hit.skill)), dragged: true };
   // Those behind a Ballista Bolt's first go only as far as a Piercing Arrow's, as in the room.

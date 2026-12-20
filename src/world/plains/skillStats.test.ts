@@ -89,8 +89,8 @@ describe("the Skills card's stat chips", () => {
     expect(statsOf("guardianleap", 1).map((stat) => stat.kind)).toEqual(["damage", "area", "taunt", "reach", "cooldown"]);
     expect(statsOf("laststand", 1).slice(2, 5)).toEqual([
       { kind: "taunt", value: "4s" },
-      { kind: "guardOthers", value: "-40% 5s" },
-      { kind: "steady", value: "5s" },
+      { kind: "guardFriend", value: "-44% 5.5s" },
+      { kind: "steadyFor", value: "5.5s" },
     ]);
   });
 

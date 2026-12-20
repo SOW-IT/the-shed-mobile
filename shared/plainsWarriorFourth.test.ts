@@ -2,7 +2,7 @@
 // Lv. 20, with Earthquake and Guardian Leap under it and Aftershock and Last Stand under those. The room's messages to
 // older phones are in plainsRoom.test.ts ("the thirteenth round").
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, askCast, friendInTrouble, leapLanding, LEAP_BESIDE, maxHp, newField, newFighter, type Field, type FieldEvent, type MonsterKind } from "./plains";
+import { addFighter, advance, askCast, friendInTrouble, leapLanding, LEAP_BESIDE, maxHp, newField, newFighter, inBounds, PLAINS, setAway, slideStep, treesOf, type Field, type FieldEvent, type MonsterKind, type Push } from "./plains";
 import { canRaiseJobSkill, jobCooldownOf, jobSkillNumbers, jobSkillRow, JOB_SKILL_MAX, knownBefore, leapOf, opensAtOf, unknownTo, upgradesOf, type LearnedJobSkills } from "./plainsJobs";
 import { groundAimOf } from "./plainsGroundAim";
 
@@ -59,7 +59,7 @@ describe("the Warrior's fourth skill in the tree", () => {
     expect(knownBefore("leap", 1)).toBe("leap");
   });
 
-  test("the plan's numbers: 4 units, 0.6 s in the air, 150% to 180%, Earthquake 230% to 260% stunning 0.8 s, Aftershock's ring 120% to 140% 0.6 s later, Guardian Leap 200% from 6 units, Last Stand 40% to 50% for 5 s", () => {
+  test("the plan's numbers: 4 units, 0.6 s in the air, 150% to 180%, Earthquake 230% to 260% stunning 0.8 s, Aftershock's ring 120% to 140% 0.6 s later, Guardian Leap 200% from 6 units, Last Stand 40% to 50% for 5 s, the upgrades with the 10% on top", () => {
     const l = leapOf(1);
     expect([l.reach, l.airMs, l.radius, l.dazeMs, l.ring, l.guard]).toEqual([4, 600, 1.8, 0, null, null]);
     // 150% at rank 1, 180% with rank 5's 10% on top. The upgrades carry that 10% at every rank, as Shadow Clone's do.
@@ -68,9 +68,10 @@ describe("the Warrior's fourth skill in the tree", () => {
     expect(leapOf(1, "aftershock").ring).toEqual({ share: 1.32, radius: 3.2, afterMs: 600 });
     expect(leapOf(JOB_SKILL_MAX, "aftershock").ring?.share).toBe(1.54);
     expect(leapOf(1, "guardianleap").share).toBe(2.2);
-    expect(leapOf(JOB_SKILL_MAX, "laststand").guard?.cut).toBe(0.5);
+    // As every upgrade's guard (`guardOf`), Last Stand's carries the 10% on its cut and how long it lasts (CodeRabbit on #1032).
+    expect(leapOf(JOB_SKILL_MAX, "laststand").guard?.cut).toBe(0.55);
     expect(leapOf(1, "guardianleap").guard).toEqual({ reach: 6, tauntRadius: 3, tauntMs: 4000, cut: 0, wallMs: 0 });
-    expect(leapOf(1, "laststand").guard).toEqual({ reach: 6, tauntRadius: 3, tauntMs: 4000, cut: 0.4, wallMs: 5000 });
+    expect(leapOf(1, "laststand").guard).toEqual({ reach: 6, tauntRadius: 3, tauntMs: 4000, cut: 0.44, wallMs: 5500 });
     for (const id of FAMILY) expect(groundAimOf(id, 1)?.reach, id).toBe(4);
     expect([jobCooldownOf("leap", 1), jobCooldownOf("earthquake", 1), jobCooldownOf("guardianleap", 1)]).toEqual([13000, 9900, 11700]);
     expect(jobCooldownOf("leap", JOB_SKILL_MAX)).toBe(11700);
@@ -127,13 +128,85 @@ describe("Leap in the room", () => {
     ]);
     const first = leapTo(field, "aftershock", { x: 0, z: 3 }, 700);
     expect(hitsOf(first).filter((e) => e.skill === "aftershock").map((e) => e.monster)).toEqual([inner.id]);
+    // The phone is told the landing holds it (no knockback to play), and where each ring pushes from (CodeRabbit on #1032).
+    expect(hitsOf(first).find((e) => e.skill === "aftershock")).toMatchObject({ held: true, pushedFrom: { x: 0, z: 3 } });
     expect(field.fighters.me.quake).not.toBeNull();
     expect(Math.abs(inner.z - 4.5)).toBeLessThan(0.05);
     const second = run(field, 800);
     const ring = hitsOf(second).filter((e) => e.skill === "aftershock");
     expect(ring.map((e) => e.monster).sort()).toEqual([inner.id, outer.id].sort());
+    for (const hit of ring) {
+      expect(hit.held).toBeUndefined();
+      expect(hit.pushedFrom).toEqual({ x: 0, z: 3 });
+    }
     expect(field.fighters.me.quake).toBeNull();
     expect(hitsOf(run(field, 1000)).filter((e) => e.skill === "aftershock")).toEqual([]);
+  });
+
+  test("Aftershock's second ring keeps its time while the Warrior is away, and doesn't land when they are back (Fable on #1032)", () => {
+    const field = warrior(withLeap("aftershock"));
+    const [inner] = monsters(field, [{ x: 0, z: 4.5 }]);
+    leapTo(field, "aftershock", { x: 0, z: 3 }, 700);
+    expect(field.fighters.me.quake).not.toBeNull();
+    setAway(field, "me", true);
+    const away = hitsOf(run(field, 800)).filter((e) => e.skill === "aftershock");
+    expect(away.map((e) => e.monster)).toEqual([inner.id]);
+    expect(field.fighters.me.quake).toBeNull();
+    setAway(field, "me", false);
+    expect(hitsOf(run(field, 500)).filter((e) => e.skill === "aftershock")).toEqual([]);
+  });
+
+  test("it clears a trunk on its way and comes down on its ring, where on foot the trunk would stop it (Fable on #1032)", () => {
+    // The Plains 1's first tree, with open ground 2 units before and after it.
+    const tree = treesOf("plains1")[0];
+    const from = { x: tree.x + 0.1, z: tree.z - 2 };
+    const aim = { x: tree.x - 0.1, z: tree.z + 2 };
+    const { to, push } = leapLanding(from, aim, null, 600, "plains1");
+    const slid = (start: { x: number; z: number }, first: Push | null) => {
+      let at = start;
+      for (let p = first; p; ) ({ at, push: p } = slideStep(at, p, 0.05, "plains1"));
+      return at;
+    };
+    expect(push?.over).toBe(true);
+    expect(Math.hypot(to.x - aim.x, to.z - aim.z)).toBeLessThan(1e-6);
+    expect(Math.hypot(slid(from, push).x - to.x, slid(from, push).z - to.z)).toBeLessThan(1e-6);
+    // The same push along the ground stops at the trunk, short of the ring: what the flag is for.
+    expect(Math.hypot(slid(from, push && { ...push, over: undefined }).x - to.x, slid(from, push && { ...push, over: undefined }).z - to.z)).toBeGreaterThan(2);
+
+    const field = warrior(withLeap("leap"));
+    monsters(field, []);
+    Object.assign(field.fighters.me, from);
+    const cast = leapTo(field, "leap", { x: aim.x - from.x, z: aim.z - from.z }, 800).find((e) => e.kind === "cast" && e.skill === "leap");
+    const spot = cast?.kind === "cast" ? cast.to : undefined;
+    expect(spot && Math.hypot(spot.x - aim.x, spot.z - aim.z)).toBeLessThan(0.05);
+    expect(Math.hypot(field.fighters.me.x - aim.x, field.fighters.me.z - aim.z)).toBeLessThan(0.05);
+  });
+
+  test("with a lead, the landing comes early and the second ring still 0.6 s after it, not 0.6 s less the lead twice over (CodeRabbit on #1032)", () => {
+    const field = warrior(withLeap("aftershock"));
+    monsters(field, [{ x: 0, z: 4.5 }]);
+    field.fighters.me.lead = 300;
+    const events = leapTo(field, "aftershock", { x: 0, z: 3 }, 1500);
+    const at = hitsOf(events).filter((e) => e.skill === "aftershock").map((e) => e.at);
+    expect(at).toHaveLength(2);
+    expect(at[1] - at[0]).toBeGreaterThanOrEqual(550);
+    expect(at[1] - at[0]).toBeLessThanOrEqual(650);
+  });
+
+  test("Aftershock's second ring lights the crystals it reaches past the landing's (CodeRabbit on #1032)", () => {
+    const crystal = PLAINS.caverns2.cave?.crystals[1] ?? { id: "", x: 0, z: 0 };
+    // Landing 3 units short of the crystal: past the landing's 2.4 (to its edge), inside the second ring's 3.2.
+    const land = { x: crystal.x, z: crystal.z - 3 };
+    const from = { x: land.x, z: land.z - 2 };
+    expect(inBounds(from, "caverns2")).toEqual(from);
+    expect(inBounds(land, "caverns2")).toEqual(land);
+    const field = newField("caverns2", T0, 12);
+    addFighter(field, newFighter("me", { level: 60, exp: 0 }, from, T0, undefined, {}, [], "warrior", withLeap("aftershock")));
+    monsters(field, []);
+    leapTo(field, "aftershock", { x: 0, z: 2 }, 700);
+    expect(field.lit?.[crystal.id] ?? 0).toBeLessThanOrEqual(field.now);
+    run(field, 800);
+    expect(field.lit?.[crystal.id] ?? 0).toBeGreaterThan(field.now);
   });
 
   test("a monster can't hurt the Warrior in the air", () => {
@@ -195,11 +268,11 @@ describe("Guardian Leap and Last Stand", () => {
     expect(friendInTrouble({ x: 0, z: 0, id: "me" }, [{ id: "a", x: 1, z: 0, hp: 1, level: 30 }], 6)).toBeNull();
   });
 
-  test("Last Stand guards the friend 40% for 5 s and steadies the Warrior as long; a bigger guard of theirs stays", () => {
+  test("Last Stand guards the friend 44% for 5.5 s and steadies the Warrior as long; a bigger guard of theirs stays", () => {
     const field = party("laststand", (top) => Math.round(top / 2));
     leapTo(field, "laststand", { x: 0, z: -3 }, 700);
     const friend = field.fighters.friend;
-    expect(friend.wall?.cut).toBe(0.4);
+    expect(friend.wall?.cut).toBe(0.44);
     expect((friend.wall?.until ?? 0) - field.now).toBeGreaterThan(4000);
     expect((field.fighters.me.steadyUntil ?? 0) - field.now).toBeGreaterThan(4000);
 
@@ -209,6 +282,22 @@ describe("Guardian Leap and Last Stand", () => {
     expect(guarded.fighters.friend.wall?.cut).toBe(0.6);
   });
 
+  test("a smaller guard of the friend's that would outlast Last Stand isn't cut short: the bigger cut lasts to its end (Fable on #1032)", () => {
+    const field = party("laststand", (top) => Math.round(top / 2));
+    const longer = field.now + 9_600;
+    field.fighters.friend.wall = { until: longer, cut: 0.3, steady: true };
+    leapTo(field, "laststand", { x: 0, z: -3 }, 700);
+    expect(field.fighters.friend.wall).toEqual({ until: longer, cut: 0.44, steady: true });
+
+    const spent = party("laststand", (top) => Math.round(top / 2));
+    spent.fighters.friend.wall = { until: spent.now - 1, cut: 0.3, steady: true };
+    leapTo(spent, "laststand", { x: 0, z: -3 }, 700);
+    // A spent guard lends nothing: Last Stand's own 5.5 s, counted from the landing, and no Fortress shell.
+    expect(spent.fighters.friend.wall?.cut).toBe(0.44);
+    expect(spent.fighters.friend.wall?.steady).toBeUndefined();
+    expect((spent.fighters.friend.wall?.until ?? 0) - spent.now).toBeGreaterThan(4000);
+  });
+
   test("the friend picked: the smallest share of HP left, nearer on a tie, never past 6", () => {
     const me = { id: "me", x: 0, z: 0, party: "p" };
     const top = maxHp(30, "mage");
@@ -216,7 +305,10 @@ describe("Guardian Leap and Last Stand", () => {
     const b = { id: "b", x: 1, z: 0, hp: Math.round(top / 2), level: 30, job: "mage" as const, party: "p" };
     const c = { id: "c", x: 7, z: 0, hp: 1, level: 30, job: "mage" as const, party: "p" };
     const d = { id: "d", x: 2, z: 0, hp: Math.round(top / 4), level: 30, job: "mage" as const, party: "p", dead: true };
-    expect(friendInTrouble(me, [a, b, c, d], 6)?.id).toBe("b");
+    // Away (not heard from), monsters leave them be: not in trouble. Phones are told who is away to pick as the room does.
+    const e = { id: "e", x: 2, z: 0, hp: Math.round(top / 4), level: 30, job: "mage" as const, party: "p", away: true };
+    expect(friendInTrouble(me, [a, b, c, d, e], 6)?.id).toBe("b");
+    expect(friendInTrouble(me, [a, b, c, d, { ...e, away: false }], 6)?.id).toBe("e");
     expect(friendInTrouble(me, [a, { ...b, hp: top }], 6)?.id).toBe("a");
   });
 

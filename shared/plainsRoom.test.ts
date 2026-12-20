@@ -3411,6 +3411,20 @@ describe("upgrades in the room (docs/adr/0026)", () => {
         expect(fightersTo(conn).every((f) => f.steadyUntil === undefined), conn).toBe(true);
       }
     });
+
+    test("who is away is told only to a phone that knows the thirteenth round, which picks Guardian Leap's friend as the room does (Fable on #1032)", async () => {
+      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? WARRIOR : WATCHER) });
+      for (const [conn, extra] of [["a", { upgrades: true, upgradeSet: 13 }], ["thirteen", { upgrades: true, upgradeSet: 13 }], ["twelve", { upgrades: true, upgradeSet: 12 }], ["none", {}]] as const) await says(made.room, conn, extra);
+      made.quiet.add("a");
+      made.step(AWAY_MS / STEP_MS + 4);
+      expect(made.field().fighters.a.away).toBe(true);
+      const awayTo = (conn: string) => statesOf(made.to(conn)).flatMap((state) => state.fighters).filter((f) => f.id === "a").map((f) => f.away);
+      expect(awayTo("thirteen")).toContain(true);
+      for (const conn of ["twelve", "none"]) {
+        expect(awayTo(conn).length, conn).toBeGreaterThan(0);
+        expect(awayTo(conn).every((away) => away === undefined), conn).toBe(true);
+      }
+    });
   });
 
   describe("the twelfth round: the Rogue's fourth skill", () => {

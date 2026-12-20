@@ -1924,7 +1924,8 @@ const LiveUnder = ({ frames, flat, look }: { frames: Frames<FieldView>; flat: Pl
 const leapAimOf = (view: FieldView, skill: LeapSkill, aim: { x: number; z: number }, map: PlainsMap) => {
   const leap = leapOf(Math.max(1, jobSkillLevel(view.skills.jobLearned, skill)), skill);
   const friend = leap.guard ? friendInTrouble({ id: view.me.id, x: view.me.x, z: view.me.z, party: view.me.party }, view.others, leap.guard.reach) : null;
-  return friend ? leapLanding(view.me, aim, friend, leap.airMs, map).to : aim;
+  // Where it really comes down, short of a block in the way, with a friend or not (CodeRabbit on #1032).
+  return leapLanding(view.me, aim, friend, leap.airMs, map).to;
 };
 
 const LiveRain = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: PlainsCamera; map: PlainsMap }) => {

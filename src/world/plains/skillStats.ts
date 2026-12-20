@@ -66,7 +66,7 @@ import {
 } from "../../../shared/plainsJobs";
 import { BEAM, BEAM_TICKS, beamShare, GALE, galeShare, isUltimateId, RAGE, VEIL, type UltimateId } from "../../../shared/plainsUltimates";
 
-export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "guardOthers" | "steady" | "shield" | "pin" | "stun" | "lost" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown" | "burn" | "collapse" | "ward" | "knock" | "nail" | "hush" | "barb" | "again" | "pace" | "carry" | "thorns" | "rally" | "chain" | "dive" | "mark" | "copy" | "shadows" | "ring" | "taunt";
+export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "guardOthers" | "steady" | "shield" | "pin" | "stun" | "lost" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown" | "burn" | "collapse" | "ward" | "knock" | "nail" | "hush" | "barb" | "again" | "pace" | "carry" | "thorns" | "rally" | "chain" | "dive" | "mark" | "copy" | "shadows" | "ring" | "taunt" | "guardFriend" | "steadyFor";
 
 export type Stat = { kind: StatKind; value: string };
 
@@ -81,7 +81,9 @@ export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
   healOthers: "people",
   guard: "shield-half",
   guardOthers: "people",
+  guardFriend: "person",
   steady: "lock-closed",
+  steadyFor: "lock-closed",
   shield: "shield-checkmark",
   pin: "pin",
   stun: "star-half",
@@ -124,7 +126,9 @@ export const STAT_TAGS: Record<StatKind, string> = {
   healOthers: "Others",
   guard: "Guard",
   guardOthers: "Others",
+  guardFriend: "Friend",
   steady: "Steady",
+  steadyFor: "Steady",
   shield: "Shield",
   pin: "Pinned",
   stun: "Stunned",
@@ -167,7 +171,10 @@ export const STAT_NAMES: Record<StatKind, string> = {
   healOthers: "heals others",
   guard: "less damage taken",
   guardOthers: "less damage taken by players near you",
+  // Last Stand's guard is on the one friend it leapt to, and its steadiness lasts a while (CodeRabbit on #1032).
+  guardFriend: "less damage taken by the one you leap to",
   steady: "knocked back",
+  steadyFor: "can't be knocked back for",
   shield: "shield",
   pin: "pinned for",
   stun: "stunned for",
@@ -321,7 +328,7 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
       ...(leap.dazeMs > 0 ? [{ kind: "stun" as const, value: `${Math.round(leap.dazeMs / 10) / 100}s` }] : []),
       ...(leap.ring ? [{ kind: "ring" as const, value: percent(leap.ring.share) }] : []),
       ...(leap.guard ? [{ kind: "taunt" as const, value: seconds(leap.guard.tauntMs) }] : []),
-      ...(leap.guard && leap.guard.wallMs > 0 ? [{ kind: "guardOthers" as const, value: `-${percent(leap.guard.cut)} ${seconds(leap.guard.wallMs)}` }, { kind: "steady" as const, value: seconds(leap.guard.wallMs) }] : []),
+      ...(leap.guard && leap.guard.wallMs > 0 ? [{ kind: "guardFriend" as const, value: `-${percent(leap.guard.cut)} ${seconds(leap.guard.wallMs)}` }, { kind: "steadyFor" as const, value: seconds(leap.guard.wallMs) }] : []),
       { kind: "reach", value: units(leap.reach) },
       cooldown,
     ];
