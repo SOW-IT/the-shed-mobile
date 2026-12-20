@@ -20,6 +20,15 @@ export const aimsLine = (skill: CastSkill | null | undefined): boolean => skill 
  */
 export const lineHeld = (skill: CastSkill | null | undefined, finger: "down" | "move" | "up", off: boolean): CastSkill | null => (skill && aimsLine(skill) && finger !== "up" && !off ? skill : null);
 
+/** Each input's held orb (a key, a ring) is its own: one let go leaves the others, and the newest still held is drawn. */
+export const holdLines = (holds: ReadonlyMap<string, CastSkill>, owner: string, skill: CastSkill | null): Map<string, CastSkill> => {
+  const next = new Map(holds);
+  next.delete(owner);
+  if (skill) next.set(owner, skill);
+  return next;
+};
+export const newestLine = (holds: ReadonlyMap<string, CastSkill>): CastSkill | null => [...holds.values()].at(-1) ?? null;
+
 /**
  * Whether the held lane is drawn this frame: only while letting go would cast the orb, so never at rank 0, when you're
  * down, mid-charge, while it cools down, or while the room is quiet and every press is dropped (Fable on #1033).

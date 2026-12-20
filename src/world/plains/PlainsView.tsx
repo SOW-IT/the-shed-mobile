@@ -401,6 +401,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     const held = new Set<string>();
     const heldSkills = new Map<string, string>();
     const pressedAt = new Map<string, number>();
+    /** The orb each key down holds, as it was when pressed (`holdLine`). */
+    const heldLines = new Map<string, CastSkill>();
     const keyOf = (event: KeyboardEvent) => keyName(event.key);
     const slotIdOf = (key: string) => {
       if (key === currentBindings().ultimate) return ULTIMATE_KEY;
@@ -477,9 +479,12 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         pressedAt.set(key, Date.now());
         setSkillHeld(slotId);
         const skill = skillIn(slotId);
-        // Arcane Orb casts on letting go, so its hold can show where it rolls (`aimsLine`).
-        if (skill && aimsLine(skill)) holdLine(skill);
-        else if (skill) pressSkill(skill);
+        // Arcane Orb casts on letting go, so its hold can show where it rolls (`aimsLine`). The orb held is kept with the
+        // key: a slot that changes mid-hold neither casts its new skill nor leaves the old lane drawn (CodeRabbit on #1033).
+        if (skill && aimsLine(skill)) {
+          heldLines.set(key, skill);
+          holdLine(`key:${key}`, skill);
+        } else if (skill) pressSkill(skill);
         apply();
         return;
       }
@@ -500,9 +505,12 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         pressedAt.delete(key);
         setSkillHeld((was) => (was === slotId ? null : was));
         const skill = skillIn(slotId);
-        if (skill && aimsLine(skill)) {
-          holdLine(null);
-          if (!editingRef.current) pressSkill(skill);
+        const orb = heldLines.get(key);
+        if (orb !== undefined) {
+          heldLines.delete(key);
+          holdLine(`key:${key}`, null);
+          // Cast only what the lane showed, and only if play wasn't taken away meanwhile (a menu, chat, the HUD editor).
+          if (skill === orb && !editingRef.current && playFreeRef.current() && !typingIn(event.target) && !keyCapturing()) pressSkill(orb);
         } else if (skill) releaseSkill(skill, editingRef.current);
       }
       if (held.has(key)) event.preventDefault();
@@ -513,21 +521,22 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     };
     // An orb key's hold ends without a cast: its lane goes (Fable on #1033: under the HUD editor, in chat, a lost keyup).
     const dropLines = () => {
-      for (const [key, slotId] of heldSkills) {
-        if (!aimsLine(skillIn(slotId))) continue;
+      for (const key of heldLines.keys()) {
+        const slotId = heldSkills.get(key);
         heldSkills.delete(key);
         pressedAt.delete(key);
         setSkillHeld((was) => (was === slotId ? null : was));
-        holdLine(null);
+        holdLine(`key:${key}`, null);
       }
+      heldLines.clear();
     };
     const clear = () => {
       held.clear();
       apply();
+      dropLines();
       for (const slotId of heldSkills.values()) {
         const skill = skillIn(slotId);
-        if (skill && aimsLine(skill)) holdLine(null);
-        else if (skill) releaseSkill(skill, true);
+        if (skill) releaseSkill(skill, true);
       }
       heldSkills.clear();
       pressedAt.clear();
@@ -536,7 +545,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     // What happens between key presses moves the keys between you and the ring: a charge from a skill button, a charge
     // the room ends while its key is still down, a lock gained or lost mid-hold, a pressed key whose charge never came.
     const unhear = frames.subscribe(() => {
-      if (editingRef.current) dropLines();
+      // The HUD editor, a menu or chat taking play away ends an orb key's hold: letting go then casts nothing.
+      if (editingRef.current || !playFreeRef.current()) dropLines();
       const aiming = keysAim();
       if (aiming === wasAiming) return;
       // With no key down there's nothing to move, and a touch stick on the web mustn't be let go of.
@@ -762,7 +772,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           setSkillHeld((was) => (was === spot.key ? null : was));
           markOff(spot.key, false);
           const skill = skillHere();
-          if (skill && aimsLine(skill)) holdLine(lineHeld(skill, "up", off));
+          // This ring's hold ends however its slot changed meanwhile; a key's or another ring's stays (CodeRabbit on #1033).
+          holdLine(`ring:${spot.key}`, null);
           if (skill) ask(skill, touchAsk(skill, "up", off));
         };
         return Gesture.Manual()
@@ -773,7 +784,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
             markOff(spot.key, false);
             const skill = skillHere();
             // Arcane Orb still casts as the finger lifts (`touchAsk`); while it's down, its lane is drawn.
-            if (skill && aimsLine(skill)) holdLine(lineHeld(skill, "down", false));
+            if (skill && aimsLine(skill)) holdLine(`ring:${spot.key}`, lineHeld(skill, "down", false));
             if (skill) ask(skill, touchAsk(skill, "down", false));
           })
           .onTouchesMove((event) => {
@@ -783,7 +794,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
             markOff(spot.key, off);
             // Slid off, the orb won't cast on lifting, so its lane goes; back on, it comes back.
             const skill = skillHere();
-            if (skill && aimsLine(skill)) holdLine(lineHeld(skill, "move", off));
+            if (skill && aimsLine(skill)) holdLine(`ring:${spot.key}`, lineHeld(skill, "move", off));
           })
           .onTouchesUp((event, manager) => {
             if (event.numberOfTouches > 0) return;

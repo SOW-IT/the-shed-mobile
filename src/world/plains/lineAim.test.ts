@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, askCast, newField, newFighter, skillAim, STEP_MS, type FieldEvent } from "../../../shared/plains";
 import { isChargeSkill, orbOf, type LearnedJobSkills } from "../../../shared/plainsJobs";
-import { aimsLine, lineAim, lineHeld, lineShown } from "./lineAim";
+import { aimsLine, holdLines, lineAim, lineHeld, lineShown, newestLine } from "./lineAim";
 import { touchAsk } from "./skillQueue";
 
 // Arcane Orb held to aim (Daniel, 20 Dec 2026): a held press shows the lane its orb rolls along, the stick turns it,
@@ -101,5 +101,19 @@ describe("when the lane is drawn (Fable on #1033)", () => {
     expect(lineShown("arcaneorb", 1, { ...ready, charging: true })).toBeNull();
     expect(lineShown("arcaneorb", 1, { ...ready, readyAt: 1001 })).toBeNull();
     expect(lineShown("arcaneorb", 1, { ...ready, stalled: true })).toBeNull();
+  });
+});
+
+describe("each input's hold is its own (CodeRabbit on #1033)", () => {
+  test("a key and a ring both holding: letting one go keeps the other's lane, and the newest is drawn", () => {
+    let holds = holdLines(new Map(), "key:f", "arcaneorb");
+    holds = holdLines(holds, "ring:skill4", "chainreaction");
+    expect(newestLine(holds)).toBe("chainreaction");
+    holds = holdLines(holds, "ring:skill4", null);
+    expect(newestLine(holds)).toBe("arcaneorb");
+    holds = holdLines(holds, "key:f", null);
+    expect(newestLine(holds)).toBeNull();
+    // Letting go of an input that holds nothing changes nothing.
+    expect(newestLine(holdLines(holdLines(new Map(), "key:f", "arcaneorb"), "ring:skill4", null))).toBe("arcaneorb");
   });
 });

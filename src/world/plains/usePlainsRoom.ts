@@ -70,7 +70,7 @@ import { basicKnockbackOf, castCooldownOf, castPace, heldPace, spinsWhileHeld, f
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { aimsCircle } from "../../../shared/plainsGroundAim";
-import { lineAim, lineShown, type LineAim } from "./lineAim";
+import { aimsLine, holdLines, lineAim, lineShown, newestLine, type LineAim } from "./lineAim";
 import { aimingStick, easeAim, fineStick, groundAim, holdAim, lockHolds, nextAim, NO_AIM, NO_EASED_AIM, NO_KEY_AIM, restartKeyAim, steerKeyAim, walkKeyAim, type AimState, type EasedAim, type HeldAim, type KeyAim } from "./groundAim";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick, type UltimateShown } from "../../../shared/plainsRoom";
 import { PARTY_REFUSALS, type PartyAskKind } from "../../../shared/plainsParty";
@@ -166,8 +166,11 @@ type PlainsRoomState = {
   drink: (potion: PotionId) => void;
   pressSkill: (skill: CastSkill) => void;
   releaseSkill: (skill: CastSkill, drop?: boolean) => void;
-  /** A single-press skill whose hold shows its aim (`aimsLine`) is held down, or let go of (null): it casts on the press that follows. */
-  holdLine: (skill: CastSkill | null) => void;
+  /**
+   * A single-press skill whose hold shows its aim (`aimsLine`) is held down by `owner` (a key, a ring), or let go of
+   * (null): it casts on the press that follows. Each input's hold is its own, and the newest one still held is drawn.
+   */
+  holdLine: (owner: string, skill: CastSkill | null) => void;
   relearn: () => void;
   regear: () => void;
   claimQuest: (quest: QuestId) => Promise<boolean>;
@@ -242,7 +245,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   const asksRef = useRef<SkillAsk[]>([]);
   const chargedRef = useRef<CastSkill>("pierce");
   /** The single-press skill held down to aim it (`holdLine`): its lane is drawn, and the room hears of it only when it casts. */
-  const lineRef = useRef<CastSkill | null>(null);
+  const lineRef = useRef<Map<string, CastSkill>>(new Map());
   useEffect(() => {
     tokenRef.current = token;
     portalRef.current = onPortal;
@@ -676,7 +679,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         heldAim = keyAim.current.offset ? { offset: keyAim.current.offset, source: "keys" } : { offset: eased, source: "stick" };
       } else keyAim.current = { ...keyAim.current, at: local };
       // A held Arcane Orb shows its lane while it could cast: the aim it would send now, whatever the hold's length.
-      const lineHeld = lineRef.current;
+      const lineHeld = newestLine(lineRef.current);
       const lineLevel = lineHeld ? castLevelOf({ job: myJob, skills: learned, jobSkills: jobLearned }, lineHeld) : 0;
       const lineNow = lineShown(lineHeld, lineLevel, { dead: seenMe.dead, charging: localCharge !== null, stalled, readyAt: lineHeld ? readyAt[lineHeld] : undefined, at: now });
       const line = lineNow ? lineAim(lineNow, lineLevel, sentStick.current, me, lockTarget, map) : null;
@@ -703,7 +706,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           continue;
         }
         if (level < 1 || seenMe.dead || !ws0) continue;
-        const stick = sentStick.current;
+        const stick = ask.stick !== undefined ? ask.stick : sentStick.current;
         const ground = groundAim(ask.skill, level, aimingStick(aimStick.current, local), me, lockTarget, now, map, localCharged === ask.skill ? heldAim : null);
         const aim = ground ? ground.offset : skillAim(ask.skill, stick, me, lockTarget);
         const heading = ground ? ground.heading : Math.atan2(aim.x, aim.z);
@@ -1141,13 +1144,15 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     [send],
   );
   const pressSkill = useCallback((skill: CastSkill) => {
-    asksRef.current = [...asksRef.current, { skill, phase: "press", at: Date.now() }];
+    // An orb rolls the way its lane pointed as it was let go, whatever the stick does before the next frame.
+    const aimed = aimsLine(skill) ? { stick: sentStick.current } : {};
+    asksRef.current = [...asksRef.current, { skill, phase: "press", at: Date.now(), ...aimed }];
   }, []);
   const releaseSkill = useCallback((skill: CastSkill, drop = false) => {
     if (isChargeSkill(skill)) asksRef.current = [...asksRef.current, { skill, phase: drop ? "drop" : "release", at: Date.now() }];
   }, []);
-  const holdLine = useCallback((skill: CastSkill | null) => {
-    lineRef.current = skill;
+  const holdLine = useCallback((owner: string, skill: CastSkill | null) => {
+    lineRef.current = holdLines(lineRef.current, owner, skill);
   }, []);
   const relearn = useCallback(() => send({ t: "skills" }), [send]);
   const regear = useCallback(() => send({ t: "gear" }), [send]);

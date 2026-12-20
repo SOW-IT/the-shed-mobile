@@ -211,10 +211,12 @@ try {
     .then(() => true, () => false);
   await expect(chainer, "the arrow keys turn the held lane", turned);
   await chainer.screenshot({ path: `${OUT}/plains-mage-fourth-5-orb-aim.png` });
+  // The steering key comes up straight after the orb's, before a frame can pass: the orb still rolls where the lane
+  // pointed as it was let go (CodeRabbit on #1033).
   await chainer.keyboard.up(orbKey);
+  await chainer.keyboard.up(turnKey);
   const aimed = await chainer.evaluate(() => window.seen.lastLine);
   const rolled = await zoneOf(chainer, "chainreaction");
-  await chainer.keyboard.up(turnKey);
   await expect(chainer, "letting go of Chain Reaction rolls its orb", rolled !== null);
   if (rolled) {
     await chainer.screenshot({ path: `${OUT}/plains-mage-fourth-6-orb-cast.png` });
