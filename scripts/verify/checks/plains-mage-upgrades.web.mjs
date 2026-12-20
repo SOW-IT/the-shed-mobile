@@ -2,7 +2,7 @@
 // The Mage's upgrades from Blink and Group Heal, cast in The Plains 1
 // (docs/plains/DESIGN.md "Plan: upgrades"; shared/plainsMageUpgrades.test.ts
 // has the rules). Two seeded Mages, each at rank 2 of what they took:
-//  - Warp: the Mage lands 5.1 units on and a wormhole opens where they left.
+//  - Warp: the Mage lands 3.6 units on and a wormhole opens where they left.
 //  - Guardian Light: one press heals the Mage 64 HP and puts a shield on
 //    them, which is gone 5 s later.
 //  - Nova Step: the burst is drawn where the Mage lands.
@@ -25,9 +25,10 @@ const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
 // Rank 2 of each (JOB_SKILL_TABLE in shared/plainsJobs.ts), with the 10% an upgrade carries on its heals.
-const BLINK_UNITS = 5.17;
-// Further than this between two frames is a blink: a step or a bump goes nowhere near it.
-const JUMP_UNITS = 3;
+const BLINK_UNITS = 3.62;
+// Further than this between two frames is a blink: a step or a bump goes nowhere near it, and the shortest blink
+// seeded here (Warp at rank 2, 3.62 units since Blink's family went 30% less far on 20 Dec 2026) is well past it.
+const JUMP_UNITS = 2.5;
 const LIGHT_HEAL = 75;
 const SANCTUARY_HEAL = 18;
 const SHIELD_MS = 5000;

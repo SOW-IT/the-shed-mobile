@@ -24,8 +24,9 @@ const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
 const WILFRED_VIEW = { width: 1280, height: 600 };
-// Further than this between two frames is a blink: a step or a bump goes nowhere near it.
-const JUMP_UNITS = 3;
+// Further than this between two frames is a blink: a step or a bump goes nowhere near it, and the shortest blink
+// here (Singularity's and Shock Step's 3.54 units at rank 1 since Blink's family went 30% less far on 20 Dec 2026) is well past it.
+const JUMP_UNITS = 2.5;
 // What Wilfred asks (PATH_RESET_COINS in shared/plainsJobs.ts): 50 coins a layer.
 const LAYER3_PRICE = 50;
 const UPGRADE_PRICE = 100;

@@ -91,8 +91,8 @@ describe("the Mage's layer 3 in the tree", () => {
   test("the Skills window's lines", () => {
     expect(jobSkillNumbers("clawbarrage", 1)).toBe("4 x 134% damage, 4.5 units away, 4.6 s cooldown");
     expect(jobSkillNumbers("pyroblast", 5)).toBe("528% damage and 3 x 22% burning, 308% to others within 2.4 units, 4.5 units away, 4.9 s cooldown");
-    expect(jobSkillNumbers("singularity", 1)).toBe("5.1 units, a wormhole of 7 pulses of 22% damage in 2.4 units, then a collapse of 66%, 6.2 s cooldown");
-    expect(jobSkillNumbers("shockstep", 5)).toBe("5.5 units, 330% damage in 2.6 units where you land, stunned 2 s, 0.7 s untouchable, 6.2 s cooldown");
+    expect(jobSkillNumbers("singularity", 1)).toBe("3.5 units, a wormhole of 7 pulses of 22% damage in 2.4 units, then a collapse of 66%, 6.2 s cooldown");
+    expect(jobSkillNumbers("shockstep", 5)).toBe("3.9 units, 330% damage in 2.6 units where you land, stunned 2 s, 0.7 s untouchable, 6.2 s cooldown");
     expect(jobSkillNumbers("hallowedground", 1)).toBe("Heals you 31 HP and others 62 HP a second for 6 s in 5.0 units, and burns monsters for 17% damage a second, up to 4.5 units away, 12.3 s cooldown");
     expect(jobSkillNumbers("lifeward", 5)).toBe("Heals you 132 HP and others 264 HP in 3.4 units, with a 99 HP shield for 6 s; for 12 s a hit that would fell them leaves 1 HP and heals 39%, 12.3 s cooldown");
   });

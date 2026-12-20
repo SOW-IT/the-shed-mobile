@@ -21,10 +21,11 @@ describe("ranks 1 to 5", () => {
   test("the top rank is 5, and each rank reads the old rank twice it", () => {
     expect(JOB_SKILL_MAX).toBe(5);
     expect(OLD_JOB_SKILL_MAX).toBe(10);
-    // Blink: 3.5 units at old rank 1, 0.15 more a rank; nothing but damage, heals, guards and cooldowns gets the bonus.
-    expect([1, 2, 3, 4, 5].map((rank) => jobDistance("blink", rank))).toEqual([3.65, 3.95, 4.25, 4.55, 4.85]);
+    // Blink: 2.45 units at old rank 1, 0.105 more a rank (70% of 3.5 and 0.15 since 20 Dec 2026); nothing but damage,
+    // heals, guards and cooldowns gets the bonus.
+    expect([1, 2, 3, 4, 5].map((rank) => jobDistance("blink", rank))).toEqual([2.555, 2.765, 2.975, 3.185, 3.395]);
     // Past the top reads as the top.
-    expect(jobDistance("blink", 10)).toBe(4.85);
+    expect(jobDistance("blink", 10)).toBe(3.395);
   });
 
   // Q1 rounded the cooldowns from today's: 10% off the old rank 10's before `longerCooldown` gives 4.9 s and 18.1 s.

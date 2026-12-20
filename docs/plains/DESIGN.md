@@ -1112,7 +1112,7 @@ Class skills (rank 1 to rank 10; "x2" is two hits; cooldowns are the table's tim
 | Skill | Class | Kind | Cooldown | Numbers |
 | --- | --- | --- | --- | --- |
 | Twin Claw | Mage | cast | 7.8 s to 5.5 s (6 to 4.2) | x2 at 200 and 420 ms, 100% to 145% each (75% to 102% before 8 Dec 2026), reach 4.5 (the Mage's basic reach); fizzles with no target; the second claw goes to another monster in reach if the first killed its target |
-| Blink | Mage | cast (escape) | 10.4 s to 6.9 s (8 to 5.3) | 3.5 to 4.85 units the way the stick points or you face, in 50 ms |
+| Blink | Mage | cast (escape) | 10.4 s to 6.9 s (8 to 5.3) | 2.56 to 3.40 units the way the stick points or you face, in 50 ms (3.65 to 4.85 until 20 Dec 2026, when Blink and its upgrades went 30% less far: `MAGE_BLINK_SHORTER`) |
 | Group Heal | Mage | charge | 19.5 s to 13.7 s (15 to 10.5) | full at 1.5 s, least hold 0.3 s; radius 1.2 growing to 2.5..3.4, heal 40% growing to 25..52 HP for you and twice that, 50..104 HP, for every other living player inside (since 7 Dec 2026, was 20..47 for everyone); never monsters |
 | Double Shot | Archer | cast | 7.8 s to 5.5 s (6 to 4.2) | x2 at 250 and 450 ms, 130% to 134.5% each (70% to 88% before 8 Dec 2026), reach 5.5 (the Archer's basic reach); fizzles with no target; the second arrow goes to another monster in reach if the first killed its target |
 | Roll Shot | Archer | cast (escape) | 10.4 s to 6.9 s (8 to 5.3) | rolls 2.5 units away from the target (or from where you aim) in 500 ms, arrow at 200 ms for 90% to 117%, reach 5.5 |
@@ -1789,6 +1789,8 @@ A plan, not built yet. Daniel, 8 Dec: "show skill tree that the next part is unl
 ### The upgrades (rank 1 → rank 10; cooldowns as shown in the app)
 
 Parents at rank 10, from the code on 8 Dec (after #842): Twin Claw 2 x 145%, 5.5 s; Blink 4.85 units, 6.9 s; Group Heal 52 HP you and 104 others, 3.4 units, 13.7 s; Double Shot 2 x 134.5%, 5.5 s; Roll Shot 117%, 6.9 s; Arrow Rain 6 x 54%, 2.05 units, 12.4 s; Twin Stab 2 x 135%, 6.9 s; Dodge 0.49 s, 2 s; Fan of Knives 125% in 3.1 units, 8.2 s; Cleave up to 310%, 9.5 s; Charge 240%, 8.2 s; Iron Wall 39% for 8.7 s, 20.2 s. Take them from the code again when building.
+
+Since 20 Dec 2026 every distance Blink, Warp, Nova Step, Singularity and Shock Step take you is 70% of what this table and the Parents list say (the Blink row in the table above already shows the shorter distances, so don't cut it again; Daniel: "decrease the range of the dodge skills for mage by 30% overall, especially the mage tp"): Warp and Nova Step 3.54 to 3.85 units over ranks 1 to 5.
 
 | Class | From | Upgrade | What it does | Rank 1 | Rank 10 |
 | --- | --- | --- | --- | --- | --- |

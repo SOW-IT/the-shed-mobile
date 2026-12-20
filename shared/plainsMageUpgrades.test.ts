@@ -19,8 +19,10 @@ import {
   jobSafeMs,
   jobSkillNumbers,
   jobSkillRow,
+  JOB_SKILL_IDS,
   JOB_SKILL_TABLE,
   knownBefore,
+  MAGE_BLINK_SHORTER,
   safeSeconds,
   sanctuaryCircle,
   SANCTUARY_MS,
@@ -35,6 +37,8 @@ import {
 } from "./plainsJobs";
 
 const T0 = 1_000_000;
+/** Within float noise of `n`: a spot a move lands on comes out 3.538900000000001. */
+const about = (n: number, digits = 9) => expect.closeTo(n, digits) as number;
 const BLINK: LearnedJobSkills = [{ id: "blink", level: 5 }];
 const taking = (id: JobSkillId, level = 1): LearnedJobSkills => [{ id: upgradeFrom(id) ?? id, level: 5 }, { id, level }];
 
@@ -108,25 +112,25 @@ describe("which skills are the Mage's upgrades", () => {
 
 describe("the numbers Daniel decided (8 Dec; rank 1 are his, written in the old ranks 1 to 10)", () => {
   // Since 17 Dec ranks go to 5: rank r reads old rank 2r, and an upgrade carries its skill's top-rank 10% more and 10% shorter cooldown at every rank.
-  test("Warp: 5.06 units and 6 pulses of 12% in 1.67 units at rank 1 (old rank 2), to 5.5 units and 6 of 22% in 2.2 at rank 5, at Blink's rank-5 cooldown (Daniel's 5.0 units, 10% in 1.6)", () => {
-    expect(JOB_SKILL_TABLE.warp.distance).toEqual([5, 0.0556]);
+  test("Warp: 3.54 units and 6 pulses of 12% in 1.67 units at rank 1 (old rank 2), to 3.85 units and 6 of 22% in 2.2 at rank 5, at Blink's rank-5 cooldown (Daniel's 5.0 units, 10% in 1.6; its distance 70% of that since 20 Dec)", () => {
+    expect(JOB_SKILL_TABLE.warp.distance).toEqual([3.5, 0.03892]);
     expect(JOB_SKILL_TABLE.warp.damage[0]).toBe(0.1);
     expect(JOB_SKILL_TABLE.warp.radius[0]).toBe(1.6);
-    expect(jobDistance("warp", 1)).toBe(5.0556);
-    expect(jobDistance("warp", 5)).toBeCloseTo(5.5, 3);
+    expect(jobDistance("warp", 1)).toBe(3.5389);
+    expect(jobDistance("warp", 5)).toBeCloseTo(3.85, 3);
     expect(wormhole(1)).toMatchObject({ ticks: 6, share: 0.1222, radius: 1.6667, firstMs: 300, everyMs: 400, lastsMs: 2300 });
     expect(wormhole(5).share).toBeCloseTo(0.22, 9);
     expect(wormhole(5).radius).toBeCloseTo(2.2, 3);
     for (let rank = 1; rank <= 5; rank++) expect(jobCooldownOf("warp", rank)).toBe(jobCooldownOf("blink", 5));
-    expect(jobSkillNumbers("warp", 1)).toBe("5.1 units, a wormhole of 6 pulses of 12% damage in 1.7 units, 6.2 s cooldown");
-    expect(jobSkillNumbers("warp", 5)).toBe("5.5 units, a wormhole of 6 pulses of 22% damage in 2.2 units, 6.2 s cooldown");
+    expect(jobSkillNumbers("warp", 1)).toBe("3.5 units, a wormhole of 6 pulses of 12% damage in 1.7 units, 6.2 s cooldown");
+    expect(jobSkillNumbers("warp", 5)).toBe("3.9 units, a wormhole of 6 pulses of 22% damage in 2.2 units, 6.2 s cooldown");
   });
 
-  test("Nova Step: 5.06 units, 176% within 1.56 units and 0.43 s untouchable at rank 1, to 5.5 units, 264% within 2.0 and 0.7 s (Daniel's 150% within 1.5, 0.4 s)", () => {
+  test("Nova Step: 3.54 units, 176% within 1.56 units and 0.43 s untouchable at rank 1, to 3.85 units, 264% within 2.0 and 0.7 s (Daniel's 150% within 1.5, 0.4 s; its distance 70% since 20 Dec)", () => {
     expect(JOB_SKILL_TABLE.novastep.damage).toEqual([1.5, 0.1]);
     expect(JOB_SKILL_TABLE.novastep.safeMs).toEqual([400, 33.3333]);
-    expect(jobDistance("novastep", 1)).toBe(5.0556);
-    expect(jobDistance("novastep", 5)).toBeCloseTo(5.5, 3);
+    expect(jobDistance("novastep", 1)).toBe(3.5389);
+    expect(jobDistance("novastep", 5)).toBeCloseTo(3.85, 3);
     expect(jobDamageShare("novastep", 1)).toBe(1.76);
     expect(jobDamageShare("novastep", 5)).toBeCloseTo(2.64, 9);
     expect(jobRadius("novastep", 1)).toBe(1.5556);
@@ -135,8 +139,8 @@ describe("the numbers Daniel decided (8 Dec; rank 1 are his, written in the old 
     expect(jobSafeMs("novastep", 5)).toBeCloseTo(700, 2);
     expect([1, 2, 3, 4, 5].map((rank) => safeSeconds("novastep", rank))).toEqual([0.43, 0.5, 0.57, 0.63, 0.7]);
     for (let rank = 1; rank <= 5; rank++) expect(jobCooldownOf("novastep", rank)).toBe(jobCooldownOf("blink", 5));
-    expect(jobSkillNumbers("novastep", 1)).toBe("5.1 units, 176% damage in 1.6 units where you land, 0.43 s untouchable, 6.2 s cooldown");
-    expect(jobSkillNumbers("novastep", 5)).toBe("5.5 units, 264% damage in 2.0 units where you land, 0.7 s untouchable, 6.2 s cooldown");
+    expect(jobSkillNumbers("novastep", 1)).toBe("3.5 units, 176% damage in 1.6 units where you land, 0.43 s untouchable, 6.2 s cooldown");
+    expect(jobSkillNumbers("novastep", 5)).toBe("3.9 units, 264% damage in 2.0 units where you land, 0.7 s untouchable, 6.2 s cooldown");
     // The skills that give no safe moment say so.
     expect(jobSafeMs("blink", 5)).toBe(0);
     expect(jobSafeMs("dodge", 1)).toBe(410);
@@ -249,11 +253,35 @@ const stands = ({ heal, rank }: Standing, everyMs: number, mate: "warrior" | "ar
   return Infinity;
 };
 
+describe("Blink and its upgrades go 30% less far (Daniel, 20 Dec 2026)", () => {
+  // Each one's distance before 20 Dec, written in the old ranks 1 to 10: Blink 3.5 units and 0.15 a rank, its upgrades 5 and 0.0556.
+  const BEFORE = { blink: [3.5, 0.15], warp: [5, 0.0556], novastep: [5, 0.0556], singularity: [5, 0.0556], shockstep: [5, 0.0556] } as const;
+  const before = (id: keyof typeof BEFORE, rank: number) => BEFORE[id][0] + BEFORE[id][1] * (rank * 2 - 1);
+
+  test("every rank of each lands 70% as far as it did", () => {
+    expect(MAGE_BLINK_SHORTER).toBe(0.7);
+    for (const id of Object.keys(BEFORE) as (keyof typeof BEFORE)[]) {
+      for (let rank = 1; rank <= 5; rank++) expect({ id, rank, distance: jobDistance(id, rank) }).toEqual({ id, rank, distance: about(0.7 * before(id, rank), 3) });
+    }
+    // Blink, the one Daniel named: 3.65 to 4.85 units before, 2.56 to 3.40 now.
+    expect([1, 2, 3, 4, 5].map((rank) => jobDistance("blink", rank))).toEqual([2.555, 2.765, 2.975, 3.185, 3.395]);
+  });
+
+  test("they are every Mage skill that moves you, and nothing else of the Mage's is shorter", () => {
+    // A row with a move time is one that moves its caster.
+    const moves = JOB_SKILL_IDS.filter((id) => JOB_SKILL_TABLE[id].job === "mage" && jobSkillRow(id).moveMs !== undefined);
+    expect(moves.sort()).toEqual(Object.keys(BEFORE).sort());
+    expect(moves.every(isBlinkSkill)).toBe(true);
+    // Arcane Orb's and its upgrades' distance is how far the orb rolls, not the Mage.
+    for (const id of ["arcaneorb", "orbexplosion", "chainreaction"] as const) expect(jobDistance(id, 1)).toBe(5);
+  });
+});
+
 describe("balance", () => {
   const today = sustainedDps("mage", 5);
 
   test("Blink's upgrades go a little further than Blink at rank 5, from rank 1, and add what Blink never had", () => {
-    expect(jobDistance("blink", 5)).toBeCloseTo(4.85, 9);
+    expect(jobDistance("blink", 5)).toBeCloseTo(3.395, 9);
     for (const id of upgradesOf("blink")) {
       expect(jobDistance(id, 1)).toBeGreaterThan(jobDistance("blink", 5));
       // Only a little: under half a unit more at rank 1, under one at rank 5.
@@ -327,13 +355,13 @@ describe("balance", () => {
 });
 
 describe("Warp in a map", () => {
-  test("you land 5.06 units on at rank 1, and a wormhole opens where you left for six pulses, 400 ms apart", () => {
+  test("you land 3.54 units on at rank 1, and a wormhole opens where you left for six pulses, 400 ms apart", () => {
     const field = mage(taking("warp"));
     const [on, edge, off] = monsters(field, [{ x: 0.5, z: 0.5 }, { x: -1.5, z: 0 }, { x: 0, z: -2 }]);
     press(field, "warp");
     const cast = ofKind(run(field, STEP_MS), "cast");
-    expect(cast).toMatchObject([{ skill: "warp", x: 0, z: 0, to: { x: 0, z: 5.0556 }, spot: { x: 0, z: 0 }, size: 1.6667, lasts: 2300 }]);
-    expect(field.fighters.me).toMatchObject({ x: 0, z: 5.0556 });
+    expect(cast).toMatchObject([{ skill: "warp", x: 0, z: 0, to: { x: 0, z: about(3.5389) }, spot: { x: 0, z: 0 }, size: 1.6667, lasts: 2300 }]);
+    expect(field.fighters.me).toMatchObject({ x: 0, z: about(3.5389) });
     expect(field.fighters.me.readyAt.warp).toBe(field.now + jobCooldownOf("warp", 1));
     // Nothing for the first 300 ms, then a pulse every 400 ms.
     expect(ofKind(run(field, 250), "hit")).toHaveLength(0);
@@ -366,7 +394,7 @@ describe("Warp in a map", () => {
     expect(far.push).toMatchObject({ x: -1, z: 0, left: 0.6 });
     expect(near.push?.x).toBe(-1);
     expect(near.push?.left).toBeCloseTo(0.3, 9);
-    // They turn on the Mage, 5.06 units off, and the wormhole keeps hauling them back: both are still on it when it closes.
+    // They turn on the Mage, 3.54 units off, and the wormhole keeps hauling them back: both are still on it when it closes.
     run(field, 2000);
     expect(gap(far, { x: 0, z: 0 })).toBeLessThan(1);
     expect(gap(near, { x: 0, z: 0 })).toBeLessThan(1);
@@ -423,7 +451,7 @@ describe("Warp in a map", () => {
     const field = mage(taking("warp"));
     monsters(field, []);
     press(field, "blink");
-    expect(ofKind(run(field, STEP_MS), "cast")).toMatchObject([{ skill: "warp", to: { x: 0, z: 5.0556 } }]);
+    expect(ofKind(run(field, STEP_MS), "cast")).toMatchObject([{ skill: "warp", to: { x: 0, z: about(3.5389) } }]);
     expect(field.fighters.me.readyAt.blink).toBeUndefined();
     // Not taken: it can't be cast, whatever the phone sends.
     const plain = mage(BLINK);
@@ -434,12 +462,12 @@ describe("Warp in a map", () => {
 });
 
 describe("Nova Step in a map", () => {
-  test("you land 5.06 units on and burst there: at rank 1 every monster within 1.56 units takes 176%, the rest nothing", () => {
+  test("you land 3.54 units on and burst there: at rank 1 every monster within 1.56 units takes 176%, the rest nothing", () => {
     const field = mage(taking("novastep"));
-    const [close, edge, out, behind] = monsters(field, [{ x: 0.5, z: 5 }, { x: 0, z: 6.4 }, { x: 1.7, z: 5 }, { x: 0, z: 0.5 }]);
+    const [close, edge, out, behind] = monsters(field, [{ x: 0.5, z: 3.5 }, { x: 0, z: 4.88 }, { x: 1.7, z: 3.5 }, { x: 0, z: 0.5 }]);
     press(field, "novastep");
-    expect(ofKind(run(field, STEP_MS), "cast")).toMatchObject([{ skill: "novastep", x: 0, z: 0, to: { x: 0, z: 5.0556 }, size: 1.5556 }]);
-    expect(field.fighters.me).toMatchObject({ x: 0, z: 5.0556 });
+    expect(ofKind(run(field, STEP_MS), "cast")).toMatchObject([{ skill: "novastep", x: 0, z: 0, to: { x: 0, z: about(3.5389) }, size: 1.5556 }]);
+    expect(field.fighters.me).toMatchObject({ x: 0, z: about(3.5389) });
     const was = { ...close };
     const hits = ofKind(run(field, 100), "hit");
     expect(hits.map((hit) => hit.monster).sort()).toEqual([close.id, edge.id]);
@@ -455,10 +483,10 @@ describe("Nova Step in a map", () => {
   test("the burst is where you landed, though you walk on before it lands (CodeRabbit on #859)", () => {
     const field = mage(taking("novastep"));
     // 1.51 units behind the landing point, 1.75 behind where the Mage has walked to by the burst.
-    const [behind, ahead] = monsters(field, [{ x: 0, z: 3.55 }, { x: 0, z: 6.9 }]);
+    const [behind, ahead] = monsters(field, [{ x: 0, z: 2.0333 }, { x: 0, z: 5.3833 }]);
     press(field, "novastep");
     run(field, STEP_MS);
-    field.fighters.me.z = 5.3;
+    field.fighters.me.z = 3.7833;
     const hits = ofKind(run(field, 100), "hit");
     expect(hits.map((hit) => hit.monster)).toEqual([behind.id]);
     // Pushed away from the landing point, not from the Mage.
@@ -469,20 +497,20 @@ describe("Nova Step in a map", () => {
   test("nothing can touch you for 0.43 s after it at rank 1, and then it can", () => {
     const field = mage(taking("novastep"));
     // A monster right where the Mage lands, too tough to be pushed off by the burst.
-    monsters(field, [{ x: 0, z: 5.2 }], "giant-snail", { nextStompAt: Infinity });
+    monsters(field, [{ x: 0, z: 3.6833 }], "giant-snail", { nextStompAt: Infinity });
     press(field, "novastep");
     const first = [...run(field, STEP_MS), ...run(field, 300)];
     expect(field.fighters.me.safe).toEqual({ from: T0 + STEP_MS, until: T0 + STEP_MS + 433.3333 });
     expect(ofKind(first, "hurt")).toHaveLength(0);
     field.monsters[0].x = 0;
-    field.monsters[0].z = 5.2;
+    field.monsters[0].z = 3.6833;
     field.monsters[0].push = null;
     expect(ofKind(run(field, 300), "hurt").length).toBeGreaterThan(0);
   });
 
   test("Blink gives no such moment", () => {
     const field = mage(BLINK);
-    monsters(field, [{ x: 0, z: 5 }], "giant-snail", { nextStompAt: Infinity });
+    monsters(field, [{ x: 0, z: 3.545 }], "giant-snail", { nextStompAt: Infinity });
     press(field, "blink");
     expect(ofKind([...run(field, STEP_MS), ...run(field, 100)], "hurt").length).toBeGreaterThan(0);
     expect(field.fighters.me.safe).toBeNull();
