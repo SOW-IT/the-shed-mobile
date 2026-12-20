@@ -2319,8 +2319,8 @@ const FieldReach = ({ frames, flat, id }: { frames: Frames<FieldView>; flat: Pla
   const width = 2 * radius * flat.k;
   const height = width * TILT;
   return (
-    <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID="plains-reach-ring">
-      <View style={[styles.reachRing, { left: -width / 2, top: -height / 2, width, height, borderRadius: width / 2 }]} />
+    <Reanimated.View pointerEvents="none" style={[styles.origin, style]}>
+      <View style={[styles.reachRing, { left: -width / 2, top: -height / 2, width, height, borderRadius: width / 2 }]} testID="plains-reach-ring" />
     </Reanimated.View>
   );
 };
