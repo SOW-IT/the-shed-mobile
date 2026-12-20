@@ -68,6 +68,6 @@ export const darkTestView = (scene: DarkScene, now: number, walking: boolean): F
     unsavedExp: 0,
     potions: {},
     drinkReady: true,
-    skills: { learned: [], jobLearned: [], readyAt: {}, rejoins: 0, charging: null, charged: null, aim: null, aimLocked: false },
+    skills: { learned: [], jobLearned: [], readyAt: {}, rejoins: 0, charging: null, charged: null, aim: null, aimLocked: false, line: null },
   };
 };

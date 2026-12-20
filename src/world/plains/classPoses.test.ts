@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { hitAtMs, swingMs } from "../../../shared/plains";
 import { JOB_SKILL_TABLE } from "../../../shared/plainsJobs";
-import { AT_REST, bowDraw, bowPose, keyed, motionOf, rollOf, stabKeys, staffKeys, stompDrop, stompSquash } from "./classPoses";
+import { AT_REST, bowDraw, bowPose, keyed, motionOf, ORB_RAISE_MS, rollOf, stabKeys, staffKeys, stompDrop, stompSquash } from "./classPoses";
 
 describe("the bow (Daniel, 6 Dec: draw the string, loose at the hit, recover)", () => {
   const ms = swingMs("archer");
@@ -113,6 +113,20 @@ describe("which motion a fighter is in", () => {
     expect(motionOf({ swingAt: null, cast: { skill: "cleave", at } }, at + 600)).toBeNull();
     for (const skill of ["heavy", "cleave", "doubleshot", "rollshot", "twinclaw", "twinstab", "rush"] as const) expect(motionOf({ swingAt: null, cast: { skill, at } }, at - 40)).toBeNull();
     expect(motionOf({ job: "archer", swingAt: at - 200, cast: { skill: "doubleshot", at } }, at - 40)?.kind).toBe("bow");
+  });
+
+  test("Arcane Orb lifts the staff as the orb sets off, and lets it back down by the cast's end, for each orb (Daniel, 20 Dec 2026)", () => {
+    for (const skill of ["arcaneorb", "orbexplosion", "chainreaction"] as const) {
+      const lasts = JOB_SKILL_TABLE[skill].lastsMs;
+      const pose = (t: number) => {
+        const motion = motionOf({ job: "mage", swingAt: null, cast: { skill, at } }, at + t);
+        return motion?.kind === "pose" ? motion.pose : null;
+      };
+      expect(pose(0), skill).toEqual(AT_REST);
+      expect(pose(ORB_RAISE_MS)?.hand[1], skill).toBeGreaterThan(AT_REST.hand[1] + 0.4);
+      expect(pose(lasts - 1)?.hand[1] ?? NaN, skill).toBeCloseTo(AT_REST.hand[1], 1);
+      expect(motionOf({ job: "mage", swingAt: null, cast: { skill, at } }, at + lasts), skill).toBeNull();
+    }
   });
 
   test("Twin Stab's stabs follow the lunge the room made, not the longest one", () => {

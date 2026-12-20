@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { StyleSheet, View } from "react-native";
 import { BEAM, GALE } from "@shared/plainsUltimates";
 import { flatQuad } from "../Shapes";
-import { ultimates as colours } from "../palette";
+import { plains as plainsColours, ultimates as colours } from "../palette";
 import type { PlainsCamera } from "./plainsCamera";
 
 type Spot = { x: number; z: number };
@@ -96,8 +96,17 @@ const RAIL_FROM = 0.3;
 const CHEVRON_FROM = 0.8;
 const CHEVRON_TIP = 0.55;
 
-export const GaleAim = ({ cam, at, heading, length, now }: { cam: PlainsCamera; at: Spot; heading: number; length: number; now: number }) => {
-  const half = GALE.width / 2;
+type LaneTint = { lane: string; edge: string };
+const GALE_LANE: LaneTint = { lane: colours.galeLane, edge: colours.galeEdge };
+/** Arcane Orb's held lane, in its orb's light. */
+export const ORB_LANE: LaneTint = { lane: plainsColours.orbTrail, edge: plainsColours.orbGlow };
+/** How far out to the side a chevron's arms reach, as a share of the lane's half width (Gale Arrow's 0.78 of 1.2). */
+const CHEVRON_SPREAD = 0.65;
+
+/** A held aim along a lane from you: Gale Arrow's, and Arcane Orb's (its own width and colours). */
+export const LaneAim = ({ cam, at, heading, length, now, width = GALE.width, tint = GALE_LANE, testID = "plains-gale-aim" }: { cam: PlainsCamera; at: Spot; heading: number; length: number; now: number; width?: number; tint?: LaneTint; testID?: string }) => {
+  const half = width / 2;
+  const spread = half * CHEVRON_SPREAD;
   const edge = (side: number) => [cam.project([ahead(at, heading, RAIL_FROM, side).x, 0.02, ahead(at, heading, RAIL_FROM, side).z]), cam.project([ahead(at, heading, length, side).x, 0.02, ahead(at, heading, length, side).z])] as const;
   const [la, lb] = edge(-half);
   const [ra, rb] = edge(half);
@@ -105,19 +114,19 @@ export const GaleAim = ({ cam, at, heading, length, now }: { cam: PlainsCamera; 
   const chevrons = chevronRoom > 0 ? Math.max(1, Math.floor(length / 1.6)) : 0;
   const railed = length > RAIL_FROM;
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-gale-aim">
-      {lane(cam, ahead(at, heading, 0.3), heading, Math.max(0, length - 0.3), half, colours.galeLane, "gale-lane")}
-      {railed && <Streak a={la} b={lb} thick={Math.max(1.5, 0.05 * cam.k)} colour={colours.galeEdge} opacity={0.8} />}
-      {railed && <Streak a={ra} b={rb} thick={Math.max(1.5, 0.05 * cam.k)} colour={colours.galeEdge} opacity={0.8} />}
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={testID}>
+      {lane(cam, ahead(at, heading, 0.3), heading, Math.max(0, length - 0.3), half, tint.lane, "gale-lane")}
+      {railed && <Streak a={la} b={lb} thick={Math.max(1.5, 0.05 * cam.k)} colour={tint.edge} opacity={0.8} />}
+      {railed && <Streak a={ra} b={rb} thick={Math.max(1.5, 0.05 * cam.k)} colour={tint.edge} opacity={0.8} />}
       {Array.from({ length: chevrons }, (_, n) => {
         const along = CHEVRON_FROM + (((now / 900) + n / chevrons) % 1) * chevronRoom;
         const tip = cam.project([ahead(at, heading, along + CHEVRON_TIP).x, 0.02, ahead(at, heading, along + CHEVRON_TIP).z]);
-        const left = cam.project([ahead(at, heading, along, -0.78).x, 0.02, ahead(at, heading, along, -0.78).z]);
-        const right = cam.project([ahead(at, heading, along, 0.78).x, 0.02, ahead(at, heading, along, 0.78).z]);
+        const left = cam.project([ahead(at, heading, along, -spread).x, 0.02, ahead(at, heading, along, -spread).z]);
+        const right = cam.project([ahead(at, heading, along, spread).x, 0.02, ahead(at, heading, along, spread).z]);
         return (
           <Fragment key={n}>
-            <Streak a={left} b={tip} thick={Math.max(2, 0.07 * cam.k)} colour={colours.galeEdge} opacity={0.7} />
-            <Streak a={right} b={tip} thick={Math.max(2, 0.07 * cam.k)} colour={colours.galeEdge} opacity={0.7} />
+            <Streak a={left} b={tip} thick={Math.max(2, 0.07 * cam.k)} colour={tint.edge} opacity={0.7} />
+            <Streak a={right} b={tip} thick={Math.max(2, 0.07 * cam.k)} colour={tint.edge} opacity={0.7} />
           </Fragment>
         );
       })}

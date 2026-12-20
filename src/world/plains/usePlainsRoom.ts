@@ -70,6 +70,7 @@ import { basicKnockbackOf, castCooldownOf, castPace, heldPace, spinsWhileHeld, f
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { aimsCircle } from "../../../shared/plainsGroundAim";
+import { lineAim, type LineAim } from "./lineAim";
 import { aimingStick, easeAim, fineStick, groundAim, holdAim, lockHolds, nextAim, NO_AIM, NO_EASED_AIM, NO_KEY_AIM, restartKeyAim, steerKeyAim, walkKeyAim, type AimState, type EasedAim, type HeldAim, type KeyAim } from "./groundAim";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick, type UltimateShown } from "../../../shared/plainsRoom";
 import { PARTY_REFUSALS, type PartyAskKind } from "../../../shared/plainsParty";
@@ -136,7 +137,7 @@ export type ZoneSkill = "groupheal" | "arrowrain" | "arrowstorm" | "fallingstar"
 
 type ChargeAim = { heading: number; spot: { x: number; z: number } | null };
 
-export type SkillsView = { learned: Learned; jobLearned: LearnedJobSkills; readyAt: Partial<Record<CastSkill, number>>; rejoins: number; charging: number | null; charged: CastSkill | null; aim: ChargeAim | null; /** A live monster is locked, so a lock-winning ground skill lands on it and not where the keys aim. */ aimLocked: boolean };
+export type SkillsView = { learned: Learned; jobLearned: LearnedJobSkills; readyAt: Partial<Record<CastSkill, number>>; rejoins: number; charging: number | null; charged: CastSkill | null; aim: ChargeAim | null; /** A live monster is locked, so a lock-winning ground skill lands on it and not where the keys aim. */ aimLocked: boolean; /** A held Arcane Orb's lane: where its orb rolls if let go now (`lineAim`). */ line: LineAim | null };
 
 /**
  * `stalled`: the room has gone quiet (STALL_MS), so the snails are where they were last heard and nothing new is
@@ -165,6 +166,8 @@ type PlainsRoomState = {
   drink: (potion: PotionId) => void;
   pressSkill: (skill: CastSkill) => void;
   releaseSkill: (skill: CastSkill, drop?: boolean) => void;
+  /** A single-press skill whose hold shows its aim (`aimsLine`) is held down, or let go of (null): it casts on the press that follows. */
+  holdLine: (skill: CastSkill | null) => void;
   relearn: () => void;
   regear: () => void;
   claimQuest: (quest: QuestId) => Promise<boolean>;
@@ -238,6 +241,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   const hpRef = useRef<{ hp: number; top: number; dead: boolean } | null>(null);
   const asksRef = useRef<SkillAsk[]>([]);
   const chargedRef = useRef<CastSkill>("pierce");
+  /** The single-press skill held down to aim it (`holdLine`): its lane is drawn, and the room hears of it only when it casts. */
+  const lineRef = useRef<CastSkill | null>(null);
   useEffect(() => {
     tokenRef.current = token;
     portalRef.current = onPortal;
@@ -670,6 +675,10 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         keyAim.current = walkKeyAim(keyAim.current, localCharged, level, eased, local);
         heldAim = keyAim.current.offset ? { offset: keyAim.current.offset, source: "keys" } : { offset: eased, source: "stick" };
       } else keyAim.current = { ...keyAim.current, at: local };
+      // A held Arcane Orb shows its lane while it could cast: the aim it would send now, whatever the hold's length.
+      const lineHeld = lineRef.current;
+      const lineLevel = lineHeld ? castLevelOf({ job: myJob, skills: learned, jobSkills: jobLearned }, lineHeld) : 0;
+      const line = lineHeld && lineLevel >= 1 && !seenMe.dead && localCharge === null && now >= (readyAt[lineHeld] ?? 0) ? lineAim(lineHeld, lineLevel, sentStick.current, me, lockTarget, map) : null;
       const held = heldRef.current;
       const potions = sipping ? { ...held, [sipping.potion]: Math.max(0, (held[sipping.potion] ?? 0) - 1) } : held;
       const ws0 = socket.current;
@@ -817,7 +826,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         lit,
         trains,
         levers,
-        skills: { learned, jobLearned, readyAt, rejoins, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", sentStick.current, aimingStick(aimStick.current, local), heldAim, me, lockTarget, jobLearned, now, map), aimLocked: lockHolds(lockTarget, now) },
+        skills: { learned, jobLearned, readyAt, rejoins, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", sentStick.current, aimingStick(aimStick.current, local), heldAim, me, lockTarget, jobLearned, now, map), aimLocked: lockHolds(lockTarget, now), line },
       };
       frames.set(frame);
       traceFrame(frame, { edges: edgesOf(map), gates: PLAINS[map].portals, crystals: PLAINS[map].cave?.crystals ?? [], tracks: PLAINS[map].tracks ?? [], drains: PLAINS[map].drains ?? [], lamps: PLAINS[map].lamps ?? [], engine: PLAINS[map].engine ?? null, art: PLAINS[map].layout.art, blocks: PLAINS[map].layout.blocks, round: PLAINS[map].layout.round, trees: treesOf(map) });
@@ -1136,6 +1145,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   const releaseSkill = useCallback((skill: CastSkill, drop = false) => {
     if (isChargeSkill(skill)) asksRef.current = [...asksRef.current, { skill, phase: drop ? "drop" : "release", at: Date.now() }];
   }, []);
+  const holdLine = useCallback((skill: CastSkill | null) => {
+    lineRef.current = skill;
+  }, []);
   const relearn = useCallback(() => send({ t: "skills" }), [send]);
   const regear = useCallback(() => send({ t: "gear" }), [send]);
   const claimQuest = useCallback(
@@ -1236,5 +1248,5 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   );
   const refreshParty = useCallback(() => send({ t: "party" }), [send]);
 
-  return { frames, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAimKeys, setAttack, lockOnto, drink, pressSkill, releaseSkill, relearn, regear, claimQuest, flush, attacked, teleport, rejoin, partyAsks, partyNote, askParty, answerParty, refreshParty };
+  return { frames, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAimKeys, setAttack, lockOnto, drink, pressSkill, releaseSkill, holdLine, relearn, regear, claimQuest, flush, attacked, teleport, rejoin, partyAsks, partyNote, askParty, answerParty, refreshParty };
 };

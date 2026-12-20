@@ -26,6 +26,7 @@ import { bossNear, bossSightOf, type BossSight } from "../worldMusic";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, isGroundZone, zoneLasts } from "./fieldEffects";
 import { BANNER_MS, usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
 import { keysAimNow } from "./groundAim";
+import { aimsLine } from "./lineAim";
 import { Birds, birdsFlying, Butterflies, Ground, Plants, Snowfall } from "./Scenery";
 import { WorldMapCard, type Teleport } from "./WorldMapCard";
 import { QuestCard, QuestsTab } from "./QuestCard";
@@ -66,7 +67,7 @@ import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_BOX, BAG_HEIGHT, BARS_BOTTOM,
 import { HudEditor } from "./HudEditor";
 import { UltimateButton } from "./UltimateButton";
 import { ultimateOf } from "@shared/plainsUltimates";
-import { ArcaneBeam, GaleAim, GaleArrowFx, GaleGather, galeLastsMs } from "./UltimateFx";
+import { ArcaneBeam, GaleArrowFx, LaneAim, ORB_LANE, GaleGather, galeLastsMs } from "./UltimateFx";
 import { CROWD_FADED, fadeFor, gapToBox } from "./fade";
 import { questsThisKillCounts, trackedQuests, type KillCount } from "./killCount";
 import { everyMs, gatedFrames, newFrames, perFrame, sameEntries, sameList, useFrame, type Frames } from "./frames";
@@ -248,7 +249,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const partyControls = usePartyControls(game);
   const { refreshParty } = game;
   const partyKey = party === undefined ? null : party === null ? "none" : `${party.id}:${party.leader}:${party.members.map((m) => m.userId).join(",")}`;
-  const { frames, setStick, setAimKeys, setAttack, lockOnto, drink, flush, pressSkill, releaseSkill, relearn } = game;
+  const { frames, setStick, setAimKeys, setAttack, lockOnto, drink, flush, pressSkill, releaseSkill, holdLine, relearn } = game;
   const joined = useFrame(frames, (view) => view !== null);
   const cantOpen = game.status === "denied" || game.status === "outdated" || game.status === "unavailable" || game.status === "replaced";
   useEffect(() => {
@@ -475,7 +476,9 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         pressedAt.set(key, Date.now());
         setSkillHeld(slotId);
         const skill = skillIn(slotId);
-        if (skill) pressSkill(skill);
+        // Arcane Orb casts on letting go, so its hold can show where it rolls (`aimsLine`).
+        if (skill && aimsLine(skill)) holdLine(skill);
+        else if (skill) pressSkill(skill);
         apply();
         return;
       }
@@ -494,7 +497,10 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         pressedAt.delete(key);
         setSkillHeld((was) => (was === slotId ? null : was));
         const skill = skillIn(slotId);
-        if (skill) releaseSkill(skill, editingRef.current);
+        if (skill && aimsLine(skill)) {
+          holdLine(null);
+          if (!editingRef.current) pressSkill(skill);
+        } else if (skill) releaseSkill(skill, editingRef.current);
       }
       if (held.has(key)) event.preventDefault();
       // Keys still down when the HUD editor opened mustn't steer or attack under it once one comes up.
@@ -507,7 +513,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       apply();
       for (const slotId of heldSkills.values()) {
         const skill = skillIn(slotId);
-        if (skill) releaseSkill(skill, true);
+        if (skill && aimsLine(skill)) holdLine(null);
+        else if (skill) releaseSkill(skill, true);
       }
       heldSkills.clear();
       pressedAt.clear();
@@ -531,7 +538,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", clear);
     };
-  }, [setStick, setAimKeys, setAttack, pressSkill, releaseSkill, frames]);
+  }, [setStick, setAimKeys, setAttack, pressSkill, releaseSkill, holdLine, frames]);
 
   const showStick = useCallback((next: Joystick | null) => {
     joystick.current = next;
@@ -741,6 +748,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           setSkillHeld((was) => (was === spot.key ? null : was));
           markOff(spot.key, false);
           const skill = skillHere();
+          if (skill && aimsLine(skill)) holdLine(null);
           if (skill) ask(skill, touchAsk(skill, "up", off));
         };
         return Gesture.Manual()
@@ -750,6 +758,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
             setSkillHeld(spot.key);
             markOff(spot.key, false);
             const skill = skillHere();
+            // Arcane Orb still casts as the finger lifts (`touchAsk`); while it's down, its lane is drawn.
+            if (skill && aimsLine(skill)) holdLine(skill);
             if (skill) ask(skill, touchAsk(skill, "down", false));
           })
           .onTouchesMove((event) => {
@@ -770,7 +780,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           })
           .simultaneousWithExternalGesture(stage);
       }),
-    [stage, pressSkill, releaseSkill, markOff]
+    [stage, pressSkill, releaseSkill, holdLine, markOff]
   );
   /* eslint-enable react-hooks/refs */
 
@@ -1774,11 +1784,11 @@ const FieldBirds = ({ frames, size, now }: { frames: Frames<FieldView>; size: St
 };
 
 /** `boss`: where the map's boss is, for its fight music (`bossNear`). */
-type Roster = { monsters: readonly number[]; others: readonly string[]; me: string; under: boolean; rain: boolean; timer: boolean; boss: BossSight };
+type Roster = { monsters: readonly number[]; others: readonly string[]; me: string; under: boolean; rain: boolean; line: boolean; timer: boolean; boss: BossSight };
 
-const NO_ROSTER: Roster = { monsters: [], others: [], me: "", under: false, rain: false, timer: false, boss: "none" };
+const NO_ROSTER: Roster = { monsters: [], others: [], me: "", under: false, rain: false, line: false, timer: false, boss: "none" };
 
-const sameRoster = (a: Roster, b: Roster) => a.me === b.me && a.boss === b.boss && a.under === b.under && a.rain === b.rain && a.timer === b.timer && sameList(a.monsters, b.monsters) && sameList(a.others, b.others);
+const sameRoster = (a: Roster, b: Roster) => a.me === b.me && a.boss === b.boss && a.under === b.under && a.rain === b.rain && a.line === b.line && a.timer === b.timer && sameList(a.monsters, b.monsters) && sameList(a.others, b.others);
 
 const monsterInView = (cam: PlainsCamera, m: SeenMonster) => inView(cam, m, isBossKind(m.kind) ? (stompOf(m.kind)?.radius ?? STOMP_RADIUS) + 1 : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : flightOf(m.kind) ? MONSTER_TALL + flyHigh(m.kind) : MONSTER_TALL);
 
@@ -1796,6 +1806,7 @@ const rosterOf = (cam: PlainsCamera | null, view: FieldView | null, map: PlainsM
     me: view.me.id,
     under: view.effects.some((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e)) || (e.kind === "trail" && now - e.at <= TRAIL_MS) || (e.kind === "zone" && isGroundZone(e.skill) && now - e.at <= zoneLasts(e.skill, e.lasts)) || (e.kind === "shot" && e.shot === "arrow" && now - e.at <= SHOT_MS)),
     rain: (rainAimOf(view) !== null || view.me.charged === "galearrow") && view.me.charging !== null && view.me.charging !== undefined,
+    line: view.skills.line !== null,
     timer: view.me.portalSince !== null && portalAt(map, view.me) !== null,
   };
 };
@@ -1818,6 +1829,7 @@ const Cast = ({ frames, size, bottomClear, flat, look, map, calm, dark }: { fram
       ))}
       {roster.rain ? <LiveRain frames={frames} flat={flat} /> : null}
       {roster.rain ? <LiveGaleAim frames={frames} flat={flat} map={map} /> : null}
+      {roster.line ? <LiveLineAim frames={frames} flat={flat} /> : null}
       {roster.me ? <FieldFighter key={roster.me} frames={frames} flat={flat} id={roster.me} look={look} /> : null}
       <View pointerEvents="none" style={[styles.origin, { zIndex: TOP_DEPTH }]}>
         {hasMeadow(map) && !dark ? <FieldButterflies frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} /> : null}
@@ -1945,7 +1957,19 @@ const LiveGaleAim = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: P
   const heading = view.skills.aim?.heading ?? view.me.heading;
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
-      <GaleAim cam={flat} at={view.me} heading={heading} length={galeLength(view.me, heading, map)} now={view.now} />
+      <LaneAim cam={flat} at={view.me} heading={heading} length={galeLength(view.me, heading, map)} now={view.now} />
+    </View>
+  );
+};
+
+/** A held Arcane Orb's lane, as wide as its orb: where it rolls if you let go now (`lineAim`). */
+const LiveLineAim = ({ frames, flat }: { frames: Frames<FieldView>; flat: PlainsCamera }) => {
+  const view = useFrame(frames, (frame) => frame);
+  const line = view?.skills.line;
+  if (!view || !line || view.me.dead) return null;
+  return (
+    <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
+      <LaneAim cam={flat} at={view.me} heading={line.heading} length={line.length} now={view.now} width={line.width} tint={ORB_LANE} testID="plains-orb-aim" />
     </View>
   );
 };
