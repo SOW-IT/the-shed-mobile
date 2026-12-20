@@ -461,3 +461,16 @@ test("a released Pierce keeps you bump-proof through its lunge and the leeway, t
   expect(safeAfterRelease("twinstab", 350, at, 0)).toBe(0);
   expect(safeAfterRelease("cleave", 1200, at, 0)).toBe(0);
 });
+
+describe("a Leap's flight on the phone", () => {
+  test("a correction in the air leaves it over a trunk, as the room's flight is, and the trunk stops it once it lands (CodeRabbit on #1032)", () => {
+    const tree = treesOf("plains1")[0];
+    const flying = { ...startOwn(fighter({ x: tree.x, z: tree.z - 0.05 }), 1000), push: { x: 0, z: 1, speed: 5, left: 0.5, wait: 0, over: true as const }, fix: { x: 0.02, z: 0 } };
+    const mid = moveOwn(flying, { map: "plains1", stick: null, walkTo: null, swinging: false }, 1016);
+    expect(mid.push).not.toBeNull();
+    expect(Math.hypot(mid.x - tree.x, mid.z - tree.z)).toBeLessThan(TREE_TRUNK);
+    const landed = moveOwn({ ...flying, push: { ...flying.push, left: 0.01 } }, { map: "plains1", stick: null, walkTo: null, swinging: false }, 1016);
+    expect(landed.push).toBeNull();
+    expect(Math.hypot(landed.x - tree.x, landed.z - tree.z)).toBeGreaterThanOrEqual(TREE_TRUNK - 1e-9);
+  });
+});

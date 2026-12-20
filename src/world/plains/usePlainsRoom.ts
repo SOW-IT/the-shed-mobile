@@ -148,7 +148,7 @@ export type SkillsView = { learned: Learned; jobLearned: LearnedJobSkills; ready
 /** `lit`: on a dark map, the crystals lit now and until when, on the room's clock (`now`). */
 /** `trains`: on The Metro, the trains warned of or passing, by track, and when each comes out of its tunnel, on the room's clock. */
 /** `levers`: on The Metro 4, the levers whose points are set, and until when on the room's clock. */
-export type FieldView = { now: number; shownAt: number; stalled: boolean; dim: number; me: SeenFighter; others: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number; potions: Potions; drinkReady: boolean; skills: SkillsView; lit?: Readonly<Record<string, number>>; trains?: Readonly<Record<string, number>>; levers?: Readonly<Record<string, number>> };
+export type FieldView = { now: number; shownAt: number; stalled: boolean; dim: number; me: SeenFighter; others: SeenFighter[]; fightersNow: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number; potions: Potions; drinkReady: boolean; skills: SkillsView; lit?: Readonly<Record<string, number>>; trains?: Readonly<Record<string, number>>; levers?: Readonly<Record<string, number>> };
 
 export type PartyAskShown = { from: string; name: string; kind: PartyAskKind; until: number };
 export type PartyNote = { text: string; at: number; with?: string };
@@ -820,6 +820,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         dim,
         me,
         others: sampleAt(snapshots, (s) => s.fighters, shownAt).flatMap((f) => (f.id === you ? [] : [drawnLater(f, drawnBehind(behind))])),
+        // Every fighter as a release now sees them (`serverNow`, not the drawn `shownAt`): what a held Leap picks its friend
+        // from, so its marker and its release agree (CodeRabbit on #1032).
+        fightersNow: seenFighters,
         // Hits let go this frame show their numbers in it, so their bars drop (and their kills go) in it too, not a frame later.
         monsters: due.length > 0 ? afterRelease(shownMonsters, leftNow, gone) : shownMonsters,
         effects,

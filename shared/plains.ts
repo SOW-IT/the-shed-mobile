@@ -2952,6 +2952,8 @@ export const inBounds = (at: Spot, map: PlainsMap): Spot => outOfTrees(outOfBloc
 export const moveTo = (from: Spot, to: Spot, map: PlainsMap): Spot => inBounds(glide(PLAINS[map].layout, from, to), map);
 /** `moveTo` in the air: the blocks stop it, the trees don't. */
 const overTrees = (from: Spot, to: Spot, map: PlainsMap): Spot => outOfBlocks(PLAINS[map].layout, inMap(glide(PLAINS[map].layout, from, to), map));
+/** A move while a push is under way: `overTrees` while a Leap is still in the air, else `moveTo`. The room's slide and the phone's correction both go through here. */
+export const pushedMoveTo = (from: Spot, to: Spot, map: PlainsMap, push: Push | null): Spot => (push?.over === true ? overTrees(from, to, map) : moveTo(from, to, map));
 
 const random = (field: Field) => {
   field.seed = (field.seed + 0x6d2b79f5) | 0;
@@ -3812,8 +3814,8 @@ export const slideStep = (at: Spot, push: Push, dt: number, map: PlainsMap): { a
   const left = push.left - step;
   const to = { x: at.x + push.x * step, z: at.z + push.z * step };
   // A Leap clears the trunks on its way and lands out of them, so it comes down where its ring is (Fable on #1032).
-  const next = push.over === true && left > 1e-9 ? overTrees(at, to, map) : moveTo(at, to, map);
-  return { at: next, push: left <= 1e-9 ? null : { ...push, left, wait: push.wait - waited } };
+  const after = left <= 1e-9 ? null : { ...push, left, wait: push.wait - waited };
+  return { at: pushedMoveTo(at, to, map, after), push: after };
 };
 
 const slide = (thing: { x: number; z: number; push: Push | null }, dt: number, map: PlainsMap) => {
