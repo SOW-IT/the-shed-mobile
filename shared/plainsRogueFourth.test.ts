@@ -197,8 +197,14 @@ describe("the shadows", () => {
       const share = cloneShare(cloneOf(1, id), (own?.at ?? 0) - (out?.at ?? 0));
       const damage = own?.damage ?? 0;
       if (id === "shadowdance") expect([copy.crit, copy.damage]).toEqual([true, Math.round(damage * share)]);
-      // Twin Fang's is the stab it would have been: the multiplier and the priming's bonus on it both off (CodeRabbit on #1028).
-      else expect([copy.crit, copy.damage]).toEqual([undefined, Math.round((damage / (critMultiplierOf("rogue") + bonus)) * share)]);
+      // Twin Fang's is the stab it would have been: the multiplier and the priming's bonus on it both off, from the
+      // stab's unrounded base, which the stab's damage pins to within half a point (CodeRabbit on #1028).
+      else {
+        const multiplier = critMultiplierOf("rogue") + bonus;
+        expect(copy.crit).toBeUndefined();
+        expect(copy.damage).toBeGreaterThanOrEqual(Math.round(((damage - 0.5) / multiplier) * share));
+        expect(copy.damage).toBeLessThanOrEqual(Math.round(((damage + 0.5) / multiplier) * share));
+      }
     }
   });
 
@@ -266,6 +272,30 @@ describe("the shadows", () => {
     expect(ring.fighters.me.lastHit?.id).toBe(101);
   });
 
+  test("with no lock, Dagger Volley's fan keeps the target on the monster stabbed last: copied there alone", () => {
+    const learned: LearnedJobSkills = [...withShadow("twinfang"), { id: "daggervolley", level: 1 }];
+    const field = rogue(learned);
+    // Both in reach; the one stabbed last is the second in the room's list, so the fan hits the other first.
+    monsters(field, [{ x: 0.7, z: 1.1 }, { x: 0, z: 1.1 }]);
+    askCast(field, "me", "twinfang", "cast", null);
+    run(field, 400);
+    field.fighters.me.input.attack = true;
+    let stabbed: FieldEvent[] = [];
+    for (let n = 0; n < 80 && !hitsOf(stabbed).some((e) => e.by === "me" && e.skill === undefined && e.monster === 101); n++) {
+      field.fighters.me.lockedOn = 101;
+      stabbed = run(field, 50);
+    }
+    field.fighters.me.input.attack = false;
+    field.fighters.me.lockedOn = null;
+    expect(field.fighters.me.lastHit?.id).toBe(101);
+    field.fighters.me.heading = 0;
+    askCast(field, "me", "daggervolley", "cast", null);
+    const fan = run(field, 800);
+    expect(new Set(hitsOf(fan).filter((e) => e.skill === "daggervolley").map((e) => e.monster))).toEqual(new Set([100, 101]));
+    expect(hitsOf(fan).filter((e) => e.skill === "twinfang").map((e) => e.monster)).toEqual([101]);
+    expect(field.fighters.me.lastHit?.id).toBe(101);
+  });
+
   test("a copy that finishes what Assassinate struck makes it ready again, as the stab would have", () => {
     const learned: LearnedJobSkills = [...withShadow("twinfang"), { id: "backstab", level: JOB_SKILL_MAX }, { id: "assassinate", level: 1 }];
     // The same fight again and again, the monster's HP moved by what the stab left last time, until it leaves 1
@@ -291,7 +321,8 @@ describe("the shadows", () => {
     expect(stab?.left).toBe(1);
     const kill = hitsOf(events).find((e) => e.skill === "twinfang");
     expect(kill?.left).toBe(0);
-    expect(kill?.again).toBe(true);
+    // The phone resets the skill the marked hit names: Assassinate's own, not the copy's (CodeRabbit on #1028).
+    expect([stab?.again, kill?.again]).toEqual([true, undefined]);
     expect(field.fighters.me.readyAt.assassinate).toBe(0);
   });
 

@@ -315,7 +315,7 @@ export const JOB_SKILL_TABLE = {
   shadowclone: { job: "rogue", name: "Shadow Clone", blurb: "Call a shadow of yourself. For 6 seconds it copies every hit you land, on the same monster, harder as it goes.", set: 12, opensAt: 20, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.14, 0.01], cloneFrom: 0.1, cloneMs: 6000, clones: 1, cloneOn: "every", knockback: 0, stunMs: 0 },
   twinfang: { job: "rogue", name: "Twin Fang", blurb: "A stronger shadow that stays longer and copies only your hits on your target, at a bigger share.", from: "shadowclone", set: 12, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.2975, 0.0025], cloneFrom: 0.14, cloneMs: 7000, clones: 1, cloneOn: "target", knockback: 0, stunMs: 0 },
   splitshade: { job: "rogue", name: "Split Shade", blurb: "Two shadows that each copy every hit you land, your hits on a whole pack too, at a smaller share.", from: "shadowclone", set: 12, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.1025, 0.0025], cloneFrom: 0.04, cloneMs: 7000, clones: 2, cloneOn: "every", knockback: 0, stunMs: 0 },
-  shadowdance: { job: "rogue", name: "Shadow Dance", blurb: "Twin Fang's shadow, staying longer at a bigger share, and it copies your critical hits as critical hits.", from: "twinfang", set: 12, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.2825, 0.0025], cloneFrom: 0.135, cloneMs: 8000, clones: 1, cloneOn: "target", cloneCrits: true, knockback: 0, stunMs: 0 },
+  shadowdance: { job: "rogue", name: "Shadow Dance", blurb: "Twin Fang's shadow, staying longer at a bigger share, and it copies your critical hits as critical hits.", from: "twinfang", set: 12, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.3375, 0.0025], cloneFrom: 0.16, cloneMs: 8000, clones: 1, cloneOn: "target", cloneCrits: true, knockback: 0, stunMs: 0 },
   shadowarmy: { job: "rogue", name: "Shadow Army", blurb: "Three shadows that each copy every hit you land, your hits on a whole pack too, staying longer.", from: "splitshade", set: 12, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.0775, 0.0025], cloneFrom: 0.03, cloneMs: 8000, clones: 3, cloneOn: "every", knockback: 0, stunMs: 0 },
   // The Warrior's upgrades, the fifth round. Crushing Blow's and Whirlwind's cooldowns fall 0.1 s a rank from 10.4 s (8000 shows 10.4 s, 7307.7 9.5 s). The rest keep their skill's rank-10 cooldown: 6300 shows 8.19 s, 15500 20.15 s.
   crushingblow: { job: "warrior", name: "Crushing Blow", blurb: "Hold to gather your strength, let go to bring your sword down on one monster in front of you: the longer the hold, the harder the blow.", from: "cleave", set: 5, charge: true, cooldownMs: [8000, -76.92], lastsMs: 550, hitsAtMs: [250], damage: [4.4, 0.211111], reach: [2.8, 0], fullMs: 1200, minHoldMs: 300, weakest: 0.6, knockback: 1 },
@@ -821,7 +821,7 @@ export const skillLineDps = (job: Job, id: JobSkillId, rank: number, read: RankR
     // start's and its end's. A critical hit is copied as the hit it would have been, but by Shadow Dance. Their copies
     // aren't copied again, and other players' hits aren't counted.
     const clone = cloneOf(rank, id);
-    const landed = landedInWindow(job, clone.ms, everyMs) / (clone.crits ? 1 : crits);
+    const landed = landedInWindow(job, clone.ms, everyMs, !clone.crits);
     return { dps: clone.clones * ((clone.from + clone.to) / 2) * landed, busy: row.lastsMs / everyMs };
   }
   if (!row.damage && !row.burn) return { dps: 0, busy: 0 };
@@ -857,8 +857,14 @@ export const topThreeDps = (job: Job): number => {
   return basic + lines.reduce((sum, line) => sum + line.adds, 0);
 };
 
-/** `topThreeDps` in its parts: the basic attacks' damage a second, and each first skill's best line, what it adds and its cooldown. */
-const topThreeLines = (job: Job): { basic: number; lines: { id: JobSkillId; adds: number; cooldownMs: number }[] } => {
+/**
+ * `topThreeDps` in its parts: the basic attacks' damage a second, and each first skill's best line, what it adds, its
+ * cooldown, how much its crits average (its own chance where it has one: Assassinate's), and what of it is Barbed
+ * Volley's barb torn out, which no shadow copies.
+ */
+const topThreeLines = (job: Job): { basic: number; crits: number; lines: { id: JobSkillId; adds: number; cooldownMs: number; crits: number; torn: number }[] } => {
+  const spec = JOBS[job];
+  const critsOf = (chance: number) => 1 + chance * (spec.critMultiplier - 1);
   const basic = basicDpsOf(job);
   const lines = skillsOfJob(job)
     .filter((id) => opensAtOf(id) === 0)
@@ -866,23 +872,29 @@ const topThreeLines = (job: Job): { basic: number; lines: { id: JobSkillId; adds
       const ids = [skill, ...upgradesOf(skill).flatMap((up) => [up, ...upgradesOf(up)])];
       const added = ids.map((id) => {
         const line = skillLineDps(job, id, JOB_SKILL_MAX);
-        return { id, adds: line.dps - basic * line.busy, cooldownMs: jobCooldownOf(id, JOB_SKILL_MAX) };
+        const row = jobSkillRow(id);
+        const cooldownMs = jobCooldownOf(id, JOB_SKILL_MAX);
+        const crits = critsOf(row.critChance ? atRank(row.critChance, JOB_SKILL_MAX) : spec.critChance);
+        const torn = row.barb ? (strongerAtRank(id, row.barb, JOB_SKILL_MAX) * crits * 1000) / (cooldownMs + (row.charge ? (row.fullMs ?? 0) : 0)) : 0;
+        return { id, adds: line.dps - basic * line.busy, cooldownMs, crits, torn };
       });
       return added.reduce((best, line) => (line.adds > best.adds ? line : best));
     });
-  return { basic, lines };
+  return { basic, crits: critsOf(spec.critChance), lines };
 };
 
 /**
  * Of the class's damage on one monster (`topThreeDps`, in its parts), what lands in a window of `windowMs` once every
  * `everyMs`, in weapon hits a second over the whole of `everyMs`: the basic attacks evenly, each skill line as many casts
  * as fit when the first is pressed as the window opens (Fable on #1028: Flurry and Assassinate fit two of their three
- * casts in Shadow Dance's 8 s), never more than it lands in all.
+ * casts in Shadow Dance's 8 s), never more than it lands in all. Not a torn barb, which no shadow copies (CodeRabbit on
+ * #1028); with `plain`, as the hits would have been without their crits.
  */
-const landedInWindow = (job: Job, windowMs: number, everyMs: number): number => {
-  const { basic, lines } = topThreeLines(job);
-  const skills = lines.reduce((sum, line) => sum + line.adds * Math.min(everyMs, Math.ceil(windowMs / line.cooldownMs) * line.cooldownMs), 0);
-  return (basic * windowMs + skills) / everyMs;
+const landedInWindow = (job: Job, windowMs: number, everyMs: number, plain: boolean): number => {
+  const { basic, crits, lines } = topThreeLines(job);
+  // With `plain`, each without its crits, each by its own (CodeRabbit on #1028: Assassinate's are far above the class's).
+  const skills = lines.reduce((sum, line) => sum + ((line.adds - line.torn) / (plain ? line.crits : 1)) * Math.min(everyMs, Math.ceil(windowMs / line.cooldownMs) * line.cooldownMs), 0);
+  return ((basic / (plain ? crits : 1)) * windowMs + skills) / everyMs;
 };
 
 /**

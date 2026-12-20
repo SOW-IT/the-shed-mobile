@@ -527,10 +527,10 @@ export const monsterExp = (level: number) =>
  * Archer's (about 11.5% for the Archer at Lv. 75): 1.19 from Lv. 52. PR 5 adds the Rogue's (about 15% for the Rogue at
  * Lv. 75): 1.23 from Lv. 52. PR 6 adds the Warrior's (about 14% for the Warrior at Lv. 75): 1.26 from Lv. 51. PR 7
  * adds the Mage's fourth skill, Arcane Orb, from Lv. 20 (about 10.5% for the Mage at Lv. 75): 1.3 from Lv. 66.
- * PR 8 adds the Archer's, Hawk Companion, from Lv. 20. PR 9 adds the Rogue's, Shadow Clone (about 12% for the Rogue
+ * PR 8 adds the Archer's, Hawk Companion, from Lv. 20. PR 9 adds the Rogue's, Shadow Clone (about 14% for the Rogue
  * at Lv. 75), and counts what a hawk's mark and a Rogue's shadows ride on as the class's best three-skill damage, layer 3s
  * in (`topThreeDps`), where PR 8 counted the three skills alone: the Archer's gain is about 15% so, 3.37 against the
- * plan's 3.36. 1.38 from Lv. 63.
+ * plan's 3.36. 1.39 from Lv. 66.
  * It never goes over the plan's curve for all ten PRs ("no PR leaves monsters ahead of the skills"): from Lv. 12 to 17
  * the top rank's 10% would, so there it is that curve, rounded down (1.05 at Lv. 16, the lobster's 1,141).
  * Nor does it ever fall from one level to the next: where the model dips (Lv. 21 to 23) it holds the level below's.
@@ -539,9 +539,9 @@ export const monsterExp = (level: number) =>
 const TREE_POWER_FROM = 10;
 const TREE_POWER: readonly number[] = [
   1, 1, 1.01, 1.02, 1.03, 1.04, 1.05, 1.07, 1.1, 1.11, 1.14, 1.14, 1.14, 1.14, 1.14,
-  1.14, 1.14, 1.14, 1.16, 1.17, 1.19, 1.2, 1.21, 1.22, 1.23, 1.24, 1.25, 1.25, 1.26, 1.27,
-  1.28, 1.28, 1.29, 1.3, 1.31, 1.31, 1.32, 1.32, 1.33, 1.33, 1.33, 1.33, 1.34, 1.34, 1.34,
-  1.34, 1.35, 1.35, 1.36, 1.36, 1.36, 1.37, 1.37, 1.38,
+  1.14, 1.14, 1.14, 1.16, 1.17, 1.18, 1.2, 1.21, 1.22, 1.23, 1.24, 1.24, 1.25, 1.26, 1.27,
+  1.28, 1.29, 1.3, 1.3, 1.31, 1.32, 1.32, 1.33, 1.33, 1.33, 1.34, 1.34, 1.34, 1.34, 1.35,
+  1.35, 1.35, 1.36, 1.36, 1.37, 1.37, 1.37, 1.38, 1.38, 1.38, 1.38, 1.39,
 ];
 export const treePower = (level: number) => (level < TREE_POWER_FROM ? 1 : TREE_POWER[Math.min(TREE_POWER.length - 1, Math.floor(level) - TREE_POWER_FROM)]);
 /**
@@ -2987,7 +2987,7 @@ const weaponHit = (fighter: Pick<Fighter, "id" | "level"> & Armed & { ultimate?:
   // Rallying Cry: every hit of someone it covers does its share more while it lasts.
   const base = Math.max(1, Math.round(weaponRoll(fighter, monster, prefix, share) * (now === undefined ? 1 : rallied(fighter.rally, now))));
   const crit = isCrit(fighter, monster, prefix, now, critChance);
-  return { damage: crit ? Math.max(1, Math.round(base * critMultiplierOf(fighter.job))) : base, crit };
+  return { damage: crit ? Math.max(1, Math.round(base * critMultiplierOf(fighter.job))) : base, crit, base };
 };
 
 export const swordRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pick<Monster, "id" | "kind" | "hp">) => weaponHit(fighter, monster, "sword", basicShareOf(fighter.job)).damage;
@@ -3996,7 +3996,10 @@ const rallyPack = (field: Field, leader: Monster, fighter: string) => {
  * Rogue's rings round them, Fan of Knives and a spin's ticks (Fable on #1028: each tick moved Twin Fang's target).
  */
 const VOLLEY_HITS: ReadonlySet<CastSkill> = new Set<CastSkill>(["arrowrain", "arrowstorm", "stormwall", "fallingstar", "starfall", "galearrow", "fanofknives", "bladestorm", "cyclone"]);
-/** The Rogue's hits that land on several monsters at once: with the rings above, Dagger Volley's and Barbed Volley's fans. */
+/**
+ * The Rogue's hits that land on several monsters at once: with the rings above, Dagger Volley's and Barbed Volley's fans.
+ * Like a volley, a fan moves the Rogue's target (`hitLast`) only when there is none (CodeRabbit on #1028).
+ */
 const SPREAD_HITS: ReadonlySet<CastSkill> = new Set<CastSkill>(["daggervolley", "barbedvolley"]);
 
 /**
@@ -4007,7 +4010,7 @@ const SPREAD_HITS: ReadonlySet<CastSkill> = new Set<CastSkill>(["daggervolley", 
  */
 const hitLast = (field: Field, f: Fighter, target: Monster, skill: CastSkill | undefined) => {
   const was = f.lastHit ?? null;
-  const volley = skill !== undefined && VOLLEY_HITS.has(skill);
+  const volley = skill !== undefined && (VOLLEY_HITS.has(skill) || SPREAD_HITS.has(skill));
   const open = was === null || !field.monsters.some((m) => m.id === was.id && m.hp > 0);
   const firstThisTick = was === null || was.at < field.now || was.id === target.id;
   if (volley ? open : firstThisTick || open) f.lastHit = { id: target.id, at: field.now };
@@ -4071,7 +4074,7 @@ const hawkFly = (field: Field, f: Fighter, events: FieldEvent[]) => {
   if (field.now >= flying.until) hawkGone(field, f);
 };
 
-const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind, burn = false, torn = false, critBonus = 0) => {
+const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind, burn = false, torn = false, plainStruck?: number) => {
   const spec = MONSTERS[target.kind];
   const shell = shellTakes(target, from ?? f);
   // Nailed by this Archer: their own hits on it do more while it lasts, whatever the hit.
@@ -4142,8 +4145,9 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
       // the monster they hit last (Fable on #1028: locked on a boss out of reach, stabs on the add were copied by none).
       const area = skill !== undefined && (VOLLEY_HITS.has(skill) || SPREAD_HITS.has(skill));
       const onTarget = !area || target.id === (f.lockedOn ?? f.lastHit?.id);
-      // What the hit would have been without its crit (and a primed stab's bonus on it), for the shadows that copy it so.
-      const plain = crit ? struck / (critMultiplierOf(f.job) + critBonus) : struck;
+      // What the hit would have been without its crit, for the shadows that copy it so: the stab's own unrounded base
+      // where its caller has it (a basic stab, primed or not), else the hit over the class's multiplier.
+      const plain = plainStruck ?? (crit ? struck / critMultiplierOf(f.job) : struck);
       (field.copies ??= []).push({ by: f.id, monster: target, struck, plain, crit, ...(skill === undefined ? {} : { skill }), onTarget });
     }
     return dealt;
@@ -4272,16 +4276,13 @@ const landBasic = (field: Field, f: Fighter, job: Job, aimer: Spot & { heading: 
   for (const hit of targets) {
     if (!field.monsters.includes(hit.real)) continue;
     const sure = f.sureSwing && f.sureSwing.monster === hit.real.id && field.now < f.sureSwing.until;
-    const primed = primedStab(f, hit.real, basic.share, field.now);
-    const { damage, crit } = primed ?? weaponHit(f, hit.real, "sword", basic.share, field.now, sure ? 1 : undefined);
-    // A primed stab's bonus on its critical multiplier, read before the stab spends the priming: a shadow's copy of it
-    // takes the bonus off with the multiplier (CodeRabbit on #1028).
-    const critBonus = primed && f.primed ? f.primed.bonus : 0;
+    // `base`: the stab before its crit (and a primed stab's bonus on it), unrounded, for a shadow's copy (CodeRabbit on #1028).
+    const { damage, crit, base } = primedStab(f, hit.real, basic.share, field.now) ?? weaponHit(f, hit.real, "sword", basic.share, field.now, sure ? 1 : undefined);
     if (sure) f.sureSwing = null;
     // The stab that lands spends the priming, primed or not by now; Twin Shadows' first of two leaves the second.
     if (f.primed) f.primed = f.primed.left !== undefined && f.primed.left > 1 && field.now < f.primed.until ? { ...f.primed, left: f.primed.left - 1 } : null;
     struck.push(hit.real);
-    dealt += strike(field, f, hit.real, damage, knockFor(aimer, hit, aimer.heading, knock, HIT_STOP_MS), events, undefined, crit, ranged ? aimer : undefined, field.now - rewind, false, false, critBonus);
+    dealt += strike(field, f, hit.real, damage, knockFor(aimer, hit, aimer.heading, knock, HIT_STOP_MS), events, undefined, crit, ranged ? aimer : undefined, field.now - rewind, false, false, base);
     if (sure) {
       const landed = events.findLast((event) => event.kind === "hit" && event.monster === hit.real.id);
       if (landed?.kind === "hit") landed.sure = true;
@@ -4335,7 +4336,7 @@ const primedStab = (f: Fighter, monster: Monster, share: number, now: number) =>
   if (!f.job || !f.primed || now >= f.primed.until) return null;
   // Rallying Cry lifts a primed stab as any other hit (Fable and CodeRabbit on #1023).
   const base = weaponRoll(f, monster, "sword", share) * rallied(f.rally, now);
-  return { damage: Math.max(1, Math.round(base * (critMultiplierOf(f.job) + f.primed.bonus))), crit: true };
+  return { damage: Math.max(1, Math.round(base * (critMultiplierOf(f.job) + f.primed.bonus))), crit: true, base };
 };
 
 /**
@@ -5245,10 +5246,13 @@ const shadowCopies = (field: Field, events: FieldEvent[]) => {
   }
 };
 
-/** Assassinate killed its target: it is ready again at once, and the hit tells the Rogue's phone so (`again`). */
+/**
+ * Assassinate killed its target: it is ready again at once, and its hit tells the Rogue's phone so (`again`). Its own
+ * hit, not a shadow's copy that finished the kill: the phone resets the skill the hit names (CodeRabbit on #1028).
+ */
 const readyAgain = (f: Fighter, skill: JobSkillId, target: Monster, events: FieldEvent[]) => {
   f.readyAt[skill] = 0;
-  const landed = events.findLast((event) => event.kind === "hit" && event.monster === target.id && event.by === f.id);
+  const landed = events.findLast((event) => event.kind === "hit" && event.monster === target.id && event.by === f.id && event.skill === skill);
   if (landed?.kind === "hit") landed.again = true;
 };
 

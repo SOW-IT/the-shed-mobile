@@ -116,13 +116,13 @@ describe("the tree's power", () => {
     expect(treePower(75)).toBeGreaterThanOrEqual(1.34);
   });
 
-  test("the Rogue's fourth skill (PR 9) adds about 12% for the Rogue at Lv. 75, from Lv. 20: the plan's 3.52; 1.38 at the top", () => {
+  test("the Rogue's fourth skill (PR 9) adds about 14% for the Rogue at Lv. 75, from Lv. 20: the plan's 3.52; 1.39 at the top", () => {
     const points = jobPoints(75);
     const withShadows = bestDps("rogue", points, JOB_SKILL_MAX, undefined, true, 75);
-    expect(Math.round((withShadows / bestDps("rogue", points, JOB_SKILL_MAX)) * 1000) / 1000).toBe(1.122);
-    expect(Math.round(withShadows * 100) / 100).toBe(3.56);
+    expect(Math.round((withShadows / bestDps("rogue", points, JOB_SKILL_MAX)) * 1000) / 1000).toBe(1.138);
+    expect(Math.round(withShadows * 100) / 100).toBe(3.61);
     expect(bestDps("rogue", jobPoints(19), JOB_SKILL_MAX, undefined, true, 19)).toBe(bestDps("rogue", jobPoints(19), JOB_SKILL_MAX));
-    expect(treePower(75)).toBe(1.38);
+    expect(treePower(75)).toBe(1.39);
   });
 
   test("monster HP never falls from one level to the next", () => {
