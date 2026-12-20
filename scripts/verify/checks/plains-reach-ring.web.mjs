@@ -70,6 +70,16 @@ const settled = async (page) => {
   });
 };
 
+/** Until the Settings panel has popped in: the switch has stopped moving and nothing over it is still fading. */
+const panelStill = async (page) => {
+  await page.getByTestId("plains-setting-reach").click({ trial: true });
+  await page.waitForFunction(() => {
+    let seen = 1;
+    for (let node = document.querySelector('[data-testid="plains-setting-reach"]'); node; node = node.parentElement) seen *= Number(getComputedStyle(node).opacity);
+    return seen > 0.99;
+  });
+};
+
 /** The ring as drawn, in units of this page's zoom: half its width, its squash, and how far its middle is from your feet. */
 const ringOf = async (page) => {
   const stage = await page.getByTestId("plains").boundingBox();
@@ -102,10 +112,12 @@ try {
       await page.getByTestId("plains-settings").click();
       const toggle = page.getByTestId("plains-setting-reach");
       await toggle.waitFor();
+      await panelStill(page);
       await expect(page, "Settings has Attack range, on", toggle.getAttribute("aria-checked").then((on) => on === "true"));
       await page.screenshot({ path: `${OUT}/plains-reach-ring-setting-on.png` });
       await toggle.click();
       await expect(page, "tapping Attack range turns it off", page.waitForFunction(() => document.querySelector('[data-testid="plains-setting-reach"]')?.getAttribute("aria-checked") === "false").then(() => true, () => false));
+      await panelStill(page);
       await page.screenshot({ path: `${OUT}/plains-reach-ring-setting-off.png` });
       await page.getByTestId("plains-settings-close").click();
       await page.getByTestId("plains-settings-card").waitFor({ state: "detached" });
