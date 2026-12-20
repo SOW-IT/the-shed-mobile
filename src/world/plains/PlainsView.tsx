@@ -26,7 +26,7 @@ import { bossNear, bossSightOf, type BossSight } from "../worldMusic";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, isGroundZone, zoneLasts } from "./fieldEffects";
 import { BANNER_MS, usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
 import { keysAimNow } from "./groundAim";
-import { aimsLine } from "./lineAim";
+import { aimsLine, lineHeld } from "./lineAim";
 import { Birds, birdsFlying, Butterflies, Ground, Plants, Snowfall } from "./Scenery";
 import { WorldMapCard, type Teleport } from "./WorldMapCard";
 import { QuestCard, QuestsTab } from "./QuestCard";
@@ -441,6 +441,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       const key = keyOf(event);
       // Typing in chat isn't playing: the letters and spaces go to the text box, and the fighter stops (Greptile on #764).
       if (typingIn(event.target) || editingRef.current || keyCapturing()) {
+        dropLines();
         if (held.size > 0) {
           held.clear();
           apply();
@@ -490,6 +491,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     };
     const up = (event: KeyboardEvent) => {
       const key = keyOf(event);
+      // macOS sends no keyup for a key let go while Cmd is down: an orb key still held then would keep its lane for good.
+      if (event.key === "Meta") dropLines();
       const slotId = heldSkills.get(key);
       if (slotId !== undefined) {
         event.preventDefault();
@@ -508,6 +511,16 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       else held.delete(key);
       apply();
     };
+    // An orb key's hold ends without a cast: its lane goes (Fable on #1033: under the HUD editor, in chat, a lost keyup).
+    const dropLines = () => {
+      for (const [key, slotId] of heldSkills) {
+        if (!aimsLine(skillIn(slotId))) continue;
+        heldSkills.delete(key);
+        pressedAt.delete(key);
+        setSkillHeld((was) => (was === slotId ? null : was));
+        holdLine(null);
+      }
+    };
     const clear = () => {
       held.clear();
       apply();
@@ -523,6 +536,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     // What happens between key presses moves the keys between you and the ring: a charge from a skill button, a charge
     // the room ends while its key is still down, a lock gained or lost mid-hold, a pressed key whose charge never came.
     const unhear = frames.subscribe(() => {
+      if (editingRef.current) dropLines();
       const aiming = keysAim();
       if (aiming === wasAiming) return;
       // With no key down there's nothing to move, and a touch stick on the web mustn't be let go of.
@@ -748,7 +762,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           setSkillHeld((was) => (was === spot.key ? null : was));
           markOff(spot.key, false);
           const skill = skillHere();
-          if (skill && aimsLine(skill)) holdLine(null);
+          if (skill && aimsLine(skill)) holdLine(lineHeld(skill, "up", off));
           if (skill) ask(skill, touchAsk(skill, "up", off));
         };
         return Gesture.Manual()
@@ -759,7 +773,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
             markOff(spot.key, false);
             const skill = skillHere();
             // Arcane Orb still casts as the finger lifts (`touchAsk`); while it's down, its lane is drawn.
-            if (skill && aimsLine(skill)) holdLine(skill);
+            if (skill && aimsLine(skill)) holdLine(lineHeld(skill, "down", false));
             if (skill) ask(skill, touchAsk(skill, "down", false));
           })
           .onTouchesMove((event) => {
@@ -767,6 +781,9 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
             if (!finger) return;
             const off = offButton(finger, SKILL_BOX_SIZE);
             markOff(spot.key, off);
+            // Slid off, the orb won't cast on lifting, so its lane goes; back on, it comes back.
+            const skill = skillHere();
+            if (skill && aimsLine(skill)) holdLine(lineHeld(skill, "move", off));
           })
           .onTouchesUp((event, manager) => {
             if (event.numberOfTouches > 0) return;

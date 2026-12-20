@@ -15,6 +15,19 @@ export type LineAim = { skill: CastSkill; heading: number; length: number; width
 export const aimsLine = (skill: CastSkill | null | undefined): boolean => skill !== null && skill !== undefined && isOrbSkill(skill);
 
 /**
+ * The lane a skill ring or key draws as its finger goes down, moves or lifts: an orb's, and only while letting go would
+ * cast it. A finger slid off its button casts nothing on lifting (`touchAsk`), so it draws nothing (Fable on #1033).
+ */
+export const lineHeld = (skill: CastSkill | null | undefined, finger: "down" | "move" | "up", off: boolean): CastSkill | null => (skill && aimsLine(skill) && finger !== "up" && !off ? skill : null);
+
+/**
+ * Whether the held lane is drawn this frame: only while letting go would cast the orb, so never at rank 0, when you're
+ * down, mid-charge, while it cools down, or while the room is quiet and every press is dropped (Fable on #1033).
+ */
+export const lineShown = (held: CastSkill | null, level: number, now: { dead: boolean; charging: boolean; stalled: boolean; readyAt: number | undefined; at: number }): CastSkill | null =>
+  held !== null && level >= 1 && !now.dead && !now.charging && !now.stalled && now.at >= (now.readyAt ?? 0) ? held : null;
+
+/**
  * Where the orb would roll if it were cast now: the same aim the cast sends (`skillAim`: the stick if pushed, else your
  * lock, else straight ahead), as long as the room rolls it (its length, cut short where the map ends) and as wide.
  */

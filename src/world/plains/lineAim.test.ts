@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, askCast, newField, newFighter, skillAim, STEP_MS, type FieldEvent } from "../../../shared/plains";
 import { isChargeSkill, orbOf, type LearnedJobSkills } from "../../../shared/plainsJobs";
-import { aimsLine, lineAim } from "./lineAim";
+import { aimsLine, lineAim, lineHeld, lineShown } from "./lineAim";
 import { touchAsk } from "./skillQueue";
 
 // Arcane Orb held to aim (Daniel, 20 Dec 2026): a held press shows the lane its orb rolls along, the stick turns it,
@@ -74,5 +74,32 @@ describe("the lane", () => {
       expect(cast?.to?.x, JSON.stringify(stick)).toBeCloseTo(Math.sin(line?.heading ?? 0) * (line?.length ?? 0));
       expect(cast?.to?.z, JSON.stringify(stick)).toBeCloseTo(Math.cos(line?.heading ?? 0) * (line?.length ?? 0));
     }
+  });
+});
+
+describe("when the lane is drawn (Fable on #1033)", () => {
+  test("a finger down on the orb's ring draws it, slid off it goes and back on it returns, and lifting ends it", () => {
+    expect(lineHeld("arcaneorb", "down", false)).toBe("arcaneorb");
+    expect(lineHeld("arcaneorb", "move", false)).toBe("arcaneorb");
+    // Off the button a lift casts nothing (touchAsk), so nothing is promised.
+    expect(lineHeld("arcaneorb", "move", true)).toBeNull();
+    expect(touchAsk("arcaneorb", "up", true)).toBeNull();
+    expect(lineHeld("chainreaction", "move", false)).toBe("chainreaction");
+    // Lifting on the button casts (touchAsk "press") and the lane goes with it.
+    expect(lineHeld("arcaneorb", "up", false)).toBeNull();
+    expect(touchAsk("arcaneorb", "up", false)).toBe("press");
+    for (const skill of ["meteororb", "twinclaw", null, undefined] as const) expect(lineHeld(skill, "down", false), String(skill)).toBeNull();
+  });
+
+  test("only while letting go would cast: not at rank 0, down, mid-charge, cooling down, or while the room is quiet", () => {
+    const ready = { dead: false, charging: false, stalled: false, readyAt: 1000, at: 1000 };
+    expect(lineShown("arcaneorb", 1, ready)).toBe("arcaneorb");
+    expect(lineShown("arcaneorb", 1, { ...ready, readyAt: undefined })).toBe("arcaneorb");
+    expect(lineShown(null, 1, ready)).toBeNull();
+    expect(lineShown("arcaneorb", 0, ready)).toBeNull();
+    expect(lineShown("arcaneorb", 1, { ...ready, dead: true })).toBeNull();
+    expect(lineShown("arcaneorb", 1, { ...ready, charging: true })).toBeNull();
+    expect(lineShown("arcaneorb", 1, { ...ready, readyAt: 1001 })).toBeNull();
+    expect(lineShown("arcaneorb", 1, { ...ready, stalled: true })).toBeNull();
   });
 });

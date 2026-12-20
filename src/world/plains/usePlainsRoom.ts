@@ -70,7 +70,7 @@ import { basicKnockbackOf, castCooldownOf, castPace, heldPace, spinsWhileHeld, f
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { aimsCircle } from "../../../shared/plainsGroundAim";
-import { lineAim, type LineAim } from "./lineAim";
+import { lineAim, lineShown, type LineAim } from "./lineAim";
 import { aimingStick, easeAim, fineStick, groundAim, holdAim, lockHolds, nextAim, NO_AIM, NO_EASED_AIM, NO_KEY_AIM, restartKeyAim, steerKeyAim, walkKeyAim, type AimState, type EasedAim, type HeldAim, type KeyAim } from "./groundAim";
 import { MAX_COPY, roomPath, type ClientMessage, type Profile, type SeenFighter, type SeenMonster, type ServerMessage, type Stick, type UltimateShown } from "../../../shared/plainsRoom";
 import { PARTY_REFUSALS, type PartyAskKind } from "../../../shared/plainsParty";
@@ -678,7 +678,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       // A held Arcane Orb shows its lane while it could cast: the aim it would send now, whatever the hold's length.
       const lineHeld = lineRef.current;
       const lineLevel = lineHeld ? castLevelOf({ job: myJob, skills: learned, jobSkills: jobLearned }, lineHeld) : 0;
-      const line = lineHeld && lineLevel >= 1 && !seenMe.dead && localCharge === null && now >= (readyAt[lineHeld] ?? 0) ? lineAim(lineHeld, lineLevel, sentStick.current, me, lockTarget, map) : null;
+      const lineNow = lineShown(lineHeld, lineLevel, { dead: seenMe.dead, charging: localCharge !== null, stalled, readyAt: lineHeld ? readyAt[lineHeld] : undefined, at: now });
+      const line = lineNow ? lineAim(lineNow, lineLevel, sentStick.current, me, lockTarget, map) : null;
       const held = heldRef.current;
       const potions = sipping ? { ...held, [sipping.potion]: Math.max(0, (held[sipping.potion] ?? 0) - 1) } : held;
       const ws0 = socket.current;
