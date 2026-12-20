@@ -5,7 +5,8 @@
 //    tree's four columns fit without scrolling.
 //  - A Lv. 45 Mage on the Meteor Orb path: Meteor Shower hangs under Meteor Orb at rank 2, Chain Reaction off its path;
 //    in The Plains 1 holding the fourth key shows Meteor Shower's three marks, and letting go drops three meteors.
-//  - A Lv. 45 Mage on the Orb Explosion path: a press of the fourth key rolls Chain Reaction's orb.
+//  - A Lv. 45 Mage on the Orb Explosion path: holding the fourth key draws Chain Reaction's lane with no charge, the
+//    arrow keys turn it, and letting go rolls the orb along it; a quick press then rolls one at once, as before.
 // Nothing is learned and nothing is left behind, so one of each serves every run.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -42,15 +43,21 @@ const expect = async (page, what, ok) => {
 // Keeps what each frame drew: every zone, how many meteors were ever falling at once, and which test ids were ever in
 // the page (a held aim is gone again once the key is up).
 const traceFrames = () => {
-  window.seen = { me: null, zones: [], ids: {}, meteors: 0, charging: null, now: 0 };
+  window.seen = { me: null, zones: [], ids: {}, meteors: 0, charging: null, now: 0, line: null, lastLine: null, frames: 0, keyups: [] };
+  // The frames drawn by each key's coming up, counted in the page so no round trip to the check widens the gap.
+  window.addEventListener("keyup", () => window.seen.keyups.push(window.seen.frames), true);
   window.plainsTrace = (frame) => {
     const seen = window.seen;
+    seen.frames += 1;
     seen.me = { id: frame.me.id, x: frame.me.x, z: frame.me.z };
     seen.now = frame.now;
     seen.charging = frame.skills.charging;
+    // A held orb's lane this frame, and the last one drawn: what the orb was aimed at as the key came up.
+    seen.line = frame.skills.line;
+    if (frame.skills.line) seen.lastLine = frame.skills.line;
     for (const effect of frame.effects)
-      if (effect.kind === "zone" && !seen.zones.some((zone) => zone.id === effect.id)) seen.zones.push({ id: effect.id, skill: effect.skill, x: effect.x, z: effect.z, at: effect.at });
-    for (const id of ["plains-zone-meteorshower", "plains-zone-chainreaction", "plains-starfall-aim"]) if (document.querySelector(`[data-testid="${id}"]`)) seen.ids[id] = true;
+      if (effect.kind === "zone" && !seen.zones.some((zone) => zone.id === effect.id)) seen.zones.push({ id: effect.id, skill: effect.skill, x: effect.x, z: effect.z, heading: effect.heading, at: effect.at });
+    for (const id of ["plains-zone-meteorshower", "plains-zone-chainreaction", "plains-starfall-aim", "plains-orb-aim"]) if (document.querySelector(`[data-testid="${id}"]`)) seen.ids[id] = true;
     const shower = document.querySelector('[data-testid="plains-zone-meteorshower"]');
     if (shower) seen.meteors = Math.max(seen.meteors, shower.querySelectorAll('[data-testid="plains-zone-meteor"]').length);
   };
@@ -103,7 +110,10 @@ const ringKey = (page, name) =>
     const ring = [...document.querySelectorAll('[data-testid^="plains-skill-"]')].find((el) => el.getAttribute("aria-label") === label);
     return ring ? ring.getAttribute("data-testid").replace("plains-skill-", "") : null;
   }, `${name}, ready`, { timeout: 30_000 }).then((handle) => handle.jsonValue());
-const zoneOf = (page, skill) => page.waitForFunction((skill) => window.seen.zones.find((zone) => zone.skill === skill) ?? null, skill, { timeout: 10_000 }).then((zone) => zone.jsonValue(), () => null);
+/** The first zone of `skill` drawn after the `skip` already counted. */
+const zoneOf = (page, skill, skip = 0) => page.waitForFunction(({ skill, skip }) => window.seen.zones.filter((zone) => zone.skill === skill)[skip] ?? null, { skill, skip }, { timeout: 10_000 }).then((zone) => zone.jsonValue(), () => null);
+/** How far apart two headings are, in radians, the short way round. */
+const turnBetween = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 /** Waits until `ms` of the room's clock have passed since `zone` was cast. */
 const zoneAged = (page, zone, ms) => page.waitForFunction(({ at, ms }) => window.seen.now - at >= ms, { at: zone.at, ms }, { timeout: 10_000, polling: 30 });
 const drew = (page, id) => page.waitForFunction((id) => window.seen.ids[id] === true, id, { timeout: 10_000 }).then(() => true, () => false);
@@ -180,7 +190,8 @@ try {
   await backToGarden(meteor);
   await meteor.context().close();
 
-  // 3. The Chain Mage: a press of the fourth key rolls the orb.
+  // 3. The Chain Mage: a held fourth key draws the orb's lane, the arrow keys turn it, and letting go rolls the orb
+  // along it; then a quick press rolls one at once (Daniel, 20 Dec 2026).
   const chainer = await signIn(FOURTH_CHAIN);
   await intoPlains(chainer);
   // The world's veil fades out as the map comes in: wait it out, so the picture is of the field.
@@ -188,15 +199,56 @@ try {
     const veil = document.querySelector('[data-testid="world-veil"]');
     return veil === null || Number(getComputedStyle(veil).opacity) === 0;
   }, undefined, { timeout: 10_000, polling: 50 });
-  await chainer.keyboard.press(await ringKey(chainer, "Chain Reaction"));
-  const rolled = await zoneOf(chainer, "chainreaction");
-  await expect(chainer, "a press of Chain Reaction rolls its orb", rolled !== null);
+  const orbKey = await ringKey(chainer, "Chain Reaction");
+  // The steering key comes up straight after the orb's: the orb still rolls where the lane pointed as it was let go
+  // (CodeRabbit on #1033). A frame between the two would take the orb's press while the steering key was still down,
+  // and so pass even if the press read the stick only then. Each key's coming up is counted against the frames drawn,
+  // in the page; a try that a frame got between proves nothing, so its orb is let roll and the hold is tried again.
+  let held = null;
+  let framesBetween = NaN;
+  let ups = [];
+  let tries = 0;
+  for (; tries < 3 && framesBetween !== 0; tries += 1) {
+    await chainer.keyboard.down(orbKey);
+    // Its lane shows once it's ready: at once the first time, and after its 7.7 s cooldown on a retry.
+    const lane = await chainer.waitForFunction(() => window.seen.line !== null, undefined, { timeout: 12_000 }).then(() => true, () => false);
+    await expect(chainer, "holding Chain Reaction draws its lane", lane && drew(chainer, "plains-orb-aim"));
+    if (!lane) break;
+    held = await chainer.evaluate(() => window.seen.line);
+    // Five units, the orb's roll, or less where the map ends ahead.
+    await expect(chainer, `the lane is no longer than the orb rolls (got ${held?.length})`, held !== null && held.length > 0 && held.length <= 5);
+    await expect(chainer, "holding it starts no charge", chainer.evaluate(() => window.seen.charging === null));
+    // The arrow keys walk the Mage, and the lane turns with them: the way it isn't already pointing (right is +x).
+    const turnKey = turnBetween(held?.heading ?? 0, Math.PI / 2) > 1 ? "ArrowRight" : "ArrowLeft";
+    await chainer.keyboard.down(turnKey);
+    const turned = await chainer
+      .waitForFunction((from) => window.seen.line !== null && Math.abs(Math.atan2(Math.sin(window.seen.line.heading - from), Math.cos(window.seen.line.heading - from))) > 0.5, held?.heading ?? 0, { timeout: 10_000 })
+      .then(() => true, () => false);
+    await expect(chainer, "the arrow keys turn the held lane", turned);
+    if (tries === 0) await chainer.screenshot({ path: `${OUT}/plains-mage-fourth-5-orb-aim.png` });
+    await chainer.evaluate(() => (window.seen.keyups = []));
+    // Both sent at once, so nothing on the check's side waits between them.
+    await Promise.all([chainer.keyboard.up(orbKey), chainer.keyboard.up(turnKey)]);
+    ups = await chainer.evaluate(() => window.seen.keyups);
+    framesBetween = ups.length === 2 ? ups[1] - ups[0] : NaN;
+    if (framesBetween !== 0 && ups.length === 2) await zoneOf(chainer, "chainreaction", tries);
+  }
+  await expect(chainer, `no frame passed between letting go of the orb key and the steering key in ${tries} tries (${ups.length} keyups seen, ${framesBetween} frames between)`, framesBetween === 0);
+  const aimed = await chainer.evaluate(() => window.seen.lastLine);
+  const rolled = await zoneOf(chainer, "chainreaction", tries - 1);
+  await expect(chainer, "letting go of Chain Reaction rolls its orb", rolled !== null);
   if (rolled) {
+    await chainer.screenshot({ path: `${OUT}/plains-mage-fourth-6-orb-cast.png` });
+    await expect(chainer, `the orb rolls along the lane that was held (lane ${aimed?.heading}, orb ${rolled.heading})`, aimed !== null && turnBetween(aimed.heading, rolled.heading) < 0.05);
+    await expect(chainer, "the lane is gone once the key is up", chainer.evaluate(() => window.seen.line === null && document.querySelector('[data-testid="plains-orb-aim"]') === null));
     await expect(chainer, "the orb is drawn", drew(chainer, "plains-zone-chainreaction"));
     // Halfway along its 5 units, at 4 a second.
     await zoneAged(chainer, rolled, 600);
-    await chainer.screenshot({ path: `${OUT}/plains-mage-fourth-5-orb.png` });
+    await chainer.screenshot({ path: `${OUT}/plains-mage-fourth-7-orb.png` });
   }
+  // Once it's ready again, a quick press still rolls one at once.
+  await chainer.keyboard.press(await ringKey(chainer, "Chain Reaction"));
+  await expect(chainer, "a quick press of Chain Reaction rolls its orb", zoneOf(chainer, "chainreaction", tries).then((zone) => zone !== null));
   await backToGarden(chainer);
 } catch (error) {
   failures.push(failureLine(error));
@@ -207,5 +259,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains Mage fourth skill: Arcane Orb is shut until Lv. 20 and fits the tree, and Meteor Shower and Chain Reaction cast in The Plains 1." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains Mage fourth skill: Arcane Orb is shut until Lv. 20 and fits the tree, Meteor Shower casts in The Plains 1, and Chain Reaction's held lane turns with the keys and rolls its orb along it." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);

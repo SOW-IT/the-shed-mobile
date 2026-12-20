@@ -27,6 +27,7 @@ import { bossNear, bossSightOf, type BossSight } from "../worldMusic";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, isGroundZone, zoneLasts } from "./fieldEffects";
 import { BANNER_MS, usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
 import { keysAimNow } from "./groundAim";
+import { aimsLine, lineHeld } from "./lineAim";
 import { Birds, birdsFlying, Butterflies, Ground, Plants, Snowfall } from "./Scenery";
 import { WorldMapCard, type Teleport } from "./WorldMapCard";
 import { QuestCard, QuestsTab } from "./QuestCard";
@@ -67,7 +68,7 @@ import { ATTACK_EDGE, ATTACK_SIZE, BAG_BOTTOM, BAG_BOX, BAG_HEIGHT, BARS_BOTTOM,
 import { HudEditor } from "./HudEditor";
 import { UltimateButton } from "./UltimateButton";
 import { ultimateOf } from "@shared/plainsUltimates";
-import { ArcaneBeam, GaleAim, GaleArrowFx, GaleGather, galeLastsMs } from "./UltimateFx";
+import { ArcaneBeam, GaleArrowFx, LaneAim, ORB_LANE, GaleGather, galeLastsMs } from "./UltimateFx";
 import { CROWD_FADED, fadeFor, gapToBox } from "./fade";
 import { questsThisKillCounts, trackedQuests, type KillCount } from "./killCount";
 import { everyMs, gatedFrames, newFrames, perFrame, sameEntries, sameList, useFrame, type Frames } from "./frames";
@@ -249,7 +250,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const partyControls = usePartyControls(game);
   const { refreshParty } = game;
   const partyKey = party === undefined ? null : party === null ? "none" : `${party.id}:${party.leader}:${party.members.map((m) => m.userId).join(",")}`;
-  const { frames, setStick, setAimKeys, setAttack, lockOnto, drink, flush, pressSkill, releaseSkill, relearn } = game;
+  const { frames, setStick, setAimKeys, setAttack, lockOnto, drink, flush, pressSkill, releaseSkill, holdLine, relearn } = game;
   const joined = useFrame(frames, (view) => view !== null);
   const cantOpen = game.status === "denied" || game.status === "outdated" || game.status === "unavailable" || game.status === "replaced";
   useEffect(() => {
@@ -376,6 +377,9 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const shortcutRef = useRef(onShortcut);
   const playFree = () => playKeysFree(keyBusy, panelNow());
   const playFreeRef = useRef(playFree);
+  // Chat opened by mouse takes play too, though no key reaches it: an orb key held under it casts nothing (CodeRabbit on #1033).
+  const orbFree = () => !chatOpen && playFree();
+  const orbFreeRef = useRef(orbFree);
   const drinkSlot = () => drink(slotPotion);
   const drinkRef = useRef(drinkSlot);
   const leaveBox = useWebFocusTrap(leaveOpen);
@@ -392,6 +396,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     editingRef.current = editingHud;
     shortcutRef.current = onShortcut;
     playFreeRef.current = playFree;
+    orbFreeRef.current = orbFree;
     drinkRef.current = drinkSlot;
   });
   const camNow = useCallback(() => camFor(stageRef.current, frames.get(), stageRef.current.bottomClear), [frames]);
@@ -401,6 +406,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     const held = new Set<string>();
     const heldSkills = new Map<string, string>();
     const pressedAt = new Map<string, number>();
+    /** The orb each key down holds, as it was when pressed (`holdLine`). */
+    const heldLines = new Map<string, CastSkill>();
     const keyOf = (event: KeyboardEvent) => keyName(event.key);
     const slotIdOf = (key: string) => {
       if (key === currentBindings().ultimate) return ULTIMATE_KEY;
@@ -441,6 +448,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       const key = keyOf(event);
       // Typing in chat isn't playing: the letters and spaces go to the text box, and the fighter stops (Greptile on #764).
       if (typingIn(event.target) || editingRef.current || keyCapturing()) {
+        dropLines();
         if (held.size > 0) {
           held.clear();
           apply();
@@ -476,7 +484,12 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         pressedAt.set(key, Date.now());
         setSkillHeld(slotId);
         const skill = skillIn(slotId);
-        if (skill) pressSkill(skill);
+        // Arcane Orb casts on letting go, so its hold can show where it rolls (`aimsLine`). The orb held is kept with the
+        // key: a slot that changes mid-hold neither casts its new skill nor leaves the old lane drawn (CodeRabbit on #1033).
+        if (skill && aimsLine(skill)) {
+          heldLines.set(key, skill);
+          holdLine(`key:${key}`, skill);
+        } else if (skill) pressSkill(skill);
         apply();
         return;
       }
@@ -488,6 +501,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     };
     const up = (event: KeyboardEvent) => {
       const key = keyOf(event);
+      // macOS sends no keyup for a key let go while Cmd is down: an orb key still held then would keep its lane for good.
+      if (event.key === "Meta") dropLines();
       const slotId = heldSkills.get(key);
       if (slotId !== undefined) {
         event.preventDefault();
@@ -495,7 +510,13 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
         pressedAt.delete(key);
         setSkillHeld((was) => (was === slotId ? null : was));
         const skill = skillIn(slotId);
-        if (skill) releaseSkill(skill, editingRef.current);
+        const orb = heldLines.get(key);
+        if (orb !== undefined) {
+          heldLines.delete(key);
+          holdLine(`key:${key}`, null);
+          // Cast only what the lane showed, and only if play wasn't taken away meanwhile (a menu, chat, the HUD editor).
+          if (skill === orb && !editingRef.current && orbFreeRef.current() && !typingIn(event.target) && !keyCapturing()) pressSkill(orb);
+        } else if (skill) releaseSkill(skill, editingRef.current);
       }
       if (held.has(key)) event.preventDefault();
       // Keys still down when the HUD editor opened mustn't steer or attack under it once one comes up.
@@ -503,9 +524,21 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       else held.delete(key);
       apply();
     };
+    // An orb key's hold ends without a cast: its lane goes (Fable on #1033: under the HUD editor, in chat, a lost keyup).
+    const dropLines = () => {
+      for (const key of heldLines.keys()) {
+        const slotId = heldSkills.get(key);
+        heldSkills.delete(key);
+        pressedAt.delete(key);
+        setSkillHeld((was) => (was === slotId ? null : was));
+        holdLine(`key:${key}`, null);
+      }
+      heldLines.clear();
+    };
     const clear = () => {
       held.clear();
       apply();
+      dropLines();
       for (const slotId of heldSkills.values()) {
         const skill = skillIn(slotId);
         if (skill) releaseSkill(skill, true);
@@ -517,6 +550,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     // What happens between key presses moves the keys between you and the ring: a charge from a skill button, a charge
     // the room ends while its key is still down, a lock gained or lost mid-hold, a pressed key whose charge never came.
     const unhear = frames.subscribe(() => {
+      // The HUD editor, a menu or chat taking play away ends an orb key's hold: letting go then casts nothing.
+      if (editingRef.current || !orbFreeRef.current()) dropLines();
       const aiming = keysAim();
       if (aiming === wasAiming) return;
       // With no key down there's nothing to move, and a touch stick on the web mustn't be let go of.
@@ -532,7 +567,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", clear);
     };
-  }, [setStick, setAimKeys, setAttack, pressSkill, releaseSkill, frames]);
+  }, [setStick, setAimKeys, setAttack, pressSkill, releaseSkill, holdLine, frames]);
 
   const showStick = useCallback((next: Joystick | null) => {
     joystick.current = next;
@@ -742,6 +777,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           setSkillHeld((was) => (was === spot.key ? null : was));
           markOff(spot.key, false);
           const skill = skillHere();
+          // This ring's hold ends however its slot changed meanwhile; a key's or another ring's stays (CodeRabbit on #1033).
+          holdLine(`ring:${spot.key}`, null);
           if (skill) ask(skill, touchAsk(skill, "up", off));
         };
         return Gesture.Manual()
@@ -751,6 +788,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
             setSkillHeld(spot.key);
             markOff(spot.key, false);
             const skill = skillHere();
+            // Arcane Orb still casts as the finger lifts (`touchAsk`); while it's down, its lane is drawn.
+            if (skill && aimsLine(skill)) holdLine(`ring:${spot.key}`, lineHeld(skill, "down", false));
             if (skill) ask(skill, touchAsk(skill, "down", false));
           })
           .onTouchesMove((event) => {
@@ -758,6 +797,9 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
             if (!finger) return;
             const off = offButton(finger, SKILL_BOX_SIZE);
             markOff(spot.key, off);
+            // Slid off, the orb won't cast on lifting, so its lane goes; back on, it comes back.
+            const skill = skillHere();
+            if (skill && aimsLine(skill)) holdLine(`ring:${spot.key}`, lineHeld(skill, "move", off));
           })
           .onTouchesUp((event, manager) => {
             if (event.numberOfTouches > 0) return;
@@ -771,7 +813,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           })
           .simultaneousWithExternalGesture(stage);
       }),
-    [stage, pressSkill, releaseSkill, markOff]
+    [stage, pressSkill, releaseSkill, holdLine, markOff]
   );
   /* eslint-enable react-hooks/refs */
 
@@ -1775,11 +1817,11 @@ const FieldBirds = ({ frames, size, now }: { frames: Frames<FieldView>; size: St
 };
 
 /** `boss`: where the map's boss is, for its fight music (`bossNear`). */
-type Roster = { monsters: readonly number[]; others: readonly string[]; me: string; under: boolean; rain: boolean; timer: boolean; boss: BossSight };
+type Roster = { monsters: readonly number[]; others: readonly string[]; me: string; under: boolean; rain: boolean; line: boolean; timer: boolean; boss: BossSight };
 
-const NO_ROSTER: Roster = { monsters: [], others: [], me: "", under: false, rain: false, timer: false, boss: "none" };
+const NO_ROSTER: Roster = { monsters: [], others: [], me: "", under: false, rain: false, line: false, timer: false, boss: "none" };
 
-const sameRoster = (a: Roster, b: Roster) => a.me === b.me && a.boss === b.boss && a.under === b.under && a.rain === b.rain && a.timer === b.timer && sameList(a.monsters, b.monsters) && sameList(a.others, b.others);
+const sameRoster = (a: Roster, b: Roster) => a.me === b.me && a.boss === b.boss && a.under === b.under && a.rain === b.rain && a.line === b.line && a.timer === b.timer && sameList(a.monsters, b.monsters) && sameList(a.others, b.others);
 
 const monsterInView = (cam: PlainsCamera, m: SeenMonster) => inView(cam, m, isBossKind(m.kind) ? (stompOf(m.kind)?.radius ?? STOMP_RADIUS) + 1 : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : flightOf(m.kind) ? MONSTER_TALL + flyHigh(m.kind) : MONSTER_TALL);
 
@@ -1797,6 +1839,7 @@ const rosterOf = (cam: PlainsCamera | null, view: FieldView | null, map: PlainsM
     me: view.me.id,
     under: view.effects.some((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e)) || (e.kind === "trail" && now - e.at <= TRAIL_MS) || (e.kind === "zone" && isGroundZone(e.skill) && now - e.at <= zoneLasts(e.skill, e.lasts)) || (e.kind === "shot" && e.shot === "arrow" && now - e.at <= SHOT_MS)),
     rain: (rainAimOf(view) !== null || view.me.charged === "galearrow") && view.me.charging !== null && view.me.charging !== undefined,
+    line: view.skills.line !== null,
     timer: view.me.portalSince !== null && portalAt(map, view.me) !== null,
   };
 };
@@ -1820,6 +1863,7 @@ const Cast = ({ frames, size, bottomClear, flat, look, map, calm, dark }: { fram
       ))}
       {roster.rain ? <LiveRain frames={frames} flat={flat} /> : null}
       {roster.rain ? <LiveGaleAim frames={frames} flat={flat} map={map} /> : null}
+      {roster.line ? <LiveLineAim frames={frames} flat={flat} /> : null}
       {roster.me ? <FieldFighter key={roster.me} frames={frames} flat={flat} id={roster.me} look={look} /> : null}
       <View pointerEvents="none" style={[styles.origin, { zIndex: TOP_DEPTH }]}>
         {hasMeadow(map) && !dark ? <FieldButterflies frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} /> : null}
@@ -1947,7 +1991,19 @@ const LiveGaleAim = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: P
   const heading = view.skills.aim?.heading ?? view.me.heading;
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
-      <GaleAim cam={flat} at={view.me} heading={heading} length={galeLength(view.me, heading, map)} now={view.now} />
+      <LaneAim cam={flat} at={view.me} heading={heading} length={galeLength(view.me, heading, map)} now={view.now} />
+    </View>
+  );
+};
+
+/** A held Arcane Orb's lane, as wide as its orb: where it rolls if you let go now (`lineAim`). */
+const LiveLineAim = ({ frames, flat }: { frames: Frames<FieldView>; flat: PlainsCamera }) => {
+  const view = useFrame(frames, (frame) => frame);
+  const line = view?.skills.line;
+  if (!view || !line || view.me.dead) return null;
+  return (
+    <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
+      <LaneAim cam={flat} at={view.me} heading={line.heading} length={line.length} now={view.now} width={line.width} tint={ORB_LANE} testID="plains-orb-aim" />
     </View>
   );
 };

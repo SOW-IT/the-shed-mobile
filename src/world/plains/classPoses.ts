@@ -1,6 +1,6 @@
 import { castLasts, HEAVY_HIT_MS, HEAVY_MS, hitAtMs, swingMs, ultimateHaste } from "../../../shared/plains";
 import { GALE, RAGE, type UltimateId } from "../../../shared/plainsUltimates";
-import { chargeGrowth, isBackstab, isDaggerFan, isHeldSwing, isJobSkillId, isLungeStab, isPierceSkill, isRollSkill, isRushSkill, isTripleArrow, jobSkillRow, type CastSkill, type Job } from "../../../shared/plainsJobs";
+import { chargeGrowth, isBackstab, isDaggerFan, isHeldSwing, isJobSkillId, isLungeStab, isOrbSkill, isPierceSkill, isRollSkill, isRushSkill, isTripleArrow, jobSkillRow, type CastSkill, type Job } from "../../../shared/plainsJobs";
 
 export type Pose = { hand: [number, number]; angle: number; lean: number; lunge: number };
 export type BowDraw = { raise: number; draw: number; nocked: boolean; sky: boolean };
@@ -157,6 +157,8 @@ type Motion =
 type Moving = { job?: Job; swingAt: number | null; cast?: { skill: CastSkill; at: number; moveMs?: number } | null; charging?: number | null; charged?: CastSkill | null; ultimate?: { skill: UltimateId; at: number; until: number } | null };
 
 const BEAM_STAFF_MS = 600;
+/** When Arcane Orb's staff is at its highest, as the orb leaves it (Daniel, 20 Dec 2026: "have mage lift up staff as it is cast"). */
+export const ORB_RAISE_MS = 150;
 const BEAM_THRUST_MS = 250;
 
 const castMotion = (skill: CastSkill, at: number, now: number, lunged: number | undefined): Motion => {
@@ -173,6 +175,8 @@ const castMotion = (skill: CastSkill, at: number, now: number, lunged: number | 
   if (skill === "doubleshot" || isTripleArrow(skill) || isPierceSkill(skill)) return { kind: "bow", bow: bowDraw(age, row.lastsMs, hits) };
   if (isRollSkill(skill)) return { kind: "bow", bow: bowDraw(age, row.lastsMs, hits), roll: rollOf(age, row.lastsMs, hits[0]) };
   if (skill === "twinclaw" || skill === "tripleclaw" || skill === "fireball") return { kind: "pose", pose: keyed(age, keysOf("staff", row.lastsMs, hits, () => staffKeys(row.lastsMs, hits))) };
+  // Arcane Orb (and Orb Explosion, Chain Reaction): the Mage's staff swing, raised and let go as the orb sets off.
+  if (isOrbSkill(skill)) return { kind: "pose", pose: keyed(age, keysOf("staff", row.lastsMs, [ORB_RAISE_MS], () => staffKeys(row.lastsMs, [ORB_RAISE_MS]))) };
   const moveMs = lunged ?? row.moveMs ?? 0;
   if (isLungeStab(skill)) {
     const lunged = Math.round(moveMs);
