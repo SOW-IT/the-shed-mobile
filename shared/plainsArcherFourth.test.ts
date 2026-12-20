@@ -3,7 +3,7 @@
 // older phones are in plainsRoom.test.ts ("the eleventh round").
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, askCast, GIANT_BULL_KIND, newField, newFighter, setJob, type Field, type FieldEvent, type MonsterKind } from "./plains";
-import { canRaiseJobSkill, hawkOf, HAWK_LEASH, JOBS, jobCooldownOf, jobPointsToSpend, jobSkillRow, JOB_SKILL_MAX, knownBefore, opensAtOf, skillLineDps, sustainedDps, unknownTo, upgradesOf, type JobSkillId, type LearnedJobSkills } from "./plainsJobs";
+import { canRaiseJobSkill, hawkOf, HAWK_LEASH, JOBS, jobCooldownOf, jobPointsToSpend, jobSkillRow, JOB_SKILL_MAX, knownBefore, opensAtOf, skillLineDps, topThreeDps, unknownTo, upgradesOf, type JobSkillId, type LearnedJobSkills } from "./plainsJobs";
 
 const T0 = 1_000_000;
 const THREE: LearnedJobSkills = [{ id: "doubleshot", level: 5 }, { id: "rollshot", level: 5 }, { id: "arrowrain", level: 5 }];
@@ -78,7 +78,8 @@ describe("the Archer's fourth skill in the tree", () => {
 
   test("the model counts a mark on all the Archer's damage on its monster for as long as it holds there (Fable on #1026)", () => {
     const crits = 1 + JOBS.archer.critChance * (JOBS.archer.critMultiplier - 1);
-    const all = sustainedDps("archer", JOB_SKILL_MAX);
+    // All their damage: their best three-skill build, layer 3s in (PR 9).
+    const all = topThreeDps("archer");
     for (const [id, heldMs] of [["eagleeye", 14_000], ["scouthawk", 11_000]] as const) {
       const hawk = hawkOf(5, id);
       const pecks = hawk.pecks * hawk.share * crits;

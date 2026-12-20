@@ -231,6 +231,7 @@ describe("the levelling pace, hunting on the right map", () => {
     // Lv. 70 to 75 (3.7, 4.9, 5.8, 6.9 and 5 before), the levels where a new map's monsters no longer take 5% less.
     // The Mage's Arcane Orb (PR 7) moved the HP table's steps: Lv. 20 to 30 rounds to 3.5 (3.6), Lv. 60 to 70 to 9 (8.9).
     // The Archer's Hawk Companion (PR 8) moved them again: Lv. 40 to 50 rounds to 5.5 (5.6), Lv. 60 to 70 to 8.8 (9).
-    expect(hours).toEqual([0.7, 2.4, 3.5, 4.8, 5.5, 6.7, 8.8, 4.9]);
+    // The Rogue's Shadow Clone (PR 9) puts them at 5.6 and 8.9.
+    expect(hours).toEqual([0.7, 2.4, 3.5, 4.8, 5.6, 6.7, 8.9, 4.9]);
   });
 });

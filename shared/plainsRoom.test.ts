@@ -3363,6 +3363,56 @@ describe("upgrades in the room (docs/adr/0026)", () => {
     });
   });
 
+  describe("the twelfth round: the Rogue's fourth skill", () => {
+    // Twin Stab, Dodge, Fan of Knives at the top; Shadow Clone from Lv. 20, Split Shade under it.
+    const ROGUE: Joined = { name: "Rogue R", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "rogue", classRanks: [{ id: "twinstab", level: 5 }, { id: "dodge", level: 5 }, { id: "fanofknives", level: 5 }, { id: "shadowclone", level: 5 }, { id: "splitshade", level: 1 }], jobSince: 900_000 };
+    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
+    };
+    const SHADOWS = /shadowclone|twinfang|splitshade|shadowdance|shadowarmy/;
+
+    test("the welcome lists Shadow Clone and Split Shade only to a phone that knows the twelfth round", async () => {
+      for (const [extra, knows] of [
+        [{ upgrades: true, upgradeSet: 12 }, true],
+        [{ upgrades: true, upgradeSet: 11 }, false],
+        [{}, false],
+      ] as const) {
+        const { room, to } = setup({ joined: () => ROGUE });
+        await says(room, "a", extra);
+        const welcome = to("a").find((m) => m.t === "welcome");
+        expect(SHADOWS.test(JSON.stringify(welcome)), JSON.stringify(extra)).toBe(knows);
+        expect(JSON.stringify(welcome), JSON.stringify(extra)).toContain("fanofknives");
+      }
+    });
+
+    test("shadows are told only to a phone that knows the twelfth round; to the others their copies are plain hits", async () => {
+      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? ROGUE : WATCHER) });
+      await says(made.room, "a", { upgrades: true, upgradeSet: 12 });
+      await says(made.room, "twelve", { upgrades: true, upgradeSet: 12 });
+      await says(made.room, "eleven", { upgrades: true, upgradeSet: 11 });
+      await says(made.room, "none", {});
+      const field = made.field();
+      for (const id of ["a", "twelve", "eleven", "none"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, heading: 0, hp: 9999 });
+      field.monsters = [{ ...slime(900, 0), z: 1.2, hp: 500_000 }];
+      field.respawns = Array.from({ length: 30 }, () => Infinity);
+      await made.room.message("a", JSON.stringify({ t: "skill", skill: "shadowclone", phase: "cast" }));
+      made.step(8);
+      // A hit of the Rogue's for the shadows to copy, as `strike` queues it.
+      field.copies = [{ by: "a", monster: field.monsters[0], struck: 1000, plain: 1000, crit: false, onTarget: true }];
+      made.step(8);
+      const hitsTo = (conn: string) => statesOf(made.to(conn)).flatMap((state) => state.events).filter((e) => e.kind === "hit" && e.monster === 900);
+      for (const conn of ["twelve", "eleven", "none"]) expect(hitsTo(conn).length, conn).toBeGreaterThan(0);
+      const fightersTo = (conn: string) => statesOf(made.to(conn)).flatMap((state) => state.fighters).filter((f) => f.id === "a");
+      expect(fightersTo("twelve").some((f) => f.shadows?.skill === "splitshade")).toBe(true);
+      expect(SHADOWS.test(JSON.stringify(made.to("twelve")))).toBe(true);
+      for (const conn of ["eleven", "none"]) {
+        expect(SHADOWS.test(JSON.stringify(made.to(conn))), conn).toBe(false);
+        expect(fightersTo(conn).every((f) => f.shadows === undefined), conn).toBe(true);
+      }
+    });
+  });
+
   describe("the eleventh round: the Archer's fourth skill", () => {
     // Double Shot, Roll Shot, Arrow Rain at the top; Hawk Companion from Lv. 20, Scout Hawk under it.
     const ARCHER: Joined = { name: "Archer A", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "archer", classRanks: [{ id: "doubleshot", level: 5 }, { id: "rollshot", level: 5 }, { id: "arrowrain", level: 5 }, { id: "hawkcompanion", level: 5 }, { id: "scouthawk", level: 1 }], jobSince: 900_000 };

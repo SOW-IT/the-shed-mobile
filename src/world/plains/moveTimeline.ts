@@ -41,6 +41,8 @@ import {
   isOrbSkill,
   isHawkSkill,
   hawkOf,
+  cloneOf,
+  isCloneSkill,
   type HawkSkill,
   isStarLine,
   orbOf,
@@ -52,7 +54,7 @@ import type { Effect } from "./usePlainsRoom";
 
 export type MoveId = "basic" | JobSkillId;
 type Spot = { x: number; z: number };
-type Pose = Pick<SeenFighter, "swingAt" | "cast" | "charging" | "charged" | "chargedRank" | "wallUntil" | "steady" | "shieldUntil" | "wardUntil" | "primedUntil" | "heading" | "thorny" | "sureUntil">;
+type Pose = Pick<SeenFighter, "swingAt" | "cast" | "charging" | "charged" | "chargedRank" | "wallUntil" | "steady" | "shieldUntil" | "wardUntil" | "primedUntil" | "heading" | "thorny" | "sureUntil" | "shadows">;
 /** `on`: which snail it lands on (0, the first, when not said); `dir`: the way it pushes the snail, +x when not said. */
 type Hit = { at: number; knock: number; on?: number; dir?: Spot; slideMs?: number; crit?: true };
 type Span = { at: number; until: number };
@@ -102,6 +104,9 @@ const HAWK_ARRIVES_MS = 500;
 const CARD_PECKS = 4;
 const CARD_PECK_MS = 450;
 const HAWK_STAYS_MS = 500;
+/** The Moves card's shadows: the Rogue stabs `CARD_STABS` times while they are out, each stab copied this long after. */
+const CARD_STABS = 3;
+const COPY_AFTER_MS = 90;
 const LEAST_RETURN_MS = 400;
 const SHOT_SHOWN_MS = 340;
 /** How long Nailing Shot's ring or Suppressing Fire's "!" is shown after the hit, before the loop ends: the field's last 2 s and more. */
@@ -617,6 +622,28 @@ const archerScript = (id: JobSkillId): Script | null => {
 const rogueScript = (id: JobSkillId): Script | null => {
   const row = jobSkillRow(id);
   const home = spot(HOME_X);
+  if (isCloneSkill(id)) {
+    // The shadows come on the call and stand by the Rogue, who stabs the snail a few times: each stab copied by each
+    // shadow a moment after (the room strikes copies once the hit they copy is done). Copies push nothing.
+    const clone = cloneOf(1, id);
+    const swings = Array.from({ length: CARD_STABS }, (_, n) => LEAD_MS + row.lastsMs + n * swingMs("rogue"));
+    const stabs = swings.map((at) => at + hitAtMs("rogue"));
+    const gone = lastOf(swings) + swingMs("rogue") + HAWK_STAYS_MS;
+    return {
+      home,
+      snail: spot(HOME_X + 1.2),
+      endMs: gone + SETTLE_MS,
+      still: stabs[0] + 60,
+      hits: stabs.flatMap((at) => [{ at, knock: basicKnockOf("rogue") }, ...Array.from({ length: clone.clones }, (_, n) => ({ at: at + COPY_AFTER_MS + n * 40, knock: 0 }))]),
+      effects: [],
+      pose: (t) => {
+        if (t < LEAD_MS) return {};
+        const swingAt = swings.filter((at) => at <= t).pop();
+        return { ...cast(id, LEAD_MS), ...(t < gone ? { shadows: { skill: id, at: LEAD_MS, until: gone } } : {}), ...(swingAt !== undefined ? { swingAt } : {}) };
+      },
+      moved: stays,
+    };
+  }
   if (id === "twinstab" || id === "triplestab" || id === "flurry") return lungeScript(id);
   if (id === "backstab" || id === "assassinate") {
     const snail = spot(0.4);

@@ -58,6 +58,12 @@ describe("the clock a fighter is drawn at", () => {
     expect(artClock(fighter({ hawk: { skill: "raptor", until: 3000, on: 7 } }), 2500)).toBe(artClock(fighter(), 2500));
   });
 
+  test("with shadows out beside them, every frame is drawn until they go", () => {
+    const shadowed = fighter({ shadows: { skill: "shadowarmy", at: 1000, until: 3000 } });
+    expect(artClock(shadowed, 2500)).toBe(2500);
+    expect(artClock(shadowed, 3000)).toBe(artClock(fighter(), 3000));
+  });
+
   test("walking, every frame is drawn", () => {
     expect(artClock(fighter({ walking: true }), 1016)).toBe(1016);
   });

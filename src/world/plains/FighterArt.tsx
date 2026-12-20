@@ -18,6 +18,7 @@ import { WardWings } from "./MageLayer3Fx";
 import { PrimedGlow } from "./RogueFx";
 import { RallyBanner, SureSwingGlow, TempestRings, ThornSpikes } from "./WarriorLayer3Fx";
 import { CompanionHawk } from "./ArcherFourthFx";
+import { ShadowFigure, shadowLook, shadowSpots } from "./RogueFourthFx";
 import { FortressGlow, WhirlCharge } from "./WarriorFx";
 import { AT_REST, bowPose, mixPose, motionOf, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
@@ -60,6 +61,8 @@ export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.hawk?.skill === b.fighter.hawk?.skill &&
   a.fighter.hawk?.until === b.fighter.hawk?.until &&
   a.fighter.hawk?.on === b.fighter.hawk?.on &&
+  a.fighter.shadows?.skill === b.fighter.shadows?.skill &&
+  a.fighter.shadows?.until === b.fighter.shadows?.until &&
   a.fighter.ultimate?.skill === b.fighter.ultimate?.skill &&
   a.fighter.ultimate?.until === b.fighter.ultimate?.until &&
   a.rank === b.rank &&
@@ -123,6 +126,8 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
   const rallied = fighter.rallyUntil !== undefined && now < fighter.rallyUntil && !fighter.dead ? fighter.rallyUntil - now : null;
   // Their hawk, circling over them while it has nothing to peck (over the monster when it has: PlainsView).
   const hawk = fighter.hawk && fighter.hawk.on === null && now < fighter.hawk.until && !fighter.dead ? fighter.hawk : null;
+  // Their shadows (Shadow Clone or an upgrade), beside them, moving as they do.
+  const shadows = fighter.shadows && now < fighter.shadows.until && !fighter.dead ? fighter.shadows : null;
   const ultimate = fighter.ultimate && now < fighter.ultimate.until && !fighter.dead ? fighter.ultimate.skill : null;
   // Awakening, the Warrior's ultimate: the stronger form stands taller, from the feet.
   const awake = ultimate === "rage";
@@ -156,6 +161,13 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
       {ultimate === "shadowveil" ? <VeilSmoke cam={cam} now={now} age={now - (fighter.ultimate?.at ?? now)} /> : null}
       {rush !== null ? <RushAura cam={cam} share={rush} now={now} side={side} /> : null}
       {stomp ? <StompDust cam={cam} at={HERE} age={stomp.age - stomp.hitMs} front={false} /> : null}
+      {shadows !== null
+        ? shadowSpots(cam, shadows.skill).map((spot) => (
+            <ShadowFigure key={spot.key} spot={spot} foot={figure.foot} at={shadows.at} until={shadows.until} now={now}>
+              <Avatar figure={figure} pose={pose} look={shadowLook(look)} t={0} seed={1} stride={stride} doing={doing} capColour={colours.shadowSmudge} />
+            </ShadowFigure>
+          ))
+        : null}
       <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }, { translateY: drop }] }]}>
         <View pointerEvents="none" style={[styles.origin, { transform: body }]}>
           <View pointerEvents="none" style={[styles.origin, awake ? { transformOrigin: `${figure.foot.x}px ${figure.foot.y}px`, transform: [{ scale: AWAKE_SCALE }] } : null]} testID={awake ? "plains-awakened" : undefined}>

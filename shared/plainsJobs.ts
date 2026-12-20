@@ -198,6 +198,17 @@ type JobSkillRow = {
   spot?: number;
   markMs?: number;
   marks?: number;
+  /**
+   * Shadow Clone (and its upgrades): `clones` shadows stay `cloneMs` once called, each copying a share of every hit
+   * its Rogue lands (Twin Fang and Shadow Dance: only on their target, `cloneOn: "target"`) on the same monster. The
+   * share rises across their stay from `cloneFrom` to the row's `damage` at its end. Shadow Dance copies a critical hit
+   * as one (`cloneCrits`); the rest copy what it would have been without.
+   */
+  cloneMs?: number;
+  cloneFrom?: number;
+  clones?: number;
+  cloneOn?: "target" | "every";
+  cloneCrits?: true;
 };
 
 const RANGED_STUN_MS = 300;
@@ -298,6 +309,14 @@ export const JOB_SKILL_TABLE = {
   // Dodge (Daniel, 9 Dec 2026: "dodge should start with more cooldown") stores 2307.6923 falling 85.4701 a rank: 3 s at rank 1, 0.11 s less a rank, 2 s at rank 10.
   dodge: { job: "rogue", name: "Dodge", blurb: "A quick sidestep that nothing can touch for a moment.", charge: false, cooldownMs: [2307.6923, -85.4701], lastsMs: 150, distance: [1.8, 0], safeMs: [400, 10], moveMs: 150 },
   fanofknives: { job: "rogue", name: "Fan of Knives", blurb: "Throw knives all around you, hitting every monster close by.", charge: false, cooldownMs: [9000, -300], lastsMs: 400, hitsAtMs: [150], damage: [0.8, 0.05], radius: [2.2, 0.1], knockback: 0.6 },
+  // The Rogue's fourth skill (PR 9, docs/plains/plans/skills-layer3.md, section 4): Shadow Clone from Lv. 20, then
+  // Twin Fang and Split Shade, and a layer 3 under each. `damage` is the share a clone copies at the end of its stay,
+  // rising from `cloneFrom`; its copies don't push or stun.
+  shadowclone: { job: "rogue", name: "Shadow Clone", blurb: "Call a shadow of yourself. For 6 seconds it copies every hit you land, on the same monster, harder as it goes.", set: 12, opensAt: 20, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.14, 0.01], cloneFrom: 0.1, cloneMs: 6000, clones: 1, cloneOn: "every", knockback: 0, stunMs: 0 },
+  twinfang: { job: "rogue", name: "Twin Fang", blurb: "A stronger shadow that stays longer and copies only your hits on your target, at a bigger share.", from: "shadowclone", set: 12, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.2975, 0.0025], cloneFrom: 0.14, cloneMs: 7000, clones: 1, cloneOn: "target", knockback: 0, stunMs: 0 },
+  splitshade: { job: "rogue", name: "Split Shade", blurb: "Two shadows that each copy every hit you land, your hits on a whole pack too, at a smaller share.", from: "shadowclone", set: 12, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.1025, 0.0025], cloneFrom: 0.04, cloneMs: 7000, clones: 2, cloneOn: "every", knockback: 0, stunMs: 0 },
+  shadowdance: { job: "rogue", name: "Shadow Dance", blurb: "Twin Fang's shadow, staying longer at a bigger share, and it copies your critical hits as critical hits.", from: "twinfang", set: 12, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.3375, 0.0025], cloneFrom: 0.16, cloneMs: 8000, clones: 1, cloneOn: "target", cloneCrits: true, knockback: 0, stunMs: 0 },
+  shadowarmy: { job: "rogue", name: "Shadow Army", blurb: "Three shadows that each copy every hit you land, your hits on a whole pack too, staying longer.", from: "splitshade", set: 12, charge: false, cooldownMs: [15385, 0], lastsMs: 300, damage: [0.0775, 0.0025], cloneFrom: 0.03, cloneMs: 8000, clones: 3, cloneOn: "every", knockback: 0, stunMs: 0 },
   // The Warrior's upgrades, the fifth round. Crushing Blow's and Whirlwind's cooldowns fall 0.1 s a rank from 10.4 s (8000 shows 10.4 s, 7307.7 9.5 s). The rest keep their skill's rank-10 cooldown: 6300 shows 8.19 s, 15500 20.15 s.
   crushingblow: { job: "warrior", name: "Crushing Blow", blurb: "Hold to gather your strength, let go to bring your sword down on one monster in front of you: the longer the hold, the harder the blow.", from: "cleave", set: 5, charge: true, cooldownMs: [8000, -76.92], lastsMs: 550, hitsAtMs: [250], damage: [4.4, 0.211111], reach: [2.8, 0], fullMs: 1200, minHoldMs: 300, weakest: 0.6, knockback: 1 },
   whirlwind: { job: "warrior", name: "Whirlwind", blurb: "Hold to wind up, let go to swing your sword all the way round you, hitting every monster in reach: the longer the hold, the wider and harder the swing.", from: "cleave", set: 5, charge: true, cooldownMs: [8000, -76.92], lastsMs: 550, hitsAtMs: [200], damage: [3.5, 0.144444], radius: [3, 0.066667], fullMs: 1200, minHoldMs: 300, smallest: 1.8, weakest: 0.6, knockback: 0.75 },
@@ -338,9 +357,9 @@ export const rootOf = (id: JobSkillId): JobSkillId => {
 /**
  * The latest round of upgrades this build knows: what a phone says in its hello (`upgradeSet`). Rounds 6 to 9 are the
  * Mage's, the Archer's, the Rogue's and the Warrior's layer 3; round 10 the Mage's fourth skill, Arcane Orb, with its
- * upgrades and layer 3s; round 11 the Archer's, Hawk Companion.
+ * upgrades and layer 3s; round 11 the Archer's, Hawk Companion; round 12 the Rogue's, Shadow Clone.
  */
-export const UPGRADE_SET = 11;
+export const UPGRADE_SET = 12;
 const upgradeSetOf = (id: JobSkillId) => jobSkillRow(id).set ?? 1;
 /** Blink and its upgrades: you vanish and are at once where it lands. */
 const BLINKS: readonly CastSkill[] = ["blink", "warp", "novastep", "singularity", "shockstep"];
@@ -559,6 +578,20 @@ export const hawkOf = (rank: number, id: HawkSkill = "hawkcompanion") => {
   return { ms, gapMs, pecks: Math.floor(ms / gapMs), share: jobDamageShare(id, rank), reach: HAWK_LEASH, dive: row.dive ? strongerAtRank(id, row.dive, rank) : 0, diveEvery: row.diveEvery ?? 0, diveStunMs: row.diveStunMs ?? 0, spot: row.spot ?? 0, markMs: row.markMs ?? 0, marks: row.marks ?? 0 };
 };
 
+/** Shadow Clone and its upgrades: shadows that stay a while, copying their Rogue's hits. */
+export type CloneSkill = "shadowclone" | "twinfang" | "splitshade" | "shadowdance" | "shadowarmy";
+export const isCloneSkill = (skill: CastSkill | undefined): skill is CloneSkill => skill === "shadowclone" || skill === "twinfang" || skill === "splitshade" || skill === "shadowdance" || skill === "shadowarmy";
+/**
+ * Shadow Clone (or an upgrade) at `rank`: `clones` shadows stay `ms`, each copying a share of their Rogue's hits that
+ * rises from `from` to `to` across the stay (`cloneShare`); on every hit, or on their target's alone (`onTarget`).
+ */
+export const cloneOf = (rank: number, id: CloneSkill = "shadowclone") => {
+  const row: JobSkillRow = jobSkillRow(id);
+  return { ms: row.cloneMs ?? 0, clones: row.clones ?? 1, from: row.cloneFrom ?? 0, to: jobDamageShare(id, rank), onTarget: row.cloneOn === "target", crits: row.cloneCrits === true };
+};
+/** The share each shadow copies `ms` into its stay: from its start's to its end's, in a straight line. */
+export const cloneShare = (clone: ReturnType<typeof cloneOf>, ms: number) => clone.from + (clone.to - clone.from) * Math.min(1, Math.max(0, ms / clone.ms));
+
 /** A fourth class skill, or an upgrade or layer 3 under one: the level its skill opens at (Lv. 20), or 0 for the rest. */
 export const opensAtOf = (id: JobSkillId) => jobSkillRow(rootOf(id)).opensAt ?? 0;
 /**
@@ -764,7 +797,7 @@ export const basicDpsOf = (job: Job) => {
  * One class skill (or the upgrade in its place) at `rank`, on one monster: its damage a second in weapon hits, and the
  * share of the time it keeps the fighter from swinging. A skill with no damage gives neither.
  */
-export const skillLineDps = (job: Job, id: JobSkillId, rank: number, read: RankReader = RANKS_NOW) => {
+export const skillLineDps = (job: Job, id: JobSkillId, rank: number, read: RankReader = RANKS_NOW): { dps: number; busy: number } => {
   const spec = JOBS[job];
   const row = jobSkillRow(id);
   const hold = row.charge ? (row.fullMs ?? 0) : 0;
@@ -781,6 +814,15 @@ export const skillLineDps = (job: Job, id: JobSkillId, rank: number, read: RankR
       return (step.stabs * JOB_BASICS[job].share * (spec.critMultiplier + step.bonus - crits) * 1000) / read.cooldownMs(skill, at);
     };
     return { dps: primedDps(id, rank) - primedDps("shadowstep", JOB_SKILL_MAX), busy: 0 };
+  }
+  if (isCloneSkill(id)) {
+    // The shadows copy a share of everything the Rogue lands on the one monster (it is their target) while they stay,
+    // the skills cast into their window (`landedInWindow`), at a share rising across it: on average halfway between its
+    // start's and its end's. A critical hit is copied as the hit it would have been, but by Shadow Dance. Their copies
+    // aren't copied again, and other players' hits aren't counted.
+    const clone = cloneOf(rank, id);
+    const landed = landedInWindow(job, clone.ms, everyMs, !clone.crits);
+    return { dps: clone.clones * ((clone.from + clone.to) / 2) * landed, busy: row.lastsMs / everyMs };
   }
   if (!row.damage && !row.burn) return { dps: 0, busy: 0 };
   const share = row.damage ? read.share(id, rank) : 0;
@@ -801,8 +843,58 @@ export const skillLineDps = (job: Job, id: JobSkillId, rank: number, read: RankR
   // Hawk's from the first peck, a second in. Both end with the hawk. Other players' hits on it aren't counted.
   const markedMs = hawk && hawk.spot > 0 ? hawk.ms - (hawk.marks > 0 ? 0 : hawk.gapMs) : 0;
   const pecked = hits * crits + dives;
-  const marked = hawk && markedMs > 0 ? hawk.spot * (sustainedDps(job, JOB_SKILL_MAX) * (markedMs / 1000) + pecked) : 0;
+  const marked = hawk && markedMs > 0 ? hawk.spot * (topThreeDps(job) * (markedMs / 1000) + pecked) : 0;
   return { dps: (((hits + moreOnOne(id, rank)) * crits + sure + nailed + swing + dives + marked) * 1000) / everyMs, busy: (hold + row.lastsMs) / everyMs };
+};
+
+/**
+ * The class's damage a second on one monster at its strongest before the fourth skill: basic attacks, and on each of
+ * the three first skills the line that adds most at rank 5 (the skill, an upgrade or a layer 3), as a Lv. 75 has the
+ * points for. What a fourth skill that rides on the rest (a hawk's mark, a Rogue's shadows) is counted against.
+ */
+export const topThreeDps = (job: Job): number => {
+  const { basic, lines } = topThreeLines(job);
+  return basic + lines.reduce((sum, line) => sum + line.adds, 0);
+};
+
+/**
+ * `topThreeDps` in its parts: the basic attacks' damage a second, and each first skill's best line, what it adds, its
+ * cooldown, how much its crits average (its own chance where it has one: Assassinate's), and what of it is Barbed
+ * Volley's barb torn out, which no shadow copies.
+ */
+const topThreeLines = (job: Job): { basic: number; crits: number; lines: { id: JobSkillId; adds: number; cooldownMs: number; crits: number; torn: number }[] } => {
+  const spec = JOBS[job];
+  const critsOf = (chance: number) => 1 + chance * (spec.critMultiplier - 1);
+  const basic = basicDpsOf(job);
+  const lines = skillsOfJob(job)
+    .filter((id) => opensAtOf(id) === 0)
+    .map((skill) => {
+      const ids = [skill, ...upgradesOf(skill).flatMap((up) => [up, ...upgradesOf(up)])];
+      const added = ids.map((id) => {
+        const line = skillLineDps(job, id, JOB_SKILL_MAX);
+        const row = jobSkillRow(id);
+        const cooldownMs = jobCooldownOf(id, JOB_SKILL_MAX);
+        const crits = critsOf(row.critChance ? atRank(row.critChance, JOB_SKILL_MAX) : spec.critChance);
+        const torn = row.barb ? (strongerAtRank(id, row.barb, JOB_SKILL_MAX) * crits * 1000) / (cooldownMs + (row.charge ? (row.fullMs ?? 0) : 0)) : 0;
+        return { id, adds: line.dps - basic * line.busy, cooldownMs, crits, torn };
+      });
+      return added.reduce((best, line) => (line.adds > best.adds ? line : best));
+    });
+  return { basic, crits: critsOf(spec.critChance), lines };
+};
+
+/**
+ * Of the class's damage on one monster (`topThreeDps`, in its parts), what lands in a window of `windowMs` once every
+ * `everyMs`, in weapon hits a second over the whole of `everyMs`: the basic attacks evenly, each skill line as many casts
+ * as fit when the first is pressed as the window opens (Fable on #1028: Flurry and Assassinate fit two of their three
+ * casts in Shadow Dance's 8 s), never more than it lands in all. Not a torn barb, which no shadow copies (CodeRabbit on
+ * #1028); with `plain`, as the hits would have been without their crits.
+ */
+const landedInWindow = (job: Job, windowMs: number, everyMs: number, plain: boolean): number => {
+  const { basic, crits, lines } = topThreeLines(job);
+  // With `plain`, each without its crits, each by its own (CodeRabbit on #1028: Assassinate's are far above the class's).
+  const skills = lines.reduce((sum, line) => sum + ((line.adds - line.torn) / (plain ? line.crits : 1)) * Math.min(everyMs, Math.ceil(windowMs / line.cooldownMs) * line.cooldownMs), 0);
+  return ((basic / (plain ? crits : 1)) * windowMs + skills) / everyMs;
 };
 
 /**
@@ -1169,6 +1261,13 @@ export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
   if (id === "stormwall") {
     const wall = stormWall(rank);
     return `${percent(wall.share)} damage a volley, up to ${wall.ticks} volleys, on a wall ${wall.length.toFixed(1)} by ${wall.depth.toFixed(1)} units${reach}, pushed ${JOB_SKILL_TABLE.stormwall.knockback} units away from you, ${cooldown}`;
+  }
+  if (isCloneSkill(id)) {
+    const clone = cloneOf(rank, id);
+    const who = clone.clones === 1 ? "a shadow" : `${clone.clones} shadows`;
+    const on = clone.onTarget ? "your hits on your target" : "every hit you land";
+    const crits = clone.crits ? ", critical hits as critical hits" : "";
+    return `For ${clone.ms / 1000} s, ${who} copying ${on}${clone.clones === 1 ? "" : " each"}, ${percent(clone.from)} rising to ${percent(clone.to)}${crits}, ${cooldown}`;
   }
   if (isHawkSkill(id)) {
     const hawk = hawkOf(rank, id);

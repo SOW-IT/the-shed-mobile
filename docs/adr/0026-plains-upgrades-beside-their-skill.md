@@ -73,6 +73,10 @@ Arcane Orb, the Mage's fourth class skill, with Meteor Orb and Orb Explosion und
 
 Hawk Companion, the Archer's fourth class skill, with Raptor and Scout Hawk under it and Sky Hunter and Eagle Eye under those, is round 11, and this build says `upgradeSet: 11`. As with round 10, a phone on round 10 or earlier is told nothing of it (`unknownTo`): its casts go unsent, its pecks go as plain hits, and the fighter's `hawk` (which hawk, until when, and the monster it pecks) is left off. Scout Hawk's and Eagle Eye's mark goes to every phone as the monster's `spottedUntil`; a phone that doesn't know it draws nothing for it. Tested in `shared/plainsRoom.test.ts` ("the eleventh round").
 
+## A twelfth round: the Rogue's fourth skill (20 Dec 2026, skills rework PR 9)
+
+Shadow Clone, the Rogue's fourth class skill, with Twin Fang and Split Shade under it and Shadow Dance and Shadow Army under those, is round 12, and this build says `upgradeSet: 12`. As with rounds 10 and 11, a phone on round 11 or earlier is told nothing of it (`unknownTo`): its casts go unsent, its shadows' copies go as plain hits, and the fighter's `shadows` (which skill, from when, until when) is left off. Tested in `shared/plainsRoom.test.ts` ("the twelfth round").
+
 ## Consequences
 
 - An older app's Skills window counts only `jobSkills`, so it shows the points spent on upgrades as free. Convex refuses the spend ("You have no class points left").

@@ -8,6 +8,10 @@ import {
   isHawkSkill,
   hawkOf,
   type HawkSkill,
+  isCloneSkill,
+  cloneOf,
+  cloneShare,
+  type CloneSkill,
   basicKnockbackOf,
   basicShareOf,
   castLevelOf,
@@ -523,7 +527,10 @@ export const monsterExp = (level: number) =>
  * Archer's (about 11.5% for the Archer at Lv. 75): 1.19 from Lv. 52. PR 5 adds the Rogue's (about 15% for the Rogue at
  * Lv. 75): 1.23 from Lv. 52. PR 6 adds the Warrior's (about 14% for the Warrior at Lv. 75): 1.26 from Lv. 51. PR 7
  * adds the Mage's fourth skill, Arcane Orb, from Lv. 20 (about 10.5% for the Mage at Lv. 75): 1.3 from Lv. 66.
- * PR 8 adds the Archer's, Hawk Companion, from Lv. 20 (about 12% for the Archer at Lv. 75): 1.34 from Lv. 67.
+ * PR 8 adds the Archer's, Hawk Companion, from Lv. 20. PR 9 adds the Rogue's, Shadow Clone (about 14% for the Rogue
+ * at Lv. 75), and counts what a hawk's mark and a Rogue's shadows ride on as the class's best three-skill damage, layer 3s
+ * in (`topThreeDps`), where PR 8 counted the three skills alone: the Archer's gain is about 15% so, 3.37 against the
+ * plan's 3.36. 1.39 from Lv. 66.
  * It never goes over the plan's curve for all ten PRs ("no PR leaves monsters ahead of the skills"): from Lv. 12 to 17
  * the top rank's 10% would, so there it is that curve, rounded down (1.05 at Lv. 16, the lobster's 1,141).
  * Nor does it ever fall from one level to the next: where the model dips (Lv. 21 to 23) it holds the level below's.
@@ -531,10 +538,10 @@ export const monsterExp = (level: number) =>
  */
 const TREE_POWER_FROM = 10;
 const TREE_POWER: readonly number[] = [
-  1, 1, 1.01, 1.02, 1.03, 1.04, 1.05, 1.07, 1.1, 1.11, 1.13, 1.13, 1.13, 1.13, 1.13,
-  1.13, 1.13, 1.14, 1.15, 1.16, 1.17, 1.18, 1.19, 1.2, 1.21, 1.21, 1.22, 1.23, 1.23, 1.24,
-  1.25, 1.26, 1.26, 1.27, 1.27, 1.28, 1.28, 1.29, 1.29, 1.3, 1.3, 1.31, 1.31, 1.31, 1.31,
-  1.32, 1.32, 1.32, 1.32, 1.32, 1.33, 1.33, 1.33, 1.33, 1.33, 1.33, 1.33, 1.34,
+  1, 1, 1.01, 1.02, 1.03, 1.04, 1.05, 1.07, 1.1, 1.11, 1.14, 1.14, 1.14, 1.14, 1.14,
+  1.14, 1.14, 1.14, 1.16, 1.17, 1.18, 1.2, 1.21, 1.22, 1.23, 1.24, 1.24, 1.25, 1.26, 1.27,
+  1.28, 1.29, 1.3, 1.3, 1.31, 1.32, 1.32, 1.33, 1.33, 1.33, 1.34, 1.34, 1.34, 1.34, 1.35,
+  1.35, 1.35, 1.36, 1.36, 1.37, 1.37, 1.37, 1.38, 1.38, 1.38, 1.38, 1.39,
 ];
 export const treePower = (level: number) => (level < TREE_POWER_FROM ? 1 : TREE_POWER[Math.min(TREE_POWER.length - 1, Math.floor(level) - TREE_POWER_FROM)]);
 /**
@@ -2619,6 +2626,8 @@ export type Fighter = {
   orb?: OrbRolling | null;
   /** Hawk Companion's hawk (or an upgrade's), while it stays (`hawkFly`). Undefined on a fighter saved before it. */
   hawk?: HawkFlying | null;
+  /** Shadow Clone's shadows (or an upgrade's), while they stay (`shadowCopies`). Undefined on a fighter saved before them. */
+  shadows?: ShadowsOut | null;
   /**
    * The monster this fighter last aimed a hit at (`hitLast`): what their hawk pecks. A rain, a wall or a star moves it
    * only when nothing is there. Forgotten when they die or call a hawk.
@@ -2696,6 +2705,22 @@ type CastAsk = { skill: CastSkill; phase: CastPhase; aim: Spot | null; steered?:
  * while there is none in reach). `pecks` landed so far (Sky Hunter's every fourth a dive); Eagle Eye's marks, newest first.
  */
 export type HawkFlying = { skill: HawkSkill; level: number; at: number; until: number; next: number; pecks: number; on: number | null; marked: number[] };
+
+/** Shadow Clone's shadows (or an upgrade's), while they stay (`shadowCopies`). */
+export type ShadowsOut = { skill: CloneSkill; level: number; at: number; until: number };
+/** A hit of the Rogue's the shadows copy once it is done (`shadowCopies`): its monster, and what it did before the monster's own cuts. */
+type Copied = {
+  by: string;
+  monster: Monster;
+  struck: number;
+  /** `struck` as it would have been without its crit: what a shadow copies but Shadow Dance's. */
+  plain: number;
+  crit: boolean;
+  /** The skill whose hit it copies (none, a basic stab): a copy that kills what Assassinate struck makes it ready again. */
+  skill?: CastSkill;
+  /** Whether Twin Fang's and Shadow Dance's shadows copy it: a hit on one monster always, an area's only on the target. */
+  onTarget: boolean;
+};
 
 export type OrbRolling = Spot & { skill: "arcaneorb" | "orbexplosion" | "chainreaction"; level: number; heading: number; at: number; length: number; rolled: number; touched: { id: number; at: number; landed: number }[] };
 
@@ -2845,6 +2870,8 @@ export type Field = {
   monsters: Monster[];
   /** Barbed monsters hit this step, whose barbs are torn out once the hit that tore each is done (`tearBarbs`). */
   tears?: Monster[];
+  /** Hits this step that a Rogue's shadows copy once each is done (`shadowCopies`). */
+  copies?: Copied[];
   /** Monsters that hurt a Warrior in a Thornwall this step, hurt back once the step's moves and touches are done (`thornsBack`). */
   thorns?: { fighter: string; monster: Monster; share: number }[];
   respawns: number[];
@@ -2960,7 +2987,7 @@ const weaponHit = (fighter: Pick<Fighter, "id" | "level"> & Armed & { ultimate?:
   // Rallying Cry: every hit of someone it covers does its share more while it lasts.
   const base = Math.max(1, Math.round(weaponRoll(fighter, monster, prefix, share) * (now === undefined ? 1 : rallied(fighter.rally, now))));
   const crit = isCrit(fighter, monster, prefix, now, critChance);
-  return { damage: crit ? Math.max(1, Math.round(base * critMultiplierOf(fighter.job))) : base, crit };
+  return { damage: crit ? Math.max(1, Math.round(base * critMultiplierOf(fighter.job))) : base, crit, base };
 };
 
 export const swordRoll = (fighter: Pick<Fighter, "id" | "level"> & Armed, monster: Pick<Monster, "id" | "kind" | "hp">) => weaponHit(fighter, monster, "sword", basicShareOf(fighter.job)).damage;
@@ -3604,8 +3631,9 @@ export const setJob = (field: Field, id: string, job: Job | undefined, jobSkills
   if (was !== job) {
     f.ult = 0;
     f.ultimate = null;
-    // A hawk is an Archer's: it leaves with the class.
+    // A hawk is an Archer's, shadows a Rogue's: each leaves with the class.
     hawkGone(field, f);
+    f.shadows = null;
   }
   // A charge the new class doesn't grant could never be released: drop it (the phone cancels its own, usePlainsRoom).
   const held = chargedSkill(f);
@@ -3964,9 +3992,15 @@ const rallyPack = (field: Field, leader: Monster, fighter: string) => {
 
 /**
  * Hits that land on whatever is in their circle or line over time, not on a monster the Archer aimed at: a rain, a
- * storm, a wall, a star, the Gale Arrow (Fable on #1026: each volley moved the hawk off the boss onto the adds).
+ * storm, a wall, a star, the Gale Arrow (Fable on #1026: each volley moved the hawk off the boss onto the adds); and the
+ * Rogue's rings round them, Fan of Knives and a spin's ticks (Fable on #1028: each tick moved Twin Fang's target).
  */
-const VOLLEY_HITS: ReadonlySet<CastSkill> = new Set<CastSkill>(["arrowrain", "arrowstorm", "stormwall", "fallingstar", "starfall", "galearrow"]);
+const VOLLEY_HITS: ReadonlySet<CastSkill> = new Set<CastSkill>(["arrowrain", "arrowstorm", "stormwall", "fallingstar", "starfall", "galearrow", "fanofknives", "bladestorm", "cyclone"]);
+/**
+ * The Rogue's hits that land on several monsters at once: with the rings above, Dagger Volley's and Barbed Volley's fans.
+ * Like a volley, a fan moves the Rogue's target (`hitLast`) only when there is none (CodeRabbit on #1028).
+ */
+const SPREAD_HITS: ReadonlySet<CastSkill> = new Set<CastSkill>(["daggervolley", "barbedvolley"]);
 
 /**
  * `f` hit `target`. An aimed hit makes it the monster their hawk pecks, the first one a shot hits when it hits several
@@ -3976,7 +4010,7 @@ const VOLLEY_HITS: ReadonlySet<CastSkill> = new Set<CastSkill>(["arrowrain", "ar
  */
 const hitLast = (field: Field, f: Fighter, target: Monster, skill: CastSkill | undefined) => {
   const was = f.lastHit ?? null;
-  const volley = skill !== undefined && VOLLEY_HITS.has(skill);
+  const volley = skill !== undefined && (VOLLEY_HITS.has(skill) || SPREAD_HITS.has(skill));
   const open = was === null || !field.monsters.some((m) => m.id === was.id && m.hp > 0);
   const firstThisTick = was === null || was.at < field.now || was.id === target.id;
   if (volley ? open : firstThisTick || open) f.lastHit = { id: target.id, at: field.now };
@@ -4040,7 +4074,7 @@ const hawkFly = (field: Field, f: Fighter, events: FieldEvent[]) => {
   if (field.now >= flying.until) hawkGone(field, f);
 };
 
-const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind, burn = false, torn = false) => {
+const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind, burn = false, torn = false, plainStruck?: number) => {
   const spec = MONSTERS[target.kind];
   const shell = shellTakes(target, from ?? f);
   // Nailed by this Archer: their own hits on it do more while it lasts, whatever the hit.
@@ -4063,8 +4097,9 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
   target.hp -= damage;
   target.hitAt = field.now;
   if (!burn) target.struck = { by: f.id, at: field.now };
-  // The Archer's own hit (not a burn's tick, a torn barb or their hawk's peck): their hawk goes for it next.
-  const peck = isHawkSkill(skill);
+  // The Archer's own hit (not a burn's tick, a torn barb or their hawk's peck): their hawk goes for it next. A Rogue's
+  // shadow's copy is no more theirs than a peck is: it neither stuns nor pushes, and isn't copied again.
+  const peck = isHawkSkill(skill) || isCloneSkill(skill);
   if (!burn && !torn && !peck) hitLast(field, f, target, skill);
   // A burn's tick only hurts: it doesn't stun its monster or stop a push under way (Fable on #1013: Hallowed Ground's
   // ticks took the sword's 800 ms stun, holding every monster on the circle 80% of its 6 s).
@@ -4101,7 +4136,20 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
     // Any hit on a barbed monster, from anyone, tears Barbed Volley's barb out: once this fighter's own hit is done
     // (`tearBarbs`), so what their skill marks on its hit (Assassinate's `again`, a sure crit, a burst) marks that hit,
     // and a kill the barb makes isn't taken for theirs (CodeRabbit on #1020).
-    if (target.barb) (field.tears ??= []).push(target);
+    // A shadow's copy doesn't tear it: with shadows out, the copy of the very hit that planted it would (Fable on #1028).
+    if (target.barb && !isCloneSkill(skill)) (field.tears ??= []).push(target);
+    // Not a burn's tick or a torn barb either: struck as the Rogue's own hit, a copy of a tear would turn the monster on
+    // them and find them in the smoke, as the tear itself doesn't (Fable on #1028).
+    if (!peck && !burn && !torn && f.shadows && field.now < f.shadows.until) {
+      // A hit on one monster is on the Rogue's target whatever they are locked on; an area's, only on the lock, else
+      // the monster they hit last (Fable on #1028: locked on a boss out of reach, stabs on the add were copied by none).
+      const area = skill !== undefined && (VOLLEY_HITS.has(skill) || SPREAD_HITS.has(skill));
+      const onTarget = !area || target.id === (f.lockedOn ?? f.lastHit?.id);
+      // What the hit would have been without its crit, for the shadows that copy it so: the stab's own unrounded base
+      // where its caller has it (a basic stab, primed or not), else the hit over the class's multiplier.
+      const plain = plainStruck ?? (crit ? struck / critMultiplierOf(f.job) : struck);
+      (field.copies ??= []).push({ by: f.id, monster: target, struck, plain, crit, ...(skill === undefined ? {} : { skill }), onTarget });
+    }
     return dealt;
   }
   slay(field, target, f.id, push, events);
@@ -4228,12 +4276,13 @@ const landBasic = (field: Field, f: Fighter, job: Job, aimer: Spot & { heading: 
   for (const hit of targets) {
     if (!field.monsters.includes(hit.real)) continue;
     const sure = f.sureSwing && f.sureSwing.monster === hit.real.id && field.now < f.sureSwing.until;
-    const { damage, crit } = primedStab(f, hit.real, basic.share, field.now) ?? weaponHit(f, hit.real, "sword", basic.share, field.now, sure ? 1 : undefined);
+    // `base`: the stab before its crit (and a primed stab's bonus on it), unrounded, for a shadow's copy (CodeRabbit on #1028).
+    const { damage, crit, base } = primedStab(f, hit.real, basic.share, field.now) ?? weaponHit(f, hit.real, "sword", basic.share, field.now, sure ? 1 : undefined);
     if (sure) f.sureSwing = null;
     // The stab that lands spends the priming, primed or not by now; Twin Shadows' first of two leaves the second.
     if (f.primed) f.primed = f.primed.left !== undefined && f.primed.left > 1 && field.now < f.primed.until ? { ...f.primed, left: f.primed.left - 1 } : null;
     struck.push(hit.real);
-    dealt += strike(field, f, hit.real, damage, knockFor(aimer, hit, aimer.heading, knock, HIT_STOP_MS), events, undefined, crit, ranged ? aimer : undefined, field.now - rewind);
+    dealt += strike(field, f, hit.real, damage, knockFor(aimer, hit, aimer.heading, knock, HIT_STOP_MS), events, undefined, crit, ranged ? aimer : undefined, field.now - rewind, false, false, base);
     if (sure) {
       const landed = events.findLast((event) => event.kind === "hit" && event.monster === hit.real.id);
       if (landed?.kind === "hit") landed.sure = true;
@@ -4287,7 +4336,7 @@ const primedStab = (f: Fighter, monster: Monster, share: number, now: number) =>
   if (!f.job || !f.primed || now >= f.primed.until) return null;
   // Rallying Cry lifts a primed stab as any other hit (Fable and CodeRabbit on #1023).
   const base = weaponRoll(f, monster, "sword", share) * rallied(f.rally, now);
-  return { damage: Math.max(1, Math.round(base * (critMultiplierOf(f.job) + f.primed.bonus))), crit: true };
+  return { damage: Math.max(1, Math.round(base * (critMultiplierOf(f.job) + f.primed.bonus))), crit: true, base };
 };
 
 /**
@@ -4933,6 +4982,12 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     events.push(castEvent(f, cast, from, { spot, size: fall.radius, lasts: fall.lastsMs, heading: along }));
     return true;
   }
+  if (isCloneSkill(skill)) {
+    // The shadows come at once and stay, copying the Rogue's hits (`shadowCopies`), whatever they do meanwhile.
+    f.shadows = { skill, level, at, until: at + cloneOf(level, skill).ms };
+    events.push(castEvent(f, cast, from, { lasts: cloneOf(level, skill).ms }));
+    return true;
+  }
   if (isHawkSkill(skill)) {
     // The hawk comes at once and stays, pecking what the Archer hits (`hawkFly`), whatever they do meanwhile.
     const hawk = hawkOf(level, skill);
@@ -5163,10 +5218,41 @@ const tearBarb = (field: Field, target: Monster, events: FieldEvent[]) => {
   strike(field, thrower, target, damage, { x: 0, z: 0, speed: 0, left: 0, wait: HIT_STOP_MS }, events, "barbedvolley", crit, undefined, field.now, true, true);
 };
 
-/** Assassinate killed its target: it is ready again at once, and the hit tells the Rogue's phone so (`again`). */
+/**
+ * The hits this step that a Rogue's shadows copy, struck once each is done: each shadow strikes the same monster for its
+ * share of the hit (`cloneShare`), as it was before the monster's cuts, which the copy takes in its turn. Twin Fang's
+ * and Shadow Dance's copy only hits on their Rogue's target (`Copied.onTarget`). A critical
+ * hit is copied as the hit it would have been, but by Shadow Dance, which copies it as one.
+ */
+const shadowCopies = (field: Field, events: FieldEvent[]) => {
+  const copies = field.copies;
+  if (!copies || copies.length === 0) return;
+  delete field.copies;
+  for (const copy of copies) {
+    const f = field.fighters[copy.by];
+    const out = f?.shadows;
+    if (!f || !out || f.dead || field.now >= out.until) continue;
+    const clone = cloneOf(out.level, out.skill);
+    if (clone.onTarget && !copy.onTarget) continue;
+    const share = cloneShare(clone, field.now - out.at);
+    const crit = copy.crit && clone.crits;
+    const struck = clone.crits ? copy.struck : copy.plain;
+    for (let n = 0; n < clone.clones; n++) {
+      if (!field.monsters.includes(copy.monster) || copy.monster.hp <= 0) break;
+      strike(field, f, copy.monster, Math.max(1, Math.round(struck * share)), { x: 0, z: 0, speed: 0, left: 0, wait: HIT_STOP_MS }, events, out.skill, crit, undefined, field.now);
+      // The copy finished what Assassinate struck: it is ready again, as if the stab had (Fable on #1028).
+      if (copy.skill === "assassinate" && copy.monster.hp <= 0) readyAgain(f, "assassinate", copy.monster, events);
+    }
+  }
+};
+
+/**
+ * Assassinate killed its target: it is ready again at once, and its hit tells the Rogue's phone so (`again`). Its own
+ * hit, not a shadow's copy that finished the kill: the phone resets the skill the hit names (CodeRabbit on #1028).
+ */
 const readyAgain = (f: Fighter, skill: JobSkillId, target: Monster, events: FieldEvent[]) => {
   f.readyAt[skill] = 0;
-  const landed = events.findLast((event) => event.kind === "hit" && event.monster === target.id && event.by === f.id);
+  const landed = events.findLast((event) => event.kind === "hit" && event.monster === target.id && event.by === f.id && event.skill === skill);
   if (landed?.kind === "hit") landed.again = true;
 };
 
@@ -6049,6 +6135,7 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
   f.cast = null;
   f.orb = null;
   hawkGone(field, f);
+  f.shadows = null;
   f.lastHit = null;
   letGo(f, field.now);
   f.safe = null;
@@ -7375,8 +7462,10 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     swing(field, f, events);
     drink(field, f, events);
     tearBarbs(field, events);
+    shadowCopies(field, events);
   }
   tearBarbs(field, events);
+  shadowCopies(field, events);
   hideInSmoke(field);
   for (const m of field.monsters) moveMonster(field, m, dt, events);
   // Trains after touches: a monster's bump in the same step would otherwise take the place of the train's throw and
