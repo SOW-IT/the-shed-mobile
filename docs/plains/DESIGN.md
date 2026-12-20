@@ -1790,7 +1790,7 @@ A plan, not built yet. Daniel, 8 Dec: "show skill tree that the next part is unl
 
 Parents at rank 10, from the code on 8 Dec (after #842): Twin Claw 2 x 145%, 5.5 s; Blink 4.85 units, 6.9 s; Group Heal 52 HP you and 104 others, 3.4 units, 13.7 s; Double Shot 2 x 134.5%, 5.5 s; Roll Shot 117%, 6.9 s; Arrow Rain 6 x 54%, 2.05 units, 12.4 s; Twin Stab 2 x 135%, 6.9 s; Dodge 0.49 s, 2 s; Fan of Knives 125% in 3.1 units, 8.2 s; Cleave up to 310%, 9.5 s; Charge 240%, 8.2 s; Iron Wall 39% for 8.7 s, 20.2 s. Take them from the code again when building.
 
-Since 20 Dec 2026 every distance Blink, Warp, Nova Step, Singularity and Shock Step take you is 70% of what this table and the one above say (Daniel: "decrease the range of the dodge skills for mage by 30% overall, especially the mage tp"): Warp and Nova Step 3.54 to 3.85 units over ranks 1 to 5.
+Since 20 Dec 2026 every distance Blink, Warp, Nova Step, Singularity and Shock Step take you is 70% of what this table and the Parents list say (the Blink row in the table above already shows the shorter distances, so don't cut it again; Daniel: "decrease the range of the dodge skills for mage by 30% overall, especially the mage tp"): Warp and Nova Step 3.54 to 3.85 units over ranks 1 to 5.
 
 | Class | From | Upgrade | What it does | Rank 1 | Rank 10 |
 | --- | --- | --- | --- | --- | --- |
