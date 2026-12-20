@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.209] - 2026-12-20
+
+### Fixed
+- Shadow Clone and its upgrades play the Rogue's shadow sound when cast. They played nothing, as the sound effects and Shadow Clone came in side by side.
+
 ## [2.17.208] - 2026-12-20
 
 ### Added
