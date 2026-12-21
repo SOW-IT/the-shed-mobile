@@ -13,6 +13,8 @@ const EFFECTS = {
   "skill-blink": require("../../assets/sounds/effects/skill-blink.wav") as number,
   "skill-fire": require("../../assets/sounds/effects/skill-fire.wav") as number,
   "skill-arcane": require("../../assets/sounds/effects/skill-arcane.wav") as number,
+  "skill-arcane-burst": require("../../assets/sounds/effects/skill-arcane-burst.wav") as number,
+  "skill-arcane-chain": require("../../assets/sounds/effects/skill-arcane-chain.wav") as number,
   "skill-heal": require("../../assets/sounds/effects/skill-heal.wav") as number,
   "skill-volley": require("../../assets/sounds/effects/skill-volley.wav") as number,
   "skill-rain": require("../../assets/sounds/effects/skill-rain.wav") as number,
