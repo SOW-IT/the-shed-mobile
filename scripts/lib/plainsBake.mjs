@@ -29,6 +29,7 @@ async function fieldHashes(page) {
   const { PLAINS, hasMeadow } = await load("shared/plains.ts");
   const { HEALING_SPOTS } = await load("shared/plainsFountain.ts");
   const { isBlocked } = await load("shared/plainsGround.ts");
+  const { signalFoot } = await load("src/world/plains/signalFoot.ts");
   const { bakedPlant, plantsOn } = await load("src/world/plains/meadow.ts");
   for (const [map, field] of Object.entries(PLAINS)) {
     const region = map.replace(/\d+$/, "");
@@ -39,6 +40,13 @@ async function fieldHashes(page) {
     const plants = hasMeadow(map) ? plantsOn(art).filter((p, i) => bakedPlant(map, i) && !isBlocked(field.layout, p)) : [];
     if (plants.length && !grade) throw new Error("Missing meadow palette for " + map);
     const input = {
+      signals: field.tracks?.flatMap((track) => [signalFoot(track, "start"), signalFoot(track, "end")]),
+      rails: region === "metro" ? [
+        ...field.tracks ?? [], ...field.sidings ?? [], ...field.engine?.lanes ?? [],
+        ...field.engine?.spurs.map((spur) => spur.track) ?? [],
+      ] : undefined,
+      floor: field.cave && { edges: field.layout.edges, blocks: field.layout.blocks },
+      cave: field.cave, levers: field.engine?.levers, drains: field.drains,
       map, region, grade, art, plants, base: url(name), light: mask && url(mask + "-light.png"),
       portals: field.portals, trees: field.trees, snow: field.snow ?? [], fire: HEALING_SPOTS.find((spot) => spot.place === map),
     };
@@ -77,7 +85,7 @@ export async function bake(page) {
   writeFileSync(new URL("./plainsBake.json", import.meta.url), JSON.stringify(hashes, null, 2) + "\n");
 }
 
-async function paint({ map, region, grade, art, plants, base, light, portals, trees, snow, fire }) {
+async function paint({ signals, rails, floor, cave, levers, drains, map, region, grade, art, plants, base, light, portals, trees, snow, fire }) {
   const image = async (src) => {
     const img = new Image();
     img.src = src;
@@ -164,6 +172,125 @@ async function paint({ map, region, grade, art, plants, base, light, portals, tr
     c.fillRect(-1, -1, 2, 2);
     c.restore();
   };
+  const camp = map === "cavecamp";
+  const station = region === "metro";
+  if (cave || camp || station) {
+    // Split-tone the stone and the existing pools of station light.
+    const sodium = [255, 170, 42];
+    const pixels = c.getImageData(0, 0, w, h);
+    const data = pixels.data;
+    const shadows = cave ? [25, 16, 68] : camp ? [42, 29, 80] : [8, 29, 64];
+    const highlights = cave ? [110, 228, 248] : camp ? [240, 191, 212] : [182, 245, 249];
+    for (let i = 0; i < data.length; i += 4) {
+      const tone = (data[i] + 2 * data[i + 1] + data[i + 2]) / 1020;
+      const amber = station ? Math.min(1, Math.max(0, (data[i] - data[i + 2] + 4) / 26)) : 0;
+      const t = tone ** 2;
+      for (let j = 0; j < 3; j++) {
+        const top = highlights[j] + (sodium[j] - highlights[j]) * amber;
+        data[i + j] = data[i + j] * 0.62 + (shadows[j] * (1 - t) + top * t) * 0.38 + (tone - 0.5) * 68;
+      }
+    }
+    c.putImageData(pixels, 0, 0);
+    c.save();
+    c.globalCompositeOperation = "screen";
+    const gleam = (a, b, tint, size) => {
+      pool(a, b, unit * size, deep * size * 0.82, tint + "72");
+      for (let i = 0; i < 24; i++) {
+        const px = a + (random() - 0.5) * unit * size * 1.38;
+        const py = b + (random() - 0.5) * deep * size;
+        const r = unit * (0.011 + random() * 0.024);
+        pool(px, py, r * 4, r * 4, tint + "80");
+        oval(px, py, r, r, "#fffce3bd");
+      }
+    };
+    if (camp) {
+      // Lantern heads and feet in the original painting.
+      for (const [a, b] of [[110, 28], [210, 24], [310, 28], [110, 162], [310, 162]]) {
+        const px = w * a / 420;
+        const py = h * b / 194;
+        pool(px, py, w * 0.047, h * 0.1, "#ffb328ca");
+        gleam(px, py + h * 0.12, "#ff9b26", 2.4);
+      }
+      if (fire) gleam(x(fire.x), y(fire.z), "#ffca87", 2.6);
+    }
+    if (cave) {
+      // Mineral seams only. The moving darkness still controls visibility
+      // and the bright halo belongs exclusively to a lit crystal.
+      for (const crystal of cave.crystals) {
+        const a = x(crystal.x);
+        const b = y(crystal.z);
+        pool(a, b, unit * 1.4, deep * 0.72, "#9d59ff38");
+        for (let i = 0; i < 17; i++) {
+          const angle = random() * Math.PI * 2;
+          const d = 0.32 + random() ** 2 * 0.89;
+          const px = a + unit * d * Math.cos(angle);
+          const py = b + deep * d * Math.sin(angle);
+          oval(px, py, unit * 0.08, deep * 0.025, "#bb96e45c", angle);
+        }
+      }
+      if (cave.daylight) gleam(x(cave.daylight.x), y(cave.daylight.z), "#88f3ff", cave.daylight.reach);
+      // Keep the whole mark inside the walkable edges, clear of wall tops.
+      const onFloor = (a, b, rx, rz) => {
+        const px = art.minX + a / unit;
+        const pz = art.minZ + b / deep;
+        const { edges, blocks } = floor;
+        if (px - rx < edges.minX || px + rx > edges.maxX || pz - rz < edges.minZ || pz + rz > edges.maxZ) return false;
+        return !blocks.some((block) => block.shape === "box"
+          ? px + rx >= block.minX && px - rx <= block.maxX && pz + rz >= block.minZ && pz - rz <= block.maxZ
+          : Math.abs(px - block.x) <= block.rx + rx && Math.abs(pz - block.z) <= block.rz + rz);
+      };
+      // Broken rings where drips land on the damp stone.
+      for (let i = 0; i < 19; i++) {
+        const a = random() * w;
+        const b = random() * h;
+        if (!onFloor(a, b, 0.86, 0.38)) continue;
+        pool(a, b, unit * 0.86, deep * 0.38, "#358feb45");
+        for (const radius of [0.19, 0.33]) {
+          c.beginPath();
+          c.ellipse(a, b, unit * radius, deep * radius * 0.43, 0, i, i + 4.8);
+          c.strokeStyle = "#8ddcff69";
+          c.lineWidth = 1.4;
+          c.stroke();
+        }
+      }
+      // The ellipse rotates in image pixels. Convert its bounding box back
+      // to floor units only after rotating, since the two axes scale differently.
+      const rx = unit * 2;
+      const ry = deep * 0.94;
+      const angle = -0.32;
+      const extentX = Math.hypot(rx * Math.cos(angle), ry * Math.sin(angle)) / unit;
+      const extentZ = Math.hypot(rx * Math.sin(angle), ry * Math.cos(angle)) / deep;
+      for (let i = 0; i < 47; i++) {
+        const a = random() * w;
+        const b = random() * h;
+        if (!onFloor(a, b, extentX, extentZ)) continue;
+        pool(a, b, rx, ry, i % 2 ? "#26bede29" : "#823eff36", angle);
+        for (let j = 0; j < 6; j++) {
+          oval(a + (random() - 0.5) * unit, b + (random() - 0.5) * deep * 0.5, unit * random() * 0.15, 0.9, "#8fedff68", -0.2);
+        }
+      }
+    }
+    if (station) {
+      // Only the live lamp shows the state of the line.
+      for (const post of signals ?? []) pool(x(post.x), y(post.z), unit * 0.85, deep * 0.47, "#fff3ac94");
+      for (const drain of drains ?? []) pool(x(drain.x), y(drain.z), unit, deep * 0.55, "#36dfff55");
+      for (const lever of levers ?? []) gleam(x(lever.x), y(lever.z), "#ffbb43", 1.15);
+      for (let i = 0; i < 750; i++) {
+        const px = Math.floor(random() * w);
+        const py = Math.floor(random() * h);
+        const k = (py * w + px) * 4;
+        if (data[k + 1] < 170) continue;
+        // Include the full streak and its soft edge, including at crossings.
+        if (rails.some((rail) => px + unit * 0.74 >= x(rail.minX) && px - unit * 0.74 <= x(rail.maxX)
+          && py + 3 >= y(rail.minZ) && py - 3 <= y(rail.maxZ))) continue;
+        const tint = data[k] > data[k + 2] ? "#ffbd41" : "#82efff";
+        pool(px, py, unit * 0.74, 3, tint + "65");
+        oval(px, py, random() * unit * 0.21, 0.8, "#fffde975");
+      }
+    }
+    for (const gate of portals) gleam(x(gate.x), y(gate.z), cave ? "#46eaff" : "#ffbf48", 2.1);
+    c.restore();
+  }
   for (const tree of trees) {
     const a = x(tree.x);
     const b = y(tree.z);

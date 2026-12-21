@@ -122,7 +122,18 @@ describe("the tree's power", () => {
     expect(Math.round((withShadows / bestDps("rogue", points, JOB_SKILL_MAX)) * 1000) / 1000).toBe(1.138);
     expect(Math.round(withShadows * 100) / 100).toBe(3.61);
     expect(bestDps("rogue", jobPoints(19), JOB_SKILL_MAX, undefined, true, 19)).toBe(bestDps("rogue", jobPoints(19), JOB_SKILL_MAX));
-    expect(treePower(75)).toBe(1.39);
+    // 1.39 then; PR 10's Leap takes it on to 1.42 (below).
+    expect(treePower(75)).toBeGreaterThanOrEqual(1.39);
+  });
+
+  test("the Warrior's fourth skill (PR 10) adds about 12% for the Warrior at Lv. 75, from Lv. 20: the plan's 3.09; 1.42 at the top", () => {
+    const points = jobPoints(75);
+    const withLeap = bestDps("warrior", points, JOB_SKILL_MAX, undefined, true, 75);
+    // Aftershock's two rings on the one monster its landing holds there, at its cooldown with the hold.
+    expect(Math.round((withLeap / bestDps("warrior", points, JOB_SKILL_MAX)) * 1000) / 1000).toBe(1.117);
+    expect(Math.round(withLeap * 100) / 100).toBe(3.05);
+    expect(bestDps("warrior", jobPoints(19), JOB_SKILL_MAX, undefined, true, 19)).toBe(bestDps("warrior", jobPoints(19), JOB_SKILL_MAX));
+    expect([treePower(60), treePower(61), treePower(75), treePower(90)]).toEqual([1.4, 1.41, 1.42, 1.42]);
   });
 
   test("monster HP never falls from one level to the next", () => {

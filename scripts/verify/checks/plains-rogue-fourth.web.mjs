@@ -149,6 +149,9 @@ try {
   await dance.screenshot({ path: `${OUT}/plains-rogue-fourth-1-tree.png` });
   await dance.getByTestId("plains-skills-close").click();
   await intoHighlands(dance);
+  // Up to a monster first: the shadow is out 8 s, and on #1032's CI run the walk to the nearest one took them all.
+  const close = await hunt(dance, () => window.seen.me !== null && window.seen.monsters.some((m) => Math.hypot(m.x - window.seen.me.x, m.z - window.seen.me.z) <= 1.5));
+  await expect(dance, "the Rogue walks up to a monster", close);
   await dance.keyboard.press(await ringKey(dance, "Shadow Dance"));
   await expect(dance, "a press of Shadow Dance calls the shadow", dance.waitForFunction(() => window.seen.shadows?.skill === "shadowdance").then(() => true, () => false));
   await expect(dance, "one shadow stands by the Rogue", dance.waitForFunction(() => window.seen.drawn === 1, undefined, { timeout: 5_000 }).then(() => true, () => false));

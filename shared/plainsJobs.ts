@@ -209,6 +209,20 @@ type JobSkillRow = {
   clones?: number;
   cloneOn?: "target" | "every";
   cloneCrits?: true;
+  /**
+   * Leap (and its upgrades): held and aimed like a rain, the Warrior leaps to the spot in `airMs`, unhurt, and lands on
+   * every monster within the row's `radius`. Aftershock's second ring, `ringMs` after the landing, hits within
+   * `ringRadius` for `ring`. Guardian Leap lands by the party member in most trouble within `guardReach` (else where
+   * aimed) and turns every monster within `tauntRadius` of them on the Warrior for `tauntMs`; Last Stand's, on landing,
+   * also have them take `cut` less for `wallMs` and the Warrior stand steady as long.
+   */
+  airMs?: number;
+  ring?: Scale;
+  ringRadius?: number;
+  ringMs?: number;
+  guardReach?: number;
+  tauntRadius?: number;
+  tauntMs?: number;
 };
 
 const RANGED_STUN_MS = 300;
@@ -335,6 +349,15 @@ export const JOB_SKILL_TABLE = {
   // Daniel, 11 Dec 2026: "make it so the warrior becomes invincible and the enemies are stunned and the charge itself is longer, so bad i always get recoil". About twice as far (was 1.2 units in 400 ms) in 500 ms: 750 ms, at the old speed, kept the Warrior busy long enough to drop them below 15% ahead of the Archer at rank 10 (plainsJobSkills.test.ts). It stuns 1.5 s, to 2 s at rank 10, a boss half that.
   rush: { job: "warrior", name: "Charge", blurb: "Rush ahead, unhurt, into the monsters in your way, knocking them back and stunning them: they can't move or attack for a moment. A boss is stunned for half as long.", charge: false, cooldownMs: [9000, -300], lastsMs: 500, damage: [1.5, 0.1], distance: [2.5, 0], radius: [1.2, 0], moveMs: 500, dazeMs: [1500, 55.5556], knockback: 1.6 },
   ironwall: { job: "warrior", name: "Iron Wall", blurb: "Brace yourself: take less damage for a while.", charge: false, cooldownMs: [20000, -500], lastsMs: 300, cut: [0.3, 0.01], wallMs: [6000, 300] },
+  // The Warrior's fourth skill, Leap (docs/plains/plans/skills-layer3.md, section 4; PR 10), the thirteenth round, from
+  // Lv. 20. Aftershock hits twice (the landing, its ring 0.6 s later): a melee hit's 800 ms holds what the landing hits
+  // where its ring will find it (Fable on #1032). Held and aimed up to 4 units like a rain, a 0.6 s leap, unhurt, onto the spot. The plan's 13 s (11 s for
+  // Earthquake and Aftershock) is 10000 (8461.5) here, the rank-5 10% showing 11.7 s (and on the upgrades at every rank).
+  leap: { job: "warrior", name: "Leap", blurb: "Hold and aim, let go to leap onto the spot, unhurt in the air, and land on every monster there, knocking them back.", set: 13, opensAt: 20, charge: true, cooldownMs: [10000, 0], lastsMs: 600, hitsAtMs: [600], damage: [1.4625, 0.0375], radius: [1.8, 0], reach: [4, 0], fullMs: 300, minHoldMs: 300, airMs: 600, safeMs: [600, 0], knockback: 1 },
+  earthquake: { job: "warrior", name: "Earthquake", blurb: "A heavier leap: you land harder, on every monster in a wider ring, and stun them. A boss isn't stunned.", from: "leap", set: 13, charge: true, cooldownMs: [8461.5, 0], lastsMs: 600, hitsAtMs: [600], damage: [2.2625, 0.0375], radius: [2.4, 0], reach: [4, 0], fullMs: 300, minHoldMs: 300, airMs: 600, safeMs: [600, 0], dazeMs: [800, 0], knockback: 1 },
+  aftershock: { job: "warrior", name: "Aftershock", blurb: "Earthquake's landing, and a moment later a second, wider ring shakes every monster round you again.", from: "earthquake", set: 13, charge: true, cooldownMs: [8461.5, 0], lastsMs: 600, hitsAtMs: [600], damage: [2.2625, 0.0375], radius: [2.4, 0], reach: [4, 0], fullMs: 300, minHoldMs: 300, airMs: 600, safeMs: [600, 0], dazeMs: [800, 0], ring: [1.175, 0.025], ringRadius: 3.2, ringMs: 600, stunMs: MELEE_STUN_MS, knockback: 1 },
+  guardianleap: { job: "warrior", name: "Guardian Leap", blurb: "Leap to the party member in most trouble near you (or where you aim) and land on the monsters there. Every monster round them turns on you.", from: "leap", set: 13, charge: true, cooldownMs: [10000, 0], lastsMs: 600, hitsAtMs: [600], damage: [1.975, 0.025], radius: [1.8, 0], reach: [4, 0], fullMs: 300, minHoldMs: 300, airMs: 600, safeMs: [600, 0], guardReach: 6, tauntRadius: 3, tauntMs: 4000, knockback: 1 },
+  laststand: { job: "warrior", name: "Last Stand", blurb: "Guardian Leap, and on landing the one you leapt to takes far less damage for a while, and you can't be knocked back.", from: "guardianleap", set: 13, charge: true, cooldownMs: [10000, 0], lastsMs: 600, hitsAtMs: [600], damage: [1.975, 0.025], radius: [1.8, 0], reach: [4, 0], fullMs: 300, minHoldMs: 300, airMs: 600, safeMs: [600, 0], guardReach: 6, tauntRadius: 3, tauntMs: 4000, cut: [0.3875, 0.0125], wallMs: [5000, 0], knockback: 1 },
 } as const satisfies Record<string, JobSkillRow>;
 
 export type JobSkillId = keyof typeof JOB_SKILL_TABLE;
@@ -366,7 +389,7 @@ export const rootOf = (id: JobSkillId): JobSkillId => {
  * Mage's, the Archer's, the Rogue's and the Warrior's layer 3; round 10 the Mage's fourth skill, Arcane Orb, with its
  * upgrades and layer 3s; round 11 the Archer's, Hawk Companion; round 12 the Rogue's, Shadow Clone.
  */
-export const UPGRADE_SET = 12;
+export const UPGRADE_SET = 13;
 const upgradeSetOf = (id: JobSkillId) => jobSkillRow(id).set ?? 1;
 /** Blink and its upgrades: you vanish and are at once where it lands. */
 const BLINKS: readonly CastSkill[] = ["blink", "warp", "novastep", "singularity", "shockstep"];
@@ -599,6 +622,26 @@ export const cloneOf = (rank: number, id: CloneSkill = "shadowclone") => {
 /** The share each shadow copies `ms` into its stay: from its start's to its end's, in a straight line. */
 export const cloneShare = (clone: ReturnType<typeof cloneOf>, ms: number) => clone.from + (clone.to - clone.from) * Math.min(1, Math.max(0, ms / clone.ms));
 
+/** Leap and its upgrades: a held, aimed leap onto a spot, landing on the monsters there. */
+export type LeapSkill = "leap" | "earthquake" | "aftershock" | "guardianleap" | "laststand";
+export const isLeapSkill = (skill: CastSkill | undefined): skill is LeapSkill => skill === "leap" || skill === "earthquake" || skill === "aftershock" || skill === "guardianleap" || skill === "laststand";
+/**
+ * Leap (or an upgrade) at `rank`: how far it reaches, how long the Warrior is in the air, the landing's share and
+ * ring, its stun (Earthquake's, Aftershock's), Aftershock's second ring, and Guardian Leap's (and Last Stand's) guard.
+ */
+export const leapOf = (rank: number, id: LeapSkill = "leap") => {
+  const row: JobSkillRow = jobSkillRow(id);
+  return {
+    reach: jobReach(id, rank),
+    airMs: row.airMs ?? 0,
+    share: jobDamageShare(id, rank),
+    radius: jobRadius(id, rank),
+    dazeMs: Math.round(atRank(row.dazeMs, rank)),
+    ring: row.ring ? { share: strongerAtRank(id, row.ring, rank), radius: row.ringRadius ?? 0, afterMs: row.ringMs ?? 0 } : null,
+    guard: row.guardReach ? { reach: row.guardReach, tauntRadius: row.tauntRadius ?? 0, tauntMs: row.tauntMs ?? 0, cut: strongerAtRank(id, row.cut, rank), wallMs: Math.round(strongerAtRank(id, row.wallMs, rank)) } : null,
+  };
+};
+
 /** A fourth class skill, or an upgrade or layer 3 under one: the level its skill opens at (Lv. 20), or 0 for the rest. */
 export const opensAtOf = (id: JobSkillId) => jobSkillRow(rootOf(id)).opensAt ?? 0;
 /**
@@ -768,7 +811,9 @@ const moreOnOne = (id: JobSkillId, rank: number) => {
   const barb = row.barb ? strongerAtRank(id, row.barb, rank) : 0;
   // Orb Explosion's burst on the monster the orb touched (one monster: Chain Reaction's kill-burst has nothing to reach).
   const burst = row.burst ? strongerAtRank(id, row.burst, rank) : 0;
-  return burn + (row.collapse ? strongerAtRank(id, row.collapse, rank) : 0) + barb + burst;
+  // Aftershock's second ring, on the monster its landing held there.
+  const ring = row.ring ? strongerAtRank(id, row.ring, rank) : 0;
+  return burn + (row.collapse ? strongerAtRank(id, row.collapse, rank) : 0) + barb + burst + ring;
 };
 
 const hitsOnOne = (id: JobSkillId, rank: number) => {

@@ -86,6 +86,10 @@ test("a burn's tick plays no knockback; a wormhole drags by its own row's pull; 
   // Fable on #1023: Battering Ram's carried monsters are moved by the room, so the phone plays no knock for them.
   expect(skillKnock({ skill: "batteringram", carried: true }, target, me, 0, HIT_STOP_MS)).toBeNull();
   expect(skillKnock({ skill: "batteringram" }, target, me, 0, HIT_STOP_MS)?.push).toBeDefined();
+  // CodeRabbit on #1032: Aftershock's landing holds its monsters for the second ring; that ring pushes from where it shook.
+  expect(skillKnock({ skill: "aftershock", held: true }, target, me, 0, HIT_STOP_MS)).toBeNull();
+  const ring = skillKnock({ skill: "aftershock", pushedFrom: { x: 0, z: 0 } }, target, me, 0, HIT_STOP_MS)?.push;
+  expect(ring?.z).toBeGreaterThan(0);
   const hole = { x: 0, z: 0 };
   expect(skillKnock({ skill: "singularity", pull: hole }, target, me, 0, HIT_STOP_MS)?.push?.left).toBeCloseTo(0.8);
   expect(skillKnock({ skill: "warp", pull: hole }, target, me, 0, HIT_STOP_MS)?.push?.left).toBeCloseTo(0.6);

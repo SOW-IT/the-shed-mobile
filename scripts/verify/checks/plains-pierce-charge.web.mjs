@@ -148,11 +148,42 @@ const pierceFor = async (page, holdMs, label, keys) => {
   return { ...trail, drift, key, bumped };
 };
 
+/** From the World, or the Garden after a defeat, to The Plains 1, ready to fight. */
+const enterPlains = async (page) => {
+  await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
+  if ((await page.getByTestId("plains-me").count()) === 0) {
+    await page.getByTestId("world-map-open").click();
+    await page.getByTestId("world-map-spot-plains1").click();
+    await page.getByTestId("teleport-yes").click();
+    await page.getByTestId("plains-me").waitFor({ state: "attached" });
+  }
+  await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+  await page.getByTestId(RING).waitFor({ state: "attached" });
+};
+
+/**
+ * The check's Archer is Lv. 1, on 50 HP, and the snails of The Plains 1 can wear it down over the waits: on #1032 it
+ * was defeated beside a gate, and the step off it waited 60 s on a fighter who couldn't walk. Defeated, it goes back to
+ * the Garden and in again, and that lunge counts as one of its tries.
+ */
+const standUp = async (page) => {
+  for (const key of [...Object.keys(WAYS), "q"]) await page.keyboard.up(key);
+  await page.getByTestId("plains-defeated").getByRole("button").click();
+  await page.getByTestId("plains-defeated").waitFor({ state: "detached" });
+  await enterPlains(page);
+  await page.waitForFunction(() => window.pierceSeen.last !== null && window.pierceSeen.last.hp > 0);
+  console.log("defeated by the snails: back to the Garden and in again");
+};
+
 /** A lunge nothing hit you after, tried up to three times. */
 const cleanPierce = async (page, holdMs, label, keys) => {
   for (let tries = 1; ; tries++) {
-    const lunge = await pierceFor(page, holdMs, label, keys);
-    if (!lunge.bumped || tries === 3) return lunge;
+    const lunge = await pierceFor(page, holdMs, label, keys).catch(async (error) => {
+      if (tries === 3 || (await page.getByTestId("plains-defeated").count()) === 0) throw error;
+      return null;
+    });
+    if (lunge === null) await standUp(page);
+    else if (!lunge.bumped || tries === 3) return lunge;
   }
 };
 
@@ -165,15 +196,7 @@ try {
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
 
   await page.goto(`${BASE}/world`);
-  await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
-  if ((await page.getByTestId("plains-me").count()) === 0) {
-    await page.getByTestId("world-map-open").click();
-    await page.getByTestId("world-map-spot-plains1").click();
-    await page.getByTestId("teleport-yes").click();
-    await page.getByTestId("plains-me").waitFor({ state: "attached" });
-  }
-  await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
-  await page.getByTestId(RING).waitFor({ state: "attached" });
+  await enterPlains(page);
   await page.waitForFunction(() => window.pierceSeen.last !== null);
   const knowsPierce = () => window.pierceSeen.learned.some((skill) => skill.id === "pierce" && skill.level >= 1);
   if (!(await page.evaluate(knowsPierce))) {

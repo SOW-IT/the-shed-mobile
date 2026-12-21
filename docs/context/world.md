@@ -991,7 +991,7 @@ _Avoid_: tier 3, third upgrade, ultimate (an Ultimate is the meter skill)
 **Fourth skill**:
 A class's fourth class skill, from Lv. 20, on the fourth button: the Mage's
 Arcane Orb from 19 Dec 2026, the Archer's Hawk Companion and the Rogue's Shadow
-Clone from 20 Dec 2026, the Warrior's to come. It has its own pair of
+Clone and the Warrior's Leap from 20 Dec 2026. It has its own pair of
 **Upgrades** and a **Layer 3** under each, as the first three do. Before
 Lv. 20 it shows in the **Skill tree**, shut.
 _Avoid_: fourth slot skill, bonus skill, ultimate (an Ultimate is the meter skill)
@@ -1015,6 +1015,15 @@ same monster, at a share that grows while it stays. Split Shade has two, Shadow
 Army three. A copy pushes and stuns nothing. Not Shadow Step, a sidestep, or
 Shadow Veil, the Rogue's **Ultimate**.
 _Avoid_: clone (in copy; the skill is Shadow Clone), decoy, double
+
+**Leap**:
+The Warrior's **Fourth skill**: held and aimed like a rain, a leap of up to 4
+units onto the spot (onto the monster locked on), unhurt in the air, landing on
+every monster round it. Earthquake lands wider and stuns; Aftershock's landing
+holds them there and a second ring knocks them back. Guardian Leap lands beside
+the party member in most trouble and turns the monsters round them on the
+Warrior; Last Stand also guards that friend and steadies the Warrior.
+_Avoid_: jump, slam (Ground Slam was another draft), dash
 
 **Path**:
 The **Upgrade** you chose from a pair, with the **Layer 3** under it. Wilfred

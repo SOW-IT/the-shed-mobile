@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { gearSeen } from "@shared/plainsGear";
-import { chargeGrowth, isHavenSkill, jobRadius, type Job } from "@shared/plainsJobs";
+import { chargeGrowth, isHavenSkill, isLeapSkill, jobRadius, type Job } from "@shared/plainsJobs";
 import { PinMark, StarAim } from "./ArcherFx";
 import { HushMark, NailMark, StarfallAim, StompWave, StormWallAim } from "./ArcherLayer3Fx";
 import { CompanionHawk, SpotMark } from "./ArcherFourthFx";
@@ -21,6 +21,7 @@ import { weaponLook } from "./gearLook";
 import { ROLL_KNEEL } from "./classPoses";
 import { TRAIL_MS, SkillTrail } from "./SkillFx";
 import { DazedStars } from "./WarriorFx";
+import { LeapAim } from "./WarriorFourthFx";
 
 const CAM = fixedCamera(PREVIEW_WIDTH, PREVIEW_HEIGHT, PREVIEW_K, PREVIEW_FOCUS);
 const FLAT = fixedCamera(PREVIEW_WIDTH, PREVIEW_HEIGHT, PREVIEW_K, { x: PREVIEW_WIDTH / 2 / PREVIEW_K, z: PREVIEW_HEIGHT / 2 / (PREVIEW_K * TILT) });
@@ -77,6 +78,8 @@ export const MovePreview = memo(function MovePreview({ job, move, t }: { job: Jo
             <StormWallAim cam={FLAT} from={fighter} at={aim} length={PREVIEW_WALL_LENGTH} now={t} />
           ) : charged === "arrowrain" || charged === "arrowstorm" ? (
             <RainCharge cam={FLAT} at={aim} radius={jobRadius(charged, 1)} share={chargeGrowth(charged, t - charging)} now={t} />
+          ) : charged !== null && isLeapSkill(charged) ? (
+            <LeapAim cam={FLAT} at={aim} radius={jobRadius(charged, 1)} now={t} />
           ) : null}
         </View>
       ) : null}

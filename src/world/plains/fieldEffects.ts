@@ -1,16 +1,16 @@
 import { type FieldEvent, MONSTERS, PUDDLE_MS, SPOIL_NAMES } from "../../../shared/plains";
 import { GEAR, type GearId } from "../../../shared/plainsGear";
 import { isPotionId } from "../../../shared/plainsPotions";
-import { isDodgeSkill, isLungeStab, isWarCry, isPierceSkill, isRollSkill, isRushSkill, isStarSkill, isTeleportSkill, type CastSkill, type Job } from "../../../shared/plainsJobs";
+import { isDodgeSkill, isLeapSkill, isLungeStab, isWarCry, isPierceSkill, isRollSkill, isRushSkill, isStarSkill, isTeleportSkill, JOB_SKILL_TABLE, type CastSkill, type Job, type LeapSkill } from "../../../shared/plainsJobs";
 import { GALE } from "../../../shared/plainsUltimates";
 import type { ShotTime } from "./shotTiming";
 import type { Effect, TrailSkill, ZoneSkill } from "./usePlainsRoom";
 import { damageNumber } from "./damageNumber";
 
 const TRAILS: readonly CastSkill[] = ["dash", "pierce", "blink", "dodge", "rollshot", "twinstab", "rush"] satisfies TrailSkill[];
-const ZONES: readonly CastSkill[] = ["arcaneorb", "orbexplosion", "chainreaction", "meteororb", "meteorshower", "groupheal", "arrowrain", "arrowstorm", "fallingstar", "fanofknives", "bladestorm", "daggervolley", "smokebomb", "cleave", "crushingblow", "whirlwind", "warcry", "warp", "novastep", "sanctuary", "guardianlight", "singularity", "shockstep", "hallowedground", "lifeward", "stormwall", "starfall", "cyclone", "barbedvolley", "smokescreen", "staggerblow", "rallyingcry"] satisfies ZoneSkill[];
+const ZONES: readonly CastSkill[] = ["arcaneorb", "orbexplosion", "chainreaction", "meteororb", "meteorshower", "groupheal", "arrowrain", "arrowstorm", "fallingstar", "fanofknives", "bladestorm", "daggervolley", "smokebomb", "cleave", "crushingblow", "whirlwind", "warcry", "warp", "novastep", "sanctuary", "guardianlight", "singularity", "shockstep", "hallowedground", "lifeward", "stormwall", "starfall", "cyclone", "barbedvolley", "smokescreen", "staggerblow", "rallyingcry", "leap", "earthquake", "aftershock", "guardianleap", "laststand"] satisfies ZoneSkill[];
 /** Zones that last as long as the room says and are timed by its clock, so what they show keeps step with what lands. */
-const TIMED_ZONES: readonly CastSkill[] = ["arcaneorb", "orbexplosion", "chainreaction", "meteororb", "meteorshower", "arrowrain", "arrowstorm", "fallingstar", "stormwall", "starfall", "bladestorm", "cyclone", "daggervolley", "barbedvolley", "smokebomb", "smokescreen", "cleave", "crushingblow", "staggerblow", "whirlwind", "warp", "sanctuary", "singularity", "hallowedground"];
+const TIMED_ZONES: readonly CastSkill[] = ["arcaneorb", "orbexplosion", "chainreaction", "meteororb", "meteorshower", "arrowrain", "arrowstorm", "fallingstar", "stormwall", "starfall", "bladestorm", "cyclone", "daggervolley", "barbedvolley", "smokebomb", "smokescreen", "cleave", "crushingblow", "staggerblow", "whirlwind", "warp", "sanctuary", "singularity", "hallowedground", "leap", "earthquake", "aftershock", "guardianleap", "laststand"];
 /** Zones drawn round their caster as they move: the room centres each of Blade Storm's (and Cyclone's) hits on the Rogue where they are then. */
 const MOVING_ZONES: readonly CastSkill[] = ["bladestorm", "cyclone"];
 /** How wide the burst is drawn where Sky Hunter's hawk dives on its monster. */
@@ -29,7 +29,7 @@ export const trailOf = (skill: CastSkill): TrailSkill | null =>
   isTeleportSkill(skill) ? "blink" : isRollSkill(skill) ? "rollshot" : isDodgeSkill(skill) ? "dodge" : isLungeStab(skill) ? "twinstab" : isRushSkill(skill) ? "rush" : isTrail(skill) ? skill : null;
 const isZone = (skill: CastSkill): skill is ZoneSkill => ZONES.includes(skill);
 /** Zones drawn on the ground, under everyone standing on them. */
-const GROUND_ZONES: readonly CastSkill[] = ["cleave", "warp", "novastep", "sanctuary", "guardianlight", "singularity", "shockstep", "hallowedground", "lifeward"];
+const GROUND_ZONES: readonly CastSkill[] = ["cleave", "warp", "novastep", "sanctuary", "guardianlight", "singularity", "shockstep", "hallowedground", "lifeward", "leap", "earthquake", "aftershock", "guardianleap", "laststand"];
 export const isGroundZone = (skill: ZoneSkill) => GROUND_ZONES.includes(skill);
 export const ZONE_MS = 600;
 export const ZONE_FADE_MS = 300;
@@ -38,7 +38,11 @@ export const ARROW_FLIGHT_MS = 160;
 const droppedNotice = (item: GearId) => `Dropped: ${GEAR[item].name}`;
 
 /** How long a zone is drawn: a Falling Star's `lasts` is the time until it lands (a Starfall's, until its last lands), and its strike shows after that. */
-export const zoneLasts = (skill: ZoneSkill, lasts: number) => (isStarSkill(skill) ? lasts + STAR_BURST_MS : FADING_ZONES.includes(skill) ? lasts + ZONE_FADE_MS : lasts);
+/** How long a Leap's landing ring spreads and fades, after the time in the air. */
+export const LEAP_SHOCK_MS = 400;
+/** A Leap's zone: the time in the air, its landing ring, and Aftershock's second after it. */
+const leapLasts = (skill: LeapSkill, lasts: number) => lasts + (skill === "aftershock" ? JOB_SKILL_TABLE.aftershock.ringMs : 0) + LEAP_SHOCK_MS;
+export const zoneLasts = (skill: ZoneSkill, lasts: number) => (isStarSkill(skill) ? lasts + STAR_BURST_MS : isLeapSkill(skill) ? leapLasts(skill, lasts) : FADING_ZONES.includes(skill) ? lasts + ZONE_FADE_MS : lasts);
 
 const GALE_KEEP_MS = GALE.gatherMs + 2000;
 

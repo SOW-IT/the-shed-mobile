@@ -77,6 +77,10 @@ Hawk Companion, the Archer's fourth class skill, with Raptor and Scout Hawk unde
 
 Shadow Clone, the Rogue's fourth class skill, with Twin Fang and Split Shade under it and Shadow Dance and Shadow Army under those, is round 12, and this build says `upgradeSet: 12`. As with rounds 10 and 11, a phone on round 11 or earlier is told nothing of it (`unknownTo`): its casts go unsent, its shadows' copies go as plain hits, and the fighter's `shadows` (which skill, from when, until when) is left off. Tested in `shared/plainsRoom.test.ts` ("the twelfth round").
 
+## A thirteenth round: the Warrior's fourth skill (20 Dec 2026, skills rework PR 10)
+
+Leap, the Warrior's fourth class skill, with Earthquake and Guardian Leap under it and Aftershock and Last Stand under those, is round 13, and this build says `upgradeSet: 13`. As with rounds 10 to 12, a phone on round 12 or earlier is told nothing of it (`unknownTo`): its casts go unsent, its landing's hits go as plain hits (the older phone sees the Warrior slide to where they land), and the fighter's `steadyUntil` (Last Stand's, until when nothing knocks them back) is left off. Tested in `shared/plainsRoom.test.ts` ("the thirteenth round").
+
 ## Consequences
 
 - An older app's Skills window counts only `jobSkills`, so it shows the points spent on upgrades as free. Convex refuses the spend ("You have no class points left").

@@ -128,4 +128,13 @@ describe("a fourth class skill", () => {
     await anna.mutation(api.plains.learnJobSkill, { skill: "shadowclone" });
     expect((await rowOf(t))?.classRanks).toEqual([...ROGUE.classRanks, { id: "shadowclone", level: 1 }]);
   });
+
+  test("the Warrior's Leap opens at Lv. 20 the same way (PR 10)", async () => {
+    const WARRIOR = { job: "warrior" as const, classRanks: [{ id: "cleave", level: 5 }, { id: "rush", level: 3 }, { id: "ironwall", level: 3 }] };
+    const early = await withProfile({ ...WARRIOR, level: 19 });
+    await expect(early.anna.mutation(api.plains.learnJobSkill, { skill: "leap" })).rejects.toThrow("Leap opens at Lv. 20.");
+    const { t, anna } = await withProfile({ ...WARRIOR, level: 20 });
+    await anna.mutation(api.plains.learnJobSkill, { skill: "leap" });
+    expect((await rowOf(t))?.classRanks).toEqual([...WARRIOR.classRanks, { id: "leap", level: 1 }]);
+  });
 });

@@ -1,4 +1,4 @@
-import { maxHp, moveTo, PIERCE_MS, pierceSafeMs, PRESS_KEEP_MS, slideStep, SWING_MS, trampling, walkSpeed, walkStep, walkToward, type Cast, type PlainsMap, type Push } from "../../../shared/plains";
+import { maxHp, PIERCE_MS, pierceSafeMs, PRESS_KEEP_MS, pushedMoveTo, slideStep, SWING_MS, trampling, walkSpeed, walkStep, walkToward, type Cast, type PlainsMap, type Push } from "../../../shared/plains";
 import { isJobSkillId, isLungeStab, isRushSkill, jobSafeMs, RUSH_GRACE_MS, type CastSkill, type Job } from "../../../shared/plainsJobs";
 import { POTIONS, type PotionId } from "../../../shared/plainsPotions";
 import type { SeenFighter, Stick } from "../../../shared/plainsRoom";
@@ -54,7 +54,8 @@ export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
   const size = Math.hypot(own.fix.x, own.fix.z);
   const most = CORRECT_SPEED * dt + Math.max(0, size - CORRECT_FREE) * settle(CORRECT_PER_S, dt);
   const k = size > 0 ? Math.min(1, most / size) : 0;
-  const corrected = moveTo({ x, z }, { x: x + own.fix.x * k, z: z + own.fix.z * k }, moving.map);
+  // Still in a Leap's air, the correction passes over the trees as the room's flight does; landed, they stop it again (CodeRabbit on #1032).
+  const corrected = pushedMoveTo({ x, z }, { x: x + own.fix.x * k, z: z + own.fix.z * k }, moving.map, push);
   const shift = { x: corrected.x - x, z: corrected.z - z };
   const from = own.history.findIndex((h) => h.at >= now - HISTORY_MS);
   const kept = from === -1 ? [] : own.history.slice(from);

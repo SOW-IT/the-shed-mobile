@@ -43,13 +43,16 @@ import {
   hawkOf,
   cloneOf,
   isCloneSkill,
+  isLeapSkill,
+  leapOf,
+  type LeapSkill,
   type HawkSkill,
   isStarLine,
   orbOf,
 } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import type { Look } from "../../../shared/world";
-import { ARROW_FLIGHT_MS, FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, NOVA_MS, WAR_CRY_MS, ZONE_MS, zoneLasts } from "./fieldEffects";
+import { ARROW_FLIGHT_MS, FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, LEAP_SHOCK_MS, NOVA_MS, WAR_CRY_MS, ZONE_MS, zoneLasts } from "./fieldEffects";
 import type { Effect } from "./usePlainsRoom";
 
 export type MoveId = "basic" | JobSkillId;
@@ -746,9 +749,41 @@ const rogueScript = (id: JobSkillId): Script | null => {
   return null;
 };
 
+/** How far the Moves card's Warrior leaps, and how far past where they land its snail stands (inside the ring). */
+const CARD_LEAP = 2.2;
+const LEAP_SNAIL_PAST = 0.5;
+
+/**
+ * Leap and its upgrades: hold and aim at the snail, let go, leap and land beside it, its mark on the ground while they
+ * fly. Earthquake's landing stuns it; Aftershock's holds it there, and its second ring 0.6 s later knocks it back.
+ */
+const leapScript = (id: LeapSkill): Script => {
+  const leap = leapOf(1, id);
+  const home = spot(HOME_X);
+  const lands = spot(HOME_X + CARD_LEAP);
+  const release = LEAD_MS + RAIN_HOLD_MS;
+  const landed = release + leap.airMs;
+  const ring = leap.ring ? landed + leap.ring.afterMs : null;
+  const daze = leap.dazeMs > 0 ? { at: landed, until: landed + leap.dazeMs } : null;
+  return {
+    home,
+    snail: spot(lands.x + LEAP_SNAIL_PAST),
+    ...(daze ? { marks: [{ on: 0, dazed: daze }] } : {}),
+    aim: lands,
+    endMs: Math.max((ring ?? landed) + LEAP_SHOCK_MS, daze?.until ?? 0) + SETTLE_MS,
+    still: landed + 120,
+    hits: [{ at: landed, knock: ring === null ? knockOf(id) : 0 }, ...(ring === null ? [] : [{ at: ring, knock: knockOf(id) }])],
+    effects: [zone(1, id, lands, leap.radius, leap.airMs, release)],
+    // Last Stand: steady from the landing, nothing knocking them back.
+    pose: (t) => ({ ...charge(id, LEAD_MS, release, t, cast(id, release)), ...(id === "laststand" && t >= landed ? { steady: true as const, wallUntil: landed + SHOWN_MS } : {}) }),
+    moved: (t) => ({ x: (lands.x - home.x) * ease((t - release) / leap.airMs), z: 0 }),
+  };
+};
+
 const warriorScript = (id: JobSkillId): Script | null => {
   const row = jobSkillRow(id);
   const home = spot(HOME_X);
+  if (isLeapSkill(id)) return leapScript(id);
   if (id === "cleave" || id === "crushingblow" || id === "staggerblow") return heldSwingScript(id, home, [spot(HOME_X + 1.6)]);
   if (id === "whirlwind") return heldSwingScript(id, spot(-0.3), [spot(0.9), spot(-1.4)]);
   if (id === "rush" || id === "stunningcharge" || id === "juggernaut") return rushScript(id);
