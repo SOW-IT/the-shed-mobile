@@ -1,6 +1,7 @@
 import { internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 import { MutationCtx } from "./_generated/server";
+import { dropReport } from "./guessDecks";
 import { isOrgEmail } from "./model";
 import { refreshSearchText, staffSearchText } from "./orgSearch";
 
@@ -238,7 +239,8 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
         .take(500),
     (row) => ctx.db.patch("notifications", row._id, { userEmail: newEmail })
   );
-  // Guess! decks they shared: without this only an admin could change one or take it down.
+  // Guess! decks they shared: without this only an admin could change one or take it down. If both emails shared,
+  // this can pass PUBLIC_DECKS_MAX. None is made private for that: its words may be on no other phone.
   await inBatches(
     () =>
       ctx.db
@@ -259,7 +261,7 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
         .query("guessDeckReports")
         .withIndex("by_deckId_and_reporterEmail", (q) => q.eq("deckId", row.deckId).eq("reporterEmail", newEmail))
         .first();
-      if (taken) await ctx.db.delete("guessDeckReports", row._id);
+      if (taken) await dropReport(ctx, row);
       else await ctx.db.patch("guessDeckReports", row._id, { reporterEmail: newEmail });
     }
   );

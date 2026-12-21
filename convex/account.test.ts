@@ -524,7 +524,7 @@ describe("account.wipe", () => {
   /** Three decks of `owner`'s (public, hidden, and taken down then made private), each reported by `reporter`. */
   const seedDecks = (t: T, owner: string, reporter: string) =>
     t.run(async (ctx) => {
-      const deck = { ownerEmail: owner, ownerName: "Sam Smith", wordCount: 1, reportCount: 1, editedAt: 0 };
+      const deck = { ownerEmail: owner, ownerName: "Sam Smith", wordCount: 1, reportCount: 1, reportedAt: 1, editedAt: 0 };
       const ids = [
         await ctx.db.insert("guessDecks", { ...deck, name: "Camp", status: "public" }),
         await ctx.db.insert("guessDecks", { ...deck, name: "Uni", status: "hidden" }),
@@ -540,6 +540,7 @@ describe("account.wipe", () => {
       decks: (await ctx.db.query("guessDecks").collect()).map((d) => [d.name, d.ownerEmail, d.ownerLeft === true]),
       words: (await ctx.db.query("guessDeckWords").collect()).length,
       reporters: (await ctx.db.query("guessDeckReports").collect()).map((r) => r.reporterEmail),
+      counts: (await ctx.db.query("guessDecks").collect()).map((d) => [d.reportCount, d.reportedAt !== undefined]),
     }));
 
   test("a Leader's shared Guess! decks are made private: gone for everyone, a hidden or taken-down one kept for admins", async () => {
@@ -558,10 +559,14 @@ describe("account.wipe", () => {
       ],
       words: 2,
       reporters: ["other@sow.org.au", "other@sow.org.au"],
+      counts: [
+        [1, true],
+        [1, true],
+      ],
     });
   });
 
-  test("a Guest's Guess! decks go entirely, and their reports stay for admins without their email", async () => {
+  test("a Guest's Guess! decks go entirely, and their reports go and stop counting: a hidden deck still waits for an admin", async () => {
     vi.useFakeTimers();
     const t = newConvex();
     await seedDecks(t, GUEST, "other@sow.org.au");
@@ -576,8 +581,37 @@ describe("account.wipe", () => {
         ["Rude", STAFF, true],
       ],
       words: 3,
-      reporters: ["", "", ""],
+      reporters: [],
+      counts: [
+        [0, false],
+        [0, true],
+        [0, true],
+      ],
     });
+  });
+
+  test("a Guest with more Guess! decks than one pass takes loses them all, and a wipe run again changes nothing", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    for (let i = 0; i < 4; i++) await seedDecks(t, GUEST, "other@sow.org.au");
+    await seedDecks(t, STAFF, "other@sow.org.au");
+    const userId = await t.run((ctx) => ctx.db.insert("users", { email: GUEST, name: "Gina Guest" }));
+    await t.mutation(internal.account.wipe, { userId });
+    // One pass takes 11 of the 12, so the account stays for the next.
+    expect((await decksLeft(t)).decks.filter(([, owner]) => owner === GUEST)).toHaveLength(1);
+    expect(await t.run((ctx) => ctx.db.get("users", userId))).not.toBeNull();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const after = await decksLeft(t);
+    expect(after.decks).toEqual([
+      ["Camp", STAFF, false],
+      ["Uni", STAFF, false],
+      ["Rude", STAFF, true],
+    ]);
+    expect(after).toMatchObject({ words: 3, reporters: ["other@sow.org.au", "other@sow.org.au", "other@sow.org.au"] });
+    expect(await t.run((ctx) => ctx.db.get("users", userId))).toBeNull();
+    await t.mutation(internal.account.wipe, { userId });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await decksLeft(t)).toEqual(after);
   });
 
   test("ends a Café game the user is in before the wipe, so its records don't come back", async () => {

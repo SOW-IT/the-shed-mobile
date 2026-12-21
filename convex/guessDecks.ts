@@ -73,7 +73,11 @@ const wordsRow = (ctx: Ctx, deckId: Id<"guessDecks">) =>
     .withIndex("by_deckId", (q) => q.eq("deckId", deckId))
     .unique();
 
-/** An owner's decks still shared (not made private): PUBLIC_DECKS_MAX at most, so this reads them all. */
+/**
+ * An owner's decks still shared (not made private). PUBLIC_DECKS_MAX at most,
+ * so this reads them all, unless two accounts that both shared were merged
+ * (`userLink`): the rest then show up as these are made private.
+ */
 const sharedBy = (ctx: Ctx, email: string) =>
   ctx.db
     .query("guessDecks")
@@ -111,6 +115,20 @@ const deleteReports = async (ctx: MutationCtx, deckId: Id<"guessDecks">) => {
   }
 };
 
+/**
+ * Deletes one report and takes it off its deck's count, so the count is always
+ * the people whose report still stands. A public deck with none left leaves
+ * the admins' list. A hidden one stays hidden and listed until an admin
+ * decides.
+ */
+export const dropReport = async (ctx: MutationCtx, report: Doc<"guessDeckReports">) => {
+  await ctx.db.delete("guessDeckReports", report._id);
+  const deck = await ctx.db.get("guessDecks", report.deckId);
+  if (!deck) return;
+  const reportCount = Math.max(0, deck.reportCount - 1);
+  await ctx.db.patch("guessDecks", deck._id, { reportCount, ...(reportCount === 0 && deck.status === "public" ? { reportedAt: undefined } : {}) });
+};
+
 /** Takes a deck off the server, with its words and its reports. */
 const deleteDeck = async (ctx: MutationCtx, deck: Doc<"guessDecks">) => {
   const words = await wordsRow(ctx, deck._id);
@@ -128,8 +146,9 @@ const unshare = async (ctx: MutationCtx, deck: Doc<"guessDecks">) => {
 /**
  * A deleted account's shared decks and reports. Its decks are made private, as
  * their owner could; a Guest's go entirely, the ones kept for admins too,
- * since nothing of a Guest's account stays. A report stays for admins without
- * who made it, as the deck's count includes it. Whether there may be more.
+ * since nothing of a Guest's account stays. Its reports go and stop counting:
+ * kept without who made them, the same person could sign in again and report
+ * a deck twice, enough to hide it alone. Whether there may be more.
  */
 export const forgetDecksOf = async (ctx: MutationCtx, email: string, guest: boolean, batch: number): Promise<boolean> => {
   const decks = guest
@@ -143,7 +162,7 @@ export const forgetDecksOf = async (ctx: MutationCtx, email: string, guest: bool
     .query("guessDeckReports")
     .withIndex("by_reporterEmail", (q) => q.eq("reporterEmail", email))
     .take(batch);
-  for (const report of reports) await ctx.db.patch("guessDeckReports", report._id, { reporterEmail: "" });
+  for (const report of reports) await dropReport(ctx, report);
   return decks.length > PUBLIC_DECKS_MAX || reports.length === batch;
 };
 
