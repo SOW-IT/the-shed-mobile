@@ -1427,11 +1427,6 @@ export const starMarks = (spec: Pick<MoveSpec, "rays">, move: Pick<Move, "from" 
   }
   return marks;
 };
-const turnedStar = (move: Pick<Move, "from" | "to">, spec: Pick<MoveSpec, "rays">): Spot => {
-  const aim = Math.atan2(move.to.x - move.from.x, move.to.z - move.from.z) + Math.PI / (spec.rays?.count ?? 1);
-  const far = Math.max(1, Math.hypot(move.to.x - move.from.x, move.to.z - move.from.z));
-  return { x: move.from.x + Math.sin(aim) * far, z: move.from.z + Math.cos(aim) * far };
-};
 /** A boss's stomp, and the wind-up of the one it is making (`again`: its second). */
 export const stompOf = (kind: MonsterKind) => MONSTERS[kind].stomp;
 export const stompWindupOf = (kind: MonsterKind, again: boolean | undefined) => {
@@ -6662,11 +6657,12 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
     return;
   }
   if (spec.kind === "star") {
+    const sent = { from: spot2(move.from), to: spot2(move.to) };
     const volley = (move.step ?? 0) + 1;
-    if (volley < (spec.volleys ?? 1)) startMove(field, m, spec, turnedStar(move, spec), volley);
+    if (volley < (spec.volleys ?? 1)) aimStar(field, m, Math.atan2(sent.to.x - sent.from.x, sent.to.z - sent.from.z) + Math.PI / (spec.rays?.count ?? 1), volley);
     else restAfterMove(field, m, spec.gapMs);
     const hit = new Set<string>();
-    for (const mark of starMarks(spec, move, field.map)) ringLands(field, m, spec, mark, hit, events);
+    for (const mark of starMarks(spec, sent, field.map)) ringLands(field, m, spec, mark, hit, events);
     return;
   }
   if (spec.kind === "screech") {
@@ -6858,6 +6854,14 @@ const bounceOff = (field: Field, m: Monster, move: Move, spec: MoveSpec) => {
 };
 
 /** Starts a move at whoever it chases: a lunge runs `reach` units their way (short of any trunk or block), a throw lands where they stand. */
+const STAR_AIM = 2.5;
+const aimStar = (field: Field, m: Monster, heading: number, step: number) => {
+  const from = spot2(m);
+  m.heading = heading;
+  m.move = { kind: "star", at: field.now, from, to: spot2({ x: from.x + Math.sin(heading) * STAR_AIM, z: from.z + Math.cos(heading) * STAR_AIM }), ...(step > 0 ? { step } : {}) };
+  m.moving = false;
+};
+
 const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id?: string }, step = 0) => {
   // The wisp reads a stride once. Its marked spark never tracks the walker after wind-up begins.
   const walker = m.kind === "cave-wisp" && target.id ? field.fighters[target.id] : undefined;
@@ -6868,6 +6872,10 @@ const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id
   }
   const dx = target.x - m.x;
   const dz = target.z - m.z;
+  if (spec.kind === "star") {
+    aimStar(field, m, Math.hypot(dx, dz) > 1e-6 ? Math.atan2(dx, dz) : m.heading, step);
+    return;
+  }
   const distance = Math.hypot(dx, dz) || 1;
   if (!spec.weave) m.heading = Math.atan2(dx, dz);
   const runs = markShape(spec.kind) === "lane";
@@ -7480,7 +7488,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     const canSlam = stomp !== undefined && distance <= stomp.triggerRange && field.now >= (m.nextStompAt ?? 0) && (!spec.moves || field.now >= (m.nextMoveAt ?? 0));
     const turnAbout = canSlam && next !== undefined && (next.minRange ?? 0) < stomp.triggerRange;
     if (canSlam && !(turnAbout && m.slammedLast)) {
-      if (turnAbout) m.slammedLast = true;
+      if (movesOf(m.kind).some((move) => (move.minRange ?? 0) < stomp.triggerRange)) m.slammedLast = true;
       m.stompAt = field.now;
       m.moving = false;
       return;
