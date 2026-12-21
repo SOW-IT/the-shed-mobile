@@ -253,11 +253,18 @@ async function paint({ signals, rails, floor, cave, levers, drains, map, region,
           c.stroke();
         }
       }
+      // The ellipse rotates in image pixels. Convert its bounding box back
+      // to floor units only after rotating, since the two axes scale differently.
+      const rx = unit * 2;
+      const ry = deep * 0.94;
+      const angle = -0.32;
+      const extentX = Math.hypot(rx * Math.cos(angle), ry * Math.sin(angle)) / unit;
+      const extentZ = Math.hypot(rx * Math.sin(angle), ry * Math.cos(angle)) / deep;
       for (let i = 0; i < 47; i++) {
         const a = random() * w;
         const b = random() * h;
-        if (!onFloor(a, b, 2, 1.2)) continue;
-        pool(a, b, unit * 2, deep * 0.94, i % 2 ? "#26bede29" : "#823eff36", -0.32);
+        if (!onFloor(a, b, extentX, extentZ)) continue;
+        pool(a, b, rx, ry, i % 2 ? "#26bede29" : "#823eff36", angle);
         for (let j = 0; j < 6; j++) {
           oval(a + (random() - 0.5) * unit, b + (random() - 0.5) * deep * 0.5, unit * random() * 0.15, 0.9, "#8fedff68", -0.2);
         }

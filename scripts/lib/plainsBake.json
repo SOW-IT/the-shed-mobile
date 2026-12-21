@@ -89,11 +89,11 @@
   },
   "caverns2": {
     "input": "c624c9b82beef0432ad3637ec14df260a82d04f1c505ac653ab9a9d0b6d69326",
-    "image": "c2356f8c41028fb992d87d4d24d4ff748d0217a5e183c7d7bc38169305f5df65"
+    "image": "669c4983ed6f0169944cf2012de31fbd83e56895c84c834c73b568f585bfe780"
   },
   "caverns3": {
     "input": "874f86cb8ac03e46c3466a3620cd7784030026f8491bbe1a56b68e125f2058f7",
-    "image": "d733cfbaf13afdfea951c405d25dcb8dc5389f757e63e878d50e8ed7546eda17"
+    "image": "78a744a50e321e0c2a38c9dd76cfa20e84d253abd5fb669670eebdc8dc8fe37d"
   },
   "caverns4": {
     "input": "652338b65a5f6c8f7335c60d084ae83b94b5c82a36b94041892672611a432cab",
@@ -119,7 +119,7 @@
     "input": "7b44dd0dbca2488b8bfbb279a9bbb85891366a8e2ff2994cd58592aee0d0ad5e",
     "image": "d7d353db9ebe29a0baefc0281ad212c937a2e59d23ba8462125344f33f8973b1"
   },
-  "recipe": "135e9c3a27da21c42617cc5e8023ede01690bfe6b39bb1024aa92832ae4cbf9a",
+  "recipe": "12afd79aef12cb8824f539485fa32fb8255799708d9fdab04f724e1b33d9d239",
   "sources": {
     "green-snail": "07b04a8e80e2f9d5bf41a13260d960576ca3a6b5620d031d4a9fd818beb9d786",
     "green-snail-dying": "c73bc3b3063b27e43ee65e95212831d0c2cfee29de5e6331b46d53cd4595c5a9",
