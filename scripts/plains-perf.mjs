@@ -28,6 +28,9 @@ const USAGE = `node scripts/plains-perf.mjs <command> [options]
       [--person archer]         beginner (armoured), archer, warrior, mage, rogue, or an email
       [--map plains1]           the map to teleport to (a person of its level: --person with an email)
       [--runs 1] [--seconds 20] [--motion no-preference,reduce]
+      [--cast "Shadow Army"]    press this skill as each span starts, once it's ready again: give a --person who has
+                                it on a ring (an email from sweepSeedData.mjs) and --seconds within its stay
+      [--swinging]              measure attacking on the spot too, after standing
       [--cpu 1]                 slow the page's CPU this many times (4 is roughly a mid-range phone)
       [--profile]               a CPU profile of each span: the 30 functions with the most self time
       [--garden]                measure standing in the Garden too, before going to the Plains
@@ -351,6 +354,7 @@ const webRun = async () => {
   const lagMs = Number(option("lag", 0));
   const taps = Number(option("taps", 0));
   const motions = option("motion", "no-preference,reduce").split(",");
+  const castName = option("cast", null);
   mkdirSync(out, { recursive: true });
   const { chromium } = await import("playwright");
   const { PINNED } = await import("./lib/pinnedBrowser.mjs");
@@ -449,7 +453,7 @@ const webRun = async () => {
     requestAnimationFrame(tick);
   };
   let firstEntry = true;
-  const results = { person: who, email, map, lagMs, cpuRate, profile, runs: [] };
+  const results = { person: who, email, map, cast: castName, lagMs, cpuRate, profile, runs: [] };
   const browser = await chromium.launch();
   try {
     for (let run = 1; run <= runs; run++) {
@@ -535,7 +539,17 @@ const webRun = async () => {
         await cdp.send("Performance.enable");
         if (cpuRate > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpuRate });
         const metrics = async () => Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((metric) => [metric.name, metric.value]));
+        /** Presses the ring that holds `castName` once it's ready, and waits out its fade-in. */
+        const callSkill = async () => {
+          const ring = await page.waitForFunction((label) => {
+            const found = [...document.querySelectorAll('[data-testid^="plains-skill-"]')].find((el) => el.getAttribute("aria-label") === label);
+            return found ? found.getAttribute("data-testid").replace("plains-skill-", "") : null;
+          }, `${castName}, ready`);
+          await page.keyboard.press(await ring.jsonValue());
+          await page.waitForTimeout(500);
+        };
         const measure = async (name, act) => {
+          if (castName && name !== "garden") await callSkill();
           if (profile) {
             await cdp.send("Profiler.enable");
             await cdp.send("Profiler.setSamplingInterval", { interval: 200 });
@@ -656,6 +670,18 @@ const webRun = async () => {
           held.clear();
         };
         await measure("standing", () => page.waitForTimeout(seconds * 1000));
+        if (flag("swinging") && !thisRun[`${motion}/standing`].defeated) {
+          // Attacking on the spot, whatever is or isn't in reach: the same work every run.
+          await measure("swinging", async () => {
+            await page.keyboard.down(" ");
+            await page.waitForTimeout(seconds * 1000);
+            await page.keyboard.up(" ");
+          });
+          if (thisRun[`${motion}/swinging`].defeated) {
+            await context.close();
+            continue;
+          }
+        }
         if (!thisRun[`${motion}/standing`].defeated) await measure("walking", async () => {
           // Cross the field between its ends, steering round blocks and portals.
           const until = Date.now() + seconds * 1000;

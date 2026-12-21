@@ -79,6 +79,15 @@ appId: au.org.sow.theshed
     timeout: 8000
     optional: true
 - takeScreenshot: "${OUT}/check-plains-map-layouts-${MAP}"
+# With FOURTH set, presses the fourth skill's ring (F, by point) and shoots what it calls, twice, a moment apart.
+- runFlow:
+    when:
+      true: "${typeof FOURTH !== 'undefined'}"
+    commands:
+      - tapOn:
+          point: "56%, 90%"
+      - takeScreenshot: "${OUT}/check-plains-fourth-${FOURTH}-1"
+      - takeScreenshot: "${OUT}/check-plains-fourth-${FOURTH}-2"
 # Leave, and again if the Garden doesn't come: on 14 Dec the first tap on Leave went nowhere on every map, just after
 # the screenshot (taken while the field was perhaps still coming). The wait inside is short so that a lost tap costs
 # 6 s, not 20 (each iOS check has 300 s).

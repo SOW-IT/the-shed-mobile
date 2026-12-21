@@ -1,0 +1,17 @@
+appId: au.org.sow.theshed
+---
+# An Archer's hawk on a phone: it is moved on the UI thread, not drawn again each frame, so its web check
+# (plains-archer-fourth) says nothing about iOS. A seeded Lv. 45 Archer on the Raptor path (person 353, FOURTH_SKY in
+# scripts/lib/sweepSeedData.mjs) calls Sky Hunter's hawk in The Plains 1. Inside a Plains map Maestro finds nothing on
+# iOS, so the two screenshots are for a reviewer to look at: the hawk over the Archer, at two places in its circle.
+- runFlow:
+    file: flows/plains-map-sign-in.yaml
+    env:
+      PERSON: "353"
+- runFlow:
+    file: flows/plains-map-visit.yaml
+    env:
+      MAP: plains1
+      FOURTH: hawk
+- runFlow:
+    file: flows/plains-map-sign-out.yaml

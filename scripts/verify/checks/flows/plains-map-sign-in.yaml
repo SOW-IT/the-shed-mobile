@@ -2,6 +2,7 @@ appId: au.org.sow.theshed
 ---
 # The redrawn maps' iOS checks (plains-map-layouts*.ios.yaml) start here: signed in as their seeded Lv. 57 Warrior
 # (person 254, MAP_LAYOUTS_IOS_PERSON in scripts/lib/sweepSeedData.mjs) and in the Garden.
+# Another check signs in as someone else with PERSON in the flow's env (plains-fourth-hawk.ios.yaml).
 # Sign out first, as plains-caverns.ios.yaml does: a sign-in link that lands while the sign-out screen is still up
 # only updates its params (CodeRabbit on #880), and on 14 Dec this check's sign-in landed there and left the phone
 # signed out. Wait until signed out shows, sending the link again if it didn't take.
@@ -24,7 +25,7 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible: "Sign in"
     timeout: 30000
-- openLink: "theshedmobile://e2e-auth?email=sweep.person254%40sow.org.au&secret=verify-only-secret"
+- openLink: "theshedmobile://e2e-auth?email=sweep.person${typeof PERSON === 'undefined' ? '254' : PERSON}%40sow.org.au&secret=verify-only-secret"
 - waitForAnimationToEnd:
     timeout: 8000
 # A sign-in link signs in in the background: wait on a screen that asks for it.

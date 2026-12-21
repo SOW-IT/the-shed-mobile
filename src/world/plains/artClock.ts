@@ -2,6 +2,8 @@ import { castLasts, HEAVY_MS, swingMs } from "../../../shared/plains";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 
 export const BLINK_MS = 100;
+/** How long a Rogue's shadow takes to come and to go. */
+export const SHADOW_FADE_MS = 300;
 const SETTLED = Number.MAX_SAFE_INTEGER;
 
 export const artClock = (fighter: SeenFighter, now: number) => {
@@ -16,10 +18,12 @@ export const artClock = (fighter: SeenFighter, now: number) => {
   const warded = fighter.wardUntil !== undefined && now < fighter.wardUntil;
   // Juggernaut's glow pulses until the sure swing, and Rallying Cry's banner fades as it runs out (CodeRabbit on #1023).
   const lifted = (fighter.sureUntil !== undefined && now < fighter.sureUntil) || (fighter.rallyUntil !== undefined && now < fighter.rallyUntil);
-  // A hawk circling over its Archer flies round every frame, standing still or not (CodeRabbit on #1026).
-  const circled = fighter.hawk !== undefined && fighter.hawk.on === null && now < fighter.hawk.until;
-  // Shadows beside them fade in and darken while they stay.
-  const shadowed = fighter.shadows !== undefined && now < fighter.shadows.until;
-  if (fighter.dead || fighter.walking || swinging || casting || charging || walled || shielded || travelling || empowered || warded || lifted || circled || shadowed) return now;
-  return now < fighter.guardUntil ? Math.floor(now / BLINK_MS) * BLINK_MS : SETTLED;
+  // Shadows beside them come and go every frame. While they stay they only darken, too slowly to need more than a step a blink.
+  const shadows = fighter.shadows !== undefined && now < fighter.shadows.until ? fighter.shadows : null;
+  const fading = shadows !== null && (now < shadows.at + SHADOW_FADE_MS || now >= shadows.until - SHADOW_FADE_MS);
+  if (fighter.dead || fighter.walking || swinging || casting || charging || walled || shielded || travelling || empowered || warded || lifted || fading) return now;
+  const blink = Math.floor(now / BLINK_MS) * BLINK_MS;
+  // Never back to before they had come: that would dim them again for a moment.
+  if (shadows !== null) return Math.max(shadows.at + SHADOW_FADE_MS, blink);
+  return now < fighter.guardUntil ? blink : SETTLED;
 };
