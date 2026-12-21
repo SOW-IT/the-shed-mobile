@@ -23,6 +23,12 @@
 # the rest would run for that tip a second time. That is what doubled every
 # merge's publish, prod deploy and Chat posts until December 2026
 # (scripts/lib/deployChain.mjs).
+#
+# A merge's run waits for `ci` to pass on main for its commit, and fails if it
+# doesn't, so a commit whose checks fail stays off dev, the dev web app, prod
+# and phones (2.17.208 reached them all with main's typecheck red).
+# After a flake: rerun ci, then this run's failed job; the rest of the chain
+# follows. A run by hand doesn't wait: it is for a branch.
 name: Convex Deploy (dev)
 
 on:
@@ -40,6 +46,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 # Merges queue in their own group and runs by hand in another, so a run by
 # hand can never evict a merge's queued run (GitHub keeps one running and one
@@ -87,8 +94,24 @@ jobs:
             echo "deploy=false" >> "$GITHUB_OUTPUT"
             echo "::notice::main is now ${main_sha}; ${DEPLOYED_SHA} is behind it (a release commit or a newer merge), so the run for main's tip deploys."
           fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.current.outputs.deploy == 'true'
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Wait for ci to pass on this commit
+        id: tests
+        if: steps.current.outputs.deploy == 'true'
+        timeout-minutes: 70
+        env:
+          DEPLOYED_SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/deploy-wait-tests.mjs
+      - name: Fail when the tests didn't pass
+        if: ${{ contains(fromJSON('["failed", "unknown"]'), steps.tests.outputs.outcome) }}
+        run: exit 1
       - name: Check deploy key
-        if: steps.current.outputs.deploy != 'false'
+        if: steps.current.outputs.deploy != 'false' && steps.tests.outputs.outcome != 'superseded'
         id: key
         env:
           CONVEX_DEPLOY_KEY_DEV: ${{ secrets.CONVEX_DEPLOY_KEY_DEV }}

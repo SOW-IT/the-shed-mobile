@@ -18,9 +18,12 @@ name: EAS Update
 #   convex   prod Convex deploy (convex-deploy.yml), once the tests passed
 #   publish  the exports, once the prod deploy has succeeded
 #
-# A commit whose tests failed reaches neither prod nor phones (dev Convex and
-# the dev web app already have it). Waiting added about 5 minutes to a release
-# at the median of 17-21 December 2026. A run by hand doesn't wait.
+# A commit whose tests failed reaches neither prod nor phones. Convex Deploy
+# (dev) has already waited for them; this asks again because it also follows a
+# dev deploy that failed. After a flake: rerun ci, then the failed job of
+# Convex Deploy (dev), whose finish starts a new run of this. If only this run
+# was held, rerun its failed jobs. A run by hand waits too, unless its
+# skip_checks box is ticked.
 #
 # The update is never published before prod has its functions, and never
 # when the prod deploy failed: then phones stay on the last release and the
@@ -38,6 +41,11 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      skip_checks:
+        description: "Release even if ci failed on main for this commit"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -107,6 +115,7 @@ jobs:
         id: wait
         env:
           GH_TOKEN: ${{ github.token }}
+          SKIP_CHECKS: ${{ inputs.skip_checks }}
         run: node scripts/deploy-wait-tests.mjs
       - name: Post the held release to Google Chat
         if: ${{ contains(fromJSON('["failed", "unknown"]'), steps.wait.outputs.outcome) }}

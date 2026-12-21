@@ -19,20 +19,39 @@ const NOW = Date.UTC(2026, 0, 15, 2);
 const DAY = 24 * 60 * 60 * 1000;
 
 /**
- * Tables that may gain rows: a fighter, a last place in the World and a wallet are only read by their owner's email, so
- * a new person's show on no screen but theirs. A score, a notice, someone in a game or on staff shows on everybody's.
+ * Tables that may gain rows. A wallet is read by its owner's email alone. A fighter is read by email too, for its owner
+ * and for whoever opens their person card, whose check (person-card) runs with the Plains'. Everything else can show on
+ * somebody else's screen: a score, a notice, someone on staff, and a visitor, whom world.offline lists to everyone.
  */
-const MAY_GROW = ["plainsProfiles", "worldVisitors", "worldWallets"];
+const MAY_GROW = ["plainsProfiles", "worldWallets"];
+
+const numbersIn = (value) =>
+  typeof value === "number" ? [value] : value && typeof value === "object" ? Object.values(value).flatMap(numbersIn) : [];
+
+/**
+ * Everyone the seed `base` already uses: any email in the rows it loads or the constants it exports, and the person of
+ * every whole number among those constants, since checks sign in as person(SOME_PERSON). A number that is no person
+ * (a level, some HP) only makes the plan run everything once in a while.
+ */
+const peopleIn = (base, tables) => {
+  const constants = values(base);
+  const emails = JSON.stringify([constants, ...tables]).match(/[\w.+-]+@[\w.-]+/g) ?? [];
+  return new Set([...emails, ...numbersIn(constants).filter((n) => Number.isInteger(n) && n >= 0).map((n) => base.person(n).email)]);
+};
 
 const values = (seed) => Object.fromEntries(Object.entries(seed).filter(([, value]) => typeof value !== "function"));
 const functions = (seed) => Object.keys(seed).filter((name) => typeof seed[name] === "function" && name !== "bulkRows");
 
+/** Fixed indexes for person(), with those the seed's own constants name (most real people are 46 and up). */
+const personIndexes = (seed) => [...Array(41).keys(), ...numbersIn(values(seed)).filter((n) => Number.isInteger(n) && n >= 0 && n < 100_000)];
+
 /**
  * What each function the seed exports gives, besides bulkRows: its lines alone don't tell, as chatHistoryRows writes
  * from a list the module keeps to itself. One with no entry here counts as changed, so add it when you add the function.
+ * `base` is the seed the two are compared from, so both are asked the same.
  */
 const GIVES = {
-  person: (seed) => Array.from({ length: 41 }, (_, i) => seed.person(i)),
+  person: (seed, base) => personIndexes(base).map((i) => seed.person(i)),
   sydneyDay: (seed) => [-1, 0, 7].map((days) => seed.sydneyDay(NOW, days)),
   monthsBefore: (seed) => ["2025-12-31", "2026-01-15"].map((day) => seed.monthsBefore(day, "2026-01-15")),
   staffYearAt: (seed) => [NOW, NOW - 120 * DAY].map((at) => seed.staffYearAt(at)),
@@ -53,28 +72,41 @@ export const addedRows = (base, head) => {
 };
 
 /**
- * Why a change from the seed module `base` to `head` can touch other checks; null when it only adds people.
+ * Why a change from the seed module `base` to `head` can touch other checks; null when it only adds new people.
+ * @param {string[]} [signedIn] emails the checks of `base` name themselves
  * @returns {string | null}
  */
-export const seedChange = (base, head) => {
+export const seedChange = (base, head, signedIn = []) => {
   const [was, is] = [values(base), values(head)];
   for (const name of Object.keys(was)) if (!isDeepStrictEqual(was[name], is[name])) return `${name} changed`;
   for (const name of new Set([...functions(base), ...functions(head)])) {
     if (!GIVES[name]) return `${name}() is new to seedDiff.mjs (GIVES)`;
-    if (typeof base[name] !== "function" || typeof head[name] !== "function" || !isDeepStrictEqual(GIVES[name](base), GIVES[name](head))) return `${name}() changed`;
+    if (typeof base[name] !== "function" || typeof head[name] !== "function" || !isDeepStrictEqual(GIVES[name](base, base), GIVES[name](head, base))) return `${name}() changed`;
   }
-  for (const options of [{}, { classRanks: false }, { versionedBoards: false }]) {
-    const [before, after] = [base, head].map((seed) => seed.bulkRows({ now: NOW, year: 2026, ...options }));
+  const loads = [{}, { classRanks: false }, { versionedBoards: false }].map((options) => [base, head].map((seed) => seed.bulkRows({ now: NOW, year: 2026, ...options })));
+  const known = peopleIn(base, loads.map(([before]) => before));
+  for (const email of signedIn) known.add(email);
+  for (const [before, after] of loads) {
     for (const table of new Set([...Object.keys(before), ...Object.keys(after)])) {
       const added = addedRows(before[table] ?? [], after[table] ?? []);
       if (added === null) return `a row of ${table} changed`;
       if (added.length > 0 && !MAY_GROW.includes(table)) return `${table} gained ${added.length} row(s)`;
-      const known = new Set((before[table] ?? []).map((row) => row.email));
-      const again = added.find((row) => known.has(row.email));
-      if (again) return `${table} gained a second row for ${again.email}`;
+      const again = added.find((row) => !row.email || known.has(row.email));
+      if (again) return `${table} gained a row for ${again.email ?? "nobody"}, whom another check may use`;
     }
   }
   return null;
+};
+
+/** The emails that the checks and seeding scripts at `ref` write out, or reach as person(<number>). */
+const emailsInChecks = (ref, person) => {
+  let found = "";
+  try {
+    found = execFileSync("git", ["grep", "-hoE", "person\\([0-9]+\\)|[A-Za-z0-9_.+-]+@[A-Za-z0-9.-]+", ref, "--", "scripts"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 1 << 26 });
+  } catch (error) {
+    if (error.status !== 1) throw error; // 1 is "nothing found"
+  }
+  return found.split("\n").filter(Boolean).map((hit) => (/^person\(/.test(hit) ? person(Number(hit.slice(7, -1))).email : hit));
 };
 
 /** The seed module as it stood at `ref`, loaded from a folder of its own; null when it can't be. */
@@ -91,7 +123,8 @@ const seedAt = async (ref, dir) => {
 export const seedChangeBetween = async (baseRef, headRef = "HEAD") => {
   const dir = mkdtempSync(join(tmpdir(), "seed-diff-"));
   try {
-    return seedChange(await seedAt(baseRef, join(dir, "base")), await seedAt(headRef, join(dir, "head")));
+    const base = await seedAt(baseRef, join(dir, "base"));
+    return seedChange(base, await seedAt(headRef, join(dir, "head")), emailsInChecks(baseRef, base.person));
   } catch (error) {
     return `the two seeds could not be compared (${String(error?.message ?? error).split("\n")[0]})`;
   } finally {

@@ -15,7 +15,8 @@ A PR merged into `main` goes live straight away. Nothing else needs running:
   integration (project `the-shed-web`).
 - **Dev Convex** (`successful-lynx-56`, used by the staging app and dev web):
   `convex-deploy-dev.yml`, with the `CONVEX_DEPLOY_KEY_DEV` secret, once
-  Release version has finished. Sending a
+  Release version has finished and the commit has passed `ci` on `main`.
+  Nothing below starts before that. Sending a
   branch to the staging app? Run that workflow from the branch too, or the app
   may call functions dev doesn't have.
 - **Dev web** (<https://the-shed-web-dev.vercel.app>): `deploy-web-dev.yml`.

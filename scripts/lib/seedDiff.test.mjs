@@ -41,11 +41,27 @@ describe("seedChange", () => {
 
   test("a row another check signs in as changed, or was seeded twice", () => {
     expect(seedChange(seed, loading((tables) => ({ plainsProfiles: tables.plainsProfiles.map((row, i) => (i === 3 ? { ...row, level: row.level + 1 } : row)) })))).toBe("a row of plainsProfiles changed");
-    expect(seedChange(seed, loading((tables) => ({ plainsProfiles: [...tables.plainsProfiles, { ...fighter, email: tables.plainsProfiles[0].email }] })))).toMatch(/second row/);
+    expect(seedChange(seed, loading((tables) => ({ plainsProfiles: [...tables.plainsProfiles, { ...fighter, email: tables.plainsProfiles[0].email }] })))).toMatch(/whom another check may use/);
+  });
+
+  test("a first fighter or wallet for someone another check already signs in as", () => {
+    const gains = (table, email) => loading((tables) => ({ [table]: [...tables[table], { email, balance: 5000 }] }));
+    // Known only by a constant, by a number in a list, by a row in another table, or by name in a check.
+    expect(seedChange(seedWith({ CHAT_PERSON: 9999 }), { ...gains("worldWallets", fighter.email), CHAT_PERSON: 9999 })).toMatch(/^worldWallets gained a row for sweep\.person9999@/);
+    expect(seedChange(seedWith({ CHAT_PEOPLE: [9998, 9999] }), { ...gains("plainsProfiles", fighter.email), CHAT_PEOPLE: [9998, 9999] })).toMatch(/^plainsProfiles gained a row for/);
+    const fighterOnly = seed.bulkRows({ now: Date.now(), year: 2026 }).plainsProfiles.at(-1).email;
+    expect(seedChange(seed, gains("worldWallets", fighterOnly))).toMatch(/^worldWallets gained a row for/);
+    expect(seedChange(seed, gains("worldWallets", fighter.email), [fighter.email])).toMatch(/^worldWallets gained a row for/);
+    expect(seedChange(seed, gains("worldWallets", fighter.email))).toBeNull();
+  });
+
+  test("person() changed only for someone past the first forty", () => {
+    const person = (i) => (i === seed.CAVERNS_PERSON ? { ...seed.person(i), name: "Someone Else" } : seed.person(i));
+    expect(seedChange(seed, seedWith({ person }))).toBe("person() changed");
   });
 
   test("a new row where everybody sees it: a score, a notice, someone on staff", () => {
-    for (const table of ["gameScores", "worldNotices", "staffProfiles"]) expect(seedChange(seed, loading((tables) => ({ [table]: [...tables[table], { email: fighter.email }] })))).toBe(`${table} gained 1 row(s)`);
+    for (const table of ["gameScores", "worldNotices", "staffProfiles", "worldVisitors"]) expect(seedChange(seed, loading((tables) => ({ [table]: [...tables[table], { email: fighter.email }] })))).toBe(`${table} gained 1 row(s)`);
   });
 
   test("a row only a base from before a schema change gets", () => {

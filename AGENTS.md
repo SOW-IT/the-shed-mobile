@@ -160,8 +160,8 @@ the size rule is wrong for a PR, label it `big` or `not-big` (the same as
 
 A merge to `main` deploys prod Convex and publishes the update over the air
 in one release (`eas-update.yml`): the bundle is exported while Convex
-deploys, and published only once that deploy has succeeded. The deploy waits
-for the commit to pass `ci` on `main`. If either fails, nothing is published
+deploys, and published only once that deploy has succeeded. The whole
+chain, dev included, waits for the commit to pass `ci` on `main`. If either fails, nothing is published
 and phones stay on the last release. So a new
 Convex function, schema field or validator value goes in the same PR as the
 app code that uses it. (Until 1 Dec 2026 the update went first and the

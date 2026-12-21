@@ -198,8 +198,24 @@ describe("the deploy chain's workflows", () => {
     expect(text).toMatch(/^ {2}convex:\n {4}needs: \[check, tests\]\n {4}if: needs\.tests\.outputs\.outcome == 'passed'\n/m);
     // Only "passed" gets past the publish's own look, before it asks about Convex.
     expect(text).toMatch(/case "\$TESTS" in\n\s+passed\) ;;[^]*?\*\)\n[^]*?exit 1\n[^]*?esac\n\s+case "\$CONVEX" in/);
+    // A run by hand waits too, unless the box is ticked.
+    expect(text).toMatch(/skip_checks:\n\s+description: .*\n\s+type: boolean\n\s+default: false\n/);
+    expect(text).toContain("SKIP_CHECKS: ${{ inputs.skip_checks }}");
     // The job the script looks for, in the workflow it looks in.
     expect(workflow("ci.yml")).toMatch(/^ {2}ci:\n {4}needs: \[main-gate\]\n/m);
+  });
+
+  test("a merge's dev Convex and dev web deploys wait for its tests too, and fail when they don't pass", () => {
+    const fails = /name: Fail when the tests didn't pass\n {8}if: \$\{\{ contains\(fromJSON\('\["failed", "unknown"\]'\), steps\.tests\.outputs\.outcome\) \}\}\n {8}run: exit 1\n/;
+    const dev = workflow("convex-deploy-dev.yml");
+    expect(dev).toMatch(fails);
+    expect(dev.indexOf("run: node scripts/deploy-wait-tests.mjs")).toBeLessThan(dev.indexOf("npx convex deploy\n"));
+    expect(dev).toContain("if: steps.current.outputs.deploy != 'false' && steps.tests.outputs.outcome != 'superseded'\n        id: key");
+    const web = workflow("deploy-web-dev.yml");
+    expect(web).toMatch(fails);
+    expect(web).toContain("(github.event_name != 'workflow_run' || steps.tests.outputs.outcome == 'passed')");
+    // Reading ci's jobs needs this.
+    for (const text of [dev, web]) expect(text).toMatch(/^permissions:\n {2}contents: read\n {2}actions: read\n/m);
   });
 
   test("EAS Update deploys prod Convex beside the bundle, and publishes only after the deploy", () => {

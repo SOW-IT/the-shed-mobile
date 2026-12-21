@@ -75,15 +75,15 @@ const TAKEOFF_MS = 400;
 const BIRDS = [
   // The bat: a zig-zag round you (shared/plains.ts weave: back the other way every 1050 ms), near (its orbit 2.4,
   // swinging 0.36 either side), and mostly well off once settled: the middle of its distances is 1.7 or more in each of
-  // 150 simulated rooms (it never sits on you). Its nearest isn't judged: it may still be passing close by as it settles
-  // (0.41 to 1.92 in those rooms, under 1 in 1 of 20), and "1 or more off" failed 3 of CI's runs, 18 and 19 Dec 2026. Its dart out after a dive (1.8 times its pace for 700 ms) is left to the room's test:
+  // 150 simulated rooms (it never sits on you). Its nearest need only be off the Warrior, 0.2 or more: it may still be passing close by as it settles
+  // (0.41 to 1.92 in those rooms, under 1 in 1 of 20), so "1 or more off" failed 3 of CI's runs, 18 and 19 Dec 2026. Its dart out after a dive (1.8 times its pace for 700 ms) is left to the room's test:
   // the drawn bat is too smoothed to time it. Its dives start each leg afresh, so when they come close together 6 s can
   // hold too few whole legs (1 turn counted on 12 Dec 2026): short of 2 turns it is watched on, for 18 s at most.
-  { kind: "bat", plural: "bats", seat: 0, circleMs: 6_000, turnsWanted: 2, longestMs: 18_000, map: "ruins1", title: "The Ruins 1", weaves: true, flightMs: 250, settleMs: 1_100, mostly: 1.5, far: { min: 0, max: 3.6 } },
+  { kind: "bat", plural: "bats", seat: 0, circleMs: 6_000, turnsWanted: 2, longestMs: 18_000, map: "ruins1", title: "The Ruins 1", weaves: true, flightMs: 250, settleMs: 1_100, nearest: 0.2, mostly: 1.5, far: { min: 0, max: 3.6 } },
   // The eagle: its wide circle (orbit 6) one way round. It climbs out to it from beside the Warrior over 4 s or so, so
   // it is watched from just after take-off for 5 s and must get wide without turning back: past 3.5, well out of the
   // hawk's and the bat's 2.4 (a slow climb on CI reached 3.18 in 3 s).
-  { kind: "eagle", plural: "eagles", seat: 1, circleMs: 5_000, map: "mountains2", title: "The Mountains 2", weaves: false, flightMs: 500, settleMs: 0, mostly: 0, far: { min: 3.5, max: 7.5 } },
+  { kind: "eagle", plural: "eagles", seat: 1, circleMs: 5_000, map: "mountains2", title: "The Mountains 2", weaves: false, flightMs: 500, settleMs: 0, nearest: 0, mostly: 0, far: { min: 3.5, max: 7.5 } },
 ];
 
 mkdirSync(OUT, { recursive: true });
@@ -457,6 +457,7 @@ try {
     await expect(page, `the ${bird.kind} circled long enough to judge (${Math.round(circling.watched)} of ${bird.circleMs} ms${circling.gone ? `; ${circling.gone}` : ""})`, !circling.gone && circling.watched >= bird.circleMs);
     if (bird.weaves) await expect(page, `the bat zig-zags: it turned back round the Warrior at least ${bird.turnsWanted} times in ${Math.round(circling.watched)} ms (got ${circling.turns})`, circling.turns >= bird.turnsWanted);
     else await expect(page, `the eagle circles steadily one way round (turned back ${circling.turns} times)`, circling.turns <= 1);
+    await expect(page, `the ${bird.kind} never sits on the Warrior: ${bird.nearest} or more off all the while it circles (nearest ${near.toFixed(2)})`, near >= bird.nearest);
     await expect(page, `the ${bird.kind} is mostly ${bird.mostly} or more off while it circles (the middle of its distances: ${middle.toFixed(2)}, nearest ${near.toFixed(2)})`, middle >= bird.mostly);
     await expect(page, `the ${bird.kind} circles out to ${bird.far.min} to ${bird.far.max} off (furthest ${far.toFixed(2)})`, far >= bird.far.min && far <= bird.far.max);
 

@@ -233,7 +233,8 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
      and their libraries) runs every web check, and renders the `home` area
      before and after. The seed (`scripts/lib/sweepSeedData.mjs`) counts only
      when it changes something a check already had: a change that only adds
-     fighters runs the Plains' checks and the diff's own. The plan loads both
+     fighters or wallets, for people no check uses yet, runs the Plains'
+     checks and the diff's own. The plan loads both
      seeds and compares what they give (`scripts/lib/seedDiff.mjs`); a row
      changed, or added where everybody sees it (a score, a notice, someone on
      staff), or a seed it can't load, still runs everything.
