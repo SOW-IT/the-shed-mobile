@@ -47,13 +47,15 @@ export const nextStop = ({ PLAINS, wayRound }, map, to, me) => {
 
 /**
  * An init script for the page: keeps where the fighter stands from the dev build's frame trace in `window.walkMe`,
- * and hands each frame on to whatever trace the check set before it.
+ * and where each living monster stands in `window.walkMonsters`, and hands each frame on to whatever trace the check set before it.
  */
 export const traceWalker = () => {
   const before = window.plainsTrace;
   window.walkMe = null;
+  window.walkMonsters = [];
   window.plainsTrace = (frame, ground) => {
     window.walkMe = frame.me ? { x: frame.me.x, z: frame.me.z } : null;
+    window.walkMonsters = (frame.monsters ?? []).filter((m) => m.hp > 0).map((m) => ({ x: m.x, z: m.z }));
     before?.(frame, ground);
   };
 };

@@ -863,7 +863,9 @@ export default defineSchema({
     reporterEmail: v.string(),
     reason: v.string(),
     createdAt: v.number(),
-  }).index("by_deckId_and_reporterEmail", ["deckId", "reporterEmail"]),
+  })
+    .index("by_deckId_and_reporterEmail", ["deckId", "reporterEmail"])
+    .index("by_reporterEmail", ["reporterEmail"]),
 
   appUpdatePolicy: defineTable({
     platform: v.union(v.literal("ios"), v.literal("android")),

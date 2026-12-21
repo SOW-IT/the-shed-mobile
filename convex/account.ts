@@ -17,6 +17,7 @@ import { isOrgEmail } from "./model";
 import { removeFromWorld } from "./world";
 import { forgetFeeder, forgetWaterer } from "./farmData";
 import { endLiveGameOf } from "./cafeGames";
+import { forgetDecksOf } from "./guessDecks";
 import { typedMatches } from "../shared/typedConfirm";
 
 const accountKind = v.union(v.literal("sow"), v.literal("apple"));
@@ -178,6 +179,13 @@ async function deleteByEmail(
       await ctx.db.query("worldWallets").withIndex("by_email", (q) => q.eq("email", email)).take(WIPE_BATCH),
       (row) => ctx.db.delete("worldWallets", row._id)
     ),
+    // Their fighter in the fields: level, gear, skills and quests.
+    await deleteBatch(
+      await ctx.db.query("plainsProfiles").withIndex("by_email", (q) => q.eq("email", email)).take(WIPE_BATCH),
+      (row) => ctx.db.delete("plainsProfiles", row._id)
+    ),
+    // Guess! decks they shared (with their name on them) and reported.
+    await forgetDecksOf(ctx, email, includeGuestData, WIPE_BATCH),
     await deleteBatch(
       await ctx.db.query("coinLedger").withIndex("by_email_and_at", (q) => q.eq("email", email)).take(WIPE_BATCH),
       (row) => ctx.db.delete("coinLedger", row._id)

@@ -11,6 +11,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, teleport, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
+import { drinkIfHurt } from "../../lib/plainsFighter.mjs";
 import { FOURTH_ARMY, FOURTH_DANCE, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -28,6 +29,8 @@ const STAB = 1;
 const STEP_MS = 250;
 /** How long the check hunts for a monster to hit before giving up. */
 const HUNT_MS = 25_000;
+/** The Rogue drinks one of the seed's Grand elixirs under this much HP while hunting: the boars felled them (CI, 18 to 21 Dec 2026). */
+const DRINK_BELOW = 200;
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -46,7 +49,7 @@ const traceFrames = () => {
   window.plainsTrace = (frame) => {
     const seen = window.seen;
     seen.now = frame.now;
-    seen.me = { x: frame.me.x, z: frame.me.z, dead: frame.me.dead };
+    seen.me = { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead };
     seen.monsters = frame.monsters.filter((m) => m.hp > 0).map((m) => ({ id: m.id, x: m.x, z: m.z }));
     seen.shadows = frame.me.shadows && frame.now < frame.me.shadows.until ? frame.me.shadows : null;
     seen.drawn = Math.max(seen.drawn, document.querySelectorAll('[data-testid="plains-me"] [data-testid="plains-shadow-clone"]').length);
@@ -123,6 +126,7 @@ const hunt = async (page, done) => {
   const until = Date.now() + HUNT_MS;
   while (Date.now() < until) {
     if (await page.evaluate(done)) return true;
+    await drinkIfHurt(page, DRINK_BELOW);
     const { me, monsters } = await page.evaluate(() => window.seen);
     if (!me || me.dead || monsters.length === 0) {
       await hold(page, []);

@@ -211,6 +211,12 @@ const MyDeckPage = ({ id }: { id: string }) => {
     setNote(left.length > 0 ? left.join(" ") : null);
   };
 
+  // The sheet covers the page's own error banner, so it shows errors itself while open, and starts and ends without one.
+  const editWord = (word: string | null) => {
+    setError(null);
+    setEditing(word === null ? null : { word, draft: word });
+  };
+
   const saveWord = async () => {
     if (!editing) return;
     const word = tidy(editing.draft);
@@ -275,7 +281,7 @@ const MyDeckPage = ({ id }: { id: string }) => {
   return (
     <Screen title={deck.name} subtitle={wordCountLabel(deck.words.length)} onBack={() => back(router)} maxWidth={560}>
       <View style={styles.page} testID="guess-deck-page">
-        <ErrorBanner message={error} />
+        <ErrorBanner message={editing ? null : error} />
         {status ? <InfoBanner message={status} /> : null}
         {isPublic && signedOut ? <InfoBanner message="Sign in to change this deck: it's public, so changes go to everyone." /> : null}
         {isPublic && !signedOut && offline ? <InfoBanner message="You're offline: changes to a public deck wait until you're back online. You can still play it." /> : null}
@@ -323,7 +329,7 @@ const MyDeckPage = ({ id }: { id: string }) => {
             Add {short} more {short === 1 ? "word" : "words"} to play this deck.
           </Text>
         ) : null}
-        <WordList words={deck.words} onWord={locked ? undefined : (word) => setEditing({ word, draft: word })} />
+        <WordList words={deck.words} onWord={locked ? undefined : editWord} />
 
         <View style={styles.list}>
           {!isPublic && viewer?.canPublish ? (
@@ -341,8 +347,9 @@ const MyDeckPage = ({ id }: { id: string }) => {
         </View>
       </View>
 
-      <Sheet visible={editing !== null} onClose={() => setEditing(null)} title="Change a word">
+      <Sheet visible={editing !== null} onClose={() => editWord(null)} title="Change a word">
         <View style={styles.list}>
+          <ErrorBanner message={error} />
           <TextInput
             value={editing?.draft ?? ""}
             onChangeText={(draft) => setEditing((current) => (current ? { ...current, draft } : current))}

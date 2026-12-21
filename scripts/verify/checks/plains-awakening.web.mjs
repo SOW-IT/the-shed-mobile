@@ -33,6 +33,8 @@ const SPAWN_MS = 1000;
 // SWING_BURSTS bursts, inside Awakening's 12 s.
 const SWING_BURST_MS = 1500;
 const SWING_BURSTS = 6;
+// Short of the Warrior's 425 HP by more than a Mega potion's 150, so a drink leaves the form something to heal.
+const DRINK_BELOW = 200;
 
 mkdirSync(OUT, { recursive: true });
 const RUNS = `${OUT}/.plains-awakening-runs`;
@@ -57,10 +59,10 @@ const traceFrames = () => {
   window.seen = { me: null, monsters: [], heals: [], ids: {}, now: 0 };
   window.plainsTrace = (frame) => {
     const seen = window.seen;
-    seen.me = { id: frame.me.id, x: frame.me.x, z: frame.me.z, heading: frame.me.heading, hp: frame.me.hp };
+    seen.me = { id: frame.me.id, x: frame.me.x, z: frame.me.z, heading: frame.me.heading, hp: frame.me.hp, dead: frame.me.dead };
     seen.monsters = frame.monsters.map((m) => ({ id: m.id, x: m.x, z: m.z, bornAt: m.bornAt }));
     seen.now = frame.now;
-    for (const effect of frame.effects) if (effect.kind === "heal" && effect.fighter === frame.me.id && !seen.heals.some((heal) => heal.id === effect.id)) seen.heals.push({ id: effect.id, amount: effect.amount, at: effect.at });
+    for (const effect of frame.effects) if (effect.kind === "heal" && !effect.potion && effect.fighter === frame.me.id && !seen.heals.some((heal) => heal.id === effect.id)) seen.heals.push({ id: effect.id, amount: effect.amount, at: effect.at });
     for (const id of ["plains-awakened", "plains-rage-aura"]) if (document.querySelector(`[data-testid="${id}"]`)) seen.ids[id] = true;
   };
 };
@@ -98,7 +100,7 @@ try {
   await intoRuins2(page);
   await page.getByTestId("plains-ultimate-full").waitFor({ state: "attached" });
   await expect(page, "the Ultimate button names Awakening, ready", page.getByLabel("Awakening, ready", { exact: true }).count().then((n) => n === 1));
-  await expect(page, "a monster to fight comes in line", lineUp(page, "ruins2", { side: SIDE, ahead: AHEAD, spawnMs: SPAWN_MS }).then((way) => way !== null));
+  await expect(page, "a monster to fight comes in line", lineUp(page, "ruins2", { side: SIDE, ahead: AHEAD, spawnMs: SPAWN_MS, drinkBelow: DRINK_BELOW }).then((way) => way !== null));
   await page.keyboard.press("t");
   await expect(page, "the Ultimate button reads Awakening, active", page.getByLabel("Awakening, active", { exact: true }).waitFor({ state: "attached", timeout: 5000 }).then(() => true, () => false));
   await expect(page, "the Warrior is drawn in the stronger form", page.waitForFunction(() => window.seen.ids["plains-awakened"] === true, undefined, { timeout: 5000 }).then(() => true, () => false));
@@ -108,7 +110,7 @@ try {
   const healsBefore = await page.evaluate(() => window.seen.heals.length);
   let healed = [];
   for (let burst = 0; burst < SWING_BURSTS && healed.length === 0; burst++) {
-    if (burst > 0 && (await lineUp(page, "ruins2", { side: SIDE, ahead: AHEAD, spawnMs: SPAWN_MS })) === null) continue;
+    if (burst > 0 && (await lineUp(page, "ruins2", { side: SIDE, ahead: AHEAD, spawnMs: SPAWN_MS, drinkBelow: DRINK_BELOW })) === null) continue;
     const from = await page.evaluate(() => window.seen.now);
     await page.keyboard.down(" ");
     await page.waitForFunction(({ before, until }) => window.seen.heals.length > before || window.seen.now >= until, { before: healsBefore, until: from + SWING_BURST_MS }, { timeout: SWING_BURST_MS + 10_000 });

@@ -517,6 +517,8 @@ const GOLEM_FIGHTER_ROW = { level: 50, job: "warrior", gear: { "champion-greatsw
 // Potions for a boss's fighter, in its potion slot (plainsBossCheck.mjs drinks them): it waits a minute or more for the
 // boss among the map's own monsters. As many as anyone can carry, so every run on one backend has some.
 export const BOSS_FIGHTER_POTIONS = { potions: { "grand-elixir": 100 }, potionSlot: "grand-elixir" };
+// Awakening's fighter drinks a smaller one, which leaves them short of full HP: the form's heals show only then.
+const AWAKENING_POTIONS = { potions: { "mega-potion": 100 }, potionSlot: "mega-potion" };
 // The flyers check hits a bat once and needs it alive to fly: with the Golem King fighter's Champion greatsword a
 // critical (5%) did 905 to 984 of its 680 HP. And a roll is a hash of the fighter, the monster's id and its HP, so going
 // back for the same unhurt bat rolled the same critical again (#918's CI, run 48987807720). The Starter sword's critical
@@ -571,8 +573,8 @@ const ARCHER_WITH_HAWK = [...ARCHER_MAXED, { id: "hawkcompanion", level: 5 }];
 const FOURTH_SKY_ROW = { level: 45, ...ARCHER_KIT, jobSkills: ARCHER_WITH_HAWK, jobUpgrades: [{ id: "raptor", level: 5 }, { id: "skyhunter", level: 2 }] };
 const FOURTH_EAGLE_ROW = { level: 45, ...ARCHER_KIT, jobSkills: ARCHER_WITH_HAWK, jobUpgrades: [{ id: "scouthawk", level: 5 }, { id: "eagleeye", level: 2 }] };
 const ROGUE_WITH_SHADOWS = [...ROGUE_MAXED, { id: "shadowclone", level: 5 }];
-const FOURTH_DANCE_ROW = { level: 45, ...ROGUE_KIT, jobSkills: ROGUE_WITH_SHADOWS, jobUpgrades: [{ id: "twinfang", level: 5 }, { id: "shadowdance", level: 2 }] };
-const FOURTH_ARMY_ROW = { level: 45, ...ROGUE_KIT, jobSkills: ROGUE_WITH_SHADOWS, jobUpgrades: [{ id: "splitshade", level: 5 }, { id: "shadowarmy", level: 2 }] };
+const FOURTH_DANCE_ROW = { level: 45, ...ROGUE_KIT, ...BOSS_FIGHTER_POTIONS, jobSkills: ROGUE_WITH_SHADOWS, jobUpgrades: [{ id: "twinfang", level: 5 }, { id: "shadowdance", level: 2 }] };
+const FOURTH_ARMY_ROW = { level: 45, ...ROGUE_KIT, ...BOSS_FIGHTER_POTIONS, jobSkills: ROGUE_WITH_SHADOWS, jobUpgrades: [{ id: "splitshade", level: 5 }, { id: "shadowarmy", level: 2 }] };
 const WARRIOR_WITH_LEAP = [...WARRIOR_MAXED, { id: "leap", level: 5 }];
 const FOURTH_QUAKE_ROW = { level: 45, ...WARRIOR_KIT, jobSkills: WARRIOR_WITH_LEAP, jobUpgrades: [{ id: "earthquake", level: 5 }, { id: "aftershock", level: 2 }] };
 const FOURTH_STAND_ROW = { level: 45, ...WARRIOR_KIT, jobSkills: WARRIOR_WITH_LEAP, jobUpgrades: [{ id: "guardianleap", level: 5 }, { id: "laststand", level: 2 }] };
@@ -668,7 +670,7 @@ const plainsRows = (now) => [
   plainsRow(person(UPGRADE_BACKSTABBER).email, now, { kills: 900, ...UPGRADE_BACKSTABBER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_CRUSHER).email, now, { kills: 900, ...UPGRADE_CRUSHER_ROW, jobSince: now - DAY }),
   plainsRow(person(UPGRADE_WHIRLER).email, now, { kills: 900, ...UPGRADE_WHIRLER_ROW, jobSince: now - DAY }),
-  ...[BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER].map((i) => plainsRow(person(i).email, now, { kills: 900, level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobSince: now - DAY })),
+  ...[BOSS_MONKEY_FIGHTER, BOSS_BULL_FIGHTER].map((i) => plainsRow(person(i).email, now, { kills: 900, level: 30, ...WARRIOR_KIT, ...BOSS_FIGHTER_POTIONS, jobSkills: WARRIOR_MAXED, jobSince: now - DAY })),
   ...[TOP_GEAR_PERSON, TOP_GEAR_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...TOP_GEAR_ROW, jobSince: now - DAY })),
   plainsRow(person(RUINS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, jobSince: now - DAY }),
   plainsRow(person(BOSS_GOLEM_FIGHTER).email, now, { kills: 900, ...GOLEM_FIGHTER_ROW, ...BOSS_FIGHTER_POTIONS, jobSkills: WARRIOR_MAXED, jobSince: now - DAY }),
@@ -677,7 +679,7 @@ const plainsRows = (now) => [
   plainsRow(person(MOUNTAINS_IOS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, level: 43, jobSince: now - DAY }),
   plainsRow(person(BOSS_YETI_FIGHTER).email, now, { kills: 900, ...GOLEM_FIGHTER_ROW, ...BOSS_FIGHTER_POTIONS, jobSkills: WARRIOR_MAXED, jobSince: now - DAY }),
   ...CHARGE_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobSince: now - DAY })),
-  ...AWAKENING_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 30, hp: 250, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobSince: now - DAY, combat: { ult: 1 } })),
+  ...AWAKENING_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 30, hp: 250, ...WARRIOR_KIT, ...AWAKENING_POTIONS, jobSkills: WARRIOR_MAXED, jobSince: now - DAY, combat: { ult: 1 } })),
   ...BONFIRE_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 30, hp: 250, ...WARRIOR_KIT, jobSince: now - DAY })),
   ...BEAM_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 35, ...MAGE_KIT, ...BOSS_FIGHTER_POTIONS, jobSince: now - DAY, combat: { ult: 1 } })),
   ...FLYERS_PEOPLE.map((i) => plainsRow(person(i).email, now, { ...FLYERS_ROW, jobSince: now - DAY })),

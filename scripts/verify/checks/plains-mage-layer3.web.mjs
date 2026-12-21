@@ -24,6 +24,8 @@ const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
 const WILFRED_VIEW = { width: 1280, height: 600 };
+/** Where on Wilfred each tap goes, off his middle: a person in front of him covers some of him, seldom all. */
+const WILFRED_TAPS = [{ x: 0, y: 0 }, { x: -12, y: 0 }, { x: 12, y: 0 }, { x: 0, y: -16 }];
 // Further than this between two frames is a blink: a step or a bump goes nowhere near it, and the shortest blink
 // here (Singularity's and Shock Step's 3.54 units at rank 1 since Blink's family went 30% less far on 20 Dec 2026) is well past it.
 const JUMP_UNITS = 2.5;
@@ -161,9 +163,13 @@ const openWilfred = async (page) => {
   // The seed's people past its named 41 join as "sweep.person322…", and that line widens the chat log over Wilfred at
   // 900 wide, where it took every tap (18 Dec 2026): a wider window puts him clear of it.
   await page.setViewportSize(WILFRED_VIEW);
-  // Up to three taps, as plains-class-moves does: a card left by another check can take one. Before each, the cards
-  // are put away.
-  for (let attempt = 1; ; attempt++) {
+  // Up to WILFRED_TAPS.length taps, each on another part of him: a card left by another check can take one, and so can
+  // a person standing in front of him, whose profile then covers him (CI, 18 to 21 Dec 2026). Before each, both are put away.
+  for (const [attempt, off] of WILFRED_TAPS.entries()) {
+    if ((await page.getByTestId("world-profile").count()) > 0) {
+      await page.getByRole("button", { name: "Close", exact: true }).last().click();
+      await page.getByTestId("world-profile").waitFor({ state: "detached" });
+    }
     for (const later of ["world-invite-later", "world-knock-later"]) {
       const button = page.getByTestId(later).first();
       if (await button.isVisible()) await button.click();
@@ -171,9 +177,9 @@ const openWilfred = async (page) => {
     const wilfred = page.getByLabel("Wilfred Teh, gear shop", { exact: true }).first();
     await wilfred.waitFor({ state: "attached" });
     const box = await wilfred.boundingBox();
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.click(box.x + box.width / 2 + off.x, box.y + box.height / 2 + off.y);
     if (await page.getByTestId("world-shop").waitFor({ timeout: 15_000 }).then(() => true, () => false)) break;
-    if (attempt === 3) throw new Error("Wilfred's shop didn't open after three taps");
+    if (attempt === WILFRED_TAPS.length - 1) throw new Error(`Wilfred's shop didn't open after ${WILFRED_TAPS.length} taps`);
   }
   await page.getByTestId("world-shop-tab-class").click();
   await page.getByTestId("class-current").waitFor();

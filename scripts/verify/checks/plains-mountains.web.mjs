@@ -3,6 +3,8 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { monsterInView } from "../../lib/plainsFighter.mjs";
+import { traceWalker } from "../../lib/plainsWalkToGate.mjs";
 import { MOUNTAINS_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -209,6 +211,7 @@ const insideWindow = (page) =>
 try {
   const page = await (await browser.newContext({ ...PINNED, viewport: SMALL_PHONE, deviceScaleFactor: 2 })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
+  await page.addInitScript(traceWalker);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
@@ -229,7 +232,7 @@ try {
   await page.setViewportSize(ROOMY);
   await teleportFromGarden(page, "mountains2", "The Mountains 2");
   await page.getByTestId("plains-minimap-portal-mountains3").waitFor({ state: "attached" });
-  await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
+  await expect(page, "a monster of The Mountains 2 comes into view", monsterInView(page, "mountains2"));
   await page.screenshot({ path: `${OUT}/plains-mountains-2.png` });
 
   await toGarden(page);
@@ -260,7 +263,7 @@ try {
     });
     await expect(page, layer + " snow covers the viewport with one extra row to wrap", coverage);
   }
-  await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
+  await expect(page, "a monster of The Mountains 3 comes into view", monsterInView(page, "mountains3"));
   await page.screenshot({ path: `${OUT}/plains-mountains-3.png` });
 
   await toGarden(page);
@@ -269,7 +272,7 @@ try {
   await arriveIn(page, "The Mountains 1");
   await page.getByTestId("plains-minimap-portal-outpost").waitFor({ state: "attached" });
   await expect(page, "The Mountains 1 has no gate back to The Ruins 3", (await page.getByTestId("plains-minimap-portal-ruins3").count()) === 0);
-  await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
+  await expect(page, "a monster of The Mountains 1 comes into view", monsterInView(page, "mountains1"));
   await page.screenshot({ path: `${OUT}/plains-mountains-1.png` });
   await page.setViewportSize(SMALL_PHONE);
   await quiet(page);

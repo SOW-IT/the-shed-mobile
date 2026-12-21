@@ -1,8 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
 import { PUBLIC_DECKS_MAX, PUBLISH_MIN } from "../shared/guessWords";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { alike } from "./guessDecks";
+import { alike, REPORTS_KEPT } from "./guessDecks";
+import { linkUserProfiles } from "./userLink";
 import { ADMIN, asUser, type Caller, campusSetup, LEADER, STAFF, type T, YEAR } from "../test/convexFixture";
 
 const GUEST = "guest@example.com";
@@ -250,6 +251,109 @@ describe("Guess! public decks", () => {
     await t.run((ctx) => ctx.db.patch("guessDecks", last.id, { status: "takenDown", ownerLeft: true }));
     const again = await staff.mutation(api.guessDecks.publish, { name: "Again", words: WORDS.map((w) => `${w} 9`) });
     expect(again.status).toBe("hidden");
+  });
+
+  test("a Leader whose email changes keeps their decks and reports, one report a deck", async () => {
+    const { t, staff, leader } = await setup();
+    const moved = "staff.new@sow.org.au";
+    const { id } = await staff.mutation(api.guessDecks.publish, { name: "Camp", words: WORDS });
+    const { id: uni } = await leader.mutation(api.guessDecks.publish, { name: "Uni life", words: OTHER_WORDS });
+    const { id: both } = await leader.mutation(api.guessDecks.publish, { name: "Camp songs", words: WORDS });
+    for (const deck of [uni, both]) await staff.mutation(api.guessDecks.report, { id: deck, reason: "Rude word" });
+    await asUser(t, moved).mutation(api.guessDecks.report, { id: both, reason: "Not for church" });
+    await t.run(async (ctx) => {
+      const userId = await ctx.db.insert("users", { email: moved });
+      for (const profile of await ctx.db.query("staffProfiles").withIndex("by_email_and_year", (q) => q.eq("email", STAFF)).collect()) {
+        await ctx.db.patch("staffProfiles", profile._id, { userId });
+      }
+      await linkUserProfiles(ctx, userId);
+    });
+    const after = asUser(t, moved);
+    expect(await after.query(api.guessDecks.mine, {})).toMatchObject([{ id, name: "Camp" }]);
+    expect((await rows(t, uni)).reports.map((r) => r.reporterEmail)).toEqual([moved]);
+    expect((await rows(t, both)).reports.map((r) => [r.reporterEmail, r.reason])).toEqual([[moved, "Not for church"]]);
+    // The two reports were one person's: the count says so, and the deck they hid still waits for an admin.
+    const merged = (await rows(t, both)).deck;
+    expect(merged).toMatchObject({ reportCount: 1, status: "hidden" });
+    expect(merged?.reportedAt).toBeDefined();
+    expect(await after.query(api.guessDecks.deck, { id: uni })).toMatchObject({ reported: true });
+    await after.mutation(api.guessDecks.unpublish, { id });
+    expect(await rows(t, id)).toEqual({ deck: null, words: null, reports: [] });
+  });
+
+  test("someone who deletes their account and signs in again can't hide a deck alone", async () => {
+    vi.useFakeTimers();
+    try {
+      const { t, staff, leader, guest } = await setup();
+      const { id } = await leader.mutation(api.guessDecks.publish, { name: "Camp", words: WORDS });
+      await staff.mutation(api.guessDecks.report, { id, reason: "Rude word" });
+      const userId = await t.run((ctx) => ctx.db.insert("users", { email: STAFF }));
+      await t.mutation(internal.account.wipe, { userId });
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+      expect(await rows(t, id)).toMatchObject({ deck: { status: "public", reportCount: 0 }, reports: [] });
+      await staff.mutation(api.guessDecks.report, { id, reason: "Rude word" });
+      expect(await rows(t, id)).toMatchObject({ deck: { status: "public", reportCount: 1 }, reports: [{ reporterEmail: STAFF }] });
+      // A second person still can.
+      await guest.mutation(api.guessDecks.report, { id, reason: "Not for church" });
+      expect((await rows(t, id)).deck).toMatchObject({ status: "hidden", reportCount: 2 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("a merge of two emails that both shared keeps every deck, past the most one person can share", async () => {
+    const { t, leader } = await setup();
+    const moved = "leader.new@sow.org.au";
+    await t.run(async (ctx) => {
+      for (const ownerEmail of [LEADER, moved]) {
+        for (let i = 0; i < 6; i++) {
+          const deckId = await ctx.db.insert("guessDecks", { ownerEmail, ownerName: "Lee", name: `${ownerEmail} ${i}`, wordCount: 10, status: "public", reportCount: 0, editedAt: 0 });
+          await ctx.db.insert("guessDeckWords", { deckId, words: WORDS, text: WORDS.join(" "), status: "public" });
+        }
+      }
+      const userId = await ctx.db.insert("users", { email: moved });
+      for (const profile of await ctx.db.query("staffProfiles").withIndex("by_email_and_year", (q) => q.eq("email", LEADER)).collect()) {
+        await ctx.db.patch("staffProfiles", profile._id, { userId });
+      }
+      await linkUserProfiles(ctx, userId);
+    });
+    expect(await leader.query(api.guessDecks.mine, {})).toEqual([]);
+    const after = asUser(t, moved);
+    expect(await after.query(api.guessDecks.mine, {})).toHaveLength(12);
+    await expect(after.mutation(api.guessDecks.publish, { name: "Uni life", words: OTHER_WORDS })).rejects.toThrow(`up to ${PUBLIC_DECKS_MAX} public decks`);
+    for (let i = 0; i < 3; i++) await after.mutation(api.guessDecks.unpublish, { id: (await after.query(api.guessDecks.mine, {}))[0].id });
+    expect(await after.query(api.guessDecks.mine, {})).toHaveLength(9);
+    expect((await after.mutation(api.guessDecks.publish, { name: "Uni life", words: OTHER_WORDS })).status).toBe("public");
+  });
+
+  test("a merge drops each email's report of the other's deck: nobody reports their own", async () => {
+    const { t, staff, leader, guest } = await setup();
+    const { id: old } = await staff.mutation(api.guessDecks.publish, { name: "Camp", words: WORDS });
+    const { id: kept } = await leader.mutation(api.guessDecks.publish, { name: "Uni life", words: OTHER_WORDS });
+    await leader.mutation(api.guessDecks.report, { id: old, reason: "Rude word" });
+    await staff.mutation(api.guessDecks.report, { id: kept, reason: "Rude word" });
+    await t.run(async (ctx) => {
+      const userId = await ctx.db.insert("users", { email: LEADER });
+      for (const profile of await ctx.db.query("staffProfiles").withIndex("by_email_and_year", (q) => q.eq("email", STAFF)).collect()) {
+        await ctx.db.patch("staffProfiles", profile._id, { userId });
+      }
+      await linkUserProfiles(ctx, userId);
+    });
+    for (const id of [old, kept]) {
+      expect(await rows(t, id)).toMatchObject({ deck: { ownerEmail: LEADER, reportCount: 0, status: "public" }, reports: [] });
+      await guest.mutation(api.guessDecks.report, { id, reason: "Not for church" });
+      expect((await rows(t, id)).deck).toMatchObject({ reportCount: 1, status: "public" });
+    }
+  });
+
+  test("a deck keeps only so many reports, so deleting it always fits one mutation", async () => {
+    const { t, staff, guest } = await setup();
+    const { id } = await staff.mutation(api.guessDecks.publish, { name: "Camp", words: WORDS });
+    for (let i = 0; i < REPORTS_KEPT + 1; i++) await asUser(t, `reporter${i}@example.com`).mutation(api.guessDecks.report, { id, reason: "Rude word" });
+    expect(await guest.mutation(api.guessDecks.report, { id, reason: "Rude word" })).toBeNull();
+    const { deck, reports } = await rows(t, id);
+    expect(deck).toMatchObject({ status: "hidden", reportCount: REPORTS_KEPT });
+    expect(reports).toHaveLength(REPORTS_KEPT);
   });
 
   test("each change moves a deck's edit time on, even two in one millisecond", async () => {

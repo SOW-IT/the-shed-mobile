@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 import { sameName, WIPE_BATCH } from "./account";
+import { freshRow } from "./plains";
 import { linkUserProfiles } from "./userLink";
 import { type T, YEAR, newConvex } from "../test/convexFixture";
 
@@ -505,6 +506,131 @@ describe("account.wipe", () => {
       expect(await ctx.db.query("cafeVersus").collect()).toMatchObject([{ a: OTHER, b: THIRD }]);
       expect(await ctx.db.query("worldVersus").collect()).toMatchObject([{ a: OTHER, b: THIRD }]);
     });
+  });
+
+  test("deletes the user's Plains fighter, keeping everyone else's", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    const userId = await t.run(async (ctx) => {
+      await ctx.db.insert("plainsProfiles", freshRow(GUEST, 0));
+      await ctx.db.insert("plainsProfiles", freshRow("other@sow.org.au", 0));
+      return await ctx.db.insert("users", { email: GUEST, name: "Gina Guest" });
+    });
+    await t.mutation(internal.account.wipe, { userId });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await t.run((ctx) => ctx.db.query("plainsProfiles").collect())).toMatchObject([{ email: "other@sow.org.au" }]);
+  });
+
+  /** Three decks of `owner`'s (public, hidden, and taken down then made private), each reported by `reporter`. */
+  const seedDecks = (t: T, owner: string, reporter: string) =>
+    t.run(async (ctx) => {
+      const deck = { ownerEmail: owner, ownerName: "Sam Smith", wordCount: 1, reportCount: 1, reportedAt: 1, editedAt: 0 };
+      const ids = [
+        await ctx.db.insert("guessDecks", { ...deck, name: "Camp", status: "public" }),
+        await ctx.db.insert("guessDecks", { ...deck, name: "Uni", status: "hidden" }),
+        await ctx.db.insert("guessDecks", { ...deck, name: "Rude", status: "takenDown", ownerLeft: true }),
+      ];
+      for (const deckId of ids) {
+        await ctx.db.insert("guessDeckWords", { deckId, words: ["Tent"], text: "Tent", status: "public" });
+        await ctx.db.insert("guessDeckReports", { deckId, reporterEmail: reporter, reason: "Rude", createdAt: 0 });
+      }
+    });
+  const decksLeft = (t: T) =>
+    t.run(async (ctx) => ({
+      decks: (await ctx.db.query("guessDecks").collect()).map((d) => [d.name, d.ownerEmail, d.ownerLeft === true]),
+      words: (await ctx.db.query("guessDeckWords").collect()).length,
+      reporters: (await ctx.db.query("guessDeckReports").collect()).map((r) => r.reporterEmail),
+      counts: (await ctx.db.query("guessDecks").collect()).map((d) => [d.reportCount, d.reportedAt !== undefined]),
+    }));
+
+  test("a Leader's shared Guess! decks are made private: gone for everyone, a hidden or taken-down one kept for admins", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    await seedDecks(t, STAFF, "other@sow.org.au");
+    expect(await t.query(api.guessDecks.listShared, {})).toMatchObject([{ name: "Camp", ownerName: "Sam Smith" }]);
+    const userId = await t.run((ctx) => ctx.db.insert("users", { email: STAFF, name: "Sam Smith" }));
+    await t.mutation(internal.account.wipe, { userId });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await t.query(api.guessDecks.listShared, {})).toEqual([]);
+    expect(await decksLeft(t)).toEqual({
+      decks: [
+        ["Uni", STAFF, true],
+        ["Rude", STAFF, true],
+      ],
+      words: 2,
+      reporters: ["other@sow.org.au", "other@sow.org.au"],
+      counts: [
+        [1, true],
+        [1, true],
+      ],
+    });
+  });
+
+  test("a Guest's Guess! decks go entirely, and their reports go and stop counting: a hidden deck still waits for an admin", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    await seedDecks(t, GUEST, "other@sow.org.au");
+    await seedDecks(t, STAFF, GUEST);
+    const userId = await t.run((ctx) => ctx.db.insert("users", { email: GUEST, name: "Gina Guest" }));
+    await t.mutation(internal.account.wipe, { userId });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await decksLeft(t)).toEqual({
+      decks: [
+        ["Camp", STAFF, false],
+        ["Uni", STAFF, false],
+        ["Rude", STAFF, true],
+      ],
+      words: 3,
+      reporters: [],
+      counts: [
+        [0, false],
+        [0, true],
+        [0, true],
+      ],
+    });
+  });
+
+  test("a Guest's deck with more reports than one pass deletes goes over several, and the account with it", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    const deckId = await t.run(async (ctx) => {
+      const deckId = await ctx.db.insert("guessDecks", { ownerEmail: GUEST, ownerName: "Gina Guest", name: "Old", wordCount: 1, status: "hidden", reportCount: 120, editedAt: 0 });
+      await ctx.db.insert("guessDeckWords", { deckId, words: ["Tent"], text: "Tent", status: "hidden" });
+      // From before reports were capped.
+      for (let i = 0; i < 120; i++) await ctx.db.insert("guessDeckReports", { deckId, reporterEmail: `r${i}@example.com`, reason: "Rude", createdAt: 0 });
+      return deckId;
+    });
+    const userId = await t.run((ctx) => ctx.db.insert("users", { email: GUEST, name: "Gina Guest" }));
+    await t.mutation(internal.account.wipe, { userId });
+    const first = await t.run(async (ctx) => ({ deck: await ctx.db.get("guessDecks", deckId), reports: (await ctx.db.query("guessDeckReports").collect()).length, user: await ctx.db.get("users", userId) }));
+    expect(first).toMatchObject({ deck: { name: "Old" }, reports: 70, user: { email: GUEST } });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await decksLeft(t)).toMatchObject({ decks: [], words: 0, reporters: [] });
+    expect(await t.run((ctx) => ctx.db.get("users", userId))).toBeNull();
+  });
+
+  test("a Guest with more Guess! decks than one pass takes loses them all, and a wipe run again changes nothing", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    for (let i = 0; i < 4; i++) await seedDecks(t, GUEST, "other@sow.org.au");
+    await seedDecks(t, STAFF, "other@sow.org.au");
+    const userId = await t.run((ctx) => ctx.db.insert("users", { email: GUEST, name: "Gina Guest" }));
+    await t.mutation(internal.account.wipe, { userId });
+    // One pass takes 11 of the 12, so the account stays for the next.
+    expect((await decksLeft(t)).decks.filter(([, owner]) => owner === GUEST)).toHaveLength(1);
+    expect(await t.run((ctx) => ctx.db.get("users", userId))).not.toBeNull();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const after = await decksLeft(t);
+    expect(after.decks).toEqual([
+      ["Camp", STAFF, false],
+      ["Uni", STAFF, false],
+      ["Rude", STAFF, true],
+    ]);
+    expect(after).toMatchObject({ words: 3, reporters: ["other@sow.org.au", "other@sow.org.au", "other@sow.org.au"] });
+    expect(await t.run((ctx) => ctx.db.get("users", userId))).toBeNull();
+    await t.mutation(internal.account.wipe, { userId });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await decksLeft(t)).toEqual(after);
   });
 
   test("ends a Café game the user is in before the wipe, so its records don't come back", async () => {

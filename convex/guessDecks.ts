@@ -27,6 +27,12 @@ const LIST_MAX = 200;
 const BY_IDS_MAX = 100;
 const SEARCH_MAX = 20;
 const ADMIN_LIST_MAX = 100;
+/**
+ * Reports kept on one deck: far past what hides it, and few enough that
+ * deleting a deck, with its reports, always fits one mutation. Account
+ * deletion deletes PUBLIC_DECKS_MAX + 1 of a Guest's at a time.
+ */
+export const REPORTS_KEPT = 50;
 /** Shown for an owner with no name on file: public reads never carry an email. */
 const NO_NAME = "A Leader";
 
@@ -73,7 +79,11 @@ const wordsRow = (ctx: Ctx, deckId: Id<"guessDecks">) =>
     .withIndex("by_deckId", (q) => q.eq("deckId", deckId))
     .unique();
 
-/** An owner's decks still shared (not made private): PUBLIC_DECKS_MAX at most, so this reads them all. */
+/**
+ * An owner's decks still shared (not made private). PUBLIC_DECKS_MAX at most,
+ * so this reads them all, unless two accounts that both shared were merged
+ * (`userLink`): `mine` lists those too.
+ */
 const sharedBy = (ctx: Ctx, email: string) =>
   ctx.db
     .query("guessDecks")
@@ -109,6 +119,82 @@ const deleteReports = async (ctx: MutationCtx, deckId: Id<"guessDecks">) => {
   for await (const report of ctx.db.query("guessDeckReports").withIndex("by_deckId_and_reporterEmail", (q) => q.eq("deckId", deckId))) {
     await ctx.db.delete("guessDeckReports", report._id);
   }
+};
+
+/**
+ * Deletes one report and takes it off its deck's count, so the count is always
+ * the people whose report still stands. A public deck with none left leaves
+ * the admins' list. A hidden one stays hidden and listed until an admin
+ * decides.
+ */
+export const dropReport = async (ctx: MutationCtx, report: Doc<"guessDeckReports">) => {
+  await ctx.db.delete("guessDeckReports", report._id);
+  const deck = await ctx.db.get("guessDecks", report.deckId);
+  if (!deck) return;
+  const reportCount = Math.max(0, deck.reportCount - 1);
+  await ctx.db.patch("guessDecks", deck._id, { reportCount, ...(reportCount === 0 && deck.status === "public" ? { reportedAt: undefined } : {}) });
+};
+
+/** Drops a person's report of a deck that's now their own (`userLink`): `report` takes none from the owner. */
+export const dropOwnReport = async (ctx: MutationCtx, deck: Doc<"guessDecks">, ownerEmail: string) => {
+  const report = await ctx.db
+    .query("guessDeckReports")
+    .withIndex("by_deckId_and_reporterEmail", (q) => q.eq("deckId", deck._id).eq("reporterEmail", ownerEmail))
+    .first();
+  if (report) await dropReport(ctx, report);
+};
+
+/**
+ * Deletes up to `limit` of a deck's reports. Whether some are left: a deck
+ * from before REPORTS_KEPT may have more than one mutation can delete.
+ */
+const trimReports = async (ctx: MutationCtx, deckId: Id<"guessDecks">, limit: number) => {
+  const reports = () => ctx.db.query("guessDeckReports").withIndex("by_deckId_and_reporterEmail", (q) => q.eq("deckId", deckId));
+  for (const report of await reports().take(limit)) await ctx.db.delete("guessDeckReports", report._id);
+  return (await reports().first()) !== null;
+};
+
+/** Takes a deck off the server, with its words and its reports. */
+const deleteDeck = async (ctx: MutationCtx, deck: Doc<"guessDecks">) => {
+  const words = await wordsRow(ctx, deck._id);
+  if (words) await ctx.db.delete("guessDeckWords", words._id);
+  await deleteReports(ctx, deck._id);
+  await ctx.db.delete("guessDecks", deck._id);
+};
+
+/** Makes a shared deck private: a public one goes, a hidden or taken-down one stays for admins (`unpublish`). */
+const unshare = async (ctx: MutationCtx, deck: Doc<"guessDecks">) => {
+  if (deck.status === "public") await deleteDeck(ctx, deck);
+  else await ctx.db.patch("guessDecks", deck._id, { ownerLeft: true });
+};
+
+/**
+ * A deleted account's shared decks and reports. Its decks are made private, as
+ * their owner could; a Guest's go entirely, the ones kept for admins too,
+ * since nothing of a Guest's account stays. Its reports go and stop counting:
+ * kept without who made them, the same person could sign in again and report
+ * a deck twice, enough to hide it alone. Whether there may be more.
+ */
+export const forgetDecksOf = async (ctx: MutationCtx, email: string, guest: boolean, batch: number): Promise<boolean> => {
+  const decks = guest
+    ? await ctx.db
+        .query("guessDecks")
+        .withIndex("by_ownerEmail_and_ownerLeft", (q) => q.eq("ownerEmail", email))
+        .take(PUBLIC_DECKS_MAX + 1)
+    : await sharedBy(ctx, email);
+  // A Guest's deck goes once its reports are gone, REPORTS_KEPT a deck a pass. A public deck of a Leader's has
+  // fewer: two hide it, and `restore` deletes them.
+  let reportsLeft = false;
+  for (const deck of decks) {
+    if (guest && (await trimReports(ctx, deck._id, REPORTS_KEPT))) reportsLeft = true;
+    else await (guest ? deleteDeck : unshare)(ctx, deck);
+  }
+  const reports = await ctx.db
+    .query("guessDeckReports")
+    .withIndex("by_reporterEmail", (q) => q.eq("reporterEmail", email))
+    .take(batch);
+  for (const report of reports) await dropReport(ctx, report);
+  return reportsLeft || decks.length > PUBLIC_DECKS_MAX || reports.length === batch;
 };
 
 /** Two decks are alike when they share a name, or half the words of the smaller. */
@@ -158,7 +244,12 @@ export const mine = query({
   handler: async (ctx) => {
     const email = await optionalEmail(ctx);
     if (!email) return [];
-    const rows = await sharedBy(ctx, email);
+    // Every one, past PUBLIC_DECKS_MAX too after a merge: one left out couldn't be made private. LIST_MAX
+    // would take about twenty merged accounts that all shared.
+    const rows = await ctx.db
+      .query("guessDecks")
+      .withIndex("by_ownerEmail_and_ownerLeft", (q) => q.eq("ownerEmail", email).eq("ownerLeft", undefined))
+      .take(LIST_MAX);
     return rows.map((deck) => ({ id: deck._id, name: deck.name, wordCount: deck.wordCount, status: deck.status }));
   },
 });
@@ -336,14 +427,7 @@ export const unpublish = mutation({
   args: { id: v.id("guessDecks") },
   handler: async (ctx, { id }) => {
     const found = await ownDeck(ctx, id);
-    if (found.status !== "public") {
-      await ctx.db.patch("guessDecks", found._id, { ownerLeft: true });
-      return null;
-    }
-    const row = await wordsRow(ctx, found._id);
-    if (row) await ctx.db.delete("guessDeckWords", row._id);
-    await deleteReports(ctx, found._id);
-    await ctx.db.delete("guessDecks", found._id);
+    await unshare(ctx, found);
     return null;
   },
 });
@@ -363,7 +447,8 @@ export const report = mutation({
       .query("guessDeckReports")
       .withIndex("by_deckId_and_reporterEmail", (q) => q.eq("deckId", found._id).eq("reporterEmail", email))
       .unique();
-    if (already) return null;
+    // Hidden long since: one more changes nothing for the admins, and isn't kept.
+    if (already || found.reportCount >= REPORTS_KEPT) return null;
     const now = Date.now();
     await ctx.db.insert("guessDeckReports", { deckId: found._id, reporterEmail: email, reason, createdAt: now });
     const reportCount = found.reportCount + 1;
