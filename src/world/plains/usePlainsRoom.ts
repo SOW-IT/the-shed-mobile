@@ -23,6 +23,8 @@ import {
   HIT_KNOCKBACK,
   HIT_STOP_MS,
   headingToLock,
+  friendInTrouble,
+  leapLanding,
   jobMotion,
   needsTarget,
   outOfReach,
@@ -66,7 +68,7 @@ import { barHp, cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepL
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
-import { basicKnockbackOf, castCooldownOf, castPace, heldPace, spinsWhileHeld, flurryFirmUntil, isBackstab, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isPinShot, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, rankFromOld, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
+import { leapOf, isLeapSkill, basicKnockbackOf, castCooldownOf, castPace, heldPace, spinsWhileHeld, flurryFirmUntil, isBackstab, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isPinShot, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, rankFromOld, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { aimsCircle } from "../../../shared/plainsGroundAim";
@@ -133,7 +135,7 @@ export type Effect =
   | { id: number; kind: "gale"; from: { x: number; z: number }; to: { x: number; z: number }; heading: number; at: number };
 
 export type TrailSkill = "dash" | "pierce" | "blink" | "dodge" | "rollshot" | "twinstab" | "rush";
-export type ZoneSkill = "groupheal" | "arrowrain" | "arrowstorm" | "fallingstar" | "arcaneorb" | "orbexplosion" | "chainreaction" | "meteororb" | "meteorshower" | "fanofknives" | "bladestorm" | "daggervolley" | "smokebomb" | "cyclone" | "barbedvolley" | "smokescreen" | "cleave" | "crushingblow" | "whirlwind" | "warcry" | "warp" | "novastep" | "sanctuary" | "guardianlight" | "singularity" | "shockstep" | "hallowedground" | "lifeward" | "stormwall" | "starfall" | "staggerblow" | "rallyingcry";
+export type ZoneSkill = "groupheal" | "arrowrain" | "arrowstorm" | "fallingstar" | "arcaneorb" | "orbexplosion" | "chainreaction" | "meteororb" | "meteorshower" | "fanofknives" | "bladestorm" | "daggervolley" | "smokebomb" | "cyclone" | "barbedvolley" | "smokescreen" | "cleave" | "crushingblow" | "whirlwind" | "warcry" | "warp" | "novastep" | "sanctuary" | "guardianlight" | "singularity" | "shockstep" | "hallowedground" | "lifeward" | "stormwall" | "starfall" | "staggerblow" | "rallyingcry" | "leap" | "earthquake" | "aftershock" | "guardianleap" | "laststand";
 
 type ChargeAim = { heading: number; spot: { x: number; z: number } | null };
 
@@ -147,7 +149,7 @@ export type SkillsView = { learned: Learned; jobLearned: LearnedJobSkills; ready
 /** `lit`: on a dark map, the crystals lit now and until when, on the room's clock (`now`). */
 /** `trains`: on The Metro, the trains warned of or passing, by track, and when each comes out of its tunnel, on the room's clock. */
 /** `levers`: on The Metro 4, the levers whose points are set, and until when on the room's clock. */
-export type FieldView = { now: number; shownAt: number; stalled: boolean; dim: number; me: SeenFighter; others: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number; potions: Potions; drinkReady: boolean; skills: SkillsView; lit?: Readonly<Record<string, number>>; trains?: Readonly<Record<string, number>>; levers?: Readonly<Record<string, number>> };
+export type FieldView = { now: number; shownAt: number; stalled: boolean; dim: number; me: SeenFighter; others: SeenFighter[]; fightersNow: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number; potions: Potions; drinkReady: boolean; skills: SkillsView; lit?: Readonly<Record<string, number>>; trains?: Readonly<Record<string, number>>; levers?: Readonly<Record<string, number>> };
 
 export type PartyAskShown = { from: string; name: string; kind: PartyAskKind; until: number };
 export type PartyNote = { text: string; at: number; with?: string };
@@ -417,14 +419,14 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (event.kind === "hit" && event.by === me && event.skill) {
           const heading = localCast?.skill === event.skill ? localCast.heading : (aimFrom?.heading ?? 0);
           const lunged = event.skill === "pierce" || isLungeStab(event.skill) || isRushSkill(event.skill);
-          const knock = skillKnock({ skill: event.skill, pull: event.pull, pushedFrom: event.pushedFrom, burn: event.burn, burst: event.burst, carried: event.carried }, lastShown.get(event.monster), aimFrom, heading, lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS);
+          const knock = skillKnock({ skill: event.skill, pull: event.pull, pushedFrom: event.pushedFrom, burn: event.burn, burst: event.burst, carried: event.carried, held: event.held }, lastShown.get(event.monster), aimFrom, heading, lunged ? Math.max(0, lungeUntil - now) : HIT_STOP_MS);
           if (knock) land(event.monster, event.damage, knock.push, event.skill, knock.dragged);
           // Assassinate killed: the room has it ready again at once.
           if (event.again === true) readyAt = { ...readyAt, [event.skill]: 0 };
         } else if (event.kind === "fizzle" && event.fighter === me) {
           readyAt = { ...readyAt, [event.skill]: 0 };
           if (localCast?.skill === event.skill) localCast = null;
-          if (isDodgeSkill(event.skill) || isRushSkill(event.skill) || event.skill === "pierce" || event.skill === "novastep" || event.skill === "shockstep" || isBackstab(event.skill)) safeUntil = 0;
+          if (isDodgeSkill(event.skill) || isRushSkill(event.skill) || event.skill === "pierce" || event.skill === "novastep" || event.skill === "shockstep" || isBackstab(event.skill) || isLeapSkill(event.skill)) safeUntil = 0;
           if (isUltimateId(event.skill)) localUlt = null;
           if (localCharged === event.skill || (localCharged === null && event.skill === "pierce")) charge(null, null);
         } else if ((event.kind === "hit" && event.by === me) || (event.kind === "miss" && event.fighter === me)) {
@@ -573,7 +575,8 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       shownBehind = playout(shownBehind, behindNow(late), elapsed, latest.at - (local + shownAhead - (shownBehind ?? 0)));
       const serverNow = local + shownAhead;
       const shownAt = serverNow - shownBehind;
-      const seenMe = sampleAt(snapshots, (s) => s.fighters, serverNow).find((f) => f.id === you);
+      const seenFighters = sampleAt(snapshots, (s) => s.fighters, serverNow);
+      const seenMe = seenFighters.find((f) => f.id === you);
       const newest = latest.fighters.find((f) => f.id === you);
       if (!seenMe || !newest) return;
       const now = serverNow;
@@ -733,6 +736,16 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           // Tempest's sound played as its spin began, with the hold (below).
           if (!spinsWhileHeld(skill)) playEffect(SKILL_SOUND[skill], 1, true);
           safeUntil = safeAfterRelease(skill, held, now, safeUntil);
+          if (isLeapSkill(skill) && ground) {
+            // The leap: the room's own pick of where it lands, from what this phone is shown (`leapLanding`), and unhurt
+            // until it does.
+            const leap = leapOf(level, skill);
+            const friend = leap.guard ? friendInTrouble({ id: you, x: me.x, z: me.z, party: seenMe.party }, seenFighters, leap.guard.reach) : null;
+            const landing = leapLanding(me, ground.spot, friend, leap.airMs, map);
+            // As the room: the landing's push replaces any knockback the hold took, even when it goes nowhere (CodeRabbit on #1032).
+            own = { ...own, push: landing.push, walkTo: null };
+            safeUntil = safeAfterCast(skill, level, now, safeUntil);
+          }
           if (skill === "galearrow") {
             const length = galeLength(me, heading, map);
             localUlt = { skill, at: now, until: now + GALE.gatherMs + (length / GALE.speed) * 1000 };
@@ -809,7 +822,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           // Rage, Fortress while it lasts, and a Flurry while its stabs are still to land: nothing knocks you back, as in the
           // room (`standsFirm`; Fable on #1020: the phone slid a Flurrying Rogue back a unit the room held still).
           const flurrying = localCast?.skill === "flurry" && now < flurryFirmUntil(localCast.at, localCast.moveMs ?? 0);
-          const steady = raging(ultNow, now) || (seenMe.steady === true && seenMe.wallUntil !== undefined && now < seenMe.wallUntil) || flurrying;
+          const steady = raging(ultNow, now) || (seenMe.steady === true && seenMe.wallUntil !== undefined && now < seenMe.wallUntil) || (seenMe.steadyUntil !== undefined && now < seenMe.steadyUntil) || flurrying;
           if (!steady) own = pushOwn(own, knockFor(touching, me, touching.heading, KNOCKBACK));
           put(ws, { t: "touch", monster: touching.id, rewind: rewind(), at: local });
         }
@@ -822,6 +835,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         dim,
         me,
         others: sampleAt(snapshots, (s) => s.fighters, shownAt).flatMap((f) => (f.id === you ? [] : [drawnLater(f, drawnBehind(behind))])),
+        // Every fighter as a release now sees them (`serverNow`, not the drawn `shownAt`): what a held Leap picks its friend
+        // from, so its marker and its release agree (CodeRabbit on #1032).
+        fightersNow: seenFighters,
         // Hits let go this frame show their numbers in it, so their bars drop (and their kills go) in it too, not a frame later.
         monsters: due.length > 0 ? afterRelease(shownMonsters, leftNow, gone) : shownMonsters,
         effects,

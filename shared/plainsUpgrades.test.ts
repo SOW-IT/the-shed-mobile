@@ -107,14 +107,15 @@ describe("which skills are upgrades", () => {
 
   test("the skills badge counts class points only while some class skill or upgrade can still take one (the level cap leaves points over)", () => {
     // A Warrior's go into its upgrades (the fifth round), until the points run out.
-    const warriorMaxed: LearnedJobSkills = skillsOfJob("warrior").map((id) => ({ id, level: JOB_SKILL_MAX }));
+    // The three the Warrior has from the start (Leap's ranks are counted in plainsWarriorFourth.test.ts).
+    const warriorMaxed: LearnedJobSkills = skillsOfJob("warrior").slice(0, 3).map((id) => ({ id, level: JOB_SKILL_MAX }));
     expect(jobPointsLeft(23, warriorMaxed)).toBe(1);
     expect(jobSkillsWaiting(23, "warrior", warriorMaxed)).toBe(1);
     expect(jobSkillsWaiting(23, "warrior", warriorMaxed.slice(0, 2))).toBe(6);
     // With an upgrade taken from each skill, its layer 3 too, and every one at the top rank, the points left have nowhere to go.
     const warriorUpgraded: LearnedJobSkills = [...warriorMaxed, ...(["crushingblow", "trample", "fortress"] as const).map((id) => ({ id, level: JOB_SKILL_MAX }))];
     expect(jobSkillsWaiting(50, "warrior", warriorUpgraded)).toBe(13);
-    const warriorDone: LearnedJobSkills = [...warriorUpgraded, ...(["staggerblow", "batteringram", "thornwall"] as const).map((id) => ({ id, level: JOB_SKILL_MAX }))];
+    const warriorDone: LearnedJobSkills = [...warriorUpgraded, ...(["staggerblow", "batteringram", "thornwall", "leap", "guardianleap", "laststand"] as const).map((id) => ({ id, level: JOB_SKILL_MAX }))];
     expect(jobSkillsWaiting(MAX_LEVEL, "warrior", warriorDone)).toBe(0);
     // A Rogue's go into its upgrades (the fourth round), until the points run out.
     // The three the Rogue has from the start (Shadow Clone's ranks are counted in plainsRogueFourth.test.ts).
@@ -136,19 +137,26 @@ describe("which skills are upgrades", () => {
     expect(jobSkillsWaiting(27, "mage", mageDone)).toBe(0);
   });
 
-  test("filling three skills, an upgrade of each and its layer 3 takes 45 class points; the cap at 75 gives 68, so the 23 over have nothing to buy and nothing says they wait (The Metro's plan, \"Picked\" 1, before ranks went to 5; every class has its layer 3 since PR 6 of the skills rework)", () => {
+  test("filling three skills, an upgrade of each and its layer 3 takes 45 class points; the cap at 75 gives 68, so the 23 over have nothing to buy and nothing says they wait (The Metro's plan, \"Picked\" 1, before ranks went to 5; every class has its layer 3 since PR 6 of the skills rework); the fourth skill's path takes 15 of the 23, leaving 8", () => {
     expect([jobPoints(35), jobPoints(37), jobPoints(MAX_LEVEL)]).toEqual([28, 30, 68]);
-    const full: LearnedJobSkills = [...skillsOfJob("warrior"), ...(["crushingblow", "trample", "fortress", "staggerblow", "batteringram", "thornwall"] as const)].map((id) => ({ id, level: JOB_SKILL_MAX }));
+    const full: LearnedJobSkills = [...skillsOfJob("warrior").slice(0, 3), ...(["crushingblow", "trample", "fortress", "staggerblow", "batteringram", "thornwall"] as const)].map((id) => ({ id, level: JOB_SKILL_MAX }));
     expect(jobPointsSpent(full)).toBe(45);
     expect(jobPointsLeft(MAX_LEVEL, full)).toBe(23);
     // The 23 spare points show nowhere: not on the badge, not on the Skills card's pill (Fable on #960).
-    expect(jobSkillsWaiting(MAX_LEVEL, "warrior", full)).toBe(0);
-    expect(jobPointsToSpend(MAX_LEVEL, "warrior", full)).toBe(0);
-    expect(jobPointsToSpend(MAX_LEVEL, "warrior", [])).toBe(45);
+    // Leap's path (PR 10) waits for 15 of them; with it taken, the last 8 show nowhere.
+    expect(jobSkillsWaiting(MAX_LEVEL, "warrior", full)).toBe(15);
+    expect(jobPointsToSpend(MAX_LEVEL, "warrior", full)).toBe(15);
+    const fourPaths: LearnedJobSkills = [...full, ...(["leap", "earthquake", "aftershock"] as const).map((id) => ({ id, level: JOB_SKILL_MAX }))];
+    expect(jobPointsSpent(fourPaths)).toBe(60);
+    expect(jobPointsLeft(MAX_LEVEL, fourPaths)).toBe(8);
+    expect(jobSkillsWaiting(MAX_LEVEL, "warrior", fourPaths)).toBe(0);
+    expect(jobPointsToSpend(MAX_LEVEL, "warrior", fourPaths)).toBe(0);
+    expect(jobPointsToSpend(MAX_LEVEL, "warrior", [])).toBe(60);
     expect(jobPointsToSpend(35, "warrior", [])).toBe(28);
-    const warriorSkills: LearnedJobSkills = skillsOfJob("warrior").map((id) => ({ id, level: JOB_SKILL_MAX }));
+    const warriorSkills: LearnedJobSkills = skillsOfJob("warrior").slice(0, 3).map((id) => ({ id, level: JOB_SKILL_MAX }));
     expect(jobSkillsWaiting(35, "warrior", warriorSkills)).toBe(13);
-    expect(jobSkillsWaiting(MAX_LEVEL, "warrior", warriorSkills)).toBe(30);
+    // The three upgrades' and layer 3s' 30 ranks, and Leap's path's 15.
+    expect(jobSkillsWaiting(MAX_LEVEL, "warrior", warriorSkills)).toBe(45);
   });
 });
 

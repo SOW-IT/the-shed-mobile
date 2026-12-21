@@ -34,6 +34,8 @@ import {
   hawkOf,
   cloneOf,
   isCloneSkill,
+  isLeapSkill,
+  leapOf,
   isStarLine,
   orbOf,
   JOB_BASICS,
@@ -64,7 +66,7 @@ import {
 } from "../../../shared/plainsJobs";
 import { BEAM, BEAM_TICKS, beamShare, GALE, galeShare, isUltimateId, RAGE, VEIL, type UltimateId } from "../../../shared/plainsUltimates";
 
-export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "guardOthers" | "steady" | "shield" | "pin" | "stun" | "lost" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown" | "burn" | "collapse" | "ward" | "knock" | "nail" | "hush" | "barb" | "again" | "pace" | "carry" | "thorns" | "rally" | "chain" | "dive" | "mark" | "copy" | "shadows";
+export type StatKind = "hp" | "damage" | "splash" | "behind" | "heal" | "healOthers" | "guard" | "guardOthers" | "steady" | "shield" | "pin" | "stun" | "lost" | "lasts" | "safe" | "crit" | "reach" | "area" | "distance" | "speed" | "cooldown" | "burn" | "collapse" | "ward" | "knock" | "nail" | "hush" | "barb" | "again" | "pace" | "carry" | "thorns" | "rally" | "chain" | "dive" | "mark" | "copy" | "shadows" | "ring" | "taunt" | "guardFriend" | "steadyFor";
 
 export type Stat = { kind: StatKind; value: string };
 
@@ -79,7 +81,9 @@ export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
   healOthers: "people",
   guard: "shield-half",
   guardOthers: "people",
+  guardFriend: "person",
   steady: "lock-closed",
+  steadyFor: "lock-closed",
   shield: "shield-checkmark",
   pin: "pin",
   stun: "star-half",
@@ -109,6 +113,8 @@ export const STAT_ICONS: Record<StatKind, keyof typeof Ionicons.glyphMap> = {
   mark: "eye",
   copy: "copy",
   shadows: "people",
+  ring: "radio",
+  taunt: "megaphone",
 };
 
 export const STAT_TAGS: Record<StatKind, string> = {
@@ -120,7 +126,9 @@ export const STAT_TAGS: Record<StatKind, string> = {
   healOthers: "Others",
   guard: "Guard",
   guardOthers: "Others",
+  guardFriend: "Friend",
   steady: "Steady",
+  steadyFor: "Steady",
   shield: "Shield",
   pin: "Pinned",
   stun: "Stunned",
@@ -150,6 +158,8 @@ export const STAT_TAGS: Record<StatKind, string> = {
   mark: "Mark",
   copy: "Copies",
   shadows: "Shadows",
+  ring: "Ring",
+  taunt: "Taunt",
 };
 
 export const STAT_NAMES: Record<StatKind, string> = {
@@ -161,7 +171,10 @@ export const STAT_NAMES: Record<StatKind, string> = {
   healOthers: "heals others",
   guard: "less damage taken",
   guardOthers: "less damage taken by players near you",
+  // Last Stand's guard is on the one friend it leapt to, and its steadiness lasts a while (CodeRabbit on #1032).
+  guardFriend: "less damage taken by the one you leap to",
   steady: "knocked back",
+  steadyFor: "can't be knocked back for",
   shield: "shield",
   pin: "pinned for",
   stun: "stunned for",
@@ -191,6 +204,8 @@ export const STAT_NAMES: Record<StatKind, string> = {
   mark: "more damage from everyone on a monster it marks",
   copy: "of each hit you land, at the start of its stay and at the end",
   shadows: "shadows copying your hits at once",
+  ring: "damage of a second, wider ring a moment after you land",
+  taunt: "monsters round the one you leap to turn on you for",
 };
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
@@ -302,6 +317,21 @@ const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
   if (id === "stormwall") {
     const wall = stormWall(rank);
     return [{ kind: "damage", value: `${wall.ticks}×${percent(wall.share)}` }, { kind: "area", value: `${units(wall.length)}×${units(wall.depth)}` }, { kind: "knock", value: units(JOB_SKILL_TABLE.stormwall.knockback) }, ...reach, cooldown];
+  }
+  if (isLeapSkill(id)) {
+    // The Warrior's fourth skill: the landing's ring; Earthquake's stun, Aftershock's second ring, Guardian Leap's taunt,
+    // Last Stand's guard on the one leapt to and steadiness.
+    const leap = leapOf(rank, id);
+    return [
+      { kind: "damage", value: percent(leap.share) },
+      { kind: "area", value: units(leap.radius) },
+      ...(leap.dazeMs > 0 ? [{ kind: "stun" as const, value: `${Math.round(leap.dazeMs / 10) / 100}s` }] : []),
+      ...(leap.ring ? [{ kind: "ring" as const, value: percent(leap.ring.share) }] : []),
+      ...(leap.guard ? [{ kind: "taunt" as const, value: seconds(leap.guard.tauntMs) }] : []),
+      ...(leap.guard && leap.guard.wallMs > 0 ? [{ kind: "guardFriend" as const, value: `-${percent(leap.guard.cut)} ${seconds(leap.guard.wallMs)}` }, { kind: "steadyFor" as const, value: seconds(leap.guard.wallMs) }] : []),
+      { kind: "reach", value: units(leap.reach) },
+      cooldown,
+    ];
   }
   if (isCloneSkill(id)) {
     // The Rogue's fourth skill: a share of each hit you land, rising across the shadows' stay.

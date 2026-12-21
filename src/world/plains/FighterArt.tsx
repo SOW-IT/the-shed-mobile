@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { castLasts, chargeNeeds, HIT_AT_MS, PIERCE_CHARGE_MS, PIERCE_MS, SWING_MS } from "@shared/plains";
-import { healCircle, heldSwing, tempestOf, isJobSkillId, isLungeStab, isRushSkill, jobDistance, jobSkillRow, rankFromOld, type CastSkill } from "@shared/plainsJobs";
+import { healCircle, heldSwing, tempestOf, isJobSkillId, isLeapSkill, isLungeStab, isRushSkill, jobDistance, jobSkillRow, rankFromOld, type CastSkill } from "@shared/plainsJobs";
 import { gearSeen } from "@shared/plainsGear";
 import type { SeenFighter } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
@@ -135,6 +135,8 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
   const previewHeading = aim ?? fighter.heading;
   const roll = motion?.kind === "bow" ? (motion.roll ?? null) : null;
   const drop = (swinging?.stomp ? stompDrop(now - swinging.at, swinging.hitShare * swinging.ms, swinging.ms) : roll ? roll.tuck * ROLL_DROP : 0) * cam.k;
+  const leaping = !fighter.dead && fighter.cast && isLeapSkill(fighter.cast.skill) && now >= fighter.cast.at && now < fighter.cast.at + castLasts(fighter.cast.skill) ? (now - fighter.cast.at) / castLasts(fighter.cast.skill) : null;
+  const lift = leaping === null ? 0 : -Math.sin(Math.PI * leaping) * LEAP_LIFT * cam.k;
   const stomp = swinging?.stomp ? { age: now - swinging.at, hitMs: swinging.hitShare * swinging.ms } : null;
   const squash = stomp ? stompSquash(stomp.age, stomp.hitMs) : 0;
   const body = roll ? [{ translateY: -ROLL_HIP * cam.k }, { rotate: `${-side * 360 * roll.spin}deg` }, { scaleY: 1 - ROLL_SQUASH * roll.tuck }, { translateY: ROLL_HIP * cam.k }] : squash > 0 ? [{ scaleX: 1 + STOMP_WIDEN * squash }, { scaleY: 1 - STOMP_SQUASH * squash }] : NO_TRANSFORM;
@@ -168,7 +170,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
             </ShadowFigure>
           ))
         : null}
-      <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }, { translateY: drop }] }]}>
+      <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }, { translateY: drop + lift }] }]}>
         <View pointerEvents="none" style={[styles.origin, { transform: body }]}>
           <View pointerEvents="none" style={[styles.origin, awake ? { transformOrigin: `${figure.foot.x}px ${figure.foot.y}px`, transform: [{ scale: AWAKE_SCALE }] } : null]} testID={awake ? "plains-awakened" : undefined}>
             {towardCamera ? null : sword}
@@ -204,6 +206,8 @@ export const ROLL_HIP = 0.5;
 const NO_TRANSFORM: never[] = [];
 export const ROLL_DROP = 0.2;
 export const ROLL_SQUASH = 0.3;
+// How high a Warrior's Leap carries them at the top of its arc, in units.
+const LEAP_LIFT = 0.9;
 const STOMP_SQUASH = 0.14;
 const STOMP_WIDEN = 0.08;
 /** How much bigger the Warrior is drawn while Awakening lasts. */

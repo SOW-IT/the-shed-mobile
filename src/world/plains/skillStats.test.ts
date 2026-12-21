@@ -76,6 +76,24 @@ describe("the Skills card's stat chips", () => {
     expect(statLabel({ kind: "lasts", value: "6s" })).toBe("lasts 6s");
   });
 
+  test("the Warrior's Leap shows its landing, and what each upgrade adds: a stun, a second ring, a taunt, a guard on the one leapt to", () => {
+    expect(statsOf("leap", 1)).toEqual([
+      { kind: "damage", value: "150%" },
+      { kind: "area", value: "1.8" },
+      { kind: "reach", value: "4.0" },
+      { kind: "cooldown", value: "13s" },
+    ]);
+    expect(statsOf("earthquake", 1).map((stat) => stat.kind)).toEqual(["damage", "area", "stun", "reach", "cooldown"]);
+    expect(statsOf("earthquake", 1)[2]).toEqual({ kind: "stun", value: "0.8s" });
+    expect(statsOf("aftershock", 1)[3]).toEqual({ kind: "ring", value: "132%" });
+    expect(statsOf("guardianleap", 1).map((stat) => stat.kind)).toEqual(["damage", "area", "taunt", "reach", "cooldown"]);
+    expect(statsOf("laststand", 1).slice(2, 5)).toEqual([
+      { kind: "taunt", value: "4s" },
+      { kind: "guardFriend", value: "-44% 5.5s" },
+      { kind: "steadyFor", value: "5.5s" },
+    ]);
+  });
+
   test("a basic attack shows its reach and crits, the Rogue's stab its crits alone", () => {
     expect(basicStats("warrior")).toEqual([{ kind: "damage", value: "150%" }, { kind: "reach", value: "2.0" }, { kind: "crit", value: "5% ×1.5" }, { kind: "speed", value: "1.1s" }]);
     expect(basicStats("archer")).toEqual([{ kind: "damage", value: "115%" }, { kind: "reach", value: "5.5" }, { kind: "crit", value: "7% ×1.5" }, { kind: "speed", value: "1.5s" }]);

@@ -62,6 +62,7 @@ export const darkTestView = (scene: DarkScene, now: number, walking: boolean): F
     dim: 0,
     me,
     others: scene === "friends" ? [fighter("friend", "Sam", FRIEND_AT.x, FRIEND_AT.z)] : [],
+    fightersNow: [],
     monsters: HERD.map((m) => (m.id === 5 ? windingUp(m, now) : m)),
     effects: [],
     bag: 0,

@@ -12,6 +12,9 @@ import {
   cloneOf,
   cloneShare,
   type CloneSkill,
+  isLeapSkill,
+  leapOf,
+  type LeapSkill,
   basicKnockbackOf,
   basicShareOf,
   castLevelOf,
@@ -530,7 +533,8 @@ export const monsterExp = (level: number) =>
  * PR 8 adds the Archer's, Hawk Companion, from Lv. 20. PR 9 adds the Rogue's, Shadow Clone (about 14% for the Rogue
  * at Lv. 75), and counts what a hawk's mark and a Rogue's shadows ride on as the class's best three-skill damage, layer 3s
  * in (`topThreeDps`), where PR 8 counted the three skills alone: the Archer's gain is about 15% so, 3.37 against the
- * plan's 3.36. 1.39 from Lv. 66.
+ * plan's 3.36. 1.39 from Lv. 66. PR 10 adds the Warrior's, Leap (about 12% for the Warrior at Lv. 75), the last: 1.41
+ * from Lv. 61, 1.42 from Lv. 75.
  * It never goes over the plan's curve for all ten PRs ("no PR leaves monsters ahead of the skills"): from Lv. 12 to 17
  * the top rank's 10% would, so there it is that curve, rounded down (1.05 at Lv. 16, the lobster's 1,141).
  * Nor does it ever fall from one level to the next: where the model dips (Lv. 21 to 23) it holds the level below's.
@@ -539,9 +543,10 @@ export const monsterExp = (level: number) =>
 const TREE_POWER_FROM = 10;
 const TREE_POWER: readonly number[] = [
   1, 1, 1.01, 1.02, 1.03, 1.04, 1.05, 1.07, 1.1, 1.11, 1.14, 1.14, 1.14, 1.14, 1.14,
-  1.14, 1.14, 1.14, 1.16, 1.17, 1.18, 1.2, 1.21, 1.22, 1.23, 1.24, 1.24, 1.25, 1.26, 1.27,
-  1.28, 1.29, 1.3, 1.3, 1.31, 1.32, 1.32, 1.33, 1.33, 1.33, 1.34, 1.34, 1.34, 1.34, 1.35,
-  1.35, 1.35, 1.36, 1.36, 1.37, 1.37, 1.37, 1.38, 1.38, 1.38, 1.38, 1.39,
+  1.14, 1.14, 1.14, 1.16, 1.17, 1.18, 1.2, 1.21, 1.22, 1.23, 1.24, 1.25, 1.25, 1.27, 1.28,
+  1.29, 1.3, 1.32, 1.33, 1.33, 1.34, 1.35, 1.36, 1.36, 1.37, 1.37, 1.37, 1.38, 1.38, 1.38,
+  1.38, 1.39, 1.39, 1.4, 1.4, 1.4, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41, 1.41,
+  1.41, 1.41, 1.41, 1.41, 1.41, 1.42,
 ];
 export const treePower = (level: number) => (level < TREE_POWER_FROM ? 1 : TREE_POWER[Math.min(TREE_POWER.length - 1, Math.floor(level) - TREE_POWER_FROM)]);
 /**
@@ -2628,6 +2633,10 @@ export type Fighter = {
   hawk?: HawkFlying | null;
   /** Shadow Clone's shadows (or an upgrade's), while they stay (`shadowCopies`). Undefined on a fighter saved before them. */
   shadows?: ShadowsOut | null;
+  /** Aftershock's second ring, still to come where the Warrior landed (`aftershock`). Undefined on a fighter saved before it. */
+  quake?: Quake | null;
+  /** Last Stand: until when nothing knocks this Warrior back (`standsFirm`), whatever guard they have. */
+  steadyUntil?: number;
   /**
    * The monster this fighter last aimed a hit at (`hitLast`): what their hawk pecks. A rain, a wall or a star moves it
    * only when nothing is there. Forgotten when they die or call a hawk.
@@ -2693,7 +2702,9 @@ export const raging = (f: { ultimate?: Pick<UltimateOn, "skill" | "until"> | nul
 
 export type CastPhase = "cast" | "charge" | "release" | "cancel";
 export const CAST_PHASES: readonly CastPhase[] = ["cast", "charge", "release", "cancel"];
-export type Cast = { skill: CastSkill; at: number; heading: number; level: number; landed: boolean; target?: number | null; hitsAt?: number[]; size?: number; share?: number; moveMs?: number; /** Where Nova Step landed, or Dagger Volley was thrown from: its burst or fan is there, wherever the caster has been moved since. */ spot?: Spot };
+export type Cast = { skill: CastSkill; at: number; heading: number; level: number; landed: boolean; target?: number | null; hitsAt?: number[]; size?: number; share?: number; moveMs?: number; /** Where Nova Step landed, or Dagger Volley was thrown from: its burst or fan is there, wherever the caster has been moved since. */ spot?: Spot; /** Guardian Leap (or Last Stand): the party member it leapt to, guarded on landing. */ friend?: string };
+/** Aftershock's second ring: where, when, and what it does. */
+export type Quake = Spot & { at: number; share: number; radius: number; skill: LeapSkill };
 type CastAsk = { skill: CastSkill; phase: CastPhase; aim: Spot | null; steered?: boolean; heldMs?: number; spot?: Spot; at: number };
 /** Pulses on a spot: Arrow Rain's volleys, or (`skill: "warp"`) a wormhole, whose pulses drag `pull` units toward its middle. */
 /**
@@ -2731,7 +2742,8 @@ export type Haven = Spot & { at: number; every: number; ticks: number; landed: n
 export type Burning = { monster: number; at: number; every: number; ticks: number; landed: number; share: number };
 
 /** `shoved`: a monster's push on a fighter, not its own dash or lunge. */
-export type Push = { x: number; z: number; speed: number; left: number; wait: number; shoved?: boolean };
+/** `over`: a Leap in the air, which passes over the trees (not the blocks) and comes down out of them, where `pushEnd` says. */
+export type Push = { x: number; z: number; speed: number; left: number; wait: number; shoved?: boolean; over?: true };
 
 export type Monster = {
   id: number;
@@ -2834,7 +2846,7 @@ export const shellTakes = (m: Pick<Monster, "kind" | "x" | "z" | "heading" | "mo
 export const outOfReach = (m: Pick<Monster, "aloftSince">, at: number) => m.aloftSince !== undefined && m.aloftSince !== null && at >= m.aloftSince;
 
 export type FieldEvent =
-  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** Its shell took SHELL_TAKES of it (the crystal crab, the boulder bug curled up): drawn grey, with a small shield. */ shell?: true; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where that burst is drawn, when not on this hit's monster: a Chain Reaction burst round a monster it killed. */ burstFrom?: Spot; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot; /** A burn's tick (Pyroblast, Hallowed Ground): it neither stuns nor pushes its monster, so the phone plays no knockback for it. */ burn?: true; /** Barbed Volley's barb torn out (`tearBarb`): a red tear. */ torn?: true; /** Stagger Blow broke the move this monster was making, and it can't start another for a while: its wind-up ring shatters. */ staggered?: true; /** Battering Ram carries this monster: the room moves it, so the phone plays no knockback for it. */ carried?: true; /** Assassinate killed: it is ready again at once. */ again?: true; /** The sure crit of a skill that has one (Deadeye's third arrow): the phone draws its arrow gold, and a lucky crit plain. */ sure?: true; /** Sky Hunter's dive: phones draw a burst on the ground under its monster, and stars over it while it is stunned (`dazedUntil`). */ dive?: true }
+  | { kind: "hit"; monster: number; by: string; damage: number; x: number; z: number; at: number; skill?: CastSkill; left?: number; crit?: boolean; from?: Spot; /** Its shell took SHELL_TAKES of it (the crystal crab, the boulder bug curled up): drawn grey, with a small shield. */ shell?: true; /** How wide the burst around this hit is drawn (Fireball). */ burst?: number; /** Where that burst is drawn, when not on this hit's monster: a Chain Reaction burst round a monster it killed. */ burstFrom?: Spot; /** Where this hit pushes its monster from, when that isn't the fighter: the middle of a burst. */ pushedFrom?: Spot; /** The spot this hit drags its monster toward, instead of knocking it back: the middle of a wormhole (Warp). */ pull?: Spot; /** A burn's tick (Pyroblast, Hallowed Ground): it neither stuns nor pushes its monster, so the phone plays no knockback for it. */ burn?: true; /** Barbed Volley's barb torn out (`tearBarb`): a red tear. */ torn?: true; /** Stagger Blow broke the move this monster was making, and it can't start another for a while: its wind-up ring shatters. */ staggered?: true; /** Battering Ram carries this monster: the room moves it, so the phone plays no knockback for it. */ carried?: true; /** Aftershock's landing holds this monster where it stands for its second ring: the phone plays no knockback for it (CodeRabbit on #1032). */ held?: true; /** Assassinate killed: it is ready again at once. */ again?: true; /** The sure crit of a skill that has one (Deadeye's third arrow): the phone draws its arrow gold, and a lucky crit plain. */ sure?: true; /** Sky Hunter's dive: phones draw a burst on the ground under its monster, and stars over it while it is stunned (`dazedUntil`). */ dive?: true }
   | { kind: "cast"; fighter: string; skill: CastSkill; at: number; x: number; z: number; heading: number; to?: Spot; target?: number | null; size?: number; lasts?: number; spot?: Spot }
   | { kind: "fizzle"; fighter: string; skill: CastSkill }
   | { kind: "heal"; fighter: string; by: string; healed: number; /** A healing spot's tick (The Outpost's bonfire), not a skill's. */ rest?: true; /** Lifeward's ward kept them from falling: `healed` counts the 1 HP they were left on. */ saved?: true }
@@ -2938,6 +2950,10 @@ export const inBounds = (at: Spot, map: PlainsMap): Spot => outOfTrees(outOfBloc
 
 /** Where a move from one spot toward another ends up: every step, push and teleport goes through here, so none of them crosses a block. */
 export const moveTo = (from: Spot, to: Spot, map: PlainsMap): Spot => inBounds(glide(PLAINS[map].layout, from, to), map);
+/** `moveTo` in the air: the blocks stop it, the trees don't. */
+const overTrees = (from: Spot, to: Spot, map: PlainsMap): Spot => outOfBlocks(PLAINS[map].layout, inMap(glide(PLAINS[map].layout, from, to), map));
+/** A move while a push is under way: `overTrees` while a Leap is still in the air, else `moveTo`. The room's slide and the phone's correction both go through here. */
+export const pushedMoveTo = (from: Spot, to: Spot, map: PlainsMap, push: Push | null): Spot => (push?.over === true ? overTrees(from, to, map) : moveTo(from, to, map));
 
 const random = (field: Field) => {
   field.seed = (field.seed + 0x6d2b79f5) | 0;
@@ -3053,7 +3069,9 @@ const AIMED_SHOTS: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball",
 /** The Mage's aimed skills, and Backstab: with no monster in reach there is nothing to cast at. */
 const NEEDS_TARGET: readonly CastSkill[] = ["twinclaw", "tripleclaw", "fireball", "clawbarrage", "pyroblast", "backstab", "assassinate"];
 export const needsTarget = (skill: CastSkill) => NEEDS_TARGET.includes(skill);
-export const castRoots = (skill: CastSkill) => skill === "heavy" || NEEDS_TARGET.includes(skill) || skill === "doubleshot" || isTripleArrow(skill) || isPierceSkill(skill) || isDaggerFan(skill) || isHeldSwing(skill) || skill === "galearrow";
+// A Leap roots its Warrior in the air too: its push carries them, and one that goes nowhere (a friend already beside
+// them) mustn't let them walk off the spot it lands on (CodeRabbit on #1032).
+export const castRoots = (skill: CastSkill) => skill === "heavy" || NEEDS_TARGET.includes(skill) || skill === "doubleshot" || isTripleArrow(skill) || isPierceSkill(skill) || isDaggerFan(skill) || isHeldSwing(skill) || skill === "galearrow" || isLeapSkill(skill);
 const castHoldsFacing = (skill: CastSkill) => skill === "heavy" || skill === "pierce" || skill === "galearrow" || (isJobSkillId(skill) && !isBlinkSkill(skill) && !isDodgeSkill(skill) && !isGuardSkill(skill));
 const ultimateKnockback = (skill: UltimateId) => (skill === "galearrow" ? GALE.knockback : skill === "arcanebeam" ? BEAM.knockback : HIT_KNOCKBACK);
 export const castKnockback = (skill: CastSkill) => (isUltimateId(skill) ? ultimateKnockback(skill) : isJobSkillId(skill) ? (jobSkillRow(skill).knockback ?? HIT_KNOCKBACK) : skill === "pierce" ? PIERCE_KNOCKBACK : HEAVY_KNOCKBACK);
@@ -3634,6 +3652,8 @@ export const setJob = (field: Field, id: string, job: Job | undefined, jobSkills
     // A hawk is an Archer's, shadows a Rogue's: each leaves with the class.
     hawkGone(field, f);
     f.shadows = null;
+    // Aftershock's ring is a Warrior's: it doesn't shake on for another class.
+    f.quake = null;
   }
   // A charge the new class doesn't grant could never be released: drop it (the phone cancels its own, usePlainsRoom).
   const held = chargedSkill(f);
@@ -3793,9 +3813,11 @@ export const slideStep = (at: Spot, push: Push, dt: number, map: PlainsMap): { a
   const waited = Math.min(push.wait, dt * 1000);
   const moving = dt - waited / 1000;
   const step = Math.min(push.left, push.speed * moving);
-  const next = moveTo(at, { x: at.x + push.x * step, z: at.z + push.z * step }, map);
   const left = push.left - step;
-  return { at: next, push: left <= 1e-9 ? null : { ...push, left, wait: push.wait - waited } };
+  const to = { x: at.x + push.x * step, z: at.z + push.z * step };
+  // A Leap clears the trunks on its way and lands out of them, so it comes down where its ring is (Fable on #1032).
+  const after = left <= 1e-9 ? null : { ...push, left, wait: push.wait - waited };
+  return { at: pushedMoveTo(at, to, map, after), push: after };
 };
 
 const slide = (thing: { x: number; z: number; push: Push | null }, dt: number, map: PlainsMap) => {
@@ -4394,7 +4416,7 @@ const lightCrystalsInArea = (field: Field, f: Fighter, cast: Cast, skill: JobSki
   const crystals = PLAINS[field.map].cave?.crystals.map((crystal, id) => ({ id, x: crystal.x, z: crystal.z, bornAt: -Infinity, crystal }));
   if (!crystals) return;
   const lit =
-    skill === "fanofknives" || isBladeRing(skill) || skill === "novastep" || skill === "shockstep"
+    skill === "fanofknives" || isBladeRing(skill) || skill === "novastep" || skill === "shockstep" || isLeapSkill(skill)
       ? ringTargets(field.now, middle, crystals, jobRadius(skill, cast.level) + TREE_TRUNK)
       : skill === "whirlwind"
         ? ringTargets(field.now, middle, crystals, (cast.size ?? 0) + TREE_TRUNK)
@@ -4865,6 +4887,97 @@ const landBehindNow = <M extends Targetable>(field: Field, skill: JobSkillId, fr
   return live ? { ...motion, ...behind(from, live, motion.heading + Math.PI, motion.moveMs) } : motion;
 };
 
+/** Who Guardian Leap can leap to: a player as the room or a phone sees them. */
+export type LeapFriend = Spot & { id: string; hp: number; level: number; job?: Job; dead?: boolean; away?: boolean; party?: string };
+/**
+ * Guardian Leap's friend: the party member within `reach` who has the smallest share of their HP left, of those hurt;
+ * nearer first on a tie. None outside a party, or with no one hurt: the leap lands where aimed. The room and the phone
+ * both pick with it, the phone from what it is shown, so it leaps where the room will.
+ */
+export const friendInTrouble = <F extends LeapFriend>(me: Spot & { id: string; party?: string }, others: readonly F[], reach: number): F | null => {
+  if (me.party === undefined) return null;
+  let best: { friend: F; left: number; gap: number } | null = null;
+  for (const other of others) {
+    if (other.id === me.id || other.party !== me.party || other.dead === true || other.away === true) continue;
+    const gap = Math.hypot(other.x - me.x, other.z - me.z);
+    const left = other.hp / maxHp(other.level, other.job);
+    if (gap > reach || left >= 1) continue;
+    if (!best || left < best.left - 1e-9 || (Math.abs(left - best.left) <= 1e-9 && gap < best.gap)) best = { friend: other, left, gap };
+  }
+  return best?.friend ?? null;
+};
+/** How far short of a friend Guardian Leap lands: beside them, not on them. */
+export const LEAP_BESIDE = 0.7;
+/**
+ * Where a Leap lands, as the room and the phone both work it out: beside the friend Guardian Leap picked (on the
+ * Warrior's side of them), else the aimed spot, and stopped where anything in the way stops a push.
+ */
+export const leapLanding = (from: Spot, aimed: Spot, friend: Spot | null, airMs: number, map: PlainsMap): { to: Spot; push: Push | null } => {
+  const gapToFriend = friend ? Math.hypot(friend.x - from.x, friend.z - from.z) : 0;
+  const spot = friend ? (gapToFriend > LEAP_BESIDE ? { x: friend.x - ((friend.x - from.x) / gapToFriend) * LEAP_BESIDE, z: friend.z - ((friend.z - from.z) / gapToFriend) * LEAP_BESIDE } : { x: from.x, z: from.z }) : aimed;
+  const gap = Math.hypot(spot.x - from.x, spot.z - from.z);
+  if (gap <= 1e-6 || airMs <= 0) return { to: { x: from.x, z: from.z }, push: null };
+  const push: Push = { x: (spot.x - from.x) / gap, z: (spot.z - from.z) / gap, speed: gap / (airMs / 1000), left: gap, wait: 0, over: true };
+  return { to: pushEnd(from, push, map), push };
+};
+
+/**
+ * Leap's landing (and its upgrades'), and Aftershock's second ring: every monster within `radius` of where the Warrior
+ * landed is hit for `share` and knocked back `knock`, and stunned `dazeMs` (a boss isn't).
+ */
+const leapRing = (field: Field, f: Fighter, skill: LeapSkill, middle: Spot, radius: number, share: number, dazeMs: number, knock: number, prefix: string, events: FieldEvent[]) => {
+  const struck: Monster[] = [];
+  for (const hit of ringTargets(field.now, middle, seenBy(field, f, ledRewind(f)), radius)) {
+    if (!field.monsters.includes(hit.real)) continue;
+    const { damage, crit } = weaponHit(f, hit.real, prefix, share, field.now);
+    struck.push(hit.real);
+    strike(field, f, hit.real, damage, knockFor(middle, hit, f.heading, knock, HIT_STOP_MS), events, skill, crit, undefined, field.now - ledRewind(f));
+    // The phone knocks it back from the ring's middle, as the room does, not from where the Warrior is by then; or not at
+    // all, on Aftershock's landing (CodeRabbit on #1032).
+    const landed = events.findLast((event) => event.kind === "hit" && event.monster === hit.real.id);
+    if (landed?.kind === "hit") Object.assign(landed, { pushedFrom: { x: middle.x, z: middle.z } }, knock === 0 ? { held: true as const } : {});
+    if (dazeMs > 0) daze(field, hit.real, dazeMs);
+  }
+  followHits(field, f, struck);
+};
+
+/** A Leap lands: its ring, then Aftershock's second to come, and Guardian Leap's guard on the friend it leapt to. */
+const landLeap = (field: Field, f: Fighter, cast: Cast, skill: LeapSkill, prefix: string, events: FieldEvent[]) => {
+  const leap = leapOf(cast.level, skill);
+  const middle = cast.spot ?? { x: f.x, z: f.z };
+  lightCrystalsInArea(field, f, cast, skill, middle);
+  const knock = jobSkillRow(skill).knockback ?? HIT_KNOCKBACK;
+  // Aftershock's landing holds what it stuns where it is, so its second ring finds them; the ring knocks them back.
+  leapRing(field, f, skill, middle, leap.radius, leap.share, leap.dazeMs, leap.ring ? 0 : knock, prefix, events);
+  // From when the landing was due, not when it ran: it runs early by the Warrior's lead, which `aftershock` takes off
+  // again (CodeRabbit on #1032).
+  if (leap.ring) f.quake = { ...middle, at: cast.at + (jobSkillRow(skill).hitsAtMs?.[0] ?? 0) + leap.ring.afterMs, share: leap.ring.share, radius: leap.ring.radius, skill };
+  const guard = leap.guard;
+  if (!guard) return;
+  const friend = cast.friend === undefined ? undefined : field.fighters[cast.friend];
+  const there = friend && !friend.dead && !friend.away ? friend : null;
+  // Monsters round the friend turn on the Warrior; with no friend to guard, those round where they land.
+  turnOnMe(field, f, there ?? middle, guard.tauntRadius, field.now + guard.tauntMs);
+  if (guard.wallMs <= 0) return;
+  f.steadyUntil = field.now + guard.wallMs;
+  // Last Stand's cut on the friend, unless a bigger guard of theirs is still on (as War Cry's shared guard). A smaller one
+  // that would outlast it isn't cut short: the friend keeps the bigger cut until the later of the two ends.
+  if (!there || (there.wall && field.now < there.wall.until && there.wall.cut >= guard.cut)) return;
+  const still = there.wall && field.now < there.wall.until ? there.wall : null;
+  there.wall = { ...still, until: Math.max(still?.until ?? 0, field.now + guard.wallMs), cut: guard.cut };
+};
+
+/** Aftershock's second ring, once its time comes. */
+const aftershock = (field: Field, f: Fighter, events: FieldEvent[]) => {
+  const quake = f.quake;
+  if (!quake || field.now < quake.at - f.lead) return;
+  f.quake = null;
+  // The second ring lights the crystals it reaches, as the landing's does (CodeRabbit on #1032).
+  const crystals = PLAINS[field.map].cave?.crystals.map((crystal, id) => ({ id, x: crystal.x, z: crystal.z, bornAt: -Infinity, crystal })) ?? [];
+  for (const { crystal } of ringTargets(field.now, quake, crystals, quake.radius + TREE_TRUNK)) lightCrystal(field, crystal);
+  leapRing(field, f, quake.skill, quake, quake.radius, quake.share, 0, jobSkillRow(quake.skill).knockback ?? HIT_KNOCKBACK, `${quake.skill}:2`, events);
+};
+
 const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId, level: number, held: number, events: FieldEvent[]) => {
   const at = field.now;
   const row = jobSkillRow(skill);
@@ -4912,6 +5025,19 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     const lostMs = smokeMsOf(level);
     loseChasers(field, f, at + lostMs);
     events.push(castEvent(f, cast, from, { ...to, spot: from, size: SMOKE_RADIUS, lasts: lostMs }));
+    return true;
+  }
+  if (isLeapSkill(skill)) {
+    const leap = leapOf(level, skill);
+    const friend = leap.guard ? friendInTrouble({ ...from, id: f.id, party: f.party?.id }, Object.values(field.fighters).map((o) => ({ id: o.id, x: o.x, z: o.z, hp: o.hp, level: o.level, job: o.job, dead: o.dead, away: o.away, party: o.party?.id })), leap.guard.reach) : null;
+    const ahead = aimedGroundSpot(from, { x: Math.sin(heading) * leap.reach, z: Math.cos(heading) * leap.reach }, aim?.lockWins ? locked : undefined, leap.reach, field.map);
+    const landing = leapLanding(from, aimed ?? ahead, friend, leap.airMs, field.map);
+    f.push = landing.push;
+    f.shoved = false;
+    keepSafe(f, at, at + jobSafeMs(skill, level));
+    cast.spot = landing.to;
+    if (friend) cast.friend = friend.id;
+    events.push(castEvent(f, cast, from, { to: landing.to, spot: landing.to, size: leap.radius, lasts: leap.airMs }));
     return true;
   }
   if (skill === "novastep" || skill === "shockstep") {
@@ -5556,6 +5682,10 @@ const landJobHit = (field: Field, f: Fighter, cast: Cast, n: number, events: Fie
     landDaggerVolley(field, f, cast, skill, prefix, events);
     return;
   }
+  if (isLeapSkill(skill)) {
+    landLeap(field, f, cast, skill, prefix, events);
+    return;
+  }
   if (skill === "twinclaw" || skill === "tripleclaw" || skill === "fireball" || skill === "clawbarrage" || skill === "pyroblast" || skill === "doubleshot" || isTripleArrow(skill) || skill === "rollshot" || isPinShot(skill) || isLungeStab(skill) || isBackstab(skill)) {
     const arrow = skill === "doubleshot" || isTripleArrow(skill) || skill === "rollshot" || isPinShot(skill);
     if (arrow && (cast.target ?? null) === null) {
@@ -5842,24 +5972,29 @@ const tempestSpin = (field: Field, f: Fighter, events: FieldEvent[]) => {
   }
 };
 
+/** A cast's hits that are due land. */
+const landDueHits = (field: Field, f: Fighter, events: FieldEvent[]) => {
+  const cast = f.cast;
+  if (!cast?.hitsAt || cast.hitsAt.length === 0) return;
+  const total = isJobSkillId(cast.skill) ? (jobSkillRow(cast.skill).hitsAtMs ?? []).length : 0;
+  while (cast.hitsAt.length > 0 && field.now >= cast.hitsAt[0] - f.lead) {
+    cast.hitsAt = cast.hitsAt.slice(1);
+    // A lunge's stabs come after the hit the lunge itself lands (hit 0).
+    landJobHit(field, f, cast, isLungeStab(cast.skill) ? total - cast.hitsAt.length : total - cast.hitsAt.length - 1, events);
+  }
+};
+
 const casting = (field: Field, f: Fighter, events: FieldEvent[]) => {
   tempestSpin(field, f, events);
   if (f.cast?.skill === "heavy" && !f.cast.landed && field.now - f.cast.at >= HEAVY_HIT_MS - f.lead) {
     f.cast.landed = true;
     landHeavy(field, f, f.cast, events);
   }
-  const cast = f.cast;
-  if (cast?.hitsAt && cast.hitsAt.length > 0) {
-    const total = isJobSkillId(cast.skill) ? (jobSkillRow(cast.skill).hitsAtMs ?? []).length : 0;
-    while (cast.hitsAt.length > 0 && field.now >= cast.hitsAt[0] - f.lead) {
-      cast.hitsAt = cast.hitsAt.slice(1);
-      // A lunge's stabs come after the hit the lunge itself lands (hit 0).
-      landJobHit(field, f, cast, isLungeStab(cast.skill) ? total - cast.hitsAt.length : total - cast.hitsAt.length - 1, events);
-    }
-  }
+  landDueHits(field, f, events);
   trampleThrough(field, f, events);
   rain(field, f, events);
   rain(field, f, events, "meteor");
+  aftershock(field, f, events);
   orbRoll(field, f, events);
   hawkFly(field, f, events);
   shelter(field, f, events);
@@ -6143,6 +6278,8 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
   f.orb = null;
   hawkGone(field, f);
   f.shadows = null;
+  f.quake = null;
+  f.steadyUntil = 0;
   f.lastHit = null;
   letGo(f, field.now);
   f.safe = null;
@@ -6168,7 +6305,7 @@ const die = (field: Field, f: Fighter, events: FieldEvent[]) => {
  * and a touch's shove would carry them out of reach of the last three. A touch still hurts.
  */
 const flurrying = (f: Fighter) => f.cast?.skill === "flurry" && (f.cast.hitsAt?.length ?? 0) > 0;
-const standsFirm = (f: Fighter, now: number) => raging(f, now) || (f.wall?.steady === true && now < f.wall.until) || flurrying(f);
+const standsFirm = (f: Fighter, now: number) => raging(f, now) || (f.wall?.steady === true && now < f.wall.until) || now < (f.steadyUntil ?? 0) || flurrying(f);
 
 /** Hurts `f`, and returns the HP the hit took, before any Lifeward gives some back. `by`: the burst or bones it is part of. */
 const hurtWith = (field: Field, f: Fighter, m: Monster, rolled: number, knockback: number, events: FieldEvent[], knockFrom: Spot = m, fallback = m.heading, by?: number) => {
@@ -7451,6 +7588,10 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
       // A meteor and an orb already on their way land as they would: only new casts wait for the player (CodeRabbit on #1025).
       rain(field, f, events, "meteor");
       orbRoll(field, f, events);
+      // A Leap already in the air lands on time, and Aftershock's second ring keeps its time after it, not both landing
+      // late on whatever stands there when they are back (CodeRabbit on #1032).
+      if (f.cast && isLeapSkill(f.cast.skill)) landDueHits(field, f, events);
+      aftershock(field, f, events);
       // A hawk already called stays its time, pecking what its Archer hit last.
       hawkFly(field, f, events);
       shelter(field, f, events);
