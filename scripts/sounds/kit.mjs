@@ -65,7 +65,7 @@ export const master = (mix, parts) => S.normalize(S.sum(mix.n, ...parts), 0.89);
  * the wobble makes whole cycles over the loop and the filters warm up on its
  * end, so the seam where it repeats doesn't click.
  */
-export const tape = ({ L, R }, r, { wow = 0.0012, cut = 6500, hiss = 0.0025, crackle = 0.0002, loop = true } = {}) => {
+export const tape = ({ L, R }, r, { wow = 0.0012, cut = 6500, hiss = 0.0025, crackle = 0.0002, loop = true, drive = 1.3 } = {}) => {
   const n = L.length;
   const out = { L: new Float32Array(n), R: new Float32Array(n) };
   const base = 0.012 * SR;
@@ -83,7 +83,7 @@ export const tape = ({ L, R }, r, { wow = 0.0012, cut = 6500, hiss = 0.0025, cra
     let nz = (r() * 2 - 1) * hiss;
     nz -= hp(nz) * 0.7;
     const c = r() < crackle ? (r() * 2 - 1) * 0.15 : 0;
-    const ol = Math.tanh(lpl(l) * 1.3), or = Math.tanh(lpr(rr) * 1.3);
+    const ol = Math.tanh(lpl(l) * drive), or = Math.tanh(lpr(rr) * drive);
     if (i < 0) continue;
     out.L[i] = ol + nz + c;
     out.R[i] = or + nz + c * 0.7;

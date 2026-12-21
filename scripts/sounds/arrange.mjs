@@ -1,8 +1,8 @@
 // The arranger every area theme and boss track shares: chords written as
 // symbols, melodies written bar by bar, and one way of putting the band
 // together, so each score is its key, tempo, tune and colours. The Plains
-// theme (music.mjs) came first and is written out in full; the Caverns ones
-// are the drafts Daniel chose, kept as they were.
+// theme (music.mjs) came first and is written out in full; the Crystal Spider
+// is the draft Daniel chose, kept as it was.
 import * as S from "./engine.mjs";
 import { arp, brush, drums, fix, master, pads, play, roots, shaker, softKick, strings, tape, warmPad } from "./kit.mjs";
 
@@ -98,10 +98,10 @@ export const wood = S.noiseHit({ len: 0.06, bp: 1400, q: 4, decay: 0.012, tone: 
 const tom = S.kick({ from: 130, to: 72, sweep: 0.05, len: 0.45, click: 0.05 });
 const highTom = S.kick({ from: 170, to: 95, sweep: 0.04, len: 0.3, click: 0.05 });
 export const thud = S.kick({ from: 75, to: 42, sweep: 0.05, len: 0.6, click: 0 });
+export const timpani = S.kick({ from: 104, to: 92, sweep: 0.09, len: 1.3, click: 0.04 });
 
 export const chanter = S.saws({ voices: 1, detune: 0, cut: 2600, q: 1.6, e: { a: 0.012, d: 0.08, s: 0.9, r: 0.05 }, vib: 0.0012 });
 export const pipeDrone = S.saws({ voices: 3, detune: 0.0018, cut: 1100, q: 0.9, e: { a: 0.8, d: 0.3, s: 0.95, r: 0.9 }, vib: 0 });
-export const glass = S.fm({ ratio: 2.005, index: 0.35, idxDecay: 0.35, e: { a: 0.4, d: 2.6, s: 0.45, r: 1.5 } });
 export const mutedTrumpet = S.saws({ voices: 1, detune: 0, cut: 1500, q: 3, e: { a: 0.025, d: 0.2, s: 0.7, r: 0.1 }, vib: 0.004, cutEnv: 1300 });
 export const bassoon = S.saws({ voices: 1, detune: 0, cut: 700, q: 1.2, e: { a: 0.035, d: 0.15, s: 0.8, r: 0.12 }, vib: 0.003 });
 export const gimbri = S.pluck({ decay: 0.991, bright: 0.3, body: 120, r: 0.12 });
@@ -217,8 +217,19 @@ export const softEdges = (inst, { attack = 0.0006, release = 0.005 } = {}) => (f
 
 export const kalimba = modal({ partials: [[1, 1, 0.9], [5.95, 0.28, 0.12], [14.1, 0.1, 0.03]], noise: 0.25, noiseBp: 3200, noiseQ: 1.5, noiseDecay: 0.004, gain: 0.5 });
 export const singingBowl = modal({ partials: [[1, 1, 7], [2.76, 0.45, 4.5], [5.4, 0.22, 2.6], [8.9, 0.08, 1.4]], beat: 1.4, a: 0.006, noise: 0.06, noiseBp: 1800, noiseDecay: 0.005, gain: 0.32 });
-export const alphorn = brass({ cut: 350, open: 900, scoop: 0.04, e: { a: 0.18, d: 0.3, s: 0.85, r: 0.6 }, vib: 0.003 });
+export const alphorn = brass({ cut: 500, open: 2200, scoop: 0.04, e: { a: 0.18, d: 0.3, s: 0.85, r: 0.6 }, vib: 0.003 });
 export const bowedGlass = rubbedGlass({ rub: 0.012 });
+
+export const waterDrop = (freq, dur, vel) => {
+  const out = new Float32Array(Math.ceil(0.16 * SR));
+  let ph = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SR;
+    ph += (freq * (1 + 0.7 * (1 - Math.exp(-t / 0.018)))) / SR;
+    out[i] = Math.sin(2 * Math.PI * ph) * Math.min(1, i / 40) * Math.exp(-t / 0.03) * vel * 0.6;
+  }
+  return out;
+};
 
 // ---------------------------------------------------------------- around the band
 // Each writes into its own bus. Anything that drifts (a wave, the wind) makes
@@ -226,9 +237,10 @@ export const bowedGlass = rubbedGlass({ rub: 0.012 });
 // where the track repeats can't be heard.
 
 /** Noise through a slowly swept band: cave air, mountain wind. */
-export const air = (mix, r, { bus = "air", from = 420, swing = 250, level = 0.03 } = {}) => {
+export const air = (mix, r, { bus = "air", from = 420, swing = 250, level = 0.03, lp = 0, blend = 0 } = {}) => {
   const w = mix.bus(bus), bp = S.biquad("bp", from, 3), bp2 = S.biquad("bp", from, 3);
-  const T = mix.n / SR;
+  const soft = lp ? [S.biquad("lp", lp), S.biquad("lp", lp)] : null;
+  const T = mix.n / SR, B = Math.round(blend * SR), lead = { L: new Float32Array(B), R: new Float32Array(B) };
   for (let i = -SR; i < mix.n; i++) {
     const t = (i + mix.n) / SR;
     if (i % 128 === 0) {
@@ -237,11 +249,19 @@ export const air = (mix, r, { bus = "air", from = 420, swing = 250, level = 0.03
       bp2.set(f * 1.4);
     }
     const x = r() * 2 - 1, a = level * (0.6 + 0.4 * Math.sin((4 * Math.PI * t) / T));
-    const l = bp(x) * a, rr = bp2(x) * a;
+    const l = soft ? soft[0](bp(x)) * a : bp(x) * a, rr = soft ? soft[1](bp2(x)) * a : bp2(x) * a;
     if (i >= 0) {
       w.L[i] = l;
       w.R[i] = rr;
+    } else if (-i <= B) {
+      lead.L[-i - 1] = l;
+      lead.R[-i - 1] = rr;
     }
+  }
+  for (let k = 1; k <= B; k++) {
+    const keep = Math.sqrt(k / B), take = Math.sqrt(1 - k / B), j = mix.n - k;
+    w.L[j] = w.L[j] * keep + lead.L[k - 1] * take;
+    w.R[j] = w.R[j] * keep + lead.R[k - 1] * take;
   }
 };
 
@@ -280,14 +300,6 @@ export const birds = (mix, r, bpm, { bus = "birds", chance = 0.05, pool = ["G6",
     calls.push({ note: a, beat: beat + r() * 0.5, len: 0.12, pan }, { note: b, beat: beat + 0.7 + r() * 0.2, len: 0.12, pan });
   }
   play(mix, bus, S.fm({ ratio: 2, index: 0.4, idxDecay: 20, e: { a: 0.005, d: 0.12, s: 0, r: 0.05 } }), calls, bpm, { vel: 0.12, r });
-};
-
-/** Bell drips with an echo, as in the Caverns. */
-export const drips = (mix, r, bpm, { bus = "drip", chance = 0.09, pool = ["E6", "A6", "C7", "B6", "E7"] } = {}) => {
-  const out = [];
-  const beats = (mix.n / SR) * (bpm / 60);
-  for (let beat = 0; beat < beats; beat += 0.5) if (r() < chance) out.push({ note: pool[Math.floor(r() * pool.length)], beat: beat + r() * 0.3, len: 0.2, pan: r() * 1.6 - 0.8 });
-  play(mix, bus, S.fm({ ratio: 3.5, index: 0.8, idxDecay: 8, e: { a: 0.001, d: 1.2, s: 0, r: 0.3 } }), out, bpm, { vel: 0.2, r });
 };
 
 export const mixdown = (mix, r, { sends = {}, reverb = {}, echo, tape: tapeOpts = {}, levels = {} } = {}) => {
