@@ -222,13 +222,22 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
    - *checks* jobs run the touched areas' web checks
      (`scripts/verify/checks/<name>.web.mjs`), dealt into jobs of about
      five and a half minutes of checks each, the longest first, by each
-     check's median time on CI (`CHECK_SECONDS`). Up to six jobs.
+     check's median time on CI (`CHECK_SECONDS`, refreshed with
+     `node scripts/check-seconds.mjs --days 3 --write`). Up to eight jobs:
+     GitHub runs 20 of our jobs at once and a full run has about 22, so more
+     would queue (21 Dec 2026).
    - A PR that changes a check's own file runs that check three times in a
      row (`--repeat 3`) in jobs of its own, whatever else the diff touches.
    - A PR that changes verify itself (`VERIFY_TOOLING` in
      `scripts/lib/verifyCi.mjs`: `verify.mjs`, the sweep, the seed, `ci.yml`
      and their libraries) runs every web check, and renders the `home` area
-     before and after.
+     before and after. The seed (`scripts/lib/sweepSeedData.mjs`) counts only
+     when it changes something a check already had: a change that only adds
+     fighters or wallets, for people no check uses yet, runs the Plains'
+     checks and the diff's own. The plan loads both
+     seeds and compares what they give (`scripts/lib/seedDiff.mjs`); a row
+     changed, or added where everybody sees it (a score, a notice, someone on
+     staff), or a seed it can't load, still runs everything.
    - A core change runs every web check and every route.
    - A diff that opens no screens, changes no check and doesn't touch
      verify's own code runs nothing, and the check passes straight away.

@@ -2,6 +2,7 @@
 // (scripts/sweep-plan.mjs, scripts/verify-ci.mjs). Node built-ins only, so a
 // plan job runs before `npm ci`.
 import { execFileSync } from "node:child_process";
+import { SEED_FILE, seedChangeBetween } from "./seedDiff.mjs";
 import { classify, isVersionOnlyDiff, VERSION_FILES } from "./verifyPlan.mjs";
 
 const git = (...args) =>
@@ -46,4 +47,11 @@ export const changedAgainst = (diffBase, map) => {
     (file) => VERSION_FILES.includes(file) && isVersionOnlyDiff(git("diff", "-U0", diffBase, "HEAD", "--", file)),
   );
   return { files: unique.filter((file) => !bumped.includes(file)), bumped };
+};
+
+/** Whether the seed changed against `diffBase` by added people alone (seedDiff.mjs), and says why not when it didn't. */
+export const seedGrowth = async (diffBase, files) => {
+  if (!files.includes(SEED_FILE)) return { seedOnlyAdds: false, why: null };
+  const why = await seedChangeBetween(diffBase);
+  return { seedOnlyAdds: why === null, why };
 };

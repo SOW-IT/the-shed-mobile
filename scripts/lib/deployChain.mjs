@@ -62,3 +62,44 @@ export const replayChains = (releaseRuns) => {
   }
   return counts;
 };
+
+// Whether the release of `sha` may reach prod: what the `ci` job (lint, knip,
+// typecheck, unit tests) said about that commit on main.
+//   passed      its newest attempt succeeded
+//   failed      it ended any other way, so prod and phones stay as they are
+//   superseded  main has moved on, and the newer commit's own release follows
+//   waiting     it hasn't finished, or hasn't started
+// `runs` are ci.yml's runs for that commit, newest first, each with its newest
+// attempt's jobs. A run that handed over to its release commit (`ci` skipped)
+// says nothing about this one.
+export const testsVerdict = ({ runs, sha, mainSha }) => {
+  if (mainSha !== sha) return "superseded";
+  for (const run of runs) {
+    if (run.head_sha !== sha || run.head_branch !== "main" || run.event !== "push") continue;
+    const ci = run.jobs.find((job) => job.name === "ci");
+    if (ci?.conclusion === "success") return "passed";
+    if (ci?.conclusion === "skipped") continue;
+    if (ci?.conclusion || run.status === "completed") return "failed";
+    return "waiting";
+  }
+  return "waiting";
+};
+
+export const WAIT_STEP = "Wait for ci to pass on this commit";
+export const HELD_STEP = "Fail when the tests didn't pass";
+
+// Whether a run of Convex Deploy (dev) stopped at its wait for the tests, so
+// dev never got the commit. What follows it must not go ahead then, even once
+// ci has passed: the dev web app and the staging update would run ahead of
+// dev's functions. A deploy that was tried and failed, or had no key, isn't
+// this, and holds nothing back. `jobs` are its newest attempt's.
+export const heldForTests = (jobs) => {
+  const steps = jobs.flatMap((job) => job.steps ?? []);
+  const step = (name) => steps.find((s) => s.name === name)?.conclusion;
+  return step(HELD_STEP) === "failure" || ["failure", "cancelled", "timed_out"].includes(step(WAIT_STEP));
+};
+
+// What the dev run a deploy follows says of it: "held" as above, "waiting"
+// while that run is being rerun (its new attempt's steps have no result yet,
+// and dev isn't deployed), or null when it doesn't stand in the way.
+export const upstreamVerdict = (run, jobs) => (run.status !== "completed" ? "waiting" : heldForTests(jobs) ? "held" : null);

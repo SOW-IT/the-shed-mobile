@@ -769,6 +769,66 @@ exports[`EAS Update, stranded on iOS > matches its snapshot 1`] = `
 }
 `;
 
+exports[`a release whose checks failed on main (held back) > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "failure",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/error_red_48dp.png",
+            "subtitle": "Prod backend (Convex)",
+            "title": "The SHED 2.14.20",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#d93025"><b>Release held back</b></font> · main's checks (lint, typecheck or unit tests) failed, so this run released nothing to prod or phones",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "<a href="https://github.com/SOW-IT/the-shed-mobile/commit/e5ad3c9a11223344556677889900aabbccddeeff">e5ad3c9</a>",
+                    "topLabel": "Commit",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions/runs/1234567890",
+                          },
+                        },
+                        "text": "Open run",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "convex-deploy",
+      },
+    ],
+    "fallbackText": "❌ The SHED 2.14.20 Release held back: main's checks (lint, typecheck or unit tests) failed, so this run released nothing to prod or phones",
+  },
+  "threadKey": undefined,
+}
+`;
+
 exports[`nightly staging build, built > matches its snapshot 1`] = `
 {
   "message": {

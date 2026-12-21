@@ -4,7 +4,8 @@ name: Deploy web (dev)
 # ships code that calls functions dev doesn't have yet. It still deploys when
 # that run failed or had no key; a cancelled run, which a newer merge's run
 # replaces, and a skipped one, which stood aside for its release commit,
-# deploy nothing. Only main's tip deploys: a merge that
+# deploy nothing. It asks whether `ci` passed on main for the commit too, since
+# a dev deploy held back for that is a failed run as well. Only main's tip deploys: a merge that
 # Release version numbered deploys once, from its `chore(release)` commit.
 on:
   workflow_run:
@@ -15,6 +16,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   # No concurrency here on purpose: a run for a commit main has moved past
@@ -27,7 +29,7 @@ jobs:
       !contains(fromJSON('["cancelled", "skipped"]'), github.event.workflow_run.conclusion)) }}
     runs-on: ubuntu-latest
     outputs:
-      deploy: ${{ steps.current.outputs.deploy }}
+      deploy: ${{ steps.current.outputs.deploy == 'true' && (github.event_name != 'workflow_run' || steps.tests.outputs.outcome == 'passed') }}
     steps:
       - name: Skip a commit main has moved past
         id: current
@@ -46,6 +48,23 @@ jobs:
             echo "deploy=false" >> "$GITHUB_OUTPUT"
             echo "::notice::main is now ${main_sha}; ${DEPLOYED_SHA} is behind it, so the run for main's tip deploys the dev web app."
           fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'workflow_run' && steps.current.outputs.deploy == 'true'
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Wait for ci to pass on this commit
+        id: tests
+        if: github.event_name == 'workflow_run' && steps.current.outputs.deploy == 'true'
+        timeout-minutes: 70
+        env:
+          DEPLOYED_SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_RUN: ${{ github.event.workflow_run.id }}
+        run: node scripts/deploy-wait-tests.mjs
+      - name: Fail when the tests didn't pass
+        if: ${{ contains(fromJSON('["failed", "held", "unknown"]'), steps.tests.outputs.outcome) }}
+        run: exit 1
 
   deploy:
     needs: check

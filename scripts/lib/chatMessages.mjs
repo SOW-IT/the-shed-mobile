@@ -51,16 +51,23 @@ export const releaseMessage = ({ version, prs, actionsUrl, changelogUrl }) => {
 // skipped when an earlier step failed).
 // heldUpdate: the release chain (eas-update.yml) publishes the update only
 // after this deploy succeeds, so a failure there means phones didn't get it.
+// It also reports here when it never deployed, because the commit's `ci` job
+// failed (tests-failed), never answered (tests-unknown), or held dev back and
+// dev hasn't been rerun (tests-held). It says what this run did, not what prod
+// runs: an earlier run with skip_checks may have released the same commit.
 export const convexDeployMessage = ({ version, outcome, sha, commitUrl, runUrl, heldUpdate = false }) => {
   const status = outcome === "success" ? "success" : outcome === "cancelled" ? "info" : "failure";
+  const tests = { "tests-failed": "main's checks (lint, typecheck or unit tests) failed", "tests-unknown": "main's checks never finished", "tests-held": "dev was held back for main's checks and hasn't been rerun" }[outcome];
   return chatCard({
     id: "convex-deploy",
     version,
     subtitle: "Prod backend (Convex)",
     status,
-    label: { success: "Prod backend deployed", info: "Prod backend deploy cancelled", failure: "Prod backend deploy failed" }[status],
+    label: tests ? "Release held back" : { success: "Prod backend deployed", info: "Prod backend deploy cancelled", failure: "Prod backend deploy failed" }[status],
     detail:
-      status === "failure"
+      tests
+        ? `${tests}, so this run released nothing to prod or phones`
+        : status === "failure"
         ? heldUpdate
           ? `${outcome === "failure" ? "npx convex deploy failed" : "a step before npx convex deploy failed"}, so the over-the-air update was held back: this release is not on phones, which stay on the last one`
           : outcome === "failure"

@@ -13,7 +13,7 @@
 // Node built-ins only: both run without `npm ci`.
 import { appendFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { changedAgainst, resolveDiffBase } from "./lib/diffFiles.mjs";
+import { changedAgainst, resolveDiffBase, seedGrowth } from "./lib/diffFiles.mjs";
 import { ciSummaryMarkdown, formatCiPlan, mergeReports, planCiVerify, readShardReports, sweepVerdict } from "./lib/verifyCi.mjs";
 import { planSweep, readFeatureMap } from "./lib/verifyPlan.mjs";
 
@@ -28,7 +28,7 @@ const say = (markdown) => {
   if (stepSummary) appendFileSync(stepSummary, `${markdown}\n`);
 };
 
-const plan = () => {
+const plan = async () => {
   const base = arg("base", "origin/main");
   const map = readFeatureMap();
   const webChecks = readdirSync(new URL("./verify/checks/", import.meta.url))
@@ -38,8 +38,10 @@ const plan = () => {
   if (!diffBase) throw new Error(`could not resolve the diff base (${base})`);
   const { files, bumped } = changedAgainst(diffBase, map);
   // What the Web sweep would open for this diff (scripts/sweep-plan.mjs plans the same).
-  const sweep = planSweep({ changed: files, map });
-  const result = planCiVerify({ changed: files, map, webChecks, sweepRoutes: sweep.run ? sweep.routes : [] });
+  const { seedOnlyAdds, why } = await seedGrowth(diffBase, files);
+  if (why) console.log(`The seed counts as verify tooling: ${why}.`);
+  const sweep = planSweep({ changed: files, map, seedOnlyAdds });
+  const result = planCiVerify({ changed: files, map, webChecks, sweepRoutes: sweep.run ? sweep.routes : [], seedOnlyAdds });
   say(formatCiPlan(result, { bumped, base: `${base} @ ${diffBase.slice(0, 7)}` }));
   const output = arg("github-output", process.env.GITHUB_OUTPUT || null);
   if (output) appendFileSync(output, `run=${result.run}\nshards=${JSON.stringify(result.shards)}\ncovers-sweep=${result.coversSweep}\n`);
@@ -93,4 +95,4 @@ if (!commands[command]) {
   console.error("usage: node scripts/verify-ci.mjs plan [--base <ref>] | summary --dir <artifacts> --out <dir> | sweep --dir <artifacts>");
   process.exit(2);
 }
-process.exit(commands[command]());
+process.exit(await commands[command]());
