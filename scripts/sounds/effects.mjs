@@ -55,14 +55,19 @@ const glide = ({ from, to, len, shape = "sine", decay = len / 2, attack = 0.005 
     const t = i / SR, f = from * (to / from) ** (t / len);
     ph = (ph + f / SR) % 1;
     const wave = shape === "tri" ? 1 - 4 * Math.abs(ph - 0.5) : Math.sin(2 * Math.PI * ph);
-    out[i] = wave * Math.min(1, t / attack) * Math.exp(-t / decay);
+    out[i] = wave * Math.min(1, t / attack) * Math.exp(-t / decay) * fadeEnd(i, n);
   }
   return out;
 };
 
 const bell = S.fm({ ratio: 2.76, index: 1.5, idxDecay: 10, e: { a: 0.001, d: 0.3, s: 0, r: 0.1 } });
-const chime = S.fm({ ratio: 3.5, index: 0.8, idxDecay: 8, e: { a: 0.001, d: 0.9, s: 0, r: 0.3 } });
 const wood = S.noiseHit({ len: 0.06, bp: 1400, q: 4, decay: 0.012, tone: 0.4, toneDecay: 0.015 });
+const patter = (_f, _d, vel, r) => {
+  const x = S.noiseHit({ len: 0.05, lp: 900, decay: 0.012 })(0, 0, vel * 1.6, r), a = Math.round(0.003 * SR);
+  for (let i = 0; i < a; i++) x[i] *= i / a;
+  return x;
+};
+const smack = S.noiseHit({ len: 0.09, bp: 1600, q: 0.9, decay: 0.016 });
 const thud = (from = 130, to = 60, len = 0.22, click = 0.15) => S.kick({ from, to, sweep: 0.03, len, click });
 const clink = S.fm({ ratio: 3.17, index: 1.3, idxDecay: 25, e: { a: 0.001, d: 0.16, s: 0, r: 0.05 } });
 const brass = S.saws({ voices: 3, detune: 0.004, cut: 1100, q: 1, e: { a: 0.04, d: 0.5, s: 0.7, r: 0.7 }, vib: 0.003, cutEnv: 2000 });
@@ -71,12 +76,25 @@ const aah = S.saws({ voices: 4, detune: 0.007, cut: 1000, e: { a: 0.14, d: 0.3, 
 
 const fadeEnd = (i, n) => Math.min(1, (n - i) / (0.006 * SR));
 
-const gather = (r, { len = 0.45, from = 350, to = 3400, level = 1 } = {}) => {
-  const n = Math.ceil(len * SR), out = new Float32Array(n), bp = S.biquad("bp", from, 5);
+const gather = (r, { len = 0.45, from = 300, to = 2200, level = 1 } = {}) => {
+  const n = Math.ceil(len * SR), out = new Float32Array(n), bp = S.biquad("bp", from, 1.8), lp = S.biquad("lp", from * 2, 0.7);
+  const release = Math.round(0.04 * SR);
   for (let i = 0; i < n; i++) {
-    const p = i / n;
-    if (i % 32 === 0) bp.set(from * (to / from) ** p);
-    out[i] = bp(r() * 2 - 1) * p ** 2.2 * level * 3 * fadeEnd(i, n);
+    const p = i / n, f = from * (to / from) ** p;
+    if (i % 32 === 0) { bp.set(f); lp.set(f * 1.6); }
+    out[i] = lp(bp(r() * 2 - 1)) * p ** 2.2 * level * 2.2 * Math.min(1, (n - i) / release) ** 2;
+  }
+  return out;
+};
+
+const fmZap = ({ from, to, len, ratio = 1.41, index = 2, wobble = 9 }) => {
+  const n = Math.ceil(len * SR), out = new Float32Array(n);
+  let pc = 0, pm = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / SR, f = from * (to / from) ** (t / len) * (1 + 0.03 * Math.sin(2 * Math.PI * wobble * t));
+    pc += f / SR;
+    pm += (f * ratio) / SR;
+    out[i] = Math.sin(2 * Math.PI * pc + index * Math.exp(-t / (len / 2)) * Math.sin(2 * Math.PI * pm)) * Math.min(1, t / 0.004) * Math.exp(-t / (len / 2.5)) * fadeEnd(i, n);
   }
   return out;
 };
@@ -102,17 +120,17 @@ const shimmerFall = (r, { len = 0.75, base = 880, fall = 0.5, ratios = [1, 1.37,
       ph[j] = (ph[j] + (base * k * drop * (1 + 0.003 * (j - 2))) / SR) % 1;
       v += (Math.sin(2 * Math.PI * ph[j]) * Math.exp(-t / (0.35 / (1 + j * 0.35)))) / (1 + j * 0.6);
     });
-    out[i] = v * Math.min(1, t / 0.004) * (0.75 + 0.25 * Math.sin(2 * Math.PI * 13 * t)) * 0.6 * fadeEnd(i, n);
+    out[i] = v * Math.min(1, t / 0.03) * (0.75 + 0.25 * Math.sin(2 * Math.PI * 13 * t)) * 0.6 * fadeEnd(i, n);
   }
   return out;
 };
 
 const rustle = (r, len = 0.25) => {
-  const n = Math.ceil(len * SR), out = new Float32Array(n), hp = S.biquad("hp", 2500, 0.7);
+  const n = Math.ceil(len * SR), out = new Float32Array(n), hp = S.biquad("hp", 2500, 0.7), smooth = S.onePoleLP(25);
   let g = 0;
   for (let i = 0; i < n; i++) {
     if (i % 220 === 0) g = r() ** 2;
-    out[i] = hp(r() * 2 - 1) * g * Math.sin((Math.PI * i) / n) * 0.8;
+    out[i] = hp(r() * 2 - 1) * smooth(g) * Math.sin((Math.PI * i) / n) * 1.2;
   }
   return out;
 };
@@ -144,7 +162,7 @@ const swingSword = fx(101, 0.45, 0.15, 0.5, (m, r) => m.add("x", 0, whoosh(r), {
 /** A Mage's staff: a soft rising zap with a sparkle. */
 const swingStaff = fx(102, 0.9, 0.3, 0.45, (m) => {
   m.add("x", 0, glide({ from: 500, to: 1400, len: 0.18, shape: "tri", decay: 0.12 }));
-  m.add("x", 0.08, glock(hz("E6"), 0.2, 0.18));
+  m.add("x", 0.05, fmZap({ from: 700, to: 1700, len: 0.3, index: 2.5 }), { gain: 0.5, pan: 0.15 });
 });
 /** An Archer's bow: a low string twang and the arrow's short hiss. */
 const swingBow = fx(103, 0.55, 0.15, 0.5, (m, r) => {
@@ -192,13 +210,12 @@ const skillArcane = fx(116, 1.2, 0.4, 0.5, (m, r) => {
   m.add("x", 0, gather(r, { level: 0.5 }));
   m.add("x", 0, charge(), { gain: 0.35 });
   m.add("x", 0.45, thud(85, 38, 0.35, 0)(0, 0, 0.7));
-  m.add("x", 0.45, S.noiseHit({ len: 0.12, lp: 900, decay: 0.04 })(0, 0, 0.4, r));
   m.add("x", 0.45, shimmerFall(r), { pan: 0.15, gain: 0.5 });
 });
 const skillArcaneBurst = fx(123, 1.1, 0.45, 0.6, (m, r) => {
-  m.add("x", 0, gather(r, { len: 0.08, from: 1500, to: 4000, level: 0.6 }));
-  m.add("x", 0.06, thud(70, 32, 0.5, 0.05)(0, 0, 0.9));
-  m.add("x", 0.06, S.noiseHit({ len: 0.35, lp: 1800, decay: 0.1 })(0, 0, 0.6, r));
+  m.add("x", 0, charge({ len: 0.08, from: 300, to: 1000, index: 3 }), { gain: 0.3 });
+  m.add("x", 0.06, thud(70, 32, 0.5, 0)(0, 0, 0.9));
+  m.add("x", 0.06, S.noiseHit({ len: 0.35, lp: 1000, decay: 0.1 })(0, 0, 0.6, r));
   m.add("x", 0.06, shimmerFall(r, { len: 1, base: 1150, fall: 0.35 }), { gain: 0.55 });
 });
 const skillArcaneChain = fx(124, 1.2, 0.4, 0.55, (m, r) => {
@@ -225,7 +242,7 @@ const skillVolley = fx(118, 0.7, 0.15, 0.55, (m, r) => {
 /** Arrows from the sky (Arrow Rain, Arrow Storm, Storm Wall, the stars): a falling hiss and soft patter. */
 const skillRain = fx(119, 1.1, 0.3, 0.5, (m, r) => {
   m.add("x", 0, whoosh(r, { len: 0.5, from: 5000, to: 1500, q: 1, level: 0.8 }));
-  for (let k = 0; k < 7; k++) m.add("x", 0.45 + k * 0.06 + r() * 0.03, wood(0, 0, 0.35 + r() * 0.2, r), { pan: r() * 1.4 - 0.7 });
+  for (let k = 0; k < 7; k++) m.add("x", 0.45 + k * 0.06 + r() * 0.03, patter(0, 0, 0.35 + r() * 0.2, r), { pan: r() * 1.4 - 0.7 });
 });
 /** A shout or a brace (Rallying Cry, Thornwall): a low horn-like swell. */
 const skillShout = fx(120, 1.2, 0.35, 0.55, (m, r) => {
@@ -250,16 +267,17 @@ const ultimate = fx(122, 2.2, 0.5, 0.708, (m, r) => {
 // ---------------------------------------------------------------- hits and monsters
 
 /** A hit landing: the draft's muted ring and thud. */
-const hit = fx(131, 0.45, 0.15, 0.55, (m) => {
-  m.add("x", 0, bell(hz("B5"), 0.2, 0.3));
+const hit = fx(131, 0.45, 0.15, 0.55, (m, r) => {
+  m.add("x", 0, smack(0, 0, 0.7, r));
   m.add("x", 0, thud()(0, 0, 0.6));
 });
 /** A critical hit: a harder thump with a crack, a low metal clang and a steely shing falling away. */
 const crit = fx(132, 0.6, 0.2, 0.65, (m, r) => {
-  m.add("x", 0, thud(160, 50, 0.3, 0.3)(0, 0, 0.8));
-  m.add("x", 0, S.noiseHit({ len: 0.05, hp: 1800, decay: 0.012 })(0, 0, 0.8, r));
-  m.add("x", 0.005, bell(hz("D#4"), 0.15, 0.35));
-  m.add("x", 0.02, whoosh(r, { len: 0.16, from: 6500, to: 2500, q: 2, level: 0.45 }), { pan: 0.2 });
+  m.add("x", 0, thud(170, 45, 0.32, 0.35)(0, 0, 0.85));
+  m.add("x", 0, S.noiseHit({ len: 0.12, hp: 1800, decay: 0.025 })(0, 0, 0.7, r), { pan: 0.15 });
+  m.add("x", 0.005, bell(hz("D#4"), 0.2, 0.32));
+  m.add("x", 0.012, bell(hz("A4"), 0.2, 0.2), { pan: -0.2 });
+  m.add("x", 0.02, glide({ from: 2600, to: 900, len: 0.16, shape: "tri", decay: 0.06 }), { pan: 0.25, gain: 0.4 });
 });
 /** A small monster hurt (snails, slimes, bats): a high little "oof". */
 const hurtSmall = fx(133, 0.4, 0.15, 0.4, (m, r) => {
@@ -278,7 +296,8 @@ const hurtBig = fx(135, 0.8, 0.2, 0.55, (m, r) => {
 /** A monster beaten: a soft puff and a little falling chime. */
 const defeated = fx(136, 0.9, 0.35, 0.5, (m, r) => {
   m.add("x", 0, S.noiseHit({ len: 0.25, lp: 1600, decay: 0.08 })(0, 0, 0.5, r));
-  ["E6", "B5", "G5"].forEach((n, i) => m.add("x", 0.06 + i * 0.07, chime(hz(n), 0.25, 0.2), { pan: (i - 1) * 0.3 }));
+  m.add("x", 0.05, glide({ from: 520, to: 140, len: 0.3, shape: "tri", decay: 0.15 }), { gain: 0.4 });
+  m.add("x", 0.1, S.noiseHit({ len: 0.6, lp: 800, decay: 0.2 })(0, 0, 0.25, r));
 });
 /** A boss waking: a low growl swelling under a drum. */
 const bossRoar = fx(137, 1.8, 0.45, 0.708, (m, r) => {

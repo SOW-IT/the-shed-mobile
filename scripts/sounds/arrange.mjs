@@ -122,6 +122,104 @@ export const tremolo = (o = {}) => {
   };
 };
 
+const voiceRng = S.rng(99);
+const holdFor = (dur, rel) => new Float32Array(Math.ceil((dur + rel) * SR));
+const adsr = (i, { a = 0.005, d = 0.1, s = 0.7, r = 0.1 }, gateSamples) => {
+  const t = i / SR, g = gateSamples / SR;
+  let v;
+  if (t < a) v = t / a;
+  else if (t < a + d) v = 1 - (1 - s) * ((t - a) / d);
+  else v = s;
+  if (t > g) {
+    const atRelease = g < a ? g / a : g < a + d ? 1 - (1 - s) * ((g - a) / d) : s;
+    v = atRelease * Math.max(0, 1 - (t - g) / r);
+  }
+  return v;
+};
+const polyBlep = (t, dt) => {
+  if (t < dt) { t /= dt; return t + t - t * t - 1; }
+  if (t > 1 - dt) { t = (t - 1) / dt; return t * t + t + t + 1; }
+  return 0;
+};
+
+const modal = ({ partials, a = 0.001, beat = 0, noise = 0, noiseBp = 2500, noiseQ = 1, noiseDecay = 0.006, gain = 0.45 } = {}) =>
+  (freq, dur, vel, r = voiceRng) => {
+    const longest = Math.max(...partials.map((p) => p[2]));
+    const out = new Float32Array(Math.ceil(Math.min(8, longest * 6) * SR));
+    const osc = [];
+    partials.forEach(([k, amp, decay], j) => {
+      const spread = beat * (j + 1) * 0.5;
+      for (const f of beat ? [freq * k - spread, freq * k + spread] : [freq * k]) {
+        if (f >= SR * 0.45 || f <= 0) continue;
+        const w = (2 * Math.PI * f) / SR, ph = r() * 2 * Math.PI;
+        osc.push({ c: Math.cos(w), s: Math.sin(w), x: Math.cos(ph), y: Math.sin(ph), g: beat ? amp / 2 : amp, k: Math.exp(-1 / (decay * SR)) });
+      }
+    });
+    const bp = noise ? S.biquad("bp", noiseBp, noiseQ) : null;
+    const nLen = noise ? Math.min(out.length, Math.ceil(noiseDecay * 8 * SR)) : 0;
+    const att = Math.max(1, a * SR), tail = Math.ceil(0.02 * SR);
+    for (let i = 0; i < out.length; i++) {
+      let v = 0;
+      for (const o of osc) {
+        const x = o.x * o.c - o.y * o.s;
+        o.y = o.x * o.s + o.y * o.c;
+        o.x = x;
+        v += o.y * o.g;
+        o.g *= o.k;
+      }
+      const n = i < nLen ? bp(r() * 2 - 1) * noise * 3 * Math.exp(-i / (noiseDecay * SR)) : 0;
+      const fade = Math.min(1, (out.length - i) / tail);
+      out[i] = (v * Math.min(1, i / att) + n) * fade * vel * gain;
+    }
+    return out;
+  };
+
+const brass = ({ cut = 500, open = 2200, q = 0.9, scoop = 0.025, e = { a: 0.08, d: 0.2, s: 0.8, r: 0.25 }, vib = 0.004 } = {}) =>
+  (freq, dur, vel, r = voiceRng) => {
+    const out = holdFor(dur, e.r), gate = dur * SR;
+    const lp = S.biquad("lp", cut, q), lp2 = S.biquad("lp", cut, q);
+    let ph = r();
+    for (let i = 0; i < out.length; i++) {
+      const t = i / SR, en = adsr(i, e, gate);
+      const v = t > 0.2 ? vib * Math.min(1, (t - 0.2) * 3) : 0;
+      const dt = (freq * (1 - scoop * Math.exp(-t / 0.06)) * (1 + v * Math.sin(2 * Math.PI * 5.2 * t))) / SR;
+      const saw = 2 * ph - 1 - polyBlep(ph, dt);
+      ph = (ph + dt) % 1;
+      if (i % 32 === 0) {
+        const c = cut + open * en * en * vel;
+        lp.set(c);
+        lp2.set(c);
+      }
+      out[i] = lp2(lp(saw)) * 0.5 * vel * en;
+    }
+    return out;
+  };
+
+const rubbedGlass = ({ e = { a: 0.35, d: 0.3, s: 0.85, r: 0.9 }, beat = 0.7, rub = 0.04, second = 0.12 } = {}) =>
+  (freq, dur, vel, r = voiceRng) => {
+    const out = holdFor(dur, e.r), gate = dur * SR, bp = S.biquad("bp", freq * 2, 10);
+    const p0 = r() * 2 * Math.PI, p1 = r() * 2 * Math.PI;
+    for (let i = 0; i < out.length; i++) {
+      const t = i / SR, w = 2 * Math.PI * freq * t;
+      const v = (Math.sin(w + p0) + 0.7 * Math.sin(2 * Math.PI * (freq + beat) * t + p1)) / 1.7 + second * Math.sin(2 * w + p0) + bp(r() * 2 - 1) * rub * 6;
+      out[i] = v * 0.4 * vel * adsr(i, e, gate);
+    }
+    return out;
+  };
+
+export const softEdges = (inst, { attack = 0.0006, release = 0.005 } = {}) => (freq, dur, vel, r) => {
+  const x = inst(freq, dur, vel, r);
+  const a = Math.max(1, Math.round(attack * SR)), z = Math.max(1, Math.round(release * SR));
+  for (let i = 0; i < Math.min(a, x.length); i++) x[i] *= i / a;
+  for (let i = 0; i < Math.min(z, x.length); i++) x[x.length - 1 - i] *= i / z;
+  return x;
+};
+
+export const kalimba = modal({ partials: [[1, 1, 0.9], [5.95, 0.28, 0.12], [14.1, 0.1, 0.03]], noise: 0.25, noiseBp: 3200, noiseQ: 1.5, noiseDecay: 0.004, gain: 0.5 });
+export const singingBowl = modal({ partials: [[1, 1, 7], [2.76, 0.45, 4.5], [5.4, 0.22, 2.6], [8.9, 0.08, 1.4]], beat: 1.4, a: 0.006, noise: 0.06, noiseBp: 1800, noiseDecay: 0.005, gain: 0.32 });
+export const alphorn = brass({ cut: 350, open: 900, scoop: 0.04, e: { a: 0.18, d: 0.3, s: 0.85, r: 0.6 }, vib: 0.003 });
+export const bowedGlass = rubbedGlass({ rub: 0.012 });
+
 // ---------------------------------------------------------------- around the band
 // Each writes into its own bus. Anything that drifts (a wave, the wind) makes
 // whole cycles over the loop and warms its filters on a pre-roll, so the seam
@@ -194,7 +292,7 @@ export const drips = (mix, r, bpm, { bus = "drip", chance = 0.09, pool = ["E6", 
 
 export const mixdown = (mix, r, { sends = {}, reverb = {}, echo, tape: tapeOpts = {}, levels = {} } = {}) => {
   const b = mix.buses;
-  const ech = echo ? S.delay(S.sum(mix.n, ...echo.from.filter((k) => b[k]).map((k) => [b[k]])), { time: echo.time, fb: echo.fb ?? 0.4, wet: echo.wet ?? 0.35, lp: echo.lp ?? 3000 }) : null;
+  const ech = echo ? S.delay(S.sum(mix.n, ...echo.from.filter((k) => b[k]).map((k) => [b[k]])), { time: echo.time, fb: echo.fb ?? 0.4, wet: echo.wet ?? 0.35, lp: echo.lp ?? 3000, pingpong: echo.pingpong ?? true }) : null;
   const send = S.sum(mix.n, ...Object.entries(sends).filter(([k]) => b[k]).map(([k, g]) => [b[k], g]), ...(ech ? [[ech]] : []));
   const rv = S.reverb(send, { room: 0.88, damp: 0.45, wet: 0.42, ...reverb });
   const dry = S.sum(mix.n, ...Object.keys(b).map((k) => [b[k], levels[k] ?? 1]));
