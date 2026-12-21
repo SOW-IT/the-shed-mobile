@@ -111,6 +111,42 @@ const deleteReports = async (ctx: MutationCtx, deckId: Id<"guessDecks">) => {
   }
 };
 
+/** Takes a deck off the server, with its words and its reports. */
+const deleteDeck = async (ctx: MutationCtx, deck: Doc<"guessDecks">) => {
+  const words = await wordsRow(ctx, deck._id);
+  if (words) await ctx.db.delete("guessDeckWords", words._id);
+  await deleteReports(ctx, deck._id);
+  await ctx.db.delete("guessDecks", deck._id);
+};
+
+/** Makes a shared deck private: a public one goes, a hidden or taken-down one stays for admins (`unpublish`). */
+const unshare = async (ctx: MutationCtx, deck: Doc<"guessDecks">) => {
+  if (deck.status === "public") await deleteDeck(ctx, deck);
+  else await ctx.db.patch("guessDecks", deck._id, { ownerLeft: true });
+};
+
+/**
+ * A deleted account's shared decks and reports. Its decks are made private, as
+ * their owner could; a Guest's go entirely, the ones kept for admins too,
+ * since nothing of a Guest's account stays. A report stays for admins without
+ * who made it, as the deck's count includes it. Whether there may be more.
+ */
+export const forgetDecksOf = async (ctx: MutationCtx, email: string, guest: boolean, batch: number): Promise<boolean> => {
+  const decks = guest
+    ? await ctx.db
+        .query("guessDecks")
+        .withIndex("by_ownerEmail_and_ownerLeft", (q) => q.eq("ownerEmail", email))
+        .take(PUBLIC_DECKS_MAX + 1)
+    : await sharedBy(ctx, email);
+  for (const deck of decks) await (guest ? deleteDeck : unshare)(ctx, deck);
+  const reports = await ctx.db
+    .query("guessDeckReports")
+    .withIndex("by_reporterEmail", (q) => q.eq("reporterEmail", email))
+    .take(batch);
+  for (const report of reports) await ctx.db.patch("guessDeckReports", report._id, { reporterEmail: "" });
+  return decks.length > PUBLIC_DECKS_MAX || reports.length === batch;
+};
+
 /** Two decks are alike when they share a name, or half the words of the smaller. */
 export const alike = (a: { name: string; words: readonly string[] }, b: { name: string; words: readonly string[] }): boolean => {
   if (wordKey(a.name) === wordKey(b.name)) return true;
@@ -336,14 +372,7 @@ export const unpublish = mutation({
   args: { id: v.id("guessDecks") },
   handler: async (ctx, { id }) => {
     const found = await ownDeck(ctx, id);
-    if (found.status !== "public") {
-      await ctx.db.patch("guessDecks", found._id, { ownerLeft: true });
-      return null;
-    }
-    const row = await wordsRow(ctx, found._id);
-    if (row) await ctx.db.delete("guessDeckWords", row._id);
-    await deleteReports(ctx, found._id);
-    await ctx.db.delete("guessDecks", found._id);
+    await unshare(ctx, found);
     return null;
   },
 });

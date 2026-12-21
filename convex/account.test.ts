@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 import { sameName, WIPE_BATCH } from "./account";
+import { freshRow } from "./plains";
 import { linkUserProfiles } from "./userLink";
 import { type T, YEAR, newConvex } from "../test/convexFixture";
 
@@ -504,6 +505,78 @@ describe("account.wipe", () => {
       expect(await ctx.db.query("cafeRecords").collect()).toMatchObject([{ email: OTHER }]);
       expect(await ctx.db.query("cafeVersus").collect()).toMatchObject([{ a: OTHER, b: THIRD }]);
       expect(await ctx.db.query("worldVersus").collect()).toMatchObject([{ a: OTHER, b: THIRD }]);
+    });
+  });
+
+  test("deletes the user's Plains fighter, keeping everyone else's", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    const userId = await t.run(async (ctx) => {
+      await ctx.db.insert("plainsProfiles", freshRow(GUEST, 0));
+      await ctx.db.insert("plainsProfiles", freshRow("other@sow.org.au", 0));
+      return await ctx.db.insert("users", { email: GUEST, name: "Gina Guest" });
+    });
+    await t.mutation(internal.account.wipe, { userId });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await t.run((ctx) => ctx.db.query("plainsProfiles").collect())).toMatchObject([{ email: "other@sow.org.au" }]);
+  });
+
+  /** Three decks of `owner`'s (public, hidden, and taken down then made private), each reported by `reporter`. */
+  const seedDecks = (t: T, owner: string, reporter: string) =>
+    t.run(async (ctx) => {
+      const deck = { ownerEmail: owner, ownerName: "Sam Smith", wordCount: 1, reportCount: 1, editedAt: 0 };
+      const ids = [
+        await ctx.db.insert("guessDecks", { ...deck, name: "Camp", status: "public" }),
+        await ctx.db.insert("guessDecks", { ...deck, name: "Uni", status: "hidden" }),
+        await ctx.db.insert("guessDecks", { ...deck, name: "Rude", status: "takenDown", ownerLeft: true }),
+      ];
+      for (const deckId of ids) {
+        await ctx.db.insert("guessDeckWords", { deckId, words: ["Tent"], text: "Tent", status: "public" });
+        await ctx.db.insert("guessDeckReports", { deckId, reporterEmail: reporter, reason: "Rude", createdAt: 0 });
+      }
+    });
+  const decksLeft = (t: T) =>
+    t.run(async (ctx) => ({
+      decks: (await ctx.db.query("guessDecks").collect()).map((d) => [d.name, d.ownerEmail, d.ownerLeft === true]),
+      words: (await ctx.db.query("guessDeckWords").collect()).length,
+      reporters: (await ctx.db.query("guessDeckReports").collect()).map((r) => r.reporterEmail),
+    }));
+
+  test("a Leader's shared Guess! decks are made private: gone for everyone, a hidden or taken-down one kept for admins", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    await seedDecks(t, STAFF, "other@sow.org.au");
+    expect(await t.query(api.guessDecks.listShared, {})).toMatchObject([{ name: "Camp", ownerName: "Sam Smith" }]);
+    const userId = await t.run((ctx) => ctx.db.insert("users", { email: STAFF, name: "Sam Smith" }));
+    await t.mutation(internal.account.wipe, { userId });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await t.query(api.guessDecks.listShared, {})).toEqual([]);
+    expect(await decksLeft(t)).toEqual({
+      decks: [
+        ["Uni", STAFF, true],
+        ["Rude", STAFF, true],
+      ],
+      words: 2,
+      reporters: ["other@sow.org.au", "other@sow.org.au"],
+    });
+  });
+
+  test("a Guest's Guess! decks go entirely, and their reports stay for admins without their email", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    await seedDecks(t, GUEST, "other@sow.org.au");
+    await seedDecks(t, STAFF, GUEST);
+    const userId = await t.run((ctx) => ctx.db.insert("users", { email: GUEST, name: "Gina Guest" }));
+    await t.mutation(internal.account.wipe, { userId });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await decksLeft(t)).toEqual({
+      decks: [
+        ["Camp", STAFF, false],
+        ["Uni", STAFF, false],
+        ["Rude", STAFF, true],
+      ],
+      words: 3,
+      reporters: ["", "", ""],
     });
   });
 

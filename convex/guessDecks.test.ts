@@ -3,6 +3,7 @@ import { PUBLIC_DECKS_MAX, PUBLISH_MIN } from "../shared/guessWords";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { alike } from "./guessDecks";
+import { linkUserProfiles } from "./userLink";
 import { ADMIN, asUser, type Caller, campusSetup, LEADER, STAFF, type T, YEAR } from "../test/convexFixture";
 
 const GUEST = "guest@example.com";
@@ -250,6 +251,30 @@ describe("Guess! public decks", () => {
     await t.run((ctx) => ctx.db.patch("guessDecks", last.id, { status: "takenDown", ownerLeft: true }));
     const again = await staff.mutation(api.guessDecks.publish, { name: "Again", words: WORDS.map((w) => `${w} 9`) });
     expect(again.status).toBe("hidden");
+  });
+
+  test("a Leader whose email changes keeps their decks and reports, one report a deck", async () => {
+    const { t, staff, leader } = await setup();
+    const moved = "staff.new@sow.org.au";
+    const { id } = await staff.mutation(api.guessDecks.publish, { name: "Camp", words: WORDS });
+    const { id: uni } = await leader.mutation(api.guessDecks.publish, { name: "Uni life", words: OTHER_WORDS });
+    const { id: both } = await leader.mutation(api.guessDecks.publish, { name: "Camp songs", words: WORDS });
+    for (const deck of [uni, both]) await staff.mutation(api.guessDecks.report, { id: deck, reason: "Rude word" });
+    await asUser(t, moved).mutation(api.guessDecks.report, { id: both, reason: "Not for church" });
+    await t.run(async (ctx) => {
+      const userId = await ctx.db.insert("users", { email: moved });
+      for (const profile of await ctx.db.query("staffProfiles").withIndex("by_email_and_year", (q) => q.eq("email", STAFF)).collect()) {
+        await ctx.db.patch("staffProfiles", profile._id, { userId });
+      }
+      await linkUserProfiles(ctx, userId);
+    });
+    const after = asUser(t, moved);
+    expect(await after.query(api.guessDecks.mine, {})).toMatchObject([{ id, name: "Camp" }]);
+    expect((await rows(t, uni)).reports.map((r) => r.reporterEmail)).toEqual([moved]);
+    expect((await rows(t, both)).reports.map((r) => [r.reporterEmail, r.reason])).toEqual([[moved, "Not for church"]]);
+    expect(await after.query(api.guessDecks.deck, { id: uni })).toMatchObject({ reported: true });
+    await after.mutation(api.guessDecks.unpublish, { id });
+    expect(await rows(t, id)).toEqual({ deck: null, words: null, reports: [] });
   });
 
   test("each change moves a deck's edit time on, even two in one millisecond", async () => {

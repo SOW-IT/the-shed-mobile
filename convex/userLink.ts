@@ -238,6 +238,31 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
         .take(500),
     (row) => ctx.db.patch("notifications", row._id, { userEmail: newEmail })
   );
+  // Guess! decks they shared: without this only an admin could change one or take it down.
+  await inBatches(
+    () =>
+      ctx.db
+        .query("guessDecks")
+        .withIndex("by_ownerEmail_and_status", (q) => q.eq("ownerEmail", oldEmail))
+        .take(500),
+    (row) => ctx.db.patch("guessDecks", row._id, { ownerEmail: newEmail })
+  );
+  await inBatches(
+    () =>
+      ctx.db
+        .query("guessDeckReports")
+        .withIndex("by_reporterEmail", (q) => q.eq("reporterEmail", oldEmail))
+        .take(500),
+    async (row) => {
+      // One report a person: `report` and `deck` look for theirs with unique().
+      const taken = await ctx.db
+        .query("guessDeckReports")
+        .withIndex("by_deckId_and_reporterEmail", (q) => q.eq("deckId", row.deckId).eq("reporterEmail", newEmail))
+        .first();
+      if (taken) await ctx.db.delete("guessDeckReports", row._id);
+      else await ctx.db.patch("guessDeckReports", row._id, { reporterEmail: newEmail });
+    }
+  );
 }
 
 async function inBatches<T>(
