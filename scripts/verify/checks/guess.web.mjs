@@ -211,6 +211,15 @@ await run("library", { viewport: { width: 430, height: 900 } }, async (page) => 
   await id(page, "guess-deck-add-input").fill("Ping pong, Pizza night");
   await id(page, "guess-deck-add").click();
   await expect(page, "the deck has 5 words", page.waitForFunction(() => document.querySelectorAll('[data-testid="guess-deck-word"]').length === 5).then(() => true, () => false));
+  // A word changed to one already in the deck: the sheet says why it didn't save (it showed on the page behind, #1018).
+  await id(page, "guess-deck-word").first().click();
+  await id(page, "guess-deck-word-input").fill("karaoke");
+  await id(page, "guess-deck-word-save").click();
+  const sheet = page.getByRole("dialog").filter({ has: page.getByTestId("guess-deck-word-input") });
+  await expect(page, "a word already in the deck is refused, and the sheet says so", shows(sheet.getByText('"karaoke" is already in the deck.')));
+  await page.screenshot({ path: `${OUT}/guess-word-refused.png` });
+  await sheet.getByRole("button", { name: "Close", exact: true }).click();
+  await id(page, "guess-deck-word-input").waitFor({ state: "detached" });
   await page.screenshot({ path: `${OUT}/guess-library-my-deck.png`, fullPage: true });
 
   // Back on the setup, the deck is a tile; picked, a turn draws from it.
