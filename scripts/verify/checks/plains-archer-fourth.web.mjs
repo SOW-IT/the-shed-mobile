@@ -40,7 +40,7 @@ const expect = async (page, what, ok) => {
 
 // Keeps, from each frame, where the Archer is, the monsters alive, the hawk's target, and which test ids were ever drawn.
 const traceFrames = () => {
-  window.seen = { me: null, now: 0, monsters: [], hawk: null, ids: {} };
+  window.seen = { me: null, now: 0, monsters: [], hawk: null, ids: {}, spots: {} };
   window.plainsTrace = (frame) => {
     const seen = window.seen;
     seen.now = frame.now;
@@ -52,7 +52,21 @@ const traceFrames = () => {
       ["hawk-over-monster", '[data-testid^="plains-monster"] [data-testid^="plains-companion-hawk-"]'],
       ["spotted", '[data-testid="plains-spotted"]'],
     ])
-      if (document.querySelector(selector)) seen.ids[id] = true;
+    {
+      const drawn = document.querySelector(selector);
+      if (!drawn) continue;
+      if (id === "spotted") {
+        seen.ids[id] = true;
+        continue;
+      }
+      // The hawk is moved outside React, so being on the page isn't enough: it counts once it has been seen, not faded
+      // out, at two spots across its circle at least 8 px apart (Fable on #1041).
+      const style = getComputedStyle(drawn);
+      if (Number(style.opacity) < 0.9) continue;
+      const x = new DOMMatrixReadOnly(style.transform).m41;
+      seen.spots[id] ??= x;
+      if (Math.abs(x - seen.spots[id]) >= 8) seen.ids[id] = true;
+    }
   };
 };
 

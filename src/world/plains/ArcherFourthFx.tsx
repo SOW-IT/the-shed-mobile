@@ -3,6 +3,7 @@ import { Image, StyleSheet, View } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import type { HawkSkill } from "@shared/plainsJobs";
 import { plains as colours } from "../palette";
+import { FADE_MS, type HawkFlight } from "./hawks";
 import type { PlainsCamera } from "./plainsCamera";
 import { MONSTER_ART } from "./plainsArt";
 
@@ -12,29 +13,9 @@ import { MONSTER_ART } from "./plainsArt";
 type Spot = { x: number; z: number };
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
-/** One turn of the hawk's circle. */
-const CIRCLE_MS = 1800;
-/** How long a mark or a leaving hawk takes to fade. */
-const FADE_MS = 400;
 const HAWK_ART = MONSTER_ART.hawk.flying ?? MONSTER_ART.hawk.source;
 /** Raptor's and Sky Hunter's hawk is the bigger. */
 const bigHawk = (skill: HawkSkill) => skill === "raptor" || skill === "skyhunter";
-
-/**
- * Where a companion hawk is in its circle `height` units over `at`, `left` ms before it goes, at `now`: its spot on the
- * screen, which way it faces (the art looks left) and how far it has faded. `half`: a second hawk on the same monster,
- * half a turn round from the first.
- */
-export const hawkFlight = (cam: PlainsCamera, at: Spot, { height, left, now, half = false }: { height: number; left: number; now: number; half?: boolean }) => {
-  const turn = ((now % CIRCLE_MS) / CIRCLE_MS) * Math.PI * 2 + (half ? Math.PI : 0);
-  const radius = 0.4;
-  const here = cam.project([at.x + Math.cos(turn) * radius, height + Math.sin(turn * 2) * 0.06, at.z + Math.sin(turn) * radius]);
-  // Flying round: it faces the way it goes, left on the near side of the circle, right on the far.
-  return { x: here.x, y: here.y, scaleX: Math.sin(turn) < 0 ? -1 : 1, opacity: clamp01(left / FADE_MS) };
-};
-type HawkFlight = ReturnType<typeof hawkFlight>;
-/** No hawk to draw. */
-export const NO_FLIGHT: HawkFlight = { x: 0, y: 0, scaleX: 1, opacity: 0 };
 
 /** The hawk itself, round the spot it is at: with a green band, so it reads as someone's, not a monster. */
 const HawkArt = ({ k, skill }: { k: number; skill: HawkSkill }) => {

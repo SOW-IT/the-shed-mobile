@@ -1,4 +1,5 @@
 import type { SeenFighter } from "@shared/plainsRoom";
+import type { PlainsCamera } from "./plainsCamera";
 
 type Pecking = NonNullable<SeenFighter["hawk"]>;
 type Peeked = Pick<SeenFighter, "hawk" | "dead">;
@@ -16,3 +17,24 @@ export const peckersOf = (view: { me: Peeked; others: readonly Peeked[] }, id: n
   }
   return [first, null];
 };
+
+/** One turn of the hawk's circle. */
+export const CIRCLE_MS = 1800;
+/** How long a mark or a leaving hawk takes to fade. */
+export const FADE_MS = 400;
+
+/**
+ * Where a companion hawk is in its circle `height` units over `at`, `left` ms before it goes, at `now`: its spot on the
+ * screen, which way it faces (the art looks left) and how far it has faded. `half`: a second hawk on the same monster,
+ * half a turn round from the first.
+ */
+export const hawkFlight = (cam: PlainsCamera, at: { x: number; z: number }, { height, left, now, half = false }: { height: number; left: number; now: number; half?: boolean }) => {
+  const turn = ((now % CIRCLE_MS) / CIRCLE_MS) * Math.PI * 2 + (half ? Math.PI : 0);
+  const radius = 0.4;
+  const here = cam.project([at.x + Math.cos(turn) * radius, height + Math.sin(turn * 2) * 0.06, at.z + Math.sin(turn) * radius]);
+  // Flying round: it faces the way it goes, left on the near side of the circle, right on the far.
+  return { x: here.x, y: here.y, scaleX: Math.sin(turn) < 0 ? -1 : 1, opacity: Math.max(0, Math.min(1, left / FADE_MS)) };
+};
+export type HawkFlight = ReturnType<typeof hawkFlight>;
+/** No hawk to draw. */
+export const NO_FLIGHT: HawkFlight = { x: 0, y: 0, scaleX: 1, opacity: 0 };
