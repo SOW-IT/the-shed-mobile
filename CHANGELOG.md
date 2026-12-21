@@ -8,6 +8,15 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.215] - 2026-12-22
+
+### Changed
+- **Pull requests that add a Plains check wait on fewer jobs.** A new check adds its own test fighter to the seed, and any change to the seed used to run all 133 web checks and open every screen. The plan now compares what the old and new seeds load: when only new people were added, whom no other check uses, it runs the Plains' checks and whatever else the change touches. A seed that changes anything a check already had still runs everything.
+- **A release waits for main's own checks.** Dev, the dev web app, prod Convex, the Plains room and the over-the-air update now go out only once the merged commit has passed lint, the typecheck and the unit tests on `main`. If they fail, nothing goes out and Google Chat says so. A release takes about 10 minutes longer. The production website, which Vercel publishes, doesn't wait.
+
+### Fixed
+- **The bat and eagle check and the deep Caverns check stop failing by chance.** The first goes back for a bird that hopped out of the sword's reach, and judges how far off the bat mostly keeps, with only a small least distance for its nearest moment. The second walks to the nearest crab or mole wherever it is, and catches the shield number as it is drawn.
+
 ## [2.17.214] - 2026-12-22
 
 ### Changed
