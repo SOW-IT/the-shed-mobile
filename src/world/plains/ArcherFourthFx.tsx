@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image, StyleSheet, View } from "react-native";
+import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import type { HawkSkill } from "@shared/plainsJobs";
 import { plains as colours } from "../palette";
 import type { PlainsCamera } from "./plainsCamera";
@@ -20,22 +21,51 @@ const HAWK_ART = MONSTER_ART.hawk.flying ?? MONSTER_ART.hawk.source;
 const bigHawk = (skill: HawkSkill) => skill === "raptor" || skill === "skyhunter";
 
 /**
- * A companion hawk circling `height` units over `at`, `left` ms before it goes, at `now` (the art clock): a hawk with a
- * green band, so it reads as someone's, not a monster.
+ * Where a companion hawk is in its circle `height` units over `at`, `left` ms before it goes, at `now`: its spot on the
+ * screen, which way it faces (the art looks left) and how far it has faded. `half`: a second hawk on the same monster,
+ * half a turn round from the first.
  */
-/** `half`: a second hawk on the same monster, half a turn round from the first. */
-export const CompanionHawk = ({ cam, at, height, skill, left, now, half = false }: { cam: PlainsCamera; at: Spot; height: number; skill: HawkSkill; left: number; now: number; half?: boolean }) => {
+export const hawkFlight = (cam: PlainsCamera, at: Spot, { height, left, now, half = false }: { height: number; left: number; now: number; half?: boolean }) => {
   const turn = ((now % CIRCLE_MS) / CIRCLE_MS) * Math.PI * 2 + (half ? Math.PI : 0);
   const radius = 0.4;
   const here = cam.project([at.x + Math.cos(turn) * radius, height + Math.sin(turn * 2) * 0.06, at.z + Math.sin(turn) * radius]);
-  const size = Math.max(18, (bigHawk(skill) ? 0.85 : 0.65) * cam.k);
   // Flying round: it faces the way it goes, left on the near side of the circle, right on the far.
-  const facesRight = Math.sin(turn) < 0;
+  return { x: here.x, y: here.y, scaleX: Math.sin(turn) < 0 ? -1 : 1, opacity: clamp01(left / FADE_MS) };
+};
+type HawkFlight = ReturnType<typeof hawkFlight>;
+/** No hawk to draw. */
+export const NO_FLIGHT: HawkFlight = { x: 0, y: 0, scaleX: 1, opacity: 0 };
+
+/** The hawk itself, round the spot it is at: with a green band, so it reads as someone's, not a monster. */
+const HawkArt = ({ k, skill }: { k: number; skill: HawkSkill }) => {
+  const size = Math.max(18, (bigHawk(skill) ? 0.85 : 0.65) * k);
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: clamp01(left / FADE_MS) }]} testID={`plains-companion-hawk-${skill}`}>
-      <View style={[styles.band, { left: here.x - size * 0.18, top: here.y + size * 0.1, width: size * 0.36, height: Math.max(3, size * 0.08) }]} />
-      <Image source={HAWK_ART} resizeMode="contain" style={{ position: "absolute", left: here.x - size / 2, top: here.y - size / 2, width: size, height: size, transform: [{ scaleX: facesRight ? -1 : 1 }] }} />
-    </View>
+    <>
+      <View style={[styles.band, { left: -size * 0.18, top: size * 0.1, width: size * 0.36, height: Math.max(3, size * 0.08) }]} />
+      <Image source={HAWK_ART} resizeMode="contain" style={{ position: "absolute", left: -size / 2, top: -size / 2, width: size, height: size }} />
+    </>
+  );
+};
+
+const flown = ({ x, y, scaleX, opacity }: HawkFlight) => {
+  "worklet";
+  return { opacity, transform: [{ translateX: x }, { translateY: y }, { scaleX }] };
+};
+
+/** A hawk drawn at `flight`, for a picture drawn a frame at a time (the Moves card). */
+export const CompanionHawk = ({ k, skill, flight }: { k: number; skill: HawkSkill; flight: HawkFlight }) => (
+  <View pointerEvents="none" style={[styles.hawk, flown(flight)]} testID={`plains-companion-hawk-${skill}`}>
+    <HawkArt k={k} skill={skill} />
+  </View>
+);
+
+/** The same hawk on the field, moved on the UI thread: it circles for as long as it stays, so it costs no render a frame. */
+export const FlyingHawk = ({ k, skill, flight }: { k: number; skill: HawkSkill; flight: SharedValue<HawkFlight> }) => {
+  const style = useAnimatedStyle(() => flown(flight.value));
+  return (
+    <Reanimated.View pointerEvents="none" style={[styles.hawk, style]} testID={`plains-companion-hawk-${skill}`}>
+      <HawkArt k={k} skill={skill} />
+    </Reanimated.View>
   );
 };
 
@@ -53,6 +83,7 @@ export const SpotMark = ({ cam, at, left, height }: { cam: PlainsCamera; at: Spo
 };
 
 const styles = StyleSheet.create({
+  hawk: { position: "absolute", left: 0, top: 0 },
   band: { position: "absolute", borderRadius: 2, backgroundColor: colours.hawkBand },
   eye: { position: "absolute", alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: colours.spotEdge, backgroundColor: colours.spotBack },
 });

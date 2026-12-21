@@ -11,10 +11,10 @@ import { coinCount } from "@shared/coins";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
 import { artOf, atSignpost, buried, friendInTrouble, leapLanding, DRAIN_SHOWN_MS, flightOf, flyHigh, onRoof, ROOF_HIGH, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, hasMeadow, hasSky, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecFor, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import type { MapBox } from "@shared/plainsLayout";
-import { castCooldownOf, castLevelOf, castName, chargeGrowth, isChargeSkill, isHavenSkill, isJobSkillId, isLeapSkill, leapOf, type LeapSkill, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, stormWall, type CastSkill } from "@shared/plainsJobs";
+import { castCooldownOf, type HawkSkill, castLevelOf, castName, chargeGrowth, isChargeSkill, isHavenSkill, isJobSkillId, isLeapSkill, leapOf, type LeapSkill, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, stormWall, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
-import { peckersOf } from "./hawks";
+import { circlingOf, peckersOf } from "./hawks";
 import type { EmoteId, Look } from "@shared/world";
 import { garden, gold, hud, plains as colours, tiles } from "../palette";
 import { HpBar, LABEL_TO_HP_BAR, useHpDrain } from "./HpBar";
@@ -43,7 +43,7 @@ import { SanctuaryAim } from "./MageFx";
 import { BurnFlare, FLARE_MS, SaveBurst } from "./MageLayer3Fx";
 import { PinMark, StarAim } from "./ArcherFx";
 import { HushMark, NailMark, StarfallAim, StompWave, StormWallAim } from "./ArcherLayer3Fx";
-import { CompanionHawk, SpotMark } from "./ArcherFourthFx";
+import { FlyingHawk, hawkFlight, NO_FLIGHT, SpotMark } from "./ArcherFourthFx";
 import { BarbMark, BarbTear, TEAR_MS } from "./RogueLayer3Fx";
 import { ShatterRing, STAGGER_MS, THORN_MS, ThornFlash } from "./WarriorLayer3Fx";
 import { DazedStars } from "./WarriorFx";
@@ -2275,16 +2275,14 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   // Barbed Volley's barb in its side, halfway up, until it is torn out or its time is up.
   const barbLeft = monster.barbedUntil !== undefined && tick < monster.barbedUntil ? monster.barbedUntil - tick : null;
   const barbHigh = barbLeft === null ? 0 : dazeHeight(monster.kind, flying) / 2 + (flying ? hawkHeight(monster, tick) : 0);
-  // Scout Hawk's or Eagle Eye's gold eye over its head, and an Archer's hawk circling over it while it pecks it.
+  // Scout Hawk's or Eagle Eye's gold eye over its head.
   const spotLeft = monster.spottedUntil !== undefined && tick < monster.spottedUntil ? monster.spottedUntil - tick : null;
-  const overHead = dazeHeight(monster.kind, flying) + (flying ? hawkHeight(monster, tick) : 0);
+  const spotHigh = spotLeft === null ? 0 : overHead(monster, tick);
   // Two Archers' hawks on one monster circle it half a turn apart (Fable on #1026: the second wasn't drawn at all).
   const [pecker, second] = peckersOf(view, id, tick);
   const hawkSkill = pecker?.skill ?? null;
-  const hawkLeft = pecker ? pecker.until - tick : null;
   const hawk2Skill = second?.skill ?? null;
-  const hawk2Left = second ? second.until - tick : null;
-  return { k, kind: monster.kind, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, overHead, hawkSkill, hawkLeft, hawk2Skill, hawk2Left, hawkNow: hawkSkill === null ? 0 : tick, barKey: id, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
+  return { k, kind: monster.kind, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, spotHigh, hawkSkill, hawk2Skill, barKey: id, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
 };
 
 const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));
@@ -2302,7 +2300,7 @@ const FieldMonster = ({ frames, flat, id, dark }: { frames: Frames<FieldView>; f
   const art = useFrame(frames, (view) => monsterLook(flat.k, view, id), sameLook);
   const style = useAnimatedStyle(() => placed(place));
   if (!art) return null;
-  const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, overHead, hawkSkill, hawkLeft, hawk2Skill, hawk2Left, hawkNow, ...still } = art;
+  const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, spotHigh, hawkSkill, hawk2Skill, ...still } = art;
   return (
     <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : art.state === "buried" ? "plains-monster-buried" : "plains-monster"}>
       <MovingMonsterArt {...still} pale={dark !== null} eyes={dark?.eyes ?? false} motion={place} />
@@ -2312,12 +2310,34 @@ const FieldMonster = ({ frames, flat, id, dark }: { frames: Frames<FieldView>; f
       {nailLeft !== null ? <NailMark cam={flat} at={FOOT} left={nailLeft} /> : null}
       {hushLeft !== null ? <HushMark cam={flat} at={FOOT} left={hushLeft} height={hushHigh} /> : null}
       {barbLeft !== null ? <BarbMark cam={flat} at={FOOT} left={barbLeft} height={barbHigh} /> : null}
-      {spotLeft !== null ? <SpotMark cam={flat} at={FOOT} left={spotLeft} height={overHead + (hushLeft !== null ? 0.5 : 0)} /> : null}
-      {hawkSkill !== null && hawkLeft !== null ? <CompanionHawk cam={flat} at={FOOT} height={overHead + 0.6} skill={hawkSkill} left={hawkLeft} now={hawkNow} /> : null}
-      {hawk2Skill !== null && hawk2Left !== null ? <CompanionHawk cam={flat} at={FOOT} height={overHead + 0.6} skill={hawk2Skill} left={hawk2Left} now={hawkNow} half /> : null}
+      {spotLeft !== null ? <SpotMark cam={flat} at={FOOT} left={spotLeft} height={spotHigh + (hushLeft !== null ? 0.5 : 0)} /> : null}
+      {hawkSkill !== null ? <PeckingHawk frames={frames} flat={flat} id={id} nth={0} skill={hawkSkill} /> : null}
+      {hawk2Skill !== null ? <PeckingHawk frames={frames} flat={flat} id={id} nth={1} skill={hawk2Skill} /> : null}
       {MONSTERS[art.kind].chirps ? <FieldChirp frames={frames} flat={flat} id={id} kind={art.kind} /> : null}
     </Reanimated.View>
   );
+};
+
+/** An Archer's hawk circling over monster `id` while it pecks it: the first on it, or the second (`peckersOf`). */
+const PeckingHawk = ({ frames, flat, id, nth, skill }: { frames: Frames<FieldView>; flat: PlainsCamera; id: number; nth: 0 | 1; skill: HawkSkill }) => {
+  const flight = useDrawn(frames, (view) => {
+    const monster = monsterIn(view, id);
+    const hawk = view && monster ? peckersOf(view, id, view.now)[nth] : null;
+    return view && monster && hawk ? hawkFlight(flat, FOOT, { height: overHead(monster, view.now) + 0.6, left: hawk.until - view.now, now: view.now, half: nth === 1 }) : NO_FLIGHT;
+  });
+  return <FlyingHawk k={flat.k} skill={skill} flight={flight} />;
+};
+
+/** How high over an Archer their hawk circles while it has nothing to peck, in units. */
+const CIRCLING_HIGH = 1.95;
+
+/** An Archer's hawk circling over them, until it has a monster to peck. */
+const CirclingHawk = ({ frames, flat, id, skill }: { frames: Frames<FieldView>; flat: PlainsCamera; id: string; skill: HawkSkill }) => {
+  const flight = useDrawn(frames, (view) => {
+    const hawk = view ? circlingOf(fighterIn(view, id), view.now) : null;
+    return view && hawk ? hawkFlight(flat, FOOT, { height: CIRCLING_HIGH, left: hawk.until - view.now, now: view.now }) : NO_FLIGHT;
+  });
+  return <FlyingHawk k={flat.k} skill={skill} flight={flight} />;
 };
 
 /** Not chirping: ChirpMarks draws nothing. */
@@ -2363,11 +2383,13 @@ const fighterTag = (view: FieldView | null, id: string, myLook: Look | null) => 
 const FieldFighter = ({ frames, flat, id, look, pale = false }: { frames: Frames<FieldView>; flat: PlainsCamera; id: string; look: Look | null; pale?: boolean }) => {
   const place = useDrawn(frames, (view) => fighterPlace(flat, view, id));
   const tag = useFrame(frames, (view) => fighterTag(view, id, look));
+  const hawk = useFrame(frames, (view) => (view ? (circlingOf(fighterIn(view, id), view.now)?.skill ?? null) : null));
   const style = useAnimatedStyle(() => placed(place));
   if (!tag) return null;
   const mine = tag !== "other";
   return (
     <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={mine ? "plains-me" : "plains-other"}>
+      {hawk !== null ? <CirclingHawk frames={frames} flat={flat} id={id} skill={hawk} /> : null}
       <FieldFighterArt frames={frames} flat={flat} id={id} look={look} pale={pale} />
       {mine ? <View pointerEvents="none" testID={`plains-me-sword-${tag.slice(3)}`} /> : null}
     </Reanimated.View>
@@ -2403,6 +2425,12 @@ const OPEN_SHOT_RISE = 0.76;
 
 /** Where a stunned monster's stars circle: just over its head. */
 const dazeHeight = (kind: keyof typeof ART, flying: boolean) => (flying && ART[kind].flying !== undefined ? (ART[kind].flyingWidth ?? ART[kind].width) : ART[kind].width) * ART[kind].aspect + 0.15;
+
+/** A monster's height over its head, up in the air with a flier: where a mark or a hawk over it is drawn from. */
+const overHead = (monster: SeenMonster, now: number) => {
+  const flying = flightOf(monster.kind) !== undefined && hawkHeight(monster, now) > 0;
+  return dazeHeight(monster.kind, flying) + (flying ? hawkHeight(monster, now) : 0);
+};
 
 /**
  * Where a barb's tear is drawn: halfway up its monster, where its barb was (`barbHigh`), up in the air with a flier

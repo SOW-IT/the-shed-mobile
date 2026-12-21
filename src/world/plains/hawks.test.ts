@@ -1,8 +1,17 @@
 import { expect, test } from "vitest";
 import type { SeenFighter } from "@shared/plainsRoom";
-import { peckersOf } from "./hawks";
+import { circlingOf, peckersOf } from "./hawks";
 
 const fighter = (id: string, hawk?: SeenFighter["hawk"], dead = false): Pick<SeenFighter, "hawk" | "dead"> & { id: string } => ({ id, dead, ...(hawk ? { hawk } : {}) });
+
+test("a hawk circles its Archer until it has a monster, its time is up or they fall", () => {
+  const hawk = { skill: "raptor", until: 5000, on: null } as const;
+  expect(circlingOf(fighter("me", hawk), 4999)).toEqual(hawk);
+  expect(circlingOf(fighter("me", hawk), 5000)).toBeNull();
+  expect(circlingOf(fighter("me", hawk, true), 1000)).toBeNull();
+  expect(circlingOf(fighter("me", { ...hawk, on: 7 }), 1000)).toBeNull();
+  expect(circlingOf(null, 1000)).toBeNull();
+});
 
 test("the first two hawks pecking a monster, mine first; one gone or on another monster isn't counted (Fable on #1026)", () => {
   const mine = { skill: "raptor", until: 5000, on: 7 } as const;

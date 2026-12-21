@@ -17,7 +17,6 @@ import { ShieldBubble } from "./MageFx";
 import { WardWings } from "./MageLayer3Fx";
 import { PrimedGlow } from "./RogueFx";
 import { RallyBanner, SureSwingGlow, TempestRings, ThornSpikes } from "./WarriorLayer3Fx";
-import { CompanionHawk } from "./ArcherFourthFx";
 import { ShadowFigure, shadowLook, shadowSpots } from "./RogueFourthFx";
 import { FortressGlow, WhirlCharge } from "./WarriorFx";
 import { AT_REST, bowPose, mixPose, motionOf, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
@@ -58,9 +57,6 @@ export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.thorny === b.fighter.thorny &&
   a.fighter.sureUntil === b.fighter.sureUntil &&
   a.fighter.rallyUntil === b.fighter.rallyUntil &&
-  a.fighter.hawk?.skill === b.fighter.hawk?.skill &&
-  a.fighter.hawk?.until === b.fighter.hawk?.until &&
-  a.fighter.hawk?.on === b.fighter.hawk?.on &&
   a.fighter.shadows?.skill === b.fighter.shadows?.skill &&
   a.fighter.shadows?.until === b.fighter.shadows?.until &&
   a.fighter.ultimate?.skill === b.fighter.ultimate?.skill &&
@@ -124,8 +120,6 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
   const primed = fighter.primedUntil !== undefined && now < fighter.primedUntil && !fighter.dead ? fighter.primedUntil - now : null;
   const sure = fighter.sureUntil !== undefined && now < fighter.sureUntil && !fighter.dead ? fighter.sureUntil - now : null;
   const rallied = fighter.rallyUntil !== undefined && now < fighter.rallyUntil && !fighter.dead ? fighter.rallyUntil - now : null;
-  // Their hawk, circling over them while it has nothing to peck (over the monster when it has: PlainsView).
-  const hawk = fighter.hawk && fighter.hawk.on === null && now < fighter.hawk.until && !fighter.dead ? fighter.hawk : null;
   // Their shadows (Shadow Clone or an upgrade), beside them, moving as they do.
   const shadows = fighter.shadows && now < fighter.shadows.until && !fighter.dead ? fighter.shadows : null;
   const ultimate = fighter.ultimate && now < fighter.ultimate.until && !fighter.dead ? fighter.ultimate.skill : null;
@@ -156,20 +150,13 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
       {walled ? fighter.steady ? <FortressGlow cam={cam} at={HERE} now={now} /> : <IronWallGlow cam={cam} at={HERE} now={now} /> : null}
       {walled && fighter.thorny ? <ThornSpikes cam={cam} at={HERE} now={now} /> : null}
       {rallied !== null ? <RallyBanner cam={cam} at={HERE} left={rallied} /> : null}
-      {hawk !== null ? <CompanionHawk cam={cam} at={HERE} height={1.95} skill={hawk.skill} left={hawk.until - now} now={now} /> : null}
       {shielded !== null ? <ShieldBubble cam={cam} at={HERE} now={now} left={shielded} /> : null}
       {warded !== null ? <WardWings cam={cam} at={HERE} now={now} left={warded} /> : null}
       {ultimate === "rage" ? <RageAura cam={cam} now={now} behind /> : null}
       {ultimate === "shadowveil" ? <VeilSmoke cam={cam} now={now} age={now - (fighter.ultimate?.at ?? now)} /> : null}
       {rush !== null ? <RushAura cam={cam} share={rush} now={now} side={side} /> : null}
       {stomp ? <StompDust cam={cam} at={HERE} age={stomp.age - stomp.hitMs} front={false} /> : null}
-      {shadows !== null
-        ? shadowSpots(cam, shadows.skill).map((spot) => (
-            <ShadowFigure key={spot.key} spot={spot} foot={figure.foot} at={shadows.at} until={shadows.until} now={now}>
-              <Avatar figure={figure} pose={pose} look={shadowLook(look)} t={0} seed={1} stride={stride} doing={doing} capColour={colours.shadowSmudge} />
-            </ShadowFigure>
-          ))
-        : null}
+      {shadows !== null && doing !== null ? <Shadows cam={cam} shadows={shadows} now={now} figure={figure} pose={pose} look={look} stride={stride} doing={doing} /> : null}
       <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }, { translateY: drop + lift }] }]}>
         <View pointerEvents="none" style={[styles.origin, { transform: body }]}>
           <View pointerEvents="none" style={[styles.origin, awake ? { transformOrigin: `${figure.foot.x}px ${figure.foot.y}px`, transform: [{ scale: AWAKE_SCALE }] } : null]} testID={awake ? "plains-awakened" : undefined}>
@@ -181,11 +168,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
           </View>
         </View>
         {!bare && name ? (
-          <View style={[styles.fighterTag, { left: figure.foot.x - 60, top: figure.foot.y - 1.9 * cam.k }]} testID={mate ? "plains-mate-tag" : "plains-fighter-tag"}>
-            <Text style={[styles.fighterName, pale && styles.paleName, mate && styles.mateName]} numberOfLines={1}>
-              {name ?? fighter.name}
-            </Text>
-          </View>
+          <NameTag x={figure.foot.x} y={figure.foot.y - 1.9 * cam.k} name={name} mate={mate} pale={pale} />
         ) : null}
         {hpLeft !== null ? (
           <HpBar k={cam.k} x={figure.foot.x} top={figure.foot.y - 1.9 * cam.k + LABEL_TO_HP_BAR} share={hpLeft} testID="plains-fighter-hp" />
@@ -231,7 +214,10 @@ const STILL_HOLD: Extract<Doing, { kind: "hold" }> = { kind: "hold", hand: 1, at
 
 type AvatarInputs = Parameters<typeof avatarLayers>[0];
 
-const HoldAvatar = ({ figure, pose, look, stride, doing, capColour }: Pick<AvatarInputs, "figure" | "pose" | "look" | "stride" | "capColour"> & { doing: Extract<Doing, { kind: "hold" }> }) => {
+type HeldFigure = Pick<AvatarInputs, "figure" | "pose" | "look" | "stride" | "capColour"> & { doing: Extract<Doing, { kind: "hold" }> };
+
+/** Someone holding something, drawn in pieces: what `HoldAvatar` shows, once for a fighter or once for all their shadows. */
+const useHeldFigure = ({ figure, pose, look, stride, doing, capColour }: HeldFigure) => {
   const still = { figure, pose, look, t: 0, seed: 1, stride, capColour };
   const shift = leanShift(figure, look, doing.lean);
   // One build for the upright body's three layers, one for the arms: walking redraws both, swinging on the spot only the arms.
@@ -254,6 +240,30 @@ const HoldAvatar = ({ figure, pose, look, stride, doing, capColour }: Pick<Avata
     </>
   );
 };
+
+const HoldAvatar = (props: HeldFigure) => useHeldFigure(props);
+
+/** Their shadows (Shadow Clone or an upgrade), beside them, moving as they do: one figure built for all of them. */
+const Shadows = ({ cam, shadows, now, look, ...held }: Omit<HeldFigure, "capColour"> & { cam: PlainsCamera; shadows: NonNullable<SeenFighter["shadows"]>; now: number }) => {
+  const dark = useMemo(() => shadowLook(look), [look]);
+  const drawn = useHeldFigure({ ...held, look: dark, capColour: colours.shadowSmudge });
+  return shadowSpots(cam, shadows.skill).map((spot) => (
+    <ShadowFigure key={spot.key} spot={spot} foot={held.figure.foot} at={shadows.at} until={shadows.until} now={now}>
+      {SPLIT_HOLD ? drawn : <Avatar {...held} look={dark} t={0} seed={1} capColour={colours.shadowSmudge} />}
+    </ShadowFigure>
+  ));
+};
+
+/** Another fighter's name over their head. It stays put over them while they move, so walking doesn't draw it again. */
+const NameTag = memo(function NameTag({ x, y, name, mate, pale }: { x: number; y: number; name: string; mate: boolean; pale: boolean }) {
+  return (
+    <View style={[styles.fighterTag, { left: x - 60, top: y }]} testID={mate ? "plains-mate-tag" : "plains-fighter-tag"}>
+      <Text style={[styles.fighterName, pale && styles.paleName, mate && styles.mateName]} numberOfLines={1}>
+        {name}
+      </Text>
+    </View>
+  );
+});
 const RAISED: SwordPose = { hand: [0.62, 1.08], angle: -70, lean: -0.14, lunge: -0.06 };
 const CHOPPED: SwordPose = { hand: [0.56, 0.3], angle: 150, lean: 0.2, lunge: 0.2 };
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { randomLook } from "../../../shared/world";
-import { artClock, BLINK_MS } from "./artClock";
+import { artClock, BLINK_MS, SHADOW_FADE_MS } from "./artClock";
 
 const fighter = (over: Partial<SeenFighter> = {}): SeenFighter => ({
   id: "me",
@@ -50,18 +50,22 @@ describe("the clock a fighter is drawn at", () => {
     }
   });
 
-  test("with a hawk circling over them, every frame is drawn until it leaves or finds a monster (CodeRabbit on #1026)", () => {
-    const circling = fighter({ hawk: { skill: "raptor", until: 3000, on: null } });
-    expect(artClock(circling, 2500)).toBe(2500);
-    expect(artClock(circling, 3000)).toBe(artClock(fighter(), 3000));
-    // Over a monster it is drawn there, on the monster's clock.
-    expect(artClock(fighter({ hawk: { skill: "raptor", until: 3000, on: 7 } }), 2500)).toBe(artClock(fighter(), 2500));
+  test("a hawk circling over them doesn't draw them again: it flies on its own (PlainsView's CirclingHawk)", () => {
+    expect(artClock(fighter({ hawk: { skill: "raptor", until: 3000, on: null } }), 2500)).toBe(artClock(fighter(), 2500));
   });
 
-  test("with shadows out beside them, every frame is drawn until they go", () => {
-    const shadowed = fighter({ shadows: { skill: "shadowarmy", at: 1000, until: 3000 } });
-    expect(artClock(shadowed, 2500)).toBe(2500);
+  test("with shadows out beside them, every frame is drawn as the shadows come and go, and one a blink while they stay", () => {
+    const shadowed = fighter({ shadows: { skill: "shadowarmy", at: 1030, until: 3000 } });
+    expect(artClock(shadowed, 1100)).toBe(1100);
+    expect(artClock(shadowed, 2700)).toBe(2700);
+    expect(artClock(shadowed, 2999)).toBe(2999);
     expect(artClock(shadowed, 3000)).toBe(artClock(fighter(), 3000));
+    // Just after they have come, not a step back to when they were still coming.
+    expect(artClock(shadowed, 1335)).toBe(1030 + SHADOW_FADE_MS);
+    const drawnAt = new Set(Array.from({ length: 1300 }, (_, n) => artClock(shadowed, 1330 + n)));
+    expect(drawnAt.size).toBeLessThanOrEqual(1300 / BLINK_MS + 2);
+    // Walking, they are drawn every frame, shadows and all.
+    expect(artClock(fighter({ walking: true, shadows: shadowed.shadows }), 2016)).toBe(2016);
   });
 
   test("walking, every frame is drawn", () => {
