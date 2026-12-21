@@ -1,6 +1,7 @@
 import { castLasts, HEAVY_HIT_MS, HEAVY_MS, hitAtMs, swingMs, ultimateHaste } from "../../../shared/plains";
 import { GALE, RAGE, type UltimateId } from "../../../shared/plainsUltimates";
 import { chargeGrowth, isBackstab, isDaggerFan, isHeldSwing, isJobSkillId, isLungeStab, isOrbSkill, isPierceSkill, isRollSkill, isRushSkill, isTripleArrow, jobSkillRow, type CastSkill, type Job } from "../../../shared/plainsJobs";
+import { shotOf } from "./fieldEffects";
 
 export type Pose = { hand: [number, number]; angle: number; lean: number; lunge: number };
 export type BowDraw = { raise: number; draw: number; nocked: boolean; sky: boolean };
@@ -81,6 +82,8 @@ export const stabKeys = (ms: number, peaks: readonly number[]): Key[] => {
   return settle(keys, ms, last, Math.min(STAB_HOLD_MS, (ms - last) / 3), 0.8);
 };
 
+const liftKeys = (ms: number, top: number, lowerMs: number): Key[] => settle([[0, AT_REST], [top, STAFF_PEAK]], ms, top, ms - lowerMs - top, 1);
+
 const rushKeys = (ms: number, moveMs: number): Key[] => [
   [0, AT_REST],
   [Math.min(60, moveMs * 0.2), RUSH],
@@ -158,7 +161,9 @@ type Moving = { job?: Job; swingAt: number | null; cast?: { skill: CastSkill; at
 
 const BEAM_STAFF_MS = 600;
 /** When Arcane Orb's staff is at its highest, as the orb leaves it (Daniel, 20 Dec 2026: "have mage lift up staff as it is cast"). */
-export const ORB_RAISE_MS = 150;
+export const ORB_RAISE_MS = 60;
+const ORB_LOWER_MS = 90;
+const STAFF_RAISE_MS = 140;
 const BEAM_THRUST_MS = 250;
 
 const castMotion = (skill: CastSkill, at: number, now: number, lunged: number | undefined): Motion => {
@@ -174,9 +179,10 @@ const castMotion = (skill: CastSkill, at: number, now: number, lunged: number | 
   if (isHeldSwing(skill)) return { kind: "swing", at, ms: row.lastsMs, hitShare: hits[0] / row.lastsMs, big: true, stomp: true };
   if (skill === "doubleshot" || isTripleArrow(skill) || isPierceSkill(skill)) return { kind: "bow", bow: bowDraw(age, row.lastsMs, hits) };
   if (isRollSkill(skill)) return { kind: "bow", bow: bowDraw(age, row.lastsMs, hits), roll: rollOf(age, row.lastsMs, hits[0]) };
-  if (skill === "twinclaw" || skill === "tripleclaw" || skill === "fireball") return { kind: "pose", pose: keyed(age, keysOf("staff", row.lastsMs, hits, () => staffKeys(row.lastsMs, hits))) };
+  const shot = shotOf(skill, row.job);
+  if (shot === "claw" || shot === "fireball") return { kind: "pose", pose: keyed(age, keysOf("staff", row.lastsMs, hits, () => staffKeys(row.lastsMs, hits))) };
   // Arcane Orb (and Orb Explosion, Chain Reaction): the Mage's staff swing, raised and let go as the orb sets off.
-  if (isOrbSkill(skill)) return { kind: "pose", pose: keyed(age, keysOf("staff", row.lastsMs, [ORB_RAISE_MS], () => staffKeys(row.lastsMs, [ORB_RAISE_MS]))) };
+  if (isOrbSkill(skill)) return { kind: "pose", pose: keyed(age, keysOf("orb", row.lastsMs, [ORB_RAISE_MS], () => liftKeys(row.lastsMs, ORB_RAISE_MS, ORB_LOWER_MS))) };
   const moveMs = lunged ?? row.moveMs ?? 0;
   if (isLungeStab(skill)) {
     const lunged = Math.round(moveMs);
@@ -208,6 +214,7 @@ export const motionOf = (fighter: Moving, now: number): Motion => {
     const raised = ease(clamp01((now - fighter.charging) / BOW_RAISE_MS));
     return { kind: "bow", bow: { raise: raised, draw: raised, nocked: true, sky: false } };
   }
+  if (fighter.charging !== null && fighter.charging !== undefined && (fighter.charged === "meteororb" || fighter.charged === "meteorshower")) return { kind: "pose", pose: mixPose(AT_REST, STAFF_PEAK, ease(clamp01((now - fighter.charging) / STAFF_RAISE_MS))) };
   if (fighter.charging !== null && fighter.charging !== undefined && (fighter.charged === "arrowrain" || fighter.charged === "arrowstorm" || fighter.charged === "stormwall" || fighter.charged === "fallingstar" || fighter.charged === "starfall")) {
     const share = chargeGrowth(fighter.charged, now - fighter.charging);
     return { kind: "bow", bow: { raise: ease(clamp01((now - fighter.charging) / BOW_RAISE_MS)), draw: share, nocked: true, sky: true } };
