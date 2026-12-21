@@ -360,7 +360,7 @@ export const theme = (c) => {
   const b = mix.buses;
   const music = ["leadA", "leadB", "answer", "counter", "arp", "pad", "strings"].filter((k) => b[k]);
   const echo = c.echo ? S.delay(S.sum(mix.n, ...c.echo.from.filter((k) => b[k]).map((k) => [b[k]])), { time: (60 / bpm) * (c.echo.beats ?? 0.75), fb: c.echo.fb ?? 0.4, wet: c.echo.wet ?? 0.35, lp: 3000 }) : null;
-  const send = S.sum(mix.n, ...music.map((k) => [b[k]]), ...(b.drone ? [[b.drone, 0.5]] : []), ...(b.brush ? [[b.brush, 0.4]] : []), ...(echo ? [[echo]] : []), ...(b.drip ? [[b.drip]] : []));
+  const send = S.sum(mix.n, ...music.map((k) => [b[k]]), ...(b.drone ? [[b.drone, 0.5]] : []), ...(b.brush ? [[b.brush, 0.4]] : []), ...(echo ? [[echo]] : []));
   const rv = S.reverb(send, { room: 0.88, damp: 0.45, wet: 0.42, ...reverb });
   const dry = S.sum(mix.n, ...Object.keys(b).map((k) => [b[k], c.levels?.[k] ?? 1]));
   return S.normalize(tape(master(mix, [[dry], ...(echo ? [[echo]] : []), [rv]]), r, tapeOpts), 0.89);
