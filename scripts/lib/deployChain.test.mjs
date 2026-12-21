@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { earlierDone, onceSummary, replayChains, startsChain, HELD_STEP, heldForTests, testsVerdict, WAIT_STEP } from "./deployChain.mjs";
+import { earlierDone, onceSummary, replayChains, startsChain, HELD_STEP, heldForTests, testsVerdict, upstreamVerdict, WAIT_STEP } from "./deployChain.mjs";
 
 const workflow = (name) => readFileSync(new URL(`../../.github/workflows/${name}`, import.meta.url), "utf8");
 const sha = (c) => c.repeat(40);
@@ -170,6 +170,13 @@ describe("heldForTests", () => {
     for (const deploy of ["success", "failure", "skipped"]) expect(heldForTests(devRun({ [WAIT_STEP]: "success", [HELD_STEP]: "skipped", "Deploy to dev Convex": deploy }))).toBe(false);
     expect(heldForTests(devRun({ [WAIT_STEP]: "skipped", [HELD_STEP]: "skipped" }))).toBe(false);
     expect(heldForTests([])).toBe(false);
+  });
+
+  test("a dev run being rerun is waited for, whatever its steps say so far", () => {
+    const [held, deployed] = [devRun({ [HELD_STEP]: "failure" }), devRun({ [WAIT_STEP]: "success", [HELD_STEP]: "skipped" })];
+    for (const status of ["queued", "in_progress"]) for (const jobs of [held, deployed, devRun({ [WAIT_STEP]: null }), []]) expect(upstreamVerdict({ status }, jobs)).toBe("waiting");
+    expect(upstreamVerdict({ status: "completed" }, held)).toBe("held");
+    expect(upstreamVerdict({ status: "completed" }, deployed)).toBeNull();
   });
 });
 

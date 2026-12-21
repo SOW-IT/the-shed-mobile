@@ -69,6 +69,22 @@ describe("seedChange", () => {
     expect(seedChange(seed, head)).toBe("a row of plainsProfiles changed");
   });
 
+  test("rows that change only under both older schemas at once", () => {
+    const head = seedWith({ bulkRows: (input) => ({ ...seed.bulkRows(input), ...(!input.classRanks && !input.versionedBoards ? { plainsProfiles: [] } : {}) }) });
+    expect(seedChange(seed, head)).toBe("a row of plainsProfiles changed");
+  });
+
+  test("a staff year written into the seed, which only the year it is loaded in tells apart", () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 21), toFake: ["Date"] });
+    try {
+      expect(seed.staffYearAt(Date.now())).toBe(2027);
+      expect(seedChange(seed, seedWith({ bulkRows: (input) => seed.bulkRows({ ...input, year: 2026 }) }))).toBe("a row of staffProfiles changed");
+      expect(seedChange(seed, seed)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test("what a function gives, by lists it keeps to itself; and a function it can't try", () => {
     expect(seedChange(seed, seedWith({ chatHistoryRows: (now, room) => seed.chatHistoryRows(now + 1, room) }))).toBe("chatHistoryRows() changed");
     expect(seedChange(seed, seedWith({ brandNew: () => 1 }))).toMatch(/^brandNew\(\) is new/);

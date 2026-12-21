@@ -231,7 +231,7 @@ jobs:
               exit 0
               ;;
             *)
-              echo "::error title=Update held back::${DEPLOYED_SHA:0:7} didn't pass ci on main (${TESTS:-no answer}), so prod Convex, the Plains room and phones stay on the last release. The tests job says what to do."
+              echo "::error title=Update held back::${DEPLOYED_SHA:0:7} didn't pass ci on main (${TESTS:-no answer}), so this run released nothing to prod Convex, the Plains room or phones. The tests job says what to do."
               exit 1
               ;;
           esac

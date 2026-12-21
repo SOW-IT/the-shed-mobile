@@ -98,3 +98,8 @@ export const heldForTests = (jobs) => {
   const step = (name) => steps.find((s) => s.name === name)?.conclusion;
   return step(HELD_STEP) === "failure" || ["failure", "cancelled", "timed_out"].includes(step(WAIT_STEP));
 };
+
+// What the dev run a deploy follows says of it: "held" as above, "waiting"
+// while that run is being rerun (its new attempt's steps have no result yet,
+// and dev isn't deployed), or null when it doesn't stand in the way.
+export const upstreamVerdict = (run, jobs) => (run.status !== "completed" ? "waiting" : heldForTests(jobs) ? "held" : null);

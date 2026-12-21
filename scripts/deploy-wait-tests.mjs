@@ -5,7 +5,8 @@
 // early; deploy-web-dev.yml and eas-update.yml (before prod Convex, the Plains
 // room and the publish) run it again, as they follow a dev deploy that failed
 // too. By then ci has answered, so they don't wait. They name that dev run in
-// UPSTREAM_RUN: one that was held for its tests holds them as well.
+// UPSTREAM_RUN: one that was held for its tests holds them as well, and one
+// being rerun is waited for.
 // Two pull requests can each pass alone and break main together (#1028 and
 // #1029): 2.17.208 reached phones with main's typecheck failing.
 //
@@ -22,13 +23,13 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { heldForTests, testsVerdict } from "./lib/deployChain.mjs";
+import { testsVerdict, upstreamVerdict } from "./lib/deployChain.mjs";
 
 // main's CI runs queue one behind another: the slowest of 37 releases on
 // 17-21 Dec 2026 had its answer 32 minutes after the merge.
 const WAIT_MINUTES = 60;
 // ci takes about 10 minutes, so the first looks are the likeliest to be early.
-// Up to 4 calls a look, out of the budget the whole repository's jobs share.
+// Up to 5 calls a look, out of the budget the whole repository's jobs share.
 const LOOK_EVERY_MS = 30_000;
 const SLOW_LOOK_EVERY_MS = 60_000;
 const SLOW_AFTER_MINUTES = 15;
@@ -55,7 +56,12 @@ const jobsOf = (id) => list(`repos/${repo}/actions/runs/${id}/jobs?per_page=100`
 const look = () => {
   const mainSha = JSON.parse(gh(`repos/${repo}/commits/main`)).sha;
   if (mainSha !== sha) return testsVerdict({ sha, mainSha, runs: [] });
-  if (upstream && heldForTests(jobsOf(upstream))) return "held";
+  if (upstream) {
+    // The jobs first: a rerun that starts between the two calls then still shows in the run's status.
+    const jobs = jobsOf(upstream);
+    const follows = upstreamVerdict(JSON.parse(gh(`repos/${repo}/actions/runs/${upstream}`)), jobs);
+    if (follows) return follows;
+  }
   const runs = list(`repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${sha}&branch=main&event=push&per_page=100`, "workflow_runs");
   return testsVerdict({
     sha,

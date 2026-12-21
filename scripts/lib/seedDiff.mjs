@@ -4,13 +4,14 @@
 // 17-21 Dec 2026 only added to it, and in the 45 CI runs of all 14 no check outside their own areas failed.
 //
 // It is judged by what the two seeds load, not by the diff's lines: a line added in the middle of a list moves everyone
-// after it. Node built-ins only: the plan jobs run before `npm ci`.
+// after it. No packages: the plan jobs run before `npm ci`.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import { seedInstant } from "./stableFrames.mjs";
 
 export const SEED_FILE = "scripts/lib/sweepSeedData.mjs";
 /** The seed and what it imports. */
@@ -61,6 +62,16 @@ const GIVES = {
   chatHistoryRows: (seed) => seed.chatHistoryRows(NOW, { roomId: "room", memberId: "member" }),
 };
 
+/**
+ * What bulkRows is asked for: the clock and staff year sweep-seed.mjs would load now, and a fixed pair (in January, so
+ * the staff year is another one than December's), each with every mix of the schema changes a base can be older than.
+ */
+const loadInputs = (base) =>
+  [
+    { now: seedInstant(Date.now()), year: base.staffYearAt(Date.now()) },
+    { now: NOW, year: 2026 },
+  ].flatMap((when) => [true, false].flatMap((classRanks) => [true, false].map((versionedBoards) => ({ ...when, classRanks, versionedBoards }))));
+
 /** The rows of `head` that `base` doesn't have, or null when a base row is gone, changed or out of order. */
 export const addedRows = (base, head) => {
   const added = [];
@@ -84,7 +95,7 @@ export const seedChange = (base, head, signedIn = []) => {
     if (!GIVES[name]) return `${name}() is new to seedDiff.mjs (GIVES)`;
     if (typeof base[name] !== "function" || typeof head[name] !== "function" || String(base[name]) !== String(head[name]) || !isDeepStrictEqual(GIVES[name](base, base), GIVES[name](head, base))) return `${name}() changed`;
   }
-  const loads = [{}, { classRanks: false }, { versionedBoards: false }].map((options) => [base, head].map((seed) => seed.bulkRows({ now: NOW, year: 2026, ...options })));
+  const loads = loadInputs(base).map((input) => [base, head].map((seed) => seed.bulkRows(input)));
   const known = peopleIn(base, loads.map(([before]) => before));
   for (const email of signedIn) known.add(email);
   for (const [before, after] of loads) {
