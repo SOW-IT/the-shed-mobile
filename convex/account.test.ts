@@ -590,6 +590,25 @@ describe("account.wipe", () => {
     });
   });
 
+  test("a Guest's deck with more reports than one pass deletes goes over several, and the account with it", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    const deckId = await t.run(async (ctx) => {
+      const deckId = await ctx.db.insert("guessDecks", { ownerEmail: GUEST, ownerName: "Gina Guest", name: "Old", wordCount: 1, status: "hidden", reportCount: 120, editedAt: 0 });
+      await ctx.db.insert("guessDeckWords", { deckId, words: ["Tent"], text: "Tent", status: "hidden" });
+      // From before reports were capped.
+      for (let i = 0; i < 120; i++) await ctx.db.insert("guessDeckReports", { deckId, reporterEmail: `r${i}@example.com`, reason: "Rude", createdAt: 0 });
+      return deckId;
+    });
+    const userId = await t.run((ctx) => ctx.db.insert("users", { email: GUEST, name: "Gina Guest" }));
+    await t.mutation(internal.account.wipe, { userId });
+    const first = await t.run(async (ctx) => ({ deck: await ctx.db.get("guessDecks", deckId), reports: (await ctx.db.query("guessDeckReports").collect()).length, user: await ctx.db.get("users", userId) }));
+    expect(first).toMatchObject({ deck: { name: "Old" }, reports: 70, user: { email: GUEST } });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await decksLeft(t)).toMatchObject({ decks: [], words: 0, reporters: [] });
+    expect(await t.run((ctx) => ctx.db.get("users", userId))).toBeNull();
+  });
+
   test("a Guest with more Guess! decks than one pass takes loses them all, and a wipe run again changes nothing", async () => {
     vi.useFakeTimers();
     const t = newConvex();
