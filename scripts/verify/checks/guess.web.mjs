@@ -218,7 +218,7 @@ await run("library", { viewport: { width: 430, height: 900 } }, async (page) => 
   const sheet = page.getByRole("dialog").filter({ has: page.getByTestId("guess-deck-word-input") });
   await expect(page, "a word already in the deck is refused, and the sheet says so", shows(sheet.getByText('"karaoke" is already in the deck.')));
   await page.screenshot({ path: `${OUT}/guess-word-refused.png` });
-  await sheet.getByRole("button", { name: "Close", exact: true }).click();
+  await sheet.getByRole("button", { name: "Close", exact: true }).last().click();
   await id(page, "guess-deck-word-input").waitFor({ state: "detached" });
   await page.screenshot({ path: `${OUT}/guess-library-my-deck.png`, fullPage: true });
 
