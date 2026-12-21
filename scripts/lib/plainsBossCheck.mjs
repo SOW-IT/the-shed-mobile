@@ -40,11 +40,11 @@ const MAX_TELEPORT_TRIES = 4;
 const MAX_PANS = 12;
 const PAN_STEP_PX = 200;
 const SPOT_MARGIN_PX = 28;
-// Where the Warrior stands for moves made only from further off (the Golem King's boulders, 3 to 7 units): up close a
-// boss with a stomp always stomps once it can (shared/plains.ts, the stomp before pickMove), so those never come.
+// Where the Warrior stands for moves made only from further off (the Golem King's barrage, 3 to 7 units): up close a
+// boss with a stomp stomps once it can (shared/plains.ts, the stomp before pickMove), so those never come.
 const FAR_BAND = { min: 4, max: 6.5 };
 // A step away holds its keys until the boss is the band's middle off, judged on the page's own frames, for at most
-// HOLD_STEP_MS before it picks its way again. A boss chases at about a unit a second (0.42 to 0.5 of walking pace), and
+// HOLD_STEP_MS before it picks its way again. A boss chases at about a unit a second (0.42 to 0.6 of walking pace), and
 // a 150 ms step with the page reads round it gained no more than that: it came inside its stomp range (3 to 3.2) by the
 // time each move fell due, so every move was a stomp. With the page's CPU slowed 4 times, as on a CI runner, the Great
 // Yeti's 31 moves in 3 runs (17 Dec) all began 0.8 to 3.4 units off, 30 of them stomps.
