@@ -82,7 +82,7 @@ appId: au.org.sow.theshed
 # With FOURTH set, presses the fourth skill's ring (F, by point) and shoots what it calls, twice, a moment apart.
 - runFlow:
     when:
-      true: ${(FOURTH || "") != ""}
+      true: "${typeof FOURTH !== 'undefined'}"
     commands:
       - tapOn:
           point: "56%, 90%"

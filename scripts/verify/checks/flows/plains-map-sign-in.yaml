@@ -25,7 +25,7 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible: "Sign in"
     timeout: 30000
-- openLink: "theshedmobile://e2e-auth?email=sweep.person${PERSON || "254"}%40sow.org.au&secret=verify-only-secret"
+- openLink: "theshedmobile://e2e-auth?email=sweep.person${typeof PERSON === 'undefined' ? '254' : PERSON}%40sow.org.au&secret=verify-only-secret"
 - waitForAnimationToEnd:
     timeout: 8000
 # A sign-in link signs in in the background: wait on a screen that asks for it.
