@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.213] - 2026-12-21
+
+### Changed
+- The Caverns have cyan and violet mineral seams and ripples underfoot. Lanterns cast amber pools across The Lantern Camp, and cool and warm platform lights catch the tiles in The Metro.
+
 ## [2.17.212] - 2026-12-21
 
 ### Added
