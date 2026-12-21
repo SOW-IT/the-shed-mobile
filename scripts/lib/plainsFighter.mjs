@@ -35,9 +35,10 @@ export const monsterInView = async (page, map, { waitMs = 60_000 } = {}) => {
     const keys = near ? keysToward(me, wayRound(PLAINS[map].layout, me, near)) : [];
     if ((await drawn.count()) > 0) return true;
     for (const key of keys) await page.keyboard.down(key);
-    // One coming into view ends the step early.
-    await drawn.waitFor({ state: "attached", timeout: STEP_MS }).catch(() => {});
+    // One coming into view ends the step early, and counts even when time is up by then.
+    const came = await drawn.waitFor({ state: "attached", timeout: STEP_MS }).then(() => true, () => false);
     for (const key of keys) await page.keyboard.up(key);
+    if (came) return true;
   }
   return false;
 };

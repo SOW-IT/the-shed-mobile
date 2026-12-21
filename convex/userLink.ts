@@ -1,7 +1,7 @@
 import { internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 import { MutationCtx } from "./_generated/server";
-import { dropReport } from "./guessDecks";
+import { dropOwnReport, dropReport } from "./guessDecks";
 import { isOrgEmail } from "./model";
 import { refreshSearchText, staffSearchText } from "./orgSearch";
 
@@ -247,7 +247,10 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
         .query("guessDecks")
         .withIndex("by_ownerEmail_and_status", (q) => q.eq("ownerEmail", oldEmail))
         .take(500),
-    (row) => ctx.db.patch("guessDecks", row._id, { ownerEmail: newEmail })
+    async (row) => {
+      await ctx.db.patch("guessDecks", row._id, { ownerEmail: newEmail });
+      await dropOwnReport(ctx, row, newEmail);
+    }
   );
   await inBatches(
     () =>
@@ -256,12 +259,13 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
         .withIndex("by_reporterEmail", (q) => q.eq("reporterEmail", oldEmail))
         .take(500),
     async (row) => {
-      // One report a person: `report` and `deck` look for theirs with unique().
+      // One report a person, and none on their own deck, as `report` has it.
       const taken = await ctx.db
         .query("guessDeckReports")
         .withIndex("by_deckId_and_reporterEmail", (q) => q.eq("deckId", row.deckId).eq("reporterEmail", newEmail))
         .first();
-      if (taken) await dropReport(ctx, row);
+      const deck = await ctx.db.get("guessDecks", row.deckId);
+      if (taken || deck?.ownerEmail === newEmail) await dropReport(ctx, row);
       else await ctx.db.patch("guessDeckReports", row._id, { reporterEmail: newEmail });
     }
   );

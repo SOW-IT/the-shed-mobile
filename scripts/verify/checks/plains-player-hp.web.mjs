@@ -21,6 +21,8 @@ const MAP_SPAN = 24;
 const CLEAR_OF_GATE = 4;
 /** The seed gives each hurt player this many red potions (HURT_PEOPLE in sweepSeedData.mjs). */
 const DRINKS = 2;
+/** The phone takes no drink within DRINK_GAP_MS (500, shared/plainsPotions.ts) of the last: past it. */
+const DRINK_READY_MS = 600;
 
 mkdirSync(OUT, { recursive: true });
 const RUNS = `${OUT}/.plains-player-hp-runs`;
@@ -108,6 +110,13 @@ const watchLost = () => {
   requestAnimationFrame(look);
 };
 
+/** Whether a drink pressed now is taken, and your own bar's faded part from the last hit is gone (its hold and fade take 700 ms). */
+const readyToDrink = ({ drankAt, readyMs }) => {
+  const lost = document.querySelector('[data-testid="plains-hp-lost"]');
+  const track = lost?.parentElement?.getBoundingClientRect().width ?? 0;
+  return Date.now() >= drankAt + readyMs && Boolean(lost) && track > 0 && lost.getBoundingClientRect().width / track < 0.01;
+};
+
 const shareShows = (page, name, share, timeout) =>
   page.waitForFunction(
     ({ name, share, near }) => {
@@ -188,10 +197,13 @@ try {
   // A drink a snail bumped into says nothing of the drink (24 + 30 - 8, CI 18 to 21 Dec 2026): the seed has a second.
   let after = null;
   let lost = null;
+  let drankAt = 0;
   for (let drink = 0; drink < DRINKS && (lost === null || lost.hit); drink++) {
+    await hurtPage.waitForFunction(readyToDrink, { drankAt, readyMs: DRINK_READY_MS });
     const from = (await ownHp(hurtPage))?.hp ?? before.hp;
     await hurtPage.evaluate(watchLost);
     await hurtPage.getByTestId("plains-potions").getByRole("button").first().click();
+    drankAt = await hurtPage.evaluate(() => Date.now());
     await hurtPage.waitForFunction((hp) => {
       const label = [...(document.querySelector('[data-testid="plains-bars"]')?.querySelectorAll("*") ?? [])].find((el) => /^\d+ \/ \d+$/.test(el.textContent ?? ""));
       return label !== undefined && Number(label.textContent.split(" / ")[0]) > hp;
