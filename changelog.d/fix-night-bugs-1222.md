@@ -1,6 +1,6 @@
 ### Fixed
 
-- Deleting your account also deletes your Plains fighter and your Guess! decks (a Leader's public decks go private), and takes your email off the reports you sent.
-- Changing your email keeps your public Guess! decks yours.
-- Guess!: when a changed word can't be saved, the reason shows on the sheet you're typing in, not behind it.
-- The Plains: Barbed Volley's new barb stays in a monster that already had one, for the next hit to tear out.
+- **Deleting your account now covers The Plains and Guess!** Your fighter goes, a Guest's shared Guess! decks go, a Leader's public decks are no longer shared, and the reports you sent no longer hold your email.
+- **Changing your email keeps your shared Guess! decks yours.** You can still edit them and take them down.
+- **Guess! tells you why a changed word didn't save, where you're typing.** The reason used to show on the page behind the sheet.
+- **Barbed Volley leaves its new barb in.** Thrown at a monster that already had a barb, it tore out both the old one and its own.
