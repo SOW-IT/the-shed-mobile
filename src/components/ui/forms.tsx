@@ -149,7 +149,8 @@ export const ToggleSwitch = (props: SwitchProps) => {
       onPress={() => onValueChange?.(!value)}
       style={styles.switchTarget}
     >
-      <Switch {...props} style={styles.switchOnWeb} />
+      {/* On, react-native-web draws the thumb in its own teal unless it's told here: it ignores thumbColor then. */}
+      <Switch {...props} {...{ activeThumbColor: props.thumbColor }} style={styles.switchOnWeb} />
     </Pressable>
   );
 };
@@ -619,6 +620,19 @@ export type Segment = {
   messageBadge?: number;
 };
 
+const SEGMENT_FONT = styles.segmentText.fontSize;
+const SEGMENT_FONT_LEAST = 10;
+/** About how wide a letter of a bold segment label is, as a share of its font size. */
+const SEGMENT_LETTER = 0.6;
+
+/** One font size for all the labels, shrunk until the longest fits its segment ("Departments" on a phone was cut). */
+const segmentFont = (labels: string[], segmentWidth: number) => {
+  const room = segmentWidth - 2 * styles.segment.paddingHorizontal;
+  if (room <= 0) return SEGMENT_FONT;
+  const longest = Math.max(...labels.map((label) => label.length));
+  return Math.max(SEGMENT_FONT_LEAST, Math.min(SEGMENT_FONT, room / (longest * SEGMENT_LETTER)));
+};
+
 export const Segmented = ({
   segments,
   active,
@@ -640,6 +654,7 @@ export const Segmented = ({
   );
   const segmentWidth =
     segments.length > 0 ? (trackWidth - 2 * styles.segmented.padding) / segments.length : 0;
+  const fontSize = segmentFont(segments.map((segment) => segment.label), segmentWidth);
   useEffect(() => {
     if (trackWidth === 0) return;
     Animated.timing(slide, {
@@ -685,6 +700,7 @@ export const Segmented = ({
               numberOfLines={1}
               style={[
                 styles.segmentText,
+                { fontSize },
                 { color: selected ? t.text : t.muted },
                 selected && { fontWeight: "700" },
               ]}
