@@ -220,6 +220,37 @@ describe("Assassinate and a barb (CodeRabbit on #1020)", () => {
   });
 });
 
+describe("a volley onto a monster that already has a barb", () => {
+  const volley = (field: Field, id: string) => {
+    field.fighters[id].readyAt.barbedvolley = 0;
+    askCast(field, id, "fanofknives", "cast", null);
+    return ofKind([...run(field, STEP_MS), ...run(field, 400)], "hit").map((hit) => [hit.by, hit.torn ?? false]);
+  };
+
+  test("tears the barb that was there, for whoever threw it, and leaves its own in", () => {
+    const field = rogue(taking("barbedvolley"));
+    rogue(taking("barbedvolley"), "two", { x: 0, z: 0.2 }, field);
+    const [slime] = monsters(field, [{ x: 0, z: 1.2 }]);
+    expect(volley(field, "me")).toEqual([["me", false]]);
+    expect(volley(field, "two")).toEqual([["two", false], ["me", true]]);
+    expect(slime.barb?.by).toBe("two");
+    // The next hit tears the second Rogue's.
+    expect(volley(field, "me")).toEqual([["me", false], ["two", true]]);
+    expect(slime.barb?.by).toBe("me");
+  });
+
+  test("a barb past its time is replaced, untorn, and the new one stays for the next hit", () => {
+    const field = rogue(taking("barbedvolley"));
+    const [slime] = monsters(field, [{ x: 0, z: 1.2 }]);
+    volley(field, "me");
+    run(field, barbOf(1).ms + STEP_MS);
+    slime.x = 0;
+    slime.z = 1.2;
+    expect(volley(field, "me")).toEqual([["me", false]]);
+    expect(slime.barb?.until).toBeGreaterThan(field.now);
+  });
+});
+
 describe("a barb torn by another class's skill (CodeRabbit on #1020)", () => {
   test("a Mage's Fireball on a barbed monster keeps its burst on its own hit; the tear is a hit of its own after it", () => {
     const field = rogue(taking("barbedvolley"));

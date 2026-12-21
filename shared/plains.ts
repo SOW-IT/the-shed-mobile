@@ -2745,6 +2745,8 @@ export type Burning = { monster: number; at: number; every: number; ticks: numbe
 /** `over`: a Leap in the air, which passes over the trees (not the blocks) and comes down out of them, where `pushEnd` says. */
 export type Push = { x: number; z: number; speed: number; left: number; wait: number; shoved?: boolean; over?: true };
 
+type Barb = { by: string; prefix: string; more: number; until: number };
+
 export type Monster = {
   id: number;
   kind: MonsterKind;
@@ -2789,7 +2791,7 @@ export type Monster = {
   /** Scout Hawk's or Eagle Eye's mark: until then it takes `more` more from everyone's hits. */
   spotted?: { by: string; until: number; more: number };
   /** Barbed Volley's barb, thrown by `by`: the next hit on it tears it out for `more` of their weapon hit (`tearBarb`). */
-  barb?: { by: string; prefix: string; more: number; until: number };
+  barb?: Barb;
   /** Until when a Suppressing Fire arrow keeps it from starting a move. Never a boss. */
   hushedUntil?: number;
   /** Smoke Bomb: the fighter it lost, and until when. It chases them again then, or at once if they hit it. */
@@ -2880,8 +2882,8 @@ export type Field = {
   now: number;
   fighters: Record<string, Fighter>;
   monsters: Monster[];
-  /** Barbed monsters hit this step, whose barbs are torn out once the hit that tore each is done (`tearBarbs`). */
-  tears?: Monster[];
+  /** Barbed monsters hit this step, each with the barb it had, torn out once the hit that tore it is done (`tearBarbs`). */
+  tears?: { target: Monster; barb: Barb }[];
   /** Hits this step that a Rogue's shadows copy once each is done (`shadowCopies`). */
   copies?: Copied[];
   /** Monsters that hurt a Warrior in a Thornwall this step, hurt back once the step's moves and touches are done (`thornsBack`). */
@@ -4159,7 +4161,9 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
     // (`tearBarbs`), so what their skill marks on its hit (Assassinate's `again`, a sure crit, a burst) marks that hit,
     // and a kill the barb makes isn't taken for theirs (CodeRabbit on #1020).
     // A shadow's copy doesn't tear it: with shadows out, the copy of the very hit that planted it would (Fable on #1028).
-    if (target.barb && !isCloneSkill(skill)) (field.tears ??= []).push(target);
+    // The barb it had when hit: one this hit's volley then plants in its place stays in for the next, and the old
+    // one's tear doesn't tear that.
+    if (target.barb && !torn && !isCloneSkill(skill)) (field.tears ??= []).push({ target, barb: target.barb });
     // Not a burn's tick or a torn barb either: struck as the Rogue's own hit, a copy of a tear would turn the monster on
     // them and find them in the smoke, as the tear itself doesn't (Fable on #1028).
     if (!peck && !burn && !torn && f.shadows && field.now < f.shadows.until) {
@@ -5338,13 +5342,16 @@ const tearBarbs = (field: Field, events: FieldEvent[]) => {
   const tears = field.tears;
   if (!tears || tears.length === 0) return;
   delete field.tears;
-  for (const target of new Set(tears)) tearBarb(field, target, events);
+  const torn = new Set<Barb>();
+  for (const { target, barb } of tears) {
+    if (torn.has(barb)) continue;
+    torn.add(barb);
+    tearBarb(field, target, barb, events);
+  }
 };
 
-const tearBarb = (field: Field, target: Monster, events: FieldEvent[]) => {
-  const barb = target.barb;
-  if (!barb) return;
-  delete target.barb;
+const tearBarb = (field: Field, target: Monster, barb: Barb, events: FieldEvent[]) => {
+  if (target.barb === barb) delete target.barb;
   const thrower = field.fighters[barb.by];
   if (field.now >= barb.until || !thrower || thrower.dead || !field.monsters.includes(target) || target.hp <= 0) return;
   const { damage, crit } = weaponHit(thrower, target, barb.prefix, barb.more, field.now);
