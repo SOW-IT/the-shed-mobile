@@ -29,6 +29,7 @@ async function fieldHashes(page) {
   const { PLAINS, hasMeadow } = await load("shared/plains.ts");
   const { HEALING_SPOTS } = await load("shared/plainsFountain.ts");
   const { isBlocked } = await load("shared/plainsGround.ts");
+  const { signalFoot } = await load("src/world/plains/signalFoot.ts");
   const { bakedPlant, plantsOn } = await load("src/world/plains/meadow.ts");
   for (const [map, field] of Object.entries(PLAINS)) {
     const region = map.replace(/\d+$/, "");
@@ -39,7 +40,13 @@ async function fieldHashes(page) {
     const plants = hasMeadow(map) ? plantsOn(art).filter((p, i) => bakedPlant(map, i) && !isBlocked(field.layout, p)) : [];
     if (plants.length && !grade) throw new Error("Missing meadow palette for " + map);
     const input = {
-      tracks: field.tracks, cave: field.cave, levers: field.engine?.levers, drains: field.drains,
+      signals: field.tracks?.flatMap((track) => [signalFoot(track, "start"), signalFoot(track, "end")]),
+      rails: region === "metro" ? [
+        ...field.tracks ?? [], ...field.sidings ?? [], ...field.engine?.lanes ?? [],
+        ...field.engine?.spurs.map((spur) => spur.track) ?? [],
+      ] : undefined,
+      floor: field.cave && { edges: field.layout.edges, blocks: field.layout.blocks },
+      cave: field.cave, levers: field.engine?.levers, drains: field.drains,
       map, region, grade, art, plants, base: url(name), light: mask && url(mask + "-light.png"),
       portals: field.portals, trees: field.trees, snow: field.snow ?? [], fire: HEALING_SPOTS.find((spot) => spot.place === map),
     };
@@ -78,7 +85,7 @@ export async function bake(page) {
   writeFileSync(new URL("./plainsBake.json", import.meta.url), JSON.stringify(hashes, null, 2) + "\n");
 }
 
-async function paint({ tracks, cave, levers, drains, map, region, grade, art, plants, base, light, portals, trees, snow, fire }) {
+async function paint({ signals, rails, floor, cave, levers, drains, map, region, grade, art, plants, base, light, portals, trees, snow, fire }) {
   const image = async (src) => {
     const img = new Image();
     img.src = src;
@@ -168,8 +175,7 @@ async function paint({ tracks, cave, levers, drains, map, region, grade, art, pl
   const camp = map === "cavecamp";
   const station = region === "metro";
   if (cave || camp || station) {
-    // Split-tone the stone. On platforms use the existing lamp mask to pick
-    // out reflected strips of light without painting across live rails.
+    // Split-tone the stone and the existing pools of station light.
     const sodium = [255, 170, 42];
     const pixels = c.getImageData(0, 0, w, h);
     const data = pixels.data;
@@ -213,20 +219,31 @@ async function paint({ tracks, cave, levers, drains, map, region, grade, art, pl
       for (const crystal of cave.crystals) {
         const a = x(crystal.x);
         const b = y(crystal.z);
-        pool(a, b, unit * 1.4, deep * 0.72, "#9d59ff74");
+        pool(a, b, unit * 1.4, deep * 0.72, "#9d59ff38");
         for (let i = 0; i < 17; i++) {
           const angle = random() * Math.PI * 2;
           const d = 0.32 + random() ** 2 * 0.89;
           const px = a + unit * d * Math.cos(angle);
           const py = b + deep * d * Math.sin(angle);
-          oval(px, py, unit * 0.08, deep * 0.025, i % 2 ? "#62e7ffd0" : "#dbabffaf", angle);
+          oval(px, py, unit * 0.08, deep * 0.025, "#bb96e45c", angle);
         }
       }
       if (cave.daylight) gleam(x(cave.daylight.x), y(cave.daylight.z), "#88f3ff", cave.daylight.reach);
+      // Keep the whole mark inside the walkable edges, clear of wall tops.
+      const onFloor = (a, b, rx, rz) => {
+        const px = art.minX + a / unit;
+        const pz = art.minZ + b / deep;
+        const { edges, blocks } = floor;
+        if (px - rx < edges.minX || px + rx > edges.maxX || pz - rz < edges.minZ || pz + rz > edges.maxZ) return false;
+        return !blocks.some((block) => block.shape === "box"
+          ? px + rx >= block.minX && px - rx <= block.maxX && pz + rz >= block.minZ && pz - rz <= block.maxZ
+          : Math.abs(px - block.x) <= block.rx + rx && Math.abs(pz - block.z) <= block.rz + rz);
+      };
       // Broken rings where drips land on the damp stone.
       for (let i = 0; i < 19; i++) {
         const a = random() * w;
         const b = random() * h;
+        if (!onFloor(a, b, 0.86, 0.38)) continue;
         pool(a, b, unit * 0.86, deep * 0.38, "#358feb45");
         for (const radius of [0.19, 0.33]) {
           c.beginPath();
@@ -239,6 +256,7 @@ async function paint({ tracks, cave, levers, drains, map, region, grade, art, pl
       for (let i = 0; i < 47; i++) {
         const a = random() * w;
         const b = random() * h;
+        if (!onFloor(a, b, 2, 1.2)) continue;
         pool(a, b, unit * 2, deep * 0.94, i % 2 ? "#26bede29" : "#823eff36", -0.32);
         for (let j = 0; j < 6; j++) {
           oval(a + (random() - 0.5) * unit, b + (random() - 0.5) * deep * 0.5, unit * random() * 0.15, 0.9, "#8fedff68", -0.2);
@@ -246,15 +264,8 @@ async function paint({ tracks, cave, levers, drains, map, region, grade, art, pl
       }
     }
     if (station) {
-      // Match the post feet in Trains.tsx. Never bake a red or green state.
-      for (const track of tracks ?? []) {
-        const across = track.along === "x";
-        for (const end of [false, true]) {
-          const a = across ? (end ? track.maxX - 0.9 : track.minX + 0.9) : track.minX - 0.25;
-          const b = across ? track.minZ - 0.25 : (end ? track.maxZ - 0.9 : track.minZ + 0.9);
-          pool(x(a), y(b), unit * 0.85, deep * 0.47, "#fff3ac94");
-        }
-      }
+      // Only the live lamp shows the state of the line.
+      for (const post of signals ?? []) pool(x(post.x), y(post.z), unit * 0.85, deep * 0.47, "#fff3ac94");
       for (const drain of drains ?? []) pool(x(drain.x), y(drain.z), unit, deep * 0.55, "#36dfff55");
       for (const lever of levers ?? []) gleam(x(lever.x), y(lever.z), "#ffbb43", 1.15);
       for (let i = 0; i < 750; i++) {
@@ -262,6 +273,9 @@ async function paint({ tracks, cave, levers, drains, map, region, grade, art, pl
         const py = Math.floor(random() * h);
         const k = (py * w + px) * 4;
         if (data[k + 1] < 170) continue;
+        // Include the full streak and its soft edge, including at crossings.
+        if (rails.some((rail) => px + unit * 0.74 >= x(rail.minX) && px - unit * 0.74 <= x(rail.maxX)
+          && py + 3 >= y(rail.minZ) && py - 3 <= y(rail.maxZ))) continue;
         const tint = data[k] > data[k + 2] ? "#ffbd41" : "#82efff";
         pool(px, py, unit * 0.74, 3, tint + "65");
         oval(px, py, random() * unit * 0.21, 0.8, "#fffde975");

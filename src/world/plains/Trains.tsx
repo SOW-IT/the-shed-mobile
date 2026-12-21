@@ -5,6 +5,7 @@ import { plains as colours } from "../palette";
 import { useFrame, type Frames } from "./frames";
 import { Lane } from "./MoveFx";
 import { depthOf, type PlainsCamera } from "./plainsCamera";
+import { signalFoot } from "./signalFoot";
 import type { FieldView } from "./usePlainsRoom";
 
 const TRAIN = require("../../../assets/images/plains/metro-train.png") as ImageSourcePropType;
@@ -16,8 +17,6 @@ const TRAIN_TALL = 3.2;
 const GROUND_DEPTH = -100_000;
 /** How much of an unlit lamp's colour still shows. */
 const UNLIT = 0.18;
-/** A signal stands this far in from its track's end, on the north side. */
-const SIGNAL_IN = 0.9;
 
 /** Where a train is along its track, 0 to 1 as it passes: from its nose at one tunnel mouth to its tail at the other. */
 const trainShare = (now: number, at: number) => Math.min(1, Math.max(0, (now - at) / TRAIN_PASS_MS));
@@ -91,7 +90,7 @@ const TrainNow = ({ frames, cam, track, line, at }: { frames: Frames<FieldView>;
 };
 
 const Signal = memo(function Signal({ cam, track, end, red, line }: { cam: PlainsCamera; track: Track; end: "start" | "end"; red: boolean; line: number }) {
-  const at = track.along === "x" ? { x: end === "start" ? track.minX + SIGNAL_IN : track.maxX - SIGNAL_IN, z: track.minZ - 0.25 } : { x: track.minX - 0.25, z: end === "start" ? track.minZ + SIGNAL_IN : track.maxZ - SIGNAL_IN };
+  const at = signalFoot(track, end);
   const foot = cam.project([at.x, 0, at.z]);
   const post = 1.3 * cam.k;
   const lamp = 0.42 * cam.k;
