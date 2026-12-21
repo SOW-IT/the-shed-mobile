@@ -134,12 +134,15 @@ const judge = (tape, castAt) => {
   const held = [];
   for (const [id, frames] of byMonster) {
     let since = null;
+    let reached = null;
     let first = null;
     let worst = 0;
     for (const [n, frame] of frames.entries()) {
+      if (frame.lane && since === null) reached = frame;
       since = frame.lane ? (since ?? frame.now) : frame.now > castAt + BEAM_MS ? since : null;
       if (since === null || frame.now - since < HELD_MS) continue;
-      first ??= frame;
+      // From where the beam reached it: by HELD_MS later it may have pushed it most of its way (3.02 to 3.11, #1039's CI).
+      first ??= reached;
       const later = frames.slice(n + 1).find((next) => next.now >= frame.now + WINDOW_MS);
       if (later) worst = Math.max(worst, frame.away - later.away);
     }
