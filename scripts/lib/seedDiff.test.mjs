@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import * as seed from "./sweepSeedData.mjs";
 import { addedRows, seedChange, seedChangeBetween } from "./seedDiff.mjs";
 
@@ -73,6 +73,17 @@ describe("seedChange", () => {
     expect(seedChange(seed, seedWith({ chatHistoryRows: (now, room) => seed.chatHistoryRows(now + 1, room) }))).toBe("chatHistoryRows() changed");
     expect(seedChange(seed, seedWith({ brandNew: () => 1 }))).toMatch(/^brandNew\(\) is new/);
   });
+});
+
+test("a helper changed where no sample looks, as in what December's staff year is", () => {
+  const staffYearAt = (at) => (new Date(at).getUTCMonth() === 11 ? 2026 : seed.staffYearAt(at));
+  expect(seedChange(seed, seedWith({ staffYearAt }))).toBe("staffYearAt() changed");
+});
+
+test("nowhere to unpack the two seeds counts as changed", async () => {
+  vi.stubEnv("TMPDIR", "/no/such/folder");
+  expect(await seedChangeBetween("HEAD")).toMatch(/could not be compared/);
+  vi.unstubAllEnvs();
 });
 
 test("a seed that can't be read counts as changed", async () => {

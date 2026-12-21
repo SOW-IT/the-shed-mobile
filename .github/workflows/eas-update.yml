@@ -13,17 +13,18 @@ name: EAS Update
 # hand doesn't start this.
 #
 #   check    main's tip, not yet published by an earlier run
-#   tests    waits for `ci` to pass on this commit     } side by side
+#   tests    `ci` passed on this commit
+#   convex   prod Convex deploy (convex-deploy.yml)    } side by side
 #   bundle   the production and staging exports        }
-#   convex   prod Convex deploy (convex-deploy.yml), once the tests passed
 #   publish  the exports, once the prod deploy has succeeded
 #
 # A commit whose tests failed reaches neither prod nor phones. Convex Deploy
 # (dev) has already waited for them; this asks again because it also follows a
-# dev deploy that failed. After a flake: rerun ci, then the failed job of
-# Convex Deploy (dev), whose finish starts a new run of this. If only this run
-# was held, rerun its failed jobs. A run by hand waits too, unless its
-# skip_checks box is ticked.
+# dev deploy that failed, and stops when that one was held. After a flake:
+# rerun ci, then the failed job of Convex Deploy (dev), whose finish starts a
+# new run of this. A run by hand waits too, unless its skip_checks box is
+# ticked. The exports are kept for 3 days: to retry an older run, rerun all of
+# its jobs, not only the failed ones.
 #
 # The update is never published before prod has its functions, and never
 # when the prod deploy failed: then phones stay on the last release and the
@@ -115,10 +116,11 @@ jobs:
         id: wait
         env:
           GH_TOKEN: ${{ github.token }}
+          UPSTREAM_RUN: ${{ github.event.workflow_run.id }}
           SKIP_CHECKS: ${{ inputs.skip_checks }}
         run: node scripts/deploy-wait-tests.mjs
       - name: Post the held release to Google Chat
-        if: ${{ contains(fromJSON('["failed", "unknown"]'), steps.wait.outputs.outcome) }}
+        if: ${{ contains(fromJSON('["failed", "held", "unknown"]'), steps.wait.outputs.outcome) }}
         env:
           GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_WEBHOOK_URL }}
           DEPLOY_OUTCOME: tests-${{ steps.wait.outputs.outcome }}
@@ -126,9 +128,10 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ env.DEPLOYED_SHA }}
         run: node scripts/chat-notify.mjs convex-deploy
-      # So "Re-run failed jobs" asks again once ci has passed.
+      # So "Re-run failed jobs" asks again. The bundle waits for this job, so it is
+      # exported afresh then.
       - name: Fail when the tests didn't pass
-        if: ${{ contains(fromJSON('["failed", "unknown"]'), steps.wait.outputs.outcome) }}
+        if: ${{ contains(fromJSON('["failed", "held", "unknown"]'), steps.wait.outputs.outcome) }}
         run: exit 1
 
   convex:
@@ -150,12 +153,12 @@ jobs:
       environment: production
     secrets: inherit
 
-  # The slow part, while the tests finish and Convex deploys: what `eas update` runs itself
+  # The slow part, while Convex deploys: what `eas update` runs itself
   # (eas-cli 27.11.0, build/project/publish.js), with the EAS environment's
   # variables and no .env files.
   bundle:
-    needs: check
-    if: needs.check.outputs.publish == 'true'
+    needs: [check, tests]
+    if: needs.tests.outputs.outcome == 'passed'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:

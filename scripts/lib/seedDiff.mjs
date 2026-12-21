@@ -46,8 +46,9 @@ const functions = (seed) => Object.keys(seed).filter((name) => typeof seed[name]
 const personIndexes = (seed) => [...Array(41).keys(), ...numbersIn(values(seed)).filter((n) => Number.isInteger(n) && n >= 0 && n < 100_000)];
 
 /**
- * What each function the seed exports gives, besides bulkRows: its lines alone don't tell, as chatHistoryRows writes
- * from a list the module keeps to itself. One with no entry here counts as changed, so add it when you add the function.
+ * What each function the seed exports gives, besides bulkRows. Its own lines must not change either (a few samples miss
+ * a change that only bites in December), but they alone don't tell: chatHistoryRows writes from a list the module keeps
+ * to itself. One with no entry here counts as changed, so add it when you add the function.
  * `base` is the seed the two are compared from, so both are asked the same.
  */
 const GIVES = {
@@ -81,7 +82,7 @@ export const seedChange = (base, head, signedIn = []) => {
   for (const name of Object.keys(was)) if (!isDeepStrictEqual(was[name], is[name])) return `${name} changed`;
   for (const name of new Set([...functions(base), ...functions(head)])) {
     if (!GIVES[name]) return `${name}() is new to seedDiff.mjs (GIVES)`;
-    if (typeof base[name] !== "function" || typeof head[name] !== "function" || !isDeepStrictEqual(GIVES[name](base, base), GIVES[name](head, base))) return `${name}() changed`;
+    if (typeof base[name] !== "function" || typeof head[name] !== "function" || String(base[name]) !== String(head[name]) || !isDeepStrictEqual(GIVES[name](base, base), GIVES[name](head, base))) return `${name}() changed`;
   }
   const loads = [{}, { classRanks: false }, { versionedBoards: false }].map((options) => [base, head].map((seed) => seed.bulkRows({ now: NOW, year: 2026, ...options })));
   const known = peopleIn(base, loads.map(([before]) => before));
@@ -121,13 +122,18 @@ const seedAt = async (ref, dir) => {
 
 /** seedChange between two commits. A seed that can't be read or run counts as changed. */
 export const seedChangeBetween = async (baseRef, headRef = "HEAD") => {
-  const dir = mkdtempSync(join(tmpdir(), "seed-diff-"));
+  let dir = null;
   try {
+    dir = mkdtempSync(join(tmpdir(), "seed-diff-"));
     const base = await seedAt(baseRef, join(dir, "base"));
     return seedChange(base, await seedAt(headRef, join(dir, "head")), emailsInChecks(baseRef, base.person));
   } catch (error) {
     return `the two seeds could not be compared (${String(error?.message ?? error).split("\n")[0]})`;
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    try {
+      if (dir) rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // A folder left behind on the runner changes no plan.
+    }
   }
 };

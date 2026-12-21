@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { earlierDone, onceSummary, replayChains, startsChain, testsVerdict } from "./deployChain.mjs";
+import { earlierDone, onceSummary, replayChains, startsChain, HELD_STEP, heldForTests, testsVerdict, WAIT_STEP } from "./deployChain.mjs";
 
 const workflow = (name) => readFileSync(new URL(`../../.github/workflows/${name}`, import.meta.url), "utf8");
 const sha = (c) => c.repeat(40);
@@ -158,6 +158,21 @@ describe("testsVerdict", () => {
   });
 });
 
+describe("heldForTests", () => {
+  const devRun = (steps) => [{ name: "deploy", steps: Object.entries(steps).map(([name, conclusion]) => ({ name, conclusion })) }];
+
+  test("a dev deploy that stopped at its tests is held", () => {
+    expect(heldForTests(devRun({ [WAIT_STEP]: "success", [HELD_STEP]: "failure", "Deploy to dev Convex": "skipped" }))).toBe(true);
+    for (const conclusion of ["failure", "cancelled", "timed_out"]) expect(heldForTests(devRun({ [WAIT_STEP]: conclusion }))).toBe(true);
+  });
+
+  test("one that was tried, had no key or stood aside isn't", () => {
+    for (const deploy of ["success", "failure", "skipped"]) expect(heldForTests(devRun({ [WAIT_STEP]: "success", [HELD_STEP]: "skipped", "Deploy to dev Convex": deploy }))).toBe(false);
+    expect(heldForTests(devRun({ [WAIT_STEP]: "skipped", [HELD_STEP]: "skipped" }))).toBe(false);
+    expect(heldForTests([])).toBe(false);
+  });
+});
+
 // The workflows must say what the functions above say.
 describe("the deploy chain's workflows", () => {
   test("Convex Deploy (dev) starts only for main's tip", () => {
@@ -191,11 +206,13 @@ describe("the deploy chain's workflows", () => {
     expect(workflow("eas-update.yml")).toMatch(/^ {6}- name: Publish to the production channel$/m);
   });
 
-  test("prod Convex, the room and the publish wait for the commit's tests; the bundle doesn't", () => {
+  test("prod Convex, the room, the bundle and the publish wait for the commit's tests", () => {
     const text = workflow("eas-update.yml");
     expect(text).toMatch(/^ {2}tests:\n {4}needs: check\n/m);
     expect(text).toMatch(/run: node scripts\/deploy-wait-tests\.mjs\n/);
     expect(text).toMatch(/^ {2}convex:\n {4}needs: \[check, tests\]\n {4}if: needs\.tests\.outputs\.outcome == 'passed'\n/m);
+    // The bundle too, so a held run's rerun exports afresh instead of finding its exports expired.
+    expect(text).toMatch(/^ {2}bundle:\n {4}needs: \[check, tests\]\n {4}if: needs\.tests\.outputs\.outcome == 'passed'\n/m);
     // Only "passed" gets past the publish's own look, before it asks about Convex.
     expect(text).toMatch(/case "\$TESTS" in\n\s+passed\) ;;[^]*?\*\)\n[^]*?exit 1\n[^]*?esac\n\s+case "\$CONVEX" in/);
     // A run by hand waits too, unless the box is ticked.
@@ -206,7 +223,7 @@ describe("the deploy chain's workflows", () => {
   });
 
   test("a merge's dev Convex and dev web deploys wait for its tests too, and fail when they don't pass", () => {
-    const fails = /name: Fail when the tests didn't pass\n {8}if: \$\{\{ contains\(fromJSON\('\["failed", "unknown"\]'\), steps\.tests\.outputs\.outcome\) \}\}\n {8}run: exit 1\n/;
+    const fails = /name: Fail when the tests didn't pass\n {8}if: \$\{\{ contains\(fromJSON\('\["failed", (?:"held", )?"unknown"\]'\), steps\.tests\.outputs\.outcome\) \}\}\n {8}run: exit 1\n/;
     const dev = workflow("convex-deploy-dev.yml");
     expect(dev).toMatch(fails);
     expect(dev.indexOf("run: node scripts/deploy-wait-tests.mjs")).toBeLessThan(dev.indexOf("npx convex deploy\n"));
@@ -214,6 +231,12 @@ describe("the deploy chain's workflows", () => {
     const web = workflow("deploy-web-dev.yml");
     expect(web).toMatch(fails);
     expect(web).toContain("(github.event_name != 'workflow_run' || steps.tests.outputs.outcome == 'passed')");
+    // The steps heldForTests looks for, and the run it looks in.
+    for (const name of [WAIT_STEP, HELD_STEP]) expect(dev).toContain(`- name: ${name}\n`);
+    for (const text of [web, workflow("eas-update.yml")]) {
+      expect(text).toContain("UPSTREAM_RUN: ${{ github.event.workflow_run.id }}");
+      expect(text).toContain('["failed", "held", "unknown"]');
+    }
     // Reading ci's jobs needs this.
     for (const text of [dev, web]) expect(text).toMatch(/^permissions:\n {2}contents: read\n {2}actions: read\n/m);
   });
@@ -221,7 +244,6 @@ describe("the deploy chain's workflows", () => {
   test("EAS Update deploys prod Convex beside the bundle, and publishes only after the deploy", () => {
     const text = workflow("eas-update.yml");
     expect(text).toMatch(/^ {2}convex:\n {4}needs: \[check, tests\]\n.*\n {4}uses: \.\/\.github\/workflows\/convex-deploy\.yml\n/m);
-    expect(text).toMatch(/^ {2}bundle:\n {4}needs: check\n/m);
     expect(text).toMatch(/^ {2}publish:\n {4}needs: \[check, tests, convex, bundle, plains\]\n/m);
     // The room deploys after prod Convex, so it can't earn what the old Convex can't save (CodeRabbit on #785).
     expect(text).toMatch(/^ {2}plains:\n {4}needs: \[check, convex\]\n.*\n {4}uses: \.\/\.github\/workflows\/plains-deploy\.yml\n {4}with:\n.*\n {6}environment: production\n/m);

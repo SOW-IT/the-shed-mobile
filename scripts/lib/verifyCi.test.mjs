@@ -150,6 +150,9 @@ describe("planCiVerify", () => {
     expect(names(planned([seeded, "src/games/Hop.tsx"], true))).toEqual(["hop", "coins", "pews"]);
     // Any other tooling file, or a seed that changed what it had, still runs them all.
     expect(names(planned([seeded, "scripts/sweep-seed.mjs"], true))).toHaveLength(4);
+    // And the plan only says "not every check" when that is so.
+    expect(grew.reasons.join()).toContain("not every check");
+    expect(planned([seeded, "scripts/sweep-seed.mjs"], true).reasons.join()).not.toContain("not every check");
     expect(names(planned([seeded], false))).toHaveLength(4);
     // The flag alone, with the seed not in the diff, changes nothing.
     expect(planned(["README.md"], true).run).toBe(false);

@@ -787,7 +787,7 @@ exports[`a release whose checks failed on main (held back) > matches its snapsho
               "widgets": [
                 {
                   "decoratedText": {
-                    "text": "<font color="#d93025"><b>Release held back</b></font> · main's checks (lint, typecheck or unit tests) failed, so this release is not on prod or phones, which stay on the last one",
+                    "text": "<font color="#d93025"><b>Release held back</b></font> · main's checks (lint, typecheck or unit tests) failed, so this run released nothing to prod or phones",
                     "wrapText": true,
                   },
                 },
@@ -823,7 +823,7 @@ exports[`a release whose checks failed on main (held back) > matches its snapsho
         "cardId": "convex-deploy",
       },
     ],
-    "fallbackText": "❌ The SHED 2.14.20 Release held back: main's checks (lint, typecheck or unit tests) failed, so this release is not on prod or phones, which stay on the last one",
+    "fallbackText": "❌ The SHED 2.14.20 Release held back: main's checks (lint, typecheck or unit tests) failed, so this run released nothing to prod or phones",
   },
   "threadKey": undefined,
 }

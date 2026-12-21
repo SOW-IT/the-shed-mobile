@@ -84,3 +84,17 @@ export const testsVerdict = ({ runs, sha, mainSha }) => {
   }
   return "waiting";
 };
+
+export const WAIT_STEP = "Wait for ci to pass on this commit";
+export const HELD_STEP = "Fail when the tests didn't pass";
+
+// Whether a run of Convex Deploy (dev) stopped at its wait for the tests, so
+// dev never got the commit. What follows it must not go ahead then, even once
+// ci has passed: the dev web app and the staging update would run ahead of
+// dev's functions. A deploy that was tried and failed, or had no key, isn't
+// this, and holds nothing back. `jobs` are its newest attempt's.
+export const heldForTests = (jobs) => {
+  const steps = jobs.flatMap((job) => job.steps ?? []);
+  const step = (name) => steps.find((s) => s.name === name)?.conclusion;
+  return step(HELD_STEP) === "failure" || ["failure", "cancelled", "timed_out"].includes(step(WAIT_STEP));
+};

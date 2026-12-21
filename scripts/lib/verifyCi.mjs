@@ -194,7 +194,7 @@ export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [], seedOn
 
   const reasons = [
     ...tooling.map((file) => `verify tooling: ${file}`),
-    ...(seedGrew ? [`${SEED_FILE} only adds people: the ${SEEDED_AREA} checks run, not every check`] : []),
+    ...(seedGrew && !everything ? [`${SEED_FILE} only adds people: the ${SEEDED_AREA} checks run, not every check`] : []),
     ...plan.reasons,
     ...changedChecks.map((name) => `changed check: ${name} (runs ${CHANGED_CHECK_REPEAT} times in a row)`),
   ];

@@ -37,10 +37,11 @@ describe("convexDeployMessage", () => {
   test.each([
     ["tests-failed", "main's checks (lint, typecheck or unit tests) failed"],
     ["tests-unknown", "main's checks never finished"],
+    ["tests-held", "dev was held back for main's checks and hasn't been rerun"],
   ])("a release held for %s says so, on its own", (outcome, wording) => {
     const post = convexDeployMessage({ version: "2.14.20", outcome, heldUpdate: true });
     expect(status(post)).toContain("Release held back");
-    expect(status(post)).toContain(`${wording}, so this release is not on prod or phones`);
+    expect(status(post)).toContain(`${wording}, so this run released nothing to prod or phones`);
     expect(post.threadKey).toBeUndefined();
   });
 });

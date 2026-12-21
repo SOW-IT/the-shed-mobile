@@ -60,9 +60,10 @@ jobs:
         env:
           DEPLOYED_SHA: ${{ github.event.workflow_run.head_sha }}
           GH_TOKEN: ${{ github.token }}
+          UPSTREAM_RUN: ${{ github.event.workflow_run.id }}
         run: node scripts/deploy-wait-tests.mjs
       - name: Fail when the tests didn't pass
-        if: ${{ contains(fromJSON('["failed", "unknown"]'), steps.tests.outputs.outcome) }}
+        if: ${{ contains(fromJSON('["failed", "held", "unknown"]'), steps.tests.outputs.outcome) }}
         run: exit 1
 
   deploy:
