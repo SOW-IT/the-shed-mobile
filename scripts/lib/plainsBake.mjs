@@ -173,8 +173,8 @@ async function paint({ tracks, cave, levers, drains, map, region, grade, art, pl
     const sodium = [255, 170, 42];
     const pixels = c.getImageData(0, 0, w, h);
     const data = pixels.data;
-    const shadows = cave ? [25, 16, 68] : camp ? [59, 25, 55] : [8, 29, 64];
-    const highlights = cave ? [110, 228, 248] : camp ? [255, 184, 80] : [182, 245, 249];
+    const shadows = cave ? [25, 16, 68] : camp ? [42, 29, 80] : [8, 29, 64];
+    const highlights = cave ? [110, 228, 248] : camp ? [240, 191, 212] : [182, 245, 249];
     for (let i = 0; i < data.length; i += 4) {
       const tone = (data[i] + 2 * data[i + 1] + data[i + 2]) / 1020;
       const amber = station ? Math.min(1, Math.max(0, (data[i] - data[i + 2] + 4) / 26)) : 0;
@@ -205,7 +205,7 @@ async function paint({ tracks, cave, levers, drains, map, region, grade, art, pl
         pool(px, py, w * 0.047, h * 0.1, "#ffb328ca");
         gleam(px, py + h * 0.12, "#ff9b26", 2.4);
       }
-      if (fire) gleam(x(fire.x), y(fire.z), "#ff861a", 3.5);
+      if (fire) gleam(x(fire.x), y(fire.z), "#ffca87", 2.6);
     }
     if (cave) {
       // Mineral seams only. The moving darkness still controls visibility
