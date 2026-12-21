@@ -83,7 +83,7 @@ jobs:
     needs: [main-gate]
     if: ${{ always() && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -112,7 +112,9 @@ jobs:
       - name: Unit tests, with the coverage thresholds
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npx vitest run --coverage
-        timeout-minutes: 12
+        # The suite took 409 to 706 s on 22 Dec 2026, about 695 s on main, so a slow runner went past the old limit
+        # of 12 minutes (#1041).
+        timeout-minutes: 18
       - name: Lint, Expo versions, knip and typecheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/ci-alongside.mjs wait

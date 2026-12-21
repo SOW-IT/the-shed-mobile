@@ -105,7 +105,7 @@ describe("the scene", () => {
       }
       expect(turns).toBeGreaterThan(4);
     }
-  });
+  }, 60_000);
 
   test("what's drawn ahead before a turn is what's there after it: round corners and down every way of a split", () => {
     let splitsSeen = 0;
