@@ -412,30 +412,35 @@ describe("the Golem King (Q7, Q16)", () => {
     expect(king.chasing).toBeNull();
   });
 
-  test("up close it slams a 3.2 ring round itself; from 3 to 7 units off it throws boulders, at you or all round it", () => {
+  test("up close it slams a 3.2 ring round itself or throws boulders all round it, by turns; from 3 to 7 units off it throws them at you or, twice as often, all round it", () => {
     expect(king.stomp).toMatchObject({ windupMs: 1300, radius: 3.2, triggerRange: 3 });
     const barrage = moveSpecOf(GOLEM_KING_KIND, "barrage");
     const star = moveSpecOf(GOLEM_KING_KIND, "star");
     expect(barrage).toMatchObject({ minRange: 3, triggerRange: 7, shots: { count: 4 } });
-    expect(star).toMatchObject({ minRange: 3, triggerRange: 7, rays: { count: 6 } });
+    expect(star).toMatchObject({ triggerRange: 7, rays: { count: 6 }, volleys: 2, weight: 2 });
+    expect(star?.minRange).toBeUndefined();
     if (!star) return;
     // In the hall, where it keeps: the walls round the passage stop a ray as they stop anything (map-layouts.md).
     const hall = PLAINS.ruins3.boss?.at ?? { x: NaN, z: NaN };
     expect(starMarks(star, { from: hall, to: { x: hall.x, z: hall.z + 3 } }, "ruins3")).toHaveLength(12);
-    const kindsAt = (gap: number) => {
-      const kinds = new Set<string>();
-      for (let id = 1; id <= 40; id++) {
-        const m = monster(GOLEM_KING_KIND, { x: 0, z: 0 }, "a", { id, restUntil: 0, nextMoveAt: 0, nextStompAt: 0, stompAt: null });
+    const kindsAt = (gap: number, slammedLast?: true) => {
+      const kinds = new Map<string, number>();
+      for (let id = 1; id <= 300; id++) {
+        const m = monster(GOLEM_KING_KIND, { x: 0, z: 0 }, "a", { id, restUntil: 0, nextMoveAt: 0, nextStompAt: 0, stompAt: null, ...(slammedLast ? { slammedLast } : {}) });
         const field = fieldWith("ruins3", [{ id: "a", at: { x: 0, z: gap } }], m);
         advance(field, field.now + STEP_MS);
-        if (m.stompAt !== null && m.stompAt !== undefined) kinds.add("stomp");
-        if (m.move) kinds.add(m.move.kind);
+        const kind = m.stompAt !== null && m.stompAt !== undefined ? "stomp" : m.move?.kind;
+        if (kind) kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
       }
-      return [...kinds].sort();
+      return Object.fromEntries([...kinds].sort());
     };
-    expect(kindsAt(2)).toEqual(["stomp"]);
-    expect(kindsAt(5)).toEqual(["barrage", "star"]);
-    expect(kindsAt(7.5)).toEqual([]);
+    expect(kindsAt(2)).toEqual({ stomp: 300 });
+    expect(kindsAt(2, true)).toEqual({ star: 300 });
+    const far = kindsAt(5);
+    expect(Object.keys(far)).toEqual(["barrage", "star"]);
+    expect((far.star ?? 0) / 300).toBeGreaterThan(0.6);
+    expect((far.star ?? 0) / 300).toBeLessThan(0.73);
+    expect(kindsAt(7.5)).toEqual({});
   });
 
   test("a 1 in 10 drop of a Runed piece or the killer's Lv. 30 class weapon; someone with no class gets a Runed piece", () => {

@@ -276,6 +276,8 @@ export type MoveSpec = {
   minRange?: number;
   shots?: { count: number; everyMs: number };
   rays?: { count: number; at: readonly number[] };
+  volleys?: number;
+  weight?: number;
   chain?: { count: number; windupMs: number };
   orbit?: number;
   /** An avalanche: this many lanes of boulders, this far apart across the field. */
@@ -927,8 +929,8 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     gait: "trot",
     stomp: { windupMs: 1000, radius: 1.5, triggerRange: 1.3, damage: { min: 96, max: 108 }, knockback: 1.4, gapMs: { min: 3500, max: 6000 } },
   },
-  // The Ruins 3's boss (Daniel, 8 Dec, Q7): a big slam round itself up close, and boulders thrown at you or all round
-  // it from further off. No hit stuns or pushes it.
+  // The Ruins 3's boss (Daniel, 8 Dec, Q7): a big slam round itself up close, boulders thrown at you from further off,
+  // and boulders all round it from anywhere in reach. No hit stuns or pushes it.
   "golem-king": {
     name: "Golem King",
     plural: "golem kings",
@@ -937,14 +939,14 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     touch: { min: 84, max: 95 },
     exp: GOLEM_KING_EXP,
     wanderSpeed: WALK_SPEED * 0.25,
-    chaseSpeed: WALK_SPEED * 0.42,
+    chaseSpeed: WALK_SPEED * 0.6,
     spoil: { id: "golem-core", chance: 0.2 },
     gait: "trot",
     steady: true,
     stomp: { windupMs: 1300, radius: 3.2, triggerRange: 3, damage: { min: 120, max: 138 }, knockback: 1.7, gapMs: BOSS_MOVE_GAP_MS },
     moves: [
-      { kind: "barrage", windupMs: 800, flightMs: 650, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 7, minRange: 3, reach: 7, radius: 1.0, damage: { min: 90, max: 104 }, knockback: 1.0, shots: { count: 4, everyMs: 450 } },
-      { kind: "star", windupMs: 1000, flightMs: 650, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 7, minRange: 3, reach: 5, radius: 1.0, damage: { min: 90, max: 104 }, knockback: 1.0, rays: { count: 6, at: [2.5, 5] } },
+      { kind: "barrage", windupMs: 800, flightMs: 650, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 7, minRange: 3, reach: 7, radius: 1.0, damage: { min: 90, max: 104 }, knockback: 0.4, shots: { count: 4, everyMs: 450 } },
+      { kind: "star", windupMs: 1000, flightMs: 650, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 7, reach: 5, radius: 1.0, damage: { min: 90, max: 104 }, knockback: 0.4, rays: { count: 6, at: [2.5, 5] }, volleys: 2, weight: 2 },
     ],
   },
   "mountain-goat": {
@@ -1408,7 +1410,7 @@ export const shotAt = (spec: Pick<MoveSpec, "windupMs" | "shots">, move: Pick<Mo
 export const moveLasts = (spec: Pick<MoveSpec, "windupMs" | "flightMs" | "chain" | "shots" | "wave">, move: Pick<Move, "step">) =>
   windupOf(spec, move) + (spec.shots ? (spec.shots.count - 1) * spec.shots.everyMs : 0) + spec.flightMs + (spec.wave?.ms ?? 0);
 /**
- * A star's rings: `rays.count` rays from where the monster stands, the first toward whoever it threw at (`move.to`),
+ * A star's rings: `rays.count` rays from where the monster stands, the first toward `move.to`,
  * a ring at each of `rays.at` units along each. Rings off the map or on a block are left out.
  */
 export const starMarks = (spec: Pick<MoveSpec, "rays">, move: Pick<Move, "from" | "to">, map: PlainsMap): Spot[] => {
@@ -2811,6 +2813,7 @@ export type Monster = {
   blinkAt?: number;
   /** How many moves it has made (`MonsterSpec.windsDown`, the clockwork porter). The room's own. */
   wound?: number;
+  slammedLast?: true;
   /**
    * The Runaway Engine on its rails (`runEngine`), the room's own: how far it is round its loop clockwise from the first
    * corner, until when it stands at a corner, and the spur it is out on, how far along and whether it is backing out.
@@ -6654,9 +6657,12 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
     return;
   }
   if (spec.kind === "star") {
-    restAfterMove(field, m, spec.gapMs);
+    const sent = { from: spot2(move.from), to: spot2(move.to) };
+    const volley = (move.step ?? 0) + 1;
+    if (volley < (spec.volleys ?? 1)) aimStar(field, m, Math.atan2(sent.to.x - sent.from.x, sent.to.z - sent.from.z) + Math.PI / (spec.rays?.count ?? 1), volley);
+    else restAfterMove(field, m, spec.gapMs);
     const hit = new Set<string>();
-    for (const mark of starMarks(spec, move, field.map)) ringLands(field, m, spec, mark, hit, events);
+    for (const mark of starMarks(spec, sent, field.map)) ringLands(field, m, spec, mark, hit, events);
     return;
   }
   if (spec.kind === "screech") {
@@ -6848,6 +6854,14 @@ const bounceOff = (field: Field, m: Monster, move: Move, spec: MoveSpec) => {
 };
 
 /** Starts a move at whoever it chases: a lunge runs `reach` units their way (short of any trunk or block), a throw lands where they stand. */
+const STAR_AIM = 2.5;
+const aimStar = (field: Field, m: Monster, heading: number, step: number) => {
+  const from = spot2(m);
+  m.heading = heading;
+  m.move = { kind: "star", at: field.now, from, to: spot2({ x: from.x + Math.sin(heading) * STAR_AIM, z: from.z + Math.cos(heading) * STAR_AIM }), ...(step > 0 ? { step } : {}) };
+  m.moving = false;
+};
+
 const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id?: string }, step = 0) => {
   // The wisp reads a stride once. Its marked spark never tracks the walker after wind-up begins.
   const walker = m.kind === "cave-wisp" && target.id ? field.fighters[target.id] : undefined;
@@ -6858,6 +6872,10 @@ const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id
   }
   const dx = target.x - m.x;
   const dz = target.z - m.z;
+  if (spec.kind === "star") {
+    aimStar(field, m, Math.hypot(dx, dz) > 1e-6 ? Math.atan2(dx, dz) : m.heading, step);
+    return;
+  }
   const distance = Math.hypot(dx, dz) || 1;
   if (!spec.weave) m.heading = Math.atan2(dx, dz);
   const runs = markShape(spec.kind) === "lane";
@@ -7120,7 +7138,10 @@ const pickMove = (m: Monster, target: Spot, distance: number, now: number, map: 
   // corner it would cross water and rock (Fable on #958).
   const can = inRange.filter((spec) => (markShape(spec.kind) !== "lane" && spec.kind !== "burrow" && spec.kind !== "leap") || clearWay(PLAINS[map].layout, m, target));
   if (can.length < 2) return can[0];
-  return can[Math.min(can.length - 1, Math.floor(hashShare(`pick:${m.id}:${now}`) * can.length))];
+  const weights = can.map((spec) => spec.weight ?? 1);
+  const roll = hashShare(`pick:${m.id}:${now}`) * weights.reduce((sum, weight) => sum + weight, 0);
+  const index = weights.findIndex((_, n) => weights.slice(0, n + 1).reduce((sum, weight) => sum + weight, 0) > roll);
+  return can[index < 0 ? can.length - 1 : index];
 };
 
 /** How far from its last bone the vulture lands, toward where it let it go. */
@@ -7462,13 +7483,17 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
         return;
       }
     }
-    if (stomp && distance <= stomp.triggerRange && field.now >= (m.nextStompAt ?? 0) && (!spec.moves || field.now >= (m.nextMoveAt ?? 0))) {
+    const picked = field.now >= (m.nextMoveAt ?? 0) ? pickMove(m, target, distance, field.now, field.map) : undefined;
+    const next = picked && (!reachesFar(picked.kind) || onItsGround(field, m, target)) ? picked : undefined;
+    const canSlam = stomp !== undefined && distance <= stomp.triggerRange && field.now >= (m.nextStompAt ?? 0) && (!spec.moves || field.now >= (m.nextMoveAt ?? 0));
+    const turnAbout = canSlam && next !== undefined && (next.minRange ?? 0) < stomp.triggerRange;
+    if (canSlam && !(turnAbout && m.slammedLast)) {
+      if (movesOf(m.kind).some((move) => (move.minRange ?? 0) < stomp.triggerRange)) m.slammedLast = true;
       m.stompAt = field.now;
       m.moving = false;
       return;
     }
-    const picked = field.now >= (m.nextMoveAt ?? 0) ? pickMove(m, target, distance, field.now, field.map) : undefined;
-    const next = picked && (!reachesFar(picked.kind) || onItsGround(field, m, target)) ? picked : undefined;
+    if (turnAbout) delete m.slammedLast;
     if (next) {
       startMove(field, m, next, target);
       return;

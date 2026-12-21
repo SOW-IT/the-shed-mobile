@@ -129,6 +129,56 @@ describe("which motion a fighter is in", () => {
     }
   });
 
+  test("Arcane Orb's staff goes straight up as the orb leaves it and stays up while the orb rolls off, never dipping first", () => {
+    for (const skill of ["arcaneorb", "orbexplosion", "chainreaction"] as const) {
+      const lasts = JOB_SKILL_TABLE[skill].lastsMs;
+      const pose = (t: number) => {
+        const motion = motionOf({ job: "mage", swingAt: null, cast: { skill, at } }, at + t);
+        return motion?.kind === "pose" ? motion.pose : AT_REST;
+      };
+      for (let t = 0; t < lasts; t += 4) {
+        expect(pose(t).hand[1], `${skill} at ${t}`).toBeGreaterThanOrEqual(AT_REST.hand[1]);
+        expect(pose(t).angle, `${skill} at ${t}`).toBeGreaterThanOrEqual(AT_REST.angle);
+      }
+      expect(ORB_RAISE_MS).toBeLessThanOrEqual(80);
+      for (let t = ORB_RAISE_MS; t <= ORB_RAISE_MS + 140; t += 4) expect(pose(t).hand[1], `${skill} at ${t}`).toBeGreaterThan(AT_REST.hand[1] + 0.5);
+    }
+  });
+
+  test("an orb cast the moment a basic swing lands (the room holds it until then) is back at the top within the raise, not tilted back", () => {
+    const hit = hitAtMs("mage");
+    const swingTop = motionOf({ job: "mage", swingAt: 0, cast: null }, hit);
+    const orbAt = (t: number) => motionOf({ job: "mage", swingAt: null, cast: { skill: "arcaneorb", at: hit } }, hit + t);
+    const top = swingTop?.kind === "pose" ? swingTop.pose : null;
+    const raised = orbAt(ORB_RAISE_MS);
+    expect(raised?.kind === "pose" ? raised.pose : null).toEqual(top);
+    for (let t = 0; t <= ORB_RAISE_MS; t += 4) {
+      const motion = orbAt(t);
+      expect(motion?.kind === "pose" ? motion.pose.angle : NaN).toBeGreaterThanOrEqual(AT_REST.angle);
+    }
+  });
+
+  test("Claw Barrage and Pyroblast swing the staff at each hit, as Triple Claw and Fireball do", () => {
+    for (const skill of ["clawbarrage", "pyroblast"] as const) {
+      const { lastsMs, hitsAtMs } = JOB_SKILL_TABLE[skill];
+      for (const hit of hitsAtMs) {
+        const motion = motionOf({ job: "mage", swingAt: null, cast: { skill, at } }, at + hit);
+        expect(motion?.kind === "pose" ? motion.pose.hand[1] : NaN, `${skill} at ${hit}`).toBeGreaterThan(AT_REST.hand[1] + 0.5);
+      }
+      expect(motionOf({ job: "mage", swingAt: null, cast: { skill, at } }, at + lastsMs)).toBeNull();
+    }
+  });
+
+  test("holding Meteor Orb or Meteor Shower raises the staff, as holding Falling Star raises the bow", () => {
+    for (const charged of ["meteororb", "meteorshower"] as const) {
+      const held = (t: number) => motionOf({ job: "mage", swingAt: null, charging: at, charged }, at + t);
+      expect(held(0)).toEqual({ kind: "pose", pose: AT_REST });
+      const up = held(1000);
+      expect(up?.kind === "pose" ? up.pose.hand[1] : NaN, charged).toBeGreaterThan(AT_REST.hand[1] + 0.5);
+    }
+    expect(motionOf({ job: "mage", swingAt: null, charging: at, charged: "groupheal" }, at + 1000)).toBeNull();
+  });
+
   test("Twin Stab's stabs follow the lunge the room made, not the longest one", () => {
     const outAt = (moveMs: number | undefined) => {
       let best = { t: 0, reach: -Infinity };

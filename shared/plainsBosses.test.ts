@@ -12,8 +12,11 @@ import {
   GIANT_BULL_KIND,
   GIANT_MONKEY_BANNER,
   GIANT_MONKEY_KIND,
+  GOLEM_KING_KIND,
+  edgesOf,
   isBossKind,
   layoutRound,
+  maxHp,
   MONSTERS,
   MONSTERS_BEFORE,
   moveSpecOf,
@@ -27,13 +30,15 @@ import {
   stompOf,
   stompWindupOf,
   STEP_MS,
+  strengthOf,
   unseenBy,
+  windupOf,
   type Field,
   type FieldEvent,
   type Monster,
   type MonsterKind,
 } from "./plains";
-import { BARE } from "./plainsGear";
+import { BARE, hitTaken } from "./plainsGear";
 import { PlainsRoom, seenMonster, type ServerMessage } from "./plainsRoom";
 import { randomLook } from "./world";
 
@@ -315,6 +320,187 @@ describe("the Giant Monkey and the Giant Bull (Daniel, 9 Dec 2026)", () => {
     expect(states("quiet").some((s) => s.events.some((e) => e.kind === "boss"))).toBe(false);
     expect(saw("says")).toBe(true);
     expect(states("quiet").every((s) => s.monsters.every((m) => m.kind !== GIANT_MONKEY_KIND))).toBe(true);
+  });
+});
+
+describe("the Golem King comes for you and fills the ground with boulders (Daniel, 22 Dec 2026: \"not approaching the player, and not throwing enough of the stones that go around\")", () => {
+  const RELEASED_STAR = { kind: "star", windupMs: 1000, flightMs: 650, triggerRange: 7, minRange: 3, reach: 5, radius: 1.0, damage: { min: 90, max: 104 }, knockback: 1.0, rays: { count: 6, at: [2.5, 5] } } as const;
+
+  const backsAway = (id: number, pace: number, ms: number) => {
+    const { field, a } = fieldWith(OPEN, { x: -4, z: 0 }, 33);
+    const boss = bossAt(field, GOLEM_KING_KIND, { x: 2, z: 0 }, { id, chasing: "a", restUntil: 0, nextMoveAt: field.now, nextStompAt: field.now });
+    const start = field.now;
+    const edge = edgesOf(OPEN).minX + 0.5;
+    let closed = Infinity;
+    let slammed = Infinity;
+    while (field.now < start + ms && slammed === Infinity) {
+      a.x = Math.max(edge, a.x - (pace * STEP_MS) / 1000);
+      const events = advance(field, field.now + STEP_MS);
+      if (closed === Infinity && Math.hypot(boss.x - a.x, boss.z - a.z) <= 3) closed = field.now - start;
+      if (ofKind(events, "stomp").some((e) => Math.hypot(e.x - a.x, e.z - a.z) <= e.radius)) slammed = field.now - start;
+    }
+    return { closed, slammed, chasing: boss.chasing };
+  };
+
+  test("from 6 units off it walks up and slams you, and it catches you backing away at 0.3 units a second", () => {
+    for (let id = 70; id < 90; id++) {
+      const still = backsAway(id, 0, 30_000);
+      expect(still.closed).toBeLessThanOrEqual(7_000);
+      expect(still.slammed).toBeLessThanOrEqual(12_000);
+      const backing = backsAway(id, 0.3, 30_000);
+      expect(backing.chasing).toBe("a");
+      expect(backing.closed).toBeLessThanOrEqual(13_000);
+      expect(backing.slammed).toBeLessThanOrEqual(25_000);
+    }
+  });
+
+  test("up close it slams and throws its star by turns, the slam first: a minute toe to toe has at least four stars", () => {
+    const { field, a } = fieldWith(OPEN, { x: -1, z: 0 }, 33);
+    const boss = bossAt(field, GOLEM_KING_KIND, { x: 0, z: 0 }, { chasing: "a", restUntil: 0, nextMoveAt: field.now, nextStompAt: field.now });
+    const made: string[] = [];
+    let lastAt = -1;
+    for (let at = field.now + STEP_MS; at <= START + 60_000; at += STEP_MS) {
+      Object.assign(a, { x: boss.x - 1, z: boss.z, push: null });
+      advance(field, at);
+      if (boss.stompAt === field.now) made.push("slam");
+      if (boss.move && boss.move.at !== lastAt && !boss.move.step) made.push(boss.move.kind);
+      if (boss.move) lastAt = boss.move.at;
+    }
+    expect(made.length).toBeGreaterThanOrEqual(8);
+    expect(made).toEqual(made.map((_, n) => (n % 2 === 0 ? "slam" : "star")));
+  });
+
+  test("its star throws two volleys of twelve boulders, the second turned half a ray to fill the first's gaps", () => {
+    const { field } = fieldWith(OPEN, { x: 0, z: 9 }, 33);
+    const spec = moveSpecOf(GOLEM_KING_KIND, "star");
+    if (!spec) throw new Error("expected a star");
+    expect(spec).toMatchObject({ windupMs: 1000, flightMs: 650, radius: 1, damage: { min: 90, max: 104 }, rays: { count: 6, at: [2.5, 5] }, volleys: 2 });
+    const at = field.now + STEP_MS;
+    const first = { kind: "star" as const, at, from: { x: 0, z: 0 }, to: { x: 0, z: 3 } };
+    const boss = bossAt(field, GOLEM_KING_KIND, { x: 0, z: 0 }, { chasing: "a", move: { ...first } });
+    const lands = spec.windupMs + spec.flightMs;
+    expect(ofKind(advance(field, at + lands - STEP_MS), "landed")).toHaveLength(0);
+    const firstLanded = ofKind(advance(field, at + lands), "landed");
+    expect(firstLanded.map(({ x, z }) => ({ x, z }))).toEqual(starMarks(spec, first, OPEN));
+    expect(firstLanded).toHaveLength(12);
+    const second = boss.move;
+    if (!second) throw new Error("expected a second volley");
+    expect(second).toMatchObject({ kind: "star", at: at + lands, from: { x: 0, z: 0 }, step: 1 });
+    expect(Math.atan2(second.to.x, second.to.z)).toBeCloseTo(Math.PI / 6);
+    expect(ofKind(advance(field, second.at + lands - STEP_MS), "landed")).toHaveLength(0);
+    const secondLanded = ofKind(advance(field, second.at + lands), "landed");
+    expect(secondLanded).toHaveLength(12);
+    const gap = Math.min(...secondLanded.flatMap((b) => firstLanded.map((c) => Math.hypot(b.x - c.x, b.z - c.z))));
+    expect(gap).toBeCloseTo(2 * 2.5 * Math.sin(Math.PI / 12));
+    expect(boss.move).toBeNull();
+    expect(boss.nextMoveAt).toBeGreaterThanOrEqual(field.now + 3000);
+  });
+
+  const drawnAsLanded = (field: Field, boss: Monster) => {
+    const spec = moveSpecOf(GOLEM_KING_KIND, "star");
+    if (!spec) throw new Error("expected a star");
+    const turns: number[] = [];
+    for (const volley of [0, 1]) {
+      const sent = seenMonster(boss).move;
+      if (!sent || sent.kind !== "star") throw new Error("expected a volley");
+      expect(sent.step ?? 0).toBe(volley);
+      turns.push(Math.atan2(sent.to.x - sent.from.x, sent.to.z - sent.from.z));
+      const drawn = starMarks(RELEASED_STAR, sent, OPEN);
+      const lands = sent.at + windupOf(RELEASED_STAR, sent) + RELEASED_STAR.flightMs;
+      expect(lands).toBe(sent.at + windupOf(spec, sent) + spec.flightMs);
+      const landed = ofKind(advance(field, lands), "landed");
+      expect(landed).toHaveLength(drawn.length);
+      landed.forEach((b, n) => expect(Math.hypot(b.x - drawn[n].x, b.z - drawn[n].z)).toBeLessThan(1e-9));
+    }
+    return turns;
+  };
+
+  test("an older phone, whose copy of the star has one volley and six rays, draws each volley where its boulders land and when", () => {
+    const { field } = fieldWith(OPEN, { x: 0, z: 9 }, 33);
+    const at = field.now + STEP_MS;
+    const boss = bossAt(field, GOLEM_KING_KIND, { x: 0.123, z: -0.456 }, { chasing: "a", move: { kind: "star", at, from: { x: 0.123, z: -0.456 }, to: { x: 1.2, z: 2.7 } } });
+    drawnAsLanded(field, boss);
+  });
+
+  test.each([
+    ["0.42 units off", { x: 3.004, z: 1.004 }, { x: 3.301, z: 1.301 }],
+    ["almost on top of it", { x: 10.004, z: 0.004 }, { x: 10.003, z: 0.003 }],
+    ["right on top of it", { x: -2.004, z: 4.006 }, { x: -2.004, z: 4.006 }],
+  ])("thrown at someone %s, its star still lands where an older phone draws it", (_, at, standing) => {
+    const { field, a } = fieldWith(OPEN, standing, 33);
+    const boss = bossAt(field, GOLEM_KING_KIND, at, { chasing: "a", restUntil: 0, nextMoveAt: field.now, nextStompAt: Infinity, heading: 2 });
+    a.guardUntil = Infinity;
+    advance(field, field.now + STEP_MS);
+    expect(boss.move?.kind).toBe("star");
+    const aimed = standing.x === at.x && standing.z === at.z ? 2 : Math.atan2(standing.x - at.x, standing.z - at.z);
+    const [first, second] = drawnAsLanded(field, boss);
+    expect(first).toBeCloseTo(aimed, 2);
+    expect(Math.abs(Math.atan2(Math.sin(second - first), Math.cos(second - first)) - Math.PI / 6)).toBeLessThan(0.01);
+  });
+
+  test("its second volley turns half a ray even by the edge of the field, so it fills the first's gaps there too", () => {
+    const edge = edgesOf(OPEN).maxX;
+    const from = { x: edge - 0.2, z: 0 };
+    const { field } = fieldWith(OPEN, { x: -9, z: 0 }, 33);
+    const at = field.now + STEP_MS;
+    const boss = bossAt(field, GOLEM_KING_KIND, from, { chasing: "a", move: { kind: "star", at, from, to: { x: from.x, z: 3 } } });
+    const spec = moveSpecOf(GOLEM_KING_KIND, "star");
+    if (!spec) throw new Error("expected a star");
+    const lands = spec.windupMs + spec.flightMs;
+    const firstLanded = ofKind(advance(field, at + lands), "landed");
+    const second = seenMonster(boss).move;
+    if (!second) throw new Error("expected a second volley");
+    expect(Math.atan2(second.to.x - second.from.x, second.to.z - second.from.z)).toBeCloseTo(Math.PI / 6, 2);
+    const secondLanded = ofKind(advance(field, second.at + lands), "landed");
+    expect(secondLanded.length).toBeGreaterThan(0);
+    const gap = Math.min(...secondLanded.flatMap((b) => firstLanded.map((c) => Math.hypot(b.x - c.x, b.z - c.z))));
+    expect(gap).toBeGreaterThan(1.2);
+  });
+
+  test("a slam it starts exactly 3 units off counts for the turn, whichever far move it might have made there: the next attack up close is its star", () => {
+    let barrages = 0;
+    for (let id = 70; id < 110; id++) {
+      const start = (stompAt: number) => {
+        const { field, a } = fieldWith(OPEN, { x: 0, z: 3 }, 33);
+        const boss = bossAt(field, GOLEM_KING_KIND, { x: 0, z: 0 }, { id, chasing: "a", restUntil: 0, nextMoveAt: field.now, nextStompAt: stompAt });
+        a.guardUntil = Infinity;
+        advance(field, field.now + STEP_MS);
+        return { field, a, boss };
+      };
+      if (start(Infinity).boss.move?.kind === "barrage") barrages++;
+      const { field, a, boss } = start(0);
+      expect(boss.stompAt).toBe(field.now);
+      expect(boss.slammedLast).toBe(true);
+      let next: string | undefined;
+      for (let at = field.now + STEP_MS; next === undefined && at < field.now + 20_000; at += STEP_MS) {
+        Object.assign(a, { x: boss.x, z: boss.z + 2, push: null });
+        const stomped = boss.stompAt;
+        advance(field, at);
+        if (boss.move) next = boss.move.kind;
+        else if (boss.stompAt !== null && boss.stompAt !== stomped) next = "slam";
+      }
+      expect(next).toBe("star");
+    }
+    expect(barrages).toBeGreaterThan(0);
+  });
+
+  test("you're hit at most once a volley: standing where both volleys' rings cross costs a fresh Lv. 31 Mage less than her HP", () => {
+    const spot = { x: 2.5 * Math.sin(Math.PI / 12), z: 2.5 * Math.cos(Math.PI / 12) };
+    const { field, a } = fieldWith(OPEN, spot, 31);
+    a.hp = 1_000_000;
+    const spec = moveSpecOf(GOLEM_KING_KIND, "star");
+    if (!spec) throw new Error("expected a star");
+    const at = field.now + STEP_MS;
+    bossAt(field, GOLEM_KING_KIND, { x: 0, z: 0 }, { chasing: "a", move: { kind: "star", at, from: { x: 0, z: 0 }, to: { x: 0, z: 3 } } });
+    const hurt: number[] = [];
+    for (let t = at; t <= at + 2 * (spec.windupMs + spec.flightMs); t += STEP_MS) {
+      Object.assign(a, spot, { push: null });
+      hurt.push(...ofKind(advance(field, t), "hurt").filter((e) => e.fighter === "a").map((e) => e.damage));
+    }
+    expect(hurt).toHaveLength(2);
+    const most = hitTaken(spec.damage.max, strengthOf(GOLEM_KING_KIND), 0);
+    for (const damage of hurt) expect(damage).toBeLessThanOrEqual(most);
+    expect(2 * most).toBeLessThan(maxHp(31, "mage"));
   });
 });
 

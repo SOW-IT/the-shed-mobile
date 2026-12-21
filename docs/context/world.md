@@ -900,9 +900,11 @@ pushes it. It drops a Runed helmet, a Runed plate or the killer's Lv. 30 class
 weapon.
 
 **Golem King**:
-The Lv. 36 boss of The Ruins 3 (12,000 HP). A slam round itself up close, and
-boulders from further off: four thrown one after another at where you stand,
-or twelve all round it at once. No hit stuns or pushes it. It drops a Runed
+The Lv. 36 boss of The Ruins 3 (12,000 HP). It walks up to you, and up close
+it slams round itself and throws its star by turns: twelve boulders all round it
+at once, then twelve more turned to land in the first twelve's gaps. From
+further off it throws its star, or (half as often) four boulders one after
+another at where you stand. No hit stuns or pushes it. It drops a Runed
 helmet, a Runed plate or the killer's Lv. 30 class weapon.
 
 **Great Yeti**:
