@@ -297,6 +297,7 @@ export function ExportSheet({
           <View style={{ flexDirection: "row", gap: spacing.sm }}>
             <DateInput
               label="From"
+              halfWidth
               value={fromMs ? dateInputFromMs(fromMs) : ""}
               min={dateInputFromMs(MIN_DATE.getTime())}
               max={dateInputFromMs(toMs ?? nowMs)}
@@ -305,6 +306,7 @@ export function ExportSheet({
             />
             <DateInput
               label="To"
+              halfWidth
               value={toMs ? dateInputFromMs(toMs) : ""}
               min={dateInputFromMs(fromMs ?? MIN_DATE.getTime())}
               max={dateInputFromMs(nowMs)}

@@ -663,7 +663,7 @@ const styles = StyleSheet.create({
   cardBody: { ...typography.body, color: g.text, textAlign: "center" },
   bigScore: { ...typography.largeTitle, fontSize: 44, lineHeight: 50, color: g.text },
   bigScoreWide: { fontSize: 40, lineHeight: 44 },
-  hint: { ...typography.label, color: g.text, marginTop: spacing.xs },
+  hint: { ...typography.label, color: g.text, textAlign: "center", marginTop: spacing.xs },
   note: { ...typography.caption, color: g.text, textAlign: "center" },
   actions: { gap: spacing.sm, alignSelf: "stretch", marginTop: spacing.sm },
   actionsWide: { alignSelf: "center", width: ACTIONS_WIDTH, marginTop: 0 },

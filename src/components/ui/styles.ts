@@ -1,6 +1,7 @@
 import { Platform, StyleSheet } from "react-native";
 import { FOOTER_GAP } from "@/lib/footerClearance";
 import { radius, spacing, fixedColours } from "@/theme";
+import { SEGMENT_FONT } from "./segmentFont";
 
 // A count in a fixed-size badge grows with Dynamic Type only this far; past
 // it the number spilled out of its circle at the largest text sizes.
@@ -322,7 +323,7 @@ export const styles = StyleSheet.create({
     marginVertical: -6,
     paddingHorizontal: 6,
   },
-  segmentText: { fontSize: 13.5, fontWeight: "600", letterSpacing: -0.1 },
+  segmentText: { fontSize: SEGMENT_FONT, fontWeight: "600", letterSpacing: -0.1 },
   segmentBadge: {
     borderRadius: radius.full,
     minWidth: 18,

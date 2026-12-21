@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { addWords, DECK_NAME_MAX, PUBLISH_MIN, REPORT_REASON_MAX, splitWords, tidy, WORD_MAX, wordKey, wordsToPlay } from "@shared/guessWords";
-import { ConfirmDialog, ErrorBanner, errorMessage, InfoBanner, Screen, Sheet } from "@/components/ui";
+import { ConfirmDialog, EmptyState, ErrorBanner, errorMessage, InfoBanner, Screen, Sheet } from "@/components/ui";
 import { useOffline } from "@/hooks/useOffline";
 import { useSignedOut } from "@/hooks/useSignedOut";
 import { backOr } from "@/lib/goBack";
@@ -42,12 +42,16 @@ export const GuessDeckPage = ({ id }: { id: string }) => {
 
 const Missing = () => {
   const router = useRouter();
-  const t = useAppTheme();
   return (
     <Screen title="Guess! words" onBack={() => back(router)} maxWidth={560}>
-      <Text style={[typography.body, { color: t.muted }]} testID="guess-deck-missing">
-        That deck isn&apos;t here any more.
-      </Text>
+      <View testID="guess-deck-missing">
+        <EmptyState
+          icon="albums-outline"
+          title="Deck not found"
+          message="It may have been deleted or made private."
+          action={{ label: "See all decks", onPress: () => router.dismissTo("/games/guess-words") }}
+        />
+      </View>
     </Screen>
   );
 };

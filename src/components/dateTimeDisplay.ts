@@ -1,8 +1,8 @@
 import { parseTimeInputValue } from "@shared/datetime";
 
-export const formatDateDisplay = (d: Date): string =>
+export const formatDateDisplay = (d: Date, { withWeekday = true } = {}): string =>
   d.toLocaleDateString("en-AU", {
-    weekday: "short",
+    ...(withWeekday ? { weekday: "short" as const } : {}),
     day: "numeric",
     month: "short",
     year: "numeric",
