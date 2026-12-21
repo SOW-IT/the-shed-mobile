@@ -1,0 +1,64 @@
+import { describe, expect, test } from "vitest";
+import * as seed from "./sweepSeedData.mjs";
+import { addedRows, seedChange, seedChangeBetween } from "./seedDiff.mjs";
+
+/** The seed as it is, with some of its exports replaced. */
+const seedWith = (over) => ({ ...seed, ...over });
+/** The seed with `change` made to the tables it loads. */
+const loading = (change) =>
+  seedWith({
+    bulkRows: (input) => {
+      const tables = seed.bulkRows(input);
+      return { ...tables, ...change(tables) };
+    },
+  });
+const fighter = { email: "sweep.person9999@sow.org.au", level: 45, kills: 0 };
+
+describe("addedRows", () => {
+  test("rows added anywhere, and none", () => {
+    expect(addedRows([{ a: 1 }, { a: 2 }], [{ a: 1 }, { a: 9 }, { a: 2 }, { a: 3 }])).toEqual([{ a: 9 }, { a: 3 }]);
+    expect(addedRows([{ a: 1 }], [{ a: 1 }])).toEqual([]);
+  });
+
+  test("a row gone, changed or moved is no addition", () => {
+    expect(addedRows([{ a: 1 }, { a: 2 }], [{ a: 1 }])).toBeNull();
+    expect(addedRows([{ a: 1 }], [{ a: 2 }])).toBeNull();
+    expect(addedRows([{ a: 1 }, { a: 2 }], [{ a: 2 }, { a: 1 }])).toBeNull();
+  });
+});
+
+describe("seedChange", () => {
+  test("the same seed, a new constant, and a new fighter in the middle of the list only add", () => {
+    expect(seedChange(seed, seed)).toBeNull();
+    expect(seedChange(seed, seedWith({ NEW_PERSON: 9999 }))).toBeNull();
+    expect(seedChange(seed, loading((tables) => ({ plainsProfiles: [tables.plainsProfiles[0], fighter, ...tables.plainsProfiles.slice(1)] })))).toBeNull();
+  });
+
+  test("a constant changed or gone", () => {
+    expect(seedChange(seed, seedWith({ HURT_HP: seed.HURT_HP + 1 }))).toBe("HURT_HP changed");
+    expect(seedChange(seedWith({ OLD_PERSON: 1 }), seed)).toBe("OLD_PERSON changed");
+  });
+
+  test("a row another check signs in as changed, or was seeded twice", () => {
+    expect(seedChange(seed, loading((tables) => ({ plainsProfiles: tables.plainsProfiles.map((row, i) => (i === 3 ? { ...row, level: row.level + 1 } : row)) })))).toBe("a row of plainsProfiles changed");
+    expect(seedChange(seed, loading((tables) => ({ plainsProfiles: [...tables.plainsProfiles, { ...fighter, email: tables.plainsProfiles[0].email }] })))).toMatch(/second row/);
+  });
+
+  test("a new row where everybody sees it: a score, a notice, someone on staff", () => {
+    for (const table of ["gameScores", "worldNotices", "staffProfiles"]) expect(seedChange(seed, loading((tables) => ({ [table]: [...tables[table], { email: fighter.email }] })))).toBe(`${table} gained 1 row(s)`);
+  });
+
+  test("a row only a base from before a schema change gets", () => {
+    const head = seedWith({ bulkRows: (input) => ({ ...seed.bulkRows(input), ...(input.classRanks === false ? { plainsProfiles: [] } : {}) }) });
+    expect(seedChange(seed, head)).toBe("a row of plainsProfiles changed");
+  });
+
+  test("what a function gives, by lists it keeps to itself; and a function it can't try", () => {
+    expect(seedChange(seed, seedWith({ chatHistoryRows: (now, room) => seed.chatHistoryRows(now + 1, room) }))).toBe("chatHistoryRows() changed");
+    expect(seedChange(seed, seedWith({ brandNew: () => 1 }))).toMatch(/^brandNew\(\) is new/);
+  });
+});
+
+test("a seed that can't be read counts as changed", async () => {
+  expect(await seedChangeBetween("no-such-ref")).toMatch(/could not be compared/);
+});

@@ -21,10 +21,11 @@ A PR merged into `main` goes live straight away. Nothing else needs running:
 - **Dev web** (<https://the-shed-web-dev.vercel.app>): `deploy-web-dev.yml`.
 - **Prod Convex and phones' JavaScript, together**: `eas-update.yml` starts
   once the dev Convex deploy has finished (whatever its result). It deploys
-  prod Convex (`convex-deploy.yml`, `npx convex deploy`) while it exports the
-  bundle, then publishes the over-the-air update only once that deploy has
-  succeeded, to builds whose native fingerprint matches. A failed deploy
-  publishes nothing: phones stay on the last release, and Chat says so. Then
+  prod Convex (`convex-deploy.yml`, `npx convex deploy`) once the commit has
+  passed `ci` on `main`, then publishes the over-the-air update only once that
+  deploy has succeeded, to builds whose native fingerprint matches. Failed
+  tests or a failed deploy publish nothing: phones stay on the last release,
+  and Chat says so (README, "CI/CD", for the way past a flake). Then
   it raises the update policy's `latestOta` so phones on older versions that
   ask about over-the-air updates check for it at once; it never sends anyone
   to the store. The store prompt follows the App Store's live version, looked

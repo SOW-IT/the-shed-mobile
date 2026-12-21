@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { matchesGlob } from "node:path";
+import { SEED_FILE } from "./seedDiff.mjs";
 
 /**
  * @typedef {{ files: string[], routes: string[], unitOnly?: boolean, checks?: string[], checkPrefixes?: string[], narrows?: string[] }} Area
@@ -115,6 +116,7 @@ export const SWEEP_TOOLING = [
   "scripts/sweep-seed.mjs",
   "scripts/sweep-plan.mjs",
   "scripts/lib/diffFiles.mjs",
+  "scripts/lib/seedDiff.mjs",
   "scripts/lib/seedTarget.mjs",
   "scripts/lib/sweepSeedData.mjs",
   "scripts/lib/verifyPlan.mjs",
@@ -224,9 +226,9 @@ export const planVerification = ({ changed, map, full = false, only = null, unat
  * feature map in unattended mode: static-only and unit-only PRs skip the
  * browser run, area PRs check smoke + affected routes, and core/unmapped files
  * run every screen.
- * @param {{ changed: string[], map: FeatureMap, full?: boolean, tooling?: readonly string[] }} input
+ * @param {{ changed: string[], map: FeatureMap, full?: boolean, tooling?: readonly string[], seedOnlyAdds?: boolean }} input seedOnlyAdds: the seed changed by added people alone (seedDiff.mjs), which show on no screen the sweep opens
  */
-export const planSweep = ({ changed, map, full = false, tooling = SWEEP_TOOLING }) => {
+export const planSweep = ({ changed, map, full = false, tooling = SWEEP_TOOLING, seedOnlyAdds = false }) => {
   if (full) {
     return {
       run: true,
@@ -239,7 +241,7 @@ export const planSweep = ({ changed, map, full = false, tooling = SWEEP_TOOLING 
   }
 
   const plan = planVerification({ changed, map, unattended: true });
-  const touchedTooling = changed.filter((file) => matchesAny(file, tooling));
+  const touchedTooling = changed.filter((file) => matchesAny(file, tooling) && !(seedOnlyAdds && file === SEED_FILE));
   if (touchedTooling.length > 0) {
     return {
       run: true,

@@ -105,6 +105,7 @@ export const SAMPLES = {
   "prod Convex, deployed": () => convexDeployMessage({ ...deploy, outcome: "success" }),
   "prod Convex, failed": () => convexDeployMessage({ ...deploy, outcome: "failure" }),
   "prod Convex, failed in the release (update held back)": () => convexDeployMessage({ ...deploy, outcome: "failure", heldUpdate: true }),
+  "a release whose checks failed on main (held back)": () => convexDeployMessage({ ...deploy, outcome: "tests-failed", heldUpdate: true }),
   "EAS Production, built": () =>
     easProductionMessage({
       ...storeBuild,

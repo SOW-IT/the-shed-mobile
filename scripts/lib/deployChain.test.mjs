@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { earlierDone, onceSummary, replayChains, startsChain } from "./deployChain.mjs";
+import { earlierDone, onceSummary, replayChains, startsChain, testsVerdict } from "./deployChain.mjs";
 
 const workflow = (name) => readFileSync(new URL(`../../.github/workflows/${name}`, import.meta.url), "utf8");
 const sha = (c) => c.repeat(40);
@@ -124,6 +124,40 @@ describe("replayChains", () => {
   });
 });
 
+describe("testsVerdict", () => {
+  const ciRun = (conclusion, extra = {}) => ({ head_sha: RELEASE, head_branch: "main", event: "push", status: conclusion ? "completed" : "in_progress", jobs: [{ name: "ci", conclusion }], ...extra });
+  const verdict = (runs, mainSha = RELEASE) => testsVerdict({ runs, sha: RELEASE, mainSha });
+
+  test("only a ci job that succeeded lets the release through", () => {
+    expect(verdict([ciRun("success")])).toBe("passed");
+    for (const conclusion of ["failure", "cancelled", "timed_out"]) expect(verdict([ciRun(conclusion)])).toBe("failed");
+    // The web sweep is still going, or failed: it isn't what this waits for.
+    expect(verdict([ciRun("success", { status: "in_progress" })])).toBe("passed");
+    expect(verdict([ciRun("success", { conclusion: "failure" })])).toBe("passed");
+  });
+
+  test("waits while ci is queued, running or not there yet", () => {
+    expect(verdict([])).toBe("waiting");
+    expect(verdict([ciRun(null)])).toBe("waiting");
+    expect(verdict([ciRun(null, { jobs: [] })])).toBe("waiting");
+  });
+
+  test("a run that ended without a ci job is no pass", () => {
+    expect(verdict([ciRun("success", { jobs: [] })])).toBe("failed");
+  });
+
+  test("another commit's, a branch's or a handed-over run says nothing", () => {
+    expect(verdict([ciRun("success", { head_sha: "other" })])).toBe("waiting");
+    expect(verdict([ciRun("success", { head_branch: "feat/x" })])).toBe("waiting");
+    expect(verdict([ciRun("success", { event: "pull_request" })])).toBe("waiting");
+    expect(verdict([ciRun("skipped")])).toBe("waiting");
+  });
+
+  test("a commit main has moved past stands aside, whatever its tests said", () => {
+    for (const conclusion of ["success", "failure", "cancelled"]) expect(verdict([ciRun(conclusion)], "newer")).toBe("superseded");
+  });
+});
+
 // The workflows must say what the functions above say.
 describe("the deploy chain's workflows", () => {
   test("Convex Deploy (dev) starts only for main's tip", () => {
@@ -157,11 +191,22 @@ describe("the deploy chain's workflows", () => {
     expect(workflow("eas-update.yml")).toMatch(/^ {6}- name: Publish to the production channel$/m);
   });
 
+  test("prod Convex, the room and the publish wait for the commit's tests; the bundle doesn't", () => {
+    const text = workflow("eas-update.yml");
+    expect(text).toMatch(/^ {2}tests:\n {4}needs: check\n/m);
+    expect(text).toMatch(/run: node scripts\/deploy-wait-tests\.mjs\n/);
+    expect(text).toMatch(/^ {2}convex:\n {4}needs: \[check, tests\]\n {4}if: needs\.tests\.outputs\.outcome == 'passed'\n/m);
+    // Only "passed" gets past the publish's own look, before it asks about Convex.
+    expect(text).toMatch(/case "\$TESTS" in\n\s+passed\) ;;[^]*?\*\)\n[^]*?exit 1\n[^]*?esac\n\s+case "\$CONVEX" in/);
+    // The job the script looks for, in the workflow it looks in.
+    expect(workflow("ci.yml")).toMatch(/^ {2}ci:\n {4}needs: \[main-gate\]\n/m);
+  });
+
   test("EAS Update deploys prod Convex beside the bundle, and publishes only after the deploy", () => {
     const text = workflow("eas-update.yml");
-    expect(text).toMatch(/^ {2}convex:\n {4}needs: check\n.*\n {4}uses: \.\/\.github\/workflows\/convex-deploy\.yml\n/m);
+    expect(text).toMatch(/^ {2}convex:\n {4}needs: \[check, tests\]\n.*\n {4}uses: \.\/\.github\/workflows\/convex-deploy\.yml\n/m);
     expect(text).toMatch(/^ {2}bundle:\n {4}needs: check\n/m);
-    expect(text).toMatch(/^ {2}publish:\n {4}needs: \[check, convex, bundle, plains\]\n/m);
+    expect(text).toMatch(/^ {2}publish:\n {4}needs: \[check, tests, convex, bundle, plains\]\n/m);
     // The room deploys after prod Convex, so it can't earn what the old Convex can't save (CodeRabbit on #785).
     expect(text).toMatch(/^ {2}plains:\n {4}needs: \[check, convex\]\n.*\n {4}uses: \.\/\.github\/workflows\/plains-deploy\.yml\n {4}with:\n.*\n {6}environment: production\n/m);
     expect(text).toMatch(/if \[ "\$PLAINS" != "deployed" \]; then/);

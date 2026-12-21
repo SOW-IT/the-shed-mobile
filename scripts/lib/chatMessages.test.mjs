@@ -33,6 +33,16 @@ describe("convexDeployMessage", () => {
     expect(status(post)).toContain("the over-the-air update was held back: this release is not on phones");
     expect(post.threadKey).toBeUndefined();
   });
+
+  test.each([
+    ["tests-failed", "main's checks (lint, typecheck or unit tests) failed"],
+    ["tests-unknown", "main's checks never finished"],
+  ])("a release held for %s says so, on its own", (outcome, wording) => {
+    const post = convexDeployMessage({ version: "2.14.20", outcome, heldUpdate: true });
+    expect(status(post)).toContain("Release held back");
+    expect(status(post)).toContain(`${wording}, so this release is not on prod or phones`);
+    expect(post.threadKey).toBeUndefined();
+  });
 });
 
 describe("easProductionMessage", () => {

@@ -8,6 +8,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, panInto, teleport, toGarden, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
+import { arrowKeys, headFor, pathTo } from "../../lib/plainsWalk.mjs";
 import { CAVERNS_DEEP_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -25,39 +26,18 @@ const WALK_MS = 45_000;
 const NEAR = 0.45;
 const GATE_MS = 20_000;
 const STALL_MS = 2_000;
-/** Long enough to reach the nearest crab and land a few swings on it while it turns its shell to you. */
-const SHELL_MS = 30_000;
+/** Long enough to cross The Caverns 3 to a crab and land a few swings on it while it turns its shell to you. */
+const SHELL_MS = 45_000;
 /** Within a swing of the crab it walks up to. */
 const SWING_REACH = 1.4;
-/** A crab this near is walked to; further off, the Warrior walks the ring looking for one. */
-const CRAB_NEAR = 4;
-/**
- * The Caverns 3's ring, as spots from its top-left corner (docs/plains/plans/caverns/layouts.mjs): up the east side,
- * along the north, down the west and back along the south, round the rock in the middle.
- */
-const RING = [
-  { x: 24, z: 3.5 },
-  { x: 6, z: 3.5 },
-  { x: 6, z: 16.5 },
-  { x: 24, z: 16.5 },
-];
-/** Long enough to walk The Caverns 2's east and middle chambers and back. */
-const MOUND_MS = 40_000;
-/** A mole goes after anyone within 6: walking toward one this near brings it. */
-const MOLE_NEAR = 6;
+/** Long enough to cross The Caverns 2 to a mole and see it go back under. */
+const MOUND_MS = 60_000;
 /** Inside your own light (3.5 units), so the mound is seen in the photo and not only drawn. */
 const LIT_NEAR = 3;
+/** How near it walks to a mole, then stands: well inside LIT_NEAR, as the mole moves about. */
+const MOLE_STAND = 2;
 /** Long enough after arriving for the screen to have faded in from the map before. */
 const SETTLE_MS = 1_500;
-/** The Caverns 2's middle and east chambers, as spots from its top-left corner, walked round in a loop from under the sinkhole. */
-const CHAMBERS = [
-  { x: 18.5, z: 13 },
-  { x: 28, z: 13 },
-  { x: 30, z: 5 },
-  { x: 28, z: 13 },
-  { x: 18.5, z: 13 },
-  { x: 16.5, z: 4 },
-];
 const DRINK_BELOW_HP = 400;
 const POTION_KEY = "1";
 const CAVERNS_2 = { kinds: ["glow-worm", "mole", "pale-newt"], crystals: 3 };
@@ -79,7 +59,17 @@ console.log(`signed in as ${email}`);
 
 /** Keeps, from each frame the field draws, where the Warrior stands, the monsters and the map's ground. */
 const traceFrames = () => {
-  window.seen = { me: null, now: 0, monsters: [], ground: null, hits: new Set(), shells: new Set() };
+  window.seen = { me: null, now: 0, monsters: [], ground: null, hits: new Set(), shells: new Set(), shellShown: false };
+  // The shield number is on screen for under a second, so it is kept as it is drawn: one look a step missed it with 11 of
+  // 18 hits the shell's (CI, 17 Dec 2026). As src/world/plains/damageNumber.ts writes it after the shield: "🛡640",
+  // "🛡1,234", "🛡12.4K".
+  const shield = /^🛡[1-9][\d,]*(\.\d)?[KM]?$/;
+  new MutationObserver((changes) => {
+    if (window.seen.shellShown) return;
+    for (const change of changes)
+      for (const node of change.type === "characterData" ? [change.target] : change.addedNodes)
+        if (shield.test(node.textContent ?? "") || (node.nodeType === 1 && [...node.querySelectorAll("*")].some((el) => shield.test(el.textContent ?? "")))) window.seen.shellShown = true;
+  }).observe(document, { subtree: true, childList: true, characterData: true });
   window.plainsTrace = (frame, ground) => {
     const seen = window.seen;
     seen.ground = ground;
@@ -164,15 +154,15 @@ const cave = async (page) => {
 };
 
 /**
- * Walks a route of spots (from the map's top-left corner) round and round, stepping toward the nearest monster of
- * `kind` instead once one is within `near`, and if asked holding the attack while one is within a swing (held, the
- * attack charges a heavy swing and roots the Warrior, so not while walking), until `done` says so or `ms` runs out.
- * Whether `done` said so.
+ * Walks to the nearest monster of `kind`, wherever it is on the map, along a way planned round the rock (plainsWalk.mjs)
+ * and planned again each step, and stands once it is within `near`: holding the attack there if asked (held, it roots
+ * the Warrior, so not while walking), until `done` says so or `ms` runs out. Whether `done` said so.
+ *
+ * It used to walk a fixed round and turn off it for a monster within 4 or 6 units, in a straight line: with the crabs
+ * or moles in another chamber it met none (5 of CI's runs, 17 to 20 Dec 2026).
  */
-const patrol = async (page, minusZ, { kind, near, route, attack, ms, done }) => {
+const seek = async (page, minusZ, { kind, near, attack, ms, done }) => {
   const until = Date.now() + ms;
-  const { edges } = (await seen(page)).ground;
-  let leg = 0;
   let holding = false;
   const hold = async (on) => {
     if (on === holding) return;
@@ -183,18 +173,17 @@ const patrol = async (page, minusZ, { kind, near, route, attack, ms, done }) => 
   try {
     while (Date.now() < until) {
       if (await done()) return true;
-      const { me, monsters } = await seen(page);
+      const { me, monsters, ground } = await seen(page);
       if (!me || me.dead) return false;
-      const nearest = monsters.filter((m) => m.kind === kind).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
-      const gap = nearest ? Math.hypot(nearest.x - me.x, nearest.z - me.z) : Infinity;
-      await hold(attack && gap <= SWING_REACH);
-      if (gap <= SWING_REACH) await stepWith(page, []);
-      else if (gap <= near) await stepWith(page, keysFor(nearest.x - me.x, nearest.z - me.z, NEAR / 2, minusZ));
-      else {
-        const spot = { x: edges.minX + route[leg].x, z: edges.minZ + route[leg].z };
-        if (Math.hypot(spot.x - me.x, spot.z - me.z) <= NEAR) leg = (leg + 1) % route.length;
-        else await stepWith(page, keysFor(spot.x - me.x, spot.z - me.z, NEAR / 2, minusZ));
-      }
+      const ways = monsters
+        .filter((m) => m.kind === kind)
+        .map((m) => pathTo(ground, me, m, { near }))
+        .filter((way) => way !== null);
+      const way = ways.length > 0 ? ways.reduce((a, b) => (b.length < a.length ? b : a)) : null;
+      const there = way?.length === 1;
+      await hold(attack && there);
+      const head = way && !there ? headFor(ground, way) : null;
+      await stepWith(page, head ? arrowKeys(head.x - me.x, head.z - me.z, minusZ) : []);
     }
     return done();
   } finally {
@@ -204,9 +193,8 @@ const patrol = async (page, minusZ, { kind, near, route, attack, ms, done }) => 
 
 /** Whether a hit on a monster has been the shell's, drawn as a number with the shield, and how many hits were drawn. */
 const shellHit = async (page) => {
-  const { hits, shells } = await seen(page);
-  // The number as src/world/plains/damageNumber.ts writes it after the shield: "🛡640", "🛡1,234", "🛡12.4K".
-  return { shell: shells > 0 && (await page.getByText(/^🛡[1-9][\d,]*(\.\d)?[KM]?$/).count()) > 0, hits, shells };
+  const { hits, shells, shellShown } = await seen(page);
+  return { shell: shells > 0 && shellShown, hits, shells };
 };
 
 try {
@@ -246,7 +234,7 @@ try {
   await page.setViewportSize(ROOMY);
   const minusZ = await upIsMinusZ(page);
   // The crab turns to face whoever it chases, so once it is on the Warrior most hits land on its shell.
-  await patrol(page, minusZ, { kind: "crystal-crab", near: CRAB_NEAR, route: RING, attack: true, ms: SHELL_MS, done: async () => (await shellHit(page)).shell });
+  await seek(page, minusZ, { kind: "crystal-crab", near: SWING_REACH, attack: true, ms: SHELL_MS, done: async () => (await shellHit(page)).shell });
   const shell = await shellHit(page);
   await expect(page, `a hit on a crystal crab's shell shows grey, with a shield (${shell.hits} hits drawn, ${shell.shells} the shell's)`, shell.shell);
   if (shell.shell) await page.screenshot({ path: `${OUT}/plains-caverns-crab-shell.png` });
@@ -274,13 +262,13 @@ try {
   const { edges: below } = (await seen(page)).ground;
   await expect(page, "walked off the sinkhole", walkTo(page, { x: below.minX + 16.5, z: below.minZ + 6 }, minusZ));
 
-  // A mole hunts whoever comes within 6, under ground: walk the chambers until one is on screen as its mound.
+  // A mole hunts whoever comes within 6, under ground: walk to the nearest until one is on screen as its mound.
   const buried = page.getByTestId("plains-monster-buried");
   const moundInLight = async () => {
     const { me, monsters } = await seen(page);
     return me !== null && monsters.some((m) => m.kind === "mole" && !m.up && Math.hypot(m.x - me.x, m.z - me.z) <= LIT_NEAR) && (await buried.count()) > 0;
   };
-  const mound = await patrol(page, minusZ, { kind: "mole", near: MOLE_NEAR, route: CHAMBERS, attack: false, ms: MOUND_MS, done: moundInLight });
+  const mound = await seek(page, minusZ, { kind: "mole", near: MOLE_STAND, attack: false, ms: MOUND_MS, done: moundInLight });
   await expect(page, "a mole under ground shows as its mound", mound);
   await page.screenshot({ path: `${OUT}/plains-caverns-2.png` });
   await toGarden(page);

@@ -13,9 +13,14 @@ name: EAS Update
 # hand doesn't start this.
 #
 #   check    main's tip, not yet published by an earlier run
-#   convex   prod Convex deploy (convex-deploy.yml)    } side by side
+#   tests    waits for `ci` to pass on this commit     } side by side
 #   bundle   the production and staging exports        }
+#   convex   prod Convex deploy (convex-deploy.yml), once the tests passed
 #   publish  the exports, once the prod deploy has succeeded
+#
+# A commit whose tests failed reaches neither prod nor phones (dev Convex and
+# the dev web app already have it). Waiting added about 5 minutes to a release
+# at the median of 17-21 December 2026. A run by hand doesn't wait.
 #
 # The update is never published before prod has its functions, and never
 # when the prod deploy failed: then phones stay on the last release and the
@@ -82,9 +87,44 @@ jobs:
             echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
 
-  convex:
+  # Two pull requests can each pass alone and break main together: 2.17.208
+  # reached phones with main's typecheck failing (#1028 and #1029).
+  tests:
     needs: check
     if: needs.check.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    outputs:
+      outcome: ${{ steps.wait.outputs.outcome }}
+    env:
+      DEPLOYED_SHA: ${{ needs.check.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.DEPLOYED_SHA }}
+      - name: Wait for ci to pass on this commit
+        id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/deploy-wait-tests.mjs
+      - name: Post the held release to Google Chat
+        if: ${{ contains(fromJSON('["failed", "unknown"]'), steps.wait.outputs.outcome) }}
+        env:
+          GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_WEBHOOK_URL }}
+          DEPLOY_OUTCOME: tests-${{ steps.wait.outputs.outcome }}
+          HELD_UPDATE: "true"
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ env.DEPLOYED_SHA }}
+        run: node scripts/chat-notify.mjs convex-deploy
+      # So "Re-run failed jobs" asks again once ci has passed.
+      - name: Fail when the tests didn't pass
+        if: ${{ contains(fromJSON('["failed", "unknown"]'), steps.wait.outputs.outcome) }}
+        run: exit 1
+
+  convex:
+    needs: [check, tests]
+    if: needs.tests.outputs.outcome == 'passed'
     uses: ./.github/workflows/convex-deploy.yml
     with:
       sha: ${{ needs.check.outputs.sha }}
@@ -101,7 +141,7 @@ jobs:
       environment: production
     secrets: inherit
 
-  # The slow part, while Convex deploys: what `eas update` runs itself
+  # The slow part, while the tests finish and Convex deploys: what `eas update` runs itself
   # (eas-cli 27.11.0, build/project/publish.js), with the EAS environment's
   # variables and no .env files.
   bundle:
@@ -154,7 +194,7 @@ jobs:
           retention-days: 3
 
   publish:
-    needs: [check, convex, bundle, plains]
+    needs: [check, tests, convex, bundle, plains]
     # Runs when the bundle or the deploy failed too, to fail clearly.
     if: ${{ always() && needs.check.outputs.publish == 'true' }}
     runs-on: ubuntu-latest
@@ -166,10 +206,23 @@ jobs:
       - name: Wait for prod Convex
         id: gate
         env:
+          TESTS: ${{ needs.tests.outputs.outcome }}
           CONVEX: ${{ needs.convex.outputs.outcome }}
           BUNDLE: ${{ needs.bundle.result }}
           PLAINS: ${{ needs.plains.outputs.outcome }}
         run: |
+          case "$TESTS" in
+            passed) ;;
+            superseded)
+              echo "::notice::main moved past ${DEPLOYED_SHA} while its tests ran, so the run for main's tip deploys and publishes."
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+              ;;
+            *)
+              echo "::error title=Update held back::${DEPLOYED_SHA:0:7} didn't pass ci on main (${TESTS:-no answer}), so prod Convex, the Plains room and phones stay on the last release. The tests job says what to do."
+              exit 1
+              ;;
+          esac
           case "$CONVEX" in
             deployed) ;;
             superseded)

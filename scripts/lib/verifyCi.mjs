@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
 import { blocking, describeChecks } from "./verifyChecks.mjs";
+import { SEED_FILE } from "./seedDiff.mjs";
 import { planVerification } from "./verifyPlan.mjs";
 
 /**
@@ -23,6 +24,7 @@ export const VERIFY_TOOLING = [
   "scripts/sweep-seed.mjs",
   "scripts/lib/diffFiles.mjs",
   "scripts/lib/imageDiff.mjs",
+  "scripts/lib/seedDiff.mjs",
   "scripts/lib/seedTarget.mjs",
   "scripts/lib/stableFrames.mjs",
   "scripts/lib/sweepSeedData.mjs",
@@ -35,6 +37,9 @@ export const VERIFY_TOOLING = [
   "scripts/lib/verifyReport.mjs",
   "scripts/lib/visualVerdict.mjs",
 ];
+
+/** The area whose checks sign in as the people the seed adds (SEED_FILE's fighters). */
+const SEEDED_AREA = "plains";
 
 /** The area whose screens a tooling-only PR renders before and after. */
 const CANARY_AREA = "home";
@@ -50,21 +55,22 @@ const CANARY_AREA = "home";
  * was about 10. By 17 Dec the 12-14 Dec table was a median 62 s off a
  * shard's checks (plains-map-layouts, at the usual 30, took 173-189).
  */
-// Measured: each check's median of its newest 10 passing runs in 159 PR runs since 2026-12-13 (13002 rows); plains-metro-4 (new in #985, no single runs yet) kept at #985's 240; plains-reach-ring (new, no CI runs yet) at its local run's 49; node scripts/check-seconds.mjs.
+// Measured: each check's median of its newest 10 passing runs in 89 PR runs since 2026-12-18 (8697 rows), node scripts/check-seconds.mjs.
 export const CHECK_SECONDS = {
-  "plains-metro-4": 240, chase: 228, "plains-golem-king": 216, "plains-great-yeti": 216, "plains-map-layouts": 193,
-  "spot-on": 177, hop: 176, "mahjong-landscape": 164, mahjong: 158, "plains-crystal-spider": 142, "game-over-back": 122,
-  slicer: 115, "plains-giant-monkey": 109, "arcade-crowd": 108, "cafe-stones": 108, "plains-giant-bull": 107,
-  "backyard-chat": 100, "plains-flyers": 96, "guest-games": 88, "cafe-alike": 86, "plains-outpost": 86,
-  "plains-skill-tree": 77, "plains-top-fence": 76, guess: 75, crossing: 75, "garden-chairs": 75, "plains-beach": 73,
-  "plains-caverns-deep": 73, "world-idle-commits": 67, "plains-skills-hud": 65, "plains-desert": 61, "plains-metro": 61,
-  "plains-party": 61, "plains-ruins": 60, "game-interrupts": 59, "leaderboard-hub": 59, "twig-absence": 59, doubles: 58,
-  "world-nap": 57, "coins-rewin": 56, "plains-mountains": 55, "plains-archer-upgrades": 53,
-  "plains-dark": 52, snakes: 52, "plains-warrior-upgrades": 51, "plains-cave-camp": 50, "plains-reach-ring": 49, "arcade-podium": 48,
-  "cafe-memory": 48, "plains-metro-2": 47, "cafe-bot": 45, "farm-help-notices": 45, "arcade-party-games": 14,
-  "passage-picker-close": 14, "plains-teleport": 14, "coins-podium": 13, "devotional-invite": 13, "world-map-zoom": 13,
-  "leaderboard-link-tab": 12, "plains-class-hud": 12, "merge-suggestions": 10, "offline-back-online": 10,
-  "update-blocker": 9, "hop-scroll": 6,
+  chase: 242, "plains-map-layouts": 236, hop: 199, "mahjong-landscape": 183, "spot-on": 165, mahjong: 146,
+  "plains-crystal-spider": 142, "plains-golem-king": 125, "game-over-back": 119, "plains-great-yeti": 119,
+  "plains-giant-monkey": 117, slicer: 115, "plains-metro-4": 110, "arcade-crowd": 109, "plains-flyers": 107,
+  "cafe-stones": 103, "backyard-chat": 96, "plains-giant-bull": 95, "plains-outpost": 94, "guest-games": 88,
+  "world-idle-commits": 87, "plains-skill-tree": 81, "plains-beach": 80, crossing: 76, guess: 76, "garden-chairs": 75,
+  "cafe-alike": 73, "twig-absence": 73, "plains-caverns-deep": 67, "leaderboard-hub": 65, "plains-metro-2": 65,
+  "plains-top-fence": 65, "plains-party": 61, "plains-metro": 60, "plains-dark": 59, "plains-reach-ring": 59,
+  "coins-rewin": 58, "game-interrupts": 58, "plains-ruins": 58, "arcade-podium": 57, "plains-mountains": 57,
+  "world-nap": 57, "plains-archer-upgrades": 56, "plains-desert": 56, "plains-skills-hud": 56, doubles: 52, snakes: 52,
+  "world-chat-paging": 51, "plains-cave-camp": 50, "cafe-memory": 49, "plains-mage-fourth": 49,
+  "plains-warrior-upgrades": 48, "cafe-bot": 45, "home-furniture": 45, "person-card": 45, "plains-kill-quest": 15,
+  "plains-ranged-creep": 15, "world-map-zoom": 15, "plains-teleport": 14, "arcade-party-games": 13,
+  "devotional-invite": 13, "leaderboard-link-tab": 13, "plains-class-hud": 13, "update-blocker": 12, "coins-podium": 11,
+  "offline-back-online": 11, "merge-suggestions": 9, "hop-scroll": 6,
 };
 export const USUAL_CHECK_SECONDS = 30;
 /**
@@ -149,6 +155,9 @@ const SAFE_NAME = /^[\w-]+$/;
  * - Checks: the web checks of the areas the diff touches (every area for a
  *   core change or a change to verify's own code), a few per shard. A check
  *   whose own file changed runs three times in a row in shards of its own.
+ *   A change to the seed that only adds people (seedOnlyAdds, seedDiff.mjs)
+ *   isn't a change to verify's code: it runs the Plains' checks, whose
+ *   fighters it adds, and whatever else the diff touches.
  * - Screens: each route of those areas, before (the base) and after, as
  *   signed out and admin (four roles for a core change), with the visual
  *   verdict. A change to verify's code alone renders one small area.
@@ -164,18 +173,19 @@ const SAFE_NAME = /^[\w-]+$/;
  *
  * Each shard is one `node scripts/verify.mjs` with `args`. The CI job has
  * already run lint, typecheck and the unit tests, so every shard skips them.
- * @param {{ changed: string[], map: import("./verifyPlan.mjs").FeatureMap, webChecks: string[], sweepRoutes?: string[] }} input webChecks: the names that have a checks/<name>.web.mjs; sweepRoutes: what the Web sweep would open
+ * @param {{ changed: string[], map: import("./verifyPlan.mjs").FeatureMap, webChecks: string[], sweepRoutes?: string[], seedOnlyAdds?: boolean }} input webChecks: the names that have a checks/<name>.web.mjs; sweepRoutes: what the Web sweep would open
  */
-export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [] }) => {
+export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [], seedOnlyAdds = false }) => {
   const plan = planVerification({ changed, map, unattended: true });
   const coversSweep = sweepRoutes.length > 0 && plan.routes.length > 0 && sweepRoutes.every((route) => plan.routes.includes(route));
-  const tooling = changed.filter((file) => VERIFY_TOOLING.some((glob) => matchesGlob(file, glob)));
+  const tooling = changed.filter((file) => VERIFY_TOOLING.some((glob) => matchesGlob(file, glob)) && !(seedOnlyAdds && file === SEED_FILE));
+  const seedGrew = seedOnlyAdds && changed.includes(SEED_FILE);
   const everything = plan.tier === "full" || tooling.length > 0;
   const inMap = (name) => Object.values(map.areas).some((area) => (area.checks ?? []).includes(name));
   const runnable = (name) => webChecks.includes(name) && inMap(name);
 
   const changedChecks = unique(changed.map((file) => CHECK_FILE.exec(file)?.[1]).filter(Boolean)).filter(runnable);
-  const areas = everything ? Object.keys(map.areas) : plan.areas;
+  const areas = everything ? Object.keys(map.areas) : unique([...plan.areas, ...(seedGrew && map.areas[SEEDED_AREA] ? [SEEDED_AREA] : [])]);
   const planned = unique(areas.flatMap((name) => map.areas[name].checks ?? [])).filter(runnable);
   const once = planned.filter((name) => !changedChecks.includes(name));
   for (const name of [...once, ...changedChecks]) {
@@ -184,6 +194,7 @@ export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [] }) => {
 
   const reasons = [
     ...tooling.map((file) => `verify tooling: ${file}`),
+    ...(seedGrew ? [`${SEED_FILE} only adds people: the ${SEEDED_AREA} checks run, not every check`] : []),
     ...plan.reasons,
     ...changedChecks.map((name) => `changed check: ${name} (runs ${CHANGED_CHECK_REPEAT} times in a row)`),
   ];

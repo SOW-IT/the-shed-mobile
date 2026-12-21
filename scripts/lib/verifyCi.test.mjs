@@ -139,6 +139,22 @@ describe("planCiVerify", () => {
     expect(result.reasons[0]).toBe("verify tooling: scripts/verify.mjs");
   });
 
+  test("a seed that only gained people: the Plains' checks and the diff's own, not every check; otherwise it is verify's own code", () => {
+    const seeded = "scripts/lib/sweepSeedData.mjs";
+    const withPlains = { ...map, areas: { ...map.areas, plains: { files: ["src/plains/**"], routes: ["/plains"], checks: ["pews"] } } };
+    const planned = (changed, seedOnlyAdds) => planCiVerify({ changed, map: withPlains, webChecks, seedOnlyAdds });
+    const names = (result) => result.checks.map((check) => check.name);
+    const grew = planned([seeded], true);
+    expect(names(grew)).toEqual(["pews"]);
+    expect(grew.routes).toEqual([]);
+    expect(names(planned([seeded, "src/games/Hop.tsx"], true))).toEqual(["hop", "coins", "pews"]);
+    // Any other tooling file, or a seed that changed what it had, still runs them all.
+    expect(names(planned([seeded, "scripts/sweep-seed.mjs"], true))).toHaveLength(4);
+    expect(names(planned([seeded], false))).toHaveLength(4);
+    // The flag alone, with the seed not in the diff, changes nothing.
+    expect(planned(["README.md"], true).run).toBe(false);
+  });
+
   test("a check name that could break the job's command line is refused", () => {
     const bad = { ...map, areas: { ...map.areas, world: { ...map.areas.world, checks: ["a;b"] } } };
     expect(() => planCiVerify({ changed: ["src/world/World.tsx"], map: bad, webChecks: ["a;b"] })).toThrow(/letters, digits/);

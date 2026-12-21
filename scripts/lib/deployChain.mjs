@@ -62,3 +62,25 @@ export const replayChains = (releaseRuns) => {
   }
   return counts;
 };
+
+// Whether the release of `sha` may reach prod: what the `ci` job (lint, knip,
+// typecheck, unit tests) said about that commit on main.
+//   passed      its newest attempt succeeded
+//   failed      it ended any other way, so prod and phones stay as they are
+//   superseded  main has moved on, and the newer commit's own release follows
+//   waiting     it hasn't finished, or hasn't started
+// `runs` are ci.yml's runs for that commit, newest first, each with its newest
+// attempt's jobs. A run that handed over to its release commit (`ci` skipped)
+// says nothing about this one.
+export const testsVerdict = ({ runs, sha, mainSha }) => {
+  if (mainSha !== sha) return "superseded";
+  for (const run of runs) {
+    if (run.head_sha !== sha || run.head_branch !== "main" || run.event !== "push") continue;
+    const ci = run.jobs.find((job) => job.name === "ci");
+    if (ci?.conclusion === "success") return "passed";
+    if (ci?.conclusion === "skipped") continue;
+    if (ci?.conclusion || run.status === "completed") return "failed";
+    return "waiting";
+  }
+  return "waiting";
+};

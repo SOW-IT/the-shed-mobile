@@ -3,7 +3,7 @@
 // using scripts/verify/feature-map.json. Uses only Node built-ins so CI can
 // run it before `npm ci` and skip installs entirely on static-only PRs.
 import { appendFileSync, readFileSync } from "node:fs";
-import { changedAgainst, resolveDiffBase } from "./lib/diffFiles.mjs";
+import { changedAgainst, resolveDiffBase, seedGrowth } from "./lib/diffFiles.mjs";
 import { shardCount } from "./lib/sweepShards.mjs";
 import { allRoutes, formatSweepSummary, planSweep } from "./lib/verifyPlan.mjs";
 
@@ -41,7 +41,7 @@ if (full) {
     baseLabel = `${base} @ ${diffBase.slice(0, 7)}`;
     const diff = changedAgainst(diffBase, map);
     bumped = diff.bumped;
-    plan = planSweep({ changed: diff.files, map });
+    plan = planSweep({ changed: diff.files, map, seedOnlyAdds: (await seedGrowth(diffBase, diff.files)).seedOnlyAdds });
   }
 }
 

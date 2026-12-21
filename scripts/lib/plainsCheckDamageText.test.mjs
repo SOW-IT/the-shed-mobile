@@ -18,7 +18,7 @@ describe("the Plains checks read damage numbers as the app writes them", () => {
   });
 
   test("plains-caverns-deep's pattern takes a shell's hit, the shield and the number, in every form", () => {
-    const found = /getByText\((\/\^🛡.+?\$\/)\)/u.exec(sourceOf("plains-caverns-deep"));
+    const found = /const shield = (\/\^🛡.+?\$\/);/u.exec(sourceOf("plains-caverns-deep"));
     expect(found, "plains-caverns-deep: no shell-number pattern").not.toBeNull();
     const pattern = new RegExp(found[1].slice(1, -1), "u");
     for (const damage of SAMPLES) expect(pattern.test(`🛡${damageNumber(damage)}`), damageNumber(damage)).toBe(true);

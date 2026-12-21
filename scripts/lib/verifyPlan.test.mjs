@@ -283,6 +283,14 @@ describe("planSweep", () => {
     expect(plan.routes).toEqual([]);
   });
 
+  test("a seed that only gained people opens no screen of its own; one that changed opens them all", () => {
+    const changed = ["scripts/lib/sweepSeedData.mjs"];
+    const real = readFeatureMap();
+    expect(planSweep({ changed, map: real, seedOnlyAdds: true }).run).toBe(false);
+    expect(planSweep({ changed, map: real }).tier).toBe("full");
+    expect(planSweep({ changed: [...changed, "scripts/sweep.mjs"], map: real, seedOnlyAdds: true }).tier).toBe("full");
+  });
+
   test("skips the browser run for unit-only areas", () => {
     const plan = planSweep({ changed: ["convex/billing.ts"], map });
     expect(plan.run).toBe(false);
