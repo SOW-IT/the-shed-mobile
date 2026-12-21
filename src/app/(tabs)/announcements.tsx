@@ -349,6 +349,7 @@ export default function AnnouncementsScreen() {
             <View style={styles.dateRow}>
               <DateInput
                 label="Date"
+                halfWidth
                 value={date}
                 min={toDateInputValue(new Date())}
                 onChange={setDate}

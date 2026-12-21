@@ -110,7 +110,7 @@ export const DateInput = ({
   onChange: (value: string) => void;
   onClear?: () => void;
   needed?: boolean;
-  /** Beside another date: no weekday or icon, which cut the year off on a phone. */
+  /** Beside another date or a time: no weekday or icon, which cut the year off on a phone. */
   halfWidth?: boolean;
 }) => {
   const t = useAppTheme();
