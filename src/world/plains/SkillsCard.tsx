@@ -60,6 +60,8 @@ const PULSE_MS = 120;
 const SHORT_MAX = 400;
 /** The least height of a wide window whose tree has room for a name under each tile. */
 const NAMED_MIN = 560;
+/** Wide enough for the panel at its full 720. Narrower, a wider tree squeezed the detail's Cancel and Choose. */
+const ROOMY_MIN = 750;
 
 export const SkillsCard = ({ onClose, onLearned }: Props) => (
   <PanelFrame head={<PanelTitle icon="sparkles" title="Skills" />} onClose={onClose} closeLabel="Close skills" testID="plains-skills-card" closeTestID="plains-skills-close">
@@ -383,7 +385,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   );
   return wide ? (
     <View style={styles.wideBody}>
-      <ScrollView style={[styles.wideBoard, named && rows.length > 3 ? styles.wideBoardFour : null]}>{board}</ScrollView>
+      <ScrollView style={[styles.wideBoard, named && rows.length > 3 && panel.width >= ROOMY_MIN ? styles.wideBoardFour : null]}>{board}</ScrollView>
       <ScrollView ref={scroller} style={styles.wideDetail} contentContainerStyle={styles.detailScroll} onScroll={track} scrollEventThrottle={32} onContentSizeChange={settle}>
         {inspector}
       </ScrollView>
