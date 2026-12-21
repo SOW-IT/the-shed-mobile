@@ -49,7 +49,7 @@ const Missing = () => {
           icon="albums-outline"
           title="Deck not found"
           message="It may have been deleted or made private."
-          action={{ label: "See all decks", onPress: () => back(router) }}
+          action={{ label: "See all decks", onPress: () => router.dismissTo("/games/guess-words") }}
         />
       </View>
     </Screen>
