@@ -36,7 +36,7 @@ const FieldButton = ({
   label: string;
   display: string;
   hasValue: boolean;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: keyof typeof Ionicons.glyphMap | null;
   onOpen: () => void;
   onClear?: () => void;
   needed?: boolean;
@@ -67,7 +67,7 @@ const FieldButton = ({
             pressed && { opacity: 0.7 },
           ]}
         >
-          <Ionicons name={icon} size={16} color={needed && !hasValue ? t.primary : t.faint} />
+          {icon ? <Ionicons name={icon} size={16} color={needed && !hasValue ? t.primary : t.faint} /> : null}
           <Txt
             numberOfLines={1}
             style={[typography.body, { flex: 1, color: hasValue ? t.text : needed ? t.primary : t.faint }]}
@@ -100,6 +100,7 @@ export const DateInput = ({
   onChange,
   onClear,
   needed,
+  halfWidth = false,
 }: {
   label: string;
   value: string;
@@ -109,6 +110,8 @@ export const DateInput = ({
   onChange: (value: string) => void;
   onClear?: () => void;
   needed?: boolean;
+  /** Beside another date or a time: no weekday or icon, which cut the year off on a phone. */
+  halfWidth?: boolean;
 }) => {
   const t = useAppTheme();
   const [open, setOpen] = useState(false);
@@ -120,9 +123,9 @@ export const DateInput = ({
     <>
       <FieldButton
         label={label}
-        icon="calendar-outline"
+        icon={halfWidth ? null : "calendar-outline"}
         hasValue={current !== null}
-        display={current ? formatDateDisplay(current) : placeholder}
+        display={current ? formatDateDisplay(current, { withWeekday: !halfWidth }) : placeholder}
         onOpen={() => setOpen(true)}
         onClear={onClear ? () => onClear() : undefined}
         needed={needed}

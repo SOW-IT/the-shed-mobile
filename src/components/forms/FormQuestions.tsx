@@ -132,6 +132,7 @@ const DateTimeInput = ({
         <>
           <DateInput
             label="Date"
+            halfWidth
             value={date}
             min={min}
             onChange={(d) => set(d, time)}
@@ -144,6 +145,7 @@ const DateTimeInput = ({
           <View style={{ flex: 1 }}>
             <DateInput
               label="Date"
+              halfWidth
               value={date}
               min={min}
               onChange={(d) => set(d, time || "09:00")}

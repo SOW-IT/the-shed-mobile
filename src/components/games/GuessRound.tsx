@@ -145,6 +145,8 @@ export const RoundScreen = ({
   const pad = { top: (insets?.top ?? 0) + 12, right: (insets?.right ?? 0) + 16, bottom: (insets?.bottom ?? 0) + 12, left: (insets?.left ?? 0) + 16 };
   const word = currentWord(round);
   // The room between the bar and the hints, less a little either side.
+  // Held upright, half the screen is too narrow for a hint on one line: both break after the answer.
+  const upright = width < height;
   const layout = wordLayout(word, width - pad.left - pad.right - 24, height - pad.top - pad.bottom - 96);
   const background = flashing ? (flash.tilt === "got" ? c.got : c.pass) : c.play;
   return (
@@ -163,7 +165,7 @@ export const RoundScreen = ({
                 accessibilityLabel="Pass"
                 testID="guess-pass"
               >
-                <Text style={styles.hint}>‹ Pass: tip up or tap here</Text>
+                <Text style={styles.hint}>{upright ? "‹ Pass\ntip up or tap here" : "‹ Pass: tip up or tap here"}</Text>
               </Pressable>
               <Pressable
                 style={[styles.half, styles.halfRight, { paddingRight: pad.right, paddingBottom: pad.bottom }]}
@@ -172,7 +174,7 @@ export const RoundScreen = ({
                 accessibilityLabel="Got it"
                 testID="guess-got"
               >
-                <Text style={styles.hint}>Got it: tip down or tap here ›</Text>
+                <Text style={[styles.hint, styles.hintRight]}>{upright ? "Got it ›\ntip down or tap here" : "Got it: tip down or tap here ›"}</Text>
               </Pressable>
             </View>
           </View>
@@ -271,4 +273,5 @@ const styles = StyleSheet.create({
   count: { fontFamily: fonts.display, fontSize: 150, lineHeight: 168, color: c.word, fontVariant: ["tabular-nums"] },
   flash: { fontFamily: fonts.display, fontSize: 96, lineHeight: 110, color: c.word, textAlign: "center" },
   hint: { fontSize: 14, fontWeight: "700", color: c.hint },
+  hintRight: { textAlign: "right" },
 });

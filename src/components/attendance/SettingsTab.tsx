@@ -166,7 +166,9 @@ export function SettingsTab({
         <Muted>{section.hint}</Muted>
         <View style={{ height: spacing.sm }} />
         {shown.length === 0 ? (
-          <Muted>{section.list === "weeklies" ? "No weekly tags yet." : "No event tags yet."}</Muted>
+          <View style={{ marginBottom: spacing.md }}>
+            <Muted>{section.list === "weeklies" ? "No weekly tags yet." : "No event tags yet."}</Muted>
+          </View>
         ) : null}
         {shown.map(({ tag, i }) => {
           const key = tag.id ?? `new-${i}`;

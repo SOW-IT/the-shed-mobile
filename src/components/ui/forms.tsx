@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Animated, Easing, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Switch, type SwitchProps, Text, TextInput, type TextInputInstance, View, ViewStyle } from "react-native";
+import { Animated, Easing, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Switch, type SwitchProps, Text, TextInput, type TextInputInstance, useWindowDimensions, View, ViewStyle } from "react-native";
 import { togglePicked } from "@shared/churches";
 import { USE_NATIVE_DRIVER, spacing, typography, useAppTheme, fixedColours } from "@/theme";
 import { fieldTestID } from "./fieldTestID";
@@ -8,6 +8,7 @@ import { useRegisterModal } from "./modalPresence";
 import { KeyboardFrame } from "./keyboardFrame";
 import { FastModal, SowSpinner, Txt } from "./primitives";
 import { useRevealFocusedInput } from "./revealFocus";
+import { segmentFont } from "./segmentFont";
 import { BADGE_MAX_FONT_SCALE, styles } from "./styles";
 import { useSwipeToClose } from "./swipeToClose";
 import { domNode } from "@/lib/webOnly";
@@ -149,7 +150,8 @@ export const ToggleSwitch = (props: SwitchProps) => {
       onPress={() => onValueChange?.(!value)}
       style={styles.switchTarget}
     >
-      <Switch {...props} style={styles.switchOnWeb} />
+      {/* On, react-native-web draws the thumb in its own teal unless it's told here: it ignores thumbColor then. */}
+      <Switch {...props} {...{ activeThumbColor: props.thumbColor }} style={styles.switchOnWeb} />
     </Pressable>
   );
 };
@@ -640,6 +642,13 @@ export const Segmented = ({
   );
   const segmentWidth =
     segments.length > 0 ? (trackWidth - 2 * styles.segmented.padding) / segments.length : 0;
+  const { fontScale } = useWindowDimensions();
+  const fontSize = segmentFont(
+    segments,
+    segmentWidth - 2 * styles.segment.paddingHorizontal,
+    fontScale,
+    Math.min(fontScale, BADGE_MAX_FONT_SCALE)
+  );
   useEffect(() => {
     if (trackWidth === 0) return;
     Animated.timing(slide, {
@@ -685,6 +694,7 @@ export const Segmented = ({
               numberOfLines={1}
               style={[
                 styles.segmentText,
+                { fontSize },
                 { color: selected ? t.text : t.muted },
                 selected && { fontWeight: "700" },
               ]}

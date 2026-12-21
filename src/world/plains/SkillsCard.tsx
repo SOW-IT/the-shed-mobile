@@ -60,6 +60,8 @@ const PULSE_MS = 120;
 const SHORT_MAX = 400;
 /** The least height of a wide window whose tree has room for a name under each tile. */
 const NAMED_MIN = 560;
+/** Wide enough for the panel at its full 720. Narrower, a wider tree squeezed the detail's Cancel and Choose. */
+const ROOMY_MIN = 750;
 
 export const SkillsCard = ({ onClose, onLearned }: Props) => (
   <PanelFrame head={<PanelTitle icon="sparkles" title="Skills" />} onClose={onClose} closeLabel="Close skills" testID="plains-skills-card" closeTestID="plains-skills-close">
@@ -225,6 +227,8 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
       .catch((error: unknown) => setProblem(error instanceof ConvexError && typeof error.data === "string" ? error.data : "Couldn't learn that. Try again."))
       .finally(() => setBusy(false));
   };
+  // The bar runs between the outer columns' middles, however many skills there are.
+  const railEnd = `${50 / rows.length}%` as const;
   const pillScale = pillPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.16] });
   const pointWord = `${job ? "class " : "skill "}${unassigned === 1 ? "point" : "points"}`;
   const board = (
@@ -253,7 +257,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
       {job ? (
         <View style={[styles.rail, !named && hasPairs ? styles.railShort : null, tight ? styles.railTight : null]} pointerEvents="none">
           <View style={styles.trunk} />
-          <View style={[styles.railBar, rows.some((row) => row.at > 0) ? styles.lineOn : null]} />
+          <View style={[styles.railBar, { left: railEnd, right: railEnd }, rows.some((row) => row.at > 0) ? styles.lineOn : null]} />
           <View style={styles.stubs}>
             {rows.map((row) => (
               <View key={row.id} style={styles.stubColumn}>
@@ -381,7 +385,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
   );
   return wide ? (
     <View style={styles.wideBody}>
-      <ScrollView style={styles.wideBoard}>{board}</ScrollView>
+      <ScrollView style={[styles.wideBoard, named && rows.length > 3 && panel.width >= ROOMY_MIN ? styles.wideBoardFour : null]}>{board}</ScrollView>
       <ScrollView ref={scroller} style={styles.wideDetail} contentContainerStyle={styles.detailScroll} onScroll={track} scrollEventThrottle={32} onContentSizeChange={settle}>
         {inspector}
       </ScrollView>
@@ -597,6 +601,8 @@ const styles = StyleSheet.create({
   body: { gap: 10, padding: 12, paddingTop: 6 },
   wideBody: { flexDirection: "row", gap: 10, flexShrink: 1, flexGrow: 1, padding: 10, paddingTop: 4 },
   wideBoard: { flexGrow: 11, flexShrink: 1, flexBasis: 0, minWidth: 0 },
+  // Four skills put eight names side by side: at the usual share "Shadow" and "Assassinate" were cut.
+  wideBoardFour: { flexGrow: 18 },
   wideDetail: { flexGrow: 10, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   detailScroll: { flexGrow: 1 },
   board: { alignItems: "center", paddingHorizontal: 10, paddingTop: 10, paddingBottom: 6, borderRadius: 22, backgroundColor: menu.well, borderWidth: 1, borderColor: menu.hairline },
@@ -615,7 +621,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },
   rail: { alignSelf: "stretch", height: 20, alignItems: "center" },
   trunk: { width: 1, height: 8, backgroundColor: menu.green },
-  railBar: { position: "absolute", top: 8, left: "16.67%", right: "16.67%", height: 1, backgroundColor: menu.edge },
+  railBar: { position: "absolute", top: 8, height: 1, backgroundColor: menu.edge },
   stubs: { position: "absolute", top: 8, left: 0, right: 0, flexDirection: "row" },
   stubColumn: { flex: 1, alignItems: "center" },
   stub: { width: 1, height: 12, backgroundColor: menu.edge },

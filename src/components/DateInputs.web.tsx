@@ -73,7 +73,7 @@ const WebPickerField = ({
 }: {
   label: string;
   type: "date" | "time";
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: keyof typeof Ionicons.glyphMap | null;
   value: string;
   display: string | null;
   placeholder: string;
@@ -102,7 +102,7 @@ const WebPickerField = ({
           backgroundColor: t.inputBackground,
         }}
       >
-        <Ionicons name={icon} size={16} color={needed && !display ? t.primary : t.faint} />
+        {icon ? <Ionicons name={icon} size={16} color={needed && !display ? t.primary : t.faint} /> : null}
         <Txt
           numberOfLines={1}
           style={[typography.body, { flex: 1, color: display ? t.text : needed ? t.primary : t.faint }]}
@@ -152,6 +152,7 @@ export const DateInput = ({
   onChange,
   onClear,
   needed,
+  halfWidth = false,
 }: {
   label: string;
   value: string;
@@ -161,15 +162,17 @@ export const DateInput = ({
   onChange: (value: string) => void;
   onClear?: () => void;
   needed?: boolean;
+  /** Beside another date or a time: no weekday or icon, which cut the year off on a phone. */
+  halfWidth?: boolean;
 }) => {
   const date = parseDateInputValue(value);
   return (
     <WebPickerField
       label={label}
       type="date"
-      icon="calendar-outline"
+      icon={halfWidth ? null : "calendar-outline"}
       value={value}
-      display={date ? formatDateDisplay(date) : null}
+      display={date ? formatDateDisplay(date, { withWeekday: !halfWidth }) : null}
       placeholder={placeholder}
       min={min}
       max={max}

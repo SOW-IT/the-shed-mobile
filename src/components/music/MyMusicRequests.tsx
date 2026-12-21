@@ -786,7 +786,7 @@ const MusicRequestSheetContent = ({
               label="Music link"
               value={spotifyLink}
               onChangeText={changeMusicLink}
-              placeholder="https://open.spotify.com/track/... or playlist/..."
+              placeholder="Paste a Spotify or YouTube link"
               autoCapitalize="none"
             />
 

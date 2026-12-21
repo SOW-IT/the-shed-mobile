@@ -85,6 +85,7 @@ const GroupFormBody = ({
       <View style={styles.datesRow}>
         <DateInput
           label="Start date"
+          halfWidth
           value={startDate}
           onChange={(next) => {
             setStartDate(next);
@@ -93,6 +94,7 @@ const GroupFormBody = ({
         />
         <DateInput
           label="End date"
+          halfWidth
           value={endDate}
           min={startDate}
           onChange={setEndDate}
