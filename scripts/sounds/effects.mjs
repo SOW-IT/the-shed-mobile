@@ -3,7 +3,7 @@
 // Each is { render, peak }: `peak` sets how loud it is beside the others, so
 // a button's tap sits well under a level-up.
 import * as S from "./engine.mjs";
-import { epiano, flute, glock, harp, tape, warmPad } from "./kit.mjs";
+import { epiano, flute, glock, harp, strings, tape, warmPad } from "./kit.mjs";
 
 const { hz, Mix, SR } = S;
 
@@ -64,7 +64,67 @@ const bell = S.fm({ ratio: 2.76, index: 1.5, idxDecay: 10, e: { a: 0.001, d: 0.3
 const chime = S.fm({ ratio: 3.5, index: 0.8, idxDecay: 8, e: { a: 0.001, d: 0.9, s: 0, r: 0.3 } });
 const wood = S.noiseHit({ len: 0.06, bp: 1400, q: 4, decay: 0.012, tone: 0.4, toneDecay: 0.015 });
 const thud = (from = 130, to = 60, len = 0.22, click = 0.15) => S.kick({ from, to, sweep: 0.03, len, click });
-const coin = S.fm({ ratio: 2, index: 0.6, idxDecay: 14, e: { a: 0.001, d: 0.35, s: 0, r: 0.1 } });
+const clink = S.fm({ ratio: 3.17, index: 1.3, idxDecay: 25, e: { a: 0.001, d: 0.16, s: 0, r: 0.05 } });
+const brass = S.saws({ voices: 3, detune: 0.004, cut: 1100, q: 1, e: { a: 0.04, d: 0.5, s: 0.7, r: 0.7 }, vib: 0.003, cutEnv: 2000 });
+const hornCall = S.saws({ voices: 2, detune: 0.003, cut: 1300, q: 0.9, e: { a: 0.05, d: 0.25, s: 0.8, r: 0.35 }, vib: 0.003, cutEnv: 700 });
+const aah = S.saws({ voices: 4, detune: 0.007, cut: 1000, e: { a: 0.14, d: 0.3, s: 0.85, r: 0.7 }, vib: 0.005, cutEnv: 500 });
+
+const fadeEnd = (i, n) => Math.min(1, (n - i) / (0.006 * SR));
+
+const gather = (r, { len = 0.45, from = 350, to = 3400, level = 1 } = {}) => {
+  const n = Math.ceil(len * SR), out = new Float32Array(n), bp = S.biquad("bp", from, 5);
+  for (let i = 0; i < n; i++) {
+    const p = i / n;
+    if (i % 32 === 0) bp.set(from * (to / from) ** p);
+    out[i] = bp(r() * 2 - 1) * p ** 2.2 * level * 3 * fadeEnd(i, n);
+  }
+  return out;
+};
+
+const charge = ({ len = 0.45, from = 170, to = 640, ratio = 1.41, index = 5 } = {}) => {
+  const n = Math.ceil(len * SR), out = new Float32Array(n);
+  let pc = 0, pm = 0;
+  for (let i = 0; i < n; i++) {
+    const p = i / n, f = from * (to / from) ** (p * p);
+    pc += f / SR;
+    pm += (f * ratio) / SR;
+    out[i] = Math.sin(2 * Math.PI * pc + index * p * p * Math.sin(2 * Math.PI * pm)) * p ** 1.6 * fadeEnd(i, n);
+  }
+  return out;
+};
+
+const shimmerFall = (r, { len = 0.75, base = 880, fall = 0.5, ratios = [1, 1.37, 2.13, 2.71, 3.58] } = {}) => {
+  const n = Math.ceil(len * SR), out = new Float32Array(n), ph = ratios.map(() => r());
+  for (let i = 0; i < n; i++) {
+    const t = i / SR, drop = fall ** (t / len);
+    let v = 0;
+    ratios.forEach((k, j) => {
+      ph[j] = (ph[j] + (base * k * drop * (1 + 0.003 * (j - 2))) / SR) % 1;
+      v += (Math.sin(2 * Math.PI * ph[j]) * Math.exp(-t / (0.35 / (1 + j * 0.35)))) / (1 + j * 0.6);
+    });
+    out[i] = v * Math.min(1, t / 0.004) * (0.75 + 0.25 * Math.sin(2 * Math.PI * 13 * t)) * 0.6 * fadeEnd(i, n);
+  }
+  return out;
+};
+
+const rustle = (r, len = 0.25) => {
+  const n = Math.ceil(len * SR), out = new Float32Array(n), hp = S.biquad("hp", 2500, 0.7);
+  let g = 0;
+  for (let i = 0; i < n; i++) {
+    if (i % 220 === 0) g = r() ** 2;
+    out[i] = hp(r() * 2 - 1) * g * Math.sin((Math.PI * i) / n) * 0.8;
+  }
+  return out;
+};
+
+const sizzle = (r, len) => {
+  const n = Math.ceil(len * SR), out = new Float32Array(n), hp = S.biquad("hp", 5000, 0.7);
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    out[i] = hp(r() * 2 - 1) * Math.min(1, t / 0.05) * Math.exp(-t / 0.45) * fadeEnd(i, n);
+  }
+  return out;
+};
 
 /** Builds an effect `len` seconds long from `draw(mix, r)`, with `wet` room, at `peak`. */
 const fx = (seed, len, wet, peak, draw) => ({
@@ -110,10 +170,11 @@ const skillRush = fx(113, 0.6, 0.15, 0.55, (m, r) => {
   m.add("x", 0, whoosh(r, { len: 0.32, from: 300, to: 1400, q: 0.8 }));
   m.add("x", 0, thud(80, 45, 0.25, 0)(0, 0, 0.4));
 });
-/** A blink or a dodge (Warp, Blink, Shadow Step, Smoke Bomb, Backstab): a shimmer up and gone. */
-const skillBlink = fx(114, 0.8, 0.4, 0.45, (m) => {
-  m.add("x", 0, glide({ from: 700, to: 2400, len: 0.22, decay: 0.12 }), { pan: -0.3 });
-  ["B5", "E6", "G#6"].forEach((n, i) => m.add("x", 0.05 + i * 0.04, chime(hz(n), 0.3, 0.2), { pan: i * 0.3 }));
+/** A blink or a dodge (Warp, Blink, Shadow Step, Smoke Bomb, Backstab): a quick "fwip" of air and pitch, gone with a tiny flick on the other side. */
+const skillBlink = fx(114, 0.7, 0.35, 0.45, (m, r) => {
+  m.add("x", 0, whoosh(r, { len: 0.12, from: 1500, to: 6500, q: 1.4, level: 0.7 }), { pan: -0.3 });
+  m.add("x", 0, glide({ from: 700, to: 2400, len: 0.18, decay: 0.08 }), { pan: -0.3 });
+  m.add("x", 0.16, glide({ from: 2800, to: 5200, len: 0.08, decay: 0.03 }), { pan: 0.4, gain: 0.35 });
 });
 /** Fire (Fireball, Pyroblast, the meteors): a soft whoomph with warmth. */
 const skillFire = fx(115, 0.9, 0.3, 0.6, (m, r) => {
@@ -126,17 +187,33 @@ const skillFire = fx(115, 0.9, 0.3, 0.6, (m, r) => {
   m.add("x", 0, out);
   m.add("x", 0, thud(90, 40, 0.35, 0)(0, 0, 0.5));
 });
-/** Arcane (Arcane Orb, Orb Explosion, Chain Reaction): a humming swell and a bell. */
-const skillArcane = fx(116, 1.2, 0.45, 0.5, (m, r) => {
-  for (const n of ["E4", "B4"]) m.add("x", 0, warmPad({ e: { a: 0.12, d: 0.2, s: 0.7, r: 0.5 }, cutEnv: 900 })(hz(n), 0.3, 0.3, r));
-  m.add("x", 0.12, chime(hz("E6"), 0.6, 0.3));
-  m.add("x", 0.2, chime(hz("B6"), 0.6, 0.2), { pan: 0.3 });
+/** Arcane (Arcane Orb, Orb Explosion, Chain Reaction): energy drawn inward (rising filtered noise and an FM tone), let go as a soft thump with an inharmonic shimmer falling away. */
+const skillArcane = fx(116, 1.2, 0.4, 0.5, (m, r) => {
+  m.add("x", 0, gather(r, { level: 0.5 }));
+  m.add("x", 0, charge(), { gain: 0.35 });
+  m.add("x", 0.45, thud(85, 38, 0.35, 0)(0, 0, 0.7));
+  m.add("x", 0.45, S.noiseHit({ len: 0.12, lp: 900, decay: 0.04 })(0, 0, 0.4, r));
+  m.add("x", 0.45, shimmerFall(r), { pan: 0.15, gain: 0.5 });
 });
-/** Healing (Guardian Light, Group Heal, Sanctuary, Hallowed Ground, Lifeward): the draft's spell, shorter: a harp run up and bells. */
-const skillHeal = fx(117, 1.6, 0.45, 0.55, (m, r) => {
-  ["C5", "E5", "G5", "C6", "E6"].forEach((n, i) => m.add("x", i * 0.04, harp({ r: 0.6 })(hz(n), 0.5, 0.32, r), { pan: (i - 2) / 4 }));
-  ["G6", "C7"].forEach((n, i) => m.add("x", 0.25 + i * 0.08, glock(hz(n), 0.8, 0.18), { pan: i - 0.5 }));
-  for (const n of ["C4", "G4"]) m.add("x", 0.05, warmPad({ e: { a: 0.3, d: 0.3, s: 0.7, r: 0.7 }, cutEnv: 1000 })(hz(n), 0.4, 0.2, r));
+const skillArcaneBurst = fx(123, 1.1, 0.45, 0.6, (m, r) => {
+  m.add("x", 0, gather(r, { len: 0.08, from: 1500, to: 4000, level: 0.6 }));
+  m.add("x", 0.06, thud(70, 32, 0.5, 0.05)(0, 0, 0.9));
+  m.add("x", 0.06, S.noiseHit({ len: 0.35, lp: 1800, decay: 0.1 })(0, 0, 0.6, r));
+  m.add("x", 0.06, shimmerFall(r, { len: 1, base: 1150, fall: 0.35 }), { gain: 0.55 });
+});
+const skillArcaneChain = fx(124, 1.2, 0.4, 0.55, (m, r) => {
+  [[0, 1250], [0.16, 990], [0.32, 780]].forEach(([at, base], i) => {
+    m.add("x", at, charge({ len: 0.06, from: 300, to: 900, index: 3 }), { gain: 0.2 });
+    m.add("x", at + 0.06, thud(95 - i * 10, 45, 0.22, 0)(0, 0, 0.55 - i * 0.08));
+    m.add("x", at + 0.06, shimmerFall(r, { len: 0.55, base, fall: 0.6 }), { pan: (i - 1) * 0.5, gain: 0.4 });
+  });
+});
+/** Healing (Guardian Light, Group Heal, Sanctuary, Hallowed Ground, Lifeward): a soft sung "aah" swelling with a breath of air, and drifting motes of light. */
+const skillHeal = fx(117, 1.6, 0.5, 0.55, (m, r) => {
+  for (const n of ["C4", "G4", "E5"]) m.add("x", 0, aah(hz(n), 0.6, 0.3, r));
+  m.add("x", 0, whoosh(r, { len: 0.9, from: 600, to: 2400, q: 0.7, level: 0.25 }));
+  [["E6", 0.1], ["A6", 0.22], ["D6", 0.3], ["G6", 0.42], ["C7", 0.55], ["E7", 0.68]].forEach(([n, at]) =>
+    m.add("x", at + r() * 0.03, glide({ from: hz(n), to: hz(n) * 1.03, len: 0.35, decay: 0.1, attack: 0.02 }), { pan: r() * 1.4 - 0.7, gain: 0.18 }));
 });
 /** Arrows loosed together (the shots and volleys): quick twangs, one after another. */
 const skillVolley = fx(118, 0.7, 0.15, 0.55, (m, r) => {
@@ -161,13 +238,13 @@ const skillHawk = fx(121, 0.7, 0.3, 0.45, (m) => {
   m.add("x", 0, glide({ from: 3200, to: 2200, len: 0.14, decay: 0.08 }), { pan: 0.3 });
   m.add("x", 0.18, glide({ from: 3000, to: 1800, len: 0.2, decay: 0.12 }), { pan: 0.4 });
 });
-/** An ultimate (Arcane Beam, Gale Arrow, Rage, Shadow Veil): a rising swell that opens into a chord and bells. */
+/** An ultimate (Arcane Beam, Gale Arrow, Rage, Shadow Veil): a rising swell and a climbing tone that break into a low boom, a brass chord and a bright sizzle. */
 const ultimate = fx(122, 2.2, 0.5, 0.708, (m, r) => {
   m.add("x", 0, whoosh(r, { len: 0.5, from: 300, to: 3000, q: 0.8, level: 0.7 }));
-  ["D4", "A4", "D5", "F#5"].forEach((n, i) => m.add("x", 0.4 + i * 0.015, epiano(hz(n), 1, 0.4), { pan: (i - 1.5) / 3 }));
-  for (const n of ["D3", "A3"]) m.add("x", 0.4, warmPad({ e: { a: 0.05, d: 0.4, s: 0.7, r: 0.8 }, cutEnv: 1400 })(hz(n), 0.6, 0.3, r));
-  ["A6", "D7", "F#7"].forEach((n, i) => m.add("x", 0.5 + i * 0.07, glock(hz(n), 0.8, 0.16), { pan: i - 1 }));
-  m.add("x", 0.4, thud(90, 40, 0.4, 0)(0, 0, 0.6));
+  m.add("x", 0, glide({ from: 110, to: 440, len: 0.45, decay: 0.5, attack: 0.3 }), { gain: 0.25 });
+  ["D3", "A3", "D4", "F#4"].forEach((n, i) => m.add("x", 0.42, brass(hz(n), 0.9, 0.45, r), { pan: (i - 1.5) / 4 }));
+  m.add("x", 0.4, thud(70, 30, 0.7, 0.1)(0, 0, 0.9));
+  m.add("x", 0.42, sizzle(r, 1.4), { gain: 0.3 });
 });
 
 // ---------------------------------------------------------------- hits and monsters
@@ -177,11 +254,12 @@ const hit = fx(131, 0.45, 0.15, 0.55, (m) => {
   m.add("x", 0, bell(hz("B5"), 0.2, 0.3));
   m.add("x", 0, thud()(0, 0, 0.6));
 });
-/** A critical hit: brighter, with a second ring a fifth up. */
-const crit = fx(132, 0.6, 0.2, 0.65, (m) => {
-  m.add("x", 0, bell(hz("E6"), 0.2, 0.35));
-  m.add("x", 0.03, bell(hz("B6"), 0.2, 0.3), { pan: 0.2 });
-  m.add("x", 0, thud(150, 55, 0.25, 0.2)(0, 0, 0.7));
+/** A critical hit: a harder thump with a crack, a low metal clang and a steely shing falling away. */
+const crit = fx(132, 0.6, 0.2, 0.65, (m, r) => {
+  m.add("x", 0, thud(160, 50, 0.3, 0.3)(0, 0, 0.8));
+  m.add("x", 0, S.noiseHit({ len: 0.05, hp: 1800, decay: 0.012 })(0, 0, 0.8, r));
+  m.add("x", 0.005, bell(hz("D#4"), 0.15, 0.35));
+  m.add("x", 0.02, whoosh(r, { len: 0.16, from: 6500, to: 2500, q: 2, level: 0.45 }), { pan: 0.2 });
 });
 /** A small monster hurt (snails, slimes, bats): a high little "oof". */
 const hurtSmall = fx(133, 0.4, 0.15, 0.4, (m, r) => {
@@ -229,19 +307,20 @@ const youDown = fx(139, 3, 0.45, 0.55, (m, r) => {
 
 // ---------------------------------------------------------------- progress
 
-/** A level up: the draft's harp roll, electric piano chord, flute and bell sparkle. */
+/** A level up: the draft's harp roll and flute, over a swelling string chord, with shimmers climbing away. */
 const levelUp = fx(141, 3.2, 0.45, 0.708, (m, r) => {
   ["F3", "A3", "C4", "F4", "A4", "C5", "F5"].forEach((n, i) => m.add("x", i * 0.06, harp({ r: 1 })(hz(n), 1.5, 0.4, r), { pan: (i - 3) / 5 }));
-  ["F4", "A4", "C5", "E5"].forEach((n, i) => m.add("x", 0.36 + i * 0.02, epiano(hz(n), 1.4, 0.4)));
+  for (const n of ["F3", "C4", "A4", "E5"]) m.add("x", 0.3, strings({ e: { a: 0.25, d: 0.4, s: 0.8, r: 1.2 }, cut: 1600 })(hz(n), 1.4, 0.32, r));
   m.add("x", 0.36, flute({ e: { a: 0.05, d: 0.1, s: 0.9, r: 0.5 } })(hz("A5"), 0.25, 0.45, r));
   m.add("x", 0.6, flute({ e: { a: 0.04, d: 0.1, s: 0.9, r: 0.7 } })(hz("C6"), 1.0, 0.45, r));
-  ["A6", "C7", "F7"].forEach((n, i) => m.add("x", 0.6 + i * 0.08, glock(hz(n), 0.8, 0.16), { pan: i - 1 }));
+  [0, 0.12, 0.24].forEach((at, i) => m.add("x", 0.6 + at, glide({ from: 1400 + i * 350, to: 4200 + i * 700, len: 0.5, decay: 0.2, attack: 0.05 }), { pan: i - 1, gain: 0.12 }));
 });
-/** A quest taken: two rising harp notes. */
-const questAccept = fx(142, 1.1, 0.35, 0.55, (m, r) => {
-  m.add("x", 0, harp({ r: 0.6 })(hz("D5"), 0.4, 0.45, r), { pan: -0.2 });
-  m.add("x", 0.12, harp({ r: 0.6 })(hz("A5"), 0.5, 0.45, r), { pan: 0.2 });
-  m.add("x", 0.12, glock(hz("A6"), 0.5, 0.15));
+/** A quest taken: a page's rustle, a low harp note and a short horn call up a fourth. */
+const questAccept = fx(142, 1.2, 0.35, 0.55, (m, r) => {
+  m.add("x", 0, rustle(r));
+  m.add("x", 0.08, harp({ r: 0.8 })(hz("D3"), 0.6, 0.4, r));
+  m.add("x", 0.08, hornCall(hz("A3"), 0.18, 0.4, r), { pan: -0.1 });
+  m.add("x", 0.3, hornCall(hz("D4"), 0.5, 0.45, r), { pan: 0.1 });
 });
 /** A quest done: a bright four-note fanfare on electric piano and bells. */
 const questDone = fx(143, 1.8, 0.4, 0.7, (m) => {
@@ -249,16 +328,20 @@ const questDone = fx(143, 1.8, 0.4, 0.7, (m) => {
   for (const n of ["C5", "E5", "G5", "C6"]) m.add("x", 0.3, epiano(hz(n), 0.9, 0.38));
   ["E6", "G6", "C7"].forEach((n, i) => m.add("x", 0.32 + i * 0.07, glock(hz(n), 0.7, 0.16), { pan: i - 1 }));
 });
-/** Something picked up (a spoil, a piece of gear): a quick upward pluck. */
-const pickup = fx(144, 0.55, 0.25, 0.45, (m, r) => {
-  m.add("x", 0, harp({ r: 0.4 })(hz("G5"), 0.15, 0.4, r));
-  m.add("x", 0.06, harp({ r: 0.4 })(hz("D6"), 0.2, 0.4, r));
+/** Something picked up (a spoil, a piece of gear): a soft pop and a quick pluck flicked up an octave. */
+const pickup = fx(144, 0.5, 0.25, 0.45, (m, r) => {
+  m.add("x", 0, S.noiseHit({ len: 0.03, bp: 1500, q: 2, decay: 0.006 })(0, 0, 0.4, r));
+  m.add("x", 0, harp({ r: 0.3 })(hz("G5"), 0.08, 0.35, r));
+  m.add("x", 0.045, harp({ r: 0.4 })(hz("G6"), 0.15, 0.4, r));
 });
-/** A potion drunk: a soft gulp and a rising sparkle. */
-const potion = fx(146, 1.3, 0.3, 0.5, (m) => {
+/** A potion drunk: a soft gulp and a few bubbles rising. */
+const potion = fx(146, 1.1, 0.3, 0.5, (m, r) => {
   m.add("x", 0, glide({ from: 260, to: 420, len: 0.12, decay: 0.05 }));
   m.add("x", 0.14, glide({ from: 300, to: 480, len: 0.1, decay: 0.04 }));
-  ["C6", "E6", "G6"].forEach((n, i) => m.add("x", 0.25 + i * 0.05, glock(hz(n), 0.3, 0.14), { pan: (i - 1) * 0.4 }));
+  for (let k = 0; k < 6; k++) {
+    const f = 500 + r() * 900;
+    m.add("x", 0.26 + k * 0.07 + r() * 0.03, glide({ from: f, to: f * 1.8, len: 0.04, decay: 0.025 }), { pan: r() * 1.2 - 0.6, gain: 0.5 });
+  }
 });
 /** A gate's countdown, each second you stand on it: a short, soft high tick. */
 const tick = S.fm({ ratio: 3.5, index: 0.6, idxDecay: 20, e: { a: 0.001, d: 0.12, s: 0, r: 0.05 } });
@@ -277,15 +360,19 @@ const arrive = fx(148, 1.4, 0.45, 0.55, (m, r) => {
 const uiTap = fx(151, 0.2, 0.08, 0.3, (m, r) => {
   m.add("x", 0, wood(0, 0, 0.6, r));
 });
-/** Something bought: coins, then a pleased little chord. */
-const buy = fx(152, 1.6, 0.3, 0.55, (m) => {
-  m.add("x", 0, coin(hz("E6"), 0.15, 0.35), { pan: -0.2 });
-  m.add("x", 0.06, coin(hz("B6"), 0.15, 0.3), { pan: 0.2 });
-  for (const n of ["G5", "B5", "D6"]) m.add("x", 0.16, epiano(hz(n), 0.4, 0.3));
+/** Something bought: a handful of coins clinking down on the counter, then a pleased little chord. */
+const buy = fx(152, 1.4, 0.3, 0.55, (m, r) => {
+  for (let k = 0; k < 5; k++) m.add("x", k * 0.035 + r() * 0.015, clink(2300 + r() * 1700, 0.06, 0.3 + r() * 0.15), { pan: r() - 0.5 });
+  for (const n of ["G5", "B5", "D6"]) m.add("x", 0.2, epiano(hz(n), 0.4, 0.3));
 });
-/** Something sold: coins falling into a pocket. */
-const sell = fx(153, 0.9, 0.25, 0.5, (m) => {
-  ["B6", "G6", "E6", "B5"].forEach((n, i) => m.add("x", i * 0.06, coin(hz(n), 0.15, 0.35), { pan: (i - 1.5) * 0.25 }));
+/** Something sold: coins bouncing, quicker and lower, into a soft pouch. */
+const sell = fx(153, 0.9, 0.25, 0.5, (m, r) => {
+  let at = 0;
+  for (let k = 0; k < 6; k++) {
+    m.add("x", at, clink(3600 - k * 250 + r() * 300, 0.05, 0.38 - k * 0.04), { pan: r() * 0.8 - 0.4 });
+    at += 0.09 * 0.78 ** k;
+  }
+  m.add("x", at + 0.03, S.noiseHit({ len: 0.12, lp: 500, decay: 0.04 })(0, 0, 0.6, r));
 });
 
 /** The Settings panel's sample, played when the Effects slider is let go: a soft two-note chime. */
@@ -307,6 +394,7 @@ export const EFFECTS = {
   sample,
   "swing-sword": swingSword, "swing-staff": swingStaff, "swing-bow": swingBow, "swing-dagger": swingDagger,
   "skill-strike": skillStrike, "skill-spin": skillSpin, "skill-rush": skillRush, "skill-blink": skillBlink, "skill-fire": skillFire, "skill-arcane": skillArcane,
+  "skill-arcane-burst": skillArcaneBurst, "skill-arcane-chain": skillArcaneChain,
   "skill-heal": skillHeal, "skill-volley": skillVolley, "skill-rain": skillRain, "skill-shout": skillShout, "skill-hawk": skillHawk, ultimate,
   hit, crit, "hurt-small": hurtSmall, "hurt-mid": hurtMid, "hurt-big": hurtBig, defeated, "boss-roar": bossRoar, "you-hurt": youHurt, "you-down": youDown,
   "level-up": levelUp, "quest-accept": questAccept, "quest-done": questDone, pickup, potion, "gate-tick": gateTick, arrive,

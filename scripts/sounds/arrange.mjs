@@ -29,6 +29,10 @@ const QUALITIES = {
   "7sus4": [0, 5, 7, 10],
   m7b5: [0, 3, 6, 10],
   dim: [0, 3, 6],
+  13: [0, 4, 7, 10, 14, 21],
+  "7b9": [0, 4, 7, 10, 13],
+  "7#9": [0, 4, 7, 10, 15],
+  m11: [0, 3, 7, 10, 14, 17],
 };
 
 /** "Fmaj7" as its root's midi number in octave 3 and its tones above it. */
@@ -40,19 +44,24 @@ const parse = (symbol) => {
 };
 
 /** A chord symbol voiced from octave 3 up, as the kit writes chords ("F3 A3 C4 E4"). */
-const voicing = (symbol) => {
+export const voicing = (symbol) => {
   const { root, steps } = parse(symbol);
   return steps.map((s) => nameOf(root + s)).join(" ");
 };
 
 /** A chord symbol's root in octave 2, for the bass. */
-const rootOf = (symbol) => nameOf(parse(symbol).root - 12);
+export const rootOf = (symbol) => nameOf(parse(symbol).root - 12);
+
+export const tones = (symbol) => {
+  const { root, steps } = parse(symbol);
+  return steps.map((s) => root + s);
+};
 
 /**
  * A tune written a bar at a time ("E5:1 G5:1 C6:2 | ..."), each bar checked to
  * add up to `beatsPerBar`, so a miscounted bar fails the render, not the ear.
  */
-const tune = (text, startBeat = 0, beatsPerBar = 4) => {
+export const tune = (text, startBeat = 0, beatsPerBar = 4) => {
   const notes = [];
   text
     .trim()
@@ -83,12 +92,25 @@ export const uke = S.pluck({ decay: 0.992, bright: 0.5, body: 300, r: 0.25 });
 export const oud = S.pluck({ decay: 0.994, bright: 0.45, body: 250, r: 0.3 });
 export const dulcimer = S.pluck({ decay: 0.996, bright: 0.6, r: 0.6 });
 export const pizz = S.pluck({ decay: 0.992, bright: 0.35, body: 300, r: 0.1 });
-const softBass = S.pluck({ decay: 0.993, bright: 0.12, body: 160, r: 0.15 });
+export const softBass = S.pluck({ decay: 0.993, bright: 0.12, body: 160, r: 0.15 });
 const lowSaw = S.saws({ voices: 2, cut: 500, e: { a: 0.02, d: 0.25, s: 0.6, r: 0.3 } });
-const wood = S.noiseHit({ len: 0.06, bp: 1400, q: 4, decay: 0.012, tone: 0.4, toneDecay: 0.015 });
+export const wood = S.noiseHit({ len: 0.06, bp: 1400, q: 4, decay: 0.012, tone: 0.4, toneDecay: 0.015 });
 const tom = S.kick({ from: 130, to: 72, sweep: 0.05, len: 0.45, click: 0.05 });
 const highTom = S.kick({ from: 170, to: 95, sweep: 0.04, len: 0.3, click: 0.05 });
-const thud = S.kick({ from: 75, to: 42, sweep: 0.05, len: 0.6, click: 0 });
+export const thud = S.kick({ from: 75, to: 42, sweep: 0.05, len: 0.6, click: 0 });
+
+export const chanter = S.saws({ voices: 1, detune: 0, cut: 2600, q: 1.6, e: { a: 0.012, d: 0.08, s: 0.9, r: 0.05 }, vib: 0.0012 });
+export const pipeDrone = S.saws({ voices: 3, detune: 0.0018, cut: 1100, q: 0.9, e: { a: 0.8, d: 0.3, s: 0.95, r: 0.9 }, vib: 0 });
+export const glass = S.fm({ ratio: 2.005, index: 0.35, idxDecay: 0.35, e: { a: 0.4, d: 2.6, s: 0.45, r: 1.5 } });
+export const mutedTrumpet = S.saws({ voices: 1, detune: 0, cut: 1500, q: 3, e: { a: 0.025, d: 0.2, s: 0.7, r: 0.1 }, vib: 0.004, cutEnv: 1300 });
+export const bassoon = S.saws({ voices: 1, detune: 0, cut: 700, q: 1.2, e: { a: 0.035, d: 0.15, s: 0.8, r: 0.12 }, vib: 0.003 });
+export const gimbri = S.pluck({ decay: 0.991, bright: 0.3, body: 120, r: 0.12 });
+export const upright = S.pluck({ decay: 0.994, bright: 0.15, body: 150, r: 0.15 });
+export const ride = S.noiseHit({ len: 0.6, hp: 5500, bp: 7800, q: 0.7, decay: 0.2 });
+export const clave = S.noiseHit({ len: 0.09, bp: 2400, q: 10, decay: 0.03 });
+export const doum = S.kick({ from: 125, to: 78, sweep: 0.025, len: 0.32, click: 0.12 });
+export const tek = S.noiseHit({ len: 0.07, hp: 1800, bp: 3600, q: 1.5, decay: 0.012 });
+export const bodhran = S.kick({ from: 140, to: 70, sweep: 0.02, len: 0.28, click: 0.25 });
 
 /** Bowed fast, for tension. */
 export const tremolo = (o = {}) => {
@@ -168,6 +190,15 @@ export const drips = (mix, r, bpm, { bus = "drip", chance = 0.09, pool = ["E6", 
   const beats = (mix.n / SR) * (bpm / 60);
   for (let beat = 0; beat < beats; beat += 0.5) if (r() < chance) out.push({ note: pool[Math.floor(r() * pool.length)], beat: beat + r() * 0.3, len: 0.2, pan: r() * 1.6 - 0.8 });
   play(mix, bus, S.fm({ ratio: 3.5, index: 0.8, idxDecay: 8, e: { a: 0.001, d: 1.2, s: 0, r: 0.3 } }), out, bpm, { vel: 0.2, r });
+};
+
+export const mixdown = (mix, r, { sends = {}, reverb = {}, echo, tape: tapeOpts = {}, levels = {} } = {}) => {
+  const b = mix.buses;
+  const ech = echo ? S.delay(S.sum(mix.n, ...echo.from.filter((k) => b[k]).map((k) => [b[k]])), { time: echo.time, fb: echo.fb ?? 0.4, wet: echo.wet ?? 0.35, lp: echo.lp ?? 3000 }) : null;
+  const send = S.sum(mix.n, ...Object.entries(sends).filter(([k]) => b[k]).map(([k, g]) => [b[k], g]), ...(ech ? [[ech]] : []));
+  const rv = S.reverb(send, { room: 0.88, damp: 0.45, wet: 0.42, ...reverb });
+  const dry = S.sum(mix.n, ...Object.keys(b).map((k) => [b[k], levels[k] ?? 1]));
+  return S.normalize(tape(master(mix, [[dry], ...(ech ? [[ech]] : []), [rv]]), r, tapeOpts), 0.89);
 };
 
 // ---------------------------------------------------------------- the band
