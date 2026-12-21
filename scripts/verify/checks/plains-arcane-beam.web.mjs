@@ -37,6 +37,8 @@ const AHEAD = { min: 1.5, max: 2.8 };
 const SIDE = 0.3;
 // A monster in its first second (SPAWN_MS in shared/plains.ts) can't be hit.
 const SPAWN_MS = 1000;
+/** The Mage drinks one of the seed's Grand elixirs under this much HP while lining up. */
+const DRINK_BELOW = 200;
 // Held: in the beam's lane for this long (more than a tick, 250 ms), as the phone drew it.
 const HELD_MS = 400;
 // Over any WINDOW_MS, a monster the beam held may come no nearer than a walking one can, with room to spare: the
@@ -73,7 +75,7 @@ const traceFrames = () => {
   window.taping = false;
   window.plainsTrace = (frame) => {
     const seen = window.seen;
-    seen.me = { id: frame.me.id, x: frame.me.x, z: frame.me.z, heading: frame.me.heading };
+    seen.me = { id: frame.me.id, x: frame.me.x, z: frame.me.z, heading: frame.me.heading, hp: frame.me.hp, dead: frame.me.dead };
     seen.monsters = frame.monsters.map((m) => ({ id: m.id, x: m.x, z: m.z, bornAt: m.bornAt }));
     seen.now = frame.now;
     if (window.taping) window.tape.push({ now: frame.now, me: seen.me, monsters: seen.monsters.map(({ id, x, z }) => ({ id, x, z })) });
@@ -151,7 +153,7 @@ try {
   await intoRuins3(page);
   await page.getByTestId("plains-ultimate-full").waitFor({ state: "attached" });
   await expect(page, "the Ultimate button names the Arcane Beam, ready", page.getByLabel("Arcane Beam, ready", { exact: true }).count().then((n) => n === 1));
-  await expect(page, "a monster to burn comes in line", lineUp(page, "ruins3", { side: SIDE, ahead: AHEAD, spawnMs: SPAWN_MS }).then((way) => way !== null));
+  await expect(page, "a monster to burn comes in line", lineUp(page, "ruins3", { side: SIDE, ahead: AHEAD, spawnMs: SPAWN_MS, drinkBelow: DRINK_BELOW }).then((way) => way !== null));
   await page.evaluate(() => {
     window.tape = [];
     window.taping = true;

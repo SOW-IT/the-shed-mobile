@@ -7,6 +7,7 @@
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { failureLine } from "./checkError.mjs";
+import { drinkIfHurt } from "./plainsFighter.mjs";
 import { PINNED } from "./pinnedBrowser.mjs";
 import { person } from "./sweepSeedData.mjs";
 
@@ -65,7 +66,6 @@ const QUIET_MS = 12_000;
 // The Warrior drinks below this. While it waits a minute or more for the boss, the map's own monsters hit it again and
 // again: a Lv. 50 one could meet the Great Yeti half beaten and fall before a far move came (#920's CI).
 const DRINK_BELOW_HP = 400;
-const POTION_KEY = "1";
 // How near both of one corner's edges counts as backed into it. Stepping
 // away from the boss, or from the gate by that corner, only pushes into the fence there, and a boss that close makes no
 // far move: so the Warrior walks out along the fence until it is OUT_OF_CORNER from the side it was backed against.
@@ -284,14 +284,8 @@ export const keysFor = (dx, dz, dead, minusZ) => {
   return keys;
 };
 
-/** Drinks, as a player would, once the Warrior is hurt enough. A fighter seeded with no potions has nothing to drink. */
-const drinkIfHurt = async (page) => {
-  const me = await page.evaluate(() => window.seen.me);
-  if (me && !me.dead && me.hp < DRINK_BELOW_HP) await page.keyboard.press(POTION_KEY);
-};
-
 const stepWith = async (page, keys) => {
-  await drinkIfHurt(page);
+  await drinkIfHurt(page, DRINK_BELOW_HP);
   for (const key of keys) await page.keyboard.down(key);
   await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + STEP_MS);
   for (const key of keys) await page.keyboard.up(key);
@@ -386,7 +380,7 @@ const leaveCorner = async (page, minusZ, look) => {
  * Why it stopped: "stuck" for a tree, else "done".
  */
 const holdWay = async (page, minusZ, way, box, gates, left, maxMs) => {
-  await drinkIfHurt(page);
+  await drinkIfHurt(page, DRINK_BELOW_HP);
   const keys = keysFor(way.dx, way.dz, 0.3, minusZ);
   const from = await page.evaluate(() => window.seen.me && { x: window.seen.me.x, z: window.seen.me.z, now: window.seen.now });
   if (!from || keys.length === 0) return "done";
@@ -492,7 +486,7 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
     const waitUntil = Math.min(Date.now() + BOSS_WAIT_MS, until);
     while (!(await page.evaluate(() => window.seen.boss !== null))) {
       if (Date.now() > waitUntil) throw new Error(`no ${name} came within ${BOSS_WAIT_MS / 1000} s`);
-      await drinkIfHurt(page);
+      await drinkIfHurt(page, DRINK_BELOW_HP);
       if (!(await clearGate(page, minusZ))) await page.waitForFunction(() => window.seen.boss !== null, undefined, { timeout: WATCH_SLICE_MS }).catch(() => {});
     }
     if (!wasHere) await expect(page, `the banner reads "${banner}" as it comes`, page.waitForFunction((text) => window.seen.banners.includes(text), banner, { timeout: 5000 }).then(() => true, () => false));
@@ -536,7 +530,7 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
       let lastMoveAt = Date.now();
       while (seen.size < moves.length && Date.now() < until && !(await page.evaluate(() => window.seen.me?.dead === true || window.seen.boss === null))) {
         const left = moves.filter((move) => !seen.has(move));
-        await drinkIfHurt(page);
+        await drinkIfHurt(page, DRINK_BELOW_HP);
         const { hp, moving } = await page.evaluate(() => ({ hp: window.seen.boss?.hp ?? null, moving: window.seen.boss?.move != null || window.seen.boss?.stompAt != null }));
         if (moving) lastMoveAt = Date.now();
         if (!provoked && hp < fullHp) await page.evaluate(() => window.seen.begun.push("(hit)"));

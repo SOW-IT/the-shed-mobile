@@ -3,6 +3,8 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { monsterInView } from "../../lib/plainsFighter.mjs";
+import { traceWalker } from "../../lib/plainsWalkToGate.mjs";
 import { RUINS_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -209,6 +211,7 @@ const insideWindow = (page) =>
 try {
   const page = await (await browser.newContext({ ...PINNED, viewport: SMALL_PHONE, deviceScaleFactor: 2 })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
+  await page.addInitScript(traceWalker);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
@@ -228,7 +231,7 @@ try {
   await page.setViewportSize(ROOMY);
   await teleportFromGarden(page, "ruins2", "The Ruins 2");
   await page.getByTestId("plains-minimap-portal-ruins3").waitFor({ state: "attached" });
-  await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
+  await expect(page, "a monster of The Ruins 2 comes into view", monsterInView(page, "ruins2"));
   await page.screenshot({ path: `${OUT}/plains-ruins-2.png` });
 
   await toGarden(page);
@@ -236,7 +239,7 @@ try {
   await expect(page, "walked through The Highlands 2's branch gate into The Ruins 1", walkThrough(page, "plains-minimap-portal-ruins1", "The Ruins 1"));
   await arriveIn(page, "The Ruins 1");
   await page.getByTestId("plains-minimap-portal-highlands2").waitFor({ state: "attached" });
-  await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
+  await expect(page, "a monster of The Ruins 1 comes into view", monsterInView(page, "ruins1"));
   await page.screenshot({ path: `${OUT}/plains-ruins-1.png` });
 
   await toGarden(page);
@@ -244,7 +247,7 @@ try {
   // A dead end (Daniel, 10 Dec): its only gate goes back to The Ruins 2.
   await page.getByTestId("plains-minimap-portal-ruins2").waitFor({ state: "attached" });
   await expect(page, "The Ruins 3's only gate goes back to The Ruins 2", (await page.locator('[data-testid^="plains-minimap-portal-"]').count()) === 1);
-  await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
+  await expect(page, "a monster of The Ruins 3 comes into view", monsterInView(page, "ruins3"));
   await page.screenshot({ path: `${OUT}/plains-ruins-3.png` });
   await toGarden(page);
 } catch (error) {

@@ -19,6 +19,8 @@ const MATCH_TRIES = 6;
 const MATCH_MS = 5000;
 const MAP_SPAN = 24;
 const CLEAR_OF_GATE = 4;
+/** The seed gives each hurt player this many red potions (HURT_PEOPLE in sweepSeedData.mjs). */
+const DRINKS = 2;
 
 mkdirSync(OUT, { recursive: true });
 const RUNS = `${OUT}/.plains-player-hp-runs`;
@@ -81,15 +83,25 @@ const barParts = (name) => {
   return fighter?.querySelector('[data-testid="plains-fighter-hp"]')?.childElementCount ?? null;
 };
 
-/** From now on, the widest your own bar's faded part gets (as a share of its track), and how many frames it was there to read. */
+/**
+ * From now on, the widest your own bar's faded part gets (as a share of its track), how many frames it was there to
+ * read, and whether your HP went down (`hit`): a snail's bump then shows a faded part of its own.
+ */
 const watchLost = () => {
-  window.lostWatch = { frames: 0, widest: 0 };
+  const watch = { frames: 0, widest: 0, hit: false };
+  window.lostWatch = watch;
+  let last = null;
   const look = () => {
+    if (window.lostWatch !== watch) return;
+    const label = [...(document.querySelector('[data-testid="plains-bars"]')?.querySelectorAll("*") ?? [])].find((el) => /^\d+ \/ \d+$/.test(el.textContent ?? ""));
+    const hp = label ? Number(label.textContent.split(" / ")[0]) : last;
+    if (last !== null && hp < last) watch.hit = true;
+    last = hp;
     const lost = document.querySelector('[data-testid="plains-hp-lost"]');
     const track = lost?.parentElement?.getBoundingClientRect().width ?? 0;
     if (lost && track > 0) {
-      window.lostWatch.frames += 1;
-      window.lostWatch.widest = Math.max(window.lostWatch.widest, lost.getBoundingClientRect().width / track);
+      watch.frames += 1;
+      watch.widest = Math.max(watch.widest, lost.getBoundingClientRect().width / track);
     }
     requestAnimationFrame(look);
   };
@@ -173,14 +185,21 @@ try {
   await expect(watching, "the watcher has no bar over their own head", (await watching.locator('[data-testid="plains-me"] [data-testid="plains-fighter-hp"]').count()) === 0);
   await hurtPage.screenshot({ path: `${OUT}/plains-player-hp-hurt-own-hud.png` });
 
-  await hurtPage.evaluate(watchLost);
-  await hurtPage.getByTestId("plains-potions").getByRole("button").first().click();
-  await hurtPage.waitForFunction((hp) => {
-    const label = [...(document.querySelector('[data-testid="plains-bars"]')?.querySelectorAll("*") ?? [])].find((el) => /^\d+ \/ \d+$/.test(el.textContent ?? ""));
-    return label !== undefined && Number(label.textContent.split(" / ")[0]) > hp;
-  }, before.hp);
-  const after = await matchesOwn(watching, hurtPage, hurt.name);
-  const lost = await hurtPage.evaluate(() => window.lostWatch);
+  // A drink a snail bumped into says nothing of the drink (24 + 30 - 8, CI 18 to 21 Dec 2026): the seed has a second.
+  let after = null;
+  let lost = null;
+  for (let drink = 0; drink < DRINKS && (lost === null || lost.hit); drink++) {
+    const from = (await ownHp(hurtPage))?.hp ?? before.hp;
+    await hurtPage.evaluate(watchLost);
+    await hurtPage.getByTestId("plains-potions").getByRole("button").first().click();
+    await hurtPage.waitForFunction((hp) => {
+      const label = [...(document.querySelector('[data-testid="plains-bars"]')?.querySelectorAll("*") ?? [])].find((el) => /^\d+ \/ \d+$/.test(el.textContent ?? ""));
+      return label !== undefined && Number(label.textContent.split(" / ")[0]) > hp;
+    }, from);
+    after = await matchesOwn(watching, hurtPage, hurt.name);
+    lost = await hurtPage.evaluate(() => window.lostWatch);
+  }
+  await expect(hurtPage, "one of the drinks had no bump in it", !lost.hit);
   console.log(`own bar's faded part while drinking: ${JSON.stringify(lost)}`);
   await expect(hurtPage, `your own bar's faded part was there to read while you drank (got ${lost.frames} frames)`, lost.frames > 0);
   await expect(hurtPage, `a heal shows no faded part on your own bar (widest ${lost.widest})`, lost.widest < 0.01);

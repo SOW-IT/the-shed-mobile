@@ -1,6 +1,7 @@
 // Lines a Warrior up on a monster straight east or west of it, for the checks that fire a skill along a row
 // (plains-awakening, plains-charge, plains-warrior-upgrades): one copy, where three had drifted apart. The page keeps
 // the frame trace in `window.seen` (`me`, `monsters`, `now`), as those checks' trace does.
+import { drinkIfHurt } from "./plainsFighter.mjs";
 import { plainsGround, upIsMinusZ } from "./plainsWalkToGate.mjs";
 
 /** How long each step holds its keys, on the room's clock. */
@@ -32,13 +33,15 @@ export const targetOf = ({ PLAINS, clearWay }, map, me, near) => near.find((mons
  * Walks with the arrow keys on `map` until a monster past its first `spawnMs` is straight east or west of the Warrior,
  * within `side` across and between `ahead.min` and `ahead.max` along, and the Warrior faces it. With none in sight past
  * the walls, it walks round toward the nearest by the room's route finder. Returns which way ("ArrowRight" or
- * "ArrowLeft"), or null.
+ * "ArrowLeft"), or null. With `drinkBelow`, the fighter drinks before a step that starts under that much HP (the trace
+ * then keeps `hp` and `dead` in `me`): Awakening's and Arcane Beam's fighters were felled on the way (CI, 18 to 21 Dec 2026).
  */
-export const lineUp = async (page, map, { side, ahead, spawnMs }) => {
+export const lineUp = async (page, map, { side, ahead, spawnMs, drinkBelow = 0 }) => {
   const ground = await plainsGround();
   const minusZ = await upIsMinusZ(page, () => window.seen.me.z);
   const upOrDown = (dz) => ((dz < 0) === minusZ ? "ArrowUp" : "ArrowDown");
   for (let tries = 0; tries < MAX_TRIES; tries++) {
+    if (drinkBelow > 0) await drinkIfHurt(page, drinkBelow);
     const seen = await page.evaluate((spawnMs) => {
       const me = window.seen.me;
       const near = window.seen.monsters.filter((m) => window.seen.now - m.bornAt >= spawnMs).map((m) => ({ x: m.x, z: m.z, dx: m.x - me.x, dz: m.z - me.z })).sort((a, b) => Math.hypot(a.dx, a.dz) - Math.hypot(b.dx, b.dz));
