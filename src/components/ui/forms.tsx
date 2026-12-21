@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Animated, Easing, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Switch, type SwitchProps, Text, TextInput, type TextInputInstance, View, ViewStyle } from "react-native";
+import { Animated, Easing, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Switch, type SwitchProps, Text, TextInput, type TextInputInstance, useWindowDimensions, View, ViewStyle } from "react-native";
 import { togglePicked } from "@shared/churches";
 import { USE_NATIVE_DRIVER, spacing, typography, useAppTheme, fixedColours } from "@/theme";
 import { fieldTestID } from "./fieldTestID";
@@ -8,6 +8,7 @@ import { useRegisterModal } from "./modalPresence";
 import { KeyboardFrame } from "./keyboardFrame";
 import { FastModal, SowSpinner, Txt } from "./primitives";
 import { useRevealFocusedInput } from "./revealFocus";
+import { segmentFont } from "./segmentFont";
 import { BADGE_MAX_FONT_SCALE, styles } from "./styles";
 import { useSwipeToClose } from "./swipeToClose";
 import { domNode } from "@/lib/webOnly";
@@ -620,19 +621,6 @@ export type Segment = {
   messageBadge?: number;
 };
 
-const SEGMENT_FONT = styles.segmentText.fontSize;
-const SEGMENT_FONT_LEAST = 10;
-/** About how wide a letter of a bold segment label is, as a share of its font size. */
-const SEGMENT_LETTER = 0.6;
-
-/** One font size for all the labels, shrunk until the longest fits its segment ("Departments" on a phone was cut). */
-const segmentFont = (labels: string[], segmentWidth: number) => {
-  const room = segmentWidth - 2 * styles.segment.paddingHorizontal;
-  if (room <= 0) return SEGMENT_FONT;
-  const longest = Math.max(...labels.map((label) => label.length));
-  return Math.max(SEGMENT_FONT_LEAST, Math.min(SEGMENT_FONT, room / (longest * SEGMENT_LETTER)));
-};
-
 export const Segmented = ({
   segments,
   active,
@@ -654,7 +642,13 @@ export const Segmented = ({
   );
   const segmentWidth =
     segments.length > 0 ? (trackWidth - 2 * styles.segmented.padding) / segments.length : 0;
-  const fontSize = segmentFont(segments.map((segment) => segment.label), segmentWidth);
+  const { fontScale } = useWindowDimensions();
+  const fontSize = segmentFont(
+    segments,
+    segmentWidth - 2 * styles.segment.paddingHorizontal,
+    fontScale,
+    Math.min(fontScale, BADGE_MAX_FONT_SCALE)
+  );
   useEffect(() => {
     if (trackWidth === 0) return;
     Animated.timing(slide, {
