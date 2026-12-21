@@ -6,7 +6,7 @@ import { arp, brush, drums, epiano, fix, flute, glock, harp, master, pads, play,
 
 const { line, midi, Mix } = S;
 
-/** The Plains: F major, 3/4 at 108 bpm. The flute with the tune over a rocking kalimba, the bass joining at bar 5, a soft kick at 9, glockenspiel and brushes from 13, all thinning to the turn; birds, a small bright room. */
+/** The Plains: F major, 3/4 at 108 bpm. A rocking kalimba alone for four bars, then the flute with the tune and the bass from bar 5, a soft kick at 9, glockenspiel and brushes from 13, all thinning to the turn; birds, a small bright room. */
 const plains = () => {
   const bpm = 108, bpb = 3, bars = 24, r = S.rng(41);
   const mix = room(bpm, bars, bpb);
@@ -23,7 +23,7 @@ const plains = () => {
   play(mix, "bass", softEdges(softBass), span(fix(roots(syms.map(rootOf), [[0, 2], [2, 1, 7]], bpb)), 4, bars, bpb), bpm, { vel: 0.6, r });
   const glockLine = syms.flatMap((s, k) => [{ note: tones(s)[2] + 24, beat: k * bpb + 1, len: 0.5 }, { note: tones(s)[1] + 24, beat: k * bpb + 1.5, len: 1 }]);
   play(mix, "glock", glock, span(glockLine, 12, 20, bpb), bpm, { vel: 0.08, r, pan: 0.4 });
-  play(mix, "kick", softEdges(softKick), span(hits("X.....", bars, bpb, 0.55), 8, 20, bpb), bpm, { r });
+  play(mix, "kick", softEdges(softKick), span(hits("X.....", bars, bpb, 0.35), 8, 20, bpb), bpm, { r });
   play(mix, "brush", softEdges(brush), span(hits("..x.x.", bars, bpb, 0.7), 12, 20, bpb), bpm, { r, humanize: 0.01 });
   birds(mix, r, bpm, { chance: 0.03 });
   return mixdown(mix, r, {
@@ -89,9 +89,9 @@ const beach = () => {
   play(mix, "marimba", marimba, call, bpm, { vel: 0.7, r, humanize: 0.008, pan: -0.2 });
   play(mix, "pan", softEdges(steelPan), fix(answer), bpm, { vel: 0.55, r, humanize: 0.008, pan: 0.3 });
   const strum = syms.flatMap((s, k) => [0.5, 1.5, 2.5, 3.5].flatMap((b) => tones(s).slice(0, 3).map((m, i) => ({ note: m + 12, beat: k * bpb + b + i * 0.03, len: 0.3 }))));
-  play(mix, "uke", softEdges(uke), strum, bpm, { vel: 0.17, r, pan: 0.1 });
+  play(mix, "uke", softEdges(uke), strum, bpm, { vel: 0.24, r, pan: 0.1 });
   play(mix, "bass", softEdges(softBass), fix(roots(syms.map(rootOf), [[0, 1], [1.5, 0.5, 7], [2, 1, 12], [3, 1, 7]])), bpm, { vel: 0.7, r });
-  play(mix, "clave", softEdges(clave), hits("X..X..X...X.X...", bars, bpb, 0.6), bpm, { r, pan: -0.35 });
+  play(mix, "clave", softEdges(clave), hits("X..X..X...X.X...", bars, bpb, 0.9), bpm, { r, pan: -0.35 });
   play(mix, "kick", softEdges(softKick), hits("X.......X.......", bars, bpb, 0.4), bpm, { r });
   waves(mix, r, { level: 0.035 });
   return mixdown(mix, r, {
@@ -101,7 +101,7 @@ const beach = () => {
   });
 };
 
-/** The Highlands: A mixolydian, 9/8 slip jig at 72 bpm (dotted crotchets). A chanter with grace notes over a pipe drone that never changes chord: a slow air, the jig with fiddle and bodhran, then broad again; a steady low wind, open air. */
+/** The Highlands: A mixolydian, 9/8 slip jig at 72 bpm (dotted crotchets). A chanter with grace notes over a pipe drone that never changes chord: a slow air, the jig with fiddle and bodhran, then broad again; a low wind rising and falling, open air. */
 const highlands = () => {
   const bpm = 216, bpb = 9, bars = 20, r = S.rng(53);
   const mix = room(bpm, bars, bpb);
@@ -153,11 +153,11 @@ const ruins = () => {
   air(mix, r, { from: 380, swing: 200, level: 0.01 });
   return mixdown(mix, r, {
     sends: { dulcimer: 0.9, bowls: 0.7, toll: 1, thud: 0.3 },
-    reverb: { room: 0.95, damp: 0.85, wet: 0.5 }, tape: { cut: 4500, ...CLEAN, drive: 2 }, levels: { thud: 0.18, pedal: 0.45 },
+    reverb: { room: 0.95, damp: 0.85, wet: 0.5 }, tape: { cut: 4500, ...CLEAN, drive: 1.6 }, levels: { thud: 0.18, pedal: 0.45 },
   });
 };
 
-/** The Mountains: B flat major, 64 bpm. A theme and three variations for a bright alphorn: alone over a held low B flat, then the strings with the horn's counter-line over a harp, G minor with timpani, then the full theme again; a wide hall, the horn's echo bouncing left and right on the beat. */
+/** The Mountains: B flat major, 64 bpm. A theme and three variations for a bright alphorn: alone over a held low B flat and F, then the strings with the horn's counter-line over a harp, G minor with timpani on the root and fifth, then the full theme again; a wide hall, the horn's echo bouncing left and right on the beat. */
 const mountains = () => {
   const bpm = 64, bpb = 4, bars = 16, r = S.rng(55);
   const mix = room(bpm, bars, bpb);
@@ -172,10 +172,12 @@ const mountains = () => {
   play(mix, "low", cello, fix([{ note: "Bb1", beat: 0, len: 16 }, { note: "F2", beat: 0, len: 16 }]), bpm, { vel: 0.4, r, legato: 1 });
   play(mix, "roots", cello, span(fix(syms.map((s, k) => ({ note: rootOf(s), beat: k * bpb, len: bpb }))), 4, bars, bpb), bpm, { vel: 0.36, r, legato: 1 });
   play(mix, "harp", softEdges(harp()), sections(fix(arp(chords, [0, 1, 2, 3, 2, 1, 2, 3], 0.5)), [4, 8], [12, 16]), bpm, { vel: 0.22, r, pan: -0.35, humanize: 0.01 });
-  play(mix, "timp", softEdges(timpani), [...span(hits("X.......X.......", bars, bpb, 0.35), 8, 12, bpb), ...span(hits("X...............", bars, bpb, 0.35), 12, 16, bpb)], bpm, { r });
+  const kettle = (s, fifth) => { const m = tones(s)[fifth ? 2 : 0] - 12; return m < 41 ? m + 12 : m; };
+  const timp = [...span(hits("X.......X.......", bars, bpb, 0.35), 8, 12, bpb), ...span(hits("X...............", bars, bpb, 0.35), 12, 16, bpb)];
+  play(mix, "timp", softEdges(timpani), timp.map((n) => ({ ...n, note: kettle(syms[Math.floor(n.beat / bpb)], n.beat % bpb > 0) })), bpm, { r });
   return mixdown(mix, r, {
     sends: { horn: 0.7, hornCounter: 0.7, lead: 0.7, harp: 0.6, timp: 0.3, low: 0.3, roots: 0.3 },
-    echo: { from: ["horn"], time: 60 / bpm, fb: 0.32, wet: 0.24, lp: 3500 },
+    echo: { from: ["horn"], time: 60 / bpm, fb: 0.45, wet: 0.3, lp: 3500 },
     reverb: { room: 0.92, damp: 0.15, wet: 0.3 }, tape: CLEAN, levels: { low: 0.5, roots: 0.5 },
   });
 };
@@ -202,7 +204,7 @@ const desert = () => {
   play(mix, "doum", softEdges(doum), hits("X...X..", bars, bpb, 0.4), bpm, { r });
   play(mix, "tek", softEdges(tek), [...span(hits("..x..xx", bars, bpb, 0.5), 0, 12, bpb), ...span(hits("..xx.xx", bars, bpb, 0.55), 12, bars, bpb)], bpm, { r, pan: 0.3, humanize: 0.004 });
   air(mix, r, { from: 700, swing: 300, level: 0.006 });
-  return mixdown(mix, r, { sends: { oud: 0.6, fiddle: 0.7, gimbri: 0.2, drone: 0.3, tek: 0.3 }, reverb: { room: 0.45, damp: 0.7, wet: 0.12 }, tape: { cut: 7000, ...CLEAN, drive: 1.8 }, levels: { drone: 0.8 } });
+  return mixdown(mix, r, { sends: { oud: 0.6, fiddle: 0.7, gimbri: 0.2, drone: 0.3, tek: 0.3 }, reverb: { room: 0.45, damp: 0.7, wet: 0.12 }, tape: { cut: 7000, ...CLEAN }, levels: { drone: 0.8 } });
 };
 
 /** The Outpost, a calm town: A major, 90 bpm. Electric piano, then marimba with the glockenspiel; a brushed groove. */
@@ -225,7 +227,7 @@ const outpost = () =>
     drums: { kick: "X.......X.x.....", brush: "....x.......x...", shaker: ["..x...x...x...x.", 0.8] },
   });
 
-/** The Caverns: A minor, 50 bpm, almost no harmony. One glass-like line, its long echo answering, over a low A; water dripping in a steady figure through the same echo, a deep wet cave. */
+/** The Caverns: A minor, 50 bpm, almost no harmony. One glass-like line, its long echo answering, over a low A; water dripping in a loose figure through the same echo, a deep wet cave. */
 const caverns = () => {
   const bpm = 50, bpb = 4, bars = 14, r = S.rng(42);
   const mix = room(bpm, bars, bpb);
@@ -237,7 +239,7 @@ const caverns = () => {
   play(mix, "pedal", cello, fix([{ note: "A1", beat: 0, len: bars * bpb }]), bpm, { vel: 0.26, r, legato: 1 });
   const figure = [[0, "E7", -0.4], [2.5, "C7", 0.3], [3.25, "A6", 0.5]];
   const dripping = Array.from({ length: bars }, (_, k) => figure.filter((_, i) => i < 2 || k % 2 === 1).map(([at, note, pan]) => ({ note, beat: k * bpb + at, len: 0.1, pan })));
-  play(mix, "drip", softEdges(waterDrop), fix(dripping.flat()), bpm, { vel: 0.5, r, humanize: 0.01 });
+  play(mix, "drip", softEdges(waterDrop), fix(dripping.flat()), bpm, { vel: 0.3, r, humanize: 0.1 });
   return mixdown(mix, r, {
     sends: { glass: 0.8, drip: 1, pedal: 0.3 },
     echo: { from: ["glass", "drip"], time: (60 / bpm) * 1.5, fb: 0.5, wet: 0.36, lp: 2200 },

@@ -98,7 +98,7 @@ export const wood = S.noiseHit({ len: 0.06, bp: 1400, q: 4, decay: 0.012, tone: 
 const tom = S.kick({ from: 130, to: 72, sweep: 0.05, len: 0.45, click: 0.05 });
 const highTom = S.kick({ from: 170, to: 95, sweep: 0.04, len: 0.3, click: 0.05 });
 export const thud = S.kick({ from: 75, to: 42, sweep: 0.05, len: 0.6, click: 0 });
-export const timpani = S.kick({ from: 104, to: 92, sweep: 0.09, len: 1.3, click: 0.04 });
+export const timpani = (freq, dur, vel, r) => S.kick({ from: freq * 1.13, to: freq, sweep: 0.09, len: 1.3, click: 0.04 })(freq, dur, vel, r);
 
 export const chanter = S.saws({ voices: 1, detune: 0, cut: 2600, q: 1.6, e: { a: 0.012, d: 0.08, s: 0.9, r: 0.05 }, vib: 0.0012 });
 export const pipeDrone = S.saws({ voices: 3, detune: 0.0018, cut: 1100, q: 0.9, e: { a: 0.8, d: 0.3, s: 0.95, r: 0.9 }, vib: 0 });

@@ -10,7 +10,7 @@ const { hz, Mix, SR } = S;
 // A short sound with a little room and tape warmth.
 const finish = (mix, r, wet = 0.3) => {
   const room = S.reverb(mix.bus("x"), { room: 0.82, damp: 0.5, wet, loop: false });
-  return tape(S.sum(mix.n, [mix.bus("x")], [room]), r, { loop: false, wow: 0.0005, cut: 7000, hiss: 0.001, crackle: 0 });
+  return tape(S.sum(mix.n, [mix.bus("x")], [room]), r, { loop: false, wow: 0.0003, cut: 7000, hiss: 0.001, crackle: 0 });
 };
 
 /** The last 20 ms faded out, so a tail still ringing at the end can't click. */
@@ -192,7 +192,7 @@ const skillRush = fx(113, 0.6, 0.15, 0.55, (m, r) => {
 const skillBlink = fx(114, 0.7, 0.35, 0.45, (m, r) => {
   m.add("x", 0, whoosh(r, { len: 0.1, from: 1500, to: 6500, q: 1.4, level: 1 }), { pan: -0.4 });
   m.add("x", 0.1, whoosh(r, { len: 0.12, from: 6500, to: 2000, q: 1.4, level: 0.8 }), { pan: 0.4 });
-  m.add("x", 0, glide({ from: 700, to: 2400, len: 0.18, decay: 0.08 }), { pan: -0.3, gain: 0.25 });
+  m.add("x", 0, glide({ from: 700, to: 2400, len: 0.18, decay: 0.08 }), { pan: -0.3, gain: 0.35 });
   m.add("x", 0.16, glide({ from: 2800, to: 5200, len: 0.08, decay: 0.03 }), { pan: 0.4, gain: 0.35 });
 });
 /** Fire (Fireball, Pyroblast, the meteors): a soft whoomph with warmth. */
@@ -274,7 +274,7 @@ const hit = fx(131, 0.45, 0.15, 0.55, (m, r) => {
 });
 /** A critical hit: a harder thump with a crack, a low metal clang and a steely shing falling away. */
 const crit = fx(132, 0.6, 0.2, 0.65, (m, r) => {
-  m.add("x", 0, thud(170, 45, 0.32, 0.35)(0, 0, 0.85));
+  m.add("x", 0, thud(170, 45, 0.32, 0.35)(0, 0, 0.7));
   m.add("x", 0, S.noiseHit({ len: 0.12, hp: 1800, decay: 0.025 })(0, 0, 0.7, r), { pan: 0.15 });
   m.add("x", 0.005, bell(hz("D#4"), 0.2, 0.45));
   m.add("x", 0.012, bell(hz("A4"), 0.2, 0.3), { pan: -0.2 });
@@ -314,10 +314,10 @@ const bossRoar = fx(137, 1.8, 0.45, 0.708, (m, r) => {
   m.add("x", 0, thud(70, 35, 0.6, 0)(0, 0, 0.6));
   m.add("x", 0.3, thud(70, 35, 0.6, 0)(0, 0, 0.5));
 });
-/** You hit: a soft thump with a short low knock. */
+/** You hit: a soft thump with a dull, muffled smack. */
 const youHurt = fx(138, 0.45, 0.15, 0.55, (m, r) => {
   m.add("x", 0, thud(120, 50, 0.25, 0.1)(0, 0, 0.6));
-  m.add("x", 0, S.noiseHit({ len: 0.12, lp: 2500, decay: 0.045 })(0, 0, 1, r));
+  m.add("x", 0, S.noiseHit({ len: 0.14, lp: 1100, decay: 0.055 })(0, 0, 1.3, r));
 });
 /** You fall: a slow harp run down to a low chord. */
 const youDown = fx(139, 3, 0.45, 0.55, (m, r) => {
@@ -349,7 +349,7 @@ const questDone = fx(143, 1.8, 0.4, 0.56, (m) => {
   ["E6", "G6", "C7"].forEach((n, i) => m.add("x", 0.32 + i * 0.07, glock(hz(n), 0.7, 0.16), { pan: i - 1 }));
 });
 /** Something picked up (a spoil, a piece of gear): a soft pop and a single low pluck. */
-const pickup = fx(144, 0.7, 0.25, 0.5, (m, r) => {
+const pickup = fx(144, 0.7, 0.25, 0.62, (m, r) => {
   m.add("x", 0, S.noiseHit({ len: 0.03, bp: 1500, q: 2, decay: 0.006 })(0, 0, 0.3, r));
   m.add("x", 0, harp({ r: 0.3 })(hz("D5"), 0.12, 0.45, r));
 });
