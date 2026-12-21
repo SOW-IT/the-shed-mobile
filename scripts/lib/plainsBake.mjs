@@ -39,6 +39,7 @@ async function fieldHashes(page) {
     const plants = hasMeadow(map) ? plantsOn(art).filter((p, i) => bakedPlant(map, i) && !isBlocked(field.layout, p)) : [];
     if (plants.length && !grade) throw new Error("Missing meadow palette for " + map);
     const input = {
+      tracks: field.tracks, cave: field.cave, levers: field.engine?.levers, drains: field.drains,
       map, region, grade, art, plants, base: url(name), light: mask && url(mask + "-light.png"),
       portals: field.portals, trees: field.trees, snow: field.snow ?? [], fire: HEALING_SPOTS.find((spot) => spot.place === map),
     };
@@ -77,7 +78,7 @@ export async function bake(page) {
   writeFileSync(new URL("./plainsBake.json", import.meta.url), JSON.stringify(hashes, null, 2) + "\n");
 }
 
-async function paint({ map, region, grade, art, plants, base, light, portals, trees, snow, fire }) {
+async function paint({ tracks, cave, levers, drains, map, region, grade, art, plants, base, light, portals, trees, snow, fire }) {
   const image = async (src) => {
     const img = new Image();
     img.src = src;
@@ -164,6 +165,111 @@ async function paint({ map, region, grade, art, plants, base, light, portals, tr
     c.fillRect(-1, -1, 2, 2);
     c.restore();
   };
+  const camp = map === "cavecamp";
+  const station = region === "metro";
+  if (cave || camp || station) {
+    // Split-tone the stone. On platforms use the existing lamp mask to pick
+    // out reflected strips of light without painting across live rails.
+    const sodium = [255, 170, 42];
+    const pixels = c.getImageData(0, 0, w, h);
+    const data = pixels.data;
+    const shadows = cave ? [25, 16, 68] : camp ? [59, 25, 55] : [8, 29, 64];
+    const highlights = cave ? [110, 228, 248] : camp ? [255, 184, 80] : [182, 245, 249];
+    for (let i = 0; i < data.length; i += 4) {
+      const tone = (data[i] + 2 * data[i + 1] + data[i + 2]) / 1020;
+      const amber = station ? Math.min(1, Math.max(0, (data[i] - data[i + 2] + 4) / 26)) : 0;
+      const t = tone ** 2;
+      for (let j = 0; j < 3; j++) {
+        const top = highlights[j] + (sodium[j] - highlights[j]) * amber;
+        data[i + j] = data[i + j] * 0.62 + (shadows[j] * (1 - t) + top * t) * 0.38 + (tone - 0.5) * 68;
+      }
+    }
+    c.putImageData(pixels, 0, 0);
+    c.save();
+    c.globalCompositeOperation = "screen";
+    const gleam = (a, b, tint, size) => {
+      pool(a, b, unit * size, deep * size * 0.82, tint + "72");
+      for (let i = 0; i < 24; i++) {
+        const px = a + (random() - 0.5) * unit * size * 1.38;
+        const py = b + (random() - 0.5) * deep * size;
+        const r = unit * (0.011 + random() * 0.024);
+        pool(px, py, r * 4, r * 4, tint + "80");
+        oval(px, py, r, r, "#fffce3bd");
+      }
+    };
+    if (camp) {
+      // Lantern heads and feet in the original painting.
+      for (const [a, b] of [[110, 28], [210, 24], [310, 28], [110, 162], [310, 162]]) {
+        const px = w * a / 420;
+        const py = h * b / 194;
+        pool(px, py, w * 0.047, h * 0.1, "#ffb328ca");
+        gleam(px, py + h * 0.12, "#ff9b26", 2.4);
+      }
+      if (fire) gleam(x(fire.x), y(fire.z), "#ff861a", 3.5);
+    }
+    if (cave) {
+      // Mineral seams only. The moving darkness still controls visibility
+      // and the bright halo belongs exclusively to a lit crystal.
+      for (const crystal of cave.crystals) {
+        const a = x(crystal.x);
+        const b = y(crystal.z);
+        pool(a, b, unit * 1.4, deep * 0.72, "#9d59ff74");
+        for (let i = 0; i < 17; i++) {
+          const angle = random() * Math.PI * 2;
+          const d = 0.32 + random() ** 2 * 0.89;
+          const px = a + unit * d * Math.cos(angle);
+          const py = b + deep * d * Math.sin(angle);
+          oval(px, py, unit * 0.08, deep * 0.025, i % 2 ? "#62e7ffd0" : "#dbabffaf", angle);
+        }
+      }
+      if (cave.daylight) gleam(x(cave.daylight.x), y(cave.daylight.z), "#88f3ff", cave.daylight.reach);
+      // Broken rings where drips land on the damp stone.
+      for (let i = 0; i < 19; i++) {
+        const a = random() * w;
+        const b = random() * h;
+        pool(a, b, unit * 0.86, deep * 0.38, "#358feb45");
+        for (const radius of [0.19, 0.33]) {
+          c.beginPath();
+          c.ellipse(a, b, unit * radius, deep * radius * 0.43, 0, i, i + 4.8);
+          c.strokeStyle = "#8ddcff69";
+          c.lineWidth = 1.4;
+          c.stroke();
+        }
+      }
+      for (let i = 0; i < 47; i++) {
+        const a = random() * w;
+        const b = random() * h;
+        pool(a, b, unit * 2, deep * 0.94, i % 2 ? "#26bede29" : "#823eff36", -0.32);
+        for (let j = 0; j < 6; j++) {
+          oval(a + (random() - 0.5) * unit, b + (random() - 0.5) * deep * 0.5, unit * random() * 0.15, 0.9, "#8fedff68", -0.2);
+        }
+      }
+    }
+    if (station) {
+      // Match the post feet in Trains.tsx. Never bake a red or green state.
+      for (const track of tracks ?? []) {
+        const across = track.along === "x";
+        for (const end of [false, true]) {
+          const a = across ? (end ? track.maxX - 0.9 : track.minX + 0.9) : track.minX - 0.25;
+          const b = across ? track.minZ - 0.25 : (end ? track.maxZ - 0.9 : track.minZ + 0.9);
+          pool(x(a), y(b), unit * 0.85, deep * 0.47, "#fff3ac94");
+        }
+      }
+      for (const drain of drains ?? []) pool(x(drain.x), y(drain.z), unit, deep * 0.55, "#36dfff55");
+      for (const lever of levers ?? []) gleam(x(lever.x), y(lever.z), "#ffbb43", 1.15);
+      for (let i = 0; i < 750; i++) {
+        const px = Math.floor(random() * w);
+        const py = Math.floor(random() * h);
+        const k = (py * w + px) * 4;
+        if (data[k + 1] < 170) continue;
+        const tint = data[k] > data[k + 2] ? "#ffbd41" : "#82efff";
+        pool(px, py, unit * 0.74, 3, tint + "65");
+        oval(px, py, random() * unit * 0.21, 0.8, "#fffde975");
+      }
+    }
+    for (const gate of portals) gleam(x(gate.x), y(gate.z), cave ? "#46eaff" : "#ffbf48", 2.1);
+    c.restore();
+  }
   for (const tree of trees) {
     const a = x(tree.x);
     const b = y(tree.z);
