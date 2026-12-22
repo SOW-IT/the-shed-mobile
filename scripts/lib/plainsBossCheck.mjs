@@ -161,6 +161,8 @@ const traceFrames = ({ kind, starMarks, beganApartMs }) => {
     charge: () => making("charge") && marks() >= 1,
     // The Great Yeti's ice breath: its cone on the ground.
     breath: () => making("breath") && marks() >= 1,
+    leap: () => making("leap") && marks() >= 1,
+    rocks: () => making("barrage") && marks() >= 1,
     // The Great Yeti's avalanche: a warning lane for each boulder (two or three, as many as fit on the map).
     avalanche: () => making("avalanche") && marks() >= 2,
     // A chain's later charge: aimed again after the first.
