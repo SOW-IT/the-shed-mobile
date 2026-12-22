@@ -175,19 +175,25 @@ export const Butterflies = memo(function Butterflies({ cam, art, sight, time }: 
 type SnowProps = { k: number; height: number; time: LoopTime; count: number };
 
 const SNOW_FALLS = { near: 0.104, far: 0.046 };
-const SNOW_STEPS = 24;
+/** How far round its sway a layer goes in one fall, in radians: a little more than once, so the two never line up. */
+const SNOW_SWAYS = 8;
+const SNOW_BLOWS = loopSteps(24, (share) => ({ x: Math.sin(share * 2 * Math.PI) * 6 }));
 
-// A 20.4-unit tile covers even the widest camera plus horizontal drift. It blows to each side and back once a fall. Calm mode holds both.
+// A 20.4-unit tile covers even the widest camera plus horizontal drift. Calm mode holds both.
 const SnowLayer = ({ k, height, time, count, near }: SnowProps & { near: boolean }) => {
   const tile = 10.2 * k;
   const rows = Math.ceil(height / tile) + 1;
-  const clock = useLoopClock(1000 / SNOW_FALLS[near ? "near" : "far"], time);
-  const steps = useMemo(() => loopSteps(SNOW_STEPS, (share) => ({ x: Math.sin(share * 2 * Math.PI) * 6, y: (share - 1) * tile })), [tile]);
+  const falls = SNOW_FALLS[near ? "near" : "far"];
+  const down = useLoopClock(1000 / falls, time);
+  const across = useLoopClock((2 * Math.PI * 1000) / (SNOW_SWAYS * falls), time);
+  const steps = useMemo(() => loopSteps(1, (share) => ({ y: (share - 1) * tile })), [tile]);
   return (
-    <Loop clock={clock} steps={steps} style={[styles.abs, { left: -6, top: 0, width: tile * 2, height: rows * tile, opacity: Math.sqrt(count / 30) }]}>
-      {Array.from({ length: rows }, (_, i) => (
-        <Image key={i} source={near ? NEAR : FAR} resizeMode="stretch" testID={near ? "plains-snow-near" : "plains-snow-far"} style={[styles.abs, { left: 0, top: i * tile, width: tile * 2, height: tile }]} />
-      ))}
+    <Loop clock={across} steps={SNOW_BLOWS} style={[styles.abs, { left: -6, top: 0 }]}>
+      <Loop clock={down} steps={steps} style={{ width: tile * 2, height: rows * tile, opacity: Math.sqrt(count / 30) }}>
+        {Array.from({ length: rows }, (_, i) => (
+          <Image key={i} source={near ? NEAR : FAR} resizeMode="stretch" testID={near ? "plains-snow-near" : "plains-snow-far"} style={[styles.abs, { left: 0, top: i * tile, width: tile * 2, height: tile }]} />
+        ))}
+      </Loop>
     </Loop>
   );
 };
