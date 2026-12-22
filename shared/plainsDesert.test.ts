@@ -484,7 +484,7 @@ describe("the Sand Wyrm, The Desert 3's boss", () => {
     expect(field.monsters.filter((m) => m.kind === SAND_WYRM_KIND)).toHaveLength(1);
   });
 
-  test("up close it thrashes a 3.2 ring round itself; from 3 units off it burrows at you or sends sand up all round it, and from 7 to 9 it only burrows", () => {
+  test("up close it thrashes a 3.2 ring round itself; from 3 units off it burrows at you, blasts sand at you or sends it up all round it, and from 7 to 9 it only burrows", () => {
     expect(wyrm.stomp).toMatchObject({ windupMs: 1300, radius: 3.2, triggerRange: 3 });
     const burrow = moveSpecOf(SAND_WYRM_KIND, "burrow");
     const star = moveSpecOf(SAND_WYRM_KIND, "star");
@@ -504,7 +504,7 @@ describe("the Sand Wyrm, The Desert 3's boss", () => {
       return [...kinds].sort();
     };
     expect(kindsAt(2)).toEqual(["stomp"]);
-    expect(kindsAt(5)).toEqual(["burrow", "star"]);
+    expect(kindsAt(5)).toEqual(["breath", "burrow", "star"]);
     expect(kindsAt(8)).toEqual(["burrow"]);
     expect(kindsAt(9.5)).toEqual([]);
   });

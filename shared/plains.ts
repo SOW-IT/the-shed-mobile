@@ -771,6 +771,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.5,
     spoil: { id: "lobster-tail", chance: 0.025 },
     gait: "glide",
+    move: { kind: "lunge", windupMs: 700, flightMs: 220, gapMs: { min: 8000, max: 12000 }, triggerRange: 2.2, reach: 2, radius: 0.6, damage: { min: 18, max: 22 }, knockback: 1, recoverMs: 300 },
   },
   deer: {
     name: "Deer",
@@ -795,6 +796,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.68,
     spoil: { id: "boar-tusk", chance: 0.025 },
     gait: "trot",
+    move: { kind: "charge", windupMs: MOVE_WINDUP_MS, flightMs: 380, gapMs: { min: 7000, max: 10000 }, triggerRange: 4, minRange: 2.5, reach: 4.2, past: 0.8, radius: 0.7, damage: { min: 60, max: 68 }, knockback: 1, recoverMs: 300 },
   },
   hawk: {
     name: "Hawk",
@@ -835,28 +837,31 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     spoil: { id: "red-snail-shell", chance: 0.2 },
     gait: "glide",
     stomp: { windupMs: STOMP_WINDUP_MS, radius: STOMP_RADIUS, triggerRange: 2.6, damage: { min: 40, max: 48 }, knockback: 1.4, gapMs: STOMP_GAP_MS },
+    moves: [{ kind: "throw", windupMs: 900, flightMs: 600, gapMs: { min: 3500, max: 6000 }, triggerRange: 6, reach: 6, radius: 1, damage: { min: 14, max: 17 }, knockback: 0.3, chillMs: 2000 }],
   },
   // The Forest 3's boss (Daniel, 9 Dec: "a big monkey that throws many many coconuts and many directions and charges
-  // towards you as well"): a barrage of coconuts at you, a star of them all round it, and a charge.
+  // towards you as well"): a barrage of coconuts at you, a star of them all round it, a charge, and a stomp up close.
   "giant-monkey": {
     name: "Giant Monkey",
     plural: "giant monkeys",
     level: 19,
     hp: 4500,
-    touch: { min: 46, max: 53 },
+    touch: { min: 42, max: 48 },
     exp: GIANT_MONKEY_EXP,
     wanderSpeed: WALK_SPEED * 0.3,
     chaseSpeed: WALK_SPEED * 0.5,
     spoil: { id: "banana", chance: 0.2 },
     gait: "leap",
     steady: true,
+    stomp: { windupMs: STOMP_WINDUP_MS, radius: STOMP_RADIUS, triggerRange: 2.4, damage: { min: 32, max: 38 }, knockback: 1.7, gapMs: BOSS_MOVE_GAP_MS },
     moves: [
       { kind: "barrage", windupMs: MOVE_WINDUP_MS, flightMs: 550, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, reach: 6, radius: 0.85, damage: { min: 32, max: 38 }, knockback: 0.6, shots: { count: 5, everyMs: 350 } },
       { kind: "star", windupMs: 900, flightMs: 550, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, reach: 4, radius: 0.85, damage: { min: 32, max: 38 }, knockback: 0.6, rays: { count: 8, at: [2, 4] } },
       { kind: "charge", windupMs: 800, flightMs: 500, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, minRange: 2.5, reach: 6, radius: 0.8, damage: { min: 70, max: 80 }, knockback: 1.8, recoverMs: 800 },
     ],
   },
-  // The Highlands 3's boss (Daniel, 9 Dec, Q1: "giant bull"): two stomps in a row up close, three charges from further off.
+  // The Highlands 3's boss (Daniel, 9 Dec, Q1: "giant bull"): two stomps in a row or a kick
+  // of rocks up close, three charges or the rocks from further off.
   // The second stomp winds up as long as the bump guard (BUMP_GUARD_MS) lasts, so it can land on whoever the first hit.
   "giant-bull": {
     name: "Giant Bull",
@@ -871,7 +876,10 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     gait: "trot",
     steady: true,
     stomp: { windupMs: 1200, radius: 3, triggerRange: 3, damage: { min: 95, max: 110 }, knockback: 1.6, gapMs: BOSS_MOVE_GAP_MS, again: { windupMs: BUMP_GUARD_MS } },
-    moves: [{ kind: "charge", windupMs: MOVE_WINDUP_MS, flightMs: 450, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, minRange: 3, reach: 5, radius: 0.75, damage: { min: 85, max: 98 }, knockback: 1.8, recoverMs: 1000, chain: { count: 3, windupMs: 400 } }],
+    moves: [
+      { kind: "charge", windupMs: MOVE_WINDUP_MS, flightMs: 450, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, minRange: 3, reach: 5, radius: 0.75, damage: { min: 85, max: 98 }, knockback: 1.8, recoverMs: 1000, chain: { count: 3, windupMs: 400 }, weight: 2 },
+      { kind: "barrage", windupMs: 800, flightMs: 600, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, reach: 6, radius: 0.95, damage: { min: 56, max: 64 }, knockback: 0.5, shots: { count: 3, everyMs: 700 } },
+    ],
   },
   // The Ruins (Daniel, 8 Dec, Q5): "bats dart in/out like the hawk dive". A bat dives sooner and more often than the
   // hawk and is low for less time after, so it is in reach in short bursts. Its own flight (Daniel, 10 Dec: "the eagle
@@ -901,6 +909,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.62,
     spoil: { id: "old-bone", chance: 0.025 },
     gait: "trot",
+    move: { kind: "throw", windupMs: 700, flightMs: 550, gapMs: { min: 6000, max: 9000 }, triggerRange: 5, minRange: 2.5, reach: 5, radius: 0.85, damage: { min: 40, max: 46 }, knockback: 0.5 },
   },
   mummy: {
     name: "Mummy",
@@ -913,6 +922,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.46,
     spoil: { id: "linen-wrap", chance: 0.025 },
     gait: "glide",
+    move: { kind: "breath", windupMs: 750, flightMs: 150, gapMs: { min: 11000, max: 15000 }, triggerRange: 2.8, reach: 3, radius: 3, cone: 0.5, damage: { min: 30, max: 35 }, knockback: 0, chillMs: 1500 },
   },
   // "Golems slow heavy hitters" (Q5): the slowest walker in the Ruins, with a slam that winds up a full second over a
   // small ring round it, so it can be walked out of.
@@ -973,6 +983,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.8,
     spoil: { id: "wolf-pelt", chance: 0.025 },
     gait: "trot",
+    move: { kind: "lunge", windupMs: MOVE_WINDUP_MS, flightMs: 260, gapMs: { min: 5000, max: 7500 }, triggerRange: 3, reach: 2.8, radius: 0.6, damage: { min: 95, max: 107 }, knockback: 1.2 },
     pack: 5,
   },
   // Its own flight (Daniel, 10 Dec): it soars higher than the hawk on its wide circle, then stoops, holding its height
@@ -1019,6 +1030,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     moves: [
       { kind: "breath", windupMs: 750, flightMs: 250, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, minRange: 3.2, reach: 6, radius: 6, cone: 0.5, damage: { min: 118, max: 134 }, knockback: 0.6, chillMs: 3000 },
       { kind: "avalanche", windupMs: 1500, flightMs: 1600, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 9, minRange: 3.2, reach: 9, radius: 0.8, lanes: { count: 3, every: 3.4 }, damage: { min: 132, max: 150 }, knockback: 1.4 },
+      { kind: "leap", windupMs: 900, flightMs: 600, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 7, reach: 7, radius: 1.9, damage: { min: 135, max: 154 }, knockback: 1.6, recoverMs: 800 },
     ],
   },
   // The Desert (Daniel, 9 Dec): "scorpions (poison sting: a hit leaves a short damage-over-time)". Its touch poisons:
@@ -1066,8 +1078,8 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     gait: "hop",
     move: VULTURE_BONES,
   },
-  // The Desert 3's boss: a thrash round itself up close, and from further off it burrows and bursts up under you, or
-  // sends sand spouting up all round it. No hit stuns or pushes it.
+  // The Desert 3's boss: a thrash round itself or a blast of sand up close, and from further off it burrows and bursts up
+  // under you, blasts sand, or sends it spouting up all round it. No hit stuns or pushes it.
   "sand-wyrm": {
     name: "Sand Wyrm",
     plural: "sand wyrms",
@@ -1084,11 +1096,12 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     moves: [
       { kind: "burrow", windupMs: 1100, flightMs: 600, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 9, minRange: 3, reach: 9, radius: 2.0, damage: { min: 175, max: 195 }, knockback: 1.8 },
       { kind: "star", windupMs: 1000, flightMs: 500, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 7, minRange: 3, reach: 5, radius: 1.0, damage: { min: 160, max: 180 }, knockback: 1.0, rays: { count: 8, at: [2.5, 5] } },
+      { kind: "breath", windupMs: 1000, flightMs: 300, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 7, reach: 7, radius: 7, cone: 0.42, damage: { min: 165, max: 185 }, knockback: 0.8, chillMs: 2500 },
     ],
   },
   // The Caverns 1's one monster (docs/plains/plans/caverns.md, "Monsters"): it inches along, stretching out and then
-  // pulling its tail up, and its tail glows, so it is seen anywhere in the dark. Touch only; beaten, it leaves a puddle
-  // of glow (the phone draws it from the kill).
+  // pulling its tail up, and its tail glows, so it is seen anywhere in the dark. From a few steps off it spits glow;
+  // beaten, it leaves a puddle of glow (the phone draws it from the kill).
   "glow-worm": {
     name: "Glow-worm",
     plural: "glow-worms",
@@ -1100,6 +1113,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.55,
     spoil: { id: "glow-sac", chance: 0.025 },
     gait: "inch",
+    move: { kind: "throw", windupMs: 900, flightMs: 550, gapMs: { min: 6000, max: 9000 }, triggerRange: 5, minRange: 2.5, reach: 5, radius: 1, damage: { min: 88, max: 100 }, knockback: 0.4 },
     glows: true,
   },
   // The Caverns 2: a mound of earth that can't be hit, coming up under whoever is near with a ring first, then dizzy
@@ -1206,9 +1220,10 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     ],
   },
   // The Caverns 4's boss (docs/plains/plans/caverns.md, "The Crystal Spider"): in the dark you see its eight red eyes.
-  // Up close it sweeps its legs round itself; from further off it shoots web, which slows whoever it catches. About
-  // every 25 s it puts the lights out and drops from the roof on someone. Lighting a crystal it stands in the light of
-  // dazzles it for 3 s, once a crystal between two lights-outs: the one thing that stops it. No hit stuns or pushes it.
+  // Up close it sweeps its legs round itself or charges; from further off it charges or shoots web, which slows
+  // whoever it catches. About every 25 s it puts the lights out and drops from the roof on someone. Lighting a crystal it
+  // stands in the light of dazzles it for 3 s, once a crystal between two lights-outs: the one thing that stops it. No hit
+  // stuns or pushes it.
   "crystal-spider": {
     name: "Crystal Spider",
     plural: "crystal spiders",
@@ -1222,7 +1237,10 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     gait: "scuttle",
     steady: true,
     stomp: { windupMs: 1300, radius: 3.2, triggerRange: 3, damage: { min: 205, max: 230 }, knockback: 1.7, gapMs: BOSS_MOVE_GAP_MS },
-    moves: [{ kind: "throw", windupMs: 900, flightMs: 500, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 9, minRange: 3, reach: 9, radius: 1.8, damage: { min: 170, max: 190 }, knockback: 0.6, chillMs: 3000 }],
+    moves: [
+      { kind: "throw", windupMs: 900, flightMs: 500, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 9, minRange: 3, reach: 9, radius: 1.8, damage: { min: 170, max: 190 }, knockback: 0.6, chillMs: 3000, weight: 2 },
+      { kind: "charge", windupMs: 900, flightMs: 700, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 8, reach: 8, past: 3, radius: 1.1, damage: { min: 180, max: 202 }, knockback: 1.6, recoverMs: 1000 },
+    ],
     lightsOut: {
       everyMs: 25_000,
       screech: { kind: "screech", windupMs: 1500, flightMs: 0, gapMs: BOSS_MOVE_GAP_MS, triggerRange: Number.POSITIVE_INFINITY, reach: 0, radius: 0, damage: { min: 0, max: 0 }, knockback: 0 },
@@ -1245,6 +1263,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.75,
     spoil: { id: "chewed-ticket", chance: 0.025 },
     gait: "scurry",
+    move: { kind: "lunge", windupMs: 800, flightMs: 230, gapMs: { min: 10000, max: 14000 }, triggerRange: 2.4, reach: 2.2, radius: 0.6, damage: { min: 142, max: 158 }, knockback: 1 },
   },
   // The Metro 2: it flutters about and shakes its dust over you (a ring where you stand), which slows your walk for 3 s,
   // as the Great Yeti's breath does (docs/plains/plans/metro.md, "Monsters").
@@ -1343,6 +1362,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.8,
     spoil: { id: "spark-coil", chance: 0.025 },
     gait: "zip",
+    move: { kind: "star", windupMs: 800, flightMs: 250, gapMs: { min: 9000, max: 13000 }, triggerRange: 2.6, reach: 1.7, radius: 0.75, damage: { min: 165, max: 182 }, knockback: 0.8, rays: { count: 5, at: [1.7] } },
     arcs: 2,
   },
   // The Metro 4's boss (docs/plains/plans/metro.md, "The Runaway Engine"): it laps its loop clockwise and stops at each
@@ -1748,19 +1768,19 @@ export const caveOf = (map: PlainsMap) => PLAINS[map].cave;
  * The Caverns 1, "The Cave Mouth", as docs/plains/plans/caverns/layouts.mjs draws it: two chambers joined by a 5-unit
  * tunnel. Round 3: its west gate leads to The Lantern Camp, no longer straight on to The Caverns 2 (Daniel, 14 Dec).
  */
-const CAVERNS_1 = drawnLayout({ round: 3, w: 30, d: 16, boxes: [[8, 0, 12, 5.5], [8, 10.5, 12, 5.5]] });
+const CAVERNS_1 = drawnLayout({ round: 4, w: 30, d: 16, boxes: [[8, 0, 12, 5.5], [8, 10.5, 12, 5.5]] });
 /**
  * The Caverns 2, "The Burrows": three chambers joined by two short tunnels, zig-zag, and the way up to The Desert 2 in
  * the middle one's roof. Round 2: its east gate leads back to The Lantern Camp, no longer to The Caverns 1.
  */
-const CAVERNS_2 = drawnLayout({ round: 2, w: 34, d: 20, boxes: [[21, 0, 4, 10.5], [21, 15.5, 4, 4.5], [8, 0, 4, 3.5], [8, 8.5, 4, 11.5]] });
+const CAVERNS_2 = drawnLayout({ round: 3, w: 34, d: 20, boxes: [[21, 0, 4, 10.5], [21, 15.5, 4, 4.5], [8, 0, 4, 3.5], [8, 8.5, 4, 11.5]] });
 /** The Caverns 3, "The Crystal Ring": a ring tunnel round a block of rock, with a pocket in the middle, The Geode. */
 const CAVERNS_3 = drawnLayout({ round: 1, w: 30, d: 20, boxes: [[9, 5, 12, 2], [9, 13, 12, 2], [18, 7, 3, 6], [27, 0, 3, 3], [0, 0, 3, 3], [27, 17, 3, 3], [0, 17, 3, 3]] });
 /**
  * The Caverns 4, "The Spider's Hollow": an antechamber, one tunnel, and a round hollow with five crystals in a ring
  * round its boss. The hollow's corners are rock, rounding it off.
  */
-const CAVERNS_4 = drawnLayout({ round: 1, w: 34, d: 20, boxes: [[20, 0, 4, 7.5], [20, 12.5, 4, 7.5], [16, 0, 4, 3.5], [0, 0, 4, 3.5], [16, 16.5, 4, 3.5], [0, 16.5, 4, 3.5]] });
+const CAVERNS_4 = drawnLayout({ round: 2, w: 34, d: 20, boxes: [[20, 0, 4, 7.5], [20, 12.5, 4, 7.5], [16, 0, 4, 3.5], [0, 0, 4, 3.5], [16, 16.5, 4, 3.5], [0, 16.5, 4, 3.5]] });
 /**
  * The Lantern Camp, between The Caverns 1 and 2 (Daniel, 14 Dec 2026: "a resting place similar to the outpost but for lvl
  * 50+"): one chamber with rock in its four corners, a gate in the middle of each side. Its lanterns light it, so it
@@ -1834,12 +1854,12 @@ const spurRails = (drawn: { at: (x: number, z: number) => Spot }, spur: { dir: "
  * The Metro 1, "The Sunken Platform", as docs/plains/plans/metro/layouts.mjs draws it: a platform north and south of one
  * line across the middle, a wall in two corners. You come down from The Desert 3 onto the south platform.
  */
-const METRO_1 = drawnLayout({ round: 1, w: 30, d: 16, boxes: [[0, 0, 6, 4], [24, 12, 6, 4]] });
+const METRO_1 = drawnLayout({ round: 2, w: 30, d: 16, boxes: [[0, 0, 6, 4], [24, 12, 6, 4]] });
 /**
  * The Metro 2, "The Junction": two lines crossing in the middle, so four platforms, a wall in each corner, and three
  * drain grates (docs/plains/plans/metro/layouts.mjs).
  */
-const METRO_2 = drawnLayout({ round: 1, w: 34, d: 20, boxes: [[0, 16, 5, 4], [29, 0, 5, 4], [0, 0, 5, 3.5], [29, 16.5, 5, 3.5]] });
+const METRO_2 = drawnLayout({ round: 2, w: 34, d: 20, boxes: [[0, 16, 5, 4], [29, 0, 5, 4], [0, 0, 5, 3.5], [29, 16.5, 5, 3.5]] });
 /**
  * The Metro 3, "The Depot": one live line across the middle and a siding either side of it, two parked carriages on each
  * (solid, cover from a leap or a lunge), and four drain grates (docs/plains/plans/metro.md, "The maps").
@@ -1854,7 +1874,7 @@ const METRO_3 = drawnLayout({ round: 1, w: 34, d: 20, crowd: 1.1, boxes: [[6, 5,
  * barrier (two blocks with a 6-unit way between), a strip of platform 2.5 wide, then a loop of track round the old
  * booking hall (solid), with a spur west and a spur north to buffer stops and a lever by each.
  */
-const METRO_4 = drawnLayout({ round: 1, w: 34, d: 20, boxes: [[11, 7.75, 10, 4.5], [27, 0, 2, 7], [27, 13, 2, 7]] });
+const METRO_4 = drawnLayout({ round: 2, w: 34, d: 20, boxes: [[11, 7.75, 10, 4.5], [27, 0, 2, 7], [27, 13, 2, 7]] });
 const METRO_4_LOOP = loopRails(METRO_4, { x: 6.5, z: 3.5, w: 18, d: 13 });
 const METRO_4_RAILS: EngineRails = {
   ...METRO_4_LOOP,
@@ -1895,10 +1915,10 @@ const SIGNPOST_SPOT = { x: -7.6, z: 5.0 };
  * (the orchestrator, 13 Dec: "if moving or trimming the water a little does it without changing the map's look").
  */
 const LONG_MEADOW = drawnLayout({ round: 1, w: 30, d: 13, ovals: [[15, 6.5, 3, 1.5]] });
-const SNAIL_HOLLOW = drawnLayout({ round: 1, w: 26, d: 20, boxes: [[0, 12, 7, 8], [19, 12, 7, 8]] });
+const SNAIL_HOLLOW = drawnLayout({ round: 2, w: 26, d: 20, boxes: [[0, 12, 7, 8], [19, 12, 7, 8]] });
 const THREE_CLEARINGS = drawnLayout({ round: 1, w: 32, d: 18, crowd: 1.35, boxes: [[0, 11, 10, 7], [22, 11, 10, 7], [11, 0, 10, 6]] });
 const WINDING_WOOD = drawnLayout({ round: 1, w: 32, d: 16, crowd: 1.1, boxes: [[9, 0, 4, 10], [19, 6, 4, 10]] });
-const GREAT_TREE = drawnLayout({ round: 1, w: 26, d: 20, ovals: [[13, 11, 3.6, 2.6]] });
+const GREAT_TREE = drawnLayout({ round: 2, w: 26, d: 20, ovals: [[13, 11, 3.6, 2.6]] });
 /**
  * The rock pool sits on the shore line, so there is no 2-unit slot between it and the sea (map-layouts.md: no way
  * through under 5). It runs 0.2 past the bottom edge: an oval's rim is open ground, so one that only touched the edge
@@ -1906,27 +1926,27 @@ const GREAT_TREE = drawnLayout({ round: 1, w: 26, d: 20, ovals: [[13, 11, 3.6, 2
  */
 const LONG_SHORE = drawnLayout({ round: 1, w: 36, d: 10, ovals: [[20, 9, 2.2, 1.2]] });
 /** The inlet, above and below the 5-unit bridge to the islet. */
-const SANDBAR = drawnLayout({ round: 1, w: 34, d: 10, boxes: [[22, 0, 3, 2.5], [22, 7.5, 3, 2.5]] });
+const SANDBAR = drawnLayout({ round: 2, w: 34, d: 10, boxes: [[22, 0, 3, 2.5], [22, 7.5, 3, 2.5]] });
 /**
  * Two cliffs make a broad step: the low meadow to the west, the high meadow to the east, a rise between. The cliffs
  * leave the two meadows far apart, so it holds more monsters than its ground alone gives (`crowd`).
  */
-const STAIR = drawnLayout({ round: 1, w: 30, d: 18, crowd: 1.3, boxes: [[0, 0, 12, 8], [18, 10, 12, 8]] });
+const STAIR = drawnLayout({ round: 2, w: 30, d: 18, crowd: 1.3, boxes: [[0, 0, 12, 8], [18, 10, 12, 8]] });
 /** Four rocky tors fill the corners, and the roads cross in the middle. */
-const CROSSROADS = drawnLayout({ round: 1, w: 28, d: 20, boxes: [[0, 0, 7, 5.5], [21, 0, 7, 5.5], [0, 14.5, 7, 5.5], [21, 14.5, 7, 5.5]] });
+const CROSSROADS = drawnLayout({ round: 2, w: 28, d: 20, boxes: [[0, 0, 7, 5.5], [21, 0, 7, 5.5], [0, 14.5, 7, 5.5], [21, 14.5, 7, 5.5]] });
 /** An L: a cliff fills the south-west, and the Giant Bull holds the corner between the leg and the pasture. */
-const BULLS_CORNER = drawnLayout({ round: 1, w: 30, d: 20, boxes: [[0, 10, 18, 10]] });
+const BULLS_CORNER = drawnLayout({ round: 2, w: 30, d: 20, boxes: [[0, 10, 18, 10]] });
 /** Two courts and the one doorway between them, 5 units wide (map-layouts.md, "The 21 layouts"). */
-const GATEHOUSE = drawnLayout({ round: 1, w: 28, d: 16, boxes: [[13, 0, 1.5, 5.5], [13, 10.5, 1.5, 5.5]] });
+const GATEHOUSE = drawnLayout({ round: 2, w: 28, d: 16, boxes: [[13, 0, 1.5, 5.5], [13, 10.5, 1.5, 5.5]] });
 /** Four rooms round a crossed wall, a doorway in each arm. */
 const FOUR_COURTS = drawnLayout({
-  round: 1,
+  round: 2,
   w: 26,
   d: 20,
   boxes: [[12.25, 0, 1.5, 2.2], [12.25, 7.2, 1.5, 5.6], [12.25, 17.8, 1.5, 2.2], [0, 9.25, 3.6, 1.5], [8.6, 9.25, 8.8, 1.5], [22.4, 9.25, 3.6, 1.5]],
 });
 /** The antechamber, a passage 6 units wide, and the hall the Golem King keeps to. */
-const THRONE_HALL = drawnLayout({ round: 1, w: 34, d: 14, boxes: [[14, 0, 6, 4], [14, 10, 6, 4]] });
+const THRONE_HALL = drawnLayout({ round: 2, w: 34, d: 14, boxes: [[14, 0, 6, 4], [14, 10, 6, 4]] });
 /** The smallest map: no blocks, three gates a few steps apart, the shop and the bonfire between them. */
 const OUTPOST = drawnLayout({ round: 1, w: 18, d: 13 });
 // Their trees keep TREE_EDGE_CLEAR from every edge and wall, off the roads and away from the gates, start, signpost,
@@ -1936,11 +1956,11 @@ const TREES_RUINS2 = [[7.6, -4.4], [-9.4, -2.2], [-9.4, 6.2]] as const;
 const TREES_RUINS3 = [[-6.6, 2.4], [-13.4, 2.4], [6.6, -4.4], [13.4, -4.4], [6.6, 2.4], [13.4, 2.4]] as const;
 const TREES_OUTPOST = [[-0.6, 1.4]] as const;
 /** A switchback: three ledges, one above the next, joined at alternate ends by gaps in two long rock bands. */
-const PASS_ROAD = drawnLayout({ round: 1, w: 24, d: 20, crowd: 1.5, boxes: [[0, 5.5, 17, 2], [7, 12.5, 17, 2]] });
+const PASS_ROAD = drawnLayout({ round: 2, w: 24, d: 20, crowd: 1.5, boxes: [[0, 5.5, 17, 2], [7, 12.5, 17, 2]] });
 /** Down one side of a rock spur from the north edge and back up the other. */
-const HORSESHOE = drawnLayout({ round: 1, w: 28, d: 16, crowd: 1.1, boxes: [[11, 0, 6, 10]] });
+const HORSESHOE = drawnLayout({ round: 2, w: 28, d: 16, crowd: 1.1, boxes: [[11, 0, 6, 10]] });
 /** The pass up the west side and, through a gap in its cliff, the Great Yeti's shelf, open fence to bottom for its avalanche. */
-const SUMMIT_SHELF = drawnLayout({ round: 1, w: 26, d: 18, crowd: 1.2, boxes: [[7, 0, 2, 5.5], [7, 12.5, 2, 5.5]] });
+const SUMMIT_SHELF = drawnLayout({ round: 2, w: 26, d: 18, crowd: 1.2, boxes: [[7, 0, 2, 5.5], [7, 12.5, 2, 5.5]] });
 // No trunk fits on The Mountains 1: its ledges are 5 to 5.5 units deep, and a trunk keeps TREE_EDGE_CLEAR from rock on
 // both sides. The Mountains 3's stand on the Yeti's shelf, the pass being 7 wide with the road down its middle.
 const TREES_MOUNTAINS2 = [[-10.4, 4.4], [-6.8, -1.6], [6.6, -4.4], [10.2, 0.8], [8.2, 4.4]] as const;
@@ -1950,7 +1970,7 @@ const OASIS = drawnLayout({ round: 1, w: 34, d: 18, ovals: [[12, 8, 2.8, 1.6]] }
 /** Two open basins and a pass 6 units wide between two mesas. */
 const CANYON = drawnLayout({ round: 1, w: 34, d: 16, crowd: 1.25, boxes: [[13, 0, 8, 5], [13, 11, 8, 5]] });
 /** A round bowl with its corners cut off by mesas, open in the middle for the Sand Wyrm to burrow. */
-const SINK = drawnLayout({ round: 1, w: 26, d: 22, boxes: [[0, 0, 5, 4], [21, 0, 5, 4], [0, 18, 5, 4], [21, 18, 5, 4]] });
+const SINK = drawnLayout({ round: 2, w: 26, d: 22, boxes: [[0, 0, 5, 4], [21, 0, 5, 4], [0, 18, 5, 4], [21, 18, 5, 4]] });
 // None in The Desert 2's pass: it is 6 wide, and a trunk keeps TREE_EDGE_CLEAR from the mesas on both sides. The Desert
 // 3's stand above and below the bowl's road, leaving the middle open.
 const TREES_DESERT1 = [[-12, -3.6], [-1.6, -4.4], [4.6, -4.2], [-12, 5.4], [-6, 6.2], [1.6, 6.4], [7.4, 6.2]] as const;
@@ -4007,7 +4027,7 @@ const award = (f: Fighter, amount: number, events: FieldEvent[]) => {
  * every wolf within `pack` of it that is chasing no one turns on the same fighter.
  */
 const rallyPack = (field: Field, leader: Monster, fighter: string) => {
-  const radius = MONSTERS[leader.kind].pack;
+  const { pack: radius, move } = MONSTERS[leader.kind];
   if (radius === undefined) return;
   for (const m of field.monsters) {
     if (m === leader || m.kind !== leader.kind || m.hp <= 0 || m.chasing !== null || m.lost !== undefined || spawning(field, m)) continue;
@@ -4015,6 +4035,7 @@ const rallyPack = (field: Field, leader: Monster, fighter: string) => {
     m.chasing = fighter;
     m.farSince = null;
     m.wanderTo = null;
+    if (move) m.nextMoveAt = Math.max(m.nextMoveAt ?? 0, field.now + gapAfter({ min: 0, max: move.gapMs.max }, m.id, field.now));
   }
 };
 
@@ -6723,7 +6744,7 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
   for (const f of Object.values(field.fighters)) {
     // A burst is one attack in three bites: the guard its last bite left (in the step this bite began) doesn't stop the next.
     const burst = spec.chain !== undefined && spec.kind === "dive";
-    if (!hurtByMove(field, f, m, move, burst && burstGuard(field, f, m)) || !inMoveMark(move, spec.radius, f) || (concourse && inBox(concourse, f))) continue;
+    if (!hurtByMove(field, f, m, move, burst && burstGuard(field, f, m)) || (spec.kind === "leap" && !onItsGround(field, m, f)) || !inMoveMark(move, spec.radius, f) || (concourse && inBox(concourse, f))) continue;
     const taken = hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, m, m.heading, burst ? m.id : undefined);
     if (spec.drains !== undefined) drainFrom(field, m, f, taken, spec.drains);
     // A web (the spiderling's, the Crystal Spider's) slows whoever it catches, as the Great Yeti's breath does.
@@ -6825,11 +6846,12 @@ const standingGroundOf = (field: Field, m: Monster): MapBox | undefined => {
 const inKeep = (keep: MapBox | undefined, to: Spot): Spot => (keep ? clampToBox(keep, to) : to);
 /**
  * Whether `p` is on the ground a boss keeps to (anywhere, for any other monster). Its far-reaching moves, the breath and
- * the avalanche, start only at someone there and hurt nobody off it, so The Mountains 3's pass stays clear of the Great
- * Yeti on its shelf (Fable on #955). A throw still lands on someone outside, in range (the Golem King's, #947), and the
- * stomp round where it stands still hits whoever is next to it, so nobody fights it from just off its ground unhurt.
+ * the avalanche, start only at someone there and hurt nobody off it, and its leap starts only at someone there, so The
+ * Mountains 3's pass stays clear of the Great Yeti on its shelf (Fable on #955). A throw still lands on someone outside,
+ * in range (the Golem King's, #947), and the stomp round where it stands still hits whoever is next to it, so nobody
+ * fights it from just off its ground unhurt.
  */
-const reachesFar = (kind: MoveKind) => kind === "breath" || kind === "avalanche";
+const startsOnItsGround = (kind: MoveKind) => kind === "breath" || kind === "avalanche" || kind === "leap";
 const onItsGround = (field: Field, m: Monster, p: Spot) => {
   const keep = keepOf(field, m);
   return !keep || (p.x >= keep.minX && p.x <= keep.maxX && p.z >= keep.minZ && p.z <= keep.maxZ);
@@ -6904,7 +6926,7 @@ const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id
   const uz = dz / distance;
   const lane = spec.past === undefined ? spec.reach : Math.min(spec.reach, distance + spec.past);
   const reach = runs ? Math.min(reachInBox(m, ux, uz, lane, keep ?? edgesOf(field.map)), reachPastTrees(m, ux, uz, spec.reach, field.map), reachPastBlocks(PLAINS[field.map].layout, m, ux, uz, spec.reach)) : 0;
-  const to = spec.kind === "breath" ? { x: m.x + (dx / distance) * spec.reach, z: m.z + (dz / distance) * spec.reach } : runs ? inBounds({ x: m.x + (dx / distance) * reach, z: m.z + (dz / distance) * reach }, field.map) : inBounds(spec.kind === "burrow" ? inKeep(keep, target) : { x: target.x, z: target.z }, field.map);
+  const to = spec.kind === "breath" ? { x: m.x + (dx / distance) * spec.reach, z: m.z + (dz / distance) * spec.reach } : runs ? inBounds({ x: m.x + (dx / distance) * reach, z: m.z + (dz / distance) * reach }, field.map) : inBounds(spec.kind === "burrow" || spec.kind === "leap" ? inKeep(keep, target) : { x: target.x, z: target.z }, field.map);
   m.move = { kind: spec.kind, at: field.now, from: { x: m.x, z: m.z }, to, ...(step > 0 ? { step } : {}), ...(spec.kind === "barrage" && target.id !== undefined ? { chases: target.id } : {}), ...(flightOf(m.kind) === spec ? { flyers: true as const } : {}) };
   m.moving = false;
   if (spec.kind === "charge") m.trampled = [];
@@ -7504,7 +7526,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
       }
     }
     const picked = field.now >= (m.nextMoveAt ?? 0) ? pickMove(m, target, distance, field.now, field.map) : undefined;
-    const next = picked && (!reachesFar(picked.kind) || onItsGround(field, m, target)) ? picked : undefined;
+    const next = picked && (!startsOnItsGround(picked.kind) || onItsGround(field, m, target)) ? picked : undefined;
     const canSlam = stomp !== undefined && distance <= stomp.triggerRange && field.now >= (m.nextStompAt ?? 0) && (!spec.moves || field.now >= (m.nextMoveAt ?? 0));
     const turnAbout = canSlam && next !== undefined && (next.minRange ?? 0) < stomp.triggerRange;
     if (canSlam && !(turnAbout && m.slammedLast)) {

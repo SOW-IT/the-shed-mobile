@@ -1,5 +1,5 @@
-import { describe, expect, test } from "vitest";
-import { targetOf } from "./plainsLineUp.mjs";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { lineUp, targetOf } from "./plainsLineUp.mjs";
 import { plainsGround } from "./plainsWalkToGate.mjs";
 
 describe("lineUp's target, in The Ruins 2's four rooms", () => {
@@ -20,5 +20,37 @@ describe("lineUp's target, in The Ruins 2's four rooms", () => {
 
   test("on a map with no walls, the nearest", async () => {
     expect(targetOf(await plainsGround(), "plains1", me, [behind, open])).toBe(behind);
+  });
+});
+
+describe("lineUp's `still`, for a check that must not be hurt by a throw already in the air", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const pageWhereAMoveEndsAt = (endsAt) => {
+    const seen = { me: { x: 3, z: 5, heading: Math.PI / 2 }, now: 10_000, monsters: [] };
+    const look = () => void (seen.monsters = [{ id: 1, x: 5.2, z: 4.75, bornAt: 0, inMove: seen.now < endsAt }]);
+    look();
+    vi.stubGlobal("window", { seen });
+    const waitForFunction = async (ready, given) => {
+      while (!ready(given)) {
+        seen.now += 50;
+        look();
+      }
+    };
+    const down = async (key) => void (seen.me.z += key === "ArrowUp" ? -0.25 : key === "ArrowDown" ? 0.25 : 0);
+    return { seen, page: { evaluate: async (fn, given) => fn(given), waitForFunction, waitForTimeout: async () => {}, keyboard: { down, up: async () => {} } } };
+  };
+  const asked = { side: 0.35, ahead: { min: 2.1, max: 2.45 }, spawnMs: 1000 };
+
+  test("waits, lined up, until the monster's move is over", async () => {
+    const { seen, page } = pageWhereAMoveEndsAt(12_000);
+    expect(await lineUp(page, "plains1", { ...asked, still: true })).toBe("ArrowRight");
+    expect(seen.now).toBeGreaterThanOrEqual(12_000);
+  });
+
+  test("without it, a monster mid-move is lined up on as before", async () => {
+    const { seen, page } = pageWhereAMoveEndsAt(12_000);
+    expect(await lineUp(page, "plains1", asked)).toBe("ArrowRight");
+    expect(seen.now).toBeLessThan(12_000);
   });
 });

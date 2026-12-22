@@ -34,6 +34,8 @@ import {
   stompOf,
   stompWindupOf,
   STEP_MS,
+  STOMP_RADIUS,
+  STOMP_WINDUP_MS,
   strengthOf,
   unseenBy,
   windupOf,
@@ -101,7 +103,7 @@ describe("the Giant Monkey and the Giant Bull (Daniel, 9 Dec 2026)", () => {
   test("stats, maps and banners as decided (the HP as agreed: MONSTERS grows it with the 17 Dec curve, `monsterHp`)", () => {
     const monkey = MONSTERS_BEFORE[GIANT_MONKEY_KIND];
     const bull = MONSTERS_BEFORE[GIANT_BULL_KIND];
-    expect([monkey.level, monkey.hp, monkey.exp, monkey.touch]).toEqual([19, 4500, 580, { min: 46, max: 53 }]);
+    expect([monkey.level, monkey.hp, monkey.exp, monkey.touch]).toEqual([19, 4500, 580, { min: 42, max: 48 }]);
     expect([bull.level, bull.hp, bull.exp, bull.touch]).toEqual([28, 8100, 830, { min: 64, max: 72 }]);
     // Q4: the EXP per HP of each map's harder monster, to the nearest 10.
     expect(monkey.exp).toBe(Math.round((monkey.hp * MONSTERS_BEFORE.snake.exp) / MONSTERS_BEFORE.snake.hp / 10) * 10);
@@ -512,7 +514,7 @@ describe("the Golem King comes for you and fills the ground with boulders (Danie
 
 describe("what the phone reads of a boss", () => {
   test("each boss's stomp, and the bull's second's wind-up", () => {
-    expect(stompOf(GIANT_MONKEY_KIND)).toBeUndefined();
+    expect(stompOf(GIANT_MONKEY_KIND)).toMatchObject({ windupMs: STOMP_WINDUP_MS, radius: STOMP_RADIUS });
     expect(stompOf(GIANT_BULL_KIND)?.windupMs).toBe(1200);
     expect(stompWindupOf(GIANT_BULL_KIND, false)).toBe(1200);
     expect(stompWindupOf(GIANT_BULL_KIND, true)).toBe(BUMP_GUARD_MS);
