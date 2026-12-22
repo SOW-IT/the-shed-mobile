@@ -7,7 +7,7 @@ import { plains as colours } from "../palette";
 import { useBatterySaver, WORLD_SETTINGS } from "../settings";
 import { caveFieldOf } from "./caveLight";
 import { FIELD_ART } from "./plainsArt";
-import { crowdView, frameSample, SAMPLED } from "./crowdBench";
+import { crowdView, frameSample, gapsRead, SAMPLED } from "./crowdBench";
 import { useDark } from "./Dark";
 import { darkSceneOf, darkTestField, darkTestView, DARK_TEST_MAP } from "./darkTest";
 import { newFrames } from "./frames";
@@ -51,12 +51,15 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
   const dark = useDark(field, calm, !calm && !hard);
   // The UI thread's frames while the sample runs: it can fall behind when JS doesn't, and the other way round.
   const benchMs = useSharedValue(0);
-  const uiFrames = useSharedValue({ count: 0, ms: 0, over33: 0 });
+  const uiGaps = useSharedValue<number[]>([]);
   useFrameCallback(({ timeSincePreviousFrame: gap }) => {
     "worklet";
     if (gap === null || benchMs.get() < SAMPLED.from || benchMs.get() > SAMPLED.to) return;
-    const { count, ms, over33 } = uiFrames.get();
-    uiFrames.set({ count: count + 1, ms: ms + gap, over33: over33 + (gap > 33.4 ? 1 : 0) });
+    uiGaps.modify((gaps) => {
+      "worklet";
+      gaps.push(gap);
+      return gaps;
+    }, false);
   }, bench !== null && bench !== undefined);
   const [drawn, setDrawn] = useState<string | null>(null);
   useEffect(holdAppChrome, []);
@@ -70,7 +73,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
     let next = 0;
     const start = Date.now();
     const shown = readyId(scene, light, hard);
-    uiFrames.set({ count: 0, ms: 0, over33: 0 });
+    uiGaps.set([]);
     const show = () => {
       if (!bench) return frames.set(darkTestView(scene, SCENE_EPOCH + Date.now() - start, walking));
       const elapsed = performance.now() - begin;
@@ -78,8 +81,8 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
       frames.set(crowdView(at ?? elapsed, !bench.startsWith("bench-walk"), map, bench.startsWith("bench-spells")));
       const reading = sample?.(elapsed);
       if (reading) {
-        const ui = uiFrames.get();
-        setResult(bench + " " + JSON.stringify({ ...reading, uiFps: +((1000 * ui.count) / Math.max(1, ui.ms)).toFixed(1), uiOver33: ui.over33 }));
+        const read = { ...reading, ui: gapsRead(uiGaps.get()) };
+        setResult(bench + " " + JSON.stringify(read));
         sample = null;
       }
     };
@@ -96,7 +99,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
     show();
     next = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(next);
-  }, [frames, scene, walking, light, hard, bench, ready, map, at, benchMs, uiFrames]);
+  }, [frames, scene, walking, light, hard, bench, ready, map, at, benchMs, uiGaps]);
   return (
     <>
       <Sideways turned={sideways.turned}>

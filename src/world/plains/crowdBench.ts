@@ -62,6 +62,13 @@ export const crowdView = (elapsed: number, fight: boolean, map: PlainsMap = "rui
 export const SAMPLED = { from: WARMUP_MS, to: WARMUP_MS + SAMPLE_MS };
 
 // JS animation callbacks, not GPU presents. Record only after the field is laid out.
+/** How smooth these gaps between frames are, in ms: the average, the 95th in 100 and the worst. */
+export const gapsRead = (gaps: readonly number[]) => {
+  const sorted = [...gaps].sort((a, b) => a - b);
+  const ms = sorted.reduce((sum, gap) => sum + gap, 0);
+  return { fps: +((1000 * sorted.length) / ms).toFixed(1), meanMs: +(ms / sorted.length).toFixed(2), p95Ms: +sorted[Math.ceil(sorted.length * 0.95) - 1].toFixed(2), worstMs: +sorted[sorted.length - 1].toFixed(2), over33: sorted.filter((gap) => gap > 33.4).length };
+};
+
 export const frameSample = () => {
   const gaps: number[] = [];
   let first: number | null = null;
@@ -73,7 +80,6 @@ export const frameSample = () => {
     last = elapsed;
     const ms = elapsed - first;
     if (ms < SAMPLE_MS) return null;
-    gaps.sort((a, b) => a - b);
-    return { fps: +(1000 * gaps.length / ms).toFixed(1), meanMs: +(ms / gaps.length).toFixed(2), p95Ms: +gaps[Math.ceil(gaps.length * 0.95) - 1].toFixed(2), over33: gaps.filter((gap) => gap > 33.4).length };
+    return gapsRead(gaps);
   };
 };
