@@ -61,7 +61,7 @@ import { FighterArt, sameFighterArt, type FighterArtProps } from "./FighterArt";
 import { artClock } from "./artClock";
 import { FlyingArrow } from "./FlyingArrow";
 import { flyerBob, RESTING_WINGS, wingScale } from "./flyerLook";
-import { MonsterArt, type MonsterState, MovingMonsterArt } from "./MonsterArt";
+import { MonsterArt, type MonsterMotion, type MonsterState, MovingMonsterArt } from "./MonsterArt";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { TapBox } from "./TapBox";
 import { PopIn } from "./PopIn";
@@ -2209,8 +2209,10 @@ const othersById = perFrame((view: FieldView) => new Map(view.others.map((f) => 
 const monsterIn = (view: FieldView | null, id: number) => (view ? (monstersById(view).get(id) ?? null) : null);
 
 const HIDDEN_PLACE = { x: 0, y: 0, zIndex: 0, opacity: 0 };
-const HIDDEN_MONSTER = { ...HIDDEN_PLACE, lift: 0, glide: 0, tilt: 0, ring: 1, high: 0, flap: RESTING_WINGS, stomp: null as number | null, windup: null as number | null, flown: null as number | null };
+const RESTING_MOTION: MonsterMotion = { lift: 0, glide: 0, tilt: 0, ring: 1, high: 0, flap: RESTING_WINGS, stomp: null, windup: null, flown: null };
+const HIDDEN_MONSTER = { place: HIDDEN_PLACE, motion: RESTING_MOTION };
 
+/** Where a monster is, which changes every frame it walks, and how its body moves, which changes less often: told to Reanimated apart, so a step leaves its pose alone. */
 const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number, dark: Dark | null) => {
   const monster = monsterIn(view, id);
   if (!view || !monster) return HIDDEN_MONSTER;
@@ -2235,7 +2237,9 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number, dar
   const lowering = spec.fromRoof ? ROOF_HIGH * (1 - born) : 0;
   const high = Math.max(0, hawkHeight(monster, tick) + bob + lowering);
   const flap = aloft ? wingScale(monster.kind, tick, monster.id, windingUp) : RESTING_WINGS;
-  return { x: foot.x, y: foot.y, zIndex: depthOf(monster.z), opacity: (spec.fromRoof ? 1 : born) * blinkShown(monster, tick) * (1 - STALLED_FADE * view.dim), lift, glide, tilt, ring, high, flap, stomp, windup, flown, ...(dark ? { seen: dark.seen(view, monster, monster.kind), named: dark.named(view, monster, monster.kind) } : null) };
+  const place = { x: foot.x, y: foot.y, zIndex: depthOf(monster.z), opacity: (spec.fromRoof ? 1 : born) * blinkShown(monster, tick) * (1 - STALLED_FADE * view.dim) };
+  const motion: MonsterMotion = { lift, glide, tilt, ring, high, flap, stomp, windup, flown, ...(dark ? { seen: dark.seen(view, monster, monster.kind), named: dark.named(view, monster, monster.kind) } : null) };
+  return { place, motion };
 };
 
 /** A cave wisp blinking: it fades out over BLINK_FADE_MS, is drawn nowhere while it crosses, and fades in where it appears. */
@@ -2295,14 +2299,16 @@ const placed = (place: { readonly value: typeof HIDDEN_PLACE }) => {
 const FOOT = { x: 0, z: 0 };
 
 const FieldMonster = ({ frames, flat, id, dark }: { frames: Frames<FieldView>; flat: PlainsCamera; id: number; dark: Dark | null }) => {
-  const place = useDrawn(frames, (view) => monsterPlace(flat, view, id, dark));
+  const standing = useMemo(() => perFrame((view: FieldView) => monsterPlace(flat, view, id, dark)), [flat, id, dark]);
+  const place = useDrawn(frames, (view) => (view ? standing(view).place : HIDDEN_PLACE));
+  const motion = useDrawn(frames, (view) => (view ? standing(view).motion : RESTING_MOTION));
   const art = useFrame(frames, (view) => monsterLook(flat.k, view, id), sameLook);
   const style = useAnimatedStyle(() => placed(place));
   if (!art) return null;
   const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, spotHigh, hawkSkill, hawk2Skill, ...still } = art;
   return (
     <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : art.state === "buried" ? "plains-monster-buried" : "plains-monster"}>
-      <MovingMonsterArt {...still} pale={dark !== null} eyes={dark?.eyes ?? false} motion={place} />
+      <MovingMonsterArt {...still} pale={dark !== null} eyes={dark?.eyes ?? false} motion={motion} />
       {dust !== null ? <StompDust cam={flat} at={FOOT} age={dust} front /> : null}
       {pinLeft !== null && pinAge !== null ? <PinMark cam={flat} at={FOOT} left={pinLeft} age={pinAge} /> : null}
       {dazeLeft !== null ? <DazedStars cam={flat} at={FOOT} left={dazeLeft} now={dazeAt} height={dazeHigh} /> : null}
