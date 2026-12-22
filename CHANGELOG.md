@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.225] - 2026-12-22
+
+### Changed
+- docs: trim AGENTS.md and CLAUDE.md to the essentials (#1048)
+
 ## [2.17.224] - 2026-12-22
 
 ### Added
