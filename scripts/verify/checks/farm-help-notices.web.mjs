@@ -224,6 +224,13 @@ try {
 
   // The coop still opens (built, its sheet; not yet, its offer).
   const offer = page.locator('[data-testid="world-pen-sheet"], [data-testid="world-building-offer"]').first();
+  // On a shared backend person-card can leave the admin an invitation.
+  // Its Go button covers the coop on a phone and takes the tap to Home.
+  const later = id("world-invite-later");
+  if (await later.isVisible()) {
+    await later.click();
+    await id("world-invite").waitFor({ state: "hidden" });
+  }
   const coop = page.getByLabel(/^Coop, /).first();
   await clickMiddle(coop);
   expect("tapping the coop opened nothing", await shown(offer, 20_000));
