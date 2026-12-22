@@ -3,19 +3,23 @@ import {
   acceptClaim,
   addFighter,
   advance,
+  askCast,
   BOSS_FIRST_MAX_MS,
   BOSS_FIRST_MIN_MS,
   BUMP_GUARD_MS,
   bossDropFor,
   bossDrops,
+  CRYSTAL_SPIDER_KIND,
   GIANT_BULL_BANNER,
   GIANT_BULL_KIND,
   GIANT_MONKEY_BANNER,
   GIANT_MONKEY_KIND,
   GOLEM_KING_KIND,
+  GREAT_YETI_KIND,
   edgesOf,
   isBossKind,
   layoutRound,
+  lockOn,
   maxHp,
   MONSTERS,
   MONSTERS_BEFORE,
@@ -39,6 +43,8 @@ import {
   type MonsterKind,
 } from "./plains";
 import { BARE, hitTaken } from "./plainsGear";
+import { castAs, isChargeSkill, JOB_IDS, JOB_SKILL_MAX, skillsOfJob, upgradesOf, type Job, type JobSkillId } from "./plainsJobs";
+import { ultimateOf } from "./plainsUltimates";
 import { PlainsRoom, seenMonster, type ServerMessage } from "./plainsRoom";
 import { randomLook } from "./world";
 
@@ -521,5 +527,144 @@ describe("what the phone reads of a boss", () => {
     expect(seenMonster(monkey).move).toEqual({ kind: "barrage", at: 5, from: { x: 1.23, z: 0 }, to: { x: 3, z: 0 }, step: 1, shots: [{ at: 7, to: { x: 2.35, z: 1 } }] });
     const bull: Monster = { id: 2, kind: GIANT_BULL_KIND, x: 0, z: 0, heading: 0, moving: false, hp: 10, hitAt: 0, bornAt: 0, stompAt: 9, stompAgain: true } as Monster;
     expect(seenMonster(bull)).toMatchObject({ stompAt: 9, stompAgain: true });
+  });
+});
+
+describe("a boss with a hall of its own stays in it, body and all", () => {
+  const HALLS = [
+    { map: "ruins3", kind: GOLEM_KING_KIND, doorX: 3, inward: 1, middleZ: -1, drawnHalf: 1.42 },
+    { map: "mountains3", kind: GREAT_YETI_KIND, doorX: -4, inward: 1, middleZ: 1, drawnHalf: 1.54 },
+    { map: "caverns4", kind: CRYSTAL_SPIDER_KIND, doorX: 3, inward: -1, middleZ: 2, drawnHalf: 2.01 },
+  ] as const;
+
+  const dice = (seed: number) => {
+    let state = seed * 7919 + 17;
+    return () => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return state / 2 ** 32;
+    };
+  };
+  const pick = <T>(roll: () => number, from: readonly T[]) => from[Math.floor(roll() * from.length)];
+
+  const learnedPath = (job: Job, roll: () => number) =>
+    skillsOfJob(job).flatMap((base) => {
+      const path: JobSkillId[] = [base];
+      for (let next = upgradesOf(base); next.length > 0; next = upgradesOf(path[path.length - 1])) path.push(pick(roll, next));
+      return path.slice(0, 1 + Math.floor(roll() * path.length)).map((id) => ({ id, level: JOB_SKILL_MAX }));
+    });
+
+  const fight = ({ map, kind, doorX, inward, middleZ, drawnHalf }: (typeof HALLS)[number], seed: number, steps: number) => {
+    const keep = PLAINS[map].boss?.keep;
+    if (!keep) throw new Error(`${map}'s boss has no hall`);
+    const roll = dice(seed);
+    const field = newField(map, START, seed);
+    for (const job of JOB_IDS) addFighter(field, newFighter(job, { level: 70, exp: 0 }, { x: doorX - inward * (1 + roll() * 4), z: middleZ }, START, undefined, {}, [], job, learnedPath(job, roll)));
+    field.bossAt = START;
+    advance(field, START + STEP_MS);
+    const boss = field.monsters.find((m) => m.kind === kind);
+    if (!boss) throw new Error("the boss came");
+    const skills = new Set<string>();
+    let centreOut = -Infinity;
+    let bodyOut = -Infinity;
+    let bodyOutAt = "";
+    const step = () => {
+      boss.hp = 1e12;
+      for (const event of advance(field, field.now + STEP_MS)) {
+        if (event.kind !== "hit" || event.monster !== boss.id) continue;
+        if (event.skill) skills.add(event.skill);
+      }
+      centreOut = Math.max(centreOut, keep.minX - boss.x, boss.x - keep.maxX, keep.minZ - boss.z, boss.z - keep.maxZ);
+      const past = inward * (doorX - boss.x) + drawnHalf;
+      if (past <= bodyOut) return;
+      bodyOut = past;
+      bodyOutAt = `seed ${seed}, ${field.now - START} ms in, boss at (${boss.x.toFixed(2)}, ${boss.z.toFixed(2)}), body ${past.toFixed(2)} past the doorway`;
+    };
+    for (let n = 0; n < steps; n++) {
+      for (const job of JOB_IDS) {
+        const f = field.fighters[job];
+        Object.assign(f, { hp: 1e9, dead: false });
+        if (n % 5 !== 0) continue;
+        if (roll() < 0.02) Object.assign(f, { x: doorX - inward * roll() * 6, z: middleZ + (roll() - 0.5) * 5, push: null });
+        else if (roll() < 0.02) Object.assign(f, { x: doorX + inward * roll() * 9, z: middleZ + (roll() - 0.5) * 9, push: null });
+        const lure = { x: doorX - inward * (roll() * 4 - 1), z: middleZ + (roll() - 0.5) * 8 };
+        const way = roll() < 0.5 ? { x: lure.x - f.x, z: lure.z - f.z } : { x: roll() * 2 - 1, z: roll() * 2 - 1 };
+        const size = Math.max(1, Math.hypot(way.x, way.z));
+        if (roll() < 0.4) steer(field, job, { stick: { x: way.x / size, z: way.z / size }, attack: roll() < 0.5 });
+        lockOn(field, job, roll() < 0.8 ? boss.id : null);
+        const atBoss = { x: boss.x - f.x, z: boss.z - f.z };
+        const ultimate = ultimateOf(job);
+        if (ultimate && roll() < 0.02) {
+          f.ult = 1e9;
+          askCast(field, job, ultimate, "cast", atBoss);
+        }
+        if (roll() >= 0.35) continue;
+        const skill = castAs(f, pick(roll, skillsOfJob(job)));
+        const aim = roll() < 0.7 ? atBoss : { x: roll() * 6 - 3, z: roll() * 6 - 3 };
+        f.readyAt = {};
+        if (isChargeSkill(skill)) {
+          askCast(field, job, skill, "charge", aim);
+          step();
+          askCast(field, job, skill, "release", aim, true, 900, aim);
+        } else askCast(field, job, skill, "cast", aim, true, undefined, aim);
+      }
+      step();
+    }
+    return { centreOut, bodyOut, bodyOutAt, skills };
+  };
+
+  test.each(HALLS)("$kind: whatever four classes do from its doorway, no part of it is ever drawn past it", (hall) => {
+    const skills = new Set<string>();
+    let nearest = -Infinity;
+    for (let seed = 1; seed <= 12; seed++) {
+      const fought = fight(hall, seed, 1600);
+      expect(fought.centreOut, `seed ${seed}`).toBeLessThanOrEqual(0);
+      expect(fought.bodyOut, fought.bodyOutAt).toBeLessThanOrEqual(0);
+      nearest = Math.max(nearest, fought.bodyOut);
+      for (const skill of fought.skills) skills.add(skill);
+    }
+    expect(nearest).toBeGreaterThan(-0.2);
+    expect(skills.size).toBeGreaterThan(40);
+  });
+
+  test.each(HALLS)("$kind: someone just inside its doorway is still in its hall, so it goes on fighting them", ({ map, kind, doorX, inward, middleZ }) => {
+    const field = newField(map, START, 7);
+    const spot = { x: (PLAINS[map].boss?.keep?.[inward > 0 ? "minX" : "maxX"] ?? doorX) + inward * 0.1, z: middleZ };
+    addFighter(field, newFighter("a", { level: 70, exp: 0 }, spot, START));
+    field.monsters = [];
+    field.respawns = Array.from({ length: 30 }, () => Infinity);
+    field.bossAt = START;
+    advance(field, START + STEP_MS);
+    const boss = field.monsters.find((m) => m.kind === kind);
+    if (!boss) throw new Error("the boss came");
+    boss.chasing = "a";
+    let slams = 0;
+    for (let n = 0; n < 600; n++) {
+      Object.assign(field.fighters.a, spot, { hp: 1e9, push: null });
+      slams += ofKind(advance(field, field.now + STEP_MS), "stomp").length;
+      expect(boss.chasing).toBe("a");
+    }
+    expect(slams).toBeGreaterThan(0);
+  });
+
+  test.each([-7, -6, -5, 9, 10, 11])("the Crystal Spider drops from the roof in its hollow, never in the rock by the tunnel, at someone in the antechamber (z %i)", (z) => {
+    const keep = PLAINS.caverns4.boss?.keep;
+    if (!keep) throw new Error("the spider has no hollow");
+    const field = newField("caverns4", START, 7);
+    const spot = { x: 8, z };
+    addFighter(field, newFighter("a", { level: 60, exp: 0 }, spot, START));
+    field.monsters = [];
+    field.respawns = Array.from({ length: 30 }, () => Infinity);
+    field.bossAt = START;
+    advance(field, START + STEP_MS);
+    const spider = field.monsters[0];
+    Object.assign(spider, { chasing: "a", nextLightsOutAt: 0 });
+    let drops = 0;
+    for (let n = 0; n < 200; n++) {
+      Object.assign(field.fighters.a, spot, { hp: 1e9, push: null });
+      advance(field, field.now + STEP_MS);
+      if (spider.move?.kind === "drop") drops++;
+      expect(spider.x).toBeLessThanOrEqual(keep.maxX);
+    }
+    expect(drops).toBeGreaterThan(0);
   });
 });

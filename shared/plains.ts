@@ -1681,6 +1681,7 @@ type BossSpec = {
   weaponLevel?: number;
   at?: Spot;
   keep?: MapBox;
+  doorGap?: number;
   /** A piece of its own, on a roll of its own to the top damage dealer, beside `drops` (the Crystal Spider's Crystal helmet). */
   prize?: { item: GearId; chance: number };
 };
@@ -2158,7 +2159,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     trees: fieldTrees("ruins3", ["pine", "round"], TREES_RUINS3),
     maxKillsPerMinute: 20,
     // It wakes at the hall's far end and keeps to the hall: the antechamber and the passage are the hunters'.
-    boss: { kind: GOLEM_KING_KIND, banner: GOLEM_KING_BANNER, drops: GOLEM_KING_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 30, at: THRONE_HALL.at(27, 7), keep: { minX: THRONE_HALL.at(20, 0).x, maxX: THRONE_HALL.at(34, 0).x, minZ: THRONE_HALL.at(0, 0).z, maxZ: THRONE_HALL.at(0, 14).z } },
+    boss: { kind: GOLEM_KING_KIND, banner: GOLEM_KING_BANNER, drops: GOLEM_KING_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 30, at: THRONE_HALL.at(27, 7), keep: { minX: THRONE_HALL.at(20, 0).x, maxX: THRONE_HALL.at(34, 0).x, minZ: THRONE_HALL.at(0, 0).z, maxZ: THRONE_HALL.at(0, 14).z }, doorGap: 1.5 },
   },
   mountains1: {
     title: "The Mountains 1",
@@ -2213,7 +2214,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     snow: snowPatches([[8, -5.4, 3, 1.4], [8, 7.4, 3, 1.4]]),
     maxKillsPerMinute: 20,
     // It wakes in the middle of its shelf and keeps to it: the pass, with all three gates, is the hunters'.
-    boss: { kind: GREAT_YETI_KIND, banner: GREAT_YETI_BANNER, drops: GREAT_YETI_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 40, at: SUMMIT_SHELF.at(18, 9), keep: { minX: SUMMIT_SHELF.at(9, 0).x, maxX: SUMMIT_SHELF.at(26, 0).x, minZ: SUMMIT_SHELF.at(0, 0).z, maxZ: SUMMIT_SHELF.at(0, 18).z } },
+    boss: { kind: GREAT_YETI_KIND, banner: GREAT_YETI_BANNER, drops: GREAT_YETI_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 40, at: SUMMIT_SHELF.at(18, 9), keep: { minX: SUMMIT_SHELF.at(9, 0).x, maxX: SUMMIT_SHELF.at(26, 0).x, minZ: SUMMIT_SHELF.at(0, 0).z, maxZ: SUMMIT_SHELF.at(0, 18).z }, doorGap: 1.6 },
   },
   desert1: {
     title: "The Desert 1",
@@ -2360,7 +2361,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     trees: [],
     maxKillsPerMinute: 20,
     // It wakes in the middle of the hollow and keeps to it: the tunnel and the antechamber are the hunters'.
-    boss: { kind: CRYSTAL_SPIDER_KIND, banner: CRYSTAL_SPIDER_BANNER, drops: CRYSTAL_SPIDER_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 60, at: CAVERNS_4.at(10, 10), keep: { minX: CAVERNS_4.at(0, 0).x, maxX: CAVERNS_4.at(19, 0).x, minZ: CAVERNS_4.at(0, 0).z, maxZ: CAVERNS_4.at(0, 20).z }, prize: CRYSTAL_HELMET_PRIZE },
+    boss: { kind: CRYSTAL_SPIDER_KIND, banner: CRYSTAL_SPIDER_BANNER, drops: CRYSTAL_SPIDER_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 60, at: CAVERNS_4.at(10, 10), keep: { minX: CAVERNS_4.at(0, 0).x, maxX: CAVERNS_4.at(19, 0).x, minZ: CAVERNS_4.at(0, 0).z, maxZ: CAVERNS_4.at(0, 20).z }, doorGap: 1.1, prize: CRYSTAL_HELMET_PRIZE },
     cave: {
       crystals: [
         { id: "caverns4-crystal-0", ...CAVERNS_4.at(29, 15) },
@@ -6773,7 +6774,7 @@ const dropFromRoof = (field: Field, m: Monster, spec: LightsOutSpec) => {
     restAfterMove(field, m, spec.drop.gapMs);
     return;
   }
-  const to = inBounds(inKeep(keepOf(field, m), target), field.map);
+  const to = inBounds(inKeep(standingGroundOf(field, m), target), field.map);
   m.x = to.x;
   m.z = to.z;
   m.move = { kind: "drop", at: field.now, from: to, to };
@@ -6809,6 +6810,18 @@ const reachInBox = (from: Spot, dx: number, dz: number, reach: number, { minX, m
 
 /** The ground a boss won't leave, on a map that gives it some. */
 const keepOf = (field: Field, m: Monster) => (isBossKind(m.kind) ? PLAINS[field.map].boss?.keep : undefined);
+const standingGroundOf = (field: Field, m: Monster): MapBox | undefined => {
+  const keep = keepOf(field, m);
+  const gap = PLAINS[field.map].boss?.doorGap;
+  if (!keep || gap === undefined) return keep;
+  const edges = edgesOf(field.map);
+  return {
+    minX: keep.minX > edges.minX ? keep.minX + gap : keep.minX,
+    maxX: keep.maxX < edges.maxX ? keep.maxX - gap : keep.maxX,
+    minZ: keep.minZ > edges.minZ ? keep.minZ + gap : keep.minZ,
+    maxZ: keep.maxZ < edges.maxZ ? keep.maxZ - gap : keep.maxZ,
+  };
+};
 const inKeep = (keep: MapBox | undefined, to: Spot): Spot => (keep ? clampToBox(keep, to) : to);
 /**
  * Whether `p` is on the ground a boss keeps to (anywhere, for any other monster). Its far-reaching moves, the breath and
@@ -6829,7 +6842,7 @@ const hasLeft = (field: Field, m: Monster, target: Spot, distance: number) => {
 
 /** How far a lane from `from` heading `dx`, `dz` (a unit vector) gets before an edge, a trunk or a block stops it. */
 const laneReach = (field: Field, m: Monster, from: Spot, dx: number, dz: number, reach: number) =>
-  Math.min(reachInBox(from, dx, dz, reach, keepOf(field, m) ?? edgesOf(field.map)), reachPastTrees(from, dx, dz, reach, field.map), reachPastBlocks(PLAINS[field.map].layout, from, dx, dz, reach));
+  Math.min(reachInBox(from, dx, dz, reach, standingGroundOf(field, m) ?? edgesOf(field.map)), reachPastTrees(from, dx, dz, reach, field.map), reachPastBlocks(PLAINS[field.map].layout, from, dx, dz, reach));
 
 /** How much shorter than its full reach a roll may stop and still count as having rolled it out. */
 const BOUNCE_SLACK = 0.5;
@@ -6886,7 +6899,7 @@ const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id
   const distance = Math.hypot(dx, dz) || 1;
   if (!spec.weave) m.heading = Math.atan2(dx, dz);
   const runs = markShape(spec.kind) === "lane";
-  const keep = keepOf(field, m);
+  const keep = standingGroundOf(field, m);
   const ux = dx / distance;
   const uz = dz / distance;
   const lane = spec.past === undefined ? spec.reach : Math.min(spec.reach, distance + spec.past);
@@ -7201,7 +7214,7 @@ const closeIn = (field: Field, m: Monster, target: Fighter | undefined, dt: numb
     m.moving = false;
     return;
   }
-  const keep = keepOf(field, m);
+  const keep = standingGroundOf(field, m);
   const away = MONSTERS[m.kind].keepsAway;
   if (away !== undefined) {
     keepAway(field, m, target, away, dt, keep);
@@ -7256,7 +7269,7 @@ const blink = (field: Field, m: Monster, spec: NonNullable<MonsterSpec["blinks"]
   const turn = hashShare(`blink:${m.id}:${field.now}`) * 2 * Math.PI;
   for (let n = 0; n < BLINK_TRIES; n++) {
     const angle = turn + (n * 2 * Math.PI) / BLINK_TRIES;
-    const to = inBounds(inKeep(keepOf(field, m), { x: m.x + Math.sin(angle) * spec.reach, z: m.z + Math.cos(angle) * spec.reach }), field.map);
+    const to = inBounds(inKeep(standingGroundOf(field, m), { x: m.x + Math.sin(angle) * spec.reach, z: m.z + Math.cos(angle) * spec.reach }), field.map);
     if (Math.hypot(to.x - m.x, to.z - m.z) < spec.reach / 2 || !clearWay(PLAINS[field.map].layout, m, to)) continue;
     if (Object.values(field.fighters).some((f) => !f.dead && Math.hypot(to.x - f.x, to.z - f.z) <= TOUCH_RANGE + TOUCH_SLACK)) continue;
     m.x = to.x;
@@ -7532,10 +7545,10 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     const looping = lamp !== undefined && !lamp.crystal;
     const round = looping ? Math.atan2(m.x - lamp.x, m.z - lamp.z) - LAMP_LOOP_STEP : angle;
     const from = lamp ? { x: lamp.x + Math.sin(round) * LAMP_HOVER, z: lamp.z + Math.cos(round) * LAMP_HOVER } : { x: m.x + Math.sin(angle) * reach, z: m.z + Math.cos(angle) * reach };
-    m.wanderTo = inBounds(inKeep(keepOf(field, m), from), field.map);
+    m.wanderTo = inBounds(inKeep(standingGroundOf(field, m), from), field.map);
   }
   m.moving = true;
-  if (walkRound(m, m.wanderTo, spec.wanderSpeed * gaitPace(m.kind, m.id, field.now) * groundPace(field.map, m) * dt, field.map, false, keepOf(field, m))) {
+  if (walkRound(m, m.wanderTo, spec.wanderSpeed * gaitPace(m.kind, m.id, field.now) * groundPace(field.map, m) * dt, field.map, false, standingGroundOf(field, m))) {
     m.wanderTo = null;
     const looping = spec.drawnToLight && lightNear(field, m)?.crystal === false;
     m.moving = looping === true;

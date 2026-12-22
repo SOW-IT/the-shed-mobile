@@ -2784,6 +2784,7 @@ The plan's sixth PR (docs/plains/plans/map-layouts.md, "Build plan"): walls and 
 - **The Ruins 3, The Throne Hall:** 34 by 14, an antechamber, a passage 6 units wide and the hall. N gate to The
   Ruins 2, still its only one. The Golem King wakes at the hall's far end (`boss.at`) and keeps to the hall
   (`boss.keep`, from the passage's end at x 3 to the east edge): it drops a chase once you are out of the hall.
+  Its middle stops `boss.doorGap` short of that line, so its body isn't drawn in the doorway either.
   `shared/plainsRuins.test.ts` stands you in the passage with it chasing and its throws held off; with no `keep` it
   follows you down the passage to the far wall. Its star test now fires in the hall: from (0, 0), now in the passage,
   the walls stopped three of its twelve rays.
