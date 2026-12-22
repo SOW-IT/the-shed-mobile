@@ -2421,6 +2421,26 @@ export const report = mutation({
   },
 });
 
+/**
+ * Blanks a deleted account's email in World reports, as the reporter and as
+ * the one reported, up to `batch` of each. The reports stay, so leaders keep
+ * what happened. A blanked row leaves both indexes' `email` range, so a pass
+ * run again changes nothing. Says whether more may be left.
+ */
+export const forgetReportsOf = async (ctx: MutationCtx, email: string, batch: number): Promise<boolean> => {
+  const made = await ctx.db
+    .query("worldReports")
+    .withIndex("by_reporterEmail_and_createdAt", (q) => q.eq("reporterEmail", email))
+    .take(batch);
+  for (const row of made) await ctx.db.patch("worldReports", row._id, { reporterEmail: "" });
+  const about = await ctx.db
+    .query("worldReports")
+    .withIndex("by_reportedEmail", (q) => q.eq("reportedEmail", email))
+    .take(batch);
+  for (const row of about) await ctx.db.patch("worldReports", row._id, { reportedEmail: "" });
+  return made.length === batch || about.length === batch;
+};
+
 /** Chat lines deleted per run; a full batch schedules another run straight away. */
 const CHAT_PURGE_BATCH = 200;
 

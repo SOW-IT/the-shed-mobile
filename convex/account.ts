@@ -14,7 +14,7 @@ import { APPLE_FALLBACK_NAME } from "./appleIdentity";
 import { revokeAppleTokens } from "./appleRevoke";
 import { deleteGroupData } from "./devotionalGroups";
 import { isOrgEmail } from "./model";
-import { removeFromWorld } from "./world";
+import { forgetReportsOf, removeFromWorld } from "./world";
 import { forgetFeeder, forgetWaterer } from "./farmData";
 import { endLiveGameOf } from "./cafeGames";
 import { forgetDecksOf } from "./guessDecks";
@@ -186,6 +186,8 @@ async function deleteByEmail(
     ),
     // Guess! decks they shared (with their name on them) and reported.
     await forgetDecksOf(ctx, email, includeGuestData, WIPE_BATCH),
+    // World reports they made or were named in keep their lines for leaders, without the email.
+    await forgetReportsOf(ctx, email, WIPE_BATCH),
     await deleteBatch(
       await ctx.db.query("coinLedger").withIndex("by_email_and_at", (q) => q.eq("email", email)).take(WIPE_BATCH),
       (row) => ctx.db.delete("coinLedger", row._id)

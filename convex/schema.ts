@@ -377,6 +377,7 @@ export default defineSchema({
   }).index("by_email", ["email"]),
 
   // A report keeps its lines after the chat is swept, for leaders to review.
+  // Deleting an account blanks its email on either side, keeping the report.
   worldReports: defineTable({
     reporterEmail: v.string(),
     reportedEmail: v.string(),
@@ -388,6 +389,7 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index("by_reporterEmail_and_createdAt", ["reporterEmail", "createdAt"])
+    .index("by_reportedEmail", ["reportedEmail"])
     .index("by_createdAt", ["createdAt"]),
 
   worldPokes: defineTable({

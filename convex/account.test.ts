@@ -4,6 +4,7 @@ import { api, internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 import { sameName, WIPE_BATCH } from "./account";
 import { freshRow } from "./plains";
+import { forgetReportsOf } from "./world";
 import { linkUserProfiles } from "./userLink";
 import { type T, YEAR, newConvex } from "../test/convexFixture";
 
@@ -519,6 +520,70 @@ describe("account.wipe", () => {
     await t.mutation(internal.account.wipe, { userId });
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     expect(await t.run((ctx) => ctx.db.query("plainsProfiles").collect())).toMatchObject([{ email: "other@sow.org.au" }]);
+  });
+
+  const worldReport = (reporterEmail: string, reportedEmail: string, reason: string) => ({
+    reporterEmail,
+    reportedEmail,
+    reportedName: "Someone",
+    place: "garden",
+    instance: 1,
+    reason,
+    lines: [{ name: "Someone", text: "something unkind", at: 0, reported: true }],
+    createdAt: 0,
+  });
+  const reportsLeft = (t: T) =>
+    t.run(async (ctx) =>
+      (await ctx.db.query("worldReports").collect()).map((r) => [r.reporterEmail, r.reportedEmail, r.reason, r.lines.length])
+    );
+
+  test("blanks the user's email in World reports they made or were named in, keeping the reports and everyone else's emails", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    const OTHER = "other@sow.org.au";
+    const userId = await t.run(async (ctx) => {
+      await ctx.db.insert("worldReports", worldReport(GUEST, OTHER, "Made"));
+      await ctx.db.insert("worldReports", worldReport(OTHER, GUEST, "About"));
+      await ctx.db.insert("worldReports", worldReport(OTHER, STAFF, "Others"));
+      return await ctx.db.insert("users", { email: GUEST, name: "Gina Guest" });
+    });
+    await t.mutation(internal.account.wipe, { userId });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await reportsLeft(t)).toEqual([
+      ["", OTHER, "Made", 1],
+      [OTHER, "", "About", 1],
+      [OTHER, STAFF, "Others", 1],
+    ]);
+    // A pass run again finds nothing and changes nothing.
+    expect(await t.run((ctx) => forgetReportsOf(ctx, GUEST, WIPE_BATCH))).toBe(false);
+    expect(await reportsLeft(t)).toEqual([
+      ["", OTHER, "Made", 1],
+      [OTHER, "", "About", 1],
+      [OTHER, STAFF, "Others", 1],
+    ]);
+  });
+
+  test("World reports past one pass are blanked over several, and the account goes with the last", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    const OTHER = "other@sow.org.au";
+    const userId = await t.run(async (ctx) => {
+      for (let i = 0; i <= WIPE_BATCH; i++) {
+        await ctx.db.insert("worldReports", worldReport(GUEST, OTHER, "Made"));
+        await ctx.db.insert("worldReports", worldReport(OTHER, GUEST, "About"));
+      }
+      return await ctx.db.insert("users", { email: GUEST, name: "Gina Guest" });
+    });
+    await t.mutation(internal.account.wipe, { userId });
+    const named = async () =>
+      (await reportsLeft(t)).filter(([reporter, reported]) => reporter === GUEST || reported === GUEST).length;
+    // One pass takes WIPE_BATCH of each role, so the account stays for the next.
+    expect(await named()).toBe(2);
+    expect(await t.run((ctx) => ctx.db.get("users", userId))).not.toBeNull();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await named()).toBe(0);
+    expect(await reportsLeft(t)).toHaveLength(2 * (WIPE_BATCH + 1));
+    expect(await t.run((ctx) => ctx.db.get("users", userId))).toBeNull();
   });
 
   /** Three decks of `owner`'s (public, hidden, and taken down then made private), each reported by `reporter`. */
