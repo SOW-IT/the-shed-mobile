@@ -3268,8 +3268,9 @@ sends has changed shape. Damage is as rolled, before `MONSTER_STRENGTH` (1.15 ab
 - **A pack in turns.** Wolves called to the chase (`rallyPack`) each wait up to a lunge's longest gap before their first,
   so they don't all lunge in the same half second.
 - **On its ground.** The Great Yeti's leap comes down inside its shelf (`standingGroundOf`) and starts only at someone on
-  it (`startsOnItsGround`), so nobody in the pass is leapt at. The Crystal Spider's charge stops at its hollow's edge, as
-  every charge of a boss with a keep does.
+  it (`startsOnItsGround`), and its landing hurts nobody off it, so the pass stays clear of it. The Crystal
+  Spider's charge stops short of its hollow's edge, as every charge of a boss with a keep does, by as much as its lane is
+  wide each side, so it runs over nobody outside.
 - **From further off** the Giant Bull picks its triple charge twice as often as its rocks, and the Crystal Spider its web
   twice as often as its charge (`weight: 2`).
 - **Pictures.** What is thrown is drawn with art already there (`SHOT_ART`): slime gel, the boulder, an old bone, a glow

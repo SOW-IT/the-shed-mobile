@@ -6744,7 +6744,7 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
   for (const f of Object.values(field.fighters)) {
     // A burst is one attack in three bites: the guard its last bite left (in the step this bite began) doesn't stop the next.
     const burst = spec.chain !== undefined && spec.kind === "dive";
-    if (!hurtByMove(field, f, m, move, burst && burstGuard(field, f, m)) || !inMoveMark(move, spec.radius, f) || (concourse && inBox(concourse, f))) continue;
+    if (!hurtByMove(field, f, m, move, burst && burstGuard(field, f, m)) || (spec.kind === "leap" && !onItsGround(field, m, f)) || !inMoveMark(move, spec.radius, f) || (concourse && inBox(concourse, f))) continue;
     const taken = hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, m, m.heading, burst ? m.id : undefined);
     if (spec.drains !== undefined) drainFrom(field, m, f, taken, spec.drains);
     // A web (the spiderling's, the Crystal Spider's) slows whoever it catches, as the Great Yeti's breath does.

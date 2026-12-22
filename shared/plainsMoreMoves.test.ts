@@ -341,6 +341,31 @@ describe("a boss's new move that carries it keeps it on its ground", () => {
     expect(landed[0].x).toBeCloseTo(ground.minX);
   });
 
+  test("the Great Yeti's landing hurts and pushes nobody in the pass, though its ring runs a little past the shelf's edge", () => {
+    const keep = PLAINS.mountains3.boss?.keep;
+    const spec = moveSpecOf("great-yeti", "leap");
+    if (!keep || !spec) throw new Error("no keep");
+    const edge = keep.minX;
+    const leapt = leapAt({ x: edge + 0.2, z: 1 }, { x: edge + 5, z: 1 });
+    if (!leapt) throw new Error("no leap");
+    const { field, me, m } = leapt;
+    const passer = newFighter("passer", { level: 48, exp: 0 }, { x: edge - 0.2, z: 1 }, field.now);
+    passer.hp = TOUGH;
+    addFighter(field, passer);
+    const stand = { x: edge - 0.2, z: 1 };
+    const events: FieldEvent[] = [];
+    while (m.move) {
+      Object.assign(me, { x: edge + 0.2, z: 1 });
+      Object.assign(passer, stand);
+      events.push(...advance(field, field.now + STEP_MS));
+    }
+    expect(Math.hypot(m.x - stand.x, m.z - stand.z)).toBeLessThan(spec.radius);
+    expect(events.flatMap((e) => (e.kind === "hurt" ? [e.fighter] : []))).toEqual(["me"]);
+    expect(passer.hp).toBe(TOUGH);
+    expect(passer.push ?? null).toBeNull();
+    expect({ x: passer.x, z: passer.z }).toEqual(stand);
+  });
+
   test("in the air the Great Yeti can be hit and isn't put off, touches nobody, and lands with no stomp or breath half done", () => {
     const from = { x: standingBox("mountains3").minX + 4, z: 1 };
     const leapt = leapAt({ x: from.x + 5, z: 1 }, from);
@@ -416,6 +441,25 @@ describe("a boss's new move that carries it keeps it on its ground", () => {
     expect([...sides].sort()).toEqual(["level", "north", "south"]);
     expect(furthest).toBeCloseTo(ground.maxX, 1);
     expect(furthest).toBeLessThan(keep.maxX - 1);
+  });
+
+  test("the Crystal Spider's charge at its hollow's edge runs over whoever is inside it and nobody just outside", () => {
+    const keep = PLAINS.caverns4.boss?.keep;
+    if (!keep) throw new Error("no keep");
+    const run = (stand: Spot) => {
+      for (let id = 100; id < 200; id++) {
+        const { field, me } = fieldWith("caverns4", { x: keep.maxX + 0.5, z: 1 }, 66, id);
+        const m = put(field, "crystal-spider", { x: keep.maxX - 5, z: 1 }, { id, nextLightsOutAt: Infinity });
+        advance(field, field.now + STEP_MS);
+        if (m.move?.kind !== "charge") continue;
+        return { hurts: playOut(field, me, m, stand).length, x: m.x };
+      }
+      throw new Error("no charge");
+    };
+    expect(run({ x: keep.maxX - 0.2, z: 1 }).hurts).toBe(1);
+    const outside = run({ x: keep.maxX + 0.05, z: 1 });
+    expect(outside.x).toBeCloseTo(standingBox("caverns4").maxX);
+    expect(outside.hurts).toBe(0);
   });
 
   test("a lights-out that falls due in the Crystal Spider's charge waits for it to end, and its next charge waits for its drop", () => {
