@@ -4,10 +4,22 @@ import { runnerImport } from "vite";
 
 const load = async (path) => (await runnerImport(fileURLToPath(new URL("../../" + path, import.meta.url)), { configFile: false, logLevel: "silent" })).module;
 const { groundCamera, EXTRA_ROWS, EDGE_FADE, paintingHeight } = await load("src/world/groundFrame.ts");
-const { garden, places, floorColours, floorBases } = await load("src/world/palette.ts");
+const { garden, places, floorColours } = await load("src/world/palette.ts");
 const { PLACE_OBSTACLES } = await load("shared/world.ts");
 export const floors = floorColours;
 export const painting = (name) => new URL("../../assets/images/world/" + name + ".jpg", import.meta.url);
+
+/** Pigments before the floor lighting pass. */
+const floorBases = {
+  garden: garden.lawn,
+  backyard: places.backyard.grass,
+  beach: places.beach.sand,
+  campfire: places.campfire.grass,
+  cafe: places.cafe.floor,
+  chapel: places.chapel.floor,
+  library: places.library.floor,
+  home: places.home.floor,
+};
 
 const clamp = (v) => Math.min(1, Math.max(0, v));
 const fract = (v) => v - Math.floor(v);
