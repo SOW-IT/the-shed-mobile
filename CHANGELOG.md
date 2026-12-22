@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.220] - 2026-12-22
+
+### Fixed
+- Deleting an account now takes its email off World reports, both the ones it sent and the ones about it. The reports stay, so leaders still see what happened, and one deleted person's reports still go together. From now on, World reports also follow a person's email when it changes, so deleting the account later finds them.
+
 ## [2.17.219] - 2026-12-22
 
 ### Fixed
