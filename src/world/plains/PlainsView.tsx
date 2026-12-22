@@ -1567,7 +1567,6 @@ const SignpostView = memo(function SignpostView({ cam, sign, mark, now }: { cam:
   );
 });
 
-const CLOUD_STEP_MS = 50;
 /** Under and over everything that stands on any map (`depthOf` a spot on one is within a few thousand). */
 const GROUND_DEPTH = -100_000;
 const TOP_DEPTH = 100_000;
@@ -1654,12 +1653,15 @@ const NO_POINTS: ReturnType<typeof fieldPoints> = [];
 
 const STILL = newFrames<FieldView>();
 
+/** The room's clock for what drifts by itself (Loop.tsx): read once, as its loop begins. */
+const useLoopTime = (frames: Frames<FieldView>, calm: boolean) => useMemo(() => (calm ? null : () => frames.get()?.now ?? 0), [frames, calm]);
+
 const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark = null }: Omit<FieldProps, "bagX">) => {
   const flat = useMemo(() => originCamera(size.width, size.height), [size.width, size.height]);
   const shift = useDrawn(frames, (view) => shiftOf(camFor(size, view, bottomClear)));
   const sliding = useAnimatedStyle(() => ({ transform: [{ translateX: shift.value.x }, { translateY: shift.value.y }] }));
   const artNow = useTicked(frames, (view) => (calm ? 0 : stepped(view?.now ?? 0, ART_STEP_MS)));
-  const cloudNow = useTicked(frames, (view) => (calm ? 0 : stepped(view?.now ?? 0, CLOUD_STEP_MS)));
+  const time = useLoopTime(frames, calm);
   const nearOf = useMemo(() => nearPointsOn(flat), [flat]);
   const art = artOf(map);
   const sign = PLAINS[map].signpost;
@@ -1674,8 +1676,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
           <>
             <Fence cam={flat} art={art} portals={PLAINS[map].portals} />
             <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 1 }]}>
-              {/* A map with a mood is at dusk: no clouds' shadows, and no butterflies. */}
-              {mood ? null : <Ground cam={flat} art={art} now={cloudNow} />}
+              <Ground cam={flat} art={art} time={time} />
             </View>
           </>
         )}
@@ -1881,7 +1882,7 @@ const Cast = ({ frames, size, bottomClear, flat, look, map, calm, dark }: { fram
       {roster.line ? <LiveLineAim frames={frames} flat={flat} /> : null}
       {roster.me ? <FieldFighter key={roster.me} frames={frames} flat={flat} id={roster.me} look={look} /> : null}
       <View pointerEvents="none" style={[styles.origin, { zIndex: TOP_DEPTH }]}>
-        {hasMeadow(map) && !dark && !mood ? <FieldButterflies frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} /> : null}
+        {hasMeadow(map) && !dark ? <FieldButterflies frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} /> : null}
       </View>
       {roster.timer ? <LivePortalTimer frames={frames} flat={flat} map={map} /> : null}
       {roster.timer ? <PortalTicks frames={frames} map={map} /> : null}
@@ -1891,8 +1892,7 @@ const Cast = ({ frames, size, bottomClear, flat, look, map, calm, dark }: { fram
 
 const FieldButterflies = ({ frames, size, bottomClear, flat, calm }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; calm: boolean }) => {
   const sight = useSight(frames, size, bottomClear);
-  const now = useTicked(frames, (view) => (calm ? 0 : stepped(view?.now ?? 0, ART_STEP_MS)));
-  return <Butterflies cam={flat} art={artOf(size.map)} sight={sight} now={now} />;
+  return <Butterflies cam={flat} art={artOf(size.map)} sight={sight} time={useLoopTime(frames, calm)} />;
 };
 
 const LiveMoves = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: PlainsCamera; map: PlainsMap }) => {

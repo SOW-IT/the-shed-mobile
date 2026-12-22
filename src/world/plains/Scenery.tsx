@@ -6,8 +6,10 @@ import { isBlocked } from "@shared/plainsGround";
 import type { MapBox } from "@shared/plainsLayout";
 import { garden, plains as colours } from "../palette";
 import { depthOf, flatPoint, inSight, type PlainsCamera, type Sight } from "./plainsCamera";
-import { BUTTERFLY_WING, butterfliesInSight, butterfliesOn, butterflyAt, type Butterfly as ButterflyHome } from "./butterflies";
+import { BUTTERFLY_BEAT_MS, BUTTERFLY_LAP_MS, BUTTERFLY_WING, butterfliesInSight, butterfliesOn, butterflyAt, type Butterfly as ButterflyHome } from "./butterflies";
 import { useTicked, type Ticking } from "./drawn";
+import { Loop, useLoopClock, type LoopClock, type LoopTime } from "./Loop";
+import { loopSteps } from "./loopSteps";
 import { useMood } from "./Mood";
 import { bakedPlant, plantsOn, type Plant as MeadowPlant } from "./meadow";
 
@@ -21,6 +23,9 @@ const CLOUDS = [
 ];
 /** How far past either side of the map the clouds' shadows drift before they come round again. */
 const CLOUD_PAST = { before: 6, both: 16 };
+/** Enough steps round a loop that the straight line between two of them is under half a pixel from the curve. */
+const BUTTERFLY_STEPS = 250;
+const FLAP_STEPS = 12;
 const FLOCK = [0, 1, 2];
 
 const SWAY_STEP_MS = 100;
@@ -100,26 +105,29 @@ const PlantGroup = memo(function PlantGroup({ cam, plants, sight, group, clock }
   return <>{plants.map((plant) => (inSight(sight, plant, PLANT_REACH, PLANT_REACH) ? <PlantAt key={plant.id} cam={cam} plant={plant} t={t} /> : null))}</>;
 });
 
-const Cloud = ({ cam, art, cloud, now }: { cam: PlainsCamera; art: MapBox; cloud: (typeof CLOUDS)[number]; now: Clock }) => {
-  const k = cam.k;
-  const origin = cam.project([0, 0, 0]).x;
-  const near = cam.project([0, 0, cloud.z - cloud.depth / 2]).y;
-  const far = cam.project([0, 0, cloud.z + cloud.depth / 2]).y;
-  const { start, speed, width } = cloud;
-  const from = art.minX - CLOUD_PAST.before;
+const Cloud = ({ cam, art, cloud, time }: { cam: PlainsCamera; art: MapBox; cloud: (typeof CLOUDS)[number]; time: LoopTime }) => {
+  const { start, speed, width, depth, z } = cloud;
   const span = art.maxX - art.minX + CLOUD_PAST.both;
-  const drift = useAnimatedStyle(() => {
-    const x = from + ((start + (now.value / 1000) * speed) % span);
-    return { transform: [{ translateX: origin + (x - width / 2) * k }] };
-  });
-  return <Reanimated.Image source={CLOUD} resizeMode="stretch" style={[styles.abs, { left: 0, top: near, width: width * k, height: far - near }, drift]} testID="plains-cloud" />;
+  const clock = useLoopClock((span / speed) * 1000, time, (start / speed) * 1000);
+  const k = cam.k;
+  const near = cam.project([0, 0, z - depth / 2]).y;
+  const far = cam.project([0, 0, z + depth / 2]).y;
+  const steps = useMemo(() => {
+    const origin = cam.project([0, 0, 0]).x;
+    return loopSteps(1, (share) => ({ x: origin + (art.minX - CLOUD_PAST.before + share * span - width / 2) * cam.k }));
+  }, [cam, art, span, width]);
+  return (
+    <Loop clock={clock} steps={steps} style={[styles.abs, { left: 0, top: near }]} testID="plains-cloud">
+      <Image source={CLOUD} resizeMode="stretch" style={{ width: width * k, height: far - near }} />
+    </Loop>
+  );
 };
 
-export const Ground = memo(function Ground({ cam, art, now }: { cam: PlainsCamera; art: MapBox; now: Clock }) {
+export const Ground = memo(function Ground({ cam, art, time }: { cam: PlainsCamera; art: MapBox; time: LoopTime }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {CLOUDS.map((cloud) => (
-        <Cloud key={cloud.id} cam={cam} art={art} cloud={cloud} now={now} />
+        <Cloud key={cloud.id} cam={cam} art={art} cloud={cloud} time={time} />
       ))}
     </View>
   );
@@ -139,37 +147,38 @@ export const Plants = memo(function Plants({ map, cam, sight, clock }: { map: Pl
 });
 
 
-const Butterfly = ({ cam, b, i, now }: { cam: PlainsCamera; b: ButterflyHome; i: number; now: Clock }) => {
+const Butterfly = ({ cam, b, i, flight, beat }: { cam: PlainsCamera; b: ButterflyHome; i: number; flight: LoopClock; beat: LoopClock }) => {
   const k = cam.k;
-  const { x: originX, y: originY } = cam.project([0, 0, 0]);
-  const homeX = b.x;
-  const homeZ = b.z;
   const wing = BUTTERFLY_WING * k;
-  const flight = useAnimatedStyle(() => {
-    const { x, y, z } = butterflyAt(homeX, homeZ, i, now.value / 1000);
-    const at = flatPoint(k, x, y, z);
-    return { transform: [{ translateX: originX + at.x }, { translateY: originY + at.y }] };
-  });
-  // Both wings beat alike about the body's centre line, so one animated view carries the pair.
-  const flap = useAnimatedStyle(() => ({ transform: [{ scaleX: 0.25 + 0.75 * Math.abs(Math.sin((now.value / 1000) * 13 + i)) }] }));
+  const path = useMemo(() => {
+    const origin = cam.project([0, 0, 0]);
+    return loopSteps(BUTTERFLY_STEPS, (share) => {
+      const { x, y, z } = butterflyAt(b.x, b.z, i, (share * BUTTERFLY_LAP_MS) / 1000);
+      const at = flatPoint(cam.k, x, y, z);
+      return { x: origin.x + at.x, y: origin.y + at.y };
+    });
+  }, [cam, b, i]);
+  const flaps = useMemo(() => loopSteps(FLAP_STEPS, (share) => ({ wide: 0.25 + 0.75 * Math.abs(Math.sin(share * Math.PI + i)) })), [i]);
+  // Both wings beat alike about the body's centre line, so one moving view carries the pair.
   return (
-    <Reanimated.View style={[styles.abs, { left: 0, top: 0 }, flight]} testID="plains-butterfly">
-      <Reanimated.View style={[styles.abs, { left: 0, top: 0, transformOrigin: "0px 0px" }, flap]}>
+    <Loop clock={flight} steps={path} style={[styles.abs, { left: 0, top: 0 }]} testID="plains-butterfly">
+      <Loop clock={beat} steps={flaps} style={[styles.abs, { left: 0, top: 0, transformOrigin: "0px 0px" }]}>
         <View style={[styles.abs, styles.wing, { left: -wing, top: -wing / 2, width: wing, height: wing, backgroundColor: colours.wings[b.tint] }]} />
         <View style={[styles.abs, styles.wing, { left: 0, top: -wing / 2, width: wing, height: wing, backgroundColor: colours.wings[b.tint] }]} />
-      </Reanimated.View>
+      </Loop>
       <View style={[styles.abs, { left: -0.015 * k, top: -0.06 * k, width: 0.03 * k, height: 0.12 * k, borderRadius: k, backgroundColor: colours.body }]} />
-    </Reanimated.View>
+    </Loop>
   );
 };
 
-
-export const Butterflies = memo(function Butterflies({ cam, art, sight, now }: { cam: PlainsCamera; art: MapBox; sight: Sight; now: Clock }) {
+export const Butterflies = memo(function Butterflies({ cam, art, sight, time }: { cam: PlainsCamera; art: MapBox; sight: Sight; time: LoopTime }) {
   const homes = useMemo(() => butterfliesOn(art), [art]);
+  const flight = useLoopClock(BUTTERFLY_LAP_MS, time);
+  const beat = useLoopClock(BUTTERFLY_BEAT_MS, time);
   return (
     <>
       {butterfliesInSight(homes, sight).map(({ b, i }) => (
-        <Butterfly key={b.id} cam={cam} b={b} i={i} now={now} />
+        <Butterfly key={b.id} cam={cam} b={b} i={i} flight={flight} beat={beat} />
       ))}
     </>
   );
