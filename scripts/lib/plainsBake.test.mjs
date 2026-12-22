@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { PNG } from "pngjs";
+import { PLAINS } from "../../shared/plains";
+import { HEALING_SPOTS } from "../../shared/plainsFountain";
+import { isBlocked } from "../../shared/plainsGround";
+import { trailSites } from "./trailArt.mjs";
 import { bakeHashes, mountainAndRuinsPoses } from "./plainsBake.mjs";
 
 test("lit fields and scenery match the bake recipe, paintings and map data (refresh with node scripts/plains-light.mjs)", async () => {
@@ -27,4 +31,25 @@ test.each(mountainAndRuinsPoses)("%s keeps the original size and silhouette", (p
     }
   }
   expect({ changedAlpha, changedEdges }).toEqual({ changedAlpha: 0, changedEdges: 0 });
+});
+
+test.each(["forest1", "forest2", "forest3", "beach1", "beach2"])("%s spreads ground details across clear, walkable sites", (map) => {
+  const field = PLAINS[map];
+  const fire = HEALING_SPOTS.find((spot) => spot.place === map);
+  const { sites, edges } = trailSites(map, field, fire);
+  expect(sites.length).toBeGreaterThan(14);
+  for (const site of sites) {
+    const distance = (p) => Math.hypot(site.x - p.x, site.z - p.z);
+    expect(field.portals.every((gate) => distance(gate) > 1.6)).toBe(true);
+    if (field.keeper) expect(distance(field.keeper)).toBeGreaterThan(1.6);
+    if (fire) expect(distance(fire)).toBeGreaterThan(fire.reach);
+    for (const dx of [-1, 0, 1]) {
+      for (const dz of [-0.7, 0, 0.7]) {
+        const x = site.x + dx;
+        const z = site.z + dz;
+        expect(x >= edges.minX && x <= edges.maxX && z >= edges.minZ && z <= edges.maxZ).toBe(true);
+        expect(isBlocked(field.layout, { x, z })).toBe(false);
+      }
+    }
+  }
 });

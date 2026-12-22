@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 // Rebuild from the original paintings each time. Never re-encode the previous bake.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { installTrailArt, trailSites } from "./trailArt.mjs";
 import { installAreaArt } from "./areaArt.mjs";
 import { runnerImport } from "vite";
 
@@ -40,7 +41,9 @@ async function fieldHashes(page) {
     const art = field.layout.art;
     const plants = hasMeadow(map) ? plantsOn(art).filter((p, i) => bakedPlant(map, i) && !isBlocked(field.layout, p)) : [];
     if (plants.length && !grade) throw new Error("Missing meadow palette for " + map);
+    const fire = HEALING_SPOTS.find((spot) => spot.place === map);
     const input = {
+      trails: ["forest", "beach"].includes(region) ? trailSites(map, field, fire) : undefined,
       relief: region === "ruins" || region === "mountains" ? { blocks: field.layout.blocks, edges: field.layout.edges } : undefined,
       signals: field.tracks?.flatMap((track) => [signalFoot(track, "start"), signalFoot(track, "end")]),
       rails: region === "metro" ? [
@@ -50,7 +53,7 @@ async function fieldHashes(page) {
       floor: field.cave && { edges: field.layout.edges, blocks: field.layout.blocks },
       cave: field.cave, levers: field.engine?.levers, drains: field.drains,
       map, region, grade, art, plants, base: url(name), light: mask && url(mask + "-light.png"),
-      portals: field.portals, trees: field.trees, snow: field.snow ?? [], fire: HEALING_SPOTS.find((spot) => spot.place === map),
+      portals: field.portals, trees: field.trees, snow: field.snow ?? [], fire,
     };
     if (page) save("lit/" + name, await page.evaluate(paint, input));
     hashes[map] = { input: digest(JSON.stringify(input)), image: digest(readFileSync(asset("lit/" + name))) };
@@ -74,7 +77,7 @@ export async function bakeHashes(page) {
   const pngHashes = (names, dir) => Object.fromEntries(names.map((name) => [name, digest(readFileSync(asset(dir + name + ".png")))]));
   return {
     ...fields,
-    recipe: digest(Buffer.concat(["plainsBake.mjs", "areaArt.mjs"].map((file) => readFileSync(new URL(file, import.meta.url))))),
+    recipe: digest(Buffer.concat(["plainsBake.mjs", "areaArt.mjs", "trailArt.mjs"].map((file) => readFileSync(new URL(file, import.meta.url))))),
     sources: pngHashes([...sprites, ...mountainAndRuinsPoses], ""),
     scenery: pngHashes(outputs, "lit/"),
   };
@@ -82,6 +85,7 @@ export async function bakeHashes(page) {
 
 export async function bake(page) {
   await page.evaluate(installAreaArt);
+  await page.evaluate(installTrailArt);
   mkdirSync(asset("lit"), { recursive: true });
   for (const name of sprites) {
     save("lit/" + name + ".png", await page.evaluate(relight, { name, src: url(name + ".png") }));
@@ -93,7 +97,7 @@ export async function bake(page) {
   writeFileSync(new URL("./plainsBake.json", import.meta.url), JSON.stringify(hashes, null, 2) + "\n");
 }
 
-async function paint({ relief, signals, rails, floor, cave, levers, drains, map, region, grade, art, plants, base, light, portals, trees, snow, fire }) {
+async function paint({ trails, relief, signals, rails, floor, cave, levers, drains, map, region, grade, art, plants, base, light, portals, trees, snow, fire }) {
   const image = async (src) => {
     const img = new Image();
     img.src = src;
@@ -299,6 +303,7 @@ async function paint({ relief, signals, rails, floor, cave, levers, drains, map,
     for (const gate of portals) gleam(x(gate.x), y(gate.z), cave ? "#46eaff" : "#ffbf48", 2.1);
     c.restore();
   }
+  if (trails) globalThis.paintTrails({ c, region, ...trails, x, y, unit, deep, oval, pool });
   if (relief) globalThis.paintLandmarks({ c, w, region, map, ...relief, x, y, unit, deep });
   for (const tree of trees) {
     const a = x(tree.x);
@@ -372,7 +377,7 @@ async function paint({ relief, signals, rails, floor, cave, levers, drains, map,
     pool(x(gate.x), y(gate.z), unit, deep * 0.65, "#fffacff5");
   }
   if (fire) pool(x(fire.x), y(fire.z), unit * fire.reach, deep * fire.reach, "#ffad394d");
-  return canvas.toDataURL("image/jpeg", relief ? 0.81 : 0.85);
+  return canvas.toDataURL("image/jpeg", trails ? 0.8 : relief ? 0.81 : 0.85);
 }
 
 // Sections overlap at the terminal post. A zero-span piece caps an isolated gate.
