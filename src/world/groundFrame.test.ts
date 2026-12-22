@@ -17,7 +17,7 @@ test.each([[390, 844], [900, 700], [1366, 768]])("the painted lights stay under 
   }
 });
 
-test.each([[390, 844], [402, 874], [844, 390], [874, 402], [1280, 800], [1920, 1000], [1920, 1080]])(
+test.each([[390, 844], [402, 874], [844, 390], [874, 402], [1280, 800], [1920, 1000], [1920, 1080], [2560, 1080], [3440, 1440]])(
   "even the corners of a %i × %i stage are inside the unfaded floor",
   (width, height) => {
     const frame = groundFrame(makeCamera(width, height, FOCUS));
