@@ -116,6 +116,7 @@ export const SAMPLED = { from: WARMUP_MS, to: WARMUP_MS + SAMPLE_MS };
 // JS animation callbacks, not GPU presents. Record only after the field is laid out.
 /** How smooth these gaps between frames are, in ms: the average, the 95th in 100 and the worst. */
 export const gapsRead = (gaps: readonly number[]) => {
+  if (gaps.length === 0) return { fps: 0, meanMs: 0, p95Ms: 0, worstMs: 0, over33: 0 };
   const sorted = [...gaps].sort((a, b) => a - b);
   const ms = sorted.reduce((sum, gap) => sum + gap, 0);
   return { fps: +((1000 * sorted.length) / ms).toFixed(1), meanMs: +(ms / sorted.length).toFixed(2), p95Ms: +sorted[Math.ceil(sorted.length * 0.95) - 1].toFixed(2), worstMs: +sorted[sorted.length - 1].toFixed(2), over33: sorted.filter((gap) => gap > 33.4).length };
