@@ -974,6 +974,12 @@ export const plains = {
   moodSun: "#FFDCA0",
   moodAir: "#7C9FD4",
   moodGround: "#6B7FA0",
+  /** Behind a level or a name there: its white fur and bright pools are too near a white letter. */
+  moodPlate: "rgba(18, 30, 54, 0.82)",
+  /** A warning's two lines there: whatever the ground's lightness, one of them is at least 3 to 1 against it (moodLight.test.ts). */
+  warnLight: "#FFE3DC",
+  warnDeep: "#6E0F1A",
+  warnFill: "rgba(224, 56, 54, 0.42)",
   metroSpot: "#E9C46A",
   tooLow: "#E0514F",
   tuft: "#5E9E4E",

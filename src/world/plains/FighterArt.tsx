@@ -170,7 +170,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
           </EdgeLit>
         </View>
         {!bare && name ? (
-          <NameTag x={figure.foot.x} y={figure.foot.y - 1.9 * cam.k} name={name} mate={mate} pale={pale} />
+          <NameTag x={figure.foot.x} y={figure.foot.y - 1.9 * cam.k} name={name} mate={mate} pale={pale} plated={mood !== null} />
         ) : null}
         {hpLeft !== null ? (
           <HpBar k={cam.k} x={figure.foot.x} top={figure.foot.y - 1.9 * cam.k + LABEL_TO_HP_BAR} share={hpLeft} testID="plains-fighter-hp" />
@@ -257,10 +257,10 @@ const Shadows = ({ cam, shadows, now, look, ...held }: Omit<HeldFigure, "capColo
 };
 
 /** Another fighter's name over their head. It stays put over them while they move, so walking doesn't draw it again. */
-const NameTag = memo(function NameTag({ x, y, name, mate, pale }: { x: number; y: number; name: string; mate: boolean; pale: boolean }) {
+const NameTag = memo(function NameTag({ x, y, name, mate, pale, plated }: { x: number; y: number; name: string; mate: boolean; pale: boolean; plated: boolean }) {
   return (
     <View style={[styles.fighterTag, { left: x - 60, top: y }]} testID={mate ? "plains-mate-tag" : "plains-fighter-tag"}>
-      <Text style={[styles.fighterName, pale && styles.paleName, mate && styles.mateName]} numberOfLines={1}>
+      <Text style={[styles.fighterName, pale && styles.paleName, plated && styles.platedName, mate && styles.mateName]} numberOfLines={1}>
         {name}
       </Text>
     </View>
@@ -429,6 +429,7 @@ const styles = StyleSheet.create({
   origin: { position: "absolute", left: 0, top: 0 },
   fighterTag: { position: "absolute", width: 120, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3 },
   fighterName: { color: garden.ink, fontSize: 11, fontWeight: "800" },
+  platedName: { backgroundColor: colours.moodPlate, paddingHorizontal: 4, borderRadius: 6, overflow: "hidden" },
   paleName: { color: hud.card, textShadowColor: colours.textShadow, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 },
   mateName: { color: colours.mate, backgroundColor: colours.mateTag, paddingHorizontal: 4, borderRadius: 6, overflow: "hidden" },
 });

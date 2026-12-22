@@ -273,9 +273,6 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   // The Caverns: dark, with lights (docs/plains/plans/caverns.md). Null on every other map.
   const caveField = useMemo(() => caveFieldOf(map, FIELD_ART[map]), [map]);
   const dark = useDark(caveField, stillFlash);
-  const [light] = useWorldSetting("plainsLight");
-  const mapMood = useMapMood(map, frames, stillFlash);
-  const mood = IS_STAGING && light === "off" ? null : mapMood;
   const stalled = useFrame(frames, (view) => view?.stalled ?? false);
   const learned = learnedOf(progress?.skills);
   const classed = jobOf(progress?.job);
@@ -339,6 +336,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const [mapOpen, setMapOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
+  const underPanel = mapOpen || bagOpen || keysOpen || menu !== null || questsOpen !== null;
+  const [light] = useWorldSetting("plainsLight");
+  const unlit = IS_STAGING && light === "off";
+  const mapMood = useMapMood(map, frames, stillFlash, !covered && !underPanel && !unlit);
+  const mood = unlit ? null : mapMood;
   const fighterPanel = () => {
     const view = frames.get();
     return fighterPanelOf(fighterOpen, view?.me.id ?? null, fighterOpen !== null && fighterIn(view, fighterOpen) !== null);
@@ -891,7 +893,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       <PanelInsets value={insets}>
       <GestureDetector gesture={stage} touchAction="none">
         <View style={styles.fill} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
-          <FieldStage frames={frames} size={size} bottomClear={bottomClear} bagX={size.width - bagRight - BAG_CENTRE} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || keysOpen || menu !== null || questsOpen !== null} calm={stillFlash} dark={dark} mood={mood} />
+          <FieldStage frames={frames} size={size} bottomClear={bottomClear} bagX={size.width - bagRight - BAG_CENTRE} map={map} look={look} mark={signMark} buttons={buttonRow} covered={underPanel} calm={stillFlash} dark={dark} mood={mood} />
           <FieldTalk frames={frames} size={size} bottomClear={bottomClear} talkers={talkers} talkNow={talkNow} calm={stillFlash} />
           <StickView shown={stickShown} />
         </View>
@@ -1067,7 +1069,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       {bagOpen ? <FieldsCardNow frames={frames} unsaved={game.loot} onClose={() => setBagOpen(false)} joined={joined} onEquipped={game.regear} /> : null}
       {menu ? (
         <MenuPanel tab={menu} onTab={setMenu} skillsWaiting={skillsWaiting} questsReady={progress ? questsReadyIn(progress.quests ?? {}, settledProgress(progress).level, map, game.kills.unsavedBy) : 0} onClose={() => setMenu(null)}>
-          {menu === "skills" ? <SkillsBody onLearned={relearn} /> : menu === "quests" ? <PlainsQuestsTab frames={frames} map={map} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setMenu(null)} /> : <SettingsTab onEditHud={editHud} caves={dark !== null} lit={IS_STAGING && mapMood !== null} />}
+          {menu === "skills" ? <SkillsBody onLearned={relearn} /> : menu === "quests" ? <PlainsQuestsTab frames={frames} map={map} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setMenu(null)} /> : <SettingsTab onEditHud={editHud} caves={dark !== null} lit={IS_STAGING ? mapMood : null} />}
         </MenuPanel>
       ) : null}
       {fighterOpen ? (
@@ -1701,7 +1703,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
       <FieldTooLow frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
       <FieldShutNote frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
       {calm || dark || !hasSky(map) ? null : <FieldBirds frames={frames} size={size} now={artNow} />}
-      {mood ? <MoodSnow shift={shift} time={time} width={size.width} height={size.height} near /> : PLAINS[map].snowfall ? <Snowfall k={flat.k} height={size.height} time={time} count={PLAINS[map].snowfall} /> : null}
+      {mood ? mood.nearSnow ? <MoodSnow shift={shift} time={time} width={size.width} height={size.height} near /> : null : PLAINS[map].snowfall ? <Snowfall k={flat.k} height={size.height} time={time} count={PLAINS[map].snowfall} /> : null}
     </View>
   );
 };

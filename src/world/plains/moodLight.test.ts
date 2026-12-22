@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { artOf, PLAINS } from "../../../shared/plains";
 import { crowdView } from "./crowdBench";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS } from "./fieldEffects";
-import { hasMood, hazeAt, isMoodMonster, litBy, moodLights, pictureSide, POOL_TINTS, poolsOf, slowWatch, steadyEdge, type MoodLight } from "./moodLight";
+import { hasMood, hazeAt, isMoodMonster, litBy, moodLights, pictureSide, POOL_TINTS, PACE_AT_START, paceAfter, poolsOf, steadyEdge, type MoodLight, type Pace } from "./moodLight";
+import { hud, plains as colours } from "../palette";
 import type { Effect, FieldView } from "./usePlainsRoom";
 
 const MAP = "mountains3";
@@ -87,24 +88,52 @@ describe("the haze", () => {
 });
 
 describe("a phone falling behind", () => {
-  const run = (gap: number, frames: number, watch = slowWatch(), from = 0) => {
-    let slow = false;
-    for (let n = 1; n <= frames; n++) slow = watch(from + n * gap);
-    return slow;
+  const FULL = 1000 / 60;
+  /** The pace after this many seconds of frames `gap` ms apart. */
+  const run = (pace: Pace, gap: number, seconds: number) => {
+    let after = pace;
+    for (let ms = 0; ms < seconds * 1000; ms += gap) after = paceAfter(after, gap);
+    return after;
   };
 
-  it("is one that can't keep 42 frames a second for a second and a half", () => {
-    expect(run(1000 / 60, 2000)).toBe(false);
-    expect(run(33, 60)).toBe(false);
-    expect(run(33, 200)).toBe(true);
+  it("goes without nothing at full speed, or for a stumble of a second", () => {
+    expect(run(PACE_AT_START, FULL, 60).cut).toBe(0);
+    expect(run(run(PACE_AT_START, 40, 1), FULL, 5).cut).toBe(0);
   });
 
-  it("isn't one that was put away and came back, and stays one once it is", () => {
-    const watch = slowWatch();
-    run(16, 100, watch);
-    expect(watch(60_000)).toBe(false);
-    run(33, 200, watch, 60_000);
-    expect(run(16, 500, watch, 70_000)).toBe(true);
+  it("gives up the near snow first, then the spells' light, and no more", () => {
+    expect(run(PACE_AT_START, 33, 2.5).cut).toBe(1);
+    expect(run(PACE_AT_START, 33, 5).cut).toBe(2);
+    expect(run(PACE_AT_START, 33, 60).cut).toBe(2);
+  });
+
+  it("gets both back, one at a time, once it keeps up, and waits longer each time that fails", () => {
+    const slow = run(PACE_AT_START, 33, 5);
+    expect(run(slow, FULL, 10).cut).toBe(2);
+    const one = run(slow, FULL, 17);
+    expect(one.cut).toBe(1);
+    expect(run(one, FULL, 17).cut).toBe(0);
+    expect(run(one, 33, 2.5).wait).toBe(2 * slow.wait);
+  });
+
+  it("isn't one that was put away and came back", () => {
+    expect(paceAfter(PACE_AT_START, 60_000)).toBe(PACE_AT_START);
+  });
+});
+
+describe("what must be read on a lit map", () => {
+  const channel = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+  const lightness = ([r, g, b]: number[]) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  const hex = (colour: string) => [1, 3, 5].map((n) => parseInt(colour.slice(n, n + 2), 16));
+  const against = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+  it("a warning's light line or its dark one is 3 to 1 against ground of any lightness", () => {
+    for (let ground = 0; ground <= 1; ground += 0.01) expect(Math.max(against(lightness(hex(colours.warnLight)), ground), against(lightness(hex(colours.warnDeep)), ground))).toBeGreaterThanOrEqual(3);
+  });
+
+  it("a level or a name is 4.5 to 1 on its plate, over anything", () => {
+    const [r, g, b, a] = (colours.moodPlate.match(/[\d.]+/g) ?? []).map(Number);
+    for (const under of [0, 128, 255]) expect(against(lightness(hex(hud.card)), lightness([r, g, b].map((c) => c * a + under * (1 - a))))).toBeGreaterThan(4.5);
   });
 });
 

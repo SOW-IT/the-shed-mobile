@@ -86,7 +86,7 @@ const fighterLight = (fighter: SeenFighter, now: number): MoodLight | null => {
 };
 
 /**
- * Every light on the map now, brightest first. `calm` (the battery saver, reduced motion, a phone falling behind)
+ * Every light on the map now, brightest first. `calm` (the battery saver, reduced motion, a phone falling well behind)
  * keeps only the ones that stand still: the gates and the boss's crown, without its slow pulse.
  */
 export const moodLights = (map: PlainsMap, view: FieldView, calm: boolean): MoodLight[] => {
@@ -128,28 +128,32 @@ export const pictureSide = (side: -1 | 1, mirrored: boolean) => ((side === -1) =
 /** How much haze lies over something standing at `z`, on a map from `minZ` to `maxZ`: thickest at the back, none in the front half. */
 export const hazeAt = (z: number, { minZ, maxZ }: { minZ: number; maxZ: number }) => 0.5 * share(1 - (z - minZ) / (0.55 * (maxZ - minZ)));
 
-const SLOW_GAP_MS = 24;
-const SLOW_AFTER = 90;
+/** What a phone falling behind does without, in turn: nothing, the near snow, then the spells' light too. */
+export type Cut = 0 | 1 | 2;
+/** How a phone's UI thread is keeping up. `behind` and `well`: for how long, in ms; `wait`: how long it must do well before anything comes back. */
+export type Pace = { mean: number; behind: number; well: number; wait: number; cut: Cut; back: boolean };
+export const PACE_AT_START: Pace = { mean: 16.7, behind: 0, well: 0, wait: 15_000, cut: 0, back: false };
+
+const BEHIND_GAP_MS = 24;
+const BEHIND_FOR_MS = 1500;
+const WELL_GAP_MS = 19;
+const LONGEST_WAIT_MS = 120_000;
 
 /**
- * Whether the phone is falling behind, from the time between its frames: true once they have averaged under about 42 a
- * second for a second and a half, and from then on, so the lights don't come and go. A long gap (the app was put away)
- * isn't counted.
+ * The pace after a frame `gap` ms after the last. Averaging under about 42 a second for a second and a half takes one
+ * more thing away; over about 52 for `wait` gives one back. Each time one that came back has to go again the wait
+ * doubles, so nothing comes and goes. A long gap (the app was put away) isn't counted. On the UI thread, where the
+ * light's cost is: JavaScript can be on time while it isn't.
  */
-export const slowWatch = () => {
-  let mean = 16;
-  let slowFor = 0;
-  let last: number | null = null;
-  let slow = false;
-  return (now: number) => {
-    const gap = last === null ? 0 : now - last;
-    last = now;
-    if (slow || gap <= 0 || gap > 250) return slow;
-    mean += (gap - mean) / 20;
-    slowFor = mean > SLOW_GAP_MS ? slowFor + 1 : 0;
-    slow = slowFor > SLOW_AFTER;
-    return slow;
-  };
+export const paceAfter = (pace: Pace, gap: number): Pace => {
+  "worklet";
+  if (gap <= 0 || gap > 250) return pace;
+  const mean = pace.mean + (gap - pace.mean) / 20;
+  const behind = mean > BEHIND_GAP_MS ? pace.behind + gap : 0;
+  const well = mean < WELL_GAP_MS ? pace.well + gap : 0;
+  if (behind > BEHIND_FOR_MS && pace.cut < 2) return { mean, behind: 0, well: 0, wait: pace.back ? Math.min(LONGEST_WAIT_MS, pace.wait * 2) : pace.wait, cut: (pace.cut + 1) as Cut, back: false };
+  if (well > pace.wait && pace.cut > 0) return { mean, behind: 0, well: 0, wait: pace.wait, cut: (pace.cut - 1) as Cut, back: true };
+  return { ...pace, mean, behind, well };
 };
 
 /** The light on someone's edge: always at one strength, on one side or the other. */

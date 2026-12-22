@@ -7,7 +7,7 @@ import { plains as colours } from "../palette";
 import { useBatterySaver, WORLD_SETTINGS } from "../settings";
 import { caveFieldOf } from "./caveLight";
 import { FIELD_ART } from "./plainsArt";
-import { crowdView, frameSample, gapsRead, SAMPLED } from "./crowdBench";
+import { crowdView, frameSample, gapsRead, SAMPLED, WARNINGS, warnView, withParty } from "./crowdBench";
 import { useDark } from "./Dark";
 import { darkSceneOf, darkTestField, darkTestView, DARK_TEST_MAP } from "./darkTest";
 import { newFrames } from "./frames";
@@ -21,14 +21,19 @@ import type { FieldView } from "./usePlainsRoom";
 const BENCH_MAPS = ["plains1", "forest1", "beach1", "mountains3", "metro1", "caverns3", "ruins3"] as const;
 const GROUND_ART = require("../../../assets/images/plains/dark-ground.jpg") as ImageSourcePropType;
 
+/** The staging app's lighting row, as on a phone that fell behind. */
+const LIT_IN_TEST = { calm: false, cut: 1, everCut: true } as const;
 const nothing = () => undefined;
 /** Every visit starts its scene at this moment of the view's clock, so a walk is at the same place on its lap each time. */
 const SCENE_EPOCH = 10_000_000;
+/** How often a warning comes round again when it isn't held. */
+const WARN_LAP_MS = 7000;
 const NO_BUTTONS = { left: Number.POSITIVE_INFINITY, bottom: 0 };
 
 /** The dark on a map of its own (darkTest.ts), drawn by the game's own field. `unlit` draws the same scene as a map that isn't dark, `hard` the lights without their soft edges, and `lampsOut` with every crystal unlit. */
-export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, plain = false, at }: { /** Draw a map with a mood as the others are, to compare. */ plain?: boolean; /** Hold a bench scene at this many ms, for two shots of one moment. */ at?: number; asked: string | undefined; light: string | undefined; walking: boolean; unlit: boolean; hard: boolean; lampsOut: boolean }) => {
-  const requestedMap = BENCH_MAPS.find((name) => asked === `bench-walk-${name}` || asked === `bench-fight-${name}` || asked === `bench-spells-${name}`);
+export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, plain = false, watch = false, at }: { /** Let a phone that falls behind go without, as the game does. A sample is of the whole light otherwise. */ watch?: boolean; /** Draw a map with a mood as the others are, to compare. */ plain?: boolean; /** Hold a bench scene at this many ms, for two shots of one moment. */ at?: number; asked: string | undefined; light: string | undefined; walking: boolean; unlit: boolean; hard: boolean; lampsOut: boolean }) => {
+  const requestedMap = BENCH_MAPS.find((name) => asked === `bench-walk-${name}` || asked === `bench-fight-${name}` || asked === `bench-spells-${name}` || asked === `bench-party-${name}` || WARNINGS.some((warning) => asked === `bench-${warning}-${name}`));
+  const warning = WARNINGS.find((name) => asked?.startsWith(`bench-${name}-`));
   const map = requestedMap ?? DARK_TEST_MAP;
   const bench = requestedMap || asked === "bench-walk" || asked === "bench-fight" ? asked : null;
   const [result, setResult] = useState("");
@@ -47,7 +52,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
     const lit = cave.lamps.map(() => Number.POSITIVE_INFINITY);
     return { ...cave, litUntil: () => lit };
   }, [bench, map, unlit, scene, lampsOut]);
-  const mood = useMapMood(map, frames, calm);
+  const mood = useMapMood(map, frames, calm, watch);
   const dark = useDark(field, calm, !calm && !hard);
   // The UI thread's frames while the sample runs: it can fall behind when JS doesn't, and the other way round.
   const benchMs = useSharedValue(0);
@@ -72,13 +77,18 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
     const begin = performance.now();
     let next = 0;
     const start = Date.now();
+    const party = bench?.startsWith("bench-party") ?? false;
     const shown = readyId(scene, light, hard);
     uiGaps.set([]);
     const show = () => {
       if (!bench) return frames.set(darkTestView(scene, SCENE_EPOCH + Date.now() - start, walking));
       const elapsed = performance.now() - begin;
       benchMs.set(elapsed);
-      frames.set(crowdView(at ?? elapsed, !bench.startsWith("bench-walk"), map, bench.startsWith("bench-spells")));
+      if (warning) frames.set(warnView(at ?? elapsed % WARN_LAP_MS, map, warning));
+      else {
+        const crowd = crowdView(at ?? elapsed, !bench.startsWith("bench-walk"), map, party || bench.startsWith("bench-spells"));
+        frames.set(party ? withParty(crowd) : crowd);
+      }
       const reading = sample?.(elapsed);
       if (reading) {
         const read = { ...reading, ui: gapsRead(uiGaps.get()) };
@@ -99,7 +109,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
     show();
     next = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(next);
-  }, [frames, scene, walking, light, hard, bench, ready, map, at, benchMs, uiGaps]);
+  }, [frames, scene, walking, light, hard, bench, ready, map, at, warning, benchMs, uiGaps]);
   return (
     <>
       <Sideways turned={sideways.turned}>
@@ -107,7 +117,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
           <FieldStage frames={frames} covered={false} size={size} bottomClear={0} bagX={0} map={map} look={STAND_IN_LOOK} mark={null} buttons={NO_BUTTONS} calm={calm} dark={dark} mood={bench && !plain ? mood : null} />
           {scene === "settings" ? (
             <MenuPanel tab="settings" onTab={nothing} skillsWaiting={0} questsReady={0} onClose={nothing}>
-              <SettingsTab onEditHud={nothing} caves />
+              <SettingsTab onEditHud={nothing} caves lit={LIT_IN_TEST} />
             </MenuPanel>
           ) : null}
         </View>

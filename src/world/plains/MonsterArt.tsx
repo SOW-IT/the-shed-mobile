@@ -4,7 +4,7 @@ import Reanimated, { useAnimatedStyle, useDerivedValue, type AnimatedStyle } fro
 import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompOf, topHp, type MoveKind } from "@shared/plains";
 import type { SeenMonster } from "@shared/plainsRoom";
 import { garden, hud, plains as colours } from "../palette";
-import { MonsterLight, moodPicture, useMood } from "./Mood";
+import { MonsterLight, moodPicture, useMood, warned } from "./Mood";
 import { isMoodMonster } from "./moodLight";
 import { FOOT_SHADE, MONSTER_ART as ART, type EyeSpot } from "./plainsArt";
 import { TILT } from "./plainsCamera";
@@ -183,6 +183,7 @@ const MonsterBody = ({ k, kind, right, id, hit, hp, top, stomp, bare = false, fl
   const mood = useMood();
   const source = moodPicture(mood, kind, { right, flying: winged, dying: state === "back" }) ?? (winged ? (art.flying ?? art.source) : stateArt(kind, state));
   const boss = isBossKind(kind);
+  const title = boss ? `${spec.name} Lv. ${spec.level}` : `Lv. ${spec.level}`;
   const width = artWidth(kind, flying, k);
   const height = width * art.aspect;
   const stompWidth = (stompOf(kind)?.radius ?? STOMP_RADIUS) * 2 * k;
@@ -193,6 +194,7 @@ const MonsterBody = ({ k, kind, right, id, hit, hp, top, stomp, bare = false, fl
         <View
           style={[
             styles.stompRing,
+            mood && warned.edge,
             {
               left: -stompWidth / 2,
               top: -stompHeight / 2,
@@ -206,6 +208,7 @@ const MonsterBody = ({ k, kind, right, id, hit, hp, top, stomp, bare = false, fl
           <View
             style={[
               styles.stompFill,
+              mood && warned.fill,
               {
                 width: stompWidth * Math.max(0.1, stomp),
                 height: stompHeight * Math.max(0.1, stomp),
@@ -213,6 +216,7 @@ const MonsterBody = ({ k, kind, right, id, hit, hp, top, stomp, bare = false, fl
               },
             ]}
           />
+          {mood ? <View style={[warned.line, { borderRadius: stompWidth / 2 }]} /> : null}
         </View>
       ) : null}
       {target}
@@ -232,7 +236,13 @@ const MonsterBody = ({ k, kind, right, id, hit, hp, top, stomp, bare = false, fl
       ) : null}
       {bare || state === "buried" ? null : (
         <Reanimated.View style={[styles.label, pose.label]}>
-          <Text style={[styles.monsterLevel, boss && styles.bossLevel, pale && styles.pale, { left: boss ? -70 : -40, top: -height - 30 }]}>{boss ? `${spec.name} Lv. ${spec.level}` : `Lv. ${spec.level}`}</Text>
+          {mood ? (
+            <View style={[styles.plated, { left: boss ? -90 : -40, top: -height - 30, width: boss ? 180 : 80 }]}>
+              <Text style={[styles.plate, boss && styles.bossPlate]} numberOfLines={1}>{title}</Text>
+            </View>
+          ) : (
+            <Text style={[styles.monsterLevel, boss && styles.bossLevel, pale && styles.pale, { left: boss ? -70 : -40, top: -height - 30 }]}>{title}</Text>
+          )}
           <HpBar k={k} top={-height - 30 + LABEL_TO_HP_BAR} share={hpShare(hp, topHp(kind, top))} boss={boss} monster={barKey} still={barStill} />
         </Reanimated.View>
       )}
@@ -248,6 +258,9 @@ const styles = StyleSheet.create({
   lockArrow: { position: "absolute", width: 0, height: 0, borderLeftWidth: 9, borderRightWidth: 9, borderTopWidth: 12, borderLeftColor: "transparent", borderRightColor: "transparent", borderTopColor: colours.lock },
   monsterLevel: { position: "absolute", width: 80, textAlign: "center", color: garden.ink, fontSize: 10, fontWeight: "900", textShadowColor: colours.labelLight, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 1 },
   pale: { color: hud.card, textShadowColor: colours.textShadow, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 },
+  plated: { position: "absolute", alignItems: "center" },
+  plate: { overflow: "hidden", paddingHorizontal: 4, borderRadius: 5, color: hud.card, backgroundColor: colours.moodPlate, fontSize: 10, fontWeight: "900" },
+  bossPlate: { fontSize: 11 },
   bossLevel: { width: 140, fontSize: 11 },
   shadow: { position: "absolute" },
   label: { position: "absolute", left: 0, top: 0 },

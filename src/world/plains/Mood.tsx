@@ -1,6 +1,6 @@
-import { createContext, memo, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Image, Platform, StyleSheet, View, type ImageSourcePropType, type ImageStyle, type StyleProp, type ViewStyle } from "react-native";
-import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import Reanimated, { runOnJS, useAnimatedStyle, useFrameCallback, useSharedValue, type SharedValue } from "react-native-reanimated";
 import { Asset } from "expo-asset";
 import { webStyle } from "@/lib/webOnly";
 import { artOf, type MonsterKind, type PlainsMap } from "@shared/plains";
@@ -9,7 +9,7 @@ import { gatedFrames, perFrame, sameEntries, useFrame, type Frames } from "./fra
 import { Loop, useLoopClock, type LoopTime } from "./Loop";
 import { loopSteps } from "./loopSteps";
 import { MOOD_GLOWS, MOOD_MONSTERS, MOOD_SNOW, MOOD_TINTS } from "./moodArt";
-import { hasMood, hazeAt, isMoodMonster, litBy, moodLights, pictureSide, POOL_TINTS, poolsOf, slowWatch, steadyEdge, type Lit, type LitEdge, type MoodLight, type MoodMonster } from "./moodLight";
+import { hasMood, hazeAt, isMoodMonster, litBy, moodLights, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, poolsOf, steadyEdge, type Cut, type Lit, type LitEdge, type MoodLight, type MoodMonster } from "./moodLight";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";
 
@@ -17,7 +17,7 @@ import type { FieldView } from "./usePlainsRoom";
 type Lighting = { lights: readonly MoodLight[]; pools: readonly (MoodLight | undefined)[]; monsters: ReadonlyMap<number, Lit | null> };
 
 /** How a map with a mood is lit just now. Null on every other map, which are drawn as they always were. `frames` come 20 times a second and `slowFrames` 10, for what React draws: each of its commits has every moving view on the field placed again. */
-export type Mood = { map: PlainsMap; calm: boolean; frames: Frames<FieldView>; slowFrames: Frames<FieldView>; lighting: (view: FieldView) => Lighting; haze: (z: number) => number };
+export type Mood = { map: PlainsMap; calm: boolean; /** Whether snow falls in front of the fight as well as behind it. */ nearSnow: boolean; /** What this phone goes without to keep up, and whether it ever has on this visit. */ cut: Cut; everCut: boolean; frames: Frames<FieldView>; slowFrames: Frames<FieldView>; lighting: (view: FieldView) => Lighting; haze: (z: number) => number };
 
 const LIGHT_STEP_MS = 50;
 const EDGE_STEP_MS = 100;
@@ -38,27 +38,42 @@ const MoodContext = createContext<Mood | null>(null);
 export const MoodProvider = MoodContext.Provider;
 export const useMood = () => useContext(MoodContext);
 
-/** `calm`: the battery saver or reduced motion. A phone that falls behind is treated the same, for the rest of its visit. */
-export const useMapMood = (map: PlainsMap, frames: Frames<FieldView>, calm: boolean): Mood | null => {
+/**
+ * `calm`: the battery saver or reduced motion, which go without the near snow and the spells' light. A phone whose UI
+ * thread falls behind while `watching` gives up the same, one at a time, and gets them back once it keeps up.
+ */
+export const useMapMood = (map: PlainsMap, frames: Frames<FieldView>, calm: boolean, watching = true): Mood | null => {
   const on = hasMood(map);
-  const [slow, setSlow] = useState(false);
+  const [cut, setCut] = useState<Cut>(0);
+  const [everCut, setEverCut] = useState(false);
+  const pace = useSharedValue(PACE_AT_START);
+  const thin = useCallback((next: Cut) => {
+    setCut(next);
+    setEverCut(true);
+  }, []);
+  const watch = useFrameCallback(({ timeSincePreviousFrame: gap }) => {
+    "worklet";
+    if (gap === null) return;
+    const was = pace.get();
+    const next = paceAfter(was, gap);
+    pace.set(next);
+    if (next.cut !== was.cut) runOnJS(thin)(next.cut);
+  }, false);
+  const counts = on && watching && !calm;
   useEffect(() => {
-    if (!on || calm || slow) return;
-    const behind = slowWatch();
-    return frames.subscribe(() => {
-      const view = frames.get();
-      if (view && behind(view.now)) setSlow(true);
-    });
-  }, [on, calm, slow, frames]);
-  return useMemo(() => {
+    watch.setActive(counts);
+    return () => watch.setActive(false);
+  }, [watch, counts]);
+  const lights = useMemo(() => {
     if (!on) return null;
-    const quiet = calm || slow;
+    const quiet = calm || cut > 1;
     const slower = gatedFrames(frames);
     slower.gate(LIGHT_STEP_MS);
     const slowest = gatedFrames(frames);
     slowest.gate(EDGE_STEP_MS);
-    return { map, calm: quiet, frames: slower.frames, slowFrames: slowest.frames, lighting: perFrame((view: FieldView) => lightingOf(map, view, quiet)), haze: (z) => hazeAt(z, artOf(map)) };
-  }, [on, map, calm, slow, frames]);
+    return { map, calm: quiet, frames: slower.frames, slowFrames: slowest.frames, lighting: perFrame((view: FieldView) => lightingOf(map, view, quiet)), haze: (z: number) => hazeAt(z, artOf(map)) };
+  }, [on, map, calm, cut, frames]);
+  return useMemo(() => lights && { ...lights, nearSnow: !calm && cut < 1, cut, everCut }, [lights, calm, cut, everCut]);
 };
 
 /** A pool's picture is this wide, and drawn bigger or smaller by its transform alone. */
@@ -215,4 +230,14 @@ const styles = StyleSheet.create({
   over: { position: "absolute", left: 0, top: 0 },
   // The bake has worked out how its light adds to the snow (scripts/plains-mood.mjs), so it needs no blending.
   pool: { position: "absolute", left: -POOL_SIZE / 2, top: -POOL_SIZE / 2, width: POOL_SIZE, height: POOL_SIZE },
+});
+
+/**
+ * A monster's warning on a lit map: a light line in a dark one, so one of the two stands out by lightness on open dusk,
+ * on snow a spell lights and to someone who can't tell red from it. `edge` and `fill` go over the ring's own.
+ */
+export const warned = StyleSheet.create({
+  edge: { borderColor: colours.warnDeep },
+  fill: { backgroundColor: colours.warnFill },
+  line: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, overflow: "hidden", borderWidth: 2, borderColor: colours.warnLight },
 });
