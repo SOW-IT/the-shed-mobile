@@ -447,6 +447,7 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/swoop-*.png",
         "src/components/games/GliderGame.tsx",
         "src/lib/games/{glider,gliderTuning,gliderTestPilots}.ts"
       ],
@@ -507,6 +508,7 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/dash-*.png",
         "src/components/games/ChaseGame.tsx",
         "src/lib/games/{chase,chaseTuning,chaseCorners,chaseCharts,chaseTouch,frameMeter}.ts",
         "src/world/{ChaseStage.tsx,ChaseSkiaStage.tsx,chaseScene.ts,chaseFigurePose.ts}"
