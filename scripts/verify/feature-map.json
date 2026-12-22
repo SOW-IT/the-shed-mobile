@@ -709,6 +709,7 @@
     },
     "world": {
       "files": [
+        "assets/images/world/**",
         "convex/{world,worldData,worldHome,worldNotices,coins,coinsBackfill,coinsGift,cafeGames,cafeGamesData,farm,farmData,animals,versus,plains,plainsCombatData,plainsHudData,plainsParty,plainsRest,plainsServer}.ts",
         "plains-server/**",
         "shared/{world,worldPath,worldNotices,home,coins,ball,names,cafeGames,cafeReversi,cafeMancala,farm,animals,nap,plains,plainsCombat,plainsDelta,plainsClassNotice,plainsFountain,plainsGear,plainsHud,plainsJobs,plainsParty,plainsPotions,plainsRoom,plainsSkills,plainsSignature,plainsToken,plainsVisits}.ts",

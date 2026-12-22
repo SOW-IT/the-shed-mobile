@@ -21,13 +21,6 @@ const propsFor = (cam: Camera) => {
   return { props, add };
 };
 
-const floorWithPlanks = (g: Builder, floor: string, plank: string) => {
-  g.groundDisc(0, -2, 34, 34, floor);
-  for (let z = -16; z <= 10; z += 2) {
-    g.groundQuad([[-9, z - 0.5], [9, z - 0.5], [9, z + 0.5], [-9, z + 0.5]], plank);
-  }
-};
-
 const roomWalls = (b: Builder, cam: Camera, wall: string, onBackWall: (z: number) => void) => {
   const sides: [number, number, number, number, number][] = [
     [-4.8, -6, 0.6, 8.6, 1.5],
@@ -65,7 +58,6 @@ const obstacle = (place: Place, id: string) => PLACE_OBSTACLES[place].find((o) =
 const buildChapel = (cam: Camera): Scene => {
   const c = places.chapel;
   const g = new Builder(cam, "g");
-  floorWithPlanks(g, c.floor, c.plank);
   g.groundQuad([[-4.5, -11.8], [4.5, -11.8], [4.5, -7.3], [-4.5, -7.3]], c.stage);
   g.groundQuad([[-4.5, -7.3], [4.5, -7.3], [4.5, -7.1], [-4.5, -7.1]], c.woodDark);
   g.groundQuad([[-0.95, -7.1], [0.95, -7.1], [0.95, 9], [-0.95, 9]], c.carpetEdge);
@@ -151,14 +143,7 @@ const PINES: [number, number, number][] = [
 const buildCampfire = (cam: Camera): Scene => {
   const c = places.campfire;
   const g = new Builder(cam, "g");
-  g.groundDisc(0, -2, 34, 34, c.grass);
-  for (let z = -16; z <= 10; z += 2) {
-    g.groundQuad([[-9, z - 0.5], [9, z - 0.5], [9, z + 0.5], [-9, z + 0.5]], c.stripe);
-  }
   const fire = obstacle("campfire", "fire");
-  g.groundDisc(fire.x, fire.z, 3.5, 3.1, c.dirt);
-  g.groundDisc(fire.x, fire.z, 2.7, 2.4, c.glow);
-  g.groundDisc(fire.x, fire.z, 1.5, 1.3, c.glow);
   drawPads(g, "campfire");
   const ground = g.take();
 
@@ -202,7 +187,6 @@ const buildCampfire = (cam: Camera): Scene => {
 const buildCafe = (cam: Camera): Scene => {
   const c = places.cafe;
   const g = new Builder(cam, "g");
-  floorWithPlanks(g, c.floor, c.plank);
   g.groundDisc(-0.4, 1.6, 2.1, 1.7, c.rug);
   g.groundDisc(-0.4, 1.6, 1.75, 1.4, c.rugInner);
   g.groundDisc(-0.4, 1.6, 1.4, 1.1, c.rug);
@@ -302,10 +286,6 @@ const palm = (p: Builder, x: number, z: number, s: number) => {
 const buildBeach = (cam: Camera): Scene => {
   const c = places.beach;
   const g = new Builder(cam, "g");
-  g.groundDisc(0, -2, 34, 34, c.sand);
-  for (const [x, z, rx] of [[-2.2, 5.2, 1.2], [1.4, 0.6, 1.5], [-0.6, -3.4, 1.3], [3.0, -0.6, 0.9], [-3.2, 2.4, 1.0]]) {
-    g.groundDisc(x, z, rx, rx * 0.32, c.sandDark);
-  }
   g.groundQuad([[-40, -5.4], [40, -5.4], [40, -6.6], [-40, -6.6]], c.wet);
   g.groundQuad([[-40, -60], [40, -60], [40, -9.2], [-40, -9.2]], c.sea);
   g.groundQuad([[-40, -9.2], [40, -9.2], [40, -6.4], [-40, -6.4]], c.shallow);
@@ -421,19 +401,13 @@ const floorLamp = (p: Builder, x: number, z: number) => {
 const buildLibrary = (cam: Camera): Scene => {
   const c = places.library;
   const g = new Builder(cam, "g");
-  floorWithPlanks(g, c.floor, c.plank);
   g.groundQuad([[-0.85, 2.8], [0.85, 2.8], [0.85, 9], [-0.85, 9]], c.runnerEdge);
   g.groundQuad([[-0.7, 2.95], [0.7, 2.95], [0.7, 9], [-0.7, 9]], c.runner);
   g.groundDisc(0, -0.3, 2.0, 1.6, c.rug);
   g.groundDisc(0, -0.3, 1.65, 1.3, c.rugInner);
   g.groundDisc(0, -0.3, 1.3, 1.0, c.rug);
   g.groundDisc(0, -0.3, 0.5, 0.38, c.rugCentre);
-  for (const id of ["lamp-left", "lamp-right"]) {
-    const lamp = obstacle("library", id);
-    g.groundDisc(lamp.x, lamp.z, 1.3, 1.1, c.glow);
-  }
   const table = obstacle("library", "table");
-  g.groundDisc(table.x, table.z, 2.0, 1.0, c.glow);
   drawPads(g, "library");
   const ground = g.take();
 
@@ -521,7 +495,6 @@ const buildHome = (cam: Camera, inside: HomeLook): Scene => {
   const c = places.home;
   const paper = WALLPAPER_LOOKS[wallpaperOr(inside.wallpaper)];
   const g = new Builder(cam, "g");
-  floorWithPlanks(g, c.floor, c.plank);
   g.groundQuad([[-0.9, 6.0], [0.9, 6.0], [0.9, 7.9], [-0.9, 7.9]], c.mat, 0.006);
   for (const p of inside.items) if (p.item === "rug") drawFurniture(g, "rug", p.x, p.z, p.turn);
   drawPads(g, "home");
@@ -642,10 +615,6 @@ const buildBackyard = (cam: Camera, yard: Yard): Scene => {
   const c = places.backyard;
   const plots = yard.plots;
   const g = new Builder(cam, "g");
-  g.groundDisc(0, -2, 34, 34, c.grass);
-  for (let z = -16; z <= 10; z += 2) {
-    g.groundQuad([[-9, z - 0.5], [9, z - 0.5], [9, z + 0.5], [-9, z + 0.5]], c.stripe);
-  }
   g.groundQuad([[-0.7, 2.8], [0.7, 2.8], [0.9, 8], [-0.9, 8]], c.path, 0.004);
   g.groundQuad([[-0.55, -10.4], [0.55, -10.4], [0.65, -4.2], [-0.65, -4.2]], c.path, 0.004);
   for (const z of [3.4, 1.0, -1.4, -3.95]) g.groundQuad([[-3.8, z - 0.45], [3.8, z - 0.45], [3.8, z + 0.45], [-3.8, z + 0.45]], c.path, 0.004);
