@@ -34,6 +34,8 @@ import {
   stompOf,
   stompWindupOf,
   STEP_MS,
+  STOMP_RADIUS,
+  STOMP_WINDUP_MS,
   strengthOf,
   unseenBy,
   windupOf,
@@ -512,7 +514,7 @@ describe("the Golem King comes for you and fills the ground with boulders (Danie
 
 describe("what the phone reads of a boss", () => {
   test("each boss's stomp, and the bull's second's wind-up", () => {
-    expect(stompOf(GIANT_MONKEY_KIND)).toBeUndefined();
+    expect(stompOf(GIANT_MONKEY_KIND)).toMatchObject({ windupMs: STOMP_WINDUP_MS, radius: STOMP_RADIUS });
     expect(stompOf(GIANT_BULL_KIND)?.windupMs).toBe(1200);
     expect(stompWindupOf(GIANT_BULL_KIND, false)).toBe(1200);
     expect(stompWindupOf(GIANT_BULL_KIND, true)).toBe(BUMP_GUARD_MS);

@@ -422,6 +422,7 @@ describe("Giant Snail in The Plains 3", () => {
     boss.hp = 840;
     boss.chasing = "fresh";
     boss.nextStompAt = clock + STEP_MS;
+    boss.nextMoveAt = clock + STEP_MS;
 
     await room.message("fresh", JSON.stringify({ t: "lock", monster: bossId }));
     await room.message("fresh", JSON.stringify({ t: "input", stick: null, attack: true }));
