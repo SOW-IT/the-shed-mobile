@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 // Rebuild from the original paintings each time. Never re-encode the previous bake.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { installAreaArt } from "./areaArt.mjs";
 import { runnerImport } from "vite";
 
 const root = new URL("../../", import.meta.url);
@@ -40,6 +41,7 @@ async function fieldHashes(page) {
     const plants = hasMeadow(map) ? plantsOn(art).filter((p, i) => bakedPlant(map, i) && !isBlocked(field.layout, p)) : [];
     if (plants.length && !grade) throw new Error("Missing meadow palette for " + map);
     const input = {
+      relief: region === "ruins" || region === "mountains" ? { blocks: field.layout.blocks, edges: field.layout.edges } : undefined,
       signals: field.tracks?.flatMap((track) => [signalFoot(track, "start"), signalFoot(track, "end")]),
       rails: region === "metro" ? [
         ...field.tracks ?? [], ...field.sidings ?? [], ...field.engine?.lanes ?? [],
@@ -57,6 +59,11 @@ async function fieldHashes(page) {
 }
 
 const snails = ["green", "blue", "red"].flatMap((colour) => [colour + "-snail", colour + "-snail-dying"]);
+export const mountainAndRuinsPoses = [
+  ...["bat", "skeleton", "mummy", "stone-golem", "golem-king", "mountain-goat", "wolf", "eagle", "yeti", "great-yeti"]
+    .flatMap((kind) => [kind, kind + "-dying"]),
+  "bat-flying", "eagle-flying",
+];
 const sprites = [...snails, "tree-round", "tree-pine", "tree-autumn", "tree-palm", "tree-cactus", "portal"];
 const skies = ["cloud", "near", "far"];
 const spans = [0, 1, 2, 3, 4];
@@ -67,13 +74,14 @@ export async function bakeHashes(page) {
   const pngHashes = (names, dir) => Object.fromEntries(names.map((name) => [name, digest(readFileSync(asset(dir + name + ".png")))]));
   return {
     ...fields,
-    recipe: digest(readFileSync(new URL(import.meta.url))),
-    sources: pngHashes(sprites, ""),
+    recipe: digest(Buffer.concat(["plainsBake.mjs", "areaArt.mjs"].map((file) => readFileSync(new URL(file, import.meta.url))))),
+    sources: pngHashes([...sprites, ...mountainAndRuinsPoses], ""),
     scenery: pngHashes(outputs, "lit/"),
   };
 }
 
 export async function bake(page) {
+  await page.evaluate(installAreaArt);
   mkdirSync(asset("lit"), { recursive: true });
   for (const name of sprites) {
     save("lit/" + name + ".png", await page.evaluate(relight, { name, src: url(name + ".png") }));
@@ -85,7 +93,7 @@ export async function bake(page) {
   writeFileSync(new URL("./plainsBake.json", import.meta.url), JSON.stringify(hashes, null, 2) + "\n");
 }
 
-async function paint({ signals, rails, floor, cave, levers, drains, map, region, grade, art, plants, base, light, portals, trees, snow, fire }) {
+async function paint({ relief, signals, rails, floor, cave, levers, drains, map, region, grade, art, plants, base, light, portals, trees, snow, fire }) {
   const image = async (src) => {
     const img = new Image();
     img.src = src;
@@ -291,6 +299,7 @@ async function paint({ signals, rails, floor, cave, levers, drains, map, region,
     for (const gate of portals) gleam(x(gate.x), y(gate.z), cave ? "#46eaff" : "#ffbf48", 2.1);
     c.restore();
   }
+  if (relief) globalThis.paintLandmarks({ c, w, region, map, ...relief, x, y, unit, deep });
   for (const tree of trees) {
     const a = x(tree.x);
     const b = y(tree.z);
@@ -363,7 +372,7 @@ async function paint({ signals, rails, floor, cave, levers, drains, map, region,
     pool(x(gate.x), y(gate.z), unit, deep * 0.65, "#fffacff5");
   }
   if (fire) pool(x(fire.x), y(fire.z), unit * fire.reach, deep * fire.reach, "#ffad394d");
-  return canvas.toDataURL("image/jpeg", 0.85);
+  return canvas.toDataURL("image/jpeg", relief ? 0.81 : 0.85);
 }
 
 // Sections overlap at the terminal post. A zero-span piece caps an isolated gate.
