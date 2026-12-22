@@ -33,8 +33,7 @@ skipped with a written reason). CI alone is not enough — this Mac has baguette
 
 ## 1. Never touch the version
 
-`main` is numbered after each merge (AGENTS.md, "Versions and the
-changelog"). Leave the `version` in `package.json`, `package-lock.json` and
+`main` is numbered after each merge. Leave the `version` in `package.json`, `package-lock.json` and
 `app.json` alone, never run `npm version`, and keep the version out of the
 title and branch name: the number isn't known until the PR merges. The EAS
 build number auto-increments separately; never touch it either.
@@ -239,7 +238,7 @@ npx --yes netlify-cli deploy \
 ## 8. Shepherd it
 
 Follow the `pr-shepherd` skill until the PR is ready (CI and verify green;
-a CodeRabbit review only when the PR is big, see AGENTS.md), then report.
+a CodeRabbit review only when the PR is big, see the `pr-shepherd` skill), then report.
 
 ## 9. Report back
 

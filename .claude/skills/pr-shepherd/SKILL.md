@@ -4,7 +4,7 @@ description: >-
   Drive an open PR of The Shed Mobile to green before handing it over: watch
   CI and fix failures at the root, work through every CodeRabbit comment
   (fix, or reply with the reason and resolve), request a CodeRabbit review
-  only for a big PR (see AGENTS.md), rerun verification after every round,
+  only for a big PR (see below), rerun verification after every round,
   then update the PR's change report and mark it ready. Use after opening a
   PR (create-pr), or when asked to babysit, shepherd or get a PR green.
 ---
@@ -35,10 +35,10 @@ ack, so pass the same ids on every later call.
 ## Before the loop: CodeRabbit is manual, and only for big PRs
 
 Automatic reviews are off (`.coderabbit.yaml`). Comment
-`@coderabbitai review` only when the PR is **big** (the threshold in
-`AGENTS.md`: more than 300 lines of app or Convex code, or it touches the
-schema, data deletion or migration, auth or permissions, or notification
-sending). Never request a review on any other PR. A commit that only merges
+`@coderabbitai review` only when the PR is **big**: more
+than 300 lines of app or Convex code; the schema, data deletion or migration,
+auth or permissions, or notification sending; the release or deploy chain; a
+revert; or the Plains netcode. Never request a review on any other PR. A commit that only merges
 `main` in cleanly, without conflicts and without `main` changing the same
 files or functions as the PR, does not need a new review. If CodeRabbit
 already left threads, still fix or reply and resolve them.
@@ -62,8 +62,8 @@ already left threads, still fix or reply and resolve them.
   (the schema, a deploy workflow, a file with a `db.delete`), needs a new
   review, and `pr-status` says what changed. A later change only to tests,
   scripts or docs doesn't need a new review.
-- The rules go by path, so they can be wrong. If your reading of AGENTS.md
-  differs, pass `--big` or `--not-big`, and say why in the PR.
+- The rules go by path, so they can be wrong. If the threshold above
+  says otherwise, pass `--big` or `--not-big`, and say why in the PR.
 
 Other skip rules still apply when you do request a review:
 
@@ -78,7 +78,7 @@ Other skip rules still apply when you do request a review:
 
 ## Versions: never renumber
 
-PRs carry no version (AGENTS.md, "Versions and the changelog"); `main` is
+PRs carry no version; `main` is
 numbered after each merge, so merging `main` in never needs a renumber or a
 new CI run for the version's sake. If a PR still edits the version or
 `CHANGELOG.md` (opened before the change), convert it with your next merge of
@@ -94,8 +94,7 @@ section into the next number, so nothing is lost.
 Repeat until `pr-status` exits 0 and the verification gate passes.
 `pr-status` exit 0 means CI is green, no CodeRabbit or Greptile threads are
 open, and, for a big PR, a CodeRabbit or Greptile review covers the head. It doesn't
-check that a PR over 400 app lines has had its Greptile review (AGENTS.md →
-Greptile reviews), so check that yourself.
+check that a PR over 400 app lines has had its Greptile review, so check that yourself.
 
 1. **CI.** `gh pr checks <number> --watch`. For each failure, read
    `gh run view <run-id> --log-failed`, reproduce it locally, and fix the
@@ -132,7 +131,7 @@ Greptile reviews), so check that yourself.
    minutes when the notice has no number. Wait until then in real time,
    using one scheduled wakeup or a single sleep (never a poll every few
    seconds). Then comment `@coderabbitai review` and continue from step 2.
-   A Greptile review covers a big PR as well (AGENTS.md, Greptile reviews), and
+   A Greptile review covers a big PR as well and
    isn't rate limited: when the wait is long, ask Greptile instead of waiting.
    Once Greptile has reviewed the head and its threads are answered, the PR
    is ready when CI is green; it doesn't wait for CodeRabbit as well.

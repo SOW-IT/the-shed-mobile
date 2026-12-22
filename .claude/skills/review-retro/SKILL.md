@@ -38,7 +38,7 @@ longer look use `--since YYYY-MM-DD` (five days, about 90 PRs, takes about 6
 minutes). It needs `gh` signed in as an account that can read the repo, and
 `origin/main` (it fetches it). For each PR merged since then it reports:
 
-- **Big PRs with no CodeRabbit or Greptile review**: big by AGENTS.md's rule
+- **Big PRs with no CodeRabbit or Greptile review**: big by the `pr-shepherd` skill's rule
   (`scripts/lib/coderabbitGate.mjs`), with no review, no "Review finished",
   and no "No actionable comments".
 - **Big PRs merged with changes no review covers**: the gate's own rule
