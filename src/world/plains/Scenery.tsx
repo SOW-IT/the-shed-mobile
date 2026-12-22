@@ -5,8 +5,9 @@ import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-rea
 import { isBlocked } from "@shared/plainsGround";
 import type { MapBox } from "@shared/plainsLayout";
 import { garden, plains as colours } from "../palette";
+import { cloudLap, flapSteps, flightSteps, SNOW_BLOWS, snowLaps, SWAY_MS, swaySteps } from "./artLoops";
 import { depthOf, flatPoint, inSight, type PlainsCamera, type Sight } from "./plainsCamera";
-import { BUTTERFLY_BEAT_MS, BUTTERFLY_LAP_MS, BUTTERFLY_WING, butterfliesInSight, butterfliesOn, butterflyAt, type Butterfly as ButterflyHome } from "./butterflies";
+import { BUTTERFLY_BEAT_MS, BUTTERFLY_LAP_MS, BUTTERFLY_WING, butterfliesInSight, butterfliesOn, type Butterfly as ButterflyHome } from "./butterflies";
 import { Loop, useLoopClock, type LoopClock, type LoopTime } from "./Loop";
 import { loopSteps } from "./loopSteps";
 import { useMood } from "./Mood";
@@ -22,12 +23,8 @@ const CLOUDS = [
 ];
 /** How far past either side of the map the clouds' shadows drift before they come round again. */
 const CLOUD_PAST = { before: 6, both: 16 };
-/** Enough steps round a loop that the straight line between two of them is under half a pixel from the curve. */
-const BUTTERFLY_STEPS = 250;
-const FLAP_STEPS = 12;
 const FLOCK = [0, 1, 2];
 
-const SWAY_STEPS = 24;
 type Plant = MeadowPlant & { frost: boolean };
 const plantsUp = (map: PlainsMap): readonly Plant[] => {
   const { layout, snowfall } = PLAINS[map];
@@ -59,13 +56,9 @@ const Blade = ({ k, plant, side }: { k: number; plant: Plant; side: (typeof BLAD
   );
 };
 
-/** How a plant sways: `turn` degrees either way, `speed` radians a second, from where in the sway its own `phase` has it. */
-const SWAYS = { tuft: { turn: 7, speed: 1.6 }, flower: { turn: 9, speed: 1.3 } };
-const swayLap = ({ speed }: { speed: number }) => ((2 * Math.PI) / speed) * 1000;
-
 const Sway = ({ plant, clock, children }: { plant: Plant; clock: LoopClock; children: ReactNode }) => {
   const { phase, kind } = plant;
-  const steps = useMemo(() => loopSteps(SWAY_STEPS, (share) => ({ turn: Math.sin(share * 2 * Math.PI + phase) * SWAYS[kind].turn })), [phase, kind]);
+  const steps = useMemo(() => swaySteps(kind, phase), [phase, kind]);
   return (
     <Loop clock={clock} steps={steps} style={[styles.abs, { transformOrigin: "0px 0px" }]}>
       {children}
@@ -100,9 +93,10 @@ const PlantAt = memo(function PlantAt({ cam, plant, clock }: { cam: PlainsCamera
 });
 
 const Cloud = ({ cam, art, cloud, time }: { cam: PlainsCamera; art: MapBox; cloud: (typeof CLOUDS)[number]; time: LoopTime }) => {
-  const { start, speed, width, depth, z } = cloud;
+  const { width, depth, z } = cloud;
   const span = art.maxX - art.minX + CLOUD_PAST.both;
-  const clock = useLoopClock((span / speed) * 1000, time, (start / speed) * 1000);
+  const { ms, begin } = cloudLap(cloud, span);
+  const clock = useLoopClock(ms, time, begin);
   const k = cam.k;
   const near = cam.project([0, 0, z - depth / 2]).y;
   const far = cam.project([0, 0, z + depth / 2]).y;
@@ -131,7 +125,7 @@ const PLANT_REACH = 0.6;
 
 export const Plants = memo(function Plants({ map, cam, sight, time }: { map: PlainsMap; cam: PlainsCamera; sight: Sight; time: LoopTime }) {
   const plants = useMemo(() => plantsUp(map), [map]);
-  const clocks = { tuft: useLoopClock(swayLap(SWAYS.tuft), time), flower: useLoopClock(swayLap(SWAYS.flower), time) };
+  const clocks = { tuft: useLoopClock(SWAY_MS.tuft, time), flower: useLoopClock(SWAY_MS.flower, time) };
   return <>{plants.map((plant) => (inSight(sight, plant, PLANT_REACH, PLANT_REACH) ? <PlantAt key={plant.id} cam={cam} plant={plant} clock={clocks[plant.kind]} /> : null))}</>;
 });
 
@@ -140,13 +134,12 @@ const Butterfly = ({ cam, b, i, flight, beat }: { cam: PlainsCamera; b: Butterfl
   const wing = BUTTERFLY_WING * k;
   const path = useMemo(() => {
     const origin = cam.project([0, 0, 0]);
-    return loopSteps(BUTTERFLY_STEPS, (share) => {
-      const { x, y, z } = butterflyAt(b.x, b.z, i, (share * BUTTERFLY_LAP_MS) / 1000);
+    return flightSteps(b, i, ({ x, y, z }) => {
       const at = flatPoint(cam.k, x, y, z);
       return { x: origin.x + at.x, y: origin.y + at.y };
     });
   }, [cam, b, i]);
-  const flaps = useMemo(() => loopSteps(FLAP_STEPS, (share) => ({ wide: 0.25 + 0.75 * Math.abs(Math.sin(share * Math.PI + i)) })), [i]);
+  const flaps = useMemo(() => flapSteps(i), [i]);
   // Both wings beat alike about the body's centre line, so one moving view carries the pair.
   return (
     <Loop clock={flight} steps={path} style={[styles.abs, { left: 0, top: 0 }]} testID="plains-butterfly">
@@ -174,18 +167,13 @@ export const Butterflies = memo(function Butterflies({ cam, art, sight, time }: 
 
 type SnowProps = { k: number; height: number; time: LoopTime; count: number };
 
-const SNOW_FALLS = { near: 0.104, far: 0.046 };
-/** How far round its sway a layer goes in one fall, in radians: a little more than once, so the two never line up. */
-const SNOW_SWAYS = 8;
-const SNOW_BLOWS = loopSteps(24, (share) => ({ x: Math.sin(share * 2 * Math.PI) * 6 }));
-
 // A 20.4-unit tile covers even the widest camera plus horizontal drift. Calm mode holds both.
 const SnowLayer = ({ k, height, time, count, near }: SnowProps & { near: boolean }) => {
   const tile = 10.2 * k;
   const rows = Math.ceil(height / tile) + 1;
-  const falls = SNOW_FALLS[near ? "near" : "far"];
-  const down = useLoopClock(1000 / falls, time);
-  const across = useLoopClock((2 * Math.PI * 1000) / (SNOW_SWAYS * falls), time);
+  const laps = snowLaps(near ? "near" : "far");
+  const down = useLoopClock(laps.down, time);
+  const across = useLoopClock(laps.across, time);
   const steps = useMemo(() => loopSteps(1, (share) => ({ y: (share - 1) * tile })), [tile]);
   return (
     <Loop clock={across} steps={SNOW_BLOWS} style={[styles.abs, { left: -6, top: 0 }]}>
