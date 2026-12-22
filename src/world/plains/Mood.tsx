@@ -109,14 +109,14 @@ export const MonsterLight = memo(function MonsterLight({ mood, id, kind, right, 
   if (!lit) return null;
   const art = MOOD_MONSTERS[kind];
   const mask = ((flying ? art.flying : undefined) ?? art.standing).lit[pictureSide(lit.side, right)];
-  return <Glint mask={mask} colour={MOOD_TINTS[lit.tint]} />;
+  return <Silhouette source={mask} colour={MOOD_TINTS[lit.tint]} style={[styles.fill, styles.lit]} testID="plains-mood-lit" />;
 });
 
-/** `mask` in one colour. The web's `Image` loads each new picture through a few renders and colours it with a filter, dear in a crowd whose light keeps changing, so there it is a plain box cut to the mask. */
-const Glint = ({ mask, colour }: { mask: ImageSourcePropType; colour: string }) => {
-  if (Platform.OS !== "web") return <Image source={mask} tintColor={colour} style={[styles.fill, styles.lit]} testID="plains-mood-lit" />;
-  const cut = `url("${Asset.fromModule(mask as number).uri}") 0 0 / 100% 100% no-repeat`;
-  return <View style={[styles.fill, styles.lit, webStyle({ backgroundColor: colour, mask: cut, WebkitMask: cut })]} testID="plains-mood-lit" />;
+/** A picture's shape in one colour. The web's `Image` loads each new picture through a few renders and colours it with a filter, painted again whenever anything moves over it, so there it is a plain box cut to the shape. */
+const Silhouette = ({ source, colour, style, testID }: { source: ImageSourcePropType; colour: string; style: StyleProp<ImageStyle>; testID?: string }) => {
+  if (Platform.OS !== "web") return <Image source={source} tintColor={colour} style={style} resizeMode="stretch" testID={testID} />;
+  const cut = `url("${Asset.fromModule(source as number).uri}") 0 0 / 100% 100% no-repeat`;
+  return <View style={[style, webStyle({ backgroundColor: colour, mask: cut, WebkitMask: cut })]} testID={testID} />;
 };
 
 /** The edge of light round a fighter: the sun's, or a nearer light's. `side`: which side of them it's on. */
@@ -160,10 +160,10 @@ const Rimmed = ({ mood, id, k, style, testID, children }: Edged & { mood: Mood }
 export const EdgeLit = ({ mood, ...edged }: Edged & { mood: Mood | null }) => (mood ? <Rimmed mood={mood} {...edged} /> : <View pointerEvents="none" style={edged.style} testID={edged.testID}>{edged.children}</View>);
 
 /** Haze over a tree at the back: its own shape again in the colour of the air. It stands still, so it costs nothing a frame. */
-export const HazedArt = ({ source, haze, style }: { source: Parameters<typeof Image>[0]["source"]; haze: number; style: ImageStyle }) => (
+export const HazedArt = ({ source, haze, style }: { source: ImageSourcePropType; haze: number; style: ImageStyle }) => (
   <>
     <Image testID="plains-canopy" source={source} style={style} resizeMode="stretch" />
-    {haze > 0.02 ? <Image source={source} tintColor={colours.moodAir} style={[style, styles.over, { opacity: haze }]} resizeMode="stretch" /> : null}
+    {haze > 0.02 ? <Silhouette source={source} colour={colours.moodAir} style={[style, styles.over, { opacity: haze }]} /> : null}
   </>
 );
 
