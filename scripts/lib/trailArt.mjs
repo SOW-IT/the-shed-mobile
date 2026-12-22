@@ -4,6 +4,7 @@ export function trailSites(map, field, fire) {
   const { blocks, edges } = field.layout;
   const { minX, minZ, maxX, maxZ } = edges;
   const clear = [...field.portals, ...field.trees];
+  if (field.signpost) clear.push(field.signpost);
   if (field.keeper) clear.push(field.keeper);
   if (fire) clear.push(fire);
   const sites = [];
@@ -17,7 +18,7 @@ export function trailSites(map, field, fire) {
         const x = minX + (i + 0.32 + 0.36 * rand()) * (maxX - minX) / cols;
         const z = minZ + (j + 0.29 + 0.42 * rand()) * (maxZ - minZ) / rows;
         if (map === "outpost" && x < -1 && x > -7.4 && z > -6.6 && z < -2) continue;
-        if (clear.some((p) => Math.hypot(p.x - x, p.z - z) < (p === fire ? 2.3 : 1.65))) continue;
+        if (clear.some((p) => Math.hypot(p.x - x, p.z - z) < (p === fire || p === field.signpost ? 2.3 : 1.65))) continue;
         if (blocks.some((b) => b.shape === "box"
           ? x > b.minX - 1.25 && x < b.maxX + 1.25 && z > b.minZ - 1 && z < b.maxZ + 1
           : ((x - b.x) / (b.rx + 1.4)) ** 2 + ((z - b.z) / (b.rz + 1.2)) ** 2 < 1)) continue;
@@ -32,7 +33,7 @@ export function trailSites(map, field, fire) {
 // Installed in the offline bake browser only. The small motifs use 60 drawing
 // units per map unit. Tall scenery is clipped to the actual impassable shape.
 export function installTrailArt() {
-  globalThis.paintTrails = ({ c, region, sites, blocks, edges, seed, x, y, unit, deep, oval, pool }) => {
+  globalThis.paintTrails = ({ c, region, map, sites, blocks, edges, seed, x, y, unit, deep, oval, pool }) => {
     const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
     const fill = (ink, path) => {
       c.fillStyle = ink;
@@ -99,6 +100,26 @@ export function installTrailArt() {
       }
       place(-51, 5, -0.4, 0.55, 0.55, fern);
     };
+    const litter = () => {
+      for (let j = 0; j < 17; j++) {
+        place(rand() * 116 - 58, rand() * 52 - 26, rand() * 6, 1, 1, () => {
+          fill(j % 2 ? "#c58b3a" : "#d7bd5c", "M-12 1 Q-4 -11 13 0 Q0 8 -12 1");
+          line("#865035", 1.8, "M-15 1 L6 0");
+        });
+      }
+    };
+    const moss = () => {
+      for (let j = 0; j < 15; j++) {
+        const a = rand() * 97 - 49;
+        const b = rand() * 36 - 18;
+        oval(a, b, 15, 11, "#29633e");
+        oval(a - 3, b - 5, 12, 8, j % 3 ? "#6eaa48" : "#aac856");
+      }
+      place(18, 3, 0.6, 0.47, 0.52, fern);
+    };
+    const bracken = () => {
+      for (let j = -1; j <= 1; j++) place(j * 32, rand() * 22, j * 0.54, 0.51, 0.7, fern);
+    };
     const forestWall = (width, height, round) => {
       c.fillStyle = wash(height, "#3f7143", "#174e44", "#123749");
       c.fillRect(0, 0, width, height);
@@ -119,6 +140,10 @@ export function installTrailArt() {
         place(a - 7, height * (0.69 + rand() * 0.25), rand() * 2 - 1, 0.54, 0.48, () => {
           if (!round) fern();
         });
+      }
+      // Fallen timber stays inside the tree line, entirely off the paths.
+      if (!round && width > 155 && height > 90) {
+        place(width * 0.5, height - 46, rand() * 0.36 - 0.18, Math.min(1.3, width / 165), 1, bark);
       }
       if (round) {
         place(width / 2, height * 0.48, -0.2, width / 200, height / 160, () => {
@@ -156,30 +181,30 @@ export function installTrailArt() {
       place(43, 12, 0.1, 0.55, 0.56, shells);
     };
     const tide = () => {
-      // Long broken ribbons of damp sand follow the coast, below the horizon.
-      c.save();
-      // Keep the channel and wooden crossing dry.
-      if (blocks.length === 2) {
-        c.beginPath();
-        c.rect(0, 0, x(blocks[0].minX), y(edges.maxZ));
-        c.rect(x(blocks[0].maxX), 0, x(edges.maxX), y(edges.maxZ));
-        c.clip();
+      // A thin wet edge breaks up where the last wave soaked into the sand.
+      const shore = (a) => edges.minZ + 0.65 + Math.sin(a * 0.73) * 0.32 + Math.sin(a * 1.8) * 0.12;
+      for (let a = edges.minX; a < edges.maxX;) {
+        const end = Math.min(a + 1.6 + rand() * 4, edges.maxX);
+        const path = new Path2D();
+        path.moveTo(x(a), y(shore(a)));
+        for (let t = a; t < end; t += 0.06) path.lineTo(x(t), y(shore(t)));
+        const foam = c.createLinearGradient(x(a), 0, x(end), 0);
+        foam.addColorStop(0, "#fff9da00");
+        foam.addColorStop(0.42, "#fff9dad9");
+        foam.addColorStop(1, "#fff9da00");
+        c.strokeStyle = foam;
+        c.lineWidth = 2 + rand() * 3;
+        c.stroke(path);
+        path.lineTo(x(end), y(edges.minZ));
+        path.lineTo(x(a), y(edges.minZ));
+        const sand = c.createLinearGradient(x(a), 0, x(end), 0);
+        sand.addColorStop(0, "#a4624200");
+        sand.addColorStop(0.5, "#a4624255");
+        sand.addColorStop(1, "#a4624200");
+        c.fillStyle = sand;
+        c.fill(path);
+        a = end + rand() * 0.7;
       }
-      for (let i = 0; i < 3; i++) {
-        const b = -7.1 + i * 3.4;
-        for (let a = edges.minX; a < edges.maxX; a += 0.085) {
-          const z = b + Math.sin(a * 0.59 + i * 4) * 0.62 + Math.sin(a * 1.7) * 0.19;
-          const strength = 0.5 + 0.5 * Math.sin(a * 1.6 + i * 7);
-          const px = x(a);
-          const py = y(z);
-          oval(px, py - 8, 9, 12 + 13 * strength, "#4b9b9c10");
-          if (strength < 0.17) continue;
-          oval(px, py + 5, 7, 2 + strength * 2, "#9a674031");
-          oval(px, py, 6, 1 + strength * 2.5, "#fffadb99");
-          if (rand() < 0.36) oval(px, py - 7 - rand() * 14, 2 + rand() * 6, 2, "#fffce1b3");
-        }
-      }
-      c.restore();
     };
     const reef = (width, height) => {
       c.fillStyle = wash(height, "#35969b", "#15879a", "#6bdbcb");
@@ -218,7 +243,7 @@ export function installTrailArt() {
       line("#44615873", 4, "M-40 23 Q-22 13 17 20 T64 12");
       for (let j = 0; j < 6; j++) oval(-60 + rand() * 44, rand() * 16, 5, 12, "#7a904a", -0.4);
     };
-    const terrace = (width, height) => {
+    const terrace = (width, height, offsetX, offsetY) => {
       c.fillStyle = wash(height, "#aebc71", "#657f56", "#466766");
       c.fillRect(0, 0, width, height);
       for (let j = 0; j < height + 45; j += 43 + rand() * 28) {
@@ -227,14 +252,17 @@ export function installTrailArt() {
             fill("#41495b", "M-26 0 L23 -7 28 22 5 34 -19 30Z");
             fill(rand() > 0.5 ? "#717a80" : "#656b77", "M-21 2 L24 -4 14 21 -10 29 -23 22Z");
             fill("#ada898", "M-21 3 L-4 0 -6 17 -17 22Z");
-            fill("#749048", "M-28 -14 L17 -19 34 3 5 1 -7 9 -27 7Z");
-            line("#c9cf75", 4, "M-21 4 L-6 5 8 -1 25 0");
+            fill(map === "highlands3" ? "#b1904f" : "#749048", "M-28 -14 L17 -19 34 3 5 1 -7 9 -27 7Z");
+            line(map === "highlands3" ? "#f8d580" : "#c9cf75", 4, "M-21 4 L-6 5 8 -1 25 0");
           });
         }
       }
       // Standing stones belong on the stepped rock, never on the walkable turf.
-      for (let a = 46; a < width - 28; a += 125 + 120 * rand()) {
-        const bottom = Math.min(height - 12, height * (0.42 + rand() * 0.55));
+      const left = Math.max(0, x(edges.minX) - offsetX);
+      const right = Math.min(width, x(edges.maxX) - offsetX);
+      const floor = Math.min(height, y(edges.maxZ) - offsetY);
+      for (let a = left + 58; a < right - 58; a += 125 + 120 * rand()) {
+        const bottom = Math.min(floor - 35, height * (0.42 + rand() * 0.55));
         place(a, bottom, rand() * 0.22 - 0.11, 1, Math.min(bottom / 122, 0.6 + rand() * 0.6), () => {
           oval(9, 2, 42, 12, "#17284088");
           fill("#40465a", "M-29 1 L-19 -98 1 -117 22 -108 27 -5 15 7Z");
@@ -255,28 +283,35 @@ export function installTrailArt() {
       }
     };
     const clay = () => {
-      pool(0, 0, 91, 58, "#a754399c");
-      c.rotate(rand() * 2.8);
-      const cracks = "M-68 -8 L-43 -4 -31 -23 -38 -39 M-31 -23 L-4 -16 4 0 -12 22 -40 17 -43 -4 M-12 22 L-4 39 M4 0 L35 -8 50 7 38 29 16 32 M35 -8 L42 -32 M50 7 L71 4";
-      c.translate(-2, -2);
-      line("#ffe3a48c", 3, cracks);
-      c.translate(2, 2);
-      line("#884535ae", 4, cracks);
-      if (rand() < 0.55) {
-        fill("#eac282", "M14 -44 H81 V34 L25 25 37 -9Z");
-        line("#fcdd91", 3, "M14 -44 L37 -9 25 25");
+      // Branching fissures taper into the sand without enclosing a shape.
+      c.rotate(rand() * 2.5 - 1.25);
+      let a = -76;
+      let b = rand() * 20;
+      for (let i = 0; i < 7; i++) {
+        const u = a + 12 + rand() * 17;
+        const v = b * 0.6 + rand() * 39 - 20;
+        let path = `M${a} ${b} L${u} ${v}`;
+        if (rand() < 0.46) {
+          const d = (rand() > 0.5 ? 1 : -1) * (11 + rand() * 19);
+          path += ` l${rand() * 22 - 15} ${d} l${rand() * 22 - 11} ${d * 0.52}`;
+        }
+        place(-1, -2, 0, 1, 1, () => line("#ffe3a49c", 3, path));
+        line("#904630ba", 4 - Math.abs(i - 3) * 0.84, path);
+        a = u;
+        b = v;
       }
     };
     const rubble = () => {
-      const count = 3 + rand() * 2;
+      const count = 4 + rand() * 4;
       for (let i = 0; i < count; i++) {
-        place(i * 27 - 59, rand() * 14, rand() * 0.4 - 0.2, 1, 1, () => {
-          fill("#a85842ce", "M-14 8 L-14 -14 2 -20 14 -13 12 11Z");
-          fill("#ffe7aff0", "M-14 -5 L-12 -14 2 -20 11 -13 6 -7Z");
-          line("#b06138", 3, "M-8 -9 L-3 -15 1 -11");
+        const size = i ? 0.22 + rand() * 0.6 : 1.3;
+        place(i ? rand() * 118 - 59 : -7, rand() * 41 - 22, rand() * 1.6 - 0.8, size, size, () => {
+          fill("#ae6445", "M-23 6 L-17 -10 13 -13 20 -6 14 8 -6 11Z");
+          fill("#efb979", "M-22 4 L-17 -10 13 -13 16 -6 4 -3 -5 4Z");
+          line("#ffdd98", 3, "M-18 -6 L-13 -10 8 -12");
         });
       }
-      fill("#ecc27ec9", "M-79 9 Q-42 -8 0 4 T80 -3 L61 17 -57 14Z");
+      fill("#ecc27edd", "M-79 9 Q-42 -8 0 4 T80 -3 L61 17 -57 14Z");
     };
     const mesa = (width, height) => {
       c.fillStyle = wash(height, "#fcce82", "#ca7046", "#95454a");
@@ -300,16 +335,15 @@ export function installTrailArt() {
       }
     };
     const planks = () => {
-      // Broken stretches of the old plank road, flush with the worn grass.
-      for (let i = -3; i <= 3; i++) {
-        const len = 24 + rand() * 19;
-        place(i * 15, rand() * 14 - 7, rand() * 0.11, 1, 1, () => {
-          c.fillStyle = i % 2 ? "#88634285" : "#9c684986";
-          c.fillRect(-6, -len, 13, len * 2);
-          c.fillStyle = "#ffe2a495";
-          c.fillRect(-6, -len, 3, len * 2);
-          oval(1, len - 5, 1.8, 2.5, "#684e44");
-          oval(1, -len + 6, 1.8, 2.5, "#684e44");
+      const count = 3 + Math.floor(rand() * 4);
+      for (let i = 0; i < count; i++) {
+        const len = 28 + rand() * 23;
+        place((i - count / 2) * 19, rand() * 18 - 9, rand() * 0.12 - 0.06, 1, len / 40, () => {
+          fill("#704532", "M-10 -37 L8 -40 11 38 -9 40Z");
+          fill(i % 2 ? "#ae7653" : "#ca905a", "M-9 -36 L7 -39 8 35 2 32 -2 38 -8 37Z");
+          line("#edc882", 2, "M-7 31 L-7 -33 5 -37 M-1 23 Q4 14 1 4");
+          line("#895435", 2, "M3 -33 L1 -10 4 -15 M-4 28 L-3 11");
+          for (const b of [-29, 28]) oval(0, b, 2, 2, "#593f36");
         });
       }
     };
@@ -321,7 +355,7 @@ export function installTrailArt() {
     const tracks = () => {
       for (const d of [-13, 13]) {
         place(0, d, 0, 1, 1, () => {
-          line("#76503975", 8, "M-81 7 Q-32 -5 16 0 L71 2");
+          line("#75433186", 9, "M-81 7 Q-32 -5 16 0 L71 2");
           line("#ffdd9399", 3, "M-77 4 Q-32 -8 16 -3 L68 -1");
         });
       }
@@ -331,25 +365,21 @@ export function installTrailArt() {
       for (const [a, b, angle] of [[-4.35, 2.9, -0.94], [-2.35, 1.06, -0.50], [0.2, -0.32, -0.45], [2.65, -1.77, -0.67], [4.6, -3.65, -0.94], [5.65, -5.68, -1.35], [5.9, -1.5, 0]]) {
         place(x(a), y(b), angle, unit / 60, deep / 60, tracks);
       }
-      for (const [a, b, angle] of [[-3.4, 1.95, -0.8], [0, -0.3, -0.46], [4.5, -3.65, -0.98], [5.5, -1.4, 0]]) {
+      for (const [a, b, angle] of [[-3.4, 1.95, -0.8], [4.5, -3.65, -0.98]]) {
         place(x(a), y(b), angle, unit / 60, deep / 60, planks);
       }
-      // Stacked barrels under the eave of the existing shelter.
-      place(x(-5.46), y(-3.91), 0, unit / 60, deep / 60, () => {
-        fill("#725444", "M-47 -30 H38 V23 H-47Z");
-        for (let i = -43; i < 35; i += 17) {
-          oval(i + 7, 9, 8, 12, "#b47c4e");
-          oval(i + 7, 0, 8, 5, "#fdd49a");
-          line("#614c42", 2, "M" + i + " 9 h14");
-        }
-        fill("#865c49", "M-55 -6 L-41 -21 41 -22 47 -6Z");
-        line("#d09967", 3, "M-51 -9 H43 M-48 -15 H39");
-      });
+      // Flat loading aprons with worn corners beside the store.
+      for (const a of [-6.05, -1.85]) {
+        place(x(a), y(-4.15), 0, unit / 60, deep / 60, () => {
+          planks();
+          place(12, 28, 0, 0.8, 0.7, straw);
+        });
+      }
     };
     c.save();
     if (region === "beach") tide();
     const motifs = {
-      forest: [bark, roots, fern, fungus, roots],
+      forest: [roots, moss, fern, fungus, bracken, litter],
       beach: [drift, shells, shells],
       highlands: [heather, turf, turf, heather, turf],
       desert: [dune, clay, dune, rubble, clay],
@@ -357,7 +387,7 @@ export function installTrailArt() {
     }[region];
     // Break the alignment between the terraces or dunes and the rows of clearings.
     const order = sites.map((_, i) => motifs[i % motifs.length]);
-    if (region === "desert" || region === "highlands") {
+    if (region !== "outpost") {
       for (let i = order.length - 1; i > 0; i--) {
         const j = Math.floor(rand() * (i + 1));
         [order[i], order[j]] = [order[j], order[i]];
@@ -372,6 +402,9 @@ export function installTrailArt() {
           c.scale(0.8 + 0.4 * rand(), 0.8 + 0.6 * rand());
         }
         if (region === "forest") {
+          c.rotate(rand() * 1.9 - 0.95);
+          const size = 0.59 + rand() * 0.51;
+          c.scale(rand() < 0.5 ? size : -size, size);
           pool(0, 4, 83, 43, "#123c3b6b");
           for (let j = 0; j < 9; j++) {
             oval(rand() * 120 - 60, rand() * 50 - 25, 4, 9, j % 2 ? "#b7c153a3" : "#d290428f", rand() * 3);
@@ -394,8 +427,10 @@ export function installTrailArt() {
       else c.rect(0, 0, width, height);
       c.clip();
       if (region === "forest") forestWall(width, height, round);
-      else if (region === "beach") reef(width, height);
-      else if (region === "highlands") terrace(width, height);
+      else if (region === "beach") {
+        if (!round) reef(width, height);
+      }
+      else if (region === "highlands") terrace(width, height, a, b);
       else if (!round) mesa(width, height);
       else {
         // A shallow turquoise shelf and glints within the original oasis.

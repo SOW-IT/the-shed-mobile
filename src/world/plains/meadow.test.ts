@@ -13,9 +13,12 @@ test("the ground painter and swaying plants get the same positions in every mead
   }
 });
 
-test("the Lantern Camp keeps all plants live while outdoor meadows paint three in four", () => {
+test("the Lantern Camp keeps all plants live and the painted fields leave some swaying", () => {
   const camp = plantsOn(artOf("cavecamp"));
   expect(camp.some((plant) => plant.id === "0-1")).toBe(true);
   expect(camp.some((_, i) => bakedPlant("cavecamp", i))).toBe(false);
-  expect([0, 1, 2, 3, 4].map((i) => bakedPlant("forest1", i))).toEqual([false, true, true, true, false]);
+  expect([0, 1, 2, 3, 4].map((i) => bakedPlant("mountains3", i))).toEqual([false, true, true, true, false]);
+  for (const map of ["forest1", "beach2", "highlands3", "outpost", "desert1"]) {
+    expect(Array.from({ length: 16 }, (_, i) => i).filter((i) => !bakedPlant(map, i))).toEqual([0, 8]);
+  }
 });

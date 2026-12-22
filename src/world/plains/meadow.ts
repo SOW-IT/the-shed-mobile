@@ -21,8 +21,12 @@ const seeded = (seed: number) => {
 export type Plant = { id: string; x: number; z: number; kind: "tuft" | "flower"; tint: number; phase: number; size: number };
 
 // Underground fields have no painted meadow. Keep every visible plant live there.
-export const bakedPlant = (map: string, index: number) =>
-  !map.startsWith("cave") && !map.startsWith("metro") && index % 4 !== 0;
+export const bakedPlant = (map: string, index: number) => {
+  if (map.startsWith("cave") || map.startsWith("metro")) return false;
+  // The landmark fields keep one plant in eight swaying, at the same positions as before.
+  const stride = /^(forest|beach|highlands|outpost|desert)/.test(map) ? 8 : 4;
+  return index % stride !== 0;
+};
 
 export const plantsOn = (art: MapBox): Plant[] => {
   const random = seeded(42);

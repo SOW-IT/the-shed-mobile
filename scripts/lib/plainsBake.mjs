@@ -324,7 +324,7 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
     for (const gate of portals) gleam(x(gate.x), y(gate.z), cave ? "#46eaff" : "#ffbf48", 2.1);
     c.restore();
   }
-  if (trails) globalThis.paintTrails({ c, region, ...trails, x, y, unit, deep, oval, pool });
+  if (trails) globalThis.paintTrails({ c, region, map, ...trails, x, y, unit, deep, oval, pool });
   if (relief) globalThis.paintLandmarks({ c, w, region, map, ...relief, x, y, unit, deep });
   for (const tree of trees) {
     const a = x(tree.x);
@@ -398,7 +398,7 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
     pool(x(gate.x), y(gate.z), unit, deep * 0.65, "#fffacff5");
   }
   if (fire) pool(x(fire.x), y(fire.z), unit * fire.reach, deep * fire.reach, "#ffad394d");
-  return canvas.toDataURL("image/jpeg", trails ? 0.8 : relief ? 0.81 : 0.85);
+  return canvas.toDataURL("image/jpeg", relief ? 0.81 : 0.85);
 }
 
 // Sections overlap at the terminal post. A zero-span piece caps an isolated gate.

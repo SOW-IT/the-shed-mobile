@@ -44,6 +44,7 @@ test.each([
   for (const site of sites) {
     const distance = (p) => Math.hypot(site.x - p.x, site.z - p.z);
     expect(field.portals.every((gate) => distance(gate) > 1.6)).toBe(true);
+    if (field.signpost) expect(distance(field.signpost)).toBeGreaterThan(2.25);
     if (field.keeper) expect(distance(field.keeper)).toBeGreaterThan(1.6);
     if (fire) expect(distance(fire)).toBeGreaterThan(fire.reach);
     for (const dx of [-1, 0, 1]) {
