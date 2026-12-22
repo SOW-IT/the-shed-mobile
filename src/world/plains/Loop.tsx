@@ -5,7 +5,7 @@ import { loopAt, type LoopStep } from "./loopSteps";
 
 const WEB = Platform.OS === "web";
 /** How often the web moves its loops: as often as the field's small art always has. */
-const WEB_STEP_MS = 33;
+const WEB_STEP_MS = 30;
 
 /** What time it is, in ms, or null to hold the loop where it is at time nought. */
 export type LoopTime = (() => number) | null;
@@ -47,17 +47,27 @@ type LoopProps = { clock: LoopClock; /** Kept by the caller (`useMemo`). */ step
 /** Moves what's in it round `steps`, over and over. */
 export const Loop = WEB ? WebLoop : NativeLoop;
 
-/** The web's loops, moved together by one timer. The browser's own animations would each make a layer, and one of everything drawn over them: slower in a crowd than this. */
+/**
+ * The web's loops, moved together just before the browser draws. Its own animations would each make a layer, and one of
+ * everything drawn over them: slower in a crowd than this. A timer would run between frames, and make one late.
+ */
 const webLoops = new Set<() => void>();
-let webTimer: ReturnType<typeof setInterval> | null = null;
+let webFrame: number | null = null;
+let moved = 0;
+const stepWeb = (now: number) => {
+  webFrame = requestAnimationFrame(stepWeb);
+  if (now - moved < WEB_STEP_MS) return;
+  moved = now;
+  webLoops.forEach((move) => move());
+};
 const onWebStep = (move: () => void) => {
   webLoops.add(move);
-  webTimer ??= setInterval(() => webLoops.forEach((each) => each()), WEB_STEP_MS);
+  webFrame ??= requestAnimationFrame(stepWeb);
   return () => {
     webLoops.delete(move);
-    if (webLoops.size > 0 || webTimer === null) return;
-    clearInterval(webTimer);
-    webTimer = null;
+    if (webLoops.size > 0 || webFrame === null) return;
+    cancelAnimationFrame(webFrame);
+    webFrame = null;
   };
 };
 
