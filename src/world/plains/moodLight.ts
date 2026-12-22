@@ -1,0 +1,149 @@
+import { PLAINS, type MonsterKind, type PlainsMap } from "../../../shared/plains";
+import { JOB_SKILL_TABLE } from "../../../shared/plainsJobs";
+import type { SeenFighter } from "../../../shared/plainsRoom";
+import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, ZONE_FADE_MS, zoneLasts } from "./fieldEffects";
+import type { Effect, FieldView, ZoneSkill } from "./usePlainsRoom";
+
+type Spot = { x: number; z: number };
+
+/** What colour a light is. `MOOD_TINTS` in moodArt.ts has the paint. */
+export type MoodTint = "ember" | "arcane" | "holy" | "frost" | "heal";
+
+/** A light on the ground of a map with a mood. `glow`: how bright, 0 to 1. `painted`: its pool is in the ground's picture already. */
+export type MoodLight = Spot & { reach: number; tint: MoodTint; glow: number; painted?: true };
+
+/** The maps lit this way. A trial on one (Daniel, 22 Dec 2026). */
+export const hasMood = (map: PlainsMap) => map === "mountains3";
+
+/** As many pools as are ever drawn at once: the brightest win. */
+export const MOST_POOLS = 6;
+
+const GATE = { reach: 2.6, glow: 0.7 };
+const BOSS = { reach: 4.2, glow: 0.62, breathing: 0.85 };
+const FADE_IN_MS = 120;
+
+const ZONE_TINTS: Partial<Record<ZoneSkill, MoodTint>> = {
+  arcaneorb: "arcane", orbexplosion: "arcane", chainreaction: "arcane", warp: "arcane", novastep: "arcane", shockstep: "arcane", singularity: "arcane",
+  meteororb: "ember", meteorshower: "ember", crushingblow: "ember", earthquake: "ember", aftershock: "ember", leap: "ember", warcry: "ember", rallyingcry: "ember", laststand: "ember",
+  sanctuary: "holy", guardianlight: "holy", hallowedground: "holy", lifeward: "holy", guardianleap: "holy", fallingstar: "holy", starfall: "holy", arrowstorm: "holy",
+  groupheal: "heal",
+  stormwall: "frost", cyclone: "frost",
+};
+
+const share = (value: number) => Math.min(1, Math.max(0, value));
+
+const zoneLight = (zone: Extract<Effect, { kind: "zone" }>, view: FieldView, age: number): MoodLight | null => {
+  const tint = ZONE_TINTS[zone.skill];
+  const lasts = zoneLasts(zone.skill, zone.lasts);
+  if (!tint || age < 0 || age > lasts) return null;
+  const rolls = zone.skill === "arcaneorb" || zone.skill === "orbexplosion" || zone.skill === "chainreaction" ? (JOB_SKILL_TABLE[zone.skill].speed ?? 1) : 0;
+  const gone = (Math.min(age, zone.lasts) / 1000) * rolls;
+  const caster = zone.by === undefined ? undefined : [view.me, ...view.others].find((fighter) => fighter.id === zone.by);
+  const from = caster ?? zone;
+  return {
+    x: from.x + Math.sin(zone.heading) * gone,
+    z: from.z + Math.cos(zone.heading) * gone,
+    reach: Math.min(6, zone.size + 2.4),
+    tint,
+    glow: 0.95 * share(age / FADE_IN_MS) * share((lasts - age) / ZONE_FADE_MS),
+  };
+};
+
+/** What one effect lights, or null. */
+const effectLight = (effect: Effect, view: FieldView): MoodLight | null => {
+  const age = view.now - effect.at;
+  if (effect.kind === "zone") return zoneLight(effect, view, age);
+  if (effect.kind === "shot" && effect.shot === "fireball") {
+    const big = effect.heavy ? 1.3 : 1;
+    if (age < 0 || age > FIREBALL_FLIGHT_MS + FIREBALL_BURST_MS) return null;
+    const flown = share(age / FIREBALL_FLIGHT_MS);
+    const left = 1 - share((age - FIREBALL_FLIGHT_MS) / FIREBALL_BURST_MS);
+    return {
+      x: effect.from.x + (effect.to.x - effect.from.x) * flown,
+      z: effect.from.z + (effect.to.z - effect.from.z) * flown,
+      reach: (flown < 1 ? 3.8 : 5.4) * big,
+      tint: "ember",
+      glow: flown < 1 ? 1 : left * (2 - left),
+    };
+  }
+  if (effect.kind === "shot" && (effect.heavy || effect.gold)) return age < 0 || age > 340 ? null : { ...effect.to, reach: 2.6, tint: "holy", glow: 0.8 * (1 - age / 340) };
+  if (effect.kind === "flare") return age < 0 || age > 500 ? null : { x: effect.x, z: effect.z, reach: 1.9, tint: "ember", glow: 0.7 * (1 - age / 500) };
+  if (effect.kind === "stomp") return age < 0 || age > 420 ? null : { x: effect.x, z: effect.z, reach: effect.radius + 1.4, tint: "frost", glow: 0.8 * (1 - age / 420) };
+  if (effect.kind === "levelup") {
+    const who = [view.me, ...view.others].find((fighter) => fighter.id === effect.fighter);
+    return !who || age < 0 || age > 1200 ? null : { x: who.x, z: who.z, reach: 4, tint: "holy", glow: 1 - age / 1200 };
+  }
+  return null;
+};
+
+const fighterLight = (fighter: SeenFighter, now: number): MoodLight | null => {
+  if (fighter.dead) return null;
+  const at = { x: fighter.x, z: fighter.z };
+  if (fighter.ultimate && now < fighter.ultimate.until && fighter.ultimate.skill !== "shadowveil") return { ...at, reach: 3.6, tint: fighter.ultimate.skill === "arcanebeam" ? "arcane" : "ember", glow: 0.85 };
+  if (fighter.charging !== null && fighter.charging !== undefined && now >= fighter.charging) return { ...at, reach: 2.4, tint: "holy", glow: 0.6 * share((now - fighter.charging) / 500) };
+  if (fighter.shieldUntil !== undefined && now < fighter.shieldUntil) return { ...at, reach: 2.2, tint: "frost", glow: 0.5 };
+  return null;
+};
+
+/**
+ * Every light on the map now, brightest first. `calm` (the battery saver, reduced motion, a phone falling behind)
+ * keeps only the ones that stand still: the gates and the boss's crown, without its slow pulse.
+ */
+export const moodLights = (map: PlainsMap, view: FieldView, calm: boolean): MoodLight[] => {
+  const gates = PLAINS[map].portals.map((gate): MoodLight => ({ x: gate.x, z: gate.z, reach: GATE.reach, tint: "ember", glow: GATE.glow, painted: true }));
+  const crowns = view.monsters.flatMap((monster): MoodLight[] => {
+    if (monster.kind !== "great-yeti") return [];
+    const breathing = monster.move?.kind === "breath" || monster.stompAt !== undefined && monster.stompAt !== null;
+    return [{ x: monster.x, z: monster.z, reach: BOSS.reach, tint: "frost", glow: breathing ? BOSS.breathing : BOSS.glow + (calm ? 0 : 0.06 * Math.sin(view.now / 620)) }];
+  });
+  const moving = calm ? [] : [...view.effects.map((effect) => effectLight(effect, view)), ...[view.me, ...view.others].map((fighter) => fighterLight(fighter, view.now))];
+  return [...gates, ...crowns, ...moving.filter((light): light is MoodLight => light !== null)].filter((light) => light.glow > 0.02).sort((a, b) => b.glow - a.glow);
+};
+
+/** How a light falls on someone: from which side of the screen (-1 left), its colour, and how brightly in steps of a tenth. */
+export type Lit = { side: -1 | 1; tint: MoodTint; glow: number };
+
+/** The light that falls most on someone standing at `at`, or null with none near. Someone on top of a light is lit from the left, where the sun is. */
+export const litBy = (lights: readonly MoodLight[], at: Spot): Lit | null => {
+  let best: Lit | null = null;
+  for (const light of lights) {
+    const near = share(1 - Math.hypot(at.x - light.x, at.z - light.z) / (light.reach * 1.15));
+    const glow = Math.round(10 * light.glow * Math.min(1, near * 1.7)) / 10;
+    if (glow > (best?.glow ?? 0.1)) best = { side: light.x > at.x + 0.05 ? 1 : -1, tint: light.tint, glow };
+  }
+  return best;
+};
+
+/** The monsters with mood pictures: this map's own. */
+export type MoodMonster = Extract<MonsterKind, "eagle" | "yeti" | "great-yeti">;
+export const isMoodMonster = (kind: MonsterKind): kind is MoodMonster => kind === "eagle" || kind === "yeti" || kind === "great-yeti";
+
+/** Which side of its picture something on that side of the screen is: a monster looking right is drawn mirrored. */
+export const pictureSide = (side: -1 | 1, mirrored: boolean) => ((side === -1) === mirrored ? "right" : "left");
+
+/** How much haze lies over something standing at `z`, on a map from `minZ` to `maxZ`: thickest at the back, none in the front half. */
+export const hazeAt = (z: number, { minZ, maxZ }: { minZ: number; maxZ: number }) => 0.5 * share(1 - (z - minZ) / (0.55 * (maxZ - minZ)));
+
+const SLOW_GAP_MS = 24;
+const SLOW_AFTER = 90;
+
+/**
+ * Whether the phone is falling behind, from the time between its frames: true once they have averaged under about 42 a
+ * second for a second and a half, and from then on, so the lights don't come and go. A long gap (the app was put away)
+ * isn't counted.
+ */
+export const slowWatch = () => {
+  let mean = 16;
+  let slowFor = 0;
+  let last: number | null = null;
+  let slow = false;
+  return (now: number) => {
+    const gap = last === null ? 0 : now - last;
+    last = now;
+    if (slow || gap <= 0 || gap > 250) return slow;
+    mean += (gap - mean) / 20;
+    slowFor = mean > SLOW_GAP_MS ? slowFor + 1 : 0;
+    slow = slowFor > SLOW_AFTER;
+    return slow;
+  };
+};

@@ -4,6 +4,9 @@ import Reanimated, { useAnimatedStyle, useDerivedValue, type AnimatedStyle } fro
 import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompOf, topHp, type MoveKind } from "@shared/plains";
 import type { SeenMonster } from "@shared/plainsRoom";
 import { garden, hud, plains as colours } from "../palette";
+import { MonsterLight, moodPicture, useMood } from "./Mood";
+import type { Frames } from "./frames";
+import type { FieldView } from "./usePlainsRoom";
 import { FOOT_SHADE, MONSTER_ART as ART, type EyeSpot } from "./plainsArt";
 import { TILT } from "./plainsCamera";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
@@ -105,7 +108,7 @@ const DarkEyes = ({ k, width, height, spot, posed }: { k: number; width: number;
   );
 };
 
-export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked, eyes = false, ...still }: MonsterStill & { locked: boolean; eyes?: boolean; motion: { readonly value: MonsterMotion } }) {
+export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked, eyes = false, lit, ...still }: MonsterStill & { locked: boolean; eyes?: boolean; /** On a map with a mood: whose light to draw on it. */ lit?: { frames: Frames<FieldView>; id: number }; motion: { readonly value: MonsterMotion } }) {
   const spec = MONSTERS[still.kind];
   const { gait } = spec;
   const moveKind = posedMove(still);
@@ -123,7 +126,7 @@ export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked,
   const label = useAnimatedStyle(() => posed.value.label);
   return (
     <>
-      <MonsterBody {...still} target={locked ? <MovingTarget width={artWidth(still.kind, flying, k)} height={height} posed={posed} /> : null} pose={{ body, shadow, label }} />
+      <MonsterBody {...still} target={locked ? <MovingTarget width={artWidth(still.kind, flying, k)} height={height} posed={posed} /> : null} pose={{ body, shadow, label }} light={lit ? <MonsterLight {...lit} kind={still.kind} right={right} flying={flying} width={artWidth(still.kind, flying, k)} height={height} body={body} /> : null} />
       {/* Under ground a mole has no eyes to see, only its mound. */}
       {eyes && still.state !== "buried" ? <DarkEyes k={k} width={artWidth(still.kind, flying, k)} height={height} spot={ART[still.kind].eyes ?? SOME_EYES} posed={posed} /> : null}
     </>
@@ -156,11 +159,12 @@ const stateArt = (kind: SeenMonster["kind"], state: MonsterState | null) => {
   return state === "back" ? art.dying : art.source;
 };
 
-const MonsterBody = ({ k, kind, hit, hp, top, stomp, bare = false, flying = false, pale = false, state = null, barKey, barStill = false, target, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { target: ReactNode; pose: Moved }) => {
+const MonsterBody = ({ k, kind, right, light = null, hit, hp, top, stomp, bare = false, flying = false, pale = false, state = null, barKey, barStill = false, target, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { target: ReactNode; light?: ReactNode; pose: Moved }) => {
   const spec = MONSTERS[kind];
   const art = ART[kind];
   const winged = flyingArt(kind, flying);
-  const source = winged ? (art.flying ?? art.source) : stateArt(kind, state);
+  const mood = useMood();
+  const source = moodPicture(mood, kind, { right, flying: winged, dying: state === "back" }) ?? (winged ? (art.flying ?? art.source) : stateArt(kind, state));
   const boss = isBossKind(kind);
   const width = artWidth(kind, flying, k);
   const height = width * art.aspect;
@@ -197,6 +201,7 @@ const MonsterBody = ({ k, kind, hit, hp, top, stomp, bare = false, flying = fals
       {target}
       <Reanimated.Image testID="plains-monster-shadow" source={FOOT_SHADE} resizeMode="stretch" style={[styles.shadow, { left: -width * 0.59, top: -width * 0.14, width: width * 1.18, height: width * 0.28 }, pose.shadow]} />
       <Reanimated.Image source={source} style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.body]} />
+      {light}
       {state === "asleep" ? (
         <Text style={[styles.sleep, pale && styles.pale, { left: width * 0.1, top: -height - 14 }]} testID="plains-monster-asleep">
           z z

@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View, type ImageSourcePropType } from "react-native";
+import { useFrameCallback, useSharedValue } from "react-native-reanimated";
 import { holdAppChrome } from "@/components/nav/appChrome";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { plains as colours } from "../palette";
 import { useBatterySaver, WORLD_SETTINGS } from "../settings";
 import { caveFieldOf } from "./caveLight";
 import { FIELD_ART } from "./plainsArt";
-import { crowdView, frameSample } from "./crowdBench";
+import { crowdView, frameSample, SAMPLED } from "./crowdBench";
 import { useDark } from "./Dark";
 import { darkSceneOf, darkTestField, darkTestView, DARK_TEST_MAP } from "./darkTest";
 import { newFrames } from "./frames";
+import { useMapMood } from "./Mood";
 import { MenuPanel } from "./MenuPanel";
 import { STAND_IN_LOOK } from "./moveTimeline";
 import { FieldStage } from "./PlainsView";
@@ -25,8 +27,8 @@ const SCENE_EPOCH = 10_000_000;
 const NO_BUTTONS = { left: Number.POSITIVE_INFINITY, bottom: 0 };
 
 /** The dark on a map of its own (darkTest.ts), drawn by the game's own field. `unlit` draws the same scene as a map that isn't dark, `hard` the lights without their soft edges, and `lampsOut` with every crystal unlit. */
-export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut }: { asked: string | undefined; light: string | undefined; walking: boolean; unlit: boolean; hard: boolean; lampsOut: boolean }) => {
-  const requestedMap = BENCH_MAPS.find((name) => asked === `bench-walk-${name}` || asked === `bench-fight-${name}`);
+export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, plain = false, at }: { /** Draw a map with a mood as the others are, to compare. */ plain?: boolean; /** Hold a bench scene at this many ms, for two shots of one moment. */ at?: number; asked: string | undefined; light: string | undefined; walking: boolean; unlit: boolean; hard: boolean; lampsOut: boolean }) => {
+  const requestedMap = BENCH_MAPS.find((name) => asked === `bench-walk-${name}` || asked === `bench-fight-${name}` || asked === `bench-spells-${name}`);
   const map = requestedMap ?? DARK_TEST_MAP;
   const bench = requestedMap || asked === "bench-walk" || asked === "bench-fight" ? asked : null;
   const [result, setResult] = useState("");
@@ -45,7 +47,17 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut }: 
     const lit = cave.lamps.map(() => Number.POSITIVE_INFINITY);
     return { ...cave, litUntil: () => lit };
   }, [bench, map, unlit, scene, lampsOut]);
+  const mood = useMapMood(map, frames, calm);
   const dark = useDark(field, calm, !calm && !hard);
+  // The UI thread's frames while the sample runs: it can fall behind when JS doesn't, and the other way round.
+  const benchMs = useSharedValue(0);
+  const uiFrames = useSharedValue({ count: 0, ms: 0, over33: 0 });
+  useFrameCallback(({ timeSincePreviousFrame: gap }) => {
+    "worklet";
+    if (gap === null || benchMs.value < SAMPLED.from || benchMs.value > SAMPLED.to) return;
+    const { count, ms, over33 } = uiFrames.value;
+    uiFrames.value = { count: count + 1, ms: ms + gap, over33: over33 + (gap > 33.4 ? 1 : 0) };
+  }, bench !== null && bench !== undefined);
   const [drawn, setDrawn] = useState<string | null>(null);
   useEffect(holdAppChrome, []);
   useEffect(() => {
@@ -58,13 +70,16 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut }: 
     let next = 0;
     const start = Date.now();
     const shown = readyId(scene, light, hard);
+    uiFrames.value = { count: 0, ms: 0, over33: 0 };
     const show = () => {
       if (!bench) return frames.set(darkTestView(scene, SCENE_EPOCH + Date.now() - start, walking));
       const elapsed = performance.now() - begin;
-      frames.set(crowdView(elapsed, bench.startsWith("bench-fight"), map));
+      benchMs.value = elapsed;
+      frames.set(crowdView(at ?? elapsed, !bench.startsWith("bench-walk"), map, bench.startsWith("bench-spells")));
       const reading = sample?.(elapsed);
       if (reading) {
-        setResult(bench + " " + JSON.stringify(reading));
+        const ui = uiFrames.value;
+        setResult(bench + " " + JSON.stringify({ ...reading, uiFps: +((1000 * ui.count) / Math.max(1, ui.ms)).toFixed(1), uiOver33: ui.over33 }));
         sample = null;
       }
     };
@@ -81,12 +96,12 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut }: 
     show();
     next = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(next);
-  }, [frames, scene, walking, light, hard, bench, ready, map]);
+  }, [frames, scene, walking, light, hard, bench, ready, map, at, benchMs, uiFrames]);
   return (
     <>
       <Sideways turned={sideways.turned}>
         <View style={styles.fill} onLayout={(e) => setBounds({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains-dark-test">
-          <FieldStage frames={frames} covered={false} size={size} bottomClear={0} bagX={0} map={map} look={STAND_IN_LOOK} mark={null} buttons={NO_BUTTONS} calm={calm} dark={dark} />
+          <FieldStage frames={frames} covered={false} size={size} bottomClear={0} bagX={0} map={map} look={STAND_IN_LOOK} mark={null} buttons={NO_BUTTONS} calm={calm} dark={dark} mood={bench && !plain ? mood : null} />
           {scene === "settings" ? (
             <MenuPanel tab="settings" onTab={nothing} skillsWaiting={0} questsReady={0} onClose={nothing}>
               <SettingsTab onEditHud={nothing} caves />

@@ -969,6 +969,10 @@ export const plains = {
   mountainsSpot: "#7E93A3",
   desertSpot: "#D39A45",
   cavernsSpot: "#7FD3DE",
+  /** The Mountains 3's light (moodLight.ts): each kind of light, the low sun on an edge, and the air at the back. */
+  moodTints: { ember: "#FF8420", arcane: "#B583FF", holy: "#FFE08A", frost: "#7FE4FF", heal: "#7DF0A0" },
+  moodSun: "#FFDCA0",
+  moodAir: "#7C9FD4",
   metroSpot: "#E9C46A",
   tooLow: "#E0514F",
   tuft: "#5E9E4E",

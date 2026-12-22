@@ -19,6 +19,7 @@ import { PrimedGlow } from "./RogueFx";
 import { RallyBanner, SureSwingGlow, TempestRings, ThornSpikes } from "./WarriorLayer3Fx";
 import { ShadowFigure, shadowLook, shadowSpots } from "./RogueFourthFx";
 import { FortressGlow, WhirlCharge } from "./WarriorFx";
+import { rimStyle, type Rim } from "./Mood";
 import { AT_REST, bowPose, mixPose, motionOf, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
 import { fighterHpShare } from "./overheadHp";
@@ -28,7 +29,7 @@ import { RageAura, VEIL_FADE, VeilSmoke } from "./UltimateFx";
 const FALL_MS = 700;
 const HERE = { x: 0, z: 0 };
 
-export type FighterArtProps = { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null; rank?: number; aim?: number; bare?: boolean; mate?: boolean; /** Their name in light letters, for a dark map. */ pale?: boolean };
+export type FighterArtProps = { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null; rank?: number; aim?: number; bare?: boolean; mate?: boolean; /** The light on their edge, on a map with a mood. */ rim?: Rim | null; /** Their name in light letters, for a dark map. */ pale?: boolean };
 
 
 export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
@@ -38,6 +39,7 @@ export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.name === b.name &&
   a.mate === b.mate &&
   a.pale === b.pale &&
+  a.rim === b.rim &&
   a.fighter.heading === b.fighter.heading &&
   a.fighter.walking === b.fighter.walking &&
   a.fighter.dead === b.fighter.dead &&
@@ -72,7 +74,7 @@ export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.cast?.heading === b.fighter.cast?.heading &&
   a.fighter.cast?.moveMs === b.fighter.cast?.moveMs;
 
-export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now, name, rank: myRank, aim, bare = false, mate = false, pale = false }: FighterArtProps) {
+export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now, name, rank: myRank, aim, bare = false, mate = false, pale = false, rim }: FighterArtProps) {
   const rank = myRank ?? (fighter.chargedRank === undefined ? 1 : rankFromOld(fighter.chargedRank));
   const gear = gearSeen(fighter.gear);
   const { look, capColour } = useMemo(() => gearedLook(plainLook, { body: gear.body, helmet: gear.helmet }), [plainLook, gear.body, gear.helmet]);
@@ -159,7 +161,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
       {shadows !== null && doing !== null ? <Shadows cam={cam} shadows={shadows} now={now} figure={figure} pose={pose} look={look} stride={stride} doing={doing} /> : null}
       <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }, { translateY: drop + lift }] }]}>
         <View pointerEvents="none" style={[styles.origin, { transform: body }]}>
-          <View pointerEvents="none" style={[styles.origin, awake ? { transformOrigin: `${figure.foot.x}px ${figure.foot.y}px`, transform: [{ scale: AWAKE_SCALE }] } : null]} testID={awake ? "plains-awakened" : undefined}>
+          <View pointerEvents="none" style={[styles.origin, awake ? { transformOrigin: `${figure.foot.x}px ${figure.foot.y}px`, transform: [{ scale: AWAKE_SCALE }] } : null, rimStyle(rim, cam.k)]} testID={awake ? "plains-awakened" : undefined}>
             {towardCamera ? null : sword}
             {doing !== null && SPLIT_HOLD ? <HoldAvatar figure={figure} pose={pose} look={look} stride={stride} doing={doing} capColour={capColour} /> : <Avatar figure={figure} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} />}
             {towardCamera ? sword : null}
