@@ -70,7 +70,7 @@ export const withParty = (view: FieldView): FieldView => ({
 
 /** What `warnView` can show, each held at a moment of its own by `at=`. */
 export const WARNINGS = ["stomp", "breath", "avalanche", "leap", "dive", "pickups", "gate"] as const;
-export type Warning = (typeof WARNINGS)[number];
+type Warning = (typeof WARNINGS)[number];
 /** When, in ms, each warning begins. */
 const WARN_AT = 3000;
 
