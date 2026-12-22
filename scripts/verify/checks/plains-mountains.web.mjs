@@ -265,18 +265,16 @@ try {
   await expect(page, "both Great Yeti shelf drifts have a bright crest above their blue lip", drifts.every((contrast) => contrast > 35));
   // The lit map's snow is one repeated picture a layer. Each slides by up to two of its tiles, so it must cover the screen from wherever it is.
   for (const layer of ["near", "far"]) {
-    const covers = () =>
-      page.getByTestId("plains-snow-" + layer).evaluate((snow) => {
+    const covered = await page.getByTestId("plains-snow-" + layer).evaluate(async (snow) => {
+      for (let frame = 0; frame < 90; frame++) {
         const box = snow.getBoundingClientRect();
         const screen = document.querySelector('[data-testid="plains"]').getBoundingClientRect();
-        return box.left <= screen.left && box.top <= screen.top && box.right >= screen.right && box.bottom >= screen.bottom;
-      });
-    const seen = [];
-    for (let n = 0; n < 8; n++) {
-      seen.push(await covers());
-      await page.waitForTimeout(150);
-    }
-    await expect(page, layer + " snow covers the lit map's whole screen as it blows", seen.every(Boolean));
+        if (box.left > screen.left || box.top > screen.top || box.right < screen.right || box.bottom < screen.bottom) return false;
+        await new Promise((next) => requestAnimationFrame(next));
+      }
+      return true;
+    });
+    await expect(page, layer + " snow covers the lit map's whole screen as it blows", covered);
   }
   await expect(page, "a monster of The Mountains 3 comes into view", monsterInView(page, "mountains3"));
   await page.screenshot({ path: `${OUT}/plains-mountains-3.png` });
