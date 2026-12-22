@@ -3,7 +3,7 @@ import { headingFromTo, JOB_SKILL_TABLE, starfall, starfallMarks } from "../../.
 import { plains as colours } from "../palette";
 import { FallingStarFx, StarAim } from "./ArcherFx";
 import { ZONE_FADE_MS } from "./fieldEffects";
-import { GroundRing, Streak } from "./fxParts";
+import { EDGE_ONLY, GroundRing, Streak } from "./fxParts";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 
 // The Archer's layer 3 (docs/plains/plans/skills-layer3.md, section 3, "On screen"): each is its upgrade's effect with
@@ -173,7 +173,7 @@ export const HushMark = ({ cam, at, left, height }: { cam: PlainsCamera; at: Spo
 };
 
 const styles = StyleSheet.create({
-  stompWave: { position: "absolute", borderWidth: 4, borderColor: colours.stompRing },
+  stompWave: { ...EDGE_ONLY, position: "absolute", borderWidth: 4, borderColor: colours.stompRing },
   number: { position: "absolute", textAlign: "center", fontWeight: "800", color: colours.starMark },
   hush: { position: "absolute", textAlign: "center", fontWeight: "900", color: colours.hushMark },
 });

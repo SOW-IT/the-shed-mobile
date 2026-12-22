@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { plains as colours } from "../palette";
 import { WAR_CRY_MS, ZONE_FADE_MS } from "./fieldEffects";
-import { GroundRing, Streak } from "./fxParts";
+import { EDGE_ONLY, GroundRing, Streak } from "./fxParts";
 import type { PlainsCamera } from "./plainsCamera";
 
 type Spot = { x: number; z: number };
@@ -206,9 +206,9 @@ export const DazedStars = ({ cam, at, left, now, height }: { cam: PlainsCamera; 
 };
 
 const styles = StyleSheet.create({
-  shell: { position: "absolute", borderWidth: 3, borderColor: colours.fortressEdge, backgroundColor: colours.fortressGlow },
+  shell: { ...EDGE_ONLY, position: "absolute", borderWidth: 3, borderColor: colours.fortressEdge, backgroundColor: colours.fortressGlow },
   ray: { position: "absolute", backgroundColor: colours.dazeStar },
   rayEdge: { position: "absolute", backgroundColor: colours.dazeEdge },
-  orbit: { position: "absolute", borderWidth: 1.5, borderColor: colours.dazeStar },
+  orbit: { ...EDGE_ONLY, position: "absolute", borderWidth: 1.5, borderColor: colours.dazeStar },
   core: { position: "absolute", backgroundColor: colours.dazeCore },
 });

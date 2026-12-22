@@ -5,7 +5,7 @@ import { JOB_SKILL_TABLE, type WeaponKind } from "@shared/plainsJobs";
 import { flatQuad } from "../Shapes";
 import { garden, plains as colours } from "../palette";
 import { ARROW_FLIGHT_MS, FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, ZONE_FADE_MS, zoneLasts } from "./fieldEffects";
-import { GroundRing, Streak } from "./fxParts";
+import { EDGE_ONLY, GroundRing, Streak } from "./fxParts";
 import { ArrowStormFx, FallingStarFx } from "./ArcherFx";
 import { GuardianLightFx, NovaBurstFx, SanctuaryFx, WormholeFx } from "./MageFx";
 import { HallowedGroundFx, LifewardFx, ShockStepFx, SingularityFx } from "./MageLayer3Fx";
@@ -565,15 +565,15 @@ const styles = StyleSheet.create({
   fireBall: { position: "absolute", backgroundColor: colours.fire },
   fireEmber: { position: "absolute", backgroundColor: colours.fireEmber },
   fireCore: { position: "absolute", backgroundColor: colours.fireCore },
-  fireRing: { position: "absolute", borderWidth: 3, borderColor: colours.fire },
+  fireRing: { ...EDGE_ONLY, position: "absolute", borderWidth: 3, borderColor: colours.fire },
   fireFill: { position: "absolute", backgroundColor: colours.fireFill },
   fireSmoke: { position: "absolute", backgroundColor: colours.fireSmoke },
   clawHalo: { position: "absolute", backgroundColor: colours.claw, opacity: 0.35 },
   clawFlash: { position: "absolute", backgroundColor: colours.clawCore },
   cross: { position: "absolute", borderRadius: 1 },
   dust: { position: "absolute", backgroundColor: colours.dust },
-  aura: { position: "absolute", borderWidth: 2 },
-  wall: { position: "absolute", borderWidth: 2, borderColor: colours.wallEdge, backgroundColor: colours.wallGlow },
+  aura: { ...EDGE_ONLY, position: "absolute", borderWidth: 2 },
+  wall: { ...EDGE_ONLY, position: "absolute", borderWidth: 2, borderColor: colours.wallEdge, backgroundColor: colours.wallGlow },
   spark: { position: "absolute" },
   sparkHalo: { position: "absolute", backgroundColor: colours.burstGlow },
   sparkRay: { position: "absolute", backgroundColor: colours.crit, borderRadius: 2 },
