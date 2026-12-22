@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { plains as colours } from "../palette";
 import { WAR_CRY_MS, ZONE_FADE_MS } from "./fieldEffects";
-import { EDGE_ONLY, GroundRing, Streak } from "./fxParts";
+import { Disc, EDGE_ONLY, GroundRing, Streak } from "./fxParts";
 import type { PlainsCamera } from "./plainsCamera";
 
 type Spot = { x: number; z: number };
@@ -9,11 +9,6 @@ type Zone = { cam: PlainsCamera; at: Spot; size: number; lasts: number; age: num
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 const easeOut2 = (t: number) => 1 - (1 - t) * (1 - t);
-
-const Disc = ({ at, size, colour, opacity, squash = 1 }: { at: { x: number; y: number }; size: number; colour: string; opacity: number; squash?: number }) =>
-  size <= 0 || opacity <= 0 ? null : (
-    <View style={{ position: "absolute", left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, borderRadius: size / 2, backgroundColor: colour, opacity, transform: [{ scaleY: squash }] }} />
-  );
 
 /** When Crushing Blow lands, from the release (its row's `hitsAtMs`). */
 const CRUSH_HIT_MS = 250;
