@@ -12,36 +12,36 @@
     "image": "dc5402ed8034fee1f008eec6babdebfb6a71f431a7e9dffaf3f33709bc387fe0"
   },
   "forest1": {
-    "input": "46b884b9eb6ec5b4a7231ea397a92d43651fafd88aa7da52711f6e5fbaa36474",
-    "image": "25d06db7f3fc8f17e11e5df385d1aa99d075bce0d21fdebd4aec8f5c2473608a"
+    "input": "54d005979f506c2ee6e975a467b3617e8860d7b63ea1c93e964617b359676085",
+    "image": "f59e92c72108b6c792122733270cf20933bd3893517db4d4e3a8c26b272c87ec"
   },
   "forest2": {
-    "input": "778a7dafe4503682082d2e92e814c4430e3ed0dd24322fea848c5e67f1ad2027",
-    "image": "50e8930aae8068a81d28ade007f8d5b40dc37ec9a5910892735424340a1e4069"
+    "input": "d8ff155bb4326154b1beaccde0f3638dce9aee19ae9e3ca2f8caeb03f13b9fad",
+    "image": "70b6d306652c1c92ecd1cc2f2f07b4f2e7e2bf6cafbf0423b52c9c50a04d4096"
   },
   "forest3": {
-    "input": "9348568fbb7223f87ce4ab623e5267fa22401bcff200ec990dfba421ff0ad194",
-    "image": "c97e4cb1e4cbc59a02b8b5f97e78ef2fb034eafda5fe6b6628aaf8b6039e3370"
+    "input": "4cd63e68ffa9d2b45ae65c35d023facec125ca189f9541a9889155c5c92b0905",
+    "image": "46eafdb829eec328377c247bf176207d88a57a8950a815f80d52590f7ffa3fd9"
   },
   "beach1": {
-    "input": "26e7a66de79d1b0f6063c70877bc9ef99feb62467a68c3c4b8b452bfda885a58",
-    "image": "b3ef5585cd4a716f9f7f00591349f375ee920143559b95cb0c3e9fc79a3f5473"
+    "input": "c088c7418b8408aa8ded10407c3e078d803db33ac2661068b59e15e4c226c7ed",
+    "image": "c299422af10c5aeef49638cf46c53dc330797f59383c037c2e5ab19855ba255c"
   },
   "beach2": {
-    "input": "4c460ffd41b22c6febc18338feb4baae90aa3c14a883ffa605def9624dcca948",
-    "image": "a30678b0057f9e003ff560dc6387ad39de82c27e2409e19cfd0207021c5504b6"
+    "input": "92b603583994e06476f82b5f5437060623aab974f187385b4ae3de5839cdbc9a",
+    "image": "6196310c398f91039512d96879a765ee6dd41e40458338bba3f1a5016cbfd3af"
   },
   "highlands1": {
-    "input": "375aa19a2b50ac59ad4c2fb84a8366ce103398d54072792645ba637eadd06055",
-    "image": "6ccfd7f6971145b25399afa7b729c99c03de53f6c0a8f41989b267d299a7c90d"
+    "input": "de4c4f88cb47527fe21da718b02adacd78e94e25f5f26be034ad9f256bd7e0a8",
+    "image": "6470def2cb8d64f2201280ea75ec2210a19c81e14c0d2a3747922eebeca81d30"
   },
   "highlands2": {
-    "input": "35f2f22aca04fbd33d3c31a0eb7801d35875287aa4f09d3a0280cab7f824da5e",
-    "image": "e9b2719a10dfeb0454f2b9a3eb9d2eaea84d342a691358afe0fb315c74eb6b24"
+    "input": "55b9fe54ff6eb7a7bb417a58fab97f49123182681d902ebf06759a7a1be76b63",
+    "image": "85a0a47be4ad67a6c0502d045a8a84ce7ba9f422c31d3e6f32740c2028691044"
   },
   "highlands3": {
-    "input": "050ea4814f53056cc4f5a9518ead15e3a0adc04b0810386b7da9e2b4993db8ca",
-    "image": "7fba1c08f6d0bf442d1837c455bdc3cae5cac4de97f0045e4e5ccf47077a15e8"
+    "input": "2122d04b4d5ef94ef8b9bc165003739a7c46b4dcdbb6a86af02ed1b5664bfcab",
+    "image": "da427de942aff6dac18eea6ba4a092a61e10d89ddc577011f12b491925106fd9"
   },
   "ruins1": {
     "input": "b54ff5b46e9ab2b0429126bb62a8764edc814c8c44f99875bdc5357684dff246",
@@ -80,8 +80,8 @@
     "image": "c40cafebb4ba33f482fb8411607d6df39fb45355671aabe36ddf58226c7da15c"
   },
   "outpost": {
-    "input": "3ea777044294815bce3bc4f531acbb564cf44020ceb98dc43ea01c4e17ffefa0",
-    "image": "bdd8f1ac478a53f7d04b47f445b8a116d22e1db5ce0e52e63fa2aa9b617b29cf"
+    "input": "e49740d276dd599d5b2ddf2535925b64fb645678c70cc029c051933d2085f3b0",
+    "image": "702f95517825357ae827e7f18c57d8d5ca13cf226080ab617c49defde319b7d1"
   },
   "caverns1": {
     "input": "453dc294bc09c1c9c90ea5d3f094f061b94ee42c3045c0e08a191d8455143b3f",
@@ -119,7 +119,7 @@
     "input": "7b44dd0dbca2488b8bfbb279a9bbb85891366a8e2ff2994cd58592aee0d0ad5e",
     "image": "d7d353db9ebe29a0baefc0281ad212c937a2e59d23ba8462125344f33f8973b1"
   },
-  "recipe": "9a89f60bdb66a80df8566c5a9ae1bcab30c5f19a495c7aa5d2db213316266f0d",
+  "recipe": "c4d21b86cda9b4a658ec6e2ddc5a8738adb68e72acbed832a0ba66ba0ad92d40",
   "sources": {
     "green-snail": "07b04a8e80e2f9d5bf41a13260d960576ca3a6b5620d031d4a9fd818beb9d786",
     "green-snail-dying": "c73bc3b3063b27e43ee65e95212831d0c2cfee29de5e6331b46d53cd4595c5a9",

@@ -368,13 +368,16 @@ export function installTrailArt() {
       for (const [a, b, angle] of [[-3.4, 1.95, -0.8], [4.5, -3.65, -0.98]]) {
         place(x(a), y(b), angle, unit / 60, deep / 60, planks);
       }
-      // Flat loading aprons with worn corners beside the store.
-      for (const a of [-6.05, -1.85]) {
-        place(x(a), y(-4.15), 0, unit / 60, deep / 60, () => {
-          planks();
-          place(12, 28, 0, 0.8, 0.7, straw);
-        });
-      }
+      // Foreshortened boards set into the dirt, west of both shop doors.
+      place(x(-6.5), y(-3.85), -0.09, unit / 60, deep / 60, () => {
+        for (let i = 0; i < 4; i++) {
+          place(-i * 5, i * 9, 0, 1, 1, () => {
+            fill(i % 2 ? "#ab84557a" : "#bc946080", "M-39 0 H43 L38 8 H-44Z");
+            line("#865d4166", 1.6, "M-31 3 H-17 L-8 5 M8 3 H31");
+          });
+        }
+        place(-37, 31, 0, 0.58, 0.5, straw);
+      });
     };
     c.save();
     if (region === "beach") tide();
