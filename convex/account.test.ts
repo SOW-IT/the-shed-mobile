@@ -614,6 +614,24 @@ describe("account.wipe", () => {
     expect(await t.run((ctx) => ctx.db.get("users", userId))).toBeNull();
   });
 
+  test("two wipes of one account that overlap still give its World reports one tag", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    const OTHER = "other@sow.org.au";
+    const userId = await t.run(async (ctx) => {
+      for (let i = 0; i <= WIPE_BATCH; i++) await ctx.db.insert("worldReports", worldReport(OTHER, GUEST, "About"));
+      return await ctx.db.insert("users", { email: GUEST, name: "Gina Guest" });
+    });
+    // Two deleteMine calls passed their checks together: the second wipe runs before the first one's next pass.
+    await t.mutation(internal.account.wipe, { userId });
+    await t.mutation(internal.account.wipe, { userId });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const after = await reportsLeft(t);
+    expect(after.filter(([, reported]) => reported === GUEST)).toEqual([]);
+    expect(tagsOf(after)).toHaveLength(1);
+    expect(await t.run((ctx) => ctx.db.get("users", userId))).toBeNull();
+  });
+
   test("World reports follow an email change, so deleting the account later takes the old email off them too", async () => {
     vi.useFakeTimers();
     const t = newConvex();

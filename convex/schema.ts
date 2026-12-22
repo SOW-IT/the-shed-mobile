@@ -71,6 +71,9 @@ export default defineSchema({
     avatarId: v.optional(v.id("_storage")),
     reminderEmails: v.optional(v.boolean()),
     devotionalReminders: v.optional(v.boolean()),
+    // Set by account.wipe on its first pass: what stands in for the email on World reports, the same for every
+    // pass and for a second wipe of the same account. Gone with the row.
+    deletionTag: v.optional(v.string()),
   })
     .index("email", ["email"])
     .index("by_churchId", ["churchId"]),
