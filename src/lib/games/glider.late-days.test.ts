@@ -12,12 +12,12 @@ describe("day 32 is almost impossible, and later days get past it", () => {
     const finished = goodFinishes(32);
     expect(finished).toBeGreaterThanOrEqual(1);
     expect(finished).toBeLessThanOrEqual(3);
-  }, 120_000);
+  }, 30_000);
 
   // The first day the good pilot finishes no seed of 1 to 10 (it still finishes the odd seed on some later days).
   test("by day 101 the good pilot finishes no seed", () => {
     expect(goodFinishes(101)).toBe(0);
-  }, 120_000);
+  }, 30_000);
 });
 
 describe("very high days still make a valid world", () => {
@@ -40,5 +40,5 @@ describe("very high days still make a valid world", () => {
       const camera = cameraTarget(state);
       for (const value of Object.values(camera)) if (typeof value === "number") expect(Number.isFinite(value)).toBe(true);
     }
-  }, 120_000);
+  });
 });

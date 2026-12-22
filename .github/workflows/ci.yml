@@ -83,7 +83,7 @@ jobs:
     needs: [main-gate]
     if: ${{ always() && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -113,14 +113,17 @@ jobs:
       # without coverage: V8's coverage counters run in every file, and made
       # them about 2.4 times slower, while coverage only measures convex/ and
       # shared/, and leaving them out changed none of it (22 Dec 2026).
+      # The limits are about twice what each takes (#1043: 3 min 41 s and
+      # 56 s, the job 6 min 14 s), so a suite that grows that much stops CI
+      # and gets looked at, as #1041's nearly did at 12 minutes.
       - name: Unit tests, with the coverage thresholds
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npx vitest run --coverage --exclude 'src/lib/games/**'
-        timeout-minutes: 12
+        timeout-minutes: 8
       - name: Game simulation tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npx vitest run src/lib/games
-        timeout-minutes: 6
+        timeout-minutes: 4
       - name: Lint, Expo versions, knip and typecheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/ci-alongside.mjs wait

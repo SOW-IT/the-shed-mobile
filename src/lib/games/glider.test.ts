@@ -444,7 +444,7 @@ describe("worlds", () => {
     const { state } = fly(reading(), 1, (now) => now.world > 4, 400);
     expect(state.world).toBeGreaterThanOrEqual(4);
     expect(state.perfects).toBeGreaterThan(20);
-  }, 60_000);
+  });
 
   test("the ground under the bird is always there across a world's edge", () => {
     const { frames } = fly(autoHold, 3);
@@ -532,7 +532,7 @@ describe("wide hills first, odd shapes later", () => {
     expect(range(16)).toBeGreaterThan(1.7 * range(1));
     // Past day 16 the ceiling and floor bound how far a day's ground can climb, so the range stops growing there.
     expect(range(16)).toBeGreaterThan(range(8));
-  }, 60_000);
+  });
 
   test("diving a little early still gets through world 1 on nearly every seed, diving a little late every time doesn't, and neither gets past world 5", () => {
     const early = SEEDS.map((seed) => reached(sloppy(0.3, 0), seed));
@@ -540,7 +540,7 @@ describe("wide hills first, odd shapes later", () => {
     expect(early.filter((world) => world >= 2).length).toBeGreaterThanOrEqual(SEEDS.length - 2);
     expect(late.filter((world) => world === 1).length).toBeGreaterThanOrEqual(SEEDS.length / 2);
     expect(Math.max(...early, ...late)).toBeLessThanOrEqual(5);
-  }, 60_000);
+  });
 });
 
 describe("Tiny Wings fever, cloud ceiling, and terrain LOD", () => {
@@ -931,7 +931,7 @@ describe("score", () => {
     const perWorld = state.score;
     expect(limit.max / perWorld).toBeGreaterThan(300);
     expect((limit.max / perWorld) * state.time).toBeGreaterThan(60 * 60);
-  }, 60_000);
+  });
 });
 
 describe("the camera", () => {
@@ -945,7 +945,7 @@ describe("the camera", () => {
       expect(up).toBeGreaterThan(0);
       expect(up).toBeLessThan(1);
     }
-  }, 60_000);
+  });
 
   const inView = (camera: { y: number; zoom: number }, aspect: number, y: number) =>
     y >= camera.y && y <= camera.y + viewSize(aspect, camera.zoom).height;
@@ -955,7 +955,7 @@ describe("the camera", () => {
       const { frames } = fly(pilot, 5, () => false, 150);
       for (const frame of frames) expect(frame.y).toBeLessThan(highestFlight(Math.max(...frame.hills.map((point) => point.y))));
     }
-  }, 60_000);
+  });
 
   test("aims to show the hills under the bird whenever they fit at the widest zoom, and keeps the bird in view however high it flies, even before it has caught up", () => {
     for (const aspect of [1.38, 1.8, 2.3]) {
@@ -976,7 +976,7 @@ describe("the camera", () => {
         }
       }
     }
-  }, 60_000);
+  });
 
   test("zooms smoothly, with the ground under the bird in view all run", () => {
     const { frames } = fly(practised, 3, () => false, 120);
@@ -985,7 +985,7 @@ describe("the camera", () => {
       expect(inView(frame.camera, frame.aspect, groundAt(frame.hills, frame.x).y)).toBe(true);
       if (i > 0) expect(Math.abs(Math.log(frame.camera.zoom / frames[i - 1].camera.zoom))).toBeLessThan(0.06);
     });
-  }, 60_000);
+  });
 
   test("zooms out when the bird flies high, and not past its limit", () => {
     const low = onValley({ x: 400, y: 60 });
@@ -1113,7 +1113,7 @@ describe("the sun and the far hills", () => {
       expect(state.daySeen).toBeCloseTo(dayProgress(state), 6);
       expect(state.daySeen - before.daySeen).toBeLessThan(0.01);
     }
-  }, 60_000);
+  });
 
   test("the far hills slide the way the ground does, much slower, the farther ones slowest, whatever the zoom", () => {
     for (const layer of ["far", "near"] as const) {

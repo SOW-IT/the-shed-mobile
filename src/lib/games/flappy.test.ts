@@ -68,8 +68,10 @@ const through = (start: FlappyState, goal: number): boolean => {
     const key = `${frame}|${state.y.toFixed(1)}|${state.vy.toFixed(0)}`;
     if (seen.has(key)) return false;
     seen.add(key);
-    // A fall before a tap: either order is a full search of the same rounded states, but falling first finds a way
-    // through in about a fifth of the steps (this file took 51 s of CI's unit tests, 22 Dec 2026).
+    // A fall before a tap: falling first finds a way through in about a fifth of the steps (this file took 51 s of CI's
+    // unit tests, 22 Dec 2026). The order decides which state first claims a rounded key, so the two orders don't search
+    // exactly the same states; a true is still a real way through, step by step, either way. A test that expects a pair
+    // NOT to be flyable would need a search that doesn't depend on the order (Fable on #1043).
     return go(stepFlappy(state, FRAME), frame + 1) || go(beat(flap(state)), frame + TAP_FRAMES);
   };
   return go(start, 0);
@@ -178,8 +180,7 @@ describe("Flap v2 pipes", () => {
         }
       }
       expect(pairs).toBeGreaterThan(400);
-    },
-    120_000
+    }
   );
 });
 
