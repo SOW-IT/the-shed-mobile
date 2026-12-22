@@ -21,4 +21,5 @@ test("the staging app names the update it runs", async () => {
   expect(IS_STAGING).toBe(true);
   expect(stagingUpdate()).toMatch(/23 Dec.*1a2b3c4d/);
   expect(updateLabel({ createdAt: null, updateId: null })).toBe("store build");
+  expect(updateLabel({ createdAt: new Date(), updateId: "1a2b3c4d-5e6f", isEmbeddedLaunch: true })).toBe("store build");
 });

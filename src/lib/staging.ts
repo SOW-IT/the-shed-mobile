@@ -5,8 +5,8 @@ import { otaUpdates } from "@/lib/otaUpdates";
 export const IS_STAGING = appScheme() === "theshedmobilestaging";
 
 /** Which over-the-air update this is, for staging, whose version number stays put from one branch to the next: when it was made and the start of its id. */
-export const updateLabel = (update: { createdAt: Date | null; updateId: string | null } | null) => {
-  if (!update?.createdAt || !update.updateId) return "store build";
+export const updateLabel = (update: { createdAt: Date | null; updateId: string | null; isEmbeddedLaunch?: boolean } | null) => {
+  if (!update?.createdAt || !update.updateId || update.isEmbeddedLaunch) return "store build";
   const made = update.createdAt.toLocaleString("en-AU", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   return `update of ${made} (${update.updateId.slice(0, 8)})`;
 };
