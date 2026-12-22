@@ -68,8 +68,8 @@ const through = (start: FlappyState, goal: number): boolean => {
     const key = `${frame}|${state.y.toFixed(1)}|${state.vy.toFixed(0)}`;
     if (seen.has(key)) return false;
     seen.add(key);
-    // Falling is tried before a tap: either order searches the same states and finds a way through when there is
-    // one, but this one finds it in about a fifth of the steps (CI's slowest suite, Dec 2026).
+    // A fall before a tap: either order is a full search of the same rounded states, but falling first finds a way
+    // through in about a fifth of the steps (this file took 51 s of CI's unit tests, 22 Dec 2026).
     return go(stepFlappy(state, FRAME), frame + 1) || go(beat(flap(state)), frame + TAP_FRAMES);
   };
   return go(start, 0);
