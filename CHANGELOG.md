@@ -8,6 +8,15 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.227] - 2026-12-23
+
+### Changed
+- Mossy logs and winding roots line the paths through The Forest. On The Beach, the tide has left shells and driftwood on wet sand.
+- Heather grows below the standing stones in The Highlands. Old wheel tracks cross The Outpost, and dunes give way to cracked clay and half-buried stone in The Desert.
+
+### Fixed
+- The Stone Golem keeps its warm stone colour when it falls.
+
 ## [2.17.226] - 2026-12-23
 
 ### Changed
