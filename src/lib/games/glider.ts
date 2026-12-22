@@ -159,8 +159,7 @@ export const worldLength = (world: number) => {
   return Math.round((plannedDay(whole) * Math.min(ramp(V2.pace, n), ramp(V2.latePace, n))) / 100) * 100;
 };
 
-export const worldRules = (world: number): WorldRules => {
-  const whole = wholeWorld(world);
+const rulesFor = (whole: number): WorldRules => {
   const n = steps(whole);
   const day = dayLength(whole);
   return {
@@ -178,6 +177,18 @@ export const worldRules = (world: number): WorldRules => {
     roughKeep: ramp(V2.roughLandingKeep, n),
     harsh: harshness(whole),
   };
+};
+
+/** Worked out once per day: a run asks for its day's rules every frame, and the pilots in the tests millions of times. */
+const rulesByWorld = new Map<number, Readonly<WorldRules>>();
+
+export const worldRules = (world: number): Readonly<WorldRules> => {
+  const whole = wholeWorld(world);
+  const known = rulesByWorld.get(whole);
+  if (known) return known;
+  const rules = Object.freeze(rulesFor(whole));
+  rulesByWorld.set(whole, rules);
+  return rules;
 };
 
 /** A hilltop or a valley floor. The ground between two is a smooth half wave. */
@@ -368,9 +379,23 @@ export const groundAt = (points: readonly HillPoint[], x: number): Ground => {
   };
 };
 
+/** groundAt(points, x).y without the slope and the bend, for the camera, which asks for many heights a frame. */
+const heightAt = (points: readonly HillPoint[], x: number): number => {
+  if (points.length === 0) return 0;
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (points.length === 1 || x <= first.x) return first.y;
+  if (x >= last.x) return last.y;
+  const i = spanAt(points, x);
+  const a = points[i];
+  const b = points[i + 1];
+  const t = (x - a.x) / (b.x - a.x);
+  return a.y + ((b.y - a.y) * (1 - Math.cos(Math.PI * t))) / 2;
+};
+
 /** The lowest ground between two xs: valleys are the low points of the waves. */
 export const lowestGround = (points: readonly HillPoint[], from: number, to: number): number => {
-  let low = Math.min(groundAt(points, from).y, groundAt(points, to).y);
+  let low = Math.min(heightAt(points, from), heightAt(points, to));
   for (let i = spanAt(points, from) + 1; i < points.length && points[i].x < to; i++) low = Math.min(low, points[i].y);
   return low;
 };
@@ -538,7 +563,7 @@ export const viewSize = (aspect: number, zoom: number) => {
 
 /** Highest ground within a range, using binary search so it stays O(1) per frame. */
 const highestGround = (points: readonly HillPoint[], from: number, to: number): number => {
-  let high = Math.max(groundAt(points, from).y, groundAt(points, to).y);
+  let high = Math.max(heightAt(points, from), heightAt(points, to));
   for (let i = spanAt(points, from) + 1; i < points.length && points[i].x < to; i++) high = Math.max(high, points[i].y);
   return high;
 };
@@ -630,7 +655,7 @@ type Framed = Pick<GliderState, "x" | "y" | "hills" | "aspect"> & Partial<Pick<G
 
 const roomAbove = (state: Framed) => state.y + GLIDER.radius * 2 + VIEW.margin;
 
-const footing = (state: Framed) => groundAt(state.hills, state.x).y - VIEW.footing;
+const footing = (state: Framed) => heightAt(state.hills, state.x) - VIEW.footing;
 
 export const WIDEST_BOARD = 2.3;
 
@@ -638,16 +663,31 @@ const steadyHeight = () => VIEW.width / WIDEST_BOARD;
 
 const visibleAhead = (zoom: number) => (VIEW.width / zoom) * (1 - VIEW.lead);
 
-const lowVisible = (state: Framed, zoom: number, extraAhead = 0) => {
+type LowVisible = (zoom: number, extraAhead?: number) => number;
+
+/**
+ * The lowest point the camera must show at a zoom: the ground under the bird or the lowest valley in view, whichever is
+ * lower. What doesn't depend on the zoom (the footing, where the view starts behind the bird) is worked out once per
+ * frame, since the camera asks at up to a few dozen zooms a frame (the same as lowestGround, without redoing its start).
+ */
+const lowVisibleFor = (state: Framed): LowVisible => {
+  const { hills } = state;
+  const foot = footing(state);
   const from = state.x - VIEW.width * VIEW.behind;
-  const to = state.x + visibleAhead(zoom) + extraAhead;
-  return Math.min(footing(state), lowestGround(state.hills, from, to) - VIEW.margin);
+  const fromY = heightAt(hills, from);
+  const first = spanAt(hills, from) + 1;
+  return (zoom, extraAhead = 0) => {
+    const to = state.x + visibleAhead(zoom) + extraAhead;
+    let low = Math.min(fromY, heightAt(hills, to));
+    for (let i = first; i < hills.length && hills[i].x < to; i++) low = Math.min(low, hills[i].y);
+    return Math.min(foot, low - VIEW.margin);
+  };
 };
 
-const fitFor = (state: Framed, top: number, extraAhead = 0, startZoom = 1) => {
+const fitFor = (lowVisible: LowVisible, top: number, extraAhead = 0, startZoom = 1) => {
   let zoom = Math.max(VIEW.minZoom, Math.min(1, startZoom));
   for (let i = 0; i < 12; i++) {
-    const low = lowVisible(state, zoom, extraAhead);
+    const low = lowVisible(zoom, extraAhead);
     const next = Math.max(VIEW.minZoom, Math.min(zoom, steadyHeight() / Math.max(1, top - low)));
     if (next >= zoom - 1e-6) return zoom;
     zoom = next;
@@ -689,9 +729,10 @@ export const cameraTarget = (state: Framed): Camera => {
   const from = state.x - VIEW.width * VIEW.behind;
   const to = state.x + VIEW.width * VIEW.ahead;
   const high = Math.max(flightTop(state), highestGround(state.hills, from, to)) + GLIDER.radius * 2 + VIEW.margin;
-  const zoom = fitFor(state, Math.max(high, roomAbove(state)), 0);
+  const lowVisible = lowVisibleFor(state);
+  const zoom = fitFor(lowVisible, Math.max(high, roomAbove(state)), 0);
   const view = viewSize(state.aspect, zoom);
-  const low = lowVisible(state, zoom, 0);
+  const low = lowVisible(zoom, 0);
   // Low ground at the bottom, unless the bird is higher than the view reaches.
   const bottom = Math.max(low, roomAbove(state) - view.height);
   return { x: state.x - view.width * VIEW.lead, y: bottom, zoom };
@@ -712,23 +753,24 @@ const followCamera = (camera: Camera, state: Framed, dt: number): Camera => {
   const extra = extraReach(state);
   const from = state.x - VIEW.width * VIEW.behind;
   const high = Math.max(flightTop(state), highestGround(state.hills, from, state.x + VIEW.width * VIEW.ahead)) + GLIDER.radius * 2 + VIEW.margin;
-  const plan = fitFor(state, Math.max(high, roomAbove(state)), extra);
+  const lowVisible = lowVisibleFor(state);
+  const plan = fitFor(lowVisible, Math.max(high, roomAbove(state)), extra);
   const needed = steadyHeight() / plan;
   const before = camera.span ?? needed;
   const wideFor = needed >= before ? 0 : (camera.wideFor ?? 0) + dt;
   const span =
     needed >= before || wideFor < VIEW.holdWide ? Math.max(needed, before) : needed + (before - needed) * Math.exp(-dt / VIEW.narrowing);
-  const strict = fitFor(state, roomAbove(state), 0);
+  const strict = fitFor(lowVisible, roomAbove(state), 0);
   const wanted = Math.min(strict, Math.max(VIEW.minZoom, Math.min(1, steadyHeight() / span)));
   const behind = Math.min(1, Math.max(0, (camera.zoom / (strict * 0.9) - 1) * 4));
   const rate = VIEW.zoomRate + (VIEW.catchUpRate - VIEW.zoomRate) * behind;
   const eased = settle(Math.log(camera.zoom), camera.zoomSpeed ?? 0, Math.log(wanted), rate, dt);
   const rawZoom = Math.exp(eased.value);
-  const zoom = fitFor(state, roomAbove(state), 0, Math.min(rawZoom, strict));
+  const zoom = fitFor(lowVisible, roomAbove(state), 0, Math.min(rawZoom, strict));
   const zoomSpeed = zoom === rawZoom ? eased.speed : Math.min(eased.speed, 0);
   const view = viewSize(state.aspect, zoom);
-  const lowNow = lowVisible(state, zoom, 0);
-  const lowLook = lowVisible(state, zoom, extra);
+  const lowNow = lowVisible(zoom, 0);
+  const lowLook = lowVisible(zoom, extra);
   // Hold the lowest valley floor smoothly and ease back up slowly once it passes,
   // so the camera glides down early and never snaps when a valley enters or leaves.
   const lowBefore = camera.low ?? lowLook;

@@ -11,5 +11,5 @@ describe("wide hills first, odd shapes later", () => {
       expect(used, `world ${world}, seed ${seed}`).not.toBeNull();
       expect(used!).toBeLessThan(1);
     }
-  }, 60_000);
+  });
 });

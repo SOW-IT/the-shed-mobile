@@ -19,7 +19,7 @@ describe("wide hills first, odd shapes later", () => {
     }
     const first = seeds.map((seed) => finishWorld(1, seed, good(seed)));
     expect(first.every((used) => used !== null && used < 0.9)).toBe(true);
-  }, 240_000);
+  }, 60_000);
 
   test("day 1 is smooth rolling waves; mountain shapes unlock progressively from day 2 to day 8 and stay clearable", () => {
     expect(HILL_SHAPES).toEqual(["uneven", "double", "plateau", "ramp", "gorge", "wall", "drop", "cliff", "jagged"]);
@@ -65,7 +65,7 @@ describe("wide hills first, odd shapes later", () => {
       expect(met[shape]).toBeGreaterThan(0);
       expect((over[shape] ?? 0) / met[shape], shape).toBeGreaterThanOrEqual(0.5);
     }
-  }, 120_000);
+  });
 });
 
 describe("no top: the mountains keep getting harder, and stay flyable", () => {

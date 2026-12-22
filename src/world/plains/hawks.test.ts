@@ -34,3 +34,16 @@ test("a hawk flies round as time passes, facing the way it goes, a second one ha
   expect(at(100, { half: true }).x).toBeCloseTo(at(100 + CIRCLE_MS / 2).x);
   expect([at(0).opacity, at(0, { left: FADE_MS / 2 }).opacity, at(0, { left: 0 }).opacity]).toEqual([1, 0.5, 0]);
 });
+
+test("a circling hawk never stands still, and two hawks on one monster stay apart all the way round (the brief after #1041)", () => {
+  const cam = originCamera(900, 430);
+  const over = { x: 3, z: -2 };
+  const at = (now: number, half = false) => hawkFlight(cam, over, { height: 2, left: 5000, now, half });
+  const gap = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+  for (let now = 0; now < 2 * CIRCLE_MS; now += 50) {
+    // A tenth of a second on, it has moved: the circle has no spot where the hawk hangs on screen.
+    expect(gap(at(now), at(now + 100)), `at ${now} ms`).toBeGreaterThan(cam.k * 0.03);
+    // The pecking pair: never drawn on top of each other, at least half the circle's width apart.
+    expect(gap(at(now), at(now, true)), `at ${now} ms`).toBeGreaterThan(cam.k * 0.4);
+  }
+});
