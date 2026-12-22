@@ -1,7 +1,7 @@
 // Runs inside the bake browser. World coordinates here are the ground's x and z,
 // including the existing three units of distant scenery behind the north wall.
 export function installAreaArt() {
-  globalThis.paintLandmarks = ({ c, w, region, map, blocks, x, y, unit, deep }) => {
+  globalThis.paintLandmarks = ({ c, w, region, map, blocks, edges, x, y, unit, deep }) => {
     let seed = 501 + Number(map.slice(-1)) * 227;
     const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
     const stone = region === "ruins";
@@ -22,7 +22,7 @@ export function installAreaArt() {
       return ramp;
     };
     c.save();
-    const horizon = y(-9);
+    const horizon = y(-8.75);
     c.beginPath();
     c.rect(0, 0, w, horizon);
     c.clip();
@@ -66,17 +66,150 @@ export function installAreaArt() {
     rect(shade(horizon, "#fff7e500", "#fff7e500", "#fff7e588"), 0, 0, w, horizon);
     c.restore();
 
-    // Set the relief into the existing walls. Only the cast shadow falls outside.
+    // The old ridge ends just below the fence. Soften its join to the new sky.
+    const foot = y(-8.55);
+    const haze = c.createLinearGradient(0, horizon - 6, 0, foot);
+    const mist = stone ? "#e1bb93" : "#c6d5ef";
+    haze.addColorStop(0, mist + "00");
+    haze.addColorStop(0.3, mist);
+    haze.addColorStop(1, mist + "00");
+    rect(haze, 0, horizon - 6, w, foot - horizon + 6);
+
+    // Shallow relief in the paths. Keep the raised white ovals for real slow snow.
+    const stroke = (path, tint, width) => {
+      c.strokeStyle = tint;
+      c.lineWidth = width;
+      c.stroke(new Path2D(path));
+    };
+    const wornCourt = () => {
+      for (let j = -2; j <= 2; j++) {
+        for (let i = -3; i <= 3; i++) {
+          if (i * i + 2 * j * j > 11 * rand() + 3) continue;
+          c.save();
+          c.translate(47 * i + (j % 2) * 13, j * 35);
+          poly("#6e55563d", -22, -14, 16, -16, 24, -8, 22, 14, -13, 17, -22, 12);
+          poly(rand() < 0.5 ? "#f2d1a177" : "#d3ac8859", -22, -15, 16, -17, 24, -9, 19, 12, -14, 15, -22, 10);
+          stroke("M-22 9 L-22 -15 14 -17", "#ffe6aa82", 2);
+          if (rand() < 0.5) stroke("M-15 -15 L-6 -4 -9 1 4 14 M-6 -4 L6 -5", "#62455355", 1.6);
+          c.restore();
+        }
+      }
+      // The crossing has two worn meanders. The hall has a fan of stone rays.
+      if (map === "ruins2") {
+        for (const side of [-1, 1]) {
+          c.save();
+          c.translate(-87, side * 32);
+          c.scale(1, side);
+          for (let i = 0; i < 4; i++) {
+            c.translate(42, 0);
+            if (rand() < 0.22) continue;
+            stroke("M-42 3 H-6 V27 H-30 V15 H-17", "#4169687a", 6);
+            stroke("M-39 34 H-12 M-43 26 V13", "#aa623975", 5);
+            rect("#fcecaf99", -17, 12, 5, 6);
+          }
+          c.restore();
+        }
+        return;
+      }
+      if (map === "ruins3") {
+        c.translate(0, 39);
+        c.scale(1, 0.84);
+        c.rotate(-1.5);
+        for (let i = 0; i < 17; i++) {
+          c.rotate(0.17);
+          if (rand() < 0.19) continue;
+          const length = 69 + rand() * 37;
+          poly(i % 2 ? "#4a777b75" : "#a8534570", -2, -28, -6, -length, 5, -length, 2, -28);
+          rect("#ffeaaa88", -6, -length - 7, 11, 5);
+          rect("#69465377", -5, -length + 8, 10, 4);
+        }
+        return;
+      }
+      // Missing tesserae break up the rings so the mosaic can't read as a target.
+      c.scale(1, 0.77);
+      for (let i = 0; i < 56; i++) {
+        c.rotate(Math.PI / 28);
+        if ((i > 16 && i < 28) || rand() < 0.18) continue;
+        rect("#64464b66", 77, 0, 8, 8);
+        rect(i % 4 < 2 ? "#45777280" : "#a2523f77", 60, 0, 14, 6);
+        rect("#fff0b480", 61, 0, 12, 1.5);
+        if (rand() > 0.3) rect("#fff1c898", 51, 0, 6, 5);
+      }
+    };
+    const fallenColumn = () => {
+      for (let i = 0; i < 4; i++) {
+        c.translate(33, rand() * 6 - 3);
+        c.rotate(0.09 * i);
+        poly("#70505255", -16, -15, 10, -15, 16, -6, 14, 13, -9, 17, -15, 9);
+        poly("#f8cf927d", -16, -15, 10, -15, 13, -9, 10, 6, -13, 11);
+        for (let j = -9; j <= 5; j += 6) {
+          rect("#77565754", -14, j, 25, 2);
+          rect("#fff3b471", -12, j - 2, 21, 2);
+        }
+        poly("#b39a6f99", -16, 3, -6, 11, 4, 6, 11, 12, 17, 9, 15, 17, -17, 17);
+      }
+      for (let i = 0; i < 6; i++) {
+        const a = rand() * 77 - 15;
+        const b = rand() * 56 - 21;
+        poly("#795d514a", a, b, a + 10, b - 6, a + 22, b - 3, a + 18, b + 9, a + 3, b + 7);
+        poly("#ffe1a56e", a, b, a + 10, b - 6, a + 22, b - 3, a + 9, b + 3);
+      }
+    };
+    const blueIce = () => {
+      poly("#5c96be46", -114, 3, -43, -28, -8, -21, 30, -31, 106, -17, 75, 9, 37, 10, 6, 27, -76, 16);
+      poly("#82d3df52", -75, 5, -17, -19, 48, -22, 75, -9, 12, 20);
+      stroke("M-91 -3 L-26 -9 1 1 37 -5 75 9 M1 1 L-18 5 -27 21 M37 -5 L46 -19", "#f7ffffa8", 2);
+      stroke("M-72 11 l53 -8 M-6 12 l49 -5 M29 -15 l51 -4", "#ffffff80", 3);
+    };
+    const ridge = () => {
+      for (let i = 0; i < 5; i++) {
+        c.translate(27, rand() * 12 - 6);
+        const top = -8 - rand() * 25;
+        poly("#46587b57", -24, 4, -9, top, 3, top + 4, 29, 0, 0, 7);
+        poly("#818eac82", -24, 4, -9, top, 5, -3);
+        poly("#f7fdffc2", -26, 0, -9, top - 2, 5, top + 2, 15, top + 11, -6, top + 9);
+      }
+      stroke("M-215 22 Q-154 2 -99 12 T55 5", "#859acd52", 6);
+      stroke("M-204 18 Q-154 -3 -99 7 T49 0", "#ffffffb3", 5);
+    };
+    const sites = {
+      ruins1: [[-7, -1, 0.15], [6, 1, -0.17], [-5, 4, -0.4], [4, -5, 0.36]],
+      ruins2: [[-7, 2, -0.18], [7, 2, 0.13], [-4, -4, 0.34], [2, 8, -0.45]],
+      ruins3: [[0, -1, 0], [9, 1, -0.15], [-9, -3, 0.35], [4, 4, -0.21]],
+      mountains1: [[-5, 1, 0.06], [7, 7, -0.22], [-5, -4, -0.1], [5, 2, 0.16]],
+      mountains2: [[-8, 0, -0.15], [7, 2, 0.1], [-9, 4, -0.14], [6, -5, 0.16]],
+      mountains3: [[1, 1, -0.12], [-9, -3, 0.19], [-1, -4, 0.17], [-1, 6, -0.19]],
+    };
+    for (const [i, [a, b, angle]] of sites[map].entries()) {
+      c.save();
+      c.translate(x(a), y(b));
+      c.scale(unit / 52, deep / 52);
+      c.rotate(angle);
+      if (stone) {
+        if (i < 2) wornCourt();
+        else fallenColumn();
+      } else if (i < 2) blueIce();
+      else ridge();
+      c.restore();
+    }
+    if (!stone) {
+      for (let i = 0; i < 53; i++) {
+        c.save();
+        c.translate(rand() * w, y(edges.minZ + rand() * (edges.maxZ - edges.minZ)));
+        c.scale(0.5 + rand(), 0.5 + rand());
+        stroke("M-52 7 Q-21 -1 3 1 T64 -7", "#728abe30", 3);
+        stroke("M-48 5 Q-21 -3 3 -1 T57 -8 M-20 7 L23 3", "#ffffff70", 2);
+        c.restore();
+      }
+    }
+
+    // Clip the masonry and ice to the collision box, including the dark edge.
     for (const block of blocks) {
       if (block.shape !== "box") continue;
       c.save();
       c.translate(x(block.minX), y(block.minZ));
       const width = (block.maxX - block.minX) * unit;
       const height = (block.maxZ - block.minZ) * deep;
-      c.shadowBlur = 13;
-      c.shadowColor = "#3224499a";
-      rect("#4234515c", 7, 8, width, height);
-      c.shadowBlur = 0;
       c.beginPath();
       c.rect(0, 0, width, height);
       c.clip();
@@ -90,11 +223,21 @@ export function installAreaArt() {
           }
         }
         // Broken fluted shafts with a chipped lip and a dark inner ring.
-        const radius = Math.min(34, width * 0.4, height * 0.36);
-        for (const a of width > 160 ? [radius + 7, width - radius - 7] : [width / 2]) {
+        // Place shafts inside the visible span and clear of crossing walls.
+        const left = Math.max(0, edges.minX - block.minX) * unit;
+        const right = Math.min(width, (edges.maxX - block.minX) * unit);
+        const top = Math.max(0, edges.minZ - block.minZ) * deep;
+        const bottom = Math.min(height, (edges.maxZ - block.minZ) * deep);
+        const radius = Math.min(34, (right - left) * 0.4, (bottom - top) * 0.36);
+        const centres = right - left > 160 ? [left + radius + 7, right - radius - 7] : [(left + right) / 2];
+        for (const a of centres) {
+          const b = (top + bottom) / 2;
+          const cx = block.minX + a / unit;
+          const cz = block.minZ + b / deep;
+          if (blocks.some((other) => other !== block && cx > other.minX && cx < other.maxX && cz > other.minZ && cz < other.maxZ)) continue;
           c.save();
-          c.translate(a, height / 2);
-          c.scale(radius / 32, Math.min(1.7, height / 90));
+          c.translate(a, b);
+          c.scale(radius / 32, Math.min(1.7, (bottom - top) / 90));
           rect("#62494e", -32, 24, 64, 10);
           rect("#f4c184", -32, 21, 64, 6);
           rect("#a17462", -26, -25, 52, 46);
@@ -134,108 +277,5 @@ export function installAreaArt() {
       }
       c.restore();
     }
-  };
-
-  // Trace each pose in a 100 × 100 frame. Source-atop keeps the hand-inked silhouette.
-  globalThis.paintMonster = (c, name, w, h) => {
-    const dying = name.endsWith("-dying");
-    const flying = name.endsWith("-flying");
-    const kind = name.replace(/-(dying|flying)$/, "");
-    const original = c.getImageData(0, 0, w, h);
-    c.scale(w / 100, h / 100);
-    const line = (path, ink, width) => {
-      c.strokeStyle = ink;
-      c.lineWidth = width;
-      c.stroke(new Path2D(path));
-    };
-    const fill = (path, ink) => {
-      c.fillStyle = ink;
-      c.fill(new Path2D(path));
-    };
-    const gold = "#ffe389";
-    const frost = "#bcfbff";
-    const jewel = (a, b, colour) => {
-      c.save();
-      c.translate(a, b);
-      fill("M0 -7 L6 0 0 7 -6 0Z", "#483553");
-      fill("M0 -5 L4 0 0 5 -4 0Z", colour);
-      fill("M0 -5 L0 0 -4 0Z", "#fffcec");
-      fill("M0 5 L0 0 4 0Z", "#28457a7a");
-      c.restore();
-    };
-    const shine = c.createLinearGradient(16, 8, 57, 96);
-    shine.addColorStop(0, "#ffde8580");
-    shine.addColorStop(0.42, "#ffaf760a");
-    shine.addColorStop(1, "#26246d80");
-    c.fillStyle = shine;
-    c.fillRect(0, 0, 100, 100);
-    if (kind === "bat") {
-      const ribs = flying ? "M5 18 Q24 20 34 53 M13 48 Q22 37 34 53 M22 69 Q25 52 34 53 M94 17 Q69 23 66 55 M87 46 Q74 39 66 55 M80 66 Q73 53 66 55"
-        : dying ? "M5 83 Q19 63 36 71 M18 83 L24 69 M65 58 Q76 35 94 51 M79 42 L85 54"
-          : "M54 67 Q69 77 83 77 M54 67 Q68 86 81 88 M54 67 Q57 81 68 89 M20 64 Q22 76 28 80";
-      line(ribs, "#8844a8", 6);
-      line(ribs, "#ffb4d4", 1.5);
-      fill(dying ? "M40 40 Q46 48 52 45 Q42 54 40 40" : flying ? "M39 36 Q46 43 52 36 Q46 49 39 36" : "M29 27 Q37 34 45 27 Q37 41 29 27", gold);
-    } else if (kind === "skeleton") {
-      const rim = dying ? "M14 83 Q21 65 35 68 Q40 77 22 83Z" : "M9 65 C9 48 29 47 29 65 C29 84 9 84 9 65Z";
-      line(rim, "#6d402c", 4);
-      line(rim, gold, 2);
-      jewel(dying ? 25 : 19, dying ? 75 : 65, "#45ddcc");
-      line(dying ? "M39 34 L34 40 36 45 30 47" : "M59 5 L51 13 55 18 50 24 M51 13 L45 14", "#976356", 1.7);
-    } else if (kind === "mummy") {
-      const wrap = dying ? "M20 60 Q29 47 43 39 M49 73 L62 52" : "M31 23 Q48 15 73 21 M44 51 Q60 61 75 49";
-      line(wrap, "#98531f", 6);
-      line(wrap, gold, 3);
-      jewel(dying ? 34 : 55, dying ? 46 : 19, "#16ccb2");
-    } else if (kind.endsWith("golem") || kind === "golem-king") {
-      const king = kind === "golem-king";
-      const veins = dying ? "M44 70 L53 66 57 70 65 61 70 63 M16 70 L23 65 24 57 M78 66 L83 69 82 76"
-        : "M10 66 L18 61 16 54 23 49 M66 30 L75 36 73 42 83 48 M39 63 L50 67 61 62 M74 76 L81 68 88 71";
-      line(veins, king ? "#cb4418" : "#206b77", 4);
-      line(veins, king ? "#ffcf54" : "#76ffff", 1.7);
-      jewel(dying ? 55 : 57, dying ? 69 : 54, king ? "#ff8735" : "#52ffef");
-    } else if (kind === "mountain-goat") {
-      const curl = dying ? "M24 34 C28 9 57 16 53 34 Q51 47 41 41" : "M30 37 C34 10 62 16 58 37 Q56 49 46 43";
-      line(curl, "#925838", 8);
-      line(curl, gold, 5);
-      c.setLineDash([1.5, 4]);
-      line(curl, "#b4733c", 5);
-      c.setLineDash([]);
-    } else if (kind === "wolf") {
-      fill(dying ? "M43 49 L61 58 52 57 65 68 53 65 55 73 39 65Z" : "M38 34 L58 55 45 51 50 62 39 57 38 69 28 63Z", "#345890ac");
-      line(dying ? "M45 53 L54 59 M45 59 L51 64" : "M35 43 L45 53 M32 49 L39 58 M89 30 L91 42", frost, 3);
-    } else if (kind === "eagle") {
-      c.save();
-      if (dying) {
-        c.translate(-9, -10);
-      } else if (flying) {
-        c.translate(-20, 68);
-        c.rotate(-1.05);
-      }
-      for (let i = 0; i < 4; i++) {
-        c.translate(5, -3);
-        fill("M56 61 Q59 72 70 75 L65 69 71 70 Q61 65 56 61", "#f6a250");
-        line("M56 61 Q62 68 69 69", gold, 1.4);
-      }
-      c.restore();
-    } else {
-      const great = kind === "great-yeti";
-      c.save();
-      if (dying) c.translate(-4, great ? 20 : 17);
-      if (!great) c.translate(0, 6);
-      fill("M18 40 L30 54 29 48 40 56 49 47 48 54 61 41 54 59 49 57 40 66 31 57 27 60Z", great ? "#3d6db8" : "#60b2d6");
-      line("M26 50 L32 56 33 52 40 60 49 52 49 56 54 51", frost, 2);
-      if (great) jewel(40, 60, "#7df8ff");
-      c.restore();
-    }
-    // Retain the original inks, including small facial marks and the defeat crosses.
-    const result = c.getImageData(0, 0, w, h);
-    const src = original.data;
-    for (let i = 0; i < src.length; i += 4) {
-      if (src[i] + src[i + 1] + src[i + 2] < 200 || src[i + 3] < 245) {
-        result.data.set(src.subarray(i, i + 4), i);
-      }
-    }
-    c.putImageData(result, 0, 0);
   };
 }

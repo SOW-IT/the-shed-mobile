@@ -1,6 +1,6 @@
 ### Changed
 
-- Ivy climbs broken columns in The Ruins, and ice hangs from the ridges in The Mountains. The monsters in both areas have new markings, from the Bat's crescent to the Great Yeti's ice collar.
+- Follow traces of worn mosaic past ivy-covered columns in The Ruins, or cross wind-swept ice below the peaks in The Mountains. The Yeti and Golem King have new paintings, right down to the tufts of white fur and the cracks in the stone.
 
 ### Fixed
 

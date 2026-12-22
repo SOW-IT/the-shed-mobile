@@ -41,7 +41,7 @@ async function fieldHashes(page) {
     const plants = hasMeadow(map) ? plantsOn(art).filter((p, i) => bakedPlant(map, i) && !isBlocked(field.layout, p)) : [];
     if (plants.length && !grade) throw new Error("Missing meadow palette for " + map);
     const input = {
-      blocks: region === "ruins" || region === "mountains" ? field.layout.blocks : undefined,
+      relief: region === "ruins" || region === "mountains" ? { blocks: field.layout.blocks, edges: field.layout.edges } : undefined,
       signals: field.tracks?.flatMap((track) => [signalFoot(track, "start"), signalFoot(track, "end")]),
       rails: region === "metro" ? [
         ...field.tracks ?? [], ...field.sidings ?? [], ...field.engine?.lanes ?? [],
@@ -64,7 +64,7 @@ export const mountainAndRuinsPoses = [
     .flatMap((kind) => [kind, kind + "-dying"]),
   "bat-flying", "eagle-flying",
 ];
-const sprites = [...mountainAndRuinsPoses, ...snails, "tree-round", "tree-pine", "tree-autumn", "tree-palm", "tree-cactus", "portal"];
+const sprites = [...snails, "tree-round", "tree-pine", "tree-autumn", "tree-palm", "tree-cactus", "portal"];
 const skies = ["cloud", "near", "far"];
 const spans = [0, 1, 2, 3, 4];
 
@@ -75,7 +75,7 @@ export async function bakeHashes(page) {
   return {
     ...fields,
     recipe: digest(Buffer.concat(["plainsBake.mjs", "areaArt.mjs"].map((file) => readFileSync(new URL(file, import.meta.url))))),
-    sources: pngHashes(sprites, ""),
+    sources: pngHashes([...sprites, ...mountainAndRuinsPoses], ""),
     scenery: pngHashes(outputs, "lit/"),
   };
 }
@@ -84,7 +84,7 @@ export async function bake(page) {
   await page.evaluate(installAreaArt);
   mkdirSync(asset("lit"), { recursive: true });
   for (const name of sprites) {
-    save("lit/" + name + ".png", await page.evaluate(relight, { name, monster: mountainAndRuinsPoses.includes(name), src: url(name + ".png") }));
+    save("lit/" + name + ".png", await page.evaluate(relight, { name, src: url(name + ".png") }));
   }
   for (const name of skies) save("lit/" + name + ".png", await page.evaluate(weather, name));
   for (const count of spans) save("lit/fence-" + count + ".png", await page.evaluate(fence, count));
@@ -93,7 +93,7 @@ export async function bake(page) {
   writeFileSync(new URL("./plainsBake.json", import.meta.url), JSON.stringify(hashes, null, 2) + "\n");
 }
 
-async function paint({ blocks, signals, rails, floor, cave, levers, drains, map, region, grade, art, plants, base, light, portals, trees, snow, fire }) {
+async function paint({ relief, signals, rails, floor, cave, levers, drains, map, region, grade, art, plants, base, light, portals, trees, snow, fire }) {
   const image = async (src) => {
     const img = new Image();
     img.src = src;
@@ -299,7 +299,7 @@ async function paint({ blocks, signals, rails, floor, cave, levers, drains, map,
     for (const gate of portals) gleam(x(gate.x), y(gate.z), cave ? "#46eaff" : "#ffbf48", 2.1);
     c.restore();
   }
-  if (blocks) globalThis.paintLandmarks({ c, w, region, map, blocks, x, y, unit, deep });
+  if (relief) globalThis.paintLandmarks({ c, w, region, map, ...relief, x, y, unit, deep });
   for (const tree of trees) {
     const a = x(tree.x);
     const b = y(tree.z);
@@ -372,7 +372,7 @@ async function paint({ blocks, signals, rails, floor, cave, levers, drains, map,
     pool(x(gate.x), y(gate.z), unit, deep * 0.65, "#fffacff5");
   }
   if (fire) pool(x(fire.x), y(fire.z), unit * fire.reach, deep * fire.reach, "#ffad394d");
-  return canvas.toDataURL("image/jpeg", blocks ? 0.81 : 0.85);
+  return canvas.toDataURL("image/jpeg", relief ? 0.81 : 0.85);
 }
 
 // Sections overlap at the terminal post. A zero-span piece caps an isolated gate.
@@ -415,7 +415,7 @@ function fence(count) {
 }
 
 // Preserve each silhouette and its existing anchor. Light the same contours in every pose.
-function relight({ name, monster, src }) {
+function relight({ name, src }) {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onerror = reject;
@@ -426,11 +426,6 @@ function relight({ name, monster, src }) {
       const c = canvas.getContext("2d");
       c.drawImage(image, 0, 0);
       c.globalCompositeOperation = "source-atop";
-      if (monster) {
-        globalThis.paintMonster(c, name, w, h);
-        resolve(canvas.toDataURL());
-        return;
-      }
       const light = c.createLinearGradient(0, 0, w * 0.45, h);
       light.addColorStop(0, name.includes("-snail") ? "#ffed9312" : "#ffed9399");
       light.addColorStop(0.4, "#ffde730d");
