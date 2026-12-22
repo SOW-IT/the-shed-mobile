@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { installTrailArt, trailSites } from "./trailArt.mjs";
 import { installAreaArt } from "./areaArt.mjs";
+import { PNG } from "pngjs";
 import { runnerImport } from "vite";
 
 const root = new URL("../../", import.meta.url);
@@ -43,7 +44,7 @@ async function fieldHashes(page) {
     if (plants.length && !grade) throw new Error("Missing meadow palette for " + map);
     const fire = HEALING_SPOTS.find((spot) => spot.place === map);
     const input = {
-      trails: ["forest", "beach"].includes(region) ? trailSites(map, field, fire) : undefined,
+      trails: ["forest", "beach", "highlands", "outpost", "desert"].includes(region) ? trailSites(map, field, fire) : undefined,
       relief: region === "ruins" || region === "mountains" ? { blocks: field.layout.blocks, edges: field.layout.edges } : undefined,
       signals: field.tracks?.flatMap((track) => [signalFoot(track, "start"), signalFoot(track, "end")]),
       rails: region === "metro" ? [
@@ -68,12 +69,13 @@ export const mountainAndRuinsPoses = [
   "bat-flying", "eagle-flying",
 ];
 const sprites = [...snails, "tree-round", "tree-pine", "tree-autumn", "tree-palm", "tree-cactus", "portal"];
+const fallen = "stone-golem-dying";
 const skies = ["cloud", "near", "far"];
 const spans = [0, 1, 2, 3, 4];
 
 export async function bakeHashes(page) {
   const fields = await fieldHashes(page);
-  const outputs = [...sprites, ...skies, ...spans.map((count) => "fence-" + count)];
+  const outputs = [fallen, ...sprites, ...skies, ...spans.map((count) => "fence-" + count)];
   const pngHashes = (names, dir) => Object.fromEntries(names.map((name) => [name, digest(readFileSync(asset(dir + name + ".png")))]));
   return {
     ...fields,
@@ -83,10 +85,29 @@ export async function bakeHashes(page) {
   };
 }
 
+// Match the warm lit faces of the standing golem. Its shadows stay slate,
+// and the moss, stars, ink and antialiased edge keep their original colours.
+function warmStone() {
+  const image = PNG.sync.read(readFileSync(asset(fallen + ".png")));
+  const { data, width } = image;
+  const neighbours = [-4, 4, -4 * width, 4 * width];
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] !== 255 || neighbours.some((d) => !data[i + d + 3])) continue;
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    if (Math.max(r, g, b) - Math.min(r, g, b) > 42) continue;
+    const light = Math.max(0, Math.min(1, (g - 90) / 78));
+    data[i] = Math.min(255, Math.round(r + 9 * light));
+    data[i + 1] = Math.min(255, Math.round(g + 3 * light));
+    data[i + 2] = Math.max(0, Math.round(b - 5 * light));
+  }
+  writeFileSync(asset("lit/" + fallen + ".png"), PNG.sync.write(image, { deflateStrategy: 0 }));
+}
+
 export async function bake(page) {
   await page.evaluate(installAreaArt);
   await page.evaluate(installTrailArt);
   mkdirSync(asset("lit"), { recursive: true });
+  warmStone();
   for (const name of sprites) {
     save("lit/" + name + ".png", await page.evaluate(relight, { name, src: url(name + ".png") }));
   }

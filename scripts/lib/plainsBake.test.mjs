@@ -15,7 +15,7 @@ test("lit fields and scenery match the bake recipe, paintings and map data (refr
 test.each(mountainAndRuinsPoses)("%s keeps the original size and silhouette", (pose) => {
   const read = (folder) => PNG.sync.read(readFileSync(new URL("../../" + folder + pose + ".png", import.meta.url)));
   const before = read("docs/plains/art/");
-  const after = read("assets/images/plains/");
+  const after = read(pose === "stone-golem-dying" ? "assets/images/plains/lit/" : "assets/images/plains/");
   expect([after.width, after.height]).toEqual([before.width, before.height]);
   // The unpainted references retain every antialiased edge, including holes
   // between limbs. Keep the visible ink there as well as the alpha mask.
@@ -33,7 +33,10 @@ test.each(mountainAndRuinsPoses)("%s keeps the original size and silhouette", (p
   expect({ changedAlpha, changedEdges }).toEqual({ changedAlpha: 0, changedEdges: 0 });
 });
 
-test.each(["forest1", "forest2", "forest3", "beach1", "beach2"])("%s spreads ground details across clear, walkable sites", (map) => {
+test.each([
+  "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3",
+  "outpost", "desert1", "desert2", "desert3",
+])("%s spreads ground details across clear, walkable sites", (map) => {
   const field = PLAINS[map];
   const fire = HEALING_SPOTS.find((spot) => spot.place === map);
   const { sites, edges } = trailSites(map, field, fire);
@@ -52,4 +55,25 @@ test.each(["forest1", "forest2", "forest3", "beach1", "beach2"])("%s spreads gro
       }
     }
   }
+});
+
+test("the Stone Golem's sunlit stone stays warm when it falls", () => {
+  const warmth = (pose) => {
+    const { data } = PNG.sync.read(readFileSync(new URL("../../assets/images/plains/" + pose + ".png", import.meta.url)));
+    let count = 0;
+    let total = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      // Sample the pale stone, excluding saturated moss, runes and stars.
+      if (data[i + 3] === 255 && g > 164 && Math.max(r, g, b) - Math.min(r, g, b) < 45) {
+        count++;
+        total += r - b;
+      }
+    }
+    expect(count).toBeGreaterThan(5000);
+    return total / count;
+  };
+  const standing = warmth("stone-golem");
+  expect(standing).toBeGreaterThan(8);
+  expect(Math.abs(warmth("lit/stone-golem-dying") - standing)).toBeLessThan(3);
 });

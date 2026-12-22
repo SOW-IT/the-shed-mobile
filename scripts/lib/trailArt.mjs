@@ -16,6 +16,7 @@ export function trailSites(map, field, fire) {
       for (let trial = 0; trial < 12; trial++) {
         const x = minX + (i + 0.32 + 0.36 * rand()) * (maxX - minX) / cols;
         const z = minZ + (j + 0.29 + 0.42 * rand()) * (maxZ - minZ) / rows;
+        if (map === "outpost" && x < -1 && x > -7.4 && z > -6.6 && z < -2) continue;
         if (clear.some((p) => Math.hypot(p.x - x, p.z - z) < (p === fire ? 2.3 : 1.65))) continue;
         if (blocks.some((b) => b.shape === "box"
           ? x > b.minX - 1.25 && x < b.maxX + 1.25 && z > b.minZ - 1 && z < b.maxZ + 1
@@ -198,22 +199,188 @@ export function installTrailArt() {
         });
       }
     };
+    const heather = () => {
+      const bend = 0.15 + rand() * 0.48;
+      const width = 19 + rand() * 12;
+      for (let i = 0; i < width; i++) {
+        const a = i * 4 - width * 2;
+        const b = Math.sin(i * bend) * 12 + rand() * 16;
+        const high = 6 + rand() * 17;
+        oval(a + 5, b + 5, 14, 6, "#46535a50");
+        oval(a, b - high / 2, 4, high, "#557544", 0.35);
+        oval(a + 5, b - high, 5, 10, i % 3 ? "#885683" : "#78578b", 0.38);
+        oval(a + 5, b - high - 6, 4, 6, i % 2 ? "#e8a5ca" : "#e3badf", 0.28);
+      }
+    };
+    const turf = () => {
+      fill("#5c684657", "M-81 7 Q-49 -24 3 -9 T83 -13 Q62 14 12 10 T-81 7");
+      line("#f6e294c7", 6, "M-77 5 Q-42 -20 4 -9 T72 -9");
+      line("#44615873", 4, "M-40 23 Q-22 13 17 20 T64 12");
+      for (let j = 0; j < 6; j++) oval(-60 + rand() * 44, rand() * 16, 5, 12, "#7a904a", -0.4);
+    };
+    const terrace = (width, height) => {
+      c.fillStyle = wash(height, "#aebc71", "#657f56", "#466766");
+      c.fillRect(0, 0, width, height);
+      for (let j = 0; j < height + 45; j += 43 + rand() * 28) {
+        for (let a = -20; a < width + 48; a += 33 + rand() * 17) {
+          place(a, j + Math.sin(a / 85 + j / 71) * 21, 0, 0.9 + rand() * 0.48, 0.65 + rand() * 0.7, () => {
+            fill("#41495b", "M-26 0 L23 -7 28 22 5 34 -19 30Z");
+            fill(rand() > 0.5 ? "#717a80" : "#656b77", "M-21 2 L24 -4 14 21 -10 29 -23 22Z");
+            fill("#ada898", "M-21 3 L-4 0 -6 17 -17 22Z");
+            fill("#749048", "M-28 -14 L17 -19 34 3 5 1 -7 9 -27 7Z");
+            line("#c9cf75", 4, "M-21 4 L-6 5 8 -1 25 0");
+          });
+        }
+      }
+      // Standing stones belong on the stepped rock, never on the walkable turf.
+      for (let a = 46; a < width - 28; a += 125 + 120 * rand()) {
+        const bottom = Math.min(height - 12, height * (0.42 + rand() * 0.55));
+        place(a, bottom, rand() * 0.22 - 0.11, 1, Math.min(bottom / 122, 0.6 + rand() * 0.6), () => {
+          oval(9, 2, 42, 12, "#17284088");
+          fill("#40465a", "M-29 1 L-19 -98 1 -117 22 -108 27 -5 15 7Z");
+          fill("#8b9395", "M-28 -3 L-18 -98 3 -116 11 -78 -5 -59 8 -52 2 0Z");
+          fill("#e8d7a7", "M-25 -32 L-18 -98 1 -117 21 -106 -9 -97Z");
+          line("#545363", 3, "M-13 -94 L-4 -85 -8 -76 M-19 -25 L0 -38");
+          place(0, -4, 0, 0.72, 0.84, heather);
+        });
+      }
+    };
+    const dune = () => {
+      fill("#b4523891", "M-98 22 Q-45 -18 7 -14 Q66 -10 93 -31 Q71 -2 25 3 T-98 22");
+      line("#fff0b7ea", 8, "M-90 15 Q-41 -17 7 -14 T88 -30");
+      for (let i = 0; i < 4; i++) {
+        place(-21 + i * 7, 17 + 6 * i, -0.14, 1 - i * 0.15, 1, () => {
+          line("#a45a3d92", 4, "M-38 4 Q-13 -3 12 0 T60 -4");
+        });
+      }
+    };
+    const clay = () => {
+      pool(0, 0, 91, 58, "#a754399c");
+      c.rotate(rand() * 2.8);
+      const cracks = "M-68 -8 L-43 -4 -31 -23 -38 -39 M-31 -23 L-4 -16 4 0 -12 22 -40 17 -43 -4 M-12 22 L-4 39 M4 0 L35 -8 50 7 38 29 16 32 M35 -8 L42 -32 M50 7 L71 4";
+      c.translate(-2, -2);
+      line("#ffe3a48c", 3, cracks);
+      c.translate(2, 2);
+      line("#884535ae", 4, cracks);
+      if (rand() < 0.55) {
+        fill("#eac282", "M14 -44 H81 V34 L25 25 37 -9Z");
+        line("#fcdd91", 3, "M14 -44 L37 -9 25 25");
+      }
+    };
+    const rubble = () => {
+      const count = 3 + rand() * 2;
+      for (let i = 0; i < count; i++) {
+        place(i * 27 - 59, rand() * 14, rand() * 0.4 - 0.2, 1, 1, () => {
+          fill("#a85842ce", "M-14 8 L-14 -14 2 -20 14 -13 12 11Z");
+          fill("#ffe7aff0", "M-14 -5 L-12 -14 2 -20 11 -13 6 -7Z");
+          line("#b06138", 3, "M-8 -9 L-3 -15 1 -11");
+        });
+      }
+      fill("#ecc27ec9", "M-79 9 Q-42 -8 0 4 T80 -3 L61 17 -57 14Z");
+    };
+    const mesa = (width, height) => {
+      c.fillStyle = wash(height, "#fcce82", "#ca7046", "#95454a");
+      c.fillRect(0, 0, width, height);
+      for (let a = -13; a < width + 20; a += 36 + rand() * 24) {
+        place(a, height, 0, 1, height / 180, () => {
+          fill("#7d354085", "M-34 -180 L13 -180 32 -66 13 -52 34 0 -21 0 -11 -47 -22 -53Z");
+          fill("#ed995a", "M-37 -157 L-20 -175 3 -128 -14 -70 -32 -63Z");
+          fill("#b44f36", "M-27 -61 L-7 -59 1 -14 -29 -9Z");
+        });
+      }
+      for (let j = 0; j < height; j += 39) {
+        for (let a = (j % 2 ? -30 : 0); a < width; a += 58) {
+          place(a, j, 0, 1, 1, () => {
+            if (j > 0 && rand() < 0.5) return;
+            fill("#9445318c", "M-3 1 H58 L53 22 49 31 6 34Z");
+            fill("#d98b4c", "M1 0 H54 L52 17 45 25 2 29Z");
+            fill("#ffda89", "M0 0 H56 L40 7 12 5 2 21Z");
+          });
+        }
+      }
+    };
+    const planks = () => {
+      // Broken stretches of the old plank road, flush with the worn grass.
+      for (let i = -3; i <= 3; i++) {
+        const len = 24 + rand() * 19;
+        place(i * 15, rand() * 14 - 7, rand() * 0.11, 1, 1, () => {
+          c.fillStyle = i % 2 ? "#88634285" : "#9c684986";
+          c.fillRect(-6, -len, 13, len * 2);
+          c.fillStyle = "#ffe2a495";
+          c.fillRect(-6, -len, 3, len * 2);
+          oval(1, len - 5, 1.8, 2.5, "#684e44");
+          oval(1, -len + 6, 1.8, 2.5, "#684e44");
+        });
+      }
+    };
+    const straw = () => {
+      for (let i = 0; i < 19; i++) {
+        oval(rand() * 110 - 55, rand() * 38 - 19, 2.6, 8 + rand() * 7, i % 2 ? "#a8844e88" : "#ffedaae6", rand() * 3);
+      }
+    };
+    const tracks = () => {
+      for (const d of [-13, 13]) {
+        place(0, d, 0, 1, 1, () => {
+          line("#76503975", 8, "M-81 7 Q-32 -5 16 0 L71 2");
+          line("#ffdd9399", 3, "M-77 4 Q-32 -8 16 -3 L68 -1");
+        });
+      }
+    };
+    const camp = () => {
+      // Follow the existing supply road. Leave the keeper's doorway and fire clear.
+      for (const [a, b, angle] of [[-4.35, 2.9, -0.94], [-2.35, 1.06, -0.50], [0.2, -0.32, -0.45], [2.65, -1.77, -0.67], [4.6, -3.65, -0.94], [5.65, -5.68, -1.35], [5.9, -1.5, 0]]) {
+        place(x(a), y(b), angle, unit / 60, deep / 60, tracks);
+      }
+      for (const [a, b, angle] of [[-3.4, 1.95, -0.8], [0, -0.3, -0.46], [4.5, -3.65, -0.98], [5.5, -1.4, 0]]) {
+        place(x(a), y(b), angle, unit / 60, deep / 60, planks);
+      }
+      // Stacked barrels under the eave of the existing shelter.
+      place(x(-5.46), y(-3.91), 0, unit / 60, deep / 60, () => {
+        fill("#725444", "M-47 -30 H38 V23 H-47Z");
+        for (let i = -43; i < 35; i += 17) {
+          oval(i + 7, 9, 8, 12, "#b47c4e");
+          oval(i + 7, 0, 8, 5, "#fdd49a");
+          line("#614c42", 2, "M" + i + " 9 h14");
+        }
+        fill("#865c49", "M-55 -6 L-41 -21 41 -22 47 -6Z");
+        line("#d09967", 3, "M-51 -9 H43 M-48 -15 H39");
+      });
+    };
     c.save();
     if (region === "beach") tide();
-    const motifs = region === "forest" ? [bark, roots, fern, fungus, roots] : [drift, shells, shells];
+    const motifs = {
+      forest: [bark, roots, fern, fungus, roots],
+      beach: [drift, shells, shells],
+      highlands: [heather, turf, turf, heather, turf],
+      desert: [dune, clay, dune, rubble, clay],
+      outpost: [straw, turf, straw],
+    }[region];
+    // Break the alignment between the terraces or dunes and the rows of clearings.
+    const order = sites.map((_, i) => motifs[i % motifs.length]);
+    if (region === "desert" || region === "highlands") {
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+    }
     for (const [i, site] of sites.entries()) {
       const scale = unit * site.size / 60;
       place(x(site.x), y(site.z), site.angle, scale, deep * site.size / 60, () => {
         c.globalAlpha = 0.76 + rand() * 0.14;
+        if (region === "desert") {
+          c.globalAlpha = 0.96;
+          c.scale(0.8 + 0.4 * rand(), 0.8 + 0.6 * rand());
+        }
         if (region === "forest") {
           pool(0, 4, 83, 43, "#123c3b6b");
           for (let j = 0; j < 9; j++) {
             oval(rand() * 120 - 60, rand() * 50 - 25, 4, 9, j % 2 ? "#b7c153a3" : "#d290428f", rand() * 3);
           }
         }
-        motifs[i % motifs.length]();
+        order[i]();
       });
     }
+    if (region === "outpost") camp();
     for (const block of blocks) {
       const round = block.shape === "oval";
       const a = x(round ? block.x - block.rx : block.minX);
@@ -227,7 +394,20 @@ export function installTrailArt() {
       else c.rect(0, 0, width, height);
       c.clip();
       if (region === "forest") forestWall(width, height, round);
-      else reef(width, height);
+      else if (region === "beach") reef(width, height);
+      else if (region === "highlands") terrace(width, height);
+      else if (!round) mesa(width, height);
+      else {
+        // A shallow turquoise shelf and glints within the original oasis.
+        c.fillStyle = wash(height, "#3a7779", "#4eaba8", "#88cabe");
+        c.fillRect(0, 0, width, height);
+        for (let i = 0; i < 24; i++) oval(rand() * width, rand() * height, rand() * 28 + 4, 2, "#fffcc990");
+        c.lineWidth = 16;
+        c.strokeStyle = "#c89257";
+        c.beginPath();
+        c.ellipse(width / 2, height / 2, width / 2, height / 2, 0, 0, 2 * Math.PI);
+        c.stroke();
+      }
       c.restore();
     }
     c.restore();
