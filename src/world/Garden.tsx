@@ -41,7 +41,7 @@ import type { Keeper } from "./shopTabs";
 import { SignpostMark } from "./plains/SignpostMark";
 import { arcadeSpotAt, faceArcade } from "./arcadeSpots";
 import { FOCUS } from "./groundFrame";
-import { PaintedGround } from "./PaintedGround";
+import { PaintedGround, preloadFloors } from "./PaintedGround";
 import { makeCamera } from "./camera";
 import { Builder, itemAt, type Prim, type Prop } from "./gardenScene";
 import { farm as farmPalette, garden, hud, places, plains as plainsColours } from "./palette";
@@ -376,6 +376,7 @@ export const Garden = ({
     if (!size || size.width !== width || size.height !== height) setSize({ width, height });
   };
   const cam = useMemo(() => size && makeCamera(size.width, size.height, FOCUS), [size]);
+  useEffect(() => preloadFloors(place), [place]);
   const plots = farm?.plots ?? FREE_PLOTS;
   const coop = yard?.coop === true;
   const barn = yard?.barn === true;
@@ -1375,7 +1376,7 @@ export const Garden = ({
         testID="world-stage"
       >
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        <PaintedGround key={place} place={place} cam={cam} />
+        <PaintedGround place={place} cam={cam} />
         <Layer prims={scene.ground} />
         {place === "garden" && cam && <PondLight cam={cam} clock={swayClock} />}
         <Layer prims={scene.backdrop} />

@@ -3,13 +3,10 @@ import jpeg from "jpeg-js";
 import { runnerImport } from "vite";
 
 const load = async (path) => (await runnerImport(fileURLToPath(new URL("../../" + path, import.meta.url)), { configFile: false, logLevel: "silent" })).module;
-const { groundCamera } = await load("src/world/groundFrame.ts");
-const { garden, places } = await load("src/world/palette.ts");
+const { groundCamera, EXTRA_ROWS, EDGE_FADE, paintingHeight } = await load("src/world/groundFrame.ts");
+const { garden, places, floorColours } = await load("src/world/palette.ts");
 const { PLACE_OBSTACLES } = await load("shared/world.ts");
-export const floors = {
-  garden: garden.lawn, backyard: places.backyard.grass, beach: places.beach.sand, campfire: places.campfire.grass,
-  cafe: places.cafe.floor, chapel: places.chapel.floor, library: places.library.floor, home: places.home.floor,
-};
+export const floors = floorColours;
 export const painting = (name) => new URL("../../assets/images/world/" + name + ".jpg", import.meta.url);
 
 const clamp = (v) => Math.min(1, Math.max(0, v));
@@ -40,10 +37,10 @@ function boards(name, x, z, tint) {
 
 const colours = new Map();
 export function paint(name) {
-  const { width, height } = groundCamera;
+  const { width } = groundCamera;
+  const height = paintingHeight;
   const data = Buffer.alloc(width * height * 4);
   const base = rgb(floors[name]);
-  const sky = rgb(name === "garden" ? garden.sky : places[name].sky);
   const lamps = PLACE_OBSTACLES[name].filter(({ id }) => id.startsWith("lamp") || id === "table" || id === "arcade" || id === "fire");
   const colour = [...base];
   function tint(light, hex, alpha = 0) {
@@ -52,9 +49,9 @@ export function paint(name) {
     for (let k = 0; k < 3; k++) colour[k] += light + (target ? (target[k] - colour[k]) * alpha : 0);
   }
   for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
-    const { x, z } = groundCamera.ground(i + 0.5, j + 0.5);
-    // Feather the perimeter into the same sky the stage draws beyond the painting.
-    const edge = clamp(Math.min(i, j, width - 1 - i, height - 1 - j) / 126);
+    const { x, z } = groundCamera.ground(i + 0.5, j + 0.5 - EXTRA_ROWS);
+    // Feather the perimeter into the solid floor beneath the painting.
+    const edge = clamp(Math.min(i, j, width - 1 - i, height - 1 - j) / EDGE_FADE);
     const fade = edge * edge * (3 - 2 * edge);
     for (let k = 0; k < 3; k++) colour[k] = base[k];
     const sun = pool((x - 2) / 10, (z - 2) / 16);
@@ -72,6 +69,13 @@ export function paint(name) {
       const seed = hash(Math.floor(a), Math.floor(b));
       if (seed < 0.14 && Math.abs(Math.abs(fract(a) - 0.5) - 0.32 * (1 - fract(b))) < 0.085 && fract(b) < 0.76) tint(seed < 0.09 ? -21 : 27);
     } else boards(name, x, z, tint);
+    // Two overlapping slopes behind the arch and pines, in the distance.
+    if ((name === "garden" || name === "campfire") && z < -12) {
+      const far = name === "garden" ? garden.farHill : places.campfire.pine;
+      const near = name === "garden" ? garden.nearHill : places.campfire.pineLight;
+      tint(0, far, clamp((-z - 18 - 0.025 * (x + 16) ** 2) / 1.5));
+      tint(0, near, clamp((-z - 14 - 0.022 * (x - 17) ** 2) / 1.5));
+    }
     for (const lamp of lamps) {
       const dx = x - lamp.x, dz = z - lamp.z;
       if (lamp.id === "fire") {
@@ -83,8 +87,8 @@ export function paint(name) {
       } else if (name === "library") tint(0, "#ffd577", 0.78 * pool(dx / 2.6, dz / 2.4));
     }
     const offset = (j * width + i) * 4;
-    for (let k = 0; k < 3; k++) data[offset + k] = Math.round(255 * clamp((sky[k] + fade * (colour[k] - sky[k])) / 255));
+    for (let k = 0; k < 3; k++) data[offset + k] = Math.round(255 * clamp((base[k] + fade * (colour[k] - base[k])) / 255));
     data[offset + 3] = 255;
   }
-  return jpeg.encode({ width, height, data }, 88).data;
+  return jpeg.encode({ width, height, data }, 84).data;
 }
