@@ -2,7 +2,7 @@ import { makeCamera, type Camera } from "./camera";
 
 /** All stages look along the same ray. Only the focal length and screen centre change. */
 export const FOCUS = { x: 0, z: -2.6 };
-export const groundCamera = makeCamera(1800, 720, FOCUS);
+export const groundCamera = makeCamera(1944, 720, FOCUS);
 // Extra rows above and below the reference camera cover tall phones without
 // changing the lens. Beyond the feathered margin the solid floor continues.
 export const EXTRA_ROWS = 180;

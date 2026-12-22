@@ -1316,8 +1316,8 @@ export const ultimates = {
   veilEdge: "rgba(150, 110, 210, 0.7)",
 } as const;
 
-/** Also the colour at the edge of each baked floor. */
-export const floorColours = {
+/** Pigments before the floor lighting pass. */
+export const floorBases = {
   garden: garden.lawn,
   backyard: places.backyard.grass,
   beach: places.beach.sand,
@@ -1327,3 +1327,15 @@ export const floorColours = {
   library: places.library.floor,
   home: places.home.floor,
 };
+
+// Midtones sampled across the stage, before the bright pools and dark edges.
+export const floorColours = {
+  garden: "#74AD86",
+  backyard: "#8EB27F",
+  beach: "#C9BFA0",
+  campfire: "#3B5851",
+  cafe: "#B2987D",
+  chapel: "#AE9B7D",
+  library: "#796559",
+  home: "#A58465",
+} satisfies Record<keyof typeof floorBases, string>;

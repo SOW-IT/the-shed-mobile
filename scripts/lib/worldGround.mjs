@@ -4,7 +4,7 @@ import { runnerImport } from "vite";
 
 const load = async (path) => (await runnerImport(fileURLToPath(new URL("../../" + path, import.meta.url)), { configFile: false, logLevel: "silent" })).module;
 const { groundCamera, EXTRA_ROWS, EDGE_FADE, paintingHeight } = await load("src/world/groundFrame.ts");
-const { garden, places, floorColours } = await load("src/world/palette.ts");
+const { garden, places, floorColours, floorBases } = await load("src/world/palette.ts");
 const { PLACE_OBSTACLES } = await load("shared/world.ts");
 export const floors = floorColours;
 export const painting = (name) => new URL("../../assets/images/world/" + name + ".jpg", import.meta.url);
@@ -40,7 +40,8 @@ export function paint(name) {
   const { width } = groundCamera;
   const height = paintingHeight;
   const data = Buffer.alloc(width * height * 4);
-  const base = rgb(floors[name]);
+  const base = rgb(floorBases[name]);
+  const edgeColour = rgb(floors[name]);
   const lamps = PLACE_OBSTACLES[name].filter(({ id }) => id.startsWith("lamp") || id === "table" || id === "arcade" || id === "fire");
   const colour = [...base];
   function tint(light, hex, alpha = 0) {
@@ -76,6 +77,20 @@ export function paint(name) {
       tint(0, far, clamp((-z - 18 - 0.025 * (x + 16) ** 2) / 1.5));
       tint(0, near, clamp((-z - 14 - 0.022 * (x - 17) ** 2) / 1.5));
     }
+    if (name === "campfire" && j < 310) {
+      // A cool horizon behind the pines. Each patch of sky has at most
+      // one star, offset from its neighbours by two independent hashes.
+      const ridge = 261 + 18 * Math.sin(i / 98) + 6 * Math.sin(i / 41);
+      if (j < ridge) {
+        tint(0, places.campfire.sky, 1);
+        tint(0, "#887DAA", 0.56 * clamp((j - 95) / 190) ** 2);
+        const col = Math.floor(i / 46), row = Math.floor(j / 36);
+        const dx = i % 46 - 5 - hash(col, row + 15) * 36;
+        const dy = j % 36 - 5 - hash(col, row + 72) * 26;
+        const strength = hash(col, row + 31);
+        tint(0, "#FFF6D6", strength * (pool(dx / 2, dy / 2) + 0.14 * pool(dx / 5, dy / 5)));
+      }
+    }
     for (const lamp of lamps) {
       const dx = x - lamp.x, dz = z - lamp.z;
       if (lamp.id === "fire") {
@@ -87,8 +102,8 @@ export function paint(name) {
       } else if (name === "library") tint(0, "#ffd577", 0.78 * pool(dx / 2.6, dz / 2.4));
     }
     const offset = (j * width + i) * 4;
-    for (let k = 0; k < 3; k++) data[offset + k] = Math.round(255 * clamp((base[k] + fade * (colour[k] - base[k])) / 255));
+    for (let k = 0; k < 3; k++) data[offset + k] = Math.round(255 * clamp((edgeColour[k] + fade * (colour[k] - edgeColour[k])) / 255));
     data[offset + 3] = 255;
   }
-  return jpeg.encode({ width, height, data }, 84).data;
+  return jpeg.encode({ width, height, data }, 78).data;
 }
