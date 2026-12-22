@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { plains as colours } from "../palette";
 import { ZONE_FADE_MS } from "./fieldEffects";
-import { GroundRing, Streak } from "./fxParts";
+import { EDGE_ONLY, GroundRing, Streak } from "./fxParts";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 
 type Spot = { x: number; z: number };
@@ -445,7 +445,7 @@ export const SanctuaryAim = ({ cam, at, radius, now }: { cam: PlainsCamera; at: 
 const styles = StyleSheet.create({
   bubble: { position: "absolute", borderWidth: 2, borderColor: colours.shieldEdge, backgroundColor: colours.shieldGlow },
   shieldAura: { position: "absolute", backgroundColor: colours.shieldGlow, opacity: 0.55 },
-  shieldInner: { position: "absolute", borderWidth: 1, borderColor: colours.burstCore, opacity: 0.45 },
+  shieldInner: { ...EDGE_ONLY, position: "absolute", borderWidth: 1, borderColor: colours.burstCore, opacity: 0.45 },
   shine: { position: "absolute", backgroundColor: colours.shieldShine, transform: [{ rotate: "24deg" }] },
   shieldGleam: { position: "absolute", backgroundColor: colours.burstCore, opacity: 0.75 },
   shieldMote: { position: "absolute", backgroundColor: colours.burstCore },

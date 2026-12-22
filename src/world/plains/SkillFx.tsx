@@ -6,6 +6,7 @@ import { plains as colours } from "../palette";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import { blinkOf, trailMoveMs, wakeOf } from "./trailWake";
 import type { TrailSkill } from "./usePlainsRoom";
+import { EDGE_ONLY } from "./fxParts";
 
 const TRAIL_COLOURS: Record<TrailSkill, { glow: string; core: string }> = {
   dash: { glow: colours.dash, core: colours.dashCore },
@@ -228,12 +229,12 @@ export const CooldownPie = ({ size, share, colour = colours.cooldown }: { size: 
 
 const styles = StyleSheet.create({
   ghost: { position: "absolute" },
-  blinkRing: { position: "absolute" },
+  blinkRing: { ...EDGE_ONLY, position: "absolute" },
   dust: { position: "absolute", backgroundColor: colours.dust },
-  portalGround: { position: "absolute", backgroundColor: colours.portalGlow, borderWidth: 2, borderColor: colours.portal },
+  portalGround: { ...EDGE_ONLY, position: "absolute", backgroundColor: colours.portalGlow, borderWidth: 2, borderColor: colours.portal },
   portalColumn: { position: "absolute", backgroundColor: colours.portalGlow },
-  portalRing: { position: "absolute", borderWidth: 2.5, borderColor: colours.portalCore },
+  portalRing: { ...EDGE_ONLY, position: "absolute", borderWidth: 2.5, borderColor: colours.portalCore },
   spark: { position: "absolute", backgroundColor: colours.portalCore },
-  charge: { position: "absolute", borderColor: colours.charge, backgroundColor: colours.burstGlow },
+  charge: { ...EDGE_ONLY, position: "absolute", borderColor: colours.charge, backgroundColor: colours.burstGlow },
   pie: { overflow: "hidden", alignItems: "center", justifyContent: "center" },
 });

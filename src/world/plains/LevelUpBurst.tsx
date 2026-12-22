@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import { plains as colours } from "../palette";
 import type { PlainsCamera } from "./plainsCamera";
+import { EDGE_ONLY } from "./fxParts";
 
 export const LEVEL_UP_MS = 1500;
 const RAYS = 10;
@@ -63,7 +64,7 @@ const styles = StyleSheet.create({
   beam: { position: "absolute", backgroundColor: colours.burstGlow },
   glow: { position: "absolute", backgroundColor: colours.burstGlow },
   core: { position: "absolute", backgroundColor: colours.burstCore },
-  ring: { position: "absolute", borderWidth: 3, borderColor: colours.burst },
+  ring: { ...EDGE_ONLY, position: "absolute", borderWidth: 3, borderColor: colours.burst },
   ray: { position: "absolute", backgroundColor: colours.burst },
   label: { position: "absolute", width: 200, alignItems: "center" },
   pill: { alignItems: "center", paddingHorizontal: 14, paddingVertical: 4, borderRadius: 14, backgroundColor: colours.textShadow },
