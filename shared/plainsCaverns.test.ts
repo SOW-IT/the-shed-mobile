@@ -103,7 +103,7 @@ describe("The Caverns 1 (docs/plains/plans/caverns.md, build plan, 2)", () => {
     expect(PLAINS.caverns1.monsters).toEqual(["glow-worm"]);
     const worm = MONSTERS["glow-worm"];
     expect(worm).toMatchObject({ level: 49, gait: "inch", glows: true, spoil: { id: "glow-sac", chance: 0.025 } });
-    expect(worm.move).toMatchObject({ kind: "throw", minRange: 1.5, triggerRange: 5 });
+    expect(worm.move).toMatchObject({ kind: "throw", minRange: 2.5, triggerRange: 5 });
     expect(worm.moves).toBeUndefined();
     // An inch: it moves while it stretches and stops while it pulls its tail up, at its own pace on average.
     const paces = Array.from({ length: 1100 }, (_, ms) => gaitPace("glow-worm", 3, ms));

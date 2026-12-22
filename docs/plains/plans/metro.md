@@ -128,7 +128,7 @@ of the middle, one of the hardest). None moves like a monster already in the gam
 
 | Monster | Lv. | Maps | How it moves | How it fights | Spoil |
 | --- | --- | --- | --- | --- | --- |
-| Tunnel rat | 66 | 1, 2 | Scurries along walls and platform edges in short dashes, stops to sniff. | Bites (touch), and lunges from 2.6 units off (since `feat/more-boss-moves`). Runs from a train's lane late, so it is often caught (as built in PR 2 it doesn't run at all: it is caught when it wanders into the lane). | Chewed ticket |
+| Tunnel rat | 66 | 1, 2 | Scurries along walls and platform edges in short dashes, stops to sniff. | Bites (touch), and lunges from 2.4 units off (since `feat/more-boss-moves`). Runs from a train's lane late, so it is often caught (as built in PR 2 it doesn't run at all: it is caught when it wanders into the lane). | Chewed ticket |
 | Lamp moth | 68 | 2 | Flutters in loops round the platform lamps. | Shakes dust over you (a ring, 0.8 s): you walk slowly for 3 s (the Great Yeti's chill). | Moth dust |
 | Drain eel | 69 | 2, 3 | Lives in a drain grate, one to a grate; only its eyes show. | Lunges out at anyone within 3 units (a lane, 0.8 s), then flops on the floor for 2 s, which is when you hit it, and slides back. | Eel fin |
 | Track cricket | 71 | 3 | Leaps 4 to 5 units in an arc, chirps between leaps. | Lands on you (a ring where it will land, 0.9 s). Can't leap over a carriage. | Cricket wing |

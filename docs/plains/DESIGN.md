@@ -1867,15 +1867,15 @@ Built after Warrior upgrades (#867) merged. One round, asked 9 Dec 2026. Daniel 
 | Boss | HP (round's offer → built) | EXP | Touch | Big move damage |
 | --- | --- | --- | --- | --- |
 | Giant Snail (Lv. 10) | 840 → **1,050** | 150 → **190** | 22-27 → **27-32** | stomp 34-42 → **40-48** |
-| Giant Monkey (Lv. 19) | 3,600 → **4,500** | 460 → **580** | 46-53 | coconuts 32-38 each, charge 70-80 |
+| Giant Monkey (Lv. 19) | 3,600 → **4,500** | 460 → **580** | 46-53 | coconuts 32-38 each (28-33 since `feat/more-boss-moves`), charge 70-80 |
 | Giant Bull (Lv. 28) | 6,500 → **8,100** | 770 → **960** | 64-72 | two stomps 95-110 each, charges 85-98 each |
 
 - **Q4, EXP**: ✅ each boss pays the same EXP per HP as its map's harder monster (the snake's rate for the Giant Monkey, the bull's for the Giant Bull), split by damage dealt as for the Giant Snail. The numbers grow with Q3's HP, as the table shows. The Giant Snail keeps its EXP per HP (150 / 840) at its new HP.
 - **Q5, touch**: ✅ the Giant Monkey's is 46-53 and the Giant Bull's 64-72.
 - **Q6, hit stun**: ✅ "go with rec". No hit stuns or pushes the Giant Monkey or the Giant Bull, so they keep coming. The Giant Snail stays as it is: hits stun and push it except while it stomps.
 - **Q7, the Giant Monkey's coconuts**: ✅ "throw coconuts one after another to where the player is as one move, another move is to throw coconuts all around in a star". These are two moves, each with its own red rings. **Picked**:
-  - **Barrage**: a 0.6 s wind-up, then **5 coconuts 0.35 s apart**. Each is aimed at where whoever it chases stands at that throw and lands 0.55 s later in a ring 0.85 wide, so each ring shows for 0.55 s before it lands. Each coconut does 32-38 with a small knockback (0.6). Keep moving to dodge it.
-  - **Star**: a 0.9 s wind-up showing every ring at once, then **16 coconuts**: 8 rays every 45 degrees, the first toward whoever it chases, a coconut at 2 and at 4 units along each. Each lands in a ring 0.85 wide for 32-38, and you're hit once however many rings you stand in. Rings off the map are left out (`starMarks`). Built: at 2 units the rings of neighbouring rays touch, so the gaps are right beside it (within 1.15 units), between two rays out at 4 units, and past 4.85 units.
+  - **Barrage**: a 0.6 s wind-up, then **5 coconuts 0.35 s apart**. Each is aimed at where whoever it chases stands at that throw and lands 0.55 s later in a ring 0.85 wide, so each ring shows for 0.55 s before it lands. Each coconut does 32-38 (28-33 since `feat/more-boss-moves`) with a small knockback (0.6). Keep moving to dodge it.
+  - **Star**: a 0.9 s wind-up showing every ring at once, then **16 coconuts**: 8 rays every 45 degrees, the first toward whoever it chases, a coconut at 2 and at 4 units along each. Each lands in a ring 0.85 wide for 32-38 (28-33 since `feat/more-boss-moves`), and you're hit once however many rings you stand in. Rings off the map are left out (`starMarks`). Built: at 2 units the rings of neighbouring rays touch, so the gaps are right beside it (within 1.15 units), between two rays out at 4 units, and past 4.85 units.
 - **Q8, the Giant Monkey's charge**: ✅ 0.8 s pawing with a lane mark 6 units long and 1.6 wide, then a rush along it in 0.5 s. It hits whoever it runs over for 70-80, with knockback 1.8, then stands winded for 0.8 s.
 - **Q9, how often**: ✅ one move every 3 to 6 s while it chases (`gapAfter`), picked at random from the moves it can make from where it stands. The charge needs whoever it chases 2.5 to 6 units away. The barrage and the star work at any range up to 6. (Since `feat/more-boss-moves` it stomps up close too, by turns with these.)
 - **Q10, the Giant Bull's moves**: ✅ the **stomp** is **two stomps back to back** (Daniel, 8:52am: "giant bull should stomp 2 in a row"), each with its own wind-up ring 3.0 wide for 95-110, used when the player is close. **Picked**: the first winds up for 1.2 s; the second starts its wind-up as soon as the first lands, where the bull still stands, so a player still in the ring after the first is hit by the second unless they move out. Built with a **1.0 s** second wind-up, not the 0.9 s first written here: a hit gives 1 s of bump guard (`BUMP_GUARD_MS`), so at 0.9 s the second stomp could never hurt anyone the first had hit. The **triple charge** is three 5-unit charges, re-aimed before each with a 0.4 s paw between them, at 85-98 each, then 1 s winded, used from 3 to 6 units. It makes one move every 3 to 6 s. (Since `feat/more-boss-moves` it also kicks three rocks, at any range up to 8.)
@@ -2576,7 +2576,7 @@ Daniel, 13 Dec 11:23am, to "should the level cap go up from 50 to 65?": "level c
 
 The second groundwork PR of `docs/plains/plans/map-layouts.md`. No map uses any of it yet, so nothing you can see changes; the area PRs turn each map's drawing into its `layout`.
 
-**How to give a map a shape.** `drawnLayout({ round, w, d, boxes, ovals })` in `shared/plainsLayout.ts` takes the numbers as `map-layouts/layouts.mjs` draws them (from the top left corner) and hands back the `layout` and `at(x, z)`, which turns any other spot on the drawing (a gate, the signpost, trees, the boss) into the game's units. Raise `round` whenever the shape or a gate changes.
+**How to give a map a shape.** `drawnLayout({ round, w, d, boxes, ovals })` in `shared/plainsLayout.ts` takes the numbers as `map-layouts/layouts.mjs` draws them (from the top left corner) and hands back the `layout` and `at(x, z)`, which turns any other spot on the drawing (a gate, the signpost, trees, the boss) into the game's units. Raise `round` whenever the shape or a gate changes, or a monster on the map gets a move older apps can't draw.
 
 **As built.**
 
@@ -3233,8 +3233,8 @@ sends has changed shape. Damage is as rolled, before `MONSTER_STRENGTH` (1.15 ab
 
 | Boss | New move | Range | Warning | Damage | The way out |
 | --- | --- | --- | --- | --- | --- |
-| Giant Snail | Slime glob: a ring of 1 where you stand, and you walk slowly for 2 s | up to 6 | 0.9 + 0.6 s | 30-36 | step out of the ring |
-| Giant Monkey | Stomp: a ring of 2.4 round itself | 2.4 | 1.2 s | 62-72 | back off |
+| Giant Snail | Slime glob: a ring of 1 where you stand, knocked back 1.8, and you walk slowly for 2 s | up to 6 | 0.9 + 0.6 s | 20-24 | step out of the ring |
+| Giant Monkey | Stomp: a ring of 2.4 round itself, knocked back 2.4 | 2.4 | 1.2 s | 24-30 | back off |
 | Giant Bull | Three rocks, 0.5 s apart, each a ring of 0.95 where you stand | up to 8 | 0.8 + 0.6 s | 64-74 each | keep walking |
 | Great Yeti | Leap onto you, a ring of 1.9, then winded for 0.8 s | up to 7 | 0.9 + 0.6 s | 135-154 | step out, then close in |
 | Sand Wyrm | Sand blast: a cone 7 long, and you walk slowly for 2.5 s | up to 7 | 1.0 + 0.3 s | 165-185 | step round to its side |
@@ -3242,20 +3242,28 @@ sends has changed shape. Damage is as rolled, before `MONSTER_STRENGTH` (1.15 ab
 
 | Monster | New move | Range | Warning | Damage | Gap |
 | --- | --- | --- | --- | --- | --- |
-| Lobster | Pincer lunge, then still for 0.9 s | 2.2 | 0.7 + 0.22 s | 48-55 | 2.5 to 4.5 s |
-| Boar | Charge, then winded for 0.6 s | 4 | 0.6 + 0.38 s | 60-68 | 2.8 to 5 s |
-| Skeleton | Throws a bone | 1.5 to 5 | 0.7 + 0.55 s | 50-57 | 2.6 to 4.6 s |
-| Mummy | Grave dust, a cone 3 long; you walk slowly for 2.5 s | 2.8 | 0.9 + 0.25 s | 66-75 | 3.5 to 5.5 s |
-| Wolf | Lunge | 3 | 0.6 + 0.26 s | 95-107 | 3.5 to 5.5 s |
-| Glow-worm | Spits glow | 1.5 to 5 | 0.9 + 0.55 s | 92-104 | 3.5 to 5.5 s |
-| Tunnel rat | Lunge | 2.6 | 0.6 + 0.23 s | 148-165 | 3.5 to 5.5 s |
-| Fuse sprite | Five sparks round it at 1.7, clear between them and right beside it | 2.6 | 1 + 0.35 s | 165-182 | 4 to 6.5 s |
+| Lobster | Pincer lunge, then still for 0.6 s | 2.2 | 0.7 + 0.22 s | 46-53 | 5.5 to 8 s |
+| Boar | Charge, 0.8 past you, then winded for 0.5 s | 4 | 0.6 + 0.38 s | 60-68 | 5 to 7.5 s |
+| Skeleton | Throws a bone | 1.5 to 5 | 0.7 + 0.55 s | 50-57 | 4.5 to 7 s |
+| Mummy | Grave dust, a cone 3 long; you walk slowly for 2.5 s | 2.8 | 0.9 + 0.25 s | 66-75 | 5 to 7.5 s |
+| Wolf | Lunge | 3 | 0.6 + 0.26 s | 95-107 | 5 to 7.5 s |
+| Glow-worm | Spits glow | 2.5 to 5 | 0.9 + 0.55 s | 88-100 | 6 to 9 s |
+| Tunnel rat | Lunge | 2.4 | 0.8 + 0.23 s | 142-158 | 5.5 to 8 s |
+| Fuse sprite | Five sparks round it at 1.7, clear between them and right beside it | 2.6 | 1 + 0.35 s | 165-182 | 6.5 to 9 s |
 
 - **By turns with the stomp.** A boss's new move can be made up close, so it takes turns with its stomp there
   (`slammedLast`, as the Golem King's star does). It comes in place of every other stomp, not on top: the gap is still
-  3 to 6 s (the Giant Snail's 2 to 5).
-- **The Giant Monkey's stomp** has `STOMP_WINDUP_MS` and `STOMP_RADIUS`, what a phone draws for a boss it knows no stomp
-  for, so phones on an older bundle show the right ring for it.
+  3 to 6 s (the Giant Snail's 2 to 5; after the Giant Monkey's stomp 0.9 to 1.8).
+- **No deadlier than before.** Tuned against a seeded fight before and after: someone who stands still and dodges nothing
+  takes about what they did from every monster, alone or in the numbers that chase one person, and someone who keeps
+  walking takes the same or less. So the ordinary monsters' gaps are long (each lunge replaces a touch, not adds to it), the
+  Giant Monkey's stomp is light and mostly pushes you off it, and its coconuts went from 32-38 to 28-33. A held attack
+  can't put off a move, so a monster that never got to touch a fighter with a quick weapon now does land some.
+- **Slowed, then hit.** A slow is never longer than the shortest gap after the move that gave it (2 s, 2.5 s and 2.5 s
+  against 2, 3 and 5), so it is over by the time that monster's next warning shows; and all three walk slower than
+  someone slowed.
+- **A pack in turns.** Wolves called to the chase (`rallyPack`) each wait up to a lunge's longest gap before their first,
+  so they don't all lunge in the same half second.
 - **On its ground.** The Great Yeti's leap comes down inside its shelf (`standingGroundOf`) and starts only at someone on
   it (`startsOnItsGround`), so nobody in the pass is leapt at. The Crystal Spider's charge stops at its hollow's edge, as
   every charge of a boss with a keep does.
@@ -3263,10 +3271,13 @@ sends has changed shape. Damage is as rolled, before `MONSTER_STRENGTH` (1.15 ab
   twice as often as its charge (`weight: 2`).
 - **Pictures.** What is thrown is drawn with art already there (`SHOT_ART`): slime gel, the boulder, an old bone, a glow
   sac, a wisp's ember.
-- **Phones on an older bundle** get the move but know no spec for it: they show no ring and no wind-up pose, only the
-  landing's wave and the hit. Movers slide across. It lasts until they update, as with the Great Yeti's first moves.
+- **Phones on an older bundle** would get the move but no warning: no ring and no wind-up pose, only the landing and the
+  hit. So the 19 maps with a changed monster or boss have a higher `round`, and a phone with the old one is told "This
+  map has changed. Update to play it." there, as when a map is redrawn. They are The Plains 3, The Forest 3, The Beach 2,
+  The Highlands 1 to 3, The Ruins 1 to 3, The Mountains 1 to 3, The Desert 3, The Caverns 1, 2 and 4, and The Metro 1, 2
+  and 4. Every other map plays on as it did.
 - **Left as they were.** The Runaway Engine: a move's marks stay where it began, and it never stops running its loop
   while it makes one, so a star or barrage would leave its rings behind, and a longer move would hold up its corner
   steam. The Golem King, the monsters of The Plains 1, and those with something of their own already (the scorpion's
   poison, the pale newt's hunting in the dark).
-- **Tests.** `shared/plainsMoreMoves.test.ts`.
+- **Tests.** `shared/plainsMoreMoves.test.ts`, and the rounds in `shared/plainsRoom.test.ts`.

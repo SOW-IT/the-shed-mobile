@@ -4,3 +4,5 @@
 
 ### Changed
 - Up close, bosses switch between their stomp and their new attack instead of stomping every time. The Golem King and the Runaway Engine fight as before.
+- The Giant Monkey's coconuts hurt a little less, now that it stomps too.
+- Maps where a monster has a new attack ask an older app to update before it can go in, so nobody is hit by something their app can't show.

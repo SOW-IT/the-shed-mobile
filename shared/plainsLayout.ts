@@ -15,8 +15,9 @@ export type Block = ({ shape: "box" } & MapBox) | { shape: "oval"; x: number; z:
  * A map's own shape (docs/plains/plans/map-layouts.md). `edges`: the ground you can walk on, less its `blocks`. `art`:
  * what its painted field covers, a little past the edges and up over the fence to the sky.
  *
- * `round`: which drawing of the map this is, raised whenever its shape or gates change. A phone says the round it has
- * when it joins, and the room takes only the one it is running: the two must agree on every wall and gate.
+ * `round`: which drawing of the map this is, raised whenever its shape or gates change, or a monster on it gets a move
+ * an older app can't draw. A phone says the round it has when it joins, and the room takes only the one it is running:
+ * the two must agree on every wall, gate and warning.
  */
 /**
  * `crowd`: more monsters than its ground alone gives, where the shape leaves more of it far from any (clearings joined
