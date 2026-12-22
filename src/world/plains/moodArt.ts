@@ -8,7 +8,14 @@ type MoodPose = { sun: Sides; lit: Sides };
 
 export const MOOD_FIELD = require("../../../assets/images/plains/mood/field-mountains-3.webp") as ImageSourcePropType;
 export const MOOD_PINE = require("../../../assets/images/plains/mood/tree-pine.webp") as ImageSourcePropType;
-export const MOOD_GLOW = require("../../../assets/images/plains/mood/glow.webp") as ImageSourcePropType;
+/** One for each light, already in its colour: the web draws `tintColor` as a filter, which cost a crowded fight several frames a second. */
+export const MOOD_GLOWS: Record<MoodTint, ImageSourcePropType> = {
+  ember: require("../../../assets/images/plains/mood/glow-ember.webp") as ImageSourcePropType,
+  arcane: require("../../../assets/images/plains/mood/glow-arcane.webp") as ImageSourcePropType,
+  holy: require("../../../assets/images/plains/mood/glow-holy.webp") as ImageSourcePropType,
+  frost: require("../../../assets/images/plains/mood/glow-frost.webp") as ImageSourcePropType,
+  heal: require("../../../assets/images/plains/mood/glow-heal.webp") as ImageSourcePropType,
+};
 export const MOOD_SNOW = {
   near: require("../../../assets/images/plains/mood/snow-near.webp") as ImageSourcePropType,
   far: require("../../../assets/images/plains/mood/snow-far.webp") as ImageSourcePropType,

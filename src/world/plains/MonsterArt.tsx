@@ -1,12 +1,11 @@
 import { memo, type ReactNode } from "react";
-import { StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "react-native";
+import { Image, StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "react-native";
 import Reanimated, { useAnimatedStyle, useDerivedValue, type AnimatedStyle } from "react-native-reanimated";
 import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompOf, topHp, type MoveKind } from "@shared/plains";
 import type { SeenMonster } from "@shared/plainsRoom";
 import { garden, hud, plains as colours } from "../palette";
 import { MonsterLight, moodPicture, useMood } from "./Mood";
-import type { Frames } from "./frames";
-import type { FieldView } from "./usePlainsRoom";
+import { isMoodMonster } from "./moodLight";
 import { FOOT_SHADE, MONSTER_ART as ART, type EyeSpot } from "./plainsArt";
 import { TILT } from "./plainsCamera";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
@@ -87,7 +86,7 @@ export const MonsterArt = memo(function MonsterArt({ lift, glide, tilt = 0, high
   const width = artWidth(still.kind, flying, still.k);
   const height = width * ART[still.kind].aspect;
   const pose = poseOf(spec.gait, posedMove(still), still.flightMs ?? spec.move?.flightMs ?? 0, still.k, height, still.right, still.stomp, still.windup ?? null, still.flown ?? null, flying, { lift, glide, tilt, ring: ring ?? 1, high, flap }, diveStyleOf(spec.move), still.hit);
-  return <MonsterBody {...still} target={ring !== null ? <Target width={width} height={height} pose={pose} /> : null} pose={pose} />;
+  return <MonsterBody {...still} target={ring !== null ? <Target width={width} height={height} pose={pose} /> : null} pose={{ ...pose, frame: pose.body }} />;
 });
 
 const SOME_EYES: EyeSpot = { x: 0.5, y: 0.38, gap: 0.08 };
@@ -108,7 +107,7 @@ const DarkEyes = ({ k, width, height, spot, posed }: { k: number; width: number;
   );
 };
 
-export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked, eyes = false, lit, ...still }: MonsterStill & { locked: boolean; eyes?: boolean; /** On a map with a mood: whose light to draw on it. */ lit?: { frames: Frames<FieldView>; id: number }; motion: { readonly value: MonsterMotion } }) {
+export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked, eyes = false, id, ...still }: MonsterStill & { locked: boolean; eyes?: boolean; /** Whose light to draw on it, on a map with a mood. */ id?: number; motion: { readonly value: MonsterMotion } }) {
   const spec = MONSTERS[still.kind];
   const { gait } = spec;
   const moveKind = posedMove(still);
@@ -126,14 +125,14 @@ export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked,
   const label = useAnimatedStyle(() => posed.value.label);
   return (
     <>
-      <MonsterBody {...still} target={locked ? <MovingTarget width={artWidth(still.kind, flying, k)} height={height} posed={posed} /> : null} pose={{ body, shadow, label }} light={lit ? <MonsterLight {...lit} kind={still.kind} right={right} flying={flying} width={artWidth(still.kind, flying, k)} height={height} body={body} /> : null} />
+      <MonsterBody {...still} target={locked ? <MovingTarget width={artWidth(still.kind, flying, k)} height={height} posed={posed} /> : null} pose={{ body, frame: body, shadow, label }} id={id} />
       {/* Under ground a mole has no eyes to see, only its mound. */}
       {eyes && still.state !== "buried" ? <DarkEyes k={k} width={artWidth(still.kind, flying, k)} height={height} spot={ART[still.kind].eyes ?? SOME_EYES} posed={posed} /> : null}
     </>
   );
 });
 
-type Moved = { body: AnimatedStyle<ImageStyle>; shadow: AnimatedStyle<ImageStyle>; label: AnimatedStyle<ViewStyle> };
+type Moved = { body: AnimatedStyle<ImageStyle>; /** The same, for a view round the picture. */ frame: AnimatedStyle<ViewStyle>; shadow: AnimatedStyle<ImageStyle>; label: AnimatedStyle<ViewStyle> };
 
 type TargetSize = { width: number; height: number };
 
@@ -159,7 +158,7 @@ const stateArt = (kind: SeenMonster["kind"], state: MonsterState | null) => {
   return state === "back" ? art.dying : art.source;
 };
 
-const MonsterBody = ({ k, kind, right, light = null, hit, hp, top, stomp, bare = false, flying = false, pale = false, state = null, barKey, barStill = false, target, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { target: ReactNode; light?: ReactNode; pose: Moved }) => {
+const MonsterBody = ({ k, kind, right, id, hit, hp, top, stomp, bare = false, flying = false, pale = false, state = null, barKey, barStill = false, target, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { target: ReactNode; id?: number; pose: Moved }) => {
   const spec = MONSTERS[kind];
   const art = ART[kind];
   const winged = flyingArt(kind, flying);
@@ -200,8 +199,14 @@ const MonsterBody = ({ k, kind, right, light = null, hit, hp, top, stomp, bare =
       ) : null}
       {target}
       <Reanimated.Image testID="plains-monster-shadow" source={FOOT_SHADE} resizeMode="stretch" style={[styles.shadow, { left: -width * 0.59, top: -width * 0.14, width: width * 1.18, height: width * 0.28 }, pose.shadow]} />
-      <Reanimated.Image source={source} style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.body]} />
-      {light}
+      {mood && id !== undefined && isMoodMonster(kind) ? (
+        <Reanimated.View style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.frame]}>
+          <Image source={source} style={styles.fill} />
+          <MonsterLight mood={mood} id={id} kind={kind} right={right} flying={winged} />
+        </Reanimated.View>
+      ) : (
+        <Reanimated.Image source={source} style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.body]} />
+      )}
       {state === "asleep" ? (
         <Text style={[styles.sleep, pale && styles.pale, { left: width * 0.1, top: -height - 14 }]} testID="plains-monster-asleep">
           z z
@@ -218,6 +223,7 @@ const MonsterBody = ({ k, kind, right, light = null, hit, hp, top, stomp, bare =
 };
 
 const styles = StyleSheet.create({
+  fill: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
   stompRing: { position: "absolute", borderWidth: 2.5, borderColor: colours.stompRing, backgroundColor: colours.stompFill, alignItems: "center", justifyContent: "center" },
   stompFill: { backgroundColor: colours.stompFill },
   lockRing: { position: "absolute", borderWidth: 3.5, borderColor: colours.lock, backgroundColor: colours.lockGlow },

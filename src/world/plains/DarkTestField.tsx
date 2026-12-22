@@ -54,9 +54,9 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
   const uiFrames = useSharedValue({ count: 0, ms: 0, over33: 0 });
   useFrameCallback(({ timeSincePreviousFrame: gap }) => {
     "worklet";
-    if (gap === null || benchMs.value < SAMPLED.from || benchMs.value > SAMPLED.to) return;
-    const { count, ms, over33 } = uiFrames.value;
-    uiFrames.value = { count: count + 1, ms: ms + gap, over33: over33 + (gap > 33.4 ? 1 : 0) };
+    if (gap === null || benchMs.get() < SAMPLED.from || benchMs.get() > SAMPLED.to) return;
+    const { count, ms, over33 } = uiFrames.get();
+    uiFrames.set({ count: count + 1, ms: ms + gap, over33: over33 + (gap > 33.4 ? 1 : 0) });
   }, bench !== null && bench !== undefined);
   const [drawn, setDrawn] = useState<string | null>(null);
   useEffect(holdAppChrome, []);
@@ -70,15 +70,15 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
     let next = 0;
     const start = Date.now();
     const shown = readyId(scene, light, hard);
-    uiFrames.value = { count: 0, ms: 0, over33: 0 };
+    uiFrames.set({ count: 0, ms: 0, over33: 0 });
     const show = () => {
       if (!bench) return frames.set(darkTestView(scene, SCENE_EPOCH + Date.now() - start, walking));
       const elapsed = performance.now() - begin;
-      benchMs.value = elapsed;
+      benchMs.set(elapsed);
       frames.set(crowdView(at ?? elapsed, !bench.startsWith("bench-walk"), map, bench.startsWith("bench-spells")));
       const reading = sample?.(elapsed);
       if (reading) {
-        const ui = uiFrames.value;
+        const ui = uiFrames.get();
         setResult(bench + " " + JSON.stringify({ ...reading, uiFps: +((1000 * ui.count) / Math.max(1, ui.ms)).toFixed(1), uiOver33: ui.over33 }));
         sample = null;
       }

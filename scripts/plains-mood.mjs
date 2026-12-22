@@ -2,7 +2,7 @@
 // node scripts/plains-mood.mjs [--strength soft|medium|strong] [--out dir]
 // Bakes the pictures The Mountains 3's lighting is drawn from into assets/images/plains/mood: the ground graded cold
 // with haze towards its back, its monsters and pines with the low sun on their edge, white masks of the side a light
-// falls on, and two depths of snow. Reads the pictures the game draws today and never writes over them. Run it again
+// falls on, a pool of light in each colour, and two depths of snow. Reads the pictures the game draws today and never writes over them. Run it again
 // after either is repainted.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -24,6 +24,11 @@ const STRENGTHS = {
 const strength = STRENGTHS[option("strength", "strong")];
 if (!strength) throw new Error("--strength is soft, medium or strong");
 const out = resolve(option("out", join(ART, "mood")));
+
+// The lights' colours are the palette's.
+const palette = readFileSync(fileURLToPath(new URL("../src/world/palette.ts", import.meta.url)), "utf8");
+const TINTS = [...(/moodTints: \{([^}]*)\}/.exec(palette)?.[1] ?? "").matchAll(/(\w+): "(#[0-9A-F]{6})"/g)].map(([, tint, colour]) => [tint, colour]);
+if (TINTS.length === 0) throw new Error("no moodTints in src/world/palette.ts");
 
 const uri = (name) => `data:image/${name.endsWith(".jpg") ? "jpeg" : "png"};base64,${readFileSync(join(ART, name)).toString("base64")}`;
 
@@ -175,11 +180,11 @@ const paintSnow = ({ near }) => {
   return canvas.toDataURL("image/webp", 0.8);
 };
 
-const paintGlow = () => {
+const paintGlow = (colour) => {
   const { sheet } = globalThis.kit;
   const [canvas, c] = sheet(192, 192);
   const g = c.createRadialGradient(96, 96, 0, 96, 96, 96);
-  for (let n = 0; n <= 12; n++) g.addColorStop(n / 12, `rgba(255,255,255,${(1 - n / 12) ** 1.7})`);
+  for (let n = 0; n <= 12; n++) g.addColorStop(n / 12, `${colour}${Math.round(255 * (1 - n / 12) ** 1.7).toString(16).padStart(2, "0")}`);
   c.fillStyle = g;
   c.fillRect(0, 0, 192, 192);
   return canvas.toDataURL("image/webp", 0.9);
@@ -208,7 +213,7 @@ try {
   sizes.push(await save("tree-pine", page.evaluate(paintSprite, { src: uri("lit/tree-pine.png"), side: -1, size: 640, ...strength, cool: Math.min(0.62, strength.cool * 1.8) })));
   sizes.push(await save("snow-near", page.evaluate(paintSnow, { near: true })));
   sizes.push(await save("snow-far", page.evaluate(paintSnow, { near: false })));
-  sizes.push(await save("glow", page.evaluate(paintGlow)));
+  for (const [tint, colour] of TINTS) sizes.push(await save(`glow-${tint}`, page.evaluate(paintGlow, colour)));
   console.log(`${sizes.length} pictures, ${Math.round(sizes.reduce((a, b) => a + b, 0) / 1024)} KB, in ${out}`);
 } finally {
   await browser.close();

@@ -15,8 +15,8 @@ export type MoodLight = Spot & { reach: number; tint: MoodTint; glow: number; pa
 /** The maps lit this way. A trial on one (Daniel, 22 Dec 2026). */
 export const hasMood = (map: PlainsMap) => map === "mountains3";
 
-/** As many pools as are ever drawn at once: the brightest win. */
-export const MOST_POOLS = 6;
+/** The pools that can be drawn at once, each always in its own colour: two Fireballs, and one of the rest with another frost for the boss. */
+export const POOL_TINTS: readonly MoodTint[] = ["ember", "ember", "arcane", "holy", "heal", "frost", "frost"];
 
 const GATE = { reach: 2.6, glow: 0.7 };
 const BOSS = { reach: 4.2, glow: 0.62, breathing: 0.85 };
@@ -99,6 +99,10 @@ export const moodLights = (map: PlainsMap, view: FieldView, calm: boolean): Mood
   const moving = calm ? [] : [...view.effects.map((effect) => effectLight(effect, view)), ...[view.me, ...view.others].map((fighter) => fighterLight(fighter, view.now))];
   return [...gates, ...crowns, ...moving.filter((light): light is MoodLight => light !== null)].filter((light) => light.glow > 0.02).sort((a, b) => b.glow - a.glow);
 };
+
+/** The light each pool of `POOL_TINTS` shows, the brightest of its colour first. A gate's is in the ground's picture already. */
+export const poolsOf = (lights: readonly MoodLight[]): (MoodLight | undefined)[] =>
+  POOL_TINTS.map((tint, n) => lights.filter((light) => light.tint === tint && !light.painted)[POOL_TINTS.slice(0, n).filter((before) => before === tint).length]);
 
 /** How a light falls on someone: from which side of the screen (-1 left), its colour, and how brightly in steps of a tenth. */
 export type Lit = { side: -1 | 1; tint: MoodTint; glow: number };

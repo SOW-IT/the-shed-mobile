@@ -79,7 +79,7 @@ import { Tree, treeFade, treeReach, treeTall } from "./Tree";
 import { Fence } from "./Fence";
 import { caveFieldOf } from "./caveLight";
 import { Crystals, DarkGround, useDark, type Dark } from "./Dark";
-import { MoodPools, MoodProvider, moodPicture, MoodSnow, useMapMood, useMood, useRim, type Mood } from "./Mood";
+import { MoodPools, MoodProvider, moodPicture, MoodSnow, useMapMood, useMood, type Mood } from "./Mood";
 import { MOOD_FIELD } from "./moodArt";
 import { UpdateToPlay } from "./UpdateToPlay";
 import { useQuery } from "convex/react";
@@ -1674,11 +1674,12 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
           <>
             <Fence cam={flat} art={art} portals={PLAINS[map].portals} />
             <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 1 }]}>
-              <Ground cam={flat} art={art} now={cloudNow} />
+              {/* A map with a mood is at dusk: no clouds' shadows, and no butterflies. */}
+              {mood ? null : <Ground cam={flat} art={art} now={cloudNow} />}
             </View>
           </>
         )}
-        {mood ? <MoodPools frames={frames} cam={flat} mood={mood} depth={GROUND_DEPTH + 1} /> : null}
+        {mood ? <MoodPools cam={flat} mood={mood} depth={GROUND_DEPTH + 1} /> : null}
         {mood ? <MoodSnow shift={shift} now={artNow} width={size.width} height={size.height} near={false} depth={GROUND_DEPTH + 3} /> : null}
         <LiveMoves frames={frames} flat={flat} map={map} />
         {PLAINS[map].tracks ? <Trains frames={frames} cam={flat} map={map} /> : null}
@@ -1857,7 +1858,8 @@ const rosterOf = (cam: PlainsCamera | null, view: FieldView | null, map: PlainsM
 };
 
 const Cast = ({ frames, size, bottomClear, flat, look, map, calm, dark }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; look: Look; map: PlainsMap; calm: boolean; dark: Dark | null }) => {
-  const pale = useMood() !== null || dark !== null;
+  const mood = useMood();
+  const pale = mood !== null || dark !== null;
   const roster = useFrame(frames, (view) => rosterOf(camFor(size, view, bottomClear), view, map), sameRoster);
   useEffect(() => {
     bossNear.follow(map, roster.boss);
@@ -1879,7 +1881,7 @@ const Cast = ({ frames, size, bottomClear, flat, look, map, calm, dark }: { fram
       {roster.line ? <LiveLineAim frames={frames} flat={flat} /> : null}
       {roster.me ? <FieldFighter key={roster.me} frames={frames} flat={flat} id={roster.me} look={look} /> : null}
       <View pointerEvents="none" style={[styles.origin, { zIndex: TOP_DEPTH }]}>
-        {hasMeadow(map) && !dark ? <FieldButterflies frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} /> : null}
+        {hasMeadow(map) && !dark && !mood ? <FieldButterflies frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} /> : null}
       </View>
       {roster.timer ? <LivePortalTimer frames={frames} flat={flat} map={map} /> : null}
       {roster.timer ? <PortalTicks frames={frames} map={map} /> : null}
@@ -2313,12 +2315,11 @@ const FieldMonster = ({ frames, flat, id, dark }: { frames: Frames<FieldView>; f
   const art = useFrame(frames, (view) => monsterLook(flat.k, view, id), sameLook);
   const style = useAnimatedStyle(() => placed(place));
   const mood = useMood();
-  const lit = useMemo(() => (mood ? { frames, id } : undefined), [mood, frames, id]);
   if (!art) return null;
   const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, spotHigh, hawkSkill, hawk2Skill, ...still } = art;
   return (
     <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : art.state === "buried" ? "plains-monster-buried" : "plains-monster"}>
-      <MovingMonsterArt {...still} pale={mood !== null || dark !== null} eyes={dark?.eyes ?? false} motion={place} lit={lit} />
+      <MovingMonsterArt {...still} pale={mood !== null || dark !== null} eyes={dark?.eyes ?? false} motion={place} id={id} />
       {dust !== null ? <StompDust cam={flat} at={FOOT} age={dust} front /> : null}
       {pinLeft !== null && pinAge !== null ? <PinMark cam={flat} at={FOOT} left={pinLeft} age={pinAge} /> : null}
       {dazeLeft !== null ? <DazedStars cam={flat} at={FOOT} left={dazeLeft} now={dazeAt} height={dazeHigh} /> : null}
@@ -2433,8 +2434,7 @@ const FieldReach = ({ frames, flat, id }: { frames: Frames<FieldView>; flat: Pla
 
 const FieldFighterArt = ({ frames, flat, id, look, pale }: { frames: Frames<FieldView>; flat: PlainsCamera; id: string; look: Look | null; pale: boolean }) => {
   const art = useFrame(frames, (view) => fighterLook(flat, view, id, look), sameFighterLook);
-  const rim = useRim(frames, (view) => fighterIn(view, id));
-  return art ? <FighterArt {...art} pale={pale} rim={rim} /> : null;
+  return art ? <FighterArt {...art} pale={pale} /> : null;
 };
 
 const OPEN_SHOT_RISE = 0.76;
