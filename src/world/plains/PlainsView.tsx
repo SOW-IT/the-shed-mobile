@@ -21,6 +21,7 @@ import { HpBar, LABEL_TO_HP_BAR, useHpDrain } from "./HpBar";
 import { corpseShare, hurtShown, ownDrop, takeShare } from "./hpDrain";
 import { hpShare } from "./overheadHp";
 import { depthOf, inView, originCamera, plainsCamera, plainsSight, sightAround, sightCell, TILT, type PlainsCamera } from "./plainsCamera";
+import { IS_STAGING } from "@/lib/staging";
 import { useBatterySaver, useWorldSetting } from "../settings";
 import { reachRingBox, reachRingOf } from "./reachRing";
 import { bossNear, bossSightOf, type BossSight } from "../worldMusic";
@@ -272,7 +273,9 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   // The Caverns: dark, with lights (docs/plains/plans/caverns.md). Null on every other map.
   const caveField = useMemo(() => caveFieldOf(map, FIELD_ART[map]), [map]);
   const dark = useDark(caveField, stillFlash);
-  const mood = useMapMood(map, frames, stillFlash);
+  const [light] = useWorldSetting("plainsLight");
+  const mapMood = useMapMood(map, frames, stillFlash);
+  const mood = IS_STAGING && light === "off" ? null : mapMood;
   const stalled = useFrame(frames, (view) => view?.stalled ?? false);
   const learned = learnedOf(progress?.skills);
   const classed = jobOf(progress?.job);
@@ -1064,7 +1067,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       {bagOpen ? <FieldsCardNow frames={frames} unsaved={game.loot} onClose={() => setBagOpen(false)} joined={joined} onEquipped={game.regear} /> : null}
       {menu ? (
         <MenuPanel tab={menu} onTab={setMenu} skillsWaiting={skillsWaiting} questsReady={progress ? questsReadyIn(progress.quests ?? {}, settledProgress(progress).level, map, game.kills.unsavedBy) : 0} onClose={() => setMenu(null)}>
-          {menu === "skills" ? <SkillsBody onLearned={relearn} /> : menu === "quests" ? <PlainsQuestsTab frames={frames} map={map} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setMenu(null)} /> : <SettingsTab onEditHud={editHud} caves={dark !== null} />}
+          {menu === "skills" ? <SkillsBody onLearned={relearn} /> : menu === "quests" ? <PlainsQuestsTab frames={frames} map={map} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setMenu(null)} /> : <SettingsTab onEditHud={editHud} caves={dark !== null} lit={IS_STAGING && mapMood !== null} />}
         </MenuPanel>
       ) : null}
       {fighterOpen ? (
