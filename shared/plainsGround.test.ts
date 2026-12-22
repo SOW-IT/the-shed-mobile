@@ -41,7 +41,7 @@ beforeEach(() => {
     start: at(4, 4),
     portals: [{ to: "ruins2", ...at(8, 0.6), title: "The Ruins 2", side: "N" }],
     signpost: undefined,
-    boss: { ...realBoss, at: WOKE, keep: KEEP },
+    boss: { ...realBoss, at: WOKE, keep: KEEP, doorGap: 0 },
   };
 });
 afterEach(() => {

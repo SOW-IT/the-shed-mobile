@@ -510,6 +510,7 @@ describe("the Great Yeti (Q7, Q16)", () => {
     walkOnly();
     let now = field.now;
     for (let i = 0; i < 120; i++) {
+      Object.assign(field.fighters.a, { x: keep.minX - 1.5, z: at.z, push: null });
       advance(field, (now += 250));
       walkOnly();
       expect(great.x).toBeGreaterThanOrEqual(keep.minX);
