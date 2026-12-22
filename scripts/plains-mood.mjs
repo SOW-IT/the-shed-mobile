@@ -186,11 +186,20 @@ const paintSnow = ({ near }) => {
   return canvas.toDataURL("image/webp", 0.8);
 };
 
-const paintGlow = (colour) => {
+// Light adds to what it falls on. Blending each pool that way as it moves cost more than all the rest of the lighting, so
+// its colour is worked out here, as light laid on the middle of the ground's snow, and the game lays it on plainly.
+const paintGlow = async ({ colour, ground }) => {
   const { sheet } = globalThis.kit;
+  const image = new Image();
+  image.src = ground;
+  await image.decode();
+  const [, s] = sheet(1, 1);
+  s.drawImage(image, image.width / 4, image.height / 4, image.width / 2, image.height / 2, 0, 0, 1, 1);
+  const snow = s.getImageData(0, 0, 1, 1).data;
+  const lit = "#" + [1, 3, 5].map((at, n) => Math.round(255 * (1 - (1 - parseInt(colour.slice(at, at + 2), 16) / 255) * (1 - snow[n] / 255))).toString(16).padStart(2, "0")).join("");
   const [canvas, c] = sheet(192, 192);
   const g = c.createRadialGradient(96, 96, 0, 96, 96, 96);
-  for (let n = 0; n <= 12; n++) g.addColorStop(n / 12, `${colour}${Math.round(255 * (1 - n / 12) ** 1.7).toString(16).padStart(2, "0")}`);
+  for (let n = 0; n <= 12; n++) g.addColorStop(n / 12, `${lit}${Math.round(255 * (1 - n / 12) ** 1.7).toString(16).padStart(2, "0")}`);
   c.fillStyle = g;
   c.fillRect(0, 0, 192, 192);
   return canvas.toDataURL("image/webp", 0.9);
@@ -219,7 +228,8 @@ try {
   sizes.push(await save("tree-pine", page.evaluate(paintSprite, { src: uri("lit/tree-pine.png"), side: -1, size: 640, ...strength, cool: Math.min(0.62, strength.cool * 1.8) })));
   sizes.push(await save("snow-near", page.evaluate(paintSnow, { near: true })));
   sizes.push(await save("snow-far", page.evaluate(paintSnow, { near: false })));
-  for (const [tint, colour] of TINTS) sizes.push(await save(`glow-${tint}`, page.evaluate(paintGlow, colour)));
+  const ground = `data:image/webp;base64,${readFileSync(join(out, "field-mountains-3.webp")).toString("base64")}`;
+  for (const [tint, colour] of TINTS) sizes.push(await save(`glow-${tint}`, page.evaluate(paintGlow, { colour, ground })));
   console.log(`${sizes.length} pictures, ${Math.round(sizes.reduce((a, b) => a + b, 0) / 1024)} KB, in ${out}`);
 } finally {
   await browser.close();

@@ -213,6 +213,6 @@ const styles = StyleSheet.create({
   fill: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
   lit: { opacity: EDGE_GLOW },
   over: { position: "absolute", left: 0, top: 0 },
-  // Screen, as light adds up: laid over plainly, the warm ones turn the blue snow olive.
-  pool: { position: "absolute", left: -POOL_SIZE / 2, top: -POOL_SIZE / 2, width: POOL_SIZE, height: POOL_SIZE, mixBlendMode: "screen" },
+  // The bake has worked out how its light adds to the snow (scripts/plains-mood.mjs), so it needs no blending.
+  pool: { position: "absolute", left: -POOL_SIZE / 2, top: -POOL_SIZE / 2, width: POOL_SIZE, height: POOL_SIZE },
 });
