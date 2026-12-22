@@ -35,9 +35,10 @@ ack, so pass the same ids on every later call.
 ## Before the loop: CodeRabbit is manual, and only for big PRs
 
 Automatic reviews are off (`.coderabbit.yaml`). Comment
-`@coderabbitai review` only when the PR is **big** (more than 300 lines of app or Convex code, or it touches the
-schema, data deletion or migration, auth or permissions, or notification
-sending). Never request a review on any other PR. A commit that only merges
+`@coderabbitai review` only when the PR is **big**: more
+than 300 lines of app or Convex code; the schema, data deletion or migration,
+auth or permissions, or notification sending; the release or deploy chain; a
+revert; or the Plains netcode. Never request a review on any other PR. A commit that only merges
 `main` in cleanly, without conflicts and without `main` changing the same
 files or functions as the PR, does not need a new review. If CodeRabbit
 already left threads, still fix or reply and resolve them.

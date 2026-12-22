@@ -20,7 +20,8 @@ Convex agent skills for common tasks can be installed by running
 
 Most of it was removed on purpose (Daniel, 22 Dec 2026). Add a rule back only
 after the mistake it prevents has happened again, in one line that names the
-PR. The old text: `git show /Users/xtectra/GitHub/worktrees/trim-agent-rules/1b9d84425GENTS.md` and `git show 1b9d84425:CLAUDE.md`.
+PR. The old text:
+`git show 1b9d84425:AGENTS.md` and `git show 1b9d84425:CLAUDE.md`.
 
 ## Project
 
@@ -43,4 +44,5 @@ create-pr, pr-shepherd). Review standards are in `CODING_STANDARDS.md`, terms in
   fingerprint and cuts phones off from updates until a store build.
 - Never export or copy production data, and never set `E2E_AUTH_ENABLED` on prod.
 - Work in your own worktree under `~/GitHub/worktrees/`, never in the main clone.
-- Only the orchestrator asks CodeRabbit or Greptile for a review.
+- When the orchestrator started you, only it asks CodeRabbit or Greptile for a
+  review: say you are ready and wait.
