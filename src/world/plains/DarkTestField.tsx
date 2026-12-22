@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View, type ImageSourcePropType } from "react-native";
+import { useFrameCallback, useSharedValue } from "react-native-reanimated";
 import { holdAppChrome } from "@/components/nav/appChrome";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { plains as colours } from "../palette";
 import { useBatterySaver, WORLD_SETTINGS } from "../settings";
 import { caveFieldOf } from "./caveLight";
 import { FIELD_ART } from "./plainsArt";
-import { crowdView, frameSample } from "./crowdBench";
+import { crowdView, frameSample, gapsRead, SAMPLED } from "./crowdBench";
 import { useDark } from "./Dark";
 import { darkSceneOf, darkTestField, darkTestView, DARK_TEST_MAP } from "./darkTest";
 import { newFrames } from "./frames";
@@ -25,8 +26,8 @@ const SCENE_EPOCH = 10_000_000;
 const NO_BUTTONS = { left: Number.POSITIVE_INFINITY, bottom: 0 };
 
 /** The dark on a map of its own (darkTest.ts), drawn by the game's own field. `unlit` draws the same scene as a map that isn't dark, `hard` the lights without their soft edges, and `lampsOut` with every crystal unlit. */
-export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut }: { asked: string | undefined; light: string | undefined; walking: boolean; unlit: boolean; hard: boolean; lampsOut: boolean }) => {
-  const requestedMap = BENCH_MAPS.find((name) => asked === `bench-walk-${name}` || asked === `bench-fight-${name}`);
+export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, at }: { /** Hold a bench scene at this many ms, for two shots of one moment. */ at?: number; asked: string | undefined; light: string | undefined; walking: boolean; unlit: boolean; hard: boolean; lampsOut: boolean }) => {
+  const requestedMap = BENCH_MAPS.find((name) => asked === `bench-walk-${name}` || asked === `bench-fight-${name}` || asked === `bench-spells-${name}`);
   const map = requestedMap ?? DARK_TEST_MAP;
   const bench = requestedMap || asked === "bench-walk" || asked === "bench-fight" ? asked : null;
   const [result, setResult] = useState("");
@@ -46,6 +47,18 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut }: 
     return { ...cave, litUntil: () => lit };
   }, [bench, map, unlit, scene, lampsOut]);
   const dark = useDark(field, calm, !calm && !hard);
+  // The UI thread's frames while the sample runs: it can fall behind when JS doesn't, and the other way round.
+  const benchMs = useSharedValue(0);
+  const uiGaps = useSharedValue<number[]>([]);
+  useFrameCallback(({ timeSincePreviousFrame: gap }) => {
+    "worklet";
+    if (gap === null || benchMs.get() < SAMPLED.from || benchMs.get() > SAMPLED.to) return;
+    uiGaps.modify((gaps) => {
+      "worklet";
+      gaps.push(gap);
+      return gaps;
+    }, false);
+  }, bench !== null && bench !== undefined);
   const [drawn, setDrawn] = useState<string | null>(null);
   useEffect(holdAppChrome, []);
   useEffect(() => {
@@ -58,13 +71,16 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut }: 
     let next = 0;
     const start = Date.now();
     const shown = readyId(scene, light, hard);
+    uiGaps.set([]);
     const show = () => {
       if (!bench) return frames.set(darkTestView(scene, SCENE_EPOCH + Date.now() - start, walking));
       const elapsed = performance.now() - begin;
-      frames.set(crowdView(elapsed, bench.startsWith("bench-fight"), map));
+      benchMs.set(elapsed);
+      frames.set(crowdView(at ?? elapsed, !bench.startsWith("bench-walk"), map, bench.startsWith("bench-spells")));
       const reading = sample?.(elapsed);
       if (reading) {
-        setResult(bench + " " + JSON.stringify(reading));
+        const read = { ...reading, ui: gapsRead(uiGaps.get()) };
+        setResult(bench + " " + JSON.stringify(read));
         sample = null;
       }
     };
@@ -81,7 +97,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut }: 
     show();
     next = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(next);
-  }, [frames, scene, walking, light, hard, bench, ready, map]);
+  }, [frames, scene, walking, light, hard, bench, ready, map, at, benchMs, uiGaps]);
   return (
     <>
       <Sideways turned={sideways.turned}>

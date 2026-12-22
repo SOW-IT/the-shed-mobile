@@ -1,6 +1,6 @@
-import { HIT_AT_MS, MONSTERS, SWING_MS, TRAIN_PASS_MS, TRAIN_WARN_MS, type PlainsMap } from "../../../shared/plains";
+import { HIT_AT_MS, MONSTERS, PLAINS, SWING_MS, TRAIN_PASS_MS, TRAIN_WARN_MS, type PlainsMap } from "../../../shared/plains";
 import { darkTestView } from "./darkTest";
-import type { FieldView } from "./usePlainsRoom";
+import type { Effect, FieldView } from "./usePlainsRoom";
 
 // Two 6s laps after warmup, 15 swings. No room randomness, network stalls or deaths.
 const LAP_MS = 6000;
@@ -13,7 +13,20 @@ const trainAt = (elapsed: number) => {
   return phase < TRAIN_WARN_MS + TRAIN_PASS_MS ? { "0": EPOCH + elapsed - phase + TRAIN_WARN_MS } : undefined;
 };
 
-export const crowdView = (elapsed: number, fight: boolean, map: PlainsMap = "ruins3"): FieldView => {
+/** Four spells over and over: two Fireballs, an Arcane Orb and a Sanctuary. */
+const spellsAt = (elapsed: number, me: { x: number; z: number }): Effect[] => {
+  const at = (every: number, start: number) => EPOCH + elapsed - ((elapsed - start + 10 * every) % every);
+  const from = { x: me.x, z: me.z };
+  return [
+    { id: 1, kind: "shot", shot: "fireball", from, to: { x: me.x + 3.2, z: me.z - 0.6 }, at: at(1100, 0), by: "me", burst: 1.4 },
+    { id: 2, kind: "shot", shot: "fireball", from, to: { x: me.x - 2.6, z: me.z + 1.7 }, at: at(1100, 550), by: "me", burst: 1.4, heavy: true },
+    { id: 3, kind: "zone", skill: "arcaneorb", ...from, heading: -Math.PI / 2 - 0.3, size: 0.9, lasts: 1500, at: at(2400, 300) },
+    { id: 4, kind: "zone", skill: "sanctuary", x: me.x + 3.6, z: me.z + 2.4, heading: 0, size: 1.8, lasts: 2600, at: at(4000, 900) },
+  ];
+};
+
+/** `spells`: the fight with the map's own monsters, its boss among them, and spells. */
+export const crowdView = (elapsed: number, fight: boolean, map: PlainsMap = "ruins3", spells = false): FieldView => {
   const now = EPOCH + elapsed;
   const view = darkTestView("alone", now, false);
   const turn = elapsed * 2 * Math.PI / LAP_MS;
@@ -25,10 +38,13 @@ export const crowdView = (elapsed: number, fight: boolean, map: PlainsMap = "rui
   const heading = fight ? target * Math.PI / 2 : Math.atan2(2 * Math.cos(turn), -Math.sin(turn));
   return {
     ...view,
+    effects: spells ? spellsAt(elapsed, { x, z }) : view.effects,
     ...(map === "metro1" ? { trains: trainAt(elapsed) } : {}),
     me: { ...view.me, walking: true, x, z, heading, swingAt: fight ? swing : null, lockedOn: fight ? target : null },
     monsters: fight ? Array.from({ length: 16 }, (_, i) => {
-      const base = view.monsters[i % 4];
+      const kinds = PLAINS[map].monsters;
+      const kind = i === 12 ? PLAINS[map].boss?.kind : kinds[i % kinds.length];
+      const base = spells && kind ? { ...view.monsters[i % 4], kind } : view.monsters[i % 4];
       const angle = i < 4 ? (i + 1) * Math.PI / 2 : turn + (i - 4) * Math.PI / 6;
       const radius = i < 4 ? 1.2 : 3.2;
       const hp = MONSTERS[base.kind].hp;
@@ -42,7 +58,17 @@ export const crowdView = (elapsed: number, fight: boolean, map: PlainsMap = "rui
   };
 };
 
+/** When the sample starts and ends, for the UI thread's own count of its frames. */
+export const SAMPLED = { from: WARMUP_MS, to: WARMUP_MS + SAMPLE_MS };
+
 // JS animation callbacks, not GPU presents. Record only after the field is laid out.
+/** How smooth these gaps between frames are, in ms: the average, the 95th in 100 and the worst. */
+export const gapsRead = (gaps: readonly number[]) => {
+  const sorted = [...gaps].sort((a, b) => a - b);
+  const ms = sorted.reduce((sum, gap) => sum + gap, 0);
+  return { fps: +((1000 * sorted.length) / ms).toFixed(1), meanMs: +(ms / sorted.length).toFixed(2), p95Ms: +sorted[Math.ceil(sorted.length * 0.95) - 1].toFixed(2), worstMs: +sorted[sorted.length - 1].toFixed(2), over33: sorted.filter((gap) => gap > 33.4).length };
+};
+
 export const frameSample = () => {
   const gaps: number[] = [];
   let first: number | null = null;
@@ -54,7 +80,6 @@ export const frameSample = () => {
     last = elapsed;
     const ms = elapsed - first;
     if (ms < SAMPLE_MS) return null;
-    gaps.sort((a, b) => a - b);
-    return { fps: +(1000 * gaps.length / ms).toFixed(1), meanMs: +(ms / gaps.length).toFixed(2), p95Ms: +gaps[Math.ceil(gaps.length * 0.95) - 1].toFixed(2), over33: gaps.filter((gap) => gap > 33.4).length };
+    return gapsRead(gaps);
   };
 };

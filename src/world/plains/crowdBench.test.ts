@@ -23,7 +23,7 @@ test("discard warmup and use actual intervals including a late final frame", () 
   const sample = frameSample();
   expect(sample(0)).toBeNull();
   for (let i = 0; i < 600; i++) expect(sample(3000 + i * 20)).toBeNull();
-  expect(sample(15020)).toEqual({ fps: 49.9, meanMs: 20.03, p95Ms: 20, over33: 1 });
+  expect(sample(15020)).toEqual({ fps: 49.9, meanMs: 20.03, p95Ms: 20, worstMs: 40, over33: 1 });
 });
 
 test("the Metro warns, passes and clears once per lap, with no train on other maps", () => {
