@@ -69,23 +69,3 @@ export const compareImages = (before, after, { threshold = 0.1 } = {}) => {
     diff: changed > 0 ? PNG.sync.write(out) : null,
   };
 };
-
-/**
- * How many pixels changed inside one part of two same-sized screenshots, judged as compareImages judges a pixel.
- * `box` is in shares of the screenshot (0 to 1), so a check names the same place on any phone's resolution.
- * @param {Buffer} before PNG bytes
- * @param {Buffer} after PNG bytes
- * @param {{ left: number, top: number, right: number, bottom: number }} box
- * @returns {{ changed: number, pixels: number } | null} null when the screenshots differ in size
- */
-export const changedWithin = (before, after, box, { threshold = 0.1 } = {}) => {
-  const a = PNG.sync.read(before);
-  const b = PNG.sync.read(after);
-  if (a.width !== b.width || a.height !== b.height) return null;
-  const limit = MAX_DELTA * threshold * threshold;
-  const [x0, x1] = [Math.round(box.left * b.width), Math.round(box.right * b.width)];
-  const [y0, y1] = [Math.round(box.top * b.height), Math.round(box.bottom * b.height)];
-  let changed = 0;
-  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (delta(a.data, b.data, (y * b.width + x) * 4) > limit) changed++;
-  return { changed, pixels: (x1 - x0) * (y1 - y0) };
-};

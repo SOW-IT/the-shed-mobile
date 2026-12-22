@@ -20,7 +20,7 @@ import { schemeApprovals } from "./lib/iosSchemeApproval.mjs";
 import { acquire, currentHolder, ownRecord, release, tryAcquire } from "./lib/verifyLock.mjs";
 import { blocking, CHECK_LIMIT_SECONDS, describeChecks, MAX_REPEAT, parseQuarantine, runChecks, warmUpFor } from "./lib/verifyChecks.mjs";
 import { compareImages } from "./lib/imageDiff.mjs";
-import { shotProblems } from "./lib/iosShotChecks.mjs";
+import { judgeShots } from "./lib/iosShotChecks.mjs";
 import { describeScreens, judgeScreens, parseNoise } from "./lib/visualVerdict.mjs";
 import { formatHistory, historyEntry, REPORT_SCHEMA, runVerdict, summarizeHistory, summaryMarkdown } from "./lib/verifyReport.mjs";
 import { parseShard } from "./lib/sweepShards.mjs";
@@ -971,17 +971,29 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
           return `the upright reset before it failed${reset.timedOut ? " (timed out)" : ""}, so it didn't run; see ${relative(ROOT, resetLog)}`;
         }
         const checkOutput = join(work, "maestro", `check-${name}${attempt > 1 ? `-${attempt}` : ""}`);
-        rmSync(checkOutput, { recursive: true, force: true });
-        const check = await runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), file, "--test-output-dir", checkOutput, ...seedVariables(seed), "-e", `OUT=${SHOTS_FOLDER}`, "-e", `DEV_CLIENT_URL=${devClientUrl}`, "-e", `ATTEMPT=${String(attempt).padStart(2, "0")}`], {
-          cwd: work, env: maestroEnv, timeout: CHECK_LIMIT_SECONDS * 1000,
-        });
+        const play = (output) => {
+          rmSync(output, { recursive: true, force: true });
+          return runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), file, "--test-output-dir", output, ...seedVariables(seed), "-e", `OUT=${SHOTS_FOLDER}`, "-e", `DEV_CLIENT_URL=${devClientUrl}`, "-e", `ATTEMPT=${String(attempt).padStart(2, "0")}`], {
+            cwd: work, env: maestroEnv, timeout: CHECK_LIMIT_SECONDS * 1000,
+          });
+        };
+        let check = await play(checkOutput);
         collectShots(checkOutput, join(out, "checks"));
         const logFile = join(work, `logs/check-${name}-ios${attempt > 1 ? `-${attempt}` : ""}.log`);
         writeFileSync(logFile, `${check.stdout}\n${check.stderr}`);
         // A flow that can only take screenshots (inside a Plains map) passes; its screenshots still have to show it.
         if (check.status === 0) {
-          const unseen = shotProblems(name, join(out, "checks"));
-          return unseen.length === 0 ? null : `its screenshots don't show it: ${unseen.join("; ")} (lib/iosShotChecks.mjs)`;
+          let shots = judgeShots(name, join(out, "checks"));
+          // Nothing came after the press: a tap by point can go nowhere (plains-map-visit.yaml, 14 Dec), so the flow
+          // runs once more, from signing in. A feature that is really broken fails the second time too.
+          if (shots.missed) {
+            log(`${name}: its screenshots show nothing after the press (${shots.problems.join("; ")}); running it once more in case the tap went nowhere`);
+            check = await play(`${checkOutput}-again`);
+            collectShots(`${checkOutput}-again`, join(out, "checks"));
+            writeFileSync(logFile.replace(/\.log$/, "-again.log"), `${check.stdout}\n${check.stderr}`);
+            if (check.status === 0) shots = judgeShots(name, join(out, "checks"));
+          }
+          if (check.status === 0) return shots.problems.length === 0 ? null : `its screenshots don't show it: ${shots.problems.join("; ")} (lib/iosShotChecks.mjs)`;
         }
         relaunch.failed(name);
         if (check.timedOut) return `${timedOutWhy}, see ${relative(ROOT, logFile)}`;

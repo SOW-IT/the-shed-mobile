@@ -80,12 +80,16 @@ appId: au.org.sow.theshed
     optional: true
 - takeScreenshot: "${OUT}/check-plains-map-layouts-${MAP}"
 # With FOURTH set, presses the fourth skill's ring (F, by point) and shoots what it calls, twice, a moment apart, after
-# one shot just before: verify.mjs compares the three where the skill shows (scripts/lib/iosShotChecks.mjs).
+# one shot just before: verify.mjs looks for what the skill calls in the three (scripts/lib/iosShotChecks.mjs). A tap
+# just after a screenshot has gone nowhere before (Leave, below), so the screen settles first (the field never does, so
+# this waits the 2 s out); if the shots still show nothing after the press, verify.mjs runs the flow once more.
 - runFlow:
     when:
       true: "${typeof FOURTH !== 'undefined'}"
     commands:
       - takeScreenshot: "${OUT}/check-plains-fourth-${FOURTH}-0"
+      - waitForAnimationToEnd:
+          timeout: 2000
       - tapOn:
           point: "56%, 90%"
       - takeScreenshot: "${OUT}/check-plains-fourth-${FOURTH}-1"

@@ -3,8 +3,8 @@ appId: au.org.sow.theshed
 # An Archer's hawk on a phone: it is moved on the UI thread, not drawn again each frame, so its web check
 # (plains-archer-fourth) says nothing about iOS. A seeded Lv. 45 Archer on the Raptor path (person 353, FOURTH_SKY in
 # scripts/lib/sweepSeedData.mjs) calls Sky Hunter's hawk in The Plains 1. Inside a Plains map Maestro finds nothing on
-# iOS, so the flow takes screenshots before the skill and twice after it, and verify.mjs fails the check unless the hawk
-# came and moved over the Archer between them (scripts/lib/iosShotChecks.mjs).
+# iOS, so the flow takes screenshots before the skill and twice after it, and verify.mjs finds the hawk's own picture in
+# them: none before, one in each after, moved between them (scripts/lib/iosShotChecks.mjs).
 - runFlow:
     file: flows/plains-map-sign-in.yaml
     env:
