@@ -979,7 +979,7 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
         };
         let check = await play(checkOutput);
         collectShots(checkOutput, join(out, "checks"));
-        const logFile = join(work, `logs/check-${name}-ios${attempt > 1 ? `-${attempt}` : ""}.log`);
+        let logFile = join(work, `logs/check-${name}-ios${attempt > 1 ? `-${attempt}` : ""}.log`);
         writeFileSync(logFile, `${check.stdout}\n${check.stderr}`);
         // A flow that can only take screenshots (inside a Plains map) passes; its screenshots still have to show it.
         if (check.status === 0) {
@@ -990,7 +990,8 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
             log(`${name}: its screenshots show nothing after the press (${shots.problems.join("; ")}); running it once more in case the tap went nowhere`);
             check = await play(`${checkOutput}-again`);
             collectShots(`${checkOutput}-again`, join(out, "checks"));
-            writeFileSync(logFile.replace(/\.log$/, "-again.log"), `${check.stdout}\n${check.stderr}`);
+            logFile = logFile.replace(/\.log$/, "-again.log");
+            writeFileSync(logFile, `${check.stdout}\n${check.stderr}`);
             if (check.status === 0) shots = judgeShots(name, join(out, "checks"));
           }
           if (check.status === 0) return shots.problems.length === 0 ? null : `its screenshots don't show it: ${shots.problems.join("; ")} (lib/iosShotChecks.mjs)`;

@@ -5,6 +5,7 @@
 // in for a frozen hawk).
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { PNG } from "pngjs";
 
 /**
@@ -93,7 +94,7 @@ export const SHOT_CHECKS = {
   "plains-fourth-hawk": { sprite: HAWK, before: "check-plains-fourth-hawk-0", after: ["check-plains-fourth-hawk-1", "check-plains-fourth-hawk-2"] },
 };
 
-const ROOT = new URL("../../", import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
 /**
  * What check `name`'s screenshots in `dir` fail to show (`problems`, empty when they show it all or the check has no
