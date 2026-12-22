@@ -20,6 +20,7 @@ import { schemeApprovals } from "./lib/iosSchemeApproval.mjs";
 import { acquire, currentHolder, ownRecord, release, tryAcquire } from "./lib/verifyLock.mjs";
 import { blocking, CHECK_LIMIT_SECONDS, describeChecks, MAX_REPEAT, parseQuarantine, runChecks, warmUpFor } from "./lib/verifyChecks.mjs";
 import { compareImages } from "./lib/imageDiff.mjs";
+import { shotProblems } from "./lib/iosShotChecks.mjs";
 import { describeScreens, judgeScreens, parseNoise } from "./lib/visualVerdict.mjs";
 import { formatHistory, historyEntry, REPORT_SCHEMA, runVerdict, summarizeHistory, summaryMarkdown } from "./lib/verifyReport.mjs";
 import { parseShard } from "./lib/sweepShards.mjs";
@@ -977,7 +978,11 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
         collectShots(checkOutput, join(out, "checks"));
         const logFile = join(work, `logs/check-${name}-ios${attempt > 1 ? `-${attempt}` : ""}.log`);
         writeFileSync(logFile, `${check.stdout}\n${check.stderr}`);
-        if (check.status === 0) return null;
+        // A flow that can only take screenshots (inside a Plains map) passes; its screenshots still have to show it.
+        if (check.status === 0) {
+          const unseen = shotProblems(name, join(out, "checks"));
+          return unseen.length === 0 ? null : `its screenshots don't show it: ${unseen.join("; ")} (lib/iosShotChecks.mjs)`;
+        }
         relaunch.failed(name);
         if (check.timedOut) return `${timedOutWhy}, see ${relative(ROOT, logFile)}`;
         const failedLines = check.stdout.split("\n").filter((line) => /FAILED|Assertion|not visible|is visible/i.test(line)).slice(0, 4).join(" ");
