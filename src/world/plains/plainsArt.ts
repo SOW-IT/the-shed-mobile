@@ -165,7 +165,7 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
   },
   "stone-golem": {
     source: require("../../../assets/images/plains/stone-golem.png") as ImageSourcePropType,
-    dying: require("../../../assets/images/plains/stone-golem-dying.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/lit/stone-golem-dying.png") as ImageSourcePropType,
     aspect: 1,
     width: 1.55,
     eyes: { x: 0.384, y: 0.36, gap: 0.05 },
