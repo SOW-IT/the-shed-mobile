@@ -4,6 +4,8 @@ import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-rea
 import { artOf, type MonsterKind, type PlainsMap } from "@shared/plains";
 import { plains as colours } from "../palette";
 import { gatedFrames, perFrame, sameEntries, useFrame, type Frames } from "./frames";
+import { Loop, useLoopClock, type LoopTime } from "./Loop";
+import { loopSteps } from "./loopSteps";
 import { MOOD_GLOWS, MOOD_MONSTERS, MOOD_SNOW, MOOD_TINTS } from "./moodArt";
 import { hasMood, hazeAt, isMoodMonster, litBy, moodLights, pictureSide, POOL_TINTS, poolsOf, slowWatch, type Lit, type MoodLight, type MoodMonster } from "./moodLight";
 import { TILT, type PlainsCamera } from "./plainsCamera";
@@ -167,29 +169,43 @@ export const HazedArt = ({ source, haze, style }: { source: Parameters<typeof Im
 
 /** The snow tiles' own size, in points: they are drawn at it, repeated. */
 const TILE = 512;
+/** Tiles past the screen: one for how far the camera has it across a tile, one for the wind. */
+const SNOW_PAST = 2;
 const wrap = (value: number) => {
   "worklet";
   return ((value % TILE) + TILE) % TILE;
 };
 
-type SnowProps = { shift: SharedValue<{ x: number; y: number }>; now: SharedValue<number>; width: number; height: number };
+type SnowProps = { shift: SharedValue<{ x: number; y: number }>; time: LoopTime; width: number; height: number };
+
+const GUST_STEPS = 24;
+/** How fast each layer blows, in px a second, and how far it sways as it goes. */
+const WINDS = { near: { x: 46, y: 74, sway: 14 }, far: { x: 15, y: 26, sway: 6 } };
 
 /**
- * Snow in two depths. The far one lies behind everyone, in the world, so it stays with the ground as you walk; the near
- * one is in front, bigger and out of focus, and goes by faster than the ground does. Both stand still with the battery saver.
+ * Snow blowing at one depth: the far layer lies on the field behind the fighters, the near one in front of them, and it
+ * slides faster than the field as you walk. The wind is in the two loops; the layer round them moves only with the camera.
  */
-export const MoodSnow = memo(function MoodSnow({ shift, now, width, height, near, depth }: SnowProps & { near: boolean; depth?: number }) {
+export const MoodSnow = memo(function MoodSnow({ shift, time, width, height, near, depth }: SnowProps & { near: boolean; depth?: number }) {
+  const wind = WINDS[near ? "near" : "far"];
+  const across = useLoopClock((TILE / wind.x) * 1000, time);
+  const down = useLoopClock((TILE / wind.y) * 1000, time);
+  const gusts = useMemo(() => loopSteps(GUST_STEPS, (share) => ({ x: (share - 1) * TILE + Math.sin(share * 2 * Math.PI) * wind.sway })), [wind]);
+  const falls = useMemo(() => loopSteps(1, (share) => ({ y: (share - 1) * TILE })), []);
   const style = useAnimatedStyle(() => {
-    const t = now.value / 1000;
     const { x, y } = shift.value;
-    const blownX = t * (near ? 46 : 15) + Math.sin(t * 0.7) * (near ? 14 : 6);
-    const blownY = t * (near ? 74 : 26);
     // In the world the layer moves with it, so the far snow's own place is taken off to keep it over the screen.
-    return near
-      ? { transform: [{ translateX: wrap(1.45 * x + blownX) - TILE }, { translateY: wrap(1.45 * y + blownY) - TILE }] }
-      : { transform: [{ translateX: wrap(x + blownX) - TILE - x }, { translateY: wrap(y + blownY) - TILE - y }] };
+    return near ? { transform: [{ translateX: wrap(1.45 * x) - TILE }, { translateY: wrap(1.45 * y) - TILE }] } : { transform: [{ translateX: wrap(x) - TILE - x }, { translateY: wrap(y) - TILE - y }] };
   });
-  return <Reanimated.Image source={near ? MOOD_SNOW.near : MOOD_SNOW.far} resizeMode="repeat" style={[styles.at, { left: 0, top: 0, width: width + TILE, height: height + TILE }, depth === undefined ? null : { zIndex: depth }, style]} testID={near ? "plains-snow-near" : "plains-snow-far"} />;
+  return (
+    <Reanimated.View pointerEvents="none" style={[styles.over, depth === undefined ? null : { zIndex: depth }, style]}>
+      <Loop clock={across} steps={gusts}>
+        <Loop clock={down} steps={falls}>
+          <Image source={near ? MOOD_SNOW.near : MOOD_SNOW.far} resizeMode="repeat" style={{ width: width + SNOW_PAST * TILE, height: height + SNOW_PAST * TILE }} testID={near ? "plains-snow-near" : "plains-snow-far"} />
+        </Loop>
+      </Loop>
+    </Reanimated.View>
+  );
 });
 
 const styles = StyleSheet.create({
