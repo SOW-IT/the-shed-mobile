@@ -83,41 +83,72 @@ const HAWK = {
 };
 
 /**
- * @typedef {{ art: string, sizes: number[], region: { left: number, top: number, right: number, bottom: number }, found: number, moved: number }} Sprite
- * `region` in shares of the screenshot; `found`, the highest score that counts as the sprite; `moved`, the fewest
- * pixels it must have moved between the shots after.
- * @typedef {{ sprite: Sprite, before: string, after: [string, string] }} ShotRule
- * No sprite in `before` (the screenshot before the action), the sprite in both of `after`, and moved between them.
+ * The Archer's fourth skill button, where plains-map-visit.yaml taps (56%, 90% of the upright screenshot). A tap that
+ * lands starts its cooldown, which darkens the button with a sweep. Measured on two runs, 22 Dec 2026: the button
+ * changed by 118 and 123 (mean |dr| + |dg| + |db|) between the shot before the tap and the one after; the button
+ * beside it, untouched, by 0.
+ */
+const HAWK_BUTTON = { region: { left: 0.505, top: 0.871, right: 0.622, bottom: 0.925 }, changed: 30 };
+
+/**
+ * @typedef {{ left: number, top: number, right: number, bottom: number }} Region in shares of the screenshot.
+ * @typedef {{ art: string, sizes: number[], region: Region, found: number, moved: number }} Sprite
+ * `found`, the highest score that counts as the sprite; `moved`, the fewest pixels it must have moved between the
+ * shots after.
+ * @typedef {{ region: Region, changed: number }} Button Where the flow taps; `changed`, the least mean colour change
+ * between `before` and the first of `after` that says the tap landed.
+ * @typedef {{ sprite: Sprite, button: Button, before: string, after: [string, string] }} ShotRule
+ * No sprite in `before` (the screenshot before the tap), the sprite in both of `after`, and moved between them.
  */
 /** @type {Record<string, ShotRule>} */
 export const SHOT_CHECKS = {
-  "plains-fourth-hawk": { sprite: HAWK, before: "check-plains-fourth-hawk-0", after: ["check-plains-fourth-hawk-1", "check-plains-fourth-hawk-2"] },
+  "plains-fourth-hawk": { sprite: HAWK, button: HAWK_BUTTON, before: "check-plains-fourth-hawk-0", after: ["check-plains-fourth-hawk-1", "check-plains-fourth-hawk-2"] },
+};
+
+/** `region` in pixels of `image`. */
+const pixelsOf = (image, { left, top, right, bottom }) => ({ left: Math.round(left * image.width), top: Math.round(top * image.height), right: Math.round(right * image.width), bottom: Math.round(bottom * image.height) });
+
+/** The mean colour change (|dr| + |dg| + |db|) inside `region` between two screenshots the same size. */
+export const changeWithin = (a, b, region) => {
+  const { left, top, right, bottom } = pixelsOf(a, region);
+  let [sum, n] = [0, 0];
+  for (let y = top; y < bottom; y++) {
+    for (let x = left; x < right; x++) {
+      const i = (y * a.width + x) * 4;
+      sum += Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]);
+      n++;
+    }
+  }
+  return n === 0 ? 0 : sum / n;
 };
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
 /**
  * What check `name`'s screenshots in `dir` fail to show (`problems`, empty when they show it all or the check has no
- * rule), and whether the sprite was missing from every shot after the action with none before (`missed`): what a tap
- * that went nowhere leaves, so the check is worth running once more.
+ * rule), and whether the tap went nowhere (`tapLost`): no sprite before or after, and the button no different after.
+ * Only then is the check worth running once more (CodeRabbit on #1043: a tap that landed and brought no sprite is a
+ * failure, and a rerun mustn't clear it). A screenshot or art that can't be read is a problem of this check, not an
+ * error that stops the checks after it.
  * @param {string} name
  * @param {string} dir
  * @param {Record<string, ShotRule>} [rules]
- * @returns {{ problems: string[], missed: boolean }}
+ * @returns {{ problems: string[], tapLost: boolean }}
  */
 export const judgeShots = (name, dir, rules = SHOT_CHECKS, root = ROOT) => {
   const rule = rules[name];
-  if (!rule) return { problems: [], missed: false };
-  const { sprite, before, after } = rule;
+  if (!rule) return { problems: [], tapLost: false };
+  const { sprite, button, before, after } = rule;
   const missing = [before, ...after].filter((shot) => !existsSync(join(dir, `${shot}.png`)));
-  if (missing.length > 0) return { problems: [`no screenshot ${missing.join(", ")}`], missed: false };
-  const art = PNG.sync.read(readFileSync(join(root, sprite.art)));
-  const look = (shot) => {
-    const image = PNG.sync.read(readFileSync(join(dir, `${shot}.png`)));
-    const { left, top, right, bottom } = sprite.region;
-    const region = { left: Math.round(left * image.width), top: Math.round(top * image.height), right: Math.round(right * image.width), bottom: Math.round(bottom * image.height) };
-    return findSprite(image, art, sprite.sizes, region);
-  };
+  if (missing.length > 0) return { problems: [`no screenshot ${missing.join(", ")}`], tapLost: false };
+  let art, images;
+  try {
+    art = PNG.sync.read(readFileSync(join(root, sprite.art)));
+    images = Object.fromEntries([before, ...after].map((shot) => [shot, PNG.sync.read(readFileSync(join(dir, `${shot}.png`)))]));
+  } catch (error) {
+    return { problems: [`couldn't read ${sprite.art} or the screenshots: ${error instanceof Error ? error.message : String(error)}`], tapLost: false };
+  }
+  const look = (shot) => findSprite(images[shot], art, sprite.sizes, pixelsOf(images[shot], sprite.region));
   const what = sprite.art.split("/").at(-1).replace(/\.png$/, "");
   const at = (spot) => `(${spot.x}, ${spot.y}), scored ${spot.score.toFixed(0)}`;
   const problems = [];
@@ -128,8 +159,12 @@ export const judgeShots = (name, dir, rules = SHOT_CHECKS, root = ROOT) => {
   spots.forEach((spot, i) => {
     if (spot.score > sprite.found) problems.push(`no ${what} in ${after[i]}: the closest, ${at(spot)}, over the ${sprite.found} that counts`);
   });
-  const missed = !already && spots.every((spot) => spot.score > sprite.found);
-  if (problems.length > 0) return { problems, missed };
+  if (!already && spots.every((spot) => spot.score > sprite.found)) {
+    const change = changeWithin(images[before], images[after[0]], button.region);
+    if (change < button.changed) return { problems: [...problems, `the button didn't change (${change.toFixed(0)}, under the ${button.changed} a tap makes): the tap went nowhere`], tapLost: true };
+    problems.push(`the tap landed (the button changed by ${change.toFixed(0)}), so it isn't run again`);
+  }
+  if (problems.length > 0) return { problems, tapLost: false };
   const moved = Math.hypot(spots[0].x - spots[1].x, spots[0].y - spots[1].y);
-  return { problems: moved >= sprite.moved ? [] : [`${what} hung still: ${moved.toFixed(0)} pixels between ${after[0]} and ${after[1]}, under the ${sprite.moved} it takes`], missed: false };
+  return { problems: moved >= sprite.moved ? [] : [`${what} hung still: ${moved.toFixed(0)} pixels between ${after[0]} and ${after[1]}, under the ${sprite.moved} it takes`], tapLost: false };
 };

@@ -20,7 +20,7 @@ import { schemeApprovals } from "./lib/iosSchemeApproval.mjs";
 import { acquire, currentHolder, ownRecord, release, tryAcquire } from "./lib/verifyLock.mjs";
 import { blocking, CHECK_LIMIT_SECONDS, describeChecks, MAX_REPEAT, parseQuarantine, runChecks, warmUpFor } from "./lib/verifyChecks.mjs";
 import { compareImages } from "./lib/imageDiff.mjs";
-import { judgeShots } from "./lib/iosShotChecks.mjs";
+import { judgeShots, SHOT_CHECKS } from "./lib/iosShotChecks.mjs";
 import { describeScreens, judgeScreens, parseNoise } from "./lib/visualVerdict.mjs";
 import { formatHistory, historyEntry, REPORT_SCHEMA, runVerdict, summarizeHistory, summaryMarkdown } from "./lib/verifyReport.mjs";
 import { parseShard } from "./lib/sweepShards.mjs";
@@ -971,10 +971,12 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
           return `the upright reset before it failed${reset.timedOut ? " (timed out)" : ""}, so it didn't run; see ${relative(ROOT, resetLog)}`;
         }
         const checkOutput = join(work, "maestro", `check-${name}${attempt > 1 ? `-${attempt}` : ""}`);
+        // The rerun after a lost tap shares the check's time limit with the first run (CodeRabbit on #1043).
+        const budgetEnds = Date.now() + CHECK_LIMIT_SECONDS * 1000;
         const play = (output) => {
           rmSync(output, { recursive: true, force: true });
           return runMaestro(["--device", udid, "test", ...maestroTestFlags(PORTS.maestroDriver), file, "--test-output-dir", output, ...seedVariables(seed), "-e", `OUT=${SHOTS_FOLDER}`, "-e", `DEV_CLIENT_URL=${devClientUrl}`, "-e", `ATTEMPT=${String(attempt).padStart(2, "0")}`], {
-            cwd: work, env: maestroEnv, timeout: CHECK_LIMIT_SECONDS * 1000,
+            cwd: work, env: maestroEnv, timeout: Math.max(1000, budgetEnds - Date.now()),
           });
         };
         let check = await play(checkOutput);
@@ -984,10 +986,13 @@ const runIos = async (label, tree, work, routes, smoke, out, udid, checks = [], 
         // A flow that can only take screenshots (inside a Plains map) passes; its screenshots still have to show it.
         if (check.status === 0) {
           let shots = judgeShots(name, join(out, "checks"));
-          // Nothing came after the press: a tap by point can go nowhere (plains-map-visit.yaml, 14 Dec), so the flow
-          // runs once more, from signing in. A feature that is really broken fails the second time too.
-          if (shots.missed) {
-            log(`${name}: its screenshots show nothing after the press (${shots.problems.join("; ")}); running it once more in case the tap went nowhere`);
+          // A tap by point can go nowhere (plains-map-visit.yaml, 14 Dec). When the screenshots show it did (the button
+          // unchanged, nothing came), the flow runs once more, from signing in, if the time limit leaves a minute. The
+          // first run's screenshots stay, renamed -tap-lost, beside the second's. A tap that landed is never rerun.
+          if (shots.tapLost && budgetEnds - Date.now() >= 60_000) {
+            log(`${name}: ${shots.problems.join("; ")}; running it once more, in the ${Math.round((budgetEnds - Date.now()) / 1000)} s left of its limit`);
+            const { before, after } = SHOT_CHECKS[name];
+            for (const shot of [before, ...after]) renameSync(join(out, "checks", `${shot}.png`), join(out, "checks", `${shot}-tap-lost.png`));
             check = await play(`${checkOutput}-again`);
             collectShots(`${checkOutput}-again`, join(out, "checks"));
             logFile = logFile.replace(/\.log$/, "-again.log");
