@@ -14,7 +14,7 @@ import { APPLE_FALLBACK_NAME } from "./appleIdentity";
 import { revokeAppleTokens } from "./appleRevoke";
 import { deleteGroupData } from "./devotionalGroups";
 import { isOrgEmail } from "./model";
-import { removeFromWorld } from "./world";
+import { forgetReportsOf, removeFromWorld } from "./world";
 import { forgetFeeder, forgetWaterer } from "./farmData";
 import { endLiveGameOf } from "./cafeGames";
 import { forgetDecksOf } from "./guessDecks";
@@ -73,7 +73,8 @@ async function deleteBatch<T extends { _id: string }>(
 async function deleteByEmail(
   ctx: MutationCtx,
   email: string,
-  includeGuestData: boolean
+  includeGuestData: boolean,
+  tag: string
 ): Promise<boolean> {
   // First out of the Garden, so a later sweep can't keep rate limits under this email.
   await endLiveGameOf(ctx, email, Date.now());
@@ -186,6 +187,8 @@ async function deleteByEmail(
     ),
     // Guess! decks they shared (with their name on them) and reported.
     await forgetDecksOf(ctx, email, includeGuestData, WIPE_BATCH),
+    // World reports they made or were named in keep their lines for leaders, with the account's tag for the email.
+    await forgetReportsOf(ctx, email, tag, WIPE_BATCH),
     await deleteBatch(
       await ctx.db.query("coinLedger").withIndex("by_email_and_at", (q) => q.eq("email", email)).take(WIPE_BATCH),
       (row) => ctx.db.delete("coinLedger", row._id)
@@ -313,6 +316,10 @@ export const wipe = internalMutation({
   handler: async (ctx, { userId }) => {
     const user = await ctx.db.get("users", userId);
     if (!user) return null;
+    // What stands in for the email on World reports: random, so it leads back to no one, and kept on the user until
+    // the last pass, so one person's reports share it even when two wipes of theirs overlap.
+    const tag = user.deletionTag ?? `deleted-${crypto.randomUUID()}`;
+    if (user.deletionTag === undefined) await ctx.db.patch("users", userId, { deletionTag: tag });
 
     const sessions = await ctx.db
       .query("authSessions")
@@ -326,7 +333,7 @@ export const wipe = internalMutation({
     }
 
     const email = user.email?.toLowerCase();
-    const moreByEmail = email ? await deleteByEmail(ctx, email, !isOrgEmail(email)) : false;
+    const moreByEmail = email ? await deleteByEmail(ctx, email, !isOrgEmail(email), tag) : false;
     if (sessions.length === WIPE_BATCH || moreByEmail) {
       await ctx.scheduler.runAfter(0, internal.account.wipe, { userId });
       return null;

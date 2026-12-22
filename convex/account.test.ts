@@ -4,6 +4,7 @@ import { api, internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 import { sameName, WIPE_BATCH } from "./account";
 import { freshRow } from "./plains";
+import { forgetReportsOf } from "./world";
 import { linkUserProfiles } from "./userLink";
 import { type T, YEAR, newConvex } from "../test/convexFixture";
 
@@ -519,6 +520,143 @@ describe("account.wipe", () => {
     await t.mutation(internal.account.wipe, { userId });
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     expect(await t.run((ctx) => ctx.db.query("plainsProfiles").collect())).toMatchObject([{ email: "other@sow.org.au" }]);
+  });
+
+  const worldReport = (reporterEmail: string, reportedEmail: string, reason: string) => ({
+    reporterEmail,
+    reportedEmail,
+    reportedName: "Someone",
+    place: "garden",
+    instance: 1,
+    reason,
+    lines: [{ name: "Someone", text: "something unkind", at: 0, reported: true }],
+    createdAt: 0,
+  });
+  const reportsLeft = (t: T) =>
+    t.run(async (ctx) =>
+      (await ctx.db.query("worldReports").collect()).map((r) => [r.reporterEmail, r.reportedEmail, r.reason, r.lines.length])
+    );
+
+  /** What stands in a deleted account's place on the reports: one `deleted-` tag, never an email. */
+  const tagsOf = (rows: (string | number)[][]) =>
+    [...new Set(rows.flatMap(([reporter, reported]) => [reporter, reported]).filter((e) => String(e).startsWith("deleted-")))];
+
+  test("swaps the user's email in World reports they made or were named in for one tag, keeping the reports and everyone else's emails", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    const OTHER = "other@sow.org.au";
+    const userId = await t.run(async (ctx) => {
+      await ctx.db.insert("worldReports", worldReport(GUEST, OTHER, "Made"));
+      await ctx.db.insert("worldReports", worldReport(OTHER, GUEST, "About"));
+      await ctx.db.insert("worldReports", worldReport(OTHER, STAFF, "Others"));
+      return await ctx.db.insert("users", { email: GUEST, name: "Gina Guest" });
+    });
+    await t.mutation(internal.account.wipe, { userId });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const after = await reportsLeft(t);
+    const [tag] = tagsOf(after);
+    expect(tagsOf(after)).toHaveLength(1);
+    expect(tag).not.toContain("@");
+    expect(after).toEqual([
+      [tag, OTHER, "Made", 1],
+      [OTHER, tag, "About", 1],
+      [OTHER, STAFF, "Others", 1],
+    ]);
+    // A pass run again finds nothing and changes nothing.
+    expect(await t.run((ctx) => forgetReportsOf(ctx, GUEST, "deleted-again", WIPE_BATCH))).toBe(false);
+    expect(await reportsLeft(t)).toEqual(after);
+  });
+
+  test("two deleted accounts get different tags, so reports about each still go together", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    const OTHER = "other@sow.org.au";
+    const users = await t.run(async (ctx) => {
+      for (const email of [GUEST, STAFF, GUEST]) await ctx.db.insert("worldReports", worldReport(OTHER, email, email));
+      return [
+        await ctx.db.insert("users", { email: GUEST, name: "Gina Guest" }),
+        await ctx.db.insert("users", { email: STAFF, name: "Sam Smith" }),
+      ];
+    });
+    for (const userId of users) await t.mutation(internal.account.wipe, { userId });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const reported = (await reportsLeft(t)).map(([, who, reason]) => [who, reason]);
+    const tag = (reason: string) => reported.filter(([, r]) => r === reason).map(([who]) => who);
+    expect(new Set(tag(GUEST)).size).toBe(1);
+    expect(tag(GUEST)).toHaveLength(2);
+    expect(tag(STAFF)).toHaveLength(1);
+    expect(tag(STAFF)[0]).not.toBe(tag(GUEST)[0]);
+    expect(reported.every(([who]) => String(who).startsWith("deleted-"))).toBe(true);
+  });
+
+  test("World reports past one pass are swapped over several, with the same tag, and the account goes with the last", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    const OTHER = "other@sow.org.au";
+    const userId = await t.run(async (ctx) => {
+      for (let i = 0; i <= WIPE_BATCH; i++) {
+        await ctx.db.insert("worldReports", worldReport(GUEST, OTHER, "Made"));
+        await ctx.db.insert("worldReports", worldReport(OTHER, GUEST, "About"));
+      }
+      return await ctx.db.insert("users", { email: GUEST, name: "Gina Guest" });
+    });
+    await t.mutation(internal.account.wipe, { userId });
+    const named = async () =>
+      (await reportsLeft(t)).filter(([reporter, reported]) => reporter === GUEST || reported === GUEST).length;
+    // One pass takes WIPE_BATCH of each role, so the account stays for the next.
+    expect(await named()).toBe(2);
+    expect(await t.run((ctx) => ctx.db.get("users", userId))).not.toBeNull();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await named()).toBe(0);
+    const after = await reportsLeft(t);
+    expect(after).toHaveLength(2 * (WIPE_BATCH + 1));
+    expect(tagsOf(after)).toHaveLength(1);
+    expect(await t.run((ctx) => ctx.db.get("users", userId))).toBeNull();
+  });
+
+  test("two wipes of one account that overlap still give its World reports one tag", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    const OTHER = "other@sow.org.au";
+    const userId = await t.run(async (ctx) => {
+      for (let i = 0; i <= WIPE_BATCH; i++) await ctx.db.insert("worldReports", worldReport(OTHER, GUEST, "About"));
+      return await ctx.db.insert("users", { email: GUEST, name: "Gina Guest" });
+    });
+    // Two deleteMine calls passed their checks together: the second wipe runs before the first one's next pass.
+    await t.mutation(internal.account.wipe, { userId });
+    await t.mutation(internal.account.wipe, { userId });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const after = await reportsLeft(t);
+    expect(after.filter(([, reported]) => reported === GUEST)).toEqual([]);
+    expect(tagsOf(after)).toHaveLength(1);
+    expect(await t.run((ctx) => ctx.db.get("users", userId))).toBeNull();
+  });
+
+  test("World reports follow an email change, so deleting the account later takes the old email off them too", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    const OLD = "sam@sowaustralia.com";
+    const OTHER = "other@sow.org.au";
+    const userId = await t.run(async (ctx) => {
+      await ctx.db.insert("worldReports", worldReport(OLD, OTHER, "Made"));
+      await ctx.db.insert("worldReports", worldReport(OTHER, OLD, "About"));
+      const userId = await ctx.db.insert("users", { email: STAFF, name: "Sam Smith" });
+      await ctx.db.insert("staffProfiles", { email: OLD, name: "Sam Smith", year: 2026, userId });
+      return userId;
+    });
+    await t.run((ctx) => linkUserProfiles(ctx, userId));
+    expect(await reportsLeft(t)).toEqual([
+      [STAFF, OTHER, "Made", 1],
+      [OTHER, STAFF, "About", 1],
+    ]);
+    await t.mutation(internal.account.wipe, { userId });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const after = await reportsLeft(t);
+    const [tag] = tagsOf(after);
+    expect(after).toEqual([
+      [tag, OTHER, "Made", 1],
+      [OTHER, tag, "About", 1],
+    ]);
   });
 
   /** Three decks of `owner`'s (public, hidden, and taken down then made private), each reported by `reporter`. */

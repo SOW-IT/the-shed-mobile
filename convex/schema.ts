@@ -71,6 +71,9 @@ export default defineSchema({
     avatarId: v.optional(v.id("_storage")),
     reminderEmails: v.optional(v.boolean()),
     devotionalReminders: v.optional(v.boolean()),
+    // Set by account.wipe on its first pass: what stands in for the email on World reports, the same for every
+    // pass and for a second wipe of the same account. Gone with the row.
+    deletionTag: v.optional(v.string()),
   })
     .index("email", ["email"])
     .index("by_churchId", ["churchId"]),
@@ -377,6 +380,8 @@ export default defineSchema({
   }).index("by_email", ["email"]),
 
   // A report keeps its lines after the chat is swept, for leaders to review.
+  // Deleting an account swaps its email on either side for a `deleted-` tag
+  // of its own (account.wipe), keeping the report.
   worldReports: defineTable({
     reporterEmail: v.string(),
     reportedEmail: v.string(),
@@ -388,6 +393,7 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index("by_reporterEmail_and_createdAt", ["reporterEmail", "createdAt"])
+    .index("by_reportedEmail", ["reportedEmail"])
     .index("by_createdAt", ["createdAt"]),
 
   worldPokes: defineTable({
