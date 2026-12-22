@@ -1,0 +1,8 @@
+{
+  "recipe": "1833e679218d340b5b71ff14a2c504e9a6e1776d958d50869fb6471ca1b4bc9a",
+  "images": {
+    "swoop-peaks.png": "dc70ed0bc7820253fe3d6362da63ff05f783613fcc7390a0e10c670f5e6d84f7",
+    "swoop-sky.png": "867c9b8489428c431d8be39d72d16db08259235074e20bf0db933dd3c385b9c9",
+    "swoop-woods.png": "afe956252252b0c55a2cc5a14b168dd41c892a23bdd5a318795ff04661e05d15"
+  }
+}

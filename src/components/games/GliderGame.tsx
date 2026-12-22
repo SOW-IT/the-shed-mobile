@@ -33,7 +33,7 @@ import { newSeed } from "@/lib/games/random";
 import { fixedColours, fonts } from "@/theme";
 import type { Look } from "@shared/world";
 import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
-import { PanResponder, Platform, StyleSheet, Text, View } from "react-native";
+import { Image, PanResponder, Platform, StyleSheet, Text, View } from "react-native";
 import { CharacterPicker, useAvatarArt, useGameLook, type AvatarArt } from "./GameCharacter";
 import { GameFrame, useGameSession, useLatest } from "./GameFrame";
 import type { LeaveGuard } from "./GameFrame";
@@ -411,27 +411,21 @@ const WorldBar = ({ state, dark }: { state: GliderState; dark: boolean }) => {
   );
 };
 
-/** Round hills far off, sliding past slower than the ground. */
-const FarHills = ({ shift, width, colour, size, top }: { shift: number; width: number; colour: string; size: number; top: number }) => {
+const SKY = require("../../../assets/images/arcade/swoop-sky.png") as number;
+const PEAKS = require("../../../assets/images/arcade/swoop-peaks.png") as number;
+const WOODS = require("../../../assets/images/arcade/swoop-woods.png") as number;
+
+/** A panorama is wider than the widest board including its side margins.
+ * Only the strip moves. Its two copies stay mounted across the wrap. */
+const Range = ({ shift, height, colour, near }: { shift: number; height: number; colour: string; near: boolean }) => {
+  const span = Math.ceil(height * (near ? 2.5 : 3));
+  const source = near ? WOODS : PEAKS;
+  const tile = { width: span, height: height * (near ? 0.51 : 0.69) };
   return (
-    <>
-      {farHillTiles(shift, width, size * 1.3).map(({ tile, left, stagger }) => (
-        <View
-          key={tile}
-          style={[
-            styles.farHill,
-            {
-              backgroundColor: colour,
-              width: size * 2,
-              height: size * 2,
-              borderRadius: size,
-              left: left - size * 0.5,
-              top: top + stagger * size * 0.14,
-            },
-          ]}
-        />
-      ))}
-    </>
+    <View style={[styles.range, { top: height - tile.height, transform: [{ translateX: -(((shift % span) + span) % span) }] }]}>
+      <Image source={source} resizeMode="stretch" tintColor={colour} style={tile} />
+      <Image source={source} resizeMode="stretch" tintColor={colour} style={tile} />
+    </View>
   );
 };
 
@@ -499,7 +493,12 @@ const Scene = ({ state, width, height, look }: { state: GliderState; width: numb
   const dusk = Math.max(0, (progress - 0.72) / 0.28);
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: sky }]} testID="glider-scene">
-      {STARS.map((star) => (
+      <Image
+        source={SKY}
+        resizeMode="stretch"
+        style={[styles.sun, { left: -reach.left, width: width + reach.left + reach.right, height: height * 0.86, opacity: 1 - dusk * 0.85 }]}
+      />
+      {progress > 0.82 && STARS.map((star) => (
         <View
           key={`${star.x}`}
           style={[styles.star, { backgroundColor: c.star, left: star.x * width, top: star.y * height, opacity: Math.max(0, (progress - 0.82) / 0.18) }]}
@@ -519,19 +518,17 @@ const Scene = ({ state, width, height, look }: { state: GliderState; width: numb
         testID="glider-sun"
       />
       <View style={[styles.reach, { left: -reach.left, width: width + reach.left + reach.right, height }]} pointerEvents="none">
-        <FarHills
+        <Range
           shift={parallaxShift(anchor, "far") * steadyPx - reach.left}
-          width={width + reach.left + reach.right}
+          height={height}
           colour={blend(farHillColour, c.night, dusk * 0.6)}
-          size={height * 0.42}
-          top={height * 0.42}
+          near={false}
         />
-        <FarHills
+        <Range
           shift={parallaxShift(anchor, "near") * steadyPx - reach.left}
-          width={width + reach.left + reach.right}
+          height={height}
           colour={blend(nearHillColour, c.night, dusk * 0.6)}
-          size={height * 0.32}
-          top={height * 0.6}
+          near
         />
         {cloudY > -80 && cloudY < height + 40 ? (
           <CloudBand
@@ -782,7 +779,7 @@ const styles = StyleSheet.create({
   pennantText: { fontFamily: fonts.display, fontSize: 18, color: c.label },
   star: { position: "absolute", width: 3, height: 3, borderRadius: 1.5 },
   sun: { position: "absolute", left: 0, top: 0 },
-  farHill: { position: "absolute" },
+  range: { position: "absolute", left: 0, flexDirection: "row" },
   reach: { position: "absolute", top: 0 },
   flagClip: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
   boardClip: { position: "absolute", overflow: "hidden" },
