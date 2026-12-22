@@ -2,7 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { JOB_SKILL_TABLE } from "@shared/plainsJobs";
 import { plains as colours } from "../palette";
 import { ZONE_FADE_MS } from "./fieldEffects";
-import { Streak } from "./fxParts";
+import { Disc, Streak } from "./fxParts";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 
 // The Mage's fourth skill (docs/plains/plans/skills-layer3.md, section 4): Arcane Orb's orb rolling out ahead. Meteor
@@ -14,10 +14,6 @@ type Spot = { x: number; z: number };
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 /** How high the orb rolls, in units: above a slime, below a bull's head. */
 const ORB_HIGH = 0.55;
-
-const Disc = ({ at, size, colour, opacity, squash = 1 }: { at: { x: number; y: number }; size: number; colour: string; opacity: number; squash?: number }) => (
-  <View style={{ position: "absolute", left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, borderRadius: size / 2, backgroundColor: colour, opacity, transform: [{ scaleY: squash }] }} />
-);
 
 /**
  * Arcane Orb (Orb Explosion's, Chain Reaction's): a ball of arcane light that rolls from the Mage along `heading` at

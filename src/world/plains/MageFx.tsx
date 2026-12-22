@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { plains as colours } from "../palette";
 import { ZONE_FADE_MS } from "./fieldEffects";
-import { EDGE_ONLY, GroundRing, Streak } from "./fxParts";
+import { Dot, EDGE_ONLY, GroundRing, Streak } from "./fxParts";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 
 type Spot = { x: number; z: number };
@@ -13,12 +13,6 @@ const easeOut3 = (t: number) => 1 - (1 - t) * (1 - t) * (1 - t);
 /** In over the first moments, out over the last ZONE_FADE_MS after `lasts`. */
 const zoneFade = (age: number, lasts: number, inMs = 160) => clamp01(age / inMs) * clamp01((lasts + ZONE_FADE_MS - age) / ZONE_FADE_MS);
 const wrap = (n: number) => ((n % 1) + 1) % 1;
-
-const Dot = ({ cam, at, height, size, colour, opacity }: { cam: PlainsCamera; at: Spot; height: number; size: number; colour: string; opacity: number }) => {
-  const centre = cam.project([at.x, height, at.z]);
-  const across = Math.max(0, size * cam.k);
-  return <View style={{ position: "absolute", left: centre.x - across / 2, top: centre.y - across / 2, width: across, height: across, borderRadius: across / 2, backgroundColor: colour, opacity }} />;
-};
 
 const WORM_PULSE_MS = 400;
 const WORM_FIRST_MS = 300;

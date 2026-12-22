@@ -1,11 +1,11 @@
 import { StarfallFx, StormWallFx } from "./ArcherLayer3Fx";
 import { memo } from "react";
-import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { JOB_SKILL_TABLE, type WeaponKind } from "@shared/plainsJobs";
 import { flatQuad } from "../Shapes";
 import { garden, plains as colours } from "../palette";
 import { ARROW_FLIGHT_MS, FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, ZONE_FADE_MS, zoneLasts } from "./fieldEffects";
-import { EDGE_ONLY, GroundRing, Streak } from "./fxParts";
+import { Disc, EDGE_ONLY, GroundRing, Streak } from "./fxParts";
 import { ArrowStormFx, FallingStarFx } from "./ArcherFx";
 import { GuardianLightFx, NovaBurstFx, SanctuaryFx, WormholeFx } from "./MageFx";
 import { HallowedGroundFx, LifewardFx, ShockStepFx, SingularityFx } from "./MageLayer3Fx";
@@ -107,7 +107,7 @@ export const FireballShot = ({ cam, from, to, rise, age, burst, big = false }: {
   const start = cam.project([from.x, FIREBALL_FROM_HEIGHT, from.z]);
   const end = groundUnder(cam, to, rise);
   const ball = FIREBALL_SIZE * cam.k * (big ? PYROBLAST_SIZE : 1);
-  const disc = (look: StyleProp<ViewStyle>, at: { x: number; y: number }, size: number, opacity: number, squash = 1): StyleProp<ViewStyle> => [look, { left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, borderRadius: size / 2, opacity, transform: [{ scaleY: squash }] }];
+  const disc = (colour: string, at: { x: number; y: number }, size: number, opacity: number, squash = 1, key?: number) => <Disc key={key} at={at} size={size} colour={colour} opacity={opacity} squash={squash} />;
   if (age < FIREBALL_FLIGHT_MS) {
     const flown = Math.max(0, age) / FIREBALL_FLIGHT_MS;
     const at = (share: number) => ({ x: start.x + (end.x - start.x) * share, y: start.y + (end.y - start.y) * share - FIREBALL_ARC * cam.k * 4 * share * (1 - share) });
@@ -128,23 +128,23 @@ export const FireballShot = ({ cam, from, to, rise, age, burst, big = false }: {
     const wakeJoint = at(Math.max(0, flown - 0.05));
     return (
       <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={big ? "plains-shot-pyroblast" : "plains-shot-fireball"}>
-        <View style={disc(styles.fireFill, under, ball * 2.7 * flicker, 0.85 * groundDim, TILT)} />
-        <View style={disc(styles.fireGlow, under, ball * 1.25 * flicker, 0.18 * groundDim, TILT)} />
+        {disc(colours.fireFill, under, ball * 2.7 * flicker, 0.85 * groundDim, TILT)}
+        {disc(colours.fireGlow, under, ball * 1.25 * flicker, 0.18 * groundDim, TILT)}
         {FIREBALL_TRAIL.map((back, n) => {
           if (flown <= back) return null;
           const base = at(flown - back);
           const driftUp = ball * (0.45 * back + 0.08 * Math.sin(n * 2.3 + age / 28));
           const driftSide = ball * 0.26 * back * (n % 2 === 0 ? 1 : -1) * Math.cos(n * 1.7);
-          const look = n === 0 ? styles.fireGlow : n < 3 ? styles.fireBall : styles.fireEmber;
-          return <View key={back} style={disc(look, { x: base.x + driftSide, y: base.y - driftUp }, ball * (0.32 - 0.045 * n), 0.88 - 0.16 * n)} />;
+          const look = n === 0 ? colours.fireGlow : n < 3 ? colours.fire : colours.fireEmber;
+          return disc(look, { x: base.x + driftSide, y: base.y - driftUp }, ball * (0.32 - 0.045 * n), 0.88 - 0.16 * n, 1, back);
         })}
         <Streak a={wakeTail} b={wakeJoint} thick={ball * 0.48} colour={colours.fireEmber} opacity={0.65} />
         <Streak a={wakeMid} b={head} thick={ball * 0.86} colour={colours.fire} opacity={0.88} />
-        <View style={disc(styles.fireGlow, head, ball * 1.85 * flicker, 0.36 + 0.08 * Math.sin(age / 21))} />
-        <View style={disc(styles.fireEmber, { x: head.x - ux * ball * 0.08, y: head.y - uy * ball * 0.08 }, ball * 1.12, 0.92)} />
-        <View style={disc(styles.fireBall, head, ball * 0.96, 1)} />
-        <View style={disc(styles.fireGlow, { x: head.x + ux * ball * 0.05, y: head.y + uy * ball * 0.05 }, ball * 0.7, 0.95)} />
-        <View style={disc(styles.fireCore, { x: head.x + ux * ball * 0.11, y: head.y + uy * ball * 0.11 }, ball * (0.44 + 0.04 * Math.sin(age / 14)), 1)} />
+        {disc(colours.fireGlow, head, ball * 1.85 * flicker, 0.36 + 0.08 * Math.sin(age / 21))}
+        {disc(colours.fireEmber, { x: head.x - ux * ball * 0.08, y: head.y - uy * ball * 0.08 }, ball * 1.12, 0.92)}
+        {disc(colours.fire, head, ball * 0.96, 1)}
+        {disc(colours.fireGlow, { x: head.x + ux * ball * 0.05, y: head.y + uy * ball * 0.05 }, ball * 0.7, 0.95)}
+        {disc(colours.fireCore, { x: head.x + ux * ball * 0.11, y: head.y + uy * ball * 0.11 }, ball * (0.44 + 0.04 * Math.sin(age / 14)), 1)}
       </View>
     );
   }
@@ -161,36 +161,28 @@ export const FireballShot = ({ cam, from, to, rise, age, burst, big = false }: {
   const bloom = Math.max(0, 1 - share * 2.1);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-fireball-burst">
-      <View style={disc(styles.fireSmoke, foot, scorch, 0.65 * (1 - share * share), TILT)} />
+      {disc(colours.fireSmoke, foot, scorch, 0.65 * (1 - share * share), TILT)}
       {ring > 0 ? (
         <>
-          <View style={disc(styles.fireFill, foot, ring, 1 - share, TILT)} />
-          <View style={[disc(styles.fireRing, foot, ring, 0.92 * (1 - share * share), TILT), { borderWidth: ringBorder }]} />
+          {disc(colours.fireFill, foot, ring, 1 - share, TILT)}
+          <GroundRing cam={cam} at={to} radius={ring / 2 / cam.k} fill="transparent" edge={colours.fire} opacity={0.92 * (1 - share * share)} width={ringBorder * TILT} />
         </>
       ) : null}
-      {FIREBALL_SMOKE.map(({ dx, dy, scale }) => (
-        <View
-          key={dx}
-          style={disc(
-            styles.fireSmoke,
-            { x: end.x + dx * ball * (0.4 + 1.1 * softOut), y: end.y - dy * ball * (0.25 + 1.35 * softOut) },
-            ball * scale * (0.55 + 0.75 * softOut),
-            0.65 * Math.sin(Math.PI * share) * (1 - 0.35 * share),
-          )}
-        />
-      ))}
+      {FIREBALL_SMOKE.map(({ dx, dy, scale }) =>
+        disc(colours.fireSmoke, { x: end.x + dx * ball * (0.4 + 1.1 * softOut), y: end.y - dy * ball * (0.25 + 1.35 * softOut) }, ball * scale * (0.55 + 0.75 * softOut), 0.65 * Math.sin(Math.PI * share) * (1 - 0.35 * share), 1, dx)
+      )}
       {FIREBALL_EMBERS.map(({ angle, far, peak, size }, n) => {
         const rad = reach * far * (1 - (1 - share) ** 2.2);
         const groundY = foot.y + Math.sin(angle) * rad * TILT;
         const arcY = ball * peak * 4 * share * (1 - share);
         const spot = { x: foot.x + Math.cos(angle) * rad, y: groundY - rise * (1 - share) - arcY };
-        const look = share > 0.55 ? styles.fireEmber : n % 2 === 0 ? styles.fireGlow : styles.fireBall;
-        return <View key={angle} style={disc(look, spot, ball * size * (1 - 0.68 * share), (1 - share) * (1 - 0.2 * share))} />;
+        const look = share > 0.55 ? colours.fireEmber : n % 2 === 0 ? colours.fireGlow : colours.fire;
+        return disc(look, spot, ball * size * (1 - 0.68 * share), (1 - share) * (1 - 0.2 * share), 1, angle);
       })}
-      <View style={disc(styles.fireEmber, end, ball * (1.2 + 2.3 * out), 0.55 * bloom)} />
-      <View style={disc(styles.fireBall, end, ball * (1.0 + 1.8 * out), 0.75 * bloom)} />
-      <View style={disc(styles.fireGlow, end, ball * (1.1 + 1.8 * out), 0.8 * flash)} />
-      <View style={disc(styles.fireCore, end, ball * (0.85 + 1.15 * out), flash)} />
+      {disc(colours.fireEmber, end, ball * (1.2 + 2.3 * out), 0.55 * bloom)}
+      {disc(colours.fire, end, ball * (1.0 + 1.8 * out), 0.75 * bloom)}
+      {disc(colours.fireGlow, end, ball * (1.1 + 1.8 * out), 0.8 * flash)}
+      {disc(colours.fireCore, end, ball * (0.85 + 1.15 * out), flash)}
     </View>
   );
 };
@@ -561,13 +553,6 @@ export const Bow = ({ cam, hand, angle, look, draw, nocked }: { cam: PlainsCamer
 };
 
 const styles = StyleSheet.create({
-  fireGlow: { position: "absolute", backgroundColor: colours.fireGlow },
-  fireBall: { position: "absolute", backgroundColor: colours.fire },
-  fireEmber: { position: "absolute", backgroundColor: colours.fireEmber },
-  fireCore: { position: "absolute", backgroundColor: colours.fireCore },
-  fireRing: { ...EDGE_ONLY, position: "absolute", borderWidth: 3, borderColor: colours.fire },
-  fireFill: { position: "absolute", backgroundColor: colours.fireFill },
-  fireSmoke: { position: "absolute", backgroundColor: colours.fireSmoke },
   clawHalo: { position: "absolute", backgroundColor: colours.claw, opacity: 0.35 },
   clawFlash: { position: "absolute", backgroundColor: colours.clawCore },
   cross: { position: "absolute", borderRadius: 1 },
