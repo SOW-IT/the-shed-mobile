@@ -1670,7 +1670,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
   const restSpot = restSpotIn(map);
   const mood = useMood();
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, mood ? styles.pastDusk : null]}>
       <Reanimated.View style={[StyleSheet.absoluteFill, sliding]} testID="plains-world">
         {dark ? <DarkGround frames={frames} cam={flat} sight={(view) => camFor(size, view, bottomClear)} dark={dark} depth={GROUND_DEPTH} /> : <FieldArt cam={flat} map={map} />}
         {dark ? null : (
@@ -2800,6 +2800,8 @@ const textShadow = { textShadowColor: colours.textShadow, textShadowOffset: { wi
 
 const styles = StyleSheet.create({
   fill: { flex: 1, overflow: "hidden", backgroundColor: colours.fieldSpot },
+  // What shows past the edge of a lit map, where the camera drops below it to clear the controls.
+  pastDusk: { backgroundColor: colours.moodGround },
   hidden: { opacity: 0 },
   stickRing: { position: "absolute", width: STICK_RADIUS * 2, height: STICK_RADIUS * 2, borderRadius: STICK_RADIUS, backgroundColor: colours.well, borderWidth: 1.5, borderColor: colours.ring },
   stickKnob: { position: "absolute", width: 40, height: 40, borderRadius: 20, backgroundColor: colours.knob },

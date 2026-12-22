@@ -973,6 +973,7 @@ export const plains = {
   moodTints: { ember: "#FF8420", arcane: "#B583FF", holy: "#FFE08A", frost: "#7FE4FF", heal: "#7DF0A0" },
   moodSun: "#FFDCA0",
   moodAir: "#7C9FD4",
+  moodGround: "#6B7FA0",
   metroSpot: "#E9C46A",
   tooLow: "#E0514F",
   tuft: "#5E9E4E",
