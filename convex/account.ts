@@ -311,15 +311,14 @@ async function deleteByEmail(
 }
 
 export const wipe = internalMutation({
-  // The tag stands in for the email on World reports: random, so it leads back to no one, and kept on the user
-  // until the last pass, so one person's reports share it even when two wipes of theirs overlap. `tag` is only
-  // read from passes scheduled before the user kept it.
-  args: { userId: v.id("users"), tag: v.optional(v.string()) },
+  args: { userId: v.id("users") },
   returns: v.null(),
-  handler: async (ctx, { userId, tag: given }) => {
+  handler: async (ctx, { userId }) => {
     const user = await ctx.db.get("users", userId);
     if (!user) return null;
-    const tag = user.deletionTag ?? given ?? `deleted-${crypto.randomUUID()}`;
+    // What stands in for the email on World reports: random, so it leads back to no one, and kept on the user until
+    // the last pass, so one person's reports share it even when two wipes of theirs overlap.
+    const tag = user.deletionTag ?? `deleted-${crypto.randomUUID()}`;
     if (user.deletionTag === undefined) await ctx.db.patch("users", userId, { deletionTag: tag });
 
     const sessions = await ctx.db
