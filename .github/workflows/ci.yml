@@ -72,12 +72,12 @@ jobs:
           RELEASE_CONFIGURED: ${{ secrets.RELEASE_DEPLOY_KEY != '' || secrets.RELEASE_PUSH_TOKEN != '' }}
         run: node scripts/ci-main-gate.mjs
 
-  # Lint, Expo versions, knip, typecheck and every unit test with the
-  # coverage thresholds, in one job. They were seven (Lint; Typecheck, knip
-  # and Expo versions; four test shards; and this one waiting on them), each
-  # paying for its own runner, checkout and `npm ci`: about 1.7 min of tests a
-  # shard, against the org's 20 jobs at once that six open PRs queued behind
-  # (30 Nov). Every check runs even when one before it failed, so one run
+  # Lint, Expo versions, knip, typecheck and every unit test, with the
+  # coverage thresholds (all but the game simulations), in one job. They were
+  # seven (Lint; Typecheck, knip and Expo versions; four test shards; and this
+  # one waiting on them), each paying for its own runner, checkout and
+  # `npm ci`: about 1.7 min of tests a shard, against the org's 20 jobs at
+  # once that six open PRs queued behind (30 Nov). Every check runs even when one before it failed, so one run
   # reports them all; the job fails if any did.
   ci:
     needs: [main-gate]
@@ -109,10 +109,18 @@ jobs:
           "EXPO_OFFLINE=1 npx expo install --check"
           "npx knip"
           "npx tsc --noEmit"
+      # The game simulations (src/lib/games) run in a step of their own,
+      # without coverage: V8's coverage counters run in every file, and made
+      # them about 2.4 times slower, while coverage only measures convex/ and
+      # shared/, and leaving them out changed none of it (22 Dec 2026).
       - name: Unit tests, with the coverage thresholds
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npx vitest run --coverage
+        run: npx vitest run --coverage --exclude 'src/lib/games/**'
         timeout-minutes: 12
+      - name: Game simulation tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npx vitest run src/lib/games
+        timeout-minutes: 6
       - name: Lint, Expo versions, knip and typecheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/ci-alongside.mjs wait
