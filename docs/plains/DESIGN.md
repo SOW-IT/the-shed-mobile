@@ -1867,18 +1867,18 @@ Built after Warrior upgrades (#867) merged. One round, asked 9 Dec 2026. Daniel 
 | Boss | HP (round's offer → built) | EXP | Touch | Big move damage |
 | --- | --- | --- | --- | --- |
 | Giant Snail (Lv. 10) | 840 → **1,050** | 150 → **190** | 22-27 → **27-32** | stomp 34-42 → **40-48** |
-| Giant Monkey (Lv. 19) | 3,600 → **4,500** | 460 → **580** | 46-53 | coconuts 32-38 each, charge 70-80 |
+| Giant Monkey (Lv. 19) | 3,600 → **4,500** | 460 → **580** | 46-53 (42-48 since `feat/more-boss-moves`) | coconuts 32-38 each, charge 70-80 |
 | Giant Bull (Lv. 28) | 6,500 → **8,100** | 770 → **960** | 64-72 | two stomps 95-110 each, charges 85-98 each |
 
 - **Q4, EXP**: ✅ each boss pays the same EXP per HP as its map's harder monster (the snake's rate for the Giant Monkey, the bull's for the Giant Bull), split by damage dealt as for the Giant Snail. The numbers grow with Q3's HP, as the table shows. The Giant Snail keeps its EXP per HP (150 / 840) at its new HP.
-- **Q5, touch**: ✅ the Giant Monkey's is 46-53 and the Giant Bull's 64-72.
+- **Q5, touch**: ✅ the Giant Monkey's is 46-53 (42-48 since `feat/more-boss-moves`, when it began to stomp) and the Giant Bull's 64-72.
 - **Q6, hit stun**: ✅ "go with rec". No hit stuns or pushes the Giant Monkey or the Giant Bull, so they keep coming. The Giant Snail stays as it is: hits stun and push it except while it stomps.
 - **Q7, the Giant Monkey's coconuts**: ✅ "throw coconuts one after another to where the player is as one move, another move is to throw coconuts all around in a star". These are two moves, each with its own red rings. **Picked**:
   - **Barrage**: a 0.6 s wind-up, then **5 coconuts 0.35 s apart**. Each is aimed at where whoever it chases stands at that throw and lands 0.55 s later in a ring 0.85 wide, so each ring shows for 0.55 s before it lands. Each coconut does 32-38 with a small knockback (0.6). Keep moving to dodge it.
   - **Star**: a 0.9 s wind-up showing every ring at once, then **16 coconuts**: 8 rays every 45 degrees, the first toward whoever it chases, a coconut at 2 and at 4 units along each. Each lands in a ring 0.85 wide for 32-38, and you're hit once however many rings you stand in. Rings off the map are left out (`starMarks`). Built: at 2 units the rings of neighbouring rays touch, so the gaps are right beside it (within 1.15 units), between two rays out at 4 units, and past 4.85 units.
 - **Q8, the Giant Monkey's charge**: ✅ 0.8 s pawing with a lane mark 6 units long and 1.6 wide, then a rush along it in 0.5 s. It hits whoever it runs over for 70-80, with knockback 1.8, then stands winded for 0.8 s.
-- **Q9, how often**: ✅ one move every 3 to 6 s while it chases (`gapAfter`), picked at random from the moves it can make from where it stands. The charge needs whoever it chases 2.5 to 6 units away. The barrage and the star work at any range up to 6.
-- **Q10, the Giant Bull's moves**: ✅ the **stomp** is **two stomps back to back** (Daniel, 8:52am: "giant bull should stomp 2 in a row"), each with its own wind-up ring 3.0 wide for 95-110, used when the player is close. **Picked**: the first winds up for 1.2 s; the second starts its wind-up as soon as the first lands, where the bull still stands, so a player still in the ring after the first is hit by the second unless they move out. Built with a **1.0 s** second wind-up, not the 0.9 s first written here: a hit gives 1 s of bump guard (`BUMP_GUARD_MS`), so at 0.9 s the second stomp could never hurt anyone the first had hit. The **triple charge** is three 5-unit charges, re-aimed before each with a 0.4 s paw between them, at 85-98 each, then 1 s winded, used from 3 to 6 units. It makes one move every 3 to 6 s.
+- **Q9, how often**: ✅ one move every 3 to 6 s while it chases (`gapAfter`), picked at random from the moves it can make from where it stands. The charge needs whoever it chases 2.5 to 6 units away. The barrage and the star work at any range up to 6. (Since `feat/more-boss-moves` it stomps up close too, by turns with these.)
+- **Q10, the Giant Bull's moves**: ✅ the **stomp** is **two stomps back to back** (Daniel, 8:52am: "giant bull should stomp 2 in a row"), each with its own wind-up ring 3.0 wide for 95-110, used when the player is close. **Picked**: the first winds up for 1.2 s; the second starts its wind-up as soon as the first lands, where the bull still stands, so a player still in the ring after the first is hit by the second unless they move out. Built with a **1.0 s** second wind-up, not the 0.9 s first written here: a hit gives 1 s of bump guard (`BUMP_GUARD_MS`), so at 0.9 s the second stomp could never hurt anyone the first had hit. The **triple charge** is three 5-unit charges, re-aimed before each with a 0.4 s paw between them, at 85-98 each, then 1 s winded, used from 3 to 6 units. It makes one move every 3 to 6 s. (Since `feat/more-boss-moves` it also kicks three rocks, at any range up to 6.)
 - **Q11, where, when and credit**: ✅ "only alive, not dead, make it 1min to 1.5min for all 3". The Giant Monkey appears only in The Forest 3 and the Giant Bull only in The Highlands 3, one at a time, on top of the normal monsters. **For all three bosses** (the Giant Snail included):
   - The first spawn comes 1 to 1.5 minutes after the room opens, and each respawn 1 to 1.5 minutes after a kill. This is the orchestrator's reading of "1min to 1.5min": it replaces 1 to 2 and 3 to 5 minutes.
   - Credit goes only to players who hit it and are alive on the map when it dies. Players who are dead or have left get nothing; before, a dead player still got EXP.
@@ -2225,7 +2225,7 @@ Work item 2a of the next-work guide (#862). Daniel, 8 Dec: "The Ruins 1-3: Lv. 2
 | Golem King (boss) | Ruins 3 | 36 | 12,000 | 84-95 | 2,110 | 0.25 / 0.42 | trot | slam, boulders | Golem core, 20% |
 
 - **The bat darts in and out** (Q5): the hawk's dive (`MoveSpec` kind `dive`, the same `flies`, `TAKEOFF_MS`, `HAWK_HIGH` and `ORBIT_RADIUS`), with a quicker dive (300 ms, the hawk's 350), shorter gaps (2.0 to 3.2 s, the hawk's 2.9 to 4.3) and a shorter stay on the ground after (`lowMs` 1.6 s, the hawk's 2.5), so it is in reach in short bursts. Its dive does 61-69 (about 15% over its touch, as the hawk's), knockback 0.8. **Picked**: these numbers; tune them on staging if bats feel like a chore.
-- **Skeletons and mummies**: nothing decided (the guide), so plain chasers with no move.
+- **Skeletons and mummies**: nothing decided (the guide), so plain chasers with no move. (Since `feat/more-boss-moves` a skeleton throws a bone and a mummy breathes grave dust.)
 - **The stone golem slams** (Q5, "slow heavy hitters"): the slowest walker of the Ruins (chase 0.40), with the hardest touch, and a slam: within 1.3 units it stands still for 1 s over a red ring of 1.5 round itself, then hurts whoever is still in it for 96-108 (knockback 1.4); then 3.5 to 6 s before the next. It is the boss `StompSpec` on a regular monster: the room's stomp code ran for any monster with one already, and a hit no longer stuns or pushes any monster winding up a stomp (it was bosses only, the one kind that had one). **Picked**: the slam, over the guide's "none".
 - **The Golem King** (Q7, Q16; #872's rules for every boss): Lv. 36, one above The Ruins 3's top; 12,000 HP (about 8.6 golems, the Giant Bull is 8.4 bulls), so a fight is a little longer than the Giant Bull's; the stone golem's EXP per HP (2,110), split by damage among those alive on the map at the kill; steady (no hit stuns or pushes it). It comes 1 to 1.5 minutes after the room opens and after each kill, with the banner "Stone grinds on stone in The Ruins 3...". Up close (3 units) it slams a 3.2 ring round itself (1.3 s wind-up, 120-138, knockback 1.7); from 3 to 7 units it throws boulders, either four at where you stand, 0.45 s apart (90-104 each, ring 1.0), or twelve all round it at once on six rays at 2.5 and 5 units (90-104, you're hit once). One move every 3 to 6 s. Drops 1 in 10: a Runed helmet, a Runed plate or the killer's Lv. 30 class weapon, a third each (the Giant Bull's drop list: there is no Lv. 40 gear until work item 2c), and its spoil, a Golem core, at 20%. The phone draws its boulders where the Giant Monkey's coconuts go (`MoveFx.tsx`, `SHOT_ART`). **Picked**: its moves, HP, damage and banner.
 - **The shut Mountains gate**: the shut-gate code moved, not removed. `RUINS` became `MOUNTAINS` (`{ title: "The Mountains", recommended: [35, 47], note: "Coming soon", closed: "The Mountains aren't open yet" }`), and The Ruins 3's far gate (`FAR_GATE`) is shut with it until work item 3. A shut gate now carries its own `closed` text, which the note under it reads (`plains-shut-note`), and its label is `plains-portal-shut`. The World map's locked spot is now The Mountains (`LOCKED_SPOTS`, `world-map-spot-mountains`), past The Ruins 3 on a dashed road, in a region of its own with snowy peaks (`worldMapArt.ts`, ground `mountains`); tapping it says "The Mountains aren't open yet." The Highlands' _Avoid_ list drops "mountains" (Q8).
@@ -2278,7 +2278,7 @@ Daniel, 9 Dec: "after the mountains change, think of a new area to go from the h
 - **Poison** (new `MonsterSpec.poison`, the scorpion's): a touch that lands starts four more ticks, one a second, of 14 to 17 each (about 13% of the touch each, 55% in all). A second sting starts the four again; it never stacks. A tick goes through armour (it is not a touch) but Iron Wall and a shield cut it as they cut a touch; it doesn't push, counts as a hurt for the teleport's calm, and skips while you're safe (respawn shield, standing at the start). It ends on death, on leaving the map and after the fourth. The room sends each tick as a `hurt` with `poison: true`; the phone shows it as a smaller green number (`colours.poison`). Combat stays in the room: no Convex call a tick. **Picked**: these numbers.
 - **The burrow** (new `MoveKind` `burrow`, the sand worm's and the Sand Wyrm's): from 2.5 to 7 units it sinks for 1 s while a red ring (radius 1.3) marks where you stand, runs under the sand for 0.5 s to it and bursts up, hurting whoever is still in the ring for 126 to 142 (about 15% over its touch, as the hawk's dive), knockback 1.4; then 3.5 to 5.5 s before the next. Under 2.5 it just bites. It reuses the charge's flight between two spots (`stepMove`), the ring the room already sends for a throw (`markShape`), and a pose on the phone (`burrowPose`): flattening into the sand in the wind-up, a low mound in flight, up at the end. **Picked**: these numbers.
 - **The vulture** is the hawk's dive (`MoveSpec` kind `dive`, with `flies`, the hawk's take-off, height and circling), slower to start again (gaps 2.6 to 4 s) and longer on the ground after (`lowMs` 2.2 s); 137 to 154, knockback 1.0. Gemini's art isn't in yet (see Art).
-- **The Sand Wyrm** (#872's rules for every boss): Lv. 63, one above The Desert 3's top; 65,000 HP (about 8.6 vultures, the Golem King is 8.6 golems); the vulture's EXP per HP rounded (18,900), split by damage among those alive on the map at the kill; steady. It comes 1 to 1.5 minutes after the room opens and after each kill, with the banner "The sand shifts in The Desert 3...". Up close (3 units) it thrashes a 3.2 ring round itself (1.3 s wind-up, 200 to 225, knockback 1.7); from 3 to 9 units it burrows at you (ring 2.0, 175 to 195, knockback 1.8), and from 3 to 7 it may send sand up all round it on eight rays at 2.5 and 5 units (160 to 180, you're hit once), drawn as sand clumps where the Giant Monkey's coconuts go. One move every 3 to 6 s. Drops 1 in 10: a Sunforged helmet, a Sunforged plate or the killer's Lv. 50 class weapon, a third each, and its spoil, a Worm tooth, at 20%. **Picked**: its name, moves, HP, damage and banner.
+- **The Sand Wyrm** (#872's rules for every boss): Lv. 63, one above The Desert 3's top; 65,000 HP (about 8.6 vultures, the Golem King is 8.6 golems); the vulture's EXP per HP rounded (18,900), split by damage among those alive on the map at the kill; steady. It comes 1 to 1.5 minutes after the room opens and after each kill, with the banner "The sand shifts in The Desert 3...". Up close (3 units) it thrashes a 3.2 ring round itself (1.3 s wind-up, 200 to 225, knockback 1.7); from 3 to 9 units it burrows at you (ring 2.0, 175 to 195, knockback 1.8), and from 3 to 7 it may send sand up all round it on eight rays at 2.5 and 5 units (160 to 180, you're hit once), drawn as sand clumps where the Giant Monkey's coconuts go. One move every 3 to 6 s. (Since `feat/more-boss-moves` it also blasts sand in a cone, at any range up to 7.) Drops 1 in 10: a Sunforged helmet, a Sunforged plate or the killer's Lv. 50 class weapon, a third each, and its spoil, a Worm tooth, at 20%. **Picked**: its name, moves, HP, damage and banner.
 - **Sunforged armour** (tier 9, its own gold metal, `tierMetal`): a Lv. 60 helmet (18 Defence, 280 coins) and plate (23, 370), the next step on #876's line (Defence +2 and +3 a tier would be 17 and 22; one more each keeps the set at 32% of the Lv. 60 on-level touch, the vulture's 119-134, inside the 30% to 45% band, where 39 would sit at 30.8%; prices keep #876's widening gaps). The Sand Wyrm drops it, and so does any Lv. 57 monster (`gearDropsAt`: the vulture); scorpions and sand worms drop Dragonscale. It is sold with the other Lv. 30 and up gear: Wilfred's today, Daniel Kim's once The Outpost lands (its seller rule is by level, so Sunforged needs nothing more there). (Since `feat/plains-outpost` it is Daniel Kim's.) **Nobody can wear it yet**: it needs Lv. 60 and the cap is 50, so until the cap rises it is a trophy and a sell. **Picked**: the name, numbers and colour.
 - **The World map** is 1,230 wide (was 960): The Desert 1 to 3 at x 1,012, 1,092 and 1,172 (top, middle, top rows), on a road on from The Highlands 3, in The Desert region (960 to 1,230, ground `desert`: dunes and little cacti). Redrawn with `node scripts/world-map-art.mjs`.
 - **Quests** (three a signpost; coins carry on from The Ruins; EXP from `questExp`):
@@ -2361,7 +2361,7 @@ The second half of work item 3 (#862), split from The Mountains 1 to 3 (#877) as
 
 - **Ice breath** (`kind: "breath"`, a new `MoveKind`): from 3.2 to 6 units off (past its stomp's reach, so it never breathes up close), the Great Yeti faces whoever it chases for 1 s (0.75 s winding up, 0.25 s breathing) while a cone shows on the ground from its feet out to 6 units, 0.5 radians either side of its aim (`MoveSpec.cone`, `inCone`). The mark is the triangle whose far side touches the end of the reach (`breathMarkCorners`), so it holds the whole sector the breath hits, projected corner by corner so it stays true on a slant. As the second ends, everyone in the cone takes 118-134 (a little under its touch), knockback 0.6, and walks at `CHILLED_PACE` (0.55) for 3 s (`MoveSpec.chillMs`, `Fighter.chilledUntil`). The room sends `chilledUntil` on the fighter while it lasts, so your own phone predicts your walk at the same pace (`walkPace`, which multiplies the Ultimates' pace by the chill).
 - **Avalanche** (`kind: "avalanche"`): from 3.2 to 9 units off, it slams the ground (the stomp's pose) for 1.5 s while three lanes, 3.4 apart, one on whoever it chases, show from the fence to the bottom of the field (`avalancheLanes`; a lane off the map is left out). Then a boulder rolls down each lane in 1.6 s (`boulderZ`), hitting whoever it reaches in its lane (0.8 either side of the lane, `BOULDER_RADIUS` 0.6 up and down) once each for 132-150, knockback 1.4 down the field. The longest warning of any move: the way out is to step sideways out of the lane.
-- **Its moves together**: up close, the double stomp (#877); further off, the breath or the avalanche, chosen as the Golem King chooses (`pickMove`), each with the bosses' 3 to 6 s gap.
+- **Its moves together**: up close, the double stomp (#877); further off, the breath or the avalanche, chosen as the Golem King chooses (`pickMove`), each with the bosses' 3 to 6 s gap. (Since `feat/more-boss-moves` it leaps too, at any range up to 7.)
 - **Deep snow** (`MapSpec.snow`, ovals): The Mountains 1 has two patches, 2 three and 3 four, off the packed road between the gates (each oval's edge at least 2 units from the line gate to gate) and away from the start, the signpost and every gate. Walking in it goes at `DEEP_SNOW_PACE` (0.7); `walkStep` reads it, so the room and your phone's prediction agree. Monsters aren't slowed (they would only be easier to outrun on the way to a patch). Drawn under everything as pale ovals with a grey edge (`DeepSnow` in `PlainsView.tsx`), all of a map's patches at once: they never change. Each is a circle squashed up and down (`scaleY`) to the same ellipse `snowPatchAt` slows you in; a box with rounded corners was a capsule, wider at its ends than the snow (CodeRabbit on #880).
 - **Snowfall** (`MapSpec.snowfall`, drawn only): 10 flakes in The Mountains 1, 18 in 2 and 30 in 3, over the screen (not the field), `Snowfall` in `Scenery.tsx`. Cheap on purpose: the flakes are plain Views laid out once on two screen-sized tiles, one above the other, and one animated style slides the pair down and sways it, so a frame costs one transform whatever the count. It ticks on the art clock the birds use (`ART_STEP_MS`), and stands still with the field calm (battery saver, Reduce Motion).
 - **Measured** on the iOS Simulator (iPhone 17 Pro, the dev client, so a debug native build that overstates native work; #875): the new iOS check run twice, once as built and once with every map's `snowfall` set to 0, the app's CPU sampled each second over the 30 s it stands in The Mountains 3. With snow: mean 109%, median 106% (24 samples, 89 to 144). Without: mean 100%, median 100% (26 samples, 91 to 107). So 30 flakes cost about 5% (median) to 9% (mean) of one core on the Simulator, about what one more animated view costs. The Mountains 1's 10 flakes cost the same per frame (one transform for the lot); fewer only means less to draw.
@@ -2576,7 +2576,7 @@ Daniel, 13 Dec 11:23am, to "should the level cap go up from 50 to 65?": "level c
 
 The second groundwork PR of `docs/plains/plans/map-layouts.md`. No map uses any of it yet, so nothing you can see changes; the area PRs turn each map's drawing into its `layout`.
 
-**How to give a map a shape.** `drawnLayout({ round, w, d, boxes, ovals })` in `shared/plainsLayout.ts` takes the numbers as `map-layouts/layouts.mjs` draws them (from the top left corner) and hands back the `layout` and `at(x, z)`, which turns any other spot on the drawing (a gate, the signpost, trees, the boss) into the game's units. Raise `round` whenever the shape or a gate changes.
+**How to give a map a shape.** `drawnLayout({ round, w, d, boxes, ovals })` in `shared/plainsLayout.ts` takes the numbers as `map-layouts/layouts.mjs` draws them (from the top left corner) and hands back the `layout` and `at(x, z)`, which turns any other spot on the drawing (a gate, the signpost, trees, the boss) into the game's units. Raise `round` whenever the shape or a gate changes, or a monster on the map gets a move older apps can't draw.
 
 **As built.**
 
@@ -2600,7 +2600,7 @@ PR 2 of `docs/plains/plans/caverns.md`'s build plan; its "As built (PR 2)" says 
 - **Dark** (`MapSpec.cave`): the phone draws it with PR 1's dark, its lamps the three crystals and the daylight at the mouth (`caveFieldOf`). The "Bright cave light" row shows in Settings on a dark map only.
 - **Crystals** are solid. A hit ahead within reach lights one for `CRYSTAL_LIT_MS` (20 s) on the room's clock (`lightCrystals`, `Field.lit`); the room sends the lit ones in `state`.
 - **In light** (`inLight`): auto-lock takes only monsters in light (someone's own light, a lit crystal, the daylight, or a monster that glows). A hit lands either way.
-- **Glow-worm**: inches (`gait: "inch"`, moving only while it stretches), glows, 4,100 HP. A kill leaves a puddle the phone draws from the `kill` event, lighting 2.5 units for 8 s.
+- **Glow-worm**: inches (`gait: "inch"`, moving only while it stretches), glows, 4,100 HP. (Since `feat/more-boss-moves` it also spits glow.) A kill leaves a puddle the phone draws from the `kill` event, lighting 2.5 units for 8 s.
 - **World map**: The Caverns sit in the "Underground" inset above the island, joined to The Mountains 3 by a dashed tunnel. The island's shape and decor are as before.
 - **Older apps**: no change for them. They don't know `caverns1` (a player saved there sees the Garden), and The Mountains 3's cave mouth is no gate to them: the room's `portal` there is ignored by their own `portalAt`.
 
@@ -3224,3 +3224,64 @@ The three things docs/plains/plans/metro.md agreed and the four map PRs left out
   in 8 s, never more than 2.4 from it), and takes the Warrior through the west gate's doors to The Metro 1 and back,
   each time seeing the doors close round it (`plains-train-doors`). `plains-metro-3` (web) waits for a cricket's chirp
   (`plains-chirp`) before it strikes one. The frame trace hands checks the map's `lamps`.
+
+## More moves for bosses and monsters as built (22 Dec 2026, `feat/more-boss-moves`)
+
+Every boss but the Golem King and the Runaway Engine has one more move, and eight monsters that only walked at you have
+their first. All of it is `MoveSpec` rows in `shared/plains.ts` using the move kinds that were there, so nothing the room
+sends has changed shape. Damage is as rolled, before `MONSTER_STRENGTH` (1.15 above Lv. 3) and armour.
+
+| Boss | New move | Range | Warning | Damage | The way out |
+| --- | --- | --- | --- | --- | --- |
+| Giant Snail | Slime glob: a ring of 1 where you stand, and you walk slowly for 2 s | up to 6 | 0.9 + 0.6 s | 14-17 | step out of the ring |
+| Giant Monkey | Stomp: a ring of 2.4 round itself, knocked back 1.7 | 2.4 | 1.2 s | 32-38 | back off |
+| Giant Bull | Three rocks, 0.7 s apart, each a ring of 0.95 where you stand | up to 6 | 0.8 + 0.6 s | 56-64 each | keep walking |
+| Great Yeti | Leap onto you, a ring of 1.9, then winded for 0.8 s | up to 7 | 0.9 + 0.6 s | 135-154 | step out, then close in |
+| Sand Wyrm | Sand blast: a cone 7 long, and you walk slowly for 2.5 s | up to 7 | 1.0 + 0.3 s | 165-185 | step round to its side |
+| Crystal Spider | Charge along a lane up to 8 long, 3 past you, then winded for 1 s | up to 8 | 0.9 + 0.7 s | 180-202 | sidestep |
+
+| Monster | New move | Range | Warning | Damage | Gap |
+| --- | --- | --- | --- | --- | --- |
+| Lobster | Pincer lunge, then still for 0.3 s | 2.2 | 0.7 + 0.22 s | 18-22 | 8 to 12 s |
+| Boar | Charge, 0.8 past you, then winded for 0.3 s | 2.5 to 4 | 0.6 + 0.38 s | 60-68 | 7 to 10 s |
+| Skeleton | Throws a bone | 2.5 to 5 | 0.7 + 0.55 s | 40-46 | 6 to 9 s |
+| Mummy | Grave dust, a cone 3 long; you walk slowly for 1.5 s | 2.8 | 0.75 + 0.15 s | 30-35 | 11 to 15 s |
+| Wolf | Lunge | 3 | 0.6 + 0.26 s | 95-107 | 5 to 7.5 s |
+| Glow-worm | Spits glow | 2.5 to 5 | 0.9 + 0.55 s | 88-100 | 6 to 9 s |
+| Tunnel rat | Lunge | 2.4 | 0.8 + 0.23 s | 142-158 | 10 to 14 s |
+| Fuse sprite | Five sparks round it at 1.7, clear between them and right beside it | 2.6 | 0.8 + 0.25 s | 165-182 | 9 to 13 s |
+
+- **By turns with the stomp.** A boss's new move can be made up close, so it takes turns with its stomp there
+  (`slammedLast`, as the Golem King's star does). It comes in place of every other stomp, not on top: the gap is still
+  3 to 6 s (the Giant Snail's 2 to 5 after its stomp, 3.5 to 6 after its glob).
+- **No deadlier than before.** Tuned against a seeded fight before and after: someone who stands still and dodges nothing
+  takes about what they did from every monster, alone or in the numbers that chase one person, and someone who keeps
+  walking takes the same or less. So the ordinary monsters' gaps are long (each lunge replaces a touch, not adds to it), the
+  Giant Monkey's stomp is light, and its touch went from 46-53 to 42-48. A held attack can't put off a move, so the
+  lobster's and the mummy's, which a quick weapon used to keep from ever landing a hit, are light and far apart; the
+  boar, the skeleton and the glow-worm make theirs only from 2.5 units off, and only touch you up close. The boar's
+  charge from there brings a group back together instead of scattering it, and the mummy's dust doesn't knock you back,
+  so neither makes a group take longer to beat.
+- **Slowed, then hit.** A slow is never longer than the shortest gap after the move that gave it (2 s, 2.5 s and 1.5 s
+  against 3.5, 3 and 11), so it is over by the time that monster's next warning shows; and all three walk slower than
+  someone slowed.
+- **A pack in turns.** Wolves called to the chase (`rallyPack`) each wait up to a lunge's longest gap before their first,
+  so they don't all lunge in the same half second.
+- **On its ground.** The Great Yeti's leap comes down inside its shelf (`standingGroundOf`) and starts only at someone on
+  it (`startsOnItsGround`), and its landing hurts nobody off it, so the pass stays clear of it. The Crystal
+  Spider's charge stops short of its hollow's edge, as every charge of a boss with a keep does, by as much as its lane is
+  wide each side, so it runs over nobody outside.
+- **From further off** the Giant Bull picks its triple charge twice as often as its rocks, and the Crystal Spider its web
+  twice as often as its charge (`weight: 2`).
+- **Pictures.** What is thrown is drawn with art already there (`SHOT_ART`): slime gel, the boulder, an old bone, a glow
+  sac, a wisp's ember.
+- **Phones on an older bundle** would get the move but no warning: no ring and no wind-up pose, only the landing and the
+  hit. So the 19 maps with a changed monster or boss have a higher `round`, and a phone with the old one is told "This
+  map has changed. Update to play it." there, as when a map is redrawn. They are The Plains 3, The Forest 3, The Beach 2,
+  The Highlands 1 to 3, The Ruins 1 to 3, The Mountains 1 to 3, The Desert 3, The Caverns 1, 2 and 4, and The Metro 1, 2
+  and 4. Every other map plays on as it did.
+- **Left as they were.** The Runaway Engine: a move's marks stay where it began, and it never stops running its loop
+  while it makes one, so a star or barrage would leave its rings behind, and a longer move would hold up its corner
+  steam. The Golem King, the monsters of The Plains 1, and those with something of their own already (the scorpion's
+  poison, the pale newt's hunting in the dark).
+- **Tests.** `shared/plainsMoreMoves.test.ts`, and the rounds in `shared/plainsRoom.test.ts`.

@@ -273,14 +273,14 @@ snakes that lunge), each reached through the far portal of the one before.
 **The Beach**:
 A side road off The Forest 1, for levels 13 to 16: The Beach 1 (Lv. 13-14,
 crabs that scuttle sideways and trotting pigs) and The Beach 2 (Lv. 15-16,
-pigs with ribbons and lobsters). Not the Garden-side Beach older apps reach,
-which is a place of its own and keeps its name.
+pigs with ribbons and lobsters that lunge). Not the Garden-side Beach older
+apps reach, which is a place of its own and keeps its name.
 _Avoid_: Beach (alone, for these maps), coast
 
 **The Highlands**:
 The third field on the main road, for levels 18 to 27, after The Forest 3: The
-Highlands 1 (Lv. 18-21, deer that bound and boars), The Highlands 2 (Lv.
-21-24, boars and hawks that dive) and The Highlands 3 (Lv. 24-27, hawks and
+Highlands 1 (Lv. 18-21, deer that bound and boars that charge), The Highlands 2
+(Lv. 21-24, boars and hawks that dive) and The Highlands 3 (Lv. 24-27, hawks and
 bulls that charge), each reached through the far portal of the one before.
 Since the Ruins opened, The Highlands 3 is off the main road; its far gate
 leads on to The Desert.
@@ -289,13 +289,13 @@ _Avoid_: hills
 **The Ruins**:
 The fourth field on the main road, for levels 23 to 35, through The Highlands
 2's branch gate: The Ruins 1 (Lv. 23-27, bats that dart in and out and
-skeletons), The Ruins 2 (Lv. 27-31, skeletons and mummies) and The Ruins 3 (Lv.
-31-35, mummies and stone golems that slam), each reached through the far
+skeletons that throw bones), The Ruins 2 (Lv. 27-31, skeletons and mummies that
+breathe grave dust) and The Ruins 3 (Lv. 31-35, mummies and stone golems that slam), each reached through the far
 portal of the one before. The Golem King is The Ruins 3's boss.
 _Avoid_: dungeon, temple, tomb
 
 **The Mountains**:
-The field for levels 35 to 47, through The Outpost's far gate: The Mountains 1 (Lv. 35-39, mountain goats that butt and wolves),
+The field for levels 35 to 47, through The Outpost's far gate: The Mountains 1 (Lv. 35-39, mountain goats that butt and wolves that lunge),
 The Mountains 2 (Lv. 39-43, wolves and eagles that dive) and The Mountains 3
 (Lv. 43-47, eagles and yetis that slam), each reached through the far portal
 of the one before. The Great Yeti is The Mountains 3's boss. The Mountains 3's
@@ -491,8 +491,8 @@ _Avoid_: sunlight, entrance light
 
 **Glow-worm**:
 The Caverns 1's monster (Lv. 49): a slow larva that inches along, its tail
-lit, so it shows in the dark. Beaten, it leaves a **puddle** of glow that lights
-the ground round it for 8 seconds. It may drop a Glow sac.
+lit, so it shows in the dark. From a few steps off it spits glow at you. Beaten,
+it leaves a **puddle** of glow that lights the ground round it for 8 seconds. It may drop a Glow sac.
 _Avoid_: grub, larva (as its name)
 
 **Underground**:
@@ -824,8 +824,8 @@ class can be chosen straight away.
 Something a monster does besides walking at you, with a 0.6 s wind-up and a red
 **mark** on the ground where it will land: a lane for a lunge (the snake), a
 ring for a throw (the monkey's coconut) or a dive (the hawk), a longer, wider
-lane for a charge (the bull). A charge hurts everyone it runs over on the
-way, once each, and leaves the bull winded for 0.6 s; it hurts only where the
+lane for a charge (the bull), a cone for a breath (the mummy's grave dust). A
+charge hurts everyone it runs over on the way, once each, and leaves the bull winded for 0.6 s; it hurts only where the
 bull is as it passes, so stepping into the lane behind it is safe. For the
 other moves, whoever is still in the mark when it lands is hit; walking or
 dashing out of it dodges it. A hawk whose target falls or leaves mid-dive
@@ -884,19 +884,21 @@ a piece 1 time in 10. Upgrades hurt a boss but never pin, stun or drag it, and
 Smoke Bomb doesn't fool it; War Cry turns it.
 
 **Giant Snail**:
-The Lv. 10 boss of The Plains 3 (1,050 HP, slow telegraphed stomp), whose kill
-counts for the Class quest. It drops a Steel helmet or Steel plate.
+The Lv. 10 boss of The Plains 3 (1,050 HP), whose kill counts for the Class quest. It stomps, slowly, and by turns with that spits a
+glob of slime at where you stand; caught in it you walk slowly for 2 seconds.
+It drops a Steel helmet or Steel plate.
 
 **Giant Monkey**:
 The Lv. 19 boss of The Forest 3 (4,500 HP). A barrage (five coconuts in a row,
 each at where you stand as it throws), a star (16 coconuts on 8 rays all round
-it at once) and a 6-unit charge. No hit stuns or pushes it. It drops a Gilded
-helmet, a Gilded plate or the killer's Lv. 20 class weapon.
+it at once) and a 6-unit charge; up close it stomps as well.
+No hit stuns or pushes it. It drops a Gilded helmet, a Gilded plate or the killer's Lv. 20 class weapon.
 
 **Giant Bull**:
 The Lv. 28 boss of The Highlands 3 (8,100 HP). Two stomps in a row up close and
-three charges in a row from further off, each aimed again. No hit stuns or
-pushes it. It drops a Runed helmet, a Runed plate or the killer's Lv. 30 class
+three charges in a row from further off, each aimed again. Near or far it also
+kicks up three rocks, one after another, each at where you stand.
+No hit stuns or pushes it. It drops a Runed helmet, a Runed plate or the killer's Lv. 30 class
 weapon.
 
 **Golem King**:
@@ -909,8 +911,9 @@ helmet, a Runed plate or the killer's Lv. 30 class weapon.
 
 **Great Yeti**:
 The Lv. 48 boss of The Mountains 3 (22,000 HP). Two stomps in a row up close,
-as the Giant Bull's; further off, its ice breath or an avalanche. No hit
-stuns or pushes it. It drops an Obsidian helmet, an Obsidian plate or the
+as the Giant Bull's; further off, its ice breath or an avalanche. Near or far
+it leaps onto you, then stands winded for a moment; it never leaps off its
+shelf. No hit stuns or pushes it. It drops an Obsidian helmet, an Obsidian plate or the
 killer's Lv. 40 class weapon.
 
 **Ice breath**:
@@ -927,8 +930,9 @@ _Avoid_: rockfall, boulders (the Golem King throws boulders)
 
 **Crystal Spider**:
 The Lv. 66 boss of The Caverns 4 (89,000 HP), in the round hollow at its west
-end. Up close it stomps; further off it shoots web. About every 25 seconds of a
-fight comes its **lights out**: it screeches, every lit crystal goes dark,
+end. Up close it stomps; further off it shoots web. Near or far it charges
+through where you stand, then stands winded for a second. About every 25
+seconds of a fight comes its **lights out**: it screeches, every lit crystal goes dark,
 everyone's own light shrinks to half for 8 seconds, and it climbs to the roof,
 where nothing can hit it, then drops on someone (a ring shows where). A crystal
 lit while it stands in that crystal's light **dazzles** it: it stands still for
@@ -947,8 +951,9 @@ _Avoid_: crystal hat, glowing helmet
 **Sand Wyrm**:
 The Lv. 63 boss of The Desert 3 (75,000 HP). A thrash round itself up close,
 and from further off it burrows and bursts up under you, or sends sand
-spouting up all round it on eight rays. No hit stuns or pushes it. It drops a
-Sunforged helmet, a Sunforged plate or the killer's Lv. 60 class weapon.
+spouting up all round it on eight rays. Near or far it blasts sand in a cone,
+and whoever is caught walks slowly for 2.5 seconds. No hit stuns or
+pushes it. It drops a Sunforged helmet, a Sunforged plate or the killer's Lv. 60 class weapon.
 
 **Slam**:
 A stone golem's or a yeti's move: it stands still over a red ring round

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The Giant Monkey in The Forest 3 (docs/plains/DESIGN.md, "PR 6 as built"): it comes with its banner, and once it
-// chases a Lv. 30 Warrior its barrage, its star of 16 coconuts and its charge each draw their red marks.
+// chases a Lv. 30 Warrior its barrage, its star of 16 coconuts, its charge and its stomp each draw their red marks.
 import { meetBoss } from "../../lib/plainsBossCheck.mjs";
 import { BOSS_MONKEY_FIGHTER } from "../../lib/sweepSeedData.mjs";
 
@@ -19,7 +19,7 @@ const failures = await meetBoss({
   kind: "giant-monkey",
   label: "Giant Monkey Lv. 19",
   banner: "Something big stirs in The Forest 3...",
-  moves: ["barrage", "star", "charge"],
+  moves: ["barrage", "star", "charge", "stomp"],
 });
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(failures.length === 0 ? "Plains Giant Monkey: it came to The Forest 3 with its banner and drew the marks of its moves." : `${failures.length} check(s) failed.`);

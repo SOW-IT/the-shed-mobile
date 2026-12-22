@@ -36,7 +36,7 @@ export const targetOf = ({ PLAINS, clearWay }, map, me, near) => near.find((mons
  * "ArrowLeft"), or null. With `drinkBelow`, the fighter drinks before a step that starts under that much HP (the trace
  * then keeps `hp` and `dead` in `me`): Awakening's and Arcane Beam's fighters were felled on the way (CI, 18 to 21 Dec 2026).
  */
-export const lineUp = async (page, map, { side, ahead, spawnMs, drinkBelow = 0 }) => {
+export const lineUp = async (page, map, { side, ahead, spawnMs, drinkBelow = 0, still = false }) => {
   const ground = await plainsGround();
   const minusZ = await upIsMinusZ(page, () => window.seen.me.z);
   const upOrDown = (dz) => ((dz < 0) === minusZ ? "ArrowUp" : "ArrowDown");
@@ -45,7 +45,7 @@ export const lineUp = async (page, map, { side, ahead, spawnMs, drinkBelow = 0 }
     const seen = await page.evaluate((spawnMs) => {
       const me = window.seen.me;
       const near = window.seen.monsters.filter((m) => window.seen.now - m.bornAt >= spawnMs).map((m) => ({ x: m.x, z: m.z, dx: m.x - me.x, dz: m.z - me.z })).sort((a, b) => Math.hypot(a.dx, a.dz) - Math.hypot(b.dx, b.dz));
-      return { me: { x: me.x, z: me.z }, near, heading: me.heading };
+      return { me: { x: me.x, z: me.z }, near, heading: me.heading, moves: window.seen.monsters.some((m) => m.inMove === true) };
     }, spawnMs);
     const m = targetOf(ground, map, seen.me, seen.near);
     if (!m) {
@@ -63,7 +63,12 @@ export const lineUp = async (page, map, { side, ahead, spawnMs, drinkBelow = 0 }
     else {
       // In place: east is heading π/2, west −π/2. Turn with a tap toward it if the Warrior faces elsewhere.
       const want = m.dx > 0 ? Math.PI / 2 : -Math.PI / 2;
-      if (turnFrom(seen.heading, want) < FACING) return toward;
+      const faces = turnFrom(seen.heading, want) < FACING;
+      if (faces && !(still && seen.moves)) return toward;
+      if (faces) {
+        await stepWith(page, []);
+        continue;
+      }
       await page.keyboard.down(toward);
       await page.waitForFunction(([want, facing]) => Math.abs(Math.atan2(Math.sin(window.seen.me.heading - want), Math.cos(window.seen.me.heading - want))) < facing, [want, FACING], { timeout: TURN_MS }).catch(() => {});
       await page.keyboard.up(toward);

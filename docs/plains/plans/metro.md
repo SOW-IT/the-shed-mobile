@@ -128,13 +128,13 @@ of the middle, one of the hardest). None moves like a monster already in the gam
 
 | Monster | Lv. | Maps | How it moves | How it fights | Spoil |
 | --- | --- | --- | --- | --- | --- |
-| Tunnel rat | 66 | 1, 2 | Scurries along walls and platform edges in short dashes, stops to sniff. | Bites (touch). Runs from a train's lane late, so it is often caught (as built in PR 2 it doesn't run at all: it is caught when it wanders into the lane). | Chewed ticket |
+| Tunnel rat | 66 | 1, 2 | Scurries along walls and platform edges in short dashes, stops to sniff. | Bites (touch), and lunges from 2.4 units off (since `feat/more-boss-moves`). Runs from a train's lane late, so it is often caught (as built in PR 2 it doesn't run at all: it is caught when it wanders into the lane). | Chewed ticket |
 | Lamp moth | 68 | 2 | Flutters in loops round the platform lamps. | Shakes dust over you (a ring, 0.8 s): you walk slowly for 3 s (the Great Yeti's chill). | Moth dust |
 | Drain eel | 69 | 2, 3 | Lives in a drain grate, one to a grate; only its eyes show. | Lunges out at anyone within 3 units (a lane, 0.8 s), then flops on the floor for 2 s, which is when you hit it, and slides back. | Eel fin |
 | Track cricket | 71 | 3 | Leaps 4 to 5 units in an arc, chirps between leaps. | Lands on you (a ring where it will land, 0.9 s). Can't leap over a carriage. | Cricket wing |
 | Rust centipede | 72 | 3, 4 | Runs fast along the rails, slowly on concrete. | Uses the line to cut you off; bites twice. On the track when a train comes, it takes the hit like anyone. | Rusty segment |
 | Clockwork porter | 74 | 4 | A stiff march; a key turns in its back. | Pushes a luggage trolley in a long lane (1 s). After every third move it winds down and stands still for 2.5 s. | Brass cog |
-| Fuse sprite | 75 | 4 | Zips along the wall cables from lamp to lamp. | Its shock jumps to everyone within 2 units of the one it hits, so a party spreads out. | Spark coil |
+| Fuse sprite | 75 | 4 | Zips along the wall cables from lamp to lamp. | Its shock jumps to everyone within 2 units of the one it hits, so a party spreads out. Up close it throws five sparks round itself (since `feat/more-boss-moves`). | Spark coil |
 
 - The Metro 1: tunnel rat. The Metro 2: tunnel rat x3, lamp moth x2. The Metro 3: track cricket x2, rust centipede
   x1. The Metro 4: rust centipede x3, clockwork porter x2, fuse sprite x1.

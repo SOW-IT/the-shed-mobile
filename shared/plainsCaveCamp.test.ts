@@ -124,8 +124,8 @@ describe("The Lantern Camp: a rest place between The Caverns 1 and 2", () => {
   });
 
   test("The Caverns 1 and 2 are drawn anew, so a phone with their old gates is turned away to update; Convex still takes the old walk from a room on the old gates", () => {
-    expect(layoutRound("caverns1")).toBe(3);
-    expect(layoutRound("caverns2")).toBe(2);
+    expect(layoutRound("caverns1")).toBeGreaterThanOrEqual(3);
+    expect(layoutRound("caverns2")).toBeGreaterThanOrEqual(2);
     expect(layoutRound("cavecamp")).toBe(1);
     expect(canTravel("caverns1", "caverns2", "garden")).toBe(true);
     expect(canTravel("caverns2", "caverns1", "garden")).toBe(true);

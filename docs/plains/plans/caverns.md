@@ -141,7 +141,7 @@ moves its own way, and none moves like a monster already in the game.
 
 | Monster | Lv. | Maps | How it moves | How it fights | Spoil |
 | --- | --- | --- | --- | --- | --- |
-| Glow-worm | 49 | 1, 2 | Inches along: stretches out, then pulls its tail up. Its tail glows. | Touch only. Beaten, it leaves a puddle of glow that lights 2.5 units for 8 s. | Glow sac |
+| Glow-worm | 49 | 1, 2 | Inches along: stretches out, then pulls its tail up. Its tail glows. | Its touch, and it spits glow at you from a few steps off (a ring; since `feat/more-boss-moves`). Beaten, it leaves a puddle of glow that lights 2.5 units for 8 s. | Glow sac |
 | Mole | 51 | 2 | Underground, as a mound of earth that can't be hit. | Comes up under where you stand, with a 0.9 s ring first. Then it stays up, dizzy, for 2.5 s: that is when you hit it. | Mole claw |
 | Pale newt | 53 | 2, 3 | Darts in short bursts, then freezes. | Blind: it hunts in the dark and falls asleep in light. In a lit crystal's reach it only fights back if hit. | Newt tail |
 | Crystal crab | 56 | 3 | Scuttles sideways, always turning to face you. | Its crystal shell takes 40% of a hit from the front or sides, all of it from behind. After its claw snap (a 0.7 s lane) it is stuck for 1.5 s and can't turn. | Crystal shard |
@@ -193,7 +193,8 @@ comes 1 to 1.5 minutes after the room opens and after each kill, with a banner (
 The Caverns 4..."); steady (no hit stuns or pushes it); EXP split by damage; one move every 3 to 6 s.
 
 1. **It walks in the dark.** You always see its eight red eyes. The five crystals round its hollow start unlit.
-2. **Up close** it sweeps its legs: a ring round itself, 1.3 s to get out.
+2. **Up close** it sweeps its legs: a ring round itself, 1.3 s to get out. By turns with that it charges, near or far
+   (since `feat/more-boss-moves`): a lane through you, then it stands winded for a second.
 3. **From further off** it shoots web: a ring where you stand. Caught, you walk slowly for 3 s.
 4. **Lights out, about every 25 s.** It screeches for 1.5 s. Every lit crystal goes dark and everyone's own light
    shrinks to half for 8 s. It climbs its thread to the roof, where nothing can hit it, and drops on someone: a ring
