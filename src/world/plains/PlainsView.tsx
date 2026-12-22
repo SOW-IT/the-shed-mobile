@@ -1643,8 +1643,6 @@ const nearPointsOn = (flat: PlainsCamera) => {
 
 const NO_POINTS: ReturnType<typeof fieldPoints> = [];
 
-const STILL = newFrames<FieldView>();
-
 /** The room's clock for what drifts by itself (Loop.tsx): read once, as its loop begins. */
 const useLoopTime = (frames: Frames<FieldView>, calm: boolean) => useMemo(() => (calm ? null : () => frames.get()?.now ?? 0), [frames, calm]);
 
@@ -1689,7 +1687,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
       <FieldTooLow frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
       <FieldShutNote frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
       {calm || dark || !hasSky(map) ? null : <FieldBirds frames={frames} size={size} now={artNow} />}
-      {PLAINS[map].snowfall ? <Snowfall k={flat.k} height={size.height} now={artNow} count={PLAINS[map].snowfall} /> : null}
+      {PLAINS[map].snowfall ? <Snowfall k={flat.k} height={size.height} time={time} count={PLAINS[map].snowfall} /> : null}
     </View>
   );
 };
@@ -1704,7 +1702,7 @@ const useSight = (frames: Frames<FieldView>, size: Stage, bottomClear: number) =
 
 const FieldPlants = ({ frames, size, bottomClear, flat, calm }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; calm: boolean }) => {
   const sight = useSight(frames, size, bottomClear);
-  return <Plants map={size.map} cam={flat} sight={sight} clock={calm ? STILL : frames} />;
+  return <Plants map={size.map} cam={flat} sight={sight} time={useLoopTime(frames, calm)} />;
 };
 
 const FieldPortal = ({ frames, size, bottomClear, flat, portal, buttons, map }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; portal: Portal; buttons: ButtonRow; map: PlainsMap }) => {
