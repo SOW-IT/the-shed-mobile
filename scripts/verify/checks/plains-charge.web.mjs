@@ -62,7 +62,7 @@ const traceFrames = () => {
   window.plainsTrace = (frame) => {
     const seen = window.seen;
     seen.me = { x: frame.me.x, z: frame.me.z, heading: frame.me.heading };
-    seen.monsters = frame.monsters.map((m) => ({ id: m.id, x: m.x, z: m.z, bornAt: m.bornAt }));
+    seen.monsters = frame.monsters.map((m) => ({ id: m.id, x: m.x, z: m.z, bornAt: m.bornAt, inMove: m.move !== undefined && m.move !== null }));
     seen.now = frame.now;
     for (const effect of frame.effects) {
       if (effect.kind === "trail" && effect.skill === "rush" && !seen.trails.some((trail) => trail.id === effect.id)) seen.trails.push({ id: effect.id, from: effect.from, to: effect.to });
@@ -118,7 +118,7 @@ try {
   let trailsBefore = 0;
   for (let tries = 0; tries < 3 && !(stunned && ran > OLD_REACH); tries++) {
     const key = await chargeKey(page);
-    if ((await lineUp(page, "ruins2", { side: CHARGE_SIDE, ahead: CHARGE_AHEAD, spawnMs: SPAWN_MS })) === null) continue;
+    if ((await lineUp(page, "ruins2", { side: CHARGE_SIDE, ahead: CHARGE_AHEAD, spawnMs: SPAWN_MS, still: true })) === null) continue;
     trailsBefore = await page.evaluate(() => window.seen.trails.length);
     pressedAt = await page.evaluate(() => window.seen.now);
     await page.keyboard.press(key);
