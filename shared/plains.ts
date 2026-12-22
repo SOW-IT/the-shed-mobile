@@ -771,7 +771,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.5,
     spoil: { id: "lobster-tail", chance: 0.025 },
     gait: "glide",
-    move: { kind: "lunge", windupMs: 700, flightMs: 220, gapMs: { min: 5500, max: 8000 }, triggerRange: 2.2, reach: 2, radius: 0.6, damage: { min: 46, max: 53 }, knockback: 1, recoverMs: 600 },
+    move: { kind: "lunge", windupMs: 700, flightMs: 220, gapMs: { min: 8000, max: 12000 }, triggerRange: 2.2, reach: 2, radius: 0.6, damage: { min: 18, max: 22 }, knockback: 1, recoverMs: 300 },
   },
   deer: {
     name: "Deer",
@@ -796,7 +796,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.68,
     spoil: { id: "boar-tusk", chance: 0.025 },
     gait: "trot",
-    move: { kind: "charge", windupMs: MOVE_WINDUP_MS, flightMs: 380, gapMs: { min: 5000, max: 7500 }, triggerRange: 4, reach: 4.2, past: 0.8, radius: 0.7, damage: { min: 60, max: 68 }, knockback: 1, recoverMs: 500 },
+    move: { kind: "charge", windupMs: MOVE_WINDUP_MS, flightMs: 380, gapMs: { min: 7000, max: 10000 }, triggerRange: 4, minRange: 2.5, reach: 4.2, past: 0.8, radius: 0.7, damage: { min: 60, max: 68 }, knockback: 1, recoverMs: 300 },
   },
   hawk: {
     name: "Hawk",
@@ -837,7 +837,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     spoil: { id: "red-snail-shell", chance: 0.2 },
     gait: "glide",
     stomp: { windupMs: STOMP_WINDUP_MS, radius: STOMP_RADIUS, triggerRange: 2.6, damage: { min: 40, max: 48 }, knockback: 1.4, gapMs: STOMP_GAP_MS },
-    moves: [{ kind: "throw", windupMs: 900, flightMs: 600, gapMs: STOMP_GAP_MS, triggerRange: 6, reach: 6, radius: 1, damage: { min: 20, max: 24 }, knockback: 1.8, chillMs: 2000 }],
+    moves: [{ kind: "throw", windupMs: 900, flightMs: 600, gapMs: { min: 3500, max: 6000 }, triggerRange: 6, reach: 6, radius: 1, damage: { min: 14, max: 17 }, knockback: 0.3, chillMs: 2000 }],
   },
   // The Forest 3's boss (Daniel, 9 Dec: "a big monkey that throws many many coconuts and many directions and charges
   // towards you as well"): a barrage of coconuts at you, a star of them all round it, a charge, and a stomp up close.
@@ -846,17 +846,17 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     plural: "giant monkeys",
     level: 19,
     hp: 4500,
-    touch: { min: 46, max: 53 },
+    touch: { min: 42, max: 48 },
     exp: GIANT_MONKEY_EXP,
     wanderSpeed: WALK_SPEED * 0.3,
     chaseSpeed: WALK_SPEED * 0.5,
     spoil: { id: "banana", chance: 0.2 },
     gait: "leap",
     steady: true,
-    stomp: { windupMs: STOMP_WINDUP_MS, radius: STOMP_RADIUS, triggerRange: 2.4, damage: { min: 24, max: 30 }, knockback: 2.4, gapMs: { min: 900, max: 1800 } },
+    stomp: { windupMs: STOMP_WINDUP_MS, radius: STOMP_RADIUS, triggerRange: 2.4, damage: { min: 32, max: 38 }, knockback: 1.7, gapMs: BOSS_MOVE_GAP_MS },
     moves: [
-      { kind: "barrage", windupMs: MOVE_WINDUP_MS, flightMs: 550, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, reach: 6, radius: 0.85, damage: { min: 28, max: 33 }, knockback: 0.6, shots: { count: 5, everyMs: 350 } },
-      { kind: "star", windupMs: 900, flightMs: 550, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, reach: 4, radius: 0.85, damage: { min: 28, max: 33 }, knockback: 0.6, rays: { count: 8, at: [2, 4] } },
+      { kind: "barrage", windupMs: MOVE_WINDUP_MS, flightMs: 550, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, reach: 6, radius: 0.85, damage: { min: 32, max: 38 }, knockback: 0.6, shots: { count: 5, everyMs: 350 } },
+      { kind: "star", windupMs: 900, flightMs: 550, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, reach: 4, radius: 0.85, damage: { min: 32, max: 38 }, knockback: 0.6, rays: { count: 8, at: [2, 4] } },
       { kind: "charge", windupMs: 800, flightMs: 500, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, minRange: 2.5, reach: 6, radius: 0.8, damage: { min: 70, max: 80 }, knockback: 1.8, recoverMs: 800 },
     ],
   },
@@ -878,7 +878,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     stomp: { windupMs: 1200, radius: 3, triggerRange: 3, damage: { min: 95, max: 110 }, knockback: 1.6, gapMs: BOSS_MOVE_GAP_MS, again: { windupMs: BUMP_GUARD_MS } },
     moves: [
       { kind: "charge", windupMs: MOVE_WINDUP_MS, flightMs: 450, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, minRange: 3, reach: 5, radius: 0.75, damage: { min: 85, max: 98 }, knockback: 1.8, recoverMs: 1000, chain: { count: 3, windupMs: 400 }, weight: 2 },
-      { kind: "barrage", windupMs: 800, flightMs: 600, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 8, reach: 8, radius: 0.95, damage: { min: 64, max: 74 }, knockback: 0.5, shots: { count: 3, everyMs: 500 } },
+      { kind: "barrage", windupMs: 800, flightMs: 600, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, reach: 6, radius: 0.95, damage: { min: 56, max: 64 }, knockback: 0.5, shots: { count: 3, everyMs: 700 } },
     ],
   },
   // The Ruins (Daniel, 8 Dec, Q5): "bats dart in/out like the hawk dive". A bat dives sooner and more often than the
@@ -909,7 +909,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.62,
     spoil: { id: "old-bone", chance: 0.025 },
     gait: "trot",
-    move: { kind: "throw", windupMs: 700, flightMs: 550, gapMs: { min: 4500, max: 7000 }, triggerRange: 5, minRange: 1.5, reach: 5, radius: 0.85, damage: { min: 50, max: 57 }, knockback: 0.5 },
+    move: { kind: "throw", windupMs: 700, flightMs: 550, gapMs: { min: 6000, max: 9000 }, triggerRange: 5, minRange: 2.5, reach: 5, radius: 0.85, damage: { min: 40, max: 46 }, knockback: 0.5 },
   },
   mummy: {
     name: "Mummy",
@@ -922,7 +922,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.46,
     spoil: { id: "linen-wrap", chance: 0.025 },
     gait: "glide",
-    move: { kind: "breath", windupMs: 900, flightMs: 250, gapMs: { min: 5000, max: 7500 }, triggerRange: 2.8, reach: 3, radius: 3, cone: 0.5, damage: { min: 66, max: 75 }, knockback: 0.4, chillMs: 2500 },
+    move: { kind: "breath", windupMs: 750, flightMs: 150, gapMs: { min: 11000, max: 15000 }, triggerRange: 2.8, reach: 3, radius: 3, cone: 0.5, damage: { min: 30, max: 35 }, knockback: 0, chillMs: 1500 },
   },
   // "Golems slow heavy hitters" (Q5): the slowest walker in the Ruins, with a slam that winds up a full second over a
   // small ring round it, so it can be walked out of.
@@ -1263,7 +1263,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.75,
     spoil: { id: "chewed-ticket", chance: 0.025 },
     gait: "scurry",
-    move: { kind: "lunge", windupMs: 800, flightMs: 230, gapMs: { min: 5500, max: 8000 }, triggerRange: 2.4, reach: 2.2, radius: 0.6, damage: { min: 142, max: 158 }, knockback: 1 },
+    move: { kind: "lunge", windupMs: 800, flightMs: 230, gapMs: { min: 10000, max: 14000 }, triggerRange: 2.4, reach: 2.2, radius: 0.6, damage: { min: 142, max: 158 }, knockback: 1 },
   },
   // The Metro 2: it flutters about and shakes its dust over you (a ring where you stand), which slows your walk for 3 s,
   // as the Great Yeti's breath does (docs/plains/plans/metro.md, "Monsters").
@@ -1362,7 +1362,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.8,
     spoil: { id: "spark-coil", chance: 0.025 },
     gait: "zip",
-    move: { kind: "star", windupMs: 1000, flightMs: 350, gapMs: { min: 6500, max: 9000 }, triggerRange: 2.6, reach: 1.7, radius: 0.75, damage: { min: 165, max: 182 }, knockback: 0.8, rays: { count: 5, at: [1.7] } },
+    move: { kind: "star", windupMs: 800, flightMs: 250, gapMs: { min: 9000, max: 13000 }, triggerRange: 2.6, reach: 1.7, radius: 0.75, damage: { min: 165, max: 182 }, knockback: 0.8, rays: { count: 5, at: [1.7] } },
     arcs: 2,
   },
   // The Metro 4's boss (docs/plains/plans/metro.md, "The Runaway Engine"): it laps its loop clockwise and stops at each

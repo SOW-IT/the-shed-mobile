@@ -595,9 +595,10 @@ describe("a Warrior's Charge stuns a monster in the middle of its new move", () 
       addFighter(field, newFighter("me", { level: 30, exp: 0 }, start, START, undefined, {}, [], "warrior", [{ id: "rush", level: 5 }]));
       field.respawns = Array.from({ length: 30 }, () => Infinity);
       const me = field.fighters.me;
-      const m = put(field, kind, { x: start.x, z: start.z + 2 }, { id: 100 + seed });
+      const m = put(field, kind, { x: start.x, z: start.z + (kind === "skeleton" ? 2.7 : 2) }, { id: 100 + seed });
       advance(field, field.now + STEP_MS);
       if (m.move?.kind !== move) continue;
+      if (kind === "skeleton") advance(field, field.now + 500);
       me.heading = 0;
       askCast(field, "me", "rush", "cast", null);
       const events = advance(field, field.now + 2 * STEP_MS);

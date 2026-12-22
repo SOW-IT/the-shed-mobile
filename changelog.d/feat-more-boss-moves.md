@@ -4,5 +4,5 @@
 
 ### Changed
 - Up close, bosses switch between their stomp and their new attack instead of stomping every time. The Golem King and the Runaway Engine fight as before.
-- The Giant Monkey's coconuts hurt a little less, now that it stomps too.
-- Maps where a monster has a new attack ask an older app to update before it can go in, so nobody is hit by something their app can't show.
+- The Giant Monkey hurts a little less when it touches you, now that it stomps too.
+- **An older app has to update before it can go into the 19 maps with new attacks**, so nobody is hit by something their app can't show. It says "This map has changed. Update to play it.", with a button to update. The maps are The Plains 3, The Forest 3, The Beach 2, all three Highlands, Ruins and Mountains, The Desert 3, The Caverns 1, 2 and 4, and The Metro 1, 2 and 4. Every other map plays on as before.
