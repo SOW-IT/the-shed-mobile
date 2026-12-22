@@ -151,3 +151,24 @@ export const slowWatch = () => {
     return slow;
   };
 };
+
+/** The light on someone's edge: always at one strength, on one side or the other. */
+export type LitEdge = Pick<Lit, "side" | "tint">;
+
+/** How bright a light must be to come on along an edge, how dim it goes before it leaves, and how long an edge keeps one light before another may take its place. */
+const EDGE = { from: 0.35, until: 0.2, holdMs: 400 };
+
+/** The light to show on one edge as what falls on it changes. It holds, so an edge between two spells doesn't flicker from one to the other, and the crowd isn't drawn again for it. */
+export const steadyEdge = () => {
+  let shown: LitEdge | null = null;
+  let since = 0;
+  return (falling: Lit | null, now: number): LitEdge | null => {
+    const same = falling !== null && shown !== null && falling.side === shown.side && falling.tint === shown.tint;
+    if (same && falling.glow > EDGE.until) return shown;
+    if (shown && now >= since && now - since < EDGE.holdMs) return shown;
+    const next = falling && falling.glow > EDGE.from ? { side: falling.side, tint: falling.tint } : null;
+    if (next || shown) since = now;
+    shown = next;
+    return shown;
+  };
+};

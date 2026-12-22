@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { artOf, PLAINS } from "../../../shared/plains";
 import { crowdView } from "./crowdBench";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS } from "./fieldEffects";
-import { hasMood, hazeAt, isMoodMonster, litBy, moodLights, pictureSide, POOL_TINTS, poolsOf, slowWatch, type MoodLight } from "./moodLight";
+import { hasMood, hazeAt, isMoodMonster, litBy, moodLights, pictureSide, POOL_TINTS, poolsOf, slowWatch, steadyEdge, type MoodLight } from "./moodLight";
 import type { Effect, FieldView } from "./usePlainsRoom";
 
 const MAP = "mountains3";
@@ -106,4 +106,22 @@ describe("a phone falling behind", () => {
     run(33, 200, watch, 60_000);
     expect(run(16, 500, watch, 70_000)).toBe(true);
   });
+});
+
+it("an edge keeps its light through a flicker, and lets it go when the light is gone", () => {
+  const steady = steadyEdge();
+  const fire = (glow: number) => ({ side: 1 as const, tint: "ember" as const, glow });
+  expect(steady(fire(0.3), 0)).toBeNull();
+  const lit = steady(fire(0.6), 100);
+  expect(lit).toEqual({ side: 1, tint: "ember" });
+  expect(steady(fire(0.3), 700)).toBe(lit);
+  expect(steady(null, 1200)).toBeNull();
+});
+
+it("an edge between two lights holds one for a while before it takes the other", () => {
+  const steady = steadyEdge();
+  steady({ side: 1, tint: "ember", glow: 0.6 }, 0);
+  const frost = { side: -1 as const, tint: "frost" as const, glow: 0.7 };
+  expect(steady(frost, 200)).toMatchObject({ tint: "ember" });
+  expect(steady(frost, 500)).toEqual({ side: -1, tint: "frost" });
 });

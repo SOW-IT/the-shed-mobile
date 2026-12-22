@@ -1,13 +1,15 @@
 import { createContext, memo, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Image, Platform, StyleSheet, View, type ImageStyle, type StyleProp, type ViewStyle } from "react-native";
+import { Image, Platform, StyleSheet, View, type ImageSourcePropType, type ImageStyle, type StyleProp, type ViewStyle } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import { Asset } from "expo-asset";
+import { webStyle } from "@/lib/webOnly";
 import { artOf, type MonsterKind, type PlainsMap } from "@shared/plains";
 import { plains as colours } from "../palette";
 import { gatedFrames, perFrame, sameEntries, useFrame, type Frames } from "./frames";
 import { Loop, useLoopClock, type LoopTime } from "./Loop";
 import { loopSteps } from "./loopSteps";
 import { MOOD_GLOWS, MOOD_MONSTERS, MOOD_SNOW, MOOD_TINTS } from "./moodArt";
-import { hasMood, hazeAt, isMoodMonster, litBy, moodLights, pictureSide, POOL_TINTS, poolsOf, slowWatch, type Lit, type MoodLight, type MoodMonster } from "./moodLight";
+import { hasMood, hazeAt, isMoodMonster, litBy, moodLights, pictureSide, POOL_TINTS, poolsOf, slowWatch, steadyEdge, type Lit, type LitEdge, type MoodLight, type MoodMonster } from "./moodLight";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";
 
@@ -94,29 +96,27 @@ export const moodPicture = (mood: Mood | null, kind: MonsterKind, { right, flyin
   return ((flying ? art.flying : undefined) ?? art.standing).sun[pictureSide(-1, right)];
 };
 
-/** How bright a light on someone must be to show on their edge, which it then does at one strength. */
-const EDGE_FROM = 0.35;
 const EDGE_GLOW = 0.85;
-type LitEdge = Pick<Lit, "side" | "tint">;
 
 /**
  * The side of a monster a light falls on, in the light's colour. Drawn inside the monster's own moving view, as a still
  * picture either on or off: moving one of its own for each of a crowd took 6 frames a second off an iPhone, and fading
  * one 2.
  */
-export const MonsterLight = ({ mood, id, kind, right, flying }: { mood: Mood; id: number; kind: MoodMonster; right: boolean; flying: boolean }) => {
-  const lit = useFrame<FieldView, LitEdge | null>(
-    mood.slowFrames,
-    (view) => {
-      const falling = view ? mood.lighting(view).monsters.get(id) : null;
-      return falling && falling.glow > EDGE_FROM ? { side: falling.side, tint: falling.tint } : null;
-    },
-    (a, b) => a === b || (a !== null && b !== null && sameEntries(a, b)),
-  );
+export const MonsterLight = memo(function MonsterLight({ mood, id, kind, right, flying }: { mood: Mood; id: number; kind: MoodMonster; right: boolean; flying: boolean }) {
+  const steady = useMemo(() => steadyEdge(), []);
+  const lit = useFrame<FieldView, LitEdge | null>(mood.slowFrames, (view) => (view ? steady(mood.lighting(view).monsters.get(id) ?? null, view.now) : null));
   if (!lit) return null;
   const art = MOOD_MONSTERS[kind];
   const mask = ((flying ? art.flying : undefined) ?? art.standing).lit[pictureSide(lit.side, right)];
-  return <Image source={mask} tintColor={MOOD_TINTS[lit.tint]} style={[styles.fill, styles.lit]} testID="plains-mood-lit" />;
+  return <Glint mask={mask} colour={MOOD_TINTS[lit.tint]} />;
+});
+
+/** `mask` in one colour. The web's `Image` loads each new picture through a few renders and colours it with a filter, dear in a crowd whose light keeps changing, so there it is a plain box cut to the mask. */
+const Glint = ({ mask, colour }: { mask: ImageSourcePropType; colour: string }) => {
+  if (Platform.OS !== "web") return <Image source={mask} tintColor={colour} style={[styles.fill, styles.lit]} testID="plains-mood-lit" />;
+  const cut = `url("${Asset.fromModule(mask as number).uri}") 0 0 / 100% 100% no-repeat`;
+  return <View style={[styles.fill, styles.lit, webStyle({ backgroundColor: colour, mask: cut, WebkitMask: cut })]} testID="plains-mood-lit" />;
 };
 
 /** The edge of light round a fighter: the sun's, or a nearer light's. `side`: which side of them it's on. */
@@ -136,13 +136,13 @@ const rimStyle = (rim: Rim, k: number): ViewStyle | null => {
 type Edged = { id: string; k: number; style: StyleProp<ViewStyle>; testID?: string; children: ReactNode };
 
 const Rimmed = ({ mood, id, k, style, testID, children }: Edged & { mood: Mood }) => {
+  const steady = useMemo(() => steadyEdge(), []);
   const rim = useFrame<FieldView, Rim>(
     mood.slowFrames,
     (view) => {
       if (!view) return SUN;
       const fighter = view.me.id === id ? view.me : view.others.find((other) => other.id === id);
-      const lit = fighter ? litBy(mood.lighting(view).lights, fighter) : null;
-      return lit && lit.glow > EDGE_FROM ? { side: lit.side, tint: lit.tint } : SUN;
+      return steady(fighter ? litBy(mood.lighting(view).lights, fighter) : null, view.now) ?? SUN;
     },
     sameEntries,
   );
