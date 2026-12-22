@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.222] - 2026-12-22
+
+### Changed
+- Sunlight falls across the Garden and Backyard, the Arcade has a mountain sunrise on its screen, and the Beach has rippled sand. The Campfire and Library lamps cast a softer glow. The Chapel, Café and Home have sunlit wooden floors.
+
 ## [2.17.221] - 2026-12-22
 
 ### Fixed
