@@ -73,13 +73,16 @@ const paintGround = async ({ src, grade, dim, quiet, haze }) => {
     const warm = Math.min(1, Math.max(0, (data[i] - data[i + 2]) / 60));
     // A pool is broad and pale, a petal small and strong: petals keep their own colour.
     const pool = Math.min(data[i], data[i + 1]) > 205;
+    // Ice is far bluer than snow, and keeps its shine.
+    const ice = 0.7 * Math.min(1, Math.max(0, (data[i + 2] - data[i] - 34) / 50));
     // The snow is nearly all in the top quarter of the tones, so that quarter is spread out.
     const t = Math.min(1, Math.max(0, (tone - 0.35) / 0.65)) ** 2.1;
     const thick = haze * Math.max(0, 1 - y / 0.62) ** 1.5;
     for (let j = 0; j < 3; j++) {
       const cold = t < 0.5 ? mix(night[j], dusk[j], t * 2) : mix(dusk[j], snow[j], t * 2 - 1);
       const graded = mix(mix(data[i + j], cold, grade) * dim, ember[j], warm * (pool ? 0.8 : 0.3) * grade);
-      data[i + j] = mix(graded, air[j] * mix(1, dim, 0.5), thick * (1 - 0.6 * warm));
+      const shone = mix(graded, data[i + j] * [0.5, 0.82, 0.98][j], ice * grade);
+      data[i + j] = mix(shone, air[j] * mix(1, dim, 0.5), thick * (1 - 0.6 * warm));
     }
   }
   c.putImageData(pixels, 0, 0);
@@ -121,7 +124,10 @@ const paintSprite = async ({ src, side, rim, cool, size }) => {
       const i = (y * w + x) * 4;
       const away = Math.min(1, Math.max(0, (side < 0 ? x / w : 1 - x / w) * 0.75 + (y / h) * 0.45 - 0.15));
       const lit = Math.min(1, edge[y * w + x] * 1.35) * rim;
-      for (let j = 0; j < 3; j++) data[i + j] = mix(mix(data[i + j], (data[i + j] * shade[j]) / 190, cool * away * 1.6), sun[j], lit);
+      // White fur stays white: shaded as the rest is, it goes grey.
+      const white = Math.min(1, Math.max(0, (Math.min(data[i], data[i + 1], data[i + 2]) - 150) / 60));
+      const shaded = cool * away * 1.6 * (1 - 0.85 * white);
+      for (let j = 0; j < 3; j++) data[i + j] = mix(mix(data[i + j], (data[i + j] * shade[j]) / 190, shaded), sun[j], lit);
     }
   c.putImageData(pixels, 0, 0);
   return canvas.toDataURL("image/webp", 0.88);
