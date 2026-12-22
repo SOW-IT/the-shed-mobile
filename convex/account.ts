@@ -73,7 +73,8 @@ async function deleteBatch<T extends { _id: string }>(
 async function deleteByEmail(
   ctx: MutationCtx,
   email: string,
-  includeGuestData: boolean
+  includeGuestData: boolean,
+  tag: string
 ): Promise<boolean> {
   // First out of the Garden, so a later sweep can't keep rate limits under this email.
   await endLiveGameOf(ctx, email, Date.now());
@@ -186,8 +187,8 @@ async function deleteByEmail(
     ),
     // Guess! decks they shared (with their name on them) and reported.
     await forgetDecksOf(ctx, email, includeGuestData, WIPE_BATCH),
-    // World reports they made or were named in keep their lines for leaders, without the email.
-    await forgetReportsOf(ctx, email, WIPE_BATCH),
+    // World reports they made or were named in keep their lines for leaders, with the account's tag for the email.
+    await forgetReportsOf(ctx, email, tag, WIPE_BATCH),
     await deleteBatch(
       await ctx.db.query("coinLedger").withIndex("by_email_and_at", (q) => q.eq("email", email)).take(WIPE_BATCH),
       (row) => ctx.db.delete("coinLedger", row._id)
@@ -310,11 +311,14 @@ async function deleteByEmail(
 }
 
 export const wipe = internalMutation({
-  args: { userId: v.id("users") },
+  // `tag` stands in for the email on World reports: random, so it leads back to no one, and carried from pass to
+  // pass, so one person's reports still share it.
+  args: { userId: v.id("users"), tag: v.optional(v.string()) },
   returns: v.null(),
-  handler: async (ctx, { userId }) => {
+  handler: async (ctx, { userId, tag: given }) => {
     const user = await ctx.db.get("users", userId);
     if (!user) return null;
+    const tag = given ?? `deleted-${crypto.randomUUID()}`;
 
     const sessions = await ctx.db
       .query("authSessions")
@@ -328,9 +332,9 @@ export const wipe = internalMutation({
     }
 
     const email = user.email?.toLowerCase();
-    const moreByEmail = email ? await deleteByEmail(ctx, email, !isOrgEmail(email)) : false;
+    const moreByEmail = email ? await deleteByEmail(ctx, email, !isOrgEmail(email), tag) : false;
     if (sessions.length === WIPE_BATCH || moreByEmail) {
-      await ctx.scheduler.runAfter(0, internal.account.wipe, { userId });
+      await ctx.scheduler.runAfter(0, internal.account.wipe, { userId, tag });
       return null;
     }
 

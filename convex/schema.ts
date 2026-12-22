@@ -377,7 +377,8 @@ export default defineSchema({
   }).index("by_email", ["email"]),
 
   // A report keeps its lines after the chat is swept, for leaders to review.
-  // Deleting an account blanks its email on either side, keeping the report.
+  // Deleting an account swaps its email on either side for a `deleted-` tag
+  // of its own (account.wipe), keeping the report.
   worldReports: defineTable({
     reporterEmail: v.string(),
     reportedEmail: v.string(),

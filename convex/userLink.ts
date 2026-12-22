@@ -269,6 +269,23 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
       else await ctx.db.patch("guessDeckReports", row._id, { reporterEmail: newEmail });
     }
   );
+  // World reports they made or were named in, so deleting the account later finds them under this email.
+  await inBatches(
+    () =>
+      ctx.db
+        .query("worldReports")
+        .withIndex("by_reporterEmail_and_createdAt", (q) => q.eq("reporterEmail", oldEmail))
+        .take(500),
+    (row) => ctx.db.patch("worldReports", row._id, { reporterEmail: newEmail })
+  );
+  await inBatches(
+    () =>
+      ctx.db
+        .query("worldReports")
+        .withIndex("by_reportedEmail", (q) => q.eq("reportedEmail", oldEmail))
+        .take(500),
+    (row) => ctx.db.patch("worldReports", row._id, { reportedEmail: newEmail })
+  );
 }
 
 async function inBatches<T>(
