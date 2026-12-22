@@ -32,6 +32,7 @@ import {
 import { newSeed } from "@/lib/games/random";
 import { fixedColours, fonts } from "@/theme";
 import type { Look } from "@shared/world";
+import { Asset } from "expo-asset";
 import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Image, PanResponder, Platform, StyleSheet, Text, View } from "react-native";
 import { CharacterPicker, useAvatarArt, useGameLook, type AvatarArt } from "./GameCharacter";
@@ -154,11 +155,9 @@ const atFlag = (parts: Strip[], props: ChunkProps, draw: (pieces: Strip[]) => Re
 };
 
 /**
- * One chunk of earth. Each strip is a column up to its lower end, under a
- * band turned along the slope, so the hill's outline is smooth rather than
- * stepped. Strip width scales up with camera zoom (LOD) so flying high never
- * floods the view tree with thousands of views. When a finish flag sits inside
- * the chunk, ground past the flag already wears the next island's colour.
+ * Shear each column so its top joins the same two ground samples as
+ * the grass. Its higher end still reaches the floor. This replaces the
+ * separate rotated cap on each strip, including both halves at a flag.
  */
 const EarthChunk = memo(function EarthChunk(props: ChunkProps) {
   const { floor } = props;
@@ -166,22 +165,18 @@ const EarthChunk = memo(function EarthChunk(props: ChunkProps) {
     <>
       {parts.map(({ key, x0, w, y0, y1, fill }) => (
         <View
-          key={`c${key}`}
-          style={[styles.column, { backgroundColor: fill, left: x0, top: -Math.min(y0, y1), width: w + 1, height: Math.min(y0, y1) - floor }]}
-        />
-      ))}
-      {parts.map(({ key, x0, w, y0, y1, fill }) => (
-        <View
-          key={`b${key}`}
+          key={key}
           style={[
-            styles.band,
+            styles.column,
             {
               backgroundColor: fill,
               left: x0,
               top: -y0,
-              width: Math.hypot(w, y1 - y0) + 1,
-              height: Math.abs(y1 - y0) + 3,
-              transform: [{ rotate: `${Math.atan2(y0 - y1, w)}rad` }],
+              // The sloping sides antialias on iOS. Carry the fill under the
+              // next strip by a few pixels even at the coarser zoom levels.
+              width: w + props.strip / 4,
+              height: Math.max(y0, y1) - floor,
+              transform: [{ skewY: `${Math.atan2(y0 - y1, w)}rad` }],
             },
           ]}
         />
@@ -417,14 +412,32 @@ const WOODS = require("../../../assets/images/arcade/swoop-woods.png") as number
 
 /** A panorama is wider than the widest board including its side margins.
  * Only the strip moves. Its two copies stay mounted across the wrap. */
-const Range = ({ shift, height, colour, near }: { shift: number; height: number; colour: string; near: boolean }) => {
-  const span = Math.ceil(height * (near ? 2.5 : 3));
+const Range = ({ shift, width, height, colour, near }: { shift: number; width: number; height: number; colour: string; near: boolean }) => {
+  const span = Math.ceil(Math.max(width, height * (near ? 2.5 : 3)));
   const source = near ? WOODS : PEAKS;
-  const tile = { width: span, height: height * (near ? 0.51 : 0.69) };
+  const tileHeight = height * (near ? 0.51 : 0.69);
+  const copies = useMemo(() => {
+    // One repeating alpha mask on web avoids an SVG tint filter per image.
+    if (Platform.OS === "web") {
+      const mask = `url("${Asset.fromModule(source).uri}")`;
+      const size = `${span}px 100%`;
+      const style = {
+        width: span * 2, height: tileHeight, backgroundColor: colour,
+        maskImage: mask, maskSize: size, WebkitMaskImage: mask, WebkitMaskSize: size,
+      };
+      return <View style={style} />;
+    }
+    const tile = { width: span, height: tileHeight };
+    return (
+      <>
+        <Image source={source} fadeDuration={0} resizeMode="stretch" tintColor={colour} style={tile} />
+        <Image source={source} fadeDuration={0} resizeMode="stretch" tintColor={colour} style={tile} />
+      </>
+    );
+  }, [colour, source, span, tileHeight]);
   return (
-    <View style={[styles.range, { top: height - tile.height, transform: [{ translateX: -(((shift % span) + span) % span) }] }]}>
-      <Image source={source} resizeMode="stretch" tintColor={colour} style={tile} />
-      <Image source={source} resizeMode="stretch" tintColor={colour} style={tile} />
+    <View style={[styles.range, { top: height - tileHeight, transform: [{ translateX: -(((shift % span) + span) % span) }] }]}>
+      {copies}
     </View>
   );
 };
@@ -481,7 +494,7 @@ const Scene = ({ state, width, height, look }: { state: GliderState; width: numb
   const screenX = (x: number) => (x - camera.x) * px;
   const screenY = (y: number) => (top - y) * px;
   const birdScale = birdPixels(px) / BIRD;
-  const floor = earthFloor(state.hills);
+  const floor = useMemo(() => earthFloor(state.hills), [state.hills]);
   const tilt = state.tilt;
   const birdX = screenX(state.x);
   const birdY = screenY(state.y);
@@ -520,12 +533,14 @@ const Scene = ({ state, width, height, look }: { state: GliderState; width: numb
       <View style={[styles.reach, { left: -reach.left, width: width + reach.left + reach.right, height }]} pointerEvents="none">
         <Range
           shift={parallaxShift(anchor, "far") * steadyPx - reach.left}
+          width={width + reach.left + reach.right}
           height={height}
           colour={blend(farHillColour, c.night, dusk * 0.6)}
           near={false}
         />
         <Range
           shift={parallaxShift(anchor, "near") * steadyPx - reach.left}
+          width={width + reach.left + reach.right}
           height={height}
           colour={blend(nearHillColour, c.night, dusk * 0.6)}
           near
@@ -758,8 +773,7 @@ export const GliderGame = ({
 
 const styles = StyleSheet.create({
   world: { position: "absolute", left: 0, top: 0, width: 0, height: 0, transformOrigin: "top left" },
-  column: { position: "absolute", backgroundColor: c.ground },
-  band: { position: "absolute", backgroundColor: c.ground, transformOrigin: "top left" },
+  column: { position: "absolute", backgroundColor: c.ground, transformOrigin: "top left" },
   grass: { position: "absolute", height: GRASS, backgroundColor: c.grass, transformOrigin: "top left" },
   clip: { position: "absolute", overflow: "hidden" },
   clipInner: { position: "absolute", width: 0, height: 0 },
