@@ -1,6 +1,11 @@
 {
-  "recipe": "1833e679218d340b5b71ff14a2c504e9a6e1776d958d50869fb6471ca1b4bc9a",
+  "recipe": "b53a1235f4c182af32e96a8245182e275dc11425ec85f918933593f757ac20ff",
   "images": {
+    "dash-clouds.png": "ca0023efa68db7ea500ec36d497380e8894098b416adea9b62429b3b0b37acfe",
+    "dash-farm.png": "842e15044438da0894694ae743d134dadf93609f6a87fabf8d659c91145bb894",
+    "dash-forest.png": "7e4001f7c2a4ee7bfd42d75ce619d87dc0617f089e46ba37495e25f3678b187b",
+    "dash-garden.png": "cfcfd45b8e73dcc72c65e39ad3578671661fb51a22412a05f579557fbeeedb75",
+    "dash-light.png": "497fec6424ada9fecd884ecdb3a0e7d58e078f056a4ad02ce3737f0007d06fad",
     "swoop-peaks.png": "dc70ed0bc7820253fe3d6362da63ff05f783613fcc7390a0e10c670f5e6d84f7",
     "swoop-sky.png": "867c9b8489428c431d8be39d72d16db08259235074e20bf0db933dd3c385b9c9",
     "swoop-woods.png": "afe956252252b0c55a2cc5a14b168dd41c892a23bdd5a318795ff04661e05d15"

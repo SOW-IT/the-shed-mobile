@@ -17,7 +17,7 @@ import type { ChaseState } from "@/lib/games/chase";
 import { QUAD_SIZE, quadHomography } from "./camera";
 import { BEHIND, CHASER_LOOKS, figurePose, HUG_HEADINGS, PERSON_UNITS } from "./chaseFigurePose";
 import type { ChaseScene, FigureId } from "./chaseScene";
-import { ChaseOverlays, ChaseStage, TREELINE, useChaseScene } from "./ChaseStage";
+import { ChaseOverlays, ChaseStage, ChaseSky, useChaseScene } from "./ChaseStage";
 import { CHASE_FIGURE_S, chaseFigureBox, chaseFigureHeight, ChaseFigureFrame } from "./GameAvatars";
 import type { Prim } from "./gardenScene";
 import { shade } from "./palette";
@@ -226,8 +226,6 @@ const record = (scene: ChaseScene, state: ChaseState, width: number, height: num
   const recorder = Skia.PictureRecorder();
   const canvas = recorder.beginRecording({ x: 0, y: 0, width, height });
   const top = Math.max(0, scene.horizon);
-  canvas.drawRect({ x: 0, y: 0, width, height: top }, p.fillOf(scene.sky));
-  canvas.drawRect({ x: 0, y: Math.max(0, scene.horizon - TREELINE), width, height: TREELINE }, p.fillOf(scene.treeline));
   canvas.drawRect({ x: 0, y: top, width, height: Math.max(0, height - top) }, p.fillOf(scene.lawn));
   for (const prim of scene.ground) drawPrim(canvas, p, prim);
   // Everyone keeps their own height, against the same unit.
@@ -291,7 +289,8 @@ const SkiaBoard = ({ state, width, height, look, calm }: StageProps) => {
   const picture = useMemo(() => record(scene, state, width, full, look), [scene, state, width, full, look]);
   return (
     <View pointerEvents="none" style={[styles.board, { width, height: full }]} testID="chase-board">
-      <SkiaPictureView picture={picture} opaque style={{ width, height: full }} testID="chase-skia" />
+      <ChaseSky scene={scene} width={width} />
+      <SkiaPictureView picture={picture} opaque={false} style={{ width, height: full }} testID="chase-skia" />
       <ChaseOverlays scene={scene} />
     </View>
   );

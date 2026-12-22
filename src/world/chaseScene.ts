@@ -269,15 +269,22 @@ const LOOK: Record<ChaseWorld, { pave: string; tile: string; ground: string; sid
 /** How wide a stream's banks are, either side of its water. */
 const STREAM_BANK = 0.3;
 
-/** Clumps of woods (and barns) along the horizon. */
-const SKYLINE = 14;
-
-/** The ground beyond the path at a distance run: each world's, blending into the next's over the last stretch before it. */
-const groundAt = (distance: number) => {
+/** The sky turns with the camera. The lawn and distant trees change
+ * together in the last tenth of a world. Each strip wraps after one turn
+ * of its painted landscape, including when the runner turns left. */
+export const chaseBackdrop = (distance: number, heading: number) => {
   const { span } = CHASE.worlds;
   const into = (distance % span) / span;
   const blend = clamp01((into - 0.9) / 0.1);
-  return mix(LOOK[worldAt(distance)].ground, LOOK[worldAt(distance + span)].ground, blend);
+  const world = worldAt(distance);
+  const next = worldAt(distance + span);
+  const wrap = (n: number) => n - Math.floor(n);
+  return {
+    world, next, blend,
+    lawn: mix(LOOK[world].ground, LOOK[next].ground, blend),
+    clouds: wrap(heading * 0.35 + 0.25 / 1.5),
+    woods: wrap(heading * 0.25 + 0.3 / 1.6),
+  };
 };
 
 /** How many bands the zone warms through before the perfect stretch. */
@@ -296,7 +303,7 @@ export type ChaseScene = {
   sky: string;
   horizon: number;
   lawn: string;
-  treeline: string;
+  backdrop: ReturnType<typeof chaseBackdrop>;
   ground: Prim[];
   items: ChaseItem[];
   /** Chasers close enough to name, where their names go. */
@@ -726,8 +733,15 @@ const sceneryPrims = (b: Builder, cam: ChaseCamera, seg: Segment, item: SceneryI
     const size = 0.95 + hash(seg.id, item.n + 50) * 0.5;
     trunk(b, cam, x, z, 0, 1.9 * size, 0.2 * size, 0.15 * size, garden.trunk, false);
     b.ball([x, 2.6 * size, z], 1.25 * size, garden.canopy, { ink: 0.06 });
-    // Far off, one ball reads as a tree; the second is only worth its cost up close.
-    if (cam.project([x, 0, z]).depth < FAR_DETAIL) b.ball([x + 0.5 * size, 3.3 * size, z], 0.75 * size, garden.canopyLight, { ink: 0.05 });
+    // Project the near crown in world space so its branches turn with the trunk.
+    if (cam.project([x, 0, z]).depth < FAR_DETAIL) {
+      const lean = (hash(seg.id, item.n + 25) - 0.5) * size;
+      const tint = worldOf(seg) === "forest" ? cc.pineLight : garden.canopyLight;
+      blob([x - 0.65 * size, 2.9 * size, z], 0.77 * size, 0.57 * size, garden.canopy);
+      blob([x + lean, 3.4 * size, z], 0.91 * size, 0.72 * size, tint);
+      blob([x + 0.67 * size, 3.05 * size, z], 0.77 * size, 0.62 * size, tint);
+      blob([x + lean + 0.21 * size, 3.78 * size, z], 0.48 * size, 0.27 * size, shade(tint, 0.22));
+    }
   }
 };
 
@@ -928,33 +942,6 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
   const flat = Math.hypot(cam.forward[0], cam.forward[2]);
   const horizon = cam.project([cam.eye[0] + (cam.forward[0] / flat) * 1e5, 0, cam.eye[2] + (cam.forward[2] / flat) * 1e5]).y;
   const ground = new Builder(cam, "ground");
-  // Clouds, which stay put in the sky as the camera turns under them.
-  // The skyline: woods, and a barn here and there, along the horizon. They
-  // stay put as the camera turns under them, like the clouds.
-  for (let n = 0; n < SKYLINE; n++) {
-    const across = (((n / SKYLINE + 0.03 - state.camHeading * 0.25) % 1) + 1) % 1;
-    const cx = (across * 1.6 - 0.3) * width;
-    if (cx < -width * 0.2 || cx > width * 1.2) continue;
-    if (n % 5 === 2) {
-      // A barn.
-      const w = width * 0.05;
-      const h = w * 0.8;
-      ground.prims.push({ kind: "quad", key: `barn-${n}`, pts: [{ x: cx - w, y: horizon - h }, { x: cx + w, y: horizon - h }, { x: cx + w, y: horizon + 1 }, { x: cx - w, y: horizon + 1 }], fill: cc.barn });
-      ground.prims.push({ kind: "quad", key: `barn-roof-${n}`, pts: [{ x: cx - w * 1.15, y: horizon - h }, { x: cx, y: horizon - h * 1.7 }, { x: cx + 0.01, y: horizon - h * 1.7 }, { x: cx + w * 1.15, y: horizon - h }], fill: cc.barnRoof });
-      continue;
-    }
-    const r = width * (0.07 + 0.03 * ((n * 7) % 3));
-    ground.prims.push({ kind: "ellipse", key: `wood-${n}`, cx, cy: horizon - r * 0.15, rx: r, ry: r * 0.42, fill: n % 2 ? cc.pine : cc.treeline });
-  }
-  for (let n = 0; n < 4; n++) {
-    const across = (((n * 0.29 + 0.1 - state.camHeading * 0.35) % 1) + 1) % 1;
-    const cx = (across * 1.5 - 0.25) * width;
-    const cy = horizon * (0.22 + 0.17 * ((n * 7) % 4));
-    const r = width * (0.07 + 0.02 * (n % 3));
-    if (cy < 8) continue;
-    ground.prims.push({ kind: "ellipse", key: `cloud-${n}-a`, cx, cy, rx: r * 1.5, ry: r * 0.42, fill: cc.cloud });
-    ground.prims.push({ kind: "ellipse", key: `cloud-${n}-b`, cx: cx + r * 0.5, cy: cy - r * 0.3, rx: r * 0.8, ry: r * 0.4, fill: cc.cloud });
-  }
   const items: ChaseItem[] = [];
   const { stretches, junctions, seg0 } = layout(state);
   const push = (key: string, at3: Vec3, b: Builder, depth = orderOf(cam, at3)) => {
@@ -1155,5 +1142,6 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
     }
   }
   items.sort((a, b) => b.depth - a.depth);
-  return { sky, horizon, lawn: groundAt(state.distance), treeline: worldAt(state.distance) === "forest" ? cc.pine : cc.treeline, ground: visible(ground.take(), width, bottom), items, tags, dusk: dusk * (1 - night), night };
+  const backdrop = chaseBackdrop(state.distance, state.camHeading);
+  return { sky, horizon, lawn: backdrop.lawn, backdrop, ground: visible(ground.take(), width, bottom), items, tags, dusk: dusk * (1 - night), night };
 };

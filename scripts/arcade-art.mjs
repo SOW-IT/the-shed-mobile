@@ -76,6 +76,75 @@ function paint() {
     }
   }
   save("swoop-woods");
+  // Dash's sky and distant landscape turn at different speeds. Keep the
+  // washes transparent so the run's sunset still colours the whole sky.
+  size(8, 500);
+  c.fillStyle = wash(500, "#468bccac", "#79cbe057", "#ffebbd9a", "#ffce97e6");
+  c.fillRect(0, 0, 8, 500);
+  save("dash-light");
+  size(1200, 500);
+  for (const [x, y, w, h] of [[120, 109, 1, 1], [468, 365, 1.37, 0.85], [816, 278, 1.53, 1.42], [1164, 193, 1.13, 1.06]]) {
+    for (const wrap of [-1200, 0, 1200]) {
+      at(x + wrap, y, w, h, () => {
+        fill("#fff7ecdf", "M-93 11 Q-75 1 -57 2 Q-50 -17 -31 -11 Q-12 -44 23 -34 Q45 -35 52 -9 Q70 -14 80 1 L116 9 Q40 21 -93 11");
+        fill("#ffffffdf", "M-64 4 Q-54 -13 -31 -11 Q-6 -47 23 -34 Q-14 -28 -18 -2 Q-43 -6 -64 4");
+        fill("#caa7b535", "M-52 11 Q-26 6 17 3 L-7 -1 Q17 -17 43 -8 L32 -25 Q48 -18 52 -8 Q74 -11 84 5Z");
+        fill("#fff9eac4", "M-107 22 L-17 16 -28 21Z M33 25 L90 18 142 20Z");
+      });
+    }
+  }
+  save("dash-clouds");
+
+  const barn = (x, y, k) => at(x, y, k, k, () => {
+    fill("#923f40", "M-48 0 V-42 L-16 -70 18 -41 V0Z");
+    fill("#b65941", "M16 -41 H58 V0 H16Z");
+    fill("#604553", "M-55 -39 L-16 -77 28 -77 66 -39 15 -39 -16 -65 -46 -39Z");
+    fill("#f1c17d", "M-55 -39 L-17 -77 29 -77 39 -68 -15 -69 -48 -39Z");
+    fill("#ffdc9e", "M-32 0 V-33 H0 V0Z M-21 -52 H-10 V-42 H-21Z");
+    fill("#703e45", "M-28 0 V-29 H-4 V0Z M25 -30 H36 V-14 H25Z M43 -30 H52 V-14 H43Z");
+  });
+  const grove = (x, y, scale, pine) => at(x, y, scale, scale, () => {
+    if (pine) {
+      fill("#255663", "M-21 1 L-10 -21 -17 -17 -6 -40 -13 -36 0 -81 13 -37 8 -39 17 -17 12 -21 24 1Z");
+      fill("#539478", "M-21 1 L-10 -21 -17 -17 -6 -40 -13 -36 0 -81 4 -44 -2 -50 2 -30 -5 -34 3 -11 -6 -16Z");
+    } else {
+      fill("#366c5b", "M-4 0 V-18 C-38 -18 -36 -53 -20 -56 C-16 -88 28 -77 25 -46 C46 -33 29 -12 3 -17 V0Z");
+      fill("#81ad61", "M-23 -27 Q-41 -41 -20 -56 Q-8 -88 18 -65 Q27 -47 10 -38 L5 -45 Q-3 -27 -23 -27");
+      fill("#bbce71", "M-30 -45 Q-28 -55 -18 -56 Q-13 -78 8 -70 Q-8 -63 -4 -54Z");
+    }
+  });
+  for (const world of ["garden", "forest", "farm"]) {
+    size(1280, 288);
+    const forest = world === "forest";
+    const farm = world === "farm";
+    fill(wash(288, "#7898ad", "#92b4b8", "#ffdfa6"), "M0 101 Q105 101 172 60 T396 77 T684 62 T894 95 T1136 75 Q1202 101 1280 101 V288 H0Z");
+    fill(forest ? "#508689" : "#75a495", "M0 136 Q88 136 178 123 T436 139 Q638 39 821 120 T1100 123 Q1192 136 1280 136 V288 H0Z");
+    for (let x = 0; x < 1280; x += 6 + random() * 19) {
+      const y = 148 + 24 * Math.sin(x * Math.PI / 320);
+      const k = (0.28 + random() * 0.58) * (forest ? 1.6 : 1);
+      for (const px of [x, x - 1280, x + 1280]) grove(px, y, k, forest || x < 235 || x > 1060);
+    }
+    fill(wash(288, "#dddc9700", "#c9ddb244", "#fff5e2bf"), "M0 0 H1280 V288 H0Z");
+    fill(farm ? "#dfbf66" : forest ? "#518577" : "#a1c875", "M0 138 C200 138 183 201 418 144 S712 199 850 144 S1060 138 1280 138 V288 H0Z");
+    fill(farm ? "#b69a50" : forest ? "#396d69" : "#78a66e", "M0 187 Q116 187 277 174 T568 188 T879 162 T1108 198 Q1209 187 1280 187 V288 H0Z");
+    if (farm) {
+      for (let i = 0; i < 11; i++) {
+        fill("#fff1a389", `M${826 + i * 11} 145 l${-130 + i * 19} 40 h12Z`);
+      }
+    }
+    for (const [x, y, k] of [[221, 194, 0.8], [679, 212, 1.04], [1136, 191, 0.72]]) {
+      barn(x, y, farm ? k * 1.25 : k);
+      grove(x - k * 55, y, k * 1.25, forest);
+    }
+    fill(forest ? "#2e6960" : farm ? "#b5c96b" : "#659b61", "M0 191 C175 191 213 178 429 215 S763 144 983 178 S1100 191 1280 191 V288 H0Z");
+    for (let x = 0; x < 1280; x += 13 + random() * 40) {
+      const k = 0.42 + random() * (forest ? 1.48 : 0.75);
+      const y = 246 + Math.sin(x * Math.PI / 160) * 16;
+      for (const px of [x, x - 1280, x + 1280]) grove(px, y, k, forest || (farm && x < 510));
+    }
+    fill(forest ? "#2b5950" : farm ? "#99ae54" : "#488453", "M0 234 Q180 234 289 256 T649 226 T1002 247 Q1119 234 1280 234 V288 H0Z");
+    save("dash-" + world);
+  }
   return art;
 }
 
