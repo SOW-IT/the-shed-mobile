@@ -10,7 +10,45 @@ const WEB_STEP_MS = 33;
 /** What time it is, in ms, or null to hold the loop where it is at time nought. */
 export type LoopTime = (() => number) | null;
 
-export type LoopClock = { ms: number; time: LoopTime; begin: number; value: Animated.Value };
+export type LoopClock = { ms: number; time: LoopTime; begin: number; value: Animated.Value; /** A phone's `Loop` on this clock is on the field; the answer takes it off again. */ show: () => () => void };
+
+/**
+ * Runs `value` round every `ms` while any `Loop` shows it. React Native stops a value for good when the last view it
+ * moves is gone, so one begun once would leave every butterfly still after a walk to where there are none. Each start
+ * is from the time, so it comes back to where it would have been.
+ */
+const loopClock = (value: Animated.Value, ms: number, time: LoopTime, begin: number): LoopClock => {
+  let shown = 0;
+  let run: Animated.CompositeAnimation | null = null;
+  const lap = (from: number) => {
+    value.setValue(from);
+    return Animated.timing(value, { toValue: 1, duration: (1 - from) * ms, easing: Easing.linear, useNativeDriver: true });
+  };
+  const start = () => {
+    if (!time) return value.setValue(begin / ms);
+    const first = lap(((time() + begin) % ms) / ms);
+    run = first;
+    first.start(({ finished }) => {
+      if (!finished || run !== first) return;
+      run = Animated.loop(lap(0));
+      run.start();
+    });
+  };
+  const stop = () => {
+    const running = run;
+    run = null;
+    running?.stop();
+  };
+  const show = () => {
+    shown += 1;
+    if (shown === 1) start();
+    return () => {
+      shown -= 1;
+      if (shown === 0) stop();
+    };
+  };
+  return { ms, time, begin, value, show };
+};
 
 /**
  * A clock that goes round every `ms`, for any number of `Loop`s. The phone's native driver runs it: once it has begun
@@ -20,29 +58,12 @@ export type LoopClock = { ms: number; time: LoopTime; begin: number; value: Anim
  */
 export const useLoopClock = (ms: number, time: LoopTime, begin = 0): LoopClock => {
   const [value] = useState(() => new Animated.Value(begin / ms));
-  useEffect(() => {
-    if (WEB || !time) return;
-    const lap = (from: number) => {
-      value.setValue(from);
-      return Animated.timing(value, { toValue: 1, duration: (1 - from) * ms, easing: Easing.linear, useNativeDriver: true });
-    };
-    let run = lap(((time() + begin) % ms) / ms);
-    run.start(({ finished }) => {
-      if (!finished) return;
-      run = Animated.loop(lap(0));
-      run.start();
-    });
-    return () => {
-      run.stop();
-      value.setValue(begin / ms);
-    };
-  }, [ms, time, begin, value]);
-  return useMemo(() => ({ ms, time, begin, value }), [ms, time, begin, value]);
+  return useMemo(() => loopClock(value, ms, time, begin), [value, ms, time, begin]);
 };
 
 const cssOf = ({ x = 0, y = 0, turn = 0, wide = 1 }: LoopStep) => `translate(${x}px, ${y}px) rotate(${turn}deg) scaleX(${wide})`;
 
-type LoopProps = { clock: LoopClock; /** Kept by the caller (`useMemo`). */ steps: readonly LoopStep[]; style?: StyleProp<ViewStyle>; testID?: string; children: ReactNode };
+type LoopProps = { clock: LoopClock; /** Kept by the caller (`useMemo`). */ steps: readonly LoopStep[]; style?: StyleProp<ViewStyle>; testID?: string; children?: ReactNode };
 
 /** Moves what's in it round `steps`, over and over. */
 export const Loop = WEB ? WebLoop : NativeLoop;
@@ -81,7 +102,9 @@ function WebLoop({ clock: { ms, time, begin }, steps, style, testID, children }:
   );
 }
 
-function NativeLoop({ clock: { value }, steps, style, testID, children }: LoopProps) {
+function NativeLoop({ clock: { value, show }, steps, style, testID, children }: LoopProps) {
+  // After its view is on the value: this effect runs once the animated view inside has attached.
+  useEffect(show, [show]);
   const transform = useMemo(() => {
     const inputRange = steps.map((_, i) => i / (steps.length - 1));
     const along = (pick: (step: LoopStep) => number) => value.interpolate({ inputRange, outputRange: steps.map(pick) });
