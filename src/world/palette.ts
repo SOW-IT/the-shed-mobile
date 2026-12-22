@@ -21,7 +21,6 @@ export const garden = {
   farHill: "#A4D8BE",
   nearHill: "#77BFA1",
   sandstone: "#C69464",
-  sunshine: "rgba(255, 241, 161, 0.24)",
   pond: "#369BA8",
   shallows: "#69DAD2",
   pool: "#297E96",
@@ -69,7 +68,6 @@ export const places = {
   chapel: {
     sky: "#EFE2C8",
     floor: "#D7B98A",
-    plank: "#CFAF7F",
     carpet: "#B8473A",
     carpetEdge: "#E9C46A",
     stage: "#C49A68",
@@ -86,9 +84,7 @@ export const places = {
   campfire: {
     sky: "#1D2A4A",
     grass: "#3F6B52",
-    stripe: "#457358",
     dirt: "#7A6248",
-    glow: "rgba(246, 169, 59, 0.28)",
     stone: "#9AA3A8",
     log: "#8A5A3A",
     logEnd: "#D9B98C",
@@ -106,7 +102,6 @@ export const places = {
   cafe: {
     sky: "#F2E4D0",
     floor: "#D9B48A",
-    plank: "#CFA87C",
     rug: "#B8473A",
     rugInner: "#E9C46A",
     wall: "#F6ECDC",
@@ -132,7 +127,6 @@ export const places = {
   home: {
     sky: "#EFE6D6",
     floor: "#C99A6B",
-    plank: "#BF8F60",
     mat: "#B8473A",
     window: "#BFE3EE",
     frame: "#F6D365",
@@ -141,7 +135,6 @@ export const places = {
   beach: {
     sky: "#BFE6F2",
     sand: "#F3E2B3",
-    sandDark: "#E6D09A",
     wet: "#DCC592",
     sea: "#5DB3CF",
     shallow: "#8DD3E3",
@@ -169,7 +162,6 @@ export const places = {
   library: {
     sky: "#EDE3D0",
     floor: "#B98A5E",
-    plank: "#AF8155",
     wall: "#EFE4CE",
     rug: "#2F5D50",
     rugInner: "#B8473A",
@@ -187,7 +179,6 @@ export const places = {
     lampShade: "#F6D365",
     deskLamp: "#2F6B4F",
     brass: "#C9A24A",
-    glow: "rgba(246, 211, 101, 0.3)",
     window: "#BFE3EE",
     clock: "#FFFEF8",
     globe: "#5B8DB8",
@@ -197,7 +188,6 @@ export const places = {
   backyard: {
     sky: "#CDE9EC",
     grass: "#A8D58C",
-    stripe: "#B4DC99",
     path: "#E3D2AE",
     soil: "#8A6244",
     soilDark: "#6E4B34",
@@ -1325,3 +1315,15 @@ export const ultimates = {
   veilWisp: "rgba(214, 204, 255, 0.85)",
   veilEdge: "rgba(150, 110, 210, 0.7)",
 } as const;
+
+/** Also the colour at the edge of each baked floor. */
+export const floorColours = {
+  garden: garden.lawn,
+  backyard: places.backyard.grass,
+  beach: places.beach.sand,
+  campfire: places.campfire.grass,
+  cafe: places.cafe.floor,
+  chapel: places.chapel.floor,
+  library: places.library.floor,
+  home: places.home.floor,
+};

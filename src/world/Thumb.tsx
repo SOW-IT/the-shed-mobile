@@ -6,17 +6,19 @@ import { closeCamera, makeCamera } from "./camera";
 import { drawFurniture, WALLPAPER_LOOKS } from "./furniture";
 import { Builder, type Prim } from "./gardenScene";
 import { buildScene } from "./placeScenes";
+import { FOCUS } from "./groundFrame";
+import { PaintedGround } from "./PaintedGround";
 import { Shape } from "./Shapes";
 
 /** The stage a place's thumbnail is drawn on before it's shrunk: a phone's World, a little cropped. */
 const STAGE = { width: 390, height: 300 };
-const STAGE_FOCUS = { x: 0, z: -3.4 };
+const stageCamera = makeCamera(STAGE.width, STAGE.height, FOCUS);
 const placeArt = new Map<Place, { sky: string; prims: Prim[] }>();
 /** A place's ground and walls, built once: no props, so a menu of three stays light. */
 const artOf = (place: Place) => {
   let art = placeArt.get(place);
   if (!art) {
-    const scene = buildScene(place, makeCamera(STAGE.width, STAGE.height, STAGE_FOCUS));
+    const scene = buildScene(place, stageCamera);
     art = { sky: scene.sky, prims: [...scene.ground, ...scene.backdrop] };
     placeArt.set(place, art);
   }
@@ -39,6 +41,7 @@ export const PlaceThumb = memo(function PlaceThumb({ place, width, height }: { p
           transform: [{ scale }],
         }}
       >
+        <PaintedGround place={place} cam={stageCamera} />
         {art.prims.map((prim) => (
           <Shape key={prim.key} prim={prim} />
         ))}

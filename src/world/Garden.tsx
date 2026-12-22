@@ -40,6 +40,8 @@ import { isPlainsMap, type QuestMark } from "@shared/plains";
 import type { Keeper } from "./shopTabs";
 import { SignpostMark } from "./plains/SignpostMark";
 import { arcadeSpotAt, faceArcade } from "./arcadeSpots";
+import { FOCUS } from "./groundFrame";
+import { PaintedGround, preloadFloors } from "./PaintedGround";
 import { makeCamera } from "./camera";
 import { Builder, itemAt, type Prim, type Prop } from "./gardenScene";
 import { farm as farmPalette, garden, hud, places, plains as plainsColours } from "./palette";
@@ -155,8 +157,6 @@ const PORTAL_ART_WIDTH = 2.2;
 const isInteractiveProp = (value: string | undefined): value is InteractivePropId =>
   value !== undefined && INTERACTIVE_PROPS.has(value);
 
-/** What the camera looks at: style C's framing of the courtyard. */
-const FOCUS = { x: 0, z: -2.6 };
 const FIRE = PLACE_OBSTACLES.campfire.find((o) => o.id === "fire")!;
 
 const Layer = memo(function Layer({ prims }: { prims: Prim[] }) {
@@ -376,6 +376,7 @@ export const Garden = ({
     if (!size || size.width !== width || size.height !== height) setSize({ width, height });
   };
   const cam = useMemo(() => size && makeCamera(size.width, size.height, FOCUS), [size]);
+  useEffect(() => preloadFloors(place), [place]);
   const plots = farm?.plots ?? FREE_PLOTS;
   const coop = yard?.coop === true;
   const barn = yard?.barn === true;
@@ -1375,6 +1376,7 @@ export const Garden = ({
         testID="world-stage"
       >
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <PaintedGround place={place} cam={cam} />
         <Layer prims={scene.ground} />
         {place === "garden" && cam && <PondLight cam={cam} clock={swayClock} />}
         <Layer prims={scene.backdrop} />

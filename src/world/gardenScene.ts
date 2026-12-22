@@ -235,19 +235,6 @@ export const buildGarden = (cam: Camera): Scene => {
   const r = rng(21);
   const g = new Builder(cam, "g");
 
-  // The lawn, its stripes, the paved circle and the stepping-stone paths.
-  // The far slopes sit behind the lawn, outside the walkable courtyard.
-  g.groundDisc(-16, -12, 23, 29, garden.farHill);
-  g.groundDisc(17, -10, 22, 28, garden.nearHill);
-  g.groundDisc(0, -2, 34, 34, garden.lawn);
-  for (let z = -16; z <= 10; z += 2) {
-    g.groundQuad([[-9, z - 0.5], [9, z - 0.5], [9, z + 0.5], [-9, z + 0.5]], garden.stripe);
-  }
-  // Break the mowing stripes with pools of light through the trees.
-  for (const [x, z, size] of [[-2, -7, 1.8], [2, -5, 1.3], [1, 2, 2.4], [-2, 5, 1.7]]) {
-    g.groundDisc(x, z, size, size * 0.72, garden.sunshine);
-    g.groundDisc(x + size, z - 0.6, size * 0.32, size * 0.24, garden.sunshine);
-  }
   // Soft shadows the hedges and trees throw back and to the left.
   const hedgeShadow = (x: number, z: number, w: number, d: number) =>
     g.groundQuad([[x - w / 2 - 0.5, z - d / 2 - 0.5], [x + w / 2 - 0.2, z - d / 2 - 0.5], [x + w / 2 - 0.2, z + d / 2 - 0.1], [x - w / 2 - 0.5, z + d / 2 - 0.1]], garden.shadow);
@@ -285,7 +272,6 @@ export const buildGarden = (cam: Camera): Scene => {
   }
   for (const [x, z, s] of TREES) g.groundDisc(x - 0.9 * s, z - 0.6 * s, 1.3 * s, 1.0 * s, garden.shadow);
   const arcade = OBSTACLES.find((o) => o.id === "arcade")!;
-  g.groundDisc(arcade.x, arcade.z + 0.52, 0.56, 0.24, garden.sunshine);
   drawPads(g, "garden");
   const ground = g.take();
 
@@ -524,6 +510,10 @@ export const buildGarden = (cam: Camera): Scene => {
         [x - 0.28, 0.66, z + 0.305],
       ].map(([px, py, pz]) => cam.project([px, py, pz]));
       p.prims.push({ kind: "quad", key: `${p.prims.length}-screen`, pts: sp, fill: garden.arcadeScreen });
+      // Two ridges inside the glass, below the rising sun.
+      for (const [dx, height, colour] of [[-0.13, 0.88, garden.arcade], [0.13, 0.78, garden.ink]] as const) {
+        p.face([[x + dx - 0.15, 0.66, z + 0.31], [x + dx - 0.04, height, z + 0.31], [x + dx + 0.02, height, z + 0.31], [x + dx + 0.15, 0.66, z + 0.31]], colour);
+      }
       // A tiny sunrise on the glass and three marquee bulbs.
       p.ball([x + 0.08, 0.85, z + 0.31], 0.09, garden.highlight);
       for (const dx of [-0.22, 0, 0.22]) p.ball([x + dx, 1.25, z + 0.21], 0.05, garden.glint);

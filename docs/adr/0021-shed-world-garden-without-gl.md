@@ -23,6 +23,13 @@ What we weighed:
   dependency. The cost: no real shadows or lighting, a camera that doesn't
   move, and a few hundred views. A GL renderer could replace `Garden.tsx`
   later behind `pickView` without touching the backend.
+- **Painted floors.** The camera angle stays fixed, so each non-field place
+  can draw one JPEG behind the interactive scenery. The stage scales it by
+  the ratio of projected units at the focus. Keep furniture, portal pads,
+  crops and animals in the scene so they still follow live state. Rebuild
+  with `node scripts/world-ground.mjs` after changing the painting recipe,
+  camera or light positions. The test regenerates each picture in memory
+  and compares it with the file shipped to phones.
 - **What crosses the network.** Only actions: a walk (from, to, start time),
   an emote, a line, and an idle heartbeat. Every phone works out where people
   are from their latest walk (`posAt` in `shared/world.ts`), so a tap is one
