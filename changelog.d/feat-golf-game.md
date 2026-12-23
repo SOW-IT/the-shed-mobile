@@ -1,6 +1,3 @@
----
-bump: minor
----
 ### Added
 - **Mini Golf.** 3D golf in Games and the World's arcade. Drag to turn and
   tilt the course, and pinch to zoom. When you're ready, press Aim, pull back
