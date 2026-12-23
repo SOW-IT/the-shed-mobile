@@ -31,7 +31,9 @@ const RING = 84;
 const GLOW = 190;
 const CORE = 72;
 const softly = (colour: string) => gradientStyle(`radial-gradient(circle at center, ${colour} 0%, ${colour}88 25%, ${colour}00 70%)`);
-const TIER_COLOURS = [c.text, c.good, c.perfect, c.miss] as const;
+const TIER_COLOURS = [c.text, c.good, c.perfect, c.lanes[2]] as const;
+
+const isLanded = ({ mark }: BeatState["struck"][number]) => mark === PERFECT || mark === GOOD;
 
 export type Pressed = readonly (number | null)[];
 
@@ -130,7 +132,7 @@ export const BeatStage = ({
   const tier = comboTier(state.combo);
   const milestone = milestoneOf(state);
   const wave = milestone ? progressOf(time, milestone.at, WAVE_SECONDS) : null;
-  const markColour = line === "Perfect" ? c.perfect : line === "Good" ? c.good : c.miss;
+  const markColour = line === "Perfect" ? c.perfect : line === "Good" ? c.good : c.text;
   const placed = (along: number, size: number) => road.length * along - size / 2;
   return (
     <View testID="beat-board" style={{ width, height }}>
@@ -159,15 +161,14 @@ export const BeatStage = ({
           {LANES.map((lane) => {
             const at = pressed[lane];
             const touch = at === null ? null : progressOf(time, at, FLASH_SECONDS);
-            const strike = state.struck.findLast((one) => one.lane === lane);
+            const strike = state.struck.findLast((one) => one.lane === lane && isLanded(one));
             const beam = strike ? progressOf(time, strike.at, BEAM_SECONDS) : null;
             const shine = Math.max(touch === null ? 0 : (1 - touch) * 0.45, beam === null ? 0 : (1 - beam) * (strike?.mark === PERFECT ? 0.9 : 0.6));
             if (shine <= 0) return null;
-            const colour = strike && beam !== null && strike.mark !== PERFECT && strike.mark !== GOOD ? c.miss : c.lanes[lane];
             return (
               <View
                 key={lane}
-                style={[styles.beam, { left: lane * laneWidth, width: laneWidth, height: road.length, opacity: shine }, gradientStyle(`linear-gradient(to top, ${colour}, ${colour}00 75%)`)]}
+                style={[styles.beam, { left: lane * laneWidth, width: laneWidth, height: road.length, opacity: shine }, gradientStyle(`linear-gradient(to top, ${c.lanes[lane]}, ${c.lanes[lane]}00 75%)`)]}
               />
             );
           })}
@@ -208,7 +209,7 @@ export const BeatStage = ({
           ))
         : null}
       {state.struck
-        .filter((one) => (one.mark === PERFECT || one.mark === GOOD) && progressOf(time, one.at, SPARK_SECONDS) !== null)
+        .filter((one) => isLanded(one) && progressOf(time, one.at, SPARK_SECONDS) !== null)
         .map((one) => (
           <Burst key={`${one.lane}-${one.at}`} lane={one.lane} x={(one.lane + 0.5) * laneWidth} y={lineY} time={time} at={one.at} perfect={one.mark === PERFECT} calm={calm} />
         ))}
