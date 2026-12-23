@@ -6,6 +6,7 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { panInto } from "../../lib/plainsBossCheck.mjs";
 import { BLINK_WALLS_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -43,6 +44,7 @@ try {
   // Saved in a Plains map by a run that stopped half way.
   if ((await page.getByTestId("plains-me").count()) > 0) await toGarden();
   await page.getByTestId("world-map-open").click();
+  await panInto(page, "world-map-spot-mountains1");
   await page.getByTestId("world-map-spot-mountains1").click();
   await page.getByTestId("teleport-yes").click();
   await page.getByTestId("plains-me").waitFor({ state: "attached" });
