@@ -105,14 +105,14 @@ describe("The Caverns 4 (docs/plains/plans/caverns.md, build plan, 4)", () => {
     }
   });
 
-  test("three of the easiest, two of the middle, one of the hardest; five quests on their counts (it spans 5 levels, 15 Dec), paying 6, 6, 6, 7 and 7 (the 35 its three paid, shared, Fable on #974)", () => {
+  test("three of the easiest, two of the middle, one of the hardest; five quests on their counts (it spans 5 levels, 15 Dec), paying 4 each (6, 6, 6, 7 and 7 before 23 Dec's 30% cut)", () => {
     expect(PLAINS.caverns4.monsters).toEqual(["boulder-bug", "boulder-bug", "boulder-bug", "cave-wisp", "cave-wisp", "spiderling"]);
     expect(questsOn("caverns4").map((id) => [QUESTS[id].goal, QUESTS[id].coins])).toEqual([
-      [{ "boulder-bug": 8, "cave-wisp": 5, spiderling: 2 }, 6],
-      [{ "boulder-bug": 15, "cave-wisp": 10, spiderling: 5 }, 6],
-      [{ "boulder-bug": 24, "cave-wisp": 16, spiderling: 8 }, 6],
-      [{ "boulder-bug": 27, "cave-wisp": 18, spiderling: 9 }, 7],
-      [{ "boulder-bug": 33, "cave-wisp": 22, spiderling: 11 }, 7],
+      [{ "boulder-bug": 8, "cave-wisp": 5, spiderling: 2 }, 4],
+      [{ "boulder-bug": 15, "cave-wisp": 10, spiderling: 5 }, 4],
+      [{ "boulder-bug": 24, "cave-wisp": 16, spiderling: 8 }, 4],
+      [{ "boulder-bug": 27, "cave-wisp": 18, spiderling: 9 }, 4],
+      [{ "boulder-bug": 33, "cave-wisp": 22, spiderling: 11 }, 4],
     ]);
   });
 
