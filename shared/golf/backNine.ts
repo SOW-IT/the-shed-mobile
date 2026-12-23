@@ -51,11 +51,11 @@ const causeway = (): Omit<Hole, "par"> => {
     slabs: [flat(floor)],
     rails: outline([floor]),
     ponds: [
-      pool(rect(-0.9, 2.6, 3.2, 5.6)),
-      pool(rect(-3.2, 2.6, -2.6, 5.6)),
-      pool(rect(-3.2, -2.8, 0.8, 0.6)),
-      pool(rect(2.6, -2.8, 3.2, 0.6)),
-      pool(rect(-0.2, -6.4, 3.2, -4.8)),
+      pool(rect(-0.7, 2.8, 3.2, 5.4)),
+      pool(rect(-3.2, 2.8, -2.7, 5.4)),
+      pool(rect(-3.2, -2.6, 0.6, 0.4)),
+      pool(rect(2.7, -2.6, 3.2, 0.4)),
+      pool(rect(0, -6.2, 3.2, -4.8)),
     ],
     posts: [post(1.7, -3.7, 0.3)],
   };

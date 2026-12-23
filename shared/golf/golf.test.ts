@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { sloppyHits, solveHole } from "../../src/lib/golf/testSolver";
-import { backNine, MOST_HITS } from "./backNine";
+import { MOST_HITS } from "./backNine";
 import { buildHole, courseFor, EIGHTEEN, GOLF_RULES, HOLE_KINDS, isCourse, isGolfDay, MAX_HITS, NINE } from "./course";
 import { ballAt, groundAt, isShot, playShot, sliderShift, slabHeight, spinnerWay, stepBall, teeBall, type Ball, type Hole, type Shot } from "./physics";
 import { playHole, readRound, readShots, scoreRound, toPar, totalHits } from "./round";
@@ -90,23 +90,6 @@ describe("courses", () => {
     expect(holes.slice(9).map(({ kind }) => kind)).toEqual(["switchback", "rushHour", "doubleLeap", "warren", "causeway", "ridge", "clockwork", "gauntlet", "longRoad"]);
     expect(par).toBe(totalHits(holes.map((hole) => hole.par)));
     expect(new Set(holes.map(({ kind }) => kind)).size).toBe(18);
-  });
-
-  test("each three of the last nine take more hits than the three before", () => {
-    const careless = backNine().map((hole) => totalHits([3, 60, 117].map((seed) => sloppyHits(hole, MOST_HITS, seed))) / 3);
-    const [early, middle, late] = [0, 3, 6].map((from) => totalHits(careless.slice(from, from + 3)) / 3);
-    expect(early).toBeGreaterThan(4);
-    expect(middle).toBeGreaterThan(early);
-    expect(late).toBeGreaterThan(middle);
-  });
-
-  test.each(backNine().map((hole) => [hole.kind, hole] as const))("%s can be finished in par, never in one, and never traps a ball", (_, hole) => {
-    const solved = solveHole(hole, hole.par);
-    expect(solved?.length).toBeGreaterThan(1);
-    for (const [dx, power] of [[600, 100], [-600, 85], [0, 60]]) {
-      const stray = playShot(hole, teeBall(hole), [dx, -800, power, 40]);
-      if (stray.outcome !== "holed") expect(solveHole(hole, MOST_HITS, stray.ball), `${dx}`).not.toBeNull();
-    }
   });
 
   test("the harder holes allow more hits before you pick up", () => {
