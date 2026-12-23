@@ -18,6 +18,12 @@ const SKY = [
 /** From this many bales up, light text reads better than dark. */
 const DARK_FROM = 35;
 
+/**
+ * The night's moon, from the board's own top right, its glow included. Its
+ * disc is the middle 36, clear of the score above the board.
+ */
+export const STACK_MOON = { size: 150, top: -39, right: 6 };
+
 /** The sky behind the stack as the view rises with it, and how much of the night shows (0 to 1). */
 export const stackSky = ({ camera }: Pick<StackState, "camera">) => {
   const risen = camera / STACK.baleHeight;
