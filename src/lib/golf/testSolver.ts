@@ -49,18 +49,23 @@ const distances = (hole: Hole): Map<number, number> => {
   return found;
 };
 
+// Tries the angles nearest the cup first, since the search ends at the first shot that goes in. When none does,
+// ties go to the lowest rank (soonest, then by angle and power), so the order never changes how many hits it takes.
 const bestShot = (hole: Hole, ball: Ball, clock: number, far: Map<number, number>): Shot => {
   const timings = hole.gates.length + hole.sliders.length + hole.spinners.length > 0 ? [0, 60, 120, 180] : [0];
-  let best: { shot: Shot; left: number } = { shot: [0, -1000, 50, clock], left: Infinity };
-  for (const wait of timings) {
-    for (let a = 0; a < ANGLES; a++) {
-      for (const power of POWERS) {
-        const turn = (a / ANGLES) * Math.PI * 2;
+  const home = Math.round((Math.atan2(hole.cup.x - ball.x, hole.cup.z - ball.z) / (Math.PI * 2)) * ANGLES) + ANGLES;
+  let best: { shot: Shot; left: number; rank: number } = { shot: [0, -1000, 50, clock], left: Infinity, rank: -1 };
+  for (let n = 0; n < ANGLES; n++) {
+    const a = (home + (n % 2 ? -1 : 1) * Math.ceil(n / 2)) % ANGLES;
+    const turn = (a / ANGLES) * Math.PI * 2;
+    for (const [w, wait] of timings.entries()) {
+      for (const [p, power] of POWERS.entries()) {
         const shot: Shot = [Math.round(Math.sin(turn) * 1000), Math.round(Math.cos(turn) * 1000), power, clock + wait];
         const played = playShot(hole, ball, shot);
         if (played.outcome === "holed") return shot;
         const left = played.outcome === "lost" ? Infinity : (far.get(cellOf(played.ball.x, played.ball.z)) ?? 50);
-        if (left < best.left) best = { shot, left };
+        const rank = (w * ANGLES + a) * POWERS.length + p;
+        if (left < best.left || (left === best.left && rank < best.rank)) best = { shot, left, rank };
       }
     }
   }

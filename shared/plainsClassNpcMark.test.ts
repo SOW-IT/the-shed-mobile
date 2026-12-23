@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { classNpcMark, classNpcStatus, JOB_IDS } from "../../../shared/plainsJobs";
+import { classNpcMark, classNpcStatus, JOB_IDS } from "./plainsJobs";
 
 describe("class NPC mark logic", () => {
   test("below level 10 shows no mark on any NPC", () => {
