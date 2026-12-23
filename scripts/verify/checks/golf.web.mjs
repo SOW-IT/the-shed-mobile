@@ -71,9 +71,14 @@ for (const size of SIZES) {
     await page.goto(`${BASE}/games/golf`);
     await press("golf-begin-nine");
     await expect("the nine holes open on hole 1", says("golf-hole", "Hole 1 of 9"));
+    const shows = (testId) => id(testId).waitFor({ timeout: 10_000 }).then(() => true, () => false);
+    await expect("a hole opens close on the ball, not on the whole hole", shows("golf-reset-view"));
+    await shot("0-tee");
+    await id("golf-reset-view").click();
+    await expect("the whole hole is one press away, and the ball one back", shows("golf-to-ball"));
     await pull(80, 40);
     await expect("dragging only turns the course", text("golf-hits").then((t) => t === "0"));
-    await expect("and offers a way back", id("golf-reset-view").waitFor({ timeout: 10_000 }).then(() => true, () => false));
+    await expect("and offers a way back", shows("golf-reset-view"));
     await shot("1-turned");
     await id("golf-aim").click();
     await pull(4, 4);

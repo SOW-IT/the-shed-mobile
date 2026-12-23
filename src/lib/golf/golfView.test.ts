@@ -1,24 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { between, canZoom, draggedBy, FIT, FLATTEST, isFit, keepInView, leanTo, onScreen, SPARE, STEEPEST, wrapped, zoomStep, zoomTo } from "./golfView";
+import { between, canZoom, draggedBy, FIT, FLATTEST, isFit, keepInView, leanTo, lookAhead, onScreen, openOn, pinned, STEEPEST, wrapped, zoomStep, zoomTo } from "./golfView";
 
 const SIZE = { width: 390, height: 844 };
 const MIDDLE = { x: 195, y: 422 };
 
 describe("zooming", () => {
-  test("no pinch or drag shows more of the course than the scene is built for", () => {
-    const seen = [0.01, 0.4, 0.7, 1, 1.5, 3].flatMap((zoom) =>
-      [-9999, 0, 9999].flatMap((shove) => {
-        const view = zoomTo(FIT, zoom, MIDDLE, { x: MIDDLE.x + shove, y: MIDDLE.y + shove }, SIZE);
-        return [
-          { least: -view.x / view.zoom / SIZE.width, most: (SIZE.width - view.x) / view.zoom / SIZE.width },
-          { least: -view.y / view.zoom / SIZE.height, most: (SIZE.height - view.y) / view.zoom / SIZE.height },
-        ];
-      })
-    );
-    expect(Math.min(...seen.map(({ least }) => least))).toBeCloseTo(-SPARE, 6);
-    expect(Math.max(...seen.map(({ most }) => most))).toBeCloseTo(1 + SPARE, 6);
-  });
-
   test("a pinch keeps the spot between the fingers under them", () => {
     const from = zoomTo(FIT, 2, MIDDLE, MIDDLE, SIZE);
     const held = { x: 150, y: 400 };
@@ -41,6 +27,28 @@ describe("zooming", () => {
     const far = { ...FIT, zoom: 0.8 };
     expect(zoomStep(near, false, MIDDLE, SIZE).zoom).toBe(1);
     expect(zoomStep(far, true, MIDDLE, SIZE).zoom).toBe(1);
+  });
+
+  test("a hole opens close on the ball, low down, with the way ahead above it", () => {
+    const tee = { x: 230, y: 640 };
+    const view = openOn(tee, SIZE);
+    expect(view.zoom).toBeGreaterThan(1);
+    expect(onScreen(view, tee).x).toBeCloseTo(195, 6);
+    expect(onScreen(view, tee).y).toBeGreaterThan(SIZE.height * 0.65);
+    expect(lookAhead(view, tee, SIZE)).toBe(view);
+  });
+
+  test("a zoomed-in ball that has stopped up the screen is brought down again", () => {
+    const view = openOn({ x: 230, y: 640 }, SIZE);
+    const at = onScreen(lookAhead(view, { x: 230, y: 200 }, SIZE), { x: 230, y: 200 });
+    expect(at.y).toBeCloseTo(SIZE.height / 2, 6);
+  });
+
+  test("a turn keeps the ball where it is, however far that moves the course, and a pinch after it doesn't jump", () => {
+    const turned = { ...pinned(zoomTo(FIT, 1.5, MIDDLE, MIDDLE, SIZE), { x: 20, y: 100 }, { x: 300, y: 620 }) };
+    expect(onScreen(turned, { x: 20, y: 100 })).toEqual({ x: 300, y: 620 });
+    const next = zoomTo(turned, turned.zoom, MIDDLE, { x: MIDDLE.x + 1, y: MIDDLE.y + 1 }, SIZE);
+    expect(Math.hypot(next.x - turned.x, next.y - turned.y)).toBeLessThan(2);
   });
 
   test("a rolling ball stays in the picture", () => {

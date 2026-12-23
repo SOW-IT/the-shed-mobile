@@ -1,5 +1,4 @@
 import { BALL_R, groundAt, slabHeight, sliderShift, spinnerWay, type Block, type Hole, type Patch, type Rail, type Slab, type Spinner, type Tunnel } from "../../../shared/golf/physics";
-import { SPARE } from "../../lib/golf/golfView";
 import { worldColours } from "../../worldColours";
 import type { Vec3 } from "../camera";
 import { shade } from "../palette";
@@ -707,9 +706,6 @@ const planePiece = (cam: GolfCamera, { plane, shadows, falls }: Laid): Piece => 
   return { key: plane.key, prims, under: plane.key.replace("slab", "side"), turf: { region, marks: turf ? pen.take() : [], shadows: shadows.map((area) => area.map(cam.project)), fall } };
 };
 
-const near = ({ width, height }: GolfCamera, { left, right, top, bottom }: Stack["items"][number]): boolean =>
-  right > -width * SPARE && left < width * (1 + SPARE) && bottom > -height * SPARE && top < height * (1 + SPARE);
-
 type Built = GolfPicture & { hole: Hole; scene: GolfScene };
 const built = new WeakMap<GolfCamera, Built>();
 
@@ -717,7 +713,7 @@ export const buildGolfScene = (cam: GolfCamera, hole: Hole, scene: GolfScene): G
   const known = built.get(cam);
   if (known?.hole === hole && known.scene === scene) return known;
   const { laid, solids, flag } = standingIn(hole, scene);
-  const stack = stackOf(cam, [...solids, flag], (item) => near(cam, item));
+  const stack = stackOf(cam, [...solids, flag]);
   const boxes = new Map(stack.items.map((item) => [item.key, item]));
   const standing = [...solids, flag].flatMap((solid) => {
     const box = boxes.get(solid.key);

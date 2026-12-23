@@ -24,7 +24,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
 import { ordinal } from "../../../shared/coins";
 import { courseFor, MAX_HITS, NINE, type Course } from "../../../shared/golf/course";
-import { TICK, type Shot } from "../../../shared/golf/physics";
+import { TICK, type Hole, type Shot } from "../../../shared/golf/physics";
 import { toPar, type Round } from "../../../shared/golf/round";
 import { absenceDayLabel } from "../../../shared/twigAbsence";
 import { GolfAimBar } from "./GolfAimBar";
@@ -143,31 +143,42 @@ export const GolfGame = ({ onExit, day: testDay, startHole }: { onExit: () => vo
     if (!playing.practice) void keepShots(playing.course.id, playing.owner, shots);
   };
 
+  const open = (on: Hole, { ball }: Live) => openAt({ hole: on, ball: [ball.x, ball.y, ball.z] });
+
   const beginDaily = () => {
     stopAiming();
-    reset();
     const practice = scored !== null;
-    setPlaying({ course: daily, shots: practice ? [] : (saved?.shots ?? []), hole: 0, live: liveAt(daily.holes[0], practice ? null : kept.play), practice, before: null, owner });
+    const start = liveAt(daily.holes[0], practice ? null : kept.play);
+    open(daily.holes[0], start);
+    setPlaying({ course: daily, shots: practice ? [] : (saved?.shots ?? []), hole: 0, live: start, practice, before: null, owner });
   };
 
   const beginNine = (again: boolean) => {
     stopAiming();
-    reset();
     if (again) void startAgain(NINE, owner);
     const from = again ? 0 : keptNine.hole;
-    setPlaying({ course: nine, shots: again ? [] : (savedNine?.shots ?? []), hole: from, live: liveAt(nine.holes[from], again ? null : keptNine.play), practice: false, before: bestNine, owner });
+    const start = liveAt(nine.holes[from], again ? null : keptNine.play);
+    open(nine.holes[from], start);
+    setPlaying({ course: nine, shots: again ? [] : (savedNine?.shots ?? []), hole: from, live: start, practice: false, before: bestNine, owner });
   };
 
   const nextHole = () => {
     if (!playing) return;
     const next = playing.hole + 1;
-    reset();
-    setPlaying(next < course.holes.length ? { ...playing, hole: next, live: liveAt(course.holes[next], null) } : null);
+    const ahead = course.holes.at(next);
+    if (!ahead) {
+      openAt(null);
+      return setPlaying(null);
+    }
+    const start = liveAt(ahead, null);
+    open(ahead, start);
+    setPlaying({ ...playing, hole: next, live: start });
   };
 
   const zooms = playing !== null && !results;
-  const { cam, touch, buttons, keys, follow, settle, reset } = useGolfView({
+  const { cam, touch, buttons, keys, follow, settle, openAt } = useGolfView({
     hole,
+    ball: [live.ball.x, live.ball.y, live.ball.z],
     size,
     top,
     bottom,
@@ -214,7 +225,7 @@ export const GolfGame = ({ onExit, day: testDay, startHole }: { onExit: () => vo
   useGameLoop(playing !== null && !results && (!holeDone || since < POP_TIME + PARTY_TIME), (dt) => {
     settle();
     setPlaying((now) => now && { ...now, live: passTime(now.course.holes[now.hole], now.live, dt) });
-    if (live.outcome !== null && since < SETTLE) follow([live.ball.x, live.ball.y, live.ball.z], dt);
+    if (live.outcome !== null && since < SETTLE) follow(dt);
   });
 
   useWebKeys(

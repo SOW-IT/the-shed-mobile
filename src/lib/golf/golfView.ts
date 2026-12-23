@@ -7,8 +7,10 @@ const FURTHEST = 0.4;
 export const FLATTEST = 25;
 export const STEEPEST = 80;
 const STEP = 1.4;
-const KEEP_IN = 0.25;
-const KEEP_IN_WHOLE = 0.06;
+const KEEP_IN = 0.06;
+const OPEN_ZOOM = 1.5;
+const OPEN_DOWN = 0.74;
+const AHEAD = { left: 0.25, right: 0.75, up: 0.5, down: 0.78 };
 const SLACK = 0.4;
 
 export const FIT: View = { zoom: 1, x: 0, y: 0, turn: 0, tilt: 48 };
@@ -20,8 +22,6 @@ export const wrapped = (degrees: number): number => {
   return turn > 180 ? turn - 360 : turn;
 };
 
-export const SPARE = ((1 - FURTHEST) / 2 + SLACK) / FURTHEST;
-
 const settle = (zoom: number, shift: number, length: number) => {
   const spare = length * (1 - zoom);
   const slack = length * SLACK;
@@ -30,10 +30,14 @@ const settle = (zoom: number, shift: number, length: number) => {
 
 const settled = (view: View, { width, height }: Size): View => ({ ...view, x: settle(view.zoom, view.x, width), y: settle(view.zoom, view.y, height) });
 
+const noFurther = (from: number, wanted: number, allowed: number) => (allowed === wanted ? wanted : allowed < wanted ? Math.min(wanted, Math.max(allowed, from)) : Math.max(wanted, Math.min(allowed, from)));
+
 export const zoomTo = (from: View, wanted: number, held: Pt, movedTo: Pt, size: Size): View => {
   const zoom = within(wanted, FURTHEST, CLOSEST);
   const grown = zoom / from.zoom;
-  return settled({ ...from, zoom, x: movedTo.x - (held.x - from.x) * grown, y: movedTo.y - (held.y - from.y) * grown }, size);
+  const moved = { ...from, zoom, x: movedTo.x - (held.x - from.x) * grown, y: movedTo.y - (held.y - from.y) * grown };
+  const allowed = settled(moved, size);
+  return { ...moved, x: noFurther(from.x, moved.x, allowed.x), y: noFurther(from.y, moved.y, allowed.y) };
 };
 
 export const zoomStep = (from: View, closer: boolean, around: Pt, size: Size): View => {
@@ -48,19 +52,22 @@ const TURN_PER_PIXEL = 0.4;
 const TILT_PER_PIXEL = 0.24;
 export const draggedBy = (from: View, dx: number, dy: number): View => leanTo(from, from.turn - dx * TURN_PER_PIXEL, from.tilt + dy * TILT_PER_PIXEL);
 
-export const pinned = (view: View, unzoomed: Pt, to: Pt, size: Size): View =>
-  settled({ ...view, x: to.x - unzoomed.x * view.zoom, y: to.y - unzoomed.y * view.zoom }, size);
+export const pinned = (view: View, unzoomed: Pt, to: Pt): View => ({ ...view, x: to.x - unzoomed.x * view.zoom, y: to.y - unzoomed.y * view.zoom });
+
+export const openOn = (ball: Pt, { width, height }: Size, from: View = FIT): View => pinned({ ...from, zoom: OPEN_ZOOM }, ball, { x: width / 2, y: height * OPEN_DOWN });
 
 export const onScreen = (view: View, at: Pt): Pt => ({ x: at.x * view.zoom + view.x, y: at.y * view.zoom + view.y });
 
-export const keepInView = (view: View, ball: Pt, size: Size): View => {
-  const room = view.zoom <= 1 ? KEEP_IN_WHOLE : KEEP_IN;
+const inside = (view: View, ball: Pt, { width, height }: Size, { left, right, up, down }: typeof AHEAD): View => {
   const at = onScreen(view, ball);
-  const x = view.x + within(at.x, size.width * room, size.width * (1 - room)) - at.x;
-  const y = view.y + within(at.y, size.height * room, size.height * (1 - room)) - at.y;
-  const next = settled({ ...view, x, y }, size);
-  return next.x === view.x && next.y === view.y ? view : next;
+  const x = view.x + within(at.x, width * left, width * right) - at.x;
+  const y = view.y + within(at.y, height * up, height * down) - at.y;
+  return x === view.x && y === view.y ? view : { ...view, x, y };
 };
+
+export const keepInView = (view: View, ball: Pt, size: Size): View => inside(view, ball, size, { left: KEEP_IN, right: 1 - KEEP_IN, up: KEEP_IN, down: 1 - KEEP_IN });
+
+export const lookAhead = (view: View, ball: Pt, size: Size): View => (view.zoom <= 1 ? keepInView(view, ball, size) : inside(view, ball, size, AHEAD));
 
 export const canZoom = (view: View, closer: boolean): boolean => (closer ? view.zoom < CLOSEST - 0.01 : view.zoom > FURTHEST + 0.01);
 

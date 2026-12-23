@@ -108,8 +108,9 @@ until an admin takes it down or puts it back.
 _Avoid_: custom deck, category (in copy)
 
 **Mini Golf**:
-A 3D golf game with two ways to play: Today's Hole and Nine Holes. Dragging
-turns and tilts the course until you press Aim; then pull back and let go to
+A 3D golf game with two ways to play: Today's Hole and Nine Holes. A hole
+opens at the tee, and dragging turns and tilts the view around the ball until
+you press Aim; then pull back and let go to
 hit. Fewest hits is best, after at most eight a hole. `golf` in
 ids. It isn't an arcade game: it keeps its own results (`golfRounds`) and pays
 no coins.

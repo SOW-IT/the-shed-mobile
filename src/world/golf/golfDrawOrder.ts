@@ -123,8 +123,8 @@ const relate = (cam: GolfCamera, items: readonly Placed[], from: number, lasting
   }
 };
 
-export const stackOf = (cam: GolfCamera, standing: readonly Standing[], seen: (item: Placed) => boolean = () => true): Stack => {
-  const items = standing.map((item) => placed(cam, item)).filter(seen).sort((a, b) => b.depth - a.depth);
+export const stackOf = (cam: GolfCamera, standing: readonly Standing[]): Stack => {
+  const items = standing.map((item) => placed(cam, item)).sort((a, b) => b.depth - a.depth);
   const under = items.map((): number[] => []);
   relate(cam, items, 0, true, (below, above) => under[below].push(above));
   return { items, under };

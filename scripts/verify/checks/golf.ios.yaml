@@ -28,6 +28,13 @@ appId: au.org.sow.theshed
     visible:
       id: golf-aim
     timeout: 10000
+- takeScreenshot: "${OUT}/check-golf-tee"
+- tapOn:
+    id: golf-reset-view
+- extendedWaitUntil:
+    visible:
+      id: golf-to-ball
+    timeout: 5000
 - swipe:
     start: "50%, 50%"
     end: "70%, 55%"
