@@ -27,7 +27,7 @@ import { fingers as heldFingers, lift, liftFingers, press, steerOf, type HeldSta
 import { newSeed } from "@/lib/games/random";
 import { fixedColours, fonts } from "@/theme";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { PanResponder, StyleSheet, Text, View, type GestureResponderEvent, type ViewInstance } from "react-native";
+import { Image, PanResponder, StyleSheet, Text, View, type GestureResponderEvent, type ViewInstance } from "react-native";
 import { ControlsChoice } from "./ControlsChoice";
 import { GameFrame, startHintFor, useGameSession, useLatest } from "./GameFrame";
 import { useUpright } from "./landscape";
@@ -48,6 +48,13 @@ const PHONE_BOARD = { width: GAME_VIEWS.hop.size, height: 700 };
 const FRESH_HOP = () => newHop(PHONE_BOARD.width, PHONE_BOARD.height, 1);
 const LEFT_KEYS = new Set(["ArrowLeft", "a", "A"]);
 const RIGHT_KEYS = new Set(["ArrowRight", "d", "D"]);
+const HILLS = require("../../../assets/images/arcade/hop-hills.png") as number;
+const DUST = require("../../../assets/images/arcade/hop-dust.png") as number;
+const CLOUD = require("../../../assets/images/arcade/hop-cloud.png") as number;
+const RIBBONS = [
+  require("../../../assets/images/arcade/hop-mint.png") as number,
+  require("../../../assets/images/arcade/hop-lilac.png") as number,
+];
 const GRID = 26;
 const MARGIN_X = 30;
 const PW = HOP.platform.width;
@@ -178,10 +185,9 @@ const hash = (tile: number, slot: number) => {
  * 10,000 the aurora's chalk ribbons under the stars, scrolling with the page.
  */
 const Doodles = ({ state, page, weights }: { state: HopState; page: HopPage; weights: Record<string, number> }) => {
-  const cloudy = hundredth(Math.min(1, weights.clouds + weights.dusk * 0.6));
+  const cloudy = hundredth(weights.morning * 0.51 + weights.clouds + weights.dusk * 0.6);
   const night = hundredth(weights.night + weights.aurora);
   const aurora = hundredth(weights.aurora);
-  if (cloudy < 0.02 && night < 0.02) return null;
   const tiles = [];
   for (let t = Math.floor(state.camera / TILE); t <= Math.floor((state.camera + state.height) / TILE); t++) tiles.push(t);
   return (
@@ -203,7 +209,10 @@ const Tile = memo(function Tile({ tile, width, sketch, cloudy, night, aurora }: 
         ? [0, 1].map((slot) => {
             const w = 70 + hash(tile, slot) * 50;
             return (
-              <View
+              <Image
+                source={CLOUD}
+                resizeMode="stretch"
+                fadeDuration={0}
                 key={`cloud-${slot}`}
                 style={[
                   styles.cloud,
@@ -211,66 +220,57 @@ const Tile = memo(function Tile({ tile, width, sketch, cloudy, night, aurora }: 
                     left: MARGIN_X + 14 + hash(tile, slot + 10) * (width - MARGIN_X - w - 20),
                     top: (slot + hash(tile, slot + 20) * 0.6) * (TILE / 2),
                     width: w,
-                    opacity: 0.55 * cloudy,
+                    height: w * 0.43,
+                    opacity: 0.84 * cloudy,
+                    transform: [{ scaleX: hash(tile, slot + 30) < 0.5 ? -1 : 1 }],
                   },
                 ]}
-              >
-                <View style={[styles.puff, styles.puffLeft, { borderColor: sketch }]} />
-                <View style={[styles.puff, styles.puffMiddle, { borderColor: sketch }]} />
-                <View style={[styles.puff, styles.puffRight, { borderColor: sketch }]} />
-              </View>
+              />
             );
           })
         : null}
+      {night >= 0.02 ? (
+        <Image
+          source={DUST}
+          fadeDuration={0}
+          resizeMode="stretch"
+          style={{
+            position: "absolute",
+            left: MARGIN_X,
+            width: width - MARGIN_X,
+            height: 302,
+            top: hash(tile, 75) * (TILE - 302),
+            opacity: night - aurora * 0.5,
+            transform: [{ scaleX: hash(tile, 76) < 0.5 ? -1 : 1 }],
+          }}
+        />
+      ) : null}
       {aurora >= 0.02 ? <Aurora tile={tile} width={width} opacity={aurora} /> : null}
       {night >= 0.02 ? <Constellation tile={tile} width={width} colour={sketch} opacity={night} /> : null}
     </View>
   );
 });
 
-const RIBBON_SEGMENTS = 14;
-const RIBBON_SLOTS = Array.from({ length: RIBBON_SEGMENTS }, (_, slot) => slot);
-
-/**
- * Two chalk ribbons across the tile, each a wave drawn stroke by stroke in
- * its own colour: soft, behind everything, and never where a platform's drawn.
- */
+// Each curtain stays inside its half of the tile, including the chalk haze.
 const Aurora = ({ tile, width, opacity }: { tile: number; width: number; opacity: number }) => (
   <>
-    {c.auroraRibbons.map((colour, ribbon) => {
-      const baseY = (0.25 + ribbon * 0.45 + hash(tile, ribbon + 80) * 0.15) * TILE;
-      const amplitude = 12 + hash(tile, ribbon + 90) * 10;
-      const phase = hash(tile, ribbon + 100) * Math.PI * 2;
-      const left = MARGIN_X + 6;
-      const span = width - left - 6;
-      const at = (i: number) => {
-        const x = left + (span * i) / RIBBON_SEGMENTS;
-        return { x, y: baseY + amplitude * Math.sin(phase + (i / RIBBON_SEGMENTS) * Math.PI * 2.4) };
-      };
-      return RIBBON_SLOTS.map((i) => {
-        const from = at(i);
-        const to = at(i + 1);
-        const dx = to.x - from.x;
-        const dy = to.y - from.y;
-        const length = Math.hypot(dx, dy) + 2;
-        return (
-          <View
-            key={`ribbon-${colour}-${i}`}
-            style={[
-              styles.ribbon,
-              {
-                left: (from.x + to.x) / 2 - length / 2,
-                top: (from.y + to.y) / 2 - 5,
-                width: length,
-                backgroundColor: colour,
-                opacity: 0.12 * opacity,
-                transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }],
-              },
-            ]}
-          />
-        );
-      });
-    })}
+    {RIBBONS.map((source, i) => (
+      <Image
+        key={i === 0 ? "mint" : "lilac"}
+        source={source}
+        resizeMode="stretch"
+        fadeDuration={0}
+        style={{
+          position: "absolute",
+          left: MARGIN_X + 6,
+          width: width - MARGIN_X - 12,
+          height: 146,
+          top: i * TILE / 2 + hash(tile, 80 + i) * (TILE / 2 - 146),
+          transform: [{ scaleX: hash(tile, 90 + i) < 0.5 ? -1 : 1 }],
+          opacity,
+        }}
+      />
+    ))}
   </>
 );
 
@@ -680,6 +680,14 @@ const Scene = ({ state, look }: { state: HopState; look: Look | null }) => {
     <View style={[styles.clip, { width: state.width, height: state.height }]} pointerEvents="none" testID="hop-scene">
       <Paper state={state} page={page} />
       <Camera state={state}>
+        {state.camera < 350 ? (
+          <Image
+            source={HILLS}
+            fadeDuration={0}
+            resizeMode="stretch"
+            style={{ position: "absolute", top: pageY(350), width: state.width, height: 560, opacity: 0.62 }}
+          />
+        ) : null}
         <Marks state={state} colour={page.mark} />
         <Doodles state={state} page={page} weights={weights} />
         <BestLine state={state} />
@@ -902,13 +910,8 @@ const styles = StyleSheet.create({
   markTick: { width: MARGIN_X + 10, height: 2, borderRadius: 1, opacity: 0.8 },
   markText: { fontFamily: fonts.display, fontSize: 13, fontStyle: "italic", marginLeft: 6, marginTop: -16 },
   tile: { position: "absolute", left: 0 },
-  cloud: { position: "absolute", height: 34 },
-  puff: { position: "absolute", borderWidth: 1.5, borderRadius: 20, borderStyle: "solid" },
-  puffLeft: { left: 0, top: 12, width: "44%", height: 22 },
-  puffMiddle: { left: "24%", top: 0, width: "50%", height: 32 },
-  puffRight: { right: 0, top: 10, width: "44%", height: 24 },
+  cloud: { position: "absolute" },
   chalkLine: { position: "absolute", height: 1.5 },
-  ribbon: { position: "absolute", height: 10, borderRadius: 5 },
   star: { position: "absolute", width: 10, height: 10, alignItems: "center", justifyContent: "center" },
   starBar: { position: "absolute", width: 10, height: 2, borderRadius: 1 },
   starBarTurned: { transform: [{ rotate: "90deg" }] },

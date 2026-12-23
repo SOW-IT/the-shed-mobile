@@ -226,6 +226,97 @@ function paint() {
   c.fillRect(14, 0, 5, 8);
   save("flap-enamel");
 
+  // Hop. Loose coloured-pencil contours, with the hatching clipped to the wash.
+  const pencil = (path, colour, weight = 2) => {
+    c.lineWidth = weight;
+    c.strokeStyle = colour;
+    c.stroke(new Path2D(path));
+  };
+  const hatch = (path, colour, w, h) => {
+    c.save();
+    c.clip(new Path2D(path));
+    for (let x = 0; x < w + h; x += 3 + random() * 6) {
+      pencil(`M${x} 0l${-h + random() * 28} ${h}`, colour, 1 + random() * 3);
+    }
+    c.restore();
+  };
+  size(480, 540);
+  c.scale(0.75, 0.75);
+  const sun = "M178 216a71 71 0 1 1 -142 0a71 71 0 1 1 142 0";
+  fill("#ffc85470", sun);
+  hatch(sun, "#f4a54872", 190, 300);
+  pencil(sun, "#d7934466", 3);
+  for (let i = 0; i < 12; i++) {
+    at(107, 216, 1, 1, () => {
+      c.rotate((i + 0.24) * Math.PI / 6);
+      pencil("M84 0L" + (95 + random() * 18) + " 2", "#e59c4777", 4);
+    });
+  }
+  const peak = "M-8 406L108 294L171 338L308 174L368 248L404 219L498 326L587 254L651 307";
+  fill("#a4c7d281", peak + "V720H-8Z");
+  const shade = "M308 174L281 287L311 275L235 415L268 320L214 339ZM404 219L370 315L328 346ZM587 254L527 393L480 345Z";
+  hatch(shade, "#588cb577", 640, 420);
+  fill("#ffffffbb", "M259 235L308 174L365 244L330 232L318 250L295 225L284 242Z");
+  pencil(peak, "#557ea28c", 4);
+  at(1, 6, 1, 1, () => pencil(peak, "#557ea266"));
+  const hill = "M-9 344Q82 326 217 425Q345 508 652 318V730H-9Z";
+  fill("#8abb969c", hill);
+  hatch(hill, "#5c938e64", 640, 720);
+  pencil(hill, "#47877788", 4);
+  for (const [x, y, k] of [[31, 451, 1.6], [92, 482, 0.9], [531, 418, 0.92], [617, 422, 1.72], [572, 433, 0.78]]) {
+    at(x, y, k, k, () => {
+      pencil("M0 8L2 -123M-17 -78L1 -110L19 -75M-26 -47L0 -87L32 -45M-38 -13L0 -59L40 -12", "#39777294", 5);
+    });
+  }
+  fill("#7daf8366", "M-8 426Q125 470 217 501T393 463Q500 401 652 393V721H-8Z");
+  save("hop-hills");
+
+  size(256, 110);
+  const sketch = "M21 81Q3 47 56 48C55 18 83 9 111 25C134 -8 186 10 188 49Q240 33 237 74Q228 96 166 89Q71 104 21 81Z";
+  fill("#fffdf3cd", sketch);
+  hatch("M11 68L68 80Q121 82 159 60L183 73L238 55Q251 95 163 89Q52 104 11 68", "#70a2bb60", 256, 110);
+  pencil(sketch, "#557e9c93", 3);
+  pencil("M29 85Q7 70 22 58M59 56Q58 23 84 22M103 39Q116 9 148 14M172 94Q234 101 242 72", "#47739877");
+  save("hop-cloud");
+
+  // Two curtains of chalk. Vary the height of individual strokes on the fold.
+  for (const [name, colour, phase] of [["mint", "#7fddb5", 0], ["lilac", "#b79bea", 2.1]]) {
+    size(320, 122);
+    c.scale(0.5, 0.5);
+    for (let x = 0; x < 640; x += 2) {
+      const t = x / 640;
+      const y = 161 + 49 * Math.sin(t * 6.8 + phase) + 19 * Math.sin(t * 15 + phase);
+      const h = 66 + 40 * random();
+      const chalk = c.createLinearGradient(0, y - h, 0, y + 13);
+      chalk.addColorStop(0, colour + "00");
+      chalk.addColorStop(0.78, colour + "66");
+      chalk.addColorStop(0.88, colour + "ba");
+      chalk.addColorStop(1, colour + "00");
+      c.globalAlpha = Math.min(1, t * 9, (1 - t) * 9) * (0.38 + random() * 0.3);
+      c.fillStyle = chalk;
+      c.fillRect(x, y - h, 2, h + 13);
+    }
+    save("hop-" + name);
+  }
+
+  // A soft trail of chalk dust behind the linked stars, fading at all edges.
+  size(336, 302);
+  for (let x = 0; x < 336; x++) {
+    const y = 232 - 0.51 * x + 18 * Math.sin(x / 39);
+    const dust = c.createLinearGradient(0, y - 66, 0, y + 66);
+    dust.addColorStop(0, "#a5bcff00");
+    dust.addColorStop(0.42, "#9db4ff26");
+    dust.addColorStop(0.64, "#c2a0ec20");
+    dust.addColorStop(1, "#8ea7ef00");
+    c.globalAlpha = Math.sin(Math.PI * x / 336);
+    c.fillStyle = dust;
+    c.fillRect(x, y - 66, 1, 132);
+    c.fillStyle = random() > 0.83 ? "#ffebbcaa" : "#c2e2ff75";
+    const r = 0.3 + random() ** 5 * 1.3;
+    c.fillRect(x, y + (random() - random()) * 65, r, r);
+  }
+  save("hop-dust");
+
   return art;
 }
 

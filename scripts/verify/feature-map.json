@@ -472,6 +472,7 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/hop-*.png",
         "src/components/games/HopGame.tsx",
         "src/lib/games/{hop,hopTuning,hopSteer}.ts"
       ],

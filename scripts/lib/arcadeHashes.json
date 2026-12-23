@@ -1,5 +1,5 @@
 {
-  "recipe": "b7a1f94befa94262e9c3ba48d2299a9700c5045179bdd592ae5728034e89d7d1",
+  "recipe": "292311ba8598d7079c9dfa28da41b368d9ff7a823ea1366f5f2dcd4701b2c0ab",
   "images": {
     "dash-clouds.png": "ca0023efa68db7ea500ec36d497380e8894098b416adea9b62429b3b0b37acfe",
     "dash-farm.png": "842e15044438da0894694ae743d134dadf93609f6a87fabf8d659c91145bb894",
@@ -10,6 +10,11 @@
     "flap-enamel.png": "5d8244c70f622ea71b9b68f23785ef41a2c5ae9ddf29e0ee45f36634ace9f56b",
     "flap-glow.png": "4e1ce77a1706d5937e3ff57d4c45972cf5ca94c570b75f616a456ee6a7a66327",
     "flap-sod.png": "47d38454a97cb090e0feffcfcfe3444d9ab656cc845af04685c768e8b98b55f2",
+    "hop-cloud.png": "a73a006aef6a7456b463937056f8000117dc41c31c21d4cc69ddf3f0d53fcc3b",
+    "hop-dust.png": "c3f347082a670230ab37a5e758d5ab12b237f38d0e26f01b7c787f5e2dcd713f",
+    "hop-hills.png": "0dc3ff3726030a3fcf1ad49624192933083f122f878c3a638fa449166d30cac2",
+    "hop-lilac.png": "ab0c2f4f5c4d1bd3c625da9e15cfeeaff84c2ea9577faa0716f14c39a4363a59",
+    "hop-mint.png": "08dd543bea1f57b2eb987e8b3cc9715551fa7b8b9c6ebb8bbd3ceeddafca3261",
     "swoop-peaks.png": "e8ee69a60733941a4c49744c13f909060fc61fb7cfb2c055d8ce578006fcd835",
     "swoop-sky.png": "bf086dfbe4579c31b9815e061ea5def5b90a4c4cd5517c5ace54eb10e36ed529",
     "swoop-woods.png": "796c2b25eb5d19f79849ed770555ce15b2e59159c58846a28576737f7a156690"
