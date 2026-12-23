@@ -354,7 +354,7 @@ export const WorldScreen = ({
   onStay: () => void;
   onLeave: () => void;
   /** Goes into a game picked from the arcade panel: an arcade game or a party game. */
-  onGame: (game: GameId | PartyGame) => void;
+  onGame: (game: GameId | "golf" | PartyGame) => void;
   onCalendar: () => void;
   onPraise: () => void;
   /** Opens an app link (a notification's) over the World, which waits. */

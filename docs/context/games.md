@@ -5,7 +5,8 @@ leaderboard for everyone at SOW. This context owns the games, each person's
 best and the leaderboards. Games are opened from the offline screen, Games and
 the [World](./world.md)'s arcade; the Café's table games belong to the World.
 Guess! and Spot On, party games for a room, have their own Party games
-section under them in the Games list, with no leaderboard.
+section under them in the Games list, with no leaderboard. Mini Golf has a
+new hole each day, a nine-hole course and its own results.
 
 ## Language
 
@@ -105,6 +106,37 @@ A take-down sticks: made private, a taken-down deck stays for admins, and a
 deck like it shared again waits for an admin. Two reports hide a public deck
 until an admin takes it down or puts it back.
 _Avoid_: custom deck, category (in copy)
+
+**Mini Golf**:
+A 3D golf game with two ways to play: Today's Hole and Nine Holes. Dragging
+turns and tilts the course until you press Aim; then pull back and let go to
+hit. Fewest hits is best, after at most eight a hole. `golf` in
+ids. It isn't an arcade game: it keeps its own results (`golfRounds`) and pays
+no coins.
+_Avoid_: putt putt, level
+
+**Today's Hole** (Mini Golf):
+One hole a day, the same for everyone, made from random obstacles at midnight
+in Sydney. The first time a person finishes it is their score for that day, and
+any later play that day is **practice**, kept nowhere. One finished offline
+counts if it reaches the server by the end of the next day.
+_Avoid_: daily course, daily challenge
+
+**Nine Holes** (Mini Golf):
+A nine-hole course that never changes, to play as often as you like. Each
+person's best round is on one board that never resets.
+_Avoid_: full course, career
+
+**Golf round** (Mini Golf):
+One play through either course. It's sent as its shots, which the server plays
+again to count the hits.
+_Avoid_: run, game
+
+**Golf results** (Mini Golf):
+Two boards, fewest hits first, with equal hits sharing a place: one for Nine
+Holes, and one for each day's hole, with buttons to the day before and the day
+after that skip days nobody played.
+_Avoid_: high scores
 
 **Spot On**:
 The party game where the clue-giver alone sees a secret spot on a scale

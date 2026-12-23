@@ -1,0 +1,82 @@
+appId: au.org.sow.theshed
+---
+- openLink: "theshedmobile://games/golf"
+- extendedWaitUntil:
+    visible:
+      id: golf-start
+    timeout: 30000
+- takeScreenshot: "${OUT}/check-golf-start"
+- runFlow:
+    when:
+      visible:
+        id: golf-start-again
+    commands:
+      - tapOn:
+          id: golf-start-again
+- runFlow:
+    when:
+      visible:
+        id: golf-begin-nine
+    commands:
+      - tapOn:
+          id: golf-begin-nine
+- extendedWaitUntil:
+    visible:
+      id: golf-aim
+    timeout: 10000
+- swipe:
+    start: "50%, 50%"
+    end: "70%, 55%"
+    duration: 700
+- extendedWaitUntil:
+    visible:
+      id: golf-reset-view
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-golf-turned"
+- tapOn:
+    id: golf-aim
+- extendedWaitUntil:
+    visible:
+      id: golf-power
+    timeout: 5000
+- swipe:
+    start: "50%, 60%"
+    end: "51%, 72%"
+    duration: 700
+- extendedWaitUntil:
+    visible:
+      id: golf-hits
+      text: "1"
+    timeout: 5000
+- assertNotVisible: "Leave this game?"
+- takeScreenshot: "${OUT}/check-golf-hit"
+- tapOn:
+    id: golf-open-results
+- extendedWaitUntil:
+    visible:
+      id: golf-results
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "No scores yet|Your best|Sweep .*"
+    timeout: 20000
+- takeScreenshot: "${OUT}/check-golf-results"
+- tapOn:
+    id: golf-results-close
+- openLink: "theshedmobile://games/golf?day=2026-12-23"
+- tapOn:
+    id: golf-begin-daily
+- extendedWaitUntil:
+    visible: "Today's Hole"
+    timeout: 15000
+- takeScreenshot: "${OUT}/check-golf-today"
+- openLink: "theshedmobile://games/golf?hole=9"
+- extendedWaitUntil:
+    visible: "Windmill"
+    timeout: 15000
+- takeScreenshot: "${OUT}/check-golf-windmill"
+- tapOn:
+    id: golf-back
+- extendedWaitUntil:
+    notVisible:
+      id: golf-game
+    timeout: 15000

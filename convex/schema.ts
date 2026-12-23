@@ -806,6 +806,17 @@ export default defineSchema({
     .index("by_email_and_game_and_version", ["email", "game", "version"])
     .index("by_game_and_version_and_score", ["game", "version", "score"]),
 
+  golfRounds: defineTable({
+    email: v.string(),
+    course: v.string(),
+    rules: v.number(),
+    hits: v.number(),
+    holes: v.array(v.number()),
+    playedAt: v.number(),
+  })
+    .index("by_email_and_course", ["email", "course"])
+    .index("by_course_and_hits", ["course", "hits"]),
+
   // Who's in a game right now, one row per person. Written when they go in,
   // switch game or leave, so the Games list's query only reruns then.
   gamePlayers: defineTable({

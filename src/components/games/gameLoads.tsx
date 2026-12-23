@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { GAME_SCREENS as GameScreens } from "./gameScreens";
+import { preloadGolf } from "./LazyGolf";
 
 type CafeModule = typeof import("./CafeTableGames");
 type GuessModule = typeof import("./GuessGame");
@@ -61,4 +62,4 @@ export const useGuessGame = () => useLoaded(guessGame);
 /** The Spot On module (render `spotOn.SpotOnGame`), undefined until it has loaded. */
 export const useSpotOnGame = () => useLoaded(spotOnGame);
 /** All of them, for playing offline: a web page can't fetch them once the connection has gone. */
-export const preloadGames = () => Promise.all([preload(gameScreens), preload(cafeTableGames), preload(guessGame), preload(spotOnGame)]);
+export const preloadGames = () => Promise.all([preload(gameScreens), preload(cafeTableGames), preload(guessGame), preload(spotOnGame), preloadGolf()]);

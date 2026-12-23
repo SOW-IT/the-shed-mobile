@@ -1,0 +1,11 @@
+---
+bump: minor
+---
+### Added
+- **Mini Golf.** 3D golf in Games and the World's arcade. Drag to turn and
+  tilt the course, and pinch to zoom. When you're ready, press Aim, pull back
+  and let go.
+- **Today's Hole.** One new hole every day, the same for everyone. Your first
+  finish is your score, and you can look back at earlier days' results.
+- **Nine Holes.** A full course to play as often as you like, with its own
+  leaderboard of everyone's best rounds.
