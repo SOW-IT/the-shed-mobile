@@ -10,6 +10,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
+import { arrowKeys, headFor, pathTo } from "../../lib/plainsWalk.mjs";
 import { METRO_THREE_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -30,8 +31,11 @@ const TRAIN_WITHIN_MS = 40_000;
 const PASSES_WITHIN_MS = 6_000;
 /** A cricket leaps at whoever is 2 to 5 units off (its move's minRange and triggerRange), every 3 to 5 s. */
 const LEAP_WITHIN_MS = 45_000;
-/** A cricket left alone wanders and stands 1 to 3.5 s between legs, chirping every 1.5 s standing: this long to see one. */
-const CHIRP_WITHIN_MS = 20_000;
+/** A cricket left alone wanders and stands 1 to 3.5 s between legs, chirping every 1.5 s standing: this long to walk up to one and see it. */
+const CHIRP_WITHIN_MS = 45_000;
+/** Near enough that a cricket and its marks are on screen, too far to touch it: nothing chases until struck. */
+const WATCH_FROM = 4;
+const WATCH_MS = 1_000;
 /** Close enough to strike a cricket. */
 const STRIKE_FROM = 1.8;
 const STRIKE_MS = 600;
@@ -150,32 +154,43 @@ try {
   // A cricket chirping, standing between legs of its wander (nothing has struck one yet, so none chases).
   // Showing (each cricket's marks are always there, drawn clear between chirps) and on screen: one of its arcs inside
   // the window, pictured at once (a chirp shows for under half a second).
-  const chirped = await page
-    .waitForFunction(
-      () =>
-        [...document.querySelectorAll('[data-testid="plains-chirp"]')].some(
-          (marks) =>
-            Number(getComputedStyle(marks).opacity) > 0.5 &&
-            [...marks.children].some((arc) => {
-              const box = arc.getBoundingClientRect();
-              return box.width > 0 && box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight;
-            }),
-        ),
-      null,
-      { timeout: CHIRP_WITHIN_MS, polling: 50 },
-    )
-    .then(() => true)
-    .catch(() => false);
+  // One person has 5 crickets on this whole map, often none by the way in: up to the nearest, as a player would go.
+  const chirping = () =>
+    [...document.querySelectorAll('[data-testid="plains-chirp"]')].some(
+      (marks) =>
+        Number(getComputedStyle(marks).opacity) > 0.5 &&
+        [...marks.children].some((arc) => {
+          const box = arc.getBoundingClientRect();
+          return box.width > 0 && box.left >= 0 && box.top >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight;
+        }),
+    );
+  const nearestCricket = (now) =>
+    now.monsters
+      .filter((m) => m.kind === "track-cricket")
+      .sort((a, b) => Math.hypot(a.x - now.me.x, a.z - now.me.z) - Math.hypot(b.x - now.me.x, b.z - now.me.z))[0];
+  const chirpBy = (await seen(page)).now + CHIRP_WITHIN_MS;
+  let chirped = false;
+  while (!chirped && (await seen(page)).now < chirpBy && !(await seen(page)).me.dead) {
+    const now = await seen(page);
+    const cricket = nearestCricket(now);
+    const way = cricket && Math.hypot(cricket.x - now.me.x, cricket.z - now.me.z) > WATCH_FROM ? pathTo(ground, now.me, cricket, { near: WATCH_FROM }) : null;
+    if (way) {
+      const head = headFor(ground, way);
+      await stepWith(page, arrowKeys(head.x - now.me.x, head.z - now.me.z, minusZ));
+      chirped = await page.evaluate(chirping);
+    } else {
+      chirped = await page
+        .waitForFunction(chirping, null, { timeout: WATCH_MS, polling: 50 })
+        .then(() => true)
+        .catch(() => false);
+    }
+  }
   await expect(page, "a track cricket chirped standing between leaps", chirped);
   if (chirped) await page.screenshot({ path: `${OUT}/plains-metro-3-chirp.png` });
 
   // Then a cricket's leap, last, so the crickets it strikes chase the Warrior only for the end of the run (with a melee
   // leap as well as their touch, a 40 s train wait among them beat it in CI on #976). A cricket only leaps at whoever it
   // chases, so: up to the nearest one, strike it, and step back (it leaps at any range up to its triggerRange).
-  const nearestCricket = (now) =>
-    now.monsters
-      .filter((m) => m.kind === "track-cricket")
-      .sort((a, b) => Math.hypot(a.x - now.me.x, a.z - now.me.z) - Math.hypot(b.x - now.me.x, b.z - now.me.z))[0];
   const until = (await seen(page)).now + LEAP_WITHIN_MS;
   let leapt = false;
   while (!leapt && (await seen(page)).now < until) {
