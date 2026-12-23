@@ -493,7 +493,7 @@ function paint() {
     wrapped(760, x, (px) => at(px, y, h / 100, h / 100, () => fill("#392957", fir)));
   }
   fill("#392957", "M0 176H760V240H0Z");
-  c.fillStyle = wash(240, "#5b539000", "#5b539000", "#5b539000", "#5b539040", "#37355f");
+  c.fillStyle = wash(240, "#5b539000", "#5b539000", "#5b539000", "#4a427638", "#343159");
   c.fillRect(0, 0, 760, 240);
   lapped();
   save("runner-ridges");
@@ -576,7 +576,7 @@ function paint() {
   save("runner-stone");
   size(120, 300);
   fill("#ffffff3d", "M0 0H34L22 300H0Z");
-  fill("#2b1b3f24", "M120 0V300H86L94 0Z");
+  fill("#2b1b3f18", "M120 0V300H86L94 0Z");
   fill("#fff1c8", "M60 62L84 96L60 130L36 96ZM60 80L49 96L60 112L71 96ZM36 148L60 170L84 148V160L60 182L36 160ZM36 176L60 198L84 176V188L60 210L36 188Z");
   fill("#2b1b3f55", "M0 236H120V242H0ZM0 38H120V44H0Z");
   fill("#6f9a62", "M0 0H120V12Q92 26 84 14Q70 34 56 14Q30 24 22 14L0 26Z");

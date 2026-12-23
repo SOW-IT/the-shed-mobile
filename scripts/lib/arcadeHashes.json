@@ -1,5 +1,5 @@
 {
-  "recipe": "ac9dbe9ed6ec476d443a2a2ddfe50372ba4c69e5bd2c2e79e8dc6de590744921",
+  "recipe": "79c9e90277e4d039d48b177cb49c64d31904857cf72ea0992898556fbd097ebb",
   "images": {
     "dash-clouds.png": "ca0023efa68db7ea500ec36d497380e8894098b416adea9b62429b3b0b37acfe",
     "dash-farm.png": "842e15044438da0894694ae743d134dadf93609f6a87fabf8d659c91145bb894",
@@ -25,10 +25,10 @@
     "runner-bark.png": "c88d6db1076c0d1fb0fcba53e952c44353c1362597475005915effa0555bd3a7",
     "runner-leaves.png": "f2768c5e11c7e6aff326aaefeef2f2bcd0f7b8e6f3cc4609a0ff9b58840db1b5",
     "runner-man.png": "6f75abef4186866e5872991e1f2830933baa512213e68ed905287ed429b73b33",
-    "runner-monolith.png": "d9137b16ce55c0d9b8a31503794c7090be1c5ad668e96dca54920ee2cf6da2fe",
+    "runner-monolith.png": "52f9c3c16661f932895378ecb3e7ae685252aab93daa8cc345139868cd386e63",
     "runner-moon.png": "9efb7a5e16e5d1e2cf2a74564dd37314161a6786b3be8ec9c427d490faf48477",
     "runner-path.png": "f90a5d7b43b2494b1db62469cf753a87b1cc7eef63d43e8c5e7d47dbe7593e76",
-    "runner-ridges.png": "63c91c5238dd678d7d31d2ed67c45e84ad35fb9b887b1d327d462968c07771ee",
+    "runner-ridges.png": "711d71c01911ebbbca46b41a21bcce88b454eb2a3fa85c68acbaaf8a8a79c18e",
     "runner-ruins.png": "451b8f64fde67177137f762811e392201c354a9acc7a3a4a711ed0539d6fe1d2",
     "runner-slide.png": "634223bbe9d02c3d33a67ff64e5567832c60351dbc5374a693a3741aef06eee2",
     "runner-spirit.png": "5e7f1c1fc9569e74b541dd06430ae648f7fe9ac11e2a76acecf6f2ff70216da8",
