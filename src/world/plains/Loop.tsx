@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { createContext, use, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Animated, Easing, Platform, View, type StyleProp, type ViewStyle } from "react-native";
 import { domNode } from "@/lib/webOnly";
 import { loopAt, type LoopStep } from "./loopSteps";
@@ -10,7 +10,10 @@ const WEB_STEP_MS = 33;
 /** What time it is, in ms, or null to hold the loop where it is at time nought. */
 export type LoopTime = (() => number) | null;
 
-export type LoopClock = { ms: number; time: LoopTime; begin: number; value: Animated.Value; /** A phone's `Loop` on this clock is on the field; the answer takes it off again. */ show: () => () => void };
+/** Set round a field held at one moment, for two shots of it: every loop in it stays where it is at this time, in ms. */
+export const LoopsHeldAt = createContext<number | null>(null);
+
+export type LoopClock = { ms: number; time: LoopTime; /** How far round it is at time nought, or all the time if `time` is null. */ begin: number; value: Animated.Value; /** A phone's `Loop` on this clock is on the field; the answer takes it off again. */ show: () => () => void };
 
 /**
  * Runs `value` round every `ms` while any `Loop` shows it. React Native stops a value for good when the last view it
@@ -25,7 +28,7 @@ const loopClock = (value: Animated.Value, ms: number, time: LoopTime, begin: num
     return Animated.timing(value, { toValue: 1, duration: (1 - from) * ms, easing: Easing.linear, useNativeDriver: true });
   };
   const start = () => {
-    if (!time) return value.setValue(begin / ms);
+    if (!time) return value.setValue((begin % ms) / ms);
     const first = lap(((time() + begin) % ms) / ms);
     run = first;
     first.start(({ finished }) => {
@@ -57,8 +60,12 @@ const loopClock = (value: Animated.Value, ms: number, time: LoopTime, begin: num
  * `begin` is how far round it is at time nought.
  */
 export const useLoopClock = (ms: number, time: LoopTime, begin = 0): LoopClock => {
-  const [value] = useState(() => new Animated.Value(begin / ms));
-  return useMemo(() => loopClock(value, ms, time, begin), [value, ms, time, begin]);
+  const held = use(LoopsHeldAt);
+  const holds = time !== null && held !== null;
+  const from = holds ? begin + held : begin;
+  const runs = holds ? null : time;
+  const [value] = useState(() => new Animated.Value((from % ms) / ms));
+  return useMemo(() => loopClock(value, ms, runs, from), [value, ms, runs, from]);
 };
 
 const cssOf = ({ x = 0, y = 0, turn = 0, wide = 1 }: LoopStep) => `translate(${x}px, ${y}px) rotate(${turn}deg) scaleX(${wide})`;
@@ -68,32 +75,17 @@ type LoopProps = { clock: LoopClock; /** Kept by the caller (`useMemo`). */ step
 /** Moves what's in it round `steps`, over and over. */
 export const Loop = WEB ? WebLoop : NativeLoop;
 
-/**
- * The web's loops, moved together just before the browser draws. Its own animations would each make a layer, and one of
- * everything drawn over them: slower in a crowd than this. A timer would run between frames, and make one late.
- */
-type WebStep = { move: () => void; due: number };
-const webLoops = new Set<WebStep>();
-let webFrame: number | null = null;
-let begun = 0;
-const stepWeb = (now: number) => {
-  webFrame = requestAnimationFrame(stepWeb);
-  for (const step of webLoops) {
-    if (now < step.due) continue;
-    step.due = Math.max(step.due + WEB_STEP_MS, now);
-    step.move();
-  }
-};
+/** The web's loops, moved together by one timer. The browser's own animations would each make a layer, and one of everything drawn over them: slower in a crowd than this. */
+const webLoops = new Set<() => void>();
+let webTimer: ReturnType<typeof setInterval> | null = null;
 const onWebStep = (move: () => void) => {
-  // Each begins a little after the last, so they take turns and no one frame moves them all.
-  const step = { move, due: performance.now() + ((begun++ * 17) % WEB_STEP_MS) };
-  webLoops.add(step);
-  webFrame ??= requestAnimationFrame(stepWeb);
+  webLoops.add(move);
+  webTimer ??= setInterval(() => webLoops.forEach((each) => each()), WEB_STEP_MS);
   return () => {
-    webLoops.delete(step);
-    if (webLoops.size > 0 || webFrame === null) return;
-    cancelAnimationFrame(webFrame);
-    webFrame = null;
+    webLoops.delete(move);
+    if (webLoops.size > 0 || webTimer === null) return;
+    clearInterval(webTimer);
+    webTimer = null;
   };
 };
 

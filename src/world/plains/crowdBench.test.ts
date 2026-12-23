@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { crowdView, frameSample, gapsRead } from "./crowdBench";
+import { PLAINS } from "../../../shared/plains";
+import { crowdView, frameSample, uiFrame, uiRead, uiSample } from "./crowdBench";
 
 test("a fixed crowd moves, swings, lands hits and switches targets without despawning", () => {
   const start = crowdView(0, true);
@@ -26,8 +27,29 @@ test("discard warmup and use actual intervals including a late final frame", () 
   expect(sample(15020)).toEqual({ fps: 49.9, meanMs: 20.03, p95Ms: 20, worstMs: 40, over33: 1 });
 });
 
-test("no frames at all still read as something", () => {
-  expect(gapsRead([])).toEqual({ fps: 0, meanMs: 0, p95Ms: 0, worstMs: 0, over33: 0 });
+test("a fight with spells has only the map's own monsters, with or without a boss", () => {
+  const kindsIn = (map: "plains1" | "mountains3") => crowdView(0, true, map, true).monsters.map((m) => m.kind);
+  expect(PLAINS.plains1.boss).toBeUndefined();
+  for (const kind of kindsIn("plains1")) expect(PLAINS.plains1.monsters).toContain(kind);
+  expect(kindsIn("mountains3")[12]).toBe(PLAINS.mountains3.boss?.kind);
+});
+
+test("the UI thread times its own window, and is waited for", () => {
+  const sample = uiSample();
+  for (let ms = 0; ms < 14990; ms += 20) uiFrame(sample, 500 + ms);
+  expect(sample.gaps).toHaveLength(599);
+  expect(sample.done).toBe(false);
+  uiFrame(sample, 500 + 15040);
+  expect(sample.done).toBe(true);
+  expect(uiRead(sample.gaps, 15050)).toEqual({ fps: 49.8, meanMs: 20.07, p95Ms: 20, worstMs: 60, over33: 1 });
+  uiFrame(sample, 500 + 15060);
+  expect(sample.gaps).toHaveLength(600);
+});
+
+test("a UI thread that never finishes is waited for, then reads as missing, not as nought", () => {
+  expect(uiRead(null, 15010)).toBeUndefined();
+  expect(uiRead(null, 17100)).toBeNull();
+  expect(uiRead([], 15010)).toBeNull();
 });
 
 test("the Metro warns, passes and clears once per lap, with no train on other maps", () => {

@@ -1,6 +1,6 @@
 import { createElement, useEffect, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { Loop, useLoopClock, type LoopTime } from "./Loop";
+import { Loop, LoopsHeldAt, useLoopClock, type LoopTime } from "./Loop";
 import { loopSteps } from "./loopSteps";
 
 // A phone, with React Native's own Animated (the copy that runs without a phone): it stops a value when its last view goes.
@@ -77,8 +77,8 @@ const Field = ({ shown, now }: { shown: readonly string[]; now: LoopTime }): Rea
 };
 
 let root: unknown;
-const show = (shown: readonly string[], now: LoopTime = time) => {
-  phone.updateContainerSync(createElement(Field, { shown, now }), root, null, null);
+const show = (shown: readonly string[], now: LoopTime = time, held: number | null = null) => {
+  phone.updateContainerSync(createElement(LoopsHeldAt, { value: held }, createElement(Field, { shown, now })), root, null, null);
   phone.flushSyncWork();
   phone.flushPassiveEffects();
 };
@@ -134,6 +134,19 @@ test("battery saver holds it at its first place, and lets it go again", () => {
   show(["a"], null);
   vi.advanceTimersByTime(900);
   expect(share).toBe(0);
+  show(["a"]);
+  vi.advanceTimersByTime(900);
+  expect(Math.abs(share - due())).toBeLessThan(0.02);
+});
+
+test("a field held at a moment holds it where it is then, and lets it go again", () => {
+  show(["a"]);
+  vi.advanceTimersByTime(700);
+  show(["a"], time, 5000);
+  for (const ms of [0, 900, 5000]) {
+    vi.advanceTimersByTime(ms);
+    expect(share).toBe(0.25);
+  }
   show(["a"]);
   vi.advanceTimersByTime(900);
   expect(Math.abs(share - due())).toBeLessThan(0.02);

@@ -16,7 +16,7 @@ const trainAt = (elapsed: number) => {
   return phase < TRAIN_WARN_MS + TRAIN_PASS_MS ? { "0": EPOCH + elapsed - phase + TRAIN_WARN_MS } : undefined;
 };
 
-/** Four of the spells that light a map with a mood, over and over: two Fireballs, an Arcane Orb and a Sanctuary. */
+/** Four spells over and over: two Fireballs, an Arcane Orb and a Sanctuary. */
 const spellsAt = (elapsed: number, me: { x: number; z: number }): Effect[] => {
   const at = (every: number, start: number) => EPOCH + elapsed - ((elapsed - start + 10 * every) % every);
   const from = { x: me.x, z: me.z };
@@ -28,7 +28,7 @@ const spellsAt = (elapsed: number, me: { x: number; z: number }): Effect[] => {
   ];
 };
 
-/** `spells`: the fight with the map's own monsters, its boss among them, and spells that light it. */
+/** `spells`: the fight with the map's own monsters, its boss among them, and spells. */
 export const crowdView = (elapsed: number, fight: boolean, map: PlainsMap = "ruins3", spells = false): FieldView => {
   const now = EPOCH + elapsed;
   const view = darkTestView("alone", now, false);
@@ -46,7 +46,7 @@ export const crowdView = (elapsed: number, fight: boolean, map: PlainsMap = "rui
     me: { ...view.me, walking: true, x, z, heading, swingAt: fight ? swing : null, lockedOn: fight ? target : null },
     monsters: fight ? Array.from({ length: 16 }, (_, i) => {
       const kinds = PLAINS[map].monsters;
-      const kind = i === 12 ? PLAINS[map].boss?.kind : kinds[i % kinds.length];
+      const kind = (i === 12 ? PLAINS[map].boss?.kind : undefined) ?? kinds[i % kinds.length];
       const base = spells && kind ? { ...view.monsters[i % 4], kind } : view.monsters[i % 4];
       const angle = i < 4 ? (i + 1) * Math.PI / 2 : turn + (i - 4) * Math.PI / 6;
       const radius = i < 4 ? 1.2 : 3.2;
@@ -169,13 +169,32 @@ export const warnView = (elapsed: number, map: PlainsMap, warning: Warning): Fie
   };
 };
 
-/** When the sample starts and ends, for the UI thread's own count of its frames. */
-export const SAMPLED = { from: WARMUP_MS, to: WARMUP_MS + SAMPLE_MS };
+const SAMPLED = { from: WARMUP_MS, to: WARMUP_MS + SAMPLE_MS };
+
+/** The UI thread's own sample, timed by its own frames: a hitch in JS neither cuts it short nor hides one of its gaps. */
+type UiSample = { first: number | null; last: number; gaps: number[]; done: boolean };
+export const uiSample = (): UiSample => ({ first: null, last: 0, gaps: [], done: false });
+/** One more UI frame, at `at` ms. */
+export const uiFrame = (sample: UiSample, at: number) => {
+  "worklet";
+  if (sample.done) return;
+  if (sample.first === null) sample.first = at;
+  else if (sample.last - sample.first >= SAMPLED.from) sample.gaps.push(at - sample.last);
+  sample.last = at;
+  sample.done = at - sample.first >= SAMPLED.to;
+};
+/** How long to wait for a UI thread that is still sampling once JS is done, before calling its reading missing. */
+const UI_WAIT_MS = 2000;
+/** The UI thread's reading of its finished `gaps`, undefined while there's still one to wait for, or null if it never finished. */
+export const uiRead = (gaps: readonly number[] | null, elapsed: number) => {
+  if (gaps) return gapsRead(gaps);
+  return elapsed > SAMPLED.to + UI_WAIT_MS ? null : undefined;
+};
 
 // JS animation callbacks, not GPU presents. Record only after the field is laid out.
-/** How smooth these gaps between frames are, in ms: the average, the 95th in 100 and the worst. */
-export const gapsRead = (gaps: readonly number[]) => {
-  if (gaps.length === 0) return { fps: 0, meanMs: 0, p95Ms: 0, worstMs: 0, over33: 0 };
+/** How smooth these gaps between frames are, in ms: the average, the 95th in 100 and the worst. Null if there are none. */
+const gapsRead = (gaps: readonly number[]) => {
+  if (gaps.length === 0) return null;
   const sorted = [...gaps].sort((a, b) => a - b);
   const ms = sorted.reduce((sum, gap) => sum + gap, 0);
   return { fps: +((1000 * sorted.length) / ms).toFixed(1), meanMs: +(ms / sorted.length).toFixed(2), p95Ms: +sorted[Math.ceil(sorted.length * 0.95) - 1].toFixed(2), worstMs: +sorted[sorted.length - 1].toFixed(2), over33: sorted.filter((gap) => gap > 33.4).length };
