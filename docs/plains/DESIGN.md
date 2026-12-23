@@ -3306,15 +3306,20 @@ Daniel, 23 Dec: "improve performance and have less mobs on the area at default (
 - **The count** (`monsterCount`, before the map's ground and `crowd`): 5 for one person (8 before), 8 for two (10), 11
   for three (12), then 6 and 2 a person up to 20, as before. The smaller of the two lines counts:
   `min(20, 6 + 2 x people, 2 + 3 x people)`. The Mountains 1 has 8 for one person (13 before).
-- **Every kind is always there** (`monstersFor`): never fewer monsters than the map lists kinds, so no quest waits on
-  one. Bosses and The Metro 2's eels are extra, as before.
-- **Joining and leaving** work as they did: someone joining brings the new places at once; when someone leaves nothing
-  vanishes, and the extra ones go by not coming back once beaten.
+- **Every kind is always there**: never fewer monsters than the map lists kinds (`monstersFor`), and 2 of each where
+  there is room (`LEAST_OF_A_KIND`), taken from the kind with the most. By share alone, one person had 1 pig on The Beach
+  1, and so on for the rarest kind of six maps, each asked for by quests. Bosses and The Metro 2's eels are extra.
+- **Joining and leaving**: someone joining brings the new places at once; when someone leaves nothing vanishes, and the
+  extra ones go by not coming back once beaten. With fewer than four people left, a kind beaten to its last one does
+  come back, over the count or not, so nobody waits for a quest's monster (Fable on #1060).
 - **The pace.** One player with a script's perfect aim, basic swings, 60 minutes a map, kills a minute before and after:
-  The Plains 1 11.2 and 10.0; The Mountains 1 7.3 and 5.8 (Warrior), 4.0 and 3.9 (Archer); The Caverns 2 8.3 and 7.0,
-  4.9 and 4.9. It is the longer walk: a map was never empty, even for one hitting six times as hard. `RESPAWN_MS` stays
+  The Plains 1 11.2 and 10.0; The Mountains 1 7.3 and 5.8 (Warrior), 4.0 and 3.9 (Archer); The Caverns 2 8.3 and 7.4,
+  4.9 and 4.6. It is the longer walk: a map was never empty, even for one hitting six times as hard. `RESPAWN_MS` stays
   4 s: 2 s would add at most 1 kill a minute. Quest counts, EXP, coins and monster strength are unchanged.
 - **Older apps** see fewer monsters and play on: only the room counts them, and phones draw what it sends.
 - **Tests**: the counts in `shared/plains.test.ts`; every kind on every map, and a join and a leave, in
   `shared/plainsSpawnKinds.test.ts`; the spacing rule in `shared/plainsLayout.test.ts` at two people, who get what one
   did, and within 30% alone, where rounding 4 to 8 monsters moves it more.
+- **Quests alone**, on the six maps with a rare kind, in the same model: 8% to 27% longer for a Warrior (Molehills 2.0
+  to 2.9 minutes, the most) and up to 18% for an Archer, from the longer walk. The wait between two of the rare kind is
+  what it was: 12 s for pigs, 13 s for lobsters, 22 s for boulder bugs.

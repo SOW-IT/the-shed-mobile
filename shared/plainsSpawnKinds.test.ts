@@ -6,6 +6,7 @@ import {
   HUNTING_MAPS, PLAINS_MAPS,
   RESPAWN_MS,
   STEP_MS,
+  SWING_MS,
   addFighter,
   advance,
   isBossKind,
@@ -44,12 +45,12 @@ const sharesFor = (field: Field) => monsterShares(field.map, monstersFor(field.m
 
 const kills = (events: FieldEvent[]) => events.filter((e): e is Extract<FieldEvent, { kind: "kill" }> => e.kind === "kill");
 
-/** Kills the monster `id` with one swing: it stands in front of "me" on 1 hp, every other monster well away. */
-const kill = (field: Field, id: number) => {
+/** Kills the monster `id` with one swing: it stands in front of "me" (at `at`, open ground) on 1 hp, every other monster well away. */
+const kill = (field: Field, id: number, at = { x: 0, z: 0 }) => {
   const me = field.fighters.me;
-  Object.assign(me, { x: 0, z: 0, heading: 0, hp: maxHp(30), dead: false, lockedOn: null });
+  Object.assign(me, { ...at, heading: 0, hp: maxHp(30), dead: false, lockedOn: null });
   for (const m of field.monsters) {
-    if (m.id === id) Object.assign(m, { x: 0, z: 1, hp: 1, restUntil: Infinity, bornAt: -Infinity, chasing: null, push: null, stunUntil: 0, moving: false, wanderTo: null });
+    if (m.id === id) Object.assign(m, { x: at.x, z: at.z + 1, hp: 1, restUntil: Infinity, bornAt: -Infinity, chasing: null, push: null, stunUntil: 0, moving: false, wanderTo: null });
     else Object.assign(m, { x: 10, z: -8, restUntil: Infinity, chasing: null, push: null, moving: false, wanderTo: null });
   }
   me.input.attack = true;
@@ -118,12 +119,16 @@ describe("monster shares", () => {
     for (const map of HUNTING_MAPS) {
       for (const people of [0, 1, 2, 3, 4, 6]) {
         const shares = monsterShares(map, monstersFor(map, people));
-        for (const kind of PLAINS[map].monsters) expect(shares.get(kind), `${map}, ${people}: ${kind}`).toBeGreaterThan(0);
+        // Two of each, as the rarest kind had for one person before 23 Dec 2026 (Fable on #1060).
+        for (const kind of PLAINS[map].monsters) expect(shares.get(kind), `${map}, ${people}: ${kind}`).toBeGreaterThanOrEqual(2);
       }
     }
     // More kinds than the 5 one person gets: one of each.
     PLAINS.plains3.monsters = ["red-snail", "stump", "mushroom", "slime", "crab", "pig", "deer"];
     expect([...monsterShares("plains3", monstersFor("plains3", 1)).values()]).toEqual([1, 1, 1, 1, 1, 1, 1]);
+    // Few places for a list that names one kind more than another: one each, then two each, the rest by the list.
+    PLAINS.plains3.monsters = ["red-snail", "red-snail", "red-snail", "stump", "stump", "mushroom"];
+    expect([3, 6, 7, 12].map((want) => [...monsterShares("plains3", want).values()])).toEqual([[1, 1, 1], [2, 2, 2], [3, 2, 2], [6, 4, 2]]);
   });
 
   test("someone joining fills the new places by share, and after they leave kills bring the field back to the smaller shares", () => {
@@ -146,6 +151,40 @@ describe("monster shares", () => {
     kill(field, firstOf(field, "blue-snail"));
     advance(field, field.now + RESPAWN_MS + STEP_MS);
     expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 3, "red-snail": 2 });
+  });
+});
+
+// Fable on #1060: nothing came back while a map was over its count, so a kind beaten to the last one stayed away until
+// many of the others were beaten, and a quest with only that kind left had nothing to hunt.
+describe("after people leave, a kind beaten to its last one comes back", () => {
+  test.each([
+    ["mountains1", 4, "wolf", "mountain-goat"],
+    ["caverns4", 3, "spiderling", "boulder-bug"],
+  ] as const)("%s, %i people and all but one leave: every %s beaten, then only %ss", (map, people, rare, common) => {
+    const field = fieldOn(map, people);
+    field.bossAt = null;
+    for (let i = 1; i < people; i++) removeFighter(field, `p${i}`);
+    const alive = (kind: MonsterKind) => counts(field).get(kind) ?? 0;
+    const others = field.monsters.length - alive(rare);
+    const left = monstersFor(map, 1);
+    expect(others).toBeGreaterThan(left);
+    while (alive(rare) > 0) {
+      kill(field, firstOf(field, rare), PLAINS[map].start);
+      // The rest of the swing, before the next can start.
+      advance(field, field.now + SWING_MS - HIT_AT_MS);
+    }
+    advance(field, field.now + RESPAWN_MS + STEP_MS);
+    // One is back, and the others are as they were: over the count still, none gone and none added.
+    expect(alive(rare)).toBe(1);
+    expect(field.monsters.length).toBe(others + 1);
+    // However many of the common kind are beaten, it is there, and the map comes down to one person's count.
+    for (let i = 0; i < 30; i++) {
+      kill(field, firstOf(field, common), PLAINS[map].start);
+      advance(field, field.now + RESPAWN_MS + STEP_MS);
+      expect(alive(rare), `after ${i + 1}`).toBeGreaterThan(0);
+      expect(alive(common), `after ${i + 1}`).toBeGreaterThan(0);
+    }
+    expect(field.monsters.length).toBeLessThan(others);
   });
 });
 
