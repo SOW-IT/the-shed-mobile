@@ -3312,8 +3312,8 @@ higher level give less exp scale based on how fast they are killed".
 - **Monsters' HP and hits** are as they were: `hitGrowth` reads the weapons from before (`WEAPONS_BEFORE`), not `GEAR`.
   Bosses fall sooner too: the Runaway Engine takes 39 average weapon hits at its level (52 before).
 - **EXP** (`killExpShare`): each monster's, bosses too, times its level's old hit over its new one: 3% less at Lv. 20, 7%
-  at 30, 12% at 40, 17% at 50, 22% at 60 and 27% at 70. Quest EXP still reads the EXP from before, and so does Convex's
-  claim ceiling, for rooms still on the old numbers.
+  at 30, 12% at 40, 17% at 50, 22% at 60 and 27% at 70. Quest EXP still reads the EXP from before, and Convex's claim
+  ceiling keeps it (`LEGACY_EXP_PER_KILL`) for rooms still on the old numbers. The cut goes by the monster's level.
 - **The pace**: Lv. 20 to 75 is about 36 hours of hunting (34.4 before): the walk between kills is as long as it was.
 - **Older apps** show the old weapon numbers in the shop and the Bag until they update. The room works out every hit,
   HP bar and EXP, so those are right on every phone.

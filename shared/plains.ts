@@ -7752,7 +7752,7 @@ export const START_CREDIT_MINUTES = 1;
  * A map's old best EXP a kill, kept as its claim ceiling while rooms on the old numbers finish (Convex deploys before
  * the room). Needed only when a change lowers a map's best: the levelling review lowered none, so #785's `forest1: 30`
  * went. Monsters from Lv. 21 give less EXP since 10 Dec 2026 (`MONSTER_EXP_CUT`), so these are the maps' bests before it;
- * they give less again since 23 Dec 2026 (`killExpShare`), so the ceiling reads `MONSTERS_BEFORE`.
+ * they give less again since 23 Dec 2026 (`killExpShare`), and The Caverns' and The Metro's are their bests before that.
  */
 const LEGACY_EXP_PER_KILL: Partial<Record<PlainsMap, number>> = {
   highlands1: 71,
@@ -7767,8 +7767,16 @@ const LEGACY_EXP_PER_KILL: Partial<Record<PlainsMap, number>> = {
   desert1: 1369,
   desert2: 2205,
   desert3: 18900,
+  caverns1: 503,
+  caverns2: 667,
+  caverns3: 949,
+  caverns4: 8600,
+  metro1: 1670,
+  metro2: 1923,
+  metro3: 2551,
+  metro4: 14400,
 };
-const maxExpPerKill = (map: PlainsMap) => Math.max(LEGACY_EXP_PER_KILL[map] ?? 0, ...mapMonsterKinds(map).map((kind) => MONSTERS_BEFORE[kind].exp));
+const maxExpPerKill = (map: PlainsMap) => Math.max(LEGACY_EXP_PER_KILL[map] ?? 0, ...mapMonsterKinds(map).map((kind) => MONSTERS[kind].exp));
 export const isMonsterKind = (kind: string): kind is MonsterKind => Object.hasOwn(MONSTERS, kind);
 
 const killsByOf = (map: PlainsMap, claim: Pick<Claim, "kills" | "killsBy">, kills: number): Kills => {

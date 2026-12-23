@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { acceptClaim, basicDps, expToNext, GIANT_SNAIL_KIND, HUNTING_MAPS, isBossKind, MONSTERS, MONSTERS_BEFORE, PLAINS, treePower, type MonsterKind } from "./plains";
-import { BARE, GEAR, GEAR_IDS, killExpShare, swordDamage, type GearId, type GearSpec } from "./plainsGear";
+import { acceptClaim, basicDps, GIANT_SNAIL_KIND, HUNTING_MAPS, isBossKind, MONSTERS, MONSTERS_BEFORE, PLAINS, treePower, type MonsterKind } from "./plains";
+import { BARE, GEAR, GEAR_IDS, killExpShare, swordDamage, WEAPONS_BEFORE, type GearId, type GearSpec } from "./plainsGear";
 import { basicShareOf, critChanceOf, critMultiplierOf, JOB_IDS, JOB_MIN_LEVEL, type Job } from "./plainsJobs";
 
 /**
@@ -75,13 +75,20 @@ describe("basic hits to kill a monster around your level", () => {
     expect(byLevel).toEqual([...byLevel].sort((a, b) => a - b));
   });
 
-  test("a room still on the EXP from before the cut is paid in full (Convex deploys before the room)", () => {
-    const saved = { level: 72, exp: 0, batch: 0, credit: 5, creditAt: 0 };
-    const before = MONSTERS_BEFORE["rust-centipede"].exp;
-    expect(before).toBeGreaterThan(MONSTERS["rust-centipede"].exp);
-    expect(before).toBeLessThan(expToNext(72));
-    // The Metro 3 has no boss, whose EXP would hide a lower ceiling.
-    expect(acceptClaim("metro3", saved, { batch: 1, exp: before, kills: 1, killsBy: { "rust-centipede": 1 }, spoils: {}, died: false }, 0).gained).toBe(before);
+  test("a room still on the EXP from before the cut is paid in full, on every map and for every monster (Convex deploys before the room)", () => {
+    for (const map of HUNTING_MAPS) {
+      const { monsters, boss } = PLAINS[map];
+      for (const kind of [...monsters, ...(boss ? [boss.kind] : [])]) {
+        const { exp } = MONSTERS_BEFORE[kind];
+        const saved = { level: 1, exp: 0, batch: 0, credit: 5, creditAt: 0 };
+        expect(acceptClaim(map, saved, { batch: 1, exp, kills: 1, killsBy: { [kind]: 1 }, spoils: {}, died: false }, 0).gained, `${map} ${kind}`).toBe(exp);
+      }
+    }
+  });
+
+  test("every weapon tier has its row in `WEAPONS_BEFORE`: a new tier needs one, or its level's monsters keep the last tier's HP and lose EXP for its whole gain (Fable on #1061)", () => {
+    const tiers = GEAR_IDS.filter((id) => GEAR[id].slot === "sword").map((id) => GEAR[id].level);
+    expect(WEAPONS_BEFORE.map(({ from }) => from)).toEqual([...new Set(tiers)]);
   });
 
   test("the yardstick: a Lv. 47 player fights the scorpion, a Lv. 50 one the glow-worm (The Caverns 1), a Lv. 35 one the stone golem, with the Lv. 40, 50 and 30 weapons; from Lv. 52 the sand worm, The Caverns' pale newt at 53 and crystal crab at 56, the vulture at 57, the boulder bug from 58, the cave wisp at 61 and the spiderling from 63, with the Lv. 60 weapon from 60; The Metro 1's tunnel rat from 66, The Metro 2's lamp moth at 68 and drain eel from 69, with the Lv. 70 weapon from 70; The Metro 3's track cricket at 71 and rust centipede from 72", () => {

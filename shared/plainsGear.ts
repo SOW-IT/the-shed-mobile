@@ -189,8 +189,9 @@ const hitBefore = (base: number, level: number) => Math.round((base + (Math.floo
 /**
  * The shop's best weapon from each level, as it was until 23 Dec 2026. Monster HP is read from these and not from `GEAR`,
  * so stronger weapons don't raise it (Daniel, 23 Dec 2026: "let monster stay the same"); they lower EXP (`killExpShare`).
+ * A new weapon tier needs a row here.
  */
-const WEAPONS_BEFORE: readonly (Range & { from: number })[] = [
+export const WEAPONS_BEFORE: readonly (Range & { from: number })[] = [
   { from: 1, min: 6, max: 9 },
   { from: 3, min: 9, max: 12 },
   { from: 6, min: 13, max: 17 },
@@ -215,7 +216,8 @@ export const hitGrowth = (level: number) => {
 /**
  * The share of its EXP a monster of `level` still gives: that level's hit before 23 Dec 2026 over its hit now, so it
  * drops by as much as the fight got shorter (Daniel, 23 Dec 2026: "to offset, make the monsters in the higher level give
- * less exp scale based on how fast they are killed"). 1 below Lv. 20.
+ * less exp scale based on how fast they are killed"). 1 below Lv. 20. It goes by the monster's level, so someone just
+ * under a weapon tier who fights monsters over it loses a little more than their own fight got shorter.
  */
 export const killExpShare = (level: number) => {
   const before = weaponBefore(level);
