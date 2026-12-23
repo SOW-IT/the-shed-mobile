@@ -1,0 +1,2 @@
+### Changed
+- **The Plains: fewer monsters when few people are there.** On your own a map holds about 40% fewer monsters (The Plains 1 has 5, was 8; The Mountains 1 has 8, was 13), and with two or three people a few fewer. More come as soon as someone joins, and with four or more people nothing changes. Every kind of monster a map has is still there, bosses come as before, and quests, EXP, coins and drops are the same.

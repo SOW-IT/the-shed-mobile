@@ -15,6 +15,7 @@ import {
   monsterShares,
   newFighter,
   newField,
+  removeFighter,
   type Field,
   type FieldEvent,
   type MonsterKind,
@@ -110,20 +111,41 @@ describe("monster shares", () => {
     }
     PLAINS.plains3.monsters = THREE_KINDS;
     const field = fieldOn("plains3");
-    expect(Object.fromEntries(counts(field))).toEqual({ "red-snail": 3, stump: 3, mushroom: 2 });
+    expect(Object.fromEntries(counts(field))).toEqual({ "red-snail": 2, stump: 2, mushroom: 1 });
+  });
+
+  test("however few people, every map has every kind it lists, so each quest's monster is there", () => {
+    for (const map of HUNTING_MAPS) {
+      for (const people of [0, 1, 2, 3, 4, 6]) {
+        const shares = monsterShares(map, monstersFor(map, people));
+        for (const kind of PLAINS[map].monsters) expect(shares.get(kind), `${map}, ${people}: ${kind}`).toBeGreaterThan(0);
+      }
+    }
+    // More kinds than the 5 one person gets: one of each.
+    PLAINS.plains3.monsters = ["red-snail", "stump", "mushroom", "slime", "crab", "pig", "deer"];
+    expect([...monsterShares("plains3", monstersFor("plains3", 1)).values()]).toEqual([1, 1, 1, 1, 1, 1, 1]);
   });
 
   test("someone joining fills the new places by share, and after they leave kills bring the field back to the smaller shares", () => {
     const field = fieldOn("plains2");
+    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 3, "red-snail": 2 });
+    // At once, not a respawn later.
     addFighter(field, newFighter("p1", { level: 30, exp: 0 }, { x: 0, z: 0 }, T0));
-    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 7, "red-snail": 3 });
-    delete field.fighters.p1;
-    // 7 and 3 is over the 5 and 3 one person gets: two blue kills aren't replaced.
-    for (let i = 0; i < 2; i++) {
-      kill(field, firstOf(field, "blue-snail"));
+    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 5, "red-snail": 3 });
+    removeFighter(field, "p1");
+    // Nobody left behind sees one vanish: the same 8 are there until they are beaten.
+    const there = field.monsters.map((m) => m.id);
+    advance(field, field.now + 3 * RESPAWN_MS);
+    expect(field.monsters.map((m) => m.id)).toEqual(there);
+    // 5 and 3 is over the 3 and 2 one person gets: three kills aren't replaced, and the next one is.
+    for (const kind of ["blue-snail", "red-snail", "blue-snail"] as const) {
+      kill(field, firstOf(field, kind));
       advance(field, field.now + RESPAWN_MS + STEP_MS);
     }
-    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 5, "red-snail": 3 });
+    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 3, "red-snail": 2 });
+    kill(field, firstOf(field, "blue-snail"));
+    advance(field, field.now + RESPAWN_MS + STEP_MS);
+    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 3, "red-snail": 2 });
   });
 });
 
@@ -176,18 +198,18 @@ describe("a kill brings back its own kind", () => {
       advance(field, field.now + RESPAWN_MS + STEP_MS);
       expect(field.monsters.filter((m) => !before.has(m.id)).map((m) => m.kind)).toEqual(["red-snail"]);
     }
-    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 5, "red-snail": 3 });
+    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 3, "red-snail": 2 });
   });
 
   test("a field left all one kind (a room from before shares) evens out as kills happen", () => {
     const field = fieldOn("plains2");
     for (const m of field.monsters) Object.assign(m, { kind: "blue-snail", hp: MONSTERS["blue-snail"].hp });
     field.owed = [];
-    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 8 });
-    for (let i = 0; i < 3; i++) {
+    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 5 });
+    for (let i = 0; i < 2; i++) {
       kill(field, firstOf(field, "blue-snail"));
       advance(field, field.now + RESPAWN_MS + STEP_MS);
     }
-    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 5, "red-snail": 3 });
+    expect(Object.fromEntries(counts(field))).toEqual({ "blue-snail": 3, "red-snail": 2 });
   });
 });

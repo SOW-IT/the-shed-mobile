@@ -217,7 +217,7 @@ describe("a field on a map with blocks", () => {
   test("monsters never spawn on a block, and there are as many as the ground is big", () => {
     const field = newField(MAP, T0, 3);
     addFighter(field, newFighter("me", { level: 50, exp: 0 }, at(2, 18), T0));
-    expect(field.monsters).toHaveLength(Math.round(8 * groundShare(ROOMS)));
+    expect(field.monsters).toHaveLength(Math.round(5 * groundShare(ROOMS)));
     for (let seed = 0; seed < 60; seed++) {
       const another = newField(MAP, T0, seed);
       addFighter(another, newFighter("me", { level: 50, exp: 0 }, at(2, 18), T0));

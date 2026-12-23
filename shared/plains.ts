@@ -184,8 +184,15 @@ const CAST_ASKS = 4;
 const MAX_MONSTERS = 20;
 /** The most on the biggest maps, whoever is there: each one costs every phone in the map a view. */
 const MOST_MONSTERS = 24;
-/** `ground`: the map's walkable ground against the first layout's (`groundShare`), so monsters stand as near each other on a map of any size. */
-export const monsterCount = (people: number, ground = 1) => Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people)) * ground));
+/**
+ * 5 for one person, 8 for two, 11 for three, then 6 and 2 a person (Daniel, 23 Dec 2026: "have less mobs on the area at
+ * default (unless more people join)"). `ground`: the map's walkable ground against the first layout's (`groundShare`),
+ * so monsters stand as near each other on a map of any size.
+ */
+export const monsterCount = (people: number, ground = 1) => {
+  const there = Math.max(1, people);
+  return Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * there, 2 + 3 * there) * ground));
+};
 
 export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "clockwork-porter" | "fuse-sprite" | "runaway-engine";
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
@@ -3472,8 +3479,8 @@ const kindsHeld = (field: Field) => {
  * share, else the kind furthest under its share. A field left lopsided (by
  * people leaving, or a room from before shares) evens out as kills happen.
  */
-/** How many monsters a map holds for this many people: by its ground, and its `crowd` where its shape needs more. */
-export const monstersFor = (map: PlainsMap, people: number) => monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1));
+/** How many monsters a map holds for this many people: by its ground, and its `crowd` where its shape needs more; never fewer than its kinds, so every quest's monster is there. */
+export const monstersFor = (map: PlainsMap, people: number) => Math.max(new Set(PLAINS[map].monsters).size, monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1)));
 const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monstersFor(field.map, Object.keys(field.fighters).length) : 0);
 
 const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind => {
