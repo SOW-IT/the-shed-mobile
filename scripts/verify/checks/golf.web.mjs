@@ -120,7 +120,7 @@ for (const size of SIZES) {
 
     await press("golf-begin-eighteen");
     await expect("the eighteen open on hole 1", says("golf-hole", "Hole 1 of 18"));
-    await page.evaluate((round) => localStorage.setItem("golf.rounds", JSON.stringify([round])), { ...played(EIGHTEEN, HOLES), shots: [...played(EIGHTEEN, HOLES).shots, ...Array.from({ length: HOLES - 1 }, () => pickedUpAfter(HARDEST_HITS))] });
+    await page.evaluate((round) => localStorage.setItem("golf.rounds.eighteen", JSON.stringify([round])), { ...played(EIGHTEEN, HOLES), shots: [...played(EIGHTEEN, HOLES).shots, ...Array.from({ length: HOLES - 1 }, () => pickedUpAfter(HARDEST_HITS))] });
     await page.goto(`${BASE}/games/golf`);
     await expect("seventeen holes in, it carries on at the last", says("golf-begin-eighteen", "Continue hole 18"));
     await shot("9-start-eighteen");

@@ -66,12 +66,14 @@ export class Pen {
     const wide = r * mouth.scale;
     const tall = wide * Math.sin((this.cam.tilt * Math.PI) / 180);
     const [dx, dy] = [low.x - mouth.x, low.y - mouth.y];
-    const half = dy / (2 * tall);
+    const [aside, below] = [dx / wide, dy / tall];
+    const half = Math.hypot(aside, below) / 2;
     if (half >= 1) return;
-    const from = Math.asin(half);
+    const reach = Math.acos(half);
+    const from = Math.atan2(below, aside) - reach;
     const pts = Array.from({ length: WELL_POINTS * 2 }, (_, n): Pt => {
       const near = n < WELL_POINTS;
-      const turn = from + ((Math.PI - 2 * from) * (n % WELL_POINTS)) / (WELL_POINTS - 1);
+      const turn = from + (2 * reach * (n % WELL_POINTS)) / (WELL_POINTS - 1);
       const [across, down] = [Math.cos(turn) * wide, Math.sin(turn) * tall];
       return near ? { x: mouth.x + across, y: mouth.y + down } : { x: mouth.x + dx - across, y: mouth.y + dy - down };
     });
