@@ -9,7 +9,6 @@ import type { LeaveGuard } from "./GameFrame";
 import type { Size } from "@/lib/games/fit";
 import { GAME_VIEWS } from "@/lib/games/playArea";
 import { useBoardReach } from "./boardReach";
-import { SHOOTER_PLANE } from "./openingArt";
 import { Preload, Sprite } from "./Sprite";
 import { useReducedMotion } from "react-native-reanimated";
 
@@ -20,6 +19,7 @@ const FRESH_SHOOTER = () => newShooter(PHONE_BOARD.width, PHONE_BOARD.height, 1)
 const SKY = require("../../../assets/images/arcade/shooter-sky.png") as number;
 const STARS = require("../../../assets/images/arcade/shooter-stars.png") as number;
 const WISPS = require("../../../assets/images/arcade/shooter-wisps.png") as number;
+const PLANE = require("../../../assets/images/arcade/shooter-plane.png") as number;
 /** An enemy's picture and its hit circle, made once so only its place changes from frame to frame. */
 const enemyArt = (source: number, radius: number, colour: string) => ({
   source,
@@ -37,7 +37,7 @@ const PLANE_ART = {
   style: { width: SHOOTER.planeSize, height: SHOOTER.planeSize },
   plain: { backgroundColor: c.wing, borderRadius: SHOOTER.planeSize / 2 },
 };
-const PIECES = [SHOOTER_PLANE, ...Object.values(ENEMIES).map(({ source }) => source)];
+const PIECES = [PLANE, ...Object.values(ENEMIES).map(({ source }) => source)];
 /** How fast the stars and the cloud go by, in board units a second. */
 const STARS_SPEED = 9;
 const WISPS_SPEED = 30;
@@ -52,7 +52,7 @@ const Plane = ({ x, y }: { x: number; y: number }) => {
   const s = SHOOTER.planeSize;
   return (
     <View testID="shooter-plane" style={[styles.entity, { width: s, height: s }, at(x, y, s)]} pointerEvents="none">
-      <Sprite source={SHOOTER_PLANE} {...PLANE_ART} />
+      <Sprite source={PLANE} {...PLANE_ART} />
     </View>
   );
 };

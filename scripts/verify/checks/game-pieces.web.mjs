@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // What's in play in the painted games always shows, and Reduce Motion is kept:
 // - With every game picture held back, Shooter's plane and first enemy, Mystic
-//   Man, Hop's ledges, Slicer's tomatoes and Crossing's traffic are plain
-//   shapes. Once the pictures come, the shapes go. On a slow connection they
-//   were once invisible, and an enemy you can't see still hits you (#1064).
+//   Man, his hanging vines (all three stems, as far as they can hit him) and
+//   Hop's ledges, Slicer's tomatoes and Crossing's traffic are plain shapes.
+//   Once the pictures come, the shapes go. On a slow connection they were once
+//   invisible, and an enemy you can't see still hits you (#1064).
+//   Blocked pictures leave the shapes up, as the twin vines show.
 // - Shooter's stars and cloud move during a run, and hold still with Reduce
 //   Motion on.
 import { mkdirSync } from "node:fs";
@@ -35,48 +37,64 @@ const pieces = (page, selector) => page.evaluate((query) => {
   return { all: found.length, plain: found.filter((el) => [el, ...el.querySelectorAll("*")].some((part) => coloured(el, part))).length };
 }, selector);
 
+/** The same for hanging vines: thin stems, `stems` of them, each at least nine tenths as long as what hits you on the board. */
+const hangers = (page, selector, stems) => page.evaluate(([query, count]) => {
+  const found = [...document.querySelectorAll(query)];
+  const long = (el) => {
+    const [, , , alpha = "1"] = getComputedStyle(el).backgroundColor.match(/[\d.]+/g) ?? [];
+    return Number(alpha) > 0 ? el.getBoundingClientRect().height : 0;
+  };
+  return { all: found.length, plain: found.filter((el) => [...el.querySelectorAll("*")].filter((part) => long(part) > el.getBoundingClientRect().height * 0.9).length >= count).length };
+}, [selector, stems]);
+
 const GAMES = [
   { game: "shooter", start: "ArrowLeft", selectors: ['[data-testid="shooter-plane"]', '[data-testid="shooter-enemy"]'] },
   { game: "runner", selectors: ['[data-testid="runner-man"]'] },
   { game: "hop", selectors: ['[data-testid="hop-platform-normal"]'] },
   { game: "slicer", query: "?hang=1", start: " ", selectors: ['[data-testid="slicer-piece-tomato"]'] },
   { game: "crossing", selectors: ['[data-testid="crossing-plain"]'] },
+  { game: "runner", query: "?preview=hang", still: true, stems: 3, selectors: ['[data-testid="obstacle-hang"]'] },
+  { game: "runner", query: "?preview=twin", still: true, stems: 3, blocked: true, selectors: ['[data-testid="obstacle-twin"]'] },
 ];
 
-const heldBack = async ({ game, query = "", start, selectors }) => {
+const heldBack = async ({ game, query = "", start, still = false, stems = 0, blocked = false, selectors }) => {
   const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
   page.setDefaultTimeout(TIMEOUT_MS);
+  const name = `${game}${query.replace(/\W+/g, "-")}`;
   let held = 0;
   let release;
   const gate = new Promise((resolve) => (release = resolve));
   await page.route((url) => /arcade.*\.png/.test(decodeURIComponent(url.href)), async (route) => {
     held++;
+    if (blocked) return route.abort();
     await gate;
     await route.continue().catch(() => {}); // The page may have closed.
   });
   try {
     await page.goto(`${BASE}/games/${game}${query}`);
-    await page.getByText(/to start/i).first().waitFor();
+    if (!still) await page.getByText(/to start/i).first().waitFor();
     if (start) await page.keyboard.press(start);
+    if (blocked) await page.waitForLoadState("networkidle").catch(() => {});
     for (const selector of selectors) {
       if (!(await page.locator(selector).first().waitFor({ timeout: 20_000 }).then(() => true, () => false))) {
         failures.push(`${game}: no ${selector} came`);
         continue;
       }
-      const { all, plain } = await pieces(page, selector);
+      const { all, plain } = await (stems > 0 ? hangers(page, selector, stems) : pieces(page, selector));
       if (plain < all) failures.push(`${game}: ${all - plain} of ${all} ${selector} can't be seen before their pictures load`);
     }
-    await page.screenshot({ path: `${OUT}/${game}-held.png` });
+    await page.screenshot({ path: `${OUT}/${name}-held.png` });
     if (held === 0) failures.push(`${game}: no picture was held back, so nothing was tested`);
+    if (blocked) return;
     release();
-    // Mystic Man, the plane and the tomatoes stay; what was plain is a picture now.
+    // The first piece stays; what was plain is a picture now.
     const kept = selectors[0];
     const gone = await page.waitForFunction((query_) => {
       const shapes = [...document.querySelectorAll(query_)].flatMap((el) => [el, ...el.querySelectorAll("*")]);
       return shapes.every((el) => el.getAttribute("data-testid") !== "crossing-plain" && !(el.querySelector(":scope > img") && !/, 0\)$/.test(getComputedStyle(el).backgroundColor)));
     }, kept, { timeout: 15_000 }).then(() => true, () => false);
     if (!gone) failures.push(`${game}: ${kept} is still a plain shape after its picture came`);
-    await page.screenshot({ path: `${OUT}/${game}-loaded.png` });
+    await page.screenshot({ path: `${OUT}/${name}-loaded.png` });
   } finally {
     release();
     await page.close();

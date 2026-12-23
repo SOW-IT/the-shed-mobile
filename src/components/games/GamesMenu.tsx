@@ -21,8 +21,6 @@ import { useSavedNames } from "./useSavedNames";
 import { CoinCounter } from "./CoinCounter";
 import { GoldCoin } from "./GoldCoin";
 import { useAvatarArt, usePreloadAvatarArt } from "./GameCharacter";
-import { OPENING_PIECES } from "./openingArt";
-import { Preload } from "./Sprite";
 import { FocusedStatusBar } from "./FocusedStatusBar";
 import { LeaderboardScreen } from "./LeaderboardMenu";
 import { OnlineBanner } from "./OnlineBanner";
@@ -413,7 +411,6 @@ export const GameRows = ({
   const grid = pairs(cards);
   return (
     <View style={styles.rows}>
-      <Preload sources={OPENING_PIECES} />
       {onGarden ? (
         <MenuRow
           icon="leaf"
