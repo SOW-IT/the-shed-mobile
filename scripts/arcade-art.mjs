@@ -152,6 +152,80 @@ function paint() {
     fill(forest ? "#2b5950" : farm ? "#99ae54" : "#488453", "M0 234 Q180 234 289 256 T649 226 T1002 247 Q1119 234 1280 234 V288 H0Z");
     save("dash-" + world);
   }
+  // Flap. Leave the sky transparent for the live sunset and the moving sun.
+  size(192, 192);
+  const gleam = c.createRadialGradient(96, 96, 18, 96, 96, 96);
+  gleam.addColorStop(0, "#fff6bb97");
+  gleam.addColorStop(1, "#fff6bb00");
+  c.fillStyle = gleam;
+  c.fillRect(0, 0, 192, 192);
+  save("flap-glow");
+
+  size(624, 1190);
+  fill(wash(1000, "#3468be00", "#3468be33", "#9be4ff00", "#fff3c29c"), "M0 0H624V994H0Z");
+  const cumulus = (x, y, scale) => at(x, y, scale, scale, () => {
+    fill("#fffdf0e6", "M0 66Q8 52 27 54Q35 30 62 38C74 -6 143 -16 154 42Q178 35 185 55Q203 54 224 69Q115 79 0 66");
+    fill("#d5edf5", "M7 66Q23 56 42 60Q53 45 74 51Q89 31 109 50Q127 24 148 52Q172 45 180 61L214 69Q103 77 7 66");
+    fill("#fff9eaaa", "M-16 79Q22 76 60 80Q4 84 -16 79M172 80Q227 74 252 79Q198 83 172 80");
+  });
+  cumulus(35, 118, 0.93);
+  cumulus(352, 236, 1.16);
+  cumulus(167, 449, 0.59);
+  cumulus(-110, 682, 1.38);
+  cumulus(391, 736, 0.76);
+
+  fill("#b4cfd6", "M0 887Q85 848 171 900T364 919Q522 809 624 853V1010H0");
+  fill("#83b3c4", "M0 880Q90 884 142 928T312 983Q407 948 464 956L624 879V1010H0");
+  at(0, 980, 1, 1, () => {
+    fill(wash(210, "#ffe9bf", "#83d5d7", "#469cb6"), "M0 0H624V210H0Z");
+    for (let i = 0; i < 135; i++) {
+      const x = random() * 624;
+      const y = random() * 210;
+      c.fillStyle = Math.abs(x - 285) < 34 + y * 0.23 ? "#fff7cbaa" : "#f4fffa55";
+      c.fillRect(x, y, random() * 54 + 4, 1 + random() * 3);
+    }
+  });
+  // Terracotta roofs and cypresses on the far headland.
+  fill("#679ba1", "M624 910Q540 898 511 937T390 991L361 1011H624Z");
+  for (const [x, y, k] of [[569, 915, 1], [499, 947, 0.76], [531, 938, 1.15], [459, 965, 0.65], [590, 941, 1.3]]) {
+    at(x, y, k, k, () => {
+      fill("#517e80", "M-9 8Q-15 -8 -8 -39Q1 -14 -4 8Z");
+      fill("#ffedcc", "M0 3V-14L9 -22L29 -12V3Z");
+      fill("#dea28b", "M15 3V-14H29V3ZM5 -8H9V0H5Z");
+      fill("#c8705a", "M-3 -12L8 -24H25L33 -12H16L8 -20Z");
+    });
+  }
+  fill("#568c89", "M624 947Q551 932 506 982T406 1002L368 1011H624Z");
+  fill("#fffde0ac", "M0 1093L202 1089L249 1094L168 1101H0ZM343 1015L624 1009V1018Z");
+  fill("#548b90", "M0 947L124 993L213 1040L195 1086L0 1098Z");
+  fill("#81aea1", "M60 976L134 1003L137 1042L116 1085L110 1029ZM162 1019L211 1043L185 1073L188 1048Z");
+  fill("#78af87", "M0 929Q87 936 119 982T224 1038Q146 1031 104 1004T0 997Z");
+  fill("#b7cf8a", "M0 930Q85 930 124 983Q153 1016 224 1038Q150 1026 115 989Q71 943 0 945");
+  save("flap-coast");
+
+  // A strip of sod, seamless over one 480-point scroll cycle.
+  size(960, 112);
+  fill("#59392855", "M0 23H960V35Q495 46 0 35Z");
+  fill("#fff4a683", "M0 0H960V6H0Z");
+  for (let i = 0; i < 95; i++) {
+    at(random() * 930, 28, 0.4 + random(), 0.5 + random() * 0.9, () => {
+      fill("#19483d60", "M0 0L3 -9L8 -3L14 -11L12 0Z");
+      if (random() < 0.51) fill("#84432036", "M1 46L9 39L16 43L13 48H3Z");
+    });
+  }
+  range("flap-sod");
+
+  size(112, 8);
+  const enamel = c.createLinearGradient(0, 0, 112, 0);
+  for (const [x, colour] of [[0, "#102b3333"], [0.18, "#ffffb969"], [0.36, "#ffffc324"], [0.6, "#effffd00"], [0.93, "#13313864"], [1, "#132b3c22"]]) {
+    enamel.addColorStop(x, colour);
+  }
+  c.fillStyle = enamel;
+  c.fillRect(0, 0, 112, 8);
+  c.fillStyle = "#fffecb56";
+  c.fillRect(14, 0, 5, 8);
+  save("flap-enamel");
+
   return art;
 }
 

@@ -1,11 +1,15 @@
 {
-  "recipe": "56e9709769497681fc70d8b08ff451c5d917cadca1ddb7545729e936dca7b350",
+  "recipe": "b7a1f94befa94262e9c3ba48d2299a9700c5045179bdd592ae5728034e89d7d1",
   "images": {
     "dash-clouds.png": "ca0023efa68db7ea500ec36d497380e8894098b416adea9b62429b3b0b37acfe",
     "dash-farm.png": "842e15044438da0894694ae743d134dadf93609f6a87fabf8d659c91145bb894",
     "dash-forest.png": "7e4001f7c2a4ee7bfd42d75ce619d87dc0617f089e46ba37495e25f3678b187b",
     "dash-garden.png": "cfcfd45b8e73dcc72c65e39ad3578671661fb51a22412a05f579557fbeeedb75",
     "dash-light.png": "497fec6424ada9fecd884ecdb3a0e7d58e078f056a4ad02ce3737f0007d06fad",
+    "flap-coast.png": "00a9cb2795fa1e743e3165bd09e0b97c862cec733010e87cdeb434bc50081bcd",
+    "flap-enamel.png": "5d8244c70f622ea71b9b68f23785ef41a2c5ae9ddf29e0ee45f36634ace9f56b",
+    "flap-glow.png": "4e1ce77a1706d5937e3ff57d4c45972cf5ca94c570b75f616a456ee6a7a66327",
+    "flap-sod.png": "47d38454a97cb090e0feffcfcfe3444d9ab656cc845af04685c768e8b98b55f2",
     "swoop-peaks.png": "e8ee69a60733941a4c49744c13f909060fc61fb7cfb2c055d8ce578006fcd835",
     "swoop-sky.png": "bf086dfbe4579c31b9815e061ea5def5b90a4c4cd5517c5ace54eb10e36ed529",
     "swoop-woods.png": "796c2b25eb5d19f79849ed770555ce15b2e59159c58846a28576737f7a156690"

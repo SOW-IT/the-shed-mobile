@@ -15,7 +15,7 @@ import { FLAPPY_V2 } from "@/lib/games/flappyTuning";
 import { newSeed } from "@/lib/games/random";
 import { fixedColours } from "@/theme";
 import { useMemo, useState } from "react";
-import { PanResponder, StyleSheet, View } from "react-native";
+import { Image, PanResponder, StyleSheet, View } from "react-native";
 import { GameFrame, startHintFor, useGameSession, useLatest } from "./GameFrame";
 import type { LeaveGuard } from "./GameFrame";
 import { GAME_VIEWS } from "@/lib/games/playArea";
@@ -31,11 +31,11 @@ const PHONE_BOARD = { width: GAME_VIEWS.flappy.size, height: 700 };
 const FRESH_FLAPPY = () => newFlappy(PHONE_BOARD.width, PHONE_BOARD.height, 1);
 const GRASS_HEIGHT = 14;
 const FLAP_KEYS = new Set([" ", "ArrowUp", "w", "W"]);
-const CLOUDS = [
-  { id: "a", x: 0.12, y: 0.12, w: 90 },
-  { id: "b", x: 0.6, y: 0.22, w: 120 },
-  { id: "c", x: 0.35, y: 0.4, w: 70 },
-];
+const GLOW = require("../../../assets/images/arcade/flap-glow.png") as number;
+const COAST = require("../../../assets/images/arcade/flap-coast.png") as number;
+const ENAMEL = require("../../../assets/images/arcade/flap-enamel.png") as number;
+const SOD = require("../../../assets/images/arcade/flap-sod.png") as number;
+const STRIP = 480;
 
 const HEAD = FLAPPY.radius * 2 + 8;
 
@@ -107,8 +107,11 @@ const Bird = ({ state, look: wanted }: { state: FlappyState; look: Look | null }
 const Scene = ({ state, look }: { state: FlappyState; look: Look | null }) => {
   const reach = useBoardReach();
   const floor = state.height - FLAPPY.groundHeight;
-  const grassShift = -((state.time * 160) % 24);
   const tone = tones(state);
+  const span = state.width + reach.left + reach.right;
+  // The image holds two identical strips. Keep a whole cycle beyond the visible edge.
+  const cycle = Math.max(STRIP, Math.ceil(span));
+  const grassShift = -((state.time * 160) % cycle);
   const sunSize = state.width * FLAPPY_V2.sunSize;
   return (
     <>
@@ -121,27 +124,33 @@ const Scene = ({ state, look }: { state: FlappyState; look: Look | null }) => {
             height: sunSize,
             borderRadius: sunSize / 2,
             backgroundColor: tone.sun,
+            opacity: Math.min(1, Math.max(0, (0.83 - tone.sunY) * 12)),
             left: tone.sunX * state.width - sunSize / 2,
             top: tone.sunY * floor - sunSize / 2,
           },
         ]}
+      >
+        <Image source={GLOW} fadeDuration={0} style={styles.glow} />
+      </View>
+      <Image
+        source={COAST}
+        fadeDuration={0}
+        resizeMode="stretch"
+        style={{ position: "absolute", left: -reach.left, width: span, height: floor, opacity: 1 - 0.82 * tone.day }}
       />
-      {CLOUDS.map((cloud) => (
-        <View
-          key={cloud.id}
-          style={[
-            styles.cloud,
-            { backgroundColor: tone.cloud, width: cloud.w, left: cloud.x * state.width, top: cloud.y * floor },
-          ]}
-        />
-      ))}
       <View style={[styles.clip, { width: state.width, height: state.height }]} pointerEvents="none">
       {state.pipes.map((pipe) => (
         <View key={pipe.id} style={[styles.pipeColumn, { transform: [{ translateX: pipe.x }] }]}>
-          <View
+          <Image
+            source={ENAMEL}
+            resizeMode="stretch"
+            fadeDuration={0}
             style={[styles.pipe, { height: pipe.gapTop, backgroundColor: tone.pipe, borderColor: tone.outline }]}
           />
-          <View
+          <Image
+            source={ENAMEL}
+            resizeMode="stretch"
+            fadeDuration={0}
             style={[
               styles.pipe,
               {
@@ -156,13 +165,13 @@ const Scene = ({ state, look }: { state: FlappyState; look: Look | null }) => {
       ))}
       </View>
       <View style={[styles.ground, { top: floor, left: -reach.left, right: -reach.right, bottom: -reach.bottom, backgroundColor: tone.ground }]}>
-        <View style={[styles.grass, { backgroundColor: tone.grass }]}>
-          <View style={[styles.tufts, { transform: [{ translateX: grassShift }] }]}>
-            {Array.from({ length: Math.ceil((state.width + reach.left + reach.right) / 24) + 2 }, (_, i) => (
-              <View key={`tuft-${i}`} style={[styles.tuft, { backgroundColor: tone.pipe }]} />
-            ))}
-          </View>
-        </View>
+        <View style={{ height: GRASS_HEIGHT, backgroundColor: tone.grass }} />
+        <Image
+          source={SOD}
+          fadeDuration={0}
+          resizeMode="stretch"
+          style={[styles.sod, { width: 2 * cycle, transform: [{ translateX: grassShift }] }]}
+        />
       </View>
       <Bird state={state} look={look} />
     </>
@@ -246,8 +255,8 @@ export const FlappyGame = ({
 };
 
 const styles = StyleSheet.create({
-  cloud: { position: "absolute", height: 28, borderRadius: 14, opacity: 0.9 },
-  sun: { position: "absolute" },
+  sun: { position: "absolute", justifyContent: "center", alignItems: "center" },
+  glow: { position: "absolute", width: 190, height: 190 },
   pipeColumn: { position: "absolute", left: 0, top: 0, bottom: 0, width: FLAPPY.pipeWidth },
   pipe: {
     position: "absolute",
@@ -256,11 +265,9 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderRadius: 6,
   },
-  ground: { position: "absolute" },
+  ground: { position: "absolute", overflow: "hidden" },
   clip: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
-  grass: { height: GRASS_HEIGHT, overflow: "hidden" },
-  tufts: { flexDirection: "row", gap: 14, marginTop: 9 },
-  tuft: { width: 10, height: 5, borderRadius: 2 },
+  sod: { position: "absolute", height: FLAPPY.groundHeight },
   bird: { position: "absolute", left: 0, top: 0 },
   sprite: { width: FLAPPY.radius * 2 + 6, height: FLAPPY.radius * 2, borderRadius: FLAPPY.radius },
   flyingHead: { width: HEAD, height: HEAD, alignItems: "center", justifyContent: "center" },
