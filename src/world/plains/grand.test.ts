@@ -102,7 +102,7 @@ it("never draws more than its most, however many cast at once, with every pictur
     const items = grandOf(raidView(elapsed, "mountains3"));
     busiest = Math.max(busiest, items.length);
     expect(new Set(items.map((item) => item.key)).size).toBe(items.length);
-    for (const item of items) for (const n of [item.x, item.z, item.wide, item.opacity, item.high ?? 0, item.turn ?? 0]) expect(Number.isFinite(n)).toBe(true);
+    expect(items.filter((item) => ![item.x, item.z, item.wide, item.opacity, item.high ?? 0, item.turn ?? 0].every(Number.isFinite))).toEqual([]);
   }
   expect(busiest).toBeLessThanOrEqual(MOST);
   // Eight of them at their ultimates, all at once, is more than there may be.
@@ -120,16 +120,27 @@ it("draws the ground's pictures first, so what stands is over them", () => {
 });
 
 /** Every skill, all through one play of it on the test page, at a rank. */
-const through = (skill: JobSkillId, rank: number) => Array.from({ length: 160 }, (_, n) => skillView(n * 50, "plains1", skill, rank));
+const once = <T,>(work: (skill: JobSkillId, rank: number) => T) => {
+  const done = new Map<string, T>();
+  return (skill: JobSkillId, rank: number): T => {
+    const key = `${skill} ${rank}`;
+    const made = done.get(key) ?? work(skill, rank);
+    done.set(key, made);
+    return made;
+  };
+};
+const through = once((skill, rank) => Array.from({ length: 160 }, (_, n) => skillView(n * 50, "plains1", skill, rank)));
+/** What each of those frames draws: worked out once for all the tests below, and what is wrong with it told in one go, since tens of thousands of `expect`s took CI half a minute. */
+const drawnThrough = once((skill, rank) => through(skill, rank).map((view) => grandOf(view)));
 
 it("draws something for every class skill, never too much of it, every picture its own", () => {
   for (const skill of JOB_SKILL_IDS) {
-    const frames = through(skill, 5).map((view) => grandOf(view));
+    const frames = drawnThrough(skill, 5);
     expect(Math.max(...frames.map((items) => items.length)), skill).toBeGreaterThanOrEqual(4);
     for (const items of frames) {
       expect(items.length, skill).toBeLessThanOrEqual(56);
       expect(new Set(items.map((item) => item.key)).size, skill).toBe(items.length);
-      for (const item of items) for (const n of [item.x, item.z, item.wide, item.opacity, item.high ?? 0, item.turn ?? 0, item.stretch ?? 1]) expect(Number.isFinite(n), skill).toBe(true);
+      expect(items.filter((item) => ![item.x, item.z, item.wide, item.opacity, item.high ?? 0, item.turn ?? 0, item.stretch ?? 1].every(Number.isFinite)), skill).toEqual([]);
     }
   }
 });
@@ -137,30 +148,32 @@ it("draws something for every class skill, never too much of it, every picture i
 it("draws no edge of a skill's area past what it hits, nor off its middle", () => {
   const EDGES = /^z.*(ring|mark$|arc|fan|edge|hole|flower|gust|pool|ground|crater|star\d|light$)/;
   const ROUND: Partial<Record<Grand["art"], number>> = { "crater-fire": 0.36 };
-  for (const skill of JOB_SKILL_IDS) for (const rank of [1, 5]) for (const view of through(skill, rank)) {
+  const wrong: string[] = [];
+  for (const skill of JOB_SKILL_IDS) for (const rank of [1, 5]) for (const [frame, view] of through(skill, rank).entries()) {
     const zones = view.effects.filter((effect) => effect.kind === "zone");
-    for (const item of grandOf(view)) {
+    for (const item of drawnThrough(skill, rank)[frame]) {
       if (!item.flat || !EDGES.test(item.key) || item.art.startsWith("glow-")) continue;
       const mine = zones.find((effect) => item.key.startsWith(`z${effect.id}-`));
       if (!mine) throw new Error(item.key);
       const most = skill === "aftershock" && item.key.includes("again") ? JOB_SKILL_TABLE.aftershock.ringRadius : mine.size;
       const far = (ROUND[item.art] ?? 0.46) * item.wide;
-      expect(far, `${skill} ${item.key}`).toBeLessThanOrEqual(most + 1e-6);
+      if (far > most + 1e-6) wrong.push(`${skill} ${item.key} reaches ${far}, past ${most}`);
       const middles = skill === "meteorshower" || skill === "starfall" ? starfallMarks(mine, mine.heading, 3, starfall(rank, skill).step) : [mine];
       const [x, z] = [item.x - mine.x, item.z - mine.z];
       // An orb's goes with it, along the way it was sent. A whirl's goes with whoever is whirling.
       const off = isOrb(skill) ? Math.abs(x * Math.cos(mine.heading) - z * Math.sin(mine.heading)) : Math.min(...middles.map((at) => Math.hypot(item.x - at.x, item.z - at.z)));
-      if (mine.by === undefined) expect(off, `${skill} ${item.key}`).toBeLessThan(1e-6);
+      if (mine.by === undefined && off >= 1e-6) wrong.push(`${skill} ${item.key} is ${off} off its middle`);
     }
   }
+  expect(wrong).toEqual([]);
 });
 
 it("draws no edge for a skill that hits one monster, or no one", () => {
-  for (const skill of ["crushingblow", "staggerblow", "twinclaw", "clawbarrage", "doubleshot", "deadeye", "twinstab", "assassinate", "dodge", "blink", "shadowarmy", "hawkcompanion", "ironwall"] as const) for (const view of through(skill, 5)) expect(grandOf(view).filter((item) => item.art.startsWith("ring-")), skill).toHaveLength(0);
+  for (const skill of ["crushingblow", "staggerblow", "twinclaw", "clawbarrage", "doubleshot", "deadeye", "twinstab", "assassinate", "dodge", "blink", "shadowarmy", "hawkcompanion", "ironwall"] as const) for (const items of drawnThrough(skill, 5)) expect(items.filter((item) => item.art.startsWith("ring-")), skill).toHaveLength(0);
 });
 
 it("grows with every skill's rank, and each layer starts above the one before", () => {
-  const total = (skill: JobSkillId, rank: number) => through(skill, rank).reduce((sum, view) => sum + grandOf(view).reduce((all, item) => all + item.opacity * item.wide, 0), 0);
+  const total = (skill: JobSkillId, rank: number) => drawnThrough(skill, rank).reduce((sum, items) => sum + items.reduce((all, item) => all + item.opacity * item.wide, 0), 0);
   for (const skill of JOB_SKILL_IDS) {
     const [one, three, five] = [1, 3, 5].map((rank) => total(skill, rank));
     expect(three, skill).toBeGreaterThan(one * 1.08);
@@ -172,7 +185,7 @@ it("grows with every skill's rank, and each layer starts above the one before", 
 
 it("gives every upgrade pictures its skill, and its other upgrade, haven't", () => {
   // What it does, past the opening every skill of the class has.
-  const pictures = (skill: JobSkillId) => [...new Set(through(skill, 5).flatMap((view) => grandOf(view).filter((item) => skill === "tempest" || !item.key.startsWith("f")).map((item) => item.art)))].sort().join(" ");
+  const pictures = (skill: JobSkillId) => [...new Set(drawnThrough(skill, 5).flatMap((items) => items.filter((item) => skill === "tempest" || !item.key.startsWith("f")).map((item) => item.art)))].sort().join(" ");
   const seen = new Map(JOB_SKILL_IDS.map((skill) => [skill, pictures(skill)]));
   for (const skill of JOB_SKILL_IDS) {
     const from = upgradeFrom(skill);
@@ -186,7 +199,7 @@ it("gives each hawk a shape of its own to tell it by", () => {
   const shapes = { hawkcompanion: "wings-wind", raptor: "talon-wind", scouthawk: "sigil-archer", skyhunter: "stoop-wind", eagleeye: "wings-gold" } as const;
   const hawks = Object.keys(shapes) as (keyof typeof shapes)[];
   for (const skill of hawks) {
-    const arts = new Set(through(skill, 5).flatMap((view) => grandOf(view).filter((item) => item.key.startsWith("c")).map((item) => item.art)));
+    const arts = new Set(drawnThrough(skill, 5).flatMap((items) => items.filter((item) => item.key.startsWith("c")).map((item) => item.art)));
     expect(hawks.filter((other) => arts.has(shapes[other])), skill).toEqual([skill]);
   }
 });
@@ -228,18 +241,19 @@ it("lights nothing up more than three times a second, with two Mages at it", () 
 });
 
 it("holds still for someone who asked for less motion: no light over the field, nothing flying, growing, turning or beating", () => {
+  const wrong: string[] = [];
   for (const skill of JOB_SKILL_IDS) {
     const shapes = new Map<string, Set<string>>();
     let before = new Map<string, Grand>();
     for (const view of through(skill, 5)) {
       const items = grandOf(view, 0, true);
       for (const item of items) {
-        expect(item.wide, skill).toBeLessThan(20);
+        if (item.wide >= 20) wrong.push(`${skill} ${item.key} lights the whole field`);
         const was = before.get(item.key);
         // A caster's own light goes where they go; an orb rolls on, and a ball of fire flies.
         const goes = /^[af]/.test(item.key) || (isOrb(skill) && item.key.startsWith("z")) || item.key.endsWith("-light");
-        if (was && !goes) expect([item.x, item.z, item.high], `${skill} ${item.key}`).toEqual([was.x, was.z, was.high]);
-        if (was) expect(item.turn ?? 0, `${skill} ${item.key}`).toBeCloseTo(was.turn ?? 0, 6);
+        if (was && !goes && (item.x !== was.x || item.z !== was.z || item.high !== was.high)) wrong.push(`${skill} ${item.key} moves`);
+        if (was && Math.abs((item.turn ?? 0) - (was.turn ?? 0)) > 1e-6) wrong.push(`${skill} ${item.key} turns`);
         shapes.set(item.key, (shapes.get(item.key) ?? new Set()).add(`${item.wide.toFixed(6)} ${(item.stretch ?? 1).toFixed(6)}`));
       }
       before = new Map(items.map((item) => [item.key, item]));
@@ -248,6 +262,7 @@ it("holds still for someone who asked for less motion: no light over the field, 
     for (const [key, sizes] of shapes) if (!(isOrb(skill) && key.endsWith("-way"))) expect([...sizes].length, `${skill} ${key} ${[...sizes].slice(0, 4).join(", ")}`).toBeLessThanOrEqual(key.startsWith("f") ? 2 : 1);
     expect(shapes.size, skill).toBeGreaterThan(0);
   }
+  expect(wrong).toEqual([]);
 });
 
 it("keeps a guard's light quiet, and gone once the guard is", () => {
@@ -272,7 +287,7 @@ it("lights a volley's fan and a cleave's arc the way the caster faces", () => {
 });
 
 it("never lays red on the ground, which is a monster's warning", () => {
-  for (const skill of JOB_SKILL_IDS) for (const view of through(skill, 5)) for (const item of grandOf(view)) if (item.flat) expect(item.art, skill).not.toMatch(/crimson/);
+  for (const skill of JOB_SKILL_IDS) expect(drawnThrough(skill, 5).flat().filter((item) => item.flat && item.art.includes("crimson")), skill).toEqual([]);
   const raging = grandOf(field([], { ultimate: { skill: "rage", at: NOW - 900, until: NOW + 4000 }, rallyUntil: NOW + 900 }));
   expect(raging.length).toBeGreaterThan(8);
   for (const item of raging) if (item.flat) expect(item.art).not.toMatch(/crimson|fire/);

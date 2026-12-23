@@ -1,6 +1,6 @@
 import { Asset } from "expo-asset";
-import { createElement, useCallback, useEffect, useState } from "react";
-import { Image, Platform, StyleSheet, View } from "react-native";
+import { createElement, memo, useCallback, useEffect, useState } from "react";
+import { Image, Platform, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { runOnJS, useFrameCallback, useReducedMotion, useSharedValue } from "react-native-reanimated";
 import { useFrame, type Frames } from "./frames";
 import { grandOf } from "./grand";
@@ -32,12 +32,22 @@ const placed = (cam: PlainsCamera, { art, x, z, high = 0, wide, flat, stands, tu
  */
 const WebPicture = ({ art, opacity, at: m }: PictureProps) =>
   createElement("img", { src: Asset.fromModule(GRAND_ART[art].source as number).uri, alt: "", draggable: false, style: { ...BOXES[art], opacity, transform: `matrix(${m[0]},${m[1]},${m[4]},${m[5]},${m[12]},${m[13]})` } });
-const PhonePicture = ({ art, opacity, at }: PictureProps) => <Image source={GRAND_ART[art].source} fadeDuration={0} style={[BOXES[art], { opacity, transform: [{ matrix: at }] }]} />;
+const FILES = new Map<GrandArt, ImageSourcePropType>();
+/** Where a picture's file is, looked up once: an Image given the asset itself looks again each time it is drawn. */
+const fileOf = (art: GrandArt) => {
+  const file = FILES.get(art) ?? Image.resolveAssetSource(GRAND_ART[art].source) ?? GRAND_ART[art].source;
+  FILES.set(art, file);
+  return file;
+};
+const PhonePicture = ({ art, opacity, at }: PictureProps) => <Image source={fileOf(art)} fadeDuration={0} style={[BOXES[art], { opacity, transform: [{ matrix: at }] }]} />;
 type PictureProps = { art: GrandArt; opacity: number; /** Where it goes (`placed`). */ at: number[] };
-const Picture = Platform.OS === "web" ? WebPicture : PhonePicture;
+const Picture = memo(Platform.OS === "web" ? WebPicture : PhonePicture, (was, now) => was.art === now.art && was.opacity === now.opacity && was.at.every((n, i) => n === now.at[i]));
+
+/** Brightness goes in steps too small to see, so a picture that hardly changes is left as it is. */
+const STEPS = 64;
 
 /** One picture anywhere on the field. */
-export const GrandPicture = ({ cam, item }: { cam: PlainsCamera; item: Grand }) => <Picture art={item.art} opacity={item.opacity} at={placed(cam, item)} />;
+export const GrandPicture = ({ cam, item }: { cam: PlainsCamera; item: Grand }) => <Picture art={item.art} opacity={Math.round(item.opacity * STEPS) / STEPS} at={placed(cam, item)} />;
 
 /**
  * The pictures themselves. Plain ones that React moves, not animated ones: in a fight it commits every frame anyway, and
