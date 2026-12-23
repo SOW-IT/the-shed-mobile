@@ -9,6 +9,7 @@ import type { CrossingPreview } from "@/lib/games/crossing";
 import type { SlicerPreview } from "@/lib/games/slicer";
 import type { SnakesPreview } from "@/lib/games/snakes";
 import type { DoublesDrill } from "@/lib/games/doubles";
+import { BeatGame } from "./BeatGame";
 import { ChaseGame } from "./ChaseGame";
 import { CrossingGame } from "./CrossingGame";
 import { DoublesGame } from "./DoublesGame";
@@ -78,4 +79,5 @@ export const GAME_SCREENS: Record<GameId, ComponentType<GameScreenProps>> = {
   snakes: SnakesGame,
   doubles: DoublesGame,
   stack: StackGame,
+  beat: BeatGame,
 };

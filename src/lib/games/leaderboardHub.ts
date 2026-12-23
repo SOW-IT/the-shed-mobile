@@ -2,15 +2,18 @@
 // each game's board, and whether the board's coins have started paying.
 
 import { ordinal } from "../../../shared/coins";
-import { GAME_IDS, type GameId } from "../../../shared/games";
+import { boardsOf, GAME_IDS, type GameId, type ScoreGameId } from "../../../shared/games";
 
 /** Your best on a game's current board; rank is null past the last place the server counts to. */
-type HubPlace = { game: GameId; score: number; rank: number | null };
+type HubPlace = { game: ScoreGameId; score: number; rank: number | null };
 
 /** Undefined while they load, null signed out. */
 type Places = readonly HubPlace[] | null | undefined;
 
-export const placeFor = (places: Places, game: GameId): HubPlace | null => places?.find((place) => place.game === game) ?? null;
+export const placeFor = (places: Places, game: GameId): HubPlace | null => 
+  places
+    ?.filter((place) => boardsOf(game).includes(place.game))
+    .reduce<HubPlace | null>((best, place) => (best && (best.score > place.score || (best.score === place.score && (best.rank ?? Infinity) <= (place.rank ?? Infinity))) ? best : place), null) ?? null;
 
 /**
  * A hub row's line about you: "You: 4th", "No score yet", or nothing signed
@@ -20,8 +23,9 @@ export const placeFor = (places: Places, game: GameId): HubPlace | null => place
 export const placeLine = (places: Places, game: GameId, limit: number): string | null => {
   if (places === null) return null;
   if (places === undefined) return "…";
-  const place = placeFor(places, game);
-  if (!place) return "No score yet";
+  const mine = places.filter((each) => boardsOf(game).includes(each.game));
+  if (mine.length === 0) return "No score yet";
+  const place = mine.reduce((best, each) => ((each.rank ?? Infinity) < (best.rank ?? Infinity) ? each : best));
   return place.rank === null ? `You: ${limit}+` : `You: ${ordinal(place.rank)}`;
 };
 

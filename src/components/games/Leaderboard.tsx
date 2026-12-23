@@ -16,14 +16,22 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollVie
 import { api } from "../../../convex/_generated/api";
 import { GAME_ICONS } from "./gameIcons";
 import { Podium } from "./Podium";
+import { showSong, useShownSong } from "@/lib/games/songBoard";
 import {
+  BEAT_SONG_IDS,
+  bestOnGame,
   BOARD_VERSIONS,
+  boardsOf,
+  boardTitle,
   CURRENT_GAME_VERSION,
   GAME_IDS,
   GAME_INFO,
+  songBoard,
+  SONG_TITLES,
   versionLabel,
   type GameId,
   type GameVersion,
+  type ScoreGameId,
 } from "../../../shared/games";
 
 const { hud } = worldColours;
@@ -34,11 +42,13 @@ const PAGE_SIZE = 25;
 /** The last place the hub counts to (the server's HUB_RANK_LIMIT); past it a row says "100+". */
 const HUB_RANK_LIMIT = 100;
 
-const versionSegments = (game: GameId) =>
+const songSegments = BEAT_SONG_IDS.map((song) => ({ key: song, label: SONG_TITLES[song], accessibilityLabel: `${SONG_TITLES[song]} leaderboard` }));
+
+const versionSegments = (game: ScoreGameId) =>
   BOARD_VERSIONS[game].map((version) => ({
     key: String(version),
     label: versionLabel(game, version),
-    accessibilityLabel: `${GAME_INFO[game].title} ${versionLabel(game, version)} leaderboard`,
+    accessibilityLabel: `${boardTitle(game)} ${versionLabel(game, version)} leaderboard`,
   }));
 
 const OfflineNote = ({ testID }: { testID: string }) => {
@@ -52,7 +62,7 @@ const OfflineNote = ({ testID }: { testID: string }) => {
   );
 };
 
-const Board = ({ game, version }: { game: GameId; version: GameVersion }) => {
+const Board = ({ game, version }: { game: ScoreGameId; version: GameVersion }) => {
   const t = useAppTheme();
   const { isAuthenticated } = useConvexAuth();
   const offline = useOffline();
@@ -157,7 +167,9 @@ const Board = ({ game, version }: { game: GameId; version: GameVersion }) => {
 
 const GamePage = ({ game }: { game: GameId }) => {
   const t = useAppTheme();
-  const [version, setVersion] = useState<GameVersion>(CURRENT_GAME_VERSION[game]);
+  const song = useShownSong();
+  const board = game === "beat" ? songBoard(song) : game;
+  const [version, setVersion] = useState<GameVersion>(CURRENT_GAME_VERSION[board]);
   return (
     <ScrollView
       showsVerticalScrollIndicator={false}
@@ -165,18 +177,31 @@ const GamePage = ({ game }: { game: GameId }) => {
       contentContainerStyle={[shared.scroll, styles.page, styles.gamePage]}
       testID={`leaderboard-page-${game}`}
     >
-      {BOARD_VERSIONS[game].length > 1 ? (
+      {game === "beat" ? (
+        <View testID="leaderboard-songs">
+          <Segmented
+            pill
+            segments={songSegments}
+            active={song}
+            onChange={(key) => {
+              const picked = BEAT_SONG_IDS.find((id) => id === key);
+              if (picked) showSong(picked);
+            }}
+          />
+        </View>
+      ) : null}
+      {BOARD_VERSIONS[board].length > 1 ? (
         <Segmented
           pill
-          segments={versionSegments(game)}
+          segments={versionSegments(board)}
           active={String(version)}
           onChange={(key) => {
-            const picked = BOARD_VERSIONS[game].find((v) => String(v) === key);
-            setVersion(picked ?? CURRENT_GAME_VERSION[game]);
+            const picked = BOARD_VERSIONS[board].find((v) => String(v) === key);
+            setVersion(picked ?? CURRENT_GAME_VERSION[board]);
           }}
         />
       ) : null}
-      <Board key={version} game={game} version={version} />
+      <Board key={`${board}:${version}`} game={board} version={version} />
     </ScrollView>
   );
 };
@@ -199,18 +224,22 @@ export const LeaderboardHub = ({ onGame }: { onGame: (game: GameId) => void }) =
       {offline ? <OfflineNote testID="leaderboard-hub-offline" /> : null}
       <Card style={styles.list}>
         {GAME_IDS.map((game, index) => {
-          const row = hub?.find((entry) => entry.game === game);
+          const boards = boardsOf(game);
+          const row = boards.length === 1 ? hub?.find((entry) => entry.game === boards[0]) : undefined;
+          const deviceBest = bestOnGame(bests, game);
           // Named as on the board's own rows: in full, whatever the World's Names setting (leaderboardName). Only the podium's figures follow that setting.
           const leaderName = row?.leader ? leaderboardName({ name: row.leader.name, isMe: false }) : null;
           const leaderScore = row?.leader ? row.leader.score.toLocaleString() : null;
-          const leader = leaderName
+          const leader = boards.length > 1
+            ? boards.map(boardTitle).join(", ")
+            : leaderName
             ? `${leaderName}, ${leaderScore}`
             : row
               ? "No scores yet"
               : !offline
                 ? "…"
-                : bests[game] > 0
-                  ? `Your best on this device: ${bests[game].toLocaleString()}`
+                : deviceBest > 0
+                  ? `Your best on this device: ${deviceBest.toLocaleString()}`
                   : "Scores show when you're back online";
           const waiting = row ? coinsWaiting(row.entries, row.needed) : null;
           const mine = isAuthenticated ? placeLine(places, game, HUB_RANK_LIMIT) : null;

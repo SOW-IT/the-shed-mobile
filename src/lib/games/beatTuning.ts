@@ -1,0 +1,16 @@
+export const BEAT = {
+  lanes: 4,
+  leadIn: 2.4,
+  rewind: 2,
+  fall: 2,
+  perfect: 0.045,
+  good: 0.1,
+  early: 0.16,
+  grace: 0.2,
+  accuracyScore: 8_000,
+  goodWorth: 0.5,
+  comboScore: 2_000,
+  markShown: 0.5,
+  strikeShown: 0.7,
+  bounce: 0.06,
+} as const;

@@ -12,7 +12,7 @@ new hole each day, a nine-hole course and its own results.
 
 **Arcade game**:
 One of the single-player games: Sky Shooter, Mystic Man, Flap, Swoop, Hop,
-Garden Dash, Crossing, Slicer, Snakes, Doubles and Stack. Each plays without
+Garden Dash, Crossing, Slicer, Snakes, Doubles, Stack and Beat. Each plays without
 a connection or an account.
 _Avoid_: mini-game (in copy), level
 
@@ -54,6 +54,22 @@ _Avoid_: save, autosave, resume (in copy)
 A Stack bale dropped square on the one below, so nothing is cut off. It's
 worth twice a plain drop, and every third in a row makes the bale wider again.
 _Avoid_: bullseye, exact drop
+
+**Song**:
+In Beat, one of the World's own tracks with notes to tap, picked on the start
+card. A run is one song from start to end, and every note Perfect with
+no off-beat taps scores 10,000. Each song has its own leaderboard, a tab under
+Beat's. The notes come from the scores
+in `scripts/sounds` (`node scripts/beat-charts.mjs`), never by ear. Not a
+praise song.
+_Avoid_: level, track (in copy)
+
+**Timing**:
+How far from the music a player's taps land in Beat, in milliseconds, saved on
+the phone. Plus means the sound reaches them late, as over Bluetooth, so notes
+fall and are judged that much later. Set by tapping along with a steady beat,
+or 5 ms at a time.
+_Avoid_: calibration, latency, offset (in copy)
 
 **Guess!**:
 The party game where one player holds the phone sideways on their forehead,
@@ -204,7 +220,7 @@ _Avoid_: scoreboard, ranking
 
 **Podium**:
 A leaderboard's top three, which pay SOW coins on a leaderboard with enough
-people on it. Climbing pays only the difference from the place already paid,
+people on it. Beat's songs pay none. Climbing pays only the difference from the place already paid,
 so a board pays a person at most 1st place's coins, except that winning 1st
 back after losing it pays again.
 
