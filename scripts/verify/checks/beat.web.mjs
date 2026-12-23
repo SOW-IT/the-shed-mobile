@@ -57,8 +57,8 @@ const hearStarts = (page) =>
     };
   });
 
-const playByEye = (page) =>
-  page.evaluate(() => {
+const playByEye = (page, how = "keys") =>
+  page.evaluate((by) => {
     const keys = ["d", "f", "j", "k"];
     const above = new Map();
     window.__playing = true;
@@ -72,8 +72,14 @@ const playByEye = (page) =>
           const box = note.getBoundingClientRect();
           const under = box.top + box.height / 2 >= line - 6;
           if (under && above.get(note) === true) {
-            const key = keys[Math.floor(((box.left + box.width / 2 - board.left) / board.width) * 4)];
-            window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+            const x = box.left + box.width / 2;
+            if (by === "fingers") {
+              const spot = { clientX: x, clientY: line, bubbles: true };
+              document.elementFromPoint(x, line)?.dispatchEvent(new PointerEvent("pointerdown", spot));
+            } else {
+              const key = keys[Math.floor(((x - board.left) / board.width) * 4)];
+              window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+            }
           }
           above.set(note, !under);
         }
@@ -81,7 +87,7 @@ const playByEye = (page) =>
       requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
-  });
+  }, how);
 
 const tapInTime = (page, lateMs, taps = 12) =>
   page.evaluate(
@@ -174,8 +180,8 @@ await run("silent", { width: 390, height: 844 }, async (page) => {
   await page.goto(`${BASE}/games/beat`);
   await ready(page);
   await id(page, "beat-song-garden").click();
-  await playByEye(page);
-  await expect(page, "with no sound the notes still fall and count", comes(id(page, "beat-combo"), 30_000));
+  await playByEye(page, "fingers");
+  await expect(page, "with no sound the notes still fall, and fingers on the lanes hit them", comes(id(page, "beat-combo").filter({ hasText: /^1[0-9]$/ }), 40_000));
 });
 
 await run("autoplay", { width: 390, height: 844 }, async (page) => {

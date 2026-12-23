@@ -2,6 +2,7 @@ import { hapticSelect } from "@/components/ui";
 import { useGameLoop, useWebKeys } from "@/components/games/useGameLoop";
 import { audioOut } from "@/lib/audioOut";
 import { autoPlay, hit, newBeat, overLine, playTo, resumeAt, SONGS, type BeatState } from "@/lib/games/beat";
+import { tappedAt } from "@/lib/games/beatLanes";
 import { useBeatOffset } from "@/lib/games/beatOffset";
 import { audioAt, heardAt, offsetLabel } from "@/lib/games/beatTiming";
 import { BEAT } from "@/lib/games/beatTuning";
@@ -26,7 +27,6 @@ const c = worldColours.beat;
 const PHONE_BOARD = { width: GAME_VIEWS.beat.size, height: 700 };
 const PREVIEW_TIME = 9;
 const NONE_PRESSED: Pressed = Array.from({ length: BEAT.lanes }, () => null);
-const FRESH_BEAT = () => newBeat("garden");
 
 const TRACKS: Record<BeatSongId, number> = {
   garden: require("../../../assets/sounds/music/garden.m4a") as number,
@@ -100,7 +100,7 @@ export const BeatGame = ({
   autoplay?: number;
 }) => {
   const shownSong = useShownSong();
-  const session = useGameSession<BeatState>("beat", { fresh: FRESH_BEAT, boardFor: (state) => songBoard(state?.song ?? shownSong) });
+  const session = useGameSession<BeatState>("beat", { boardFor: (state) => songBoard(state?.song ?? shownSong) });
   const { run, setRun, phase } = session;
   const offset = useBeatOffset();
   const [board, setBoard] = useState<Size | null>(null);
@@ -176,9 +176,7 @@ export const BeatGame = ({
       const lane = (LANE_KEYS as readonly string[]).indexOf(key.toLowerCase());
       if (phase === "playing" && lane >= 0) {
         event.preventDefault();
-        const now = performance.now();
-        const age = now - event.timeStamp;
-        tapLane(lane, age >= 0 && age < 100 ? event.timeStamp : now);
+        tapLane(lane, tappedAt(event.timeStamp, performance.now()));
       } else if (phase === "ready") {
         const picked = SONGS[key === " " ? 0 : Number(key) - 1];
         if (!picked) return;

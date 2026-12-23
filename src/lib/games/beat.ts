@@ -85,19 +85,21 @@ const mark = (state: BeatState, note: BeatNote, as: Exclude<Mark, typeof WAITING
 export const playTo = (state: BeatState, time: number): BeatState => {
   if (state.over) return state;
   const song = songOf(state.song);
+  const ended = time >= song.seconds;
+  const passed = ended ? Infinity : time - BEAT.good - BEAT.grace;
   let next: BeatState = { ...state, time, reached: Math.max(state.reached, time) };
   for (const note of song.notes) {
-    if (note.at + BEAT.good >= time) break;
+    if (note.at >= passed) break;
     if (next.marks[note.index] === WAITING) next = mark(next, note, MISS, time);
   }
-  return time >= song.seconds ? { ...next, over: true } : next;
+  return ended ? { ...next, over: true } : next;
 };
 
 const offBeat = (state: BeatState, lane: number, at: number): BeatState => {
   const { notes } = songOf(state.song);
   const started = at >= notes[0].at - BEAT.early && at <= notes[notes.length - 1].at + BEAT.good;
   const replayed = at < state.reached - BEAT.replaySlack;
-  const late = notes.some((note) => note.lane === lane && state.marks[note.index] === MISS && Math.abs(note.at - at) <= BEAT.early);
+  const late = notes.some((note) => note.lane === lane && (state.marks[note.index] === MISS || state.marks[note.index] === WAITING) && Math.abs(note.at - at) <= BEAT.early);
   const bounced = state.struck.some((one) => one.lane === lane && Math.abs(at - one.at) < BEAT.bounce);
   if (!started || replayed || late || bounced) return state;
   const next = { ...state, strays: state.strays + 1, combo: 0, ...withStrike(state, { mark: OFF_BEAT, lane, at }) };

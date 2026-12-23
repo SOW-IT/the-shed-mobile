@@ -24,7 +24,6 @@ export const KEPT_KINDS: readonly KeptKind[] = [
   "slicer",
   "snakes",
   "stack",
-  "beat",
   "cafe",
   "guess",
   "spot-on",

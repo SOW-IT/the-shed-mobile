@@ -26,13 +26,13 @@ describe("your place on the hub", () => {
   });
 });
 
-test("Beat shows your place on the song you've scored highest on", () => {
+test("Beat's row shows your best place on any song, and its card the place of your highest score", () => {
   const songs = [
     { game: "beat-garden" as const, score: 9_000, rank: 4 },
     { game: "beat-metro" as const, score: 7_000, rank: 1 },
     { game: "beat-beach" as const, score: 9_000, rank: 2 },
   ];
-  expect(placeLine(songs, "beat", 100)).toBe("You: 2nd");
+  expect(placeLine(songs, "beat", 100)).toBe("You: 1st");
   expect(bestFigures(9_000, songs, "beat")).toEqual({ best: "9,000", place: "2nd" });
 });
 

@@ -6,6 +6,7 @@ export const BEAT = {
   perfect: 0.045,
   good: 0.1,
   early: 0.16,
+  grace: 0.15,
   accuracyScore: 8_000,
   goodWorth: 0.5,
   comboScore: 2_000,

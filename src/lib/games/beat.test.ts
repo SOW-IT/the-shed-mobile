@@ -80,9 +80,17 @@ describe("a tap", () => {
   });
 
   test("just too late for a note is only that note's miss", () => {
-    const missed = playTo(newBeat("garden"), first.at + 0.13);
-    expect(missed.misses).toBe(1);
+    const waiting = playTo(newBeat("garden"), first.at + 0.13);
+    expect(hit(waiting, first.lane, first.at + 0.13)).toBe(waiting);
+    const missed = playTo(waiting, first.at + BEAT.good + BEAT.grace + 0.01);
+    expect(missed).toMatchObject({ misses: 1, strays: 0 });
     expect(hit(missed, first.lane, first.at + 0.13)).toBe(missed);
+  });
+
+  test("that lands in time still counts when a slow phone hands it over late", () => {
+    const slow = playTo(newBeat("garden"), first.at + 0.2);
+    expect(hit(slow, first.lane, first.at + 0.03)).toMatchObject({ perfects: 1, misses: 0, combo: 1 });
+    expect(hit(slow, first.lane, first.at + 0.08)).toMatchObject({ goods: 1, misses: 0, combo: 1 });
   });
 
   test("on a note already played isn't off beat in the moments replayed after a pause", () => {
@@ -108,8 +116,8 @@ describe("a run", () => {
     const [a, b] = songOf("garden").notes;
     const one = hit(newBeat("garden"), a.lane, a.at);
     expect(one.combo).toBe(1);
-    expect(playTo(one, b.at + BEAT.good - 0.01).marks[b.index]).toBe(WAITING);
-    expect(playTo(one, b.at + BEAT.good + 0.01)).toMatchObject({ combo: 0, bestCombo: 1, misses: 1 });
+    expect(playTo(one, b.at + BEAT.good + BEAT.grace - 0.01).marks[b.index]).toBe(WAITING);
+    expect(playTo(one, b.at + BEAT.good + BEAT.grace + 0.01)).toMatchObject({ combo: 0, bestCombo: 1, misses: 1 });
   });
 
   test("good taps are worth half, and a miss costs the combo part", () => {
@@ -140,7 +148,7 @@ describe("a run", () => {
     const back = playTo(reached, resumeAt(20));
     expect(back.time).toBe(18);
     expect(back.misses).toBe(reached.misses);
-    expect(notesInView(back).every((note) => note.at > 19.8)).toBe(true);
+    expect(notesInView(back).every((note) => note.at > 19.7)).toBe(true);
   });
 
   test("notes fall from the top to the line as their time comes", () => {
@@ -167,7 +175,7 @@ describe("a run", () => {
     expect(markLine(state)).toBe("Perfect");
     expect(markLine(playTo(state, at + 0.55))).toBeNull();
     expect(markLine(hit(playTo(newBeat("garden"), at), lane, at + 0.08))).toBe("Good");
-    expect(markLine(playTo(newBeat("garden"), at + 0.12))).toBe("Miss");
+    expect(markLine(playTo(newBeat("garden"), at + BEAT.good + BEAT.grace + 0.01))).toBe("Miss");
     expect(markLine(newBeat("garden"))).toBeNull();
     expect(overLine(playedBy("garden", () => 0))).toMatch(/^Garden Stroll: \d+ perfect, 0 good, 0 missed\. Longest combo \d+\.$/);
   });

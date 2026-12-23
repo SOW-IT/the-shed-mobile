@@ -23,8 +23,9 @@ export const placeFor = (places: Places, game: GameId): HubPlace | null =>
 export const placeLine = (places: Places, game: GameId, limit: number): string | null => {
   if (places === null) return null;
   if (places === undefined) return "…";
-  const place = placeFor(places, game);
-  if (!place) return "No score yet";
+  const mine = places.filter((each) => boardsOf(game).includes(each.game));
+  if (mine.length === 0) return "No score yet";
+  const place = mine.reduce((best, each) => ((each.rank ?? Infinity) < (best.rank ?? Infinity) ? each : best));
   return place.rank === null ? `You: ${limit}+` : `You: ${ordinal(place.rank)}`;
 };
 

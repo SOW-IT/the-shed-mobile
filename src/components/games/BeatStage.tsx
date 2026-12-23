@@ -8,7 +8,7 @@ import { worldColours } from "@/worldColours";
 import { memo } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
-import { NO_TOUCH_ACTIONS, onTouchDown } from "./beatTouch";
+import { NO_TOUCH_ACTIONS, onLaneDown } from "./beatTouch";
 
 const c = worldColours.beat;
 const LANES = Array.from({ length: BEAT.lanes }, (_, lane) => lane);
@@ -26,6 +26,7 @@ const BEAM_SECONDS = 0.32;
 const WAVE_SECONDS = 0.8;
 const POP_SECONDS = 0.18;
 const STARS = 16;
+const STAR = 4;
 const RING = 84;
 const GLOW = 190;
 const CORE = 72;
@@ -125,7 +126,7 @@ export const BeatStage = ({
   const road = roadFor(lineY - ROAD_TOP, LINE_UP + reach.bottom);
   const line = markLine(state);
   const markPop = state.last ? progressOf(time, state.last.at, POP_SECONDS) : null;
-  const pulse = time > 0 ? 1 - (((time * song.bpm) / 60) % 1) : 0;
+  const pulse = time > 0 && !calm ? 1 - (((time * song.bpm) / 60) % 1) : 0;
   const tier = comboTier(state.combo);
   const milestone = milestoneOf(state);
   const wave = milestone ? progressOf(time, milestone.at, WAVE_SECONDS) : null;
@@ -136,7 +137,7 @@ export const BeatStage = ({
       <View pointerEvents="none" style={[styles.scene, { left: -reach.left, right: -reach.right, top: 0, bottom: -reach.bottom }]}>
         <View style={[styles.skyGlow, { opacity: 0.5 + tier * 0.12 + pulse * 0.12 }]} />
         {starsAt(STARS, calm ? 0 : time, width + reach.left + reach.right, height).map((star) => (
-          <View key={star.id} style={[styles.star, { left: star.x, top: star.y, width: star.size, height: star.size, borderRadius: star.size, opacity: star.shine }]} />
+          <View key={star.id} style={[styles.star, { opacity: star.shine, transform: [{ translateX: star.x }, { translateY: star.y }, { scale: star.size / STAR }] }]} />
         ))}
         <View
           style={[
@@ -198,15 +199,7 @@ export const BeatStage = ({
           ))}
         </View>
       </View>
-      {LANES.map((lane) => (
-        <View
-          key={lane}
-          testID={`beat-lane-${lane}`}
-          accessibilityLabel={`Lane ${lane + 1}`}
-          {...(onLane ? onTouchDown((stamp) => onLane(lane, stamp)) : null)}
-          style={[styles.touch, NO_TOUCH_ACTIONS, { left: lane * laneWidth, width: laneWidth, bottom: -reach.bottom }]}
-        />
-      ))}
+      <View testID="beat-lanes" {...(onLane ? onLaneDown(width, onLane) : null)} style={[styles.touch, NO_TOUCH_ACTIONS, { width, bottom: -reach.bottom }]} />
       {Platform.OS === "web"
         ? LANES.map((lane) => (
             <Text key={lane} style={[styles.key, { left: lane * laneWidth, width: laneWidth, top: lineY + 40, color: c.lanes[lane] }]}>
@@ -221,7 +214,7 @@ export const BeatStage = ({
         ))}
       <Combo state={state} calm={calm} />
       <View style={styles.progress} pointerEvents="none">
-        <View style={[styles.progressFill, { width: `${Math.max(0, Math.min(1, time / song.seconds)) * 100}%` }]} />
+        <View style={[styles.progressFill, { transform: [{ scaleX: Math.max(0, Math.min(1, time / song.seconds)) }] }]} />
       </View>
       {line ? (
         <View style={[styles.words, { top: lineY - 128 }]} pointerEvents="none">
@@ -240,7 +233,7 @@ export const BeatStage = ({
 const styles = StyleSheet.create({
   scene: { position: "absolute", overflow: "hidden" },
   skyGlow: { position: "absolute", left: 0, right: 0, top: 0, height: "45%", ...gradientStyle(`linear-gradient(to bottom, ${c.horizon}, ${c.horizon}00)`) },
-  star: { position: "absolute", backgroundColor: c.text },
+  star: { position: "absolute", left: 0, top: 0, width: STAR, height: STAR, borderRadius: STAR, backgroundColor: c.text },
   road: { position: "absolute" },
   lane: { position: "absolute", top: 0, bottom: 0, borderLeftWidth: 1.5, borderRightWidth: 1.5, borderColor: c.laneEdge },
   slot: { position: "absolute", height: SLOT_LENGTH, borderRadius: 18, borderWidth: 4 },
@@ -252,7 +245,7 @@ const styles = StyleSheet.create({
   rail: { position: "absolute", top: 0, bottom: 0, width: 6 },
   note: { position: "absolute", top: 0, height: NOTE_LENGTH, borderRadius: 16, borderBottomWidth: 9 },
   shine: { position: "absolute", left: 10, right: 10, top: 6, height: 8, borderRadius: 4, backgroundColor: c.line, opacity: 0.65 },
-  touch: { position: "absolute", top: 0 },
+  touch: { position: "absolute", left: 0, top: 0 },
   key: { position: "absolute", fontFamily: fonts.display, fontSize: 18, textAlign: "center", pointerEvents: "none" },
   burst: { position: "absolute", width: 0, height: 0 },
   glow: { position: "absolute", left: -GLOW / 2, top: -GLOW / 2, width: GLOW, height: GLOW },
@@ -260,7 +253,7 @@ const styles = StyleSheet.create({
   ring: { position: "absolute", left: -RING / 2, top: -RING / 2, width: RING, height: RING, borderRadius: RING / 2, borderWidth: 5 },
   spark: { position: "absolute", left: -8, top: -2.5, width: 16, height: 5, borderRadius: 3 },
   progress: { position: "absolute", left: 12, right: 12, top: 4, height: 5, borderRadius: 3, backgroundColor: c.laneEdge, overflow: "hidden" },
-  progressFill: { height: 5, backgroundColor: c.perfect },
+  progressFill: { height: 5, width: "100%", transformOrigin: "left", backgroundColor: c.perfect },
   words: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   combo: { position: "absolute", left: 0, right: 0, top: 14, alignItems: "center" },
   comboCount: { fontFamily: fonts.display, fontSize: 58, lineHeight: 64, textShadowRadius: 14, textShadowOffset: { width: 0, height: 0 }, paddingHorizontal: 20 },

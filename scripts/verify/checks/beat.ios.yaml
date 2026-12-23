@@ -57,8 +57,16 @@ appId: au.org.sow.theshed
       id: beat-note
     timeout: 10000
 - takeScreenshot: "${OUT}/check-beat-playing"
-- tapOn: "Back to the games"
-- tapOn: "Leave game"
+- repeat:
+    times: 10
+    commands:
+      - tapOn:
+          id: beat-lanes
+          waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    visible: "Garden Stroll: .*[1-9][0-9]* off beat.*"
+    timeout: 90000
+- tapOn: "Go back"
 - extendedWaitUntil:
     visible:
       id: games-open-leaderboard

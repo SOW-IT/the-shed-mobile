@@ -4,7 +4,8 @@ const LOAD_WAIT_MS = 4000;
 const START_WAIT_MS = 1500;
 const STALL_MS = 1000;
 const SNAP_SECONDS = 0.06;
-const PULL = 0.1;
+const PULL = 0.25;
+const READ_MS = 100;
 const MOVED = 0.001;
 const START_JUMP_SECONDS = 1.5;
 
@@ -28,6 +29,7 @@ export const createSongPlayer = (load: () => Promise<TrackVoice | null>): SongPl
   let since = 0;
   let asked = false;
   let reading = 0;
+  let readAt = 0;
 
   load().then(
     (loaded) => {
@@ -63,11 +65,14 @@ export const createSongPlayer = (load: () => Promise<TrackVoice | null>): SongPl
       reading = heard;
       wall = now;
       since = now;
+      readAt = now;
       stage = "heard";
     } else if (now - since > START_WAIT_MS) goSilent(now);
   };
 
   const follow = (now: number) => {
+    if (now - readAt < READ_MS) return;
+    readAt = now;
     const heard = voice?.position() ?? reading;
     if (heard === reading) {
       if (now - since > STALL_MS) goSilent(now);

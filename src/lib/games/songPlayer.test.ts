@@ -57,13 +57,25 @@ describe("a song's clock", () => {
     frames(player, world, 1000);
     world.drift = 0.03;
     const before = player.at(world.now);
-    world.now += 16;
-    expect(player.tick(world.now) - before).toBeLessThan(0.025);
+    frames(player, world, world.now + 100);
+    expect(player.at(world.now) - before).toBeLessThan(0.125);
     frames(player, world, 2500);
     expect(player.at(world.now)).toBeCloseTo(voice.position(), 2);
     world.drift = 0.5;
-    world.now += 16;
-    expect(player.tick(world.now)).toBeCloseTo(voice.position(), 5);
+    frames(player, world, world.now + 100);
+    expect(player.at(world.now)).toBeCloseTo(voice.position(), 5);
+  });
+
+  test("asks the sound where it is a few times a second, not every frame", async () => {
+    const { voice, world } = fakeVoice();
+    const player = createSongPlayer(async () => voice);
+    await settle();
+    player.begin(0, 0);
+    frames(player, world, 500);
+    const asked = vi.spyOn(voice, "position");
+    frames(player, world, 1500);
+    expect(asked.mock.calls.length).toBeLessThanOrEqual(10);
+    expect(asked.mock.calls.length).toBeGreaterThan(5);
   });
 
   test("with no sound at all it runs on the wall clock", async () => {
