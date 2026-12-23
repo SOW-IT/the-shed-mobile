@@ -87,7 +87,7 @@ describe("courses", () => {
   test("the eighteen are the nine and then nine harder ones, which never change", () => {
     const { holes, par } = courseFor(EIGHTEEN);
     expect(holes.slice(0, 9)).toEqual(courseFor(NINE).holes);
-    expect(holes.slice(9).map(({ kind }) => kind)).toEqual(["switchback", "rushHour", "doubleLeap", "warren", "causeway", "ridge", "clockwork", "gauntlet", "longRoad"]);
+    expect(holes.slice(9).map(({ kind }) => kind)).toEqual(["switchback", "rushHour", "doubleLeap", "warren", "clockwork", "causeway", "ridge", "gauntlet", "longRoad"]);
     expect(par).toBe(totalHits(holes.map((hole) => hole.par)));
     expect(new Set(holes.map(({ kind }) => kind)).size).toBe(18);
   });

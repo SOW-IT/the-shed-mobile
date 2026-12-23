@@ -71,7 +71,7 @@ const rushHour = (): Omit<Hole, "par"> => {
     cup: { x: 1.2, z: -9.8 },
     slabs: [flat(floor)],
     rails: outline([floor]),
-    sliders: [across(0, 6.4, 1.6, 1.4, 4), across(0, 3, 1.8, -1.3, 3), across(0, -0.6, 1.6, 1.4, 2.5), across(0, -4.2, 1.8, -1.3, 2)],
+    sliders: [across(0, 6.4, 1.7, 0.9, 4), across(0, 3, 1.9, -0.8, 3), across(0, -0.6, 1.7, 0.9, 2.5), across(0, -4.2, 1.9, -0.8, 2)],
     blocks: [...wallAt(-7.4, -HALF, HALF, [[-1.7, -0.6]])],
     sands: [oval(-1.2, 1.2, 0.8, 0.7), oval(1.2, -2.4, 0.8, 0.7)],
   };
@@ -132,16 +132,16 @@ const warren = (): Omit<Hole, "par"> => {
 const ridge = (): Omit<Hole, "par"> => {
   const high = 0.8;
   const [left, right] = [-3.4, 3.4];
-  const floor = rect(left, -10, right, 10);
+  const water = [rect(left, -6, -2.4, 7), rect(-0.8, 0.6, right, 7), rect(2.4, -6, right, 0.6), rect(-2.4, -6, 0.9, -0.9)];
   return {
     ...NOTHING,
     kind: "ridge",
     name: "The Ridge",
     tee: { x: -1.6, z: 8.8 },
     cup: { x: -1.8, z: -8.6 },
-    slabs: [flat(floor), slope(rect(-2.4, 4.6, -0.8, 7), high, 0), flat(rect(-2.4, 0.6, -0.8, 4.6), high), flat(rect(-2.4, -0.9, 2.4, 0.6), high), flat(rect(0.9, -4, 2.4, -0.9), high), slope(rect(0.9, -6, 2.4, -4), 0, high)],
-    rails: outline([floor]),
-    ponds: [pool(rect(left, -6, -2.4, 7)), pool(rect(-0.8, 0.6, right, 7)), pool(rect(2.4, -6, right, 0.6)), pool(rect(-2.4, -6, 0.9, -0.9))],
+    slabs: [...[rect(left, 7, right, 10), rect(left, -10, right, -6), ...water].map((area) => flat(area)), slope(rect(-2.4, 4.6, -0.8, 7), high, 0), flat(rect(-2.4, 0.6, -0.8, 4.6), high), flat(rect(-2.4, -0.9, 2.4, 0.6), high), flat(rect(0.9, -4, 2.4, -0.9), high), slope(rect(0.9, -6, 2.4, -4), 0, high)],
+    rails: outline([rect(left, -10, right, 10)]),
+    ponds: water.map((area) => pool(area)),
     posts: [post(-0.2, -7.4, 0.34), post(-1.6, -7.2, 0.3)],
   };
 };
@@ -157,7 +157,7 @@ const clockwork = (): Omit<Hole, "par"> => {
     slabs: floors.map((floor) => flat(floor)),
     rails: outline(floors),
     spinners: [blade(-4.2, 3.4, 1.7, 3), blade(-4.2, -4.8, 1.7, 2.5), blade(4.2, -4.8, 1.7, 2.5), blade(4.2, 1.6, 1.7, 2)],
-    sliders: [across(-4.2, 0, 1.8, 1.2, 3)],
+    sliders: [across(-4.2, 0, 1.8, 0.85, 3)],
     blocks: [...wallAt(-4.8, -0.2, 0.2, [], 0.9), ...wallAt(4.6, 2, 6.4, [[2.5, 3.6]])],
   };
 };
@@ -174,9 +174,9 @@ const gauntlet = (): Omit<Hole, "par"> => {
     slabs: [flat(floor)],
     rails: outline([floor]),
     ponds: [pool(rect(-HALF, 7, 0.1, 8.6)), pool(rect(1.7, 7, HALF, 8.6)), pool(rect(0.1, -4.2, HALF, -2.4)), pool(rect(-HALF, -4.2, -1.6, -2.4)), pool(rect(0.2, -10.4, HALF, -9.2))],
-    blocks: [...mill.blocks, ...wallAt(-6.8, -HALF, HALF, [[0, 1.9]])],
+    blocks: [...mill.blocks, ...wallAt(-6.8, -HALF, HALF, [[-0.4, 1.5]])],
     gates: mill.gates,
-    sliders: [across(0.95, -6.8, 0.9, 0.6, 1.8)],
+    sliders: [across(0.55, -6.8, 0.9, 0.5, 1.8)],
     spinners: [blade(0, 1.4, 1.5, 2.6)],
     sands: [oval(1.2, 6.2, 0.7, 0.5)],
   };
@@ -195,7 +195,7 @@ const longRoad = (): Omit<Hole, "par"> => {
     rails: outline([floor]),
     blocks: [block(rect(-2.8, -5.4, -2.4, 10)), block(rect(2.4, -10, 2.8, 5.4)), ...wallAt(-1.6, -7.4, -2.8, [[-4.2, -3]]), ...mill.blocks],
     ponds: [pool(rect(-7.4, 3.6, -5.9, 5.2)), pool(rect(-4.1, 3.6, -2.8, 5.2)), pool(rect(-2.4, -1.2, -0.9, 1.2)), pool(rect(0.9, -1.2, 2.4, 1.2)), pool(rect(2.8, -7.2, 4.1, -5.8)), pool(rect(5.8, -7.2, 7.4, -5.8))],
-    sliders: [across(-5, 1.4, 1.8, 1.4, 2.5)],
+    sliders: [across(-5.1, 1.4, 1.8, 0.95, 2.5)],
     spinners: [blade(5, 1.8, 1.8, 2.2)],
     gates: mill.gates,
     sands: [oval(-5, -8.4, 1.4, 1), oval(0, 8.6, 1.4, 0.9)],
@@ -210,9 +210,9 @@ const INWARD: readonly (readonly [par: number, build: () => Omit<Hole, "par">])[
   [4, rushHour],
   [4, doubleLeap],
   [5, warren],
+  [5, clockwork],
   [5, causeway],
-  [5, ridge],
-  [6, clockwork],
+  [6, ridge],
   [6, gauntlet],
   [6, longRoad],
 ];
