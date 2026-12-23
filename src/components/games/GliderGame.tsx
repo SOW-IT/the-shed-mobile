@@ -1,5 +1,6 @@
 import { advance, useGameLoop, useWebKeys } from "@/components/games/useGameLoop";
 import { GAME_VIEWS } from "@/lib/games/playArea";
+import { outline, terrainSlopes } from "./gliderTerrain";
 import { useBoardReach } from "./boardReach";
 import type { Size } from "@/lib/games/fit";
 import {
@@ -73,158 +74,66 @@ type ChunkProps = {
   strip: number;
   chunkStrips: number;
   floor: number;
-  /** World colour before `splitX` (or the whole chunk when `splitX` is null). */
-  colour: string;
-  /** If a world flag sits inside this chunk, ground past `splitX` already uses `nextColour`. */
   splitX: number | null;
+  colour: string;
+  grass: string;
   nextColour: string;
+  nextGrass: string;
 };
 
-// `state.hills` keeps the same array reference all world, so reference equality is O(1) with zero per-frame allocations.
-const sameChunk = (a: ChunkProps, b: ChunkProps) =>
-  a.hills === b.hills &&
-  a.index === b.index &&
-  a.strip === b.strip &&
-  a.chunkStrips === b.chunkStrips &&
-  a.floor === b.floor &&
-  a.colour === b.colour &&
-  a.splitX === b.splitX &&
-  a.nextColour === b.nextColour;
-
-type Strip = { key: string; x0: number; w: number; y0: number; y1: number; fill: string };
-
-/**
- * The chunk's strips, left to right. The one strip a world flag crosses is cut
- * in two at the flag, both halves meeting at the ground's height there, so the
- * island colour changes exactly at the flag at every zoom level.
- */
-const strips = (
-  { hills, index, strip, chunkStrips, colour, splitX, nextColour }: ChunkProps,
-): Strip[] => {
-  const chunk = strip * chunkStrips;
-  const out: Strip[] = [];
-  for (let i = 0; i < chunkStrips; i++) {
-    const x0 = index * chunk + i * strip;
-    const x1 = x0 + strip;
-    const y0 = groundAt(hills, x0).y;
-    const y1 = groundAt(hills, x1).y;
-    if (splitX !== null && splitX > x0 && splitX < x1) {
-      const ys = groundAt(hills, splitX).y;
-      out.push({ key: `${i}a`, x0, w: splitX - x0, y0, y1: ys, fill: colour });
-      out.push({ key: `${i}b`, x0: splitX, w: x1 - splitX, y0: ys, y1, fill: nextColour });
-    } else {
-      out.push({ key: `${i}`, x0, w: strip, y0, y1, fill: splitX !== null && x0 >= splitX ? nextColour : colour });
+const EarthChunk = memo(function EarthChunk({
+  hills, index, strip, chunkStrips, floor, splitX, colour, grass, nextColour, nextGrass,
+}: ChunkProps) {
+  const left = index * strip * chunkStrips;
+  const right = left + strip * chunkStrips;
+  const draw = (from: number, to: number, fill: string, edge: string) => {
+    const slopes = terrainSlopes(hills, from, to, strip);
+    if (Platform.OS === "web" && slopes.length) {
+      const points = outline(slopes);
+      const line = points.map(({ x, y }) => `${x},${-y}`).join(" ");
+      const inside = points.map(({ x, y }, i) => {
+        const a = points[Math.max(0, i - 1)];
+        const b = points[Math.min(points.length - 1, i + 1)];
+        return `${x},${-y + GRASS * Math.hypot(1, (b.y - a.y) / (b.x - a.x))}`;
+      });
+      return (
+        <svg width={1} height={1} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+          <polygon fill={fill} points={`${line} ${points[points.length - 1].x},${-floor} ${from},${-floor}`} />
+          <polygon fill={edge} points={`${line} ${inside.reverse().join(" ")}`} />
+        </svg>
+      );
     }
-  }
-  return out;
-};
-
-/**
- * Draws `children` (in world coordinates) clipped to x in [left, right] and
- * world height in [low, high]. Used at a flag so the rotated band and grass
- * pieces of one island can't poke across it into the other's ground.
- */
-const ClipX = ({ left, right, low, high, children }: { left: number; right: number; low: number; high: number; children: ReactNode }) => (
-  <View style={[styles.clip, { left, top: -high, width: right - left, height: high - low }]}>
-    <View style={[styles.clipInner, { left: -left, top: high }]}>{children}</View>
-  </View>
-);
-
-/**
- * Splits a chunk's strips at its flag and clips each side to its own ground.
- * The old island's side reaches half a unit past the flag, under the new
- * island's side (drawn after it), so no seam shows between them.
- */
-const atFlag = (parts: Strip[], props: ChunkProps, draw: (pieces: Strip[]) => ReactNode) => {
-  const { splitX, index, strip, chunkStrips, floor } = props;
-  if (splitX === null) return draw(parts);
-  const start = index * strip * chunkStrips;
-  const end = start + strip * chunkStrips;
-  const high = Math.max(...parts.map((p) => Math.max(p.y0, p.y1))) + 40;
-  const low = Math.min(floor, ...parts.map((p) => Math.min(p.y0, p.y1))) - 40;
-  return (
-    <>
-      <ClipX left={start - 40} right={splitX + 0.5} low={low} high={high}>
-        {draw(parts.filter((p) => p.x0 < splitX))}
-      </ClipX>
-      <ClipX left={splitX} right={end + 40} low={low} high={high}>
-        {draw(parts.filter((p) => p.x0 >= splitX))}
-      </ClipX>
-    </>
-  );
-};
-
-/** A single outline through the same ground samples avoids painting
- * overlapping columns down to the floor on web. Continue the last slope
- * underneath the following chunk, just like the native strips. */
-const webEarth = (parts: Strip[], floor: number, overlap: number) => {
-  if (!parts.length) return null;
-  const first = parts[0];
-  const { x0, w, y0, y1 } = parts[parts.length - 1];
-  const edge = parts.map((p) => `${p.x0},${-p.y0}`).join(" ");
-  const end = x0 + w + overlap;
-  const y = -y1 + (y0 - y1) * overlap / w;
-  return (
-    <svg width={1} height={1} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
-      <polygon fill={first.fill} points={`${edge} ${end},${y} ${end},${-floor} ${first.x0},${-floor}`} />
-    </svg>
-  );
-};
-
-/**
- * Shear each column so its top joins the same two ground samples as
- * the grass. Its higher end still reaches the floor. This replaces the
- * separate rotated cap on each strip, including both halves at a flag.
- */
-const EarthChunk = memo(function EarthChunk(props: ChunkProps) {
-  const { floor } = props;
-  if (Platform.OS === "web") return atFlag(strips(props), props, (parts) => webEarth(parts, floor, props.strip / 4));
-  return atFlag(strips(props), props, (parts) => (
-    <>
-      {parts.map(({ key, x0, w, y0, y1, fill }) => (
+    return slopes.map(({ x, width, start, end }) => {
+      const rise = start - end;
+      return (
         <View
-          key={key}
+          key={x}
           style={[
             styles.column,
             {
-              backgroundColor: fill,
-              left: x0,
-              top: -y0,
-              // The sloping sides antialias on iOS. Carry the fill under the
-              // next strip by a few pixels even at the coarser zoom levels.
-              width: w + props.strip / 4,
-              height: Math.max(y0, y1) - floor,
-              transform: [{ skewY: `${Math.atan2(y0 - y1, w)}rad` }],
+              left: x, width, top: -start, height: Math.max(start, end) - floor,
+              backgroundColor: fill, borderTopColor: edge,
+              // Keep the grass six units thick perpendicular to the slope.
+              borderTopWidth: GRASS * Math.hypot(width, rise) / width,
+              transform: [{ skewY: `${Math.atan2(rise, width)}rad` }],
             },
           ]}
         />
-      ))}
-    </>
-  ));
-}, sameChunk);
-
-/** The grass along one chunk's top, drawn over all the earth so no strip covers its neighbour's. */
-const GrassChunk = memo(function GrassChunk(props: ChunkProps) {
-  return atFlag(strips(props), props, (parts) => (
+      );
+    });
+  };
+  if (splitX === null) return <>{draw(left, right, colour, grass)}</>;
+  // Keep old earth under the flag by half a unit so no sky shows through.
+  const high = Math.max(groundAt(hills, splitX).y, GLIDER.ceiling) + 2 * (right - left);
+  return (
     <>
-      {parts.map(({ key, x0, w, y0, y1, fill }) => (
-        <View
-          key={`g${key}`}
-          style={[
-            styles.grass,
-            {
-              backgroundColor: fill,
-              left: x0,
-              top: -y0,
-              width: Math.hypot(w, y1 - y0) + 1.25,
-              transform: [{ rotate: `${Math.atan2(y0 - y1, w)}rad` }],
-            },
-          ]}
-        />
-      ))}
+      <View style={[styles.clip, { left, top: -high, width: splitX - left + 0.5, height: high - floor }]}>
+        <View style={[styles.clipInner, { left: -left, top: high }]}>{draw(left, splitX, colour, grass)}</View>
+      </View>
+      {draw(splitX, right, nextColour, nextGrass)}
     </>
-  ));
-}, sameChunk);
+  );
+});
 
 /** Soft clouds drifting along the Cloudtouch ceiling band so players see the height goal. */
 const CloudBand = ({ shift, width, top, opacity }: { shift: number; width: number; top: number; opacity: number }) => (
@@ -515,8 +424,10 @@ const Scene = ({ state, width, height, look }: { state: GliderState; width: numb
   const cloudY = screenY(cloudAltitude(state.peakRef));
   const sunSize = Math.max(34, height * 0.11);
   const sunX = width * 0.05 + progress * (width * 0.9 - sunSize);
-  // Over the top of the sky through the day, then down behind the hills at nightfall.
-  const sunY = height * (0.07 + 0.11 * (1 - Math.sin(Math.PI * progress)) + 0.3 * Math.max(0, (progress - 0.8) / 0.2) ** 2);
+  // Keep the clock clear of the highest painted summit, even on a short board.
+  const noon = height * 0.035;
+  const horizon = height * 0.31 - sunSize;
+  const sunY = horizon - (horizon - noon) * Math.sin(Math.PI * progress);
   const dusk = Math.max(0, (progress - 0.72) / 0.28);
   const glow = 1 - dusk * 0.85;
   // Fold the glow into the web sky instead of blending a full-screen image.
@@ -525,8 +436,10 @@ const Scene = ({ state, width, height, look }: { state: GliderState; width: numb
       `${blend(sky, c.sun, glow * 0.68)} 43%, ${blend(sky, c.star, glow * 0.82)} 64.5%, ${sky} 86%)`,
   } : null;
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: sky, ...webSky }]} testID="glider-scene">
-      {webSky ? null : <Image
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: sky }]} testID="glider-scene">
+      {webSky ? (
+        <View style={[styles.reach, { left: -reach.left, width: width + reach.left + reach.right, height, ...webSky }]} />
+      ) : <Image
         source={SKY}
         resizeMode="stretch"
         style={[styles.sun, { left: -reach.left, width: width + reach.left + reach.right, height: height * 0.86, opacity: glow }]}
@@ -544,8 +457,8 @@ const Scene = ({ state, width, height, look }: { state: GliderState; width: numb
             width: sunSize,
             height: sunSize,
             borderRadius: sunSize / 2,
-            // Fade into the glow before the disc reaches the translucent peaks.
-            opacity: Math.max(0, Math.min(1, (height * 0.31 - sunY - sunSize) / (height * 0.055))),
+            // Only the final five percent of the day fades into the glow.
+            opacity: Math.min(1, (1 - progress) / 0.05),
             backgroundColor: blend(c.sun, c.sunset, Math.max(0, (progress - 0.55) / 0.45)),
             transform: [{ translateX: sunX }, { translateY: sunY }],
           },
@@ -592,21 +505,10 @@ const Scene = ({ state, width, height, look }: { state: GliderState; width: numb
             chunkStrips={lod.chunkStrips}
             floor={floor}
             colour={p0.ground}
+            grass={p0.grass}
+            nextGrass={p1.grass}
             splitX={splitX}
             nextColour={p1.ground}
-          />
-        ))}
-        {chunks.map(({ index, p0, p1, splitX }) => (
-          <GrassChunk
-            key={`g${lod.level}-${index}`}
-            hills={state.hills}
-            index={index}
-            strip={lod.strip}
-            chunkStrips={lod.chunkStrips}
-            floor={floor}
-            colour={p0.grass}
-            splitX={splitX}
-            nextColour={p1.grass}
           />
         ))}
       </View>
@@ -796,7 +698,6 @@ export const GliderGame = ({
 const styles = StyleSheet.create({
   world: { position: "absolute", left: 0, top: 0, width: 0, height: 0, transformOrigin: "top left" },
   column: { position: "absolute", backgroundColor: c.ground, transformOrigin: "top left" },
-  grass: { position: "absolute", height: GRASS, backgroundColor: c.grass, transformOrigin: "top left" },
   clip: { position: "absolute", overflow: "hidden" },
   clipInner: { position: "absolute", width: 0, height: 0 },
   flag: { position: "absolute", width: 60, height: 96 },

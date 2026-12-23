@@ -449,6 +449,7 @@
       "files": [
         "assets/images/arcade/swoop-*.png",
         "src/components/games/GliderGame.tsx",
+        "src/components/games/gliderTerrain.ts",
         "src/lib/games/{glider,gliderTuning,gliderTestPilots}.ts"
       ],
       "routes": [
