@@ -1030,7 +1030,6 @@ export const plains = {
   bossBannerRim: "#F6D365",
   bossDot: "#F6D365",
   claw: "#B57CFF",
-  clawCore: "#F1E4FF",
   fire: "#FF7A1A",
   fireEmber: "#E64617",
   fireGlow: "#FFB347",
@@ -1042,23 +1041,16 @@ export const plains = {
   healRing: "rgba(155, 232, 157, 0.9)",
   healFill: "rgba(155, 232, 157, 0.22)",
   sanctuaryFill: "rgba(155, 232, 157, 0.16)",
-  wormFill: "rgba(58, 28, 110, 0.5)",
-  wormEdge: "#8E5CE6",
-  wormCore: "#1C0E38",
-  novaFill: "rgba(181, 124, 255, 0.26)",
   lightFill: "rgba(255, 244, 200, 0.3)",
   shieldGlow: "rgba(255, 240, 180, 0.22)",
   shieldEdge: "#FFE9A8",
   shieldShine: "rgba(255, 255, 255, 0.45)",
-  stormFill: "rgba(118, 140, 196, 0.26)",
-  stormShade: "rgba(52, 66, 112, 0.3)",
   stormEdge: "rgba(168, 190, 240, 0.9)",
   starFill: "rgba(255, 222, 130, 0.22)",
   starMark: "rgba(255, 205, 96, 0.95)",
   starGlow: "#FFD76E",
   starCore: "#FFF8DC",
   /** The Mage's Meteor Orb and Meteor Shower: a Falling Star's fall, burning. */
-  meteorGlow: "#FF9548",
   /** Arcane Orb's orb, and the bursts of Orb Explosion and Chain Reaction. */
   orbCore: "#F3E6FF",
   orbGlow: "rgba(176, 120, 255, 0.55)",
@@ -1074,10 +1066,6 @@ export const plains = {
   pinEdge: "#F2D58A",
   primedGlow: "rgba(176, 120, 255, 0.55)",
   primedCore: "#EBDDFF",
-  bladeArc: "rgba(220, 230, 245, 0.85)",
-  bladeGlow: "rgba(170, 190, 230, 0.35)",
-  /** Under Blade Storm's sweeps, so the pale steel reads on light grass. */
-  bladeShadow: "rgba(44, 58, 96, 0.55)",
   rainZone: "rgba(255, 236, 170, 0.22)",
   rainEdge: "rgba(255, 220, 130, 0.85)",
   rainShade: "rgba(104, 72, 18, 0.75)",
@@ -1091,12 +1079,8 @@ export const plains = {
   fortressGlow: "rgba(150, 160, 178, 0.42)",
   fortressEdge: "#E8C25A",
   fortressRoot: "rgba(90, 96, 112, 0.55)",
-  /** Crushing Blow's crack in the ground and its flash. */
-  crushCrack: "rgba(64, 36, 18, 0.9)",
-  crushFlash: "#FFF1C4",
   /** War Cry's shout. */
   warCry: "#FF7A3D",
-  warCryShade: "rgba(120, 30, 10, 0.55)",
   /** A stunned monster's stars. */
   dazeStar: "#FFE066",
   /** A track cricket's chirp: short arcs either side of it, over its back. */
@@ -1114,18 +1098,9 @@ export const plains = {
   critCore: "#FFF8D6",
   blink: "#B57CFF",
   blinkCore: "#F1E4FF",
-  /** The Mage's layer 3: Claw Barrage's last claw, Singularity's darker well and collapse, Shock Step's sparks, Hallowed Ground's gold, Lifeward's wings. */
   /** The Skills window's link from an upgrade to its layer 3, and back. */
   skillLinkFill: "rgba(20, 60, 45, 0.08)",
-  clawGold: "#FFD76E",
-  clawGoldCore: "#FFF8DC",
-  singularityShade: "rgba(10, 4, 26, 0.55)",
-  collapseFlash: "#FFFFFF",
-  shockSpark: "#7FD4FF",
-  shockCore: "#E6F7FF",
-  hallowedFill: "rgba(255, 215, 110, 0.16)",
-  hallowedRing: "rgba(255, 205, 96, 0.9)",
-  hallowedSpark: "#FFE9A8",
+  /** The wings of a player with Lifeward on them. */
   wardWing: "rgba(255, 224, 140, 0.85)",
   wardWingEdge: "#E8B83A",
   /** The Archer's layer 3: Nailing Shot's red ring, Suppressing Fire's struck-out "!", Storm Wall's lane. */

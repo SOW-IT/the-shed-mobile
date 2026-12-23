@@ -7,22 +7,18 @@ import type { Grand } from "./grandPaint";
 
 export type Slot = { key: string; art: GrandArt; /** What it draws now: none while it waits for the next. */ item: Grand | null };
 
-/** Once nothing has been drawn this long, the views go. */
-export const IDLE_MS = 2000;
+/** A view that hasn't been wanted for this long goes: kept through a skill, and not from one fight to the next. */
+export const IDLE_MS = 1200;
 
 const EMPTY: readonly Slot[] = [];
 
 /** `arts`: every picture, in the order they are drawn in: all of them on the ground first, then all of them standing. */
 export const slotter = (arts: readonly GrandArt[]) => {
-  const layers = [true, false].flatMap((flat) => arts.map((art) => ({ flat, art })));
-  /** How many views each kind has had, and the empty ones: always the same objects, so React passes them by. */
-  let had = new Map<string, Slot[]>();
-  let last = 0;
+  const layers = [true, false].flatMap((flat) => arts.map((art) => ({ kind: `${flat ? "f" : "s"}${art}`, art })));
+  /** Each kind's views while empty, always the same objects, so React passes them by, and when each was last wanted. */
+  const had = new Map<string, { empty: Slot; last: number }[]>();
   return (items: readonly Grand[], now: number): readonly Slot[] => {
-    if (items.length === 0) {
-      if (had.size > 0 && Math.abs(now - last) > IDLE_MS) had = new Map();
-      if (had.size === 0) return EMPTY;
-    } else last = now;
+    if (items.length === 0 && had.size === 0) return EMPTY;
     const by = new Map<string, Grand[]>();
     for (const item of items) {
       const kind = `${item.flat ? "f" : "s"}${item.art}`;
@@ -31,14 +27,22 @@ export const slotter = (arts: readonly GrandArt[]) => {
       else by.set(kind, [item]);
     }
     const out: Slot[] = [];
-    for (const { flat, art } of layers) {
-      const kind = `${flat ? "f" : "s"}${art}`;
+    for (const { kind, art } of layers) {
       const wanted = by.get(kind) ?? [];
-      const empties = had.get(kind) ?? [];
-      while (empties.length < wanted.length) empties.push({ key: `${kind}${empties.length}`, art, item: null });
-      if (empties.length === 0) continue;
-      had.set(kind, empties);
-      for (const [n, empty] of empties.entries()) out.push(n < wanted.length ? { ...empty, item: wanted[n] } : empty);
+      let views = had.get(kind);
+      if (!views) {
+        if (wanted.length === 0) continue;
+        views = [];
+        had.set(kind, views);
+      }
+      while (views.length < wanted.length) views.push({ empty: { key: `${kind}${views.length}`, art, item: null }, last: now });
+      // The last ones are wanted least, so they go first. A clock that has gone back (a new room) lets them go too.
+      while (views.length > wanted.length && Math.abs(now - views[views.length - 1].last) > IDLE_MS) views.pop();
+      if (views.length === 0) had.delete(kind);
+      for (const [n, view] of views.entries()) {
+        if (n < wanted.length) view.last = now;
+        out.push(n < wanted.length ? { ...view.empty, item: wanted[n] } : view.empty);
+      }
     }
     return out;
   };

@@ -6,13 +6,11 @@ import { flatQuad } from "../Shapes";
 import { garden, plains as colours } from "../palette";
 import { ARROW_FLIGHT_MS, FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, ZONE_FADE_MS, zoneLasts } from "./fieldEffects";
 import { Disc, EDGE_ONLY, GroundRing, Streak } from "./fxParts";
-import { ArrowStormFx, FallingStarFx } from "./ArcherFx";
-import { GuardianLightFx, NovaBurstFx, SanctuaryFx, WormholeFx } from "./MageFx";
-import { HallowedGroundFx, LifewardFx, ShockStepFx, SingularityFx } from "./MageLayer3Fx";
+import { FallingStarFx } from "./ArcherFx";
 import { OrbFx } from "./MageFourthFx";
-import { BladeStormFx, DaggerVolleyFx, SmokeBombFx } from "./RogueFx";
-import { CrushingBlowFx, WarCryFx, WhirlwindFx } from "./WarriorFx";
+import { SmokeBombFx } from "./RogueFx";
 import { LeapFx } from "./WarriorFourthFx";
+import { GrandPicture } from "./GrandFx";
 import type { WeaponLook } from "./gearLook";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { ZoneSkill } from "./usePlainsRoom";
@@ -23,7 +21,6 @@ export const SHOT_MS = 340;
 const CLAW_IN_MS = 120;
 const ARC_HALF = Math.acos(-0.25);
 const ARC_STEPS = 8;
-const KNIVES = 12;
 const RAIN_DROPS = 7;
 const RAIN_FALL_MS = 400;
 
@@ -187,87 +184,38 @@ export const FireballShot = ({ cam, from, to, rise, age, burst, big = false }: {
   );
 };
 
-const CLAW_FROM = { x: -1, y: -0.9 };
-const CLAW_BEND = { x: 0.65, y: -0.75 };
-const CLAW_TO = { x: 0.9, y: 1 };
-const CLAW_SEGMENTS = 5;
-const CLAW_GAP = 0.3;
-
-const clawPoint = (t: number, offset: number, mirror: number) => {
-  const u = 1 - t;
-  const x = u * u * CLAW_FROM.x + 2 * u * t * CLAW_BEND.x + t * t * CLAW_TO.x;
-  const y = u * u * CLAW_FROM.y + 2 * u * t * CLAW_BEND.y + t * t * CLAW_TO.y;
-  return { x: mirror * (x - offset * Math.SQRT1_2), y: y + offset * Math.SQRT1_2 };
-};
-
 /** How much bigger Triple Claw's third claw is drawn than the two before it; Claw Barrage's fourth, gold, bigger again. */
 const THIRD_CLAW = 1.35;
 const GOLD_CLAW = 1.6;
 
-/** `gold`: Claw Barrage's fourth claw, the finisher: drawn bigger, in gold. */
+/**
+ * A claw of the Mage's across a monster, `rise` up it: three rakes in one picture, opened over CLAW_IN_MS and faded out.
+ * `crossed`: the second, the other way. `third`, and Claw Barrage's `gold` fourth, are bigger.
+ */
 export const ClawShot = ({ cam, to, rise, age, crossed, third = false, gold = false }: { cam: PlainsCamera; to: Spot; rise: number; age: number; crossed: boolean; third?: boolean; gold?: boolean }) => {
   const fade = Math.max(0, 1 - Math.max(0, age - CLAW_IN_MS) / (SHOT_MS - CLAW_IN_MS));
-  const drawn = Math.min(1, age / CLAW_IN_MS);
-  const centre = groundUnder(cam, to, rise);
-  const size = 0.5 * cam.k * (gold ? GOLD_CLAW : third ? THIRD_CLAW : 1);
-  const mirror = crossed ? -1 : 1;
-  const at = (t: number, offset: number) => {
-    const p = clawPoint(t, offset, mirror);
-    return { x: centre.x + p.x * size, y: centre.y + p.y * size };
-  };
-  const finisher = third || gold;
-  const weight = gold ? 1.3 : third ? 1.15 : 1;
-  const glow = Math.max(3, 0.14 * cam.k) * weight;
-  const core = Math.max(1.5, 0.05 * cam.k) * weight;
-  // The finisher lands with a quick, crisp spark that fades as the claw finishes drawing.
-  const flash = Math.max(0, 1 - age / (1.4 * CLAW_IN_MS));
-  const spark = size * (0.55 + 0.45 * (1 - flash));
-  const ray = Math.max(1.5, spark * 0.13);
+  const unit = cam.project([to.x, 0, to.z]).y - cam.project([to.x, 1, to.z]).y;
+  const wide = 1.5 * (gold ? GOLD_CLAW : third ? THIRD_CLAW : 1) * (0.6 + 0.4 * Math.min(1, age / CLAW_IN_MS));
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={gold ? "plains-shot-claw-gold" : third ? "plains-shot-claw-third" : crossed ? "plains-shot-claw-crossed" : "plains-shot-claw"}>
-      {finisher && flash > 0 ? (
-        <View style={[styles.spark, { left: centre.x - spark / 2, top: centre.y - spark / 2, width: spark, height: spark, opacity: 0.8 * flash, transform: [{ rotate: `${mirror * 18}deg` }] }]}>
-          <View style={[styles.clawHalo, { left: spark * 0.15, top: spark * 0.15, width: spark * 0.7, height: spark * 0.7, borderRadius: spark * 0.35 }]} />
-          <View style={[styles.clawFlash, { left: 0, top: (spark - ray) / 2, width: spark, height: ray, borderRadius: ray / 2 }]} />
-          <View style={[styles.clawFlash, { left: (spark - ray) / 2, top: 0, width: ray, height: spark, borderRadius: ray / 2 }]} />
-          <View style={[styles.clawFlash, { left: spark * 0.36, top: spark * 0.36, width: spark * 0.28, height: spark * 0.28, borderRadius: spark * 0.14 }]} />
-        </View>
-      ) : null}
-      {[-1, 0, 1].map((n) =>
-        Array.from({ length: CLAW_SEGMENTS }, (_, step) => {
-          const from = step / CLAW_SEGMENTS;
-          if (from >= drawn) return null;
-          const until = Math.min(drawn, (step + 1) / CLAW_SEGMENTS);
-          const taper = 0.55 + 0.45 * Math.sin(Math.PI * ((from + until) / 2));
-          const a = at(from, n * CLAW_GAP);
-          const b = at(until, n * CLAW_GAP);
-          return (
-            <View key={`${n}-${step}`}>
-              <Streak a={a} b={b} thick={glow * taper} colour={gold ? colours.clawGold : colours.claw} opacity={0.7 * fade} />
-              <Streak a={a} b={b} thick={core * taper} colour={gold ? colours.clawGoldCore : colours.clawCore} opacity={fade} />
-            </View>
-          );
-        })
-      )}
+      <GrandPicture cam={cam} item={{ key: "claw", art: gold ? "cut-gold" : "claw-arcane", x: to.x, z: to.z, high: rise / unit, wide, opacity: fade, turn: crossed ? Math.PI / 2 : 0 }} />
     </View>
   );
 };
 
+/**
+ * The skills drawn whole by GrandFx: here only the place they are in, which the checks look for. Theirs were built out of
+ * up to a hundred and twenty views each, under pictures of the same thing.
+ */
+const GRAND_ONLY: ReadonlySet<ZoneSkill> = new Set<ZoneSkill>(["warp", "singularity", "novastep", "shockstep", "sanctuary", "hallowedground", "guardianlight", "lifeward", "arrowstorm", "bladestorm", "cyclone", "daggervolley", "barbedvolley", "fanofknives", "crushingblow", "staggerblow", "whirlwind", "warcry", "rallyingcry"]);
+
 export const ZoneFx = ({ cam, skill, at, heading, size, lasts, age }: { cam: PlainsCamera; skill: ZoneSkill; at: Spot; heading: number; size: number; lasts: number; age: number }) => {
   const fade = Math.max(0, Math.min(1, (zoneLasts(skill, lasts) - age) / ZONE_FADE_MS));
+  if (GRAND_ONLY.has(skill)) return <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={`plains-zone-${skill}`} />;
   if (skill === "groupheal") {
     const grow = 0.6 + 0.4 * Math.min(1, age / ZONE_FADE_MS);
     return <GroundRing cam={cam} at={at} radius={size * grow} fill={colours.healFill} edge={colours.healRing} opacity={fade} testID="plains-zone-groupheal" />;
   }
-  if (skill === "warp") return <WormholeFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
-  if (skill === "novastep") return <NovaBurstFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
-  if (skill === "sanctuary") return <SanctuaryFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
-  if (skill === "guardianlight") return <GuardianLightFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
-  if (skill === "singularity") return <SingularityFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
-  if (skill === "shockstep") return <ShockStepFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
-  if (skill === "hallowedground") return <HallowedGroundFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
-  if (skill === "lifeward") return <LifewardFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
-  if (skill === "arrowstorm") return <ArrowStormFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "fallingstar") return <FallingStarFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "stormwall") return <StormWallFx cam={cam} at={at} heading={heading} size={size} lasts={lasts} age={age} />;
   if (skill === "starfall") return <StarfallFx cam={cam} at={at} heading={heading} size={size} lasts={lasts} age={age} />;
@@ -280,19 +228,9 @@ export const ZoneFx = ({ cam, skill, at, heading, size, lasts, age }: { cam: Pla
       </View>
     );
   if (skill === "meteorshower") return <StarfallFx cam={cam} at={at} heading={heading} size={size} lasts={lasts} age={age} skill="meteorshower" />;
-  if (skill === "bladestorm") return <BladeStormFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
-  if (skill === "daggervolley") return <DaggerVolleyFx cam={cam} at={at} heading={heading} half={JOB_SKILL_TABLE.daggervolley.halfAngle} size={size} lasts={lasts} age={age} />;
   if (skill === "smokebomb") return <SmokeBombFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
-  // The Rogue's layer 3 draw as their upgrades: Cyclone's ring has five hits, Smoke Screen's cloud stays and thins.
-  if (skill === "cyclone") return <BladeStormFx cam={cam} at={at} size={size} lasts={lasts} age={age} hits={JOB_SKILL_TABLE.cyclone.hitsAtMs ?? []} testID="plains-zone-cyclone" />;
-  if (skill === "barbedvolley") return <DaggerVolleyFx cam={cam} at={at} heading={heading} half={JOB_SKILL_TABLE.barbedvolley.halfAngle} size={size} lasts={lasts} age={age} />;
+  // The Rogue's layer 3 draw as their upgrades: Smoke Screen's cloud stays and thins.
   if (skill === "smokescreen") return <SmokeBombFx cam={cam} at={at} size={size} lasts={lasts} age={age} thins testID="plains-zone-smokescreen" />;
-  if (skill === "crushingblow") return <CrushingBlowFx cam={cam} at={at} heading={heading} size={size} lasts={lasts} age={age} />;
-  if (skill === "whirlwind") return <WhirlwindFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
-  if (skill === "warcry") return <WarCryFx cam={cam} at={at} size={size} age={age} />;
-  // The Warrior's layer 3 draw as their upgrades: Stagger Blow's crack is Crushing Blow's, Rallying Cry's rings War Cry's.
-  if (skill === "staggerblow") return <CrushingBlowFx cam={cam} at={at} heading={heading} size={size} lasts={lasts} age={age} />;
-  if (skill === "rallyingcry") return <WarCryFx cam={cam} at={at} size={size} age={age} testID="plains-zone-rallyingcry" />;
   // The Warrior's fourth skill: the mark where they will land, then the landing's ring (Aftershock's two).
   if (skill === "leap" || skill === "earthquake" || skill === "aftershock" || skill === "guardianleap" || skill === "laststand") return <LeapFx cam={cam} skill={skill} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "cleave")
@@ -302,20 +240,6 @@ export const ZoneFx = ({ cam, skill, at, heading, size, lasts, age }: { cam: Pla
         <Wedge cam={cam} at={at} heading={heading} reach={size} opacity={fade} testID="plains-zone-cleave" />
       </>
     );
-  if (skill === "fanofknives") {
-    const out = Math.min(1, age / 250);
-    return (
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fade }]} testID="plains-zone-fanofknives">
-        {Array.from({ length: KNIVES }, (_, n) => {
-          const angle = (2 * Math.PI * n) / KNIVES;
-          const reach = 0.3 + (size - 0.3) * out;
-          const head = cam.project([at.x + Math.sin(angle) * reach, 0.7, at.z + Math.cos(angle) * reach]);
-          const tail = cam.project([at.x + Math.sin(angle) * Math.max(0, reach - 0.4), 0.7, at.z + Math.cos(angle) * Math.max(0, reach - 0.4)]);
-          return <Streak key={n} a={tail} b={head} thick={Math.max(2, 0.07 * cam.k)} colour={colours.knife} opacity={1} />;
-        })}
-      </View>
-    );
-  }
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-zone-arrowrain">
       <GroundRing cam={cam} at={at} radius={size} fill={colours.rainZone} edge={colours.rainEdge} opacity={fade} />
@@ -553,8 +477,6 @@ export const Bow = ({ cam, hand, angle, look, draw, nocked }: { cam: PlainsCamer
 };
 
 const styles = StyleSheet.create({
-  clawHalo: { position: "absolute", backgroundColor: colours.claw, opacity: 0.35 },
-  clawFlash: { position: "absolute", backgroundColor: colours.clawCore },
   cross: { position: "absolute", borderRadius: 1 },
   dust: { position: "absolute", backgroundColor: colours.dust },
   aura: { ...EDGE_ONLY, position: "absolute", borderWidth: 2 },

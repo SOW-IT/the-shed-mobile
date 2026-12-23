@@ -1,6 +1,6 @@
 import { isHawkSkill, isJobSkillId, JOB_SKILL_TABLE, opensAtOf, rootOf, starfall, starfallMarks, upgradeFrom, type CastSkill, type Job, type JobSkillId } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
-import { GALE, isUltimateId, ULTIMATES, type UltimateId } from "../../../shared/plainsUltimates";
+import { BEAM, GALE, isUltimateId, ULTIMATES, type UltimateId } from "../../../shared/plainsUltimates";
 import { across, AFTER_MS, ahead, along, around, clamp01, CRACKS_FILL, CRATER_FILLS, dustOut, easeOut, flash, gather, groundOf, landing, letGo, LOOK, plumes, RING_FILLS, rising, scar, scatter, sparks, split, staysMs, stones, sweepAcross, TAU, type Cast, type Painter, type Spot, type Tint } from "./grandPaint";
 import { shadowPlaces } from "./shadowPlaces";
 import type { BurstSkill, Effect } from "./usePlainsRoom";
@@ -759,6 +759,16 @@ export const ultimateOf = (paint: Painter, cast: Cast, fighter: SeenFighter, ult
   } else {
     paint.lay("gather", "light", { art: `glow-${tint}`, ...at, flat: true, wide: 4.2 + 0.4 * beat, opacity: 0.7 * fade });
     paint.lay("gather", "seal", { art: "runes-arcane", ...at, flat: true, wide: 3.4, opacity: 0.95 * fade, turn: paint.spin(now / 900) });
+    // The beam's own light, over just what it burns: a lane of it, brightest where it ends, and sparks thrown off its end.
+    const end = ahead(at, fighter.heading, BEAM.reach);
+    wayOf(paint, "lane", at, end, "trail-arcane", 2.6 * BEAM.halfWidth, fade * (0.85 + 0.15 * beat));
+    wayOf(paint, "heart", at, end, "trail-arcane", 1.4 * BEAM.halfWidth, fade);
+    paint.lay("gather", "end", { art: "glow-arcane", ...end, high: 0.6, wide: 1.9 + 0.5 * beat, opacity: 0.9 * fade });
+    if (paint.moves) for (const n of [0, 1]) {
+      const turns = now / 840 + n / 2;
+      const u = turns % 1;
+      paint.lay("gather", `off${n}`, { art: "burst-arcane", ...end, high: 0.6, wide: 1 + 1.9 * u, opacity: fade * (1 - u), turn: 2.1 * Math.floor(turns) });
+    }
     for (let n = 0; n < 6; n++) paint.lay("gather", `mark${n}`, { art: "glyph-arcane", ...ahead(at, (n / 6) * TAU - paint.spin(now / 800), 1.35), high: 0.8 + 0.15 * paint.pulse(now / 240 + n), wide: 0.65, opacity: fade });
   }
   rising(paint, "bit", "gather", at, now, fade, { art: LOOK[tint].mote, most: 7, reach: 1.4, up: 2, size: 0.32, ms: 900, seed: 13 });

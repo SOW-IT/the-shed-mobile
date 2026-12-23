@@ -82,13 +82,16 @@ export type Thin = 0 | 1 | 2;
 export type Cast = { id: string; mine: boolean; layer: number; rank: number; might: number; thin: Thin; calm: boolean };
 export type Laid = { beat: Beat; strength: number; item: Grand };
 
+/** The faintest that's worth drawing: a picture on its way out costs as much as a bright one. */
+const SEEN = 0.04;
+
 export const painter = (cast: Cast) => {
   const laid: Laid[] = [];
   const strength = cast.mine ? 1 : OTHERS;
   /** Nothing is drawn too faint to see. */
   const lay = (beat: Beat, name: string, item: Omit<Grand, "key">) => {
     if (beat === "after" && cast.thin > 0) return;
-    if (item.opacity > 0.02 && item.wide > 0.02) laid.push({ beat, strength, item: { ...item, key: `${cast.id}${name}`, opacity: Math.min(1, item.opacity) * strength } });
+    if (Math.min(1, item.opacity) * strength > SEEN && item.wide > 0.02) laid.push({ beat, strength, item: { ...item, key: `${cast.id}${name}`, opacity: Math.min(1, item.opacity) * strength } });
   };
   /** How many of `most` there are: a few at rank 1, all of them at rank 5 of a layer 3 skill, fewer for someone else's and on a slow phone. */
   const many = (most: number) => Math.max(1, Math.round(most * (0.4 + 0.6 * cast.rank) * (0.7 + 0.1 * cast.layer) * (cast.mine ? 1 : 0.5) * (cast.thin > 1 ? 0.5 : 1)));

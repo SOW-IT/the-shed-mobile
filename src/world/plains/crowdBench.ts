@@ -17,6 +17,7 @@ const trainAt = (elapsed: number) => {
   return phase < TRAIN_WARN_MS + TRAIN_PASS_MS ? { "0": EPOCH + elapsed - phase + TRAIN_WARN_MS } : undefined;
 };
 
+type Spot = { x: number; z: number };
 /** Four spells over and over: two Fireballs, an Arcane Orb and a Sanctuary. */
 const spellsAt = (elapsed: number, me: { x: number; z: number }): Effect[] => {
   const at = (every: number, start: number) => EPOCH + elapsed - ((elapsed - start + 10 * every) % every);
@@ -29,13 +30,20 @@ const spellsAt = (elapsed: number, me: { x: number; z: number }): Effect[] => {
   ];
 };
 
+/** Where the bench's fighter is on their lap. */
+const lapSpot = (elapsed: number): Spot => ({ x: 1 + 2 * Math.sin((elapsed * 2 * Math.PI) / LAP_MS), z: Math.cos((elapsed * 2 * Math.PI) / LAP_MS) });
+/** Where the `n`th player of a party stands round them. */
+const besideLap = (n: number) => (elapsed: number): Spot => {
+  const { x, z } = lapSpot(elapsed);
+  return { x: x + [0, -1.8, 1.9, 0.4][n], z: z + [0, 0.9, 1.1, -1.4][n] };
+};
+
 /** `spells`: the fight with the map's own monsters, its boss among them, and spells. */
 export const crowdView = (elapsed: number, fight: boolean, map: PlainsMap = "ruins3", spells = false): FieldView => {
   const now = EPOCH + elapsed;
   const view = darkTestView("alone", now, false);
   const turn = elapsed * 2 * Math.PI / LAP_MS;
-  const x = 1 + 2 * Math.sin(turn);
-  const z = Math.cos(turn);
+  const { x, z } = lapSpot(elapsed);
   const swing = now - elapsed % SWING_MS;
   const hit = swing + HIT_AT_MS - (now < swing + HIT_AT_MS ? SWING_MS : 0);
   const target = 1 + Math.floor(elapsed / 2400) % 4;
@@ -79,7 +87,7 @@ const HAWK_COMES_MS = 300;
 const LEAVES_MS = 2400;
 
 /** One skill as the Moves card plays it, at a rank and on the field, `at` its caster: over and over, `leavesMs` apart. What the time before left is still there. */
-const played = (job: Job, skill: JobSkillId, elapsed: number, rank: number, at: { x: number; z: number }, id: string, first: number, { leavesMs = LEAVES_MS, ahead = 0 }: { leavesMs?: number; /** How far into its lap it is at the start. */ ahead?: number } = {}) => {
+const played = (job: Job, skill: JobSkillId, elapsed: number, rank: number, at: Spot, id: string, first: number, { leavesMs = LEAVES_MS, ahead = 0, was }: { leavesMs?: number; /** How far into its lap it is at the start. */ ahead?: number; /** Where its caster was at a moment, for one who walks: what they cast stays where it was cast. */ was?: (elapsed: number) => Spot } = {}) => {
   const lap = previewLoopMs(job, skill) + leavesMs;
   const played = elapsed + ahead;
   const t = played % lap;
@@ -99,6 +107,8 @@ const played = (job: Job, skill: JobSkillId, elapsed: number, rank: number, at: 
   const before = played > lap ? previewFrame(job, skill, lap).effects.map((effect) => ({ ...effect, id: effect.id + 50, at: effect.at - lap })) : [];
   const shown = [...before, ...effects].map((effect): Effect => {
     const placed = { ...effect, id: first + effect.id + 100 * (Math.floor(played / lap) % 2), at: start + effect.at };
+    const stood = was?.(placed.at - EPOCH) ?? at;
+    const moved = <T extends Spot>(spot: T): T => ({ ...spot, x: spot.x - begun.x + stood.x, z: spot.z - begun.z + stood.z });
     if (placed.kind === "zone") return { ...moved(placed), size: (skill === "stormwall" ? stormWall(rank).length : jobRadius(skill, rank)) || placed.size, ...(id === "me" ? {} : { caster: id }) };
     if (placed.kind === "call") return { ...placed, by: id };
     if (placed.kind === "shot") return { ...placed, by: id, from: moved(placed.from), to: moved(placed.to) };
@@ -145,8 +155,7 @@ export const ultimateView = (elapsed: number, map: PlainsMap, skill: UltimateId)
 /** The bench's fight with four players in it, each casting their class's strongest over and over: the most the game draws at once. */
 export const raidView = (elapsed: number, map: PlainsMap): FieldView => {
   const crowd = crowdView(elapsed, true, map, true);
-  const { x, z } = crowd.me;
-  const cast = RAID.map(({ job, skill }, n) => played(job, skill, elapsed, 5, { x: x + [0, -1.8, 1.9, 0.4][n], z: z + [0, 0.9, 1.1, -1.4][n] }, n === 0 ? "me" : `mate${n}`, 1000 * (n + 1), { leavesMs: 0, ahead: 900 * n }));
+  const cast = RAID.map(({ job, skill }, n) => played(job, skill, elapsed, 5, besideLap(n)(elapsed), n === 0 ? "me" : `mate${n}`, 1000 * (n + 1), { leavesMs: 0, ahead: 900 * n, was: besideLap(n) }));
   return {
     ...crowd,
     me: { ...crowd.me, ...cast[0].caster, look: crowd.me.look },
@@ -161,12 +170,12 @@ const BY_JOB = RAID.map(({ job }) => ({ job, skills: JOB_SKILL_IDS.filter((skill
 const ROTA_MS = 1500;
 const ROTA_EACH = 8;
 /** One player going through all their class's skills from the `part`th eight of them, the last one's effects still there as the next begins. */
-const onRota = (n: number, elapsed: number, part: number, spot: { x: number; z: number }) => {
+const onRota = (n: number, elapsed: number, part: number, was: (elapsed: number) => Spot) => {
   const { job, skills } = BY_JOB[n];
   const mine = elapsed + 400 * n;
   const turn = Math.floor(mine / ROTA_MS);
   const nth = (k: number) => skills[(part * ROTA_EACH + k + skills.length) % skills.length];
-  const play = (k: number, t: number) => played(job, nth(k), elapsed, 5, spot, n === 0 ? "me" : `mate${n}`, 1000 * (n + 1) + 200 * (((k % 4) + 4) % 4), { ahead: t - elapsed });
+  const play = (k: number, t: number) => played(job, nth(k), elapsed, 5, was(elapsed), n === 0 ? "me" : `mate${n}`, 1000 * (n + 1) + 200 * (((k % 4) + 4) % 4), { ahead: t - elapsed, was });
   const now = play(turn, mine - turn * ROTA_MS);
   const before = play(turn - 1, mine - (turn - 1) * ROTA_MS);
   return { caster: now.caster, effects: [...before.effects, ...now.effects] };
@@ -174,13 +183,13 @@ const onRota = (n: number, elapsed: number, part: number, spot: { x: number; z: 
 /** The bench's fight with four players going through all their skills: `part` 0 to 2 for every one of them. */
 export const rotaView = (elapsed: number, map: PlainsMap, part: number): FieldView => {
   const crowd = crowdView(elapsed, true, map, true);
-  const cast = BY_JOB.map((_, n) => onRota(n, elapsed, part, { x: crowd.me.x + [0, -1.8, 1.9, 0.4][n], z: crowd.me.z + [0, 0.9, 1.1, -1.4][n] }));
+  const cast = BY_JOB.map((_, n) => onRota(n, elapsed, part, besideLap(n)));
   return { ...crowd, me: { ...crowd.me, ...cast[0].caster, look: crowd.me.look }, others: cast.slice(1).map(({ caster }, n) => ({ ...caster, name: `Mate ${n + 1}` })), effects: cast.flatMap(({ effects }) => effects) };
 };
 /** An everyday fight: one player and five monsters, class by class with `part` (0 to 3). */
 export const duelView = (elapsed: number, map: PlainsMap, part: number): FieldView => {
   const crowd = crowdView(elapsed, true, map, true);
-  const { caster, effects } = onRota(part % BY_JOB.length, elapsed, 1, { x: crowd.me.x, z: crowd.me.z });
+  const { caster, effects } = onRota(part % BY_JOB.length, elapsed, 1, lapSpot);
   return { ...crowd, me: { ...crowd.me, ...caster, id: crowd.me.id, look: crowd.me.look }, others: [], monsters: crowd.monsters.slice(0, 5), effects: effects.map((effect) => ("by" in effect || "caster" in effect ? { ...effect, by: "by" in effect ? crowd.me.id : undefined, caster: undefined } : effect) as Effect) };
 };
 
