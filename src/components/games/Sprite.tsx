@@ -1,5 +1,5 @@
 import { Asset } from "expo-asset";
-import { useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
 import { Image, Platform, type ImageStyle, type StyleProp } from "react-native";
 
 /** Pictures that have loaded once: they show at once from then on. */
@@ -24,12 +24,16 @@ type SpriteProps = {
   plain: ImageStyle;
 };
 
-/** The picture of a piece in play, stretched to its box. Give it a new `key` for a new `source`. */
-export const Sprite = ({ source, style, plain }: SpriteProps) => {
+/**
+ * The picture of a piece in play, stretched to its box. Give it a new `key`
+ * for a new `source`. For a piece that moves every frame, move a View round it
+ * and pass the same `style` and `plain` each time, so the picture isn't drawn again.
+ */
+export const Sprite = memo(function Sprite({ source, style, plain }: SpriteProps) {
   const [ready, setReady] = useState(() => seen.has(source));
-  const loaded = () => {
+  const loaded = useCallback(() => {
     seen.add(source);
     setReady(true);
-  };
+  }, [source]);
   return <Image source={source} resizeMode="stretch" fadeDuration={0} style={[style, ready ? null : plain]} onLoad={ready ? undefined : loaded} />;
-};
+});
