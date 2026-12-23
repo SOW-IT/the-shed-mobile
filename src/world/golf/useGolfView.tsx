@@ -1,5 +1,5 @@
 import { useLatest } from "@/components/games/GameFrame";
-import { between, canZoom, draggedBy, FIT, isFit, keepInView, leanTo, lookAhead, openOn, pinned, zoomStep, zoomTo, type View as Look } from "@/lib/golf/golfView";
+import { between, canZoom, draggedBy, FIT, isFit, leanTo, lookAhead, openOn, pinned, zoomStep, zoomTo, type View as Look } from "@/lib/golf/golfView";
 import { spacing } from "@/theme";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, Platform, StyleSheet, View, type GestureResponderEvent } from "react-native";
@@ -71,7 +71,7 @@ export const useGolfView = ({ hole, ball, size, top, bottom, on, aiming, onPull,
   );
 
   const ballIn = (look: Look) => orbitCamera(hole, room, look.turn, look.tilt).project(ball);
-  const place = (next: Look, to: Pt) => setView(keepInView(pinned(next, ballIn(next), to), ballIn(next), size));
+  const place = (next: Look, to: Pt) => setView(pinned(next, ballIn(next), to));
 
   const hold = (on: boolean) => {
     if (on) cancelAnimationFrame(gliding.current);
@@ -90,13 +90,14 @@ export const useGolfView = ({ hole, ball, size, top, bottom, on, aiming, onPull,
   };
   const placing = useLatest({ place, hold, later, settle, drop, coast });
 
-  const glide = (to: Look) => {
+  const glide = (to: Look, around?: Pt) => {
     cancelAnimationFrame(gliding.current);
     const from = view;
     const began = performance.now();
     const step = (time: number) => {
       const share = Math.min(1, Math.max(0, (time - began) / GLIDE_MS));
-      setView(between(from, to, 1 - (1 - share) ** 3));
+      const now = between(from, to, 1 - (1 - share) ** 3);
+      setView(around ? pinned(now, ballIn(now), around) : now);
       if (share < 1) gliding.current = requestAnimationFrame(step);
     };
     gliding.current = requestAnimationFrame(step);
@@ -187,7 +188,7 @@ export const useGolfView = ({ hole, ball, size, top, bottom, on, aiming, onPull,
   };
   const leanBy = (turns: number, tilts: number) => {
     const next = leanTo(view, view.turn + turns, view.tilt + tilts);
-    glide(cam ? pinned(next, ballIn(next), cam.project(ball)) : next);
+    glide(next, cam?.project(ball));
   };
   const byKey: Record<string, () => void> = {
     "+": () => zoomBy(true),
