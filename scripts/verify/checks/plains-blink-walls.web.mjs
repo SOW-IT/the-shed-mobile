@@ -33,13 +33,14 @@ try {
   const page = await context.newPage();
   // What the room itself says of the Warp: where it put the Mage, and that they are there since. The page draws its own
   // guess at once, so what it shows proves nothing about the room.
-  const room = { socket: null, me: null, landed: null, spot: null };
+  const room = { socket: null, me: null, landed: null, spot: null, states: 0 };
   page.on("websocket", (socket) =>
     socket.on("framereceived", ({ payload }) => {
       if (typeof payload !== "string" || !payload.startsWith('{"t":')) return;
       const message = JSON.parse(payload);
       if (message.t === "welcome") Object.assign(room, { socket, me: message.you });
       if (message.t !== "state" || room.me === null) return;
+      room.states += 1;
       const mine = message.fighters.find((fighter) => fighter.id === room.me);
       if (mine) room.spot = { x: mine.x ?? room.spot?.x, z: mine.z ?? room.spot?.z };
       for (const event of message.events ?? []) if (event.kind === "cast" && event.fighter === room.me && event.skill === "warp") room.landed = event.to;
@@ -90,6 +91,11 @@ try {
   await answered;
   // A second and a half on, a page alone in thinking it crossed is back above by now.
   await page.waitForFunction(() => window.seen.now - window.warpedAt > 1500);
+  // And the room's word from after that wait, not the one that came with the Warp (CodeRabbit on #1054).
+  const heard = room.states;
+  await room.socket
+    .waitForEvent("framereceived", { predicate: () => room.states > heard, timeout: 5000 })
+    .catch(() => failures.push("the room said where the Mage is after the second and a half"));
   const after = await page.evaluate(() => window.seen);
   await page.screenshot({ path: `${OUT}/plains-blink-walls-3-stays.png` });
   if (after.dead) failures.push("the Mage fell before the room could be seen to agree");

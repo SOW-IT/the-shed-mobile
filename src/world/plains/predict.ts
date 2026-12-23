@@ -19,7 +19,7 @@ const CHAIN_MS = 100;
 type Spot = { x: number; z: number };
 type Moving = { map: PlainsMap; stick: Stick | null; walkTo: Spot | null; swinging: boolean; job?: Job; pace?: number };
 
-export type Own = { x: number; z: number; heading: number; walking: boolean; at: number; walkTo: Spot | null; push: Push | null; fix: Spot; /** When you last teleported (`blinkOwn`), until the room has answered it. */ blinkedAt?: number; history: { at: number; x: number; z: number }[] };
+export type Own = { x: number; z: number; heading: number; walking: boolean; at: number; walkTo: Spot | null; push: Push | null; fix: Spot; /** Your last teleport (`blinkOwn`), until the room has answered it and the two have settled. */ blink?: { at: number; answered: boolean }; history: { at: number; x: number; z: number }[] };
 
 const settle = (perSecond: number, dt: number) => 1 - Math.exp(-perSecond * dt);
 
@@ -28,7 +28,7 @@ export const startOwn = (server: SeenFighter, now: number): Own => ({ x: server.
 export const pushOwn = (own: Own, push: Push): Own => ({ ...own, push, walkTo: null });
 
 /** Puts you where a teleport lands, at once. */
-export const blinkOwn = (own: Own, landed: Spot, now: number): Own => ({ ...own, x: landed.x, z: landed.z, push: null, walkTo: null, blinkedAt: now });
+export const blinkOwn = (own: Own, landed: Spot, now: number): Own => ({ ...own, x: landed.x, z: landed.z, push: null, walkTo: null, blink: { at: now, answered: false } });
 
 export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
   const dt = Math.min(MAX_DT, Math.max(0, (now - own.at) / 1000));
@@ -65,7 +65,7 @@ export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
   const kept = from === -1 ? [] : own.history.slice(from);
   const history = shift.x === 0 && shift.z === 0 ? kept : kept.map((h) => ({ at: h.at, x: h.x + shift.x, z: h.z + shift.z }));
   history.push({ at: now, x: x + shift.x, z: z + shift.z });
-  return { x: x + shift.x, z: z + shift.z, heading, walking, at: now, walkTo, push, fix: { x: own.fix.x * (1 - k), z: own.fix.z * (1 - k) }, ...(own.blinkedAt === undefined ? {} : { blinkedAt: own.blinkedAt }), history };
+  return { x: x + shift.x, z: z + shift.z, heading, walking, at: now, walkTo, push, fix: { x: own.fix.x * (1 - k), z: own.fix.z * (1 - k) }, ...(own.blink ? { blink: own.blink } : {}), history };
 };
 
 const ownAt = (own: Own, at: number): Spot => {
@@ -94,13 +94,13 @@ export const heardOwn = (own: Own, server: SeenFighter, sampledAt: number, now: 
   const was = ownAt(own, sampledAt);
   const err = { x: server.x - was.x, z: server.z - was.z };
   const size = Math.hypot(err.x, err.z);
-  const blinked = own.blinkedAt !== undefined && sampledAt >= own.blinkedAt;
-  const walledOff = blinked && size >= STILL && !clearWay(PLAINS[map].layout, own, { x: own.x + err.x, z: own.z + err.z });
+  const { blink, ...rest } = own;
+  const answers = blink !== undefined && sampledAt >= blink.at;
+  // Answered already, and long enough ago that the two have settled: from here an error eases as any other does (CodeRabbit on #1054).
+  const settled = blink !== undefined && blink.answered && now - blink.at > HISTORY_MS;
+  const walledOff = answers && !settled && size >= STILL && !clearWay(PLAINS[map].layout, own, { x: own.x + err.x, z: own.z + err.z });
   if (size > SNAP || walledOff) return { ...startOwn(server, now), heading: own.heading };
-  const { blinkedAt, ...rest } = own;
-  // Answered, and long enough ago that the room and the phone have settled: from here an error eases as any other does.
-  const settled = blinkedAt === undefined || (blinked && now - blinkedAt > HISTORY_MS);
-  return { ...rest, ...(settled ? {} : { blinkedAt }), fix: size < STILL ? { x: 0, z: 0 } : err };
+  return { ...rest, ...(blink && !settled ? { blink: { at: blink.at, answered: blink.answered || answers } } : {}), fix: size < STILL ? { x: 0, z: 0 } : err };
 };
 
 export const shownOwn = (own: Own, server: SeenFighter): SeenFighter => ({ ...server, x: own.x, z: own.z, heading: server.dead ? server.heading : own.heading, walking: own.walking });

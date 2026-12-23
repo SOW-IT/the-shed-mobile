@@ -400,6 +400,13 @@ describe("a blink over a wall that the phone and the room call differently", () 
     const settled = heardOwn(moveOwn(blinked, still("ruins1"), 3000), fighter(corner), 3000, 3000, "ruins1");
     expect(heardOwn(settled, round, 3000, 3050, "ruins1")).toMatchObject(corner);
     expect(heardOwn(settled, round, 3000, 3050, "ruins1").fix.x).toBeCloseTo(0.5, 6);
+    // It agreed just after the blink, and the next word is this one, after the 1.5 s: that eases too.
+    const agreed = heardOwn(moveOwn(blinked, still("ruins1"), 1050), fighter(corner), 1050, 1100, "ruins1");
+    const later = heardOwn(moveOwn(agreed, still("ruins1"), 3000), round, 3000, 3000, "ruins1");
+    expect(later).toMatchObject(corner);
+    expect(later.fix.x).toBeCloseTo(0.5, 6);
+    // Within the 1.5 s, a wall between still means you jump.
+    expect(heardOwn(moveOwn(agreed, still("ruins1"), 1200), round, 1200, 1250, "ruins1")).toMatchObject({ x: round.x, z: round.z });
     // Its first word since the blink, on a link that dropped for two seconds: you jump.
     expect(heardOwn(moveOwn(blinked, still("ruins1"), 3000), round, 3000, 3000, "ruins1")).toMatchObject({ x: round.x, z: round.z });
   });
