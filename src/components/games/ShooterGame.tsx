@@ -116,7 +116,6 @@ const Sky = ({ width, height, time }: Size & { time: number }) => {
   return useMemo(
     () => (
       <View style={[styles.clip, { left: -reach.left, top: -reach.top, width: wide, height: tall }]} pointerEvents="none">
-        <Night width={wide} height={tall} />
         <Passing source={STARS} width={wide} height={tall} shift={stars} />
         <Passing source={WISPS} width={wide} height={tall} shift={wisps} />
       </View>
@@ -124,10 +123,6 @@ const Sky = ({ width, height, time }: Size & { time: number }) => {
     [reach, wide, tall, stars, wisps]
   );
 };
-
-const Night = memo(function Night({ width, height }: Size) {
-  return <Image source={SKY} fadeDuration={0} resizeMode="cover" style={[styles.passing, { width, height }]} />;
-});
 
 /** Sky Shooter: drag to fly; the plane fires on its own. */
 export const ShooterGame = ({
@@ -204,6 +199,7 @@ export const ShooterGame = ({
     <GameFrame
       game="shooter"
       background={c.sky}
+      backdrop={SKY}
       statusBar="light"
       session={session}
       score={run?.score ?? 0}
