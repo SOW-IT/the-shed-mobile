@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import { boardOf, START_COINS } from "../shared/coins";
-import type { GameId } from "../shared/games";
+import type { ScoreGameId } from "../shared/games";
 import { TOP3_BACKFILL } from "./coinsBackfill";
 
 const ANNA = "anna@sow.org.au";
@@ -26,13 +26,13 @@ afterEach(() => {
 let n = 0;
 
 /** A best saved before 2.12.49, which paid no place. */
-const standing = (t: T, email: string, game: GameId, score: number) =>
+const standing = (t: T, email: string, game: ScoreGameId, score: number) =>
   t.run(async (ctx) => {
     const now = Date.now();
     await ctx.db.insert("gameScores", { email, game, score, runId: `run-old-${n++}`, durationMs: 600_000, playedAt: now - 1000, updatedAt: now });
   });
 
-const submit = (t: T, email: string, game: GameId, score: number) =>
+const submit = (t: T, email: string, game: ScoreGameId, score: number) =>
   asUser(t, email).mutation(api.gameScores.submitScores, {
     scores: [{ runId: `run-new-${n++}`, game, score, durationMs: 600_000, playedAt: Date.now() - 1000 }],
   });

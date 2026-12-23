@@ -25,7 +25,7 @@ import {
   subFormStatusValidator,
 } from "./eventRequestData";
 import { cafeBoardValidator, cafeResultValidator, cafeSideValidator } from "./cafeGamesData";
-import { storedGameIdValidator } from "./gameScoreData";
+import { scoreGameIdValidator, storedGameIdValidator } from "./gameScoreData";
 import { mahjongHandValidator, mahjongPhaseValidator, mahjongSeatValidator, mahjongSettingsValidator, mahjongSettledValidator } from "./mahjongData";
 import {
   worldAskValidator,
@@ -793,7 +793,7 @@ export default defineSchema({
 
   gameScores: defineTable({
     email: v.string(),
-    game: storedGameIdValidator,
+    game: scoreGameIdValidator,
     score: v.number(),
     // The phone's id for the run, so a retried submit changes nothing.
     runId: v.string(),

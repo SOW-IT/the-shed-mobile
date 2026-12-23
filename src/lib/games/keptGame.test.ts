@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { CURRENT_GAME_VERSION } from "../../../shared/games";
+import { newBeat, playTo } from "./beat";
 import { newChase, stepChase } from "./chase";
 import { newCrossing, stepCrossing } from "./crossing";
 import { newFlappy, stepFlappy } from "./flappy";
@@ -63,6 +64,7 @@ const RUNS: [KeptKind, () => void][] = [
   ["crossing", checkRun("crossing", () => newCrossing(1), () => play(newCrossing(7), stepCrossing), (s) => play(s, stepCrossing))],
   ["slicer", checkRun("slicer", () => newSlicer(760, 400, 1), () => play(newSlicer(760, 400, 7), stepSlicer), (s) => play(s, stepSlicer))],
   ["snakes", checkRun("snakes", () => newSnakes(1), () => advanceTo(newSnakes(7), 0.5), (s) => advanceTo(s, s.time + 2))],
+  ["beat", checkRun("beat", () => newBeat("garden"), () => playTo(newBeat("metro"), 12), (s) => playTo(s, 14))],
   ["stack", checkRun("stack", () => newStack(400, 700), () => play(newStack(400, 700), stepStack, 90), (s) => play(s, stepStack, 90))],
 ];
 

@@ -4,10 +4,11 @@ import { internal } from "./_generated/api";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import {
   CURRENT_GAME_VERSION,
-  GAME_IDS,
+  gameOfBoard,
   isGameVersion,
   MAX_SCORES_PER_SUBMIT,
   PODIUM_PLACES,
+  SCORE_GAME_IDS,
   scoreProblem,
   versionOf,
   type ScoreGameId,
@@ -17,7 +18,7 @@ import { lookFor, withHeight } from "../shared/world";
 import { worldLookValidator } from "./worldData";
 import { PAYOUT_MIN_ENTRIES, payoutMinEntries, PLACE_COINS } from "../shared/coins";
 import { awardPlace, awardRewin, paidForRun, type RunPayout } from "./coins";
-import { gameIdValidator } from "./gameScoreData";
+import { scoreGameIdValidator } from "./gameScoreData";
 import { beatenInTop, beatenPush } from "../shared/leaderboard";
 import { accountName, fullName } from "../shared/names";
 import { Ctx, currentStaffYear, optionalEmail, requireEmail, resolveName } from "./model";
@@ -33,7 +34,7 @@ export const HUB_RANK_LIMIT = 100;
 
 const queuedScoreValidator = v.object({
   runId: v.string(),
-  game: gameIdValidator,
+  game: scoreGameIdValidator,
   version: v.optional(v.number()),
   score: v.number(),
   durationMs: v.number(),
@@ -205,7 +206,7 @@ const entryValidator = v.object({
  * place. Empty signed out.
  */
 export const leaderboard = query({
-  args: { game: gameIdValidator, version: versionArg },
+  args: { game: scoreGameIdValidator, version: versionArg },
   returns: v.object({
     top: v.array(entryValidator),
     me: meValidator,
@@ -249,7 +250,7 @@ const placeOf = async (ctx: Ctx, email: string, game: ScoreGameId, version: Game
  * place across pages too. Signed out it's one empty, finished page.
  */
 export const leaderboardPage = query({
-  args: { game: gameIdValidator, version: versionArg, paginationOpts: paginationOptsValidator },
+  args: { game: scoreGameIdValidator, version: versionArg, paginationOpts: paginationOptsValidator },
   handler: async (ctx, { game, version, paginationOpts }) => {
     if (paginationOpts.numItems > MAX_PAGE_SIZE) {
       throw new ConvexError(`Ask for at most ${MAX_PAGE_SIZE} scores at a time.`);
@@ -277,7 +278,7 @@ export const leaderboardPage = query({
  * signed out.
  */
 export const podium = query({
-  args: { game: gameIdValidator, version: versionArg },
+  args: { game: scoreGameIdValidator, version: versionArg },
   returns: v.array(
     v.object({ id: v.id("gameScores"), name: v.string(), score: v.number(), isMe: v.boolean(), look: v.union(v.null(), worldLookValidator) })
   ),
@@ -302,7 +303,7 @@ export const podium = query({
 
 /** The caller's best at a game and their place, for the top of the leaderboard. */
 export const myLeaderboardPlace = query({
-  args: { game: gameIdValidator, version: versionArg },
+  args: { game: scoreGameIdValidator, version: versionArg },
   returns: meValidator,
   handler: async (ctx, { game, version }) => {
     const email = await optionalEmail(ctx);
@@ -322,7 +323,7 @@ export const hub = query({
   args: {},
   returns: v.array(
     v.object({
-      game: gameIdValidator,
+      game: scoreGameIdValidator,
       leader: v.union(v.null(), v.object({ name: v.string(), score: v.number() })),
       /** People on the board, counted up to `needed`. */
       entries: v.number(),
@@ -331,9 +332,9 @@ export const hub = query({
     })
   ),
   handler: async (ctx) => {
-    if (!(await signedIn(ctx))) return GAME_IDS.map((game) => ({ game, leader: null, entries: 0, needed: 0 }));
+    if (!(await signedIn(ctx))) return SCORE_GAME_IDS.map((game) => ({ game, leader: null, entries: 0, needed: 0 }));
     const rows = [];
-    for (const game of GAME_IDS) {
+    for (const game of SCORE_GAME_IDS) {
       const version = CURRENT_GAME_VERSION[game];
       const needed = payoutMinEntries(version);
       const top = await board(ctx, game, version).order("desc").take(Math.max(1, needed));
@@ -356,12 +357,12 @@ export const hub = query({
  */
 export const myPlaces = query({
   args: {},
-  returns: v.union(v.null(), v.array(v.object({ game: gameIdValidator, score: v.number(), rank: v.union(v.number(), v.null()) }))),
+  returns: v.union(v.null(), v.array(v.object({ game: scoreGameIdValidator, score: v.number(), rank: v.union(v.number(), v.null()) }))),
   handler: async (ctx) => {
     const email = await optionalEmail(ctx);
     if (!email) return null;
     const places = [];
-    for (const game of GAME_IDS) {
+    for (const game of SCORE_GAME_IDS) {
       const mine = await placeOf(ctx, email, game, CURRENT_GAME_VERSION[game], HUB_RANK_LIMIT);
       if (mine) places.push({ game, ...mine });
     }
@@ -371,12 +372,12 @@ export const myPlaces = query({
 
 export const myBests = query({
   args: { version: versionArg, current: v.optional(v.boolean()) },
-  returns: v.union(v.null(), v.object({ email: v.string(), bests: v.array(v.object({ game: gameIdValidator, score: v.number() })) })),
+  returns: v.union(v.null(), v.object({ email: v.string(), bests: v.array(v.object({ game: scoreGameIdValidator, score: v.number() })) })),
   handler: async (ctx, args) => {
     const email = await optionalEmail(ctx);
     if (!email) return null;
     const bests = [];
-    for (const game of GAME_IDS) {
+    for (const game of SCORE_GAME_IDS) {
       const version = args.current ? CURRENT_GAME_VERSION[game] : boardVersion(args.version);
       const row = await bestOf(ctx, email, game, version);
       if (row) bests.push({ game, score: row.score });
@@ -387,7 +388,7 @@ export const myBests = query({
 
 export const tellBeaten = internalMutation({
   args: {
-    game: gameIdValidator,
+    game: scoreGameIdValidator,
     by: v.string(),
     beaten: v.array(v.object({ email: v.string(), place: v.number() })),
   },
@@ -412,7 +413,7 @@ export const RESET_BATCH = 500;
  * `npx convex run gameScores:resetScores '{"game":"runner","title":"…","body":"…"}'`.
  */
 export const resetScores = internalMutation({
-  args: { game: gameIdValidator, version: versionArg, title: v.string(), body: v.string() },
+  args: { game: scoreGameIdValidator, version: versionArg, title: v.string(), body: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {
     const rows = await board(ctx, args.game, boardVersion(args.version)).take(RESET_BATCH);
@@ -422,7 +423,7 @@ export const resetScores = internalMutation({
         to: rows.map((row) => row.email),
         title: args.title,
         body: args.body,
-        url: `/games/${args.game}`,
+        url: `/games/${gameOfBoard(args.game)}`,
       });
     }
     if (rows.length === RESET_BATCH) await ctx.scheduler.runAfter(0, internal.gameScores.resetScores, args);

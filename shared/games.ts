@@ -1,7 +1,7 @@
 // The offline mini-games' ids, score limits and the queue of scores waiting
 // to go on the leaderboard. The app and the backend both read these, so a
 // score the app saves is one the server accepts.
-export const GAME_IDS = ["shooter", "runner", "flappy", "glider", "hop", "chase", "crossing", "slicer", "snakes", "doubles", "stack"] as const;
+export const GAME_IDS = ["shooter", "runner", "flappy", "glider", "hop", "chase", "crossing", "slicer", "snakes", "doubles", "stack", "beat"] as const;
 export type GameId = (typeof GAME_IDS)[number];
 
 export const isGameId = (value: string): value is GameId =>
@@ -14,13 +14,31 @@ export const isGameId = (value: string): value is GameId =>
  * Then this list holds it ahead of GAME_IDS, as it did Slicer's (#673) and
  * Snakes' (#675); today it's the same games. Nothing on screen reads this list.
  */
-export const SCORE_GAME_IDS = [...GAME_IDS] as const;
-export type ScoreGameId = (typeof SCORE_GAME_IDS)[number];
+export const BEAT_SONG_IDS = ["garden", "metro", "beach"] as const;
+export type BeatSongId = (typeof BEAT_SONG_IDS)[number];
+export const SONG_TITLES: Record<BeatSongId, string> = { garden: "Garden Stroll", metro: "Night Metro", beach: "Beach Day" };
+
+type SongBoardId = `beat-${BeatSongId}`;
+type OneBoardId = Exclude<GameId, "beat">;
+export type ScoreGameId = OneBoardId | SongBoardId;
+
+export const songBoard = (song: BeatSongId): SongBoardId => `beat-${song}`;
+const SONG_BOARDS = BEAT_SONG_IDS.map(songBoard);
+
+export const boardsOf = (game: GameId): readonly ScoreGameId[] => (game === "beat" ? SONG_BOARDS : [game]);
+
+export const SCORE_GAME_IDS: readonly ScoreGameId[] = GAME_IDS.flatMap(boardsOf);
+
+export const songOfBoard = (board: string): BeatSongId | null => BEAT_SONG_IDS.find((song) => songBoard(song) === board) ?? null;
+
+export const gameOfBoard = (board: ScoreGameId): GameId => GAME_IDS.find((game) => boardsOf(game).includes(board)) ?? "beat";
 
 export const isScoreGameId = (value: string): value is ScoreGameId =>
   (SCORE_GAME_IDS as readonly string[]).includes(value);
 
-export const GAME_INFO: Record<ScoreGameId, { title: string; blurb: string }> = {
+const onEverySong = <T>(value: T): Record<SongBoardId, T> => ({ "beat-garden": value, "beat-metro": value, "beat-beach": value });
+
+export const GAME_INFO: Record<GameId, { title: string; blurb: string }> = {
   shooter: {
     title: "Shooter",
     blurb: "Drag to fly. Your plane fires on its own. Dodge everything.",
@@ -65,6 +83,15 @@ export const GAME_INFO: Record<ScoreGameId, { title: string; blurb: string }> = 
     title: "Stack",
     blurb: "Tap to drop the hay bale onto the stack. Whatever hangs over is cut off, so land it square: three perfect drops in a row make the bale wider. It slides a little faster with every bale. Miss the stack and the run ends.",
   },
+  beat: {
+    title: "Beat",
+    blurb: "Pick a song and tap each lane as its note lands on the line. Hit every note Perfect, with no extra taps, to score 10,000.",
+  },
+};
+
+export const boardTitle = (board: ScoreGameId): string => {
+  const song = songOfBoard(board);
+  return song ? SONG_TITLES[song] : GAME_INFO[gameOfBoard(board)].title;
 };
 
 export const GAME_VERSIONS = [1, 2, 3, 4] as const;
@@ -94,6 +121,7 @@ export const CURRENT_GAME_VERSION: Record<ScoreGameId, GameVersion> = {
   doubles: 2,
   // And Stack.
   stack: 2,
+  ...onEverySong<GameVersion>(2),
 };
 
 /** Leaderboard tabs shown for each game: current version first, previous legacy board second. */
@@ -109,6 +137,7 @@ export const BOARD_VERSIONS: Record<ScoreGameId, readonly GameVersion[]> = {
   snakes: [2],
   doubles: [2],
   stack: [2],
+  ...onEverySong<readonly GameVersion[]>([2]),
 };
 
 /**
@@ -167,6 +196,7 @@ export const SCORE_LIMITS: Record<GameVersion, Record<ScoreGameId, { perSecond: 
     doubles: { perSecond: 0, max: 0 },
     // And Stack.
     stack: { perSecond: 0, max: 0 },
+    ...onEverySong({ perSecond: 0, max: 0 }),
   },
   2: {
     shooter: { perSecond: 1000, max: 5_000_000 },
@@ -204,6 +234,7 @@ export const SCORE_LIMITS: Record<GameVersion, Record<ScoreGameId, { perSecond: 
     // can't beat a perfect drop every settle; the cap is that pace for the
     // longest run allowed (src/lib/games/stackTuning.ts, checked by its tests).
     stack: { perSecond: 14, max: 300_000 },
+    ...onEverySong({ perSecond: 210, max: 10_000 }),
   },
   3: {
     shooter: { perSecond: 1000, max: 5_000_000 },
@@ -226,6 +257,7 @@ export const SCORE_LIMITS: Record<GameVersion, Record<ScoreGameId, { perSecond: 
     doubles: { perSecond: 0, max: 0 },
     // Nor Stack.
     stack: { perSecond: 0, max: 0 },
+    ...onEverySong({ perSecond: 0, max: 0 }),
   },
   4: {
     // Swoop v4 is v3's bird and scoring on harder late days (shorter days and
@@ -242,6 +274,7 @@ export const SCORE_LIMITS: Record<GameVersion, Record<ScoreGameId, { perSecond: 
     snakes: { perSecond: 0, max: 0 },
     doubles: { perSecond: 0, max: 0 },
     stack: { perSecond: 0, max: 0 },
+    ...onEverySong({ perSecond: 0, max: 0 }),
   },
 };
 
@@ -268,7 +301,7 @@ const RUN_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 export type QueuedScore = {
   /** Made on the phone when the run ends; retries send the same one. */
   runId: string;
-  game: GameId;
+  game: ScoreGameId;
   version?: GameVersion;
   score: number;
   durationMs: number;
@@ -356,7 +389,7 @@ const isQueuedScore = (value: unknown): value is QueuedScore => {
   return (
     typeof entry.runId === "string" &&
     typeof entry.game === "string" &&
-    isGameId(entry.game) &&
+    isScoreGameId(entry.game) &&
     (entry.version === undefined || isGameVersion(entry.version)) &&
     typeof entry.score === "number" &&
     typeof entry.durationMs === "number" &&
@@ -375,9 +408,9 @@ export const parseQueue = (saved: string): QueuedScore[] => {
   }
 };
 
-export type LocalBests = Record<GameId, number>;
+export type LocalBests = Record<ScoreGameId, number>;
 
-export const NO_BESTS: LocalBests = { shooter: 0, runner: 0, flappy: 0, glider: 0, hop: 0, chase: 0, crossing: 0, slicer: 0, snakes: 0, doubles: 0, stack: 0 };
+export const NO_BESTS: LocalBests = { shooter: 0, runner: 0, flappy: 0, glider: 0, hop: 0, chase: 0, crossing: 0, slicer: 0, snakes: 0, doubles: 0, stack: 0, ...onEverySong(0) };
 
 /**
  * Saves bests with the reset and version each was made under, so a later reset
@@ -398,7 +431,7 @@ export const parseBests = (saved: string): LocalBests => {
       typeof record.resets === "object" && record.resets !== null ? (record.resets as Record<string, unknown>) : {};
     const versions =
       typeof record.versions === "object" && record.versions !== null ? (record.versions as Record<string, unknown>) : {};
-    const best = (game: GameId) => {
+    const best = (game: ScoreGameId) => {
       const value = record[game];
       const savedAfter = resets[game] ?? 0;
       if (savedAfter !== (SCORES_RESET_AT[game] ?? 0)) return 0;
@@ -406,14 +439,16 @@ export const parseBests = (saved: string): LocalBests => {
       if (savedVersion !== CURRENT_GAME_VERSION[game]) return 0;
       return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
     };
-    return { shooter: best("shooter"), runner: best("runner"), flappy: best("flappy"), glider: best("glider"), hop: best("hop"), chase: best("chase"), crossing: best("crossing"), slicer: best("slicer"), snakes: best("snakes"), doubles: best("doubles"), stack: best("stack") };
+    return { shooter: best("shooter"), runner: best("runner"), flappy: best("flappy"), glider: best("glider"), hop: best("hop"), chase: best("chase"), crossing: best("crossing"), slicer: best("slicer"), snakes: best("snakes"), doubles: best("doubles"), stack: best("stack"), "beat-garden": best("beat-garden"), "beat-metro": best("beat-metro"), "beat-beach": best("beat-beach") };
   } catch {
     return { ...NO_BESTS };
   }
 };
 
-export const withBest = (bests: LocalBests, game: GameId, score: number): LocalBests =>
+export const withBest = (bests: LocalBests, game: ScoreGameId, score: number): LocalBests =>
   score > bests[game] ? { ...bests, [game]: score } : bests;
+
+export const bestOnGame = (bests: LocalBests, game: GameId): number => Math.max(...boardsOf(game).map((board) => bests[board]));
 
 /** Places on a game's podium, over its leaderboard. */
 export const PODIUM_PLACES = 3;
@@ -450,7 +485,7 @@ export const playingLine = (names: readonly string[], count: number, more = fals
   return `${shown.join(", ")} and ${others} are playing`;
 };
 
-export type BestRuns = Partial<Record<GameId, QueuedScore>>;
+export type BestRuns = Partial<Record<ScoreGameId, QueuedScore>>;
 export type BestRunsByAccount = Record<string, BestRuns>;
 
 const SIGNED_OUT = "";
@@ -466,7 +501,7 @@ export const parseBestRuns = (saved: string, now: number): BestRunsByAccount => 
     for (const [account, value] of Object.entries(accounts)) {
       const record = typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
       const runs: BestRuns = {};
-      for (const game of GAME_IDS) {
+      for (const game of SCORE_GAME_IDS) {
         const run = record[game];
         if (isQueuedScore(run) && run.game === game && stillCounts(run, now)) runs[game] = run;
       }
@@ -491,7 +526,7 @@ export const runsOf = (accounts: BestRunsByAccount, account: string | null): Bes
 
 export const bestsFromRuns = (runs: BestRuns): LocalBests => {
   const bests = { ...NO_BESTS };
-  for (const game of GAME_IDS) bests[game] = runs[game]?.score ?? 0;
+  for (const game of SCORE_GAME_IDS) bests[game] = runs[game]?.score ?? 0;
   return bests;
 };
 
@@ -501,7 +536,7 @@ export const shownBests = (local: LocalBests, server: ServerBests | null | undef
   if (!server) return local;
   const shown = { ...local };
   for (const { game, score } of server) {
-    if (isGameId(game) && score > shown[game]) shown[game] = score;
+    if (isScoreGameId(game) && score > shown[game]) shown[game] = score;
   }
   return shown;
 };
@@ -513,7 +548,7 @@ export const bestsToSync = (
   now: number,
   tried: ReadonlySet<string> = new Set()
 ): QueuedScore[] =>
-  GAME_IDS.flatMap((game) => {
+  SCORE_GAME_IDS.flatMap((game) => {
     const run = runs[game];
     const onServer = server.find((row) => row.game === game)?.score ?? 0;
     if (!run || run.score <= onServer || tried.has(run.runId) || !stillCounts(run, now)) return [];

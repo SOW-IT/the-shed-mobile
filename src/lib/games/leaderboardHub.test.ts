@@ -26,6 +26,16 @@ describe("your place on the hub", () => {
   });
 });
 
+test("Beat shows your place on the song you've scored highest on", () => {
+  const songs = [
+    { game: "beat-garden" as const, score: 9_000, rank: 4 },
+    { game: "beat-metro" as const, score: 7_000, rank: 1 },
+    { game: "beat-beach" as const, score: 9_000, rank: 2 },
+  ];
+  expect(placeLine(songs, "beat", 100)).toBe("You: 2nd");
+  expect(bestFigures(9_000, songs, "beat")).toEqual({ best: "9,000", place: "2nd" });
+});
+
 describe("a game's best on the Games list", () => {
   test("carries your place when the best shown is the one on the board", () => {
     expect(bestFigures(4_210, places, "runner")).toEqual({ best: (4_210).toLocaleString(), place: "3rd" });

@@ -77,6 +77,7 @@ const ARCADE = (id, query, play = async () => hold(250)) => ({
 });
 const GAMES = [
   ARCADE("stack", "?autoplay=100000"),
+  ARCADE("beat", "?autoplay=10000"),
   ARCADE("hop", "?autoplay=100000"),
   ARCADE("chase", "?autoplay=100000"),
   ARCADE("crossing", "?autoplay=100000"),
