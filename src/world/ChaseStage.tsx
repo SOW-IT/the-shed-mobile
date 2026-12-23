@@ -29,15 +29,16 @@ const LAND = {
   farm: require("../../assets/images/arcade/dash-farm.png") as number,
 };
 
-const Panorama = memo(function Panorama({ source, width, height, offset, opacity = 1 }: {
-  source: number; width: number; height: number; offset: number; opacity?: number;
+const Panorama = memo(function Panorama({ source, width, height, offset, opacity = 1, copies = 2 }: {
+  source: number; width: number; height: number; offset: number; opacity?: number; copies?: number;
 }) {
   // One pixel of bleed keeps fractional camera shifts from opening a seam.
   const tile = useMemo(() => ({ width: width + 1, marginRight: -1, height }), [width, height]);
   return (
     <View style={[styles.strip, { opacity, transform: [{ translateX: -width * offset }] }]}>
-      <Image source={source} fadeDuration={0} style={tile} resizeMode="stretch" />
-      <Image source={source} fadeDuration={0} style={tile} resizeMode="stretch" />
+      {Array.from({ length: copies }, (_, i) => (
+        <Image key={`span-${i}`} source={source} fadeDuration={0} style={tile} resizeMode="stretch" />
+      ))}
     </View>
   );
 });
@@ -47,14 +48,32 @@ export const ChaseSky = ({ scene, width }: { scene: ChaseScene; width: number })
   const { world, next, blend, clouds, woods } = scene.backdrop;
   const height = Math.max(0, scene.horizon);
   const daylight = 1 - scene.night * 0.82;
-  const hills = { width: width * 1.6, height: Math.min(width * 0.36, height * 0.65), offset: woods };
+  // Scale both dimensions together. Extra copies cover wider boards.
+  const hillHeight = Math.min(width * 0.36, height * 0.85);
+  const span = hillHeight * 1.6 / 0.36;
+  if (span < 1) return null;
+  const copies = 1 + Math.ceil(width / span);
+  // Composite the incoming sky as a group over the intact outgoing one.
+  // Fading both landscapes separately lets sky through their opaque bases.
+  const landscape = (key: keyof typeof LAND, opacity: number) => (
+    <View
+      key={key}
+      needsOffscreenAlphaCompositing={opacity > 0 && opacity < 1}
+      style={[StyleSheet.absoluteFill, { backgroundColor: scene.sky, opacity }]}
+    >
+      {opacity > 0 && (
+        <>
+          <Image source={LIGHT} fadeDuration={0} resizeMode="stretch" style={[StyleSheet.absoluteFill, { width, height, opacity: daylight * (1 - scene.dusk) }]} />
+          <Panorama width={width * 1.5} height={height} offset={clouds} source={CLOUDS} opacity={daylight} />
+        </>
+      )}
+      <Panorama width={span} height={hillHeight} offset={woods} source={LAND[key]} copies={copies} />
+    </View>
+  );
   return (
-    <View style={[styles.layer, { height: height + 1, backgroundColor: scene.sky, overflow: "hidden" }]}>
-      <Image source={LIGHT} fadeDuration={0} resizeMode="stretch" style={[StyleSheet.absoluteFill, { width, height, opacity: daylight * (1 - scene.dusk) }]} />
-      <Panorama width={width * 1.5} height={height} offset={clouds} source={CLOUDS} opacity={daylight} />
-      <Panorama key={world} {...hills} source={LAND[world]} opacity={1 - blend} />
-      {/* Decode ahead of the fade and retain the mounted images across the handoff. */}
-      <Panorama key={next} {...hills} source={LAND[next]} opacity={blend} />
+    <View style={[styles.layer, { height: height + 1, overflow: "hidden" }]}>
+      {landscape(world, 1)}
+      {landscape(next, blend)}
     </View>
   );
 };
