@@ -50,14 +50,19 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, at
   const dark = useDark(field, calm, !calm && !hard);
   // The UI thread's frames while the sample runs: it can fall behind when JS doesn't, and the other way round.
   const ui = useSharedValue(uiSample());
-  useFrameCallback(({ timestamp }) => {
+  // Handed to JS once, whole: JS isn't told of what `modify` does quietly, and would go on reading its first copy.
+  const uiGaps = useSharedValue<number[] | null>(null);
+  const uiFrames = useFrameCallback(({ timestamp }) => {
     "worklet";
     ui.modify((taken) => {
       "worklet";
       uiFrame(taken, timestamp);
       return taken;
     }, false);
-  }, bench !== null && bench !== undefined);
+    if (uiGaps.get() === null && ui.get().done) uiGaps.set(ui.get().gaps);
+  }, false);
+  // Not by `autostart`, which only counts when the page first opens: a link to another scene keeps the page.
+  useEffect(() => uiFrames.setActive(bench !== null), [uiFrames, bench]);
   const [drawn, setDrawn] = useState<string | null>(null);
   useEffect(holdAppChrome, []);
   useEffect(() => {
@@ -72,13 +77,14 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, at
     const shown = readyId(scene, light, hard);
     let reading: ReturnType<NonNullable<typeof sample>> = null;
     ui.set(uiSample());
+    uiGaps.set(null);
     const show = () => {
       if (!bench) return frames.set(darkTestView(scene, SCENE_EPOCH + Date.now() - start, walking));
       const elapsed = performance.now() - begin;
       frames.set(crowdView(at ?? elapsed, !bench.startsWith("bench-walk"), map, bench.startsWith("bench-spells")));
       if (!sample) return;
       reading ??= sample(elapsed);
-      const uiReading = reading ? uiRead(ui.get(), elapsed) : undefined;
+      const uiReading = reading ? uiRead(uiGaps.get(), elapsed) : undefined;
       if (uiReading === undefined) return;
       setResult(bench + " " + JSON.stringify({ ...reading, ui: uiReading }));
       sample = null;
@@ -96,7 +102,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, at
     show();
     next = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(next);
-  }, [frames, scene, walking, light, hard, bench, ready, map, at, ui]);
+  }, [frames, scene, walking, light, hard, bench, ready, map, at, ui, uiGaps]);
   return (
     <>
       <Sideways turned={sideways.turned}>

@@ -38,17 +38,18 @@ test("the UI thread times its own window, and is waited for", () => {
   const sample = uiSample();
   for (let ms = 0; ms < 14990; ms += 20) uiFrame(sample, 500 + ms);
   expect(sample.gaps).toHaveLength(599);
-  // JS is done, the UI thread isn't: no part reading.
-  expect(uiRead(sample, 15010)).toBeUndefined();
+  expect(sample.done).toBe(false);
   uiFrame(sample, 500 + 15040);
-  expect(uiRead(sample, 15050)).toEqual({ fps: 49.8, meanMs: 20.07, p95Ms: 20, worstMs: 60, over33: 1 });
+  expect(sample.done).toBe(true);
+  expect(uiRead(sample.gaps, 15050)).toEqual({ fps: 49.8, meanMs: 20.07, p95Ms: 20, worstMs: 60, over33: 1 });
   uiFrame(sample, 500 + 15060);
   expect(sample.gaps).toHaveLength(600);
 });
 
-test("a UI thread that never finishes reads as missing, not as nought", () => {
-  expect(uiRead(uiSample(), 16000)).toBeUndefined();
-  expect(uiRead(uiSample(), 17100)).toBeNull();
+test("a UI thread that never finishes is waited for, then reads as missing, not as nought", () => {
+  expect(uiRead(null, 15010)).toBeUndefined();
+  expect(uiRead(null, 17100)).toBeNull();
+  expect(uiRead([], 15010)).toBeNull();
 });
 
 test("the Metro warns, passes and clears once per lap, with no train on other maps", () => {

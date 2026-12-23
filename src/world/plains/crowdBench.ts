@@ -61,7 +61,7 @@ export const crowdView = (elapsed: number, fight: boolean, map: PlainsMap = "rui
 const SAMPLED = { from: WARMUP_MS, to: WARMUP_MS + SAMPLE_MS };
 
 /** The UI thread's own sample, timed by its own frames: a hitch in JS neither cuts it short nor hides one of its gaps. */
-export type UiSample = { first: number | null; last: number; gaps: number[]; done: boolean };
+type UiSample = { first: number | null; last: number; gaps: number[]; done: boolean };
 export const uiSample = (): UiSample => ({ first: null, last: 0, gaps: [], done: false });
 /** One more UI frame, at `at` ms. */
 export const uiFrame = (sample: UiSample, at: number) => {
@@ -74,15 +74,15 @@ export const uiFrame = (sample: UiSample, at: number) => {
 };
 /** How long to wait for a UI thread that is still sampling once JS is done, before calling its reading missing. */
 const UI_WAIT_MS = 2000;
-/** The UI thread's reading, undefined while there's still one to wait for, or null if it never finished. */
-export const uiRead = (sample: UiSample, elapsed: number) => {
-  if (sample.done) return gapsRead(sample.gaps);
+/** The UI thread's reading of its finished `gaps`, undefined while there's still one to wait for, or null if it never finished. */
+export const uiRead = (gaps: readonly number[] | null, elapsed: number) => {
+  if (gaps) return gapsRead(gaps);
   return elapsed > SAMPLED.to + UI_WAIT_MS ? null : undefined;
 };
 
 // JS animation callbacks, not GPU presents. Record only after the field is laid out.
 /** How smooth these gaps between frames are, in ms: the average, the 95th in 100 and the worst. Null if there are none. */
-export const gapsRead = (gaps: readonly number[]) => {
+const gapsRead = (gaps: readonly number[]) => {
   if (gaps.length === 0) return null;
   const sorted = [...gaps].sort((a, b) => a - b);
   const ms = sorted.reduce((sum, gap) => sum + gap, 0);
