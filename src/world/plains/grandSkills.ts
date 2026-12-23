@@ -188,6 +188,9 @@ const cleave = (paint: Painter, cast: Cast, zone: ZoneOf<"cleave">, now: number)
   if (cast.rank > 0.4 && t > 90) paint.lay("release", "arc2", { art: "slash-gold", x: zone.x, z: zone.z, flat: true, wide: 0.66 * sweepAcross(zone.size), opacity: 0.8 * (1 - clamp01((t - 160) / 340)), turn: along(zone.heading) });
   const at = ahead(zone, zone.heading, zone.size * 0.5);
   sparks(paint, cast, "spark", at, t, "gold", zone.size * (0.5 + 0.3 * cast.might));
+  // Lights along the arc as it is trained: none at rank 1, five at rank 5.
+  const lights = Math.round((cast.mine ? 5 : 2) * cast.rank);
+  for (let n = 0; n < lights; n++) paint.lay("release", `light${n}`, { art: "pillar-gold", ...ahead(zone, zone.heading + 2.4 * ((n + 0.5) / lights - 0.5), 0.8 * zone.size), stands: true, wide: 0.7 + 0.5 * cast.might, stretch: 0.6 + 0.5 * cast.might, opacity: 0.85 * clamp01((t - 24 * n) / 80) * (1 - clamp01((t - 200) / 340)) });
   dustOut(paint, "dust", at, zone.size * 0.6, t, 4);
 };
 
