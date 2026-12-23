@@ -549,13 +549,10 @@ export const chase = {
   archLeaf: "#5B9E5F",
   archRose: "#E8829B",
   terraceFence: "#B7845E",
-  cloud: "rgba(255, 255, 255, 0.85)",
   shedWall: "#F3E9D2",
   shedRoof: "#C9603A",
   shedDoor: "#8A5A3A",
   shedWindow: "#BFE3EE",
-  /** The line of far trees along the horizon. */
-  treeline: "#8CC28A",
   /** A chaser's name, over their head. */
   tagText: "#1F3A33",
 } as const;
