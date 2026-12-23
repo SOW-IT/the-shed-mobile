@@ -2,7 +2,7 @@ import type { Hole } from "../../../shared/golf/physics";
 import { FIT, type View } from "../../lib/golf/golfView";
 import type { Camera, Vec3 } from "../camera";
 
-const DISTANCE = 24;
+const DISTANCE = 70;
 const EDGE = 0.75;
 const RAIL_TOP = 0.36;
 const DEGREE = Math.PI / 180;

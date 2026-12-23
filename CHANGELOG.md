@@ -8,6 +8,40 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.237] - 2026-12-24
+
+### Added
+- **Eighteen Holes in Mini Golf.** The nine you know, then nine much harder
+  ones: long snaking lanes, narrow paths over water, double jumps, tunnels that
+  lead the wrong way and plenty of moving parts. It has its own leaderboard, and
+  the last nine allow up to 12 hits a hole.
+
+### Fixed
+- **Mini Golf's course looks level from the side.** The view no longer leans
+  towards the ends of a long hole, turning settles on square-on views, and the
+  hole now looks like a hole from every angle.
+
+## [2.17.236] - 2026-12-24
+
+### Changed
+- **The Plains: a Mage can blink over walls.** Blink, Warp, Nova Step, Singularity and Shock Step cross a wall, rock or water when there is ground to stand on within the blink's reach on the other side. The walls of The Ruins 3, The Mountains 3, The Caverns 4 and The Metro 4 still stop them, and the skill says so while you are there.
+
+### Fixed
+- **Hawks no longer hang in the air doing nothing.** With rock between you, a hawk could never swoop and never moved. It now flies round to where it can.
+
+## [2.17.235] - 2026-12-24
+
+### Added
+- **Beat, a new arcade game.** Pick one of three of the World's songs, Garden
+  Stroll, Night Metro or Beach Day, and tap the notes as they race
+  down the road to the line. The closer to the beat, the more each is worth.
+  Every note Perfect with no extra taps scores 10,000, and each song has its
+  own leaderboard. On the web, use D, F, J and K.
+- **Timing in Beat.** If the notes feel early or late, which is common with
+  Bluetooth, tap along with a steady beat and Beat lines them up with what you
+  hear. You can also nudge it 5 ms at a time. It's on the start card and in the
+  pause menu, and is kept on your phone.
+
 ## [2.17.234] - 2026-12-24
 
 ### Changed

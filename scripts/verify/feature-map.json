@@ -336,6 +336,7 @@
       ],
       "routes": [
         "/games",
+        "/games/beat",
         "/games/cafe",
         "/games/chase",
         "/games/crossing",
@@ -654,6 +655,9 @@
       "routes": [
         "/games/golf",
         "/games/golf?hole=1",
+        "/games/golf?hole=12",
+        "/games/golf?hole=16",
+        "/games/golf?hole=18",
         "/games/golf?hole=5",
         "/games/golf?hole=8"
       ],
@@ -699,6 +703,26 @@
       ],
       "checks": [
         "games-keep-progress"
+      ]
+    },
+    "games-beat": {
+      "narrows": [
+        "games"
+      ],
+      "files": [
+        "assets/games/beat/**",
+        "scripts/beat-charts.mjs",
+        "src/components/games/beatTouch.ts",
+        "src/components/games/{BeatGame,BeatStage,BeatTiming}.tsx",
+        "src/lib/games/{beat,beatCharts,beatOffset,beatRoad,beatTiming,beatTuning,songBoard,songPlayer}.ts"
+      ],
+      "routes": [
+        "/games/beat",
+        "/games/beat?autoplay=2000",
+        "/games/leaderboard?game=beat"
+      ],
+      "checks": [
+        "beat"
       ]
     },
     "games-stack": {
@@ -760,6 +784,7 @@
       ],
       "routes": [
         "/games",
+        "/games/beat",
         "/games/chase",
         "/games/crossing",
         "/games/doubles",

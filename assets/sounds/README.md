@@ -22,4 +22,7 @@ Anything added here from outside must be CC0, with its source and licence
 recorded in this file.
 
 `test-beep.wav` (the native check screen) and the party games' sounds
-(`assets/games/guess/`) came before and aren't made by the script.
+(`assets/games/guess/`) came before and aren't made by the script. Beat's
+steady click (`assets/games/beat/click.m4a`) is made by
+`node scripts/beat-charts.mjs --click`, which also reads the songs' scores for
+Beat's notes: run it again after changing one of them.

@@ -1,0 +1,110 @@
+appId: au.org.sow.theshed
+---
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-leaderboard
+    timeout: 30000
+- openLink: "theshedmobile://games/beat"
+- extendedWaitUntil:
+    visible:
+      id: beat-song-garden
+    timeout: 30000
+- takeScreenshot: "${OUT}/check-beat-start"
+- tapOn:
+    id: beat-open-timing
+- extendedWaitUntil:
+    visible:
+      id: beat-timing-offset
+    timeout: 10000
+- tapOn: "Reset"
+- extendedWaitUntil:
+    visible: "0 ms"
+    timeout: 5000
+- tapOn: "\\+ 5 ms"
+- extendedWaitUntil:
+    visible: "\\+5 ms"
+    timeout: 5000
+- tapOn: "Play the beat"
+- extendedWaitUntil:
+    visible:
+      id: beat-timing-pad
+    timeout: 10000
+- tapOn:
+    id: beat-timing-pad
+    repeat: 11
+    delay: 700
+    waitToSettleTimeoutMs: 100
+- repeat:
+    times: 6
+    while:
+      notVisible: "Measure again"
+    commands:
+      - tapOn:
+          id: beat-timing-pad
+          optional: true
+          waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    visible: "Measure again"
+    timeout: 20000
+- takeScreenshot: "${OUT}/check-beat-timing"
+- tapOn: "Reset"
+- tapOn: "Done"
+- tapOn:
+    id: beat-song-garden
+- extendedWaitUntil:
+    visible:
+      id: beat-note
+    timeout: 10000
+- takeScreenshot: "${OUT}/check-beat-playing"
+- repeat:
+    times: 10
+    commands:
+      - tapOn:
+          id: beat-lanes
+          waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    visible: "Garden Stroll: .*[1-9][0-9]* off beat.*"
+    timeout: 90000
+- tapOn: "Go back"
+- extendedWaitUntil:
+    visible:
+      id: games-open-leaderboard
+    timeout: 20000
+- openLink: "theshedmobile://games/beat?autoplay=2000"
+- extendedWaitUntil:
+    visible:
+      id: beat-song-beach
+    timeout: 20000
+- tapOn:
+    id: beat-song-beach
+- extendedWaitUntil:
+    visible:
+      id: beat-combo
+      text: "[1-9][0-9]"
+    timeout: 40000
+- takeScreenshot: "${OUT}/check-beat-combo"
+- extendedWaitUntil:
+    visible: "Beach Day: .*"
+    timeout: 60000
+- takeScreenshot: "${OUT}/check-beat-over"
+- assertVisible: "Practice run. Not saved."
+- tapOn: "Go back"
+- extendedWaitUntil:
+    visible:
+      id: games-open-leaderboard
+    timeout: 20000
+- openLink: "theshedmobile://games/leaderboard?game=beat&song=metro"
+- extendedWaitUntil:
+    visible:
+      id: segment-metro
+      selected: true
+    timeout: 20000
+- tapOn:
+    id: segment-beach
+- extendedWaitUntil:
+    visible:
+      id: segment-beach
+      selected: true
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-beat-boards"

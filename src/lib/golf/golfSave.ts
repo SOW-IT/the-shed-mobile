@@ -1,4 +1,4 @@
-import { courseFor, GOLF_RULES, isCourse, NINE, type Course } from "../../../shared/golf/course";
+import { courseFor, GOLF_RULES, isCourse, isLong, type Course } from "../../../shared/golf/course";
 import type { Shot } from "../../../shared/golf/physics";
 import { playHole, readShots, totalHits, type HolePlay, type Round } from "../../../shared/golf/round";
 import { addDays } from "../../../shared/twigAbsence";
@@ -70,7 +70,7 @@ export const bestOn = (rounds: readonly SavedRound[], course: string, player: st
 
 export const roundOn = (rounds: readonly SavedRound[], course: string, player: string | null): SavedRound | null =>
   heldBy(
-    rounds.filter((round) => round.course === course && !(course === NINE && isFinished(round))),
+    rounds.filter((round) => round.course === course && !(isLong(course) && isFinished(round))),
     player
   );
 
@@ -84,9 +84,9 @@ export const saveShots = (rounds: readonly SavedRound[], course: string, player:
   if (held?.settled) return rounds;
   const next: SavedRound = { course, rules: GOLF_RULES, owner: player ?? held?.owner ?? null, shots, settled: false };
   const others = rounds.filter((round) => round !== held);
-  if (course !== NINE) return [...others.filter((round) => round.course === NINE), ...lastFew([...others.filter((round) => round.course !== NINE), next])];
+  if (!isLong(course)) return [...others.filter((round) => isLong(round.course)), ...lastFew([...others.filter((round) => !isLong(round.course)), next])];
   if (!isFinished(next)) return [...others, next];
-  const best = bestOn(others.filter((round) => round.owner === next.owner), NINE, next.owner);
+  const best = bestOn(others.filter((round) => round.owner === next.owner), course, next.owner);
   if (best && hitsIn(best) <= hitsIn(next)) return others;
   return [...others.filter((round) => round !== best), next];
 };
@@ -97,7 +97,7 @@ export const dropRound = (rounds: readonly SavedRound[], course: string, player:
 };
 
 export const roundToSend = (rounds: readonly SavedRound[], email: string, today: string): SavedRound | null =>
-  rounds.find((round) => !round.settled && playedBy(round, email) && (round.course === NINE || round.course >= addDays(today, -1)) && isFinished(round)) ?? null;
+  rounds.find((round) => !round.settled && playedBy(round, email) && (isLong(round.course) || round.course >= addDays(today, -1)) && isFinished(round)) ?? null;
 
 const isSame = (a: SavedRound, b: SavedRound) => a.course === b.course && JSON.stringify(a.shots) === JSON.stringify(b.shots);
 

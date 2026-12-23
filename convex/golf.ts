@@ -1,7 +1,7 @@
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { sydneyToday } from "../shared/forms";
-import { courseFor, GOLF_RULES, isGolfDay, NINE } from "../shared/golf/course";
+import { courseFor, GOLF_RULES, isGolfDay, isLong } from "../shared/golf/course";
 import { readRound, scoreRound, totalHits } from "../shared/golf/round";
 import { sydneyMidnight } from "../shared/farm";
 import { addDays } from "../shared/twigAbsence";
@@ -10,6 +10,8 @@ import { awardGolfDay } from "./coins";
 import { MAX_PAGE_SIZE, nameFor, RANK_LIMIT } from "./gameScores";
 import { Ctx, optionalEmail, requireEmail } from "./model";
 
+const AFTER_DAYS = ":";
+
 const roundOf = (ctx: Ctx, email: string, course: string) =>
   ctx.db
     .query("golfRounds")
@@ -17,7 +19,7 @@ const roundOf = (ctx: Ctx, email: string, course: string) =>
     .unique();
 
 const courseProblem = (course: string, today: string): string | null => {
-  if (course === NINE || course === today || course === addDays(today, -1)) return null;
+  if (isLong(course) || course === today || course === addDays(today, -1)) return null;
   return isGolfDay(course) && course < today ? "That course has closed." : "That course isn't open yet.";
 };
 
@@ -36,7 +38,7 @@ export const submitRound = mutation({
     if (early) return refused(early);
     if (rules !== GOLF_RULES) return refused("Update the app to play Mini Golf.");
     const existing = await roundOf(ctx, email, course);
-    if (existing && course !== NINE) return { status: "kept" as const, hits: existing.hits };
+    if (existing && !isLong(course)) return { status: "kept" as const, hits: existing.hits };
     const played = courseFor(course);
     const round = readRound(played, shots);
     const holes = round && scoreRound(played, round);
@@ -93,7 +95,7 @@ export const daysAround = query({
     if (!(await optionalEmail(ctx))) return { earlier: null, later: null };
     const rounds = ctx.db.query("golfRounds");
     const earlier = await rounds.withIndex("by_course_and_hits", (q) => q.lt("course", day)).order("desc").first();
-    const later = await ctx.db.query("golfRounds").withIndex("by_course_and_hits", (q) => q.gt("course", day).lt("course", NINE)).first();
+    const later = await ctx.db.query("golfRounds").withIndex("by_course_and_hits", (q) => q.gt("course", day).lt("course", AFTER_DAYS)).first();
     return { earlier: earlier?.course ?? null, later: later?.course ?? null };
   },
 });
