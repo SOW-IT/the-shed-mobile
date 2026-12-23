@@ -154,6 +154,23 @@ const atFlag = (parts: Strip[], props: ChunkProps, draw: (pieces: Strip[]) => Re
   );
 };
 
+/** A single outline through the same ground samples avoids painting
+ * overlapping columns down to the floor on web. Continue the last slope
+ * underneath the following chunk, just like the native strips. */
+const webEarth = (parts: Strip[], floor: number, overlap: number) => {
+  if (!parts.length) return null;
+  const first = parts[0];
+  const { x0, w, y0, y1 } = parts[parts.length - 1];
+  const edge = parts.map((p) => `${p.x0},${-p.y0}`).join(" ");
+  const end = x0 + w + overlap;
+  const y = -y1 + (y0 - y1) * overlap / w;
+  return (
+    <svg width={1} height={1} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
+      <polygon fill={first.fill} points={`${edge} ${end},${y} ${end},${-floor} ${first.x0},${-floor}`} />
+    </svg>
+  );
+};
+
 /**
  * Shear each column so its top joins the same two ground samples as
  * the grass. Its higher end still reaches the floor. This replaces the
@@ -161,6 +178,7 @@ const atFlag = (parts: Strip[], props: ChunkProps, draw: (pieces: Strip[]) => Re
  */
 const EarthChunk = memo(function EarthChunk(props: ChunkProps) {
   const { floor } = props;
+  if (Platform.OS === "web") return atFlag(strips(props), props, (parts) => webEarth(parts, floor, props.strip / 4));
   return atFlag(strips(props), props, (parts) => (
     <>
       {parts.map(({ key, x0, w, y0, y1, fill }) => (
@@ -500,13 +518,19 @@ const Scene = ({ state, width, height, look }: { state: GliderState; width: numb
   // Over the top of the sky through the day, then down behind the hills at nightfall.
   const sunY = height * (0.07 + 0.11 * (1 - Math.sin(Math.PI * progress)) + 0.3 * Math.max(0, (progress - 0.8) / 0.2) ** 2);
   const dusk = Math.max(0, (progress - 0.72) / 0.28);
+  const glow = 1 - dusk * 0.85;
+  // Fold the glow into the web sky instead of blending a full-screen image.
+  const webSky = Platform.OS === "web" ? {
+    backgroundImage: `linear-gradient(${blend(sky, c.night, glow * 0.2)}, ${sky} 21.5%, ` +
+      `${blend(sky, c.sun, glow * 0.68)} 43%, ${blend(sky, c.star, glow * 0.82)} 64.5%, ${sky} 86%)`,
+  } : null;
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: sky }]} testID="glider-scene">
-      <Image
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: sky, ...webSky }]} testID="glider-scene">
+      {webSky ? null : <Image
         source={SKY}
         resizeMode="stretch"
-        style={[styles.sun, { left: -reach.left, width: width + reach.left + reach.right, height: height * 0.86, opacity: 1 - dusk * 0.85 }]}
-      />
+        style={[styles.sun, { left: -reach.left, width: width + reach.left + reach.right, height: height * 0.86, opacity: glow }]}
+      />}
       {progress > 0.82 && STARS.map((star) => (
         <View
           key={`${star.x}`}
