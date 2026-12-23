@@ -68,6 +68,7 @@ import {
   type QuestId,
   type QuestState,
   isMonsterKind,
+  laterForOlder,
   SAID_BOSSES,
 } from "./plains";
 import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
@@ -141,7 +142,7 @@ export type Stick = { x: number; z: number };
 
 export type ClientMessage =
   /** `back`: this phone was in this room a moment ago and lost its socket, so it asks for the place it stood. */
-  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean; appVersion?: string; delta?: boolean; party?: boolean; upgrades?: boolean; /** The latest round of upgrades this phone can draw (UPGRADE_SET); left out by the first build with upgrades, which knows round 1. */ upgradeSet?: number; ultimates?: boolean; /** It can draw the Giant Monkey and the Giant Bull (SAID_BOSSES). */ bosses?: boolean; /** It draws every flier's own attack from 19 Dec 2026 (`newFlierMove`). */ flyers?: boolean; /** Which drawing of this map it has (`layoutRound`); left out by apps from before maps had layouts, which have the first. */ layout?: number }
+  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean; appVersion?: string; delta?: boolean; party?: boolean; upgrades?: boolean; /** The latest round of upgrades this phone can draw (UPGRADE_SET); left out by the first build with upgrades, which knows round 1. */ upgradeSet?: number; ultimates?: boolean; /** It can draw the Giant Monkey and the Giant Bull (SAID_BOSSES). */ bosses?: boolean; /** It draws every flier's own attack from 19 Dec 2026 (`newFlierMove`). */ flyers?: boolean; /** It has The Mountains' longer attacks from 23 Dec 2026 (`laterForOlder`). */ calmMountains?: boolean; /** Which drawing of this map it has (`layoutRound`); left out by apps from before maps had layouts, which have the first. */ layout?: number }
   | { t: "input"; stick: Stick | null; attack: boolean; rewind?: number; lead?: number; at?: number; from?: { x: number; z: number; heading: number } }
   | { t: "touch"; monster: number; rewind?: number; at?: number }
   | { t: "walk"; to: Stick; at?: number }
@@ -291,6 +292,8 @@ type Player = {
   bosses?: boolean;
   /** It said in its hello it draws every flier's own attack: older phones are sent only the dives they know. */
   flyers?: boolean;
+  /** It said in its hello it has The Mountains' longer attacks: older phones are told each began later. */
+  calmMountains?: boolean;
 };
 
 type PartyAskOpen = { from: string; to: string; kind: PartyAskKind; at: number };
@@ -354,6 +357,7 @@ export class PlainsRoom<Conn> {
   private readonly saysUltimates = new Map<Conn, boolean>();
   private readonly saysBosses = new Map<Conn, boolean>();
   private readonly saysFlyers = new Map<Conn, boolean>();
+  private readonly saysCalmMountains = new Map<Conn, boolean>();
   private readonly departed = new Map<string, { player: Player; leftAt: number }>();
   /** Where each fighter whose socket dropped stood, for KEEP_LOST_MS. */
   private readonly lost = new Map<string, Pick<Fighter, "x" | "z" | "heading" | "shoved"> & { at: number }>();
@@ -409,6 +413,7 @@ export class PlainsRoom<Conn> {
       this.saysUltimates.set(conn, message.ultimates === true);
       this.saysBosses.set(conn, message.bosses === true);
       this.saysFlyers.set(conn, message.flyers === true);
+      this.saysCalmMountains.set(conn, message.calmMountains === true);
       if (this.wrongLayout(conn, message.layout)) return;
     }
     if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false, message.touch === true, message.from, message.back === true, typeof message.appVersion === "string" ? message.appVersion : undefined, message.delta === true, message.party === true, message.upgrades === true ? upgradeSetOf(message.upgradeSet) : 0);
@@ -475,6 +480,7 @@ export class PlainsRoom<Conn> {
     this.saysUltimates.delete(conn);
     this.saysBosses.delete(conn);
     this.saysFlyers.delete(conn);
+    this.saysCalmMountains.delete(conn);
     this.waiting.delete(conn);
     this.admitting.delete(conn);
     const player = this.players.get(conn);
@@ -548,9 +554,11 @@ export class PlainsRoom<Conn> {
     player.ultimates = this.saysUltimates.get(conn) === true;
     player.bosses = saysBosses;
     player.flyers = saysFlyers;
+    player.calmMountains = this.saysCalmMountains.get(conn) === true;
     this.saysUltimates.delete(conn);
     this.saysBosses.delete(conn);
     this.saysFlyers.delete(conn);
+    this.saysCalmMountains.delete(conn);
     this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, slots: slotsFor(skills, joined.hud), ...(job ? learnedFields(jobSkills, upgradeSet) : {}), ...(Object.keys(readyAt).length > 0 ? { readyAt: readyKnownBefore(readyAt, upgradeSet) } : {}) });
     this.start();
     this.claimForOldApp(conn, player);
@@ -1097,8 +1105,8 @@ export class PlainsRoom<Conn> {
 }
 
 /** Whether a phone can draw something: upgrades and the newer bosses by what it said in its hello, the rest by its version. */
-const canDraw = (to: Pick<Player, "upgradeSet" | "bosses" | "flyers">, version: string | undefined, capability: PlainsCapability) =>
-  capability === "upgrades" ? to.upgradeSet > 0 : capability === "flyers" ? to.flyers === true : isMonsterKind(capability) && SAID_BOSSES.includes(capability) ? to.bosses === true : supports(version, capability);
+const canDraw = (to: Pick<Player, "upgradeSet" | "bosses" | "flyers" | "calmMountains">, version: string | undefined, capability: PlainsCapability) =>
+  capability === "upgrades" ? to.upgradeSet > 0 : capability === "flyers" ? to.flyers === true : capability === "calm-mountains" ? to.calmMountains === true : isMonsterKind(capability) && SAID_BOSSES.includes(capability) ? to.bosses === true : supports(version, capability);
 
 const moveSeen = (move: Move): Move => ({
   kind: move.kind,
@@ -1106,6 +1114,8 @@ const moveSeen = (move: Move): Move => ({
   from: spot2(move.from),
   to: spot2(move.to),
   ...(move.step === undefined ? {} : { step: move.step }),
+  // Without it a phone draws the bird's dive from before 19 Dec, whose mark goes before the hit (CodeRabbit on #1055).
+  ...(move.flyers ? { flyers: true as const } : {}),
   ...(move.shots === undefined ? {} : { shots: move.shots.map((shot) => ({ at: shot.at, to: spot2(shot.to), ...(shot.from === undefined ? {} : { from: spot2(shot.from) }) })) }),
 });
 
@@ -1132,6 +1142,12 @@ const leftKnownBefore = (event: FieldEvent, monsterKinds: ReadonlyMap<number, Mo
   return rest;
 };
 
+/** An attack in The Mountains for a phone from before they grew longer: begun later, so its mark goes as the hit lands. */
+const begunLater = (m: SeenMonster): SeenMonster => {
+  const by = laterForOlder(m.kind);
+  if (by === 0) return m;
+  return { ...m, ...(m.move ? { move: { ...m.move, at: m.move.at + by } } : {}), ...(typeof m.stompAt === "number" ? { stompAt: m.stompAt + by } : {}) };
+};
 const withoutMove = ({ move: _move, ...m }: SeenMonster): SeenMonster => m;
 /** A landing an older phone has no move for: the hawk's strafe, the vulture's bones, the eagle's shock wave, the bat's later bites. */
 const newFlierLanding = (kind: MonsterKind, event: Extract<FieldEvent, { kind: "landed" }>) =>
@@ -1155,7 +1171,8 @@ export const filterStateFor = (
   // A phone from before 19 Dec draws a flier's old dive and nothing else: it is sent the rest as no move at all, so it
   // draws the bird in the air where the room has it, and isn't hurt by what it can't see (`newFlierMove`).
   const flyers = can(version, "flyers");
-  const monsters = flyers ? hpShown : hpShown.map((m) => (m.move && newFlierMove(m.kind, m.move) ? withoutMove(m) : m));
+  const timed = can(version, "calm-mountains") ? hpShown : hpShown.map(begunLater);
+  const monsters = flyers ? timed : timed.map((m) => (m.move && newFlierMove(m.kind, m.move) ? withoutMove(m) : m));
   const classes = can(version, "class-skills");
   const set = can(version, "upgrades") ? upgradeSet : 0;
   const events: FieldEvent[] = [];

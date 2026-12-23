@@ -56,11 +56,8 @@ const helpers = () => {
     window.runIds++;
     return randomUUID();
   };
-  // Where the plane is: the fuselage is the one 10 by 30 view on the board.
-  window.planeX = () => {
-    const plane = [...document.querySelectorAll('[data-testid="game-board"] *')].find((e) => e.offsetWidth === 10 && e.offsetHeight === 30);
-    return plane ? plane.getBoundingClientRect().x : null;
-  };
+  // Where the plane is.
+  window.planeX = () => document.querySelector('[data-testid="shooter-plane"]')?.getBoundingClientRect().x ?? null;
   // Whether the plane is where it was for this many frames in a row, or moved.
   window.planeHolds = async (frames) => {
     const at = window.planeX();

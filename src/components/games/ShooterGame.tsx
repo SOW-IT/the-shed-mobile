@@ -9,25 +9,39 @@ import type { LeaveGuard } from "./GameFrame";
 import type { Size } from "@/lib/games/fit";
 import { GAME_VIEWS } from "@/lib/games/playArea";
 import { useBoardReach } from "./boardReach";
+import { Sprite, usePreloaded } from "./Sprite";
+import { useReducedMotion } from "react-native-reanimated";
 
 const c = fixedColours.games.shooter;
 const PHONE_BOARD = { width: 390, height: GAME_VIEWS.shooter.size };
 /** A new run, to check a run kept on the phone against (useGameSession). */
 const FRESH_SHOOTER = () => newShooter(PHONE_BOARD.width, PHONE_BOARD.height, 1);
-/** Arrow keys move the plane this many points a second. */
 const SKY = require("../../../assets/images/arcade/shooter-sky.png") as number;
 const STARS = require("../../../assets/images/arcade/shooter-stars.png") as number;
 const WISPS = require("../../../assets/images/arcade/shooter-wisps.png") as number;
 const PLANE = require("../../../assets/images/arcade/shooter-plane.png") as number;
+/** An enemy's picture and its hit circle, made once so only its place changes from frame to frame. */
+const enemyArt = (source: number, radius: number, colour: string) => ({
+  source,
+  size: radius * 2,
+  style: { width: radius * 2, height: radius * 2 },
+  plain: { backgroundColor: colour, borderRadius: radius },
+});
 const ENEMIES = {
-  small: { source: require("../../../assets/images/arcade/shooter-small.png") as number, size: SHOOTER.smallRadius * 2 },
-  fast: { source: require("../../../assets/images/arcade/shooter-fast.png") as number, size: SHOOTER.fastRadius * 2 },
-  big: { source: require("../../../assets/images/arcade/shooter-big.png") as number, size: SHOOTER.bigRadius * 2 },
-  giant: { source: require("../../../assets/images/arcade/shooter-giant.png") as number, size: SHOOTER.giantRadius * 2 },
+  small: enemyArt(require("../../../assets/images/arcade/shooter-small.png") as number, SHOOTER.smallRadius, c.enemy),
+  fast: enemyArt(require("../../../assets/images/arcade/shooter-fast.png") as number, SHOOTER.fastRadius, c.enemyFast),
+  big: enemyArt(require("../../../assets/images/arcade/shooter-big.png") as number, SHOOTER.bigRadius, c.enemyBig),
+  giant: enemyArt(require("../../../assets/images/arcade/shooter-giant.png") as number, SHOOTER.giantRadius, c.enemyGiant),
 };
+const PLANE_ART = {
+  style: { width: SHOOTER.planeSize, height: SHOOTER.planeSize },
+  plain: { backgroundColor: c.wing, borderRadius: SHOOTER.planeSize / 2 },
+};
+const PIECES = [PLANE, ...Object.values(ENEMIES).map(({ source }) => source)];
 /** How fast the stars and the cloud go by, in board units a second. */
 const STARS_SPEED = 9;
 const WISPS_SPEED = 30;
+/** Arrow keys move the plane this many points a second. */
 const KEY_SPEED = 340;
 
 const at = (x: number, y: number, size: number) => ({
@@ -38,7 +52,7 @@ const Plane = ({ x, y }: { x: number; y: number }) => {
   const s = SHOOTER.planeSize;
   return (
     <View testID="shooter-plane" style={[styles.entity, { width: s, height: s }, at(x, y, s)]} pointerEvents="none">
-      <Image source={PLANE} fadeDuration={0} style={{ width: s, height: s }} />
+      <Sprite source={PLANE} {...PLANE_ART} />
     </View>
   );
 };
@@ -58,8 +72,12 @@ const Scene = ({ state }: { state: ShooterState }) => (
       );
     })}
     {state.enemies.map((enemy) => {
-      const { source, size } = ENEMIES[enemy.kind];
-      return <Image key={enemy.id} source={source} fadeDuration={0} style={[styles.enemy, { width: size, height: size }, at(enemy.x, enemy.y, size)]} />;
+      const { size, ...art } = ENEMIES[enemy.kind];
+      return (
+        <View key={enemy.id} style={[styles.enemy, at(enemy.x, enemy.y, size)]}>
+          <Sprite {...art} />
+        </View>
+      );
     })}
     <Plane x={state.player.x} y={state.player.y} />
     {state.bullets.map((bullet) => (
@@ -71,35 +89,45 @@ const Scene = ({ state }: { state: ShooterState }) => (
   </>
 );
 
-/** One seamless picture going by, twice over so it always covers the sky. */
-const Passing = ({ source, width, height, shift }: Size & { source: number; shift: number }) => (
-  <View style={[styles.passing, { transform: [{ translateY: (shift % height) - height }] }]}>
-    <PassingPair source={source} width={width} height={height} />
-  </View>
-);
+/** To a third of a point, one pixel on a phone, so a slow layer is drawn again only when it shows. */
+const pixel = (value: number) => Math.round(value * 3) / 3;
 
-const PassingPair = memo(function PassingPair({ source, width, height }: Size & { source: number }) {
-  return (
-    <>
-      {[0, height].map((top) => (
+/** One seamless picture going by, twice over so it always covers the sky. */
+const Passing = memo(function Passing({ source, width, height, shift }: Size & { source: number; shift: number }) {
+  // The pictures stay as they are while the layer moves.
+  const pair = useMemo(
+    () =>
+      [0, height].map((top) => (
         <Image key={top} source={source} fadeDuration={0} resizeMode="stretch" style={[styles.passing, { top, width, height }]} />
-      ))}
-    </>
+      )),
+    [source, width, height]
   );
+  return <View style={[styles.passing, { transform: [{ translateY: shift - height }] }]}>{pair}</View>;
 });
 
 const Sky = ({ width, height, time }: Size & { time: number }) => {
   const reach = useBoardReach();
   const wide = width + reach.left + reach.right;
   const tall = height + reach.top + reach.bottom;
-  return (
-    <View style={[styles.clip, { left: -reach.left, top: -reach.top, width: wide, height: tall }]} pointerEvents="none">
-      <Image source={SKY} fadeDuration={0} resizeMode="cover" style={[styles.passing, { width: wide, height: tall }]} />
-      <Passing source={STARS} width={wide} height={tall} shift={time * STARS_SPEED} />
-      <Passing source={WISPS} width={wide} height={tall} shift={time * WISPS_SPEED} />
-    </View>
+  // The sky holds still for anyone who asks for less motion: only the game moves.
+  const passed = useReducedMotion() ? 0 : time;
+  const stars = pixel((passed * STARS_SPEED) % tall);
+  const wisps = pixel((passed * WISPS_SPEED) % tall);
+  return useMemo(
+    () => (
+      <View style={[styles.clip, { left: -reach.left, top: -reach.top, width: wide, height: tall }]} pointerEvents="none">
+        <Night width={wide} height={tall} />
+        <Passing source={STARS} width={wide} height={tall} shift={stars} />
+        <Passing source={WISPS} width={wide} height={tall} shift={wisps} />
+      </View>
+    ),
+    [reach, wide, tall, stars, wisps]
   );
 };
+
+const Night = memo(function Night({ width, height }: Size) {
+  return <Image source={SKY} fadeDuration={0} resizeMode="cover" style={[styles.passing, { width, height }]} />;
+});
 
 /** Sky Shooter: drag to fly; the plane fires on its own. */
 export const ShooterGame = ({
@@ -115,6 +143,7 @@ export const ShooterGame = ({
   guard?: LeaveGuard;
   startScore?: number;
 }) => {
+  usePreloaded(PIECES);
   const session = useGameSession<ShooterState>("shooter", { fresh: FRESH_SHOOTER });
   const { run, setRun, phase } = session;
   const [board, setBoard] = useState<Size | null>(null);

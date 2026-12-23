@@ -421,7 +421,8 @@ const styles = StyleSheet.create({
   barShade: { position: "absolute", left: 0, right: 0, bottom: 0, height: "30%", opacity: 0.45 },
   hang: { position: "absolute", left: 0, top: 0 },
   vine: { position: "absolute", top: 0, width: 12 },
-  leaves: { position: "absolute", left: -4, bottom: 0, height: 22 },
+  /** Its own colour too: what you hit shows before its picture loads. */
+  leaves: { position: "absolute", left: -4, bottom: 0, height: 22, borderRadius: 11, backgroundColor: c.vine },
   man: { position: "absolute", left: 0, top: 0 },
   standBox: { width: RUNNER.width, height: RUNNER.standHeight },
   slideBox: { width: 40, height: RUNNER.slideHeight },

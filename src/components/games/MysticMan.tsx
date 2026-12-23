@@ -1,8 +1,10 @@
 import { fixedColours } from "@/theme";
-import { Image, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Sprite, usePreloaded } from "./Sprite";
 
 const STANDING = require("../../../assets/images/arcade/runner-man.png") as number;
 const SLIDING = require("../../../assets/images/arcade/runner-slide.png") as number;
+const POSES = [STANDING, SLIDING];
 
 const c = fixedColours.games.runner;
 
@@ -11,10 +13,9 @@ const c = fixedColours.games.runner;
  * glowing eyes. `stride` (0 to 1) swings his legs; sliding lays him low.
  */
 export const MysticMan = ({ sliding, stride, airborne }: { sliding: boolean; stride: number; airborne: boolean }) => {
+  usePreloaded(POSES);
   if (sliding) {
-    return (
-      <Image source={SLIDING} fadeDuration={0} style={styles.slide} />
-    );
+    return <Sprite source={SLIDING} style={styles.slide} plain={styles.plain} />;
   }
   const swing = airborne ? 0.5 : stride;
   const front = Math.round((swing - 0.5) * 10);
@@ -23,7 +24,7 @@ export const MysticMan = ({ sliding, stride, airborne }: { sliding: boolean; str
       <View style={[styles.cape, styles.rim, { backgroundColor: c.cloakDark, transform: [{ skewX: `${-12 - front}deg` }] }]} />
       <View style={[styles.leg, { backgroundColor: c.cloakDark, left: 9 + front }]} />
       <View style={[styles.leg, { backgroundColor: c.cloakDark, left: 15 - front }]} />
-      <Image source={STANDING} fadeDuration={0} style={styles.figure} />
+      <Sprite source={STANDING} style={styles.figure} plain={styles.plain} />
     </View>
   );
 };
@@ -35,4 +36,5 @@ const styles = StyleSheet.create({
   rim: { borderWidth: 1.5, borderColor: c.rim },
   figure: { position: "absolute", left: 0, top: 0, width: 28, height: 48 },
   slide: { width: 40, height: 26 },
+  plain: { backgroundColor: c.cloak, borderRadius: 13 },
 });

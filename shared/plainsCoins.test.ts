@@ -42,12 +42,13 @@ const AREA_DROP: Record<PlainsMap, 1 | 2 | null> = {
 
 /**
  * Daniel, 15 Dec 2026: "lower the amount of coins you get from quests by 30%". 70%, rounded down as on 10 Dec, but
- * never below 1 for a quest that pays: a quest paying 1 can't go lower and still pay.
+ * never below 1 for a quest that pays: a quest paying 1 can't go lower and still pay. Taken once more on 23 Dec 2026,
+ * from what each quest then paid (Daniel: "reduce all quests coins by 30% again").
  */
 const questCoinCut = (coins: number) => (coins === 0 ? 0 : Math.max(1, Math.floor((7 * coins) / 10)));
 
 /**
- * What a quest pays once an area has more than three (15 Dec, Fable on #974): the area's coins all told stay at or under
+ * What a quest paid from 15 to 23 Dec, once an area has more than three (Fable on #974): the area's coins all told stay at or under
  * its first three's after the cuts, each quest scaled to that from its own cut coins, rounded down, at least 1.
  */
 const questCoinSpread = (id: QuestId) => {
@@ -60,7 +61,7 @@ const questCoinSpread = (id: QuestId) => {
 };
 
 /** Each quest's coins before 10 Dec, after that cut (Math.floor(before * 0.7)), and after 15 Dec's (questCoinCut). */
-const QUEST_COINS: Record<string, readonly [before10Dec: number, before15Dec: number, now: number]> = {
+const QUEST_COINS: Record<string, readonly [before10Dec: number, before15Dec: number, after15Dec: number]> = {
   "snail-trouble": [1, 0, 0],
   "more-snail-trouble": [2, 1, 1],
   "feeling-blue": [1, 0, 0],
@@ -172,7 +173,7 @@ const QUEST_COINS: Record<string, readonly [before10Dec: number, before15Dec: nu
   "end-of-the-road": [32, 22, 15],
 };
 
-describe("Plains coins (Daniel, 10 and 15 Dec 2026)", () => {
+describe("Plains coins (Daniel, 10, 15 and 23 Dec 2026)", () => {
   test("spoils sell for 1 coin on maps whose band starts under Lv. 30, and 2 from Lv. 30", () => {
     for (const map of PLAINS_MAPS) {
       const drop = AREA_DROP[map];
@@ -198,20 +199,23 @@ describe("Plains coins (Daniel, 10 and 15 Dec 2026)", () => {
     expect(Math.floor(25 * 0.7)).toBe(17);
   });
 
-  test("15 Dec: an area with a fourth or fifth quest pays no more coins all told than its first three did, and none falls along a signpost", () => {
+  test("15 Dec: an area with a fourth or fifth quest paid no more coins all told than its first three did, and none falls along a signpost, then or now", () => {
     for (const map of PLAINS_MAPS) {
       const here = questsOn(map);
-      const paid = here.reduce((sum, id) => sum + QUESTS[id].coins, 0);
+      const paid = here.reduce((sum, id) => sum + questCoinSpread(id), 0);
       const before = here.slice(0, 3).reduce((sum, id) => sum + QUEST_COINS[id][2], 0);
       expect(paid, map).toBeLessThanOrEqual(before);
       if (here.length > 3) expect(paid, map).toBeGreaterThanOrEqual(before - here.length);
-      for (let i = 1; i < here.length; i++) expect(QUESTS[here[i]].coins, here[i]).toBeGreaterThanOrEqual(QUESTS[here[i - 1]].coins);
+      for (let i = 1; i < here.length; i++) {
+        expect(questCoinSpread(here[i]), here[i]).toBeGreaterThanOrEqual(questCoinSpread(here[i - 1]));
+        expect(QUESTS[here[i]].coins, here[i]).toBeGreaterThanOrEqual(QUESTS[here[i - 1]].coins);
+      }
     }
-    expect(questsOn("ruins1").map((id) => QUESTS[id].coins)).toEqual([3, 4, 5, 5]);
-    expect(questsOn("desert3").map((id) => QUESTS[id].coins)).toEqual([6, 6, 6, 6, 7]);
+    expect(questsOn("ruins1").map(questCoinSpread)).toEqual([3, 4, 5, 5]);
+    expect(questsOn("desert3").map(questCoinSpread)).toEqual([6, 6, 6, 6, 7]);
   });
 
-  test("15 Dec: every quest pays 70% of its 10 Dec coins, rounded down, at least 1, and the class quest too", () => {
+  test("15 Dec: every quest paid 70% of its 10 Dec coins, rounded down, at least 1, and the class quest too", () => {
     expect(questCoinCut(5)).toBe(3);
     expect(questCoinCut(4)).toBe(2);
     expect(questCoinCut(2)).toBe(1);
@@ -219,19 +223,25 @@ describe("Plains coins (Daniel, 10 and 15 Dec 2026)", () => {
     for (const id of QUEST_IDS) {
       const [, before, now] = QUEST_COINS[id];
       expect(now, id).toBe(questCoinCut(before));
-      expect(QUESTS[id].coins, id).toBe(questCoinSpread(id));
     }
-    // Every paying quest is cut, but for the one that paid 1 and so stays at 1.
-    expect(QUEST_IDS.filter((id) => QUESTS[id].coins > 0 && QUESTS[id].coins >= QUEST_COINS[id][1])).toEqual(["more-snail-trouble"]);
-    expect(QUEST_IDS.filter((id) => QUESTS[id].coins === 0)).toEqual(["snail-trouble", "feeling-blue", "stumped"]);
     const total = (at: 1 | 2) => QUEST_IDS.reduce((sum, id) => sum + QUEST_COINS[id][at], 0);
     // 684 and 446 at the cut (#971), with The Metro 1's three since (52 and 35), 15 Dec's eighteen fourth and fifth
     // quests (304 and 205), The Metro 2's three (55 and 37), The Metro 3's (62 and 42) and The Metro 4's (66 and 45).
     expect([total(1), total(2)]).toEqual([684 + 52 + 304 + 55 + 62 + 66, 446 + 35 + 205 + 37 + 42 + 45]);
-    // Paid now: the 446 + 35 + 37 + 42 + 45 of the first three on every signpost, less the 25 the spread rounds away. More quests,
+    // Paid until 23 Dec: the 446 + 35 + 37 + 42 + 45 of the first three on every signpost, less the 25 the spread rounds away. More quests,
     // no more coins.
-    expect(QUEST_IDS.reduce((sum, id) => sum + QUESTS[id].coins, 0)).toBe(446 + 35 + 37 + 42 + 45 - 25);
-    expect(CLASS_QUEST_COINS).toBe(questCoinCut(17));
-    expect(CLASS_QUEST_COINS).toBe(11);
+    expect(QUEST_IDS.reduce((sum, id) => sum + questCoinSpread(id), 0)).toBe(446 + 35 + 37 + 42 + 45 - 25);
+    expect(questCoinCut(17)).toBe(11);
+  });
+
+  test("23 Dec: every quest pays 70% of what it paid after 15 Dec, rounded down, at least 1, and the class quest too", () => {
+    for (const id of QUEST_IDS) expect(QUESTS[id].coins, id).toBe(questCoinCut(questCoinSpread(id)));
+    // Every paying quest is cut, but for the four that paid 1 and so stay at 1.
+    expect(QUEST_IDS.filter((id) => QUESTS[id].coins > 0 && QUESTS[id].coins >= questCoinSpread(id))).toEqual(["more-snail-trouble", "still-feeling-blue", "still-stumped", "snail-season"]);
+    expect(QUEST_IDS.filter((id) => QUESTS[id].coins === 0)).toEqual(["snail-trouble", "feeling-blue", "stumped"]);
+    // 580 before.
+    expect(QUEST_IDS.reduce((sum, id) => sum + QUESTS[id].coins, 0)).toBe(366);
+    expect(CLASS_QUEST_COINS).toBe(questCoinCut(11));
+    expect(CLASS_QUEST_COINS).toBe(7);
   });
 });

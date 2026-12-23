@@ -8,6 +8,48 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.234] - 2026-12-24
+
+### Changed
+- **CI's unit tests finish well inside their time limit again.** Tests that coverage doesn't measure run without it, and
+  Mini Golf's test solver tries the likeliest putts first.
+
+## [2.17.233] - 2026-12-24
+
+### Changed
+- Fly between weathered harbour posts over a coastal village in Flap.
+- Climb from a forest at dawn through a sea of clouds to the northern lights in Hop. Look for mossy ledges, moving gondolas, cracked ice and spring flowers.
+
+## [2.17.232] - 2026-12-23
+
+### Added
+- **Mini Golf.** 3D golf in Games and the World's arcade. Each hole opens
+  at the tee. Drag to turn and tilt around the ball, and pinch to zoom. When you're ready, press Aim, pull back
+  and let go.
+- **Today's Hole.** One new hole every day, the same for everyone. Your first
+  finish is your score, and you can look back at earlier days' results. The
+  fewest hits at the end of the day wins 5 coins, and the first to finish wins
+  a tie.
+- **Nine Holes.** A full course to play as often as you like, with its own
+  leaderboard of everyone's best rounds.
+
+## [2.17.231] - 2026-12-23
+
+### Changed
+- **Quests pay 30% fewer coins again.** Each quest pays 70% of what it did,
+  rounded down, but never less than 1 if it pays at all. The class quest pays
+  7 (was 11). EXP is unchanged.
+- **Crops, eggs and milk earn less.** An egg sells for 5 (was 7) and milk for 8
+  (was 11). Each crop's profit is about 30% lower: carrot sells for 11,
+  strawberry 18, tomato 31, pumpkin 50 and watermelon 77. Lettuce still sells
+  for 4. A crop that wilted once never sells for less than its seed cost.
+  Seeds, feed and animals cost the same.
+
+## [2.17.230] - 2026-12-23
+
+### Changed
+- **Calmer monsters in The Mountains.** Wolves, mountain goats, eagles and yetis attack less often, and the red mark on the ground shows for longer before each attack lands. The mountain goat is now slower than the wolf, takes longer to lower its head and charges more slowly. A pack of wolves no longer lunges all at once. Their HP, damage, EXP and drops are the same, and so is the Great Yeti.
+
 ## [2.17.229] - 2026-12-23
 
 ### Changed

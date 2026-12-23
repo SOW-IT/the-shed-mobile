@@ -1,11 +1,13 @@
 import { useAuthActions } from "@convex-dev/auth/react";
-import { useAction } from "convex/react";
+import { useAction, useConvex } from "convex/react";
 import * as AppleAuthentication from "expo-apple-authentication";
 import Constants from "expo-constants";
 import { useState } from "react";
 import { Platform } from "react-native";
 import { api } from "../../convex/_generated/api";
 import { errorMessage } from "@/components/ui";
+import { useAccountEmail } from "@/lib/games/gameStorage";
+import { forgetGolfRounds } from "@/lib/golf/golfStore";
 
 const APPLE_CANCEL_CODE = "ERR_REQUEST_CANCELED";
 
@@ -35,6 +37,8 @@ const appleProof = async (): Promise<AppleProof | "cancelled" | null> => {
 export const useDeleteAccount = () => {
   const deleteMine = useAction(api.account.deleteMine);
   const { signOut } = useAuthActions();
+  const convex = useConvex();
+  const shownEmail = useAccountEmail();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,7 +51,9 @@ export const useDeleteAccount = () => {
     try {
       const apple = kind === "apple" ? await appleProof() : null;
       if (apple === "cancelled") return false;
+      const email = shownEmail ?? (await convex.query(api.gameScores.myBests, { current: true }))?.email;
       await deleteMine({ confirmName, ...(apple ? { apple } : {}) });
+      if (email) await forgetGolfRounds(email);
       await signOut();
       return true;
     } catch (e) {

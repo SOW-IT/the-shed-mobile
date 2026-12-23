@@ -1,7 +1,7 @@
 import { hapticSelect } from "@/components/ui";
 import { advance, useGameLoop, useWebKeys } from "@/components/games/useGameLoop";
 import { autoStep, drop, newStack, perfectLine, stacked, stepStack, type Bale, type StackState } from "@/lib/games/stack";
-import { stackSky } from "@/lib/games/stackSky";
+import { STACK_MOON, stackSky } from "@/lib/games/stackSky";
 import { STACK } from "@/lib/games/stackTuning";
 import { GAME_VIEWS } from "@/lib/games/playArea";
 import type { Size } from "@/lib/games/fit";
@@ -73,7 +73,9 @@ const Backdrop = memo(function Backdrop({ width, height, camera }: Size & { came
   const span = width + reach.left + reach.right;
   const farmHeight = (span * 450) / 390;
   const farmSunk = camera * FARM_DRIFT;
-  const starShift = (camera * STARS_DRIFT) % height;
+  // The scenery reaches past the board, under the score and the insets.
+  const tall = height + reach.top + reach.bottom;
+  const starShift = (camera * STARS_DRIFT) % tall;
   const cloudShift = camera * CLOUD_DRIFT;
   return (
     <>
@@ -81,20 +83,20 @@ const Backdrop = memo(function Backdrop({ width, height, camera }: Size & { came
         source={GLOW}
         fadeDuration={0}
         resizeMode="stretch"
-        style={[styles.sky, { left: -reach.left, top: -reach.top, width: span, height: height + reach.top + reach.bottom, opacity: 1 - 0.75 * night }]}
+        style={[styles.sky, { left: -reach.left, top: -reach.top, width: span, height: tall, opacity: 1 - 0.75 * night }]}
       />
       {night > 0 ? (
-        <View style={[styles.night, { left: -reach.left, top: -reach.top, width: span, height: height + reach.top + reach.bottom, opacity: night }]}>
-          {[-1, 0, 1].map((copy) => (
+        <View style={[styles.scenery, { left: -reach.left, top: -reach.top, width: span, height: tall, opacity: night }]}>
+          {[-1, 0].map((copy) => (
             <Image
               key={copy}
               source={STARS}
               fadeDuration={0}
               resizeMode="stretch"
-              style={[styles.sky, { width: span, height: height, transform: [{ translateY: reach.top + starShift + copy * height }] }]}
+              style={[styles.sky, { width: span, height: tall, transform: [{ translateY: starShift + copy * tall }] }]}
             />
           ))}
-          <Image source={MOON} fadeDuration={0} style={styles.moon} />
+          <Image source={MOON} fadeDuration={0} style={[styles.moon, { right: reach.right + STACK_MOON.right, top: reach.top + STACK_MOON.top }]} />
         </View>
       ) : null}
       {CLOUDS.map((cloud) => {
@@ -111,12 +113,14 @@ const Backdrop = memo(function Backdrop({ width, height, camera }: Size & { came
         );
       })}
       {farmSunk < farmHeight ? (
-        <Image
-          source={FARM}
-          fadeDuration={0}
-          resizeMode="stretch"
-          style={[styles.sky, { left: -reach.left, top: height + reach.bottom - farmHeight + 40, width: span, height: farmHeight, transform: [{ translateY: farmSunk }] }]}
-        />
+        <View style={[styles.scenery, { left: -reach.left, top: -reach.top, width: span, height: tall }]}>
+          <Image
+            source={FARM}
+            fadeDuration={0}
+            resizeMode="stretch"
+            style={[styles.sky, { top: tall - farmHeight + 40, width: span, height: farmHeight, transform: [{ translateY: farmSunk }] }]}
+          />
+        </View>
       ) : null}
     </>
   );
@@ -131,8 +135,9 @@ const Scene = ({ state }: { state: StackState }) => {
   const topIndex = state.bales.length - 1;
   const line = perfectLine(state);
   const sliding = state.moving;
+  // Only drawn, never touched: the scenery runs up under the back button and the trophy.
   return (
-    <View testID="stack-board" style={[styles.board, { width: state.width, height: state.height }]}>
+    <View testID="stack-board" pointerEvents="none" style={[styles.board, { width: state.width, height: state.height }]}>
       <Backdrop width={state.width} height={state.height} camera={Math.round(state.camera * 3) / 3} />
       {ground < state.height + reach.bottom ? (
         <View style={[styles.lawn, { top: ground + PALLET, left: -reach.left, right: -reach.right, height: STACK.ground - PALLET + reach.bottom }]}>
@@ -261,8 +266,8 @@ const styles = StyleSheet.create({
   board: { overflow: "visible" },
   cloud: { position: "absolute" },
   sky: { position: "absolute", left: 0, top: 0 },
-  night: { position: "absolute", overflow: "hidden" },
-  moon: { position: "absolute", right: 6, top: 26, width: 150, height: 150 },
+  scenery: { position: "absolute", overflow: "hidden" },
+  moon: { position: "absolute", width: STACK_MOON.size, height: STACK_MOON.size },
   lawn: { position: "absolute", backgroundColor: worldColours.lawn },
   pallet: { position: "absolute", top: -PALLET, height: PALLET, borderRadius: 2, backgroundColor: c.pallet, borderBottomWidth: 3, borderColor: c.palletDark },
   palletSlat: { position: "absolute", left: 6, right: 6, top: 3, height: 2, backgroundColor: c.palletDark, opacity: 0.5 },

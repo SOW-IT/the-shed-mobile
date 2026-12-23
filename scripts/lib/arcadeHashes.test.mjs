@@ -45,9 +45,29 @@ test("the ruins are clear where they repeat, so no line shows", () => {
   for (const x of [0, 1, image.width - 2, image.width - 1]) expect(column(image, x).every(([, , , a]) => a === 0)).toBe(true);
 });
 
+const light = (v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+const luminance = ([r, g, b]) => 0.2126 * light(r) + 0.7152 * light(g) + 0.0722 * light(b);
+const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+test.each([
+  ["runner-stone", [140, 107, 168]],
+  ["runner-monolith", [164, 135, 190]],
+])("%s stands out from the mist at the path, on its lit side and its shaded one", (name, own) => {
+  const over = (under, [r, g, b, a]) => under.map((v, k) => v * (1 - a / 255) + [r, g, b][k] * (a / 255));
+  const ridges = pixels("runner-ridges");
+  // The lightest mist in the 40 units over the path, where the ground obstacles stand.
+  let mist = 0;
+  for (let x = 0; x < ridges.width; x += 8) {
+    for (const p of column(ridges, x).slice(-84, -4)) mist = Math.max(mist, luminance(over([43, 27, 63], p)));
+  }
+  const face = pixels(name);
+  for (const side of [0.1, 0.5, 0.92]) {
+    const seen = column(face, Math.floor(side * face.width)).map((p) => contrast(luminance(over(own, p)), mist)).sort((a, b) => a - b);
+    expect(seen[Math.floor(seen.length / 2)]).toBeGreaterThanOrEqual(3);
+  }
+});
+
 test("the shooter's sky stays far darker than its bullets, wherever the cloud and stars are", () => {
-  const light = (v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
-  const luminance = ([r, g, b]) => 0.2126 * light(r) + 0.7152 * light(g) + 0.0722 * light(b);
   const each = ({ data }, visit) => {
     for (let i = 0; i < data.length; i += 4) visit(data[i], data[i + 1], data[i + 2], data[i + 3] / 255);
   };
