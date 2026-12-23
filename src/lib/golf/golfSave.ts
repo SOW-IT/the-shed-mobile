@@ -56,7 +56,8 @@ export const onlyOwner = (rounds: readonly SavedRound[]): string | null => {
   return owners.size === 1 ? [...owners][0] : null;
 };
 
-export const withoutOwner = (rounds: readonly SavedRound[], email: string): readonly SavedRound[] => rounds.filter(({ owner }) => owner !== email);
+export const withoutOwner = (rounds: readonly SavedRound[], email: string): readonly SavedRound[] =>
+  rounds.some(({ owner }) => owner === email) ? rounds.filter(({ owner }) => owner !== email) : rounds;
 
 const heldBy = (rounds: readonly SavedRound[], player: string | null): SavedRound | null =>
   rounds.find((round) => round.owner === player) ?? rounds.find((round) => playedBy(round, player)) ?? null;

@@ -23,4 +23,5 @@ export const keepShots = (course: string, player: string | null, shots: Round) =
 export const startAgain = (course: string, player: string | null) => rounds.update((current) => dropRound(current, course, player));
 export const claimRound = (sent: SavedRound, email: string) => rounds.commit((current) => claimed(current, sent, email));
 export const settleRound = (sent: SavedRound, email: string, refused: boolean) => rounds.update((current) => settled(current, sent, email, refused));
-export const forgetGolfRounds = (email: string) => rounds.update((current) => withoutOwner(current, email));
+const forget = (email: string) => rounds.commit((current) => withoutOwner(current, email));
+export const forgetGolfRounds = async (email: string) => (await forget(email)) || (await forget(email));

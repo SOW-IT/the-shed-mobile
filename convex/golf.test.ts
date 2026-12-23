@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { solveHole } from "../src/lib/golf/testSolver";
 import { sydneyToday } from "../shared/forms";
 import { courseFor, GOLF_RULES, MAX_HITS, NINE } from "../shared/golf/course";
@@ -13,7 +13,8 @@ import { MAX_PAGE_SIZE } from "./gameScores";
 const ANNA = "anna@sow.org.au";
 const BEN = "ben@sow.org.au";
 const CARA = "cara@sow.org.au";
-const today = sydneyToday();
+const NOW = Date.now();
+const today = sydneyToday(new Date(NOW));
 const yesterday = addDays(today, -1);
 const FEEBLE: Shot = [0, -1000, 1, 0];
 
@@ -130,6 +131,12 @@ describe("a day's results", () => {
 
 describe("the day's prize", () => {
   const midnight = sydneyMidnight(today);
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   const prizes = (t: T) =>
     t.run(async (ctx) => (await ctx.db.query("coinLedger").take(50)).filter(({ kind }) => kind === "golf-day").map(({ email, delta, item }) => ({ email, delta, item })));
 

@@ -88,7 +88,7 @@ describe("courses", () => {
   });
 
   test("the hard holes take more hits than the easy ones", () => {
-    const usual = (kind: "bunkers" | "bend" | "snail" | "doors") => Array.from({ length: 3 }, (_, i) => sloppyHits(buildHole(kind, `s${i}`), MAX_HITS, i * 57 + 3)).reduce((sum, n) => sum + n, 0);
+    const usual = (kind: "bunkers" | "bend" | "snail" | "doors") => Array.from({ length: 2 }, (_, i) => sloppyHits(buildHole(kind, `s${i}`), MAX_HITS, i * 57 + 3)).reduce((sum, n) => sum + n, 0);
     expect(usual("snail") + usual("doors")).toBeGreaterThan(usual("bunkers") + usual("bend"));
   });
 

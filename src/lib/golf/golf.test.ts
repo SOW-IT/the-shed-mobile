@@ -134,6 +134,8 @@ describe("whose rounds are on this phone", () => {
 
   test("deleting an account forgets its rounds and nobody else's", () => {
     expect(withoutOwner(both, ANNA).map(({ owner }) => owner)).toEqual([BEN]);
+    const none: typeof both = [];
+    expect(withoutOwner(none, ANNA)).toBe(none);
   });
 });
 
