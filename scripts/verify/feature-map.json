@@ -650,11 +650,11 @@
       "routes": [
         "/games/golf",
         "/games/golf?hole=1",
-        "/games/golf?hole=5",
-        "/games/golf?hole=8",
         "/games/golf?hole=12",
         "/games/golf?hole=16",
-        "/games/golf?hole=18"
+        "/games/golf?hole=18",
+        "/games/golf?hole=5",
+        "/games/golf?hole=8"
       ],
       "checks": [
         "golf"
