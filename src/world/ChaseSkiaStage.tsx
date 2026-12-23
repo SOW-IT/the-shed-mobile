@@ -17,7 +17,7 @@ import type { ChaseState } from "@/lib/games/chase";
 import { QUAD_SIZE, quadHomography } from "./camera";
 import { BEHIND, CHASER_LOOKS, figurePose, HUG_HEADINGS, PERSON_UNITS } from "./chaseFigurePose";
 import type { ChaseScene, FigureId } from "./chaseScene";
-import { ChaseOverlays, ChaseStage, TREELINE, useChaseScene } from "./ChaseStage";
+import { ChaseOverlays, ChaseStage, ChaseSky, useChaseScene } from "./ChaseStage";
 import { CHASE_FIGURE_S, chaseFigureBox, chaseFigureHeight, ChaseFigureFrame } from "./GameAvatars";
 import type { Prim } from "./gardenScene";
 import { shade } from "./palette";
@@ -104,14 +104,12 @@ const FigureSheet = ({ wanted, onDone, onFailed }: { wanted: Wanted[]; onDone: (
 /** Paints and colours, made once and reused for every shape of every frame. */
 class Painter {
   private colours = new Map<string, SkColor>();
-  fill: SkPaint;
+  private fills = new Map<string, SkPaint>();
   stroke: SkPaint;
   image: SkPaint;
   private dash = new Map<number, ReturnType<typeof Skia.PathEffect.MakeDash>>();
 
   constructor() {
-    this.fill = Skia.Paint();
-    this.fill.setAntiAlias(true);
     this.stroke = Skia.Paint();
     this.stroke.setAntiAlias(true);
     this.stroke.setStyle(PaintStyle.Stroke);
@@ -131,8 +129,16 @@ class Painter {
   }
 
   fillOf(css: string) {
-    this.fill.setColor(this.colour(css));
-    return this.fill;
+    let paint = this.fills.get(css);
+    if (!paint) {
+      // The lawn interpolates between worlds. Bound the cache even across long runs.
+      if (this.fills.size >= 512) this.fills.clear();
+      paint = Skia.Paint();
+      paint.setAntiAlias(true);
+      paint.setColor(this.colour(css));
+      this.fills.set(css, paint);
+    }
+    return paint;
   }
 
   strokeOf(css: string, width: number, round: boolean, dashed = 0) {
@@ -162,6 +168,11 @@ const drawEllipse = (canvas: SkCanvas, p: Painter, e: Extract<Prim, { kind: "ell
   if (rx <= 0 || ry <= 0) return;
   const squash = ry / rx;
   const ring = dashed || fill === "transparent";
+  // Plain fills need no save, translation, scale or restore.
+  if (!ring && !ink && !ramp) {
+    canvas.drawOval({ x: cx - rx, y: cy - ry, width: rx * 2, height: ry * 2 }, p.fillOf(fill));
+    return;
+  }
   const solidInk = ink && !ring ? ink : 0;
   const inner = rx - solidInk;
   canvas.save();
@@ -226,8 +237,6 @@ const record = (scene: ChaseScene, state: ChaseState, width: number, height: num
   const recorder = Skia.PictureRecorder();
   const canvas = recorder.beginRecording({ x: 0, y: 0, width, height });
   const top = Math.max(0, scene.horizon);
-  canvas.drawRect({ x: 0, y: 0, width, height: top }, p.fillOf(scene.sky));
-  canvas.drawRect({ x: 0, y: Math.max(0, scene.horizon - TREELINE), width, height: TREELINE }, p.fillOf(scene.treeline));
   canvas.drawRect({ x: 0, y: top, width, height: Math.max(0, height - top) }, p.fillOf(scene.lawn));
   for (const prim of scene.ground) drawPrim(canvas, p, prim);
   // Everyone keeps their own height, against the same unit.
@@ -291,7 +300,8 @@ const SkiaBoard = ({ state, width, height, look, calm }: StageProps) => {
   const picture = useMemo(() => record(scene, state, width, full, look), [scene, state, width, full, look]);
   return (
     <View pointerEvents="none" style={[styles.board, { width, height: full }]} testID="chase-board">
-      <SkiaPictureView picture={picture} opaque style={{ width, height: full }} testID="chase-skia" />
+      <ChaseSky scene={scene} width={width} />
+      <SkiaPictureView picture={picture} opaque={false} style={{ width, height: full }} testID="chase-skia" />
       <ChaseOverlays scene={scene} />
     </View>
   );
