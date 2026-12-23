@@ -9,7 +9,7 @@ import type { LeaveGuard } from "./GameFrame";
 import type { Size } from "@/lib/games/fit";
 import { GAME_VIEWS } from "@/lib/games/playArea";
 import { useBoardReach } from "./boardReach";
-import { Sprite, usePreloaded } from "./Sprite";
+import { Preload, Sprite } from "./Sprite";
 import { useReducedMotion } from "react-native-reanimated";
 
 const c = fixedColours.games.shooter;
@@ -74,7 +74,7 @@ const Scene = ({ state }: { state: ShooterState }) => (
     {state.enemies.map((enemy) => {
       const { size, ...art } = ENEMIES[enemy.kind];
       return (
-        <View key={enemy.id} style={[styles.enemy, at(enemy.x, enemy.y, size)]}>
+        <View key={enemy.id} testID="shooter-enemy" style={[styles.enemy, at(enemy.x, enemy.y, size)]}>
           <Sprite {...art} />
         </View>
       );
@@ -93,7 +93,7 @@ const Scene = ({ state }: { state: ShooterState }) => (
 const pixel = (value: number) => Math.round(value * 3) / 3;
 
 /** One seamless picture going by, twice over so it always covers the sky. */
-const Passing = memo(function Passing({ source, width, height, shift }: Size & { source: number; shift: number }) {
+const Passing = memo(function Passing({ source, width, height, shift, testID }: Size & { source: number; shift: number; testID: string }) {
   // The pictures stay as they are while the layer moves.
   const pair = useMemo(
     () =>
@@ -102,7 +102,7 @@ const Passing = memo(function Passing({ source, width, height, shift }: Size & {
       )),
     [source, width, height]
   );
-  return <View style={[styles.passing, { transform: [{ translateY: shift - height }] }]}>{pair}</View>;
+  return <View testID={testID} style={[styles.passing, { transform: [{ translateY: shift - height }] }]}>{pair}</View>;
 });
 
 const Sky = ({ width, height, time }: Size & { time: number }) => {
@@ -116,8 +116,8 @@ const Sky = ({ width, height, time }: Size & { time: number }) => {
   return useMemo(
     () => (
       <View style={[styles.clip, { left: -reach.left, top: -reach.top, width: wide, height: tall }]} pointerEvents="none">
-        <Passing source={STARS} width={wide} height={tall} shift={stars} />
-        <Passing source={WISPS} width={wide} height={tall} shift={wisps} />
+        <Passing source={STARS} width={wide} height={tall} shift={stars} testID="shooter-stars" />
+        <Passing source={WISPS} width={wide} height={tall} shift={wisps} testID="shooter-wisps" />
       </View>
     ),
     [reach, wide, tall, stars, wisps]
@@ -138,7 +138,6 @@ export const ShooterGame = ({
   guard?: LeaveGuard;
   startScore?: number;
 }) => {
-  usePreloaded(PIECES);
   const session = useGameSession<ShooterState>("shooter", { fresh: FRESH_SHOOTER });
   const { run, setRun, phase } = session;
   const [board, setBoard] = useState<Size | null>(null);
@@ -212,6 +211,7 @@ export const ShooterGame = ({
       guard={guard}
       onLeaderboard={onLeaderboard}
     >
+      <Preload sources={PIECES} />
       <Sky width={world?.width ?? width} height={world?.height ?? height} time={(run ?? preview).time} />
       <View style={[styles.clip, { width: world?.width ?? width, height: world?.height ?? height }]} pointerEvents="none">
         <Scene state={run ?? preview} />

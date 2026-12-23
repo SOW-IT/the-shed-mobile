@@ -34,7 +34,7 @@ import { GameFrame, startHintFor, useGameSession, useLatest } from "./GameFrame"
 import { useUpright } from "./landscape";
 import { useControls, useTilt, useTiltAvailable } from "./useTilt";
 import type { LeaveGuard } from "./GameFrame";
-import { Sprite, usePreloaded } from "./Sprite";
+import { Preload, Sprite } from "./Sprite";
 import { GAME_VIEWS } from "@/lib/games/playArea";
 import type { Size } from "@/lib/games/fit";
 import { CharacterPicker, useAvatarArt, useGameLook, type AvatarArt } from "./GameCharacter";
@@ -646,6 +646,7 @@ const Scene = ({ state, look, page, weights }: SceneProps) => {
   const edge = dashEdge(page.paper, c.outline, CHALK);
   return (
     <View style={[styles.clip, { width: state.width, height: state.height }]} pointerEvents="none" testID="hop-scene">
+      <Preload sources={PIECES} />
       <Landscape state={state} page={page} weights={weights} />
       <Camera state={state}>
         <NightSky state={state} page={page} weights={weights} />
@@ -688,7 +689,6 @@ export const HopGame = ({
   autoplay?: number;
 }) => {
   // A run carried on steers only once a side is held again.
-  usePreloaded(PIECES);
   const session = useGameSession<HopState>("hop", { fresh: FRESH_HOP, carryOn: (kept) => withSteer(kept, 0) });
   const look = useGameLook("hop");
   const { run, setRun, phase } = session;

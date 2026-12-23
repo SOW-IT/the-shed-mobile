@@ -12,7 +12,7 @@
 // - Hop, mid-run: Play on Flap's board asks first; Continue keeps the run,
 //   Leave game goes to Flap. The browser's back with the board up closes it
 //   and asks too.
-// - Every painted game shows its back button and trophy, before and during a
+// - Every painted game shows its back button, title, numbers and trophy, before and during a
 //   run: Shooter's sky was painted over them while taps still went through (#1064).
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
@@ -70,7 +70,7 @@ const openBoard = async (game, title) => {
 };
 
 /**
- * What is painted over the score bar's buttons, if anything. Scenery lets taps
+ * What in the score bar is painted over, if anything: a button, the title or a number. Scenery lets taps
  * through, so everything is made to take them for as long as it takes to look.
  */
 const paintedOver = () => page.evaluate(() => {
@@ -78,12 +78,19 @@ const paintedOver = () => page.evaluate(() => {
   all.textContent = "* { pointer-events: auto !important }";
   document.head.append(all);
   const area = [...document.querySelectorAll('[data-testid="game-play-area"]')].at(-1);
-  const covered = ['[aria-label="Back to the games"]', '[data-testid="game-leaderboard"]'].filter((selector) => {
-    const button = area.querySelector(selector);
-    const { x, y, width, height } = button.getBoundingClientRect();
-    const top = document.elementsFromPoint(x + width / 2, y + height / 2).find((el) => area.contains(el));
-    return !button.contains(top);
-  });
+  // The bar holds both buttons; between them are the title and the numbers.
+  const back = area.querySelector('[aria-label="Back to the games"]');
+  const trophy = area.querySelector('[data-testid="game-leaderboard"]');
+  let bar = back;
+  while (!bar.contains(trophy)) bar = bar.parentElement;
+  const words = [...bar.querySelectorAll("*")].filter((el) => el.childElementCount === 0 && !back.contains(el) && !trophy.contains(el) && el.textContent.trim());
+  const covered = [back, ...words, trophy].filter((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    const top = document.elementsFromPoint(x + width / 2, y + height / 2).find((at) => area.contains(at));
+    return !bar.contains(top);
+  }).map((el) => el.getAttribute("aria-label") ?? el.textContent);
+  // The title, and two labels with their numbers.
+  if (words.length < 5) covered.push(`only ${words.length} words found in the bar`);
   all.remove();
   return covered;
 });
@@ -118,14 +125,14 @@ try {
   // Hop's board at the end, would carry it on paused instead of starting fresh.
   await expect("flappy: the run ends on its own", seen("game-over"));
 
-  for (const game of ["shooter", "stack", "runner", "hop"]) {
+  for (const game of ["shooter", "stack", "runner", "hop", "slicer", "crossing"]) {
     await page.goto(`${BASE}/games/${game}`);
     await page.getByText(/to start/i).first().waitFor();
-    await expect(`${game}: the back button and trophy show before a run`, paintedOver().then((c) => c.length === 0));
+    await expect(`${game}: the whole score bar shows before a run`, paintedOver().then((c) => c.length === 0));
     await page.keyboard.press(game === "shooter" ? "ArrowLeft" : " ");
     await page.getByText(/to start/i).first().waitFor({ state: "hidden" });
     await frames(20);
-    await expect(`${game}: the back button and trophy show during a run`, paintedOver().then((c) => c.length === 0));
+    await expect(`${game}: the whole score bar shows during a run`, paintedOver().then((c) => c.length === 0));
     // Left to end, or left by the dialog, so no run is kept for the next opening (#986).
     await id("game-play-area").getByLabel("Back to the games").click();
     const leave = page.getByRole("button", { name: "Leave game", exact: true }).last();

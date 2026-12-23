@@ -20,7 +20,8 @@ import {
 import { fixedColours } from "@/theme";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Image, PanResponder, Platform, StyleSheet, View } from "react-native";
-import { MysticMan } from "./MysticMan";
+import { MYSTIC_POSES, MysticMan } from "./MysticMan";
+import { Preload, Sprite } from "./Sprite";
 import { CharacterPicker, useAvatarArt, useGameLook } from "./GameCharacter";
 import type { Look } from "@shared/world";
 import { GameFrame, useGameSession, useLatest } from "./GameFrame";
@@ -41,6 +42,7 @@ const BARK = require("../../../assets/images/arcade/runner-bark.png") as number;
 const SPIRIT = require("../../../assets/images/arcade/runner-spirit.png") as number;
 const VINE = require("../../../assets/images/arcade/runner-vine.png") as number;
 const LEAVES = require("../../../assets/images/arcade/runner-leaves.png") as number;
+const PIECES = [...MYSTIC_POSES, VINE, LEAVES];
 /** The painted backdrops and the path all wrap at this many units. */
 const TILE = 760;
 /** The solid strips are painted a little wider, so copies overlap and no line shows where they join. */
@@ -99,9 +101,9 @@ const ObstacleView = ({ o, groundY }: { o: Obstacle; groundY: number }) => {
         style={[styles.hang, { width: o.width, height: bottomY, transform: [{ translateX: o.x }] }]}
       >
         {[0.2, 0.5, 0.8].map((at) => (
-          <Image key={at} source={VINE} fadeDuration={0} resizeMode="stretch" style={[styles.vine, { left: o.width * at - 6, height: Math.max(0, bottomY - 10), transform: [{ scaleX: at === 0.5 ? -1 : 1 }] }]} />
+          <Sprite key={at} source={VINE} plain={styles.stem} style={[styles.vine, { left: o.width * at - 6, height: Math.max(0, bottomY - 10), transform: [{ scaleX: at === 0.5 ? -1 : 1 }] }]} />
         ))}
-        <Image source={LEAVES} fadeDuration={0} resizeMode="stretch" style={[styles.leaves, { width: o.width + 8 }]} />
+        <Sprite source={LEAVES} plain={styles.clump} style={[styles.leaves, { width: o.width + 8 }]} />
       </View>
     );
   }
@@ -192,6 +194,7 @@ const Scene = ({ state, height, look }: { state: RunnerState; height: number; lo
   const span = state.width + reach.left + reach.right;
   return (
     <>
+      <Preload sources={PIECES} />
       <View pointerEvents="none" style={[styles.scenery, { top: -reach.top, left: -reach.left, right: -reach.right, height: reach.top + 160 }]}>
         <Image source={MOON} fadeDuration={0} style={[styles.moon, { right: reach.right - 47, top: reach.top - 59 }]} />
       </View>
@@ -421,8 +424,10 @@ const styles = StyleSheet.create({
   barShade: { position: "absolute", left: 0, right: 0, bottom: 0, height: "30%", opacity: 0.45 },
   hang: { position: "absolute", left: 0, top: 0 },
   vine: { position: "absolute", top: 0, width: 12 },
+  stem: { borderRadius: 6, backgroundColor: c.vine },
   /** Its own colour too: what you hit shows before its picture loads. */
-  leaves: { position: "absolute", left: -4, bottom: 0, height: 22, borderRadius: 11, backgroundColor: c.vine },
+  leaves: { position: "absolute", left: -4, bottom: 0, height: 22 },
+  clump: { borderRadius: 11, backgroundColor: c.vine },
   man: { position: "absolute", left: 0, top: 0 },
   standBox: { width: RUNNER.width, height: RUNNER.standHeight },
   slideBox: { width: 40, height: RUNNER.slideHeight },
