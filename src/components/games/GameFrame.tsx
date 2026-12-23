@@ -29,6 +29,7 @@ import { useConvexAuth } from "convex/react";
 import { memo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   GestureResponderHandlers,
+  Image,
   LayoutChangeEvent,
   Platform,
   Pressable,
@@ -291,6 +292,7 @@ const useEvent = <A extends unknown[]>(handler: (...args: A) => void) => {
 export const GameFrame = ({
   game,
   background,
+  backdrop,
   ink = g.text,
   session,
   score,
@@ -314,6 +316,8 @@ export const GameFrame = ({
 }: {
   game: GameId;
   background: string;
+  /** A painting over that colour, behind the score bar and the board. */
+  backdrop?: number;
   /** The score bar's text colour, for a light scene. */
   ink?: string;
   session: GameSession;
@@ -478,7 +482,9 @@ export const GameFrame = ({
           pointerEvents="none"
           testID="game-scenery"
           style={[styles.scenery, { left: deco.left, top: deco.top, width: deco.width, height: deco.height, backgroundColor: background }]}
-        />
+        >
+          {backdrop ? <Image source={backdrop} fadeDuration={0} resizeMode="cover" style={styles.backdrop} /> : null}
+        </View>
       ) : null}
       <View
         testID="game-play-area"
@@ -487,7 +493,8 @@ export const GameFrame = ({
       <View style={content}>
       {/* Full screen while playing; the safe area still keeps clear of the notch. */}
       <FocusedStatusBar hidden={phase === "playing"} style={phase === "over" ? "light" : statusBar} animated />
-      <View onLayout={onChromeLayout}>
+      {/* Over the board, whose scenery reaches up here; under the game-over dim. */}
+      <View onLayout={onChromeLayout} style={phase === "over" ? null : styles.chrome}>
       <View style={styles.bar}>
         <BarButton onPress={onBack} label="Back to the games" icon="chevron-back" size={24} target={barTarget} />
         <View style={styles.titleRow}>
@@ -611,6 +618,8 @@ const styles = StyleSheet.create({
   room: { flex: 1 },
   area: { position: "absolute" },
   scenery: { position: "absolute" },
+  backdrop: { width: "100%", height: "100%" },
+  chrome: { zIndex: 1 },
   areaMeasuring: { left: 0, top: 0, right: 0, bottom: 0, opacity: 0 },
   bar: {
     flexDirection: "row",
