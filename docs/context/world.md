@@ -816,7 +816,7 @@ The Lv. 10 quest "Beat the Giant Snail", offered on the Class tab of any of the
 four trainers (Josh Kim and Wilfred Teh in the Garden; Sijin Yang and Josh Quek
 in the Café). A player may accept copies from any or all four trainers, then
 turn in at one accepted trainer after defeating the Giant Snail in The Plains 3
-to choose that class and receive 1,065 EXP, 25 SOW coins and its Lv. 10
+to choose that class and receive 1,065 EXP, 7 SOW coins and its Lv. 10
 apprentice weapon. Resetting a class at Wilfred keeps the quest done so a new
 class can be chosen straight away.
 

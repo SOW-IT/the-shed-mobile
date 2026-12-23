@@ -266,7 +266,7 @@ const QuestRow = ({ id, saved, unsaved, ready, here, grouped, canClaim, claiming
         <Text style={styles.questTitle} numberOfLines={1}>
           {quest.title}
         </Text>
-        <View style={styles.rewards} accessible accessibilityLabel={quest.coins > 0 ? `${quest.coins} SOW coins and ${questExp(id)} EXP` : `${questExp(id)} EXP`}>
+        <View style={styles.rewards} accessible accessibilityLabel={quest.coins > 0 ? `${quest.coins} SOW ${quest.coins === 1 ? "coin" : "coins"} and ${questExp(id)} EXP` : `${questExp(id)} EXP`}>
           {quest.coins > 0 ? (
             <View style={[styles.reward, styles.rewardCoins]}>
               <GoldCoin size={14} />

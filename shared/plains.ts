@@ -580,7 +580,7 @@ const BAT_FLURRY: MoveSpec = { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs:
  * The eagle soars on its wide, high circle, stoops onto its mark and hits the ground so hard a shock wave runs out from
  * it: whoever stood near the ring, not in it, is caught a moment later and thrown clear.
  */
-const EAGLE_STOOP: MoveSpec = { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 500, gapMs: { min: 3000, max: 4600 }, triggerRange: 7, reach: 7, radius: 1.1, damage: { min: 102, max: 115 }, knockback: 1.05, lowMs: 2500, orbit: 6, high: 3.2, stoop: true, wave: { ms: 600, radius: 2.0, damage: { min: 44, max: 50 }, knockback: 1.5 } };
+const EAGLE_STOOP: MoveSpec = { kind: "dive", windupMs: 850, flightMs: 650, gapMs: { min: 5000, max: 7500 }, triggerRange: 7, reach: 7, radius: 1.1, damage: { min: 102, max: 115 }, knockback: 1.05, lowMs: 2500, orbit: 6, high: 3.2, stoop: true, wave: { ms: 600, radius: 2.0, damage: { min: 44, max: 50 }, knockback: 1.5 } };
 /**
  * The vulture glides high in long straight passes back and forth over you, and drops bones on you from up there: three,
  * each at where you stand when it lets go, landing as it glides on. Then it comes down beside the last to pick at it, the time to hit it.
@@ -959,6 +959,9 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
       { kind: "star", windupMs: 1000, flightMs: 650, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 7, reach: 5, radius: 1.0, damage: { min: 90, max: 104 }, knockback: 0.4, rays: { count: 6, at: [2.5, 5] }, volleys: 2, weight: 2 },
     ],
   },
+  // The Mountains' four, calmer (Daniel, 23 Dec 2026: "make the mountains mobs wolf and the other mobs less aggressive
+  // with their moves, take a bit longer, and make the other mob slower than the wolf and even charging have a longer
+  // charge time and slower charge"): longer warnings and gaps, every one slower than the wolf, the goat's charge slowest.
   "mountain-goat": {
     name: "Mountain goat",
     plural: "mountain goats",
@@ -967,10 +970,10 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     touch: { min: 77, max: 87 },
     exp: monsterExp(36),
     wanderSpeed: WALK_SPEED * 0.45,
-    chaseSpeed: WALK_SPEED * 0.7,
+    chaseSpeed: WALK_SPEED * 0.55,
     spoil: { id: "goat-horn", chance: 0.025 },
     gait: "bound",
-    move: { kind: "charge", windupMs: MOVE_WINDUP_MS, flightMs: 300, gapMs: { min: 2000, max: 4000 }, triggerRange: 3.5, reach: 3.5, radius: 0.7, damage: { min: 100, max: 113 }, knockback: 1.6, recoverMs: 500 },
+    move: { kind: "charge", windupMs: 1100, flightMs: 520, gapMs: { min: 5000, max: 8000 }, triggerRange: 3.5, reach: 3.5, radius: 0.7, damage: { min: 100, max: 113 }, knockback: 1.6, recoverMs: 900 },
   },
   wolf: {
     name: "Wolf",
@@ -980,10 +983,10 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     touch: { min: 81, max: 91 },
     exp: monsterExp(38),
     wanderSpeed: WALK_SPEED * 0.45,
-    chaseSpeed: WALK_SPEED * 0.8,
+    chaseSpeed: WALK_SPEED * 0.7,
     spoil: { id: "wolf-pelt", chance: 0.025 },
     gait: "trot",
-    move: { kind: "lunge", windupMs: MOVE_WINDUP_MS, flightMs: 260, gapMs: { min: 5000, max: 7500 }, triggerRange: 3, reach: 2.8, radius: 0.6, damage: { min: 95, max: 107 }, knockback: 1.2 },
+    move: { kind: "lunge", windupMs: 850, flightMs: 340, gapMs: { min: 7000, max: 10000 }, triggerRange: 3, reach: 2.8, radius: 0.6, damage: { min: 95, max: 107 }, knockback: 1.2 },
     pack: 5,
   },
   // Its own flight (Daniel, 10 Dec): it soars higher than the hawk on its wide circle, then stoops, holding its height
@@ -996,7 +999,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     touch: { min: 89, max: 100 },
     exp: monsterExp(42),
     wanderSpeed: WALK_SPEED * 0.3,
-    chaseSpeed: WALK_SPEED * 0.85,
+    chaseSpeed: WALK_SPEED * 0.6,
     spoil: { id: "eagle-talon", chance: 0.025 },
     gait: "hop",
     move: EAGLE_STOOP,
@@ -1012,7 +1015,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.45,
     spoil: { id: "yeti-fur", chance: 0.025 },
     gait: "trot",
-    stomp: { windupMs: 1400, radius: 2.4, triggerRange: 1.8, damage: { min: 126, max: 142 }, knockback: 1.7, gapMs: { min: 4000, max: 6500 } },
+    stomp: { windupMs: 1700, radius: 2.4, triggerRange: 1.8, damage: { min: 126, max: 142 }, knockback: 1.7, gapMs: { min: 6000, max: 9000 } },
   },
   "great-yeti": {
     name: "Great Yeti",
@@ -1447,6 +1450,17 @@ export const starMarks = (spec: Pick<MoveSpec, "rays">, move: Pick<Move, "from" 
   }
   return marks;
 };
+/**
+ * How long each of The Mountains' attacks lasted, wind-up to last landing, before 23 Dec 2026. A phone times the mark on
+ * the ground from its own copy of the table, so one from before then would take the mark away before the hit lands.
+ */
+const LASTED_BEFORE: Partial<Record<MonsterKind, number>> = { "mountain-goat": 900, wolf: 860, eagle: 1700, yeti: 1400 };
+/** How much later to tell such a phone the attack began, so its mark goes as the hit lands. */
+export const laterForOlder = (kind: MonsterKind): number => {
+  const before = LASTED_BEFORE[kind];
+  const { move, stomp } = MONSTERS[kind];
+  return before === undefined ? 0 : (move ? moveLasts(move, {}) : (stomp?.windupMs ?? before)) - before;
+};
 /** A boss's stomp, and the wind-up of the one it is making (`again`: its second). */
 export const stompOf = (kind: MonsterKind) => MONSTERS[kind].stomp;
 export const stompWindupOf = (kind: MonsterKind, again: boolean | undefined) => {
@@ -1454,8 +1468,8 @@ export const stompWindupOf = (kind: MonsterKind, again: boolean | undefined) => 
   return again && stomp?.again ? stomp.again.windupMs : (stomp?.windupMs ?? STOMP_WINDUP_MS);
 };
 
-/** `upgrades` and `flyers` have no version: a phone says so itself in its hello, and the room asks that (docs/adr/0026). */
-export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "party" | "chat" | "upgrades" | "top-hp" | "flyers";
+/** `upgrades`, `flyers` and `calm-mountains` have no version: a phone says so itself in its hello, and the room asks that (docs/adr/0026). */
+export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "party" | "chat" | "upgrades" | "top-hp" | "flyers" | "calm-mountains";
 
 export const CHAT_MIN_APP_VERSION = "2.16.20";
 
@@ -4021,6 +4035,11 @@ const award = (f: Fighter, amount: number, events: FieldEvent[]) => {
     events.push({ kind: "level", fighter: f.id, level: f.level });
   }
 };
+
+/** A wolf waits this long after a packmate starts its lunge at the same fighter before it starts its own. */
+export const PACK_APART_MS = 900;
+const packmateLunging = (field: Field, m: Monster) =>
+  MONSTERS[m.kind].pack !== undefined && field.monsters.some((mate) => mate !== m && mate.kind === m.kind && mate.move && (mate.move.chases ?? mate.chasing) === m.chasing && field.now - mate.move.at < PACK_APART_MS);
 
 /**
  * Wolves hunt in packs (Daniel, 9 Dec: "when one wolf starts chasing someone, every wolf near it joins the chase"):
@@ -6591,6 +6610,12 @@ const rollBoulders = (field: Field, m: Monster, move: Move, spec: MoveSpec, shar
 /** How far off the straight line a bat's swoop bows, at its middle. */
 const SWOOP_BOW = 0.8;
 
+/**
+ * How long the eagle takes to cross to its mark (600 ms before Daniel, 23 Dec 2026: "take a bit longer"), and how long it
+ * then hangs over it before it comes straight down.
+ */
+const STOOP_CROSS_MS = 1000;
+const STOOP_HANG_MS = 200;
 // The mark stays put throughout. Approach during the warning so even a max-range strike moves
 // less than the old phone's snap threshold (1.5 units in a 100 ms broadcast interval).
 const diveAt = (kind: MonsterKind, move: Move, left: number) => {
@@ -6600,8 +6625,7 @@ const diveAt = (kind: MonsterKind, move: Move, left: number) => {
   const along = (share: number) => ({ x: move.from.x + dx * share, z: move.from.z + dz * share });
   if (left <= 0) return move.to;
   if (kind === "eagle") {
-    // Hover directly above the mark for the final 200 ms, then fall vertically.
-    return along(clamp(1 - (left - 200) / 600, 0, 1));
+    return along(clamp(1 - (left - STOOP_HANG_MS) / STOOP_CROSS_MS, 0, 1));
   }
   // Every other diver (the bat; the hawk and the vulture no longer dive) swoops: it curves in on an arc to the bite,
   // from one side and then the other in a burst, and pulls up after it. Stretch only long approaches.
@@ -6927,7 +6951,7 @@ const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id
   const lane = spec.past === undefined ? spec.reach : Math.min(spec.reach, distance + spec.past);
   const reach = runs ? Math.min(reachInBox(m, ux, uz, lane, keep ?? edgesOf(field.map)), reachPastTrees(m, ux, uz, spec.reach, field.map), reachPastBlocks(PLAINS[field.map].layout, m, ux, uz, spec.reach)) : 0;
   const to = spec.kind === "breath" ? { x: m.x + (dx / distance) * spec.reach, z: m.z + (dz / distance) * spec.reach } : runs ? inBounds({ x: m.x + (dx / distance) * reach, z: m.z + (dz / distance) * reach }, field.map) : inBounds(spec.kind === "burrow" || spec.kind === "leap" ? inKeep(keep, target) : { x: target.x, z: target.z }, field.map);
-  m.move = { kind: spec.kind, at: field.now, from: { x: m.x, z: m.z }, to, ...(step > 0 ? { step } : {}), ...(spec.kind === "barrage" && target.id !== undefined ? { chases: target.id } : {}), ...(flightOf(m.kind) === spec ? { flyers: true as const } : {}) };
+  m.move = { kind: spec.kind, at: field.now, from: { x: m.x, z: m.z }, to, ...(step > 0 ? { step } : {}), ...((spec.kind === "barrage" || MONSTERS[m.kind].pack !== undefined) && target.id !== undefined ? { chases: target.id } : {}), ...(flightOf(m.kind) === spec ? { flyers: true as const } : {}) };
   m.moving = false;
   if (spec.kind === "charge") m.trampled = [];
 };
@@ -7525,7 +7549,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
         return;
       }
     }
-    const picked = field.now >= (m.nextMoveAt ?? 0) ? pickMove(m, target, distance, field.now, field.map) : undefined;
+    const picked = field.now >= (m.nextMoveAt ?? 0) && !packmateLunging(field, m) ? pickMove(m, target, distance, field.now, field.map) : undefined;
     const next = picked && (!startsOnItsGround(picked.kind) || onItsGround(field, m, target)) ? picked : undefined;
     const canSlam = stomp !== undefined && distance <= stomp.triggerRange && field.now >= (m.nextStompAt ?? 0) && (!spec.moves || field.now >= (m.nextMoveAt ?? 0));
     const turnAbout = canSlam && next !== undefined && (next.minRange ?? 0) < stomp.triggerRange;
@@ -7841,10 +7865,11 @@ export const saveDue = (pending: Pending, lastSaveAt: number, now: number) =>
   pending.died || pending.fled || pending.levelled || Object.entries(pending.killsBy).some(([kind, n]) => isMonsterKind(kind) && isBossKind(kind) && (n ?? 0) > 0) || Object.keys(pending.gear).length > 0 || ((pending.kills > 0 || potionsDrunk(pending) > 0) && now - lastSaveAt >= CHECKPOINT_MS);
 
 /**
- * `coins`: cut by 30% twice. On 10 Dec 2026 to 70% rounded down (Daniel: "all the quests should have 30% less coins
- * than current and round down"), so the first quest on each Plains signpost pays none; on 15 Dec to 70% of that,
+ * `coins`: cut by 30% three times. On 10 Dec 2026 to 70% rounded down (Daniel: "all the quests should have 30% less
+ * coins than current and round down"), so the first quest on each Plains signpost pays none; on 15 Dec to 70% of that,
  * rounded down again but never below 1 for a quest that pays (Daniel: "lower the amount of coins you get from quests
- * by 30%"), so More snail trouble keeps its 1. `questCoinCut` in shared/plainsCoins.test.ts pins the rule.
+ * by 30%"), so More snail trouble keeps its 1; on 23 Dec to 70% of what each then paid, by the same rule (Daniel:
+ * "reduce all quests coins by 30% again"). `questCoinCut` in shared/plainsCoins.test.ts pins the rule.
  */
 type QuestSpec = { title: string; map: PlainsMap; goal: Kills; coins: number; after?: string };
 
@@ -7855,117 +7880,118 @@ export const QUESTS = {
   "still-feeling-blue": { title: "Still feeling blue", map: "plains2", goal: { "blue-snail": 20, "red-snail": 10 }, coins: 1, after: "feeling-blue" },
   stumped: { title: "Stumped", map: "plains3", goal: { stump: 10 }, coins: 0 },
   "still-stumped": { title: "Still stumped", map: "plains3", goal: { stump: 20, "red-snail": 10 }, coins: 1, after: "stumped" },
-  "into-the-woods": { title: "Into the woods", map: "forest1", goal: { mushroom: 10, slime: 5 }, coins: 2 },
-  "deeper-into-the-woods": { title: "Deeper into the woods", map: "forest1", goal: { mushroom: 20, slime: 10 }, coins: 2, after: "into-the-woods" },
+  "into-the-woods": { title: "Into the woods", map: "forest1", goal: { mushroom: 10, slime: 5 }, coins: 1 },
+  "deeper-into-the-woods": { title: "Deeper into the woods", map: "forest1", goal: { mushroom: 20, slime: 10 }, coins: 1, after: "into-the-woods" },
   // A third on every signpost (Daniel, 5 Dec: "have 3 quests per sign post"), after the second, about twice its size.
   "snail-season": { title: "Snail season", map: "plains1", goal: { "green-snail": 40 }, coins: 1, after: "more-snail-trouble" },
-  "deep-blue": { title: "Deep blue", map: "plains2", goal: { "blue-snail": 30, "red-snail": 20 }, coins: 2, after: "still-feeling-blue" },
-  "stumped-for-good": { title: "Stumped for good", map: "plains3", goal: { stump: 25, "red-snail": 20 }, coins: 2, after: "still-stumped" },
-  "lost-in-the-woods": { title: "Lost in the woods", map: "forest1", goal: { mushroom: 32, slime: 16 }, coins: 2, after: "deeper-into-the-woods" },
-  "horns-and-goo": { title: "Horns and goo", map: "forest2", goal: { "horned-mushroom": 10, "blue-slime": 5 }, coins: 2 },
-  "more-horns-and-goo": { title: "More horns and goo", map: "forest2", goal: { "horned-mushroom": 20, "blue-slime": 10 }, coins: 2, after: "horns-and-goo" },
-  "the-dark-woods": { title: "The dark woods", map: "forest2", goal: { "horned-mushroom": 32, "blue-slime": 16 }, coins: 3, after: "more-horns-and-goo" },
-  "monkey-business": { title: "Monkey business", map: "forest3", goal: { monkey: 10, snake: 5 }, coins: 2 },
-  "snakes-in-the-grass": { title: "Snakes in the grass", map: "forest3", goal: { monkey: 20, snake: 10 }, coins: 3, after: "monkey-business" },
-  "king-of-the-jungle": { title: "King of the jungle", map: "forest3", goal: { monkey: 32, snake: 16 }, coins: 4, after: "snakes-in-the-grass" },
-  "pinch-and-oink": { title: "Pinch and oink", map: "beach1", goal: { crab: 10, pig: 5 }, coins: 2 },
-  "snip-snap": { title: "Snip snap", map: "beach1", goal: { crab: 20, pig: 10 }, coins: 2, after: "pinch-and-oink" },
-  "hog-wash": { title: "Hog wash", map: "beach1", goal: { crab: 32, pig: 16 }, coins: 3, after: "snip-snap" },
-  "pretty-in-pink": { title: "Pretty in pink", map: "beach2", goal: { "ribboned-pig": 10, lobster: 5 }, coins: 2 },
-  "lobster-pot": { title: "Lobster pot", map: "beach2", goal: { "ribboned-pig": 20, lobster: 10 }, coins: 3, after: "pretty-in-pink" },
-  "shore-thing": { title: "Shore thing", map: "beach2", goal: { "ribboned-pig": 32, lobster: 16 }, coins: 4, after: "lobster-pot" },
-  "oh-deer": { title: "Oh deer", map: "highlands1", goal: { deer: 10, boar: 5 }, coins: 3 },
-  "tusks-and-antlers": { title: "Tusks and antlers", map: "highlands1", goal: { deer: 20, boar: 10 }, coins: 4, after: "oh-deer" },
-  "the-hills-are-alive": { title: "The hills are alive", map: "highlands1", goal: { deer: 32, boar: 16 }, coins: 4, after: "tusks-and-antlers" },
-  "boar-hunt": { title: "Boar hunt", map: "highlands2", goal: { boar: 10, hawk: 5 }, coins: 4 },
-  hawkeye: { title: "Hawkeye", map: "highlands2", goal: { boar: 20, hawk: 10 }, coins: 4, after: "boar-hunt" },
-  "eyes-on-the-skies": { title: "Eyes on the skies", map: "highlands2", goal: { boar: 32, hawk: 16 }, coins: 5, after: "hawkeye" },
-  "seeing-red": { title: "Seeing red", map: "highlands3", goal: { hawk: 10, bull: 5 }, coins: 4 },
-  "by-the-horns": { title: "By the horns", map: "highlands3", goal: { hawk: 20, bull: 10 }, coins: 5, after: "seeing-red" },
-  "top-of-the-world": { title: "Top of the world", map: "highlands3", goal: { hawk: 32, bull: 16 }, coins: 6, after: "by-the-horns" },
-  "bats-in-the-belfry": { title: "Bats in the belfry", map: "ruins1", goal: { bat: 10, skeleton: 5 }, coins: 3 },
-  "bone-dry": { title: "Bone dry", map: "ruins1", goal: { bat: 20, skeleton: 10 }, coins: 4, after: "bats-in-the-belfry" },
-  "skeleton-crew": { title: "Skeleton crew", map: "ruins1", goal: { bat: 32, skeleton: 16 }, coins: 5, after: "bone-dry" },
-  "under-wraps": { title: "Under wraps", map: "ruins2", goal: { skeleton: 10, mummy: 5 }, coins: 4 },
-  "bare-bones": { title: "Bare bones", map: "ruins2", goal: { skeleton: 20, mummy: 10 }, coins: 5, after: "under-wraps" },
-  "curse-of-the-tomb": { title: "Curse of the tomb", map: "ruins2", goal: { skeleton: 32, mummy: 16 }, coins: 5, after: "bare-bones" },
-  "set-in-stone": { title: "Set in stone", map: "ruins3", goal: { mummy: 10, "stone-golem": 5 }, coins: 4 },
-  "rock-bottom": { title: "Rock bottom", map: "ruins3", goal: { mummy: 20, "stone-golem": 10 }, coins: 4, after: "set-in-stone" },
-  "heart-of-stone": { title: "Heart of stone", map: "ruins3", goal: { mummy: 32, "stone-golem": 16 }, coins: 5, after: "rock-bottom" },
-  "old-goats": { title: "Old goats", map: "mountains1", goal: { "mountain-goat": 10, wolf: 5 }, coins: 5 },
-  "cry-wolf": { title: "Cry wolf", map: "mountains1", goal: { "mountain-goat": 20, wolf: 10 }, coins: 5, after: "old-goats" },
-  "leader-of-the-pack": { title: "Leader of the pack", map: "mountains1", goal: { "mountain-goat": 32, wolf: 16 }, coins: 6, after: "cry-wolf" },
-  "howl-at-the-moon": { title: "Howl at the moon", map: "mountains2", goal: { wolf: 10, eagle: 5 }, coins: 5 },
-  "eagle-eyed": { title: "Eagle-eyed", map: "mountains2", goal: { wolf: 20, eagle: 10 }, coins: 6, after: "howl-at-the-moon" },
-  "birds-of-prey": { title: "Birds of prey", map: "mountains2", goal: { wolf: 32, eagle: 16 }, coins: 6, after: "eagle-eyed" },
-  "snow-blind": { title: "Snow blind", map: "mountains3", goal: { eagle: 10, yeti: 5 }, coins: 6 },
-  "big-foot": { title: "Big foot", map: "mountains3", goal: { eagle: 20, yeti: 10 }, coins: 6, after: "snow-blind" },
-  "peak-season": { title: "Peak season", map: "mountains3", goal: { eagle: 32, yeti: 16 }, coins: 7, after: "big-foot" },
-  "sting-operation": { title: "Sting operation", map: "desert1", goal: { scorpion: 10, "sand-worm": 5 }, coins: 5 },
-  "shifting-sands": { title: "Shifting sands", map: "desert1", goal: { scorpion: 20, "sand-worm": 10 }, coins: 5, after: "sting-operation" },
-  "a-sting-in-the-tail": { title: "A sting in the tail", map: "desert1", goal: { scorpion: 32, "sand-worm": 16 }, coins: 6, after: "shifting-sands" },
-  "can-of-worms": { title: "Can of worms", map: "desert2", goal: { "sand-worm": 10, vulture: 5 }, coins: 5 },
-  "circling-overhead": { title: "Circling overhead", map: "desert2", goal: { "sand-worm": 20, vulture: 10 }, coins: 6, after: "can-of-worms" },
-  "dust-to-dust": { title: "Dust to dust", map: "desert2", goal: { "sand-worm": 32, vulture: 16 }, coins: 6, after: "circling-overhead" },
-  "picked-clean": { title: "Picked clean", map: "desert3", goal: { vulture: 10, "sand-worm": 5 }, coins: 6 },
-  "high-noon": { title: "High noon", map: "desert3", goal: { vulture: 20, "sand-worm": 10 }, coins: 6, after: "picked-clean" },
-  "lord-of-the-dunes": { title: "Lord of the dunes", map: "desert3", goal: { vulture: 32, "sand-worm": 16 }, coins: 6, after: "high-noon" },
-  // The Caverns 1: one kind, so the two-kind goals' totals (15, 30 and 48), and The Desert 1's coins beside it.
-  "a-light-in-the-dark": { title: "A light in the dark", map: "caverns1", goal: { "glow-worm": 15 }, coins: 9 },
-  "follow-the-glow": { title: "Follow the glow", map: "caverns1", goal: { "glow-worm": 30 }, coins: 9, after: "a-light-in-the-dark" },
-  "deeper-still": { title: "Deeper still", map: "caverns1", goal: { "glow-worm": 48 }, coins: 11, after: "follow-the-glow" },
-  // The Metro 1: one kind, as The Caverns 1, with The Caverns 4's coins beside it (after #971's cut).
-  "mind-the-gap": { title: "Mind the gap", map: "metro1", goal: { "tunnel-rat": 15 }, coins: 11 },
-  "rat-run": { title: "Rat run", map: "metro1", goal: { "tunnel-rat": 30 }, coins: 12, after: "mind-the-gap" },
-  "end-of-the-line": { title: "End of the line", map: "metro1", goal: { "tunnel-rat": 48 }, coins: 12, after: "rat-run" },
+  "deep-blue": { title: "Deep blue", map: "plains2", goal: { "blue-snail": 30, "red-snail": 20 }, coins: 1, after: "still-feeling-blue" },
+  "stumped-for-good": { title: "Stumped for good", map: "plains3", goal: { stump: 25, "red-snail": 20 }, coins: 1, after: "still-stumped" },
+  "lost-in-the-woods": { title: "Lost in the woods", map: "forest1", goal: { mushroom: 32, slime: 16 }, coins: 1, after: "deeper-into-the-woods" },
+  "horns-and-goo": { title: "Horns and goo", map: "forest2", goal: { "horned-mushroom": 10, "blue-slime": 5 }, coins: 1 },
+  "more-horns-and-goo": { title: "More horns and goo", map: "forest2", goal: { "horned-mushroom": 20, "blue-slime": 10 }, coins: 1, after: "horns-and-goo" },
+  "the-dark-woods": { title: "The dark woods", map: "forest2", goal: { "horned-mushroom": 32, "blue-slime": 16 }, coins: 2, after: "more-horns-and-goo" },
+  "monkey-business": { title: "Monkey business", map: "forest3", goal: { monkey: 10, snake: 5 }, coins: 1 },
+  "snakes-in-the-grass": { title: "Snakes in the grass", map: "forest3", goal: { monkey: 20, snake: 10 }, coins: 2, after: "monkey-business" },
+  "king-of-the-jungle": { title: "King of the jungle", map: "forest3", goal: { monkey: 32, snake: 16 }, coins: 2, after: "snakes-in-the-grass" },
+  "pinch-and-oink": { title: "Pinch and oink", map: "beach1", goal: { crab: 10, pig: 5 }, coins: 1 },
+  "snip-snap": { title: "Snip snap", map: "beach1", goal: { crab: 20, pig: 10 }, coins: 1, after: "pinch-and-oink" },
+  "hog-wash": { title: "Hog wash", map: "beach1", goal: { crab: 32, pig: 16 }, coins: 2, after: "snip-snap" },
+  "pretty-in-pink": { title: "Pretty in pink", map: "beach2", goal: { "ribboned-pig": 10, lobster: 5 }, coins: 1 },
+  "lobster-pot": { title: "Lobster pot", map: "beach2", goal: { "ribboned-pig": 20, lobster: 10 }, coins: 2, after: "pretty-in-pink" },
+  "shore-thing": { title: "Shore thing", map: "beach2", goal: { "ribboned-pig": 32, lobster: 16 }, coins: 2, after: "lobster-pot" },
+  "oh-deer": { title: "Oh deer", map: "highlands1", goal: { deer: 10, boar: 5 }, coins: 2 },
+  "tusks-and-antlers": { title: "Tusks and antlers", map: "highlands1", goal: { deer: 20, boar: 10 }, coins: 2, after: "oh-deer" },
+  "the-hills-are-alive": { title: "The hills are alive", map: "highlands1", goal: { deer: 32, boar: 16 }, coins: 2, after: "tusks-and-antlers" },
+  "boar-hunt": { title: "Boar hunt", map: "highlands2", goal: { boar: 10, hawk: 5 }, coins: 2 },
+  hawkeye: { title: "Hawkeye", map: "highlands2", goal: { boar: 20, hawk: 10 }, coins: 2, after: "boar-hunt" },
+  "eyes-on-the-skies": { title: "Eyes on the skies", map: "highlands2", goal: { boar: 32, hawk: 16 }, coins: 3, after: "hawkeye" },
+  "seeing-red": { title: "Seeing red", map: "highlands3", goal: { hawk: 10, bull: 5 }, coins: 2 },
+  "by-the-horns": { title: "By the horns", map: "highlands3", goal: { hawk: 20, bull: 10 }, coins: 3, after: "seeing-red" },
+  "top-of-the-world": { title: "Top of the world", map: "highlands3", goal: { hawk: 32, bull: 16 }, coins: 4, after: "by-the-horns" },
+  "bats-in-the-belfry": { title: "Bats in the belfry", map: "ruins1", goal: { bat: 10, skeleton: 5 }, coins: 2 },
+  "bone-dry": { title: "Bone dry", map: "ruins1", goal: { bat: 20, skeleton: 10 }, coins: 2, after: "bats-in-the-belfry" },
+  "skeleton-crew": { title: "Skeleton crew", map: "ruins1", goal: { bat: 32, skeleton: 16 }, coins: 3, after: "bone-dry" },
+  "under-wraps": { title: "Under wraps", map: "ruins2", goal: { skeleton: 10, mummy: 5 }, coins: 2 },
+  "bare-bones": { title: "Bare bones", map: "ruins2", goal: { skeleton: 20, mummy: 10 }, coins: 3, after: "under-wraps" },
+  "curse-of-the-tomb": { title: "Curse of the tomb", map: "ruins2", goal: { skeleton: 32, mummy: 16 }, coins: 3, after: "bare-bones" },
+  "set-in-stone": { title: "Set in stone", map: "ruins3", goal: { mummy: 10, "stone-golem": 5 }, coins: 2 },
+  "rock-bottom": { title: "Rock bottom", map: "ruins3", goal: { mummy: 20, "stone-golem": 10 }, coins: 2, after: "set-in-stone" },
+  "heart-of-stone": { title: "Heart of stone", map: "ruins3", goal: { mummy: 32, "stone-golem": 16 }, coins: 3, after: "rock-bottom" },
+  "old-goats": { title: "Old goats", map: "mountains1", goal: { "mountain-goat": 10, wolf: 5 }, coins: 3 },
+  "cry-wolf": { title: "Cry wolf", map: "mountains1", goal: { "mountain-goat": 20, wolf: 10 }, coins: 3, after: "old-goats" },
+  "leader-of-the-pack": { title: "Leader of the pack", map: "mountains1", goal: { "mountain-goat": 32, wolf: 16 }, coins: 4, after: "cry-wolf" },
+  "howl-at-the-moon": { title: "Howl at the moon", map: "mountains2", goal: { wolf: 10, eagle: 5 }, coins: 3 },
+  "eagle-eyed": { title: "Eagle-eyed", map: "mountains2", goal: { wolf: 20, eagle: 10 }, coins: 4, after: "howl-at-the-moon" },
+  "birds-of-prey": { title: "Birds of prey", map: "mountains2", goal: { wolf: 32, eagle: 16 }, coins: 4, after: "eagle-eyed" },
+  "snow-blind": { title: "Snow blind", map: "mountains3", goal: { eagle: 10, yeti: 5 }, coins: 4 },
+  "big-foot": { title: "Big foot", map: "mountains3", goal: { eagle: 20, yeti: 10 }, coins: 4, after: "snow-blind" },
+  "peak-season": { title: "Peak season", map: "mountains3", goal: { eagle: 32, yeti: 16 }, coins: 4, after: "big-foot" },
+  "sting-operation": { title: "Sting operation", map: "desert1", goal: { scorpion: 10, "sand-worm": 5 }, coins: 3 },
+  "shifting-sands": { title: "Shifting sands", map: "desert1", goal: { scorpion: 20, "sand-worm": 10 }, coins: 3, after: "sting-operation" },
+  "a-sting-in-the-tail": { title: "A sting in the tail", map: "desert1", goal: { scorpion: 32, "sand-worm": 16 }, coins: 4, after: "shifting-sands" },
+  "can-of-worms": { title: "Can of worms", map: "desert2", goal: { "sand-worm": 10, vulture: 5 }, coins: 3 },
+  "circling-overhead": { title: "Circling overhead", map: "desert2", goal: { "sand-worm": 20, vulture: 10 }, coins: 4, after: "can-of-worms" },
+  "dust-to-dust": { title: "Dust to dust", map: "desert2", goal: { "sand-worm": 32, vulture: 16 }, coins: 4, after: "circling-overhead" },
+  "picked-clean": { title: "Picked clean", map: "desert3", goal: { vulture: 10, "sand-worm": 5 }, coins: 4 },
+  "high-noon": { title: "High noon", map: "desert3", goal: { vulture: 20, "sand-worm": 10 }, coins: 4, after: "picked-clean" },
+  "lord-of-the-dunes": { title: "Lord of the dunes", map: "desert3", goal: { vulture: 32, "sand-worm": 16 }, coins: 4, after: "high-noon" },
+  // The Caverns 1: one kind, so the two-kind goals' totals (15, 30 and 48), and The Desert 1's coins of before it had five.
+  "a-light-in-the-dark": { title: "A light in the dark", map: "caverns1", goal: { "glow-worm": 15 }, coins: 6 },
+  "follow-the-glow": { title: "Follow the glow", map: "caverns1", goal: { "glow-worm": 30 }, coins: 6, after: "a-light-in-the-dark" },
+  "deeper-still": { title: "Deeper still", map: "caverns1", goal: { "glow-worm": 48 }, coins: 7, after: "follow-the-glow" },
+  // The Metro 1: one kind, as The Caverns 1, with The Caverns 4's coins of before it had five, cut as they were.
+  "mind-the-gap": { title: "Mind the gap", map: "metro1", goal: { "tunnel-rat": 15 }, coins: 7 },
+  "rat-run": { title: "Rat run", map: "metro1", goal: { "tunnel-rat": 30 }, coins: 8, after: "mind-the-gap" },
+  "end-of-the-line": { title: "End of the line", map: "metro1", goal: { "tunnel-rat": 48 }, coins: 8, after: "rat-run" },
   // The Metro 2: its two listed kinds, three rats to two moths (the drain eels aren't listed: docs/plains/plans/metro.md).
-  "moths-to-the-lamp": { title: "Moths to the lamp", map: "metro2", goal: { "tunnel-rat": 9, "lamp-moth": 6 }, coins: 12 },
-  "change-here": { title: "Change here", map: "metro2", goal: { "tunnel-rat": 18, "lamp-moth": 12 }, coins: 12, after: "moths-to-the-lamp" },
-  "all-change": { title: "All change", map: "metro2", goal: { "tunnel-rat": 29, "lamp-moth": 19 }, coins: 13, after: "change-here" },
+  "moths-to-the-lamp": { title: "Moths to the lamp", map: "metro2", goal: { "tunnel-rat": 9, "lamp-moth": 6 }, coins: 8 },
+  "change-here": { title: "Change here", map: "metro2", goal: { "tunnel-rat": 18, "lamp-moth": 12 }, coins: 8, after: "moths-to-the-lamp" },
+  "all-change": { title: "All change", map: "metro2", goal: { "tunnel-rat": 29, "lamp-moth": 19 }, coins: 9, after: "change-here" },
   // The Metro 3: its two listed kinds, two crickets to each centipede (the drain eels aren't listed).
-  "leap-of-faith": { title: "Leap of faith", map: "metro3", goal: { "track-cricket": 10, "rust-centipede": 5 }, coins: 14 },
-  "off-the-rails": { title: "Off the rails", map: "metro3", goal: { "track-cricket": 20, "rust-centipede": 10 }, coins: 14, after: "leap-of-faith" },
-  "shunting-yard": { title: "Shunting yard", map: "metro3", goal: { "track-cricket": 32, "rust-centipede": 16 }, coins: 14, after: "off-the-rails" },
-  "lost-luggage": { title: "Lost luggage", map: "metro4", goal: { "rust-centipede": 10, "clockwork-porter": 6, "fuse-sprite": 3 }, coins: 15 },
-  "blown-fuse": { title: "Blown fuse", map: "metro4", goal: { "rust-centipede": 20, "clockwork-porter": 12, "fuse-sprite": 6 }, coins: 15, after: "lost-luggage" },
-  "end-of-the-road": { title: "End of the road", map: "metro4", goal: { "rust-centipede": 32, "clockwork-porter": 20, "fuse-sprite": 10 }, coins: 15, after: "blown-fuse" },
+  "leap-of-faith": { title: "Leap of faith", map: "metro3", goal: { "track-cricket": 10, "rust-centipede": 5 }, coins: 9 },
+  "off-the-rails": { title: "Off the rails", map: "metro3", goal: { "track-cricket": 20, "rust-centipede": 10 }, coins: 9, after: "leap-of-faith" },
+  "shunting-yard": { title: "Shunting yard", map: "metro3", goal: { "track-cricket": 32, "rust-centipede": 16 }, coins: 9, after: "off-the-rails" },
+  "lost-luggage": { title: "Lost luggage", map: "metro4", goal: { "rust-centipede": 10, "clockwork-porter": 6, "fuse-sprite": 3 }, coins: 10 },
+  "blown-fuse": { title: "Blown fuse", map: "metro4", goal: { "rust-centipede": 20, "clockwork-porter": 12, "fuse-sprite": 6 }, coins: 10, after: "lost-luggage" },
+  "end-of-the-road": { title: "End of the road", map: "metro4", goal: { "rust-centipede": 32, "clockwork-porter": 20, "fuse-sprite": 10 }, coins: 10, after: "blown-fuse" },
   // Three kinds: today's totals (15, 30, 48) in the map's own mix, three of the easiest to one of the hardest; the
   // coins are The Desert 2's and 3's beside them (docs/plains/plans/caverns.md, "What you win").
-  molehills: { title: "Molehills", map: "caverns2", goal: { "glow-worm": 8, mole: 5, "pale-newt": 2 }, coins: 5 },
-  "under-your-feet": { title: "Under your feet", map: "caverns2", goal: { "glow-worm": 15, mole: 10, "pale-newt": 5 }, coins: 6, after: "molehills" },
-  "the-burrows": { title: "The Burrows", map: "caverns2", goal: { "glow-worm": 24, mole: 16, "pale-newt": 8 }, coins: 6, after: "under-your-feet" },
-  "pale-and-blind": { title: "Pale and blind", map: "caverns3", goal: { "pale-newt": 8, "crystal-crab": 5, "boulder-bug": 2 }, coins: 6 },
-  "hard-shells": { title: "Hard shells", map: "caverns3", goal: { "pale-newt": 15, "crystal-crab": 10, "boulder-bug": 5 }, coins: 6, after: "pale-and-blind" },
-  "the-crystal-ring": { title: "The crystal ring", map: "caverns3", goal: { "pale-newt": 24, "crystal-crab": 16, "boulder-bug": 8 }, coins: 6, after: "hard-shells" },
-  "rolling-stones": { title: "Rolling stones", map: "caverns4", goal: { "boulder-bug": 8, "cave-wisp": 5, spiderling: 2 }, coins: 6 },
-  "will-o-the-wisp": { title: "Will o' the wisp", map: "caverns4", goal: { "boulder-bug": 15, "cave-wisp": 10, spiderling: 5 }, coins: 6, after: "rolling-stones" },
-  "the-spiders-hollow": { title: "The spider's hollow", map: "caverns4", goal: { "boulder-bug": 24, "cave-wisp": 16, spiderling: 8 }, coins: 6, after: "will-o-the-wisp" },
+  molehills: { title: "Molehills", map: "caverns2", goal: { "glow-worm": 8, mole: 5, "pale-newt": 2 }, coins: 3 },
+  "under-your-feet": { title: "Under your feet", map: "caverns2", goal: { "glow-worm": 15, mole: 10, "pale-newt": 5 }, coins: 4, after: "molehills" },
+  "the-burrows": { title: "The Burrows", map: "caverns2", goal: { "glow-worm": 24, mole: 16, "pale-newt": 8 }, coins: 4, after: "under-your-feet" },
+  "pale-and-blind": { title: "Pale and blind", map: "caverns3", goal: { "pale-newt": 8, "crystal-crab": 5, "boulder-bug": 2 }, coins: 4 },
+  "hard-shells": { title: "Hard shells", map: "caverns3", goal: { "pale-newt": 15, "crystal-crab": 10, "boulder-bug": 5 }, coins: 4, after: "pale-and-blind" },
+  "the-crystal-ring": { title: "The crystal ring", map: "caverns3", goal: { "pale-newt": 24, "crystal-crab": 16, "boulder-bug": 8 }, coins: 4, after: "hard-shells" },
+  "rolling-stones": { title: "Rolling stones", map: "caverns4", goal: { "boulder-bug": 8, "cave-wisp": 5, spiderling: 2 }, coins: 4 },
+  "will-o-the-wisp": { title: "Will o' the wisp", map: "caverns4", goal: { "boulder-bug": 15, "cave-wisp": 10, spiderling: 5 }, coins: 4, after: "rolling-stones" },
+  "the-spiders-hollow": { title: "The spider's hollow", map: "caverns4", goal: { "boulder-bug": 24, "cave-wisp": 16, spiderling: 8 }, coins: 4, after: "will-o-the-wisp" },
   // As many quests as levels the area spans, never under three (Daniel, 15 Dec: "for areas that span 4 levels, like
   // ruins, have 4 quests / for areas that span 5 levels, have 5 quests"). Each carries the ladder on: 54 kills, then
   // 66 (36 and 18, then 44 and 22, or 3:2:1 of three kinds), so a kill on one earns at least what it does on the third
   // (48 kills for 1.2^2 of the first quest's EXP, these 1.2^3 and 1.2^4). An area's coins all told stay at or under its three
   // quests' before (Fable on #974: quest coins had just been cut 30%): each quest's place on the map's ladder (the
-  // pre-cut ladder carried on by 1 or 2, both cuts taken) is scaled to that total, rounded down, at least 1. So every
+  // pre-cut ladder carried on by 1 or 2, the first two cuts taken) is scaled to that total, rounded down, at least 1,
+  // and 23 Dec's cut taken from that. So every
   // quest on these signposts pays less than before, the area about the same (`questCoinSpread` in
   // shared/plainsCoins.test.ts).
-  "things-that-go-bump": { title: "Things that go bump", map: "ruins1", goal: { bat: 36, skeleton: 18 }, coins: 5, after: "skeleton-crew" },
-  "its-a-wrap": { title: "It's a wrap", map: "ruins2", goal: { skeleton: 36, mummy: 18 }, coins: 5, after: "curse-of-the-tomb" },
-  "stone-cold": { title: "Stone cold", map: "ruins3", goal: { mummy: 36, "stone-golem": 18 }, coins: 6, after: "heart-of-stone" },
-  "lone-wolf": { title: "Lone wolf", map: "mountains1", goal: { "mountain-goat": 36, wolf: 18 }, coins: 6, after: "leader-of-the-pack" },
-  "talons-out": { title: "Talons out", map: "mountains2", goal: { wolf: 36, eagle: 18 }, coins: 7, after: "birds-of-prey" },
-  abominable: { title: "Abominable", map: "mountains3", goal: { eagle: 36, yeti: 18 }, coins: 7, after: "peak-season" },
-  "sand-in-your-boots": { title: "Sand in your boots", map: "desert1", goal: { scorpion: 36, "sand-worm": 18 }, coins: 6, after: "a-sting-in-the-tail" },
-  "desert-storm": { title: "Desert storm", map: "desert1", goal: { scorpion: 44, "sand-worm": 22 }, coins: 6, after: "sand-in-your-boots" },
-  "the-worm-turns": { title: "The worm turns", map: "desert2", goal: { "sand-worm": 36, vulture: 18 }, coins: 6, after: "dust-to-dust" },
-  "bone-yard": { title: "Bone yard", map: "desert2", goal: { "sand-worm": 44, vulture: 22 }, coins: 6, after: "the-worm-turns" },
-  "heat-wave": { title: "Heat wave", map: "desert3", goal: { vulture: 36, "sand-worm": 18 }, coins: 6, after: "lord-of-the-dunes" },
-  mirage: { title: "Mirage", map: "desert3", goal: { vulture: 44, "sand-worm": 22 }, coins: 7, after: "heat-wave" },
-  "tunnel-vision": { title: "Tunnel vision", map: "caverns2", goal: { "glow-worm": 27, mole: 18, "pale-newt": 9 }, coins: 6, after: "the-burrows" },
-  "down-the-hole": { title: "Down the hole", map: "caverns2", goal: { "glow-worm": 33, mole: 22, "pale-newt": 11 }, coins: 6, after: "tunnel-vision" },
-  "crystal-clear": { title: "Crystal clear", map: "caverns3", goal: { "pale-newt": 27, "crystal-crab": 18, "boulder-bug": 9 }, coins: 6, after: "the-crystal-ring" },
-  "shell-shock": { title: "Shell shock", map: "caverns3", goal: { "pale-newt": 33, "crystal-crab": 22, "boulder-bug": 11 }, coins: 7, after: "crystal-clear" },
-  "tangled-web": { title: "Tangled web", map: "caverns4", goal: { "boulder-bug": 27, "cave-wisp": 18, spiderling: 9 }, coins: 7, after: "the-spiders-hollow" },
-  "into-the-web": { title: "Into the web", map: "caverns4", goal: { "boulder-bug": 33, "cave-wisp": 22, spiderling: 11 }, coins: 7, after: "tangled-web" },
+  "things-that-go-bump": { title: "Things that go bump", map: "ruins1", goal: { bat: 36, skeleton: 18 }, coins: 3, after: "skeleton-crew" },
+  "its-a-wrap": { title: "It's a wrap", map: "ruins2", goal: { skeleton: 36, mummy: 18 }, coins: 3, after: "curse-of-the-tomb" },
+  "stone-cold": { title: "Stone cold", map: "ruins3", goal: { mummy: 36, "stone-golem": 18 }, coins: 4, after: "heart-of-stone" },
+  "lone-wolf": { title: "Lone wolf", map: "mountains1", goal: { "mountain-goat": 36, wolf: 18 }, coins: 4, after: "leader-of-the-pack" },
+  "talons-out": { title: "Talons out", map: "mountains2", goal: { wolf: 36, eagle: 18 }, coins: 4, after: "birds-of-prey" },
+  abominable: { title: "Abominable", map: "mountains3", goal: { eagle: 36, yeti: 18 }, coins: 4, after: "peak-season" },
+  "sand-in-your-boots": { title: "Sand in your boots", map: "desert1", goal: { scorpion: 36, "sand-worm": 18 }, coins: 4, after: "a-sting-in-the-tail" },
+  "desert-storm": { title: "Desert storm", map: "desert1", goal: { scorpion: 44, "sand-worm": 22 }, coins: 4, after: "sand-in-your-boots" },
+  "the-worm-turns": { title: "The worm turns", map: "desert2", goal: { "sand-worm": 36, vulture: 18 }, coins: 4, after: "dust-to-dust" },
+  "bone-yard": { title: "Bone yard", map: "desert2", goal: { "sand-worm": 44, vulture: 22 }, coins: 4, after: "the-worm-turns" },
+  "heat-wave": { title: "Heat wave", map: "desert3", goal: { vulture: 36, "sand-worm": 18 }, coins: 4, after: "lord-of-the-dunes" },
+  mirage: { title: "Mirage", map: "desert3", goal: { vulture: 44, "sand-worm": 22 }, coins: 4, after: "heat-wave" },
+  "tunnel-vision": { title: "Tunnel vision", map: "caverns2", goal: { "glow-worm": 27, mole: 18, "pale-newt": 9 }, coins: 4, after: "the-burrows" },
+  "down-the-hole": { title: "Down the hole", map: "caverns2", goal: { "glow-worm": 33, mole: 22, "pale-newt": 11 }, coins: 4, after: "tunnel-vision" },
+  "crystal-clear": { title: "Crystal clear", map: "caverns3", goal: { "pale-newt": 27, "crystal-crab": 18, "boulder-bug": 9 }, coins: 4, after: "the-crystal-ring" },
+  "shell-shock": { title: "Shell shock", map: "caverns3", goal: { "pale-newt": 33, "crystal-crab": 22, "boulder-bug": 11 }, coins: 4, after: "crystal-clear" },
+  "tangled-web": { title: "Tangled web", map: "caverns4", goal: { "boulder-bug": 27, "cave-wisp": 18, spiderling: 9 }, coins: 4, after: "the-spiders-hollow" },
+  "into-the-web": { title: "Into the web", map: "caverns4", goal: { "boulder-bug": 33, "cave-wisp": 22, spiderling: 11 }, coins: 4, after: "tangled-web" },
 } as const satisfies Record<string, QuestSpec>;
 export type QuestId = keyof typeof QUESTS;
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];

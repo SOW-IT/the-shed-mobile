@@ -57,4 +57,6 @@ crons.cron("pay the standing top 3 once", "19 * * * *", internal.coinsBackfill.p
 // gift ran.
 crons.cron("give every wallet 50 coins once", "29 * * * *", internal.coinsGift.giveEveryone50, {});
 
+crons.cron("mini golf daily winner", "37 * * * *", internal.golf.payDayWinner, {});
+
 export default crons;

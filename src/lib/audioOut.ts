@@ -326,6 +326,7 @@ const webOut = (): AudioOut => {
     releaseOnce: () => {
       released += 1;
       effects.clear();
+      sounding.forEach((node) => node.stop());
       sounding.clear();
     },
     setActive: (now) => {

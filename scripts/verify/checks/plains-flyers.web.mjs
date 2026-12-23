@@ -62,9 +62,8 @@ const BIRD_TRIES = 5;
 const CIRCLE_WAIT_MS = 45_000;
 const BAT_CIRCLE_WAIT_MS = 150_000;
 const DIVE_WAIT_MS = 20_000;
-// Both dive after MOVE_WINDUP_MS of winding up (shared/plains.ts). The dive is photographed this share of the way
+// Each dives after its own wind-up (`windupMs`, shared/plains.ts). The dive is photographed this share of the way
 // through its flight, when the bird is near the Warrior (the eagle sets off from 6 or more away, off the screen).
-const WINDUP_MS = 600;
 const DIVE_SHOT_SHARE = 0.6;
 // A turn back counts only after a leg that went at least this far round the Warrior (radians, 20 degrees), so a jitter
 // or a bob in and out isn't one: the bat's legs go about 40 degrees (shared/plainsFlyers.test.ts).
@@ -79,11 +78,12 @@ const BIRDS = [
   // (0.41 to 1.92 in those rooms, under 1 in 1 of 20), so "1 or more off" failed 3 of CI's runs, 18 and 19 Dec 2026. Its dart out after a dive (1.8 times its pace for 700 ms) is left to the room's test:
   // the drawn bat is too smoothed to time it. Its dives start each leg afresh, so when they come close together 6 s can
   // hold too few whole legs (1 turn counted on 12 Dec 2026): short of 2 turns it is watched on, for 18 s at most.
-  { kind: "bat", plural: "bats", seat: 0, circleMs: 6_000, turnsWanted: 2, longestMs: 18_000, map: "ruins1", title: "The Ruins 1", weaves: true, flightMs: 250, settleMs: 1_100, nearest: 0.2, mostly: 1.5, far: { min: 0, max: 3.6 } },
-  // The eagle: its wide circle (orbit 6) one way round. It climbs out to it from beside the Warrior over 4 s or so, so
-  // it is watched from just after take-off for 5 s and must get wide without turning back: past 3.5, well out of the
-  // hawk's and the bat's 2.4 (a slow climb on CI reached 3.18 in 3 s).
-  { kind: "eagle", plural: "eagles", seat: 1, circleMs: 5_000, map: "mountains2", title: "The Mountains 2", weaves: false, flightMs: 500, settleMs: 0, nearest: 0, mostly: 0, far: { min: 3.5, max: 7.5 } },
+  { kind: "bat", plural: "bats", seat: 0, circleMs: 6_000, turnsWanted: 2, longestMs: 18_000, map: "ruins1", title: "The Ruins 1", weaves: true, windupMs: 600, flightMs: 250, settleMs: 1_100, nearest: 0.2, mostly: 1.5, far: { min: 0, max: 3.6 } },
+  // The eagle: its wide circle (orbit 6) one way round. It climbs out to it from beside the Warrior over 5 s or so
+  // (slower since 23 Dec 2026) and then dives, so it is watched for 8 s, over two climbs, and must get wide without turning back: past 3.5, well out of the
+  // hawk's and the bat's 2.4 (a slow climb on CI reached 3.18 in 3 s). In 150 simulated
+  // rooms sampled every 300 ms, one climb got 3.8 or more out.
+  { kind: "eagle", plural: "eagles", seat: 1, circleMs: 8_000, map: "mountains2", title: "The Mountains 2", weaves: false, windupMs: 850, flightMs: 650, settleMs: 0, nearest: 0, mostly: 0, far: { min: 3.5, max: 7.5 } },
 ];
 
 mkdirSync(OUT, { recursive: true });
@@ -467,7 +467,7 @@ try {
     await expect(page, `the ${bird.kind} dived at the Warrior${after ? ` (none in ${DIVE_WAIT_MS / 1000} s; then ${JSON.stringify(after)})` : ""}`, dive !== null);
     if (dive !== null) {
       await page.screenshot({ path: `${OUT}/plains-flyers-${bird.kind}-winding-up.png` });
-      await roomTime(page, dive + WINDUP_MS + bird.flightMs * DIVE_SHOT_SHARE).catch(() => {});
+      await roomTime(page, dive + bird.windupMs + bird.flightMs * DIVE_SHOT_SHARE).catch(() => {});
       await page.screenshot({ path: `${OUT}/plains-flyers-${bird.kind}-diving.png` });
     }
     await toGarden(page);

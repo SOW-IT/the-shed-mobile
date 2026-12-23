@@ -10,6 +10,14 @@ renders the same file.
 `effects/lengths.json` is written by the same script: each effect's length in
 ms, which the app's limit of effects at once counts by.
 
+Mini golf's sounds (`assets/games/golf/`) are made the same way, by
+`node scripts/render-golf-sounds.mjs` from `scripts/sounds/golf.mjs`: mono
+16-bit, clean, peaks no higher than -3 dBFS, and the same files every time. It
+doesn't need ffmpeg. The game sets how loud each one plays from how hard the
+ball was hit or landed (`src/lib/golf/golfEffects.ts`), at the World's effects
+volume. A sound's length is in `src/lib/golf/golfSounds.ts`, so change it there
+if you change it in the score.
+
 Anything added here from outside must be CC0, with its source and licence
 recorded in this file.
 
