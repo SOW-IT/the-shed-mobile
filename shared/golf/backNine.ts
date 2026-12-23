@@ -188,7 +188,7 @@ const longRoad = (): Omit<Hole, "par"> => {
   return {
     ...NOTHING,
     kind: "longRoad",
-    name: "The Long Road Home",
+    name: "The Long Road",
     tee: { x: -5, z: 8.8 },
     cup: { x: 5, z: -8.4 },
     slabs: [flat(floor)],

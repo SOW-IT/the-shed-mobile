@@ -2,6 +2,7 @@ import { FocusedStatusBar } from "@/components/games/FocusedStatusBar";
 import { GolfResults, hitsLabel, type GolfTab } from "@/components/games/GolfResults";
 import { useGameLoop, useWebKeys } from "@/components/games/useGameLoop";
 import { Btn, hapticSelect, LoadingState } from "@/components/ui";
+import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { useOffline } from "@/hooks/useOffline";
 import { useSydneyToday } from "@/hooks/useMinuteTick";
 import { useRestartHold } from "@/hooks/useRestartHold";
@@ -47,7 +48,9 @@ type Playing = { course: Course; shots: Round; hole: number; live: Live; practic
 const Panel = ({ children, testID, low }: { children: ReactNode; testID: string; low?: number }) => (
   <View style={[styles.over, low !== undefined && { justifyContent: "flex-end", paddingBottom: low }]} pointerEvents="box-none">
     <View style={styles.card} testID={testID}>
-      {children}
+      <SharpScrollView style={styles.cardScroll} contentContainerStyle={styles.cardInside} alwaysBounceVertical={false}>
+        {children}
+      </SharpScrollView>
     </View>
   </View>
 );
@@ -382,7 +385,9 @@ const styles = StyleSheet.create({
   pillNumber: { fontFamily: fonts.display, fontSize: 18, color: c.pillText },
   pillLabel: { fontSize: 12, fontWeight: "700", color: c.pillText },
   over: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", padding: spacing.xl },
-  card: { width: "100%", maxWidth: 340, alignItems: "center", gap: spacing.md, padding: spacing.xl, borderRadius: 24, backgroundColor: hud.card },
+  card: { width: "100%", maxWidth: 340, maxHeight: "100%", overflow: "hidden", borderRadius: 24, backgroundColor: hud.card },
+  cardScroll: { flexGrow: 0 },
+  cardInside: { alignItems: "center", gap: spacing.md, padding: spacing.xl },
   cardTitle: { ...typography.title, color: hud.forest, textAlign: "center" },
   mode: { alignSelf: "stretch", gap: spacing.sm, padding: spacing.md, borderRadius: 18, backgroundColor: hud.primarySoft },
   modeTitle: { fontFamily: fonts.display, fontSize: 18, color: hud.forest },

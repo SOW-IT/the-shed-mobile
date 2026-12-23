@@ -125,7 +125,7 @@ for (const size of SIZES) {
     await expect("seventeen holes in, it carries on at the last", says("golf-begin-eighteen", "Continue hole 18"));
     await shot("9-start-eighteen");
     await press("golf-begin-eighteen");
-    await expect("the last hole is the hardest", says("golf-title", "The Long Road Home"));
+    await expect("the last hole is the hardest", says("golf-title", "The Long Road"));
     await shot("10-eighteenth");
     await playOut(HARDEST_HITS);
     await expect("the eighteen finish with a place on their board", says("golf-finish-line", /overall$/));
