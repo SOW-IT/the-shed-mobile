@@ -11,15 +11,31 @@ const ch = (s) => s.split(" ");
 /** Notes as midi numbers, whether written as names or numbers. */
 export const fix = (notes) => notes.map((n) => ({ ...n, note: typeof n.note === "number" ? n.note : midi(n.note) }));
 
+let scoreReader = null;
+
+export const readScore = (render, reader) => {
+  scoreReader = reader;
+  try {
+    render();
+  } finally {
+    scoreReader = null;
+  }
+};
+
 /**
  * Plays notes ({ note, beat, len, vel?, pan? }, in beats) into a bus of `mix`.
  * `swing` pushes off-beat 8ths late; `humanize` (s) jitters time and velocity.
  */
 export const play = (mix, bus, inst, notes, bpm, { gain = 1, pan = 0, vel = 0.8, r, humanize = 0, legato = 0.9, swing = 0 } = {}) => {
   const spb = 60 / bpm;
+  if (scoreReader) mix.add(bus, 0, new Float32Array(1), {});
   for (const n of notes) {
     let beat = n.beat;
     if (swing && Math.abs((beat % 1) - 0.5) < 1e-6) beat += swing;
+    if (scoreReader) {
+      scoreReader({ bus, bpm, note: n.note, beat, time: beat * spb, len: n.len, vel: n.vel ?? vel });
+      continue;
+    }
     const t = beat * spb + (humanize ? (r() - 0.5) * humanize : 0);
     const v = (n.vel ?? vel) * (humanize ? 0.9 + r() * 0.2 : 1);
     mix.add(bus, Math.max(0, t), inst(hz(n.note), n.len * spb * legato, v, r), { gain, pan: n.pan ?? pan });

@@ -19,8 +19,8 @@ export const JOB_MIN_LEVEL = 10;
 export const JOB_RESET_COINS = 200;
 /** Switching paths at Wilfred (docs/plains/plans/skills-layer3.md, Q7): 50 coins for each layer reset. */
 export const PATH_RESET_COINS = 50;
-/** 25, then 17 (70%, rounded down, 10 Dec 2026), then 11 (70% of 17, rounded down, 15 Dec), with every quest's coins. */
-export const CLASS_QUEST_COINS = 11;
+/** 25, then 17 (70%, rounded down, 10 Dec 2026), then 11 (70% of 17, rounded down, 15 Dec), then 7 (23 Dec), with every quest's coins. */
+export const CLASS_QUEST_COINS = 7;
 export const CLASS_QUEST_LEDGER_ITEM = "class-quest";
 export const CLASS_MIN_APP_VERSION = "2.16.0";
 
@@ -254,7 +254,7 @@ export const JOB_SKILL_TABLE = {
   novastep: { job: "mage", name: "Nova Step", blurb: "Blink further and burst where you land, hitting every monster around you. Nothing can touch you for a moment.", from: "blink", set: 2, charge: false, cooldownMs: [5300, 0], lastsMs: 250, hitsAtMs: [100], damage: [1.5, 0.1], radius: [1.5, 0.0556], distance: blinkDistance(5, 0.0556), safeMs: [400, 33.3333], moveMs: 50, knockback: 0.6 },
   sanctuary: { job: "mage", name: "Sanctuary", blurb: "Hold and aim with the stick, let go to lay a healing circle there. It stays 6 seconds and heals you, and everyone else in it twice as much, each second.", from: "groupheal", set: 2, charge: true, cooldownMs: [10500, 0], lastsMs: 300, heal: [12, 1.3333], radius: [3.4, 0.0667], reach: [4.5, 0], fullMs: 300, minHoldMs: 300, pulses: 6 },
   guardianlight: { job: "mage", name: "Guardian Light", blurb: "Heal you, and everyone else around you twice as much, at once, and put a shield on everyone it reaches.", from: "groupheal", set: 2, charge: false, cooldownMs: [10500, 0], lastsMs: 300, heal: [56, 4], radius: [3.4, 0], shield: [20, 3.3333], shieldMs: 5000 },
-  blink: { job: "mage", name: "Blink", blurb: "Vanish and reappear a short way off, the way the stick points or you face.", charge: false, cooldownMs: [8000, -300], lastsMs: 50, distance: blinkDistance(3.5, 0.15), moveMs: 50 },
+  blink: { job: "mage", name: "Blink", blurb: "Vanish and reappear a short way off, the way the stick points or you face, past a wall if there is ground beyond it. The walls of The Ruins 3, The Mountains 3, The Caverns 4 and The Metro 4 stop it.", charge: false, cooldownMs: [8000, -300], lastsMs: 50, distance: blinkDistance(3.5, 0.15), moveMs: 50 },
   groupheal: { job: "mage", name: "Group Heal", blurb: "Hold to grow a healing circle, let go to heal you, and everyone else inside it twice as much.", charge: true, cooldownMs: [15000, -500], lastsMs: 300, heal: [25, 3], radius: [2.5, 0.1], fullMs: 1500, minHoldMs: 300, smallest: 1.2, weakest: 0.4 },
   // The Mage's layer 3 (docs/plains/plans/skills-layer3.md, section 3), the sixth round: one under each upgrade, opened at
   // its upgrade's rank 5. Rank 1 to 5 is old rank 2 to 10, so each scale is [rank 1 - step, step] with step = (rank 5 - rank 1) / 8.

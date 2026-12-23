@@ -8,6 +8,64 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.236] - 2026-12-24
+
+### Changed
+- **The Plains: a Mage can blink over walls.** Blink, Warp, Nova Step, Singularity and Shock Step cross a wall, rock or water when there is ground to stand on within the blink's reach on the other side. The walls of The Ruins 3, The Mountains 3, The Caverns 4 and The Metro 4 still stop them, and the skill says so while you are there.
+
+### Fixed
+- **Hawks no longer hang in the air doing nothing.** With rock between you, a hawk could never swoop and never moved. It now flies round to where it can.
+
+## [2.17.235] - 2026-12-24
+
+### Added
+- **Beat, a new arcade game.** Pick one of three of the World's songs, Garden
+  Stroll, Night Metro or Beach Day, and tap the notes as they race
+  down the road to the line. The closer to the beat, the more each is worth.
+  Every note Perfect with no extra taps scores 10,000, and each song has its
+  own leaderboard. On the web, use D, F, J and K.
+- **Timing in Beat.** If the notes feel early or late, which is common with
+  Bluetooth, tap along with a steady beat and Beat lines them up with what you
+  hear. You can also nudge it 5 ms at a time. It's on the start card and in the
+  pause menu, and is kept on your phone.
+
+## [2.17.234] - 2026-12-24
+
+### Changed
+- **CI's unit tests finish well inside their time limit again.** Tests that coverage doesn't measure run without it, and
+  Mini Golf's test solver tries the likeliest putts first.
+
+## [2.17.233] - 2026-12-24
+
+### Changed
+- Fly between weathered harbour posts over a coastal village in Flap.
+- Climb from a forest at dawn through a sea of clouds to the northern lights in Hop. Look for mossy ledges, moving gondolas, cracked ice and spring flowers.
+
+## [2.17.232] - 2026-12-23
+
+### Added
+- **Mini Golf.** 3D golf in Games and the World's arcade. Each hole opens
+  at the tee. Drag to turn and tilt around the ball, and pinch to zoom. When you're ready, press Aim, pull back
+  and let go.
+- **Today's Hole.** One new hole every day, the same for everyone. Your first
+  finish is your score, and you can look back at earlier days' results. The
+  fewest hits at the end of the day wins 5 coins, and the first to finish wins
+  a tie.
+- **Nine Holes.** A full course to play as often as you like, with its own
+  leaderboard of everyone's best rounds.
+
+## [2.17.231] - 2026-12-23
+
+### Changed
+- **Quests pay 30% fewer coins again.** Each quest pays 70% of what it did,
+  rounded down, but never less than 1 if it pays at all. The class quest pays
+  7 (was 11). EXP is unchanged.
+- **Crops, eggs and milk earn less.** An egg sells for 5 (was 7) and milk for 8
+  (was 11). Each crop's profit is about 30% lower: carrot sells for 11,
+  strawberry 18, tomato 31, pumpkin 50 and watermelon 77. Lettuce still sells
+  for 4. A crop that wilted once never sells for less than its seed cost.
+  Seeds, feed and animals cost the same.
+
 ## [2.17.230] - 2026-12-23
 
 ### Changed

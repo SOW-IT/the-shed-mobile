@@ -327,6 +327,7 @@
     },
     "games": {
       "files": [
+        "assets/images/arcade/flap-*.png",
         "convex/{gameScores,gameScoreData,gameCharacters,gamePlayers}.ts",
         "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory,cafeAlike,cafeStones}.ts",
         "src/app/games/**",
@@ -336,12 +337,14 @@
       ],
       "routes": [
         "/games",
+        "/games/beat",
         "/games/cafe",
         "/games/chase",
         "/games/crossing",
         "/games/doubles",
         "/games/flappy",
         "/games/glider",
+        "/games/golf",
         "/games/guess",
         "/games/hop",
         "/games/leaderboard",
@@ -472,6 +475,7 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/hop-*.png",
         "src/components/games/HopGame.tsx",
         "src/lib/games/{hop,hopTuning,hopSteer}.ts"
       ],
@@ -632,6 +636,31 @@
         "guest-games"
       ]
     },
+    "games-golf": {
+      "narrows": [
+        "games"
+      ],
+      "files": [
+        "assets/games/golf/**",
+        "convex/golf.ts",
+        "scripts/render-golf-sounds.mjs",
+        "scripts/sounds/golf.mjs",
+        "shared/golf/**",
+        "src/app/games/golf.tsx",
+        "src/components/games/{GolfResults,GolfRoundSync,LazyGolf}.tsx",
+        "src/lib/golf/*.ts",
+        "src/world/golf/*.ts*"
+      ],
+      "routes": [
+        "/games/golf",
+        "/games/golf?hole=1",
+        "/games/golf?hole=5",
+        "/games/golf?hole=8"
+      ],
+      "checks": [
+        "golf"
+      ]
+    },
     "games-spot-on": {
       "narrows": [
         "games"
@@ -670,6 +699,26 @@
       ],
       "checks": [
         "games-keep-progress"
+      ]
+    },
+    "games-beat": {
+      "narrows": [
+        "games"
+      ],
+      "files": [
+        "assets/games/beat/**",
+        "scripts/beat-charts.mjs",
+        "src/components/games/beatTouch.ts",
+        "src/components/games/{BeatGame,BeatStage,BeatTiming}.tsx",
+        "src/lib/games/{beat,beatCharts,beatOffset,beatRoad,beatTiming,beatTuning,songBoard,songPlayer}.ts"
+      ],
+      "routes": [
+        "/games/beat",
+        "/games/beat?autoplay=2000",
+        "/games/leaderboard?game=beat"
+      ],
+      "checks": [
+        "beat"
       ]
     },
     "games-stack": {
@@ -729,6 +778,7 @@
       ],
       "routes": [
         "/games",
+        "/games/beat",
         "/games/chase",
         "/games/crossing",
         "/games/doubles",

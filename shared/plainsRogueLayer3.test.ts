@@ -160,6 +160,17 @@ describe("Flurry", () => {
 });
 
 describe("Assassinate", () => {
+  test("lands just behind its monster, and phones are told that spot", () => {
+    const field = rogue(taking("assassinate"));
+    monsters(field, [{ x: 0, z: 3 }]);
+    press(field, "backstab");
+    const [cast] = ofKind(run(field, STEP_MS), "cast");
+    expect(field.fighters.me.x).toBeCloseTo(0, 6);
+    expect(field.fighters.me.z).toBeCloseTo(3.9, 6);
+    expect(cast.to?.x).toBeCloseTo(0, 6);
+    expect(cast.to?.z).toBeCloseTo(3.9, 6);
+  });
+
   test("a kill makes it ready again at once, and the hit says so; a monster that lives leaves the cooldown running", () => {
     const field = rogue(taking("assassinate"));
     const me = field.fighters.me;

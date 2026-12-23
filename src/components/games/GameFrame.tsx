@@ -39,7 +39,7 @@ import {
   ViewStyle,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { GAME_INFO, type GameId } from "../../../shared/games";
+import { boardsOf, GAME_INFO, type GameId, type ScoreGameId } from "../../../shared/games";
 
 const g = fixedColours.games;
 const SHORT_STAGE = 440;
@@ -58,7 +58,7 @@ const WIDE_MIN_WIDTH =
 
 /** Each game's Go back button. Crossing's, Snakes', Doubles' and Stack's colours are the World's (src/worldColours.ts). */
 const goBackTint = (game: GameId) =>
-  game === "crossing" || game === "snakes" || game === "doubles" || game === "stack" ? worldColours[game].goBack : g[game].goBack;
+  game === "crossing" || game === "snakes" || game === "doubles" || game === "stack" || game === "beat" ? worldColours[game].goBack : g[game].goBack;
 
 type Phase = "ready" | "playing" | "over";
 
@@ -87,6 +87,7 @@ export const useGameSession = <S extends Run>(
     waits = false,
     fresh,
     carryOn,
+    boardFor,
   }: {
     waits?: boolean;
     fresh?: () => S;
@@ -96,11 +97,14 @@ export const useGameSession = <S extends Run>(
      * held down when it was kept (a finger, a key) let go.
      */
     carryOn?: (kept: S) => S;
+    boardFor?: (run: S | null) => ScoreGameId;
   } = {}
 ) => {
   const [run, setRun] = useState<S | null>(null);
   const [bestAtStart, setBestAtStart] = useState(0);
-  const best = useBests()[game];
+  const bests = useBests();
+  const board = boardFor ? boardFor(run) : boardsOf(game)[0];
+  const best = bests[board];
   const account = useAccountEmail();
   // The run last saved, by its generation: a frame still on its way when a run
   // ends can hand over another copy of the finished state.
@@ -123,10 +127,10 @@ export const useGameSession = <S extends Run>(
     hapticSelect();
     if (practice.current) return;
     const started = generation.current;
-    void recordRun(game, run.score, run.time * 1000, account).then((id) => {
+    void recordRun(board, run.score, run.time * 1000, account).then((id) => {
       if (generation.current === started) setRunId(id);
     });
-  }, [run, game, account]);
+  }, [run, board, account]);
 
   // The game is paused while its dialog is up: the player asked to leave, or
   // the app stopped being in front.
@@ -140,12 +144,12 @@ export const useGameSession = <S extends Run>(
       generation.current++;
       practice.current = practiceRun;
       setPractising(practiceRun);
-      setBestAtStart(best);
+      setBestAtStart(boardFor ? bests[boardFor(state)] : best);
       setRunId(null);
       setPause(NOT_PAUSED);
       setRun(state);
     },
-    [best]
+    [best, bests, boardFor]
   );
   const restart = useCallback(() => setRun(null), []);
 
@@ -190,12 +194,12 @@ export const useGameSession = <S extends Run>(
   }, [waits]);
   const paused = pause.on && phase === "playing";
   const result = run?.over ? { score: run.score, previousBest: bestAtStart, runId, practice: practising } : null;
-  return { run, setRun, phase, paused, pausedAway: pause.away, result, best, begin, restart, canRestartByKey, askToLeave, keepPlaying, pauseRun };
+  return { board, run, setRun, phase, paused, pausedAway: pause.away, result, best, begin, restart, canRestartByKey, askToLeave, keepPlaying, pauseRun };
 };
 
 type GameSession = Pick<
   ReturnType<typeof useGameSession>,
-  "phase" | "paused" | "pausedAway" | "result" | "best" | "restart" | "askToLeave" | "keepPlaying" | "pauseRun"
+  "board" | "phase" | "paused" | "pausedAway" | "result" | "best" | "restart" | "askToLeave" | "keepPlaying" | "pauseRun"
 >;
 
 /**
@@ -310,6 +314,8 @@ export const GameFrame = ({
   titleExtra = null,
   underBar = null,
   savesRun = false,
+  pauseExtra = null,
+  cover = null,
   children,
 }: {
   game: GameId;
@@ -343,6 +349,8 @@ export const GameFrame = ({
   titleExtra?: ReactNode;
   underBar?: ReactNode;
   savesRun?: boolean;
+  pauseExtra?: ReactNode;
+  cover?: ReactNode;
   children: ReactNode;
 }) => {
   const { isAuthenticated } = useConvexAuth();
@@ -454,7 +462,7 @@ export const GameFrame = ({
         <Text style={styles.cardBody}>
           Best {(result.practice ? Math.max(best, result.previousBest) : Math.max(best, result.previousBest, result.score)).toLocaleString()}
         </Text>
-        {isAuthenticated && !result.practice ? <CoinGain runId={result.runId} game={game} /> : null}
+        {isAuthenticated && !result.practice ? <CoinGain runId={result.runId} game={session.board} /> : null}
         <Text style={styles.note} testID="game-saved-note">
           {result.practice ? PRACTICE_NOTE : savedNote({ signedIn: isAuthenticated, offline })}
         </Text>
@@ -554,7 +562,8 @@ export const GameFrame = ({
       <OnlineBanner />
       <UpdateWaitingNote />
       {/* A sheet is drawn over every screen, so not while a link has opened one on top of the game. */}
-      <LeaveGameDialog visible={session.paused && screenInFront && !peek?.view} away={session.pausedAway} onLeave={leave} onContinue={stay} inline={!!insets} />
+      <LeaveGameDialog visible={session.paused && screenInFront && !peek?.view && !cover} away={session.pausedAway} onLeave={leave} onContinue={stay} inline={!!insets} extra={pauseExtra} />
+      {cover}
       {peek?.view ? (
         <BoardOverGame
           view={peek.view}

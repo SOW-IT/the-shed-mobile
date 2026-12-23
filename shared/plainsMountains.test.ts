@@ -719,9 +719,9 @@ describe("Mountains quests and spoils", () => {
       lastTotal = total(map);
       for (const id of ids) expect(QUESTS[id]).not.toHaveProperty("firstQuestExp");
     }
-    expect(questsOn("mountains1").map((id) => QUESTS[id].coins)).toEqual([5, 5, 6, 6]);
-    expect(questsOn("mountains2").map((id) => QUESTS[id].coins)).toEqual([5, 6, 6, 7]);
-    expect(questsOn("mountains3").map((id) => QUESTS[id].coins)).toEqual([6, 6, 7, 7]);
+    expect(questsOn("mountains1").map((id) => QUESTS[id].coins)).toEqual([3, 3, 4, 4]);
+    expect(questsOn("mountains2").map((id) => QUESTS[id].coins)).toEqual([3, 4, 4, 4]);
+    expect(questsOn("mountains3").map((id) => QUESTS[id].coins)).toEqual([4, 4, 4, 4]);
     expect(questExp("old-goats")).toBeGreaterThan(questExp("set-in-stone"));
     expect(questGoal("old-goats")).toBe("Beat 10 mountain goats and 5 wolves in The Mountains 1");
     expect(questGoal("peak-season")).toBe("Beat 32 eagles and 16 yetis in The Mountains 3");
