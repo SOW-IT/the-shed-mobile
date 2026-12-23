@@ -13,7 +13,7 @@ import { hpShare } from "./overheadHp";
 
 type Gait = (typeof MONSTERS)[keyof typeof MONSTERS]["gait"];
 
-type MonsterMotion = { lift: number; glide: number; tilt: number; ring: number; high: number; flap: number; /** On a dark map: how solid its body is drawn, and its level and HP bar. */ seen?: number; named?: number; stomp?: number | null; windup?: number | null; flown?: number | null };
+export type MonsterMotion = { lift: number; glide: number; tilt: number; ring: number; high: number; flap: number; /** On a dark map: how solid its body is drawn, and its level and HP bar. */ seen?: number; named?: number; stomp?: number | null; windup?: number | null; flown?: number | null };
 
 /** `moveKind` and `flightMs`: the pose of the move it is making, when that isn't its one move (a boss's, or a star's throw). */
 type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; hp: number; /** Its top HP as the room sent it (`topHp` reads a room that sent none). */ top?: number; stomp: number | null; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean; /** Its level in light letters, for a dark map. */ pale?: boolean; moveKind?: MoveKind; flightMs?: number; /** Drawn otherwise than standing (The Caverns' monsters). */ state?: MonsterState | null; /** Its id: its HP bar lends what it shows to its corpse's. */ barKey?: number; /** A corpse's: `hp` is the share its bar shows this frame, drawn as given. */ barStill?: boolean };
@@ -69,13 +69,25 @@ const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: numb
   const bodyShape = [{ translateX: face * move.shiftX * k + pivotX }, { translateY: -bob + pivotY }, { rotate: `${angle}deg` }, { scaleX: -face * sx }, { scaleY: sy }];
   return {
     body: { ...(seen === undefined ? null : { opacity: hit ? HIT_OPACITY * seen : seen }), transform: bodyShape },
-    shadow: { ...(seen === undefined ? null : { opacity: seen }), transform: [{ scale: (1 - 0.3 * gaitLiftNow) * (1 - 0.5 * liftShare) }] },
+    seen,
+    named,
+    shadowSize: (1 - 0.3 * gaitLiftNow) * (1 - 0.5 * liftShare),
+    labelLift,
     ring: { transform: [{ translateY: -raised }, { scale: motion.ring }] },
     arrow: { transform: [{ translateY: -(motion.ring - 1) * 60 - raised }] },
-    label: { ...(named === undefined ? null : { opacity: named }), transform: [{ translateY: -labelLift }] },
     // The body's own shape (lean, stretch, the stomp's crouch), so the eyes stay on its face; their own strength.
     eyes: { opacity: 1 - (named ?? 1), transform: bodyShape },
   };
+};
+
+const shadowStyle = (size: number, seen: number | undefined) => {
+  "worklet";
+  return { ...(seen === undefined ? null : { opacity: seen }), transform: [{ scale: size }] };
+};
+
+const labelStyle = (lift: number, named: number | undefined) => {
+  "worklet";
+  return { ...(named === undefined ? null : { opacity: named }), transform: [{ translateY: -lift }] };
 };
 
 export const MonsterArt = memo(function MonsterArt({ lift, glide, tilt = 0, high = 0, flap = RESTING_WINGS, ring, ...still }: MonsterStill & { lift: number; glide: number; tilt?: number; high?: number; flap?: number; ring: number | null }) {
@@ -84,7 +96,7 @@ export const MonsterArt = memo(function MonsterArt({ lift, glide, tilt = 0, high
   const width = artWidth(still.kind, flying, still.k);
   const height = width * ART[still.kind].aspect;
   const pose = poseOf(spec.gait, posedMove(still), still.flightMs ?? spec.move?.flightMs ?? 0, still.k, height, still.right, still.stomp, still.windup ?? null, still.flown ?? null, flying, { lift, glide, tilt, ring: ring ?? 1, high, flap }, diveStyleOf(spec.move), still.hit);
-  return <MonsterBody {...still} target={ring !== null ? <Target width={width} height={height} pose={pose} /> : null} pose={pose} />;
+  return <MonsterBody {...still} target={ring !== null ? <Target width={width} height={height} pose={pose} /> : null} pose={{ body: pose.body, shadow: shadowStyle(pose.shadowSize, pose.seen), label: labelStyle(pose.labelLift, pose.named) }} />;
 });
 
 const SOME_EYES: EyeSpot = { x: 0.5, y: 0.38, gap: 0.08 };
@@ -119,8 +131,14 @@ export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked,
   // One pose a tick, read by the five styles (each worked out the whole pose before).
   const posed = useDerivedValue(() => poseOf(gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion.value, dive, hit), [gait, moveKind, flightMs, k, height, right, stomp, windup, flown, flying, motion, dive, hit]);
   const body = useAnimatedStyle(() => posed.value.body);
-  const shadow = useAnimatedStyle(() => posed.value.shadow);
-  const label = useAnimatedStyle(() => posed.value.label);
+  // As plain numbers, so the shadow and the label of a monster whose own haven't changed are left alone: Reanimated
+  // compares a style's transform by reference, and would place both again for every step of its body.
+  const seen = useDerivedValue(() => posed.value.seen);
+  const named = useDerivedValue(() => posed.value.named);
+  const shadowSize = useDerivedValue(() => posed.value.shadowSize);
+  const labelLift = useDerivedValue(() => posed.value.labelLift);
+  const shadow = useAnimatedStyle(() => shadowStyle(shadowSize.value, seen.value));
+  const label = useAnimatedStyle(() => labelStyle(labelLift.value, named.value));
   return (
     <>
       <MonsterBody {...still} target={locked ? <MovingTarget width={artWidth(still.kind, flying, k)} height={height} posed={posed} /> : null} pose={{ body, shadow, label }} />

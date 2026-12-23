@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { autoStep, CHASE_PREVIEWS, newChase, outsOf, previewChase, stepChase, swipe, waysOf, type ChaseState, type Row } from "../lib/games/chase";
-import { buildChaseScene, worldOf, segmentsInView, CHASE_CAMERA, chasersInView, lookAt, PATH_HALF, type ChaseScene } from "./chaseScene";
+import { buildChaseScene, chaseBackdrop, worldOf, segmentsInView, CHASE_CAMERA, chasersInView, lookAt, PATH_HALF, type ChaseScene } from "./chaseScene";
 import { CHASE } from "../lib/games/chaseTuning";
 
 const W = 390;
@@ -281,5 +281,35 @@ describe("the scene", () => {
     const shapes = (st: ChaseState, calm: boolean) => JSON.stringify(buildChaseScene(st, W, H, calm).items.filter((it) => it.key.startsWith("scenery")));
     expect(shapes(later, true)).toBe(shapes(state, true));
     expect(shapes(later, false)).not.toBe(shapes(state, false));
+  });
+});
+
+describe("the painted horizon", () => {
+  test("turning left wraps both strips and turning a full circle brings the barns back", () => {
+    const left = chaseBackdrop(0, -1);
+    const right = chaseBackdrop(0, 3);
+    expect(left.woods).toBeCloseTo(right.woods);
+    expect(left.clouds).toBeCloseTo(1 + 0.25 / 1.5 - 0.35);
+    for (const heading of [-100.2, -4, 0, 1, 5.3, 124.6]) {
+      const { clouds, woods } = chaseBackdrop(0, heading);
+      for (const offset of [clouds, woods]) {
+        expect(offset).toBeGreaterThanOrEqual(0);
+        expect(offset).toBeLessThan(1);
+      }
+    }
+  });
+
+  test("the next landscape fades in with the lawn at each world boundary", () => {
+    const { span } = CHASE.worlds;
+    for (const [index, world] of CHASE.worlds.order.entries()) {
+      const start = chaseBackdrop(index * span, 0);
+      const halfway = chaseBackdrop((index + 0.95) * span, 0);
+      const after = chaseBackdrop((index + 1) * span, 0);
+      expect(start.world).toBe(world);
+      expect(start.blend).toBe(0);
+      expect(halfway.next).toBe(after.world);
+      expect(halfway.blend).toBeCloseTo(0.5);
+      expect(chaseBackdrop((index + 1) * span - 0.0001, 0).lawn).toBe(after.lawn);
+    }
   });
 });

@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { plains as colours } from "../palette";
 import { ZONE_FADE_MS } from "./fieldEffects";
-import { GroundRing, Streak } from "./fxParts";
+import { Dot, GroundRing, Streak } from "./fxParts";
 import { GuardianLightFx, NovaBurstFx, SanctuaryFx, WormholeFx } from "./MageFx";
 import type { PlainsCamera } from "./plainsCamera";
 
@@ -13,12 +13,6 @@ type Zone = { cam: PlainsCamera; at: Spot; size: number; lasts: number; age: num
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 const easeOut3 = (t: number) => 1 - (1 - t) * (1 - t) * (1 - t);
-
-const Dot = ({ cam, at, height, size, colour, opacity }: { cam: PlainsCamera; at: Spot; height: number; size: number; colour: string; opacity: number }) => {
-  const centre = cam.project([at.x, height, at.z]);
-  const across = Math.max(0, size * cam.k);
-  return <View style={{ position: "absolute", left: centre.x - across / 2, top: centre.y - across / 2, width: across, height: across, borderRadius: across / 2, backgroundColor: colour, opacity }} />;
-};
 
 /** How long Singularity's collapse flash shows, from its last pulse (`lasts` is when that lands). */
 const COLLAPSE_MS = 300;
