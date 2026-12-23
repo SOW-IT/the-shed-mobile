@@ -1,4 +1,5 @@
 // Run node scripts/arcade-art.mjs to repaint the scenery at source resolution.
+import { PNG } from "pngjs";
 import { chromium } from "playwright";
 import { writeFileSync } from "node:fs";
 import { PINNED } from "./lib/pinnedBrowser.mjs";
@@ -30,6 +31,36 @@ function paint() {
     c.scale(w, h);
     draw();
     c.restore();
+  };
+
+  // A bank of soft billows, lit from above, that thins to nothing below.
+  // With no line or level edge underneath it can't pass for a ledge.
+  const billow = (x, y, w, h, light, shade, puffs) => {
+    const cloud = new OffscreenCanvas(Math.ceil(w), Math.ceil(h));
+    const k = cloud.getContext("2d");
+    const lobes = (dx, dy, grow) => {
+      k.beginPath();
+      for (const [px, py, r] of puffs) {
+        k.moveTo((px + dx + r * grow) * w, (py + dy) * h);
+        k.arc((px + dx) * w, (py + dy) * h, r * w * grow, 0, 7);
+      }
+      k.fill();
+    };
+    k.fillStyle = shade;
+    lobes(0, 0, 1);
+    // Sunlit crowns, with the shade left showing in the folds underneath.
+    k.globalCompositeOperation = "source-atop";
+    k.filter = `blur(${w * 0.022}px)`;
+    k.fillStyle = light;
+    lobes(-0.022, -0.075, 0.93);
+    k.filter = "none";
+    k.globalCompositeOperation = "destination-out";
+    const thin = k.createLinearGradient(0, h * 0.4, 0, h * 0.96);
+    thin.addColorStop(0, "#0000");
+    thin.addColorStop(1, "#000");
+    k.fillStyle = thin;
+    k.fillRect(0, 0, w, h);
+    c.drawImage(cloud, x, y);
   };
 
   // Warm horizon light shines through the thin parts of the two tinted masks.
@@ -152,7 +183,278 @@ function paint() {
     fill(forest ? "#2b5950" : farm ? "#99ae54" : "#488453", "M0 234 Q180 234 289 256 T649 226 T1002 247 Q1119 234 1280 234 V288 H0Z");
     save("dash-" + world);
   }
+  // Flap. Leave the sky transparent for the live sunset and the moving sun.
+  size(80, 80);
+  c.scale(80 / 192, 80 / 192);
+  const gleam = c.createRadialGradient(96, 96, 18, 96, 96, 96);
+  gleam.addColorStop(0, "#fff6bb97");
+  gleam.addColorStop(1, "#fff6bb00");
+  c.fillStyle = gleam;
+  c.fillRect(0, 0, 192, 192);
+  save("flap-glow");
+
+  size(624, 1190);
+  fill(wash(1000, "#3468be30", "#3468be20", "#9be4ff00", "#fff3c29c"), "M0 0H624V994H0Z");
+  const puffs = [[0.19, 0.6, 0.13], [0.8, 0.62, 0.12], [0.34, 0.46, 0.17], [0.67, 0.5, 0.16], [0.5, 0.36, 0.2], [0.44, 0.66, 0.17], [0.6, 0.68, 0.14]];
+  const cumulus = (x, y, scale) => billow(x, y, 250 * scale, 154 * scale, "#fffdf4", "#c9e0ee", puffs);
+  cumulus(18, 92, 0.93);
+  cumulus(338, 206, 1.16);
+  cumulus(150, 428, 0.62);
+  cumulus(-128, 640, 1.38);
+  cumulus(380, 712, 0.76);
+
+  fill("#b4cfd6", "M0 887Q85 848 171 900T364 919Q522 809 624 853V1010H0");
+  fill("#83b3c4", "M0 880Q90 884 142 928T312 983Q407 948 464 956L624 879V1010H0");
+  at(0, 980, 1, 1, () => {
+    fill(wash(210, "#ffe9bf", "#83d5d7", "#469cb6"), "M0 0H624V210H0Z");
+    for (let i = 0; i < 135; i++) {
+      const x = random() * 624;
+      const y = random() * 210;
+      c.fillStyle = Math.abs(x - 285) < 34 + y * 0.23 ? "#fff7cbaa" : "#f4fffa55";
+      c.fillRect(x, y, random() * 54 + 4, 1 + random() * 3);
+    }
+  });
+  // Terracotta roofs and cypresses on the far headland.
+  fill("#679ba1", "M624 910Q540 898 511 937T390 991L361 1011H624Z");
+  for (const [x, y, k] of [[569, 915, 1], [499, 947, 0.76], [531, 938, 1.15], [459, 965, 0.65], [590, 941, 1.3]]) {
+    at(x, y, k, k, () => {
+      fill("#517e80", "M-9 8Q-15 -8 -8 -39Q1 -14 -4 8Z");
+      fill("#ffedcc", "M0 3V-14L9 -22L29 -12V3Z");
+      fill("#dea28b", "M15 3V-14H29V3ZM5 -8H9V0H5Z");
+      fill("#c8705a", "M-3 -12L8 -24H25L33 -12H16L8 -20Z");
+    });
+  }
+  fill("#568c89", "M624 947Q551 932 506 982T406 1002L368 1011H624Z");
+  fill("#fffde0ac", "M0 1093L202 1089L249 1094L168 1101H0ZM343 1015L624 1009V1018Z");
+  fill("#548b90", "M0 947L124 993L213 1040L195 1086L0 1098Z");
+  fill("#81aea1", "M60 976L134 1003L137 1042L116 1085L110 1029ZM162 1019L211 1043L185 1073L188 1048Z");
+  fill("#78af87", "M0 929Q87 936 119 982T224 1038Q146 1031 104 1004T0 997Z");
+  fill("#b7cf8a", "M0 930Q85 930 124 983Q153 1016 224 1038Q150 1026 115 989Q71 943 0 945");
+  save("flap-coast");
+
+  // A strip of sod, seamless over one 480-point scroll cycle.
+  size(960, 112);
+  fill("#59392855", "M0 23H960V35Q495 46 0 35Z");
+  fill("#fff4a683", "M0 0H960V6H0Z");
+  for (let i = 0; i < 95; i++) {
+    at(random() * 930, 28, 0.4 + random(), 0.5 + random() * 0.9, () => {
+      fill("#19483d60", "M0 0L3 -9L8 -3L14 -11L12 0Z");
+      if (random() < 0.51) fill("#84432036", "M1 46L9 39L16 43L13 48H3Z");
+    });
+  }
+  range("flap-sod");
+
+  // Split timber pilings. The live wood colour shows through the grain.
+  size(112, 560);
+  fill("#56242a55", "M75 0H112V560H70L77 288L73 181Z");
+  fill("#ffce8444", "M0 0H18L12 169L16 413L13 560H0Z");
+  for (const x of [16, 49, 83, 96]) {
+    at(x, 0, 1, 1, () => {
+      fill("#361e2a6b", "M0 0L3 61L1 130L5 245L0 301L3 488L1 560L-1 560L-2 301L2 245L-2 130Z");
+    });
+  }
+  for (let i = 0; i < 26; i++) {
+    at(4 + random() * 102, random() * 560, random() + 0.3, 0.2 + random(), () => {
+      fill(i % 3 ? "#43192e35" : "#ffcf804b", "M0 -85Q-7 -12 1 35L3 96Q2 20 0 -8Z");
+    });
+  }
+  fill("#45233578", "M34 102Q49 177 34 210Q22 171 34 102M62 342Q75 399 60 435Q55 367 62 342");
+  // Iron straps with a pair of pegs, at each end and partway along the post.
+  for (const y of [0, 128, 422, 538]) {
+    at(0, y, 1, 1, () => {
+      fill("#273442df", "M0 0H112V22H0Z");
+      fill("#84959b9c", "M0 3H71V6H0ZM15 10H21V16H15ZM89 10H95V16H89Z");
+    });
+  }
+  save("flap-post");
+
+  // Hop. The dawn light, peaks and valley form a single panorama. Its sun
+  // stays round because the whole painting scales uniformly with board width.
+  size(624, 1120);
+  const dawn = c.createLinearGradient(0, 0, 0, 1120);
+  dawn.addColorStop(0, "#a9cfe400");
+  dawn.addColorStop(0.2, "#a9cfe4");
+  dawn.addColorStop(0.4, "#f6ccbf");
+  dawn.addColorStop(0.56, "#ffdfaa");
+  dawn.addColorStop(1, "#a7c4ba");
+  c.fillStyle = dawn;
+  c.fillRect(0, 0, 624, 1120);
+  for (const [r, colour] of [[103, "#ffefc537"], [76, "#fff3c447"], [51, "#fffbda"]]) {
+    at(144, 430, r, r, () => fill(colour, "M-1 0A1 1 0 1 0 1 0A1 1 0 1 0 -1 0"));
+  }
+  fill("#e2b9b3", "M0 469L74 511L118 499L161 538L212 475L280 528L440 484L624 419V740H0Z");
+  fill("#b2a5b6", "M0 542L82 486L184 588L236 552L277 574L349 482L390 453L456 347L523 440L550 451L624 536V750H0Z");
+  fill("#9497b3", "M456 347L523 440L550 451L624 536V680L510 570L473 508L492 526L444 446L462 454L439 407Z");
+  fill("#fff0d6", "M277 574L349 482L390 453L456 347L441 410L410 440L397 481L381 470L352 512L358 491Z");
+  fill("#d9cfda", "M456 347L523 440L550 451L578 486L513 445L495 453L480 414L468 431L441 410Z");
+  fill("#efcaba", "M25 526L82 486L112 517L79 507L59 533L63 516ZM397 517L444 446L430 507L455 490L398 606L414 528L377 552Z");
+  fill("#8797aa", "M0 566L60 594L120 646L225 598L299 670L453 606L477 572L526 551L582 475L624 459V920H0Z");
+  fill("#ffd9ae99", "M460 604L526 551L582 475L542 555L550 547L521 596L528 567Z");
+  // Atmospheric perspective in the ravine, with pine silhouettes on both banks.
+  fill("#ebd5c7a8", "M0 658Q98 605 235 668T624 606V909H0Z");
+  fill("#8099a2", "M0 564L79 618L119 622L191 704L291 767L397 804L624 741V1120H0Z");
+  fill("#688797", "M624 555L563 612L506 626L468 688L396 704L331 822L149 930L0 890V1120H624Z");
+  fill("#adabb1", "M624 555L563 612L506 626L468 688L396 704L331 822L419 749L441 716L438 783L488 706L511 659L496 717L559 639Z");
+  fill("#efd3b9", "M624 555L563 612L506 626L468 688L490 676L517 637L565 623Z");
+  const fir = "M0 0L-7 23L-4 22L-14 43L-9 41L-20 61L-14 59L-25 81L-17 78L-30 98L0 93L28 99L17 77L23 79L14 58L19 61L9 40L13 43L4 22L8 24Z";
+  for (const [base, slope, colour, height] of [[794, 0.34, "#628e92", 68], [1000, -0.27, "#467885", 116], [944, 0.23, "#336479", 172]]) {
+    fill(colour, "M0 " + base + "l624 " + slope * 624 + "V1220H0Z");
+    for (let x = -8; x < 648; x += height * (0.06 + random() * 0.13)) {
+      const h = height * (0.29 + random() * 0.69);
+      at(x, base + slope * x - h * 0.84, h / 100, h / 100, () => fill(colour, fir));
+    }
+  }
+  save("hop-valley");
+
+  // Above the forest only the tallest cliffs stand clear of a sea of cloud.
+  // Everything is a translucent tint, so the same picture serves noon and dusk.
+  size(468, 600);
+  c.scale(0.75, 0.75);
+  fill(wash(560, "#6f8fae5c", "#6f8fae10"), "M0 262L54 214L88 232L139 171L190 236L252 206L330 268L404 222L470 252L531 188L577 214L624 180V620H0Z");
+  fill(wash(640, "#4f6f927a", "#4f6f9218"), "M352 520L386 392L409 372L418 316L446 284L463 226L492 158L511 180L519 226L548 262L556 318L587 344L624 420V640H352Z");
+  fill("#fff5e08c", "M492 158L463 226L446 284L418 316L409 372L386 392L370 452L421 404L433 344L462 316L474 250L486 222Z");
+  fill("#ffffff70", "M492 158L511 180L519 226L503 212L494 236L484 214L468 232Z");
+  fill("#38567c30", "M511 180L519 226L548 262L556 318L587 344L624 420V520L560 420L536 342L520 300Z");
+  fill(wash(700, "#4f6f926e", "#4f6f9214"), "M0 470L36 402L61 388L82 326L112 300L141 352L149 404L186 436L214 512L262 560V680H0Z");
+  fill("#fff5e07a", "M112 300L82 326L61 388L36 402L0 470V512L48 430L74 414L93 352Z");
+  // Far banks are small and hazy; near ones wide and bright.
+  for (const [y, w, light, shade, step] of [
+    [470, 210, "#f4f8fdd8", "#b9cbdfd0", 118],
+    [522, 300, "#fbfcffe8", "#c0d0e4e0", 170],
+    [590, 400, "#ffffff", "#c9d6e9", 214],
+    [676, 480, "#ffffff", "#d3deee", 262],
+  ]) {
+    for (let x = -w * 0.62; x < 640; x += step * (0.8 + random() * 0.4)) {
+      billow(x, y + random() * 26 - w * 0.24, w, w * 0.56, light, shade, puffs);
+    }
+  }
+  // Past the clouds the page shows again, so the sea has no bottom edge.
+  c.globalCompositeOperation = "destination-out";
+  const deep = c.createLinearGradient(0, 640, 0, 800);
+  deep.addColorStop(0, "#0000");
+  deep.addColorStop(1, "#000000c0");
+  c.fillStyle = deep;
+  c.fillRect(0, 640, 624, 160);
+  save("hop-mist");
+
+  // The summit ridge under the stars, faint enough to stay behind the climb.
+  size(468, 330);
+  c.scale(0.75, 0.75);
+  fill(wash(440, "#30406af2", "#222e50f2"), "M0 212L58 160L96 182L151 116L204 176L262 138L318 194L392 128L436 158L498 84L548 146L586 126L624 164V440H0Z");
+  fill("#dbe6ff38", "M151 116L204 176L183 170L172 192L156 160L139 184L122 152ZM498 84L548 146L522 140L512 166L497 132L480 158L462 128ZM392 128L436 158L412 160L399 176L380 142Z");
+  fill(wash(440, "#151d38fa", "#0c1226fa"), "M0 330L47 288L70 296L128 226L163 262L188 254L247 322L318 344L377 300L404 306L459 232L487 214L521 268L549 262L624 334V440H0Z");
+  fill("#c5d6ff2e", "M128 226L163 262L147 262L140 288L125 262L100 284L83 280ZM487 214L521 268L500 262L494 290L478 258L452 284L436 264L459 232Z");
+  save("hop-crest");
+
+  // Each 64 by 14 landing surface is painted at 3x. The speed colour
+  // of a moving cabin shows through the transparent body and window bars.
+  size(192, 42);
+  fill("#463944", "M0 0H192V25L181 38L134 42L77 39L39 42L12 35L0 26Z");
+  fill("#996754", "M6 10H185L179 30L146 34L130 23L121 34L60 31L55 19L45 35L13 28Z");
+  fill("#d59760", "M9 17L43 14L31 29L13 27ZM68 21L106 17L86 29L71 27ZM143 19L178 17L158 29Z");
+  fill("#438554", "M5 5H187V18L171 21L159 15L128 18L109 24L91 18L53 17L40 23L8 16Z");
+  fill("#b8e85f", "M5 4H187L183 10L136 9L111 16L105 11L49 10L36 15L5 10Z");
+  save("hop-moss");
+  size(192, 42);
+  fill("#193954", "M0 0H192V28L177 41L113 36L94 42L79 35L35 42L0 31Z");
+  fill("#63ceec", "M5 5H187L181 25L168 34L119 28L91 33L64 27L30 34L6 25Z");
+  fill("#e7ffff", "M6 5H186L179 11L115 12L139 24L97 13L74 12L44 29L54 12L6 15Z");
+  fill("#1e3548", "M83 0L106 15L91 23L105 38L79 21L92 14L69 0ZM100 15L135 3L112 15L117 26Z");
+  save("hop-ice");
+  size(192, 42);
+  fill("#102739", "M4 4H188V24H4Z");
+  for (let x = 10; x < 180; x += 30) {
+    at(x, 7, 1, 1, () => {
+      fill("#88d7eb", "M0 0H22V12H0Z");
+      fill("#fff4cd", "M0 0H13L5 12H0Z");
+    });
+  }
+  fill("#ffdf8a", "M8 29H22V34H8ZM170 29H184V34H170Z");
+  save("hop-cabin");
+  size(66, 48);
+  fill("#203943", "M28 45L8 40L1 25L26 31L27 20Q-9 12 2 0H64Q73 14 39 20V32L64 21L59 38L44 48H23Z");
+  fill("#60ab53", "M33 44L11 37L8 31L29 36V16H36V38L57 28L53 36Z");
+  fill("#fa555f", "M5 4H61Q61 13 43 13Q31 24 20 13Q6 13 5 4");
+  fill("#ffdb47", "M20 4H46Q34 23 20 4Z");
+  save("hop-bloom");
+
+  // A tiny summit guide in a saffron parka, blue snow goggles and a long scarf.
+  size(120, 108);
+  fill("#272039", "M31 69C-9 26 43 -8 75 1Q118 4 116 47L109 71L102 75Q122 98 95 102L93 108H26L20 96L4 99L12 85L0 75Z");
+  fill("#d8522e", "M31 68C0 36 38 2 70 6Q111 5 111 43L99 70L89 79L96 101H33L37 78Z");
+  fill("#ffae2e", "M28 51Q18 7 71 6Q107 9 109 32Q54 21 46 57ZM55 82L86 75L91 101H50Z");
+  fill("#fff19a", "M32 31Q37 12 65 11L60 16Q42 17 32 31");
+  fill("#19334a", "M24 35L49 39Q55 23 101 27Q117 29 114 52Q111 75 90 63L81 60Q49 77 46 51L25 48Z");
+  fill("#55c2dc", "M53 42Q55 32 80 33L79 51Q56 69 53 42M90 33Q116 27 106 55Q87 60 90 33");
+  fill("#e0ffff", "M55 44L62 35L74 33L58 53ZM92 43L99 33H106L92 51Z");
+  fill("#652353", "M39 69Q68 79 99 66L97 80L44 89L22 83L12 92L16 82L8 77Z");
+  fill("#ff4974", "M37 71L13 77L36 80L46 85L94 77L94 72Q60 82 37 71");
+  save("hop-guide");
+
+  // Two curtains of chalk. Vary the height of individual strokes on the fold.
+  for (const [name, colour, phase] of [["mint", "#7fddb5", 0], ["lilac", "#b79bea", 2.1]]) {
+    size(224, 86);
+    c.scale(0.35, 0.35);
+    for (let x = 0; x < 640; x += 2) {
+      const t = x / 640;
+      const y = 161 + 49 * Math.sin(t * 6.8 + phase) + 19 * Math.sin(t * 15 + phase);
+      const h = 66 + 40 * random();
+      const chalk = c.createLinearGradient(0, y - h, 0, y + 13);
+      chalk.addColorStop(0, colour + "00");
+      chalk.addColorStop(0.78, colour + "66");
+      chalk.addColorStop(0.88, colour + "ba");
+      chalk.addColorStop(1, colour + "00");
+      c.globalAlpha = Math.min(1, t * 9, (1 - t) * 9) * (0.38 + random() * 0.3);
+      c.fillStyle = chalk;
+      c.fillRect(x, y - h, 2, h + 13);
+    }
+    save("hop-" + name);
+  }
+
+  // A soft trail of chalk dust behind the linked stars, fading at all edges.
+  size(168, 151);
+  c.scale(0.5, 0.5);
+  for (let x = 0; x < 336; x++) {
+    const y = 232 - 0.51 * x + 18 * Math.sin(x / 39);
+    const dust = c.createLinearGradient(0, y - 66, 0, y + 66);
+    dust.addColorStop(0, "#a5bcff00");
+    dust.addColorStop(0.42, "#9db4ff26");
+    dust.addColorStop(0.64, "#c2a0ec20");
+    dust.addColorStop(1, "#8ea7ef00");
+    c.globalAlpha = Math.sin(Math.PI * x / 336);
+    c.fillStyle = dust;
+    c.fillRect(x, y - 66, 1, 132);
+    c.fillStyle = random() > 0.83 ? "#ffebbcaa" : "#c2e2ff75";
+    const r = 0.3 + random() ** 5 * 1.3;
+    c.fillRect(x, y + (random() - random()) * 65, r, r);
+  }
+  save("hop-dust");
+
+  // One twinkle, for every star that joins a constellation.
+  size(48, 48);
+  const halo = c.createRadialGradient(24, 24, 0, 24, 24, 24);
+  halo.addColorStop(0, "#fff8e0a0");
+  halo.addColorStop(0.3, "#cfe0ff40");
+  halo.addColorStop(1, "#cfe0ff00");
+  c.fillStyle = halo;
+  c.fillRect(0, 0, 48, 48);
+  fill("#fffdf2", "M24 5Q25 21 43 24Q25 26 24 43Q23 26 5 24Q23 22 24 5Z");
+  save("hop-star");
+
   return art;
+}
+
+/** Even channel values only, a step nobody can see, and the smallest of the PNG filters: a fifth off. */
+function pack(raw) {
+  const image = PNG.sync.read(raw);
+  const { data } = image;
+  for (let i = 0; i < data.length; i += 4) {
+    const clear = data[i + 3] === 0;
+    for (let j = i; j < i + 4; j++) data[j] = clear ? 0 : Math.min(255, Math.round(data[j] / 2) * 2);
+  }
+  return [-1, 0, 1, 2, 4]
+    .map((filterType) => PNG.sync.write(image, { deflateStrategy: 0, filterType }))
+    .reduce((a, b) => (b.length < a.length ? b : a));
 }
 
 const browser = await chromium.launch();
@@ -160,7 +462,9 @@ try {
   const page = await browser.newPage({ ...PINNED });
   const art = await page.evaluate(paint);
   for (const [name, data] of Object.entries(art)) {
-    writeFileSync(new URL("../assets/images/arcade/" + name + ".png", import.meta.url), Buffer.from(data, "base64"));
+    const raw = Buffer.from(data, "base64");
+    const bytes = /^(hop|flap)-/.test(name) ? pack(raw) : raw;
+    writeFileSync(new URL("../assets/images/arcade/" + name + ".png", import.meta.url), bytes);
   }
   writeFileSync(new URL("./lib/arcadeHashes.json", import.meta.url), JSON.stringify(arcadeHashes(), null, 2) + "\n");
 } finally {

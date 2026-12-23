@@ -326,6 +326,7 @@
     },
     "games": {
       "files": [
+        "assets/images/arcade/flap-*.png",
         "convex/{gameScores,gameScoreData,gameCharacters,gamePlayers}.ts",
         "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory,cafeAlike,cafeStones}.ts",
         "src/app/games/**",
@@ -472,6 +473,7 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/hop-*.png",
         "src/components/games/HopGame.tsx",
         "src/lib/games/{hop,hopTuning,hopSteer}.ts"
       ],
