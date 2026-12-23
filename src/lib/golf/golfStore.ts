@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { persisted } from "@/lib/games/persisted";
 import type { Round } from "../../../shared/golf/round";
-import { claimed, dropRound, parseRounds, saveShots, settled, type SavedRound } from "./golfSave";
+import { claimed, dropRound, parseRounds, saveShots, settled, withoutOwner, type SavedRound } from "./golfSave";
 
 const rounds = persisted<readonly SavedRound[]>("golf.rounds", parseRounds, []);
 
@@ -23,3 +23,4 @@ export const keepShots = (course: string, player: string | null, shots: Round) =
 export const startAgain = (course: string, player: string | null) => rounds.update((current) => dropRound(current, course, player));
 export const claimRound = (sent: SavedRound, email: string) => rounds.commit((current) => claimed(current, sent, email));
 export const settleRound = (sent: SavedRound, email: string, refused: boolean) => rounds.update((current) => settled(current, sent, email, refused));
+export const forgetGolfRounds = (email: string) => rounds.update((current) => withoutOwner(current, email));

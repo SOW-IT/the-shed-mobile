@@ -53,6 +53,10 @@ export const useGolfView = ({ hole, size, top, bottom, on, aiming, onPull, onLet
     due.current = null;
     act();
   };
+  const drop = () => {
+    if (due.current) cancelAnimationFrame(due.current.frame);
+    due.current = null;
+  };
   const settling = useLatest(settle);
   const later = (act: () => void) => {
     due.current = { act, frame: due.current?.frame ?? requestAnimationFrame(() => settling.current()) };
@@ -90,7 +94,7 @@ export const useGolfView = ({ hole, size, top, bottom, on, aiming, onPull, onLet
     };
     gliding.current = requestAnimationFrame(step);
   };
-  const placing = useLatest({ place, hold, later, settle, coast });
+  const placing = useLatest({ place, hold, later, settle, drop, coast });
 
   const glide = (to: Look) => {
     cancelAnimationFrame(gliding.current);
@@ -110,6 +114,10 @@ export const useGolfView = ({ hole, size, top, bottom, on, aiming, onPull, onLet
     let pinched = false;
     let movedAt = 0;
     const isOn = () => latest.current.on;
+    const stopPull = () => {
+      placing.current.drop();
+      if (latest.current.aiming) latest.current.onCancel();
+    };
     const done = () => {
       placing.current.hold(false);
       if (latest.current.aiming) latest.current.onCancel();
@@ -126,11 +134,16 @@ export const useGolfView = ({ hole, size, top, bottom, on, aiming, onPull, onLet
         pinch = null;
         pinched = false;
       },
+      onPanResponderStart: ({ nativeEvent }) => {
+        if (pinched || nativeEvent.touches.length < 2) return;
+        pinched = true;
+        stopPull();
+      },
       onPanResponderMove: (event, { dx, dy }) => {
         const now = latest.current;
         if (event.nativeEvent.touches.length > 1) {
           const fingers = fingersOf(event);
-          if (!pinched && now.aiming) now.onCancel();
+          if (!pinched) stopPull();
           pinched = true;
           pinch ??= { ...fingers, from: now.view };
           const { from, spread, mid } = pinch;
@@ -155,7 +168,10 @@ export const useGolfView = ({ hole, size, top, bottom, on, aiming, onPull, onLet
         placing.current.hold(false);
         latest.current.onLetGo(dx, dy);
       },
-      onPanResponderTerminate: done,
+      onPanResponderTerminate: () => {
+        placing.current.hold(false);
+        stopPull();
+      },
     });
   });
 

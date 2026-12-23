@@ -1,10 +1,24 @@
 import { describe, expect, test } from "vitest";
-import { between, canZoom, draggedBy, FIT, FLATTEST, isFit, keepInView, leanTo, onScreen, STEEPEST, wrapped, zoomStep, zoomTo } from "./golfView";
+import { between, canZoom, draggedBy, FIT, FLATTEST, isFit, keepInView, leanTo, onScreen, SPARE, STEEPEST, wrapped, zoomStep, zoomTo } from "./golfView";
 
 const SIZE = { width: 390, height: 844 };
 const MIDDLE = { x: 195, y: 422 };
 
 describe("zooming", () => {
+  test("no pinch or drag shows more of the course than the scene is built for", () => {
+    const seen = [0.01, 0.4, 0.7, 1, 1.5, 3].flatMap((zoom) =>
+      [-9999, 0, 9999].flatMap((shove) => {
+        const view = zoomTo(FIT, zoom, MIDDLE, { x: MIDDLE.x + shove, y: MIDDLE.y + shove }, SIZE);
+        return [
+          { least: -view.x / view.zoom / SIZE.width, most: (SIZE.width - view.x) / view.zoom / SIZE.width },
+          { least: -view.y / view.zoom / SIZE.height, most: (SIZE.height - view.y) / view.zoom / SIZE.height },
+        ];
+      })
+    );
+    expect(Math.min(...seen.map(({ least }) => least))).toBeCloseTo(-SPARE, 6);
+    expect(Math.max(...seen.map(({ most }) => most))).toBeCloseTo(1 + SPARE, 6);
+  });
+
   test("a pinch keeps the spot between the fingers under them", () => {
     const from = zoomTo(FIT, 2, MIDDLE, MIDDLE, SIZE);
     const held = { x: 150, y: 400 };

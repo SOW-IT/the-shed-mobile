@@ -6,6 +6,8 @@ import { useState } from "react";
 import { Platform } from "react-native";
 import { api } from "../../convex/_generated/api";
 import { errorMessage } from "@/components/ui";
+import { useAccountEmail } from "@/lib/games/gameStorage";
+import { forgetGolfRounds } from "@/lib/golf/golfStore";
 
 const APPLE_CANCEL_CODE = "ERR_REQUEST_CANCELED";
 
@@ -35,6 +37,7 @@ const appleProof = async (): Promise<AppleProof | "cancelled" | null> => {
 export const useDeleteAccount = () => {
   const deleteMine = useAction(api.account.deleteMine);
   const { signOut } = useAuthActions();
+  const email = useAccountEmail();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,6 +51,7 @@ export const useDeleteAccount = () => {
       const apple = kind === "apple" ? await appleProof() : null;
       if (apple === "cancelled") return false;
       await deleteMine({ confirmName, ...(apple ? { apple } : {}) });
+      if (email) await forgetGolfRounds(email);
       await signOut();
       return true;
     } catch (e) {

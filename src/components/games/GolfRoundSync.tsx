@@ -1,3 +1,4 @@
+import { useLatest } from "@/components/games/GameFrame";
 import { useOffline } from "@/hooks/useOffline";
 import { useAccountEmail } from "@/lib/games/gameStorage";
 import { roundToSend } from "@/lib/golf/golfSave";
@@ -14,6 +15,7 @@ export const GolfRoundSync = () => {
   const offline = useOffline();
   const rounds = useGolfRounds();
   const submit = useMutation(api.golf.submitRound);
+  const latestEmail = useLatest(email);
   const sending = useRef(false);
   const waiting = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [attempt, setAttempt] = useState(0);
@@ -23,6 +25,7 @@ export const GolfRoundSync = () => {
     if (!round) return;
     const send = async () => {
       if (!(await claimRound(round, email))) throw new Error("The round wasn't saved");
+      if (latestEmail.current !== email) return;
       const answer = await submit({ course: round.course, rules: round.rules, shots: round.shots.map((hole) => hole.map((shot) => [...shot])) });
       await settleRound(round, email, answer.status === "refused");
     };
@@ -34,7 +37,7 @@ export const GolfRoundSync = () => {
     send().then(again, () => {
       waiting.current = setTimeout(again, RETRY_MS);
     });
-  }, [email, offline, rounds, submit, attempt]);
+  }, [email, offline, rounds, submit, attempt, latestEmail]);
   useEffect(() => () => clearTimeout(waiting.current), []);
   return null;
 };

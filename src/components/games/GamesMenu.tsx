@@ -1,3 +1,4 @@
+import { useSydneyToday } from "@/hooks/useMinuteTick";
 import { useOffline } from "@/hooks/useOffline";
 import { useSignedOut } from "@/hooks/useSignedOut";
 import { onlineNow, useWorldOnline } from "@/hooks/useWorldOnline";
@@ -15,7 +16,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
 import { GAME_IDS, GAME_INFO, PLAYING_SHOWN, playingLine, type GameId } from "../../../shared/games";
 import { ordinal } from "../../../shared/coins";
-import { sydneyToday } from "../../../shared/forms";
 import { shortName } from "../../../shared/names";
 import { useSavedNames } from "./useSavedNames";
 import { CoinCounter } from "./CoinCounter";
@@ -395,7 +395,8 @@ export const GameRows = ({
       testID: `games-open-${game}`,
     };
   });
-  const golfRound = useQuery(api.golf.myRound, isAuthenticated ? { course: sydneyToday() } : "skip");
+  const today = useSydneyToday();
+  const golfRound = useQuery(api.golf.myRound, isAuthenticated ? { course: today } : "skip");
   if (onGolf) {
     cards.push({
       key: "golf",

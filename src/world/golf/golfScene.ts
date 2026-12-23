@@ -1,4 +1,5 @@
 import { BALL_R, groundAt, slabHeight, sliderShift, spinnerWay, type Block, type Hole, type Patch, type Rail, type Slab, type Spinner, type Tunnel } from "../../../shared/golf/physics";
+import { SPARE } from "../../lib/golf/golfView";
 import { worldColours } from "../../worldColours";
 import type { Vec3 } from "../camera";
 import { shade } from "../palette";
@@ -706,7 +707,6 @@ const planePiece = (cam: GolfCamera, { plane, shadows, falls }: Laid): Piece => 
   return { key: plane.key, prims, under: plane.key.replace("slab", "side"), turf: { region, marks: turf ? pen.take() : [], shadows: shadows.map((area) => area.map(cam.project)), fall } };
 };
 
-const SPARE = 1.1;
 const near = ({ width, height }: GolfCamera, { left, right, top, bottom }: Stack["items"][number]): boolean =>
   right > -width * SPARE && left < width * (1 + SPARE) && bottom > -height * SPARE && top < height * (1 + SPARE);
 

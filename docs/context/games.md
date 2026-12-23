@@ -117,8 +117,8 @@ _Avoid_: putt putt, level
 
 **Today's Hole** (Mini Golf):
 One hole a day, the same for everyone, made from random obstacles at midnight
-in Sydney. The first time a person finishes it is their score for that day, and
-any later play that day is **practice**, kept nowhere. One finished offline
+in Sydney. The first finished round to reach the server is a person's score for that
+day, and any later play that day is **practice**, kept nowhere. One finished offline
 counts if it reaches the server by the end of the next day.
 _Avoid_: daily course, daily challenge
 

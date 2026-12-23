@@ -20,6 +20,8 @@ export const wrapped = (degrees: number): number => {
   return turn > 180 ? turn - 360 : turn;
 };
 
+export const SPARE = ((1 - FURTHEST) / 2 + SLACK) / FURTHEST;
+
 const settle = (zoom: number, shift: number, length: number) => {
   const spare = length * (1 - zoom);
   const slack = length * SLACK;

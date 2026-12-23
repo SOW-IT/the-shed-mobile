@@ -3,12 +3,13 @@ import { GolfResults, hitsLabel } from "@/components/games/GolfResults";
 import { useGameLoop, useWebKeys } from "@/components/games/useGameLoop";
 import { Btn, hapticSelect, LoadingState } from "@/components/ui";
 import { useOffline } from "@/hooks/useOffline";
+import { useSydneyToday } from "@/hooks/useMinuteTick";
 import { useRestartHold } from "@/hooks/useRestartHold";
 import { useGamePlayer } from "@/lib/games/gameStorage";
 import { clicked, fullPull, shareOf, CANCEL_PULL } from "@/lib/golf/golfAim";
 import { CUP_TIME, PARTY_TIME, POP_TIME, scoreWords, type GolfEvent } from "@/lib/golf/golfEffects";
 import { aimFrom, hit, holeWords, liveAt, passTime, turnedAim, type Aim, type Live } from "@/lib/golf/golfLive";
-import { bestOn, hitsIn, progressOf, roundOn, withShot } from "@/lib/golf/golfSave";
+import { bestOn, hitsIn, onlyOwner, progressOf, roundOn, withShot } from "@/lib/golf/golfSave";
 import { keepShots, startAgain, useGolfRounds, useGolfRoundsLoaded } from "@/lib/golf/golfStore";
 import { bump } from "@/lib/golf/golfHaptics";
 import { openGolfSounds, playGolfEvent, playGolfSound } from "@/lib/golf/golfSounds";
@@ -22,7 +23,6 @@ import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
 import { ordinal } from "../../../shared/coins";
-import { sydneyToday } from "../../../shared/forms";
 import { courseFor, MAX_HITS, NINE, type Course } from "../../../shared/golf/course";
 import { TICK, type Shot } from "../../../shared/golf/physics";
 import { toPar, type Round } from "../../../shared/golf/round";
@@ -41,7 +41,7 @@ const UNHOLED_WAIT = 0.35;
 const SETTLE = 0.8;
 const FIRST_AIM: Aim = { dx: 0, dz: -1000, power: 45 };
 
-type Playing = { course: Course; shots: Round; hole: number; live: Live; practice: boolean; before: number | null };
+type Playing = { course: Course; shots: Round; hole: number; live: Live; practice: boolean; before: number | null; owner: string | null };
 
 const Panel = ({ children, testID, low }: { children: ReactNode; testID: string; low?: number }) => (
   <View style={[styles.over, low !== undefined && { justifyContent: "flex-end", paddingBottom: low }]} pointerEvents="box-none">
@@ -78,12 +78,19 @@ export const GolfGame = ({ onExit, day: testDay, startHole }: { onExit: () => vo
   const insets = useSafeAreaInsets();
   const offline = useOffline();
   const player = useGamePlayer();
-  const [today] = useState(() => testDay ?? sydneyToday());
-  const daily = useMemo(() => courseFor(today), [today]);
+  const clock = useSydneyToday();
   const nine = useMemo(() => courseFor(NINE), []);
+  const [playing, setPlaying] = useState<Playing | null>(() =>
+    startHole === undefined
+      ? null
+      : { course: nine, shots: nine.holes.slice(0, startHole).map(() => [[0, -1000, 1, 0]]), hole: startHole, live: liveAt(nine.holes[startHole], null), practice: true, before: null, owner: null }
+  );
+  const newest = testDay ?? clock;
+  const today = playing && playing.course !== nine ? playing.course.id : newest;
+  const daily = useMemo(() => courseFor(today), [today]);
   const loaded = useGolfRoundsLoaded();
   const rounds = useGolfRounds();
-  const owner = player === "unknown" || player === "waiting" ? (rounds.find((round) => round.owner !== null)?.owner ?? null) : player;
+  const owner = player === "unknown" || player === "waiting" ? onlyOwner(rounds) : player;
   const saved = useMemo(() => roundOn(rounds, today, owner), [rounds, today, owner]);
   const savedNine = useMemo(() => roundOn(rounds, NINE, owner), [rounds, owner]);
   const kept = useMemo(() => progressOf(daily, saved?.shots ?? []), [daily, saved]);
@@ -96,11 +103,6 @@ export const GolfGame = ({ onExit, day: testDay, startHole }: { onExit: () => vo
   const bestNine = bests.length > 0 ? Math.min(...bests) : null;
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [results, setResults] = useState<"daily" | "nine" | null>(null);
-  const [playing, setPlaying] = useState<Playing | null>(() =>
-    startHole === undefined
-      ? null
-      : { course: nine, shots: nine.holes.slice(0, startHole).map(() => [[0, -1000, 1, 0]]), hole: startHole, live: liveAt(nine.holes[startHole], null), practice: true, before: null }
-  );
   const [aim, setAim] = useState<Aim | null>(null);
   const [aiming, setAiming] = useState(false);
   const calm = useReducedMotion();
@@ -138,14 +140,14 @@ export const GolfGame = ({ onExit, day: testDay, startHole }: { onExit: () => vo
     const shots = withShot(playing.shots, playing.hole, shot);
     stopAiming();
     setPlaying({ ...playing, shots, live: hit(playing.live, shot) });
-    if (!playing.practice) void keepShots(playing.course.id, owner, shots);
+    if (!playing.practice) void keepShots(playing.course.id, playing.owner, shots);
   };
 
   const beginDaily = () => {
     stopAiming();
     reset();
     const practice = scored !== null;
-    setPlaying({ course: daily, shots: practice ? [] : (saved?.shots ?? []), hole: 0, live: liveAt(daily.holes[0], practice ? null : kept.play), practice, before: null });
+    setPlaying({ course: daily, shots: practice ? [] : (saved?.shots ?? []), hole: 0, live: liveAt(daily.holes[0], practice ? null : kept.play), practice, before: null, owner });
   };
 
   const beginNine = (again: boolean) => {
@@ -153,7 +155,7 @@ export const GolfGame = ({ onExit, day: testDay, startHole }: { onExit: () => vo
     reset();
     if (again) void startAgain(NINE, owner);
     const from = again ? 0 : keptNine.hole;
-    setPlaying({ course: nine, shots: again ? [] : (savedNine?.shots ?? []), hole: from, live: liveAt(nine.holes[from], again ? null : keptNine.play), practice: false, before: bestNine });
+    setPlaying({ course: nine, shots: again ? [] : (savedNine?.shots ?? []), hole: from, live: liveAt(nine.holes[from], again ? null : keptNine.play), practice: false, before: bestNine, owner });
   };
 
   const nextHole = () => {
@@ -352,7 +354,7 @@ export const GolfGame = ({ onExit, day: testDay, startHole }: { onExit: () => vo
           </View>
         </Panel>
       ) : null}
-      {results ? <GolfResults today={today} from={results} onClose={() => setResults(null)} /> : null}
+      {results ? <GolfResults today={newest} from={results} onClose={() => setResults(null)} /> : null}
     </View>
   );
 };

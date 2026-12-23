@@ -4,7 +4,7 @@ import { playShot, TICK, type Shot } from "../../../shared/golf/physics";
 import { addDays } from "../../../shared/twigAbsence";
 import { solveHole } from "./testSolver";
 import { aimFrom, hit, holeWords, liveAt, passTime, turnedAim } from "./golfLive";
-import { bestOn, claimed, dropRound, hitsIn, parseRounds, progressOf, roundOn, roundToSend, saveShots, settled, withShot, type SavedRound } from "./golfSave";
+import { bestOn, claimed, dropRound, hitsIn, onlyOwner, parseRounds, progressOf, roundOn, roundToSend, saveShots, settled, withoutOwner, withShot, type SavedRound } from "./golfSave";
 
 const DAY = "2026-12-23";
 const ANNA = "anna@sow.org.au";
@@ -118,6 +118,22 @@ describe("the saved round", () => {
     const sent = roundToSend(both, ANNA, DAY);
     expect(sent).toBe(guest[0]);
     expect(roundToSend(settled(claimed(both, guest[0], ANNA), guest[0], ANNA), ANNA, DAY)).toBeNull();
+  });
+});
+
+describe("whose rounds are on this phone", () => {
+  const BEN = "ben@example.com";
+  const anna = saveShots([], DAY, ANNA, [[FEEBLE]]);
+  const both = saveShots(anna, DAY, BEN, [[FEEBLE]]);
+
+  test("offline with no account yet, one person's rounds are theirs and two people's are nobody's", () => {
+    expect(onlyOwner(anna)).toBe(ANNA);
+    expect(onlyOwner(both)).toBeNull();
+    expect(onlyOwner(saveShots([], DAY, null, [[FEEBLE]]))).toBeNull();
+  });
+
+  test("deleting an account forgets its rounds and nobody else's", () => {
+    expect(withoutOwner(both, ANNA).map(({ owner }) => owner)).toEqual([BEN]);
   });
 });
 

@@ -1,4 +1,4 @@
-import { paginationOptsValidator } from "convex/server";
+import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { sydneyToday } from "../shared/forms";
 import { courseFor, GOLF_RULES, isGolfDay, NINE } from "../shared/golf/course";
@@ -67,6 +67,7 @@ export const myRound = query({
 
 export const board = query({
   args: { course: v.string(), paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(v.object({ id: v.id("golfRounds"), name: v.string(), score: v.number(), isMe: v.boolean() })),
   handler: async (ctx, { course, paginationOpts }) => {
     if (paginationOpts.numItems > MAX_PAGE_SIZE) throw new ConvexError(`Ask for at most ${MAX_PAGE_SIZE} rounds at a time.`);
     const email = await optionalEmail(ctx);

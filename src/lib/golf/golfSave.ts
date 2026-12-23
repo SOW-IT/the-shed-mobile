@@ -51,6 +51,13 @@ export const hitsIn = (round: SavedRound): number => totalHits(round.shots.map((
 
 const playedBy = (round: SavedRound, player: string | null) => round.owner === player || round.owner === null;
 
+export const onlyOwner = (rounds: readonly SavedRound[]): string | null => {
+  const owners = new Set(rounds.flatMap(({ owner }) => (owner === null ? [] : [owner])));
+  return owners.size === 1 ? [...owners][0] : null;
+};
+
+export const withoutOwner = (rounds: readonly SavedRound[], email: string): readonly SavedRound[] => rounds.filter(({ owner }) => owner !== email);
+
 const heldBy = (rounds: readonly SavedRound[], player: string | null): SavedRound | null =>
   rounds.find((round) => round.owner === player) ?? rounds.find((round) => playedBy(round, player)) ?? null;
 
