@@ -25,13 +25,12 @@ const wallAt = (z: number, from: number, to: number, gaps: readonly (readonly [n
   return Array.from({ length: edges.length / 2 }, (_, i) => block(rect(edges[i * 2], z - thick, edges[i * 2 + 1], z + thick)));
 };
 
-const switchback = (): Hole => {
+const switchback = (): Omit<Hole, "par"> => {
   const floor = rect(-6.6, -6.5, 6.6, 6.5);
   return {
     ...NOTHING,
     kind: "switchback",
     name: "Switchback",
-    par: 4,
     tee: { x: -4.4, z: 5.3 },
     cup: { x: 4.4, z: -5.2 },
     slabs: [flat(floor)],
@@ -42,13 +41,12 @@ const switchback = (): Hole => {
   };
 };
 
-const causeway = (): Hole => {
+const causeway = (): Omit<Hole, "par"> => {
   const floor = rect(-3.2, -9, 3.2, 9);
   return {
     ...NOTHING,
     kind: "causeway",
     name: "The Causeway",
-    par: 4,
     tee: { x: 0.6, z: 7.8 },
     cup: { x: -1.6, z: -7.6 },
     slabs: [flat(floor)],
@@ -64,13 +62,12 @@ const causeway = (): Hole => {
   };
 };
 
-const rushHour = (): Hole => {
+const rushHour = (): Omit<Hole, "par"> => {
   const floor = rect(-HALF, -11, HALF, 11);
   return {
     ...NOTHING,
     kind: "rushHour",
     name: "Rush Hour",
-    par: 4,
     tee: { x: 0, z: 9.9 },
     cup: { x: 1.2, z: -9.8 },
     slabs: [flat(floor)],
@@ -81,43 +78,41 @@ const rushHour = (): Hole => {
   };
 };
 
-const doubleLeap = (): Hole => {
+const doubleLeap = (): Omit<Hole, "par"> => {
   const rise = 0.55;
-  const ramp = (lip: number) => slope(rect(-HALF, lip, HALF, lip + 1.6), rise, 0);
+  const middle = 0.3;
   return {
     ...NOTHING,
     kind: "doubleLeap",
     name: "The Double Leap",
-    par: 4,
     tee: { x: -0.9, z: 10 },
-    cup: { x: -1.1, z: -9.6 },
-    slabs: [flat(rect(-HALF, 7, HALF, 11)), ramp(5.4), flat(rect(-HALF, -1.4, HALF, 5.4)), ramp(-3), flat(rect(-HALF, -11, HALF, -3))],
-    rails: fence([
-      [-HALF, 11],
-      [-HALF, 7],
-      [-HALF, 5.4, rise],
-      [-HALF, -1.4],
-      [-HALF, -3, rise],
-      [-HALF, -11],
-      [HALF, -11],
-      [HALF, -3, rise],
-      [HALF, -1.4],
-      [HALF, 5.4, rise],
-      [HALF, 7],
-      [HALF, 11],
-    ]),
-    ponds: [pool(rect(-HALF, 3.4, HALF, 5.4)), pool(rect(-HALF, -5.4, HALF, -3)), pool(rect(-HALF, 0.2, -0.2, 1.4))],
-    posts: [post(1.1, 0.7, 0.32), post(-1.1, -8.2, 0.34), post(0.3, -7.2, 0.34)],
+    cup: { x: 1.1, z: -9.9 },
+    slabs: [flat(rect(-HALF, 7, HALF, 11)), slope(rect(-HALF, 5.4, HALF, 7), rise, 0), flat(rect(-HALF, -11, HALF, 5.4)), slope(rect(middle, -3, HALF, -1.4), rise, 0)],
+    rails: [
+      ...fence([
+        [-HALF, 11],
+        [-HALF, 7],
+        [-HALF, 5.4, rise],
+        [-HALF, -11],
+        [HALF, -11],
+        [HALF, 5.4, rise],
+        [HALF, 7],
+        [HALF, 11],
+      ]),
+      { ax: HALF, az: -1.4, bx: HALF, bz: -3, top: rise + RAIL_TOP },
+    ],
+    ponds: [pool(rect(-HALF, 3.4, HALF, 5.4)), pool(rect(-HALF, -5.2, HALF, -3)), pool(rect(-HALF, -9.2, -0.4, -7.9))],
+    blocks: [...wallAt(0.4, -HALF, HALF, [[-1.8, -0.6]]), block(rect(-HALF, -1.8, middle, -1.4)), block(rect(middle - 0.06, -3, middle + 0.06, -1.4), 0, rise)],
+    posts: [post(1.1, -8.4, 0.34)],
   };
 };
 
-const warren = (): Hole => {
+const warren = (): Omit<Hole, "par"> => {
   const floor = rect(-5, -7, 5, 7);
   return {
     ...NOTHING,
     kind: "warren",
     name: "The Warren",
-    par: 4,
     tee: { x: 0, z: 5.9 },
     cup: { x: 3.4, z: -5.6 },
     slabs: [flat(floor)],
@@ -135,7 +130,7 @@ const warren = (): Hole => {
   };
 };
 
-const ridge = (): Hole => {
+const ridge = (): Omit<Hole, "par"> => {
   const high = 0.8;
   const [left, right] = [-3.4, 3.4];
   const floor = rect(left, -10, right, 10);
@@ -143,24 +138,21 @@ const ridge = (): Hole => {
     ...NOTHING,
     kind: "ridge",
     name: "The Ridge",
-    par: 4,
     tee: { x: -1.6, z: 8.8 },
     cup: { x: -1.8, z: -8.6 },
     slabs: [flat(floor), slope(rect(-2.4, 4.6, -0.8, 7), high, 0), flat(rect(-2.4, 0.6, -0.8, 4.6), high), flat(rect(-2.4, -0.9, 2.4, 0.6), high), flat(rect(0.9, -4, 2.4, -0.9), high), slope(rect(0.9, -6, 2.4, -4), 0, high)],
     rails: outline([floor]),
-    ponds: [pool(rect(left, -6, right, 7))],
-    blocks: [block(rect(-2.4, 6.9, -2.3, 7), 0, 0.05)],
+    ponds: [pool(rect(left, -6, -2.4, 7)), pool(rect(-0.8, 0.6, right, 7)), pool(rect(2.4, -6, right, 0.6)), pool(rect(-2.4, -6, 0.9, -0.9))],
     posts: [post(-0.2, -7.4, 0.34), post(-1.6, -7.2, 0.3)],
   };
 };
 
-const clockwork = (): Hole => {
+const clockwork = (): Omit<Hole, "par"> => {
   const floors = [rect(-6.4, -2.6, -2, 8), rect(-6.4, -7, 6.4, -2.6), rect(2, -2.6, 6.4, 8)];
   return {
     ...NOTHING,
     kind: "clockwork",
     name: "Clockwork",
-    par: 5,
     tee: { x: -4.2, z: 6.9 },
     cup: { x: 4.6, z: 6.8 },
     slabs: floors.map((floor) => flat(floor)),
@@ -171,39 +163,36 @@ const clockwork = (): Hole => {
   };
 };
 
-const gauntlet = (): Hole => {
+const gauntlet = (): Omit<Hole, "par"> => {
   const floor = rect(-HALF, -13, HALF, 13);
   return {
     ...NOTHING,
     kind: "gauntlet",
     name: "The Gauntlet",
-    par: 5,
     tee: { x: 1, z: 11.9 },
     cup: { x: -1.1, z: -11.8 },
     slabs: [flat(floor)],
     rails: outline([floor]),
-    ponds: [pool(rect(-HALF, 7, 0.4, 8.8)), pool(rect(1.6, 7, HALF, 8.8)), pool(rect(-0.4, -4.4, HALF, -2)), pool(rect(-HALF, -4.4, -1.6, -2)), pool(rect(-0.1, -10.6, HALF, -9.2))],
+    ponds: [pool(rect(-HALF, 7, 0.1, 8.6)), pool(rect(1.7, 7, HALF, 8.6)), pool(rect(0.1, -4.2, HALF, -2.4)), pool(rect(-HALF, -4.2, -1.6, -2.4)), pool(rect(0.2, -10.4, HALF, -9.2))],
     blocks: [...wallAt(4.8, -HALF, HALF, [[-1.7, -0.5]]), ...wallAt(-6.8, -HALF, HALF, [[0.5, 1.7]])],
-    gates: [door(-1.1, 4.8, 1.2, 1.6, 0.5), door(1.1, -6.8, 1.2, 1.4, 0.5)],
-    spinners: [blade(0, 1.4, 1.7, 2.2)],
+    gates: [door(-1.1, 4.8, 1.2, 2, 0.4), door(1.1, -6.8, 1.2, 1.8, 0.4)],
+    spinners: [blade(0, 1.4, 1.5, 2.6)],
     sands: [oval(1.2, 5.9, 0.7, 0.6)],
   };
 };
 
-const longRoad = (): Hole => {
-  const floors = [rect(-7.4, -10, -2.6, 10), rect(-2.6, -10, 2.6, -5.4), rect(-2.4, 5.4, 2.6, 10), rect(-2.4, -5.4, 2.4, 5.4), rect(2.6, -10, 7.4, 10)];
+const longRoad = (): Omit<Hole, "par"> => {
   const floor = rect(-7.4, -10, 7.4, 10);
   return {
     ...NOTHING,
     kind: "longRoad",
     name: "The Long Road Home",
-    par: 5,
     tee: { x: -5, z: 8.8 },
     cup: { x: 5, z: -8.4 },
     slabs: [flat(floor)],
     rails: outline([floor]),
     blocks: [block(rect(-2.8, -5.4, -2.4, 10)), block(rect(2.4, -10, 2.8, 5.4)), ...wallAt(-1.6, -7.4, -2.8, [[-4.2, -3]]), ...wallAt(-3.6, 2.8, 7.4, [[4.4, 5.6]], 0.6)],
-    ponds: [pool(rect(-7.4, 3.6, -5.8, 5.6)), pool(rect(-4.4, 3.6, -2.8, 5.6)), pool(rect(-2.4, -1.4, -0.7, 1.4)), pool(rect(0.7, -1.4, 2.4, 1.4)), pool(rect(2.8, -7.4, 4.3, -5.6)), pool(rect(5.7, -7.4, 7.4, -5.6))],
+    ponds: [pool(rect(-7.4, 3.6, -5.9, 5.2)), pool(rect(-4.1, 3.6, -2.8, 5.2)), pool(rect(-2.4, -1.2, -0.9, 1.2)), pool(rect(0.9, -1.2, 2.4, 1.2)), pool(rect(2.8, -7.2, 4.1, -5.8)), pool(rect(5.8, -7.2, 7.4, -5.8))],
     sliders: [across(-5, 1.4, 1.8, 1.4, 2.5)],
     spinners: [blade(5, 1.8, 1.8, 2.2)],
     gates: [door(5, -3.2, 1.2, 1.5, 0.5)],
@@ -212,4 +201,18 @@ const longRoad = (): Hole => {
   };
 };
 
-export const backNine = (): Hole[] => [switchback(), causeway(), rushHour(), doubleLeap(), warren(), ridge(), clockwork(), gauntlet(), longRoad()];
+const LIMIT = 12;
+
+const INWARD: readonly (readonly [par: number, build: () => Omit<Hole, "par">])[] = [
+  [4, switchback],
+  [4, rushHour],
+  [4, doubleLeap],
+  [5, warren],
+  [5, causeway],
+  [5, ridge],
+  [6, clockwork],
+  [6, gauntlet],
+  [6, longRoad],
+];
+
+export const backNine = (): Hole[] => INWARD.map(([par, build]) => ({ ...build(), par, limit: LIMIT }));

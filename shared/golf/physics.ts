@@ -14,6 +14,7 @@ export type Hole = {
   kind: string;
   name: string;
   par: number;
+  limit?: number;
   tee: Spot;
   cup: Spot;
   slabs: readonly Slab[];
