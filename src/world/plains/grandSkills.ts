@@ -32,8 +32,8 @@ const stepsFrom = (skill: JobSkillId): number => {
 };
 /** 1 for a skill, 2 for its upgrades and 3 for theirs. A class's fourth skill counts as one further on than it is, and an ultimate as the most. */
 export const layerOf = (skill: GrandSkill) => (isUltimateId(skill) ? 3 : Math.min(3, stepsFrom(skill) + (opensAtOf(rootOf(skill)) > 0 ? 1 : 0)));
-/** How big a skill's light is: its layer's, and not far off twice as much at rank 5 as at rank 1. */
-export const mightOf = (skill: GrandSkill, rank: number) => (0.42 + 0.2 * layerOf(skill)) * (0.75 + 0.65 * rank);
+/** How big a skill's light is: its layer's, and over twice as much at rank 5 as at rank 1. */
+export const mightOf = (skill: GrandSkill, rank: number) => (0.42 + 0.2 * layerOf(skill)) * (0.6 + 0.8 * rank);
 const jobOf = (skill: GrandSkill): Job => (isUltimateId(skill) ? ULTIMATES[skill].job : JOB_SKILL_TABLE[skill].job);
 const lightOf = (cast: Cast) => (cast.layer === 3 ? 0.4 + 0.25 * cast.rank : 0);
 

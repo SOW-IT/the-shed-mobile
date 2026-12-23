@@ -129,11 +129,11 @@ export const stones = ({ lay, many, moves }: Painter, cast: Cast, name: string, 
 /** Sparks flying out from a blow: one picture of them all, made bigger as they go. An upgrade's come twice. */
 export const sparks = ({ lay, moves, grow }: Painter, cast: Cast, name: string, at: Spot, t: number, tint: Tint, reach: number, ms = 560) => {
   if (!moves) return;
-  for (const n of cast.layer > 1 && cast.thin < 2 ? [0, 1] : [0]) {
+  for (const n of (cast.layer > 1 || cast.rank > 0.4) && cast.thin < 2 ? [0, 1] : [0]) {
     const since = t - 110 * n;
     if (since < 0 || since > ms) continue;
     const u = since / ms;
-    lay("release", `${name}${n}`, { art: `burst-${tint}`, ...at, high: 0.25 + 0.5 * u, wide: across(reach * (1 - 0.3 * n) * (0.3 + 0.7 * grow(since, ms)), RING_FILLS), opacity: 1 - u * u, turn: 1.9 * n });
+    lay("release", `${name}${n}`, { art: `burst-${tint}`, ...at, high: 0.25 + 0.5 * u, wide: across(reach * (0.8 + 0.25 * cast.rank) * (1 - 0.3 * n) * (0.3 + 0.7 * grow(since, ms)), RING_FILLS), opacity: 1 - u * u, turn: 1.9 * n });
   }
 };
 
@@ -174,7 +174,9 @@ export const landing = (paint: Painter, cast: Cast, name: string, { at, radius, 
   lay("release", `${name}glow`, { art: `glow-${groundOf(tint)}`, ...at, flat: true, wide: radius * (cast.calm ? 2.2 : 2.2 + 0.9 * cast.might) * (0.7 + 0.3 * pop), opacity: 0.95 * bright * (1 - clamp01(t / 520)) });
   const tall = clamp01(t / 90) * (1 - clamp01((t - 160) / 420));
   lay("release", `${name}pillar`, { art: `pillar-${tint}`, ...at, stands: true, wide: radius * (0.7 + 0.8 * cast.might) * (0.55 + 0.45 * tall), stretch: 0.55 + 0.75 * cast.might, opacity: 0.95 * bright * tall });
-  if (cast.layer > 2) around(paint, `${name}crown`, "release", at, { art: `pillar-${tint}`, count: paint.many(6), out: 0.74 * radius, wide: 0.42 * radius, up: 0.5 + 0.4 * cast.might, opacity: 0.8 * bright * clamp01((t - 60) / 90) * (1 - clamp01((t - 260) / 380)) });
+  // Lights standing round it: a layer 3 skill's always, and an earlier one's as it is trained, from none at rank 1 to five at rank 5.
+  const crown = cast.layer > 2 ? paint.many(6) : Math.round((cast.mine ? 5 : 2) * cast.rank);
+  if (crown > 0) around(paint, `${name}crown`, "release", at, { art: `pillar-${tint}`, count: crown, out: 0.74 * radius, wide: 0.42 * radius, up: 0.5 + 0.4 * cast.might, opacity: 0.8 * bright * clamp01((t - 60) / 90) * (1 - clamp01((t - 260) / 380)) });
 };
 
 /** What a blow leaves on the ground, out to `radius` of it, cooling. */
