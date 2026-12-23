@@ -289,7 +289,7 @@ const dressSlab = (hole: Hole, slab: Slab, i: number, scene: GolfScene, inPlay: 
     }
   });
   for (const left of hole.ponds) {
-    for (const right of hole.ponds) if (crossing(left, right) && meets(left)) planks(sheet, left, right);
+    for (const right of hole.ponds) if (crossing(left, right) && holds((left.x1 + right.x0) / 2, (Math.max(left.z0, right.z0) + Math.min(left.z1, right.z1)) / 2)) planks(sheet, left, right);
   }
   for (const gate of hole.gates) if (hole.blocks.some((block) => flanks(block, gate))) sheet.add({ kind: "rect", x0: gate.x0, x1: gate.x1, z0: gate.z1 - MILL_DEEP, z1: gate.z1, fill: c.dark });
   for (const { x, z, reach, thick } of hole.spinners) {
@@ -423,9 +423,9 @@ const lawnPlane = (hole: Hole, scene: GolfScene): Plane => {
   return { key: "lawn", x0: mx - reach, x1: mx + reach, z0: mz - reach, z1: mz + reach, origin: [mx - reach, SKIRT, mz - reach], across: [1, 0, 0], down: [0, 0, 1], flats: sheet.flats, turf: 0 };
 };
 
-export const CUP_R = 0.32;
-const CUP_RIM = 0.41;
-const CUP_DEEP = 0.4;
+export const CUP_R = 0.28;
+const CUP_RIM = 0.36;
+const CUP_DEEP = 0.36;
 const CUP_SHADES = [0.09, 0.2];
 
 const cupSolid = (hole: Hole): Solid => {

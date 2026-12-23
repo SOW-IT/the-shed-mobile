@@ -3,6 +3,7 @@ import { backNine } from "../../../shared/golf/backNine";
 import { buildHole, courseFor, HOLE_KINDS } from "../../../shared/golf/course";
 import { BALL_R, groundAt, type Hole } from "../../../shared/golf/physics";
 import { addDays } from "../../../shared/twigAbsence";
+import { worldColours } from "../../worldColours";
 import { FIT, STEEPEST, FLATTEST } from "../../lib/golf/golfView";
 import { boundsOf, golfCamera, orbitCamera, shownThrough } from "./golfCamera";
 import { inFront, orderOf, stackOf } from "./golfDrawOrder";
@@ -175,4 +176,13 @@ test("each stretch of turf stops at its own edge", () => {
   expect(cutTo(plane, [[2, 5], [3, 5], [3, 6], [2, 6]])).toHaveLength(0);
   const round = outlineOf({ kind: "disc", key: "d", x: 0, z: 2, rx: 0.5, rz: 0.5, fill: "red" });
   expect(cutTo(plane, round)).toBe(round);
+});
+
+test("planks are laid on the floor that crosses the water, not hidden under a raised one", () => {
+  const ridge = backNine().find(({ kind }) => kind === "ridge");
+  if (!ridge) throw new Error("no ridge");
+  const planked = buildGolfScene(golfCamera(ridge, PHONE).drawn, ridge, SCENE).pieces.filter((piece) => JSON.stringify(piece).includes(worldColours.golf.plankEdge));
+  expect(planked).toHaveLength(2);
+  const lifted = ridge.slabs.flatMap((slab, i) => (slab.low === slab.high && slab.low > 0 ? [`slab${i}`] : []));
+  for (const { key } of planked) expect(lifted.some((slab) => key.startsWith(slab))).toBe(true);
 });
