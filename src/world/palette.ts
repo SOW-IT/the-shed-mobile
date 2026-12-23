@@ -385,6 +385,8 @@ export const crossing = {
   lawnEdge: "rgba(31, 58, 51, 0.1)",
   pathEdge: "#D9C9A3",
   pathDash: "#FFFEF8",
+  /** Traffic until its pictures load. */
+  traffic: "#C9603A",
   water: "#7FC6DA",
   waterDeep: "#6BB6CC",
   foam: "rgba(255, 255, 255, 0.6)",

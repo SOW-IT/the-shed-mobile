@@ -16,6 +16,7 @@ import { SLICER, TRAIL_POINTS, trailOf, type CalloutTone, type ItemKind, type Sl
 import { slicer as sc } from "./palette";
 import { useBatterySaver } from "./settings";
 import { useBoardReach } from "@/components/games/boardReach";
+import { usePicture, usePreloaded } from "@/components/games/Sprite";
 
 /** With less animation on, one juice drop in this many is drawn. */
 const CALM_DROP_SHARE = 3;
@@ -39,9 +40,18 @@ const PICTURES: Record<ItemKind, { whole: number; cut: number }> = {
   gnome: { whole: require("../../assets/images/arcade/slicer-gnome.png") as number, cut: require("../../assets/images/arcade/slicer-gnome.png") as number },
 };
 
-/** One piece's picture: three radii wide round the 2r box, since tops stick out of it. */
-const Art = memo(function Art({ source, r }: { source: number; r: number }) {
-  return <Image source={source} fadeDuration={0} style={{ position: "absolute", left: -r / 2, top: -r / 2, width: r * 3, height: r * 3 }} />;
+const ALL_PICTURES = Object.values(PICTURES).flatMap(({ whole, cut }) => (whole === cut ? [whole] : [whole, cut]));
+
+/** One piece's picture: three radii wide round the 2r box, since tops stick out of it. A plain ball until it loads. */
+const Art = memo(function Art({ kind, r }: { kind: ItemKind; r: number }) {
+  const source = PICTURES[kind].whole;
+  const { ready, onLoad } = usePicture(source);
+  return (
+    <>
+      {ready ? null : <View style={{ width: r * 2, height: r * 2, borderRadius: r, backgroundColor: tone(kind).flesh }} />}
+      <Image source={source} fadeDuration={0} onLoad={onLoad} style={{ position: "absolute", left: -r / 2, top: -r / 2, width: r * 3, height: r * 3 }} />
+    </>
+  );
 });
 
 const Bee = ({ x, y, size }: { x: number; y: number; size: number }) => (
@@ -72,7 +82,7 @@ const Bees = memo(function Bees({ r, t }: { r: number; t: number }) {
 const Piece = memo(function Piece({ kind, r, x, y, angle, bees, testID }: { kind: ItemKind; r: number; x: number; y: number; angle: number; bees?: number; testID?: string }) {
   return (
     <View testID={testID} pointerEvents="none" style={[styles.piece, { width: r * 2, height: r * 2, transform: [{ translateX: x - r }, { translateY: y - r }, { rotate: `${angle}deg` }] }]}>
-      <Art source={PICTURES[kind].whole} r={r} />
+      <Art key={kind} kind={kind} r={r} />
       {bees === undefined ? null : <Bees r={r} t={bees} />}
     </View>
   );
@@ -224,6 +234,7 @@ export const SlicerStage = ({ state, width, height }: { state: SlicerState; widt
   // The pools are the same arrays every frame, changed in place, so the
   // React Compiler mustn't keep last frame's list of them.
   "use no memo";
+  usePreloaded(ALL_PICTURES);
   const calm = useBatterySaver();
   const reach = useBoardReach();
   return (

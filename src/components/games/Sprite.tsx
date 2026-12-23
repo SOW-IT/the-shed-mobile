@@ -17,6 +17,16 @@ export const usePreloaded = (sources: readonly number[]) =>
     }
   }, [sources]);
 
+/** Whether a picture can be seen yet, and what its Image calls when it can. */
+export const usePicture = (source: number) => {
+  const [ready, setReady] = useState(() => seen.has(source));
+  const loaded = useCallback(() => {
+    seen.add(source);
+    setReady(true);
+  }, [source]);
+  return { ready, onLoad: ready ? undefined : loaded };
+};
+
 type SpriteProps = {
   source: number;
   style: StyleProp<ImageStyle>;
@@ -30,10 +40,6 @@ type SpriteProps = {
  * and pass the same `style` and `plain` each time, so the picture isn't drawn again.
  */
 export const Sprite = memo(function Sprite({ source, style, plain }: SpriteProps) {
-  const [ready, setReady] = useState(() => seen.has(source));
-  const loaded = useCallback(() => {
-    seen.add(source);
-    setReady(true);
-  }, [source]);
-  return <Image source={source} resizeMode="stretch" fadeDuration={0} style={[style, ready ? null : plain]} onLoad={ready ? undefined : loaded} />;
+  const { ready, onLoad } = usePicture(source);
+  return <Image source={source} resizeMode="stretch" fadeDuration={0} style={[style, ready ? null : plain]} onLoad={onLoad} />;
 });

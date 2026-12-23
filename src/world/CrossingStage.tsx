@@ -29,6 +29,7 @@ import {
 import { CROSSING as C, VEHICLES, type VehicleKind } from "@/lib/games/crossingTuning";
 import { CrossingFigure } from "./GameAvatars";
 import { crossing as cc, garden, hud } from "./palette";
+import { usePicture, usePreloaded } from "@/components/games/Sprite";
 
 /** The board is drawn this wide, whatever size it's shown at. */
 const WIDTH = 390;
@@ -64,11 +65,18 @@ const Dot = ({ x, y, r, fill, ink = INK, squash = 1 }: { x: number; y: number; r
 
 /**
  * One painted thing. The pictures are 64 units tall with a small margin
- * round them, set so a thing stands exactly where the rules have it.
+ * round them, set so a thing stands exactly where the rules have it. Until
+ * its picture loads it is a plain block in `colour`, never missing.
  */
-const Painted = ({ source, width, left = 0 }: { source: number; width: number; left?: number }) => (
-  <Image source={source} fadeDuration={0} style={[styles.abs, { left: left - 4, bottom: -3, width: width + 8, height: 64 }]} />
-);
+const Painted = ({ source, colour, width, left = 0 }: { source: number; colour: string; width: number; left?: number }) => {
+  const { ready, onLoad } = usePicture(source);
+  return (
+    <>
+      {ready ? null : <View style={[styles.plain, { left: left + 3, width: width - 6, backgroundColor: colour }]} />}
+      <Image source={source} fadeDuration={0} onLoad={onLoad} style={[styles.abs, { left: left - 4, bottom: -3, width: width + 8, height: 64 }]} />
+    </>
+  );
+};
 
 // The garden's traffic. Each is painted facing right, in a box as long as it is.
 
@@ -91,9 +99,9 @@ const ENGINE = require("../../assets/images/arcade/crossing-engine.png") as numb
 const Train = () => (
   <>
     {Array.from({ length: TRAIN_WAGONS }, (_, i) => (
-      <Painted key={i} source={WAGON_ART[i % 2]} width={WAGON} left={i * WAGON} />
+      <Painted key={i} source={WAGON_ART[i % 2]} colour={cc.traffic} width={WAGON} left={i * WAGON} />
     ))}
-    <Painted source={ENGINE} width={WAGON} left={TRAIN_WAGONS * WAGON} />
+    <Painted source={ENGINE} colour={cc.traffic} width={WAGON} left={TRAIN_WAGONS * WAGON} />
   </>
 );
 
@@ -104,7 +112,7 @@ const PLANK_ART: Record<PlankRow["style"], Record<number, number>> = {
 
 const MoverArt = memo(function MoverArt({ kind }: { kind: VehicleKind | "train" }) {
   if (kind === "train") return <Train />;
-  return <Painted source={VEHICLE_ART[kind]} width={VEHICLES[kind].length * CELL} />;
+  return <Painted source={VEHICLE_ART[kind]} colour={cc.traffic} width={VEHICLES[kind].length * CELL} />;
 });
 
 /** Something moving along a lane, at where the clock puts it, facing the way it goes. */
@@ -127,14 +135,16 @@ const Prop = ({ kind, col, n }: { kind: PropKind; col: number; n: number }) => {
   const k = kind === "tree" ? 0.88 + n * 0.24 : 1;
   return (
     <View style={[styles.prop, { left: px(col) - size / 2, width: size, transform: [{ scaleX: (n * 10) % 1 > 0.5 ? -k : k }, { scaleY: k }] }]}>
-      <Painted source={source} width={size} />
+      <Painted source={source} colour={garden.canopy} width={size} />
     </View>
   );
 };
 
-const Coin = ({ col }: { col: number }) => <Painted source={COIN} width={24} left={px(col) - 12} />;
+const Coin = ({ col }: { col: number }) => <Painted source={COIN} colour={cc.star} width={24} left={px(col) - 12} />;
 
-const LilyPad = ({ col, n }: { col: number; n: number }) => <Painted source={LILIES[n > 0.55 ? 1 : 0]} width={44} left={px(col) - 22} />;
+const LilyPad = ({ col, n }: { col: number; n: number }) => <Painted source={LILIES[n > 0.55 ? 1 : 0]} colour={garden.pad} width={44} left={px(col) - 22} />;
+
+const PIECES = [...Object.values(VEHICLE_ART), JOSH_MOWER, ...WAGON_ART, ENGINE, ...Object.values(PLANK_ART).flatMap((lengths) => Object.values(lengths)), TREE, ROCK, ...PLANTERS, COIN, ...LILIES];
 
 // The ground under each row.
 
@@ -242,7 +252,7 @@ const LaneThings = memo(function LaneThings({ row, time, coin, flash }: { row: R
         if (left > C.cols || left + mover.length < -1) return null;
         return (
           <Moving key={mover.id} left={left} length={mover.length} dir={row.kind === "planks" ? 1 : row.dir}>
-            {row.kind === "planks" ? <Painted source={PLANK_ART[row.style][mover.length]} width={mover.length * CELL} /> : <MoverArt kind={row.kind === "rail" ? "train" : row.vehicle} />}
+            {row.kind === "planks" ? <Painted source={PLANK_ART[row.style][mover.length]} colour={garden.trunk} width={mover.length * CELL} /> : <MoverArt kind={row.kind === "rail" ? "train" : row.vehicle} />}
           </Moving>
         );
       })}
@@ -388,7 +398,7 @@ const Josh = ({ state }: { state: CrossingState }) => {
         testID={state.end ? "crossing-josh" : "crossing-josh-coming"}
       />
       <View pointerEvents="none" style={[styles.abs, { left: px(visit.joshX) - CELL / 2, top: -(visit.row + 1) * ROW, width: CELL, height: ROW, transform: [{ scaleX: -visit.from }, { translateY: -rumble }] }]}>
-        <Painted source={JOSH_MOWER} width={CELL} />
+        <Painted source={JOSH_MOWER} colour={cc.traffic} width={CELL} />
       </View>
     </>
   );
@@ -409,6 +419,7 @@ export const CrossingStage = memo(function CrossingStage({
   /** Who you hop as. */
   look: Look;
 }) {
+  usePreloaded(PIECES);
   const k = width / WIDTH;
   const tall = height / k;
   const time = worldTime(state);
@@ -472,6 +483,7 @@ const styles = StyleSheet.create({
   things: { position: "absolute", left: 0, width: WIDTH, height: ROW },
   edge: { position: "absolute", left: 0, right: 0, height: 3 },
   dash: { position: "absolute", bottom: -1.5, width: 18, height: 3, borderRadius: 1.5, backgroundColor: cc.pathDash },
+  plain: { position: "absolute", bottom: 7, height: 26, borderRadius: 6, borderWidth: INK, borderColor: garden.ink },
   turf: { position: "absolute", left: 0, top: 0, width: WIDTH, height: ROW },
   prop: { position: "absolute", bottom: 0, height: ROW, transformOrigin: "bottom center" },
   figure: { position: "absolute", left: 0, transformOrigin: "bottom center" },
