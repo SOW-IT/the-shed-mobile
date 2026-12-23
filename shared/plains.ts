@@ -580,7 +580,7 @@ const BAT_FLURRY: MoveSpec = { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs:
  * The eagle soars on its wide, high circle, stoops onto its mark and hits the ground so hard a shock wave runs out from
  * it: whoever stood near the ring, not in it, is caught a moment later and thrown clear.
  */
-const EAGLE_STOOP: MoveSpec = { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 500, gapMs: { min: 3000, max: 4600 }, triggerRange: 7, reach: 7, radius: 1.1, damage: { min: 102, max: 115 }, knockback: 1.05, lowMs: 2500, orbit: 6, high: 3.2, stoop: true, wave: { ms: 600, radius: 2.0, damage: { min: 44, max: 50 }, knockback: 1.5 } };
+const EAGLE_STOOP: MoveSpec = { kind: "dive", windupMs: 850, flightMs: 650, gapMs: { min: 5000, max: 7500 }, triggerRange: 7, reach: 7, radius: 1.1, damage: { min: 102, max: 115 }, knockback: 1.05, lowMs: 2500, orbit: 6, high: 3.2, stoop: true, wave: { ms: 600, radius: 2.0, damage: { min: 44, max: 50 }, knockback: 1.5 } };
 /**
  * The vulture glides high in long straight passes back and forth over you, and drops bones on you from up there: three,
  * each at where you stand when it lets go, landing as it glides on. Then it comes down beside the last to pick at it, the time to hit it.
@@ -959,6 +959,9 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
       { kind: "star", windupMs: 1000, flightMs: 650, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 7, reach: 5, radius: 1.0, damage: { min: 90, max: 104 }, knockback: 0.4, rays: { count: 6, at: [2.5, 5] }, volleys: 2, weight: 2 },
     ],
   },
+  // The Mountains' four, calmer (Daniel, 23 Dec 2026: "make the mountains mobs wolf and the other mobs less aggressive
+  // with their moves, take a bit longer, and make the other mob slower than the wolf and even charging have a longer
+  // charge time and slower charge"): longer warnings and gaps, every one slower than the wolf, the goat's charge slowest.
   "mountain-goat": {
     name: "Mountain goat",
     plural: "mountain goats",
@@ -967,10 +970,10 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     touch: { min: 77, max: 87 },
     exp: monsterExp(36),
     wanderSpeed: WALK_SPEED * 0.45,
-    chaseSpeed: WALK_SPEED * 0.7,
+    chaseSpeed: WALK_SPEED * 0.55,
     spoil: { id: "goat-horn", chance: 0.025 },
     gait: "bound",
-    move: { kind: "charge", windupMs: MOVE_WINDUP_MS, flightMs: 300, gapMs: { min: 2000, max: 4000 }, triggerRange: 3.5, reach: 3.5, radius: 0.7, damage: { min: 100, max: 113 }, knockback: 1.6, recoverMs: 500 },
+    move: { kind: "charge", windupMs: 1100, flightMs: 520, gapMs: { min: 5000, max: 8000 }, triggerRange: 3.5, reach: 3.5, radius: 0.7, damage: { min: 100, max: 113 }, knockback: 1.6, recoverMs: 900 },
   },
   wolf: {
     name: "Wolf",
@@ -980,10 +983,10 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     touch: { min: 81, max: 91 },
     exp: monsterExp(38),
     wanderSpeed: WALK_SPEED * 0.45,
-    chaseSpeed: WALK_SPEED * 0.8,
+    chaseSpeed: WALK_SPEED * 0.7,
     spoil: { id: "wolf-pelt", chance: 0.025 },
     gait: "trot",
-    move: { kind: "lunge", windupMs: MOVE_WINDUP_MS, flightMs: 260, gapMs: { min: 5000, max: 7500 }, triggerRange: 3, reach: 2.8, radius: 0.6, damage: { min: 95, max: 107 }, knockback: 1.2 },
+    move: { kind: "lunge", windupMs: 850, flightMs: 340, gapMs: { min: 7000, max: 10000 }, triggerRange: 3, reach: 2.8, radius: 0.6, damage: { min: 95, max: 107 }, knockback: 1.2 },
     pack: 5,
   },
   // Its own flight (Daniel, 10 Dec): it soars higher than the hawk on its wide circle, then stoops, holding its height
@@ -996,7 +999,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     touch: { min: 89, max: 100 },
     exp: monsterExp(42),
     wanderSpeed: WALK_SPEED * 0.3,
-    chaseSpeed: WALK_SPEED * 0.85,
+    chaseSpeed: WALK_SPEED * 0.6,
     spoil: { id: "eagle-talon", chance: 0.025 },
     gait: "hop",
     move: EAGLE_STOOP,
@@ -1012,7 +1015,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.45,
     spoil: { id: "yeti-fur", chance: 0.025 },
     gait: "trot",
-    stomp: { windupMs: 1400, radius: 2.4, triggerRange: 1.8, damage: { min: 126, max: 142 }, knockback: 1.7, gapMs: { min: 4000, max: 6500 } },
+    stomp: { windupMs: 1700, radius: 2.4, triggerRange: 1.8, damage: { min: 126, max: 142 }, knockback: 1.7, gapMs: { min: 6000, max: 9000 } },
   },
   "great-yeti": {
     name: "Great Yeti",
@@ -1447,6 +1450,17 @@ export const starMarks = (spec: Pick<MoveSpec, "rays">, move: Pick<Move, "from" 
   }
   return marks;
 };
+/**
+ * How long each of The Mountains' attacks lasted, wind-up to last landing, before 23 Dec 2026. A phone times the mark on
+ * the ground from its own copy of the table, so one from before then would take the mark away before the hit lands.
+ */
+const LASTED_BEFORE: Partial<Record<MonsterKind, number>> = { "mountain-goat": 900, wolf: 860, eagle: 1700, yeti: 1400 };
+/** How much later to tell such a phone the attack began, so its mark goes as the hit lands. */
+export const laterForOlder = (kind: MonsterKind): number => {
+  const before = LASTED_BEFORE[kind];
+  const { move, stomp } = MONSTERS[kind];
+  return before === undefined ? 0 : (move ? moveLasts(move, {}) : (stomp?.windupMs ?? before)) - before;
+};
 /** A boss's stomp, and the wind-up of the one it is making (`again`: its second). */
 export const stompOf = (kind: MonsterKind) => MONSTERS[kind].stomp;
 export const stompWindupOf = (kind: MonsterKind, again: boolean | undefined) => {
@@ -1454,8 +1468,8 @@ export const stompWindupOf = (kind: MonsterKind, again: boolean | undefined) => 
   return again && stomp?.again ? stomp.again.windupMs : (stomp?.windupMs ?? STOMP_WINDUP_MS);
 };
 
-/** `upgrades` and `flyers` have no version: a phone says so itself in its hello, and the room asks that (docs/adr/0026). */
-export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "party" | "chat" | "upgrades" | "top-hp" | "flyers";
+/** `upgrades`, `flyers` and `calm-mountains` have no version: a phone says so itself in its hello, and the room asks that (docs/adr/0026). */
+export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "party" | "chat" | "upgrades" | "top-hp" | "flyers" | "calm-mountains";
 
 export const CHAT_MIN_APP_VERSION = "2.16.20";
 
@@ -4021,6 +4035,11 @@ const award = (f: Fighter, amount: number, events: FieldEvent[]) => {
     events.push({ kind: "level", fighter: f.id, level: f.level });
   }
 };
+
+/** A wolf waits this long after a packmate starts its lunge at the same fighter before it starts its own. */
+export const PACK_APART_MS = 900;
+const packmateLunging = (field: Field, m: Monster) =>
+  MONSTERS[m.kind].pack !== undefined && field.monsters.some((mate) => mate !== m && mate.kind === m.kind && mate.move && (mate.move.chases ?? mate.chasing) === m.chasing && field.now - mate.move.at < PACK_APART_MS);
 
 /**
  * Wolves hunt in packs (Daniel, 9 Dec: "when one wolf starts chasing someone, every wolf near it joins the chase"):
@@ -6591,6 +6610,12 @@ const rollBoulders = (field: Field, m: Monster, move: Move, spec: MoveSpec, shar
 /** How far off the straight line a bat's swoop bows, at its middle. */
 const SWOOP_BOW = 0.8;
 
+/**
+ * How long the eagle takes to cross to its mark (600 ms before Daniel, 23 Dec 2026: "take a bit longer"), and how long it
+ * then hangs over it before it comes straight down.
+ */
+const STOOP_CROSS_MS = 1000;
+const STOOP_HANG_MS = 200;
 // The mark stays put throughout. Approach during the warning so even a max-range strike moves
 // less than the old phone's snap threshold (1.5 units in a 100 ms broadcast interval).
 const diveAt = (kind: MonsterKind, move: Move, left: number) => {
@@ -6600,8 +6625,7 @@ const diveAt = (kind: MonsterKind, move: Move, left: number) => {
   const along = (share: number) => ({ x: move.from.x + dx * share, z: move.from.z + dz * share });
   if (left <= 0) return move.to;
   if (kind === "eagle") {
-    // Hover directly above the mark for the final 200 ms, then fall vertically.
-    return along(clamp(1 - (left - 200) / 600, 0, 1));
+    return along(clamp(1 - (left - STOOP_HANG_MS) / STOOP_CROSS_MS, 0, 1));
   }
   // Every other diver (the bat; the hawk and the vulture no longer dive) swoops: it curves in on an arc to the bite,
   // from one side and then the other in a burst, and pulls up after it. Stretch only long approaches.
@@ -6927,7 +6951,7 @@ const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id
   const lane = spec.past === undefined ? spec.reach : Math.min(spec.reach, distance + spec.past);
   const reach = runs ? Math.min(reachInBox(m, ux, uz, lane, keep ?? edgesOf(field.map)), reachPastTrees(m, ux, uz, spec.reach, field.map), reachPastBlocks(PLAINS[field.map].layout, m, ux, uz, spec.reach)) : 0;
   const to = spec.kind === "breath" ? { x: m.x + (dx / distance) * spec.reach, z: m.z + (dz / distance) * spec.reach } : runs ? inBounds({ x: m.x + (dx / distance) * reach, z: m.z + (dz / distance) * reach }, field.map) : inBounds(spec.kind === "burrow" || spec.kind === "leap" ? inKeep(keep, target) : { x: target.x, z: target.z }, field.map);
-  m.move = { kind: spec.kind, at: field.now, from: { x: m.x, z: m.z }, to, ...(step > 0 ? { step } : {}), ...(spec.kind === "barrage" && target.id !== undefined ? { chases: target.id } : {}), ...(flightOf(m.kind) === spec ? { flyers: true as const } : {}) };
+  m.move = { kind: spec.kind, at: field.now, from: { x: m.x, z: m.z }, to, ...(step > 0 ? { step } : {}), ...((spec.kind === "barrage" || MONSTERS[m.kind].pack !== undefined) && target.id !== undefined ? { chases: target.id } : {}), ...(flightOf(m.kind) === spec ? { flyers: true as const } : {}) };
   m.moving = false;
   if (spec.kind === "charge") m.trampled = [];
 };
@@ -7525,7 +7549,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
         return;
       }
     }
-    const picked = field.now >= (m.nextMoveAt ?? 0) ? pickMove(m, target, distance, field.now, field.map) : undefined;
+    const picked = field.now >= (m.nextMoveAt ?? 0) && !packmateLunging(field, m) ? pickMove(m, target, distance, field.now, field.map) : undefined;
     const next = picked && (!startsOnItsGround(picked.kind) || onItsGround(field, m, target)) ? picked : undefined;
     const canSlam = stomp !== undefined && distance <= stomp.triggerRange && field.now >= (m.nextStompAt ?? 0) && (!spec.moves || field.now >= (m.nextMoveAt ?? 0));
     const turnAbout = canSlam && next !== undefined && (next.minRange ?? 0) < stomp.triggerRange;
