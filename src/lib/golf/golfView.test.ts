@@ -77,6 +77,11 @@ describe("dragging", () => {
     expect(total).toBeGreaterThanOrEqual(359.9);
   });
 
+  test("sideways settles on the square-on views, and stays put when the finger does", () => {
+    expect(Math.abs(draggedBy({ ...FIT, turn: 45 }, -100, 0).turn - 90)).toBeLessThan(5 * 0.4);
+    for (const turn of [-179, -91, -4, 0, 3, 20, 88]) expect(draggedBy({ ...FIT, turn }, 0, 0).turn).toBeCloseTo(turn, 9);
+  });
+
   test("up and down tilts, stops at the ends, and never turns", () => {
     expect(draggedBy(FIT, 0, 900)).toEqual({ ...FIT, tilt: STEEPEST });
     expect(draggedBy(FIT, 0, -900)).toEqual({ ...FIT, tilt: FLATTEST });
