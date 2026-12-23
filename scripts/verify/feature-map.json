@@ -326,7 +326,7 @@
     },
     "games": {
       "files": [
-        "assets/images/arcade/flap-*.png",
+        "assets/images/arcade/{flap,shooter}-*.png",
         "convex/{gameScores,gameScoreData,gameCharacters,gamePlayers}.ts",
         "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory,cafeAlike,cafeStones}.ts",
         "src/app/games/**",
@@ -371,6 +371,7 @@
         "game-leaderboard-button",
         "game-no-swipe-back",
         "game-over-back",
+        "game-pieces",
         "games-landscape",
         "guest-games",
         "leaderboard-hub",
@@ -434,6 +435,7 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/runner-*.png",
         "src/components/games/{RunnerGame,MysticMan}.tsx",
         "src/lib/games/runner*.ts"
       ],
@@ -728,8 +730,9 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/{stack-*,runner-moon}.png",
         "src/components/games/StackGame.tsx",
-        "src/lib/games/{stack,stackTuning}.ts"
+        "src/lib/games/{stack,stackSky,stackTuning}.ts"
       ],
       "routes": [
         "/games/leaderboard?game=stack",

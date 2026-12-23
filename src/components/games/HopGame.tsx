@@ -34,6 +34,7 @@ import { GameFrame, startHintFor, useGameSession, useLatest } from "./GameFrame"
 import { useUpright } from "./landscape";
 import { useControls, useTilt, useTiltAvailable } from "./useTilt";
 import type { LeaveGuard } from "./GameFrame";
+import { Preload, Sprite } from "./Sprite";
 import { GAME_VIEWS } from "@/lib/games/playArea";
 import type { Size } from "@/lib/games/fit";
 import { CharacterPicker, useAvatarArt, useGameLook, type AvatarArt } from "./GameCharacter";
@@ -59,6 +60,7 @@ const ICE = require("../../../assets/images/arcade/hop-ice.png") as number;
 const GUIDE = require("../../../assets/images/arcade/hop-guide.png") as number;
 const CABIN = require("../../../assets/images/arcade/hop-cabin.png") as number;
 const BLOOM = require("../../../assets/images/arcade/hop-bloom.png") as number;
+const PIECES = [MOSS, ICE, BLOOM, GUIDE, CABIN];
 const RIBBONS = [
   require("../../../assets/images/arcade/hop-mint.png") as number,
   require("../../../assets/images/arcade/hop-lilac.png") as number,
@@ -368,7 +370,8 @@ const PlatformShape = memo(function PlatformShape({ kind, width, outline, speed 
       />
     );
   }
-  return <Image source={kind === "breakable" ? ICE : MOSS} resizeMode="stretch" fadeDuration={0} style={{ width, height: PH }} />;
+  const [source, colour] = kind === "breakable" ? [ICE, c.moving] : [MOSS, c.normal];
+  return <Sprite source={source} style={{ width, height: PH }} plain={{ backgroundColor: colour, borderRadius: PH / 2 }} />;
 });
 
 /** How long a spring moves for after it goes off. */
@@ -378,11 +381,10 @@ const SPRING_SECONDS = 0.3;
 const Spring = ({ age }: { age: number }) => {
   const stretch = age < 0.04 ? 0.55 : age < SPRING_SECONDS ? 1 + 0.9 * Math.sin(((age - 0.04) / 0.26) * Math.PI) : 1;
   return (
-    <Image
+    <Sprite
       source={BLOOM}
-      resizeMode="stretch"
-      fadeDuration={0}
       style={{ width: HOP.spring.width, height: HOP.spring.height * stretch + 4 }}
+      plain={{ backgroundColor: c.propellerCap, borderRadius: 4 }}
     />
   );
 };
@@ -578,7 +580,7 @@ const SummitGuide = ({ facing, stretch, headwear }: { facing: -1 | 1; stretch: n
       {headwear === undefined ? null : (
         <View style={[styles.hopperHeadwear, { bottom: legs + HOPPER_BODY - HOPPER_SINK }]}>{headwear}</View>
       )}
-      <Image source={GUIDE} fadeDuration={0} style={[styles.hopperBody, { transform: [{ scaleX: facing }] }]} />
+      <Sprite source={GUIDE} style={[styles.hopperBody, { transform: [{ scaleX: facing }] }]} plain={{ backgroundColor: c.propeller, borderRadius: HOPPER_BODY / 2 }} />
       <View style={[styles.hopperLegs, { height: legs }]}>
         {[-1, 1].map((side) => (
           <View key={`leg-${side}`} style={styles.leg}>
@@ -644,6 +646,7 @@ const Scene = ({ state, look, page, weights }: SceneProps) => {
   const edge = dashEdge(page.paper, c.outline, CHALK);
   return (
     <View style={[styles.clip, { width: state.width, height: state.height }]} pointerEvents="none" testID="hop-scene">
+      <Preload sources={PIECES} />
       <Landscape state={state} page={page} weights={weights} />
       <Camera state={state}>
         <NightSky state={state} page={page} weights={weights} />
