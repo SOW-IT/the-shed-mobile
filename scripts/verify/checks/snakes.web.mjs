@@ -83,7 +83,14 @@ const stillHead = (page) => {
   }, 5000);
 };
 
+const slowGame = (page, times) =>
+  page.addInitScript((by) => {
+    const next = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (onFrame) => next((now) => onFrame(now / by));
+  }, times);
+
 await run("play", { width: 390, height: 844 }, async (page) => {
+  await slowGame(page, 4);
   await page.goto(`${BASE}/games`);
   await id(page, "games-open-snakes").click();
   await page.waitForURL(/\/games\/snakes/);
@@ -122,37 +129,21 @@ await run("play", { width: 390, height: 844 }, async (page) => {
   const sx = area.x + area.width * 0.3;
   const sy = area.y + area.height * 0.7;
   const beforeSwipe = await head(page);
-  const turning = page.evaluate(
-    ({ from, square }) =>
-      new Promise((done) => {
-        let lifted = false;
-        window.addEventListener("pointerup", () => (lifted = true), { capture: true, once: true });
-        const stopAt = performance.now() + 20_000;
-        let turned = null;
-        const look = () => {
-          const box = document.querySelector('[data-testid="snakes-head"]')?.getBoundingClientRect();
-          if (!box || performance.now() > stopAt) return done({ turned, carried: null });
-          const now = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-          if (now.x > from + square * 1.5) turned ??= now;
-          if (!turned || !lifted || now.x < turned.x + square) return requestAnimationFrame(look);
-          for (const key of ["ArrowDown", "ArrowLeft"]) window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
-          done({ turned, carried: now });
-        };
-        look();
-      }),
-    { from: beforeSwipe.x, square }
-  );
   await page.mouse.move(sx, sy);
   await page.mouse.down();
   await page.mouse.move(sx + 60, sy, { steps: 4 });
   await page.mouse.move(sx + 60, sy + 140, { steps: 6 });
   await page.mouse.up();
-  const { turned, carried } = await turning;
-  await expect(page, "a swipe right turns the snake right", turned !== null);
-  await expect(page, `the rest of a long swipe isn't a second turn (${Math.round(turned?.y)} → ${Math.round(carried?.y)})`, carried !== null && Math.abs(carried.y - turned.y) < square * 0.5);
+  await expect(page, "a swipe right turns the snake right", until(async () => (await head(page)).x > beforeSwipe.x + square * 1.5));
+  const afterSwipe = await head(page);
+  await until(async () => (await head(page)).x > afterSwipe.x + square, 3000);
+  const carried = await head(page);
+  await expect(page, `the rest of a long swipe isn't a second turn (${Math.round(afterSwipe.y)} → ${Math.round(carried.y)})`, Math.abs(carried.y - afterSwipe.y) < square * 0.5);
 
   // Two quick keys are both taken, in order: down a square, then left.
-  const beforeTwo = carried ?? beforeSwipe;
+  const beforeTwo = await head(page);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowLeft");
   await expect(
     page,
     "two quick turns: one square down, then left",
