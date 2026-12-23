@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { query, type MutationCtx } from "./_generated/server";
-import { boardOf, coinDay, PLACE_COINS, placePayout, rewinPayout, START_COINS } from "../shared/coins";
+import { boardOf, coinDay, GOLF_DAY_COINS, PLACE_COINS, placePayout, rewinPayout, START_COINS } from "../shared/coins";
 import type { ScoreGameId, GameVersion } from "../shared/games";
 import { Ctx, optionalEmail } from "./model";
 
@@ -101,6 +101,11 @@ export const awardQuest = async (ctx: MutationCtx, email: string, quest: string,
   if (coins === 0) return;
   await credit(ctx, email, coins, now);
   await ctx.db.insert("coinLedger", { email, delta: coins, kind: "quest", item: quest, at: now });
+};
+
+export const awardGolfDay = async (ctx: MutationCtx, email: string, day: string, now: number) => {
+  await credit(ctx, email, GOLF_DAY_COINS, now);
+  await ctx.db.insert("coinLedger", { email, delta: GOLF_DAY_COINS, kind: "golf-day", item: day, at: now });
 };
 
 export const mine = query({

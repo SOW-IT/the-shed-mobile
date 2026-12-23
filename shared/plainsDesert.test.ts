@@ -539,9 +539,9 @@ describe("Desert quests and spoils", () => {
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
     expect(DESERT.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
-      [5, 5, 6, 6, 6],
-      [5, 6, 6, 6, 6],
-      [6, 6, 6, 6, 7],
+      [3, 3, 4, 4, 4],
+      [3, 4, 4, 4, 4],
+      [4, 4, 4, 4, 4],
     ]);
     expect(DESERT.map((map) => questsOn(map).map(questExp))).toEqual([
       [29580, 35495, 42595, 51115, 61340],
@@ -550,7 +550,7 @@ describe("Desert quests and spoils", () => {
     ]);
     // Five quests share what three paid (Fable on #974); the signpost all told still pays more than The Mountains 3's.
     const total = (map: PlainsMap) => questsOn(map).reduce((sum, id) => sum + QUESTS[id].coins, 0);
-    expect(DESERT.map(total)).toEqual([28, 29, 31]);
+    expect(DESERT.map(total)).toEqual([18, 19, 20]);
     expect(total("desert1")).toBeGreaterThan(total("mountains3"));
     expect(questGoal("sting-operation")).toBe("Beat 10 scorpions and 5 sand worms in The Desert 1");
     expect(questGoal("lord-of-the-dunes")).toBe("Beat 32 vultures and 16 sand worms in The Desert 3");

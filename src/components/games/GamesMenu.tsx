@@ -1,3 +1,4 @@
+import { useSydneyToday } from "@/hooks/useMinuteTick";
 import { useOffline } from "@/hooks/useOffline";
 import { useSignedOut } from "@/hooks/useSignedOut";
 import { onlineNow, useWorldOnline } from "@/hooks/useWorldOnline";
@@ -14,6 +15,7 @@ import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } fro
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
 import { GAME_IDS, GAME_INFO, PLAYING_SHOWN, playingLine, type GameId } from "../../../shared/games";
+import { ordinal } from "../../../shared/coins";
 import { shortName } from "../../../shared/names";
 import { useSavedNames } from "./useSavedNames";
 import { CoinCounter } from "./CoinCounter";
@@ -352,6 +354,7 @@ export const GameRows = ({
   onOpen,
   onGarden,
   onCafe,
+  onGolf,
   onParty,
   online,
   nameOf = shortName,
@@ -361,6 +364,7 @@ export const GameRows = ({
   onGarden?: () => void;
   /** Opens Café Games (two players on one phone); left out over the World, whose Café has its own tables. */
   onCafe?: () => void;
+  onGolf?: () => void;
   /** Opens a party game (Guess!, Spot On): in the Games list and the World's arcade, not where it's left out. */
   onParty?: (game: PartyGame) => void;
   online?: number;
@@ -391,6 +395,18 @@ export const GameRows = ({
       testID: `games-open-${game}`,
     };
   });
+  const today = useSydneyToday();
+  const golfRound = useQuery(api.golf.myRound, isAuthenticated ? { course: today } : "skip");
+  if (onGolf) {
+    cards.push({
+      key: "golf",
+      icon: "golf",
+      title: "Mini Golf",
+      figures: golfRound ? { best: String(golfRound.hits), place: golfRound.rank ? ordinal(golfRound.rank) : null } : null,
+      onPress: onGolf,
+      testID: "games-open-golf",
+    });
+  }
   if (onCafe) cards.push({ key: "cafe", icon: "grid", title: "Café Games", onPress: onCafe, testID: "games-open-cafe" });
   const grid = pairs(cards);
   return (
@@ -466,7 +482,7 @@ export const GamesMenu = ({
   board: heldBoard,
   onBoard,
 }: {
-  onOpen: (target: GameId | "cafe" | PartyGame) => void;
+  onOpen: (target: GameId | "cafe" | "golf" | PartyGame) => void;
   onBack?: () => void;
   intro?: ReactNode;
   /** Opens the World; left out where it can't open (offline). */
@@ -533,7 +549,7 @@ export const GamesMenu = ({
         {signedOut ? <GuestSignIn /> : null}
         <View style={[styles.panel, blurBehind]}>
           <GamesPanelHeader title="Games" />
-          <GameRows onOpen={onOpen} onGarden={garden} onCafe={() => onOpen("cafe")} onParty={onOpen} online={online} nameOf={nameOf} />
+          <GameRows onOpen={onOpen} onGarden={garden} onCafe={() => onOpen("cafe")} onGolf={() => onOpen("golf")} onParty={onOpen} online={online} nameOf={nameOf} />
         </View>
       </ScrollView>
       <OnlineBanner />
