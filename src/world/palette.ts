@@ -563,29 +563,6 @@ export const chase = {
  * watering can, the golden pumpkin, a beehive and Josh's garden gnome.
  */
 export const slicer = {
-  /**
-   * All sky, edge to edge (staging feedback: no ground): a soft gradient,
-   * from a deeper blue overhead to the Garden's pale horizon, in bands.
-   */
-  sky: garden.sky,
-  /**
-   * The same as fixedColours.games.slicer.sky in theme.ts, the colour
-   * behind the score bar, so the bar and the sky meet unseen now the sky
-   * starts below the bar.
-   */
-  skyTop: "#CDE9EC",
-  skyHorizon: "#E6F4EE",
-  skyLow: garden.skyLow,
-  cloud: "rgba(255, 255, 255, 0.82)",
-  cloudFar: "rgba(255, 255, 255, 0.5)",
-  cloudShade: "rgba(178, 208, 222, 0.45)",
-  /** Far-off treetops on the horizon: pale, so they read as distance, not a floor. */
-  treesFar: "rgba(126, 194, 119, 0.22)",
-  treesNear: "rgba(95, 160, 102, 0.26)",
-  ink: garden.ink,
-  stem: farm.stem,
-  leaf: farm.leaf,
-  leafLight: farm.leafLight,
   /** Each piece's skin, its light and dark, and its inside (and juice) once cut. */
   produce: {
     lettuce: { ...farm.crops.lettuce, flesh: "#DDF2B8" },
@@ -600,17 +577,9 @@ export const slicer = {
     hive: { fruit: "#8A5A2B", light: "#B07A43", dark: "#4A2C16", flesh: "#F6D365" },
     gnome: { fruit: "#3E6FB0", light: "#6B93C9", dark: "#2B4F80", flesh: "#F0C7A5" },
   },
-  seeds: "#FFF6C9",
-  melonSeed: "#2A1F1F",
-  stripe1: "#2E6B40",
-  hiveDoor: "#24150B",
   beeWing: "rgba(255, 255, 255, 0.85)",
   bee: "#2B2A26",
   beeBand: "#F6D365",
-  gnomeHat: "#D9503F",
-  gnomeBeard: "#FFFEF8",
-  gnomeSkin: "#F0C7A5",
-  sparkle: "#FFF6C9",
   /** The blade: a bright cream streak with a soft green edge. */
   blade: "#FFFEF8",
   bladeEdge: "rgba(126, 194, 119, 0.55)",

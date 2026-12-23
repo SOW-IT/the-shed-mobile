@@ -820,6 +820,197 @@ function paint() {
   fill(wash(256, "#fff4d600", "#fff4d614", "#fff4d670"), "M0 0H8V256H0Z");
   save("stack-glow");
 
+  // Slicer. All sky and no ground, as asked for: only pale treetops far off.
+  // The top is the score bar's own colour, so the two meet unseen.
+  size(720, 340);
+  fill(wash(340, "#cde9ec", "#cde9ec", "#d9eff0", "#e8f5ee", "#f6f3dc"), "M0 0H720V340H0Z");
+  fill("#d3e8e8", "M0 300Q90 262 190 288T390 276T560 290T720 268V340H0Z");
+  fill("#cfe6dc", "M0 316Q120 290 260 310T520 304T720 298V340H0Z");
+  c.globalAlpha = 0.2;
+  for (let x = -6; x < 720; x += 15 + random() * 20) grove(x, 340 + random() * 8, 0.32 + random() * 0.36, random() < 0.3);
+  c.globalAlpha = 1;
+  save("slicer-sky");
+
+  // The produce, each centred in a box three radii wide so its top can stick
+  // out. The circle a swipe cuts is one unit round the middle.
+  const disc = "M-1 0A1 1 0 1 0 1 0A1 1 0 1 0 -1 0";
+  const inBox = (name, draw) => {
+    size(288, 288);
+    at(144, 144, 96, 96, draw);
+    save("slicer-" + name);
+  };
+  const inside = (shape, draw) => {
+    c.save();
+    c.clip(new Path2D(shape));
+    draw();
+    c.restore();
+  };
+  const spot = (colour, x, y, rx, ry, turn = 0) => {
+    c.save();
+    c.translate(x, y);
+    c.rotate(turn);
+    c.scale(rx, ry);
+    fill(colour, disc);
+    c.restore();
+  };
+  const sprig = (y, k) => at(0, y, k, k, () => {
+    fill("#2f6b40", "M0 0.1Q-0.5 -0.34 -1 -0.06Q-0.7 0.3 0 0.16ZM0 0.1Q0.5 -0.34 1 -0.06Q0.7 0.3 0 0.16ZM0 0.1Q-0.5 0.2 -0.56 0.62Q-0.1 0.5 0 0.14ZM0 0.1Q0.5 0.2 0.56 0.62Q0.1 0.5 0 0.14Z");
+    fill("#6fb35c", "M-0.06 0.06Q-0.5 -0.24 -0.88 -0.05Q-0.5 0.08 -0.06 0.12ZM0.06 0.06Q0.5 -0.24 0.88 -0.05Q0.5 0.08 0.06 0.12Z");
+    fill("#4a7a3c", "M-0.08 0.1L-0.05 -0.34L0.1 -0.42L0.09 0.1Z");
+  });
+  const berry = "M0 1C-0.5 0.86 -0.98 0.2 -0.92 -0.32C-0.86 -0.82 -0.4 -0.92 0 -0.78C0.4 -0.92 0.86 -0.82 0.92 -0.32C0.98 0.2 0.5 0.86 0 1Z";
+  const root = "M0 1.14C-0.2 1.04 -0.6 -0.2 -0.56 -0.62C-0.5 -0.96 0.5 -0.96 0.56 -0.62C0.6 -0.2 0.2 1.04 0 1.14Z";
+  const gourd = "M0 -0.72C0.3 -0.92 0.74 -0.8 0.94 -0.4C1.16 0.1 0.98 0.7 0.56 0.86C0.3 0.96 0.14 0.9 0 0.86C-0.14 0.9 -0.3 0.96 -0.56 0.86C-0.98 0.7 -1.16 0.1 -0.94 -0.4C-0.74 -0.8 -0.3 -0.92 0 -0.72Z";
+  const leafy = "M0 -1C0.26 -1.04 0.34 -0.86 0.54 -0.84C0.86 -0.72 0.78 -0.5 0.94 -0.3C1.08 0 0.92 0.16 0.9 0.4C0.8 0.76 0.56 0.74 0.4 0.92C0.1 1.06 -0.1 0.96 -0.36 0.94C-0.7 0.86 -0.72 0.62 -0.88 0.44C-1.06 0.14 -0.92 -0.04 -0.96 -0.3C-0.86 -0.66 -0.64 -0.66 -0.5 -0.86C-0.3 -1 -0.2 -0.94 0 -1Z";
+  const shine = (x, y, k = 1) => spot("#ffffff8c", x, y, 0.26 * k, 0.13 * k, -0.7);
+
+  inBox("tomato", () => {
+    fill("#d9483b", disc);
+    inside(disc, () => {
+      spot("#ee6a52", -0.2, -0.22, 0.82, 0.8);
+      spot("#f58a6c", -0.32, -0.36, 0.42, 0.4);
+      fill("#b5352f59", "M0.2 -1Q0.62 0 0.1 1H1V-1Z");
+    });
+    shine(-0.46, -0.44);
+    sprig(-0.84, 0.66);
+  });
+  inBox("tomato-cut", () => {
+    fill("#c93d33", disc);
+    at(0, 0, 0.9, 0.9, () => fill("#f47f6c", disc));
+    for (let i = 0; i < 5; i++) {
+      c.save();
+      c.rotate((i * Math.PI * 2) / 5 + 0.3);
+      fill("#d8473a", "M0.2 -0.14Q0.7 -0.44 0.76 0Q0.7 0.44 0.2 0.14Z");
+      for (const [x, y] of [[0.42, -0.08], [0.58, 0.1], [0.6, -0.16]]) spot("#ffe0a0", x, y, 0.07, 0.04);
+      c.restore();
+    }
+  });
+  inBox("strawberry", () => {
+    fill("#d63a4a", berry);
+    inside(berry, () => {
+      spot("#ef6370", -0.26, -0.2, 0.62, 0.72);
+      fill("#a9263c59", "M0.3 -1Q0.6 0.2 0 1H1V-1Z");
+    });
+    for (const [x, y] of [[-0.6, -0.24], [-0.2, -0.4], [0.24, -0.34], [0.62, -0.26], [-0.42, 0.1], [0.02, 0], [0.44, 0.1], [-0.2, 0.4], [0.24, 0.42], [0, 0.72]]) spot("#ffe9a0", x, y, 0.05, 0.085);
+    shine(-0.5, -0.5, 0.8);
+    sprig(-0.84, 0.8);
+  });
+  inBox("strawberry-cut", () => {
+    fill("#d63a4a", berry);
+    at(0, 0, 0.86, 0.86, () => fill("#f58d92", berry));
+    at(0, 0, 0.6, 0.62, () => fill("#fbc9c4", berry));
+    spot("#fff1e6", 0, -0.06, 0.15, 0.4);
+  });
+  inBox("lettuce", () => {
+    fill("#3f8a48", leafy);
+    at(0, 0.02, 0.88, 0.88, () => fill("#64ad55", leafy));
+    at(-0.06, -0.06, 0.7, 0.7, () => { c.rotate(0.5); fill("#8cc968", leafy); });
+    at(-0.08, -0.08, 0.46, 0.46, () => { c.rotate(1.2); fill("#b9e28a", leafy); });
+    fill("#dff3b4", "M-0.05 0.86Q0 0.3 -0.1 -0.2L0.02 -0.2Q0.1 0.3 0.09 0.86ZM0 0.4Q-0.34 0.24 -0.52 -0.1Q-0.26 0.1 0 0.24ZM0.04 0.4Q0.36 0.24 0.56 -0.06Q0.3 0.12 0.04 0.24Z");
+  });
+  inBox("lettuce-cut", () => {
+    fill("#4c9a4c", leafy);
+    for (const [k, turn, colour] of [[0.88, 0.2, "#ddf2b8"], [0.74, 0.7, "#8cc968"], [0.62, 1.1, "#eaf8c8"], [0.46, 1.7, "#a6d67a"], [0.32, 2.2, "#f4fbdc"]]) at(0, 0, k, k, () => { c.rotate(turn); fill(colour, leafy); });
+  });
+  inBox("carrot", () => {
+    fill("#3f8a48", "M-0.05 -0.74Q-0.62 -1 -0.5 -1.42Q-0.3 -1.3 -0.2 -1.1Q-0.2 -1.4 0 -1.48Q0.22 -1.36 0.2 -1.1Q0.34 -1.34 0.52 -1.4Q0.6 -1 0.05 -0.74Z");
+    fill("#7cc067", "M-0.04 -0.8Q-0.44 -1.02 -0.42 -1.3Q-0.2 -1.1 -0.04 -0.8M0 -0.8Q-0.1 -1.2 0.02 -1.38Q0.12 -1.16 0 -0.8M0.06 -0.8Q0.44 -1.04 0.44 -1.28Q0.2 -1.12 0.06 -0.8");
+    fill("#e8762c", root);
+    inside(root, () => {
+      fill("#f79a4d", "M-0.6 -1H0.06Q0.1 0.3 -0.02 1.2H-0.6Z");
+      fill("#c2591d73", "M0.28 -1Q0.36 0.2 0 1.2H0.7V-1Z");
+      for (const [x, y, w] of [[-0.6, -0.42, 0.36], [0.2, -0.24, 0.4], [-0.5, 0.06, 0.3], [0.1, 0.3, 0.3], [-0.3, 0.52, 0.22]]) fill("#c2591d", `M${x} ${y}Q${x + w / 2} ${y + 0.08} ${x + w} ${y}V${y + 0.05}Q${x + w / 2} ${y + 0.13} ${x} ${y + 0.05}Z`);
+    });
+    shine(-0.3, -0.62, 0.7);
+  });
+  inBox("carrot-cut", () => {
+    fill("#e8762c", root);
+    at(0, 0.02, 0.84, 0.92, () => fill("#f9b36c", root));
+    at(0, 0, 0.42, 0.84, () => fill("#fdd49a", root));
+  });
+  const pumpkin = (name, body, light, dark, stem) => inBox(name, () => {
+    fill(dark, gourd);
+    inside(gourd, () => {
+      spot(body, -0.7, 0.06, 0.4, 0.86);
+      spot(body, 0.7, 0.06, 0.4, 0.86);
+      spot(body, 0, 0.04, 0.44, 0.94);
+      spot(light, -0.76, -0.08, 0.17, 0.56);
+      spot(light, -0.12, -0.08, 0.2, 0.68);
+      spot(light + "80", 0.66, -0.12, 0.12, 0.5);
+    });
+    fill(stem, "M-0.14 -0.66L-0.1 -0.98Q0 -1.14 0.24 -1.16L0.26 -1Q0.14 -0.96 0.16 -0.66Q0 -0.56 -0.14 -0.66Z");
+    shine(-0.2, -0.5, 0.8);
+    if (name === "golden") {
+      for (const [x, y, k] of [[-1.12, -0.7, 0.24], [1.14, -0.36, 0.18], [-0.86, 1.06, 0.16], [0.94, 0.98, 0.22]]) at(x, y, k, k, () => {
+        fill("#d2972a", "M0 -1.3Q0.2 -0.2 1.3 0Q0.2 0.2 0 1.3Q-0.2 0.2 -1.3 0Q-0.2 -0.2 0 -1.3Z");
+        fill("#fff6c9", "M0 -1Q0.16 -0.16 1 0Q0.16 0.16 0 1Q-0.16 0.16 -1 0Q-0.16 -0.16 0 -1Z");
+      });
+    }
+  });
+  pumpkin("pumpkin", "#ec8a36", "#f9ae5c", "#c5631f", "#5c7f3c");
+  pumpkin("golden", "#f6c744", "#ffeeb0", "#d2972a", "#a8741c");
+  const pumpkinCut = (name, skin, flesh, heart) => inBox(name, () => {
+    fill(skin, gourd);
+    at(0, 0.01, 0.88, 0.88, () => fill(flesh, gourd));
+    at(0, 0.04, 0.56, 0.6, () => fill(heart, gourd));
+    for (const [x, y, turn] of [[-0.3, -0.1, 0.5], [0.28, -0.14, -0.5], [-0.16, 0.26, 0.2], [0.2, 0.28, -0.2], [0, -0.26, 0], [-0.4, 0.2, 0.8], [0.42, 0.16, -0.8]]) spot("#fff6dc", x, y, 0.055, 0.11, turn);
+  });
+  pumpkinCut("pumpkin-cut", "#d8742a", "#fbd08e", "#ee9a45");
+  pumpkinCut("golden-cut", "#e0a930", "#fff3c4", "#f8d568");
+  inBox("watermelon", () => {
+    fill("#4f9d58", disc);
+    inside(disc, () => {
+      spot("#6fb868", -0.26, -0.26, 0.76, 0.74);
+      for (const [x, bend] of [[-0.78, -0.3], [-0.36, -0.16], [0.08, 0.02], [0.5, 0.2], [0.86, 0.3]]) fill("#2e6b40", `M${x * 0.5} -1.02Q${x + bend + 0.1} -0.6 ${x + bend * 0.6} -0.3T${x + bend} 0.2T${x * 0.5} 1.02H${x * 0.5 + 0.06}Q${x + bend + 0.26} 0.6 ${x + bend + 0.2} 0.2T${x + bend * 0.6 + 0.16} -0.3T${x * 0.5 + 0.06} -1.02Z`);
+      fill("#1f4d3059", "M0.3 -1Q0.7 0.1 0.1 1H1V-1Z");
+    });
+    shine(-0.46, -0.5);
+  });
+  inBox("watermelon-cut", () => {
+    fill("#2e6b40", disc);
+    at(0, 0, 0.94, 0.94, () => fill("#8ccb74", disc));
+    at(0, 0, 0.87, 0.87, () => fill("#f4f7d8", disc));
+    at(0, 0, 0.8, 0.8, () => fill("#f2626b", disc));
+    at(0, 0, 0.5, 0.5, () => fill("#f98088", disc));
+    for (let i = 0; i < 10; i++) {
+      const a = (i * Math.PI) / 5 + 0.3;
+      const r = i % 2 ? 0.62 : 0.42;
+      spot("#2a1f1f", Math.cos(a) * r, Math.sin(a) * r, 0.045, 0.085, a - Math.PI / 2);
+    }
+  });
+  inBox("can", () => {
+    fill("#3c648c", "M0.2 0.36L0.78 -0.42L0.68 -0.62L1.02 -0.86L1.16 -0.62L0.9 -0.36L0.36 0.6Z");
+    fill("#31557a", "M-0.72 -0.46Q-0.66 -1.06 -0.2 -1.06Q0.3 -1.06 0.36 -0.46H0.2Q0.14 -0.88 -0.2 -0.88Q-0.5 -0.88 -0.56 -0.46Z");
+    fill("#5f93bf", "M-0.92 -0.5H0.42L0.5 0.76Q0.46 0.92 0.3 0.92H-0.8Q-0.96 0.92 -1 0.76Z");
+    fill("#8fb8da", "M-0.8 -0.36H-0.5L-0.54 0.8H-0.86Z");
+    fill("#3c648c", "M-0.96 -0.56H0.46V-0.38H-0.96ZM-0.98 0.58H0.48L0.49 0.7H-0.99Z");
+    fill("#f6d365", "M-0.24 -0.12Q0.1 0.06 0.02 0.3Q-0.1 0.5 -0.24 0.42Q-0.4 0.5 -0.5 0.3Q-0.56 0.06 -0.24 -0.12Z");
+  });
+  inBox("hive", () => {
+    const skep = "M0 -0.96C0.4 -0.96 0.56 -0.66 0.68 -0.4C0.86 -0.1 0.98 0.3 0.96 0.7Q0.94 0.96 0.72 0.98H-0.72Q-0.94 0.96 -0.96 0.7C-0.98 0.3 -0.86 -0.1 -0.68 -0.4C-0.56 -0.66 -0.4 -0.96 0 -0.96Z";
+    fill("#3d2210", skep);
+    at(0, 0.01, 0.93, 0.94, () => fill("#8a5a2b", skep));
+    inside(skep, () => {
+      for (const y of [-0.78, -0.42, -0.06, 0.3, 0.66]) {
+        fill("#b98348", `M-1 ${y}Q0 ${y + 0.16} 1 ${y}V${y + 0.13}Q0 ${y + 0.29} -1 ${y + 0.13}Z`);
+        fill("#4a2c16", `M-1 ${y + 0.22}Q0 ${y + 0.38} 1 ${y + 0.22}V${y + 0.27}Q0 ${y + 0.43} -1 ${y + 0.27}Z`);
+      }
+    });
+    fill("#24150b", "M-0.3 0.98V0.7Q-0.3 0.42 0 0.42T0.3 0.7V0.98Z");
+  });
+  inBox("gnome", () => {
+    fill("#2b4f80", "M-0.72 1Q-0.86 0.4 -0.4 0.24H0.4Q0.86 0.4 0.72 1Z");
+    fill("#3e6fb0", "M-0.62 0.94Q-0.72 0.44 -0.36 0.3H0.3Q0.4 0.6 0.3 0.94Z");
+    fill("#b8402f", "M-0.62 -0.24Q-0.4 -1.1 0.14 -1.44Q0.56 -0.9 0.62 -0.24Q0 -0.02 -0.62 -0.24Z");
+    fill("#e8624f", "M-0.5 -0.3Q-0.3 -1 0.1 -1.28Q0.02 -0.8 0.02 -0.2Q-0.3 -0.2 -0.5 -0.3Z");
+    fill("#f0c7a5", "M-0.5 -0.22Q0 -0.02 0.5 -0.22Q0.56 0.3 0 0.34Q-0.56 0.3 -0.5 -0.22Z");
+    fill("#fffef8", "M-0.6 0Q-0.3 0.16 0 0.12Q0.3 0.16 0.6 0Q0.62 0.62 0 0.96Q-0.62 0.62 -0.6 0Z");
+    fill("#dfe6e4", "M0.1 0.2Q0.34 0.3 0.5 0.16Q0.46 0.6 0.04 0.86Q0.24 0.5 0.1 0.2Z");
+    spot("#e08a72", 0, 0.08, 0.16, 0.13);
+    spot("#2b2a26", -0.22, -0.06, 0.055, 0.07);
+    spot("#2b2a26", 0.22, -0.06, 0.055, 0.07);
+  });
+
   return art;
 }
 
@@ -842,7 +1033,7 @@ try {
   const art = await page.evaluate(paint);
   for (const [name, data] of Object.entries(art)) {
     const raw = Buffer.from(data, "base64");
-    const bytes = /^(hop|flap|runner|shooter|stack)-/.test(name) ? pack(raw) : raw;
+    const bytes = /^(hop|flap|runner|shooter|stack|slicer)-/.test(name) ? pack(raw) : raw;
     writeFileSync(new URL("../assets/images/arcade/" + name + ".png", import.meta.url), bytes);
   }
   writeFileSync(new URL("./lib/arcadeHashes.json", import.meta.url), JSON.stringify(arcadeHashes(), null, 2) + "\n");

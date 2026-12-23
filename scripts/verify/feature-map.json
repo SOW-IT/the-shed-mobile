@@ -697,6 +697,7 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/{slicer-*,stack-cloud}.png",
         "src/components/games/SlicerGame.tsx",
         "src/lib/games/slicer.ts",
         "src/world/SlicerStage.tsx"

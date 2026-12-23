@@ -63,3 +63,12 @@ test("the shooter's sky stays far darker than its bullets, wherever the cloud an
   expect({ rim: ratio, core: luminance(bullet) > luminance(sky) }).toEqual({ rim: expect.any(Number), core: true });
   expect(ratio).toBeGreaterThan(3);
 });
+
+test("Slicer's sky starts in the score bar's own colour, so the two meet unseen", () => {
+  // fixedColours.games.slicer.sky in src/theme.ts, less the packing's rounding.
+  const image = pixels("slicer-sky");
+  for (const x of [0, 360, image.width - 1]) {
+    const [r, g, b] = column(image, x)[0];
+    expect(Math.max(Math.abs(r - 0xcd), Math.abs(g - 0xe9), Math.abs(b - 0xec))).toBeLessThanOrEqual(1);
+  }
+});
