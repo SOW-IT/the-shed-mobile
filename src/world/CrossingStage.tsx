@@ -73,7 +73,7 @@ const Painted = ({ source, colour, width, left = 0 }: { source: number; colour: 
   const { ready, onLoad } = usePicture(source);
   return (
     <>
-      {ready ? null : <View testID="crossing-plain" style={[styles.plain, { left: left + 3, width: width - 6, backgroundColor: colour }]} />}
+      {ready ? null : <View style={[styles.plain, { left: left + 3, width: width - 6, backgroundColor: colour }]} />}
       <Image source={source} fadeDuration={0} onLoad={onLoad} style={[styles.abs, { left: left - 4, bottom: -3, width: width + 8, height: 64 }]} />
     </>
   );
@@ -100,8 +100,8 @@ const MoverArt = memo(function MoverArt({ kind }: { kind: VehicleKind | "train" 
 });
 
 /** Something moving along a lane, at where the clock puts it, facing the way it goes. */
-const Moving = ({ left, length, dir, children }: { left: number; length: number; dir: -1 | 1; children: ReactNode }) => (
-  <View style={[styles.abs, { left: px(left), bottom: 0, width: length * CELL, height: ROW, transform: [{ scaleX: dir }] }]}>{children}</View>
+const Moving = ({ left, length, dir, testID, children }: { left: number; length: number; dir: -1 | 1; testID: string; children: ReactNode }) => (
+  <View testID={testID} style={[styles.abs, { left: px(left), bottom: 0, width: length * CELL, height: ROW, transform: [{ scaleX: dir }] }]}>{children}</View>
 );
 
 // Things on the grass.
@@ -120,7 +120,11 @@ const Prop = ({ kind, col, n }: { kind: PropKind; col: number; n: number }) => {
 
 const Coin = ({ col }: { col: number }) => <Painted source={COIN} colour={cc.star} width={24} left={px(col) - 12} />;
 
-const LilyPad = ({ col, n }: { col: number; n: number }) => <Painted source={LILIES[n > 0.55 ? 1 : 0]} colour={garden.pad} width={44} left={px(col) - 22} />;
+const LilyPad = ({ col, n }: { col: number; n: number }) => (
+  <View testID="crossing-lily" style={[styles.abs, { left: px(col) - 22, bottom: 0, width: 44, height: ROW }]}>
+    <Painted source={LILIES[n > 0.55 ? 1 : 0]} colour={garden.pad} width={44} />
+  </View>
+);
 
 // The ground under each row.
 
@@ -219,6 +223,8 @@ const Lamps = ({ flash }: { flash: 0 | 1 | 2 }) => (
   </>
 );
 
+const MOVER_IDS = { road: "crossing-vehicle", planks: "crossing-plank", rail: "crossing-train" };
+
 const LaneThings = memo(function LaneThings({ row, time, coin, flash }: { row: RoadRow | PlankRow | RailRow; time: number; coin: boolean; flash: 0 | 1 | 2 }) {
   return (
     <>
@@ -227,7 +233,7 @@ const LaneThings = memo(function LaneThings({ row, time, coin, flash }: { row: R
         const left = moverLeft(row, mover, time);
         if (left > C.cols || left + mover.length < -1) return null;
         return (
-          <Moving key={mover.id} left={left} length={mover.length} dir={row.kind === "planks" ? 1 : row.dir}>
+          <Moving key={mover.id} left={left} length={mover.length} dir={row.kind === "planks" ? 1 : row.dir} testID={MOVER_IDS[row.kind]}>
             {row.kind === "planks" ? <Painted source={PLANK_ART[row.style][mover.length]} colour={garden.trunk} width={mover.length * CELL} /> : <MoverArt kind={row.kind === "rail" ? "train" : row.vehicle} />}
           </Moving>
         );

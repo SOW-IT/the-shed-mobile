@@ -12,7 +12,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { fonts } from "@/theme";
 import { memo, type ReactNode } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
-import { SLICER, TRAIL_POINTS, trailOf, type CalloutTone, type ItemKind, type SlicerState } from "@/lib/games/slicer";
+import { isHazard, SLICER, TRAIL_POINTS, trailOf, type CalloutTone, type ItemKind, type SlicerState } from "@/lib/games/slicer";
 import { slicer as sc } from "./palette";
 import { PICTURES } from "@/components/games/slicerArt";
 import { useBatterySaver } from "./settings";
@@ -27,13 +27,22 @@ const tone = (kind: ItemKind) => sc.produce[kind];
 const SKY = require("../../assets/images/arcade/slicer-sky.png") as number;
 const CLOUD = require("../../assets/images/arcade/stack-cloud.png") as number;
 
-/** One piece's picture: three radii wide round the 2r box, since tops stick out of it. A plain ball until it loads. */
+/**
+ * A piece until its picture loads (web only): a ball in its own colour, or a
+ * block if it costs a life, so no hazard looks like something to slice. The
+ * dark edge shows on any part of the sky.
+ */
+const Plain = ({ kind, r, colour, left = 0, top = 0 }: { kind: ItemKind; r: number; colour: string; left?: number; top?: number }) => (
+  <View style={{ position: "absolute", left, top, width: r * 2, height: r * 2, borderRadius: isHazard(kind) ? r * 0.2 : r, borderWidth: 2, borderColor: sc.plainEdge, backgroundColor: colour }} />
+);
+
+/** One piece's picture: three radii wide round the 2r box, since tops stick out of it. */
 const Art = memo(function Art({ kind, r }: { kind: ItemKind; r: number }) {
   const source = PICTURES[kind].whole;
   const { ready, onLoad } = usePicture(source);
   return (
     <>
-      {ready ? null : <View style={{ width: r * 2, height: r * 2, borderRadius: r, backgroundColor: tone(kind).flesh }} />}
+      {ready ? null : <Plain kind={kind} r={r} colour={tone(kind).fruit} />}
       <Image source={source} fadeDuration={0} onLoad={onLoad} style={{ position: "absolute", left: -r / 2, top: -r / 2, width: r * 3, height: r * 3 }} />
     </>
   );
@@ -73,13 +82,25 @@ const Piece = memo(function Piece({ kind, r, x, y, angle, bees, testID }: { kind
   );
 });
 
+/** The cut face, `top` down from its window's top; the window shows one half of it. */
+const CutArt = memo(function CutArt({ kind, r, top }: { kind: ItemKind; r: number; top: number }) {
+  const source = PICTURES[kind].cut;
+  const { ready, onLoad } = usePicture(source);
+  return (
+    <>
+      {ready ? null : <Plain kind={kind} r={r} colour={tone(kind).flesh} left={r / 2} top={top + r / 2} />}
+      <Image source={source} fadeDuration={0} onLoad={onLoad} style={{ position: "absolute", left: 0, top, width: r * 3, height: r * 3 }} />
+    </>
+  );
+});
+
 /** One half of a cut piece, its inside showing. */
 const HalfPiece = memo(function HalfPiece({ kind, r, x, y, angle, side, life }: { kind: ItemKind; r: number; x: number; y: number; angle: number; side: 0 | 1; life: number }) {
   const d = r * 2;
   return (
-    <View pointerEvents="none" style={[styles.piece, { width: d, height: d, opacity: Math.max(0, Math.min(1, life * 2)), transform: [{ translateX: x - r }, { translateY: y - r }, { rotate: `${angle}deg` }] }]}>
+    <View testID="slicer-half" pointerEvents="none" style={[styles.piece, { width: d, height: d, opacity: Math.max(0, Math.min(1, life * 2)), transform: [{ translateX: x - r }, { translateY: y - r }, { rotate: `${angle}deg` }] }]}>
       <View style={{ position: "absolute", left: -r / 2, top: side === 0 ? -r / 2 : r, width: r * 3, height: r * 1.5, overflow: "hidden" }}>
-        <Image source={PICTURES[kind].cut} fadeDuration={0} style={{ position: "absolute", left: 0, top: side === 0 ? 0 : -r * 1.5, width: r * 3, height: r * 3 }} />
+        <CutArt key={kind} kind={kind} r={r} top={side === 0 ? 0 : -r * 1.5} />
       </View>
     </View>
   );

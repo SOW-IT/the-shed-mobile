@@ -3,6 +3,7 @@ import { PNG } from "pngjs";
 import { expect, test } from "vitest";
 import hashes from "./arcadeHashes.json";
 import { arcadeHashes } from "./arcadeHashes.mjs";
+import { hexRgb, slicer } from "../../src/world/palette";
 
 test("arcade paintings match their recipe and files (node scripts/arcade-art.mjs)", () => {
   expect(arcadeHashes()).toEqual(hashes);
@@ -91,4 +92,12 @@ test("Slicer's sky starts in the score bar's own colour, so the two meet unseen"
     const [r, g, b] = column(image, x)[0];
     expect(Math.max(Math.abs(r - 0xcd), Math.abs(g - 0xe9), Math.abs(b - 0xec))).toBeLessThanOrEqual(1);
   }
+});
+
+test("a Slicer piece whose picture hasn't loaded has an edge that shows all over the painted sky", () => {
+  const rgb = hexRgb(slicer.plainEdge);
+  const edge = luminance([rgb >> 16, (rgb >> 8) & 255, rgb & 255]);
+  const image = pixels("slicer-sky");
+  const faintest = Math.min(...[0, 0.25, 0.5, 0.75].flatMap((at) => column(image, Math.floor(at * image.width)).map((p) => contrast(edge, luminance(p)))));
+  expect(faintest).toBeGreaterThanOrEqual(3);
 });

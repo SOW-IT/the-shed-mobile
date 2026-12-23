@@ -544,6 +544,8 @@ export const slicer = {
     hive: { fruit: "#8A5A2B", light: "#B07A43", dark: "#4A2C16", flesh: "#F6D365" },
     gnome: { fruit: "#3E6FB0", light: "#6B93C9", dark: "#2B4F80", flesh: "#F0C7A5" },
   },
+  /** Round a piece whose picture hasn't loaded. */
+  plainEdge: garden.ink,
   beeWing: "rgba(255, 255, 255, 0.85)",
   bee: "#2B2A26",
   beeBand: "#F6D365",
