@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.233] - 2026-12-24
+
+### Changed
+- Fly between weathered harbour posts over a coastal village in Flap.
+- Climb from a forest at dawn through a sea of clouds to the northern lights in Hop. Look for mossy ledges, moving gondolas, cracked ice and spring flowers.
+
 ## [2.17.232] - 2026-12-23
 
 ### Added
