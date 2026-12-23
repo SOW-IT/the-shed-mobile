@@ -135,8 +135,9 @@ const Scene = ({ state }: { state: StackState }) => {
   const topIndex = state.bales.length - 1;
   const line = perfectLine(state);
   const sliding = state.moving;
+  // Only drawn, never touched: the scenery runs up under the back button and the trophy.
   return (
-    <View testID="stack-board" style={[styles.board, { width: state.width, height: state.height }]}>
+    <View testID="stack-board" pointerEvents="none" style={[styles.board, { width: state.width, height: state.height }]}>
       <Backdrop width={state.width} height={state.height} camera={Math.round(state.camera * 3) / 3} />
       {ground < state.height + reach.bottom ? (
         <View style={[styles.lawn, { top: ground + PALLET, left: -reach.left, right: -reach.right, height: STACK.ground - PALLET + reach.bottom }]}>
