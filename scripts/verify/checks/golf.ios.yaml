@@ -13,6 +13,10 @@ appId: au.org.sow.theshed
     commands:
       - tapOn:
           id: golf-start-again
+      - extendedWaitUntil:
+          notVisible:
+            id: golf-start
+          timeout: 15000
 - runFlow:
     when:
       visible:
