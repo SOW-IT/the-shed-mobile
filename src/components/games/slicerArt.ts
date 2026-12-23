@@ -17,5 +17,8 @@ export const PICTURES: Record<ItemKind, { whole: number; cut: number }> = {
   gnome: { whole: require("../../../assets/images/arcade/slicer-gnome.png") as number, cut: require("../../../assets/images/arcade/slicer-gnome.png") as number },
 };
 
-/** All of them, for the game to load while it gets the garden ready. */
-export const SLICER_PIECES = Object.values(PICTURES).flatMap(({ whole, cut }) => (whole === cut ? [whole] : [whole, cut]));
+export const SKY = require("../../../assets/images/arcade/slicer-sky.png") as number;
+export const CLOUD = require("../../../assets/images/arcade/stack-cloud.png") as number;
+
+/** All of them and the sky behind, for the game to load while it gets the garden ready. */
+export const SLICER_PIECES = [SKY, CLOUD, ...Object.values(PICTURES).flatMap(({ whole, cut }) => (whole === cut ? [whole] : [whole, cut]))];

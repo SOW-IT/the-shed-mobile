@@ -28,7 +28,7 @@ import {
 } from "@/lib/games/crossing";
 import { CROSSING as C, VEHICLES, type VehicleKind } from "@/lib/games/crossingTuning";
 import { CrossingFigure } from "./GameAvatars";
-import { COIN, ENGINE, JOSH_MOWER, LILIES, PLANK_ART, PLANTERS, ROCK, TREE, VEHICLE_ART, WAGON_ART } from "@/components/games/crossingArt";
+import { COIN, ENGINE, JOSH_MOWER, LILIES, PLANK_ART, PLANTERS, ROCK, TREE, TURF, VEHICLE_ART, WAGON_ART } from "@/components/games/crossingArt";
 import { crossing as cc, garden, hud } from "./palette";
 import { usePicture } from "@/components/games/Sprite";
 
@@ -112,7 +112,7 @@ const Prop = ({ kind, col, n }: { kind: PropKind; col: number; n: number }) => {
   const source = kind === "tree" ? TREE : kind === "rock" ? ROCK : PLANTERS[n > 0.5 ? 1 : 0];
   const k = kind === "tree" ? 0.88 + n * 0.24 : 1;
   return (
-    <View style={[styles.prop, { left: px(col) - size / 2, width: size, transform: [{ scaleX: (n * 10) % 1 > 0.5 ? -k : k }, { scaleY: k }] }]}>
+    <View testID="crossing-prop" style={[styles.prop, { left: px(col) - size / 2, width: size, transform: [{ scaleX: (n * 10) % 1 > 0.5 ? -k : k }, { scaleY: k }] }]}>
       <Painted source={source} colour={garden.canopy} width={size} />
     </View>
   );
@@ -129,18 +129,11 @@ const LilyPad = ({ col, n }: { col: number; n: number }) => (
 // The ground under each row.
 
 const DASHES = Array.from({ length: C.cols }, (_, i) => i);
-const GROUND: Record<Row["kind"], readonly [number, number]> = {
-  grass: [require("../../assets/images/arcade/crossing-lawn.png") as number, require("../../assets/images/arcade/crossing-stripe.png") as number],
-  road: [require("../../assets/images/arcade/crossing-path.png") as number, require("../../assets/images/arcade/crossing-path2.png") as number],
-  planks: [require("../../assets/images/arcade/crossing-water.png") as number, require("../../assets/images/arcade/crossing-water2.png") as number],
-  lilies: [require("../../assets/images/arcade/crossing-water.png") as number, require("../../assets/images/arcade/crossing-water2.png") as number],
-  rail: [require("../../assets/images/arcade/crossing-rail.png") as number, require("../../assets/images/arcade/crossing-rail.png") as number],
-};
 
 /** The row's painting, turned about on some rows so no two neighbours match. */
 const Turf = ({ row }: { row: Row }) => (
   <Image
-    source={GROUND[row.kind][row.index % 2 === 0 ? 0 : 1]}
+    source={TURF[row.kind][row.index % TURF[row.kind].length]}
     fadeDuration={0}
     resizeMode="stretch"
     style={[styles.turf, { transform: [{ scaleX: row.kind !== "rail" && hash(row.index, 3) > 0.5 ? -1 : 1 }] }]}

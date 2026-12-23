@@ -111,6 +111,41 @@ const heldBack = async ({ game, query = "", start, still = false, stems = 0, blo
   }
 };
 
+/**
+ * Starting a run in Crossing swaps the garden behind the start card for a new
+ * one, and a tree can become a rock in the same place. Only the tree's picture
+ * comes here: whatever took a tree's place has to show as a plain shape.
+ */
+const swappedGarden = async () => {
+  const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
+  page.setDefaultTimeout(TIMEOUT_MS);
+  // The same new garden every time.
+  await page.addInitScript(() => {
+    let seed = 7;
+    Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  });
+  await page.route((url) => /arcade.*crossing-(rock|planter)/.test(decodeURIComponent(url.href)), (route) => route.abort());
+  await page.goto(`${BASE}/games/crossing`);
+  await page.getByText(/to start/i).first().waitFor();
+  await page.waitForLoadState("networkidle").catch(() => {});
+  const trees = await page.evaluate(() => {
+    const found = [...document.querySelectorAll('[data-testid="crossing-prop"]')].filter((prop) => /crossing-tree/.test(decodeURIComponent(prop.innerHTML)));
+    for (const prop of found) prop.wasTree = true;
+    return found.length;
+  });
+  await page.keyboard.press("ArrowUp");
+  await page.getByText(/to start/i).first().waitFor({ state: "hidden" });
+  const { swapped, missing } = await page.evaluate(() => {
+    const now = [...document.querySelectorAll('[data-testid="crossing-prop"]')].filter((prop) => prop.wasTree && !/crossing-tree/.test(decodeURIComponent(prop.innerHTML)));
+    const shows = (prop) => [...prop.querySelectorAll("*")].some((el) => Number(getComputedStyle(el).backgroundColor.match(/[\d.]+/g)?.[3] ?? "1") > 0);
+    return { swapped: now.length, missing: now.filter((prop) => !shows(prop)).length };
+  });
+  await page.screenshot({ path: `${OUT}/crossing-swapped.png` });
+  await page.close();
+  if (swapped === 0) failures.push(`crossing: none of ${trees} trees became something else, so nothing was tested`);
+  if (missing > 0) failures.push(`crossing: ${missing} of ${swapped} things that took a tree's place can't be seen before their pictures load`);
+};
+
 const skyMoves = async (reducedMotion) => {
   const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 }, reducedMotion });
   page.setDefaultTimeout(TIMEOUT_MS);
@@ -132,6 +167,7 @@ const skyMoves = async (reducedMotion) => {
 try {
   // Three pages at a time.
   for (let i = 0; i < GAMES.length; i += 3) await Promise.all(GAMES.slice(i, i + 3).map(heldBack));
+  await swappedGarden();
   if ((await skyMoves("no-preference")).some((moved) => !moved)) failures.push("shooter: the stars or the cloud don't move");
   if ((await skyMoves("reduce")).some((moved) => moved)) failures.push("shooter: the sky moves with Reduce Motion on");
 } catch (error) {
