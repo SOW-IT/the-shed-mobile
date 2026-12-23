@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
@@ -11,6 +11,8 @@ const arg = (name) => {
 const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-beat";
 const TIMEOUT_MS = 60_000;
+const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -198,6 +200,8 @@ const tabIsOpen = (page, song) =>
   );
 
 await run("boards", { width: 390, height: 844 }, async (page) => {
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/games/leaderboard?game=beat&song=metro`);
   await expect(page, "a link to Night Metro opens its tab", tabIsOpen(page, "metro"));
   const tabs = page.getByTestId("leaderboard-page-beat").getByTestId("leaderboard-songs");
