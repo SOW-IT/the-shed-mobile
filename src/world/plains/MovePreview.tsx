@@ -12,6 +12,8 @@ import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, isGroundZone, zoneLasts } from "
 import { artClock } from "./artClock";
 import { FighterArt } from "./FighterArt";
 import { FlyingArrow } from "./FlyingArrow";
+import { GrandPictures } from "./GrandFx";
+import { grandOf } from "./grand";
 import { SanctuaryAim } from "./MageFx";
 import { BurnFlare, FLARE_MS } from "./MageLayer3Fx";
 import { MonsterArt } from "./MonsterArt";
@@ -46,6 +48,7 @@ export const MovePreview = memo(function MovePreview({ job, move, t }: { job: Jo
   const size = weaponLook(gearSeen(fighter.gear).sword).size;
   return (
     <View pointerEvents="none" style={styles.world}>
+      <GrandPictures cam={FLAT} items={grandOf({ now: t, me: fighter, others: [], effects })} depth={GROUND_DEPTH - 1} />
       {effects.map((e) =>
         e.kind === "trail" && t - e.at <= TRAIL_MS ? (
           <View key={`t${e.id}`} pointerEvents="none" style={[styles.origin, { zIndex: e.skill === "blink" ? GROUND_DEPTH : depthOf(Math.min(e.from.z, e.to.z)) - 1 }]}>

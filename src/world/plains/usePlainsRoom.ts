@@ -129,7 +129,7 @@ export type Effect =
   | { id: number; kind: "thorn"; x: number; z: number; at: number; monster: number }
   | { id: number; kind: "shatter"; x: number; z: number; at: number; monster: number }
   /** `by`: the fighter a zone moves with (Blade Storm spins round the Rogue wherever they walk); the rest stay put. */
-  | { id: number; kind: "zone"; skill: ZoneSkill; x: number; z: number; heading: number; size: number; lasts: number; at: number; by?: string }
+  | { id: number; kind: "zone"; skill: ZoneSkill; x: number; z: number; heading: number; size: number; lasts: number; at: number; by?: string; /** Who cast it, when it is someone else's: theirs is drawn fainter. */ caster?: string }
   | { id: number; kind: "banner"; text: string; at: number }
   | { id: number; kind: "stomp"; x: number; z: number; radius: number; at: number }
   | { id: number; kind: "gale"; from: { x: number; z: number }; to: { x: number; z: number }; heading: number; at: number };

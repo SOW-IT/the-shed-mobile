@@ -1338,3 +1338,12 @@ export const floorColours = {
   library: "#796559",
   home: "#A58465",
 };
+
+/** The skills' grand effects, each tint from its darkest to its brightest. scripts/plains-grand.mjs paints with them. */
+export const grandTints = {
+  fire: ["#7A1606", "#FF5A14", "#FFC65C", "#FFF6DC"],
+  gold: ["#5E2204", "#FF8A12", "#FFD766", "#FFF8DE"],
+  wind: ["#0C5A50", "#3FD9A4", "#B8FFE0", "#FFFFFF"],
+  shadow: ["#1C0A38", "#7A35EE", "#C99BFF", "#F6ECFF"],
+  dust: ["#8D7A64", "#CDBBA2", "#E6DAC6", "#FFFFFF"],
+} as const;

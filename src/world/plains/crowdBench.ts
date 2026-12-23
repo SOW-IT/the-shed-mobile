@@ -1,6 +1,8 @@
 import { HIT_AT_MS, MONSTERS, PLAINS, SWING_MS, TRAIN_PASS_MS, TRAIN_WARN_MS, type PlainsMap } from "../../../shared/plains";
+import { JOB_SKILL_TABLE, jobRadius, type Job, type JobSkillId } from "../../../shared/plainsJobs";
 import { darkTestView } from "./darkTest";
-import type { SeenMonster } from "../../../shared/plainsRoom";
+import { previewFrame, previewLoopMs } from "./moveTimeline";
+import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
 import type { Effect, FieldView } from "./usePlainsRoom";
 
 // Two 6s laps after warmup, 15 swings. No room randomness, network stalls or deaths.
@@ -67,6 +69,63 @@ export const withParty = (view: FieldView): FieldView => ({
     return { ...view.me, id: `mate${i}`, name: `Mate ${i + 1}`, x: view.me.x + 2.2 * Math.sin(angle), z: view.me.z + 2.2 * Math.cos(angle), lockedOn: null };
   }),
 });
+
+/** The four classes' skills shown first, one to a caster in a raid. */
+const RAID: readonly { job: Job; skill: JobSkillId }[] = [{ job: "warrior", skill: "earthquake" }, { job: "mage", skill: "meteorshower" }, { job: "archer", skill: "starfall" }, { job: "rogue", skill: "shadowarmy" }];
+/** Kept for what a skill leaves on the ground, before a scene plays it again. */
+const LEAVES_MS = 2400;
+
+/** One skill as the Moves card plays it, at a rank and on the field, `at` its caster: over and over, `leavesMs` apart. What the time before left is still there. */
+const played = (job: Job, skill: JobSkillId, elapsed: number, rank: number, at: { x: number; z: number }, id: string, first: number, { leavesMs = LEAVES_MS, ahead = 0 }: { leavesMs?: number; /** How far into its lap it is at the start. */ ahead?: number } = {}) => {
+  const lap = previewLoopMs(job, skill) + leavesMs;
+  const played = elapsed + ahead;
+  const t = played % lap;
+  const start = EPOCH + elapsed - t;
+  const { fighter, snails, aim, effects } = previewFrame(job, skill, t);
+  const begun = previewFrame(job, skill, 0).fighter;
+  const moved = <T extends { x: number; z: number }>(spot: T): T => ({ ...spot, x: spot.x - begun.x + at.x, z: spot.z - begun.z + at.z });
+  const later = (ms: number | null | undefined) => (ms === null || ms === undefined ? ms : start + ms);
+  const caster: SeenFighter = {
+    ...moved(fighter), id, level: 60, hp: 540, charging: later(fighter.charging),
+    ...(fighter.cast ? { cast: { ...fighter.cast, at: start + fighter.cast.at } } : {}),
+    swingAt: fighter.swingAt === null ? null : start + fighter.swingAt,
+    ...(fighter.shadows ? { shadows: { ...fighter.shadows, at: start + fighter.shadows.at, until: start + fighter.shadows.until } } : {}),
+  };
+  const before = played > lap ? previewFrame(job, skill, lap).effects.map((effect) => ({ ...effect, id: effect.id + 50, at: effect.at - lap })) : [];
+  const shown = [...before, ...effects].map((effect): Effect => {
+    const placed = { ...effect, id: first + effect.id + 100 * (Math.floor(played / lap) % 2), at: start + effect.at };
+    if (placed.kind === "zone") return { ...moved(placed), size: jobRadius(skill, rank) || placed.size, ...(id === "me" ? {} : { caster: id }) };
+    return placed.kind === "shot" || placed.kind === "trail" || placed.kind === "gale" ? { ...placed, from: moved(placed.from), to: moved(placed.to) } : "x" in placed ? moved(placed) : placed;
+  });
+  return { caster, snails: snails.map(moved), aim: aim ? moved(aim) : null, effects: shown };
+};
+
+/** Any class skill on any map, played over and over at `rank` among that map's monsters. */
+export const skillView = (elapsed: number, map: PlainsMap, skill: JobSkillId, rank: number): FieldView => {
+  const view = darkTestView("alone", EPOCH + elapsed, false);
+  const { caster, snails, aim, effects } = played(JOB_SKILL_TABLE[skill].job, skill, elapsed, rank, { x: view.me.x - 1.4, z: view.me.z }, "me", 1);
+  const kinds = PLAINS[map].monsters;
+  return {
+    ...view,
+    me: { ...view.me, ...caster, look: view.me.look },
+    effects,
+    monsters: snails.map((snail, n) => ({ ...view.monsters[0], id: n + 1, kind: kinds[n % kinds.length], x: snail.x, z: snail.z, hp: MONSTERS[kinds[n % kinds.length]].hp, hitAt: snail.hitAt > 0 ? EPOCH + elapsed - (elapsed % (previewLoopMs(JOB_SKILL_TABLE[skill].job, skill) + LEAVES_MS)) + snail.hitAt : 0, stompAt: undefined })),
+    skills: { ...view.skills, charging: caster.charging ?? null, charged: caster.charged ?? null, aim: aim ? { heading: caster.heading, spot: aim } : null, jobLearned: [{ id: skill, level: rank }] },
+  };
+};
+
+/** The bench's fight with four players in it, each casting their class's strongest over and over: the most the game draws at once. */
+export const raidView = (elapsed: number, map: PlainsMap): FieldView => {
+  const crowd = crowdView(elapsed, true, map, true);
+  const { x, z } = crowd.me;
+  const cast = RAID.map(({ job, skill }, n) => played(job, skill, elapsed, 5, { x: x + [0, -1.8, 1.9, 0.4][n], z: z + [0, 0.9, 1.1, -1.4][n] }, n === 0 ? "me" : `mate${n}`, 1000 * (n + 1), { leavesMs: 0, ahead: 900 * n }));
+  return {
+    ...crowd,
+    me: { ...crowd.me, ...cast[0].caster, look: crowd.me.look },
+    others: cast.slice(1).map(({ caster }, n) => ({ ...caster, name: `Mate ${n + 1}` })),
+    effects: cast.flatMap(({ effects }) => effects),
+  };
+};
 
 /** What `warnView` can show, each held at a moment of its own by `at=`. */
 export const WARNINGS = ["stomp", "breath", "avalanche", "leap", "dive", "pickups", "gate"] as const;

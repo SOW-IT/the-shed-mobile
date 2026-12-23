@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { useFrameCallback, useSharedValue } from "react-native-reanimated";
+import { isJobSkillId } from "@shared/plainsJobs";
 import { holdAppChrome } from "@/components/nav/appChrome";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { plains as colours } from "../palette";
 import { useBatterySaver, WORLD_SETTINGS } from "../settings";
 import { caveFieldOf } from "./caveLight";
 import { FIELD_ART } from "./plainsArt";
-import { crowdView, frameSample, gapsRead, SAMPLED, WARNINGS, warnView, withParty } from "./crowdBench";
+import { crowdView, frameSample, gapsRead, raidView, SAMPLED, skillView, WARNINGS, warnView, withParty } from "./crowdBench";
 import { useDark } from "./Dark";
 import { darkSceneOf, darkTestField, darkTestView, DARK_TEST_MAP } from "./darkTest";
 import { newFrames } from "./frames";
@@ -31,12 +32,14 @@ const WARN_LAP_MS = 7000;
 const NO_BUTTONS = { left: Number.POSITIVE_INFINITY, bottom: 0 };
 
 /** The dark on a map of its own (darkTest.ts), drawn by the game's own field. `unlit` draws the same scene as a map that isn't dark, `hard` the lights without their soft edges, and `lampsOut` with every crystal unlit. */
-export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, plain = false, watch = false, at }: { /** Let a phone that falls behind go without, as the game does. A sample is of the whole light otherwise. */ watch?: boolean; /** Draw a map with a mood as the others are, to compare. */ plain?: boolean; /** Hold a bench scene at this many ms, for two shots of one moment. */ at?: number; asked: string | undefined; light: string | undefined; walking: boolean; unlit: boolean; hard: boolean; lampsOut: boolean }) => {
-  const requestedMap = BENCH_MAPS.find((name) => asked === `bench-walk-${name}` || asked === `bench-fight-${name}` || asked === `bench-spells-${name}` || asked === `bench-party-${name}` || WARNINGS.some((warning) => asked === `bench-${warning}-${name}`));
+export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, plain = false, watch = false, at, rank = 5 }: { /** A skill scene's rank. */ rank?: number; /** Let a phone that falls behind go without, as the game does. A sample is of the whole light otherwise. */ watch?: boolean; /** Draw a map with a mood as the others are, to compare. */ plain?: boolean; /** Hold a bench scene at this many ms, for two shots of one moment. */ at?: number; asked: string | undefined; light: string | undefined; walking: boolean; unlit: boolean; hard: boolean; lampsOut: boolean }) => {
+  const requestedMap = BENCH_MAPS.find((name) => asked === `bench-walk-${name}` || asked === `bench-fight-${name}` || asked === `bench-spells-${name}` || asked === `bench-party-${name}` || asked === `bench-raid-${name}` || (asked?.startsWith("bench-skill-") && asked.endsWith(`-${name}`)) || WARNINGS.some((warning) => asked === `bench-${warning}-${name}`));
   const warning = WARNINGS.find((name) => asked?.startsWith(`bench-${name}-`));
   const map = requestedMap ?? DARK_TEST_MAP;
   const bench = requestedMap || asked === "bench-walk" || asked === "bench-fight" ? asked : null;
   const [result, setResult] = useState("");
+  const asks = asked?.startsWith("bench-skill-") ? asked.split("-")[2] : undefined;
+  const skill = isJobSkillId(asks) ? asks : null;
   const scene = darkSceneOf(asked);
   const sideways = useSideways(true);
   // A new scene at the same dimensions won't send another layout event.
@@ -85,6 +88,8 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
       const elapsed = performance.now() - begin;
       benchMs.set(elapsed);
       if (warning) frames.set(warnView(at ?? elapsed % WARN_LAP_MS, map, warning));
+      else if (skill) frames.set(skillView(at ?? elapsed, map, skill, rank));
+      else if (bench.startsWith("bench-raid")) frames.set(raidView(at ?? elapsed, map));
       else {
         const crowd = crowdView(at ?? elapsed, !bench.startsWith("bench-walk"), map, party || bench.startsWith("bench-spells"));
         frames.set(party ? withParty(crowd) : crowd);
@@ -109,12 +114,12 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
     show();
     next = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(next);
-  }, [frames, scene, walking, light, hard, bench, ready, map, at, warning, benchMs, uiGaps]);
+  }, [frames, scene, walking, light, hard, bench, ready, map, at, warning, skill, rank, benchMs, uiGaps]);
   return (
     <>
       <Sideways turned={sideways.turned}>
         <View style={styles.fill} onLayout={(e) => setBounds({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains-dark-test">
-          <FieldStage frames={frames} covered={false} size={size} bottomClear={0} bagX={0} map={map} look={STAND_IN_LOOK} mark={null} buttons={NO_BUTTONS} calm={calm} dark={dark} mood={bench && !plain ? mood : null} />
+          <FieldStage frames={frames} covered={false} size={size} bottomClear={0} bagX={0} map={map} look={STAND_IN_LOOK} mark={null} buttons={NO_BUTTONS} calm={calm} dark={dark} mood={bench && !plain ? mood : null} watchPace={watch} />
           {scene === "settings" ? (
             <MenuPanel tab="settings" onTab={nothing} skillsWaiting={0} questsReady={0} onClose={nothing}>
               <SettingsTab onEditHud={nothing} caves lit={LIT_IN_TEST} />

@@ -3,6 +3,7 @@ import { GEAR, type GearId } from "../../../shared/plainsGear";
 import { isPotionId } from "../../../shared/plainsPotions";
 import { isDodgeSkill, isLeapSkill, isLungeStab, isWarCry, isPierceSkill, isRollSkill, isRushSkill, isStarSkill, isTeleportSkill, JOB_SKILL_TABLE, type CastSkill, type Job, type LeapSkill } from "../../../shared/plainsJobs";
 import { GALE } from "../../../shared/plainsUltimates";
+import { grandAfterMs } from "./grand";
 import type { ShotTime } from "./shotTiming";
 import type { Effect, TrailSkill, ZoneSkill } from "./usePlainsRoom";
 import { damageNumber } from "./damageNumber";
@@ -29,7 +30,7 @@ export const trailOf = (skill: CastSkill): TrailSkill | null =>
   isTeleportSkill(skill) ? "blink" : isRollSkill(skill) ? "rollshot" : isDodgeSkill(skill) ? "dodge" : isLungeStab(skill) ? "twinstab" : isRushSkill(skill) ? "rush" : isTrail(skill) ? skill : null;
 const isZone = (skill: CastSkill): skill is ZoneSkill => ZONES.includes(skill);
 /** Zones drawn on the ground, under everyone standing on them. */
-const GROUND_ZONES: readonly CastSkill[] = ["cleave", "warp", "novastep", "sanctuary", "guardianlight", "singularity", "shockstep", "hallowedground", "lifeward", "leap", "earthquake", "aftershock", "guardianleap", "laststand"];
+const GROUND_ZONES: readonly CastSkill[] = ["cleave", "warp", "novastep", "sanctuary", "guardianlight", "singularity", "shockstep", "hallowedground", "lifeward", "leap", "earthquake", "aftershock", "guardianleap", "laststand", "meteorshower", "starfall"];
 export const isGroundZone = (skill: ZoneSkill) => GROUND_ZONES.includes(skill);
 export const ZONE_MS = 600;
 export const ZONE_FADE_MS = 300;
@@ -47,7 +48,7 @@ export const zoneLasts = (skill: ZoneSkill, lasts: number) => (isStarSkill(skill
 const GALE_KEEP_MS = GALE.gatherMs + 2000;
 
 export const keptFor = (effect: Effect, otherwise: number) =>
-  effect.kind === "zone" ? Math.max(otherwise, zoneLasts(effect.skill, effect.lasts)) : effect.kind === "gale" ? Math.max(otherwise, GALE_KEEP_MS) : effect.kind === "puddle" ? Math.max(otherwise, PUDDLE_MS) : otherwise;
+  effect.kind === "zone" ? Math.max(otherwise, zoneLasts(effect.skill, effect.lasts), effect.lasts + grandAfterMs(effect.skill)) : effect.kind === "gale" ? Math.max(otherwise, GALE_KEEP_MS) : effect.kind === "puddle" ? Math.max(otherwise, PUDDLE_MS) : otherwise;
 
 /** How long a Fireball is in the air before it bursts on what it hit. */
 export const FIREBALL_FLIGHT_MS = 220;
@@ -148,7 +149,7 @@ export const effectsOf = (
       const lands = event.skill === "novastep" || event.skill === "shockstep";
       const spot = lands ? (event.to ?? { x: event.x, z: event.z }) : (event.spot ?? { x: event.x, z: event.z });
       const lasts = isWarCry(event.skill) ? WAR_CRY_MS : (event.lasts ?? (lands ? NOVA_MS : ZONE_MS));
-      return [...trail, { id: id(), kind: "zone", skill: event.skill, ...spot, heading: event.heading, size: event.size, lasts, at: event.fighter !== me ? event.at + shown.behind : TIMED_ZONES.includes(event.skill) ? event.at : at, ...(MOVING_ZONES.includes(event.skill) ? { by: event.fighter } : {}) }];
+      return [...trail, { id: id(), kind: "zone", skill: event.skill, ...spot, heading: event.heading, size: event.size, lasts, at: event.fighter !== me ? event.at + shown.behind : TIMED_ZONES.includes(event.skill) ? event.at : at, ...(MOVING_ZONES.includes(event.skill) ? { by: event.fighter } : {}), ...(event.fighter !== me ? { caster: event.fighter } : {}) }];
     }
     if (event.kind === "cast" && event.skill === "galearrow" && event.fighter !== me && event.to) return [{ id: id(), kind: "gale", from: { x: event.x, z: event.z }, to: event.to, heading: event.heading, at: event.at + shown.behind }];
     if (trail.length > 0) return trail;

@@ -86,6 +86,8 @@ import { UpdateToPlay } from "./UpdateToPlay";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
+import { GrandFx } from "./GrandFx";
+import { shakeOf } from "./grand";
 import { FIELD_ART, FOOT_SHADE, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
 import { moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
 import { Trains } from "./Trains";
@@ -1378,27 +1380,27 @@ const FadingChat = ({ frames, stage, bottomClear, top, left, width, children }: 
   );
 };
 
-type FieldProps = { frames: Frames<FieldView>; size: Stage; bottomClear: number; bagX: number; map: PlainsMap; look: Look; mark: QuestMark; buttons: ButtonRow; calm: boolean; /** Set on a dark map (The Caverns): how its dark is drawn. */ dark?: Dark | null; /** Set on a map with its own light (moodLight.ts). */ mood?: Mood | null };
+type FieldProps = { frames: Frames<FieldView>; size: Stage; bottomClear: number; bagX: number; map: PlainsMap; look: Look; mark: QuestMark; buttons: ButtonRow; calm: boolean; /** Set on a dark map (The Caverns): how its dark is drawn. */ dark?: Dark | null; /** Set on a map with its own light (moodLight.ts). */ mood?: Mood | null; /** Whether skills show less when the phone falls behind (GrandFx.tsx). */ watchPace?: boolean };
 
 const CALM_STEP_MS = 1000 / 30;
 
-export const FieldStage = memo(function FieldStage({ frames: all, covered, mood = null, ...rest }: FieldProps & { covered: boolean }) {
+export const FieldStage = memo(function FieldStage({ frames: all, covered, mood = null, watchPace = true, ...rest }: FieldProps & { covered: boolean }) {
   const field = useMemo(() => gatedFrames(all), [all]);
   const step = covered || rest.calm ? CALM_STEP_MS : null;
   useLayoutEffect(() => field.gate(step), [field, step]);
   return (
     <MoodProvider value={mood}>
-      <FieldShown frames={field.frames} {...rest} />
+      <FieldShown frames={field.frames} watchPace={watchPace && !covered} {...rest} />
     </MoodProvider>
   );
 });
 
-const FieldShown = ({ frames, size, bottomClear, bagX, map, look, mark, buttons, calm, dark = null }: FieldProps) => {
+const FieldShown = ({ frames, size, bottomClear, bagX, map, look, mark, buttons, calm, dark = null, watchPace }: FieldProps) => {
   const joined = useFrame(frames, (frame) => frame !== null);
   if (!joined || size.width <= 0) return null;
   return (
     <>
-      <Scene frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={mark} buttons={buttons} calm={calm} dark={dark} />
+      <Scene frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={mark} buttons={buttons} calm={calm} dark={dark} watchPace={watchPace} />
       {restSpotIn(map) ? <FieldRest frames={frames} size={size} bottomClear={bottomClear} map={map} /> : null}
       <FieldEffects frames={frames} size={size} bottomClear={bottomClear} bagX={bagX} />
     </>
@@ -1659,9 +1661,14 @@ const NO_POINTS: ReturnType<typeof fieldPoints> = [];
 /** The room's clock for what drifts by itself (Loop.tsx): read once, as its loop begins. */
 const useLoopTime = (frames: Frames<FieldView>, calm: boolean) => useMemo(() => (calm ? null : () => frames.get()?.now ?? 0), [frames, calm]);
 
-const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark = null }: Omit<FieldProps, "bagX">) => {
+const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark = null, watchPace }: Omit<FieldProps, "bagX">) => {
   const flat = useMemo(() => originCamera(size.width, size.height), [size.width, size.height]);
-  const shift = useDrawn(frames, (view) => shiftOf(camFor(size, view, bottomClear)));
+  const shift = useDrawn(frames, (view) => {
+    const at = shiftOf(camFor(size, view, bottomClear));
+    if (calm || !view) return at;
+    const shaken = shakeOf(view);
+    return { x: at.x + shaken.x, y: at.y + shaken.y };
+  });
   const sliding = useAnimatedStyle(() => ({ transform: [{ translateX: shift.value.x }, { translateY: shift.value.y }] }));
   const artNow = useTicked(frames, (view) => (calm ? 0 : stepped(view?.now ?? 0, ART_STEP_MS)));
   const time = useLoopTime(frames, calm);
@@ -1685,6 +1692,8 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
         )}
         {mood ? <MoodPools cam={flat} mood={mood} depth={GROUND_DEPTH + 1} /> : null}
         {mood ? <MoodSnow shift={shift} time={time} width={size.width} height={size.height} near={false} depth={GROUND_DEPTH + 3} /> : null}
+        {/* Before the warnings, and no deeper: they, and everyone, are drawn over it. */}
+        <GrandFx frames={frames} cam={flat} depth={GROUND_DEPTH + 1} calm={calm} watch={watchPace} />
         <LiveMoves frames={frames} flat={flat} map={map} />
         {PLAINS[map].tracks ? <Trains frames={frames} cam={flat} map={map} /> : null}
         {PLAINS[map].engine ? <EngineRails frames={frames} cam={flat} map={map} /> : null}
