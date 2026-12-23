@@ -188,15 +188,18 @@ const Doodles = ({ state, page, weights }: { state: HopState; page: HopPage; wei
   const cloudy = hundredth(weights.morning * 0.51 + weights.clouds + weights.dusk * 0.6);
   const night = hundredth(weights.night + weights.aurora);
   const aurora = hundredth(weights.aurora);
-  const tiles = [];
-  for (let t = Math.floor(state.camera / TILE); t <= Math.floor((state.camera + state.height) / TILE); t++) tiles.push(t);
-  return (
-    <>
-      {tiles.map((tile) => (
-        <Tile key={`tile-${tile}`} tile={tile} width={state.width} sketch={page.sketch} cloudy={cloudy} night={night} aurora={aurora} />
-      ))}
-    </>
-  );
+  // Moving the camera usually doesn't change which tiles are visible.
+  const first = Math.floor(state.camera / TILE);
+  const last = Math.floor((state.camera + state.height) / TILE);
+  const width = state.width;
+  const sketch = night >= 0.02 ? page.sketch : "";
+  return useMemo(() => {
+    const tiles = [];
+    for (let tile = first; tile <= last; tile++) {
+      tiles.push(<Tile key={tile} tile={tile} width={width} sketch={sketch} cloudy={cloudy} night={night} aurora={aurora} />);
+    }
+    return <>{tiles}</>;
+  }, [first, last, width, sketch, cloudy, night, aurora]);
 };
 
 type TileProps = { tile: number; width: number; sketch: string; cloudy: number; night: number; aurora: number };
@@ -672,9 +675,10 @@ const Character = ({ state, look, art }: { state: HopState; look: Look | null; a
   );
 };
 
-const Scene = ({ state, look }: { state: HopState; look: Look | null }) => {
+type SceneProps = { state: HopState; look: Look | null } & ReturnType<typeof tones>;
+
+const Scene = ({ state, look, page, weights }: SceneProps) => {
   const art = useAvatarArt(look !== null);
-  const { page, weights } = tones(state);
   const edge = dashEdge(page.paper, c.outline, CHALK);
   return (
     <View style={[styles.clip, { width: state.width, height: state.height }]} pointerEvents="none" testID="hop-scene">
@@ -746,7 +750,7 @@ export const HopGame = ({
 
   const latest = useLatest({ session, width, height, startScore, still: !!hopScene, autoplay, tilting });
   const scene = run ?? preview;
-  const { page } = tones(scene);
+  const { page, weights } = tones(scene);
   const running = phase === "playing" && active && !session.paused;
 
   const step = useMemo(() => (autoplay ? autoStep(autoplay) : stepHop), [autoplay]);
@@ -892,7 +896,7 @@ export const HopGame = ({
       onLeaderboard={onLeaderboard}
     >
       <View ref={boardRef} onLayout={remeasure} style={[styles.measure, { width, height }]} pointerEvents="none" />
-      <Scene state={scene} look={look} />
+      <Scene state={scene} look={look} page={page} weights={weights} />
     </GameFrame>
   );
 };
