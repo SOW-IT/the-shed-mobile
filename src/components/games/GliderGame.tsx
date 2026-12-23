@@ -411,29 +411,25 @@ const PEAKS = require("../../../assets/images/arcade/swoop-peaks.png") as number
 const WOODS = require("../../../assets/images/arcade/swoop-woods.png") as number;
 
 /** A panorama is wider than the widest board including its side margins.
- * Only the strip moves. Its two copies stay mounted across the wrap. */
+ * Both spans are baked together so a fractional shift never exposes a join. */
 const Range = ({ shift, width, height, colour, near }: { shift: number; width: number; height: number; colour: string; near: boolean }) => {
   const span = Math.ceil(Math.max(width, height * (near ? 2.5 : 3)));
   const source = near ? WOODS : PEAKS;
   const tileHeight = height * (near ? 0.51 : 0.69);
   const copies = useMemo(() => {
-    // One repeating alpha mask on web avoids an SVG tint filter per image.
+    // One continuous alpha mask on web avoids an SVG tint filter per image.
     if (Platform.OS === "web") {
       const mask = `url("${Asset.fromModule(source).uri}")`;
-      const size = `${span}px 100%`;
+      const size = "100% 100%";
       const style = {
         width: span * 2, height: tileHeight, backgroundColor: colour,
-        maskImage: mask, maskSize: size, WebkitMaskImage: mask, WebkitMaskSize: size,
+        maskImage: mask, maskSize: size, maskRepeat: "no-repeat",
+        WebkitMaskImage: mask, WebkitMaskSize: size, WebkitMaskRepeat: "no-repeat",
       };
       return <View style={style} />;
     }
-    const tile = { width: span, height: tileHeight };
-    return (
-      <>
-        <Image source={source} fadeDuration={0} resizeMode="stretch" tintColor={colour} style={tile} />
-        <Image source={source} fadeDuration={0} resizeMode="stretch" tintColor={colour} style={tile} />
-      </>
-    );
+    const tile = { width: span * 2, height: tileHeight };
+    return <Image source={source} fadeDuration={0} resizeMode="stretch" tintColor={colour} style={tile} />;
   }, [colour, source, span, tileHeight]);
   return (
     <View style={[styles.range, { top: height - tileHeight, transform: [{ translateX: -(((shift % span) + span) % span) }] }]}>
@@ -502,7 +498,7 @@ const Scene = ({ state, width, height, look }: { state: GliderState; width: numb
   const sunSize = Math.max(34, height * 0.11);
   const sunX = width * 0.05 + progress * (width * 0.9 - sunSize);
   // Over the top of the sky through the day, then down behind the hills at nightfall.
-  const sunY = height * (0.07 + 0.22 * (1 - Math.sin(Math.PI * progress)) + 0.3 * Math.max(0, (progress - 0.8) / 0.2) ** 2);
+  const sunY = height * (0.07 + 0.11 * (1 - Math.sin(Math.PI * progress)) + 0.3 * Math.max(0, (progress - 0.8) / 0.2) ** 2);
   const dusk = Math.max(0, (progress - 0.72) / 0.28);
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: sky }]} testID="glider-scene">
@@ -524,6 +520,8 @@ const Scene = ({ state, width, height, look }: { state: GliderState; width: numb
             width: sunSize,
             height: sunSize,
             borderRadius: sunSize / 2,
+            // Fade into the glow before the disc reaches the translucent peaks.
+            opacity: Math.max(0, Math.min(1, (height * 0.31 - sunY - sunSize) / (height * 0.055))),
             backgroundColor: blend(c.sun, c.sunset, Math.max(0, (progress - 0.55) / 0.45)),
             transform: [{ translateX: sunX }, { translateY: sunY }],
           },

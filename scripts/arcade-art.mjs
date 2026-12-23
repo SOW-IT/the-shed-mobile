@@ -36,30 +36,37 @@ function paint() {
   size(960, 270);
   c.fillStyle = wash(270, "#35578645", "#fff7da00", "#ffe9b9af", "#fff0cbdb", "#fff0cb00");
   c.fillRect(0, 0, 960, 270);
-  for (const [x, y, w, h] of [[62, 85, 1.3, 0.8], [705, 52, 0.72, 0.5], [526, 133, 1.08, 0.9], [276, 113, 0.6, 0.45]]) {
-    at(x, y, w, h, () => {
-      fill("#fff8df83", "M0 0 Q39 -2 49 -10 Q58 -17 70 -14 Q89 -34 122 -20 Q139 -14 183 -19 Q158 -11 121 -9 L143 -5Z");
-      fill("#fffcec87", "M25 -5 Q60 -11 72 -21 Q95 -35 125 -22 L170 -20 Q126 -18 111 -20 Q85 -23 77 -13Z");
-      fill("#fff8dca1", "M62 5 L188 -6 156 0Z M-24 1 L37 -6 13 -2Z");
-    });
-  }
   save("swoop-sky");
 
+  // One continuous image, even across a fractional native transform. Copy
+  // pixels verbatim so the two ends of a scroll cycle are identical.
+  const range = (name) => {
+    const tile = c.getImageData(0, 0, canvas.width, canvas.height);
+    size(tile.width * 2, tile.height);
+    c.putImageData(tile, 0, 0);
+    c.putImageData(tile, tile.width, 0);
+    save(name);
+  };
   size(1536, 360);
   // Each face meets its neighbour on the same skyline. Keep the ends level.
   const ridge = [[0, 138], [103, 87], [153, 103], [276, 29], [318, 66], [362, 56], [512, 149], [670, 81],
-    [709, 84], [834, 13], [902, 69], [946, 48], [1065, 130], [1111, 121], [1260, 44], [1390, 118], [1450, 104], [1536, 138]];
+    [709, 84], [779, 61], [834, 13], [854, 42], [902, 69], [946, 48], [1065, 130], [1111, 121], [1224, 51], [1260, 44], [1284, 64], [1320, 73], [1390, 118], [1450, 104], [1536, 138]];
   fill(wash(360, "#ffffff82", "#ffffff36", "#ffffff1a"), "M0 105 Q164 17 306 45 T632 88 Q714 97 769 59 T1096 75 Q1280 -18 1536 105 V360 H0Z");
   fill(wash(360, "#ffffffae", "#ffffff61", "#ffffff22"), "M" + ridge.map(([x, y]) => x + " " + y).join(" L") + " V360 H0Z");
-  for (const [x, y, scale] of [[276, 29, 1], [834, 13, 1.08], [1260, 44, 0.93]]) {
+  const summits = [
+    [276, 29, 1, "M0 0 L-62 39 -39 30 -43 41 -5 16 0 32 10 21 29 31Z"],
+    [834, 13, 1.08, "M0 0 L-51 45 -23 30 -30 44 -5 21 5 48 10 27 32 37 17 25Z"],
+    [1260, 44, 0.93, "M0 0 L-39 8 -78 40 -34 20 -25 31 -1 13 14 26 12 16 60 31 26 21Z"],
+  ];
+  for (const [x, y, scale, snow] of summits) {
     at(x, y, scale, scale, () => {
       fill("#ffffff56", "M0 0 L39 36 24 34 56 78 31 67 92 130 8 85 18 92 -23 91 -4 40 -21 51Z");
       fill("#ffffff39", "M-15 22 L-57 70 -43 68 -110 131 -57 101 -32 65Z M63 64 L106 89 132 123 95 101Z");
       c.globalCompositeOperation = "destination-out";
-      fill("#ffffff99", "M0 0 L-62 39 -39 30 -43 41 -5 16 0 32 10 21 29 31Z");
+      fill("#ffffff99", snow);
     });
   }
-  save("swoop-peaks");
+  range("swoop-peaks");
 
   size(1536, 280);
   fill(wash(280, "#ffffffd4", "#ffffff8f", "#ffffff33"), "M0 85 C140 85 134 14 270 43 S455 168 628 76 S790 39 927 84 S1183 18 1291 36 S1455 85 1536 85 V280 H0Z");
@@ -75,7 +82,7 @@ function paint() {
       });
     }
   }
-  save("swoop-woods");
+  range("swoop-woods");
   // Dash's sky and distant landscape turn at different speeds. Keep the
   // washes transparent so the run's sunset still colours the whole sky.
   size(8, 500);
