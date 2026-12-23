@@ -222,6 +222,16 @@ describe("in the room", () => {
     const push = going(EAST, 3.4);
     for (const skill of ["backstab", "assassinate"] as const) expect(teleportEnd(skill, { x: -2, z: GATEHOUSE_WALL.z }, push, "ruins1").x).toBeCloseTo(GATEHOUSE_WALL.west, 9);
   });
+
+  test("Backstab and Assassinate land where they did before blinks crossed walls, on every map", () => {
+    const random = seeded(11);
+    for (const map of PLAINS_MAPS)
+      for (let n = 0; n < 300; n++) {
+        const from = spotOn(map, random);
+        const push = going(random() * 2 * Math.PI, 1 + random() * 4);
+        for (const skill of ["backstab", "assassinate"] as const) expect(teleportEnd(skill, from, push, map), JSON.stringify({ map, from, push })).toEqual(pushEnd(from, push, map));
+      }
+  });
 });
 
 /**

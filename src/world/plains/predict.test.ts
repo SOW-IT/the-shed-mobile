@@ -412,6 +412,29 @@ describe("a blink over a wall that the phone and the room call differently", () 
   });
 });
 
+describe("a bump the phone missed after a blink", () => {
+  // CI on #1054 saw the page a whole bump (1 unit) off the room 1.5 s after a Warp: the blink must not be why.
+  test.each([200, 1000, 1450, 1600, 3000])("%i ms after it, the phone eases to the room's spot just as one that never blinked", (after) => {
+    const landed = { x: -6.6, z: 1.35 };
+    const bumped = { x: -7.6, z: 1.35 };
+    let own = blinkOwn(startOwn(fighter({ x: -6.6, z: -2.5 }), 900), landed, 1000);
+    let walker = startOwn(fighter(landed), 1000);
+    const step = (from: Own, at: number, room: { x: number; z: number }) => {
+      const moved = moveOwn(from, { map: "mountains1", stick: null, walkTo: null, swinging: false }, at);
+      // The room's words come about 20 a second, 60 ms old.
+      return at % 48 < 16 && at - 60 >= 1000 ? heardOwn(moved, fighter(room), at - 60, at, "mountains1") : moved;
+    };
+    for (let at = 1016; at <= 1000 + after + 3000; at += 16) {
+      const room = at - 60 >= 1000 + after ? bumped : landed;
+      own = step(own, at, room);
+      walker = step(walker, at, room);
+      // Under 0.03 the phone leaves an error be.
+      if (at >= 1000 + after) expect(Math.hypot(own.x - walker.x, own.z - walker.z), `at ${at}`).toBeLessThan(0.03);
+    }
+    expect(Math.hypot(own.x - bumped.x, own.z - bumped.z)).toBeLessThan(0.05);
+  });
+});
+
 describe("auto-lock facing after a kill", () => {
   test("a sword swing started facing a locked monster holds that heading when the monster dies mid swing, then turns to the stick after", () => {
     let held: AttackFacing = null;
