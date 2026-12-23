@@ -1,13 +1,14 @@
 import { hapticSelect } from "@/components/ui";
 import { advance, useGameLoop, useWebKeys } from "@/components/games/useGameLoop";
 import { autoStep, drop, newStack, perfectLine, stacked, stepStack, type Bale, type StackState } from "@/lib/games/stack";
+import { stackSky } from "@/lib/games/stackSky";
 import { STACK } from "@/lib/games/stackTuning";
 import { GAME_VIEWS } from "@/lib/games/playArea";
 import type { Size } from "@/lib/games/fit";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
 import { useEffect, useMemo, useState } from "react";
-import { PanResponder, StyleSheet, Text, View } from "react-native";
+import { Image, PanResponder, StyleSheet, Text, View } from "react-native";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
 import { useBoardReach } from "./boardReach";
 
@@ -18,6 +19,17 @@ const FRESH_STACK = () => newStack(PHONE_BOARD.width, PHONE_BOARD.height);
 const DROP_KEYS = new Set([" ", "ArrowDown", "Enter", "s", "S"]);
 const H = STACK.baleHeight;
 const PALLET = 12;
+const FARM = require("../../../assets/images/arcade/stack-farm.png") as number;
+const YARD = require("../../../assets/images/arcade/stack-yard.png") as number;
+const CLOUD = require("../../../assets/images/arcade/stack-cloud.png") as number;
+const STRAW = require("../../../assets/images/arcade/stack-straw.png") as number;
+const STARS = require("../../../assets/images/arcade/stack-stars.png") as number;
+const GLOW = require("../../../assets/images/arcade/stack-glow.png") as number;
+const MOON = require("../../../assets/images/arcade/runner-moon.png") as number;
+/** The farm sinks out of sight slower than the stack rises past it. */
+const FARM_DRIFT = 0.6;
+const STARS_DRIFT = 0.12;
+const STRAW_WIDTH = 200;
 /** Clouds over the garden, as shares of the board; they drift down slower than the stack as it rises. */
 const CLOUDS = [
   { id: "a", x: 0.08, y: 0.1, w: 96 },
@@ -29,9 +41,14 @@ const CLOUD_DRIFT = 0.3;
 /** Where a world height lands on the board, from its top. */
 const screenY = (state: StackState, y: number) => state.height - STACK.ground - y + state.camera;
 
+/** The straw at its own size, cropped by the bale, so a cut never squeezes it. */
+const Straw = ({ width }: { width: number }) => (
+  <Image source={STRAW} fadeDuration={0} style={[styles.straw, { left: (width - STRAW_WIDTH) / 2 - 1.5 }]} />
+);
+
 const BaleView = ({ bale, top, testID }: { bale: Bale; top: number; testID?: string }) => (
   <View testID={testID} style={[styles.bale, { width: bale.w, transform: [{ translateX: bale.x }, { translateY: top }] }]}>
-    <View style={styles.straw} />
+    <Straw width={bale.w} />
     {bale.w >= 24 ? <View style={[styles.twine, { left: bale.w * 0.25 - 2 }]} /> : null}
     {bale.w >= 24 ? <View style={[styles.twine, { left: bale.w * 0.75 - 2 }]} /> : null}
   </View>
@@ -47,17 +64,58 @@ const Scene = ({ state }: { state: StackState }) => {
   const topIndex = state.bales.length - 1;
   const line = perfectLine(state);
   const sliding = state.moving;
+  const { night } = stackSky(state);
+  const span = state.width + reach.left + reach.right;
+  const farmHeight = (span * 450) / 390;
+  const farmSunk = state.camera * FARM_DRIFT;
+  const starShift = (state.camera * STARS_DRIFT) % state.height;
   const cloudShift = state.camera * CLOUD_DRIFT;
   return (
     <View testID="stack-board" style={[styles.board, { width: state.width, height: state.height }]}>
+      <Image
+        source={GLOW}
+        fadeDuration={0}
+        resizeMode="stretch"
+        style={[styles.sky, { left: -reach.left, top: -reach.top, width: span, height: state.height + reach.top + reach.bottom, opacity: 1 - 0.75 * night }]}
+      />
+      {night > 0 ? (
+        <View style={[styles.night, { left: -reach.left, top: -reach.top, width: span, height: state.height + reach.top + reach.bottom, opacity: night }]}>
+          {[-1, 0, 1].map((copy) => (
+            <Image
+              key={copy}
+              source={STARS}
+              fadeDuration={0}
+              resizeMode="stretch"
+              style={[styles.sky, { width: span, height: state.height, transform: [{ translateY: reach.top + starShift + copy * state.height }] }]}
+            />
+          ))}
+          <Image source={MOON} fadeDuration={0} style={styles.moon} />
+        </View>
+      ) : null}
       {CLOUDS.map((cloud) => {
         // Each cloud comes round again below once the view has risen past it.
         const span = state.height + 60;
         const y = ((((cloud.y * state.height + cloudShift) % span) + span) % span) - 40;
-        return <View key={cloud.id} style={[styles.cloud, { width: cloud.w, left: cloud.x * state.width, top: y }]} />;
+return (
+          <Image
+            key={cloud.id}
+            source={CLOUD}
+            fadeDuration={0}
+            style={[styles.cloud, { width: cloud.w, height: (cloud.w * 8) / 15, left: cloud.x * state.width, top: y, opacity: 0.9 - 0.62 * night }]}
+          />
+        );
       })}
+      {farmSunk < farmHeight ? (
+        <Image
+          source={FARM}
+          fadeDuration={0}
+          resizeMode="stretch"
+          style={[styles.sky, { left: -reach.left, top: state.height + reach.bottom - farmHeight + 40, width: span, height: farmHeight, transform: [{ translateY: farmSunk }] }]}
+        />
+      ) : null}
       {ground < state.height + reach.bottom ? (
         <View style={[styles.lawn, { top: ground + PALLET, left: -reach.left, right: -reach.right, height: STACK.ground - PALLET + reach.bottom }]}>
+          <Image source={YARD} fadeDuration={0} resizeMode="stretch" style={[styles.sky, { width: span, height: STACK.ground - PALLET }]} />
           <View style={[styles.pallet, { left: reach.left + state.bales[0].x - 10, width: state.bales[0].w + 20 }]}>
             <View style={styles.palletSlat} />
           </View>
@@ -76,7 +134,7 @@ const Scene = ({ state }: { state: StackState }) => {
             { width: piece.w, transform: [{ translateX: piece.x }, { translateY: screenY(state, piece.y + H) }, { rotate: `${piece.angle}deg` }] },
           ]}
         >
-          <View style={styles.straw} />
+          <Straw width={piece.w} />
         </View>
       ))}
       {line ? (
@@ -113,6 +171,7 @@ export const StackGame = ({
   const { width, height } = board ?? PHONE_BOARD;
   const preview = useMemo(() => newStack(width, height), [width, height]);
   const scene = run ?? preview;
+  const { sky, dark } = stackSky(scene);
   const step = useMemo(() => (autoplay ? autoStep(autoplay) : stepStack), [autoplay]);
 
   useGameLoop(phase === "playing" && active && !session.paused, (dt) => setRun((state) => state && advance(state, dt, step)));
@@ -159,9 +218,9 @@ export const StackGame = ({
   return (
     <GameFrame
       game="stack"
-      background={worldColours.sky}
-      ink={c.ink}
-      statusBar="dark"
+      background={sky}
+      ink={dark ? c.perfect : c.ink}
+      statusBar={dark ? "light" : "dark"}
       session={session}
       score={run?.score ?? 0}
       world={run ? { width: run.width, height: run.height } : board}
@@ -180,7 +239,10 @@ export const StackGame = ({
 
 const styles = StyleSheet.create({
   board: { overflow: "visible" },
-  cloud: { position: "absolute", height: 26, borderRadius: 13, backgroundColor: c.cloud, opacity: 0.85 },
+  cloud: { position: "absolute" },
+  sky: { position: "absolute", left: 0, top: 0 },
+  night: { position: "absolute", overflow: "hidden" },
+  moon: { position: "absolute", right: 6, top: 26, width: 150, height: 150 },
   lawn: { position: "absolute", backgroundColor: worldColours.lawn },
   pallet: { position: "absolute", top: -PALLET, height: PALLET, borderRadius: 2, backgroundColor: c.pallet, borderBottomWidth: 3, borderColor: c.palletDark },
   palletSlat: { position: "absolute", left: 6, right: 6, top: 3, height: 2, backgroundColor: c.palletDark, opacity: 0.5 },
@@ -191,12 +253,12 @@ const styles = StyleSheet.create({
     height: H,
     borderRadius: 4,
     backgroundColor: c.hay,
-    borderBottomWidth: 4,
-    borderColor: c.hayDark,
+    borderWidth: 1.5,
+    borderColor: c.palletDark,
     overflow: "hidden",
   },
-  straw: { position: "absolute", left: 3, right: 3, top: 7, height: 3, borderRadius: 2, backgroundColor: c.hayLight },
-  twine: { position: "absolute", top: 0, bottom: 0, width: 4, backgroundColor: c.twine, opacity: 0.8 },
+  straw: { position: "absolute", top: -1.5, width: STRAW_WIDTH, height: H },
+  twine: { position: "absolute", top: 0, bottom: 0, width: 4, backgroundColor: c.twine },
   perfect: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   perfectText: {
     fontFamily: fonts.display,

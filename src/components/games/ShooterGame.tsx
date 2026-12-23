@@ -1,9 +1,9 @@
 import { advance, useGameLoop, useWebKeys } from "@/components/games/useGameLoop";
-import { newSeed, random } from "@/lib/games/random";
+import { newSeed } from "@/lib/games/random";
 import { moveShooter, newShooter, SHOOTER, shooterAt, stepShooter, type ShooterState } from "@/lib/games/shooter";
 import { fixedColours } from "@/theme";
 import { memo, useMemo, useRef, useState } from "react";
-import { PanResponder, StyleSheet, View } from "react-native";
+import { Image, PanResponder, StyleSheet, View } from "react-native";
 import { GameFrame, startHintFor, useGameSession, useLatest } from "./GameFrame";
 import type { LeaveGuard } from "./GameFrame";
 import type { Size } from "@/lib/games/fit";
@@ -15,42 +15,30 @@ const PHONE_BOARD = { width: 390, height: GAME_VIEWS.shooter.size };
 /** A new run, to check a run kept on the phone against (useGameSession). */
 const FRESH_SHOOTER = () => newShooter(PHONE_BOARD.width, PHONE_BOARD.height, 1);
 /** Arrow keys move the plane this many points a second. */
+const SKY = require("../../../assets/images/arcade/shooter-sky.png") as number;
+const STARS = require("../../../assets/images/arcade/shooter-stars.png") as number;
+const WISPS = require("../../../assets/images/arcade/shooter-wisps.png") as number;
+const PLANE = require("../../../assets/images/arcade/shooter-plane.png") as number;
+const ENEMIES = {
+  small: { source: require("../../../assets/images/arcade/shooter-small.png") as number, size: SHOOTER.smallRadius * 2 },
+  fast: { source: require("../../../assets/images/arcade/shooter-fast.png") as number, size: SHOOTER.fastRadius * 2 },
+  big: { source: require("../../../assets/images/arcade/shooter-big.png") as number, size: SHOOTER.bigRadius * 2 },
+  giant: { source: require("../../../assets/images/arcade/shooter-giant.png") as number, size: SHOOTER.giantRadius * 2 },
+};
+/** How fast the stars and the cloud go by, in board units a second. */
+const STARS_SPEED = 9;
+const WISPS_SPEED = 30;
 const KEY_SPEED = 340;
 
 const at = (x: number, y: number, size: number) => ({
   transform: [{ translateX: x - size / 2 }, { translateY: y - size / 2 }],
 });
 
-const Stars = memo(function Stars({ width, height }: Size) {
-  const stars = useMemo(() => {
-    const rng = { seed: 11 };
-    return Array.from({ length: 40 }, (_, i) => ({
-      id: i,
-      x: random(rng) * width,
-      y: random(rng) * height,
-      size: i % 5 === 0 ? 3 : 2,
-    }));
-  }, [width, height]);
-  return (
-    <>
-      {stars.map((star) => (
-        <View
-          key={star.id}
-          style={[styles.dot, { width: star.size, height: star.size, backgroundColor: c.star }, at(star.x, star.y, star.size)]}
-        />
-      ))}
-    </>
-  );
-});
-
 const Plane = ({ x, y }: { x: number; y: number }) => {
   const s = SHOOTER.planeSize;
   return (
     <View testID="shooter-plane" style={[styles.entity, { width: s, height: s }, at(x, y, s)]} pointerEvents="none">
-      <View style={[styles.wings, { backgroundColor: c.wing }]} />
-      <View style={[styles.fuselage, { backgroundColor: c.plane }]} />
-      <View style={[styles.tail, { backgroundColor: c.wing }]} />
-      <View style={[styles.core, { backgroundColor: c.core }]} />
+      <Image source={PLANE} fadeDuration={0} style={{ width: s, height: s }} />
     </View>
   );
 };
@@ -70,40 +58,8 @@ const Scene = ({ state }: { state: ShooterState }) => (
       );
     })}
     {state.enemies.map((enemy) => {
-      const radius =
-        enemy.kind === "giant"
-          ? SHOOTER.giantRadius
-          : enemy.kind === "big"
-            ? SHOOTER.bigRadius
-            : enemy.kind === "fast"
-              ? SHOOTER.fastRadius
-              : SHOOTER.smallRadius;
-      const size = radius * 2;
-      const colour =
-        enemy.kind === "giant" ? c.enemyGiant : enemy.kind === "big" ? c.enemyBig : enemy.kind === "fast" ? c.enemyFast : c.enemy;
-      const shape = enemy.kind === "fast" ? [{ rotate: "45deg" }] : [];
-      const eyes = enemy.kind === "giant" ? 3 : enemy.kind === "big" ? 2 : 1;
-      return (
-        <View
-          key={enemy.id}
-          style={[
-            styles.enemy,
-            {
-              width: size,
-              height: size,
-              borderRadius: enemy.kind === "fast" ? 5 : size / 3,
-              backgroundColor: colour,
-              borderWidth: enemy.kind === "giant" ? 3 : 0,
-              borderColor: enemy.kind === "giant" ? c.enemyGiantRim : undefined,
-              transform: [{ translateX: enemy.x - size / 2 }, { translateY: enemy.y - size / 2 }, ...shape],
-            },
-          ]}
-        >
-          {Array.from({ length: eyes }, (_, i) => (
-            <View key={i} style={[styles.eye, { backgroundColor: c.enemyEye }]} />
-          ))}
-        </View>
-      );
+      const { source, size } = ENEMIES[enemy.kind];
+      return <Image key={enemy.id} source={source} fadeDuration={0} style={[styles.enemy, { width: size, height: size }, at(enemy.x, enemy.y, size)]} />;
     })}
     <Plane x={state.player.x} y={state.player.y} />
     {state.bullets.map((bullet) => (
@@ -115,17 +71,32 @@ const Scene = ({ state }: { state: ShooterState }) => (
   </>
 );
 
-const Sky = ({ width, height }: Size) => {
-  const reach = useBoardReach();
+/** One seamless picture going by, twice over so it always covers the sky. */
+const Passing = ({ source, width, height, shift }: Size & { source: number; shift: number }) => (
+  <View style={[styles.passing, { transform: [{ translateY: (shift % height) - height }] }]}>
+    <PassingPair source={source} width={width} height={height} />
+  </View>
+);
+
+const PassingPair = memo(function PassingPair({ source, width, height }: Size & { source: number }) {
   return (
-    <View
-      style={[
-        styles.clip,
-        { left: -reach.left, top: -reach.top, width: width + reach.left + reach.right, height: height + reach.top + reach.bottom },
-      ]}
-      pointerEvents="none"
-    >
-      <Stars width={width + reach.left + reach.right} height={height + reach.top + reach.bottom} />
+    <>
+      {[0, height].map((top) => (
+        <Image key={top} source={source} fadeDuration={0} resizeMode="stretch" style={[styles.passing, { top, width, height }]} />
+      ))}
+    </>
+  );
+});
+
+const Sky = ({ width, height, time }: Size & { time: number }) => {
+  const reach = useBoardReach();
+  const wide = width + reach.left + reach.right;
+  const tall = height + reach.top + reach.bottom;
+  return (
+    <View style={[styles.clip, { left: -reach.left, top: -reach.top, width: wide, height: tall }]} pointerEvents="none">
+      <Image source={SKY} fadeDuration={0} resizeMode="cover" style={[styles.passing, { width: wide, height: tall }]} />
+      <Passing source={STARS} width={wide} height={tall} shift={time * STARS_SPEED} />
+      <Passing source={WISPS} width={wide} height={tall} shift={time * WISPS_SPEED} />
     </View>
   );
 };
@@ -216,7 +187,7 @@ export const ShooterGame = ({
       guard={guard}
       onLeaderboard={onLeaderboard}
     >
-      <Sky width={world?.width ?? width} height={world?.height ?? height} />
+      <Sky width={world?.width ?? width} height={world?.height ?? height} time={(run ?? preview).time} />
       <View style={[styles.clip, { width: world?.width ?? width, height: world?.height ?? height }]} pointerEvents="none">
         <Scene state={run ?? preview} />
       </View>
@@ -225,23 +196,10 @@ export const ShooterGame = ({
 };
 
 const styles = StyleSheet.create({
-  dot: { position: "absolute", left: 0, top: 0, borderRadius: 2, opacity: 0.7 },
+  passing: { position: "absolute", left: 0, top: 0 },
   clip: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
   entity: { position: "absolute", left: 0, top: 0, alignItems: "center" },
-  fuselage: { position: "absolute", width: 10, height: 30, top: 2, borderRadius: 5 },
-  wings: { position: "absolute", width: 34, height: 9, top: 14, borderRadius: 4 },
-  tail: { position: "absolute", width: 16, height: 6, top: 26, borderRadius: 3 },
-  core: { position: "absolute", width: 8, height: 8, top: 13, borderRadius: 4 },
   shot: { position: "absolute", left: 0, top: 0, width: 6, height: 14, borderRadius: 3 },
-  enemy: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-  },
-  eye: { width: 7, height: 7, borderRadius: 4 },
+  enemy: { position: "absolute", left: 0, top: 0 },
   bullet: { position: "absolute", left: 0, top: 0, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
 });

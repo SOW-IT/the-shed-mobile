@@ -441,6 +441,374 @@ function paint() {
   fill("#fffdf2", "M24 5Q25 21 43 24Q25 26 24 43Q23 26 5 24Q23 22 24 5Z");
   save("hop-star");
 
+  // Mystic Man. A moonlit wood with old ruins, in three depths that all wrap
+  // at 760 units. Everything behind the path is a soft shape with no outline
+  // and stands in mist, never on the stones, so only obstacles look solid.
+  const wrapped = (span, x, draw) => {
+    for (const px of [x - span, x, x + span]) draw(px);
+  };
+  const skyline = (colour, base, waves, floor, span = 760) => {
+    c.fillStyle = colour;
+    c.beginPath();
+    c.moveTo(0, floor);
+    for (let x = 0; x <= span; x += 2) {
+      c.lineTo(x, waves.reduce((y, [turns, swell, start]) => y - swell * Math.sin((turns * x * 2 * Math.PI) / span + start), base));
+    }
+    c.lineTo(span, floor);
+    c.fill();
+  };
+  size(200, 200);
+  const moonlight = c.createRadialGradient(100, 100, 20, 100, 100, 100);
+  moonlight.addColorStop(0, "#ffe9d08c");
+  moonlight.addColorStop(0.35, "#e9b9d233");
+  moonlight.addColorStop(1, "#e9b9d200");
+  c.fillStyle = moonlight;
+  c.fillRect(0, 0, 200, 200);
+  at(100, 100, 24, 24, () => {
+    fill("#fdeedd", "M-1 0A1 1 0 1 0 1 0A1 1 0 1 0 -1 0");
+    fill("#e3c4c2", "M-0.5 -0.45A0.24 0.2 0 1 0 -0.02 -0.45A0.24 0.2 0 1 0 -0.5 -0.45M0.18 0.1A0.3 0.26 0 1 0 0.78 0.1A0.3 0.26 0 1 0 0.18 0.1M-0.5 0.42A0.18 0.14 0 1 0 -0.14 0.42A0.18 0.14 0 1 0 -0.5 0.42");
+  });
+  save("runner-moon");
+
+  size(1520, 480);
+  c.scale(2, 2);
+  for (let i = 0; i < 90; i++) {
+    const r = 0.4 + random() ** 4 * 1.1;
+    c.fillStyle = random() < 0.2 ? "#ffdcb8b0" : "#cbb8f080";
+    c.fillRect(random() * 758, random() * 130, r, r);
+  }
+  skyline("#3c2a5c", 118, [[2, 24, 0.4], [5, 13, 2.1], [11, 5, 0.8]], 240);
+  skyline("#463567", 156, [[3, 15, 1.7], [7, 8, 0.2], [17, 3, 1]], 240);
+  for (let x = 0; x < 760; x += 5 + random() * 9) {
+    const h = 26 + random() * 30;
+    const y = 190 - 9 * Math.sin((x * 4 * Math.PI) / 760) - h;
+    wrapped(760, x, (px) => at(px, y, h / 100, h / 100, () => fill("#392957", fir)));
+  }
+  fill("#392957", "M0 176H760V240H0Z");
+  c.fillStyle = wash(240, "#5b539000", "#5b539000", "#5b539000", "#5b539070", "#4a4a80");
+  c.fillRect(0, 0, 760, 240);
+  save("runner-ridges");
+
+  // Arches, columns and leaning stones among tall firs.
+  size(1520, 420);
+  c.scale(2, 2);
+  const dark = "#281a41";
+  const lit = "#51407a";
+  for (let x = 4; x < 760; x += 13 + random() * 34) {
+    const h = 70 + random() * 92;
+    wrapped(760, x, (px) => at(px, 206 - h, h / 100, h / 100, () => fill("#2f204a", fir)));
+  }
+  const arch = (x, y, k) => at(x, y, k, k, () => {
+    fill(dark, "M-46 0V-84Q-46 -128 0 -132Q46 -128 46 -84V0H26V-82Q24 -108 0 -110Q-24 -108 -26 -82V0Z");
+    fill(lit, "M46 -84V0H41V-84Q41 -120 4 -127Q44 -124 46 -84M-26 -82V0H-30V-82Q-29 -106 -10 -111Q-25 -104 -26 -82");
+    fill("#5d4c84", "M-8 -133L8 -133L6 -111H-6Z");
+    fill("#4a5f63", "M-46 -84Q-44 -108 -30 -120L-22 -121Q-38 -108 -39 -84L-42 -62Z");
+  });
+  const column = (x, y, k, broken) => at(x, y, k, k, () => {
+    fill(dark, broken ? "M-9 0V-66L-3 -73L2 -64L9 -70V0Z" : "M-9 0V-98H-14V-108H14V-98H9V0Z");
+    fill(lit, broken ? "M5 0V-67L9 -70V0Z" : "M5 0V-98H14V-108H10V-100H5Z");
+    fill("#2b1b43", "M-4 0V-60H-2V0ZM1 0V-58H2V0Z");
+  });
+  const stone = (x, y, k, lean) => at(x, y, k, k, () => {
+    c.rotate(lean);
+    fill(dark, "M-15 4L-13 -58Q-4 -70 8 -64L15 4Z");
+    fill(lit, "M8 -64L15 4H10L4 -64Z");
+  });
+  arch(150, 214, 1);
+  column(236, 214, 0.9, true);
+  column(268, 214, 1, false);
+  stone(356, 214, 0.9, -0.1);
+  stone(389, 214, 0.62, 0.13);
+  arch(517, 214, 0.78);
+  column(596, 214, 0.82, false);
+  column(626, 214, 0.76, true);
+  stone(706, 214, 1.02, 0.07);
+  // The mist hides every foot.
+  c.globalCompositeOperation = "destination-out";
+  c.fillStyle = wash(210, "#0000", "#0000", "#0000", "#0000009a", "#000");
+  c.fillRect(0, 0, 760, 210);
+  save("runner-ruins");
+
+  // The path: worn slabs with moss in the joints. Its top edge is dead level.
+  size(1520, 96);
+  c.scale(2, 2);
+  fill(wash(48, "#4a3560", "#2a1b40", "#1e1430"), "M0 0H760V48H0Z");
+  for (let row = 0; row < 3; row++) {
+    const y = [3, 15, 30][row];
+    const h = [10, 13, 18][row];
+    let x = row * 21;
+    const first = x;
+    while (x < 760 + first) {
+      const left = 760 + first - x;
+      const w = left < 78 ? left : 34 + random() * 44;
+      const tone = ["#6a5183", "#543d6e", "#3d2a55"][row];
+      wrapped(760, x, (px) => {
+        fill(tone, `M${px + 3} ${y}H${px + w - 4}L${px + w - 1} ${y + 3}V${y + h - 2}H${px + 1}V${y + 3}Z`);
+        fill("#ffffff16", `M${px + 3} ${y}H${px + w - 4}L${px + w - 2} ${y + 2}H${px + 2}Z`);
+      });
+      if (random() < 0.4) wrapped(760, x, (px) => fill("#5f7d5a88", `M${px - 2} ${y + h}Q${px + 1} ${y + 2} ${px + 7} ${y + 1}Q${px + 5} ${y + 5} ${px + 5} ${y + h}Z`));
+      x += w;
+    }
+  }
+  fill("#e5ad66", "M0 0H760V2H0Z");
+  save("runner-path");
+
+  // Obstacle surfaces: shading over each one's own colour and outline.
+  size(120, 300);
+  fill("#ffffff30", "M0 0H120V300H0Z");
+  fill("#ffffff52", "M0 0H70L40 20L30 90L0 110Z");
+  fill("#2b1b3f59", "M120 0V300H78L88 190L74 120L92 40Z");
+  fill("#2b1b3f66", "M30 90L52 120L48 126L22 94ZM88 190L60 214L62 220L90 200Z");
+  fill("#6f9a62", "M0 0H120V14Q104 34 96 18Q86 12 80 30Q70 46 62 22Q48 10 38 26Q28 40 22 20L0 30Z");
+  fill("#a9c77a", "M0 0H120V7Q60 16 0 9Z");
+  save("runner-stone");
+  size(120, 300);
+  fill("#ffffff3d", "M0 0H34L22 300H0Z");
+  fill("#2b1b3f59", "M120 0V300H86L94 0Z");
+  fill("#fff1c8", "M60 62L84 96L60 130L36 96ZM60 80L49 96L60 112L71 96ZM36 148L60 170L84 148V160L60 182L36 160ZM36 176L60 198L84 176V188L60 210L36 188Z");
+  fill("#2b1b3f55", "M0 236H120V242H0ZM0 38H120V44H0Z");
+  fill("#6f9a62", "M0 0H120V12Q92 26 84 14Q70 34 56 14Q30 24 22 14L0 26Z");
+  save("runner-monolith");
+  size(240, 110);
+  fill(wash(110, "#ffffff52", "#ffffff00", "#2b1b3f66"), "M0 0H240V110H0Z");
+  for (let i = 0; i < 16; i++) fill(i % 2 ? "#2b1b3f4d" : "#ffdfa638", `M${50 + random() * 60} ${8 + i * 6}Q140 ${4 + i * 6 + random() * 6} ${170 + random() * 70} ${8 + i * 6}V${10 + i * 6}Q140 ${7 + i * 6} 50 ${10 + i * 6}Z`);
+  fill("#6f9a62", "M96 0H220Q206 20 190 8Q176 26 158 8Q136 18 126 8Q112 16 96 0Z");
+  save("runner-bark");
+  // A brass lantern spirit: two lit eyes in a hooped shell.
+  size(200, 100);
+  fill(wash(100, "#fff2b480", "#fff2b400", "#6b3d1080"), "M0 0H200V100H0Z");
+  fill("#8a5a1c88", "M30 0H40V100H30ZM160 0H170V100H160Z");
+  fill("#fff6c89a", "M40 0H44V100H40ZM170 0H174V100H170Z");
+  fill("#3a2140", "M56 32Q74 18 92 32V62Q74 76 56 62ZM108 32Q126 18 144 32V62Q126 76 108 62Z");
+  fill("#aefaff", "M66 38Q74 32 82 38V54Q74 60 66 54ZM118 38Q126 32 134 38V54Q126 60 118 54Z");
+  save("runner-spirit");
+  // Vines: one strand, and the clump that marks how low they hang.
+  size(48, 600);
+  fill("#3e6b3a", "M21 0H27Q31 150 25 300T27 600H20Q14 450 22 300T21 0Z");
+  for (let y = 12; y < 590; y += 26 + random() * 16) {
+    const side = random() < 0.5 ? -1 : 1;
+    at(24, y, side, 1, () => {
+      fill("#5b8f4e", "M0 0Q14 -14 22 2Q12 14 0 4Z");
+      fill("#93bb68", "M2 0Q12 -9 20 1Q10 2 2 2Z");
+    });
+  }
+  save("runner-vine");
+  size(300, 66);
+  fill("#3e6b3a", "M0 33Q0 0 33 0H267Q300 0 300 33T267 66H33Q0 66 0 33Z");
+  fill("#6fa05a", "M6 33Q6 6 33 6H267Q294 6 294 33T267 58H33Q6 58 6 33Z");
+  for (let i = 0; i < 44; i++) {
+    at(18 + random() * 264, 14 + random() * 38, 1, 1, () => {
+      c.rotate(random() * 6.3);
+      fill(["#87b765", "#5b8f4e", "#a9cd77"][i % 3], "M-10 0Q0 -9 11 0Q0 9 -10 0Z");
+    });
+  }
+  save("runner-leaves");
+
+  // Mystic Man himself, standing and sliding. His legs and cape are live.
+  size(112, 192);
+  c.scale(4, 4);
+  fill("#fff1e6", "M14 -0.5L22.5 10Q25 13 25 17Q24.8 21.6 22 24Q26 27 26 33L26.6 46.8H2.6L3.4 33Q3.6 27 7 24Q3.2 21 3.2 16.4Q3.4 12 6.4 9.4Z");
+  fill("#ff6f59", "M14 2L21.4 11Q23.6 13.6 23.6 17Q23.2 21.6 19.6 23.6Q24.4 26.6 24.6 33L25 45.4H4.2L4.8 33Q5.2 26.6 9 23.6Q4.8 21.4 4.6 16.6Q4.8 13 7.6 10.4Z");
+  fill("#d9503f", "M14 2L21.4 11Q23.6 13.6 23.6 17Q23.2 21.6 19.6 23.6Q24.4 26.6 24.6 33L25 45.4H18.6Q21 33 16.6 24.4Q21 21 20 15.6Q18.6 9 14 2ZM9 45.4Q8 36 10.6 29Q11.4 38 11.4 45.4Z");
+  fill("#ff9c80", "M13.4 4.6L8.6 11Q6 13.4 6 16Q8.4 9.6 13.4 4.6M9.4 25.6Q6.4 28 6.2 35L6 41Q7.4 31 9.4 25.6");
+  fill("#1a0f2e", "M8.2 17Q8.4 11.4 15 11.4Q22 11.4 22 17T15.4 22.4Q8.4 22.4 8.2 17Z");
+  fill("#9bf6ff", "M12.4 15.2Q13.8 14.4 14.8 16V18.4Q13.4 19.4 12.2 18ZM17.4 16Q18.6 14.4 20 15.2L20.2 18Q19 19.4 17.4 18.4Z");
+  fill("#ffffff", "M12.8 15.6H13.8V16.6H12.8ZM18.4 15.6H19.4V16.6H18.4Z");
+  fill("#fff1e6", "M4.4 42H25L25 44H4.2ZM14.6 28L18.4 32L14.6 36L10.8 32Z");
+  fill("#f2b84b", "M14.6 29.8L16.8 32L14.6 34.2L12.4 32Z");
+  save("runner-man");
+  size(160, 104);
+  c.scale(4, 4);
+  fill("#fff1e6", "M0 13L8 9Q14 7 22 9.4Q23 1.4 31 1.2Q40 1.6 40 11Q39.8 18 34 20.4Q33 26 27 26H8Q3 25 5 19Z");
+  fill("#ff6f59", "M2.4 13.4L8.6 10.6Q15 8.6 23.4 11Q24 3 31 2.8Q38.4 3 38.4 11Q38.2 17 32.8 19.2Q32 24.6 27 24.6H8.6Q5 24 6.6 18.6Z");
+  fill("#d9503f", "M2.4 13.4L8.6 10.6Q9 16 14 18.6T32.8 19.2Q32 24.6 27 24.6H8.6Q5 24 6.6 18.6Z");
+  fill("#1a0f2e", "M27 11Q27.4 6 32.6 6Q37.4 6.2 37.4 11T32.4 16Q27.2 16 27 11Z");
+  fill("#9bf6ff", "M29.4 9.4Q30.6 8.6 31.6 10V12Q30.4 13 29.4 11.8ZM33.6 10Q34.8 8.6 36 9.4V11.8Q35 13 33.6 12Z");
+  fill("#fff1e6", "M8 21.6H31.8L31 23.4H7.6Z");
+  save("runner-slide");
+
+  // Shooter. High over the clouds on a clear night. The sky stays darker than
+  // anything that can hurt you, with no pink, no white and no round specks.
+  size(312, 560);
+  c.scale(0.8, 0.8);
+  fill(wash(700, "#0a1230", "#101c48", "#1a2a62", "#24356e"), "M0 0H390V700H0Z");
+  for (const [x, y, r, colour] of [[70, 210, 210, "#4a2f7a"], [330, 420, 240, "#1f4a80"], [120, 610, 220, "#3a3480"]]) {
+    const haze = c.createRadialGradient(x, y, 0, x, y, r);
+    haze.addColorStop(0, colour + "50");
+    haze.addColorStop(1, colour + "00");
+    c.fillStyle = haze;
+    c.fillRect(0, 0, 390, 700);
+  }
+  at(312, 128, 74, 74, () => {
+    const body = "M-1 0A1 1 0 1 0 1 0A1 1 0 1 0 -1 0";
+    fill("#22336a", body);
+    c.save();
+    c.clip(new Path2D(body));
+    fill("#2c4080", "M-1 -0.62Q0 -0.4 1 -0.66V-0.4Q0 -0.16 -1 -0.36ZM-1 0.06Q0 0.3 1 0.02V0.16Q0 0.46 -1 0.2Z");
+    fill("#0e183c99", "M0.1 -1.1Q0.95 0 0.1 1.1H1.2V-1.1Z");
+    c.restore();
+    c.rotate(-0.36);
+    fill("#3a4f92", "M-1.62 0Q-1.5 0.36 0 0.38T1.62 0Q1.5 0.24 0 0.25T-1.62 0Z");
+  });
+  save("shooter-sky");
+
+  // Stars and wisps of cloud, each one board tall and seamless top to bottom.
+  size(468, 840);
+  c.scale(1.2, 1.2);
+  for (let i = 0; i < 120; i++) {
+    const r = 0.5 + random() ** 4 * 1.2;
+    c.fillStyle = random() < 0.25 ? "#c9b8f088" : "#a9c0ff80";
+    c.fillRect(random() * 388, 2 + random() * 694, r, r);
+  }
+  save("shooter-stars");
+  size(156, 280);
+  c.scale(0.4, 0.4);
+  c.filter = "blur(4px)";
+  for (const [x, y, w, h] of [[40, 90, 190, 26], [250, 128, 150, 20], [320, 330, 170, 28], [120, 372, 130, 18], [60, 560, 210, 30], [300, 604, 140, 18]]) {
+    wrapped(700, y, (py) => at(x, py, w, h, () => {
+      fill("#7f9be030", "M-0.9 0.2Q-0.5 -0.9 0 -0.5Q0.4 -1.2 0.7 -0.2Q1.1 0.2 0.5 0.5T-0.9 0.2Z");
+      fill("#a5b9f01c", "M-0.6 0Q-0.2 -0.8 0.2 -0.5Q0.6 -0.6 0.6 0Z");
+    }));
+  }
+  c.filter = "none";
+  save("shooter-wisps");
+
+  // The plane, nose up, with its small bright heart where it can be hit.
+  size(136, 136);
+  c.scale(4, 4);
+  fill("#0a1230", "M17 0Q21 2 21.4 9L34 16.4V22L21 21.4L20.4 26L26 30V33.6H8V30L13.6 26L13 21.4L0 22V16.4L12.6 9Q13 2 17 0Z");
+  fill("#bcdccd", "M13 10.4L1.4 17V20.6L13.4 19.8ZM21 10.4L32.6 17V20.6L20.6 19.8ZM14 27L9.4 30.6V32.2H24.6V30.6L20 27Z");
+  fill("#8fbfae", "M1.4 19V20.6L13.4 19.8V18ZM32.6 19V20.6L20.6 19.8V18ZM9.4 31.2V32.2H24.6V31.2Z");
+  fill("#f2b84b", "M1.4 17L5 14.9V20.3L1.4 20.6ZM32.6 17L29 14.9V20.3L32.6 20.6Z");
+  fill("#f5f3e3", "M17 1.4Q20 4 20 11L19.2 28H14.8L14 11Q14 4 17 1.4Z");
+  fill("#ffffff", "M16.6 2.6Q14.8 6 15 12L15.6 26H16.6Z");
+  fill("#ff4d6d", "M13 17A4 4 0 1 0 21 17A4 4 0 1 0 13 17");
+  fill("#ffb3c1", "M14.6 16A1.6 1.4 0 1 0 17.8 16A1.6 1.4 0 1 0 14.6 16");
+  save("shooter-plane");
+
+  // Four kinds of enemy, told apart by outline first and colour second. Each
+  // fills the circle that shots land on.
+  const ring = "M-1 0A1 1 0 1 0 1 0A1 1 0 1 0 -1 0";
+  size(120, 120);
+  at(60, 60, 60, 60, () => {
+    fill("#4a2030", "M0 0.98L-0.34 0.62L-0.98 0.5L-0.86 -0.12L-0.98 -0.72L-0.36 -0.7L0 -0.96L0.36 -0.7L0.98 -0.72L0.86 -0.12L0.98 0.5L0.34 0.62Z");
+    fill("#e08a63", "M-0.3 0.5L-0.86 0.4L-0.74 -0.1L-0.84 -0.6L-0.3 -0.56ZM0.3 0.5L0.86 0.4L0.74 -0.1L0.84 -0.6L0.3 -0.56Z");
+    fill("#f6b48c", "M-0.36 -0.5L-0.78 -0.54L-0.7 -0.2L-0.36 -0.2ZM0.36 -0.5L0.78 -0.54L0.7 -0.2L0.36 -0.2Z");
+    fill("#c96f4c", "M0 0.84L-0.3 0.5V-0.56L0 -0.82L0.3 -0.56V0.5Z");
+    at(0, 0.16, 0.27, 0.27, () => fill("#2b1b3f", ring));
+    at(0, 0.16, 0.15, 0.15, () => fill("#ffe39a", ring));
+  });
+  save("shooter-small");
+  size(104, 104);
+  at(52, 52, 52, 52, () => {
+    fill("#4a3410", "M0 1L-0.42 0.36L-0.98 -0.3L-0.46 -0.44L-0.4 -0.94L0 -0.66L0.4 -0.94L0.46 -0.44L0.98 -0.3L0.42 0.36Z");
+    fill("#f5d042", "M0 0.82L-0.3 0.3L-0.76 -0.24L-0.34 -0.32L-0.3 -0.74L0 -0.52L0.3 -0.74L0.34 -0.32L0.76 -0.24L0.3 0.3Z");
+    fill("#fff0a0", "M0 0.82L-0.3 0.3L-0.76 -0.24L-0.34 -0.32L0 -0.5Z");
+    fill("#c9891f", "M0 0.6L-0.14 0.1L0 -0.34L0.14 0.1Z");
+    at(0, 0.08, 0.15, 0.15, () => fill("#2b1b3f", ring));
+  });
+  save("shooter-fast");
+  size(192, 192);
+  at(96, 96, 96, 96, () => {
+    fill("#3d1524", "M0 0.98L-0.3 0.84L-0.62 0.98L-0.72 0.56L-1 0.34L-0.86 -0.1L-0.96 -0.5L-0.56 -0.66L-0.36 -0.96H0.36L0.56 -0.66L0.96 -0.5L0.86 -0.1L1 0.34L0.72 0.56L0.62 0.98L0.3 0.84Z");
+    fill("#c9603a", "M0 0.86L-0.28 0.72L-0.54 0.84L-0.62 0.48L-0.88 0.3L-0.76 -0.1L-0.84 -0.42L-0.48 -0.56L-0.3 -0.86H0.3L0.48 -0.56L0.84 -0.42L0.76 -0.1L0.88 0.3L0.62 0.48L0.54 0.84L0.28 0.72Z");
+    fill("#e98a5a", "M-0.3 -0.86H0.3L0.48 -0.56L0.36 -0.4H-0.36L-0.48 -0.56ZM-0.84 -0.42L-0.6 -0.5L-0.54 -0.1L-0.76 -0.1ZM0.84 -0.42L0.6 -0.5L0.54 -0.1L0.76 -0.1Z");
+    fill("#8f3c2c", "M-0.46 0.1H0.46L0.36 0.66L0 0.8L-0.36 0.66ZM-0.88 0.3L-0.62 0.48L-0.58 0.24ZM0.88 0.3L0.62 0.48L0.58 0.24Z");
+    for (const x of [-0.24, 0.24]) {
+      at(x, 0.02, 0.2, 0.2, () => fill("#2b1b3f", ring));
+      at(x, 0.02, 0.11, 0.11, () => fill("#ffe39a", ring));
+    }
+  });
+  save("shooter-big");
+  size(272, 272);
+  at(136, 136, 136, 136, () => {
+    for (let i = 0; i < 8; i++) {
+      c.save();
+      c.rotate((i * Math.PI) / 4);
+      fill("#3a1030", "M-0.2 -0.76L-0.13 -1H0.13L0.2 -0.76Z");
+      fill("#d06aa6", "M-0.1 -0.8L-0.06 -0.93H0.06L0.1 -0.8Z");
+      c.restore();
+    }
+    at(0, 0, 0.88, 0.88, () => fill("#3a1030", ring));
+    at(0, 0, 0.8, 0.8, () => fill("#9b3d78", ring));
+    at(-0.06, -0.08, 0.62, 0.62, () => fill("#b9558f", ring));
+    at(0, 0, 0.52, 0.52, () => fill("#5e1f47", ring));
+    fill("#e79ac8", "M-0.62 -0.42Q-0.36 -0.76 0.06 -0.74Q-0.34 -0.64 -0.54 -0.34Z");
+    for (const x of [-0.28, 0, 0.28]) {
+      at(x, 0, 0.12, 0.12, () => fill("#2b1b3f", ring));
+      at(x, 0, 0.07, 0.07, () => fill("#ffe39a", ring));
+    }
+  });
+  save("shooter-giant");
+
+  // Stack. The farm at harvest, hazy enough that the bales stand off it. The
+  // lowest part runs on under the lawn, which leaves the board first.
+  size(468, 540);
+  c.scale(1.2, 1.2);
+  fill("#a9cbd0", "M0 150Q60 96 130 130T262 104T390 142V450H0Z");
+  fill("#97bfae", "M0 196Q90 138 190 178T390 158V450H0Z");
+  for (let x = 4; x < 390; x += 9 + random() * 15) grove(x, 200 - 14 * Math.sin(x / 62) + random() * 6, 0.24 + random() * 0.22, random() < 0.35);
+  fill("#e6cf86", "M0 226Q120 186 226 214T390 200V450H0Z");
+  for (let i = 0; i < 12; i++) fill("#c9a95a70", `M${150 + i * 12} 212L${-60 + i * 48} 330H${-46 + i * 48}L${153 + i * 12} 212Z`);
+  fill("#a4c983", "M0 268Q70 232 160 262T390 246V450H0Z");
+  barn(86, 274, 0.92);
+  grove(30, 280, 0.95, false);
+  grove(148, 276, 0.7, false);
+  grove(330, 268, 0.8, true);
+  grove(356, 272, 1.02, true);
+  grove(300, 270, 0.62, false);
+  fill("#8cba72", "M0 300Q100 276 210 300T390 290V450H0Z");
+  for (let i = 0; i < 9; i++) {
+    fill("#f7efd8", `M${196 + i * 22} 312V291L${198 + i * 22} 288L${200 + i * 22} 291V312Z`);
+  }
+  fill("#f7efd8", "M190 296H390V299H190ZM190 304H390V307H190Z");
+  fill("#dfeff04d", "M0 0H390V450H0Z");
+  c.globalCompositeOperation = "destination-out";
+  fill(wash(116, "#000", "#000", "#0000"), "M0 0H390V116H0Z");
+  c.globalCompositeOperation = "source-over";
+  save("stack-farm");
+
+  size(468, 72);
+  c.scale(1.2, 1.2);
+  fill(wash(60, "#8fce86", "#6fb573"), "M0 0H390V60H0Z");
+  for (let i = 0; i < 90; i++) {
+    at(random() * 386, 8 + random() ** 0.7 * 50, 0.6 + random() * 0.6, 0.6 + random() * 0.6, () => fill(random() < 0.5 ? "#4f9a5f70" : "#b7e29a80", "M0 0L2 -7L4 -2L7 -8L8 0Z"));
+  }
+  for (let i = 0; i < 26; i++) fill("#f0d27a90", `M${random() * 380} ${12 + random() * 44}l9 -2l0 1.4Z`);
+  save("stack-yard");
+
+  size(300, 160);
+  billow(0, 0, 300, 160, "#fffef8", "#d6e6ee", puffs);
+  save("stack-cloud");
+
+  // Straw at its real size: a cut bale crops the picture and never squeezes it.
+  size(600, 90);
+  c.scale(3, 3);
+  fill(wash(30, "#f6dc8e", "#e9c46a", "#d3a548"), "M0 0H200V30H0Z");
+  for (let i = 0; i < 1500; i++) {
+    at(random() * 200, random() * 30, 1, 1, () => {
+      c.rotate((random() - 0.5) * (random() < 0.3 ? 2.6 : 1.1));
+      c.fillStyle = ["#fdedb4", "#c08d30", "#f4d680", "#a8762a"][i % 4] + (i % 4 === 3 ? "78" : "a0");
+      c.fillRect(0, 0, 3 + random() * 6, 0.45 + random() * 0.45);
+    });
+  }
+  fill("#fff3c466", "M0 0H200V4H0Z");
+  fill("#8a5a3a4d", "M0 24H200V30H0Z");
+  save("stack-straw");
+
+  size(468, 840);
+  c.scale(1.2, 1.2);
+  for (let i = 0; i < 110; i++) {
+    const r = 0.6 + random() ** 4 * 1.6;
+    c.fillStyle = random() < 0.25 ? "#ffe6bdc8" : "#d8e2ffb4";
+    c.fillRect(random() * 388, 2 + random() * 694, r, r);
+  }
+  save("stack-stars");
+  // Light gathering at the horizon, over whatever colour the sky is.
+  size(8, 256);
+  fill(wash(256, "#fff4d600", "#fff4d614", "#fff4d670"), "M0 0H8V256H0Z");
+  save("stack-glow");
+
   return art;
 }
 
@@ -463,7 +831,7 @@ try {
   const art = await page.evaluate(paint);
   for (const [name, data] of Object.entries(art)) {
     const raw = Buffer.from(data, "base64");
-    const bytes = /^(hop|flap)-/.test(name) ? pack(raw) : raw;
+    const bytes = /^(hop|flap|runner|shooter|stack)-/.test(name) ? pack(raw) : raw;
     writeFileSync(new URL("../assets/images/arcade/" + name + ".png", import.meta.url), bytes);
   }
   writeFileSync(new URL("./lib/arcadeHashes.json", import.meta.url), JSON.stringify(arcadeHashes(), null, 2) + "\n");
