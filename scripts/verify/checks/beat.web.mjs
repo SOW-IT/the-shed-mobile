@@ -15,7 +15,7 @@ const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 
 mkdirSync(OUT, { recursive: true });
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--disable-audio-output"] });
 const failures = [];
 const pageErrors = [];
 
