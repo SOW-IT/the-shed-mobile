@@ -262,6 +262,17 @@ describe("flight paths in room steps", () => {
     for (let i = 2; i < points.length; i++) expect(Math.hypot(points[i].x - points[i - 2].x, points[i].z - points[i - 2].z)).toBeLessThan(1.48);
   });
 
+  // Daniel, 23 Dec 2026: "take a bit longer" (Fable on #1055: the swoop itself, not only the wait before it).
+  test("the eagle's swoop takes a second to cross to its mark (it was 0.6 s), and it hangs over the mark before it drops", () => {
+    const { points, spec, f } = attack("eagle");
+    const off = points.map((p) => Math.hypot(p.x - f.x, p.z - f.z));
+    const crossing = off.filter((d, i) => i > 0 && Math.abs(d - off[i - 1]) > 1e-6).length * STEP_MS;
+    expect(crossing).toBeGreaterThanOrEqual(1000);
+    expect(crossing).toBeLessThanOrEqual(1000 + STEP_MS);
+    const landing = points.length - 1 - (spec.wave?.ms ?? 0) / STEP_MS;
+    expect(off[landing - 200 / STEP_MS]).toBeCloseTo(0, 5);
+  });
+
   // Daniel, 19 Dec 2026: "for #984, have more different flying patterns and attack patterns based on the monster's
   // type / wisp is a good example of a different attacking pattern". No two fliers attack the same way.
   test("every flier attacks its own way: the hawk a lane it strafes, the bat three bites that heal it, the eagle a ring and a wave, the vulture three bones as it glides over", () => {

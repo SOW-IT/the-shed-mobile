@@ -3661,8 +3661,9 @@ describe("The Mountains' longer attacks, on the states the room sends", () => {
   };
   const monsters = [seen(1, "mountain-goat"), seen(2, "wolf"), seen(3, "eagle"), seen(4, "yeti"), seen(5, "bull"), { ...seen(6, "wolf"), move: null }];
   const kinds = new Map(monsters.map((m) => [m.id, m.kind] as const));
-  const shown = (calm: boolean) =>
-    filterStateFor(TOP_HP_MIN_APP_VERSION, { t: "state", now: 0, fighters: [], monsters, events: [] }, kinds, (version, capability) => (capability === "calm-mountains" ? calm : capability === "flyers" || supports(version, capability))).monsters;
+  const sentTo = (calm: boolean, flyers: boolean, events: FieldEvent[] = []) =>
+    filterStateFor(TOP_HP_MIN_APP_VERSION, { t: "state", now: 0, fighters: [], monsters, events }, kinds, (version, capability) => (capability === "calm-mountains" ? calm : capability === "flyers" ? flyers : supports(version, capability)));
+  const shown = (calm: boolean) => sentTo(calm, true).monsters;
 
   test("a phone that has the new times is sent each attack as it began", () => {
     expect(shown(true)).toEqual(monsters);
@@ -3676,6 +3677,16 @@ describe("The Mountains' longer attacks, on the states the room sends", () => {
       expect((old[n].move?.at ?? old[n].stompAt ?? NaN) + LASTED[kind], kind).toBe(lands);
     }
     expect(old.slice(4)).toEqual(monsters.slice(4));
+  });
+
+  test("a phone from before 19 Dec too: its eagle's dive began later and lands with the room's, and the wave it can't draw isn't sent", () => {
+    const eagle = MONSTERS.eagle.move;
+    if (!eagle?.wave) throw new Error("expected the eagle's wave");
+    const landed = (radius: number): FieldEvent => ({ kind: "landed", monster: 3, move: "dive", x: 0, z: 0, radius });
+    const { monsters: old, events } = sentTo(false, false, [landed(eagle.radius), landed(eagle.wave.radius)]);
+    // Its own dive: 600 ms winding up and 500 in the air, with no wave.
+    expect((old[2].move?.at ?? NaN) + 600 + 500).toBe(at + eagle.windupMs + eagle.flightMs);
+    expect(events).toEqual([landed(eagle.radius)]);
   });
 
   test("the room asks the phone's hello, not its version", async () => {

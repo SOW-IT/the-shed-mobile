@@ -6610,6 +6610,12 @@ const rollBoulders = (field: Field, m: Monster, move: Move, spec: MoveSpec, shar
 /** How far off the straight line a bat's swoop bows, at its middle. */
 const SWOOP_BOW = 0.8;
 
+/**
+ * How long the eagle takes to cross to its mark (600 ms before Daniel, 23 Dec 2026: "take a bit longer"), and how long it
+ * then hangs over it before it comes straight down.
+ */
+const STOOP_CROSS_MS = 1000;
+const STOOP_HANG_MS = 200;
 // The mark stays put throughout. Approach during the warning so even a max-range strike moves
 // less than the old phone's snap threshold (1.5 units in a 100 ms broadcast interval).
 const diveAt = (kind: MonsterKind, move: Move, left: number) => {
@@ -6619,8 +6625,7 @@ const diveAt = (kind: MonsterKind, move: Move, left: number) => {
   const along = (share: number) => ({ x: move.from.x + dx * share, z: move.from.z + dz * share });
   if (left <= 0) return move.to;
   if (kind === "eagle") {
-    // Hover directly above the mark for the final 200 ms, then fall vertically.
-    return along(clamp(1 - (left - 200) / 600, 0, 1));
+    return along(clamp(1 - (left - STOOP_HANG_MS) / STOOP_CROSS_MS, 0, 1));
   }
   // Every other diver (the bat; the hawk and the vulture no longer dive) swoops: it curves in on an arc to the bite,
   // from one side and then the other in a burst, and pulls up after it. Stretch only long approaches.
