@@ -8,6 +8,7 @@ import {
   isGameVersion,
   MAX_SCORES_PER_SUBMIT,
   PODIUM_PLACES,
+  paysCoins,
   SCORE_GAME_IDS,
   scoreProblem,
   versionOf,
@@ -121,6 +122,7 @@ type BoardRun = { runId: string; game: ScoreGameId; version: GameVersion; score:
 
 /** Pays a new best, given the person's best before it (null when it's their first score on the board). */
 const payForBest = async (ctx: MutationCtx, email: string, run: BoardRun, previous: number | null, now: number) => {
+  if (!paysCoins(run.game)) return null;
   const needed = payoutMinEntries(run.version);
   if (needed > 0) {
     const entries = (await board(ctx, run.game, run.version).take(needed + 1)).length;
@@ -336,7 +338,7 @@ export const hub = query({
     const rows = [];
     for (const game of SCORE_GAME_IDS) {
       const version = CURRENT_GAME_VERSION[game];
-      const needed = payoutMinEntries(version);
+      const needed = paysCoins(game) ? payoutMinEntries(version) : 0;
       const top = await board(ctx, game, version).order("desc").take(Math.max(1, needed));
       const first = top.at(0);
       rows.push({

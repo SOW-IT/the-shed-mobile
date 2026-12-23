@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { api, internal } from "./_generated/api";
 import { HUB_RANK_LIMIT, LEADERBOARD_SIZE, MAX_PAGE_SIZE, RANK_LIMIT, RESET_BATCH } from "./gameScores";
 import { asUser, newConvex, YEAR, type T } from "../test/convexFixture";
-import { CURRENT_GAME_VERSION, MAX_RUN_MS, MAX_SCORES_PER_SUBMIT, SCORE_GAME_IDS, type ScoreGameId } from "../shared/games";
+import { CURRENT_GAME_VERSION, MAX_RUN_MS, MAX_SCORES_PER_SUBMIT, paysCoins, SCORE_GAME_IDS, type ScoreGameId } from "../shared/games";
 import { boardOf, PAYOUT_MIN_ENTRIES } from "../shared/coins";
 import type { Beaten } from "../shared/leaderboard";
 import { lookFor, withHeight } from "../shared/world";
@@ -213,6 +213,20 @@ describe("Beat", () => {
     expect(await place("beat-garden")).toEqual({ score: 9_000, rank: 1 });
     expect(await place("beat-metro")).toEqual({ score: 4_000, rank: 2 });
     expect(await place("beat-beach")).toBeNull();
+  });
+
+  test("winning a song pays no coins, however many have played it, where another game pays", async () => {
+    const t = newConvex();
+    const win = async (game: ScoreGameId) => {
+      for (let i = 0; i < 12; i++) {
+        await asUser(t, `player${i}@sow.org.au`).mutation(api.gameScores.submitScores, { scores: [v2(`run-${game}-player${i}`, 100 + i, game)] });
+      }
+      return (await asUser(t, ANNA).mutation(api.gameScores.submitScores, { scores: [v2(`run-${game}-anna-wins`, 500, game)] })).coins;
+    };
+    expect(await win("beat-garden")).toEqual([]);
+    expect(await win("stack")).toMatchObject([{ coins: 30, place: 1 }]);
+    const waiting = (await asUser(t, ANNA).query(api.gameScores.hub, {})).filter(({ game }) => game.startsWith("beat-")).map(({ needed }) => needed);
+    expect(waiting).toEqual([0, 0, 0]);
   });
 });
 
@@ -611,7 +625,7 @@ describe("hub", () => {
     const t = newConvex();
     const empty = await reader(t).query(api.gameScores.hub, {});
     expect(empty.map((row) => row.game)).toEqual([...SCORE_GAME_IDS]);
-    expect(empty.every((row) => row.leader === null && row.entries === 0 && row.needed === PAYOUT_MIN_ENTRIES)).toBe(true);
+    expect(empty.every((row) => row.leader === null && row.entries === 0 && row.needed === (paysCoins(row.game) ? PAYOUT_MIN_ENTRIES : 0))).toBe(true);
     await seedBoard(t, "runner", [[ANNA, 300], [BEN, 900], [CARA, 500]]);
     await seedBoard(t, "hop", Array.from({ length: PAYOUT_MIN_ENTRIES + 3 }, (_, i) => [player(i), 100 + i] as [string, number]));
     // A legacy board's scores aren't the game's current ones.

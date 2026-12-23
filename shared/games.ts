@@ -31,6 +31,8 @@ export const SCORE_GAME_IDS: readonly ScoreGameId[] = GAME_IDS.flatMap(boardsOf)
 
 export const songOfBoard = (board: string): BeatSongId | null => BEAT_SONG_IDS.find((song) => songBoard(song) === board) ?? null;
 
+export const paysCoins = (board: ScoreGameId): boolean => songOfBoard(board) === null;
+
 export const gameOfBoard = (board: ScoreGameId): GameId => GAME_IDS.find((game) => boardsOf(game).includes(board)) ?? "beat";
 
 export const isScoreGameId = (value: string): value is ScoreGameId =>

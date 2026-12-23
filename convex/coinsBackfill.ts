@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import { boardOf, PLACE_COINS } from "../shared/coins";
-import { SCORE_GAME_IDS } from "../shared/games";
+import { paysCoins, SCORE_GAME_IDS } from "../shared/games";
 import { awardPlace } from "./coins";
 import { env } from "./environment";
 
@@ -40,7 +40,7 @@ export const payStandingTop3 = internalMutation({
     const now = Date.now();
     let people = 0;
     let coins = 0;
-    for (const game of SCORE_GAME_IDS) {
+    for (const game of SCORE_GAME_IDS.filter(paysCoins)) {
       const board = boardOf(game);
       let seen = 0;
       let place = 0;
