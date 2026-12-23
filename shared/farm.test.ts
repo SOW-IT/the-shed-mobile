@@ -200,10 +200,10 @@ describe("the plant card", () => {
 const PRICE_TABLE = [
   { crop: "lettuce", days: 1, seed: 3, sell: [4, 3, 2] },
   { crop: "carrot", days: 2, seed: 8, sell: [11, 8, 5] },
-  { crop: "strawberry", days: 3, seed: 14, sell: [18, 13, 9] },
-  { crop: "tomato", days: 4, seed: 25, sell: [31, 23, 15] },
-  { crop: "pumpkin", days: 5, seed: 40, sell: [50, 37, 25] },
-  { crop: "watermelon", days: 7, seed: 60, sell: [77, 57, 38] },
+  { crop: "strawberry", days: 3, seed: 14, sell: [18, 14, 9] },
+  { crop: "tomato", days: 4, seed: 25, sell: [31, 25, 15] },
+  { crop: "pumpkin", days: 5, seed: 40, sell: [50, 40, 25] },
+  { crop: "watermelon", days: 7, seed: 60, sell: [77, 60, 38] },
 ] as const;
 
 /**
@@ -221,9 +221,12 @@ describe("prices", () => {
     ).toEqual(PRICE_TABLE);
   });
 
-  test.each(CROP_IDS.map((crop) => [crop]))("each wilt takes 25%% of %s's base price off, rounded down", (crop) => {
-    const base = CROPS[crop].sell;
-    expect([0, 1, 2].map((wilts) => sellPrice(crop, wilts))).toEqual([base, Math.floor(base * 0.75), Math.floor(base * 0.5)]);
+  test.each(CROP_IDS.map((crop) => [crop]))("each wilt takes 25%% of %s's base price off, rounded down, but wilted once it never sells for less than its seed", (crop) => {
+    const { seed, sell: base } = CROPS[crop];
+    expect([0, 1, 2].map((wilts) => sellPrice(crop, wilts))).toEqual([base, Math.max(seed, Math.floor(base * 0.75)), Math.floor(base * 0.5)]);
+    expect(sellPrice(crop, 1)).toBeGreaterThanOrEqual(seed);
+    expect(sellPrice(crop, 1)).toBeLessThan(base);
+    expect(bagStacks({ [stackKey(crop, 1)]: 1 })[0].price).toBe(sellPrice(crop, 1));
   });
 
   test.each(CROP_IDS.map((crop) => [crop]))("%s's profit is 70%% of what it was, to within half a coin", (crop) => {

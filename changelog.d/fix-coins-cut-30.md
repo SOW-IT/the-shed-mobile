@@ -5,4 +5,5 @@
 - **Crops, eggs and milk earn less.** An egg sells for 5 (was 7) and milk for 8
   (was 11). Each crop's profit is about 30% lower: carrot sells for 11,
   strawberry 18, tomato 31, pumpkin 50 and watermelon 77. Lettuce still sells
-  for 4. Seeds, feed and animals cost the same.
+  for 4. A crop that wilted once never sells for less than its seed cost.
+  Seeds, feed and animals cost the same.

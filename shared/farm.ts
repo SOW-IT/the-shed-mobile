@@ -259,7 +259,11 @@ export const plantCard = (plant: PlantTimes, at: number): string => {
   return [cropLabel(plant.crop), status, ...(g.wilts > 0 ? [`wilted ${g.wilts}×`] : [])].join(", ");
 };
 
-export const sellPrice = (crop: CropId, wilts: number) => Math.floor((CROPS[crop].sell * (MAX_WILTS + 1 - wilts)) / (MAX_WILTS + 1));
+/** Each wilt takes a quarter off, rounded down, but one wilt never takes a crop below what its seed cost. */
+export const sellPrice = (crop: CropId, wilts: number) => {
+  const price = Math.floor((CROPS[crop].sell * (MAX_WILTS + 1 - wilts)) / (MAX_WILTS + 1));
+  return wilts === 1 ? Math.max(price, CROPS[crop].seed) : price;
+};
 
 export const stackKey = (crop: CropId, wilts: number) => `${crop}:${wilts}`;
 

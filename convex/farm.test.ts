@@ -577,6 +577,14 @@ describe("Josh's farm shop, and Sijin's for older apps", () => {
     ]);
   });
 
+  test.each(Object.entries(CROPS))("a %s that wilted once never sells for less than its seed", async (crop, { seed }) => {
+    const t = newConvex();
+    await atCafe(t, ANNA);
+    await setFarm(t, ANNA, { crops: { [`${crop}:1`]: 1 } });
+    const { coins } = await asUser(t, ANNA).mutation(api.farm.sell, {});
+    expect(coins).toBeGreaterThanOrEqual(seed);
+  });
+
   test("one stack sells on its own", async () => {
     const t = newConvex();
     await atCafe(t, ANNA);
