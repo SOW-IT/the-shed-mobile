@@ -18,6 +18,7 @@ import {
   SWING_MS,
   swingMs,
   swordRoll,
+  trampling,
   walkSpeed,
   walkStep,
   type FieldEvent,
@@ -26,6 +27,9 @@ import { BARE } from "./plainsGear";
 import {
   basicNumbers,
   jobArticle,
+  JOB_SKILL_IDS,
+  jobSkillNumbers,
+  loosesOnce,
   JOB_BASIC_BLURBS,
   critChanceOf,
   critMultiplierOf,
@@ -391,5 +395,27 @@ describe("the Class tab's Moves card copy", () => {
 
   test("every class has a line on what its basic attack does", () => {
     for (const job of JOB_IDS) expect(JOB_BASIC_BLURBS[job].length).toBeGreaterThan(10);
+  });
+
+  test("every class skill says its numbers at every rank, ending with its cooldown", () => {
+    for (const id of JOB_SKILL_IDS) {
+      for (const rank of [1, 2, 3, 4, 5]) {
+        const said = jobSkillNumbers(id, rank);
+        expect(said, id).toMatch(/\d.*, [\d.]+ s cooldown$/);
+        expect(said, id).not.toMatch(/NaN|undefined|null|Infinity|object/);
+      }
+    }
+  });
+
+  test("Trample and Battering Ram run monsters down until their run ends, and no other skill does", () => {
+    const run = (skill: "trample" | "batteringram" | "rush") => ({ skill, at: 1000, moveMs: 400 });
+    expect([1000, 1399, 1400].map((now) => trampling(run("trample"), now))).toEqual([true, true, false]);
+    expect(trampling(run("batteringram"), 1200)).toBe(true);
+    expect(trampling(run("rush"), 1200)).toBe(false);
+    expect(trampling(null, 1200)).toBe(false);
+  });
+
+  test("a line shot or a fan leaves the bow once, and a repeated shot doesn't", () => {
+    expect((["piercingarrow", "ballistabolt", "scattershot", "suppressingfire", "doubleshot", "tripleshot"] as const).map(loosesOnce)).toEqual([true, true, true, true, false, false]);
   });
 });
