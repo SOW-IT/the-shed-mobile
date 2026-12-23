@@ -8,7 +8,6 @@ import { ARROW_FLIGHT_MS, FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, ZONE_FADE_MS, z
 import { Disc, EDGE_ONLY, GroundRing, Streak } from "./fxParts";
 import { FallingStarFx } from "./ArcherFx";
 import { OrbFx } from "./MageFourthFx";
-import { SmokeBombFx } from "./RogueFx";
 import { LeapFx } from "./WarriorFourthFx";
 import { GrandPicture } from "./GrandFx";
 import type { WeaponLook } from "./gearLook";
@@ -207,7 +206,7 @@ export const ClawShot = ({ cam, to, rise, age, crossed, third = false, gold = fa
  * The skills drawn whole by GrandFx: here only the place they are in, which the checks look for. Theirs were built out of
  * up to a hundred and twenty views each, under pictures of the same thing.
  */
-const GRAND_ONLY: ReadonlySet<ZoneSkill> = new Set<ZoneSkill>(["warp", "singularity", "novastep", "shockstep", "sanctuary", "hallowedground", "guardianlight", "lifeward", "arrowstorm", "bladestorm", "cyclone", "daggervolley", "barbedvolley", "fanofknives", "crushingblow", "staggerblow", "whirlwind", "warcry", "rallyingcry"]);
+const GRAND_ONLY: ReadonlySet<ZoneSkill> = new Set<ZoneSkill>(["warp", "singularity", "novastep", "shockstep", "sanctuary", "hallowedground", "guardianlight", "lifeward", "arrowstorm", "bladestorm", "cyclone", "daggervolley", "barbedvolley", "fanofknives", "crushingblow", "staggerblow", "whirlwind", "warcry", "rallyingcry", "smokebomb", "smokescreen"]);
 
 export const ZoneFx = ({ cam, skill, at, heading, size, lasts, age }: { cam: PlainsCamera; skill: ZoneSkill; at: Spot; heading: number; size: number; lasts: number; age: number }) => {
   const fade = Math.max(0, Math.min(1, (zoneLasts(skill, lasts) - age) / ZONE_FADE_MS));
@@ -228,9 +227,6 @@ export const ZoneFx = ({ cam, skill, at, heading, size, lasts, age }: { cam: Pla
       </View>
     );
   if (skill === "meteorshower") return <StarfallFx cam={cam} at={at} heading={heading} size={size} lasts={lasts} age={age} skill="meteorshower" />;
-  if (skill === "smokebomb") return <SmokeBombFx cam={cam} at={at} size={size} lasts={lasts} age={age} />;
-  // The Rogue's layer 3 draw as their upgrades: Smoke Screen's cloud stays and thins.
-  if (skill === "smokescreen") return <SmokeBombFx cam={cam} at={at} size={size} lasts={lasts} age={age} thins testID="plains-zone-smokescreen" />;
   // The Warrior's fourth skill: the mark where they will land, then the landing's ring (Aftershock's two).
   if (skill === "leap" || skill === "earthquake" || skill === "aftershock" || skill === "guardianleap" || skill === "laststand") return <LeapFx cam={cam} skill={skill} at={at} size={size} lasts={lasts} age={age} />;
   if (skill === "cleave")

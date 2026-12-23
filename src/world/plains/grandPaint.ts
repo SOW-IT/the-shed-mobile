@@ -113,8 +113,8 @@ export type Painter = ReturnType<typeof painter>;
 /** How long what a skill leaves stays: longer for each layer and rank. */
 export const staysMs = (cast: Cast) => AFTER_MS * (0.28 + 0.24 * cast.layer) * (0.6 + 0.4 * cast.rank);
 
-/** Stones thrown up and out from a blow, coming down again. */
-export const stones = ({ lay, many, moves }: Painter, cast: Cast, name: string, at: Spot, t: number, reach: number, most: number, seed: number) => {
+/** Stones, or burning bits, thrown up and out from a blow, coming down again. */
+export const stones = ({ lay, many, moves }: Painter, cast: Cast, name: string, at: Spot, t: number, reach: number, most: number, seed: number, art: "shard" | "ember-fire" = "shard") => {
   const ms = 820;
   if (!moves || t < 0 || t > ms) return;
   for (let n = 0, all = many(most); n < all; n++) {
@@ -122,7 +122,7 @@ export const stones = ({ lay, many, moves }: Painter, cast: Cast, name: string, 
     if (u >= 1) continue;
     const a = ((n + 0.6 * scatter(seed, n)) / all) * TAU;
     const out = reach * (0.45 + 0.55 * scatter(n + 3, seed)) * (1 - (1 - u) ** 2);
-    lay("release", `${name}${n}`, { art: "shard", x: at.x + Math.sin(a) * out, z: at.z + Math.cos(a) * out, high: (0.9 + 0.9 * cast.might) * (0.5 + 0.5 * scatter(seed, n + 9)) * 4 * u * (1 - u), wide: (0.24 + 0.16 * cast.might) * (0.7 + 0.6 * scatter(n, seed + 5)) * (1 - 0.5 * u), opacity: Math.min(1, 3 * (1 - u)), turn: 5 * (u + n) });
+    lay("release", `${name}${n}`, { art, x: at.x + Math.sin(a) * out, z: at.z + Math.cos(a) * out, high: (0.9 + 0.9 * cast.might) * (0.5 + 0.5 * scatter(seed, n + 9)) * 4 * u * (1 - u), wide: (art === "shard" ? 1 : 1.7) * (0.24 + 0.16 * cast.might) * (0.7 + 0.6 * scatter(n, seed + 5)) * (1 - 0.5 * u), opacity: Math.min(1, 3 * (1 - u)), turn: 5 * (u + n) });
   }
 };
 

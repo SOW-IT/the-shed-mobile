@@ -808,6 +808,64 @@ const painters = () => {
       });
     }
   };
+  /** A bird's foot coming down, its talons spread: three in front and a short one behind, each ending in a hook. */
+  const talon = (c, w, h, [deep, mid, hot, white]) => {
+    const TOES = [[-0.36, 0.86, -0.5], [0, 0.97, -0.12], [0.36, 0.86, 0.5], [-0.15, 0.66, -0.2]];
+    for (const [colour, thick] of [[deep, 1.35], [mid, 1], [hot, 0.55], [white, 0.18]]) {
+      c.fillStyle = clear(colour, colour === deep ? 0.75 : 1);
+      glowing(c, mid, colour === mid ? w * 0.06 : 0, () => {
+        const blob = (x, y, r) => { c.beginPath(); c.arc(x * w, y * h, r * w * thick, 0, TAU); c.fill(); };
+        // The leg, down to the palm.
+        for (let n = 0; n <= 20; n++) blob(0.5, 0.03 + 0.016 * n, 0.045 + 0.0012 * n);
+        for (const [out, down, bow] of TOES)
+          for (let n = 0; n <= 160; n++) {
+            const u = n / 160;
+            // Out from the palm over a knuckle, then the hook, thinning to a point and bent back in.
+            const x = 0.5 + out * Math.sin(Math.min(1, u * 1.25) * (Math.PI / 2)) - 0.35 * bow * Math.max(0, u - 0.68);
+            const y = 0.35 + (down - 0.35) * u ** 1.35;
+            blob(x, y, u < 0.62 ? 0.052 - 0.012 * u : 0.05 * (1 - (u - 0.62) / 0.4) + 0.002);
+          }
+      });
+    }
+    // The leg comes out of nothing.
+    const fade = c.createLinearGradient(0, 0, 0, h * 0.32);
+    fade.addColorStop(0, "#000");
+    fade.addColorStop(1, "#0000");
+    c.globalCompositeOperation = "destination-out";
+    c.fillStyle = fade;
+    c.fillRect(0, 0, w, h * 0.32);
+    c.globalCompositeOperation = "source-over";
+  };
+  /** A hawk of light diving, seen from in front of where it lands: beak down, wings swept up behind it. */
+  const stoop = (c, w, h, [deep, mid, hot, white]) => {
+    for (const [colour, wide] of [[deep, 1.35], [mid, 1], [hot, 0.6], [white, 0.2]]) {
+      c.fillStyle = clear(colour, colour === deep ? 0.65 : 0.96);
+      glowing(c, mid, colour === mid ? w * 0.06 : 0, () => {
+        const feather = (x, y, long, thick, lean) => {
+          c.save();
+          c.translate(x, y);
+          c.rotate(lean);
+          c.beginPath();
+          c.moveTo(0, long * 0.08);
+          c.quadraticCurveTo(-thick * wide, -long * 0.45, 0, -long);
+          c.quadraticCurveTo(thick * wide, -long * 0.45, 0, long * 0.08);
+          c.fill();
+          c.restore();
+        };
+        for (const side of [-1, 1]) for (let n = 0; n < 9; n++) {
+          const u = n / 8;
+          feather(w * (0.5 + side * (0.06 + 0.2 * u)), h * (0.66 - 0.24 * Math.sin(1.9 * u)), h * (0.2 + 0.2 * u), w * 0.055, side * (0.12 + 0.3 * u));
+        }
+        for (const n of [-1, 0, 1]) feather(w * (0.5 + 0.03 * n), h * 0.5, h * 0.27, w * 0.05, 0.2 * n);
+        // The body, to its beak.
+        c.beginPath();
+        c.moveTo(w * 0.5, h * 0.97);
+        c.bezierCurveTo(w * (0.5 - 0.15 * wide), h * 0.8, w * (0.5 - 0.1 * wide), h * 0.56, w * 0.5, h * 0.42);
+        c.bezierCurveTo(w * (0.5 + 0.1 * wide), h * 0.56, w * (0.5 + 0.15 * wide), h * 0.8, w * 0.5, h * 0.97);
+        c.fill();
+      });
+    }
+  };
   /** One cut: a thin crescent, thickest in the middle, from the lower left up to the right. */
   const crescent = (c, w, h, off, colours) => {
     for (const [colour, thick] of colours) {
@@ -890,7 +948,7 @@ const painters = () => {
     c.globalCompositeOperation = "source-over";
   };
 
-  const PAINT = { glow, ring, cracks, crater, pillar, runesFire: runes("fire"), runesArcane: runes("arcane"), runesStorm: runes("storm"), glyphFire: glyph("fire"), glyphArcane: glyph("arcane"), glyphStorm: glyph("storm"), knives, spiral, fissure, slab, shield, thorn, banner, sword, flame, bolt, rays, wreath, wings, cut, claw, burst, streak, billow, sigilArcher, sigilHoly, slash, fan, trail, meteor, lightArrow, ember, gleam, shard, feather, swirl, gust, smoke: (c, w, h, tint) => puff(c, w, h, tint, 0.34), dust: (c, w, h, tint) => puff(c, w, h, tint, 0.26) };
+  const PAINT = { glow, ring, cracks, crater, pillar, runesFire: runes("fire"), runesArcane: runes("arcane"), runesStorm: runes("storm"), glyphFire: glyph("fire"), glyphArcane: glyph("arcane"), glyphStorm: glyph("storm"), knives, spiral, fissure, slab, shield, thorn, banner, sword, flame, bolt, rays, wreath, wings, talon, stoop, cut, claw, burst, streak, billow, sigilArcher, sigilHoly, slash, fan, trail, meteor, lightArrow, ember, gleam, shard, feather, swirl, gust, smoke: (c, w, h, tint) => puff(c, w, h, tint, 0.34), dust: (c, w, h, tint) => puff(c, w, h, tint, 0.26) };
   globalThis.paint = (name, w, h, tint) => {
     const canvas = document.createElement("canvas");
     canvas.width = w;

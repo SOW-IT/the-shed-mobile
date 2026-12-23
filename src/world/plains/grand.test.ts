@@ -181,6 +181,22 @@ it("gives every upgrade pictures its skill, and its other upgrade, haven't", () 
   }
 });
 
+it("gives each hawk a shape of its own to tell it by", () => {
+  const shapes = { hawkcompanion: "wings-wind", raptor: "talon-wind", scouthawk: "sigil-archer", skyhunter: "stoop-wind", eagleeye: "wings-gold" } as const;
+  const hawks = Object.keys(shapes) as (keyof typeof shapes)[];
+  for (const skill of hawks) {
+    const arts = new Set(through(skill, 5).flatMap((view) => grandOf(view).filter((item) => item.key.startsWith("c")).map((item) => item.art)));
+    expect(hawks.filter((other) => arts.has(shapes[other])), skill).toEqual([skill]);
+  }
+});
+
+it("draws Smoke Bomb's and Smoke Screen's cloud here, under names, bars and warnings, and nowhere over them", () => {
+  for (const skill of ["smokebomb", "smokescreen"] as const) {
+    const cloud = drawn(grandOf(field([zone(skill, 0, { size: 2, lasts: 4000, at: NOW - 300 })])), "billow");
+    expect(cloud.length, skill).toBe(7);
+  }
+});
+
 it("lights nothing up more than three times a second, with two Mages at it", () => {
   for (const skill of ["meteorshower", "starfall"] as const) {
     const fall = starfall(5, skill);

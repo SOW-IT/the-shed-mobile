@@ -199,12 +199,14 @@ type Warning = (typeof WARNINGS)[number];
 /** When, in ms, each warning begins. */
 const WARN_AT = 3000;
 /** The brightest skills there are, each at its brightest, for a warning to be read over. */
-export const UNDER = ["rage", "meteorshower", "pyroblast", "earthquake"] as const;
+export const UNDER = ["rage", "meteorshower", "pyroblast", "earthquake", "smokescreen"] as const;
 type Under = (typeof UNDER)[number];
 const underIt = (now: number, under: Under | undefined, { x, z }: { x: number; z: number }): { me: Partial<FieldView["me"]>; effects: Effect[] } => {
   if (under === undefined) return { me: {}, effects: [] };
   if (under === "rage") return { me: { job: "warrior", ultimate: { skill: "rage", at: now - 700, until: now + 5000 } }, effects: [] };
   if (under === "pyroblast") return { me: { job: "mage" }, effects: [{ id: 90, kind: "shot", shot: "fireball", cast: "pyroblast", from: { x: x - 3, z }, to: { x, z }, at: now - 340, by: "me", burst: jobRadius("pyroblast", 5) }] };
+  // A whole party's cloud, just burst open: at its thickest.
+  if (under === "smokescreen") return { me: { job: "rogue" }, effects: [{ id: 90, kind: "zone", skill: under, x, z, heading: Math.PI / 2, size: jobRadius(under, 5), lasts: 5000, at: now - 320 }] };
   const lasts = under === "meteorshower" ? starfall(5, under).lastsMs : 500;
   return { me: { job: under === "earthquake" ? "warrior" : "mage" }, effects: [{ id: 90, kind: "zone", skill: under, x, z, heading: Math.PI / 2, size: jobRadius(under, 5), lasts, at: now - lasts - 130 }] };
 };
@@ -237,6 +239,8 @@ export const warnView = (elapsed: number, map: PlainsMap, warning: Warning, unde
   return {
     ...view,
     me: { ...me, ...cast.me, walking: false },
+    // Under it, a skill at rank 5: its brightest.
+    skills: under === undefined || under === "rage" ? view.skills : { ...view.skills, jobLearned: [{ id: under, level: 5 }] },
     effects,
     monsters: [
       monster(1, boss, from, attack),
