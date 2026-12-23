@@ -7,7 +7,7 @@ import { GAME_VIEWS } from "@/lib/games/playArea";
 import type { Size } from "@/lib/games/fit";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { Image, PanResponder, StyleSheet, Text, View } from "react-native";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
 import { useBoardReach } from "./boardReach";
@@ -54,39 +54,44 @@ const BaleView = ({ bale, top, testID }: { bale: Bale; top: number; testID?: str
   </View>
 );
 
-const Scene = ({ state }: { state: StackState }) => {
-  const reach = useBoardReach();
-  const ground = screenY(state, 0);
-  // Only the bales on the board, or under its bottom inset, are drawn: the stack can be hundreds high.
-  const lowest = Math.max(0, Math.floor((state.camera - STACK.ground - reach.bottom) / H) - 1);
-  const highest = Math.min(state.bales.length - 1, Math.ceil((state.camera - STACK.ground + state.height) / H) + 1);
-  const shown = state.bales.slice(lowest, highest + 1);
-  const topIndex = state.bales.length - 1;
-  const line = perfectLine(state);
-  const sliding = state.moving;
-  const { night } = stackSky(state);
-  const span = state.width + reach.left + reach.right;
-  const farmHeight = (span * 450) / 390;
-  const farmSunk = state.camera * FARM_DRIFT;
-  const starShift = (state.camera * STARS_DRIFT) % state.height;
-  const cloudShift = state.camera * CLOUD_DRIFT;
+/** The bales already down, on their own ground: only a landing, or the view passing one, draws them again. */
+const Tower = memo(function Tower({ bales, lowest, highest }: { bales: readonly Bale[]; lowest: number; highest: number }) {
   return (
-    <View testID="stack-board" style={[styles.board, { width: state.width, height: state.height }]}>
+    <>
+      {bales.slice(lowest, highest + 1).map((bale, i) => {
+        const index = lowest + i;
+        return <BaleView key={index} bale={bale} top={-(index + 1) * H} testID={index === bales.length - 1 ? "stack-top" : undefined} />;
+      })}
+    </>
+  );
+});
+
+/** The farm and the sky, drawn again only when the view rises by a third of a point. */
+const Backdrop = memo(function Backdrop({ width, height, camera }: Size & { camera: number }) {
+  const reach = useBoardReach();
+  const { night } = stackSky({ camera });
+  const span = width + reach.left + reach.right;
+  const farmHeight = (span * 450) / 390;
+  const farmSunk = camera * FARM_DRIFT;
+  const starShift = (camera * STARS_DRIFT) % height;
+  const cloudShift = camera * CLOUD_DRIFT;
+  return (
+    <>
       <Image
         source={GLOW}
         fadeDuration={0}
         resizeMode="stretch"
-        style={[styles.sky, { left: -reach.left, top: -reach.top, width: span, height: state.height + reach.top + reach.bottom, opacity: 1 - 0.75 * night }]}
+        style={[styles.sky, { left: -reach.left, top: -reach.top, width: span, height: height + reach.top + reach.bottom, opacity: 1 - 0.75 * night }]}
       />
       {night > 0 ? (
-        <View style={[styles.night, { left: -reach.left, top: -reach.top, width: span, height: state.height + reach.top + reach.bottom, opacity: night }]}>
+        <View style={[styles.night, { left: -reach.left, top: -reach.top, width: span, height: height + reach.top + reach.bottom, opacity: night }]}>
           {[-1, 0, 1].map((copy) => (
             <Image
               key={copy}
               source={STARS}
               fadeDuration={0}
               resizeMode="stretch"
-              style={[styles.sky, { width: span, height: state.height, transform: [{ translateY: reach.top + starShift + copy * state.height }] }]}
+              style={[styles.sky, { width: span, height: height, transform: [{ translateY: reach.top + starShift + copy * height }] }]}
             />
           ))}
           <Image source={MOON} fadeDuration={0} style={styles.moon} />
@@ -94,14 +99,14 @@ const Scene = ({ state }: { state: StackState }) => {
       ) : null}
       {CLOUDS.map((cloud) => {
         // Each cloud comes round again below once the view has risen past it.
-        const span = state.height + 60;
-        const y = ((((cloud.y * state.height + cloudShift) % span) + span) % span) - 40;
-return (
+        const round = height + 60;
+        const y = ((((cloud.y * height + cloudShift) % round) + round) % round) - 40;
+        return (
           <Image
             key={cloud.id}
             source={CLOUD}
             fadeDuration={0}
-            style={[styles.cloud, { width: cloud.w, height: (cloud.w * 8) / 15, left: cloud.x * state.width, top: y, opacity: 0.9 - 0.62 * night }]}
+            style={[styles.cloud, { width: cloud.w, height: (cloud.w * 8) / 15, left: cloud.x * width, top: y, opacity: 0.9 - 0.62 * night }]}
           />
         );
       })}
@@ -110,21 +115,36 @@ return (
           source={FARM}
           fadeDuration={0}
           resizeMode="stretch"
-          style={[styles.sky, { left: -reach.left, top: state.height + reach.bottom - farmHeight + 40, width: span, height: farmHeight, transform: [{ translateY: farmSunk }] }]}
+          style={[styles.sky, { left: -reach.left, top: height + reach.bottom - farmHeight + 40, width: span, height: farmHeight, transform: [{ translateY: farmSunk }] }]}
         />
       ) : null}
+    </>
+  );
+});
+
+const Scene = ({ state }: { state: StackState }) => {
+  const reach = useBoardReach();
+  const ground = screenY(state, 0);
+  // Only the bales on the board, or under its bottom inset, are drawn: the stack can be hundreds high.
+  const lowest = Math.max(0, Math.floor((state.camera - STACK.ground - reach.bottom) / H) - 1);
+  const highest = Math.min(state.bales.length - 1, Math.ceil((state.camera - STACK.ground + state.height) / H) + 1);
+  const topIndex = state.bales.length - 1;
+  const line = perfectLine(state);
+  const sliding = state.moving;
+  return (
+    <View testID="stack-board" style={[styles.board, { width: state.width, height: state.height }]}>
+      <Backdrop width={state.width} height={state.height} camera={Math.round(state.camera * 3) / 3} />
       {ground < state.height + reach.bottom ? (
         <View style={[styles.lawn, { top: ground + PALLET, left: -reach.left, right: -reach.right, height: STACK.ground - PALLET + reach.bottom }]}>
-          <Image source={YARD} fadeDuration={0} resizeMode="stretch" style={[styles.sky, { width: span, height: STACK.ground - PALLET }]} />
+          <Image source={YARD} fadeDuration={0} resizeMode="stretch" style={[styles.sky, { width: state.width + reach.left + reach.right, height: STACK.ground - PALLET }]} />
           <View style={[styles.pallet, { left: reach.left + state.bales[0].x - 10, width: state.bales[0].w + 20 }]}>
             <View style={styles.palletSlat} />
           </View>
         </View>
       ) : null}
-      {shown.map((bale, i) => {
-        const index = lowest + i;
-        return <BaleView key={index} bale={bale} top={screenY(state, (index + 1) * H)} testID={index === topIndex ? "stack-top" : undefined} />;
-      })}
+      <View style={[styles.sky, { transform: [{ translateY: ground }] }]}>
+        <Tower bales={state.bales} lowest={lowest} highest={highest} />
+      </View>
       {sliding ? <BaleView bale={sliding} top={screenY(state, (topIndex + 2) * H)} testID="stack-moving" /> : null}
       {state.falling.map((piece) => (
         <View
