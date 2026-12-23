@@ -43,6 +43,8 @@ const VINE = require("../../../assets/images/arcade/runner-vine.png") as number;
 const LEAVES = require("../../../assets/images/arcade/runner-leaves.png") as number;
 /** The painted backdrops and the path all wrap at this many units. */
 const TILE = 760;
+/** The solid strips are painted a little wider, so copies overlap and no line shows where they join. */
+const LAPPED = TILE + 4;
 const PHONE_BOARD = { width: GAME_VIEWS.runner.size, height: 340 };
 /** A new run, to check a run kept on the phone against (useGameSession). */
 const FRESH_RUNNER = () => newRunner(PHONE_BOARD.width, 1);
@@ -68,13 +70,13 @@ const Surface = ({ source }: { source: number }) => (
   <Image source={source} fadeDuration={0} resizeMode="stretch" style={styles.surface} />
 );
 
-type TilesProps = { source: number; span: number; height: number };
+type TilesProps = { source: number; span: number; height: number; width?: number };
 
-const Tiles = memo(function Tiles({ source, span, height }: TilesProps) {
+const Tiles = memo(function Tiles({ source, span, height, width = LAPPED }: TilesProps) {
   return (
     <>
       {Array.from({ length: Math.ceil(span / TILE) + 1 }, (_, i) => (
-        <Image key={i * TILE} source={source} fadeDuration={0} resizeMode="stretch" style={[styles.tile, { left: i * TILE, height }]} />
+        <Image key={i * TILE} source={source} fadeDuration={0} resizeMode="stretch" style={[styles.tile, { left: i * TILE, height, width }]} />
       ))}
     </>
   );
@@ -197,7 +199,7 @@ const Scene = ({ state, height, look }: { state: RunnerState; height: number; lo
           right made a web page three screens wide. */}
       <View pointerEvents="none" style={[styles.scenery, { top: groundY - 238, left: -reach.left, width: span, height: 238 + GROUND }]}>
         <Strip source={RIDGES} span={span} height={240} top={-2} shift={state.distance * 0.05} />
-        <Strip source={RUINS} span={span} height={210} top={28} shift={state.distance * 0.15} />
+        <Strip source={RUINS} width={TILE} span={span} height={210} top={28} shift={state.distance * 0.15} />
         <Strip source={PATH} span={span} height={GROUND} top={238} shift={state.distance} />
       </View>
       {reach.bottom > 0 ? (
@@ -380,7 +382,7 @@ const styles = StyleSheet.create({
   moon: { position: "absolute", width: 200, height: 200 },
   scenery: { position: "absolute", overflow: "hidden" },
   strip: { position: "absolute", left: 0 },
-  tile: { position: "absolute", top: 0, width: TILE },
+  tile: { position: "absolute", top: 0 },
   surface: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, width: "100%", height: "100%" },
   under: { position: "absolute" },
   clip: { position: "absolute", left: 0, top: 0, overflow: "hidden" },

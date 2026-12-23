@@ -32,19 +32,17 @@ test.each([
 
 const pixels = (name) => PNG.sync.read(readFileSync(new URL(`../../assets/images/arcade/${name}.png`, import.meta.url)));
 
-/** The biggest jump between neighbouring columns: the wrap must not be worse than the painting's own edges. */
-const columnStep = ({ data, width, height }, a, b) => {
-  let sum = 0;
-  for (let y = 0; y < height; y++) {
-    for (let k = 0; k < 4; k++) sum += Math.abs(data[(y * width + a) * 4 + k] - data[(y * width + b) * 4 + k]);
-  }
-  return sum / height;
-};
+const column = ({ data, width, height }, x) => Array.from({ length: height }, (_, y) => [...data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4)]);
 
-test.each(["runner-ridges", "runner-ruins", "runner-path"])("%s meets itself where it repeats", (name) => {
+test.each(["runner-ridges", "runner-path"])("%s starts again exactly where its copies overlap", (name) => {
   const image = pixels(name);
-  const inside = Array.from({ length: image.width - 1 }, (_, x) => columnStep(image, x, x + 1));
-  expect(columnStep(image, image.width - 1, 0)).toBeLessThanOrEqual(Math.max(...inside));
+  expect(image.width).toBe(1528);
+  for (let x = 0; x < 8; x++) expect(column(image, 1520 + x)).toEqual(column(image, x));
+});
+
+test("the ruins are clear where they repeat, so no line shows", () => {
+  const image = pixels("runner-ruins");
+  for (const x of [0, 1, image.width - 2, image.width - 1]) expect(column(image, x).every(([, , , a]) => a === 0)).toBe(true);
 });
 
 test("the shooter's sky stays far darker than its bullets, wherever the cloud and stars are", () => {

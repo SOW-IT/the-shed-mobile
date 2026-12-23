@@ -447,6 +447,13 @@ function paint() {
   const wrapped = (span, x, draw) => {
     for (const px of [x - span, x, x + span]) draw(px);
   };
+  /** Repeats a strip's first 4 units after its last, so two copies overlap where they join and no line shows. */
+  const lapped = () => {
+    c.save();
+    c.resetTransform();
+    c.drawImage(canvas, 0, 0, 8, canvas.height, 1520, 0, 8, canvas.height);
+    c.restore();
+  };
   const skyline = (colour, base, waves, floor, span = 760) => {
     c.fillStyle = colour;
     c.beginPath();
@@ -470,7 +477,7 @@ function paint() {
   });
   save("runner-moon");
 
-  size(1520, 480);
+  size(1528, 480);
   c.scale(2, 2);
   for (let i = 0; i < 90; i++) {
     const r = 0.4 + random() ** 4 * 1.1;
@@ -487,6 +494,7 @@ function paint() {
   fill("#392957", "M0 176H760V240H0Z");
   c.fillStyle = wash(240, "#5b539000", "#5b539000", "#5b539000", "#5b539070", "#4a4a80");
   c.fillRect(0, 0, 760, 240);
+  lapped();
   save("runner-ridges");
 
   // Arches, columns and leaning stones among tall firs.
@@ -494,9 +502,11 @@ function paint() {
   c.scale(2, 2);
   const dark = "#281a41";
   const lit = "#51407a";
+  // Nothing crosses the join: a see-through layer would show its overlap.
   for (let x = 4; x < 760; x += 13 + random() * 34) {
     const h = 70 + random() * 92;
-    wrapped(760, x, (px) => at(px, 206 - h, h / 100, h / 100, () => fill("#2f204a", fir)));
+    if (x < 1 + h * 0.42 || x > 759 - h * 0.42) continue;
+    at(x, 206 - h, h / 100, h / 100, () => fill("#2f204a", fir));
   }
   const arch = (x, y, k) => at(x, y, k, k, () => {
     fill(dark, "M-46 0V-84Q-46 -128 0 -132Q46 -128 46 -84V0H26V-82Q24 -108 0 -110Q-24 -108 -26 -82V0Z");
@@ -530,7 +540,7 @@ function paint() {
   save("runner-ruins");
 
   // The path: worn slabs with moss in the joints. Its top edge is dead level.
-  size(1520, 96);
+  size(1528, 96);
   c.scale(2, 2);
   fill(wash(48, "#4a3560", "#2a1b40", "#1e1430"), "M0 0H760V48H0Z");
   for (let row = 0; row < 3; row++) {
@@ -551,6 +561,7 @@ function paint() {
     }
   }
   fill("#e5ad66", "M0 0H760V2H0Z");
+  lapped();
   save("runner-path");
 
   // Obstacle surfaces: shading over each one's own colour and outline.
