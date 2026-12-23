@@ -1,17 +1,34 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { JOB_SKILL_IDS, JOB_SKILL_TABLE, jobRadius, starfall, starfallMarks, upgradeFrom, type JobSkillId } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
+import { BEAM } from "../../../shared/plainsUltimates";
 import { duelView, raidView, rotaView, skillView, warnView } from "./crowdBench";
 import { darkTestView } from "./darkTest";
 import { keptFor } from "./fieldEffects";
 import { grandAfterMs, grandOf, MOST, rankOfSize, shakeOf } from "./grand";
-import type { Grand } from "./grandPaint";
+import type { Cast, Grand } from "./grandPaint";
 import { mightOf } from "./grandSkills";
 import { slotter } from "./grandSlots";
 import { plainsCamera, sightOf } from "./plainsCamera";
 import type { Effect } from "./usePlainsRoom";
 
 const NOW = 50_000;
+/** What a skill asked to have drawn with something that isn't a number. The painter leaves out one whose size or brightness isn't, so no test would see it among what is drawn. */
+const notNumbers = vi.hoisted(() => new Set<string>());
+vi.mock("./grandPaint", async (load) => {
+  const real = await load<typeof import("./grandPaint")>();
+  const painter = (cast: Cast) => {
+    const paint = real.painter(cast);
+    const lay: typeof paint.lay = (beat, name, item) => {
+      // A sum is a number only if each part of it is.
+      if (!Number.isFinite(item.x + item.z + item.wide + item.opacity + (item.high ?? 0) + (item.turn ?? 0) + (item.stretch ?? 1))) notNumbers.add(`${cast.id}${name}`);
+      paint.lay(beat, name, item);
+    };
+    return { ...paint, lay };
+  };
+  return { ...real, painter };
+});
+
 type Zone = Extract<Effect, { kind: "zone" }>;
 const zone = (skill: Zone["skill"] & JobSkillId, since: number, over: Partial<Zone> = {}): Zone => ({ id: 1, kind: "zone", skill, x: 1, z: 0.5, heading: 0.4, size: jobRadius(skill, 5), lasts: 500, at: NOW - 500 - since, ...over });
 const field = (effects: Effect[], me: Partial<SeenFighter> = {}) => ({ now: NOW, me: { ...darkTestView("alone", NOW, false).me, x: 0, z: 0, job: "warrior" as const, ...me }, others: [], effects });
@@ -157,15 +174,24 @@ it("draws no edge of a skill's area past what it hits, nor off its middle", () =
       if (!mine) throw new Error(item.key);
       const most = skill === "aftershock" && item.key.includes("again") ? JOB_SKILL_TABLE.aftershock.ringRadius : mine.size;
       const far = (ROUND[item.art] ?? 0.46) * item.wide;
-      if (far > most + 1e-6) wrong.push(`${skill} ${item.key} reaches ${far}, past ${most}`);
+      if (!(far <= most + 1e-6)) wrong.push(`${skill} ${item.key} reaches ${far}, past ${most}`);
       const middles = skill === "meteorshower" || skill === "starfall" ? starfallMarks(mine, mine.heading, 3, starfall(rank, skill).step) : [mine];
       const [x, z] = [item.x - mine.x, item.z - mine.z];
       // An orb's goes with it, along the way it was sent. A whirl's goes with whoever is whirling.
       const off = isOrb(skill) ? Math.abs(x * Math.cos(mine.heading) - z * Math.sin(mine.heading)) : Math.min(...middles.map((at) => Math.hypot(item.x - at.x, item.z - at.z)));
-      if (mine.by === undefined && off >= 1e-6) wrong.push(`${skill} ${item.key} is ${off} off its middle`);
+      if (mine.by === undefined && !(off < 1e-6)) wrong.push(`${skill} ${item.key} is ${off} off its middle`);
     }
   }
   expect(wrong).toEqual([]);
+});
+
+it("works out a number for every part of every picture, at the first rank and the last", () => {
+  for (const skill of JOB_SKILL_IDS) for (const rank of [1, 5]) {
+    notNumbers.clear();
+    // Asked for afresh, not from what was worked out before, so it is watched.
+    for (const view of through(skill, rank)) grandOf(view);
+    expect([...notNumbers], `${skill} at rank ${rank}`).toEqual([]);
+  }
 });
 
 it("draws no edge for a skill that hits one monster, or no one", () => {
@@ -240,23 +266,33 @@ it("lights nothing up more than three times a second, with two Mages at it", () 
   }
 });
 
+/** Where a picture is as someone who asked for less motion sees it move: a caster's own from them, and what rolls with an orb from its ring, so only what goes of itself does. */
+const spotOf = (skill: JobSkillId, { key, x, z, high = 0 }: Grand, items: readonly Grand[], me: SeenFighter) => {
+  const with_ = /^[af]/.test(key) ? me : isOrb(skill) && /^z\d+-(light|ring|mark\d+)$/.test(key) ? items.find((item) => item.key === key.replace(/-.*/, "-ring")) : undefined;
+  return [x - (with_?.x ?? 0), z - (with_?.z ?? 0), high];
+};
+
 it("holds still for someone who asked for less motion: no light over the field, nothing flying, growing, turning or beating", () => {
   const wrong: string[] = [];
   for (const skill of JOB_SKILL_IDS) {
     const shapes = new Map<string, Set<string>>();
     let before = new Map<string, Grand>();
+    let from = new Map<string, readonly number[]>();
     for (const view of through(skill, 5)) {
       const items = grandOf(view, 0, true);
+      const spots = new Map(items.map((item) => [item.key, spotOf(skill, item, items, view.me)]));
       for (const item of items) {
         if (item.wide >= 20) wrong.push(`${skill} ${item.key} lights the whole field`);
         const was = before.get(item.key);
-        // A caster's own light goes where they go; an orb rolls on, and a ball of fire flies.
-        const goes = /^[af]/.test(item.key) || (isOrb(skill) && item.key.startsWith("z")) || item.key.endsWith("-light");
-        if (was && !goes && (item.x !== was.x || item.z !== was.z || item.high !== was.high)) wrong.push(`${skill} ${item.key} moves`);
+        const [at, wasAt] = [spots.get(item.key), from.get(item.key)];
+        // A ball of fire flies, and an orb's track grows behind it.
+        const goes = /^h\d+-light$/.test(item.key) || (isOrb(skill) && item.key.endsWith("-way"));
+        if (at && wasAt && !goes && !at.every((n, i) => Math.abs(n - wasAt[i]) < 1e-6)) wrong.push(`${skill} ${item.key} moves`);
         if (was && Math.abs((item.turn ?? 0) - (was.turn ?? 0)) > 1e-6) wrong.push(`${skill} ${item.key} turns`);
         shapes.set(item.key, (shapes.get(item.key) ?? new Set()).add(`${item.wide.toFixed(6)} ${(item.stretch ?? 1).toFixed(6)}`));
       }
       before = new Map(items.map((item) => [item.key, item]));
+      from = spots;
     }
     // One size throughout, but for the track an orb leaves as it rolls. What gathers round a caster has a second as they let it go.
     for (const [key, sizes] of shapes) if (!(isOrb(skill) && key.endsWith("-way"))) expect([...sizes].length, `${skill} ${key} ${[...sizes].slice(0, 4).join(", ")}`).toBeLessThanOrEqual(key.startsWith("f") ? 2 : 1);
@@ -316,6 +352,17 @@ it("draws every skill that is on the screen, on a tall one and by the map's edge
   expect(shown({ x: 0, z: 0 }, { x: 14, z: 0 })).toBe(0);
   // At the edge the camera stops, and you are no longer in the middle of what it shows.
   expect(shown({ x: 0, z: 29 }, { x: 0, z: 5 })).toBeGreaterThan(0);
+});
+
+it("draws the end of another Mage's Arcane Beam that reaches the screen from off its side", () => {
+  const sight = { minX: -6, maxX: 6, minZ: -9, maxZ: 9 };
+  const seen = (x: number, skill: "arcanebeam" | "rage") => {
+    const mate = { ...darkTestView("alone", NOW, false).me, id: "mate", job: "mage" as const, x, z: 0, heading: Math.PI / 2, ultimate: { skill, at: NOW - 1000, until: NOW + 5000 } };
+    return grandOf({ ...field([]), others: [mate], sight }).length;
+  };
+  expect(seen(-6 - (BEAM.reach - 0.1), "arcanebeam")).toBeGreaterThan(0);
+  expect(seen(-6 - (BEAM.reach - 0.1), "rage")).toBe(0);
+  expect(seen(-20, "arcanebeam")).toBe(0);
 });
 
 it("keeps a Pyroblast's burnt ground until it has faded", () => {

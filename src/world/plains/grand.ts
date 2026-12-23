@@ -1,6 +1,6 @@
 import { jobRadius, jobSkillLevel, JOB_SKILL_MAX, JOB_SKILL_TABLE, starfall, type CastSkill, type JobSkillId, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
-import { isUltimateId } from "../../../shared/plainsUltimates";
+import { BEAM, isUltimateId } from "../../../shared/plainsUltimates";
 import { AFTER_MS, clamp01, ORDER, painter, type Cast, type Grand, type Laid, type Painter, type Spot, type Thin } from "./grandPaint";
 import { burstOf, callOf, castingOf, galeOf, isGrand, layerOf, mightOf, shadowsOf, shotOfSkill, standingOf, trailOfSkill, ultimateOf, zoneOf, type GrandSkill, type Zone } from "./grandSkills";
 import { inSight, type Sight } from "./plainsCamera";
@@ -56,7 +56,8 @@ const drawn = (cast: Cast, draw: (paint: Painter) => void): Laid[] => {
 
 const ofFighter = (view: Field, fighter: SeenFighter, less: Less): Laid[] => {
   const { now } = view;
-  if (fighter.dead || !fighter.job || !near(view, fighter)) return [];
+  // An Arcane Beam reaches further than what is round whoever sends it.
+  if (fighter.dead || !fighter.job || !near(view, fighter, fighter.ultimate?.skill === "arcanebeam" ? BEAM.reach : 0)) return [];
   const mine = fighter.id === view.me.id;
   const { shadows, ultimate, charging, charged, cast } = fighter;
   const as = (part: string, skill: GrandSkill) => castBy(view, `${part}${fighter.id}-`, mine, skill, less);
