@@ -52,10 +52,10 @@ export const ArcadePanel = ({
   /** Room kept free at the bottom, for the chat bar. */
   bottom: number;
   /** Goes into a game: an arcade game, or a party game (Guess!, Spot On). */
-  onOpen: (game: GameId | PartyGame) => void;
+  onOpen: (game: GameId | "golf" | PartyGame) => void;
   onClose: () => void;
 }) => {
-  const overlay = useOverlayClock(open, GAME_IDS.length + 3);
+  const overlay = useOverlayClock(open, GAME_IDS.length + 4);
   const { width, height } = useWindowDimensions();
   const setView = onView;
   // The games go back to where they were scrolled, once, when their size is known.
@@ -114,7 +114,7 @@ export const ArcadePanel = ({
                 if (kept.opening === opening && kept.y > 0) grid.current?.scrollTo({ y: kept.y, animated: false });
               }}
             >
-              <GameRows onOpen={onOpen} onParty={onOpen} nameOf={nameOf} rowStyle={(i) => itemStyle(overlay, i + 1)} />
+              <GameRows onOpen={onOpen} onGolf={() => onOpen("golf")} onParty={onOpen} nameOf={nameOf} rowStyle={(i) => itemStyle(overlay, i + 1)} />
             </SharpScrollView>
           </>
         ) : (

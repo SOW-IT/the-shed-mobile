@@ -512,7 +512,7 @@ export default defineSchema({
   coinLedger: defineTable({
     email: v.string(),
     delta: v.number(),
-    kind: v.union(v.literal("start"), v.literal("game"), v.literal("buy"), v.literal("seed-buy"), v.literal("crop-sell"), v.literal("plot-buy"), v.literal("building-buy"), v.literal("animal-buy"), v.literal("feed-buy"), v.literal("nametag-buy"), v.literal("product-sell"), v.literal("mahjong"), v.literal("rewin"), v.literal("quest"), v.literal("gear-buy"), v.literal("gear-sell"), v.literal("spoil-sell"), v.literal("potion-buy"), v.literal("job-reset"), v.literal("gift"), v.literal("path-reset")),
+    kind: v.union(v.literal("start"), v.literal("game"), v.literal("buy"), v.literal("seed-buy"), v.literal("crop-sell"), v.literal("plot-buy"), v.literal("building-buy"), v.literal("animal-buy"), v.literal("feed-buy"), v.literal("nametag-buy"), v.literal("product-sell"), v.literal("mahjong"), v.literal("rewin"), v.literal("quest"), v.literal("gear-buy"), v.literal("gear-sell"), v.literal("spoil-sell"), v.literal("potion-buy"), v.literal("job-reset"), v.literal("gift"), v.literal("path-reset"), v.literal("golf-day")),
     runId: v.optional(v.string()),
     game: v.optional(v.string()),
     item: v.optional(v.string()),
@@ -805,6 +805,17 @@ export default defineSchema({
     .index("by_game_and_score", ["game", "score"])
     .index("by_email_and_game_and_version", ["email", "game", "version"])
     .index("by_game_and_version_and_score", ["game", "version", "score"]),
+
+  golfRounds: defineTable({
+    email: v.string(),
+    course: v.string(),
+    rules: v.number(),
+    hits: v.number(),
+    holes: v.array(v.number()),
+    playedAt: v.number(),
+  })
+    .index("by_email_and_course", ["email", "course"])
+    .index("by_course_and_hits", ["course", "hits"]),
 
   // Who's in a game right now, one row per person. Written when they go in,
   // switch game or leave, so the Games list's query only reruns then.

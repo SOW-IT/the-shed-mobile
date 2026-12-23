@@ -341,6 +341,7 @@
         "/games/doubles",
         "/games/flappy",
         "/games/glider",
+        "/games/golf",
         "/games/guess",
         "/games/hop",
         "/games/leaderboard",
@@ -629,6 +630,31 @@
       "checks": [
         "guess",
         "guest-games"
+      ]
+    },
+    "games-golf": {
+      "narrows": [
+        "games"
+      ],
+      "files": [
+        "assets/games/golf/**",
+        "convex/golf.ts",
+        "scripts/render-golf-sounds.mjs",
+        "scripts/sounds/golf.mjs",
+        "shared/golf/**",
+        "src/app/games/golf.tsx",
+        "src/components/games/{GolfResults,GolfRoundSync,LazyGolf}.tsx",
+        "src/lib/golf/*.ts",
+        "src/world/golf/*.ts*"
+      ],
+      "routes": [
+        "/games/golf",
+        "/games/golf?hole=1",
+        "/games/golf?hole=5",
+        "/games/golf?hole=8"
+      ],
+      "checks": [
+        "golf"
       ]
     },
     "games-spot-on": {
