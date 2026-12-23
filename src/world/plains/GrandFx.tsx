@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Image, Platform, StyleSheet, View, type ImageStyle } from "react-native";
+import { Asset } from "expo-asset";
+import { createElement, useCallback, useEffect, useMemo, useState } from "react";
+import { Image, Platform, StyleSheet, View } from "react-native";
 import { runOnJS, useFrameCallback, useSharedValue } from "react-native-reanimated";
 import { useFrame, type Frames } from "./frames";
 import { grandOf, type Grand, type Thin } from "./grand";
@@ -9,7 +10,8 @@ import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";
 
 /** Each picture's own box, its middle on the layer's corner: made once, so a frame says only where it goes and how bright. */
-const BOXES = Object.fromEntries(Object.entries(GRAND_ART).map(([art, { wide, tall }]) => [art, { position: "absolute", left: -wide / 2, top: -tall / 2, width: wide, height: tall }])) as Record<GrandArt, ImageStyle>;
+const boxOf = ({ wide, tall }: { wide: number; tall: number }) => ({ position: "absolute", left: -wide / 2, top: -tall / 2, width: wide, height: tall }) as const;
+const BOXES = Object.fromEntries(Object.entries(GRAND_ART).map(([art, size]) => [art, boxOf(size)])) as Record<GrandArt, ReturnType<typeof boxOf>>;
 
 /** Where a picture goes, as one matrix: squashed onto the ground if it lies there, its foot on its spot if it stands. */
 const placed = (cam: PlainsCamera, { art, x, z, high = 0, wide, flat, stands, turn = 0, stretch = 1 }: Grand) => {
@@ -22,8 +24,15 @@ const placed = (cam: PlainsCamera, { art, x, z, high = 0, wide, flat, stands, tu
   return [across * cos, across * sin * squash, 0, 0, -up * sin, up * cos * squash, 0, 0, 0, 0, 1, 0, at.x + foot * sin, at.y - foot * cos, 0, 1];
 };
 
-/** The web calls a matrix of sixteen `matrix3d`, and would take `matrix` for one of six. */
-const moved = (matrix: number[]): ImageStyle["transform"] => (Platform.OS === "web" ? `matrix3d(${matrix.join(",")})` : [{ matrix }]);
+/**
+ * On the web, a browser's own picture: React Native's is three elements and a loader each, too much for dozens a frame on
+ * a slow computer. Its matrix is flat, as a `matrix3d` puts each picture on a layer of its own, and all drawn over it too.
+ */
+const WebPicture = ({ art, opacity, at: m }: PictureProps) =>
+  createElement("img", { src: Asset.fromModule(GRAND_ART[art].source as number).uri, alt: "", draggable: false, style: { ...BOXES[art], opacity, transform: `matrix(${m[0]},${m[1]},${m[4]},${m[5]},${m[12]},${m[13]})` } });
+const PhonePicture = ({ art, opacity, at }: PictureProps) => <Image source={GRAND_ART[art].source} fadeDuration={0} style={[BOXES[art], { opacity, transform: [{ matrix: at }] }]} />;
+type PictureProps = { art: GrandArt; opacity: number; /** Where it goes (`placed`). */ at: number[] };
+const Picture = Platform.OS === "web" ? WebPicture : PhonePicture;
 
 /**
  * The pictures themselves. Plain ones that React moves, not animated ones: in a fight it commits every frame anyway, and
@@ -33,7 +42,7 @@ export const GrandPictures = ({ cam, items, depth }: { cam: PlainsCamera; items:
   items.length === 0 ? null : (
     <View pointerEvents="none" style={[styles.layer, { zIndex: depth }]} testID="plains-grand">
       {items.map((item) => (
-        <Image key={item.key} source={GRAND_ART[item.art].source} fadeDuration={0} style={[BOXES[item.art], { opacity: item.opacity, transform: moved(placed(cam, item)) }]} />
+        <Picture key={item.key} art={item.art} opacity={item.opacity} at={placed(cam, item)} />
       ))}
     </View>
   );
