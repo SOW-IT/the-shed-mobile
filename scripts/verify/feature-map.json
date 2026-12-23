@@ -448,7 +448,9 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/swoop-*.png",
         "src/components/games/GliderGame.tsx",
+        "src/components/games/gliderTerrain.ts",
         "src/lib/games/{glider,gliderTuning,gliderTestPilots}.ts"
       ],
       "routes": [
@@ -508,6 +510,7 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/dash-*.png",
         "src/components/games/ChaseGame.tsx",
         "src/lib/games/{chase,chaseTuning,chaseCorners,chaseCharts,chaseTouch,frameMeter}.ts",
         "src/world/{ChaseStage.tsx,ChaseSkiaStage.tsx,chaseScene.ts,chaseFigurePose.ts}"

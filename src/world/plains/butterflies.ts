@@ -19,7 +19,6 @@ export const butterfliesOn = (art: MapBox): readonly Butterfly[] => [
 ];
 
 export const butterflyAt = (homeX: number, homeZ: number, i: number, t: number) => {
-  "worklet";
   return {
     x: homeX + Math.sin(t * 0.5 + i * 1.7) * 1.4 + Math.sin(t * 1.3 + i) * 0.3,
     y: 0.7 + Math.sin(t * 2.1 + i) * 0.18,
@@ -27,6 +26,10 @@ export const butterflyAt = (homeX: number, homeZ: number, i: number, t: number) 
   };
 };
 
+/** `butterflyAt` is back where it began after this long: every wave in it is a whole number of tenths of a turn. */
+export const BUTTERFLY_LAP_MS = 20 * Math.PI * 1000;
+/** One beat of its wings. */
+export const BUTTERFLY_BEAT_MS = (Math.PI / 13) * 1000;
 export const BUTTERFLY_WING = 0.13;
 const BUTTERFLY_REACH = 2;
 const BUTTERFLY_TALL = 2;

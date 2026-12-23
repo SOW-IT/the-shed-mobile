@@ -8,6 +8,17 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.229] - 2026-12-23
+
+### Changed
+- Fly over sunlit peaks and pine valleys in Swoop as the sky turns from morning to night.
+- In Dash, the hills turn with the camera, from the Garden’s orchards through the Forest to the Farm’s golden paddocks.
+
+## [2.17.228] - 2026-12-23
+
+### Changed
+- **The Plains: big fights are smoother on every map, on iPhones above all.** Butterflies, clouds, plants, falling snow, spell rings and monsters' shadows and names all take less work to draw.
+
 ## [2.17.227] - 2026-12-23
 
 ### Changed

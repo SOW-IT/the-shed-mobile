@@ -1,13 +1,15 @@
 import { PLAINS, type PlainsMap } from "@shared/plains";
-import { memo, useMemo } from "react";
+import { memo, useMemo, type ReactNode } from "react";
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { isBlocked } from "@shared/plainsGround";
 import type { MapBox } from "@shared/plainsLayout";
 import { garden, plains as colours } from "../palette";
+import { cloudLap, flapSteps, flightSteps, SNOW_BLOWS, snowLaps, SWAY_MS, swaySteps } from "./artLoops";
 import { depthOf, flatPoint, inSight, type PlainsCamera, type Sight } from "./plainsCamera";
-import { BUTTERFLY_WING, butterfliesInSight, butterfliesOn, butterflyAt, type Butterfly as ButterflyHome } from "./butterflies";
-import { useTicked, type Ticking } from "./drawn";
+import { BUTTERFLY_BEAT_MS, BUTTERFLY_LAP_MS, BUTTERFLY_WING, butterfliesInSight, butterfliesOn, type Butterfly as ButterflyHome } from "./butterflies";
+import { Loop, useLoopClock, type LoopClock, type LoopTime } from "./Loop";
+import { loopSteps } from "./loopSteps";
 import { bakedPlant, plantsOn, type Plant as MeadowPlant } from "./meadow";
 
 const CLOUD = require("../../../assets/images/plains/lit/cloud.png") as ImageSourcePropType;
@@ -22,20 +24,17 @@ const CLOUDS = [
 const CLOUD_PAST = { before: 6, both: 16 };
 const FLOCK = [0, 1, 2];
 
-const SWAY_STEP_MS = 100;
-const PLANT_GROUPS = 6;
 type Plant = MeadowPlant & { frost: boolean };
-const groupedPlants = (map: PlainsMap) => {
+const plantsUp = (map: PlainsMap): readonly Plant[] => {
   const { layout, snowfall } = PLAINS[map];
   const frost = map === "outpost" || !!snowfall;
-  const plants = plantsOn(layout.art).filter((plant, index) => !bakedPlant(map, index) && !isBlocked(layout, plant)).map((plant) => ({ ...plant, frost }));
-  return Array.from({ length: PLANT_GROUPS }, (_, group) => ({ group, plants: plants.filter((_, index) => index % PLANT_GROUPS === group) }));
+  return plantsOn(layout.art).filter((plant, index) => !bakedPlant(map, index) && !isBlocked(layout, plant)).map((plant) => ({ ...plant, frost }));
 };
 const BLADES = [-1, 0, 1] as const;
 
 type Clock = SharedValue<number>;
 
-/** A blade leans out by its side's fixed angle; the sway is its tuft's, one animated view a tuft instead of one a blade. */
+/** A blade leans out by its side's fixed angle; the sway is its tuft's, one moving view a tuft instead of one a blade. */
 const Blade = ({ k, plant, side }: { k: number; plant: Plant; side: (typeof BLADES)[number] }) => {
   const height = 0.32 * k * plant.size;
   return (
@@ -56,68 +55,65 @@ const Blade = ({ k, plant, side }: { k: number; plant: Plant; side: (typeof BLAD
   );
 };
 
-const TuftArt = memo(function TuftArt({ k, plant, t }: { k: number; plant: Plant; t: Clock }) {
-  const { phase } = plant;
-  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.sin(t.value * 1.6 + phase) * 7}deg` }] }));
+const Sway = ({ plant, clock, children }: { plant: Plant; clock: LoopClock; children: ReactNode }) => {
+  const { phase, kind } = plant;
+  const steps = useMemo(() => swaySteps(kind, phase), [phase, kind]);
   return (
-    <Reanimated.View style={[styles.abs, { transformOrigin: "0px 0px" }, turn]}>
-      {BLADES.map((side) => (
-        <Blade key={side} k={k} plant={plant} side={side} />
-      ))}
-    </Reanimated.View>
+    <Loop clock={clock} steps={steps} style={[styles.abs, { transformOrigin: "0px 0px" }]}>
+      {children}
+    </Loop>
   );
-});
+};
 
-const FlowerArt = memo(function FlowerArt({ k, plant, t }: { k: number; plant: Plant; t: Clock }) {
+const TuftArt = ({ k, plant }: { k: number; plant: Plant }) => BLADES.map((side) => <Blade key={side} k={k} plant={plant} side={side} />);
+
+const FlowerArt = ({ k, plant }: { k: number; plant: Plant }) => {
   const stem = 0.36 * k * plant.size;
   const head = 0.16 * k * plant.size;
-  const { phase } = plant;
-  const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.sin(t.value * 1.3 + phase) * 9}deg` }] }));
   return (
-    <Reanimated.View style={[styles.abs, { transformOrigin: "0px 0px" }, turn]}>
+    <>
       <View style={[styles.abs, { left: -0.015 * k, top: -stem, width: 0.03 * k, height: stem, backgroundColor: plant.frost ? colours.frostTuft : colours.stem }]} />
       <View style={[styles.abs, styles.petals, { left: -head / 2, top: -stem - head / 2, width: head, height: head, borderRadius: head, backgroundColor: colours.petals[plant.tint] }]} />
       <View style={[styles.abs, { left: -head / 5, top: -stem - head / 5, width: head / 2.5, height: head / 2.5, borderRadius: head, backgroundColor: colours.flowerHeart }]} />
-    </Reanimated.View>
+    </>
   );
-});
+};
 
-const PlantAt = memo(function PlantAt({ cam, plant, t }: { cam: PlainsCamera; plant: Plant; t: Clock }) {
+const PlantAt = memo(function PlantAt({ cam, plant, clock }: { cam: PlainsCamera; plant: Plant; clock: LoopClock }) {
   const foot = cam.project([plant.x, 0, plant.z]);
   return (
     <View pointerEvents="none" style={[styles.abs, { left: foot.x, top: foot.y, zIndex: depthOf(plant.z) }]} testID="plains-plant">
-      {plant.kind === "tuft" ? <TuftArt k={cam.k} plant={plant} t={t} /> : <FlowerArt k={cam.k} plant={plant} t={t} />}
+      <Sway plant={plant} clock={clock}>
+        {plant.kind === "tuft" ? <TuftArt k={cam.k} plant={plant} /> : <FlowerArt k={cam.k} plant={plant} />}
+      </Sway>
     </View>
   );
 });
 
-const swayTime = (now: number, group: number) => (Math.floor((now + (group * SWAY_STEP_MS) / PLANT_GROUPS) / SWAY_STEP_MS) * SWAY_STEP_MS) / 1000;
-
-const PlantGroup = memo(function PlantGroup({ cam, plants, sight, group, clock }: { cam: PlainsCamera; plants: readonly Plant[]; sight: Sight; group: number; clock: Ticking<{ now: number }> }) {
-  const t = useTicked(clock, (frame) => swayTime(frame?.now ?? 0, group));
-  return <>{plants.map((plant) => (inSight(sight, plant, PLANT_REACH, PLANT_REACH) ? <PlantAt key={plant.id} cam={cam} plant={plant} t={t} /> : null))}</>;
-});
-
-const Cloud = ({ cam, art, cloud, now }: { cam: PlainsCamera; art: MapBox; cloud: (typeof CLOUDS)[number]; now: Clock }) => {
-  const k = cam.k;
-  const origin = cam.project([0, 0, 0]).x;
-  const near = cam.project([0, 0, cloud.z - cloud.depth / 2]).y;
-  const far = cam.project([0, 0, cloud.z + cloud.depth / 2]).y;
-  const { start, speed, width } = cloud;
-  const from = art.minX - CLOUD_PAST.before;
+const Cloud = ({ cam, art, cloud, time }: { cam: PlainsCamera; art: MapBox; cloud: (typeof CLOUDS)[number]; time: LoopTime }) => {
+  const { width, depth, z } = cloud;
   const span = art.maxX - art.minX + CLOUD_PAST.both;
-  const drift = useAnimatedStyle(() => {
-    const x = from + ((start + (now.value / 1000) * speed) % span);
-    return { transform: [{ translateX: origin + (x - width / 2) * k }] };
-  });
-  return <Reanimated.Image source={CLOUD} resizeMode="stretch" style={[styles.abs, { left: 0, top: near, width: width * k, height: far - near }, drift]} testID="plains-cloud" />;
+  const { ms, begin } = cloudLap(cloud, span);
+  const clock = useLoopClock(ms, time, begin);
+  const k = cam.k;
+  const near = cam.project([0, 0, z - depth / 2]).y;
+  const far = cam.project([0, 0, z + depth / 2]).y;
+  const steps = useMemo(() => {
+    const origin = cam.project([0, 0, 0]).x;
+    return loopSteps(1, (share) => ({ x: origin + (art.minX - CLOUD_PAST.before + share * span - width / 2) * cam.k }));
+  }, [cam, art, span, width]);
+  return (
+    <Loop clock={clock} steps={steps} style={[styles.abs, { left: 0, top: near }]} testID="plains-cloud">
+      <Image source={CLOUD} resizeMode="stretch" style={{ width: width * k, height: far - near }} />
+    </Loop>
+  );
 };
 
-export const Ground = memo(function Ground({ cam, art, now }: { cam: PlainsCamera; art: MapBox; now: Clock }) {
+export const Ground = memo(function Ground({ cam, art, time }: { cam: PlainsCamera; art: MapBox; time: LoopTime }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {CLOUDS.map((cloud) => (
-        <Cloud key={cloud.id} cam={cam} art={art} cloud={cloud} now={now} />
+        <Cloud key={cloud.id} cam={cam} art={art} cloud={cloud} time={time} />
       ))}
     </View>
   );
@@ -125,71 +121,66 @@ export const Ground = memo(function Ground({ cam, art, now }: { cam: PlainsCamer
 
 const PLANT_REACH = 0.6;
 
-export const Plants = memo(function Plants({ map, cam, sight, clock }: { map: PlainsMap; cam: PlainsCamera; sight: Sight; clock: Ticking<{ now: number }> }) {
-  const grouped = useMemo(() => groupedPlants(map), [map]);
-  return (
-    <>
-      {grouped.map(({ group, plants }) => (
-        <PlantGroup key={group} cam={cam} plants={plants} sight={sight} group={group} clock={clock} />
-      ))}
-    </>
-  );
+export const Plants = memo(function Plants({ map, cam, sight, time }: { map: PlainsMap; cam: PlainsCamera; sight: Sight; time: LoopTime }) {
+  const plants = useMemo(() => plantsUp(map), [map]);
+  const clocks = { tuft: useLoopClock(SWAY_MS.tuft, time), flower: useLoopClock(SWAY_MS.flower, time) };
+  return <>{plants.map((plant) => (inSight(sight, plant, PLANT_REACH, PLANT_REACH) ? <PlantAt key={plant.id} cam={cam} plant={plant} clock={clocks[plant.kind]} /> : null))}</>;
 });
 
-
-const Butterfly = ({ cam, b, i, now }: { cam: PlainsCamera; b: ButterflyHome; i: number; now: Clock }) => {
+const Butterfly = ({ cam, b, i, flight, beat }: { cam: PlainsCamera; b: ButterflyHome; i: number; flight: LoopClock; beat: LoopClock }) => {
   const k = cam.k;
-  const { x: originX, y: originY } = cam.project([0, 0, 0]);
-  const homeX = b.x;
-  const homeZ = b.z;
   const wing = BUTTERFLY_WING * k;
-  const flight = useAnimatedStyle(() => {
-    const { x, y, z } = butterflyAt(homeX, homeZ, i, now.value / 1000);
-    const at = flatPoint(k, x, y, z);
-    return { transform: [{ translateX: originX + at.x }, { translateY: originY + at.y }] };
-  });
-  // Both wings beat alike about the body's centre line, so one animated view carries the pair.
-  const flap = useAnimatedStyle(() => ({ transform: [{ scaleX: 0.25 + 0.75 * Math.abs(Math.sin((now.value / 1000) * 13 + i)) }] }));
+  const path = useMemo(() => {
+    const origin = cam.project([0, 0, 0]);
+    return flightSteps(b, i, ({ x, y, z }) => {
+      const at = flatPoint(cam.k, x, y, z);
+      return { x: origin.x + at.x, y: origin.y + at.y };
+    });
+  }, [cam, b, i]);
+  const flaps = useMemo(() => flapSteps(i), [i]);
+  // Both wings beat alike about the body's centre line, so one moving view carries the pair.
   return (
-    <Reanimated.View style={[styles.abs, { left: 0, top: 0 }, flight]} testID="plains-butterfly">
-      <Reanimated.View style={[styles.abs, { left: 0, top: 0, transformOrigin: "0px 0px" }, flap]}>
+    <Loop clock={flight} steps={path} style={[styles.abs, { left: 0, top: 0 }]} testID="plains-butterfly">
+      <Loop clock={beat} steps={flaps} style={[styles.abs, { left: 0, top: 0, transformOrigin: "0px 0px" }]}>
         <View style={[styles.abs, styles.wing, { left: -wing, top: -wing / 2, width: wing, height: wing, backgroundColor: colours.wings[b.tint] }]} />
         <View style={[styles.abs, styles.wing, { left: 0, top: -wing / 2, width: wing, height: wing, backgroundColor: colours.wings[b.tint] }]} />
-      </Reanimated.View>
+      </Loop>
       <View style={[styles.abs, { left: -0.015 * k, top: -0.06 * k, width: 0.03 * k, height: 0.12 * k, borderRadius: k, backgroundColor: colours.body }]} />
-    </Reanimated.View>
+    </Loop>
   );
 };
 
-
-export const Butterflies = memo(function Butterflies({ cam, art, sight, now }: { cam: PlainsCamera; art: MapBox; sight: Sight; now: Clock }) {
+export const Butterflies = memo(function Butterflies({ cam, art, sight, time }: { cam: PlainsCamera; art: MapBox; sight: Sight; time: LoopTime }) {
   const homes = useMemo(() => butterfliesOn(art), [art]);
+  const flight = useLoopClock(BUTTERFLY_LAP_MS, time);
+  const beat = useLoopClock(BUTTERFLY_BEAT_MS, time);
   return (
     <>
       {butterfliesInSight(homes, sight).map(({ b, i }) => (
-        <Butterfly key={b.id} cam={cam} b={b} i={i} now={now} />
+        <Butterfly key={b.id} cam={cam} b={b} i={i} flight={flight} beat={beat} />
       ))}
     </>
   );
 });
 
-type SnowProps = { k: number; height: number; now: Clock; count: number };
+type SnowProps = { k: number; height: number; time: LoopTime; count: number };
 
-// A 20.4-unit tile covers even the widest camera plus horizontal drift. The existing field clock freezes both in calm mode.
-const SnowLayer = ({ k, height, now, count, near }: SnowProps & { near: boolean }) => {
+// A 20.4-unit tile covers even the widest camera plus horizontal drift. Calm mode holds both.
+const SnowLayer = ({ k, height, time, count, near }: SnowProps & { near: boolean }) => {
   const tile = 10.2 * k;
   const rows = Math.ceil(height / tile) + 1;
-  const fall = useAnimatedStyle(() => {
-    const t = now.value / 1000;
-    const speed = near ? 0.104 : 0.046;
-    return { transform: [{ translateX: Math.sin(t * speed * 8) * 6 }, { translateY: ((t * speed) % 1 - 1) * tile }] };
-  });
+  const laps = snowLaps(near ? "near" : "far");
+  const down = useLoopClock(laps.down, time);
+  const across = useLoopClock(laps.across, time);
+  const steps = useMemo(() => loopSteps(1, (share) => ({ y: (share - 1) * tile })), [tile]);
   return (
-    <Reanimated.View style={[styles.abs, { left: -6, top: 0, width: tile * 2, height: rows * tile, opacity: Math.sqrt(count / 30) }, fall]}>
-      {Array.from({ length: rows }, (_, i) => (
-        <Image key={i} source={near ? NEAR : FAR} resizeMode="stretch" testID={near ? "plains-snow-near" : "plains-snow-far"} style={[styles.abs, { left: 0, top: i * tile, width: tile * 2, height: tile }]} />
-      ))}
-    </Reanimated.View>
+    <Loop clock={across} steps={SNOW_BLOWS} style={[styles.abs, { left: -6, top: 0 }]}>
+      <Loop clock={down} steps={steps} style={{ width: tile * 2, height: rows * tile, opacity: Math.sqrt(count / 30) }}>
+        {Array.from({ length: rows }, (_, i) => (
+          <Image key={i} source={near ? NEAR : FAR} resizeMode="stretch" testID={near ? "plains-snow-near" : "plains-snow-far"} style={[styles.abs, { left: 0, top: i * tile, width: tile * 2, height: tile }]} />
+        ))}
+      </Loop>
+    </Loop>
   );
 };
 

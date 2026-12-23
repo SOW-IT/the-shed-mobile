@@ -6,7 +6,7 @@ import type { Look } from "@shared/world";
 import { useBoardReach } from "@/components/games/boardReach";
 import { fonts } from "@/theme";
 import { Fragment, memo, useMemo } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 import type { ChaseState } from "@/lib/games/chase";
 import { CHASER_LOOKS, figurePose, PERSON_UNITS, type FigurePose } from "./chaseFigurePose";
 import { buildChaseScene, type ChaseScene, type FigureId, type FigureSpot } from "./chaseScene";
@@ -21,8 +21,62 @@ const CHASER_TAGS: Record<Exclude<FigureId, "player">, string> = {
   joshq: "Josh Q.",
 };
 
-/** The far trees along the horizon, in pixels. */
-export const TREELINE = 10;
+const LIGHT = require("../../assets/images/arcade/dash-light.png") as number;
+const CLOUDS = require("../../assets/images/arcade/dash-clouds.png") as number;
+const LAND = {
+  garden: require("../../assets/images/arcade/dash-garden.png") as number,
+  forest: require("../../assets/images/arcade/dash-forest.png") as number,
+  farm: require("../../assets/images/arcade/dash-farm.png") as number,
+};
+
+const Panorama = memo(function Panorama({ source, width, height, offset, opacity = 1, copies = 2 }: {
+  source: number; width: number; height: number; offset: number; opacity?: number; copies?: number;
+}) {
+  // One pixel of bleed keeps fractional camera shifts from opening a seam.
+  const tile = useMemo(() => ({ width: width + 1, marginRight: -1, height }), [width, height]);
+  return (
+    <View style={[styles.strip, { opacity, transform: [{ translateX: -width * offset }] }]}>
+      {Array.from({ length: copies }, (_, i) => (
+        <Image key={`span-${i}`} source={source} fadeDuration={0} style={tile} resizeMode="stretch" />
+      ))}
+    </View>
+  );
+});
+
+/** Behind the path on both renderers. The sky colour comes from the run clock. */
+export const ChaseSky = ({ scene, width }: { scene: ChaseScene; width: number }) => {
+  const { world, next, blend, clouds, woods } = scene.backdrop;
+  const height = Math.max(0, scene.horizon);
+  const daylight = 1 - scene.night * 0.82;
+  // Scale both dimensions together. Extra copies cover wider boards.
+  const hillHeight = Math.min(width * 0.36, height * 0.85);
+  const span = hillHeight * 1.6 / 0.36;
+  if (span < 1) return null;
+  const copies = 1 + Math.ceil(width / span);
+  // Composite the incoming sky as a group over the intact outgoing one.
+  // Fading both landscapes separately lets sky through their opaque bases.
+  const landscape = (key: keyof typeof LAND, opacity: number) => (
+    <View
+      key={key}
+      needsOffscreenAlphaCompositing={opacity > 0 && opacity < 1}
+      style={[StyleSheet.absoluteFill, { backgroundColor: scene.sky, opacity }]}
+    >
+      {opacity > 0 && (
+        <>
+          <Image source={LIGHT} fadeDuration={0} resizeMode="stretch" style={[StyleSheet.absoluteFill, { width, height, opacity: daylight * (1 - scene.dusk) }]} />
+          <Panorama width={width * 1.5} height={height} offset={clouds} source={CLOUDS} opacity={daylight} />
+        </>
+      )}
+      <Panorama width={span} height={hillHeight} offset={woods} source={LAND[key]} copies={copies} />
+    </View>
+  );
+  return (
+    <View style={[styles.layer, { height: height + 1, overflow: "hidden" }]}>
+      {landscape(world, 1)}
+      {landscape(next, blend)}
+    </View>
+  );
+};
 
 const Placed = ({
   look,
@@ -110,8 +164,7 @@ export const ChaseStage = memo(function ChaseStage({
   const looks: Record<FigureId, Look> = { player: look, ...CHASER_LOOKS };
   return (
     <View pointerEvents="none" style={[styles.board, { width, height: height + below }]} testID="chase-board">
-      <View style={[styles.layer, { height: Math.max(0, scene.horizon), backgroundColor: scene.sky }]} />
-      <View style={[styles.layer, { top: Math.max(0, scene.horizon - TREELINE), height: TREELINE, backgroundColor: scene.treeline }]} />
+      <ChaseSky scene={scene} width={width} />
       <View style={[styles.layer, { top: Math.max(0, scene.horizon), bottom: 0, backgroundColor: scene.lawn }]} />
       {scene.ground.map((prim) => (
         <Shape key={prim.key} prim={prim} />
@@ -136,6 +189,7 @@ export const ChaseStage = memo(function ChaseStage({
 
 const styles = StyleSheet.create({
   board: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
+  strip: { position: "absolute", bottom: 0, left: 0, flexDirection: "row" },
   layer: { position: "absolute", left: 0, right: 0, top: 0 },
   figure: { position: "absolute", transformOrigin: "bottom center" },
   tag: { position: "absolute", width: 80, alignItems: "center" },

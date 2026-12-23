@@ -86,10 +86,12 @@ export const lookAt = (width: number, height: number, eye: Vec3, target: Vec3, f
   const right = norm(cross(forward, [0, 1, 0]));
   const up = cross(right, forward);
   const project = (p: Vec3) => {
-    const d = sub(p, eye);
-    const depth = dot(d, forward);
+    const x = p[0] - eye[0];
+    const y = p[1] - eye[1];
+    const z = p[2] - eye[2];
+    const depth = x * forward[0] + y * forward[1] + z * forward[2];
     const scale = focal / Math.max(1e-3, depth);
-    return { x: width / 2 + dot(d, right) * scale, y: height / 2 - dot(d, up) * scale, depth, scale };
+    return { x: width / 2 + (x * right[0] + y * right[1] + z * right[2]) * scale, y: height / 2 - (x * up[0] + y * up[1] + z * up[2]) * scale, depth, scale };
   };
   return { width, height, eye, forward, right, project, ground: () => null };
 };
@@ -122,8 +124,14 @@ const lapOver = (a: Pt2, c: Pt2, away: Pt2): [Pt2, Pt2] => {
  * shape; it goes on the board as quads (the only flat shape there is), the
  * later one lapping a pixel over the first so no seam shows between them.
  */
-const clippedFace = (b: Builder, cam: ChaseCamera, points: readonly Vec3[], fill: string) => {
+const clippedFace = (b: Builder, cam: ChaseCamera, points: Vec3[], fill: string) => {
   const depth = (p: Vec3) => dot(sub(p, cam.eye), cam.forward);
+  // Most faces lie entirely in front. Skip the clipping list and its
+  // intersections in that case, and keep the original vertex order.
+  if (points.every((p) => depth(p) >= NEAR)) {
+    b.face(points, fill);
+    return;
+  }
   const kept: Vec3[] = [];
   points.forEach((p, i) => {
     const q = points[(i + 1) % points.length];
@@ -136,10 +144,6 @@ const clippedFace = (b: Builder, cam: ChaseCamera, points: readonly Vec3[], fill
     }
   });
   if (kept.length < 3) return;
-  if (kept.length === 4 && kept.every((p, i) => p === points[i])) {
-    b.face([...points], fill);
-    return;
-  }
   const v = kept.map((p) => cam.project(p));
   const quad = (pts: Pt2[]) => b.prims.push({ kind: "quad", key: `${b.prims.length}-q`, pts, fill });
   if (v.length === 4) quad(v);
@@ -218,24 +222,24 @@ const prism = (
   const [capLo, capHi] = typeof caps === "boolean" ? [caps, caps] : caps;
   const lo = s0;
   const hi = s1;
-  const p = (s: number, lat: number, y: number) => at(frame, s, lat, y);
-  // Wholly behind the camera: nothing to draw.
-  if ([lo, hi].every((s) => [lat0, lat1].every((lat) => [y0, y1].every((y) => cam.project(p(s, lat, y)).depth < NEAR)))) return;
+  // A box shares one basis and eight corners across its sides and lid.
   const [dx, dz] = headingDir(frame.heading);
   const [rx, rz] = headingRight(frame.heading);
-  const faces: { n: Vec3; c: Vec3; pts: Vec3[]; tone: number }[] = [
-    { n: [-dx, 0, -dz], c: p(lo, (lat0 + lat1) / 2, (y0 + y1) / 2), pts: [p(lo, lat0, y1), p(lo, lat1, y1), p(lo, lat1, y0), p(lo, lat0, y0)], tone: 0 },
-    { n: [dx, 0, dz], c: p(hi, (lat0 + lat1) / 2, (y0 + y1) / 2), pts: [p(hi, lat1, y1), p(hi, lat0, y1), p(hi, lat0, y0), p(hi, lat1, y0)], tone: -0.22 },
-    { n: [rx, 0, rz], c: p((lo + hi) / 2, lat1, (y0 + y1) / 2), pts: [p(lo, lat1, y1), p(hi, lat1, y1), p(hi, lat1, y0), p(lo, lat1, y0)], tone: -0.08 },
-    { n: [-rx, 0, -rz], c: p((lo + hi) / 2, lat0, (y0 + y1) / 2), pts: [p(hi, lat0, y1), p(lo, lat0, y1), p(lo, lat0, y0), p(hi, lat0, y0)], tone: -0.14 },
-  ];
-  faces.forEach((face, i) => {
-    if ((i === 0 && !capLo) || (i === 1 && !capHi)) return;
-    if (dot(face.n, sub(cam.eye, face.c)) <= 0) return;
-    clippedFace(b, cam, face.pts, shade(fill, face.tone));
-  });
+  const p = (s: number, lat: number, y: number): Vec3 =>
+    [frame.x + dx * s + rx * lat, y, frame.z + dz * s + rz * lat];
+  const top = [p(lo, lat0, y1), p(hi, lat0, y1), p(hi, lat1, y1), p(lo, lat1, y1)];
+  const base = [p(lo, lat0, y0), p(hi, lat0, y0), p(hi, lat1, y0), p(lo, lat1, y0)];
+  const behind = (v: Vec3) => dot(sub(v, cam.eye), cam.forward) < NEAR;
+  if (top.every(behind) && base.every(behind)) return;
+  const side = (i: number, j: number, tone: number) =>
+    clippedFace(b, cam, [top[i], top[j], base[j], base[i]], shade(fill, tone));
+  const along = (v: Vec3) => dx * (cam.eye[0] - v[0]) + dz * (cam.eye[2] - v[2]);
+  const across = (v: Vec3) => rx * (cam.eye[0] - v[0]) + rz * (cam.eye[2] - v[2]);
+  if (capLo && along(top[0]) < 0) side(0, 3, 0);
+  if (capHi && along(top[1]) > 0) side(2, 1, -0.22);
+  if (across(top[2]) > 0) side(3, 2, -0.08);
+  if (across(top[0]) < 0) side(1, 0, -0.14);
   if (cam.eye[1] > y1) {
-    const top = [p(lo, lat0, y1), p(hi, lat0, y1), p(hi, lat1, y1), p(lo, lat1, y1)];
     clippedFace(b, cam, top, shade(fill, 0.18));
     if (ink > 0 && inFront(cam, top)) {
       const width = Math.min(MAX_INK, Math.max(1, ink * cam.project(p((lo + hi) / 2, (lat0 + lat1) / 2, y1)).scale));
@@ -269,15 +273,22 @@ const LOOK: Record<ChaseWorld, { pave: string; tile: string; ground: string; sid
 /** How wide a stream's banks are, either side of its water. */
 const STREAM_BANK = 0.3;
 
-/** Clumps of woods (and barns) along the horizon. */
-const SKYLINE = 14;
-
-/** The ground beyond the path at a distance run: each world's, blending into the next's over the last stretch before it. */
-const groundAt = (distance: number) => {
+/** The sky turns with the camera. The lawn and distant trees change
+ * together in the last tenth of a world. Each strip wraps after one turn
+ * of its painted landscape, including when the runner turns left. */
+export const chaseBackdrop = (distance: number, heading: number) => {
   const { span } = CHASE.worlds;
   const into = (distance % span) / span;
   const blend = clamp01((into - 0.9) / 0.1);
-  return mix(LOOK[worldAt(distance)].ground, LOOK[worldAt(distance + span)].ground, blend);
+  const world = worldAt(distance);
+  const next = worldAt(distance + span);
+  const wrap = (n: number) => n - Math.floor(n);
+  return {
+    world, next, blend,
+    lawn: mix(LOOK[world].ground, LOOK[next].ground, blend),
+    clouds: wrap(heading * 0.35 + 0.25 / 1.5),
+    woods: wrap(heading * 0.25 + 0.3 / 1.6),
+  };
 };
 
 /** How many bands the zone warms through before the perfect stretch. */
@@ -296,7 +307,7 @@ export type ChaseScene = {
   sky: string;
   horizon: number;
   lawn: string;
-  treeline: string;
+  backdrop: ReturnType<typeof chaseBackdrop>;
   ground: Prim[];
   items: ChaseItem[];
   /** Chasers close enough to name, where their names go. */
@@ -726,8 +737,15 @@ const sceneryPrims = (b: Builder, cam: ChaseCamera, seg: Segment, item: SceneryI
     const size = 0.95 + hash(seg.id, item.n + 50) * 0.5;
     trunk(b, cam, x, z, 0, 1.9 * size, 0.2 * size, 0.15 * size, garden.trunk, false);
     b.ball([x, 2.6 * size, z], 1.25 * size, garden.canopy, { ink: 0.06 });
-    // Far off, one ball reads as a tree; the second is only worth its cost up close.
-    if (cam.project([x, 0, z]).depth < FAR_DETAIL) b.ball([x + 0.5 * size, 3.3 * size, z], 0.75 * size, garden.canopyLight, { ink: 0.05 });
+    // Project the near crown in world space so its branches turn with the trunk.
+    if (cam.project([x, 0, z]).depth < FAR_DETAIL) {
+      const lean = (hash(seg.id, item.n + 25) - 0.5) * size;
+      const tint = worldOf(seg) === "forest" ? cc.pineLight : garden.canopyLight;
+      blob([x - 0.65 * size, 2.9 * size, z], 0.77 * size, 0.57 * size, garden.canopy);
+      blob([x + lean, 3.4 * size, z], 0.91 * size, 0.72 * size, tint);
+      blob([x + 0.67 * size, 3.05 * size, z], 0.77 * size, 0.62 * size, tint);
+      blob([x + lean + 0.21 * size, 3.78 * size, z], 0.48 * size, 0.27 * size, shade(tint, 0.22));
+    }
   }
 };
 
@@ -928,33 +946,6 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
   const flat = Math.hypot(cam.forward[0], cam.forward[2]);
   const horizon = cam.project([cam.eye[0] + (cam.forward[0] / flat) * 1e5, 0, cam.eye[2] + (cam.forward[2] / flat) * 1e5]).y;
   const ground = new Builder(cam, "ground");
-  // Clouds, which stay put in the sky as the camera turns under them.
-  // The skyline: woods, and a barn here and there, along the horizon. They
-  // stay put as the camera turns under them, like the clouds.
-  for (let n = 0; n < SKYLINE; n++) {
-    const across = (((n / SKYLINE + 0.03 - state.camHeading * 0.25) % 1) + 1) % 1;
-    const cx = (across * 1.6 - 0.3) * width;
-    if (cx < -width * 0.2 || cx > width * 1.2) continue;
-    if (n % 5 === 2) {
-      // A barn.
-      const w = width * 0.05;
-      const h = w * 0.8;
-      ground.prims.push({ kind: "quad", key: `barn-${n}`, pts: [{ x: cx - w, y: horizon - h }, { x: cx + w, y: horizon - h }, { x: cx + w, y: horizon + 1 }, { x: cx - w, y: horizon + 1 }], fill: cc.barn });
-      ground.prims.push({ kind: "quad", key: `barn-roof-${n}`, pts: [{ x: cx - w * 1.15, y: horizon - h }, { x: cx, y: horizon - h * 1.7 }, { x: cx + 0.01, y: horizon - h * 1.7 }, { x: cx + w * 1.15, y: horizon - h }], fill: cc.barnRoof });
-      continue;
-    }
-    const r = width * (0.07 + 0.03 * ((n * 7) % 3));
-    ground.prims.push({ kind: "ellipse", key: `wood-${n}`, cx, cy: horizon - r * 0.15, rx: r, ry: r * 0.42, fill: n % 2 ? cc.pine : cc.treeline });
-  }
-  for (let n = 0; n < 4; n++) {
-    const across = (((n * 0.29 + 0.1 - state.camHeading * 0.35) % 1) + 1) % 1;
-    const cx = (across * 1.5 - 0.25) * width;
-    const cy = horizon * (0.22 + 0.17 * ((n * 7) % 4));
-    const r = width * (0.07 + 0.02 * (n % 3));
-    if (cy < 8) continue;
-    ground.prims.push({ kind: "ellipse", key: `cloud-${n}-a`, cx, cy, rx: r * 1.5, ry: r * 0.42, fill: cc.cloud });
-    ground.prims.push({ kind: "ellipse", key: `cloud-${n}-b`, cx: cx + r * 0.5, cy: cy - r * 0.3, rx: r * 0.8, ry: r * 0.4, fill: cc.cloud });
-  }
   const items: ChaseItem[] = [];
   const { stretches, junctions, seg0 } = layout(state);
   const push = (key: string, at3: Vec3, b: Builder, depth = orderOf(cam, at3)) => {
@@ -1155,5 +1146,6 @@ export const buildChaseScene = (state: ChaseState, width: number, height: number
     }
   }
   items.sort((a, b) => b.depth - a.depth);
-  return { sky, horizon, lawn: groundAt(state.distance), treeline: worldAt(state.distance) === "forest" ? cc.pine : cc.treeline, ground: visible(ground.take(), width, bottom), items, tags, dusk: dusk * (1 - night), night };
+  const backdrop = chaseBackdrop(state.distance, state.camHeading);
+  return { sky, horizon, lawn: backdrop.lawn, backdrop, ground: visible(ground.take(), width, bottom), items, tags, dusk: dusk * (1 - night), night };
 };
