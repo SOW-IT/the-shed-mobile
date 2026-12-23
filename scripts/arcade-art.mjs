@@ -1381,6 +1381,410 @@ function paint() {
     }
   });
 
+  // Snakes and Doubles, seen from straight above: `y` counts down from here on.
+  const down = (y) => base - y;
+  const scene = (name, w, h, scale, draw) => {
+    size(Math.round(w * scale), Math.round(h * scale));
+    c.scale(scale, scale);
+    draw();
+    save(name);
+  };
+  const turned = (x, y, turn, draw) => {
+    c.save();
+    c.translate(x, y);
+    c.rotate(turn);
+    draw();
+    c.restore();
+  };
+  const petalled = (x, y, r, petals, colour, eye) => {
+    for (let i = 0; i < petals; i++) turned(x, y, (i * Math.PI * 2) / petals + 0.3, () => at(r * 0.58, 0, r * 0.46, r * 0.3, () => fill(colour, disc)));
+    at(x, y, r * 0.28, r * 0.28, () => fill(eye, disc));
+  };
+  const blade2d = (x, y, turn, long, wide, colour, vein) => turned(x, y, turn, () => {
+    fill(colour, `M0 0Q${long * 0.4} ${-wide} ${long} 0Q${long * 0.4} ${wide} 0 0Z`);
+    if (vein) fill(vein, `M${long * 0.08} -0.3L${long * 0.86} 0L${long * 0.08} 0.3Z`);
+  });
+
+  const square = 27;
+  const wall = 19.5;
+  scene("snakes-garden", 390, 552, 2, () => {
+    fill("#8bca84", `M${wall - 1} ${wall - 1}h353v515h-353Z`);
+    for (let y = 0; y < 19; y++) {
+      for (let x = 0; x < 13; x++) {
+        const [left, top] = [wall + x * square, wall + y * square];
+        if ((x + y) % 2) fill("#a4d68a", `M${left} ${top}h27v27h-27Z`);
+        // Mown one way, then the other. Nothing on a square is as big as a bite.
+        for (let i = 0; i < 3; i++) {
+          at(left + 3 + random() * 20, top + 9 + random() * 15, 0.34 + random() * 0.2, 0.34 + random() * 0.2, () => fill((x + y) % 2 ? "#7fbf7199" : "#6fb47580", "M0 0L2 -7L4 -2L7 -8L8 0Z"));
+        }
+      }
+    }
+    // The hedge's shade falls inside, and stops short of the first square's middle.
+    fill("#1f3a3326", `M${wall} ${wall}h351v5h-346v508h-5Z`);
+    // Clipped box: a dark side all round, and a blade2d top that never leans over a square.
+    const ring = `M12 0.8H378Q389.2 0.8 389.2 12V540Q389.2 551.2 378 551.2H12Q0.8 551.2 0.8 540V12Q0.8 0.8 12 0.8ZM${wall} ${wall}V532.5H370.5V${wall}Z`;
+    fill("#2c5f3c", ring);
+    c.save();
+    c.clip(new Path2D(ring), "evenodd");
+    const edge = (n) => {
+      const d = n * 1844;
+      if (d < 370) return [10 + d, 9, 0];
+      if (d < 922) return [380.5, 9 + ((d - 370) * 532) / 552, 1];
+      if (d < 1292) return [380 - (d - 922), 541.5, 0];
+      return [9.5, 541 - ((d - 1292) * 532) / 552, 1];
+    };
+    for (let i = 0; i < 300; i++) {
+      const [x, y, side] = edge(i / 300);
+      const off = (random() - 0.5) * 9;
+      const r = 4.4 + random() * 2.6;
+      at(x + (side ? off : 0), y + (side ? 0 : off), r, r * 0.9, () => fill(["#3f7f4a", "#4b9056", "#58a05f"][i % 3], disc));
+    }
+    for (let i = 0; i < 460; i++) {
+      const [x, y, side] = edge(random());
+      const off = (random() - 0.5) * 13;
+      blade2d(x + (side ? off : 0), y + (side ? 0 : off), random() * 6.3, 3.4 + random() * 1.8, 1.7, ["#7cbd74", "#69ae68", "#356f45", "#93cc82"][i % 4]);
+    }
+    c.restore();
+    c.strokeStyle = "#1f3a3399";
+    c.lineWidth = 1.2;
+    c.stroke(new Path2D(ring));
+    // A few roses have come up through it, well apart and on the outside.
+    for (const [x, y, colour] of [[58, 7, "#f4a6b8"], [73, 10, "#fffef8"], [263, 8, "#f08a6c"], [383, 131, "#f4a6b8"], [381, 146, "#f6d365"], [382, 402, "#fffef8"], [318, 545, "#f4a6b8"], [121, 544, "#f6d365"], [106, 546, "#f08a6c"], [7, 463, "#f4a6b8"], [8, 229, "#fffef8"]]) {
+      petalled(x, y, 5, 5, colour, colour === "#f6d365" ? "#c9603a" : "#e0a33a");
+    }
+  });
+
+  // The borders outside the hedge, thickest against it and thinning into the lawn.
+  const border = (name, clumps, extra) => scene(name, 390, 120, 1.6, () => {
+    for (let i = 0; i < 46; i++) at(random() * 382, 8 + random() * 108, 0.4 + random() * 0.3, 0.4 + random() * 0.3, () => fill(i % 3 ? "#4f9a5f59" : "#d3f0a870", "M0 0L2 -7L4 -2L7 -8L8 0Z"));
+    extra?.();
+    for (const [x, y, r, kind] of clumps) {
+      const [dark, light] = [["#31856b", "#7dc07a"], ["#5b9a55", "#a9d67a"], ["#6fb35c", "#c4e48c"], ["#4c8f86", "#9fd0b8"]][kind % 4];
+      at(x + 3, y + 5, r * 1.02, r * 0.95, () => fill("#1f3a332e", disc));
+      bush(x, down(y), r, dark, light);
+      const colour = ["#f4a6b8", "#fffef8", "#f6d365", "#a79ad8", "#f08a6c"][(kind + Math.round(x)) % 5];
+      for (let i = 0; i < r / 3.4; i++) {
+        const a = random() * 6.3;
+        const q = r * (0.25 + random() * 0.55);
+        petalled(x + Math.cos(a) * q, y + Math.sin(a) * q, 3.4 + random() * 1.7, 5 + (kind % 3), colour, colour === "#f6d365" ? "#8a5a3a" : "#f0b93e");
+      }
+    }
+  });
+  border("snakes-border0", [[44, 84, 12, 1], [98, 99, 17, 0], [18, 103, 19, 3], [68, 106, 14, 2], [132, 110, 11, 1], [301, 95, 13, 2], [338, 101, 19, 0], [376, 90, 17, 1], [271, 110, 11, 3], [364, 113, 10, 2]], () => {
+    // A stone birdbath, off the middle.
+    at(209, 88, 25, 23, () => fill("#1f3a3330", disc));
+    for (const [r, colour] of [[21, "#8f8d82"], [19.6, "#d6d3c7"], [15.4, "#a5a294"], [14.4, "#7fc6da"]]) at(206, 84, r, r, () => fill(colour, disc));
+    fill("#ffffff8c", "M197 80Q203 73 211 75Q203 77 199 83Z");
+    fill("#3f93ab66", "M200 91Q208 95 215 88Q209 98 200 91Z");
+  });
+  border("snakes-border1", [[24, 22, 20, 0], [62, 15, 14, 2], [13, 50, 12, 1], [94, 13, 11, 3], [372, 19, 18, 2], [336, 14, 13, 1], [306, 11, 10, 0], [381, 45, 10, 3]], () => {
+    for (const [x, y, w, h, turn] of [[196, 14, 21, 11, 0.1], [207, 41, 19, 12, -0.16], [190, 68, 22, 12, 0.2], [212, 97, 20, 13, -0.08]]) {
+      at(x + 1.6, y + 3, w, h, () => fill("#1f3a3338", disc));
+      turned(x, y, turn, () => {
+        at(0, 0, w, h, () => fill("#aaa798", disc));
+        at(-1, -1.4, w * 0.92, h * 0.84, () => fill("#cfccbf", disc));
+        at(-w * 0.3, -h * 0.34, w * 0.42, h * 0.26, () => fill("#e4e1d6", disc));
+      });
+    }
+  });
+
+  // What's on the squares. Anything good to eat sits on turned earth; nothing in the way does.
+  const onSquare = (name, draw, w = square, h = square) => scene("snakes-" + name, w, h, 4, draw);
+  onSquare("soil", () => {
+    at(13.5, 14.5, 12.6, 11.6, () => fill("#4a2f1d", disc));
+    at(13.2, 13.8, 11.7, 10.6, () => fill("#7a4e31", disc));
+    for (let i = 0; i < 22; i++) {
+      const a = random() * 6.3;
+      const q = 5 + random() * 5.4;
+      at(13.2 + Math.cos(a) * q, 13.8 + Math.sin(a) * q * 0.9, 0.7 + random() * 0.8, 0.6 + random() * 0.5, () => fill(i % 2 ? "#a9764a" : "#56361f", disc));
+    }
+  });
+  onSquare("snail", () => {
+    at(14, 21, 11, 3.2, () => fill("#1f3a3340", disc));
+    outlined("#e3d9bd", "M2 21Q2 17.6 7 17.6H18Q20.4 17 21 12.6Q21.6 10 24 10.4Q26.4 11 26 14.4Q25.4 21.4 19 21.6H4Q2 21.6 2 21Z", 1.2);
+    for (const [x, y] of [[23, 5.6], [26, 6.6]]) {
+      fill(ink, `M${x - 0.6} ${y}L${x - 0.9} 11H${x + 0.1}L${x + 0.6} ${y}Z`);
+      at(x, y, 1.1, 1.1, () => fill(ink, disc));
+    }
+    orb(11.6, down(12), 9, "#c9894a", 1, 1.4);
+    for (const [r, colour] of [[6.6, "#e9b77a"], [4.7, "#a5662f"], [3.2, "#f3cf98"], [1.3, "#a5662f"]]) at(12.2, 12.6, r, r, () => fill(colour, disc));
+    fill("#ffffff80", "M5.4 9.6Q7 5.6 11 5Q7.6 7 6.6 10.4Z");
+  });
+  onSquare("pot", () => {
+    at(15, 23.4, 10, 2.8, () => fill("#1f3a3340", disc));
+    outlined("#c9603a", "M4.6 13H22.4L20.4 24Q20.2 25.6 18.6 25.6H8.4Q6.8 25.6 6.6 24Z", 1.3);
+    fill("#e88a62", "M6.6 15H10L10.8 24.6H8.4Z");
+    fill("#8f3c24a0", "M17.4 15H21.2L19.4 24.6H16.6Z");
+    outlined("#e07a50", "M3 10.4H24V14.6H3Z", 1.3);
+    // An agave: spiky, so it can't be a lettuce.
+    for (const [turn, long, colour] of [[-2.9, 11, "#3b7a5f"], [-0.24, 11, "#3b7a5f"], [-2.5, 12, "#4c9470"], [-0.64, 12, "#4c9470"], [-2.05, 11.6, "#63ab80"], [-1.1, 11.6, "#63ab80"], [-1.57, 11.4, "#86c795"]]) {
+      blade2d(13.5, 11.6, turn, long + 1, 4.4, ink);
+      blade2d(13.5, 11.4, turn, long, 3.2, colour, "#dff3d080");
+    }
+  });
+  onSquare("scarecrow", () => {
+    at(13.5, 31, 8, 2, () => fill("#1f3a3340", disc));
+    outlined("#8a5a3a", "M12 14H15V31H12Z", 1);
+    outlined("#8a5a3a", "M0.8 14.4H26.2V17.4H0.8Z", 1);
+    for (const [x, way] of [[3, -1], [24, 1]]) for (const lean of [-1.6, 0, 1.6]) fill("#e9c46a", `M${x} 15L${x + way * 3} ${15.9 + lean}L${x} 17Z`);
+    outlined("#5b7fa6", "M4.4 12.6H22.6V18.4H19.4V27H7.6V18.4H4.4Z", 1.2);
+    fill("#86a6c8", "M8.4 14H11.4V26H8.4Z");
+    fill("#e8624f", "M15 20H18V23H15Z");
+    orb(13.5, down(9), 5.6, "#f1d9a6", 1, 1.2);
+    for (const x of [11.6, 15.4]) at(x, 9.6, 0.7, 0.9, () => fill(ink, disc));
+    fill("#e8843c", "M13 10.6L16.2 11.4L13 12.2Z");
+    outlined("#d9a35f", "M3.6 7.4Q8.4 5.4 9 1.4Q13.5 -0.4 18 1.4Q18.6 5.4 23.4 7.4Q13.5 9.4 3.6 7.4Z", 1.2);
+    fill("#c9603a", "M8.6 4.6Q13.5 6 18.4 4.6L18.8 6.2Q13.5 7.4 8.2 6.2Z");
+  }, 27, 33);
+
+  // The snake's own head, facing right, and the saddle marks along any snake's back.
+  for (const over of [false, true]) {
+    onSquare(over ? "head-over" : "head", () => {
+      outlined("#2c7c8a", "M1 13.5Q1 1.4 11 1.2Q18 1.2 23.4 6.4Q27 9.8 26.8 13.5Q27 17.2 23.4 20.6Q18 25.8 11 25.8Q1 25.6 1 13.5Z", 1.5);
+      fill("#3b9fb0", "M2 13Q2.4 2.6 11 2.2Q17.4 2.4 22.6 7Q25.6 10 25.4 13Q24 19 17 21Q4 22.4 2 13Z");
+      fill("#6fc0cc", "M4 11.4Q6 4.8 11.6 4.2Q17 4.6 21 8.6Q14 8.4 11 10.8Q7.6 13.6 4 11.4Z");
+      fill("#f6d36599", "M2 13.5L7 10.6L12.4 13.5L7 16.4Z");
+      for (const y of [11.6, 15.4]) at(24.2, y, 0.7, 0.55, () => fill(ink, disc));
+      for (const y of [6, 21]) {
+        at(8.4, y < 13 ? 3.8 : 23.2, 2.4, 1.3, () => fill("#f4a6b8b0", disc));
+        orb(15.4, down(y), 4.9, "#fffef8", 1, 1.2);
+        if (over) fill(ink, `M12.4 ${y - 0.8}H18.4V${y + 0.8}H12.4Z`);
+        else {
+          at(16.8, y, 2.4, 2.4, () => fill(ink, disc));
+          at(17.5, y - 0.9, 0.8, 0.8, () => fill("#ffffff", disc));
+        }
+      }
+    }, 28, 27);
+  }
+  onSquare("mark", () => {
+    fill("#1f3a3359", "M4 13.5Q9 7.4 13.5 6.4Q18 7.4 23 13.5Q18 19.6 13.5 20.6Q9 19.6 4 13.5Z");
+    fill("#fff3b8d9", "M6.6 13.5Q10 9.2 13.5 8.4Q17 9.2 20.4 13.5Q17 17.8 13.5 18.6Q10 17.8 6.6 13.5Z");
+    fill("#1f3a3340", "M10 13.5L13.5 10.8L17 13.5L13.5 16.2Z");
+  });
+  scene("snakes-badge", 40, 34, 3, () => {
+    for (const [w, tone] of [[11, ink], [8.6, "#3b9fb0"], [3, "#6fc0cc"]]) {
+      c.strokeStyle = tone;
+      c.lineWidth = w;
+      c.lineCap = c.lineJoin = "round";
+      c.stroke(new Path2D("M7 27H25Q33 27 32 19"));
+    }
+    for (const x of [10, 18]) at(x, 27, 2.6, 2, () => fill("#fff3b8d0", disc));
+    turned(31, 14, -Math.PI / 2, () => {
+      outlined("#3b9fb0", "M-7 0Q-7 -7.6 1 -7.6Q10.6 -6 10.6 0Q10.6 6 1 7.6Q-7 7.6 -7 0Z", 1.3);
+      for (const y of [-3.8, 3.8]) {
+        orb(2.4, down(y), 3, "#fffef8", 1, 1);
+        at(3.4, y, 1.4, 1.4, () => fill(ink, disc));
+      }
+    });
+  });
+
+  // Doubles: a seed tray on the potting bench.
+  scene("doubles-bench", 390, 840, 1, () => {
+    fill("#e6cfa6", "M0 0H390V840H0Z");
+    [0, 71, 137, 214, 281, 349].forEach((x, i, all) => {
+      const w = (all[i + 1] ?? 390) - x;
+      fill(["#e6cfa6", "#dec598", "#ead6b1", "#e1c99f", "#e8d2ab", "#dcc294"][i], `M${x} 0h${w}V840h${-w}Z`);
+      for (let n = 0; n < 13; n++) {
+        const gx = x + 5 + random() * (w - 12);
+        const y = random() * 800;
+        const long = 60 + random() * 190;
+        fill("#a97b4a30", `M${gx} ${y}q${random() * 5 - 2.5} ${long / 2} 0 ${long}q${1.5 + random()} ${-long / 2} 0 ${-long}Z`);
+      }
+      if (i % 2) {
+        const y = 120 + random() * 560;
+        for (const [r, tone] of [[7, "#a97b4a40"], [4.6, "#8a5a3a4d"], [2.2, "#6e462c66"]]) at(x + w * 0.45, y, r * 0.7, r * 1.5, () => fill(tone, disc));
+      }
+      if (x) fill("#8a623c8c", `M${x - 0.8} 0h1.6V840h-1.6Z`);
+      if (x) fill("#fff3d680", `M${x + 0.8} 0h1V840h-1Z`);
+    });
+  });
+  const potAbove = (x, y, r, plant) => {
+    at(x + 4, y + 6, r * 1.05, r * 1.02, () => fill("#5b3a2640", disc));
+    for (const [k, colour] of [[1, "#8f3c24"], [0.95, "#d9764c"], [0.84, "#a84f30"], [0.79, "#4a2f1d"], [0.74, "#6e462c"]]) at(x, y, r * k, r * k, () => fill(colour, disc));
+    fill("#f2a27d", `M${x - r * 0.86} ${y - r * 0.1}Q${x - r * 0.76} ${y - r * 0.72} ${x - r * 0.1} ${y - r * 0.88}Q${x - r * 0.64} ${y - r * 0.6} ${x - r * 0.86} ${y - r * 0.1}Z`);
+    plant();
+  };
+  const rosette = (x, y, r, count, dark, light) => {
+    for (let ringNo = 0; ringNo < 2; ringNo++) {
+      for (let i = 0; i < count; i++) blade2d(x, y, (i * 6.283) / count + ringNo * 0.5, r * (ringNo ? 0.66 : 1), r * 0.34, ringNo ? light : dark, "#ffffff59");
+    }
+  };
+  scene("doubles-top", 390, 170, 2, () => {
+    potAbove(44, 118, 34, () => rosette(44, 118, 38, 9, "#3f8f62", "#7fc27a"));
+    potAbove(108, 141, 23, () => {
+      for (const turn of [-0.7, 2.44]) blade2d(108, 141, turn, 17, 9, "#7dc07a", "#ffffff80");
+    });
+    potAbove(31, 48, 25, () => {
+      rosette(31, 48, 23, 7, "#5b9a55", "#a9d67a");
+      petalled(28, 44, 9, 6, "#fffef8", "#f0b93e");
+      petalled(41, 55, 7, 6, "#fffef8", "#f0b93e");
+    });
+    // The watering can comes in from the right, cut off by the edge.
+    fill("#5b3a2638", "M262 92Q290 70 330 74Q390 62 398 122Q394 160 340 158Q306 156 300 124L262 104Z");
+    fill("#3c648c", "M254 74L262 66L322 96L312 116Z");
+    at(256, 74, 11, 14, () => fill("#31557a", disc));
+    at(254, 73, 8.6, 11.4, () => fill("#8fb8da", disc));
+    for (const [dx, dy] of [[0, 0], [-3, -5], [3, 5], [-3, 4], [3, -4]]) at(254 + dx, 73 + dy, 1.1, 1.3, () => fill("#31557a", disc));
+    for (const [r, colour] of [[42, "#31557a"], [40, "#5f93bf"], [33, "#4b7ba6"], [30, "#2b4f70"]]) at(352, 110, r, r, () => fill(colour, disc));
+    fill("#8fb8da", "M314 102Q318 78 342 72Q324 84 319 106Z");
+    fill("#a9d8e6", "M326 118Q340 128 366 122Q374 116 380 104Q386 132 356 138Q334 138 326 118Z");
+    fill("#31557a", "M340 60H350V160H340Z");
+    fill("#8fb8da", "M341.6 62H345V158H341.6Z");
+  });
+  scene("doubles-bottom", 390, 170, 2, () => {
+    // A trowel, a packet of seed with some spilt, and a ball of twine.
+    turned(82, 66, -0.42, () => {
+      at(3, 7, 62, 13, () => fill("#5b3a2633", disc));
+      fill("#6e7a80", "M-6 -15Q30 -19 62 0Q30 19 -6 15Q-12 0 -6 -15Z");
+      fill("#b9c4c8", "M-4 -12Q28 -15 56 -1Q26 0 -6 0Z");
+      fill("#8f9ca2", "M-6 0Q26 0 56 0Q28 14 -4 12Z");
+      fill("#6e7a80", "M-22 -2.6H-6V2.6H-22Z");
+      fill("#8f3c24", "M-66 -7Q-72 0 -66 7H-26Q-20 5 -20 0T-26 -7Z");
+      fill("#d9764c", "M-65 -5.6Q-69 0 -65 1H-24Q-21.6 0 -26 -5.6Z");
+    });
+    turned(309, 62, 0.2, () => {
+      fill("#5b3a2638", "M-28 -36H36V46H-28Z");
+      fill("#d9cdb0", "M-32 -42H32V40H-32Z");
+      fill("#fffef8", "M-30.4 -40.4H30.4V38.4H-30.4Z");
+      fill("#7fb9c9", "M-26 -28H26V20H-26Z");
+      fill("#c9603a", "M-26 24H26V28H-26ZM-18 31H18V33.4H-18Z");
+      fill("#d9cdb0", "M-30.4 -34H30.4V-33H-30.4Z");
+      fill("#3f8f62", "M-1.6 -2H1.6V20H-1.6Z");
+      blade2d(0, 12, -0.5, 17, 7, "#5fae6d");
+      blade2d(0, 14, 3.6, 17, 7, "#5fae6d");
+      petalled(0, -9, 17, 13, "#f6c744", "#6e462c");
+    });
+    for (const [x, y, turn] of [[252, 88, 0.5], [264, 104, 1.8], [240, 109, 2.7], [257, 122, 0.1], [228, 94, 1.1], [276, 121, 2.2]]) {
+      at(x + 1, y + 1.6, 4, 2.6, () => fill("#5b3a2640", disc));
+      turned(x, y, turn, () => {
+        at(0, 0, 4.4, 2.3, () => fill("#4a3b33", disc));
+        fill("#efe6d0", "M-3.6 -0.3Q0 -1.5 3.8 -0.2Q0 0 -3.6 -0.3Z");
+      });
+    }
+    at(170, 121, 25, 23, () => fill("#5b3a2638", disc));
+    at(166, 115, 24, 23, () => fill("#8f6a3c", disc));
+    // Wound one way all over, then the other way round its middle.
+    for (const [turn, from, to] of [[0.6, -21, 21], [-0.8, -9, 10]]) turned(166, 115, turn, () => {
+      for (let v = from, i = 0; v <= to; v += 2.5, i++) {
+        const reach = Math.sqrt(23 * 23 - v * v);
+        c.strokeStyle = ["#d9b271", "#f0d39b", "#c79b5a"][i % 3];
+        c.lineWidth = 2.7;
+        c.stroke(new Path2D(`M${-reach} ${v}Q0 ${v + 4} ${reach} ${v}`));
+      }
+    });
+    c.strokeStyle = "#c79b5a";
+    c.stroke(new Path2D("M186 127Q206 142 196 154T166 157"));
+  });
+  // The tray is painted for a board 364 across: cells of 77, 10 apart, 13 in, inside a rim of 4.
+  const cells = Array.from({ length: 16 }, (_, i) => [17 + (i % 4) * 87, 17 + Math.floor(i / 4) * 87]);
+  const rounded = (x, y, w, h, r) => `M${x + r} ${y}h${w - r * 2}q${r} 0 ${r} ${r}v${h - r * 2}q0 ${r} ${-r} ${r}h${r * 2 - w}q${-r} 0 ${-r} ${-r}v${r * 2 - h}q0 ${-r} ${r} ${-r}Z`;
+  scene("doubles-tray", 372, 376, 2, () => {
+    fill("#5b3823", rounded(0, 0, 372, 376, 18));
+    fill("#a87449", rounded(0, 0, 372, 370, 18));
+    fill("#c99566", rounded(1.4, 1.4, 369.2, 365, 17));
+    fill("#a87449", rounded(3.6, 3.8, 365, 362.6, 15));
+    c.save();
+    c.clip(new Path2D(rounded(0, 0, 372, 368, 18)));
+    for (let i = 0; i < 60; i++) {
+      const y = random() * 366;
+      fill(i % 3 ? "#7a4e3166" : "#dcae7f59", `M${random() * 330} ${y}q${20 + random() * 30} ${random() * 3 - 1.5} ${50 + random() * 60} 0q-30 1.6 -70 1Z`);
+    }
+    c.restore();
+    for (const [x, y] of [[10, 10], [362, 10], [10, 359], [362, 359]]) {
+      at(x, y, 2.6, 2.6, () => fill("#5b3823", disc));
+      at(x - 0.5, y - 0.6, 1.4, 1.4, () => fill("#e4d3b8", disc));
+    }
+    for (const [x, y] of cells) {
+      fill("#d9a878a0", rounded(x - 1, y, 79, 78.4, 11));
+      fill("#3b2415", rounded(x, y, 77, 77, 10));
+      fill("#5e3b25", rounded(x, y + 4, 77, 73, 10));
+      for (let i = 0; i < 13; i++) at(x + 6 + random() * 65, y + 9 + random() * 63, 0.9 + random() * 2, 0.7 + random() * 1.3, () => fill(["#7a4e31", "#4a2d1a", "#8c6040"][i % 3], disc));
+    }
+  });
+
+  // The tiles, from seed to sunflower. What grows on each keeps to the corners, clear of its number.
+  const tile = (value, bg, light, dark, corner) => scene("doubles-" + value, 77, 73, 3, () => {
+    c.fillStyle = wash(73, light, bg, bg);
+    c.fillRect(0, 0, 77, 73);
+    fill(dark + "40", "M0 73V60Q38 70 77 60V73Z");
+    for (const [x, y, turn] of [[0, 0, 0], [77, 73, Math.PI]]) turned(x, y, turn, () => corner(turn > 0));
+    fill("#ffffff66", rounded(5, 2.4, 67, 2.4, 1.2));
+    c.strokeStyle = dark + "59";
+    c.lineWidth = 1.2;
+    c.stroke(new Path2D(rounded(3, 3, 71, 67, 8)));
+  });
+  const spray = (colour, vein) => {
+    for (const [x, y, turn, long] of [[14, 6, 0.1, 17], [6, 14, 1.47, 15], [21, 5, 0.42, 11], [5, 20, 1.15, 10]]) blade2d(x, y, turn, long, 4.6, colour, vein);
+  };
+  tile(2, "#fffef8", "#ffffff", "#c9bf9f", () => {
+    for (const [x, y, turn] of [[12, 11, 0.7], [23, 9, -0.2], [10, 22, 1.7]]) turned(x, y, turn, () => {
+      at(0.6, 1, 5, 3, () => fill("#1f3a3326", disc));
+      at(0, 0, 4.8, 2.7, () => fill("#8a5a3a", disc));
+      fill("#d9a878", "M-3.6 -0.6Q0 -2 3.6 -0.4Q0 -0.4 -3.6 -0.6Z");
+    });
+  });
+  tile(4, "#dce8e0", "#f2f8f3", "#7f9f8d", () => {
+    fill("#6fae72", "M4 4L16 14L15 15.4L3 6Z");
+    blade2d(15, 14, -0.5, 13, 6, "#7dbf78", "#ffffff99");
+    blade2d(15, 14, 2, 13, 6, "#5fa866", "#ffffff80");
+  });
+  tile(8, "#a8d58c", "#c6e8ab", "#4f8a48", () => {
+    for (const [x, y, r] of [[13, 13, 8.4], [27, 8, 4.6], [8, 27, 4.4]]) {
+      for (const turn of [0.5, 2.6, 4.7]) at(x + Math.cos(turn) * r * 0.62, y + Math.sin(turn) * r * 0.62, r * 0.6, r * 0.6, () => fill("#5fa552", disc));
+      for (const turn of [0.5, 2.6, 4.7]) at(x + Math.cos(turn) * r * 0.55, y + Math.sin(turn) * r * 0.55, r * 0.3, r * 0.3, () => fill("#86c56f", disc));
+    }
+  });
+  tile(16, "#43884c", "#65ab66", "#1f4d30", () => {
+    spray("#2f6d3e", "#9bd08a80");
+    turned(12, 12, -0.78, () => {
+      at(0, 0, 13, 5, () => fill("#a9d67a", disc));
+      for (const x of [-7, 0, 7]) at(x, 0, 3.1, 3.1, () => fill("#dcf2a4", disc));
+    });
+  });
+  tile(32, "#2f8fa1", "#57b3c2", "#1a5562", () => {
+    spray("#217080", "#a8e0e880");
+    petalled(12, 12, 10, 9, "#bfe6f2", "#f6d365");
+    petalled(27, 7, 5, 7, "#e4f6fa", "#f6d365");
+  });
+  tile(64, "#345b8c", "#4d7ab0", "#182f4f", () => {
+    for (const turn of [0.16, 0.78, 1.4]) turned(0, 0, turn, () => {
+      fill("#b9cdf0", "M4 -0.6L32 0L4 0.6Z");
+      for (let i = 0; i < 7; i++) for (const way of [-1, 1]) blade2d(8 + i * 3.4, 0, way * 0.9, 6.4 - i * 0.6, 1.8, i % 2 ? "#8fabdc" : "#b9cdf0");
+    });
+  });
+  tile(128, "#f4a6b8", "#fbc8d3", "#a5506a", () => {
+    fill("#8a5a3a", "M0 4Q18 10 34 5L34 6.4Q18 12.4 0 7Z");
+    petalled(13, 13, 10, 5, "#fff3f5", "#d9576f");
+    petalled(28, 8, 6, 5, "#ffe1e8", "#d9576f");
+    petalled(8, 28, 5.4, 5, "#fff3f5", "#d9576f");
+  });
+  tile(256, "#cc5a42", "#e8806a", "#7a2618", () => {
+    spray("#8c3626", "#f7b7a080");
+    at(12, 12, 11, 10, () => fill("#ffb08f", disc));
+    at(9, 10, 7, 6, () => fill("#ffd0b4", disc));
+    at(12.6, 12.6, 4, 4, () => fill("#3a1a1a", disc));
+    at(12.6, 12.6, 1.8, 1.8, () => fill("#a9d67a", disc));
+  });
+  tile(512, "#97402a", "#bd6240", "#4a1a10", () => {
+    for (const [x, y, turn, k, colour] of [[11, 11, 0.8, 1, "#f2a03c"], [29, 8, 0.1, 0.56, "#e8b54a"], [8, 29, 1.6, 0.52, "#e0763a"]]) turned(x, y, turn, () => at(0, 0, k, k, () => {
+      fill(colour, "M12 0L6 -3L8 -10L1 -6L-3 -11L-4 -4L-11 -4L-6 0L-11 4L-4 4L-3 11L1 6L8 10L6 3Z");
+      fill("#7a2f1480", "M-10 -0.4L11 0L-10 0.4ZM-3 0L5 -6L-2 0.6ZM-3 0L5 6L-2 -0.6Z");
+    }));
+  });
+  tile(1024, "#1d4a41", "#2f6a5e", "#06201c", () => {
+    spray("#c79a3a", "#fff0b8a0");
+    petalled(12, 12, 9, 8, "#f6d365", "#fffef8");
+  });
+  tile(2048, "#f6c744", "#ffe58f", "#9a6410", () => {
+    petalled(9, 9, 21, 15, "#e58f1f", "#6e462c");
+    petalled(9, 9, 17, 13, "#ffdf6b", "#6e462c");
+    for (let i = 0; i < 12; i++) at(9 + Math.cos(i * 2.4) * i * 0.4, 9 + Math.sin(i * 2.4) * i * 0.4, 0.8, 0.8, () => fill("#c79a5a", disc));
+  });
+  tile("beyond", "#0f2523", "#234440", "#000000", () => {
+    for (const way of [0, 1]) for (let i = 0; i < 5; i++) blade2d(way ? 5 + i * 0.5 : 8 + i * 5.6, way ? 8 + i * 5.6 : 5 + i * 0.5, (way ? 1.57 : 0) + (i % 2 ? 0.6 : -0.5), 8.4, 2.6, i % 2 ? "#f6d365" : "#c79a3a");
+    petalled(9, 9, 6, 8, "#fff0b8", "#f6c744");
+  });
+
   return art;
 }
 
@@ -1403,7 +1807,7 @@ try {
   const art = await page.evaluate(paint);
   for (const [name, data] of Object.entries(art)) {
     const raw = Buffer.from(data, "base64");
-    const bytes = /^(hop|flap|runner|shooter|stack|slicer|crossing)-/.test(name) ? pack(raw) : raw;
+    const bytes = /^(hop|flap|runner|shooter|stack|slicer|crossing|snakes|doubles)-/.test(name) ? pack(raw) : raw;
     writeFileSync(new URL("../assets/images/arcade/" + name + ".png", import.meta.url), bytes);
   }
   writeFileSync(new URL("./lib/arcadeHashes.json", import.meta.url), JSON.stringify(arcadeHashes(), null, 2) + "\n");

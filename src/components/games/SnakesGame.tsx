@@ -18,15 +18,18 @@ import {
 import { newSeed } from "@/lib/games/random";
 import { GAME_VIEWS } from "@/lib/games/playArea";
 import type { Size } from "@/lib/games/fit";
-import { fixedColours, spacing } from "@/theme";
+import { spacing } from "@/theme";
 import { worldColours } from "@/worldColours";
 import type { Look } from "@shared/world";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PanResponder, StyleSheet, View } from "react-native";
+import { Image, PanResponder, StyleSheet, View } from "react-native";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
 import { CharacterPicker, useGameLook } from "./GameCharacter";
+import { SNAKES_PIECES } from "./snakesArt";
+import { Preload } from "./Sprite";
 
 const c = worldColours.snakes;
+const BADGE = require("../../../assets/images/arcade/snakes-badge.png") as number;
 const PHONE_BOARD = { width: GAME_VIEWS.snakes.size, height: 640 };
 /** A new run, to check a run kept on the phone against (useGameSession). */
 const FRESH_SNAKES = () => newSnakes(1);
@@ -102,13 +105,8 @@ const useStageLoad = () => {
 
 /** A small garden snake for the picker's "just the snake". */
 const SnakeBadge = () => (
-  <View style={styles.badge} testID="snakes-badge">
-    <View style={[styles.badgeBody, { left: 2, top: 20, width: 22 }]} />
-    <View style={[styles.badgeBody, { left: 14, top: 10, width: 10, height: 20 }]} />
-    <View style={styles.badgeHead}>
-      <View style={[styles.badgeEye, { top: 4 }]} />
-      <View style={[styles.badgeEye, { top: 12 }]} />
-    </View>
+  <View testID="snakes-badge">
+    <Image source={BADGE} fadeDuration={0} style={styles.badge} />
   </View>
 );
 
@@ -256,6 +254,7 @@ export const SnakesGame = ({
       guard={guard}
       onLeaderboard={onLeaderboard}
     >
+      <Preload sources={SNAKES_PIECES} />
       {LoadedStage ? (
         <LoadedStage state={scene} width={width} height={height} look={look} trail={previewTrail(snakesScene)} still={!!snakesScene} />
       ) : (
@@ -265,12 +264,8 @@ export const SnakesGame = ({
   );
 };
 
-const g = fixedColours.games;
 const styles = StyleSheet.create({
   extra: { alignItems: "center", gap: spacing.xs },
   loadingBoard: { backgroundColor: worldColours.lawn },
   badge: { width: 40, height: 34 },
-  badgeBody: { position: "absolute", height: 9, borderRadius: 5, backgroundColor: c.goBack.bg },
-  badgeHead: { position: "absolute", left: 18, top: 2, width: 18, height: 20, borderRadius: 9, backgroundColor: c.goBack.bg, borderWidth: 1.5, borderColor: g.text },
-  badgeEye: { position: "absolute", left: 8, width: 5, height: 5, borderRadius: 3, backgroundColor: c.goBack.text },
 });

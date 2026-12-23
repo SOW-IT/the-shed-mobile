@@ -3,10 +3,18 @@ import { DOUBLES } from "@/lib/games/doublesTuning";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
 import { memo, useEffect } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
+import { BEYOND, TILE_ART, TRAY } from "./doublesArt";
+import { Sprite } from "./Sprite";
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from "react-native-reanimated";
 
 const c = worldColours.doubles;
+/** A tile and the tray have their own colours under their pictures. */
+const NO_PLAIN = {};
+/** What lies on the bench above and below the tray, where there's room for it. */
+const TOP = require("../../../assets/images/arcade/doubles-top.png") as number;
+const BOTTOM = require("../../../assets/images/arcade/doubles-bottom.png") as number;
+const BENCH = { width: 390, height: 170 };
 const SIZE = DOUBLES.size;
 const SLIDE_MS = 90;
 const POP_MS = 80;
@@ -82,7 +90,7 @@ const TileView = memo(function TileView({ tile, ghost, geo, calm }: { tile: Tile
       style={[styles.tile, { width: geo.cell, height: geo.cell, backgroundColor: colours.bg, borderBottomColor: colours.lip }, big && styles.goal, moving]}
       testID={ghost ? `doubles-ghost-${tile.cell}` : `doubles-cell-${tile.cell}`}
     >
-      <View style={styles.shine} />
+      <Sprite source={TILE_ART[tile.value] ?? BEYOND} style={styles.fill} plain={NO_PLAIN} />
       <Text style={[styles.value, { color: colours.text, fontSize: fontFor(tile.value, geo.cell) }]} numberOfLines={1}>
         {tile.value}
       </Text>
@@ -97,8 +105,16 @@ const rowsLabel = (grid: readonly number[]) =>
 
 export const DoublesBoard = ({ state, width, height, calm }: { state: DoublesState; width: number; height: number; calm: boolean }) => {
   const geo = boardGeometry(width, height);
+  const tray = geo.side + FRAME_TOP + FRAME_BOTTOM;
+  const spare = (height - tray) / 2;
   return (
     <View style={[styles.room, { width, height }]} pointerEvents="box-none">
+      {spare > BENCH.height * 0.75 ? (
+        <>
+          <Image source={TOP} fadeDuration={0} style={[styles.onBench, { bottom: spare + tray + 6 }]} />
+          <Image source={BOTTOM} fadeDuration={0} style={[styles.onBench, { top: spare + tray + 10 }]} />
+        </>
+      ) : null}
       <View
         style={[styles.frame, { width: geo.side + FRAME_SIDES, height: geo.side + FRAME_TOP + FRAME_BOTTOM }]}
         testID="doubles-board"
@@ -109,6 +125,9 @@ export const DoublesBoard = ({ state, width, height, calm }: { state: DoublesSta
           const at = spot(cell, geo);
           return <View key={cell} style={[styles.slot, { left: at.x, top: at.y, width: geo.cell, height: geo.cell }]} />;
         })}
+        <View style={styles.tray}>
+          <Sprite source={TRAY} style={styles.fill} plain={NO_PLAIN} />
+        </View>
         {/* One keyed list, so a tile that merges away keeps its view and slides from where it was;
             the ghosts come first, so the merged tile draws over them. */}
         {[...state.gone.map((tile) => ({ tile, ghost: true })), ...state.tiles.map((tile) => ({ tile, ghost: false }))].map(({ tile, ghost }) => (
@@ -129,7 +148,6 @@ const styles = StyleSheet.create({
     borderColor: c.frame,
     borderBottomWidth: FRAME_BOTTOM,
     borderBottomColor: c.frameLip,
-    overflow: "hidden",
   },
   slot: { position: "absolute", borderRadius: 10, backgroundColor: c.slot, borderTopWidth: 2, borderTopColor: c.slotEdge },
   tile: {
@@ -143,6 +161,9 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   goal: { borderWidth: 2, borderColor: c.shine },
-  shine: { position: "absolute", left: 6, right: 6, top: 4, height: 4, borderRadius: 2, backgroundColor: c.shine },
+  fill: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
+  onBench: { position: "absolute", left: 0, ...BENCH },
+  // Over the frame's own borders too: what's in it is measured from inside them.
+  tray: { position: "absolute", left: -FRAME_SIDES / 2, right: -FRAME_SIDES / 2, top: -FRAME_TOP, bottom: -FRAME_BOTTOM },
   value: { fontFamily: fonts.display, letterSpacing: -0.5 },
 });
