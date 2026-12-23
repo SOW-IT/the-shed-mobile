@@ -16,7 +16,7 @@ import { worldColours } from "@/worldColours";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { BeatStage, LANE_KEYS, type Pressed } from "./BeatStage";
+import { BeatStage, LANE_KEYS } from "./BeatStage";
 import { BeatTiming } from "./BeatTiming";
 import { showSong, useShownSong } from "@/lib/games/songBoard";
 import { useBests } from "@/lib/games/gameStorage";
@@ -26,7 +26,6 @@ import { GameFrame, useGameSession, useLatest, type LeaveGuard } from "./GameFra
 const c = worldColours.beat;
 const PHONE_BOARD = { width: GAME_VIEWS.beat.size, height: 700 };
 const PREVIEW_TIME = 9;
-const NONE_PRESSED: Pressed = Array.from({ length: BEAT.lanes }, () => null);
 
 const TRACKS: Record<BeatSongId, number> = {
   garden: require("../../../assets/sounds/music/garden.m4a") as number,
@@ -106,7 +105,6 @@ export const BeatGame = ({
   const [board, setBoard] = useState<Size | null>(null);
   const [timing, setTiming] = useState(false);
   const [playsItselfTo, setPlaysItselfTo] = useState<number | undefined>(undefined);
-  const [pressed, setPressed] = useState<Pressed>(NONE_PRESSED);
   const { width, height } = board ?? PHONE_BOARD;
   const preview = useMemo(() => ({ ...newBeat("beach"), time: PREVIEW_TIME }), []);
   const song = run?.song ?? null;
@@ -157,7 +155,6 @@ export const BeatGame = ({
 
   const start = (picked: BeatSongId) => {
     playerFor(picked);
-    setPressed(NONE_PRESSED);
     setPlaysItselfTo(autoplay);
     session.begin(newBeat(picked), autoplay !== undefined);
   };
@@ -166,7 +163,6 @@ export const BeatGame = ({
     const plays = player.current?.plays;
     if (!running || !plays || playsItselfTo !== undefined) return;
     const at = heardAt(plays.at(stamp), offset);
-    setPressed((current) => current.map((was, i) => (i === lane ? at : was)));
     setRun((state) => state && hit(state, lane, at));
   };
 
@@ -218,7 +214,7 @@ export const BeatGame = ({
       guard={guard}
       onLeaderboard={onLeaderboard}
     >
-      <BeatStage state={run ?? preview} width={width} height={height} pressed={pressed} onLane={phase === "playing" ? tapLane : null} />
+      <BeatStage state={run ?? preview} width={width} height={height} onLane={phase === "playing" ? tapLane : null} />
     </GameFrame>
   );
 };

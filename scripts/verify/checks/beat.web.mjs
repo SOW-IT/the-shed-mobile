@@ -184,6 +184,27 @@ await run("silent", { width: 390, height: 844 }, async (page) => {
   await expect(page, "with no sound the notes still fall, and fingers on the lanes hit them", comes(id(page, "beat-combo").filter({ hasText: /^1[0-9]$/ }), 40_000));
 });
 
+await run("misses", { width: 390, height: 844 }, async (page) => {
+  await page.goto(`${BASE}/games/beat`);
+  await ready(page);
+  await page.evaluate(() => {
+    window.__lit = 0;
+    window.__missed = 0;
+    const look = () => {
+      window.__lit += document.querySelectorAll('[data-testid="beat-beam"]').length;
+      if (/Miss|Off beat/.test(document.querySelector('[data-testid="beat-mark"]')?.textContent ?? "")) window.__missed++;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await id(page, "beat-song-beach").click();
+  await expect(page, "a note let past says Miss", comes(id(page, "beat-mark").filter({ hasText: "Miss" }), 20_000));
+  await page.screenshot({ path: `${OUT}/beat-miss.png` });
+  await page.waitForFunction(() => window.__missed > 90, undefined, { timeout: 20_000 });
+  const { lit, missed } = await page.evaluate(() => ({ lit: window.__lit, missed: window.__missed }));
+  await expect(page, `misses light no column (${lit} lit over ${missed} frames of misses)`, missed > 0 && lit === 0);
+});
+
 await run("autoplay", { width: 390, height: 844 }, async (page) => {
   await page.goto(`${BASE}/games/beat?autoplay=2000`);
   await ready(page);

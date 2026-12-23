@@ -35,8 +35,6 @@ const TIER_COLOURS = [c.text, c.good, c.perfect, c.lanes[2]] as const;
 
 const isLanded = ({ mark }: BeatState["struck"][number]) => mark === PERFECT || mark === GOOD;
 
-export type Pressed = readonly (number | null)[];
-
 const Floor = memo(function Floor({ road, laneWidth }: { road: Road; laneWidth: number }) {
   return (
     <>
@@ -110,13 +108,11 @@ export const BeatStage = ({
   state,
   width,
   height,
-  pressed,
   onLane,
 }: {
   state: BeatState;
   width: number;
   height: number;
-  pressed: Pressed;
   onLane: ((lane: number, at: number) => void) | null;
 }) => {
   const reach = useBoardReach();
@@ -159,15 +155,14 @@ export const BeatStage = ({
             <View key={bar.beat} style={[styles.bar, { height: bar.strong ? 6 : 3, opacity: (bar.strong ? 0.34 : 0.14) * bar.along, transform: [{ translateY: placed(bar.along, 4) }] }]} />
           ))}
           {LANES.map((lane) => {
-            const at = pressed[lane];
-            const touch = at === null ? null : progressOf(time, at, FLASH_SECONDS);
             const strike = state.struck.findLast((one) => one.lane === lane && isLanded(one));
             const beam = strike ? progressOf(time, strike.at, BEAM_SECONDS) : null;
-            const shine = Math.max(touch === null ? 0 : (1 - touch) * 0.45, beam === null ? 0 : (1 - beam) * (strike?.mark === PERFECT ? 0.9 : 0.6));
-            if (shine <= 0) return null;
+            if (!strike || beam === null) return null;
+            const shine = (1 - beam) * (strike.mark === PERFECT ? 0.9 : 0.6);
             return (
               <View
                 key={lane}
+                testID="beat-beam"
                 style={[styles.beam, { left: lane * laneWidth, width: laneWidth, height: road.length, opacity: shine }, gradientStyle(`linear-gradient(to top, ${c.lanes[lane]}, ${c.lanes[lane]}00 75%)`)]}
               />
             );
