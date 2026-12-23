@@ -3,7 +3,7 @@ import { E2E_BUILD } from "@/env";
 import { backOr } from "@/lib/goBack";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useLayoutEffect } from "react";
-import { courseFor, isGolfDay, NINE } from "../../../shared/golf/course";
+import { courseFor, EIGHTEEN, isGolfDay } from "../../../shared/golf/course";
 
 export default function GolfScreen() {
   const router = useRouter();
@@ -12,7 +12,7 @@ export default function GolfScreen() {
   const testBuild = __DEV__ || E2E_BUILD;
   const testDay = testBuild && day && isGolfDay(day) ? day : undefined;
   const testHole = testBuild && hole ? Number(hole) - 1 : undefined;
-  const startHole = testHole !== undefined && Number.isInteger(testHole) && testHole >= 0 && testHole < courseFor(NINE).holes.length ? testHole : undefined;
+  const startHole = testHole !== undefined && Number.isInteger(testHole) && testHole >= 0 && testHole < courseFor(EIGHTEEN).holes.length ? testHole : undefined;
   useLayoutEffect(() => {
     navigation.setOptions({ gestureEnabled: false });
   }, [navigation]);

@@ -14,6 +14,7 @@ export type Hole = {
   kind: string;
   name: string;
   par: number;
+  limit?: number;
   tee: Spot;
   cup: Spot;
   slabs: readonly Slab[];
@@ -308,6 +309,8 @@ export const stepBall = (hole: Hole, from: Ball, tick: number): { ball: Ball; ou
   return { ball, outcome: still && !inTheWay(hole, ball) ? "stopped" : "rolling" };
 };
 
+export const timedOut = (hole: Hole, ball: Ball): Ball | null => (groundAt(hole, ball.x, ball.z, ball.y + STEP_UP) ? ballAt(hole, ball) : null);
+
 export const playShot = (hole: Hole, from: Ball, shot: Shot): { ball: Ball; outcome: Outcome; ticks: number } => {
   let ball = struck(from, shot);
   for (let n = 0; n < MAX_SHOT_TICKS; n++) {
@@ -316,5 +319,6 @@ export const playShot = (hole: Hole, from: Ball, shot: Shot): { ball: Ball; outc
     if (next.outcome === "lost") return { ball: from, outcome: "lost", ticks: n + 1 };
     if (next.outcome !== "rolling") return { ball, outcome: next.outcome, ticks: n + 1 };
   }
-  return { ball: ballAt(hole, ball), outcome: "stopped", ticks: MAX_SHOT_TICKS };
+  const rest = timedOut(hole, ball);
+  return { ball: rest ?? from, outcome: rest ? "stopped" : "lost", ticks: MAX_SHOT_TICKS };
 };

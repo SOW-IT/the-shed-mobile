@@ -8,11 +8,10 @@ import type { Brush, Pt } from "./golfBrush";
 import type { GolfCamera } from "./golfCamera";
 import { ringAt, type Caster } from "./golfShadow";
 import type { Drawn } from "./golfDrawShapes";
-import { BALL, buildGolfScene, depthsFor, drawFlag, drawSolid, flagCasts, glintsOf, isHidden, movingSolids, type GolfScene, type Piece } from "./golfScene";
+import { BALL, buildGolfScene, CUP_R, depthsFor, drawFlag, drawSolid, flagCasts, glintsOf, isHidden, movingSolids, type GolfScene, type Piece } from "./golfScene";
 
 const c = worldColours.golf;
 const DRAWN = 1.12;
-const CUP_R = 0.3;
 const CUP_ROOM = 1.6;
 const GROW = 0.22;
 const STREAK_FROM = 2.5;

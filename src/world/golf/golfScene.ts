@@ -289,7 +289,7 @@ const dressSlab = (hole: Hole, slab: Slab, i: number, scene: GolfScene, inPlay: 
     }
   });
   for (const left of hole.ponds) {
-    for (const right of hole.ponds) if (crossing(left, right) && meets(left)) planks(sheet, left, right);
+    for (const right of hole.ponds) if (crossing(left, right) && holds((left.x1 + right.x0) / 2, (Math.max(left.z0, right.z0) + Math.min(left.z1, right.z1)) / 2)) planks(sheet, left, right);
   }
   for (const gate of hole.gates) if (hole.blocks.some((block) => flanks(block, gate))) sheet.add({ kind: "rect", x0: gate.x0, x1: gate.x1, z0: gate.z1 - MILL_DEEP, z1: gate.z1, fill: c.dark });
   for (const { x, z, reach, thick } of hole.spinners) {
@@ -423,6 +423,11 @@ const lawnPlane = (hole: Hole, scene: GolfScene): Plane => {
   return { key: "lawn", x0: mx - reach, x1: mx + reach, z0: mz - reach, z1: mz + reach, origin: [mx - reach, SKIRT, mz - reach], across: [1, 0, 0], down: [0, 0, 1], flats: sheet.flats, turf: 0 };
 };
 
+export const CUP_R = 0.28;
+const CUP_RIM = 0.36;
+const CUP_DEEP = 0.36;
+const CUP_SHADES = [0.09, 0.2];
+
 const cupSolid = (hole: Hole): Solid => {
   const { x, z } = hole.cup;
   const y = heightAt(hole, x, z);
@@ -432,11 +437,10 @@ const cupSolid = (hole: Hole): Solid => {
     y0: y,
     y1: y,
     draw: (pen) => {
-      const [bx, bz] = [Math.sin((pen.cam.turn * Math.PI) / 180), Math.cos((pen.cam.turn * Math.PI) / 180)];
-      const lean = 0.115 * Math.cos((pen.cam.tilt * Math.PI) / 180);
-      pen.disc([x, y, z], 0.37, c.cupLip);
-      pen.disc([x, y, z], 0.31, c.cupWall);
-      pen.disc([x + bx * lean, y, z + bz * lean], 0.225, c.cup);
+      pen.disc([x, y, z], CUP_RIM, c.cupLip);
+      pen.disc([x, y, z], CUP_R, c.cupWall);
+      CUP_SHADES.forEach((deep, n) => pen.well([x, y, z], CUP_R, deep, shade(c.cupWall, -0.3 * (n + 1))));
+      pen.well([x, y, z], CUP_R, CUP_DEEP, c.cup);
     },
   };
 };
@@ -453,7 +457,7 @@ const flagSolid = (hole: Hole, wave = 0.6, rise = 0): Solid => {
     draw: (pen) => {
       const [rx, rz] = [Math.cos((pen.cam.turn * Math.PI) / 180), -Math.sin((pen.cam.turn * Math.PI) / 180)];
       const out = (reach: number, high: number): Vec3 => [x + rx * reach, y + high, z + rz * reach];
-      pen.line([x, y - (rise > 0 ? 0 : 0.12), z], [x, y + 1.85, z], 0.065, c.pole, 2);
+      pen.line([x, y - (rise > 0 ? 0 : 0.08), z], [x, y + 1.85, z], 0.065, c.pole, 2);
       pen.face([out(0, 1.83), out(0.42, 1.72 + lift), out(0.42, 1.32 + lift), out(0, 1.23)], c.flag);
       pen.face([out(0.42, 1.72 + lift), out(0.8, 1.56 - lift), out(0.8, 1.5 - lift), out(0.42, 1.32 + lift)], shade(c.flag, -0.13));
       pen.dot([x, y + 1.87, z], 0.07, c.postCap);

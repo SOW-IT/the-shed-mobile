@@ -68,7 +68,7 @@ appId: au.org.sow.theshed
       id: golf-results
     timeout: 10000
 - extendedWaitUntil:
-    visible: "No scores yet|Your best|Sweep .*"
+    visible: "No scores yet|Your best|[Ss]weep.*"
     timeout: 20000
 - takeScreenshot: "${OUT}/check-golf-results"
 - tapOn:

@@ -56,7 +56,8 @@ Each area's rules and vocabulary are in [CONTEXT-MAP.md](CONTEXT-MAP.md) and
   Café Games offline: the Café's table games on one phone, or against the bot,
   and Guess!, a forehead word-guessing party game for a room
   (`src/components/games/GuessGame.tsx`, decks in `src/lib/games/guessDecks.ts`).
-  Mini Golf has one generated hole a day and a nine-hole course
+  Mini Golf has one generated hole a day and nine-hole and
+  eighteen-hole courses
   (`shared/golf`, `src/world/golf`), each with its own board (`convex/golf.ts`).
 - **Devotionals** (`src/components/devotionals/`, `convex/devotionals.ts`, rules
   in `shared/devotionals.ts` and `shared/bible.ts`): private daily devotionals

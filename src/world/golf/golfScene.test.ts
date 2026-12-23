@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
+import { backNine } from "../../../shared/golf/backNine";
 import { buildHole, courseFor, HOLE_KINDS } from "../../../shared/golf/course";
 import { BALL_R, groundAt, type Hole } from "../../../shared/golf/physics";
 import { addDays } from "../../../shared/twigAbsence";
+import { worldColours } from "../../worldColours";
 import { FIT, STEEPEST, FLATTEST } from "../../lib/golf/golfView";
 import { boundsOf, golfCamera, orbitCamera, shownThrough } from "./golfCamera";
 import { inFront, orderOf, stackOf } from "./golfDrawOrder";
@@ -15,7 +17,7 @@ const ROOMS = [PHONE, { width: 375, height: 667, top: 62, bottom: 54 }, { width:
 const TURNS = [0, 37, 90, 135, 180, -120, -45];
 const TILTS = [FLATTEST, FIT.tilt, STEEPEST];
 const DAILY = Array.from({ length: 12 }, (_, i) => addDays("2026-12-23", i));
-const HOLES: (readonly [string, Hole])[] = [...DAILY.map((day) => [day, courseFor(day).holes[0]] as const), ...HOLE_KINDS.map((kind) => [kind, buildHole(kind, "view")] as const), ...VIEW_HOLES.map((hole) => [hole.kind, hole] as const)];
+const HOLES: (readonly [string, Hole])[] = [...DAILY.map((day) => [day, courseFor(day).holes[0]] as const), ...HOLE_KINDS.map((kind) => [kind, buildHole(kind, "view")] as const), ...[...backNine(), ...VIEW_HOLES].map((hole) => [hole.kind, hole] as const)];
 
 const everyView = (run: (turn: number, tilt: number) => void) => TURNS.forEach((turn) => TILTS.forEach((tilt) => run(turn, tilt)));
 const ballAt = (x: number, z: number, y = 0) => ({ key: "ball", foot: [[x, z] as const], y0: y, y1: y + BALL_R * 2 });
@@ -174,4 +176,13 @@ test("each stretch of turf stops at its own edge", () => {
   expect(cutTo(plane, [[2, 5], [3, 5], [3, 6], [2, 6]])).toHaveLength(0);
   const round = outlineOf({ kind: "disc", key: "d", x: 0, z: 2, rx: 0.5, rz: 0.5, fill: "red" });
   expect(cutTo(plane, round)).toBe(round);
+});
+
+test("planks are laid on the floor that crosses the water, not hidden under a raised one", () => {
+  const ridge = backNine().find(({ kind }) => kind === "ridge");
+  if (!ridge) throw new Error("no ridge");
+  const planked = buildGolfScene(golfCamera(ridge, PHONE).drawn, ridge, SCENE).pieces.filter((piece) => JSON.stringify(piece).includes(worldColours.golf.plankEdge));
+  expect(planked).toHaveLength(2);
+  const lifted = ridge.slabs.flatMap((slab, i) => (slab.low === slab.high && slab.low > 0 ? [`slab${i}`] : []));
+  for (const { key } of planked) expect(lifted.some((slab) => key.startsWith(slab))).toBe(true);
 });

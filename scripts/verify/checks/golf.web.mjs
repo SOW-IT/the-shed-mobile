@@ -13,6 +13,8 @@ const OUT = arg("out") ?? "check-golf";
 const RUN = Date.now();
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const NINE = "nine-1";
+const EIGHTEEN = "eighteen-1";
+const HARDEST_HITS = 12;
 const HOLES = 9;
 const MAX_HITS = 8;
 const SIZES = [
@@ -27,7 +29,8 @@ const pageErrors = [];
 
 const sydneyDay = (daysAgo) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() - daysAgo * 86_400_000));
-const pickedUp = Array.from({ length: MAX_HITS }, () => [0, -1000, 1, 0]);
+const pickedUpAfter = (hits) => Array.from({ length: hits }, () => [0, -1000, 1, 0]);
+const pickedUp = pickedUpAfter(MAX_HITS);
 const played = (course, holes) => ({ course, rules: 1, owner: null, shots: Array.from({ length: holes }, () => pickedUp), settled: false });
 
 for (const size of SIZES) {
@@ -57,8 +60,8 @@ for (const size of SIZES) {
     await during?.();
     await page.mouse.up();
   };
-  const playOut = async () => {
-    for (let n = 0; n < MAX_HITS && !(await id("golf-finished").isVisible()); n++) {
+  const playOut = async (most = MAX_HITS) => {
+    for (let n = 0; n < most && !(await id("golf-finished").isVisible()); n++) {
       await id("golf-aim").or(id("golf-finished")).first().waitFor();
       if (await id("golf-finished").isVisible()) break;
       for (let k = 0; k < 10; k++) await page.keyboard.press("ArrowDown");
@@ -114,6 +117,24 @@ for (const size of SIZES) {
     await id("golf-results-close").click();
     await press("golf-next");
     await expect("the nine holes can be played again", says("golf-begin-nine", "Play again"));
+
+    await press("golf-begin-eighteen");
+    await expect("the eighteen open on hole 1", says("golf-hole", "Hole 1 of 18"));
+    await page.evaluate((round) => localStorage.setItem("golf.rounds.eighteen", JSON.stringify([round])), { ...played(EIGHTEEN, HOLES), shots: [...played(EIGHTEEN, HOLES).shots, ...Array.from({ length: HOLES - 1 }, () => pickedUpAfter(HARDEST_HITS))] });
+    await page.goto(`${BASE}/games/golf`);
+    await expect("seventeen holes in, it carries on at the last", says("golf-begin-eighteen", "Continue hole 18"));
+    await shot("9-start-eighteen");
+    await press("golf-begin-eighteen");
+    await expect("the last hole is the hardest", says("golf-title", "The Long Road"));
+    await shot("10-eighteenth");
+    await playOut(HARDEST_HITS);
+    await expect("the eighteen finish with a place on their board", says("golf-finish-line", /overall$/));
+    await shot("11-eighteen-finished");
+    await id("golf-finished").getByRole("button", { name: "Results" }).click();
+    await expect("the eighteen-hole board shows your best", says("golf-results", "Your best"));
+    await shot("12-eighteen-board");
+    await id("golf-results-close").click();
+    await press("golf-next");
 
     await press("golf-begin-daily");
     await expect("today's hole opens", says("golf-title", "Today's Hole"));

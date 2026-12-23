@@ -1,14 +1,17 @@
+import { MOST_HITS } from "./backNine";
 import { MAX_HITS, type Course } from "./course";
-import { isShot, playShot, teeBall, type Ball, type Shot } from "./physics";
+import { isShot, playShot, teeBall, type Ball, type Hole, type Shot } from "./physics";
 
 export type Round = readonly (readonly Shot[])[];
 export type HolePlay = { ball: Ball; hits: number; done: boolean; holed: boolean; clock: number };
+
+export const mostHitsOn = (hole: Hole): number => hole.limit ?? MAX_HITS;
 
 const playOn = (course: Course, index: number, play: HolePlay, shot: Shot): HolePlay => {
   const { ball, outcome, ticks } = playShot(course.holes[index], play.ball, shot);
   const hits = play.hits + 1;
   const holed = outcome === "holed";
-  return { ball, hits, holed, done: holed || hits >= MAX_HITS, clock: shot[3] + ticks };
+  return { ball, hits, holed, done: holed || hits >= mostHitsOn(course.holes[index]), clock: shot[3] + ticks };
 };
 
 export const playHole = (course: Course, index: number, shots: readonly Shot[]): HolePlay => {
@@ -23,7 +26,7 @@ export const playHole = (course: Course, index: number, shots: readonly Shot[]):
 const readShot = (shot: readonly number[]): Shot[] => (isShot(shot) ? [[shot[0], shot[1], shot[2], shot[3]]] : []);
 
 export const readShots = (shots: readonly (readonly number[])[]): Shot[] | null => {
-  if (shots.length > MAX_HITS) return null;
+  if (shots.length > MOST_HITS) return null;
   const read = shots.flatMap(readShot);
   return read.length === shots.length ? read : null;
 };

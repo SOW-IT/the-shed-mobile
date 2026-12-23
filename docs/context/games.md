@@ -124,10 +124,11 @@ until an admin takes it down or puts it back.
 _Avoid_: custom deck, category (in copy)
 
 **Mini Golf**:
-A 3D golf game with two ways to play: Today's Hole and Nine Holes. A hole
+A 3D golf game with three ways to play: Today's Hole, Nine Holes and Eighteen
+Holes. A hole
 opens at the tee, and dragging turns and tilts the view around the ball until
 you press Aim; then pull back and let go to
-hit. Fewest hits is best, after at most eight a hole. `golf` in
+hit. Fewest hits is best, after at most eight a hole, or twelve on the hardest. `golf` in
 ids. It isn't an arcade game: it keeps its own results (`golfRounds`) and pays
 coins only as the **day's prize**.
 _Avoid_: putt putt, level
@@ -150,14 +151,20 @@ A nine-hole course that never changes, to play as often as you like. Each
 person's best round is on one board that never resets.
 _Avoid_: full course, career
 
+**Eighteen Holes** (Mini Golf):
+Nine Holes followed by nine longer, harder ones (`shared/golf/backNine.ts`), each
+harder than the last. Those allow twelve hits a hole instead of eight. It keeps
+each person's best round on its own board, which never resets.
+_Avoid_: back nine (in copy), hard mode
+
 **Golf round** (Mini Golf):
-One play through either course. It's sent as its shots, which the server plays
+One play through a course. It's sent as its shots, which the server plays
 again to count the hits.
 _Avoid_: run, game
 
 **Golf results** (Mini Golf):
-Two boards, fewest hits first, with equal hits sharing a place: one for Nine
-Holes, and one for each day's hole, with buttons to the day before and the day
+Boards with the fewest hits first, where equal hits share a place: one for Nine
+Holes, one for Eighteen Holes, and one for each day's hole, with buttons to the day before and the day
 after that skip days nobody played.
 _Avoid_: high scores
 
