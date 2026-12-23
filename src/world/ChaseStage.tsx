@@ -29,31 +29,32 @@ const LAND = {
   farm: require("../../assets/images/arcade/dash-farm.png") as number,
 };
 
-const Panorama = ({ source, width, height, offset, opacity = 1 }: {
+const Panorama = memo(function Panorama({ source, width, height, offset, opacity = 1 }: {
   source: number; width: number; height: number; offset: number; opacity?: number;
-}) => {
+}) {
   // One pixel of bleed keeps fractional camera shifts from opening a seam.
-  const tile = { width: width + 1, marginRight: -1, height };
+  const tile = useMemo(() => ({ width: width + 1, marginRight: -1, height }), [width, height]);
   return (
     <View style={[styles.strip, { opacity, transform: [{ translateX: -width * offset }] }]}>
       <Image source={source} fadeDuration={0} style={tile} resizeMode="stretch" />
       <Image source={source} fadeDuration={0} style={tile} resizeMode="stretch" />
     </View>
   );
-};
+});
 
 /** Behind the path on both renderers. The sky colour comes from the run clock. */
 export const ChaseSky = ({ scene, width }: { scene: ChaseScene; width: number }) => {
   const { world, next, blend, clouds, woods } = scene.backdrop;
   const height = Math.max(0, scene.horizon);
   const daylight = 1 - scene.night * 0.82;
-  const hills = { width: width * 1.6, height: width * 0.36, offset: woods };
+  const hills = { width: width * 1.6, height: Math.min(width * 0.36, height * 0.65), offset: woods };
   return (
     <View style={[styles.layer, { height: height + 1, backgroundColor: scene.sky, overflow: "hidden" }]}>
-      <Image source={LIGHT} fadeDuration={0} resizeMode="stretch" style={[StyleSheet.absoluteFill, { width, height, opacity: daylight }]} />
+      <Image source={LIGHT} fadeDuration={0} resizeMode="stretch" style={[StyleSheet.absoluteFill, { width, height, opacity: daylight * (1 - scene.dusk) }]} />
       <Panorama width={width * 1.5} height={height} offset={clouds} source={CLOUDS} opacity={daylight} />
-      <Panorama {...hills} source={LAND[world]} opacity={1 - blend} />
-      {blend > 0 ? <Panorama {...hills} source={LAND[next]} opacity={blend} /> : null}
+      <Panorama key={world} {...hills} source={LAND[world]} opacity={1 - blend} />
+      {/* Decode ahead of the fade and retain the mounted images across the handoff. */}
+      <Panorama key={next} {...hills} source={LAND[next]} opacity={blend} />
     </View>
   );
 };
