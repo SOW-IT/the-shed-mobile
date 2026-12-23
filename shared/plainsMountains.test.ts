@@ -22,11 +22,11 @@ import {
   MONSTERS_BEFORE,
   monsterExp,
   moveSpecOf,
-  MOVE_WINDUP_MS,
   newField,
   newFighter,
   removeFighter,
   ORBIT_RADIUS,
+  PACK_APART_MS,
   PLAINS,
   PORTAL_STAND_MS,
   portalAt,
@@ -184,16 +184,17 @@ describe("The Mountains 1 to 3 (guide #862, work item 3)", () => {
 describe("the mountain goat butts (Q6: \"Goats butt (bull charge)\")", () => {
   const butt = moveSpecOf("mountain-goat", "charge");
 
-  test("a bull's charge, but a short quick one: 3.5 units in 300 ms, harder than its touch", () => {
+  test("a bull's charge, but a short slow one: 3.5 units in 520 ms, harder than its touch", () => {
     const bull = moveSpecOf("bull", "charge");
     if (!butt || !bull) throw new Error("expected charges");
     expect(butt.reach).toBeLessThan(bull.reach);
-    expect(butt.flightMs).toBeLessThan(bull.flightMs);
+    expect(butt.flightMs).toBe(520);
+    expect(butt.reach / butt.flightMs).toBeLessThan(bull.reach / bull.flightMs);
     expect(butt.triggerRange).toBeLessThan(bull.triggerRange);
     expect(butt.damage.min).toBeGreaterThan(MONSTERS["mountain-goat"].touch.max);
   });
 
-  test("it lowers its head for 600 ms, then runs 3.5 units, hitting the fighter in its lane once and not the one beside it", () => {
+  test("it lowers its head for 1.1 s, then runs 3.5 units, hitting the fighter in its lane once and not the one beside it", () => {
     if (!butt) throw new Error("expected a butt");
     const m = monster("mountain-goat", { x: 0, z: 0 }, "target");
     const field = fieldWith("mountains1", [{ id: "target", at: { x: 0, z: 2 } }, { id: "side", at: { x: 1, z: 1 } }], [m]);
@@ -201,13 +202,14 @@ describe("the mountain goat butts (Q6: \"Goats butt (bull charge)\")", () => {
     const began = START + STEP_MS;
     expect(m.move).toMatchObject({ kind: "charge", at: began, from: { x: 0, z: 0 } });
     expect(m.move?.to.z).toBeCloseTo(3.5);
-    stepTo(field, began + MOVE_WINDUP_MS);
+    stepTo(field, began + butt.windupMs);
     expect(m.z).toBe(0);
-    const events = stepTo(field, began + MOVE_WINDUP_MS + butt.flightMs);
+    // 520 ms lands on the next 50 ms step.
+    const events = stepTo(field, began + butt.windupMs + Math.ceil(butt.flightMs / STEP_MS) * STEP_MS);
     expect(m.z).toBeCloseTo(3.5);
     expect(ofKind(events, "hurt").filter((e) => e.fighter === "target")).toHaveLength(1);
     expect(field.fighters.side.hp).toBe(maxHp(LEVEL));
-    expect(m.stunUntil).toBe(field.now + 500);
+    expect(m.stunUntil).toBe(field.now + 900);
   });
 
   test("someone 4 units off is out of its reach: it walks closer first", () => {
@@ -216,6 +218,39 @@ describe("the mountain goat butts (Q6: \"Goats butt (bull charge)\")", () => {
     stepTo(field, START + STEP_MS);
     expect(m.move ?? null).toBeNull();
     expect(m.moving).toBe(true);
+  });
+});
+
+// Daniel, 23 Dec 2026: "make the mountains mobs wolf and the other mobs less aggressive with their moves, take a bit
+// longer, and make the other mob slower than the wolf and even charging have a longer charge time and slower charge".
+describe("calmer monsters in The Mountains (Daniel, 23 Dec 2026)", () => {
+  test("every Mountains monster is slower than the wolf", () => {
+    const kinds = new Set(MOUNTAINS.flatMap((map) => [...PLAINS[map].monsters]));
+    expect([...kinds].sort()).toEqual([...KINDS].sort());
+    for (const kind of kinds) if (kind !== "wolf") expect(MONSTERS[kind].chaseSpeed, kind).toBeLessThan(MONSTERS.wolf.chaseSpeed);
+  });
+
+  test("their paces, warnings, attacks and gaps", () => {
+    const pace = (kind: MonsterKind) => MONSTERS[kind].chaseSpeed / WALK_SPEED;
+    expect(KINDS.map(pace).map((share) => Number(share.toFixed(2)))).toEqual([0.55, 0.7, 0.6, 0.45]);
+    expect(MONSTERS["mountain-goat"].move).toMatchObject({ windupMs: 1100, flightMs: 520, recoverMs: 900, gapMs: { min: 5000, max: 8000 } });
+    expect(MONSTERS.wolf.move).toMatchObject({ windupMs: 850, flightMs: 340, gapMs: { min: 7000, max: 10_000 } });
+    expect(MONSTERS.eagle.move).toMatchObject({ windupMs: 850, flightMs: 650, gapMs: { min: 5000, max: 7500 } });
+    expect(MONSTERS.yeti.stomp).toMatchObject({ windupMs: 1700, gapMs: { min: 6000, max: 9000 } });
+  });
+
+  test("a pack ready to lunge at the same moment goes one at a time, 0.9 s apart or more", () => {
+    const pack = [0, 1, 2, 3, 4].map((n) => monster("wolf", { x: Math.sin(n * 1.25) * 2, z: 4.2 + Math.cos(n * 1.25) * 2 }, "me", { id: n + 1, nextMoveAt: START }));
+    const field = fieldWith("mountains2", [{ id: "me", at: { x: 0, z: 4.2 } }], pack);
+    const begun = new Map<number, number>();
+    while (field.now < START + 7000) {
+      Object.assign(field.fighters.me, { x: 0, z: 4.2, hp: 100_000, push: null });
+      advance(field, field.now + STEP_MS);
+      for (const m of pack) if (m.move && !begun.has(m.id)) begun.set(m.id, m.move.at);
+    }
+    const times = [...begun.values()].sort((a, b) => a - b);
+    expect(times).toHaveLength(5);
+    for (let i = 1; i < times.length; i++) expect(times[i] - times[i - 1]).toBeGreaterThanOrEqual(PACK_APART_MS);
   });
 });
 
@@ -435,7 +470,7 @@ describe("the pack also answers a War Cry and the end of a Smoke Bomb (CodeRabbi
 });
 
 describe("the yeti slams (Q6: \"yeti big slow area slam\")", () => {
-  test("up close it stands still for 1.4 s over a 2.4 ring, then hurts whoever is still in it", () => {
+  test("up close it stands still for 1.7 s over a 2.4 ring, then hurts whoever is still in it", () => {
     const slam = MONSTERS.yeti.stomp;
     if (!slam) throw new Error("expected a slam");
     expect(slam.radius).toBeGreaterThan(MONSTERS["stone-golem"].stomp?.radius ?? 0);

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { acceptClaim, advance, hpKnownBefore, MONSTERS_BEFORE, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
+import { acceptClaim, advance, hpKnownBefore, MONSTERS_BEFORE, moveLasts, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION, JOB_BASICS, rallyOf, starfallMarks } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
@@ -3647,5 +3647,50 @@ describe("The Metro's trains", () => {
     await plains.join("b");
     plains.step(BROADCAST_EVERY * 4);
     expect(plains.to("b").some((m) => m.t === "state" && m.trains !== undefined)).toBe(false);
+  });
+});
+
+// Daniel, 23 Dec 2026: The Mountains' attacks take longer. A phone from before times each mark by its own shorter copy.
+describe("The Mountains' longer attacks, on the states the room sends", () => {
+  const LASTED = { "mountain-goat": 900, wolf: 860, eagle: 1700, yeti: 1400 } as const;
+  const at = 100_000;
+  const spot = { x: 0, z: 0 };
+  const seen = (id: number, kind: MonsterKind): SeenMonster => {
+    const move = MONSTERS[kind].move;
+    return { id, kind, x: 0, z: 0, heading: 0, moving: false, hp: 1, top: 1, hitAt: 0, bornAt: 0, ...(move ? { move: { kind: move.kind, at, from: spot, to: spot } } : { stompAt: at }) };
+  };
+  const monsters = [seen(1, "mountain-goat"), seen(2, "wolf"), seen(3, "eagle"), seen(4, "yeti"), seen(5, "bull"), { ...seen(6, "wolf"), move: null }];
+  const kinds = new Map(monsters.map((m) => [m.id, m.kind] as const));
+  const shown = (calm: boolean) =>
+    filterStateFor(TOP_HP_MIN_APP_VERSION, { t: "state", now: 0, fighters: [], monsters, events: [] }, kinds, (version, capability) => (capability === "calm-mountains" ? calm : capability === "flyers" || supports(version, capability))).monsters;
+
+  test("a phone that has the new times is sent each attack as it began", () => {
+    expect(shown(true)).toEqual(monsters);
+  });
+
+  test("an older phone is told each began later, so its own shorter mark ends as the hit lands; other monsters are untouched", () => {
+    const old = shown(false);
+    for (const [n, kind] of (["mountain-goat", "wolf", "eagle", "yeti"] as const).entries()) {
+      const { move, stomp } = MONSTERS[kind];
+      const lands = at + (move ? moveLasts(move, {}) : (stomp?.windupMs ?? NaN));
+      expect((old[n].move?.at ?? old[n].stompAt ?? NaN) + LASTED[kind], kind).toBe(lands);
+    }
+    expect(old.slice(4)).toEqual(monsters.slice(4));
+  });
+
+  test("the room asks the phone's hello, not its version", async () => {
+    const { room, sent, step, field } = setup();
+    for (const conn of ["new", "old"]) {
+      room.open(conn);
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: TOP_HP_MIN_APP_VERSION, flyers: true, ...(conn === "new" ? { calmMountains: true } : {}), layout: layoutRound("plains1") }));
+    }
+    step(1);
+    const far = Date.now() + 3_600_000_000;
+    field().monsters = [{ ...field().monsters[0], id: 20_001, kind: "wolf", x: 30, z: 30, stunUntil: far, restUntil: far, chasing: "new", wanderTo: null, move: { kind: "lunge", at: far, from: { x: 30, z: 30 }, to: { x: 30, z: 30 } } }];
+    const from = sent.length;
+    step(BROADCAST_EVERY);
+    const began = (conn: string) => sent.slice(from).flatMap(({ conn: to, message }) => (to === conn && message.t === "state" ? (message.monsters as SeenMonster[]).filter((m) => m.id === 20_001).map((m) => m.move?.at) : [])).at(-1);
+    expect(began("new")).toBe(far);
+    expect(began("old")).toBe(far + 330);
   });
 });

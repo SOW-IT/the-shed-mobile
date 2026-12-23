@@ -74,8 +74,9 @@ describe("the eagle and the bat fly their own way, not the hawk's", () => {
     expect(m.move).toMatchObject({ kind: "dive", flyers: true });
   });
 
+  // Slower and less often since Daniel, 23 Dec 2026: "make the mountains mobs wolf and the other mobs less aggressive with their moves, take a bit longer".
   test("the eagle keeps its stoop and adds a shock wave; the bat bites three times for less, healing; both keep their HP", () => {
-    expect(dive("eagle")).toMatchObject({ windupMs: 600, flightMs: 500, gapMs: { min: 3000, max: 4600 }, triggerRange: 7, radius: 1.1, damage: { min: 102, max: 115 }, lowMs: 2500, orbit: 6, wave: { ms: 600, radius: 2.0 } });
+    expect(dive("eagle")).toMatchObject({ windupMs: 850, flightMs: 650, gapMs: { min: 5000, max: 7500 }, triggerRange: 7, radius: 1.1, damage: { min: 102, max: 115 }, lowMs: 2500, orbit: 6, wave: { ms: 600, radius: 2.0 } });
     expect(dive("bat")).toMatchObject({ windupMs: 600, gapMs: { min: 3050, max: 4650 }, radius: 0.9, damage: { min: 34, max: 37 }, lowMs: 2400, chain: { count: 3, windupMs: 300 }, drains: 1 / 4 });
     // The HP as agreed; MONSTERS grows it with the 17 Dec curve (`monsterHp`).
     expect([MONSTERS_BEFORE.eagle.hp, MONSTERS_BEFORE.bat.hp]).toEqual([2560, 680]);
@@ -90,7 +91,7 @@ describe("the eagle and the bat fly their own way, not the hawk's", () => {
     expect(hawkHeight({ kind: "eagle", aloftSince: 0 }, 5000)).toBe(flyHigh("eagle"));
     const at = (kind: MonsterKind, share: number) => {
       const spec = kind === "eagle" ? eagle : hawk;
-      const move = { kind: "dive" as const, at: 1000, from: { x: 0, z: 0 }, to: { x: 1, z: 0 } };
+      const move = { kind: "dive" as const, at: 1000, from: { x: 0, z: 0 }, to: { x: 1, z: 0 }, ...(kind === "eagle" ? { flyers: true as const } : {}) };
       return hawkHeight({ kind, aloftSince: 500, move }, 1000 + spec.windupMs + spec.flightMs * share) / flyHigh(kind);
     };
     // Halfway through, the hawk is halfway down; the eagle is still near the top.
@@ -224,9 +225,9 @@ describe("flight paths in room steps", () => {
       });
       return Math.abs(net);
     };
-    // In 8 s the eagle goes a third of the way round, always the same way; the others go back and forth and end up
+    // In 8 s the eagle goes over a fifth of the way round (slower since 23 Dec 2026), always the same way; the others go back and forth and end up
     // where they started, give or take.
-    expect(swept("eagle", "mountains2", { x: 0, z: 4.2 }, 6)).toBeGreaterThan(1.5);
+    expect(swept("eagle", "mountains2", { x: 0, z: 4.2 }, 6)).toBeGreaterThan(1.3);
     expect(swept("hawk", "highlands2", { x: 0, z: 0 }, 3)).toBeLessThan(0.1);
     expect(swept("bat", "ruins1", { x: 0, z: -2 }, ORBIT_RADIUS)).toBeLessThan(0.6);
     expect(swept("vulture", "desert2", { x: 0, z: 0 }, 3.5)).toBeLessThan(0.6);
