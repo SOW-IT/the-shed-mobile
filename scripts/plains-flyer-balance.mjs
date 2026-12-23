@@ -19,8 +19,8 @@ const markOn = (m, f, now) => {
   // Each ring with when it showed: the wind-up's from the move's start, each later bone's from when it was let go
   // (CodeRabbit on #984), so the fighter reacts to every ring no sooner than 250 ms after it shows.
   const shown = spec.kind === "barrage" ? (m.move.shots?.length ? m.move.shots.map((shot, n) => ({ at: shot.to, since: n === 0 ? m.move.at : shot.at, lands: shot.at + spec.flightMs })).filter((mark) => now < mark.lands) : [{ at: m.move.to, since: m.move.at }]) : markShape(m.move.kind) === "ring" ? [{ at: m.move.to, since: m.move.at }] : [];
-  // Out past the ring and staying out until it lands.
-  const reach = spec.radius + 0.3;
+  // Out past the ring and staying out until it lands. An older checkout's eagle also has a wave, wider than its ring.
+  const reach = (spec.wave?.radius ?? spec.radius) + 0.3;
   const on = shown.find(({ at, since }) => now >= since + 250 && Math.hypot(f.x - at.x, f.z - at.z) < reach + 0.6)?.at;
   if (!on) return null;
   const off = Math.hypot(f.x - on.x, f.z - on.z);
