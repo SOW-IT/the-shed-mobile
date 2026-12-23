@@ -14,7 +14,7 @@ import {
 import { FLAPPY_V2 } from "@/lib/games/flappyTuning";
 import { newSeed } from "@/lib/games/random";
 import { fixedColours } from "@/theme";
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Image, PanResponder, StyleSheet, View } from "react-native";
 import { GameFrame, startHintFor, useGameSession, useLatest } from "./GameFrame";
 import type { LeaveGuard } from "./GameFrame";
@@ -104,6 +104,24 @@ const Bird = ({ state, look: wanted }: { state: FlappyState; look: Look | null }
   );
 };
 
+// Only the column moves. Keep the two glazed faces until the light changes.
+type FacesProps = { gapTop: number; gapBottom: number; floor: number; colour: string; outline: string };
+
+const PipeFaces = memo(function PipeFaces({ gapTop, gapBottom, floor, colour, outline }: FacesProps) {
+  const paint = { backgroundColor: colour, borderColor: outline };
+  return (
+    <>
+      <Image source={ENAMEL} resizeMode="stretch" fadeDuration={0} style={[styles.pipe, paint, { height: gapTop }]} />
+      <Image
+        source={ENAMEL}
+        resizeMode="stretch"
+        fadeDuration={0}
+        style={[styles.pipe, paint, { top: gapBottom, height: Math.max(0, floor - gapBottom) }]}
+      />
+    </>
+  );
+});
+
 const Scene = ({ state, look }: { state: FlappyState; look: Look | null }) => {
   const reach = useBoardReach();
   const floor = state.height - FLAPPY.groundHeight;
@@ -139,30 +157,17 @@ const Scene = ({ state, look }: { state: FlappyState; look: Look | null }) => {
         style={{ position: "absolute", left: -reach.left, width: span, height: floor, opacity: 1 - 0.82 * tone.day }}
       />
       <View style={[styles.clip, { width: state.width, height: state.height }]} pointerEvents="none">
-      {state.pipes.map((pipe) => (
-        <View key={pipe.id} style={[styles.pipeColumn, { transform: [{ translateX: pipe.x }] }]}>
-          <Image
-            source={ENAMEL}
-            resizeMode="stretch"
-            fadeDuration={0}
-            style={[styles.pipe, { height: pipe.gapTop, backgroundColor: tone.pipe, borderColor: tone.outline }]}
-          />
-          <Image
-            source={ENAMEL}
-            resizeMode="stretch"
-            fadeDuration={0}
-            style={[
-              styles.pipe,
-              {
-                top: pipe.gapTop + pipe.gapHeight,
-                height: Math.max(0, floor - pipe.gapTop - pipe.gapHeight),
-                backgroundColor: tone.pipe,
-                borderColor: tone.outline,
-              },
-            ]}
-          />
-        </View>
-      ))}
+        {state.pipes.map((pipe) => (
+          <View key={pipe.id} style={[styles.pipeColumn, { transform: [{ translateX: pipe.x }] }]}>
+            <PipeFaces
+              gapTop={pipe.gapTop}
+              gapBottom={pipe.gapTop + pipe.gapHeight}
+              floor={floor}
+              colour={tone.pipe}
+              outline={tone.outline}
+            />
+          </View>
+        ))}
       </View>
       <View style={[styles.ground, { top: floor, left: -reach.left, right: -reach.right, bottom: -reach.bottom, backgroundColor: tone.ground }]}>
         <View style={{ height: GRASS_HEIGHT, backgroundColor: tone.grass }} />
