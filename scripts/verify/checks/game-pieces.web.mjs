@@ -119,11 +119,6 @@ const heldBack = async ({ game, query = "", start, still = false, stems = 0, blo
 const swappedGarden = async () => {
   const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
   page.setDefaultTimeout(TIMEOUT_MS);
-  // The same new garden every time.
-  await page.addInitScript(() => {
-    let seed = 7;
-    Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  });
   await page.route((url) => /arcade.*crossing-(rock|planter)/.test(decodeURIComponent(url.href)), (route) => route.abort());
   await page.goto(`${BASE}/games/crossing`);
   await page.getByText(/to start/i).first().waitFor();
@@ -131,6 +126,8 @@ const swappedGarden = async () => {
   const trees = await page.evaluate(() => {
     const found = [...document.querySelectorAll('[data-testid="crossing-prop"]')].filter((prop) => /crossing-tree/.test(decodeURIComponent(prop.innerHTML)));
     for (const prop of found) prop.wasTree = true;
+    // The same new garden every time, however many random numbers the app has used by now: in this one two of the trees change.
+    Math.random = () => 0.26;
     return found.length;
   });
   await page.keyboard.press("ArrowUp");
