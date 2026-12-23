@@ -2307,7 +2307,7 @@ describe("the map room", () => {
 
 // Daniel, 19 Dec 2026: every flier its own attack (#984). A phone from before draws only the fliers' old dives.
 describe("the fliers' own attacks, on the states the room sends", () => {
-  test("a phone that says it draws them is sent every move; one that doesn't is sent no move for a strafe, bones or a burst's later bites, no landing for them or for the eagle's wave", async () => {
+  test("a phone that says it draws them is sent every move; one that doesn't is sent no move for a strafe, bones or a burst's later bites, no landing for them", async () => {
     const { room, sent, step, field } = setup();
     for (const conn of ["new", "old"]) {
       room.open(conn);
@@ -2344,12 +2344,12 @@ describe("the fliers' own attacks, on the states the room sends", () => {
     expect(moves("old")).toEqual({ 20001: undefined, 20002: undefined, 20003: "dive", 20004: undefined, 20005: "dive" });
   });
 
-  test("landings: an older phone keeps the eagle's ring landing and the bat's first bite, and loses the eagle's wave, the bat's later bites, a strafe's end and the vulture's bones", () => {
+  test("landings: an older phone keeps the eagle's ring landing and the bat's first bite, and loses the bat's later bites, a strafe's end and the vulture's bones", () => {
     const eagle = MONSTERS.eagle.move;
-    if (!eagle?.wave) throw new Error("expected the eagle's wave");
+    if (!eagle) throw new Error("expected the eagle's dive");
     const landed = (monster: number, move: FieldEvent extends infer E ? (E extends { kind: "landed"; move: infer K } ? K : never) : never, radius: number): FieldEvent => ({ kind: "landed", monster, move, x: 0, z: 0, radius });
     const bat = MONSTERS.bat.move?.radius ?? 0;
-    const events = [landed(1, "dive", eagle.radius), landed(4, "dive", bat), landed(1, "dive", eagle.wave.radius), landed(2, "charge", 0.75), landed(3, "barrage", 0.95), { ...landed(4, "dive", bat), step: 1 }, { ...landed(4, "dive", bat), step: 2 }];
+    const events = [landed(1, "dive", eagle.radius), landed(4, "dive", bat), landed(2, "charge", 0.75), landed(3, "barrage", 0.95), { ...landed(4, "dive", bat), step: 1 }, { ...landed(4, "dive", bat), step: 2 }];
     const kinds = new Map<number, MonsterKind>([[1, "eagle"], [2, "hawk"], [3, "vulture"], [4, "bat"]]);
     const state = { t: "state" as const, now: 0, fighters: [], monsters: [], events };
     const shown = (flyers: boolean) => filterStateFor(TOP_HP_MIN_APP_VERSION, state, kinds, (version, capability) => (capability === "flyers" ? flyers : supports(version, capability))).events;
@@ -3652,7 +3652,7 @@ describe("The Metro's trains", () => {
 
 // Daniel, 23 Dec 2026: The Mountains' attacks take longer. A phone from before times each mark by its own shorter copy.
 describe("The Mountains' longer attacks, on the states the room sends", () => {
-  const LASTED = { "mountain-goat": 900, wolf: 860, eagle: 1700, yeti: 1400 } as const;
+  const LASTED = { "mountain-goat": 900, wolf: 860, eagle: 1100, yeti: 1400 } as const;
   const at = 100_000;
   const spot = { x: 0, z: 0 };
   const seen = (id: number, kind: MonsterKind): SeenMonster => {
@@ -3679,14 +3679,14 @@ describe("The Mountains' longer attacks, on the states the room sends", () => {
     expect(old.slice(4)).toEqual(monsters.slice(4));
   });
 
-  test("a phone from before 19 Dec too: its eagle's dive began later and lands with the room's, and the wave it can't draw isn't sent", () => {
+  test("a phone from before 19 Dec too: its eagle's dive began later and lands with the room's", () => {
     const eagle = MONSTERS.eagle.move;
-    if (!eagle?.wave) throw new Error("expected the eagle's wave");
-    const landed = (radius: number): FieldEvent => ({ kind: "landed", monster: 3, move: "dive", x: 0, z: 0, radius });
-    const { monsters: old, events } = sentTo(false, false, [landed(eagle.radius), landed(eagle.wave.radius)]);
-    // Its own dive: 600 ms winding up and 500 in the air, with no wave.
+    if (!eagle) throw new Error("expected the eagle's dive");
+    const landed: FieldEvent = { kind: "landed", monster: 3, move: "dive", x: 0, z: 0, radius: eagle.radius };
+    const { monsters: old, events } = sentTo(false, false, [landed]);
+    // Its own dive: 600 ms winding up and 500 in the air.
     expect((old[2].move?.at ?? NaN) + 600 + 500).toBe(at + eagle.windupMs + eagle.flightMs);
-    expect(events).toEqual([landed(eagle.radius)]);
+    expect(events).toEqual([landed]);
   });
 
   test("the room sends an eagle's dive with its flag, so a phone keeps the mark until the hit lands (CodeRabbit on #1055)", async () => {
