@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { buildHole } from "../../../shared/golf/course";
+import { buildHole, courseFor, NINE } from "../../../shared/golf/course";
+import { ballAt } from "../../../shared/golf/physics";
 import { aimDots, reachOf } from "./golfAim";
 import { bumpFor } from "./golfBumps";
 import { flagRise, type GolfEvent, type GolfEventKind } from "./golfEffects";
@@ -67,6 +68,25 @@ test("the dots stay beside the hole and run on past it, however soft the pull", 
     expect(open.length).toBeGreaterThan(1);
     for (const away of [0.2, 0.5, 1, 2]) {
       expect(aimDots({ ...hole, cup: { x: ball.x, z: ball.z - away } }, ball, aim, 0)).toEqual(open);
+    }
+  }
+});
+
+test("the dots show wherever the ball has stopped: in sand, in a corner and beside water", () => {
+  const dogleg = courseFor(NINE).holes[0];
+  const dare = courseFor(NINE).holes[4];
+  const spots = [
+    { hole: dogleg, x: -0.742, z: -2.427 },
+    { hole: dogleg, x: 3.241, z: 5.926 },
+    { hole: dare, x: 0.022, z: -1.612 },
+  ];
+  for (const { hole, x, z } of spots) {
+    const ball = ballAt(hole, { x, z });
+    for (let turn = 0; turn < 24; turn++) {
+      for (const power of [1, 5, 20, 50, 100]) {
+        const aim = { dx: Math.round(Math.cos((turn * Math.PI) / 12) * 1000), dz: Math.round(Math.sin((turn * Math.PI) / 12) * 1000), power };
+        expect(aimDots(hole, ball, aim, 0).length, `${hole.name} ${turn} ${power}`).toBeGreaterThan(0);
+      }
     }
   }
 });

@@ -9,6 +9,9 @@ const SAMPLE = 0.06;
 const PAST_BOUNCE = 1.1;
 const NOWHERE = { x: 1e6, z: 1e6 };
 const LOOK = 720;
+const DOTS_FROM = BALL_R * 2.6;
+const DOT_GAP = 0.34;
+const SHORTEST = DOTS_FROM + DOT_GAP;
 
 export const fullPull = (width: number, height: number) => Math.max(CANCEL_PULL * 2, Math.min(width, height) * FULL_PULL);
 
@@ -36,10 +39,8 @@ export const aimPath = (played: Hole, from: Ball, aim: Aim, tick: number, reach 
     const gone = Math.hypot(next.ball.x - ball.x, next.ball.z - ball.z);
     const met = next.outcome === "rolling" ? eventsBetween(hole, ball, next.ball, next.outcome, n).find(({ kind }) => kind === "rail" || kind === "post") : undefined;
     const ends = next.outcome !== "rolling" || gone > 0.5;
-    if (ends || (!bounce && Math.hypot(next.ball.vx, next.ball.vz) < start / 2)) {
-      return { points, bounce };
-    }
-    if (bounce && met) return { points, bounce };
+    const tired = !bounce && Math.hypot(next.ball.vx, next.ball.vz) < start / 2;
+    if (ends || (far > SHORTEST && (tired || (bounce && met)))) return { points, bounce };
     ball = next.ball;
     since += gone;
     far += gone;
@@ -55,8 +56,6 @@ export const aimPath = (played: Hole, from: Ball, aim: Aim, tick: number, reach 
 };
 
 const REFRESH = 6;
-const DOTS_FROM = BALL_R * 2.6;
-const DOT_GAP = 0.34;
 const LEAST_REACH = 0.8;
 const MOST_REACH = 4.2;
 const LEAST_SHOWN = 20;
@@ -84,12 +83,18 @@ const dotsAlong = (from: Ball, points: readonly At[], reach: number): AimDot[] =
   return dots;
 };
 
+const straightAhead = (from: Ball, { dx, dz }: Aim, reach: number): AimDot[] => {
+  const way = Math.hypot(dx, dz);
+  return [DOTS_FROM, SHORTEST].map((far) => ({ at: [from.x + (dx / way) * far, from.y, from.z + (dz / way) * far], left: 1 - far / reach }));
+};
+
 let known: { hole: Hole; from: Ball; aim: Aim; at: number; dots: AimDot[] } | null = null;
 
 export const aimDots = (hole: Hole, from: Ball, aim: Aim, tick: number): AimDot[] => {
   const at = hole.sliders.length + hole.spinners.length + hole.gates.length > 0 ? Math.floor(tick / REFRESH) : 0;
   if (known && known.hole === hole && known.from === from && known.aim === aim && known.at === at) return known.dots;
   const reach = reachOf(aim.power);
-  known = { hole, from, aim, at, dots: dotsAlong(from, aimPath(hole, from, { ...aim, power: Math.max(aim.power, LEAST_SHOWN) }, tick, reach).points, reach) };
+  const rolled = dotsAlong(from, aimPath(hole, from, { ...aim, power: Math.max(aim.power, LEAST_SHOWN) }, tick, reach).points, reach);
+  known = { hole, from, aim, at, dots: rolled.length > 0 ? rolled : straightAhead(from, aim, reach) };
   return known.dots;
 };
