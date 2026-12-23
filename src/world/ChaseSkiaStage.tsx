@@ -104,14 +104,12 @@ const FigureSheet = ({ wanted, onDone, onFailed }: { wanted: Wanted[]; onDone: (
 /** Paints and colours, made once and reused for every shape of every frame. */
 class Painter {
   private colours = new Map<string, SkColor>();
-  fill: SkPaint;
+  private fills = new Map<string, SkPaint>();
   stroke: SkPaint;
   image: SkPaint;
   private dash = new Map<number, ReturnType<typeof Skia.PathEffect.MakeDash>>();
 
   constructor() {
-    this.fill = Skia.Paint();
-    this.fill.setAntiAlias(true);
     this.stroke = Skia.Paint();
     this.stroke.setAntiAlias(true);
     this.stroke.setStyle(PaintStyle.Stroke);
@@ -131,8 +129,16 @@ class Painter {
   }
 
   fillOf(css: string) {
-    this.fill.setColor(this.colour(css));
-    return this.fill;
+    let paint = this.fills.get(css);
+    if (!paint) {
+      // The lawn interpolates between worlds. Bound the cache even across long runs.
+      if (this.fills.size >= 512) this.fills.clear();
+      paint = Skia.Paint();
+      paint.setAntiAlias(true);
+      paint.setColor(this.colour(css));
+      this.fills.set(css, paint);
+    }
+    return paint;
   }
 
   strokeOf(css: string, width: number, round: boolean, dashed = 0) {
@@ -162,6 +168,11 @@ const drawEllipse = (canvas: SkCanvas, p: Painter, e: Extract<Prim, { kind: "ell
   if (rx <= 0 || ry <= 0) return;
   const squash = ry / rx;
   const ring = dashed || fill === "transparent";
+  // Plain fills need no save, translation, scale or restore.
+  if (!ring && !ink && !ramp) {
+    canvas.drawOval({ x: cx - rx, y: cy - ry, width: rx * 2, height: ry * 2 }, p.fillOf(fill));
+    return;
+  }
   const solidInk = ink && !ring ? ink : 0;
   const inner = rx - solidInk;
   canvas.save();

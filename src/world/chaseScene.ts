@@ -86,10 +86,12 @@ export const lookAt = (width: number, height: number, eye: Vec3, target: Vec3, f
   const right = norm(cross(forward, [0, 1, 0]));
   const up = cross(right, forward);
   const project = (p: Vec3) => {
-    const d = sub(p, eye);
-    const depth = dot(d, forward);
+    const x = p[0] - eye[0];
+    const y = p[1] - eye[1];
+    const z = p[2] - eye[2];
+    const depth = x * forward[0] + y * forward[1] + z * forward[2];
     const scale = focal / Math.max(1e-3, depth);
-    return { x: width / 2 + dot(d, right) * scale, y: height / 2 - dot(d, up) * scale, depth, scale };
+    return { x: width / 2 + (x * right[0] + y * right[1] + z * right[2]) * scale, y: height / 2 - (x * up[0] + y * up[1] + z * up[2]) * scale, depth, scale };
   };
   return { width, height, eye, forward, right, project, ground: () => null };
 };
@@ -122,8 +124,14 @@ const lapOver = (a: Pt2, c: Pt2, away: Pt2): [Pt2, Pt2] => {
  * shape; it goes on the board as quads (the only flat shape there is), the
  * later one lapping a pixel over the first so no seam shows between them.
  */
-const clippedFace = (b: Builder, cam: ChaseCamera, points: readonly Vec3[], fill: string) => {
+const clippedFace = (b: Builder, cam: ChaseCamera, points: Vec3[], fill: string) => {
   const depth = (p: Vec3) => dot(sub(p, cam.eye), cam.forward);
+  // Most faces lie entirely in front. Skip the clipping list and its
+  // intersections in that case, and keep the original vertex order.
+  if (points.every((p) => depth(p) >= NEAR)) {
+    b.face(points, fill);
+    return;
+  }
   const kept: Vec3[] = [];
   points.forEach((p, i) => {
     const q = points[(i + 1) % points.length];
@@ -136,10 +144,6 @@ const clippedFace = (b: Builder, cam: ChaseCamera, points: readonly Vec3[], fill
     }
   });
   if (kept.length < 3) return;
-  if (kept.length === 4 && kept.every((p, i) => p === points[i])) {
-    b.face([...points], fill);
-    return;
-  }
   const v = kept.map((p) => cam.project(p));
   const quad = (pts: Pt2[]) => b.prims.push({ kind: "quad", key: `${b.prims.length}-q`, pts, fill });
   if (v.length === 4) quad(v);
@@ -218,24 +222,24 @@ const prism = (
   const [capLo, capHi] = typeof caps === "boolean" ? [caps, caps] : caps;
   const lo = s0;
   const hi = s1;
-  const p = (s: number, lat: number, y: number) => at(frame, s, lat, y);
-  // Wholly behind the camera: nothing to draw.
-  if ([lo, hi].every((s) => [lat0, lat1].every((lat) => [y0, y1].every((y) => cam.project(p(s, lat, y)).depth < NEAR)))) return;
+  // A box shares one basis and eight corners across its sides and lid.
   const [dx, dz] = headingDir(frame.heading);
   const [rx, rz] = headingRight(frame.heading);
-  const faces: { n: Vec3; c: Vec3; pts: Vec3[]; tone: number }[] = [
-    { n: [-dx, 0, -dz], c: p(lo, (lat0 + lat1) / 2, (y0 + y1) / 2), pts: [p(lo, lat0, y1), p(lo, lat1, y1), p(lo, lat1, y0), p(lo, lat0, y0)], tone: 0 },
-    { n: [dx, 0, dz], c: p(hi, (lat0 + lat1) / 2, (y0 + y1) / 2), pts: [p(hi, lat1, y1), p(hi, lat0, y1), p(hi, lat0, y0), p(hi, lat1, y0)], tone: -0.22 },
-    { n: [rx, 0, rz], c: p((lo + hi) / 2, lat1, (y0 + y1) / 2), pts: [p(lo, lat1, y1), p(hi, lat1, y1), p(hi, lat1, y0), p(lo, lat1, y0)], tone: -0.08 },
-    { n: [-rx, 0, -rz], c: p((lo + hi) / 2, lat0, (y0 + y1) / 2), pts: [p(hi, lat0, y1), p(lo, lat0, y1), p(lo, lat0, y0), p(hi, lat0, y0)], tone: -0.14 },
-  ];
-  faces.forEach((face, i) => {
-    if ((i === 0 && !capLo) || (i === 1 && !capHi)) return;
-    if (dot(face.n, sub(cam.eye, face.c)) <= 0) return;
-    clippedFace(b, cam, face.pts, shade(fill, face.tone));
-  });
+  const p = (s: number, lat: number, y: number): Vec3 =>
+    [frame.x + dx * s + rx * lat, y, frame.z + dz * s + rz * lat];
+  const top = [p(lo, lat0, y1), p(hi, lat0, y1), p(hi, lat1, y1), p(lo, lat1, y1)];
+  const base = [p(lo, lat0, y0), p(hi, lat0, y0), p(hi, lat1, y0), p(lo, lat1, y0)];
+  const behind = (v: Vec3) => dot(sub(v, cam.eye), cam.forward) < NEAR;
+  if (top.every(behind) && base.every(behind)) return;
+  const side = (i: number, j: number, tone: number) =>
+    clippedFace(b, cam, [top[i], top[j], base[j], base[i]], shade(fill, tone));
+  const along = (v: Vec3) => dx * (cam.eye[0] - v[0]) + dz * (cam.eye[2] - v[2]);
+  const across = (v: Vec3) => rx * (cam.eye[0] - v[0]) + rz * (cam.eye[2] - v[2]);
+  if (capLo && along(top[0]) < 0) side(0, 3, 0);
+  if (capHi && along(top[1]) > 0) side(2, 1, -0.22);
+  if (across(top[2]) > 0) side(3, 2, -0.08);
+  if (across(top[0]) < 0) side(1, 0, -0.14);
   if (cam.eye[1] > y1) {
-    const top = [p(lo, lat0, y1), p(hi, lat0, y1), p(hi, lat1, y1), p(lo, lat1, y1)];
     clippedFace(b, cam, top, shade(fill, 0.18));
     if (ink > 0 && inFront(cam, top)) {
       const width = Math.min(MAX_INK, Math.max(1, ink * cam.project(p((lo + hi) / 2, (lat0 + lat1) / 2, y1)).scale));
