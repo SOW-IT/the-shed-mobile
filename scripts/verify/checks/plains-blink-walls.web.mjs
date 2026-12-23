@@ -31,6 +31,20 @@ try {
     };
   });
   const page = await context.newPage();
+  // What the room itself says of the Warp: where it put the Mage, and that they are there since. The page draws its own
+  // guess at once, so what it shows proves nothing about the room.
+  const room = { socket: null, me: null, landed: null, spot: null };
+  page.on("websocket", (socket) =>
+    socket.on("framereceived", ({ payload }) => {
+      if (typeof payload !== "string" || !payload.startsWith('{"t":')) return;
+      const message = JSON.parse(payload);
+      if (message.t === "welcome") Object.assign(room, { socket, me: message.you });
+      if (message.t !== "state" || room.me === null) return;
+      const mine = message.fighters.find((fighter) => fighter.id === room.me);
+      if (mine) room.spot = { x: mine.x ?? room.spot?.x, z: mine.z ?? room.spot?.z };
+      for (const event of message.events ?? []) if (event.kind === "cast" && event.fighter === room.me && event.skill === "warp") room.landed = event.to;
+    }),
+  );
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(BLINK_WALLS_PERSON).email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
@@ -68,17 +82,21 @@ try {
     return ring ? ring.getAttribute("data-testid").replace("plains-skill-", "") : null;
   }).then((handle) => handle.jsonValue());
   // Still walking into the rock: the stick aims the Warp.
+  const answered = room.socket.waitForEvent("framereceived", { predicate: () => room.landed !== null, timeout: 10_000 }).catch(() => {});
   await page.keyboard.press(key);
   await page.waitForFunction(() => window.warpedAt !== undefined, undefined, { timeout: 5000 });
   await page.keyboard.up("ArrowDown");
   await page.screenshot({ path: `${OUT}/plains-blink-walls-2-below.png` });
-  // A second and a half on, the room has answered many times over: a phone alone in thinking it crossed is back above by now.
+  await answered;
+  // A second and a half on, a page alone in thinking it crossed is back above by now.
   await page.waitForFunction(() => window.seen.now - window.warpedAt > 1500);
   const after = await page.evaluate(() => window.seen);
   await page.screenshot({ path: `${OUT}/plains-blink-walls-3-stays.png` });
   if (after.dead) failures.push("the Mage fell before the room could be seen to agree");
+  if (!(room.landed?.z > rock.maxZ)) failures.push(`the room lands the Warp past the rock (z ${rock.maxZ}; it said ${JSON.stringify(room.landed)})`);
+  if (!(Math.hypot(after.x - room.spot.x, after.z - room.spot.z) < 0.5)) failures.push(`the page shows the Mage where the room has them (page ${after.x.toFixed(2)}, ${after.z.toFixed(2)}; room ${JSON.stringify(room.spot)})`);
   if (!(after.z > rock.maxZ)) failures.push(`the Mage is past the rock (z ${rock.minZ} to ${rock.maxZ}) and stays there (got z ${after.z.toFixed(2)})`);
-  console.log(`Rock z ${rock.minZ} to ${rock.maxZ}; the Mage stands at z ${after.z.toFixed(2)}`);
+  console.log(`Rock z ${rock.minZ} to ${rock.maxZ}; the room landed the Mage at z ${room.landed?.z}, and the page shows them at z ${after.z.toFixed(2)}`);
   await toGarden();
 
   // The Mountains 3's walls stop a blink, and Warp's own words say so there.

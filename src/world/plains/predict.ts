@@ -19,7 +19,7 @@ const CHAIN_MS = 100;
 type Spot = { x: number; z: number };
 type Moving = { map: PlainsMap; stick: Stick | null; walkTo: Spot | null; swinging: boolean; job?: Job; pace?: number };
 
-export type Own = { x: number; z: number; heading: number; walking: boolean; at: number; walkTo: Spot | null; push: Push | null; fix: Spot; /** When you last teleported (`blinkOwn`). */ blinkedAt?: number; history: { at: number; x: number; z: number }[] };
+export type Own = { x: number; z: number; heading: number; walking: boolean; at: number; walkTo: Spot | null; push: Push | null; fix: Spot; /** When you last teleported (`blinkOwn`), until the room has answered it. */ blinkedAt?: number; history: { at: number; x: number; z: number }[] };
 
 const settle = (perSecond: number, dt: number) => 1 - Math.exp(-perSecond * dt);
 
@@ -86,7 +86,7 @@ const ownAt = (own: Own, at: number): Spot => {
  *
  * Just after a blink the room may have you on the other side of a wall: it blinked you from a step further back, and
  * that fell short of crossing. Easing there would hold you against the wall, so you jump to its spot on its first word
- * (Fable on #1054).
+ * after the blink (Fable on #1054), however late that comes on a link that dropped (CodeRabbit on #1054).
  */
 export const heardOwn = (own: Own, server: SeenFighter, sampledAt: number, now: number, map: PlainsMap): Own => {
   if (server.dead) return { ...startOwn(server, now), heading: server.heading };
@@ -94,10 +94,13 @@ export const heardOwn = (own: Own, server: SeenFighter, sampledAt: number, now: 
   const was = ownAt(own, sampledAt);
   const err = { x: server.x - was.x, z: server.z - was.z };
   const size = Math.hypot(err.x, err.z);
-  const blinked = own.blinkedAt !== undefined && sampledAt >= own.blinkedAt && now - own.blinkedAt <= HISTORY_MS;
+  const blinked = own.blinkedAt !== undefined && sampledAt >= own.blinkedAt;
   const walledOff = blinked && size >= STILL && !clearWay(PLAINS[map].layout, own, { x: own.x + err.x, z: own.z + err.z });
   if (size > SNAP || walledOff) return { ...startOwn(server, now), heading: own.heading };
-  return { ...own, fix: size < STILL ? { x: 0, z: 0 } : err };
+  const { blinkedAt, ...rest } = own;
+  // Answered, and long enough ago that the room and the phone have settled: from here an error eases as any other does.
+  const settled = blinkedAt === undefined || (blinked && now - blinkedAt > HISTORY_MS);
+  return { ...rest, ...(settled ? {} : { blinkedAt }), fix: size < STILL ? { x: 0, z: 0 } : err };
 };
 
 export const shownOwn = (own: Own, server: SeenFighter): SeenFighter => ({ ...server, x: own.x, z: own.z, heading: server.dead ? server.heading : own.heading, walking: own.walking });

@@ -3148,6 +3148,8 @@ const BLINK_LOOK = 0.05;
  * room's spot; any nearer, and it would ease into the wall and stay on the wrong side.
  */
 const BLINK_CLEAR = 0.1;
+/** Where there isn't that room, how far from the near side it must land instead, for the same reason: a hair over the slack (CodeRabbit on #1054). */
+const BLINK_APART = 1.51;
 /**
  * Maps whose walls stop a blink: those with a boss that can't leave its ground (`BossSpec.keep`) or its rails. Every wall
  * there parts its hall from the way in, or is one it can't come round, so you go in by the door, and nobody hops out of
@@ -3167,7 +3169,7 @@ export const blinkEnd = (from: Spot, push: Push, map: PlainsMap): Spot => {
   const along = (reach: number) => inMap({ x: from.x + push.x * reach, z: from.z + push.z * reach }, map);
   if (wallsStopBlinks(map) || clearWay(layout, from, along(push.left))) return near;
   const openGround = (steps: number, step: number) => Array.from({ length: steps }, (_, n) => outOfTrees(along(push.left + n * step), map)).filter((spot) => !isBlocked(layout, spot) && canWalk(layout, from, spot));
-  const best = (open: Spot[]) => open.find((spot) => isClearBy(layout, spot, BLINK_CLEAR)) ?? open[0];
+  const best = (open: Spot[]) => open.find((spot) => isClearBy(layout, spot, BLINK_CLEAR)) ?? open.find((spot) => Math.hypot(spot.x - near.x, spot.z - near.z) > BLINK_APART);
   const past = best(openGround(Math.round(BLINK_PAST / BLINK_LOOK) + 1, BLINK_LOOK));
   return past ?? best(openGround(Math.ceil(push.left / BLINK_LOOK), -BLINK_LOOK).filter((spot) => !clearWay(layout, from, spot))) ?? near;
 };

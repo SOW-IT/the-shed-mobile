@@ -78,6 +78,13 @@ describe("where a blink lands", () => {
     expect(landed.x).toBeLessThan(GATEHOUSE_WALL.east + 0.2);
   });
 
+  test("just past a wall with no room to stand clear of it: only where an older app, which drew you at the near side, will jump there", () => {
+    // Its slack is 1.5 units, the wall's own width: on the far border it would ease into the wall for good.
+    const from = { x: -2, z: GATEHOUSE_WALL.z };
+    expect(blinkEnd(from, going(EAST, 1.9 + 1e-9), "ruins1").x).toBeCloseTo(GATEHOUSE_WALL.west, 9);
+    expect(blinkEnd(from, going(EAST, 1.95), "ruins1").x).toBeCloseTo(0.55, 9);
+  });
+
   test("inside a wall whose far side is out of reach: the near side, as before", () => {
     const from = { x: -3.5, z: GATEHOUSE_WALL.z };
     const push = going(EAST, GATEHOUSE_WALL.east - from.x - BLINK_PAST - 0.1);
