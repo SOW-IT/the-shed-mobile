@@ -122,17 +122,22 @@ const seamCopies = (x: number, half: number, width: number) =>
 
 type BackdropProps = { source: number; width: number; ratio: number; drift: number; opacity: number };
 
-/** One painting across the foot of the board, at its own proportions. */
-const Backdrop = ({ source, width, ratio, drift, opacity }: BackdropProps) => (
-  <Image
-    source={source}
-    fadeDuration={0}
-    style={{ position: "absolute", bottom: 0, width, height: width * ratio, opacity, transform: [{ translateY: drift }] }}
-  />
-);
+/** One painting across the foot of the board, at its own proportions: drawn again only when it moves or fades. */
+const Backdrop = memo(function Backdrop({ source, width, ratio, drift, opacity }: BackdropProps) {
+  return (
+    <Image
+      source={source}
+      fadeDuration={0}
+      style={{ position: "absolute", bottom: 0, width, height: width * ratio, opacity, transform: [{ translateY: drift }] }}
+    />
+  );
+});
+
+/** To a third of a point: one pixel on a phone. */
+const pixel = (value: number) => Math.round(value * 3) / 3;
 
 /** How far a painting has sunk since the climb was `points` up. */
-const sunk = (state: HopState, points: number, rate: number) => (state.camera - points * HOP.unitsPerPoint) * rate;
+const sunk = (state: HopState, points: number, rate: number) => pixel((state.camera - points * HOP.unitsPerPoint) * rate);
 
 // The mountain slips below the climber more slowly than the ledges do: the
 // dawn valley, then cliffs above a sea of cloud.
@@ -146,7 +151,7 @@ const Landscape = ({ state, page, weights }: Omit<SceneProps, "look">) => {
           source={VALLEY}
           width={width}
           ratio={1120 / 624}
-          drift={Math.max(0, camera + height * 0.22) * 0.12}
+          drift={pixel(Math.max(0, camera + height * 0.22) * 0.12)}
           opacity={hundredth(weights.morning)}
         />
       ) : null}
