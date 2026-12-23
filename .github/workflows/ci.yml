@@ -109,21 +109,22 @@ jobs:
           "EXPO_OFFLINE=1 npx expo install --check"
           "npx knip"
           "npx tsc --noEmit"
-      # The game simulations (src/lib/games) run in a step of their own,
-      # without coverage: V8's coverage counters run in every file, and made
-      # them about 2.4 times slower, while coverage only measures convex/ and
-      # shared/, and leaving them out changed none of it (22 Dec 2026).
-      # The limits are about twice what each takes (#1043: 3 min 41 s and
-      # 56 s, the job 6 min 14 s), so a suite that grows that much stops CI
-      # and gets looked at, as #1041's nearly did at 12 minutes.
+      # Coverage only measures convex/ and shared/, but V8's counters slow down
+      # every file they run in (Mini Golf's simulations about 4 times), so the
+      # tests in src/ and scripts/ run in a step of their own without it. Each
+      # step names what it leaves out, so a new folder runs in both, not in
+      # neither (24 Dec 2026: the first step went over its 8 minutes on #1050
+      # with every test passing).
+      # A suite that outgrows a limit stops CI and gets looked at, as #1041's
+      # nearly did at 12 minutes.
       - name: Unit tests, with the coverage thresholds
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npx vitest run --coverage --exclude 'src/lib/games/**'
+        run: npx vitest run --coverage --exclude 'src/**' --exclude 'scripts/**'
         timeout-minutes: 8
-      - name: Game simulation tests
+      - name: Unit tests in src and scripts, without coverage
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npx vitest run src/lib/games
-        timeout-minutes: 4
+        run: npx vitest run --exclude 'convex/**' --exclude 'shared/**'
+        timeout-minutes: 5
       - name: Lint, Expo versions, knip and typecheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/ci-alongside.mjs wait
