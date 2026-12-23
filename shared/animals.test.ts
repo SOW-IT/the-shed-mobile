@@ -44,27 +44,24 @@ describe("the table", () => {
   test("prices, growing days, feed and products are the agreed numbers", () => {
     expect(BUILDINGS.coop).toMatchObject({ price: 50, capacity: 4, animal: "chicken" });
     expect(BUILDINGS.barn).toMatchObject({ price: 80, capacity: 2, animal: "cow" });
-    expect(ANIMALS.chicken).toMatchObject({ price: 24, growDays: 4, feed: "grain", feedPrice: 2, product: "egg", sells: 7, stages: ["Chick", "Pullet", "Hen"] });
-    expect(ANIMALS.cow).toMatchObject({ price: 55, growDays: 5, feed: "hay", feedPrice: 3, product: "milk", sells: 11, stages: ["Calf", "Young cow", "Cow"] });
+    expect(ANIMALS.chicken).toMatchObject({ price: 24, growDays: 4, feed: "grain", feedPrice: 2, product: "egg", sells: 5, stages: ["Chick", "Pullet", "Hen"] });
+    expect(ANIMALS.cow).toMatchObject({ price: 55, growDays: 5, feed: "hay", feedPrice: 3, product: "milk", sells: 8, stages: ["Calf", "Young cow", "Cow"] });
     expect(FEEDS).toEqual({ grain: { label: "Grain", price: 2, animal: "chicken" }, hay: { label: "Hay", price: 3, animal: "cow" } });
-    expect(GOODS).toEqual({ egg: { label: "Egg", sells: 7, animal: "chicken" }, milk: { label: "Milk", sells: 11, animal: "cow" } });
+    expect(GOODS).toEqual({ egg: { label: "Egg", sells: 5, animal: "chicken" }, milk: { label: "Milk", sells: 8, animal: "cow" } });
     expect(NAME_TAG_PRICE).toBe(20);
   });
 
   test("profit a day and payback", () => {
-    expect(profitPerDay("chicken")).toBe(5);
-    expect(profitPerDay("cow")).toBe(8);
-    expect(paybackDays("chicken")).toBe(6);
-    expect(paybackDays("cow")).toBe(9);
+    expect(profitPerDay("chicken")).toBe(3);
+    expect(profitPerDay("cow")).toBe(5);
+    expect(paybackDays("chicken")).toBe(10);
+    expect(paybackDays("cow")).toBe(14);
   });
 
-  test("each egg and milk earns 1.2 to 1.35 times the profit it did, and a cow still out-earns a hen", () => {
-    const before = { chicken: 6 - 2, cow: 9 - 3 };
-    for (const animal of ["chicken", "cow"] as const) {
-      const ratio = profitPerDay(animal) / before[animal];
-      expect(ratio).toBeGreaterThanOrEqual(1.2);
-      expect(ratio).toBeLessThanOrEqual(1.35);
-    }
+  test("an egg and milk sell for 30% less than before 23 Dec 2026, to the nearest coin, and a cow still out-earns a hen", () => {
+    // Daniel: "cows and chickens should be 30% less coins".
+    const before = { chicken: 7, cow: 11 };
+    for (const animal of ["chicken", "cow"] as const) expect(ANIMALS[animal].sells).toBe(Math.round(before[animal] * 0.7));
     expect(profitPerDay("cow")).toBeGreaterThan(profitPerDay("chicken"));
   });
 
@@ -283,9 +280,9 @@ describe("reminders", () => {
 
 describe("the bag", () => {
   test("goods and feed lists, and the value of the goods", () => {
-    expect(goodsList({ milk: 2, egg: 3, cheese: 1, egg2: 0 })).toEqual([{ id: "egg", count: 3, price: 7 }, { id: "milk", count: 2, price: 11 }]);
+    expect(goodsList({ milk: 2, egg: 3, cheese: 1, egg2: 0 })).toEqual([{ id: "egg", count: 3, price: 5 }, { id: "milk", count: 2, price: 8 }]);
     expect(goodsList({ egg: 0 })).toEqual([]);
-    expect(goodsTotal({ egg: 3, milk: 2 })).toBe(43);
+    expect(goodsTotal({ egg: 3, milk: 2 })).toBe(31);
     expect(feedList({ hay: 5, grain: 0 })).toEqual([{ id: "hay", count: 5 }]);
   });
 });
