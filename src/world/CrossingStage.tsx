@@ -29,7 +29,7 @@ import {
 import { CROSSING as C, VEHICLES, type VehicleKind } from "@/lib/games/crossingTuning";
 import { CrossingFigure } from "./GameAvatars";
 import { crossing as cc, garden, hud } from "./palette";
-import { usePicture, usePreloaded } from "@/components/games/Sprite";
+import { Preload, usePicture } from "@/components/games/Sprite";
 
 /** The board is drawn this wide, whatever size it's shown at. */
 const WIDTH = 390;
@@ -72,7 +72,7 @@ const Painted = ({ source, colour, width, left = 0 }: { source: number; colour: 
   const { ready, onLoad } = usePicture(source);
   return (
     <>
-      {ready ? null : <View style={[styles.plain, { left: left + 3, width: width - 6, backgroundColor: colour }]} />}
+      {ready ? null : <View testID="crossing-plain" style={[styles.plain, { left: left + 3, width: width - 6, backgroundColor: colour }]} />}
       <Image source={source} fadeDuration={0} onLoad={onLoad} style={[styles.abs, { left: left - 4, bottom: -3, width: width + 8, height: 64 }]} />
     </>
   );
@@ -419,7 +419,6 @@ export const CrossingStage = memo(function CrossingStage({
   /** Who you hop as. */
   look: Look;
 }) {
-  usePreloaded(PIECES);
   const k = width / WIDTH;
   const tall = height / k;
   const time = worldTime(state);
@@ -437,6 +436,7 @@ export const CrossingStage = memo(function CrossingStage({
   const overHead = visit ? world - visit.row * ROW - STAND - FIGURE.height - 9 : 0;
   return (
     <View pointerEvents="none" style={[styles.board, { width, height }]} testID="crossing-board">
+      <Preload sources={PIECES} />
       <View style={[styles.scaled, { width: WIDTH, height: tall, transform: [{ scale: k }] }]}>
         <View style={[styles.world, { transform: [{ translateY: world }] }]}>
           {shown.map((row, i) => (

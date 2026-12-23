@@ -1,31 +1,32 @@
-import { Asset } from "expo-asset";
-import { memo, useCallback, useEffect, useState } from "react";
-import { Image, Platform, type ImageStyle, type StyleProp } from "react-native";
+import { memo, useCallback, useState } from "react";
+import { Image, Platform, StyleSheet, View, type ImageStyle, type StyleProp } from "react-native";
 
 /** Pictures that have loaded once: they show at once from then on. */
 const seen = new Set<number>();
 
-/** On web, asks for a game's pictures as it opens, not when each piece first comes on. */
-export const usePreloaded = (sources: readonly number[]) =>
-  useEffect(() => {
-    if (Platform.OS !== "web") return;
-    for (const source of sources) {
-      Image.prefetch(Asset.fromModule(source).uri).then(
-        () => seen.add(source),
-        () => undefined // The piece asks again when it's drawn, and is a plain shape until then.
-      );
-    }
-  }, [sources]);
-
-/** Whether a picture can be seen yet, and what its Image calls when it can. */
+/**
+ * Whether a picture can be seen yet, and what its Image calls when it can. A
+ * phone has every picture in the app, so only the web ever has to wait for one.
+ */
 export const usePicture = (source: number) => {
-  const [ready, setReady] = useState(() => seen.has(source));
+  const [ready, setReady] = useState(() => Platform.OS !== "web" || seen.has(source));
   const loaded = useCallback(() => {
     seen.add(source);
     setReady(true);
   }, [source]);
   return { ready, onLoad: ready ? undefined : loaded };
 };
+
+/** Loads a game's pictures as it opens, unseen, not when each piece first comes on. */
+export const Preload = memo(function Preload({ sources }: { sources: readonly number[] }) {
+  return (
+    <View style={styles.unseen} pointerEvents="none" aria-hidden>
+      {sources.map((source) => (
+        <Image key={source} source={source} fadeDuration={0} onLoad={() => seen.add(source)} />
+      ))}
+    </View>
+  );
+});
 
 type SpriteProps = {
   source: number;
@@ -42,4 +43,8 @@ type SpriteProps = {
 export const Sprite = memo(function Sprite({ source, style, plain }: SpriteProps) {
   const { ready, onLoad } = usePicture(source);
   return <Image source={source} resizeMode="stretch" fadeDuration={0} style={[style, ready ? null : plain]} onLoad={onLoad} />;
+});
+
+const styles = StyleSheet.create({
+  unseen: { position: "absolute", width: 0, height: 0, overflow: "hidden", opacity: 0 },
 });

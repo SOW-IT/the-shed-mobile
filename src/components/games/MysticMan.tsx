@@ -1,10 +1,11 @@
 import { fixedColours } from "@/theme";
 import { StyleSheet, View } from "react-native";
-import { Sprite, usePreloaded } from "./Sprite";
+import { Sprite } from "./Sprite";
 
 const STANDING = require("../../../assets/images/arcade/runner-man.png") as number;
 const SLIDING = require("../../../assets/images/arcade/runner-slide.png") as number;
-const POSES = [STANDING, SLIDING];
+/** Both, to load before he first slides. */
+export const MYSTIC_POSES = [STANDING, SLIDING];
 
 const c = fixedColours.games.runner;
 
@@ -13,7 +14,6 @@ const c = fixedColours.games.runner;
  * glowing eyes. `stride` (0 to 1) swings his legs; sliding lays him low.
  */
 export const MysticMan = ({ sliding, stride, airborne }: { sliding: boolean; stride: number; airborne: boolean }) => {
-  usePreloaded(POSES);
   if (sliding) {
     return <Sprite source={SLIDING} style={styles.slide} plain={styles.plain} />;
   }

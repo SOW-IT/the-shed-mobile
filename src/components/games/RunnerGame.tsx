@@ -20,7 +20,8 @@ import {
 import { fixedColours } from "@/theme";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Image, PanResponder, Platform, StyleSheet, View } from "react-native";
-import { MysticMan } from "./MysticMan";
+import { MYSTIC_POSES, MysticMan } from "./MysticMan";
+import { Preload } from "./Sprite";
 import { CharacterPicker, useAvatarArt, useGameLook } from "./GameCharacter";
 import type { Look } from "@shared/world";
 import { GameFrame, useGameSession, useLatest } from "./GameFrame";
@@ -192,6 +193,7 @@ const Scene = ({ state, height, look }: { state: RunnerState; height: number; lo
   const span = state.width + reach.left + reach.right;
   return (
     <>
+      <Preload sources={MYSTIC_POSES} />
       <View pointerEvents="none" style={[styles.scenery, { top: -reach.top, left: -reach.left, right: -reach.right, height: reach.top + 160 }]}>
         <Image source={MOON} fadeDuration={0} style={[styles.moon, { right: reach.right - 47, top: reach.top - 59 }]} />
       </View>

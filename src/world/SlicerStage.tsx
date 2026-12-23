@@ -16,7 +16,7 @@ import { SLICER, TRAIL_POINTS, trailOf, type CalloutTone, type ItemKind, type Sl
 import { slicer as sc } from "./palette";
 import { useBatterySaver } from "./settings";
 import { useBoardReach } from "@/components/games/boardReach";
-import { usePicture, usePreloaded } from "@/components/games/Sprite";
+import { Preload, usePicture } from "@/components/games/Sprite";
 
 /** With less animation on, one juice drop in this many is drawn. */
 const CALM_DROP_SHARE = 3;
@@ -234,11 +234,11 @@ export const SlicerStage = ({ state, width, height }: { state: SlicerState; widt
   // The pools are the same arrays every frame, changed in place, so the
   // React Compiler mustn't keep last frame's list of them.
   "use no memo";
-  usePreloaded(ALL_PICTURES);
   const calm = useBatterySaver();
   const reach = useBoardReach();
   return (
     <View pointerEvents="none" style={[styles.board, { width, height }]} testID="slicer-board">
+      <Preload sources={ALL_PICTURES} />
       <Backdrop width={width} height={height} reach={reach} />
       {/* Clouds too keep below the score bar. */}
       <View pointerEvents="none" style={[styles.sky, { left: -reach.left, top: 0, width: width + reach.left + reach.right, height: height + reach.bottom }]}>
