@@ -1,6 +1,6 @@
 import { HIT_AT_MS, MONSTERS, PLAINS, SWING_MS, TRAIN_PASS_MS, TRAIN_WARN_MS, type PlainsMap } from "../../../shared/plains";
 import { ULTIMATES, type UltimateId } from "../../../shared/plainsUltimates";
-import { isHawkSkill, JOB_SKILL_TABLE, jobRadius, stormWall, type Job, type JobSkillId } from "../../../shared/plainsJobs";
+import { isHawkSkill, JOB_SKILL_IDS, JOB_SKILL_TABLE, jobRadius, starfall, stormWall, type Job, type JobSkillId } from "../../../shared/plainsJobs";
 import { darkTestView } from "./darkTest";
 import { previewFrame, previewLoopMs } from "./moveTimeline";
 import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
@@ -155,14 +155,53 @@ export const raidView = (elapsed: number, map: PlainsMap): FieldView => {
   };
 };
 
+/** Every class skill, by class, in the order they are learned: what `rotaView` goes through. */
+const BY_JOB = RAID.map(({ job }) => ({ job, skills: JOB_SKILL_IDS.filter((skill) => JOB_SKILL_TABLE[skill].job === job) }));
+/** How long a player on the rota takes over each skill, and how many of them one sample is long enough for. */
+const ROTA_MS = 1500;
+const ROTA_EACH = 8;
+/** One player going through all their class's skills from the `part`th eight of them, the last one's effects still there as the next begins. */
+const onRota = (n: number, elapsed: number, part: number, spot: { x: number; z: number }) => {
+  const { job, skills } = BY_JOB[n];
+  const mine = elapsed + 400 * n;
+  const turn = Math.floor(mine / ROTA_MS);
+  const nth = (k: number) => skills[(part * ROTA_EACH + k + skills.length) % skills.length];
+  const play = (k: number, t: number) => played(job, nth(k), elapsed, 5, spot, n === 0 ? "me" : `mate${n}`, 1000 * (n + 1) + 200 * (((k % 4) + 4) % 4), { ahead: t - elapsed });
+  const now = play(turn, mine - turn * ROTA_MS);
+  const before = play(turn - 1, mine - (turn - 1) * ROTA_MS);
+  return { caster: now.caster, effects: [...before.effects, ...now.effects] };
+};
+/** The bench's fight with four players going through all their skills: `part` 0 to 2 for every one of them. */
+export const rotaView = (elapsed: number, map: PlainsMap, part: number): FieldView => {
+  const crowd = crowdView(elapsed, true, map, true);
+  const cast = BY_JOB.map((_, n) => onRota(n, elapsed, part, { x: crowd.me.x + [0, -1.8, 1.9, 0.4][n], z: crowd.me.z + [0, 0.9, 1.1, -1.4][n] }));
+  return { ...crowd, me: { ...crowd.me, ...cast[0].caster, look: crowd.me.look }, others: cast.slice(1).map(({ caster }, n) => ({ ...caster, name: `Mate ${n + 1}` })), effects: cast.flatMap(({ effects }) => effects) };
+};
+/** An everyday fight: one player and five monsters, class by class with `part` (0 to 3). */
+export const duelView = (elapsed: number, map: PlainsMap, part: number): FieldView => {
+  const crowd = crowdView(elapsed, true, map, true);
+  const { caster, effects } = onRota(part % BY_JOB.length, elapsed, 1, { x: crowd.me.x, z: crowd.me.z });
+  return { ...crowd, me: { ...crowd.me, ...caster, id: crowd.me.id, look: crowd.me.look }, others: [], monsters: crowd.monsters.slice(0, 5), effects: effects.map((effect) => ("by" in effect || "caster" in effect ? { ...effect, by: "by" in effect ? crowd.me.id : undefined, caster: undefined } : effect) as Effect) };
+};
+
 /** What `warnView` can show, each held at a moment of its own by `at=`. */
 export const WARNINGS = ["stomp", "breath", "avalanche", "leap", "dive", "pickups", "gate"] as const;
 type Warning = (typeof WARNINGS)[number];
 /** When, in ms, each warning begins. */
 const WARN_AT = 3000;
+/** The brightest skills there are, each at its brightest, for a warning to be read over. */
+export const UNDER = ["rage", "meteorshower", "pyroblast", "earthquake"] as const;
+type Under = (typeof UNDER)[number];
+const underIt = (now: number, under: Under | undefined, { x, z }: { x: number; z: number }): { me: Partial<FieldView["me"]>; effects: Effect[] } => {
+  if (under === undefined) return { me: {}, effects: [] };
+  if (under === "rage") return { me: { job: "warrior", ultimate: { skill: "rage", at: now - 700, until: now + 5000 } }, effects: [] };
+  if (under === "pyroblast") return { me: { job: "mage" }, effects: [{ id: 90, kind: "shot", shot: "fireball", cast: "pyroblast", from: { x: x - 3, z }, to: { x, z }, at: now - 340, by: "me", burst: jobRadius("pyroblast", 5) }] };
+  const lasts = under === "meteorshower" ? starfall(5, under).lastsMs : 500;
+  return { me: { job: under === "earthquake" ? "warrior" : "mage" }, effects: [{ id: 90, kind: "zone", skill: under, x, z, heading: Math.PI / 2, size: jobRadius(under, 5), lasts, at: now - lasts - 130 }] };
+};
 
 /** One of the boss's attacks, another monster's, or what a kill leaves, on a map of its own: to see that each can be read there. A Fireball bursts beside it. */
-export const warnView = (elapsed: number, map: PlainsMap, warning: Warning): FieldView => {
+export const warnView = (elapsed: number, map: PlainsMap, warning: Warning, under?: Under): FieldView => {
   const now = EPOCH + elapsed;
   const at = EPOCH + WARN_AT;
   const view = darkTestView("alone", now, false);
@@ -173,9 +212,10 @@ export const warnView = (elapsed: number, map: PlainsMap, warning: Warning): Fie
   const monster = (id: number, kind: SeenMonster["kind"], spot: { x: number; z: number }, over: Partial<SeenMonster> = {}): SeenMonster => ({ ...view.monsters[0], id, kind, ...spot, hp: MONSTERS[kind].hp, stompAt: undefined, ...over });
   const to = { x: me.x + 0.2, z: me.z + 0.2 };
   const attack = warning === "breath" || warning === "avalanche" || warning === "leap" ? { move: { kind: warning, at, from, to } } : warning === "stomp" ? { stompAt: at } : {};
+  const cast = underIt(now, under, { x: me.x, z: me.z });
   const drop = { x: 3.4, z: 2.6 };
   const effects: Effect[] =
-    warning === "pickups"
+    under !== undefined ? cast.effects : warning === "pickups"
       ? [
           { id: 1, kind: "spoil", item: "yeti-fur", ...drop, at },
           { id: 2, kind: "exp", amount: 1840, x: 0.2, z: 2.8, at },
@@ -187,7 +227,7 @@ export const warnView = (elapsed: number, map: PlainsMap, warning: Warning): Fie
       : [{ id: 1, kind: "shot", shot: "fireball", from: me, to: { x: from.x + 1.6, z: from.z + 1.4 }, at: now - 380, by: "me", burst: 1.4 }];
   return {
     ...view,
-    me: { ...me, walking: false },
+    me: { ...me, ...cast.me, walking: false },
     effects,
     monsters: [
       monster(1, boss, from, attack),

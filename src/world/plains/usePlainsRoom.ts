@@ -106,6 +106,9 @@ const GONE_MS = 3000;
 const NOTHING_UNLANDED: Unlanded = { sword: false, cast: null };
 const FLASH_KEEP_MS = 2000;
 
+/** The skills that burst round what they hit. */
+export type BurstSkill = "ballistabolt" | "orbexplosion" | "chainreaction" | "skyhunter";
+
 
 export type Effect =
   | { id: number; kind: "damage"; x: number; z: number; text: string; at: number; mine: boolean; crit?: boolean; poison?: true; /** A shell took some of it: grey, with a small shield. */ shell?: true; /** A Metro train's hit, drawn as any other (the web check reads it). */ train?: true }
@@ -133,7 +136,7 @@ export type Effect =
   /** A guard put up or a hawk called: a skill with no zone, trail or shot of its own, for its burst round whoever cast it (grandSkills.ts). */
   | { id: number; kind: "call"; skill: JobSkillId; x: number; z: number; at: number; by?: string }
   | { id: number; kind: "banner"; text: string; at: number }
-  | { id: number; kind: "stomp"; x: number; z: number; radius: number; at: number }
+  | { id: number; kind: "stomp"; x: number; z: number; radius: number; at: number; /** The player's skill that burst here, and whose, where it wasn't a monster that stomped: drawn in its own colours (grand.ts), not a warning's red. */ cast?: BurstSkill; by?: string }
   | { id: number; kind: "gale"; from: { x: number; z: number }; to: { x: number; z: number }; heading: number; at: number; /** Who cast it, when it is someone else's. */ caster?: string };
 
 export type TrailSkill = "dash" | "pierce" | "blink" | "dodge" | "rollshot" | "twinstab" | "rush";

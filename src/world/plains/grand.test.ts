@@ -1,37 +1,43 @@
 import { expect, it } from "vitest";
-import { JOB_SKILL_IDS, JOB_SKILL_TABLE, jobRadius, starfall, starfallMarks, type JobSkillId } from "../../../shared/plainsJobs";
+import { JOB_SKILL_IDS, JOB_SKILL_TABLE, jobRadius, starfall, starfallMarks, upgradeFrom, type JobSkillId } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { raidView, skillView } from "./crowdBench";
 import { darkTestView } from "./darkTest";
 import { keptFor } from "./fieldEffects";
 import { grandAfterMs, grandOf, MOST, rankOfSize, shakeOf } from "./grand";
 import type { Grand } from "./grandPaint";
+import { mightOf } from "./grandSkills";
+import { IDLE_MS, slotter } from "./grandSlots";
 import type { Effect } from "./usePlainsRoom";
 
 const NOW = 50_000;
 type Zone = Extract<Effect, { kind: "zone" }>;
 const zone = (skill: Zone["skill"] & JobSkillId, since: number, over: Partial<Zone> = {}): Zone => ({ id: 1, kind: "zone", skill, x: 1, z: 0.5, heading: 0.4, size: jobRadius(skill, 5), lasts: 500, at: NOW - 500 - since, ...over });
 const field = (effects: Effect[], me: Partial<SeenFighter> = {}) => ({ now: NOW, me: { ...darkTestView("alone", NOW, false).me, x: 0, z: 0, job: "warrior" as const, ...me }, others: [], effects });
+const isOrb = (skill: JobSkillId) => ["arcaneorb", "orbexplosion", "chainreaction"].includes(skill);
 const drawn = (items: readonly Grand[], art: Grand["art"]) => items.filter((item) => item.art === art);
 /** How far from its middle a picture's own circle reaches, in units: 0.46 of its width, as it is painted. */
 const reach = (item: Grand) => 0.46 * item.wide;
 
-it("draws Earthquake's ring and cracks out to exactly what it hit, at every rank", () => {
+it("draws Earthquake's ring and splits out to exactly what it hit, at every rank", () => {
   for (const rank of [1, 3, 5]) {
     const size = jobRadius("earthquake", rank);
     const items = grandOf(field([zone("earthquake", 400, { size })]));
     expect(reach(drawn(items, "ring-gold")[0])).toBeCloseTo(size, 5);
-    expect(reach(drawn(items, "cracks-gold")[0])).toBeCloseTo(size, 5);
+    const splits = drawn(items, "fissure-gold");
+    expect(splits.length).toBeGreaterThanOrEqual(3);
+    // Each starts in the middle of it and ends at its edge.
+    for (const item of splits) expect(Math.hypot(item.x - 1, item.z - 0.5) + (0.92 * 3 * item.wide * (item.stretch ?? 1)) / 2).toBeCloseTo(size, 5);
   }
 });
 
 it("never shows a landing's mark wider than the landing", () => {
   const size = jobRadius("earthquake", 5);
-  for (let left = 500; left > 0; left -= 20) for (const mark of drawn(grandOf(field([zone("earthquake", -left)])), "sigil-warrior")) expect(reach(mark)).toBeLessThanOrEqual(size + 1e-9);
+  for (let left = 500; left > 0; left -= 20) for (const mark of drawn(grandOf(field([zone("earthquake", -left)])), "ring-gold")) expect(reach(mark)).toBeLessThanOrEqual(size + 1e-9);
 });
 
 it("lands each of Meteor Shower's and Starfall's three on its own mark, one after another", () => {
-  for (const [skill, ground] of [["meteorshower", "crater-fire"], ["starfall", "gust-wind"]] as const) {
+  for (const [skill, ground] of [["meteorshower", "crater-fire"], ["starfall", "cracks-wind"]] as const) {
     const fall = starfall(5, skill);
     const spots = starfallMarks({ x: 1, z: 0.5 }, 0.4, fall.stars, fall.step);
     const at = NOW - fall.lastsMs - 200;
@@ -73,9 +79,9 @@ it("shakes only for a moment, and never far", () => {
 });
 
 it("leaves its mark on the ground a while, kept that long, and goes without it first on a slow phone", () => {
-  const late = zone("earthquake", 1500);
-  expect(drawn(grandOf(field([late])), "cracks-gold")).toHaveLength(1);
-  expect(grandOf(field([late]), 1)).toHaveLength(0);
+  const late = zone("earthquake", 1000);
+  expect(drawn(grandOf(field([late])), "fissure-gold").length).toBeGreaterThanOrEqual(3);
+  expect(drawn(grandOf(field([late]), 1), "fissure-gold")).toHaveLength(0);
   expect(grandOf(field([zone("earthquake", 100)]), 1).length).toBeGreaterThan(5);
   expect(grandOf(field([zone("earthquake", 100)]), 2).length).toBeLessThan(grandOf(field([zone("earthquake", 100)]), 1).length);
   expect(keptFor(late, 1600)).toBeGreaterThanOrEqual(late.lasts + grandAfterMs("earthquake"));
@@ -84,7 +90,7 @@ it("leaves its mark on the ground a while, kept that long, and goes without it f
 
 it("gathers round a caster who is holding a skill, and not round one who has fallen", () => {
   const holding = { charging: NOW - 400, charged: "earthquake" as const };
-  expect(drawn(grandOf(field([], holding)), "sigil-warrior")).toHaveLength(1);
+  expect(drawn(grandOf(field([], holding)), "cracks-gold")).toHaveLength(1);
   expect(grandOf(field([], { ...holding, dead: true }))).toHaveLength(0);
   expect(grandOf(field([]))).toHaveLength(0);
 });
@@ -98,7 +104,12 @@ it("never draws more than its most, however many cast at once, with every pictur
     for (const item of items) for (const n of [item.x, item.z, item.wide, item.opacity, item.high ?? 0, item.turn ?? 0]) expect(Number.isFinite(n)).toBe(true);
   }
   expect(busiest).toBeLessThanOrEqual(MOST);
-  expect(busiest).toBeGreaterThan(30);
+  // Eight of them at their ultimates, all at once, is more than there may be.
+  const crowd = Array.from({ length: 8 }, (_, n) => ({ ...darkTestView("alone", NOW, false).me, id: `p${n}`, job: "warrior" as const, x: n / 2, z: 0, ultimate: { skill: "rage" as const, at: NOW - 300, until: NOW + 5000 } }));
+  const all = grandOf({ ...field([zone("earthquake", 60), zone("meteorshower", 60, { id: 2 })]), others: crowd });
+  expect(all).toHaveLength(MOST);
+  // What is yours is kept before what is theirs.
+  expect(all.filter((item) => item.key.startsWith("z1-")).length).toBeGreaterThan(12);
 });
 
 it("draws the ground's pictures first, so what stands is over them", () => {
@@ -122,16 +133,98 @@ it("draws something for every class skill, never too much of it, every picture i
   }
 });
 
-it("draws no edge of a skill's area past what it hits", () => {
-  const EDGES = /^z.*(ring|mark|arc|fan|edge|hole|flower|gust|pool)/;
+it("draws no edge of a skill's area past what it hits, nor off its middle", () => {
+  const EDGES = /^z.*(ring|mark$|arc|fan|edge|hole|flower|gust|pool|ground|crater|star\d|light$)/;
+  const ROUND: Partial<Record<Grand["art"], number>> = { "crater-fire": 0.36 };
   for (const skill of JOB_SKILL_IDS) for (const rank of [1, 5]) for (const view of through(skill, rank)) {
     const zones = view.effects.filter((effect) => effect.kind === "zone");
     for (const item of grandOf(view)) {
-      if (!item.flat || !EDGES.test(item.key)) continue;
+      if (!item.flat || !EDGES.test(item.key) || item.art.startsWith("glow-")) continue;
       const mine = zones.find((effect) => item.key.startsWith(`z${effect.id}-`));
-      const most = skill === "aftershock" && item.key.includes("again") ? JOB_SKILL_TABLE.aftershock.ringRadius : (mine?.size ?? 0);
-      expect(reach(item), `${skill} ${item.key}`).toBeLessThanOrEqual(most + 1e-6);
+      if (!mine) throw new Error(item.key);
+      const most = skill === "aftershock" && item.key.includes("again") ? JOB_SKILL_TABLE.aftershock.ringRadius : mine.size;
+      const far = (ROUND[item.art] ?? 0.46) * item.wide;
+      expect(far, `${skill} ${item.key}`).toBeLessThanOrEqual(most + 1e-6);
+      const middles = skill === "meteorshower" || skill === "starfall" ? starfallMarks(mine, mine.heading, 3, starfall(rank, skill).step) : [mine];
+      const [x, z] = [item.x - mine.x, item.z - mine.z];
+      // An orb's goes with it, along the way it was sent. A whirl's goes with whoever is whirling.
+      const off = isOrb(skill) ? Math.abs(x * Math.cos(mine.heading) - z * Math.sin(mine.heading)) : Math.min(...middles.map((at) => Math.hypot(item.x - at.x, item.z - at.z)));
+      if (mine.by === undefined) expect(off, `${skill} ${item.key}`).toBeLessThan(1e-6);
     }
+  }
+});
+
+it("draws no edge for a skill that hits one monster, or no one", () => {
+  for (const skill of ["crushingblow", "staggerblow", "twinclaw", "clawbarrage", "doubleshot", "deadeye", "twinstab", "assassinate", "dodge", "blink", "shadowarmy", "hawkcompanion", "ironwall"] as const) for (const view of through(skill, 5)) expect(grandOf(view).filter((item) => item.art.startsWith("ring-")), skill).toHaveLength(0);
+});
+
+it("grows with every skill's rank, and each layer starts above the one before", () => {
+  const total = (skill: JobSkillId, rank: number) => through(skill, rank).reduce((sum, view) => sum + grandOf(view).reduce((all, item) => all + item.opacity * item.wide, 0), 0);
+  for (const skill of JOB_SKILL_IDS) {
+    const [one, three, five] = [1, 3, 5].map((rank) => total(skill, rank));
+    expect(three, skill).toBeGreaterThan(one * 1.08);
+    expect(five, skill).toBeGreaterThan(three * 1.08);
+  }
+  expect(mightOf("staggerblow", 0)).toBeGreaterThan(mightOf("crushingblow", 0));
+  expect(mightOf("crushingblow", 0)).toBeGreaterThan(mightOf("cleave", 0));
+});
+
+it("gives every upgrade pictures its skill, and its other upgrade, haven't", () => {
+  // What it does, past the opening every skill of the class has.
+  const pictures = (skill: JobSkillId) => [...new Set(through(skill, 5).flatMap((view) => grandOf(view).filter((item) => skill === "tempest" || !item.key.startsWith("f")).map((item) => item.art)))].sort().join(" ");
+  const seen = new Map(JOB_SKILL_IDS.map((skill) => [skill, pictures(skill)]));
+  for (const skill of JOB_SKILL_IDS) {
+    const from = upgradeFrom(skill);
+    if (from === undefined) continue;
+    expect(seen.get(skill), `${skill} is drawn as ${from}`).not.toBe(seen.get(from));
+    for (const other of JOB_SKILL_IDS) if (other !== skill && upgradeFrom(other) === from) expect(seen.get(skill), `${skill} is drawn as ${other}`).not.toBe(seen.get(other));
+  }
+});
+
+it("lights nothing up more than three times a second, with two Mages at it", () => {
+  for (const skill of ["meteorshower", "starfall"] as const) {
+    const fall = starfall(5, skill);
+    const marks = (since: number) => [
+      zone(skill, 0, { lasts: fall.lastsMs, at: NOW - since }),
+      // Another's, landing between yours.
+      zone(skill, 0, { id: 2, x: 2.5, lasts: fall.lastsMs, at: NOW - since + 150, caster: "someone" }),
+    ];
+    const lit = Array.from({ length: 300 }, (_, n) => grandOf(field(marks(n * 10))).filter((item) => /^(glow|pillar)/.test(item.art)).reduce((sum, item) => sum + item.opacity * item.wide ** 2, 0));
+    const most = Math.max(...lit);
+    // A flash is a rise and a fall of a tenth of the most there is.
+    const flashes: number[] = [];
+    let [low, high, up] = [lit[0], lit[0], false];
+    lit.forEach((light, n) => {
+      if (up) {
+        high = Math.max(high, light);
+        if (high - light > most / 10) [up, low] = [false, light];
+      } else {
+        low = Math.min(low, light);
+        if (light - low > most / 10) {
+          [up, high] = [true, light];
+          flashes.push(n * 10);
+        }
+      }
+    });
+    for (const from of flashes) expect(flashes.filter((at) => at >= from && at < from + 1000).length, skill).toBeLessThanOrEqual(3);
+  }
+});
+
+it("holds still for someone who asked for less motion: no light over the field, nothing flying, turning or beating", () => {
+  for (const skill of JOB_SKILL_IDS) {
+    let before = new Map<string, Grand>();
+    for (const view of through(skill, 5)) {
+      const items = grandOf(view, 0, true);
+      for (const item of items) {
+        expect(item.wide, skill).toBeLessThan(20);
+        const was = before.get(item.key);
+        // Stones may hang there, but nothing flies.
+        if (was && /^(shard|feather|dust|meteor|burst|ember|gleam)/.test(item.art) && !item.key.startsWith("t")) expect([item.x, item.z, item.high], `${skill} ${item.key}`).toEqual([was.x, was.z, was.high]);
+        if (was) expect(item.turn ?? 0, `${skill} ${item.key}`).toBeCloseTo(was.turn ?? 0, 6);
+      }
+      before = new Map(items.map((item) => [item.key, item]));
+    }
+    expect(through(skill, 5).some((view) => grandOf(view, 0, true).length > 0), skill).toBe(true);
   }
 });
 
@@ -156,6 +249,27 @@ it("lights a volley's fan and a cleave's arc the way the caster faces", () => {
   expect(fan.turn).toBeCloseTo(Math.PI / 2, 6);
 });
 
-it("never draws a red ring, which is a monster's warning", () => {
-  for (const skill of ["warcry", "rallyingcry", "crushingblow", "staggerblow"] as const) for (const view of through(skill, 5)) for (const item of grandOf(view)) if (item.art.startsWith("ring-")) expect(item.art).toBe("ring-gold");
+it("never lays red on the ground, which is a monster's warning", () => {
+  for (const skill of JOB_SKILL_IDS) for (const view of through(skill, 5)) for (const item of grandOf(view)) if (item.flat) expect(item.art, skill).not.toMatch(/crimson/);
+  const raging = grandOf(field([], { ultimate: { skill: "rage", at: NOW - 900, until: NOW + 4000 }, rallyUntil: NOW + 900 }));
+  expect(raging.length).toBeGreaterThan(8);
+  for (const item of raging) if (item.flat) expect(item.art).not.toMatch(/crimson|fire/);
+});
+
+it("keeps each view for the next picture of its kind, always in the same order", () => {
+  const slots = slotter(["glow-gold", "ring-gold", "pillar-gold"]);
+  const [ring, glow, beam]: Grand[] = [
+    { key: "a", art: "ring-gold", x: 0, z: 0, wide: 1, opacity: 1, flat: true },
+    { key: "b", art: "glow-gold", x: 0, z: 0, wide: 1, opacity: 1, flat: true },
+    { key: "c", art: "pillar-gold", x: 0, z: 0, wide: 1, opacity: 1, stands: true },
+  ];
+  const first = slots([beam, ring, glow, { ...ring, key: "d" }], 0);
+  expect(first.map(({ item }) => item?.key)).toEqual(["b", "a", "d", "c"]);
+  const next = slots([ring], 16);
+  expect(next.map(({ key }) => key)).toEqual(first.map(({ key }) => key));
+  expect(next.map(({ item }) => item?.key)).toEqual([undefined, "a", undefined, undefined]);
+  // A waiting view is the same object each frame, so React has nothing to do for it.
+  expect(slots([ring], 32)[0]).toBe(next[0]);
+  expect(slots([], 100)).toHaveLength(4);
+  expect(slots([], 100 + IDLE_MS + 1)).toHaveLength(0);
 });

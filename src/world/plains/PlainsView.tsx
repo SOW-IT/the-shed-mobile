@@ -2509,7 +2509,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
             </View>
           );
         }
-        if (e.kind === "stomp") return <StompWave key={e.id} cam={cam} at={e} radius={e.radius} age={age} />;
+        if (e.kind === "stomp") return e.cast !== undefined ? null : <StompWave key={e.id} cam={cam} at={e} radius={e.radius} age={age} />;
         if (e.kind === "shot" && e.shot === "fireball") return age < 0 || age > FIREBALL_FLIGHT_MS + FIREBALL_BURST_MS ? null : <FireballShot key={e.id} cam={cam} from={e.from} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} burst={e.burst ?? 0} big={e.heavy === true} />;
         if (e.kind === "shot") return e.shot === "arrow" || age < 0 || age > SHOT_MS ? null : <ClawShot key={e.id} cam={cam} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} gold={(e.nth ?? 0) === 3} />;
         if (e.kind === "flare") return age < 0 || age > FLARE_MS ? null : <BurnFlare key={e.id} cam={cam} at={e} rise={FLARE_RISE} age={age} />;

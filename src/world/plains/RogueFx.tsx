@@ -3,7 +3,8 @@ import { flatQuad } from "../Shapes";
 import { plains as colours } from "../palette";
 import { ZONE_FADE_MS } from "./fieldEffects";
 import { Disc, GroundRing, Streak } from "./fxParts";
-import { TILT, type PlainsCamera } from "./plainsCamera";
+import { type PlainsCamera } from "./plainsCamera";
+import { GrandPicture } from "./GrandFx";
 
 type Spot = { x: number; z: number };
 type Zone = { cam: PlainsCamera; at: Spot; size: number; lasts: number; age: number };
@@ -174,20 +175,15 @@ export const DaggerVolleyFx = ({ cam, at, heading, half, size, lasts, age }: Zon
 };
 
 const SMOKE_BURST_MS = 250;
+/** Bottom to top, the back ones first. */
 const SMOKE_PUFFS = [
-  { angle: 0.4, reach: 0.42, height: 0.34, rise: 0.12, size: 0.72, period: 1350, phase: 0.2, tone: "shade" },
-  { angle: 2.3, reach: 0.48, height: 0.38, rise: 0.14, size: 0.68, period: 1480, phase: 1.4, tone: "shade" },
-  { angle: 4.1, reach: 0.44, height: 0.32, rise: 0.12, size: 0.74, period: 1290, phase: 2.8, tone: "shade" },
-  { angle: 5.5, reach: 0.3, height: 0.46, rise: 0.16, size: 0.82, period: 1560, phase: 4.1, tone: "shade" },
-  { angle: 0.0, reach: 0.08, height: 0.68, rise: 0.22, size: 0.95, period: 1600, phase: 0.7, tone: "fill" },
-  { angle: 1.15, reach: 0.56, height: 0.54, rise: 0.18, size: 0.66, period: 1420, phase: 1.9, tone: "fill" },
-  { angle: 2.95, reach: 0.62, height: 0.5, rise: 0.2, size: 0.64, period: 1510, phase: 3.1, tone: "fill" },
-  { angle: 4.7, reach: 0.58, height: 0.58, rise: 0.18, size: 0.68, period: 1380, phase: 4.5, tone: "fill" },
-  { angle: 5.9, reach: 0.52, height: 0.62, rise: 0.2, size: 0.7, period: 1460, phase: 5.2, tone: "fill" },
-  { angle: 0.8, reach: 0.36, height: 0.94, rise: 0.26, size: 0.68, period: 1680, phase: 0.9, tone: "edge" },
-  { angle: 2.1, reach: 0.46, height: 0.88, rise: 0.24, size: 0.62, period: 1540, phase: 2.3, tone: "edge" },
-  { angle: 3.6, reach: 0.38, height: 1.04, rise: 0.28, size: 0.72, period: 1720, phase: 3.7, tone: "edge" },
-  { angle: 5.05, reach: 0.24, height: 1.12, rise: 0.26, size: 0.66, period: 1620, phase: 5.0, tone: "edge" },
+  { angle: 3.14, reach: 0.42, height: 0.7, rise: 0.2, size: 0.9, period: 1540, phase: 2.3 },
+  { angle: 2.2, reach: 0.6, height: 0.45, rise: 0.16, size: 0.85, period: 1480, phase: 1.4 },
+  { angle: 4.1, reach: 0.6, height: 0.5, rise: 0.18, size: 0.85, period: 1380, phase: 4.5 },
+  { angle: 0, reach: 0.05, height: 1, rise: 0.28, size: 1.05, period: 1680, phase: 0.9 },
+  { angle: 1.1, reach: 0.62, height: 0.4, rise: 0.14, size: 0.9, period: 1420, phase: 3.1 },
+  { angle: 5.2, reach: 0.62, height: 0.38, rise: 0.14, size: 0.9, period: 1510, phase: 5.2 },
+  { angle: 0.1, reach: 0.5, height: 0.35, rise: 0.12, size: 1, period: 1600, phase: 0.2 },
 ] as const;
 
 /**
@@ -198,23 +194,16 @@ export const SmokeBombFx = ({ cam, at, size, lasts, age, thins = false, testID =
   const burst = easeOut3(clamp01(age / SMOKE_BURST_MS));
   const drift = clamp01(age / Math.max(1, lasts + ZONE_FADE_MS));
   const fade = clamp01((lasts + ZONE_FADE_MS - age) / ZONE_FADE_MS) * (thins ? 1 - 0.55 * drift : 1);
-  const foot = cam.project([at.x, 0.02, at.z]);
-  const pop = Math.max(0, 1 - age / 220);
   const grow = 0.32 + 0.68 * burst + 0.16 * drift;
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fade }]} testID={testID}>
-      <Disc at={foot} size={2 * size * cam.k * (0.45 + 0.55 * burst + 0.08 * drift)} colour={colours.smokeShade} opacity={0.4} squash={TILT} />
-      <Disc at={foot} size={1.25 * size * cam.k * (0.45 + 0.55 * burst)} colour={colours.smokeShade} opacity={0.35} squash={TILT} />
-      <GroundRing cam={cam} at={at} radius={Math.max(0.05, size * (0.4 + 0.6 * burst))} fill={colours.smokeFill} edge={colours.smokeEdge} opacity={0.35} width={1.4} />
-      {pop > 0 ? <GroundRing cam={cam} at={at} radius={Math.max(0.05, size * (0.3 + 0.78 * easeOut2(1 - pop)))} fill="transparent" edge={colours.smokeEdge} opacity={0.75 * pop} width={2.5 * pop} /> : null}
       {SMOKE_PUFFS.map((p) => {
         const reach = size * p.reach * grow;
         const swirl = p.angle + 0.14 * Math.sin(age / p.period + p.phase);
-        const spot = cam.project([at.x + Math.sin(swirl) * reach, 0.3 + (p.height - 0.3) * burst + p.rise * drift, at.z + Math.cos(swirl) * reach]);
-        const puffSize = p.size * size * cam.k * (0.42 + 0.58 * burst + 0.18 * drift) * (1 + 0.05 * Math.sin(age / p.period + p.phase));
-        const colour = p.tone === "shade" ? colours.smokeShade : p.tone === "edge" ? colours.smokeEdge : colours.smokeFill;
-        const opacity = p.tone === "shade" ? 0.55 : p.tone === "edge" ? 0.7 : 0.7;
-        return <Disc key={`${p.tone}-${p.angle}`} at={spot} size={puffSize} colour={colour} opacity={opacity} />;
+        // The smoke is smaller than its picture's box: drawn wider to fill the same cloud.
+        const wide = 1.6 * p.size * size * (0.42 + 0.58 * burst + 0.18 * drift) * (1 + 0.05 * Math.sin(age / p.period + p.phase));
+        const high = 0.3 + (p.height - 0.3) * burst + p.rise * drift;
+        return <GrandPicture key={p.angle} cam={cam} item={{ key: `${p.angle}`, art: "billow", x: at.x + Math.sin(swirl) * reach, z: at.z + Math.cos(swirl) * reach, high, wide, opacity: 0.93, turn: 0.2 * Math.sin(age / p.period) }} />;
       })}
     </View>
   );

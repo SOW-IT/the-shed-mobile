@@ -194,7 +194,7 @@ const MonsterBody = ({ k, kind, right, id, hit, hp, top, stomp, bare = false, fl
         <View
           style={[
             styles.stompRing,
-            mood && warned.edge,
+            warned.edge,
             {
               left: -stompWidth / 2,
               top: -stompHeight / 2,
@@ -208,7 +208,7 @@ const MonsterBody = ({ k, kind, right, id, hit, hp, top, stomp, bare = false, fl
           <View
             style={[
               styles.stompFill,
-              mood && warned.fill,
+              warned.fill,
               {
                 width: stompWidth * Math.max(0.1, stomp),
                 height: stompHeight * Math.max(0.1, stomp),
@@ -216,7 +216,7 @@ const MonsterBody = ({ k, kind, right, id, hit, hp, top, stomp, bare = false, fl
               },
             ]}
           />
-          {mood ? <View style={[warned.line, { borderRadius: stompWidth / 2 }]} /> : null}
+          <View style={[warned.line, { borderRadius: stompWidth / 2 }]} />
         </View>
       ) : null}
       {target}

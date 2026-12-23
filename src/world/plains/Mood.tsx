@@ -233,8 +233,8 @@ const styles = StyleSheet.create({
 });
 
 /**
- * A monster's warning on a lit map: a light line in a dark one, so one of the two stands out by lightness on open dusk,
- * on snow a spell lights and to someone who can't tell red from it. `edge` and `fill` go over the ring's own.
+ * A monster's warning, on every map: a light line in a dark one, so one of the two stands out by lightness on open dusk,
+ * on ground a skill lights and to someone who can't tell red from it. `edge` and `fill` go over the ring's own.
  */
 export const warned = StyleSheet.create({
   edge: { borderColor: colours.warnDeep },

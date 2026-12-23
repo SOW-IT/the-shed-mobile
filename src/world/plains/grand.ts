@@ -2,7 +2,7 @@ import { jobRadius, jobSkillLevel, JOB_SKILL_MAX, type CastSkill, type JobSkillI
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { isUltimateId } from "../../../shared/plainsUltimates";
 import { AFTER_MS, clamp01, ORDER, painter, type Cast, type Grand, type Laid, type Painter, type Spot, type Thin } from "./grandPaint";
-import { callOf, castingOf, galeOf, isGrand, layerOf, mightOf, shadowsOf, shotOfSkill, standingOf, trailOfSkill, ultimateOf, zoneOf, type GrandSkill, type Zone } from "./grandSkills";
+import { burstOf, callOf, castingOf, galeOf, isGrand, layerOf, mightOf, shadowsOf, shotOfSkill, standingOf, trailOfSkill, ultimateOf, zoneOf, type GrandSkill, type Zone } from "./grandSkills";
 import type { Effect } from "./usePlainsRoom";
 
 // Every picture a frame shows of the skills on the field: whose each is, how strong, and how many there may be.
@@ -34,9 +34,12 @@ type Field = { now: number; me: SeenFighter; others: readonly SeenFighter[]; eff
 const myRank = (view: Field, skill: GrandSkill) => (isUltimateId(skill) ? 0.5 : clamp01((jobSkillLevel(view.skills?.jobLearned ?? [], skill) - 1) / (JOB_SKILL_MAX - 1)));
 const near = (view: Field, at: Spot) => Math.abs(at.x - view.me.x) < FAR.x && Math.abs(at.z - view.me.z) < FAR.z;
 
-const castBy = (view: Field, id: string, mine: boolean, skill: GrandSkill, thin: Thin, theirs = 0.5): Cast => {
+/** How much is drawn: what a phone falling behind goes without, and whether whoever is looking asked for less motion. */
+type Less = { thin: Thin; calm: boolean };
+
+const castBy = (view: Field, id: string, mine: boolean, skill: GrandSkill, less: Less, theirs = 0.5): Cast => {
   const rank = mine ? myRank(view, skill) : theirs;
-  return { id, mine, rank, might: mightOf(skill, rank), thin };
+  return { id, mine, rank, layer: layerOf(skill), might: mightOf(skill, rank), ...less };
 };
 const drawn = (cast: Cast, draw: (paint: Painter) => void): Laid[] => {
   const paint = painter(cast);
@@ -44,12 +47,12 @@ const drawn = (cast: Cast, draw: (paint: Painter) => void): Laid[] => {
   return paint.laid;
 };
 
-const ofFighter = (view: Field, fighter: SeenFighter, thin: Thin): Laid[] => {
+const ofFighter = (view: Field, fighter: SeenFighter, less: Less): Laid[] => {
   const { now } = view;
   if (fighter.dead || !fighter.job || !near(view, fighter)) return [];
   const mine = fighter.id === view.me.id;
   const { shadows, ultimate, charging, charged, cast } = fighter;
-  const as = (part: string, skill: GrandSkill) => castBy(view, `${part}${fighter.id}-`, mine, skill, thin);
+  const as = (part: string, skill: GrandSkill) => castBy(view, `${part}${fighter.id}-`, mine, skill, less);
   const out: Laid[] = [];
   if (charging !== null && charging !== undefined && now >= charging && isGrand(charged)) {
     const held = as("f", charged);
@@ -67,43 +70,49 @@ const ofFighter = (view: Field, fighter: SeenFighter, thin: Thin): Laid[] => {
     const held = as("u", ultimate.skill);
     out.push(...drawn(held, (paint) => ultimateOf(paint, held, fighter, ultimate, now)));
   }
-  out.push(...drawn({ id: `a${fighter.id}-`, mine, rank: 0, might: 1, thin }, (paint) => standingOf(paint, fighter, now)));
+  out.push(...drawn({ id: `a${fighter.id}-`, mine, rank: 0.5, layer: 1, might: 1, ...less }, (paint) => standingOf(paint, fighter, now)));
   return out;
 };
 
 /** Whose an effect is: yours when it names no one. */
 const isMine = (view: Field, caster: string | undefined) => caster === undefined || caster === view.me.id;
 
-const ofZone = (view: Field, zone: Zone, thin: Thin): Laid[] => {
+const ofZone = (view: Field, zone: Zone, less: Less): Laid[] => {
   const { skill } = zone;
   if (!isGrand(skill) || view.now < zone.at) return [];
   const from = zone.by === undefined ? zone : ([view.me, ...view.others].find((fighter) => fighter.id === zone.by) ?? zone);
   if (!near(view, from)) return [];
-  const cast = castBy(view, `z${zone.id}-`, isMine(view, zone.caster), skill, thin, rankOfSize(skill, zone.size));
+  const cast = castBy(view, `z${zone.id}-`, isMine(view, zone.caster), skill, less, rankOfSize(skill, zone.size));
   return drawn(cast, (paint) => zoneOf(paint, cast, zone, { x: from.x, z: from.z }, view.now));
 };
 
-const ofEffect = (view: Field, effect: Effect, thin: Thin): Laid[] => {
+const ofEffect = (view: Field, effect: Effect, less: Less): Laid[] => {
   const { now } = view;
-  if (effect.kind === "zone") return ofZone(view, effect, thin);
+  if (effect.kind === "zone") return ofZone(view, effect, less);
   if (effect.kind === "gale") {
-    const cast = castBy(view, `g${effect.id}-`, isMine(view, effect.caster), "galearrow", thin);
+    const cast = castBy(view, `g${effect.id}-`, isMine(view, effect.caster), "galearrow", less);
     return near(view, effect.from) || near(view, view.me) ? drawn(cast, (paint) => galeOf(paint, cast, effect, now)) : [];
   }
   if (effect.kind === "call") {
     const by = effect.by === undefined ? view.me : [view.me, ...view.others].find((fighter) => fighter.id === effect.by);
     if (!by || by.dead || !near(view, by)) return [];
-    const cast = castBy(view, `c${effect.id}-`, by.id === view.me.id, effect.skill, thin);
+    const cast = castBy(view, `c${effect.id}-`, by.id === view.me.id, effect.skill, less);
     return drawn(cast, (paint) => callOf(paint, cast, { x: by.x, z: by.z }, effect.skill, now - effect.at));
+  }
+  if (effect.kind === "stomp") {
+    if (effect.cast === undefined || !near(view, effect)) return [];
+    const { cast: skill } = effect;
+    const cast = castBy(view, `b${effect.id}-`, isMine(view, effect.by), skill, less);
+    return drawn(cast, (paint) => burstOf(paint, cast, effect, skill, now - effect.at));
   }
   if ((effect.kind !== "trail" && effect.kind !== "shot") || !near(view, effect.to)) return [];
   const skill = effect.cast;
   if (!isGrand(skill)) return [];
   if (effect.kind === "trail") {
-    const cast = castBy(view, `t${effect.id}-`, isMine(view, effect.caster), skill, thin);
+    const cast = castBy(view, `t${effect.id}-`, isMine(view, effect.caster), skill, less);
     return drawn(cast, (paint) => trailOfSkill(paint, cast, effect, skill, now));
   }
-  const cast = castBy(view, `h${effect.id}-`, isMine(view, effect.by), skill, thin);
+  const cast = castBy(view, `h${effect.id}-`, isMine(view, effect.by), skill, less);
   return drawn(cast, (paint) => shotOfSkill(paint, cast, effect, skill, effect.shot === "fireball" ? FIREBALL_FLIGHT_MS : effect.shot === "arrow" ? ARROW_FLIGHT_MS : 0, now));
 };
 
@@ -115,8 +124,9 @@ const upTo = (laid: Laid[], most: number) => {
 };
 
 /** Every picture to draw this frame, those on the ground first. Never more than `MOST`. */
-export const grandOf = (view: Field, thin: Thin = 0): readonly Grand[] => {
-  const each = [...view.effects.map((effect) => ofEffect(view, effect, thin)), ...[view.me, ...view.others].map((fighter) => ofFighter(view, fighter, thin))].filter((laid) => laid.length > 0);
+export const grandOf = (view: Field, thin: Thin = 0, calm = false): readonly Grand[] => {
+  const less = { thin, calm };
+  const each = [...view.effects.map((effect) => ofEffect(view, effect, less)), ...[view.me, ...view.others].map((fighter) => ofFighter(view, fighter, less))].filter((laid) => laid.length > 0);
   if (each.length === 0) return NONE;
   const kept = upTo(each.flatMap((laid) => upTo(laid, MOST_EACH)), MOST).map(({ item }) => item);
   return [...kept.filter((item) => item.flat), ...kept.filter((item) => !item.flat)];

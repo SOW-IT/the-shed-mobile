@@ -1,9 +1,9 @@
 import { isHawkSkill, isJobSkillId, JOB_SKILL_TABLE, opensAtOf, rootOf, starfall, starfallMarks, upgradeFrom, type CastSkill, type Job, type JobSkillId } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { GALE, isUltimateId, ULTIMATES, type UltimateId } from "../../../shared/plainsUltimates";
-import { across, AFTER_MS, along, clamp01, CRACKS_FILL, CRATER_FILLS, easeOut, flash, gather, landing, letGo, LOOK, RING_FILLS, rising, scatter, sweepAcross, TAU, thrown, type Cast, type Painter, type Spot, type Tint } from "./grandPaint";
+import { across, AFTER_MS, ahead, along, around, clamp01, CRACKS_FILL, CRATER_FILLS, dustOut, easeOut, flash, gather, groundOf, landing, letGo, LOOK, plumes, RING_FILLS, rising, scar, scatter, sparks, split, staysMs, stones, sweepAcross, TAU, type Cast, type Painter, type Spot, type Tint } from "./grandPaint";
 import { shadowPlaces } from "./shadowPlaces";
-import type { Effect } from "./usePlainsRoom";
+import type { BurstSkill, Effect } from "./usePlainsRoom";
 
 // What each skill draws with the brushes of grandPaint.ts. Anything on the ground that has an edge reaches exactly as
 // far as the skill's hit does; what has none (light, sparks, smoke) may drift past it.
@@ -32,46 +32,52 @@ const stepsFrom = (skill: JobSkillId): number => {
 };
 /** 1 for a skill, 2 for its upgrades and 3 for theirs. A class's fourth skill counts as one further on than it is, and an ultimate as the most. */
 export const layerOf = (skill: GrandSkill) => (isUltimateId(skill) ? 3 : Math.min(3, stepsFrom(skill) + (opensAtOf(rootOf(skill)) > 0 ? 1 : 0)));
-/** How much of everything a skill gets: its layer's, and up to half as much again at rank 5. */
-export const mightOf = (skill: GrandSkill, rank: number) => (0.5 + 0.17 * layerOf(skill)) * (1 + 0.5 * rank);
-
-const ahead = (at: Spot, heading: number, far: number): Spot => ({ x: at.x + Math.sin(heading) * far, z: at.z + Math.cos(heading) * far });
-const lightOf = (skill: GrandSkill) => (layerOf(skill) === 3 ? 0.6 : 0);
+/** How big a skill's light is: its layer's, and not far off twice as much at rank 5 as at rank 1. */
+export const mightOf = (skill: GrandSkill, rank: number) => (0.42 + 0.2 * layerOf(skill)) * (0.75 + 0.65 * rank);
+const jobOf = (skill: GrandSkill): Job => (isUltimateId(skill) ? ULTIMATES[skill].job : JOB_SKILL_TABLE[skill].job);
+const lightOf = (cast: Cast) => (cast.layer === 3 ? 0.4 + 0.25 * cast.rank : 0);
 
 /** One hit on one monster: a burst of light and sparks, with no edge, as it hits no one else. */
-const struck = (paint: Painter, cast: Cast, name: string, at: Spot, t: number, tint: Tint, seed: number, big = 1) => {
-  if (t < 0 || t > 520) return;
-  const u = clamp01(t / 360);
-  paint.lay("release", `${name}light`, { art: `glow-${tint}`, ...at, high: 0.4, wide: (1.9 + 1.2 * cast.might) * big, opacity: 1 - u });
-  paint.lay("release", `${name}beam`, { art: `pillar-${tint}`, ...at, stands: true, wide: (0.5 + 0.45 * cast.might) * big, stretch: 0.7 + 0.35 * cast.might, opacity: 0.85 * (1 - u) });
-  // The skill's seal struck into the ground under it, from an upgrade on.
-  if (cast.might > 0.8) paint.lay("release", `${name}seal`, { art: LOOK[tint].sigil, ...at, flat: true, wide: (0.9 + 0.7 * cast.might) * big * (0.6 + 0.4 * easeOut(u)), opacity: 1 - u * u, turn: 0.6 * u + seed });
-  thrown(paint, `${name}bit`, at, t, { art: LOOK[tint].mote, most: 7 * big, reach: (0.8 + 0.4 * cast.might) * big, up: 0.9, size: tint === "wind" || tint === "holy" ? 0.55 : 0.34, ms: 520, seed });
+const struck = (paint: Painter, cast: Cast, name: string, at: Spot, t: number, tint: Tint, big = 1) => {
+  if (t < 0 || t > 640) return;
+  const u = clamp01(t / 380);
+  paint.lay("release", `${name}light`, { art: `glow-${groundOf(tint)}`, ...at, high: 0.4, wide: (1.5 + 1.6 * cast.might) * big, opacity: 1 - u });
+  paint.lay("release", `${name}beam`, { art: `pillar-${tint}`, ...at, stands: true, wide: (0.45 + 0.6 * cast.might) * big, stretch: 0.6 + 0.6 * cast.might, opacity: 0.9 * (1 - u) });
+  sparks(paint, cast, `${name}bits`, at, t, tint, (0.7 + 0.8 * cast.might) * big, 520);
 };
 
 /** Light along the way from one spot to another, brightest where it ends. */
-const wayOf = (paint: Painter, name: string, from: Spot, to: Spot, tint: "arcane" | "gold" | "wind" | "shadow", wide: number, opacity: number) => {
+const wayOf = (paint: Painter, name: string, from: Spot, to: Spot, art: "trail-arcane" | "trail-gold" | "trail-wind" | "trail-shadow" | "streak-wind" | "streak-gold", wide: number, opacity: number) => {
   const long = Math.hypot(to.x - from.x, to.z - from.z);
   // The picture is four times as long as it is wide.
-  if (long > 0.1) paint.lay("release", name, { art: `trail-${tint}`, x: (from.x + to.x) / 2, z: (from.z + to.z) / 2, flat: true, wide, stretch: long / (4 * wide), opacity, turn: along(Math.atan2(to.x - from.x, to.z - from.z)) });
+  if (long > 0.1) paint.lay("release", name, { art, x: (from.x + to.x) / 2, z: (from.z + to.z) / 2, flat: true, wide, stretch: long / (4 * wide), opacity, turn: along(Math.atan2(to.x - from.x, to.z - from.z)) });
+};
+const between = (from: Spot, to: Spot, u: number): Spot => ({ x: from.x + (to.x - from.x) * u, z: from.z + (to.z - from.z) * u });
+
+/** Blade cuts through a spot, one every `gapMs`, each across the last. */
+const cuts = (paint: Painter, cast: Cast, name: string, at: Spot, t: number, count: number, { art = "cut-shadow", gapMs = 70, big = 1, from = 0 }: { art?: "cut-shadow" | "cut-gold" | "claw-arcane" | "claw-wind"; gapMs?: number; big?: number; from?: number } = {}) => {
+  for (let n = 0; n < count; n++) {
+    const since = t - gapMs * n;
+    if (since < 0 || since > 380) continue;
+    paint.lay("release", `${name}${n}`, { art, ...at, high: 0.5, wide: (1.3 + 1.3 * cast.might) * big * (0.6 + 0.4 * paint.grow(since, 90)), opacity: 1 - clamp01((since - 120) / 260), turn: from + (n % 2 ? 1.75 : 0) + 0.45 * Math.floor(n / 2) });
+  }
 };
 
 /** A ring of blades or wind going round, out to `radius`. */
-const spinning = (paint: Painter, name: string, at: Spot, radius: number, t: number, left: number, tint: "gold" | "shadow") => {
-  const open = easeOut(clamp01(t / 160));
+const spinning = (paint: Painter, cast: Cast, name: string, at: Spot, radius: number, t: number, left: number, tint: "gold" | "shadow") => {
+  const open = paint.grow(t, 160);
   paint.lay("release", `${name}ring`, { art: `ring-${tint}`, ...at, flat: true, wide: across(radius * (0.4 + 0.6 * open), RING_FILLS), opacity: 0.75 * left });
-  paint.lay("release", `${name}gust`, { art: `gust-${tint}`, ...at, flat: true, wide: across(radius * open, RING_FILLS), opacity: left, turn: t / 75 });
-  paint.lay("release", `${name}inner`, { art: `gust-${tint}`, ...at, flat: true, wide: across(0.62 * radius * open, RING_FILLS), opacity: 0.8 * left, turn: 1.3 + t / 55 });
-  paint.lay("release", `${name}glow`, { art: `glow-${tint}`, ...at, flat: true, wide: 2.4 * radius, opacity: 0.55 * left });
+  for (let n = 0; n < cast.layer; n++) paint.lay("release", `${name}gust${n}`, { art: `gust-${tint}`, ...at, flat: true, wide: across(radius * open * (1 - 0.26 * n), RING_FILLS), opacity: left, turn: 1.3 * n + paint.spin(t / (75 - 12 * n)) });
+  paint.lay("release", `${name}glow`, { art: `glow-${tint}`, ...at, flat: true, wide: (1.7 + 0.7 * cast.might) * radius, opacity: 0.55 * left });
 };
 
 /** What comes out of the sky: Meteor Shower's and Meteor Orb's burning rocks, Starfall's and Falling Star's arrows of light. Each lights its own mark as it comes, and lands on it. */
 const falling = (paint: Painter, cast: Cast, zone: Zone, skill: "meteorshower" | "starfall" | "meteororb" | "fallingstar", now: number) => {
   const burning = skill === "meteorshower" || skill === "meteororb";
-  const tint = tintOf(skill) === "fire" ? "fire" : "wind";
-  const many = skill === "meteorshower" || skill === "starfall";
-  const marks: readonly Spot[] = many ? starfallMarks(zone, zone.heading, JOB_SKILL_TABLE[skill].pulses, starfall(1, skill).step) : [zone];
-  const gapMs = many ? JOB_SKILL_TABLE[skill].gapMs : 0;
+  const tint = burning ? "fire" : "wind";
+  const several = skill === "meteorshower" || skill === "starfall";
+  const marks: readonly Spot[] = several ? starfallMarks(zone, zone.heading, JOB_SKILL_TABLE[skill].pulses, starfall(1, skill).step) : [zone];
+  const gapMs = several ? JOB_SKILL_TABLE[skill].gapMs : 0;
   marks.forEach(({ x, z }, n) => {
     const at = { x, z };
     const lands = zone.at + zone.lasts - (marks.length - 1 - n) * gapMs;
@@ -79,222 +85,313 @@ const falling = (paint: Painter, cast: Cast, zone: Zone, skill: "meteorshower" |
     const from = Math.max(zone.at, lands - 620);
     if (t < 0 && now >= from) {
       const due = clamp01((now - from) / Math.max(1, lands - from));
-      const up = 6.4 * (1 - due * due);
-      const lean = 1.5 * (1 - due * due);
-      paint.lay("release", `sky${n}`, { art: `glow-${tint}`, ...at, flat: true, wide: zone.size * (1.2 + 1.6 * due), opacity: 0.2 + 0.55 * due });
+      paint.lay("release", `sky${n}`, { art: `glow-${tint}`, ...at, flat: true, wide: zone.size * (1.2 + 1.6 * due), opacity: 0.15 + 0.35 * due });
+      // The wind winds in to where each of Starfall's will land.
+      if (skill === "starfall") paint.lay("release", `wind${n}`, { art: "spiral-wind", ...at, flat: true, wide: across(zone.size, RING_FILLS) * (1 - 0.5 * due), opacity: 0.8 * due, turn: paint.spin(3 * due) });
       // Its picture points straight down: leant to the way it falls.
-      paint.lay("release", `fall${n}`, { art: burning ? "meteor" : "light-arrow", x: at.x + lean, z: at.z, high: up, stands: true, wide: (burning ? 1.45 : 0.95) * (0.8 + 0.25 * cast.might), opacity: clamp01(due * 5), turn: 0.22 });
+      if (paint.moves) paint.lay("release", `fall${n}`, { art: burning ? "meteor" : "light-arrow", x: at.x + 1.5 * (1 - due * due), z: at.z, high: 6.4 * (1 - due * due), stands: true, wide: (burning ? 1.1 : 0.8) + (burning ? 0.55 : 0.4) * cast.might, opacity: clamp01(due * 5), turn: 0.22 });
     }
-    landing(paint, cast, `blow${n}`, { at, radius: zone.size, t, seed: zone.id + n, tint, ground: burning ? { art: "crater-fire", fills: CRATER_FILLS } : { art: "gust-wind", fills: RING_FILLS } });
+    // Three so close together would be three flashes in a second: only the last is at its full brightness (grand.test.ts counts them).
+    const last = n === marks.length - 1;
+    landing(paint, cast, `blow${n}`, { at, radius: zone.size, t, tint, bright: last ? 1 : 0.3 });
     if (t < 0 || t > AFTER_MS) return;
-    const left = 1 - clamp01((t - 500) / (AFTER_MS - 500));
+    const seed = zone.id + n;
+    const stays = staysMs(cast);
+    const left = 1 - clamp01((t - 0.35 * stays) / (0.65 * stays));
+    sparks(paint, cast, `spark${n}-`, at, t, tint, zone.size * 1.2, 640);
     if (burning) {
-      thrown(paint, `spark${n}`, at, t, { art: "ember-fire", most: 9, reach: zone.size * 1.15, up: 1.5, size: 0.34, ms: 720, seed: zone.id + n });
-      rising(paint, `ash${n}`, "after", at, now, left, { art: "ember-fire", most: 4, reach: zone.size * 0.6, up: 1.3, size: 0.2, ms: 1100, seed: zone.id + n });
-      paint.lay("after", `smoke${n}`, { art: "dust", ...at, high: 0.3 + 0.0006 * t, wide: zone.size * (0.9 + 0.0005 * t), opacity: 0.55 * clamp01(t / 300) * left });
+      scar(paint, cast, `crater${n}`, { art: "crater-fire", fills: CRATER_FILLS, at, radius: zone.size, t, turn: TAU * scatter(seed, 4) });
+      if (skill === "meteorshower") around(paint, `fire${n}-`, "after", at, { art: "flame-fire", count: paint.many(3), out: 0.45 * zone.size, from: n, wide: 0.6, up: left * (0.8 + 0.3 * paint.pulse(now / 90 + n)), opacity: left });
+      else stones(paint, cast, "stone", at, t, zone.size * 1.1, 9, seed);
+      if (paint.moves) paint.lay("after", `smoke${n}`, { art: "dust", ...at, high: 0.3 + 0.0006 * t, wide: zone.size * (0.9 + 0.0005 * t), opacity: 0.55 * clamp01(t / 300) * left });
     } else {
-      thrown(paint, `gleam${n}`, at, t, { art: "gleam-wind", most: 7, reach: zone.size * 1.1, up: 1.2, size: 0.5, ms: 640, seed: zone.id + n, spin: 1.5 });
-      plumes(paint, `plume${n}-`, at, zone.size, t, 4, zone.id + n);
+      // The star splits the ground, and arrows of light are left standing in it.
+      scar(paint, cast, `star${n}`, { art: "cracks-wind", fills: CRACKS_FILL, at, radius: zone.size, t, turn: TAU * scatter(seed, 4) });
+      around(paint, `stuck${n}-`, "after", at, { art: "light-arrow", count: skill === "starfall" ? 1 + paint.many(3) : 1, out: skill === "starfall" ? 0.5 * zone.size : 0, from: 1.1 * n, wide: skill === "starfall" ? 0.42 : 0.75, opacity: 0.9 * left });
+      plumes(paint, `plume${n}-`, at, zone.size, t, 3, seed);
     }
   });
-  if (layerOf(skill) === 3) flash(paint, cast, "flash", `glow-${tint}`, zone, now - (zone.at + zone.lasts), 0.55);
-};
-/** Feathers let go over a spot, rocking down to the ground. */
-const plumes = (paint: Painter, name: string, at: Spot, reach: number, t: number, most: number, seed: number) => {
-  if (t < 0) return;
-  for (let f = 0, all = paint.many(most); f < all; f++) {
-    const u = clamp01(t / (1500 + 500 * scatter(f, seed)));
-    const a = TAU * scatter(f + 1, seed);
-    const out = reach * (0.3 + 0.7 * easeOut(u));
-    paint.lay(t < 600 ? "release" : "after", `${name}${f}`, { art: "feather", x: at.x + Math.sin(a) * out + 0.18 * Math.sin(t / 260 + f), z: at.z + Math.cos(a) * out, high: 1.7 * (1 - u) * Math.min(1, t / 160), wide: 0.3, opacity: Math.min(1, 3 * (1 - u)), turn: 0.7 * Math.sin(t / 260 + f) + a });
-  }
+  flash(paint, cast, "flash", tint, zone, now - (zone.at + zone.lasts), 0.85 * lightOf(cast));
 };
 
-/** Dust rolling out along the ground from a heavy landing. */
-const dustOut = (paint: Painter, name: string, at: Spot, radius: number, t: number, most: number) => {
-  const settle = clamp01(t / 900);
-  for (let n = 0, all = paint.many(most); n < all && t >= 0 && settle < 1; n++) {
-    const a = (n / all) * TAU;
-    const out = radius * (0.5 + 0.45 * easeOut(settle));
-    paint.lay("release", `${name}${n}`, { art: "dust", x: at.x + Math.sin(a) * out, z: at.z + Math.cos(a) * out, high: 0.25 + 0.4 * settle, wide: 1.1 + 0.9 * settle, opacity: 0.85 * (1 - settle), turn: a });
-  }
-};
-
-/** The Warrior's leaps: the mark lights while they are in the air, then the ground splits out to the ring that was hit. Aftershock's second, wider ring follows. */
+/** The Warrior's leaps. Each opens the ground its own way: Leap cracks it, Earthquake splits it and heaves up slabs, Aftershock sends a second wave of them out, Guardian Leap sets shields round where it came down, Last Stand drives a great sword into it. */
 const quake = (paint: Painter, cast: Cast, zone: ZoneOf<"leap" | "earthquake" | "aftershock" | "guardianleap" | "laststand">, now: number) => {
-  const { skill } = zone;
+  const { skill, size, id } = zone;
   const t = now - zone.at - zone.lasts;
   const at = { x: zone.x, z: zone.z };
+  const stays = staysMs(cast);
+  const left = 1 - clamp01((t - 0.4 * stays) / (0.6 * stays));
   if (t < 0) {
     const due = clamp01((now - zone.at) / Math.max(1, zone.lasts));
-    paint.lay("release", "mark", { art: "sigil-warrior", ...at, flat: true, wide: across(zone.size, RING_FILLS) * (0.7 + 0.3 * due), opacity: 0.3 + 0.6 * due, turn: due });
+    paint.lay("release", "mark", { art: "ring-gold", ...at, flat: true, wide: across(size, RING_FILLS) * (0.7 + 0.3 * due), opacity: 0.25 + 0.55 * due });
+    if (skill === "laststand" && paint.moves) paint.lay("release", "sword", { art: "sword-gold", ...at, stands: true, high: 5.5 * (1 - due * due), wide: 0.8 + 0.4 * cast.might, opacity: clamp01(due * 3) });
     return;
   }
-  landing(paint, cast, "blow", { at, radius: zone.size, t, seed: zone.id, tint: "gold", ground: { art: "cracks-gold", fills: CRACKS_FILL } });
-  thrown(paint, "stone", at, t, { art: "shard", most: 12, reach: zone.size * 1.05, up: 1.9, size: 0.42, ms: 820, seed: zone.id, spin: 5 });
-  thrown(paint, "spark", at, t, { art: "ember-gold", most: 8, reach: zone.size, up: 1.3, size: 0.3, ms: 600, seed: zone.id + 40 });
-  dustOut(paint, "dust", at, zone.size, t, 7);
-  rising(paint, "ash", "after", at, now, 1 - clamp01((t - 600) / (AFTER_MS - 600)), { art: "ember-gold", most: 7, reach: zone.size * 0.85, up: 1.2, size: 0.2, ms: 1200, seed: zone.id });
+  landing(paint, cast, "blow", { at, radius: size, t, tint: "gold" });
+  const beat = t < 600 ? "release" : "after";
+  const risen = paint.grow(t, 220);
+  if (skill === "leap") scar(paint, cast, "ground", { art: "cracks-gold", fills: CRACKS_FILL, at, radius: size, t, turn: TAU * scatter(id, 4) });
+  if (skill === "earthquake" || skill === "aftershock") {
+    const splits = 3 + (cast.rank > 0.4 ? 1 : 0) + (skill === "aftershock" ? 1 : 0);
+    for (let n = 0; n < splits; n++) split(paint, cast, `split${n}`, { at, heading: TAU * (n / splits + 0.06 * scatter(n, id)) + id, long: size, t });
+    around(paint, "slab", beat, at, { art: "slab", count: 2 + paint.many(5), out: 0.72 * size, from: 0.4, wide: 0.5 + 0.2 * cast.might, up: risen * (0.6 + 0.4 * left), opacity: left });
+  }
+  if (skill === "guardianleap") {
+    paint.lay(beat, "light", { art: "rays-holy", ...at, flat: true, wide: across(size * risen, RING_FILLS), opacity: 0.8 * left });
+    around(paint, "shield", beat, at, { art: "shield-gold", count: 3 + paint.many(3), out: 0.8 * size, wide: 0.6 + 0.2 * cast.might, up: risen, opacity: 0.95 * left });
+  }
+  if (skill === "laststand") {
+    scar(paint, cast, "ground", { art: "cracks-gold", fills: CRACKS_FILL, at, radius: size, t });
+    around(paint, "shield", beat, at, { art: "shield-gold", count: 2 + paint.many(3), out: 0.82 * size, from: 0.5, wide: 0.6, up: risen, opacity: 0.85 * left });
+    paint.lay(beat, "sword", { art: "sword-gold", ...at, stands: true, wide: 0.8 + 0.4 * cast.might, opacity: left });
+  }
+  stones(paint, cast, "stone", at, t, size * 1.05, skill === "guardianleap" ? 5 : 9, id);
+  sparks(paint, cast, "spark", at, t, skill === "guardianleap" ? "holy" : "gold", size * 1.15, 640);
+  dustOut(paint, "dust", at, size, t, 5);
   if (skill === "aftershock") {
     const row = JOB_SKILL_TABLE.aftershock;
     const again = t - row.ringMs;
-    landing(paint, cast, "again", { at, radius: row.ringRadius, t: again, seed: zone.id + 1, tint: "gold" });
-    dustOut(paint, "roll", at, row.ringRadius, again, 6);
+    landing(paint, { ...cast, layer: 1 }, "again", { at, radius: row.ringRadius, t: again, tint: "gold", bright: 0.6 });
+    if (again >= 0) around(paint, "wave", "release", at, { art: "slab", count: 3 + paint.many(6), out: 0.88 * row.ringRadius, wide: 0.55 + 0.2 * cast.might, up: Math.sin(Math.PI * clamp01(again / 700)), opacity: 1 - clamp01((again - 400) / 400) });
+    scar(paint, cast, "againcrack", { art: "cracks-gold", fills: CRACKS_FILL, at, radius: row.ringRadius, t: again, turn: 1, stays: 0.7 * stays });
+    dustOut(paint, "roll", at, row.ringRadius, again, 5);
   }
-  if (layerOf(skill) === 3) flash(paint, cast, "flash", "glow-gold", at, t, 0.7);
+  flash(paint, cast, "flash", "gold", at, t, 1.1 * lightOf(cast));
 };
 
-/** A held blow on one monster: the ground under it splits, in red. */
+/** A held blow on one monster: Crushing Blow cleaves the ground under it, Stagger Blow breaks it open three ways, slabs thrown up behind. */
 const crush = (paint: Painter, cast: Cast, zone: ZoneOf<"crushingblow" | "staggerblow">, now: number) => {
   const row = JOB_SKILL_TABLE[zone.skill];
   const t = now - zone.at - row.hitsAtMs[0];
-  // Where the sword comes down (CrushingBlowFx), and as wide as that draws it: it hits one monster, so it has no area.
-  const at = ahead(zone, zone.heading, Math.min(zone.size, 1.5));
   if (t < 0) return;
-  landing(paint, cast, "blow", { at, radius: 1.4, t, seed: zone.id, tint: "crimson", ground: { art: "cracks-gold", fills: CRACKS_FILL } });
-  thrown(paint, "stone", at, t, { art: "shard", most: 8, reach: 1.6, up: 1.8, size: 0.38, ms: 760, seed: zone.id, spin: 5 });
-  thrown(paint, "spark", at, t, { art: "ember-crimson", most: 8, reach: 1.7, up: 1.3, size: 0.3, ms: 620, seed: zone.id + 40 });
-  flash(paint, cast, "flash", "glow-crimson", at, t, lightOf(zone.skill));
+  const stagger = zone.skill === "staggerblow";
+  // Where the sword comes down (CrushingBlowFx). It hits one monster, so nothing here has an edge.
+  const at = ahead(zone, zone.heading, Math.min(zone.size, 1.5));
+  const long = 1 + cast.might;
+  for (const [n, off] of (stagger ? [-0.65, 0, 0.65] : [0]).entries()) split(paint, cast, `split${n}`, { at: ahead(at, zone.heading, -0.35), heading: zone.heading + off, long: long * (off ? 0.8 : 1.1), t });
+  struck(paint, cast, "blow", at, t, "crimson", 1.25);
+  cuts(paint, cast, "cut", at, t, stagger ? 2 : 1, { art: "cut-gold", big: 1.3, from: -0.75, gapMs: 90 });
+  if (stagger) {
+    const stays = staysMs(cast);
+    const left = 1 - clamp01((t - 0.4 * stays) / (0.6 * stays));
+    for (const [n, off] of [-0.85, -0.3, 0.3, 0.85].entries()) paint.lay(t < 600 ? "release" : "after", `slab${n}`, { art: "slab", ...ahead(at, zone.heading + off, 0.8 * long), stands: true, wide: 0.5 + 0.22 * cast.might, stretch: paint.grow(t - 40 * n, 200) * (0.6 + 0.4 * left), opacity: t < 40 * n ? 0 : left });
+  }
+  stones(paint, cast, "stone", at, t, 1.6, 7, zone.id);
+  flash(paint, cast, "flash", "crimson", at, t, lightOf(cast));
 };
 
 /** Cleave: the arc it swept, lit out to its reach. */
-const cleave = (paint: Painter, zone: ZoneOf<"cleave">, now: number) => {
+const cleave = (paint: Painter, cast: Cast, zone: ZoneOf<"cleave">, now: number) => {
   const t = now - zone.at - JOB_SKILL_TABLE.cleave.hitsAtMs[0];
   if (t < 0 || t > 700) return;
-  paint.lay("release", "arc", { art: "slash-gold", x: zone.x, z: zone.z, flat: true, wide: sweepAcross(zone.size) * (0.6 + 0.4 * easeOut(clamp01(t / 120))), opacity: 1 - clamp01((t - 120) / 380), turn: along(zone.heading) });
+  paint.lay("release", "arc", { art: "slash-gold", x: zone.x, z: zone.z, flat: true, wide: sweepAcross(zone.size) * (0.6 + 0.4 * paint.grow(t, 120)), opacity: 1 - clamp01((t - 120) / 380), turn: along(zone.heading) });
+  if (cast.rank > 0.4 && t > 90) paint.lay("release", "arc2", { art: "slash-gold", x: zone.x, z: zone.z, flat: true, wide: 0.66 * sweepAcross(zone.size), opacity: 0.8 * (1 - clamp01((t - 160) / 340)), turn: along(zone.heading) });
   const at = ahead(zone, zone.heading, zone.size * 0.5);
-  thrown(paint, "spark", at, t, { art: "ember-gold", most: 10, reach: zone.size * 0.6, up: 1, size: 0.28, ms: 560, seed: zone.id });
+  sparks(paint, cast, "spark", at, t, "gold", zone.size * (0.5 + 0.3 * cast.might));
   dustOut(paint, "dust", at, zone.size * 0.6, t, 4);
 };
 
 /** Whirlwind, Fan of Knives, Blade Storm and Cyclone: blades all the way round, from `at`, which moves with a Rogue who walks. */
 const whirl = (paint: Painter, cast: Cast, zone: ZoneOf<"whirlwind" | "fanofknives" | "bladestorm" | "cyclone">, at: Spot, now: number) => {
-  const { skill } = zone;
+  const { skill, size, id } = zone;
   const hits: readonly number[] = JOB_SKILL_TABLE[skill].hitsAtMs;
   const t = now - zone.at;
   const last = hits[hits.length - 1];
   if (t < 0 || t > last + 700) return;
   const tint = skill === "whirlwind" ? "gold" : "shadow";
-  spinning(paint, "spin", at, zone.size, t, 1 - clamp01((t - last) / 420), tint);
-  hits.forEach((hit, n) => thrown(paint, `cut${n}-`, at, t - hit, { art: LOOK[tint].mote, most: 9 - hits.length, reach: zone.size * 1.05, up: 0.9, size: 0.28, ms: 420, seed: zone.id + n }));
-  if (skill === "whirlwind") dustOut(paint, "dust", at, zone.size, t - last, 6);
-  else rising(paint, "smoke", "gather", at, now, 0.6 * (1 - clamp01((t - last) / 600)), { art: "smoke-shadow", most: 4, reach: zone.size * 0.6, up: 0.7, size: 0.8, ms: 900, seed: zone.id });
-  flash(paint, cast, "flash", `glow-${tint}`, at, t - hits[0], lightOf(skill));
+  const left = 1 - clamp01((t - last) / 420);
+  spinning(paint, cast, "spin", at, size, t, left, tint);
+  hits.forEach((hit, n) => sparks(paint, cast, `cut${n}-`, at, t - hit, tint, size * 1.05, 380));
+  if (skill === "whirlwind") {
+    dustOut(paint, "dust", at, size, t - last, 6);
+    stones(paint, cast, "stone", at, t - last, size, 6, id);
+  } else {
+    // A fan of them goes out; a storm of them goes round, standing.
+    const blades = skill === "fanofknives" ? paint.many(8) : 2 + paint.many(skill === "cyclone" ? 6 : 4);
+    const out = skill === "fanofknives" ? size * 0.92 * paint.grow(t, 300) : 0.7 * size;
+    for (let n = 0; n < blades; n++) {
+      const a = (n / blades) * TAU + (skill === "fanofknives" ? 0 : paint.spin(-t / 120));
+      paint.lay("release", `blade${n}`, { art: "cut-shadow", ...ahead(at, a, out), high: 0.45, wide: 0.6 + 0.5 * cast.might, opacity: left, turn: along(a) - Math.PI / 4 });
+    }
+    if (skill === "cyclone") around(paint, "wall", "release", at, { art: "pillar-shadow", count: 5, out: 0.85 * size, from: paint.spin(-t / 300), wide: 0.9, up: 0.8, opacity: 0.7 * left });
+    if (skill !== "fanofknives") rising(paint, "smoke", "gather", at, now, 0.6 * left, { art: "smoke-shadow", most: 4, reach: size * 0.6, up: 0.7, size: 0.9, ms: 900, seed: id });
+  }
+  flash(paint, cast, "flash", tint, at, t - hits[0], lightOf(cast));
 };
 
-/** Dagger Volley and Barbed Volley: the fan they cross, lit out to its edge. */
+/** Dagger Volley and Barbed Volley: the fan they cross, lit out to its edge. The barbs stay in the ground, smoking. */
 const volley = (paint: Painter, cast: Cast, zone: ZoneOf<"daggervolley" | "barbedvolley">, now: number) => {
   const t = now - zone.at - JOB_SKILL_TABLE[zone.skill].hitsAtMs[0];
+  if (t < -120 || t > 900) return;
   const out = clamp01((t + 120) / 260);
-  if (t < -120 || t > 700) return;
+  const barbed = zone.skill === "barbedvolley";
   paint.lay("release", "fan", { art: "fan-shadow", x: zone.x, z: zone.z, flat: true, wide: sweepAcross(zone.size * easeOut(out)), opacity: 1 - clamp01((t - 160) / 420), turn: along(zone.heading) });
-  for (const side of [-0.4, 0, 0.4]) struck(paint, cast, `tip${side}`, ahead(zone, zone.heading + side, zone.size * 0.85), t - 60, "shadow", zone.id + side, 0.8);
-  flash(paint, cast, "flash", "glow-shadow", zone, t, lightOf(zone.skill));
+  const knives = 2 + paint.many(barbed ? 6 : 4);
+  for (let n = 0; n < knives; n++) {
+    const heading = zone.heading + 0.5 * ((2 * n) / (knives - 1) - 1);
+    paint.lay("release", `knife${n}`, { art: "cut-shadow", ...ahead(zone, heading, zone.size * 0.9 * easeOut(out)), high: 0.45, wide: 0.7 + 0.5 * cast.might, opacity: 1 - clamp01((t - 200) / 300), turn: along(heading) - Math.PI / 4 });
+    if (barbed && t > 60 && n % 2 === 0) paint.lay("release", `barb${n}`, { art: "thorn", ...ahead(zone, heading, zone.size * (0.6 + 0.25 * scatter(n, 2))), stands: true, wide: 0.6, stretch: paint.grow(t - 60, 180), opacity: 1 - clamp01((t - 500) / 400) });
+  }
+  sparks(paint, cast, "spark", ahead(zone, zone.heading, zone.size * 0.75), t, "shadow", 1 + cast.might);
+  flash(paint, cast, "flash", "shadow", zone, t, lightOf(cast));
 };
 
-/** Smoke Bomb and Smoke Screen: a dark pool, smoke boiling up out of it for as long as it hides them. */
+/** Smoke Bomb and Smoke Screen: a dark pool under the cloud (SmokeBombFx), wisps coming off it for as long as it hides them. */
 const smoke = (paint: Painter, zone: Zone, now: number) => {
   const t = now - zone.at;
   if (t < 0 || t > zone.lasts + 300) return;
   const left = clamp01((zone.lasts + 300 - t) / 500);
   const at = { x: zone.x, z: zone.z };
-  paint.lay("gather", "pool", { art: "swirl-shadow", ...at, flat: true, wide: across(zone.size * easeOut(clamp01(t / 260)), RING_FILLS), opacity: 0.75 * left, turn: now / 1100 });
-  rising(paint, "puff", "gather", at, now, 0.85 * left, { art: "smoke-shadow", most: 8, reach: zone.size * 0.8, up: 1.1, size: 1.3, ms: 1500, seed: zone.id });
-  if (t < 500) paint.lay("release", "burst", { art: "ring-shadow", ...at, flat: true, wide: across(zone.size * easeOut(t / 500), RING_FILLS), opacity: 1 - t / 500 });
+  paint.lay("gather", "pool", { art: "swirl-shadow", ...at, flat: true, wide: across(zone.size * paint.grow(t, 260), RING_FILLS), opacity: 0.75 * left, turn: paint.spin(now / 1100) });
+  if (zone.skill === "smokescreen") paint.lay("gather", "gust", { art: "gust-shadow", ...at, flat: true, wide: across(zone.size * paint.grow(t, 260), RING_FILLS), opacity: 0.7 * left, turn: paint.spin(-now / 700) });
+  rising(paint, "puff", "gather", at, now, 0.85 * left, { art: "smoke-shadow", most: 7, reach: zone.size * 0.8, up: 1.1, size: 1.3, ms: 1500, seed: zone.id });
+  if (t < 500) paint.lay("release", "ring", { art: "ring-shadow", ...at, flat: true, wide: across(zone.size * paint.grow(t, 500), RING_FILLS), opacity: 1 - t / 500 });
 };
 
-/** Nova Step and Shock Step: a bolt of blue where the Mage lands. */
+/** Nova Step and Shock Step: Nova Step's marks blow out to where it reached; Shock Step calls lightning down all round. */
 const nova = (paint: Painter, cast: Cast, zone: ZoneOf<"novastep" | "shockstep">, now: number) => {
   const t = now - zone.at - JOB_SKILL_TABLE[zone.skill].hitsAtMs[0];
   const at = { x: zone.x, z: zone.z };
-  landing(paint, cast, "blow", { at, radius: zone.size, t, seed: zone.id, tint: "storm", ...(zone.skill === "shockstep" ? { ground: { art: "cracks-storm" as const, fills: CRACKS_FILL } } : {}) });
-  thrown(paint, "spark", at, t, { art: "ember-storm", most: 11, reach: zone.size * 1.05, up: 1.4, size: 0.32, ms: 600, seed: zone.id });
-  flash(paint, cast, "flash", "glow-storm", at, t, lightOf(zone.skill));
+  landing(paint, cast, "blow", { at, radius: zone.size, t, tint: "storm" });
+  sparks(paint, cast, "spark", at, t, "storm", zone.size * 1.15, 620);
+  if (zone.skill === "novastep") scar(paint, cast, "ringmark", { art: "runes-storm", fills: RING_FILLS, at, radius: zone.size, t, turn: paint.spin(t / 900), stays: 0.6 * staysMs(cast) });
+  else {
+    scar(paint, cast, "ground", { art: "cracks-storm", fills: CRACKS_FILL, at, radius: zone.size, t });
+    // Down once and gone, dimmer as they go: lightning that flickered would be flashes.
+    if (t >= 0) around(paint, "bolt", "release", at, { art: "bolt-storm", count: 2 + paint.many(4), out: 0.7 * zone.size, from: 0.3, wide: 0.6 + 0.2 * cast.might, opacity: 1 - clamp01((t - 90) / 420) });
+  }
+  flash(paint, cast, "flash", "storm", at, t, lightOf(cast));
 };
 
-/** Group Heal, Guardian Light and Lifeward: a flower of light opens to the edge of who it reached, gleams going up from it. */
+/** Group Heal opens a flower out to who it reached, Guardian Light a sun with a ring of shields, Lifeward a wreath with light standing round it. */
 const blessing = (paint: Painter, cast: Cast, zone: ZoneOf<"groupheal" | "guardianlight" | "lifeward">, now: number) => {
+  const { skill, size } = zone;
   const t = now - zone.at;
   if (t < 0 || t > AFTER_MS) return;
   const at = { x: zone.x, z: zone.z };
-  const open = easeOut(clamp01(t / 420));
-  landing(paint, cast, "blow", { at, radius: zone.size, t, seed: zone.id, tint: "holy" });
-  paint.lay(t < 900 ? "release" : "after", "flower", { art: "sigil-holy", ...at, flat: true, wide: across(zone.size * open, RING_FILLS), opacity: 0.95 * (1 - clamp01((t - 500) / 1100)), turn: 0.4 * open + t / 4000 });
-  rising(paint, "gleam", t < 900 ? "release" : "after", at, now, 1 - clamp01((t - 700) / 1300), { art: "gleam-holy", most: 11, reach: zone.size * 0.9, up: 1.9, size: 0.46, ms: 1100, seed: zone.id });
-  flash(paint, cast, "flash", "glow-holy", at, t, lightOf(zone.skill));
+  const open = paint.grow(t, 420);
+  const beat = t < 900 ? "release" : "after";
+  landing(paint, { ...cast, layer: Math.min(2, cast.layer) }, "blow", { at, radius: size, t, tint: "holy" });
+  const art = skill === "groupheal" ? "sigil-holy" : skill === "guardianlight" ? "rays-holy" : "wreath-holy";
+  paint.lay(beat, "flower", { art, ...at, flat: true, wide: across(size * open, RING_FILLS), opacity: 0.95 * (1 - clamp01((t - 500) / 1100)), turn: paint.spin(0.4 * open + t / 4000) });
+  if (skill === "guardianlight") around(paint, "shield", beat, at, { art: "shield-holy", count: 3 + paint.many(4), out: 0.72 * size, wide: 0.85, up: open, opacity: 0.95 * (1 - clamp01((t - 700) / 700)) });
+  if (skill === "lifeward") {
+    paint.lay(beat, "flower2", { art: "sigil-holy", ...at, flat: true, wide: across((0.4 + 0.25 * cast.might) * size * open, RING_FILLS), opacity: 0.8 * (1 - clamp01((t - 700) / 1100)), turn: paint.spin(-t / 3000) });
+    around(paint, "light", beat, at, { art: "pillar-holy", count: 2 + paint.many(8), out: 0.86 * size, wide: 0.6 + 0.35 * cast.might, up: 0.6 + 0.6 * open, opacity: 0.9 * clamp01(t / 200) * (1 - clamp01((t - 700) / 900)) });
+    paint.lay("release", "wings", { art: "wings-gold", ...at, high: 1.3, wide: 1.4 + 2 * cast.might, opacity: clamp01(t / 120) * (1 - clamp01((t - 600) / 500)) });
+  }
+  rising(paint, "gleam", beat, at, now, 1 - clamp01((t - 700) / 1300), { art: "gleam-holy", most: 8, reach: size * 0.9, up: 1.9, size: 0.5, ms: 1100, seed: zone.id });
+  flash(paint, cast, "flash", "holy", at, t, 0.8 * lightOf(cast));
 };
 
-/** Sanctuary and Hallowed Ground: the flower stays, turning slowly, and swells a little with each second's heal. */
+/** Sanctuary: the flower stays, turning slowly, and swells a little with each second's heal. Hallowed Ground is a wreathed sun with fires round it. */
 const hallow = (paint: Painter, cast: Cast, zone: ZoneOf<"sanctuary" | "hallowedground">, now: number) => {
   const t = now - zone.at;
   if (t < 0 || t > zone.lasts + 300) return;
+  const { size } = zone;
   const left = clamp01((zone.lasts + 300 - t) / 600);
   const at = { x: zone.x, z: zone.z };
-  const tick = 1 - (t % 1000) / 1000;
-  if (t < 700) landing(paint, cast, "blow", { at, radius: zone.size, t, seed: zone.id, tint: "holy" });
-  paint.lay("release", "flower", { art: "sigil-holy", ...at, flat: true, wide: across(zone.size * easeOut(clamp01(t / 420)), RING_FILLS), opacity: left * (0.42 + 0.2 * tick * tick), turn: t / 5200 });
-  paint.lay("aura", "light", { art: "glow-holy", ...at, flat: true, wide: 2.3 * zone.size, opacity: left * (0.3 + 0.2 * tick * tick) });
-  rising(paint, "gleam", "aura", at, now, 0.8 * left, { art: "gleam-holy", most: 7, reach: zone.size * 0.9, up: 1.5, size: 0.4, ms: 1700, seed: zone.id });
-  if (zone.skill === "hallowedground") rising(paint, "burn", "aura", at, now, 0.8 * left, { art: "ember-fire", most: 5, reach: zone.size * 0.9, up: 0.9, size: 0.26, ms: 1100, seed: zone.id + 9 });
+  const open = paint.grow(t, 420);
+  const tick = paint.moves ? (1 - (t % 1000) / 1000) ** 2 : 0.3;
+  const burning = zone.skill === "hallowedground";
+  if (t < 700) landing(paint, { ...cast, layer: Math.min(2, cast.layer) }, "blow", { at, radius: size, t, tint: "holy" });
+  paint.lay("release", "flower", { art: burning ? "wreath-holy" : "sigil-holy", ...at, flat: true, wide: across(size * open, RING_FILLS), opacity: left * (0.45 + 0.2 * tick), turn: paint.spin(t / 5200) });
+  if (burning) {
+    paint.lay("release", "flower2", { art: "rays-holy", ...at, flat: true, wide: across(0.8 * size * open, RING_FILLS), opacity: left * (0.35 + 0.2 * tick), turn: paint.spin(-t / 6000) });
+    around(paint, "fire", "aura", at, { art: "flame-fire", count: 3 + paint.many(4), out: 0.9 * size, wide: 0.75, up: open * (0.85 + 0.2 * paint.pulse(now / 100)), opacity: 0.9 * left });
+  }
+  if (!burning) paint.lay("release", "flower2", { art: "wreath-holy", ...at, flat: true, wide: across(size * open, RING_FILLS), opacity: left * 0.6, turn: paint.spin(-t / 6000) });
+  paint.lay("aura", "light", { art: "glow-holy", ...at, flat: true, wide: 2.3 * size, opacity: left * (0.3 + 0.2 * tick) });
+  rising(paint, "gleam", "aura", at, now, 0.8 * left, { art: "gleam-holy", most: 6, reach: size * 0.9, up: 1.5, size: 0.42, ms: 1700, seed: zone.id });
 };
 
-/** Warp and Singularity: a hole in the ground with light falling into it. A Singularity ends with a bang. */
+/** Warp and Singularity: a hole in the ground with light falling into it. A Singularity has a second, turning against it, and ends with a bang. */
 const wormhole = (paint: Painter, cast: Cast, zone: ZoneOf<"warp" | "singularity">, now: number) => {
   const t = now - zone.at;
   if (t < 0) return;
+  const { size } = zone;
   const at = { x: zone.x, z: zone.z };
   const closing = clamp01((t - zone.lasts) / 260);
   const deep = zone.skill === "singularity";
   if (closing < 1) {
-    paint.lay("release", "hole", { art: "swirl-arcane", ...at, flat: true, wide: across(zone.size * easeOut(clamp01(t / 260)) * (1 - 0.7 * closing), RING_FILLS), opacity: 1 - closing, turn: t / (deep ? 170 : 260) });
-    paint.lay("release", "edge", { art: "ring-arcane", ...at, flat: true, wide: across(zone.size * easeOut(clamp01(t / 260)), RING_FILLS), opacity: 0.55 * (1 - closing) });
-    for (let n = 0, all = paint.many(9); n < all; n++) {
-      const u = (t / 700 + n / all) % 1;
-      const a = (n / all) * TAU + 2.4 * u + t / 900;
-      const out = zone.size * (1 - u * u);
-      paint.lay("release", `drawn${n}`, { art: "ember-arcane", x: at.x + Math.sin(a) * out, z: at.z + Math.cos(a) * out, high: 0.35 * (1 - u), wide: 0.34 * (1 - 0.5 * u), opacity: Math.sin(Math.PI * u) * (1 - closing) });
+    const open = paint.grow(t, 260);
+    paint.lay("release", "light", { art: "glow-arcane", ...at, flat: true, wide: size * (1.6 + 1.5 * cast.might) * open, opacity: 0.6 * (1 - closing) });
+    paint.lay("release", "hole", { art: "swirl-arcane", ...at, flat: true, wide: across(size * open * (1 - 0.7 * closing), RING_FILLS), opacity: 1 - closing, turn: paint.spin(t / (deep ? 170 : 260)) });
+    paint.lay("release", "edge", { art: "ring-arcane", ...at, flat: true, wide: across(size * open, RING_FILLS), opacity: 0.75 * (1 - closing) });
+    paint.lay("release", "edge2", { art: "runes-arcane", ...at, flat: true, wide: across(size * open * (deep ? 1 : 0.8), RING_FILLS), opacity: 0.9 * (1 - closing), turn: paint.spin(-t / 700) });
+    if (deep) paint.lay("release", "hole2", { art: "swirl-shadow", ...at, flat: true, wide: across(0.6 * size * open, RING_FILLS), opacity: 1 - closing, turn: paint.spin(-t / 130) });
+    // Marks and stones pulled in off the ground and down.
+    for (let n = 0, all = paint.moves ? paint.many(deep ? 14 : 9) : 0; n < all; n++) {
+      const u = (t / 800 + n / all) % 1;
+      const out = size * (1 - u * u);
+      paint.lay("release", `drawn${n}`, { art: n % 2 ? "glyph-arcane" : "shard", ...ahead(at, (n / all) * TAU + 2.4 * u + t / 900, out), high: 0.9 * (1 - u), wide: (n % 2 ? 0.55 : 0.36) * (1 - 0.6 * u), opacity: Math.sin(Math.PI * u) * (1 - closing), turn: 3 * u });
     }
   }
   if (!deep) return;
-  landing(paint, cast, "bang", { at, radius: zone.size, t: t - zone.lasts, seed: zone.id, tint: "arcane" });
-  thrown(paint, "spark", at, t - zone.lasts, { art: "ember-arcane", most: 11, reach: zone.size, up: 1.5, size: 0.32, ms: 700, seed: zone.id });
-  flash(paint, cast, "flash", "glow-arcane", at, t - zone.lasts, lightOf(zone.skill));
+  const end = t - zone.lasts;
+  landing(paint, cast, "bang", { at, radius: size, t: end, tint: "arcane" });
+  sparks(paint, cast, "spark", at, end, "arcane", 1.15 * size, 700);
+  if (end >= 0) around(paint, "bolt", "release", at, { art: "bolt-arcane", count: 2 + paint.many(3), out: 0.6 * size, wide: 0.8, opacity: 1 - clamp01((end - 90) / 420) });
+  flash(paint, cast, "flash", "arcane", at, end, lightOf(cast));
 };
 
-/** Arcane Orb and its upgrades: light under the orb as it rolls, sparks let go along its way, a burst where it stops. */
+/** Arcane Orb and its upgrades: light and marks under the orb as it rolls. The first fades out; Orb Explosion bursts its marks outwards; Chain Reaction bursts, and brings lightning down with it. */
 const orb = (paint: Painter, cast: Cast, zone: ZoneOf<"arcaneorb" | "orbexplosion" | "chainreaction">, now: number) => {
   const t = now - zone.at;
   if (t < 0) return;
-  const { speed } = JOB_SKILL_TABLE[zone.skill];
-  const gone = (ms: number) => ahead(zone, zone.heading, (Math.min(ms, zone.lasts) / 1000) * speed);
+  const { skill, size, lasts } = zone;
+  const { speed } = JOB_SKILL_TABLE[skill];
+  const gone = (ms: number) => ahead(zone, zone.heading, (Math.max(0, Math.min(ms, lasts)) / 1000) * speed);
   const here = gone(t);
-  const left = 1 - clamp01((t - zone.lasts) / 200);
-  paint.lay("release", "light", { art: "glow-arcane", ...here, flat: true, wide: 3.6 * zone.size, opacity: 0.85 * left });
-  paint.lay("release", "turn", { art: "sigil-arcane", ...here, flat: true, wide: across(zone.size, RING_FILLS), opacity: 0.85 * left, turn: t / 240 });
-  wayOf(paint, "way", gone(t - 480), here, "arcane", 1.5 * zone.size, 0.8 * left);
-  for (let n = 0; n * 110 < Math.min(t, zone.lasts); n++) thrown(paint, `bit${n}-`, gone(n * 110), t - n * 110, { art: "ember-arcane", most: 2, reach: zone.size, up: 0.8, size: 0.28, ms: 480, seed: zone.id + n });
-  const end = t - zone.lasts;
-  struck(paint, cast, "end", gone(zone.lasts), end, "arcane", zone.id, 1.5);
-  flash(paint, cast, "flash", "glow-arcane", here, end, lightOf(zone.skill));
+  const left = 1 - clamp01((t - lasts) / 200);
+  paint.lay("release", "light", { art: "glow-arcane", ...here, flat: true, wide: (2.6 + 1.3 * cast.might) * size, opacity: 0.85 * left });
+  paint.lay("release", "ring", { art: "runes-arcane", ...here, flat: true, wide: across(size, RING_FILLS), opacity: left, turn: paint.spin(t / 240) });
+  wayOf(paint, "way", gone(t - 480), here, "trail-arcane", 1.5 * size, 0.9 * left);
+  for (let n = 0, all = 1 + cast.layer; n < all; n++) paint.lay("release", `mark${n}`, { art: "glyph-arcane", ...ahead(here, (n / all) * TAU + paint.spin(t / 180), 0.75 * size), high: 0.55, wide: 0.4 + 0.15 * cast.might, opacity: left });
+  const end = t - lasts;
+  const at = gone(lasts);
+  struck(paint, cast, "end", at, end, "arcane", skill === "arcaneorb" ? 1 : 1.5);
+  if (end < 0 || skill === "arcaneorb") return;
+  const flown = paint.grow(end, 520);
+  for (let n = 0, all = 3 + paint.many(5); n < all && end < 620; n++) paint.lay("release", `thrown${n}`, { art: "glyph-arcane", ...ahead(at, (n / all) * TAU, (1 + 0.9 * cast.might) * flown), high: 0.5 + 0.5 * Math.sin(Math.PI * flown), wide: 0.6, opacity: 1 - clamp01((end - 200) / 420), turn: paint.spin(2 * flown) });
+  if (skill === "chainreaction") for (const [n, off] of [[0, 0], [1, -1.5], [2, 1.5]] as const) {
+    const since = end - 110 * n;
+    if (since >= 0) paint.lay("release", `bolt${n}`, { art: "bolt-arcane", x: at.x + off, z: at.z + 0.2 * n, stands: true, wide: 0.7 + 0.25 * cast.might, opacity: 1 - clamp01((since - 90) / 380) });
+  }
+  flash(paint, cast, "flash", "arcane", here, end, lightOf(cast));
 };
 
-/** Arrow Rain and Arrow Storm: the ground they fall on, lit to its edge, wind going round it and gleams where arrows land. */
-const rain = (paint: Painter, zone: Zone, now: number) => {
+/** What bursts round a monster that was hit: Ballista Bolt's shock, each of an orb's, Sky Hunter's dive. Its ring ends exactly where the burst does. */
+export const burstOf = (paint: Painter, cast: Cast, { x, z, radius }: Of<"stomp">, skill: BurstSkill, t: number) => {
+  if (t < 0) return;
+  const at = { x, z };
+  const tint = tintOf(skill);
+  landing(paint, { ...cast, layer: 1 }, "burst", { at, radius, t, tint, bright: 0.55 });
+  sparks(paint, { ...cast, layer: 1 }, "bits", at, t, tint, radius * 1.1);
+  if (skill === "chainreaction" && t < 480) paint.lay("release", "chain", { art: "bolt-arcane", ...at, stands: true, wide: 0.6 + 0.2 * cast.might, opacity: 1 - clamp01((t - 90) / 380) });
+};
+
+/** Arrow Rain: the ground they fall on, lit to its edge, gleams where they land. Arrow Storm: the wind tearing round it, and arrows left standing. */
+const rain = (paint: Painter, cast: Cast, zone: Zone, now: number) => {
   const t = now - zone.at;
   const left = clamp01(t / 160) * clamp01((zone.lasts + 300 - t) / 300);
-  if (t < 0 || left <= 0) return;
   const at = { x: zone.x, z: zone.z };
-  paint.lay("release", "mark", { art: "sigil-archer", ...at, flat: true, wide: across(zone.size, RING_FILLS), opacity: 0.6 * left, turn: t / 1500 });
-  paint.lay("release", "wind", { art: "gust-wind", ...at, flat: true, wide: across(zone.size, RING_FILLS), opacity: 0.9 * left, turn: -t / 190 });
-  paint.lay("release", "light", { art: "glow-wind", ...at, flat: true, wide: 2.5 * zone.size, opacity: 0.5 * left });
-  for (let n = 0, all = paint.many(8); n < all; n++) {
-    const u = (t / 340 + n / all) % 1;
-    const lap = Math.floor(t / 340 + n / all);
-    const a = TAU * scatter(n, lap);
-    const out = zone.size * 0.92 * Math.sqrt(scatter(lap, n + 3));
-    paint.lay("release", `hit${n}`, { art: "gleam-wind", x: at.x + Math.sin(a) * out, z: at.z + Math.cos(a) * out, high: 0.1, wide: 0.75 * (0.5 + u), opacity: left * (1 - u) });
+  const storm = zone.skill === "arrowstorm";
+  if (t >= 0 && left > 0) {
+    paint.lay("release", "mark", { art: storm ? "spiral-wind" : "sigil-archer", ...at, flat: true, wide: across(zone.size, RING_FILLS), opacity: 0.85 * left, turn: paint.spin(storm ? t / 260 : t / 1500) });
+    paint.lay("release", "wind", { art: "ring-wind", ...at, flat: true, wide: across(zone.size, RING_FILLS), opacity: 0.8 * left });
+    if (storm) paint.lay("release", "gust", { art: "gust-wind", ...at, flat: true, wide: across(0.75 * zone.size, RING_FILLS), opacity: 0.9 * left, turn: paint.spin(-t / 150) });
+    paint.lay("release", "light", { art: "glow-wind", ...at, flat: true, wide: 2.5 * zone.size, opacity: 0.5 * left });
+    for (let n = 0, all = paint.moves ? paint.many(storm ? 11 : 8) : 0; n < all; n++) {
+      const u = (t / 340 + n / all) % 1;
+      const lap = Math.floor(t / 340 + n / all);
+      paint.lay("release", `hit${n}`, { art: "gleam-wind", ...ahead(at, TAU * scatter(n, lap), zone.size * 0.92 * Math.sqrt(scatter(lap, n + 3))), high: 0.1, wide: (0.6 + 0.4 * cast.might) * (0.5 + u), opacity: left * (1 - u) });
+    }
   }
+  if (t < 0) return;
   plumes(paint, "plume", at, zone.size, t - zone.lasts, 4, zone.id);
+  const stays = staysMs(cast);
+  if (storm) around(paint, "stuck", "after", at, { art: "light-arrow", count: 2 + paint.many(5), out: 0.62 * zone.size, wide: 0.36, opacity: clamp01((t - 300) / 300) * (1 - clamp01((t - zone.lasts) / stays)) });
 };
 
 /** Storm Wall: wind and gleams all along the lane, square to the aim. */
@@ -304,30 +401,38 @@ const stormWall = (paint: Painter, cast: Cast, zone: ZoneOf<"stormwall">, now: n
   if (t < 0 || left <= 0) return;
   const spot = (n: number, off = 0): Spot => ({ x: zone.x + Math.cos(zone.heading) * zone.size * n + Math.sin(zone.heading) * off, z: zone.z - Math.sin(zone.heading) * zone.size * n + Math.cos(zone.heading) * off });
   const deep = JOB_SKILL_TABLE.stormwall.radius[0];
-  for (let n = 0; n < 5; n++) {
-    const at = spot((n + 0.5) / 5 - 0.5);
-    paint.lay("release", `wind${n}`, { art: "gust-wind", ...at, flat: true, wide: across(deep, RING_FILLS), opacity: 0.9 * left, turn: t / 150 + n });
-    paint.lay("release", `light${n}`, { art: "pillar-wind", ...at, stands: true, wide: 0.9, stretch: 0.8 + 0.2 * cast.might, opacity: left * (0.45 + 0.25 * Math.sin(t / 130 + 1.7 * n)) });
+  const across_ = 4 + paint.many(3);
+  for (let n = 0; n < across_; n++) {
+    const at = spot((n + 0.5) / across_ - 0.5);
+    paint.lay("release", `wind${n}`, { art: "spiral-wind", ...at, flat: true, wide: across(deep, RING_FILLS), opacity: left, turn: paint.spin(t / 150) + n });
+    paint.lay("release", `light${n}`, { art: "pillar-wind", ...at, stands: true, wide: 1.1, stretch: 0.8 + 0.4 * cast.might, opacity: left * (0.55 + 0.35 * paint.pulse(t / 260 + 1.7 * n)) });
   }
-  for (let n = 0, all = paint.many(9); n < all; n++) {
+  for (let n = 0, all = paint.moves ? paint.many(8) : 0; n < all; n++) {
     const u = (t / 400 + n / all) % 1;
     const lap = Math.floor(t / 400 + n / all);
-    paint.lay("release", `hit${n}`, { art: "gleam-wind", ...spot(scatter(n, lap) - 0.5, (scatter(lap, n) - 0.5) * 1.6 * deep), high: 0.1, wide: 0.7 * (0.5 + u), opacity: left * (1 - u) });
+    paint.lay("release", `hit${n}`, { art: "gleam-wind", ...spot(scatter(n, lap) - 0.5, (scatter(lap, n) - 0.5) * 1.6 * deep), high: 0.1, wide: 0.8 * (0.5 + u), opacity: left * (1 - u) });
   }
 };
 
-/** War Cry and Rallying Cry: the shout going out in rings to everyone it reaches. */
+/** War Cry: the shout going out in rings to everyone it reaches. Rallying Cry sets banners up among them. */
 const shout = (paint: Painter, cast: Cast, zone: ZoneOf<"warcry" | "rallyingcry">, now: number) => {
   const t = now - zone.at;
+  if (t < 0) return;
+  const { size } = zone;
   const at = { x: zone.x, z: zone.z };
-  landing(paint, cast, "blow", { at, radius: zone.size, t, seed: zone.id, tint: "crimson" });
+  const rally = zone.skill === "rallyingcry";
+  landing(paint, { ...cast, layer: 1 }, "blow", { at, radius: size, t, tint: "crimson" });
   for (const n of [1, 2]) {
     const u = clamp01((t - 170 * n) / 520);
-    if (u > 0 && u < 1) paint.lay("release", `ring${n}`, { art: "ring-gold", ...at, flat: true, wide: across(zone.size * easeOut(u), RING_FILLS), opacity: 0.8 * (1 - u) });
+    if (u > 0 && u < 1) paint.lay("release", `ring${n}`, { art: "ring-gold", ...at, flat: true, wide: across(size * easeOut(u), RING_FILLS), opacity: 0.8 * (1 - u) });
   }
-  thrown(paint, "spark", at, t, { art: "ember-crimson", most: 11, reach: zone.size * 0.8, up: 1.6, size: 0.3, ms: 760, seed: zone.id });
-  dustOut(paint, "dust", at, zone.size * 0.7, t, 5);
-  flash(paint, cast, "flash", "glow-crimson", at, t, lightOf(zone.skill));
+  sparks(paint, cast, "spark", at, t, "crimson", 0.8 * size, 760);
+  if (rally) {
+    paint.lay("release", "flower", { art: "rays-holy", ...at, flat: true, wide: across(0.8 * size * paint.grow(t, 300), RING_FILLS), opacity: 0.9 * (1 - clamp01((t - 300) / 600)) });
+    around(paint, "banner", "release", at, { art: "banner-gold", count: 3 + paint.many(3), out: 0.62 * size, from: 0.5, wide: 0.9, up: paint.grow(t - 60, 240), opacity: clamp01((t - 60) / 80) * (1 - clamp01((t - 900) / 500)) });
+  } else around(paint, "blaze", "release", at, { art: "flame-crimson", count: 2 + paint.many(3), out: 1, wide: 0.7, up: Math.sin(Math.PI * clamp01(t / 700)), opacity: 0.9 * (1 - clamp01((t - 400) / 300)) });
+  dustOut(paint, "dust", at, size * 0.7, t, 5);
+  flash(paint, cast, "flash", "crimson", at, t, lightOf(cast));
 };
 
 /** What a zone draws. `from`: where it is now, for one that moves with its caster. */
@@ -337,7 +442,7 @@ export const zoneOf = (paint: Painter, cast: Cast, zone: Zone, from: Spot, now: 
   if (skill === "meteorshower" || skill === "starfall" || skill === "meteororb" || skill === "fallingstar") falling(paint, cast, zone, skill, now);
   else if (is("leap", "earthquake", "aftershock", "guardianleap", "laststand")(zone)) quake(paint, cast, zone, now);
   else if (is("crushingblow", "staggerblow")(zone)) crush(paint, cast, zone, now);
-  else if (is("cleave")(zone)) cleave(paint, zone, now);
+  else if (is("cleave")(zone)) cleave(paint, cast, zone, now);
   else if (is("whirlwind", "fanofknives", "bladestorm", "cyclone")(zone)) whirl(paint, cast, zone, from, now);
   else if (is("daggervolley", "barbedvolley")(zone)) volley(paint, cast, zone, now);
   else if (is("smokebomb", "smokescreen")(zone)) smoke(paint, zone, now);
@@ -346,106 +451,258 @@ export const zoneOf = (paint: Painter, cast: Cast, zone: Zone, from: Spot, now: 
   else if (is("sanctuary", "hallowedground")(zone)) hallow(paint, cast, zone, now);
   else if (is("warp", "singularity")(zone)) wormhole(paint, cast, zone, now);
   else if (is("arcaneorb", "orbexplosion", "chainreaction")(zone)) orb(paint, cast, zone, now);
-  else if (is("arrowrain", "arrowstorm")(zone)) rain(paint, zone, now);
+  else if (is("arrowrain", "arrowstorm")(zone)) rain(paint, cast, zone, now);
   else if (is("stormwall")(zone)) stormWall(paint, cast, zone, now);
   else if (is("warcry", "rallyingcry")(zone)) shout(paint, cast, zone, now);
 };
 
-/** A rush, a roll, a lunge or a blink: light along its way, and a burst where it ends. */
-export const trailOfSkill = (paint: Painter, cast: Cast, effect: Of<"trail">, skill: GrandSkill, now: number) => {
+type Trail = Of<"trail">;
+/** The Warrior's charges: Charge ends in a crack, Stunning Charge in stars, Juggernaut burns all along; Trample breaks the ground the whole way, Battering Ram pushes a shield through it. */
+const charge = (paint: Painter, cast: Cast, effect: Trail, skill: GrandSkill, t: number, now: number) => {
+  const { from, to, id } = effect;
+  const heading = Math.atan2(to.x - from.x, to.z - from.z);
+  const end = t - 140;
+  const left = 1 - clamp01((t - 420) / 380);
+  wayOf(paint, "way", from, to, "trail-gold", 1.7 + 1.1 * cast.might, 1 - clamp01((t - 260) / 420));
+  dustOut(paint, "dust", from, 1.1, t, 6);
+  struck(paint, cast, "end", to, end, skill === "juggernaut" ? "crimson" : "gold", 1.7);
+  // The air they drove through, folding back behind them.
+  paint.lay("release", "gust", { art: "slash-gold", ...ahead(to, heading, -0.5), flat: true, wide: (1.8 + 1.5 * cast.might) * (0.5 + 0.5 * paint.grow(end, 200)), opacity: end < 0 ? 0 : 0.9 * (1 - clamp01((end - 80) / 380)), turn: along(heading) });
+  stones(paint, cast, "stone", to, end, 1.4, 6, id);
+  if (skill === "rush" || skill === "juggernaut") split(paint, cast, "split", { at: ahead(to, heading, -0.3), heading, long: 1.4 + 1.1 * cast.might, t: end, stays: 660 });
+  if (skill === "trample" || skill === "batteringram") for (const n of [0.15, 0.45, 0.75, 1]) {
+    const since = t - 200 * n;
+    if (since >= 0) paint.lay("release", `step${n}`, { art: "cracks-gold", ...between(from, to, n), flat: true, wide: (1.5 + 1.2 * cast.might) * (0.6 + 0.4 * paint.grow(since, 120)), opacity: left, turn: 7 * n });
+  }
+  if (skill === "batteringram") {
+    paint.lay("release", "shield", { art: "shield-gold", ...ahead(between(from, to, paint.moves ? clamp01(t / 500) : 1), heading, 0.6), high: 0.1, stands: true, wide: 1.1 + 0.5 * cast.might, opacity: left });
+    for (const side of [-1, 1]) for (const n of [0.4, 0.8]) if (t > 260 * n) paint.lay("release", `slab${side}${n}`, { art: "slab", ...ahead(between(from, to, n), heading + (side * Math.PI) / 2, 0.75), stands: true, wide: 0.5 + 0.2 * cast.might, stretch: paint.grow(t - 260 * n, 160), opacity: left });
+  }
+  if (skill === "stunningcharge" && end >= 0) for (let n = 0, all = 3 + paint.many(3); n < all; n++) paint.lay("release", `star${n}`, { art: "gleam-holy", ...ahead(to, (n / all) * TAU + paint.spin(now / 170), 0.8), high: 1.2, wide: 0.7 + 0.4 * cast.might, opacity: left });
+  if (skill === "juggernaut") for (const n of [0, 0.25, 0.5, 0.75, 1]) if (t > 200 * n) paint.lay("release", `fire${n}`, { art: "flame-crimson", ...between(from, to, n), stands: true, wide: 0.7 + 0.35 * cast.might, stretch: paint.grow(t - 200 * n, 140) * (0.9 + 0.2 * paint.pulse(now / 90 + 5 * n)), opacity: left });
+  if (skill === "juggernaut" || skill === "batteringram") flash(paint, cast, "flash", "gold", to, end, 0.7 * lightOf(cast));
+};
+
+/** Blink: the Mage's marks fold in where they left and are thrown wide where they come out, with light going up from both. */
+const blinked = (paint: Painter, cast: Cast, effect: Trail, tint: "arcane" | "storm", t: number) => {
+  const { from, to } = effect;
+  const u = paint.grow(t, 460);
+  const left = 1 - clamp01(t / 560);
+  const big = 1.8 + 1.6 * cast.might;
+  wayOf(paint, "way", from, to, "trail-arcane", 1 + 0.7 * cast.might, 1 - clamp01((t - 200) / 420));
+  paint.lay("release", "left", { art: LOOK[tint].mark, ...from, flat: true, wide: big * (1 - 0.75 * u), opacity: left, turn: paint.spin(-2.5 * u) });
+  paint.lay("release", "came", { art: LOOK[tint].mark, ...to, flat: true, wide: big * (0.35 + 0.65 * u), opacity: left, turn: paint.spin(1.6 * u) });
+  for (const [name, at] of [["leftbeam", from], ["camebeam", to]] as const) paint.lay("release", name, { art: `pillar-${tint}`, ...at, stands: true, wide: 0.9 + 0.7 * cast.might, stretch: 0.7 + 0.5 * cast.might, opacity: left });
+  for (let n = 0, all = 3 + paint.many(4); n < all; n++) paint.lay("release", `mark${n}`, { art: `glyph-${tint}`, ...ahead(to, (n / all) * TAU, 0.45 * big * u), high: 0.4 + 0.9 * u, wide: 0.45 + 0.25 * cast.might, opacity: left });
+  sparks(paint, cast, "spark", to, t, tint, 0.8 * big);
+};
+
+/** How many times each of the Rogue's stabs cuts. */
+const STABS: Partial<Record<GrandSkill, number>> = { twinstab: 2, triplestab: 3, flurry: 5, backstab: 1, assassinate: 2 };
+/** The Rogue's: smoke along the way, and then the cuts, or knives and shadows where a dodge ends. */
+const darted = (paint: Painter, cast: Cast, effect: Trail, skill: GrandSkill, t: number) => {
+  const { from, to } = effect;
+  const blink = effect.skill === "blink";
+  const end = t - (blink ? 60 : 140);
+  const cutsMade = STABS[skill] ?? 0;
+  const left = 1 - clamp01((t - 200) / 500);
+  wayOf(paint, "way", from, to, "trail-shadow", 1 + 0.7 * cast.might, 1 - clamp01((t - 240) / 420));
+  const puffs = 2 + cast.layer;
+  for (let n = 0; n < puffs; n++) {
+    const u = clamp01((t - (160 * n) / puffs) / 560);
+    paint.lay("release", `smoke${n}`, { art: "smoke-shadow", ...between(from, to, n / puffs), high: 0.3 + (paint.moves ? 0.5 * u : 0), wide: 1 + 0.7 * u, opacity: 0.9 * (1 - u) });
+  }
+  if (cutsMade > 0) {
+    const big = blink ? 1.45 : 1;
+    struck(paint, cast, "end", to, end, "shadow", big);
+    cuts(paint, cast, "cut", to, end, cutsMade, { big, gapMs: skill === "flurry" ? 60 : 80, from: skill === "backstab" ? -0.75 : 0 });
+    // Three and more leave their knives in the ground; a Flurry is a whirl of them.
+    if ((skill === "triplestab" || skill === "flurry") && end >= 0) paint.lay("release", "knives", { art: "knives-shadow", ...to, flat: true, wide: (1.4 + 1.3 * cast.might) * paint.grow(end, 260), opacity: left });
+    if (skill === "flurry" && end >= 0) paint.lay("release", "whirl", { art: "gust-shadow", ...to, flat: true, wide: 1.9 + 1.4 * cast.might, opacity: left, turn: paint.spin(-end / 70) });
+    // They vanish into a puff of smoke, and are behind it.
+    if (blink) for (const n of [-1, 1]) paint.lay("release", `gone${n}`, { art: "billow", x: from.x + 0.3 * n, z: from.z, high: 0.5 + 0.1 * n, wide: (0.9 + 0.5 * cast.might) * (0.6 + 0.6 * paint.grow(t, 300)), opacity: 1 - clamp01(t / 620) });
+    if (skill === "assassinate" && end >= 0) {
+      paint.lay("release", "dark", { art: "swirl-shadow", ...to, flat: true, wide: 2.4 + cast.might, opacity: left, turn: paint.spin(end / 200) });
+      flash(paint, cast, "flash", "shadow", to, end, lightOf(cast));
+    }
+    return;
+  }
+  if (end < 0) return;
+  // A dodge hits no one: it ends in smoke, Shadow Step's in drawn knives, Twin Shadows' between two of them.
+  paint.lay("release", "knives", { art: "knives-shadow", ...to, flat: true, wide: (1.1 + 1.3 * cast.might) * (1.3 - 0.3 * paint.grow(end, 200)), opacity: left });
+  paint.lay("release", "rise", { art: "pillar-shadow", ...to, stands: true, wide: 0.7 + 0.6 * cast.might, stretch: 0.5 + 0.5 * cast.might, opacity: 0.9 * left });
+  if (skill === "shadowstep") cuts(paint, cast, "cut", to, end, 1, { from: 0.8 });
+  if (skill === "twinshadows") paint.lay("release", "dark", { art: "swirl-shadow", ...to, flat: true, wide: 2.2 + 1.1 * cast.might, opacity: left, turn: paint.spin(-end / 220) });
+  if (skill === "twinshadows") for (const side of [-0.85, 0.85]) {
+    paint.lay("release", `twin${side}`, { art: "pillar-shadow", x: to.x + side, z: to.z, stands: true, wide: 0.9, stretch: 0.9, opacity: left });
+    cuts(paint, cast, `twincut${side}`, { x: to.x + side, z: to.z }, end - 40, 1, { from: side > 0 ? 0 : 1.75 });
+  }
+};
+
+/** The Archer's rolls: a gust where they left the ground. What they shot is drawn where it lands. */
+const rolled = (paint: Painter, cast: Cast, effect: Trail, t: number) => {
+  const u = paint.grow(t, 460);
+  wayOf(paint, "way", effect.from, effect.to, "trail-wind", 1.1 + 0.7 * cast.might, 1 - clamp01((t - 260) / 420));
+  paint.lay("release", "gust", { art: "spiral-wind", ...effect.from, flat: true, wide: (1.6 + 1.6 * cast.might) * (0.5 + 0.5 * u), opacity: 1 - clamp01(t / 620), turn: paint.spin(-2.4 * u) });
+  dustOut(paint, "dust", effect.from, 0.8, t, 3);
+  plumes(paint, "plume", effect.from, 0.9, t, 4, effect.id);
+};
+
+/** A rush, a roll, a lunge or a blink: each class's own way of getting there. */
+export const trailOfSkill = (paint: Painter, cast: Cast, effect: Trail, skill: GrandSkill, now: number) => {
   const t = now - effect.at;
-  if (t < 0 || t > 700) return;
+  if (t < 0 || t > 800) return;
   const tint = tintOf(skill);
-  const colour = tint === "shadow" || tint === "wind" || tint === "gold" ? tint : tint === "crimson" ? "gold" : "arcane";
-  wayOf(paint, "way", effect.from, effect.to, colour, (effect.skill === "rush" ? 1.5 : 1.1) + 0.6 * cast.might, 1 - clamp01((t - 260) / 420));
-  if (effect.skill === "blink") {
-    struck(paint, cast, "left", effect.from, t, tint, effect.id, 0.9);
-    const u = clamp01(t / 420);
-    paint.lay("release", "seal", { art: LOOK[tint].sigil, ...effect.to, flat: true, wide: (1.6 + 0.7 * cast.might) * (0.7 + 0.3 * easeOut(u)), opacity: 1 - u, turn: u });
-    paint.lay("release", "beam", { art: `pillar-${tint}`, ...effect.to, stands: true, wide: 0.9 + 0.3 * cast.might, opacity: 0.9 * (1 - u) });
+  if (effect.skill === "rush") charge(paint, cast, effect, skill, t, now);
+  else if (effect.skill === "rollshot") rolled(paint, cast, effect, t);
+  else if (tint === "arcane" || tint === "storm") blinked(paint, cast, effect, tint, t);
+  else darted(paint, cast, effect, skill, t);
+};
+
+/** An arrow of a skill: a hard streak of light, and what it does where it lands. */
+const arrowed = (paint: Painter, cast: Cast, effect: Of<"shot">, skill: GrandSkill, t: number, now: number) => {
+  const { from, to, gold, heavy, id } = effect;
+  const nth = effect.nth ?? 0;
+  const tint = gold ? "gold" : "wind";
+  const big = (gold ? 1.5 : heavy ? 1.35 : 1) + 0.2 * nth;
+  wayOf(paint, "way", from, to, gold ? "streak-gold" : "streak-wind", (heavy ? 0.7 : 0.4) + 0.45 * cast.might, 1 - clamp01((t - 40) / 340));
+  struck(paint, cast, "hit", to, t, tint, big);
+  if (t < 0) return;
+  const left = 1 - clamp01((t - 260) / 420);
+  const several = skill === "scattershot" || skill === "suppressingfire";
+  // The arrow's own wind, opening behind it as it goes through.
+  if (!several) paint.lay("release", "coil", { art: gold ? "gust-gold" : "spiral-wind", ...to, flat: true, wide: (1.4 + 1.3 * cast.might) * big * (0.4 + 0.6 * paint.grow(t, 260)), opacity: left, turn: paint.spin(t / 130) + nth });
+  if (skill === "tripleshot" && nth === 2) paint.lay("release", "gust", { art: "gust-wind", ...to, flat: true, wide: (1.9 + 1.7 * cast.might) * paint.grow(t, 240), opacity: left, turn: paint.spin(-t / 90) });
+  if (heavy) {
+    const rings = 2 + paint.many(3);
+    for (let n = 0; n < rings; n++) paint.lay("release", `ringing${n}`, { art: "gust-wind", ...between(from, to, (n + 1) / (rings + 1)), flat: true, wide: (0.9 + 0.7 * cast.might) * (0.4 + 0.6 * paint.grow(t + 20 * (rings - n), 260)), opacity: left, turn: n + paint.spin(t / 90) });
   }
-  struck(paint, cast, "end", effect.to, t - (effect.skill === "blink" ? 0 : 140), tint, effect.id + 1, effect.skill === "rush" ? 1.5 : 1);
-  if (effect.skill === "rush") thrown(paint, "stone", effect.to, t - 140, { art: "shard", most: 6, reach: 1.3, up: 1.4, size: 0.34, ms: 640, seed: effect.id, spin: 5 });
-  if (effect.skill === "rush" || effect.skill === "rollshot") dustOut(paint, "dust", effect.from, 0.8, t, effect.skill === "rush" ? 5 : 3);
-  if (effect.skill === "rollshot") plumes(paint, "plume", effect.from, 0.9, t, 3, effect.id);
-  if (tint === "shadow") for (const n of [0.25, 0.55, 0.85]) {
-    const u = clamp01((t - 160 * n) / 520);
-    paint.lay("release", `smoke${n}`, { art: "smoke-shadow", x: effect.from.x + (effect.to.x - effect.from.x) * n, z: effect.from.z + (effect.to.z - effect.from.z) * n, high: 0.3 + 0.5 * u, wide: 0.9 + 0.6 * u, opacity: 0.8 * (1 - u) });
+  // It comes out behind the monster, and stands in the ground there.
+  if (skill === "piercingarrow") paint.lay("release", "through", { art: "light-arrow", ...ahead(to, Math.atan2(to.x - from.x, to.z - from.z), 0.9), stands: true, wide: 0.4 + 0.3 * cast.might, opacity: left });
+  if (skill === "ballistabolt") {
+    paint.lay("release", "crack", { art: "cracks-wind", ...to, flat: true, wide: 2.2 + 1.2 * cast.might, opacity: left, turn: id });
+    paint.lay("release", "stuck", { art: "light-arrow", ...to, stands: true, wide: 0.7 + 0.35 * cast.might, opacity: left });
+    stones(paint, cast, "stone", to, t, 1.6, 7, id);
+    flash(paint, cast, "flash", "wind", to, t, 0.7 * lightOf(cast));
   }
+  if (skill === "pinningshot" || skill === "nailingshot") {
+    if (skill === "nailingshot") paint.lay("release", "crack", { art: "cracks-wind", ...to, flat: true, wide: 1.8 + cast.might, opacity: left, turn: id });
+    around(paint, "pin", "release", to, { art: "light-arrow", count: skill === "nailingshot" ? 3 + paint.many(3) : 2 + paint.many(2), out: 0.62, wide: 0.34 + 0.12 * cast.might, up: 0.8, opacity: left });
+  }
+  if (skill === "suppressingfire" && paint.moves) for (const n of [0, 1]) {
+    const u = clamp01((t - 90 * n) / 200);
+    paint.lay("release", `drop${n}`, { art: "light-arrow", x: to.x + 0.7 * (n - 0.5), z: to.z + 0.2, high: 3 * (1 - u), stands: true, wide: 0.4 + 0.15 * cast.might, opacity: t < 90 * n ? 0 : left });
+  }
+  if (gold) {
+    plumes(paint, "plume", to, 1.2, t, 4, id);
+    paint.lay("release", "sun", { art: "rays-holy", ...to, flat: true, wide: (1.8 + 1.2 * cast.might) * paint.grow(t, 200), opacity: left });
+    flash(paint, cast, "flash", "gold", to, t, nth > 1 || nth === 0 ? 0.4 : 0);
+  } else if (!several) rising(paint, "gleam", "release", to, now, left, { art: "gleam-wind", most: 4, reach: 0.8, up: 1.2, size: 0.45, ms: 520, seed: id });
+};
+
+/** A claw of the Mage's: three rakes of light through the monster, each across the last and bigger; the last of Claw Barrage's throws its marks out. */
+const clawed = (paint: Painter, cast: Cast, effect: Of<"shot">, skill: GrandSkill, t: number) => {
+  const { to } = effect;
+  if (t < 0) return;
+  const nth = effect.nth ?? 0;
+  const last = nth === JOB_SKILL_TABLE[skill === "clawbarrage" || skill === "tripleclaw" ? skill : "twinclaw"].hitsAtMs.length - 1;
+  const big = 1.15 + 0.18 * nth;
+  struck(paint, cast, "hit", to, t, "arcane", 0.9 + 0.15 * nth);
+  cuts(paint, cast, "rake", to, t, last && cast.layer > 1 ? 2 : 1, { art: "claw-arcane", big, gapMs: 60, from: nth % 2 ? 1.75 : 0 });
+  const left = 1 - clamp01((t - 160) / 340);
+  paint.lay("release", "seal", { art: "runes-arcane", ...to, flat: true, wide: (1.2 + 1.2 * cast.might) * big * (0.6 + 0.4 * paint.grow(t, 200)), opacity: left, turn: paint.spin(t / 500) + nth });
+  if (!last || cast.layer < 2) return;
+  const u = paint.grow(t, 420);
+  for (let n = 0, all = 2 + paint.many(5); n < all; n++) paint.lay("release", `mark${n}`, { art: "glyph-arcane", ...ahead(to, (n / all) * TAU, (0.8 + 0.6 * cast.might) * u), high: 0.5 + 0.4 * u, wide: 0.5, opacity: left });
+  if (cast.layer > 2) around(paint, "bolt", "release", to, { art: "bolt-arcane", count: 1 + paint.many(3), out: 0.8, wide: 0.55 + 0.25 * cast.might, opacity: 1 - clamp01((t - 90) / 380) });
+  flash(paint, cast, "flash", "arcane", to, t, 0.7 * lightOf(cast));
+};
+
+/** A Fireball's ball and burst. Pyroblast's leaves the ground alight. */
+const burned = (paint: Painter, cast: Cast, effect: Of<"shot">, skill: GrandSkill, lands: number, t: number, now: number) => {
+  const { to } = effect;
+  if (t < 0) {
+    if (now >= effect.at) paint.lay("release", "light", { art: "glow-fire", ...between(effect.from, to, clamp01(1 + t / Math.max(1, lands))), flat: true, wide: 2 + 1.3 * cast.might, opacity: 0.85 });
+    return;
+  }
+  const radius = effect.burst;
+  // With no word of how far it burst, only light: an edge would be a guess.
+  if (radius === undefined) return struck(paint, cast, "blow", to, t, "fire", 1.3);
+  landing(paint, cast, "blow", { at: to, radius, t, tint: "fire" });
+  scar(paint, cast, "ground", { art: "crater-fire", fills: CRATER_FILLS, at: to, radius, t, turn: TAU * scatter(effect.id, 4) });
+  sparks(paint, cast, "spark", to, t, "fire", radius * 1.2, 680);
+  if (skill === "pyroblast") {
+    const left = 1 - clamp01((t - 500) / 700);
+    around(paint, "fire", "release", to, { art: "flame-fire", count: 3 + paint.many(5), out: 0.62 * radius, wide: 0.65 + 0.3 * cast.might, up: paint.grow(t - 60, 200) * (0.85 + 0.25 * paint.pulse(now / 90)), opacity: t < 60 ? 0 : left });
+  }
+  flash(paint, cast, "flash", "fire", to, t, lightOf(cast));
 };
 
 /** An arrow, a claw or a ball of fire of a skill: what it does where it lands. `lands`: how long after it was let go. */
 export const shotOfSkill = (paint: Painter, cast: Cast, effect: Of<"shot">, skill: GrandSkill, lands: number, now: number) => {
   const t = now - effect.at - lands;
-  const { to } = effect;
-  if (effect.shot === "fireball") {
-    if (t < 0) {
-      const flown = clamp01(1 + t / Math.max(1, lands));
-      const here = { x: effect.from.x + (to.x - effect.from.x) * flown, z: effect.from.z + (to.z - effect.from.z) * flown };
-      if (now >= effect.at) paint.lay("release", "light", { art: "glow-fire", ...here, flat: true, wide: 2.2 + cast.might, opacity: 0.85 });
-      return;
-    }
-    const radius = effect.burst ?? 1.2;
-    landing(paint, cast, "blow", { at: to, radius, t, seed: effect.id, tint: "fire", ground: { art: "crater-fire", fills: CRATER_FILLS } });
-    thrown(paint, "spark", to, t, { art: "ember-fire", most: 10, reach: radius * 1.1, up: 1.5, size: 0.32, ms: 680, seed: effect.id });
-    flash(paint, cast, "flash", "glow-fire", to, t, lightOf(skill));
-    return;
-  }
-  const tint = effect.gold ? "gold" : effect.shot === "claw" ? "arcane" : "wind";
-  if (effect.heavy && t > -60) wayOf(paint, "way", effect.from, to, "wind", 1 + 0.5 * cast.might, 0.95 * (1 - clamp01(t / 380)));
-  // Each of several is a little bigger than the one before it.
-  struck(paint, cast, "hit", to, t, tint, effect.id, (effect.gold ? 1.7 : effect.heavy ? 1.4 : 0.9) + 0.15 * (effect.nth ?? 0));
-  if (effect.shot === "claw" && t >= 0 && t < 260) paint.lay("release", "rake", { art: "gust-arcane", ...to, high: 0.5, wide: 1.9 + 0.7 * cast.might + 0.3 * (effect.nth ?? 0), opacity: 1 - t / 260, turn: 1.3 * (effect.nth ?? 0) + t / 160 });
-  if (effect.gold) flash(paint, cast, "flash", "glow-gold", to, t, 0.4);
+  if (effect.shot === "fireball") burned(paint, cast, effect, skill, lands, t, now);
+  else if (effect.shot === "claw") clawed(paint, cast, effect, skill, t);
+  else if (t > -80) arrowed(paint, cast, effect, skill, t, now);
 };
 
-/** The Gale Arrow: wind drawn in round the Archer as they gather it, then its wake down the whole lane it hits. */
+/** The Gale Arrow: wind drawn in round the Archer as they gather it, great wings behind them, then its wake down the whole lane it hits. */
 export const galeOf = (paint: Painter, cast: Cast, effect: Of<"gale">, now: number) => {
   const t = now - effect.at;
   const flying = t - GALE.gatherMs;
   if (t < 0) return;
-  if (flying < 0) return gather(paint, cast, effect.from, "wind", t, now);
-  letGo(paint, cast, effect.from, "wind", flying);
-  const long = Math.hypot(effect.to.x - effect.from.x, effect.to.z - effect.from.z);
+  const { from, to, heading } = effect;
+  paint.lay("gather", "wings", { art: "wings-wind", ...from, high: 1.2, wide: (3 + 1.4 * cast.might) * (0.5 + 0.5 * paint.grow(t, 300)), opacity: clamp01(t / 160) * (1 - clamp01((flying - 200) / 500)) });
+  if (flying < 0) return gather(paint, cast, "archer", from, "wind", t, now);
+  letGo(paint, cast, "archer", from, "wind", flying);
+  const long = Math.hypot(to.x - from.x, to.z - from.z);
   const reached = Math.min(long, (flying / 1000) * GALE.speed);
-  const tip = ahead(effect.from, effect.heading, reached);
+  const tip = ahead(from, heading, reached);
   const gone = clamp01((flying - (long / GALE.speed) * 1000) / 500);
-  wayOf(paint, "wake", ahead(effect.from, effect.heading, Math.max(0, reached - 9)), tip, "wind", GALE.width, 1 - gone);
-  for (let n = 0; n < 5; n++) if (reached > 1.8 * n && gone < 1) paint.lay("release", `coil${n}`, { art: "gust-wind", ...ahead(effect.from, effect.heading, reached - 1.8 * n), flat: true, wide: across(GALE.width / 2, RING_FILLS), opacity: (1 - n / 5) * (1 - gone), turn: flying / 60 + n });
-  for (let n = 0; n < 6 && 2 * n < long; n++) plumes(paint, `plume${n}-`, ahead(effect.from, effect.heading, 2 * n), GALE.width / 2, flying - ((2 * n) / GALE.speed) * 1000, 2, effect.id + n);
-  flash(paint, cast, "flash", "glow-wind", effect.from, flying, 0.6);
+  wayOf(paint, "wake", ahead(from, heading, Math.max(0, reached - 9)), tip, "trail-wind", GALE.width, 1 - gone);
+  wayOf(paint, "core", ahead(from, heading, Math.max(0, reached - 6)), tip, "streak-wind", 0.6 * GALE.width, 1 - gone);
+  for (let n = 0; n < 5; n++) if (reached > 1.8 * n && gone < 1) paint.lay("release", `coil${n}`, { art: "spiral-wind", ...ahead(from, heading, reached - 1.8 * n), flat: true, wide: across(GALE.width / 2, RING_FILLS), opacity: (1 - n / 5) * (1 - gone), turn: paint.spin(flying / 60) + n });
+  for (let n = 0; n < 6 && 2 * n < long; n++) plumes(paint, `plume${n}-`, ahead(from, heading, 2 * n), GALE.width / 2, flying - ((2 * n) / GALE.speed) * 1000, 2, effect.id + n);
+  flash(paint, cast, "flash", "wind", from, flying, 0.6);
 };
 
-/** The Rogue's shadows: a pool of dark opens and each steps out of it; while they stay it turns quietly under them. */
+/** The Rogue's shadows: smoke opens and each steps up out of it; while they stay it turns quietly under them. */
 export const shadowsOf = (paint: Painter, cast: Cast, fighter: SeenFighter, shadows: NonNullable<SeenFighter["shadows"]>, now: number) => {
   const t = now - shadows.at;
   const left = shadows.until - now;
   if (t < 0 || left <= 0) return;
+  const { skill } = shadows;
   const at = { x: fighter.x, z: fighter.z };
-  const places = shadowPlaces(shadows.skill);
-  const wide = 2.2 + 0.4 * places.length;
+  const places = shadowPlaces(skill);
+  const wide = 1.8 + 0.4 * places.length + 0.6 * cast.might;
   const opens = 1 - clamp01((t - 300) / 700);
   const fade = clamp01(left / 500);
-  paint.lay(t < 1100 ? "gather" : "aura", "pool", { art: "swirl-shadow", ...at, flat: true, wide: wide * easeOut(clamp01(t / 300)) + 1.3 * opens, opacity: fade * (0.5 + 0.5 * opens), turn: now / 900 });
-  rising(paint, "wisp", t < 1100 ? "gather" : "aura", at, now, 0.7 * fade, { art: "smoke-shadow", most: 5, reach: wide / 2, up: 0.9, size: 0.85, ms: 1700, seed: 7 });
+  const beat = t < 1100 ? "gather" : "aura";
+  paint.lay(beat, "pool", { art: "swirl-shadow", ...at, flat: true, wide: wide * paint.grow(t, 300) + 1.3 * opens, opacity: fade * (0.5 + 0.5 * opens), turn: paint.spin(now / 900) });
+  rising(paint, "wisp", beat, at, now, 0.7 * fade, { art: "smoke-shadow", most: 5, reach: wide / 2, up: 0.9, size: 0.95, ms: 1700, seed: 7 });
   if (t > 1100) return;
-  const pop = easeOut(clamp01(t / 380));
-  paint.lay("release", "ring", { art: "ring-shadow", ...at, flat: true, wide: across(0.7 * wide * (0.25 + 0.75 * pop), RING_FILLS), opacity: 1 - clamp01(t / 700) });
+  if (cast.layer > 1) paint.lay("release", "knives", { art: "knives-shadow", ...at, flat: true, wide: wide * (0.6 + 0.8 * paint.grow(t, 420)), opacity: 1 - clamp01((t - 200) / 600) });
   places.forEach(([x, z], n) => {
-    const rose = clamp01((t - 90 * n) / 120) * (1 - clamp01((t - 90 * n - 260) / 480));
-    paint.lay("release", `rise${n}`, { art: "pillar-shadow", x: at.x + x, z: at.z + z, stands: true, wide: 1.15, stretch: 0.9 + 0.3 * cast.might, opacity: rose });
+    const since = t - 90 * n;
+    const spot = { x: at.x + x, z: at.z + z };
+    paint.lay("release", `rise${n}`, { art: "pillar-shadow", ...spot, stands: true, wide: 0.8 + 0.4 * cast.might, stretch: 0.7 + 0.5 * cast.might, opacity: clamp01(since / 120) * (1 - clamp01((since - 260) / 480)) });
+    // Twin Fang's and Shadow Dance's come out with blades already crossing.
+    if (skill === "twinfang" || skill === "shadowdance") cuts(paint, cast, `cut${n}-`, spot, since - 200, skill === "shadowdance" ? 4 : 2, { gapMs: 110 });
   });
-  thrown(paint, "spark", at, t, { art: "ember-shadow", most: 12, reach: 0.7 * wide, up: 1.5, size: 0.32, ms: 800, seed: 11 });
-  flash(paint, cast, "flash", "glow-shadow", at, t, lightOf(shadows.skill));
+  // Shadow Dance whirls; a Shadow Army marches out of a bank of smoke.
+  if (skill === "shadowdance") paint.lay("release", "whirl", { art: "gust-shadow", ...at, flat: true, wide: wide * (0.8 + 0.6 * paint.grow(t, 420)), opacity: 1 - clamp01((t - 300) / 700), turn: paint.spin(-t / 90) });
+  if (skill === "shadowarmy") around(paint, "bank", "release", at, { art: "billow", count: 3 + paint.many(4), out: 0.55 * wide * (0.6 + 0.4 * paint.grow(t, 500)), wide: 1.1 + 0.4 * cast.might, opacity: 0.75 * (1 - clamp01((t - 250) / 750)) });
+  sparks(paint, cast, "spark", at, t, "shadow", 0.75 * wide, 800);
+  flash(paint, cast, "flash", "shadow", at, t, lightOf(cast));
 };
 
 /** A quiet light under someone for as long as a guard, a ward or a stance is on them, going out as it ends. */
 const aura = (paint: Painter, name: string, at: Spot, tint: Tint, wide: number, left: number, now: number) => {
   if (left <= 0) return;
   const fade = clamp01(left / 600);
-  paint.lay("aura", `${name}light`, { art: `glow-${tint}`, ...at, flat: true, wide: 1.35 * wide, opacity: fade * (0.54 + 0.08 * Math.sin(now / 420)) });
-  paint.lay("aura", `${name}seal`, { art: LOOK[tint].sigil, ...at, flat: true, wide, opacity: 0.6 * fade, turn: now / 2600 });
-  rising(paint, `${name}bit`, "aura", at, now, 0.55 * fade, { art: LOOK[tint].mote, most: 3, reach: 0.45 * wide, up: 1, size: tint === "holy" || tint === "wind" ? 0.3 : 0.2, ms: 1600, seed: wide });
+  paint.lay("aura", `${name}light`, { art: tint === "crimson" ? "glow-gold" : `glow-${tint}`, ...at, flat: true, wide: 1.35 * wide, opacity: fade * (0.52 + 0.1 * paint.pulse(now / 420)) });
+  paint.lay("aura", `${name}seal`, { art: LOOK[tint].mark, ...at, flat: true, wide, opacity: 0.6 * fade, turn: paint.spin(now / 1400) });
+  rising(paint, `${name}bit`, "aura", at, now, 0.55 * fade, { art: LOOK[tint].mote, most: 4, reach: 0.45 * wide, up: 1, size: tint === "holy" || tint === "wind" ? 0.34 : 0.24, ms: 1600, seed: wide });
 };
 
 /** Every guard, ward and stance on a fighter. At most two show at once: more would only blur into each other. */
@@ -462,74 +719,108 @@ export const standingOf = (paint: Painter, fighter: SeenFighter, now: number) =>
   ];
   for (const [name, tint, wide, left] of on.filter(([, , , ms]) => ms > 0).slice(0, 2)) aura(paint, name, at, tint, wide, left, now);
   if (fighter.hawk && fighter.hawk.until > now) {
+    const layer = layerOf(fighter.hawk.skill) - 1;
     const fade = clamp01((fighter.hawk.until - now) / 600);
-    paint.lay("aura", "hawkwind", { art: "gust-wind", ...at, flat: true, wide: 2.6, opacity: 0.6 * fade, turn: now / 520 });
-    paint.lay("aura", "hawklight", { art: "glow-wind", ...at, flat: true, wide: 3, opacity: 0.5 * fade });
+    paint.lay("aura", "hawkwind", { art: "spiral-wind", ...at, flat: true, wide: 2.2 + 0.4 * layer, opacity: 0.6 * fade, turn: paint.spin(now / 520) });
+    paint.lay("aura", "hawklight", { art: fighter.hawk.skill === "eagleeye" ? "glow-gold" : "glow-wind", ...at, flat: true, wide: 2.6 + 0.4 * layer, opacity: 0.5 * fade });
+    for (let n = 0; n < layer; n++) paint.lay("aura", `hawkfeather${n}`, { art: "feather", ...ahead(at, (n / layer) * TAU + paint.spin(now / 700), 0.95), high: 0.8, wide: 0.32, opacity: 0.6 * fade, turn: 0.4 * n });
   }
 };
 
-/** An ultimate while it lasts: the Warrior's Awakening burns red, the Mage stands in their seal behind the beam, the Rogue melts into the dark. */
+/** An ultimate while it lasts: Awakening's fires stand round the Warrior on broken ground, the Mage stands among their marks behind the beam, the Rogue melts into smoke. It hits no one by itself, so nothing of it has an edge. */
 export const ultimateOf = (paint: Painter, cast: Cast, fighter: SeenFighter, ultimate: NonNullable<SeenFighter["ultimate"]>, now: number) => {
+  const { skill } = ultimate;
   const t = now - ultimate.at;
   const left = ultimate.until - now;
   // The Gale Arrow is drawn from its own effect.
-  if (t < 0 || left <= 0 || ultimate.skill === "galearrow") return;
+  if (t < 0 || left <= 0 || skill === "galearrow") return;
   const at = { x: fighter.x, z: fighter.z };
   const fade = clamp01(left / 500) * clamp01(t / 200);
-  const tint = tintOf(ultimate.skill);
-  const { sigil, mote } = LOOK[tint];
+  const tint = tintOf(skill);
   if (t < 1000) {
-    // Small: it hits no one, so its ring mustn't look like an area.
-    landing(paint, cast, "open", { at, radius: 1.6, t, seed: 3, tint });
-    thrown(paint, "spark", at, t, { art: mote, most: 14, reach: 2.8, up: 1.9, size: 0.34, ms: 860, seed: 5 });
-    flash(paint, cast, "flash", `glow-${tint}`, at, t, 0.75);
+    const gone = 1 - clamp01((t - 200) / 600);
+    paint.lay("release", "openglow", { art: skill === "rage" ? "glow-gold" : `glow-${tint}`, ...at, flat: true, wide: 6, opacity: 0.9 * gone });
+    paint.lay("release", "openbeam", { art: `pillar-${tint}`, ...at, stands: true, wide: 2.2 + cast.might, stretch: 1.6, opacity: 0.95 * clamp01(t / 90) * gone });
+    sparks(paint, cast, "open", at, t, tint, 2.8, 860);
+    if (skill === "rage") stones(paint, cast, "stone", at, t, 2.4, 10, 5);
+    flash(paint, cast, "flash", tint, at, t, 0.75);
   }
-  if (ultimate.skill === "shadowveil") {
-    paint.lay("gather", "pool", { art: "swirl-shadow", ...at, flat: true, wide: 3.2, opacity: 0.7 * fade, turn: now / 700 });
-    rising(paint, "wisp", "gather", at, now, 0.7 * fade, { art: "smoke-shadow", most: 6, reach: 1.3, up: 1.1, size: 0.95, ms: 1500, seed: 7 });
+  if (skill === "shadowveil") {
+    paint.lay("gather", "pool", { art: "swirl-shadow", ...at, flat: true, wide: 3.2, opacity: 0.8 * fade, turn: paint.spin(now / 700) });
+    rising(paint, "wisp", "gather", at, now, 0.8 * fade, { art: "smoke-shadow", most: 9, reach: 1.4, up: 1.2, size: 1.15, ms: 1500, seed: 7 });
     return;
   }
-  const beat = 0.5 + 0.5 * Math.sin(now / 130);
-  paint.lay("gather", "light", { art: `glow-${tint}`, ...at, flat: true, wide: 4.2 + 0.4 * beat, opacity: (0.6 + 0.15 * beat) * fade });
-  paint.lay("gather", "seal", { art: sigil, ...at, flat: true, wide: 3, opacity: 0.75 * fade, turn: now / 900 });
-  rising(paint, "bit", "gather", at, now, fade, { art: mote, most: 9, reach: 1.4, up: 2, size: 0.3, ms: 900, seed: 13 });
-  if (ultimate.skill === "rage") paint.lay("gather", "blaze", { art: "pillar-crimson", ...at, stands: true, wide: 1.9, stretch: 0.8 + 0.1 * beat, opacity: 0.5 * fade });
+  const beat = paint.pulse(now / 130);
+  if (skill === "rage") {
+    paint.lay("gather", "crack", { art: "cracks-gold", ...at, flat: true, wide: 3.4 * paint.grow(t, 400), opacity: 0.9 * fade });
+    paint.lay("gather", "light", { art: "glow-gold", ...at, flat: true, wide: 4 + 0.4 * beat, opacity: 0.55 * fade });
+    for (const n of [0, 1, 2, 3, 4]) paint.lay("gather", `fire${n}`, { art: "flame-crimson", ...ahead(at, (n / 5) * TAU + Math.PI, 1.05), stands: true, wide: 0.75, stretch: 0.85 + 0.35 * paint.pulse(now / 110 + 2.1 * n), opacity: 0.95 * fade });
+    paint.lay("gather", "blaze", { art: "pillar-crimson", ...at, stands: true, wide: 2, stretch: 0.9 + 0.15 * beat, opacity: 0.6 * fade });
+  } else {
+    paint.lay("gather", "light", { art: `glow-${tint}`, ...at, flat: true, wide: 4.2 + 0.4 * beat, opacity: 0.7 * fade });
+    paint.lay("gather", "seal", { art: "runes-arcane", ...at, flat: true, wide: 3.4, opacity: 0.95 * fade, turn: paint.spin(now / 900) });
+    for (let n = 0; n < 6; n++) paint.lay("gather", `mark${n}`, { art: "glyph-arcane", ...ahead(at, (n / 6) * TAU - paint.spin(now / 800), 1.35), high: 0.8 + 0.15 * paint.pulse(now / 240 + n), wide: 0.65, opacity: fade });
+  }
+  rising(paint, "bit", "gather", at, now, fade, { art: LOOK[tint].mote, most: 7, reach: 1.4, up: 2, size: 0.32, ms: 900, seed: 13 });
 };
 
-/** A guard going up: light and stones thrown up round the Warrior as they brace. */
-const brace = (paint: Painter, cast: Cast, at: Spot, tint: Tint, t: number) => {
-  if (t < 0 || t > 800) return;
+/** A guard going up: Iron Wall's plates of light, Fortress's with the ground heaved up between them, Thornwall's ringed with thorns. */
+const brace = (paint: Painter, cast: Cast, at: Spot, skill: JobSkillId, t: number) => {
+  if (t < 0 || t > 1300) return;
+  const tint = tintOf(skill);
   const u = clamp01(t / 520);
-  paint.lay("release", "beam", { art: `pillar-${tint}`, ...at, stands: true, wide: 1.6 + 0.7 * cast.might, stretch: 0.6 + 0.4 * cast.might, opacity: 1 - u });
-  paint.lay("release", "light", { art: `glow-${tint}`, ...at, flat: true, wide: 3 + 1.6 * cast.might, opacity: 1 - u });
-  thrown(paint, "stone", at, t, { art: "shard", most: 8, reach: 1.4, up: 1.7, size: 0.36, ms: 760, seed: 31, spin: 4 });
-  dustOut(paint, "dust", at, 1.6, t, 5);
-  flash(paint, cast, "flash", `glow-${tint}`, at, t, cast.might > 1.2 ? 0.45 : 0);
+  const up = paint.grow(t, 200);
+  const left = 1 - clamp01((t - 600) / 600);
+  paint.lay("release", "beam", { art: `pillar-${tint}`, ...at, stands: true, wide: 1.3 + 1.1 * cast.might, stretch: 0.5 + 0.6 * cast.might, opacity: 1 - u });
+  paint.lay("release", "light", { art: "glow-gold", ...at, flat: true, wide: 2.6 + 2 * cast.might, opacity: 1 - u });
+  around(paint, "plate", "release", at, { art: "shield-gold", count: skill === "ironwall" ? 1 + paint.many(3) : 3 + paint.many(3), out: 0.95, from: Math.PI / 6, wide: 0.55 + 0.3 * cast.might, up, opacity: left });
+  if (skill === "fortress") around(paint, "slab", "release", at, { art: "slab", count: 3 + paint.many(3), out: 1.4, wide: 0.5 + 0.25 * cast.might, up, opacity: left });
+  if (skill === "thornwall") around(paint, "thorn", "release", at, { art: "thorn", count: 5 + paint.many(4), out: 1.45, wide: 0.6 + 0.25 * cast.might, up: paint.grow(t - 80, 220), opacity: t < 80 ? 0 : left });
+  sparks(paint, cast, "spark", at, t, tint, 1.1 + 0.9 * cast.might);
+  dustOut(paint, "dust", at, 1.6, t, 4);
+  flash(paint, cast, "flash", tint, at, t, 0.75 * lightOf(cast));
 };
-/** A hawk called: a gust round the Archer, feathers coming down out of it. */
-const whistle = (paint: Painter, cast: Cast, at: Spot, t: number) => {
+/** A hawk called: great wings of light open behind the Archer. Raptor rakes the air, Scout Hawk sends the wind out to look; Sky Hunter's come in a storm, and Eagle Eye's are gold, with the sun behind them. */
+const whistle = (paint: Painter, cast: Cast, at: Spot, skill: JobSkillId, t: number) => {
   if (t < 0 || t > AFTER_MS) return;
-  const u = clamp01(t / 700);
-  paint.lay("release", "gust", { art: "gust-wind", ...at, flat: true, wide: (2.4 + 1.4 * cast.might) * easeOut(u), opacity: 1 - u, turn: t / 110 });
-  paint.lay("release", "beam", { art: "pillar-wind", ...at, stands: true, wide: 1.4 + 0.5 * cast.might, stretch: 0.8 + 0.4 * cast.might, opacity: 1 - u });
-  thrown(paint, "gleam", at, t, { art: "gleam-wind", most: 8, reach: 2, up: 1.8, size: 0.5, ms: 760, seed: 17 });
-  plumes(paint, "plume", at, 1.6, t, 6, 23);
+  const gold = skill === "eagleeye";
+  const tint = gold ? "gold" : "wind";
+  const u = clamp01(t / 800);
+  const left = clamp01(t / 120) * (1 - clamp01((t - 700) / 600));
+  const beat = paint.moves ? 1 + 0.22 * Math.sin(t / 95) * (1 - u) : 1;
+  const wide = (1.7 + 1.9 * cast.might) * (0.45 + 0.55 * paint.grow(t, 260));
+  paint.lay("release", "wings", { art: gold ? "wings-gold" : "wings-wind", ...at, high: 1.15, wide, stretch: beat, opacity: left });
+  paint.lay("release", "beam", { art: `pillar-${tint}`, ...at, stands: true, wide: 1 + 0.9 * cast.might, stretch: 0.6 + 0.6 * cast.might, opacity: 1 - u });
+  paint.lay("release", "spiral", { art: gold ? "rays-holy" : "spiral-wind", ...at, flat: true, wide: (1.8 + 1.7 * cast.might) * paint.grow(t, 420), opacity: 1 - u, turn: paint.spin(gold ? 0 : -t / 150) });
+  sparks(paint, cast, "gleam", at, t, tint, 1.4 + 0.9 * cast.might, 760);
+  plumes(paint, "plume", at, 1.2 + 0.6 * cast.might, t, 7, 23);
+  if (skill === "raptor" || skill === "skyhunter") for (const side of [-1, 1]) cuts(paint, cast, `talon${side}`, { x: at.x + 1.5 * side, z: at.z }, t - 240 - 60 * side, skill === "skyhunter" ? 2 : 1, { art: "claw-wind", from: side > 0 ? 1.75 : 0, gapMs: 140 });
+  if (skill === "scouthawk") for (const n of [0, 1]) {
+    const out = clamp01((t - 220 * n) / 700);
+    if (out > 0 && out < 1) paint.lay("release", `look${n}`, { art: "gust-wind", ...at, flat: true, wide: (2 + 2.4 * cast.might) * easeOut(out), opacity: 1 - out, turn: paint.spin(t / 200) + n });
+  }
+  if (gold || skill === "skyhunter") {
+    if (!gold) for (const n of [0, 1]) paint.lay("release", `storm${n}`, { art: "gust-wind", ...at, flat: true, wide: (2.6 + 1.4 * cast.might) * (1 - 0.3 * n) * paint.grow(t, 320), opacity: left, turn: paint.spin((n ? 1 : -1) * (t / 110)) + n });
+    // A second pair above the first, and light up either side.
+    paint.lay("release", "wings2", { art: gold ? "wings-gold" : "wings-wind", ...at, high: 1.9, wide: 0.72 * wide, stretch: beat, opacity: 0.85 * left });
+    around(paint, "shaft", "release", at, { art: `pillar-${tint}`, count: 2 + paint.many(3), out: 1.4, wide: 0.7, up: 1, opacity: 0.8 * left });
+    flash(paint, cast, "flash", tint, at, t, 0.8 * lightOf(cast));
+  }
 };
 
 const GUARDS: readonly CastSkill[] = ["ironwall", "fortress", "thornwall"];
 /** The skills that leave no zone, trail or shot of their own to draw from: each is a `call` instead (fieldEffects.ts). */
 export const isCalled = (skill: CastSkill): skill is JobSkillId => GUARDS.includes(skill) || isHawkSkill(skill);
-export const callOf = (paint: Painter, cast: Cast, at: Spot, skill: JobSkillId, t: number) => (isHawkSkill(skill) ? whistle(paint, cast, at, t) : brace(paint, cast, at, tintOf(skill), t));
+export const callOf = (paint: Painter, cast: Cast, at: Spot, skill: JobSkillId, t: number) => (isHawkSkill(skill) ? whistle(paint, cast, at, skill, t) : brace(paint, cast, at, skill, t));
 
 /** While a skill is held, or as it is let go. Tempest spins, and hits, for as long as it is held. */
 export const castingOf = (paint: Painter, cast: Cast, fighter: SeenFighter, skill: GrandSkill, held: number | null, now: number) => {
-  const tint = tintOf(skill);
-  if (held === null) {
-    letGo(paint, cast, fighter, tint, fighter.cast ? now - fighter.cast.at : 0);
-  }
+  const at = { x: fighter.x, z: fighter.z };
+  if (held === null) letGo(paint, cast, jobOf(skill), at, tintOf(skill), fighter.cast ? now - fighter.cast.at : 0);
   else if (skill === "tempest") {
-    const at = { x: fighter.x, z: fighter.z };
-    spinning(paint, "spin", at, JOB_SKILL_TABLE.tempest.radius[0], held, 1, "gold");
-    rising(paint, "spark", "gather", at, now, 1, { art: "ember-gold", most: 9, reach: 3, up: 1.4, size: 0.28, ms: 620, seed: 21 });
-  } else gather(paint, cast, fighter, tint, held, now);
+    const size = JOB_SKILL_TABLE.tempest.radius[0];
+    spinning(paint, cast, "spin", at, size, held, 1, "gold");
+    for (let n = 0, all = paint.many(12); n < all; n++) paint.lay("release", `stone${n}`, { art: "shard", ...ahead(at, (n / all) * TAU - paint.spin(held / 170), size * (0.55 + 0.3 * scatter(n, 2))), high: 0.3 + 1.2 * scatter(n, 5), wide: 0.35 + 0.15 * scatter(n, 7), opacity: clamp01(held / 200), turn: paint.spin(held / 120) + n });
+    around(paint, "wall", "release", at, { art: "pillar-gold", count: 1 + paint.many(9), out: 0.86 * size, from: -paint.spin(held / 420), wide: 0.5 + 0.4 * cast.might, up: 0.75, opacity: 0.7 * clamp01(held / 200) });
+  } else gather(paint, cast, jobOf(skill), at, tintOf(skill), held, now);
 };

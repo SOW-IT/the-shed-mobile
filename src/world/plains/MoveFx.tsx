@@ -5,7 +5,7 @@ import { THROW_FOLLOW_MS } from "./monsterPose";
 import { MONSTER_ART, SPOIL_ART } from "./plainsArt";
 import { depthOf, laneOnScreen, TILT, type PlainsCamera } from "./plainsCamera";
 import { EDGE_ONLY, Streak } from "./fxParts";
-import { useMood, warned } from "./Mood";
+import { warned } from "./Mood";
 
 type Spot = { x: number; z: number };
 
@@ -91,16 +91,16 @@ export const moveAim = (move: Move): Spot => move.shots?.at(-1)?.to ?? move.to;
 
 // Keep the outside edge on the room's hit radius. The symbols sit near the rim so
 // a fighter standing in the middle cannot hide the warning, even with the bird offscreen.
-const FlyerWarning = ({ kind, spec, r, k, fill, lit }: { kind: MonsterKind; spec: MoveSpec; r: number; k: number; fill: number; lit: boolean }) => {
+const FlyerWarning = ({ kind, spec, r, k, fill }: { kind: MonsterKind; spec: MoveSpec; r: number; k: number; fill: number }) => {
   // The eagle's shock wave: a second, wider ring round its mark, where whoever isn't in the mark is caught after.
   if (spec.wave) {
     const inner = r * (0.95 - fill * 0.58);
     const outer = spec.wave.radius * k;
     return (
       <View style={styles.centre}>
-        <View style={{ ...EDGE_ONLY, position: "absolute", left: -inner, top: -inner * TILT, width: inner * 2, height: inner * 2 * TILT, borderRadius: inner, borderWidth: 2, borderColor: lit ? colours.warnLight : colours.stompRing }} />
-        {lit ? <View style={{ ...EDGE_ONLY, position: "absolute", left: -outer - 1.5, top: -outer * TILT - 1.5, width: outer * 2 + 3, height: outer * 2 * TILT + 3, borderRadius: outer + 1.5, borderWidth: 5, borderColor: colours.warnDeep, opacity: 0.35 + 0.3 * fill }} /> : null}
-        <View testID="plains-move-wave" style={{ position: "absolute", left: -outer, top: -outer * TILT, width: outer * 2, height: outer * 2 * TILT, borderRadius: outer, borderWidth: 2, borderStyle: "dashed", borderColor: lit ? colours.warnLight : colours.stompRing, opacity: (lit ? 0.6 : 0.35) + (lit ? 0.4 : 0.5) * fill }} />
+        <View style={{ ...EDGE_ONLY, position: "absolute", left: -inner, top: -inner * TILT, width: inner * 2, height: inner * 2 * TILT, borderRadius: inner, borderWidth: 2, borderColor: colours.warnLight }} />
+        <View style={{ ...EDGE_ONLY, position: "absolute", left: -outer - 1.5, top: -outer * TILT - 1.5, width: outer * 2 + 3, height: outer * 2 * TILT + 3, borderRadius: outer + 1.5, borderWidth: 5, borderColor: colours.warnDeep, opacity: 0.35 + 0.3 * fill }} />
+        <View testID="plains-move-wave" style={{ position: "absolute", left: -outer, top: -outer * TILT, width: outer * 2, height: outer * 2 * TILT, borderRadius: outer, borderWidth: 2, borderStyle: "dashed", borderColor: colours.warnLight, opacity: 0.6 + 0.4 * fill }} />
       </View>
     );
   }
@@ -129,15 +129,14 @@ const FlyerWarning = ({ kind, spec, r, k, fill, lit }: { kind: MonsterKind; spec
 };
 
 const Ring = ({ cam, at: spot, radius, fill, owner, kind, spec }: { kind?: MonsterKind; spec?: MoveSpec; cam: PlainsCamera; at: Spot; radius: number; fill: number; owner: number }) => {
-  const lit = useMood() !== null;
   const at = cam.project([spot.x, 0, spot.z]);
   const width = radius * 2 * cam.k;
   const height = width * TILT;
   return (
-    <View pointerEvents="none" style={[styles.ring, lit && warned.edge, { left: at.x - width / 2, top: at.y - height / 2, width, height, borderRadius: width / 2 }]} testID={markId(owner)}>
-      <View style={{ width: width * fill, height: height * fill, borderRadius: width / 2, backgroundColor: lit ? colours.warnFill : colours.stompFill }} />
-      {lit ? <View style={[warned.line, { borderRadius: width / 2 }]} /> : null}
-      {kind && spec ? <FlyerWarning kind={kind} spec={spec} r={width / 2} k={cam.k} fill={fill} lit={lit} /> : null}
+    <View pointerEvents="none" style={[styles.ring, warned.edge, { left: at.x - width / 2, top: at.y - height / 2, width, height, borderRadius: width / 2 }]} testID={markId(owner)}>
+      <View style={{ width: width * fill, height: height * fill, borderRadius: width / 2, backgroundColor: colours.warnFill }} />
+      <View style={[warned.line, { borderRadius: width / 2 }]} />
+      {kind && spec ? <FlyerWarning kind={kind} spec={spec} r={width / 2} k={cam.k} fill={fill} /> : null}
     </View>
   );
 };
@@ -223,18 +222,17 @@ const StrafeArrows = ({ cam, move, radius, fill }: { cam: PlainsCamera; move: Mo
 
 /** A lane on the ground, filling from its start as `fill` goes to 1: a monster's lunge, or a train's warning on The Metro (`testID` its own). */
 export const Lane = ({ cam, from, to, radius, fill, owner, testID = markId(owner) }: { cam: PlainsCamera; from: Spot; to: Spot; radius: number; fill: number; owner: number; testID?: string }) => {
-  const lit = useMood() !== null;
   const a = cam.project([from.x, 0, from.z]);
   const b = cam.project([to.x, 0, to.z]);
   const { long, thick, angle } = laneOnScreen(a, b, radius, cam.k);
   return (
     <View
       pointerEvents="none"
-      style={[styles.lane, lit && warned.edge, { left: (a.x + b.x) / 2 - long / 2, top: (a.y + b.y) / 2 - thick / 2, width: long, height: thick, borderRadius: thick / 2, transform: [{ rotate: `${angle}rad` }] }]}
+      style={[styles.lane, warned.edge, { left: (a.x + b.x) / 2 - long / 2, top: (a.y + b.y) / 2 - thick / 2, width: long, height: thick, borderRadius: thick / 2, transform: [{ rotate: `${angle}rad` }] }]}
       testID={testID}
     >
-      <View style={{ width: long * fill, height: thick, borderRadius: thick / 2, backgroundColor: lit ? colours.warnFill : colours.stompFill }} />
-      {lit ? <View style={[warned.line, { borderRadius: thick / 2 }]} /> : null}
+      <View style={{ width: long * fill, height: thick, borderRadius: thick / 2, backgroundColor: colours.warnFill }} />
+      <View style={[warned.line, { borderRadius: thick / 2 }]} />
     </View>
   );
 };
@@ -244,14 +242,12 @@ export const Lane = ({ cam, from, to, radius, fill, owner, testID = markId(owner
  * the triangle `breathMarkCorners` gives, projected corner by corner, so it stays true to the ground on a slant.
  */
 const Cone = ({ cam, move, spec, fill, owner }: { cam: PlainsCamera; move: Move; spec: MoveSpec; fill: number; owner: number }) => {
-  const lit = useMood() !== null;
-  const colour = lit ? colours.warnFill : colours.stompFill;
   const onScreen = (share: number) => breathMarkCorners(move, spec, share).map((p) => cam.project([p.x, 0, p.z]));
   return (
     <View pointerEvents="none" style={styles.shot} testID={markId(owner)}>
-      <ScreenTriangle corners={onScreen(1)} colour={colour} />
-      <ScreenTriangle corners={onScreen(Math.max(0.12, fill))} colour={colour} />
-      {lit ? <Outline corners={onScreen(1)} /> : null}
+      <ScreenTriangle corners={onScreen(1)} colour={colours.warnFill} />
+      <ScreenTriangle corners={onScreen(Math.max(0.12, fill))} colour={colours.warnFill} />
+      <Outline corners={onScreen(1)} />
     </View>
   );
 };
@@ -263,7 +259,7 @@ const OUTLINE = [
   { colour: colours.warnDeep, thick: 6.5 },
   { colour: colours.warnLight, thick: 2 },
 ];
-/** The cone's edge on a lit map, where its fill alone is too near the ground: the light line of `warned`, in its dark one. */
+/** The cone's edge, as its fill alone can be too near the ground: the light line of `warned`, in its dark one. */
 const Outline = ({ corners }: { corners: readonly ScreenSpot[] }) => (
   <>
     {OUTLINE.map(({ colour, thick }) => SIDES.map(([a, b]) => <Streak key={`${colour}${a}`} a={corners[a]} b={corners[b]} thick={thick} colour={colour} opacity={1} />))}
