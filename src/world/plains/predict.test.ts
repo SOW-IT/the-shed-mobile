@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, arrivalSpot, blinkEnd, edgesOf, headingToLock, lockOn, GATE_SPOTS, PIERCE_MS, PIERCE_SAFE_LEEWAY_MS, pierceSafeMs, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, PRESS_KEEP_MS, pushEnd, steer, SWING_MS, swingMs, TREE_TRUNK, treesOf, type PlainsMap } from "../../../shared/plains";
+import { clearWay } from "../../../shared/plainsGround";
 import { dodgeSafeMs, RUSH_GRACE_MS } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { randomLook, WALK_SPEED } from "../../../shared/world";
-import { bumpProof, heardOwn, hpWhileDrinking, LEAD_MS, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, safeAfterRush, shownOwn, shownSwingAt, startOwn, type AttackFacing, type Own } from "./predict";
+import { blinkOwn, bumpProof, heardOwn, hpWhileDrinking, LEAD_MS, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, safeAfterRush, shownOwn, shownSwingAt, startOwn, type AttackFacing, type Own } from "./predict";
 
 const fighter = (over: Partial<SeenFighter> = {}): SeenFighter => ({
   id: "me",
@@ -41,7 +42,7 @@ describe("your own fighter on the phone", () => {
   test("a room update that agrees with where you were a round trip ago changes nothing", () => {
     const own = walk(startOwn(fighter(), 1000), { x: 1, z: 0 }, 1000, 2000);
     const was = own.history.find((h) => h.at >= 1800);
-    const heard = heardOwn(own, fighter({ x: was?.x ?? 0 }), 1800, 2000);
+    const heard = heardOwn(own, fighter({ x: was?.x ?? 0 }), 1800, 2000, "plains1");
     expect(heard.fix).toEqual({ x: 0, z: 0 });
   });
 
@@ -58,7 +59,7 @@ describe("your own fighter on the phone", () => {
 
   test("a correction moves the whole history with you, so the next check still lines up", () => {
     const own = walk(startOwn(fighter(), 1000), null, 1000, 1500);
-    const heard = heardOwn(own, fighter({ x: 0.5 }), 1500, 1500);
+    const heard = heardOwn(own, fighter({ x: 0.5 }), 1500, 1500, "plains1");
     const next = moveOwn(heard, { map: "plains1", stick: null, walkTo: null, swinging: false }, 1516);
     const shift = next.x - own.x;
     expect(shift).toBeGreaterThan(0);
@@ -72,7 +73,7 @@ describe("your own fighter on the phone", () => {
 
   test("a disagreement is worked off over a few frames, not in one jump", () => {
     const own = startOwn(fighter(), 1000);
-    const heard = heardOwn(own, fighter({ x: 0.5 }), 1000, 1000);
+    const heard = heardOwn(own, fighter({ x: 0.5 }), 1000, 1000, "plains1");
     const next = moveOwn(heard, { map: "plains1", stick: null, walkTo: null, swinging: false }, 1016);
     expect(next.x).toBeGreaterThan(0);
     expect(next.x).toBeLessThan(0.1);
@@ -82,8 +83,8 @@ describe("your own fighter on the phone", () => {
 
   test("far from the room, or down, you snap to it", () => {
     const own = startOwn(fighter(), 1000);
-    expect(heardOwn(own, fighter({ x: 5 }), 1000, 1000).x).toBe(5);
-    expect(heardOwn(own, fighter({ x: 0.2, dead: true, heading: 2 }), 1000, 1000)).toMatchObject({ x: 0.2, heading: 2 });
+    expect(heardOwn(own, fighter({ x: 5 }), 1000, 1000, "plains1").x).toBe(5);
+    expect(heardOwn(own, fighter({ x: 0.2, dead: true, heading: 2 }), 1000, 1000, "plains1")).toMatchObject({ x: 0.2, heading: 2 });
   });
 
   test("tapping the ground walks you there, swinging holds you, and the stick overrides a tap", () => {
@@ -201,7 +202,7 @@ describe("corrections at the edges", () => {
   test("an update older than everything remembered changes nothing, instead of snapping you back", () => {
     let own = startOwn(fighter(), 2000);
     for (let t = 2050; t <= 4000; t += 50) own = moveOwn(own, { map: "plains1", stick: { x: 1, z: 0 }, walkTo: null, swinging: false }, t);
-    expect(heardOwn(own, fighter({ x: 0 }), 400, 4000)).toBe(own);
+    expect(heardOwn(own, fighter({ x: 0 }), 400, 4000, "plains1")).toBe(own);
   });
 });
 
@@ -251,7 +252,7 @@ describe("trees (Daniel, 4 Dec: solid, go round them; 6 Dec, Q91: a row along ea
     expect(inside("plains1", room)).toBe(false);
     expect(Math.hypot(room.x - tree.x, room.z - tree.z)).toBeCloseTo(TREE_TRUNK, 2);
     expect(Math.hypot(own.x - room.x, own.z - room.z)).toBeLessThan(0.01);
-    const heard = heardOwn(own, fighter({ x: room.x, z: room.z }), 3000 - lag, 3000);
+    const heard = heardOwn(own, fighter({ x: room.x, z: room.z }), 3000 - lag, 3000, "plains1");
     expect(Math.hypot(heard.fix.x, heard.fix.z)).toBeLessThan(0.01);
   });
 
@@ -342,24 +343,61 @@ describe("a small correction melts away under your feet", () => {
   });
 });
 
-describe("a blink over a wall that the phone guessed stopped at it", () => {
-  // An app from before blinks crossed walls (23 Dec 2026), or a phone and room that disagree on the last step before a wall.
-  test.each(PLAINS_MAPS.filter((map) => PLAINS[map].layout.blocks.length > 0))("%s: the phone ends where the room put you, never held against the near side", (map) => {
+describe("a blink over a wall that the phone and the room call differently", () => {
+  /** Blinks near walls, where the room (`trail` behind the phone as it runs) and the phone may land on different sides. */
+  const blinks = (map: PlainsMap) => {
     const { minX, maxX, minZ, maxZ } = edgesOf(map);
     let seed = 7;
     const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-    for (let n = 0; n < 3000; n++) {
+    return Array.from({ length: 3000 }, () => {
       const from = inBounds({ x: minX + random() * (maxX - minX), z: minZ + random() * (maxZ - minZ) }, map);
       const angle = random() * 2 * Math.PI;
-      const left = 2.5 + random() * 1.35;
-      const push = { x: Math.sin(angle), z: Math.cos(angle), speed: 60, left, wait: 0 };
+      const push = { x: Math.sin(angle), z: Math.cos(angle), speed: 60, left: 2.5 + random() * 1.35, wait: 0 };
+      const trail = random() * 1.2;
+      return { from, push, behind: inBounds({ x: from.x - push.x * trail, z: from.z - push.z * trail }, map) };
+    });
+  };
+  const walled = PLAINS_MAPS.filter((map) => PLAINS[map].layout.blocks.length > 0);
+  const still = (map: PlainsMap) => ({ map, stick: null, walkTo: null, swinging: false });
+
+  // An app from before blinks crossed walls (23 Dec 2026) knows no `blinkOwn`: it has only the snap for a big error.
+  test.each(walled)("%s: an older app, which drew it stopping at the wall, ends where the room put you", (map) => {
+    for (const { from, push } of blinks(map)) {
       const room = blinkEnd(from, push, map);
       const guess = pushEnd(from, push, map);
       if (Math.hypot(room.x - guess.x, room.z - guess.z) < 0.03) continue;
       let own = startOwn(fighter(guess), 1000);
-      for (let at = 1000; at <= 5000; at += 50) own = moveOwn(heardOwn(own, fighter(room), at, at), { map, stick: null, walkTo: null, swinging: false }, at + 50);
+      for (let at = 1000; at <= 5000; at += 50) own = moveOwn(heardOwn(own, fighter(room), at, at, map), still(map), at + 50);
       expect(Math.hypot(own.x - room.x, own.z - room.z), JSON.stringify({ map, from, push, room, guess })).toBeLessThan(0.1);
     }
+  });
+
+  test.each(walled)("%s: drawn on one side of a wall with the room on the other, you jump to the room's spot on its first word", (map) => {
+    const { layout } = PLAINS[map];
+    for (const { from, push, behind } of blinks(map)) {
+      const across = blinkEnd(from, push, map);
+      // The room a step back, and the furthest it can be from the phone: it kept you on the near side.
+      for (const room of [blinkEnd(behind, push, map), pushEnd(from, push, map)]) {
+        if (clearWay(layout, across, room)) continue;
+        for (const [phone, server] of [[across, room], [room, across]]) {
+          const own = blinkOwn(startOwn(fighter(from), 900), phone, 1000);
+          const heard = heardOwn(moveOwn(own, still(map), 1016), fighter(server), 1016, 1300, map);
+          expect(Math.hypot(heard.x - server.x, heard.z - server.z), JSON.stringify({ map, from, push, phone, server })).toBeLessThan(1e-9);
+        }
+      }
+    }
+  });
+
+  test("a small error with no wall between still melts away, and so does one long after the blink", () => {
+    const at = { x: -2, z: -5 };
+    const own = blinkOwn(startOwn(fighter(at), 900), at, 1000);
+    expect(heardOwn(own, fighter({ x: -2.4, z: -5 }), 1000, 1200, "ruins1")).toMatchObject({ x: -2, fix: { z: 0 } });
+    // The end of The Ruins 1's wall (x -1 to 0.5, down to z -2.5) between the two.
+    const corner = { x: -1.1, z: -2.9 };
+    const round = fighter({ x: -0.6, z: -2.4 });
+    const late = moveOwn(blinkOwn(startOwn(fighter(corner), 900), corner, 1000), still("ruins1"), 3000);
+    expect(heardOwn(late, round, 3000, 3000, "ruins1")).toMatchObject(corner);
+    expect(heardOwn(moveOwn(late, still("ruins1"), 3050), round, 3050, 3050, "ruins1").fix.x).toBeCloseTo(0.5, 6);
   });
 });
 

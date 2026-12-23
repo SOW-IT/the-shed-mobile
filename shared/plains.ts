@@ -3158,15 +3158,18 @@ export const wallsStopBlinks = (map: PlainsMap) => PLAINS[map].boss?.keep !== un
 /**
  * Where a Mage's blink lands (Blink and its upgrades), as the room and the phone both work it out (Daniel, 23 Dec 2026):
  * its full distance off, over whatever wall, rock or water is between, if that is ground you could walk to. If it isn't,
- * the first such ground up to BLINK_PAST further on; and if there is none, as far as the near side goes (`pushEnd`).
+ * the first such ground up to BLINK_PAST further on; if there is none, the furthest short of it that is beyond a wall
+ * (two walls, and it would end in the second); and if there is none of that, as far as the near side goes (`pushEnd`).
  */
 export const blinkEnd = (from: Spot, push: Push, map: PlainsMap): Spot => {
   const { layout } = PLAINS[map];
   const near = pushEnd(from, push, map);
   const along = (reach: number) => inMap({ x: from.x + push.x * reach, z: from.z + push.z * reach }, map);
   if (wallsStopBlinks(map) || clearWay(layout, from, along(push.left))) return near;
-  const open = Array.from({ length: Math.round(BLINK_PAST / BLINK_LOOK) + 1 }, (_, n) => outOfTrees(along(push.left + n * BLINK_LOOK), map)).filter((spot) => !isBlocked(layout, spot) && canWalk(layout, from, spot));
-  return open.find((spot) => isClearBy(layout, spot, BLINK_CLEAR)) ?? open[0] ?? near;
+  const openGround = (steps: number, step: number) => Array.from({ length: steps }, (_, n) => outOfTrees(along(push.left + n * step), map)).filter((spot) => !isBlocked(layout, spot) && canWalk(layout, from, spot));
+  const best = (open: Spot[]) => open.find((spot) => isClearBy(layout, spot, BLINK_CLEAR)) ?? open[0];
+  const past = best(openGround(Math.round(BLINK_PAST / BLINK_LOOK) + 1, BLINK_LOOK));
+  return past ?? best(openGround(Math.ceil(push.left / BLINK_LOOK), -BLINK_LOOK).filter((spot) => !clearWay(layout, from, spot))) ?? near;
 };
 
 /** Where a teleport (`isTeleportSkill`) puts you: only the Mage's cross walls; Backstab stops at one, as any push does. */
@@ -5059,10 +5062,10 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   f.readyAt[skill] = at + jobCooldownOf(skill, level);
   const cast: Cast = { skill, at, heading, level, landed: true, target: motion.target?.id ?? null, hitsAt: (row.hitsAtMs ?? []).map((ms) => at + ms) };
   f.cast = cast;
-  const to = motion.push ? { to: teleportEnd(skill, from, motion.push, field.map) } : {};
+  const landed = motion.push ? teleportEnd(skill, from, motion.push, field.map) : null;
+  const to = landed ? { to: landed } : {};
   if (isBlinkSkill(skill)) f.blinkedAt = at;
-  if (isTeleportSkill(skill) && motion.push) {
-    const landed = teleportEnd(skill, from, motion.push, field.map);
+  if (isTeleportSkill(skill) && landed) {
     f.x = landed.x;
     f.z = landed.z;
     f.push = null;
@@ -7054,10 +7057,12 @@ const batHeading = (m: Monster, to: Spot, dt: number) => {
   return Math.atan2(Math.sin(next), Math.cos(next));
 };
 
+/** How far short of its prey a strafe may be stopped: prey pressed to a cliff stands on its border, where rounding ends the line a hair early. */
+const LANE_SLACK = 1e-6;
 /** Whether a strafe from one spot gets as far as another: to the very edge of every block, which `clearWay` lets a sight line graze. */
 const laneOpen = (map: PlainsMap, from: Spot, to: Spot) => {
   const length = Math.hypot(to.x - from.x, to.z - from.z);
-  return length < 1e-6 || reachPastBlocks(PLAINS[map].layout, from, (to.x - from.x) / length, (to.z - from.z) / length, length) >= length;
+  return length < 1e-6 || reachPastBlocks(PLAINS[map].layout, from, (to.x - from.x) / length, (to.z - from.z) / length, length) >= length - LANE_SLACK;
 };
 
 const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undefined, dt: number) => {

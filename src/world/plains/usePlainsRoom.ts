@@ -64,7 +64,7 @@ import { isUltimateId, meterFull, ultimateLastsMs, GALE } from "../../../shared/
 import { afterRelease, firstHitMs, flashedBy, holdOver, keptAfterShown, keptWhileHeld, landsAtLungeEnd, leadOf, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
-import { bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, safeAfterRush, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
+import { blinkOwn, bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, safeAfterRush, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
 import { barHp, cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, skillKnock, stepStrike, type KnownHp, type Snapshot, type Strike } from "./smooth";
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
@@ -600,7 +600,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const swingAt = shownSwingAt(localSwing, seenMe.swingAt, now, swingDuration);
       if (!own) own = startOwn(newest, local);
       if (heardAt !== latest.at) {
-        own = heardOwn(own, newest, latestAck ?? latest.at - shownAhead - roundTrip(), local);
+        own = heardOwn(own, newest, latestAck ?? latest.at - shownAhead - roundTrip(), local, map);
         heardAt = latest.at;
       }
       if (stopWalkRef.current) own = { ...own, walkTo: null };
@@ -788,7 +788,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const push = skill === "dash" ? dashPush(heading) : (motion?.push ?? null);
         if (push && isTeleportSkill(skill)) {
           const landed = teleportEnd(skill, me, push, map);
-          own = { ...own, x: landed.x, z: landed.z, push: null, walkTo: null };
+          own = blinkOwn(own, landed, local);
           effects = [...effects, { id: id(), kind: "trail", skill: "blink", from: { x: me.x, z: me.z }, to: landed, at: now }];
         } else if (push) {
           own = pushOwn(own, push);

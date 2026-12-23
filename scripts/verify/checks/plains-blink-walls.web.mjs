@@ -43,12 +43,15 @@ try {
   };
   // Saved in a Plains map by a run that stopped half way.
   if ((await page.getByTestId("plains-me").count()) > 0) await toGarden();
-  await page.getByTestId("world-map-open").click();
-  await panInto(page, "world-map-spot-mountains1");
-  await page.getByTestId("world-map-spot-mountains1").click();
-  await page.getByTestId("teleport-yes").click();
-  await page.getByTestId("plains-me").waitFor({ state: "attached" });
-  await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+  const teleport = async (map) => {
+    await page.getByTestId("world-map-open").click();
+    await panInto(page, `world-map-spot-${map}`);
+    await page.getByTestId(`world-map-spot-${map}`).click();
+    await page.getByTestId("teleport-yes").click();
+    await page.getByTestId("plains-me").waitFor({ state: "attached" });
+    await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+  };
+  await teleport("mountains1");
   await page.waitForFunction(() => window.seen !== null);
 
   // The rock under the ledge you arrive on: the nearest one straight below.
@@ -76,6 +79,16 @@ try {
   if (after.dead) failures.push("the Mage fell before the room could be seen to agree");
   if (!(after.z > rock.maxZ)) failures.push(`the Mage is past the rock (z ${rock.minZ} to ${rock.maxZ}) and stays there (got z ${after.z.toFixed(2)})`);
   console.log(`Rock z ${rock.minZ} to ${rock.maxZ}; the Mage stands at z ${after.z.toFixed(2)}`);
+  await toGarden();
+
+  // The Mountains 3's walls stop a blink, and Warp's own words say so there.
+  await teleport("mountains3");
+  await page.getByTestId("plains-settings").click();
+  await page.getByTestId("plains-tab-skills").click();
+  await page.getByTestId("plains-skill-row-warp").click();
+  await page.getByTestId("plains-skill-walls-note").waitFor();
+  await page.screenshot({ path: `${OUT}/plains-blink-walls-4-shut.png` });
+  await page.getByTestId("plains-skills-close").click();
   await toGarden();
 } catch (error) {
   failures.push(failureLine(error));

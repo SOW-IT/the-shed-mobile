@@ -1,4 +1,5 @@
-import { maxHp, PIERCE_MS, pierceSafeMs, PRESS_KEEP_MS, pushedMoveTo, slideStep, SWING_MS, trampling, walkSpeed, walkStep, walkToward, type Cast, type PlainsMap, type Push } from "../../../shared/plains";
+import { maxHp, PIERCE_MS, pierceSafeMs, PLAINS, PRESS_KEEP_MS, pushedMoveTo, slideStep, SWING_MS, trampling, walkSpeed, walkStep, walkToward, type Cast, type PlainsMap, type Push } from "../../../shared/plains";
+import { clearWay } from "../../../shared/plainsGround";
 import { isJobSkillId, isLungeStab, isRushSkill, jobSafeMs, RUSH_GRACE_MS, type CastSkill, type Job } from "../../../shared/plainsJobs";
 import { POTIONS, type PotionId } from "../../../shared/plainsPotions";
 import type { SeenFighter, Stick } from "../../../shared/plainsRoom";
@@ -18,13 +19,16 @@ const CHAIN_MS = 100;
 type Spot = { x: number; z: number };
 type Moving = { map: PlainsMap; stick: Stick | null; walkTo: Spot | null; swinging: boolean; job?: Job; pace?: number };
 
-export type Own = { x: number; z: number; heading: number; walking: boolean; at: number; walkTo: Spot | null; push: Push | null; fix: Spot; history: { at: number; x: number; z: number }[] };
+export type Own = { x: number; z: number; heading: number; walking: boolean; at: number; walkTo: Spot | null; push: Push | null; fix: Spot; /** When you last teleported (`blinkOwn`). */ blinkedAt?: number; history: { at: number; x: number; z: number }[] };
 
 const settle = (perSecond: number, dt: number) => 1 - Math.exp(-perSecond * dt);
 
 export const startOwn = (server: SeenFighter, now: number): Own => ({ x: server.x, z: server.z, heading: server.heading, walking: false, at: now, walkTo: null, push: null, fix: { x: 0, z: 0 }, history: [{ at: now, x: server.x, z: server.z }] });
 
 export const pushOwn = (own: Own, push: Push): Own => ({ ...own, push, walkTo: null });
+
+/** Puts you where a teleport lands, at once. */
+export const blinkOwn = (own: Own, landed: Spot, now: number): Own => ({ ...own, x: landed.x, z: landed.z, push: null, walkTo: null, blinkedAt: now });
 
 export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
   const dt = Math.min(MAX_DT, Math.max(0, (now - own.at) / 1000));
@@ -61,7 +65,7 @@ export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
   const kept = from === -1 ? [] : own.history.slice(from);
   const history = shift.x === 0 && shift.z === 0 ? kept : kept.map((h) => ({ at: h.at, x: h.x + shift.x, z: h.z + shift.z }));
   history.push({ at: now, x: x + shift.x, z: z + shift.z });
-  return { x: x + shift.x, z: z + shift.z, heading, walking, at: now, walkTo, push, fix: { x: own.fix.x * (1 - k), z: own.fix.z * (1 - k) }, history };
+  return { x: x + shift.x, z: z + shift.z, heading, walking, at: now, walkTo, push, fix: { x: own.fix.x * (1 - k), z: own.fix.z * (1 - k) }, ...(own.blinkedAt === undefined ? {} : { blinkedAt: own.blinkedAt }), history };
 };
 
 const ownAt = (own: Own, at: number): Spot => {
@@ -79,14 +83,20 @@ const ownAt = (own: Own, at: number): Spot => {
  * own history the room's position matches: the room echoes the phone's clock
  * from your last movement message, moved on by the room's time since
  * (`ack`), so a stop lines up with the stop and nothing is pulled back.
+ *
+ * Just after a blink the room may have you on the other side of a wall: it blinked you from a step further back, and
+ * that fell short of crossing. Easing there would hold you against the wall, so you jump to its spot on its first word
+ * (Fable on #1054).
  */
-export const heardOwn = (own: Own, server: SeenFighter, sampledAt: number, now: number): Own => {
+export const heardOwn = (own: Own, server: SeenFighter, sampledAt: number, now: number, map: PlainsMap): Own => {
   if (server.dead) return { ...startOwn(server, now), heading: server.heading };
   if (own.history.length === 0 || sampledAt < own.history[0].at) return own;
   const was = ownAt(own, sampledAt);
   const err = { x: server.x - was.x, z: server.z - was.z };
   const size = Math.hypot(err.x, err.z);
-  if (size > SNAP) return { ...startOwn(server, now), heading: own.heading };
+  const blinked = own.blinkedAt !== undefined && sampledAt >= own.blinkedAt && now - own.blinkedAt <= HISTORY_MS;
+  const walledOff = blinked && size >= STILL && !clearWay(PLAINS[map].layout, own, { x: own.x + err.x, z: own.z + err.z });
+  if (size > SNAP || walledOff) return { ...startOwn(server, now), heading: own.heading };
   return { ...own, fix: size < STILL ? { x: 0, z: 0 } : err };
 };
 

@@ -3,7 +3,7 @@
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, askCast, BLINK_PAST, blinkEnd, edgesOf, inBounds, MONSTERS, moveTo, newField, newFighter, PLAINS, PLAINS_MAPS, pushEnd, spot2, STEP_MS, teleportEnd, TOUCH_RANGE, treesOf, wallsStopBlinks, type FieldEvent, type Monster, type MonsterKind, type PlainsMap, type Push } from "./plains";
 import { isBlocked } from "./plainsGround";
-import { isBlinkSkill, jobDistance, JOB_SKILL_IDS, upgradeFrom, type JobSkillId, type LearnedJobSkills } from "./plainsJobs";
+import { isBlinkSkill, jobDistance, JOB_SKILL_IDS, JOB_SKILL_TABLE, upgradeFrom, type JobSkillId, type LearnedJobSkills } from "./plainsJobs";
 
 const T0 = 1_000_000;
 type Spot = { x: number; z: number };
@@ -83,6 +83,19 @@ describe("where a blink lands", () => {
     const push = going(EAST, GATEHOUSE_WALL.east - from.x - BLINK_PAST - 0.1);
     expect(blinkEnd(from, push, "ruins1")).toEqual(pushEnd(from, push, "ruins1"));
     expect(blinkEnd(from, push, "ruins1").x).toBeCloseTo(GATEHOUSE_WALL.west, 9);
+  });
+
+  test("over one wall and into a second: the ground between them, as far along as there is", () => {
+    const { layout } = PLAINS.ruins1;
+    // A second wall 1.5 east of the first, too thick to come out of.
+    PLAINS.ruins1.layout = { ...layout, blocks: [...layout.blocks, { shape: "box", minX: 2, maxX: 6, minZ: -8, maxZ: -2.5 }] };
+    try {
+      const landed = blinkEnd({ x: -1.2, z: GATEHOUSE_WALL.z }, going(EAST, FURTHEST), "ruins1");
+      expect(landed.x).toBeLessThanOrEqual(1.9 + 1e-9);
+      expect(landed.x).toBeGreaterThan(1.8);
+    } finally {
+      PLAINS.ruins1.layout = layout;
+    }
   });
 
   test("a wall too thick to cross, a tor in The Highlands 2's corner, keeps you in front of it", () => {
@@ -182,6 +195,10 @@ describe("the walls that stay shut", () => {
   });
 });
 
+test("Blink's text names every map whose walls stop it", () => {
+  for (const map of PLAINS_MAPS) expect(JOB_SKILL_TABLE.blink.blurb.includes(PLAINS[map].title), map).toBe(wallsStopBlinks(map));
+});
+
 describe("in the room", () => {
   test.each(BLINKS)("%s crosses The Ruins 1's wall, and phones are told the spot it lands on", (skill) => {
     const from = { x: -1.5, z: GATEHOUSE_WALL.z };
@@ -217,6 +234,21 @@ const crossings = (map: PlainsMap, random: () => number, want: number) => {
 };
 const OPEN = PLAINS_MAPS.filter((map) => !wallsStopBlinks(map) && PLAINS[map].layout.blocks.length > 0 && PLAINS[map].monsters.length > 0);
 const followers = (map: PlainsMap) => [...new Set([...PLAINS[map].monsters, ...(PLAINS[map].boss ? [PLAINS[map].boss.kind] : [])])].filter((kind) => MONSTERS[kind].chaseSpeed > 0);
+
+test("a hawk strafes prey pressed against a cliff as readily as any other", () => {
+  // The Highlands 2's north-west tor: x -14 to -7. The Mage stands on its east side, the hawk off in the open.
+  const random = seeded(3);
+  for (let n = 0; n < 2000; n++) {
+    const prey = moveTo({ x: -5, z: -7 + random() * 4 }, { x: -9, z: -7 + random() * 4 }, "highlands2");
+    const angle = random() * Math.PI;
+    const hawk = { x: prey.x + Math.sin(angle) * 4, z: prey.z + Math.cos(angle) * 4 };
+    if (gap(inBounds(hawk, "highlands2"), hawk) > 1e-6) continue;
+    const field = mageOn("highlands2", prey);
+    field.monsters = [{ ...chaser("hawk", hawk), aloftSince: T0 - 60_000, nextMoveAt: T0 }];
+    advance(field, T0 + STEP_MS);
+    expect(field.monsters[0].move, JSON.stringify({ prey, hawk })).toBeTruthy();
+  }
+});
 
 describe("what chases a Mage over a wall", () => {
   test.each(OPEN)("%s: every monster gets round to them and hurts them, or gives up", (map) => {
