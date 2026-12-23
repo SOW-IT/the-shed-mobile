@@ -17,7 +17,7 @@ const ZONES: readonly CastSkill[] = ["arcaneorb", "orbexplosion", "chainreaction
 /** Zones that last as long as the room says and are timed by its clock, so what they show keeps step with what lands. */
 const TIMED_ZONES: readonly CastSkill[] = ["arcaneorb", "orbexplosion", "chainreaction", "meteororb", "meteorshower", "arrowrain", "arrowstorm", "fallingstar", "stormwall", "starfall", "bladestorm", "cyclone", "daggervolley", "barbedvolley", "smokebomb", "smokescreen", "cleave", "crushingblow", "staggerblow", "whirlwind", "warp", "sanctuary", "singularity", "hallowedground", "leap", "earthquake", "aftershock", "guardianleap", "laststand"];
 /** Zones drawn round their caster as they move: the room centres each of Blade Storm's (and Cyclone's) hits on the Rogue where they are then. */
-const MOVING_ZONES: readonly CastSkill[] = ["bladestorm", "cyclone"];
+export const MOVING_ZONES: readonly CastSkill[] = ["bladestorm", "cyclone"];
 /** How wide the burst is drawn where Sky Hunter's hawk dives on its monster. */
 const DIVE_BURST = 0.7;
 /** How long a Falling Star's strike shows after the arrow lands. */
@@ -51,7 +51,7 @@ export const zoneLasts = (skill: ZoneSkill, lasts: number) => (isStarSkill(skill
 const GALE_KEEP_MS = GALE.gatherMs + 2000;
 
 export const keptFor = (effect: Effect, otherwise: number) =>
-  effect.kind === "call" ? Math.max(otherwise, AFTER_MS) : effect.kind === "zone" ? Math.max(otherwise, zoneLasts(effect.skill, effect.lasts), effect.lasts + grandAfterMs(effect.skill)) : effect.kind === "gale" ? Math.max(otherwise, GALE_KEEP_MS) : effect.kind === "puddle" ? Math.max(otherwise, PUDDLE_MS) : otherwise;
+  effect.kind === "call" ? Math.max(otherwise, AFTER_MS) : effect.kind === "zone" ? Math.max(otherwise, zoneLasts(effect.skill, effect.lasts), effect.lasts + grandAfterMs(effect.skill)) : effect.kind === "gale" ? Math.max(otherwise, GALE_KEEP_MS) : effect.kind === "puddle" ? Math.max(otherwise, PUDDLE_MS) : effect.kind === "shot" && effect.cast === "pyroblast" ? Math.max(otherwise, FIREBALL_FLIGHT_MS + AFTER_MS) : otherwise;
 
 /** How long its burst shows after that. */
 export const FIREBALL_BURST_MS = 420;

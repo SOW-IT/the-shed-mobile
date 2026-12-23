@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { artOf, PLAINS } from "../../../shared/plains";
 import { crowdView } from "./crowdBench";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS } from "./fieldEffects";
-import { hasMood, hazeAt, isMoodMonster, litBy, moodLights, pictureSide, POOL_TINTS, PACE_AT_START, paceAfter, poolsOf, steadyEdge, type MoodLight, type Pace } from "./moodLight";
+import { hasMood, hazeAt, isMoodMonster, lightNow, lightsOn, litBy, moodLights, pictureSide, POOL_TINTS, PACE_AT_START, paceAfter, poolsOf, steadyEdge, type MoodLight, type Pace } from "./moodLight";
 import { hud, plains as colours } from "../palette";
 import type { Effect, FieldView } from "./usePlainsRoom";
 
@@ -153,4 +153,20 @@ it("an edge between two lights holds one for a while before it takes the other",
   const frost = { side: -1 as const, tint: "frost" as const, glow: 0.7 };
   expect(steady(frost, 200)).toMatchObject({ tint: "ember" });
   expect(steady(frost, 500)).toEqual({ side: -1, tint: "frost" });
+});
+
+it("lights the Great Yeti by a Fireball that bursts right on it, and not by its own crown", () => {
+  const boss = { ...quiet.monsters[0], ...{ id: 77, kind: "great-yeti" as const, x: 2, z: 1, stompAt: undefined } };
+  const burst: Effect = { id: 1, kind: "shot", shot: "fireball", from: { x: 0, z: 0 }, to: { x: 2, z: 1 }, at: quiet.now - FIREBALL_FLIGHT_MS, by: "me" };
+  const falls = (effects: Effect[]) => litBy(lightsOn(moodLights(MAP, { ...quiet, monsters: [boss], effects }, false), boss), boss);
+  expect(falls([burst])?.tint).toBe("ember");
+  expect(falls([])).toBeNull();
+});
+
+it("says why the light is reduced, and promises it back only while the phone is being timed", () => {
+  const now = (over: Partial<Parameters<typeof lightNow>[0]>) => lightNow({ asked: false, cut: 0, everCut: false, ...over }, true);
+  expect(now({ cut: 1 })).toMatch(/comes back by itself/);
+  expect(now({ cut: 2 })).toMatch(/come back by themselves/);
+  for (const cut of [0, 1, 2] as const) expect(now({ asked: true, cut })).toMatch(/battery saver or reduced motion is on, so spells don't light/);
+  expect(now({})).toMatch(/^Full lighting/);
 });

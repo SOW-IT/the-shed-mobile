@@ -10,7 +10,7 @@ type Spot = { x: number; z: number };
 export type MoodTint = "ember" | "arcane" | "holy" | "frost" | "heal";
 
 /** A light on the ground of a map with a mood. `glow`: how bright, 0 to 1. `painted`: its pool is in the ground's picture already. */
-export type MoodLight = Spot & { reach: number; tint: MoodTint; glow: number; painted?: true };
+export type MoodLight = Spot & { reach: number; tint: MoodTint; glow: number; painted?: true; /** The monster whose crown it is. */ crownOf?: number };
 
 /** The maps lit this way. A trial on one (Daniel, 22 Dec 2026). */
 export const hasMood = (map: PlainsMap) => map === "mountains3";
@@ -100,7 +100,7 @@ export const moodLights = (map: PlainsMap, view: FieldView, calm: boolean): Mood
   const crowns = view.monsters.flatMap((monster): MoodLight[] => {
     if (monster.kind !== "great-yeti") return [];
     const breathing = monster.move?.kind === "breath" || monster.stompAt !== undefined && monster.stompAt !== null;
-    return [{ x: monster.x, z: monster.z, reach: BOSS.reach, tint: "frost", glow: breathing ? BOSS.breathing : BOSS.glow + (calm ? 0 : 0.06 * Math.sin(view.now / 620)) }];
+    return [{ x: monster.x, z: monster.z, crownOf: monster.id, reach: BOSS.reach, tint: "frost", glow: breathing ? BOSS.breathing : BOSS.glow + (calm ? 0 : 0.06 * Math.sin(view.now / 620)) }];
   });
   const moving = calm ? [] : [...view.effects.map((effect) => effectLight(effect, view)), ...[view.me, ...view.others].map((fighter) => fighterLight(fighter, view.now))];
   return [...gates, ...crowns, ...moving.filter((light): light is MoodLight => light !== null)].filter((light) => light.glow > 0.02).sort((a, b) => b.glow - a.glow);
@@ -123,6 +123,9 @@ export const litBy = (lights: readonly MoodLight[], at: Spot): Lit | null => {
   }
   return best;
 };
+
+/** The lights that fall on a monster: all of them but its own crown. */
+export const lightsOn = (lights: readonly MoodLight[], monster: { id: number }) => lights.filter((light) => light.crownOf !== monster.id);
 
 /** The monsters with mood pictures: this map's own. */
 export type MoodMonster = Extract<MonsterKind, "eagle" | "yeti" | "great-yeti">;
@@ -181,4 +184,14 @@ export const steadyEdge = () => {
     shown = next;
     return shown;
   };
+};
+
+/** What the switch's lighting is doing on this phone just now, so whoever compares knows which they are looking at. */
+export const lightNow = ({ asked, cut, everCut }: { asked: boolean; cut: Cut; everCut: boolean }, on: boolean) => {
+  if (!on) return "Off. The map looks as it does in today's app.";
+  // First: while it is on nothing is timed, so what the phone went without before doesn't come back by itself.
+  if (asked) return "Reduced: battery saver or reduced motion is on, so spells don't light the snow and there is no snow in front of the fight.";
+  if (cut === 1) return "Reduced: this phone fell behind, so there is no snow in front of the fight. It comes back by itself.";
+  if (cut === 2) return "Reduced: this phone fell well behind, so spells don't light the snow and there is no snow in front of the fight. Both come back by themselves.";
+  return everCut ? "Full lighting. It was reduced for a while on this visit, when the phone fell behind." : "Full lighting. It hasn't been reduced on this visit.";
 };

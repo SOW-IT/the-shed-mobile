@@ -8,7 +8,7 @@ import { GRAND_ART, type GrandArt } from "./grandArt";
 import type { Grand, Thin } from "./grandPaint";
 import { slotter } from "./grandSlots";
 import { PACE_AT_START, paceAfter } from "./moodLight";
-import { TILT, type PlainsCamera } from "./plainsCamera";
+import { TILT, type PlainsCamera, type Sight } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";
 
 /** Each picture's own box, its middle on the layer's corner: made once, so a frame says only where it goes and how bright. */
@@ -100,11 +100,11 @@ const NOTHING: readonly Grand[] = [];
  * The grand part of every skill on the field (grand.ts), at `depth`: over the ground and under everything else, so no
  * name, HP bar, pickup or warning is ever behind it. `calm`: the battery saver, which goes without what skills leave.
  */
-export const GrandFx = ({ frames, cam, depth, calm, watch = true }: { frames: Frames<FieldView>; cam: PlainsCamera; depth: number; calm: boolean; watch?: boolean }) => {
+export const GrandFx = ({ frames, cam, sight, depth, calm, watch = true }: { frames: Frames<FieldView>; cam: PlainsCamera; /** What of the map is on the screen. */ sight: (view: FieldView) => Sight | null; depth: number; calm: boolean; watch?: boolean }) => {
   const behind = useThin(watch && !calm);
   const thin: Thin = calm ? 2 : behind;
   const still = useReducedMotion();
-  const pick = useCallback((view: FieldView | null) => (view ? inPlace(grandOf(view, thin, still)) : NOTHING), [thin, still]);
+  const pick = useCallback((view: FieldView | null) => (view ? inPlace(grandOf({ ...view, sight: sight(view) }, thin, still)) : NOTHING), [thin, still, sight]);
   const slots = useFrame<FieldView, readonly Grand[]>(frames, pick, same);
   return (
     <>

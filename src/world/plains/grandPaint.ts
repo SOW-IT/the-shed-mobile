@@ -59,7 +59,7 @@ export const ahead = (at: Spot, heading: number, far: number): Spot => ({ x: at.
 
 export const TAU = Math.PI * 2;
 export const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
-export const easeOut = (t: number) => 1 - (1 - t) ** 3;
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
 /** A number from 0 to 1 that is always the same for the same two. */
 export const scatter = (a: number, b: number) => {
   const n = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
@@ -102,6 +102,8 @@ export const painter = (cast: Cast) => {
     moves: !cast.calm,
     /** How far something that opens has, `t` of `ms` in. */
     grow: (t: number, ms: number) => (cast.calm ? 1 : easeOut(clamp01(t / ms))),
+    /** A share of a part's size that changes as it goes: `rest` of it, throughout, for less motion. */
+    size: (share: number, rest = 1) => (cast.calm ? rest : share),
     /** How far something that keeps turning has. */
     spin: (turn: number) => (cast.calm ? 0 : turn),
     /** 0 to 1 and back, over and over. */
@@ -173,7 +175,7 @@ export const landing = (paint: Painter, cast: Cast, name: string, { at, radius, 
   if (cast.layer > 1 && t > 120) lay("release", `${name}ring2`, { art: ring, ...at, flat: true, wide: across(0.64 * radius * grow(t - 120, 300), RING_FILLS), opacity: 0.85 * (1 - clamp01((t - 120) / lasts) ** 2) });
   lay("release", `${name}glow`, { art: `glow-${groundOf(tint)}`, ...at, flat: true, wide: radius * (cast.calm ? 2.2 : 2.2 + 0.9 * cast.might) * (0.7 + 0.3 * pop), opacity: 0.95 * bright * (1 - clamp01(t / 520)) });
   const tall = clamp01(t / 90) * (1 - clamp01((t - 160) / 420));
-  lay("release", `${name}pillar`, { art: `pillar-${tint}`, ...at, stands: true, wide: radius * (0.7 + 0.8 * cast.might) * (0.55 + 0.45 * tall), stretch: 0.55 + 0.75 * cast.might, opacity: 0.95 * bright * tall });
+  lay("release", `${name}pillar`, { art: `pillar-${tint}`, ...at, stands: true, wide: radius * (0.7 + 0.8 * cast.might) * (0.55 + 0.45 * paint.size(tall)), stretch: 0.55 + 0.75 * cast.might, opacity: 0.95 * bright * tall });
   // Lights standing round it: a layer 3 skill's always, and an earlier one's as it is trained, from none at rank 1 to five at rank 5.
   const crown = cast.layer > 2 ? paint.many(6) : Math.round((cast.mine ? 5 : 2) * cast.rank);
   if (crown > 0) around(paint, `${name}crown`, "release", at, { art: `pillar-${tint}`, count: crown, out: 0.74 * radius, wide: 0.42 * radius, up: 0.5 + 0.4 * cast.might, opacity: 0.8 * bright * clamp01((t - 60) / 90) * (1 - clamp01((t - 260) / 380)) });
@@ -248,7 +250,7 @@ const runes: Opening = (paint, cast, at, tint, held, now) => {
   for (let n = 0, all = 2 + paint.many(5); n < all; n++) {
     const lit = clamp01((held - 130 * n) / 160);
     const a = (n / all) * TAU + paint.spin(now / 1300);
-    paint.lay("gather", `mark${n}`, { art: holy ? "gleam-holy" : `glyph-${tint}`, ...ahead(at, a, 0.42 * big), high: 0.75 + 0.14 * paint.pulse(now / 260 + n), wide: (0.42 + 0.2 * cast.might) * (1.5 - 0.5 * lit), opacity: lit });
+    paint.lay("gather", `mark${n}`, { art: holy ? "gleam-holy" : `glyph-${tint}`, ...ahead(at, a, 0.42 * big), high: 0.75 + 0.14 * paint.pulse(now / 260 + n), wide: (0.42 + 0.2 * cast.might) * (1.5 - 0.5 * paint.size(lit)), opacity: lit });
   }
 };
 /** The Archer: wind winding in to them, tighter and tighter, feathers carried up in it. */
@@ -277,7 +279,7 @@ const smoking: Opening = (paint, cast, at, _tint, held, now) => {
 };
 const OPENINGS: Record<Job, Opening> = { warrior: cracking, mage: runes, archer: winding, rogue: smoking };
 export const gather = (paint: Painter, cast: Cast, job: Job, at: Spot, tint: Tint, held: number, now: number) => {
-  paint.lay("gather", "glow", { art: `glow-${groundOf(tint)}`, ...at, flat: true, wide: 2.4 + 2 * cast.might * (0.5 + 0.5 * clamp01(held / 700)), opacity: 0.45 + 0.4 * clamp01(held / 700) });
+  paint.lay("gather", "glow", { art: `glow-${groundOf(tint)}`, ...at, flat: true, wide: 2.4 + 2 * cast.might * (0.5 + 0.5 * paint.size(clamp01(held / 700))), opacity: 0.45 + 0.4 * clamp01(held / 700) });
   OPENINGS[job](paint, cast, at, tint, held, now);
 };
 

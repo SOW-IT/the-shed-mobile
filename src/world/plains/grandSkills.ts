@@ -1,7 +1,7 @@
 import { isHawkSkill, isJobSkillId, JOB_SKILL_TABLE, opensAtOf, rootOf, starfall, starfallMarks, upgradeFrom, type CastSkill, type Job, type JobSkillId } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { BEAM, GALE, isUltimateId, ULTIMATES, type UltimateId } from "../../../shared/plainsUltimates";
-import { across, AFTER_MS, ahead, along, around, clamp01, CRACKS_FILL, CRATER_FILLS, dustOut, easeOut, flash, gather, groundOf, landing, letGo, LOOK, plumes, RING_FILLS, rising, scar, scatter, sparks, split, staysMs, stones, sweepAcross, TAU, type Cast, type Painter, type Spot, type Tint } from "./grandPaint";
+import { across, AFTER_MS, ahead, along, around, clamp01, CRACKS_FILL, CRATER_FILLS, dustOut, flash, gather, groundOf, landing, letGo, LOOK, plumes, RING_FILLS, rising, scar, scatter, sparks, split, staysMs, stones, sweepAcross, TAU, type Cast, type Painter, type Spot, type Tint } from "./grandPaint";
 import { shadowPlaces } from "./shadowPlaces";
 import type { BurstSkill, Effect } from "./usePlainsRoom";
 
@@ -85,9 +85,9 @@ const falling = (paint: Painter, cast: Cast, zone: Zone, skill: "meteorshower" |
     const from = Math.max(zone.at, lands - 620);
     if (t < 0 && now >= from) {
       const due = clamp01((now - from) / Math.max(1, lands - from));
-      paint.lay("release", `sky${n}`, { art: `glow-${tint}`, ...at, flat: true, wide: zone.size * (1.2 + 1.6 * due), opacity: 0.15 + 0.35 * due });
+      paint.lay("release", `sky${n}`, { art: `glow-${tint}`, ...at, flat: true, wide: zone.size * (1.2 + 1.6 * paint.size(due)), opacity: 0.15 + 0.35 * due });
       // The wind winds in to where each of Starfall's will land.
-      if (skill === "starfall") paint.lay("release", `wind${n}`, { art: "spiral-wind", ...at, flat: true, wide: across(zone.size, RING_FILLS) * (1 - 0.5 * due), opacity: 0.8 * due, turn: paint.spin(3 * due) });
+      if (skill === "starfall") paint.lay("release", `wind${n}`, { art: "spiral-wind", ...at, flat: true, wide: across(zone.size, RING_FILLS) * (1 - 0.5 * paint.size(due, 0)), opacity: 0.8 * due, turn: paint.spin(3 * due) });
       // Its picture points straight down: leant to the way it falls.
       if (paint.moves) paint.lay("release", `fall${n}`, { art: burning ? "meteor" : "light-arrow", x: at.x + 1.5 * (1 - due * due), z: at.z, high: 6.4 * (1 - due * due), stands: true, wide: (burning ? 1.1 : 0.8) + (burning ? 0.55 : 0.4) * cast.might, opacity: clamp01(due * 5), turn: 0.22 });
     }
@@ -101,7 +101,7 @@ const falling = (paint: Painter, cast: Cast, zone: Zone, skill: "meteorshower" |
     sparks(paint, cast, `spark${n}-`, at, t, tint, zone.size * 1.2, 640);
     if (burning) {
       scar(paint, cast, `crater${n}`, { art: "crater-fire", fills: CRATER_FILLS, at, radius: zone.size, t, turn: TAU * scatter(seed, 4) });
-      if (skill === "meteorshower") around(paint, `fire${n}-`, "after", at, { art: "flame-fire", count: paint.many(3), out: 0.45 * zone.size, from: n, wide: 0.6, up: left * (0.8 + 0.3 * paint.pulse(now / 90 + n)), opacity: left });
+      if (skill === "meteorshower") around(paint, `fire${n}-`, "after", at, { art: "flame-fire", count: paint.many(3), out: 0.45 * zone.size, from: n, wide: 0.6, up: paint.size(left) * (0.8 + 0.3 * paint.pulse(now / 90 + n)), opacity: left });
       else stones(paint, cast, "stone", at, t, zone.size * 1.1, 9, seed);
       if (paint.moves) paint.lay("after", `smoke${n}`, { art: "dust", ...at, high: 0.3 + 0.0006 * t, wide: zone.size * (0.9 + 0.0005 * t), opacity: 0.55 * clamp01(t / 300) * left });
     } else {
@@ -123,7 +123,7 @@ const quake = (paint: Painter, cast: Cast, zone: ZoneOf<"leap" | "earthquake" | 
   const left = 1 - clamp01((t - 0.4 * stays) / (0.6 * stays));
   if (t < 0) {
     const due = clamp01((now - zone.at) / Math.max(1, zone.lasts));
-    paint.lay("release", "mark", { art: "ring-gold", ...at, flat: true, wide: across(size, RING_FILLS) * (0.7 + 0.3 * due), opacity: 0.25 + 0.55 * due });
+    paint.lay("release", "mark", { art: "ring-gold", ...at, flat: true, wide: across(size, RING_FILLS) * (0.7 + 0.3 * paint.size(due)), opacity: 0.25 + 0.55 * due });
     if (skill === "laststand" && paint.moves) paint.lay("release", "sword", { art: "sword-gold", ...at, stands: true, high: 5.5 * (1 - due * due), wide: 0.8 + 0.4 * cast.might, opacity: clamp01(due * 3) });
     return;
   }
@@ -134,7 +134,7 @@ const quake = (paint: Painter, cast: Cast, zone: ZoneOf<"leap" | "earthquake" | 
   if (skill === "earthquake" || skill === "aftershock") {
     const splits = 3 + (cast.rank > 0.4 ? 1 : 0) + (skill === "aftershock" ? 1 : 0);
     for (let n = 0; n < splits; n++) split(paint, cast, `split${n}`, { at, heading: TAU * (n / splits + 0.06 * scatter(n, id)) + id, long: size, t });
-    around(paint, "slab", beat, at, { art: "slab", count: 2 + paint.many(5), out: 0.72 * size, from: 0.4, wide: 0.5 + 0.2 * cast.might, up: risen * (0.6 + 0.4 * left), opacity: left });
+    around(paint, "slab", beat, at, { art: "slab", count: 2 + paint.many(5), out: 0.72 * size, from: 0.4, wide: 0.5 + 0.2 * cast.might, up: risen * (0.6 + 0.4 * paint.size(left)), opacity: left });
   }
   if (skill === "guardianleap") {
     paint.lay(beat, "light", { art: "rays-holy", ...at, flat: true, wide: across(size * risen, RING_FILLS), opacity: 0.8 * left });
@@ -152,7 +152,7 @@ const quake = (paint: Painter, cast: Cast, zone: ZoneOf<"leap" | "earthquake" | 
     const row = JOB_SKILL_TABLE.aftershock;
     const again = t - row.ringMs;
     landing(paint, { ...cast, layer: 1 }, "again", { at, radius: row.ringRadius, t: again, tint: "gold", bright: 0.6 });
-    if (again >= 0) around(paint, "wave", "release", at, { art: "slab", count: 3 + paint.many(6), out: 0.88 * row.ringRadius, wide: 0.55 + 0.2 * cast.might, up: Math.sin(Math.PI * clamp01(again / 700)), opacity: 1 - clamp01((again - 400) / 400) });
+    if (again >= 0) around(paint, "wave", "release", at, { art: "slab", count: 3 + paint.many(6), out: 0.88 * row.ringRadius, wide: 0.55 + 0.2 * cast.might, up: paint.size(Math.sin(Math.PI * clamp01(again / 700))), opacity: 1 - clamp01((again - 400) / 400) });
     scar(paint, cast, "againcrack", { art: "cracks-gold", fills: CRACKS_FILL, at, radius: row.ringRadius, t: again, turn: 1, stays: 0.7 * stays });
     dustOut(paint, "roll", at, row.ringRadius, again, 5);
   }
@@ -174,7 +174,7 @@ const crush = (paint: Painter, cast: Cast, zone: ZoneOf<"crushingblow" | "stagge
   if (stagger) {
     const stays = staysMs(cast);
     const left = 1 - clamp01((t - 0.4 * stays) / (0.6 * stays));
-    for (const [n, off] of [-0.85, -0.3, 0.3, 0.85].entries()) paint.lay(t < 600 ? "release" : "after", `slab${n}`, { art: "slab", ...ahead(at, zone.heading + off, 0.8 * long), stands: true, wide: 0.5 + 0.22 * cast.might, stretch: paint.grow(t - 40 * n, 200) * (0.6 + 0.4 * left), opacity: t < 40 * n ? 0 : left });
+    for (const [n, off] of [-0.85, -0.3, 0.3, 0.85].entries()) paint.lay(t < 600 ? "release" : "after", `slab${n}`, { art: "slab", ...ahead(at, zone.heading + off, 0.8 * long), stands: true, wide: 0.5 + 0.22 * cast.might, stretch: paint.grow(t - 40 * n, 200) * (0.6 + 0.4 * paint.size(left)), opacity: t < 40 * n ? 0 : left });
   }
   stones(paint, cast, "stone", at, t, 1.6, 7, zone.id);
   flash(paint, cast, "flash", "crimson", at, t, lightOf(cast));
@@ -237,13 +237,13 @@ const whirl = (paint: Painter, cast: Cast, zone: ZoneOf<"whirlwind" | "fanofkniv
 const volley = (paint: Painter, cast: Cast, zone: ZoneOf<"daggervolley" | "barbedvolley">, now: number) => {
   const t = now - zone.at - JOB_SKILL_TABLE[zone.skill].hitsAtMs[0];
   if (t < -120 || t > 900) return;
-  const out = clamp01((t + 120) / 260);
+  const out = paint.grow(t + 120, 260);
   const barbed = zone.skill === "barbedvolley";
-  paint.lay("release", "fan", { art: "fan-shadow", x: zone.x, z: zone.z, flat: true, wide: sweepAcross(zone.size * easeOut(out)), opacity: 1 - clamp01((t - 160) / 420), turn: along(zone.heading) });
+  paint.lay("release", "fan", { art: "fan-shadow", x: zone.x, z: zone.z, flat: true, wide: sweepAcross(zone.size * out), opacity: 1 - clamp01((t - 160) / 420), turn: along(zone.heading) });
   const knives = 2 + paint.many(barbed ? 6 : 4);
   for (let n = 0; n < knives; n++) {
     const heading = zone.heading + 0.5 * ((2 * n) / (knives - 1) - 1);
-    paint.lay("release", `knife${n}`, { art: "cut-shadow", ...ahead(zone, heading, zone.size * 0.9 * easeOut(out)), high: 0.45, wide: 0.7 + 0.5 * cast.might, opacity: 1 - clamp01((t - 200) / 300), turn: along(heading) - Math.PI / 4 });
+    paint.lay("release", `knife${n}`, { art: "cut-shadow", ...ahead(zone, heading, zone.size * 0.9 * out), high: 0.45, wide: 0.7 + 0.5 * cast.might, opacity: 1 - clamp01((t - 200) / 300), turn: along(heading) - Math.PI / 4 });
     if (barbed && t > 60 && n % 2 === 0) paint.lay("release", `barb${n}`, { art: "thorn", ...ahead(zone, heading, zone.size * (0.6 + 0.25 * scatter(n, 2))), stands: true, wide: 0.6, stretch: paint.grow(t - 60, 180), opacity: 1 - clamp01((t - 500) / 400) });
   }
   sparks(paint, cast, "spark", ahead(zone, zone.heading, zone.size * 0.75), t, "shadow", 1 + cast.might);
@@ -351,7 +351,7 @@ const wormhole = (paint: Painter, cast: Cast, zone: ZoneOf<"warp" | "singularity
   if (closing < 1) {
     const open = paint.grow(t, 260);
     paint.lay("release", "light", { art: "glow-arcane", ...at, flat: true, wide: size * (1.6 + 1.5 * cast.might) * open, opacity: 0.6 * (1 - closing) });
-    paint.lay("release", "hole", { art: "swirl-arcane", ...at, flat: true, wide: across(size * open * (1 - 0.7 * closing), RING_FILLS), opacity: 1 - closing, turn: paint.spin(t / (deep ? 170 : 260)) });
+    paint.lay("release", "hole", { art: "swirl-arcane", ...at, flat: true, wide: across(size * open * (1 - 0.7 * paint.size(closing, 0)), RING_FILLS), opacity: 1 - closing, turn: paint.spin(t / (deep ? 170 : 260)) });
     paint.lay("release", "edge", { art: "ring-arcane", ...at, flat: true, wide: across(size * open, RING_FILLS), opacity: 0.75 * (1 - closing) });
     paint.lay("release", "edge2", { art: "runes-arcane", ...at, flat: true, wide: across(size * open * (deep ? 1 : 0.8), RING_FILLS), opacity: 0.9 * (1 - closing), turn: paint.spin(-t / 700) });
     if (deep) paint.lay("release", "hole2", { art: "swirl-shadow", ...at, flat: true, wide: across(0.6 * size * open, RING_FILLS), opacity: 1 - closing, turn: paint.spin(-t / 130) });
@@ -459,13 +459,13 @@ const shout = (paint: Painter, cast: Cast, zone: ZoneOf<"warcry" | "rallyingcry"
   landing(paint, { ...cast, layer: 1 }, "blow", { at, radius: size, t, tint: "crimson" });
   for (const n of [1, 2]) {
     const u = clamp01((t - 170 * n) / 520);
-    if (u > 0 && u < 1) paint.lay("release", `ring${n}`, { art: "ring-gold", ...at, flat: true, wide: across(size * easeOut(u), RING_FILLS), opacity: 0.8 * (1 - u) });
+    if (u > 0 && u < 1) paint.lay("release", `ring${n}`, { art: "ring-gold", ...at, flat: true, wide: across(size * paint.grow(t - 170 * n, 520), RING_FILLS), opacity: 0.8 * (1 - u) });
   }
   sparks(paint, cast, "spark", at, t, "crimson", 0.8 * size, 760);
   if (rally) {
     paint.lay("release", "flower", { art: "rays-holy", ...at, flat: true, wide: across(0.8 * size * paint.grow(t, 300), RING_FILLS), opacity: 0.9 * (1 - clamp01((t - 300) / 600)) });
     around(paint, "banner", "release", at, { art: "banner-gold", count: 3 + paint.many(3), out: 0.62 * size, from: 0.5, wide: 0.9, up: paint.grow(t - 60, 240), opacity: clamp01((t - 60) / 80) * (1 - clamp01((t - 900) / 500)) });
-  } else around(paint, "blaze", "release", at, { art: "flame-crimson", count: 2 + paint.many(3), out: 1, wide: 0.7, up: Math.sin(Math.PI * clamp01(t / 700)), opacity: 0.9 * (1 - clamp01((t - 400) / 300)) });
+  } else around(paint, "blaze", "release", at, { art: "flame-crimson", count: 2 + paint.many(3), out: 1, wide: 0.7, up: paint.size(Math.sin(Math.PI * clamp01(t / 700))), opacity: 0.9 * (1 - clamp01((t - 400) / 300)) });
   dustOut(paint, "dust", at, size * 0.7, t, 5);
   flash(paint, cast, "flash", "crimson", at, t, lightOf(cast));
 };
@@ -554,7 +554,7 @@ const darted = (paint: Painter, cast: Cast, effect: Trail, skill: GrandSkill, t:
   const puffs = 2 + cast.layer;
   for (let n = 0; n < puffs; n++) {
     const u = clamp01((t - (160 * n) / puffs) / 560);
-    paint.lay("release", `smoke${n}`, { art: "smoke-shadow", ...between(from, to, n / puffs), high: 0.3 + (paint.moves ? 0.5 * u : 0), wide: 1 + 0.7 * u, opacity: 0.9 * (1 - u) });
+    paint.lay("release", `smoke${n}`, { art: "smoke-shadow", ...between(from, to, n / puffs), high: 0.3 + (paint.moves ? 0.5 * u : 0), wide: 1 + 0.7 * paint.size(u), opacity: 0.9 * (1 - u) });
   }
   if (cutsMade > 0) {
     const big = blink ? 1.55 : 1.3;
@@ -735,7 +735,7 @@ export const shadowsOf = (paint: Painter, cast: Cast, fighter: SeenFighter, shad
   const opens = 1 - clamp01((t - 300) / 700);
   const fade = clamp01(left / 500);
   const beat = t < 1100 ? "gather" : "aura";
-  paint.lay(beat, "pool", { art: "swirl-shadow", ...at, flat: true, wide: wide * paint.grow(t, 300) + 1.3 * opens, opacity: fade * (0.5 + 0.5 * opens), turn: paint.spin(now / 900) });
+  paint.lay(beat, "pool", { art: "swirl-shadow", ...at, flat: true, wide: wide * paint.grow(t, 300) + 1.3 * paint.size(opens, 0), opacity: fade * (0.5 + 0.5 * opens), turn: paint.spin(now / 900) });
   rising(paint, "wisp", beat, at, now, 0.7 * fade, { art: "smoke-shadow", most: 5, reach: wide / 2, up: 0.9, size: 0.95, ms: 1700, seed: 7 });
   if (t > 1100) return;
   if (cast.layer > 1) paint.lay("release", "knives", { art: "knives-shadow", ...at, flat: true, wide: wide * (0.6 + 0.8 * paint.grow(t, 420)), opacity: 1 - clamp01((t - 200) / 600) });
@@ -887,7 +887,7 @@ const whistle = (paint: Painter, cast: Cast, at: Spot, skill: JobSkillId, t: num
     for (let n = 0; n < 4; n++) paint.lay("release", `points${n}`, { art: "streak-wind", ...ahead(at, (n / 4) * TAU, (1.1 + 1.1 * cast.might) * open), flat: true, wide: 0.45, stretch: 0.55 + 0.4 * cast.might, opacity: left, turn: along((n / 4) * TAU) });
     for (const n of [0, 1]) {
       const out = clamp01((t - 220 * n) / 700);
-      if (out > 0 && out < 1) paint.lay("release", `look${n}`, { art: "ring-wind", ...at, flat: true, wide: (2 + 3 * cast.might) * easeOut(out), opacity: 0.8 * (1 - out) });
+      if (out > 0 && out < 1) paint.lay("release", `look${n}`, { art: "ring-wind", ...at, flat: true, wide: (2 + 3 * cast.might) * paint.grow(t - 220 * n, 700), opacity: 0.8 * (1 - out) });
     }
   }
   if (skill === "skyhunter") {

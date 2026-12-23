@@ -9,7 +9,7 @@ import { gatedFrames, perFrame, sameEntries, useFrame, type Frames } from "./fra
 import { Loop, useLoopClock, type LoopTime } from "./Loop";
 import { loopSteps } from "./loopSteps";
 import { MOOD_GLOWS, MOOD_MONSTERS, MOOD_SNOW, MOOD_TINTS } from "./moodArt";
-import { hasMood, hazeAt, isMoodMonster, litBy, moodLights, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, poolsOf, steadyEdge, type Cut, type Lit, type LitEdge, type MoodLight, type MoodMonster } from "./moodLight";
+import { hasMood, hazeAt, isMoodMonster, lightsOn, litBy, moodLights, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, poolsOf, steadyEdge, type Cut, type Lit, type LitEdge, type MoodLight, type MoodMonster } from "./moodLight";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";
 
@@ -17,7 +17,7 @@ import type { FieldView } from "./usePlainsRoom";
 type Lighting = { lights: readonly MoodLight[]; pools: readonly (MoodLight | undefined)[]; monsters: ReadonlyMap<number, Lit | null> };
 
 /** How a map with a mood is lit just now. Null on every other map, which are drawn as they always were. `frames` come 20 times a second and `slowFrames` 10, for what React draws: each of its commits has every moving view on the field placed again. */
-export type Mood = { map: PlainsMap; calm: boolean; /** Whether snow falls in front of the fight as well as behind it. */ nearSnow: boolean; /** What this phone goes without to keep up, and whether it ever has on this visit. */ cut: Cut; everCut: boolean; frames: Frames<FieldView>; slowFrames: Frames<FieldView>; lighting: (view: FieldView) => Lighting; haze: (z: number) => number };
+export type Mood = { map: PlainsMap; calm: boolean; /** Whether the battery saver or reduced motion is on, as against a phone falling behind. */ asked: boolean; /** Whether snow falls in front of the fight as well as behind it. */ nearSnow: boolean; /** What this phone goes without to keep up, and whether it ever has on this visit. */ cut: Cut; everCut: boolean; frames: Frames<FieldView>; slowFrames: Frames<FieldView>; lighting: (view: FieldView) => Lighting; haze: (z: number) => number };
 
 const LIGHT_STEP_MS = 50;
 const EDGE_STEP_MS = 100;
@@ -28,8 +28,7 @@ const lightingOf = (map: PlainsMap, view: FieldView, calm: boolean): Lighting =>
   for (const monster of view.monsters) {
     if (!isMoodMonster(monster.kind)) continue;
     // The boss isn't lit by its own crown.
-    const falling = monster.kind === "great-yeti" ? lights.filter((light) => light.x !== monster.x || light.z !== monster.z) : lights;
-    monsters.set(monster.id, litBy(falling, monster));
+    monsters.set(monster.id, litBy(monster.kind === "great-yeti" ? lightsOn(lights, monster) : lights, monster));
   }
   return { lights, pools: poolsOf(lights), monsters };
 };
@@ -73,7 +72,7 @@ export const useMapMood = (map: PlainsMap, frames: Frames<FieldView>, calm: bool
     slowest.gate(EDGE_STEP_MS);
     return { map, calm: quiet, frames: slower.frames, slowFrames: slowest.frames, lighting: perFrame((view: FieldView) => lightingOf(map, view, quiet)), haze: (z: number) => hazeAt(z, artOf(map)) };
   }, [on, map, calm, cut, frames]);
-  return useMemo(() => lights && { ...lights, nearSnow: !calm && cut < 1, cut, everCut }, [lights, calm, cut, everCut]);
+  return useMemo(() => lights && { ...lights, asked: calm, nearSnow: !calm && cut < 1, cut, everCut }, [lights, calm, cut, everCut]);
 };
 
 /** A pool's picture is this wide, and drawn bigger or smaller by its transform alone. */

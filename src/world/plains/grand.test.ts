@@ -1,13 +1,14 @@
 import { expect, it } from "vitest";
 import { JOB_SKILL_IDS, JOB_SKILL_TABLE, jobRadius, starfall, starfallMarks, upgradeFrom, type JobSkillId } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
-import { raidView, skillView } from "./crowdBench";
+import { duelView, raidView, rotaView, skillView, warnView } from "./crowdBench";
 import { darkTestView } from "./darkTest";
 import { keptFor } from "./fieldEffects";
 import { grandAfterMs, grandOf, MOST, rankOfSize, shakeOf } from "./grand";
 import type { Grand } from "./grandPaint";
 import { mightOf } from "./grandSkills";
 import { slotter } from "./grandSlots";
+import { plainsCamera, sightOf } from "./plainsCamera";
 import type { Effect } from "./usePlainsRoom";
 
 const NOW = 50_000;
@@ -226,21 +227,26 @@ it("lights nothing up more than three times a second, with two Mages at it", () 
   }
 });
 
-it("holds still for someone who asked for less motion: no light over the field, nothing flying, turning or beating", () => {
+it("holds still for someone who asked for less motion: no light over the field, nothing flying, growing, turning or beating", () => {
   for (const skill of JOB_SKILL_IDS) {
+    const shapes = new Map<string, Set<string>>();
     let before = new Map<string, Grand>();
     for (const view of through(skill, 5)) {
       const items = grandOf(view, 0, true);
       for (const item of items) {
         expect(item.wide, skill).toBeLessThan(20);
         const was = before.get(item.key);
-        // Stones may hang there, but nothing flies.
-        if (was && /^(shard|feather|dust|meteor|burst|ember|gleam)/.test(item.art) && !item.key.startsWith("t")) expect([item.x, item.z, item.high], `${skill} ${item.key}`).toEqual([was.x, was.z, was.high]);
+        // A caster's own light goes where they go; an orb rolls on, and a ball of fire flies.
+        const goes = /^[af]/.test(item.key) || (isOrb(skill) && item.key.startsWith("z")) || item.key.endsWith("-light");
+        if (was && !goes) expect([item.x, item.z, item.high], `${skill} ${item.key}`).toEqual([was.x, was.z, was.high]);
         if (was) expect(item.turn ?? 0, `${skill} ${item.key}`).toBeCloseTo(was.turn ?? 0, 6);
+        shapes.set(item.key, (shapes.get(item.key) ?? new Set()).add(`${item.wide.toFixed(6)} ${(item.stretch ?? 1).toFixed(6)}`));
       }
       before = new Map(items.map((item) => [item.key, item]));
     }
-    expect(through(skill, 5).some((view) => grandOf(view, 0, true).length > 0), skill).toBe(true);
+    // One size throughout, but for the track an orb leaves as it rolls. What gathers round a caster has a second as they let it go.
+    for (const [key, sizes] of shapes) if (!(isOrb(skill) && key.endsWith("-way"))) expect([...sizes].length, `${skill} ${key} ${[...sizes].slice(0, 4).join(", ")}`).toBeLessThanOrEqual(key.startsWith("f") ? 2 : 1);
+    expect(shapes.size, skill).toBeGreaterThan(0);
   }
 });
 
@@ -285,4 +291,32 @@ it("draws the ground's pictures first, and gives a view only pictures of its own
   const next = inPlace([ring]);
   expect(next[0].key).toBe(first[1].key);
   expect(inPlace([])).toHaveLength(0);
+});
+
+it("draws every skill that is on the screen, on a tall one and by the map's edge, and none that is far off it", () => {
+  const art = { minX: -30, maxX: 30, minZ: -30, maxZ: 30 };
+  const shown = (follow: { x: number; z: number }, at: { x: number; z: number }) => grandOf({ ...field([zone("sanctuary", 0, { ...at, lasts: 4000, at: NOW - 900 })], follow), sight: sightOf(plainsCamera(400, 850, follow, art)) }).length;
+  expect(shown({ x: 0, z: 0 }, { x: 0, z: 10 })).toBeGreaterThan(0);
+  expect(shown({ x: 0, z: 0 }, { x: 0, z: 29 })).toBe(0);
+  expect(shown({ x: 0, z: 0 }, { x: 14, z: 0 })).toBe(0);
+  // At the edge the camera stops, and you are no longer in the middle of what it shows.
+  expect(shown({ x: 0, z: 29 }, { x: 0, z: 5 })).toBeGreaterThan(0);
+});
+
+it("keeps a Pyroblast's burnt ground until it has faded", () => {
+  const shot: Effect = { id: 4, kind: "shot", shot: "fireball", cast: "pyroblast", from: { x: 0, z: 0 }, to: { x: 3, z: 1 }, at: 0, by: "me", burst: 2 };
+  const crater = (since: number) => drawn(grandOf({ ...field([{ ...shot, at: NOW - since }], { id: "me" }), skills: { jobLearned: [{ id: "pyroblast", level: 5 }] } }), "crater-fire");
+  expect(crater(1650)).toHaveLength(1);
+  expect(crater(keptFor(shot, 1600))).toHaveLength(0);
+  expect(keptFor({ ...shot, cast: undefined }, 1600)).toBe(1600);
+});
+
+it("times and shows the test page's fights with your own skills at rank 5, and a whirl that goes with its Rogue", () => {
+  const ranks = [raidView(4000, "plains1"), rotaView(4000, "plains1", 1), duelView(4000, "plains1", 1)].map((view) => view.skills.jobLearned);
+  for (const learned of ranks) for (const id of JOB_SKILL_IDS) expect(learned).toContainEqual({ id, level: 5 });
+  const whirls = Array.from({ length: 240 }, (_, n) => [0, 1, 2].flatMap((part) => rotaView(n * 50, "plains1", part).effects)).flat().filter((effect) => effect.kind === "zone" && (effect.skill === "bladestorm" || effect.skill === "cyclone"));
+  expect(whirls.length).toBeGreaterThan(0);
+  for (const whirl of whirls) expect(whirl).toMatchObject({ by: "mate3" });
+  const drops = warnView(3200, "plains1", "pickups", "smokescreen").effects.map(({ kind }) => kind);
+  expect(drops).toEqual(expect.arrayContaining(["zone", "spoil", "exp"]));
 });

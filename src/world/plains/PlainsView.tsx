@@ -20,7 +20,7 @@ import { garden, gold, hud, plains as colours, tiles } from "../palette";
 import { HpBar, LABEL_TO_HP_BAR, useHpDrain } from "./HpBar";
 import { corpseShare, hurtShown, ownDrop, takeShare } from "./hpDrain";
 import { hpShare } from "./overheadHp";
-import { depthOf, inView, originCamera, plainsCamera, plainsSight, sightAround, sightCell, TILT, type PlainsCamera } from "./plainsCamera";
+import { depthOf, inView, originCamera, plainsCamera, plainsSight, sightAround, sightCell, sightOf, TILT, type PlainsCamera } from "./plainsCamera";
 import { IS_STAGING } from "@/lib/staging";
 import { useBatterySaver, useWorldSetting } from "../settings";
 import { reachRingBox, reachRingOf } from "./reachRing";
@@ -1663,9 +1663,15 @@ const useLoopTime = (frames: Frames<FieldView>, calm: boolean) => useMemo(() => 
 
 const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark = null, watchPace }: Omit<FieldProps, "bagX">) => {
   const flat = useMemo(() => originCamera(size.width, size.height), [size.width, size.height]);
+  const sight = useCallback((view: FieldView) => {
+    const cam = camFor(size, view, bottomClear);
+    return cam && sightOf(cam);
+  }, [size, bottomClear]);
+  // Reduce Motion stops the shake even with World's motion at full, as it does the skills' own (GrandFx).
+  const still = useReducedMotion();
   const shift = useDrawn(frames, (view) => {
     const at = shiftOf(camFor(size, view, bottomClear));
-    if (calm || !view) return at;
+    if (calm || still || !view) return at;
     const shaken = shakeOf(view);
     return { x: at.x + shaken.x, y: at.y + shaken.y };
   });
@@ -1693,7 +1699,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
         {mood ? <MoodPools cam={flat} mood={mood} depth={GROUND_DEPTH + 1} /> : null}
         {mood ? <MoodSnow shift={shift} time={time} width={size.width} height={size.height} near={false} depth={GROUND_DEPTH + 3} /> : null}
         {/* Before the warnings, and no deeper: they, and everyone, are drawn over it. */}
-        <GrandFx frames={frames} cam={flat} depth={GROUND_DEPTH + 1} calm={calm} watch={watchPace} />
+        <GrandFx frames={frames} cam={flat} sight={sight} depth={GROUND_DEPTH + 1} calm={calm} watch={watchPace} />
         <LiveMoves frames={frames} flat={flat} map={map} />
         {PLAINS[map].tracks ? <Trains frames={frames} cam={flat} map={map} /> : null}
         {PLAINS[map].engine ? <EngineRails frames={frames} cam={flat} map={map} /> : null}

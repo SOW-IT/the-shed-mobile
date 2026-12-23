@@ -1,8 +1,9 @@
-import { jobRadius, jobSkillLevel, JOB_SKILL_MAX, type CastSkill, type JobSkillId, type LearnedJobSkills } from "../../../shared/plainsJobs";
+import { jobRadius, jobSkillLevel, JOB_SKILL_MAX, JOB_SKILL_TABLE, starfall, type CastSkill, type JobSkillId, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { isUltimateId } from "../../../shared/plainsUltimates";
 import { AFTER_MS, clamp01, ORDER, painter, type Cast, type Grand, type Laid, type Painter, type Spot, type Thin } from "./grandPaint";
 import { burstOf, callOf, castingOf, galeOf, isGrand, layerOf, mightOf, shadowsOf, shotOfSkill, standingOf, trailOfSkill, ultimateOf, zoneOf, type GrandSkill, type Zone } from "./grandSkills";
+import { inSight, type Sight } from "./plainsCamera";
 import type { Effect } from "./usePlainsRoom";
 
 // Every picture a frame shows of the skills on the field: whose each is, how strong, and how many there may be.
@@ -19,8 +20,9 @@ export const grandAfterMs = (skill: CastSkill) => (LEAVES.includes(skill) ? AFTE
 /** How many pictures the whole field may have at once, and one caster of them. */
 export const MOST = 90;
 const MOST_EACH = 56;
-/** Past this from you, in units, nothing is worked out: it is off the screen. */
-const FAR = { x: 13, z: 9 };
+/** How far round its spot a skill's pictures go past what it hits, in units, and how high. What is off the screen by more isn't worked out. */
+const ROUND = 4;
+const TALL = 5;
 
 /** 0 at rank 1, 1 at rank 5, of another player's skill: read from how wide the room said it was. One as wide at every rank is in the middle. */
 export const rankOfSize = (skill: JobSkillId, size: number) => {
@@ -28,11 +30,16 @@ export const rankOfSize = (skill: JobSkillId, size: number) => {
   return most - least < 1e-6 ? 0.5 : clamp01((size - least) / (most - least));
 };
 
-type Field = { now: number; me: SeenFighter; others: readonly SeenFighter[]; effects: readonly Effect[]; skills?: { jobLearned: LearnedJobSkills } };
+type Field = { now: number; me: SeenFighter; others: readonly SeenFighter[]; effects: readonly Effect[]; skills?: { jobLearned: LearnedJobSkills }; /** What of the map is on the screen; without it everything is drawn. */ sight?: Sight | null };
 
 /** 0 to 1, as `rankOfSize`, of your own skill. */
 const myRank = (view: Field, skill: GrandSkill) => (isUltimateId(skill) ? 0.5 : clamp01((jobSkillLevel(view.skills?.jobLearned ?? [], skill) - 1) / (JOB_SKILL_MAX - 1)));
-const near = (view: Field, at: Spot) => Math.abs(at.x - view.me.x) < FAR.x && Math.abs(at.z - view.me.z) < FAR.z;
+const near = ({ sight }: Field, at: Spot, size = 0) => !sight || inSight(sight, at, size + ROUND, size + TALL);
+/** Whether any of the way from one spot to another is on the screen. */
+const nearWay = (view: Field, from: Spot, to: Spot) => near(view, { x: (from.x + to.x) / 2, z: (from.z + to.z) / 2 }, Math.hypot(to.x - from.x, to.z - from.z) / 2);
+/** How far from its spot a zone gets: an orb rolls on, a Meteor Shower's and a Starfall's land in a row, an Aftershock's second ring is wider. */
+const zoneReach = ({ skill, size, lasts }: Zone) =>
+  skill === "arcaneorb" || skill === "orbexplosion" || skill === "chainreaction" ? size + ((JOB_SKILL_TABLE[skill].speed ?? 1) * lasts) / 1000 : skill === "meteorshower" || skill === "starfall" ? size + starfall(1, skill).step : skill === "aftershock" ? Math.max(size, JOB_SKILL_TABLE.aftershock.ringRadius) : size;
 
 /** How much is drawn: what a phone falling behind goes without, and whether whoever is looking asked for less motion. */
 type Less = { thin: Thin; calm: boolean };
@@ -81,7 +88,7 @@ const ofZone = (view: Field, zone: Zone, less: Less): Laid[] => {
   const { skill } = zone;
   if (!isGrand(skill) || view.now < zone.at) return [];
   const from = zone.by === undefined ? zone : ([view.me, ...view.others].find((fighter) => fighter.id === zone.by) ?? zone);
-  if (!near(view, from)) return [];
+  if (!near(view, from, zoneReach(zone))) return [];
   const cast = castBy(view, `z${zone.id}-`, isMine(view, zone.caster), skill, less, rankOfSize(skill, zone.size));
   return drawn(cast, (paint) => zoneOf(paint, cast, zone, { x: from.x, z: from.z }, view.now));
 };
@@ -91,7 +98,7 @@ const ofEffect = (view: Field, effect: Effect, less: Less): Laid[] => {
   if (effect.kind === "zone") return ofZone(view, effect, less);
   if (effect.kind === "gale") {
     const cast = castBy(view, `g${effect.id}-`, isMine(view, effect.caster), "galearrow", less);
-    return near(view, effect.from) || near(view, view.me) ? drawn(cast, (paint) => galeOf(paint, cast, effect, now)) : [];
+    return nearWay(view, effect.from, effect.to) ? drawn(cast, (paint) => galeOf(paint, cast, effect, now)) : [];
   }
   if (effect.kind === "call") {
     const by = effect.by === undefined ? view.me : [view.me, ...view.others].find((fighter) => fighter.id === effect.by);
@@ -100,12 +107,12 @@ const ofEffect = (view: Field, effect: Effect, less: Less): Laid[] => {
     return drawn(cast, (paint) => callOf(paint, cast, { x: by.x, z: by.z }, effect.skill, now - effect.at));
   }
   if (effect.kind === "stomp") {
-    if (effect.cast === undefined || !near(view, effect)) return [];
+    if (effect.cast === undefined || !near(view, effect, effect.radius)) return [];
     const { cast: skill } = effect;
     const cast = castBy(view, `b${effect.id}-`, isMine(view, effect.by), skill, less);
     return drawn(cast, (paint) => burstOf(paint, cast, effect, skill, now - effect.at));
   }
-  if ((effect.kind !== "trail" && effect.kind !== "shot") || !near(view, effect.to)) return [];
+  if ((effect.kind !== "trail" && effect.kind !== "shot") || !nearWay(view, effect.from, effect.to)) return [];
   const skill = effect.cast;
   if (!isGrand(skill)) return [];
   if (effect.kind === "trail") {

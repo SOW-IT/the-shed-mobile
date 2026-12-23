@@ -4,6 +4,7 @@ import { isHawkSkill, JOB_SKILL_IDS, JOB_SKILL_TABLE, jobRadius, starfall, storm
 import { darkTestView } from "./darkTest";
 import { previewFrame, previewLoopMs } from "./moveTimeline";
 import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
+import { MOVING_ZONES } from "./fieldEffects";
 import type { Effect, FieldView } from "./usePlainsRoom";
 
 // Two 6s laps after warmup, 15 swings. No room randomness, network stalls or deaths.
@@ -109,7 +110,7 @@ const played = (job: Job, skill: JobSkillId, elapsed: number, rank: number, at: 
     const placed = { ...effect, id: first + effect.id + 100 * (Math.floor(played / lap) % 2), at: start + effect.at };
     const stood = was?.(placed.at - EPOCH) ?? at;
     const moved = <T extends Spot>(spot: T): T => ({ ...spot, x: spot.x - begun.x + stood.x, z: spot.z - begun.z + stood.z });
-    if (placed.kind === "zone") return { ...moved(placed), size: (skill === "stormwall" ? stormWall(rank).length : jobRadius(skill, rank)) || placed.size, ...(id === "me" ? {} : { caster: id }) };
+    if (placed.kind === "zone") return { ...moved(placed), size: (skill === "stormwall" ? stormWall(rank).length : jobRadius(skill, rank)) || placed.size, ...(MOVING_ZONES.includes(skill) ? { by: id } : {}), ...(id === "me" ? {} : { caster: id }) };
     if (placed.kind === "call") return { ...placed, by: id };
     if (placed.kind === "shot") return { ...placed, by: id, from: moved(placed.from), to: moved(placed.to) };
     return placed.kind === "trail" || placed.kind === "gale" ? { ...placed, from: moved(placed.from), to: moved(placed.to), ...(id === "me" ? {} : { caster: id }) } : "x" in placed ? moved(placed) : placed;
@@ -152,6 +153,10 @@ export const ultimateView = (elapsed: number, map: PlainsMap, skill: UltimateId)
   };
 };
 
+/** Every class skill of yours at rank 5: your own effects are drawn at the rank you have learned. */
+const ALL_LEARNED = JOB_SKILL_IDS.map((id) => ({ id, level: 5 }));
+const trained = (view: FieldView): FieldView["skills"] => ({ ...view.skills, jobLearned: ALL_LEARNED });
+
 /** The bench's fight with four players in it, each casting their class's strongest over and over: the most the game draws at once. */
 export const raidView = (elapsed: number, map: PlainsMap): FieldView => {
   const crowd = crowdView(elapsed, true, map, true);
@@ -160,6 +165,7 @@ export const raidView = (elapsed: number, map: PlainsMap): FieldView => {
     ...crowd,
     me: { ...crowd.me, ...cast[0].caster, look: crowd.me.look },
     others: cast.slice(1).map(({ caster }, n) => ({ ...caster, name: `Mate ${n + 1}` })),
+    skills: trained(crowd),
     effects: cast.flatMap(({ effects }) => effects),
   };
 };
@@ -184,13 +190,13 @@ const onRota = (n: number, elapsed: number, part: number, was: (elapsed: number)
 export const rotaView = (elapsed: number, map: PlainsMap, part: number): FieldView => {
   const crowd = crowdView(elapsed, true, map, true);
   const cast = BY_JOB.map((_, n) => onRota(n, elapsed, part, besideLap(n)));
-  return { ...crowd, me: { ...crowd.me, ...cast[0].caster, look: crowd.me.look }, others: cast.slice(1).map(({ caster }, n) => ({ ...caster, name: `Mate ${n + 1}` })), effects: cast.flatMap(({ effects }) => effects) };
+  return { ...crowd, me: { ...crowd.me, ...cast[0].caster, look: crowd.me.look }, others: cast.slice(1).map(({ caster }, n) => ({ ...caster, name: `Mate ${n + 1}` })), skills: trained(crowd), effects: cast.flatMap(({ effects }) => effects) };
 };
 /** An everyday fight: one player and five monsters, class by class with `part` (0 to 3). */
 export const duelView = (elapsed: number, map: PlainsMap, part: number): FieldView => {
   const crowd = crowdView(elapsed, true, map, true);
   const { caster, effects } = onRota(part % BY_JOB.length, elapsed, 1, lapSpot);
-  return { ...crowd, me: { ...crowd.me, ...caster, id: crowd.me.id, look: crowd.me.look }, others: [], monsters: crowd.monsters.slice(0, 5), effects: effects.map((effect) => ("by" in effect || "caster" in effect ? { ...effect, by: "by" in effect ? crowd.me.id : undefined, caster: undefined } : effect) as Effect) };
+  return { ...crowd, me: { ...crowd.me, ...caster, id: crowd.me.id, look: crowd.me.look }, others: [], skills: trained(crowd), monsters: crowd.monsters.slice(0, 5), effects: effects.map((effect) => ("by" in effect || "caster" in effect ? { ...effect, by: "by" in effect ? crowd.me.id : undefined, caster: undefined } : effect) as Effect) };
 };
 
 /** What `warnView` can show, each held at a moment of its own by `at=`. */
@@ -226,8 +232,9 @@ export const warnView = (elapsed: number, map: PlainsMap, warning: Warning, unde
   const cast = underIt(now, under, { x: me.x, z: me.z });
   const drop = { x: 3.4, z: 2.6 };
   const effects: Effect[] =
-    under !== undefined ? cast.effects : warning === "pickups"
+    warning === "pickups"
       ? [
+          ...cast.effects,
           { id: 1, kind: "spoil", item: "yeti-fur", ...drop, at },
           { id: 2, kind: "exp", amount: 1840, x: 0.2, z: 2.8, at },
           { id: 3, kind: "damage", x: 5, z: 0.4, text: "2104", at, mine: true, crit: true },
@@ -235,7 +242,7 @@ export const warnView = (elapsed: number, map: PlainsMap, warning: Warning, unde
           { id: 5, kind: "heal", fighter: "me", amount: 240, at },
           { id: 6, kind: "drop", item: "hunter-bow", to: "me", x: -1.6, z: 2.4, at },
         ]
-      : [{ id: 1, kind: "shot", shot: "fireball", from: me, to: { x: from.x + 1.6, z: from.z + 1.4 }, at: now - 380, by: "me", burst: 1.4 }];
+      : under !== undefined ? cast.effects : [{ id: 1, kind: "shot", shot: "fireball", from: me, to: { x: from.x + 1.6, z: from.z + 1.4 }, at: now - 380, by: "me", burst: 1.4 }];
   return {
     ...view,
     me: { ...me, ...cast.me, walking: false },
