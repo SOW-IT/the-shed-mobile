@@ -2,7 +2,6 @@ import { StyleSheet, Text, View } from "react-native";
 import { headingFromTo, JOB_SKILL_TABLE, starfall, starfallMarks } from "../../../shared/plainsJobs";
 import { plains as colours } from "../palette";
 import { FallingStarFx, StarAim } from "./ArcherFx";
-import { isGrand } from "./grand";
 import { ZONE_FADE_MS } from "./fieldEffects";
 import { EDGE_ONLY, GroundRing, Streak } from "./fxParts";
 import { TILT, type PlainsCamera } from "./plainsCamera";
@@ -118,7 +117,7 @@ export const StarfallFx = ({ cam, at, heading, size, lasts, age, skill = "starfa
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={`plains-zone-${skill}`}>
       {marks.map((mark, n) => (
         <View key={`${mark.x},${mark.z}`} style={StyleSheet.absoluteFill}>
-          <FallingStarFx cam={cam} at={mark} size={size} lasts={landsAt(n)} age={age} meteor={skill === "meteorshower"} bare={isGrand(skill)} />
+          <FallingStarFx cam={cam} at={mark} size={size} lasts={landsAt(n)} age={age} meteor={skill === "meteorshower"} />
           <Numbered cam={cam} at={mark} n={n + 1} opacity={clamp01(age / 120) * clamp01((landsAt(n) - age) / 120 + 1)} />
         </View>
       ))}

@@ -1,5 +1,6 @@
 import { HIT_AT_MS, MONSTERS, PLAINS, SWING_MS, TRAIN_PASS_MS, TRAIN_WARN_MS, type PlainsMap } from "../../../shared/plains";
-import { JOB_SKILL_TABLE, jobRadius, type Job, type JobSkillId } from "../../../shared/plainsJobs";
+import { ULTIMATES, type UltimateId } from "../../../shared/plainsUltimates";
+import { isHawkSkill, JOB_SKILL_TABLE, jobRadius, stormWall, type Job, type JobSkillId } from "../../../shared/plainsJobs";
 import { darkTestView } from "./darkTest";
 import { previewFrame, previewLoopMs } from "./moveTimeline";
 import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
@@ -72,6 +73,8 @@ export const withParty = (view: FieldView): FieldView => ({
 
 /** The four classes' skills shown first, one to a caster in a raid. */
 const RAID: readonly { job: Job; skill: JobSkillId }[] = [{ job: "warrior", skill: "earthquake" }, { job: "mage", skill: "meteorshower" }, { job: "archer", skill: "starfall" }, { job: "rogue", skill: "shadowarmy" }];
+/** When in a hawk skill's lap its hawk is out. */
+const HAWK_COMES_MS = 300;
 /** Kept for what a skill leaves on the ground, before a scene plays it again. */
 const LEAVES_MS = 2400;
 
@@ -89,13 +92,17 @@ const played = (job: Job, skill: JobSkillId, elapsed: number, rank: number, at: 
     ...moved(fighter), id, level: 60, hp: 540, charging: later(fighter.charging),
     ...(fighter.cast ? { cast: { ...fighter.cast, at: start + fighter.cast.at } } : {}),
     swingAt: fighter.swingAt === null ? null : start + fighter.swingAt,
+    ...Object.fromEntries((["wallUntil", "shieldUntil", "wardUntil", "rallyUntil", "primedUntil", "sureUntil"] as const).flatMap((key) => (fighter[key] === undefined ? [] : [[key, start + fighter[key]]]))),
+    ...(isHawkSkill(skill) && t >= HAWK_COMES_MS ? { hawk: { skill, until: start + previewLoopMs(job, skill), on: null } } : {}),
     ...(fighter.shadows ? { shadows: { ...fighter.shadows, at: start + fighter.shadows.at, until: start + fighter.shadows.until } } : {}),
   };
   const before = played > lap ? previewFrame(job, skill, lap).effects.map((effect) => ({ ...effect, id: effect.id + 50, at: effect.at - lap })) : [];
   const shown = [...before, ...effects].map((effect): Effect => {
     const placed = { ...effect, id: first + effect.id + 100 * (Math.floor(played / lap) % 2), at: start + effect.at };
-    if (placed.kind === "zone") return { ...moved(placed), size: jobRadius(skill, rank) || placed.size, ...(id === "me" ? {} : { caster: id }) };
-    return placed.kind === "shot" || placed.kind === "trail" || placed.kind === "gale" ? { ...placed, from: moved(placed.from), to: moved(placed.to) } : "x" in placed ? moved(placed) : placed;
+    if (placed.kind === "zone") return { ...moved(placed), size: (skill === "stormwall" ? stormWall(rank).length : jobRadius(skill, rank)) || placed.size, ...(id === "me" ? {} : { caster: id }) };
+    if (placed.kind === "call") return { ...placed, by: id };
+    if (placed.kind === "shot") return { ...placed, by: id, from: moved(placed.from), to: moved(placed.to) };
+    return placed.kind === "trail" || placed.kind === "gale" ? { ...placed, from: moved(placed.from), to: moved(placed.to), ...(id === "me" ? {} : { caster: id }) } : "x" in placed ? moved(placed) : placed;
   });
   return { caster, snails: snails.map(moved), aim: aim ? moved(aim) : null, effects: shown };
 };
@@ -111,6 +118,27 @@ export const skillView = (elapsed: number, map: PlainsMap, skill: JobSkillId, ra
     effects,
     monsters: snails.map((snail, n) => ({ ...view.monsters[0], id: n + 1, kind: kinds[n % kinds.length], x: snail.x, z: snail.z, hp: MONSTERS[kinds[n % kinds.length]].hp, hitAt: snail.hitAt > 0 ? EPOCH + elapsed - (elapsed % (previewLoopMs(JOB_SKILL_TABLE[skill].job, skill) + LEAVES_MS)) + snail.hitAt : 0, stompAt: undefined })),
     skills: { ...view.skills, charging: caster.charging ?? null, charged: caster.charged ?? null, aim: aim ? { heading: caster.heading, spot: aim } : null, jobLearned: [{ id: skill, level: rank }] },
+  };
+};
+
+const ULT_AT_MS = 500;
+const ULT_LAP_MS = 5000;
+/** How far the test page's Gale Arrow flies. */
+const GALE_FLIES = 14;
+/** An ultimate, played over and over: the first seconds of it, and its end. */
+export const ultimateView = (elapsed: number, map: PlainsMap, skill: UltimateId): FieldView => {
+  const now = EPOCH + elapsed;
+  const t = elapsed % ULT_LAP_MS;
+  const at = now - t + ULT_AT_MS;
+  const view = darkTestView("alone", now, false);
+  const [x, z] = [view.me.x - 1.4, view.me.z];
+  const heading = Math.PI / 2;
+  const kinds = PLAINS[map].monsters;
+  return {
+    ...view,
+    me: { ...view.me, x, z, heading, job: ULTIMATES[skill].job, ...(t >= ULT_AT_MS && t < ULT_LAP_MS - ULT_AT_MS ? { ultimate: { skill, at, until: at + ULT_LAP_MS - 2 * ULT_AT_MS } } : {}) },
+    effects: skill === "galearrow" && t >= ULT_AT_MS ? [{ id: 1 + Math.floor(elapsed / ULT_LAP_MS), kind: "gale", from: { x, z }, to: { x: x + GALE_FLIES, z }, heading, at }] : [],
+    monsters: [2.2, 3.4].map((far, n) => ({ ...view.monsters[0], id: n + 1, kind: kinds[n % kinds.length], x: x + far, z: z + 0.3 * n, hp: MONSTERS[kinds[n % kinds.length]].hp })),
   };
 };
 

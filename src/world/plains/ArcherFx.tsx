@@ -64,10 +64,6 @@ export const ArrowStormFx = ({ cam, at, size, lasts, age }: Zone) => {
   );
 };
 
-const STAR_HIGH = 7;
-const STAR_LEAN = 1.1;
-const STAR_LENGTH = 1.5;
-const STAR_TRAIL = [0.3, 0.6, 0.95, 1.35];
 const STAR_SPARKS = [0.3, 1.1, 1.85, 2.6, 3.45, 4.2, 4.95, 5.75].map((angle, n) => ({ angle, far: 0.7 + 0.3 * ((n * 5) % 3) / 2, high: 0.5 + 0.45 * ((n * 3) % 3) / 2 }));
 const STAR_TICKS = [0, 1, 2, 3];
 
@@ -77,19 +73,15 @@ const STAR_TICKS = [0, 1, 2, 3];
  * sparks thrown out and the shaft left standing in the ground for a moment.
  */
 /** `meteor`: the Mage's Meteor Orb (and each of Meteor Shower's): the same fall, burning orange. */
-/** `bare`: with a fall and a landing of its own under it (grand.ts), it goes without the arrow and the pale discs that would lie over those. */
-export const FallingStarFx = ({ cam, at, size, lasts, age, meteor = false, bare = false }: Zone & { meteor?: boolean; bare?: boolean }) => {
+/** Its arrow (or rock), its fall and what it leaves are drawn under this, by grandSkills.ts: here are its mark, its rings and its sparks. */
+export const FallingStarFx = ({ cam, at, size, lasts, age, meteor = false }: Zone & { meteor?: boolean }) => {
   const glow = meteor ? colours.meteorGlow : colours.starGlow;
   const foot = cam.project([at.x, 0.02, at.z]);
   if (age < lasts) {
     const due = clamp01(age / Math.max(1, lasts));
     const shown = clamp01(age / 120);
-    // It falls faster the lower it gets: most of the way is covered in the last third.
+    // It falls faster the lower it gets: its shadow grows most in the last third.
     const fallen = due * due * due;
-    const high = STAR_HIGH * (1 - fallen);
-    const lean = STAR_LEAN * (1 - fallen);
-    const head = cam.project([at.x + lean, high, at.z]);
-    const tailOf = (back: number) => cam.project([at.x + lean + (STAR_LEAN * back) / STAR_HIGH, high + back, at.z]);
     const blink = 0.75 + 0.25 * Math.sin(age / 45);
     const ball = 0.34 * cam.k;
     return (
@@ -103,31 +95,16 @@ export const FallingStarFx = ({ cam, at, size, lasts, age, meteor = false, bare 
           return <Streak key={n} a={a} b={b} thick={Math.max(2, 0.06 * cam.k)} colour={colours.starMark} opacity={0.95} />;
         })}
         <Disc at={foot} size={ball * (0.5 + 2.2 * fallen)} colour={colours.rainShade} opacity={0.2 + 0.5 * fallen} squash={TILT} />
-        {bare ? null : (
-          <>
-            {STAR_TRAIL.map((back, n) => (
-              <Disc key={back} at={tailOf(back)} size={ball * (0.8 - 0.14 * n)} colour={glow} opacity={(0.5 - 0.1 * n) * due} />
-            ))}
-            <Streak a={tailOf(STAR_LENGTH)} b={head} thick={Math.max(5, 0.2 * cam.k)} colour={glow} opacity={0.55} />
-            <Streak a={tailOf(STAR_LENGTH)} b={head} thick={Math.max(2.5, 0.08 * cam.k)} colour={colours.arrowShaft} opacity={1} />
-            <Disc at={head} size={ball * 1.5} colour={glow} opacity={0.5} />
-            <Disc at={head} size={ball * 0.7} colour={colours.starCore} opacity={1} />
-          </>
-        )}
       </View>
     );
   }
   const u = clamp01((age - lasts) / STAR_BURST_MS);
   const out = easeOut3(u);
   const flash = Math.max(0, 1 - u * 3);
-  const ring = 2 * size * cam.k * (0.25 + 0.75 * out);
-  const stuck = cam.project([at.x + STAR_LEAN * 0.12, 0.9, at.z]);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-fallingstar-burst">
-      {bare ? null : <Disc at={foot} size={ring} colour={colours.starFill} opacity={1 - u} squash={TILT} />}
       <GroundRing cam={cam} at={at} radius={size * (0.25 + 0.75 * out)} fill="transparent" edge={colours.starMark} opacity={0.95 * (1 - u * u)} width={3.5 * (1 - 0.5 * u)} />
       <GroundRing cam={cam} at={at} radius={size * 0.6 * out} fill="transparent" edge={colours.starCore} opacity={0.8 * (1 - u)} width={2} />
-      {bare ? null : <Disc at={foot} size={size * cam.k * (0.7 + 0.7 * out)} colour={colours.dust} opacity={0.55 * (1 - u)} squash={TILT} />}
       {STAR_SPARKS.map(({ angle, far, high }) => {
         const reach = size * far * easeOut2(u);
         const lift = high * 4 * u * (1 - u);
@@ -135,13 +112,7 @@ export const FallingStarFx = ({ cam, at, size, lasts, age, meteor = false, bare 
         const b = cam.project([at.x + Math.sin(angle) * reach, lift, at.z + Math.cos(angle) * reach]);
         return <Streak key={angle} a={a} b={b} thick={Math.max(2, 0.07 * cam.k * (1 - 0.6 * u))} colour={u < 0.5 ? colours.starCore : colours.starGlow} opacity={1 - u} />;
       })}
-      {bare ? null : (
-        <>
-          <Streak a={stuck} b={foot} thick={Math.max(5, 0.18 * cam.k)} colour={glow} opacity={0.5 * (1 - u)} />
-          <Streak a={stuck} b={foot} thick={Math.max(2.5, 0.08 * cam.k)} colour={colours.arrowShaft} opacity={1 - u * u} />
-        </>
-      )}
-      <Disc at={foot} size={size * cam.k * (bare ? 0.5 : 0.6 + 1.3 * out)} colour={glow} opacity={0.75 * flash} squash={TILT} />
+      <Disc at={foot} size={size * cam.k * 0.5} colour={glow} opacity={0.75 * flash} squash={TILT} />
       <Disc at={foot} size={size * cam.k * (0.35 + 0.7 * out)} colour={colours.starCore} opacity={flash} squash={TILT} />
     </View>
   );

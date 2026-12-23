@@ -53,6 +53,7 @@ import {
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import type { Look } from "../../../shared/world";
 import { ARROW_FLIGHT_MS, FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, LEAP_SHOCK_MS, NOVA_MS, WAR_CRY_MS, ZONE_MS, zoneLasts } from "./fieldEffects";
+import { isCalled } from "./grandSkills";
 import type { Effect } from "./usePlainsRoom";
 
 export type MoveId = "basic" | JobSkillId;
@@ -887,6 +888,11 @@ const knockAt = (hits: readonly Hit[], on: number, t: number): Spot =>
 
 const within = (span: Span | undefined, t: number) => span !== undefined && t >= span.at && t < span.until;
 
+/** What the room's cast of a guard or a hawk is shown as (fieldEffects.ts). */
+const calledBy = (move: MoveId): Effect[] => (move !== "basic" && isCalled(move) ? [{ id: 90, kind: "call", skill: move, x: 0, z: 0, at: LEAD_MS, by: BY }] : []);
+/** A trail or a shot says which skill it is of, as the room's do. */
+const ofSkill = (effect: Effect, move: MoveId): Effect => (move !== "basic" && (effect.kind === "trail" || effect.kind === "shot") ? { ...effect, cast: move } : effect);
+
 export const previewFrame = (job: Job, move: MoveId, t: number): PreviewFrame => {
   const script = scriptOf(job, move);
   const loopMs = script.endMs + returnMsOf(job, script);
@@ -939,7 +945,7 @@ export const previewFrame = (job: Job, move: MoveId, t: number): PreviewFrame =>
     const pushed = knockAt(script.hits, on, hit.at);
     return { x: home.x + pushed.x, z: home.z + pushed.z, at: hit.at };
   });
-  return { fighter, snails, aim: script.aim ?? null, effects: script.effects.filter((effect) => effect.at <= at), crits };
+  return { fighter, snails, aim: script.aim ?? null, effects: [...script.effects, ...calledBy(move)].filter((effect) => effect.at <= at).map((effect) => ofSkill(effect, move)), crits };
 };
 
 export type Playing = { playing: number; startedAt: number };

@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { useFrameCallback, useSharedValue } from "react-native-reanimated";
 import { isJobSkillId } from "@shared/plainsJobs";
+import { isUltimateId } from "@shared/plainsUltimates";
 import { holdAppChrome } from "@/components/nav/appChrome";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { plains as colours } from "../palette";
 import { useBatterySaver, WORLD_SETTINGS } from "../settings";
 import { caveFieldOf } from "./caveLight";
 import { FIELD_ART } from "./plainsArt";
-import { crowdView, frameSample, raidView, skillView, uiFrame, uiRead, uiSample, WARNINGS, warnView, withParty } from "./crowdBench";
+import { crowdView, frameSample, raidView, skillView, uiFrame, uiRead, uiSample, ultimateView, WARNINGS, warnView, withParty } from "./crowdBench";
 import { useDark } from "./Dark";
 import { darkSceneOf, darkTestField, darkTestView, DARK_TEST_MAP } from "./darkTest";
 import { newFrames } from "./frames";
@@ -41,6 +42,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
   const [result, setResult] = useState("");
   const asks = asked?.startsWith("bench-skill-") ? asked.split("-")[2] : undefined;
   const skill = isJobSkillId(asks) ? asks : null;
+  const ultimate = isUltimateId(asks) ? asks : null;
   const scene = darkSceneOf(asked);
   const sideways = useSideways(true);
   // A new scene at the same dimensions won't send another layout event.
@@ -93,6 +95,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
       if (!bench) return frames.set(darkTestView(scene, SCENE_EPOCH + Date.now() - start, walking));
       const elapsed = performance.now() - begin;
       if (warning) frames.set(warnView(at ?? elapsed % WARN_LAP_MS, map, warning));
+      else if (ultimate) frames.set(ultimateView(at ?? elapsed, map, ultimate));
       else if (skill) frames.set(skillView(at ?? elapsed, map, skill, rank));
       else if (bench.startsWith("bench-raid")) frames.set(raidView(at ?? elapsed, map));
       else {
@@ -119,7 +122,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
     show();
     next = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(next);
-  }, [frames, scene, walking, light, hard, bench, ready, map, at, warning, skill, rank, ui, uiGaps]);
+  }, [frames, scene, walking, light, hard, bench, ready, map, at, warning, skill, ultimate, rank, ui, uiGaps]);
   return (
     <>
       <Sideways turned={sideways.turned}>

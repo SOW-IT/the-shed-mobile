@@ -1345,5 +1345,9 @@ export const grandTints = {
   gold: ["#5E2204", "#FF8A12", "#FFD766", "#FFF8DE"],
   wind: ["#0C5A50", "#3FD9A4", "#B8FFE0", "#FFFFFF"],
   shadow: ["#1C0A38", "#7A35EE", "#C99BFF", "#F6ECFF"],
+  arcane: ["#12164F", "#4A6BFF", "#A9C8FF", "#F3F7FF"],
+  storm: ["#0B3A5C", "#19B8F0", "#A8F1FF", "#FFFFFF"],
+  holy: ["#5F5210", "#E9C93A", "#FFF0A0", "#FFFFFF"],
+  crimson: ["#4A0612", "#F0283C", "#FF9A7A", "#FFF0E6"],
   dust: ["#8D7A64", "#CDBBA2", "#E6DAC6", "#FFFFFF"],
 } as const;

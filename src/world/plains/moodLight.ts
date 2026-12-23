@@ -1,5 +1,5 @@
 import { PLAINS, type MonsterKind, type PlainsMap } from "../../../shared/plains";
-import { JOB_SKILL_TABLE } from "../../../shared/plainsJobs";
+import { isHawkSkill, JOB_SKILL_TABLE } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, ZONE_FADE_MS, zoneLasts } from "./fieldEffects";
 import type { Effect, FieldView, ZoneSkill } from "./usePlainsRoom";
@@ -28,6 +28,9 @@ const ZONE_TINTS: Partial<Record<ZoneSkill, MoodTint>> = {
   sanctuary: "holy", guardianlight: "holy", hallowedground: "holy", lifeward: "holy", guardianleap: "holy", fallingstar: "holy", starfall: "holy", arrowstorm: "holy",
   groupheal: "heal",
   stormwall: "frost", cyclone: "frost",
+  cleave: "ember", whirlwind: "ember", staggerblow: "ember",
+  fanofknives: "arcane", bladestorm: "arcane", daggervolley: "arcane", barbedvolley: "arcane",
+  arrowrain: "holy",
 };
 
 const share = (value: number) => Math.min(1, Math.max(0, value));
@@ -67,6 +70,9 @@ const effectLight = (effect: Effect, view: FieldView): MoodLight | null => {
     };
   }
   if (effect.kind === "shot" && (effect.heavy || effect.gold)) return age < 0 || age > 340 ? null : { ...effect.to, reach: 2.6, tint: "holy", glow: 0.8 * (1 - age / 340) };
+  if (effect.kind === "shot" && effect.cast) return age < 0 || age > 300 ? null : { ...effect.to, reach: 2.2, tint: effect.shot === "claw" ? "arcane" : "holy", glow: 0.55 * (1 - age / 300) };
+  if (effect.kind === "trail" && effect.cast) return age < 0 || age > 480 ? null : { ...effect.to, reach: 2.8, tint: effect.skill === "rush" ? "ember" : effect.skill === "rollshot" ? "holy" : "arcane", glow: 0.75 * (1 - age / 480) };
+  if (effect.kind === "call") return age < 0 || age > 600 ? null : { x: effect.x, z: effect.z, reach: 3, tint: isHawkSkill(effect.skill) ? "holy" : "ember", glow: 0.8 * (1 - age / 600) };
   if (effect.kind === "flare") return age < 0 || age > 500 ? null : { x: effect.x, z: effect.z, reach: 1.9, tint: "ember", glow: 0.7 * (1 - age / 500) };
   if (effect.kind === "stomp") return age < 0 || age > 420 ? null : { x: effect.x, z: effect.z, reach: effect.radius + 1.4, tint: "frost", glow: 0.8 * (1 - age / 420) };
   if (effect.kind === "levelup") {

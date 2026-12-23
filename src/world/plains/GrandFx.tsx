@@ -3,8 +3,9 @@ import { createElement, useCallback, useEffect, useMemo, useState } from "react"
 import { Image, Platform, StyleSheet, View } from "react-native";
 import { runOnJS, useFrameCallback, useSharedValue } from "react-native-reanimated";
 import { useFrame, type Frames } from "./frames";
-import { grandOf, type Grand, type Thin } from "./grand";
+import { grandOf } from "./grand";
 import { GRAND_ART, type GrandArt } from "./grandArt";
+import type { Grand, Thin } from "./grandPaint";
 import { PACE_AT_START, paceAfter } from "./moodLight";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";

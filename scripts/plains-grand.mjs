@@ -259,6 +259,87 @@ const painters = () => {
       c.fill();
     });
 
+  /** The healer's: a flower of light, eight petals in a ring of beads. */
+  const sigilHoly = (c, w, h, tint) =>
+    sigil(c, w, h, tint, (x, y) => {
+      circle(c, x, y, w * 0.46);
+      circle(c, x, y, w * 0.1);
+      for (let n = 0; n < 8; n++) {
+        const a = (n * TAU) / 8;
+        const to = (far, off) => [x + Math.cos(a + off) * w * far, y + Math.sin(a + off) * w * far];
+        c.beginPath();
+        c.moveTo(...to(0.1, 0));
+        c.quadraticCurveTo(...to(0.28, -0.42), ...to(0.4, 0));
+        c.quadraticCurveTo(...to(0.28, 0.42), ...to(0.1, 0));
+        c.stroke();
+        c.beginPath();
+        c.arc(...to(0.41, TAU / 16), w * 0.014, 0, TAU);
+        c.fill();
+      }
+    });
+
+  /** What a blade swept or a fan crossed, pointing up from the middle: `half` radians to each side, brightest at its rim. */
+  const sweep = (half, lines) => (c, w, h, [deep, mid, hot, white]) => {
+    const next = random(61);
+    const [x, y, r] = [w / 2, h / 2, w * 0.46];
+    const [from, to] = [-Math.PI / 2 - half, -Math.PI / 2 + half];
+    const g = c.createRadialGradient(x, y, r * 0.1, x, y, r);
+    g.addColorStop(0, clear(deep, 0));
+    g.addColorStop(0.6, clear(mid, 0.3));
+    g.addColorStop(1, clear(hot, 0.8));
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.arc(x, y, r, from, to);
+    c.closePath();
+    c.fill();
+    c.lineCap = "round";
+    for (let n = 0; n < 46; n++) {
+      const a = from + (to - from) * next();
+      const far = r * (0.45 + 0.5 * next());
+      c.strokeStyle = clear(next() < 0.5 ? hot : white, 0.25 + 0.4 * next());
+      c.lineWidth = w * (0.003 + 0.006 * next());
+      c.beginPath();
+      if (lines) {
+        c.moveTo(x + Math.cos(a) * far * 0.6, y + Math.sin(a) * far * 0.6);
+        c.lineTo(x + Math.cos(a) * far, y + Math.sin(a) * far);
+      } else c.arc(x, y, far, a, Math.min(to, a + 0.2 + 0.35 * next()));
+      c.stroke();
+    }
+    glowing(c, mid, w * 0.04, () => {
+      for (const [colour, wide] of [[mid, 0.034], [hot, 0.019], [white, 0.008]]) {
+        c.strokeStyle = colour;
+        c.lineWidth = w * wide;
+        c.beginPath();
+        c.arc(x, y, r - w * 0.008, from, to);
+        c.stroke();
+      }
+    });
+  };
+  /** HEAVY_ARC's reach either side, and a volley's `halfAngle` (shared/plains.ts, plainsJobs.ts). */
+  const slash = sweep(Math.acos(-0.25), false);
+  const fan = sweep(0.6, true);
+
+  /** The light a rush or a blink leaves along its way: faint where it began (the bottom), bright where it ended. */
+  const trail = (c, w, h, [, mid, hot, white]) => {
+    const next = random(12);
+    const band = (x, half, colour, strength, from) => {
+      for (let y = from; y < h; y += 2) {
+        const left = 1 - (y - from) / (h - from);
+        const g = c.createLinearGradient(x - half, 0, x + half, 0);
+        const fade = strength * left ** 1.2 * Math.min(1, (y - from) / (w * 0.4));
+        g.addColorStop(0, clear(colour, 0));
+        g.addColorStop(0.5, clear(colour, fade));
+        g.addColorStop(1, clear(colour, 0));
+        c.fillStyle = g;
+        c.fillRect(x - half, y, 2 * half, 2);
+      }
+    };
+    band(w / 2, w * 0.48, mid, 0.8, 0);
+    for (let n = 0; n < 7; n++) band(w * (0.2 + 0.6 * next()), w * 0.05, hot, 0.8, h * 0.3 * next());
+    band(w / 2, w * 0.12, white, 0.9, 0);
+  };
+
   /** A burning rock coming straight down, its flames streaming up behind it. */
   const meteor = (c, w, h, [deep, mid, hot, white]) => {
     const next = random(8);
@@ -436,7 +517,7 @@ const painters = () => {
     });
   };
 
-  const PAINT = { glow, ring, cracks, crater, pillar, sigilMage, sigilWarrior, sigilArcher, sigilRogue, meteor, lightArrow, ember, gleam, shard, feather, swirl, gust, smoke: (c, w, h, tint) => puff(c, w, h, tint, 0.34), dust: (c, w, h, tint) => puff(c, w, h, tint, 0.26) };
+  const PAINT = { glow, ring, cracks, crater, pillar, sigilMage, sigilWarrior, sigilArcher, sigilRogue, sigilHoly, slash, fan, trail, meteor, lightArrow, ember, gleam, shard, feather, swirl, gust, smoke: (c, w, h, tint) => puff(c, w, h, tint, 0.34), dust: (c, w, h, tint) => puff(c, w, h, tint, 0.26) };
   globalThis.paint = (name, w, h, tint) => {
     const canvas = document.createElement("canvas");
     canvas.width = w;

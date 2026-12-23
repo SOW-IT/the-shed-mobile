@@ -2516,6 +2516,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
         if (e.kind === "tear") return age < 0 || age > TEAR_MS ? null : <BarbTear key={e.id} cam={cam} at={e} rise={tearRise(view, e.monster)} age={age} />;
         if (e.kind === "thorn") return age < 0 || age > THORN_MS ? null : <ThornFlash key={e.id} cam={cam} at={e} rise={tearRise(view, e.monster)} age={age} />;
         if (e.kind === "shatter") return age < 0 || age > STAGGER_MS ? null : <ShatterRing key={e.id} cam={cam} at={e} rise={tearRise(view, e.monster)} age={age} />;
+        if (e.kind === "call") return null;
         if (e.kind === "zone") return age < 0 || age > zoneLasts(e.skill, e.lasts) || isGroundZone(e.skill) ? null : <ZoneFx key={e.id} cam={cam} skill={e.skill} at={zoneSpot(view, e)} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
         if (e.kind === "levelup") {
           const who = e.fighter === me.id ? me : othersById(view).get(e.fighter);
