@@ -139,7 +139,7 @@ export const GolfResults = ({ today, from, onClose }: { today: string; from: Gol
                 <Text style={[typography.caption, { color: t.muted }]}>{mine ? toPar(mine.hits, par) : `Par ${par}`}</Text>
                 {day === today ? (
                   <Text style={[typography.caption, { color: t.muted }]} testID="golf-prize">
-                    {`Fewest hits wins ${coinCount(GOLF_DAY_COINS)}`}
+                    {`Fewest hits wins ${coinCount(GOLF_DAY_COINS)}, first in on a tie`}
                   </Text>
                 ) : null}
               </View>

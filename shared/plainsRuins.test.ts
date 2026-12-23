@@ -488,9 +488,9 @@ describe("Ruins quests and spoils", () => {
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
     expect(RUINS.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
-      [3, 4, 5, 5],
-      [4, 5, 5, 5],
-      [4, 4, 5, 6],
+      [2, 2, 3, 3],
+      [2, 3, 3, 3],
+      [2, 2, 3, 4],
     ]);
     expect(RUINS.map((map) => questsOn(map).map(questExp))).toEqual([
       [4695, 5635, 6765, 8115],
@@ -501,7 +501,7 @@ describe("Ruins quests and spoils", () => {
     // Four quests share what three paid (Fable on #974), so a Ruins quest can pay less than a Highlands one; the signpost
     // all told pays more.
     const total = (map: PlainsMap) => questsOn(map).reduce((sum, id) => sum + QUESTS[id].coins, 0);
-    expect(RUINS.map(total)).toEqual([17, 19, 19]);
+    expect(RUINS.map(total)).toEqual([10, 11, 11]);
     expect(total("ruins1")).toBeGreaterThan(total("highlands3"));
     expect(questGoal("bats-in-the-belfry")).toBe("Beat 10 bats and 5 skeletons in The Ruins 1");
     expect(questGoal("heart-of-stone")).toBe("Beat 32 mummies and 16 stone golems in The Ruins 3");

@@ -1403,7 +1403,7 @@ describe("quests", () => {
     expect((await anna.query(api.plains.mine, {}))?.quests["feeling-blue"]).toMatchObject({ kills: 3 });
   });
 
-  test("Oh deer in The Highlands 1 counts deer and boars, not hawks, and pays 3 coins and its quest EXP at the signpost", async () => {
+  test("Oh deer in The Highlands 1 counts deer and boars, not hawks, and pays 2 coins and its quest EXP at the signpost", async () => {
     const { t, anna, userId, save } = await inThePlains();
     await reachLevel(t, ANNA, 18);
     expect(await anna.mutation(api.world.travel, { to: "highlands1", teleport: true })).toMatchObject({ ok: true, place: "highlands1" });
@@ -1413,12 +1413,12 @@ describe("quests", () => {
     expect((await anna.query(api.plains.mine, {}))?.quests["oh-deer"]).toMatchObject({ killsBy: { deer: 10, boar: 5 } });
     const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "highlands1", quest: "oh-deer" });
-    expect(claimed).toMatchObject({ coins: 3, expGained: questExp("oh-deer") });
+    expect(claimed).toMatchObject({ coins: 2, expGained: questExp("oh-deer") });
     expect(questExp("oh-deer")).toBe(2880);
-    expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 3);
+    expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 2);
   });
 
-  test("Bats in the belfry in The Ruins 1 counts bats and skeletons, not mummies, and pays 3 coins and its quest EXP at the signpost", async () => {
+  test("Bats in the belfry in The Ruins 1 counts bats and skeletons, not mummies, and pays 2 coins and its quest EXP at the signpost", async () => {
     const { t, anna, userId, save } = await inThePlains();
     await reachLevel(t, ANNA, 23);
     expect(await anna.mutation(api.world.travel, { to: "ruins1", teleport: true })).toMatchObject({ ok: true, place: "ruins1" });
@@ -1428,12 +1428,12 @@ describe("quests", () => {
     expect((await anna.query(api.plains.mine, {}))?.quests["bats-in-the-belfry"]).toMatchObject({ killsBy: { bat: 10, skeleton: 5 } });
     const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "ruins1", quest: "bats-in-the-belfry" });
-    expect(claimed).toMatchObject({ coins: 3, expGained: questExp("bats-in-the-belfry") });
+    expect(claimed).toMatchObject({ coins: 2, expGained: questExp("bats-in-the-belfry") });
     expect(questExp("bats-in-the-belfry")).toBe(4695);
-    expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 3);
+    expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 2);
   });
 
-  test("Old goats in The Mountains 1 counts goats and wolves, not eagles, and pays 5 coins and its quest EXP at the signpost", async () => {
+  test("Old goats in The Mountains 1 counts goats and wolves, not eagles, and pays 3 coins and its quest EXP at the signpost", async () => {
     const { t, anna, userId, save } = await inThePlains();
     await reachLevel(t, ANNA, 35);
     expect(await anna.mutation(api.world.travel, { to: "mountains1", teleport: true })).toMatchObject({ ok: true, place: "mountains1" });
@@ -1443,12 +1443,12 @@ describe("quests", () => {
     expect((await anna.query(api.plains.mine, {}))?.quests["old-goats"]).toMatchObject({ killsBy: { "mountain-goat": 10, wolf: 5 } });
     const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "mountains1", quest: "old-goats" });
-    expect(claimed).toMatchObject({ coins: 5, expGained: questExp("old-goats") });
+    expect(claimed).toMatchObject({ coins: 3, expGained: questExp("old-goats") });
     expect(questExp("old-goats")).toBe(10970);
-    expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 5);
+    expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 3);
   });
 
-  test("Pinch and oink in The Beach 1 counts crabs and pigs, not lobsters, and pays 2 coins and its quest EXP at the signpost", async () => {
+  test("Pinch and oink in The Beach 1 counts crabs and pigs, not lobsters, and pays 1 coin and its quest EXP at the signpost", async () => {
     const { t, anna, userId, save } = await inThePlains();
     await reachLevel(t, ANNA, 13);
     expect(await anna.mutation(api.world.travel, { to: "beach1", teleport: true })).toMatchObject({ ok: true, place: "beach1" });
@@ -1458,9 +1458,9 @@ describe("quests", () => {
     expect((await anna.query(api.plains.mine, {}))?.quests["pinch-and-oink"]).toMatchObject({ killsBy: { crab: 10, pig: 5 } });
     const balanceBefore = (await anna.query(api.coins.mine, {}))?.balance ?? 0;
     const claimed = await t.mutation(internal.plains.claimQuestFor, { userId, map: "beach1", quest: "pinch-and-oink" });
-    expect(claimed).toMatchObject({ coins: 2, expGained: questExp("pinch-and-oink") });
+    expect(claimed).toMatchObject({ coins: 1, expGained: questExp("pinch-and-oink") });
     expect(questExp("pinch-and-oink")).toBe(1595);
-    expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 2);
+    expect((await anna.query(api.coins.mine, {}))?.balance).toBe(balanceBefore + 1);
   });
 
   test("a quest is taken only in its own map: not from the Garden, and not from another map", async () => {

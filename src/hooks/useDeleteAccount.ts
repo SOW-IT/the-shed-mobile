@@ -1,5 +1,5 @@
 import { useAuthActions } from "@convex-dev/auth/react";
-import { useAction } from "convex/react";
+import { useAction, useConvex } from "convex/react";
 import * as AppleAuthentication from "expo-apple-authentication";
 import Constants from "expo-constants";
 import { useState } from "react";
@@ -37,7 +37,8 @@ const appleProof = async (): Promise<AppleProof | "cancelled" | null> => {
 export const useDeleteAccount = () => {
   const deleteMine = useAction(api.account.deleteMine);
   const { signOut } = useAuthActions();
-  const email = useAccountEmail();
+  const convex = useConvex();
+  const shownEmail = useAccountEmail();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,6 +51,7 @@ export const useDeleteAccount = () => {
     try {
       const apple = kind === "apple" ? await appleProof() : null;
       if (apple === "cancelled") return false;
+      const email = shownEmail ?? (await convex.query(api.gameScores.myBests, { current: true }))?.email;
       await deleteMine({ confirmName, ...(apple ? { apple } : {}) });
       if (email) await forgetGolfRounds(email);
       await signOut();

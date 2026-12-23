@@ -8,6 +8,23 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.231] - 2026-12-23
+
+### Changed
+- **Quests pay 30% fewer coins again.** Each quest pays 70% of what it did,
+  rounded down, but never less than 1 if it pays at all. The class quest pays
+  7 (was 11). EXP is unchanged.
+- **Crops, eggs and milk earn less.** An egg sells for 5 (was 7) and milk for 8
+  (was 11). Each crop's profit is about 30% lower: carrot sells for 11,
+  strawberry 18, tomato 31, pumpkin 50 and watermelon 77. Lettuce still sells
+  for 4. A crop that wilted once never sells for less than its seed cost.
+  Seeds, feed and animals cost the same.
+
+## [2.17.230] - 2026-12-23
+
+### Changed
+- **Calmer monsters in The Mountains.** Wolves, mountain goats, eagles and yetis attack less often, and the red mark on the ground shows for longer before each attack lands. The mountain goat is now slower than the wolf, takes longer to lower its head and charges more slowly. A pack of wolves no longer lunges all at once. Their HP, damage, EXP and drops are the same, and so is the Great Yeti.
+
 ## [2.17.229] - 2026-12-23
 
 ### Changed

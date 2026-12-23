@@ -19,7 +19,11 @@ const crosses = (hole: Hole, x: number, z: number): boolean =>
 const byWater = (hole: Hole, x: number, z: number): boolean =>
   hole.ponds.some((p) => inPatch({ ...p, x0: p.x0 - CLEAR, x1: p.x1 + CLEAR, z0: p.z0 - CLEAR, z1: p.z1 + CLEAR }, x, z));
 
+const mapped = new WeakMap<Hole, Map<number, number>>();
+
 const distances = (hole: Hole, overWater = false): Map<number, number> => {
+  const known = mapped.get(hole);
+  if (known) return known;
   const centre = (n: number) => (Math.floor(n / CELL) + 0.5) * CELL;
   let edge = [{ x: centre(hole.cup.x), z: centre(hole.cup.z) }];
   const found = new Map<number, number>([[cellOf(edge[0].x, edge[0].z), 0]]);
@@ -48,6 +52,7 @@ const distances = (hole: Hole, overWater = false): Map<number, number> => {
     edge = next;
   }
   if (!overWater && !found.has(cellOf(hole.tee.x, hole.tee.z))) return distances(hole, true);
+  mapped.set(hole, found);
   return found;
 };
 
@@ -97,8 +102,9 @@ const seededNoise = (start: number) => {
 const AIM_SLIP = (4.5 * Math.PI) / 180;
 const POWER_SLIP = 0.1;
 const CLOCK_SLIP = 15;
-const CANDIDATES = 24;
-const LOOKS = 6;
+const TURNS = 36;
+const CANDIDATES = 12;
+const LOOKS = 5;
 
 const swing = (turn: number, power: number, at: number): Shot => [
   Math.round(Math.sin(turn) * 1000),
@@ -121,7 +127,7 @@ export const sloppyHits = (hole: Hole, most: number, seed: number): number => {
   let ball = teeBall(hole);
   let clock = 0;
   for (let hits = 1; hits <= most; hits++) {
-    const plans = Array.from({ length: 72 }, (_, a) => (a / 72) * Math.PI * 2).flatMap((turn) => POWERS.map((power) => ({ turn, power, score: cost(ball, swing(turn, power, clock)) })));
+    const plans = Array.from({ length: TURNS }, (_, a) => (a / TURNS) * Math.PI * 2).flatMap((turn) => POWERS.map((power) => ({ turn, power, score: cost(ball, swing(turn, power, clock)) })));
     const tried = plans
       .sort((a, b) => a.score - b.score)
       .slice(0, CANDIDATES)
