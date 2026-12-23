@@ -1061,7 +1061,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       {bagOpen ? <FieldsCardNow frames={frames} unsaved={game.loot} onClose={() => setBagOpen(false)} joined={joined} onEquipped={game.regear} /> : null}
       {menu ? (
         <MenuPanel tab={menu} onTab={setMenu} skillsWaiting={skillsWaiting} questsReady={progress ? questsReadyIn(progress.quests ?? {}, settledProgress(progress).level, map, game.kills.unsavedBy) : 0} onClose={() => setMenu(null)}>
-          {menu === "skills" ? <SkillsBody onLearned={relearn} /> : menu === "quests" ? <PlainsQuestsTab frames={frames} map={map} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setMenu(null)} /> : <SettingsTab onEditHud={editHud} caves={dark !== null} />}
+          {menu === "skills" ? <SkillsBody onLearned={relearn} map={map} /> : menu === "quests" ? <PlainsQuestsTab frames={frames} map={map} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setMenu(null)} /> : <SettingsTab onEditHud={editHud} caves={dark !== null} />}
         </MenuPanel>
       ) : null}
       {fighterOpen ? (

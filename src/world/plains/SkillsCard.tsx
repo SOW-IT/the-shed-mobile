@@ -9,6 +9,7 @@ import { canRaise, learnedOf, pointsLeft, SKILL_IDS, SKILL_MAX, skillLevel, SKIL
 import {
   canRaiseJobSkill,
   classLearnedOf,
+  isBlinkSkill,
   isJobSkillId,
   JOB_BASICS,
   JOB_SKILL_MAX,
@@ -29,7 +30,7 @@ import {
   type UpgradeState,
 } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
-import { settledProgress } from "@shared/plains";
+import { settledProgress, wallsStopBlinks, type PlainsMap } from "@shared/plains";
 import { glass, gold, menu } from "../palette";
 import { JobBadge } from "./JobBadge";
 import { LoopingPreview } from "./PreviewBox";
@@ -69,7 +70,8 @@ export const SkillsCard = ({ onClose, onLearned }: Props) => (
   </PanelFrame>
 );
 
-export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined }) => {
+/** `map`: the Plains map you are on, for what a skill can't do there. */
+export const SkillsBody = ({ onLearned, map }: { onLearned?: (() => void) | undefined; map?: PlainsMap }) => {
   const mine = useQuery(api.plains.mine, {});
   const bindings = useKeyBindings();
   const learn = useMutation(api.plains.learnSkill);
@@ -370,6 +372,7 @@ export const SkillsBody = ({ onLearned }: { onLearned?: (() => void) | undefined
         </>
       ) : shownRow ? (
         <Detail
+          map={map}
           row={shownRow}
           job={job}
           wide={wide}
@@ -433,7 +436,7 @@ const Spread = ({ width, children }: { width: number | null; children: ReactNode
     </ScrollView>
   );
 
-type DetailProps = { row: Row; job: Job | undefined; wide: boolean; asking: boolean; busy: boolean; problem: string | null; onAsk: () => void; onCancel: () => void; onConfirm: () => void };
+type DetailProps = { map: PlainsMap | undefined; row: Row; job: Job | undefined; wide: boolean; asking: boolean; busy: boolean; problem: string | null; onAsk: () => void; onCancel: () => void; onConfirm: () => void };
 
 /**
  * An upgrade's layer 3, the tree's third tier, under it: faded while locked or off your path, bright once the upgrade
@@ -487,7 +490,7 @@ const standing = (row: Row) => {
   return state === "taken" || state === undefined ? `rank ${row.at} of ${row.max}` : state === "open" ? (!row.open ? "needs a class point" : row.upgrade?.layer3 ? "ready to learn" : "ready to choose") : state === "closed" ? (row.upgrade?.layer3 ? "not on your path" : "not chosen") : "locked";
 };
 
-const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConfirm }: DetailProps) => {
+const Detail = ({ map, row, job, wide, asking, busy, problem, onAsk, onCancel, onConfirm }: DetailProps) => {
   const { id, name, blurb, at, max, open, upgrade, opensAt } = row;
   // A layer 3 has no pair to choose between: it is learned, as a skill is.
   const choosing = upgrade?.state === "open" && upgrade.layer3 !== true;
@@ -520,6 +523,7 @@ const Detail = ({ row, job, wide, asking, busy, problem, onAsk, onCancel, onConf
           {SKILL_TAGLINES[id]}
         </Text>
       )}
+      {map && isBlinkSkill(id) && wallsStopBlinks(map) ? <Text style={styles.note} testID="plains-skill-walls-note">{"Can't cross walls on this map."}</Text> : null}
       {upgrade && waiting && isJobSkillId(id) ? (
         upgrade.state === "closed" ? <StatChips stats={statsOf(id, 1)} testID={`plains-skill-next-${id}`} /> : <ChangeChips changes={upgradeChanges(upgrade.from, id, max)} testID={`plains-skill-next-${id}`} />
       ) : (
