@@ -3320,6 +3320,6 @@ Daniel, 23 Dec: "improve performance and have less mobs on the area at default (
 - **Tests**: the counts in `shared/plains.test.ts`; every kind on every map, and a join and a leave, in
   `shared/plainsSpawnKinds.test.ts`; the spacing rule in `shared/plainsLayout.test.ts` at two people, who get what one
   did, and within 30% alone, where rounding 4 to 8 monsters moves it more.
-- **Quests alone**, on the six maps with a rare kind, in the same model: 8% to 27% longer for a Warrior (Molehills 2.0
+- **Quests alone**, on the six maps with a rare kind, in the same model: 8% to 45% longer for a Warrior (Molehills 2.0
   to 2.9 minutes, the most) and up to 18% for an Archer, from the longer walk. The wait between two of the rare kind is
   what it was: 12 s for pigs, 13 s for lobsters, 22 s for boulder bugs.
