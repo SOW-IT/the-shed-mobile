@@ -121,7 +121,9 @@ export const CURRENT_GAME_VERSION: Record<ScoreGameId, GameVersion> = {
   doubles: 2,
   // And Stack.
   stack: 2,
-  ...onEverySong<GameVersion>(2),
+  "beat-garden": 2,
+  "beat-metro": 2,
+  "beat-beach": 2,
 };
 
 /** Leaderboard tabs shown for each game: current version first, previous legacy board second. */
