@@ -30,21 +30,20 @@ describe("a check's walk across a Plains map", () => {
     expect(walkable(ground, way)).toBe(true);
   });
 
-  test("on every map, finds a way over open ground from where you come in to any open spot, and never toward a gate", () => {
-    for (const map of PLAINS_MAPS) {
-      const ground = groundOf(map);
-      const start = PLAINS[map].start;
-      let found = 0;
-      for (const to of spotsOf(ground)) {
-        if (!standable(ground, to.x, to.z) || (ground.gates ?? []).some((gate) => Math.hypot(to.x - gate.x, to.z - gate.z) < GATE_CLEAR + 1)) continue;
-        const way = pathTo(ground, start, to, { near: 1.2 });
-        if (way === null) continue;
-        found++;
-        expect(walkable(ground, way), `${map}: from the start to ${to.x}, ${to.z}`).toBe(true);
-        expect(Math.hypot(way[way.length - 1].x - to.x, way[way.length - 1].z - to.z)).toBeLessThanOrEqual(1.2);
-      }
-      expect(found, map).toBeGreaterThan(0);
+  // One test a map: all in one took half its time limit on a usual CI runner, and all of it on a slow one (#1050).
+  test.each(PLAINS_MAPS)("on %s, finds a way over open ground from where you come in to any open spot, and never toward a gate", (map) => {
+    const ground = groundOf(map);
+    const start = PLAINS[map].start;
+    let found = 0;
+    for (const to of spotsOf(ground)) {
+      if (!standable(ground, to.x, to.z) || (ground.gates ?? []).some((gate) => Math.hypot(to.x - gate.x, to.z - gate.z) < GATE_CLEAR + 1)) continue;
+      const way = pathTo(ground, start, to, { near: 1.2 });
+      if (way === null) continue;
+      found++;
+      expect(walkable(ground, way), `${map}: from the start to ${to.x}, ${to.z}`).toBe(true);
+      expect(Math.hypot(way[way.length - 1].x - to.x, way[way.length - 1].z - to.z)).toBeLessThanOrEqual(1.2);
     }
+    expect(found, map).toBeGreaterThan(0);
   });
 
   test("goes round a wall where the straight line crosses one", () => {
