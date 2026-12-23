@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { cancelAnimation, Easing, ReduceMotion, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { sameEntries, type Frames } from "./frames";
 
-export type Ticking<T> = Pick<Frames<T>, "get" | "subscribe">;
+type Ticking<T> = Pick<Frames<T>, "get" | "subscribe">;
 
 const EASING = { duration: 250, easing: Easing.inOut(Easing.ease), reduceMotion: ReduceMotion.Never };
 

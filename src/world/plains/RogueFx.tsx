@@ -2,7 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { flatQuad } from "../Shapes";
 import { plains as colours } from "../palette";
 import { ZONE_FADE_MS } from "./fieldEffects";
-import { GroundRing, Streak } from "./fxParts";
+import { Disc, GroundRing, Streak } from "./fxParts";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 
 type Spot = { x: number; z: number };
@@ -11,25 +11,6 @@ type Zone = { cam: PlainsCamera; at: Spot; size: number; lasts: number; age: num
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 const easeOut2 = (t: number) => 1 - (1 - t) * (1 - t);
 const easeOut3 = (t: number) => 1 - (1 - t) * (1 - t) * (1 - t);
-
-const Disc = ({ at, size, colour, opacity, squash = 1 }: { at: { x: number; y: number }; size: number; colour: string; opacity: number; squash?: number }) => {
-  if (size <= 0 || opacity <= 0) return null;
-  return (
-    <View
-      style={{
-        position: "absolute",
-        left: at.x - size / 2,
-        top: at.y - size / 2,
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        backgroundColor: colour,
-        opacity,
-        transform: [{ scaleY: squash }],
-      }}
-    />
-  );
-};
 
 const BLADE_HITS_MS = [150, 330, 510] as const;
 const BLADE_ARCS = [

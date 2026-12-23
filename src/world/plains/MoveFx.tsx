@@ -4,6 +4,7 @@ import { plains as colours } from "../palette";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { MONSTER_ART, SPOIL_ART } from "./plainsArt";
 import { depthOf, laneOnScreen, TILT, type PlainsCamera } from "./plainsCamera";
+import { EDGE_ONLY } from "./fxParts";
 
 type Spot = { x: number; z: number };
 
@@ -96,7 +97,7 @@ const FlyerWarning = ({ kind, spec, r, k, fill }: { kind: MonsterKind; spec: Mov
     const outer = spec.wave.radius * k;
     return (
       <View style={styles.centre}>
-        <View style={{ position: "absolute", left: -inner, top: -inner * TILT, width: inner * 2, height: inner * 2 * TILT, borderRadius: inner, borderWidth: 2, borderColor: colours.stompRing }} />
+        <View style={{ ...EDGE_ONLY, position: "absolute", left: -inner, top: -inner * TILT, width: inner * 2, height: inner * 2 * TILT, borderRadius: inner, borderWidth: 2, borderColor: colours.stompRing }} />
         <View testID="plains-move-wave" style={{ position: "absolute", left: -outer, top: -outer * TILT, width: outer * 2, height: outer * 2 * TILT, borderRadius: outer, borderWidth: 2, borderStyle: "dashed", borderColor: colours.stompRing, opacity: 0.35 + 0.5 * fill }} />
       </View>
     );

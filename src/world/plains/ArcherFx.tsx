@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { plains as colours } from "../palette";
 import { STAR_BURST_MS, ZONE_FADE_MS } from "./fieldEffects";
-import { GroundRing, Streak } from "./fxParts";
+import { Disc, GroundRing, Streak } from "./fxParts";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 
 type Spot = { x: number; z: number };
@@ -11,10 +11,6 @@ const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 const easeOut2 = (t: number) => 1 - (1 - t) * (1 - t);
 const easeOut3 = (t: number) => 1 - (1 - t) * (1 - t) * (1 - t);
 const wrap = (n: number) => ((n % 1) + 1) % 1;
-
-const Disc = ({ at, size, colour, opacity, squash = 1 }: { at: { x: number; y: number }; size: number; colour: string; opacity: number; squash?: number }) => (
-  <View style={{ position: "absolute", left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, borderRadius: size / 2, backgroundColor: colour, opacity, transform: [{ scaleY: squash }] }} />
-);
 
 const STORM_FIRST_MS = 300;
 const STORM_EVERY_MS = 400;
