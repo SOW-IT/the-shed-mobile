@@ -7,7 +7,7 @@ import { keptFor } from "./fieldEffects";
 import { grandAfterMs, grandOf, MOST, rankOfSize, shakeOf } from "./grand";
 import type { Grand } from "./grandPaint";
 import { mightOf } from "./grandSkills";
-import { IDLE_MS, slotter } from "./grandSlots";
+import { slotter } from "./grandSlots";
 import type { Effect } from "./usePlainsRoom";
 
 const NOW = 50_000;
@@ -256,20 +256,17 @@ it("never lays red on the ground, which is a monster's warning", () => {
   for (const item of raging) if (item.flat) expect(item.art).not.toMatch(/crimson|fire/);
 });
 
-it("keeps each view for the next picture of its kind, always in the same order", () => {
-  const slots = slotter(["glow-gold", "ring-gold", "pillar-gold"]);
+it("draws the ground's pictures first, and gives a view only pictures of its own kind", () => {
+  const inPlace = slotter(["glow-gold", "ring-gold", "pillar-gold"]);
   const [ring, glow, beam]: Grand[] = [
     { key: "a", art: "ring-gold", x: 0, z: 0, wide: 1, opacity: 1, flat: true },
     { key: "b", art: "glow-gold", x: 0, z: 0, wide: 1, opacity: 1, flat: true },
     { key: "c", art: "pillar-gold", x: 0, z: 0, wide: 1, opacity: 1, stands: true },
   ];
-  const first = slots([beam, ring, glow, { ...ring, key: "d" }], 0);
-  expect(first.map(({ item }) => item?.key)).toEqual(["b", "a", "d", "c"]);
-  const next = slots([ring], 16);
-  expect(next.map(({ key }) => key)).toEqual(first.map(({ key }) => key));
-  expect(next.map(({ item }) => item?.key)).toEqual([undefined, "a", undefined, undefined]);
-  // A waiting view is the same object each frame, so React has nothing to do for it.
-  expect(slots([ring], 32)[0]).toBe(next[0]);
-  expect(slots([], 100)).toHaveLength(4);
-  expect(slots([], 100 + IDLE_MS + 1)).toHaveLength(0);
+  const first = inPlace([beam, ring, glow, { ...ring, x: 5 }]);
+  expect(first.map(({ art }) => art)).toEqual(["glow-gold", "ring-gold", "ring-gold", "pillar-gold"]);
+  expect(new Set(first.map(({ key }) => key)).size).toBe(4);
+  const next = inPlace([ring]);
+  expect(next[0].key).toBe(first[1].key);
+  expect(inPlace([])).toHaveLength(0);
 });

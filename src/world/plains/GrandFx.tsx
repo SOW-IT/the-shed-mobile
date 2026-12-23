@@ -1,12 +1,12 @@
 import { Asset } from "expo-asset";
-import { createElement, memo, useCallback, useEffect, useMemo, useState } from "react";
+import { createElement, useCallback, useEffect, useState } from "react";
 import { Image, Platform, StyleSheet, View } from "react-native";
 import { runOnJS, useFrameCallback, useReducedMotion, useSharedValue } from "react-native-reanimated";
 import { useFrame, type Frames } from "./frames";
 import { grandOf } from "./grand";
 import { GRAND_ART, type GrandArt } from "./grandArt";
 import type { Grand, Thin } from "./grandPaint";
-import { slotter, type Slot } from "./grandSlots";
+import { slotter } from "./grandSlots";
 import { PACE_AT_START, paceAfter } from "./moodLight";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";
@@ -39,25 +39,24 @@ const Picture = Platform.OS === "web" ? WebPicture : PhonePicture;
 /** One picture anywhere on the field. */
 export const GrandPicture = ({ cam, item }: { cam: PlainsCamera; item: Grand }) => <Picture art={item.art} opacity={item.opacity} at={placed(cam, item)} />;
 
-const HIDDEN = [0.01, 0, 0, 0, 0, 0.01, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-/** A view waiting for its next picture: the same every frame, so React passes it by. */
-const Waiting = memo(function Waiting({ art }: { art: GrandArt }) {
-  return <Picture art={art} opacity={0} at={HIDDEN} />;
-});
-
 /**
  * The pictures themselves. Plain ones that React moves, not animated ones: in a fight it commits every frame anyway, and
  * each commit has every animated view placed again, lit or not (Mood.tsx).
  */
-export const GrandPictures = ({ cam, slots, depth }: { cam: PlainsCamera; slots: readonly Slot[]; depth: number }) =>
+export const GrandPictures = ({ cam, slots, depth }: { cam: PlainsCamera; slots: readonly Grand[]; depth: number }) =>
   slots.length === 0 ? null : (
     <View pointerEvents="none" style={[styles.layer, { zIndex: depth }]} testID="plains-grand">
-      {slots.map(({ key, art, item }) => (item ? <GrandPicture key={key} cam={cam} item={item} /> : <Waiting key={key} art={art} />))}
+      {slots.map((item) => (
+        <GrandPicture key={item.key} cam={cam} item={item} />
+      ))}
     </View>
   );
 
-export const ALL_GRAND = Object.keys(GRAND_ART) as GrandArt[];
+const ALL_GRAND = Object.keys(GRAND_ART) as GrandArt[];
+export const inPlace = slotter(ALL_GRAND);
 const LOADING_MS = 3000;
+/** Small and clear, off the corner: loaded, and never seen. */
+const HIDDEN = [0.01, 0, 0, 0, 0, 0.01, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 /** Every picture once, unseen, as the field opens: the first cast of a skill then has its pictures ready. */
 const Loading = () => {
   const [done, setDone] = useState(false);
@@ -68,7 +67,7 @@ const Loading = () => {
   return done ? null : (
     <View pointerEvents="none" style={styles.layer}>
       {ALL_GRAND.map((art) => (
-        <Waiting key={art} art={art} />
+        <Picture key={art} art={art} opacity={0} at={HIDDEN} />
       ))}
     </View>
   );
@@ -94,8 +93,8 @@ const useThin = (watching: boolean): Thin => {
   return thin;
 };
 
-const same = (a: readonly Slot[], b: readonly Slot[]) => a === b;
-const NOTHING: readonly Slot[] = [];
+const same = (a: readonly Grand[], b: readonly Grand[]) => a === b || (a.length === 0 && b.length === 0);
+const NOTHING: readonly Grand[] = [];
 
 /**
  * The grand part of every skill on the field (grand.ts), at `depth`: over the ground and under everything else, so no
@@ -105,11 +104,8 @@ export const GrandFx = ({ frames, cam, depth, calm, watch = true }: { frames: Fr
   const behind = useThin(watch && !calm);
   const thin: Thin = calm ? 2 : behind;
   const still = useReducedMotion();
-  const pick = useMemo(() => {
-    const slots = slotter(ALL_GRAND);
-    return (view: FieldView | null) => (view ? slots(grandOf(view, thin, still), view.now) : NOTHING);
-  }, [thin, still]);
-  const slots = useFrame<FieldView, readonly Slot[]>(frames, pick, same);
+  const pick = useCallback((view: FieldView | null) => (view ? inPlace(grandOf(view, thin, still)) : NOTHING), [thin, still]);
+  const slots = useFrame<FieldView, readonly Grand[]>(frames, pick, same);
   return (
     <>
       <Loading />
