@@ -299,7 +299,7 @@ describe("flight paths in room steps", () => {
   test.each([
     { kind: "hawk", furthest: 2.6, every: { min: 4100, max: 5500 } },
     { kind: "bat", furthest: 3.2, every: { min: 4900, max: 6600 } },
-    { kind: "eagle", furthest: 3.5, every: { min: 9000, max: 10_100 } },
+    { kind: "eagle", furthest: 3.5, every: { min: 9550, max: 10_550 } },
     { kind: "vulture", furthest: 3.5, every: { min: 5100, max: 6900 } },
   ] as const)("the $kind stays within $furthest units between its attacks, and attacks no more often than before", ({ kind, furthest, every }) => {
     const { map, at } = GROUND[kind];

@@ -180,9 +180,26 @@ export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCame
   return (
     <>
       <Lane cam={cam} from={move.from} to={move.to} radius={spec.radius} fill={fill} owner={owner} />
-      {/* The hawk's strafe ends in a red circle, just inside the end of its lane: nothing outside the red is hurt. */}
-      {spec.high !== undefined ? <Ring cam={cam} at={move.to} radius={spec.radius} fill={fill} owner={owner} /> : null}
+      {spec.high !== undefined ? <StrafeArrows cam={cam} move={move} radius={spec.radius} fill={fill} /> : null}
     </>
+  );
+};
+
+/** The hawk's strafe: chevrons down its lane, the way it will come, brighter as the wind-up runs. */
+const StrafeArrows = ({ cam, move, radius, fill }: { cam: PlainsCamera; move: Move; radius: number; fill: number }) => {
+  const a = cam.project([move.from.x, 0, move.from.z]);
+  const b = cam.project([move.to.x, 0, move.to.z]);
+  const angle = Math.atan2(b.y - a.y, b.x - a.x);
+  const size = radius * cam.k * 0.7;
+  return (
+    <View pointerEvents="none" style={styles.shot} testID="plains-strafe-arrows">
+      {[0.3, 0.5, 0.7, 0.9].map((part) => (
+        <View
+          key={part}
+          style={{ position: "absolute", left: a.x + (b.x - a.x) * part - size / 2, top: a.y + (b.y - a.y) * part - size / 2, width: size, height: size, borderTopWidth: 3, borderRightWidth: 3, borderColor: colours.stompRing, opacity: 0.3 + 0.7 * fill, transform: [{ rotate: `${angle + Math.PI / 4}rad` }] }}
+        />
+      ))}
+    </View>
   );
 };
 

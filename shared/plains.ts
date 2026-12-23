@@ -577,9 +577,9 @@ const BAT_FLURRY: MoveSpec = { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs:
 /**
  * The eagle soars on its high circle and stoops onto its mark, hurting only whoever is in the red ring (Daniel, 23 Dec
  * 2026: "I just want the red circle"; it had a shock wave round it for four days). Its gap is what its longer climb out to
- * a 6-unit circle and that wave used to take, so it still attacks about every 9.5 s.
+ * a 6-unit circle and that wave used to take, so it still never attacks sooner than 9.55 s after its last.
  */
-const EAGLE_STOOP: MoveSpec = { kind: "dive", windupMs: 850, flightMs: 650, gapMs: { min: 7500, max: 8600 }, triggerRange: 4.4, reach: 4.4, radius: 1.1, damage: { min: 102, max: 115 }, knockback: 1.05, lowMs: 2500, orbit: 3.2, high: 3.2, stoop: true };
+const EAGLE_STOOP: MoveSpec = { kind: "dive", windupMs: 850, flightMs: 650, gapMs: { min: 8050, max: 9000 }, triggerRange: 4.4, reach: 4.4, radius: 1.1, damage: { min: 102, max: 115 }, knockback: 1.05, lowMs: 2500, orbit: 3.2, high: 3.2, stoop: true };
 /**
  * The vulture glides high in long straight passes back and forth over you, and drops bones on you from up there: three,
  * each at where you stand when it lets go, landing as it glides on. Then it comes down beside the last to pick at it, the time to hit it.

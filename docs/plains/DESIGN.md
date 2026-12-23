@@ -3304,7 +3304,7 @@ Daniel, 23 Dec: "reduce all quests coins by 30% again". The same rule as 15 Dec,
 Daniel, 23 Dec 9:38pm: "I just don't like the dotted outlines where the hawk or eagle is not attacking, but it's sort of like a warning area. I don't want that. I just want the red circle. I don't want the hawk to fly so far away before it attacks."
 
 - **The eagle's shock wave is gone**, the dashed ring and the hit both: with only the red circle drawn, nothing hurts outside it. Its dive hits inside the 1.1 ring as before, and it is down and hittable as it lands. The thin second ring closing inside the red one went too.
-- **The hawk's strafe** keeps its red lane, loses the arrows, and ends in a red circle as wide as the lane, where it touches down 0.6 past you. The circle sits inside the lane's round end, so what hurts is still exactly what is red.
+- **The hawk's strafe keeps its red lane and its arrows.** A lane ending in a red circle, without the arrows, was tried; Daniel, 23 Dec 10:23pm, on seeing both: "before is better for hawk the line with the arrows". The lane is still exactly where it hurts.
 - **Closer** (`shared/plains.ts`), wind-ups and damage as they were:
 
 | | Before | Now |
@@ -3314,6 +3314,6 @@ Daniel, 23 Dec 9:38pm: "I just don't like the dotted outlines where the hawk or 
 | Vulture's passes out past you / drops from up to | 4 / 6.5 | 3 / 5 |
 | Bat | 2.4 (up to 2.8) / 4.5 | unchanged: it was already close |
 
-- **Not more often.** The eagle's climb out to 6 units, not its gap, set how often it attacked: once each 9.55 s. The shorter climb and the missing wave would have made that about 7.7 s, so its `gapMs` is 7.5 to 8.6 s (was 5 to 7.5), which keeps it at 9.6 s on average. The hawk (4.9 s), bat (5.8 s) and vulture (5.5 s) are as they were.
-- **Older apps**: the room decides where birds fly and who is hurt, so every phone gets the closer birds and no wave at once. An app from before this still draws the eagle's dashed ring until it lands, which now hurts nobody, and the arrows down the hawk's lane. For apps from before #1055, `LASTED_BEFORE` times the eagle to its ring's landing.
-- **Tests**: `plainsFlyers.test.ts` pins how far each bird goes and how often it attacks, and that nobody outside the eagle's circle is hurt; the `plains-flyers` web check expects the eagle 2.6 to 4.4 out.
+- **Not more often.** The eagle's climb out to 6 units, not its gap, set how often it attacked: once each 9.55 s. The shorter climb and the missing wave would have made that about 7.7 s, so its `gapMs` is 8.05 to 9 s (was 5 to 7.5): 9.55 s at the soonest, about 10.1 s on average. The hawk (4.9 s), bat (5.8 s) and vulture (5.5 s) are as they were.
+- **Older apps**: the room decides where birds fly and who is hurt, so every phone gets the closer birds and no wave at once. An app from before this still draws the eagle's dashed ring until it lands, which now hurts nobody. For apps from before #1055, `LASTED_BEFORE` times the eagle to its ring's landing.
+- **Tests**: `moveMarks.test.ts` pins what is drawn: the eagle's one red circle, the hawk's lane and arrows; `plainsFlyers.test.ts` pins how far each bird goes and how often it attacks, and that nobody outside the eagle's circle is hurt; the `plains-flyers` web check expects the eagle 2.6 to 4.4 out.

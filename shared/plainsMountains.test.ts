@@ -234,7 +234,7 @@ describe("calmer monsters in The Mountains (Daniel, 23 Dec 2026)", () => {
     expect(KINDS.map(pace).map((share) => Number(share.toFixed(2)))).toEqual([0.55, 0.7, 0.6, 0.45]);
     expect(MONSTERS["mountain-goat"].move).toMatchObject({ windupMs: 1100, flightMs: 520, recoverMs: 900, gapMs: { min: 5000, max: 8000 } });
     expect(MONSTERS.wolf.move).toMatchObject({ windupMs: 850, flightMs: 340, gapMs: { min: 7000, max: 10_000 } });
-    expect(MONSTERS.eagle.move).toMatchObject({ windupMs: 850, flightMs: 650, gapMs: { min: 7500, max: 8600 } });
+    expect(MONSTERS.eagle.move).toMatchObject({ windupMs: 850, flightMs: 650, gapMs: { min: 8050, max: 9000 } });
     expect(MONSTERS.yeti.stomp).toMatchObject({ windupMs: 1700, gapMs: { min: 6000, max: 9000 } });
   });
 
