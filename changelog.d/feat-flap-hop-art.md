@@ -1,4 +1,4 @@
 ### Changed
 
-- Fly over a coastal village in Flap, with sunlight on the water and shaded pipes.
-- Hop starts above pencil hills and climbs through sketched clouds, stardust and bands of northern lights.
+- Fly between weathered harbour posts over a coastal village in Flap.
+- Climb from a forest at dawn through a sea of clouds to the northern lights in Hop. Look for mossy ledges, moving gondolas, cracked ice and spring flowers.

@@ -21,6 +21,7 @@ import {
   type HopState,
 } from "@/lib/games/hop";
 import { blend } from "@/lib/games/glider";
+import { HOP_SKY } from "@/lib/games/hopSky";
 import { HOP, HOP_MARK_EVERY } from "@/lib/games/hopTuning";
 import { HOP_TILT, steerOf as steerByTilt } from "@/lib/games/tilt";
 import { fingers as heldFingers, lift, liftFingers, press, steerOf, type HeldStack } from "@/lib/games/hopSteer";
@@ -48,21 +49,27 @@ const PHONE_BOARD = { width: GAME_VIEWS.hop.size, height: 700 };
 const FRESH_HOP = () => newHop(PHONE_BOARD.width, PHONE_BOARD.height, 1);
 const LEFT_KEYS = new Set(["ArrowLeft", "a", "A"]);
 const RIGHT_KEYS = new Set(["ArrowRight", "d", "D"]);
-const HILLS = require("../../../assets/images/arcade/hop-hills.png") as number;
+const VALLEY = require("../../../assets/images/arcade/hop-valley.png") as number;
+const MIST = require("../../../assets/images/arcade/hop-mist.png") as number;
+const CREST = require("../../../assets/images/arcade/hop-crest.png") as number;
+const STAR = require("../../../assets/images/arcade/hop-star.png") as number;
 const DUST = require("../../../assets/images/arcade/hop-dust.png") as number;
-const CLOUD = require("../../../assets/images/arcade/hop-cloud.png") as number;
+const MOSS = require("../../../assets/images/arcade/hop-moss.png") as number;
+const ICE = require("../../../assets/images/arcade/hop-ice.png") as number;
+const GUIDE = require("../../../assets/images/arcade/hop-guide.png") as number;
+const CABIN = require("../../../assets/images/arcade/hop-cabin.png") as number;
+const BLOOM = require("../../../assets/images/arcade/hop-bloom.png") as number;
 const RIBBONS = [
   require("../../../assets/images/arcade/hop-mint.png") as number,
   require("../../../assets/images/arcade/hop-lilac.png") as number,
 ];
-const GRID = 26;
-const MARGIN_X = 30;
+const MARK_INSET = 30;
 const PW = HOP.platform.width;
 const PH = HOP.platform.height;
 const BOX = HOP.box;
 /** The drawn character is a little bigger than the box everyone collides with. */
 const FIGURE = { width: 50, height: 62 };
-/** The Doodle Hopper's round body, and how far a hat sinks into its top. */
+/** The guide's parka and hood, and how far a hat sinks into its top. */
 const HOPPER_BODY = 36;
 const HOPPER_SINK = 5;
 /** Degrees the propeller hat tips toward the way you're facing. */
@@ -86,7 +93,7 @@ const autoStep = (target: number) => (state: HopState, dt: number) => {
 
 const tones = (state: HopState) => {
   const points = pagePoints(state);
-  return { page: hopPage(points, c.page), weights: stageWeights(points) };
+  return { page: hopPage(points, HOP_SKY), weights: stageWeights(points) };
 };
 
 /** Screen y on the board for an altitude. */
@@ -113,43 +120,47 @@ const hundredth = (value: number) => Math.round(value * 100) / 100;
 const seamCopies = (x: number, half: number, width: number) =>
   x - half < 0 ? [x, x + width] : x + half > width ? [x, x - width] : [x];
 
-// The page: graph paper, the margin rule and the altitude marks.
+type BackdropProps = { source: number; width: number; ratio: number; drift: number; opacity: number };
 
-const VerticalGrid = memo(function VerticalGrid({ width, height, colour }: { width: number; height: number; colour: string }) {
-  const count = Math.floor(width / GRID);
-  return (
-    <>
-      {Array.from({ length: count }, (_, i) => (
-        <View key={`v${(i + 1) * GRID}`} style={[styles.gridV, { left: (i + 1) * GRID, height, backgroundColor: colour }]} />
-      ))}
-    </>
-  );
-});
+/** One painting across the foot of the board, at its own proportions. */
+const Backdrop = ({ source, width, ratio, drift, opacity }: BackdropProps) => (
+  <Image
+    source={source}
+    fadeDuration={0}
+    style={{ position: "absolute", bottom: 0, width, height: width * ratio, opacity, transform: [{ translateY: drift }] }}
+  />
+);
 
-const HorizontalGrid = memo(function HorizontalGrid({ width, height, colour }: { width: number; height: number; colour: string }) {
-  const count = Math.ceil(height / GRID) + 1;
-  return (
-    <>
-      {Array.from({ length: count }, (_, i) => (
-        <View key={`h${i * GRID}`} style={[styles.gridH, { top: i * GRID, width, backgroundColor: colour }]} />
-      ))}
-    </>
-  );
-});
+/** How far a painting has sunk since the climb was `points` up. */
+const sunk = (state: HopState, points: number, rate: number) => (state.camera - points * HOP.unitsPerPoint) * rate;
 
-const Paper = ({ state, page }: { state: HopState; page: HopPage }) => {
-  const shift = (((state.height + state.camera) % GRID) + GRID) % GRID;
+// The mountain slips below the climber more slowly than the ledges do: the
+// dawn valley, then cliffs above a sea of cloud.
+const Landscape = ({ state, page, weights }: Omit<SceneProps, "look">) => {
+  const { width, height, camera } = state;
+  const cloudy = hundredth(weights.clouds + weights.dusk * 0.85);
   return (
-    <>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: page.paper }]} />
-      <VerticalGrid width={state.width} height={state.height} colour={page.grid} />
-      <View style={[styles.gridLayer, { transform: [{ translateY: shift - GRID }] }]}>
-        <HorizontalGrid width={state.width} height={state.height + GRID} colour={page.grid} />
-      </View>
-      <View style={[styles.margin, { left: MARGIN_X, height: state.height, backgroundColor: page.margin }]} />
-      <View style={[styles.marginFaint, { left: MARGIN_X + 4, height: state.height, backgroundColor: page.margin }]} />
-    </>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: page.paper }]}>
+      {weights.morning > 0 ? (
+        <Backdrop
+          source={VALLEY}
+          width={width}
+          ratio={1120 / 624}
+          drift={Math.max(0, camera + height * 0.22) * 0.12}
+          opacity={hundredth(weights.morning)}
+        />
+      ) : null}
+      {cloudy > 0 ? <Backdrop source={MIST} width={width} ratio={600 / 468} drift={sunk(state, 1100, 0.02)} opacity={cloudy} /> : null}
+    </View>
   );
+};
+
+/** The summit ridge at night, in front of the stars and behind the ledges. */
+const Summit = ({ state, weights }: Pick<SceneProps, "state" | "weights">) => {
+  const night = hundredth(weights.night + weights.aurora);
+  if (night === 0) return null;
+  const drift = Math.min(60, Math.max(0, sunk(state, 4100, 0.006)));
+  return <Backdrop source={CREST} width={state.width} ratio={330 / 468} drift={drift} opacity={night} />;
 };
 
 /** The altitude marks in sight, on the page (inside the Camera). */
@@ -180,12 +191,8 @@ const hash = (tile: number, slot: number) => {
   return n - Math.floor(n);
 };
 
-/**
- * Pencil clouds by day, chalk stars and constellations at night, and past
- * 10,000 the aurora's chalk ribbons under the stars, scrolling with the page.
- */
-const Doodles = ({ state, page, weights }: { state: HopState; page: HopPage; weights: Record<string, number> }) => {
-  const cloudy = hundredth(weights.morning * 0.51 + weights.clouds + weights.dusk * 0.6);
+/** Stars scroll with the climb, joined by aurora curtains above 10,000. */
+const NightSky = ({ state, page, weights }: { state: HopState; page: HopPage; weights: Record<string, number> }) => {
   const night = hundredth(weights.night + weights.aurora);
   const aurora = hundredth(weights.aurora);
   // Moving the camera usually doesn't change which tiles are visible.
@@ -194,67 +201,42 @@ const Doodles = ({ state, page, weights }: { state: HopState; page: HopPage; wei
   const width = state.width;
   const sketch = night >= 0.02 ? page.sketch : "";
   return useMemo(() => {
+    if (night < 0.02) return null;
     const tiles = [];
     for (let tile = first; tile <= last; tile++) {
-      tiles.push(<Tile key={tile} tile={tile} width={width} sketch={sketch} cloudy={cloudy} night={night} aurora={aurora} />);
+      tiles.push(<Tile key={tile} tile={tile} width={width} sketch={sketch} night={night} aurora={aurora} />);
     }
     return <>{tiles}</>;
-  }, [first, last, width, sketch, cloudy, night, aurora]);
+  }, [first, last, width, sketch, night, aurora]);
 };
 
-type TileProps = { tile: number; width: number; sketch: string; cloudy: number; night: number; aurora: number };
+type TileProps = { tile: number; width: number; sketch: string; night: number; aurora: number };
 
-/** One tile of doodles, on the page (inside the Camera): drawn again only when its fade or ink changes. */
-const Tile = memo(function Tile({ tile, width, sketch, cloudy, night, aurora }: TileProps) {
+/** One stretch of sky (inside the Camera): drawn again only when its fade or ink changes. */
+const Tile = memo(function Tile({ tile, width, sketch, night, aurora }: TileProps) {
   return (
     <View style={[styles.tile, { top: pageY((tile + 1) * TILE), width, height: TILE }]}>
-      {cloudy >= 0.02
-        ? [0, 1].map((slot) => {
-            const w = 70 + hash(tile, slot) * 50;
-            return (
-              <Image
-                source={CLOUD}
-                resizeMode="stretch"
-                fadeDuration={0}
-                key={`cloud-${slot}`}
-                style={[
-                  styles.cloud,
-                  {
-                    left: MARGIN_X + 14 + hash(tile, slot + 10) * (width - MARGIN_X - w - 20),
-                    top: (slot + hash(tile, slot + 20) * 0.6) * (TILE / 2),
-                    width: w,
-                    height: w * 0.43,
-                    opacity: 0.84 * cloudy,
-                    transform: [{ scaleX: hash(tile, slot + 30) < 0.5 ? -1 : 1 }],
-                  },
-                ]}
-              />
-            );
-          })
-        : null}
-      {night >= 0.02 ? (
-        <Image
-          source={DUST}
-          fadeDuration={0}
-          resizeMode="stretch"
-          style={{
-            position: "absolute",
-            left: MARGIN_X,
-            width: width - MARGIN_X,
-            height: 302,
-            top: hash(tile, 75) * (TILE - 302),
-            opacity: night - aurora * 0.5,
-            transform: [{ scaleX: hash(tile, 76) < 0.5 ? -1 : 1 }],
-          }}
-        />
-      ) : null}
+      <Image
+        source={DUST}
+        fadeDuration={0}
+        resizeMode="stretch"
+        style={{
+          position: "absolute",
+          left: MARK_INSET,
+          width: width - MARK_INSET,
+          height: 302,
+          top: hash(tile, 75) * (TILE - 302),
+          opacity: night - aurora * 0.5,
+          transform: [{ scaleX: hash(tile, 76) < 0.5 ? -1 : 1 }],
+        }}
+      />
       {aurora >= 0.02 ? <Aurora tile={tile} width={width} opacity={aurora} /> : null}
-      {night >= 0.02 ? <Constellation tile={tile} width={width} colour={sketch} opacity={night} /> : null}
+      <Constellation tile={tile} width={width} colour={sketch} opacity={night} />
     </View>
   );
 });
 
-// Each curtain stays inside its half of the tile, including the chalk haze.
+// Each curtain stays inside its half of the tile, including the haze.
 const Aurora = ({ tile, width, opacity }: { tile: number; width: number; opacity: number }) => (
   <>
     {RIBBONS.map((source, i) => (
@@ -265,8 +247,8 @@ const Aurora = ({ tile, width, opacity }: { tile: number; width: number; opacity
         fadeDuration={0}
         style={{
           position: "absolute",
-          left: MARGIN_X + 6,
-          width: width - MARGIN_X - 12,
+          left: MARK_INSET + 6,
+          width: width - MARK_INSET - 12,
           height: 146,
           top: i * TILE / 2 + hash(tile, 80 + i) * (TILE / 2 - 146),
           transform: [{ scaleX: hash(tile, 90 + i) < 0.5 ? -1 : 1 }],
@@ -282,10 +264,10 @@ const STAR_SLOTS = [0, 1, 2, 3, 4, 5];
 const Constellation = ({ tile, width, colour, opacity }: { tile: number; width: number; colour: string; opacity: number }) => {
   const stars = STAR_SLOTS.map((slot) => ({
     slot,
-    x: MARGIN_X + 12 + hash(tile, slot + 40) * (width - MARGIN_X - 24),
+    x: MARK_INSET + 12 + hash(tile, slot + 40) * (width - MARK_INSET - 24),
     y: hash(tile, slot + 60) * TILE,
   }));
-  // Three of them joined up, chalk lines from star to star.
+  // Join the first three stars.
   const joined = stars.slice(0, 3);
   return (
     <>
@@ -312,16 +294,18 @@ const Constellation = ({ tile, width, colour, opacity }: { tile: number; width: 
         );
       })}
       {stars.map((star) => (
-        <View key={`star-${star.slot}`} style={[styles.star, { left: star.x - 5, top: star.y - 5, opacity: 0.8 * opacity }]}>
-          <View style={[styles.starBar, { backgroundColor: colour }]} />
-          <View style={[styles.starBar, styles.starBarTurned, { backgroundColor: colour }]} />
-        </View>
+        <Image
+          key={`star-${star.slot}`}
+          source={STAR}
+          fadeDuration={0}
+          style={[styles.star, { left: star.x - 9, top: star.y - 9, opacity: 0.8 * opacity }]}
+        />
       ))}
     </>
   );
 };
 
-/** Your best when the run started: a dashed pencil line, ticked once you pass it. */
+/** Your best when the run started: a dashed line, ticked once you pass it. */
 const BestLine = ({ state }: { state: HopState }) => {
   if (state.best <= 0) return null;
   const y = screenY(state, state.best * HOP.unitsPerPoint);
@@ -360,58 +344,41 @@ const BestBadge = ({ state }: { state: HopState }) => {
 
 // Platforms and what sits on them.
 
-const fillOf = (kind: HopPlatform["kind"], speed: number | undefined) =>
-  kind === "moving"
-    ? toneFor(speed ?? 0)
-    : kind === "breakable"
-      ? c.breakable
-      : kind === "oneBounce"
-        ? c.oneBounce
-        : c.normal;
-
-/** A platform. A one-bounce one is a cream pill with a dashed pencil outline (ONE_BOUNCE_LOOK). */
+/** Preserve the dashed edge on single-use ledges and the speed tint on cabins. */
 const PlatformShape = memo(function PlatformShape({ kind, width, outline, speed }: { kind: HopPlatform["kind"]; width: number; outline: string; speed?: number }) {
-  return (
-    <View
-      style={[
-        styles.platform,
-        { width, backgroundColor: fillOf(kind, speed), borderColor: outline },
-        kind === "oneBounce" && styles.platformDashed,
-      ]}
-    >
-      <View style={[styles.platformStroke, { backgroundColor: c.oneBounce }]} />
-      {kind === "breakable" ? (
-        <>
-          <View style={[styles.crack, styles.crackA, { left: width / 2 - 4, backgroundColor: c.crack }]} />
-          <View style={[styles.crack, styles.crackB, { left: width / 2 + 2, backgroundColor: c.crack }]} />
-        </>
-      ) : null}
-    </View>
-  );
+  if (kind === "oneBounce") {
+    return (
+      <View style={[styles.platform, styles.platformDashed, { width, backgroundColor: c.oneBounce, borderColor: outline }]}>
+        <View style={[styles.platformStroke, { backgroundColor: c.page.clouds.grid }]} />
+      </View>
+    );
+  }
+  if (kind === "moving") {
+    return (
+      <Image
+        source={CABIN}
+        resizeMode="stretch"
+        fadeDuration={0}
+        style={[styles.platform, { width, backgroundColor: toneFor(speed ?? 0), borderColor: outline }]}
+      />
+    );
+  }
+  return <Image source={kind === "breakable" ? ICE : MOSS} resizeMode="stretch" fadeDuration={0} style={{ width, height: PH }} />;
 });
 
 /** How long a spring moves for after it goes off. */
 const SPRING_SECONDS = 0.3;
 
 /** A spring `age` seconds after it went off (Infinity when it's at rest). */
-const Spring = ({ age, outline }: { age: number; outline: string }) => {
-  // Squashes as you land, springs up long, then settles.
+const Spring = ({ age }: { age: number }) => {
   const stretch = age < 0.04 ? 0.55 : age < SPRING_SECONDS ? 1 + 0.9 * Math.sin(((age - 0.04) / 0.26) * Math.PI) : 1;
-  const coil = HOP.spring.height * stretch;
   return (
-    <View style={[styles.spring, { height: coil + 4 }]}>
-      <View style={[styles.springTop, { backgroundColor: c.spring, borderColor: outline }]} />
-      {[0, 1, 2].map((i) => (
-        <View
-          key={`coil-${i}`}
-          style={[
-            styles.coil,
-            { top: 4 + ((i + 0.5) * coil) / 3 - 1, borderColor: outline, transform: [{ rotate: i % 2 ? "-12deg" : "12deg" }] },
-          ]}
-        />
-      ))}
-      <View style={[styles.springBase, { backgroundColor: c.springBase }]} />
-    </View>
+    <Image
+      source={BLOOM}
+      resizeMode="stretch"
+      fadeDuration={0}
+      style={{ width: HOP.spring.width, height: HOP.spring.height * stretch + 4 }}
+    />
   );
 };
 
@@ -451,7 +418,7 @@ const Item = ({ kind }: { kind: BoostKind }) =>
   );
 
 /**
- * A moving platform's pencil track, drawn dash by dash: a dashed border on
+ * A moving platform's track, drawn dash by dash: a dashed border on
  * one side only comes out solid on iOS. Each dash is edged in ink by day and
  * chalk by night (dashEdge), so the track stays clear on every page.
  */
@@ -506,7 +473,7 @@ const PlatformAt = memo(function PlatformAt({ platform, boardWidth, squash, spri
           <PlatformShape kind={platform.kind} width={w} outline={outline} speed={track?.speed} />
           {platform.spring ? (
             <View style={[styles.onTop, { left: w / 2 + platform.spring.offset - HOP.spring.width / 2 }]}>
-              <Spring age={springAge} outline={outline} />
+              <Spring age={springAge} />
             </View>
           ) : null}
           {platform.item ? (
@@ -540,7 +507,7 @@ const Effect = ({ effect, state, outline }: { effect: HopEffect; state: HopState
               styles.half,
               {
                 width: effect.width / 2,
-                backgroundColor: c.breakable,
+                backgroundColor: c.page.clouds.grid,
                 borderColor: outline,
                 transform: [
                   { translateX: x + (side < 0 ? -effect.width / 2 : 0) + side * age * 40 },
@@ -597,31 +564,21 @@ const Effect = ({ effect, state, outline }: { effect: HopEffect; state: HopState
   );
 };
 
-// Original: the Doodle Hopper.
+// Original summit guide.
 
-const DoodleHopper = ({ facing, stretch, headwear }: { facing: -1 | 1; stretch: number; headwear?: ReactNode }) => {
+const SummitGuide = ({ facing, stretch, headwear }: { facing: -1 | 1; stretch: number; headwear?: ReactNode }) => {
   const legs = 12 * stretch;
   return (
     <View style={styles.hopper}>
       {headwear === undefined ? null : (
         <View style={[styles.hopperHeadwear, { bottom: legs + HOPPER_BODY - HOPPER_SINK }]}>{headwear}</View>
       )}
-      <View style={[styles.hopperBody, { backgroundColor: c.hopper, borderColor: c.hopperInk }]}>
-        <View style={[styles.hopperBelly, { backgroundColor: c.hopperBelly }]} />
-        <View style={[styles.hopperEyes, { transform: [{ translateX: facing * 4 }] }]}>
-          {[0, 1].map((i) => (
-            <View key={`eye-${i}`} style={[styles.hopperEye, { backgroundColor: c.eyeWhite, borderColor: c.hopperInk }]}>
-              <View style={[styles.hopperPupil, { backgroundColor: c.pupil, transform: [{ translateX: facing * 2 }] }]} />
-            </View>
-          ))}
-        </View>
-        <View style={[styles.hopperTuft, { backgroundColor: c.hopperInk }]} />
-      </View>
+      <Image source={GUIDE} fadeDuration={0} style={[styles.hopperBody, { transform: [{ scaleX: facing }] }]} />
       <View style={[styles.hopperLegs, { height: legs }]}>
         {[-1, 1].map((side) => (
           <View key={`leg-${side}`} style={styles.leg}>
-            <View style={[styles.legLine, { backgroundColor: c.hopperInk, transform: [{ rotate: `${side * 8}deg` }] }]} />
-            <View style={[styles.foot, { backgroundColor: c.hopperInk, transform: [{ translateX: facing * 3 }] }]} />
+            <View style={[styles.legLine, { backgroundColor: c.springBase, transform: [{ rotate: `${side * 8}deg` }] }]} />
+            <View style={[styles.foot, { backgroundColor: c.propellerCap, transform: [{ translateX: facing * 3 }] }]} />
           </View>
         ))}
       </View>
@@ -649,7 +606,7 @@ const Character = ({ state, look, art }: { state: HopState; look: Look | null; a
   const figure = look && art ? (
     <art.HopperCharacter look={look} width={FIGURE.width} height={FIGURE.height} facing={state.facing} boosting={boosting} headwear={headwear} />
   ) : (
-    <DoodleHopper facing={state.facing} stretch={1 + 0.5 * rising - 0.5 * landing} headwear={headwear} />
+    <SummitGuide facing={state.facing} stretch={1 + 0.5 * rising - 0.5 * landing} headwear={headwear} />
   );
   return (
     <>
@@ -682,18 +639,13 @@ const Scene = ({ state, look, page, weights }: SceneProps) => {
   const edge = dashEdge(page.paper, c.outline, CHALK);
   return (
     <View style={[styles.clip, { width: state.width, height: state.height }]} pointerEvents="none" testID="hop-scene">
-      <Paper state={state} page={page} />
+      <Landscape state={state} page={page} weights={weights} />
       <Camera state={state}>
-        {state.camera < 350 ? (
-          <Image
-            source={HILLS}
-            fadeDuration={0}
-            resizeMode="stretch"
-            style={{ position: "absolute", top: pageY(350), width: state.width, height: 560, opacity: 0.62 }}
-          />
-        ) : null}
+        <NightSky state={state} page={page} weights={weights} />
+      </Camera>
+      <Summit state={state} weights={weights} />
+      <Camera state={state}>
         <Marks state={state} colour={page.mark} />
-        <Doodles state={state} page={page} weights={weights} />
         <BestLine state={state} />
         <Platforms state={state} outline={c.outline} edge={edge} />
         {state.effects.map((effect) => (
@@ -886,7 +838,7 @@ export const HopGame = ({
           <CharacterPicker
             game="hop"
             picture={(pick, art) => <art.HopperCharacter look={pick} width={36} height={46} facing={1} boosting={false} />}
-            original={<DoodleHopper facing={1} stretch={1} />}
+            original={<SummitGuide facing={1} stretch={1} />}
           />
           {tiltReady ? <ControlsChoice controls={controls} onChange={setControls} testID="hop-controls" /> : null}
         </>
@@ -905,20 +857,12 @@ const styles = StyleSheet.create({
   clip: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
   measure: { position: "absolute", left: 0, top: 0 },
   camera: { position: "absolute", left: 0, top: 0, height: 0 },
-  gridLayer: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0 },
-  gridV: { position: "absolute", top: 0, width: 1, opacity: 0.8 },
-  gridH: { position: "absolute", left: 0, height: 1, opacity: 0.8 },
-  margin: { position: "absolute", top: 0, width: 2, opacity: 0.75 },
-  marginFaint: { position: "absolute", top: 0, width: 1, opacity: 0.35 },
   mark: { position: "absolute", left: 0, flexDirection: "row", alignItems: "center" },
-  markTick: { width: MARGIN_X + 10, height: 2, borderRadius: 1, opacity: 0.8 },
+  markTick: { width: MARK_INSET + 10, height: 2, borderRadius: 1, opacity: 0.8 },
   markText: { fontFamily: fonts.display, fontSize: 13, fontStyle: "italic", marginLeft: 6, marginTop: -16 },
   tile: { position: "absolute", left: 0 },
-  cloud: { position: "absolute" },
   chalkLine: { position: "absolute", height: 1.5 },
-  star: { position: "absolute", width: 10, height: 10, alignItems: "center", justifyContent: "center" },
-  starBar: { position: "absolute", width: 10, height: 2, borderRadius: 1 },
-  starBarTurned: { transform: [{ rotate: "90deg" }] },
+  star: { position: "absolute", width: 18, height: 18 },
   best: { position: "absolute", left: 0, height: 2 },
   bestDash: { position: "absolute", top: 0, width: 8, height: 2, borderRadius: 1 },
   bestLabel: { position: "absolute", right: 8, top: -17, fontFamily: fonts.display, fontSize: 13, letterSpacing: 1 },
@@ -927,17 +871,10 @@ const styles = StyleSheet.create({
   track: { position: "absolute", height: 4, overflow: "hidden" },
   trackDash: { position: "absolute", top: 0, width: 7, height: 4, borderRadius: 2, borderWidth: 1 },
   platformAt: { position: "absolute", left: 0, top: 0, width: PW, height: PH, transformOrigin: "top center" },
-  platform: { width: PW, height: PH, borderRadius: PH / 2, borderWidth: 2, overflow: "hidden" },
+  platform: { width: PW, height: PH, borderRadius: 3, borderWidth: 2, overflow: "hidden" },
   platformDashed: ONE_BOUNCE_LOOK,
   platformStroke: { position: "absolute", left: 8, right: 14, top: 2, height: 2, borderRadius: 1, opacity: 0.45 },
-  crack: { position: "absolute", top: 0, width: 2, height: PH },
-  crackA: { transform: [{ rotate: "24deg" }] },
-  crackB: { transform: [{ rotate: "-28deg" }] },
   onTop: { position: "absolute", bottom: PH - 1 },
-  spring: { width: HOP.spring.width, justifyContent: "flex-end" },
-  springTop: { position: "absolute", top: 0, left: 0, right: 0, height: 4, borderRadius: 2, borderWidth: 1 },
-  coil: { position: "absolute", left: 3, right: 3, height: 2, borderTopWidth: 2 },
-  springBase: { height: 3, borderRadius: 1 },
   itemBox: { width: HOP.item.size, height: HOP.item.size, alignItems: "center", justifyContent: "flex-end" },
   hat: { width: 34, height: 26, alignItems: "center", justifyContent: "flex-end" },
   blade: { position: "absolute", top: 0, width: 34, height: 6, borderRadius: 3, borderWidth: 1.5 },
@@ -958,14 +895,9 @@ const styles = StyleSheet.create({
   onBack: { position: "absolute", top: 16 },
   hopperHeadwear: { position: "absolute", left: 0, right: 0, alignItems: "center", zIndex: 1 },
   hopper: { width: BOX.width, height: BOX.height, alignItems: "center", justifyContent: "flex-end" },
-  hopperBody: { width: BOX.width, height: HOPPER_BODY, borderRadius: 18, borderWidth: 2.5, alignItems: "center", overflow: "hidden" },
-  hopperBelly: { position: "absolute", bottom: -6, width: 26, height: 18, borderRadius: 13 },
-  hopperEyes: { flexDirection: "row", gap: 3, marginTop: 7 },
-  hopperEye: { width: 11, height: 12, borderRadius: 6, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
-  hopperPupil: { width: 4, height: 5, borderRadius: 2 },
-  hopperTuft: { position: "absolute", top: 1, width: 8, height: 2, borderRadius: 1 },
+  hopperBody: { width: BOX.width, height: HOPPER_BODY },
   hopperLegs: { flexDirection: "row", gap: 10 },
-  leg: { width: 6, alignItems: "center" },
-  legLine: { flex: 1, width: 2.5, borderRadius: 1 },
-  foot: { width: 9, height: 3, borderRadius: 2 },
+  leg: { width: 8, alignItems: "center" },
+  legLine: { flex: 1, width: 6, borderRadius: 1 },
+  foot: { width: 12, height: 5, borderRadius: 2 },
 });

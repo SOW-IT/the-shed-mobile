@@ -11,6 +11,7 @@ import {
   type FlappyPalette,
   type FlappyState,
 } from "@/lib/games/flappy";
+import { POST_COLOURS, postOutline } from "@/lib/games/flappyPosts";
 import { FLAPPY_V2 } from "@/lib/games/flappyTuning";
 import { newSeed } from "@/lib/games/random";
 import { fixedColours } from "@/theme";
@@ -33,7 +34,7 @@ const GRASS_HEIGHT = 14;
 const FLAP_KEYS = new Set([" ", "ArrowUp", "w", "W"]);
 const GLOW = require("../../../assets/images/arcade/flap-glow.png") as number;
 const COAST = require("../../../assets/images/arcade/flap-coast.png") as number;
-const ENAMEL = require("../../../assets/images/arcade/flap-enamel.png") as number;
+const POST = require("../../../assets/images/arcade/flap-post.png") as number;
 const SOD = require("../../../assets/images/arcade/flap-sod.png") as number;
 const STRIP = 480;
 
@@ -44,10 +45,7 @@ const PALETTE: FlappyPalette = {
   sun: g.sun,
   sunset: g.sunset,
   cloud: c.cloud,
-  pipe: c.pipe,
-  pipeSunset: c.pipeSunset,
-  pipeNight: c.pipeNight,
-  pipeShadow: c.pipeShadow,
+  ...POST_COLOURS,
   ground: c.ground,
   groundSunset: c.groundSunset,
   groundNight: c.groundNight,
@@ -104,16 +102,16 @@ const Bird = ({ state, look: wanted }: { state: FlappyState; look: Look | null }
   );
 };
 
-// Only the column moves. Keep the two glazed faces until the light changes.
+// Only the column moves. Keep the two timber posts until the light changes.
 type FacesProps = { gapTop: number; gapBottom: number; floor: number; colour: string; outline: string };
 
-const PipeFaces = memo(function PipeFaces({ gapTop, gapBottom, floor, colour, outline }: FacesProps) {
+const HarbourPosts = memo(function HarbourPosts({ gapTop, gapBottom, floor, colour, outline }: FacesProps) {
   const paint = { backgroundColor: colour, borderColor: outline };
   return (
     <>
-      <Image source={ENAMEL} resizeMode="stretch" fadeDuration={0} style={[styles.pipe, paint, { height: gapTop }]} />
+      <Image source={POST} resizeMode="stretch" fadeDuration={0} style={[styles.pipe, paint, { height: gapTop }]} />
       <Image
-        source={ENAMEL}
+        source={POST}
         resizeMode="stretch"
         fadeDuration={0}
         style={[styles.pipe, paint, { top: gapBottom, height: Math.max(0, floor - gapBottom) }]}
@@ -126,6 +124,7 @@ const Scene = ({ state, look }: { state: FlappyState; look: Look | null }) => {
   const reach = useBoardReach();
   const floor = state.height - FLAPPY.groundHeight;
   const tone = tones(state);
+  const outline = postOutline(tone);
   const span = state.width + reach.left + reach.right;
   // The image holds two identical strips. Keep a whole cycle beyond the visible edge.
   const cycle = Math.max(STRIP, Math.ceil(span));
@@ -159,12 +158,12 @@ const Scene = ({ state, look }: { state: FlappyState; look: Look | null }) => {
       <View style={[styles.clip, { width: state.width, height: state.height }]} pointerEvents="none">
         {state.pipes.map((pipe) => (
           <View key={pipe.id} style={[styles.pipeColumn, { transform: [{ translateX: pipe.x }] }]}>
-            <PipeFaces
+            <HarbourPosts
               gapTop={pipe.gapTop}
               gapBottom={pipe.gapTop + pipe.gapHeight}
               floor={floor}
               colour={tone.pipe}
-              outline={tone.outline}
+              outline={outline}
             />
           </View>
         ))}
