@@ -3,8 +3,10 @@ import { ConvexError, v } from "convex/values";
 import { sydneyToday } from "../shared/forms";
 import { courseFor, GOLF_RULES, isGolfDay, NINE } from "../shared/golf/course";
 import { readRound, scoreRound, totalHits } from "../shared/golf/round";
+import { sydneyMidnight } from "../shared/farm";
 import { addDays } from "../shared/twigAbsence";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
+import { awardGolfDay } from "./coins";
 import { MAX_PAGE_SIZE, nameFor, RANK_LIMIT } from "./gameScores";
 import { Ctx, optionalEmail, requireEmail } from "./model";
 
@@ -93,5 +95,33 @@ export const daysAround = query({
     const earlier = await rounds.withIndex("by_course_and_hits", (q) => q.lt("course", day)).order("desc").first();
     const later = await ctx.db.query("golfRounds").withIndex("by_course_and_hits", (q) => q.gt("course", day).lt("course", NINE)).first();
     return { earlier: earlier?.course ?? null, later: later?.course ?? null };
+  },
+});
+
+const inTime = async (ctx: Ctx, day: string, end: number) => {
+  for await (const round of ctx.db.query("golfRounds").withIndex("by_course_and_hits", (q) => q.eq("course", day))) {
+    if (round.playedAt < end) return round;
+  }
+  return null;
+};
+
+export const payDayWinner = internalMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const now = Date.now();
+    const today = sydneyToday(new Date(now));
+    const day = addDays(today, -1);
+    const name = `golf-day:${day}`;
+    const paid = await ctx.db
+      .query("oneOffRuns")
+      .withIndex("by_name", (q) => q.eq("name", name))
+      .first();
+    if (paid) return null;
+    const winner = await inTime(ctx, day, sydneyMidnight(today));
+    if (!winner) return null;
+    await awardGolfDay(ctx, winner.email, day, now);
+    await ctx.db.insert("oneOffRuns", { name, at: now });
+    return null;
   },
 });

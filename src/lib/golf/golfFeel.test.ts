@@ -71,7 +71,7 @@ describe("the aim line", () => {
           const { points, bounce } = aimPath(hole, from, aim, 0);
           const { live, kinds } = played(hole, aim);
           const end = points[points.length - 1];
-          if (!end || bounce || live.outcome === "lost" || kinds.some((kind) => kind === "rail" || kind === "post")) continue;
+          if (!end || bounce || live.outcome !== "stopped" || kinds.some((kind) => kind === "rail" || kind === "post")) continue;
           expect(Math.hypot(end[0] - live.ball.x, end[2] - live.ball.z), `${hole.name} ${turn} ${power}`).toBeGreaterThan(0.4);
         }
       }

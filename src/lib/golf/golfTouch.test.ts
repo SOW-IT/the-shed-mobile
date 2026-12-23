@@ -57,3 +57,16 @@ test("pulling harder never shows fewer dots, even towards water", () => {
   const counts = [20, 40, 60, 80, 100].map((power) => aimDots(hole, ball, { dx: 0, dz: -1000, power }, 0).length);
   expect(counts).toEqual([...counts].sort((a, b) => a - b));
 });
+
+test("the dots stay beside the hole and run on past it, however soft the pull", () => {
+  const hole = { ...buildHole("dogleg", "touch"), rails: [], ponds: [], blocks: [], posts: [], sands: [] };
+  const { ball } = liveAt(hole, null);
+  for (const power of [1, 5, 20, 60, 100]) {
+    const aim = { dx: 0, dz: -1000, power };
+    const open = aimDots({ ...hole, cup: { x: ball.x, z: ball.z - 50 } }, ball, aim, 0);
+    expect(open.length).toBeGreaterThan(1);
+    for (const away of [0.2, 0.5, 1, 2]) {
+      expect(aimDots({ ...hole, cup: { x: ball.x, z: ball.z - away } }, ball, aim, 0)).toEqual(open);
+    }
+  }
+});

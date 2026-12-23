@@ -12,6 +12,8 @@ export const PAYOUT_MIN_ENTRIES = 10;
 
 export const payoutMinEntries = (version: GameVersion): number => (version === 1 ? 0 : PAYOUT_MIN_ENTRIES);
 
+export const GOLF_DAY_COINS = 5;
+
 export const coinsForPlace = (place: number): number => PLACE_COINS[place - 1] ?? 0;
 
 export const coinCount = (count: number): string => `${count} ${count === 1 ? "coin" : "coins"}`;

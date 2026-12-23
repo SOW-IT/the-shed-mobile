@@ -11,7 +11,7 @@ import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
-import { ordinal } from "../../../shared/coins";
+import { coinCount, GOLF_DAY_COINS, ordinal } from "../../../shared/coins";
 import { courseFor, NINE } from "../../../shared/golf/course";
 import { toPar } from "../../../shared/golf/round";
 import { absenceDayLabel } from "../../../shared/twigAbsence";
@@ -135,6 +135,11 @@ export const GolfResults = ({ today, from, onClose }: { today: string; from: "da
                   {day === today ? "Today" : shortDay(day)}
                 </Text>
                 <Text style={[typography.caption, { color: t.muted }]}>{mine ? toPar(mine.hits, par) : `Par ${par}`}</Text>
+                {day === today ? (
+                  <Text style={[typography.caption, { color: t.muted }]} testID="golf-prize">
+                    {`Fewest hits wins ${coinCount(GOLF_DAY_COINS)}`}
+                  </Text>
+                ) : null}
               </View>
               <DayButton day={later} today={today} side="forward" onPress={setDay} />
             </View>

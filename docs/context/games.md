@@ -113,7 +113,7 @@ opens at the tee, and dragging turns and tilts the view around the ball until
 you press Aim; then pull back and let go to
 hit. Fewest hits is best, after at most eight a hole. `golf` in
 ids. It isn't an arcade game: it keeps its own results (`golfRounds`) and pays
-no coins.
+coins only as the **day's prize**.
 _Avoid_: putt putt, level
 
 **Today's Hole** (Mini Golf):
@@ -122,6 +122,12 @@ in Sydney. The first finished round to reach the server is a person's score for 
 day, and any later play that day is **practice**, kept nowhere. One finished offline
 counts if it reaches the server by the end of the next day.
 _Avoid_: daily course, daily challenge
+
+**Day's prize** (Mini Golf):
+5 coins for the fewest hits on Today's Hole, paid once within an hour of midnight in
+Sydney. One person gets it: on a tie, whoever's round reached the server first.
+A round that arrives after midnight still counts but can't win.
+_Avoid_: podium, daily bonus
 
 **Nine Holes** (Mini Golf):
 A nine-hole course that never changes, to play as often as you like. Each

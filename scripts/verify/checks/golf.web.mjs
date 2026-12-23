@@ -124,6 +124,7 @@ for (const size of SIZES) {
     await expect("after it, the hole is only for practice", says("golf-begin-daily", "Practise"));
     await id("golf-open-results").click();
     await expect("today's results show your place", id("golf-my-place").waitFor({ timeout: 30_000 }).then(() => true, () => false));
+    await expect("today's board names the prize", says("golf-prize", "Fewest hits wins 5 coins"));
     await shot("7-today-board");
     await id("golf-earlier-day").click();
     await expect("the day button opens yesterday's, 8 hits", says("golf-my-hits", "8 hits"));

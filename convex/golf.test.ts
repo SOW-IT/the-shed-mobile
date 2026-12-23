@@ -3,9 +3,11 @@ import { solveHole } from "../src/lib/golf/testSolver";
 import { sydneyToday } from "../shared/forms";
 import { courseFor, GOLF_RULES, MAX_HITS, NINE } from "../shared/golf/course";
 import type { Shot } from "../shared/golf/physics";
+import { GOLF_DAY_COINS, START_COINS } from "../shared/coins";
+import { sydneyMidnight } from "../shared/farm";
 import { addDays } from "../shared/twigAbsence";
 import { asUser, newConvex, type T } from "../test/convexFixture";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { MAX_PAGE_SIZE } from "./gameScores";
 
 const ANNA = "anna@sow.org.au";
@@ -21,8 +23,8 @@ const best = (course: string) => sendable(courseFor(course).holes.map((hole) => 
 const hitsIn = (shots: number[][][]) => shots.reduce((sum, hole) => sum + hole.length, 0);
 const page = { numItems: 25, cursor: null };
 
-const seed = (t: T, email: string, course: string, hits: number) =>
-  t.run((ctx) => ctx.db.insert("golfRounds", { email, course, rules: GOLF_RULES, hits, holes: [hits], playedAt: Date.now() }));
+const seed = (t: T, email: string, course: string, hits: number, playedAt = Date.now()) =>
+  t.run((ctx) => ctx.db.insert("golfRounds", { email, course, rules: GOLF_RULES, hits, holes: [hits], playedAt }));
 
 describe("sending a round", () => {
   test("the server plays the shots itself and keeps the first round of the day", async () => {
@@ -123,5 +125,40 @@ describe("a day's results", () => {
     expect(await t.query(api.golf.daysAround, { day: yesterday })).toEqual({ earlier: null, later: null });
     const greedy = { numItems: MAX_PAGE_SIZE + 1, cursor: null };
     await expect(asUser(t, ANNA).query(api.golf.board, { course: today, paginationOpts: greedy })).rejects.toThrow(/at most/);
+  });
+});
+
+describe("the day's prize", () => {
+  const midnight = sydneyMidnight(today);
+  const prizes = (t: T) =>
+    t.run(async (ctx) => (await ctx.db.query("coinLedger").take(50)).filter(({ kind }) => kind === "golf-day").map(({ email, delta, item }) => ({ email, delta, item })));
+
+  test("goes once to the fewest hits, and to whoever finished first on a tie", async () => {
+    const t = newConvex();
+    await seed(t, ANNA, yesterday, 4, midnight - 3_000);
+    await seed(t, BEN, yesterday, 3, midnight - 2_000);
+    await seed(t, CARA, yesterday, 3, midnight - 1_000);
+    await t.mutation(internal.golf.payDayWinner, {});
+    await t.mutation(internal.golf.payDayWinner, {});
+    expect(await prizes(t)).toEqual([{ email: BEN, delta: GOLF_DAY_COINS, item: yesterday }]);
+    expect((await asUser(t, BEN).query(api.coins.mine, {}))?.balance).toBe(START_COINS + GOLF_DAY_COINS);
+  });
+
+  test("a round that arrives after midnight can't win it", async () => {
+    const t = newConvex();
+    await seed(t, ANNA, yesterday, 2, midnight);
+    await t.mutation(internal.golf.payDayWinner, {});
+    expect(await prizes(t)).toEqual([]);
+    await seed(t, BEN, yesterday, 5, midnight - 1);
+    await t.mutation(internal.golf.payDayWinner, {});
+    expect(await prizes(t)).toEqual([{ email: BEN, delta: GOLF_DAY_COINS, item: yesterday }]);
+  });
+
+  test("today's hole and Nine Holes pay nobody", async () => {
+    const t = newConvex();
+    await seed(t, ANNA, today, 1);
+    await seed(t, ANNA, NINE, 20, midnight - 1);
+    await t.mutation(internal.golf.payDayWinner, {});
+    expect(await prizes(t)).toEqual([]);
   });
 });
