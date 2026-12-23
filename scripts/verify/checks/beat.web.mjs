@@ -129,8 +129,8 @@ await run("play", { width: 390, height: 844 }, async (page) => {
   await id(page, "beat-open-timing").click();
   await id(page, "beat-timing").waitFor();
   await id(page, "beat-timing-done").getByRole("button").click();
-  await page.getByText("Continue", { exact: true }).first().click();
   await expect(page, "nothing scored while it was paused", (await score(page)) === held);
+  await page.getByText("Continue", { exact: true }).first().click();
   await expect(
     page,
     "the song carries on after Continue",

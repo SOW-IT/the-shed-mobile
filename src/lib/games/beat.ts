@@ -34,6 +34,7 @@ export type BeatState = {
   misses: number;
   strays: number;
   reached: number;
+  breaks: readonly number[];
   combo: number;
   bestCombo: number;
   last: Strike | null;
@@ -51,6 +52,7 @@ export const newBeat = (song: BeatSongId): BeatState => ({
   misses: 0,
   strays: 0,
   reached: -BEAT.leadIn,
+  breaks: [],
   combo: 0,
   bestCombo: 0,
   last: null,
@@ -67,19 +69,38 @@ const withStrike = (state: BeatState, strike: Strike): Pick<BeatState, "last" | 
   struck: [...state.struck.filter((one) => Math.abs(strike.at - one.at) < BEAT.strikeShown), strike],
 });
 
+const combosIn = (marks: readonly Mark[], breaks: readonly number[]): Pick<BeatState, "combo" | "bestCombo"> => {
+  let combo = 0;
+  let bestCombo = 0;
+  for (let i = 0; i <= marks.length; i++) {
+    if (marks[i] === MISS || breaks.includes(i)) combo = 0;
+    if (marks[i] === PERFECT || marks[i] === GOOD) combo += 1;
+    bestCombo = Math.max(bestCombo, combo);
+  }
+  return { combo, bestCombo };
+};
+
 const mark = (state: BeatState, note: BeatNote, as: Exclude<Mark, typeof WAITING>, at: number): BeatState => {
-  const combo = as === MISS ? 0 : state.combo + 1;
+  const marks = state.marks.map((was, i) => (i === note.index ? as : was));
   const next = {
     ...state,
-    marks: state.marks.map((was, i) => (i === note.index ? as : was)),
+    marks,
     perfects: state.perfects + (as === PERFECT ? 1 : 0),
     goods: state.goods + (as === GOOD ? 1 : 0),
     misses: state.misses + (as === MISS ? 1 : 0),
-    combo,
-    bestCombo: Math.max(state.bestCombo, combo),
+    ...combosIn(marks, state.breaks),
     ...withStrike(state, { mark: as, lane: note.lane, at }),
   };
   return { ...next, score: scoreFor(next, state.marks.length) };
+};
+
+const missBefore = (state: BeatState, passed: number, at: number): BeatState => {
+  let next = state;
+  for (const note of songOf(state.song).notes) {
+    if (note.at >= passed) break;
+    if (next.marks[note.index] === WAITING) next = mark(next, note, MISS, at);
+  }
+  return next;
 };
 
 export const playTo = (state: BeatState, time: number): BeatState => {
@@ -87,22 +108,19 @@ export const playTo = (state: BeatState, time: number): BeatState => {
   const song = songOf(state.song);
   const ended = time >= song.seconds;
   const passed = ended ? Infinity : time - BEAT.good - BEAT.grace;
-  let next: BeatState = { ...state, time, reached: Math.max(state.reached, time) };
-  for (const note of song.notes) {
-    if (note.at >= passed) break;
-    if (next.marks[note.index] === WAITING) next = mark(next, note, MISS, time);
-  }
+  const next = missBefore({ ...state, time, reached: Math.max(state.reached, time) }, passed, time);
   return ended ? { ...next, over: true } : next;
 };
 
 const offBeat = (state: BeatState, lane: number, at: number): BeatState => {
   const { notes } = songOf(state.song);
   const started = at >= notes[0].at - BEAT.early && at <= notes[notes.length - 1].at + BEAT.good;
-  const replayed = at < state.reached - BEAT.replaySlack;
+  const replayed = state.time < state.reached || at < state.reached - BEAT.grace;
   const late = notes.some((note) => note.lane === lane && (state.marks[note.index] === MISS || state.marks[note.index] === WAITING) && Math.abs(note.at - at) <= BEAT.early);
   const bounced = state.struck.some((one) => one.lane === lane && Math.abs(at - one.at) < BEAT.bounce);
   if (!started || replayed || late || bounced) return state;
-  const next = { ...state, strays: state.strays + 1, combo: 0, ...withStrike(state, { mark: OFF_BEAT, lane, at }) };
+  const played = state.marks.findLastIndex((one) => one !== WAITING) + 1;
+  const next = { ...state, strays: state.strays + 1, breaks: [...state.breaks, played], combo: 0, ...withStrike(state, { mark: OFF_BEAT, lane, at }) };
   return { ...next, score: scoreFor(next, state.marks.length) };
 };
 
@@ -111,7 +129,7 @@ export const hit = (state: BeatState, lane: number, at: number): BeatState => {
   const note = songOf(state.song).notes.find((each) => each.lane === lane && state.marks[each.index] === WAITING && each.at >= at - BEAT.good);
   if (!note || note.at - at > BEAT.early) return offBeat(state, lane, at);
   const off = Math.abs(at - note.at);
-  return mark(state, note, off <= BEAT.perfect ? PERFECT : off <= BEAT.good ? GOOD : MISS, at);
+  return mark(missBefore(state, at - BEAT.good, at), note, off <= BEAT.perfect ? PERFECT : off <= BEAT.good ? GOOD : MISS, at);
 };
 
 type SeenNote = BeatNote & { along: number };

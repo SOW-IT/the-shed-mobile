@@ -16,7 +16,7 @@ export type SongPlayer = {
   tick: (now: number) => number;
   at: (now: number) => number;
   silent: () => boolean;
-  pause: () => void;
+  pause: (now: number) => void;
   stop: () => void;
 };
 
@@ -107,8 +107,8 @@ export const createSongPlayer = (load: () => Promise<TrackVoice | null>): SongPl
     },
     at,
     silent: () => stage === "silent",
-    pause: () => {
-      song = at(wall);
+    pause: (now) => {
+      song = at(now);
       stage = "idle";
       voice?.pause();
     },

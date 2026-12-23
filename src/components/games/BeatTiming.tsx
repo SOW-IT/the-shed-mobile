@@ -1,11 +1,12 @@
 import { Btn, hapticSelect } from "@/components/ui";
 import { audioOut } from "@/lib/audioOut";
 import { CLICK } from "@/lib/games/beatCharts";
-import { saveBeatOffset, useBeatOffset } from "@/lib/games/beatOffset";
+import { tappedAt } from "@/lib/games/beatLanes";
+import { keepBeatOffset, saveBeatOffset, useBeatOffset } from "@/lib/games/beatOffset";
 import { clampOffset, lateBy, measure, offsetLabel, OFFSET_STEP_MS, TAPS_ASKED } from "@/lib/games/beatTiming";
 import { createSongPlayer, type SongPlayer } from "@/lib/games/songPlayer";
 import { groupGain } from "@/lib/soundMix";
-import { soundSettingsStore } from "@/lib/soundSettings";
+import { soundSettingsStore, useSoundSettings } from "@/lib/soundSettings";
 import { fonts, radius, spacing, typography } from "@/theme";
 import { worldColours } from "@/worldColours";
 import { useEffect, useRef, useState } from "react";
@@ -20,13 +21,14 @@ const CLICK_TRACK = require("../../../assets/games/beat/click.m4a") as number;
 const CLICKS_END = CLICK.first + CLICK.interval * CLICK.count - 0.1;
 const FLASH_SECONDS = 0.12;
 
-type Round = "idle" | "tapping" | "measured" | "uneven";
+type Round = "idle" | "tapping" | "measured" | "uneven" | "unsaved";
 
 const NOTES: Record<Round, string> = {
   idle: "Notes too early or too late for the music? Play the beat, close your eyes and tap along with what you hear.",
   tapping: "Tap along with the beat.",
   measured: "Saved. The notes now land when you hear them.",
   uneven: "Those taps were too uneven to use, so nothing changed. Try once more.",
+  unsaved: "That couldn't be saved on this device, so nothing changed. Try once more.",
 };
 
 const TapPad = ({ left, lit, onTap }: { left: number; lit: boolean; onTap: (stamp: number) => void }) => (
@@ -48,6 +50,7 @@ export const BeatTiming = ({ onDone }: { onDone: () => void }) => {
   const insets = useSafeAreaInsets();
   const inFront = useForeground();
   const offset = useBeatOffset();
+  const muted = groupGain(useSoundSettings(), "music") === 0;
   const [round, setRound] = useState<Round>("idle");
   const [taps, setTaps] = useState<readonly number[]>([]);
   const [flash, setFlash] = useState(false);
@@ -59,7 +62,7 @@ export const BeatTiming = ({ onDone }: { onDone: () => void }) => {
   useEffect(() => {
     if (!tapping) return;
     player.current?.begin(0, performance.now());
-    return () => player.current?.pause();
+    return () => player.current?.pause(performance.now());
   }, [tapping]);
 
   useGameLoop(tapping, () => {
@@ -69,7 +72,7 @@ export const BeatTiming = ({ onDone }: { onDone: () => void }) => {
     const at = playing.tick(now);
     if (at >= CLICKS_END) playing.begin(0, now);
     const since = (at - CLICK.first) % CLICK.interval;
-    setFlash(playing.silent() && since >= 0 && since < FLASH_SECONDS);
+    setFlash((muted || playing.silent()) && since >= 0 && since < FLASH_SECONDS);
   });
 
   const listen = () => {
@@ -87,8 +90,8 @@ export const BeatTiming = ({ onDone }: { onDone: () => void }) => {
     setTaps(next);
     if (next.length < TAPS_ASKED) return;
     const measured = measure(next);
-    if (measured?.steady) void saveBeatOffset(measured.offsetMs);
-    setRound(measured?.steady ? "measured" : "uneven");
+    if (!measured?.steady) return setRound("uneven");
+    void keepBeatOffset(measured.offsetMs).then((kept) => setRound(kept ? "measured" : "unsaved"));
   };
 
   const nudge = (by: number) => void saveBeatOffset(clampOffset(offset + by));
@@ -98,7 +101,8 @@ export const BeatTiming = ({ onDone }: { onDone: () => void }) => {
     if (key === "Escape") return onDone();
     if (key === " " && round === "tapping") {
       event.preventDefault();
-      tap(performance.now());
+      const at = tappedAt(event.timeStamp, performance.now());
+      if (at !== null) tap(at);
     }
   });
 
@@ -109,7 +113,7 @@ export const BeatTiming = ({ onDone }: { onDone: () => void }) => {
           Timing
         </Text>
         <Text style={styles.body} testID="beat-timing-note">
-          {NOTES[round]}
+          {round === "tapping" && muted ? "Music is off, so tap each time the pad lights up." : NOTES[round]}
         </Text>
         {round === "tapping" ? (
           <TapPad left={TAPS_ASKED - taps.length} lit={flash} onTap={tap} />

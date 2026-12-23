@@ -102,6 +102,29 @@ describe("a tap", () => {
     expect(hit(back, notes[8].lane, back.time)).toBe(back);
   });
 
+  test("a note missed before a hit doesn't break the combo the hit started", () => {
+    const { notes } = songOf("beach");
+    const pair = notes.findIndex((note, i) => i > 0 && note.at - notes[i - 1].at < BEAT.good && note.lane !== notes[i - 1].lane);
+    expect(pair).toBeGreaterThan(0);
+    const later = notes[pair];
+    const struck = hit(playTo(newBeat("beach"), later.at), later.lane, later.at);
+    const settled = playTo(struck, notes[pair - 1].at + BEAT.good + BEAT.grace + 0.01);
+    expect(settled.marks[pair - 1]).toBe(MISS);
+    expect(settled).toMatchObject({ combo: 1, bestCombo: 1 });
+  });
+
+  test("a note stays open for as long as a tap on it can still arrive", () => {
+    const slow = playTo(newBeat("garden"), first.at + 0.08 + BEAT.grace);
+    expect(hit(slow, first.lane, first.at + 0.08)).toMatchObject({ goods: 1, misses: 0 });
+  });
+
+  test("off the beat still counts against a run when it's handed over late", () => {
+    const { notes } = songOf("garden");
+    const gap = notes.findIndex((note, i) => i > 0 && note.at - notes[i - 1].at > 2 * BEAT.early + 0.02);
+    const at = (notes[gap - 1].at + notes[gap].at) / 2;
+    expect(hit(playTo(newBeat("garden"), at + BEAT.grace - 0.01), notes[gap].lane, at)).toMatchObject({ strays: 1 });
+  });
+
   test("counts once for each note, and not after the run is over", () => {
     const state = hit(newBeat("garden"), first.lane, first.at);
     expect(hit(state, first.lane, first.at + 0.01)).toBe(state);

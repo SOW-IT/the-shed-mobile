@@ -138,7 +138,7 @@ export const BeatGame = ({
     const now = latest.current;
     const plays = now.playerFor(song);
     plays.begin(audioAt(resumeAt(now.run?.time ?? -BEAT.leadIn), now.offset), performance.now());
-    return () => plays.pause();
+    return () => plays.pause(performance.now());
   }, [running, song, latest]);
 
   useGameLoop(running, () => {
@@ -172,7 +172,8 @@ export const BeatGame = ({
       const lane = (LANE_KEYS as readonly string[]).indexOf(key.toLowerCase());
       if (phase === "playing" && lane >= 0) {
         event.preventDefault();
-        tapLane(lane, tappedAt(event.timeStamp, performance.now()));
+        const at = tappedAt(event.timeStamp, performance.now());
+        if (at !== null) tapLane(lane, at);
       } else if (phase === "ready") {
         const picked = SONGS[key === " " ? 0 : Number(key) - 1];
         if (!picked) return;

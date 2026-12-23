@@ -272,7 +272,12 @@ const measureGame = async (game, { url, storageState }, run) => {
   const { context, page, cdp, metrics, heapMB } = await openPage(storageState, game.ready);
   try {
     await page.goto(`${url}${game.path}`);
-    await page.getByTestId(game.ready).first().waitFor({ timeout: 60_000 });
+    await Promise.race([
+      page.getByTestId(game.ready).first().waitFor({ timeout: 60_000 }),
+      page.waitForURL((to) => to.pathname === "/games", { timeout: 60_000 }).then(() => {
+        throw new Error(`${game.name} isn't in this build`);
+      }),
+    ]);
     const openMs = await page.evaluate(() => Math.round(window.__readyAt));
     // Settled: no commit for 1 s, at most 20 s.
     let settledMs = null;

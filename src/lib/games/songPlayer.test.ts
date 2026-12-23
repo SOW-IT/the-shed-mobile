@@ -122,8 +122,10 @@ describe("a song's clock", () => {
     await settle();
     player.begin(0, 0);
     frames(player, world, 3000);
-    player.pause();
+    const before = player.at(world.now + 8);
+    player.pause(world.now + 8);
     const held = player.at(world.now);
+    expect(held).toBe(before);
     expect(player.at(world.now + 5000)).toBe(held);
     world.now += 5000;
     player.begin(1, world.now);

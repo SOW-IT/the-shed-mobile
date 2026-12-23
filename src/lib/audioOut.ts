@@ -275,6 +275,8 @@ const webOut = (): AudioOut => {
     },
     loadTrack: async (source, gain) => {
       if (!available) return null;
+      ctx();
+      unlock();
       let data: AudioBuffer | null = await decode(source);
       if (!data) return null;
       let now: ReturnType<typeof play> | null = null;

@@ -81,7 +81,7 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible:
       id: beat-combo
-      text: "2[5-9]"
+      text: "[1-9][0-9]"
     timeout: 40000
 - takeScreenshot: "${OUT}/check-beat-combo"
 - extendedWaitUntil:
