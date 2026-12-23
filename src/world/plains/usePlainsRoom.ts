@@ -37,6 +37,7 @@ import {
   pierceCharge,
   pierceTarget,
   pushEnd,
+  teleportEnd,
   PIERCE_MS,
   skillAim,
   isBossKind,
@@ -786,7 +787,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (isUltimateId(skill)) localUlt = { skill, at: now, until: now + ultimateLastsMs(skill) };
         const push = skill === "dash" ? dashPush(heading) : (motion?.push ?? null);
         if (push && isTeleportSkill(skill)) {
-          const landed = pushEnd(me, push, map);
+          const landed = teleportEnd(skill, me, push, map);
           own = { ...own, x: landed.x, z: landed.z, push: null, walkTo: null };
           effects = [...effects, { id: id(), kind: "trail", skill: "blink", from: { x: me.x, z: me.z }, to: landed, at: now }];
         } else if (push) {

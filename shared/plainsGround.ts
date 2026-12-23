@@ -121,10 +121,13 @@ export const reachPastBlocks = (layout: MapLayout, from: Spot, dx: number, dz: n
 
 /** How far inside its border a block starts to hide what is behind it: someone sliding along a wall still sees along it. */
 const SIGHT_SLACK = 0.01;
-const slimmer = (block: Block): Block =>
+const grown = (block: Block, by: number): Block =>
   block.shape === "oval"
-    ? { ...block, rx: block.rx - SIGHT_SLACK, rz: block.rz - SIGHT_SLACK }
-    : { shape: "box", minX: block.minX + SIGHT_SLACK, maxX: block.maxX - SIGHT_SLACK, minZ: block.minZ + SIGHT_SLACK, maxZ: block.maxZ - SIGHT_SLACK };
+    ? { ...block, rx: block.rx + by, rz: block.rz + by }
+    : { shape: "box", minX: block.minX - by, maxX: block.maxX + by, minZ: block.minZ - by, maxZ: block.maxZ + by };
+
+/** Whether a spot is at least `by` from every block. */
+export const isClearBy = (layout: MapLayout, p: Spot, by: number) => !layout.blocks.some((block) => isInside(grown(block, by), p));
 
 /** How far off a block's corner the way round it turns. */
 const TURN_CLEAR = 0.5;
@@ -155,7 +158,7 @@ const sees = (hides: readonly Block[], from: Spot, to: Spot) => {
 };
 
 const findRoutes = (layout: MapLayout): Routes => {
-  const hides = layout.blocks.map(slimmer);
+  const hides = layout.blocks.map((block) => grown(block, -SIGHT_SLACK));
   const turns = layout.blocks.flatMap(turnsOf).filter((turn) => isInBox(layout.edges, turn) && !isBlocked(layout, turn));
   const far = turns.map((a) => turns.map((b) => (sees(hides, a, b) ? distance(a, b) : Infinity)));
   const next = far.map((row) => row.map((_, to) => to));
@@ -183,6 +186,14 @@ const routesOf = (layout: MapLayout): Routes => {
 
 /** Whether a straight walk from one spot to another meets no block. */
 export const clearWay = (layout: MapLayout, from: Spot, to: Spot) => layout.blocks.length === 0 || sees(routesOf(layout).hides, from, to);
+
+/** Whether you can walk from one spot to another at all, straight or round the blocks: false into a pocket sealed off by them. */
+export const canWalk = (layout: MapLayout, from: Spot, to: Spot) => {
+  if (clearWay(layout, from, to)) return true;
+  const { hides, turns, far } = routesOf(layout);
+  const last = turns.flatMap((turn, i) => (sees(hides, turn, to) ? [i] : []));
+  return turns.some((turn, i) => last.some((end) => far[i][end] < Infinity) && sees(hides, from, turn));
+};
 
 /** This near a turning point, it has been reached. */
 const AT_TURN = 0.05;

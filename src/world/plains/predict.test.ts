@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, arrivalSpot, headingToLock, lockOn, GATE_SPOTS, PIERCE_MS, PIERCE_SAFE_LEEWAY_MS, pierceSafeMs, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, PRESS_KEEP_MS, steer, SWING_MS, swingMs, TREE_TRUNK, treesOf, type PlainsMap } from "../../../shared/plains";
+import { addFighter, advance, arrivalSpot, blinkEnd, edgesOf, headingToLock, lockOn, GATE_SPOTS, PIERCE_MS, PIERCE_SAFE_LEEWAY_MS, pierceSafeMs, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, PRESS_KEEP_MS, pushEnd, steer, SWING_MS, swingMs, TREE_TRUNK, treesOf, type PlainsMap } from "../../../shared/plains";
 import { dodgeSafeMs, RUSH_GRACE_MS } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { randomLook, WALK_SPEED } from "../../../shared/world";
@@ -339,6 +339,27 @@ describe("a small correction melts away under your feet", () => {
     let own: Own = { ...startOwn(fighter({}), 0), fix: { x: 1.4, z: 0 } };
     for (let at = 16; at <= 2000; at += 16) own = moveOwn(own, { map: "plains1", stick: null, walkTo: null, swinging: false }, at);
     expect(own.fix.x).toBeLessThan(0.05);
+  });
+});
+
+describe("a blink over a wall that the phone guessed stopped at it", () => {
+  // An app from before blinks crossed walls (23 Dec 2026), or a phone and room that disagree on the last step before a wall.
+  test.each(PLAINS_MAPS.filter((map) => PLAINS[map].layout.blocks.length > 0))("%s: the phone ends where the room put you, never held against the near side", (map) => {
+    const { minX, maxX, minZ, maxZ } = edgesOf(map);
+    let seed = 7;
+    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    for (let n = 0; n < 3000; n++) {
+      const from = inBounds({ x: minX + random() * (maxX - minX), z: minZ + random() * (maxZ - minZ) }, map);
+      const angle = random() * 2 * Math.PI;
+      const left = 2.5 + random() * 1.35;
+      const push = { x: Math.sin(angle), z: Math.cos(angle), speed: 60, left, wait: 0 };
+      const room = blinkEnd(from, push, map);
+      const guess = pushEnd(from, push, map);
+      if (Math.hypot(room.x - guess.x, room.z - guess.z) < 0.03) continue;
+      let own = startOwn(fighter(guess), 1000);
+      for (let at = 1000; at <= 5000; at += 50) own = moveOwn(heardOwn(own, fighter(room), at, at), { map, stick: null, walkTo: null, swinging: false }, at + 50);
+      expect(Math.hypot(own.x - room.x, own.z - room.z), JSON.stringify({ map, from, push, room, guess })).toBeLessThan(0.1);
+    }
   });
 });
 

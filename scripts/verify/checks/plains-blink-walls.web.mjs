@@ -1,0 +1,86 @@
+#!/usr/bin/env node
+// A Mage's Warp over a wall (Daniel, 23 Dec 2026; shared/plainsBlinkWalls.test.ts has the rules), in The Mountains 1,
+// where you arrive on the ledge above a band of rock 2 units thick. A seeded Mage walks down to the rock, which
+// stops them, and warps: they land on the ledge below it, and the room keeps them there.
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
+import { BLINK_WALLS_PERSON, person } from "../../lib/sweepSeedData.mjs";
+
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-blink-walls";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const TIMEOUT_MS = 60_000;
+
+mkdirSync(OUT, { recursive: true });
+const browser = await chromium.launch();
+const failures = [];
+try {
+  const context = await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2 });
+  await context.addInitScript(() => {
+    window.seen = null;
+    window.plainsTrace = (frame, ground) => {
+      window.seen = { x: frame.me.x, z: frame.me.z, dead: frame.me.dead, now: frame.now, blocks: ground.blocks };
+      if (window.warpedAt === undefined && frame.effects.some((e) => e.kind === "trail" && e.skill === "blink")) window.warpedAt = frame.now;
+    };
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(TIMEOUT_MS);
+  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(BLINK_WALLS_PERSON).email)}&secret=${encodeURIComponent(SECRET)}`);
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await page.goto(`${BASE}/world`);
+  await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
+  const toGarden = async () => {
+    await page.getByTestId("plains-leave").click();
+    await page.getByTestId("plains-leave-garden").click();
+    await page.getByTestId("world-me").waitFor({ state: "attached" });
+  };
+  // Saved in a Plains map by a run that stopped half way.
+  if ((await page.getByTestId("plains-me").count()) > 0) await toGarden();
+  await page.getByTestId("world-map-open").click();
+  await page.getByTestId("world-map-spot-mountains1").click();
+  await page.getByTestId("teleport-yes").click();
+  await page.getByTestId("plains-me").waitFor({ state: "attached" });
+  await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+  await page.waitForFunction(() => window.seen !== null);
+
+  // The rock under the ledge you arrive on: the nearest one straight below.
+  const rock = await page.evaluate(() => {
+    const { x, z, blocks } = window.seen;
+    return blocks.filter((b) => b.shape === "box" && b.minX < x && b.maxX > x && b.minZ > z).sort((a, b) => a.minZ - b.minZ)[0];
+  });
+  // Down against it: it stops you at its edge.
+  await page.keyboard.down("ArrowDown");
+  await page.waitForFunction((edge) => Math.abs(window.seen.z - edge) < 0.05, rock.minZ, { timeout: 10_000 });
+  await page.screenshot({ path: `${OUT}/plains-blink-walls-1-above.png` });
+  const key = await page.waitForFunction(() => {
+    const ring = [...document.querySelectorAll('[data-testid^="plains-skill-"]')].find((el) => el.getAttribute("aria-label") === "Warp, ready");
+    return ring ? ring.getAttribute("data-testid").replace("plains-skill-", "") : null;
+  }).then((handle) => handle.jsonValue());
+  // Still walking into the rock: the stick aims the Warp.
+  await page.keyboard.press(key);
+  await page.waitForFunction(() => window.warpedAt !== undefined, undefined, { timeout: 5000 });
+  await page.keyboard.up("ArrowDown");
+  await page.screenshot({ path: `${OUT}/plains-blink-walls-2-below.png` });
+  // A second and a half on, the room has answered many times over: a phone alone in thinking it crossed is back above by now.
+  await page.waitForFunction(() => window.seen.now - window.warpedAt > 1500);
+  const after = await page.evaluate(() => window.seen);
+  await page.screenshot({ path: `${OUT}/plains-blink-walls-3-stays.png` });
+  if (after.dead) failures.push("the Mage fell before the room could be seen to agree");
+  if (!(after.z > rock.maxZ)) failures.push(`the Mage is past the rock (z ${rock.minZ} to ${rock.maxZ}) and stays there (got z ${after.z.toFixed(2)})`);
+  console.log(`Rock z ${rock.minZ} to ${rock.maxZ}; the Mage stands at z ${after.z.toFixed(2)}`);
+  await toGarden();
+} catch (error) {
+  failures.push(failureLine(error));
+  for (const context of browser.contexts()) for (const page of context.pages()) await page.screenshot({ path: `${OUT}/plains-blink-walls-failed.png` }).catch(() => {});
+} finally {
+  await browser.close();
+}
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains blinks over walls: a Mage stopped by rock warps over it, and the room keeps them there." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);
