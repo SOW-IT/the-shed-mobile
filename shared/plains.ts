@@ -1690,7 +1690,7 @@ const kindsOn = (map: PlainsMap): readonly MonsterKind[] => (PLAINS[map].drains?
  * `kindsOn` and the map's boss: every kind a kill there can be. A claim's kills by kind and spoil prices read this, so a
  * spoil only a boss drops (the Engine whistle) prices with its map (Fable on #985).
  */
-const mapMonsterKinds = (map: PlainsMap): readonly MonsterKind[] => {
+export const mapMonsterKinds = (map: PlainsMap): readonly MonsterKind[] => {
   const boss = PLAINS[map].boss;
   return boss ? [...kindsOn(map), boss.kind] : kindsOn(map);
 };
@@ -7772,7 +7772,7 @@ const LEGACY_EXP_PER_KILL: Partial<Record<PlainsMap, number>> = {
   caverns3: 949,
   caverns4: 8600,
   metro1: 1670,
-  metro2: 1923,
+  metro2: 2064,
   metro3: 2551,
   metro4: 14400,
 };

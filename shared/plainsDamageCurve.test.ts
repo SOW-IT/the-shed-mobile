@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { acceptClaim, basicDps, GIANT_SNAIL_KIND, HUNTING_MAPS, isBossKind, MONSTERS, MONSTERS_BEFORE, PLAINS, treePower, type MonsterKind } from "./plains";
+import { acceptClaim, basicDps, GIANT_SNAIL_KIND, HUNTING_MAPS, isBossKind, mapMonsterKinds, MONSTERS, MONSTERS_BEFORE, PLAINS, treePower, type MonsterKind } from "./plains";
 import { BARE, GEAR, GEAR_IDS, killExpShare, swordDamage, WEAPONS_BEFORE, type GearId, type GearSpec } from "./plainsGear";
 import { basicShareOf, critChanceOf, critMultiplierOf, JOB_IDS, JOB_MIN_LEVEL, type Job } from "./plainsJobs";
 
@@ -77,8 +77,7 @@ describe("basic hits to kill a monster around your level", () => {
 
   test("a room still on the EXP from before the cut is paid in full, on every map and for every monster (Convex deploys before the room)", () => {
     for (const map of HUNTING_MAPS) {
-      const { monsters, boss } = PLAINS[map];
-      for (const kind of [...monsters, ...(boss ? [boss.kind] : [])]) {
+      for (const kind of mapMonsterKinds(map)) {
         const { exp } = MONSTERS_BEFORE[kind];
         const saved = { level: 1, exp: 0, batch: 0, credit: 5, creditAt: 0 };
         expect(acceptClaim(map, saved, { batch: 1, exp, kills: 1, killsBy: { [kind]: 1 }, spoils: {}, died: false }, 0).gained, `${map} ${kind}`).toBe(exp);
