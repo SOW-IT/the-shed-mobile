@@ -259,11 +259,12 @@ function paint() {
     });
   }
   fill("#45233578", "M34 102Q49 177 34 210Q22 171 34 102M62 342Q75 399 60 435Q55 367 62 342");
-  // Iron straps with a pair of pegs, at each end and partway along the post.
-  for (const y of [0, 128, 422, 538]) {
+  // Iron straps with a pair of pegs, at each end and partway along. The picture is
+  // hung at one length for every post, so the straps are the same size on them all.
+  for (const y of [0, 128, 422, 548]) {
     at(0, y, 1, 1, () => {
-      fill("#273442df", "M0 0H112V22H0Z");
-      fill("#84959b9c", "M0 3H71V6H0ZM15 10H21V16H15ZM89 10H95V16H89Z");
+      fill("#273442df", "M0 0H112V12H0Z");
+      fill("#84959b9c", "M0 2H71V3.5H0ZM15 5.5H21V8.5H15ZM89 5.5H95V8.5H89Z");
     });
   }
   save("flap-post");
@@ -347,7 +348,7 @@ function paint() {
   save("hop-crest");
 
   // Each 64 by 14 landing surface is painted at 3x. The speed colour
-  // of a moving cabin shows through the transparent body and window bars.
+  // of a moving cabin shows through its roof and floor, above and below the windows.
   size(192, 42);
   fill("#463944", "M0 0H192V25L181 38L134 42L77 39L39 42L12 35L0 26Z");
   fill("#996754", "M6 10H185L179 30L146 34L130 23L121 34L60 31L55 19L45 35L13 28Z");
@@ -362,14 +363,14 @@ function paint() {
   fill("#1e3548", "M83 0L106 15L91 23L105 38L79 21L92 14L69 0ZM100 15L135 3L112 15L117 26Z");
   save("hop-ice");
   size(192, 42);
-  fill("#102739", "M4 4H188V24H4Z");
+  fill("#102739", "M4 12H188V28H4Z");
   for (let x = 10; x < 180; x += 30) {
-    at(x, 7, 1, 1, () => {
-      fill("#88d7eb", "M0 0H22V12H0Z");
-      fill("#fff4cd", "M0 0H13L5 12H0Z");
+    at(x, 14, 1, 1, () => {
+      fill("#88d7eb", "M0 0H22V11H0Z");
+      fill("#fff4cd", "M0 0H13L5 11H0Z");
     });
   }
-  fill("#ffdf8a", "M8 29H22V34H8ZM170 29H184V34H170Z");
+  fill("#ffdf8a", "M8 32H22V37H8ZM170 32H184V37H170Z");
   save("hop-cabin");
   size(66, 48);
   fill("#203943", "M28 45L8 40L1 25L26 31L27 20Q-9 12 2 0H64Q73 14 39 20V32L64 21L59 38L44 48H23Z");

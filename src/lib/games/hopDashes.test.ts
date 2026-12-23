@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { PNG } from "pngjs";
 import { describe, expect, test, vi } from "vitest";
 import { fixedColours } from "../../theme";
 import { blend } from "./glider";
@@ -93,6 +95,31 @@ describe("a one-bounce platform looks as it did before #688", () => {
 
   test("its dashes show on its own cream", () => {
     expect(contrast(c.outline, c.oneBounce)).toBeGreaterThanOrEqual(DASH_CONTRAST_FLOOR);
+  });
+});
+
+describe("platforms stand out from the paintings, not only the sky behind them", () => {
+  const hex = (rgb: number[]) => `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  const painting = (name: string) => PNG.sync.read(readFileSync(new URL(`../../../assets/images/arcade/${name}.png`, import.meta.url)));
+  /** Every colour a painting shows over the sky at a height, a sample every few pixels. */
+  const seenIn = (name: string, points: number) => {
+    const { data } = painting(name);
+    const paper = hopPage(points, HOP_SKY).paper;
+    const colours = new Set<string>();
+    for (let i = 0; i < data.length; i += 4 * 37) colours.add(blend(paper, hex([...data.subarray(i, i + 3)]), data[i + 3] / 255));
+    return [...colours];
+  };
+  // The ledge's lit grass and the dark rock at its side, from its own painting.
+  const ledge = painting("hop-moss");
+  const [GRASS, ROCK] = [[96, 6], [2, 18]].map(([x, y]) => hex([...ledge.data.subarray((y * ledge.width + x) * 4, (y * ledge.width + x) * 4 + 3)]));
+
+  test.each([["hop-valley", 0], ["hop-mist", 1100], ["hop-mist", 2500], ["hop-mist", 4000], ["hop-crest", 6500]] as const)("%s at %d", (name, points) => {
+    const faint = seenIn(name, points).filter((behind) => {
+      const drawn = (colour: string) => blend(behind, colour, ONE_BOUNCE_LOOK.opacity);
+      const once = Math.max(contrast(drawn(c.oneBounce), behind), contrast(drawn(c.outline), behind));
+      return once < 2.5 || Math.max(contrast(GRASS, behind), contrast(ROCK, behind)) < 2.5;
+    });
+    expect(faint).toEqual([]);
   });
 });
 

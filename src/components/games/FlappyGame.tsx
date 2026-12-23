@@ -102,20 +102,20 @@ const Bird = ({ state, look: wanted }: { state: FlappyState; look: Look | null }
   );
 };
 
-// Only the column moves. Keep the two timber posts until the light changes.
+// Only the column moves. Keep the two timber posts until the light changes. The
+// picture hangs from the gap at one length, so a short post is cropped, not squashed.
 type FacesProps = { gapTop: number; gapBottom: number; floor: number; colour: string; outline: string };
 
 const HarbourPosts = memo(function HarbourPosts({ gapTop, gapBottom, floor, colour, outline }: FacesProps) {
   const paint = { backgroundColor: colour, borderColor: outline };
   return (
     <>
-      <Image source={POST} resizeMode="stretch" fadeDuration={0} style={[styles.pipe, paint, { height: gapTop }]} />
-      <Image
-        source={POST}
-        resizeMode="stretch"
-        fadeDuration={0}
-        style={[styles.pipe, paint, { top: gapBottom, height: Math.max(0, floor - gapBottom) }]}
-      />
+      <View style={[styles.pipe, paint, { height: gapTop }]}>
+        <Image source={POST} resizeMode="stretch" fadeDuration={0} style={[styles.timber, { bottom: 0, height: floor }]} />
+      </View>
+      <View style={[styles.pipe, paint, { top: gapBottom, height: Math.max(0, floor - gapBottom) }]}>
+        <Image source={POST} resizeMode="stretch" fadeDuration={0} style={[styles.timber, { top: 0, height: floor }]} />
+      </View>
     </>
   );
 });
@@ -262,8 +262,10 @@ const styles = StyleSheet.create({
   sun: { position: "absolute", justifyContent: "center", alignItems: "center" },
   glow: { position: "absolute", width: 190, height: 190 },
   pipeColumn: { position: "absolute", left: 0, top: 0, bottom: 0, width: FLAPPY.pipeWidth },
+  timber: { position: "absolute", left: 0, width: "100%" },
   pipe: {
     position: "absolute",
+    overflow: "hidden",
     left: 0,
     width: FLAPPY.pipeWidth,
     borderWidth: 3,
