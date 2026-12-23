@@ -11,7 +11,25 @@ export const gameIdValidator = v.union(
   v.literal("slicer"),
   v.literal("snakes"),
   v.literal("doubles"),
-  v.literal("stack")
+  v.literal("stack"),
+  v.literal("beat")
+);
+
+export const scoreGameIdValidator = v.union(
+  v.literal("shooter"),
+  v.literal("runner"),
+  v.literal("flappy"),
+  v.literal("glider"),
+  v.literal("hop"),
+  v.literal("chase"),
+  v.literal("crossing"),
+  v.literal("slicer"),
+  v.literal("snakes"),
+  v.literal("doubles"),
+  v.literal("stack"),
+  v.literal("beat-garden"),
+  v.literal("beat-metro"),
+  v.literal("beat-beach")
 );
 
 /**

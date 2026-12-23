@@ -326,6 +326,7 @@
     },
     "games": {
       "files": [
+        "assets/images/arcade/flap-*.png",
         "convex/{gameScores,gameScoreData,gameCharacters,gamePlayers}.ts",
         "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory,cafeAlike,cafeStones}.ts",
         "src/app/games/**",
@@ -335,6 +336,7 @@
       ],
       "routes": [
         "/games",
+        "/games/beat",
         "/games/cafe",
         "/games/chase",
         "/games/crossing",
@@ -472,6 +474,7 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/hop-*.png",
         "src/components/games/HopGame.tsx",
         "src/lib/games/{hop,hopTuning,hopSteer}.ts"
       ],
@@ -700,6 +703,26 @@
         "games-keep-progress"
       ]
     },
+    "games-beat": {
+      "narrows": [
+        "games"
+      ],
+      "files": [
+        "assets/games/beat/**",
+        "scripts/beat-charts.mjs",
+        "src/components/games/beatTouch.ts",
+        "src/components/games/{BeatGame,BeatStage,BeatTiming}.tsx",
+        "src/lib/games/{beat,beatCharts,beatOffset,beatRoad,beatTiming,beatTuning,songBoard,songPlayer}.ts"
+      ],
+      "routes": [
+        "/games/beat",
+        "/games/beat?autoplay=2000",
+        "/games/leaderboard?game=beat"
+      ],
+      "checks": [
+        "beat"
+      ]
+    },
     "games-stack": {
       "narrows": [
         "games"
@@ -757,6 +780,7 @@
       ],
       "routes": [
         "/games",
+        "/games/beat",
         "/games/chase",
         "/games/crossing",
         "/games/doubles",

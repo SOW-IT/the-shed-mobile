@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { fixedColours } from "../../theme";
 import { blend } from "./glider";
 import { contrast, DASH_CONTRAST_FLOOR, dashEdge, hopPage, isHopPreview, ONE_BOUNCE_LOOK, pagePoints, previewHop, speedTone } from "./hop";
+import { HOP_SKY } from "./hopSky";
 import { HOP_SPEED_TONES, HOP_STAGES } from "./hopTuning";
 
 // The palette lives in src/theme.ts, which reads the platform (vi.mock is hoisted above the imports).
@@ -20,7 +21,7 @@ const SPEEDS = Array.from({ length: 22 }, (_, i) => HOP_SPEED_TONES.slow + ((HOP
 /** The heights where a stroke stands out less than the floor, with how much, for the failure message. */
 const below = (stroke: (paper: string) => number) =>
   HEIGHTS.flatMap((points) => {
-    const paper = hopPage(points, c.page).paper;
+    const paper = hopPage(points, HOP_SKY).paper;
     const seen = stroke(paper);
     return seen < DASH_CONTRAST_FLOOR ? [`${points}: ${seen.toFixed(2)}`] : [];
   });
@@ -42,7 +43,7 @@ describe("a moving platform's track stands out from the page at every height", (
   });
 
   test("the edge is the ink by day and the chalk by night, swapping once, part way from dusk to night", () => {
-    const edges = HEIGHTS.map((points) => dashEdge(hopPage(points, c.page).paper, c.outline, CHALK));
+    const edges = HEIGHTS.map((points) => dashEdge(hopPage(points, HOP_SKY).paper, c.outline, CHALK));
     const swaps = HEIGHTS.filter((_, i) => i > 0 && edges[i] !== edges[i - 1]);
     expect(edges[0]).toBe(c.outline);
     expect(edges[edges.length - 1]).toBe(CHALK);
@@ -84,7 +85,7 @@ describe("a one-bounce platform looks as it did before #688", () => {
       return Math.max(contrast(drawn(c.oneBounce), paper), contrast(drawn(c.outline), paper));
     };
     const faint = HEIGHTS.flatMap((points) => {
-      const paper = hopPage(points, c.page).paper;
+      const paper = hopPage(points, HOP_SKY).paper;
       return seen(paper) < ONE_BOUNCE_FLOOR ? [`${points}: ${seen(paper).toFixed(2)}`] : [];
     });
     expect(faint).toEqual([]);

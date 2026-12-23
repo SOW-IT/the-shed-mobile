@@ -22,9 +22,9 @@ import {
   withBest,
   withBestRun,
   type BestRunsByAccount,
-  type GameId,
   type LocalBests,
   type QueuedScore,
+  type ScoreGameId,
 } from "../../../shared/games";
 import {
   DEFAULT_CHARACTERS,
@@ -106,7 +106,7 @@ const runId = () =>
   typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Crypto.randomUUID();
 
 /** Saves a finished run: a new best if it is one, and a place in the queue. */
-export const recordRun = (game: GameId, score: number, durationMs: number, account: string | null): Promise<string | null> => {
+export const recordRun = (game: ScoreGameId, score: number, durationMs: number, account: string | null): Promise<string | null> => {
   if (score < 1) return Promise.resolve(null);
   const entry: QueuedScore = {
     runId: runId(),

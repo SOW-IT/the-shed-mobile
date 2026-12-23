@@ -12,6 +12,9 @@ import {
   SWORD_REACH,
   SIGNPOST_REACH,
   PLAINS_MAPS,
+  artOf,
+  caveOf,
+  edgesOf,
   gaitLift,
   gaitPace,
   progressTotal,
@@ -1926,4 +1929,16 @@ describe("knockback scales with damage and level (Daniel, 7 Dec)", () => {
     expect(snail.push?.left).toBeCloseTo(predicted.left, 9);
     expect(snail.push?.speed).toBeCloseTo(predicted.speed, 9);
   });
+});
+
+test("every map's picture covers the ground you can walk on", () => {
+  for (const map of PLAINS_MAPS) {
+    const art = artOf(map);
+    const box = edgesOf(map);
+    expect(art.minX <= box.minX && art.maxX >= box.maxX && art.minZ <= box.minZ && art.maxZ >= box.maxZ, map).toBe(true);
+  }
+});
+
+test("only The Caverns are caves", () => {
+  for (const map of PLAINS_MAPS) expect(caveOf(map) !== undefined, map).toBe(map.startsWith("cavern"));
 });

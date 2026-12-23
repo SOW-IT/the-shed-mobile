@@ -1,5 +1,5 @@
 import { ordinal, PLACE_COINS } from "./coins";
-import { GAME_INFO, type ScoreGameId } from "./games";
+import { boardTitle, gameOfBoard, songOfBoard, type ScoreGameId } from "./games";
 
 const TOP_PLACES = PLACE_COINS.length;
 
@@ -17,8 +17,15 @@ export const beatenInTop = (
     return place <= TOP_PLACES ? [{ email: row.email, place: place + 1 }] : [];
   });
 
+const boardUrl = (board: ScoreGameId): string => {
+  const song = songOfBoard(board);
+  return `/games/leaderboard?game=${gameOfBoard(board)}${song ? `&song=${song}` : ""}`;
+};
+
+const inGame = (board: ScoreGameId): string => (songOfBoard(board) ? `Beat's ${boardTitle(board)}` : boardTitle(board));
+
 export const beatenPush = (name: string, game: ScoreGameId, place: number) => ({
-  title: `${name} just beat you in ${GAME_INFO[game].title}`,
+  title: `${name} just beat you in ${inGame(game)}`,
   body: place <= TOP_PLACES ? `You're now ${ordinal(place)}` : `You're out of the top ${TOP_PLACES}`,
-  url: `/games/leaderboard?game=${game}`,
+  url: boardUrl(game),
 });

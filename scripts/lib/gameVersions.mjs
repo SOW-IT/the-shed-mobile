@@ -11,7 +11,7 @@ const GAMES_SOURCE = new URL("../../shared/games.ts", import.meta.url);
 export const parseCurrentVersions = (source) => {
   const block = /export const CURRENT_GAME_VERSION\b[^=]*=\s*\{([^}]*)\}/.exec(source)?.[1];
   if (block === undefined) throw new Error("shared/games.ts has no CURRENT_GAME_VERSION object");
-  const versions = Object.fromEntries([...block.replace(/\/\/[^\n]*/g, "").matchAll(/(\w+)\s*:\s*(\d+)/g)].map(([, game, version]) => [game, Number(version)]));
+  const versions = Object.fromEntries([...block.replace(/\/\/[^\n]*/g, "").matchAll(/([\w-]+)"?\s*:\s*(\d+)/g)].map(([, game, version]) => [game, Number(version)]));
   if (Object.keys(versions).length === 0) throw new Error("CURRENT_GAME_VERSION in shared/games.ts lists no games");
   return versions;
 };

@@ -14,7 +14,7 @@ import { useState, type ReactNode } from "react";
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
-import { GAME_IDS, GAME_INFO, PLAYING_SHOWN, playingLine, type GameId } from "../../../shared/games";
+import { bestOnGame, GAME_IDS, GAME_INFO, PLAYING_SHOWN, playingLine, type GameId } from "../../../shared/games";
 import { ordinal } from "../../../shared/coins";
 import { shortName } from "../../../shared/names";
 import { useSavedNames } from "./useSavedNames";
@@ -388,7 +388,7 @@ export const GameRows = ({
       key: game,
       icon: GAME_ICONS[game],
       title: GAME_INFO[game].title,
-      figures: bestFigures(bests[game], places, game),
+      figures: bestFigures(bestOnGame(bests, game), places, game),
       playing: now ? <PlayingNow entry={now} nameOf={nameOf} testID={`games-playing-${game}`} /> : undefined,
       playingLabel: now ? playingLine(now.players.map((p) => nameOf(p.name)), now.count, now.more) : undefined,
       onPress: () => onOpen(game),
