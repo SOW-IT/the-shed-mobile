@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { sloppyHits, solveHole } from "../../src/lib/golf/testSolver";
-import { buildHole, courseFor, GOLF_RULES, HOLE_KINDS, isCourse, isGolfDay, MAX_HITS, NINE } from "./course";
+import { backNine, MOST_HITS } from "./backNine";
+import { buildHole, courseFor, EIGHTEEN, GOLF_RULES, HOLE_KINDS, isCourse, isGolfDay, MAX_HITS, NINE } from "./course";
 import { ballAt, groundAt, isShot, playShot, sliderShift, slabHeight, spinnerWay, stepBall, teeBall, type Ball, type Hole, type Shot } from "./physics";
 import { playHole, readRound, readShots, scoreRound, toPar, totalHits } from "./round";
 import { addDays } from "../twigAbsence";
@@ -83,6 +84,39 @@ describe("courses", () => {
     expect(pars.slice(-4)).toEqual([3, 3, 3, 3]);
   });
 
+  test("the eighteen are the nine and then nine harder ones, which never change", () => {
+    const { holes, par } = courseFor(EIGHTEEN);
+    expect(holes.slice(0, 9)).toEqual(courseFor(NINE).holes);
+    expect(holes.slice(9).map(({ kind }) => kind)).toEqual(["switchback", "rushHour", "doubleLeap", "warren", "causeway", "ridge", "clockwork", "gauntlet", "longRoad"]);
+    expect(par).toBe(totalHits(holes.map((hole) => hole.par)));
+    expect(new Set(holes.map(({ kind }) => kind)).size).toBe(18);
+  });
+
+  test("each three of the last nine take more hits than the three before", () => {
+    const careless = backNine().map((hole) => totalHits([3, 60, 117].map((seed) => sloppyHits(hole, MOST_HITS, seed))) / 3);
+    const [early, middle, late] = [0, 3, 6].map((from) => totalHits(careless.slice(from, from + 3)) / 3);
+    expect(early).toBeGreaterThan(4);
+    expect(middle).toBeGreaterThan(early);
+    expect(late).toBeGreaterThan(middle);
+  });
+
+  test.each(backNine().map((hole) => [hole.kind, hole] as const))("%s can be finished in par, never in one, and never traps a ball", (_, hole) => {
+    const solved = solveHole(hole, hole.par);
+    expect(solved?.length).toBeGreaterThan(1);
+    for (const [dx, power] of [[600, 100], [-600, 85], [0, 60]]) {
+      const stray = playShot(hole, teeBall(hole), [dx, -800, power, 40]);
+      if (stray.outcome !== "holed") expect(solveHole(hole, MOST_HITS, stray.ball), `${dx}`).not.toBeNull();
+    }
+  });
+
+  test("the harder holes allow more hits before you pick up", () => {
+    const course = courseFor(EIGHTEEN);
+    const feebly = (hits: number) => Array.from({ length: hits }, () => FEEBLE);
+    expect(playHole(course, 0, feebly(MAX_HITS)).done).toBe(true);
+    expect(playHole(course, 9, feebly(MAX_HITS)).done).toBe(false);
+    expect(playHole(course, 9, feebly(MOST_HITS)).done).toBe(true);
+  });
+
   test.each(HOLE_KINDS)("%s can be finished however it's laid out", (kind) => {
     for (let i = 0; i < 5; i++) expect(solveHole(buildHole(kind, `s${i}`), MAX_HITS - 2), `${kind} s${i}`).not.toBeNull();
   });
@@ -103,7 +137,7 @@ describe("courses", () => {
   test("a day is written as a date", () => {
     expect(isGolfDay(DAY)).toBe(true);
     expect(isGolfDay("today")).toBe(false);
-    expect([DAY, NINE, "nine"].map(isCourse)).toEqual([true, true, false]);
+    expect([DAY, NINE, EIGHTEEN, "nine"].map(isCourse)).toEqual([true, true, true, false]);
   });
 });
 
@@ -322,7 +356,7 @@ describe("rounds", () => {
     expect(isShot(FEEBLE)).toBe(true);
     for (const bad of [[0, 0, 50, 0], [0, 1, 0, 0], [0, 1, 101, 0], [0.5, 1, 50, 0], [0, 1, 50, -1], [2000, 1, 50, 0], [0, 1, 50]]) expect(isShot(bad)).toBe(false);
     expect(readShots([[0, 0, 0, 0]])).toBeNull();
-    expect(readShots([...pickedUp, FEEBLE])).toBeNull();
+    expect(readShots(Array.from({ length: MOST_HITS + 1 }, () => FEEBLE))).toBeNull();
   });
 
   test("a round is every hole, each played to its end", () => {

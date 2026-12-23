@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { backNine } from "../../../shared/golf/backNine";
 import { buildHole, courseFor, HOLE_KINDS } from "../../../shared/golf/course";
 import { BALL_R, groundAt, type Hole } from "../../../shared/golf/physics";
 import { addDays } from "../../../shared/twigAbsence";
@@ -15,7 +16,7 @@ const ROOMS = [PHONE, { width: 375, height: 667, top: 62, bottom: 54 }, { width:
 const TURNS = [0, 37, 90, 135, 180, -120, -45];
 const TILTS = [FLATTEST, FIT.tilt, STEEPEST];
 const DAILY = Array.from({ length: 12 }, (_, i) => addDays("2026-12-23", i));
-const HOLES: (readonly [string, Hole])[] = [...DAILY.map((day) => [day, courseFor(day).holes[0]] as const), ...HOLE_KINDS.map((kind) => [kind, buildHole(kind, "view")] as const), ...VIEW_HOLES.map((hole) => [hole.kind, hole] as const)];
+const HOLES: (readonly [string, Hole])[] = [...DAILY.map((day) => [day, courseFor(day).holes[0]] as const), ...HOLE_KINDS.map((kind) => [kind, buildHole(kind, "view")] as const), ...[...backNine(), ...VIEW_HOLES].map((hole) => [hole.kind, hole] as const)];
 
 const everyView = (run: (turn: number, tilt: number) => void) => TURNS.forEach((turn) => TILTS.forEach((tilt) => run(turn, tilt)));
 const ballAt = (x: number, z: number, y = 0) => ({ key: "ball", foot: [[x, z] as const], y0: y, y1: y + BALL_R * 2 });

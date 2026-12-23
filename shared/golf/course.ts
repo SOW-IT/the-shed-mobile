@@ -1,3 +1,4 @@
+import { backNine } from "./backNine";
 import { block, fence, flat, leaning, oval, pool, post, RAIL_TOP, rect, seconds, slope } from "./parts";
 import { compassWay, type Block, type Gate, type Hole, type Rail, type Slider, type Spot } from "./physics";
 
@@ -646,6 +647,8 @@ const dailyHole = (day: string): Hole => {
 };
 
 export const NINE = `nine-${GOLF_RULES}`;
+export const EIGHTEEN = `eighteen-${GOLF_RULES}`;
+export const isLong = (id: string): boolean => id === NINE || id === EIGHTEEN;
 export type Course = { id: string; holes: readonly Hole[]; par: number };
 
 const nineHoles = (): Hole[] => {
@@ -664,7 +667,7 @@ const nineHoles = (): Hole[] => {
   return [...picked, "windmill" as const].map((kind) => buildHole(kind, NINE));
 };
 
-export const isCourse = (id: string): boolean => id === NINE || isGolfDay(id);
+export const isCourse = (id: string): boolean => isLong(id) || isGolfDay(id);
 
 const COURSES_KEPT = 4;
 const courses = new Map<string, Course>();
@@ -672,7 +675,7 @@ const courses = new Map<string, Course>();
 export const courseFor = (id: string): Course => {
   const known = courses.get(id);
   if (known) return known;
-  const holes = id === NINE ? nineHoles() : [dailyHole(id)];
+  const holes = isLong(id) ? [...nineHoles(), ...(id === EIGHTEEN ? backNine() : [])] : [dailyHole(id)];
   const course = { id, holes, par: holes.reduce((sum, hole) => sum + hole.par, 0) };
   const oldest = courses.keys().next();
   if (courses.size >= COURSES_KEPT && !oldest.done) courses.delete(oldest.value);

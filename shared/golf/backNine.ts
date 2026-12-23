@@ -1,5 +1,5 @@
 import { block, fence, flat, outline, oval, pool, post, RAIL_TOP, rect, seconds, slope } from "./parts";
-import type { Block, Gate, Hole, Slider, Spinner } from "./physics";
+import type { Block, Hole, Slider, Spinner } from "./physics";
 
 const HALF = 2.2;
 
@@ -14,16 +14,15 @@ const across = (x: number, z: number, wide: number, travel: number, every: numbe
 
 const blade = (x: number, z: number, reach: number, every: number): Spinner => ({ x, z, reach, thick: 0.13, base: 0, top: 0.45, period: seconds(every) });
 
-const door = (x: number, z: number, wide: number, every: number, shut: number): Gate => ({
-  ...block(rect(x - wide / 2, z - 0.18, x + wide / 2, z + 0.18), 0, 0.8),
-  period: seconds(every),
-  shut: Math.round(seconds(every) * shut),
-});
-
 const wallAt = (z: number, from: number, to: number, gaps: readonly (readonly [number, number])[], thick = 0.2): Block[] => {
   const edges = [from, ...gaps.flat(), to];
   return Array.from({ length: edges.length / 2 }, (_, i) => block(rect(edges[i * 2], z - thick, edges[i * 2 + 1], z + thick)));
 };
+
+const windmill = (door: number, z: number, from: number, to: number, every: number): Pick<Hole, "blocks" | "gates"> => ({
+  blocks: [block(rect(from, z - 0.8, door - 0.6, z + 0.8), 0, 0.8), block(rect(door + 0.6, z - 0.8, to, z + 0.8), 0, 0.8)],
+  gates: [{ ...block(rect(door - 0.6, z + 0.45, door + 0.6, z + 0.8), 0, 0.8), period: seconds(every), shut: Math.round(seconds(every) * 0.4) }],
+});
 
 const switchback = (): Omit<Hole, "par"> => {
   const floor = rect(-6.6, -6.5, 6.6, 6.5);
@@ -165,6 +164,7 @@ const clockwork = (): Omit<Hole, "par"> => {
 
 const gauntlet = (): Omit<Hole, "par"> => {
   const floor = rect(-HALF, -13, HALF, 13);
+  const mill = windmill(-1.1, 4.6, -HALF, HALF, 2);
   return {
     ...NOTHING,
     kind: "gauntlet",
@@ -174,15 +174,17 @@ const gauntlet = (): Omit<Hole, "par"> => {
     slabs: [flat(floor)],
     rails: outline([floor]),
     ponds: [pool(rect(-HALF, 7, 0.1, 8.6)), pool(rect(1.7, 7, HALF, 8.6)), pool(rect(0.1, -4.2, HALF, -2.4)), pool(rect(-HALF, -4.2, -1.6, -2.4)), pool(rect(0.2, -10.4, HALF, -9.2))],
-    blocks: [...wallAt(4.8, -HALF, HALF, [[-1.7, -0.5]]), ...wallAt(-6.8, -HALF, HALF, [[0.5, 1.7]])],
-    gates: [door(-1.1, 4.8, 1.2, 2, 0.4), door(1.1, -6.8, 1.2, 1.8, 0.4)],
+    blocks: [...mill.blocks, ...wallAt(-6.8, -HALF, HALF, [[0, 1.9]])],
+    gates: mill.gates,
+    sliders: [across(0.95, -6.8, 0.9, 0.6, 1.8)],
     spinners: [blade(0, 1.4, 1.5, 2.6)],
-    sands: [oval(1.2, 5.9, 0.7, 0.6)],
+    sands: [oval(1.2, 6.2, 0.7, 0.5)],
   };
 };
 
 const longRoad = (): Omit<Hole, "par"> => {
   const floor = rect(-7.4, -10, 7.4, 10);
+  const mill = windmill(5, -3.6, 2.8, 7.4, 1.8);
   return {
     ...NOTHING,
     kind: "longRoad",
@@ -191,17 +193,17 @@ const longRoad = (): Omit<Hole, "par"> => {
     cup: { x: 5, z: -8.4 },
     slabs: [flat(floor)],
     rails: outline([floor]),
-    blocks: [block(rect(-2.8, -5.4, -2.4, 10)), block(rect(2.4, -10, 2.8, 5.4)), ...wallAt(-1.6, -7.4, -2.8, [[-4.2, -3]]), ...wallAt(-3.6, 2.8, 7.4, [[4.4, 5.6]], 0.6)],
+    blocks: [block(rect(-2.8, -5.4, -2.4, 10)), block(rect(2.4, -10, 2.8, 5.4)), ...wallAt(-1.6, -7.4, -2.8, [[-4.2, -3]]), ...mill.blocks],
     ponds: [pool(rect(-7.4, 3.6, -5.9, 5.2)), pool(rect(-4.1, 3.6, -2.8, 5.2)), pool(rect(-2.4, -1.2, -0.9, 1.2)), pool(rect(0.9, -1.2, 2.4, 1.2)), pool(rect(2.8, -7.2, 4.1, -5.8)), pool(rect(5.8, -7.2, 7.4, -5.8))],
     sliders: [across(-5, 1.4, 1.8, 1.4, 2.5)],
     spinners: [blade(5, 1.8, 1.8, 2.2)],
-    gates: [door(5, -3.2, 1.2, 1.5, 0.5)],
+    gates: mill.gates,
     sands: [oval(-5, -8.4, 1.4, 1), oval(0, 8.6, 1.4, 0.9)],
     posts: [post(0, -4, 0.34), post(0, 4, 0.34)],
   };
 };
 
-const LIMIT = 12;
+export const MOST_HITS = 12;
 
 const INWARD: readonly (readonly [par: number, build: () => Omit<Hole, "par">])[] = [
   [4, switchback],
@@ -215,4 +217,4 @@ const INWARD: readonly (readonly [par: number, build: () => Omit<Hole, "par">])[
   [6, longRoad],
 ];
 
-export const backNine = (): Hole[] => INWARD.map(([par, build]) => ({ ...build(), par, limit: LIMIT }));
+export const backNine = (): Hole[] => INWARD.map(([par, build]) => ({ ...build(), par, limit: MOST_HITS }));

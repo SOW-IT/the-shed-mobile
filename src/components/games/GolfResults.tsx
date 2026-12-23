@@ -12,7 +12,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
 import { coinCount, GOLF_DAY_COINS, ordinal } from "../../../shared/coins";
-import { courseFor, NINE } from "../../../shared/golf/course";
+import { courseFor, EIGHTEEN, isLong, NINE } from "../../../shared/golf/course";
 import { toPar } from "../../../shared/golf/round";
 import { absenceDayLabel } from "../../../shared/twigAbsence";
 import { GuestBoard } from "./GuestSignIn";
@@ -66,7 +66,7 @@ const CourseBoard = ({ course, title }: { course: string; title: string }) => {
     <View style={styles.board}>
       {mine ? (
         <Card style={styles.mine}>
-          <Text style={[typography.label, styles.who, { color: t.muted }]}>{course === NINE ? "Your best" : "Your round"}</Text>
+          <Text style={[typography.label, styles.who, { color: t.muted }]}>{isLong(course) ? "Your best" : "Your round"}</Text>
           <Text style={[typography.headline, { color: t.text }]} testID="golf-my-hits">
             {hitsLabel(mine.hits)}
           </Text>
@@ -95,12 +95,14 @@ const CourseBoard = ({ course, title }: { course: string; title: string }) => {
   );
 };
 
+export type GolfTab = "daily" | "nine" | "eighteen";
 const TABS = [
   { key: "daily", label: "Today's Hole" },
-  { key: "nine", label: "Nine Holes" },
+  { key: "nine", label: "9 Holes" },
+  { key: "eighteen", label: "18 Holes" },
 ];
 
-export const GolfResults = ({ today, from, onClose }: { today: string; from: "daily" | "nine"; onClose: () => void }) => {
+export const GolfResults = ({ today, from, onClose }: { today: string; from: GolfTab; onClose: () => void }) => {
   const t = useAppTheme();
   const insets = useSafeAreaInsets();
   const signedOut = useSignedOut();
@@ -145,8 +147,8 @@ export const GolfResults = ({ today, from, onClose }: { today: string; from: "da
             </View>
           ) : null}
           <SharpScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + spacing.xl }]}>
-            {tab === "nine" ? (
-              <CourseBoard key={NINE} course={NINE} title="No scores yet" />
+            {tab !== "daily" ? (
+              <CourseBoard key={tab} course={tab === "nine" ? NINE : EIGHTEEN} title="No scores yet" />
             ) : day === today ? (
               <CourseBoard key={day} course={day} title="No scores yet" />
             ) : (
