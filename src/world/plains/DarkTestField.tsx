@@ -7,10 +7,11 @@ import { plains as colours } from "../palette";
 import { useBatterySaver, WORLD_SETTINGS } from "../settings";
 import { caveFieldOf } from "./caveLight";
 import { FIELD_ART } from "./plainsArt";
-import { crowdView, frameSample, gapsRead, SAMPLED } from "./crowdBench";
+import { crowdView, frameSample, uiFrame, uiRead, uiSample } from "./crowdBench";
 import { useDark } from "./Dark";
 import { darkSceneOf, darkTestField, darkTestView, DARK_TEST_MAP } from "./darkTest";
 import { newFrames } from "./frames";
+import { LoopsHeldAt } from "./Loop";
 import { MenuPanel } from "./MenuPanel";
 import { STAND_IN_LOOK } from "./moveTimeline";
 import { FieldStage } from "./PlainsView";
@@ -48,15 +49,13 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, at
   }, [bench, map, unlit, scene, lampsOut]);
   const dark = useDark(field, calm, !calm && !hard);
   // The UI thread's frames while the sample runs: it can fall behind when JS doesn't, and the other way round.
-  const benchMs = useSharedValue(0);
-  const uiGaps = useSharedValue<number[]>([]);
-  useFrameCallback(({ timeSincePreviousFrame: gap }) => {
+  const ui = useSharedValue(uiSample());
+  useFrameCallback(({ timestamp }) => {
     "worklet";
-    if (gap === null || benchMs.get() < SAMPLED.from || benchMs.get() > SAMPLED.to) return;
-    uiGaps.modify((gaps) => {
+    ui.modify((taken) => {
       "worklet";
-      gaps.push(gap);
-      return gaps;
+      uiFrame(taken, timestamp);
+      return taken;
     }, false);
   }, bench !== null && bench !== undefined);
   const [drawn, setDrawn] = useState<string | null>(null);
@@ -71,18 +70,18 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, at
     let next = 0;
     const start = Date.now();
     const shown = readyId(scene, light, hard);
-    uiGaps.set([]);
+    let reading: ReturnType<NonNullable<typeof sample>> = null;
+    ui.set(uiSample());
     const show = () => {
       if (!bench) return frames.set(darkTestView(scene, SCENE_EPOCH + Date.now() - start, walking));
       const elapsed = performance.now() - begin;
-      benchMs.set(elapsed);
       frames.set(crowdView(at ?? elapsed, !bench.startsWith("bench-walk"), map, bench.startsWith("bench-spells")));
-      const reading = sample?.(elapsed);
-      if (reading) {
-        const read = { ...reading, ui: gapsRead(uiGaps.get()) };
-        setResult(bench + " " + JSON.stringify(read));
-        sample = null;
-      }
+      if (!sample) return;
+      reading ??= sample(elapsed);
+      const uiReading = reading ? uiRead(ui.get(), elapsed) : undefined;
+      if (uiReading === undefined) return;
+      setResult(bench + " " + JSON.stringify({ ...reading, ui: uiReading }));
+      sample = null;
     };
     let marked = false;
     const tick = () => {
@@ -97,12 +96,14 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, at
     show();
     next = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(next);
-  }, [frames, scene, walking, light, hard, bench, ready, map, at, benchMs, uiGaps]);
+  }, [frames, scene, walking, light, hard, bench, ready, map, at, ui]);
   return (
     <>
       <Sideways turned={sideways.turned}>
         <View style={styles.fill} onLayout={(e) => setBounds({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains-dark-test">
-          <FieldStage frames={frames} covered={false} size={size} bottomClear={0} bagX={0} map={map} look={STAND_IN_LOOK} mark={null} buttons={NO_BUTTONS} calm={calm} dark={dark} />
+          <LoopsHeldAt value={bench && at !== undefined ? SCENE_EPOCH + at : null}>
+            <FieldStage frames={frames} covered={false} size={size} bottomClear={0} bagX={0} map={map} look={STAND_IN_LOOK} mark={null} buttons={NO_BUTTONS} calm={calm} dark={dark} />
+          </LoopsHeldAt>
           {scene === "settings" ? (
             <MenuPanel tab="settings" onTab={nothing} skillsWaiting={0} questsReady={0} onClose={nothing}>
               <SettingsTab onEditHud={nothing} caves />

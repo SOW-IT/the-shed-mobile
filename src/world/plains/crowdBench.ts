@@ -43,7 +43,7 @@ export const crowdView = (elapsed: number, fight: boolean, map: PlainsMap = "rui
     me: { ...view.me, walking: true, x, z, heading, swingAt: fight ? swing : null, lockedOn: fight ? target : null },
     monsters: fight ? Array.from({ length: 16 }, (_, i) => {
       const kinds = PLAINS[map].monsters;
-      const kind = i === 12 ? PLAINS[map].boss?.kind : kinds[i % kinds.length];
+      const kind = (i === 12 ? PLAINS[map].boss?.kind : undefined) ?? kinds[i % kinds.length];
       const base = spells && kind ? { ...view.monsters[i % 4], kind } : view.monsters[i % 4];
       const angle = i < 4 ? (i + 1) * Math.PI / 2 : turn + (i - 4) * Math.PI / 6;
       const radius = i < 4 ? 1.2 : 3.2;
@@ -58,13 +58,32 @@ export const crowdView = (elapsed: number, fight: boolean, map: PlainsMap = "rui
   };
 };
 
-/** When the sample starts and ends, for the UI thread's own count of its frames. */
-export const SAMPLED = { from: WARMUP_MS, to: WARMUP_MS + SAMPLE_MS };
+const SAMPLED = { from: WARMUP_MS, to: WARMUP_MS + SAMPLE_MS };
+
+/** The UI thread's own sample, timed by its own frames: a hitch in JS neither cuts it short nor hides one of its gaps. */
+export type UiSample = { first: number | null; last: number; gaps: number[]; done: boolean };
+export const uiSample = (): UiSample => ({ first: null, last: 0, gaps: [], done: false });
+/** One more UI frame, at `at` ms. */
+export const uiFrame = (sample: UiSample, at: number) => {
+  "worklet";
+  if (sample.done) return;
+  if (sample.first === null) sample.first = at;
+  else if (sample.last - sample.first >= SAMPLED.from) sample.gaps.push(at - sample.last);
+  sample.last = at;
+  sample.done = at - sample.first >= SAMPLED.to;
+};
+/** How long to wait for a UI thread that is still sampling once JS is done, before calling its reading missing. */
+const UI_WAIT_MS = 2000;
+/** The UI thread's reading, undefined while there's still one to wait for, or null if it never finished. */
+export const uiRead = (sample: UiSample, elapsed: number) => {
+  if (sample.done) return gapsRead(sample.gaps);
+  return elapsed > SAMPLED.to + UI_WAIT_MS ? null : undefined;
+};
 
 // JS animation callbacks, not GPU presents. Record only after the field is laid out.
-/** How smooth these gaps between frames are, in ms: the average, the 95th in 100 and the worst. */
+/** How smooth these gaps between frames are, in ms: the average, the 95th in 100 and the worst. Null if there are none. */
 export const gapsRead = (gaps: readonly number[]) => {
-  if (gaps.length === 0) return { fps: 0, meanMs: 0, p95Ms: 0, worstMs: 0, over33: 0 };
+  if (gaps.length === 0) return null;
   const sorted = [...gaps].sort((a, b) => a - b);
   const ms = sorted.reduce((sum, gap) => sum + gap, 0);
   return { fps: +((1000 * sorted.length) / ms).toFixed(1), meanMs: +(ms / sorted.length).toFixed(2), p95Ms: +sorted[Math.ceil(sorted.length * 0.95) - 1].toFixed(2), worstMs: +sorted[sorted.length - 1].toFixed(2), over33: sorted.filter((gap) => gap > 33.4).length };
