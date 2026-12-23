@@ -34,6 +34,7 @@ import { GameFrame, startHintFor, useGameSession, useLatest } from "./GameFrame"
 import { useUpright } from "./landscape";
 import { useControls, useTilt, useTiltAvailable } from "./useTilt";
 import type { LeaveGuard } from "./GameFrame";
+import { HOP_GUIDE, HOP_MOSS } from "./openingArt";
 import { Preload, Sprite } from "./Sprite";
 import { GAME_VIEWS } from "@/lib/games/playArea";
 import type { Size } from "@/lib/games/fit";
@@ -55,12 +56,10 @@ const MIST = require("../../../assets/images/arcade/hop-mist.png") as number;
 const CREST = require("../../../assets/images/arcade/hop-crest.png") as number;
 const STAR = require("../../../assets/images/arcade/hop-star.png") as number;
 const DUST = require("../../../assets/images/arcade/hop-dust.png") as number;
-const MOSS = require("../../../assets/images/arcade/hop-moss.png") as number;
 const ICE = require("../../../assets/images/arcade/hop-ice.png") as number;
-const GUIDE = require("../../../assets/images/arcade/hop-guide.png") as number;
 const CABIN = require("../../../assets/images/arcade/hop-cabin.png") as number;
 const BLOOM = require("../../../assets/images/arcade/hop-bloom.png") as number;
-const PIECES = [MOSS, ICE, BLOOM, GUIDE, CABIN];
+const PIECES = [HOP_MOSS, ICE, BLOOM, HOP_GUIDE, CABIN];
 const RIBBONS = [
   require("../../../assets/images/arcade/hop-mint.png") as number,
   require("../../../assets/images/arcade/hop-lilac.png") as number,
@@ -370,7 +369,7 @@ const PlatformShape = memo(function PlatformShape({ kind, width, outline, speed 
       />
     );
   }
-  const [source, colour] = kind === "breakable" ? [ICE, c.moving] : [MOSS, c.normal];
+  const [source, colour] = kind === "breakable" ? [ICE, c.moving] : [HOP_MOSS, c.normal];
   return <Sprite source={source} style={{ width, height: PH }} plain={{ backgroundColor: colour, borderRadius: PH / 2 }} />;
 });
 
@@ -580,7 +579,7 @@ const SummitGuide = ({ facing, stretch, headwear }: { facing: -1 | 1; stretch: n
       {headwear === undefined ? null : (
         <View style={[styles.hopperHeadwear, { bottom: legs + HOPPER_BODY - HOPPER_SINK }]}>{headwear}</View>
       )}
-      <Sprite source={GUIDE} style={[styles.hopperBody, { transform: [{ scaleX: facing }] }]} plain={{ backgroundColor: c.propeller, borderRadius: HOPPER_BODY / 2 }} />
+      <Sprite source={HOP_GUIDE} style={[styles.hopperBody, { transform: [{ scaleX: facing }] }]} plain={{ backgroundColor: c.propeller, borderRadius: HOPPER_BODY / 2 }} />
       <View style={[styles.hopperLegs, { height: legs }]}>
         {[-1, 1].map((side) => (
           <View key={`leg-${side}`} style={styles.leg}>

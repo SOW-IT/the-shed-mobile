@@ -28,8 +28,9 @@ import {
 } from "@/lib/games/crossing";
 import { CROSSING as C, VEHICLES, type VehicleKind } from "@/lib/games/crossingTuning";
 import { CrossingFigure } from "./GameAvatars";
+import { COIN, ENGINE, JOSH_MOWER, LILIES, PLANK_ART, PLANTERS, ROCK, TREE, VEHICLE_ART, WAGON_ART } from "@/components/games/crossingArt";
 import { crossing as cc, garden, hud } from "./palette";
-import { Preload, usePicture } from "@/components/games/Sprite";
+import { usePicture } from "@/components/games/Sprite";
 
 /** The board is drawn this wide, whatever size it's shown at. */
 const WIDTH = 390;
@@ -80,20 +81,8 @@ const Painted = ({ source, colour, width, left = 0 }: { source: number; colour: 
 
 // The garden's traffic. Each is painted facing right, in a box as long as it is.
 
-const VEHICLE_ART: Record<VehicleKind, number> = {
-  tractor: require("../../assets/images/arcade/crossing-tractor.png") as number,
-  excavator: require("../../assets/images/arcade/crossing-excavator.png") as number,
-  ute: require("../../assets/images/arcade/crossing-ute.png") as number,
-  cart: require("../../assets/images/arcade/crossing-cart.png") as number,
-  mower: require("../../assets/images/arcade/crossing-mower.png") as number,
-};
-
-const JOSH_MOWER = require("../../assets/images/arcade/crossing-josh-mower.png") as number;
-
 const WAGON = 2 * CELL;
 const TRAIN_WAGONS = (C.rail.length - 2) / 2;
-const WAGON_ART = [require("../../assets/images/arcade/crossing-wagon0.png") as number, require("../../assets/images/arcade/crossing-wagon1.png") as number];
-const ENGINE = require("../../assets/images/arcade/crossing-engine.png") as number;
 
 /** The garden train: wagons of pot plants behind a little engine. */
 const Train = () => (
@@ -104,11 +93,6 @@ const Train = () => (
     <Painted source={ENGINE} colour={cc.traffic} width={WAGON} left={TRAIN_WAGONS * WAGON} />
   </>
 );
-
-const PLANK_ART: Record<PlankRow["style"], Record<number, number>> = {
-  plank: { 2: require("../../assets/images/arcade/crossing-plank2.png") as number, 3: require("../../assets/images/arcade/crossing-plank3.png") as number, 4: require("../../assets/images/arcade/crossing-plank4.png") as number },
-  log: { 2: require("../../assets/images/arcade/crossing-log2.png") as number, 3: require("../../assets/images/arcade/crossing-log3.png") as number, 4: require("../../assets/images/arcade/crossing-log4.png") as number },
-};
 
 const MoverArt = memo(function MoverArt({ kind }: { kind: VehicleKind | "train" }) {
   if (kind === "train") return <Train />;
@@ -121,12 +105,6 @@ const Moving = ({ left, length, dir, children }: { left: number; length: number;
 );
 
 // Things on the grass.
-
-const TREE = require("../../assets/images/arcade/crossing-tree.png") as number;
-const ROCK = require("../../assets/images/arcade/crossing-rock.png") as number;
-const PLANTERS = [require("../../assets/images/arcade/crossing-planter0.png") as number, require("../../assets/images/arcade/crossing-planter1.png") as number];
-const COIN = require("../../assets/images/arcade/crossing-coin.png") as number;
-const LILIES = [require("../../assets/images/arcade/crossing-lily0.png") as number, require("../../assets/images/arcade/crossing-lily1.png") as number];
 
 /** A prop in its square; `n` makes each a little different, always the same one in the same place. */
 const Prop = ({ kind, col, n }: { kind: PropKind; col: number; n: number }) => {
@@ -143,8 +121,6 @@ const Prop = ({ kind, col, n }: { kind: PropKind; col: number; n: number }) => {
 const Coin = ({ col }: { col: number }) => <Painted source={COIN} colour={cc.star} width={24} left={px(col) - 12} />;
 
 const LilyPad = ({ col, n }: { col: number; n: number }) => <Painted source={LILIES[n > 0.55 ? 1 : 0]} colour={garden.pad} width={44} left={px(col) - 22} />;
-
-const PIECES = [...Object.values(VEHICLE_ART), JOSH_MOWER, ...WAGON_ART, ENGINE, ...Object.values(PLANK_ART).flatMap((lengths) => Object.values(lengths)), TREE, ROCK, ...PLANTERS, COIN, ...LILIES];
 
 // The ground under each row.
 
@@ -436,7 +412,6 @@ export const CrossingStage = memo(function CrossingStage({
   const overHead = visit ? world - visit.row * ROW - STAND - FIGURE.height - 9 : 0;
   return (
     <View pointerEvents="none" style={[styles.board, { width, height }]} testID="crossing-board">
-      <Preload sources={PIECES} />
       <View style={[styles.scaled, { width: WIDTH, height: tall, transform: [{ scale: k }] }]}>
         <View style={[styles.world, { transform: [{ translateY: world }] }]}>
           {shown.map((row, i) => (

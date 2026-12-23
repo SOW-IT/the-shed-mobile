@@ -14,9 +14,10 @@ import { memo, type ReactNode } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { SLICER, TRAIL_POINTS, trailOf, type CalloutTone, type ItemKind, type SlicerState } from "@/lib/games/slicer";
 import { slicer as sc } from "./palette";
+import { PICTURES } from "@/components/games/slicerArt";
 import { useBatterySaver } from "./settings";
 import { useBoardReach } from "@/components/games/boardReach";
-import { Preload, usePicture } from "@/components/games/Sprite";
+import { usePicture } from "@/components/games/Sprite";
 
 /** With less animation on, one juice drop in this many is drawn. */
 const CALM_DROP_SHARE = 3;
@@ -25,22 +26,6 @@ const tone = (kind: ItemKind) => sc.produce[kind];
 
 const SKY = require("../../assets/images/arcade/slicer-sky.png") as number;
 const CLOUD = require("../../assets/images/arcade/stack-cloud.png") as number;
-
-/** Each piece whole, and the face it shows once cut. The can, the hive and the gnome just come apart. */
-const PICTURES: Record<ItemKind, { whole: number; cut: number }> = {
-  lettuce: { whole: require("../../assets/images/arcade/slicer-lettuce.png") as number, cut: require("../../assets/images/arcade/slicer-lettuce-cut.png") as number },
-  tomato: { whole: require("../../assets/images/arcade/slicer-tomato.png") as number, cut: require("../../assets/images/arcade/slicer-tomato-cut.png") as number },
-  carrot: { whole: require("../../assets/images/arcade/slicer-carrot.png") as number, cut: require("../../assets/images/arcade/slicer-carrot-cut.png") as number },
-  strawberry: { whole: require("../../assets/images/arcade/slicer-strawberry.png") as number, cut: require("../../assets/images/arcade/slicer-strawberry-cut.png") as number },
-  pumpkin: { whole: require("../../assets/images/arcade/slicer-pumpkin.png") as number, cut: require("../../assets/images/arcade/slicer-pumpkin-cut.png") as number },
-  watermelon: { whole: require("../../assets/images/arcade/slicer-watermelon.png") as number, cut: require("../../assets/images/arcade/slicer-watermelon-cut.png") as number },
-  golden: { whole: require("../../assets/images/arcade/slicer-golden.png") as number, cut: require("../../assets/images/arcade/slicer-golden-cut.png") as number },
-  can: { whole: require("../../assets/images/arcade/slicer-can.png") as number, cut: require("../../assets/images/arcade/slicer-can.png") as number },
-  hive: { whole: require("../../assets/images/arcade/slicer-hive.png") as number, cut: require("../../assets/images/arcade/slicer-hive.png") as number },
-  gnome: { whole: require("../../assets/images/arcade/slicer-gnome.png") as number, cut: require("../../assets/images/arcade/slicer-gnome.png") as number },
-};
-
-const ALL_PICTURES = Object.values(PICTURES).flatMap(({ whole, cut }) => (whole === cut ? [whole] : [whole, cut]));
 
 /** One piece's picture: three radii wide round the 2r box, since tops stick out of it. A plain ball until it loads. */
 const Art = memo(function Art({ kind, r }: { kind: ItemKind; r: number }) {
@@ -238,7 +223,6 @@ export const SlicerStage = ({ state, width, height }: { state: SlicerState; widt
   const reach = useBoardReach();
   return (
     <View pointerEvents="none" style={[styles.board, { width, height }]} testID="slicer-board">
-      <Preload sources={ALL_PICTURES} />
       <Backdrop width={width} height={height} reach={reach} />
       {/* Clouds too keep below the score bar. */}
       <View pointerEvents="none" style={[styles.sky, { left: -reach.left, top: 0, width: width + reach.left + reach.right, height: height + reach.bottom }]}>

@@ -1,11 +1,11 @@
 import { fixedColours } from "@/theme";
 import { StyleSheet, View } from "react-native";
+import { RUNNER_MAN } from "./openingArt";
 import { Sprite } from "./Sprite";
 
-const STANDING = require("../../../assets/images/arcade/runner-man.png") as number;
 const SLIDING = require("../../../assets/images/arcade/runner-slide.png") as number;
 /** Both, to load before he first slides. */
-export const MYSTIC_POSES = [STANDING, SLIDING];
+export const MYSTIC_POSES = [RUNNER_MAN, SLIDING];
 
 const c = fixedColours.games.runner;
 
@@ -24,7 +24,7 @@ export const MysticMan = ({ sliding, stride, airborne }: { sliding: boolean; str
       <View style={[styles.cape, styles.rim, { backgroundColor: c.cloakDark, transform: [{ skewX: `${-12 - front}deg` }] }]} />
       <View style={[styles.leg, { backgroundColor: c.cloakDark, left: 9 + front }]} />
       <View style={[styles.leg, { backgroundColor: c.cloakDark, left: 15 - front }]} />
-      <Sprite source={STANDING} style={styles.figure} plain={styles.plain} />
+      <Sprite source={RUNNER_MAN} style={styles.figure} plain={styles.plain} />
     </View>
   );
 };
