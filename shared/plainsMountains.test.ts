@@ -167,7 +167,7 @@ describe("The Mountains 1 to 3 (guide #862, work item 3)", () => {
   test("the ladder: goat 36, wolf 38, eagle 42, yeti 46, each with more HP, touching harder and paying monsterExp of its level", () => {
     expect(KINDS.map((kind) => MONSTERS[kind].level)).toEqual([36, 38, 42, 46]);
     for (let i = 0; i < KINDS.length; i++) {
-      expect(MONSTERS[KINDS[i]].exp).toBe(monsterExp(MONSTERS[KINDS[i]].level));
+      expect(MONSTERS_BEFORE[KINDS[i]].exp).toBe(monsterExp(MONSTERS[KINDS[i]].level));
       expect(isBossKind(KINDS[i])).toBe(false);
       if (i === 0) {
         expect(MONSTERS[KINDS[i]].hp).toBeGreaterThan(MONSTERS["stone-golem"].hp);
@@ -517,8 +517,8 @@ describe("the Great Yeti (Q7, Q16)", () => {
 
   test("Lv. 48, one above The Mountains 3, with the yeti's EXP per HP, harder than the Golem King; it comes to The Mountains 3 with its banner", () => {
     expect(yeti.level).toBe((PLAINS.mountains3.recommended[1] ?? 0) + 1);
-    // The HP as agreed; MONSTERS grows it with the 17 Dec curve (`monsterHp`).
-    expect(yeti.exp).toBe(Math.round((MONSTERS_BEFORE[GREAT_YETI_KIND].hp * MONSTERS.yeti.exp) / MONSTERS_BEFORE.yeti.hp / 10) * 10);
+    // The HP and EXP as agreed; MONSTERS grows the HP with the 17 Dec curve (`monsterHp`) and cuts the EXP (`killExpShare`).
+    expect(MONSTERS_BEFORE[GREAT_YETI_KIND].exp).toBe(Math.round((MONSTERS_BEFORE[GREAT_YETI_KIND].hp * MONSTERS_BEFORE.yeti.exp) / MONSTERS_BEFORE.yeti.hp / 10) * 10);
     expect(yeti.hp).toBeGreaterThan(MONSTERS["golem-king"].hp);
     expect(yeti.touch.min).toBeGreaterThan(MONSTERS["golem-king"].touch.max);
     expect(yeti.steady).toBe(true);

@@ -1,5 +1,5 @@
 import { compareVersions, isAppVersion } from "./appLinks";
-import { BARE, classWeaponAt, defenceOf, GEAR_DROP_CHANCE, gearDropAt, gearDropsAt, gearSeen, hitGrowth, hitTaken, isGearId, swordDamage, type Equipped, type GearId } from "./plainsGear";
+import { BARE, classWeaponAt, defenceOf, GEAR_DROP_CHANCE, gearDropAt, gearDropsAt, gearSeen, hitGrowth, hitTaken, isGearId, killExpShare, swordDamage, type Equipped, type GearId } from "./plainsGear";
 import {
   isOneStar,
   isStarLine,
@@ -553,11 +553,11 @@ const TREE_POWER: readonly number[] = [
 export const treePower = (level: number) => (level < TREE_POWER_FROM ? 1 : TREE_POWER[Math.min(TREE_POWER.length - 1, Math.floor(level) - TREE_POWER_FROM)]);
 /**
  * A monster's HP: what it had before 17 Dec 2026, grown with the hit of its level (`hitGrowth`) and with the tree's
- * power there, so a fight with a monster of your level lasts as long as it did (round 2 Q4).
+ * power there (round 2 Q4). Later weapons don't move it (Daniel, 23 Dec 2026: "let monster stay the same").
  */
 export const monsterHp = (level: number, hpBefore: number) => Math.round(hpBefore * hitGrowth(level) * treePower(level));
 
-/** Each monster as it was before 17 Dec 2026: `MONSTERS` grows its HP (`monsterHp`). */
+/** Each monster with its HP from before 17 Dec 2026 and its EXP from before 23 Dec 2026: `MONSTERS` has today's (`monsterHp`, `killExpShare`). */
 /** How high a hawk circles; other fliers set their own `high`. */
 export const HAWK_HIGH = 2.2;
 /**
@@ -1390,7 +1390,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
 };
 
 export const MONSTERS = Object.fromEntries(
-  (Object.entries(MONSTERS_BEFORE) as [MonsterKind, MonsterSpec][]).map(([kind, spec]) => [kind, { ...spec, hp: monsterHp(spec.level, spec.hp) }]),
+  (Object.entries(MONSTERS_BEFORE) as [MonsterKind, MonsterSpec][]).map(([kind, spec]) => [kind, { ...spec, hp: monsterHp(spec.level, spec.hp), exp: Math.round(spec.exp * killExpShare(spec.level)) }]),
 ) as Record<MonsterKind, MonsterSpec>;
 /**
  * A monster's top HP as a phone should read it: the `top` the room sent, or with none the HP the room spawns it with
@@ -7751,7 +7751,8 @@ export const START_CREDIT_MINUTES = 1;
 /**
  * A map's old best EXP a kill, kept as its claim ceiling while rooms on the old numbers finish (Convex deploys before
  * the room). Needed only when a change lowers a map's best: the levelling review lowered none, so #785's `forest1: 30`
- * went. Monsters from Lv. 21 give less EXP since 10 Dec 2026 (`MONSTER_EXP_CUT`), so these are the maps' bests before it.
+ * went. Monsters from Lv. 21 give less EXP since 10 Dec 2026 (`MONSTER_EXP_CUT`), so these are the maps' bests before it;
+ * they give less again since 23 Dec 2026 (`killExpShare`), so the ceiling reads `MONSTERS_BEFORE`.
  */
 const LEGACY_EXP_PER_KILL: Partial<Record<PlainsMap, number>> = {
   highlands1: 71,
@@ -7767,7 +7768,7 @@ const LEGACY_EXP_PER_KILL: Partial<Record<PlainsMap, number>> = {
   desert2: 2205,
   desert3: 18900,
 };
-const maxExpPerKill = (map: PlainsMap) => Math.max(LEGACY_EXP_PER_KILL[map] ?? 0, ...mapMonsterKinds(map).map((kind) => MONSTERS[kind].exp));
+const maxExpPerKill = (map: PlainsMap) => Math.max(LEGACY_EXP_PER_KILL[map] ?? 0, ...mapMonsterKinds(map).map((kind) => MONSTERS_BEFORE[kind].exp));
 export const isMonsterKind = (kind: string): kind is MonsterKind => Object.hasOwn(MONSTERS, kind);
 
 const killsByOf = (map: PlainsMap, claim: Pick<Claim, "kills" | "killsBy">, kills: number): Kills => {
@@ -8033,7 +8034,8 @@ const QUEST_MOST_KILLS = 52;
  * the taper ends at 35% on every map even where the kill cap holds (Fable on #974: The Desert 3 paid 21%).
  */
 export const QUEST_PAID_FLOOR = 0.35;
-export const questKillExp = (map: PlainsMap) => PLAINS[map].monsters.reduce((sum, kind) => sum + MONSTERS[kind].exp, 0) / PLAINS[map].monsters.length;
+/** By the monsters' EXP from before 23 Dec 2026, whose cut (`killExpShare`) leaves the quests as they were. */
+export const questKillExp = (map: PlainsMap) => PLAINS[map].monsters.reduce((sum, kind) => sum + MONSTERS_BEFORE[kind].exp, 0) / PLAINS[map].monsters.length;
 const firstQuestOf = (map: PlainsMap) => {
   const level = questLevel(map);
   return PLAINS[map].firstQuestExp ?? Math.max(QUEST_PAID_FLOOR * expToNext(level), Math.min(questBar(level) * questBarShare(level), QUEST_MOST_KILLS * questKillExp(map)));

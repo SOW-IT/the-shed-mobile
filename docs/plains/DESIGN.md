@@ -3298,3 +3298,22 @@ Daniel, 23 Dec: "reduce all quests coins by 30% again". The same rule as 15 Dec,
 - **Older apps** show the old amount on the quest card and the class tab until they update; Convex pays the new one, and
   the "+N coins" on a claim shows what was paid. Coins already paid stay paid.
 - **Tests**: `shared/plainsCoins.test.ts` takes the third cut from the 15 Dec amounts.
+
+## Stronger weapons from Lv. 20 (23 Dec 2026, `feat/plains-weapon-scale`)
+
+Daniel, 23 Dec: "the weapons should scale more with level, give me drafts of what it would look like", then of 15%,
+25% and 40% a tier, "18% is good"; on the monsters, "let monster stay the same", and "to offset, make the monsters in the
+higher level give less exp scale based on how fast they are killed".
+
+- **The weapons** (`GEAR`, all four classes alike): Lv. 20 35-42 (was 33-40), Lv. 30 51-61 (44-52), Lv. 40 74-86 (57-66),
+  Lv. 50 105-120 (72-82), Lv. 60 145-163 (89-100), Lv. 70 196-217 (108-120). In the same hands each hits 17% to 18% harder
+  than the tier before (14%, 12%, 11%, 10%, 9% and 8% before). Up to Lv. 10, and every price, as they were. This
+  replaces the "one wider, one further" rule of 8 Dec.
+- **Monsters' HP and hits** are as they were: `hitGrowth` reads the weapons from before (`WEAPONS_BEFORE`), not `GEAR`.
+  Bosses fall sooner too: the Runaway Engine takes 39 average weapon hits at its level (52 before).
+- **EXP** (`killExpShare`): each monster's, bosses too, times its level's old hit over its new one: 3% less at Lv. 20, 7%
+  at 30, 12% at 40, 17% at 50, 22% at 60 and 27% at 70. Quest EXP still reads the EXP from before, and so does Convex's
+  claim ceiling, for rooms still on the old numbers.
+- **The pace**: Lv. 20 to 75 is about 36 hours of hunting (34.4 before): the walk between kills is as long as it was.
+- **Older apps** show the old weapon numbers in the shop and the Bag until they update. The room works out every hit,
+  HP bar and EXP, so those are right on every phone.

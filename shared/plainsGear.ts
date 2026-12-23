@@ -20,31 +20,33 @@ export const GEAR = {
   "apprentice-dagger": { slot: "sword", name: "Apprentice dagger", level: 10, price: 80, tier: 3, damage: { min: 24, max: 30 }, job: "rogue" },
   "apprentice-greatsword": { slot: "sword", name: "Apprentice greatsword", level: 10, price: 80, tier: 3, damage: { min: 24, max: 30 }, job: "warrior" },
   "apprentice-staff": { slot: "sword", name: "Apprentice staff", level: 10, price: 80, tier: 3, damage: { min: 24, max: 30 }, job: "mage" },
-  "hunter-bow": { slot: "sword", name: "Hunter bow", level: 20, price: 120, tier: 3, damage: { min: 33, max: 40 }, job: "archer" },
-  "shadow-dagger": { slot: "sword", name: "Shadow dagger", level: 20, price: 120, tier: 3, damage: { min: 33, max: 40 }, job: "rogue" },
-  "knight-greatsword": { slot: "sword", name: "Knight greatsword", level: 20, price: 120, tier: 3, damage: { min: 33, max: 40 }, job: "warrior" },
-  "sage-staff": { slot: "sword", name: "Sage staff", level: 20, price: 120, tier: 3, damage: { min: 33, max: 40 }, job: "mage" },
-  "ranger-bow": { slot: "sword", name: "Ranger bow", level: 30, price: 180, tier: 3, damage: { min: 44, max: 52 }, job: "archer" },
-  "phantom-dagger": { slot: "sword", name: "Phantom dagger", level: 30, price: 180, tier: 3, damage: { min: 44, max: 52 }, job: "rogue" },
-  "champion-greatsword": { slot: "sword", name: "Champion greatsword", level: 30, price: 180, tier: 3, damage: { min: 44, max: 52 }, job: "warrior" },
-  "archmage-staff": { slot: "sword", name: "Archmage staff", level: 30, price: 180, tier: 3, damage: { min: 44, max: 52 }, job: "mage" },
-  "storm-bow": { slot: "sword", name: "Storm bow", level: 40, price: 270, tier: 3, damage: { min: 57, max: 66 }, job: "archer" },
-  "nightfang-dagger": { slot: "sword", name: "Nightfang dagger", level: 40, price: 270, tier: 3, damage: { min: 57, max: 66 }, job: "rogue" },
-  "warlord-greatsword": { slot: "sword", name: "Warlord greatsword", level: 40, price: 270, tier: 3, damage: { min: 57, max: 66 }, job: "warrior" },
-  "elder-staff": { slot: "sword", name: "Elder staff", level: 40, price: 270, tier: 3, damage: { min: 57, max: 66 }, job: "mage" },
-  "dragonbone-bow": { slot: "sword", name: "Dragonbone bow", level: 50, price: 400, tier: 3, damage: { min: 72, max: 82 }, job: "archer" },
-  "dragonfang-dagger": { slot: "sword", name: "Dragonfang dagger", level: 50, price: 400, tier: 3, damage: { min: 72, max: 82 }, job: "rogue" },
-  "dragonslayer-greatsword": { slot: "sword", name: "Dragonslayer greatsword", level: 50, price: 400, tier: 3, damage: { min: 72, max: 82 }, job: "warrior" },
-  "dragonheart-staff": { slot: "sword", name: "Dragonheart staff", level: 50, price: 400, tier: 3, damage: { min: 72, max: 82 }, job: "mage" },
-  "sunstrike-bow": { slot: "sword", name: "Sunstrike bow", level: 60, price: 600, tier: 3, damage: { min: 89, max: 100 }, job: "archer" },
-  "sunfang-dagger": { slot: "sword", name: "Sunfang dagger", level: 60, price: 600, tier: 3, damage: { min: 89, max: 100 }, job: "rogue" },
-  "sunforged-greatsword": { slot: "sword", name: "Sunforged greatsword", level: 60, price: 600, tier: 3, damage: { min: 89, max: 100 }, job: "warrior" },
-  "sunfire-staff": { slot: "sword", name: "Sunfire staff", level: 60, price: 600, tier: 3, damage: { min: 89, max: 100 }, job: "mage" },
-  // The Lv. 70 weapons for The Metro (docs/plains/plans/metro.md, "What you win"): #876's rule, width 12 and gap 8.
-  "railsteel-bow": { slot: "sword", name: "Railsteel bow", level: 70, price: 900, tier: 3, damage: { min: 108, max: 120 }, job: "archer" },
-  "railsteel-dagger": { slot: "sword", name: "Railsteel dagger", level: 70, price: 900, tier: 3, damage: { min: 108, max: 120 }, job: "rogue" },
-  "railsteel-greatsword": { slot: "sword", name: "Railsteel greatsword", level: 70, price: 900, tier: 3, damage: { min: 108, max: 120 }, job: "warrior" },
-  "railsteel-staff": { slot: "sword", name: "Railsteel staff", level: 70, price: 900, tier: 3, damage: { min: 108, max: 120 }, job: "mage" },
+  // From Lv. 20 each tier's average hit is 18% above the same player's with the tier before (Daniel, 23 Dec 2026: "the
+  // weapons should scale more with level", "18% is good"): middle = 1.18 x the last middle + 0.36 x (level - 1).
+  "hunter-bow": { slot: "sword", name: "Hunter bow", level: 20, price: 120, tier: 3, damage: { min: 35, max: 42 }, job: "archer" },
+  "shadow-dagger": { slot: "sword", name: "Shadow dagger", level: 20, price: 120, tier: 3, damage: { min: 35, max: 42 }, job: "rogue" },
+  "knight-greatsword": { slot: "sword", name: "Knight greatsword", level: 20, price: 120, tier: 3, damage: { min: 35, max: 42 }, job: "warrior" },
+  "sage-staff": { slot: "sword", name: "Sage staff", level: 20, price: 120, tier: 3, damage: { min: 35, max: 42 }, job: "mage" },
+  "ranger-bow": { slot: "sword", name: "Ranger bow", level: 30, price: 180, tier: 3, damage: { min: 51, max: 61 }, job: "archer" },
+  "phantom-dagger": { slot: "sword", name: "Phantom dagger", level: 30, price: 180, tier: 3, damage: { min: 51, max: 61 }, job: "rogue" },
+  "champion-greatsword": { slot: "sword", name: "Champion greatsword", level: 30, price: 180, tier: 3, damage: { min: 51, max: 61 }, job: "warrior" },
+  "archmage-staff": { slot: "sword", name: "Archmage staff", level: 30, price: 180, tier: 3, damage: { min: 51, max: 61 }, job: "mage" },
+  "storm-bow": { slot: "sword", name: "Storm bow", level: 40, price: 270, tier: 3, damage: { min: 74, max: 86 }, job: "archer" },
+  "nightfang-dagger": { slot: "sword", name: "Nightfang dagger", level: 40, price: 270, tier: 3, damage: { min: 74, max: 86 }, job: "rogue" },
+  "warlord-greatsword": { slot: "sword", name: "Warlord greatsword", level: 40, price: 270, tier: 3, damage: { min: 74, max: 86 }, job: "warrior" },
+  "elder-staff": { slot: "sword", name: "Elder staff", level: 40, price: 270, tier: 3, damage: { min: 74, max: 86 }, job: "mage" },
+  "dragonbone-bow": { slot: "sword", name: "Dragonbone bow", level: 50, price: 400, tier: 3, damage: { min: 105, max: 120 }, job: "archer" },
+  "dragonfang-dagger": { slot: "sword", name: "Dragonfang dagger", level: 50, price: 400, tier: 3, damage: { min: 105, max: 120 }, job: "rogue" },
+  "dragonslayer-greatsword": { slot: "sword", name: "Dragonslayer greatsword", level: 50, price: 400, tier: 3, damage: { min: 105, max: 120 }, job: "warrior" },
+  "dragonheart-staff": { slot: "sword", name: "Dragonheart staff", level: 50, price: 400, tier: 3, damage: { min: 105, max: 120 }, job: "mage" },
+  "sunstrike-bow": { slot: "sword", name: "Sunstrike bow", level: 60, price: 600, tier: 3, damage: { min: 145, max: 163 }, job: "archer" },
+  "sunfang-dagger": { slot: "sword", name: "Sunfang dagger", level: 60, price: 600, tier: 3, damage: { min: 145, max: 163 }, job: "rogue" },
+  "sunforged-greatsword": { slot: "sword", name: "Sunforged greatsword", level: 60, price: 600, tier: 3, damage: { min: 145, max: 163 }, job: "warrior" },
+  "sunfire-staff": { slot: "sword", name: "Sunfire staff", level: 60, price: 600, tier: 3, damage: { min: 145, max: 163 }, job: "mage" },
+  // The Lv. 70 weapons for The Metro (docs/plains/plans/metro.md, "What you win").
+  "railsteel-bow": { slot: "sword", name: "Railsteel bow", level: 70, price: 900, tier: 3, damage: { min: 196, max: 217 }, job: "archer" },
+  "railsteel-dagger": { slot: "sword", name: "Railsteel dagger", level: 70, price: 900, tier: 3, damage: { min: 196, max: 217 }, job: "rogue" },
+  "railsteel-greatsword": { slot: "sword", name: "Railsteel greatsword", level: 70, price: 900, tier: 3, damage: { min: 196, max: 217 }, job: "warrior" },
+  "railsteel-staff": { slot: "sword", name: "Railsteel staff", level: 70, price: 900, tier: 3, damage: { min: 196, max: 217 }, job: "mage" },
   "leather-cap": { slot: "helmet", name: "Leather cap", level: 1, price: 10, tier: 0, defence: 1 },
   "bronze-helmet": { slot: "helmet", name: "Bronze helmet", level: 3, price: 15, tier: 1, defence: 2 },
   "iron-helmet": { slot: "helmet", name: "Iron helmet", level: 6, price: 25, tier: 2, defence: 3 },
@@ -166,9 +168,9 @@ export const gearSeen = (raw: unknown, catalogue: GearCatalogue = GEAR): Equippe
 
 /**
  * A hit is (weapon + 2 a level) x 1.05 a level from Lv. 1 (Daniel, 17 Dec 2026, docs/plains/plans/skills-layer3.md,
- * round 3 Q1: "n=2"), about 9,700 at Lv. 75 with the weapon of that level. Until then it was (weapon + 1 a level) x 1.05
- * a level from Lv. 20 (`hitBefore`). Monsters follow the same curve (`MONSTER_HP_GROWTH` in plains.ts), so a fight with
- * a monster of your level lasts as long as it did; `shared/plainsDamageCurve.test.ts` holds it.
+ * round 3 Q1: "n=2"), about 13,000 at Lv. 75 with the weapon of that level. Until then it was (weapon + 1 a level) x 1.05
+ * a level from Lv. 20 (`hitBefore`). Monster HP grew with that curve (`hitGrowth`); the stronger weapons of 23 Dec
+ * 2026 came on top, so a monster of your level falls sooner from Lv. 20; `shared/plainsDamageCurve.test.ts` holds it.
  */
 const DAMAGE_GROWTH = 1.05;
 const DAMAGE_A_LEVEL = 2;
@@ -184,28 +186,41 @@ export const swordDamage = (level: number, sword: GearId = STARTER_SWORD) => {
 const HIT_BEFORE_GROWS_FROM = 20;
 const hitBefore = (base: number, level: number) => Math.round((base + (Math.floor(level) - 1)) * DAMAGE_GROWTH ** Math.max(0, Math.floor(level) - HIT_BEFORE_GROWS_FROM));
 
-const CLASS_WEAPONS_FROM = 10;
-/** The best weapon on sale for `level` (the starter sword at Lv. 1): a Beginner's before Lv. 10, then each class's own (all of a tier hit alike). */
-const shopSwordsAt = (level: number): GearId[] => {
-  const sold = GEAR_IDS.filter((id) => {
-    const spec: GearSpec = GEAR[id];
-    return spec.slot === "sword" && spec.level <= level && !spec.unsold && (level < CLASS_WEAPONS_FROM ? spec.job === undefined : spec.job !== undefined);
-  });
-  const top = Math.max(...sold.map((id) => GEAR[id].level));
-  return sold.filter((id) => GEAR[id].level === top);
+/**
+ * The shop's best weapon from each level, as it was until 23 Dec 2026. Monster HP is read from these and not from `GEAR`,
+ * so stronger weapons don't raise it (Daniel, 23 Dec 2026: "let monster stay the same"); they lower EXP (`killExpShare`).
+ */
+const WEAPONS_BEFORE: readonly (Range & { from: number })[] = [
+  { from: 1, min: 6, max: 9 },
+  { from: 3, min: 9, max: 12 },
+  { from: 6, min: 13, max: 17 },
+  { from: 9, min: 18, max: 23 },
+  { from: 10, min: 24, max: 30 },
+  { from: 20, min: 33, max: 40 },
+  { from: 30, min: 44, max: 52 },
+  { from: 40, min: 57, max: 66 },
+  { from: 50, min: 72, max: 82 },
+  { from: 60, min: 89, max: 100 },
+  { from: 70, min: 108, max: 120 },
+];
+/**
+ * How much harder a hit of `level` landed with the 17 Dec curve than before it, with that level's weapon in `WEAPONS_BEFORE`:
+ * monster HP grew by it (round 2 Q4), and stays there.
+ */
+const weaponBefore = (level: number) => WEAPONS_BEFORE.findLast(({ from }) => from <= level) ?? WEAPONS_BEFORE[0];
+export const hitGrowth = (level: number) => {
+  const { min, max } = weaponBefore(level);
+  return (grown(min, level) + grown(max, level)) / (hitBefore(min, level) + hitBefore(max, level));
 };
 /**
- * How much harder a hit of `level` lands now than before the 17 Dec curve, with the shop's best weapon for that level
- * averaged over the classes: monster HP grows by it (round 2 Q4).
+ * The share of its EXP a monster of `level` still gives: that level's hit before 23 Dec 2026 over its hit now, so it
+ * drops by as much as the fight got shorter (Daniel, 23 Dec 2026: "to offset, make the monsters in the higher level give
+ * less exp scale based on how fast they are killed"). 1 below Lv. 20.
  */
-export const hitGrowth = (level: number) => {
-  const swords = shopSwordsAt(level);
-  const middle = (id: GearId, hit: (base: number, level: number) => number) => {
-    const { min, max } = specOf(id).damage ?? GEAR[STARTER_SWORD].damage;
-    return (hit(min, level) + hit(max, level)) / 2;
-  };
-  const now = swords.reduce((sum, id) => sum + middle(id, grown), 0);
-  return now / swords.reduce((sum, id) => sum + middle(id, hitBefore), 0);
+export const killExpShare = (level: number) => {
+  const before = weaponBefore(level);
+  const hits = GEAR_IDS.filter((id) => GEAR[id].slot === "sword" && GEAR[id].level <= level).map((id) => swordDamage(level, id));
+  return (grown(before.min, level) + grown(before.max, level)) / Math.max(...hits.map(({ min, max }) => min + max));
 };
 
 const defenceOfPiece = (id: GearId | null) => (id === null ? 0 : (specOf(id).defence ?? 0));
