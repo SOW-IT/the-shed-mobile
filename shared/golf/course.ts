@@ -1,4 +1,5 @@
-import { compassWay, type Block, type Gate, type Hole, type Patch, type Post, type Rail, type Rect, type Slab, type Slider, type Spot } from "./physics";
+import { block, fence, flat, leaning, oval, pool, post, RAIL_TOP, rect, seconds, slope } from "./parts";
+import { compassWay, type Block, type Gate, type Hole, type Rail, type Slider, type Spot } from "./physics";
 
 export const GOLF_RULES = 1;
 export const MAX_HITS = 8;
@@ -6,7 +7,6 @@ export const MAX_HITS = 8;
 const HALF = 2.2;
 const NEAR = 6.5;
 const FAR = -6.5;
-const RAIL_TOP = 0.36;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 type Dice = { between: (low: number, high: number) => number; sign: () => number; below: (n: number) => number };
@@ -33,27 +33,6 @@ const diceFrom = (text: string): Dice => {
   };
 };
 
-const rect = (x0: number, z0: number, x1: number, z1: number): Rect => ({
-  x0: Math.min(x0, x1),
-  z0: Math.min(z0, z1),
-  x1: Math.max(x0, x1),
-  z1: Math.max(z0, z1),
-});
-const flat = (area: Rect, y = 0): Slab => ({ ...area, low: y, high: y, axis: "z" });
-const slope = (area: Rect, far: number, near: number): Slab => ({ ...area, low: far, high: near, axis: "z" });
-const block = (area: Rect, base = 0, tall = 0.5): Block => ({ ...area, base, top: base + tall });
-const post = (x: number, z: number, r = 0.34, base = 0): Post => ({ x, z, r, base });
-const pool = (area: Rect, round = false): Patch => ({ ...area, round });
-const oval = (x: number, z: number, rx: number, rz: number) => pool(rect(x - rx, z - rz, x + rx, z + rz), true);
-
-const fence = (corners: readonly (readonly [x: number, z: number, ground?: number])[]): Rail[] =>
-  corners.map(([ax, az, a = 0], i) => {
-    const [bx, bz, b = 0] = corners[(i + 1) % corners.length];
-    return { ax, az, bx, bz, top: Math.max(a, b) + RAIL_TOP };
-  });
-
-const leaning = (area: Rect, left: number, right: number): Slab => ({ ...area, low: left, high: right, axis: "x" });
-const seconds = (n: number) => Math.round(n * 120);
 
 const arc = (x: number, z: number, r: number, from: number, to: number, bends = 8): Corner[] =>
   Array.from({ length: bends + 1 }, (_, i) => {
