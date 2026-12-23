@@ -3285,3 +3285,16 @@ sends has changed shape. Damage is as rolled, before `MONSTER_STRENGTH` (1.15 ab
   steam. The Golem King, the monsters of The Plains 1, and those with something of their own already (the scorpion's
   poison, the pale newt's hunting in the dark).
 - **Tests.** `shared/plainsMoreMoves.test.ts`, and the rounds in `shared/plainsRoom.test.ts`.
+
+## Quest coins down 30% a third time (23 Dec 2026, `fix/coins-cut-30`)
+
+Daniel, 23 Dec: "reduce all quests coins by 30% again". The same rule as 15 Dec, taken from what each quest then paid
+(after the fourth and fifth quests shared an area's coins).
+
+- **Every quest's coins** are 70% of what they were, rounded down, never below 1 for a quest that pays. The four that
+  paid 1 keep it, and the three first quests of The Plains still pay none. All 102 quests pay 366 coins (580 before,
+  37% less: rounding down costs the small ones more). More neighbours on a signpost now pay the same.
+- **The class quest** (`CLASS_QUEST_COINS`) pays 7 (11 before). **EXP** is unchanged.
+- **Older apps** show the old amount on the quest card and the class tab until they update; Convex pays the new one, and
+  the "+N coins" on a claim shows what was paid. Coins already paid stay paid.
+- **Tests**: `shared/plainsCoins.test.ts` takes the third cut from the 15 Dec amounts.

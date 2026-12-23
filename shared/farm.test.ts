@@ -199,21 +199,18 @@ describe("the plant card", () => {
 
 const PRICE_TABLE = [
   { crop: "lettuce", days: 1, seed: 3, sell: [4, 3, 2] },
-  { crop: "carrot", days: 2, seed: 8, sell: [12, 9, 6] },
-  { crop: "strawberry", days: 3, seed: 14, sell: [20, 15, 10] },
-  { crop: "tomato", days: 4, seed: 25, sell: [34, 25, 17] },
-  { crop: "pumpkin", days: 5, seed: 40, sell: [55, 41, 27] },
-  { crop: "watermelon", days: 7, seed: 60, sell: [85, 63, 42] },
+  { crop: "carrot", days: 2, seed: 8, sell: [11, 8, 5] },
+  { crop: "strawberry", days: 3, seed: 14, sell: [18, 13, 9] },
+  { crop: "tomato", days: 4, seed: 25, sell: [31, 23, 15] },
+  { crop: "pumpkin", days: 5, seed: 40, sell: [50, 37, 25] },
+  { crop: "watermelon", days: 7, seed: 60, sell: [77, 57, 38] },
 ] as const;
 
 /**
- * Sell prices before farming paid about 1.25 times more (30 Nov 2026). Each
- * crop's profit (sell minus seed) is held between 1.2 and 1.35 times what it
- * was. Lettuce is the one exception: its profit was 1 coin, and whole coins
- * can only keep it at 1 or double it, so it stays.
+ * Sell prices before 23 Dec 2026 (Daniel: "reduce all vegetables/fruits profit gains by 30%"). Each crop's profit
+ * (sell minus seed) is 70% of what it was, to within half a coin. So lettuce stays: its profit was 1 coin.
  */
-const SELL_BEFORE: Record<CropId, number> = { lettuce: 4, carrot: 11, strawberry: 19, tomato: 32, pumpkin: 52, watermelon: 80 };
-const UNCHANGED: readonly CropId[] = ["lettuce"];
+const SELL_BEFORE: Record<CropId, number> = { lettuce: 4, carrot: 12, strawberry: 20, tomato: 34, pumpkin: 55, watermelon: 85 };
 
 const priceOf = (crop: string, wilts: number) => PRICE_TABLE.find((row) => row.crop === crop)!.sell[wilts];
 
@@ -229,21 +226,14 @@ describe("prices", () => {
     expect([0, 1, 2].map((wilts) => sellPrice(crop, wilts))).toEqual([base, Math.floor(base * 0.75), Math.floor(base * 0.5)]);
   });
 
-  test.each(CROP_IDS.map((crop) => [crop]))("%s's profit is 1.2 to 1.35 times what it was", (crop) => {
+  test.each(CROP_IDS.map((crop) => [crop]))("%s's profit is 70%% of what it was, to within half a coin", (crop) => {
     const { seed, sell } = CROPS[crop];
-    const ratio = (sell - seed) / (SELL_BEFORE[crop] - seed);
-    if (UNCHANGED.includes(crop)) expect(ratio).toBe(1);
-    else {
-      expect(ratio).toBeGreaterThanOrEqual(1.2);
-      expect(ratio).toBeLessThanOrEqual(1.35);
-    }
+    expect(Math.abs(sell - seed - 0.7 * (SELL_BEFORE[crop] - seed))).toBeLessThanOrEqual(0.5 + 1e-9);
   });
 
-  test("the better earner per hour before is still the better earner after", () => {
-    const hourly = (crop: CropId, sell: number) => (sell - CROPS[crop].seed) / (CROPS[crop].days + 0.5);
-    const rank = (sell: (crop: CropId) => number) => [...CROP_IDS].sort((a, b) => hourly(a, sell(a)) - hourly(b, sell(b)));
-    expect(rank((crop) => CROPS[crop].sell)).toEqual(rank((crop) => SELL_BEFORE[crop]));
-    for (const [a, b] of CROP_IDS.slice(1).map((crop, i) => [CROP_IDS[i], crop] as const)) expect(hourly(b, CROPS[b].sell)).toBeGreaterThan(hourly(a, CROPS[a].sell));
+  test("a slower crop earns more per hour, but for the strawberry, which whole coins put just under the carrot", () => {
+    const hourly = (crop: CropId) => (CROPS[crop].sell - CROPS[crop].seed) / (CROPS[crop].days + 0.5);
+    expect([...CROP_IDS].sort((a, b) => hourly(a) - hourly(b))).toEqual(["lettuce", "strawberry", "carrot", "tomato", "pumpkin", "watermelon"]);
   });
 
   test("4 plots are free, then the ladder doubles from 10", () => {
