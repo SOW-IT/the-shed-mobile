@@ -252,6 +252,24 @@ describe("calmer monsters in The Mountains (Daniel, 23 Dec 2026)", () => {
     expect(times).toHaveLength(5);
     for (let i = 1; i < times.length; i++) expect(times[i] - times[i - 1]).toBeGreaterThanOrEqual(PACK_APART_MS);
   });
+
+  test("a wolf still waits when the packmate lunging at the same fighter has lost them (a Smoke Screen; CodeRabbit on #1055)", () => {
+    const spec = MONSTERS.wolf.move;
+    if (!spec) throw new Error("expected the wolf's lunge");
+    const lunged = (chases: string) => {
+      const mate = monster("wolf", { x: 3, z: 0 }, null, { id: 1, move: { kind: "lunge", at: START, from: { x: 3, z: 0 }, to: { x: 1, z: 0 }, chases } });
+      const wolf = monster("wolf", { x: -2, z: 0 }, "me", { id: 2, nextMoveAt: START });
+      const field = fieldWith("mountains1", [{ id: "me", at: { x: 0, z: 0 } }, { id: "other", at: { x: 9, z: 5 } }], [mate, wolf]);
+      for (let t = 0; t < PACK_APART_MS - 2 * STEP_MS; t += STEP_MS) {
+        Object.assign(field.fighters.me, { x: 0, z: 0, hp: 100_000, push: null });
+        advance(field, field.now + STEP_MS);
+        if (wolf.move) return true;
+      }
+      return false;
+    };
+    expect(lunged("me")).toBe(false);
+    expect(lunged("other")).toBe(true);
+  });
 });
 
 describe("wolves hunt in packs (Daniel, 9 Dec, 5:31pm: \"wolf packs\")", () => {

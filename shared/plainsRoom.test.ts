@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { acceptClaim, advance, hpKnownBefore, MONSTERS_BEFORE, moveLasts, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
+import { acceptClaim, advance, hpKnownBefore, MONSTERS_BEFORE, moveLasts, moveSpecFor, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION, JOB_BASICS, rallyOf, starfallMarks } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
 import { mergeDelta, NO_KEYS, PROFILE_KEYS, type KnownFields } from "./plainsDelta";
-import { BROADCAST_EVERY, filterStateFor, isWhole, type WholeServerMessage, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, withoutUltimates, type Claimed, type Joined, type ServerMessage, type SeenMonster } from "./plainsRoom";
+import { BROADCAST_EVERY, filterStateFor, isWhole, type WholeServerMessage, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, seenMonster, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, withoutUltimates, type Claimed, type Joined, type ServerMessage, type SeenMonster } from "./plainsRoom";
 
 type Conn = string;
 
@@ -3687,6 +3687,19 @@ describe("The Mountains' longer attacks, on the states the room sends", () => {
     // Its own dive: 600 ms winding up and 500 in the air, with no wave.
     expect((old[2].move?.at ?? NaN) + 600 + 500).toBe(at + eagle.windupMs + eagle.flightMs);
     expect(events).toEqual([landed(eagle.radius)]);
+  });
+
+  test("the room sends an eagle's dive with its flag, so a phone keeps the mark until the hit lands (CodeRabbit on #1055)", async () => {
+    const spec = MONSTERS.eagle.move;
+    const { room, step, field } = setup();
+    room.open("new");
+    await room.message("new", JSON.stringify({ t: "hello", token: "ok:new", appVersion: TOP_HP_MIN_APP_VERSION, flyers: true, calmMountains: true, layout: layoutRound("plains1") }));
+    step(1);
+    const move = seenMonster({ ...field().monsters[0], kind: "eagle", move: { kind: "dive", at, from: { x: 0, z: 0 }, to: { x: 1, z: 0 }, flyers: true } }).move;
+    if (!move) throw new Error("expected its dive");
+    expect(moveSpecFor("eagle", move)).toBe(spec);
+    // A room from before 19 Dec sends no flag: its dive is still drawn as the old one.
+    expect(moveSpecFor("eagle", { kind: "dive" })).not.toBe(spec);
   });
 
   test("the room asks the phone's hello, not its version", async () => {

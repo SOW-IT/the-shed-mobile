@@ -4039,7 +4039,7 @@ const award = (f: Fighter, amount: number, events: FieldEvent[]) => {
 /** A wolf waits this long after a packmate starts its lunge at the same fighter before it starts its own. */
 export const PACK_APART_MS = 900;
 const packmateLunging = (field: Field, m: Monster) =>
-  MONSTERS[m.kind].pack !== undefined && field.monsters.some((mate) => mate !== m && mate.kind === m.kind && mate.chasing === m.chasing && mate.move && field.now - mate.move.at < PACK_APART_MS);
+  MONSTERS[m.kind].pack !== undefined && field.monsters.some((mate) => mate !== m && mate.kind === m.kind && mate.move && (mate.move.chases ?? mate.chasing) === m.chasing && field.now - mate.move.at < PACK_APART_MS);
 
 /**
  * Wolves hunt in packs (Daniel, 9 Dec: "when one wolf starts chasing someone, every wolf near it joins the chase"):
@@ -6951,7 +6951,7 @@ const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id
   const lane = spec.past === undefined ? spec.reach : Math.min(spec.reach, distance + spec.past);
   const reach = runs ? Math.min(reachInBox(m, ux, uz, lane, keep ?? edgesOf(field.map)), reachPastTrees(m, ux, uz, spec.reach, field.map), reachPastBlocks(PLAINS[field.map].layout, m, ux, uz, spec.reach)) : 0;
   const to = spec.kind === "breath" ? { x: m.x + (dx / distance) * spec.reach, z: m.z + (dz / distance) * spec.reach } : runs ? inBounds({ x: m.x + (dx / distance) * reach, z: m.z + (dz / distance) * reach }, field.map) : inBounds(spec.kind === "burrow" || spec.kind === "leap" ? inKeep(keep, target) : { x: target.x, z: target.z }, field.map);
-  m.move = { kind: spec.kind, at: field.now, from: { x: m.x, z: m.z }, to, ...(step > 0 ? { step } : {}), ...(spec.kind === "barrage" && target.id !== undefined ? { chases: target.id } : {}), ...(flightOf(m.kind) === spec ? { flyers: true as const } : {}) };
+  m.move = { kind: spec.kind, at: field.now, from: { x: m.x, z: m.z }, to, ...(step > 0 ? { step } : {}), ...((spec.kind === "barrage" || MONSTERS[m.kind].pack !== undefined) && target.id !== undefined ? { chases: target.id } : {}), ...(flightOf(m.kind) === spec ? { flyers: true as const } : {}) };
   m.moving = false;
   if (spec.kind === "charge") m.trampled = [];
 };

@@ -1114,6 +1114,8 @@ const moveSeen = (move: Move): Move => ({
   from: spot2(move.from),
   to: spot2(move.to),
   ...(move.step === undefined ? {} : { step: move.step }),
+  // Without it a phone draws the bird's dive from before 19 Dec, whose mark goes before the hit (CodeRabbit on #1055).
+  ...(move.flyers ? { flyers: true as const } : {}),
   ...(move.shots === undefined ? {} : { shots: move.shots.map((shot) => ({ at: shot.at, to: spot2(shot.to), ...(shot.from === undefined ? {} : { from: spot2(shot.from) }) })) }),
 });
 
