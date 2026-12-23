@@ -555,6 +555,7 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/crossing-*.png",
         "src/components/games/CrossingGame.tsx",
         "src/lib/games/{crossing,crossingTuning}.ts",
         "src/world/CrossingStage.tsx"
