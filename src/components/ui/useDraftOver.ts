@@ -33,5 +33,7 @@ export const useDraftOver = <Row extends { id?: string; draftKey?: string }>(
     const theirs = saved.find((other) => other.id === row.id);
     return theirs !== undefined && !same(row, theirs);
   });
+  // Once a row matches the saved one again, a later edit to it replaces nothing of theirs.
+  if (from === saved && clashing.length < clashed.length) setClashed(clashing.flatMap((row) => row.id ?? []));
   return { draft, setDraft, discard, clashing };
 };

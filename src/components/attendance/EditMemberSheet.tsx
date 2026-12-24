@@ -156,6 +156,8 @@ export function EditMemberSheet({
   const [clashed, setClashed] = useState<string[]>([]);
   const savedByLabel = byLabel(memberForm(row), eventAttendance?.notes ?? "");
   const clashing = clashed.filter((label) => !alike(typedByLabel[label], savedByLabel[label]));
+  // Once a field matches the saved one again, a later edit to it replaces nothing of theirs.
+  if (clashing.length < clashed.length) setClashed(clashing);
   const noteClashes = useEffectEvent((from: { member: MemberForm; notes: string }) => {
     if (submitting) return; // Our own save coming back.
     const loaded = byLabel(from.member, from.notes);

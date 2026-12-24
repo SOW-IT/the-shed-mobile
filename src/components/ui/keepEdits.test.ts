@@ -88,6 +88,7 @@ describe("an edited list whose saved rows arrive again", () => {
       { ...b, colour: "pink" },
       c,
     ]);
+    expect(names(keep([b, a], [b]).rows)).toBe("B");
   });
 
   test("a row I deleted stays deleted, and one I added stays last", () => {
