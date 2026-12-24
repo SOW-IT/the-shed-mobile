@@ -8,6 +8,22 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.243] - 2026-12-24
+
+### Fixed
+- **On the web, typing an end time saves the time you typed.** For an event starting at 6 pm, typing 10:00 pm as the end saved 6:01 pm, because the field moved to the earliest allowed time while you were still typing. An end that's before the start is now caught when you save.
+
+## [2.17.242] - 2026-12-24
+
+### Fixed
+- **Mini Golf runs more smoothly in a browser.** The ball's trail and the see-through parts of a hole made a new full-screen picture in memory every frame. They now draw on one that's used again.
+
+## [2.17.241] - 2026-12-24
+
+### Changed
+- **Birds in The Plains stay closer.** Hawks, eagles and vultures no longer fly so far off before they attack. They don't attack any more often.
+- **One red circle for the eagle's attack.** The eagle's dashed outer ring is gone, and so is the shock wave that hurt you there: only the red circle hurts.
+
 ## [2.17.240] - 2026-12-24
 
 ### Changed

@@ -33,6 +33,7 @@ import {
   defaultEventInputs,
   endDateAfterStartChange,
   eventInputsFromMs,
+  eventMsFromInputs,
   eventWindowFromInputs,
   isMultiDayEvent,
   isOrgWideSubgroup,
@@ -265,13 +266,9 @@ export function CreateEventSheet({
   }, [visible, ownerGroup, event, isEditing, draft, subgroup]);
 
   const weekly = kind === "weekly" && canBeWeekly;
-  const preview = eventWindowFromInputs({
-    startDate: dateStr,
-    startTime,
-    endDate: multiDay ? endDateStr : dateStr,
-    endTime,
-  });
-  const suggestAt = "error" in preview ? null : preview.dateStart;
+  // The start alone says which week it is, so an end that's too early (or half typed) leaves the form as it was and
+  // Save says what's wrong.
+  const suggestAt = eventMsFromInputs(dateStr, startTime);
   const suggestion = useQuery(
     api.weeklyInsights.suggestWeekly,
     visible && weekly && suggestAt !== null
