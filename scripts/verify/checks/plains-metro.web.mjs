@@ -106,6 +106,7 @@ const throughGate = async (page, to, title, minusZ) => {
   const gateIn = (now) => now.ground?.gates.find((g) => g.to === to);
   if (!gateIn(await seen(page))) return false;
   return standThroughGate({
+    name: title,
     look: async () => {
       const now = await seen(page);
       return { me: now.me, gate: gateIn(now), waiting: (now.portalSince ?? null) !== null };

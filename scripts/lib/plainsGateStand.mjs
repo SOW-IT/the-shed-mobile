@@ -15,34 +15,64 @@ const LOOKS_BEFORE_STEP_OFF = 4;
  * - `look()`: `{ me: { x, z, dead }, gate, waiting }`. `gate` is undefined once the map has no such gate (the next map
  *   is up), and `waiting` is whether the room is counting the fighter's wait.
  * - `walkOn(gate)`, `stepOff(gate)`, `pause()`: walk to the pad, step off it, and let the room run on a moment.
- * - `onWait()`: called while the wait runs, until it returns true (the doors closing, pictured).
+ * - `onWait()`: called while the wait runs, until it returns true (the doors closing, pictured). "again" asks for a
+ *   fresh wait: the fighter steps off and walks back on.
+ * - `name`, `log`: each try after the first is printed with why it was needed, and the end says how many it took, so a
+ *   gate that has started to need more shows in the check's log though the check passes.
  */
-export const standThroughGate = async ({ look, arrived, walkOn, stepOff, pause, onWait = async () => true, withinMs, clock = Date.now }) => {
-  const until = clock() + withinMs;
+export const standThroughGate = async ({ name, look, arrived, walkOn, stepOff, pause, onWait = async () => true, withinMs, clock = Date.now, log = console.log }) => {
+  const from = clock();
+  const until = from + withinMs;
   let shown = false;
   let still = 0;
+  let tries = 0;
+  let waited = false;
+  let why = "";
+  const say = (what) => log(`gate to ${name}: ${what}, ${((clock() - from) / 1000).toFixed(1)} s in`);
+  const end = (taken, how) => {
+    say(`${how} on try ${tries}`);
+    return taken;
+  };
   while (clock() < until) {
-    if (await arrived()) return true;
+    if (await arrived()) return end(true, "taken");
     const { me, gate, waiting } = await look();
-    if (me?.dead) return false;
+    if (me?.dead) return end(false, "felled");
+    // Standing on the pad already is a first try too.
+    if (me && gate && Math.hypot(gate.x - me.x, gate.z - me.z) <= ON_PAD) tries ||= 1;
     if (!me || !gate) {
       await pause();
     } else if (waiting) {
       still = 0;
-      if (!shown) shown = await onWait();
-      else await pause();
+      waited = true;
+      const saw = shown || (await onWait());
+      if (saw === "again") {
+        why = "its wait started over";
+        await stepOff(gate);
+      } else if (shown) await pause();
+      else shown = saw;
     } else if (Math.hypot(gate.x - me.x, gate.z - me.z) > ON_PAD) {
       still = 0;
+      tries++;
+      if (tries > 1) say(`try ${tries}, ${why || (waited ? "off the pad with its wait begun" : "not on the pad after walking to it")}`);
+      why = "";
+      waited = false;
       await walkOn(gate);
     } else if (++still < LOOKS_BEFORE_STEP_OFF) {
       await pause();
     } else {
       still = 0;
+      why = "on the pad but the room began no wait";
       await stepOff(gate);
     }
   }
-  return arrived();
+  return (await arrived()) ? end(true, "taken") : end(false, "out of time");
 };
+
+/**
+ * How far open a train's doors are drawn, 1 open to 0 shut, from the boxes of the two (`TrainDoors`): the gap between
+ * them over the doorway's width. The element itself is there from the first moment they move, so it proves little.
+ */
+export const doorsOpen = (doorway, [left, right]) => Math.max(0, right.left - left.right) / doorway.width;
 
 /**
  * Whether a fighter waiting for a train should walk back to the middle of its line. The page draws its own fighter a
