@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.256] - 2026-12-25
+
+### Fixed
+- **Back works on a roll call opened from a link.** It did nothing when there was no earlier screen, and deleting that event left you on "Event not found". Both now go to Attendance.
+
 ## [2.17.255] - 2026-12-25
 
 ### Changed
