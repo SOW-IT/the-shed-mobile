@@ -241,7 +241,7 @@ const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, bare = fa
       {bare || state === "buried" ? null : (
         <Reanimated.View style={[styles.label, pose.label]}>
           {dusk ? (
-            <View style={[styles.plated, { left: named ? -90 : -40, top: -height - 30, width: named ? 180 : 80 }]}>
+            <View style={[styles.plated, { left: named ? -106 : -40, top: -height - 30, width: named ? 212 : 80 }]}>
               <Text style={[styles.plate, named && styles.bossPlate]} numberOfLines={1}>{title}</Text>
             </View>
           ) : (
@@ -262,6 +262,7 @@ const styles = StyleSheet.create({
   lockArrow: { position: "absolute", width: 0, height: 0, borderLeftWidth: 9, borderRightWidth: 9, borderTopWidth: 12, borderLeftColor: "transparent", borderRightColor: "transparent", borderTopColor: colours.lock },
   monsterLevel: { position: "absolute", width: 80, textAlign: "center", color: garden.ink, fontSize: 10, fontWeight: "900", textShadowColor: colours.labelLight, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 1 },
   pale: { color: hud.card, textShadowColor: colours.textShadow, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 },
+  // As wide as `bossLevel` and the plate's own padding, so the longest name is on one line here too.
   plated: { position: "absolute", alignItems: "center" },
   plate: { overflow: "hidden", paddingHorizontal: 4, borderRadius: 5, color: hud.card, backgroundColor: colours.moodPlate, fontSize: 10, fontWeight: "900" },
   bossPlate: { fontSize: 11 },
