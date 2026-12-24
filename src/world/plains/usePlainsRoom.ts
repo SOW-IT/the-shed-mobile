@@ -71,7 +71,7 @@ import type { DungeonReward, DungeonSeen } from "../../../shared/plainsDungeon";
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
-import { leapOf, isLeapSkill, basicKnockbackOf, castCooldownOf, castPace, heldPace, spinsWhileHeld, flurryFirmUntil, isBackstab, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isPinShot, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, rankFromOld, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
+import { type JobSkillId, leapOf, isLeapSkill, basicKnockbackOf, castCooldownOf, castPace, heldPace, spinsWhileHeld, flurryFirmUntil, isBackstab, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isPinShot, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, rankFromOld, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { aimsCircle } from "../../../shared/plainsGroundAim";
@@ -109,6 +109,9 @@ const GONE_MS = 3000;
 const NOTHING_UNLANDED: Unlanded = { sword: false, cast: null };
 const FLASH_KEEP_MS = 2000;
 
+/** The skills that burst round what they hit. */
+export type BurstSkill = "ballistabolt" | "orbexplosion" | "chainreaction" | "skyhunter";
+
 
 export type Effect =
   | { id: number; kind: "damage"; x: number; z: number; text: string; at: number; mine: boolean; crit?: boolean; poison?: true; /** A shell took some of it: grey, with a small shield. */ shell?: true; /** A Metro train's hit, drawn as any other (the web check reads it). */ train?: true }
@@ -122,8 +125,8 @@ export type Effect =
   | { id: number; kind: "heal"; fighter: string; amount: number; at: number; potion?: PotionId; /** A healing spot's tick: its aura is drawn the whole time you rest, so no burst. */ rest?: true; /** Lifeward's ward kept them from falling: its wings flare out and its feathers scatter. */ saved?: true }
   | { id: number; kind: "levelup"; fighter: string; level: number; at: number }
   | { id: number; kind: "claimReward"; coins: number; exp: number; at: number }
-  | { id: number; kind: "trail"; skill: TrailSkill; from: { x: number; z: number }; to: { x: number; z: number }; at: number }
-  | { id: number; kind: "shot"; shot: "claw" | "arrow" | "fireball"; from: { x: number; z: number }; to: { x: number; z: number }; at: number; by: string; nth?: number; monster?: number; rolled?: true; /** A Piercing Arrow: drawn bigger, and it flies its whole line. A Pyroblast: a bigger ball. */ heavy?: true; /** Deadeye's sure critical hit: a gold arrow. */ gold?: true; burst?: number }
+  | { id: number; kind: "trail"; skill: TrailSkill; from: { x: number; z: number }; to: { x: number; z: number }; at: number; /** The skill it is of, as `skill` is only the look it shares with others, and who cast it when it is someone else's (grand.ts). */ cast?: CastSkill; caster?: string }
+  | { id: number; kind: "shot"; shot: "claw" | "arrow" | "fireball"; from: { x: number; z: number }; to: { x: number; z: number }; at: number; by: string; nth?: number; monster?: number; rolled?: true; /** A Piercing Arrow: drawn bigger, and it flies its whole line. A Pyroblast: a bigger ball. */ heavy?: true; /** Deadeye's sure critical hit: a gold arrow. */ gold?: true; burst?: number; /** The skill it is of: none for a basic attack. */ cast?: CastSkill }
   /** A burn's tick on a monster (Pyroblast's, Hallowed Ground's): small flames where it was hit. */
   | { id: number; kind: "flare"; x: number; z: number; at: number }
   /** Barbed Volley's barb torn out of a monster: a red tear. */
@@ -132,10 +135,12 @@ export type Effect =
   | { id: number; kind: "thorn"; x: number; z: number; at: number; monster: number }
   | { id: number; kind: "shatter"; x: number; z: number; at: number; monster: number }
   /** `by`: the fighter a zone moves with (Blade Storm spins round the Rogue wherever they walk); the rest stay put. */
-  | { id: number; kind: "zone"; skill: ZoneSkill; x: number; z: number; heading: number; size: number; lasts: number; at: number; by?: string }
+  | { id: number; kind: "zone"; skill: ZoneSkill; x: number; z: number; heading: number; size: number; lasts: number; at: number; by?: string; /** Who cast it, when it is someone else's: theirs is drawn fainter. */ caster?: string }
+  /** A guard put up or a hawk called: a skill with no zone, trail or shot of its own, for its burst round whoever cast it (grandSkills.ts). */
+  | { id: number; kind: "call"; skill: JobSkillId; x: number; z: number; at: number; by?: string }
   | { id: number; kind: "banner"; text: string; at: number }
-  | { id: number; kind: "stomp"; x: number; z: number; radius: number; at: number }
-  | { id: number; kind: "gale"; from: { x: number; z: number }; to: { x: number; z: number }; heading: number; at: number };
+  | { id: number; kind: "stomp"; x: number; z: number; radius: number; at: number; /** The player's skill that burst here, and whose, where it wasn't a monster that stomped: drawn in its own colours (grand.ts), not a warning's red. */ cast?: BurstSkill; by?: string }
+  | { id: number; kind: "gale"; from: { x: number; z: number }; to: { x: number; z: number }; heading: number; at: number; /** Who cast it, when it is someone else's. */ caster?: string };
 
 export type TrailSkill = "dash" | "pierce" | "blink" | "dodge" | "rollshot" | "twinstab" | "rush";
 export type ZoneSkill = "groupheal" | "arrowrain" | "arrowstorm" | "fallingstar" | "arcaneorb" | "orbexplosion" | "chainreaction" | "meteororb" | "meteorshower" | "fanofknives" | "bladestorm" | "daggervolley" | "smokebomb" | "cyclone" | "barbedvolley" | "smokescreen" | "cleave" | "crushingblow" | "whirlwind" | "warcry" | "warp" | "novastep" | "sanctuary" | "guardianlight" | "singularity" | "shockstep" | "hallowedground" | "lifeward" | "stormwall" | "starfall" | "staggerblow" | "rallyingcry" | "leap" | "earthquake" | "aftershock" | "guardianleap" | "laststand";
@@ -762,7 +767,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             const lunge = stab ? stab.push : lungePush(heading, pierceTarget(now, me, heading, shownMonsters, pierceCharge(level, held).reach).distance);
             if (lunge) own = pushOwn(own, lunge);
             lungeUntil = now + (stab ? stab.moveMs : lungeMs(lunge?.left ?? 0));
-            effects = [...effects, { id: id(), kind: "trail", skill: skill === "pierce" ? "pierce" : "twinstab", from: { x: me.x, z: me.z }, to: pushEnd(me, lunge, map), at: now }];
+            effects = [...effects, { id: id(), kind: "trail", skill: skill === "pierce" ? "pierce" : "twinstab", from: { x: me.x, z: me.z }, to: pushEnd(me, lunge, map), at: now, cast: skill }];
           }
           put(ws0, { t: "skill", skill, phase: "release", aim, ...(stickPushed(stick) ? { steered: true } : {}), ...(ground ? { spot: ground.offset } : {}), heldMs: held, ...timing(), at: Date.now() });
           continue;
@@ -795,12 +800,12 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (push && isTeleportSkill(skill)) {
           const landed = teleportEnd(skill, me, push, map);
           own = blinkOwn(own, landed, local);
-          effects = [...effects, { id: id(), kind: "trail", skill: "blink", from: { x: me.x, z: me.z }, to: landed, at: now }];
+          effects = [...effects, { id: id(), kind: "trail", skill: "blink", from: { x: me.x, z: me.z }, to: landed, at: now, cast: skill }];
         } else if (push) {
           own = pushOwn(own, push);
           if (isRushSkill(skill)) lungeUntil = now + (motion?.moveMs ?? 0);
           const trail = skill === "dash" || isDodgeSkill(skill) || isRushSkill(skill) || isRollSkill(skill) ? trailOf(skill) : null;
-          if (trail) effects = [...effects, { id: id(), kind: "trail", skill: trail, from: { x: me.x, z: me.z }, to: pushEnd(me, push, map), at: now }];
+          if (trail) effects = [...effects, { id: id(), kind: "trail", skill: trail, from: { x: me.x, z: me.z }, to: pushEnd(me, push, map), at: now, cast: skill }];
         }
         put(ws0, { t: "skill", skill, phase: "cast", aim, ...timing(), at: Date.now() });
       }

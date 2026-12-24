@@ -89,6 +89,10 @@ const sharesFrom = (group: Doc<"devotionalGroups">, member: Doc<"devotionalGroup
     ? member.joinedOn
     : group.startDate;
 
+/** What a member's devotionals share in this group before their own setting: never more than they agreed to. */
+const agreedLevel = (group: Doc<"devotionalGroups">, member: Doc<"devotionalGroupMembers">) =>
+  member.email === group.ownerEmail ? group.sharingLevel : effectiveSharingLevel(group.sharingLevel, member.sharingLevel);
+
 const membersOnDay = (
   group: Doc<"devotionalGroups">,
   members: Doc<"devotionalGroupMembers">[],
@@ -219,6 +223,7 @@ export const mySummary = query({
         startDate: group.startDate,
         endDate: group.endDate,
         sharingLevel: group.sharingLevel,
+        agreedLevel: agreedLevel(group, membership),
         ownerEmail: group.ownerEmail,
         ownerName: await cachedName(group.ownerEmail),
         isOwner: group.ownerEmail === email,
@@ -243,12 +248,13 @@ export const mySummary = query({
         groupId: group._id,
         groupName: group.name,
         ownerName: await cachedName(group.ownerEmail),
+        sharingLevel: group.sharingLevel,
         invitedAt: invite.invitedAt,
       });
     }
     invites.sort((a, b) => b.invitedAt - a.invitedAt);
 
-    const defaultGroupLevel = highestSharingLevel(groups.map((g) => g.sharingLevel));
+    const defaultGroupLevel = highestSharingLevel(groups.map((g) => g.agreedLevel));
     return {
       groups,
       invites,
@@ -307,9 +313,9 @@ export const mySharingContext = query({
     for (const row of memberRows) {
       const group = await ctx.db.get("devotionalGroups", row.groupId);
       if (!group) continue;
-      allLevels.push(group.sharingLevel);
+      allLevels.push(agreedLevel(group, row));
       if (dayKey && isDateInRange(dayKey, group.startDate, group.endDate)) {
-        dateLevels.push(group.sharingLevel);
+        dateLevels.push(agreedLevel(group, row));
       }
     }
     const defaultGroupLevel =
@@ -341,6 +347,7 @@ export const getGroup = query({
         id: group._id,
         name: group.name,
         ownerName,
+        sharingLevel: group.sharingLevel,
       };
     }
 
@@ -419,7 +426,7 @@ export const getGroup = query({
       isOwner,
       memberCount: memberRows.length,
       personalSharingLevel,
-      effectiveMyLevel: effectiveSharingLevel(group.sharingLevel, personalSharingLevel),
+      effectiveMyLevel: effectiveSharingLevel(agreedLevel(group, membership), personalSharingLevel),
       todayDone,
       todayTotal,
       meDoneToday,
@@ -513,7 +520,7 @@ export const dayDetail = query({
           personalLevelOf(ctx, row.email),
         ]);
         const done = isDevotionalDone(devotional);
-        const level = effectiveSharingLevel(group.sharingLevel, personalLevel);
+        const level = effectiveSharingLevel(agreedLevel(group, row), personalLevel);
         const showPassage = done && (level === "passage" || level === "everything");
         const showEverything = done && level === "everything";
         return {
@@ -663,10 +670,15 @@ export const update = mutation({
       .query("devotionalGroupMembers")
       .withIndex("by_groupId_and_status", (q) => q.eq("groupId", group._id))
       .take(MEMBER_LIMIT);
+    const { startDate, endDate, sharingLevel } = checked.normalized;
     for (const row of rows) {
-      if (row.groupEndDate !== checked.normalized.endDate) {
-        await ctx.db.patch("devotionalGroupMembers", row._id, { groupEndDate: checked.normalized.endDate });
-      }
+      const joined = row.status === "member" && row.email !== group.ownerEmail;
+      const changes = {
+        ...(row.groupEndDate !== endDate ? { groupEndDate: endDate } : {}),
+        ...(joined && sharingLevel !== group.sharingLevel && !row.sharingLevel ? { sharingLevel: group.sharingLevel } : {}),
+        ...(joined && startDate < group.startDate && !row.joinedOn ? { joinedOn: group.startDate } : {}),
+      };
+      if (Object.keys(changes).length > 0) await ctx.db.patch("devotionalGroupMembers", row._id, changes);
     }
     return null;
   },
@@ -760,6 +772,8 @@ export const respondInvite = mutation({
   args: {
     groupId: v.id("devotionalGroups"),
     accept: v.boolean(),
+    // The level the invite showed. Left out by apps from before it.
+    sharingLevel: v.optional(devotionalSharingLevelValidator),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -776,6 +790,7 @@ export const respondInvite = mutation({
         status: "member",
         joinedAt: now,
         joinedOn: sydneyDateTime(now).date,
+        sharingLevel: effectiveSharingLevel(group.sharingLevel, args.sharingLevel),
         groupEndDate: group.endDate,
       });
       await ctx.db.patch("devotionalGroups", group._id, {
@@ -785,6 +800,20 @@ export const respondInvite = mutation({
       await ctx.db.delete("devotionalGroupMembers", membership._id);
     }
     await markGroupNotificationsRead(ctx, email, group._id);
+    return null;
+  },
+});
+
+/** A member agrees to share more. `sharingLevel` is the level they were shown; what is kept is never above the group's. */
+export const agreeToSharingLevel = mutation({
+  args: { groupId: v.id("devotionalGroups"), sharingLevel: devotionalSharingLevelValidator },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const email = await requireEmail(ctx);
+    const group = await ctx.db.get("devotionalGroups", args.groupId);
+    const membership = await membershipOf(ctx, args.groupId, email);
+    if (!group || membership?.status !== "member") throw new ConvexError("You aren't in this group.");
+    await ctx.db.patch("devotionalGroupMembers", membership._id, { sharingLevel: effectiveSharingLevel(group.sharingLevel, args.sharingLevel) });
     return null;
   },
 });

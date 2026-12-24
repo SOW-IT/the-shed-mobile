@@ -177,9 +177,7 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
   return (
     <View style={{ gap: spacing.lg, paddingBottom: spacing.xl }}>
       {yearPicker}
-      {editable ? null : (
-        <Muted>Only the Finance Head, whoever covers for them, and admins can change these.</Muted>
-      )}
+      {editable ? null : <Muted>Only the Finance Head and admins can change these.</Muted>}
       <ErrorBanner message={error} />
       <View style={{ gap: spacing.md }}>
         <SectionTitle chip={year}>Budget Manager</SectionTitle>

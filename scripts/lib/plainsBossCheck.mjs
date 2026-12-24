@@ -269,13 +269,16 @@ export const teleport = async (page, map, title) => {
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
 };
 
-/** Which way ArrowUp walks on this camera: a short step tells. */
+/** Which way ArrowUp walks on this camera: a short step tells. Against the top fence there is no step up, so one down tells instead. */
 export const upIsMinusZ = async (page) => {
-  const before = await page.evaluate(() => window.seen.me.z);
-  await page.keyboard.down("ArrowUp");
-  await page.waitForFunction((z) => Math.abs(window.seen.me.z - z) > 0.2, before, { timeout: 5000 });
-  await page.keyboard.up("ArrowUp");
-  return (await page.evaluate(() => window.seen.me.z)) < before;
+  for (const key of ["ArrowUp", "ArrowDown"]) {
+    const before = await page.evaluate(() => window.seen.me.z);
+    await page.keyboard.down(key);
+    const moved = await page.waitForFunction((z) => Math.abs(window.seen.me.z - z) > 0.2, before, { timeout: 5000 }).then(() => true, () => false);
+    await page.keyboard.up(key);
+    if (moved) return (await page.evaluate(() => window.seen.me.z)) < before === (key === "ArrowUp");
+  }
+  throw new Error("neither ArrowUp nor ArrowDown walks the fighter");
 };
 
 /** The keys that step the Warrior by (dx, dz), each axis only past `dead`. */
