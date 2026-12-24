@@ -335,6 +335,8 @@ describe("Smoke Screen, hit from inside", () => {
     const field = rogue(taking("smokescreen"));
     rogue([], "inside", { x: 1, z: 0 }, field);
     const [hit, other] = monsters(field, [{ x: 1, z: 1.4 }, { x: -3, z: 3 }], "slime", { restUntil: 0, chasing: "inside" });
+    // Lost in the cloud, it doesn't wander out of the teammate's reach.
+    hit.restUntil = Infinity;
     other.chasing = "me";
     press(field, "dodge");
     run(field, STEP_MS);

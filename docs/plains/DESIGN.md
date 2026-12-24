@@ -1647,7 +1647,7 @@ Daniel, 8 Dec: "improve the skills UI so it looks more appealing instead of too 
 Daniel, 7 Dec: "for an area control the different lvld mobs separately instead of it choosing randomly after killing a mob, because sometimes there's just one type of mob".
 
 - **Before**: every spawn rolled its kind from the map's list, so a few kills could leave a map all one kind.
-- **Shares** (`monsterShares`): a map's `monsterCount` split by how often its `monsters` list names each kind, by largest remainder, ties to the kind listed first. The Plains 1 is all green snails; every other map lists one kind twice (2 to 1), so one person gets 5 and 3, two get 7 and 3, three 8 and 4, and the 20 cap 13 and 7. The total, `RESPAWN_MS`, `spawnSpot` and bosses are unchanged.
+- **Shares** (`monsterShares`): a map's `monsterCount` split by how often its `monsters` list names each kind, by largest remainder, ties to the kind listed first. The Plains 1 is all green snails; every other map lists one kind twice (2 to 1), so 8 monsters are 5 and 3, 10 are 7 and 3, 12 are 8 and 4, and the 20 cap 13 and 7. The total, `RESPAWN_MS`, `spawnSpot` and bosses are unchanged.
 - **Respawns**: a kill pushes its kind onto `Field.owed` beside its `respawns` time; every respawn waits the same 4 s, so they come due in kill order and each brings back the kind that died. The first fill, and places that open when someone joins, go to the kind furthest under its share. A due respawn whose kind is already at its share (someone left, or a field from before shares) goes to the kind furthest under instead, so a lopsided field evens out as kills happen.
 - **Older apps**: nothing they read changes: the same monsters, kinds and messages, only fewer runs of one kind.
 - **Tests**: `shared/plainsSpawnKinds.test.ts` (shares on every map and people count; the first fill at shares on every map; 300 kills, faster than respawns, on two-kind maps and a three-kind list keep alive plus owed at the shares, with respawns in kill order and of the killed kind; killing only red snails 100 times; a field of all one kind evens out; a join and a leave). A spawn still draws the random number that used to pick the kind, so spots, headings and the pinned replays are unchanged.
@@ -3299,3 +3299,28 @@ Daniel, 23 Dec: "reduce all quests coins by 30% again". The same rule as 15 Dec,
 - **Older apps** show the old amount on the quest card and the class tab until they update; Convex pays the new one, and
   the "+N coins" on a claim shows what was paid. Coins already paid stay paid.
 - **Tests**: `shared/plainsCoins.test.ts` takes the third cut from the 15 Dec amounts.
+
+## Fewer monsters with few people there (23 Dec 2026, `feat/plains-fewer-mobs`)
+
+Daniel, 23 Dec: "improve performance and have less mobs on the area at default (unless more people join)".
+
+- **The count** (`monsterCount`, before the map's ground and `crowd`): 5 for one person (8 before), 8 for two (10), 11
+  for three (12), then 6 and 2 a person up to 20, as before. The smaller of the two lines counts:
+  `min(20, 6 + 2 x people, 2 + 3 x people)`. The Mountains 1 has 8 for one person (13 before).
+- **Every kind is always there**: never fewer monsters than the map lists kinds (`monstersFor`), and 2 of each where
+  there is room (`LEAST_OF_A_KIND`), taken from the kind with the most. By share alone, one person had 1 pig on The Beach
+  1, and so on for the rarest kind of six maps, each asked for by quests. Bosses and The Metro 2's eels are extra.
+- **Joining and leaving**: someone joining brings the new places at once; when someone leaves nothing vanishes, and the
+  extra ones go by not coming back once beaten. With fewer than four people left, a kind beaten to its last one does
+  come back, over the count or not, so nobody waits for a quest's monster (Fable on #1060).
+- **The pace.** One player with a script's perfect aim, basic swings, 60 minutes a map, kills a minute before and after:
+  The Plains 1 11.2 and 10.0; The Mountains 1 7.3 and 5.8 (Warrior), 4.0 and 3.9 (Archer); The Caverns 2 8.3 and 7.4,
+  4.9 and 4.6. It is the longer walk: a map was never empty, even for one hitting six times as hard. `RESPAWN_MS` stays
+  4 s: 2 s would add at most 1 kill a minute. Quest counts, EXP, coins and monster strength are unchanged.
+- **Older apps** see fewer monsters and play on: only the room counts them, and phones draw what it sends.
+- **Tests**: the counts in `shared/plains.test.ts`; every kind on every map, and a join and a leave, in
+  `shared/plainsSpawnKinds.test.ts`; the spacing rule in `shared/plainsLayout.test.ts` at two people, who get what one
+  did, and within 30% alone, where rounding 4 to 8 monsters moves it more.
+- **Quests alone**, on the six maps with a rare kind, in the same model: 8% to 45% longer for a Warrior (Molehills 2.0
+  to 2.9 minutes, the most) and up to 18% for an Archer, from the longer walk. The wait between two of the rare kind is
+  what it was: 12 s for pigs, 13 s for lobsters, 22 s for boulder bugs.

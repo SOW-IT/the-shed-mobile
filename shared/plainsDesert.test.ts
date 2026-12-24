@@ -82,6 +82,8 @@ const fieldWith = (map: PlainsMap, fighters: { id: string; at: { x: number; z: n
   for (const f of fighters) addFighter(field, newFighter(f.id, { level: LEVEL, exp: 0 }, f.at, START));
   field.monsters = m ? [m] : [];
   field.respawns = [];
+  // Past the ids given here, so what fills the map beside them never shares one.
+  field.nextId = 100;
   field.bossAt = null;
   return field;
 };
@@ -224,9 +226,9 @@ describe("the scorpion's poison (\"a hit leaves a short damage-over-time\")", ()
 
 describe("how many monsters The Desert holds (map-layouts.md: 1.5 times the monsters at most, and never above the cap)", () => {
   test.each([
-    ["desert1", [12, 15, 21, 24]],
-    ["desert2", [12, 15, 21, 24]],
-    ["desert3", [10, 12, 17, 24]],
+    ["desert1", [8, 12, 21, 24]],
+    ["desert2", [7, 12, 21, 24]],
+    ["desert3", [6, 10, 17, 24]],
   ] as const)("%s with 1, 2, 4 and 7 people", (map, counts) => {
     expect([1, 2, 4, 7].map((people) => monstersFor(map, people))).toEqual(counts);
     for (const [i, people] of [1, 2, 4, 7].entries()) expect(counts[i]).toBeLessThanOrEqual(Math.ceil(monstersFor("plains1", people) * 1.55));
