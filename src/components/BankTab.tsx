@@ -11,6 +11,7 @@ import {
   ConfirmDialog,
   ACCOUNT_NUMBER_MAX_LENGTH,
   BSB_LENGTH,
+  SHORT_BSB,
   digitsOnly,
   ErrorBanner,
   errorMessage,
@@ -188,6 +189,10 @@ export const BankTab = () => {
   };
 
   const save = async () => {
+    if (bsbDraft.length !== BSB_LENGTH) {
+      setError(SHORT_BSB);
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
