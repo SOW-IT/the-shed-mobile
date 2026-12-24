@@ -232,6 +232,16 @@ try {
   await page.setViewportSize(ROOMY);
   await teleportFromGarden(page, "mountains2", "The Mountains 2");
   await page.getByTestId("plains-minimap-portal-mountains3").waitFor({ state: "attached" });
+  for (const layer of ["near", "far"]) {
+    const tiles = page.getByTestId("plains-snow-" + layer);
+    await tiles.first().locator("img").evaluate((img) => img.decode());
+    const coverage = await tiles.first().evaluate((tile) => {
+      const viewport = tile.closest('[data-testid="plains-snowfall"]').getBoundingClientRect();
+      const { width, height } = tile.getBoundingClientRect();
+      return width >= viewport.width + 12 && height > 0 && tile.parentElement.childElementCount === Math.ceil(viewport.height / height) + 1;
+    });
+    await expect(page, layer + " snow covers the viewport with one extra row to wrap", coverage);
+  }
   await expect(page, "a monster of The Mountains 2 comes into view", monsterInView(page, "mountains2"));
   await page.screenshot({ path: `${OUT}/plains-mountains-2.png` });
 
@@ -253,15 +263,18 @@ try {
     return [-5.4, 7.4].map((z) => red(z - 0.3) - red(z + 1.26));
   });
   await expect(page, "both Great Yeti shelf drifts have a bright crest above their blue lip", drifts.every((contrast) => contrast > 35));
+  // The lit map's snow is one repeated picture a layer. Each slides by up to two of its tiles, so it must cover the screen from wherever it is.
   for (const layer of ["near", "far"]) {
-    const tiles = page.getByTestId("plains-snow-" + layer);
-    await tiles.first().locator("img").evaluate((img) => img.decode());
-    const coverage = await tiles.first().evaluate((tile) => {
-      const viewport = tile.closest('[data-testid="plains-snowfall"]').getBoundingClientRect();
-      const { width, height } = tile.getBoundingClientRect();
-      return width >= viewport.width + 12 && height > 0 && tile.parentElement.childElementCount === Math.ceil(viewport.height / height) + 1;
+    const covered = await page.getByTestId("plains-snow-" + layer).evaluate(async (snow) => {
+      for (let frame = 0; frame < 90; frame++) {
+        const box = snow.getBoundingClientRect();
+        const screen = document.querySelector('[data-testid="plains"]').getBoundingClientRect();
+        if (box.left > screen.left || box.top > screen.top || box.right < screen.right || box.bottom < screen.bottom) return false;
+        await new Promise((next) => requestAnimationFrame(next));
+      }
+      return true;
     });
-    await expect(page, layer + " snow covers the viewport with one extra row to wrap", coverage);
+    await expect(page, layer + " snow covers the lit map's whole screen as it blows", covered);
   }
   await expect(page, "a monster of The Mountains 3 comes into view", monsterInView(page, "mountains3"));
   await page.screenshot({ path: `${OUT}/plains-mountains-3.png` });

@@ -4,6 +4,8 @@ import { plains as colours } from "../palette";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { MONSTER_ART, SPOIL_ART } from "./plainsArt";
 import { depthOf, laneOnScreen, TILT, type PlainsCamera } from "./plainsCamera";
+import { Streak } from "./fxParts";
+import { warned } from "./warned";
 
 type Spot = { x: number; z: number };
 
@@ -114,13 +116,23 @@ const FlyerWarning = ({ kind, r, k, fill }: { kind: MonsterKind; r: number; k: n
   );
 };
 
-const Ring = ({ cam, at: spot, radius, fill, owner, kind }: { kind?: MonsterKind; cam: PlainsCamera; at: Spot; radius: number; fill: number; owner: number }) => {
+/** The birds' attacks are marked in plain red, with none of the outlines of `warned` (Daniel, 23 and 24 Dec 2026: "I just want the red circle", and for the hawk "the line with the arrows"). */
+const BIRDS: readonly MonsterKind[] = ["eagle", "hawk", "vulture"];
+
+/** The rim of a bird's circle on a lit map: thicker than the 2.5 it has elsewhere. */
+const DUSK_RIM = 4;
+
+const Ring = ({ cam, at: spot, radius, fill, owner, kind, plain = false, lit = false }: { kind?: MonsterKind; /** Red alone: a bird's. */ plain?: boolean; /** On a lit map, where a bird's red is brighter. */ lit?: boolean; cam: PlainsCamera; at: Spot; radius: number; fill: number; owner: number }) => {
   const at = cam.project([spot.x, 0, spot.z]);
   const width = radius * 2 * cam.k;
   const height = width * TILT;
+  const dusk = plain && lit;
+  // Within the rim, so a full circle's fill doesn't dull it.
+  const rim = dusk ? DUSK_RIM * 2 : 0;
   return (
-    <View pointerEvents="none" style={[styles.ring, { left: at.x - width / 2, top: at.y - height / 2, width, height, borderRadius: width / 2 }]} testID={markId(owner)}>
-      <View style={{ width: width * fill, height: height * fill, borderRadius: width / 2, backgroundColor: colours.stompFill }} />
+    <View pointerEvents="none" style={[styles.ring, plain ? null : warned.edge, dusk ? styles.dusk : null, { left: at.x - width / 2, top: at.y - height / 2, width, height, borderRadius: width / 2 }]} testID={markId(owner)}>
+      <View style={{ width: (width - rim) * fill, height: (height - rim) * fill, borderRadius: width / 2, backgroundColor: dusk ? colours.duskFill : plain ? colours.stompFill : colours.warnFill }} />
+      {plain ? null : <View style={[warned.line, { borderRadius: width / 2 }]} />}
       {kind ? <FlyerWarning kind={kind} r={width / 2} k={cam.k} fill={fill} /> : null}
     </View>
   );
@@ -133,21 +145,23 @@ const markId = (owner: number) => `plains-move-mark-${owner}`;
  * The red mark a monster's special move puts on the ground from the start of its wind-up until it lands (Daniel,
  * 6 Dec, Q84: "wind-up + ground mark"): a lane for a lunge, a ring for a throw. It fills as the wind-up runs. A star
  * has a ring for each of its coconuts, and a barrage one for each coconut from when it is thrown until it lands.
+ * `lit`: the map is drawn with its lighting (Mood.tsx).
  */
-export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCamera; map: PlainsMap; kind: MonsterKind; move: Move; now: number; owner: number }) => {
+export const MoveMark = ({ cam, map, kind, move, now, owner, lit = false }: { lit?: boolean; cam: PlainsCamera; map: PlainsMap; kind: MonsterKind; move: Move; now: number; owner: number }) => {
   const spec = moveSpecFor(kind, move);
   if (!spec) return null;
+  const plain = BIRDS.includes(kind);
   if (spec.kind === "barrage") {
     const flying = shotsInFlight(spec, move, now);
     // A flier's (the vulture's) first bone is marked from the start of its wind-up, where it will fall: the mark follows
     // whoever it chases until the bone is let go (Fable on #984).
     if (flying.length === 0 && flightOf(kind) === spec && !move.shots?.length && now < shotAt(spec, move, 0)) {
-      return <Ring cam={cam} at={move.to} radius={spec.radius} fill={Math.max(0.12, Math.min(1, (now - move.at) / spec.windupMs))} owner={owner} />;
+      return <Ring cam={cam} at={move.to} radius={spec.radius} fill={Math.max(0.12, Math.min(1, (now - move.at) / spec.windupMs))} owner={owner} plain={plain} lit={lit} />;
     }
     return flying.length === 0 ? null : (
       <>
         {flying.map((shot) => (
-          <Ring key={shot.at} cam={cam} at={shot.to} radius={spec.radius} fill={Math.max(0.12, Math.min(1, (now - shot.at) / spec.flightMs))} owner={owner} />
+          <Ring key={shot.at} cam={cam} at={shot.to} radius={spec.radius} fill={Math.max(0.12, Math.min(1, (now - shot.at) / spec.flightMs))} owner={owner} plain={plain} lit={lit} />
         ))}
       </>
     );
@@ -166,7 +180,7 @@ export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCame
   }
   const shape = markShape(move.kind);
   if (shape === "none") return null;
-  if (shape === "ring") return <Ring kind={kind} cam={cam} at={move.to} radius={spec.radius} fill={fill} owner={owner} />;
+  if (shape === "ring") return <Ring kind={kind} cam={cam} at={move.to} radius={spec.radius} fill={fill} owner={owner} plain={plain} lit={lit} />;
   if (shape === "cone") return <Cone cam={cam} move={move} spec={spec} fill={fill} owner={owner} />;
   if (shape === "lanes") {
     return (
@@ -179,14 +193,14 @@ export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCame
   }
   return (
     <>
-      <Lane cam={cam} from={move.from} to={move.to} radius={spec.radius} fill={fill} owner={owner} />
-      {spec.high !== undefined ? <StrafeArrows cam={cam} move={move} radius={spec.radius} fill={fill} /> : null}
+      <Lane cam={cam} from={move.from} to={move.to} radius={spec.radius} fill={fill} owner={owner} plain={plain} lit={lit} />
+      {spec.high !== undefined ? <StrafeArrows cam={cam} move={move} radius={spec.radius} fill={fill} lit={lit} /> : null}
     </>
   );
 };
 
 /** The hawk's strafe: chevrons down its lane, the way it will come, brighter as the wind-up runs. */
-const StrafeArrows = ({ cam, move, radius, fill }: { cam: PlainsCamera; move: Move; radius: number; fill: number }) => {
+const StrafeArrows = ({ cam, move, radius, fill, lit }: { lit: boolean; cam: PlainsCamera; move: Move; radius: number; fill: number }) => {
   const a = cam.project([move.from.x, 0, move.from.z]);
   const b = cam.project([move.to.x, 0, move.to.z]);
   const angle = Math.atan2(b.y - a.y, b.x - a.x);
@@ -196,7 +210,7 @@ const StrafeArrows = ({ cam, move, radius, fill }: { cam: PlainsCamera; move: Mo
       {[0.3, 0.5, 0.7, 0.9].map((part) => (
         <View
           key={part}
-          style={{ position: "absolute", left: a.x + (b.x - a.x) * part - size / 2, top: a.y + (b.y - a.y) * part - size / 2, width: size, height: size, borderTopWidth: 3, borderRightWidth: 3, borderColor: colours.stompRing, opacity: 0.3 + 0.7 * fill, transform: [{ rotate: `${angle + Math.PI / 4}rad` }] }}
+          style={{ position: "absolute", left: a.x + (b.x - a.x) * part - size / 2, top: a.y + (b.y - a.y) * part - size / 2, width: size, height: size, borderTopWidth: 3, borderRightWidth: 3, borderColor: lit ? colours.duskRing : colours.stompRing, opacity: 0.3 + 0.7 * fill, transform: [{ rotate: `${angle + Math.PI / 4}rad` }] }}
         />
       ))}
     </View>
@@ -204,17 +218,18 @@ const StrafeArrows = ({ cam, move, radius, fill }: { cam: PlainsCamera; move: Mo
 };
 
 /** A lane on the ground, filling from its start as `fill` goes to 1: a monster's lunge, or a train's warning on The Metro (`testID` its own). */
-export const Lane = ({ cam, from, to, radius, fill, owner, testID = markId(owner) }: { cam: PlainsCamera; from: Spot; to: Spot; radius: number; fill: number; owner: number; testID?: string }) => {
+export const Lane = ({ cam, from, to, radius, fill, owner, plain = false, lit = false, testID = markId(owner) }: { /** Red alone: a bird's. */ plain?: boolean; /** On a lit map, where a bird's red is brighter. */ lit?: boolean; cam: PlainsCamera; from: Spot; to: Spot; radius: number; fill: number; owner: number; testID?: string }) => {
   const a = cam.project([from.x, 0, from.z]);
   const b = cam.project([to.x, 0, to.z]);
   const { long, thick, angle } = laneOnScreen(a, b, radius, cam.k);
   return (
     <View
       pointerEvents="none"
-      style={[styles.lane, { left: (a.x + b.x) / 2 - long / 2, top: (a.y + b.y) / 2 - thick / 2, width: long, height: thick, borderRadius: thick / 2, transform: [{ rotate: `${angle}rad` }] }]}
+      style={[styles.lane, plain ? null : warned.edge, plain && lit ? styles.duskLane : null, { left: (a.x + b.x) / 2 - long / 2, top: (a.y + b.y) / 2 - thick / 2, width: long, height: thick, borderRadius: thick / 2, transform: [{ rotate: `${angle}rad` }] }]}
       testID={testID}
     >
-      <View style={{ width: long * fill, height: thick, borderRadius: thick / 2, backgroundColor: colours.stompFill }} />
+      <View style={{ width: long * fill, height: thick, borderRadius: thick / 2, backgroundColor: plain ? colours.stompFill : colours.warnFill }} />
+      {plain ? null : <View style={[warned.line, { borderRadius: thick / 2 }]} />}
     </View>
   );
 };
@@ -227,13 +242,26 @@ const Cone = ({ cam, move, spec, fill, owner }: { cam: PlainsCamera; move: Move;
   const onScreen = (share: number) => breathMarkCorners(move, spec, share).map((p) => cam.project([p.x, 0, p.z]));
   return (
     <View pointerEvents="none" style={styles.shot} testID={markId(owner)}>
-      <ScreenTriangle corners={onScreen(1)} colour={colours.stompFill} />
-      <ScreenTriangle corners={onScreen(Math.max(0.12, fill))} colour={colours.stompFill} />
+      <ScreenTriangle corners={onScreen(1)} colour={colours.warnFill} />
+      <ScreenTriangle corners={onScreen(Math.max(0.12, fill))} colour={colours.warnFill} />
+      <Outline corners={onScreen(1)} />
     </View>
   );
 };
 
 type ScreenSpot = { x: number; y: number };
+
+const SIDES = [[0, 1], [1, 2], [2, 0]] as const;
+const OUTLINE = [
+  { colour: colours.warnDeep, thick: 6.5 },
+  { colour: colours.warnLight, thick: 2 },
+];
+/** The cone's edge, as its fill alone can be too near the ground: the light line of `warned`, in its dark one. */
+const Outline = ({ corners }: { corners: readonly ScreenSpot[] }) => (
+  <>
+    {OUTLINE.map(({ colour, thick }) => SIDES.map(([a, b]) => <Streak key={`${colour}${a}`} a={corners[a]} b={corners[b]} thick={thick} colour={colour} opacity={1} />))}
+  </>
+);
 
 /**
  * A triangle on screen through three points, as two right triangles: split by the height from the corner with the
@@ -450,5 +478,7 @@ const styles = StyleSheet.create({
   centre: { position: "absolute", width: 0, height: 0 },
   ring: { position: "absolute", borderWidth: 2.5, borderColor: colours.stompRing, alignItems: "center", justifyContent: "center" },
   lane: { position: "absolute", borderWidth: 2.5, borderColor: colours.stompRing, justifyContent: "center", overflow: "hidden" },
+  dusk: { borderWidth: DUSK_RIM, borderColor: colours.duskRing, backgroundColor: colours.duskDisc },
+  duskLane: { borderColor: colours.duskRing },
   shot: { position: "absolute", left: 0, top: 0 },
 });
