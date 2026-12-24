@@ -8,6 +8,23 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.247] - 2026-12-24
+
+### Changed
+- **For developers: steadier Plains checks.** Now that one person meets fewer monsters, the checks walk up to one rather than wait for one to wander into view, so pull requests stop failing by chance. Nothing in the app changes.
+
+## [2.17.246] - 2026-12-24
+
+### Added
+- **Beat: choose how fast the notes come down.** Speed is next to Timing, before a song and when you pause: from 0.5x to 3x, with a small road that shows it as you choose. Only the look changes. The music, when to tap, the scoring and the leaderboards stay the same, and 1x is the speed it always was. Your phone remembers it, signed in or not.
+
+## [2.17.245] - 2026-12-24
+
+### Fixed
+- **A failed roll-call action no longer shows a tick.** When a sign-in, sign-out, guest or edit fails, or a song request can't be deleted or asked for again, the message has a warning icon.
+- **Screen readers read errors out.** Error messages are announced when they appear, on iPhone and the web. On iPhone, the short messages at the bottom of the screen are too.
+- **An error from one sheet no longer follows you to another.** On requests, grievances and members, a failed action's message stayed after you closed its sheet, and showed again in the next one you opened.
+
 ## [2.17.244] - 2026-12-24
 
 ### Changed

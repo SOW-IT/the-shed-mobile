@@ -3,6 +3,8 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { monsterInView } from "../../lib/plainsFighter.mjs";
+import { traceWalker, walkToGate } from "../../lib/plainsWalkToGate.mjs";
 import { HIGHLANDS_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -13,14 +15,10 @@ const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-plains-highlands";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
-const STEP_TIMEOUT_MS = 8_000;
-const MAX_STEPS = 80;
 const MAX_TELEPORT_TRIES = 4;
 const MAX_WALK_TRIES = 3;
 const ARRIVE_MS = 12_000;
 const LEAVE_TRY_MS = 10_000;
-const DEAD_ZONE_PX = 2;
-const SETTLE_FRAMES = 18;
 const MAX_PANS = 12;
 const PAN_STEP_PX = 200;
 const SPOT_MARGIN_PX = 28;
@@ -38,75 +36,6 @@ const expect = async (page, what, ok) => {
   if (!(await ok)) {
     failures.push(what);
     await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
-
-const centreOf = (page, testId) =>
-  page.evaluate((id) => {
-    const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
-    return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null;
-  }, testId);
-
-const walkOnto = async (page, dotId, arrived) => {
-  const held = new Set();
-  const hold = async (want) => {
-    for (const key of [...held])
-      if (!want.has(key)) {
-        await page.keyboard.up(key);
-        held.delete(key);
-      }
-    for (const key of want)
-      if (!held.has(key)) {
-        await page.keyboard.down(key);
-        held.add(key);
-      }
-  };
-  try {
-    for (let step = 0; step < MAX_STEPS; step++) {
-      if ((await page.getByTestId(arrived).count()) > 0) {
-        await hold(new Set());
-        const stayed = await page.evaluate(
-          ([done, frames]) =>
-            new Promise((resolve) => {
-              let seen = 0;
-              const tick = () => {
-                if (!document.querySelector(`[data-testid="${done}"]`)) return resolve(false);
-                if (++seen >= frames) return resolve(true);
-                requestAnimationFrame(tick);
-              };
-              requestAnimationFrame(tick);
-            }),
-          [arrived, SETTLE_FRAMES],
-        );
-        if (stayed || (await page.getByTestId(dotId).count()) === 0) return true;
-        continue;
-      }
-      const me = await centreOf(page, "plains-minimap-me");
-      const portal = await centreOf(page, dotId);
-      if (!me || !portal) return false;
-      const want = new Set();
-      if (portal.x - me.x > DEAD_ZONE_PX) want.add("ArrowRight");
-      if (me.x - portal.x > DEAD_ZONE_PX) want.add("ArrowLeft");
-      if (portal.y - me.y > DEAD_ZONE_PX) want.add("ArrowDown");
-      if (me.y - portal.y > DEAD_ZONE_PX) want.add("ArrowUp");
-      await hold(want);
-      if (want.size === 0) {
-        await page.getByTestId(arrived).waitFor({ timeout: STEP_TIMEOUT_MS });
-        return true;
-      }
-      await page.waitForFunction(
-        ([from, near, done]) => {
-          if (document.querySelector(`[data-testid="${done}"]`)) return true;
-          const box = document.querySelector('[data-testid="plains-minimap-me"]')?.getBoundingClientRect();
-          return !!box && Math.hypot(box.left + box.width / 2 - from.x, box.top + box.height / 2 - from.y) > near;
-        },
-        [me, DEAD_ZONE_PX / 2, arrived],
-        { timeout: STEP_TIMEOUT_MS },
-      );
-    }
-    return false;
-  } finally {
-    await hold(new Set());
   }
 };
 
@@ -130,16 +59,14 @@ const arriveIn = async (page, title) => {
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
 };
 
-const walkThrough = async (page, dotId, title) => {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      await walkOnto(page, dotId, "plains-portal-timer");
-      await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor({ timeout: ARRIVE_MS });
-      return true;
-    } catch (error) {
-      if (attempt === MAX_WALK_TRIES) throw error;
-    }
+// By the room's route finder (walkToGate): the walk up to a monster leaves the Warrior anywhere on the map, and a
+// straight walk back can stop against a rock. A try ends only when the next map's title shows.
+const walkThrough = async (page, map, to, title) => {
+  for (let attempt = 1; attempt <= MAX_WALK_TRIES; attempt++) {
+    if (!(await walkToGate(page, map, to, "plains-portal-timer"))) continue;
+    if (await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor({ timeout: ARRIVE_MS }).then(() => true, () => false)) return true;
   }
+  return false;
 };
 
 const teleportFromGarden = async (page, map, title) => {
@@ -199,6 +126,7 @@ const insideWindow = (page) =>
 try {
   const page = await (await browser.newContext({ ...PINNED, viewport: SMALL_PHONE, deviceScaleFactor: 2 })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
+  await page.addInitScript(traceWalker);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
@@ -219,21 +147,21 @@ try {
   await teleportFromGarden(page, "highlands2", "The Highlands 2");
   await page.getByTestId("plains-minimap-portal-ruins1").waitFor({ state: "attached" });
   await expect(page, "The Highlands 2 has no shut gate any more", (await page.getByTestId("plains-minimap-shut").count()) === 0);
-  await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
+  await expect(page, "a monster of The Highlands 2 comes into view", monsterInView(page, "highlands2"));
   await page.screenshot({ path: `${OUT}/plains-highlands-2.png` });
 
   await toGarden(page);
   await teleportFromGarden(page, "highlands3", "The Highlands 3");
   await page.getByTestId("plains-minimap-portal-highlands2").waitFor({ state: "attached" });
-  await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
+  await expect(page, "a monster of The Highlands 3 comes into view", monsterInView(page, "highlands3"));
   await page.screenshot({ path: `${OUT}/plains-highlands-3.png` });
 
   await toGarden(page);
   await teleportFromGarden(page, "highlands1", "The Highlands 1");
   await page.getByTestId("plains-minimap-portal-forest3").waitFor({ state: "attached" });
-  await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
+  await expect(page, "a monster of The Highlands 1 comes into view", monsterInView(page, "highlands1"));
   await page.screenshot({ path: `${OUT}/plains-highlands-1.png` });
-  await expect(page, "walked onto The Highlands 1's gate back to The Forest 3", walkThrough(page, "plains-minimap-portal-forest3", "The Forest 3"));
+  await expect(page, "walked onto The Highlands 1's gate back to The Forest 3", walkThrough(page, "highlands1", "forest3", "The Forest 3"));
   await arriveIn(page, "The Forest 3");
   await page.getByTestId("plains-minimap-portal-highlands1").waitFor({ state: "attached" });
   await page.getByTestId("plains-portal-highlands1").waitFor({ state: "attached" });

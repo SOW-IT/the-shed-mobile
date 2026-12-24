@@ -9,7 +9,8 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
-import { keysFor, teleport, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
+import { teleport } from "../../lib/plainsBossCheck.mjs";
+import { keysRound, nearestTo } from "../../lib/plainsFighter.mjs";
 import { FOURTH_EAGLE, FOURTH_SKY, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -23,10 +24,14 @@ const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
 /** Close enough to shoot: inside the Archer's 5.5. */
 const SHOT = 4.5;
+/** Close enough to call the hawk: a step or two from a shot, with nothing hit yet. */
+const CALL_FROM = 6;
 /** How long, on the room's clock, each step of walking or shooting lasts. */
 const STEP_MS = 250;
 /** How long the check hunts for a monster to hit before giving up. */
-const HUNT_MS = 25_000;
+const HUNT_MS = 45_000;
+/** How many times the check calls a hawk in all. */
+const CALLS = 3;
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -110,6 +115,11 @@ const intoHighlands = async (page) => {
     return veil === null || Number(getComputedStyle(veil).opacity) === 0;
   }, undefined, { timeout: 10_000, polling: 50 });
 };
+/**
+ * Up to a monster before calling the hawk: it stays 12 to 14 s, and with one person's 6 monsters on the map the walk to
+ * the nearest can take most of that.
+ */
+const upToOne = (page) => hunt(page, (near) => window.seen.me !== null && window.seen.monsters.some((m) => Math.hypot(m.x - window.seen.me.x, m.z - window.seen.me.z) <= near), CALL_FROM);
 /** The key of the ring that holds `name`, once it is ready. */
 const ringKey = (page, name) =>
   page.waitForFunction((label) => {
@@ -124,25 +134,39 @@ const hold = async (page, keys) => {
   for (const key of keys) await page.keyboard.up(key);
 };
 /**
- * Walks to the nearest monster and shoots it with the basic attack (Space), until `done` holds in the page or HUNT_MS
- * pass. Whether it held.
+ * Walks to the nearest monster, round the map's walls, and shoots it with the basic attack (Space), until `done` (handed
+ * `given`) gives something in the page or HUNT_MS pass. What it gave. Once the hawk is on a monster the Archer holds
+ * their fire: a deer falls to an arrow or two, and took the pecking with it (#1071's CI run).
  */
-const hunt = async (page, done) => {
-  const minusZ = await upIsMinusZ(page);
+const hunt = async (page, done, given) => {
   const until = Date.now() + HUNT_MS;
   while (Date.now() < until) {
-    if (await page.evaluate(done)) return true;
-    const { me, monsters } = await page.evaluate(() => window.seen);
-    if (!me || me.dead || monsters.length === 0) {
+    const gave = await page.evaluate(done, given);
+    if (gave) return gave;
+    const { me, monsters, hawk } = await page.evaluate(() => window.seen);
+    if (!me || me.dead || monsters.length === 0 || (hawk !== null && hawk.on !== null)) {
       await hold(page, []);
       continue;
     }
-    const near = monsters.reduce((best, m) => (Math.hypot(m.x - me.x, m.z - me.z) < Math.hypot(best.x - me.x, best.z - me.z) ? m : best));
-    const dx = near.x - me.x;
-    const dz = near.z - me.z;
-    await hold(page, Math.hypot(dx, dz) > SHOT ? keysFor(dx, dz, 0.5, minusZ) : ["Space"]);
+    const near = nearestTo(me, monsters);
+    await hold(page, Math.hypot(near.x - me.x, near.z - me.z) > SHOT ? await keysRound("highlands1", me, near) : ["Space"]);
   }
-  return page.evaluate(done);
+  return page.evaluate(done, given);
+};
+/**
+ * Hunts until `shown` (a test id in `seen.ids`) was drawn with the hawk still up. A hawk whose time runs out first is
+ * called again, up to CALLS in all. Whether it was drawn.
+ */
+const huntWithHawk = async (page, name, skill, shown) => {
+  for (let call = 1; ; call++) {
+    const gave = await hunt(page, (shown) => (window.seen.hawk === null ? "gone" : window.seen.hawk.on !== null && window.seen.ids[shown] === true ? "shown" : null), shown);
+    if (gave === "shown") return true;
+    console.log(`${name}, call ${call}: ${gave === "gone" ? "the hawk's time ran out first" : "nothing hit"}`);
+    if (gave !== "gone" || call === CALLS) return false;
+    await upToOne(page);
+    await page.keyboard.press(await ringKey(page, name));
+    if (!(await page.waitForFunction((skill) => window.seen.hawk?.skill === skill, skill, { timeout: 5_000 }).then(() => true, () => false))) return false;
+  }
 };
 
 try {
@@ -158,11 +182,12 @@ try {
   await sky.screenshot({ path: `${OUT}/plains-archer-fourth-1-tree.png` });
   await sky.getByTestId("plains-skills-close").click();
   await intoHighlands(sky);
+  await expect(sky, "the Archer walks up to a monster", upToOne(sky));
   await sky.keyboard.press(await ringKey(sky, "Sky Hunter"));
   await expect(sky, "a press of Sky Hunter calls the hawk", sky.waitForFunction(() => window.seen.hawk?.skill === "skyhunter").then(() => true, () => false));
   await expect(sky, "with nothing hit yet, the hawk circles the Archer", drew(sky, "hawk-over-me"));
   await sky.screenshot({ path: `${OUT}/plains-archer-fourth-2-called.png` });
-  const pecking = await hunt(sky, () => window.seen.hawk !== null && window.seen.hawk.on !== null && window.seen.ids["hawk-over-monster"] === true);
+  const pecking = await huntWithHawk(sky, "Sky Hunter", "skyhunter", "hawk-over-monster");
   await expect(sky, "once the Archer hits a monster, the hawk circles it, pecking", pecking);
   await sky.screenshot({ path: `${OUT}/plains-archer-fourth-3-pecking.png` });
   await backToGarden(sky);
@@ -171,9 +196,10 @@ try {
   // 2. The Eagle Eye Archer: each monster they hit wears the gold eye.
   const eagle = await signIn(FOURTH_EAGLE);
   await intoHighlands(eagle);
+  await expect(eagle, "the Eagle Eye Archer walks up to a monster", upToOne(eagle));
   await eagle.keyboard.press(await ringKey(eagle, "Eagle Eye"));
   await expect(eagle, "a press of Eagle Eye calls the hawk", eagle.waitForFunction(() => window.seen.hawk?.skill === "eagleeye").then(() => true, () => false));
-  const marked = await hunt(eagle, () => window.seen.ids.spotted === true);
+  const marked = await huntWithHawk(eagle, "Eagle Eye", "eagleeye", "spotted");
   await expect(eagle, "a monster the Archer hits wears Eagle Eye's gold eye", marked);
   await eagle.screenshot({ path: `${OUT}/plains-archer-fourth-4-marked.png` });
   await backToGarden(eagle);

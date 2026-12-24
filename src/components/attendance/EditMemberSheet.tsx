@@ -235,6 +235,12 @@ export function EditMemberSheet({
     }
   };
 
+  // An error stays where it happened: opening or closing the delete sheet clears it.
+  const showDelete = (open: boolean) => {
+    setError(null);
+    setDeleteOpen(open);
+  };
+
   const loading = Boolean(memberId && row === undefined);
   const gone = Boolean(memberId) && row === null;
 
@@ -268,7 +274,7 @@ export function EditMemberSheet({
                 accessibilityRole="button"
                 accessibilityLabel="Delete member"
                 hitSlop={8}
-                onPress={() => setDeleteOpen(true)}
+                onPress={() => showDelete(true)}
                 style={({ pressed }) => [
                   styles.headerButton,
                   { backgroundColor: t.dangerSoft },
@@ -472,10 +478,10 @@ export function EditMemberSheet({
               </Txt>
             </View>
           ) : null}
-          <ErrorBanner message={error} />
+          <ErrorBanner message={deleteOpen ? null : error} />
           <Sheet
             visible={deleteOpen}
-            onClose={() => setDeleteOpen(false)}
+            onClose={() => showDelete(false)}
             title="Delete member"
             footer={
               <View style={{ gap: spacing.sm }}>
@@ -500,7 +506,7 @@ export function EditMemberSheet({
                   icon="git-merge-outline"
                   variant="tonal"
                   onPress={() => {
-                    setDeleteOpen(false);
+                    showDelete(false);
                     setMergeFromDelete(true);
                     setMergeStaff(null);
                     setTimeout(() => setMergeOpen(true), durations.sheetHandoff);
