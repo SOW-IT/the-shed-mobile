@@ -2995,7 +2995,7 @@ export type FieldEvent =
   /** A fuse sprite's shock jumped from the one it hurt to another near them (`MonsterSpec.arcs`). */
   | { kind: "arc"; monster: number; from: string; to: string }
   /** `to` and `wait`: where the lethal hit's knockback ends and its hit-stop, so phones play it before the fade (added 5 Dec; older rooms leave them out). */
-  | { kind: "kill"; monster: number; monsterKind: MonsterKind; x: number; z: number; exp: Record<string, number>; to?: Spot; wait?: number; level?: number }
+  | { kind: "kill"; monster: number; monsterKind: MonsterKind; x: number; z: number; exp: Record<string, number>; to?: Spot; wait?: number; level?: number; when?: number }
   | { kind: "spoil"; item: SpoilId; to: string; x: number; z: number }
   | { kind: "gear"; item: GearId; to: string; x: number; z: number }
   | { kind: "drink"; fighter: string; potion: PotionId; healed: number; left: number }
@@ -4413,7 +4413,7 @@ const payLate = (field: Field, run: DungeonRun, ground: DungeonGround, events: F
   const rewards = payOwed(field, run, dungeonKit(field, run, ground), events);
   if (Object.keys(rewards).length === 0) return;
   const paid: Record<string, number> = {};
-  events.push({ kind: "kill", monster: field.nextId++, monsterKind: ANGRY_IDOL_KIND, ...ground.hall.idol, exp: paid });
+  events.push({ kind: "kill", monster: field.nextId++, monsterKind: ANGRY_IDOL_KIND, ...ground.hall.idol, exp: paid, ...(run.wonAt === null ? {} : { when: run.wonAt }) });
   awardIdol(field, rewards, paid, events);
 };
 
@@ -8104,7 +8104,7 @@ export const pendingAfter = (pending: Pending, events: readonly FieldEvent[], me
 /** Adds the time of each of `me`'s kills in these events, by kind. */
 export const killTimesAfter = (times: KillTimes, events: readonly FieldEvent[], me: string, now: number): KillTimes => {
   let next = times;
-  for (const event of events) if (event.kind === "kill" && event.exp[me] !== undefined) next = { ...next, [event.monsterKind]: [...(next[event.monsterKind] ?? []), now] };
+  for (const event of events) if (event.kind === "kill" && event.exp[me] !== undefined) next = { ...next, [event.monsterKind]: [...(next[event.monsterKind] ?? []), event.when ?? now] };
   return next;
 };
 

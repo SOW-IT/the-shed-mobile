@@ -5,9 +5,12 @@ import { leaveRun, templeRoom } from "./plainsDungeon";
 import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import { reachLevel } from "../test/plainsLevel";
-import { expToNext, layoutRound, PLAINS, STEP_MS } from "../shared/plains";
+import { expToNext, layoutRound, maxHp, PLAINS, STEP_MS } from "../shared/plains";
 import { DUNGEON_GATHER_MS, DUNGEON_MASK, DUNGEON_ONWARD_MS, DUNGEON_READY_MS, DUNGEON_WAVES, IDOL_KIND, idolExp, winDungeon, type DungeonKit } from "../shared/plainsDungeon";
-import { KEEP_RUN_MS, PlainsRoom, type ServerMessage } from "../shared/plainsRoom";
+import { signedHeaders } from "../shared/plainsSignature";
+import { KEEP_RUN_MS, PlainsRoom, type Saved, type ServerMessage } from "../shared/plainsRoom";
+
+const SECRET = "room-secret";
 
 type Person = "anna" | "ben" | "cara";
 const PEOPLE: readonly Person[] = ["anna", "ben", "cara"];
@@ -17,9 +20,11 @@ const LEVELS: Record<Person, number> = { anna: 45, ben: 40, cara: 50 };
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(PINNED_NOW);
+  process.env.PLAINS_SERVER_SECRET = SECRET;
 });
 afterEach(() => {
   vi.useRealTimers();
+  delete process.env.PLAINS_SERVER_SECRET;
 });
 
 const atTheOutpost = async (people: readonly Person[] = ["anna", "ben"], levels: Partial<Record<Person, number>> = {}) => {
@@ -53,8 +58,15 @@ const later = async (t: T, ms: number) => {
   await t.finishInProgressScheduledFunctions();
 };
 
+const saveSigned = async (t: T, claim: unknown) => {
+  const body = JSON.stringify(claim);
+  const res = await t.fetch("/plains/milestone", { method: "POST", headers: await signedHeaders(SECRET, body, Date.now()), body });
+  expect(res.status).toBe(200);
+  return (await res.json()) as Saved | null;
+};
+
 const win = (t: T, userId: string, batch: number, visit: number, exp: number, more: { run?: string; at?: number } = {}) =>
-  t.mutation(internal.plains.saveFor, { userId, map: "temple", visit, batch, exp, kills: 1, ...(more.run === undefined ? {} : { run: more.run }), ...(more.at === undefined ? {} : { killedAt: { [IDOL_KIND]: [more.at] } }), killsBy: { [IDOL_KIND]: 1 }, spoils: {}, gear: { [DUNGEON_MASK]: 1 }, died: false });
+  saveSigned(t, { userId, map: "temple", visit, batch, exp, kills: 1, ...(more.run === undefined ? {} : { run: more.run }), ...(more.at === undefined ? {} : { killedAt: { [IDOL_KIND]: [more.at] } }), killsBy: { [IDOL_KIND]: 1 }, spoils: {}, gear: { [DUNGEON_MASK]: 1 }, died: false });
 
 describe("starting a run", () => {
   test("everyone is asked, and it starts once the last one is ready", async () => {
@@ -309,7 +321,7 @@ const inTheTemple = async (copy?: number) => {
     verify: async (token) => token,
     join: async (userId) => await t.query(internal.plains.joinFor, { userId, map: "temple" }),
     admit: async (userId) => await t.mutation(internal.plains.admitFor, { userId, map: "temple" }),
-    save: async (userId, map, claim) => (await t.mutation(internal.plains.saveFor, { userId, map, ...claim })) ?? "rejected",
+    save: async (userId, map, claim) => (await saveSigned(t, { userId, map, ...claim })) ?? "rejected",
     seed: () => 7,
   });
   const enter = async (who: Person, back = false) => {
@@ -441,4 +453,30 @@ test("in the room: a win pays by the day it happens, and coming back shows what 
   const welcome = sent.filter((s) => s.conn === "anna").flatMap(({ message }) => (message.t === "welcome" ? [message] : [])).at(-1);
   expect(welcome?.temple).toEqual(rewards[ids.anna]);
   expect(field.fighters[ids.ben].exp).toBe(exp);
+});
+
+test("in the room: a party let in before this one can't take its copy back", async () => {
+  const { enter, running, closed } = await inTheTemple(1);
+  await enter("anna");
+  const { run } = running();
+  run.id = "a newer run";
+  run.since += 1000;
+  await enter("ben");
+  expect(closed).toEqual(["ben"]);
+  expect(running().run.id).toBe("a newer run");
+});
+
+test("in the room: pressing Leave while down goes out on 30% HP, not full", async () => {
+  const { t, ids, room, enter, running } = await inTheTemple(1);
+  await enter("anna");
+  await enter("ben");
+  const { field, run } = running();
+  const fallen = field.fighters[ids.ben];
+  fallen.dead = true;
+  run.down[ids.ben] = true;
+  await room.message("ben", JSON.stringify({ t: "leave", fled: false }));
+  await vi.waitFor(async () => {
+    const row = await t.run(async (ctx) => await ctx.db.query("plainsProfiles").withIndex("by_email", (q) => q.eq("email", emailOf("ben"))).unique());
+    expect(row?.hp).toBe(Math.round(maxHp(LEVELS.ben) * 0.3));
+  });
 });

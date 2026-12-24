@@ -89,9 +89,11 @@ export const dungeonRefusal = (me: string, leader: string | null, members: reado
 
 export type DungeonGround = { chambers: readonly { box: Box; arrive: Spot }[]; hall: { box: Box; arrive: Spot; idol: Spot; arms: readonly Spot[] } };
 export type DungeonStage = "chamber" | "onward" | "rest" | "boss" | "won" | "lost";
-export type DungeonStart = { id: string; level: number; size: number; over?: boolean; copy?: number };
+export type DungeonStart = { id: string; level: number; size: number; over?: boolean; copy?: number; since?: number };
 export type DungeonRun = {
   id: string;
+  since: number;
+  wonAt: number | null;
   level: number;
   size: number;
   stage: DungeonStage;
@@ -133,6 +135,8 @@ export const dungeonSeen = (field: Pick<Field, "dungeon" | "monsters">): Dungeon
 
 export const startDungeon = (start: DungeonStart, now: number): DungeonRun => ({
   id: start.id,
+  since: start.since ?? 0,
+  wonAt: null,
   level: start.level,
   size: sizeOf(start.size),
   stage: start.over ? "won" : "onward",
@@ -185,6 +189,13 @@ const getUp = (run: DungeonRun, f: Fighter, share: number, kit: DungeonKit, even
   delete run.down[f.id];
   kit.safe(f, REVIVE_SAFE_MS);
   events.push({ kind: "revived", fighter: f.id, ...(by === undefined ? {} : { by }) });
+};
+
+export const standBeforeLeaving = (run: DungeonRun, f: Fighter, topHp: number) => {
+  if (!f.dead) return;
+  f.dead = false;
+  f.hp = Math.max(1, Math.round(topHp * LOST_LEAVES_SHARE));
+  delete run.down[f.id];
 };
 
 const helpUp = (field: Field, run: DungeonRun, kit: DungeonKit, events: FieldEvent[]) => {
@@ -347,6 +358,7 @@ const payOut = (run: DungeonRun, now: number, people: readonly Fighter[], kit: D
 export const winDungeon = (field: Field, run: DungeonRun, kit: DungeonKit, events: FieldEvent[]) => {
   field.monsters = [];
   run.stage = "won";
+  run.wonAt = field.now;
   run.until = field.now + DUNGEON_WON_MS;
   for (const id of mayReturn(run, field.now)) run.owed[id] = true;
   return payOut(run, field.now, Object.values(field.fighters), kit, events);
@@ -355,7 +367,7 @@ export const winDungeon = (field: Field, run: DungeonRun, kit: DungeonKit, event
 export const payOwed = (field: Field, run: DungeonRun, kit: DungeonKit, events: FieldEvent[]) => {
   const back = Object.values(field.fighters).filter((f) => run.owed[f.id]);
   for (const f of back) delete run.owed[f.id];
-  return back.length === 0 ? {} : payOut(run, field.now, back, kit, events);
+  return back.length === 0 ? {} : payOut(run, run.wonAt ?? field.now, back, kit, events);
 };
 
 export const runDungeon = (field: Field, run: DungeonRun, kit: DungeonKit, events: FieldEvent[]) => {

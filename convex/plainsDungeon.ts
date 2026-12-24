@@ -94,7 +94,7 @@ export const dungeonJoined = async (ctx: Ctx, email: string, profile: Pick<Doc<"
   const run = await goingRun(ctx, email);
   if (!run) return null;
   const room = run.roomId && (await ctx.db.get("worldRooms", run.roomId));
-  return { run: { id: run._id, level: run.level, size: run.size, ...(room ? { copy: room.instance } : {}), ...(run.status === "over" ? { over: true } : {}) }, ...(profile?.temple ? { wonOn: profile.temple.day } : {}) };
+  return { run: { id: run._id, since: run._creationTime, level: run.level, size: run.size, ...(room ? { copy: room.instance } : {}), ...(run.status === "over" ? { over: true } : {}) }, ...(profile?.temple ? { wonOn: profile.temple.day } : {}) };
 };
 
 export const templeWon = async (ctx: MutationCtx, runId: string | undefined, saved: Pick<Doc<"plainsProfiles">, "temple">, wonAt: number) => {

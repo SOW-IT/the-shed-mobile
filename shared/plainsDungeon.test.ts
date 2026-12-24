@@ -451,7 +451,9 @@ describe("a phone that drops for a moment", () => {
     expect(field.dungeon?.stage).toBe("won");
     addFighter(field, back);
     const events = pass(field, 1000);
-    const paid = events.flatMap((e) => (e.kind === "kill" ? [e.exp] : []));
+    const kills = events.flatMap((e) => (e.kind === "kill" ? [e] : []));
+    expect(kills.map((e) => e.when)).toEqual([field.dungeon?.wonAt]);
+    const paid = kills.map((e) => e.exp);
     expect(paid).toEqual([{ p1: idolExp(expToNext(LEVEL), true) }]);
     expect(events.filter((e) => e.kind === "temple" && e.what === "won")).toHaveLength(1);
   });

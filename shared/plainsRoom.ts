@@ -83,7 +83,7 @@ import { isUltimateId, keptMeter, meterFull, type UltimateId } from "./plainsUlt
 import { slotsFor, type Slots } from "./plainsHud";
 import { deltaOf, NO_KEYS, PROFILE_KEYS, type Delta, type FieldTexts, type SentFields } from "./plainsDelta";
 import type { Look } from "./world";
-import { isIdol, leaveDungeon, dungeonArrival, dungeonSeen, isWithParty, type DungeonReward, type DungeonSeen, type DungeonStart } from "./plainsDungeon";
+import { isIdol, leaveDungeon, standBeforeLeaving, dungeonArrival, dungeonSeen, isWithParty, type DungeonReward, type DungeonSeen, type DungeonStart } from "./plainsDungeon";
 import { isPartyAskKind, PARTY_ASK_MS, PARTY_MAX, type PartyAskKind, type PartyRefusal, type PartyView } from "./plainsParty";
 
 export const ROOM_CAP = 20;
@@ -467,10 +467,14 @@ export class PlainsRoom<Conn> {
       if (ok) await this.message(conn, JSON.stringify({ t: "leave", fled: false } satisfies ClientMessage));
     } else if (message.t === "leave") {
       if (message.fled === true && !field.fighters[player.id]?.dead) player.pending = { ...player.pending, fled: true };
-      this.flush(player, true);
       const run = field.dungeon;
+      const leaver = field.fighters[player.id];
       if (run && message.away === true) run.gone[player.id] = this.deps.now();
-      else if (run && field.fighters[player.id]) leaveDungeon(run);
+      else if (run && leaver) {
+        standBeforeLeaving(run, leaver, maxHp(leaver.level, leaver.job));
+        leaveDungeon(run);
+      }
+      this.flush(player, true);
       this.drop(conn);
       // The phone travels once its socket closes, and the next map's room reads the profile:
       // close only after this last save has landed, so it reads the HP and potions just saved.
@@ -525,6 +529,7 @@ export class PlainsRoom<Conn> {
     const dungeon = PLAINS[this.map].dungeon ? joined.dungeon : undefined;
     if (PLAINS[this.map].dungeon && !dungeon) return this.turnAway(conn, "denied");
     if (dungeon?.run.copy !== undefined && this.deps.copy !== undefined && dungeon.run.copy !== this.deps.copy) return this.deps.close(conn, "unavailable");
+    if (dungeon && (dungeon.run.since ?? 0) < (this.field?.dungeon?.since ?? 0)) return this.deps.close(conn, "unavailable");
     if (dungeon && this.field && this.field.dungeon?.id !== dungeon.run.id) this.clearFor(dungeon.run);
     if (!this.field) this.field = newField(this.map, now, this.deps.seed(), dungeon?.run);
     if (dungeon && this.field.dungeon) {

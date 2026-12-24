@@ -377,7 +377,7 @@ const joinedFields = {
   quests: v.optional(v.record(v.string(), questShown)),
   visits: v.array(v.object({ visit: v.number(), batch: v.number() })),
   party: v.optional(v.union(partyViewValidator, v.null())),
-  dungeon: v.optional(v.object({ run: v.object({ id: v.string(), level: v.number(), size: v.number(), over: v.optional(v.boolean()), copy: v.optional(v.number()) }), wonOn: v.optional(v.string()) })),
+  dungeon: v.optional(v.object({ run: v.object({ id: v.string(), level: v.number(), size: v.number(), over: v.optional(v.boolean()), copy: v.optional(v.number()), since: v.optional(v.number()) }), wonOn: v.optional(v.string()) })),
   combat: v.optional(plainsCombatValidator),
 };
 
