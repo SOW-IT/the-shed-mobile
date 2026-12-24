@@ -889,6 +889,34 @@ describe("devotional group review checks", () => {
     expect(await unread(CARA)).toBe(0);
   });
 
+  test("renaming a group leaves the level each member agreed to alone", async () => {
+    const t = newConvex();
+    await seedUsers(t);
+    const [anna, ben] = [ANNA, BEN].map((email) => asUser(t, email));
+    const details = { name: "Romans", startDate: "2026-11-10", endDate: "2026-11-30" };
+    const { groupId } = await anna.mutation(api.devotionalGroups.create, { ...details, sharingLevel: "passage" });
+    for (const email of [BEN, CARA]) await anna.mutation(api.devotionalGroups.invite, { groupId, email });
+    await ben.mutation(api.devotionalGroups.respondInvite, { groupId, accept: true, sharingLevel: "passage" });
+    await asUser(t, CARA).mutation(api.devotionalGroups.respondInvite, { groupId, accept: true, sharingLevel: "passage" });
+    await anna.mutation(api.devotionalGroups.update, { groupId, ...details, sharingLevel: "everything" });
+    const stored = () =>
+      t.run(async (ctx) => {
+        const rows = await ctx.db.query("devotionalGroupMembers").collect();
+        return [BEN, CARA].map((email) => rows.find((r) => r.email === email)?.sharingLevel ?? null);
+      });
+    // Cara joined before members' levels were stored.
+    await t.run(async (ctx) => {
+      const rows = await ctx.db.query("devotionalGroupMembers").collect();
+      for (const r of rows) if (r.email === CARA) await ctx.db.patch("devotionalGroupMembers", r._id, { sharingLevel: undefined });
+    });
+    expect(await stored()).toEqual(["passage", null]);
+
+    await anna.mutation(api.devotionalGroups.update, { groupId, ...details, name: "Romans 8", sharingLevel: "everything" });
+    expect(await stored()).toEqual(["passage", null]);
+    const [group] = (await ben.query(api.devotionalGroups.mySummary, { today: TODAY })).groups;
+    expect(group).toMatchObject({ name: "Romans 8", sharingLevel: "everything", agreedLevel: "passage" });
+  });
+
   test("invite search matches account names and emails and shows the directory name", async () => {
     const t = newConvex();
     await seedUsers(t);
