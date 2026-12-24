@@ -331,7 +331,7 @@ export default function EventSubFormScreen() {
                 ) : statusLine ? (
                   <Muted>{statusLine}</Muted>
                 ) : null}
-                {canFill ? null : <ErrorBanner message={error} />}
+                {canFill ? null : <ErrorBanner message={askingChanges ? null : error} />}
                 <Row>
                   {current.can.decide ? (
                     <>

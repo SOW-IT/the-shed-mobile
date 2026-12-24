@@ -472,7 +472,7 @@ export function EditMemberSheet({
               </Txt>
             </View>
           ) : null}
-          <ErrorBanner message={error} />
+          <ErrorBanner message={deleteOpen ? null : error} />
           <Sheet
             visible={deleteOpen}
             onClose={() => setDeleteOpen(false)}

@@ -248,7 +248,7 @@ export default function DesignRequestScreen() {
                     Note: {request.completionNote}
                   </Text>
                 ) : null}
-                <ErrorBanner message={error} />
+                <ErrorBanner message={declining || completing ? null : error} />
                 <Row>
                   {can.approve ? (
                     <>

@@ -216,7 +216,7 @@ export default function EventRequestScreen() {
                     Note: {event.cancelNote}
                   </Text>
                 ) : null}
-                <ErrorBanner message={error} />
+                <ErrorBanner message={cancelling ? null : error} />
                 <Row>
                   {can.edit ? (
                     <Btn

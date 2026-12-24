@@ -174,7 +174,7 @@ export default function GrievanceScreen() {
                     {g.status === "RESOLVED" ? "Outcome" : "Reason"}: {g.closingNote}
                   </Text>
                 ) : null}
-                <ErrorBanner message={error} />
+                <ErrorBanner message={closing ? null : error} />
                 {data.isHandler ? (
                   <Row>
                     {can.take && viewer ? (

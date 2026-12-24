@@ -70,7 +70,7 @@ export const ErrorBanner = ({ message }: { message: string | null }) => {
   return message ? (
     <View
       accessibilityRole="alert"
-      accessibilityLiveRegion="assertive"
+      accessibilityLiveRegion="polite"
       style={[styles.error, { backgroundColor: t.errorBackground }]}
     >
       <Ionicons name="alert-circle" size={16} color={t.errorText} />
