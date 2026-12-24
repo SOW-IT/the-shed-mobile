@@ -237,7 +237,7 @@ export const ShopPanel = ({
           ))}
         </Animated.View>
         {tab === "temple" ? (
-          <TempleTab />
+          <TempleTab onAsked={onClose} />
         ) : tab === "class" ? (
           <ClassTab keeper={keeper} balance={balance} onDone={onBought} />
         ) : keeper === "wilfred" || keeper === "danielkim" || keeper === "wilfredcamp" ? (

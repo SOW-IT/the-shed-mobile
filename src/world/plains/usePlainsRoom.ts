@@ -115,7 +115,7 @@ export type Effect =
   | { id: number; kind: "label"; text: string; at: number; tone: "gold" | "plain" }
   | { id: number; kind: "spoil"; item: SpoilId; x: number; z: number; at: number }
   | { id: number; kind: "drop"; item: GearId; to: string; x: number; z: number; at: number }
-  | { id: number; kind: "corpse"; monster: MonsterKind; x: number; z: number; at: number; of?: number; to?: { x: number; z: number }; wait?: number }
+  | { id: number; kind: "corpse"; monster: MonsterKind; x: number; z: number; at: number; of?: number; to?: { x: number; z: number }; wait?: number; level?: number }
   /** The glow a beaten glow-worm leaves (docs/plains/plans/caverns.md): a light on a dark map for `PUDDLE_MS`. */
   | { id: number; kind: "puddle"; x: number; z: number; at: number }
   | { id: number; kind: "exp"; amount: number; x: number; z: number; at: number }
@@ -404,7 +404,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const land = (monster: number, damage: number, aimed?: Push, skill?: CastSkill, dragged = false) => {
         if (stale) return;
         const target = lastShown.get(monster);
-        const push = aimed && target && !dragged ? hitPush(aimed, myLevel, target.kind, damage, skill, topHp(target.kind, target.top)) : aimed;
+        const push = aimed && target && !dragged ? hitPush(aimed, myLevel, target.kind, damage, skill, topHp(target.kind, target.top), target.level) : aimed;
         // A pinned monster, or the one a Pinning Shot (or a Nailing Shot) is pinning with this hit, isn't knocked anywhere.
         // A boss is never pinned, so the room knocks it as any hit (CodeRabbit on #1017).
         const pinning = skill !== undefined && isPinShot(skill) && target !== undefined && !isBossKind(target.kind);
@@ -892,6 +892,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           wasIn = true;
           known = newKnownState();
           tries = 0;
+          if (message.temple) setTempleReward(message.temple);
           bag = message.bag;
           heldRef.current = message.potions ?? {};
           learned = message.skills ?? [];

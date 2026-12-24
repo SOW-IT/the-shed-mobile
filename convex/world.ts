@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { partyBack, partyGone, partyRoomOn } from "./plainsParty";
-import { leaveRun, mayEnterTemple, templeRoom } from "./plainsDungeon";
+import { heldByRun, leaveRun, mayEnterTemple, templeRoom } from "./plainsDungeon";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { isPlainsMap, settledProgress, tooLowFor, tooLowNotice } from "../shared/plains";
 import { jobOf } from "../shared/plainsJobs";
@@ -351,13 +351,13 @@ const deleteRoom = async (ctx: MutationCtx, roomId: Id<"worldRooms">) => {
 
 const leaveRoom = async (ctx: MutationCtx, room: Doc<"worldRooms">) => {
   if (room.memberCount > 1) await ctx.db.patch("worldRooms", room._id, { memberCount: room.memberCount - 1 });
-  else if (await handOnIn(ctx, room._id)) await ctx.db.patch("worldRooms", room._id, { memberCount: 0 });
+  else if ((await handOnIn(ctx, room._id)) || (await heldByRun(ctx, room))) await ctx.db.patch("worldRooms", room._id, { memberCount: 0 });
   else await deleteRoom(ctx, room._id);
 };
 
 export const dropRoomIfEmpty = async (ctx: MutationCtx, roomId: Id<"worldRooms">) => {
   const room = await ctx.db.get("worldRooms", roomId);
-  if (room && room.memberCount === 0 && !(await handOnIn(ctx, roomId))) await deleteRoom(ctx, roomId);
+  if (room && room.memberCount === 0 && !(await handOnIn(ctx, roomId)) && !(await heldByRun(ctx, room))) await deleteRoom(ctx, roomId);
 };
 
 const LEFT_LINE: ChatLine = { text: "left", kind: "leave" };

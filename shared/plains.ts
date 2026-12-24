@@ -1419,7 +1419,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     move: { kind: "throw", windupMs: 900, flightMs: 550, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 12, minRange: 5, reach: 12, radius: 1.3, damage: { min: 185, max: 205 }, knockback: 0.7 },
   },
   "idol-slam": idolArm("Slamming arm", "slamming arms", { stomp: { windupMs: 1300, radius: 2.8, triggerRange: 2.7, damage: { min: 150, max: 168 }, knockback: 1.6, gapMs: { min: 3500, max: 5500 } } }),
-  "idol-sweep": idolArm("Sweeping arm", "sweeping arms", { move: { kind: "breath", windupMs: 1100, flightMs: 250, gapMs: { min: 4000, max: 6000 }, triggerRange: 4.5, reach: 4.6, radius: 4.6, cone: 1, damage: { min: 118, max: 132 }, knockback: 1.6 } }),
+  "idol-sweep": idolArm("Sweeping arm", "sweeping arms", { move: { kind: "breath", windupMs: 1100, flightMs: 250, gapMs: { min: 4000, max: 6000 }, triggerRange: 4.5, reach: 4.6, radius: 4.6, cone: 0.7, damage: { min: 118, max: 132 }, knockback: 1.6 } }),
   "idol-fire": idolArm("Burning arm", "burning arms", { move: { kind: "barrage", windupMs: 900, flightMs: 750, gapMs: { min: 5000, max: 7500 }, triggerRange: 16, reach: 16, radius: 1.1, damage: { min: 92, max: 104 }, knockback: 0.4, shots: { count: 3, everyMs: 650 } } }),
   "idol-frost": idolArm("Freezing arm", "freezing arms", { move: { kind: "breath", windupMs: 1300, flightMs: 300, gapMs: { min: 6000, max: 8500 }, triggerRange: 11, reach: 11, radius: 11, cone: 0.16, damage: { min: 84, max: 96 }, knockback: 0, chillMs: 2500 } }),
   "idol-mend": idolArm("Mending arm", "mending arms", {}),
@@ -1428,18 +1428,18 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     ...idolArm("The Many-Handed Idol", "Many-Handed Idols", {}),
     stomp: { windupMs: 1200, radius: 3.6, triggerRange: 3.4, damage: { min: 190, max: 212 }, knockback: 1.8, gapMs: { min: 2500, max: 4500 } },
     moves: [
-      { kind: "barrage", windupMs: 800, flightMs: 650, gapMs: { min: 2500, max: 4500 }, triggerRange: 18, reach: 18, radius: 1.3, damage: { min: 122, max: 136 }, knockback: 0.6, shots: { count: 5, everyMs: 450 } },
+      { kind: "barrage", windupMs: 800, flightMs: 950, gapMs: { min: 2500, max: 4500 }, triggerRange: 18, reach: 18, radius: 1.3, damage: { min: 122, max: 136 }, knockback: 0.6, shots: { count: 5, everyMs: 450 } },
       { kind: "star", windupMs: 1100, flightMs: 500, gapMs: { min: 2500, max: 4500 }, triggerRange: 18, reach: 9, radius: 1.2, damage: { min: 135, max: 150 }, knockback: 1, rays: { count: 8, at: [3, 6, 9] } },
       { kind: "breath", windupMs: 1100, flightMs: 300, gapMs: { min: 2500, max: 4500 }, triggerRange: 12, reach: 12, radius: 12, cone: 0.32, damage: { min: 128, max: 142 }, knockback: 0.6, chillMs: 2000 },
     ],
   },
   "temple-idol-angry": {
     ...idolArm("The Many-Handed Idol", "Many-Handed Idols", {}),
-    stomp: { windupMs: 1300, radius: 3.9, triggerRange: 3.7, damage: { min: 195, max: 218 }, knockback: 1.8, gapMs: { min: 1500, max: 3000 }, again: { windupMs: BUMP_GUARD_MS } },
+    stomp: { windupMs: 1300, radius: 3.9, triggerRange: 3.7, damage: { min: 195, max: 218 }, knockback: 1.8, gapMs: { min: 1500, max: 3000 }, again: { windupMs: 1300 } },
     moves: [
-      { kind: "barrage", windupMs: 650, flightMs: 600, gapMs: { min: 1500, max: 3000 }, triggerRange: 18, reach: 18, radius: 1.3, damage: { min: 126, max: 140 }, knockback: 0.6, shots: { count: 8, everyMs: 380 } },
+      { kind: "barrage", windupMs: 650, flightMs: 900, gapMs: { min: 1500, max: 3000 }, triggerRange: 18, reach: 18, radius: 1.3, damage: { min: 126, max: 140 }, knockback: 0.6, shots: { count: 8, everyMs: 380 } },
       { kind: "star", windupMs: 950, flightMs: 450, gapMs: { min: 1500, max: 3000 }, triggerRange: 18, reach: 9, radius: 1.2, damage: { min: 138, max: 154 }, knockback: 1, rays: { count: 8, at: [3, 6, 9] }, volleys: 2 },
-      { kind: "breath", windupMs: 900, flightMs: 300, gapMs: { min: 1500, max: 3000 }, triggerRange: 12, reach: 12, radius: 12, cone: 0.4, damage: { min: 132, max: 146 }, knockback: 0.6, chillMs: 2000 },
+      { kind: "breath", windupMs: 1150, flightMs: 300, gapMs: { min: 1500, max: 3000 }, triggerRange: 12, reach: 12, radius: 12, cone: 0.34, damage: { min: 132, max: 146 }, knockback: 0.6, chillMs: 2000 },
     ],
   },
 };
@@ -2995,7 +2995,7 @@ export type FieldEvent =
   /** A fuse sprite's shock jumped from the one it hurt to another near them (`MonsterSpec.arcs`). */
   | { kind: "arc"; monster: number; from: string; to: string }
   /** `to` and `wait`: where the lethal hit's knockback ends and its hit-stop, so phones play it before the fade (added 5 Dec; older rooms leave them out). */
-  | { kind: "kill"; monster: number; monsterKind: MonsterKind; x: number; z: number; exp: Record<string, number>; to?: Spot; wait?: number }
+  | { kind: "kill"; monster: number; monsterKind: MonsterKind; x: number; z: number; exp: Record<string, number>; to?: Spot; wait?: number; level?: number }
   | { kind: "spoil"; item: SpoilId; to: string; x: number; z: number }
   | { kind: "gear"; item: GearId; to: string; x: number; z: number }
   | { kind: "drink"; fighter: string; potion: PotionId; healed: number; left: number }
@@ -4425,7 +4425,7 @@ const slayInDungeon = (field: Field, run: DungeonRun, target: Monster, push: Pus
   const people = Object.values(field.fighters);
   const kit = dungeonKit(field, run, ground);
   const thrown = MONSTERS[target.kind].steady ? null : push;
-  const killed = (exp: Record<string, number>) => events.push({ kind: "kill", monster: target.id, monsterKind: target.kind, x: target.x, z: target.z, exp, to: pushEnd(target, thrown, field.map), wait: thrown?.wait ?? 0 });
+  const killed = (exp: Record<string, number>) => events.push({ kind: "kill", monster: target.id, monsterKind: target.kind, level: run.level, x: target.x, z: target.z, exp, to: pushEnd(target, thrown, field.map), wait: thrown?.wait ?? 0 });
   if (isIdol(target.kind)) {
     const paid: Record<string, number> = {};
     killed(paid);
@@ -8008,7 +8008,7 @@ export const atSignpost = (map: PlainsMap, at: Spot) => {
 
 export type Kills = Partial<Record<MonsterKind, number>>;
 export type KillTimes = Partial<Record<MonsterKind, number[]>>;
-export type Claim = { visit?: number; batch: number; exp: number; kills: number; killsBy?: Kills; killedAt?: KillTimes; spoils: Partial<Record<SpoilId, number>>; gear?: Partial<Record<GearId, number>>; potions?: Potions; hp?: number; died: boolean; fled?: boolean; party?: number; combat?: Combat };
+export type Claim = { visit?: number; batch: number; exp: number; kills: number; killsBy?: Kills; killedAt?: KillTimes; spoils: Partial<Record<SpoilId, number>>; gear?: Partial<Record<GearId, number>>; potions?: Potions; hp?: number; died: boolean; fled?: boolean; party?: number; run?: string; combat?: Combat };
 type Saved = Progress & { credit: number; creditAt: number; batch: number };
 
 const CREDIT_MAX_MINUTES = 10;

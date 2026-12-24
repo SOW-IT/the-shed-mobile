@@ -21,8 +21,14 @@ import type { FieldView } from "./usePlainsRoom";
 
 const GROUND_DEPTH = -100_000;
 
+const DAY_CHECK_MS = 30_000;
+
 const useTemple = () => {
-  const [day] = useState(() => sydneyDayKey(Date.now()));
+  const [day, setDay] = useState(() => sydneyDayKey(Date.now()));
+  useEffect(() => {
+    const timer = setInterval(() => setDay(sydneyDayKey(Date.now())), DAY_CHECK_MS);
+    return () => clearInterval(timer);
+  }, []);
   return useQuery(api.plainsDungeon.mine, { day });
 };
 
@@ -49,7 +55,7 @@ const useSending = () => {
   return { busy, error, send };
 };
 
-export const TempleTab = () => {
+export const TempleTab = ({ onAsked }: { onAsked: () => void }) => {
   const party = useQuery(api.plainsParty.mine, {});
   const temple = useTemple();
   const ask = useMutation(api.plainsDungeon.ask);
@@ -78,7 +84,7 @@ export const TempleTab = () => {
         <Text style={[styles.barText, error ? styles.error : null]} testID="temple-refusal">
           {error ?? (refused ? refusalCopy(refused) : "")}
         </Text>
-        <TapBox look={styles.start} dim={off} disabled={off} accessibilityRole="button" onPress={() => void send(() => ask({}))} testID="temple-start">
+        <TapBox look={styles.start} dim={off} disabled={off} accessibilityRole="button" onPress={() => void send(() => ask({}).then(onAsked))} testID="temple-start">
           <Text style={styles.startText}>{TEMPLE_COPY.start}</Text>
         </TapBox>
       </View>
@@ -142,7 +148,7 @@ export const TempleRun = ({ entering, onEnter }: { entering: boolean; onEnter: (
           ) : null}
           {(run.status === "asking" && !mine?.ready) || (run.status === "running" && !entering) ? (
             <TapBox look={styles.go} accessibilityRole="button" disabled={busy} onPress={() => (run.status === "running" ? onEnter() : reply(true))} testID="temple-ready-yes">
-              <Text style={styles.goText}>{TEMPLE_COPY.readyYes}</Text>
+              <Text style={styles.goText}>{run.status === "running" ? TEMPLE_COPY.enter : TEMPLE_COPY.readyYes}</Text>
             </TapBox>
           ) : null}
         </View>
@@ -171,10 +177,10 @@ export const DownRings = memo(function DownRings({ frames, cam }: { frames: Fram
   );
 });
 
-const Result = ({ title, reward, line, leaving, onLeave }: { title: string; reward: DungeonReward | null; line: string | null; leaving: boolean; onLeave?: () => void }) => {
+const Result = ({ title, reward, line, leaving, onLeave, testID }: { title: string; reward: DungeonReward | null; line: string | null; leaving: boolean; onLeave: () => void; testID: string }) => {
   const box = useWebFocusTrap(true);
   return (
-    <View style={styles.scrim} testID={onLeave ? "temple-won" : "temple-lost"}>
+    <View style={styles.scrim} testID={testID}>
       <PopIn>
         <View ref={box} style={styles.card}>
           <Text style={styles.title}>{title}</Text>
@@ -187,11 +193,9 @@ const Result = ({ title, reward, line, leaving, onLeave }: { title: string; rewa
             </View>
           ))}
           {reward && reward.gear.length === 0 ? <Text style={styles.cardText}>{TEMPLE_COPY.noDrop}</Text> : null}
-          {onLeave ? (
-            <TapBox look={styles.go} accessibilityRole="button" disabled={leaving} onPress={onLeave} testID="temple-leave">
-              <Text style={styles.goText}>{TEMPLE_COPY.leave}</Text>
-            </TapBox>
-          ) : null}
+          <TapBox look={styles.go} accessibilityRole="button" disabled={leaving} onPress={onLeave} testID="temple-leave">
+            <Text style={styles.goText}>{TEMPLE_COPY.leave}</Text>
+          </TapBox>
         </View>
       </PopIn>
     </View>
@@ -202,8 +206,8 @@ export const TempleHud = ({ frames, at, reward, leaving, onLeave }: { frames: Fr
   const sign = useFrame(frames, templeSign, sameSign);
   const temple = useTemple();
   if (!sign) return null;
-  if (sign.stage === "won") return <Result title={TEMPLE_COPY.won} reward={reward} line={null} leaving={leaving} onLeave={onLeave} />;
-  if (sign.stage === "lost") return <Result title={TEMPLE_COPY.lostTitle} reward={null} line={temple?.fullReward === false ? TEMPLE_COPY.lostLess : TEMPLE_COPY.lostFull} leaving={leaving} />;
+  if (sign.stage === "won") return <Result testID="temple-won" title={TEMPLE_COPY.won} reward={reward} line={null} leaving={leaving} onLeave={onLeave} />;
+  if (sign.stage === "lost") return <Result testID="temple-lost" title={TEMPLE_COPY.lostTitle} reward={null} line={temple?.fullReward === false ? TEMPLE_COPY.lostLess : TEMPLE_COPY.lostFull} leaving={leaving} onLeave={onLeave} />;
   return (
     <>
       <View pointerEvents="none" style={[styles.pill, { left: at.left, top: at.top, maxWidth: at.width }]} testID="temple-hud">

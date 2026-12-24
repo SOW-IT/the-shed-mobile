@@ -22,6 +22,7 @@ import { plainsHudValidator } from "./plainsHudData";
 import { plainsCombatValidator } from "./plainsCombatData";
 import { combatOf, laterCooldowns, runningCooldowns, withoutMeter } from "../shared/plainsCombat";
 import { partyOfUser, partyViewValidator } from "./plainsParty";
+import { ANGRY_IDOL_KIND, IDOL_KIND } from "../shared/plainsDungeon";
 import { dungeonJoined, templeWon } from "./plainsDungeon";
 
 
@@ -218,6 +219,8 @@ export const freshRow = (email: string, now: number): Omit<Doc<"plainsProfiles">
   savedAt: now,
 });
 
+const idolKilledAt = (claim: Claim) => [IDOL_KIND, ANGRY_IDOL_KIND].flatMap((kind) => claim.killedAt?.[kind] ?? []);
+
 const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim: Claim, now: number) => {
   if (!isPlainsMap(map)) throw new ConvexError("That isn't a map in the fields.");
   if (!claimIsValid(claim)) throw new ConvexError("That save doesn't add up.");
@@ -235,7 +238,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   for (const [id, count] of Object.entries(after.spoils)) spoils[id] = (spoils[id] ?? 0) + (count ?? 0);
   const gear = { ...(saved.gear ?? {}) };
   for (const [id, count] of Object.entries(after.gear)) gear[id] = (gear[id] ?? 0) + (count ?? 0);
-  const won = isDungeon(map) && dungeonWins(after.killsBy) > 0 ? await templeWon(ctx, email, saved, now) : {};
+  const won = isDungeon(map) && dungeonWins(after.killsBy) > 0 ? await templeWon(ctx, claim.run, saved, Math.min(now, ...idolKilledAt(claim))) : {};
   const drank = Object.keys(after.potions).length > 0;
   const potions = afterDrinking(potionsOf(saved.potions), after.potions);
   const progressed = questsAfterKills(saved.quests ?? {}, after.killsBy, claim.killedAt, map);
@@ -290,6 +293,7 @@ const claimArgs = {
   died: v.boolean(),
   fled: v.optional(v.boolean()),
   party: v.optional(v.number()),
+  run: v.optional(v.string()),
   combat: v.optional(plainsCombatValidator),
 };
 
@@ -373,7 +377,7 @@ const joinedFields = {
   quests: v.optional(v.record(v.string(), questShown)),
   visits: v.array(v.object({ visit: v.number(), batch: v.number() })),
   party: v.optional(v.union(partyViewValidator, v.null())),
-  dungeon: v.optional(v.object({ run: v.object({ id: v.string(), level: v.number(), size: v.number(), over: v.optional(v.boolean()), copy: v.optional(v.number()) }), first: v.boolean() })),
+  dungeon: v.optional(v.object({ run: v.object({ id: v.string(), level: v.number(), size: v.number(), over: v.optional(v.boolean()), copy: v.optional(v.number()) }), wonOn: v.optional(v.string()) })),
   combat: v.optional(plainsCombatValidator),
 };
 
@@ -389,7 +393,7 @@ const joining = async (ctx: Ctx, userId: string, map: string, now: number) => {
   const member = await memberByEmail(ctx, email);
   if (!member || member.place !== map) return null;
   const row = await profileOf(ctx, email);
-  const dungeon = isDungeon(map) ? await dungeonJoined(ctx, email, row, now) : null;
+  const dungeon = isDungeon(map) ? await dungeonJoined(ctx, email, row) : null;
   if (isDungeon(map) && !dungeon) return null;
   const progress = row ? { ...settledProgress(row), batch: row.batch, spoils: row.spoils, gear: row.gear ?? {} } : FRESH;
   const job = jobOf(row?.job);

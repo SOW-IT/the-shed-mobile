@@ -1,6 +1,6 @@
 import { topHp } from "../../../shared/plains";
 import { DUNGEON_CHAMBERS, DUNGEON_WAVES, isIdol, REVIVE_MS, type DungeonStage } from "../../../shared/plainsDungeon";
-import { IDOL_NAME, reviveHint, roomBanner, TEMPLE_COPY, TEMPLE_TITLE, waveCount } from "../../../shared/plainsDungeonCopy";
+import { IDOL_NAME, reviveHint, roomBanner, roomClearedTitle, TEMPLE_COPY, TEMPLE_TITLE, waveCount } from "../../../shared/plainsDungeonCopy";
 import { MAP_NAME_HEIGHT, type minimapLayout } from "./hudLayout";
 import type { FieldView } from "./usePlainsRoom";
 
@@ -20,9 +20,10 @@ const idolHealth = (view: TempleView) => {
 
 const toldOf = ({ stage, chamber, wave, left, arms, awake, until }: NonNullable<FieldView["dungeon"]>, view: TempleView): Told => {
   if (stage === "rest") return { title: TEMPLE_TITLE, count: until === undefined ? null : `${Math.max(0, Math.ceil((until - view.now) / 1000))}s`, hint: TEMPLE_COPY.rest };
-  if (stage === "boss") return awake ? { title: IDOL_NAME, count: idolHealth(view), hint: null } : { title: IDOL_NAME, count: `${arms} ${arms === 1 ? "arm" : "arms"} left`, hint: arms === ALL_ARMS ? TEMPLE_COPY.bodySealed : null };
+  if (stage === "boss") return awake ? { title: IDOL_NAME, count: idolHealth(view), hint: null } : { title: IDOL_NAME, count: `${arms} ${arms === 1 ? "arm" : "arms"} left`, hint: arms === ALL_ARMS ? TEMPLE_COPY.bodySealed : arms > 1 && view.monsters.some((m) => m.kind === "idol-mend") ? TEMPLE_COPY.mending : null };
   if (stage === "chamber") return { title: roomBanner(chamber + 1), count: waveCount(wave, DUNGEON_WAVES, left), hint: null };
-  return { title: roomBanner(Math.min(DUNGEON_CHAMBERS.length, chamber + 2)), count: null, hint: chamber < 0 ? TEMPLE_COPY.gather : null };
+  if (chamber < 0) return { title: roomBanner(1), count: null, hint: TEMPLE_COPY.gather };
+  return { title: roomClearedTitle(chamber + 1), count: null, hint: chamber + 1 < DUNGEON_CHAMBERS.length ? null : TEMPLE_COPY.toIdol };
 };
 
 export const templeSign = (view: TempleView | null): TempleSign | null => {

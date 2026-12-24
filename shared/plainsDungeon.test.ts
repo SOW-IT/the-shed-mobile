@@ -29,6 +29,7 @@ import {
   winsToday,
   type DungeonMember,
 } from "./plainsDungeon";
+import { sydneyDayKey } from "./calendar";
 import { isBlocked } from "./plainsGround";
 
 const START = 100_000;
@@ -41,7 +42,7 @@ const party = (size: number, { first = true, over = false } = {}) => {
   if (!run) throw new Error("the temple has no run");
   for (let i = 0; i < size; i++) {
     addFighter(field, newFighter(`p${i}`, { level: LEVEL, exp: 0 }, inBounds(dungeonArrival(run, GROUND, i), "temple"), START));
-    run.first[`p${i}`] = first;
+    if (!first) run.wonOn[`p${i}`] = sydneyDayKey(START);
   }
   return { field, run };
 };

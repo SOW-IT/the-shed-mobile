@@ -685,7 +685,7 @@ export default defineSchema({
     expiresAt: v.number(),
     roomId: v.optional(v.id("worldRooms")),
     off: v.optional(v.object({ why: v.union(v.literal("calledOff"), v.literal("timedOut")), name: v.string() })),
-  }),
+  }).index("by_roomId", ["roomId"]),
 
   plainsDungeonMembers: defineTable({
     runId: v.id("plainsDungeonRuns"),

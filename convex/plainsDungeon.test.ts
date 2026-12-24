@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
-import { templeRoom } from "./plainsDungeon";
+import { sydneyDayKey } from "../shared/calendar";
+import { leaveRun, templeRoom } from "./plainsDungeon";
 import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import { reachLevel } from "../test/plainsLevel";
-import { expToNext, layoutRound, STEP_MS } from "../shared/plains";
-import { DUNGEON_GATHER_MS, DUNGEON_MASK, DUNGEON_ONWARD_MS, DUNGEON_READY_MS, DUNGEON_WAVES, IDOL_KIND, idolExp } from "../shared/plainsDungeon";
+import { expToNext, layoutRound, PLAINS, STEP_MS } from "../shared/plains";
+import { DUNGEON_GATHER_MS, DUNGEON_MASK, DUNGEON_ONWARD_MS, DUNGEON_READY_MS, DUNGEON_WAVES, IDOL_KIND, idolExp, winDungeon, type DungeonKit } from "../shared/plainsDungeon";
 import { KEEP_RUN_MS, PlainsRoom, type ServerMessage } from "../shared/plainsRoom";
-import { sydneyDayKey } from "../shared/calendar";
 
 type Person = "anna" | "ben" | "cara";
 const PEOPLE: readonly Person[] = ["anna", "ben", "cara"];
@@ -53,8 +53,8 @@ const later = async (t: T, ms: number) => {
   await t.finishInProgressScheduledFunctions();
 };
 
-const win = (t: T, userId: string, batch: number, visit: number, exp: number) =>
-  t.mutation(internal.plains.saveFor, { userId, map: "temple", visit, batch, exp, kills: 1, killsBy: { [IDOL_KIND]: 1 }, spoils: {}, gear: { [DUNGEON_MASK]: 1 }, died: false });
+const win = (t: T, userId: string, batch: number, visit: number, exp: number, more: { run?: string; at?: number } = {}) =>
+  t.mutation(internal.plains.saveFor, { userId, map: "temple", visit, batch, exp, kills: 1, ...(more.run === undefined ? {} : { run: more.run }), ...(more.at === undefined ? {} : { killedAt: { [IDOL_KIND]: [more.at] } }), killsBy: { [IDOL_KIND]: 1 }, spoils: {}, gear: { [DUNGEON_MASK]: 1 }, died: false });
 
 describe("starting a run", () => {
   test("everyone is asked, and it starts once the last one is ready", async () => {
@@ -213,16 +213,17 @@ describe("the day's full reward", () => {
     await set();
     await as.anna.mutation(api.world.travel, { to: "temple" });
     const joined = await t.mutation(internal.plains.admitFor, { userId: ids.anna, map: "temple" });
-    expect(joined?.dungeon).toMatchObject({ first: true, run: { level: 43, size: 2 } });
+    expect(joined?.dungeon).toMatchObject({ run: { level: 43, size: 2 } });
+    expect(joined?.dungeon?.wonOn).toBeUndefined();
     const exp = idolExp(expToNext(43), true);
     const before = await as.anna.query(api.plains.mine, {});
-    const saved = await win(t, ids.anna, 1, joined?.visit ?? 0, exp);
+    const saved = await win(t, ids.anna, 1, joined?.visit ?? 0, exp, { run: joined?.dungeon?.run.id });
     expect(saved?.gear?.[DUNGEON_MASK]).toBe(1);
     expect((saved?.level ?? 0) * 1e9 + (saved?.exp ?? 0)).toBeGreaterThan((before?.level ?? 0) * 1e9 + (before?.exp ?? 0));
     expect(await seen("anna")).toMatchObject({ fullReward: false, run: { status: "over" } });
     expect((await seen("ben")).fullReward).toBe(true);
     const again = await t.query(internal.plains.joinFor, { userId: ids.anna, map: "temple" });
-    expect(again?.dungeon).toMatchObject({ first: false, run: { over: true } });
+    expect(again?.dungeon).toMatchObject({ wonOn: sydneyDayKey(Date.now()), run: { over: true } });
     vi.setSystemTime(Date.now() + 24 * 60 * 60_000);
     expect((await seen("anna")).fullReward).toBe(true);
   });
@@ -236,6 +237,55 @@ describe("the day's full reward", () => {
     const row = await t.run(async (ctx) => await ctx.db.query("plainsProfiles").withIndex("by_email", (q) => q.eq("email", emailOf("anna"))).unique());
     expect(row?.temple?.wins).toBe(1);
   });
+});
+
+describe("a win that is saved late", () => {
+  const profile = async (t: T, who: Person) => await t.run(async (ctx) => await ctx.db.query("plainsProfiles").withIndex("by_email", (q) => q.eq("email", emailOf(who))).unique());
+
+  test("pays, and ends the run it was won in, not the one they are in now", async () => {
+    const { t, as, ids, set, seen, runId } = await atTheOutpost();
+    await set();
+    await as.anna.mutation(api.world.travel, { to: "temple" });
+    const joined = await t.mutation(internal.plains.admitFor, { userId: ids.anna, map: "temple" });
+    await as.anna.mutation(api.world.travel, { to: "outpost" });
+    await as.anna.mutation(api.plainsDungeon.ask, {});
+    await as.ben.mutation(api.plainsDungeon.answer, { run: await runId("ben"), ready: true });
+    await win(t, ids.anna, 1, joined?.visit ?? 0, 10, { run: joined?.dungeon?.run.id });
+    expect((await profile(t, "anna"))?.temple?.wins).toBe(1);
+    expect((await seen("anna")).run?.status).toBe("running");
+  });
+
+  test("counts for the day it was won, and never rewinds a newer day", async () => {
+    const { t, as, ids, set } = await atTheOutpost();
+    await set();
+    await as.anna.mutation(api.world.travel, { to: "temple" });
+    const joined = await t.mutation(internal.plains.admitFor, { userId: ids.anna, map: "temple" });
+    const at = Date.now();
+    vi.setSystemTime(at + 24 * 60 * 60_000);
+    await win(t, ids.anna, 1, joined?.visit ?? 0, 10, { at });
+    expect((await profile(t, "anna"))?.temple).toEqual({ day: sydneyDayKey(at), wins: 1 });
+    await win(t, ids.anna, 2, joined?.visit ?? 0, 10);
+    await win(t, ids.anna, 3, joined?.visit ?? 0, 10, { at });
+    expect((await profile(t, "anna"))?.temple).toEqual({ day: sydneyDayKey(Date.now()), wins: 1 });
+  });
+});
+
+test("one of three leaving for another run calls the ready check off", async () => {
+  const { t, as, seen } = await atTheOutpost(PEOPLE);
+  await as.anna.mutation(api.plainsDungeon.ask, {});
+  await t.run(async (ctx) => {
+    await leaveRun(ctx, emailOf("ben"));
+  });
+  expect((await seen("cara")).run).toMatchObject({ status: "off", off: { why: "calledOff" } });
+});
+
+test("a run's room is kept for it while everyone is away, so no other party is put there", async () => {
+  const { t, as, set } = await atTheOutpost();
+  await set();
+  for (const who of ["anna", "ben"] as const) await as[who].mutation(api.world.travel, { to: "temple" });
+  for (const who of ["anna", "ben"] as const) await as[who].mutation(api.world.leave, {});
+  const temples = await t.run(async (ctx) => await ctx.db.query("worldRooms").withIndex("by_place_and_instance", (q) => q.eq("place", "temple")).take(5));
+  expect(temples).toMatchObject([{ instance: 1, memberCount: 0 }]);
 });
 
 const inTheTemple = async (copy?: number) => {
@@ -365,4 +415,30 @@ test("in the room: a phone put away keeps its place in the run, while pressing L
   expect([running().run.size, running().run.gone]).toEqual([2, {}]);
   await room.message("ben", JSON.stringify({ t: "leave", fled: false }));
   expect([running().run.size, running().run.gone]).toEqual([1, {}]);
+});
+
+test("in the room: a win pays by the day it happens, and coming back shows what was won without paying again", async () => {
+  const { ids, enter, pass, running, sent, room } = await inTheTemple(1);
+  await enter("anna");
+  await enter("ben");
+  const { field, run } = running();
+  run.wonOn[ids.anna] = "2000-01-01";
+  run.wonOn[ids.ben] = sydneyDayKey(Date.now());
+  field.monsters = [];
+  Object.assign(run, { stage: "boss", chamber: 3, awake: true, until: null });
+  const ground = PLAINS.temple.dungeon;
+  if (!ground) throw new Error("no temple");
+  const unused = () => {
+    throw new Error("a win spawns nothing");
+  };
+  const kit: DungeonKit = { ground, random: () => 0.99, topHp: () => 100, topOf: () => 1, hpOf: () => 1, bar: 1000, spawn: unused, carry: unused, safe: unused, gearFor: unused };
+  const rewards = winDungeon(field, run, kit, []);
+  expect([rewards[ids.anna].first, rewards[ids.ben].first]).toEqual([true, false]);
+  room.closed("anna");
+  pass(1000, ["ben"]);
+  const { exp } = field.fighters[ids.ben];
+  await enter("anna", true);
+  const welcome = sent.filter((s) => s.conn === "anna").flatMap(({ message }) => (message.t === "welcome" ? [message] : [])).at(-1);
+  expect(welcome?.temple).toEqual(rewards[ids.anna]);
+  expect(field.fighters[ids.ben].exp).toBe(exp);
 });

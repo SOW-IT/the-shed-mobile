@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { offCopy, readyTitle, refusalCopy, reviveHint, roomBanner, TEMPLE_COPY, wonCopy } from "./plainsDungeonCopy";
+import { offCopy, readyTitle, refusalCopy, reviveHint, roomBanner, roomClearedTitle, TEMPLE_COPY, waveCount, wonCopy } from "./plainsDungeonCopy";
 
 test("each reason a run can't start says what to do about it", () => {
   expect(refusalCopy({ why: "needParty" })).toContain("party of 2 to 4");
@@ -29,4 +29,8 @@ test("the counter numbers the rooms and names who to help", () => {
 
 test("nothing it says has a long dash", () => {
   expect(Object.values(TEMPLE_COPY).join(" ")).not.toMatch(/[\u2013\u2014]/);
+});
+
+test("the counter tells the wave, and says when a room is cleared", () => {
+  expect([waveCount(2, 3, 4), roomClearedTitle(1)]).toEqual(["Wave 2 of 3, 4 left", "Room 1 cleared"]);
 });

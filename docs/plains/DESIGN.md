@@ -3322,6 +3322,8 @@ A party dungeon from The Outpost, from Daniel's answers in `docs/plains/plans/du
 - **Down, not defeated.** A teammate within 1.3 for 3 s gets you up with 40% HP and 3 s when nothing hurts you. Being
   knocked aside for up to 1.5 s doesn't start it again. All down
   at once ends the run: no EXP lost, back at The Outpost with 30% HP.
+- **Late saves and midnight.** A win carries its run's id, so one saved late never ends the next run. The full reward goes
+  by the day the idol falls. A run keeps its copy while everyone is away (CodeRabbit on #1067).
 - **The idol.** Six arms: slam, sweep, fire, frost, one that mends the others (6% every 9 s) and one that calls monsters
   (2 at a time, every 18 s). Then the body, faster and with bigger rings, and angrier at 30% health.
 - **Health by party.** An idol for four has 1 in every case; for three 0.72, for two 0.46. Bots that never stop hitting

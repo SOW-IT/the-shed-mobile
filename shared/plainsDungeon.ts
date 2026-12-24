@@ -1,4 +1,5 @@
 import type { Field, FieldEvent, Fighter, Monster, MonsterKind } from "./plains";
+import { sydneyDayKey } from "./calendar";
 import type { GearId } from "./plainsGear";
 
 type Spot = { x: number; z: number };
@@ -70,7 +71,7 @@ export const dungeonLevel = (levels: readonly number[]) => Math.round(levels.red
 
 type DungeonDay = { day: string; wins: number };
 export const winsToday = (saved: DungeonDay | undefined, day: string) => (saved?.day === day ? saved.wins : 0);
-export const afterWin = (saved: DungeonDay | undefined, day: string): DungeonDay => ({ day, wins: winsToday(saved, day) + 1 });
+export const afterWin = (saved: DungeonDay | undefined, day: string): DungeonDay => (saved && saved.day > day ? saved : { day, wins: winsToday(saved, day) + 1 });
 
 export type DungeonMember = { userId: string; name: string; level: number; place?: string };
 export type DungeonRefusal = { why: "needParty" | "needMore" | "needLeader" | "needLevel" | "needClose" | "needHere"; name?: string };
@@ -102,7 +103,8 @@ export type DungeonRun = {
   callAt: number;
   awake: boolean;
   down: Record<string, true>;
-  first: Record<string, boolean>;
+  wonOn: Record<string, string>;
+  rewards: Record<string, DungeonReward>;
   gone: Record<string, number>;
   owed: Record<string, true>;
   helped: Record<string, number>;
@@ -142,7 +144,8 @@ export const startDungeon = (start: DungeonStart, now: number): DungeonRun => ({
   callAt: now,
   awake: start.over === true,
   down: {},
-  first: {},
+  wonOn: {},
+  rewards: {},
   gone: {},
   owed: {},
   helped: {},
@@ -323,11 +326,12 @@ const fightIdol = (field: Field, run: DungeonRun, kit: DungeonKit, events: Field
   }
 };
 
-const payOut = (run: DungeonRun, people: readonly Fighter[], kit: DungeonKit, events: FieldEvent[]) => {
+const payOut = (run: DungeonRun, now: number, people: readonly Fighter[], kit: DungeonKit, events: FieldEvent[]) => {
   const rewards: Record<string, DungeonReward> = {};
+  const today = sydneyDayKey(now);
   for (const f of people) {
     if (f.dead) getUp(run, f, REVIVE_SHARE, kit, events);
-    const first = run.first[f.id] ?? false;
+    const first = run.wonOn[f.id] !== today;
     const odds = first ? "first" : "later";
     const gear: GearId[] = [];
     if (kit.random() < GEAR_CHANCE[odds]) gear.push(kit.gearFor(f));
@@ -335,6 +339,7 @@ const payOut = (run: DungeonRun, people: readonly Fighter[], kit: DungeonKit, ev
     for (const item of gear) events.push({ kind: "gear", item, to: f.id, x: f.x, z: f.z });
     rewards[f.id] = { exp: idolExp(kit.bar, first), gear, first };
   }
+  Object.assign(run.rewards, rewards);
   events.push({ kind: "temple", what: "won", rewards });
   return rewards;
 };
@@ -344,13 +349,13 @@ export const winDungeon = (field: Field, run: DungeonRun, kit: DungeonKit, event
   run.stage = "won";
   run.until = field.now + DUNGEON_WON_MS;
   for (const id of mayReturn(run, field.now)) run.owed[id] = true;
-  return payOut(run, Object.values(field.fighters), kit, events);
+  return payOut(run, field.now, Object.values(field.fighters), kit, events);
 };
 
 export const payOwed = (field: Field, run: DungeonRun, kit: DungeonKit, events: FieldEvent[]) => {
   const back = Object.values(field.fighters).filter((f) => run.owed[f.id]);
   for (const f of back) delete run.owed[f.id];
-  return back.length === 0 ? {} : payOut(run, back, kit, events);
+  return back.length === 0 ? {} : payOut(run, field.now, back, kit, events);
 };
 
 export const runDungeon = (field: Field, run: DungeonRun, kit: DungeonKit, events: FieldEvent[]) => {

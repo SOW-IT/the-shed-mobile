@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import type { Look } from "@shared/world";
+import { TEMPLE_COPY } from "@shared/plainsDungeonCopy";
+import { DANIEL_KIM, type Look } from "@shared/world";
 import { Avatar, figureFor } from "../Person";
 import { garden, plains as colours } from "../palette";
 import { depthOf, type PlainsCamera } from "./plainsCamera";
@@ -22,7 +23,7 @@ export const KeeperArt = memo(function KeeperArt({ cam, keeper }: { cam: PlainsC
       <View style={[styles.body, { left: figure.foot.x - 1, top: figure.foot.y - 0.75 * k - 1 }]} testID={`plains-keeper-body-${keeper.id.replace("npc:", "")}`} />
       <View style={[styles.tag, { left: figure.foot.x - 80, top: figure.foot.y - 2.05 * k }]}>
         <Text style={styles.tagText} numberOfLines={1}>
-          {`🛒 ${keeper.name}`}
+          {keeper.id === DANIEL_KIM.id ? `🛒 ${keeper.name} (${TEMPLE_COPY.tab})` : `🛒 ${keeper.name}`}
         </Text>
       </View>
     </View>

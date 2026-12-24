@@ -83,7 +83,7 @@ import { isUltimateId, keptMeter, meterFull, type UltimateId } from "./plainsUlt
 import { slotsFor, type Slots } from "./plainsHud";
 import { deltaOf, NO_KEYS, PROFILE_KEYS, type Delta, type FieldTexts, type SentFields } from "./plainsDelta";
 import type { Look } from "./world";
-import { leaveDungeon, dungeonArrival, dungeonSeen, isWithParty, type DungeonSeen, type DungeonStart } from "./plainsDungeon";
+import { isIdol, leaveDungeon, dungeonArrival, dungeonSeen, isWithParty, type DungeonReward, type DungeonSeen, type DungeonStart } from "./plainsDungeon";
 import { isPartyAskKind, PARTY_ASK_MS, PARTY_MAX, type PartyAskKind, type PartyRefusal, type PartyView } from "./plainsParty";
 
 export const ROOM_CAP = 20;
@@ -111,7 +111,7 @@ const USUAL_SLIP_MS = 50;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
 
-export type Joined = { name: string; look: Look; member?: string; level: number; exp: number; batch: number; spoils: Record<string, number>; gear?: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobUpgrades?: unknown; classRanks?: unknown; jobSince?: number; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[]; party?: PartyView | null; combat?: unknown; dungeon?: { run: DungeonStart; first: boolean } };
+export type Joined = { name: string; look: Look; member?: string; level: number; exp: number; batch: number; spoils: Record<string, number>; gear?: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobUpgrades?: unknown; classRanks?: unknown; jobSince?: number; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[]; party?: PartyView | null; combat?: unknown; dungeon?: { run: DungeonStart; wonOn?: string } };
 export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; gear?: Record<string, number>; quests?: Record<string, QuestState>; replaced?: boolean };
 export type PartyAsked = { op: "of"; userId: string } | { op: "join"; host: string; guest: string };
 export type PartyAnswer = { party: PartyView | null } | { refused: PartyRefusal };
@@ -220,7 +220,7 @@ export type SentFighter = Omit<SeenFighter, keyof Profile> & Partial<Profile>;
 export type SeenMonster = Pick<Monster, "drained" | "level" | "sealed" | "id" | "kind" | "x" | "z" | "heading" | "moving" | "hp" | "hitAt" | "bornAt"> & { /** Its top HP, which phones draw its HP bar against. An app from before it was sent draws against its own copy of the table, so it is sent `hp` as a share of that (`hpKnownBefore`). */ top?: number;  stompAt?: number | null; /** The stomp it winds up is its second in a row (the Giant Bull). */ stompAgain?: boolean; move?: Move | null; aloftSince?: number | null; lowUntil?: number; /** Until when a Pinning Shot holds it where it is, and since when. */ pinnedUntil?: number; pinnedAt?: number; /** Until when a Stunning Charge stuns it (or a crystal dazzles the Crystal Spider). */ dazedUntil?: number; /** Nailing Shot: until when the Archer's own hits on it do more (phones draw a red ring). */ nailedUntil?: number; /** Scout Hawk's or Eagle Eye's mark: until when everyone's hits on it do more (phones draw a gold eye over it). */ spottedUntil?: number; /** Until when a Suppressing Fire arrow keeps it from starting a move. */ hushedUntil?: number; /** Until when Barbed Volley's barb is in it: the next hit tears it out. */ barbedUntil?: number; /** A pale newt asleep in the light. */ asleep?: true; /** When a cave wisp last blinked: phones fade it out and in round it. */ blinkAt?: number };
 
 export type ServerMessage =
-  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; /** In ranks 1 to 5; `jobSkills` and `jobUpgrades` are its copy in old ranks for older apps. */ classRanks?: LearnedJobSkills; slots?: Slots; readyAt?: ReadyAt }
+  | { t: "welcome"; you: string; now: number; bag: number; potions?: Potions; skills?: Learned; jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; /** In ranks 1 to 5; `jobSkills` and `jobUpgrades` are its copy in old ranks for older apps. */ classRanks?: LearnedJobSkills; slots?: Slots; readyAt?: ReadyAt; temple?: DungeonReward }
   | { t: "full" }
   | { t: "denied" }
   /** This map has changed shape since the phone's app was published: it must update before it can play here. */
@@ -527,7 +527,9 @@ export class PlainsRoom<Conn> {
     if (dungeon?.run.copy !== undefined && this.deps.copy !== undefined && dungeon.run.copy !== this.deps.copy) return this.deps.close(conn, "unavailable");
     if (dungeon && this.field && this.field.dungeon?.id !== dungeon.run.id) this.clearFor(dungeon.run);
     if (!this.field) this.field = newField(this.map, now, this.deps.seed(), dungeon?.run);
-    if (dungeon && this.field.dungeon) this.field.dungeon.first[userId] ??= dungeon.first;
+    if (dungeon && this.field.dungeon) {
+      if (dungeon.wonOn !== undefined) this.field.dungeon.wonOn[userId] = dungeon.wonOn;
+    }
     const left = this.departed.get(userId)?.player;
     this.departed.delete(userId);
     const queued = (left?.unsent ?? []).filter((sent) => sent.batch > savedUpTo(sent, joined));
@@ -574,7 +576,8 @@ export class PlainsRoom<Conn> {
     this.saysBosses.delete(conn);
     this.saysFlyers.delete(conn);
     this.saysCalmMountains.delete(conn);
-    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, slots: slotsFor(skills, joined.hud), ...(job ? learnedFields(jobSkills, upgradeSet) : {}), ...(Object.keys(readyAt).length > 0 ? { readyAt: readyKnownBefore(readyAt, upgradeSet) } : {}) });
+    const reward = this.field.dungeon?.rewards[userId];
+    this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, slots: slotsFor(skills, joined.hud), ...(job ? learnedFields(jobSkills, upgradeSet) : {}), ...(Object.keys(readyAt).length > 0 ? { readyAt: readyKnownBefore(readyAt, upgradeSet) } : {}), ...(reward ? { temple: reward } : {}) });
     this.start();
     this.claimForOldApp(conn, player);
   }
@@ -1034,6 +1037,7 @@ export class PlainsRoom<Conn> {
     player.batch += 1;
     const party = player.partyPeak;
     player.partyPeak = 1 + (this.field ? matesIn(this.field, player.id).length : 0);
+    const run = Object.entries(claim.killsBy).some(([kind, n]) => isIdol(kind as MonsterKind) && (n ?? 0) > 0) ? this.field?.dungeon?.id : undefined;
     const sent: Claim = {
       ...(player.visit === undefined ? {} : { visit: player.visit }),
       batch: player.batch,
@@ -1041,6 +1045,7 @@ export class PlainsRoom<Conn> {
       kills: claim.kills,
       ...(claim.kills > 0 ? { killsBy: claim.killsBy, killedAt } : {}),
       spoils: claim.spoils,
+      ...(run === undefined ? {} : { run }),
       died: claim.died,
       fled: claim.fled,
       ...(Object.keys(claim.gear).length > 0 ? { gear: claim.gear } : {}),

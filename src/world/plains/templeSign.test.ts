@@ -28,10 +28,15 @@ describe("the temple's counter", () => {
     expect([at(2000), at(1240), at(3), at(0)]).toEqual(["100% health", "62% health", "1% health", null]);
   });
 
-  it("names the next room between rooms, never a fourth", () => {
+  it("says a room is cleared while you wait to go on, and where to after the last", () => {
     expect(templeSign(view({ stage: "onward", chamber: -1 }))).toMatchObject({ title: "Room 1 of 3", hint: TEMPLE_COPY.gather });
-    expect(templeSign(view({ stage: "onward", chamber: 0 }))?.title).toBe("Room 2 of 3");
-    expect(templeSign(view({ stage: "onward", chamber: 2 }))?.title).toBe("Room 3 of 3");
+    expect(templeSign(view({ stage: "onward", chamber: 0 }))).toMatchObject({ title: "Room 1 cleared", hint: null });
+    expect(templeSign(view({ stage: "onward", chamber: 2 }))).toMatchObject({ title: "Room 3 cleared", hint: TEMPLE_COPY.toIdol });
+  });
+
+  it("says why the arms heal while the Mending arm is up", () => {
+    const hint = (kind: TempleView["monsters"][number]["kind"]) => templeSign(view({ stage: "boss", arms: 3 }, body("Ada"), [], [{ kind, hp: 5, top: 5 }]))?.hint;
+    expect([hint("idol-mend"), hint("idol-slam")]).toEqual([TEMPLE_COPY.mending, null]);
   });
 
   it("tells you to help a fallen teammate, but not while you're down yourself", () => {

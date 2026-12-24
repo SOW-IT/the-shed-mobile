@@ -385,3 +385,12 @@ test("each turn of a temple run shows its own banner, and a win or a loss shows 
   expect(banner({ kind: "temple", what: "angry" })).toEqual([TEMPLE_COPY.bodyAngry]);
   expect([banner({ kind: "temple", what: "won", rewards: {} }), banner({ kind: "temple", what: "lost" })]).toEqual([[], []]);
 });
+
+test("a breath draws no ring where it ends: its cone on the ground is the mark", () => {
+  expect(shown([{ kind: "landed", monster: 4, move: "breath", x: 1, z: 3, radius: 12 }])).toEqual([]);
+});
+
+test("a fallen temple monster keeps the level it was fought at", () => {
+  const kill: FieldEvent = { kind: "kill", monster: 4, monsterKind: "crab", x: 1, z: 2, exp: {}, level: 43 };
+  expect(shown([kill])).toContainEqual(expect.objectContaining({ kind: "corpse", level: 43 }));
+});
