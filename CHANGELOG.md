@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.254] - 2026-12-25
+
+### Changed
+- **Opening a member loads less.** The app read every campus's whole list of weekly roles to show one member's role. It now reads only theirs.
+
 ## [2.17.253] - 2026-12-25
 
 ### Changed
