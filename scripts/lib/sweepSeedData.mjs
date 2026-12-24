@@ -454,6 +454,20 @@ export const METRO_FOUR_IOS_PERSON = 321;
 export const METRO_FOUR_LEVEL = 74;
 /** The Metro 4's arrival spot (PLAINS.metro4.start, which a test pins). */
 export const METRO_FOUR_LAST = { lastPlace: "metro4", lastX: 14.5, lastZ: 2 };
+// The Terraces check's fighters (plains-terraces, web and iOS): Lv. 43 Warriors. No gate leads to The Blossom Terraces
+// yet and they aren't on the World map, so each was last in one of them and the World puts them back there. The web one
+// walks through all four from The Terraces 1; Maestro can't walk, so iOS has one in each map (TERRACES_IOS_PEOPLE).
+export const TERRACES_PERSON = 600;
+export const TERRACES_IOS_PEOPLE = [601, 602, 603, 604];
+export const TERRACES_LEVEL = 43;
+/** Each map's arrival spot (PLAINS.terraces1.start and on, which a test pins). */
+export const TERRACES_LAST = [
+  { lastPlace: "terraces1", lastX: 11.6, lastZ: 5.5 },
+  { lastPlace: "terraces2", lastX: 12.4, lastZ: 5.4 },
+  { lastPlace: "terraces3", lastX: 7, lastZ: 15.6 },
+  { lastPlace: "terraces4", lastX: 0, lastZ: 8.8 },
+];
+const TERRACES_FIGHTERS = [{ i: TERRACES_PERSON, last: TERRACES_LAST[0] }, ...TERRACES_IOS_PEOPLE.map((i, n) => ({ i, last: TERRACES_LAST[n] }))];
 /** GEAR["sunforged-helmet"].price, which the test pins. */
 export const CAVE_CAMP_HELMET = 280;
 export const CAVE_CAMP_COINS = CAVE_CAMP_HELMET + (MAX_REPEAT - 1) * (CAVE_CAMP_HELMET - Math.floor(CAVE_CAMP_HELMET / 2));
@@ -694,6 +708,7 @@ const plainsRows = (now) => [
   ...[METRO_TWO_PERSON, METRO_TWO_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: METRO_TWO_LEVEL, job: "warrior", gear: { "sunforged-greatsword": 1, "crystal-helmet": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", helmet: "crystal-helmet", body: "sunforged-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[...RANKS_BACK_PEOPLE, ...RANKS_BACK_IOS_PEOPLE].map((i) => plainsRow(person(i).email, now, { level: 30, ...WARRIOR_KIT, oldRanks: true, jobSkills: [{ id: "cleave", level: 10 }, { id: "rush", level: 10 }, { id: "ironwall", level: 6 }], jobSince: now - DAY })),
   ...[METRO_FOUR_PERSON, METRO_FOUR_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 1000, ...BOSS_FIGHTER_POTIONS, level: METRO_FOUR_LEVEL, job: "warrior", gear: { "railsteel-greatsword": 1, "railsteel-helmet": 1, "railsteel-plate": 1 }, equipped: { sword: "railsteel-greatsword", helmet: "railsteel-helmet", body: "railsteel-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
+  ...TERRACES_FIGHTERS.map(({ i }) => plainsRow(person(i).email, now, { kills: 600, level: TERRACES_LEVEL, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobSince: now - DAY })),
   ...[METRO_THREE_PERSON, METRO_THREE_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 1000, ...BOSS_FIGHTER_POTIONS, level: METRO_THREE_LEVEL, job: "warrior", gear: { "railsteel-greatsword": 1, "railsteel-helmet": 1, "railsteel-plate": 1 }, equipped: { sword: "railsteel-greatsword", helmet: "railsteel-helmet", body: "railsteel-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[CAVE_CAMP_PERSON, CAVE_CAMP_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: 60, job: "warrior", gear: { "sunforged-greatsword": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", body: "sunforged-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[CAVERNS_DEEP_PERSON, CAVERNS_DEEP_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_DEEP_LEVEL, job: "warrior", ...CAVERNS_DEEP_KIT, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
@@ -759,6 +774,7 @@ export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = t
       ...[METRO_TWO_PERSON, METRO_TWO_IOS_PERSON].map((i) => ({ email: person(i).email, name: person(i).name, lastSeenAt: now - DAY, ...METRO_TWO_LAST })),
       ...[METRO_THREE_PERSON, METRO_THREE_IOS_PERSON].map((i) => ({ email: person(i).email, name: person(i).name, lastSeenAt: now - DAY, ...METRO_THREE_LAST })),
       ...[METRO_FOUR_PERSON, METRO_FOUR_IOS_PERSON].map((i) => ({ email: person(i).email, name: person(i).name, lastSeenAt: now - DAY, ...METRO_FOUR_LAST })),
+      ...TERRACES_FIGHTERS.map(({ i, last }) => ({ email: person(i).email, name: person(i).name, lastSeenAt: now - DAY, ...last })),
     ],
     worldLooks: [
       ...PODIUM_LOOKS.map((look, i) => ({ email: `sweep.player0${i + 1}@sow.org.au`, look, updatedAt: now - DAY })),
