@@ -34,7 +34,7 @@ import { GameFrame, startHintFor, useGameSession, useLatest } from "./GameFrame"
 import { useUpright } from "./landscape";
 import { useControls, useTilt, useTiltAvailable } from "./useTilt";
 import type { LeaveGuard } from "./GameFrame";
-import { Preload } from "./Sprite";
+import { Preload, Sprite } from "./Sprite";
 import { GAME_VIEWS } from "@/lib/games/playArea";
 import type { Size } from "@/lib/games/fit";
 import { CharacterPicker, useAvatarArt, useGameLook, type AvatarArt } from "./GameCharacter";
@@ -61,7 +61,8 @@ const FLOWER = require("../../../assets/images/arcade/hop-turf-flower.png") as n
 const SLIDE = require("../../../assets/images/arcade/hop-slide.png") as number;
 const CRACK = require("../../../assets/images/arcade/hop-crack.png") as number;
 const DAISY = require("../../../assets/images/arcade/hop-daisy.png") as number;
-const PIECES = [TURF, FLOWER, SLIDE, CRACK, DAISY];
+const GUIDE = require("../../../assets/images/arcade/hop-guide.png") as number;
+const PIECES = [TURF, FLOWER, SLIDE, CRACK, DAISY, GUIDE];
 /** How far the turf's grass reaches above the edge you land on. */
 const TUFT = 6;
 /** A flower on every third grassy platform. */
@@ -582,35 +583,21 @@ const Effect = ({ effect, state, outline }: { effect: HopEffect; state: HopState
   );
 };
 
-// Original: the Doodle Hopper.
+// Original summit guide.
 
-/** `ink` draws its legs: pale at night, when the usual dark would be lost in the sky. */
-const DoodleHopper = ({ facing, stretch, headwear, ink = c.hopperInk }: { facing: -1 | 1; stretch: number; headwear?: ReactNode; ink?: string }) => {
+const SummitGuide = ({ facing, stretch, headwear }: { facing: -1 | 1; stretch: number; headwear?: ReactNode }) => {
   const legs = 12 * stretch;
   return (
     <View style={styles.hopper}>
       {headwear === undefined ? null : (
         <View style={[styles.hopperHeadwear, { bottom: legs + HOPPER_BODY - HOPPER_SINK }]}>{headwear}</View>
       )}
-      <View style={[styles.hopperBody, { backgroundColor: c.hopper, borderColor: c.hopperInk }]}>
-        <View style={[styles.hopperBelly, { backgroundColor: c.hopperBelly }]} />
-        <View style={[styles.hopperEyes, { transform: [{ translateX: facing * 4 }] }]}>
-          {[0, 1].map((i) => (
-            <View key={`eye-${i}`} style={[styles.hopperEye, { backgroundColor: c.eyeWhite, borderColor: c.hopperInk }]}>
-              <View style={[styles.hopperPupil, { backgroundColor: c.pupil, transform: [{ translateX: facing * 2 }] }]} />
-            </View>
-          ))}
-        </View>
-        <View style={[styles.hopperTuft, { backgroundColor: c.hopperInk }]} />
-        {[-1, 1].map((side) => (
-          <View key={`cheek-${side}`} style={[styles.hopperCheek, { backgroundColor: c.propellerCap, transform: [{ translateX: side * 11 + facing * 3 }] }]} />
-        ))}
-      </View>
+      <Sprite source={GUIDE} style={[styles.hopperBody, { transform: [{ scaleX: facing }] }]} plain={{ backgroundColor: c.propeller, borderRadius: HOPPER_BODY / 2 }} />
       <View style={[styles.hopperLegs, { height: legs }]}>
         {[-1, 1].map((side) => (
           <View key={`leg-${side}`} style={styles.leg}>
-            <View style={[styles.legLine, { backgroundColor: ink, transform: [{ rotate: `${side * 8}deg` }] }]} />
-            <View style={[styles.foot, { backgroundColor: ink, transform: [{ translateX: facing * 3 }] }]} />
+            <View style={[styles.legLine, { backgroundColor: c.springBase, transform: [{ rotate: `${side * 8}deg` }] }]} />
+            <View style={[styles.foot, { backgroundColor: c.propellerCap, transform: [{ translateX: facing * 3 }] }]} />
           </View>
         ))}
       </View>
@@ -618,7 +605,7 @@ const DoodleHopper = ({ facing, stretch, headwear, ink = c.hopperInk }: { facing
   );
 };
 
-const Character = ({ state, look, art, dark }: { state: HopState; look: Look | null; art: AvatarArt | null; dark: boolean }) => {
+const Character = ({ state, look, art }: { state: HopState; look: Look | null; art: AvatarArt | null }) => {
   const landedFor = state.landedAt === null ? Infinity : state.time - state.landedAt;
   const landing = landedFor < HOP.landSeconds ? Math.sin((landedFor / HOP.landSeconds) * Math.PI) : 0;
   const rising = state.vy > 0 && !state.flight ? Math.min(1, state.vy / HOP.springSpeed) : 0;
@@ -638,7 +625,7 @@ const Character = ({ state, look, art, dark }: { state: HopState; look: Look | n
   const figure = look && art ? (
     <art.HopperCharacter look={look} width={FIGURE.width} height={FIGURE.height} facing={state.facing} boosting={boosting} headwear={headwear} />
   ) : (
-    <DoodleHopper facing={state.facing} stretch={1 + 0.5 * rising - 0.5 * landing} headwear={headwear} ink={dark ? c.hopperBelly : c.hopperInk} />
+    <SummitGuide facing={state.facing} stretch={1 + 0.5 * rising - 0.5 * landing} headwear={headwear} />
   );
   return (
     <>
@@ -685,7 +672,7 @@ const Scene = ({ state, look, page, weights }: SceneProps) => {
           <Effect key={effect.id} effect={effect} state={state} outline={c.outline} />
         ))}
       </Camera>
-      <Character state={state} look={art ? look : null} art={art} dark={edge === CHALK} />
+      <Character state={state} look={art ? look : null} art={art} />
       <BestBadge state={state} />
     </View>
   );
@@ -871,7 +858,7 @@ export const HopGame = ({
           <CharacterPicker
             game="hop"
             picture={(pick, art) => <art.HopperCharacter look={pick} width={36} height={46} facing={1} boosting={false} />}
-            original={<DoodleHopper facing={1} stretch={1} />}
+            original={<SummitGuide facing={1} stretch={1} />}
           />
           {tiltReady ? <ControlsChoice controls={controls} onChange={setControls} testID="hop-controls" /> : null}
         </>
@@ -933,15 +920,9 @@ const styles = StyleSheet.create({
   onBack: { position: "absolute", top: 16 },
   hopperHeadwear: { position: "absolute", left: 0, right: 0, alignItems: "center", zIndex: 1 },
   hopper: { width: BOX.width, height: BOX.height, alignItems: "center", justifyContent: "flex-end" },
-  hopperBody: { width: BOX.width, height: HOPPER_BODY, borderRadius: 18, borderWidth: 2.5, alignItems: "center", overflow: "hidden" },
-  hopperBelly: { position: "absolute", bottom: -6, width: 26, height: 18, borderRadius: 13 },
-  hopperEyes: { flexDirection: "row", gap: 3, marginTop: 7 },
-  hopperEye: { width: 11, height: 12, borderRadius: 6, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
-  hopperPupil: { width: 4, height: 5, borderRadius: 2 },
-  hopperTuft: { position: "absolute", top: 1, width: 8, height: 2, borderRadius: 1 },
-  hopperCheek: { position: "absolute", top: 19, width: 6, height: 4, borderRadius: 2, opacity: 0.4 },
+  hopperBody: { width: BOX.width, height: HOPPER_BODY },
   hopperLegs: { flexDirection: "row", gap: 10 },
-  leg: { width: 6, alignItems: "center" },
-  legLine: { flex: 1, width: 2.5, borderRadius: 1 },
-  foot: { width: 9, height: 3, borderRadius: 2 },
+  leg: { width: 8, alignItems: "center" },
+  legLine: { flex: 1, width: 6, borderRadius: 1 },
+  foot: { width: 12, height: 5, borderRadius: 2 },
 });

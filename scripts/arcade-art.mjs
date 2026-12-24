@@ -392,6 +392,19 @@ function paint() {
     pencil(nib, 0.9, "M9 4.4Q13 -0.6 17 4.4Q13 6.4 9 4.4Z");
   });
 
+  // A tiny summit guide in a saffron parka, blue snow goggles and a long scarf.
+  size(120, 108);
+  fill("#272039", "M31 69C-9 26 43 -8 75 1Q118 4 116 47L109 71L102 75Q122 98 95 102L93 108H26L20 96L4 99L12 85L0 75Z");
+  fill("#d8522e", "M31 68C0 36 38 2 70 6Q111 5 111 43L99 70L89 79L96 101H33L37 78Z");
+  fill("#ffae2e", "M28 51Q18 7 71 6Q107 9 109 32Q54 21 46 57ZM55 82L86 75L91 101H50Z");
+  fill("#fff19a", "M32 31Q37 12 65 11L60 16Q42 17 32 31");
+  fill("#19334a", "M24 35L49 39Q55 23 101 27Q117 29 114 52Q111 75 90 63L81 60Q49 77 46 51L25 48Z");
+  fill("#55c2dc", "M53 42Q55 32 80 33L79 51Q56 69 53 42M90 33Q116 27 106 55Q87 60 90 33");
+  fill("#e0ffff", "M55 44L62 35L74 33L58 53ZM92 43L99 33H106L92 51Z");
+  fill("#652353", "M39 69Q68 79 99 66L97 80L44 89L22 83L12 92L16 82L8 77Z");
+  fill("#ff4974", "M37 71L13 77L36 80L46 85L94 77L94 72Q60 82 37 71");
+  save("hop-guide");
+
   // Two curtains of chalk. Vary the height of individual strokes on the fold.
   for (const [name, colour, phase] of [["mint", "#7fddb5", 0], ["lilac", "#b79bea", 2.1]]) {
     size(224, 86);
