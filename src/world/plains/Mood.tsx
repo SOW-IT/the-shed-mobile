@@ -4,12 +4,12 @@ import Reanimated, { runOnJS, useAnimatedStyle, useFrameCallback, useSharedValue
 import { Asset } from "expo-asset";
 import { webStyle } from "@/lib/webOnly";
 import { artOf, type MonsterKind, type PlainsMap } from "@shared/plains";
-import { plains as colours } from "../palette";
 import { gatedFrames, perFrame, sameEntries, useFrame, type Frames } from "./frames";
 import { Loop, useLoopClock, type LoopTime } from "./Loop";
 import { loopSteps } from "./loopSteps";
-import { MOOD_GLOWS, MOOD_MONSTERS, MOOD_SNOW, MOOD_TINTS } from "./moodArt";
-import { hasMood, hazeAt, isMoodMonster, lightsOn, litBy, moodLights, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, poolsOf, steadyEdge, type Cut, type Lit, type LitEdge, type MoodLight, type MoodMonster } from "./moodLight";
+import { MAP_MOODS, type MapMood } from "./mapMoods";
+import { MOOD_TINTS } from "./moodArt";
+import { hasMood, hazeAt, isMoodMonster, lightsOn, litBy, moodLights, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, poolsOf, steadyEdge, type Cut, type Lit, type LitEdge, type MoodLight } from "./moodLight";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";
 
@@ -17,7 +17,7 @@ import type { FieldView } from "./usePlainsRoom";
 type Lighting = { lights: readonly MoodLight[]; pools: readonly (MoodLight | undefined)[]; monsters: ReadonlyMap<number, Lit | null> };
 
 /** How a map with a mood is lit just now. Null on every other map, which are drawn as they always were. `frames` come 20 times a second and `slowFrames` 10, for what React draws: each of its commits has every moving view on the field placed again. */
-export type Mood = { map: PlainsMap; calm: boolean; /** Whether the battery saver or reduced motion is on, as against a phone falling behind. */ asked: boolean; /** Whether snow falls in front of the fight as well as behind it. */ nearSnow: boolean; /** What this phone goes without to keep up, and whether it ever has on this visit. */ cut: Cut; everCut: boolean; frames: Frames<FieldView>; slowFrames: Frames<FieldView>; lighting: (view: FieldView) => Lighting; haze: (z: number) => number };
+export type Mood = { map: PlainsMap; art: MapMood; calm: boolean; /** Whether the battery saver or reduced motion is on, as against a phone falling behind. */ asked: boolean; /** Whether snow falls in front of the fight as well as behind it. */ nearSnow: boolean; /** What this phone goes without to keep up, and whether it ever has on this visit. */ cut: Cut; everCut: boolean; frames: Frames<FieldView>; slowFrames: Frames<FieldView>; lighting: (view: FieldView) => Lighting; haze: (z: number) => number };
 
 const LIGHT_STEP_MS = 50;
 const EDGE_STEP_MS = 100;
@@ -64,13 +64,14 @@ export const useMapMood = (map: PlainsMap, frames: Frames<FieldView>, calm: bool
     return () => watch.setActive(false);
   }, [watch, counts]);
   const lights = useMemo(() => {
-    if (!on) return null;
+    const art = MAP_MOODS[map];
+    if (!on || !art) return null;
     const quiet = calm || cut > 1;
     const slower = gatedFrames(frames);
     slower.gate(LIGHT_STEP_MS);
     const slowest = gatedFrames(frames);
     slowest.gate(EDGE_STEP_MS);
-    return { map, calm: quiet, frames: slower.frames, slowFrames: slowest.frames, lighting: perFrame((view: FieldView) => lightingOf(map, view, quiet)), haze: (z: number) => hazeAt(z, artOf(map)) };
+    return { map, art, calm: quiet, frames: slower.frames, slowFrames: slowest.frames, lighting: perFrame((view: FieldView) => lightingOf(map, view, quiet)), haze: (z: number) => hazeAt(z, artOf(map)) };
   }, [on, map, calm, cut, frames]);
   return useMemo(() => lights && { ...lights, asked: calm, nearSnow: !calm && cut < 1, cut, everCut }, [lights, calm, cut, everCut]);
 };
@@ -94,7 +95,7 @@ export const MoodPools = ({ cam, mood, depth }: { cam: PlainsCamera; mood: Mood;
         if (!light) return null;
         const { x, y } = cam.project([light.x, 0, light.z]);
         const scale = (2 * light.reach * cam.k) / POOL_SIZE;
-        return <Image key={n} source={MOOD_GLOWS[POOL_TINTS[n]]} style={[styles.pool, { zIndex: depth, opacity: light.glow, transform: [{ translateX: x }, { translateY: y }, { scaleX: scale }, { scaleY: scale * TILT }] }]} testID="plains-mood-pool" />;
+        return <Image key={n} source={mood.art.glows[POOL_TINTS[n]]} style={[styles.pool, { zIndex: depth, opacity: light.glow, transform: [{ translateX: x }, { translateY: y }, { scaleX: scale }, { scaleY: scale * TILT }] }]} testID="plains-mood-pool" />;
       })}
     </>
   );
@@ -104,8 +105,8 @@ const SLOTS = POOL_TINTS.map((_, n) => n);
 
 /** A monster's picture with the low sun on its edge, or null for one drawn as on any map. */
 export const moodPicture = (mood: Mood | null, kind: MonsterKind, { right, flying, dying }: { right: boolean; flying: boolean; dying: boolean }) => {
-  if (!mood || !isMoodMonster(kind)) return null;
-  const art = MOOD_MONSTERS[kind];
+  const art = mood?.art.monsters[kind];
+  if (!art) return null;
   if (dying) return art.dying;
   return ((flying ? art.flying : undefined) ?? art.standing).sun[pictureSide(-1, right)];
 };
@@ -117,11 +118,11 @@ const EDGE_GLOW = 0.85;
  * picture either on or off: moving one of its own for each of a crowd took 6 frames a second off an iPhone, and fading
  * one 2.
  */
-export const MonsterLight = memo(function MonsterLight({ mood, id, kind, right, flying }: { mood: Mood; id: number; kind: MoodMonster; right: boolean; flying: boolean }) {
+export const MonsterLight = memo(function MonsterLight({ mood, id, kind, right, flying }: { mood: Mood; id: number; kind: MonsterKind; right: boolean; flying: boolean }) {
   const steady = useMemo(() => steadyEdge(), []);
   const lit = useFrame<FieldView, LitEdge | null>(mood.slowFrames, (view) => (view ? steady(mood.lighting(view).monsters.get(id) ?? null, view.now) : null));
-  if (!lit) return null;
-  const art = MOOD_MONSTERS[kind];
+  const art = mood.art.monsters[kind];
+  if (!lit || !art) return null;
   const mask = ((flying ? art.flying : undefined) ?? art.standing).lit[pictureSide(lit.side, right)];
   return <Silhouette source={mask} colour={MOOD_TINTS[lit.tint]} style={[styles.fill, styles.lit]} testID="plains-mood-lit" />;
 });
@@ -138,9 +139,9 @@ type Rim = LitEdge | { side: -1; tint: "sun" };
 const SUN: Rim = { side: -1, tint: "sun" };
 
 /** A hard shadow in the light's colour, a step towards it. Android has no shadow that follows an outline, and draws none. */
-const rimStyle = (rim: Rim, k: number): ViewStyle | null => {
+const rimStyle = (rim: Rim, k: number, sun: string): ViewStyle | null => {
   if (Platform.OS === "android") return null;
-  const colour = rim.tint === "sun" ? colours.moodSun : MOOD_TINTS[rim.tint];
+  const colour = rim.tint === "sun" ? sun : MOOD_TINTS[rim.tint];
   const x = rim.side * Math.max(1.2, 0.036 * k);
   const y = -Math.max(0.8, 0.022 * k);
   if (Platform.OS === "web") return { filter: `drop-shadow(${x}px ${y}px 0px ${colour})` };
@@ -161,7 +162,7 @@ const Rimmed = ({ mood, id, k, style, testID, children }: Edged & { mood: Mood }
     sameEntries,
   );
   return (
-    <View pointerEvents="none" style={[style, rimStyle(rim, k)]} testID={testID}>
+    <View pointerEvents="none" style={[style, rimStyle(rim, k, mood.art.sun)]} testID={testID}>
       {children}
     </View>
   );
@@ -174,10 +175,10 @@ const Rimmed = ({ mood, id, k, style, testID, children }: Edged & { mood: Mood }
 export const EdgeLit = ({ mood, ...edged }: Edged & { mood: Mood | null }) => (mood ? <Rimmed mood={mood} {...edged} /> : <View pointerEvents="none" style={edged.style} testID={edged.testID}>{edged.children}</View>);
 
 /** Haze over a tree at the back: its own shape again in the colour of the air. It stands still, so it costs nothing a frame. */
-export const HazedArt = ({ source, haze, style }: { source: ImageSourcePropType; haze: number; style: ImageStyle }) => (
+export const HazedArt = ({ source, haze, air, style }: { source: ImageSourcePropType; haze: number; air: string; style: ImageStyle }) => (
   <>
     <Image testID="plains-canopy" source={source} style={style} resizeMode="stretch" />
-    {haze > 0.02 ? <Silhouette source={source} colour={colours.moodAir} style={[style, styles.over, { opacity: haze }]} /> : null}
+    {haze > 0.02 ? <Silhouette source={source} colour={air} style={[style, styles.over, { opacity: haze }]} /> : null}
   </>
 );
 
@@ -190,7 +191,7 @@ const wrap = (value: number) => {
   return ((value % TILE) + TILE) % TILE;
 };
 
-type SnowProps = { shift: SharedValue<{ x: number; y: number }>; time: LoopTime; width: number; height: number };
+type SnowProps = { air: MapMood["air"]; shift: SharedValue<{ x: number; y: number }>; time: LoopTime; width: number; height: number };
 
 const GUST_STEPS = 24;
 /** How fast each layer blows, in px a second, and how far it sways as it goes. */
@@ -200,7 +201,7 @@ const WINDS = { near: { x: 46, y: 74, sway: 14 }, far: { x: 15, y: 26, sway: 6 }
  * Snow blowing at one depth: the far layer lies on the field behind the fighters, the near one in front of them, and it
  * slides faster than the field as you walk. The wind is in the two loops; the layer round them moves only with the camera.
  */
-export const MoodSnow = memo(function MoodSnow({ shift, time, width, height, near, depth }: SnowProps & { near: boolean; depth?: number }) {
+export const MoodSnow = memo(function MoodSnow({ air, shift, time, width, height, near, depth }: SnowProps & { near: boolean; depth?: number }) {
   const wind = WINDS[near ? "near" : "far"];
   const across = useLoopClock((TILE / wind.x) * 1000, time);
   const down = useLoopClock((TILE / wind.y) * 1000, time);
@@ -215,7 +216,7 @@ export const MoodSnow = memo(function MoodSnow({ shift, time, width, height, nea
     <Reanimated.View pointerEvents="none" style={[styles.over, depth === undefined ? null : { zIndex: depth }, style]}>
       <Loop clock={across} steps={gusts}>
         <Loop clock={down} steps={falls}>
-          <Image source={near ? MOOD_SNOW.near : MOOD_SNOW.far} resizeMode="repeat" style={{ width: width + SNOW_PAST * TILE, height: height + SNOW_PAST * TILE }} testID={near ? "plains-snow-near" : "plains-snow-far"} />
+          <Image source={near ? air.near : air.far} resizeMode="repeat" style={{ width: width + SNOW_PAST * TILE, height: height + SNOW_PAST * TILE }} testID={near ? "plains-snow-near" : "plains-snow-far"} />
         </Loop>
       </Loop>
     </Reanimated.View>

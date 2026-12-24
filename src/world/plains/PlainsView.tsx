@@ -81,7 +81,6 @@ import { Fence } from "./Fence";
 import { caveFieldOf } from "./caveLight";
 import { Crystals, DarkGround, useDark, type Dark } from "./Dark";
 import { MoodPools, MoodProvider, moodPicture, MoodSnow, useMapMood, useMood, type Mood } from "./Mood";
-import { MOOD_FIELD } from "./moodArt";
 import { UpdateToPlay } from "./UpdateToPlay";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
@@ -1586,7 +1585,7 @@ const FieldArt = memo(function FieldArt({ cam, map }: { cam: PlainsCamera; map: 
   const topLeft = cam.project([art.minX, 0, art.minZ]);
   const bottomRight = cam.project([art.maxX, 0, art.maxZ]);
   const box = { position: "absolute", zIndex: GROUND_DEPTH, left: topLeft.x, top: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y } as const;
-  return <Image testID="plains-field-art" source={mood ? MOOD_FIELD : FIELD_ART[map]} style={box} />;
+  return <Image testID="plains-field-art" source={mood ? mood.art.field : FIELD_ART[map]} style={box} />;
 });
 
 const PortalView = memo(function PortalView({ cam, portal, label, door }: { cam: PlainsCamera; portal: Portal; label: AnimatedStyle<ViewStyle> | null; door: boolean }) {
@@ -1685,7 +1684,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
   const restSpot = restSpotIn(map);
   const mood = useMood();
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, mood ? styles.pastDusk : null]}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, mood ? { backgroundColor: mood.art.ground } : null]}>
       <Reanimated.View style={[StyleSheet.absoluteFill, sliding]} testID="plains-world">
         {dark ? <DarkGround frames={frames} cam={flat} sight={(view) => camFor(size, view, bottomClear)} dark={dark} depth={GROUND_DEPTH} /> : <FieldArt cam={flat} map={map} />}
         {dark ? null : (
@@ -1697,7 +1696,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
           </>
         )}
         {mood ? <MoodPools cam={flat} mood={mood} depth={GROUND_DEPTH + 1} /> : null}
-        {mood ? <MoodSnow shift={shift} time={time} width={size.width} height={size.height} near={false} depth={GROUND_DEPTH + 3} /> : null}
+        {mood ? <MoodSnow air={mood.art.air} shift={shift} time={time} width={size.width} height={size.height} near={false} depth={GROUND_DEPTH + 3} /> : null}
         {/* Before the warnings, and no deeper: they, and everyone, are drawn over it. */}
         <GrandFx frames={frames} cam={flat} sight={sight} depth={GROUND_DEPTH + 1} calm={calm} watch={watchPace} />
         <LiveMoves frames={frames} flat={flat} map={map} />
@@ -1718,7 +1717,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
       <FieldTooLow frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
       <FieldShutNote frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
       {calm || dark || !hasSky(map) ? null : <FieldBirds frames={frames} size={size} now={artNow} />}
-      {mood ? mood.nearSnow ? <MoodSnow shift={shift} time={time} width={size.width} height={size.height} near /> : null : PLAINS[map].snowfall ? <Snowfall k={flat.k} height={size.height} time={time} count={PLAINS[map].snowfall} /> : null}
+      {mood ? mood.nearSnow ? <MoodSnow air={mood.art.air} shift={shift} time={time} width={size.width} height={size.height} near /> : null : PLAINS[map].snowfall ? <Snowfall k={flat.k} height={size.height} time={time} count={PLAINS[map].snowfall} /> : null}
     </View>
   );
 };
@@ -2820,7 +2819,6 @@ const textShadow = { textShadowColor: colours.textShadow, textShadowOffset: { wi
 const styles = StyleSheet.create({
   fill: { flex: 1, overflow: "hidden", backgroundColor: colours.fieldSpot },
   // What shows past the edge of a lit map, where the camera drops below it to clear the controls.
-  pastDusk: { backgroundColor: colours.moodGround },
   hidden: { opacity: 0 },
   stickRing: { position: "absolute", width: STICK_RADIUS * 2, height: STICK_RADIUS * 2, borderRadius: STICK_RADIUS, backgroundColor: colours.well, borderWidth: 1.5, borderColor: colours.ring },
   stickKnob: { position: "absolute", width: 40, height: 40, borderRadius: 20, backgroundColor: colours.knob },

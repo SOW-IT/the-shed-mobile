@@ -304,3 +304,80 @@ export const frameSample = () => {
     return gapsRead(gaps);
   };
 };
+
+/** A staged fight on each of The Terraces, for its pictures. */
+const STAGED: Partial<Record<PlainsMap, { me: Spot; party: readonly { job: Job; at: Spot; heading: number }[]; herd: readonly { kind: SeenMonster["kind"]; at: Spot; hp?: number; stomp?: number; move?: { kind: NonNullable<SeenMonster["move"]>["kind"]; to: Spot; age: number; shots?: readonly { to: Spot; age: number }[] } }[]; orb: Spot; circle?: Spot }>> = {
+  terraces1: {
+    me: { x: 0.4, z: 2.6 },
+    party: [{ job: "archer", at: { x: -2.6, z: 4.4 }, heading: 1.5 }],
+    herd: [
+      { kind: "blossom-hare", at: { x: 2.6, z: 2.2 }, hp: 0.55, stomp: 800 },
+      { kind: "blossom-hare", at: { x: 5, z: 4.6 }, hp: 0.8 },
+      { kind: "blossom-hare", at: { x: -4.6, z: -3.4 } },
+      { kind: "stray-kite", at: { x: 5.2, z: -2.6 }, move: { kind: "lunge", to: { x: 1.6, z: -1.4 }, age: 800 } },
+      { kind: "stray-kite", at: { x: -5.4, z: 2.4 } },
+    ],
+    orb: { x: 4.4, z: 3.8 },
+  },
+  terraces2: {
+    me: { x: -8.8, z: 3.4 },
+    party: [{ job: "mage", at: { x: -11.2, z: 4.8 }, heading: 1.4 }],
+    herd: [
+      { kind: "lantern-keeper", at: { x: -10.4, z: 0 }, hp: 0.7, move: { kind: "breath", to: { x: -8.2, z: 2.6 }, age: 900 } },
+      { kind: "drum-panda", at: { x: -6.4, z: 3 }, hp: 0.5, stomp: 800 },
+      { kind: "drum-panda", at: { x: -1.2, z: 5.4 } },
+      { kind: "stray-kite", at: { x: -2.4, z: -2.6 } },
+      { kind: "lantern-keeper", at: { x: -12.4, z: -3.2 } },
+    ],
+    orb: { x: -6.6, z: 4.6 },
+  },
+  terraces3: {
+    me: { x: 0.6, z: 4.8 },
+    party: [{ job: "warrior", at: { x: 5.4, z: 5.2 }, heading: -1.4 }, { job: "rogue", at: { x: -4.4, z: 5.6 }, heading: 1.2 }],
+    herd: [
+      { kind: "drum-panda", at: { x: 3, z: 4.4 }, hp: 0.45, stomp: 850 },
+      { kind: "drum-panda", at: { x: -6.4, z: 5.2 }, hp: 0.8 },
+      { kind: "tile-gecko", at: { x: -3.2, z: 2 }, move: { kind: "throw", to: { x: 0.2, z: 5.4 }, age: 700 } },
+      { kind: "tile-gecko", at: { x: 6.6, z: 2.4 }, hp: 0.6 },
+      { kind: "tile-gecko", at: { x: 2.2, z: -2.4 } },
+    ],
+    orb: { x: 4, z: 5.4 },
+  },
+  terraces4: {
+    me: { x: -3.6, z: 3.8 },
+    party: [{ job: "mage", at: { x: -5.4, z: 5.4 }, heading: 1.6 }, { job: "warrior", at: { x: 3.6, z: 2.8 }, heading: -1.6 }],
+    herd: [
+      { kind: "paper-dragon", at: { x: 0.4, z: 1.4 }, hp: 0.62, move: { kind: "barrage", to: { x: -3.4, z: 3.9 }, age: 1500, shots: [{ to: { x: -3.4, z: 4 }, age: 250 }, { to: { x: 3.4, z: 3.2 }, age: 30 }] } },
+      { kind: "petal-mantis", at: { x: -6.8, z: 1 }, hp: 0.5, move: { kind: "lunge", to: { x: -4.4, z: 2.6 }, age: 780 } },
+      { kind: "petal-mantis", at: { x: 6.6, z: 4 }, hp: 0.9 },
+      { kind: "tile-gecko", at: { x: 5.6, z: -1.6 } },
+      { kind: "tile-gecko", at: { x: -1.6, z: 7 } },
+    ],
+    orb: { x: -1.4, z: 3 },
+    circle: { x: -5.2, z: 5 },
+  },
+};
+export const stagedView = (elapsed: number, map: PlainsMap): FieldView => {
+  const now = EPOCH + elapsed;
+  const view = darkTestView("alone", now, false);
+  const scene = STAGED[map];
+  if (!scene) return view;
+  const swung = now - 170;
+  const level = PLAINS[map].recommended[0] + 1;
+  const dressed = (job: Job): Partial<SeenFighter> => ({ ...previewFrame(job, JOB_SKILL_IDS.filter((id) => JOB_SKILL_TABLE[id].job === job)[0], 0).fighter, level, charging: null, cast: undefined });
+  return {
+    ...view,
+    me: { ...view.me, ...dressed("warrior"), id: "me", level, ...scene.me, heading: Math.PI / 2, swingAt: swung, lockedOn: 1 },
+    others: scene.party.map(({ job, at, heading }, n) => ({ ...view.me, ...dressed(job), id: `mate${n}`, name: ["Hana", "Joss"][n], ...at, heading, swingAt: swung + 60 * n })),
+    monsters: scene.herd.map(({ kind, at, hp = 1, stomp, move }, n): SeenMonster => ({
+      ...view.monsters[0], id: n + 1, kind, ...at, heading: Math.atan2(scene.me.x - at.x, scene.me.z - at.z), moving: false, hp: Math.round(MONSTERS[kind].hp * hp), hitAt: 0,
+      stompAt: stomp === undefined ? undefined : now - stomp,
+      ...(move ? { move: { kind: move.kind, at: now - move.age, from: at, to: move.to, ...(move.shots ? { shots: move.shots.map((shot) => ({ at: now - shot.age, to: shot.to })) } : {}) } } : {}),
+    })),
+    effects: [
+      { id: 1, kind: "shot", shot: "fireball", from: scene.me, to: scene.orb, at: now - 400, by: "mate0", burst: 1.4 },
+      { id: 2, kind: "damage", x: scene.herd[0].at.x, z: scene.herd[0].at.z, text: String(180 + 7 * level), at: now - 180, mine: true },
+      ...(scene.circle ? [{ id: 3, kind: "zone", skill: "sanctuary", ...scene.circle, heading: 0, size: 1.8, lasts: 4000, at: now - 1200 } satisfies Effect] : []),
+    ],
+  };
+};

@@ -69,7 +69,7 @@ import { drawnLayout, FENCE_Z, FIELD_TOP, FIRST_LAYOUT, INWARD, type GateSide, t
 import { canWalk, clampToBox, clearWay, glide, groundShare, isBlocked, isClearBy, outOfBlocks, reachPastBlocks, wayRound } from "./plainsGround";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "terraces1", "terraces2", "terraces3", "terraces4"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
@@ -199,7 +199,7 @@ export const monsterCount = (people: number, ground = 1) => {
   return Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * there, 2 + 3 * there) * ground));
 };
 
-export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "clockwork-porter" | "fuse-sprite" | "runaway-engine";
+export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "clockwork-porter" | "fuse-sprite" | "runaway-engine" | "blossom-hare" | "stray-kite" | "lantern-keeper" | "drum-panda" | "tile-gecko" | "petal-mantis" | "paper-dragon";
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
 export const GIANT_MONKEY_KIND: MonsterKind = "giant-monkey";
 export const GIANT_BULL_KIND: MonsterKind = "giant-bull";
@@ -208,7 +208,8 @@ export const GREAT_YETI_KIND: MonsterKind = "great-yeti";
 export const SAND_WYRM_KIND: MonsterKind = "sand-wyrm";
 export const CRYSTAL_SPIDER_KIND: MonsterKind = "crystal-spider";
 export const RUNAWAY_ENGINE_KIND: MonsterKind = "runaway-engine";
-const BOSS_KINDS: ReadonlySet<MonsterKind> = new Set([GIANT_SNAIL_KIND, GIANT_MONKEY_KIND, GIANT_BULL_KIND, GOLEM_KING_KIND, GREAT_YETI_KIND, SAND_WYRM_KIND, CRYSTAL_SPIDER_KIND, RUNAWAY_ENGINE_KIND]);
+export const PAPER_DRAGON_KIND: MonsterKind = "paper-dragon";
+const BOSS_KINDS: ReadonlySet<MonsterKind> = new Set([GIANT_SNAIL_KIND, GIANT_MONKEY_KIND, GIANT_BULL_KIND, GOLEM_KING_KIND, GREAT_YETI_KIND, SAND_WYRM_KIND, CRYSTAL_SPIDER_KIND, RUNAWAY_ENGINE_KIND, PAPER_DRAGON_KIND]);
 export const isBossKind = (kind: MonsterKind) => BOSS_KINDS.has(kind);
 /**
  * The bosses a phone knows only when it says so in its hello (`bosses`), not by its version: the number this release
@@ -231,6 +232,7 @@ export const GREAT_YETI_BANNER = "A roar shakes the snow in The Mountains 3...";
 export const SAND_WYRM_BANNER = "The sand shifts in The Desert 3...";
 export const CRYSTAL_SPIDER_BANNER = "Something skitters in the dark of The Caverns 4...";
 export const RUNAWAY_ENGINE_BANNER = "A whistle echoes down the tunnels of The Metro 4...";
+export const PAPER_DRAGON_BANNER = "Paper wings rustle over The Terraces 4...";
 const BOSS_DROP_CHANCE = 1 / 10;
 export const GIANT_SNAIL_DROPS = ["steel-helmet", "steel-plate"] as const satisfies readonly GearId[];
 const GIANT_MONKEY_DROPS = ["gilded-helmet", "gilded-plate"] as const satisfies readonly GearId[];
@@ -256,7 +258,7 @@ export const STOMP_RADIUS = 2.4;
  */
 type StompSpec = { windupMs: number; radius: number; triggerRange: number; damage: { min: number; max: number }; knockback: number; gapMs: { min: number; max: number }; again?: { windupMs: number } };
 export const classQuestExp = () => Math.round(questBar(10) / 2);
-export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket" | "moth-dust" | "eel-fin" | "cricket-wing" | "rusty-segment" | "brass-cog" | "spark-coil" | "engine-whistle";
+export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket" | "moth-dust" | "eel-fin" | "cricket-wing" | "rusty-segment" | "brass-cog" | "spark-coil" | "engine-whistle" | "blossom-tuft" | "kite-ribbon" | "lantern-wick" | "drum-skin" | "roof-tile" | "petal-blade";
 type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float" | "scurry" | "flutter" | "march" | "zip";
 
 /**
@@ -511,6 +513,8 @@ const SAND_WYRM_EXP = 7600;
 const CRYSTAL_SPIDER_EXP = 8600;
 /** The rust centipede's EXP per HP, the Metro 4's commonest monster. */
 const RUNAWAY_ENGINE_EXP = 14400;
+/** The petal mantis's EXP per HP, as the Great Yeti pays the yeti's. */
+const PAPER_DRAGON_EXP = 1900;
 const BOSS_MOVE_GAP_MS = { min: 3000, max: 6000 } as const;
 /**
  * From Lv. 20 each level's monsters give 2.5% less than the 10% more a level would (10 Dec 2026). Weapons hit 5% harder
@@ -1045,6 +1049,102 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
       { kind: "breath", windupMs: 750, flightMs: 250, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 6, minRange: 3.2, reach: 6, radius: 6, cone: 0.5, damage: { min: 118, max: 134 }, knockback: 0.6, chillMs: 3000 },
       { kind: "avalanche", windupMs: 1500, flightMs: 1600, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 9, minRange: 3.2, reach: 9, radius: 0.8, lanes: { count: 3, every: 3.4 }, damage: { min: 132, max: 150 }, knockback: 1.4 },
       { kind: "leap", windupMs: 900, flightMs: 600, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 7, reach: 7, radius: 1.9, damage: { min: 135, max: 154 }, knockback: 1.6, recoverMs: 800 },
+    ],
+  },
+  // The Blossom Terraces (Daniel, 24 Dec 2026: "blossom terraces"; docs/plains/plans/new-area.md).
+  "blossom-hare": {
+    name: "Blossom hare",
+    plural: "blossom hares",
+    level: 35,
+    hp: 1690,
+    touch: { min: 75, max: 85 },
+    exp: monsterExp(35),
+    wanderSpeed: WALK_SPEED * 0.45,
+    chaseSpeed: WALK_SPEED * 0.6,
+    spoil: { id: "blossom-tuft", chance: 0.025 },
+    gait: "bound",
+    stomp: { windupMs: 1000, radius: 1.7, triggerRange: 1.6, damage: { min: 94, max: 106 }, knockback: 1.2, gapMs: { min: 5000, max: 8000 } },
+  },
+  "stray-kite": {
+    name: "Stray kite",
+    plural: "stray kites",
+    level: 36,
+    hp: 1770,
+    touch: { min: 77, max: 87 },
+    exp: monsterExp(36),
+    wanderSpeed: WALK_SPEED * 0.4,
+    chaseSpeed: WALK_SPEED * 0.6,
+    spoil: { id: "kite-ribbon", chance: 0.025 },
+    gait: "float",
+    move: { kind: "lunge", windupMs: 1000, flightMs: 380, gapMs: { min: 5000, max: 8000 }, triggerRange: 4, reach: 4, radius: 0.6, damage: { min: 95, max: 107 }, knockback: 1 },
+  },
+  "lantern-keeper": {
+    name: "Lantern keeper",
+    plural: "lantern keepers",
+    level: 37,
+    hp: 1880,
+    touch: { min: 79, max: 89 },
+    exp: monsterExp(37),
+    wanderSpeed: WALK_SPEED * 0.25,
+    chaseSpeed: WALK_SPEED * 0.45,
+    spoil: { id: "lantern-wick", chance: 0.025 },
+    gait: "trot",
+    move: { kind: "breath", windupMs: 1100, flightMs: 300, gapMs: { min: 5000, max: 8000 }, triggerRange: 3.4, reach: 3.4, radius: 3.4, cone: 0.42, damage: { min: 99, max: 112 }, knockback: 0.5 },
+  },
+  "drum-panda": {
+    name: "Drum panda",
+    plural: "drum pandas",
+    level: 38,
+    hp: 1980,
+    touch: { min: 81, max: 91 },
+    exp: monsterExp(38),
+    wanderSpeed: WALK_SPEED * 0.35,
+    chaseSpeed: WALK_SPEED * 0.5,
+    spoil: { id: "drum-skin", chance: 0.025 },
+    gait: "trot",
+    stomp: { windupMs: 1100, radius: 2.1, triggerRange: 1.9, damage: { min: 101, max: 114 }, knockback: 1.4, gapMs: { min: 5000, max: 8000 }, again: { windupMs: 900 } },
+  },
+  "tile-gecko": {
+    name: "Tile gecko",
+    plural: "tile geckos",
+    level: 40,
+    hp: 2260,
+    touch: { min: 85, max: 96 },
+    exp: monsterExp(40),
+    wanderSpeed: WALK_SPEED * 0.5,
+    chaseSpeed: WALK_SPEED * 0.65,
+    spoil: { id: "roof-tile", chance: 0.025 },
+    gait: "dart",
+    move: { kind: "throw", windupMs: 900, flightMs: 420, gapMs: { min: 4500, max: 7500 }, triggerRange: 5, reach: 5, radius: 0.8, damage: { min: 104, max: 118 }, knockback: 0.4 },
+  },
+  "petal-mantis": {
+    name: "Petal mantis",
+    plural: "petal mantises",
+    level: 42,
+    hp: 2560,
+    touch: { min: 89, max: 100 },
+    exp: monsterExp(42),
+    wanderSpeed: WALK_SPEED * 0.35,
+    chaseSpeed: WALK_SPEED * 0.62,
+    spoil: { id: "petal-blade", chance: 0.025 },
+    gait: "glide",
+    move: { kind: "lunge", windupMs: 950, flightMs: 300, gapMs: { min: 5000, max: 8000 }, triggerRange: 3.2, reach: 3, radius: 0.65, damage: { min: 109, max: 123 }, knockback: 1 },
+  },
+  "paper-dragon": {
+    name: "Paper Dragon",
+    plural: "paper dragons",
+    level: 43,
+    hp: 18000,
+    touch: { min: 101, max: 113 },
+    exp: PAPER_DRAGON_EXP,
+    wanderSpeed: WALK_SPEED * 0.25,
+    chaseSpeed: WALK_SPEED * 0.5,
+    spoil: { id: "kite-ribbon", chance: 0.2 },
+    gait: "float",
+    steady: true,
+    moves: [
+      { kind: "charge", windupMs: 1300, flightMs: 700, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 8, reach: 8, radius: 1, damage: { min: 125, max: 142 }, knockback: 1.6, chain: { count: 2, windupMs: 900 }, recoverMs: 3000 },
+      { kind: "barrage", windupMs: 800, flightMs: 700, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 8, reach: 8, radius: 1.1, damage: { min: 110, max: 125 }, knockback: 0.4, shots: { count: 5, everyMs: 450 } },
     ],
   },
   // The Desert (Daniel, 9 Dec): "scorpions (poison sting: a hit leaves a short damage-over-time)". Its touch poisons:
@@ -1673,10 +1773,16 @@ export const SPOILS: Record<SpoilId, { name: string }> = {
   "spark-coil": { name: "Spark coil" },
   "engine-whistle": { name: "Engine whistle" },
   "vulture-talon": { name: "Vulture talon" },
+  "blossom-tuft": { name: "Blossom tuft" },
+  "kite-ribbon": { name: "Kite ribbon" },
+  "lantern-wick": { name: "Lantern wick" },
+  "drum-skin": { name: "Drum skin" },
+  "roof-tile": { name: "Roof tile" },
+  "petal-blade": { name: "Petal blade" },
 };
 export const SPOIL_NAMES = Object.fromEntries(Object.entries(SPOILS).map(([id, spoil]) => [id, spoil.name])) as Record<SpoilId, string>;
 export const isSpoilId = (id: string): id is SpoilId => Object.hasOwn(SPOILS, id);
-const PLAINS_REGIONS = ["plains", "forest", "beach", "highlands", "ruins", "mountains", "desert"] as const;
+const PLAINS_REGIONS = ["plains", "forest", "beach", "highlands", "ruins", "mountains", "desert", "terraces"] as const;
 type PlainsRegion = (typeof PLAINS_REGIONS)[number];
 const regionOf = (map: PlainsMap): PlainsRegion => PLAINS_REGIONS.find((region) => map.startsWith(region)) ?? "plains";
 /** Whether the phone draws grass tufts, flowers and butterflies on a map: not on The Desert's sand, nor The Metro's tiles. */
@@ -1919,9 +2025,11 @@ export const DEEP_SNOW_PACE = 0.7;
 export const snowPatchAt = (map: PlainsMap, p: Spot) => PLAINS[map].snow?.find((patch) => ((p.x - patch.x) / patch.rx) ** 2 + ((p.z - patch.z) / patch.rz) ** 2 <= 1) ?? null;
 export const snowPace = (map: PlainsMap, p: Spot) => (snowPatchAt(map, p) ? DEEP_SNOW_PACE : 1);
 
-export type TreeKind = "round" | "autumn" | "pine" | "palm" | "cactus" | "stalagmite";
+export type TreeKind = "round" | "autumn" | "pine" | "palm" | "cactus" | "stalagmite" | "blossom" | "lantern";
 type FieldTree = Spot & { id: string; kind: TreeKind };
 export const TREE_EDGE_CLEAR = 3;
+/** Stone lanterns, solid as a trunk is. */
+const fieldLanterns = (map: PlainsMap, spots: readonly (readonly [number, number])[]): FieldTree[] => spots.map(([x, z], i) => ({ id: `${map}-lantern-${i}`, kind: "lantern", x, z }));
 const fieldTrees = (map: PlainsMap, kinds: readonly TreeKind[], spots: readonly (readonly [number, number])[]): FieldTree[] => spots.map(([x, z], i) => ({ id: `${map}-${i}`, kind: kinds[i % kinds.length], x, z }));
 
 const NEAR_GATE = { x: -10.6, z: 7.6 };
@@ -2002,6 +2110,21 @@ const SINK = drawnLayout({ round: 2, w: 26, d: 22, boxes: [[0, 0, 5, 4], [21, 0,
 const TREES_DESERT1 = [[-12, -3.6], [-1.6, -4.4], [4.6, -4.2], [-12, 5.4], [-6, 6.2], [1.6, 6.4], [7.4, 6.2]] as const;
 const TREES_DESERT2 = [[-10.4, -4.4], [-8.4, 4.4], [-12.6, 4.4], [8, -4.4], [13.4, -4.4], [13.4, 4]] as const;
 const TREES_DESERT3 = [[-4, -4.4], [4, -4.4], [-4, 10.4], [4, 10.4]] as const;
+
+/** The Blossom Terraces 1: one low wall across the hill with a wide stair through it. */
+const FIRST_STEPS = drawnLayout({ round: 1, w: 30, d: 17, crowd: 1.2, boxes: [[0, 8, 11, 1], [18, 8, 12, 1]] });
+/** One wall in the middle of the hill, a stair at each end. */
+const TWIN_FALLS = drawnLayout({ round: 1, w: 32, d: 18, crowd: 1.2, boxes: [[9, 8.5, 14, 1]] });
+/** Three steps up the hill, back and forth. */
+const LANTERN_WALK = drawnLayout({ round: 1, w: 22, d: 26, crowd: 1.2, boxes: [[8, 8, 14, 1], [0, 17, 14, 1]] });
+/** A round festival ground: the oldest tree at its back, its two near corners cut off by the hill. */
+const FESTIVAL_GROUND = drawnLayout({ round: 1, w: 28, d: 20, ovals: [[14, 0, 5, 3.6], [0, 20, 6, 5], [28, 20, 6, 5]] });
+const TREES_TERRACES1 = [[3.6, -4.2], [12, -3.6], [-10.6, 5.2], [-5.6, 5.8]] as const;
+const TREES_TERRACES2 = [[0, -3.8], [9.6, -4], [12.8, 0.4], [-12.8, 6.8]] as const;
+const TREES_TERRACES3 = [[4.4, -4], [-7.8, 5.8], [-7, 13.4], [-1.6, 14.8]] as const;
+const TREES_TERRACES4 = [[-10.6, 1.6], [10.6, -2.8], [-10, -4.4]] as const;
+const LANTERNS_TERRACES3 = [[7.8, 4.6], [3.6, 12.8], [-3.6, -3.6]] as const;
+const LANTERNS_TERRACES4 = [[-6.4, -1.4], [6.4, -1.4], [-6.4, 5], [6.4, 5]] as const;
 
 export const PLAINS: Record<PlainsMap, MapSpec> = {
   plains1: {
@@ -2436,6 +2559,58 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     trees: fieldTrees("cavecamp", ["stalagmite"], [[-4.2, -4.4], [4.4, 4.4]]),
     maxKillsPerMinute: 0,
     keeper: { x: WILFRED_CAMP.x, z: WILFRED_CAMP.z },
+  },
+  // The Blossom Terraces (docs/plains/plans/new-area.md): built with no way in from another map until its last PR.
+  terraces1: {
+    title: "The Terraces 1",
+    layout: FIRST_STEPS.layout,
+    recommended: [34, 36],
+    monsters: ["blossom-hare", "blossom-hare", "stray-kite"],
+    start: FIRST_STEPS.at(26.6, 13),
+    portals: [{ to: "terraces2", ...FIRST_STEPS.at(0.8, 4), side: "W", title: "The Terraces 2" }],
+    signpost: { ...FIRST_STEPS.at(26.6, 15), quests: "terraces1" },
+    trees: fieldTrees("terraces1", ["blossom"], TREES_TERRACES1),
+    maxKillsPerMinute: 20,
+  },
+  terraces2: {
+    title: "The Terraces 2",
+    layout: TWIN_FALLS.layout,
+    recommended: [36, 38],
+    monsters: ["lantern-keeper", "stray-kite", "drum-panda"],
+    start: TWIN_FALLS.at(28.4, 13.4),
+    portals: [
+      { to: "terraces1", ...TWIN_FALLS.at(31.2, 13.4), side: "E", title: "The Terraces 1" },
+      { to: "terraces3", ...TWIN_FALLS.at(6, 0.6), side: "N", title: "The Terraces 3" },
+    ],
+    signpost: { ...TWIN_FALLS.at(28.4, 15.6), quests: "terraces2" },
+    trees: fieldTrees("terraces2", ["blossom"], TREES_TERRACES2),
+    maxKillsPerMinute: 20,
+  },
+  terraces3: {
+    title: "The Terraces 3",
+    layout: LANTERN_WALK.layout,
+    recommended: [38, 40],
+    monsters: ["drum-panda", "drum-panda", "tile-gecko"],
+    start: LANTERN_WALK.at(18, 22.6),
+    portals: [
+      { to: "terraces2", ...LANTERN_WALK.at(18, 25.2), side: "S", title: "The Terraces 2" },
+      { to: "terraces4", ...LANTERN_WALK.at(4, 0.6), side: "N", title: "The Terraces 4" },
+    ],
+    signpost: { ...LANTERN_WALK.at(20.2, 22.6), quests: "terraces3" },
+    trees: [...fieldTrees("terraces3", ["blossom"], TREES_TERRACES3), ...fieldLanterns("terraces3", LANTERNS_TERRACES3)],
+    maxKillsPerMinute: 20,
+  },
+  terraces4: {
+    title: "The Terraces 4",
+    layout: FESTIVAL_GROUND.layout,
+    recommended: [40, 42],
+    monsters: ["petal-mantis", "petal-mantis", "tile-gecko"],
+    start: FESTIVAL_GROUND.at(14, 16.8),
+    portals: [{ to: "terraces3", ...FESTIVAL_GROUND.at(14, 19.2), side: "S", title: "The Terraces 3" }],
+    signpost: { ...FESTIVAL_GROUND.at(16.4, 17.4), quests: "terraces4" },
+    trees: [...fieldTrees("terraces4", ["blossom"], TREES_TERRACES4), ...fieldLanterns("terraces4", LANTERNS_TERRACES4)],
+    maxKillsPerMinute: 20,
+    boss: { kind: PAPER_DRAGON_KIND, banner: PAPER_DRAGON_BANNER, drops: GREAT_YETI_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 40, at: FESTIVAL_GROUND.at(14, 9.2) },
   },
   metro1: {
     title: "The Metro 1",

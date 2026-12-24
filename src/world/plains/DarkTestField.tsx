@@ -9,7 +9,7 @@ import { plains as colours } from "../palette";
 import { useBatterySaver, WORLD_SETTINGS } from "../settings";
 import { caveFieldOf } from "./caveLight";
 import { FIELD_ART } from "./plainsArt";
-import { crowdView, duelView, frameSample, raidView, rotaView, skillView, uiFrame, uiRead, uiSample, ultimateView, UNDER, WARNINGS, warnView, withParty } from "./crowdBench";
+import { crowdView, duelView, frameSample, raidView, rotaView, skillView, stagedView, uiFrame, uiRead, uiSample, ultimateView, UNDER, WARNINGS, warnView, withParty } from "./crowdBench";
 import { useDark } from "./Dark";
 import { darkSceneOf, darkTestField, darkTestView, DARK_TEST_MAP } from "./darkTest";
 import { newFrames } from "./frames";
@@ -21,7 +21,7 @@ import { FieldStage } from "./PlainsView";
 import { SettingsTab } from "./SettingsTab";
 import type { FieldView } from "./usePlainsRoom";
 
-const BENCH_MAPS = ["plains1", "forest1", "beach1", "mountains3", "metro1", "caverns3", "ruins3"] as const;
+const BENCH_MAPS = ["plains1", "forest1", "beach1", "mountains3", "metro1", "caverns3", "ruins3", "terraces1", "terraces2", "terraces3", "terraces4"] as const;
 const GROUND_ART = require("../../../assets/images/plains/dark-ground.jpg") as ImageSourcePropType;
 
 /** The staging app's lighting row, as on a phone that fell behind. */
@@ -35,7 +35,7 @@ const NO_BUTTONS = { left: Number.POSITIVE_INFINITY, bottom: 0 };
 
 /** The dark on a map of its own (darkTest.ts), drawn by the game's own field. `unlit` draws the same scene as a map that isn't dark, `hard` the lights without their soft edges, and `lampsOut` with every crystal unlit. */
 export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, plain = false, watch = false, at, rank = 5, part = 0, under: underAsked }: { /** Which of a rota's skills, or of the everyday fight's classes. */ part?: number; /** A skill to draw a warning over. */ under?: string; /** A skill scene's rank. */ rank?: number; /** Let a phone that falls behind go without, as the game does. A sample is of the whole light otherwise. */ watch?: boolean; /** Draw a map with a mood as the others are, to compare. */ plain?: boolean; /** Hold a bench scene at this many ms, for two shots of one moment. */ at?: number; asked: string | undefined; light: string | undefined; walking: boolean; unlit: boolean; hard: boolean; lampsOut: boolean }) => {
-  const requestedMap = BENCH_MAPS.find((name) => asked === `bench-walk-${name}` || asked === `bench-fight-${name}` || asked === `bench-spells-${name}` || asked === `bench-party-${name}` || asked === `bench-raid-${name}` || asked === `bench-rota-${name}` || asked === `bench-duel-${name}` || (asked?.startsWith("bench-skill-") && asked.endsWith(`-${name}`)) || WARNINGS.some((warning) => asked === `bench-${warning}-${name}`));
+  const requestedMap = BENCH_MAPS.find((name) => asked === `bench-walk-${name}` || asked === `bench-staged-${name}` || asked === `bench-fight-${name}` || asked === `bench-spells-${name}` || asked === `bench-party-${name}` || asked === `bench-raid-${name}` || asked === `bench-rota-${name}` || asked === `bench-duel-${name}` || (asked?.startsWith("bench-skill-") && asked.endsWith(`-${name}`)) || WARNINGS.some((warning) => asked === `bench-${warning}-${name}`));
   const warning = WARNINGS.find((name) => asked?.startsWith(`bench-${name}-`));
   const under = UNDER.find((name) => name === underAsked);
   const map = requestedMap ?? DARK_TEST_MAP;
@@ -96,6 +96,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
       if (!bench) return frames.set(darkTestView(scene, SCENE_EPOCH + Date.now() - start, walking));
       const elapsed = performance.now() - begin;
       if (warning) frames.set(warnView(at ?? elapsed % WARN_LAP_MS, map, warning, under));
+      else if (bench.startsWith("bench-staged")) frames.set(stagedView(at ?? elapsed, map));
       else if (ultimate) frames.set(ultimateView(at ?? elapsed, map, ultimate));
       else if (skill) frames.set(skillView(at ?? elapsed, map, skill, rank));
       else if (bench.startsWith("bench-rota")) frames.set(rotaView(at ?? elapsed, map, part));

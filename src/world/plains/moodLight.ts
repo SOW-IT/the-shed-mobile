@@ -13,7 +13,7 @@ export type MoodTint = "ember" | "arcane" | "holy" | "frost" | "heal";
 export type MoodLight = Spot & { reach: number; tint: MoodTint; glow: number; painted?: true; /** The monster whose crown it is. */ crownOf?: number };
 
 /** The maps lit this way. A trial on one (Daniel, 22 Dec 2026). */
-export const hasMood = (map: PlainsMap) => map === "mountains3";
+export const hasMood = (map: PlainsMap) => map === "mountains3" || map.startsWith("terraces");
 
 /** The pools that can be drawn at once, each always in its own colour: two Fireballs, and one of the rest with another frost for the boss. */
 export const POOL_TINTS: readonly MoodTint[] = ["ember", "ember", "arcane", "holy", "heal", "frost", "frost"];
@@ -97,13 +97,14 @@ const fighterLight = (fighter: SeenFighter, now: number): MoodLight | null => {
  */
 export const moodLights = (map: PlainsMap, view: FieldView, calm: boolean): MoodLight[] => {
   const gates = PLAINS[map].portals.map((gate): MoodLight => ({ x: gate.x, z: gate.z, reach: GATE.reach, tint: "ember", glow: GATE.glow, painted: true }));
+  const lamps = PLAINS[map].trees.filter((tree) => tree.kind === "lantern").map((lamp): MoodLight => ({ x: lamp.x, z: lamp.z, reach: 3.4, tint: "ember", glow: 0.8, painted: true }));
   const crowns = view.monsters.flatMap((monster): MoodLight[] => {
     if (monster.kind !== "great-yeti") return [];
     const breathing = monster.move?.kind === "breath" || monster.stompAt !== undefined && monster.stompAt !== null;
     return [{ x: monster.x, z: monster.z, crownOf: monster.id, reach: BOSS.reach, tint: "frost", glow: breathing ? BOSS.breathing : BOSS.glow + (calm ? 0 : 0.06 * Math.sin(view.now / 620)) }];
   });
   const moving = calm ? [] : [...view.effects.map((effect) => effectLight(effect, view)), ...[view.me, ...view.others].map((fighter) => fighterLight(fighter, view.now))];
-  return [...gates, ...crowns, ...moving.filter((light): light is MoodLight => light !== null)].filter((light) => light.glow > 0.02).sort((a, b) => b.glow - a.glow);
+  return [...gates, ...lamps, ...crowns, ...moving.filter((light): light is MoodLight => light !== null)].filter((light) => light.glow > 0.02).sort((a, b) => b.glow - a.glow);
 };
 
 /** The light each pool of `POOL_TINTS` shows, the brightest of its colour first. A gate's is in the ground's picture already. */
@@ -129,7 +130,8 @@ export const lightsOn = (lights: readonly MoodLight[], monster: { id: number }) 
 
 /** The monsters with mood pictures: this map's own. */
 export type MoodMonster = Extract<MonsterKind, "eagle" | "yeti" | "great-yeti">;
-export const isMoodMonster = (kind: MonsterKind): kind is MoodMonster => kind === "eagle" || kind === "yeti" || kind === "great-yeti";
+const TERRACE_KINDS: ReadonlySet<MonsterKind> = new Set(["blossom-hare", "stray-kite", "lantern-keeper", "drum-panda", "tile-gecko", "petal-mantis", "paper-dragon"]);
+export const isMoodMonster = (kind: MonsterKind) => kind === "eagle" || kind === "yeti" || kind === "great-yeti" || TERRACE_KINDS.has(kind);
 
 /** Which side of its picture something on that side of the screen is: a monster looking right is drawn mirrored. */
 export const pictureSide = (side: -1 | 1, mirrored: boolean) => ((side === -1) === mirrored ? "right" : "left");

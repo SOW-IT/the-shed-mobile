@@ -31,6 +31,7 @@ export const AREAS = [
   { id: "outpost", title: "The Outpost", ground: "#cdbd8e", path: "#e4d7b4", line: "small and safe, a gate on three sides" },
   { id: "mountains", title: "The Mountains", ground: "#e8eff3", path: "#c9d6de", line: "a switchback down, a horseshoe round a spur, the Great Yeti's summit shelf" },
   { id: "desert", title: "The Desert", ground: "#eccb8d", path: "#f6e6c0", line: "the biggest and most open: an oasis, a canyon pass, the Sand Wyrm's sink" },
+  { id: "terraces", title: "The Blossom Terraces", ground: "#b5d483", path: "#e6d3ad", line: "steps up a hillside, morning to night: one stair, two stairs, a zigzag, and the festival ground on top" },
 ];
 
 export const BLOCK_KINDS = {
@@ -42,6 +43,9 @@ export const BLOCK_KINDS = {
   wall: { fill: "#99958b", name: "stone wall" },
   rock: { fill: "#7d8790", name: "rock" },
   mesa: { fill: "#bd8752", name: "mesa" },
+  terrace: { fill: "#8d8f98", name: "terrace wall" },
+  bank: { fill: "#6f9a58", name: "bank of bushes" },
+  oldtree: { fill: "#c98aa4", name: "the oldest tree" },
   snow: { fill: "#ffffff", name: "deep snow (slows, doesn't block)" },
 };
 
@@ -510,6 +514,72 @@ export const LAYOUTS = [
       [[8.6, 11], [10.4, 7], [15, 5.4], [19.6, 7], [21.4, 11], [19.6, 15], [15, 16.6], [10.4, 15], [8.6, 11]],
     ],
     plays: "One round bowl with its corners cut off and nothing inside: room for the Sand Wyrm to burrow, and to run from where it comes up.",
+  },
+  {
+    id: "terraces1",
+    title: "The Terraces 1",
+    nick: "The First Steps",
+    area: "terraces",
+    w: 30,
+    d: 17,
+    blocks: [{ x: 0, z: 8, w: 11, d: 1, kind: "terrace" }, { x: 18, z: 8, w: 12, d: 1, kind: "terrace" }],
+    ovals: [],
+    gates: [
+      { x: 0.8, z: 4, side: "W", to: "The Terraces 2" },
+    ],
+    signpost: { x: 26.6, z: 15 },
+    paths: [[[30, 13], [22, 13], [15, 11.6], [14, 7], [8, 4.2], [0, 4]]],
+    plays: "One wall across the hill and one wide stair through it. A stream down the east side carries you.",
+  },
+  {
+    id: "terraces2",
+    title: "The Terraces 2",
+    nick: "The Twin Falls",
+    area: "terraces",
+    w: 32,
+    d: 18,
+    blocks: [{ x: 9, z: 8.5, w: 14, d: 1, kind: "terrace" }],
+    ovals: [],
+    gates: [
+      { x: 31.2, z: 13.4, side: "E", to: "The Terraces 1" },
+      { x: 6, z: 0.6, side: "N", to: "The Terraces 3" },
+    ],
+    signpost: { x: 28.4, z: 15.6 },
+    paths: [[[32, 13.4], [24, 13.6], [14, 13.8], [5.4, 11.6], [4.6, 6], [6, 0]]],
+    plays: "One wall in the middle, a stair at each end and a stream down each side of it.",
+  },
+  {
+    id: "terraces3",
+    title: "The Terraces 3",
+    nick: "The Lantern Walk",
+    area: "terraces",
+    w: 22,
+    d: 26,
+    blocks: [{ x: 8, z: 8, w: 14, d: 1, kind: "terrace" }, { x: 0, z: 17, w: 14, d: 1, kind: "terrace" }],
+    ovals: [],
+    gates: [
+      { x: 18, z: 25.2, side: "S", to: "The Terraces 2" },
+      { x: 4, z: 0.6, side: "N", to: "The Terraces 4" },
+    ],
+    signpost: { x: 20.2, z: 22.6 },
+    paths: [[[18, 26], [18, 19], [16.6, 13.4], [9, 12.8], [4.4, 9.4], [4, 0]]],
+    plays: "Three steps up, back and forth, with a stream cutting across them.",
+  },
+  {
+    id: "terraces4",
+    title: "The Terraces 4",
+    nick: "The Festival Ground",
+    area: "terraces",
+    w: 28,
+    d: 20,
+    blocks: [],
+    ovals: [{ x: 14, z: 0, rx: 5, rz: 3.6, kind: "oldtree" }, { x: 0, z: 20, rx: 6, rz: 5, kind: "bank" }, { x: 28, z: 20, rx: 6, rz: 5, kind: "bank" }],
+    gates: [
+      { x: 14, z: 19.2, side: "S", to: "The Terraces 3" },
+    ],
+    signpost: { x: 16.4, z: 17.4 },
+    paths: [[[14, 20], [14.4, 16.4], [17.4, 11.6], [22.6, 10.2], [28, 10]]],
+    plays: "A round festival ground with the oldest tree at its back and four stone lanterns round the Paper Dragon.",
   },
 ];
 

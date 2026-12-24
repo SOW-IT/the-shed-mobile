@@ -21,7 +21,8 @@ export const MOOD_SNOW = {
   far: require("../../../assets/images/plains/mood/snow-far.webp") as ImageSourcePropType,
 };
 
-export const MOOD_MONSTERS: Record<MoodMonster, { standing: MoodPose; flying?: MoodPose; dying: ImageSourcePropType }> = {
+export type MoodArt = { standing: MoodPose; flying?: MoodPose; dying: ImageSourcePropType };
+export const MOOD_MONSTERS: Record<MoodMonster, MoodArt> = {
   eagle: {
     standing: {
       sun: { left: require("../../../assets/images/plains/mood/eagle-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/eagle-sun-right.webp") as ImageSourcePropType },

@@ -4,7 +4,6 @@ import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-rea
 import type { TreeKind } from "@shared/plains";
 import { fadeFor } from "./fade";
 import { HazedArt, useMood } from "./Mood";
-import { MOOD_PINE } from "./moodArt";
 import { TREE_ART } from "./plainsArt";
 import { depthOf, type PlainsCamera } from "./plainsCamera";
 
@@ -37,6 +36,7 @@ export const treeFade = (cam: PlainsCamera, at: Spot, near: readonly { x: number
 export const Tree = memo(function Tree({ cam, at, kind, opacity }: { cam: PlainsCamera; at: Spot; kind: TreeKind; opacity: SharedValue<number> }) {
   const faded = useAnimatedStyle(() => ({ opacity: opacity.value }));
   const mood = useMood();
+  const lit = mood?.art.trees[kind];
   const foot = cam.project([at.x, 0, at.z]);
   const k = cam.k;
   const width = 2 * halfWidth(kind) * k;
@@ -44,8 +44,8 @@ export const Tree = memo(function Tree({ cam, at, kind, opacity }: { cam: Plains
   return (
     <View pointerEvents="none" style={[styles.at, { left: foot.x, top: foot.y, zIndex: depthOf(at.z) }]} testID="plains-tree">
       <Reanimated.View style={[styles.at, { left: -width / 2, top: -height, width, height }, faded]}>
-        {mood && kind === "pine" ? (
-          <HazedArt source={MOOD_PINE} haze={mood.haze(at.z)} style={styles.art} />
+        {mood && lit ? (
+          <HazedArt source={lit} haze={mood.haze(at.z)} air={mood.art.haze} style={styles.art} />
         ) : (
           <Image testID="plains-canopy" source={TREE_ART[kind].source} style={styles.art} resizeMode="stretch" />
         )}

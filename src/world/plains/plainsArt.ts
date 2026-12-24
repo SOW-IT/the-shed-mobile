@@ -208,6 +208,48 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
     aspect: 1,
     width: 2.6,
   },
+  "blossom-hare": {
+    source: require("../../../assets/images/plains/blossom-hare.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/blossom-hare-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.25,
+  },
+  "stray-kite": {
+    source: require("../../../assets/images/plains/stray-kite.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/stray-kite-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.45,
+  },
+  "lantern-keeper": {
+    source: require("../../../assets/images/plains/lantern-keeper.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/lantern-keeper-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.35,
+  },
+  "drum-panda": {
+    source: require("../../../assets/images/plains/drum-panda.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/drum-panda-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.5,
+  },
+  "tile-gecko": {
+    source: require("../../../assets/images/plains/tile-gecko.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/tile-gecko-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.55,
+  },
+  "petal-mantis": {
+    source: require("../../../assets/images/plains/petal-mantis.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/petal-mantis-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.65,
+  },
+  "paper-dragon": {
+    source: require("../../../assets/images/plains/paper-dragon.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/paper-dragon-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 3.2,
+  },
   scorpion: {
     source: require("../../../assets/images/plains/scorpion.png") as ImageSourcePropType,
     dying: require("../../../assets/images/plains/scorpion-dying.png") as ImageSourcePropType,
@@ -392,6 +434,12 @@ export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
   "brass-cog": require("../../../assets/images/plains/brass-cog.png") as ImageSourcePropType,
   "spark-coil": require("../../../assets/images/plains/spark-coil.png") as ImageSourcePropType,
   "engine-whistle": require("../../../assets/images/plains/engine-whistle.png") as ImageSourcePropType,
+  "blossom-tuft": require("../../../assets/images/plains/blossom-tuft.png") as ImageSourcePropType,
+  "kite-ribbon": require("../../../assets/images/plains/kite-ribbon.png") as ImageSourcePropType,
+  "lantern-wick": require("../../../assets/images/plains/lantern-wick.png") as ImageSourcePropType,
+  "drum-skin": require("../../../assets/images/plains/drum-skin.png") as ImageSourcePropType,
+  "roof-tile": require("../../../assets/images/plains/roof-tile.png") as ImageSourcePropType,
+  "petal-blade": require("../../../assets/images/plains/petal-blade.png") as ImageSourcePropType,
 };
 
 export const FOOT_SHADE = require("../../../assets/images/plains/foot-shade.png") as ImageSourcePropType;
@@ -426,6 +474,10 @@ export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   metro1: require("../../../assets/images/plains/lit/field-metro-1.jpg") as ImageSourcePropType,
   metro2: require("../../../assets/images/plains/lit/field-metro-2.jpg") as ImageSourcePropType,
   metro3: require("../../../assets/images/plains/lit/field-metro-3.jpg") as ImageSourcePropType,
+  terraces1: require("../../../assets/images/plains/lit/field-terraces-1.jpg") as ImageSourcePropType,
+  terraces2: require("../../../assets/images/plains/lit/field-terraces-2.jpg") as ImageSourcePropType,
+  terraces3: require("../../../assets/images/plains/lit/field-terraces-3.jpg") as ImageSourcePropType,
+  terraces4: require("../../../assets/images/plains/lit/field-terraces-4.jpg") as ImageSourcePropType,
   metro4: require("../../../assets/images/plains/lit/field-metro-4.jpg") as ImageSourcePropType,
 };
 
@@ -439,5 +491,7 @@ export const TREE_ART: Record<TreeKind, TreeArt> = {
   pine: { source: require("../../../assets/images/plains/lit/tree-pine.png") as ImageSourcePropType, half: 1, aspect: 384 / 993 },
   palm: { source: require("../../../assets/images/plains/lit/tree-palm.png") as ImageSourcePropType, half: 1.3, aspect: 384 / 680 },
   cactus: { source: require("../../../assets/images/plains/lit/tree-cactus.png") as ImageSourcePropType, half: 0.9, aspect: CACTUS_ASPECT },
+  blossom: { source: require("../../../assets/images/plains/lit/tree-blossom.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 507 },
+  lantern: { source: require("../../../assets/images/plains/stone-lantern.png") as ImageSourcePropType, half: 0.5, aspect: 192 / 384 },
   stalagmite: { source: require("../../../assets/images/plains/dark-stalagmite.png") as ImageSourcePropType, half: 0.8, aspect: 300 / 384 },
 };
