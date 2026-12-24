@@ -1,5 +1,5 @@
 import type { ImageSourcePropType } from "react-native";
-import type { MonsterKind, PlainsMap, SpoilId, TreeKind } from "@shared/plains";
+import { isMiniKind, MINI_BOSSES, PLAINS, PLAINS_MAPS, type MiniKind, type MonsterKind, type PlainsMap, type SpoilId, type TreeKind } from "@shared/plains";
 
 /**
  * Where a monster's eyes are in its picture, for a dark map's glowing eyes (Dark.tsx): their middle as shares of the
@@ -12,7 +12,10 @@ type MonsterArt = { source: ImageSourcePropType; dying: ImageSourcePropType; asp
 
 const SNAIL_ASPECT = 229 / 256;
 
-export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
+type MiniOf = keyof typeof MINI_BOSSES;
+type ListedKind = Exclude<MonsterKind, MiniKind>;
+
+const LISTED_ART: Record<ListedKind, MonsterArt> = {
   "green-snail": {
     source: require("../../../assets/images/plains/lit/green-snail.png") as ImageSourcePropType,
     dying: require("../../../assets/images/plains/lit/green-snail-dying.png") as ImageSourcePropType,
@@ -393,6 +396,30 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
     width: 4.2,
   },
 };
+
+/** The Beach has no final boss: its mini bosses are measured against The Forest's, which it opens off. */
+const BOSS_AREA: Partial<Record<string, string>> = { beach: "forest" };
+const areaOf = (map: PlainsMap) => map.replace(/\d+$/, "");
+/** The final boss a mini boss is kept smaller than: the one of its own area. */
+export const areaBossOf = (of: MiniOf): ListedKind => {
+  const own = areaOf(MINI_BOSSES[of].map);
+  const area = BOSS_AREA[own] ?? own;
+  const boss = PLAINS_MAPS.map((map) => (areaOf(map) === area ? PLAINS[map].boss?.kind : undefined)).find((kind) => kind !== undefined);
+  if (!boss || isMiniKind(boss)) throw new Error(`No final boss in ${area}`);
+  return boss;
+};
+/** A mini boss is drawn halfway between its monster and its area's final boss (Daniel, 25 Dec 2026), on the wing as well. */
+const miniArt = (of: MiniOf): MonsterArt => {
+  const art = LISTED_ART[of];
+  const boss = LISTED_ART[areaBossOf(of)].width;
+  return { ...art, width: (art.width + boss) / 2, ...(art.flyingWidth ? { flyingWidth: (art.flyingWidth + boss) / 2 } : {}) };
+};
+
+/** A mini boss is its monster's own pictures, bigger. */
+export const MONSTER_ART = {
+  ...LISTED_ART,
+  ...Object.fromEntries((Object.keys(MINI_BOSSES) as MiniOf[]).map((of) => [`big-${of}`, miniArt(of)])),
+} as Record<MonsterKind, MonsterArt>;
 
 export const SPOIL_ASPECT = 139 / 160;
 
