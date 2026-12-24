@@ -611,7 +611,7 @@ export const searchInvitableUsers = query({
       .filter((c) =>
         seesEveryone
           ? !queryText || c.accountName.toLowerCase().includes(queryText) || c.email.includes(queryText)
-          : c.email === queryText || (c.accountName !== c.email.split("@")[0] && matchesNameStart(c.accountName, queryText))
+          : c.email === queryText || (c.accountName.toLowerCase() !== c.email.split("@")[0] && matchesNameStart(c.accountName, queryText))
       )
       .sort((a, b) => a.accountName.localeCompare(b.accountName))
       .slice(0, seesEveryone ? INVITABLE_RESULT_LIMIT : NAME_SEARCH_RESULT_LIMIT);
