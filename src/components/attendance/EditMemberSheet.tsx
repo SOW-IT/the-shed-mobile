@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { Doc, Id } from "../../../convex/_generated/dataModel";
@@ -37,7 +37,7 @@ import {
   Txt,
   WarningBanner,
 } from "@/components/ui";
-import { keepEdit, keepRecordEdits } from "@/components/ui/keepEdits";
+import { alike, clashNote, editClashes, keepEdit, keepRecordEdits } from "@/components/ui/keepEdits";
 import { sydneyDay } from "@/lib/sydneyTime";
 import { durations, spacing, typography, useAppTheme } from "@/theme";
 
@@ -144,6 +144,27 @@ export function EditMemberSheet({
       .filter(Boolean)
       .join(", ");
 
+  // Each field by the name a warning gives it.
+  const byLabel = (member: MemberForm, memberNotes: string): Record<string, unknown> => ({
+    name: member.name,
+    email: isStaffOverlay ? member.personalEmail : member.email,
+    church: member.churchId,
+    notes: memberNotes,
+    ...Object.fromEntries(metadataFields.map((f) => [f.key, member.metadata[f._id]])),
+  });
+  const typedByLabel = byLabel({ name, email, personalEmail, metadata, churchId }, notes);
+  const [clashed, setClashed] = useState<string[]>([]);
+  const savedByLabel = byLabel(memberForm(row), eventAttendance?.notes ?? "");
+  const clashing = clashed.filter((label) => !alike(typedByLabel[label], savedByLabel[label]));
+  const noteClashes = useEffectEvent((from: { member: MemberForm; notes: string }) => {
+    if (submitting) return; // Our own save coming back.
+    const loaded = byLabel(from.member, from.notes);
+    const found = Object.keys(typedByLabel).filter((label) =>
+      editClashes(typedByLabel[label], loaded[label], savedByLabel[label])
+    );
+    if (found.length > 0) setClashed((labels) => [...new Set([...labels, ...found])]);
+  });
+
   // The saved values the form was filled from, for the member it was filled for.
   const filled = useRef<{ who: string; member: MemberForm; notes: string } | null>(null);
   useEffect(() => {
@@ -152,14 +173,15 @@ export function EditMemberSheet({
       return;
     }
     // Still loading, or someone else deleted them while the form was open.
-    if (memberId && (row === undefined || (row === null && filled.current))) return;
     const who = memberId ?? "new";
+    if (memberId && (row === undefined || (row === null && filled.current?.who === who))) return;
     const latest = memberId ? memberForm(row) : { ...EMPTY_MEMBER, name: capitalizeMemberName(prefillName ?? "") };
     const latestNotes = eventAttendance?.notes ?? "";
     const from = filled.current;
     filled.current = { who, member: latest, notes: latestNotes };
     if (from?.who === who) {
       const { member, notes: loadedNotes } = from;
+      if (memberId) noteClashes(from);
       // The saved member arrived again: keep what was typed.
       setName((typed) => keepEdit(typed, member.name, latest.name));
       setEmail((typed) => keepEdit(typed, member.email, latest.email));
@@ -175,6 +197,7 @@ export function EditMemberSheet({
     setMetadata(latest.metadata);
     setChurchId(latest.churchId);
     setNotes(latestNotes);
+    setClashed([]);
     setError(null);
     setDeleteOpen(false);
     setDeleteText("");
@@ -504,6 +527,7 @@ export function EditMemberSheet({
               </Txt>
             </View>
           ) : null}
+          <WarningBanner message={clashNote(clashing)} />
           <ErrorBanner message={error} />
           <Sheet
             visible={deleteOpen}
