@@ -28,7 +28,6 @@ import {
   Select,
   Sheet,
   Txt,
-  WarningBanner,
 } from "@/components/ui";
 import { clashNote, nextOptionId } from "@/components/ui/keepEdits";
 import { useDraftOver } from "@/components/ui/useDraftOver";
@@ -112,6 +111,8 @@ export type SaveControls = {
   save: () => void;
   revert: () => void;
   error?: string | null;
+  /** What someone else changed too, for beside the Save button. */
+  clash?: string | null;
 };
 
 export function MetadataTab({
@@ -172,6 +173,7 @@ export function MetadataTab({
   const scoping = metaDrafts.find((field) => rowKey(field) === scopeKey);
   const deleting = metaDrafts.find((field) => rowKey(field) === deleteKey);
 
+  const clash = clashNote(clashing.map((field) => field.key.trim() || "a field"));
   const metadataChanged =
     metaDeletes.length > 0 || !fieldsEqual(metaDrafts, savedFields);
 
@@ -209,15 +211,15 @@ export function MetadataTab({
       save: () => void saveMetaNow(),
       revert: revertMeta,
       error,
+      clash,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reports when the draft changes; the parent's callback and the save and revert closures are not watched
-  }, [metadataChanged, saving, metaDrafts, metaDeletes, savedFields, error]);
+  }, [metadataChanged, saving, metaDrafts, metaDeletes, savedFields, error, clash]);
 
   if (metadata === undefined) return <LoadingState />;
 
   return (
     <>
-      <WarningBanner message={saving ? null : clashNote(clashing.map((field) => field.key.trim() || "a field"))} />
       <ReorderableList
         items={metaDrafts}
         keyExtractor={(field) => rowKey(field)}

@@ -105,5 +105,14 @@ export const keepListEdits = <Row extends ListRow>(
   return { rows: [...saved, ...kept.filter((row) => !row.id)], clashed };
 };
 
+/** The rows a save has to send: new ones, and ones that differ from the saved list. An unchanged row sent from an old copy undoes a newer save. */
+export const changedRows = <Row extends ListRow>(draft: Row[], saved: Row[], same: (a: Row, b: Row) => boolean) => {
+  const savedById = new Map(saved.map((row) => [row.id, row]));
+  return draft.filter((row) => {
+    const was = row.id && savedById.get(row.id);
+    return !was || !same(row, was);
+  });
+};
+
 export const clashNote = (names: string[]) =>
   names.length > 0 ? `Someone else also changed ${andList(names)}. If you save, yours replaces theirs.` : null;

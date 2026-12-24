@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { clashNote, editClashes, keepEdit, keepListEdits, keepRecordEdits } from "./keepEdits";
+import { changedRows, clashNote, editClashes, keepEdit, keepListEdits, keepRecordEdits } from "./keepEdits";
 
 describe("a form whose saved values arrive again", () => {
   test("keeps what was typed when the same values come back", () => {
@@ -125,5 +125,10 @@ describe("an edited list whose saved rows arrive again", () => {
   test("an option renamed by both is a clash", () => {
     const options = (one: string): Row[] => [{ id: "f", name: "Role", values: { 1: one } }];
     expect(keep(options("Mine"), options("Theirs"), options("One"))).toEqual({ rows: options("Mine"), clashed: ["f"] });
+  });
+
+  test("a save sends the rows I changed or added, and leaves the rest as they are", () => {
+    expect(changedRows([a, { ...b, colour: "pink" }, mine], [a, b, c], same)).toEqual([{ ...b, colour: "pink" }, mine]);
+    expect(changedRows([b, a], [a, b], same)).toEqual([]);
   });
 });

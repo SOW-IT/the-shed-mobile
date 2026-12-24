@@ -23,9 +23,8 @@ import {
   Segmented,
   Sheet,
   Txt,
-  WarningBanner,
 } from "@/components/ui";
-import { clashNote } from "@/components/ui/keepEdits";
+import { changedRows, clashNote } from "@/components/ui/keepEdits";
 import { useDraftOver } from "@/components/ui/useDraftOver";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 
@@ -116,6 +115,7 @@ export function SettingsTab({
   const deleting = tagDrafts.find((tag) => rowKey(tag) === deleteKey);
   const colouring = tagDrafts.find((tag) => rowKey(tag) === colourKey);
 
+  const clash = clashNote(clashing.map((tag) => tag.name.trim() || "a tag"));
   const tagsChanged =
     tagDeletes.length > 0 || !tagsEqual(tagDrafts, savedTags);
 
@@ -123,7 +123,7 @@ export function SettingsTab({
     setSaving(true);
     setError(null);
     try {
-      await saveTags({ tags: tagDrafts.map((draft) => {
+      await saveTags({ tags: changedRows(tagDrafts, savedTags, sameTag).map((draft) => {
           const tag = withList(draft, draft.list);
           delete tag.draftKey;
           return tag;
@@ -150,9 +150,10 @@ export function SettingsTab({
       save: () => void saveTagsNow(),
       revert: revertTags,
       error,
+      clash,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reports when the draft changes; the parent's callback and the save and revert closures are not watched
-  }, [tagsChanged, saving, tagDrafts, tagDeletes, error]);
+  }, [tagsChanged, saving, tagDrafts, tagDeletes, error, clash]);
 
   if (allTags === undefined) return <LoadingState />;
 
@@ -182,7 +183,6 @@ export function SettingsTab({
         onChange={(key) => setActiveList(key as TagList)}
       />
       <View style={{ marginTop: spacing.md, marginBottom: spacing.md }}>
-        <WarningBanner message={saving ? null : clashNote(clashing.map((tag) => tag.name.trim() || "a tag"))} />
         <Muted>{section.hint}</Muted>
         <View style={{ height: spacing.sm }} />
         {shown.length === 0 ? (
