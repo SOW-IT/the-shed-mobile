@@ -187,7 +187,7 @@ export const createDevotionalStore = (backend: DevotionalStorageBackend) => {
       mergeStored(bucket, raw);
       bucket.loaded = true;
       const next = serialize(bucket.drafts, bucket.removed);
-      if (onlyIfBehind && next === raw) return true;
+      if (onlyIfBehind && next === (raw ?? serialize({}, {}))) return true;
       return await backend.write(key, next);
     };
     const ok = await attempt().catch(() => false);
@@ -293,6 +293,22 @@ export const createDevotionalStore = (backend: DevotionalStorageBackend) => {
 
   const persistNow = (email: string): Promise<boolean> => persist(keyFor(email), getBucket(email));
 
+  /** Takes every word of theirs off this phone, such as once their account is deleted. */
+  const forget = async (email: string): Promise<boolean> => {
+    const bucket = getBucket(email);
+    const key = keyFor(email);
+    // Read what is stored first: a day not known here yet would otherwise be merged back in.
+    if (!(await persist(key, bucket, true))) return false;
+    const dates = Object.keys(bucket.drafts);
+    if (dates.length === 0) return true;
+    bucket.drafts = {};
+    bucket.removed = { ...bucket.removed, ...Object.fromEntries(dates.map((date) => [date, stamp()])) };
+    for (const date of dates) bucket.touched.add(date);
+    recomputeDirty(bucket);
+    notify(bucket);
+    return await persist(key, bucket);
+  };
+
   const getDrafts = (email: string | null | undefined): Readonly<Record<string, LocalDevotionalDraft>> =>
     email ? getBucket(email).drafts : EMPTY_DEVOTIONAL_MAP;
 
@@ -318,6 +334,7 @@ export const createDevotionalStore = (backend: DevotionalStorageBackend) => {
     markConflict,
     keepMine,
     takeTheirs,
+    forget,
     getDrafts,
     getDirty,
     subscribe,
