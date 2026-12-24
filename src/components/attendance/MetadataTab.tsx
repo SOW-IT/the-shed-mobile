@@ -30,6 +30,7 @@ import {
   Txt,
 } from "@/components/ui";
 import { clashNote, nextOptionId } from "@/components/ui/keepEdits";
+import { spokenState } from "@/components/ui/spokenState";
 import { useDraftOver } from "@/components/ui/useDraftOver";
 import { spacing, typography, useAppTheme } from "@/theme";
 
@@ -245,7 +246,7 @@ export function MetadataTab({
                 {readOnly ? null : dragHandle}
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityState={{ expanded }}
+                  {...spokenState({ expanded })}
                   accessibilityLabel={`${field.key || "New field"}, ${typeLabel(field.type)}, ${
                     field.subgroup ? subgroupLabel(field.subgroup) : "all groups"
                   }`}

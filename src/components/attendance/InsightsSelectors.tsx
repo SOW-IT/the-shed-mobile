@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { ReactNode, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Btn, Sheet } from "@/components/ui";
+import { spokenState } from "@/components/ui/spokenState";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 
 type AttendanceRangeOption = { weeks: number; label: string; isDefault?: boolean };
@@ -58,7 +59,7 @@ function OptionRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      {...spokenState({ pressed: selected })}
       onPress={onPress}
       style={({ pressed }) => [
         styles.optionRow,
@@ -103,7 +104,7 @@ export function AttendanceRangeFab({
           ))}
           <Pressable
             accessibilityRole="switch"
-            accessibilityState={{ checked: includeCollaborative }}
+            {...spokenState({ checked: includeCollaborative })}
             onPress={() => onCollaborativeChange(!includeCollaborative)}
             style={styles.toggleRow}
           >
@@ -189,7 +190,7 @@ export function PeriodFab({
                           key={cell.key}
                           accessibilityRole="button"
                           accessibilityLabel={cell.label}
-                          accessibilityState={{ selected }}
+                          {...spokenState({ pressed: selected })}
                           onPress={() => pick(cell.key)}
                           style={({ pressed }) => [
                             styles.periodCell,
