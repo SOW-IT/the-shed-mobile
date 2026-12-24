@@ -522,7 +522,7 @@ describe("the Sand Wyrm, The Desert 3's boss", () => {
 
 describe("the Desert's ground", () => {
   test("has no grass tufts, flowers or butterflies, nor has The Metro's platform; every other map keeps them", () => {
-    for (const map of PLAINS_MAPS) expect(hasMeadow(map), map).toBe(!map.startsWith("desert") && !map.startsWith("metro"));
+    for (const map of PLAINS_MAPS) expect(hasMeadow(map), map).toBe(!map.startsWith("desert") && !map.startsWith("metro") && map !== "temple");
   });
 });
 

@@ -3300,6 +3300,51 @@ Daniel, 23 Dec: "reduce all quests coins by 30% again". The same rule as 15 Dec,
   the "+N coins" on a claim shows what was paid. Coins already paid stay paid.
 - **Tests**: `shared/plainsCoins.test.ts` takes the third cut from the 15 Dec amounts.
 
+## The Sunken Temple as built (24 Dec 2026, `docs/plains-dungeon`)
+
+A party dungeon from The Outpost, from Daniel's answers in `docs/plains/plans/dungeon.md`. The rules and numbers are in
+`shared/plainsDungeon.ts`, the words in `shared/plainsDungeonCopy.ts` (written by Gemini, as Daniel asked), the runs in
+`convex/plainsDungeon.ts`, the screens in `src/world/plains/Temple.tsx`.
+
+- **Getting in.** Daniel Kim's Temple tab. The leader starts, the others have 30 s to answer, and one "Not now" or no
+  answer calls it off. 2 to 4 people, all Lv. 30 or higher, within 15 levels, at The Outpost.
+- **A private copy.** `plainsDungeonRuns` holds the run and its room, `plainsDungeonMembers` who is in it. Only they are
+  let in, and someone who drops out can come back to the same run. Leaving by the button ends the run for that person, and
+  what comes after is sized for those still there. An
+  app from before the temple never shows the prompt, so it calls the run off when the 30 s are up.
+- **Dropping out for a moment.** Come back and you stand with the party, wherever they have got to. The last one still
+  standing has 30 s to come back before the run is lost, and someone gone less than 30 s when the idol falls is paid when
+  they return. If every phone drops, the room keeps the run for 2 minutes. Putting
+  the app in the background counts as dropping out, not as leaving. The room turns away anyone sent to another
+  party's copy.
+- **The rooms.** Crabs and snakes, skeletons and mummies, stone golems and bats, three waves each, all raised to the
+  party's average level. The party is carried on together 5 s after a room is cleared. Then 20 s of rest.
+- **Down, not defeated.** A teammate within 1.3 for 3 s gets you up with 40% HP and 3 s when nothing hurts you. Being
+  knocked aside for up to 1.5 s doesn't start it again. All down
+  at once ends the run: no EXP lost, back at The Outpost with 30% HP.
+- **Late saves and midnight.** A win carries its run's id, so one saved late never ends the next run. The full reward goes
+  by the day the idol falls. A run keeps its copy while everyone is away (CodeRabbit on #1067).
+- **The idol.** Six arms: slam, sweep, fire, frost, one that mends the others (6% every 9 s) and one that calls monsters
+  (2 at a time, every 18 s). Then the body, faster and with bigger rings, and angrier at 30% health.
+- **Health by party.** An idol for four has 1 in every case; for three 0.72, for two 0.46. Bots with gear for their level,
+  up to 100 potions each and no skills won 7 of 12 runs, in 8 to 13 minutes. The others ran out of potions, mostly parties
+  with Rogues and no Warrior. People haven't played it for balance yet.
+- **What the HUD covers.** The temple's sign fades when a fighter, a monster or a friend who is down is behind it. With a
+  party panel showing, the camera goes that much further down at a map's bottom edge, on every map (Fable on #1067).
+
+| Reward, each player's own roll | First win of the day | Later wins |
+| --- | --- | --- |
+| EXP for the idol, of the bar at the party's average level | 59% | 15% |
+| Gear for your level and class | 1 in 2 | 1 in 10 |
+| Many-Handed Mask (a Runed helmet to wear, not sold) | 1 in 10 | 1 in 50 |
+
+- **The rooms' monsters** pay 6% of that bar over the run on top, every run, so a first win is about 65% and a later one
+  about 21%. They pay little so that clearing the rooms and leaving never beats hunting (Fable on #1067).
+- **A lost run** doesn't use up the day's full reward. The day turns at midnight in Sydney.
+- **Pictures** are made by `scripts/plains-temple-art.mjs`. The music is The Ruins' own.
+- **Tests**: `shared/plainsDungeon.test.ts`, `convex/plainsDungeon.test.ts`, `src/world/plains/templeSign.test.ts`, and
+  the web check `plains-temple`, which plays from the party invite to a revival and out again.
+
 ## One red circle, and birds that stay closer (23 Dec 2026, `fix/plains-bird-marks`)
 
 Daniel, 23 Dec 9:38pm: "I just don't like the dotted outlines where the hawk or eagle is not attacking, but it's sort of like a warning area. I don't want that. I just want the red circle. I don't want the hawk to fly so far away before it attacks."
@@ -3372,7 +3417,7 @@ weapons scale 16% but let the exp not reduce as much so that it is still 30ish h
 
 Daniel: "add more bosses in the other areas, they can be a bit easier to implement like just big versions of the monsters
 and spawn a lot more often than the final boss of the area". Every map with monsters and no final boss (20 of the 28) has
-one; The Outpost and The Lantern Camp have none.
+one; The Outpost, The Lantern Camp and The Sunken Temple have none.
 
 | Map | Mini boss | HP, in ordinary ones' | EXP, in ordinary ones' | Its big hit |
 | --- | --- | --- | --- | --- |

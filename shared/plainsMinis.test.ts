@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  acceptClaim, addFighter, advance, arrivalSpot, expToNext, HIT_AT_MS, HUNTING_MAPS, inLane, isBossKind, isMiniKind, killTimesAfter, levelToEnter, markShape, maxHp, MINI_BOSSES, MINI_FIRST_MS, MINI_RESPAWN_MAX_MS,
+  acceptClaim, addFighter, advance, arrivalSpot, expToNext, HIT_AT_MS, HUNTING_MAPS, inLane, isBossKind, isMiniKind, killTimesAfter, levelToEnter, mapMonsterKinds, markShape, maxHp, MINI_BOSSES, MINI_FIRST_MS, MINI_RESPAWN_MAX_MS,
   MINI_RESPAWN_MIN_MS, miniOn, MONSTERS, monstersFor, newField, newFighter, NOTHING_PENDING, pendingAfter, plainKind, PLAINS, PLAINS_MAPS, questsAfterKills, questsOn, questTargets, saveDue, STEP_MS, SWING_MS,
   TRAIN_MONSTER_SHARE, treePower, touchRoll, unseenBy, type Field, type FieldEvent, type MiniKind, type MonsterKind, type PlainsMap,
 } from "./plains";
@@ -42,12 +42,28 @@ const armourAt = (level: number, slot: "helmet" | "body") =>
     .reduce<GearId | null>((best, id) => (best === null || GEAR[id].level > GEAR[best].level ? id : best), null);
 
 describe("mini bosses: a big one of a map's own monsters (Daniel, 24 Dec 2026)", () => {
-  test("every map with monsters has either a final boss or a mini boss, never both; The Outpost and The Lantern Camp have neither", () => {
+  test("every map with monsters has either a final boss or a mini boss, never both; The Outpost, The Lantern Camp and The Sunken Temple have neither", () => {
     for (const map of PLAINS_MAPS) {
       const hunting = HUNTING_MAPS.includes(map);
       expect(Number(PLAINS[map].boss !== undefined) + Number(miniOn(map) !== undefined), map).toBe(hunting ? 1 : 0);
     }
     expect(MINI_MAPS).toHaveLength(20);
+  });
+
+  test("none comes to The Sunken Temple, and none is among its monsters: its idol and arms are its only bosses", () => {
+    expect(miniOn("temple")).toBeUndefined();
+    expect(mapMonsterKinds("temple").filter(isMiniKind)).toEqual([]);
+    const field = newField("temple", T0, 7, { id: "run", level: 45, size: 2 });
+    for (const id of ["a", "b"]) addFighter(field, newFighter(id, { level: 45, exp: 0 }, PLAINS.temple.start, T0));
+    const seen = new Set<MonsterKind>();
+    while (field.now < T0 + MINI_FIRST_MS + MINI_RESPAWN_MAX_MS) {
+      for (const f of Object.values(field.fighters)) if (!f.dead) f.hp = maxHp(f.level, f.job);
+      advance(field, field.now + STEP_MS);
+      for (const m of field.monsters) seen.add(m.kind);
+    }
+    expect(field.miniAt).toBeUndefined();
+    expect(seen.size).toBeGreaterThan(0);
+    expect([...seen].filter(isMiniKind)).toEqual([]);
   });
 
   test("each is one of its map's own monsters, no two in an area alike, bigger in everything and never a final boss", () => {
