@@ -27,7 +27,7 @@ const fakeCanvas = (name: string, drawn: Drawn[], moves: Move[]) => {
       if (key === "restore") return () => (camera = saved.pop() ?? camera);
       if (key === "clearRect") return (...area: number[]) => note("clear", area);
       if (key === "fill") return () => note("fill");
-      if (key === "drawImage") return (from: HTMLCanvasElement) => note(names.get(from) ?? "?");
+      if (key === "drawImage") return (from: HTMLCanvasElement, ...at: number[]) => note(names.get(from) ?? "?", at);
       return () => {};
     },
     set: (_, key, value) => {
@@ -103,13 +103,17 @@ test("however the board is zoomed and moved, all of the sheet is cleared and cop
   const { canvas, ink, moves } = setUp();
   const zoomed: Camera = [3, 0, 0, 3, 40, -25];
   ink.setTransform(...(zoomed as [number, number, number, number, number, number]));
-  const brush = webBrush(canvas, ink, []);
-  brush.faded(0.4, () => brush.shape(SIDE, "red"));
-  brush.shape(SIDE, "green");
-  expect(moves).toEqual([
+  const sheets: HTMLCanvasElement[] = [];
+  for (let frame = 0; frame < 2; frame++) {
+    const brush = webBrush(canvas, ink, sheets);
+    brush.faded(0.4, () => brush.shape(SIDE, "red"));
+    brush.shape(SIDE, "green");
+  }
+  // The second frame: its sheet still has the first one's camera.
+  expect(moves.slice(-4)).toEqual([
     { what: "sheet 1: clear", camera: STILL, area: [0, 0, 300, 150] },
     { what: "sheet 1: fill", camera: zoomed },
-    { what: "board: sheet 1", camera: STILL },
+    { what: "board: sheet 1", camera: STILL, area: [0, 0] },
     { what: "board: fill", camera: zoomed },
   ]);
 });
