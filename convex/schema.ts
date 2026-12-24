@@ -773,6 +773,8 @@ export default defineSchema({
     invitedAt: v.number(),
     joinedAt: v.optional(v.number()),
     joinedOn: v.optional(v.string()),
+    // The most this member agreed to share here; missing while the group's level is the one they joined with.
+    sharingLevel: v.optional(devotionalSharingLevelValidator),
     groupEndDate: v.optional(v.string()),
   })
     .index("by_groupId_and_email", ["groupId", "email"])
