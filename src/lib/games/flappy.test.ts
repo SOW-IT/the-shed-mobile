@@ -220,7 +220,6 @@ const difference = (a: string, b: string) => {
 const warmth = (hex: string) => parseInt(hex.slice(1, 3), 16) - parseInt(hex.slice(5, 7), 16);
 
 describe("Flap v2 colours: an afternoon passing into night", () => {
-  const MARKS = [0, 50, 100, 170, 200, 500];
   const at = (pipes: number) => flappyColours(pipes, PALETTE);
 
   test("the day eases in and out, reaches night at pipe 200 and holds there", () => {
