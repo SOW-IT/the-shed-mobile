@@ -309,6 +309,10 @@ export const DevotionalEditor = ({ date, onBack }: { date: string; onBack: () =>
 
   const handleBack = async () => {
     const running = inFlight.current;
+    // Cut off from the internet, a save only ends once it's back. The words are on this device by now, and leaving
+    // queues what was typed since, so only a sharing choice is worth waiting for.
+    if (running && !latestRef.current.pendingSharing) return onBack();
+    if (running && latestRef.current.offline) return setError(DEVOTIONAL_SHARING_OFFLINE_TEXT);
     if (running && !(await running)) return;
     if (latestRef.current.pendingSharing) {
       if (!(await syncToServer(true))) return;
