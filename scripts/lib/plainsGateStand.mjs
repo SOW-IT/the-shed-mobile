@@ -4,66 +4,110 @@
 // bump off the pad ends it, and a bump back on doesn't start it again (standOnPortal in shared/plains.ts). Walking on
 // once and waiting for the next map's name failed plains-metro-2 on five branches on 22 and 23 Dec 2026.
 
-/** Nearer than this is on the pad, well inside its reach (0.8, PORTAL_REACH in shared/plains.ts). */
+/** Nearer than this is on the pad, well inside its reach. */
 const ON_PAD = 0.45;
-/** On the pad this many looks running with no wait begun: a bump put the fighter there. */
-const LOOKS_BEFORE_STEP_OFF = 4;
+/** The pad's reach (PORTAL_REACH in shared/plains.ts): further than this is off it. */
+const PAD_REACH = 0.8;
+/** On the pad this long by the room's clock, the room should have begun the wait. */
+const NO_WAIT_MS = 1_000;
+/** A wait that starts this long after the last, with no hit between, means the last ran out (PORTAL_STAND_MS, 1500). */
+const RAN_OUT_MS = 1_350;
+/** The page leaves the map on the message that ends the wait. Still there this long after, the gate didn't take it. */
+const LEAVES_WITHIN_MS = 1_000;
 
 /**
- * True once `arrived()`; false when the fighter falls or `withinMs` runs out.
+ * True once `arrived()`. False when the fighter falls, `withinMs` runs out, or the gate itself fails: a fighter that
+ * walked on and wasn't hit gets no wait, or stands a whole wait out and isn't taken.
  *
- * - `look()`: `{ me: { x, z, dead }, gate, waiting }`. `gate` is undefined once the map has no such gate (the next map
- *   is up), and `waiting` is whether the room is counting the fighter's wait.
- * - `walkOn(gate)`, `stepOff(gate)`, `pause()`: walk to the pad, step off it, and let the room run on a moment.
- * - `onWait()`: called while the wait runs, until it returns true (the doors closing, pictured). "again" asks for a
- *   fresh wait: the fighter steps off and walks back on.
- * - `name`, `log`: each try after the first is printed with why it was needed, and the end says how many it took, so a
- *   gate that has started to need more shows in the check's log though the check passes.
+ * Only something that happened to the fighter allows another try: a hit (every push comes with one), being off the pad,
+ * or a walk that never reached it. Each try after the first and each step off the pad is printed with its reason.
+ *
+ * - `look()`: `{ me: { x, z, dead }, gate, since, now, hits }`. `gate` is undefined once the map has no such gate (the
+ *   next map is up), `since` is when the room began the fighter's wait (null for none), `now` is the room's clock, and
+ *   `hits` counts the hits it has taken.
+ * - `walkOn(gate)`: walks to the pad, false if it never got there. `stepOff(gate)`: one step away from it, repeated until
+ *   the fighter is off. `pause()`: lets the room run on a moment.
+ * - `onWait()`: called while the wait runs, until it returns true (the doors closing, pictured). A hit before then starts
+ *   the wait over, and the page may leave the doors open for that one, so the fighter steps off for a fresh wait.
  */
 export const standThroughGate = async ({ name, look, arrived, walkOn, stepOff, pause, onWait = async () => true, withinMs, clock = Date.now, log = console.log }) => {
   const from = clock();
   const until = from + withinMs;
   let shown = false;
-  let still = 0;
   let tries = 0;
-  let waited = false;
+  let stepsOff = 0;
   let why = "";
+  let reached = false;
+  /** The hits taken when it last set off for the pad; null when this didn't walk it there. */
+  let hitsAtWalk = null;
+  /** When it was first seen on the pad with no wait. */
+  let idleFrom = null;
+  /** The wait running: when it began (or was started over), and the hits taken by then. */
+  let wait = null;
+  /** When a wait began that followed one which ran out. */
+  let ranOut = null;
+
   const say = (what) => log(`gate to ${name}: ${what}, ${((clock() - from) / 1000).toFixed(1)} s in`);
   const end = (taken, how) => {
-    say(`${how} on try ${tries}`);
+    say(`${how} on try ${tries}${stepsOff > 0 ? ` (stepped off ${stepsOff})` : ""}`);
     return taken;
   };
+  const offBy = ({ me, gate }) => Math.hypot(gate.x - me.x, gate.z - me.z);
+  const stepClear = async (reason) => {
+    stepsOff++;
+    why = reason;
+    say(`stepping off the pad, ${reason}`);
+    for (let at = await look(); clock() < until && at.me && !at.me.dead && at.gate && (at.since !== null || offBy(at) <= PAD_REACH); at = await look()) await stepOff(at.gate);
+  };
+
   while (clock() < until) {
     if (await arrived()) return end(true, "taken");
-    const { me, gate, waiting } = await look();
+    const seen = await look();
+    const { me, gate, since, now, hits } = seen;
     if (me?.dead) return end(false, "felled");
-    // Standing on the pad already is a first try too.
-    if (me && gate && Math.hypot(gate.x - me.x, gate.z - me.z) <= ON_PAD) tries ||= 1;
     if (!me || !gate) {
       await pause();
-    } else if (waiting) {
-      still = 0;
-      waited = true;
-      const saw = shown || (await onWait());
-      if (saw === "again") {
-        why = "its wait started over";
-        await stepOff(gate);
-      } else if (shown) await pause();
-      else shown = saw;
-    } else if (Math.hypot(gate.x - me.x, gate.z - me.z) > ON_PAD) {
-      still = 0;
-      tries++;
-      if (tries > 1) say(`try ${tries}, ${why || (waited ? "off the pad with its wait begun" : "not on the pad after walking to it")}`);
-      why = "";
-      waited = false;
-      await walkOn(gate);
-    } else if (++still < LOOKS_BEFORE_STEP_OFF) {
-      await pause();
-    } else {
-      still = 0;
-      why = "on the pad but the room began no wait";
-      await stepOff(gate);
+      continue;
     }
+    if (since !== null) {
+      tries ||= 1;
+      idleFrom = null;
+      wait ??= { began: since, hits };
+      if (hits !== wait.hits) {
+        // Counted from now: the frame with the hit can come just before the one with the wait's new start.
+        wait = { began: now, hits };
+        ranOut = null;
+        if (!shown) {
+          await stepClear("hit during its wait");
+          continue;
+        }
+      }
+      if (since - wait.began >= RAN_OUT_MS) ranOut ??= since;
+      if (ranOut !== null && now - ranOut >= LEAVES_WITHIN_MS) return end(false, "stood a whole wait out and wasn't taken");
+      if (shown) await pause();
+      else shown = await onWait();
+      continue;
+    }
+    const off = offBy(seen);
+    const hit = hits !== hitsAtWalk;
+    if (off > PAD_REACH || (off > ON_PAD && (hit || !reached))) {
+      if (++tries > 1) say(`try ${tries}, ${why || (reached ? "knocked off the pad" : "it never reached the pad")}`);
+      why = "";
+      idleFrom = null;
+      wait = null;
+      ranOut = null;
+      hitsAtWalk = hits;
+      reached = await walkOn(gate);
+      continue;
+    }
+    // Standing on the pad already is a first try too.
+    tries ||= 1;
+    idleFrom ??= now;
+    if (now - idleFrom < NO_WAIT_MS) await pause();
+    else if (hit) {
+      idleFrom = null;
+      await stepClear(hitsAtWalk === null ? "on it from the start with no wait begun" : "hit, and on it with no wait begun");
+    } else return end(false, "walked onto the pad, wasn't hit, and the room began no wait");
   }
   return (await arrived()) ? end(true, "taken") : end(false, "out of time");
 };

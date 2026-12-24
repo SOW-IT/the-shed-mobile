@@ -63,11 +63,12 @@ console.log(`signed in as ${email}`);
 
 /** Keeps, from each frame the field draws, where the Warrior stands and its HP, the trains, the monsters and the ground. */
 const traceFrames = () => {
-  window.seen = { me: null, now: 0, trains: {}, monsters: [], kinds: [], ground: null };
+  window.seen = { me: null, now: 0, hits: 0, trains: {}, monsters: [], kinds: [], ground: null };
   window.plainsTrace = (frame, ground) => {
     const seen = window.seen;
     seen.ground = ground;
     seen.now = frame.now;
+    if (seen.me && frame.me.hp < seen.me.hp) seen.hits++;
     seen.me = { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead };
     seen.trains = frame.trains ?? {};
     seen.monsters = frame.monsters.map((m) => ({ id: m.id, kind: m.kind, x: m.x, z: m.z }));
@@ -238,14 +239,14 @@ try {
       name,
       look: async () => {
         const now = await seen(page);
-        return { me: now.me, gate: now.ground?.gates.find((g) => g.to === to), waiting: (now.portalSince ?? null) !== null };
+        return { me: now.me, gate: now.ground?.gates.find((g) => g.to === to), since: now.portalSince ?? null, now: now.now, hits: now.hits };
       },
       arrived: async () => (await arrived.count()) > 0,
       walkOn: (at) => walkTo(page, at, minusZ),
       stepOff: (at) => stepWith(page, keysFor(-at.x, -at.z, 0.05, minusZ)),
       pause: async () => page.waitForFunction((t) => window.seen.now >= t, (await seen(page)).now + STEP_MS, { timeout: STALL_MS }).catch(() => {}),
       // The doors nearly shut, during the Warrior's own wait. A bump off the pad opens them again. A bite on it starts
-      // the wait over, and the page may then leave them open (RESTARTED_MS in trainDoors.ts), so it takes a fresh wait.
+      // the wait over, and the page may then leave them open (RESTARTED_MS in trainDoors.ts): not this wait's.
       onWait: async () => {
         const since = (await seen(page)).portalSince ?? null;
         if (since === null) return false;
@@ -253,7 +254,7 @@ try {
           .waitForFunction(
             ([nearly, began]) => {
               const now = window.seen.portalSince ?? null;
-              if (now !== began) return now === null ? "ended" : "again";
+              if (now !== began) return "ended";
               const doors = document.querySelector('[data-testid="plains-train-doors"]');
               if (!doors || doors.children.length !== 2) return null;
               const box = (el) => (({ left, right, width }) => ({ left, right, width }))(el.getBoundingClientRect());
@@ -265,7 +266,6 @@ try {
           )
           .then((found) => found.jsonValue())
           .catch(() => null);
-        if (boxes === "again") return boxes;
         if (!boxes || boxes === "ended") return false;
         closed = doorsOpen(boxes.doorway, boxes.doors) <= DOORS_NEARLY_SHUT;
         await page.screenshot({ path: `${OUT}/plains-metro-2-doors-to-${to}.png` });

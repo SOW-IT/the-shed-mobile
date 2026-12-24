@@ -49,11 +49,12 @@ console.log(`signed in as ${email}`);
 
 /** Keeps, from each frame the field draws, where the Warrior stands and its HP, the trains, and the map's ground. */
 const traceFrames = () => {
-  window.seen = { me: null, now: 0, trains: {}, kinds: [], ground: null, history: [], trainHits: [] };
+  window.seen = { me: null, now: 0, hits: 0, trains: {}, kinds: [], ground: null, history: [], trainHits: [] };
   window.plainsTrace = (frame, ground) => {
     const seen = window.seen;
     seen.ground = ground;
     seen.now = frame.now;
+    if (seen.me && frame.me.hp < seen.me.hp) seen.hits++;
     seen.me = { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead };
     seen.portalSince = frame.me.portalSince;
     // The last few seconds of frames, to read the train's hit from the frames either side of its moment.
@@ -109,7 +110,7 @@ const throughGate = async (page, to, title, minusZ) => {
     name: title,
     look: async () => {
       const now = await seen(page);
-      return { me: now.me, gate: gateIn(now), waiting: (now.portalSince ?? null) !== null };
+      return { me: now.me, gate: gateIn(now), since: now.portalSince ?? null, now: now.now, hits: now.hits };
     },
     arrived: async () => (await page.getByTestId("plains-minimap").getByText(title, { exact: true }).count()) > 0,
     walkOn: (gate) => walkTo(page, gate, minusZ),
