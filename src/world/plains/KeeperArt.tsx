@@ -1,17 +1,19 @@
 import { memo } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import type { Look } from "@shared/world";
+import { DUNGEON_COPY } from "@shared/plainsDungeonCopy";
+import { dungeonFrom, type Look } from "@shared/world";
 import { Avatar, figureFor } from "../Person";
 import { garden, plains as colours } from "../palette";
 import { depthOf, type PlainsCamera } from "./plainsCamera";
 
-type Keeper = { id: string; name: string; x: number; z: number; heading: number; look: Look };
+type Keeper = { id: string; name: string; place: string; x: number; z: number; heading: number; look: Look };
 
 const STILL = { stridePhase: 0, strideAmp: 0 };
 
 export const KEEPER_TAP = 0.9;
 
 export const KeeperArt = memo(function KeeperArt({ cam, keeper }: { cam: PlainsCamera; keeper: Keeper }) {
+  const dungeon = dungeonFrom(keeper.place);
   const pose = { x: keeper.x, z: keeper.z, heading: keeper.heading, walking: false, arrivesAt: 0 };
   const figure = figureFor(cam, { ...pose, ...STILL });
   const k = cam.k;
@@ -22,7 +24,7 @@ export const KeeperArt = memo(function KeeperArt({ cam, keeper }: { cam: PlainsC
       <View style={[styles.body, { left: figure.foot.x - 1, top: figure.foot.y - 0.75 * k - 1 }]} testID={`plains-keeper-body-${keeper.id.replace("npc:", "")}`} />
       <View style={[styles.tag, { left: figure.foot.x - 80, top: figure.foot.y - 2.05 * k }]}>
         <Text style={styles.tagText} numberOfLines={1}>
-          {`🛒 ${keeper.name}`}
+          {dungeon ? `🛒 ${keeper.name} (${DUNGEON_COPY[dungeon].tab})` : `🛒 ${keeper.name}`}
         </Text>
       </View>
     </View>

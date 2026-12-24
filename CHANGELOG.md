@@ -8,6 +8,50 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.266] - 2026-12-25
+
+### Added
+- **The Café Cellar.** An easier dungeon for parties of 2 to 4 at Lv. 10 or higher. Talk to Josh Quek at The Café to clear 2 rooms and face The Grumpy Kettle together in about 5 minutes. It has its own full reward each day, smaller than The Sunken Temple's.
+
+## [2.17.265] - 2026-12-25
+
+### Changed
+- test: merging members who checked in by phone, and sign-in rules (#1107)
+
+### Fixed
+- **Deleting your account clears your devotionals from the phone too.** They were deleted from The SHED, but a copy stayed on the phone or browser you wrote them on.
+- **Repeat reminders come on the day they're due.** Some second and later reminders about waiting requests came a day late.
+
+## [2.17.264] - 2026-12-25
+
+### Changed
+- **Devotional groups ask again.** When an owner lowers a group's sharing level and later raises it, members keep sharing at the lower level until they agree to share more, even if they agreed to that level before.
+
+## [2.17.263] - 2026-12-25
+
+### Added
+- **The Plains: mini bosses.** Every map without a final boss now has a big version of one of its monsters, from the Big Green Snail in The Plains 1 to the Big Track Cricket in The Metro 3. One comes about 20 seconds after you arrive somewhere quiet, and again about half a minute after each kill. It takes about 20 to 30 seconds to beat alone, hits the ground where a red mark warns you, gives more EXP, and drops things more often. Beating one counts for that monster's quest.
+
+## [2.17.262] - 2026-12-25
+
+### Fixed
+- **On the web, screen readers say what's chosen, ticked or open.** Tabs, choices, checkboxes, switches, filters and the menu only said their name.
+- **Emails aren't lost when the email service is busy.** An approval, reminder or invite email it turned away was never sent. The SHED now tries again for up to 40 minutes.
+
+## [2.17.261] - 2026-12-25
+
+### Changed
+- **Inviting people to a devotional group.** Search for someone by the start of their name or their whole email. You can send up to 100 invites a day.
+
+### Fixed
+- **Back works in a devotional after you lose signal.** If you locked your phone partway through and came back with no internet, Back did nothing until you reconnected. Your words are kept on your phone and sync when you're online again.
+- **Events keep their Sydney time when you're away.** On a phone set to another time zone, an event you added for 6 pm went into the Calendar hours off, and roll call lists showed it in your local time. Event dates and times are now Sydney's everywhere, and so are an attendance export's From and To days.
+
+## [2.17.260] - 2026-12-25
+
+### Added
+- **The Sunken Temple.** It is open for parties of 2 to 4 at Lv. 30 or higher. Talk to Daniel at The Outpost to clear 3 rooms and face The Many-Handed Idol together in 10 to 15 minutes.
+
 ## [2.17.259] - 2026-12-25
 
 ### Documentation

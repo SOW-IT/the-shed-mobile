@@ -1,7 +1,8 @@
 import { DANIEL_KIM, FARMER, JOSH_QUEK, NPC, WILFRED, WILFRED_CAMP } from "../../shared/world";
+import type { DungeonPlace } from "../../shared/world";
 import type { Job } from "../../shared/plainsJobs";
 
-export type Tab = "furniture" | "wallpaper" | "seeds" | "animals" | "sell" | "swords" | "armour" | "potions" | "class";
+export type Tab = "furniture" | "wallpaper" | "seeds" | "animals" | "sell" | "swords" | "armour" | "potions" | "class" | DungeonPlace;
 export type Keeper = "sijin" | "josh" | "wilfred" | "joshq" | "danielkim" | "wilfredcamp";
 
 export const SHOP_TABS: Record<Keeper, readonly { id: Tab; icon: string; label: string }[]> = {
@@ -23,12 +24,16 @@ export const SHOP_TABS: Record<Keeper, readonly { id: Tab; icon: string; label: 
     { id: "sell", icon: "🧺", label: "Sell" },
     { id: "class", icon: "🏅", label: "Class" },
   ],
-  joshq: [{ id: "class", icon: "🏅", label: "Class" }],
+  joshq: [
+    { id: "class", icon: "🏅", label: "Class" },
+    { id: "cellar", icon: "🫖", label: "Cellar" },
+  ],
   danielkim: [
     { id: "swords", icon: "⚔️", label: "Weapons" },
     { id: "armour", icon: "🛡️", label: "Armour" },
     { id: "potions", icon: "🧪", label: "Potions" },
     { id: "sell", icon: "🧺", label: "Sell" },
+    { id: "temple", icon: "🏛️", label: "Temple" },
   ],
   // Wilfred's stall in The Lantern Camp: no Class tab, as a class is reset in the Garden.
   wilfredcamp: [
