@@ -119,6 +119,11 @@ export const DateInput = ({
   const minDate = min ? parseDateInputValue(min) ?? undefined : undefined;
   const maxDate = max ? parseDateInputValue(max) ?? undefined : undefined;
   const initial = clampDate(current ?? new Date(), minDate, maxDate);
+  // The wheel tells only of a turn, so Done on an empty date takes the day it opened on.
+  const done = () => {
+    if (!current) onChange(toDateInputValue(initial));
+    setOpen(false);
+  };
   return (
     <>
       <FieldButton
@@ -135,7 +140,7 @@ export const DateInput = ({
         onClose={() => setOpen(false)}
         scrollable={false}
         title={label}
-        footer={<Btn title="Done" onPress={() => setOpen(false)} />}
+        footer={<Btn title="Done" onPress={done} />}
       >
         <View style={{ alignSelf: "stretch", paddingVertical: spacing.sm }}>
           <DateTimePicker
@@ -178,6 +183,10 @@ export const TimeInput = ({
     if (min && value && value < min) onChange(min);
     setOpen(false);
   };
+  const done = () => {
+    if (!current) onChange(toTimeInputValue(initial));
+    close();
+  };
   return (
     <>
       <FieldButton
@@ -192,7 +201,7 @@ export const TimeInput = ({
         onClose={close}
         scrollable={false}
         title={label}
-        footer={<Btn title="Done" onPress={close} />}
+        footer={<Btn title="Done" onPress={done} />}
       >
         <View style={{ alignSelf: "stretch", paddingVertical: spacing.sm }}>
           <DateTimePicker
