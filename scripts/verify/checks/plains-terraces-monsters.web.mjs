@@ -38,7 +38,7 @@ const traceFrames = () => {
     window.seen = {
       now: frame.now,
       me: { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead },
-      monsters: frame.monsters.filter((m) => m.hp > 0).map((m) => ({ id: m.id, kind: m.kind, x: m.x, z: m.z, hurt: m.hp < m.top, attack: m.move ? "move" : m.stomp ? "stomp" : null })),
+      monsters: frame.monsters.filter((m) => m.hp > 0).map((m) => ({ id: m.id, kind: m.kind, x: m.x, z: m.z, hurt: m.hp < m.top, attack: m.move ? "move" : typeof m.stompAt === "number" ? "stomp" : null })),
     };
   };
 };
