@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.259] - 2026-12-25
+
+### Documentation
+- Design for a new Plains area, The Blossom Terraces (Lv. 34 to 42). Nothing in the game changes yet.
+
 ## [2.17.258] - 2026-12-25
 
 ### Changed
