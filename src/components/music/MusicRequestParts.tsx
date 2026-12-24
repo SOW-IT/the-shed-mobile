@@ -1,6 +1,7 @@
 import { Btn, Card, Sheet } from "@/components/ui";
 import { releaseDateLabel, songServiceLabel } from "@shared/praiseList";
 import { openExternalLink } from "@/lib/openExternalLink";
+import { spokenState } from "@/components/ui/spokenState";
 import { radius, spacing, useAppTheme, fixedColours } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ReactNode } from "react";
@@ -88,7 +89,7 @@ export function FilterChips({
           <Pressable
             key={option}
             accessibilityRole="button"
-            accessibilityState={{ selected }}
+            {...spokenState({ pressed: selected })}
             onPress={() => onChange(option)}
             style={[
               styles.filterChip,

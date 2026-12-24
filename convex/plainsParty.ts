@@ -5,7 +5,7 @@ import { internalMutation, internalQuery, mutation, query, type MutationCtx } fr
 import { isPlainsMap, maxHp, settledProgress } from "../shared/plains";
 import { jobOf } from "../shared/plainsJobs";
 import { PARTY_RECONNECT_MS, rosterWith, rosterWithout, type PartyRoster, type PartyView } from "../shared/plainsParty";
-import { ROOM_CAP } from "../shared/world";
+import { ROOM_CAP, WORLD_PLACE } from "../shared/world";
 import { shortName } from "../shared/names";
 import { optionalEmail, requireEmail, type Ctx } from "./model";
 import { memberByEmail, nameFor } from "./world";
@@ -156,7 +156,7 @@ export const mine = query({
         const top = maxHp(level, job);
         const hp = profile && profile.hp !== undefined && level === profile.level ? Math.min(top, profile.hp) : top;
         const name = member ? shortName(member.name) : shortName(await nameFor(ctx, row.email));
-        return { userId: row.userId, name, level, hp, maxHp: top, ...(member?.place ? { place: member.place } : {}), away: row.goneAt !== undefined };
+        return { userId: row.userId, name, level, hp, maxHp: top, ...(member ? { place: member.place ?? WORLD_PLACE } : {}), away: row.goneAt !== undefined };
       })
     );
     return { id: party._id, leader: party.leader, me: me.userId, members };

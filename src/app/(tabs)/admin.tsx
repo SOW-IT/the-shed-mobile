@@ -39,6 +39,7 @@ import { useAdminMutations } from "@/hooks/useAdminMutations";
 import { useGroupedProfiles } from "@/hooks/useGroupedProfiles";
 import { useRowIds } from "@/hooks/useRowIds";
 import { keysFor } from "@/lib/listKeys";
+import { spokenState } from "@/components/ui/spokenState";
 import { sydneyDateTime } from "@/lib/sydneyTime";
 import {
   radius,
@@ -986,7 +987,7 @@ export default function AdminScreen() {
             <View style={styles.signedInSummary}>
               <Pressable
                 accessibilityRole="switch"
-                accessibilityState={{ checked: showingNotSignedIn }}
+                {...spokenState({ checked: showingNotSignedIn })}
                 accessibilityLabel={`Only staff who haven't signed in: ${notSignedInCount} of ${(profiles ?? []).length}`}
                 onPress={() => setOnlyNotSignedIn((on) => !on)}
                 style={styles.filterChipTarget}

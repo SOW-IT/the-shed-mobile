@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { PLAINS, PLAINS_MAPS } from "../../../shared/plains";
-import { PORTALS } from "../../../shared/world";
+import { DUNGEON_PLACES, PORTALS } from "../../../shared/world";
 import { HEIGHT, isMapPlace, isUnderground, LOCKED_SPOTS, type MapPlace, OFF_MAP, peopleOn, REGIONS, regionOf, ROADS, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, WIDTH } from "./worldMapLayout";
 
 const places = Object.keys(SPOTS) as MapPlace[];
@@ -21,7 +21,7 @@ const apart = (a: Box, b: Box) => a.right <= b.left || b.right <= a.left || a.bo
 
 describe("the World map's layout", () => {
   test("every map and the Garden has a spot, The Metro's too since its panel (Daniel, 16 Dec 2026); and no spot's dot, name, level or 'You are here' tag covers another's", () => {
-    expect(OFF_MAP).toEqual(["temple"]);
+    expect(OFF_MAP).toEqual([...DUNGEON_PLACES]);
     expect(new Set(places)).toEqual(new Set(["garden", ...PLAINS_MAPS.filter((map) => !(OFF_MAP as readonly string[]).includes(map))]));
     for (const a of places) {
       for (const b of places) {

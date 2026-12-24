@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { sydneyDayKey } from "../shared/calendar";
-import { leaveRun, templeRoom } from "./plainsDungeon";
+import { leaveRun, dungeonRoom } from "./plainsDungeon";
 import { homeBackTo } from "./world";
 import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import { reachLevel } from "../test/plainsLevel";
 import { CHECKPOINT_MS, expToNext, layoutRound, type Field, maxHp, PLAINS, STEP_MS } from "../shared/plains";
-import { DUNGEON_GATHER_MS, DUNGEON_MASK, DUNGEON_ONWARD_MS, DUNGEON_READY_MS, DUNGEON_WAVES, DUNGEON_WON_MS, IDOL_KIND, idolExp, winDungeon, type DungeonKit, type DungeonRun } from "../shared/plainsDungeon";
+import { DUNGEON_GATHER_MS, DUNGEON_MASK, DUNGEON_ONWARD_MS, DUNGEON_READY_MS, DUNGEON_SPECS, DUNGEON_WON_MS, IDOL_KIND, bossExp, KETTLE_KIND, winDungeon, type DungeonKit, type DungeonRun } from "../shared/plainsDungeon";
 import { signedHeaders } from "../shared/plainsSignature";
 import { KEEP_RUN_MS, PlainsRoom, type Saved, type ServerMessage } from "../shared/plainsRoom";
 
@@ -240,7 +240,7 @@ describe("the day's full reward", () => {
     const joined = await t.mutation(internal.plains.admitFor, { userId: ids.anna, map: "temple" });
     expect(joined?.dungeon).toMatchObject({ run: { level: 43, size: 2 } });
     expect(joined?.dungeon?.wonOn).toBeUndefined();
-    const exp = idolExp(expToNext(43), true);
+    const exp = bossExp(DUNGEON_SPECS.temple, expToNext(43), true);
     const before = await as.anna.query(api.plains.mine, {});
     const saved = await win(t, ids.anna, 1, joined?.visit ?? 0, exp, { run: joined?.dungeon?.run.id });
     expect(saved?.gear?.[DUNGEON_MASK]).toBe(1);
@@ -410,7 +410,7 @@ test("in the room: someone back after the party went on joins them, not the room
   room.closed("ben");
   const { field, run } = running();
   field.monsters = [];
-  run.wave = DUNGEON_WAVES;
+  run.wave = DUNGEON_SPECS.temple.waves;
   pass(DUNGEON_ONWARD_MS + 500, ["anna"]);
   expect(run.chamber).toBe(1);
   await enter("ben", true);
@@ -437,7 +437,7 @@ test("in the room: when every phone drops for a minute the run is still where th
 test("a temple room nobody went into goes with its run", async () => {
   const { t, ids, set } = await atTheOutpost();
   await set();
-  await t.run(async (ctx) => await templeRoom(ctx, emailOf("anna"), Date.now()));
+  await t.run(async (ctx) => await dungeonRoom(ctx, emailOf("anna"), "temple", Date.now()));
   const temples = async () => await t.run(async (ctx) => await ctx.db.query("worldRooms").withIndex("by_place_and_instance", (q) => q.eq("place", "temple")).take(5));
   expect(await temples()).toHaveLength(1);
   const run = await t.run(async (ctx) => (await ctx.db.query("plainsDungeonMembers").withIndex("by_email", (q) => q.eq("email", emailOf("anna"))).unique())?.runId);
@@ -642,4 +642,73 @@ test("in the room: someone back a while after the win has time to see what they 
   pass(1000, ["ben"]);
   expect(run.rewards[ids.ben]).toBeDefined();
   expect((run.until ?? 0) - Date.now()).toBeGreaterThan(5_000);
+});
+
+describe("The Café Cellar", () => {
+  const atTheCafe = async (levels: Partial<Record<Person, number>> = { anna: 10, ben: 20 }) => {
+    const t = newConvex();
+    const ids = {} as Record<"anna" | "ben", string>;
+    const as = {} as Record<"anna" | "ben", ReturnType<typeof asUser>>;
+    for (const who of ["anna", "ben"] as const) {
+      as[who] = asUser(t, emailOf(who));
+      await as[who].mutation(api.world.join, {});
+      await reachLevel(t, emailOf(who), levels[who] ?? 10);
+      await as[who].mutation(api.world.travel, { to: "cafe" });
+      ids[who] = await t.run(async (ctx) => await ctx.db.insert("users", { email: emailOf(who) }));
+    }
+    await t.mutation(internal.plainsParty.joinParty, { host: ids.anna, guest: ids.ben });
+    vi.setSystemTime(Date.now() + 60_000);
+    const day = () => sydneyDayKey(Date.now());
+    const seen = async (who: "anna" | "ben") => await as[who].query(api.plainsDungeon.mine, { day: day(), dungeon: "cellar" });
+    const set = async () => {
+      await as.anna.mutation(api.plainsDungeon.ask, { dungeon: "cellar" });
+      const { run } = await seen("ben");
+      if (!run) throw new Error("no run");
+      await as.ben.mutation(api.plainsDungeon.answer, { run: run.id, ready: true });
+    };
+    return { t, ids, as, seen, set, day };
+  };
+
+  test("a party at The Café goes down together at its average level, and comes back up to The Café", async () => {
+    const { t, ids, as, set, seen } = await atTheCafe();
+    await set();
+    const [a, b] = [await as.anna.mutation(api.world.travel, { to: "cellar" }), await as.ben.mutation(api.world.travel, { to: "cellar" })];
+    if (!a.ok || !b.ok) throw new Error("travel refused");
+    expect(a).toMatchObject({ place: "cellar", instance: 1 });
+    expect(b.roomId).toBe(a.roomId);
+    expect((await t.query(internal.plains.joinFor, { userId: ids.anna, map: "cellar" }))?.dungeon).toMatchObject({ run: { level: 15, size: 2 } });
+    vi.setSystemTime(Date.now() + 60_000);
+    expect(await as.ben.mutation(api.world.travel, { to: "cafe" })).toMatchObject({ ok: true, place: "cafe" });
+    expect((await seen("ben")).run).toBeNull();
+    await as.anna.mutation(api.world.travel, { to: "home" });
+    expect(await t.run(async (ctx) => await homeBackTo(ctx, emailOf("anna")))).toBe("cafe");
+  });
+
+  test("a run opens its own dungeon only, and an app from before it sees nothing of it", async () => {
+    const { as, set, seen, day } = await atTheCafe({ anna: 45, ben: 45 });
+    await set();
+    expect((await seen("anna")).run?.status).toBe("running");
+    expect((await as.anna.query(api.plainsDungeon.mine, { day: day() })).run).toBeNull();
+    await as.anna.mutation(api.world.travel, { to: "outpost", teleport: true });
+    vi.setSystemTime(Date.now() + 60_000);
+    await expect(as.anna.mutation(api.world.travel, { to: "temple" })).rejects.toThrow("There's no way to The Sunken Temple");
+  });
+
+  test("a win uses up the Cellar's full reward and leaves the temple's", async () => {
+    const { t, ids, as, set, seen, day } = await atTheCafe();
+    await set();
+    await as.anna.mutation(api.world.travel, { to: "cellar" });
+    const joined = await t.mutation(internal.plains.admitFor, { userId: ids.anna, map: "cellar" });
+    const saved = await saveSigned(t, { userId: ids.anna, map: "cellar", visit: joined?.visit ?? 0, batch: 1, exp: bossExp(DUNGEON_SPECS.cellar, expToNext(15), true), kills: 1, run: joined?.dungeon?.run.id, killsBy: { [KETTLE_KIND]: 1 }, spoils: {}, gear: {}, died: false });
+    expect(saved?.wonOn).toBe(day());
+    expect(await seen("anna")).toMatchObject({ fullReward: false, run: { status: "over" } });
+    expect((await as.anna.query(api.plainsDungeon.mine, { day: day() })).fullReward).toBe(true);
+  });
+
+  test("nobody below Lv. 10, and nobody who isn't at The Café", async () => {
+    const low = await atTheCafe({ anna: 10, ben: 9 });
+    await expect(low.as.anna.mutation(api.plainsDungeon.ask, { dungeon: "cellar" })).rejects.toThrow("needs to be Lv. 10");
+    const { as } = await atTheOutpost();
+    await expect(as.anna.mutation(api.plainsDungeon.ask, { dungeon: "cellar" })).rejects.toThrow("needs to be at The Café");
+  });
 });

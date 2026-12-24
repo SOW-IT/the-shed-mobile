@@ -536,8 +536,19 @@ _Avoid_: quest (it isn't one), raid
 The Sunken Temple's boss. Its body can't be hurt until its six arms, each with
 its own health and its own attack, are gone.
 
-**Down** (in the temple):
-At 0 HP in a temple run: you stay where you fell until a teammate has stood
+**The Café Cellar**:
+The easier party dungeon, entered only by a run from Josh Quek's Cellar tab in
+The Café: 2 to 4 people of Lv. 10 or higher within 15 levels of each other, two
+rooms, a rest, then The Grumpy Kettle. Its full reward is once a day too,
+counted apart from The Sunken Temple's.
+_Avoid_: basement, raid
+
+**The Grumpy Kettle**:
+The Café Cellar's boss. At 70% and 35% health it shuts its lid and can't be
+hurt until the slimes it called are beaten.
+
+**Down** (in a dungeon):
+At 0 HP in a dungeon run: you stay where you fell until a teammate has stood
 next to you for 3 seconds. Not **defeated**: there is no card and no EXP lost.
 
 **Map**:
