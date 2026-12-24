@@ -3,8 +3,9 @@ import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   formatGroupDateRange,
-  INVITE_SHARING_NOTE,
+  inviteSharingNote,
   SHARING_LEVEL_LABELS,
+  type DevotionalSharingLevel,
 } from "@shared/devotionalGroups";
 import { todayDevotionalDate } from "@shared/devotionals";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
@@ -63,11 +64,11 @@ export const DevotionalGroupsTab = () => {
     router.push(`/devotionals/groups/${groupId}`);
   };
 
-  const handleInviteAction = async (groupId: Id<"devotionalGroups">, accept: boolean) => {
+  const handleInviteAction = async ({ groupId, sharingLevel }: { groupId: Id<"devotionalGroups">; sharingLevel: DevotionalSharingLevel }, accept: boolean) => {
     setError(null);
     setRespondingId(groupId);
     try {
-      await respondInvite({ groupId, accept });
+      await respondInvite({ groupId, accept, sharingLevel });
       if (accept) router.push(`/devotionals/groups/${groupId}`);
     } catch (e) {
       setError(errorMessage(e));
@@ -139,7 +140,7 @@ export const DevotionalGroupsTab = () => {
                   <View style={styles.noteRow}>
                     <Ionicons name="eye-outline" size={14} color={t.faint} />
                     <Text style={[typography.caption, styles.noteText, { color: t.muted }]}>
-                      {INVITE_SHARING_NOTE}
+                      {inviteSharingNote(invite.sharingLevel)}
                     </Text>
                   </View>
                   <View style={styles.inviteActions}>
@@ -150,7 +151,7 @@ export const DevotionalGroupsTab = () => {
                         icon="checkmark"
                         loading={respondingId === invite.groupId}
                         disabled={respondingId !== null}
-                        onPress={() => void handleInviteAction(invite.groupId, true)}
+                        onPress={() => void handleInviteAction(invite, true)}
                       />
                     </View>
                     <View style={styles.inviteBtn}>
@@ -158,7 +159,7 @@ export const DevotionalGroupsTab = () => {
                         title="Decline"
                         variant="tonal"
                         disabled={respondingId !== null}
-                        onPress={() => void handleInviteAction(invite.groupId, false)}
+                        onPress={() => void handleInviteAction(invite, false)}
                       />
                     </View>
                   </View>

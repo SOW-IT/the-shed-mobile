@@ -71,6 +71,12 @@ fall and are judged that much later. Set by tapping along with a steady beat,
 or 5 ms at a time.
 _Avoid_: calibration, latency, offset (in copy)
 
+**Speed**:
+How fast Beat's notes come down the road, from 0.5x to 3x, saved on the phone.
+It changes only what's drawn: notes are due, judged and scored the same at
+every speed. 1x is two seconds from the top to the line.
+_Avoid_: scroll speed, tempo (in copy)
+
 **Guess!**:
 The party game where one player holds the phone sideways on their forehead,
 screen out, and the room gives clues for the word on it. Always written with

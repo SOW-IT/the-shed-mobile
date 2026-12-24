@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { BEAT_SONGS } from "./beatCharts";
-import { barsInView, comboTier, milestoneOf, progressOf, roadFor, seenAt, sparksAt, starsAt } from "./beatRoad";
+import { barsInView, clampSpeed, comboTier, fallAt, milestoneOf, parseSpeed, progressOf, roadFor, seenAt, sparksAt, speedLabel, starsAt } from "./beatRoad";
 import { PERFECT } from "./beat";
 
 describe("the road", () => {
@@ -22,6 +22,14 @@ describe("the road", () => {
   test("runs on under the line to the bottom of the screen", () => {
     expect(seenAt(road, 1 + road.near / road.length).rise).toBeCloseTo(-150);
   });
+});
+
+test("the speed goes from 0.5x to 3x in quarters, and 1x is the two seconds it always was", () => {
+  expect(fallAt(1)).toBe(2);
+  expect([0.5, 3].map(fallAt)).toEqual([4, 2 / 3]);
+  expect([0.1, 0.5, 1.3, 2.99, 9].map(clampSpeed)).toEqual([0.5, 0.5, 1.25, 3, 3]);
+  expect(["1.5", "0.75", "", "nonsense", "-2", "Infinity"].map(parseSpeed)).toEqual([1.5, 0.75, 1, 1, 1, 1]);
+  expect([0.5, 1, 1.25, 3].map(speedLabel)).toEqual(["0.5x", "1x", "1.25x", "3x"]);
 });
 
 test("a bar crosses the line on every beat of every song", () => {

@@ -87,6 +87,8 @@ const GAMES = [
   ARCADE("glider", "", (page) => keyFor(page, " ", 380).then(() => hold(320))),
   ARCADE("flappy", "", (page) => keyFor(page, " ", 40).then(() => hold(330))),
   ARCADE("runner", "", (page) => keyFor(page, " ", 60).then(() => hold(420))),
+  // Sky Shooter's busiest board: the spray, which flies itself and is never hit.
+  { ...ARCADE("shooter", "?start=30000&autoplay=1000000"), name: "shooter-spray" },
   ARCADE("shooter", "", async (page) => {
     await keyFor(page, "ArrowLeft", 300);
     await keyFor(page, "ArrowRight", 300);

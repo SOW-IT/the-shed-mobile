@@ -34,17 +34,30 @@ const role = (t: T, email: string | null) =>
 describe("finance settings access", () => {
   test("the finance team sees the settings; the Finance Head, their cover and admins change them", async () => {
     const { t } = await setup();
-    expect(await role(t, null)).toEqual({ canView: false, canEdit: false });
-    expect(await role(t, SAM)).toEqual({ canView: false, canEdit: false });
-    expect(await role(t, BELLA)).toEqual({ canView: true, canEdit: false });
-    expect(await role(t, FIONA)).toEqual({ canView: true, canEdit: true });
-    expect(await role(t, COVER)).toEqual({ canView: true, canEdit: true });
-    expect(await role(t, ADMIN)).toEqual({ canView: true, canEdit: true });
+    expect(await role(t, null)).toEqual({ canView: false, canEdit: false, canSetDelegations: false });
+    expect(await role(t, SAM)).toEqual({ canView: false, canEdit: false, canSetDelegations: false });
+    expect(await role(t, BELLA)).toEqual({ canView: true, canEdit: false, canSetDelegations: false });
+    expect(await role(t, FIONA)).toEqual({ canView: true, canEdit: true, canSetDelegations: true });
+    expect(await role(t, COVER)).toEqual({ canView: true, canEdit: true, canSetDelegations: false });
+    expect(await role(t, ADMIN)).toEqual({ canView: true, canEdit: true, canSetDelegations: true });
 
     await expect(
       asUser(t, BELLA).mutation(api.admin.setDirectorThreshold, { year: YEAR, amount: 4000 })
     ).rejects.toThrow(/Only admins or the Finance Head/);
     await asUser(t, COVER).mutation(api.admin.setDirectorThreshold, { year: YEAR, amount: 4000 });
+  });
+
+  test("only the Finance Head themselves and admins choose who stands in", async () => {
+    const { t, admin } = await setup();
+    const [fiona, cover] = [asUser(t, FIONA), asUser(t, COVER)];
+    const add = (who: typeof admin, fromEmail: string, toEmail: string) =>
+      who.mutation(api.admin.addDelegation, { year: YEAR, fromEmail, toEmail });
+    await expect(add(cover, BELLA, COVER)).rejects.toThrow(/Only admins or the Finance Head/);
+    await expect(add(cover, FIONA, SAM)).rejects.toThrow(/Only admins or the Finance Head/);
+    const id = await add(fiona, FIONA, SAM);
+    await expect(cover.mutation(api.admin.removeDelegation, { id })).rejects.toThrow(/Only admins or the Finance Head/);
+    await fiona.mutation(api.admin.removeDelegation, { id });
+    await add(admin, FIONA, SAM);
   });
 
   test("finance staff can read who's who, delegations and step timing; other staff can't", async () => {
@@ -74,19 +87,19 @@ describe("finance settings access", () => {
     const { t, admin } = await setup();
     const actAs = (persona: Persona | null) => admin.mutation(api.actingAs.set, { persona });
     await actAs({ role: "staff", department: "Marketing" });
-    expect(await role(t, ADMIN)).toEqual({ canView: false, canEdit: false });
+    expect(await role(t, ADMIN)).toEqual({ canView: false, canEdit: false, canSetDelegations: false });
     await actAs({ role: "head", department: "Compliance" });
-    expect(await role(t, ADMIN)).toEqual({ canView: false, canEdit: false });
+    expect(await role(t, ADMIN)).toEqual({ canView: false, canEdit: false, canSetDelegations: false });
     await actAs({ role: "staff", department: "Finance" });
-    expect(await role(t, ADMIN)).toEqual({ canView: true, canEdit: true });
+    expect(await role(t, ADMIN)).toEqual({ canView: true, canEdit: true, canSetDelegations: true });
     await actAs({ role: "budgetManager" });
-    expect(await role(t, ADMIN)).toEqual({ canView: true, canEdit: true });
+    expect(await role(t, ADMIN)).toEqual({ canView: true, canEdit: true, canSetDelegations: true });
     await actAs({ role: "director" });
-    expect(await role(t, ADMIN)).toEqual({ canView: true, canEdit: true });
+    expect(await role(t, ADMIN)).toEqual({ canView: true, canEdit: true, canSetDelegations: true });
     await actAs(null);
-    expect(await role(t, ADMIN)).toEqual({ canView: true, canEdit: true });
+    expect(await role(t, ADMIN)).toEqual({ canView: true, canEdit: true, canSetDelegations: true });
     await admin.mutation(api.actingAs.set, { persona: { role: "staff", department: "Finance" } });
-    expect(await role(t, BELLA)).toEqual({ canView: true, canEdit: false });
+    expect(await role(t, BELLA)).toEqual({ canView: true, canEdit: false, canSetDelegations: false });
   });
 });
 

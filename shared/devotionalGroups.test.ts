@@ -9,6 +9,7 @@ import {
   initialGroupMonth,
   isDateInRange,
   isDevotionalDone,
+  inviteSharingNote,
   MAX_GROUP_NAME_LENGTH,
   MAX_POKE_MESSAGE_LENGTH,
   monthOverlapsRange,
@@ -20,6 +21,11 @@ import {
 } from "./devotionalGroups";
 
 describe("devotional group sharing rules", () => {
+  test("an invite says what the group shares, or only from when if the server hasn't said", () => {
+    expect(inviteSharingNote("everything")).toBe("Shares: done, passage, notes and prayer. Shares from the day you join.");
+    expect(inviteSharingNote(undefined)).toBe("Shares from the day you join.");
+  });
+
   test("effectiveSharingLevel takes the lower of group and personal level", () => {
     expect(effectiveSharingLevel("everything", null)).toBe("everything");
     expect(effectiveSharingLevel("passage", undefined)).toBe("passage");
