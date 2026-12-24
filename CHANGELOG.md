@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.262] - 2026-12-25
+
+### Fixed
+- **On the web, screen readers say what's chosen, ticked or open.** Tabs, choices, checkboxes, switches, filters and the menu only said their name.
+- **Emails aren't lost when the email service is busy.** An approval, reminder or invite email it turned away was never sent. The SHED now tries again for up to 40 minutes.
+
 ## [2.17.261] - 2026-12-25
 
 ### Changed
