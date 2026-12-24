@@ -78,6 +78,16 @@ appId: au.org.sow.theshed
       id: plains-map-visit-never-shown
     timeout: 8000
     optional: true
+# With MINI set, waits for the map's mini boss first: it comes about 20 s after the room opens (MINI_FIRST_MS).
+- runFlow:
+    when:
+      true: "${typeof MINI !== 'undefined'}"
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: plains-map-visit-never-shown
+          timeout: 20000
+          optional: true
 - takeScreenshot: "${OUT}/check-plains-map-layouts-${MAP}"
 # With FOURTH set, presses the fourth skill's ring (F, by point) and shoots what it calls, twice, a moment apart, after
 # one shot just before: verify.mjs looks for what the skill calls in the three (scripts/lib/iosShotChecks.mjs). A tap

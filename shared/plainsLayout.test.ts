@@ -18,6 +18,8 @@ const fingerprint = (text: string) => {
  */
 const replay = (map: PlainsMap) => {
   const field = newField(map, T0, 20261213);
+  // The hunt as it was before mini bosses came: they have their own tests (shared/plainsMinis.test.ts).
+  field.miniAt = null;
   const gates = PLAINS[map].portals;
   addFighter(field, newFighter("walker", { level: 50, exp: 0 }, arrivalSpot(map, gates[0].to), T0));
   addFighter(field, newFighter("hunter", { level: 50, exp: 0 }, arrivalSpot(map, gates.at(-1)?.to), T0, undefined, {}, [], "archer", [{ id: "doubleshot", level: 5 }]));

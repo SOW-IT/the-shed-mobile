@@ -70,6 +70,7 @@ import {
   isMonsterKind,
   laterForOlder,
   SAID_BOSSES,
+  isMiniKind,
 } from "./plains";
 import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
 import { classLearnedOf, isCastSkill, isJobSkillId, isWormholeSkill, jobOf, jobSkillLevel, jobSkillRow, knownBefore, oldRankOf, oldUnits, starfall, starfallMarks, unknownTo, UPGRADE_SET, type CastSkill, type CloneSkill, type HawkSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
@@ -142,7 +143,7 @@ export type Stick = { x: number; z: number };
 
 export type ClientMessage =
   /** `back`: this phone was in this room a moment ago and lost its socket, so it asks for the place it stood. */
-  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean; appVersion?: string; delta?: boolean; party?: boolean; upgrades?: boolean; /** The latest round of upgrades this phone can draw (UPGRADE_SET); left out by the first build with upgrades, which knows round 1. */ upgradeSet?: number; ultimates?: boolean; /** It can draw the Giant Monkey and the Giant Bull (SAID_BOSSES). */ bosses?: boolean; /** It draws every flier's own attack from 19 Dec 2026 (`newFlierMove`). */ flyers?: boolean; /** It has The Mountains' longer attacks from 23 Dec 2026 (`laterForOlder`). */ calmMountains?: boolean; /** Which drawing of this map it has (`layoutRound`); left out by apps from before maps had layouts, which have the first. */ layout?: number }
+  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean; appVersion?: string; delta?: boolean; party?: boolean; upgrades?: boolean; /** The latest round of upgrades this phone can draw (UPGRADE_SET); left out by the first build with upgrades, which knows round 1. */ upgradeSet?: number; ultimates?: boolean; /** It can draw the Giant Monkey and the Giant Bull (SAID_BOSSES). */ bosses?: boolean; /** It draws every flier's own attack from 19 Dec 2026 (`newFlierMove`). */ flyers?: boolean; /** It has The Mountains' longer attacks from 23 Dec 2026 (`laterForOlder`). */ calmMountains?: boolean; /** It draws the mini bosses (`MINI_BOSSES`). */ minis?: boolean; /** Which drawing of this map it has (`layoutRound`); left out by apps from before maps had layouts, which have the first. */ layout?: number }
   | { t: "input"; stick: Stick | null; attack: boolean; rewind?: number; lead?: number; at?: number; from?: { x: number; z: number; heading: number } }
   | { t: "touch"; monster: number; rewind?: number; at?: number }
   | { t: "walk"; to: Stick; at?: number }
@@ -290,6 +291,8 @@ type Player = {
   ultimates?: boolean;
   /** It said in its hello it can draw the Giant Monkey and the Giant Bull: other phones are never sent them. */
   bosses?: boolean;
+  /** It said in its hello it can draw the mini bosses: other phones are never sent them, and they never hurt it. */
+  minis?: boolean;
   /** It said in its hello it draws every flier's own attack: older phones are sent only the dives they know. */
   flyers?: boolean;
   /** It said in its hello it has The Mountains' longer attacks: older phones are told each began later. */
@@ -356,6 +359,7 @@ export class PlainsRoom<Conn> {
   private readonly admitting = new Set<Conn>();
   private readonly saysUltimates = new Map<Conn, boolean>();
   private readonly saysBosses = new Map<Conn, boolean>();
+  private readonly saysMinis = new Map<Conn, boolean>();
   private readonly saysFlyers = new Map<Conn, boolean>();
   private readonly saysCalmMountains = new Map<Conn, boolean>();
   private readonly departed = new Map<string, { player: Player; leftAt: number }>();
@@ -412,6 +416,7 @@ export class PlainsRoom<Conn> {
     if (message.t === "hello") {
       this.saysUltimates.set(conn, message.ultimates === true);
       this.saysBosses.set(conn, message.bosses === true);
+      this.saysMinis.set(conn, message.minis === true);
       this.saysFlyers.set(conn, message.flyers === true);
       this.saysCalmMountains.set(conn, message.calmMountains === true);
       if (this.wrongLayout(conn, message.layout)) return;
@@ -479,6 +484,7 @@ export class PlainsRoom<Conn> {
   closed(conn: Conn) {
     this.saysUltimates.delete(conn);
     this.saysBosses.delete(conn);
+    this.saysMinis.delete(conn);
     this.saysFlyers.delete(conn);
     this.saysCalmMountains.delete(conn);
     this.waiting.delete(conn);
@@ -534,7 +540,8 @@ export class PlainsRoom<Conn> {
     const ultQueued = queued.map((sent) => sent.combat?.ult ?? (sent.died ? 0 : undefined)).filter((ult): ult is number => ult !== undefined).at(-1);
     if (job) fighter.ult = ultQueued ?? ultSaved;
     const saysBosses = this.saysBosses.get(conn) === true;
-    fighter.unseen = unseenBy(appVersion, saysBosses);
+    const saysMinis = this.saysMinis.get(conn) === true;
+    fighter.unseen = unseenBy(appVersion, saysBosses, saysMinis);
     const saysFlyers = this.saysFlyers.get(conn) === true;
     if (saysFlyers) delete fighter.flyersBefore;
     else fighter.flyersBefore = true;
@@ -553,10 +560,12 @@ export class PlainsRoom<Conn> {
     player.ultSaved = ultQueued ?? ultSaved;
     player.ultimates = this.saysUltimates.get(conn) === true;
     player.bosses = saysBosses;
+    player.minis = saysMinis;
     player.flyers = saysFlyers;
     player.calmMountains = this.saysCalmMountains.get(conn) === true;
     this.saysUltimates.delete(conn);
     this.saysBosses.delete(conn);
+    this.saysMinis.delete(conn);
     this.saysFlyers.delete(conn);
     this.saysCalmMountains.delete(conn);
     this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, slots: slotsFor(skills, joined.hud), ...(job ? learnedFields(jobSkills, upgradeSet) : {}), ...(Object.keys(readyAt).length > 0 ? { readyAt: readyKnownBefore(readyAt, upgradeSet) } : {}) });
@@ -1105,8 +1114,8 @@ export class PlainsRoom<Conn> {
 }
 
 /** Whether a phone can draw something: upgrades and the newer bosses by what it said in its hello, the rest by its version. */
-const canDraw = (to: Pick<Player, "upgradeSet" | "bosses" | "flyers" | "calmMountains">, version: string | undefined, capability: PlainsCapability) =>
-  capability === "upgrades" ? to.upgradeSet > 0 : capability === "flyers" ? to.flyers === true : capability === "calm-mountains" ? to.calmMountains === true : isMonsterKind(capability) && SAID_BOSSES.includes(capability) ? to.bosses === true : supports(version, capability);
+const canDraw = (to: Pick<Player, "upgradeSet" | "bosses" | "minis" | "flyers" | "calmMountains">, version: string | undefined, capability: PlainsCapability) =>
+  capability === "upgrades" ? to.upgradeSet > 0 : capability === "flyers" ? to.flyers === true : capability === "calm-mountains" ? to.calmMountains === true : isMonsterKind(capability) && SAID_BOSSES.includes(capability) ? to.bosses === true : isMonsterKind(capability) && isMiniKind(capability) ? to.minis === true : supports(version, capability);
 
 const moveSeen = (move: Move): Move => ({
   kind: move.kind,

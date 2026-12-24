@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { basicDps, GIANT_SNAIL_KIND, HUNTING_MAPS, isBossKind, MONSTERS, PLAINS, treePower, type MonsterKind } from "./plains";
+import { isMiniKind, basicDps, GIANT_SNAIL_KIND, HUNTING_MAPS, isBossKind, MONSTERS, PLAINS, treePower, type MonsterKind } from "./plains";
 import { BARE, GEAR, GEAR_IDS, swordDamage, type GearId, type GearSpec } from "./plainsGear";
 import { basicShareOf, critChanceOf, critMultiplierOf, JOB_IDS, JOB_MIN_LEVEL, type Job } from "./plainsJobs";
 
@@ -37,7 +37,7 @@ const basicHit = (level: number, build: Build) => {
 const LOBSTER_HITS = { mage: 2.2, archer: 2.2, rogue: 2.4, warrior: 1.7 };
 const fightHit = (level: number, build: Build) => basicHit(level, build) * treePower(level);
 
-const REGULAR = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => !isBossKind(kind));
+const REGULAR = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => !isBossKind(kind) && !isMiniKind(kind));
 const foeOf = (level: number): MonsterKind =>
   REGULAR.filter((kind) => MONSTERS[kind].level <= level).reduce((a, b) => {
     const [x, y] = [MONSTERS[a], MONSTERS[b]];

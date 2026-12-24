@@ -2367,7 +2367,7 @@ describe("monster HP bars, on the states the room sends (Daniel, 18 Dec 2026: th
     ];
     for (const { conn, appVersion } of phones) {
       room.open(conn);
-      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion, delta: true, bosses: true, layout: layoutRound("plains1") }));
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion, delta: true, bosses: true, minis: true, layout: layoutRound("plains1") }));
     }
     step(1);
     const kinds = Object.keys(MONSTERS) as MonsterKind[];
