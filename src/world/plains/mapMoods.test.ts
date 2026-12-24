@@ -13,7 +13,7 @@ vi.hoisted(() => {
 });
 vi.mock("@shared/plains", () => import("../../../shared/plains"));
 
-const { MAP_MOODS } = await import("./mapMoods");
+const { litMonster, MAP_MOODS } = await import("./mapMoods");
 const { FIELD_ART, MONSTER_ART, TREE_ART } = await import("./plainsArt");
 
 type Baked = Record<string, { prefix: string; fields: object; standing: string[]; dying: string[]; trees: string[]; air: string | null }>;
@@ -37,14 +37,14 @@ const shown = (picture: unknown) => {
 const treesOn = (map: PlainsMap): TreeKind[] => [...new Set(PLAINS[map].trees.map((tree) => tree.kind))];
 const keysOf = <K extends string>(record: Partial<Record<K, unknown>>) => Object.keys(record) as K[];
 
-/** Every slot of a map's entry, and the picture in it. */
-const slotsOf = (mood: MapMood) => {
+/** Every slot of a map's entry, and the picture in it: a monster's as the game finds them, for each one that can be there. */
+const slotsOf = (map: PlainsMap, mood: MapMood) => {
   const slots: Record<string, string> = { field: shown(mood.field) };
   for (const tint of TINTS) slots[`glow ${tint}`] = shown(mood.glows[tint]);
   for (const kind of keysOf(mood.trees)) slots[kind] = shown(mood.trees[kind]);
   if (mood.air) for (const layer of ["near", "far"] as const) slots[`air ${layer}`] = shown(mood.air[layer].picture);
-  for (const kind of keysOf(mood.monsters)) {
-    const art = mood.monsters[kind];
+  for (const kind of new Set([...mapMonsterKinds(map), ...keysOf(mood.monsters)])) {
+    const art = litMonster(mood, kind);
     if (!art) continue;
     slots[`${kind} dying`] = shown(art.dying);
     for (const pose of ["standing", "flying"] as const) for (const light of ["sun", "lit"] as const) for (const side of SIDES) if (art[pose]) slots[`${kind} ${pose} ${light} ${side}`] = shown(art[pose][light][side]);
@@ -82,7 +82,14 @@ it("lights The Plains as day and The Mountains 3 as dusk", () => {
 });
 
 test.each(lit)("$map holds its own picture in every slot, for each monster, its boss and each kind of tree there", ({ map, mood }) => {
-  expect(slotsOf(mood)).toEqual(slotsWanted(map, mood));
+  expect(slotsOf(map, mood)).toEqual(slotsWanted(map, mood));
+});
+
+it("draws a mini boss from its monster's lit pictures", () => {
+  const snail = MAP_MOODS.mountains3?.monsters.yeti;
+  if (!snail) throw new Error("The Mountains 3 has lost its yeti");
+  expect(litMonster({ monsters: { "green-snail": snail } }, "big-green-snail")).toBe(snail);
+  expect(litMonster({ monsters: { "green-snail": snail } }, "big-blue-snail")).toBeUndefined();
 });
 
 test.each(lit)("$map's air always blows right and down, which its tiles need to go round", ({ mood }) => {
@@ -100,7 +107,7 @@ it("bakes each monster from the picture the unlit map draws", () => {
 it("draws just what the bake makes, each picture made once", () => {
   const baked = bakedBy(LOOKS);
   expect(twice(baked)).toEqual([]);
-  expect([...new Set(lit.flatMap(({ mood }) => Object.values(slotsOf(mood))))].sort()).toEqual(baked.sort());
+  expect([...new Set(lit.flatMap(({ map, mood }) => Object.values(slotsOf(map, mood))))].sort()).toEqual(baked.sort());
 });
 
 describe("a picture in the wrong place is caught", () => {
@@ -111,7 +118,7 @@ describe("a picture in the wrong place is caught", () => {
     return { mood, eagle, yeti };
   };
   const wrong = (mood: MapMood, map: PlainsMap = "mountains3", looks?: Baked) => {
-    const [held, wanted] = [slotsOf(mood), slotsWanted(map, mood, looks)];
+    const [held, wanted] = [slotsOf(map, mood), slotsWanted(map, mood, looks)];
     return [...new Set([...Object.keys(held), ...Object.keys(wanted)])].filter((slot) => held[slot] !== wanted[slot]);
   };
 
