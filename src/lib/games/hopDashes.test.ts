@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
+import { PNG } from "pngjs";
 import { describe, expect, test, vi } from "vitest";
 import { fixedColours } from "../../theme";
 import { blend } from "./glider";
 import { contrast, DASH_CONTRAST_FLOOR, dashEdge, hopPage, isHopPreview, ONE_BOUNCE_LOOK, pagePoints, previewHop, speedTone } from "./hop";
+import { HOP_SKY } from "./hopSky";
 import { HOP_SPEED_TONES, HOP_STAGES } from "./hopTuning";
 
 // The palette lives in src/theme.ts, which reads the platform (vi.mock is hoisted above the imports).
@@ -20,7 +23,7 @@ const SPEEDS = Array.from({ length: 22 }, (_, i) => HOP_SPEED_TONES.slow + ((HOP
 /** The heights where a stroke stands out less than the floor, with how much, for the failure message. */
 const below = (stroke: (paper: string) => number) =>
   HEIGHTS.flatMap((points) => {
-    const paper = hopPage(points, c.page).paper;
+    const paper = hopPage(points, HOP_SKY).paper;
     const seen = stroke(paper);
     return seen < DASH_CONTRAST_FLOOR ? [`${points}: ${seen.toFixed(2)}`] : [];
   });
@@ -42,7 +45,7 @@ describe("a moving platform's track stands out from the page at every height", (
   });
 
   test("the edge is the ink by day and the chalk by night, swapping once, part way from dusk to night", () => {
-    const edges = HEIGHTS.map((points) => dashEdge(hopPage(points, c.page).paper, c.outline, CHALK));
+    const edges = HEIGHTS.map((points) => dashEdge(hopPage(points, HOP_SKY).paper, c.outline, CHALK));
     const swaps = HEIGHTS.filter((_, i) => i > 0 && edges[i] !== edges[i - 1]);
     expect(edges[0]).toBe(c.outline);
     expect(edges[edges.length - 1]).toBe(CHALK);
@@ -84,7 +87,7 @@ describe("a one-bounce platform looks as it did before #688", () => {
       return Math.max(contrast(drawn(c.oneBounce), paper), contrast(drawn(c.outline), paper));
     };
     const faint = HEIGHTS.flatMap((points) => {
-      const paper = hopPage(points, c.page).paper;
+      const paper = hopPage(points, HOP_SKY).paper;
       return seen(paper) < ONE_BOUNCE_FLOOR ? [`${points}: ${seen(paper).toFixed(2)}`] : [];
     });
     expect(faint).toEqual([]);
@@ -92,6 +95,31 @@ describe("a one-bounce platform looks as it did before #688", () => {
 
   test("its dashes show on its own cream", () => {
     expect(contrast(c.outline, c.oneBounce)).toBeGreaterThanOrEqual(DASH_CONTRAST_FLOOR);
+  });
+});
+
+describe("platforms stand out from the paintings, not only the sky behind them", () => {
+  const hex = (rgb: number[]) => `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  const painting = (name: string) => PNG.sync.read(readFileSync(new URL(`../../../assets/images/arcade/${name}.png`, import.meta.url)));
+  /** Every colour a painting shows over the sky at a height, a sample every few pixels. */
+  const seenIn = (name: string, points: number) => {
+    const { data } = painting(name);
+    const paper = hopPage(points, HOP_SKY).paper;
+    const colours = new Set<string>();
+    for (let i = 0; i < data.length; i += 4 * 37) colours.add(blend(paper, hex([...data.subarray(i, i + 3)]), data[i + 3] / 255));
+    return [...colours];
+  };
+  // The ledge's lit grass and the dark rock at its side, from its own painting.
+  const ledge = painting("hop-moss");
+  const [GRASS, ROCK] = [[96, 6], [2, 18]].map(([x, y]) => hex([...ledge.data.subarray((y * ledge.width + x) * 4, (y * ledge.width + x) * 4 + 3)]));
+
+  test.each([["hop-valley", 0], ["hop-mist", 1100], ["hop-mist", 2500], ["hop-mist", 4000], ["hop-crest", 6500]] as const)("%s at %d", (name, points) => {
+    const faint = seenIn(name, points).filter((behind) => {
+      const drawn = (colour: string) => blend(behind, colour, ONE_BOUNCE_LOOK.opacity);
+      const once = Math.max(contrast(drawn(c.oneBounce), behind), contrast(drawn(c.outline), behind));
+      return once < 2.5 || Math.max(contrast(GRASS, behind), contrast(ROCK, behind)) < 2.5;
+    });
+    expect(faint).toEqual([]);
   });
 });
 

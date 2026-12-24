@@ -47,6 +47,7 @@ const GAMES = [
   // Left alone, Stack's bale slides for ever: this run stacks itself to 10
   // and then misses.
   { game: "stack", start: "?autoplay=10" },
+  { game: "beat", start: "?autoplay=200", ready: /to start/, tapOn: "beat-song-garden" },
 ];
 
 mkdirSync(OUT, { recursive: true });
@@ -67,7 +68,7 @@ try {
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
 
-  for (const { game, start, ready, tapAt = 0.5 } of GAMES) {
+  for (const { game, start, ready, tapAt = 0.5, tapOn } of GAMES) {
     try {
       if (start) {
         // A practice start is a route parameter: open the game straight on
@@ -82,8 +83,11 @@ try {
       await area.waitFor();
       await page.waitForTimeout(1_000);
       if (ready) await page.getByText(ready).first().waitFor({ timeout: 120_000 });
-      const box = await area.boundingBox();
-      await page.mouse.click(box.x + box.width / 2, box.y + box.height * tapAt);
+      if (tapOn) await id(tapOn).click();
+      else {
+        const box = await area.boundingBox();
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height * tapAt);
+      }
       await id("game-over").waitFor({ timeout: RUN_MS });
       await page.waitForTimeout(800);
       await page.screenshot({ path: `${OUT}/${game}-game-over.png` });
@@ -112,7 +116,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Game over, Go back: Flap, Mystic Man, Sky Shooter, Swoop, Hop, Garden Dash, Crossing, Slicer, Snakes and Stack each end, show a Go back button on the card, and come back to the Games list."
+    ? "Game over, Go back: Flap, Mystic Man, Sky Shooter, Swoop, Hop, Garden Dash, Crossing, Slicer, Snakes, Stack and Beat each end, show a Go back button on the card, and come back to the Games list."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

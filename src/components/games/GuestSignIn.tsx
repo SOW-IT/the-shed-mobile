@@ -9,7 +9,7 @@ import { worldColours } from "@/worldColours";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRef, useState } from "react";
 import { StyleSheet, Text, useWindowDimensions, View, type ViewInstance } from "react-native";
-import type { GameId } from "../../../shared/games";
+import { bestOnGame, type GameId } from "../../../shared/games";
 
 const { hud } = worldColours;
 
@@ -56,7 +56,7 @@ export const GuestBoard = ({ game }: { game: GameId | null }) => {
   const t = useAppTheme();
   const offline = useOffline();
   const bests = useBests();
-  const best = game ? bests[game] : 0;
+  const best = game ? bestOnGame(bests, game) : 0;
   return (
     <SharpScrollView style={styles.scroll} contentContainerStyle={styles.board} showsVerticalScrollIndicator={false}>
       <Ionicons name="trophy-outline" size={30} color={t.accent} />

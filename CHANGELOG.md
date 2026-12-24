@@ -8,6 +8,83 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.239] - 2026-12-24
+
+### Changed
+- **Slicer has painted produce.** You see what's inside each piece as you cut it, over soft clouds and far-off treetops.
+- **Crossing has painted traffic.** Tractors, mowers, hay trailers and the garden train pass over grass, gravel paths and rippling water.
+
+## [2.17.238] - 2026-12-24
+
+### Changed
+- **Mystic Man runs through a moonlit wood.** Old ruins drift by as you pass carved stones, mossy logs and leafy vines.
+- **Shooter flies above the clouds at night.** It has a proper plane and four enemies you can tell apart by shape.
+- **Stack is a harvest farm.** Stack real straw bales and watch the sky turn from afternoon to sunset to stars as you climb.
+- **Hop's gondolas show their speed more clearly.** More of each one is in its speed colour. Pale blue platforms are ice that cracks, not platforms that move.
+- **Flap's posts keep their iron straps the same size**, however tall the post is.
+
+### Fixed
+- **Hop's ledges always show on a slow connection.** On the web, its ledges, springs and climber are plain shapes until their pictures load. Before, you couldn't see them.
+
+## [2.17.237] - 2026-12-24
+
+### Added
+- **Eighteen Holes in Mini Golf.** The nine you know, then nine much harder
+  ones: long snaking lanes, narrow paths over water, double jumps, tunnels that
+  lead the wrong way and plenty of moving parts. It has its own leaderboard, and
+  the last nine allow up to 12 hits a hole.
+
+### Fixed
+- **Mini Golf's course looks level from the side.** The view no longer leans
+  towards the ends of a long hole, turning settles on square-on views, and the
+  hole now looks like a hole from every angle.
+
+## [2.17.236] - 2026-12-24
+
+### Changed
+- **The Plains: a Mage can blink over walls.** Blink, Warp, Nova Step, Singularity and Shock Step cross a wall, rock or water when there is ground to stand on within the blink's reach on the other side. The walls of The Ruins 3, The Mountains 3, The Caverns 4 and The Metro 4 still stop them, and the skill says so while you are there.
+
+### Fixed
+- **Hawks no longer hang in the air doing nothing.** With rock between you, a hawk could never swoop and never moved. It now flies round to where it can.
+
+## [2.17.235] - 2026-12-24
+
+### Added
+- **Beat, a new arcade game.** Pick one of three of the World's songs, Garden
+  Stroll, Night Metro or Beach Day, and tap the notes as they race
+  down the road to the line. The closer to the beat, the more each is worth.
+  Every note Perfect with no extra taps scores 10,000, and each song has its
+  own leaderboard. On the web, use D, F, J and K.
+- **Timing in Beat.** If the notes feel early or late, which is common with
+  Bluetooth, tap along with a steady beat and Beat lines them up with what you
+  hear. You can also nudge it 5 ms at a time. It's on the start card and in the
+  pause menu, and is kept on your phone.
+
+## [2.17.234] - 2026-12-24
+
+### Changed
+- **CI's unit tests finish well inside their time limit again.** Tests that coverage doesn't measure run without it, and
+  Mini Golf's test solver tries the likeliest putts first.
+
+## [2.17.233] - 2026-12-24
+
+### Changed
+- Fly between weathered harbour posts over a coastal village in Flap.
+- Climb from a forest at dawn through a sea of clouds to the northern lights in Hop. Look for mossy ledges, moving gondolas, cracked ice and spring flowers.
+
+## [2.17.232] - 2026-12-23
+
+### Added
+- **Mini Golf.** 3D golf in Games and the World's arcade. Each hole opens
+  at the tee. Drag to turn and tilt around the ball, and pinch to zoom. When you're ready, press Aim, pull back
+  and let go.
+- **Today's Hole.** One new hole every day, the same for everyone. Your first
+  finish is your score, and you can look back at earlier days' results. The
+  fewest hits at the end of the day wins 5 coins, and the first to finish wins
+  a tie.
+- **Nine Holes.** A full course to play as often as you like, with its own
+  leaderboard of everyone's best rounds.
+
 ## [2.17.231] - 2026-12-23
 
 ### Changed

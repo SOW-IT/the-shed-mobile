@@ -12,6 +12,9 @@ import {
   SWORD_REACH,
   SIGNPOST_REACH,
   PLAINS_MAPS,
+  artOf,
+  caveOf,
+  edgesOf,
   gaitLift,
   gaitPace,
   progressTotal,
@@ -368,11 +371,11 @@ describe("levels and EXP", () => {
 });
 
 describe("snails", () => {
-  test("6 plus 2 a person, at most 20", () => {
-    expect(monsterCount(1)).toBe(8);
-    expect(monsterCount(3)).toBe(12);
-    expect(monsterCount(20)).toBe(20);
-    expect(fieldWith().monsters).toHaveLength(8);
+  test("5 for one person, 8 for two, 11 for three, then 6 plus 2 a person, at most 20 (Daniel, 23 Dec 2026)", () => {
+    expect([1, 2, 3, 4, 6, 20].map((people) => monsterCount(people))).toEqual([5, 8, 11, 14, 18, 20]);
+    // An empty room counts as one person's.
+    expect(monsterCount(0)).toBe(5);
+    expect(fieldWith().monsters).toHaveLength(5);
   });
 
   test("they spawn away from everyone", () => {
@@ -1926,4 +1929,16 @@ describe("knockback scales with damage and level (Daniel, 7 Dec)", () => {
     expect(snail.push?.left).toBeCloseTo(predicted.left, 9);
     expect(snail.push?.speed).toBeCloseTo(predicted.speed, 9);
   });
+});
+
+test("every map's picture covers the ground you can walk on", () => {
+  for (const map of PLAINS_MAPS) {
+    const art = artOf(map);
+    const box = edgesOf(map);
+    expect(art.minX <= box.minX && art.maxX >= box.maxX && art.minZ <= box.minZ && art.maxZ >= box.maxZ, map).toBe(true);
+  }
+});
+
+test("only The Caverns are caves", () => {
+  for (const map of PLAINS_MAPS) expect(caveOf(map) !== undefined, map).toBe(map.startsWith("cavern"));
 });

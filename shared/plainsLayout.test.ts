@@ -12,8 +12,9 @@ const fingerprint = (text: string) => {
 };
 
 /**
- * Two minutes of the map's field from one seed, with two people in it: one walks the edges and corners by stick, one
- * hunts whatever is nearest by tap. Every fighter and monster's spot, heading and HP goes in four times a second, so a
+ * Two minutes of the map's field from one seed, with four people in it: one walks the edges and corners by stick, one
+ * hunts whatever is nearest by tap, and two stand where they came in, so the map holds what it did before 23 Dec 2026
+ * (fewer than four people have had fewer monsters since). Every fighter and monster's spot, heading and HP goes in four times a second, so a
  * spawn, a wander, a push, a lunge, a boss's move or a gate that moves by a hair changes it.
  */
 const replay = (map: PlainsMap) => {
@@ -21,6 +22,7 @@ const replay = (map: PlainsMap) => {
   const gates = PLAINS[map].portals;
   addFighter(field, newFighter("walker", { level: 50, exp: 0 }, arrivalSpot(map, gates[0].to), T0));
   addFighter(field, newFighter("hunter", { level: 50, exp: 0 }, arrivalSpot(map, gates.at(-1)?.to), T0, undefined, {}, [], "archer", [{ id: "doubleshot", level: 5 }]));
+  for (const id of ["third", "fourth"]) addFighter(field, newFighter(id, { level: 50, exp: 0 }, arrivalSpot(map, gates[0].to), T0));
   const seen: string[] = [];
   const steps = (120_000 + BOSS_FIRST_MAX_MS) / 250;
   for (let i = 0; i < steps; i++) {
@@ -39,9 +41,9 @@ const replay = (map: PlainsMap) => {
   return fingerprint(seen.join("\n"));
 };
 
-/** What each map did before it had a layout of its own (main at 2.17.108). A map's line goes when its shape changes: with The Desert redrawn, only The Plains 1, which keeps its shape, is left. */
+/** What each map did before it had a layout of its own (main at 2.17.108; four people's since 23 Dec 2026, read on main at 2.17.231, where two people's was still 2.17.108's). A map's line goes when its shape changes: with The Desert redrawn, only The Plains 1, which keeps its shape, is left. */
 const BEFORE: Partial<Record<PlainsMap, string>> = {
-  plains1: "78254fed",
+  plains1: "fd98e038",
 };
 
 describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
@@ -115,11 +117,11 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
   });
 
   /**
-   * How far you stand from the nearest monster, on average, the moment a room fills for one person: over a grid of
-   * open spots and 20 seeds. A map of another size or with blocks has as many monsters to its ground (`monsterCount`),
+   * How far you stand from the nearest monster, on average, the moment a room fills: over a grid of open spots and 20
+   * seeds. For two people by default, who get what one did until 23 Dec 2026 (8 on the first layout). A map of another size or with blocks has as many monsters to its ground (`monsterCount`),
    * so this holds the hunting pace the pacing tests assume (plainsPace.test.ts).
    */
-  const meanNearest = (map: PlainsMap) => {
+  const meanNearest = (map: PlainsMap, people = 2) => {
     const { layout } = PLAINS[map];
     const { edges } = layout;
     const probes: { x: number; z: number }[] = [];
@@ -127,7 +129,7 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
     let sum = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const field = newField(map, T0, seed);
-      addFighter(field, newFighter("me", { level: 10, exp: 0 }, arrivalSpot(map, PLAINS[map].portals[0].to), T0));
+      for (let i = 0; i < people; i++) addFighter(field, newFighter(`p${i}`, { level: 10, exp: 0 }, arrivalSpot(map, PLAINS[map].portals[0].to), T0));
       const monsters = field.monsters.filter((m) => !isBossKind(m.kind));
       for (const p of probes) sum += Math.min(...monsters.map((m) => Math.hypot(m.x - p.x, m.z - p.z)));
     }
@@ -140,6 +142,12 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
     const ratio = meanNearest(map) / meanNearest("plains1");
     expect(ratio).toBeGreaterThan(0.85);
     expect(ratio).toBeLessThan(1.15);
+  });
+  // One person gets 4 to 8 monsters, so rounding to a whole one moves the distance more: The Beach 1's 4.4 is 4.
+  test.each(CHANGED.filter((map) => !PACKED.includes(map)))("%s: alone, a monster is as near you as in The Plains 1, within 30%", (map) => {
+    const ratio = meanNearest(map, 1) / meanNearest("plains1", 1);
+    expect(ratio).toBeGreaterThan(0.7);
+    expect(ratio).toBeLessThan(1.3);
   });
   // Not the plan's rule (Fable on #955): its wolves spawn in packs, so its nearest monster was already further off than in
   // The Plains 1 before it was redrawn. 1.28 is that figure, measured with this test's meanNearest on its first shape

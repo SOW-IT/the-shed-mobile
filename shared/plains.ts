@@ -66,7 +66,7 @@ import type { Combat } from "./plainsCombat";
 import { PARTY_MAX, PARTY_MIN_APP_VERSION, partyExp, partyMates, type PartyView } from "./plainsParty";
 import { DANIEL_KIM, WALK_SPEED, WILFRED_CAMP } from "./world";
 import { drawnLayout, FENCE_Z, FIELD_TOP, FIRST_LAYOUT, INWARD, type GateSide, type MapBox, type MapLayout } from "./plainsLayout";
-import { clampToBox, clearWay, glide, groundShare, isBlocked, outOfBlocks, reachPastBlocks, wayRound } from "./plainsGround";
+import { canWalk, clampToBox, clearWay, glide, groundShare, isBlocked, isClearBy, outOfBlocks, reachPastBlocks, wayRound } from "./plainsGround";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
 export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4"] as const;
@@ -184,8 +184,20 @@ const CAST_ASKS = 4;
 const MAX_MONSTERS = 20;
 /** The most on the biggest maps, whoever is there: each one costs every phone in the map a view. */
 const MOST_MONSTERS = 24;
-/** `ground`: the map's walkable ground against the first layout's (`groundShare`), so monsters stand as near each other on a map of any size. */
-export const monsterCount = (people: number, ground = 1) => Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people)) * ground));
+/**
+ * From this many people a map holds what it did before 23 Dec 2026. With fewer left on a map still over its count, a
+ * kind whose last one is beaten comes back all the same, so no quest waits for others to be beaten (Fable on #1060).
+ */
+const FULL_FROM = 4;
+/**
+ * 5 for one person, 8 for two, 11 for three, then 6 and 2 a person (Daniel, 23 Dec 2026: "have less mobs on the area at
+ * default (unless more people join)"). `ground`: the map's walkable ground against the first layout's (`groundShare`),
+ * so monsters stand as near each other on a map of any size.
+ */
+export const monsterCount = (people: number, ground = 1) => {
+  const there = Math.max(1, people);
+  return Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * there, 2 + 3 * there) * ground));
+};
 
 export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "clockwork-porter" | "fuse-sprite" | "runaway-engine";
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
@@ -2988,7 +3000,7 @@ const inMap = (at: Spot, map: PlainsMap): Spot => {
 /** Inside the field, out of its blocks and out of the trees: the nearest open ground to a spot, in the room and on the phone alike. */
 export const inBounds = (at: Spot, map: PlainsMap): Spot => outOfTrees(outOfBlocks(PLAINS[map].layout, inMap(at, map)), map);
 
-/** Where a move from one spot toward another ends up: every step, push and teleport goes through here, so none of them crosses a block. */
+/** Where a move from one spot toward another ends up: every step, push and teleport goes through here, so none of them crosses a block, but the Mage's blinks (`blinkEnd`). */
 export const moveTo = (from: Spot, to: Spot, map: PlainsMap): Spot => inBounds(glide(PLAINS[map].layout, from, to), map);
 /** `moveTo` in the air: the blocks stop it, the trees don't. */
 const overTrees = (from: Spot, to: Spot, map: PlainsMap): Spot => outOfBlocks(PLAINS[map].layout, inMap(glide(PLAINS[map].layout, from, to), map));
@@ -3152,6 +3164,44 @@ export const lungePush = (heading: number, distance: number): Push | null =>
 export const lungeMs = (distance: number) => (distance / PIERCE_DISTANCE) * PIERCE_MS;
 
 export const pushEnd = (at: Spot, push: Push | null, map: PlainsMap): Spot => (push ? moveTo(at, { x: at.x + push.x * push.left, z: at.z + push.z * push.left }, map) : { x: at.x, z: at.z });
+
+/** How far past its full distance a blink looks for ground beyond a wall it would end inside, and in what steps. */
+export const BLINK_PAST = 0.6;
+const BLINK_LOOK = 0.05;
+/**
+ * How far off a wall a blink over it lands, where there is room. The thinnest wall is 1.5 units, so a phone that guessed
+ * the near side (an app from before blinks crossed walls) is more than its 1.5 units of slack out and jumps to the
+ * room's spot; any nearer, and it would ease into the wall and stay on the wrong side.
+ */
+const BLINK_CLEAR = 0.1;
+/** Where there isn't that room, how far from the near side it must land instead, for the same reason: a hair over the slack (CodeRabbit on #1054). */
+const BLINK_APART = 1.51;
+/**
+ * Maps whose walls stop a blink: those with a boss that can't leave its ground (`BossSpec.keep`) or its rails. Every wall
+ * there parts its hall from the way in, or is one it can't come round, so you go in by the door, and nobody hops out of
+ * its reach.
+ */
+export const wallsStopBlinks = (map: PlainsMap) => PLAINS[map].boss?.keep !== undefined || PLAINS[map].engine !== undefined;
+
+/**
+ * Where a Mage's blink lands (Blink and its upgrades), as the room and the phone both work it out (Daniel, 23 Dec 2026):
+ * its full distance off, over whatever wall, rock or water is between, if that is ground you could walk to. If it isn't,
+ * the first such ground up to BLINK_PAST further on; if there is none, the furthest short of it that is beyond a wall
+ * (two walls, and it would end in the second); and if there is none of that, as far as the near side goes (`pushEnd`).
+ */
+export const blinkEnd = (from: Spot, push: Push, map: PlainsMap): Spot => {
+  const { layout } = PLAINS[map];
+  const near = pushEnd(from, push, map);
+  const along = (reach: number) => inMap({ x: from.x + push.x * reach, z: from.z + push.z * reach }, map);
+  if (wallsStopBlinks(map) || clearWay(layout, from, along(push.left))) return near;
+  const openGround = (steps: number, step: number) => Array.from({ length: steps }, (_, n) => outOfTrees(along(push.left + n * step), map)).filter((spot) => !isBlocked(layout, spot) && canWalk(layout, from, spot));
+  const best = (open: Spot[]) => open.find((spot) => isClearBy(layout, spot, BLINK_CLEAR)) ?? open.find((spot) => Math.hypot(spot.x - near.x, spot.z - near.z) > BLINK_APART);
+  const past = best(openGround(Math.round(BLINK_PAST / BLINK_LOOK) + 1, BLINK_LOOK));
+  return past ?? best(openGround(Math.ceil(push.left / BLINK_LOOK), -BLINK_LOOK).filter((spot) => !clearWay(layout, from, spot))) ?? near;
+};
+
+/** Where a teleport (`isTeleportSkill`) puts you: only the Mage's cross walls; Backstab stops at one, as any push does. */
+export const teleportEnd = (skill: CastSkill, from: Spot, push: Push, map: PlainsMap): Spot => (isBlinkSkill(skill) ? blinkEnd(from, push, map) : pushEnd(from, push, map));
 
 type Targetable = Pick<Monster, "id" | "x" | "z" | "bornAt">;
 
@@ -3438,10 +3488,13 @@ const packSpot = (field: Field, kind: MonsterKind): Spot | null => {
   return near.every((p) => Math.hypot(p.x - spot.x, p.z - spot.z) >= SPAWN_CLEAR) ? spot : null;
 };
 
+/** As many of its rarest kind as a map had for one person before 23 Dec 2026, if there is room: quests ask for them. */
+const LEAST_OF_A_KIND = 2;
 /**
  * How many of a map's `want` monsters are each kind: split by how often the
  * map lists the kind (["blue-snail", "blue-snail", "red-snail"] is 2 to 1),
- * rounded by largest remainder, ties to the kind listed first.
+ * rounded by largest remainder, ties to the kind listed first. Where that leaves a kind under LEAST_OF_A_KIND, it takes
+ * places from the kind with the most.
  */
 export const monsterShares = (map: PlainsMap, want: number): Map<MonsterKind, number> => {
   const listed = PLAINS[map].monsters;
@@ -3455,6 +3508,14 @@ export const monsterShares = (map: PlainsMap, want: number): Map<MonsterKind, nu
     if (left <= 0) break;
     shares.set(kind, (shares.get(kind) ?? 0) + 1);
     left--;
+  }
+  const least = Math.min(LEAST_OF_A_KIND, Math.floor(want / shares.size));
+  for (const kind of shares.keys()) {
+    while ((shares.get(kind) ?? 0) < least) {
+      const [most, count] = [...shares].reduce((a, b) => (b[1] > a[1] ? b : a));
+      shares.set(most, count - 1);
+      shares.set(kind, (shares.get(kind) ?? 0) + 1);
+    }
   }
   return shares;
 };
@@ -3472,8 +3533,8 @@ const kindsHeld = (field: Field) => {
  * share, else the kind furthest under its share. A field left lopsided (by
  * people leaving, or a room from before shares) evens out as kills happen.
  */
-/** How many monsters a map holds for this many people: by its ground, and its `crowd` where its shape needs more. */
-export const monstersFor = (map: PlainsMap, people: number) => monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1));
+/** How many monsters a map holds for this many people: by its ground, and its `crowd` where its shape needs more; never fewer than its kinds, so `monsterShares` has a place for each and every quest's monster is there. */
+export const monstersFor = (map: PlainsMap, people: number) => Math.max(new Set(PLAINS[map].monsters).size, monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1)));
 const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monstersFor(field.map, Object.keys(field.fighters).length) : 0);
 
 const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind => {
@@ -3492,8 +3553,9 @@ const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind =
   return best;
 };
 
-const spawn = (field: Field, owed?: MonsterKind) => {
-  const kind = kindToSpawn(field, owed);
+/** `back`: `owed` itself, on a map still over its count since people left. */
+const spawn = (field: Field, owed?: MonsterKind, back = false) => {
+  const kind = back && owed !== undefined ? owed : kindToSpawn(field, owed);
   // The draw that used to pick the kind, kept so spots, headings and every pinned replay stay as they were.
   random(field);
   const at = packSpot(field, kind) ?? spawnSpot(field);
@@ -5045,10 +5107,10 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   f.readyAt[skill] = at + jobCooldownOf(skill, level);
   const cast: Cast = { skill, at, heading, level, landed: true, target: motion.target?.id ?? null, hitsAt: (row.hitsAtMs ?? []).map((ms) => at + ms) };
   f.cast = cast;
-  const to = motion.push ? { to: pushEnd(from, motion.push, field.map) } : {};
+  const landed = motion.push ? teleportEnd(skill, from, motion.push, field.map) : null;
+  const to = landed ? { to: landed } : {};
   if (isBlinkSkill(skill)) f.blinkedAt = at;
-  if (isTeleportSkill(skill) && motion.push) {
-    const landed = pushEnd(from, motion.push, field.map);
+  if (isTeleportSkill(skill) && landed) {
     f.x = landed.x;
     f.z = landed.z;
     f.push = null;
@@ -7045,6 +7107,14 @@ const batHeading = (m: Monster, to: Spot, dt: number) => {
   return Math.atan2(Math.sin(next), Math.cos(next));
 };
 
+/** How far short of its prey a strafe may be stopped: prey pressed to a cliff stands on its border, where rounding ends the line a hair early. */
+const LANE_SLACK = 1e-6;
+/** Whether a strafe from one spot gets as far as another: to the very edge of every block, which `clearWay` lets a sight line graze. */
+const laneOpen = (map: PlainsMap, from: Spot, to: Spot) => {
+  const length = Math.hypot(to.x - from.x, to.z - from.z);
+  return length < 1e-6 || reachPastBlocks(PLAINS[map].layout, from, (to.x - from.x) / length, (to.z - from.z) / length, length) >= length - LANE_SLACK;
+};
+
 const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undefined, dt: number) => {
   const now = field.now;
   if (m.lowUntil !== undefined && now < m.lowUntil) {
@@ -7096,9 +7166,10 @@ const flies = (field: Field, m: Monster, spec: MoveSpec, target: Fighter | undef
     }
   } else m.farSince = null;
   // A strafe (the hawk's) never starts over a block: from inside one it goes nowhere and would land the hawk in it
-  // (Fable on #984). A dive lands where its target stands, so the eagle and the bat still strike from over one: the
+  // (Fable on #984); nor with a block between it and its prey, which stops it there every time (`hover` brings it round).
+  // A dive lands where its target stands, so the eagle and the bat still strike from over one: the
   // eagle circles wide over The Mountains' rock (the plains-flyers check, when this held every flier).
-  if (distance <= spec.triggerRange && now >= (m.nextMoveAt ?? 0) && (spec.kind !== "charge" || !isBlocked(PLAINS[field.map].layout, m))) {
+  if (distance <= spec.triggerRange && now >= (m.nextMoveAt ?? 0) && (spec.kind !== "charge" || (!isBlocked(PLAINS[field.map].layout, m) && laneOpen(field.map, m, target)))) {
     startMove(field, m, spec, target);
     if (m.move) m.move.chases = target.id;
     return true;
@@ -7141,10 +7212,19 @@ const circle = (field: Field, m: Monster, spec: MoveSpec, target: Spot, dt: numb
  * circling, only the slow drift a hovering kestrel makes, until it strafes.
  */
 const hover = (field: Field, m: Monster, off: number, target: Spot, step: number) => {
+  const { layout } = PLAINS[field.map];
+  // Rock between them (a Mage has blinked over it, or its prey stepped round a corner): round it, to where it can strafe.
+  if (!isBlocked(layout, m) && !laneOpen(field.map, m, target)) {
+    m.moving = true;
+    walkRound(m, target, step, field.map);
+    m.heading = headingTo(m, target, m.heading);
+    return;
+  }
   const away = Math.hypot(m.x - target.x, m.z - target.z);
   const out = away > 1e-6 ? { x: (m.x - target.x) / away, z: (m.z - target.z) / away } : facing(m.heading);
   const spot = inBounds({ x: target.x + out.x * off, z: target.z + out.z * off }, field.map);
-  m.moving = Math.hypot(spot.x - m.x, spot.z - m.z) > 0.05;
+  // All the way out from over a rock: left a hair inside its edge, it would never strafe (`flies`) and hang there for ever.
+  m.moving = Math.hypot(spot.x - m.x, spot.z - m.z) > 0.05 || isBlocked(layout, m);
   if (m.moving) walkRound(m, spot, step, field.map, true);
   // It keeps its eye on its prey, whichever way it drifts.
   m.heading = headingTo(m, target, m.heading);
@@ -7659,6 +7739,7 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     for (let i = 0; i < due.length; i++) {
       const owed = field.owed.shift();
       if (regularMonsterCount(field) < want) spawn(field, owed);
+      else if (owed !== undefined && Object.keys(field.fighters).length < FULL_FROM && !field.monsters.some((m) => m.kind === owed)) spawn(field, owed, true);
     }
   }
   fillMonsters(field);

@@ -83,7 +83,14 @@ const stillHead = (page) => {
   }, 5000);
 };
 
+const slowGame = (page, times) =>
+  page.addInitScript((by) => {
+    const next = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (onFrame) => next((now) => onFrame(now / by));
+  }, times);
+
 await run("play", { width: 390, height: 844 }, async (page) => {
+  await slowGame(page, 4);
   await page.goto(`${BASE}/games`);
   await id(page, "games-open-snakes").click();
   await page.waitForURL(/\/games\/snakes/);

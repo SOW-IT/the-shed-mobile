@@ -311,6 +311,7 @@ export const styles = StyleSheet.create({
     borderRadius: radius.sm + 1,
   },
   segment: {
+    minHeight: 44,
     flex: 1,
     flexDirection: "row",
     justifyContent: "center",

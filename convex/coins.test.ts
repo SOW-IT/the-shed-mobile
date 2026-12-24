@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "./_generated/api";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import { boardOf, coinDay, START_COINS } from "../shared/coins";
-import type { GameId } from "../shared/games";
+import type { ScoreGameId } from "../shared/games";
 
 const ANNA = "anna@sow.org.au";
 const BEN = "ben@sow.org.au";
@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 let n = 0;
-const run = (game: GameId, score: number, runId = `run-coin-${n++}`) => ({ runId, game, score, durationMs: 600_000, playedAt: Date.now() - 1000 });
+const run = (game: ScoreGameId, score: number, runId = `run-coin-${n++}`) => ({ runId, game, score, durationMs: 600_000, playedAt: Date.now() - 1000 });
 
 const balanceOf = async (t: T, email = ANNA) => (await asUser(t, email).query(api.coins.mine, {}))?.balance;
 

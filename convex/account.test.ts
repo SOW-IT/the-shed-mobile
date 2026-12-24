@@ -70,6 +70,7 @@ async function seedAccount(
       playedAt: Date.now(),
       updatedAt: Date.now(),
     });
+    await ctx.db.insert("golfRounds", { email, course: "2026-12-23", rules: 1, hits: 4, holes: [4], playedAt: Date.now() });
     return { userId, sessionId, avatarId };
   });
 }
@@ -99,6 +100,7 @@ const counts = async (t: T, email: string) =>
     gameScores: (
       await ctx.db.query("gameScores").withIndex("by_email_and_game_and_version", (q) => q.eq("email", email)).take(10)
     ).length,
+    golfRounds: (await ctx.db.query("golfRounds").withIndex("by_email_and_course", (q) => q.eq("email", email)).take(10)).length,
   }));
 
 let appleKeyPem = "";
@@ -222,6 +224,7 @@ describe("account.deleteMine", () => {
       notifications: 1,
       savedBankAccounts: 0,
       gameScores: 0,
+      golfRounds: 0,
     });
     await t.run(async (ctx) => {
       const [profile] = await ctx.db.query("staffProfiles").take(10);

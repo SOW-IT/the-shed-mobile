@@ -21,8 +21,8 @@ export default defineConfig({
       ],
       // A run of part of the suite (a --shard) covers part of the code, so it
       // can turn the thresholds off. CI's `ci` job runs the whole suite and
-      // checks them, all but the game simulations (src/lib/games), which it
-      // runs without coverage: they cover none of what is measured here.
+      // checks them, all but the tests in src/ and scripts/, which it runs
+      // without coverage.
       thresholds:
         process.env.COVERAGE_THRESHOLDS === "off"
           ? undefined

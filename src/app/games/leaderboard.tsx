@@ -4,12 +4,17 @@ import { routesToPlay } from "@/lib/games/gameStack";
 import { backOr } from "@/lib/goBack";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { CommonActions } from "expo-router/react-navigation";
+import { useEffect } from "react";
+import { isBeatSong, showSong } from "@/lib/games/songBoard";
 import { isGameId } from "../../../shared/games";
 
 export default function LeaderboardRoute() {
   const router = useRouter();
   const navigation = useNavigation();
-  const { game } = useLocalSearchParams<{ game?: string }>();
+  const { game, song } = useLocalSearchParams<{ game?: string; song?: string }>();
+  useEffect(() => {
+    if (isBeatSong(song)) showSong(song);
+  }, [song]);
   const signedOut = useSignedOut();
   // Play swaps the game and this leaderboard for the new game, so going
   // leaderboard → game → leaderboard → game never piles up screens, and back
@@ -30,8 +35,8 @@ export default function LeaderboardRoute() {
   return (
     <LeaderboardScreen
       view={open ?? "hub"}
-      onView={(next) => router.setParams({ game: next === "hub" ? undefined : next })}
-      onBack={toHub ? () => router.setParams({ game: undefined }) : () => backOr(router, "/games")}
+      onView={(next) => router.setParams({ game: next === "hub" ? undefined : next, song: undefined })}
+      onBack={toHub ? () => router.setParams({ game: undefined, song: undefined }) : () => backOr(router, "/games")}
       backLabel={toHub ? "Back to the leaderboard" : "Go back"}
       onPlay={play}
     />

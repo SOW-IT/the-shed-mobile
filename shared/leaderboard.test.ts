@@ -56,6 +56,14 @@ describe("beatenPush", () => {
     expect(beatenPush("Daniel Kim", "glider", 2).body).toBe("You're now 2nd");
   });
 
+  test("names the song in Beat, and opens its board", () => {
+    expect(beatenPush("Ana Lee", "beat-metro", 2)).toEqual({
+      title: "Ana Lee just beat you in Beat's Night Metro",
+      body: "You're now 2nd",
+      url: "/games/leaderboard?game=beat&song=metro",
+    });
+  });
+
   test("says when they're out of the top 3", () => {
     expect(beatenPush("Ana Lee", "shooter", 4)).toEqual({
       title: "Ana Lee just beat you in Shooter",
