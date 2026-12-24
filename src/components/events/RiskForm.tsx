@@ -34,32 +34,8 @@ import { keyed } from "@/lib/listKeys";
 import { openExternalLink } from "@/lib/openExternalLink";
 import { radius, spacing, typography, useAppTheme, fixedColours } from "@/theme";
 import { RiskRatingPill } from "./EventPills";
+import { blankRisk, type RiskDraft } from "./eventFormDrafts";
 import { LabelledField } from "./LabelledField";
-
-export type RiskDraft = { noRisks: boolean; risks: (RiskRow & { key: string })[]; contingencies: string };
-
-let nextKey = 0;
-const newKey = () => `risk-${nextKey++}`;
-
-const blankRisk = (): RiskRow & { key: string } => ({ key: newKey(), description: "" });
-
-export const riskDraftFrom = (data: RiskData | undefined): RiskDraft => ({
-  noRisks: data?.noRisks ?? false,
-  risks: (data?.risks.length ? data.risks : [{ description: "" }]).map((row) => ({
-    ...row,
-    key: newKey(),
-  })),
-  contingencies: data?.contingencies ?? "",
-});
-
-export const riskDataFrom = (draft: RiskDraft): RiskData => ({
-  noRisks: draft.noRisks,
-  risks: draft.risks.map(({ key, ...row }) => {
-    void key;
-    return row;
-  }),
-  ...(draft.contingencies.trim() ? { contingencies: draft.contingencies } : {}),
-});
 
 const openLink = (url: string) => void openExternalLink(url);
 

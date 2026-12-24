@@ -8,12 +8,8 @@ import { staffOnlyMessage } from "@shared/staffOnly";
 import { SignInPrompt } from "@/components/SignInPrompt";
 import { useRestartHold } from "@/hooks/useRestartHold";
 import { EVENT_REQUEST_ICON } from "@/components/events/eventRequestIcon";
-import {
-  draftFromAnswers,
-  emptyDraft,
-  FormQuestions,
-  type FormDraft,
-} from "@/components/forms/FormQuestions";
+import { draftFromAnswers, emptyDraft, type FormDraft } from "@/components/forms/formDraft";
+import { FormQuestions } from "@/components/forms/FormQuestions";
 import { Text, View } from "react-native";
 import {
   Btn,

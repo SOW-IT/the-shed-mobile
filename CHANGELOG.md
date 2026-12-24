@@ -8,6 +8,28 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.251] - 2026-12-24
+
+### Changed
+- **The Plains room server** holds each connection to what a phone really sends.
+
+### Fixed
+- **Two people filling in the same event form no longer wipe each other's answers.** What someone else saves shows up in your open form next to yours, and saving keeps both. If you both changed the same answer, you see what they put and are asked before yours replaces it.
+- **Forms keep what you've typed when the connection drops and comes back.** Editing a member, the Metadata and Settings tabs in Attendance, and the receipt form went back to the saved values after a reconnect.
+- **Two people editing the same member, tags or fields no longer undo each other.** Their changes to things you haven't touched come through as you edit. If you both changed the same thing, a warning says so before you save.
+
+## [2.17.250] - 2026-12-24
+
+### Changed
+- **Stronger weapons in The Plains.** From the Lv. 20 weapons on, each new
+  weapon hits 16% harder than the one before it (it was 14% at Lv. 20, down to
+  8% at Lv. 70). A Lv. 70 weapon now does 170-190 damage before your level's
+  bonus, up from 108-120. Prices are the same, and so are the monsters' HP and
+  hits, so a fight at your level is shorter the higher you are.
+- **Monsters from Lv. 30 give a little less EXP,** as their fights are
+  shorter: 1% to 2% less at Lv. 30, up to 7% less in The Metro.
+  Bosses from Lv. 20 give a little less too. Quests pay the same.
+
 ## [2.17.249] - 2026-12-24
 
 ### Changed
