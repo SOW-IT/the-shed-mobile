@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.253] - 2026-12-25
+
+### Changed
+- **You choose when a devotional group sees more.** An invite now says what the group shares. If the group's sharing level goes up later, you keep yours until you tap to share more.
+- **Who sets delegations.** In Finance settings, the Finance Head and admins add or remove delegations.
+
 ## [2.17.252] - 2026-12-24
 
 ### Fixed
