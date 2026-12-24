@@ -33,10 +33,6 @@ export const STAND_IN_LOOKS = {
   mountains3: { sky: ["#e1e7ef", "#f2f4f7"], far: "peaks", hills: ["#b4bccb", "#9ba5b6"], ground: ["#dfe3e8", "#d2d7de"], road: "#eef0f3", edge: "#a3abb6", ink: "#3d424a", bits: "snowy" },
   desert1: { sky: ["#cfe6ef", "#f4ead2"], far: "hills", hills: ["#ecd29c", "#e4bf7a"], ground: ["#f3d898", "#eccb84"], road: "#e3ad6a", edge: "#a47a45", ink: "#4a3a2a", bits: "dry" },
   desert2: { sky: ["#d6e2df", "#f2e6cc"], far: "hills", hills: ["#e9c98e", "#e0b673"], ground: ["#f0cf8c", "#e8c27a"], road: "#e0a663", edge: "#9e7342", ink: "#4a3a2a", bits: "dry" },
-  terraces1: { sky: ["#cfe2f0", "#cfe2f0"], far: "hills", hills: ["#9ccb8a", "#86b878"], ground: ["#b7d885", "#a6ca75"], road: "#ead8b2", edge: "#a88d62", ink: "#3b4a3a", bits: "meadow" },
-  terraces2: { sky: ["#f3dfb8", "#f3dfb8"], far: "hills", hills: ["#9ccb8a", "#86b878"], ground: ["#bcd47e", "#abc56e"], road: "#ecd5a4", edge: "#a88a58", ink: "#3b4a3a", bits: "meadow" },
-  terraces3: { sky: ["#f2b49a", "#f2b49a"], far: "hills", hills: ["#9ccb8a", "#86b878"], ground: ["#a9c27c", "#99b36e"], road: "#e2c69c", edge: "#94754f", ink: "#3b4a3a", bits: "meadow" },
-  terraces4: { sky: ["#2a2f62", "#2a2f62"], far: "hills", hills: ["#9ccb8a", "#86b878"], ground: ["#9dbd8c", "#8eaf80"], road: "#d6cdb8", edge: "#7f7a72", ink: "#3b4a3a", bits: "meadow" },
   desert3: { sky: ["#c8b3ad", "#ecc9a6"], far: "hills", hills: ["#e9ae6c", "#df9a58"], ground: ["#efb675", "#e6a663"], road: "#d98d4e", edge: "#8e5a32", ink: "#4a3328", bits: "dry" },
 };
 
@@ -274,7 +270,6 @@ export const standInSvg = (spec, drawing, look, { bonfire: fire } = {}) => {
     else if (kinds[i] === "cliff") parts.push(cliff(b, px, py, look, random));
     else if (kinds[i] === "rock") parts.push(rock(b, px, py, look, random));
     else if (kinds[i] === "mesa") parts.push(mesa(b, px, py, look, random));
-    else if (["terrace", "bank", "oldtree"].includes(kinds[i])) return;
     else throw new Error(`${drawing.id}: no stand-in for a ${kinds[i]} block`);
   });
   // The Beach 2's plank bridge: the gap between its two inlet blocks, carrying the track across.
