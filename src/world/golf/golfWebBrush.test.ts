@@ -2,16 +2,30 @@ import { afterEach, expect, test, vi } from "vitest";
 import { webBrush } from "./golfWebBrush";
 
 type Drawn = { on: string; what: string; alpha: number };
+/** How a canvas is zoomed and moved: a, b, c, d, e and f of its transform. */
+type Camera = readonly number[];
+type Move = { what: string; camera: Camera; area?: readonly number[] };
+
+const STILL: Camera = [1, 0, 0, 1, 0, 0];
 
 const names = new WeakMap<HTMLCanvasElement, string>();
 
-/** A canvas that notes what's drawn on it. */
-const fakeCanvas = (name: string, drawn: Drawn[]) => {
+/** A canvas that notes what's drawn on it, and in `moves` the camera it was drawn through. */
+const fakeCanvas = (name: string, drawn: Drawn[], moves: Move[]) => {
   let alpha = 1;
-  const note = (what: string) => drawn.push({ on: name, what, alpha });
+  let camera = STILL;
+  const saved: Camera[] = [];
+  const note = (what: string, area?: readonly number[]) => {
+    drawn.push({ on: name, what, alpha });
+    moves.push({ what: `${name}: ${what}`, camera, ...(area ? { area } : {}) });
+  };
   const ink = new Proxy({} as CanvasRenderingContext2D, {
     get: (_, key) => {
-      if (key === "clearRect") return () => note("clear");
+      if (key === "getTransform") return () => camera;
+      if (key === "setTransform") return (...to: number[] | [Camera]) => (camera = typeof to[0] === "number" ? (to as number[]) : to[0]);
+      if (key === "save") return () => saved.push(camera);
+      if (key === "restore") return () => (camera = saved.pop() ?? camera);
+      if (key === "clearRect") return (...area: number[]) => note("clear", area);
       if (key === "fill") return () => note("fill");
       if (key === "drawImage") return (from: HTMLCanvasElement) => note(names.get(from) ?? "?");
       return () => {};
@@ -28,10 +42,11 @@ const fakeCanvas = (name: string, drawn: Drawn[]) => {
 
 const setUp = () => {
   const drawn: Drawn[] = [];
+  const moves: Move[] = [];
   let made = 0;
-  vi.stubGlobal("document", { createElement: () => fakeCanvas(`sheet ${++made}`, drawn).canvas });
-  const { canvas, ink } = fakeCanvas("board", drawn);
-  return { canvas, ink, drawn, made: () => made };
+  vi.stubGlobal("document", { createElement: () => fakeCanvas(`sheet ${++made}`, drawn, moves).canvas });
+  const { canvas, ink } = fakeCanvas("board", drawn, moves);
+  return { canvas, ink, drawn, moves, made: () => made };
 };
 
 const SIDE = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }];
@@ -82,4 +97,19 @@ test("the sheet follows the board's size", () => {
   canvas.height = 2532;
   draw();
   expect(sheets.map(({ width, height }) => [width, height])).toEqual([[1170, 2532]]);
+});
+
+test("however the board is zoomed and moved, all of the sheet is cleared and copied", () => {
+  const { canvas, ink, moves } = setUp();
+  const zoomed: Camera = [3, 0, 0, 3, 40, -25];
+  ink.setTransform(...(zoomed as [number, number, number, number, number, number]));
+  const brush = webBrush(canvas, ink, []);
+  brush.faded(0.4, () => brush.shape(SIDE, "red"));
+  brush.shape(SIDE, "green");
+  expect(moves).toEqual([
+    { what: "sheet 1: clear", camera: STILL, area: [0, 0, 300, 150] },
+    { what: "sheet 1: fill", camera: zoomed },
+    { what: "board: sheet 1", camera: STILL },
+    { what: "board: fill", camera: zoomed },
+  ]);
 });
