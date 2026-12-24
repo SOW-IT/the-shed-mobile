@@ -78,9 +78,8 @@ const bakedBy = (looks: Baked) =>
   ]);
 const twice = (names: string[]) => names.filter((name, n) => names.indexOf(name) !== n);
 
-it("lights The Mountains 3 alone, as dusk", () => {
-  expect(lit.map(({ map }) => map)).toEqual(["mountains3"]);
-  expect(MAP_MOODS.mountains3?.dusk).toBe(true);
+it("lights The Mountains 3, as dusk, and The Terraces, of which only the last is as dark", () => {
+  expect(Object.fromEntries(lit.map(({ map, mood }) => [map, mood.dusk]))).toEqual({ mountains3: true, terraces1: false, terraces2: false, terraces3: false, terraces4: true });
 });
 
 test.each(lit)("$map holds its own picture in every slot, for each monster, its boss and each kind of tree there", ({ map, mood }) => {
