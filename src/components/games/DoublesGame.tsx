@@ -13,12 +13,11 @@ import { useEffect, useRef, useState } from "react";
 import { PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { DoublesBoard } from "./DoublesBoard";
-import { DOUBLES_PIECES } from "./doublesArt";
+import { BENCH, DOUBLES_PIECES } from "./doublesArt";
 import { Preload } from "./Sprite";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
 
 const c = worldColours.doubles;
-const BENCH = require("../../../assets/images/arcade/doubles-bench.png") as number;
 const g = fixedColours.games;
 const PHONE_BOARD = { width: GAME_VIEWS.doubles.size, height: 640 };
 

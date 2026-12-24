@@ -12,7 +12,7 @@ import type { Look } from "@shared/world";
 import { fonts, USE_NATIVE_DRIVER } from "@/theme";
 import { memo, useEffect, useState, type ReactNode } from "react";
 import { Animated, Easing, Image, StyleSheet, Text, View, type ImageStyle } from "react-native";
-import { GARDEN, GOLDEN, HEAD_ART, HEAD_OVER, MARK, POT, PRODUCE_ART, ROCK_ART, SCARECROW, SNAIL, SOIL } from "@/components/games/snakesArt";
+import { BORDERS, GARDEN, GOLDEN, HEAD_ART, HEAD_OVER, MARK, POT, PRODUCE_ART, ROCK_ART, SCARECROW, SNAIL, SOIL } from "@/components/games/snakesArt";
 import { Sprite, usePicture } from "@/components/games/Sprite";
 import {
   cellX,
@@ -51,7 +51,7 @@ const BEAD = 19;
 /** The borders' pictures, and how far they reach in under the hedge. */
 const BORDER = 120;
 const TUCK = 8;
-const BORDERS = [require("../../assets/images/arcade/snakes-border0.png") as number, require("../../assets/images/arcade/snakes-border1.png") as number];
+
 
 const cx = (cell: number) => (cellX(cell) + 0.5) * CELL;
 const cy = (cell: number) => (cellY(cell) + 0.5) * CELL;
@@ -68,7 +68,11 @@ const dirBetween = (from: number, to: number): Dir => {
 // The lawn, its hedge and the borders outside: drawn once.
 
 const Garden = memo(function Garden() {
-  return <Sprite source={GARDEN} style={styles.garden} plain={styles.gardenPlain} />;
+  return (
+    <View testID="snakes-garden" style={styles.garden}>
+      <Sprite source={GARDEN} style={styles.garden} plain={styles.gardenPlain} />
+    </View>
+  );
 });
 
 /** The flower borders outside the hedge, where a tall phone has room above and below it. */

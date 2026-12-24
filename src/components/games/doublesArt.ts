@@ -15,6 +15,10 @@ export const TILE_ART: Record<number, number> = {
   2048: require("../../../assets/images/arcade/doubles-2048.png") as number,
 };
 export const BEYOND = require("../../../assets/images/arcade/doubles-beyond.png") as number;
+/** The bench, and what lies on it above and below the tray. */
+export const BENCH = require("../../../assets/images/arcade/doubles-bench.png") as number;
+export const BENCH_TOP = require("../../../assets/images/arcade/doubles-top.png") as number;
+export const BENCH_BOTTOM = require("../../../assets/images/arcade/doubles-bottom.png") as number;
 
-/** The tray and every tile, for the game to load as it opens. */
-export const DOUBLES_PIECES = [TRAY, ...Object.values(TILE_ART), BEYOND];
+/** The bench, the tray and every tile, for the game to load as it opens. */
+export const DOUBLES_PIECES = [BENCH, BENCH_TOP, BENCH_BOTTOM, TRAY, ...Object.values(TILE_ART), BEYOND];

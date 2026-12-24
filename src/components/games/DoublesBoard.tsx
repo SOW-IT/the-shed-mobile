@@ -4,17 +4,15 @@ import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
 import { memo, useEffect } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
-import { BEYOND, TILE_ART, TRAY } from "./doublesArt";
+import { BENCH_BOTTOM, BENCH_TOP, BEYOND, TILE_ART, TRAY } from "./doublesArt";
 import { Sprite } from "./Sprite";
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from "react-native-reanimated";
 
 const c = worldColours.doubles;
 /** A tile and the tray have their own colours under their pictures. */
 const NO_PLAIN = {};
-/** What lies on the bench above and below the tray, where there's room for it. */
-const TOP = require("../../../assets/images/arcade/doubles-top.png") as number;
-const BOTTOM = require("../../../assets/images/arcade/doubles-bottom.png") as number;
-const BENCH = { width: 390, height: 170 };
+/** The pictures of what lies on the bench above and below the tray, where there's room for them. */
+const ON_BENCH = { width: 390, height: 170 };
 const SIZE = DOUBLES.size;
 const SLIDE_MS = 90;
 const POP_MS = 80;
@@ -109,10 +107,10 @@ export const DoublesBoard = ({ state, width, height, calm }: { state: DoublesSta
   const spare = (height - tray) / 2;
   return (
     <View style={[styles.room, { width, height }]} pointerEvents="box-none">
-      {spare > BENCH.height * 0.75 ? (
+      {spare > ON_BENCH.height * 0.75 ? (
         <>
-          <Image source={TOP} fadeDuration={0} style={[styles.onBench, { bottom: spare + tray + 6 }]} />
-          <Image source={BOTTOM} fadeDuration={0} style={[styles.onBench, { top: spare + tray + 10 }]} />
+          <Image source={BENCH_TOP} fadeDuration={0} style={[styles.onBench, { bottom: spare + tray + 6 }]} />
+          <Image source={BENCH_BOTTOM} fadeDuration={0} style={[styles.onBench, { top: spare + tray + 10 }]} />
         </>
       ) : null}
       <View
@@ -162,7 +160,7 @@ const styles = StyleSheet.create({
   },
   goal: { borderWidth: 2, borderColor: c.shine },
   fill: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
-  onBench: { position: "absolute", left: 0, ...BENCH },
+  onBench: { position: "absolute", left: 0, ...ON_BENCH },
   // Over the frame's own borders too: what's in it is measured from inside them.
   tray: { position: "absolute", left: -FRAME_SIDES / 2, right: -FRAME_SIDES / 2, top: -FRAME_TOP, bottom: -FRAME_BOTTOM },
   value: { fontFamily: fonts.display, letterSpacing: -0.5 },
