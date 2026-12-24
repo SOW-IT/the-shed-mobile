@@ -1,2 +1,2 @@
 ### Fixed
-- **The level-up check no longer fails by chance.** Its test players' winning kill was refused by the save, which put them back a level. Real players weren't affected.
+- **Two Plains checks no longer fail by chance.** The level-up check's test players had their winning kill refused by the save, and a walk to a gate gave up while the next place was still fading in. Players weren't affected.
