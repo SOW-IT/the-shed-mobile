@@ -32,8 +32,15 @@ import { PraiseManagersTab } from "./PraiseManagersCard";
 export default function MusicScreen({ onBack }: { onBack?: () => void } = {}) {
   const convex = useConvex();
   const me = useQuery(api.directory.me);
-  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  const { tab, reopen } = useLocalSearchParams<{ tab?: string; reopen?: string }>();
   const [selectedTab, setSelectedTab] = useState<string | null>(null);
+  const link = tab === undefined ? null : `${tab}|${reopen ?? ""}`;
+  const [seenLink, setSeenLink] = useState(link);
+  if (link !== seenLink) {
+    setSeenLink(link);
+    // A link opened after a tab was tapped here goes to its own tab.
+    if (link !== null) setSelectedTab(null);
+  }
   // Both follow the role an admin is acting as (directory.me).
   const canReview = me?.isPraiseManager === true;
   const canManageRequests = me?.canManagePraiseList === true;
