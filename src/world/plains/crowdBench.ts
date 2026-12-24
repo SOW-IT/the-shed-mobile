@@ -1,4 +1,4 @@
-import { HIT_AT_MS, MONSTERS, PLAINS, SWING_MS, TRAIN_PASS_MS, TRAIN_WARN_MS, type PlainsMap } from "../../../shared/plains";
+import { maxHp, HIT_AT_MS, MONSTERS, PLAINS, SWING_MS, TRAIN_PASS_MS, TRAIN_WARN_MS, type PlainsMap } from "../../../shared/plains";
 import { ULTIMATES, type UltimateId } from "../../../shared/plainsUltimates";
 import { isHawkSkill, JOB_SKILL_IDS, JOB_SKILL_TABLE, jobRadius, starfall, stormWall, type Job, type JobSkillId } from "../../../shared/plainsJobs";
 import { darkTestView } from "./darkTest";
@@ -309,19 +309,19 @@ export const frameSample = () => {
 const STAGED: Partial<Record<PlainsMap, { me: Spot; party: readonly { job: Job; at: Spot; heading: number }[]; herd: readonly { kind: SeenMonster["kind"]; at: Spot; hp?: number; stomp?: number; move?: { kind: NonNullable<SeenMonster["move"]>["kind"]; to: Spot; age: number; shots?: readonly { to: Spot; age: number }[] } }[]; orb: Spot; circle?: Spot }>> = {
   terraces1: {
     me: { x: 0.4, z: 2.6 },
-    party: [{ job: "archer", at: { x: -2.6, z: 4.4 }, heading: 1.5 }],
+    party: [{ job: "archer", at: { x: -1.9, z: 5 }, heading: 1.5 }],
     herd: [
       { kind: "blossom-hare", at: { x: 2.6, z: 2.2 }, hp: 0.55, stomp: 800 },
       { kind: "blossom-hare", at: { x: 5, z: 4.6 }, hp: 0.8 },
-      { kind: "blossom-hare", at: { x: -4.6, z: -3.4 } },
+      { kind: "blossom-hare", at: { x: -1.6, z: -2.4 } },
       { kind: "stray-kite", at: { x: 5.2, z: -2.6 }, move: { kind: "lunge", to: { x: 1.6, z: -1.4 }, age: 800 } },
-      { kind: "stray-kite", at: { x: -5.4, z: 2.4 } },
+      { kind: "stray-kite", at: { x: -5.6, z: -2 } },
     ],
     orb: { x: 4.4, z: 3.8 },
   },
   terraces2: {
     me: { x: -8.8, z: 3.4 },
-    party: [{ job: "mage", at: { x: -11.2, z: 4.8 }, heading: 1.4 }],
+    party: [{ job: "mage", at: { x: -10.6, z: 6 }, heading: 1.4 }],
     herd: [
       { kind: "lantern-keeper", at: { x: -10.4, z: 0 }, hp: 0.7, move: { kind: "breath", to: { x: -8.2, z: 2.6 }, age: 900 } },
       { kind: "drum-panda", at: { x: -6.4, z: 3 }, hp: 0.5, stomp: 800 },
@@ -336,7 +336,7 @@ const STAGED: Partial<Record<PlainsMap, { me: Spot; party: readonly { job: Job; 
     party: [{ job: "warrior", at: { x: 5.4, z: 5.2 }, heading: -1.4 }, { job: "rogue", at: { x: -4.4, z: 5.6 }, heading: 1.2 }],
     herd: [
       { kind: "drum-panda", at: { x: 3, z: 4.4 }, hp: 0.45, stomp: 850 },
-      { kind: "drum-panda", at: { x: -6.4, z: 5.2 }, hp: 0.8 },
+      { kind: "drum-panda", at: { x: -4.6, z: 8.4 }, hp: 0.8 },
       { kind: "tile-gecko", at: { x: -3.2, z: 2 }, move: { kind: "throw", to: { x: 0.2, z: 5.4 }, age: 700 } },
       { kind: "tile-gecko", at: { x: 6.6, z: 2.4 }, hp: 0.6 },
       { kind: "tile-gecko", at: { x: 2.2, z: -2.4 } },
@@ -347,13 +347,13 @@ const STAGED: Partial<Record<PlainsMap, { me: Spot; party: readonly { job: Job; 
     me: { x: -3.6, z: 3.8 },
     party: [{ job: "mage", at: { x: -5.4, z: 5.4 }, heading: 1.6 }, { job: "warrior", at: { x: 3.6, z: 2.8 }, heading: -1.6 }],
     herd: [
-      { kind: "paper-dragon", at: { x: 0.4, z: 1.4 }, hp: 0.62, move: { kind: "barrage", to: { x: -3.4, z: 3.9 }, age: 1500, shots: [{ to: { x: -3.4, z: 4 }, age: 250 }, { to: { x: 3.4, z: 3.2 }, age: 30 }] } },
+      { kind: "paper-dragon", at: { x: 1, z: 3 }, hp: 0.62, move: { kind: "barrage", to: { x: -3.4, z: 3.9 }, age: 1500, shots: [{ to: { x: -3.4, z: 4 }, age: 250 }, { to: { x: 3.4, z: 3.2 }, age: 30 }] } },
       { kind: "petal-mantis", at: { x: -6.8, z: 1 }, hp: 0.5, move: { kind: "lunge", to: { x: -4.4, z: 2.6 }, age: 780 } },
       { kind: "petal-mantis", at: { x: 6.6, z: 4 }, hp: 0.9 },
       { kind: "tile-gecko", at: { x: 5.6, z: -1.6 } },
-      { kind: "tile-gecko", at: { x: -1.6, z: 7 } },
+      { kind: "tile-gecko", at: { x: -1, z: 7.4 } },
     ],
-    orb: { x: -1.4, z: 3 },
+    orb: { x: -0.8, z: 4.4 },
     circle: { x: -5.2, z: 5 },
   },
 };
@@ -364,7 +364,7 @@ export const stagedView = (elapsed: number, map: PlainsMap): FieldView => {
   if (!scene) return view;
   const swung = now - 170;
   const level = PLAINS[map].recommended[0] + 1;
-  const dressed = (job: Job): Partial<SeenFighter> => ({ ...previewFrame(job, JOB_SKILL_IDS.filter((id) => JOB_SKILL_TABLE[id].job === job)[0], 0).fighter, level, charging: null, cast: undefined });
+  const dressed = (job: Job): Partial<SeenFighter> => ({ ...previewFrame(job, JOB_SKILL_IDS.filter((id) => JOB_SKILL_TABLE[id].job === job)[0], 0).fighter, level, hp: Math.round(maxHp(level, job) * 0.8), charging: null, cast: undefined });
   return {
     ...view,
     me: { ...view.me, ...dressed("warrior"), id: "me", level, ...scene.me, heading: Math.PI / 2, swingAt: swung, lockedOn: 1 },

@@ -2126,21 +2126,21 @@ const TREES_DESERT2 = [[-10.4, -4.4], [-8.4, 4.4], [-12.6, 4.4], [8, -4.4], [13.
 const TREES_DESERT3 = [[-4, -4.4], [4, -4.4], [-4, 10.4], [4, 10.4]] as const;
 
 /** The Blossom Terraces 1: one low wall across the hill with a wide stair through it. */
-const FIRST_STEPS = drawnLayout({ round: 1, w: 30, d: 17, crowd: 1.2, boxes: [[0, 8, 11, 1], [18, 8, 12, 1]] });
+const FIRST_STEPS = drawnLayout({ round: 1, w: 30, d: 17.5, crowd: 1.2, boxes: [[0, 8, 11, 1.5], [18, 8, 12, 1.5]] });
 /** One wall in the middle of the hill, a stair at each end. */
-const TWIN_FALLS = drawnLayout({ round: 1, w: 32, d: 18, crowd: 1.2, boxes: [[9, 8.5, 14, 1]] });
+const TWIN_FALLS = drawnLayout({ round: 1, w: 32, d: 18, crowd: 1.2, boxes: [[9, 8.5, 14, 1.5]] });
 /** Three steps up the hill, back and forth. */
-const LANTERN_WALK = drawnLayout({ round: 1, w: 22, d: 26, crowd: 1.2, boxes: [[8, 8, 14, 1], [0, 17, 14, 1]] });
+const LANTERN_WALK = drawnLayout({ round: 1, w: 22, d: 27, crowd: 1.2, boxes: [[8, 8, 14, 1.5], [0, 17.5, 14, 1.5]] });
 /** A stream from the fence to the bottom of a map, its west bank `x` along the drawing. */
 const STREAM_WIDE = 2.2;
 const streamDown = ({ layout, at }: ReturnType<typeof drawnLayout>, x: number): MapBox => ({ minX: at(x, 0).x, maxX: at(x + STREAM_WIDE, 0).x, minZ: layout.edges.minZ, maxZ: layout.edges.maxZ });
 /** A round festival ground: the oldest tree at its back, its two near corners cut off by the hill. */
-const FESTIVAL_GROUND = drawnLayout({ round: 1, w: 28, d: 20, ovals: [[14, 0, 5, 3.6], [0, 20, 6, 5], [28, 20, 6, 5]] });
-const TREES_TERRACES1 = [[3.6, -4.2], [12, -3.6], [-10.6, 5.2], [-5.6, 5.8]] as const;
+const FESTIVAL_GROUND = drawnLayout({ round: 1, w: 28, d: 20, crowd: 1.6, ovals: [[14, 0, 5, 3.6], [0, 20, 6, 5], [28, 20, 6, 5]] });
+const TREES_TERRACES1 = [[3.6, -4.2], [12, -3.6], [-10.6, 5.7], [-5.6, 6.2]] as const;
 const TREES_TERRACES2 = [[0, -3.8], [9.6, -4], [12.8, 0.4], [-12.8, 6.8]] as const;
-const TREES_TERRACES3 = [[4.4, -4], [-7.8, 5.8], [-7, 13.4], [-1.6, 14.8]] as const;
+const TREES_TERRACES3 = [[4.4, -4], [-7.8, 6.2], [-7, 14.6], [-1.6, 15.6]] as const;
 const TREES_TERRACES4 = [[-10.6, 1.6], [10.6, -2.8], [-10, -4.4]] as const;
-const LANTERNS_TERRACES3 = [[7.8, 4.6], [3.6, 12.8], [-3.6, -3.6]] as const;
+const LANTERNS_TERRACES3 = [[7.8, 5.1], [3.6, 14], [-3.6, -3.6]] as const;
 const LANTERNS_TERRACES4 = [[-6.4, -1.4], [6.4, -1.4], [-6.4, 5], [6.4, 5]] as const;
 
 export const PLAINS: Record<PlainsMap, MapSpec> = {
@@ -2583,9 +2583,9 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: FIRST_STEPS.layout,
     recommended: [34, 36],
     monsters: ["blossom-hare", "blossom-hare", "stray-kite"],
-    start: FIRST_STEPS.at(26.6, 13),
+    start: FIRST_STEPS.at(26.6, 13.5),
     portals: [{ to: "terraces2", ...FIRST_STEPS.at(0.8, 4), side: "W", title: "The Terraces 2" }],
-    signpost: { ...FIRST_STEPS.at(26.6, 15), quests: "terraces1" },
+    signpost: { ...FIRST_STEPS.at(26.6, 15.5), quests: "terraces1" },
     trees: fieldTrees("terraces1", ["blossom"], TREES_TERRACES1),
     streams: [streamDown(FIRST_STEPS, 22.5)],
     maxKillsPerMinute: 20,
@@ -2610,12 +2610,12 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: LANTERN_WALK.layout,
     recommended: [38, 40],
     monsters: ["drum-panda", "drum-panda", "tile-gecko"],
-    start: LANTERN_WALK.at(18, 22.6),
+    start: LANTERN_WALK.at(18, 23.6),
     portals: [
-      { to: "terraces2", ...LANTERN_WALK.at(18, 25.2), side: "S", title: "The Terraces 2" },
+      { to: "terraces2", ...LANTERN_WALK.at(18, 26.2), side: "S", title: "The Terraces 2" },
       { to: "terraces4", ...LANTERN_WALK.at(4, 0.6), side: "N", title: "The Terraces 4" },
     ],
-    signpost: { ...LANTERN_WALK.at(20.2, 22.6), quests: "terraces3" },
+    signpost: { ...LANTERN_WALK.at(20.2, 23.6), quests: "terraces3" },
     trees: [...fieldTrees("terraces3", ["blossom"], TREES_TERRACES3), ...fieldLanterns("terraces3", LANTERNS_TERRACES3)],
     streams: [streamDown(LANTERN_WALK, 10)],
     maxKillsPerMinute: 20,
