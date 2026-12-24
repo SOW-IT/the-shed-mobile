@@ -1,4 +1,4 @@
-import { maxHp, PIERCE_MS, pierceSafeMs, PLAINS, PRESS_KEEP_MS, pushedMoveTo, slideStep, streamStep, SWING_MS, trampling, walkSpeed, walkStep, walkToward, type Cast, type PlainsMap, type Push } from "../../../shared/plains";
+import { AWAY_MS, maxHp, PIERCE_MS, pierceSafeMs, PLAINS, PRESS_KEEP_MS, pushedMoveTo, slideStep, streamStep, SWING_MS, trampling, walkSpeed, walkStep, walkToward, type Cast, type PlainsMap, type Push } from "../../../shared/plains";
 import { clearWay } from "../../../shared/plainsGround";
 import { isJobSkillId, isLungeStab, isRushSkill, jobSafeMs, RUSH_GRACE_MS, type CastSkill, type Job } from "../../../shared/plainsJobs";
 import { POTIONS, type PotionId } from "../../../shared/plainsPotions";
@@ -22,6 +22,9 @@ type Moving = { map: PlainsMap; stick: Stick | null; walkTo: Spot | null; swingi
 export type Own = { x: number; z: number; heading: number; walking: boolean; at: number; walkTo: Spot | null; push: Push | null; fix: Spot; /** Your last teleport (`blinkOwn`), until the room has answered it and the two have settled. */ blink?: { at: number; answered: boolean }; history: { at: number; x: number; z: number }[] };
 
 const settle = (perSecond: number, dt: number) => 1 - Math.exp(-perSecond * dt);
+
+/** Whether the room holds you where you are, stream or not: you're dead, it has heard nothing from this phone for a while (`away`: it may still be heard), or the phone has heard nothing from it for as long. */
+export const heldByRoom = (server: Pick<SeenFighter, "dead" | "away">, quietFor: number) => server.dead || server.away === true || quietFor >= AWAY_MS;
 
 export const startOwn = (server: SeenFighter, now: number): Own => ({ x: server.x, z: server.z, heading: server.heading, walking: false, at: now, walkTo: null, push: null, fix: { x: 0, z: 0 }, history: [{ at: now, x: server.x, z: server.z }] });
 

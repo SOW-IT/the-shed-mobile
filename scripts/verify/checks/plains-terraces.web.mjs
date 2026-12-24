@@ -35,6 +35,8 @@ const { PLAINS, wayRound } = await plainsGround();
 
 const browser = await chromium.launch();
 const failures = [];
+/** The maps this run stood in: fewer than four when the last run stopped part way. */
+const walked = [];
 const expect = async (page, what, ok) => {
   if (!(await ok)) {
     failures.push(what);
@@ -99,6 +101,7 @@ try {
   const first = UP.findIndex((map) => PLAINS[map].title === title);
   const way = first === UP.length - 1 ? [...UP].reverse() : UP.slice(first);
   for (const [n, map] of way.entries()) {
+    walked.push(map);
     if (map === "terraces1") await intoTheStream(page, map);
     await page.screenshot({ path: `${OUT}/plains-${map}.png` });
     const next = way[n + 1];
@@ -120,5 +123,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains terraces: all four maps walked gate to gate; the stream carries you downhill, and you can walk up it and out of it." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? `Plains terraces: walked gate to gate through ${walked.map((map) => PLAINS[map].title).join(", ")}${walked.includes("terraces1") ? "; the stream carries you downhill, and you can walk up it and out of it" : ""}.` : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);
