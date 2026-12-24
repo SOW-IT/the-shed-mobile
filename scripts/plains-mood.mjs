@@ -200,6 +200,8 @@ const paintGlow = async ({ colour, ground }) => {
 
 const AIR = { snow: paintSnow };
 
+for (const [name, { ground }] of looks) if (!ground.sunny.every((colour) => /^rgba\(\d+,\d+,\d+,[\d.]+\)$/.test(colour))) throw new Error(`${name}: sunny is two colours written rgba(r,g,b,a)`);
+
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ ...PINNED });

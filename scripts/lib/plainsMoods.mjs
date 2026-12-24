@@ -9,7 +9,7 @@
 //   tones are spread out. warm: the colour warm things keep, by the share keep. warmFrom: how much redder than blue a
 //   thing is before it counts as warm: grass and sand need it high. gateFrom: how bright (0 to 255) warm ground is before
 //   it is taken for a gate's pool and keeps more: 256 for none, on bright sand. ice: how much of its shine blue ground keeps. sunny: soft light over the whole ground,
-//   in its upper left and its lower right.
+//   in its upper left and its lower right, each written rgba(r,g,b,a).
 // sprite.rim: how bright the sun's edge is, in the colour sun. cool: how far a monster's shaded side goes to shade.
 // treeCool: the same for a tree. air: what drifts there, one of the painters of plains-mood.mjs, or null.
 export const LOOKS = {
