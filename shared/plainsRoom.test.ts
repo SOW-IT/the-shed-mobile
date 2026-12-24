@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { acceptClaim, advance, hpKnownBefore, MONSTERS_BEFORE, moveLasts, moveSpecFor, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
+import { MAX_LEVEL, acceptClaim, advance, hpKnownBefore, MONSTERS_BEFORE, moveLasts, moveSpecFor, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION, JOB_BASICS, rallyOf, starfallMarks } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
@@ -20,7 +20,7 @@ const opened = () => {
   return { gate, open };
 };
 
-const setup = (options: { admitted?: (userId: string) => Joined | null; joined?: (userId: string) => Joined | null; saved?: boolean | "throw" | "rejected"; savedQuests?: (claim: Claim) => Joined["quests"]; claimed?: (userId: string, map: PlainsMap, quest: QuestId) => Claimed | null; stuckFor?: string; down?: { now: boolean }; gates?: Gates; savedLevel?: number; map?: PlainsMap } = {}) => {
+const setup = (options: { admitted?: (userId: string) => Joined | null; joined?: (userId: string) => Joined | null; saved?: boolean | "throw" | "rejected"; savedQuests?: (claim: Claim) => Joined["quests"]; claimed?: (userId: string, map: PlainsMap, quest: QuestId) => Claimed | null; stuckFor?: string; down?: { now: boolean }; gates?: Gates; savedLevel?: number; map?: PlainsMap; opensClosed?: boolean } = {}) => {
   let clock = 1_000_000;
   const timers = new Map<number, () => void>();
   let nextTimer = 1;
@@ -73,6 +73,7 @@ const setup = (options: { admitted?: (userId: string) => Joined | null; joined?:
         }
       : {}),
     seed: () => 7,
+    ...(options.opensClosed ? { opensClosed: true } : {}),
   });
   const talking = new Set<Conn>();
   const quiet = new Set<Conn>();
@@ -504,6 +505,24 @@ describe("the map room", () => {
     step((10 * PORTAL_STAND_MS) / STEP_MS);
     expect(closed).toEqual([]);
     expect(field().fighters.a).toBeDefined();
+  });
+
+  // Named here, not read from the list (shared/closedPlaces.ts), so emptying it by mistake fails these.
+  test.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s, not open yet: a teleport there is refused at the top level, and so is joining its room (Fable on #1090)", async (map) => {
+    const { room, join, to, closed } = setup({ joined: () => ({ name: "A", look: LOOK, level: MAX_LEVEL, exp: 0, batch: 0, spoils: {} }) });
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "teleport", to: map }));
+    expect(to("a").filter((m) => m.t === "teleport")).toEqual([{ t: "teleport", to: map, ok: false }]);
+    expect(closed).toEqual([]);
+    const inside = setup({ map });
+    await inside.join("a");
+    expect(inside.sent.map((s) => s.message)).toEqual([{ t: "denied" }]);
+    expect(inside.closed).toEqual([{ conn: "a", reason: "denied" }]);
+    expect(inside.room.current).toBeNull();
+    // A check's own room takes its seeded fighters.
+    const checked = setup({ map, opensClosed: true });
+    await checked.join("a");
+    expect(checked.to("a")[0]).toMatchObject({ t: "welcome" });
   });
 
   test("a teleport with nowhere real to go is refused", async () => {
