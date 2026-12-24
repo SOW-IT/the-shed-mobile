@@ -1500,7 +1500,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     name: "Tile gecko",
     plural: "tile geckos",
     level: 40,
-    hp: 2340,
+    hp: 2260,
     touch: { min: 85, max: 96 },
     exp: monsterExp(40),
     wanderSpeed: WALK_SPEED * 0.5,
@@ -1514,7 +1514,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     name: "Petal mantis",
     plural: "petal mantises",
     level: 42,
-    hp: 2560,
+    hp: 2620,
     touch: { min: 89, max: 100 },
     exp: monsterExp(42),
     wanderSpeed: WALK_SPEED * 0.35,
@@ -7215,6 +7215,10 @@ const onString = (m: Monster, to: Spot): Spot => {
   const far = Math.hypot(to.x - m.post.x, to.z - m.post.z);
   return far <= tether ? to : { x: m.post.x + ((to.x - m.post.x) * tether) / far, z: m.post.z + ((to.z - m.post.z) * tether) / far };
 };
+/** Holds it to its string, whatever took it past the end: a knock, or the way round a tree. */
+const holdString = (field: Field, m: Monster) => {
+  if (MONSTERS[m.kind].tether !== undefined) Object.assign(m, inBounds(onString(m, m), field.map));
+};
 /** How far it can go from where it is, heading `ux`, `uz`, before its string pulls tight. */
 const stringLeft = (m: Monster, ux: number, uz: number) => {
   const { tether } = MONSTERS[m.kind];
@@ -7643,6 +7647,7 @@ const closeIn = (field: Field, m: Monster, target: Fighter | undefined, dt: numb
   const to = onString(m, inKeep(keep, target));
   m.moving = Math.hypot(to.x - m.x, to.z - m.z) > TOUCH_RANGE * 0.6;
   if (m.moving) walkRound(m, flitToward(m, to, field.now, field.map), MONSTERS[m.kind].chaseSpeed * gaitPace(m.kind, m.id, field.now) * groundPace(field.map, m) * dt, field.map, MONSTERS[m.kind].climbs === true, keep);
+  holdString(field, m);
   // A crystal crab scuttles sideways and keeps its shell to whoever it chases, walking or not.
   if (MONSTERS[m.kind].shell === "front" && Math.hypot(target.x - m.x, target.z - m.z) > 1e-6) m.heading = Math.atan2(target.x - m.x, target.z - m.z);
 };
@@ -7876,7 +7881,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   }
   if (slide(m, dt, field.map)) {
     // Its string holds, however hard it is knocked.
-    if (spec.tether !== undefined) Object.assign(m, inBounds(onString(m, m), field.map));
+    holdString(field, m);
     m.moving = false;
     return;
   }
@@ -7981,6 +7986,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     m.moving = looping === true;
     m.restUntil = looping ? field.now : field.now + between(field, 1000, 3500);
   }
+  holdString(field, m);
 };
 
 /** Two decimals is a hundredth of a unit, under a pixel at any zoom: full precision was most of each message. */

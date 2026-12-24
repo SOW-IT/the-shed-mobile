@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, crossLanes, fanMarks, inBounds, isBlocked, MONSTERS, newField, newFighter, PLAINS, questsOn, STEP_MS, sweepAim, type Field, type FieldEvent, type Monster, type MonsterKind, type PlainsMap } from "./plains";
+import { addFighter, advance, crossLanes, fanMarks, inBounds, MONSTERS, newField, newFighter, PLAINS, questsOn, STEP_MS, sweepAim, type Field, type FieldEvent, type Monster, type MonsterKind, type PlainsMap } from "./plains";
+import { isBlocked } from "./plainsGround";
 
 type Spot = { x: number; z: number };
 const T0 = 1_000_000;

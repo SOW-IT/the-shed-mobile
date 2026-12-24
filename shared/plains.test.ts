@@ -297,6 +297,12 @@ describe("levels and EXP", () => {
       "clockwork-porter": 2938,
       "fuse-sprite": 3152,
       "runaway-engine": 14400,
+      "blossom-hare": 187,
+      "stray-kite": 201,
+      "lantern-keeper": 215,
+      "drum-panda": 231,
+      "tile-gecko": 266,
+      "petal-mantis": 307,
     });
     expect(MONSTERS[GIANT_SNAIL_KIND].exp).toBeGreaterThan(5 * monsterExp(MONSTERS[GIANT_SNAIL_KIND].level));
   });
@@ -1258,8 +1264,8 @@ describe("quests", () => {
     expect(questLevel("plains1")).toBe(2);
     expect(questLevel("forest1")).toBe(10);
     expect(questLevel("forest2")).toBe(13);
-    // The branches beside the road: the Beach, and The Caverns beside The Desert.
-    const mainRoad = HUNTING_MAPS.filter((map) => !map.startsWith("beach") && !map.startsWith("caverns"));
+    // The branches beside the road: the Beach, The Caverns beside The Desert, and The Blossom Terraces beside The Ruins 3 and The Mountains.
+    const mainRoad = HUNTING_MAPS.filter((map) => !map.startsWith("beach") && !map.startsWith("caverns") && !map.startsWith("terraces"));
     const firsts = mainRoad.map((map) => questExp(questsOn(map)[0]));
     for (let i = 1; i < firsts.length; i++) expect(firsts[i], mainRoad[i]).toBeGreaterThan(firsts[i - 1]);
     expect(questExp("pinch-and-oink")).toBeGreaterThan(questExp("into-the-woods"));
