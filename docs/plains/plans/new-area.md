@@ -16,13 +16,23 @@ Each is drawn in the room's units, checked against the layout rules of #927: no 
 
 | Map | Level | Size | What it is | Light |
 | --- | --- | --- | --- | --- |
-| The Terraces 1, The First Steps | 34-36 | 30 by 17 | One wall across the hill, one wide stair through it, a stream on the east side | Spring morning |
+| The Terraces 1, The First Steps | 34-36 | 30 by 17.5 | One wall across the hill, one wide stair through it, a stream on the east side | Spring morning |
 | The Terraces 2, The Twin Falls | 36-38 | 32 by 18 | A wall in the middle, a stair at each end, two streams | Sunny afternoon, petals drifting |
-| The Terraces 3, The Lantern Walk | 38-40 | 22 by 26 | Two walls with stairs at opposite ends, so the road zigzags up | Golden evening |
+| The Terraces 3, The Lantern Walk | 38-40 | 22 by 27 | Two walls with stairs at opposite ends, so the road zigzags up | Golden evening |
 | The Terraces 4, The Festival Ground | 40-42 | 28 by 20 | One open round, four stone lanterns, the oldest tree at the back | Lantern-lit night |
 
-**Walls** are solid and the stairs are ordinary ground. **Streams** carry you downhill. The push is weaker than walking (2.2
-units a second), so you can always walk out or up. It never hurts, and never moves anyone into a wall or onto a gate.
+**Walls** are solid and the stairs are ordinary ground. **Streams** carry you downhill at 0.7 units a
+second, about a third of a walk, so you can always walk out or up. Monsters stand firm in them. It never hurts, and never moves anyone into a wall or onto a gate.
+
+![The four layouts](new-area/5-layouts.jpg)
+
+A fight on each, drawn by the game itself on a test page, so the buttons and bars round the screen are missing. The
+moves shown are the game's present ones, standing in for the new ones below:
+
+![The Terraces 1, spring morning](new-area/1-spring-morning.jpg)
+![The Terraces 2, sunny afternoon](new-area/2-sunny-afternoon.jpg)
+![The Terraces 3, golden evening](new-area/3-golden-evening.jpg)
+![The Terraces 4, lantern-lit night](new-area/4-lantern-night.jpg)
 
 ## Monsters
 
@@ -39,6 +49,8 @@ The kite is the only flyer. The hawk hovers and strafes, the bat weaves, the eag
 passes and the lamp moth loops round lamps; none of them is held to one place.
 
 Their HP, damage and EXP follow the same curves as every monster: 5 to 10 hits a kill, and a spoil each worth 2 coins.
+
+![The monsters and mini bosses](new-area/6-monsters.jpg)
 
 ## Mini bosses
 
@@ -58,15 +70,17 @@ The festival's great kite, which slipped its string and won't come down. It wake
 
 It keeps every boss's rules: 1 to 1.5 minutes to come back, and a 1 in 10 drop of the set and weapon of its level.
 
+![The Paper Dragon's three moves](new-area/7-paper-dragon.jpg)
+
 ## Where it joins
 
-- **In from The Ruins 3**, by a gate on the west side of its antechamber, clear of the Golem King.
+- **In from The Outpost**, by a new gate on its west side (Daniel, 25 Dec, 12:13am). The Ruins 3 gets no gate: it still
+  leads to nothing else.
 - **Out to The Mountains 2** (Lv. 39-43), by a new gate on its west side.
-- **On the World map** it climbs the empty west coast between the two. The board grows about 90 to the west; the least zoom
+- **On the World map** it fills the empty sea west of The Outpost. The board grows about 90 to the west; the least zoom
   depends on its height, so it stays as it is. The last stretch is dotted, as the Caverns' tunnels are.
 
-**Question for Daniel:** on 10 Dec he said "the ruins 3 should lead to nothing else". Is a gate there all right now? If not,
-the way in is The Outpost's west side and the rest stays the same.
+![Where it joins the World map](new-area/8-world-map.jpg)
 
 ## The look
 
