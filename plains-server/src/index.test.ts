@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { sendOrDrop, shut, type Socket } from "./index";
+import { ARRIVING_CAP, arrivals, isHello, MESSAGE_CHARS, MESSAGES_A_SECOND, MESSAGES_AT_ONCE, messageLimit, networkOf, sendOrDrop, shut, type Socket } from "./index";
 
 const socketThat = (send: (data: string) => void, close: (code?: number, reason?: string) => void = () => undefined): Socket => ({
   accept: () => undefined,
@@ -50,5 +50,61 @@ describe("sending to a phone", () => {
     sendOrDrop(broken, "hi", drop);
     await Promise.resolve();
     expect(drop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("what a phone may send", () => {
+  test("a message every frame at 120 a second is never too many", () => {
+    let now = 0;
+    const allowed = messageLimit(() => now);
+    for (let i = 0; i < 120 * 60; i++) {
+      now += 1000 / 120;
+      expect(allowed("{}")).toBe(true);
+    }
+  });
+
+  test("a phone back from a lost connection sends all it kept at once, but no more than that", () => {
+    let now = 0;
+    const allowed = messageLimit(() => now);
+    for (let i = 0; i < MESSAGES_AT_ONCE; i++) expect(allowed("{}")).toBe(true);
+    expect(allowed("{}")).toBe(false);
+    now += 1000;
+    for (let i = 0; i < MESSAGES_A_SECOND; i++) expect(allowed("{}")).toBe(true);
+    expect(allowed("{}")).toBe(false);
+    now -= 5000;
+    expect(allowed("{}")).toBe(false);
+  });
+
+  test("a message may be as long as a hello with a big token, and no longer", () => {
+    const allowed = messageLimit(() => 0);
+    expect(allowed("x".repeat(MESSAGE_CHARS))).toBe(true);
+    expect(allowed("x".repeat(MESSAGE_CHARS + 1))).toBe(false);
+  });
+});
+
+describe("phones arriving", () => {
+  test("a network has only so many at the door, and one that says hello or leaves makes room", () => {
+    const { arrive } = arrivals();
+    const settle = Array.from({ length: ARRIVING_CAP }, () => arrive("1.2.3.4"));
+    expect(settle.every(Boolean)).toBe(true);
+    expect(arrive("1.2.3.4")).toBeNull();
+    expect(arrive("5.6.7.8")).not.toBeNull();
+    settle[0]?.();
+    settle[0]?.();
+    expect(arrive("1.2.3.4")).not.toBeNull();
+    expect(arrive("1.2.3.4")).toBeNull();
+  });
+
+  test("the addresses of one home count as one network", () => {
+    expect(networkOf("1.2.3.4")).toBe("1.2.3.4");
+    expect(networkOf("2001:db8:0:12::1")).toBe(networkOf("2001:0DB8:0000:0012:aaaa:bbbb:cccc:dddd"));
+    expect(networkOf("2001:db8::1")).toBe("2001:db8:0:0");
+    expect(networkOf("2001:db8:0:13::1")).not.toBe(networkOf("2001:db8:0:12::1"));
+    expect(networkOf(null)).toBe("unknown");
+  });
+
+  test("only a hello counts as one", () => {
+    expect(isHello('{"t":"hello","token":"a"}')).toBe(true);
+    for (const data of ['{"t":"ping"}', "hello", "null", "3"]) expect(isHello(data)).toBe(false);
   });
 });
