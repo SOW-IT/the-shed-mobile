@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.257] - 2026-12-25
+
+### Fixed
+- **Profile photos.** Sending the same photo twice, as a phone does after losing its connection, no longer removes it.
+
 ## [2.17.256] - 2026-12-25
 
 ### Fixed
