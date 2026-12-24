@@ -14,6 +14,7 @@ import {
   eventInputsFromMs,
   eventMsFromInputs,
   eventWindowFromInputs,
+  exportWindowFromInputs,
   capitalizeMemberName,
   typedMemberName,
   displayNameFromEmail,
@@ -350,6 +351,21 @@ describe("multi-day schedule", () => {
     expect(eventMsFromInputs("2026-07-01", "9:05")).toBe(winter("2026-07-01", "09:05"));
     for (const [date, time] of [["2026-02-30", "09:00"], ["", "09:00"], ["2026-07-01", "25:00"]])
       expect(eventMsFromInputs(date, time)).toBeNull();
+  });
+
+  test("an export's range is whole Sydney days, the short and long ones too", () => {
+    expect(exportWindowFromInputs("2026-07-01", "2026-07-01")).toEqual({
+      dateStart: Date.parse("2026-07-01T00:00:00+10:00"),
+      dateEnd: Date.parse("2026-07-02T00:00:00+10:00") - 1,
+    });
+    // Daylight saving starts on 4 October 2026 and ended on 5 April.
+    const hours = (day: string) => {
+      const { dateStart = 0, dateEnd = 0 } = exportWindowFromInputs(day, day);
+      return (dateEnd + 1 - dateStart) / (60 * 60 * 1000);
+    };
+    expect([hours("2026-10-04"), hours("2026-04-05")]).toEqual([23, 25]);
+    expect(exportWindowFromInputs("2026-07-01", "")).toEqual({ dateStart: Date.parse("2026-07-01T00:00:00+10:00") });
+    expect(exportWindowFromInputs("", "")).toEqual({});
   });
 
   test("rejects an end that isn't after the start", () => {

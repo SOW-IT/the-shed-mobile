@@ -105,6 +105,16 @@ export const eventMsFromInputs = (date: string, time: string): number | null => 
   return msFromSydneyDateTimeAnswer(`${date}T${pad2(at.hours)}:${pad2(at.minutes)}`);
 };
 
+// An export's From and To are whole Sydney days; an empty one leaves that end open.
+export const exportWindowFromInputs = (from: string, to: string): { dateStart?: number; dateEnd?: number } => {
+  const dateStart = eventMsFromInputs(from, "00:00");
+  const dayAfter = eventMsFromInputs(addDaysToDateInputValue(to, 1) ?? "", "00:00");
+  return {
+    ...(dateStart === null ? {} : { dateStart }),
+    ...(dayAfter === null ? {} : { dateEnd: dayAfter - 1 }),
+  };
+};
+
 // A new one-off event's form starts at the nearest half hour and runs two
 // hours; one that starts after 10 pm ends the next day.
 export const defaultEventInputs = (
