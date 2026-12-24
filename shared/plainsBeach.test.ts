@@ -190,6 +190,8 @@ describe("The Beach 1 and 2, a side road off The Forest 1 (Daniel, 7 Dec: the be
       const m = monster(kind, { x: -3, z: 0 });
       field.monsters = [m];
       field.respawns = [];
+      // Past its id, so what fills the map beside it never shares it.
+      field.nextId = 100;
       m.chasing = "far";
       const xs: number[] = [];
       for (let t = STEP_MS; t <= RUN_MS; t += STEP_MS) {

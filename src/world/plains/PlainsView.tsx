@@ -884,10 +884,10 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   };
 
   return (
-    <View style={[styles.fill, isDungeon(map) ? styles.temple : null]} onLayout={(e) => setLaid({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains">
+    <View style={styles.fill} onLayout={(e) => setLaid({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains">
       <PanelInsets value={insets}>
       <GestureDetector gesture={stage} touchAction="none">
-        <View style={styles.fill} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
+        <View style={[styles.fill, isDungeon(map) ? styles.temple : null]} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
           <FieldStage frames={frames} size={size} bottomClear={bottomClear} bagX={size.width - bagRight - BAG_CENTRE} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || keysOpen || menu !== null || questsOpen !== null} calm={stillFlash} dark={dark} />
           <FieldTalk frames={frames} size={size} bottomClear={bottomClear} talkers={talkers} talkNow={talkNow} calm={stillFlash} />
           <StickView shown={stickShown} />
