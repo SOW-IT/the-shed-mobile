@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.248] - 2026-12-24
+
+### Changed
+- test: a run and a check no longer fail by chance (#1079)
+
 ## [2.17.247] - 2026-12-24
 
 ### Changed
