@@ -8,6 +8,16 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.251] - 2026-12-24
+
+### Changed
+- **The Plains room server** holds each connection to what a phone really sends.
+
+### Fixed
+- **Two people filling in the same event form no longer wipe each other's answers.** What someone else saves shows up in your open form next to yours, and saving keeps both. If you both changed the same answer, you see what they put and are asked before yours replaces it.
+- **Forms keep what you've typed when the connection drops and comes back.** Editing a member, the Metadata and Settings tabs in Attendance, and the receipt form went back to the saved values after a reconnect.
+- **Two people editing the same member, tags or fields no longer undo each other.** Their changes to things you haven't touched come through as you edit. If you both changed the same thing, a warning says so before you save.
+
 ## [2.17.250] - 2026-12-24
 
 ### Changed
