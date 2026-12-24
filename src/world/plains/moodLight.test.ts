@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { artOf, PLAINS } from "../../../shared/plains";
 import { crowdView } from "./crowdBench";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS } from "./fieldEffects";
-import { hazeAt, lightNow, lightsOn, litBy, moodLights, pictureSide, POOL_TINTS, PACE_AT_START, paceAfter, poolsOf, steadyEdge, type MoodLight, type Pace } from "./moodLight";
+import { hazeAt, leftAfter, lightNow, lightsOn, litBy, moodLights, mostCut, pictureSide, POOL_TINTS, PACE_AT_START, paceAfter, poolsOf, steadyEdge, type MoodLight, type Pace } from "./moodLight";
 import { hud, plains as colours } from "../palette";
 import type { Effect, FieldView } from "./usePlainsRoom";
 
@@ -125,6 +125,16 @@ describe("a phone falling behind", () => {
     expect(slow.cut).toBe(1);
     for (let ms = 0; ms < 17_000; ms += FULL) slow = paceAfter(slow, FULL, 1);
     expect(slow.cut).toBe(0);
+  });
+
+  it("loses the near air and then the spells' light, or the spells' light first where nothing drifts", () => {
+    expect(([0, 1, 2] as const).map((cut) => leftAfter(cut, "snow"))).toEqual([{ nearAir: true, spells: true }, { nearAir: false, spells: true }, { nearAir: false, spells: false }]);
+    expect(([0, 1] as const).map((cut) => leftAfter(cut, null))).toEqual([{ nearAir: false, spells: true }, { nearAir: false, spells: false }]);
+    expect([mostCut("snow"), mostCut(null)]).toEqual([2, 1]);
+  });
+
+  it("goes without one thing, not two, once it comes to a map where nothing drifts", () => {
+    expect(paceAfter({ ...PACE_AT_START, cut: 2 }, FULL, 1).cut).toBe(1);
   });
 
   it("isn't one that was put away and came back", () => {

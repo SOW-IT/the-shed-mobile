@@ -127,7 +127,9 @@ describe("a picture in the wrong place is caught", () => {
 
   it("another map's ground, or a monster of the map left out", () => {
     const { mood } = mountains();
-    mood.field = FIELD_ART.mountains2;
+    // As baked as this map's own, and in the same place.
+    const own: unknown = mood.field;
+    mood.field = String(own).replace("field-mountains-3", "field-mountains-2") as MapMood["field"];
     delete mood.monsters.yeti;
     expect(wrong(mood)).toEqual(expect.arrayContaining(["field", "yeti dying", "yeti standing sun left"]));
   });

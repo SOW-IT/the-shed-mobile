@@ -142,6 +142,11 @@ export type Cut = 0 | 1 | 2;
 export type Pace = { mean: number; behind: number; well: number; wait: number; cut: Cut; back: boolean };
 export const PACE_AT_START: Pace = { mean: 16.7, behind: 0, well: 0, wait: 15_000, cut: 0, back: false };
 
+/** How many things a map has to take away: with nothing drifting there, only the spells' light. */
+export const mostCut = (air: string | null): Cut => (air === null ? 1 : 2);
+/** What is left on a map after a cut. */
+export const leftAfter = (cut: Cut, air: string | null) => ({ nearAir: air !== null && cut < 1, spells: cut < mostCut(air) });
+
 const BEHIND_GAP_MS = 24;
 const BEHIND_FOR_MS = 1500;
 const WELL_GAP_MS = 19;
@@ -155,6 +160,8 @@ const LONGEST_WAIT_MS = 120_000;
  */
 export const paceAfter = (pace: Pace, gap: number, most: Cut = 2): Pace => {
   "worklet";
+  // Come from a map that had more to take away.
+  if (pace.cut > most) return { ...pace, cut: most };
   if (gap <= 0 || gap > 250) return pace;
   const mean = pace.mean + (gap - pace.mean) / 20;
   const behind = mean > BEHIND_GAP_MS ? pace.behind + gap : 0;

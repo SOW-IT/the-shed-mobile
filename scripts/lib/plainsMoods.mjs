@@ -9,9 +9,9 @@
 //   from, bend: the tone the ramp starts at, and how far it leans to its dark end: snow is nearly all bright, so its top
 //   tones are spread out. warm: the colour warm things keep, by the share keep. warmFrom: how much redder than blue a
 //   thing is before it counts as warm: grass and sand need it high. gateFrom: how bright (0 to 255) warm ground is before
-//   it is taken for a gate's pool and keeps more: 256 for none, on bright sand. ice: how much of its shine blue ground keeps. rich: how strong its
-//   colours are after, 1 for as they come. sunny: soft light over the whole
-//   ground, in its upper left and its lower right.
+//   it is taken for a gate's pool and keeps more: 256 for none, on bright sand. ice: how much of its shine blue ground
+//   keeps. rich: how strong its colours are after, 1 for as they come. sunny: soft light over the whole ground, in its
+//   upper left and its lower right, each written rgba(r,g,b,a).
 // sprite.rim: how bright the sun's edge is, in the colour sun. cool: how far a monster's shaded side goes to shade.
 // standing, dying: the monsters' pictures as the game draws them on an unlit map, those in lit/ with it. big: the ones
 //   baked bigger than 256 px.

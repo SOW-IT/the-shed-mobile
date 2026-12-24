@@ -9,7 +9,7 @@ import { gatedFrames, perFrame, sameEntries, useFrame, type Frames } from "./fra
 import { Loop, useLoopClock, type LoopTime } from "./Loop";
 import { loopSteps } from "./loopSteps";
 import { MAP_MOODS, type MapMood, type MoodArt } from "./mapMoods";
-import { CROWNS, hazeAt, lightsOn, litBy, moodLights, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, poolsOf, steadyEdge, type Cut, type Lit, type LitEdge, type MoodLight } from "./moodLight";
+import { CROWNS, hazeAt, leftAfter, lightsOn, litBy, moodLights, mostCut, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, poolsOf, steadyEdge, type Cut, type Lit, type LitEdge, type MoodLight } from "./moodLight";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";
 
@@ -47,7 +47,8 @@ export const useMapMood = (map: PlainsMap, frames: Frames<FieldView>, calm: bool
   const art = MAP_MOODS[map];
   const [cut, setCut] = useState<Cut>(0);
   const [everCut, setEverCut] = useState(false);
-  const most: Cut = art?.air ? 2 : 1;
+  const air = art?.air?.name ?? null;
+  const most = mostCut(air);
   const pace = useSharedValue(PACE_AT_START);
   const thin = useCallback((next: Cut) => {
     setCut(next);
@@ -68,14 +69,14 @@ export const useMapMood = (map: PlainsMap, frames: Frames<FieldView>, calm: bool
   }, [watch, counts]);
   const lights = useMemo(() => {
     if (!art) return null;
-    const quiet = calm || cut >= most;
+    const quiet = calm || !leftAfter(cut, air).spells;
     const slower = gatedFrames(frames);
     slower.gate(LIGHT_STEP_MS);
     const slowest = gatedFrames(frames);
     slowest.gate(EDGE_STEP_MS);
-    return { map, art, air: art.air?.name ?? null, calm: quiet, frames: slower.frames, slowFrames: slowest.frames, lighting: perFrame((view: FieldView) => lightingOf(map, art, view, quiet)), haze: (z: number) => hazeAt(z, artOf(map), art.hazeMost) };
-  }, [art, map, calm, cut, most, frames]);
-  return useMemo(() => lights && { ...lights, asked: calm, nearAir: !calm && cut < 1, cut, everCut }, [lights, calm, cut, everCut]);
+    return { map, art, air, calm: quiet, frames: slower.frames, slowFrames: slowest.frames, lighting: perFrame((view: FieldView) => lightingOf(map, art, view, quiet)), haze: (z: number) => hazeAt(z, artOf(map), art.hazeMost) };
+  }, [art, map, calm, cut, air, frames]);
+  return useMemo(() => lights && { ...lights, asked: calm, nearAir: !calm && leftAfter(cut, lights.air).nearAir, cut, everCut }, [lights, calm, cut, everCut]);
 };
 
 /** A pool's picture is this wide, and drawn bigger or smaller by its transform alone. */
