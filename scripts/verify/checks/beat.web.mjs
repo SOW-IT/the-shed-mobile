@@ -172,6 +172,78 @@ await run("timing", { width: 390, height: 844 }, async (page) => {
   await expect(page, "the timing is kept", comes(id(page, "beat-open-timing").filter({ hasText: `+${measured} ms` })));
 });
 
+const speedIs = (page, speed) => holds(page, (words) => document.querySelector('[data-testid="beat-speed-value"]')?.textContent === words, `Speed ${speed}`);
+const press = async (page, testId, times = 1) => {
+  for (let i = 0; i < times; i++) await id(page, testId).getByRole("button").click();
+};
+const roadPace = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((done) => {
+        const notes = () => [...document.querySelectorAll('[data-testid="beat-speed-road"] [data-testid="beat-note"]')];
+        const down = (note) => Number(note.style.transform.match(/translateY\((-?[\d.]+)px\)/)?.[1]);
+        const was = new Map();
+        const paces = [];
+        let last = null;
+        const look = (now) => {
+          if (last !== null && now - last < 100) {
+            for (const note of notes()) if (was.has(note)) paces.push((down(note) - was.get(note)) / (now - last));
+          }
+          was.clear();
+          for (const note of notes()) was.set(note, down(note));
+          last = now;
+          if (paces.length < 40) requestAnimationFrame(look);
+          else done(paces.sort((a, b) => a - b)[20]);
+        };
+        requestAnimationFrame(look);
+      })
+  );
+
+await run("speed", { width: 390, height: 844 }, async (page) => {
+  await page.goto(`${BASE}/games/beat`);
+  await ready(page);
+  await expect(page, "the speed starts at 1x", comes(id(page, "beat-open-speed").filter({ hasText: "1x" })));
+  await id(page, "beat-open-speed").click();
+  await expect(page, "notes come down the small road", comes(id(page, "beat-speed-road").getByTestId("beat-note").first()));
+  await press(page, "beat-speed-faster", 8);
+  await expect(page, "eight steps up is 3x, the fastest", speedIs(page, "3x"));
+  await expect(page, "Faster stops at 3x", id(page, "beat-speed-faster").getByRole("button").isDisabled());
+  const fast = await roadPace(page);
+  await page.screenshot({ path: `${OUT}/beat-speed-3x.png` });
+  await press(page, "beat-speed-reset");
+  await expect(page, "Reset goes back to 1x", speedIs(page, "1x"));
+  await page.screenshot({ path: `${OUT}/beat-speed-1x.png` });
+  await press(page, "beat-speed-slower", 2);
+  await expect(page, "two steps down is 0.5x, the slowest", speedIs(page, "0.5x"));
+  await expect(page, "Slower stops at 0.5x", id(page, "beat-speed-slower").getByRole("button").isDisabled());
+  const slow = await roadPace(page);
+  await page.screenshot({ path: `${OUT}/beat-speed-0.5x.png` });
+  await expect(page, `the small road is six times as fast at 3x as at 0.5x (${(fast / slow).toFixed(1)})`, fast / slow > 4 && fast / slow < 8);
+  await page.reload();
+  await ready(page);
+  await expect(page, "the speed is kept", comes(id(page, "beat-open-speed").filter({ hasText: "0.5x" })));
+
+  await id(page, "beat-song-beach").click();
+  await playByEye(page);
+  await expect(page, "notes tapped on the line count at 0.5x", comes(id(page, "beat-combo").filter({ hasText: /^1[0-9]$/ }), 40_000));
+  await page.screenshot({ path: `${OUT}/beat-playing-0.5x.png` });
+  await page.getByRole("button", { name: "Back to the games" }).click();
+  await id(page, "beat-open-speed").waitFor();
+  const held = await score(page);
+  await id(page, "beat-open-speed").click();
+  await press(page, "beat-speed-faster", 10);
+  await expect(page, "the speed changes in a pause", speedIs(page, "3x"));
+  await id(page, "beat-speed-done").getByRole("button").click();
+  await expect(page, "changing it leaves the run's score as it was", (await score(page)) === held);
+  await page.getByText("Continue", { exact: true }).first().click();
+  await expect(
+    page,
+    "the run carries on at 3x, and notes tapped on the line still count",
+    holds(page, (was) => Number(document.querySelector('[data-testid="game-score"]').textContent.replace(/,/g, "")) > was + 500, held, 30_000)
+  );
+  await page.screenshot({ path: `${OUT}/beat-playing-3x.png` });
+});
+
 await run("silent", { width: 390, height: 844 }, async (page) => {
   await page.addInitScript(() => {
     delete window.AudioContext;
@@ -247,6 +319,10 @@ await run("small", { width: 375, height: 667 }, async (page) => {
   await id(page, "beat-timing-done").waitFor();
   await page.screenshot({ path: `${OUT}/beat-small-timing.png` });
   await id(page, "beat-timing-done").getByRole("button").click();
+  await id(page, "beat-open-speed").click();
+  await id(page, "beat-speed-done").waitFor();
+  await page.screenshot({ path: `${OUT}/beat-small-speed.png` });
+  await id(page, "beat-speed-done").getByRole("button").click();
   await id(page, "beat-song-garden").click();
   await id(page, "beat-note").waitFor({ timeout: 20_000 });
   await page.screenshot({ path: `${OUT}/beat-small-playing.png` });
@@ -257,7 +333,7 @@ for (const error of pageErrors) failures.push(`page error: ${error}`);
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Beat: notes tapped on the line score, the pause holds the song, it ends with Go back, each song has its leaderboard tab, tapping along sets the timing, and it plays without sound."
+    ? "Beat: notes tapped on the line score, the pause holds the song, it ends with Go back, each song has its leaderboard tab, tapping along sets the timing, the speed changes only how fast notes come down, and it plays without sound."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

@@ -51,12 +51,58 @@ appId: au.org.sow.theshed
 - tapOn: "Reset"
 - tapOn: "Done"
 - tapOn:
+    id: beat-open-speed
+- extendedWaitUntil:
+    visible:
+      id: beat-speed-value
+    timeout: 10000
+- tapOn: "Slower"
+- tapOn: "Slower"
+- extendedWaitUntil:
+    visible: "Speed 0.5x"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-beat-speed-slow"
+- tapOn: "Done"
+- tapOn:
     id: beat-song-garden
 - extendedWaitUntil:
     visible:
       id: beat-note
     timeout: 10000
+- takeScreenshot: "${OUT}/check-beat-playing-slow"
+- tapOn: "Back to the games"
+- tapOn:
+    id: beat-open-speed
+- tapOn: "Reset"
+- extendedWaitUntil:
+    visible: "Speed 1x"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-beat-speed"
+- tapOn: "Done"
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible:
+      id: beat-note
+    timeout: 10000
 - takeScreenshot: "${OUT}/check-beat-playing"
+- tapOn: "Back to the games"
+- tapOn:
+    id: beat-open-speed
+- tapOn:
+    text: "Faster"
+    repeat: 8
+    delay: 300
+- extendedWaitUntil:
+    visible: "Speed 3x"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-beat-speed-fast"
+- tapOn: "Done"
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible:
+      id: beat-note
+    timeout: 10000
+- takeScreenshot: "${OUT}/check-beat-playing-fast"
 - repeat:
     times: 10
     commands:
@@ -76,6 +122,13 @@ appId: au.org.sow.theshed
     visible:
       id: beat-song-beach
     timeout: 20000
+- tapOn:
+    id: beat-open-speed
+- tapOn: "Reset"
+- extendedWaitUntil:
+    visible: "Speed 1x"
+    timeout: 5000
+- tapOn: "Done"
 - tapOn:
     id: beat-song-beach
 - extendedWaitUntil:
