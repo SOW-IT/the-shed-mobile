@@ -123,7 +123,6 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
   const access = useFinanceSettingsAccess(year);
   const canView = access?.canView === true;
   const editable = access?.canEdit === true;
-  const setsDelegations = access?.canSetDelegations === true;
   const structure = useQuery(api.directory.yearStructure, canView ? { year } : "skip");
   const financeMembers = useQuery(api.admin.financeMembers, canView ? { year } : "skip");
   const people = useQuery(api.admin.people, canView ? { year } : "skip");
@@ -178,9 +177,7 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
   return (
     <View style={{ gap: spacing.lg, paddingBottom: spacing.xl }}>
       {yearPicker}
-      {editable ? null : (
-        <Muted>Only the Finance Head, whoever covers for them, and admins can change these.</Muted>
-      )}
+      {editable ? null : <Muted>Only the Finance Head and admins can change these.</Muted>}
       <ErrorBanner message={error} />
       <View style={{ gap: spacing.md }}>
         <SectionTitle chip={year}>Budget Manager</SectionTitle>
@@ -238,7 +235,7 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
           {(delegations ?? []).map((d) => (
             <Row key={d.id}>
               <Txt style={{ flexGrow: 1 }}>{`${nameOf(d.fromEmail)}  →  ${nameOf(d.toEmail)}`}</Txt>
-              {setsDelegations ? (
+              {editable ? (
                 <IconButton
                   name="close"
                   size={32}
@@ -249,7 +246,7 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
               ) : null}
             </Row>
           ))}
-          {setsDelegations ? (
+          {editable ? (
             <>
               <Select
                 label="Approver (being covered)"

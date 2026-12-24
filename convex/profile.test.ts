@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { api } from "./_generated/api";
 import { type T, YEAR, ADMIN, asUser, seeded } from "../test/convexFixture";
 
@@ -206,6 +206,40 @@ describe("profile avatars", () => {
       await t.run((ctx) => ctx.db.get("users", userId).then((u) => u?.avatarId))
     ).toBe(second);
     expect(await t.run((ctx) => ctx.storage.getUrl(first))).toBeNull();
+  });
+
+  test("takes a photo that was just uploaded", async () => {
+    const t = await seeded();
+    const store = (type: string) => t.run((ctx) => ctx.storage.store(new Blob(["a"], { type })));
+    const [older, document, theirs, mine] = [await store("image/png"), await store("application/pdf"), await store("image/png"), await store("image/png")];
+    const userId = await t.run(async (ctx) => {
+      await ctx.db.insert("users", { email: "jo@sow.org.au", avatarId: theirs });
+      return await ctx.db.insert("users", { email: "ivy@sow.org.au", avatarId: mine });
+    });
+    const me = signedIn(t, userId, "ivy@sow.org.au");
+    for (const storageId of [document, theirs]) {
+      await expect(me.mutation(api.profile.setAvatar, { storageId })).rejects.toThrow(/choose it again/);
+    }
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.now() + 11 * 60 * 1000);
+    await expect(me.mutation(api.profile.setAvatar, { storageId: older })).rejects.toThrow(/choose it again/);
+    // The photo already in use, sent again, stays.
+    await me.mutation(api.profile.setAvatar, { storageId: mine });
+    vi.useRealTimers();
+    expect(await t.run(async (ctx) => (await ctx.db.get("users", userId))?.avatarId)).toBe(mine);
+    for (const id of [older, document, theirs, mine]) expect(await t.run((ctx) => ctx.storage.getUrl(id))).not.toBeNull();
+  });
+
+  test("keeps a file that two profiles show when one of them changes photo", async () => {
+    const t = await seeded();
+    const store = () => t.run((ctx) => ctx.storage.store(new Blob(["a"], { type: "image/png" })));
+    const [both, next] = [await store(), await store()];
+    const userId = await t.run(async (ctx) => {
+      await ctx.db.insert("users", { email: "jo@sow.org.au", avatarId: both });
+      return await ctx.db.insert("users", { email: "ivy@sow.org.au", avatarId: both });
+    });
+    await signedIn(t, userId, "ivy@sow.org.au").mutation(api.profile.setAvatar, { storageId: next });
+    expect(await t.run((ctx) => ctx.storage.getUrl(both))).not.toBeNull();
   });
 
   test("replaces an avatar whose old file is already gone", async () => {
