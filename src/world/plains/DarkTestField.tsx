@@ -21,7 +21,7 @@ import { FieldStage } from "./PlainsView";
 import { SettingsTab } from "./SettingsTab";
 import type { FieldView } from "./usePlainsRoom";
 
-const BENCH_MAPS = ["plains1", "forest1", "beach1", "mountains3", "metro1", "caverns3", "ruins3"] as const;
+const BENCH_MAPS = ["plains1", "plains2", "plains3", "forest1", "beach1", "mountains3", "metro1", "caverns3", "ruins3"] as const;
 const GROUND_ART = require("../../../assets/images/plains/dark-ground.jpg") as ImageSourcePropType;
 
 /** The staging app's lighting row, as on a phone that fell behind. */
