@@ -54,3 +54,58 @@ describe("lineUp's `still`, for a check that must not be hurt by a throw already
     expect(seen.now).toBeLessThan(12_000);
   });
 });
+
+describe("lineUp's `room`, for a check that pushes its monster back", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // The Ruins 3's west edge is x = -17: where #1050's CI had its Mage and the mummy that could go no further.
+  const me = { x: -14.3, z: 2 };
+  const pinned = { x: -16.9, z: 2 };
+  const free = { x: -10, z: 2 };
+
+  test("passes over a monster against the map's edge for one with ground behind it", async () => {
+    const ground = await plainsGround();
+    expect(targetOf(ground, "ruins3", me, [pinned, free])).toBe(pinned);
+    expect(targetOf(ground, "ruins3", me, [pinned, free], 1)).toBe(free);
+    expect(targetOf(ground, "ruins3", me, [pinned], 1)).toBeNull();
+  });
+
+  test("passes over one with a wall close behind it", async () => {
+    const ground = await plainsGround();
+    const { blocks } = ground.PLAINS.ruins3.layout;
+    const wall = blocks.find((block) => block.shape === "box" && block.minX > -16);
+    const z = (wall.minZ + wall.maxZ) / 2;
+    const from = { x: wall.minX - 3, z };
+    const against = { x: wall.minX - 0.3, z };
+    expect(targetOf(ground, "ruins3", from, [against])).toBe(against);
+    expect(targetOf(ground, "ruins3", from, [against], 1)).toBeNull();
+  });
+
+  test("walks away from the edge until the monster has followed it off", async () => {
+    const seen = { me: { ...me, heading: -Math.PI / 2 }, now: 10_000, monsters: [{ id: 1, ...pinned, bornAt: 0 }] };
+    vi.stubGlobal("window", { seen });
+    const held = new Set();
+    const step = () => {
+      seen.now += 50;
+      const by = (held.has("ArrowRight") ? 0.15 : 0) - (held.has("ArrowLeft") ? 0.15 : 0);
+      seen.me.x += by;
+      if (by !== 0) seen.me.heading = (Math.sign(by) * Math.PI) / 2;
+      const [mummy] = seen.monsters;
+      const away = seen.me.x - mummy.x;
+      if (Math.abs(away) > 1.2) seen.monsters = [{ ...mummy, x: mummy.x + Math.sign(away) * 0.1, z: seen.me.z }];
+    };
+    const waitForFunction = async (ready, given) => {
+      for (let n = 0; !ready(given); n++) {
+        if (n > 200) throw new Error("timed out");
+        step();
+      }
+    };
+    const down = async (key) => {
+      held.add(key);
+      seen.me.z += key === "ArrowUp" ? -0.25 : key === "ArrowDown" ? 0.25 : 0;
+    };
+    const page = { evaluate: async (fn, given) => fn(given), waitForFunction, waitForTimeout: async () => {}, keyboard: { down, up: async (key) => void held.delete(key) } };
+    expect(await lineUp(page, "ruins3", { side: 0.3, ahead: { min: 1.5, max: 2.8 }, spawnMs: 1000, room: 1 })).toBe("ArrowLeft");
+    expect(seen.monsters[0].x).toBeGreaterThanOrEqual(-16);
+  });
+});
