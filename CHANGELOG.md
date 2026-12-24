@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.258] - 2026-12-25
+
+### Changed
+- **Who changes Finance settings.** Only admins and the Finance Head set the Budget Manager and the Director approval amounts. The Finance Head's delegate sees them read only.
+
 ## [2.17.257] - 2026-12-25
 
 ### Fixed
