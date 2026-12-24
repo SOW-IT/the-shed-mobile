@@ -4,7 +4,7 @@ import type { PlainsMap } from "../../../shared/plains";
  * Maps not on the World map: none since The Metro took its panel (Daniel, 16 Dec 2026: "Second box, map bigger"). A map
  * listed here has no spot and no teleport; you walk in.
  */
-export const OFF_MAP = [] as const satisfies readonly PlainsMap[];
+export const OFF_MAP = ["temple"] as const satisfies readonly PlainsMap[];
 export type MapPlace = "garden" | Exclude<PlainsMap, (typeof OFF_MAP)[number]>;
 export const isMapPlace = <P extends "garden" | PlainsMap>(place: P): place is Extract<P, MapPlace> => !(OFF_MAP as readonly string[]).includes(place);
 type At = { x: number; y: number };

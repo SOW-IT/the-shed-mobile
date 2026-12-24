@@ -21,7 +21,7 @@ const apart = (a: Box, b: Box) => a.right <= b.left || b.right <= a.left || a.bo
 
 describe("the World map's layout", () => {
   test("every map and the Garden has a spot, The Metro's too since its panel (Daniel, 16 Dec 2026); and no spot's dot, name, level or 'You are here' tag covers another's", () => {
-    expect(OFF_MAP).toEqual([]);
+    expect(OFF_MAP).toEqual(["temple"]);
     expect(new Set(places)).toEqual(new Set(["garden", ...PLAINS_MAPS.filter((map) => !(OFF_MAP as readonly string[]).includes(map))]));
     for (const a of places) {
       for (const b of places) {
