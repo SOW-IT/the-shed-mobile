@@ -1502,12 +1502,17 @@ describe("listStaffProfiles directory name fallback", () => {
 });
 
 describe("listUnassignedUsers", () => {
-  test("only an admin can read it", async () => {
+  test("staff who aren't admins can't read it", async () => {
     const t = await setup();
-    await t.run((ctx) => ctx.db.insert("users", { email: "staffer@sow.org.au" }));
+    await asUser(t, ADMIN).mutation(api.admin.setStaffProfile, {
+      year: YEAR,
+      email: "staffer@sow.org.au",
+      roles: ["Staff"],
+      department: "Marketing",
+    });
     await expect(
       asUser(t, "staffer@sow.org.au").query(api.admin.listUnassignedUsers, { year: YEAR }),
-    ).rejects.toThrow(/admin/i);
+    ).rejects.toThrow(/Only admins/);
     expect(await t.query(api.admin.listUnassignedUsers, { year: YEAR })).toBeNull();
   });
 });
