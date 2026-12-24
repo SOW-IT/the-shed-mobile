@@ -6,10 +6,10 @@ import Reanimated, { useAnimatedStyle } from "react-native-reanimated";
 import { api } from "../../../convex/_generated/api";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { sydneyDayKey } from "@shared/calendar";
-import { dungeonRefusal, REVIVE_REACH, type DungeonReward } from "@shared/plainsDungeon";
-import { offCopy, readyTitle, refusalCopy, TEMPLE_COPY, TEMPLE_TITLE, wonCopy } from "@shared/plainsDungeonCopy";
+import { dungeonRefusal, DUNGEON_SPECS, REVIVE_REACH, type DungeonReward } from "@shared/plainsDungeon";
+import { DUNGEON_COPY, offCopy, readyTitle, refusalCopy, wonCopy, type DungeonCopy } from "@shared/plainsDungeonCopy";
 import { GEAR } from "@shared/plainsGear";
-import { DANIEL_KIM } from "@shared/world";
+import type { DungeonPlace } from "@shared/world";
 import { useWebFocusTrap } from "../Overlays";
 import { garden, glass, hud, plains as colours } from "../palette";
 import { useEasedFrame } from "./drawn";
@@ -25,13 +25,13 @@ const GROUND_DEPTH = -100_000;
 
 const DAY_CHECK_MS = 30_000;
 
-const useTemple = () => {
+const useTemple = (dungeon: DungeonPlace) => {
   const [day, setDay] = useState(() => sydneyDayKey(Date.now()));
   useEffect(() => {
     const timer = setInterval(() => setDay(sydneyDayKey(Date.now())), DAY_CHECK_MS);
     return () => clearInterval(timer);
   }, []);
-  return useQuery(api.plainsDungeon.mine, { day });
+  return useQuery(api.plainsDungeon.mine, { day, dungeon });
 };
 
 const failure = (e: unknown) => (e instanceof ConvexError ? String(e.data) : "That didn't go through. Try again.");
@@ -57,37 +57,39 @@ const useSending = () => {
   return { busy, error, send };
 };
 
-export const TempleTab = ({ onAsked }: { onAsked: () => void }) => {
+export const TempleTab = ({ dungeon, onAsked }: { dungeon: DungeonPlace; onAsked: () => void }) => {
+  const copy = DUNGEON_COPY[dungeon];
+  const prize = DUNGEON_SPECS[dungeon].prize?.item;
   const party = useQuery(api.plainsParty.mine, {});
-  const temple = useTemple();
+  const temple = useTemple(dungeon);
   const ask = useMutation(api.plainsDungeon.ask);
   const { busy, error, send } = useSending();
   const waiting = party === undefined || temple === undefined;
-  const refused = waiting ? null : dungeonRefusal(party?.me ?? "", party?.leader ?? null, party?.members ?? [], DANIEL_KIM.place);
+  const refused = waiting ? null : dungeonRefusal(party?.me ?? "", party?.leader ?? null, party?.members ?? [], dungeon);
   const off = busy || waiting || refused !== null;
   return (
     <>
       <SharpScrollView style={styles.scroll} contentContainerStyle={styles.body} testID="temple-tab">
-        <Text style={styles.heading}>{TEMPLE_TITLE}</Text>
-        <Text style={styles.text}>{TEMPLE_COPY.intro}</Text>
+        <Text style={styles.heading}>{copy.title}</Text>
+        <Text style={styles.text}>{copy.intro}</Text>
         {temple ? (
           <View style={styles.reward} testID={temple.fullReward ? "temple-reward-full" : "temple-reward-less"}>
-            <GearThumb item="idol-mask" size={34} />
+            {prize ? <GearThumb item={prize} size={34} /> : null}
             <View style={styles.grow}>
-              <Text style={styles.rewardText}>{temple.fullReward ? TEMPLE_COPY.rewardFull : TEMPLE_COPY.rewardLess}</Text>
-              {temple.fullReward ? <Text style={styles.small}>{TEMPLE_COPY.rewardLossNote}</Text> : null}
+              <Text style={styles.rewardText}>{temple.fullReward ? copy.rewardFull : copy.rewardLess}</Text>
+              {temple.fullReward ? <Text style={styles.small}>{copy.rewardLossNote}</Text> : null}
             </View>
           </View>
         ) : null}
-        <Text style={styles.text}>{TEMPLE_COPY.howItGoes}</Text>
-        <Text style={styles.text}>{TEMPLE_COPY.downRule}</Text>
+        <Text style={styles.text}>{copy.howItGoes}</Text>
+        <Text style={styles.text}>{copy.downRule}</Text>
       </SharpScrollView>
       <View style={styles.bar}>
         <Text style={[styles.barText, error ? styles.error : null]} testID="temple-refusal">
-          {error ?? (refused ? refusalCopy(refused) : "")}
+          {error ?? (refused ? refusalCopy(refused, dungeon) : "")}
         </Text>
-        <TapBox look={styles.start} dim={off} disabled={off} accessibilityRole="button" onPress={() => void send(() => ask({}).then(onAsked))} testID="temple-start">
-          <Text style={styles.startText}>{TEMPLE_COPY.start}</Text>
+        <TapBox look={styles.start} dim={off} disabled={off} accessibilityRole="button" onPress={() => void send(() => ask({ dungeon }).then(onAsked))} testID="temple-start">
+          <Text style={styles.startText}>{copy.start}</Text>
         </TapBox>
       </View>
     </>
@@ -105,8 +107,9 @@ const Countdown = ({ until }: { until: number }) => {
   return <Text style={styles.count} testID="temple-ready-left">{`${left}s`}</Text>;
 };
 
-export const TempleRun = ({ entering, onEnter }: { entering: boolean; onEnter: () => void }) => {
-  const run = useTemple()?.run ?? null;
+export const TempleRun = ({ dungeon, entering, onEnter }: { dungeon: DungeonPlace; entering: boolean; onEnter: () => void }) => {
+  const copy = DUNGEON_COPY[dungeon];
+  const run = useTemple(dungeon)?.run ?? null;
   const answer = useMutation(api.plainsDungeon.answer);
   const { busy, error, send } = useSending();
   const enterRef = useRef(onEnter);
@@ -130,9 +133,9 @@ export const TempleRun = ({ entering, onEnter }: { entering: boolean; onEnter: (
   return (
     <View pointerEvents="box-none" style={styles.over}>
       <PopIn style={styles.card} testID="temple-ready">
-        <Text style={styles.title}>{run.status === "running" || run.me === run.leaderId ? TEMPLE_TITLE : readyTitle(leader?.name ?? "Your leader")}</Text>
-        <Text style={styles.cardText}>{run.status === "running" ? TEMPLE_COPY.allReady : mine?.ready ? TEMPLE_COPY.waiting : TEMPLE_COPY.readyBody}</Text>
-        <Text style={styles.cardSmall}>{TEMPLE_COPY.readyRule}</Text>
+        <Text style={styles.title}>{run.status === "running" || run.me === run.leaderId ? copy.title : readyTitle(leader?.name ?? "Your leader")}</Text>
+        <Text style={styles.cardText}>{run.status === "running" ? copy.allReady : mine?.ready ? copy.waiting : copy.readyBody}</Text>
+        <Text style={styles.cardSmall}>{copy.readyRule}</Text>
         <View style={styles.members}>
           {run.members.map((member) => (
             <View key={member.userId} style={[styles.member, member.ready || run.status === "running" ? styles.memberReady : null]} accessible accessibilityLabel={`${member.name}, ${member.ready ? "ready" : "not ready yet"}`}>
@@ -145,12 +148,12 @@ export const TempleRun = ({ entering, onEnter }: { entering: boolean; onEnter: (
         <View style={styles.buttons}>
           {run.status === "asking" ? (
             <TapBox look={styles.quiet} accessibilityRole="button" disabled={busy} onPress={() => reply(false)} testID="temple-not-now">
-              <Text style={styles.quietText}>{TEMPLE_COPY.readyNo}</Text>
+              <Text style={styles.quietText}>{copy.readyNo}</Text>
             </TapBox>
           ) : null}
           {(run.status === "asking" && !mine?.ready) || (run.status === "running" && !entering) ? (
             <TapBox look={styles.go} accessibilityRole="button" disabled={busy} onPress={() => (run.status === "running" ? onEnter() : reply(true))} testID="temple-ready-yes">
-              <Text style={styles.goText}>{run.status === "running" ? TEMPLE_COPY.enter : TEMPLE_COPY.readyYes}</Text>
+              <Text style={styles.goText}>{run.status === "running" ? copy.enter : copy.readyYes}</Text>
             </TapBox>
           ) : null}
         </View>
@@ -179,7 +182,7 @@ export const DownRings = memo(function DownRings({ frames, cam }: { frames: Fram
   );
 });
 
-const Result = ({ title, reward, line, leaving, onLeave, testID }: { title: string; reward: DungeonReward | null; line: string | null; leaving: boolean; onLeave: () => void; testID: string }) => {
+const Result = ({ copy, title, reward, line, leaving, onLeave, testID }: { copy: DungeonCopy; title: string; reward: DungeonReward | null; line: string | null; leaving: boolean; onLeave: () => void; testID: string }) => {
   const box = useWebFocusTrap(true);
   return (
     <View style={styles.scrim} testID={testID}>
@@ -194,9 +197,9 @@ const Result = ({ title, reward, line, leaving, onLeave, testID }: { title: stri
               <Text style={styles.foundText}>{GEAR[item].name}</Text>
             </View>
           ))}
-          {reward && reward.gear.length === 0 ? <Text style={styles.cardText}>{TEMPLE_COPY.noDrop}</Text> : null}
+          {reward && reward.gear.length === 0 ? <Text style={styles.cardText}>{copy.noDrop}</Text> : null}
           <TapBox look={styles.go} accessibilityRole="button" disabled={leaving} onPress={onLeave} testID="temple-leave">
-            <Text style={styles.goText}>{TEMPLE_COPY.leave}</Text>
+            <Text style={styles.goText}>{copy.leave}</Text>
           </TapBox>
         </View>
       </PopIn>
@@ -204,15 +207,16 @@ const Result = ({ title, reward, line, leaving, onLeave, testID }: { title: stri
   );
 };
 
-export const TempleHud = ({ frames, fade, at, reward, leaving, onLeave }: { frames: Frames<FieldView>; fade: (view: FieldView, box: { left: number; top: number; width: number; height: number }) => number; at: { left: number; top: number; width: number }; reward: DungeonReward | null; leaving: boolean; onLeave: () => void }) => {
+export const TempleHud = ({ dungeon, frames, fade, at, reward, leaving, onLeave }: { dungeon: DungeonPlace; frames: Frames<FieldView>; fade: (view: FieldView, box: { left: number; top: number; width: number; height: number }) => number; at: { left: number; top: number; width: number }; reward: DungeonReward | null; leaving: boolean; onLeave: () => void }) => {
   const sign = useFrame(frames, templeSign, sameSign);
-  const temple = useTemple();
+  const copy = DUNGEON_COPY[dungeon];
+  const temple = useTemple(dungeon);
   const [height, setHeight] = useState(0);
   const opacity = useEasedFrame(frames, (view) => (view && height > 0 ? fade(view, { ...at, height }) : 1));
   const faded = useAnimatedStyle(() => ({ opacity: opacity.value }));
   if (!sign) return null;
-  if (sign.stage === "won") return <Result testID="temple-won" title={TEMPLE_COPY.won} reward={reward} line={null} leaving={leaving} onLeave={onLeave} />;
-  if (sign.stage === "lost") return <Result testID="temple-lost" title={TEMPLE_COPY.lostTitle} reward={null} line={temple?.fullReward === false ? TEMPLE_COPY.lostLess : TEMPLE_COPY.lostFull} leaving={leaving} onLeave={onLeave} />;
+  if (sign.stage === "won") return <Result copy={copy} testID="temple-won" title={copy.won} reward={reward} line={null} leaving={leaving} onLeave={onLeave} />;
+  if (sign.stage === "lost") return <Result copy={copy} testID="temple-lost" title={copy.lostTitle} reward={null} line={temple?.fullReward === false ? copy.lostLess : copy.lostFull} leaving={leaving} onLeave={onLeave} />;
   return (
     <>
       <Reanimated.View pointerEvents="none" style={[styles.pill, { left: at.left, top: at.top, maxWidth: at.width }, faded]} onLayout={(e) => setHeight(e.nativeEvent.layout.height)} testID="temple-hud">
@@ -227,8 +231,8 @@ export const TempleHud = ({ frames, fade, at, reward, leaving, onLeave }: { fram
       {sign.down ? (
         <View pointerEvents="none" style={styles.overTop} testID="temple-you-down">
           <View style={styles.downCard}>
-            <Text style={styles.downTitle}>{TEMPLE_COPY.downTitle}</Text>
-            <Text style={styles.downBody}>{TEMPLE_COPY.downBody}</Text>
+            <Text style={styles.downTitle}>{copy.downTitle}</Text>
+            <Text style={styles.downBody}>{copy.downBody}</Text>
           </View>
         </View>
       ) : null}

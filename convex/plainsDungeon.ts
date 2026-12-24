@@ -9,7 +9,7 @@ import { MAX_COPY } from "../shared/plainsRoom";
 import { sydneyDayKey } from "../shared/calendar";
 import { shortName } from "../shared/names";
 import { PARTY_MAX, type PartyView } from "../shared/plainsParty";
-import { DANIEL_KIM, TEMPLE } from "../shared/world";
+import { DUNGEON_DOOR, isDungeonPlace, type DungeonPlace } from "../shared/world";
 import { optionalEmail, requireEmail, type Ctx } from "./model";
 import { partyOfEmail, partyOfUser } from "./plainsParty";
 import { profileOf } from "./plainsRest";
@@ -18,6 +18,10 @@ import { memberByEmail, nameFor } from "./world";
 const RUN_MS = 60 * 60_000;
 const CALLED_OFF_SHOWN_MS = 12_000;
 const RUN_ROWS = 2 * PARTY_MAX;
+
+const dungeonArg = v.optional(v.union(v.literal("temple"), v.literal("cellar")));
+const FIRST_DUNGEON: DungeonPlace = "temple";
+const dungeonOf = (run: Pick<Doc<"plainsDungeonRuns">, "dungeon">): DungeonPlace => run.dungeon ?? FIRST_DUNGEON;
 
 const mineOf = (ctx: Ctx, email: string) =>
   ctx.db
@@ -57,7 +61,7 @@ export const leaveRun = async (ctx: MutationCtx, email: string) => {
 };
 
 export const heldByRun = async (ctx: Ctx, room: Doc<"worldRooms">) =>
-  room.place === TEMPLE &&
+  isDungeonPlace(room.place) &&
   (await ctx.db
     .query("plainsDungeonRuns")
     .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
@@ -69,47 +73,48 @@ const leftParty = async (ctx: Ctx, run: Doc<"plainsDungeonRuns">, rows: Doc<"pla
   return rows.find((row) => !party.members.includes(row.userId));
 };
 
-const goingRun = async (ctx: Ctx, email: string) => {
+const goingRun = async (ctx: Ctx, email: string, dungeon: DungeonPlace) => {
   const mine = await mineOf(ctx, email);
   const run = mine && (await ctx.db.get("plainsDungeonRuns", mine.runId));
-  return run && (run.status === "running" || run.status === "over") ? run : null;
+  return run && dungeonOf(run) === dungeon && (run.status === "running" || run.status === "over") ? run : null;
 };
 
-export const mayEnterTemple = async (ctx: Ctx, email: string, now: number) => {
-  const run = await goingRun(ctx, email);
+export const mayEnterDungeon = async (ctx: Ctx, email: string, dungeon: DungeonPlace, now: number) => {
+  const run = await goingRun(ctx, email, dungeon);
   return run !== null && run.expiresAt > now;
 };
 
-export const templeRoom = async (ctx: MutationCtx, email: string, now: number): Promise<Doc<"worldRooms"> | null> => {
-  const run = await goingRun(ctx, email);
+export const dungeonRoom = async (ctx: MutationCtx, email: string, dungeon: DungeonPlace, now: number): Promise<Doc<"worldRooms"> | null> => {
+  const run = await goingRun(ctx, email, dungeon);
   if (!run || run.expiresAt <= now) return null;
   const kept = run.roomId && (await ctx.db.get("worldRooms", run.roomId));
   if (kept) return kept;
   const rooms = await ctx.db
     .query("worldRooms")
-    .withIndex("by_place_and_instance", (q) => q.eq("place", TEMPLE))
+    .withIndex("by_place_and_instance", (q) => q.eq("place", dungeon))
     .take(MAX_COPY);
   const used = new Set(rooms.map((room) => room.instance));
   let instance = 1;
   while (used.has(instance)) instance += 1;
   if (instance > MAX_COPY) return null;
-  const roomId = await ctx.db.insert("worldRooms", { place: TEMPLE, instance, memberCount: 0 });
+  const roomId = await ctx.db.insert("worldRooms", { place: dungeon, instance, memberCount: 0 });
   await ctx.db.patch("plainsDungeonRuns", run._id, { roomId });
   return await ctx.db.get("worldRooms", roomId);
 };
 
-export const dungeonJoined = async (ctx: Ctx, email: string, profile: Pick<Doc<"plainsProfiles">, "temple"> | null): Promise<{ run: DungeonStart & { id: Id<"plainsDungeonRuns"> }; wonOn?: string } | null> => {
-  const run = await goingRun(ctx, email);
+export const dungeonJoined = async (ctx: Ctx, email: string, dungeon: DungeonPlace, profile: Pick<Doc<"plainsProfiles">, DungeonPlace> | null): Promise<{ run: DungeonStart & { id: Id<"plainsDungeonRuns"> }; wonOn?: string } | null> => {
+  const run = await goingRun(ctx, email, dungeon);
   if (!run) return null;
   const room = run.roomId && (await ctx.db.get("worldRooms", run.roomId));
-  return { run: { id: run._id, since: room ? room._creationTime : run._creationTime, level: run.level, size: run.size, ...(room ? { copy: room.instance } : {}), ...(run.status === "over" ? { over: true } : {}) }, ...(profile?.temple ? { wonOn: profile.temple.day } : {}) };
+  const last = profile?.[dungeon];
+  return { run: { id: run._id, since: room ? room._creationTime : run._creationTime, level: run.level, size: run.size, ...(room ? { copy: room.instance } : {}), ...(run.status === "over" ? { over: true } : {}) }, ...(last ? { wonOn: last.day } : {}) };
 };
 
-export const templeWon = async (ctx: MutationCtx, runId: string | undefined, saved: Pick<Doc<"plainsProfiles">, "temple">, wonAt: number) => {
+export const dungeonWon = async (ctx: MutationCtx, runId: string | undefined, saved: Doc<"plainsProfiles">[DungeonPlace], wonAt: number) => {
   const id = runId === undefined ? null : ctx.db.normalizeId("plainsDungeonRuns", runId);
   const run = id && (await ctx.db.get("plainsDungeonRuns", id));
   if (run?.status === "running") await ctx.db.patch("plainsDungeonRuns", run._id, { status: "over" });
-  return { temple: afterWin(saved.temple, sydneyDayKey(wonAt)) };
+  return afterWin(saved, sydneyDayKey(wonAt));
 };
 
 const peopleOf = async (ctx: Ctx, party: PartyView): Promise<(DungeonMember & { email: string })[]> => {
@@ -126,25 +131,26 @@ const peopleOf = async (ctx: Ctx, party: PartyView): Promise<(DungeonMember & { 
   return people.flat();
 };
 
-const readyToGo = async (ctx: Ctx, me: string, party: PartyView | null) => {
+const readyToGo = async (ctx: Ctx, me: string, party: PartyView | null, dungeon: DungeonPlace) => {
   const people = party ? await peopleOf(ctx, party) : [];
-  return { people, refused: dungeonRefusal(me, party?.leader ?? null, people, DANIEL_KIM.place) };
+  return { people, refused: dungeonRefusal(me, party?.leader ?? null, people, dungeon) };
 };
 
 export const ask = mutation({
-  args: {},
+  args: { dungeon: dungeonArg },
   returns: v.null(),
-  handler: async (ctx) => {
+  handler: async (ctx, { dungeon = FIRST_DUNGEON }) => {
     const email = await requireEmail(ctx);
     const found = await partyOfEmail(ctx, email);
-    const { people, refused } = await readyToGo(ctx, found?.me ?? "", found?.party ?? null);
-    if (refused || !found) throw new ConvexError(refusalCopy(refused ?? { why: "needParty" }));
+    const { people, refused } = await readyToGo(ctx, found?.me ?? "", found?.party ?? null, dungeon);
+    if (refused || !found) throw new ConvexError(refusalCopy(refused ?? { why: "needParty" }, dungeon));
     const now = Date.now();
     const mine = await mineOf(ctx, email);
     const open = mine && (await ctx.db.get("plainsDungeonRuns", mine.runId));
-    if (open?.status === "asking" && open.leaderId === found.me && open.expiresAt > now) return null;
+    if (open?.status === "asking" && open.leaderId === found.me && dungeonOf(open) === dungeon && open.expiresAt > now) return null;
     for (const person of people) await leaveRun(ctx, person.email);
     const run = await ctx.db.insert("plainsDungeonRuns", {
+      dungeon,
       leaderId: found.me,
       level: dungeonLevel(people.map((person) => person.level)),
       size: people.length,
@@ -180,7 +186,7 @@ export const answer = mutation({
     }
     for (const row of rows) {
       const member = await memberByEmail(ctx, row.email);
-      if (member?.place === DANIEL_KIM.place) continue;
+      if (member?.place === DUNGEON_DOOR[dungeonOf(run)]) continue;
       await callOff(ctx, run, "calledOff", row.name);
       return null;
     }
@@ -212,7 +218,7 @@ export const clear = internalMutation({
 });
 
 export const mine = query({
-  args: { day: v.string() },
+  args: { day: v.string(), dungeon: dungeonArg },
   returns: v.object({
     fullReward: v.boolean(),
     run: v.union(
@@ -228,13 +234,13 @@ export const mine = query({
       }),
     ),
   }),
-  handler: async (ctx, { day }) => {
+  handler: async (ctx, { day, dungeon = FIRST_DUNGEON }) => {
     const email = await optionalEmail(ctx);
     if (!email) return { fullReward: true, run: null };
-    const fullReward = winsToday((await profileOf(ctx, email))?.temple, day) === 0;
+    const fullReward = winsToday((await profileOf(ctx, email))?.[dungeon], day) === 0;
     const mine = await mineOf(ctx, email);
     const run = mine && (await ctx.db.get("plainsDungeonRuns", mine.runId));
-    if (!mine || !run) return { fullReward, run: null };
+    if (!mine || !run || dungeonOf(run) !== dungeon) return { fullReward, run: null };
     const members = (await rowsOf(ctx, run._id)).map(({ userId, name, ready }) => ({ userId, name, ready }));
     return { fullReward, run: { id: run._id, status: run.status, me: mine.userId, leaderId: run.leaderId, expiresAt: run.expiresAt, ...(run.off ? { off: run.off } : {}), members } };
   },

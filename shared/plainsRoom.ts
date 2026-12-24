@@ -84,7 +84,7 @@ import { slotsFor, type Slots } from "./plainsHud";
 import { deltaOf, NO_KEYS, PROFILE_KEYS, type Delta, type FieldTexts, type SentFields } from "./plainsDelta";
 import type { Look } from "./world";
 import { sydneyDayKey } from "./calendar";
-import { isIdol, leaveDungeon, paidIn, returnToDungeon, standBeforeLeaving, wonLater, dungeonArrival, dungeonSeen, isWithParty, type DungeonPaid, type DungeonReward, type DungeonSeen, type DungeonStart } from "./plainsDungeon";
+import { isLastBoss, leaveDungeon, paidIn, returnToDungeon, standBeforeLeaving, wonLater, dungeonArrival, dungeonSeen, isWithParty, type DungeonPaid, type DungeonReward, type DungeonSeen, type DungeonStart } from "./plainsDungeon";
 import { isPartyAskKind, PARTY_ASK_MS, PARTY_MAX, type PartyAskKind, type PartyRefusal, type PartyView } from "./plainsParty";
 
 export const ROOM_CAP = 20;
@@ -112,7 +112,7 @@ const USUAL_SLIP_MS = 50;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
 
-const idolDays = (claim: Claim) => Object.entries(claim.killedAt ?? {}).flatMap(([kind, times]) => (isIdol(kind as MonsterKind) ? (times ?? []).map((at) => sydneyDayKey(at)) : []));
+const bossDays = (claim: Claim) => Object.entries(claim.killedAt ?? {}).flatMap(([kind, times]) => (isLastBoss(kind as MonsterKind) ? (times ?? []).map((at) => sydneyDayKey(at)) : []));
 
 export type Joined = { name: string; look: Look; member?: string; level: number; exp: number; batch: number; spoils: Record<string, number>; gear?: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobUpgrades?: unknown; classRanks?: unknown; jobSince?: number; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[]; party?: PartyView | null; combat?: unknown; dungeon?: { run: DungeonStart; wonOn?: string } };
 export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; gear?: Record<string, number>; quests?: Record<string, QuestState>; replaced?: boolean; wonOn?: string };
@@ -541,7 +541,7 @@ export class PlainsRoom<Conn> {
     const queued = (left?.unsent ?? []).filter((sent) => sent.batch > savedUpTo(sent, joined));
     const run = this.field.dungeon;
     if (dungeon && run) {
-      for (const day of [dungeon.wonOn, ...queued.flatMap(idolDays)]) wonLater(run, userId, day);
+      for (const day of [dungeon.wonOn, ...queued.flatMap(bossDays)]) wonLater(run, userId, day);
       returnToDungeon(run, userId);
       if (this.paid?.id === run.id) Object.assign(run, this.paid);
       this.paid = null;
@@ -1053,7 +1053,7 @@ export class PlainsRoom<Conn> {
     player.batch += 1;
     const party = player.partyPeak;
     player.partyPeak = 1 + (this.field ? matesIn(this.field, player.id).length : 0);
-    const run = Object.entries(claim.killsBy).some(([kind, n]) => isIdol(kind as MonsterKind) && (n ?? 0) > 0) ? this.field?.dungeon?.id : undefined;
+    const run = Object.entries(claim.killsBy).some(([kind, n]) => isLastBoss(kind as MonsterKind) && (n ?? 0) > 0) ? this.field?.dungeon?.id : undefined;
     const sent: Claim = {
       ...(player.visit === undefined ? {} : { visit: player.visit }),
       batch: player.batch,

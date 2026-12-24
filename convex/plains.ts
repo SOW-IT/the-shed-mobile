@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
-import { acceptClaim, dungeonWins, isDungeon, classQuestExp, gainExp, GIANT_SNAIL_KIND, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, questReady, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId, type PlainsMap } from "../shared/plains";
+import { acceptClaim, dungeonWins, classQuestExp, gainExp, GIANT_SNAIL_KIND, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, questReady, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId, type PlainsMap } from "../shared/plains";
 import { canEquip, classLockOf, classWeaponOf, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearCatalogue, type GearSlot, type GearSpec } from "../shared/plainsGear";
 import { canChooseClassVersion, canRaiseJobSkill, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, classLearnedOf, isJobSkillId, oldUnits, ranksBackOf, JOB_MIN_LEVEL, JOB_RESET_COINS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobArticle, jobOf, jobPointsLeft, JOBS, jobSkillLevel, opensAtOf, pathReset, raisedJobSkill, rootOf, upgradeFrom, upgradeState, type Job, type LearnedJobSkills } from "../shared/plainsJobs";
 import { afterDrinking, isPotionId, packPrice, packsThatFit, POTION_CARRY_MAX, POTIONS, potionsOf } from "../shared/plainsPotions";
@@ -22,8 +22,9 @@ import { plainsHudValidator } from "./plainsHudData";
 import { plainsCombatValidator } from "./plainsCombatData";
 import { combatOf, laterCooldowns, runningCooldowns, withoutMeter } from "../shared/plainsCombat";
 import { partyOfUser, partyViewValidator } from "./plainsParty";
-import { ANGRY_IDOL_KIND, IDOL_KIND } from "../shared/plainsDungeon";
-import { dungeonJoined, templeWon } from "./plainsDungeon";
+import { lastBossKinds } from "../shared/plainsDungeon";
+import { isDungeonPlace, type DungeonPlace } from "../shared/world";
+import { dungeonJoined, dungeonWon } from "./plainsDungeon";
 
 
 const questShown = v.object({ kills: v.number(), killsBy: v.optional(v.record(v.string(), v.number())), acceptedAt: v.number(), doneAt: v.optional(v.number()) });
@@ -219,9 +220,13 @@ export const freshRow = (email: string, now: number): Omit<Doc<"plainsProfiles">
   savedAt: now,
 });
 
-const idolKilledAt = (claim: Claim) => [IDOL_KIND, ANGRY_IDOL_KIND].flatMap((kind) => claim.killedAt?.[kind] ?? []);
+const bossKilledAt = (map: DungeonPlace, claim: Claim) => lastBossKinds(map).flatMap((kind) => claim.killedAt?.[kind] ?? []);
 
-const wonOnOf = (map: PlainsMap, temple: Doc<"plainsProfiles">["temple"]) => (isDungeon(map) && temple ? { wonOn: temple.day } : {});
+type DungeonDays = Pick<Doc<"plainsProfiles">, DungeonPlace>;
+const wonOnOf = (map: PlainsMap, days: DungeonDays) => {
+  const last = isDungeonPlace(map) ? days[map] : undefined;
+  return last ? { wonOn: last.day } : {};
+};
 
 const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim: Claim, now: number) => {
   if (!isPlainsMap(map)) throw new ConvexError("That isn't a map in the fields.");
@@ -234,13 +239,13 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   const stale = visit !== undefined && overtaken(visits, visit.visit);
   const replaced = stale ? { replaced: true } : {};
   const done = visit ? visit.batch : saved.batch;
-  if (claim.batch <= done) return { ...settledProgress(saved), batch: done, lost: 0, spoils: saved.spoils, gear: saved.gear ?? {}, ...(Object.keys(saved.quests ?? {}).length > 0 ? { quests: saved.quests } : {}), ...wonOnOf(map, saved.temple), ...replaced };
+  if (claim.batch <= done) return { ...settledProgress(saved), batch: done, lost: 0, spoils: saved.spoils, gear: saved.gear ?? {}, ...(Object.keys(saved.quests ?? {}).length > 0 ? { quests: saved.quests } : {}), ...wonOnOf(map, saved), ...replaced };
   const after = acceptClaim(map, saved, claim, now);
   const spoils = { ...saved.spoils };
   for (const [id, count] of Object.entries(after.spoils)) spoils[id] = (spoils[id] ?? 0) + (count ?? 0);
   const gear = { ...(saved.gear ?? {}) };
   for (const [id, count] of Object.entries(after.gear)) gear[id] = (gear[id] ?? 0) + (count ?? 0);
-  const won: Partial<Pick<Doc<"plainsProfiles">, "temple">> = isDungeon(map) && dungeonWins(after.killsBy) > 0 ? await templeWon(ctx, claim.run, saved, Math.min(now, ...idolKilledAt(claim))) : {};
+  const won: DungeonDays = isDungeonPlace(map) && dungeonWins(map, after.killsBy) > 0 ? { [map]: await dungeonWon(ctx, claim.run, saved[map], Math.min(now, ...bossKilledAt(map, claim))) } : {};
   const drank = Object.keys(after.potions).length > 0;
   const potions = afterDrinking(potionsOf(saved.potions), after.potions);
   const progressed = questsAfterKills(saved.quests ?? {}, after.killsBy, claim.killedAt, map);
@@ -278,7 +283,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   };
   if (row) await ctx.db.patch("plainsProfiles", row._id, next);
   else await ctx.db.insert("plainsProfiles", { email, ...next });
-  return { level: next.level, exp: next.exp, batch: claim.batch, lost: after.lost, spoils, gear, ...(Object.keys(progressed.quests).length > 0 ? { quests: progressed.quests } : {}), ...wonOnOf(map, won.temple ?? saved.temple), ...replaced };
+  return { level: next.level, exp: next.exp, batch: claim.batch, lost: after.lost, spoils, gear, ...(Object.keys(progressed.quests).length > 0 ? { quests: progressed.quests } : {}), ...wonOnOf(map, { ...saved, ...won }), ...replaced };
 };
 
 const claimArgs = {
@@ -395,8 +400,8 @@ const joining = async (ctx: Ctx, userId: string, map: string, now: number) => {
   const member = await memberByEmail(ctx, email);
   if (!member || member.place !== map) return null;
   const row = await profileOf(ctx, email);
-  const dungeon = isDungeon(map) ? await dungeonJoined(ctx, email, row) : null;
-  if (isDungeon(map) && !dungeon) return null;
+  const dungeon = isDungeonPlace(map) ? await dungeonJoined(ctx, email, map, row) : null;
+  if (isDungeonPlace(map) && !dungeon) return null;
   const progress = row ? { ...settledProgress(row), batch: row.batch, spoils: row.spoils, gear: row.gear ?? {} } : FRESH;
   const job = jobOf(row?.job);
   const equipped = equippedFor(row?.equipped, progress.level, row?.gear ?? {}, job);
