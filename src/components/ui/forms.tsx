@@ -12,6 +12,7 @@ import { segmentFont } from "./segmentFont";
 import { BADGE_MAX_FONT_SCALE, styles } from "./styles";
 import { useSwipeToClose } from "./swipeToClose";
 import { domNode } from "@/lib/webOnly";
+import { spokenState } from "@/lib/spokenState";
 
 const MAX_WEB_MULTILINE_HEIGHT = 320;
 
@@ -343,7 +344,7 @@ export const OptionRow = ({
       ]}
       onPress={onPress}
       accessibilityRole={multi ? "checkbox" : "radio"}
-      accessibilityState={{ checked: selected }}
+      {...spokenState({ checked: selected })}
       accessibilityLabel={[label, detail, badge?.toLowerCase()].filter(Boolean).join(", ")}
     >
       <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
@@ -409,7 +410,7 @@ export const Checkbox = ({
     <Pressable
       onPress={onToggle}
       accessibilityRole="checkbox"
-      accessibilityState={{ checked }}
+      {...spokenState({ checked })}
       accessibilityLabel={label}
       style={({ pressed }) => [
         styles.checkboxRow,
@@ -685,9 +686,8 @@ export const Segmented = ({
             style={styles.segment}
             onPress={() => onChange(segment.key)}
             accessibilityLabel={segment.accessibilityLabel}
-            accessibilityRole={segment.accessibilityLabel ? "button" : undefined}
-            accessibilityState={segment.accessibilityLabel ? { selected } : undefined}
-            {...(segment.accessibilityLabel ? { "aria-pressed": selected } : null)}
+            accessibilityRole="button"
+            {...spokenState({ pressed: selected })}
             testID={segment.accessibilityLabel ? `segment-${segment.key}` : undefined}
           >
             <Text

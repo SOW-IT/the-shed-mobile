@@ -10,6 +10,7 @@ import {
 } from "../../../shared/weeklyInsightsView";
 import { togglePicked } from "../../../shared/churches";
 import { keyed } from "@/lib/listKeys";
+import { spokenState } from "@/lib/spokenState";
 import { Avatar, Btn, ReadableColumn, ScrollCap, SearchField } from "@/components/ui";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 
@@ -180,7 +181,7 @@ function PeopleList({ block, onOpen }: { block: Block<"people">; onOpen?: (key: 
             <Pressable
               key={f.key}
               accessibilityRole="button"
-              accessibilityState={{ selected: on }}
+              {...spokenState({ pressed: on })}
               onPress={() => toggle(f.key)}
               style={[styles.chip, { borderColor: on ? colour : t.separator, backgroundColor: on ? `${colour}22` : t.card }]}
             >
@@ -196,7 +197,7 @@ function PeopleList({ block, onOpen }: { block: Block<"people">; onOpen?: (key: 
           <Pressable
             key={s.key}
             accessibilityRole="button"
-            accessibilityState={{ selected: sort === s.key }}
+            {...spokenState({ pressed: sort === s.key })}
             onPress={() => setSort(s.key)}
             style={[styles.sortChip, { backgroundColor: sort === s.key ? t.primarySoft : "transparent" }]}
           >
@@ -321,8 +322,7 @@ function TwigAbsenceList({
                   onPress={() => setOpen((keys) => togglePicked(keys, twig.key))}
                   accessibilityRole="button"
                   accessibilityLabel={`${twig.title}: ${twig.subtitle}`}
-                  accessibilityState={{ expanded }}
-                  aria-expanded={expanded}
+                  {...spokenState({ expanded })}
                   style={({ pressed }) => [styles.twigHeader, pressed && { opacity: 0.7 }]}
                 >
                   <View style={{ flex: 1, gap: 2 }}>

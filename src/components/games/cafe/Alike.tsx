@@ -6,6 +6,7 @@
 import { ALIKE_PIECES, ALIKE_SIZE, alikeColour, alikeLeft, alikeName, alikeOwner, alikePlace, alikeTraits, alikeWinWords } from "@shared/cafeAlike";
 import { otherSide, type Side } from "@shared/cafeGames";
 import { REST_YAW, squareCentre, type Solid } from "@/lib/games/table3d";
+import { spokenState } from "@/lib/spokenState";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
 import { useEffect, useState } from "react";
@@ -98,7 +99,7 @@ const Tray = ({ side, left, chosen, width, slotHeight, canChoose, waiting, onCho
             onPress={() => onChoose(piece)}
             disabled={!canChoose || !here}
             accessibilityRole="button"
-            accessibilityState={{ selected: piece === chosen, disabled: !canChoose || !here }}
+            {...spokenState({ pressed: piece === chosen, disabled: !canChoose || !here })}
             accessibilityLabel={`${alikeName(piece)}${!here ? ", on the board" : piece === chosen ? ", chosen" : ""}`}
             testID={`cafe-alike-piece-${piece}`}
             style={[styles.slot, spot(piece), { width: slotWidth, height: slotHeight }, waiting && styles.waiting]}

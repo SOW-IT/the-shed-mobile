@@ -24,6 +24,7 @@ import {
   Sheet,
   Txt,
 } from "@/components/ui";
+import { spokenState } from "@/lib/spokenState";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 
 type TagDraft = {
@@ -188,7 +189,7 @@ export function SettingsTab({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={open ? `${name}, hide details` : `${name}, show details`}
-                accessibilityState={{ expanded: open, disabled: !tag.id }}
+                {...spokenState({ expanded: open, disabled: !tag.id })}
                 disabled={!tag.id}
                 onPress={() => toggleExpanded(key)}
                 hitSlop={8}

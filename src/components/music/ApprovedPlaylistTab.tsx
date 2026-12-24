@@ -7,6 +7,7 @@ import {
 import { EmptyState, LoadingState } from "@/components/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePagedQuery } from "@/hooks/usePagedQuery";
+import { spokenState } from "@/lib/spokenState";
 import { radius, spacing, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth } from "convex/react";
@@ -199,7 +200,7 @@ export const ApprovedPlaylistTab = ({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Sort approved songs"
-            accessibilityState={{ expanded: sortOpen }}
+            {...spokenState({ expanded: sortOpen })}
             onPress={() => setSortOpen((value) => !value)}
             style={[styles.sortButton, { backgroundColor: t.inputBackground }]}
           >
@@ -217,9 +218,9 @@ export const ApprovedPlaylistTab = ({
               <Pressable
                 key={option.key}
                 accessibilityRole="radio"
-                accessibilityState={{
+                {...spokenState({
                   checked: sortBy === option.key,
-                }}
+                })}
                 onPress={() => {
                   setSortBy(option.key);
                   setSortOpen(false);

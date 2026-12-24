@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { spokenState } from "@/lib/spokenState";
 
 export function FilterBar({
   count,
@@ -23,7 +24,7 @@ export function FilterBar({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={count > 0 ? `Filters, ${count} on` : "Filters"}
-          accessibilityState={{ expanded: open }}
+          {...spokenState({ expanded: open })}
           onPress={onToggle}
           style={({ pressed }) => [
             styles.filterButton,

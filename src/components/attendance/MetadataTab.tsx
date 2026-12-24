@@ -29,6 +29,7 @@ import {
   Sheet,
   Txt,
 } from "@/components/ui";
+import { spokenState } from "@/lib/spokenState";
 import { spacing, typography, useAppTheme } from "@/theme";
 
 type FieldDraft = {
@@ -268,7 +269,7 @@ export function MetadataTab({
                 {readOnly ? null : dragHandle}
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityState={{ expanded }}
+                  {...spokenState({ expanded })}
                   accessibilityLabel={`${field.key || "New field"}, ${typeLabel(field.type)}, ${
                     field.subgroup ? subgroupLabel(field.subgroup) : "all groups"
                   }`}

@@ -21,6 +21,7 @@ import { eventColour } from "@/components/calendar/categoryColours";
 import { visibleColour } from "@/lib/visibleColour";
 import { dayTitle } from "@/components/calendar/dayTitle";
 import { BAR_ROW, barColumn, EventBar, MoreLabel } from "@/components/calendar/EventBar";
+import { spokenState } from "@/lib/spokenState";
 import { sydneyTime } from "@/lib/sydneyTime";
 import { radius, typography, useAppTheme } from "@/theme";
 
@@ -114,7 +115,7 @@ export const WeekView = <E extends WeekEvent>({
               key={key}
               onPress={() => onSelectDay(key)}
               accessibilityRole="button"
-              accessibilityState={{ selected: isSelected }}
+              {...spokenState({ pressed: isSelected })}
               accessibilityLabel={dayTitle(key)}
               style={[styles.head, isSelected && { backgroundColor: t.primarySoft }]}
             >

@@ -20,6 +20,7 @@ import {
   type ExportEventForCsv,
 } from "@/lib/attendanceCsv";
 import { downloadCsv } from "@/lib/csvDownload";
+import { spokenState } from "@/lib/spokenState";
 import { DateInput } from "@/components/DateInputs";
 import {
   Btn,
@@ -88,7 +89,7 @@ const ToggleRow = ({
       disabled={inactive}
       onPress={onPress}
       accessibilityRole={radio ? "radio" : "checkbox"}
-      accessibilityState={{ checked, disabled: inactive }}
+      {...spokenState({ checked, disabled: inactive })}
       style={({ pressed }) => [
         {
           flexDirection: "row",

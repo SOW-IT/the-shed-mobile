@@ -32,6 +32,7 @@ import {
 } from "@/components/ui";
 import { keyed } from "@/lib/listKeys";
 import { openExternalLink } from "@/lib/openExternalLink";
+import { spokenState } from "@/lib/spokenState";
 import { radius, spacing, typography, useAppTheme, fixedColours } from "@/theme";
 import { RiskRatingPill } from "./EventPills";
 import { LabelledField } from "./LabelledField";
@@ -141,7 +142,7 @@ const RiskGuide = () => {
       <Pressable
         onPress={() => setOpen((o) => !o)}
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        {...spokenState({ expanded: open })}
         style={styles.guideHeader}
       >
         <Ionicons name="book-outline" size={18} color={t.primary} />
@@ -238,7 +239,7 @@ const LevelPicker = ({
                 setOpen(false);
               }}
               accessibilityRole="radio"
-              accessibilityState={{ checked: selected }}
+              {...spokenState({ checked: selected })}
               style={({ pressed }) => [
                 styles.levelRow,
                 selected && { backgroundColor: t.primarySoft },

@@ -1,4 +1,5 @@
 import { ErrorBanner, Muted, Sheet, ToggleSwitch, Txt, errorMessage } from "@/components/ui";
+import { spokenState } from "@/lib/spokenState";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
@@ -56,7 +57,7 @@ export const SharingSettingsSheet = ({
                   key={level}
                   onPress={() => pickLevel(level)}
                   accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
+                  {...spokenState({ checked: selected })}
                   testID={`personal-sharing-${level}`}
                   style={({ pressed }) => [
                     styles.row,

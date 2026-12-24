@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { subgroupColour, subgroupLabel } from "../../../shared/rollcall";
 import { CampusMark } from "@/components/CampusMark";
 import { FadeInView, stagger } from "@/components/ui";
+import { spokenState } from "@/lib/spokenState";
 import { spacing, useAppTheme } from "@/theme";
 
 const MARK = 40;
@@ -27,7 +28,7 @@ export function SubgroupScopePicker({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="All groups"
-          accessibilityState={{ selected: allOption.selected, disabled }}
+          {...spokenState({ pressed: allOption.selected, disabled })}
           disabled={disabled}
           onPress={allOption.onSelect}
           style={({ pressed }) => [styles.slot, pressed && { opacity: 0.7 }]}
@@ -58,7 +59,7 @@ export function SubgroupScopePicker({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={subgroupLabel(sg)}
-              accessibilityState={{ selected, disabled }}
+              {...spokenState({ pressed: selected, disabled })}
               disabled={disabled}
               onPress={() => onToggle(sg)}
               style={({ pressed }) => [styles.slot, pressed && { opacity: 0.7 }]}

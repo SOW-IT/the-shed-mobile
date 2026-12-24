@@ -6,6 +6,7 @@ import {
   Muted,
   OptionSheet,
 } from "@/components/ui";
+import { spokenState } from "@/lib/spokenState";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
@@ -119,7 +120,7 @@ const ChoiceRow = ({
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="radio"
-      accessibilityState={{ checked: selected, disabled }}
+      {...spokenState({ checked: selected, disabled })}
       accessibilityLabel={caption ? `${title}, ${caption}` : title}
       style={({ pressed }) => [
         styles.choiceRow,
@@ -153,7 +154,7 @@ const ChoiceChip = ({
       disabled={disabled}
       hitSlop={4}
       accessibilityRole="radio"
-      accessibilityState={{ checked: selected, disabled }}
+      {...spokenState({ checked: selected, disabled })}
       accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [
         styles.choiceChip,

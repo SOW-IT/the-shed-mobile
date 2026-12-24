@@ -15,6 +15,7 @@ import {
   Txt,
 } from "@/components/ui";
 import { DateInput, TimeInput } from "@/components/DateInputs";
+import { spokenState } from "@/lib/spokenState";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
@@ -693,7 +694,7 @@ export function CreateEventSheet({
                   disabled={isOwner}
                   accessibilityRole="checkbox"
                   accessibilityLabel={isOwner ? `${subgroupLabel(sg)}, owner` : subgroupLabel(sg)}
-                  accessibilityState={{ checked: on, disabled: isOwner }}
+                  {...spokenState({ checked: on, disabled: isOwner })}
                   onPress={() => toggleCollaborator(sg)}
                   style={({ pressed }) => [
                     styles.campusChip,

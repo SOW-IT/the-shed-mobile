@@ -15,6 +15,7 @@ import { useRowIds } from "@/hooks/useRowIds";
 import { useWhileOpen } from "@/hooks/useWhileOpen";
 import { mapsLink } from "@/lib/externalLinks";
 import { openExternalLink } from "@/lib/openExternalLink";
+import { spokenState } from "@/lib/spokenState";
 import { durations, radius, spacing, typography, useAppTheme } from "../theme";
 import { TimeInput } from "./DateInputs";
 import { SavingOffline } from "./SavingOffline";
@@ -393,7 +394,7 @@ export function ChurchSelect({
             <Pressable
               key={option._id}
               accessibilityRole="button"
-              accessibilityState={{ selected: on }}
+              {...spokenState({ pressed: on })}
               onPress={() => {
                 setListOpen(false);
                 onChange(option._id);

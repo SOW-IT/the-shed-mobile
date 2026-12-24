@@ -34,6 +34,7 @@ import { useCafeTheme } from "./cafe/cafeTheme";
 import { type BackGuard, useLeaveAsk } from "./useLeaveAsk";
 import { useRestartHold } from "@/hooks/useRestartHold";
 import { dropKept, readKept } from "@/lib/games/keptGameStore";
+import { spokenState } from "@/lib/spokenState";
 import { useKeepGame } from "./useKeptGame";
 import { UpdateWaitingNote } from "./UpdateWaitingNote";
 
@@ -307,7 +308,7 @@ const Opponent = ({ vsBot, onChange }: { vsBot: boolean; onChange: (vsBot: boole
             key={option.testID}
             onPress={() => onChange(option.bot)}
             accessibilityRole="radio"
-            accessibilityState={{ checked: on }}
+            {...spokenState({ checked: on })}
             accessibilityLabel={option.label}
             testID={option.testID}
             style={({ pressed }) => [styles.segment, on && { backgroundColor: c.primary }, pressed && !on && { backgroundColor: c.tilePressed }]}
