@@ -236,7 +236,7 @@ describe("The Beach 1 and 2, a side road off The Forest 1 (Daniel, 7 Dec: the be
     const after = acceptClaim("beach1", saved, { batch: 1, exp: 200, kills: 7, killsBy: { crab: 4, pig: 2, lobster: 1 }, spoils: { "crab-claw": 1 }, died: false }, START);
     expect(after.killsBy).toEqual({ crab: 4, pig: 2 });
     expect(after.spoils).toEqual({ "crab-claw": 1 });
-    expect(acceptClaim("beach2", saved, { batch: 1, exp: 9999, kills: 2, spoils: {}, died: false }, START).gained).toBe(2 * MONSTERS.lobster.exp);
+    expect(acceptClaim("beach2", saved, { batch: 1, exp: 9999, kills: 2, spoils: {}, died: false }, START).gained).toBe(2 * MONSTERS["big-lobster"].exp);
   });
 
   test("the room opens beach rooms by path", () => {

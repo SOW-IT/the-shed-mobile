@@ -164,7 +164,7 @@ try {
   await page.getByTestId("plains-light-caverns1-daylight").waitFor({ state: "attached" });
   await page.waitForFunction(() => window.seen.kinds.length > 0);
   const { kinds, ground } = await seen(page);
-  await expect(page, "only glow-worms live in The Caverns 1", kinds.every((kind) => kind === "glow-worm"));
+  await expect(page, "only glow-worms live in The Caverns 1, its mini boss a big one", kinds.every((kind) => kind === "glow-worm" || kind === "big-glow-worm"));
   await expect(page, "the room's crystals are the map's three", ground.crystals.length === CRYSTALS);
   await expect(page, "three crystals stand unlit, and the minimap marks each", (await page.getByTestId("plains-crystal").count()) === CRYSTALS && (await page.getByTestId("plains-crystal-lit").count()) === 0 && (await page.locator('[data-testid^="plains-minimap-crystal-"]').count()) === CRYSTALS);
   await expect(page, "the daylight at the mouth burns full", (await opacityOf(page, "plains-light-caverns1-daylight")) > FULL);
