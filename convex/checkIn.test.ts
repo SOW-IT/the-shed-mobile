@@ -988,6 +988,36 @@ describe("merging the member a phone checked in", () => {
     expect(await mine(t, second.token)).toBe("confirmed");
   });
 
+  test("nor a leader's sign-in of the kept member, when it was the other one the phone signed in", async () => {
+    const t = await setup();
+    const samuel = await regular(t);
+    const first = await enabled(t);
+    await submit(t, first.token);
+    const duplicate = await confirmFirst(t, first.eventId, "Sam Park");
+    const second = await enabled(t);
+    expect(await submit(t, second.token)).toEqual({ status: "confirmed", automatic: true });
+    await signIn(t, second.eventId, samuel);
+    await mergeInto(t, duplicate, samuel);
+
+    expect(await t.mutation(api.checkIn.undoMine, { token: second.token, clientKey: "phone", name: "Sam Park" })).toBe(false);
+    expect(await signedInIds(t, second.eventId)).toEqual([samuel]);
+    expect(await mine(t, second.token)).toBe("confirmed");
+  });
+
+  test("a check-in still waiting keeps waiting when the kept member is already signed in", async () => {
+    const t = await setup();
+    const samuel = await regular(t);
+    const duplicate = await asUser(t, ADMIN).mutation(api.attendanceMembers.create, { name: "Sam Park" });
+    const { eventId, token } = await enabled(t);
+    await submit(t, token);
+    await signIn(t, eventId, samuel);
+    await mergeInto(t, duplicate, samuel);
+
+    expect(await mine(t, token)).toBe("pending");
+    expect(await confirmFirst(t, eventId, "Sam Park")).toBe(samuel);
+    expect(await signedInIds(t, eventId)).toEqual([samuel]);
+  });
+
   test("the phone still works when the kept member has the shorter history and the other's row stays", async () => {
     const t = await setup();
     const samuel = await regular(t);
