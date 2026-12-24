@@ -91,6 +91,8 @@ const ON_ACCOUNT_DELETION = {
   plainsProfiles: wiped(),
   plainsParties: leaves("a party ends when its last member drops out (leaveParty)"),
   plainsPartyMembers: leaves("dropGone removes them PARTY_RECONNECT_MS after they leave the World"),
+  plainsDungeonRuns: leaves("a run is deleted when its last member leaves, or by `clear` when it times out or ends"),
+  plainsDungeonMembers: leaves("their email and name go with the run, which `clear` deletes when it times out or ends"),
 
   // Games.
   gameScores: wiped(),

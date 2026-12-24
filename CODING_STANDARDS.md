@@ -25,7 +25,8 @@ deleted person's email until #1039 and #1042: `plainsProfiles`, `guessDecks`,
 `guessDeckReports` and `worldReports`.
 
 - `convex/accountTables.test.ts` has one line per table. A new table doesn't
-  typecheck without one.
+  typecheck without one. (#1067 merged while the check was being written, and
+  its two tables were the first it caught.)
 - A table that holds a person's email, name or user id is `wiped` in the same
   PR, with a test in `convex/account.test.ts`, or its line says what `stays`
   or how it `leaves`. Review asks about every new `stays`.
