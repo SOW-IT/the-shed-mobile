@@ -272,8 +272,9 @@ async function moveCheckIns(
   // Both read before either is moved.
   const [leaving, staying] = [await checkInsOf(from), await checkInsOf(into)];
   for (const request of leaving) {
-    const stale = request.status === "confirmed" && !fromEvents.has(request.eventId);
-    await ctx.db.patch("checkInRequests", request._id, { memberId: into, ...(stale ? takenBack : {}) });
+    const revived =
+      request.status === "confirmed" && !fromEvents.has(request.eventId) && intoEvents.has(request.eventId);
+    await ctx.db.patch("checkInRequests", request._id, { memberId: into, ...(revived ? takenBack : {}) });
   }
   for (const request of staying) {
     if (request.status !== "confirmed" || !fromEvents.has(request.eventId)) continue;

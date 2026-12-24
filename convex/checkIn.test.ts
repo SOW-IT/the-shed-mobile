@@ -944,6 +944,33 @@ describe("merging the member a phone checked in", () => {
     expect(await mine(t, first.token)).toBe("dismissed");
   });
 
+  test("signing the kept member back in counts for a check-in taken back before the merge", async () => {
+    const t = await setup();
+    const samuel = await regular(t);
+    const first = await enabled(t);
+    await submit(t, first.token);
+    const duplicate = await confirmFirst(t, first.eventId, "Sam Park");
+    await signOut(t, first.eventId, duplicate);
+    await mergeInto(t, duplicate, samuel);
+
+    expect(await mine(t, first.token)).toBe("dismissed");
+    await signIn(t, first.eventId, samuel);
+    expect(await mine(t, first.token)).toBe("confirmed");
+  });
+
+  test("the kept member's check-in still waits for a leader where only the other was signed in", async () => {
+    const t = await setup();
+    const { eventId, token } = await enabled(t);
+    const sam = await asUser(t, ADMIN).mutation(api.attendanceMembers.create, { name: "Sam Park" });
+    for (let i = 0; i < 2; i++) await signIn(t, (await enabled(t)).eventId, sam);
+    await submit(t, token);
+    const duplicate = await asUser(t, ADMIN).mutation(api.attendanceMembers.create, { name: "S Park" });
+    await signIn(t, eventId, duplicate);
+    await mergeInto(t, duplicate, sam);
+
+    expect(await mine(t, token)).toBe("pending");
+  });
+
   test("Undo can't remove a sign-in a leader made for the other member", async () => {
     const t = await setup();
     const samuel = await regular(t);
@@ -958,6 +985,7 @@ describe("merging the member a phone checked in", () => {
 
     expect(await t.mutation(api.checkIn.undoMine, { token: second.token, clientKey: "phone", name: "Sam Park" })).toBe(false);
     expect(await signedInIds(t, second.eventId)).toEqual([samuel]);
+    expect(await mine(t, second.token)).toBe("confirmed");
   });
 
   test("the phone still works when the kept member has the shorter history and the other's row stays", async () => {
