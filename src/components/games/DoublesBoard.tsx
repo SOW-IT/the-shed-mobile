@@ -2,14 +2,14 @@ import { gridOf, type DoublesState, type Tile } from "@/lib/games/doubles";
 import { DOUBLES } from "@/lib/games/doublesTuning";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
-import { memo, useEffect } from "react";
+import { memo, useEffect, useMemo } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { BENCH_BOTTOM, BENCH_TOP, BEYOND, TILE_ART, TRAY } from "./doublesArt";
-import { Sprite } from "./Sprite";
+import { Sprite, usePicture } from "./Sprite";
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from "react-native-reanimated";
 
 const c = worldColours.doubles;
-/** A tile and the tray have their own colours under their pictures. */
+/** A tile has its own colour under its picture. */
 const NO_PLAIN = {};
 /** The pictures of what lies on the bench above and below the tray, where there's room for them. */
 const ON_BENCH = { width: 390, height: 170 };
@@ -96,13 +96,31 @@ const TileView = memo(function TileView({ tile, ghost, geo, calm }: { tile: Tile
   );
 });
 
+/** The tray and its empty cells, drawn once: the plain cells only until the picture is here. */
+const Tray = memo(function Tray({ geo }: { geo: BoardGeometry }) {
+  const { ready, onLoad } = usePicture(TRAY);
+  return (
+    <>
+      {ready
+        ? null
+        : Array.from({ length: SIZE * SIZE }, (_, cell) => {
+            const at = spot(cell, geo);
+            return <View key={cell} style={[styles.slot, { left: at.x, top: at.y, width: geo.cell, height: geo.cell }]} />;
+          })}
+      <View style={styles.tray}>
+        <Image source={TRAY} resizeMode="stretch" fadeDuration={0} style={styles.fill} onLoad={onLoad} />
+      </View>
+    </>
+  );
+});
+
 const rowsLabel = (grid: readonly number[]) =>
   Array.from({ length: SIZE }, (_, row) =>
     `Row ${row + 1}: ${grid.slice(row * SIZE, row * SIZE + SIZE).map((value) => (value > 0 ? String(value) : "empty")).join(", ")}`
   ).join(". ");
 
 export const DoublesBoard = ({ state, width, height, calm }: { state: DoublesState; width: number; height: number; calm: boolean }) => {
-  const geo = boardGeometry(width, height);
+  const geo = useMemo(() => boardGeometry(width, height), [width, height]);
   const tray = geo.side + FRAME_TOP + FRAME_BOTTOM;
   const spare = (height - tray) / 2;
   return (
@@ -119,13 +137,7 @@ export const DoublesBoard = ({ state, width, height, calm }: { state: DoublesSta
         accessible
         accessibilityLabel={rowsLabel(gridOf(state))}
       >
-        {Array.from({ length: SIZE * SIZE }, (_, cell) => {
-          const at = spot(cell, geo);
-          return <View key={cell} style={[styles.slot, { left: at.x, top: at.y, width: geo.cell, height: geo.cell }]} />;
-        })}
-        <View style={styles.tray}>
-          <Sprite source={TRAY} style={styles.fill} plain={NO_PLAIN} />
-        </View>
+        <Tray geo={geo} />
         {/* One keyed list, so a tile that merges away keeps its view and slides from where it was;
             the ghosts come first, so the merged tile draws over them. */}
         {[...state.gone.map((tile) => ({ tile, ghost: true })), ...state.tiles.map((tile) => ({ tile, ghost: false }))].map(({ tile, ghost }) => (

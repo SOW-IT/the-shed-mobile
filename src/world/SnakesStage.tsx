@@ -11,8 +11,8 @@
 import type { Look } from "@shared/world";
 import { fonts, USE_NATIVE_DRIVER } from "@/theme";
 import { memo, useEffect, useState, type ReactNode } from "react";
-import { Animated, Easing, Image, StyleSheet, Text, View, type ImageStyle } from "react-native";
-import { BORDERS, GARDEN, GOLDEN, HEAD_ART, HEAD_OVER, MARK, POT, PRODUCE_ART, ROCK_ART, SCARECROW, SNAIL, SOIL } from "@/components/games/snakesArt";
+import { Animated, Easing, Image, StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "react-native";
+import { BORDERS, GARDEN, GOLDEN, HEAD_ART, HEAD_OVER, POT, PRODUCE_ART, ROCK_ART, SCARECROW, SNAIL, SOIL } from "@/components/games/snakesArt";
 import { Sprite, usePicture } from "@/components/games/Sprite";
 import {
   cellX,
@@ -42,6 +42,7 @@ const OUTER = { width: FIELD.width + HEDGE * 2, height: FIELD.height + HEDGE * 2
 const TUBE = 20;
 /** The lit part of its back, a little up and to the left of the shade. */
 const LIT = 15;
+const MARK = 7.5;
 const INK = 1.5;
 const HEAD = 25;
 const FACE = 40;
@@ -234,27 +235,30 @@ const ObstaclePiece = memo(function ObstaclePiece({ obstacle, calm }: { obstacle
 
 type Paint = { fill: string; ink: string; light: string; shade: string };
 
-/** A bar between two squares' middles, `thick` across, with round ends. */
+/** A bar between two squares' middles, along a row or a column, `thick` across, with round ends. */
 const spanStyle = (a: number, b: number, thick: number) => {
   const left = Math.min(cx(a), cx(b)) - thick / 2;
   const top = Math.min(cy(a), cy(b)) - thick / 2;
-  const across = cellY(a) === cellY(b);
-  return { left, top, width: across ? CELL + thick : thick, height: across ? thick : CELL + thick, borderRadius: thick / 2 };
+  return { left, top, width: Math.abs(cx(a) - cx(b)) + thick, height: Math.abs(cy(a) - cy(b)) + thick, borderRadius: thick / 2 };
 };
 
 const dotStyle = (cell: number, size: number) => ({ left: cx(cell) - size / 2, top: cy(cell) - size / 2, width: size, height: size, borderRadius: size / 2 });
 
-/** One piece of the still body: its square, joined to the one in front. */
-const Piece = memo(function Piece({ cell, toward, thick, colour }: { cell: number; toward: number | null; thick: number; colour: string }) {
-  return <View style={[styles.abs, toward === null ? dotStyle(cell, thick) : spanStyle(cell, toward, thick), { backgroundColor: colour }]} />;
+/** One straight run of the still body, from the middle of its first square to the middle of its last. */
+const Run = memo(function Run({ a, b, thick, colour }: { a: number; b: number; thick: number; colour: string }) {
+  return <View style={[styles.abs, spanStyle(a, b, thick), { backgroundColor: colour }]} />;
 });
+
+/** The squares where the body starts, turns and ends: a run lies between each two. */
+const corners = (cells: readonly number[]) =>
+  cells.filter((cell, i) => i === 0 || i === cells.length - 1 || dirBetween(cells[i - 1], cell) !== dirBetween(cell, cells[i + 1]));
 
 /**
  * A bar from square `a` to square `b`, shown only part of the way: from `a`
  * as far as `p` (the neck, growing behind the head), or from `p` on to `b`
  * (the tail, shrinking after it). Clipped, so nothing pokes out of the turn.
  */
-const SlidingBar = ({ a, b, thick, colour, p, n, growing }: { a: number; b: number; thick: number; colour: string; p: Animated.Value; n: number; growing: boolean }) => {
+const SlidingBar = ({ a, b, thick, colour, lit, p, n, growing }: { a: number; b: number; thick: number; colour: string; lit?: string; p: Animated.Value; n: number; growing: boolean }) => {
   const box = spanStyle(a, b, thick);
   const dir = dirBetween(a, b);
   const sign = dir === "right" || dir === "down" ? 1 : -1;
@@ -269,7 +273,9 @@ const SlidingBar = ({ a, b, thick, colour, p, n, growing }: { a: number; b: numb
           { left: 0, top: 0, width: box.width, height: box.height, borderRadius: thick / 2, backgroundColor: colour },
           { transform: across ? [{ translateX: offset }] : [{ translateY: offset }] },
         ]}
-      />
+      >
+        {lit ? <View style={[styles.litStrip, { backgroundColor: lit }]} /> : null}
+      </Animated.View>
     </View>
   );
 };
@@ -286,28 +292,27 @@ const Slide = ({ from, to, p, n, size, children, testID }: { from: number; to: n
   );
 };
 
-/** One layer of the tube (its ink outline, or its colour over that): the still pieces and the moving neck and tail. */
-const TubeLayer = ({ state, p, thick, colour }: { state: SnakesState; p: Animated.Value; thick: number; colour: string }) => {
+/** One layer of the tube (its ink outline, or its shade over that): the still runs, and the moving neck and tail, which carry their own `lit` strip. */
+const TubeLayer = ({ state, p, thick, colour, lit }: { state: SnakesState; p: Animated.Value; thick: number; colour: string; lit?: string }) => {
   const { body, from } = state;
   const moved = from.head !== body[0];
-  const pieces: ReactNode[] = [];
-  for (let i = 1; i < body.length; i++) {
-    // The first piece behind a moving head waits for the neck to reach it.
-    const toward = i === 1 && moved ? null : body[i - 1];
-    pieces.push(<Piece key={`${body[i]}:${toward ?? "-"}`} cell={body[i]} toward={toward} thick={thick} colour={colour} />);
-  }
+  // Behind a moving head, the first square waits for the neck to reach it.
+  const ends = corners(moved ? body.slice(1) : body);
+  // Keyed by the end nearer the tail, so the run behind the head only grows.
+  const runs = ends.length === 1 ? <Run a={ends[0]} b={ends[0]} thick={thick} colour={colour} /> : ends.slice(1).map((end, i) => <Run key={end} a={ends[i]} b={end} thick={thick} colour={colour} />);
   const tail = body[body.length - 1];
   const tailMoved = moved && from.tail !== tail;
   return (
     <>
-      {pieces}
-      {moved ? <SlidingBar key={`neck${state.steps}`} a={from.head} b={body[0]} thick={thick} colour={colour} p={p} n={state.steps} growing /> : null}
-      {tailMoved ? <SlidingBar key={`tail${state.steps}`} a={from.tail} b={tail} thick={thick} colour={colour} p={p} n={state.steps} growing={false} /> : null}
+      {runs}
+      {/* The tip goes under its bar, and both go over the still body, so the lit strip runs on unbroken. */}
       {tailMoved ? (
         <Slide key={`tip${state.steps}`} from={from.tail} to={tail} p={p} n={state.steps} size={thick}>
-          <View style={[StyleSheet.absoluteFill, { borderRadius: thick / 2, backgroundColor: colour }]} />
+          <View style={[StyleSheet.absoluteFill, { borderRadius: thick / 2, backgroundColor: colour }]}>{lit ? <View style={[styles.litStrip, { backgroundColor: lit }]} /> : null}</View>
         </Slide>
       ) : null}
+      {tailMoved ? <SlidingBar key={`tail${state.steps}`} a={from.tail} b={tail} thick={thick} colour={colour} lit={lit} p={p} n={state.steps} growing={false} /> : null}
+      {moved ? <SlidingBar key={`neck${state.steps}`} a={from.head} b={body[0]} thick={thick} colour={colour} lit={lit} p={p} n={state.steps} growing /> : null}
     </>
   );
 };
@@ -340,28 +345,33 @@ const lie = (cell: number, ahead: number, behind: number | null) => {
   return Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
 };
 
-const Mark = memo(function Mark({ cell, turn }: { cell: number; turn: number }) {
-  return <Image source={MARK} fadeDuration={0} style={[styles.picture, dotStyle(cell, CELL), { borderRadius: 0, transform: [{ rotate: `${turn}deg` }] }]} />;
+/** A marking on its back: a diamond, longer the way the snake lies. */
+const markStyle = (turn: number): ViewStyle => ({ transform: [{ rotate: `${turn}deg` }, { scaleX: 1.35 }, { rotate: "45deg" }] });
+
+/** One piece of the lit back with its square's marking, so a longer snake costs little more to draw. */
+const LitPiece = memo(function LitPiece({ cell, toward, turn, colour, edge }: { cell: number; toward: number | null; turn: number; colour: string; edge: string }) {
+  const box = toward === null ? dotStyle(cell, LIT) : spanStyle(cell, toward, LIT);
+  return (
+    <View style={[styles.abs, box, { backgroundColor: colour }]}>
+      <View style={[styles.mark, { left: cx(cell) - box.left - MARK / 2, top: cy(cell) - box.top - MARK / 2, borderColor: edge }, markStyle(turn)]} />
+    </View>
+  );
 });
 
-/** The markings along its back, one a square, so the length is easy to count. The tail's fades as the tail leaves it. */
-const Marks = ({ state, p }: { state: SnakesState; p: Animated.Value }) => {
-  const { body, from, steps } = state;
-  const tail = body[body.length - 1];
-  const left = from.head !== body[0] && from.tail !== tail;
-  const opacity = p.interpolate({ inputRange: [steps - 1, steps - 0.5], outputRange: [1, 0], extrapolate: "clamp" });
-  return (
-    <>
-      {body.slice(1).map((cell, i) => (
-        <Mark key={cell} cell={cell} turn={lie(cell, body[i], body[i + 2] ?? null)} />
-      ))}
-      {left ? (
-        <Animated.View key={`left${steps}`} style={[StyleSheet.absoluteFill, { opacity }]}>
-          <Mark cell={from.tail} turn={lie(from.tail, tail, null)} />
-        </Animated.View>
-      ) : null}
-    </>
-  );
+/**
+ * The lit back and its markings, one a square, so the length is easy to
+ * count. Drawn from the tail up: a piece reaches over the middle of the
+ * square ahead, whose own piece and marking then go on top.
+ */
+const LitBack = ({ state, paint }: { state: SnakesState; paint: Paint }) => {
+  const { body, from } = state;
+  const moved = from.head !== body[0];
+  const pieces: ReactNode[] = [];
+  for (let i = body.length - 1; i > 0; i--) {
+    const toward = i === 1 && moved ? null : body[i - 1];
+    pieces.push(<LitPiece key={`${body[i]}:${toward ?? "-"}`} cell={body[i]} toward={toward} turn={lie(body[i], body[i - 1], body[i + 1] ?? null)} colour={paint.fill} edge={paint.shade} />);
+  }
+  return <View style={styles.lit}>{pieces}</View>;
 };
 
 /** The garden snake's own head, looking the way it's going, and now and then its tongue. */
@@ -394,11 +404,8 @@ const Snake = ({ state, p, look, trail }: { state: SnakesState; p: Animated.Valu
       ) : (
         <>
           <TubeLayer state={state} p={p} thick={TUBE + INK * 2} colour={paint.ink} />
-          <TubeLayer state={state} p={p} thick={TUBE} colour={paint.shade} />
-          <View style={styles.lit}>
-            <TubeLayer state={state} p={p} thick={LIT} colour={paint.fill} />
-          </View>
-          <Marks state={state} p={p} />
+          <TubeLayer state={state} p={p} thick={TUBE} colour={paint.shade} lit={paint.fill} />
+          <LitBack state={state} paint={paint} />
         </>
       )}
       <Slide from={moved ? state.from.head : head} to={head} p={p} n={state.steps} size={headSize} testID="snakes-head">
@@ -545,7 +552,10 @@ const styles = StyleSheet.create({
   block: { position: "absolute", left: 2, top: 2, width: CELL - 4, height: CELL - 4, borderRadius: 4, borderWidth: INK, borderColor: garden.ink },
   head: { position: "absolute", left: -0.5, top: -1, width: HEAD + 3, height: CELL },
   headPlain: { borderRadius: CELL / 2, backgroundColor: sc.body, borderWidth: INK, borderColor: garden.ink },
+  mark: { position: "absolute", width: MARK, height: MARK, borderRadius: 1.5, borderWidth: 1.4, backgroundColor: sc.mark },
   lit: { position: "absolute", left: -1.2, top: -1.4 },
+  // The same place, inside a moving part as thick as the tube.
+  litStrip: { position: "absolute", left: (TUBE - LIT) / 2 - 1.2, right: (TUBE - LIT) / 2 + 1.2, top: (TUBE - LIT) / 2 - 1.4, bottom: (TUBE - LIT) / 2 + 1.4, borderRadius: LIT / 2 },
   clip: { overflow: "hidden" },
   face: { width: FACE, height: FACE, alignItems: "center", justifyContent: "flex-end" },
   nice: { fontFamily: fonts.display, fontSize: 22, color: sc.nice, textShadowColor: sc.niceEdge, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 0 },

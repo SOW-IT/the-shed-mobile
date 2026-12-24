@@ -1537,7 +1537,7 @@ function paint() {
     fill("#c9603a", "M8.6 4.6Q13.5 6 18.4 4.6L18.8 6.2Q13.5 7.4 8.2 6.2Z");
   }, 27, 33);
 
-  // The snake's own head, facing right, and the saddle marks along any snake's back.
+  // The snake's own head, facing right.
   for (const over of [false, true]) {
     onSquare(over ? "head-over" : "head", () => {
       outlined("#2c7c8a", "M1 13.5Q1 1.4 11 1.2Q18 1.2 23.4 6.4Q27 9.8 26.8 13.5Q27 17.2 23.4 20.6Q18 25.8 11 25.8Q1 25.6 1 13.5Z", 1.5);
@@ -1556,11 +1556,6 @@ function paint() {
       }
     }, 28, 27);
   }
-  onSquare("mark", () => {
-    fill("#1f3a3359", "M4 13.5Q9 7.4 13.5 6.4Q18 7.4 23 13.5Q18 19.6 13.5 20.6Q9 19.6 4 13.5Z");
-    fill("#fff3b8d9", "M6.6 13.5Q10 9.2 13.5 8.4Q17 9.2 20.4 13.5Q17 17.8 13.5 18.6Q10 17.8 6.6 13.5Z");
-    fill("#1f3a3340", "M10 13.5L13.5 10.8L17 13.5L13.5 16.2Z");
-  });
   scene("snakes-badge", 40, 34, 3, () => {
     for (const [w, tone] of [[11, ink], [8.6, "#3b9fb0"], [3, "#6fc0cc"]]) {
       c.strokeStyle = tone;

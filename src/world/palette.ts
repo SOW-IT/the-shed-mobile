@@ -410,6 +410,7 @@ export const crossing = {
 export const snakes = {
   lawn: worldColours.lawn,
   body: "#3B9FB0",
+  mark: "#F3EDBE",
   tongue: "#E0514F",
   hedgeDark: "#3B7445",
   golden: "#F6C744",

@@ -1,5 +1,5 @@
 {
-  "recipe": "954b6ca4804c843cbf8c31d941f4970f74c9fb7399accc12c747fb535177efc4",
+  "recipe": "42a3b1bee9b9620a3c2c54235e1c0cf9d9d215a90edde3f566875184d09fb87a",
   "images": {
     "crossing-cart.png": "3066f6d1e87e574a5dea00fd707e3ce6cbe7848f633342bd08ecc5055ccf3f4c",
     "crossing-coin.png": "cd1693f98c89e81d1209ba89f08486cbef3878dcb55ee8fc6c2c7cc27cac55cf",
@@ -111,7 +111,6 @@
     "snakes-garden.png": "8410e1d5cbdea68b2c69fd54f688e705b9b32918d9eb1c098df43f56fde34a2a",
     "snakes-head-over.png": "93fa1b4cf86c1a83b75ff5a3d7c16b8ed141bdfa88ec92d32e46cf528dfd7b8c",
     "snakes-head.png": "2d4d5aad1011454f9c3deeb332fd45ea29aafd7ebdf6ec0da780bdea58a19d9c",
-    "snakes-mark.png": "30625369b742f6d96ba88bf9b34cc3bb5cfa1321622ea99eb4e0786835e351d5",
     "snakes-pot.png": "334735e8f6079431b420df3dafc14d47641b6304576ccaf8c7a26a325640a3b6",
     "snakes-scarecrow.png": "d4b1bb360e233d2295c74b921aa3f736581157086d1b0da6fc8475111c3b8d25",
     "snakes-snail.png": "f1c1f38a32d81b5f6e7a94a414c48d7d5b53a1823ad902bc556dc2826cf0f940",
