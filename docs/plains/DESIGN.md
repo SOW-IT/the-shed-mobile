@@ -3365,8 +3365,10 @@ ready check, a private copy, monsters at the average level, standing by someone 
 | EXP for the kettle, of the bar at the party's average level | 30% | 7.5% |
 | Gear for your level and class | 1 in 4 | 1 in 20 |
 
-- **The rooms' monsters** pay 5% of that bar on top, so a first win is 35% against the temple's 65%. At Lv. 10 that is about
-  what six minutes of hunting pays; higher up, where a bar takes longer, it is worth more. There is no prize of its own.
+- **The rooms' monsters** pay 5% of that bar on top, so a first win is 35% against the temple's 65%. In the
+  model of `plainsPace.test.ts` that is about 4 minutes of hunting at Lv. 10 and 9 at Lv. 30.
+- **Its EXP stops growing at Lv. 30** (`topLevel`). A bar takes longer to hunt the higher you are while a run takes the same
+  5 minutes, so without it going again and again would have beaten hunting from about Lv. 60 (Fable on #1104). There is no prize of its own.
 - **Each dungeon has its own day.** A win here leaves the temple's full reward, and the other way round.
 - **Older apps** ask Convex without naming a dungeon, which means the temple, so they play on as they did. They have no Cellar
   tab and never answer its ready check, which calls the run off after 30 s.

@@ -110,10 +110,10 @@ export const dungeonJoined = async (ctx: Ctx, email: string, dungeon: DungeonPla
   return { run: { id: run._id, since: room ? room._creationTime : run._creationTime, level: run.level, size: run.size, ...(room ? { copy: room.instance } : {}), ...(run.status === "over" ? { over: true } : {}) }, ...(last ? { wonOn: last.day } : {}) };
 };
 
-export const dungeonWon = async (ctx: MutationCtx, runId: string | undefined, saved: Doc<"plainsProfiles">[DungeonPlace], wonAt: number) => {
+export const dungeonWon = async (ctx: MutationCtx, dungeon: DungeonPlace, runId: string | undefined, saved: Doc<"plainsProfiles">[DungeonPlace], wonAt: number) => {
   const id = runId === undefined ? null : ctx.db.normalizeId("plainsDungeonRuns", runId);
   const run = id && (await ctx.db.get("plainsDungeonRuns", id));
-  if (run?.status === "running") await ctx.db.patch("plainsDungeonRuns", run._id, { status: "over" });
+  if (run?.status === "running" && dungeonOf(run) === dungeon) await ctx.db.patch("plainsDungeonRuns", run._id, { status: "over" });
   return afterWin(saved, sydneyDayKey(wonAt));
 };
 

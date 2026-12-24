@@ -67,7 +67,7 @@ import { PARTY_MAX, PARTY_MIN_APP_VERSION, partyExp, partyMates, type PartyView 
 import { DANIEL_KIM, isDungeonPlace, WALK_SPEED, WILFRED_CAMP, type DungeonDoor, type DungeonPlace } from "./world";
 import { drawnLayout, FENCE_Z, FIELD_TOP, FIRST_LAYOUT, INWARD, type GateSide, type MapBox, type MapLayout } from "./plainsLayout";
 import { canWalk, clampToBox, clearWay, glide, groundShare, isBlocked, isClearBy, outOfBlocks, reachPastBlocks, wayRound } from "./plainsGround";
-import { DUNGEON_SPECS, dungeonHits, dungeonKinds, isIdolArm, isLastBoss, lastBossKinds, levelStrength, mobExp, payOwed, runDungeon, startDungeon, winDungeon, type DungeonEvent, type DungeonGround, type DungeonKit, type DungeonReward, type DungeonRun, type DungeonStart } from "./plainsDungeon";
+import { DUNGEON_SPECS, dungeonHits, dungeonKinds, isIdolArm, isLastBoss, lastBossKinds, levelStrength, mobExp, paidLevel, payOwed, runDungeon, startDungeon, winDungeon, type DungeonEvent, type DungeonGround, type DungeonKit, type DungeonReward, type DungeonRun, type DungeonStart } from "./plainsDungeon";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
 export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "temple", "cellar"] as const;
@@ -4393,7 +4393,7 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
   return dealt;
 };
 
-const dungeonBar = (level: number) => expToNext(Math.min(level, MAX_LEVEL - 1));
+const dungeonBar = (dungeon: DungeonPlace, level: number) => expToNext(Math.min(paidLevel(DUNGEON_SPECS[dungeon], level), MAX_LEVEL - 1));
 
 const weaponMiddle = (level: number) => {
   const best = JOB_IDS.flatMap((job) => classWeaponAt(Math.floor(level / 10) * 10, job) ?? [])[0];
@@ -4407,7 +4407,7 @@ const dungeonKit = (field: Field, run: DungeonRun, ground: DungeonGround): Dunge
   ground,
   random: () => random(field),
   topHp: (f) => maxHp(f.level, f.job),
-  bar: dungeonBar(run.level),
+  bar: dungeonBar(run.dungeon, run.level),
   topOf: (m) => topHp(m.kind, m.top),
   hpOf: (kind) => dungeonHp(run.dungeon, kind, run.level, run.size),
   spawn: (kind, at, sealed) => {
@@ -4436,7 +4436,8 @@ const payLate = (field: Field, run: DungeonRun, ground: DungeonGround, events: F
   const rewards = payOwed(field, run, dungeonKit(field, run, ground), events);
   if (Object.keys(rewards).length === 0) return;
   const paid: Record<string, number> = {};
-  events.push({ kind: "kill", monster: field.nextId++, monsterKind: lastBossKinds(run.dungeon)[0], ...ground.hall.boss, exp: paid, ...(run.wonAt === null ? {} : { when: run.wonAt }) });
+  const { boss, angry } = DUNGEON_SPECS[run.dungeon];
+  events.push({ kind: "kill", monster: field.nextId++, monsterKind: angry ?? boss, ...ground.hall.boss, exp: paid, ...(run.wonAt === null ? {} : { when: run.wonAt }) });
   awardBoss(field, rewards, paid, events);
 };
 
@@ -8043,7 +8044,7 @@ const LEGACY_EXP_PER_KILL: Partial<Record<PlainsMap, number>> = {
   metro4: 14400,
 };
 const DUNGEON_ABOVE = 12;
-const maxExpPerKill = (map: PlainsMap, level: number) => isDungeonPlace(map) ? Math.ceil(dungeonBar(level + DUNGEON_ABOVE) * DUNGEON_SPECS[map].exp.boss) : Math.max(LEGACY_EXP_PER_KILL[map] ?? 0, ...mapMonsterKinds(map).map((kind) => MONSTERS[kind].exp));
+const maxExpPerKill = (map: PlainsMap, level: number) => isDungeonPlace(map) ? Math.ceil(dungeonBar(map, level + DUNGEON_ABOVE) * DUNGEON_SPECS[map].exp.boss) : Math.max(LEGACY_EXP_PER_KILL[map] ?? 0, ...mapMonsterKinds(map).map((kind) => MONSTERS[kind].exp));
 export const isMonsterKind = (kind: string): kind is MonsterKind => Object.hasOwn(MONSTERS, kind);
 
 const killsByOf = (map: PlainsMap, claim: Pick<Claim, "kills" | "killsBy">, kills: number): Kills => {

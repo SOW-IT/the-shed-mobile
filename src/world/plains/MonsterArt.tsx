@@ -245,7 +245,7 @@ const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, bare = fa
           ) : (
             <Text style={[styles.monsterLevel, boss && styles.bossLevel, pale && styles.pale, { left: boss ? -70 : -40, top: -height - 30 }]}>{title}</Text>
           )}
-          {state === "sealed" ? null : <HpBar k={k} top={-height - 30 + LABEL_TO_HP_BAR} share={hpShare(hp, topHp(kind, top))} boss={boss} monster={barKey} still={barStill} />}
+          {state === "sealed" && hp >= topHp(kind, top) ? null : <HpBar k={k} top={-height - 30 + LABEL_TO_HP_BAR} share={hpShare(hp, topHp(kind, top))} boss={boss} monster={barKey} still={barStill} />}
         </Reanimated.View>
       )}
     </>

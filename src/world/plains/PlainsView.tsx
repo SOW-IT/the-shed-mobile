@@ -1886,7 +1886,7 @@ const rosterOf = (cam: PlainsCamera | null, view: FieldView | null, map: PlainsM
   const inSight = (m: SeenMonster) => monsterInView(cam, m);
   return {
     monsters: view.monsters.filter(inSight).map((m) => m.id),
-    boss: bossSightOf(view.monsters, inSight),
+    boss: view.dungeon?.stage === "rest" ? "none" : bossSightOf(view.monsters, inSight),
     others: view.others.map((f) => f.id),
     me: view.me.id,
     under: view.effects.some((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e)) || (e.kind === "trail" && now - e.at <= TRAIL_MS) || (e.kind === "zone" && isGroundZone(e.skill) && now - e.at <= zoneLasts(e.skill, e.lasts)) || (e.kind === "shot" && e.shot === "arrow" && now - e.at <= SHOT_MS)),

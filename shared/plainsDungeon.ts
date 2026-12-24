@@ -53,7 +53,7 @@ export type DungeonSpec = {
   angry?: MonsterKind;
   arms: readonly MonsterKind[];
   lid?: { shutsAt: readonly number[]; helper: MonsterKind };
-  exp: { rooms: number; boss: number; later: number };
+  exp: { rooms: number; boss: number; later: number; topLevel?: number };
   gear: Odds;
   prize?: Odds & { item: GearId };
 };
@@ -79,7 +79,7 @@ export const DUNGEON_SPECS: Record<DungeonPlace, DungeonSpec> = {
     boss: KETTLE_KIND,
     arms: [],
     lid: { shutsAt: [0.7, 0.35], helper: "slime" },
-    exp: { rooms: 0.05, boss: 0.3, later: 0.25 },
+    exp: { rooms: 0.05, boss: 0.3, later: 0.25, topLevel: 30 },
     gear: { first: 1 / 4, later: 1 / 20 },
   },
 };
@@ -98,6 +98,7 @@ const TOUCH_A_LEVEL = 2.08;
 const touchAt = (level: number) => TOUCH_AT_0 + TOUCH_A_LEVEL * level;
 export const levelStrength = (own: number, level: number | undefined) => (level === undefined ? 1 : touchAt(level) / touchAt(own));
 
+export const paidLevel = ({ exp }: DungeonSpec, level: number) => Math.min(level, exp.topLevel ?? level);
 export const mobExp = ({ exp, chambers, waves }: DungeonSpec, bar: number, size: number) => Math.round((bar * exp.rooms) / (chambers.length * waves * waveSize(size)));
 export const bossExp = ({ exp }: DungeonSpec, bar: number, first: boolean) => Math.round(bar * exp.boss * (first ? 1 : exp.later));
 export const dungeonLevel = (levels: readonly number[]) => Math.round(levels.reduce((sum, level) => sum + level, 0) / Math.max(1, levels.length));

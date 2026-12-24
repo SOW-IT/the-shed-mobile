@@ -44,8 +44,9 @@ describe("the temple's counter", () => {
     expect(templeSign(view({ dungeon: "cellar", chamber: 1, wave: 2, left: 4 }))).toMatchObject({ title: "Room 2 of 2" });
     expect(templeSign(view({ dungeon: "cellar", stage: "onward", chamber: 1 }))).toMatchObject({ hint: cellar.toBoss });
     const kettle = [{ kind: "cellar-kettle" as const, hp: 700, top: 1000 }];
-    expect(templeSign(view({ dungeon: "cellar", stage: "boss", awake: true, shut: true }, body("Ada"), [], kettle))).toMatchObject({ title: cellar.bossName, count: "70% health", hint: cellar.lidShut });
-    expect(templeSign(view({ dungeon: "cellar", stage: "boss", awake: true }, body("Ada"), [], kettle))).toMatchObject({ hint: null });
+    expect(templeSign(view({ dungeon: "cellar", stage: "boss", awake: true, shut: true, left: 3 }, body("Ada"), [], kettle))).toMatchObject({ title: cellar.bossName, count: "3 slimes left", hint: cellar.lidShut });
+    expect(templeSign(view({ dungeon: "cellar", stage: "boss", awake: true, shut: true, left: 1 }))).toMatchObject({ count: "1 slime left" });
+    expect(templeSign(view({ dungeon: "cellar", stage: "boss", awake: true }, body("Ada"), [], kettle))).toMatchObject({ count: "70% health", hint: null });
   });
 
   it("tells you to help a fallen teammate, but not while you're down yourself", () => {

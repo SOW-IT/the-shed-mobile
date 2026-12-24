@@ -569,6 +569,24 @@ describe("The Café Cellar", () => {
     expect(pass(field, DUNGEON_WON_MS + STEP_MS).flatMap((e) => (e.kind === "portal" ? [e.to] : []))).toEqual(["cafe", "cafe"]);
   });
 
+  test("its EXP stops growing at Lv. 30, so going again never beats hunting; the temple's keeps growing", () => {
+    const paidAt = (dungeon: DungeonPlace, level: number) => {
+      const { field, run } = party(2, { dungeon, level });
+      toArms(field);
+      run.awake = true;
+      run.lids = 2;
+      const boss = field.monsters.find((m) => isLastBoss(m.kind));
+      if (!boss) throw new Error("no boss");
+      delete boss.sealed;
+      field.monsters = [boss];
+      const won = fell(field, boss).find((e) => e.kind === "temple" && e.what === "won");
+      if (won?.kind !== "temple" || won.what !== "won") throw new Error("no win");
+      return won.rewards.p0.exp;
+    };
+    expect([paidAt("cellar", 30), paidAt("cellar", 60)]).toEqual([bossExp(CELLAR, expToNext(30), true), bossExp(CELLAR, expToNext(30), true)]);
+    expect(paidAt("temple", 60)).toBe(bossExp(TEMPLE, expToNext(60), true));
+  });
+
   test("it pays about half of what the temple does, with half the chance of gear", () => {
     const total = ({ exp }: typeof CELLAR) => exp.rooms + exp.boss;
     expect(total(CELLAR) / total(TEMPLE)).toBeCloseTo(0.54, 2);

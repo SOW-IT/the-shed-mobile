@@ -25,7 +25,8 @@ const toldOf = ({ stage, chamber, wave, left, arms, awake, shut, until, dungeon 
   const spec = DUNGEON_SPECS[dungeon];
   const copy = DUNGEON_COPY[dungeon];
   if (stage === "rest") return { title: copy.title, count: until === undefined ? null : `${Math.max(0, Math.ceil((until - view.now) / 1000))}s`, hint: copy.rest };
-  if (stage === "boss" && awake) return { title: copy.bossName, count: bossHealth(view), hint: shut ? (copy.lidShut ?? null) : null };
+  if (stage === "boss" && shut) return { title: copy.bossName, count: `${left} ${left === 1 ? "slime" : "slimes"} left`, hint: copy.lidShut ?? null };
+  if (stage === "boss" && awake) return { title: copy.bossName, count: bossHealth(view), hint: null };
   if (stage === "boss") return { title: copy.bossName, count: `${arms} ${arms === 1 ? "arm" : "arms"} left`, hint: armsHint(arms, spec.arms.length, view, copy) };
   if (stage === "chamber") return { title: roomBanner(chamber + 1, dungeon), count: waveCount(wave, spec.waves, left), hint: null };
   if (chamber < 0) return { title: roomBanner(1, dungeon), count: null, hint: copy.gather };
