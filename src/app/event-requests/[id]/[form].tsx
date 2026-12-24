@@ -1,6 +1,6 @@
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { api } from "../../../../convex/_generated/api";
 import {
@@ -150,6 +150,9 @@ export default function EventSubFormScreen() {
 
   const [drafts, setDrafts] = useState<Drafts>({});
   useRestartHold(Object.keys(drafts).length > 0);
+  // When the version being edited was saved: a later one is someone else's.
+  const editingFrom = useRef<number | undefined>(undefined);
+  const [replacing, setReplacing] = useState<{ submit: boolean } | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [openedThreadLink, setOpenedThreadLink] = useState<string | null>(null);
   const [askingChanges, setAskingChanges] = useState(false);
@@ -183,6 +186,7 @@ export default function EventSubFormScreen() {
         : kind === "risk"
           ? { risk: riskDraftFrom(current.risk) }
           : { finance: financeDraftFrom(current.finance) };
+    editingFrom.current = current.updatedAt;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- seed the form once loaded
     setDrafts((d) => ({ ...d, ...seeded }));
   }, [kind, current, canFill, drafts, forms]);
@@ -220,33 +224,34 @@ export default function EventSubFormScreen() {
   const run = (action: () => Promise<unknown>, after?: () => void) =>
     runBusy(busy, setBusy, setError, action, after);
 
-  const save = (submit: boolean) => {
+  const write = (submit: boolean, replace: boolean, action: () => Promise<number>) => {
+    if (!replace && current.updatedAt !== editingFrom.current) return setReplacing({ submit });
+    void run(
+      async () => {
+        editingFrom.current = await action();
+      },
+      submit ? goBack : () => setToast({ text: "Draft saved" })
+    );
+  };
+
+  const save = (submit: boolean, replace = false) => {
     if (kind === "marketing" && drafts.marketing) {
       const answers = normalizeAnswers(forms.marketing, answersFromDraft(forms.marketing, drafts.marketing));
       const problem = submit ? answersProblem(forms.marketing, answers, sydneyToday(), current.answers) : null;
       if (problem) return setError(problem);
-      return void run(
-        () => saveMarketing({ id: event._id, answers, submit }),
-        submit ? goBack : () => setToast({ text: "Draft saved" })
-      );
+      return write(submit, replace, () => saveMarketing({ id: event._id, answers, submit }));
     }
     if (kind === "risk" && drafts.risk) {
       const risk = riskDataFrom(drafts.risk);
       const problem = submit ? riskProblem(risk) : null;
       if (problem) return setError(problem);
-      return void run(
-        () => saveRisk({ id: event._id, risk, submit }),
-        submit ? goBack : () => setToast({ text: "Draft saved" })
-      );
+      return write(submit, replace, () => saveRisk({ id: event._id, risk, submit }));
     }
     if (kind === "finance" && drafts.finance) {
       const finance = financeDataFrom(drafts.finance);
       const problem = submit ? financeProblem(finance) : null;
       if (problem) return setError(problem);
-      return void run(
-        () => saveFinance({ id: event._id, finance, submit }),
-        submit ? goBack : () => setToast({ text: "Draft saved" })
-      );
+      return write(submit, replace, () => saveFinance({ id: event._id, finance, submit }));
     }
   };
 
@@ -411,6 +416,16 @@ export default function EventSubFormScreen() {
         />
         <ErrorBanner message={error} />
       </Sheet>
+
+      <ConfirmDialog
+        visible={replacing !== null}
+        title="Replace their changes?"
+        message="Someone else saved this form while you had it open. Saving yours replaces what they wrote."
+        confirmLabel="Save mine"
+        cancelLabel="Keep editing"
+        onConfirm={() => save(replacing?.submit ?? false, true)}
+        onClose={() => setReplacing(null)}
+      />
 
       <ConfirmDialog
         visible={confirmReopen}

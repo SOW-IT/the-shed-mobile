@@ -276,6 +276,21 @@ describe("the event", () => {
   });
 });
 
+describe("saving a form", () => {
+  test("says when it was saved, so the app can tell its own save from someone else's", async () => {
+    const t = await setup();
+    const id = await create(t);
+    const marketing = { id, answers: { keyMessage: "Half done" }, submit: false };
+    const saved = await asUser(t, ELLA).mutation(api.eventSubForms.saveMarketing, marketing);
+    expect((await get(t, id)).forms.marketing.updatedAt).toBe(saved);
+    expect((await get(t, id)).forms.risk.updatedAt).toBeUndefined();
+    const risk = await submitRisk(t, id);
+    const finance = await submitFinance(t, id);
+    const { forms } = await get(t, id);
+    expect([forms.risk.updatedAt, forms.finance.updatedAt]).toEqual([risk, finance]);
+  });
+});
+
 describe("the Marketing form", () => {
   test("saves drafts, then goes to the Marketing Head with the team told", async () => {
     const t = await setup();

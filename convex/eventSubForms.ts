@@ -104,9 +104,10 @@ export const saveMarketing = mutation({
       form.answers
     );
     if (problem) throw new ConvexError(problem);
-    await ctx.db.patch("eventSubForms", form._id, { answers, updatedAt: Date.now() });
+    const updatedAt = Date.now();
+    await ctx.db.patch("eventSubForms", form._id, { answers, updatedAt });
     if (args.submit) await submitForm(ctx, caller, event, "marketing");
-    return null;
+    return updatedAt;
   },
 });
 
@@ -118,9 +119,10 @@ export const saveRisk = mutation({
     const risk: RiskData = normalizeRisk(args.risk);
     const problem = args.submit ? riskProblem(args.risk) : riskDraftProblem(risk);
     if (problem) throw new ConvexError(problem);
-    await ctx.db.patch("eventSubForms", form._id, { risk, updatedAt: Date.now() });
+    const updatedAt = Date.now();
+    await ctx.db.patch("eventSubForms", form._id, { risk, updatedAt });
     if (args.submit) await submitForm(ctx, caller, event, "risk");
-    return null;
+    return updatedAt;
   },
 });
 
@@ -132,9 +134,10 @@ export const saveFinance = mutation({
     const finance: FinanceData = normalizeFinance(args.finance);
     const problem = args.submit ? financeProblem(args.finance) : financeDraftProblem(finance);
     if (problem) throw new ConvexError(problem);
-    await ctx.db.patch("eventSubForms", form._id, { finance, updatedAt: Date.now() });
+    const updatedAt = Date.now();
+    await ctx.db.patch("eventSubForms", form._id, { finance, updatedAt });
     if (args.submit) await submitForm(ctx, caller, event, "finance");
-    return null;
+    return updatedAt;
   },
 });
 
