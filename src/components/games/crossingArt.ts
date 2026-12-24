@@ -1,7 +1,7 @@
 // Crossing's pictures of what's in play. Apart from the board, so the game can
 // load them before it.
 
-import type { PlankRow } from "@/lib/games/crossing";
+import type { PlankRow, Row } from "@/lib/games/crossing";
 import type { VehicleKind } from "@/lib/games/crossingTuning";
 
 export const VEHICLE_ART: Record<VehicleKind, number> = {
@@ -24,5 +24,15 @@ export const PLANTERS = [require("../../../assets/images/arcade/crossing-planter
 export const COIN = require("../../../assets/images/arcade/crossing-coin.png") as number;
 export const LILIES = [require("../../../assets/images/arcade/crossing-lily0.png") as number, require("../../../assets/images/arcade/crossing-lily1.png") as number];
 
-/** Everything in play, for the game to load while it gets the garden ready. */
-export const CROSSING_PIECES = [...Object.values(VEHICLE_ART), JOSH_MOWER, ...WAGON_ART, ENGINE, ...Object.values(PLANK_ART).flatMap((lengths) => Object.values(lengths)), TREE, ROCK, ...PLANTERS, COIN, ...LILIES];
+const WATER = [require("../../../assets/images/arcade/crossing-water.png") as number, require("../../../assets/images/arcade/crossing-water2.png") as number];
+/** What each kind of row is made of: two takes, in turn up the garden. */
+export const TURF: Record<Row["kind"], readonly number[]> = {
+  grass: [require("../../../assets/images/arcade/crossing-lawn.png") as number, require("../../../assets/images/arcade/crossing-stripe.png") as number],
+  road: [require("../../../assets/images/arcade/crossing-path.png") as number, require("../../../assets/images/arcade/crossing-path2.png") as number],
+  planks: WATER,
+  lilies: WATER,
+  rail: [require("../../../assets/images/arcade/crossing-rail.png") as number],
+};
+
+/** Everything in play and the ground under it, for the game to load while it gets the garden ready. */
+export const CROSSING_PIECES = [...new Set(Object.values(TURF).flat()), ...Object.values(VEHICLE_ART), JOSH_MOWER, ...WAGON_ART, ENGINE, ...Object.values(PLANK_ART).flatMap((lengths) => Object.values(lengths)), TREE, ROCK, ...PLANTERS, COIN, ...LILIES];

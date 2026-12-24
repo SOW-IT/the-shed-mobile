@@ -14,7 +14,7 @@ import { memo, type ReactNode } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { isHazard, SLICER, TRAIL_POINTS, trailOf, type CalloutTone, type ItemKind, type SlicerState } from "@/lib/games/slicer";
 import { slicer as sc } from "./palette";
-import { PICTURES } from "@/components/games/slicerArt";
+import { CLOUD, PICTURES, SKY } from "@/components/games/slicerArt";
 import { useBatterySaver } from "./settings";
 import { useBoardReach } from "@/components/games/boardReach";
 import { usePicture } from "@/components/games/Sprite";
@@ -23,9 +23,6 @@ import { usePicture } from "@/components/games/Sprite";
 const CALM_DROP_SHARE = 3;
 
 const tone = (kind: ItemKind) => sc.produce[kind];
-
-const SKY = require("../../assets/images/arcade/slicer-sky.png") as number;
-const CLOUD = require("../../assets/images/arcade/stack-cloud.png") as number;
 
 /**
  * A piece until its picture loads (web only): a ball in its own colour, or a
