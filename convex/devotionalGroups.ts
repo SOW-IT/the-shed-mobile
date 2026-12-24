@@ -23,7 +23,7 @@ import { internal } from "./_generated/api";
 import { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { devotionalSharingLevelValidator } from "./devotionalGroupData";
-import { currentStaffYear, memoAsync, optionalProfile, requireEmail, resolveName, type Ctx } from "./model";
+import { currentStaffYear, memoAsync, optionalProfile, optionalUser, requireEmail, resolveName, type Ctx } from "./model";
 import { photoFor } from "./photo";
 import { appUrl } from "./requests";
 
@@ -58,6 +58,17 @@ const personSummary = async (ctx: Ctx, email: string) => {
     photoFor(ctx, user, email),
   ]);
   return { email, name, photo };
+};
+
+/**
+ * Who `invite` is for. Someone not on staff or leading a campus is given a person's masked email and account id in
+ * place of the email (`handleOf`), and apps out now send back whatever stood in `email`.
+ */
+const handleOf = (user: Doc<"users">, email: string) => `${maskedEmail(email)} ${user._id}`;
+
+const invitedAccount = async (ctx: Ctx, sent: string) => {
+  const id = ctx.db.normalizeId("users", sent.trim().split(" ").at(-1) ?? "");
+  return id ? await ctx.db.get("users", id) : await userByEmail(ctx, sent.trim().toLowerCase());
 };
 
 const personalLevelOf = async (
@@ -378,11 +389,13 @@ export const getGroup = query({
       return a.name.localeCompare(b.name);
     });
 
+    const seesEmails = inviteRows.length > 0 && (await optionalProfile(ctx)) !== null;
     const pendingInvites = await Promise.all(
       inviteRows.map(async (row) => {
-        const person = await personSummary(ctx, row.email);
+        const [person, user] = await Promise.all([personSummary(ctx, row.email), userByEmail(ctx, row.email)]);
         return {
           ...person,
+          email: seesEmails || !user ? person.email : handleOf(user, row.email),
           invitedAt: row.invitedAt,
         };
       })
@@ -556,17 +569,6 @@ export const dayDetail = query({
   },
 });
 
-/**
- * Who `invite` is for. Someone not on staff or leading a campus is given a person's masked email and account id in
- * place of the email (`handleOf`), and apps out now send back whatever stood in `email`.
- */
-const handleOf = (user: Doc<"users">, email: string) => `${maskedEmail(email)} ${user._id}`;
-
-const invitedAccount = async (ctx: Ctx, sent: string) => {
-  const id = ctx.db.normalizeId("users", sent.trim().split(" ").at(-1) ?? "");
-  return id ? await ctx.db.get("users", id) : await userByEmail(ctx, sent.trim().toLowerCase());
-};
-
 export const searchInvitableUsers = query({
   args: {
     groupId: v.id("devotionalGroups"),
@@ -609,7 +611,7 @@ export const searchInvitableUsers = query({
       .filter((c) =>
         seesEveryone
           ? !queryText || c.accountName.toLowerCase().includes(queryText) || c.email.includes(queryText)
-          : c.email === queryText || (!!c.user.name?.trim() && matchesNameStart(c.accountName, queryText))
+          : c.email === queryText || (c.accountName !== c.email.split("@")[0] && matchesNameStart(c.accountName, queryText))
       )
       .sort((a, b) => a.accountName.localeCompare(b.accountName))
       .slice(0, seesEveryone ? INVITABLE_RESULT_LIMIT : NAME_SEARCH_RESULT_LIMIT);
@@ -755,7 +757,7 @@ export const invite = mutation({
 
     const now = Date.now();
     const day = sydneyDateTime(now).date;
-    const owner = await userByEmail(ctx, ownerEmail);
+    const owner = await optionalUser(ctx);
     const sent = owner?.devotionalInvites?.day === day ? owner.devotionalInvites.sent : 0;
     if (sent >= INVITES_A_DAY) {
       throw new ConvexError(`You can send ${INVITES_A_DAY} invites a day. Try again tomorrow.`);
@@ -787,7 +789,6 @@ export const invite = mutation({
       body: "Tap to accept or decline.",
       url,
     });
-    // An email from SOW carries only a name staff or campus leaders chose.
     const written = (await optionalProfile(ctx)) ? message : "You're invited to a devotional group";
     await ctx.scheduler.runAfter(0, internal.emails.send, {
       to: targetEmail,
@@ -860,7 +861,7 @@ export const removeMember = mutation({
     if (group.ownerEmail !== ownerEmail) {
       throw new ConvexError("Only the group owner can remove members.");
     }
-    const targetEmail = args.email.trim().toLowerCase();
+    const targetEmail = ((await invitedAccount(ctx, args.email))?.email ?? args.email).trim().toLowerCase();
     if (targetEmail === ownerEmail) {
       throw new ConvexError("You can't remove yourself. Delete the group instead.");
     }

@@ -248,7 +248,7 @@ export const InviteMembersSheet = ({
         <ErrorBanner message={error} />
         {visible && shown === undefined ? <LoadingState /> : null}
         {shown && shown.people?.length === 0 ? (
-          shown.search.trim() ? (
+          shown.search.trim().length >= INVITE_SEARCH_MIN ? (
             <EmptyState
               icon="search-outline"
               title="No people found"

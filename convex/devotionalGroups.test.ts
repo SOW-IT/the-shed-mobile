@@ -144,7 +144,7 @@ describe("devotional groups", () => {
     expect(notifications[0].url).toBe(`/devotionals/groups/${groupId}`);
 
     const ownerViewBeforeAccept = await anna.query(api.devotionalGroups.getGroup, { groupId, today: "2026-11-25" });
-    expect(ownerViewBeforeAccept?.kind === "member" && ownerViewBeforeAccept.pendingInvites.map((p) => p.email)).toEqual([BEN]);
+    expect(ownerViewBeforeAccept?.kind === "member" && ownerViewBeforeAccept.pendingInvites.map((p) => p.name)).toEqual(["Ben Jones"]);
 
     await ben.mutation(api.devotionalGroups.respondInvite, { groupId, accept: true });
 
@@ -909,16 +909,29 @@ describe("devotional group review checks", () => {
     const [ben] = await find("ben");
     expect(ben.email).toContain(benId);
     expect(JSON.stringify(ben)).not.toContain(BEN);
+    // An Apple account with no name is given its email's first part.
+    await t.run((ctx) => ctx.db.insert("users", { email: "zoe.l92@sow.org.au", name: "zoe.l92" }));
+    expect(await names("zoe")).toEqual([]);
+    expect(await names("zoe.l92@sow.org.au")).toEqual(["zoe.l92"]);
     await user.mutation(api.devotionalGroups.invite, { groupId, email: ben.email });
     expect((await find("ben"))[0].status).toBe("invited");
     expect(await asUser(t, BEN).query(api.devotionalGroups.getGroup, { groupId, today: TODAY })).toMatchObject({ kind: "invited" });
     await expect(user.mutation(api.devotionalGroups.invite, { groupId, email: "b…@sow.org.au nobody" })).rejects.toThrow(/hasn't joined/);
+    const waiting = async () => {
+      const group = await user.query(api.devotionalGroups.getGroup, { groupId, today: TODAY });
+      return group?.kind === "member" ? group.pendingInvites : [];
+    };
+    const [invite] = await waiting();
+    expect(invite).toMatchObject({ name: "Ben Jones", email: ben.email });
+    await user.mutation(api.devotionalGroups.removeMember, { groupId, email: invite.email });
+    expect(await waiting()).toEqual([]);
   });
 
   test("a person sends so many invites a day, taken back or not, and more the next day", async () => {
     const t = newConvex();
     const { annaId } = await seedUsers(t);
-    const { user, groupId } = await searchGroup(t, ANNA);
+    const { groupId } = await searchGroup(t, ANNA);
+    const user = t.withIdentity({ email: ANNA, subject: `${annaId}|session`, issuer: "test" });
     await t.run((ctx) => ctx.db.patch("users", annaId, { devotionalInvites: { day: TODAY, sent: INVITES_A_DAY - 1 } }));
     await user.mutation(api.devotionalGroups.invite, { groupId, email: BEN });
     await user.mutation(api.devotionalGroups.removeMember, { groupId, email: BEN });
@@ -927,7 +940,7 @@ describe("devotional group review checks", () => {
     await user.mutation(api.devotionalGroups.invite, { groupId, email: BEN });
   });
 
-  test("the invite email names the group only when staff wrote it", async () => {
+  test("what the invite email says", async () => {
     const t = await seeded();
     await seedUsers(t);
     await asUser(t, ADMIN).mutation(api.admin.setStaffProfile, { year: YEAR, email: ANNA, roles: ["Staff"], department: "Marketing" });
