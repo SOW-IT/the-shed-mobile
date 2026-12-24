@@ -8,6 +8,16 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.244] - 2026-12-24
+
+### Changed
+- test: two tests no longer depend on today's date (#1077)
+
+## [2.17.243] - 2026-12-24
+
+### Fixed
+- **On the web, typing an end time saves the time you typed.** For an event starting at 6 pm, typing 10:00 pm as the end saved 6:01 pm, because the field moved to the earliest allowed time while you were still typing. An end that's before the start is now caught when you save.
+
 ## [2.17.242] - 2026-12-24
 
 ### Fixed
