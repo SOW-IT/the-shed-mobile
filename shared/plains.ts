@@ -1472,7 +1472,7 @@ const LISTED_BEFORE: Record<ListedKind, MonsterSpec> = {
     ],
   }),
   "quarry-lantern-blue": rootedBoss("The Lamplighter", "Lamplighters", 60, 50000, { min: 125, max: 140 }, {
-    stomp: { windupMs: 1250, radius: 3.9, triggerRange: 3.7, damage: { min: 224, max: 247 }, knockback: 1.8, gapMs: { min: 1500, max: 2900 }, again: { windupMs: 1250 } },
+    stomp: { windupMs: 1250, radius: 3.9, triggerRange: 3.7, damage: { min: 184, max: 204 }, knockback: 1.8, gapMs: { min: 1500, max: 2900 }, again: { windupMs: 1250 } },
     moves: [
       { kind: "barrage", windupMs: 650, flightMs: 900, gapMs: { min: 1500, max: 2900 }, triggerRange: 18, reach: 18, radius: 1.4, damage: { min: 150, max: 167 }, knockback: 0.6, shots: { count: 9, everyMs: 360 } },
       { kind: "breath", windupMs: 1050, flightMs: 300, gapMs: { min: 1500, max: 2900 }, triggerRange: 12, reach: 12, radius: 12, cone: 0.4, damage: { min: 163, max: 181 }, knockback: 1 },

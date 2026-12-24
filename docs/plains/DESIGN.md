@@ -3387,18 +3387,20 @@ level, standing by someone to get them up, and one full reward a day, counted ap
 - **The Lamplighter.** One body, no arms: a stomp, a run of lit lamps, a wide cone of flame and a star of six rays. At 75% and 45% health
   its shutters close and cave wisps at half health come, as many as a wave; nothing hurts it until they are beaten. At 30% its flame
   turns blue and it attacks faster, with a double stomp and star.
-- **How hard.** Bots in gear for their level, with 100 Mega potions each and no class skills, won 4 of 8 runs in 8 to 10 minutes: they
-  lost with three at Lv. 55 and at Lv. 70 and over. The same bots lose The Sunken Temple from Lv. 50. People haven't played it for balance.
+- **How hard.** Bots in gear for their level, with 100 Mega potions each and no class skills, win 6 of 8 set parties from Lv. 50 to 75 in
+  8 to 11 minutes. The same bots lose The Sunken Temple from Lv. 50. Hits grow with the level and a potion stays at 150 HP, so it
+  is hardest at Lv. 75: the blue double stomp was cut for that (Fable on #1110). People haven't played it for balance.
 
 | Reward, each player's own roll | First win of the day | Later wins |
 | --- | --- | --- |
-| EXP for the boss, of the bar at the party's average level | 74% | 7.4% |
+| EXP for the boss, of the bar at the party's average level | 74% | 11.1% |
 | Gear for your level and class | 1 in 2 | 1 in 10 |
 | Lamplighter's Coat | 1 in 10 | 1 in 50 |
 
 - **The rooms' monsters** pay 6% of that bar on top, so a first win is 80% against the temple's 65%. In the
   model of `plainsPace.test.ts` a bar takes 33 minutes at Lv. 50 and 57 at Lv. 74, so a first win is worth 26 to 46 minutes of
-  hunting, and a later one 4 to 8, a little under what the run itself takes.
+  hunting, and a later one 6 to 10,
+  about what the run itself takes.
 - **Lamplighter's Coat** (`lamplighters-coat`): Lv. 50, Defence 19, as Dragonscale plate, in its own colour. No shop sells it.
 - **Older apps** have no Quarry tab and never answer its ready check, which calls the run off after 30 s.
 - **Pictures** are made by `scripts/plains-quarry-art.mjs`. The music is The Caverns' own.

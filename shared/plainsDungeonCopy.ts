@@ -86,7 +86,7 @@ const WORDS: Record<DungeonPlace, DungeonWords> = {
     tab: "Quarry",
     bossName: "The Lamplighter",
     intro: "I know the way to The Dark Quarry. Get a party of 2 to 4 at Lv. 50 or higher, within 15 levels of each other, for your own private run.",
-    howItGoes: "Clear 3 rooms of cave monsters at your party's average level, rest to heal up, then face The Lamplighter. It is harder than The Sunken Temple and takes about 10 minutes, so stock up on potions here first.",
+    howItGoes: "Clear 3 rooms of cave monsters at your party's average level, rest to heal up, then face The Lamplighter. Expect about 10 minutes, so stock up on potions here first.",
     rewardFull: "Today's full reward is ready: your first win gives full EXP and a 1 in 2 chance of gear for each player, plus a rare chance of the Lamplighter's Coat.",
     rewardLess: "Today's first win is done. Later wins give less EXP and a 1 in 10 chance of gear. Full rewards return at midnight Sydney time.",
     readyBody: "Head into The Dark Quarry with your party? It takes about 10 minutes.",

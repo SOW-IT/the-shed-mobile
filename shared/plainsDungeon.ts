@@ -94,7 +94,7 @@ export const DUNGEON_SPECS: Record<DungeonPlace, DungeonSpec> = {
     angry: BLUE_LANTERN_KIND,
     arms: [],
     lid: { shutsAt: [0.75, 0.45], helper: "cave-wisp" },
-    exp: { rooms: 0.06, boss: 0.74, later: 0.1 },
+    exp: { rooms: 0.06, boss: 0.74, later: 0.15 },
     gear: { first: 1 / 2, later: 1 / 10 },
     prize: { item: DUNGEON_COAT, first: 1 / 10, later: 1 / 50 },
   },

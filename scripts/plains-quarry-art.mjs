@@ -39,15 +39,6 @@ const quarryField = () => {
     }
   }
 
-  const rails = (box) => {
-    const b = pz((box.minZ + box.maxZ) / 2 - 0.4);
-    const from = px(box.minX);
-    const to = px(box.maxX);
-    const ties = [];
-    for (let a = from + 16; a < to - 10; a += 46) ties.push(`<rect x="${a}" y="${b - 25}" width="17" height="66" rx="4" fill="#8a6446" stroke="${INK}" stroke-width="3" opacity="0.9"/>`);
-    return `${ties.join("")}${[-12, 24].map((y) => `<path d="M${from} ${b + y} H${to}" stroke="${INK}" stroke-width="11"/><path d="M${from} ${b + y - 1} H${to}" stroke="#aab2c6" stroke-width="5"/>`).join("")}`;
-  };
-
   const pebbles = [];
   for (let i = 0; i < 110; i++) {
     const box = pick(rooms);
@@ -80,7 +71,7 @@ const quarryField = () => {
     const spike = (dx, tall, lean) => `<path d="M${a + (dx - 11) * size} ${b} L${a + (dx - 9 + lean) * size} ${b - tall * 0.7 * size} L${a + (dx + lean) * size} ${b - tall * size} L${a + (dx + 11 + lean) * size} ${b - tall * 0.66 * size} L${a + (dx + 11) * size} ${b} Z" fill="${tint}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="M${a + (dx - 3) * size} ${b - 6} L${a + (dx - 2 + lean) * size} ${b - tall * 0.8 * size}" stroke="#fff" stroke-width="4" opacity="0.6" stroke-linecap="round"/>`;
     return `<ellipse cx="${a}" cy="${b - 18}" rx="${105 * size}" ry="${62 * size}" fill="${tint}" opacity="0.2"/>${spike(-20, 46, -9)}${spike(20, 52, 9)}${spike(0, 78, 0)}<ellipse cx="${a}" cy="${b + 2}" rx="${40 * size}" ry="${9 * size}" fill="${ROCK_LINE}" stroke="${INK}" stroke-width="4"/>`;
   };
-  const { hall, chambers } = dungeon;
+  const { hall } = dungeon;
   const low = boxes.reduce((most, box) => (box.maxX - box.minX > 10 && box.maxZ - box.minZ > 10 ? box : most), boxes[0]);
   const crystals = [
     ...[2.6, 7.4, 12.2].map((z) => cluster(hall.box.minX - 1.8, hall.box.minZ + z, 1.1)),
@@ -102,7 +93,7 @@ const quarryField = () => {
   })).join("");
   const at = { x: px(hall.boss.x), z: pz(hall.boss.z) };
   const plinth = `<ellipse cx="${at.x}" cy="${at.z}" rx="${across * 6.2}" ry="${down * 4.6}" fill="url(#glow)"/><ellipse cx="${at.x}" cy="${at.z + 8}" rx="${across * 2.8}" ry="${down * 1.9}" fill="${ROCK_LINE}" stroke="${INK}" stroke-width="7"/><ellipse cx="${at.x}" cy="${at.z}" rx="${across * 2.6}" ry="${down * 1.7}" fill="${ROCK[2]}" stroke="${INK}" stroke-width="6"/><ellipse cx="${at.x}" cy="${at.z}" rx="${across * 2}" ry="${down * 1.26}" fill="none" stroke="${GOLD}" stroke-width="8" stroke-dasharray="26 18" opacity="0.8"/>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="display:block"><defs><radialGradient id="glow"><stop offset="0" stop-color="#ffdf94" stop-opacity="0.55"/><stop offset="1" stop-color="#ffc766" stop-opacity="0"/></radialGradient></defs><rect width="${width}" height="${height}" fill="${SLAB_LINE}"/>${slabs.join("")}${chambers.map((chamber) => rails(chamber.box)).join("")}${pebbles.join("")}${plinth}${lips}${outlines}${rocks.join("")}${crystals}${wall.join("")}${lamps}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="display:block"><defs><radialGradient id="glow"><stop offset="0" stop-color="#ffdf94" stop-opacity="0.55"/><stop offset="1" stop-color="#ffc766" stop-opacity="0"/></radialGradient></defs><rect width="${width}" height="${height}" fill="${SLAB_LINE}"/>${slabs.join("")}${pebbles.join("")}${plinth}${lips}${outlines}${rocks.join("")}${crystals}${wall.join("")}${lamps}</svg>`;
   return { svg, width, height };
 };
 

@@ -548,7 +548,7 @@ The Café Cellar's boss. At 70% and 35% health it shuts its lid and can't be
 hurt until the slimes it called are beaten.
 
 **The Dark Quarry**:
-The hardest party dungeon, entered only by a run from Wilfred Teh's Quarry tab
+The highest-level party dungeon, entered only by a run from Wilfred Teh's Quarry tab
 in The Lantern Camp: 2 to 4 people of Lv. 50 or higher within 15 levels of each
 other, three rooms, a rest, then The Lamplighter. Its full reward is once a day,
 counted apart from the other dungeons'.
