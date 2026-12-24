@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ReactNode, useEffect, useState } from "react";
-import { Animated, Image, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, Image, Platform, Text, View } from "react-native";
 import { forgetCachedImage, useCachedImageUri } from "@/hooks/useCachedImageUri";
 import { USE_NATIVE_DRIVER, typography, useAppTheme } from "@/theme";
 import { Btn } from "./buttons";
@@ -8,13 +8,26 @@ import { AppIcon, type AppIconName } from "./icon";
 import { FadeInView, SowSpinner } from "./primitives";
 import { CHROME_MAX_FONT_SCALE, styles } from "./styles";
 
-export type ToastState = { text: string } | null;
+export type ToastState = { text: string; tone?: "error" } | null;
+
+/**
+ * Speaks `text` on iOS, which ignores the alert role and live regions that
+ * Android and browsers read out. `shown` is a new value each time the same
+ * words appear again.
+ */
+const useSpokenOnIos = (text: string | null, shown: unknown = text) => {
+  useEffect(() => {
+    if (!text || Platform.OS !== "ios") return;
+    AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: true });
+  }, [text, shown]);
+};
 
 export const Toast = ({ toast }: { toast: ToastState }) => {
   const t = useAppTheme();
   const [opacity] = useState(() => new Animated.Value(0));
   const [lift] = useState(() => new Animated.Value(8));
   const [shown, setShown] = useState<ToastState>(null);
+  useSpokenOnIos(toast?.text ?? null, toast);
   useEffect(() => {
     if (!toast) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- drives the show animation
@@ -45,7 +58,7 @@ export const Toast = ({ toast }: { toast: ToastState }) => {
         { backgroundColor: t.text, opacity, transform: [{ translateY: lift }], pointerEvents: "none" },
       ]}
     >
-      <Ionicons name="checkmark-circle" size={16} color={t.background} />
+      <Ionicons name={shown.tone === "error" ? "alert-circle" : "checkmark-circle"} size={16} color={t.background} />
       <Text style={[styles.toastText, { color: t.background }]}>{shown.text}</Text>
     </Animated.View>
   );
@@ -53,8 +66,13 @@ export const Toast = ({ toast }: { toast: ToastState }) => {
 
 export const ErrorBanner = ({ message }: { message: string | null }) => {
   const t = useAppTheme();
+  useSpokenOnIos(message);
   return message ? (
-    <View style={[styles.error, { backgroundColor: t.errorBackground }]}>
+    <View
+      accessibilityRole="alert"
+      accessibilityLiveRegion="assertive"
+      style={[styles.error, { backgroundColor: t.errorBackground }]}
+    >
       <Ionicons name="alert-circle" size={16} color={t.errorText} />
       <Text style={[typography.caption, { color: t.errorText, flex: 1 }]}>{message}</Text>
     </View>

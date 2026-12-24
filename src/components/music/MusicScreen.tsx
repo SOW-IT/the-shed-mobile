@@ -109,7 +109,7 @@ export default function MusicScreen({ onBack }: { onBack?: () => void } = {}) {
             : "Request deleted",
       });
     } catch (error) {
-      setToast({ text: `Couldn't delete: ${errorMessage(error)}` });
+      setToast({ text: `Couldn't delete: ${errorMessage(error)}`, tone: "error" });
     }
   };
 
