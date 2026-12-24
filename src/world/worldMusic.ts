@@ -53,6 +53,7 @@ export const PLACE_TRACK: Record<Place, AreaTrack> = {
   metro3: "metro",
   metro4: "metro",
   temple: "ruins",
+  cellar: "caverns",
 };
 
 /** The boss fight's track of each area that has a boss: its own theme made tense. */

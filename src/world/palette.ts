@@ -925,6 +925,7 @@ export const plains = {
   duskFill: "rgba(200, 30, 34, 0.35)",
   metroSpot: "#E9C46A",
   templeEdge: "#698E8E",
+  cellarEdge: "#8A6A54",
   tooLow: "#E0514F",
   tuft: "#5E9E4E",
   tuftLight: "#7DBA62",
