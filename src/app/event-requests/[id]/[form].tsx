@@ -224,34 +224,37 @@ export default function EventSubFormScreen() {
   const run = (action: () => Promise<unknown>, after?: () => void) =>
     runBusy(busy, setBusy, setError, action, after);
 
-  const write = (submit: boolean, replace: boolean, action: () => Promise<number>) => {
-    if (!replace && current.updatedAt !== editingFrom.current) return setReplacing({ submit });
-    void run(
-      async () => {
-        editingFrom.current = await action();
-      },
-      submit ? goBack : () => setToast({ text: "Draft saved" })
-    );
-  };
+  const write = (
+    submit: boolean,
+    replace: boolean,
+    action: (editedFrom: number | null | undefined) => Promise<number | null>
+  ) =>
+    void run(async () => {
+      const savedAt = await action(replace ? undefined : (editingFrom.current ?? null));
+      if (savedAt === null) return setReplacing({ submit });
+      editingFrom.current = savedAt;
+      if (submit) goBack();
+      else setToast({ text: "Draft saved" });
+    });
 
   const save = (submit: boolean, replace = false) => {
     if (kind === "marketing" && drafts.marketing) {
       const answers = normalizeAnswers(forms.marketing, answersFromDraft(forms.marketing, drafts.marketing));
       const problem = submit ? answersProblem(forms.marketing, answers, sydneyToday(), current.answers) : null;
       if (problem) return setError(problem);
-      return write(submit, replace, () => saveMarketing({ id: event._id, answers, submit }));
+      return write(submit, replace, (editedFrom) => saveMarketing({ id: event._id, answers, submit, editedFrom }));
     }
     if (kind === "risk" && drafts.risk) {
       const risk = riskDataFrom(drafts.risk);
       const problem = submit ? riskProblem(risk) : null;
       if (problem) return setError(problem);
-      return write(submit, replace, () => saveRisk({ id: event._id, risk, submit }));
+      return write(submit, replace, (editedFrom) => saveRisk({ id: event._id, risk, submit, editedFrom }));
     }
     if (kind === "finance" && drafts.finance) {
       const finance = financeDataFrom(drafts.finance);
       const problem = submit ? financeProblem(finance) : null;
       if (problem) return setError(problem);
-      return write(submit, replace, () => saveFinance({ id: event._id, finance, submit }));
+      return write(submit, replace, (editedFrom) => saveFinance({ id: event._id, finance, submit, editedFrom }));
     }
   };
 
