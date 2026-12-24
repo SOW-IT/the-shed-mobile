@@ -76,7 +76,7 @@ describe("mini bosses: a big one of a map's own monsters (Daniel, 24 Dec 2026)",
     const { move, stomp, touch } = MONSTERS[kind];
     expect(stomp).toBeUndefined();
     const level = PLAINS[map].recommended[0];
-    const job = level < 10 ? undefined : "mage";
+    const job = level < 10 ? undefined : ("mage" as const);
     const wearer = { level, job, hp: maxHp(level, job), gear: { ...BARE, helmet: armourAt(level, "helmet"), body: armourAt(level, "body") } };
     // The hardest touch as it lands in that armour, and the big hit in the same proportion.
     const worst = Math.max(...Array.from({ length: 80 }, (_, id) => touchRoll({ ...wearer, id: `w${id}` }, { id, kind })));

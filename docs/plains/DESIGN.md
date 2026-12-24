@@ -3299,3 +3299,41 @@ Daniel, 23 Dec: "reduce all quests coins by 30% again". The same rule as 15 Dec,
 - **Older apps** show the old amount on the quest card and the class tab until they update; Convex pays the new one, and
   the "+N coins" on a claim shows what was paid. Coins already paid stay paid.
 - **Tests**: `shared/plainsCoins.test.ts` takes the third cut from the 15 Dec amounts.
+
+## Mini bosses (24 Dec 2026, `feat/plains-mini-bosses`)
+
+Daniel: "add more bosses in the other areas, they can be a bit easier to implement like just big versions of the monsters
+and spawn a lot more often than the final boss of the area". Every map with monsters and no final boss (20 of the 28) has
+one; The Outpost and The Lantern Camp have none.
+
+| Map | Mini boss | HP, in ordinary ones' | EXP, in ordinary ones' | Its big hit |
+| --- | --- | --- | --- | --- |
+| The Plains 1 / 2 | Big Green Snail / Big Blue Snail | 9 / 10 | 4.2 / 5 | none / a lunge |
+| The Forest 1 / 2 | Big Slime / Big Horned Mushroom | 4 / 4 | 3.2 / 3 | a hop / a charge |
+| The Beach 1 / 2 | Big Pig / Big Lobster | 3 / 2.5 | 2.6 / 2.2 | a charge / its own |
+| The Highlands 1 / 2 | Big Deer / Big Boar | 3 / 2.75 | 2.5 / 2.4 | a hop / its own |
+| The Ruins 1 / 2 | Big Skeleton / Big Mummy | 2.25 / 2.25 | 2 / 2 | its own / a breath |
+| The Mountains 1 / 2 | Big Mountain Goat / Big Wolf | 2.5 / 3.25 | 2.2 / 2.7 | its own / its own |
+| The Desert 1 / 2 | Big Scorpion / Big Vulture | 3 / 2 | 2.5 / 1.9 | a lunge / its own |
+| The Caverns 1 / 2 / 3 | Big Glow-worm / Big Pale Newt / Big Boulder Bug | 2.5 / 2.75 / 2 | 2.2 / 2.4 / 1.9 | its own / a hop / a shorter roll |
+| The Metro 1 / 2 / 3 | Big Tunnel Rat / Big Lamp Moth / Big Track Cricket | 2 / 2.25 / 2.25 | 1.9 / 2 / 2.1 | its own / its own / its own |
+
+- **One table** (`MINI_BOSSES`): each is its monster's own numbers with those changes (`miniSpec`), so a change to a monster
+  reaches its big one. "Its own" move is grown (`grownMove`): a mark 1.3 times as wide, a wind-up 1.35 times as long.
+- **A fight** is 20 to 30 seconds for one player of the map's level, and every mark can be walked out of from its middle
+  half a second late. Hits push a mini boss back as they push its monster. The first build stood its ground like a final
+  boss, and a new player who only swung at the Big Green Snail lost 237 of their 50 HP; pushed back, none.
+- **When** (`miniAt`): 20 s after the room opens, then 25 to 35 s after a kill, one at a time, 6 units clear of a gate, off
+  the Metro's rails, with no banner. Its time and place come from hashes, not the room's `random`, so the ordinary monsters
+  come and go as they did. It is on top of the map's count and a train never hits it.
+- **EXP** is about what the same time hunting ordinary ones earns, not what its HP would: Daniel wants levelling alone from
+  Lv. 20 to 75 to stay about 30 hours, so at most 5% quicker. The pace model says 1% (1.5% with #1060 and #1061).
+  Spoils and gear drop as often as from the ordinary ones its HP is worth, and a tenth more. The final boss stays the best
+  hunt in its area.
+- **Quests**: a kill counts as one of its monster, in the room (`pendingAfter`, `killTimesAfter`) and on the phone
+  (`killsAfterEvents`), so Convex needed no change.
+- **Older apps** don't say `minis: true` in their hello, so the room never sends them one, their swings don't reach it and it
+  never hurts them. They see the map's ordinary monsters as before.
+- **On the phone** it is its monster's own picture 1.75 times the size, with its name over it and an HP bar between an
+  ordinary one's and a final boss's.
+- Tests: `shared/plainsMinis.test.ts`; checks `plains-minis` on web (`--maps all` photographs all 20) and iOS.

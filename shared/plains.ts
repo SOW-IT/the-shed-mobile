@@ -1446,7 +1446,7 @@ export const MINI_BOSSES: Record<MiniOf, MiniSpec> = {
   "boulder-bug": { map: "caverns3", name: "Big Boulder Bug", times: 2, pays: 1.9, move: { kind: "charge", windupMs: 1100, flightMs: 700, gapMs: { min: 8000, max: 11000 }, triggerRange: 4, reach: 4.5, radius: 1.1, damage: { min: 174, max: 196 }, knockback: 1.8, recoverMs: 2000, bounce: true } },
   "tunnel-rat": { map: "metro1", name: "Big Tunnel Rat", times: 2, pays: 1.9 },
   "lamp-moth": { map: "metro2", name: "Big Lamp Moth", times: 2.25, pays: 2 },
-  "track-cricket": { map: "metro3", name: "Big Track Cricket", times: 2, pays: 1.9 },
+  "track-cricket": { map: "metro3", name: "Big Track Cricket", times: 2.25, pays: 2.1 },
 };
 const MINI_OF = Object.keys(MINI_BOSSES) as MiniOf[];
 const PLAIN_OF = new Map<MonsterKind, MiniOf>(MINI_OF.map((of) => [`big-${of}`, of]));
@@ -1799,9 +1799,7 @@ const mapMonsterKinds = (map: PlainsMap): readonly MonsterKind[] => {
   return big ? [...kindsOn(map), big] : kindsOn(map);
 };
 /** The map's mini boss, if it has one: every map with monsters has either this or a final boss. */
-export const miniOn = (map: PlainsMap): MiniKind | undefined => {
-  return MINI_ON.get(map);
-};
+export const miniOn = (map: PlainsMap): MiniKind | undefined => MINI_ON.get(map);
 const spoilPriceOn = (map: PlainsMap) => (PLAINS[map].recommended[0] < SPOIL_PRICE_FROM_LEVEL ? 1 : 2);
 export const spoilPrice = (id: SpoilId) => Math.max(1, ...PLAINS_MAPS.filter((map) => mapMonsterKinds(map).some((kind) => MONSTERS[kind].spoil.id === id)).map(spoilPriceOn));
 
