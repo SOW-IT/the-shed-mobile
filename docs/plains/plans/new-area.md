@@ -13,7 +13,8 @@ festival at night on top.
 ## The four maps
 
 Each is drawn in the room's units, checked against the layout rules of #927: no way through narrower than 5 units, ground
-0.8 to 1.55 times The Plains 1's, gates that face each other and turn at most 60 degrees off their road.
+0.8 to 1.55 times The Plains 1's, gates that face each other and turn at most 60 degrees off their road. One tree is the exception: it stands in The
+Terraces 2's east stair, as in the picture, and leaves about 5 units on one side of it and 3 on the other.
 
 | Map | Level | Size | What it is | Light |
 | --- | --- | --- | --- | --- |
@@ -103,17 +104,18 @@ for every warning on all four maps, as `moodLight.test.ts` does for The Mountain
   three (`plains.test.ts`); each of these spans two or three.
 - **No new gear.** Lv. 40 weapons already exist.
 - **Levelling alone from Lv. 20 to 75 stays about 30 hours**, held by `plainsPace.test.ts`.
-- **Older apps** see no gate and never enter. Schema changes only add.
+- **Older apps** see no gate, and the servers refuse them as they do everyone while the area is closed. Schema changes only add.
 
 ## The build, in small PRs
 
-The area has no gate from another map until the last one, so players can't reach it before then. Nothing of the look merges
-before Daniel's yes to the pictures.
+The area is closed until the last one. Closed means the servers refuse it, not only that no gate or World map spot shows
+it: Convex turns away travel, teleports, pokes and saved places, and the map room turns away teleports and joins. One list,
+`shared/closedPlaces.ts`, does all of it, and the last PR opens the area by emptying it. Someone whose saved place is
+closed arrives in The Garden. Nothing of the look merges before Daniel's yes to the pictures.
 
 | PR | What | How it is checked |
 | --- | --- | --- |
-| 1 | The four maps, their inner gates and the streams | Layout, walking and older-app tests; walk every map on web and iPhone |
-| 2 | The six monsters and their moves | Damage curve tests; each warning read in the game |
+| 1 | The four maps, their inner gates and the streams, closed on the servers | Layout, walking and older-app tests; walk every map on web and iPhone |
+| 2 | The six monsters, their moves and spoils, and the twelve quests (the game's rule: a map with monsters has its quests) | Damage curve, pace and coin tests; each warning read in the game |
 | 3 | The three mini bosses and the Paper Dragon | Boss tests; a fight won alone and in a party |
-| 4 | Quests, spoils and drops | Pace and coin tests |
-| 5 | The World map, the light on all four maps, and the gates in and out | Contrast tests; a 16-monster fight as smooth as on The Mountains 3; staging for Daniel |
+| 4 | The World map, the light on all four maps, and the gates in and out | Contrast tests; a 16-monster fight as smooth as on The Mountains 3; staging for Daniel |
