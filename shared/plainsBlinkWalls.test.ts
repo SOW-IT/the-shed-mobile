@@ -1,7 +1,7 @@
 // The Mage's blinks over walls (Daniel, 23 Dec 2026: "allow magicians to teleport over the walls if they are able to
 // [step] in the areas"): where they land, the walls that stay shut, and what chases them after.
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, askCast, BLINK_PAST, blinkEnd, edgesOf, inBounds, MONSTERS, moveTo, newField, newFighter, PLAINS, PLAINS_MAPS, pushEnd, spot2, STEP_MS, teleportEnd, TOUCH_RANGE, treesOf, wallsStopBlinks, type FieldEvent, type Monster, type MonsterKind, type PlainsMap, type Push } from "./plains";
+import { addFighter, advance, askCast, BLINK_PAST, blinkEnd, edgesOf, inBounds, isDungeon, MONSTERS, moveTo, newField, newFighter, PLAINS, PLAINS_MAPS, pushEnd, spot2, STEP_MS, teleportEnd, TOUCH_RANGE, treesOf, wallsStopBlinks, type FieldEvent, type Monster, type MonsterKind, type PlainsMap, type Push } from "./plains";
 import { isBlocked } from "./plainsGround";
 import { isBlinkSkill, jobDistance, JOB_SKILL_IDS, JOB_SKILL_TABLE, upgradeFrom, type JobSkillId, type LearnedJobSkills } from "./plainsJobs";
 
@@ -160,7 +160,7 @@ describe("where a blink lands", () => {
 });
 
 describe("every map", () => {
-  test.each(PLAINS_MAPS)("%s: no sealed pocket, and random blinks land on open ground you can walk to, inside the map", (map) => {
+  test.each(PLAINS_MAPS.filter((map) => !isDungeon(map)))("%s: no sealed pocket, and random blinks land on open ground you can walk to, inside the map", (map) => {
     const onFoot = footing(map);
     const random = seeded(23);
     const { minX, maxX, minZ, maxZ } = edgesOf(map);
@@ -181,9 +181,9 @@ describe("every map", () => {
 });
 
 describe("the walls that stay shut", () => {
-  test("those of the halls whose boss can't leave them: The Ruins 3, The Mountains 3, The Caverns 4 and The Metro 4", () => {
-    expect(PLAINS_MAPS.filter(wallsStopBlinks)).toEqual(expect.arrayContaining(["ruins3", "mountains3", "caverns4", "metro4"]));
-    expect(PLAINS_MAPS.filter(wallsStopBlinks)).toHaveLength(4);
+  test("those of the halls whose boss can't leave them: The Ruins 3, The Mountains 3, The Caverns 4, The Metro 4 and The Sunken Temple", () => {
+    expect(PLAINS_MAPS.filter(wallsStopBlinks)).toEqual(expect.arrayContaining(["ruins3", "mountains3", "caverns4", "metro4", "temple"]));
+    expect(PLAINS_MAPS.filter(wallsStopBlinks)).toHaveLength(5);
   });
 
   test.each(PLAINS_MAPS.filter(wallsStopBlinks))("%s: a blink goes nowhere there that a push doesn't", (map) => {

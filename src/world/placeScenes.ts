@@ -740,6 +740,7 @@ const BUILDERS: Record<Place, (cam: Camera, inside: HomeLook, yard: Yard) => Sce
   metro2: buildGarden,
   metro3: buildGarden,
   metro4: buildGarden,
+  temple: buildGarden,
   cavecamp: buildGarden,
   home: buildHome,
   backyard: (cam, _inside, yard) => buildBackyard(cam, yard),
