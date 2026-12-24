@@ -342,10 +342,15 @@ describe("devotional local storage and sync", () => {
       expect(fresh.getDrafts(ANNA)[DAY]).toMatchObject({ notes: "New start", base: null });
     });
 
-    test("says when the phone couldn't do it", async () => {
-      const { backend } = memoryBackend();
+    test("says when the phone couldn't do it, and a second try finishes the job", async () => {
+      const { backend, data } = memoryBackend();
       await createDevotionalStore(backend).saveLocal(ANNA, DAY, words, null, 10);
-      expect(await createDevotionalStore({ ...backend, write: async () => false }).forget(ANNA)).toBe(false);
+      let full = true;
+      const store = createDevotionalStore({ ...backend, write: async (key, value) => !full && (await backend.write(key, value)) });
+      expect(await store.forget(ANNA)).toBe(false);
+      full = false;
+      expect(await store.forget(ANNA)).toBe(true);
+      expect(JSON.stringify([...data.values()])).not.toMatch(/Psalm|Private|Mum/);
     });
 
     test("writes nothing for someone who never wrote one", async () => {

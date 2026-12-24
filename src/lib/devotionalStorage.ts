@@ -56,7 +56,7 @@ export const markDevotionalSynced = store.markSynced;
 export const markDevotionalConflict = store.markConflict;
 export const keepLocalDevotional = store.keepMine;
 export const takeServerDevotional = store.takeTheirs;
-export const forgetLocalDevotionals = store.forget;
+export const forgetLocalDevotionals = async (email: string) => (await store.forget(email)) || (await store.forget(email));
 export const getLocalDevotional = (email: string, date: string): LocalDevotionalDraft | undefined =>
   store.getDrafts(email)[date];
 
