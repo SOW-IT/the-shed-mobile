@@ -23,6 +23,13 @@ const SKILLS = ["cleave", "rush"];
 const TRIES = 5;
 const MAP_SPAN = 24;
 const CLEAR_OF_GATE = 4;
+// The room lets go of a lock on a monster over 8 units off (LOCK_RANGE in shared/plains.ts), though the phone shows it
+// for up to a second first (LOCK_WAIT_MS in usePlainsRoom.ts). So tap one well inside that, and count a lock once it
+// has outlasted that second. A tap on one further off showed a lock that was gone by the time your card opened.
+const LOCK_WITHIN = 6;
+const LOCK_KEPT_MS = 1300;
+// How much the ground is squashed front to back on screen (TILT in src/world/plains/plainsCamera.ts).
+const TILT = 768 / 21.6 / (1376 / 24);
 
 mkdirSync(OUT, { recursive: true });
 const email = person(SKILLS_CLASSED).email;
@@ -40,7 +47,9 @@ const expect = async (page, what, ok) => {
 const traceFrames = () => {
   window.ownSeen = null;
   window.plainsTrace = (frame) => {
-    window.ownSeen = { id: frame.me.id, lockedOn: frame.me.lockedOn ?? null, monsters: frame.monsters.length };
+    const lockedOn = frame.me.lockedOn ?? null;
+    const since = window.ownSeen && window.ownSeen.lockedOn === lockedOn ? window.ownSeen.since : Date.now();
+    window.ownSeen = { id: frame.me.id, lockedOn, since, monsters: frame.monsters.length };
   };
 };
 
@@ -71,7 +80,7 @@ const closeCard = async (page) => {
   await page.getByTestId("fighter-card").waitFor({ state: "detached" });
 };
 
-const monsterInView = ({ width, height }) => {
+const monsterInView = ({ width, height, k, tilt, within }) => {
   const feet = [...document.querySelectorAll('[data-testid="plains-monster"]')].map((node) => node.getBoundingClientRect());
   const me = document.querySelector('[data-testid="plains-me"]')?.getBoundingClientRect();
   // No monster drawn at all is not a reason to stop: off the screen they aren't drawn, so with every one out of sight
@@ -86,7 +95,8 @@ const monsterInView = ({ width, height }) => {
   // World map, which then covered every try after it).
   const minimap = document.querySelector('[data-testid="plains-minimap"]')?.getBoundingClientRect();
   const onMinimap = (foot) => minimap !== undefined && foot.left > minimap.left - 24 && foot.left < minimap.right + 24 && foot.top - 10 < minimap.bottom + 24;
-  const inside = feet.filter((foot) => foot.left > 60 && foot.left < width - 60 && foot.top > 140 && foot.top < height - 180 && !bySign(foot) && !onMinimap(foot));
+  const unitsOff = (foot) => Math.hypot((foot.left - me.left) / k, (foot.top - me.top) / (k * tilt));
+  const inside = feet.filter((foot) => unitsOff(foot) <= within && foot.left > 60 && foot.left < width - 60 && foot.top > 140 && foot.top < height - 180 && !bySign(foot) && !onMinimap(foot));
   const byGap = (a, b) => Math.hypot(a.left - me.left, a.top - me.top) - Math.hypot(b.left - me.left, b.top - me.top);
   if (inside.length > 0) {
     const foot = inside.sort(byGap).at(-1);
@@ -121,16 +131,18 @@ const walkClearOfGate = async (page) => {
 };
 
 const lockAMonster = async (page) => {
+  const stage = await page.getByTestId("plains").boundingBox();
+  const sightArgs = { ...VIEWPORT, k: plainsScale(stage.width, stage.height), tilt: TILT, within: LOCK_WITHIN };
   for (let tries = 1; tries <= 2 * TRIES; tries += 1) {
     // One person has 5 monsters on this whole map: with none drawn, up to the nearest, as a player would go.
     if (!(await walkToView(page, "plains1"))) throw new Error("no monster came into view to lock on to");
-    const sight = await page.evaluate(monsterInView, VIEWPORT);
+    const sight = await page.evaluate(monsterInView, sightArgs);
     if (sight?.walk) {
       const keys = [Math.abs(sight.walk.dx) > 20 ? (sight.walk.dx > 0 ? "ArrowRight" : "ArrowLeft") : null, Math.abs(sight.walk.dy) > 20 ? (sight.walk.dy > 0 ? "ArrowDown" : "ArrowUp") : null].filter(Boolean);
-      console.log(`try ${tries}: no monster well inside the screen, walking ${keys.join("+")}`);
+      console.log(`try ${tries}: no monster near enough and well inside the screen, walking ${keys.join("+")}`);
       for (const key of keys) await page.keyboard.down(key);
       // Walk until a monster the tap would take shows: the same test as monsterInView's, leaving out those by the sign.
-      await page.waitForFunction(`(${monsterInView})(${JSON.stringify(VIEWPORT)})?.tap !== undefined`, null, { timeout: 2000 }).catch(() => {});
+      await page.waitForFunction(`(${monsterInView})(${JSON.stringify(sightArgs)})?.tap !== undefined`, null, { timeout: 2000 }).catch(() => {});
       for (const key of keys) await page.keyboard.up(key);
       continue;
     }
@@ -140,11 +152,11 @@ const lockAMonster = async (page) => {
       continue;
     }
     await page.mouse.click(sight.tap.x, sight.tap.y);
-    const locked = await page.waitForFunction(() => window.ownSeen?.lockedOn !== null && window.ownSeen?.lockedOn !== undefined, null, { timeout: 3000 }).then(() => true, () => false);
+    const locked = await page.waitForFunction((kept) => (window.ownSeen?.lockedOn ?? null) !== null && Date.now() - window.ownSeen.since >= kept, LOCK_KEPT_MS, { timeout: 3000 + LOCK_KEPT_MS }).then(() => true, () => false);
     if (locked) return (await seen(page)).lockedOn;
     const quests = await page.getByTestId("quest-card").isVisible();
     const worldMap = await page.getByTestId("world-map").isVisible();
-    console.log(`try ${tries}: a tap on a monster locked nothing${quests ? ", the signpost's quests opened" : ""}${worldMap ? ", the World map opened" : ""}`);
+    console.log(`try ${tries}: a tap on a monster locked nothing that lasted${quests ? ", the signpost's quests opened" : ""}${worldMap ? ", the World map opened" : ""}`);
     if (worldMap) {
       await page.getByTestId("world-map-close").click();
       await page.getByTestId("world-map").waitFor({ state: "detached" });
