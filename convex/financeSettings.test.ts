@@ -44,8 +44,8 @@ describe("finance settings access", () => {
 
   test("only admins and the Finance Head set the Budget Manager and the Director approval amounts", async () => {
     const { t, admin } = await setup();
-    const setters = (who: typeof admin, amount: number) => [
-      () => who.mutation(api.admin.setBudgetManager, { year: YEAR, email: BELLA }),
+    const setters = (who: typeof admin, budgetManager: string, amount: number) => [
+      () => who.mutation(api.admin.setBudgetManager, { year: YEAR, email: budgetManager }),
       () => who.mutation(api.admin.setDirectorThreshold, { year: YEAR, amount }),
       () => who.mutation(api.admin.setEventDirectorThreshold, { year: YEAR, amount }),
     ];
@@ -59,15 +59,15 @@ describe("finance settings access", () => {
     };
     const before = await saved();
     for (const email of [COVER, BELLA, SAM]) {
-      for (const set of setters(asUser(t, email), 4000)) {
+      for (const set of setters(asUser(t, email), BELLA, 4000)) {
         await expect(set()).rejects.toThrow(/Only admins or the Finance Head/);
       }
     }
     expect(await saved()).toEqual(before);
-    for (const set of setters(asUser(t, FIONA), 5000)) await set();
+    for (const set of setters(asUser(t, FIONA), BELLA, 5000)) await set();
     expect(await saved()).toEqual([BELLA, 5000, 5000]);
-    for (const set of setters(admin, 6000)) await set();
-    expect(await saved()).toEqual([BELLA, 6000, 6000]);
+    for (const set of setters(admin, FIONA, 6000)) await set();
+    expect(await saved()).toEqual([FIONA, 6000, 6000]);
   });
 
   test("only the Finance Head themselves and admins choose who stands in", async () => {

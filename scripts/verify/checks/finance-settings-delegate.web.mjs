@@ -34,12 +34,11 @@ const signIn = async (email) => {
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   // The test backend's address, from the socket the app opens to it.
-  let backend = null;
-  page.on("websocket", (ws) => {
-    const url = new URL(ws.url());
-    if (url.pathname.endsWith("/sync")) backend = `http://${url.host}`;
-  });
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+  const [socket] = await Promise.all([
+    page.waitForEvent("websocket", { predicate: (ws) => new URL(ws.url()).pathname.endsWith("/sync") }),
+    page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`),
+  ]);
+  const backend = `http://${new URL(socket.url()).host}`;
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   const mutate = async (path, args) => {
     const token = await page.evaluate(() => localStorage.getItem(Object.keys(localStorage).find((key) => key.startsWith("__convexAuthJWT_"))));
