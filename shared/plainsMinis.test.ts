@@ -125,6 +125,28 @@ describe("when a mini boss comes", () => {
     }
   });
 
+  test("walking about, it keeps off a gate all the way, not only where it is going (CodeRabbit on #1069)", () => {
+    const field = alone("plains1");
+    advance(field, T0 + MINI_FIRST_MS + STEP_MS);
+    const [big] = minisIn(field);
+    const gate = PLAINS.plains1.portals.find((portal) => portal.to === "garden");
+    if (!gate) throw new Error("The Plains 1 has a gate to the Garden");
+    field.monsters = [big];
+    // Out of its way, so it only wanders.
+    Object.assign(field.fighters.me, { x: 8, z: 0 });
+    // Both ends are over 3 from the gate, and the straight way between them passes about 2 from it.
+    const from = { x: gate.x + 3.1, z: gate.z + 0.2 };
+    Object.assign(big, from, { wanderTo: { x: gate.x, z: gate.z - 3.1 }, restUntil: 0, chasing: null });
+    let [nearest, walked] = [Infinity, 0];
+    for (let i = 0; i < 400; i++) {
+      advance(field, field.now + STEP_MS);
+      nearest = Math.min(nearest, Math.hypot(gate.x - big.x, gate.z - big.z));
+      walked = Math.max(walked, Math.hypot(from.x - big.x, from.z - big.z));
+    }
+    expect(nearest).toBeGreaterThanOrEqual(3);
+    expect(walked).toBeGreaterThan(0.1);
+  });
+
   test("beaten, it comes back 25 to 35 s later, and takes no place of the ordinary ones", () => {
     const field = alone("plains2");
     advance(field, T0 + MINI_FIRST_MS + STEP_MS);

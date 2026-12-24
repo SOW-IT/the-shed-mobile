@@ -3392,8 +3392,8 @@ one; The Outpost and The Lantern Camp have none.
   half a second late. Hits push a mini boss back as they push its monster. The first build stood its ground like a final
   boss, and a new player who only swung at the Big Green Snail lost 237 of their 50 HP; pushed back, none.
 - **When** (`miniAt`): 20 s after the room opens, then 25 to 35 s after a kill (a map that empties while one is due keeps its
-  time, so leaving and coming back is no quicker than waiting), one at a time, 6 units clear of a gate, off
-  the Metro's rails, with no banner. Its time and place come from hashes, not the room's `random`, so the ordinary monsters
+  time, so leaving and coming back is no quicker or slower than waiting), one at a time, 6 units clear of a gate, off
+  the Metro's rails, with no banner. Wandering, it stops 3 units short of a gate, on the way as well as at the end. Its time and place come from hashes, not the room's `random`, so the ordinary monsters
   come and go as they did. It is on top of the map's count and a train never hits it.
 - **EXP** is about what the same time hunting ordinary ones earns, not what its HP would: Daniel wants levelling alone from
   Lv. 20 to 75 to stay about 30 hours, so at most 5% quicker. With #1060's fewer monsters and the stronger weapons, a lone

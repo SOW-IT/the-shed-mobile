@@ -523,8 +523,8 @@ export class PlainsRoom<Conn> {
     const now = this.deps.now();
     if (!this.field) {
       this.field = newField(this.map, now, this.deps.seed());
-      // Leaving and coming back is no quicker than waiting: a mini boss due later keeps its time.
-      if (this.miniDue !== null && this.miniDue > now && this.field.miniAt !== undefined) this.field.miniAt = this.miniDue;
+      // Leaving and coming back is no quicker than waiting, and no slower: a mini boss keeps its time, and one overdue comes at once.
+      if (this.miniDue !== null && this.field.miniAt !== undefined) this.field.miniAt = this.miniDue;
     }
     const left = this.departed.get(userId)?.player;
     this.departed.delete(userId);
@@ -869,7 +869,8 @@ export class PlainsRoom<Conn> {
   private halt() {
     if (this.timer !== null) this.deps.stop(this.timer);
     this.timer = null;
-    this.miniDue = this.field?.miniAt ?? null;
+    // A portal halts twice, on the leave and on its socket closing: the second has no field to read.
+    if (this.field) this.miniDue = this.field.miniAt ?? null;
     this.field = null;
     this.events = [];
     this.steps = 0;

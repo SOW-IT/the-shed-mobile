@@ -7807,11 +7807,16 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     const round = looping ? Math.atan2(m.x - lamp.x, m.z - lamp.z) - LAMP_LOOP_STEP : angle;
     const from = lamp ? { x: lamp.x + Math.sin(round) * LAMP_HOVER, z: lamp.z + Math.cos(round) * LAMP_HOVER } : { x: m.x + Math.sin(angle) * reach, z: m.z + Math.cos(angle) * reach };
     m.wanderTo = inBounds(inKeep(standingGroundOf(field, m), from), field.map);
-    // A mini boss keeps off the gates: it stays where it is for now, unless it is by one already.
-    if (isMiniKind(m.kind) && gateGap(field.map, m.wanderTo) < Math.min(MINI_GATE_CLEAR / 2, gateGap(field.map, m))) m.wanderTo = { x: m.x, z: m.z };
   }
   m.moving = true;
-  if (walkRound(m, m.wanderTo, spec.wanderSpeed * gaitPace(m.kind, m.id, field.now) * groundPace(field.map, m) * dt, field.map, false, standingGroundOf(field, m))) {
+  const was = { x: m.x, z: m.z };
+  const arrived = walkRound(m, m.wanderTo, spec.wanderSpeed * gaitPace(m.kind, m.id, field.now) * groundPace(field.map, m) * dt, field.map, false, standingGroundOf(field, m));
+  // A mini boss keeps off the gates all the way there, round walls too: it stops short, and may only walk away from one it is by already.
+  if (isMiniKind(m.kind) && gateGap(field.map, m) < Math.min(MINI_GATE_CLEAR / 2, gateGap(field.map, was))) {
+    Object.assign(m, was, { wanderTo: null, moving: false, restUntil: field.now + between(field, 1000, 3500) });
+    return;
+  }
+  if (arrived) {
     m.wanderTo = null;
     const looping = spec.drawnToLight && lightNear(field, m)?.crystal === false;
     m.moving = looping === true;

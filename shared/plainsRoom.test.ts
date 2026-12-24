@@ -3801,4 +3801,46 @@ describe("mini bosses and a phone from before them (Fable on #1069)", () => {
     await room.message("a", helloWith("forest1", "a", { minis: true }));
     expect(field().miniAt).toBe(due);
   });
+
+  test("nor is going out through a portal and back, though its socket closes after the room has halted", async () => {
+    const { room, step, field } = setup({ map: "forest1", joined: (id) => ({ name: id, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {} }) });
+    room.open("a");
+    await room.message("a", helloWith("forest1", "a", { minis: true }));
+    step(1);
+    const due = field().now + 33_000;
+    field().miniAt = due;
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    for (let i = 0; i < 640 && room.current !== null; i++) {
+      await Promise.resolve();
+      step(1);
+    }
+    expect(room.current).toBeNull();
+    room.closed("a");
+    room.open("a");
+    await room.message("a", helloWith("forest1", "a", { minis: true }));
+    expect(field().miniAt).toBe(due);
+  });
+
+  test("nor slower: one that came due while the map was empty is there at once", async () => {
+    const { room, step, field } = setup({ map: "forest1", joined: (id) => ({ name: id, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {} }) });
+    room.open("a");
+    await room.message("a", helloWith("forest1", "a", { minis: true }));
+    step(1);
+    const due = field().now + 2000;
+    field().miniAt = due;
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    for (let i = 0; i < 640 && room.current !== null; i++) {
+      await Promise.resolve();
+      step(1);
+    }
+    expect(room.current).toBeNull();
+    room.closed("a");
+    step(60);
+    room.open("a");
+    await room.message("a", helloWith("forest1", "a", { minis: true }));
+    expect(field().miniAt).toBe(due);
+    expect(field().now).toBeGreaterThan(due);
+    step(2);
+    expect(field().monsters.filter((m) => m.kind === "big-slime")).toHaveLength(1);
+  });
 });

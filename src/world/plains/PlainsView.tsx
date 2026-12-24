@@ -1824,7 +1824,10 @@ const NO_ROSTER: Roster = { monsters: [], others: [], me: "", under: false, rain
 
 const sameRoster = (a: Roster, b: Roster) => a.me === b.me && a.boss === b.boss && a.under === b.under && a.rain === b.rain && a.line === b.line && a.timer === b.timer && sameList(a.monsters, b.monsters) && sameList(a.others, b.others);
 
-const monsterInView = (cam: PlainsCamera, m: SeenMonster) => inView(cam, m, isBossKind(m.kind) ? (stompOf(m.kind)?.radius ?? STOMP_RADIUS) + 1 : isMiniKind(m.kind) ? 2 * MONSTER_REACH : MONSTER_REACH, isBossKind(m.kind) || (isMiniKind(m.kind) && !flightOf(m.kind)) ? 3.4 : flightOf(m.kind) ? MONSTER_TALL + flyHigh(m.kind) : MONSTER_TALL);
+/** The tallest mini boss (the Big Vulture, near 3), with its name and HP bar over it. */
+const MINI_TALL = 3.7;
+
+const monsterInView = (cam: PlainsCamera, m: SeenMonster) => inView(cam, m, isBossKind(m.kind) ? (stompOf(m.kind)?.radius ?? STOMP_RADIUS) + 1 : isMiniKind(m.kind) ? 2 * MONSTER_REACH : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : isMiniKind(m.kind) ? MINI_TALL + flyHigh(m.kind) : flightOf(m.kind) ? MONSTER_TALL + flyHigh(m.kind) : MONSTER_TALL);
 
 /** Where a held Arrow Rain or Sanctuary is aimed: the circle drawn on the ground while you hold it. Gale Arrow is ground-aimed too, but draws its own line (`LiveGaleAim`). */
 const rainAimOf = (view: FieldView) => (view.me.charged !== undefined && aimsCircle(view.me.charged) ? (view.skills.aim?.spot ?? null) : null);
