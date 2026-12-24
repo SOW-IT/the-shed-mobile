@@ -48,6 +48,5 @@ export const offCopy = ({ why, name }: { why: "calledOff" | "timedOut"; name: st
   why === "calledOff" ? `${name} isn't ready just now. Run called off.` : `${name} did not answer in time. Their app might need an update.`;
 export const roomBanner = (n: number) => `Room ${n} of 3`;
 export const reviveHint = (name: string) => `Stand next to ${name} for 3 seconds to revive.`;
-export const revivedCopy = (name: string) => `${name} is back on their feet.`;
 export const wonCopy = (exp: number, first: boolean) =>
   first ? `Today's full reward is yours. You earned ${exp.toLocaleString("en-AU")} EXP.` : `You earned ${exp.toLocaleString("en-AU")} EXP, a smaller reward since you already claimed today's first win.`;

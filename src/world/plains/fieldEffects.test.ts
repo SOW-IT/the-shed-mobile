@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { PUDDLE_MS, STOMP_WINDUP_MS, type FieldEvent } from "../../../shared/plains";
+import { TEMPLE_COPY } from "../../../shared/plainsDungeonCopy";
 import { ARROW_FLIGHT_MS, effectsOf, FIREBALL_FLIGHT_MS, flightMs, isGroundZone, keptFor, NOVA_MS, shotOf, STAR_BURST_MS, trailOf, WAR_CRY_MS, zoneLasts } from "./fieldEffects";
 
 const shown = (events: FieldEvent[]) => {
@@ -375,4 +376,12 @@ test("Sky Hunter's dive draws a burst on the ground under its monster; a plain p
     { kind: "hit", monster: 7, by: "me", damage: 50, x: 1, z: 2, at: 900, skill: "skyhunter" },
   ]);
   expect(effects.filter((e) => e.kind === "stomp")).toEqual([expect.objectContaining({ x: 1, z: 2, radius: 0.7 })]);
+});
+
+test("each turn of a temple run shows its own banner, and a win or a loss shows none: the result card says it", () => {
+  const banner = (event: FieldEvent) => shown([event]).map((e) => (e.kind === "banner" ? e.text : e.kind));
+  expect(banner({ kind: "temple", what: "chamber", n: 2 })).toEqual(["Room 2 of 3"]);
+  expect(banner({ kind: "temple", what: "wakes" })).toEqual([TEMPLE_COPY.bodyWakes]);
+  expect(banner({ kind: "temple", what: "angry" })).toEqual([TEMPLE_COPY.bodyAngry]);
+  expect([banner({ kind: "temple", what: "won", rewards: {} }), banner({ kind: "temple", what: "lost" })]).toEqual([[], []]);
 });

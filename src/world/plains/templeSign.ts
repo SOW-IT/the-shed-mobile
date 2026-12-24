@@ -4,7 +4,10 @@ import type { FieldView } from "./usePlainsRoom";
 
 const ALL_ARMS = 6;
 
-export type TempleSign = { stage: DungeonStage; title: string; count: string | null; hint: string | null; down: boolean };
+type Someone = Pick<FieldView["me"], "id" | "name" | "x" | "z" | "dead" | "reviveSince">;
+export type TempleView = Pick<FieldView, "now" | "dungeon"> & { me: Someone; others: readonly Someone[] };
+
+type TempleSign = { stage: DungeonStage; title: string; count: string | null; hint: string | null; down: boolean };
 
 type Told = Pick<TempleSign, "title" | "count" | "hint">;
 
@@ -15,7 +18,7 @@ const toldOf = ({ stage, chamber, left, arms, awake, until }: NonNullable<FieldV
   return { title: roomBanner(Math.min(DUNGEON_CHAMBERS.length, chamber + 2)), count: null, hint: chamber < 0 ? TEMPLE_COPY.gather : null };
 };
 
-export const templeSign = (view: FieldView | null): TempleSign | null => {
+export const templeSign = (view: TempleView | null): TempleSign | null => {
   if (!view?.dungeon) return null;
   const told = toldOf(view.dungeon, view.now);
   const friend = view.me.dead ? undefined : view.others.find((other) => other.dead);
@@ -26,7 +29,7 @@ export const sameSign = (a: TempleSign | null, b: TempleSign | null) => a === b 
 
 type Down = { id: string; x: number; z: number; share: number };
 
-export const downIn = (view: FieldView | null, steps: number): readonly Down[] =>
+export const downIn = (view: TempleView | null, steps: number): readonly Down[] =>
   view?.dungeon === undefined || view.dungeon.stage === "lost"
     ? []
     : [view.me, ...view.others].flatMap((f) => (f.dead ? [{ id: f.id, x: f.x, z: f.z, share: f.reviveSince === undefined ? 0 : Math.min(1, Math.max(0, Math.round(((view.now - f.reviveSince) / REVIVE_MS) * steps) / steps)) }] : []));

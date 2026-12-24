@@ -6,7 +6,7 @@ type Box = { minX: number; maxX: number; minZ: number; maxZ: number };
 
 export const DUNGEON_MIN_LEVEL = 30;
 export const DUNGEON_LEVEL_SPREAD = 15;
-export const DUNGEON_MIN_PARTY = 2;
+const DUNGEON_MIN_PARTY = 2;
 export const DUNGEON_READY_MS = 30_000;
 
 export const DUNGEON_CHAMBERS: readonly { kinds: readonly MonsterKind[] }[] = [
@@ -34,7 +34,7 @@ export const ANGRY_IDOL_KIND: MonsterKind = "temple-idol-angry";
 export const IDOL_ARM_KINDS = ["idol-slam", "idol-sweep", "idol-fire", "idol-frost", "idol-mend", "idol-call"] as const satisfies readonly MonsterKind[];
 export const isIdolArm = (kind: MonsterKind) => (IDOL_ARM_KINDS as readonly MonsterKind[]).includes(kind);
 export const isIdol = (kind: MonsterKind) => kind === IDOL_KIND || kind === ANGRY_IDOL_KIND;
-export const IDOL_ANGRY_SHARE = 0.3;
+const IDOL_ANGRY_SHARE = 0.3;
 const MEND_EVERY_MS = 9000;
 const MEND_SHARE = 0.06;
 const CALL_EVERY_MS = 18_000;
@@ -55,9 +55,9 @@ const TOUCH_A_LEVEL = 2.08;
 const touchAt = (level: number) => TOUCH_AT_0 + TOUCH_A_LEVEL * level;
 export const levelStrength = (own: number, level: number | undefined) => (level === undefined ? 1 : touchAt(level) / touchAt(own));
 
-export const DUNGEON_ROOMS_EXP = 0.15;
+const DUNGEON_ROOMS_EXP = 0.15;
 export const DUNGEON_IDOL_EXP = 0.5;
-export const DUNGEON_LATER_EXP = 0.25;
+const DUNGEON_LATER_EXP = 0.25;
 const GEAR_CHANCE = { first: 1 / 2, later: 1 / 10 } as const;
 const MASK_CHANCE = { first: 1 / 10, later: 1 / 50 } as const;
 export const DUNGEON_MASK: GearId = "idol-mask";
@@ -65,7 +65,7 @@ export const mobExp = (bar: number, size: number) => Math.round((bar * DUNGEON_R
 export const idolExp = (bar: number, first: boolean) => Math.round(bar * DUNGEON_IDOL_EXP * (first ? 1 : DUNGEON_LATER_EXP));
 export const dungeonLevel = (levels: readonly number[]) => Math.round(levels.reduce((sum, level) => sum + level, 0) / Math.max(1, levels.length));
 
-export type DungeonDay = { day: string; wins: number };
+type DungeonDay = { day: string; wins: number };
 export const winsToday = (saved: DungeonDay | undefined, day: string) => (saved?.day === day ? saved.wins : 0);
 export const afterWin = (saved: DungeonDay | undefined, day: string): DungeonDay => ({ day, wins: winsToday(saved, day) + 1 });
 

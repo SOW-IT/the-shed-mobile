@@ -1,6 +1,6 @@
 # Party dungeons from The Outpost
 
-Status: round 1 answered on 24 Dec 2026, with "implement it". Being built on this branch, the draft PR this design came in.
+Status: built on 24 Dec 2026 from the round 1 answers, on `docs/plains-dungeon`. What it came out as, with the numbers: `docs/plains/DESIGN.md`, "The Sunken Temple as built".
 
 ## The ask
 
@@ -77,7 +77,7 @@ Numbers live in `shared/plainsDungeon.ts`; this says what they are for.
 ### The run
 
 - One map, four chambers with no door between them. When a chamber is cleared, the whole party is carried to the next after a few seconds, so nobody is left behind.
-- Three chambers of monsters the game already has, at the party's average level, two waves each. Then a rest that heals. Then the idol.
+- Three chambers of monsters the game already has, at the party's average level, three waves each. Then a rest that heals. Then the idol.
 - Someone at 0 HP is down, not dead: no EXP lost. A teammate standing next to them for 3 seconds gets them up. When everyone is down the run is over and all go back to The Outpost.
 
 ### The Many-Handed Idol

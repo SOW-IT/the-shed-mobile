@@ -3299,3 +3299,35 @@ Daniel, 23 Dec: "reduce all quests coins by 30% again". The same rule as 15 Dec,
 - **Older apps** show the old amount on the quest card and the class tab until they update; Convex pays the new one, and
   the "+N coins" on a claim shows what was paid. Coins already paid stay paid.
 - **Tests**: `shared/plainsCoins.test.ts` takes the third cut from the 15 Dec amounts.
+
+## The Sunken Temple as built (24 Dec 2026, `docs/plains-dungeon`)
+
+A party dungeon from The Outpost, from Daniel's answers in `docs/plains/plans/dungeon.md`. The rules and numbers are in
+`shared/plainsDungeon.ts`, the words in `shared/plainsDungeonCopy.ts` (written by Gemini, as Daniel asked), the runs in
+`convex/plainsDungeon.ts`, the screens in `src/world/plains/Temple.tsx`.
+
+- **Getting in.** Daniel Kim's Temple tab. The leader starts, the others have 30 s to answer, and one "Not now" or no
+  answer calls it off. 2 to 4 people, all Lv. 30 or higher, within 15 levels, at The Outpost.
+- **A private copy.** `plainsDungeonRuns` holds the run and its room, `plainsDungeonMembers` who is in it. Only they are
+  let in, and someone who drops out can come back to the same run. Leaving by the button ends the run for that person. An
+  app from before the temple never shows the prompt, so it calls the run off when the 30 s are up.
+- **The rooms.** Crabs and snakes, skeletons and mummies, stone golems and bats, three waves each, all raised to the
+  party's average level. The party is carried on together 5 s after a room is cleared. Then 20 s of rest.
+- **Down, not defeated.** A teammate within 1.3 for 3 s gets you up with 40% HP and 2 s when nothing hurts you. All down
+  at once ends the run: no EXP lost, back at The Outpost with 30% HP.
+- **The idol.** Six arms: slam, sweep, fire, frost, one that mends the others (6% every 9 s) and one that calls monsters
+  (2 at a time, every 18 s). Then the body, faster and with bigger rings, and angrier at 30% health.
+- **Health by party.** An idol for four has 1 in every case; for three 0.72, for two 0.46. Bots that never stop hitting
+  took 7 to 9 minutes for a run. People haven't played it for balance yet.
+
+| Reward, each player's own roll | First win of the day | Later wins |
+| --- | --- | --- |
+| EXP for the idol, of the bar at the party's average level | 50% | 12.5% |
+| Gear for your level and class | 1 in 2 | 1 in 10 |
+| Many-Handed Mask (a Runed helmet to wear, not sold) | 1 in 10 | 1 in 50 |
+
+- **The rooms' monsters** pay 15% of that bar over the run on top, every run, so a first win is about 65%.
+- **A lost run** doesn't use up the day's full reward. The day turns at midnight in Sydney.
+- **Pictures** are made by `scripts/plains-temple-art.mjs`. The music is The Ruins' own.
+- **Tests**: `shared/plainsDungeon.test.ts`, `convex/plainsDungeon.test.ts`, `src/world/plains/templeSign.test.ts`, and
+  the web check `plains-temple`, which plays from the party invite to a revival and out again.

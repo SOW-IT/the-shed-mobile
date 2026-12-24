@@ -514,8 +514,31 @@ _Avoid_: base, camp, town (as its name)
 The shopkeeper who stands in The Outpost: tap him to open his shop. He sells
 every piece of gear from Lv. 30 (Runed, Obsidian, Dragonscale, Sunforged and Railsteel armour and
 the Lv. 30, 40, 50, 60 and 70 class weapons), every potion including the Elixirs, and buys
-spoils and gear, like Wilfred Teh. He has no Class tab. He stands solid: you
+spoils and gear, like Wilfred Teh. He has no Class tab, but a Temple tab,
+where a party's leader starts a **temple run**. He stands solid: you
 walk round him, as round a tree trunk.
+
+**The Sunken Temple**:
+The party dungeon, entered only by a temple run from Daniel Kim. One map with
+four rooms and no doors between them, a private copy for each party. The World
+map, a poke, a party invite and a teleport never lead into it.
+_Avoid_: raid, instance (as its name)
+
+**Temple run**:
+One party's go at The Sunken Temple, 2 to 4 people of Lv. 30 or higher within
+15 levels of each other: three rooms of monsters at the party's average level,
+a rest, then The Many-Handed Idol. It is won when the idol falls and lost when
+everyone is down at once. The first win of a day (Sydney) pays in full, later
+ones less.
+_Avoid_: quest (it isn't one), raid
+
+**The Many-Handed Idol**:
+The Sunken Temple's boss. Its body can't be hurt until its six arms, each with
+its own health and its own attack, are gone.
+
+**Down** (in the temple):
+At 0 HP in a temple run: you stay where you fell until a teammate has stood
+next to you for 3 seconds. Not **defeated**: there is no card and no EXP lost.
 
 **Map**:
 One numbered part of a field, like The Plains 2 or Forest 1. Each map is a
