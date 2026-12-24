@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { REVIVE_MS, type DungeonSeen } from "../../../shared/plainsDungeon";
 import { reviveHint, TEMPLE_COPY } from "../../../shared/plainsDungeonCopy";
-import { downIn, sameDown, sameSign, templeSign, type TempleView } from "./templeSign";
+import { downIn, sameDown, sameSign, templeSign, templeSignSpot, type TempleView } from "./templeSign";
 
 type Body = TempleView["me"];
 const body = (id: string, extra: Partial<Body> = {}): Body => ({ id, name: id, x: 1, z: 2, dead: false, ...extra });
@@ -59,5 +59,14 @@ describe("the ring under the fallen", () => {
     const at = (reviveSince: number) => downIn(view({}, body("Ada"), [body("Bo", { dead: true, reviveSince })]), 24);
     expect(sameDown(at(NOW - 1500), at(NOW - 1501))).toBe(true);
     expect(sameDown(at(NOW - 1500), at(NOW - 2500))).toBe(false);
+  });
+});
+
+describe("where the counter goes", () => {
+  it("sits under the map's name, clear of the chat log wherever that is", () => {
+    const name = { left: 0, top: 130 };
+    expect(templeSignSpot({ name, chat: { left: 260, width: 350, top: 10 } }).top).toBe(158);
+    const under = { left: 0, width: 300, top: 162 };
+    expect(templeSignSpot({ name, chat: under }).top).toBeGreaterThan(under.top + 60);
   });
 });

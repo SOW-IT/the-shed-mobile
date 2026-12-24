@@ -1,5 +1,6 @@
 import { DUNGEON_CHAMBERS, REVIVE_MS, type DungeonStage } from "../../../shared/plainsDungeon";
 import { IDOL_NAME, reviveHint, roomBanner, TEMPLE_COPY, TEMPLE_TITLE } from "../../../shared/plainsDungeonCopy";
+import { MAP_NAME_HEIGHT, type minimapLayout } from "./hudLayout";
 import type { FieldView } from "./usePlainsRoom";
 
 const ALL_ARMS = 6;
@@ -35,3 +36,12 @@ export const downIn = (view: TempleView | null, steps: number): readonly Down[] 
     : [view.me, ...view.others].flatMap((f) => (f.dead ? [{ id: f.id, x: f.x, z: f.z, share: f.reviveSince === undefined ? 0 : Math.min(1, Math.max(0, Math.round(((view.now - f.reviveSince) / REVIVE_MS) * steps) / steps)) }] : []));
 
 export const sameDown = (a: readonly Down[], b: readonly Down[]) => a.length === b.length && a.every((one, i) => one.id === b[i].id && one.x === b[i].x && one.z === b[i].z && one.share === b[i].share);
+
+const SIGN_GAP = 8;
+const CHAT_ROOM = 68;
+const SIGN_WIDTH = 230;
+
+export const templeSignSpot = ({ name, chat }: Pick<ReturnType<typeof minimapLayout>, "name" | "chat">) => {
+  const underName = name.top + MAP_NAME_HEIGHT + SIGN_GAP;
+  return { left: Math.max(SIGN_GAP, name.left), top: chat.top > name.top ? Math.max(underName, chat.top + CHAT_ROOM) : underName, width: SIGN_WIDTH };
+};

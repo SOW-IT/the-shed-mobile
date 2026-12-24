@@ -908,6 +908,7 @@ export const plains = {
   desertSpot: "#D39A45",
   cavernsSpot: "#7FD3DE",
   metroSpot: "#E9C46A",
+  templeEdge: "#698E8E",
   tooLow: "#E0514F",
   tuft: "#5E9E4E",
   tuftLight: "#7DBA62",

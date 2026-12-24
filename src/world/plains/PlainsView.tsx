@@ -88,6 +88,7 @@ import { moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
 import { Trains } from "./Trains";
 import { EngineRails } from "./EngineRails";
 import { DownRings, TempleHud, TempleRun } from "./Temple";
+import { templeSignSpot } from "./templeSign";
 import { TEMPLE_COPY } from "@shared/plainsDungeonCopy";
 import { BobbingSignpostMark } from "./SignpostMark";
 import { LEVEL_UP_MS, LevelUpBurst } from "./LevelUpBurst";
@@ -883,7 +884,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   };
 
   return (
-    <View style={styles.fill} onLayout={(e) => setLaid({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains">
+    <View style={[styles.fill, isDungeon(map) ? styles.temple : null]} onLayout={(e) => setLaid({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains">
       <PanelInsets value={insets}>
       <GestureDetector gesture={stage} touchAction="none">
         <View style={styles.fill} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
@@ -1090,7 +1091,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           onClose={() => setPartyOpen(false)}
         />
       ) : null}
-      {isDungeon(map) ? <TempleHud frames={frames} top={14 + insets.top} reward={game.templeReward} leaving={leaving} onLeave={() => through(DANIEL_KIM.place)} /> : null}
+      {isDungeon(map) ? <TempleHud frames={frames} at={templeSignSpot(minimapAt)} reward={game.templeReward} leaving={leaving} onLeave={() => through(DANIEL_KIM.place)} /> : null}
       {game.partyAsks[0] ? <PartyAskCard key={game.partyAsks[0].from} ask={game.partyAsks[0]} onAnswer={(accept) => game.answerParty(game.partyAsks[0].from, accept)} /> : null}
       <PartyToast note={partyControls.note} />
       {shop ? (
@@ -2794,6 +2795,7 @@ const textShadow = { textShadowColor: colours.textShadow, textShadowOffset: { wi
 
 const styles = StyleSheet.create({
   fill: { flex: 1, overflow: "hidden", backgroundColor: colours.fieldSpot },
+  temple: { backgroundColor: colours.templeEdge },
   hidden: { opacity: 0 },
   stickRing: { position: "absolute", width: STICK_RADIUS * 2, height: STICK_RADIUS * 2, borderRadius: STICK_RADIUS, backgroundColor: colours.well, borderWidth: 1.5, borderColor: colours.ring },
   stickKnob: { position: "absolute", width: 40, height: 40, borderRadius: 20, backgroundColor: colours.knob },

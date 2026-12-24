@@ -154,6 +154,7 @@ try {
   await shot(leader, "plains-temple-start");
   await startButton(leader).click();
   await friend.getByTestId("temple-ready").waitFor();
+  await step(friend, [], 600);
   await shot(friend, "plains-temple-ready");
   await friend.getByTestId("temple-not-now").click();
   await expect(leader, "Not now calls the run off for the leader too", shows(leader.getByTestId("temple-off")));

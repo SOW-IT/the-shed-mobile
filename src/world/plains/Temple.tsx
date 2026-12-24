@@ -62,8 +62,6 @@ export const TempleTab = () => {
       <SharpScrollView style={styles.scroll} contentContainerStyle={styles.body} testID="temple-tab">
         <Text style={styles.heading}>{TEMPLE_TITLE}</Text>
         <Text style={styles.text}>{TEMPLE_COPY.intro}</Text>
-        <Text style={styles.text}>{TEMPLE_COPY.howItGoes}</Text>
-        <Text style={styles.text}>{TEMPLE_COPY.downRule}</Text>
         {temple ? (
           <View style={styles.reward} testID={temple.fullReward ? "temple-reward-full" : "temple-reward-less"}>
             <GearThumb item="idol-mask" size={34} />
@@ -73,6 +71,8 @@ export const TempleTab = () => {
             </View>
           </View>
         ) : null}
+        <Text style={styles.text}>{TEMPLE_COPY.howItGoes}</Text>
+        <Text style={styles.text}>{TEMPLE_COPY.downRule}</Text>
       </SharpScrollView>
       <View style={styles.bar}>
         <Text style={[styles.barText, error ? styles.error : null]} testID="temple-refusal">
@@ -159,11 +159,10 @@ export const DownRings = memo(function DownRings({ frames, cam }: { frames: Fram
       {down.map(({ id, x, z, share }) => {
         const at = cam.project([x, 0, z]);
         const width = 2 * REVIVE_REACH * cam.k;
-        const height = width * TILT;
-        const filled = Math.max(0.12, share);
+        const filled = width * Math.max(0.12, share);
         return (
-          <View key={id} pointerEvents="none" style={[styles.ring, { zIndex: GROUND_DEPTH + 2, left: at.x - width / 2, top: at.y - height / 2, width, height, borderRadius: width / 2 }]} testID={share > 0 ? "temple-reviving" : "temple-down-ring"}>
-            <View style={[styles.ringFill, { width: width * filled, height: height * filled, borderRadius: width / 2 }]} />
+          <View key={id} pointerEvents="none" style={[styles.ring, { zIndex: GROUND_DEPTH + 2, left: at.x - width / 2, top: at.y - width / 2, width, height: width, borderRadius: width / 2, transform: [{ scaleY: TILT }] }]} testID={share > 0 ? "temple-reviving" : "temple-down-ring"}>
+            <View style={[styles.ringFill, { width: filled, height: filled, borderRadius: filled / 2 }]} />
           </View>
         );
       })}
@@ -198,7 +197,7 @@ const Result = ({ title, reward, line, leaving, onLeave }: { title: string; rewa
   );
 };
 
-export const TempleHud = ({ frames, top, reward, leaving, onLeave }: { frames: Frames<FieldView>; top: number; reward: DungeonReward | null; leaving: boolean; onLeave: () => void }) => {
+export const TempleHud = ({ frames, at, reward, leaving, onLeave }: { frames: Frames<FieldView>; at: { left: number; top: number; width: number }; reward: DungeonReward | null; leaving: boolean; onLeave: () => void }) => {
   const sign = useFrame(frames, templeSign, sameSign);
   const temple = useTemple();
   if (!sign) return null;
@@ -206,7 +205,7 @@ export const TempleHud = ({ frames, top, reward, leaving, onLeave }: { frames: F
   if (sign.stage === "lost") return <Result title={TEMPLE_COPY.lostTitle} reward={null} line={temple?.fullReward === false ? TEMPLE_COPY.lostLess : TEMPLE_COPY.lostFull} leaving={leaving} />;
   return (
     <>
-      <View pointerEvents="none" style={[styles.pill, { top }]} testID="temple-hud">
+      <View pointerEvents="none" style={[styles.pill, { left: at.left, top: at.top, maxWidth: at.width }]} testID="temple-hud">
         <Text style={styles.pillTitle}>{sign.title}</Text>
         {sign.count ? (
           <Text style={styles.pillCount} testID="temple-count">
@@ -219,7 +218,7 @@ export const TempleHud = ({ frames, top, reward, leaving, onLeave }: { frames: F
         <View pointerEvents="none" style={styles.over} testID="temple-you-down">
           <View style={styles.downCard}>
             <Text style={styles.downTitle}>{TEMPLE_COPY.downTitle}</Text>
-            <Text style={styles.pillHint}>{TEMPLE_COPY.downBody}</Text>
+            <Text style={styles.downBody}>{TEMPLE_COPY.downBody}</Text>
           </View>
         </View>
       ) : null}
@@ -263,10 +262,11 @@ const styles = StyleSheet.create({
   noteText: { color: garden.ink, fontSize: 14, fontWeight: "700", textAlign: "center" },
   ring: { position: "absolute", borderWidth: 3, borderColor: colours.healRim, backgroundColor: colours.fountainRing, alignItems: "center", justifyContent: "center" },
   ringFill: { backgroundColor: colours.healRim, opacity: 0.55 },
-  pill: { position: "absolute", alignSelf: "center", maxWidth: 330, alignItems: "center", paddingHorizontal: 16, paddingVertical: 6, borderRadius: 16, backgroundColor: colours.pill },
-  pillTitle: { color: hud.card, fontSize: 14, fontWeight: "900", textAlign: "center" },
+  pill: { position: "absolute", paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14, backgroundColor: colours.pill },
+  pillTitle: { color: hud.card, fontSize: 14, fontWeight: "900" },
   pillCount: { color: colours.exp, fontSize: 13, fontWeight: "800" },
-  pillHint: { color: hud.card, fontSize: 12.5, fontWeight: "600", textAlign: "center" },
+  pillHint: { color: hud.card, fontSize: 12.5, fontWeight: "600" },
+  downBody: { color: hud.card, fontSize: 12.5, fontWeight: "600", textAlign: "center" },
   downCard: { marginTop: 90, alignItems: "center", gap: 2, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 16, maxWidth: 330, backgroundColor: colours.pill },
   downTitle: { color: colours.hurt, fontSize: 17, fontWeight: "900" },
 });
