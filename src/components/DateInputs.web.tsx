@@ -204,7 +204,7 @@ export const TimeInput = ({
       min={min}
       display={time ? formatTimeDisplay(time) : null}
       placeholder="Select time"
-      // A typed time passes through earlier ones on its way (10:00 PM starts as 1:00 AM), so `min` can't be applied here: whoever saves it checks it.
+      // A typed time passes through earlier ones on its way (10:00 starts as 1:00), so `min` can't be applied here: whoever saves it checks it.
       onChange={onChange}
     />
   );
