@@ -2,6 +2,9 @@
 // The small controls the night UI sweep found, on the web, signed in as admin:
 // - the profile's notification switches toggle from a click just outside the
 //   40×20 switch, inside its 44pt box, and only once per click;
+// - typing an end time keeps the time typed (the browser hands on every time
+//   it makes of the keys so far, and 10:00 PM starts as 1:00 PM), and an end
+//   before the start is refused when it's saved;
 // - the menu's "Acting as" picker (1280 wide) and the event's Guest chip
 //   (390 wide) are at least 44pt tall;
 // - a request step whose approver has no name breaks their email at the @
@@ -97,6 +100,27 @@ try {
     await page.screenshot({ path: `${OUT}/acting-as-sidebar.png` });
     const h = await height(control);
     if (h < 44) throw new Error(`${Math.round(h)}pt tall`);
+  });
+
+  await step("typed end time", async () => {
+    await page.goto(`${BASE}/calendar`);
+    await page.getByRole("button", { name: /^Add an event on/ }).click();
+    await page.getByPlaceholder("e.g. Marketing meeting").fill("Typed times");
+    const typeTime = async (label, keys, want) => {
+      const field = page.locator(`input[type="time"][aria-label="${label}"]`);
+      // Leaving the field first puts the cursor back on the hour.
+      await field.blur();
+      await field.focus();
+      await page.keyboard.type(keys);
+      const got = await field.inputValue();
+      if (got !== want) throw new Error(`${label}: typing ${keys} gave ${got}, not ${want}`);
+    };
+    await typeTime("Start", "0600PM", "18:00");
+    await typeTime("End", "1000PM", "22:00");
+    await page.screenshot({ path: `${OUT}/typed-end-time.png` });
+    await typeTime("End", "0800AM", "08:00");
+    await page.getByRole("button", { name: "Add to Calendar", exact: true }).click();
+    await page.getByText("The event has to end after it starts.").waitFor();
   });
 
   await page.setViewportSize(PHONE);
