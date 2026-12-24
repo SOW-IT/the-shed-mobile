@@ -2,7 +2,7 @@ import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native"
 import { avalancheLanes, BOULDER_RADIUS, flightOf, flyHigh, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, isMiniKind, plainKind, markShape, moveSpecFor, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap, type Shot } from "@shared/plains";
 import { plains as colours } from "../palette";
 import { THROW_FOLLOW_MS } from "./monsterPose";
-import { MONSTER_ART, SPOIL_ART } from "./plainsArt";
+import { MONSTER_ART, SPOIL_ART, SUGAR_CUBE } from "./plainsArt";
 import { depthOf, laneOnScreen, TILT, type PlainsCamera } from "./plainsCamera";
 import { Streak } from "./fxParts";
 import { warned } from "./warned";
@@ -25,6 +25,7 @@ const SHOT_ART: Partial<Record<MonsterKind, ShotArt>> = {
   "glow-worm": { source: SPOIL_ART["glow-sac"], size: 0.4, leaf: false },
   "idol-fire": { source: SPOIL_ART["wisp-ember"], size: 0.6, leaf: false },
   "temple-idol": { source: BOULDER, size: 0.62, leaf: false },
+  "cellar-kettle": { source: SUGAR_CUBE, size: 0.42, leaf: false },
   "temple-idol-angry": { source: SPOIL_ART["wisp-ember"], size: 0.75, leaf: false },
   "fuse-sprite": { source: SPOIL_ART["wisp-ember"], size: 0.36, leaf: false },
 };

@@ -3,9 +3,10 @@ import { useMutation } from "convex/react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { isPlainsMap, maxHp, PLAINS } from "@shared/plains";
+import { maxHp } from "@shared/plains";
 import { PARTY_ASK_MS, PARTY_MAX, type PartyAskKind } from "@shared/plainsParty";
 import type { SeenFighter } from "@shared/plainsRoom";
+import { elsewhereTitle, isPlace } from "@shared/world";
 import { garden, hud, plains as colours } from "../palette";
 import { sameEntries, useFrame, type Frames } from "./frames";
 import { PopIn } from "./PopIn";
@@ -30,7 +31,7 @@ const liveOf = (view: FieldView | null): Live => {
   return live;
 };
 
-const whereOf = (place: string | undefined) => (place === undefined ? "Away" : isPlainsMap(place) ? PLAINS[place].title : "The Garden");
+const whereOf = (place: string | undefined) => (place === undefined ? "Away" : isPlace(place) ? elsewhereTitle(place) : "The Garden");
 
 export const PartyPanel = ({ party, frames, onOpen }: { party: PartyShown; frames: Frames<FieldView>; onOpen: () => void }) => {
   const live = useFrame(frames, liveOf, sameEntries);
