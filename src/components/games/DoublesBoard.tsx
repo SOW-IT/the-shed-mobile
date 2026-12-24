@@ -168,7 +168,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 4,
     alignItems: "center",
     justifyContent: "center",
-    overflow: "hidden",
   },
   goal: { borderWidth: 2, borderColor: c.shine },
   fill: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },

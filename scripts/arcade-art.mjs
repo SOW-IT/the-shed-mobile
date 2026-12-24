@@ -1699,6 +1699,8 @@ function paint() {
 
   // The tiles, from seed to sunflower. What grows on each keeps to the corners, clear of its number.
   const tile = (value, bg, light, dark, corner) => scene("doubles-" + value, 77, 73, 3, () => {
+    // Its own round corners, so the app needn't cut them.
+    c.clip(new Path2D(rounded(0, 0, 77, 73, 9)));
     c.fillStyle = wash(73, light, bg, bg);
     c.fillRect(0, 0, 77, 73);
     fill(dark + "40", "M0 73V60Q38 70 77 60V73Z");
