@@ -1,9 +1,15 @@
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, crossLanes, fanMarks, inBounds, MONSTERS, newField, newFighter, PLAINS, questsOn, STEP_MS, sweepAim, type Field, type FieldEvent, type Monster, type MonsterKind, type PlainsMap } from "./plains";
+import { addFighter, advance, crossLanes, fanMarks, inBounds, MONSTERS, newField, newFighter, PLAINS, questsOn, STEP_MS, sweepAim, TOUCH_RANGE, type Field, type FieldEvent, type Monster, type MonsterKind, type PlainsMap } from "./plains";
 import { isBlocked } from "./plainsGround";
+import { WALK_SPEED } from "./world";
 
 type Spot = { x: number; z: number };
 const T0 = 1_000_000;
+const moveOf = (kind: MonsterKind) => {
+  const { move } = MONSTERS[kind];
+  if (!move) throw new Error(`${kind} has no move`);
+  return move;
+};
 const gap = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 // Open ground on each map, clear of walls, water and trees for 4 units round.
 const OPEN: Record<"terraces1" | "terraces2" | "terraces3" | "terraces4", Spot> = { terraces1: { x: -2, z: 5 }, terraces2: { x: 0.5, z: 5 }, terraces3: { x: 6, z: 5 }, terraces4: { x: 0, z: 1.5 } };
@@ -36,8 +42,7 @@ const run = (field: Field, ms: number, stand?: (now: number) => Spot, seen?: (m:
 /** One attack, begun now, on someone standing `off` from the monster; no other attack follows in time. */
 const attack = (map: keyof typeof OPEN, kind: MonsterKind, aim: Spot, stand: Spot | ((now: number) => Spot), ms = 7000) => {
   const at = OPEN[map];
-  const spec = MONSTERS[kind].move;
-  if (!spec) throw new Error(kind);
+  const spec = moveOf(kind);
   const place = (p: Spot) => ({ x: at.x + p.x, z: at.z + p.z });
   const where = typeof stand === "function" ? stand : () => place(stand);
   const { field, m } = fieldOn(map, kind, at, where(T0));
@@ -98,7 +103,7 @@ describe("the stray kite", () => {
 });
 
 describe("the lantern keeper's flame", () => {
-  const spec = MONSTERS["lantern-keeper"].move!;
+  const spec = moveOf("lantern-keeper");
   const { x, z } = OPEN.terraces2;
   const move = { at: T0, from: { x, z }, to: { x: x + spec.reach, z } };
   test("burns someone who stands still, once", () => {
@@ -138,12 +143,27 @@ describe("the tile gecko", () => {
     const angled = (angle: number, far: number) => ({ x: far * Math.sin(angle), z: far * Math.cos(angle) });
     const aim = Math.PI / 2;
     const at = OPEN.terraces4;
-    const spec = MONSTERS["tile-gecko"].move!;
+    const spec = moveOf("tile-gecko");
     for (const far of [2.5, 4]) {
       expect(fanMarks(spec, { from: at, to: { x: at.x + far, z: at.z } }, "terraces4")).toHaveLength(3);
       for (const off of [-0.75, 0, 0.75]) expect(attack("terraces4", "tile-gecko", { x: far, z: 0 }, angled(aim + off, far)).hurt, `${far} ${off}`).toHaveLength(1);
       for (const off of [-0.375, 0.375]) expect(attack("terraces4", "tile-gecko", { x: far, z: 0 }, angled(aim + off, far)).hurt, `${far} ${off}`).toEqual([]);
     }
+  });
+
+  test("flicks at someone right beside it, who can step out of the fan half a second late", () => {
+    const { field } = fieldOn("terraces4", "tile-gecko", OPEN.terraces4, { x: OPEN.terraces4.x + TOUCH_RANGE, z: OPEN.terraces4.z });
+    let flicked = false;
+    run(field, 10_000, undefined, (m) => {
+      flicked ||= m.move?.kind === "fan";
+    });
+    expect(flicked).toBe(true);
+
+    const at = OPEN.terraces4;
+    const walkedBack = (now: number) => ({ x: at.x + TOUCH_RANGE + (WALK_SPEED * Math.max(0, now - T0 - 500)) / 1000, z: at.z });
+    // The three rings fall round your own spot: stood in, they hit; a step straight back is out of them all.
+    expect(attack("terraces4", "tile-gecko", { x: TOUCH_RANGE, z: 0 }, { x: TOUCH_RANGE, z: 0 }).hurt).toHaveLength(1);
+    expect(attack("terraces4", "tile-gecko", { x: TOUCH_RANGE, z: 0 }, walkedBack).hurt).toEqual([]);
   });
 
   test("runs straight over a terrace wall, but flicks nothing off the top of one", () => {
@@ -161,7 +181,7 @@ describe("the tile gecko", () => {
 });
 
 test("the petal mantis's cuts make an X: its arms hit, and in front, behind and either side are safe", () => {
-  const spec = MONSTERS["petal-mantis"].move!;
+  const spec = moveOf("petal-mantis");
   const at = OPEN.terraces4;
   const aim = { x: 3, z: 0 };
   expect(crossLanes(spec, { from: at, to: { x: at.x + 3, z: at.z } })).toHaveLength(2);

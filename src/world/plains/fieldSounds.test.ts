@@ -107,6 +107,19 @@ describe("what the field plays", () => {
   });
 });
 
+describe("The Sunken Temple", () => {
+  it("roars as the idol stirs, wakes and turns angry, and plays the level-up for a win", () => {
+    const heard = (event: FieldEvent) => cues(event).map((c) => c.sound);
+    expect([heard({ kind: "temple", what: "boss" }), heard({ kind: "temple", what: "wakes" }), heard({ kind: "temple", what: "angry" }), heard({ kind: "temple", what: "won", rewards: { me: { exp: 1, gear: [], first: true } } }), heard({ kind: "temple", what: "cleared" })]).toEqual([["boss-roar"], ["boss-roar"], ["boss-roar"], ["level-up"], []]);
+  });
+
+  it("sounds a fall and a revival, a teammate's quieter than yours", () => {
+    expect(cues({ kind: "down", fighter: "me" })).toEqual([{ sound: "you-down", volume: 1 }]);
+    expect(cues({ kind: "down", fighter: "near" })).toEqual([{ sound: "you-down", volume: OTHERS_VOLUME }]);
+    expect(cues({ kind: "revived", fighter: "me" })).toEqual([{ sound: "potion", volume: 1 }]);
+  });
+});
+
 describe("another player's shots", () => {
   it("sound their bow or staff as the shot is loosed, not again when it lands", () => {
     const shot = hit("near", 2, 13);

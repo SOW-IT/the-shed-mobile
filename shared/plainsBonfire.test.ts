@@ -50,7 +50,7 @@ describe("The Highlands 3 no longer joins The Desert 1 (Daniel, 11 Dec: \"for hi
       }
     }
     // The Blossom Terraces open with their last PR (docs/plains/plans/new-area.md): until then no gate may lead there.
-    expect([...seen].sort()).toEqual(PLAINS_MAPS.filter((map) => !map.startsWith("terraces")).sort());
+    expect([...seen].sort()).toEqual(PLAINS_MAPS.filter((map) => map !== "temple" && !map.startsWith("terraces")).sort());
     for (const map of PLAINS_MAPS)
       for (const portal of PLAINS[map].portals) if (PLAINS_MAPS.includes(portal.to as PlainsMap)) expect(PLAINS[portal.to as PlainsMap].portals.some((p) => p.to === map), `${map} -> ${portal.to}`).toBe(true);
   });
