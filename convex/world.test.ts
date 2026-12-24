@@ -340,6 +340,9 @@ const stateRow = (t: T, memberId: Id<"worldMembers">) =>
 
 const placeNow = (t: T, memberId: Id<"worldMembers">) => t.run(async (ctx) => (await ctx.db.get("worldMembers", memberId))?.place ?? "garden");
 
+/** Built, with no way in from another map until the area's last PR (docs/plains/plans/new-area.md). */
+const NOT_OPEN_YET: readonly Place[] = ["terraces1", "terraces2", "terraces3", "terraces4"];
+
 const route = (from: Place, to: Place): Place[] => {
   const cameFrom = new Map<Place, Place>([[from, from]]);
   const queue: Place[] = [from];
@@ -383,7 +386,7 @@ describe("places", () => {
     const { anna, a } = await two();
     expect(a.place).toBe("garden");
     expect(await anna.query(api.world.roster, { roomId: a.roomId })).toMatchObject({ place: "garden" });
-    expect(await anna.query(api.world.places, {})).toEqual({ garden: 2, chapel: 0, campfire: 0, cafe: 0, beach: 0, library: 0, plains1: 0, plains2: 0, plains3: 0, forest1: 0, forest2: 0, forest3: 0, beach1: 0, beach2: 0, highlands1: 0, highlands2: 0, highlands3: 0, ruins1: 0, ruins2: 0, ruins3: 0, mountains1: 0, mountains2: 0, mountains3: 0, desert1: 0, desert2: 0, desert3: 0, outpost: 0, caverns1: 0, caverns2: 0, caverns3: 0, caverns4: 0, cavecamp: 0, metro1: 0, metro2: 0, metro3: 0, metro4: 0 });
+    expect(await anna.query(api.world.places, {})).toEqual({ garden: 2, chapel: 0, campfire: 0, cafe: 0, beach: 0, library: 0, plains1: 0, plains2: 0, plains3: 0, forest1: 0, forest2: 0, forest3: 0, beach1: 0, beach2: 0, highlands1: 0, highlands2: 0, highlands3: 0, ruins1: 0, ruins2: 0, ruins3: 0, mountains1: 0, mountains2: 0, mountains3: 0, desert1: 0, desert2: 0, desert3: 0, outpost: 0, caverns1: 0, caverns2: 0, caverns3: 0, caverns4: 0, cavecamp: 0, metro1: 0, metro2: 0, metro3: 0, metro4: 0, terraces1: 0, terraces2: 0, terraces3: 0, terraces4: 0 });
   });
 
   test("the World map's counts: someone in a Plains map counts there, and leaving the map takes them off", async () => {
@@ -429,6 +432,7 @@ describe("places", () => {
       });
     await reachLevel(t, ANNA, MAX_LEVEL);
     for (const from of PLACES) {
+      if (NOT_OPEN_YET.includes(from)) continue;
       for (const pad of PORTALS[from]) {
         await walkTo(t, anna, a.memberId, from);
         await fresh(a.memberId);

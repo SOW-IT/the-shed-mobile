@@ -22,6 +22,7 @@ const grades = {
   ruins: ["sand", "#574371", "#ffc078"],
   mountains: ["frost", "#6860ae", "#fff3ea"],
   outpost: ["frost", "#477199", "#ffedbc"],
+  terraces: ["meadow", "#4d7a86", "#fff0b4"],
   desert: ["sand", "#994b54", "#ffc25c"],
 };
 
@@ -329,6 +330,10 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
   for (const tree of trees) {
     const a = x(tree.x);
     const b = y(tree.z);
+    if (tree.kind === "lantern") {
+      pool(a + unit * 0.2, b + deep * 0.15, unit * 0.6, deep * 0.4, "#22376270", 0.43);
+      continue;
+    }
     const size = tree.kind === "pine" ? 1.6 : 1.15;
     pool(a + unit * 0.62, b + deep * 0.52, unit * size, deep * 1.07, "#22376270", 0.43);
     pool(a, b, unit * 0.97, deep * 0.48, "#0e343b9c");

@@ -427,6 +427,10 @@ export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   metro2: require("../../../assets/images/plains/lit/field-metro-2.jpg") as ImageSourcePropType,
   metro3: require("../../../assets/images/plains/lit/field-metro-3.jpg") as ImageSourcePropType,
   metro4: require("../../../assets/images/plains/lit/field-metro-4.jpg") as ImageSourcePropType,
+  terraces1: require("../../../assets/images/plains/lit/field-terraces-1.jpg") as ImageSourcePropType,
+  terraces2: require("../../../assets/images/plains/lit/field-terraces-2.jpg") as ImageSourcePropType,
+  terraces3: require("../../../assets/images/plains/lit/field-terraces-3.jpg") as ImageSourcePropType,
+  terraces4: require("../../../assets/images/plains/lit/field-terraces-4.jpg") as ImageSourcePropType,
 };
 
 const CACTUS_ASPECT = 384 / 560;
@@ -440,4 +444,6 @@ export const TREE_ART: Record<TreeKind, TreeArt> = {
   palm: { source: require("../../../assets/images/plains/lit/tree-palm.png") as ImageSourcePropType, half: 1.3, aspect: 384 / 680 },
   cactus: { source: require("../../../assets/images/plains/lit/tree-cactus.png") as ImageSourcePropType, half: 0.9, aspect: CACTUS_ASPECT },
   stalagmite: { source: require("../../../assets/images/plains/dark-stalagmite.png") as ImageSourcePropType, half: 0.8, aspect: 300 / 384 },
+  blossom: { source: require("../../../assets/images/plains/lit/tree-blossom.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 507 },
+  lantern: { source: require("../../../assets/images/plains/stone-lantern.png") as ImageSourcePropType, half: 0.5, aspect: 192 / 384 },
 };

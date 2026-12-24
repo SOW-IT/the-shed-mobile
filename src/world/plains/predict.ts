@@ -1,4 +1,4 @@
-import { maxHp, PIERCE_MS, pierceSafeMs, PLAINS, PRESS_KEEP_MS, pushedMoveTo, slideStep, SWING_MS, trampling, walkSpeed, walkStep, walkToward, type Cast, type PlainsMap, type Push } from "../../../shared/plains";
+import { maxHp, PIERCE_MS, pierceSafeMs, PLAINS, PRESS_KEEP_MS, pushedMoveTo, slideStep, streamStep, SWING_MS, trampling, walkSpeed, walkStep, walkToward, type Cast, type PlainsMap, type Push } from "../../../shared/plains";
 import { clearWay } from "../../../shared/plainsGround";
 import { isJobSkillId, isLungeStab, isRushSkill, jobSafeMs, RUSH_GRACE_MS, type CastSkill, type Job } from "../../../shared/plainsJobs";
 import { POTIONS, type PotionId } from "../../../shared/plainsPotions";
@@ -17,7 +17,7 @@ const HISTORY_MS = 1500;
 const CHAIN_MS = 100;
 
 type Spot = { x: number; z: number };
-type Moving = { map: PlainsMap; stick: Stick | null; walkTo: Spot | null; swinging: boolean; job?: Job; pace?: number };
+type Moving = { map: PlainsMap; stick: Stick | null; walkTo: Spot | null; swinging: boolean; job?: Job; pace?: number; /** Dead, or cut off: the room holds you where you are, stream or not. */ held?: boolean };
 
 export type Own = { x: number; z: number; heading: number; walking: boolean; at: number; walkTo: Spot | null; push: Push | null; fix: Spot; /** Your last teleport (`blinkOwn`), until the room has answered it and the two have settled. */ blink?: { at: number; answered: boolean }; history: { at: number; x: number; z: number }[] };
 
@@ -55,6 +55,8 @@ export const moveOwn = (own: Own, moving: Moving, now: number): Own => {
     walking = !arrived;
     if (arrived) walkTo = null;
   }
+  // As the room does: a stream carries you, standing or walking, unless a knock already is.
+  if (!own.push && !moving.held) ({ x, z } = streamStep(moving.map, { x, z }, dt));
   const size = Math.hypot(own.fix.x, own.fix.z);
   const most = CORRECT_SPEED * dt + Math.max(0, size - CORRECT_FREE) * settle(CORRECT_PER_S, dt);
   const k = size > 0 ? Math.min(1, most / size) : 0;
