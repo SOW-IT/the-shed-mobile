@@ -988,7 +988,7 @@ describe("merging the member a phone checked in", () => {
     expect(await mine(t, second.token)).toBe("confirmed");
   });
 
-  test("nor a leader's sign-in of the kept member, when it was the other one the phone signed in", async () => {
+  test("Undo can't remove a leader's sign-in of the kept member, when the phone had signed in the other one", async () => {
     const t = await setup();
     const samuel = await regular(t);
     const first = await enabled(t);
