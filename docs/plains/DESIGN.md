@@ -3345,6 +3345,37 @@ A party dungeon from The Outpost, from Daniel's answers in `docs/plains/plans/du
 - **Tests**: `shared/plainsDungeon.test.ts`, `convex/plainsDungeon.test.ts`, `src/world/plains/templeSign.test.ts`, and
   the web check `plains-temple`, which plays from the party invite to a revival and out again.
 
+## The Café Cellar as built (25 Dec 2026, `feat/plains-cellar-dungeon`)
+
+Daniel, 24 Dec: "work on another dungeon that is available from lvl 10, that you talk to josh quek about, that is easier, but
+gives less reward". It keeps every rule of The Sunken Temple that he had already settled: 2 to 4 people within 15 levels, the
+ready check, a private copy, monsters at the average level, standing by someone to get them up, and one full reward a day.
+
+- **One set of rules, a row for each dungeon.** `DUNGEON_SPECS` (`shared/plainsDungeon.ts`) holds a dungeon's level, rooms, boss
+  and rewards, `DUNGEON_DOOR` (`shared/world.ts`) the place it opens from, `DUNGEON_COPY` its words (Gemini's again).
+- **Getting in.** Josh Quek's Cellar tab in The Café. Parties are made on The Plains, and stay together on the walk over.
+- **The rooms.** Mushrooms and slimes, then horned mushrooms and blue slimes, three waves each. Then the 20 s of rest.
+- **The Grumpy Kettle.** One body, no arms: a stomp, sugar cubes and a cone of steam. At 70% and at 35% health its lid clamps
+  shut and slimes at half health come, 3 for a party of two, 5 for three, 6 for four. Nothing hurts it until they are beaten.
+- **How long.** Bots with gear for their level and no skills took 3 to 5 minutes from Lv. 10 to 60, nearly always with nobody
+  down. One pair of a Mage and an Archer who only ever backed away was cornered and lost. People haven't played it for balance.
+
+| Reward, each player's own roll | First win of the day | Later wins |
+| --- | --- | --- |
+| EXP for the kettle, of the bar at the party's average level | 30% | 7.5% |
+| Gear for your level and class | 1 in 4 | 1 in 20 |
+
+- **The rooms' monsters** pay 5% of that bar on top, so a first win is 35% against the temple's 65%. In the
+  model of `plainsPace.test.ts` that is about 4 minutes of hunting at Lv. 10 and 9 at Lv. 30.
+- **Its EXP stops growing at Lv. 30** (`topLevel`). A bar takes longer to hunt the higher you are while a run takes the same
+  5 minutes, so without it going again and again would have beaten hunting from about Lv. 60 (Fable on #1104). There is no prize of its own.
+- **Each dungeon has its own day.** A win here leaves the temple's full reward, and the other way round.
+- **Older apps** ask Convex without naming a dungeon, which means the temple, so they play on as they did. They have no Cellar
+  tab and never answer its ready check, which calls the run off after 30 s.
+- **Pictures** are made by `scripts/plains-cellar-art.mjs`. The music is The Caverns' own.
+- **Tests**: `shared/plainsDungeon.test.ts`, `convex/plainsDungeon.test.ts`, and the web check `plains-cellar`, from the party
+  invite on The Plains 1 to the first room and back to The Café.
+
 ## One red circle, and birds that stay closer (23 Dec 2026, `fix/plains-bird-marks`)
 
 Daniel, 23 Dec 9:38pm: "I just don't like the dotted outlines where the hawk or eagle is not attacking, but it's sort of like a warning area. I don't want that. I just want the red circle. I don't want the hawk to fly so far away before it attacks."

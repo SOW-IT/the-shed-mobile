@@ -64,13 +64,13 @@ import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Po
 import { cooldownOf, damageShare, type Learned, type SkillId } from "./plainsSkills";
 import type { Combat } from "./plainsCombat";
 import { PARTY_MAX, PARTY_MIN_APP_VERSION, partyExp, partyMates, type PartyView } from "./plainsParty";
-import { DANIEL_KIM, WALK_SPEED, WILFRED_CAMP } from "./world";
+import { DANIEL_KIM, isDungeonPlace, WALK_SPEED, WILFRED_CAMP, type DungeonDoor, type DungeonPlace } from "./world";
 import { drawnLayout, FENCE_Z, FIELD_TOP, FIRST_LAYOUT, INWARD, type GateSide, type MapBox, type MapLayout } from "./plainsLayout";
 import { canWalk, clampToBox, clearWay, glide, groundShare, isBlocked, isClearBy, outOfBlocks, reachPastBlocks, wayRound } from "./plainsGround";
-import { DUNGEON_IDOL_EXP, DUNGEON_MASK, ANGRY_IDOL_KIND, DUNGEON_CHAMBERS, dungeonHits, IDOL_ARM_KINDS, IDOL_KIND, isIdol, isIdolArm, levelStrength, mobExp, payOwed, runDungeon, startDungeon, winDungeon, type DungeonEvent, type DungeonGround, type DungeonKit, type DungeonReward, type DungeonRun, type DungeonStart } from "./plainsDungeon";
+import { DUNGEON_SPECS, dungeonHits, dungeonKinds, isIdolArm, isLastBoss, lastBossKinds, levelStrength, mobExp, paidLevel, payOwed, runDungeon, startDungeon, winDungeon, type DungeonEvent, type DungeonGround, type DungeonKit, type DungeonReward, type DungeonRun, type DungeonStart } from "./plainsDungeon";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "temple", "terraces1", "terraces2", "terraces3", "terraces4"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "temple", "cellar", "terraces1", "terraces2", "terraces3", "terraces4"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
@@ -200,7 +200,7 @@ export const monsterCount = (people: number, ground = 1) => {
   return Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * there, 2 + 3 * there) * ground));
 };
 
-type ListedKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "clockwork-porter" | "fuse-sprite" | "runaway-engine" | "idol-slam" | "idol-sweep" | "idol-fire" | "idol-frost" | "idol-mend" | "idol-call" | "temple-idol" | "temple-idol-angry";
+type ListedKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "clockwork-porter" | "fuse-sprite" | "runaway-engine" | "idol-slam" | "idol-sweep" | "idol-fire" | "idol-frost" | "idol-mend" | "idol-call" | "temple-idol" | "temple-idol-angry" | "cellar-kettle";
 /** Every ordinary monster a mini boss is a big version of (`MINI_BOSSES`), one for each map. */
 type MiniOf = "green-snail" | "blue-snail" | "slime" | "horned-mushroom" | "pig" | "lobster" | "deer" | "boar" | "skeleton" | "mummy" | "mountain-goat" | "wolf" | "scorpion" | "vulture" | "glow-worm" | "pale-newt" | "boulder-bug" | "tunnel-rat" | "lamp-moth" | "track-cricket";
 export type MiniKind = `big-${MiniOf}`;
@@ -213,7 +213,7 @@ export const GREAT_YETI_KIND: MonsterKind = "great-yeti";
 export const SAND_WYRM_KIND: MonsterKind = "sand-wyrm";
 export const CRYSTAL_SPIDER_KIND: MonsterKind = "crystal-spider";
 export const RUNAWAY_ENGINE_KIND: MonsterKind = "runaway-engine";
-const BOSS_KINDS: ReadonlySet<MonsterKind> = new Set([GIANT_SNAIL_KIND, GIANT_MONKEY_KIND, GIANT_BULL_KIND, GOLEM_KING_KIND, GREAT_YETI_KIND, SAND_WYRM_KIND, CRYSTAL_SPIDER_KIND, RUNAWAY_ENGINE_KIND, "idol-slam", "idol-sweep", "idol-fire", "idol-frost", "idol-mend", "idol-call", "temple-idol", "temple-idol-angry"]);
+const BOSS_KINDS: ReadonlySet<MonsterKind> = new Set([GIANT_SNAIL_KIND, GIANT_MONKEY_KIND, GIANT_BULL_KIND, GOLEM_KING_KIND, GREAT_YETI_KIND, SAND_WYRM_KIND, CRYSTAL_SPIDER_KIND, RUNAWAY_ENGINE_KIND, "idol-slam", "idol-sweep", "idol-fire", "idol-frost", "idol-mend", "idol-call", "temple-idol", "temple-idol-angry", "cellar-kettle"]);
 export const isBossKind = (kind: MonsterKind) => BOSS_KINDS.has(kind);
 /**
  * The bosses a phone knows only when it says so in its hello (`bosses`), not by its version: the number this release
@@ -626,13 +626,12 @@ const DIVES_BEFORE: Partial<Record<MonsterKind, MoveSpec>> = {
   vulture: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 350, gapMs: { min: 2650, max: 4050 }, triggerRange: 6.5, reach: 6.5, radius: 1.1, damage: { min: 140, max: 157 }, knockback: 1.09, lowMs: 2250, high: 2.7, glide: { radius: 3.5, pace: 0.85 } },
 };
 
-const IDOL_LEVEL = 50;
-const idolArm = (name: string, plural: string, attack: Pick<MonsterSpec, "move" | "stomp">): MonsterSpec => ({
+const rootedBoss = (name: string, plural: string, level: number, hp: number, touch: MonsterSpec["touch"], attack: Pick<MonsterSpec, "move" | "moves" | "stomp">): MonsterSpec => ({
   name,
   plural,
-  level: IDOL_LEVEL,
-  hp: 40000,
-  touch: { min: 105, max: 118 },
+  level,
+  hp,
+  touch,
   exp: 0,
   wanderSpeed: 0,
   chaseSpeed: 0,
@@ -642,6 +641,7 @@ const idolArm = (name: string, plural: string, attack: Pick<MonsterSpec, "move" 
   rooted: true,
   ...attack,
 });
+const idolArm = (name: string, plural: string, attack: Pick<MonsterSpec, "move" | "stomp">) => rootedBoss(name, plural, 50, 40000, { min: 105, max: 118 }, attack);
 
 const LISTED_BEFORE: Record<ListedKind, MonsterSpec> = {
   "green-snail": {
@@ -1456,6 +1456,13 @@ const LISTED_BEFORE: Record<ListedKind, MonsterSpec> = {
       { kind: "breath", windupMs: 1150, flightMs: 300, gapMs: { min: 1500, max: 3000 }, triggerRange: 12, reach: 12, radius: 12, cone: 0.34, damage: { min: 132, max: 146 }, knockback: 0.6, chillMs: 2000 },
     ],
   },
+  "cellar-kettle": rootedBoss("The Grumpy Kettle", "Grumpy Kettles", 20, 9000, { min: 42, max: 48 }, {
+    stomp: { windupMs: 1500, radius: 2.8, triggerRange: 2.7, damage: { min: 54, max: 62 }, knockback: 1.4, gapMs: { min: 3500, max: 5500 } },
+    moves: [
+      { kind: "barrage", windupMs: 1000, flightMs: 1000, gapMs: { min: 3500, max: 5500 }, triggerRange: 14, reach: 14, radius: 1.1, damage: { min: 34, max: 40 }, knockback: 0.4, shots: { count: 3, everyMs: 700 } },
+      { kind: "breath", windupMs: 1400, flightMs: 300, gapMs: { min: 3500, max: 5500 }, triggerRange: 8, reach: 8, radius: 8, cone: 0.3, damage: { min: 42, max: 50 }, knockback: 0.8 },
+    ],
+  }),
 };
 
 type MiniSpec = {
@@ -1855,13 +1862,12 @@ const kindsOn = (map: PlainsMap): readonly MonsterKind[] => (PLAINS[map].drains?
  * spoil only a boss drops (the Engine whistle) prices with its map (Fable on #985).
  */
 export const mapMonsterKinds = (map: PlainsMap): readonly MonsterKind[] => {
-  if (PLAINS[map].dungeon) return DUNGEON_KINDS;
+  if (isDungeonPlace(map)) return dungeonKinds(map);
   const big = PLAINS[map].boss?.kind ?? miniOn(map);
   return big ? [...kindsOn(map), big] : kindsOn(map);
 };
 /** The map's mini boss, if it has one: every map with monsters has either this or a final boss. */
 export const miniOn = (map: PlainsMap): MiniKind | undefined => MINI_ON.get(map);
-const DUNGEON_KINDS: readonly MonsterKind[] = [...new Set([...DUNGEON_CHAMBERS.flatMap((chamber) => chamber.kinds), ...IDOL_ARM_KINDS, IDOL_KIND, ANGRY_IDOL_KIND])];
 const spoilPriceOn = (map: PlainsMap) => (PLAINS[map].recommended[0] < SPOIL_PRICE_FROM_LEVEL ? 1 : 2);
 export const spoilPrice = (id: SpoilId) => Math.max(1, ...PLAINS_MAPS.filter((map) => !PLAINS[map].dungeon && mapMonsterKinds(map).some((kind) => MONSTERS[kind].spoil.id === id)).map(spoilPriceOn));
 
@@ -2177,17 +2183,17 @@ const TREES_DESERT2 = [[-10.4, -4.4], [-8.4, 4.4], [-12.6, 4.4], [8, -4.4], [13.
 const TREES_DESERT3 = [[-4, -4.4], [4, -4.4], [-4, 10.4], [4, 10.4]] as const;
 
 const TEMPLE = drawnLayout({ round: 1, w: 42, d: 29, boxes: [[13, 0, 1.5, 11], [27.5, 0, 1.5, 11], [0, 10, 42, 2], [0, 11, 8, 18], [34, 11, 8, 18]] });
-const templeBox = (x: number, z: number, w: number, d: number): MapBox => {
-  const from = TEMPLE.at(x, z);
-  const to = TEMPLE.at(x + w, z + d);
+const boxOn = (at: (x: number, z: number) => Spot, x: number, z: number, w: number, d: number): MapBox => {
+  const from = at(x, z);
+  const to = at(x + w, z + d);
   return { minX: from.x, maxX: to.x, minZ: from.z, maxZ: to.z };
 };
 const TEMPLE_GROUND: DungeonGround = {
-  chambers: [0, 14.5, 29].map((x) => ({ box: templeBox(x, 0, 13, 10), arrive: TEMPLE.at(x + 6.5, 8.4) })),
+  chambers: [0, 14.5, 29].map((x) => ({ box: boxOn(TEMPLE.at, x, 0, 13, 10), arrive: TEMPLE.at(x + 6.5, 8.4) })),
   hall: {
-    box: templeBox(8, 12, 26, 17),
+    box: boxOn(TEMPLE.at, 8, 12, 26, 17),
     arrive: TEMPLE.at(21, 26),
-    idol: TEMPLE.at(21, 15.2),
+    boss: TEMPLE.at(21, 15.2),
     arms: [[17.2, 17.8], [24.8, 17.8], [14.2, 15.4], [27.8, 15.4], [11.2, 18.6], [30.8, 18.6]].map(([x, z]) => TEMPLE.at(x, z)),
   },
 };
@@ -2210,6 +2216,12 @@ const TREES_TERRACES3 = [[4.4, -4], [-7.5, 6], [-7, 14.6], [-1.7, 15.5]] as cons
 const TREES_TERRACES4 = [[-10.5, 1.6], [10.5, -2.8], [-10, -4.4]] as const;
 const LANTERNS_TERRACES3 = [[7.5, 5.1], [3.8, 14.4], [-3.6, -3.6]] as const;
 const LANTERNS_TERRACES4 = [[-6.4, -1.4], [6.4, -1.4], [-6.4, 5], [6.4, 5]] as const;
+
+const CELLAR = drawnLayout({ round: 1, w: 28, d: 24, boxes: [[13, 0, 2, 9], [0, 9, 28, 2], [0, 10, 4, 14], [24, 10, 4, 14]] });
+const CELLAR_GROUND: DungeonGround = {
+  chambers: [0, 15].map((x) => ({ box: boxOn(CELLAR.at, x, 0, 13, 9), arrive: CELLAR.at(x + 6.5, 7.4) })),
+  hall: { box: boxOn(CELLAR.at, 4, 11, 20, 13), arrive: CELLAR.at(14, 18), boss: CELLAR.at(14, 14.6), arms: [] },
+};
 
 export const PLAINS: Record<PlainsMap, MapSpec> = {
   plains1: {
@@ -2727,6 +2739,17 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     maxKillsPerMinute: 60,
     dungeon: TEMPLE_GROUND,
   },
+  cellar: {
+    title: "The Café Cellar",
+    layout: CELLAR.layout,
+    recommended: [10, null],
+    monsters: [],
+    start: CELLAR_GROUND.chambers[0].arrive,
+    portals: [],
+    trees: [],
+    maxKillsPerMinute: 60,
+    dungeon: CELLAR_GROUND,
+  },
   // The Blossom Terraces (docs/plains/plans/new-area.md): no way in from another map, and off
   // the World map, until its last PR. Its monsters, quests and signposts come in the PRs between.
   terraces1: {
@@ -2843,7 +2866,7 @@ export const levelToEnter = (map: PlainsMap) => PLAINS[map].recommended[0];
 /** Whether `level` is below the map's entry level: Convex's travel, the room's portals and teleports all refuse it. */
 export const tooLowFor = (level: number, to: Portal["to"]) => isPlainsMap(to) && levelToEnter(to) > level;
 /** A map with no monsters (The Outpost, The Lantern Camp) only shuts its teleport below its level: its portal takes anyone (Daniel, 8 Dec, Q13). */
-export const isDungeon = (place: unknown): boolean => isPlainsMap(place) && PLAINS[place].dungeon !== undefined;
+export const isDungeon = isDungeonPlace;
 export const walksInAtAnyLevel = (to: Portal["to"]) => isPlainsMap(to) && !hasMonsters(to) && !isDungeon(to);
 export const tooLowNotice = (to: PlainsMap) => `Reach Lv. ${levelToEnter(to)} to go to ${PLAINS[to].title}.`;
 
@@ -3198,7 +3221,7 @@ export type FieldEvent =
   | { kind: "drink"; fighter: string; potion: PotionId; healed: number; left: number }
   | { kind: "level"; fighter: string; level: number }
   | { kind: "died"; fighter: string; lost: number }
-  | { kind: "portal"; fighter: string; to: Portal["to"] }
+  | { kind: "portal"; fighter: string; to: Portal["to"] | DungeonDoor }
   | { kind: "boss"; monsterKind: MonsterKind; message: string }
   | { kind: "stomp"; monster: number; x: number; z: number; radius: number }
   /** A monster's special move landed at (x, z): a coconut, or a snake's lunge ending there. */
@@ -3981,7 +4004,7 @@ export const newField = (map: PlainsMap, now: number, seed: number, run?: Dungeo
   const drains = PLAINS[map].drains;
   if (drains) field.drainEels = drains.map(() => now);
   const engine = PLAINS[map].engine;
-  if (run && PLAINS[map].dungeon) field.dungeon = startDungeon(run, now);
+  if (run && isDungeonPlace(map)) field.dungeon = startDungeon(map, run, now);
   if (engine) field.levers = engine.levers.map(() => ({ setUntil: null, readyAt: now }));
   return field;
 };
@@ -4617,7 +4640,7 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
   return dealt;
 };
 
-const dungeonBar = (level: number) => expToNext(Math.min(level, MAX_LEVEL - 1));
+const dungeonBar = (dungeon: DungeonPlace, level: number) => expToNext(Math.min(paidLevel(DUNGEON_SPECS[dungeon], level), MAX_LEVEL - 1));
 
 const weaponMiddle = (level: number) => {
   const best = JOB_IDS.flatMap((job) => classWeaponAt(Math.floor(level / 10) * 10, job) ?? [])[0];
@@ -4625,17 +4648,17 @@ const weaponMiddle = (level: number) => {
   return (min + max) / 2;
 };
 const TREE_POWER_TOP = 1.42;
-export const dungeonHp = (kind: MonsterKind, level: number, size: number) => Math.round((dungeonHits(kind, size) * weaponMiddle(level) * treePower(level)) / TREE_POWER_TOP);
+export const dungeonHp = (dungeon: DungeonPlace, kind: MonsterKind, level: number, size: number) => Math.round((dungeonHits(DUNGEON_SPECS[dungeon], kind, size) * weaponMiddle(level) * treePower(level)) / TREE_POWER_TOP);
 
 const dungeonKit = (field: Field, run: DungeonRun, ground: DungeonGround): DungeonKit => ({
   ground,
   random: () => random(field),
   topHp: (f) => maxHp(f.level, f.job),
-  bar: dungeonBar(run.level),
+  bar: dungeonBar(run.dungeon, run.level),
   topOf: (m) => topHp(m.kind, m.top),
-  hpOf: (kind) => dungeonHp(kind, run.level, run.size),
+  hpOf: (kind) => dungeonHp(run.dungeon, kind, run.level, run.size),
   spawn: (kind, at, sealed) => {
-    const hp = dungeonHp(kind, run.level, run.size);
+    const hp = dungeonHp(run.dungeon, kind, run.level, run.size);
     const spot = inBounds(at, field.map);
     const m: Monster = { id: field.nextId++, kind, x: spot.x, z: spot.z, heading: 0, moving: false, hp, top: hp, level: run.level, chasing: null, farSince: null, wanderTo: null, restUntil: field.now, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: field.now, stompAt: null, nextStompAt: field.now + 2 * SPAWN_MS, nextMoveAt: field.now + 2 * SPAWN_MS, ...(sealed ? { sealed: true as const } : {}) };
     field.monsters.push(m);
@@ -4649,7 +4672,7 @@ const dungeonKit = (field: Field, run: DungeonRun, ground: DungeonGround): Dunge
   gearFor: (f) => gearDropAt(f.level, f.job, random(field)),
 });
 
-const awardIdol = (field: Field, rewards: Record<string, DungeonReward>, paid: Record<string, number>, events: FieldEvent[]) => {
+const awardBoss = (field: Field, rewards: Record<string, DungeonReward>, paid: Record<string, number>, events: FieldEvent[]) => {
   for (const [id, { exp }] of Object.entries(rewards)) {
     paid[id] = exp;
     award(field.fighters[id], exp, events);
@@ -4660,8 +4683,9 @@ const payLate = (field: Field, run: DungeonRun, ground: DungeonGround, events: F
   const rewards = payOwed(field, run, dungeonKit(field, run, ground), events);
   if (Object.keys(rewards).length === 0) return;
   const paid: Record<string, number> = {};
-  events.push({ kind: "kill", monster: field.nextId++, monsterKind: ANGRY_IDOL_KIND, ...ground.hall.idol, exp: paid, ...(run.wonAt === null ? {} : { when: run.wonAt }) });
-  awardIdol(field, rewards, paid, events);
+  const { boss, angry } = DUNGEON_SPECS[run.dungeon];
+  events.push({ kind: "kill", monster: field.nextId++, monsterKind: angry ?? boss, ...ground.hall.boss, exp: paid, ...(run.wonAt === null ? {} : { when: run.wonAt }) });
+  awardBoss(field, rewards, paid, events);
 };
 
 const slayInDungeon = (field: Field, run: DungeonRun, target: Monster, push: Push | null, events: FieldEvent[]) => {
@@ -4672,17 +4696,17 @@ const slayInDungeon = (field: Field, run: DungeonRun, target: Monster, push: Pus
   const kit = dungeonKit(field, run, ground);
   const thrown = MONSTERS[target.kind].steady ? null : push;
   const killed = (exp: Record<string, number>) => events.push({ kind: "kill", monster: target.id, monsterKind: target.kind, level: run.level, x: target.x, z: target.z, exp, to: pushEnd(target, thrown, field.map), wait: thrown?.wait ?? 0 });
-  if (isIdol(target.kind)) {
+  if (isLastBoss(target.kind)) {
     const paid: Record<string, number> = {};
     killed(paid);
-    awardIdol(field, winDungeon(field, run, kit, events), paid, events);
+    awardBoss(field, winDungeon(field, run, kit, events), paid, events);
     return;
   }
   if (isIdolArm(target.kind) || target.called) {
     killed({});
     return;
   }
-  const each = mobExp(kit.bar, run.size);
+  const each = mobExp(DUNGEON_SPECS[run.dungeon], kit.bar, run.size);
   killed(Object.fromEntries(people.map((f) => [f.id, each])));
   for (const f of people) {
     award(f, each, events);
@@ -8280,7 +8304,7 @@ const LEGACY_EXP_PER_KILL: Partial<Record<PlainsMap, number>> = {
   metro4: 14400,
 };
 const DUNGEON_ABOVE = 12;
-const maxExpPerKill = (map: PlainsMap, level: number) => PLAINS[map].dungeon ? Math.ceil(dungeonBar(level + DUNGEON_ABOVE) * DUNGEON_IDOL_EXP) : Math.max(LEGACY_EXP_PER_KILL[map] ?? 0, ...mapMonsterKinds(map).map((kind) => MONSTERS[kind].exp));
+const maxExpPerKill = (map: PlainsMap, level: number) => isDungeonPlace(map) ? Math.ceil(dungeonBar(map, level + DUNGEON_ABOVE) * DUNGEON_SPECS[map].exp.boss) : Math.max(LEGACY_EXP_PER_KILL[map] ?? 0, ...mapMonsterKinds(map).map((kind) => MONSTERS[kind].exp));
 export const isMonsterKind = (kind: string): kind is MonsterKind => Object.hasOwn(MONSTERS, kind);
 
 const killsByOf = (map: PlainsMap, claim: Pick<Claim, "kills" | "killsBy">, kills: number): Kills => {
@@ -8308,11 +8332,12 @@ const creditNow = (map: PlainsMap, saved: Pick<Saved, "credit" | "creditAt">, no
 };
 
 const DROP_JOBS: readonly (Job | undefined)[] = [undefined, ...JOB_IDS];
-const DUNGEON_GEAR: ReadonlySet<GearId> = new Set([...Array.from({ length: MAX_LEVEL }, (_, n) => n + 1).flatMap((level) => DROP_JOBS.flatMap((job) => gearDropsAt(level, job))), DUNGEON_MASK]);
-const mapGearDrops = (map: PlainsMap): ReadonlySet<GearId> => PLAINS[map].dungeon ? DUNGEON_GEAR :
+const EVERY_DROP: readonly GearId[] = Array.from({ length: MAX_LEVEL }, (_, n) => n + 1).flatMap((level) => DROP_JOBS.flatMap((job) => gearDropsAt(level, job)));
+const dungeonPrize = (map: PlainsMap) => (isDungeonPlace(map) ? DUNGEON_SPECS[map].prize?.item : undefined);
+const mapGearDrops = (map: PlainsMap): ReadonlySet<GearId> => isDungeonPlace(map) ? new Set([...EVERY_DROP, dungeonPrize(map) ?? []].flat()) :
   new Set([...kindsOn(map).flatMap((kind) => DROP_JOBS.flatMap((job) => gearDropsAt(MONSTERS[kind].level, job))), ...(PLAINS[map].boss ? bossDrops(PLAINS[map].boss.kind) : [])]);
 
-export const dungeonWins = (killsBy: Kills) => (killsBy[IDOL_KIND] ?? 0) + (killsBy[ANGRY_IDOL_KIND] ?? 0);
+export const dungeonWins = (map: DungeonPlace, killsBy: Kills) => lastBossKinds(map).reduce((wins, kind) => wins + (killsBy[kind] ?? 0), 0);
 export const acceptClaim = (map: PlainsMap, saved: Saved, claim: Claim, now: number) => {
   const credit = creditNow(map, saved, now, partySizeOf(claim.party));
   const kills = Math.max(0, Math.min(Math.floor(claim.kills), Math.floor(credit)));
@@ -8332,8 +8357,8 @@ export const acceptClaim = (map: PlainsMap, saved: Saved, claim: Claim, now: num
   // A boss's prize (the Crystal helmet, the Engineer's plate) rolls apart from its ordinary drop, so one kill can bring
   // both: each boss kill makes room for one prize on top of the one gear a kill (CodeRabbit on #985).
   const boss = PLAINS[map].boss;
-  const prize = PLAINS[map].dungeon ? DUNGEON_MASK : boss?.prize?.item;
-  let prizeRoom = PLAINS[map].dungeon ? dungeonWins(killsBy) : boss?.prize ? (killsBy[boss.kind] ?? 0) : 0;
+  const prize = dungeonPrize(map) ?? boss?.prize?.item;
+  let prizeRoom = isDungeonPlace(map) ? dungeonWins(map, killsBy) : boss?.prize ? (killsBy[boss.kind] ?? 0) : 0;
   for (const [id, count] of Object.entries(claim.gear ?? {})) {
     if (!isGearId(id) || !drops.has(id)) continue;
     const wanted = Math.max(0, Math.floor(count ?? 0));

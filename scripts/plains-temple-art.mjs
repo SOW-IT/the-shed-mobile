@@ -1,13 +1,6 @@
 #!/usr/bin/env node
-import { writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { PINNED } from "./lib/pinnedBrowser.mjs";
+import { creature as picture, drawPictures, load, seeded } from "./lib/drawPictures.mjs";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const OUT = join(ROOT, "assets/images/plains");
-const { runnerImport } = await import("vite");
-const load = async (file) => (await runnerImport(join(ROOT, file), { configFile: false, logLevel: "silent" })).module;
 const { PLAINS } = await load("shared/plains.ts");
 const { PICTURE_SCALE } = await load("shared/plainsLayout.ts");
 
@@ -21,11 +14,6 @@ const WATER = "#2f7f93";
 const MOSS = "#5f9e6b";
 const CORAL = "#ef8f73";
 const GOLD = "#f2c75c";
-
-const seeded = (seed) => () => {
-  seed = (seed * 1664525 + 1013904223) >>> 0;
-  return seed / 4294967296;
-};
 
 const templeField = () => {
   const { layout, dungeon } = PLAINS.temple;
@@ -102,12 +90,11 @@ const templeField = () => {
     const b = pz(box.minZ + 0.75);
     return `<ellipse cx="${a}" cy="${b}" rx="${across * 2.5}" ry="${down * 2.2}" fill="url(#glow)"/><path d="M${a - 13} ${b} h26 l-5 15 h-16 Z" fill="#8d6b3b" stroke="${INK}" stroke-width="3"/><path d="M${a} ${b - 27} q15 17 7 27 h-14 q-9 -10 7 -27 Z" fill="${GOLD}" stroke="${INK}" stroke-width="3"/>`;
   })).join("");
-  const halls = `<ellipse cx="${px(dungeon.hall.idol.x)}" cy="${pz(dungeon.hall.idol.z)}" rx="${across * 2.6}" ry="${down * 1.7}" fill="#5e918f" stroke="${GOLD}" stroke-width="7"/>${dungeon.hall.arms.map((arm) => `<ellipse cx="${px(arm.x)}" cy="${pz(arm.z)}" rx="${across * 0.95}" ry="${down * 0.72}" fill="#4c7a80" stroke="#d6ece4" stroke-width="5"/>`).join("")}`;
+  const halls = `<ellipse cx="${px(dungeon.hall.boss.x)}" cy="${pz(dungeon.hall.boss.z)}" rx="${across * 2.6}" ry="${down * 1.7}" fill="#5e918f" stroke="${GOLD}" stroke-width="7"/>${dungeon.hall.arms.map((arm) => `<ellipse cx="${px(arm.x)}" cy="${pz(arm.z)}" rx="${across * 0.95}" ry="${down * 0.72}" fill="#4c7a80" stroke="#d6ece4" stroke-width="5"/>`).join("")}`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="display:block"><defs><radialGradient id="glow"><stop offset="0" stop-color="#ffe9a3" stop-opacity="0.62"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient><linearGradient id="deep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#174d63"/><stop offset="1" stop-color="${WATER}"/></linearGradient></defs><rect width="${width}" height="${height}" fill="${SLAB_LINE}"/>${slabs.join("")}${dungeon.chambers.map((chamber) => emblem(chamber.box, 2.5)).join("")}${emblem({ ...dungeon.hall.box, minZ: dungeon.hall.box.minZ + 5 }, 3.9)}${scattered.join("")}${halls}${lips}${outlines}${faces}${wallStones.join("")}<rect width="${width}" height="${horizon}" fill="url(#deep)"/>${ripples}${pillars}<rect y="${horizon - 5}" width="${width}" height="9" fill="${INK}"/>${lamps}</svg>`;
   return { svg, width, height };
 };
 
-const sprite = (body) => `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" style="display:block"><g stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`;
 const plain = (body) => `<g stroke="none">${body}</g>`;
 
 const STONE = "#79a39f";
@@ -159,7 +146,7 @@ const SEALED = { eyes: "shut", glow: GOLD, crown: CORAL, cracks: false, beaten: 
 const AWAKE = { eyes: "open", glow: GOLD, crown: CORAL, cracks: false, beaten: false };
 const ANGRY = { eyes: "wide", glow: "#ff6a3d", crown: "#d8564a", cracks: true, beaten: false };
 
-const creature = (name, body) => ({ name, svg: sprite(body), width: 256, height: 256 });
+const creature = (name, body) => picture(name, body, INK);
 const PICTURES = [
   { name: "field-temple.jpg", ...templeField() },
   creature("temple-idol-asleep.png", idol(SEALED)),
@@ -170,18 +157,4 @@ const PICTURES = [
   ...Object.keys(ARMS).flatMap((kind) => [creature(`idol-${kind}.png`, arm(kind)), creature(`idol-${kind}-dying.png`, fallenArm(kind))]),
 ];
 
-const only = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1].split(",") : null;
-const wanted = PICTURES.filter((picture) => !only || only.includes(picture.name));
-const { chromium } = await import("playwright");
-const browser = await chromium.launch();
-try {
-  for (const { name, svg, width, height } of wanted) {
-    const page = await browser.newPage({ ...PINNED, viewport: { width, height }, deviceScaleFactor: 1 });
-    await page.setContent(`<!doctype html><html><body style="margin:0;background:transparent">${svg}</body></html>`);
-    writeFileSync(join(OUT, name), await page.locator("svg").screenshot(name.endsWith(".jpg") ? { type: "jpeg", quality: 82 } : { omitBackground: true }));
-    await page.close();
-  }
-} finally {
-  await browser.close();
-}
-console.log(`Drew ${wanted.map((picture) => picture.name).join(", ")}`);
+await drawPictures(PICTURES);
