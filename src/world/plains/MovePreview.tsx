@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { gearSeen } from "@shared/plainsGear";
 import { chargeGrowth, isHavenSkill, isLeapSkill, jobRadius, type Job } from "@shared/plainsJobs";
+import { useBatterySaver } from "../settings";
 import { PinMark, StarAim } from "./ArcherFx";
 import { HushMark, NailMark, StarfallAim, StompWave, StormWallAim } from "./ArcherLayer3Fx";
 import { CompanionHawk, SpotMark } from "./ArcherFourthFx";
@@ -14,7 +15,7 @@ import { artClock } from "./artClock";
 import { FighterArt } from "./FighterArt";
 import { FlyingArrow } from "./FlyingArrow";
 import { inPlace, GrandPictures } from "./GrandFx";
-import { grandOf } from "./grand";
+import { grandOf, lessFor } from "./grand";
 import { SanctuaryAim } from "./MageFx";
 import { BurnFlare, FLARE_MS } from "./MageLayer3Fx";
 import { MonsterArt } from "./MonsterArt";
@@ -43,14 +44,14 @@ const FOOT = { x: 0, z: 0 };
 
 export const MovePreview = memo(function MovePreview({ job, move, t }: { job: Job; move: MoveId; t: number }) {
   const { fighter, snails, aim, effects, crits } = previewFrame(job, move, t);
-  const still = useReducedMotion();
+  const less = lessFor({ saver: useBatterySaver(), still: useReducedMotion(), behind: 0 });
   const foot = FLAT.project([fighter.x, 0, fighter.z]);
   const charging = fighter.charging ?? null;
   const charged = fighter.charged ?? null;
   const size = weaponLook(gearSeen(fighter.gear).sword).size;
   return (
     <View pointerEvents="none" style={styles.world}>
-      <GrandPictures cam={FLAT} slots={inPlace(grandOf({ now: t, me: fighter, others: [], effects }, 0, still))} depth={GROUND_DEPTH - 1} />
+      <GrandPictures cam={FLAT} slots={inPlace(grandOf({ now: t, me: fighter, others: [], effects }, less.thin, less.calm))} depth={GROUND_DEPTH - 1} />
       {effects.map((e) =>
         e.kind === "trail" && t - e.at <= TRAIL_MS ? (
           <View key={`t${e.id}`} pointerEvents="none" style={[styles.origin, { zIndex: e.skill === "blink" ? GROUND_DEPTH : depthOf(Math.min(e.from.z, e.to.z)) - 1 }]}>

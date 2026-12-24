@@ -131,6 +131,18 @@ describe("what must be read on a lit map", () => {
     for (let ground = 0; ground <= 1; ground += 0.01) expect(Math.max(against(lightness(hex(colours.warnLight)), ground), against(lightness(hex(colours.warnDeep)), ground))).toBeGreaterThanOrEqual(3);
   });
 
+  it("the rim of a bird's one red circle is 3 to 1 against its own inside, empty or full, on any ground there", () => {
+    const over = (paint: string, under: number[]) => {
+      const [r, g, b, a] = (paint.match(/[\d.]+/g) ?? []).map(Number);
+      return [r, g, b].map((c, n) => c * a + under[n] * (1 - a));
+    };
+    // 99 in 100 spots of field-mountains-3.webp are under 0.32 in lightness, which is this grey's.
+    for (let ground = 0; ground <= 153; ground += 3) {
+      const disc = over(colours.duskDisc, [ground, ground, ground]);
+      for (const inside of [disc, over(colours.duskFill, disc)]) expect(against(lightness(hex(colours.duskRing)), lightness(inside))).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   it("a level or a name is 4.5 to 1 on its plate, over anything", () => {
     const [r, g, b, a] = (colours.moodPlate.match(/[\d.]+/g) ?? []).map(Number);
     for (const under of [0, 128, 255]) expect(against(lightness(hex(hud.card)), lightness([r, g, b].map((c) => c * a + under * (1 - a))))).toBeGreaterThan(4.5);

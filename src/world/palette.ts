@@ -915,6 +915,13 @@ export const plains = {
   warnLight: "#FFE3DC",
   warnDeep: "#6E0F1A",
   warnFill: "rgba(224, 56, 54, 0.42)",
+  /**
+   * A bird's one red circle there. No red is 3 to 1 against that snow's middling blue, so the circle is filled from the
+   * start, and its rim stands out from its own inside (moodLight.test.ts).
+   */
+  duskRing: "#FF7A6E",
+  duskDisc: "rgba(100, 6, 14, 0.7)",
+  duskFill: "rgba(200, 30, 34, 0.35)",
   metroSpot: "#E9C46A",
   tooLow: "#E0514F",
   tuft: "#5E9E4E",
