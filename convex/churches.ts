@@ -28,18 +28,19 @@ import {
   currentStaffYear,
   findMemberByEmail,
   getProfile,
+  nameWithoutEmail,
   nightlyJobsPaused,
   optionalEmail,
   optionalProfile,
   requireProfile,
   rolesOf,
+  staffLinkId,
 } from "./model";
 import { isAssigned, staffProfileOfMember } from "./staffMembers";
 import { env } from "./environment";
 
 const MAX_CHURCHES = 500;
 const MAX_ATTENDEES = 500;
-const UNNAMED_STAFF = "SOW staff";
 
 const tidy = (text: string | undefined) => text?.trim().replace(/\s+/g, " ") || undefined;
 export const churchNameKey = (name: string) => tidy(name)?.toLowerCase() ?? "";
@@ -266,11 +267,11 @@ export const directory = query({
         const member = profile ? null : await findMemberByEmail(ctx, user.email);
         const name = personDisplayName(user.name, user.email) || user.email;
         people.push({
-          name: staffViewer || !name.includes("@") ? name : (profile?.name ?? UNNAMED_STAFF),
+          name: staffViewer ? name : nameWithoutEmail(name.includes("@") ? profile?.name : name),
           role: profile ? leadingRole(rolesOf(profile)) : memberRole(member),
           group: groupOfProfile(profile),
           campus: profile ? campusOfProfile(profile) : memberCampus(member),
-          email: staffViewer ? user.email : null,
+          email: staffViewer ? user.email : profile && (await staffLinkId(ctx, profile.email)),
           memberId: null,
         });
       }
@@ -279,11 +280,11 @@ export const directory = query({
         if (!profile && !staffViewer) continue;
         if (profile && (await signedInUser(ctx, profile.email))?.churchId) continue;
         people.push({
-          name: profile?.name ?? member.name,
+          name: staffViewer ? (profile?.name ?? member.name) : nameWithoutEmail(profile?.name ?? member.name),
           role: profile ? leadingRole(rolesOf(profile)) : memberRole(member),
           group: groupOfProfile(profile),
           campus: (profile && campusOfProfile(profile)) ?? memberCampus(member),
-          email: (staffViewer && profile?.email) || null,
+          email: staffViewer || !profile ? (profile?.email ?? null) : await staffLinkId(ctx, profile.email),
           memberId: staffViewer ? member._id : null,
         });
       }

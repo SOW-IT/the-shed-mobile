@@ -13,6 +13,7 @@ import { assignmentsOf, departmentsOf, divisionsOf } from "../shared/flow";
 import {
   currentStaffYear,
   isOrgEmail,
+  nameWithoutEmail,
   optionalEmail,
   optionalProfile,
   optionalUser,
@@ -33,7 +34,12 @@ export const get = query({
       const user = await optionalUser(ctx);
       return user ? await ownProfileWithoutEmail(ctx, user) : null;
     }
-    const email = (args.email ?? callerEmail ?? "").trim().toLowerCase();
+    // Someone without a staff profile opens a person by id, not email (staffLinkId).
+    const asked = (args.email ?? callerEmail ?? "").trim();
+    const byId = asked !== "" && !asked.includes("@");
+    const linkedId = byId ? ctx.db.normalizeId("staffProfiles", asked) : null;
+    const linked = linkedId ? await ctx.db.get("staffProfiles", linkedId) : null;
+    const email = linked?.email ?? asked.toLowerCase();
 
     const user = await ctx.db
       .query("users")
@@ -96,13 +102,15 @@ export const get = query({
     const googleSyncTimes = [googleSignInAt, directorySyncedAt].filter(
       (at): at is number => at !== null
     );
+    const name = user?.name ?? dirUser?.name ?? anyProfile?.name ?? null;
+    const hidesEmail = byId && !(linked && seesPrivate);
     return {
-      email,
+      email: hidesEmail ? "" : email,
       isMe,
       reminderEmails: isMe ? user?.reminderEmails !== false : null,
       devotionalReminders: isMe ? user?.devotionalReminders !== false : null,
       googleSyncedAt: isMe && googleSyncTimes.length ? Math.max(...googleSyncTimes) : null,
-      name: user?.name ?? dirUser?.name ?? anyProfile?.name ?? null,
+      name: hidesEmail ? nameWithoutEmail(name) : name,
       photo: await photoUrl(ctx, user, dirUser),
       church: church ? viewOf(church) : null,
       // Your own profile shows "Synced from Google" in this place, never "Last online".

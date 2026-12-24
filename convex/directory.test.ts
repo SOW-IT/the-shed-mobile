@@ -1,4 +1,5 @@
 import { describe, expect, onTestFinished, test, vi } from "vitest";
+import { filterOrgChart } from "../shared/orgChart";
 import { api, internal } from "./_generated/api";
 import { type T, YEAR, ADMIN, newConvex, asUser, seeded } from "../test/convexFixture";
 
@@ -248,11 +249,66 @@ describe("orgChart", () => {
     const t = await setup();
     const chart = (await t.query(api.directory.orgChart, {}));
     expect(chart.year).toBe(YEAR);
-    expect(chart.director?.email).toBe(DAN);
+    expect(chart.director?.role).toBe("Director");
     expect(chart.nextYear).toBeNull();
     expect(chart.availableYears.every((y) => y <= YEAR)).toBe(true);
     const clamped = (await t.query(api.directory.orgChart, { year: YEAR + 1 }));
     expect(clamped.year).toBe(YEAR);
+  });
+
+  test.each([null, "relay@privaterelay.appleid.com", "newcomer@sow.org.au"])(
+    "%s, with no staff profile, gets the same chart with ids that open each person",
+    async (viewer) => {
+      const t = await setup();
+      const UNLISTED = "unlisted@sow.org.au";
+      await t.run(async (ctx) => {
+        for (const [email, name] of [[DAN, "Dan D"], [HENRY, "Henry H"], [RACHEL, "Rachel R"], [BELLA, BELLA]]) {
+          await ctx.db.insert("users", { email, name, image: `https://example.com/${name[0]}.png` });
+        }
+        // Two departments whose heads have no staff profile in any year.
+        for (const n of [1, 2]) {
+          await ctx.db.insert("departments", { year: YEAR, name: `Dept ${n}`, division: "Engagement", headEmail: `${n}${UNLISTED}` });
+        }
+      });
+      const who = viewer ? asUser(t, viewer) : t;
+      const theirs = await who.query(api.directory.orgChart, {});
+      const staffs = await asUser(t, RACHEL).query(api.directory.orgChart, {});
+      expect(JSON.stringify(theirs)).not.toContain("@");
+
+      type Chart = typeof theirs;
+      const people = (chart: Chart) =>
+        [
+          chart.director,
+          ...chart.staff,
+          ...chart.divisions.flatMap((d) => [d.head, ...d.departments.flatMap((x) => [x.head, ...x.members])]),
+          ...chart.universities.flatMap((u) => u.members),
+        ].filter((p) => p !== null);
+      const shape = (chart: Chart) => ({
+        lines: people(chart).map((p) => [p.role, p.photo]),
+        divisions: chart.divisions.map((d) => [d.name, d.departments.map((x) => [x.name, x.colour, x.members.length])]),
+        counted: filterOrgChart(chart, null, []).people,
+      });
+      expect(shape(theirs)).toEqual(shape(staffs));
+
+      const listed = people(theirs);
+      const real = people(staffs);
+      for (const [i, person] of listed.entries()) {
+        const { email, name, photo } = real[i];
+        expect(person.name).toBe(name && !name.includes("@") ? name : "SOW staff");
+        const opened = await who.query(api.profile.get, { email: person.email });
+        expect(opened).toMatchObject({ email: "", isMe: false, name: person.name, photo });
+        const byEmail = await asUser(t, RACHEL).query(api.profile.get, { email });
+        expect(opened?.serviceHistory).toEqual(byEmail?.serviceHistory);
+        expect(filterOrgChart(theirs, person.email, []).people).toBe(1);
+      }
+    }
+  );
+
+  test("a link opened after getting a staff profile shows the email", async () => {
+    const t = await setup();
+    const link = (await t.query(api.directory.orgChart, {})).director?.email;
+    expect(await asUser(t, RACHEL).query(api.profile.get, { email: link })).toMatchObject({ email: DAN });
+    expect(await asUser(t, DAN).query(api.profile.get, { email: link })).toMatchObject({ email: DAN, isMe: true });
   });
 
   test("a past year without divisions is still in the year list once it's open", async () => {

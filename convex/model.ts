@@ -98,6 +98,24 @@ export async function getProfile(
     .first();
 }
 
+const UNNAMED_STAFF = "SOW staff";
+
+/** A staff member's name for someone without a staff profile, who isn't shown emails. */
+export const nameWithoutEmail = (name: string | null | undefined): string =>
+  name && !name.includes("@") ? name : UNNAMED_STAFF;
+
+/**
+ * What stands in for a staff member's email for someone without a staff profile: the id of their first
+ * staff profile, the same in every year. `profile.get` opens it like an email.
+ */
+export async function staffLinkId(ctx: Ctx, email: string): Promise<Id<"staffProfiles"> | null> {
+  const first = await ctx.db
+    .query("staffProfiles")
+    .withIndex("by_email_and_year", (q) => q.eq("email", email))
+    .first();
+  return first?._id ?? null;
+}
+
 export async function findMemberByEmail(
   ctx: Ctx,
   email: string | undefined

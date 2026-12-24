@@ -36,6 +36,7 @@ import {
   getProfile,
   isAdminProfile,
   leadsACampus,
+  nameWithoutEmail,
   nextStaffYear,
   optionalEmail,
   optionalProfile,
@@ -43,6 +44,7 @@ import {
   rolesOf,
   roleTitlesForYear,
   roleTitlesFrom,
+  staffLinkId,
 } from "./model";
 import { photoUrl } from "./photo";
 import { teamsFor } from "./teamJobs";
@@ -309,9 +311,17 @@ export const orgChart = query({
         user?.name ?? dir?.name ?? profile.name ?? null;
       photoByEmail[profile.email] = await photoUrl(ctx, user, dir);
     }
+    // Without a staff profile the chart is the same, with an id in place of each email.
+    const linkByEmail = new Map<string, string>();
+    if (!caller) {
+      const heads = [...divisions, ...departments].flatMap((d) => (d.headEmail ? [d.headEmail] : []));
+      for (const email of new Set([...profiles.map((p) => p.email), ...heads])) {
+        linkByEmail.set(email, (await staffLinkId(ctx, email)) ?? `staff-${linkByEmail.size + 1}`);
+      }
+    }
     const person = (email: string, role?: string) => ({
-      email,
-      name: nameByEmail[email] ?? null,
+      email: caller ? email : (linkByEmail.get(email) ?? ""),
+      name: caller ? (nameByEmail[email] ?? null) : nameWithoutEmail(nameByEmail[email]),
       photo: photoByEmail[email] ?? null,
       role: role ?? null,
     });

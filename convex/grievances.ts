@@ -23,6 +23,7 @@ import {
   Ctx,
   currentStaffYear,
   nameOf,
+  nameWithoutEmail,
   optionalEmail,
   optionalProfile,
   profileForCurrentYear,
@@ -508,8 +509,6 @@ const withoutStaffEmails = <G extends { assigneeEmail?: string; closedBy?: strin
   closedBy: undefined,
 });
 
-const nameWithoutEmail = (name: string | null) => (name?.includes("@") ? "SOW staff" : name);
-
 export const mine = query({
   args: {},
   handler: async (ctx) => {
@@ -613,8 +612,8 @@ export const get = query({
       grievance: onStaff ? rest : withoutStaffEmails(rest),
       // The reference is for the team only.
       ref: isHandler ? ref : null,
-      assigneeName: onStaff ? assigneeName : nameWithoutEmail(assigneeName),
-      closedByName: onStaff ? closedByName : nameWithoutEmail(closedByName),
+      assigneeName: onStaff || !assigneeName ? assigneeName : nameWithoutEmail(assigneeName),
+      closedByName: onStaff || !closedByName ? closedByName : nameWithoutEmail(closedByName),
       isHandler,
       can: {
         take: isHandler && open && g.assigneeEmail !== email,
