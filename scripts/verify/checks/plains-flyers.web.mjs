@@ -30,7 +30,9 @@ const ROOMY = { width: 900, height: 700 };
 // A step of the walk, on the room's clock, and how close counts as up to the bird (a swing reaches about 1.5).
 const STEP_MS = 150;
 const NEAR = 1.2;
-const APPROACH_MS = 45_000;
+// By the wall clock, so a slow machine needs longer for the same walk: at half a second a step, 45 s ran out on the way
+// in 27 of 300 simulated walks to an eagle, and 120 s in 1. At full speed the longest took 35 s.
+const APPROACH_MS = 120_000;
 // Less than this in a step went nowhere (a step at walking speed covers about 0.3): a bump, or the way was wrong.
 const STUCK_MOVE = 0.03;
 // The walk follows a way planned over the map's own ground (scripts/lib/plainsWalk.mjs), round its trees and walls and
@@ -245,6 +247,9 @@ const clearOfGatesWhile = async (page, minusZ, watching) => {
 const birdOf = (page, id) => page.evaluate((id) => window.seen.birds.find((b) => b.id === id) ?? null, id);
 const hasDied = (page, id) => page.evaluate((id) => window.seen.died.includes(id), id);
 
+/** Why the last walk ran out of time, for the failure's message: verify passes on only that. */
+let heldUp = "";
+
 /**
  * Walks up to the nearest perched bird it has a way to, a short step at a time along a way planned round the map's
  * trees, walls and gates and planned again each step (the bird can hop, and a bump moves the Warrior). Its id, or null.
@@ -304,7 +309,8 @@ const walkUpToBird = async (page, minusZ) => {
     const after = await page.evaluate(() => window.seen.me);
     if (after && Math.hypot(after.x - at.me.x, after.z - at.me.z) < STUCK_MOVE) hold("a step went nowhere");
   }
-  console.log(`walk: out of time, ${last}; ${walked} steps, held up: ${JSON.stringify(held)}`);
+  heldUp = `${last}; ${walked} steps, held up: ${JSON.stringify(held)}`;
+  console.log(`walk: out of time, ${heldUp}`);
   return null;
 };
 
@@ -406,7 +412,7 @@ try {
       if (id === null && attempt < BIRD_TRIES && (await lost())) continue;
       if (id === null) {
         const gone = await lost();
-        throw new Error(`never got up to a ${bird.kind} in ${bird.title}${gone ? `: the Warrior ${gone}` : ""}`);
+        throw new Error(`never got up to a ${bird.kind} in ${bird.title}${gone ? `: the Warrior ${gone}` : ""} (${heldUp})`);
       }
       // Hit it once, so it takes off after the Warrior, and no more. Even a critical leaves it alive (FLYERS_ROW in
       // sweepSeedData.mjs). Then stand still and let it circle.
