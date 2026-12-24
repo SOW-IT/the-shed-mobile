@@ -113,6 +113,7 @@ const played = (job: Job, skill: JobSkillId, elapsed: number, rank: number, at: 
     if (placed.kind === "zone") return { ...moved(placed), size: (skill === "stormwall" ? stormWall(rank).length : jobRadius(skill, rank)) || placed.size, ...(MOVING_ZONES.includes(skill) ? { by: id } : {}), ...(id === "me" ? {} : { caster: id }) };
     if (placed.kind === "call") return { ...placed, by: id };
     if (placed.kind === "shot") return { ...placed, by: id, from: moved(placed.from), to: moved(placed.to) };
+    if (placed.kind === "stomp") return { ...moved(placed), by: id };
     return placed.kind === "trail" || placed.kind === "gale" ? { ...placed, from: moved(placed.from), to: moved(placed.to), ...(id === "me" ? {} : { caster: id }) } : "x" in placed ? moved(placed) : placed;
   });
   return { caster, snails: snails.map(moved), aim: aim ? moved(aim) : null, effects: shown };

@@ -3,7 +3,7 @@ import { createElement, memo, useCallback, useEffect, useState } from "react";
 import { Image, Platform, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { runOnJS, useFrameCallback, useReducedMotion, useSharedValue } from "react-native-reanimated";
 import { useFrame, type Frames } from "./frames";
-import { grandOf } from "./grand";
+import { grandOf, lessFor } from "./grand";
 import { GRAND_ART, type GrandArt } from "./grandArt";
 import type { Grand, Thin } from "./grandPaint";
 import { slotter } from "./grandSlots";
@@ -108,13 +108,13 @@ const NOTHING: readonly Grand[] = [];
 
 /**
  * The grand part of every skill on the field (grand.ts), at `depth`: over the ground and under everything else, so no
- * name, HP bar, pickup or warning is ever behind it. `calm`: the battery saver, which goes without what skills leave.
+ * name, HP bar, pickup or warning is ever behind it. `calm`: the battery saver, which goes without what skills leave, and is as still as Reduce Motion.
  */
 export const GrandFx = ({ frames, cam, sight, depth, calm, watch = true }: { frames: Frames<FieldView>; cam: PlainsCamera; /** What of the map is on the screen. */ sight: (view: FieldView) => Sight | null; depth: number; calm: boolean; watch?: boolean }) => {
   const behind = useThin(watch && !calm);
-  const thin: Thin = calm ? 2 : behind;
   const still = useReducedMotion();
-  const pick = useCallback((view: FieldView | null) => (view ? inPlace(grandOf({ ...view, sight: sight(view) }, thin, still)) : NOTHING), [thin, still, sight]);
+  const less = lessFor({ saver: calm, still, behind });
+  const pick = useCallback((view: FieldView | null) => (view ? inPlace(grandOf({ ...view, sight: sight(view) }, less.thin, less.calm)) : NOTHING), [less.thin, less.calm, sight]);
   const slots = useFrame<FieldView, readonly Grand[]>(frames, pick, same);
   return (
     <>

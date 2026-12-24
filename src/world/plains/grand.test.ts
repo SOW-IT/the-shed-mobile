@@ -5,7 +5,7 @@ import { BEAM } from "../../../shared/plainsUltimates";
 import { duelView, raidView, rotaView, skillView, warnView } from "./crowdBench";
 import { darkTestView } from "./darkTest";
 import { keptFor } from "./fieldEffects";
-import { grandAfterMs, grandOf, MOST, rankOfSize, shakeOf } from "./grand";
+import { grandAfterMs, grandOf, lessFor, MOST, MOST_EACH, rankOfSize, shakeOf } from "./grand";
 import type { Cast, Grand } from "./grandPaint";
 import { mightOf } from "./grandSkills";
 import { slotter } from "./grandSlots";
@@ -381,4 +381,30 @@ it("times and shows the test page's fights with your own skills at rank 5, and a
   for (const whirl of whirls) expect(whirl).toMatchObject({ by: "mate3" });
   const drops = warnView(3200, "plains1", "pickups", "smokescreen").effects.map(({ kind }) => kind);
   expect(drops).toEqual(expect.arrayContaining(["zone", "spoil", "exp"]));
+});
+
+it("keeps one caster to their own most, over all their skills together", () => {
+  // Orb Explosion bursts on each monster it touches.
+  const bursts = (by: string, first: number) => Array.from({ length: 9 }, (_, n): Effect => ({ id: first + n, kind: "stomp", x: n / 3 - 1, z: 0, radius: 1, at: NOW - 200, cast: "orbexplosion", by }));
+  const me = field([]).me.id;
+  const skills = { jobLearned: [{ id: "orbexplosion" as const, level: 5 }] };
+  const one = grandOf({ ...field(bursts(me, 1)), skills });
+  expect(one).toHaveLength(MOST_EACH);
+  // Another Mage's are counted apart from yours, up to the most there may be of everyone's.
+  const mage = { ...field([]).me, id: "mage" };
+  const both = grandOf({ ...field([...bursts(me, 1), ...bursts("mage", 20)]), others: [mage], skills });
+  const mine = both.filter((item) => Number(/^b(\d+)/.exec(item.key)?.[1]) < 20);
+  expect(mine.length).toBeLessThanOrEqual(MOST_EACH);
+  expect(both.length).toBeGreaterThan(MOST_EACH);
+  expect(both.length).toBeLessThanOrEqual(MOST);
+});
+
+it("is as still with the battery saver on as with Reduce Motion", () => {
+  expect(lessFor({ saver: true, still: false, behind: 0 })).toEqual({ thin: 2, calm: true });
+  expect(lessFor({ saver: false, still: true, behind: 1 })).toEqual({ thin: 1, calm: true });
+  expect(lessFor({ saver: false, still: false, behind: 0 })).toEqual({ thin: 0, calm: false });
+  const { thin, calm } = lessFor({ saver: true, still: false, behind: 0 });
+  // The light over the whole field.
+  expect(grandOf(field([zone("earthquake", 60)]), thin).some((item) => item.wide === 30)).toBe(true);
+  expect(grandOf(field([zone("earthquake", 60)]), thin, calm).some((item) => item.wide === 30)).toBe(false);
 });

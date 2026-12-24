@@ -19,7 +19,7 @@ export const grandAfterMs = (skill: CastSkill) => (LEAVES.includes(skill) ? AFTE
 
 /** How many pictures the whole field may have at once, and one caster of them. */
 export const MOST = 90;
-const MOST_EACH = 56;
+export const MOST_EACH = 56;
 /** How far round its spot a skill's pictures go past what it hits, in units, and how high. What is off the screen by more isn't worked out. */
 const ROUND = 4;
 const TALL = 5;
@@ -131,12 +131,31 @@ const upTo = (laid: Laid[], most: number) => {
   return laid.filter((item) => kept.has(item));
 };
 
+/** What skills go without: the battery saver is as still as Reduce Motion, and thinned as far as a phone that is `behind` can be. */
+export const lessFor = ({ saver, still, behind }: { saver: boolean; still: boolean; behind: Thin }): Less => ({ thin: saver ? 2 : behind, calm: saver || still });
+
+/** Whose skill an effect is, where it names them. */
+const casterOf = (effect: Effect) => (effect.kind === "zone" || effect.kind === "gale" || effect.kind === "trail" ? effect.caster : effect.kind === "call" || effect.kind === "stomp" || effect.kind === "shot" ? effect.by : undefined);
+
+/** All of it in the order it came, with no more than `MOST_EACH` from any one caster, over all their skills together. */
+const upToEach = (each: { who: string; laid: Laid[] }[]): Laid[] => {
+  const all = each.flatMap(({ laid }) => laid);
+  if (all.length <= MOST_EACH) return all;
+  const theirs = new Map<string, Laid[]>();
+  for (const { who, laid } of each) theirs.set(who, [...(theirs.get(who) ?? []), ...laid]);
+  const kept = new Set([...theirs.values()].flatMap((laid) => upTo(laid, MOST_EACH)));
+  return all.filter((one) => kept.has(one));
+};
+
 /** Every picture to draw this frame, those on the ground first. Never more than `MOST`. */
 export const grandOf = (view: Field, thin: Thin = 0, calm = false): readonly Grand[] => {
   const less = { thin, calm };
-  const each = [...view.effects.map((effect) => ofEffect(view, effect, less)), ...[view.me, ...view.others].map((fighter) => ofFighter(view, fighter, less))].filter((laid) => laid.length > 0);
+  const each = [
+    ...view.effects.map((effect) => ({ who: casterOf(effect) ?? view.me.id, laid: ofEffect(view, effect, less) })),
+    ...[view.me, ...view.others].map((fighter) => ({ who: fighter.id, laid: ofFighter(view, fighter, less) })),
+  ].filter(({ laid }) => laid.length > 0);
   if (each.length === 0) return NONE;
-  const kept = upTo(each.flatMap((laid) => upTo(laid, MOST_EACH)), MOST).map(({ item }) => item);
+  const kept = upTo(upToEach(each), MOST).map(({ item }) => item);
   return [...kept.filter((item) => item.flat), ...kept.filter((item) => !item.flat)];
 };
 
