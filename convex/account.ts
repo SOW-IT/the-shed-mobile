@@ -10,11 +10,11 @@ import {
   query,
   QueryCtx,
 } from "./_generated/server";
-import { dropPhoto } from "./avatarFiles";
 import { APPLE_FALLBACK_NAME } from "./appleIdentity";
 import { revokeAppleTokens } from "./appleRevoke";
 import { deleteGroupData } from "./devotionalGroups";
 import { isOrgEmail } from "./model";
+import { dropPhoto } from "./photo";
 import { forgetReportsOf, removeFromWorld } from "./world";
 import { forgetFeeder, forgetWaterer } from "./farmData";
 import { endLiveGameOf } from "./cafeGames";

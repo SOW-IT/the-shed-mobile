@@ -8,7 +8,6 @@ import {
   QueryCtx,
 } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { dropPhoto } from "./avatarFiles";
 import { Doc, Id } from "./_generated/dataModel";
 import { assignmentsOf, departmentsOf, divisionsOf } from "../shared/flow";
 import {
@@ -24,7 +23,7 @@ import { hasSignedIn, lastOnlineAt } from "./presence";
 import { canonicalEmailKey } from "../shared/rollcallImport";
 import { viewOf } from "./churches";
 import { isAssigned } from "./staffMembers";
-import { AVATAR_SMALL_ENOUGH_BYTES, photoUrl } from "./photo";
+import { AVATAR_SMALL_ENOUGH_BYTES, photoUrl, dropPhoto } from "./photo";
 
 export const get = query({
   args: { email: v.optional(v.string()) },
