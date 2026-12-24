@@ -12,12 +12,9 @@ import {
 import {
   addDaysToDateInputValue,
   minuteAfterTime,
-  parseDateTimeInputValues,
-  toDateInputValue,
-  toTimeInputValue,
 } from "@shared/datetime";
 import { isTagColour, type TagColourName } from "@shared/attendanceTags";
-import { eventWindowFromInputs, subgroupLabel } from "@shared/rollcall";
+import { eventInputsFromMs, eventMsFromInputs, eventWindowFromInputs, subgroupLabel } from "@shared/rollcall";
 import { CATEGORY_COLOURS } from "@/components/calendar/categoryColours";
 import type { AttendanceDraft } from "@/components/attendance/CreateEventSheet";
 import { DateInput, TimeInput } from "@/components/DateInputs";
@@ -104,22 +101,22 @@ export const CalendarEntrySheet = ({
     if (!visible) return;
     /* eslint-disable react-hooks/set-state-in-effect -- load the entry, or start a new one on the picked day */
     if (entry) {
-      const start = toDateInputValue(new Date(entry.dateStart));
-      const end = toDateInputValue(new Date(entry.dateEnd));
+      const { date: start, time: startsAt } = eventInputsFromMs(entry.dateStart);
+      const { date: end, time: endsAt } = eventInputsFromMs(entry.dateEnd);
       setName(entry.name);
       setDateStr(start);
       setEndDateStr(end);
       setMultiDay(start !== end);
       // A deadline has no length, so if it's switched to an event it runs an hour;
       // one due at 11:59 pm becomes 11:00 to 11:59 pm.
-      const dueAt = entry.due === "day" ? DEFAULT_DUE_TIME : toTimeInputValue(new Date(entry.dateStart));
+      const dueAt = entry.due === "day" ? DEFAULT_DUE_TIME : startsAt;
       const fromTime = entry.due && hourAfter(dueAt) <= dueAt ? "23:00" : dueAt;
-      setStartTime(entry.due ? fromTime : toTimeInputValue(new Date(entry.dateStart)));
-      setEndTime(entry.due ? hourAfter(fromTime) : toTimeInputValue(new Date(entry.dateEnd)));
+      setStartTime(entry.due ? fromTime : startsAt);
+      setEndTime(entry.due ? hourAfter(fromTime) : endsAt);
       setNotes(entry.notes ?? "");
       setDeadline(entry.due !== null);
       setAllDay(entry.due !== "time");
-      setDueTime(entry.due === "time" ? toTimeInputValue(new Date(entry.dateStart)) : DEFAULT_DUE_TIME);
+      setDueTime(entry.due === "time" ? startsAt : DEFAULT_DUE_TIME);
       setColour(isTagColour(entry.colour) ? entry.colour : null);
     } else {
       setName("");
@@ -190,7 +187,7 @@ export const CalendarEntrySheet = ({
         };
         const picked = colour ? { colour } : {};
         if (deadline) {
-          const at = parseDateTimeInputValues(dateStr, allDay ? "00:00" : dueTime);
+          const at = eventMsFromInputs(dateStr, allDay ? "00:00" : dueTime);
           if (at === null) throw new Error("Enter a valid date (YYYY-MM-DD) and time (HH:MM).");
           fields = { name, dateStart: at, dateEnd: at, notes, due: allDay ? "day" : "time", ...picked };
         } else {

@@ -1,6 +1,7 @@
 // The Mage's blinks over walls (Daniel, 23 Dec 2026: "allow magicians to teleport over the walls if they are able to
 // [step] in the areas"): where they land, the walls that stay shut, and what chases them after.
 import { describe, expect, test } from "vitest";
+import { DUNGEON_PLACES, isDungeonPlace } from "./world";
 import { addFighter, advance, askCast, BLINK_PAST, blinkEnd, edgesOf, inBounds, isDungeon, MONSTERS, moveTo, newField, newFighter, PLAINS, PLAINS_MAPS, pushEnd, spot2, STEP_MS, teleportEnd, TOUCH_RANGE, treesOf, wallsStopBlinks, type FieldEvent, type Monster, type MonsterKind, type PlainsMap, type Push } from "./plains";
 import { isBlocked } from "./plainsGround";
 import { isBlinkSkill, jobDistance, JOB_SKILL_IDS, JOB_SKILL_TABLE, upgradeFrom, type JobSkillId, type LearnedJobSkills } from "./plainsJobs";
@@ -181,9 +182,9 @@ describe("every map", () => {
 });
 
 describe("the walls that stay shut", () => {
-  test("those of the halls whose boss can't leave them: The Ruins 3, The Mountains 3, The Caverns 4, The Metro 4 and The Sunken Temple", () => {
-    expect(PLAINS_MAPS.filter(wallsStopBlinks)).toEqual(expect.arrayContaining(["ruins3", "mountains3", "caverns4", "metro4", "temple"]));
-    expect(PLAINS_MAPS.filter(wallsStopBlinks)).toHaveLength(5);
+  test("those of the halls whose boss can't leave them: The Ruins 3, The Mountains 3, The Caverns 4, The Metro 4 and the party dungeons", () => {
+    expect(PLAINS_MAPS.filter(wallsStopBlinks)).toEqual(expect.arrayContaining(["ruins3", "mountains3", "caverns4", "metro4", ...DUNGEON_PLACES]));
+    expect(PLAINS_MAPS.filter(wallsStopBlinks)).toHaveLength(4 + DUNGEON_PLACES.length);
   });
 
   test.each(PLAINS_MAPS.filter(wallsStopBlinks))("%s: a blink goes nowhere there that a push doesn't", (map) => {
@@ -203,7 +204,7 @@ describe("the walls that stay shut", () => {
 });
 
 test("Blink's text names every map whose walls stop it", () => {
-  for (const map of PLAINS_MAPS) expect(JOB_SKILL_TABLE.blink.blurb.includes(PLAINS[map].title), map).toBe(wallsStopBlinks(map));
+  for (const map of PLAINS_MAPS) expect(JOB_SKILL_TABLE.blink.blurb.includes(isDungeonPlace(map) ? "party dungeons" : PLAINS[map].title), map).toBe(wallsStopBlinks(map));
 });
 
 describe("in the room", () => {

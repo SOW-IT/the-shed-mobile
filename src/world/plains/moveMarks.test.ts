@@ -12,7 +12,7 @@ vi.hoisted(() => {
 // The app's own path alias, which vitest does not know.
 vi.mock("@shared/plains", () => import("../../../shared/plains"));
 vi.mock("react-native", () => ({ Image: "Image", View: "View", StyleSheet: { create: <T,>(styles: T) => styles } }));
-vi.mock("./plainsArt", () => ({ MONSTER_ART: { monkey: { width: 1 } }, SPOIL_ART: {} }));
+vi.mock("./plainsArt", () => ({ MONSTER_ART: { monkey: { width: 1 } }, SPOIL_ART: {}, SUGAR_CUBE: 0 }));
 vi.mock("./monsterPose", () => ({ THROW_FOLLOW_MS: 200 }));
 
 const { MoveMark } = await import("./MoveFx");

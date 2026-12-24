@@ -1,4 +1,5 @@
 import { formatAmount, toCents } from "./money";
+import { dateFormat } from "./dateFormat";
 import { pad2 } from "./datetime";
 import { SYDNEY_TIME_ZONE, sydneyYmd } from "./flow";
 
@@ -122,16 +123,18 @@ export const sydneyToday = (now: Date = new Date()): string => {
   return `${year}-${pad2(month)}-${pad2(day)}`;
 };
 
+const DATE_TIME_ANSWER = {
+  timeZone: SYDNEY_TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+} as const;
+
 export const sydneyDateTimeAnswer = (ms: number): string => {
-  const parts = new Intl.DateTimeFormat("en-AU", {
-    timeZone: SYDNEY_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(ms));
+  const parts = dateFormat(DATE_TIME_ANSWER).formatToParts(new Date(ms));
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((p) => p.type === type)?.value ?? "00";
   return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;

@@ -123,6 +123,10 @@
     "input": "bff430589eb6d1b3587b157337ef45a3beefa8df83b5441b3e1f57e8c35ad901",
     "image": "f9e98725b84698c39471c6dd02abdf8ebb1e3836ea7328b803cf7f511c834934"
   },
+  "cellar": {
+    "input": "99f693eb281bc5cfbc56b33209806624d98813fbfc30ec3683b5cc609c179e1a",
+    "image": "2a9303a3f8fbb29f92593b376d405786924e44f608edf64d6d90fedb17095253"
+  },
   "recipe": "c4d21b86cda9b4a658ec6e2ddc5a8738adb68e72acbed832a0ba66ba0ad92d40",
   "sources": {
     "green-snail": "07b04a8e80e2f9d5bf41a13260d960576ca3a6b5620d031d4a9fd818beb9d786",
