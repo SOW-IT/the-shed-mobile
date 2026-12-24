@@ -112,6 +112,7 @@
         "/review"
       ],
       "checks": [
+        "finance-settings-delegate",
         "small-targets"
       ]
     },

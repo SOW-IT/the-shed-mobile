@@ -32,19 +32,42 @@ const role = (t: T, email: string | null) =>
   (email ? asUser(t, email) : t).query(api.admin.financeSettingsRole, { year: YEAR });
 
 describe("finance settings access", () => {
-  test("the finance team sees the settings; the Finance Head, their cover and admins change them", async () => {
+  test("the finance team and the Finance Head's delegate see the settings; the Finance Head and admins change them", async () => {
     const { t } = await setup();
     expect(await role(t, null)).toEqual({ canView: false, canEdit: false, canSetDelegations: false });
     expect(await role(t, SAM)).toEqual({ canView: false, canEdit: false, canSetDelegations: false });
     expect(await role(t, BELLA)).toEqual({ canView: true, canEdit: false, canSetDelegations: false });
     expect(await role(t, FIONA)).toEqual({ canView: true, canEdit: true, canSetDelegations: true });
-    expect(await role(t, COVER)).toEqual({ canView: true, canEdit: true, canSetDelegations: false });
+    expect(await role(t, COVER)).toEqual({ canView: true, canEdit: false, canSetDelegations: false });
     expect(await role(t, ADMIN)).toEqual({ canView: true, canEdit: true, canSetDelegations: true });
+  });
 
-    await expect(
-      asUser(t, BELLA).mutation(api.admin.setDirectorThreshold, { year: YEAR, amount: 4000 })
-    ).rejects.toThrow(/Only admins or the Finance Head/);
-    await asUser(t, COVER).mutation(api.admin.setDirectorThreshold, { year: YEAR, amount: 4000 });
+  test("only admins and the Finance Head set the Budget Manager and the Director approval amounts", async () => {
+    const { t, admin } = await setup();
+    const setters = (who: typeof admin, amount: number) => [
+      () => who.mutation(api.admin.setBudgetManager, { year: YEAR, email: BELLA }),
+      () => who.mutation(api.admin.setDirectorThreshold, { year: YEAR, amount }),
+      () => who.mutation(api.admin.setEventDirectorThreshold, { year: YEAR, amount }),
+    ];
+    const saved = async () => {
+      const structure = await admin.query(api.directory.yearStructure, { year: YEAR });
+      return [
+        structure?.budgetManagerEmail ?? null,
+        structure?.directorApprovalThreshold ?? null,
+        structure?.eventDirectorApprovalThreshold ?? null,
+      ];
+    };
+    const before = await saved();
+    for (const email of [COVER, BELLA, SAM]) {
+      for (const set of setters(asUser(t, email), 4000)) {
+        await expect(set()).rejects.toThrow(/Only admins or the Finance Head/);
+      }
+    }
+    expect(await saved()).toEqual(before);
+    for (const set of setters(asUser(t, FIONA), 5000)) await set();
+    expect(await saved()).toEqual([BELLA, 5000, 5000]);
+    for (const set of setters(admin, 6000)) await set();
+    expect(await saved()).toEqual([BELLA, 6000, 6000]);
   });
 
   test("only the Finance Head themselves and admins choose who stands in", async () => {
