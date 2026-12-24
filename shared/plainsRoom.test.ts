@@ -508,6 +508,15 @@ describe("the map room", () => {
     expect(field().fighters.a).toBeDefined();
   });
 
+  test("The Sunken Temple: a teleport there is refused at the top level, and you stay in the room: a party walks in (Fable on #1090)", async () => {
+    const { room, join, to, closed, field } = setup({ joined: () => ({ name: "A", look: LOOK, level: MAX_LEVEL, exp: 0, batch: 0, spoils: {} }) });
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "teleport", to: "temple" }));
+    expect(to("a").filter((m) => m.t === "teleport")).toEqual([{ t: "teleport", to: "temple", ok: false }]);
+    expect(closed).toEqual([]);
+    expect(field().fighters.a).toBeDefined();
+  });
+
   // Named here, not read from the list (shared/closedPlaces.ts), so emptying it by mistake fails these.
   test.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s, not open yet: a teleport there is refused at the top level, and so is joining its room (Fable on #1090)", async (map) => {
     const { room, join, to, closed } = setup({ joined: () => ({ name: "A", look: LOOK, level: MAX_LEVEL, exp: 0, batch: 0, spoils: {} }) });
