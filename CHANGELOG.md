@@ -8,6 +8,15 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.265] - 2026-12-25
+
+### Changed
+- test: merging members who checked in by phone, and sign-in rules (#1107)
+
+### Fixed
+- **Deleting your account clears your devotionals from the phone too.** They were deleted from The SHED, but a copy stayed on the phone or browser you wrote them on.
+- **Repeat reminders come on the day they're due.** Some second and later reminders about waiting requests came a day late.
+
 ## [2.17.264] - 2026-12-25
 
 ### Changed
