@@ -30,9 +30,10 @@ const failures = [];
  * Runs in the page: how many of these pieces there are, and how many have a
  * coloured shape over most of them (Mystic Man's cape alone is always there).
  * With `stems`, that many thin shapes instead, each at least nine tenths as
- * long as the piece. With `gone`, whether none has a shape any more.
+ * long as the piece. With `layers`, one shape for each picture the piece is
+ * made of. With `gone`, whether none has a shape any more.
  */
-const countPlain = ([query, stems, gone]) => {
+const countPlain = ([query, stems, layers, gone]) => {
   const found = [...document.querySelectorAll(query)];
   const plain = found.filter((piece) => {
     const box = piece.getBoundingClientRect();
@@ -41,7 +42,7 @@ const countPlain = ([query, stems, gone]) => {
       const { width, height } = el.getBoundingClientRect();
       return Number(alpha) > 0 && (stems > 0 ? el !== piece && height > box.height * 0.9 : width * height > box.width * box.height * 0.4);
     });
-    return coloured.length >= Math.max(1, stems);
+    return coloured.length >= Math.max(1, stems, gone ? 1 : layers);
   }).length;
   return gone ? found.length > 0 && plain === 0 : { all: found.length, plain };
 };
@@ -56,6 +57,9 @@ const hazardsApart = () => {
   const produce = shapes('[data-testid^="slicer-piece-"]:not([data-testid$="-hive"]):not([data-testid$="-gnome"])');
   return hazards.length > 1 && produce.length > 1 && hazards.every((s) => !s.round && s.edged) && produce.every((s) => s.round && s.edged);
 };
+
+/** What's good to eat in Snakes lies on a patch of soil, which has a shape of its own. */
+const ON_SOIL = /snakes-(food|golden|snail)"/;
 
 const GAMES = [
   { game: "shooter", start: "ArrowLeft", selectors: ['[data-testid="shooter-plane"]', '[data-testid="shooter-enemy"]'] },
@@ -95,7 +99,7 @@ const heldBack = async ({ game, query = "", start, still = false, stems = 0, blo
         failures.push(`${game}: no ${selector} came`);
         continue;
       }
-      const { all, plain } = await page.evaluate(countPlain, [selector, stems, false]);
+      const { all, plain } = await page.evaluate(countPlain, [selector, stems, ON_SOIL.test(selector) ? 2 : 1, false]);
       if (plain < all) failures.push(`${game}: ${all - plain} of ${all} ${selector} can't be seen before their pictures load`);
     }
     if (test && !(await page.evaluate(test))) failures.push(`${game}: ${test.name} fails before the pictures load`);
@@ -105,7 +109,7 @@ const heldBack = async ({ game, query = "", start, still = false, stems = 0, blo
     release();
     // In a run only the first piece is sure to stay; a preview keeps them all.
     for (const kept of still ? selectors : selectors.slice(0, 1)) {
-      const gone = await page.waitForFunction(countPlain, [kept, stems, true], { timeout: 15_000 }).then(() => true, () => false);
+      const gone = await page.waitForFunction(countPlain, [kept, stems, 1, true], { timeout: 15_000 }).then(() => true, () => false);
       if (!gone) failures.push(`${game}: ${kept} is still a plain shape after its picture came`);
     }
     await page.screenshot({ path: `${OUT}/${name}-loaded.png` });
