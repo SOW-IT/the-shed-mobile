@@ -8,6 +8,15 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.261] - 2026-12-25
+
+### Changed
+- **Inviting people to a devotional group.** Search for someone by the start of their name or their whole email. You can send up to 100 invites a day.
+
+### Fixed
+- **Back works in a devotional after you lose signal.** If you locked your phone partway through and came back with no internet, Back did nothing until you reconnected. Your words are kept on your phone and sync when you're online again.
+- **Events keep their Sydney time when you're away.** On a phone set to another time zone, an event you added for 6 pm went into the Calendar hours off, and roll call lists showed it in your local time. Event dates and times are now Sydney's everywhere, and so are an attendance export's From and To days.
+
 ## [2.17.260] - 2026-12-25
 
 ### Added
