@@ -1,0 +1,56 @@
+appId: au.org.sow.theshed
+---
+# Shooter's new guns on the phone: a practice run that flies itself meets the
+# marked carrier, flies into its pickup and has the double; another beats the
+# gunship for the triple, and another the tempest for the spray. Then a
+# picture of each moment.
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-shooter
+    timeout: 30000
+# double
+- openLink: "theshedmobile://games/shooter?start=3000&autoplay=1000000"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- tapOn:
+    id: game-play-area
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: shooter-gun-double
+    timeout: 120000
+- takeScreenshot: "${OUT}/check-shooter-won-double"
+- openLink: "theshedmobile://games"
+# triple
+- openLink: "theshedmobile://games/shooter?start=17500&autoplay=1000000"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- tapOn:
+    id: game-play-area
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: shooter-gun-triple
+    timeout: 120000
+- takeScreenshot: "${OUT}/check-shooter-won-triple"
+- openLink: "theshedmobile://games"
+# spray
+- openLink: "theshedmobile://games/shooter?start=25000&autoplay=1000000"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- tapOn:
+    id: game-play-area
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: shooter-gun-spray
+    timeout: 120000
+- takeScreenshot: "${OUT}/check-shooter-won-spray"
+- openLink: "theshedmobile://games"

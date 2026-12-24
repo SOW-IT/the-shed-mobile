@@ -1,8 +1,14 @@
 import { advance, useGameLoop, useWebKeys } from "@/components/games/useGameLoop";
 import { newSeed } from "@/lib/games/random";
-import { moveShooter, newShooter, SHOOTER, shooterAt, stepShooter, type ShooterState } from "@/lib/games/shooter";
+import { isBoss, moveShooter, newShooter, SHOOTER, shooterAt, stepShooter, type Enemy, type ShooterState } from "@/lib/games/shooter";
+import { nextGun, withGun } from "@/lib/games/shooterDrops";
+import { autoStepTo, previewShooter } from "@/lib/games/shooterPreview";
+import type { ShooterPreview } from "@/lib/games/previewNames";
+import { BOSSES, DROPS } from "@/lib/games/shooterTuning";
+import { hapticSelect } from "@/components/ui";
 import { fixedColours } from "@/theme";
-import { memo, useMemo, useRef, useState } from "react";
+import { shooterColours as palette } from "./shooterColours";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Image, PanResponder, StyleSheet, View } from "react-native";
 import { GameFrame, startHintFor, useGameSession, useLatest } from "./GameFrame";
 import type { LeaveGuard } from "./GameFrame";
@@ -14,8 +20,12 @@ import { useReducedMotion } from "react-native-reanimated";
 
 const c = fixedColours.games.shooter;
 const PHONE_BOARD = { width: 390, height: GAME_VIEWS.shooter.size };
-/** A new run, to check a run kept on the phone against (useGameSession). */
-const FRESH_SHOOTER = () => newShooter(PHONE_BOARD.width, PHONE_BOARD.height, 1);
+/** A new run, to check a run kept on the phone against (useGameSession). One kept before guns were won has no gun: withGun gives it one. */
+const FRESH_SHOOTER = (): ShooterState => {
+  const fresh: Partial<ShooterState> = newShooter(PHONE_BOARD.width, PHONE_BOARD.height, 1);
+  for (const key of ["gun", "pickup", "gunWon", "gunWait"] as const) delete fresh[key];
+  return fresh as ShooterState;
+};
 const SKY = require("../../../assets/images/arcade/shooter-sky.png") as number;
 const STARS = require("../../../assets/images/arcade/shooter-stars.png") as number;
 const WISPS = require("../../../assets/images/arcade/shooter-wisps.png") as number;
@@ -32,15 +42,37 @@ const ENEMIES = {
   fast: enemyArt(require("../../../assets/images/arcade/shooter-fast.png") as number, SHOOTER.fastRadius, c.enemyFast),
   big: enemyArt(require("../../../assets/images/arcade/shooter-big.png") as number, SHOOTER.bigRadius, c.enemyBig),
   giant: enemyArt(require("../../../assets/images/arcade/shooter-giant.png") as number, SHOOTER.giantRadius, c.enemyGiant),
+  gunship: enemyArt(require("../../../assets/images/arcade/shooter-gunship.png") as number, BOSSES.gunship.radius, palette.gunship),
+  tempest: enemyArt(require("../../../assets/images/arcade/shooter-tempest.png") as number, BOSSES.tempest.radius, palette.tempest),
+};
+/** Round an enemy that brings a gun. Until its picture loads it's a gold ring. */
+const MARK_SIZE = 72;
+const MARK = {
+  source: require("../../../assets/images/arcade/shooter-mark.png") as number,
+  style: { width: MARK_SIZE, height: MARK_SIZE },
+  plain: { backgroundColor: `${palette.mark}40`, borderWidth: 4, borderColor: palette.mark, borderRadius: MARK_SIZE / 2 },
+};
+const PICKUP_SIZE = DROPS.pickupRadius * 2;
+const pickupArt = (source: number) => ({
+  source,
+  style: { width: PICKUP_SIZE, height: PICKUP_SIZE },
+  plain: { backgroundColor: palette.pickup, borderWidth: 3, borderColor: palette.mark, borderRadius: 8 },
+});
+const PICKUPS = {
+  double: pickupArt(require("../../../assets/images/arcade/shooter-gun-double.png") as number),
+  diagonal: pickupArt(require("../../../assets/images/arcade/shooter-gun-diagonal.png") as number),
+  triple: pickupArt(require("../../../assets/images/arcade/shooter-gun-triple.png") as number),
+  spray: pickupArt(require("../../../assets/images/arcade/shooter-gun-spray.png") as number),
 };
 const PLANE_ART = {
   style: { width: SHOOTER.planeSize, height: SHOOTER.planeSize },
   plain: { backgroundColor: c.wing, borderRadius: SHOOTER.planeSize / 2 },
 };
-const PIECES = [PLANE, ...Object.values(ENEMIES).map(({ source }) => source)];
+const PIECES = [PLANE, MARK.source, ...[...Object.values(ENEMIES), ...Object.values(PICKUPS)].map(({ source }) => source)];
 /** How fast the stars and the cloud go by, in board units a second. */
 const STARS_SPEED = 9;
 const WISPS_SPEED = 30;
+const HP_WIDTH = 96;
 /** Arrow keys move the plane this many points a second. */
 const KEY_SPEED = 340;
 
@@ -57,7 +89,57 @@ const Plane = ({ x, y }: { x: number; y: number }) => {
   );
 };
 
-const Scene = ({ state }: { state: ShooterState }) => (
+/** The mark round an enemy that brings a gun. It turns slowly, and holds still with Reduce Motion on. */
+const Mark = ({ enemy, still }: { enemy: Enemy; still: boolean }) => (
+  <View
+    testID="shooter-mark"
+    style={[styles.entity, { transform: [...at(enemy.x, enemy.y, MARK_SIZE).transform, { rotate: `${still ? 0 : (enemy.carrier?.age ?? 0) * 0.9}rad` }] }]}
+  >
+    <Sprite source={MARK.source} style={MARK.style} plain={MARK.plain} />
+  </View>
+);
+
+/** A mini boss's HP, and the ring that closes in on it before it fires. */
+const BossSigns = ({ enemy, still }: { enemy: Enemy; still: boolean }) => {
+  const kind = enemy.kind === "tempest" ? "tempest" : "gunship";
+  const { radius, tell } = BOSSES[kind];
+  const left = enemy.attack?.tell ?? 0;
+  const ring = radius * 2 + 12;
+  const share = Math.max(0, enemy.hp / (enemy.carrier?.hp ?? enemy.hp));
+  return (
+    <>
+      <View testID="shooter-boss-hp" style={[styles.hp, { transform: [{ translateX: enemy.x - HP_WIDTH / 2 }, { translateY: enemy.y - radius - 24 }] }]}>
+        <View style={[styles.hpLeft, { width: (HP_WIDTH - 4) * share }]} />
+      </View>
+      {left > 0 ? (
+        <View
+          testID="shooter-boss-tell"
+          style={[
+            styles.tell,
+            { width: ring, height: ring, borderRadius: ring / 2 },
+            { transform: [...at(enemy.x, enemy.y, ring).transform, { scale: still ? 1 : 1 + (left / tell) * 0.5 }] },
+          ]}
+        />
+      ) : null}
+    </>
+  );
+};
+
+const Pickup = ({ state, still }: { state: ShooterState; still: boolean }) => {
+  const gun = nextGun(state.gun);
+  if (!state.pickup || !gun) return null;
+  const { x, y } = state.pickup;
+  return (
+    <View
+      testID="shooter-pickup"
+      style={[styles.entity, { transform: [...at(x, y, PICKUP_SIZE).transform, { scale: still ? 1 : 1 + 0.08 * Math.sin(state.time * 6) }] }]}
+    >
+      <Sprite key={gun} {...PICKUPS[gun]} />
+    </View>
+  );
+};
+
+const Scene = ({ state, still }: { state: ShooterState; still: boolean }) => (
   <>
     {state.shots.map((shot) => {
       const tilt = shot.vx ? [{ rotate: `${Math.atan2(shot.vx, -shot.vy)}rad` }] : [];
@@ -79,6 +161,14 @@ const Scene = ({ state }: { state: ShooterState }) => (
         </View>
       );
     })}
+    {state.enemies.map((enemy) =>
+      isBoss(enemy) ? (
+        <BossSigns key={enemy.id} enemy={enemy} still={still} />
+      ) : enemy.carrier ? (
+        <Mark key={enemy.id} enemy={enemy} still={still} />
+      ) : null
+    )}
+    <Pickup state={state} still={still} />
     <Plane x={state.player.x} y={state.player.y} />
     {state.bullets.map((bullet) => (
       <View
@@ -131,21 +221,32 @@ export const ShooterGame = ({
   active = true,
   guard,
   startScore,
+  shooterScene,
+  autoplay,
 }: {
   onExit: () => void;
   onLeaderboard?: () => void;
   active?: boolean;
   guard?: LeaveGuard;
   startScore?: number;
+  shooterScene?: ShooterPreview;
+  autoplay?: number;
 }) => {
-  const session = useGameSession<ShooterState>("shooter", { fresh: FRESH_SHOOTER });
+  const session = useGameSession<ShooterState>("shooter", { fresh: FRESH_SHOOTER, carryOn: withGun });
   const { run, setRun, phase } = session;
   const [board, setBoard] = useState<Size | null>(null);
   const { width, height } = board ?? PHONE_BOARD;
   const world = run ? { width: run.width, height: run.height } : board;
-  const preview = useMemo(() => newShooter(width, height, 1), [width, height]);
+  const preview = useMemo(() => (shooterScene ? previewShooter(shooterScene, width, height) : newShooter(width, height, 1)), [shooterScene, width, height]);
+  const step = useMemo(() => (autoplay ? autoStepTo(autoplay) : stepShooter), [autoplay]);
+  const still = useReducedMotion();
+  const scene = run ?? preview;
+  const gun = run?.gun;
+  useEffect(() => {
+    if (gun && gun !== "single") hapticSelect();
+  }, [gun]);
   const [scale, setScale] = useState(1);
-  const latest = useLatest({ session, width, height, scale, startScore });
+  const latest = useLatest({ session, width, height, scale, startScore, practice: !!startScore || !!autoplay, posed: !!shooterScene });
   const keys = useRef(new Set<string>());
 
   useGameLoop(phase === "playing" && active && !session.paused, (dt) => {
@@ -155,13 +256,13 @@ export const ShooterGame = ({
     setRun((state) => {
       if (!state) return state;
       const moved = dx || dy ? moveShooter(state, dx * KEY_SPEED * dt, dy * KEY_SPEED * dt) : state;
-      return advance(moved, dt, stepShooter);
+      return advance(moved, dt, step);
     });
   });
 
   const startIfReady = () => {
-    const { session: current, width: w, height: h, startScore: from } = latest.current;
-    if (current.phase === "ready" && w > 0) current.begin(from ? shooterAt(w, h, newSeed(), from) : newShooter(w, h, newSeed()), !!from);
+    const { session: current, width: w, height: h, startScore: from, practice, posed } = latest.current;
+    if (current.phase === "ready" && w > 0 && !posed) current.begin(from ? shooterAt(w, h, newSeed(), from) : newShooter(w, h, newSeed()), practice);
   };
 
   const [responder] = useState(() => {
@@ -210,11 +311,12 @@ export const ShooterGame = ({
       onExit={onExit}
       guard={guard}
       onLeaderboard={onLeaderboard}
+      hideStartCard={!!shooterScene}
     >
       <Preload sources={PIECES} />
-      <Sky width={world?.width ?? width} height={world?.height ?? height} time={(run ?? preview).time} />
-      <View style={[styles.clip, { width: world?.width ?? width, height: world?.height ?? height }]} pointerEvents="none">
-        <Scene state={run ?? preview} />
+      <Sky width={world?.width ?? width} height={world?.height ?? height} time={scene.time} />
+      <View testID={`shooter-gun-${scene.gun}`} style={[styles.clip, { width: world?.width ?? width, height: world?.height ?? height }]} pointerEvents="none">
+        <Scene state={scene} still={still} />
       </View>
     </GameFrame>
   );
@@ -226,5 +328,8 @@ const styles = StyleSheet.create({
   entity: { position: "absolute", left: 0, top: 0, alignItems: "center" },
   shot: { position: "absolute", left: 0, top: 0, width: 6, height: 14, borderRadius: 3 },
   enemy: { position: "absolute", left: 0, top: 0 },
+  hp: { position: "absolute", left: 0, top: 0, width: HP_WIDTH, height: 9, borderRadius: 5, padding: 2, backgroundColor: palette.bossHpTrack, borderWidth: 0.5, borderColor: palette.bossHp },
+  hpLeft: { height: "100%", borderRadius: 3, backgroundColor: palette.bossHp },
+  tell: { position: "absolute", left: 0, top: 0, borderWidth: 3, borderColor: palette.mark },
   bullet: { position: "absolute", left: 0, top: 0, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
 });

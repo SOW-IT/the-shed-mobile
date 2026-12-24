@@ -1,0 +1,4 @@
+### Changed
+
+- **Shooter's new guns are won, not given.** Reaching a score no longer changes your gun. Instead, an enemy with a gold mark brings the next one: shoot it down, then fly into the green crate it drops. The double comes from 3,000 points and the diagonal shots from 10,000 (they used to arrive at 6,000). From 17,500 a mini boss, the gunship, brings the triple, and from 25,000 a tougher one, the tempest, brings a new machine-gun spray that sweeps from side to side in place of the all-around gun. Both bosses have an HP bar and light up before they fire. If the marked enemy gets away or you miss the crate, it comes back a few seconds later, and a gun you've won lasts the whole run.
+- Shooter's enemies are paced for the later guns, so there's no longer an easy stretch from 6,000 points. The leaderboard stays the same. A run saved on your phone before this update carries on with the gun its score would have won under the new rules.
