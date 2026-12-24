@@ -3399,8 +3399,10 @@ one; The Outpost and The Lantern Camp have none.
   Lv. 20 to 75 to stay about 30 hours, so at most 5% quicker. With #1060's fewer monsters and the stronger weapons, a lone
   player simulated in the real room code (basic attacks, four classes) takes 28.2 hours, 28.5 without mini bosses: 0.8%
   quicker, and the pace model says 0.9%. Going for every one as it comes is slower (29.0), for the walk.
-  Spoils and gear drop as often as from the ordinary ones its HP is worth, and a tenth more. The final boss stays the best
-  hunt in its area.
+  Spoils and gear drop as often as from the ordinary ones its HP is worth, and a tenth more; in The Plains 1 and 2, half
+  that (`drops`). There it was worth 9 or 10 snails at once, so hunting it gave 65% and 67% more spoils an hour (gear 65%
+  and 77%) against 1 to 27% on the other maps (gear 1 to 35%). Halved, it is 12% and 11% (gear 12% and 19%). Daniel, 25 Dec 2026, "yes to
+  all". The final boss stays the best hunt in its area.
 - **Quests**: a kill counts as one of its monster, in the room (`pendingAfter`, `killTimesAfter`) and on the phone
   (`killsAfterEvents`), so Convex needed no change.
 - **Older apps** don't say `minis: true` in their hello, so the room never sends them one, their swings don't reach it and it

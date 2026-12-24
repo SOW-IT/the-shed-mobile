@@ -1425,6 +1425,11 @@ type MiniSpec = {
    * levelling alone stays about 30 hours from Lv. 20 to 75, at most 5% quicker (Daniel, 24 Dec 2026; plainsMinis.test.ts).
    */
   pays: number;
+  /**
+   * Its share of the drops its HP is worth, 1 if left out. The Plains 1's and 2's are worth so many ordinary ones that
+   * hunting them added two thirds to a player's drops an hour, against 1 to 35% elsewhere (Daniel, 25 Dec 2026).
+   */
+  drops?: number;
   /** For one whose monster has no move of its own. */
   move?: MoveSpec;
 };
@@ -1436,8 +1441,8 @@ const MINI_LUNGE = { kind: "lunge", windupMs: 1100, flightMs: 320, gapMs: { min:
  * The Plains 1's has no move: a new player's first big one only walks into them (Daniel, 18 Dec: "Keep Plains 1 easy").
  */
 export const MINI_BOSSES: Record<MiniOf, MiniSpec> = {
-  "green-snail": { map: "plains1", name: "Big Green Snail", times: 9, pays: 4.2 },
-  "blue-snail": { map: "plains2", name: "Big Blue Snail", times: 10, pays: 5, move: { ...MINI_LUNGE, damage: { min: 13, max: 15 }, knockback: 0.8 } },
+  "green-snail": { map: "plains1", name: "Big Green Snail", times: 9, pays: 4.2, drops: 0.5 },
+  "blue-snail": { map: "plains2", name: "Big Blue Snail", times: 10, pays: 5, drops: 0.5, move: { ...MINI_LUNGE, damage: { min: 13, max: 15 }, knockback: 0.8 } },
   slime: { map: "forest1", name: "Big Slime", times: 4, pays: 3.2, move: { ...MINI_HOP, damage: { min: 36, max: 41 }, knockback: 1 } },
   "horned-mushroom": { map: "forest2", name: "Big Horned Mushroom", times: 4, pays: 3, move: { ...MINI_CHARGE, damage: { min: 40, max: 46 }, knockback: 1.2 } },
   pig: { map: "beach1", name: "Big Pig", times: 3, pays: 2.6, move: { ...MINI_CHARGE, damage: { min: 44, max: 50 }, knockback: 1.2 } },
@@ -1484,11 +1489,11 @@ const grownMove = ({ minRange: _minRange, ...move }: MoveSpec): MoveSpec => ({
  * their HP in The Plains 1 (24 Dec 2026).
  */
 const miniSpec = (of: MiniOf): MonsterSpec => {
-  const { name, times, pays, move } = MINI_BOSSES[of];
+  const { name, times, pays, drops = 1, move } = MINI_BOSSES[of];
   // No pack, and no shell: the boulder bug's, on top of its rolls, made a fight of nearly a minute.
   const { pack: _pack, shell: _shell, ...spec } = LISTED_BEFORE[of];
   const own = move ?? (spec.move && grownMove(spec.move));
-  const loot = times * MINI_LUCK;
+  const loot = times * MINI_LUCK * drops;
   return {
     ...spec,
     name,
