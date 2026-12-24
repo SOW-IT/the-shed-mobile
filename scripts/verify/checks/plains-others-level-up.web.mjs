@@ -48,7 +48,8 @@ const traceFrames = () => {
   window.levelSeen = { me: null, others: [], monsters: [], bursts: [] };
   window.plainsTrace = (frame) => {
     const seen = window.levelSeen;
-    seen.me = { id: frame.me.id, x: frame.me.x, z: frame.me.z, level: frame.me.level };
+    // The highest level drawn: as the phone corrects its clock, a frame can show a moment just before the last one, and the level then.
+    seen.me = { id: frame.me.id, x: frame.me.x, z: frame.me.z, level: Math.max(seen.me?.level ?? 0, frame.me.level) };
     seen.others = frame.others.map((f) => ({ id: f.id, level: f.level }));
     seen.monsters = frame.monsters.map((m) => ({ x: m.x, z: m.z }));
     for (const e of frame.effects) if (e.kind === "levelup" && !seen.bursts.some((b) => b.id === e.id)) seen.bursts.push({ id: e.id, fighter: e.fighter, level: e.level });
