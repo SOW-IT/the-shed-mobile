@@ -83,7 +83,7 @@ import { isUltimateId, keptMeter, meterFull, type UltimateId } from "./plainsUlt
 import { slotsFor, type Slots } from "./plainsHud";
 import { deltaOf, NO_KEYS, PROFILE_KEYS, type Delta, type FieldTexts, type SentFields } from "./plainsDelta";
 import type { Look } from "./world";
-import { dungeonArrival, dungeonSeen, type DungeonSeen, type DungeonStart } from "./plainsDungeon";
+import { dungeonArrival, dungeonSeen, isWithParty, type DungeonSeen, type DungeonStart } from "./plainsDungeon";
 import { isPartyAskKind, PARTY_ASK_MS, PARTY_MAX, type PartyAskKind, type PartyRefusal, type PartyView } from "./plainsParty";
 
 export const ROOM_CAP = 20;
@@ -99,6 +99,7 @@ export const SILENT_MS = 8000;
  * "regains some health back"). Someone who leaves on purpose is forgotten at once.
  */
 export const KEEP_LOST_MS = 30_000;
+export const KEEP_RUN_MS = 2 * 60_000;
 /**
  * A press of attack that took this much longer than usual to reach the room was sent into a stalled link: by the
  * time the backlog arrives the player has long moved on, so it isn't swung. "Usual" is the quickest this phone's
@@ -117,6 +118,7 @@ export type PartyAnswer = { party: PartyView | null } | { refused: PartyRefusal 
 export type Claimed = { level: number; exp: number; coins: number; expGained: number; levelled: boolean; quests?: Record<string, QuestState> };
 
 type RoomDeps<Conn> = {
+  copy?: number;
   now: () => number;
   every: (ms: number, run: () => void) => unknown;
   stop: (timer: unknown) => void;
@@ -352,6 +354,7 @@ export class PlainsRoom<Conn> {
   private field: Field | null = null;
   private timer: unknown = null;
   private steps = 0;
+  private emptyAt = 0;
   private events: FieldEvent[] = [];
   /** The monsters on the field at the last broadcast, by id: a hit on one that left since still has its kind (filterStateFor). */
   private kindsSent = new Map<number, MonsterKind>();
@@ -518,6 +521,7 @@ export class PlainsRoom<Conn> {
     const now = this.deps.now();
     const dungeon = PLAINS[this.map].dungeon ? joined.dungeon : undefined;
     if (PLAINS[this.map].dungeon && !dungeon) return this.turnAway(conn, "denied");
+    if (dungeon?.run.copy !== undefined && this.deps.copy !== undefined && dungeon.run.copy !== this.deps.copy) return this.deps.close(conn, "unavailable");
     if (dungeon && this.field && this.field.dungeon?.id !== dungeon.run.id) this.clearFor(dungeon.run);
     if (!this.field) this.field = newField(this.map, now, this.deps.seed(), dungeon?.run);
     if (dungeon && this.field.dungeon) this.field.dungeon.first[userId] ??= dungeon.first;
@@ -530,7 +534,7 @@ export class PlainsRoom<Conn> {
     const jobSkills = classLearnedOf(joined.jobSkills, joined.jobUpgrades, job, joined.classRanks);
     const stood = this.lost.get(userId);
     this.lost.delete(userId);
-    const again = back && stood && now - stood.at < KEEP_LOST_MS ? stood : null;
+    const again = back && stood && now - stood.at < KEEP_LOST_MS && this.partyStillAt(stood) ? stood : null;
     // Through inBounds too, so a kept spot is always on this map's ground (map-layouts.md, "Standing where there is no ground any more").
     const fighter = newFighter(userId, joined, again ? inBounds(again, this.map) : this.arrivalFor(from), now, gearSeen(joined.equipped), potions, skills, job, jobSkills);
     if (again) Object.assign(fighter, { heading: again.heading, shoved: again.shoved });
@@ -591,6 +595,12 @@ export class PlainsRoom<Conn> {
     this.events = [];
     this.kindsSent = new Map();
     this.field = newField(this.map, this.deps.now(), this.deps.seed(), run);
+  }
+
+  private partyStillAt(stood: { x: number; z: number }) {
+    const ground = PLAINS[this.map].dungeon;
+    const run = this.field?.dungeon;
+    return !ground || !run || isWithParty(run, ground, stood);
   }
 
   private arrivalFor(from: unknown) {
@@ -851,7 +861,9 @@ export class PlainsRoom<Conn> {
     const fighter = player ? this.field?.fighters[player.id] : undefined;
     if (player && lost && fighter && !fighter.dead) this.lost.set(player.id, { x: fighter.x, z: fighter.z, heading: fighter.heading, shoved: fighter.shoved, at: this.deps.now() });
     else if (player) this.lost.delete(player.id);
+    if (player && lost && this.field?.dungeon) this.field.dungeon.gone[player.id] = this.deps.now();
     if (player && this.field) removeFighter(this.field, player.id);
+    if (this.players.size === 0) this.emptyAt = this.deps.now();
     if (player) this.closeAsksOf(player.id);
     if (player && player.unsent.length > 0) this.depart(player);
     this.haltIfIdle();
@@ -873,7 +885,10 @@ export class PlainsRoom<Conn> {
   }
 
   private haltIfIdle() {
-    if (this.players.size === 0 && this.departed.size === 0 && this.lost.size === 0) this.halt();
+    if (this.players.size > 0 || this.departed.size > 0 || this.lost.size > 0) return;
+    const unfinished = Object.keys(this.field?.dungeon?.gone ?? {}).length > 0;
+    if (unfinished && this.deps.now() - this.emptyAt < KEEP_RUN_MS) return;
+    this.halt();
   }
 
   private halt() {

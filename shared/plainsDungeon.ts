@@ -23,6 +23,8 @@ const REST_SHARE = 0.1;
 export const DUNGEON_LOST_MS = 8000;
 export const DUNGEON_WON_MS = 60_000;
 
+export const DUNGEON_GONE_MS = 30_000;
+
 export const REVIVE_MS = 3000;
 export const REVIVE_REACH = 1.3;
 const REVIVE_SHARE = 0.4;
@@ -85,7 +87,7 @@ export const dungeonRefusal = (me: string, leader: string | null, members: reado
 
 export type DungeonGround = { chambers: readonly { box: Box; arrive: Spot }[]; hall: { box: Box; arrive: Spot; idol: Spot; arms: readonly Spot[] } };
 export type DungeonStage = "chamber" | "onward" | "rest" | "boss" | "won" | "lost";
-export type DungeonStart = { id: string; level: number; size: number; over?: boolean };
+export type DungeonStart = { id: string; level: number; size: number; over?: boolean; copy?: number };
 export type DungeonRun = {
   id: string;
   level: number;
@@ -100,6 +102,8 @@ export type DungeonRun = {
   awake: boolean;
   down: Record<string, true>;
   first: Record<string, boolean>;
+  gone: Record<string, number>;
+  owed: Record<string, true>;
 };
 export type DungeonReward = { exp: number; gear: GearId[]; first: boolean };
 export type DungeonEvent =
@@ -136,11 +140,20 @@ export const startDungeon = (start: DungeonStart, now: number): DungeonRun => ({
   awake: start.over === true,
   down: {},
   first: {},
+  gone: {},
+  owed: {},
 });
 
 const beside = (at: Spot, n: number): Spot => ({ x: at.x + ((n % 4) - 1.5) * 0.9, z: at.z });
 export const dungeonArrival = (run: Pick<DungeonRun, "chamber">, ground: DungeonGround, n: number): Spot =>
-  beside((run.chamber >= ground.chambers.length ? ground.hall : ground.chambers[Math.max(0, run.chamber)]).arrive, n);
+  beside(roomNow(run, ground).arrive, n);
+
+const roomNow = (run: Pick<DungeonRun, "chamber">, ground: DungeonGround) => (run.chamber >= ground.chambers.length ? ground.hall : ground.chambers[Math.max(0, run.chamber)]);
+export const isWithParty = (run: Pick<DungeonRun, "chamber">, ground: DungeonGround, { x, z }: Spot) => {
+  const { box } = roomNow(run, ground);
+  return x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ;
+};
+const mayReturn = (run: DungeonRun, now: number) => Object.keys(run.gone).filter((id) => now - run.gone[id] < DUNGEON_GONE_MS);
 
 export type DungeonKit = {
   ground: DungeonGround;
@@ -299,12 +312,9 @@ const fightIdol = (field: Field, run: DungeonRun, kit: DungeonKit, events: Field
   }
 };
 
-export const winDungeon = (field: Field, run: DungeonRun, kit: DungeonKit, events: FieldEvent[]) => {
+const payOut = (run: DungeonRun, people: readonly Fighter[], kit: DungeonKit, events: FieldEvent[]) => {
   const rewards: Record<string, DungeonReward> = {};
-  field.monsters = [];
-  run.stage = "won";
-  run.until = field.now + DUNGEON_WON_MS;
-  for (const f of Object.values(field.fighters)) {
+  for (const f of people) {
     if (f.dead) getUp(run, f, REVIVE_SHARE, kit, events);
     const first = run.first[f.id] ?? false;
     const odds = first ? "first" : "later";
@@ -318,13 +328,27 @@ export const winDungeon = (field: Field, run: DungeonRun, kit: DungeonKit, event
   return rewards;
 };
 
+export const winDungeon = (field: Field, run: DungeonRun, kit: DungeonKit, events: FieldEvent[]) => {
+  field.monsters = [];
+  run.stage = "won";
+  run.until = field.now + DUNGEON_WON_MS;
+  for (const id of mayReturn(run, field.now)) run.owed[id] = true;
+  return payOut(run, Object.values(field.fighters), kit, events);
+};
+
+export const payOwed = (field: Field, run: DungeonRun, kit: DungeonKit, events: FieldEvent[]) => {
+  const back = Object.values(field.fighters).filter((f) => run.owed[f.id]);
+  for (const f of back) delete run.owed[f.id];
+  return back.length === 0 ? {} : payOut(run, back, kit, events);
+};
+
 export const runDungeon = (field: Field, run: DungeonRun, kit: DungeonKit, events: FieldEvent[]) => {
   const people = Object.values(field.fighters);
   if (people.length === 0) return;
   const over = run.stage === "won" || run.stage === "lost";
   if (!over) {
     helpUp(field, run, kit, events);
-    if (people.every((f) => f.dead)) {
+    if (people.every((f) => f.dead) && mayReturn(run, field.now).every((id) => run.down[id])) {
       run.stage = "lost";
       run.until = field.now + DUNGEON_LOST_MS;
       field.monsters = [];

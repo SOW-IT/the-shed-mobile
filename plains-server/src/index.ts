@@ -111,10 +111,11 @@ export class MapRoom {
     this.env = env;
   }
 
-  private roomFor(map: PlainsMap) {
+  private roomFor({ map, copy }: { map: PlainsMap; copy: number }) {
     if (this.room) return this.room;
     const env = this.env;
     this.room = new PlainsRoom<Socket>(map, {
+      copy,
       now: () => Date.now(),
       every: (ms, run) => setInterval(run, ms),
       stop: (timer) => clearInterval(timer as ReturnType<typeof setInterval>),
@@ -137,7 +138,7 @@ export class MapRoom {
   async fetch(request: Request) {
     const where = parseRoomPath(new URL(request.url).pathname);
     if (!where || request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket to a map room", { status: 426 });
-    const room = this.roomFor(where.map);
+    const room = this.roomFor(where);
     const pair = new WebSocketPair();
     const socket = pair[1];
     socket.accept();

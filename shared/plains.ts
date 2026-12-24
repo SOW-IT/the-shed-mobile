@@ -67,7 +67,7 @@ import { PARTY_MAX, PARTY_MIN_APP_VERSION, partyExp, partyMates, type PartyView 
 import { DANIEL_KIM, WALK_SPEED, WILFRED_CAMP } from "./world";
 import { drawnLayout, FENCE_Z, FIELD_TOP, FIRST_LAYOUT, INWARD, type GateSide, type MapBox, type MapLayout } from "./plainsLayout";
 import { canWalk, clampToBox, clearWay, glide, groundShare, isBlocked, isClearBy, outOfBlocks, reachPastBlocks, wayRound } from "./plainsGround";
-import { DUNGEON_IDOL_EXP, DUNGEON_MASK, ANGRY_IDOL_KIND, DUNGEON_CHAMBERS, dungeonHits, IDOL_ARM_KINDS, IDOL_KIND, isIdol, isIdolArm, levelStrength, mobExp, runDungeon, startDungeon, winDungeon, type DungeonEvent, type DungeonGround, type DungeonKit, type DungeonRun, type DungeonStart } from "./plainsDungeon";
+import { DUNGEON_IDOL_EXP, DUNGEON_MASK, ANGRY_IDOL_KIND, DUNGEON_CHAMBERS, dungeonHits, IDOL_ARM_KINDS, IDOL_KIND, isIdol, isIdolArm, levelStrength, mobExp, payOwed, runDungeon, startDungeon, winDungeon, type DungeonEvent, type DungeonGround, type DungeonKit, type DungeonReward, type DungeonRun, type DungeonStart } from "./plainsDungeon";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
 export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "temple"] as const;
@@ -3741,6 +3741,7 @@ export const newField = (map: PlainsMap, now: number, seed: number, run?: Dungeo
 
 export const addFighter = (field: Field, fighter: Fighter) => {
   field.fighters[fighter.id] = fighter;
+  if (field.dungeon) delete field.dungeon.gone[fighter.id];
   if (field.dungeon?.down[fighter.id]) fallDown(fighter, field.now);
   fillMonsters(field);
 };
@@ -4401,6 +4402,21 @@ const dungeonKit = (field: Field, run: DungeonRun, ground: DungeonGround): Dunge
   gearFor: (f) => gearDropAt(f.level, f.job, random(field)),
 });
 
+const awardIdol = (field: Field, rewards: Record<string, DungeonReward>, paid: Record<string, number>, events: FieldEvent[]) => {
+  for (const [id, { exp }] of Object.entries(rewards)) {
+    paid[id] = exp;
+    award(field.fighters[id], exp, events);
+  }
+};
+
+const payLate = (field: Field, run: DungeonRun, ground: DungeonGround, events: FieldEvent[]) => {
+  const rewards = payOwed(field, run, dungeonKit(field, run, ground), events);
+  if (Object.keys(rewards).length === 0) return;
+  const paid: Record<string, number> = {};
+  events.push({ kind: "kill", monster: field.nextId++, monsterKind: ANGRY_IDOL_KIND, ...ground.hall.idol, exp: paid });
+  awardIdol(field, rewards, paid, events);
+};
+
 const slayInDungeon = (field: Field, run: DungeonRun, target: Monster, push: Push | null, events: FieldEvent[]) => {
   const ground = PLAINS[field.map].dungeon;
   if (!ground) return;
@@ -4412,11 +4428,7 @@ const slayInDungeon = (field: Field, run: DungeonRun, target: Monster, push: Pus
   if (isIdol(target.kind)) {
     const paid: Record<string, number> = {};
     killed(paid);
-    const rewards = winDungeon(field, run, kit, events);
-    for (const f of people) {
-      paid[f.id] = rewards[f.id].exp;
-      award(f, paid[f.id], events);
-    }
+    awardIdol(field, winDungeon(field, run, kit, events), paid, events);
     return;
   }
   if (isIdolArm(target.kind) || target.called) {
@@ -7965,7 +7977,10 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
   for (const f of Object.values(field.fighters)) if (!f.dead && !f.away) standOnPortal(field, f, events);
   throwLevers(field, events);
   const ground = PLAINS[field.map].dungeon;
-  if (field.dungeon && ground) runDungeon(field, field.dungeon, dungeonKit(field, field.dungeon, ground), events);
+  if (field.dungeon && ground) {
+    runDungeon(field, field.dungeon, dungeonKit(field, field.dungeon, ground), events);
+    payLate(field, field.dungeon, ground, events);
+  }
   keepTrail(field);
 };
 

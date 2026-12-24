@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
+import { templeRoom } from "./plainsDungeon";
 import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import { reachLevel } from "../test/plainsLevel";
 import { expToNext, layoutRound, STEP_MS } from "../shared/plains";
-import { DUNGEON_GATHER_MS, DUNGEON_MASK, DUNGEON_READY_MS, IDOL_KIND, idolExp } from "../shared/plainsDungeon";
-import { PlainsRoom, type ServerMessage } from "../shared/plainsRoom";
+import { DUNGEON_GATHER_MS, DUNGEON_MASK, DUNGEON_ONWARD_MS, DUNGEON_READY_MS, DUNGEON_WAVES, IDOL_KIND, idolExp } from "../shared/plainsDungeon";
+import { KEEP_RUN_MS, PlainsRoom, type ServerMessage } from "../shared/plainsRoom";
 import { sydneyDayKey } from "../shared/calendar";
 
 type Person = "anna" | "ben" | "cara";
@@ -237,14 +238,16 @@ describe("the day's full reward", () => {
   });
 });
 
-test("in the room: the party meets in the first chamber, monsters come at the average level, and a new run starts afresh", async () => {
-  const { t, as, ids, set } = await atTheOutpost();
+const inTheTemple = async (copy?: number) => {
+  const outpost = await atTheOutpost();
+  const { t, as, ids, set } = outpost;
   await set();
   for (const who of ["anna", "ben"] as const) await as[who].mutation(api.world.travel, { to: "temple" });
   const sent: { conn: string; message: ServerMessage }[] = [];
   const closed: string[] = [];
   const timers: (() => void)[] = [];
   const room = new PlainsRoom<string>("temple", {
+    ...(copy === undefined ? {} : { copy }),
     now: () => Date.now(),
     every: (_ms, run) => {
       timers.push(run);
@@ -259,17 +262,30 @@ test("in the room: the party meets in the first chamber, monsters come at the av
     save: async (userId, map, claim) => (await t.mutation(internal.plains.saveFor, { userId, map, ...claim })) ?? "rejected",
     seed: () => 7,
   });
-  const enter = async (who: Person) => {
+  const enter = async (who: Person, back = false) => {
     room.open(who);
-    await room.message(who, JSON.stringify({ t: "hello", token: ids[who], layout: layoutRound("temple") }));
+    await room.message(who, JSON.stringify({ t: "hello", token: ids[who], back, layout: layoutRound("temple") }));
   };
+  const pass = (ms: number, here: readonly Person[] = ["anna", "ben"]) => {
+    for (let at = 0; at <= ms; at += STEP_MS) {
+      vi.setSystemTime(Date.now() + STEP_MS);
+      if (at % 1000 === 0) for (const who of here) void room.message(who, JSON.stringify({ t: "ping", at: 0 }));
+      for (const run of [...timers]) run();
+    }
+  };
+  const running = () => {
+    const field = room.current;
+    if (!field?.dungeon) throw new Error("no run in the room");
+    return { field, run: field.dungeon };
+  };
+  return { ...outpost, room, sent, closed, enter, pass, running };
+};
+
+test("in the room: the party meets in the first chamber, monsters come at the average level, and a new run starts afresh", async () => {
+  const { t, ids, room, sent, closed, enter, pass } = await inTheTemple();
   await enter("anna");
   await enter("ben");
-  for (let ms = 0; ms <= DUNGEON_GATHER_MS + 200; ms += STEP_MS) {
-    vi.setSystemTime(Date.now() + STEP_MS);
-    if (ms % 1000 === 0) for (const who of ["anna", "ben"]) void room.message(who, JSON.stringify({ t: "ping", at: 0 }));
-    for (const run of [...timers]) run();
-  }
+  pass(DUNGEON_GATHER_MS + 200);
   const last = sent.filter((s) => s.conn === "ben").at(-1)?.message;
   if (last?.t !== "state" || "d" in last) throw new Error("no state");
   expect(last.dungeon).toMatchObject({ stage: "chamber", chamber: 0 });
@@ -285,4 +301,55 @@ test("in the room: the party meets in the first chamber, monsters come at the av
   expect(room.current?.dungeon?.id).not.toBe(first);
   expect(closed).toContain("anna");
   expect(Object.keys(room.current?.fighters ?? {})).toEqual([ids.ben]);
+});
+
+test("in the room: a party sent to another copy never enters this one, so it can't end this one's run", async () => {
+  const { room, closed, enter } = await inTheTemple(2);
+  await enter("anna");
+  expect(closed).toEqual(["anna"]);
+  expect(room.current).toBeNull();
+});
+
+test("in the room: someone back after the party went on joins them, not the room they fell off in", async () => {
+  const { ids, room, enter, pass, running } = await inTheTemple(1);
+  await enter("anna");
+  await enter("ben");
+  pass(DUNGEON_GATHER_MS + 200);
+  room.closed("ben");
+  const { field, run } = running();
+  field.monsters = [];
+  run.wave = DUNGEON_WAVES;
+  pass(DUNGEON_ONWARD_MS + 500, ["anna"]);
+  expect(run.chamber).toBe(1);
+  await enter("ben", true);
+  const { anna, ben } = { anna: field.fighters[ids.anna], ben: field.fighters[ids.ben] };
+  expect(Math.abs(anna.x - ben.x)).toBeLessThan(8);
+});
+
+test("in the room: when every phone drops for a minute the run is still where they left it", async () => {
+  const { room, enter, pass, running } = await inTheTemple(1);
+  await enter("anna");
+  await enter("ben");
+  pass(DUNGEON_GATHER_MS + 200);
+  running().run.chamber = 2;
+  room.closed("anna");
+  room.closed("ben");
+  pass(60_000, []);
+  await enter("anna", true);
+  expect(running().run.chamber).toBe(2);
+  room.closed("anna");
+  pass(KEEP_RUN_MS + 40_000, []);
+  expect(room.current).toBeNull();
+});
+
+test("a temple room nobody went into goes with its run", async () => {
+  const { t, ids, set } = await atTheOutpost();
+  await set();
+  await t.run(async (ctx) => await templeRoom(ctx, emailOf("anna"), Date.now()));
+  const temples = async () => await t.run(async (ctx) => await ctx.db.query("worldRooms").withIndex("by_place_and_instance", (q) => q.eq("place", "temple")).take(5));
+  expect(await temples()).toHaveLength(1);
+  const run = await t.run(async (ctx) => (await ctx.db.query("plainsDungeonMembers").withIndex("by_email", (q) => q.eq("email", emailOf("anna"))).unique())?.runId);
+  if (!run) throw new Error(`no run for ${ids.anna}`);
+  await t.mutation(internal.plainsDungeon.clear, { run });
+  expect(await temples()).toEqual([]);
 });

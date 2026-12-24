@@ -490,7 +490,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       if (events.some((event) => event.kind === "hurt" && event.fighter === me)) hurtAt.current = local;
       for (const event of events) {
         if (event.kind === "died" && event.fighter === me) setDefeated({ lost: event.lost });
-        if (event.kind === "temple" && event.what === "won") setTempleReward(event.rewards[me] ?? null);
+        if (event.kind === "temple" && event.what === "won" && event.rewards[me]) setTempleReward(event.rewards[me]);
         if (event.kind === "drink" && event.fighter === me) {
           heldRef.current = { ...heldRef.current, [event.potion]: event.left };
           if (drinkRef.current?.potion === event.potion) drinkRef.current = null;

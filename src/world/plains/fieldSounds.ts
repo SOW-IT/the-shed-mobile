@@ -278,7 +278,7 @@ export const cuesOf = (events: readonly FieldEvent[], me: string, seen: Seen): C
         break;
       case "temple":
         if (event.what === "boss" || event.what === "wakes" || event.what === "angry") add("boss-roar", 1);
-        if (event.what === "won") add("level-up", 1);
+        if (event.what === "won" && event.rewards[me]) add("level-up", 1);
         break;
       case "down":
         add("you-down", event.fighter === me ? 1 : theirs(seen.at(event.fighter)));

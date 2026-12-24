@@ -33,7 +33,11 @@ const rowsOf = (ctx: Ctx, runId: Id<"plainsDungeonRuns">) =>
 
 const deleteRun = async (ctx: MutationCtx, runId: Id<"plainsDungeonRuns">) => {
   for (const row of await rowsOf(ctx, runId)) await ctx.db.delete("plainsDungeonMembers", row._id);
-  if (await ctx.db.get("plainsDungeonRuns", runId)) await ctx.db.delete("plainsDungeonRuns", runId);
+  const run = await ctx.db.get("plainsDungeonRuns", runId);
+  if (!run) return;
+  const room = run.roomId && (await ctx.db.get("worldRooms", run.roomId));
+  if (room && room.memberCount === 0) await ctx.db.delete("worldRooms", room._id);
+  await ctx.db.delete("plainsDungeonRuns", runId);
 };
 
 const callOff = async (ctx: MutationCtx, run: Doc<"plainsDungeonRuns">, why: "calledOff" | "timedOut", name: string) => {
@@ -52,6 +56,11 @@ const goingRun = async (ctx: Ctx, email: string) => {
   const mine = await mineOf(ctx, email);
   const run = mine && (await ctx.db.get("plainsDungeonRuns", mine.runId));
   return run && (run.status === "running" || run.status === "over") ? run : null;
+};
+
+export const mayEnterTemple = async (ctx: Ctx, email: string, now: number) => {
+  const run = await goingRun(ctx, email);
+  return run !== null && run.expiresAt > now;
 };
 
 export const templeRoom = async (ctx: MutationCtx, email: string, now: number): Promise<Doc<"worldRooms"> | null> => {
@@ -75,7 +84,8 @@ export const templeRoom = async (ctx: MutationCtx, email: string, now: number): 
 export const dungeonJoined = async (ctx: Ctx, email: string, profile: Pick<Doc<"plainsProfiles">, "temple"> | null, now: number): Promise<{ run: DungeonStart; first: boolean } | null> => {
   const run = await goingRun(ctx, email);
   if (!run) return null;
-  return { run: { id: run._id, level: run.level, size: run.size, ...(run.status === "over" ? { over: true } : {}) }, first: winsToday(profile?.temple, sydneyDayKey(now)) === 0 };
+  const room = run.roomId && (await ctx.db.get("worldRooms", run.roomId));
+  return { run: { id: run._id, level: run.level, size: run.size, ...(room ? { copy: room.instance } : {}), ...(run.status === "over" ? { over: true } : {}) }, first: winsToday(profile?.temple, sydneyDayKey(now)) === 0 };
 };
 
 export const templeWon = async (ctx: MutationCtx, email: string, saved: Pick<Doc<"plainsProfiles">, "temple">, now: number) => {

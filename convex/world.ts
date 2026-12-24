@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { partyBack, partyGone, partyRoomOn } from "./plainsParty";
-import { leaveRun, templeRoom } from "./plainsDungeon";
+import { leaveRun, mayEnterTemple, templeRoom } from "./plainsDungeon";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { isPlainsMap, settledProgress, tooLowFor, tooLowNotice } from "../shared/plains";
 import { jobOf } from "../shared/plainsJobs";
@@ -877,8 +877,8 @@ export const travel = mutation({
     const homeExit = from === HOME ? await homeBackTo(ctx, email) : WORLD_PLACE;
     const byPad = canTravel(from, to, homeExit);
     const teleport = from !== to && (args.teleport === true || (!byPad && canTeleport(from, to)));
-    const temple = to === TEMPLE && from !== TEMPLE ? await templeRoom(ctx, email, now) : null;
-    if (to === TEMPLE && from !== TEMPLE ? !temple || from !== DANIEL_KIM.place : teleport ? !canTeleport(from, to) : !byPad) throw new ConvexError(`There's no way to ${PLACE_TITLES[to]} from here.`);
+    const intoTemple = to === TEMPLE && from !== TEMPLE;
+    if (intoTemple ? from !== DANIEL_KIM.place || !(await mayEnterTemple(ctx, email, now)) : teleport ? !canTeleport(from, to) : !byPad) throw new ConvexError(`There's no way to ${PLACE_TITLES[to]} from here.`);
     const here = (await ctx.db.get("worldRooms", member.roomId))!;
     let owner: string | undefined;
     if (isPrivatePlace(to)) {
@@ -915,6 +915,8 @@ export const travel = mutation({
     }
     const token = spend("act", state, now);
     if (!token.ok) return { ok: false as const, retryInMs: token.retryInMs, serverNow: now };
+    const temple = intoTemple ? await templeRoom(ctx, email, now) : null;
+    if (intoTemple && !temple) throw new ConvexError(`There's no way to ${PLACE_TITLES[to]} from here.`);
     const room = temple ?? (to === CAFE_PLACE ? await tableRoomFor(ctx, email) : null) ?? (await partyRoomOn(ctx, email, to)) ?? (await roomFor(ctx, to, owner));
     if (!room) throw new ConvexError(`Their ${to === BACKYARD ? "backyard" : "home"} is full. Try again in a bit.`);
     await switchRoom(ctx, member, here, room, to);

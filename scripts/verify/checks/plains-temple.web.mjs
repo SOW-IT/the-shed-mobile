@@ -127,7 +127,8 @@ const leaveTemple = async (page) => {
 };
 
 try {
-  const [leader, friend] = await Promise.all([signIn(TEMPLE_LEADER), signIn(TEMPLE_FRIEND)]);
+  const leader = await signIn(TEMPLE_LEADER);
+  const friend = await signIn(TEMPLE_FRIEND);
 
   await openTemple(leader);
   await expect(leader, "with no party, Start run is off and says why", (async () => !(await canStart(leader)) && ((await leader.getByTestId("temple-refusal").textContent()) ?? "").length > 0)());

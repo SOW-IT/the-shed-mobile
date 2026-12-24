@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { acceptClaim, addFighter, advance, dungeonHp, expToNext, inBounds, maxHp, newField, newFighter, PLAINS, spoilPrice, steer, STEP_MS, type Field, type FieldEvent, type Monster } from "./plains";
+import { acceptClaim, addFighter, advance, dungeonHp, expToNext, inBounds, maxHp, newField, newFighter, PLAINS, removeFighter, spoilPrice, steer, STEP_MS, type Field, type FieldEvent, type Monster } from "./plains";
 import {
   afterWin,
   ANGRY_IDOL_KIND,
@@ -9,6 +9,7 @@ import {
   dungeonSeen,
   DUNGEON_CHAMBERS,
   DUNGEON_GATHER_MS,
+  DUNGEON_GONE_MS,
   DUNGEON_LOST_MS,
   DUNGEON_MASK,
   DUNGEON_ONWARD_MS,
@@ -386,4 +387,52 @@ test("a run already won only lets the party stay a minute", () => {
   const events = pass(field, DUNGEON_WON_MS + STEP_MS);
   expect(field.monsters).toEqual([]);
   expect(events.filter((e) => e.kind === "portal")).toHaveLength(2);
+});
+
+describe("a phone that drops for a moment", () => {
+  const drop = (field: Field, id: string) => {
+    const gone = field.fighters[id];
+    removeFighter(field, id);
+    if (field.dungeon) field.dungeon.gone[id] = field.now;
+    return gone;
+  };
+
+  test("the last one standing has 30 seconds to come back before the run is lost", () => {
+    const { field, run } = party(2);
+    field.fighters.p0.dead = true;
+    run.down.p0 = true;
+    const back = drop(field, "p1");
+    pass(field, DUNGEON_GONE_MS - 1000);
+    expect(run.stage).not.toBe("lost");
+    addFighter(field, back);
+    pass(field, 2000, unhurt(field));
+    expect(run.stage).not.toBe("lost");
+    drop(field, "p1");
+    pass(field, DUNGEON_GONE_MS + 1000);
+    expect(run.stage).toBe("lost");
+  });
+
+  test("someone down when they dropped doesn't hold the run open", () => {
+    const { field, run } = party(2);
+    for (const id of ["p0", "p1"]) {
+      field.fighters[id].dead = true;
+      run.down[id] = true;
+    }
+    drop(field, "p1");
+    pass(field, STEP_MS);
+    expect(run.stage).toBe("lost");
+  });
+
+  test("back just after the idol fell, they are paid once like everyone else", () => {
+    const { field } = party(2);
+    const { idol } = toIdol(field);
+    const back = drop(field, "p1");
+    fell(field, idol);
+    expect(field.dungeon?.stage).toBe("won");
+    addFighter(field, back);
+    const events = pass(field, 1000);
+    const paid = events.flatMap((e) => (e.kind === "kill" ? [e.exp] : []));
+    expect(paid).toEqual([{ p1: idolExp(expToNext(LEVEL), true) }]);
+    expect(events.filter((e) => e.kind === "temple" && e.what === "won")).toHaveLength(1);
+  });
 });

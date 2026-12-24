@@ -3311,6 +3311,10 @@ A party dungeon from The Outpost, from Daniel's answers in `docs/plains/plans/du
 - **A private copy.** `plainsDungeonRuns` holds the run and its room, `plainsDungeonMembers` who is in it. Only they are
   let in, and someone who drops out can come back to the same run. Leaving by the button ends the run for that person. An
   app from before the temple never shows the prompt, so it calls the run off when the 30 s are up.
+- **Dropping out for a moment.** Come back and you stand with the party, wherever they have got to. The last one still
+  standing has 30 s to come back before the run is lost, and someone gone less than 30 s when the idol falls is paid when
+  they return. If every phone drops, the room keeps the run for 2 minutes. The room turns away anyone sent to another
+  party's copy.
 - **The rooms.** Crabs and snakes, skeletons and mummies, stone golems and bats, three waves each, all raised to the
   party's average level. The party is carried on together 5 s after a room is cleared. Then 20 s of rest.
 - **Down, not defeated.** A teammate within 1.3 for 3 s gets you up with 40% HP and 2 s when nothing hurts you. All down
