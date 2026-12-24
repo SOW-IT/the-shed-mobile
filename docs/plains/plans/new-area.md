@@ -4,7 +4,8 @@ Daniel, 24 Dec 2026, 11:07pm: "create a new area that spans 4 maps that are for 
 At 11:19pm, from three drafts: "blossom terraces, acquire the similar lighting and design from the other levels". At
 11:21pm: "for the new area, base it off the lighting trial" (#1050, The Mountains 3).
 
-Status: **design, waiting for Daniel's yes to the pictures.** This PR changes nothing in the game.
+Status: **the look is approved.** Daniel, 25 Dec 2026, 12:20am, asked if he was happy with it or what should change: "yes".
+The build follows in the PRs below.
 
 A hillside of low stone steps, pink trees and streams. You climb it from a spring morning at the bottom to a lantern
 festival at night on top.
