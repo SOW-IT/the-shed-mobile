@@ -21,7 +21,7 @@ import {
   effectiveSharingLevel,
   formatGroupDateRange,
   initialGroupMonth,
-  INVITE_SHARING_NOTE,
+  inviteSharingNote,
   isDateInRange,
   monthOverlapsRange,
   monthWithinRange,
@@ -263,7 +263,7 @@ export const DevotionalGroupScreen = ({
             <View style={styles.factRow}>
               <Ionicons name="eye-outline" size={15} color={t.muted} />
               <Text style={[typography.caption, styles.factText, { color: t.text }]}>
-                {`Shares: ${SHARING_LEVEL_DESCRIPTIONS[group.sharingLevel].toLowerCase()}. ${INVITE_SHARING_NOTE}`}
+                {inviteSharingNote(group.sharingLevel)}
               </Text>
             </View>
           </View>
@@ -318,7 +318,7 @@ export const DevotionalGroupScreen = ({
     setError(null);
     setResponding(true);
     try {
-      await agreeToSharing({ groupId, sharingLevel: group.sharingLevel });
+      await agreeToSharing({ groupId, sharingLevel: wouldShare });
       setToast({ text: "Sharing updated" });
     } catch (e) {
       setError(errorMessage(e));

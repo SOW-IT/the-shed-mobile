@@ -39,13 +39,15 @@ export const maskedEmail = (email: string) => {
   return `${local.slice(0, 1)}…@${domain}`;
 };
 
-export const INVITE_SHARING_NOTE = "Shares from the day you join.";
-
 export const SHARING_LEVEL_DESCRIPTIONS: Record<DevotionalSharingLevel, string> = {
   count: "Whether you did it that day",
   passage: "Done plus the passage",
   everything: "Done, passage, Notes and Prayer",
 };
+
+/** What an invite says the group shares. The level is missing for the minutes the web app is newer than the server. */
+export const inviteSharingNote = (level: DevotionalSharingLevel | undefined) =>
+  `${level ? `Shares: ${SHARING_LEVEL_DESCRIPTIONS[level].toLowerCase()}. ` : ""}Shares from the day you join.`;
 
 const isDevotionalSharingLevel = (value: unknown): value is DevotionalSharingLevel =>
   typeof value === "string" && (DEVOTIONAL_SHARING_LEVELS as readonly string[]).includes(value);
