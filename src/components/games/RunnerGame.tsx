@@ -18,9 +18,10 @@ import {
   type RunnerState,
 } from "@/lib/games/runner";
 import { fixedColours } from "@/theme";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { PanResponder, Platform, StyleSheet, View } from "react-native";
-import { MysticMan } from "./MysticMan";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { Image, PanResponder, Platform, StyleSheet, View } from "react-native";
+import { MYSTIC_POSES, MysticMan } from "./MysticMan";
+import { Preload, Sprite } from "./Sprite";
 import { CharacterPicker, useAvatarArt, useGameLook } from "./GameCharacter";
 import type { Look } from "@shared/world";
 import { GameFrame, useGameSession, useLatest } from "./GameFrame";
@@ -31,6 +32,21 @@ import type { Size } from "@/lib/games/fit";
 import { Sideways, useSideways } from "./Sideways";
 
 const c = fixedColours.games.runner;
+const MOON = require("../../../assets/images/arcade/runner-moon.png") as number;
+const RIDGES = require("../../../assets/images/arcade/runner-ridges.png") as number;
+const RUINS = require("../../../assets/images/arcade/runner-ruins.png") as number;
+const PATH = require("../../../assets/images/arcade/runner-path.png") as number;
+const STONE = require("../../../assets/images/arcade/runner-stone.png") as number;
+const MONOLITH = require("../../../assets/images/arcade/runner-monolith.png") as number;
+const BARK = require("../../../assets/images/arcade/runner-bark.png") as number;
+const SPIRIT = require("../../../assets/images/arcade/runner-spirit.png") as number;
+const VINE = require("../../../assets/images/arcade/runner-vine.png") as number;
+const LEAVES = require("../../../assets/images/arcade/runner-leaves.png") as number;
+const PIECES = [...MYSTIC_POSES, VINE, LEAVES];
+/** The painted backdrops and the path all wrap at this many units. */
+const TILE = 760;
+/** The solid strips are painted a little wider, so copies overlap and no line shows where they join. */
+const LAPPED = TILE + 4;
 const PHONE_BOARD = { width: GAME_VIEWS.runner.size, height: 340 };
 /** A new run, to check a run kept on the phone against (useGameSession). */
 const FRESH_RUNNER = () => newRunner(PHONE_BOARD.width, 1);
@@ -51,6 +67,30 @@ const START_HINT =
     ? "Tap, or press ↑, to start. Then ↑ or space hops (hold it for a big jump) and ↓ ducks."
     : "Tap to start";
 
+/** Shading stretched over an obstacle's own colour, inside its outline. */
+const Surface = ({ source }: { source: number }) => (
+  <Image source={source} fadeDuration={0} resizeMode="stretch" style={styles.surface} />
+);
+
+type TilesProps = { source: number; span: number; height: number; width?: number };
+
+const Tiles = memo(function Tiles({ source, span, height, width = LAPPED }: TilesProps) {
+  return (
+    <>
+      {Array.from({ length: Math.ceil(span / TILE) + 1 }, (_, i) => (
+        <Image key={i * TILE} source={source} fadeDuration={0} resizeMode="stretch" style={[styles.tile, { left: i * TILE, height, width }]} />
+      ))}
+    </>
+  );
+});
+
+/** A painted strip that scrolls without a seam. */
+const Strip = ({ shift, top, ...tiles }: TilesProps & { shift: number; top: number }) => (
+  <View style={[styles.strip, { top, transform: [{ translateX: -(((shift % TILE) + TILE) % TILE) }] }]}>
+    <Tiles {...tiles} />
+  </View>
+);
+
 const ObstacleView = ({ o, groundY }: { o: Obstacle; groundY: number }) => {
   if (o.kind === "hang") {
     // Vines down from the top of the board, ending in a leafy clump.
@@ -61,9 +101,9 @@ const ObstacleView = ({ o, groundY }: { o: Obstacle; groundY: number }) => {
         style={[styles.hang, { width: o.width, height: bottomY, transform: [{ translateX: o.x }] }]}
       >
         {[0.2, 0.5, 0.8].map((at) => (
-          <View key={at} style={[styles.vine, { left: o.width * at - 2, backgroundColor: c.vine }]} />
+          <Sprite key={at} source={VINE} plain={styles.stem} style={[styles.vine, { left: o.width * at - 6, height: Math.max(0, bottomY - 10), transform: [{ scaleX: at === 0.5 ? -1 : 1 }] }]} />
         ))}
-        <View style={[styles.leaves, { backgroundColor: c.leaf, borderColor: c.vine }]} />
+        <Sprite source={LEAVES} plain={styles.clump} style={[styles.leaves, { width: o.width + 8 }]} />
       </View>
     );
   }
@@ -74,8 +114,7 @@ const ObstacleView = ({ o, groundY }: { o: Obstacle; groundY: number }) => {
         testID={`obstacle-${o.pattern}`}
         style={[styles.beam, { width: o.width, height: o.height, backgroundColor: c.beam, borderColor: c.beamEdge }, position]}
       >
-        <View style={[styles.beamEye, { backgroundColor: c.face }]} />
-        <View style={[styles.beamEye, { backgroundColor: c.face }]} />
+        <Surface source={SPIRIT} />
       </View>
     );
   }
@@ -91,6 +130,7 @@ const ObstacleView = ({ o, groundY }: { o: Obstacle; groundY: number }) => {
             style={[styles.barStripe, { left: i * BAR_STRIPE - 4, height: o.height * 2, top: -o.height / 2, backgroundColor: c.barStripe }]}
           />
         ))}
+        <View style={[styles.barShade, { backgroundColor: c.barEdge }]} />
       </View>
     );
   }
@@ -100,7 +140,8 @@ const ObstacleView = ({ o, groundY }: { o: Obstacle; groundY: number }) => {
         testID={`obstacle-${o.pattern}`}
         style={[styles.log, { width: o.width, height: o.height, backgroundColor: c.log, borderColor: c.logEdge }, position]}
       >
-        <View style={[styles.ring, { borderColor: c.logEdge }]} />
+        <Surface source={BARK} />
+        <View style={[styles.ring, { borderColor: c.logEdge, backgroundColor: c.groundLine }]} />
       </View>
     );
   }
@@ -117,7 +158,9 @@ const ObstacleView = ({ o, groundY }: { o: Obstacle; groundY: number }) => {
         },
         position,
       ]}
-    />
+    >
+      <Surface source={o.kind === "tall" ? MONOLITH : STONE} />
+    </View>
   );
 };
 
@@ -148,43 +191,23 @@ const Scene = ({ state, height, look }: { state: RunnerState; height: number; lo
   const slide = sliding(state);
   const manWidth = slide ? 40 : RUNNER.width;
   const manHeight = slide ? RUNNER.slideHeight : RUNNER.standHeight;
-  const hillShift = -((state.distance * 0.15) % (state.width + 220));
-  const dashShift = -(state.distance % 40);
+  const span = state.width + reach.left + reach.right;
   return (
     <>
-      <View style={[styles.moon, { backgroundColor: c.moon }]} />
+      <Preload sources={PIECES} />
+      <View pointerEvents="none" style={[styles.scenery, { top: -reach.top, left: -reach.left, right: -reach.right, height: reach.top + 160 }]}>
+        <Image source={MOON} fadeDuration={0} style={[styles.moon, { right: reach.right - 47, top: reach.top - 59 }]} />
+      </View>
       {/* Clipped to the board and its reach: the copies waiting off to the
           right made a web page three screens wide. */}
-      <View
-        pointerEvents="none"
-        style={[styles.hills, { left: -reach.left, width: state.width + reach.left + reach.right, height: groundY + 2 }]}
-      >
-        {[-1, 0, 1, 2].map((copy) => (
-          <View
-            key={copy}
-            style={[
-              styles.hill,
-              {
-                backgroundColor: c.hill,
-                top: groundY - 70,
-                transform: [{ translateX: reach.left + hillShift + copy * (state.width + 220) }],
-              },
-            ]}
-          />
-        ))}
+      <View pointerEvents="none" style={[styles.scenery, { top: groundY - 238, left: -reach.left, width: span, height: 238 + GROUND }]}>
+        <Strip source={RIDGES} span={span} height={240} top={-2} shift={state.distance * 0.05} />
+        <Strip source={RUINS} width={TILE} span={span} height={210} top={28} shift={state.distance * 0.15} />
+        <Strip source={PATH} span={span} height={GROUND} top={238} shift={state.distance} />
       </View>
-      <View
-        style={[
-          styles.ground,
-          { top: groundY, left: -reach.left, right: -reach.right, bottom: -reach.bottom, backgroundColor: c.ground, borderTopColor: c.groundLine },
-        ]}
-      >
-        <View style={[styles.dashes, { transform: [{ translateX: dashShift }] }]}>
-          {Array.from({ length: Math.ceil((state.width + reach.left + reach.right) / 40) + 2 }, (_, i) => (
-            <View key={`dash-${i}`} style={[styles.dash, { backgroundColor: c.groundLine }]} />
-          ))}
-        </View>
-      </View>
+      {reach.bottom > 0 ? (
+        <View style={[styles.under, { top: height, left: -reach.left, right: -reach.right, bottom: -reach.bottom, backgroundColor: c.ground }]} />
+      ) : null}
       <View style={[styles.clip, { width: state.width, height }]} pointerEvents="none">
         {state.obstacles.map((o) => (
           <ObstacleView key={o.id} o={o} groundY={groundY} />
@@ -359,13 +382,13 @@ export const RunnerGame = ({
 };
 
 const styles = StyleSheet.create({
-  moon: { position: "absolute", right: 36, top: 24, width: 34, height: 34, borderRadius: 17, opacity: 0.9 },
-  hills: { position: "absolute", top: 0, overflow: "hidden" },
-  hill: { position: "absolute", left: 0, width: 320, height: 140, borderRadius: 160 },
-  ground: { position: "absolute", borderTopWidth: 2, overflow: "hidden" },
+  moon: { position: "absolute", width: 200, height: 200 },
+  scenery: { position: "absolute", overflow: "hidden" },
+  strip: { position: "absolute", left: 0 },
+  tile: { position: "absolute", top: 0 },
+  surface: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, width: "100%", height: "100%" },
+  under: { position: "absolute" },
   clip: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
-  dashes: { flexDirection: "row", gap: 22, marginTop: 14 },
-  dash: { width: 18, height: 2, opacity: 0.5 },
   rock: {
     position: "absolute",
     left: 0,
@@ -375,6 +398,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 6,
     borderBottomLeftRadius: 2,
     borderBottomRightRadius: 2,
+    overflow: "hidden",
   },
   log: {
     position: "absolute",
@@ -382,6 +406,7 @@ const styles = StyleSheet.create({
     top: 0,
     borderWidth: 2,
     borderRadius: 14,
+    overflow: "hidden",
     justifyContent: "center",
     paddingLeft: 6,
   },
@@ -392,17 +417,17 @@ const styles = StyleSheet.create({
     top: 0,
     borderWidth: 2,
     borderRadius: 11,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
+    overflow: "hidden",
   },
-  beamEye: { width: 4, height: 4, borderRadius: 2 },
   bar: { position: "absolute", left: 0, top: 0, borderWidth: 2, borderRadius: 2, overflow: "hidden" },
   barStripe: { position: "absolute", width: 6, transform: [{ rotate: "35deg" }], opacity: 0.75 },
+  barShade: { position: "absolute", left: 0, right: 0, bottom: 0, height: "30%", opacity: 0.45 },
   hang: { position: "absolute", left: 0, top: 0 },
-  vine: { position: "absolute", top: 0, bottom: 10, width: 4, borderRadius: 2 },
-  leaves: { position: "absolute", left: -4, right: -4, bottom: 0, height: 22, borderRadius: 11, borderWidth: 2 },
+  vine: { position: "absolute", top: 0, width: 12 },
+  stem: { borderRadius: 6, backgroundColor: c.vine },
+  /** Its own colour too: what you hit shows before its picture loads. */
+  leaves: { position: "absolute", left: -4, bottom: 0, height: 22 },
+  clump: { borderRadius: 11, backgroundColor: c.vine },
   man: { position: "absolute", left: 0, top: 0 },
   standBox: { width: RUNNER.width, height: RUNNER.standHeight },
   slideBox: { width: 40, height: RUNNER.slideHeight },

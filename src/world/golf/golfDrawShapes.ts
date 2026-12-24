@@ -18,6 +18,7 @@ export const sideTone = (nx: number, nz: number) => -0.27 + 0.2 * Math.max(0, nx
 
 const SLIVER = 0.2;
 const SEAM = 0.012;
+const WELL_POINTS = 14;
 const area = (pts: readonly Pt[]) => {
   let sum = 0;
   for (let i = 0; i < pts.length; i++) {
@@ -57,6 +58,26 @@ export class Pen {
   disc([x, y, z]: Vec3, r: number, fill: string) {
     const at = this.cam.project([x, y, z]);
     this.out.push({ kind: "ellipse", cx: at.x, cy: at.y, rx: r * at.scale, ry: r * at.scale * Math.sin((this.cam.tilt * Math.PI) / 180), fill });
+  }
+
+  well([x, y, z]: Vec3, r: number, deep: number, fill: string) {
+    const mouth = this.cam.project([x, y, z]);
+    const low = this.cam.project([x, y - deep, z]);
+    const wide = r * mouth.scale;
+    const tall = wide * Math.sin((this.cam.tilt * Math.PI) / 180);
+    const [dx, dy] = [low.x - mouth.x, low.y - mouth.y];
+    const [aside, below] = [dx / wide, dy / tall];
+    const half = Math.hypot(aside, below) / 2;
+    if (half >= 1) return;
+    const reach = Math.acos(half);
+    const from = Math.atan2(below, aside) - reach;
+    const pts = Array.from({ length: WELL_POINTS * 2 }, (_, n): Pt => {
+      const near = n < WELL_POINTS;
+      const turn = from + (2 * reach * (n % WELL_POINTS)) / (WELL_POINTS - 1);
+      const [across, down] = [Math.cos(turn) * wide, Math.sin(turn) * tall];
+      return near ? { x: mouth.x + across, y: mouth.y + down } : { x: mouth.x + dx - across, y: mouth.y + dy - down };
+    });
+    this.quad(pts, fill);
   }
 
   dot(at: Vec3, r: number, fill: string) {

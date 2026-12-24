@@ -184,8 +184,20 @@ const CAST_ASKS = 4;
 const MAX_MONSTERS = 20;
 /** The most on the biggest maps, whoever is there: each one costs every phone in the map a view. */
 const MOST_MONSTERS = 24;
-/** `ground`: the map's walkable ground against the first layout's (`groundShare`), so monsters stand as near each other on a map of any size. */
-export const monsterCount = (people: number, ground = 1) => Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people)) * ground));
+/**
+ * From this many people a map holds what it did before 23 Dec 2026. With fewer left on a map still over its count, a
+ * kind whose last one is beaten comes back all the same, so no quest waits for others to be beaten (Fable on #1060).
+ */
+const FULL_FROM = 4;
+/**
+ * 5 for one person, 8 for two, 11 for three, then 6 and 2 a person (Daniel, 23 Dec 2026: "have less mobs on the area at
+ * default (unless more people join)"). `ground`: the map's walkable ground against the first layout's (`groundShare`),
+ * so monsters stand as near each other on a map of any size.
+ */
+export const monsterCount = (people: number, ground = 1) => {
+  const there = Math.max(1, people);
+  return Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * there, 2 + 3 * there) * ground));
+};
 
 export type MonsterKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "clockwork-porter" | "fuse-sprite" | "runaway-engine";
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
@@ -300,11 +312,6 @@ export type MoveSpec = {
   weave?: { depth: number; everyMs: number; lead: number };
   /** A dive's quick retreat (the bat): for `ms` after it takes off again it flies at `pace` times its chase speed. */
   retreat?: { ms: number; pace: number };
-  /**
-   * A dive's shock wave (the eagle): `ms` after it lands, everyone outside its ring but within `radius` of the mark is
-   * hit for `damage` and thrown out from the middle.
-   */
-  wave?: { ms: number; radius: number; damage: { min: number; max: number }; knockback: number };
   /** Its bites heal it (the bat): by this share of the HP they take. */
   drains?: number;
   /** A strafe (the hawk): its lane runs on this far past whoever it aims at, no further than `reach`. */
@@ -390,7 +397,7 @@ export type Move = {
   shots?: Shot[];
   step?: number;
   landed?: number;
-  /** Set by a room that has the fliers' own attacks (#984): a phone draws an eagle's wave, or a bat's new ring, only then. */
+  /** Set by a room that has the fliers' own attacks (#984): a phone draws the eagle's longer dive, or a bat's new ring, only then. */
   flyers?: true;
 };
 
@@ -564,12 +571,15 @@ export const HAWK_HIGH = 2.2;
  * Every flier its own flight and its own attack (Daniel, 16 and 19 Dec 2026: "I want all the flying monsters to have
  * different methods of attack and flying", "wisp is a good example of a different attacking pattern").
  *
- * The hawk hangs in the air 3 units off you (no circling), then strafes: a low pass in a straight line through whoever it
+ * They stay close between attacks (Daniel, 23 Dec 2026: "I don't want the hawk to fly so far away before it attacks"):
+ * closer, not more often.
+ *
+ * The hawk hangs in the air 2.4 units off you (no circling), then strafes: a low pass in a straight line through whoever it
  * chases and 0.6 on past them, hitting everyone it flies through and shoving them out of its path (a lane, not a ring),
- * and lands there, near enough to hit. At most 8 units in 600 ms keeps each 100 ms snapshot under the 1.5-unit snap of
+ * and lands there, near enough to hit. At most 5 units in 600 ms keeps each 100 ms snapshot under the 1.5-unit snap of
  * older phones.
  */
-const HAWK_STRAFE: MoveSpec = { kind: "charge", windupMs: MOVE_WINDUP_MS, flightMs: 600, gapMs: { min: 2900, max: 4300 }, triggerRange: 6, reach: 8, past: 0.6, radius: 0.75, damage: { min: 58, max: 66 }, knockback: 0.5, lowMs: 2500, high: HAWK_HIGH, hover: 3 };
+const HAWK_STRAFE: MoveSpec = { kind: "charge", windupMs: MOVE_WINDUP_MS, flightMs: 600, gapMs: { min: 2900, max: 4300 }, triggerRange: 4.4, reach: 5, past: 0.6, radius: 0.75, damage: { min: 58, max: 66 }, knockback: 0.5, lowMs: 2500, high: HAWK_HIGH, hover: 2.4 };
 /**
  * The bat flits round you on a zig-zag, turning back every second, then bites in a burst: three quick swoops in a row,
  * each curving in on an arc from alternate sides to where you stand then and pulling up after, the first with the usual wind-up and the next two with a short one. Each bite heals it by a quarter of the HP it
@@ -577,19 +587,20 @@ const HAWK_STRAFE: MoveSpec = { kind: "charge", windupMs: MOVE_WINDUP_MS, flight
  */
 const BAT_FLURRY: MoveSpec = { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 250, gapMs: { min: 3050, max: 4650 }, triggerRange: 4.5, reach: 4.5, radius: 0.9, damage: { min: 34, max: 37 }, knockback: 0.45, lowMs: 2400, high: 1.5, weave: { depth: 0.36, everyMs: 1050, lead: 0.5 }, retreat: { ms: 700, pace: 1.8 }, chain: { count: 3, windupMs: 300 }, drains: 1 / 4 };
 /**
- * The eagle soars on its wide, high circle, stoops onto its mark and hits the ground so hard a shock wave runs out from
- * it: whoever stood near the ring, not in it, is caught a moment later and thrown clear.
+ * The eagle soars on its high circle and stoops onto its mark, hurting only whoever is in the red ring (Daniel, 23 Dec
+ * 2026: "I just want the red circle"; it had a shock wave round it for four days). Its gap is what its longer climb out to
+ * a 6-unit circle and that wave used to take, so it still never attacks sooner than 9.55 s after its last.
  */
-const EAGLE_STOOP: MoveSpec = { kind: "dive", windupMs: 850, flightMs: 650, gapMs: { min: 5000, max: 7500 }, triggerRange: 7, reach: 7, radius: 1.1, damage: { min: 102, max: 115 }, knockback: 1.05, lowMs: 2500, orbit: 6, high: 3.2, stoop: true, wave: { ms: 600, radius: 2.0, damage: { min: 44, max: 50 }, knockback: 1.5 } };
+const EAGLE_STOOP: MoveSpec = { kind: "dive", windupMs: 850, flightMs: 650, gapMs: { min: 8050, max: 9000 }, triggerRange: 4.4, reach: 4.4, radius: 1.1, damage: { min: 102, max: 115 }, knockback: 1.05, lowMs: 2500, orbit: 3.2, high: 3.2, stoop: true };
 /**
  * The vulture glides high in long straight passes back and forth over you, and drops bones on you from up there: three,
  * each at where you stand when it lets go, landing as it glides on. Then it comes down beside the last to pick at it, the time to hit it.
  */
-const VULTURE_BONES: MoveSpec = { kind: "barrage", windupMs: MOVE_WINDUP_MS, flightMs: 550, gapMs: { min: 2650, max: 4050 }, triggerRange: 6.5, reach: 6.5, radius: 0.95, damage: { min: 41, max: 46 }, knockback: 0.3, shots: { count: 3, everyMs: 450 }, lowMs: 2800, high: 2.7, glide: { radius: 3.5, pace: 0.85 }, passes: 4 };
+const VULTURE_BONES: MoveSpec = { kind: "barrage", windupMs: MOVE_WINDUP_MS, flightMs: 550, gapMs: { min: 2650, max: 4050 }, triggerRange: 5, reach: 5, radius: 0.95, damage: { min: 41, max: 46 }, knockback: 0.3, shots: { count: 3, everyMs: 450 }, lowMs: 2800, high: 2.7, glide: { radius: 3.5, pace: 0.85 }, passes: 3 };
 /**
  * The dive each of these fliers made before 19 Dec 2026, which older phones still draw. A room from before then still
  * sends them, so a phone draws them from here until its room catches up (`moveSpecFor`); the room never makes them.
- * The eagle's had no shock wave and the bat's ring was 1.0 (CodeRabbit on #984: draw only what the room will do).
+ * The eagle's was quicker and the bat's ring was 1.0 (CodeRabbit on #984: draw only what the room will do).
  */
 const DIVES_BEFORE: Partial<Record<MonsterKind, MoveSpec>> = {
   eagle: { kind: "dive", windupMs: MOVE_WINDUP_MS, flightMs: 500, gapMs: { min: 3000, max: 4600 }, triggerRange: 7, reach: 7, radius: 1.1, damage: { min: 102, max: 115 }, knockback: 1.05, lowMs: 2500, orbit: 6, high: 3.2, stoop: true },
@@ -1421,7 +1432,7 @@ export const moveSpecOf = (kind: MonsterKind, moveKind: MoveKind): MoveSpec | un
 };
 /**
  * The spec to draw a move by: a flier's dive that a room from before 19 Dec sent (no `flyers` on it) is its old one,
- * so a phone ahead of its room draws no eagle wave the room won't make and the bat's old ring (CodeRabbit on #984).
+ * so a phone ahead of its room draws the eagle's quicker dive and the bat's old ring (CodeRabbit on #984).
  */
 export const moveSpecFor = (kind: MonsterKind, move: Pick<Move, "kind" | "flyers">): MoveSpec | undefined =>
   (move.kind === "dive" && !move.flyers ? DIVES_BEFORE[kind] : undefined) ?? moveSpecOf(kind, move.kind);
@@ -1430,8 +1441,8 @@ export const windupOf = (spec: Pick<MoveSpec, "windupMs" | "chain">, move: Pick<
 /** When a barrage's `n`th coconut (from 0) is thrown. */
 export const shotAt = (spec: Pick<MoveSpec, "windupMs" | "shots">, move: Pick<Move, "at">, n: number) => move.at + spec.windupMs + n * (spec.shots?.everyMs ?? 0);
 /** How long a move lasts from the start of its wind-up to its last landing. */
-export const moveLasts = (spec: Pick<MoveSpec, "windupMs" | "flightMs" | "chain" | "shots" | "wave">, move: Pick<Move, "step">) =>
-  windupOf(spec, move) + (spec.shots ? (spec.shots.count - 1) * spec.shots.everyMs : 0) + spec.flightMs + (spec.wave?.ms ?? 0);
+export const moveLasts = (spec: Pick<MoveSpec, "windupMs" | "flightMs" | "chain" | "shots">, move: Pick<Move, "step">) =>
+  windupOf(spec, move) + (spec.shots ? (spec.shots.count - 1) * spec.shots.everyMs : 0) + spec.flightMs;
 /**
  * A star's rings: `rays.count` rays from where the monster stands, the first toward `move.to`,
  * a ring at each of `rays.at` units along each. Rings off the map or on a block are left out.
@@ -1452,9 +1463,10 @@ export const starMarks = (spec: Pick<MoveSpec, "rays">, move: Pick<Move, "from" 
 };
 /**
  * How long each of The Mountains' attacks lasted, wind-up to last landing, before 23 Dec 2026. A phone times the mark on
- * the ground from its own copy of the table, so one from before then would take the mark away before the hit lands.
+ * the ground from its own copy of the table, so one from before then would take the mark away before the hit lands. The
+ * eagle's is to its ring's landing: the shock wave 600 ms after it is gone from the room.
  */
-const LASTED_BEFORE: Partial<Record<MonsterKind, number>> = { "mountain-goat": 900, wolf: 860, eagle: 1700, yeti: 1400 };
+const LASTED_BEFORE: Partial<Record<MonsterKind, number>> = { "mountain-goat": 900, wolf: 860, eagle: 1100, yeti: 1400 };
 /** How much later to tell such a phone the attack began, so its mark goes as the hit lands. */
 export const laterForOlder = (kind: MonsterKind): number => {
   const before = LASTED_BEFORE[kind];
@@ -3476,10 +3488,13 @@ const packSpot = (field: Field, kind: MonsterKind): Spot | null => {
   return near.every((p) => Math.hypot(p.x - spot.x, p.z - spot.z) >= SPAWN_CLEAR) ? spot : null;
 };
 
+/** As many of its rarest kind as a map had for one person before 23 Dec 2026, if there is room: quests ask for them. */
+const LEAST_OF_A_KIND = 2;
 /**
  * How many of a map's `want` monsters are each kind: split by how often the
  * map lists the kind (["blue-snail", "blue-snail", "red-snail"] is 2 to 1),
- * rounded by largest remainder, ties to the kind listed first.
+ * rounded by largest remainder, ties to the kind listed first. Where that leaves a kind under LEAST_OF_A_KIND, it takes
+ * places from the kind with the most.
  */
 export const monsterShares = (map: PlainsMap, want: number): Map<MonsterKind, number> => {
   const listed = PLAINS[map].monsters;
@@ -3493,6 +3508,14 @@ export const monsterShares = (map: PlainsMap, want: number): Map<MonsterKind, nu
     if (left <= 0) break;
     shares.set(kind, (shares.get(kind) ?? 0) + 1);
     left--;
+  }
+  const least = Math.min(LEAST_OF_A_KIND, Math.floor(want / shares.size));
+  for (const kind of shares.keys()) {
+    while ((shares.get(kind) ?? 0) < least) {
+      const [most, count] = [...shares].reduce((a, b) => (b[1] > a[1] ? b : a));
+      shares.set(most, count - 1);
+      shares.set(kind, (shares.get(kind) ?? 0) + 1);
+    }
   }
   return shares;
 };
@@ -3510,8 +3533,8 @@ const kindsHeld = (field: Field) => {
  * share, else the kind furthest under its share. A field left lopsided (by
  * people leaving, or a room from before shares) evens out as kills happen.
  */
-/** How many monsters a map holds for this many people: by its ground, and its `crowd` where its shape needs more. */
-export const monstersFor = (map: PlainsMap, people: number) => monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1));
+/** How many monsters a map holds for this many people: by its ground, and its `crowd` where its shape needs more; never fewer than its kinds, so `monsterShares` has a place for each and every quest's monster is there. */
+export const monstersFor = (map: PlainsMap, people: number) => Math.max(new Set(PLAINS[map].monsters).size, monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1)));
 const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monstersFor(field.map, Object.keys(field.fighters).length) : 0);
 
 const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind => {
@@ -3530,8 +3553,9 @@ const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind =
   return best;
 };
 
-const spawn = (field: Field, owed?: MonsterKind) => {
-  const kind = kindToSpawn(field, owed);
+/** `back`: `owed` itself, on a map still over its count since people left. */
+const spawn = (field: Field, owed?: MonsterKind, back = false) => {
+  const kind = back && owed !== undefined ? owed : kindToSpawn(field, owed);
   // The draw that used to pick the kind, kept so spots, headings and every pinned replay stay as they were.
   random(field);
   const at = packSpot(field, kind) ?? spawnSpot(field);
@@ -3769,10 +3793,9 @@ const endDive = (field: Field, m: Monster, gap: Gap) => {
 };
 
 /**
- * A flier's attack that has already let go of what lands: an eagle waiting on its mark for its wave, or a vulture with
- * bones falling. It still lands when whoever it chased is gone; only an attack not yet let go is called off.
+ * A flier's attack that has already let go of what lands: a vulture with bones falling. It still lands when whoever it chased is gone; only an attack not yet let go is called off.
  */
-const committed = (m: Monster) => m.move !== null && m.move !== undefined && (m.move.landed === 1 || (m.move.shots?.length ?? 0) > 0);
+const committed = (m: Monster) => m.move !== null && m.move !== undefined && (m.move.shots?.length ?? 0) > 0;
 
 export const removeFighter = (field: Field, id: string) => {
   delete field.fighters[id];
@@ -6553,12 +6576,10 @@ export const inMoveMark = (move: Pick<Move, "kind" | "from" | "to">, radius: num
   markShape(move.kind) === "lane" ? toSegment(p, move.from, move.to) <= radius : Math.hypot(p.x - move.to.x, p.z - move.to.z) <= radius;
 
 /**
- * Whether a flier's move is one it makes since 19 Dec 2026: the hawk's strafe, the vulture's bones, the bat's later
- * bites and the eagle's shock wave (`WAVE_MOVE`). A phone from before draws none of them.
+ * Whether a flier's move is one it makes since 19 Dec 2026: the hawk's strafe, the vulture's bones and the bat's
+ * later bites. A phone from before draws none of them.
  */
 export const newFlierMove = (kind: MonsterKind, move: Pick<Move, "kind" | "step">) => flightOf(kind) !== undefined && (move.kind !== "dive" || (move.step ?? 0) > 0);
-/** Stands for the eagle's shock wave in `newFlierMove`. */
-const WAVE_MOVE: Pick<Move, "kind" | "step"> = { kind: "dive", step: 1 };
 /** Whether `f` can be hurt by `m`'s move: nobody is hurt by what their phone can't draw (`flyersBefore`). */
 const hurtByMove = (field: Field, f: Fighter, m: Monster, move: Pick<Move, "kind" | "step">, pastGuard = false) =>
   !(f.dead || f.away || (!pastGuard && field.now < f.guardUntil) || piercing(field, f) || isSafe(f, field.now) || !fightsWith(f, m) || (f.flyersBefore === true && newFlierMove(m.kind, move)));
@@ -6693,16 +6714,6 @@ const landFlier = (field: Field, m: Monster, spec: MoveSpec) => {
   m.lowUntil = field.now + (spec.lowMs ?? 0);
 };
 
-/** The eagle's shock wave: whoever is outside its ring but within `wave.radius` of the mark, thrown out from the middle. */
-const waveLands = (field: Field, m: Monster, move: Move, wave: NonNullable<MoveSpec["wave"]>, inner: number, events: FieldEvent[]) => {
-  events.push({ kind: "landed", monster: m.id, move: move.kind, x: move.to.x, z: move.to.z, radius: wave.radius });
-  for (const f of Object.values(field.fighters)) {
-    const off = Math.hypot(f.x - move.to.x, f.z - move.to.z);
-    if (off <= inner || off > wave.radius || !hurtByMove(field, f, m, WAVE_MOVE)) continue;
-    hurtWith(field, f, m, moveRoll(f, m, wave.damage), wave.knockback, events, move.to);
-  }
-};
-
 /** The move's wind-up and flight: a lunge carries the monster along its lane; whoever is in the mark when it lands is hit. */
 const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: FieldEvent[]) => {
   if (spec.kind === "barrage") {
@@ -6721,14 +6732,6 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
     m.x = move.from.x + (move.to.x - move.from.x) * t;
     m.z = move.from.z + (move.to.z - move.from.z) * t;
     if (spec.kind === "charge") trample(field, m, was, move, spec, events);
-  }
-  // The eagle hit its ring as it landed (`landed`); its shock wave runs out `wave.ms` later, and then it is done.
-  if (spec.wave && move.landed === 1) {
-    if (field.now < flyFrom + spec.flightMs + spec.wave.ms) return;
-    waveLands(field, m, move, spec.wave, spec.radius, events);
-    restAfterMove(field, m, spec.gapMs);
-    landFlier(field, m, spec);
-    return;
   }
   if (spec.kind === "avalanche" && field.now >= flyFrom) rollBoulders(field, m, move, spec, (field.now - flyFrom) / spec.flightMs, events);
   if (field.now < flyFrom + spec.flightMs) return;
@@ -6760,8 +6763,7 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
     lightsOut(field, m, events);
     return;
   }
-  if (spec.wave) move.landed = 1;
-  else restAfterMove(field, m, spec.gapMs);
+  restAfterMove(field, m, spec.gapMs);
   // Which bite of a burst landed (the bat's), so older phones can be sent the first, which they draw.
   events.push({ kind: "landed", monster: m.id, move: spec.kind, x: move.to.x, z: move.to.z, radius: spec.radius, ...(move.step ? { step: move.step } : {}) });
   // The hawk touches down at the far end of its strafe.
@@ -6788,7 +6790,7 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
   const step = (move.step ?? 0) + 1;
   const chased = field.fighters[move.chases ?? ""];
   const bitesOn = spec.kind === "dive" && spec.chain !== undefined && step < spec.chain.count && chased !== undefined && !chased.dead && fightsWith(chased, m) && Math.hypot(chased.x - m.x, chased.z - m.z) <= spec.reach;
-  if (spec.kind === "dive" && !spec.wave && !bitesOn) landFlier(field, m, spec);
+  if (spec.kind === "dive" && !bitesOn) landFlier(field, m, spec);
   // The wisp slips away after the ember lands. The regular blink step respects pins, stuns and walls.
   if (m.kind === "cave-wisp") m.nextBlinkAt = field.now;
   // Down off the roof where the Crystal Spider dropped.
@@ -7715,6 +7717,7 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     for (let i = 0; i < due.length; i++) {
       const owed = field.owed.shift();
       if (regularMonsterCount(field) < want) spawn(field, owed);
+      else if (owed !== undefined && Object.keys(field.fighters).length < FULL_FROM && !field.monsters.some((m) => m.kind === owed)) spawn(field, owed, true);
     }
   }
   fillMonsters(field);

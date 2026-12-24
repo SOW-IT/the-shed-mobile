@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { solveHole } from "../src/lib/golf/testSolver";
 import { sydneyToday } from "../shared/forms";
-import { courseFor, GOLF_RULES, MAX_HITS, NINE } from "../shared/golf/course";
+import { courseFor, EIGHTEEN, GOLF_RULES, MAX_HITS, NINE } from "../shared/golf/course";
+import { mostHitsOn } from "../shared/golf/round";
 import type { Shot } from "../shared/golf/physics";
 import { GOLF_DAY_COINS, START_COINS } from "../shared/coins";
 import { sydneyMidnight } from "../shared/farm";
@@ -82,6 +83,18 @@ describe("sending a round", () => {
     expect(await anna.query(api.golf.myRound, { course: today })).toBeNull();
   });
 
+  test("the eighteen keep your best round on a board of their own", async () => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    const worse = courseFor(EIGHTEEN).holes.map((hole) => Array.from({ length: mostHitsOn(hole) }, () => [...FEEBLE]));
+    const better = worse.map((shots, i) => (i === 0 ? (solveHole(courseFor(EIGHTEEN).holes[0], MAX_HITS) ?? []).map((shot) => [...shot]) : shots));
+    const send = (shots: number[][][]) => anna.mutation(api.golf.submitRound, { course: EIGHTEEN, rules: GOLF_RULES, shots });
+    expect(await send(better)).toEqual({ status: "counted", hits: hitsIn(better) });
+    expect(await send(worse)).toEqual({ status: "kept", hits: hitsIn(better) });
+    expect(await anna.query(api.golf.myRound, { course: NINE })).toBeNull();
+    expect((await anna.query(api.golf.board, { course: EIGHTEEN, paginationOpts: page })).page.map(({ score }) => score)).toEqual([hitsIn(better)]);
+  });
+
   test("it needs an account", async () => {
     await expect(newConvex().mutation(api.golf.submitRound, { course: today, rules: GOLF_RULES, shots: worst(today) })).rejects.toThrow();
   });
@@ -112,6 +125,7 @@ describe("a day's results", () => {
     await seed(t, ANNA, old, 20);
     await seed(t, ANNA, today, 20);
     await seed(t, ANNA, NINE, 30);
+    await seed(t, ANNA, EIGHTEEN, 80);
     const anna = asUser(t, ANNA);
     expect(await anna.query(api.golf.daysAround, { day: today })).toEqual({ earlier: old, later: null });
     expect(await anna.query(api.golf.daysAround, { day: yesterday })).toEqual({ earlier: old, later: today });
@@ -165,6 +179,7 @@ describe("the day's prize", () => {
     const t = newConvex();
     await seed(t, ANNA, today, 1);
     await seed(t, ANNA, NINE, 20, midnight - 1);
+    await seed(t, ANNA, EIGHTEEN, 60, midnight - 1);
     await t.mutation(internal.golf.payDayWinner, {});
     expect(await prizes(t)).toEqual([]);
   });

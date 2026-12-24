@@ -8,6 +8,42 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.240] - 2026-12-24
+
+### Changed
+- **The Plains: fewer monsters when few people are there.** On your own a map holds about 40% fewer monsters (The Plains 1 has 5, was 8; The Mountains 1 has 8, was 13), and with two or three people a few fewer. More come as soon as someone joins, and with four or more people nothing changes. Every kind of monster a map has is still there, bosses come as before, and quests, EXP, coins and drops are the same.
+
+## [2.17.239] - 2026-12-24
+
+### Changed
+- **Slicer has painted produce.** You see what's inside each piece as you cut it, over soft clouds and far-off treetops.
+- **Crossing has painted traffic.** Tractors, mowers, hay trailers and the garden train pass over grass, gravel paths and rippling water.
+
+## [2.17.238] - 2026-12-24
+
+### Changed
+- **Mystic Man runs through a moonlit wood.** Old ruins drift by as you pass carved stones, mossy logs and leafy vines.
+- **Shooter flies above the clouds at night.** It has a proper plane and four enemies you can tell apart by shape.
+- **Stack is a harvest farm.** Stack real straw bales and watch the sky turn from afternoon to sunset to stars as you climb.
+- **Hop's gondolas show their speed more clearly.** More of each one is in its speed colour. Pale blue platforms are ice that cracks, not platforms that move.
+- **Flap's posts keep their iron straps the same size**, however tall the post is.
+
+### Fixed
+- **Hop's ledges always show on a slow connection.** On the web, its ledges, springs and climber are plain shapes until their pictures load. Before, you couldn't see them.
+
+## [2.17.237] - 2026-12-24
+
+### Added
+- **Eighteen Holes in Mini Golf.** The nine you know, then nine much harder
+  ones: long snaking lanes, narrow paths over water, double jumps, tunnels that
+  lead the wrong way and plenty of moving parts. It has its own leaderboard, and
+  the last nine allow up to 12 hits a hole.
+
+### Fixed
+- **Mini Golf's course looks level from the side.** The view no longer leans
+  towards the ends of a long hole, turning settles on square-on views, and the
+  hole now looks like a hole from every angle.
+
 ## [2.17.236] - 2026-12-24
 
 ### Changed

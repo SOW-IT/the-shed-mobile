@@ -2,7 +2,7 @@
 // The eagle and the bat fly their own way, not the hawk's (Daniel, 10 Dec; docs/plains/DESIGN.md, "The eagle and the
 // bat fly their own way"). One seeded Warrior goes to The Ruins 1 and another to The Mountains 2; each walks up to a bat
 // or an eagle, hits it so it takes off after them, and stands still while it circles and dives. From the room's frames it
-// checks how each circles (the bat's zig-zag and the eagle's wide steady circle) and that each dives, and photographs
+// checks how each circles (the bat's zig-zag and the eagle's steady circle) and that each dives, and photographs
 // each circling, winding up and diving. shared/plainsFlyers.test.ts tests the same in the room.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
@@ -63,7 +63,7 @@ const CIRCLE_WAIT_MS = 45_000;
 const BAT_CIRCLE_WAIT_MS = 150_000;
 const DIVE_WAIT_MS = 20_000;
 // Each dives after its own wind-up (`windupMs`, shared/plains.ts). The dive is photographed this share of the way
-// through its flight, when the bird is near the Warrior (the eagle sets off from 6 or more away, off the screen).
+// through its flight, when the bird is near the Warrior (the eagle sets off from about 3 away).
 const DIVE_SHOT_SHARE = 0.6;
 // A turn back counts only after a leg that went at least this far round the Warrior (radians, 20 degrees), so a jitter
 // or a bob in and out isn't one: the bat's legs go about 40 degrees (shared/plainsFlyers.test.ts).
@@ -79,11 +79,10 @@ const BIRDS = [
   // the drawn bat is too smoothed to time it. Its dives start each leg afresh, so when they come close together 6 s can
   // hold too few whole legs (1 turn counted on 12 Dec 2026): short of 2 turns it is watched on, for 18 s at most.
   { kind: "bat", plural: "bats", seat: 0, circleMs: 6_000, turnsWanted: 2, longestMs: 18_000, map: "ruins1", title: "The Ruins 1", weaves: true, windupMs: 600, flightMs: 250, settleMs: 1_100, nearest: 0.2, mostly: 1.5, far: { min: 0, max: 3.6 } },
-  // The eagle: its wide circle (orbit 6) one way round. It climbs out to it from beside the Warrior over 5 s or so
-  // (slower since 23 Dec 2026) and then dives, so it is watched for 8 s, over two climbs, and must get wide without turning back: past 3.5, well out of the
-  // hawk's and the bat's 2.4 (a slow climb on CI reached 3.18 in 3 s). In 150 simulated
-  // rooms sampled every 300 ms, one climb got 3.8 or more out.
-  { kind: "eagle", plural: "eagles", seat: 1, circleMs: 8_000, map: "mountains2", title: "The Mountains 2", weaves: false, windupMs: 850, flightMs: 650, settleMs: 0, nearest: 0, mostly: 0, far: { min: 3.5, max: 7.5 } },
+  // The eagle: its circle (orbit 3.2; it was 6 until Daniel, 23 Dec 2026: "I don't want the hawk to fly so far away before
+  // it attacks") one way round. It is out there 2.4 s after it takes off, and is watched for 8 s, over two climbs: past
+  // 2.6, wider than the hawk's 2.4, and never past 4.4, without turning back.
+  { kind: "eagle", plural: "eagles", seat: 1, circleMs: 8_000, map: "mountains2", title: "The Mountains 2", weaves: false, windupMs: 850, flightMs: 650, settleMs: 0, nearest: 0, mostly: 0, far: { min: 2.6, max: 4.4 } },
 ];
 
 mkdirSync(OUT, { recursive: true });
@@ -482,5 +481,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains flyers: the bat zig-zags close; the eagle circles wide and steady; both dive at the Warrior." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains flyers: the bat zig-zags close; the eagle circles close and steady; both dive at the Warrior." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);

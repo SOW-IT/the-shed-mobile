@@ -327,7 +327,7 @@
     },
     "games": {
       "files": [
-        "assets/images/arcade/flap-*.png",
+        "assets/images/arcade/{flap,shooter}-*.png",
         "convex/{gameScores,gameScoreData,gameCharacters,gamePlayers}.ts",
         "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory,cafeAlike,cafeStones}.ts",
         "src/app/games/**",
@@ -372,6 +372,7 @@
         "game-leaderboard-button",
         "game-no-swipe-back",
         "game-over-back",
+        "game-pieces",
         "games-landscape",
         "guest-games",
         "leaderboard-hub",
@@ -435,6 +436,7 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/runner-*.png",
         "src/components/games/{RunnerGame,MysticMan}.tsx",
         "src/lib/games/runner*.ts"
       ],
@@ -557,6 +559,7 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/crossing-*.png",
         "src/components/games/CrossingGame.tsx",
         "src/lib/games/{crossing,crossingTuning}.ts",
         "src/world/CrossingStage.tsx"
@@ -654,6 +657,9 @@
       "routes": [
         "/games/golf",
         "/games/golf?hole=1",
+        "/games/golf?hole=12",
+        "/games/golf?hole=16",
+        "/games/golf?hole=18",
         "/games/golf?hole=5",
         "/games/golf?hole=8"
       ],
@@ -726,8 +732,9 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/{stack-*,runner-moon}.png",
         "src/components/games/StackGame.tsx",
-        "src/lib/games/{stack,stackTuning}.ts"
+        "src/lib/games/{stack,stackSky,stackTuning}.ts"
       ],
       "routes": [
         "/games/leaderboard?game=stack",
@@ -743,6 +750,7 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/{slicer-*,stack-cloud}.png",
         "src/components/games/SlicerGame.tsx",
         "src/lib/games/slicer.ts",
         "src/world/SlicerStage.tsx"

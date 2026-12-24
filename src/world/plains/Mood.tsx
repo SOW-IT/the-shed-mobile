@@ -230,13 +230,3 @@ const styles = StyleSheet.create({
   // The bake has worked out how its light adds to the snow (scripts/plains-mood.mjs), so it needs no blending.
   pool: { position: "absolute", left: -POOL_SIZE / 2, top: -POOL_SIZE / 2, width: POOL_SIZE, height: POOL_SIZE },
 });
-
-/**
- * A monster's warning, on every map: a light line in a dark one, so one of the two stands out by lightness on open dusk,
- * on ground a skill lights and to someone who can't tell red from it. `edge` and `fill` go over the ring's own.
- */
-export const warned = StyleSheet.create({
-  edge: { borderColor: colours.warnDeep },
-  fill: { backgroundColor: colours.warnFill },
-  line: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, overflow: "hidden", borderWidth: 2, borderColor: colours.warnLight },
-});

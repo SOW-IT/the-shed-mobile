@@ -50,7 +50,17 @@ export const leanTo = (from: View, turn: number, tilt: number): View => ({ ...fr
 
 const TURN_PER_PIXEL = 0.4;
 const TILT_PER_PIXEL = 0.24;
-export const draggedBy = (from: View, dx: number, dy: number): View => leanTo(from, from.turn - dx * TURN_PER_PIXEL, from.tilt + dy * TILT_PER_PIXEL);
+const SQUARE_WITHIN = 14;
+const nearSquare = (turn: number, bend: (share: number) => number): number => {
+  const square = Math.round(turn / 90) * 90;
+  const off = turn - square;
+  const share = Math.abs(off) / SQUARE_WITHIN;
+  return share < 1 ? square + Math.sign(off) * SQUARE_WITHIN * bend(share) : turn;
+};
+const settling = (turn: number) => nearSquare(turn, (share) => share * share);
+const unsettled = (turn: number) => nearSquare(turn, Math.sqrt);
+
+export const draggedBy = (from: View, dx: number, dy: number): View => leanTo(from, settling(unsettled(from.turn) - dx * TURN_PER_PIXEL), from.tilt + dy * TILT_PER_PIXEL);
 
 export const pinned = (view: View, unzoomed: Pt, to: Pt): View => ({ ...view, x: to.x - unzoomed.x * view.zoom, y: to.y - unzoomed.y * view.zoom });
 

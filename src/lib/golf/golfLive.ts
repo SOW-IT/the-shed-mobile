@@ -1,4 +1,4 @@
-import { ballAt, MAX_SHOT_TICKS, stepBall, struck, teeBall, TICK, type Ball, type Hole, type Outcome, type Shot } from "../../../shared/golf/physics";
+import { MAX_SHOT_TICKS, stepBall, struck, teeBall, TICK, timedOut, type Ball, type Hole, type Outcome, type Shot } from "../../../shared/golf/physics";
 import type { HolePlay } from "../../../shared/golf/round";
 import { eventsBetween, KEEP_EVENTS, TRAIL_EVERY, TRAIL_LENGTH, type At, type GolfEvent } from "./golfEffects";
 
@@ -31,8 +31,9 @@ export const passTime = (hole: Hole, live: Live, dt: number): Live => {
       rolled += 1;
       if (outcome === "lost") ball = live.from;
       if (outcome === "rolling" && rolled === MAX_SHOT_TICKS) {
-        ball = ballAt(hole, ball);
-        outcome = "stopped";
+        const rest = timedOut(hole, ball);
+        ball = rest ?? live.from;
+        outcome = rest ? "stopped" : "lost";
       }
     }
     tick += 1;
@@ -59,6 +60,6 @@ export const turnedAim = ({ dx, dz, power }: Aim, degrees: number, more: number)
 };
 
 export const holeWords = (hits: number, holed: boolean): string => {
-  if (!holed) return "Max 8 hits";
+  if (!holed) return `Max ${hits} hits`;
   return hits === 1 ? "Hole in one!" : `${hits} hits`;
 };

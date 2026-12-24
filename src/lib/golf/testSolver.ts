@@ -21,7 +21,7 @@ const byWater = (hole: Hole, x: number, z: number): boolean =>
 
 const mapped = new WeakMap<Hole, Map<number, number>>();
 
-const distances = (hole: Hole): Map<number, number> => {
+const distances = (hole: Hole, overWater = false): Map<number, number> => {
   const known = mapped.get(hole);
   if (known) return known;
   const centre = (n: number) => (Math.floor(n / CELL) + 0.5) * CELL;
@@ -38,13 +38,20 @@ const distances = (hole: Hole): Map<number, number> => {
       ]) {
         const at = { x: x + dx, z: z + dz };
         const cell = cellOf(at.x, at.z);
-        if (found.has(cell) || !groundAt(hole, at.x, at.z) || crosses(hole, at.x, at.z) || byWater(hole, at.x, at.z)) continue;
+        if (found.has(cell) || !groundAt(hole, at.x, at.z) || crosses(hole, at.x, at.z) || (!overWater && byWater(hole, at.x, at.z))) continue;
         found.set(cell, far * CELL);
         next.push(at);
+      }
+      for (const { from, to } of hole.tunnels) {
+        const mouth = { x: centre(from.x), z: centre(from.z) };
+        if (Math.hypot(x - to.x, z - to.z) > CELL || found.has(cellOf(mouth.x, mouth.z))) continue;
+        found.set(cellOf(mouth.x, mouth.z), far * CELL);
+        next.push(mouth);
       }
     }
     edge = next;
   }
+  if (!overWater && !found.has(cellOf(hole.tee.x, hole.tee.z))) return distances(hole, true);
   mapped.set(hole, found);
   return found;
 };
@@ -113,12 +120,13 @@ const swing = (turn: number, power: number, at: number): Shot => [
 
 export const sloppyHits = (hole: Hole, most: number, seed: number): number => {
   const far = distances(hole);
+  const furthest = Math.max(12, far.get(cellOf(hole.tee.x, hole.tee.z)) ?? 12);
   const noise = seededNoise(seed);
   const cost = (from: Ball, shot: Shot): number => {
     const { outcome, ball } = playShot(hole, from, shot);
     if (outcome === "holed") return 0;
     if (outcome === "lost") return 3;
-    return 1 + Math.min(12, far.get(cellOf(ball.x, ball.z)) ?? 12) * 0.12;
+    return 1 + (Math.min(furthest, far.get(cellOf(ball.x, ball.z)) ?? furthest) / furthest) * 1.44;
   };
   const slipped = (turn: number, power: number, at: number) => swing(turn + noise() * AIM_SLIP, power * (1 + noise() * POWER_SLIP), Math.max(0, Math.round(at + noise() * CLOCK_SLIP)));
   let ball = teeBall(hole);

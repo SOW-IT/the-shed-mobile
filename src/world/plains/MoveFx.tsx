@@ -4,8 +4,8 @@ import { plains as colours } from "../palette";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { MONSTER_ART, SPOIL_ART } from "./plainsArt";
 import { depthOf, laneOnScreen, TILT, type PlainsCamera } from "./plainsCamera";
-import { EDGE_ONLY, Streak } from "./fxParts";
-import { warned } from "./Mood";
+import { Streak } from "./fxParts";
+import { warned } from "./warned";
 
 type Spot = { x: number; z: number };
 
@@ -91,19 +91,7 @@ export const moveAim = (move: Move): Spot => move.shots?.at(-1)?.to ?? move.to;
 
 // Keep the outside edge on the room's hit radius. The symbols sit near the rim so
 // a fighter standing in the middle cannot hide the warning, even with the bird offscreen.
-const FlyerWarning = ({ kind, spec, r, k, fill }: { kind: MonsterKind; spec: MoveSpec; r: number; k: number; fill: number }) => {
-  // The eagle's shock wave: a second, wider ring round its mark, where whoever isn't in the mark is caught after.
-  if (spec.wave) {
-    const inner = r * (0.95 - fill * 0.58);
-    const outer = spec.wave.radius * k;
-    return (
-      <View style={styles.centre}>
-        <View style={{ ...EDGE_ONLY, position: "absolute", left: -inner, top: -inner * TILT, width: inner * 2, height: inner * 2 * TILT, borderRadius: inner, borderWidth: 2, borderColor: colours.warnLight }} />
-        <View style={{ ...EDGE_ONLY, position: "absolute", left: -outer - 1.5, top: -outer * TILT - 1.5, width: outer * 2 + 3, height: outer * 2 * TILT + 3, borderRadius: outer + 1.5, borderWidth: 5, borderColor: colours.warnDeep, opacity: 0.35 + 0.3 * fill }} />
-        <View testID="plains-move-wave" style={{ position: "absolute", left: -outer, top: -outer * TILT, width: outer * 2, height: outer * 2 * TILT, borderRadius: outer, borderWidth: 2, borderStyle: "dashed", borderColor: colours.warnLight, opacity: 0.6 + 0.4 * fill }} />
-      </View>
-    );
-  }
+const FlyerWarning = ({ kind, r, k, fill }: { kind: MonsterKind; r: number; k: number; fill: number }) => {
   if (kind === "bat") {
     return (
       <View style={styles.centre}>
@@ -128,15 +116,18 @@ const FlyerWarning = ({ kind, spec, r, k, fill }: { kind: MonsterKind; spec: Mov
   );
 };
 
-const Ring = ({ cam, at: spot, radius, fill, owner, kind, spec }: { kind?: MonsterKind; spec?: MoveSpec; cam: PlainsCamera; at: Spot; radius: number; fill: number; owner: number }) => {
+/** The birds' attacks are marked in plain red, with none of the outlines of `warned` (Daniel, 23 and 24 Dec 2026: "I just want the red circle", and for the hawk "the line with the arrows"). */
+const BIRDS: readonly MonsterKind[] = ["eagle", "hawk", "vulture"];
+
+const Ring = ({ cam, at: spot, radius, fill, owner, kind, plain = false }: { kind?: MonsterKind; /** Red alone: a bird's. */ plain?: boolean; cam: PlainsCamera; at: Spot; radius: number; fill: number; owner: number }) => {
   const at = cam.project([spot.x, 0, spot.z]);
   const width = radius * 2 * cam.k;
   const height = width * TILT;
   return (
-    <View pointerEvents="none" style={[styles.ring, warned.edge, { left: at.x - width / 2, top: at.y - height / 2, width, height, borderRadius: width / 2 }]} testID={markId(owner)}>
-      <View style={{ width: width * fill, height: height * fill, borderRadius: width / 2, backgroundColor: colours.warnFill }} />
-      <View style={[warned.line, { borderRadius: width / 2 }]} />
-      {kind && spec ? <FlyerWarning kind={kind} spec={spec} r={width / 2} k={cam.k} fill={fill} /> : null}
+    <View pointerEvents="none" style={[styles.ring, plain ? null : warned.edge, { left: at.x - width / 2, top: at.y - height / 2, width, height, borderRadius: width / 2 }]} testID={markId(owner)}>
+      <View style={{ width: width * fill, height: height * fill, borderRadius: width / 2, backgroundColor: plain ? colours.stompFill : colours.warnFill }} />
+      {plain ? null : <View style={[warned.line, { borderRadius: width / 2 }]} />}
+      {kind ? <FlyerWarning kind={kind} r={width / 2} k={cam.k} fill={fill} /> : null}
     </View>
   );
 };
@@ -152,25 +143,24 @@ const markId = (owner: number) => `plains-move-mark-${owner}`;
 export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCamera; map: PlainsMap; kind: MonsterKind; move: Move; now: number; owner: number }) => {
   const spec = moveSpecFor(kind, move);
   if (!spec) return null;
+  const plain = BIRDS.includes(kind);
   if (spec.kind === "barrage") {
     const flying = shotsInFlight(spec, move, now);
     // A flier's (the vulture's) first bone is marked from the start of its wind-up, where it will fall: the mark follows
     // whoever it chases until the bone is let go (Fable on #984).
     if (flying.length === 0 && flightOf(kind) === spec && !move.shots?.length && now < shotAt(spec, move, 0)) {
-      return <Ring cam={cam} at={move.to} radius={spec.radius} fill={Math.max(0.12, Math.min(1, (now - move.at) / spec.windupMs))} owner={owner} />;
+      return <Ring cam={cam} at={move.to} radius={spec.radius} fill={Math.max(0.12, Math.min(1, (now - move.at) / spec.windupMs))} owner={owner} plain={plain} />;
     }
     return flying.length === 0 ? null : (
       <>
         {flying.map((shot) => (
-          <Ring key={shot.at} cam={cam} at={shot.to} radius={spec.radius} fill={Math.max(0.12, Math.min(1, (now - shot.at) / spec.flightMs))} owner={owner} />
+          <Ring key={shot.at} cam={cam} at={shot.to} radius={spec.radius} fill={Math.max(0.12, Math.min(1, (now - shot.at) / spec.flightMs))} owner={owner} plain={plain} />
         ))}
       </>
     );
   }
   const { wound, flown } = moveProgress(move, windupOf(spec, move), spec.flightMs, now);
-  // The eagle's mark, its shock wave's dashed ring with it, stays until the wave lands (Fable on #984).
-  const waveLeft = spec.wave ? move.at + windupOf(spec, move) + spec.flightMs + spec.wave.ms - now : 0;
-  if (flown >= 1 && waveLeft <= 0) return null;
+  if (flown >= 1) return null;
   const fill = Math.max(0.12, wound);
   if (spec.kind === "star") {
     return (
@@ -183,7 +173,7 @@ export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCame
   }
   const shape = markShape(move.kind);
   if (shape === "none") return null;
-  if (shape === "ring") return <Ring kind={kind} spec={spec} cam={cam} at={move.to} radius={spec.radius} fill={fill} owner={owner} />;
+  if (shape === "ring") return <Ring kind={kind} cam={cam} at={move.to} radius={spec.radius} fill={fill} owner={owner} plain={plain} />;
   if (shape === "cone") return <Cone cam={cam} move={move} spec={spec} fill={fill} owner={owner} />;
   if (shape === "lanes") {
     return (
@@ -196,7 +186,7 @@ export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCame
   }
   return (
     <>
-      <Lane cam={cam} from={move.from} to={move.to} radius={spec.radius} fill={fill} owner={owner} />
+      <Lane cam={cam} from={move.from} to={move.to} radius={spec.radius} fill={fill} owner={owner} plain={plain} />
       {spec.high !== undefined ? <StrafeArrows cam={cam} move={move} radius={spec.radius} fill={fill} /> : null}
     </>
   );
@@ -221,18 +211,18 @@ const StrafeArrows = ({ cam, move, radius, fill }: { cam: PlainsCamera; move: Mo
 };
 
 /** A lane on the ground, filling from its start as `fill` goes to 1: a monster's lunge, or a train's warning on The Metro (`testID` its own). */
-export const Lane = ({ cam, from, to, radius, fill, owner, testID = markId(owner) }: { cam: PlainsCamera; from: Spot; to: Spot; radius: number; fill: number; owner: number; testID?: string }) => {
+export const Lane = ({ cam, from, to, radius, fill, owner, plain = false, testID = markId(owner) }: { /** Red alone: a bird's. */ plain?: boolean; cam: PlainsCamera; from: Spot; to: Spot; radius: number; fill: number; owner: number; testID?: string }) => {
   const a = cam.project([from.x, 0, from.z]);
   const b = cam.project([to.x, 0, to.z]);
   const { long, thick, angle } = laneOnScreen(a, b, radius, cam.k);
   return (
     <View
       pointerEvents="none"
-      style={[styles.lane, warned.edge, { left: (a.x + b.x) / 2 - long / 2, top: (a.y + b.y) / 2 - thick / 2, width: long, height: thick, borderRadius: thick / 2, transform: [{ rotate: `${angle}rad` }] }]}
+      style={[styles.lane, plain ? null : warned.edge, { left: (a.x + b.x) / 2 - long / 2, top: (a.y + b.y) / 2 - thick / 2, width: long, height: thick, borderRadius: thick / 2, transform: [{ rotate: `${angle}rad` }] }]}
       testID={testID}
     >
-      <View style={{ width: long * fill, height: thick, borderRadius: thick / 2, backgroundColor: colours.warnFill }} />
-      <View style={[warned.line, { borderRadius: thick / 2 }]} />
+      <View style={{ width: long * fill, height: thick, borderRadius: thick / 2, backgroundColor: plain ? colours.stompFill : colours.warnFill }} />
+      {plain ? null : <View style={[warned.line, { borderRadius: thick / 2 }]} />}
     </View>
   );
 };

@@ -7,7 +7,7 @@
 import { FARMER, type Look } from "@shared/world";
 import { fonts } from "@/theme";
 import { memo, type ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 import {
   joshPeek,
   joshVisit,
@@ -26,9 +26,11 @@ import {
   type RoadRow,
   type Row,
 } from "@/lib/games/crossing";
-import { CROSSING as C, type VehicleKind } from "@/lib/games/crossingTuning";
+import { CROSSING as C, VEHICLES, type VehicleKind } from "@/lib/games/crossingTuning";
 import { CrossingFigure } from "./GameAvatars";
-import { crossing as cc, garden, hud, shade } from "./palette";
+import { COIN, ENGINE, JOSH_MOWER, LILIES, PLANK_ART, PLANTERS, ROCK, TREE, TURF, VEHICLE_ART, WAGON_ART } from "@/components/games/crossingArt";
+import { crossing as cc, garden, hud } from "./palette";
+import { usePicture } from "@/components/games/Sprite";
 
 /** The board is drawn this wide, whatever size it's shown at. */
 const WIDTH = 390;
@@ -53,14 +55,6 @@ const hash = (a: number, b: number) => {
 // Shapes. Everything in a row is placed from the row's near edge (`y` up
 // from it) and its left.
 
-/** A box seen from above and in front: its top, `d` deep, over its front, `h` high. */
-const Box = ({ x, y, w, h, d, fill, r = 3 }: { x: number; y: number; w: number; h: number; d: number; fill: string; r?: number }) => (
-  <>
-    <View style={[styles.inked, { left: x, bottom: y, width: w, height: h + d, borderRadius: r, backgroundColor: shade(fill, -0.18) }]} />
-    <View style={[styles.inked, { left: x, bottom: y + h, width: w, height: d, borderRadius: r, backgroundColor: fill }]} />
-  </>
-);
-
 const Dot = ({ x, y, r, fill, ink = INK, squash = 1 }: { x: number; y: number; r: number; fill: string; ink?: number; squash?: number }) => (
   <View
     style={[
@@ -70,250 +64,88 @@ const Dot = ({ x, y, r, fill, ink = INK, squash = 1 }: { x: number; y: number; r
   />
 );
 
-const Wheel = ({ x, r }: { x: number; r: number }) => (
-  <>
-    <Dot x={x} y={r + 1} r={r} fill={cc.tyre} />
-    <Dot x={x} y={r + 1} r={r * 0.36} fill={cc.hub} ink={0} />
-  </>
-);
-
-/** A bar from one point to another, for arms and handles. */
-const Bar = ({ x1, y1, x2, y2, width, fill }: { x1: number; y1: number; x2: number; y2: number; width: number; fill: string }) => {
-  const length = Math.hypot(x2 - x1, y2 - y1) + width;
+/**
+ * One painted thing. The pictures are 64 units tall with a small margin
+ * round them, set so a thing stands exactly where the rules have it. Until
+ * its picture loads it is a plain block in `colour`, never missing.
+ */
+const Painted = ({ source, colour, width, left = 0 }: { source: number; colour: string; width: number; left?: number }) => {
+  const { ready, onLoad } = usePicture(source);
   return (
-    <View
-      style={[
-        styles.inked,
-        {
-          left: (x1 + x2) / 2 - length / 2,
-          bottom: (y1 + y2) / 2 - width / 2,
-          width: length,
-          height: width,
-          borderRadius: width / 2,
-          backgroundColor: fill,
-          transform: [{ rotate: `${-Math.atan2(y2 - y1, x2 - x1)}rad` }],
-        },
-      ]}
-    />
+    <>
+      {ready ? null : <View style={[styles.plain, { left: left + 3, width: width - 6, backgroundColor: colour }]} />}
+      <Image source={source} fadeDuration={0} onLoad={onLoad} style={[styles.abs, { left: left - 4, bottom: -3, width: width + 8, height: 64 }]} />
+    </>
   );
 };
 
-/** Someone in a straw hat, from above. */
-const Driver = ({ x, y }: { x: number; y: number }) => (
-  <>
-    <Dot x={x} y={y} r={5} fill={cc.skin} />
-    <Dot x={x} y={y + 4} r={8} fill={cc.straw} squash={0.6} />
-    <Dot x={x} y={y + 6} r={4} fill={shade(cc.straw, 0.2)} ink={1} squash={0.7} />
-  </>
-);
-
-// The garden's traffic. Each is drawn facing right, in a box as long as it is.
-
-const Mower = ({ driver = true }: { driver?: boolean }) => (
-  <>
-    <Box x={3} y={5} w={37} h={7} d={20} fill={cc.mower} r={5} />
-    <Box x={24} y={12} w={14} h={5} d={15} fill={shade(cc.mower, 0.12)} />
-    <Box x={6} y={12} w={11} h={7} d={13} fill={cc.mowerSeat} />
-    <Bar x1={22} y1={22} x2={19} y2={30} width={3} fill={cc.tyre} />
-    {driver ? <Driver x={13} y={33} /> : null}
-    <Wheel x={10} r={5} />
-    <Wheel x={32} r={4} />
-  </>
-);
-
-const Tractor = () => (
-  <>
-    {/* The trailer, with hay. */}
-    <Box x={3} y={6} w={54} h={9} d={21} fill={cc.trailer} />
-    <Box x={8} y={17} w={20} h={8} d={15} fill={cc.hay} r={4} />
-    <Box x={31} y={17} w={20} h={8} d={15} fill={shade(cc.hay, -0.08)} r={4} />
-    <Bar x1={57} y1={12} x2={68} y2={12} width={3} fill={cc.tyre} />
-    <Wheel x={17} r={5} />
-    <Wheel x={43} r={5} />
-    {/* The tractor. */}
-    <Box x={68} y={8} w={58} h={9} d={19} fill={cc.tractor} r={4} />
-    <Box x={70} y={17} w={25} h={15} d={17} fill={cc.tractorCab} r={4} />
-    <View style={[styles.inked, { left: 75, bottom: 20, width: 16, height: 9, borderRadius: 2, backgroundColor: cc.glass }]} />
-    <Box x={112} y={17} w={5} h={10} d={5} fill={cc.funnel} r={2} />
-    <Wheel x={83} r={11} />
-    <Wheel x={115} r={6} />
-  </>
-);
-
-const Excavator = () => (
-  <>
-    <Box x={3} y={1} w={62} h={7} d={31} fill={cc.tracks} r={6} />
-    <Box x={7} y={8} w={46} h={10} d={25} fill={cc.excavator} r={4} />
-    <Box x={9} y={18} w={21} h={12} d={15} fill={shade(cc.excavator, 0.15)} r={4} />
-    <View style={[styles.inked, { left: 13, bottom: 20, width: 13, height: 8, borderRadius: 2, backgroundColor: cc.glass }]} />
-    <Bar x1={46} y1={26} x2={66} y2={42} width={6} fill={cc.excavatorArm} />
-    <Bar x1={66} y1={42} x2={78} y2={20} width={5} fill={cc.excavatorArm} />
-    <Box x={70} y={6} w={14} h={8} d={10} fill={cc.bucket} />
-  </>
-);
-
-const Cart = () => (
-  <>
-    <Bar x1={3} y1={18} x2={12} y2={15} width={3} fill={cc.plankSeam} />
-    <Box x={9} y={6} w={29} h={9} d={18} fill={cc.cart} r={5} />
-    <Dot x={23} y={27} r={11} fill={cc.soil} squash={0.6} />
-    <Dot x={18} y={31} r={4} fill={garden.blooms[0]} ink={1} />
-    <Dot x={27} y={32} r={4} fill={garden.blooms[1]} ink={1} />
-    <Dot x={23} y={27} r={3} fill={garden.leaves} ink={1} />
-    <Wheel x={14} r={4} />
-    <Wheel x={32} r={5} />
-  </>
-);
-
-const Ute = () => (
-  <>
-    <Box x={3} y={6} w={81} h={9} d={21} fill={cc.ute} r={5} />
-    <Box x={5} y={15} w={42} h={5} d={19} fill={cc.uteTray} />
-    {/* Garden waste in the tray. */}
-    <Dot x={14} y={31} r={8} fill={garden.leaves} />
-    <Dot x={27} y={34} r={9} fill={garden.canopy} />
-    <Dot x={38} y={30} r={7} fill={garden.canopyLight} />
-    <Bar x1={20} y1={38} x2={30} y2={44} width={3} fill={garden.trunk} />
-    <Box x={49} y={15} w={21} h={11} d={18} fill={shade(cc.ute, 0.3)} r={4} />
-    <View style={[styles.inked, { left: 58, bottom: 17, width: 10, height: 8, borderRadius: 2, backgroundColor: cc.glass }]} />
-    <Wheel x={17} r={6} />
-    <Wheel x={67} r={6} />
-  </>
-);
-
-const VEHICLE_ART: Record<VehicleKind, () => ReactNode> = { tractor: Tractor, excavator: Excavator, ute: Ute, cart: Cart, mower: () => <Mower /> };
+// The garden's traffic. Each is painted facing right, in a box as long as it is.
 
 const WAGON = 2 * CELL;
 const TRAIN_WAGONS = (C.rail.length - 2) / 2;
 
 /** The garden train: wagons of pot plants behind a little engine. */
-const Train = () => {
-  const engine = TRAIN_WAGONS * WAGON;
-  return (
-    <>
-      {Array.from({ length: TRAIN_WAGONS }, (_, i) => {
-        const x = i * WAGON;
-        return (
-          <View key={i} style={[styles.abs, { left: x, bottom: 0, width: WAGON, height: ROW }]}>
-            <Bar x1={WAGON - 8} y1={11} x2={WAGON + 4} y2={11} width={3} fill={cc.tyre} />
-            <Box x={3} y={5} w={WAGON - 10} h={10} d={20} fill={cc.wagon} />
-            <Dot x={20} y={31} r={9} fill={garden.canopy} />
-            <Dot x={41} y={33} r={10} fill={garden.leaves} />
-            <Dot x={62} y={31} r={9} fill={garden.canopyLight} />
-            <Dot x={41} y={39} r={3.5} fill={garden.blooms[i % 4]} ink={1} />
-            <Dot x={18} y={36} r={3} fill={garden.blooms[(i + 1) % 4]} ink={1} />
-            <Wheel x={18} r={4} />
-            <Wheel x={WAGON - 25} r={4} />
-          </View>
-        );
-      })}
-      <View style={[styles.abs, { left: engine, bottom: 0, width: WAGON, height: ROW }]}>
-        <Box x={2} y={5} w={WAGON - 6} h={10} d={21} fill={cc.engine} r={4} />
-        <Box x={4} y={15} w={28} h={16} d={18} fill={cc.engineTrim} r={4} />
-        <View style={[styles.inked, { left: 10, bottom: 19, width: 16, height: 9, borderRadius: 2, backgroundColor: cc.glass }]} />
-        <Box x={36} y={15} w={40} h={9} d={15} fill={shade(cc.engine, 0.14)} r={7} />
-        <Box x={60} y={24} w={9} h={11} d={8} fill={cc.funnel} r={3} />
-        <Dot x={64} y={50} r={6} fill={cc.post} ink={1} />
-        <Dot x={58} y={58} r={4} fill={cc.post} ink={1} />
-        <Wheel x={16} r={6} />
-        <Wheel x={42} r={5} />
-        <Wheel x={66} r={5} />
-      </View>
-    </>
-  );
-};
-
-const PlankArt = memo(function PlankArt({ length, style, n }: { length: number; style: PlankRow["style"]; n: number }) {
-  const w = length * CELL;
-  if (style === "log") {
-    return (
-      <>
-        <Box x={1} y={9} w={w - 2} h={5} d={20} fill={cc.log} r={10} />
-        <Dot x={w - 9} y={21} r={8} fill={cc.logEnd} ink={1} squash={1.1} />
-        <View style={[styles.abs, { left: 12 + n * 5, bottom: 24, width: w * 0.4, height: 2, borderRadius: 1, backgroundColor: shade(cc.log, -0.2) }]} />
-      </>
-    );
-  }
-  return (
-    <>
-      <Box x={1} y={9} w={w - 2} h={4} d={21} fill={cc.plank} />
-      {Array.from({ length: length * 2 - 1 }, (_, i) => (
-        <View key={i} style={[styles.abs, { left: ((i + 1) * CELL) / 2, bottom: 15, width: 1.5, height: 17, backgroundColor: cc.plankSeam, opacity: 0.6 }]} />
-      ))}
-    </>
-  );
-});
+const Train = () => (
+  <>
+    {Array.from({ length: TRAIN_WAGONS }, (_, i) => (
+      <Painted key={i} source={WAGON_ART[i % 2]} colour={cc.traffic} width={WAGON} left={i * WAGON} />
+    ))}
+    <Painted source={ENGINE} colour={cc.traffic} width={WAGON} left={TRAIN_WAGONS * WAGON} />
+  </>
+);
 
 const MoverArt = memo(function MoverArt({ kind }: { kind: VehicleKind | "train" }) {
   if (kind === "train") return <Train />;
-  const Art = VEHICLE_ART[kind];
-  return <Art />;
+  return <Painted source={VEHICLE_ART[kind]} colour={cc.traffic} width={VEHICLES[kind].length * CELL} />;
 });
 
 /** Something moving along a lane, at where the clock puts it, facing the way it goes. */
-const Moving = ({ left, length, dir, children }: { left: number; length: number; dir: -1 | 1; children: ReactNode }) => (
-  <View style={[styles.abs, { left: px(left), bottom: 0, width: length * CELL, height: ROW, transform: [{ scaleX: dir }] }]}>{children}</View>
+const Moving = ({ left, length, dir, testID, children }: { left: number; length: number; dir: -1 | 1; testID: string; children: ReactNode }) => (
+  <View testID={testID} style={[styles.abs, { left: px(left), bottom: 0, width: length * CELL, height: ROW, transform: [{ scaleX: dir }] }]}>{children}</View>
 );
 
 // Things on the grass.
 
-const PROP_ART: Record<PropKind, (props: { x: number; n: number }) => ReactNode> = {
-  tree: ({ x, n }) => {
-    const k = 0.85 + n * 0.3;
-    return (
-      <>
-        <Dot x={x} y={9} r={13} fill={garden.shadow} ink={0} squash={0.4} />
-        <View style={[styles.inked, { left: x - 3.5, bottom: 9, width: 7, height: 16, borderRadius: 2, backgroundColor: garden.trunk }]} />
-        <Dot x={x} y={22 + 16 * k} r={17 * k} fill={garden.canopy} />
-        <Dot x={x + 5 * k} y={28 + 18 * k} r={9 * k} fill={garden.canopyLight} ink={0} />
-      </>
-    );
-  },
-  rock: ({ x, n }) => (
-    <>
-      <Dot x={x} y={10} r={15} fill={garden.shadow} ink={0} squash={0.4} />
-      <Dot x={x} y={19} r={13 + n * 3} fill={cc.rock} squash={0.8} />
-      <Dot x={x + 3} y={23} r={6} fill={cc.rockLight} ink={0} squash={0.7} />
-    </>
-  ),
-  planter: ({ x, n }) => (
-    <>
-      <Box x={x - 14} y={7} w={28} h={10} d={12} fill={cc.pot} r={4} />
-      <Dot x={x - 6} y={27} r={6} fill={garden.leaves} ink={1} />
-      <Dot x={x + 6} y={28} r={6} fill={garden.canopy} ink={1} />
-      <Dot x={x} y={32} r={4.5} fill={garden.blooms[Math.floor(n * 4) % 4]} ink={1} />
-      <Dot x={x - 8} y={31} r={3} fill={garden.blooms[Math.floor(n * 8) % 4]} ink={1} />
-    </>
-  ),
+/** A prop in its square; `n` makes each a little different, always the same one in the same place. */
+const Prop = ({ kind, col, n }: { kind: PropKind; col: number; n: number }) => {
+  const size = kind === "tree" ? 52 : 44;
+  const source = kind === "tree" ? TREE : kind === "rock" ? ROCK : PLANTERS[n > 0.5 ? 1 : 0];
+  const k = kind === "tree" ? 0.88 + n * 0.24 : 1;
+  return (
+    <View testID="crossing-prop" style={[styles.prop, { left: px(col) - size / 2, width: size, transform: [{ scaleX: (n * 10) % 1 > 0.5 ? -k : k }, { scaleY: k }] }]}>
+      <Painted source={source} colour={garden.canopy} width={size} />
+    </View>
+  );
 };
 
-const Coin = ({ col }: { col: number }) => (
-  <>
-    <Dot x={px(col)} y={11} r={7} fill={garden.shadow} ink={0} squash={0.4} />
-    <Dot x={px(col)} y={22} r={8} fill={cc.coin} />
-    <Dot x={px(col) - 2} y={24} r={3} fill={cc.coinShine} ink={0} />
-  </>
-);
+const Coin = ({ col }: { col: number }) => <Painted source={COIN} colour={cc.star} width={24} left={px(col) - 12} />;
 
 const LilyPad = ({ col, n }: { col: number; n: number }) => (
-  <>
-    <Dot x={px(col)} y={20} r={17} fill={garden.pad} squash={0.74} />
-    <Dot x={px(col) - 2} y={21} r={11} fill={cc.padLight} ink={0} squash={0.7} />
-    <View style={[styles.abs, { left: px(col) + 8, bottom: 16, width: 10, height: 3, backgroundColor: cc.water, transform: [{ rotate: `${n * 60 - 30}deg` }] }]} />
-    {n > 0.55 ? <Dot x={px(col) - 7} y={24} r={4} fill={garden.blooms[n > 0.8 ? 0 : 2]} ink={1} /> : null}
-  </>
+  <View testID="crossing-lily" style={[styles.abs, { left: px(col) - 22, bottom: 0, width: 44, height: ROW }]}>
+    <Painted source={LILIES[n > 0.55 ? 1 : 0]} colour={garden.pad} width={44} />
+  </View>
 );
 
 // The ground under each row.
 
 const DASHES = Array.from({ length: C.cols }, (_, i) => i);
-const SLEEPERS = Array.from({ length: C.cols * 2 }, (_, i) => i);
+
+/** The row's painting, turned about on some rows so no two neighbours match. */
+const Turf = ({ row }: { row: Row }) => (
+  <Image
+    source={TURF[row.kind][row.index % TURF[row.kind].length]}
+    fadeDuration={0}
+    resizeMode="stretch"
+    style={[styles.turf, { transform: [{ scaleX: row.kind !== "rail" && hash(row.index, 3) > 0.5 ? -1 : 1 }] }]}
+  />
+);
 
 const Ground = memo(function Ground({ row, below, flash }: { row: Row; below: Row["kind"] | undefined; flash: 0 | 1 | 2 }) {
   const top = -(row.index + 1) * ROW;
   if (row.kind === "grass") {
     return (
       <View style={[styles.row, { top, backgroundColor: row.index % 2 === 0 ? garden.lawn : garden.stripe }]}>
+        <Turf row={row} />
         {below !== undefined && below !== "grass" ? <View style={[styles.edge, { bottom: 0, backgroundColor: cc.lawnEdge }]} /> : null}
       </View>
     );
@@ -321,6 +153,7 @@ const Ground = memo(function Ground({ row, below, flash }: { row: Row; below: Ro
   if (row.kind === "road") {
     return (
       <View style={[styles.row, { top, backgroundColor: row.index % 2 === 0 ? garden.pave : garden.stone }]}>
+        <Turf row={row} />
         {below === "road" ? DASHES.map((i) => <View key={i} style={[styles.dash, { left: px(i) - 9 }]} />) : <View style={[styles.edge, { bottom: 0, backgroundColor: cc.pathEdge }]} />}
       </View>
     );
@@ -328,20 +161,14 @@ const Ground = memo(function Ground({ row, below, flash }: { row: Row; below: Ro
   if (row.kind === "rail") {
     return (
       <View style={[styles.row, { top, backgroundColor: cc.gravel }]}>
-        {SLEEPERS.map((i) => (
-          <View key={i} style={[styles.abs, { left: i * (CELL / 2) + 7, bottom: 7, width: 7, height: 26, borderRadius: 2, backgroundColor: cc.sleeper }]} />
-        ))}
-        <View style={[styles.railLine, { bottom: 11 }]} />
-        <View style={[styles.railLine, { bottom: 26 }]} />
+        <Turf row={row} />
         {flash ? <View style={[StyleSheet.absoluteFill, { backgroundColor: cc.lampGlow, opacity: flash === 1 ? 1 : 0.45 }]} testID="crossing-warning" /> : null}
       </View>
     );
   }
-  const foam = hash(row.index, 1);
   return (
     <View style={[styles.row, { top, backgroundColor: row.index % 2 === 0 ? cc.water : cc.waterDeep }]}>
-      <View style={[styles.foam, { left: foam * 300, bottom: 8, width: 26 }]} />
-      <View style={[styles.foam, { left: ((foam * 7) % 1) * 320 + 20, bottom: 27, width: 16 }]} />
+      <Turf row={row} />
       {below !== "planks" && below !== "lilies" ? <View style={[styles.edge, { bottom: 0, backgroundColor: cc.foam }]} /> : null}
     </View>
   );
@@ -355,8 +182,7 @@ const GrassThings = memo(function GrassThings({ row, coin }: { row: GrassRow; co
       {DASHES.map((col) => {
         const prop = row.props[col];
         if (!prop) return null;
-        const Art = PROP_ART[prop];
-        return <Art key={col} x={px(col)} n={hash(row.index, col)} />;
+        return <Prop key={col} kind={prop} col={col} n={hash(row.index, col)} />;
       })}
       {coin && row.coin !== null ? <Coin col={row.coin} /> : null}
     </>
@@ -390,6 +216,8 @@ const Lamps = ({ flash }: { flash: 0 | 1 | 2 }) => (
   </>
 );
 
+const MOVER_IDS = { road: "crossing-vehicle", planks: "crossing-plank", rail: "crossing-train" };
+
 const LaneThings = memo(function LaneThings({ row, time, coin, flash }: { row: RoadRow | PlankRow | RailRow; time: number; coin: boolean; flash: 0 | 1 | 2 }) {
   return (
     <>
@@ -398,8 +226,8 @@ const LaneThings = memo(function LaneThings({ row, time, coin, flash }: { row: R
         const left = moverLeft(row, mover, time);
         if (left > C.cols || left + mover.length < -1) return null;
         return (
-          <Moving key={mover.id} left={left} length={mover.length} dir={row.kind === "planks" ? 1 : row.dir}>
-            {row.kind === "planks" ? <PlankArt length={mover.length} style={row.style} n={mover.id % 3} /> : <MoverArt kind={row.kind === "rail" ? "train" : row.vehicle} />}
+          <Moving key={mover.id} left={left} length={mover.length} dir={row.kind === "planks" ? 1 : row.dir} testID={MOVER_IDS[row.kind]}>
+            {row.kind === "planks" ? <Painted source={PLANK_ART[row.style][mover.length]} colour={garden.trunk} width={mover.length * CELL} /> : <MoverArt kind={row.kind === "rail" ? "train" : row.vehicle} />}
           </Moving>
         );
       })}
@@ -545,7 +373,7 @@ const Josh = ({ state }: { state: CrossingState }) => {
         testID={state.end ? "crossing-josh" : "crossing-josh-coming"}
       />
       <View pointerEvents="none" style={[styles.abs, { left: px(visit.joshX) - CELL / 2, top: -(visit.row + 1) * ROW, width: CELL, height: ROW, transform: [{ scaleX: -visit.from }, { translateY: -rumble }] }]}>
-        <Mower driver={false} />
+        <Painted source={JOSH_MOWER} colour={cc.traffic} width={CELL} />
       </View>
     </>
   );
@@ -629,8 +457,9 @@ const styles = StyleSheet.create({
   things: { position: "absolute", left: 0, width: WIDTH, height: ROW },
   edge: { position: "absolute", left: 0, right: 0, height: 3 },
   dash: { position: "absolute", bottom: -1.5, width: 18, height: 3, borderRadius: 1.5, backgroundColor: cc.pathDash },
-  railLine: { position: "absolute", left: 0, right: 0, height: 3, backgroundColor: cc.rail },
-  foam: { position: "absolute", height: 3, borderRadius: 1.5, backgroundColor: cc.foam },
+  plain: { position: "absolute", bottom: 7, height: 26, borderRadius: 6, borderWidth: INK, borderColor: garden.ink },
+  turf: { position: "absolute", left: 0, top: 0, width: WIDTH, height: ROW },
+  prop: { position: "absolute", bottom: 0, height: ROW, transformOrigin: "bottom center" },
   figure: { position: "absolute", left: 0, transformOrigin: "bottom center" },
   ring: { position: "absolute", borderRadius: 30, borderWidth: 2.5, borderColor: cc.splash },
   drop: { position: "absolute", width: 6, height: 6, borderRadius: 3, backgroundColor: cc.splash },

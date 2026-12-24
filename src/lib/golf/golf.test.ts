@@ -50,7 +50,7 @@ describe("aiming", () => {
   });
 
   test("a finished hole says how it went", () => {
-    expect([holeWords(1, true), holeWords(3, true), holeWords(8, false)]).toEqual(["Hole in one!", "3 hits", "Max 8 hits"]);
+    expect([holeWords(1, true), holeWords(3, true), holeWords(8, false), holeWords(12, false)]).toEqual(["Hole in one!", "3 hits", "Max 8 hits", "Max 12 hits"]);
   });
 });
 

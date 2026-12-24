@@ -24,6 +24,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PanResponder, Platform, StyleSheet, View, type GestureResponderEvent, type NativeTouchEvent, type ViewInstance } from "react-native";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
 import { Sideways, useSideways } from "./Sideways";
+import { Preload } from "./Sprite";
+import { SLICER_PIECES } from "./slicerArt";
 
 const c = fixedColours.games.slicer;
 /** Until the frame has measured: an iPhone held sideways. */
@@ -289,6 +291,7 @@ export const SlicerGame = ({
       onLeaderboard={onLeaderboard}
       insets={insets}
     >
+      <Preload sources={SLICER_PIECES} />
       {LoadedStage ? <LoadedStage state={scene} width={width} height={height} /> : <View style={[styles.loadingBoard, { width, height }]} />}
       <View ref={boardView} collapsable={false} pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={measure} testID="slicer-touch-area" />
     </GameFrame>

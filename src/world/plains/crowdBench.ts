@@ -201,7 +201,7 @@ export const duelView = (elapsed: number, map: PlainsMap, part: number): FieldVi
 };
 
 /** What `warnView` can show, each held at a moment of its own by `at=`. */
-export const WARNINGS = ["stomp", "breath", "avalanche", "leap", "dive", "pickups", "gate"] as const;
+export const WARNINGS = ["stomp", "breath", "avalanche", "leap", "dive", "strafe", "pickups", "gate"] as const;
 type Warning = (typeof WARNINGS)[number];
 /** When, in ms, each warning begins. */
 const WARN_AT = 3000;
@@ -254,6 +254,7 @@ export const warnView = (elapsed: number, map: PlainsMap, warning: Warning, unde
       monster(1, boss, from, attack),
       monster(2, "yeti", { x: -2.4, z: 2.4 }, warning === "stomp" ? { stompAt: at } : {}),
       monster(3, "eagle", { x: -1.6, z: -1.4 }, warning === "dive" ? { move: { kind: "dive", at, from: { x: -1.6, z: -1.4 }, to, flyers: true } } : {}),
+      ...(warning === "strafe" ? [monster(4, "hawk", { x: -1.6, z: 0.2 }, { move: { kind: "charge", at, from: { x: -1.6, z: 0.2 }, to: { x: me.x + 1.4, z: me.z }, flyers: true } })] : []),
     ],
   };
 };
