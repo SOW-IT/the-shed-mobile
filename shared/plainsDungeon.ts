@@ -44,7 +44,7 @@ const sizeOf = (size: number) => Math.max(1, Math.min(4, Math.round(size)));
 export const waveSize = (size: number) => PARTY_WAVE[sizeOf(size)];
 
 type Odds = { first: number; later: number };
-export type DungeonSpec = {
+type DungeonSpec = {
   minLevel: number;
   chambers: readonly { kinds: readonly MonsterKind[] }[];
   waves: number;
