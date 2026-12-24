@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { useFrameCallback, useSharedValue } from "react-native-reanimated";
+import { isJobSkillId } from "@shared/plainsJobs";
+import { isUltimateId } from "@shared/plainsUltimates";
 import { holdAppChrome } from "@/components/nav/appChrome";
 import { Sideways, useSideways } from "@/components/games/Sideways";
 import { plains as colours } from "../palette";
 import { useBatterySaver, WORLD_SETTINGS } from "../settings";
 import { caveFieldOf } from "./caveLight";
 import { FIELD_ART } from "./plainsArt";
-import { crowdView, frameSample, uiFrame, uiRead, uiSample } from "./crowdBench";
+import { crowdView, duelView, frameSample, raidView, rotaView, skillView, uiFrame, uiRead, uiSample, ultimateView, UNDER, WARNINGS, warnView, withParty } from "./crowdBench";
 import { useDark } from "./Dark";
 import { darkSceneOf, darkTestField, darkTestView, DARK_TEST_MAP } from "./darkTest";
 import { newFrames } from "./frames";
 import { LoopsHeldAt } from "./Loop";
+import { useMapMood } from "./Mood";
 import { MenuPanel } from "./MenuPanel";
 import { STAND_IN_LOOK } from "./moveTimeline";
 import { FieldStage } from "./PlainsView";
@@ -21,17 +24,26 @@ import type { FieldView } from "./usePlainsRoom";
 const BENCH_MAPS = ["plains1", "forest1", "beach1", "mountains3", "metro1", "caverns3", "ruins3"] as const;
 const GROUND_ART = require("../../../assets/images/plains/dark-ground.jpg") as ImageSourcePropType;
 
+/** The staging app's lighting row, as on a phone that fell behind. */
+const LIT_IN_TEST = { asked: false, cut: 1, everCut: true } as const;
 const nothing = () => undefined;
 /** Every visit starts its scene at this moment of the view's clock, so a walk is at the same place on its lap each time. */
 const SCENE_EPOCH = 10_000_000;
+/** How often a warning comes round again when it isn't held. */
+const WARN_LAP_MS = 7000;
 const NO_BUTTONS = { left: Number.POSITIVE_INFINITY, bottom: 0 };
 
 /** The dark on a map of its own (darkTest.ts), drawn by the game's own field. `unlit` draws the same scene as a map that isn't dark, `hard` the lights without their soft edges, and `lampsOut` with every crystal unlit. */
-export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, at }: { /** Hold a bench scene at this many ms, for two shots of one moment. */ at?: number; asked: string | undefined; light: string | undefined; walking: boolean; unlit: boolean; hard: boolean; lampsOut: boolean }) => {
-  const requestedMap = BENCH_MAPS.find((name) => asked === `bench-walk-${name}` || asked === `bench-fight-${name}` || asked === `bench-spells-${name}`);
+export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, plain = false, watch = false, at, rank = 5, part = 0, under: underAsked }: { /** Which of a rota's skills, or of the everyday fight's classes. */ part?: number; /** A skill to draw a warning over. */ under?: string; /** A skill scene's rank. */ rank?: number; /** Let a phone that falls behind go without, as the game does. A sample is of the whole light otherwise. */ watch?: boolean; /** Draw a map with a mood as the others are, to compare. */ plain?: boolean; /** Hold a bench scene at this many ms, for two shots of one moment. */ at?: number; asked: string | undefined; light: string | undefined; walking: boolean; unlit: boolean; hard: boolean; lampsOut: boolean }) => {
+  const requestedMap = BENCH_MAPS.find((name) => asked === `bench-walk-${name}` || asked === `bench-fight-${name}` || asked === `bench-spells-${name}` || asked === `bench-party-${name}` || asked === `bench-raid-${name}` || asked === `bench-rota-${name}` || asked === `bench-duel-${name}` || (asked?.startsWith("bench-skill-") && asked.endsWith(`-${name}`)) || WARNINGS.some((warning) => asked === `bench-${warning}-${name}`));
+  const warning = WARNINGS.find((name) => asked?.startsWith(`bench-${name}-`));
+  const under = UNDER.find((name) => name === underAsked);
   const map = requestedMap ?? DARK_TEST_MAP;
   const bench = requestedMap || asked === "bench-walk" || asked === "bench-fight" ? asked : null;
   const [result, setResult] = useState("");
+  const asks = asked?.startsWith("bench-skill-") ? asked.split("-")[2] : undefined;
+  const skill = isJobSkillId(asks) ? asks : null;
+  const ultimate = isUltimateId(asks) ? asks : null;
   const scene = darkSceneOf(asked);
   const sideways = useSideways(true);
   // A new scene at the same dimensions won't send another layout event.
@@ -47,6 +59,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, at
     const lit = cave.lamps.map(() => Number.POSITIVE_INFINITY);
     return { ...cave, litUntil: () => lit };
   }, [bench, map, unlit, scene, lampsOut]);
+  const mood = useMapMood(map, frames, calm, watch);
   const dark = useDark(field, calm, !calm && !hard);
   // The UI thread's frames while the sample runs: it can fall behind when JS doesn't, and the other way round.
   const ui = useSharedValue(uiSample());
@@ -74,6 +87,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, at
     const begin = performance.now();
     let next = 0;
     const start = Date.now();
+    const party = bench?.startsWith("bench-party") ?? false;
     const shown = readyId(scene, light, hard);
     let reading: ReturnType<NonNullable<typeof sample>> = null;
     ui.set(uiSample());
@@ -81,7 +95,16 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, at
     const show = () => {
       if (!bench) return frames.set(darkTestView(scene, SCENE_EPOCH + Date.now() - start, walking));
       const elapsed = performance.now() - begin;
-      frames.set(crowdView(at ?? elapsed, !bench.startsWith("bench-walk"), map, bench.startsWith("bench-spells")));
+      if (warning) frames.set(warnView(at ?? elapsed % WARN_LAP_MS, map, warning, under));
+      else if (ultimate) frames.set(ultimateView(at ?? elapsed, map, ultimate));
+      else if (skill) frames.set(skillView(at ?? elapsed, map, skill, rank));
+      else if (bench.startsWith("bench-rota")) frames.set(rotaView(at ?? elapsed, map, part));
+      else if (bench.startsWith("bench-duel")) frames.set(duelView(at ?? elapsed, map, part));
+      else if (bench.startsWith("bench-raid")) frames.set(raidView(at ?? elapsed, map));
+      else {
+        const crowd = crowdView(at ?? elapsed, !bench.startsWith("bench-walk"), map, party || bench.startsWith("bench-spells"));
+        frames.set(party ? withParty(crowd) : crowd);
+      }
       if (!sample) return;
       reading ??= sample(elapsed);
       const uiReading = reading ? uiRead(uiGaps.get(), elapsed) : undefined;
@@ -102,17 +125,17 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, at
     show();
     next = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(next);
-  }, [frames, scene, walking, light, hard, bench, ready, map, at, ui, uiGaps]);
+  }, [frames, scene, walking, light, hard, bench, ready, map, at, warning, under, skill, ultimate, rank, part, ui, uiGaps]);
   return (
     <>
       <Sideways turned={sideways.turned}>
         <View style={styles.fill} onLayout={(e) => setBounds({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains-dark-test">
           <LoopsHeldAt value={bench && at !== undefined ? SCENE_EPOCH + at : null}>
-            <FieldStage frames={frames} covered={false} size={size} bottomClear={0} bagX={0} map={map} look={STAND_IN_LOOK} mark={null} buttons={NO_BUTTONS} calm={calm} dark={dark} />
+            <FieldStage frames={frames} covered={false} size={size} bottomClear={0} bagX={0} map={map} look={STAND_IN_LOOK} mark={null} buttons={NO_BUTTONS} calm={calm} dark={dark} mood={bench && !plain ? mood : null} watchPace={watch} />
           </LoopsHeldAt>
           {scene === "settings" ? (
             <MenuPanel tab="settings" onTab={nothing} skillsWaiting={0} questsReady={0} onClose={nothing}>
-              <SettingsTab onEditHud={nothing} caves />
+              <SettingsTab onEditHud={nothing} caves lit={LIT_IN_TEST} />
             </MenuPanel>
           ) : null}
         </View>

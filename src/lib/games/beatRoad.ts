@@ -1,5 +1,7 @@
 import type { BeatState } from "./beat";
+import { BEAT } from "./beatTuning";
 
+export const NOTE_LENGTH = 50;
 const TILT = 54;
 const FAR_SCALE = 0.32;
 const SIN = Math.sin((TILT * Math.PI) / 180);
@@ -18,6 +20,15 @@ export const seenAt = (road: Road, along: number): { rise: number; scale: number
   const scale = road.perspective / (road.perspective + up * SIN);
   return { rise: up * COS * scale, scale };
 };
+
+export const clampSpeed = (speed: number): number =>
+  Number.isFinite(speed) && speed > 0 ? Math.max(BEAT.slowest, Math.min(BEAT.fastest, Math.round(speed / BEAT.speedStep) * BEAT.speedStep)) : 1;
+
+export const parseSpeed = (saved: string): number => clampSpeed(Number(saved));
+
+export const speedLabel = (speed: number): string => `${speed}x`;
+
+export const fallAt = (speed: number): number => BEAT.fall / speed;
 
 export const barsInView = (time: number, bpm: number, fall: number): { beat: number; along: number; strong: boolean }[] => {
   const every = 60 / bpm;

@@ -1566,29 +1566,42 @@ export const removeDepartment = mutation({
   },
 });
 
-const financeSettingsAccess = async (
+const financeHeadEmail = async (
   ctx: QueryCtx,
   year: number,
-): Promise<string | null> => {
+): Promise<string | undefined> =>
+  (await getDepartment(ctx, year, (await teamsFor(ctx, year)).finance))
+    ?.headEmail;
+
+// Only admins and the Finance Head themselves change Finance settings; a delegate sees them.
+const canEditFinanceSettings = async (
+  ctx: QueryCtx,
+  year: number,
+): Promise<boolean> => {
   const callerEmail = await requireEmail(ctx);
   const caller = await optionalProfile(ctx);
-  if (caller && (await isAdminProfile(ctx, caller.profile))) return callerEmail;
-  const financeDept = await getDepartment(
-    ctx,
-    year,
-    (await teamsFor(ctx, year)).finance,
-  );
-  const head = financeDept?.headEmail;
-  return head && (await actAsEmails(ctx, year, callerEmail)).has(head)
-    ? callerEmail
-    : null;
+  if (caller && (await isAdminProfile(ctx, caller.profile))) return true;
+  return (await financeHeadEmail(ctx, year)) === callerEmail;
+};
+
+const requireFinanceSettingsEditor = async (
+  ctx: QueryCtx,
+  year: number,
+  action: string,
+): Promise<void> => {
+  if (!(await canEditFinanceSettings(ctx, year))) {
+    throw new ConvexError(`Only admins or the Finance Head can ${action}.`);
+  }
 };
 
 const financeSettingsViewer = async (
   ctx: QueryCtx,
   year: number,
 ): Promise<boolean> => {
-  if (await financeSettingsAccess(ctx, year)) return true;
+  if (await canEditFinanceSettings(ctx, year)) return true;
+  const callerEmail = await requireEmail(ctx);
+  const head = await financeHeadEmail(ctx, year);
+  if (head && (await actAsEmails(ctx, year, callerEmail)).has(head)) return true;
   const caller = await optionalProfile(ctx);
   return (
     !!caller &&
@@ -1599,25 +1612,14 @@ const financeSettingsViewer = async (
   );
 };
 
-const requireFinanceSettingsAccess = async (
-  ctx: QueryCtx,
-  year: number,
-  action: string,
-): Promise<string> => {
-  const callerEmail = await financeSettingsAccess(ctx, year);
-  if (!callerEmail) {
-    throw new ConvexError(`Only admins or the Finance Head can ${action}.`);
-  }
-  return callerEmail;
-};
-
+// canSetDelegations always equals canEdit; released apps still read it.
 export const financeSettingsRole = query({
   args: { year: v.number() },
-  returns: v.object({ canView: v.boolean(), canEdit: v.boolean() }),
+  returns: v.object({ canView: v.boolean(), canEdit: v.boolean(), canSetDelegations: v.boolean() }),
   handler: async (ctx, args) => {
     if ((await optionalEmail(ctx)) === null)
-      return { canView: false, canEdit: false };
-    const canEdit = (await financeSettingsAccess(ctx, args.year)) !== null;
+      return { canView: false, canEdit: false, canSetDelegations: false };
+    const canEdit = await canEditFinanceSettings(ctx, args.year);
     const canView = canEdit || (await financeSettingsViewer(ctx, args.year));
     // An admin acting as a role sees them only if that role would.
     const caller = await optionalProfile(ctx);
@@ -1627,16 +1629,20 @@ export const financeSettingsRole = query({
       const roleSees =
         personaIsAdmin(lens.persona, teams) ||
         personaInDepartment(lens.persona, teams.finance, teams);
-      return { canView: canView && roleSees, canEdit: canEdit && roleSees };
+      return {
+        canView: canView && roleSees,
+        canEdit: canEdit && roleSees,
+        canSetDelegations: canEdit && roleSees,
+      };
     }
-    return { canView, canEdit };
+    return { canView, canEdit, canSetDelegations: canEdit };
   },
 });
 
 export const setBudgetManager = mutation({
   args: { year: v.number(), email: v.string() },
   handler: async (ctx, args) => {
-    await requireFinanceSettingsAccess(
+    await requireFinanceSettingsEditor(
       ctx,
       args.year,
       "set the Budget Manager",
@@ -1731,7 +1737,7 @@ export const removePraiseManager = mutation({
 export const setDirectorThreshold = mutation({
   args: { year: v.number(), amount: v.number() },
   handler: async (ctx, args) => {
-    await requireFinanceSettingsAccess(
+    await requireFinanceSettingsEditor(
       ctx,
       args.year,
       "change the Director approval threshold",
@@ -1757,7 +1763,7 @@ export const setDirectorThreshold = mutation({
 export const setEventDirectorThreshold = mutation({
   args: { year: v.number(), amount: v.number() },
   handler: async (ctx, args) => {
-    await requireFinanceSettingsAccess(
+    await requireFinanceSettingsEditor(
       ctx,
       args.year,
       "change the event Director approval threshold",
@@ -1820,7 +1826,7 @@ export const listDelegations = query({
 export const addDelegation = mutation({
   args: { year: v.number(), fromEmail: v.string(), toEmail: v.string() },
   handler: async (ctx, args) => {
-    await requireFinanceSettingsAccess(ctx, args.year, "set delegations");
+    await requireFinanceSettingsEditor(ctx, args.year, "set delegations");
     assertManagedYear(args.year);
     const fromEmail = args.fromEmail.trim().toLowerCase();
     const toEmail = args.toEmail.trim().toLowerCase();
@@ -1858,11 +1864,7 @@ export const removeDelegation = mutation({
   args: { id: v.id("approverDelegations") },
   handler: async (ctx, args) => {
     const row = await ctx.db.get("approverDelegations", args.id);
-    await requireFinanceSettingsAccess(
-      ctx,
-      row?.year ?? currentStaffYear(),
-      "remove delegations",
-    );
+    await requireFinanceSettingsEditor(ctx, row?.year ?? currentStaffYear(), "remove delegations");
     if (row) await ctx.db.delete("approverDelegations", args.id);
     return null;
   },

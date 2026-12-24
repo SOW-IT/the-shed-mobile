@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
@@ -29,7 +29,9 @@ import {
   Sheet,
   Txt,
 } from "@/components/ui";
+import { clashNote, nextOptionId } from "@/components/ui/keepEdits";
 import { spokenState } from "@/components/ui/spokenState";
+import { useDraftOver } from "@/components/ui/useDraftOver";
 import { spacing, typography, useAppTheme } from "@/theme";
 
 type FieldDraft = {
@@ -37,7 +39,6 @@ type FieldDraft = {
   draftKey?: string;
   key: string;
   type: "select" | "input";
-  order: number;
   values?: Record<string, string>;
   subgroup?: string;
   lockedValues?: string[];
@@ -58,69 +59,47 @@ const typeLabel = (type: FieldDraft["type"]) =>
 
 const rowKey = (field: FieldDraft) => field.id ?? field.draftKey ?? field.key;
 
-const reindexFields = (fields: FieldDraft[]) =>
-  fields.map((field, order) => ({ ...field, order }));
+const normalizeField = ({ id, draftKey, key, type, values, subgroup, lockedValues }: FieldDraft) => ({
+  id,
+  draftKey,
+  key: key.trim(),
+  type,
+  values: type === "select" ? (values ?? {}) : {},
+  subgroup,
+  lockedValues: lockedValues ?? [],
+});
 
-const normalizeFieldsForCompare = (fields: FieldDraft[]) =>
-  reindexFields(fields).map(
-    ({ id, draftKey, key, type, order, values, subgroup, lockedValues }) => ({
-      id,
-      draftKey,
-      key,
-      type,
-      order,
-      values: values ?? {},
-      subgroup,
-      lockedValues: lockedValues ?? [],
-    })
-  );
+const sameField = (a: FieldDraft, b: FieldDraft) =>
+  JSON.stringify(normalizeField(a)) === JSON.stringify(normalizeField(b));
 
 const fieldsEqual = (a: FieldDraft[], b: FieldDraft[]) =>
-  JSON.stringify(normalizeFieldsForCompare(a)) ===
-  JSON.stringify(normalizeFieldsForCompare(b));
+  a.length === b.length && a.every((field, i) => sameField(field, b[i]));
 
-const addSelectOption = (values: Record<string, string> | undefined) => {
-  const next = { ...(values ?? {}) };
-  const nextId = String(
-    Math.max(0, ...Object.keys(next).map(Number).filter(Number.isFinite)) + 1
-  );
-  next[nextId] = "";
-  return next;
-};
+const addSelectOption = (values: Record<string, string> = {}) => ({ ...values, [nextOptionId(values)]: "" });
 
 const renderSelectOptionEditor = (
-  index: number,
+  editField: (change: (field: FieldDraft) => FieldDraft) => void,
   valueId: string,
   label: string,
-  locked: boolean,
-  setMetaDrafts: Dispatch<SetStateAction<FieldDraft[]>>
+  locked: boolean
 ) => (
   <View key={valueId} style={{ gap: 4 }}>
     <Field
       label={locked ? label || `Option ${valueId}` : `Option ${valueId}`}
       value={label}
       disabled={locked}
-      onChangeText={(v) =>
-        setMetaDrafts((prev) =>
-          prev.map((x, j) =>
-            j === index ? { ...x, values: { ...x.values, [valueId]: v } } : x
-          )
-        )
-      }
+      onChangeText={(v) => editField((x) => ({ ...x, values: { ...x.values, [valueId]: v } }))}
     />
     {!locked ? (
       <Btn
         title="Remove option"
         variant="ghost"
         onPress={() =>
-          setMetaDrafts((prev) =>
-            prev.map((x, j) => {
-              if (j !== index || !x.values) return x;
-              const next = { ...x.values };
-              delete next[valueId];
-              return { ...x, values: next };
-            })
-          )
+          editField((x) => {
+            const next = { ...x.values };
+            delete next[valueId];
+            return { ...x, values: next };
+          })
         }
       />
     ) : null}
@@ -133,6 +112,8 @@ export type SaveControls = {
   save: () => void;
   revert: () => void;
   error?: string | null;
+  /** What someone else changed too, for beside the Save button. */
+  clash?: string | null;
 };
 
 export function MetadataTab({
@@ -151,12 +132,30 @@ export function MetadataTab({
   const ensureDefaults = useMutation(api.attendanceMetadata.ensureDefaults);
   const saveMetadata = useMutation(api.attendanceMetadata.saveAll);
 
-  const [metaDrafts, setMetaDrafts] = useState<FieldDraft[]>([]);
-  const [savedFields, setSavedFields] = useState<FieldDraft[]>([]);
+  const savedFields = useMemo(
+    () =>
+      (metadata ?? []).map(
+        (f): FieldDraft => ({
+          id: f._id,
+          key: f.key,
+          type: f.type,
+          values: f.values,
+          subgroup: f.subgroup,
+          lockedValues: f.lockedValues,
+        })
+      ),
+    [metadata]
+  );
+  const {
+    draft: metaDrafts,
+    setDraft: setMetaDrafts,
+    discard: discardMetaDrafts,
+    clashing,
+  } = useDraftOver(savedFields, sameField);
   const [metaDeletes, setMetaDeletes] = useState<Id<"attendanceMetadata">[]>([]);
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set());
-  const [scopeIndex, setScopeIndex] = useState<number | null>(null);
-  const [deleteIndex, setDeleteIndex] = useState<number | null>(null);
+  const [scopeKey, setScopeKey] = useState<string | null>(null);
+  const [deleteKey, setDeleteKey] = useState<string | null>(null);
   const [deleteText, setDeleteText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -165,56 +164,33 @@ export function MetadataTab({
     void ensureDefaults({}).catch(() => {});
   }, [ensureDefaults]);
 
-  useEffect(() => {
-    if (metadata) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- sync drafts from server
-      setMetaDrafts(
-        metadata.map((f) => ({
-          id: f._id,
-          key: f.key,
-          type: f.type,
-          order: f.order,
-          values: f.values,
-          subgroup: f.subgroup,
-          lockedValues: f.lockedValues,
-        }))
-      );
-      setSavedFields(
-        metadata.map((f) => ({
-          id: f._id,
-          key: f.key,
-          type: f.type,
-          order: f.order,
-          values: f.values,
-          subgroup: f.subgroup,
-          lockedValues: f.lockedValues,
-        }))
-      );
-      setMetaDeletes([]);
-      setExpandedKeys(new Set());
-    }
-  }, [metadata]);
-
   const toggleExpanded = (key: string) => {
     setExpandedKeys((prev) => toggleInSet(prev, key));
   };
 
+  // By key and not place in the list, which moves when someone else adds or removes a field.
+  const editField = (key: string | null, change: (field: FieldDraft) => FieldDraft) =>
+    setMetaDrafts((prev) => prev.map((field) => (rowKey(field) === key ? change(field) : field)));
+  const scoping = metaDrafts.find((field) => rowKey(field) === scopeKey);
+  const deleting = metaDrafts.find((field) => rowKey(field) === deleteKey);
+
+  const clash = clashNote(clashing.map((field) => field.key.trim() || "a field"));
   const metadataChanged =
     metaDeletes.length > 0 || !fieldsEqual(metaDrafts, savedFields);
 
   const saveMetaNow = async () => {
     setSaving(true);
     setError(null);
-    const nextFields = reindexFields(metaDrafts).map((field) => {
-      const persisted = { ...field };
+    const nextFields = metaDrafts.map((field, order) => {
+      const persisted = { ...field, order };
       delete persisted.draftKey;
       return persisted;
     });
     try {
       await saveMetadata({ fields: nextFields, deleteIds: metaDeletes });
-      setMetaDrafts(nextFields);
-      setSavedFields(nextFields);
+      discardMetaDrafts();
       setMetaDeletes([]);
+      setExpandedKeys(new Set());
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -223,7 +199,7 @@ export function MetadataTab({
   };
 
   const revertMeta = () => {
-    setMetaDrafts(savedFields);
+    discardMetaDrafts();
     setMetaDeletes([]);
     setExpandedKeys(new Set());
     setError(null);
@@ -236,9 +212,10 @@ export function MetadataTab({
       save: () => void saveMetaNow(),
       revert: revertMeta,
       error,
+      clash,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reports when the draft changes; the parent's callback and the save and revert closures are not watched
-  }, [metadataChanged, saving, metaDrafts, metaDeletes, savedFields, error]);
+  }, [metadataChanged, saving, metaDrafts, metaDeletes, savedFields, error, clash]);
 
   if (metadata === undefined) return <LoadingState />;
 
@@ -248,8 +225,8 @@ export function MetadataTab({
         items={metaDrafts}
         keyExtractor={(field) => rowKey(field)}
         reorderEnabled={!saving && !readOnly}
-        onReorder={(next) => setMetaDrafts(reindexFields(next))}
-        renderItem={(field, i, { dragHandle, dragging }) => {
+        onReorder={setMetaDrafts}
+        renderItem={(field, _, { dragHandle, dragging }) => {
           const fieldLocked = readOnly || LOCKED_FIELD_KEYS.has(field.key);
           const key = rowKey(field);
           const expanded = expandedKeys.has(key);
@@ -312,11 +289,7 @@ export function MetadataTab({
                     label="Field name"
                     value={field.key}
                     disabled={fieldLocked}
-                    onChangeText={(name) =>
-                      setMetaDrafts((prev) =>
-                        prev.map((x, j) => (j === i ? { ...x, key: name } : x))
-                      )
-                    }
+                    onChangeText={(name) => editField(key, (x) => ({ ...x, key: name }))}
                   />
                   <Select
                     label="Type"
@@ -327,20 +300,11 @@ export function MetadataTab({
                       { label: "Text input", value: "input" },
                     ]}
                     onSelect={(type) =>
-                      setMetaDrafts((prev) =>
-                        prev.map((x, j) =>
-                          j === i
-                            ? {
-                                ...x,
-                                type: type as "select" | "input",
-                                values:
-                                  type === "select"
-                                    ? x.values ?? { "1": "" }
-                                    : undefined,
-                              }
-                            : x
-                        )
-                      )
+                      editField(key, (x) => ({
+                        ...x,
+                        type: type as "select" | "input",
+                        values: type === "select" ? (x.values ?? { "1": "" }) : undefined,
+                      }))
                     }
                   />
                   <Btn
@@ -351,7 +315,7 @@ export function MetadataTab({
                     }
                     variant="ghost"
                     disabled={readOnly || GLOBAL_ONLY_FIELD_KEYS.has(field.key)}
-                    onPress={() => setScopeIndex(i)}
+                    onPress={() => setScopeKey(key)}
                   />
                   {field.type === "select"
                     ? (() => {
@@ -377,7 +341,7 @@ export function MetadataTab({
                               </View>
                             ) : null}
                             {locked.map(({ id, label }) =>
-                              renderSelectOptionEditor(i, id, label, true, setMetaDrafts)
+                              renderSelectOptionEditor((change) => editField(key, change), id, label, true)
                             )}
                             {showSections && custom.length > 0 ? (
                               <View style={{ marginTop: spacing.sm }}>
@@ -385,7 +349,7 @@ export function MetadataTab({
                               </View>
                             ) : null}
                             {custom.map(({ id, label }) =>
-                              renderSelectOptionEditor(i, id, label, readOnly, setMetaDrafts)
+                              renderSelectOptionEditor((change) => editField(key, change), id, label, readOnly)
                             )}
                           </>
                         );
@@ -397,31 +361,21 @@ export function MetadataTab({
                     <Btn
                       title="Add option"
                       variant="ghost"
-                      onPress={() =>
-                        setMetaDrafts((prev) =>
-                          prev.map((x, j) =>
-                            j === i ? { ...x, values: addSelectOption(x.values) } : x
-                          )
-                        )
-                      }
+                      onPress={() => editField(key, (x) => ({ ...x, values: addSelectOption(x.values) }))}
                     />
                   ) : null}
                   {readOnly ? null : field.draftKey ? (
                     <Btn
                       title="Remove field"
                       variant="ghost"
-                      onPress={() =>
-                        setMetaDrafts((prev) =>
-                          reindexFields(prev.filter((_, j) => j !== i))
-                        )
-                      }
+                      onPress={() => setMetaDrafts((prev) => prev.filter((other) => rowKey(other) !== key))}
                     />
                   ) : field.id && !fieldLocked ? (
                     <Btn
                       title="Delete field"
                       variant="danger"
                       onPress={() => {
-                        setDeleteIndex(i);
+                        setDeleteKey(key);
                         setDeleteText("");
                       }}
                     />
@@ -439,18 +393,10 @@ export function MetadataTab({
           variant="ghost"
           onPress={() => {
             const draftKey = `new-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-            setMetaDrafts((prev) =>
-              reindexFields([
-                ...prev,
-                {
-                  draftKey,
-                  key: "",
-                  type: "input",
-                  order: prev.length,
-                  subgroup: defaultSubgroup ?? undefined,
-                },
-              ])
-            );
+            setMetaDrafts((prev) => [
+              ...prev,
+              { draftKey, key: "", type: "input", subgroup: defaultSubgroup ?? undefined },
+            ]);
             setExpandedKeys((prev) => new Set(prev).add(draftKey));
           }}
         />
@@ -462,50 +408,40 @@ export function MetadataTab({
         </Txt>
       ) : null}
       <Sheet
-        visible={scopeIndex !== null}
-        onClose={() => setScopeIndex(null)}
+        visible={scoping !== undefined}
+        onClose={() => setScopeKey(null)}
         title="Metadata group"
       >
         <SubgroupScopePicker
           subgroups={subgroups}
-          isSelected={(subgroup) => metaDrafts[scopeIndex ?? -1]?.subgroup === subgroup}
+          isSelected={(subgroup) => scoping?.subgroup === subgroup}
           allOption={{
-            selected: !metaDrafts[scopeIndex ?? -1]?.subgroup,
+            selected: !scoping?.subgroup,
             onSelect: () => {
-              if (scopeIndex === null) return;
-              setMetaDrafts((prev) =>
-                prev.map((x, j) => (j === scopeIndex ? { ...x, subgroup: undefined } : x))
-              );
-              setScopeIndex(null);
+              editField(scopeKey, (x) => ({ ...x, subgroup: undefined }));
+              setScopeKey(null);
             },
           }}
           onToggle={(subgroup) => {
-            if (scopeIndex === null) return;
-            setMetaDrafts((prev) =>
-              prev.map((x, j) => (j === scopeIndex ? { ...x, subgroup } : x))
-            );
-            setScopeIndex(null);
+            editField(scopeKey, (x) => ({ ...x, subgroup }));
+            setScopeKey(null);
           }}
         />
       </Sheet>
       <Sheet
-        visible={deleteIndex !== null}
-        onClose={() => setDeleteIndex(null)}
+        visible={deleting !== undefined}
+        onClose={() => setDeleteKey(null)}
         title="Delete metadata"
         footer={
           <Btn
             title="Delete metadata"
             variant="danger"
-            disabled={
-              deleteIndex === null ||
-              !typedMatches(deleteText, metaDrafts[deleteIndex]?.key ?? "")
-            }
+            disabled={!deleting || !typedMatches(deleteText, deleting.key)}
             onPress={() => {
-              if (deleteIndex === null) return;
-              const field = metaDrafts[deleteIndex];
-              if (field?.id) setMetaDeletes((d) => [...d, field.id!]);
-              setMetaDrafts((prev) => reindexFields(prev.filter((_, j) => j !== deleteIndex)));
-              setDeleteIndex(null);
+              const id = deleting?.id;
+              if (id) setMetaDeletes((d) => [...d, id]);
+              setMetaDrafts((prev) => prev.filter((field) => rowKey(field) !== deleteKey));
+              setDeleteKey(null);
             }}
           />
         }
@@ -514,7 +450,7 @@ export function MetadataTab({
           This deletes this metadata field and removes its saved value from every member
           that has it. Type{" "}
           <Text style={{ fontWeight: "800" }}>
-            {deleteIndex !== null ? metaDrafts[deleteIndex]?.key?.trim() : ""}
+            {deleting?.key.trim()}
           </Text>{" "}
           to confirm.
         </Muted>
@@ -522,7 +458,7 @@ export function MetadataTab({
           label="Metadata name"
           value={deleteText}
           onChangeText={setDeleteText}
-          placeholder={deleteIndex !== null ? metaDrafts[deleteIndex]?.key : ""}
+          placeholder={deleting?.key}
         />
       </Sheet>
     </>

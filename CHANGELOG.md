@@ -8,6 +8,120 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.259] - 2026-12-25
+
+### Documentation
+- Design for a new Plains area, The Blossom Terraces (Lv. 34 to 42). Nothing in the game changes yet.
+
+## [2.17.258] - 2026-12-25
+
+### Changed
+- **Who changes Finance settings.** Only admins and the Finance Head set the Budget Manager and the Director approval amounts. The Finance Head's delegate sees them read only.
+
+## [2.17.257] - 2026-12-25
+
+### Fixed
+- **Profile photos.** Sending the same photo twice, as a phone does after losing its connection, no longer removes it.
+
+## [2.17.256] - 2026-12-25
+
+### Fixed
+- **Back works on a roll call opened from a link.** It did nothing when there was no earlier screen, and deleting that event left you on "Event not found". Both now go to Attendance.
+
+## [2.17.255] - 2026-12-25
+
+### Changed
+- **The Plains: every skill looks grander.** Each class opens in its own way: the ground cracks under a Warrior, runes turn round a Mage, wind winds round an Archer and smoke creeps in to a Rogue. Every upgrade has an effect of its own, and skills grow bigger, fuller and longer with rank. Guards, shields and hawks keep a quiet light round you while they last, and other players' effects are fainter. With Reduce Motion on, nothing lights the whole screen and much less moves.
+- **The Plains: monsters' attacks are easier to see coming.** The marks on the ground now have a dark edge with a light line in it on every map, and are drawn over every skill.
+- **The Plains: The Mountains 3 is lit like a cold dusk.** Spells, orbs and the Great Yeti's crown light the snow and whoever stands near them, the low sun catches everyone's edge, haze lies over the back of the map and snow falls in front of and behind the fight. A trial on this one map.
+
+## [2.17.254] - 2026-12-25
+
+### Changed
+- **Opening a member loads less.** The app read every campus's whole list of weekly roles to show one member's role. It now reads only theirs.
+
+## [2.17.253] - 2026-12-25
+
+### Changed
+- **You choose when a devotional group sees more.** An invite now says what the group shares. If the group's sharing level goes up later, you keep yours until you tap to share more.
+- **Who sets delegations.** In Finance settings, the Finance Head and admins add or remove delegations.
+
+## [2.17.252] - 2026-12-24
+
+### Fixed
+- **Merging two members keeps their self check-in working.** Someone who had checked in as the merged-away member was told a leader couldn't confirm them, and their phone stopped signing them in by itself. A check-in still waiting when you merged also made the duplicate again when you confirmed it. All of these now follow the member you kept, except a check-in a leader had taken back, which stays taken back.
+
+## [2.17.251] - 2026-12-24
+
+### Changed
+- **The Plains room server** holds each connection to what a phone really sends.
+
+### Fixed
+- **Two people filling in the same event form no longer wipe each other's answers.** What someone else saves shows up in your open form next to yours, and saving keeps both. If you both changed the same answer, you see what they put and are asked before yours replaces it.
+- **Forms keep what you've typed when the connection drops and comes back.** Editing a member, the Metadata and Settings tabs in Attendance, and the receipt form went back to the saved values after a reconnect.
+- **Two people editing the same member, tags or fields no longer undo each other.** Their changes to things you haven't touched come through as you edit. If you both changed the same thing, a warning says so before you save.
+
+## [2.17.250] - 2026-12-24
+
+### Changed
+- **Stronger weapons in The Plains.** From the Lv. 20 weapons on, each new
+  weapon hits 16% harder than the one before it (it was 14% at Lv. 20, down to
+  8% at Lv. 70). A Lv. 70 weapon now does 170-190 damage before your level's
+  bonus, up from 108-120. Prices are the same, and so are the monsters' HP and
+  hits, so a fight at your level is shorter the higher you are.
+- **Monsters from Lv. 30 give a little less EXP,** as their fights are
+  shorter: 1% to 2% less at Lv. 30, up to 7% less in The Metro.
+  Bosses from Lv. 20 give a little less too. Quests pay the same.
+
+## [2.17.249] - 2026-12-24
+
+### Changed
+- **Shooter's new guns are won, not given.** Reaching a score no longer changes your gun. Instead, an enemy with a gold mark brings the next one: shoot it down, then fly into the green crate it drops. The double comes from 3,000 points and the diagonal shots from 10,000 (they used to arrive at 6,000). From 17,500 a mini boss, the gunship, brings the triple, and from 25,000 a tougher one, the tempest, brings a new machine-gun spray that sweeps from side to side in place of the all-around gun. Both bosses have an HP bar and warn you before each attack, with a different sign for each: rays for an aimed burst, a bar with a gap for a wall of bullets, and two long arms for a spiral. If the marked enemy gets away or you miss the crate, it comes back a few seconds later, and a gun you've won lasts the whole run.
+- Shooter's enemies are paced for the later guns, so there's no longer an easy stretch from 6,000 points. The leaderboard stays the same. A run saved on your phone before this update carries on with the gun its score would have won under the new rules.
+
+## [2.17.248] - 2026-12-24
+
+### Changed
+- test: a run and a check no longer fail by chance (#1079)
+
+## [2.17.247] - 2026-12-24
+
+### Changed
+- **For developers: steadier Plains checks.** Now that one person meets fewer monsters, the checks walk up to one rather than wait for one to wander into view, so pull requests stop failing by chance. Nothing in the app changes.
+
+## [2.17.246] - 2026-12-24
+
+### Added
+- **Beat: choose how fast the notes come down.** Speed is next to Timing, before a song and when you pause: from 0.5x to 3x, with a small road that shows it as you choose. Only the look changes. The music, when to tap, the scoring and the leaderboards stay the same, and 1x is the speed it always was. Your phone remembers it, signed in or not.
+
+## [2.17.245] - 2026-12-24
+
+### Fixed
+- **A failed roll-call action no longer shows a tick.** When a sign-in, sign-out, guest or edit fails, or a song request can't be deleted or asked for again, the message has a warning icon.
+- **Screen readers read errors out.** Error messages are announced when they appear, on iPhone and the web. On iPhone, the short messages at the bottom of the screen are too.
+- **An error from one sheet no longer follows you to another.** On requests, grievances and members, a failed action's message stayed after you closed its sheet, and showed again in the next one you opened.
+
+## [2.17.244] - 2026-12-24
+
+### Changed
+- test: two tests no longer depend on today's date (#1077)
+
+## [2.17.243] - 2026-12-24
+
+### Fixed
+- **On the web, typing an end time saves the time you typed.** For an event starting at 6 pm, typing 10:00 pm as the end saved 6:01 pm, because the field moved to the earliest allowed time while you were still typing. An end that's before the start is now caught when you save.
+
+## [2.17.242] - 2026-12-24
+
+### Fixed
+- **Mini Golf runs more smoothly in a browser.** The ball's trail and the see-through parts of a hole made a new full-screen picture in memory every frame. They now draw on one that's used again.
+
+## [2.17.241] - 2026-12-24
+
+### Changed
+- **Birds in The Plains stay closer.** Hawks, eagles and vultures no longer fly so far off before they attack. They don't attack any more often.
+- **One red circle for the eagle's attack.** The eagle's dashed outer ring is gone, and so is the shock wave that hurt you there: only the red circle hurts.
+
 ## [2.17.240] - 2026-12-24
 
 ### Changed

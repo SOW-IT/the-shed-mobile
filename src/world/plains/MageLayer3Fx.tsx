@@ -1,102 +1,15 @@
 import { StyleSheet, View } from "react-native";
 import { plains as colours } from "../palette";
-import { ZONE_FADE_MS } from "./fieldEffects";
-import { Dot, GroundRing, Streak } from "./fxParts";
-import { GuardianLightFx, NovaBurstFx, SanctuaryFx, WormholeFx } from "./MageFx";
+import { Dot, Streak } from "./fxParts";
 import type { PlainsCamera } from "./plainsCamera";
 
-// The Mage's layer 3 (docs/plains/plans/skills-layer3.md, section 3, "On screen"): each is its upgrade's effect with
-// what is new on top, so an older phone, told the upgrade's name, still draws the right family.
+// The Mage's layer 3 (docs/plains/plans/skills-layer3.md, section 3, "On screen"): what its
+// skills leave on a fighter or a monster. The skills themselves are drawn by grandSkills.ts.
 
 type Spot = { x: number; z: number };
-type Zone = { cam: PlainsCamera; at: Spot; size: number; lasts: number; age: number };
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 const easeOut3 = (t: number) => 1 - (1 - t) * (1 - t) * (1 - t);
-
-/** How long Singularity's collapse flash shows, from its last pulse (`lasts` is when that lands). */
-const COLLAPSE_MS = 300;
-
-/** Singularity: Warp's wormhole, darker, then a white flash and a ring thrown outwards as it collapses. */
-export const SingularityFx = ({ cam, at, size, lasts, age }: Zone) => {
-  const since = age - lasts;
-  const bang = since >= 0 && since <= COLLAPSE_MS ? since / COLLAPSE_MS : null;
-  return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-zone-singularity">
-      <WormholeFx cam={cam} at={at} size={size} lasts={lasts} age={age} />
-      <GroundRing cam={cam} at={at} radius={size * 0.7} fill={colours.singularityShade} edge="transparent" opacity={clamp01(age / 200) * clamp01((lasts - age) / ZONE_FADE_MS + 1)} width={0} />
-      {bang === null ? null : (
-        <>
-          <GroundRing cam={cam} at={at} radius={size * (0.3 + 1.1 * easeOut3(bang))} fill="transparent" edge={colours.collapseFlash} opacity={1 - bang} width={4 * (1 - bang) + 1} />
-          <Dot cam={cam} at={at} height={0.3} size={0.9 * (1 - bang)} colour={colours.collapseFlash} opacity={1 - bang} />
-        </>
-      )}
-    </View>
-  );
-};
-
-const SHOCK_SPARKS = [0.3, 1.1, 1.9, 2.6, 3.4, 4.2, 5.0, 5.7];
-
-/** Shock Step: Nova Step's burst with blue sparks crackling out over it; the stunned monsters show their own stars. */
-export const ShockStepFx = ({ cam, at, size, lasts, age }: Zone) => {
-  const u = clamp01(age / Math.max(1, lasts));
-  return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-zone-shockstep">
-      <NovaBurstFx cam={cam} at={at} size={size} lasts={lasts} age={age} />
-      {SHOCK_SPARKS.map((angle, n) => {
-        const reach = size * (0.25 + 0.85 * easeOut3(u));
-        const jag = (n % 2 === 0 ? 0.18 : -0.18) * size;
-        const a = cam.project([at.x + Math.sin(angle) * reach * 0.45, 0.3, at.z + Math.cos(angle) * reach * 0.45]);
-        const mid = cam.project([at.x + Math.sin(angle + 0.2) * (reach * 0.7) + jag * 0.2, 0.36, at.z + Math.cos(angle + 0.2) * (reach * 0.7)]);
-        const b = cam.project([at.x + Math.sin(angle) * reach, 0.24, at.z + Math.cos(angle) * reach]);
-        const fade = 1 - u;
-        return (
-          <View key={angle}>
-            <Streak a={a} b={mid} thick={Math.max(1.5, 0.06 * cam.k)} colour={colours.shockSpark} opacity={fade} />
-            <Streak a={mid} b={b} thick={Math.max(1, 0.04 * cam.k)} colour={colours.shockCore} opacity={fade} />
-          </View>
-        );
-      })}
-    </View>
-  );
-};
-
-const HALLOWED_SPARKS = [
-  { angle: 0.2, reach: 0.55, period: 1300, phase: 0.1 },
-  { angle: 1.3, reach: 0.85, period: 1500, phase: 0.4 },
-  { angle: 2.4, reach: 0.4, period: 1200, phase: 0.7 },
-  { angle: 3.5, reach: 0.75, period: 1450, phase: 0.25 },
-  { angle: 4.6, reach: 0.6, period: 1350, phase: 0.55 },
-  { angle: 5.6, reach: 0.9, period: 1550, phase: 0.85 },
-];
-
-/** Hallowed Ground: Sanctuary's circle, wider, rimmed in gold, with gold sparks rising off it. */
-export const HallowedGroundFx = ({ cam, at, size, lasts, age }: Zone) => {
-  const fade = clamp01(age / 280) * clamp01((lasts + ZONE_FADE_MS - age) / ZONE_FADE_MS);
-  return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-zone-hallowedground">
-      <SanctuaryFx cam={cam} at={at} size={size} lasts={lasts} age={age} />
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fade }]}>
-        <GroundRing cam={cam} at={at} radius={size} fill={colours.hallowedFill} edge={colours.hallowedRing} opacity={0.9} width={2.5} />
-        {HALLOWED_SPARKS.map((spark) => {
-          const rise = (((age / spark.period + spark.phase) % 1) + 1) % 1;
-          return <Dot key={spark.angle} cam={cam} at={{ x: at.x + Math.sin(spark.angle) * size * spark.reach, z: at.z + Math.cos(spark.angle) * size * spark.reach }} height={0.1 + 1.3 * rise} size={0.12} colour={colours.hallowedSpark} opacity={Math.sin(Math.PI * rise)} />;
-        })}
-      </View>
-    </View>
-  );
-};
-
-/** Lifeward: Guardian Light's flash, with a gold ring on the ground; each player it wards wears wings (`WardWings`). */
-export const LifewardFx = ({ cam, at, size, lasts, age }: Zone) => {
-  const u = clamp01(age / Math.max(1, lasts));
-  return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="plains-zone-lifeward">
-      <GuardianLightFx cam={cam} at={at} size={size} lasts={lasts} age={age} />
-      <GroundRing cam={cam} at={at} radius={size * (0.5 + 0.5 * easeOut3(u))} fill="transparent" edge={colours.wardWingEdge} opacity={1 - u} width={2.5} />
-    </View>
-  );
-};
 
 /** How long a burn's flames show on the monster it hit. */
 export const FLARE_MS = 500;

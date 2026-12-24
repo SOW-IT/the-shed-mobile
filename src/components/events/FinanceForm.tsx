@@ -10,33 +10,7 @@ import { Btn, Card, currencyText, Field, Muted } from "@/components/ui";
 import { keyed } from "@/lib/listKeys";
 import { openExternalLink } from "@/lib/openExternalLink";
 import { spacing, typography, useAppTheme } from "@/theme";
-
-type LineDraft = { key: string; label: string; amount: string };
-
-export type FinanceDraft = { income: LineDraft[]; expenses: LineDraft[]; spreadsheetUrl: string };
-
-let nextKey = 0;
-const line = (l?: FinanceLine): LineDraft => ({
-  key: `line-${nextKey++}`,
-  label: l?.label ?? "",
-  amount: l ? String(l.amount) : "",
-});
-
-export const financeDraftFrom = (data: FinanceData | undefined): FinanceDraft => ({
-  income: (data?.income ?? []).map(line),
-  expenses: (data?.expenses.length ? data.expenses : [undefined]).map(line),
-  spreadsheetUrl: data?.spreadsheetUrl ?? "",
-});
-
-export const financeDataFrom = (draft: FinanceDraft): FinanceData => {
-  const lines = (rows: LineDraft[]) =>
-    rows.map((r) => ({ label: r.label, amount: r.amount.trim() ? Number(r.amount) : 0 }));
-  return {
-    income: lines(draft.income),
-    expenses: lines(draft.expenses),
-    ...(draft.spreadsheetUrl.trim() ? { spreadsheetUrl: draft.spreadsheetUrl } : {}),
-  };
-};
+import { financeDataFrom, line, type FinanceDraft, type LineDraft } from "./eventFormDrafts";
 
 const Lines = ({
   title,

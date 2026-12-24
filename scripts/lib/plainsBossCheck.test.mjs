@@ -1,6 +1,6 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { PLAINS, edgesOf } from "../../shared/plains";
-import { BOSS_KEEPS, holdBox, wayAway, wayOutOfCorner } from "./plainsBossCheck.mjs";
+import { BOSS_KEEPS, holdBox, upIsMinusZ, wayAway, wayOutOfCorner } from "./plainsBossCheck.mjs";
 
 const keptMaps = Object.entries(PLAINS)
   .filter(([, map]) => map.boss?.keep)
@@ -102,4 +102,32 @@ describe("wayOutOfCorner", () => {
   test("no room any way, no way", () => {
     expect(wayOutOfCorner({ x: 0.1, z: 0.1 }, { minX: 0, maxX: 0.2, minZ: 0, maxZ: 0.2 }, [])).toBeNull();
   });
+});
+
+/** A page whose fighter steps by `up` on z with ArrowUp and the other way with ArrowDown, but for the `blocked` keys. */
+const walker = (up, blocked = []) => {
+  const seen = { me: { z: 0 } };
+  vi.stubGlobal("window", { seen });
+  const held = new Set();
+  const down = async (key) => {
+    held.add(key);
+    if (!blocked.includes(key)) seen.me.z += key === "ArrowUp" ? up : -up;
+  };
+  const waitForFunction = async (holds, arg) => {
+    if (!holds(arg)) throw new Error("timed out");
+  };
+  return { held, evaluate: async (read) => read(), keyboard: { down, up: async (key) => held.delete(key) }, waitForFunction };
+};
+
+afterEach(() => vi.unstubAllGlobals());
+
+test("tells which way ArrowUp walks, against the top fence too, and leaves no key held", async () => {
+  for (const blocked of [[], ["ArrowUp"]]) {
+    for (const up of [-1, 1]) {
+      const page = walker(up, blocked);
+      expect(await upIsMinusZ(page)).toBe(up < 0);
+      expect(page.held.size).toBe(0);
+    }
+  }
+  await expect(upIsMinusZ(walker(1, ["ArrowUp", "ArrowDown"]))).rejects.toThrow("neither");
 });

@@ -6,6 +6,9 @@ export default defineConfig({
     testTimeout: 20_000,
     environment: "edge-runtime",
     server: { deps: { inline: ["convex-test"] } },
+    // Tests write their logs straight out. Sent through Vitest, a log from an email a test scheduled can arrive as the
+    // file closes, and that fails the whole run with every test passing (contact, 12 Dec 2026; assignments after it).
+    disableConsoleIntercept: true,
     coverage: {
       provider: "v8",
       reporter: ["text", "json-summary", "html"],
