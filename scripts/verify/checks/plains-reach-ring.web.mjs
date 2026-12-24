@@ -7,6 +7,8 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { monsterInView } from "../../lib/plainsFighter.mjs";
+import { traceWalker } from "../../lib/plainsWalkToGate.mjs";
 import { plainsScale } from "../../lib/plainsZoom.mjs";
 import { person, REACH_PEOPLE } from "../../lib/sweepSeedData.mjs";
 
@@ -48,6 +50,7 @@ const inTheGarden = async (page) => {
 };
 const signIn = async (i) => {
   const context = await browser.newContext({ ...PINNED, viewport: WIDE, deviceScaleFactor: 2 });
+  await context.addInitScript(traceWalker);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(i).email)}&secret=${encodeURIComponent(SECRET)}`);
@@ -129,7 +132,7 @@ try {
       await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
       await settled(page);
       // The field is up, monsters and all, before it looks: a ring would be drawn by now.
-      await page.locator('[data-testid^="plains-monster"]').first().waitFor({ state: "attached" });
+      await expect(page, "a monster comes into view after the reload", monsterInView(page, "plains1"));
       await expect(page, "after a reload it is still off", (await page.getByTestId("plains-reach-ring").count()) === 0);
     }
     await backToGarden(page);

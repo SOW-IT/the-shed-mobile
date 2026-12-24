@@ -143,6 +143,11 @@ export default function GrievanceScreen() {
   const { grievance: g, can } = data;
   const run = (action: () => Promise<unknown>, after?: () => void) =>
     runBusy(busy, setBusy, setError, action, after);
+  // An error stays where it happened: opening or closing a sheet clears it.
+  const showClosing = (outcome: GrievanceOutcome | null) => {
+    setError(null);
+    setClosing(outcome);
+  };
   const steps = grievanceStepTrack(g, {
     submitter: g.name,
     assignee: data.assigneeName,
@@ -174,7 +179,7 @@ export default function GrievanceScreen() {
                     {g.status === "RESOLVED" ? "Outcome" : "Reason"}: {g.closingNote}
                   </Text>
                 ) : null}
-                <ErrorBanner message={error} />
+                <ErrorBanner message={closing ? null : error} />
                 {data.isHandler ? (
                   <Row>
                     {can.take && viewer ? (
@@ -202,7 +207,7 @@ export default function GrievanceScreen() {
                         icon="checkmark-done"
                         onPress={() => {
                           setNote("");
-                          setClosing("RESOLVED");
+                          showClosing("RESOLVED");
                         }}
                       />
                     ) : null}
@@ -212,7 +217,7 @@ export default function GrievanceScreen() {
                         variant="ghost"
                         onPress={() => {
                           setNote("");
-                          setClosing("NOT_PROCEEDING");
+                          showClosing("NOT_PROCEEDING");
                         }}
                       />
                     ) : null}
@@ -255,7 +260,7 @@ export default function GrievanceScreen() {
 
       <Sheet
         visible={closing !== null}
-        onClose={() => setClosing(null)}
+        onClose={() => showClosing(null)}
         title={resolving ? "Resolve grievance" : "Not proceeding"}
         footer={
           <View style={{ gap: spacing.sm }}>
@@ -267,11 +272,11 @@ export default function GrievanceScreen() {
               onPress={() =>
                 void run(
                   () => close({ id: g._id, outcome: closing ?? "RESOLVED", note }),
-                  () => setClosing(null)
+                  () => showClosing(null)
                 )
               }
             />
-            <Btn title="Back" variant="ghost" onPress={() => setClosing(null)} />
+            <Btn title="Back" variant="ghost" onPress={() => showClosing(null)} />
           </View>
         }
       >

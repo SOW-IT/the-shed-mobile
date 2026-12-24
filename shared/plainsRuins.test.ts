@@ -79,6 +79,8 @@ const fieldWith = (map: PlainsMap, fighters: { id: string; at: { x: number; z: n
   for (const f of fighters) addFighter(field, newFighter(f.id, { level: LEVEL, exp: 0 }, f.at, START));
   field.monsters = m ? [m] : [];
   field.respawns = [];
+  // Past the ids given here, so what fills the map beside them never shares one.
+  field.nextId = 100;
   field.bossAt = null;
   return field;
 };
@@ -138,10 +140,10 @@ describe("The Ruins 1 to 3 (guide #862, work item 2a)", () => {
 
   test("the ladder: bat 24, skeleton 26, mummy 30, stone golem 34, each with more HP, touching harder and paying monsterExp of its level", () => {
     expect(KINDS.map((kind) => MONSTERS[kind].level)).toEqual([24, 26, 30, 34]);
-    // The HP as agreed; MONSTERS grows it with the 17 Dec curve (`monsterHp`).
+    // The HP and EXP as agreed; MONSTERS grows the HP with the 17 Dec curve (`monsterHp`) and cuts the EXP (`killExpShare`).
     expect(KINDS.map((kind) => MONSTERS_BEFORE[kind].hp)).toEqual([680, 770, 1120, 1400]);
     for (let i = 0; i < KINDS.length; i++) {
-      expect(MONSTERS[KINDS[i]].exp).toBe(monsterExp(MONSTERS[KINDS[i]].level));
+      expect(MONSTERS_BEFORE[KINDS[i]].exp).toBe(monsterExp(MONSTERS[KINDS[i]].level));
       if (i === 0) continue;
       expect(MONSTERS[KINDS[i]].hp).toBeGreaterThan(MONSTERS[KINDS[i - 1]].hp);
       expect(MONSTERS[KINDS[i]].touch.min).toBeGreaterThan(MONSTERS[KINDS[i - 1]].touch.min);
@@ -362,10 +364,10 @@ describe("the Golem King (Q7, Q16)", () => {
   const king = MONSTERS[GOLEM_KING_KIND];
 
   test("Lv. 36, one above The Ruins 3, with the stone golem's EXP per HP; it comes to The Ruins 3 with its banner", () => {
-    // The HP as agreed; MONSTERS grows it with the 17 Dec curve (`monsterHp`).
+    // The HP and EXP as agreed; MONSTERS grows the HP with the 17 Dec curve (`monsterHp`) and cuts the EXP (`killExpShare`).
     expect([king.level, MONSTERS_BEFORE[GOLEM_KING_KIND].hp, king.touch]).toEqual([36, 12000, { min: 84, max: 95 }]);
     expect(king.level).toBe((PLAINS.ruins3.recommended[1] ?? 0) + 1);
-    expect(king.exp).toBe(Math.round((MONSTERS_BEFORE[GOLEM_KING_KIND].hp * MONSTERS["stone-golem"].exp) / MONSTERS_BEFORE["stone-golem"].hp / 10) * 10);
+    expect(MONSTERS_BEFORE[GOLEM_KING_KIND].exp).toBe(Math.round((MONSTERS_BEFORE[GOLEM_KING_KIND].hp * MONSTERS_BEFORE["stone-golem"].exp) / MONSTERS_BEFORE["stone-golem"].hp / 10) * 10);
     expect(king.hp).toBeGreaterThan(MONSTERS["giant-bull"].hp);
     expect(king.steady).toBe(true);
     expect(isBossKind(GOLEM_KING_KIND)).toBe(true);

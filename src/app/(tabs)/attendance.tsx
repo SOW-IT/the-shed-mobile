@@ -201,7 +201,7 @@ export default function AttendanceScreen() {
             tagsSave.error && !tagsSave.saving
               ? `Not saved: ${tagsSave.error}`
               : tagsSave.dirty && !tagsSave.saving
-                ? "You have unsaved changes"
+                ? (tagsSave.clash ?? "You have unsaved changes")
                 : null
           }
           onPress={() => setConfirmSaveTags(true)}
@@ -225,7 +225,7 @@ export default function AttendanceScreen() {
             metaSave.error && !metaSave.saving
               ? `Not saved: ${metaSave.error}`
               : metaSave.dirty && !metaSave.saving
-                ? "You have unsaved changes"
+                ? (metaSave.clash ?? "You have unsaved changes")
                 : null
           }
           onPress={() => setConfirmSaveMeta(true)}

@@ -153,6 +153,11 @@ export default function EventRequestScreen() {
   const { event, can } = data;
   const run = (action: () => Promise<unknown>, after?: () => void) =>
     runBusy(busy, setBusy, setError, action, after);
+  // An error stays where it happened: opening or closing a sheet clears it.
+  const showCancelling = (open: boolean) => {
+    setError(null);
+    setCancelling(open);
+  };
 
   const downloadPdf = () =>
     run(async () => {
@@ -216,7 +221,7 @@ export default function EventRequestScreen() {
                     Note: {event.cancelNote}
                   </Text>
                 ) : null}
-                <ErrorBanner message={error} />
+                <ErrorBanner message={cancelling ? null : error} />
                 <Row>
                   {can.edit ? (
                     <Btn
@@ -256,7 +261,7 @@ export default function EventRequestScreen() {
                       variant="ghost"
                       onPress={() => {
                         setNote("");
-                        setCancelling(true);
+                        showCancelling(true);
                       }}
                     />
                   ) : null}
@@ -293,7 +298,7 @@ export default function EventRequestScreen() {
 
       <Sheet
         visible={cancelling}
-        onClose={() => setCancelling(false)}
+        onClose={() => showCancelling(false)}
         title="Cancel this event?"
         footer={
           <View style={{ gap: spacing.sm }}>
@@ -304,11 +309,11 @@ export default function EventRequestScreen() {
               onPress={() =>
                 void run(
                   () => cancel({ id: event._id, note: note.trim() || undefined }),
-                  () => setCancelling(false)
+                  () => showCancelling(false)
                 )
               }
             />
-            <Btn title="Keep it" variant="ghost" onPress={() => setCancelling(false)} />
+            <Btn title="Keep it" variant="ghost" onPress={() => showCancelling(false)} />
           </View>
         }
       >

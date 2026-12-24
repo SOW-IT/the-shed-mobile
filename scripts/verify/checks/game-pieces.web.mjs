@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // What's in play in the painted games always shows, and Reduce Motion is kept:
-// - With every game picture held back, Shooter's plane and first enemy, Mystic
-//   Man, his hanging vines (all three stems, as far as they can hit him) and
+// - With every game picture held back, Shooter's plane, enemies, carrier's
+//   mark, pickups and mini bosses, Mystic Man, his hanging vines (all three stems, as far as they can hit him) and
 //   Hop's ledges, Slicer's pieces and cut halves (hazards told apart from
 //   produce) and Crossing's vehicles, planks and lily pads are plain shapes.
 //   Once the pictures come, the shapes go. On a slow connection they were once
@@ -63,6 +63,10 @@ const ON_SOIL = /snakes-(food|golden|snail)"/;
 
 const GAMES = [
   { game: "shooter", start: "ArrowLeft", selectors: ['[data-testid="shooter-plane"]', '[data-testid="shooter-enemy"]'] },
+  { game: "shooter", query: "?preview=carrier", still: true, selectors: ['[data-testid="shooter-enemy"]', '[data-testid="shooter-mark"]'] },
+  { game: "shooter", query: "?preview=pickup", still: true, selectors: ['[data-testid="shooter-pickup"]'] },
+  { game: "shooter", query: "?preview=gunship", still: true, selectors: ['[data-testid="shooter-enemy"]'] },
+  { game: "shooter", query: "?preview=tempest", still: true, selectors: ['[data-testid="shooter-enemy"]'] },
   { game: "runner", selectors: ['[data-testid="runner-man"]'] },
   { game: "hop", selectors: ['[data-testid="hop-platform-normal"]'] },
   { game: "slicer", query: "?preview=late", still: true, test: hazardsApart, selectors: ['[data-testid^="slicer-piece-"]', '[data-testid="slicer-piece-gnome"]', '[data-testid="slicer-half"]'] },

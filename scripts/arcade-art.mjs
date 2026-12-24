@@ -753,6 +753,83 @@ function paint() {
   });
   save("shooter-giant");
 
+  // The mini bosses. The gunship is a broad armoured hull with a gun on each
+  // wing; the tempest is a storm drawn round one eye.
+  size(336, 336);
+  at(168, 168, 168, 168, () => {
+    fill("#0f2a33", "M0 0.98L-0.24 0.74L-0.5 0.8L-0.6 0.5L-0.98 0.34L-0.92 -0.2L-0.72 -0.42L-0.7 -0.7L-0.36 -0.72L-0.2 -0.96H0.2L0.36 -0.72L0.7 -0.7L0.72 -0.42L0.92 -0.2L0.98 0.34L0.6 0.5L0.5 0.8L0.24 0.74Z");
+    fill("#4f7f86", "M0 0.88L-0.2 0.64L-0.42 0.68L-0.5 0.4L-0.88 0.26L-0.83 -0.16L-0.62 -0.36L-0.6 -0.6L-0.3 -0.62L-0.15 -0.86H0.15L0.3 -0.62L0.6 -0.6L0.62 -0.36L0.83 -0.16L0.88 0.26L0.5 0.4L0.42 0.68L0.2 0.64Z");
+    fill("#7fb3b5", "M-0.15 -0.86H0.15L0.3 -0.62L0.2 -0.44H-0.2L-0.3 -0.62ZM-0.83 -0.16L-0.62 -0.36L-0.5 -0.3L-0.54 -0.06L-0.8 0ZM0.83 -0.16L0.62 -0.36L0.5 -0.3L0.54 -0.06L0.8 0Z");
+    fill("#2d5560", "M-0.34 -0.3H0.34L0.42 0.1L0.2 0.56L0 0.72L-0.2 0.56L-0.42 0.1ZM-0.88 0.26L-0.5 0.4L-0.48 0.22L-0.86 0.1ZM0.88 0.26L0.5 0.4L0.48 0.22L0.86 0.1Z");
+    for (const x of [-0.66, 0.66]) {
+      fill("#0f2a33", `M${x - 0.13} -0.04H${x + 0.13}V0.58H${x - 0.13}Z`);
+      fill("#ffb347", `M${x - 0.07} 0.02H${x + 0.07}V0.1H${x - 0.07}ZM${x - 0.07} 0.4H${x + 0.07}V0.52H${x - 0.07}Z`);
+    }
+    at(0, 0.08, 0.27, 0.27, () => fill("#0f2a33", ring));
+    at(0, 0.08, 0.19, 0.19, () => fill("#ffb347", ring));
+    at(-0.03, 0.04, 0.09, 0.09, () => fill("#ffe39a", ring));
+  });
+  save("shooter-gunship");
+  size(400, 400);
+  at(200, 200, 200, 200, () => {
+    for (let i = 0; i < 6; i++) {
+      c.save();
+      c.rotate((i * Math.PI) / 3);
+      fill("#1d1140", "M-0.34 -0.52Q-0.3 -0.92 0.3 -0.98Q0.12 -0.78 0.4 -0.46Z");
+      fill("#7c5bc4", "M-0.24 -0.54Q-0.2 -0.82 0.14 -0.89Q0.02 -0.72 0.28 -0.48Z");
+      fill("#b79cf0", "M-0.2 -0.6Q-0.14 -0.8 0.08 -0.86Q-0.06 -0.74 -0.04 -0.6Z");
+      c.restore();
+    }
+    at(0, 0, 0.68, 0.68, () => fill("#1d1140", ring));
+    at(0, 0, 0.6, 0.6, () => fill("#5a3fa0", ring));
+    at(-0.05, -0.07, 0.46, 0.46, () => fill("#7c5bc4", ring));
+    for (const turn of [0, 2.1, 4.2]) {
+      c.save();
+      c.rotate(turn);
+      fill("#ffd66b", "M0.34 -0.42L0.5 -0.2L0.42 -0.18L0.54 0.04L0.34 -0.14L0.42 -0.17Z");
+      c.restore();
+    }
+    at(0, 0, 0.32, 0.32, () => fill("#1d1140", ring));
+    at(0, 0, 0.24, 0.24, () => fill("#ffe39a", ring));
+    fill("#2b1b3f", "M0 -0.2Q0.1 0 0 0.2Q-0.1 0 0 -0.2Z");
+  });
+  save("shooter-tempest");
+
+  // The mark round an enemy that brings a gun: four gold brackets, open
+  // between, so the enemy inside still reads.
+  size(288, 288);
+  at(144, 144, 144, 144, () => {
+    for (let i = 0; i < 4; i++) {
+      c.save();
+      c.rotate((i * Math.PI) / 2);
+      fill("#4a3410", "M-0.42 -0.98H0.42L0.5 -0.76L0.16 -0.8L0 -0.62L-0.16 -0.8L-0.5 -0.76Z");
+      fill("#ffd66b", "M-0.36 -0.93H0.36L0.4 -0.83L0.13 -0.86L0 -0.7L-0.13 -0.86L-0.4 -0.83Z");
+      c.restore();
+    }
+  });
+  save("shooter-mark");
+
+  // A dropped gun: a mint crate with corners, far bigger than a bullet and
+  // nothing like its pink, with the way the gun fires drawn on it.
+  const barrels = {
+    double: "M-0.34 0.44V-0.42H-0.12V0.44ZM0.12 0.44V-0.42H0.34V0.44Z",
+    diagonal: "M-0.24 0.46V-0.36H-0.05V0.46ZM0.05 0.46V-0.36H0.24V0.46ZM-0.3 0.2L-0.6 -0.26L-0.46 -0.36L-0.3 -0.1ZM0.3 0.2L0.6 -0.26L0.46 -0.36L0.3 -0.1Z",
+    triple: "M-0.52 0.46V-0.24H-0.32V0.46ZM-0.1 0.46V-0.5H0.1V0.46ZM0.32 0.46V-0.24H0.52V0.46Z",
+    spray: "M-0.09 0.5L-0.14 -0.5H0.14L0.09 0.5ZM-0.13 0.44L-0.42 -0.38L-0.22 -0.45L-0.07 0.4ZM0.13 0.44L0.42 -0.38L0.22 -0.45L0.07 0.4ZM-0.18 0.42L-0.62 -0.14L-0.48 -0.26ZM0.18 0.42L0.62 -0.14L0.48 -0.26Z",
+  };
+  for (const [gun, glyph] of Object.entries(barrels)) {
+    size(144, 144);
+    at(72, 72, 72, 72, () => {
+      fill("#06281f", "M-0.62 -0.98H0.62L0.98 -0.62V0.62L0.62 0.98H-0.62L-0.98 0.62V-0.62Z");
+      fill("#ffd66b", "M-0.58 -0.88H0.58L0.88 -0.58V0.58L0.58 0.88H-0.58L-0.88 0.58V-0.58Z");
+      fill("#1c8a68", "M-0.5 -0.74H0.5L0.74 -0.5V0.5L0.5 0.74H-0.5L-0.74 0.5V-0.5Z");
+      fill("#3fc79a", "M-0.5 -0.74H0.5L0.74 -0.5V0.04H-0.74V-0.5Z");
+      fill("#06281f", glyph);
+      at(0, -0.05, 1, 1, () => fill("#fffbe6", glyph));
+    });
+    save("shooter-gun-" + gun);
+  }
+
   // Stack. The farm at harvest, hazy enough that the bales stand off it. The
   // lowest part runs on under the lawn, which leaves the board first.
   size(468, 540);

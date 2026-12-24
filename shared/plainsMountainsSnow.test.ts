@@ -60,6 +60,8 @@ const fieldWith = (fighters: { id: string; at: { x: number; z: number } }[], mon
   for (const f of Object.values(field.fighters)) f.hp = 100_000;
   field.monsters = monsters;
   field.respawns = [];
+  // Past the ids given here, so what fills the map beside them never shares one.
+  field.nextId = 100;
   field.bossAt = null;
   return field;
 };

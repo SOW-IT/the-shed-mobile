@@ -243,9 +243,9 @@ describe("levels and EXP", () => {
     expect(monsterExp(0)).toBeGreaterThanOrEqual(1);
   });
 
-  test("every monster's EXP is monsterExp of its level but the bosses', which pay by their HP (Daniel, 6 and 9 Dec)", () => {
-    for (const [kind, spec] of Object.entries(MONSTERS)) if (!isBossKind(kind as MonsterKind)) expect(spec.exp, kind).toBe(monsterExp(spec.level));
-    expect(Object.fromEntries(Object.entries(MONSTERS).map(([kind, spec]) => [kind, spec.exp]))).toEqual({
+  test("every monster's EXP is monsterExp of its level but the bosses', which pay by their HP (Daniel, 6 and 9 Dec), before the cut of 23 Dec 2026 (`killExpShare`, plainsDamageCurve.test.ts)", () => {
+    for (const [kind, spec] of Object.entries(MONSTERS_BEFORE)) if (!isBossKind(kind as MonsterKind)) expect(spec.exp, kind).toBe(monsterExp(spec.level));
+    expect(Object.fromEntries(Object.entries(MONSTERS_BEFORE).map(([kind, spec]) => [kind, spec.exp]))).toEqual({
       "green-snail": 4,
       "blue-snail": 6,
       "red-snail": 9,
@@ -371,11 +371,11 @@ describe("levels and EXP", () => {
 });
 
 describe("snails", () => {
-  test("6 plus 2 a person, at most 20", () => {
-    expect(monsterCount(1)).toBe(8);
-    expect(monsterCount(3)).toBe(12);
-    expect(monsterCount(20)).toBe(20);
-    expect(fieldWith().monsters).toHaveLength(8);
+  test("5 for one person, 8 for two, 11 for three, then 6 plus 2 a person, at most 20 (Daniel, 23 Dec 2026)", () => {
+    expect([1, 2, 3, 4, 6, 20].map((people) => monsterCount(people))).toEqual([5, 8, 11, 14, 18, 20]);
+    // An empty room counts as one person's.
+    expect(monsterCount(0)).toBe(5);
+    expect(fieldWith().monsters).toHaveLength(5);
   });
 
   test("they spawn away from everyone", () => {
