@@ -3,7 +3,7 @@ import { runnerImport } from "vite";
 
 // node scripts/plains-flyer-balance.mjs [checkout containing shared/]
 // Compare identical seeds in two checkouts. Kill times cover wins. Damage and rates include losses and timeouts.
-// `--dodge`: the fighter walks out of a ring marked on it (a dive's, its shock wave's, a dropped bone's) and stays out
+// `--dodge`: the fighter walks out of a ring marked on it (a dive's, a dropped bone's) and stays out
 // until it lands, from 250 ms after the ring shows, as a player who reacts would (Fable on #984: a fighter who never dodges can't show
 // whether an attack can be dodged).
 const load = async (name) => (await runnerImport(resolve(checkout ?? ".", "shared", name + ".ts"), { configFile: false, logLevel: "silent" })).module;
@@ -19,7 +19,7 @@ const markOn = (m, f, now) => {
   // Each ring with when it showed: the wind-up's from the move's start, each later bone's from when it was let go
   // (CodeRabbit on #984), so the fighter reacts to every ring no sooner than 250 ms after it shows.
   const shown = spec.kind === "barrage" ? (m.move.shots?.length ? m.move.shots.map((shot, n) => ({ at: shot.to, since: n === 0 ? m.move.at : shot.at, lands: shot.at + spec.flightMs })).filter((mark) => now < mark.lands) : [{ at: m.move.to, since: m.move.at }]) : markShape(m.move.kind) === "ring" ? [{ at: m.move.to, since: m.move.at }] : [];
-  // Out past the ring and staying out until it lands, not back in to hit a flier that waits on its mark.
+  // Out past the ring and staying out until it lands. An older checkout's eagle also has a wave, wider than its ring.
   const reach = (spec.wave?.radius ?? spec.radius) + 0.3;
   const on = shown.find(({ at, since }) => now >= since + 250 && Math.hypot(f.x - at.x, f.z - at.z) < reach + 0.6)?.at;
   if (!on) return null;

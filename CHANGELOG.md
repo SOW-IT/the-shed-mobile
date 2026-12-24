@@ -8,6 +8,17 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.241] - 2026-12-24
+
+### Changed
+- **Birds in The Plains stay closer.** Hawks, eagles and vultures no longer fly so far off before they attack. They don't attack any more often.
+- **One red circle for the eagle's attack.** The eagle's dashed outer ring is gone, and so is the shock wave that hurt you there: only the red circle hurts.
+
+## [2.17.240] - 2026-12-24
+
+### Changed
+- **The Plains: fewer monsters when few people are there.** On your own a map holds about 40% fewer monsters (The Plains 1 has 5, was 8; The Mountains 1 has 8, was 13), and with two or three people a few fewer. More come as soon as someone joins, and with four or more people nothing changes. Every kind of monster a map has is still there, bosses come as before, and quests, EXP, coins and drops are the same.
+
 ## [2.17.239] - 2026-12-24
 
 ### Changed

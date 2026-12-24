@@ -385,7 +385,7 @@ describe("the hawk dives", () => {
   });
 
   // Daniel, 19 Dec 2026 7:18am: "there's like swooping and attacking in a straight line instead of a circle, etc.".
-  test("aloft, it hangs 3 units off whoever it chases on the side it is on, eyes on them, and doesn't circle round", () => {
+  test("aloft, it hangs 2.4 units off whoever it chases on the side it is on, eyes on them, and doesn't circle round", () => {
     const m = monster("hawk", { x: ORBIT_RADIUS, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 60_000 });
     const field = fieldWith("highlands2", [{ id: "target", at: { x: 0, z: 0 } }], m);
     stepTo(field, START + 3000);
@@ -405,7 +405,7 @@ describe("the hawk dives", () => {
     const m = monster("hawk", { x: ORBIT_RADIUS, z: 0 }, "target", { aloftSince: START - 1000, nextMoveAt: START });
     const field = fieldWith("highlands2", [{ id: "target", at: { x: 0, z: 0 } }, { id: "near", at: { x: 1, z: 0.6 } }, { id: "far", at: { x: 0, z: -1.3 } }], m);
     const spec = moveOf("hawk");
-    expect(spec).toMatchObject({ kind: "charge", windupMs: 600, flightMs: 600, reach: 8, past: 0.6, radius: 0.75 });
+    expect(spec).toMatchObject({ kind: "charge", windupMs: 600, flightMs: 600, reach: 5, past: 0.6, radius: 0.75 });
     const began = START + STEP_MS;
     stepTo(field, began);
     expect(m.move).toMatchObject({ kind: "charge", at: began, from: { x: ORBIT_RADIUS, z: 0 } });
