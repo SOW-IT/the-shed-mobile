@@ -4,7 +4,7 @@ import Reanimated, { useAnimatedStyle, useDerivedValue, type AnimatedStyle } fro
 import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompOf, topHp, type MoveKind } from "@shared/plains";
 import type { SeenMonster } from "@shared/plainsRoom";
 import { garden, hud, plains as colours } from "../palette";
-import { MonsterLight, moodArtOf, moodPicture, useMood } from "./Mood";
+import { MonsterLight, moodArtOf, moodPicture, useDusk, useMood } from "./Mood";
 import { warned } from "./warned";
 import { FOOT_SHADE, MONSTER_ART as ART, type EyeSpot } from "./plainsArt";
 import { TILT } from "./plainsCamera";
@@ -181,6 +181,7 @@ const MonsterBody = ({ k, kind, right, id, hit, hp, top, stomp, bare = false, fl
   const art = ART[kind];
   const winged = flyingArt(kind, flying);
   const mood = useMood();
+  const dusk = useDusk();
   const litArt = moodArtOf(mood, kind);
   const source = moodPicture(mood, kind, { right, flying: winged, dying: state === "back" }) ?? (winged ? (art.flying ?? art.source) : stateArt(kind, state));
   const boss = isBossKind(kind);
@@ -237,7 +238,7 @@ const MonsterBody = ({ k, kind, right, id, hit, hp, top, stomp, bare = false, fl
       ) : null}
       {bare || state === "buried" ? null : (
         <Reanimated.View style={[styles.label, pose.label]}>
-          {mood ? (
+          {dusk ? (
             <View style={[styles.plated, { left: boss ? -90 : -40, top: -height - 30, width: boss ? 180 : 80 }]}>
               <Text style={[styles.plate, boss && styles.bossPlate]} numberOfLines={1}>{title}</Text>
             </View>

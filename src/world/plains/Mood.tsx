@@ -17,7 +17,7 @@ import type { FieldView } from "./usePlainsRoom";
 type Lighting = { lights: readonly MoodLight[]; pools: readonly (MoodLight | undefined)[]; monsters: ReadonlyMap<number, Lit | null> };
 
 /** How a map with a mood is lit just now. Null on every other map, which are drawn as they always were. `frames` come 20 times a second and `slowFrames` 10, for what React draws: each of its commits has every moving view on the field placed again. */
-export type Mood = { map: PlainsMap; art: MapMood; calm: boolean; /** Whether the battery saver or reduced motion is on, as against a phone falling behind. */ asked: boolean; /** What drifts in the air there: "snow". */ air: string; /** Whether it drifts in front of the fight as well as behind it. */ nearAir: boolean; /** What this phone goes without to keep up, and whether it ever has on this visit. */ cut: Cut; everCut: boolean; frames: Frames<FieldView>; slowFrames: Frames<FieldView>; lighting: (view: FieldView) => Lighting; haze: (z: number) => number };
+export type Mood = { map: PlainsMap; art: MapMood; calm: boolean; /** Whether the battery saver or reduced motion is on, as against a phone falling behind. */ asked: boolean; /** What drifts in the air there: "snow". */ air: string | null; /** Whether it drifts in front of the fight as well as behind it. */ nearAir: boolean; /** What this phone goes without to keep up, and whether it ever has on this visit. */ cut: Cut; everCut: boolean; frames: Frames<FieldView>; slowFrames: Frames<FieldView>; lighting: (view: FieldView) => Lighting; haze: (z: number) => number };
 
 const LIGHT_STEP_MS = 50;
 const EDGE_STEP_MS = 100;
@@ -36,6 +36,8 @@ const lightingOf = (map: PlainsMap, art: MapMood, view: FieldView, calm: boolean
 const MoodContext = createContext<Mood | null>(null);
 export const MoodProvider = MoodContext.Provider;
 export const useMood = () => useContext(MoodContext);
+/** Whether the map is lit as dusk (`dusk` in mapMoods.ts). A map lit as day dresses its names and warnings as an unlit one does. */
+export const useDusk = () => useMood()?.art.dusk ?? false;
 
 /**
  * `calm`: the battery saver or reduced motion, which go without the near air and the spells' light. A phone whose UI
@@ -45,6 +47,7 @@ export const useMapMood = (map: PlainsMap, frames: Frames<FieldView>, calm: bool
   const art = MAP_MOODS[map];
   const [cut, setCut] = useState<Cut>(0);
   const [everCut, setEverCut] = useState(false);
+  const most: Cut = art?.air ? 2 : 1;
   const pace = useSharedValue(PACE_AT_START);
   const thin = useCallback((next: Cut) => {
     setCut(next);
@@ -54,7 +57,7 @@ export const useMapMood = (map: PlainsMap, frames: Frames<FieldView>, calm: bool
     "worklet";
     if (gap === null) return;
     const was = pace.get();
-    const next = paceAfter(was, gap);
+    const next = paceAfter(was, gap, most);
     pace.set(next);
     if (next.cut !== was.cut) runOnJS(thin)(next.cut);
   }, false);
@@ -65,13 +68,13 @@ export const useMapMood = (map: PlainsMap, frames: Frames<FieldView>, calm: bool
   }, [watch, counts]);
   const lights = useMemo(() => {
     if (!art) return null;
-    const quiet = calm || cut > 1;
+    const quiet = calm || cut >= most;
     const slower = gatedFrames(frames);
     slower.gate(LIGHT_STEP_MS);
     const slowest = gatedFrames(frames);
     slowest.gate(EDGE_STEP_MS);
-    return { map, art, air: art.air.name, calm: quiet, frames: slower.frames, slowFrames: slowest.frames, lighting: perFrame((view: FieldView) => lightingOf(map, art, view, quiet)), haze: (z: number) => hazeAt(z, artOf(map), art.hazeMost) };
-  }, [art, map, calm, cut, frames]);
+    return { map, art, air: art.air?.name ?? null, calm: quiet, frames: slower.frames, slowFrames: slowest.frames, lighting: perFrame((view: FieldView) => lightingOf(map, art, view, quiet)), haze: (z: number) => hazeAt(z, artOf(map), art.hazeMost) };
+  }, [art, map, calm, cut, most, frames]);
   return useMemo(() => lights && { ...lights, asked: calm, nearAir: !calm && cut < 1, cut, everCut }, [lights, calm, cut, everCut]);
 };
 
@@ -192,7 +195,7 @@ const wrap = (value: number) => {
   return ((value % TILE) + TILE) % TILE;
 };
 
-type AirProps = { air: MapMood["air"]; shift: SharedValue<{ x: number; y: number }>; time: LoopTime; width: number; height: number };
+type AirProps = { air: NonNullable<MapMood["air"]>; shift: SharedValue<{ x: number; y: number }>; time: LoopTime; width: number; height: number };
 
 const GUST_STEPS = 24;
 

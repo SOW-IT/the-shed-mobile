@@ -24,15 +24,15 @@ type Look = {
   ground: string;
   /** How much haze lies over what stands at the very back, 0 to 1. */
   hazeMost: number;
-  /** A ground too dark or too blue for plain red: a bird's circle is filled and brighter, and flowers are toned down. Never in daylight, where a bird has its one red circle (Daniel, 23 Dec 2026). */
+  /** A ground too dark or too blue for plain red: a bird's circle is filled and brighter, names are white, names and levels have a navy plate, and flowers are toned down. Never in daylight, where all four are as on an unlit map: a bird has its one red circle (Daniel, 23 Dec 2026). */
   dusk: boolean;
   /** One for each light, already in its colour: the web draws `tintColor` as a filter, which cost a crowded fight several frames a second. */
   glows: Record<MoodTint, Picture>;
   /** Trees with the sun on them. One left out is drawn as on any map, under the haze. */
   trees: Partial<Record<TreeKind, Picture>>;
-  /** What drifts in the air, 512 px tiles behind and in front of the fight. `name` is for the staging app's switch. */
-  air: { name: string; near: AirLayer; far: AirLayer };
-  /** Trees that are lamps, whose pool of light is painted on the ground already. */
+  /** What drifts in the air, 512 px tiles behind and in front of the fight; left out, nothing does. `name` is for the staging app's switch. */
+  air?: { name: string; near: AirLayer; far: AirLayer };
+  /** Trees that are lamps. This lights whoever stands by one; its pool has to be in `field` already, which plains-mood.mjs can't paint yet. */
   lamps?: Partial<Record<TreeKind, { reach: number; glow: number }>>;
 };
 

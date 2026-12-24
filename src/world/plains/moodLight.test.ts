@@ -119,6 +119,14 @@ describe("a phone falling behind", () => {
     expect(run(one, 33, 2.5).wait).toBe(2 * slow.wait);
   });
 
+  it("gives up only the spells' light where nothing drifts, and gets it back in one go", () => {
+    let slow = PACE_AT_START;
+    for (let ms = 0; ms < 60_000; ms += 33) slow = paceAfter(slow, 33, 1);
+    expect(slow.cut).toBe(1);
+    for (let ms = 0; ms < 17_000; ms += FULL) slow = paceAfter(slow, FULL, 1);
+    expect(slow.cut).toBe(0);
+  });
+
   it("isn't one that was put away and came back", () => {
     expect(paceAfter(PACE_AT_START, 60_000)).toBe(PACE_AT_START);
   });
@@ -184,4 +192,6 @@ it("says why the light is reduced, and promises it back only while the phone is 
   expect(now({ cut: 2 })).toMatch(/come back by themselves/);
   for (const cut of [0, 1, 2] as const) expect(now({ asked: true, cut })).toMatch(/battery saver or reduced motion is on, so spells don't light/);
   expect(now({})).toMatch(/^Full lighting/);
+  // Where nothing drifts, only the spells' light can go.
+  for (const over of [{ asked: true }, { cut: 1 as const }]) expect(now({ ...over, air: null })).toMatch(/so spells don't light the ground\./);
 });

@@ -46,7 +46,7 @@ const kit = () => {
   globalThis.kit = { load, sheet, rgb, mix, random };
 };
 
-const paintGround = async ({ src, grade, dim, quiet, haze, ramp, air, warm: ember, keep, from, bend, sunny }) => {
+const paintGround = async ({ src, grade, dim, quiet, haze, ramp, air, warm: ember, keep, warmFrom, gateFrom, ice: shine, from, bend, sunny }) => {
   const { load, sheet, rgb, mix } = globalThis.kit;
   const art = await load(src);
   const { width: w, height: h } = art;
@@ -64,11 +64,11 @@ const paintGround = async ({ src, grade, dim, quiet, haze, ramp, air, warm: embe
     const y = Math.floor(i / 4 / w) / h;
     const tone = (data[i] + 2 * data[i + 1] + data[i + 2]) / 1020;
     // Gates' pools and flowers stay warm: warm things are what the eye should find.
-    const warm = Math.min(1, Math.max(0, (data[i] - data[i + 2]) / 60));
+    const warm = Math.min(1, Math.max(0, (data[i] - data[i + 2] - warmFrom) / 60));
     // A pool is broad and pale, a petal small and strong: petals keep their own colour.
-    const pool = Math.min(data[i], data[i + 1]) > 205;
+    const pool = Math.min(data[i], data[i + 1]) > gateFrom;
     // Ice is far bluer than snow, and keeps its shine.
-    const ice = 0.7 * Math.min(1, Math.max(0, (data[i + 2] - data[i] - 34) / 50));
+    const ice = shine * Math.min(1, Math.max(0, (data[i + 2] - data[i] - 34) / 50));
     const t = Math.min(1, Math.max(0, (tone - from) / (1 - from))) ** bend;
     const thick = haze * Math.max(0, 1 - y / 0.62) ** 1.5;
     for (let j = 0; j < 3; j++) {
@@ -83,7 +83,7 @@ const paintGround = async ({ src, grade, dim, quiet, haze, ramp, air, warm: embe
   c.globalCompositeOperation = "soft-light";
   const sun = c.createLinearGradient(0, 0, w, h);
   sun.addColorStop(0, sunny[0]);
-  sun.addColorStop(0.45, "rgba(255,214,160,0)");
+  sun.addColorStop(0.45, sunny[0].replace(/[\d.]+\)$/, "0)"));
   sun.addColorStop(1, sunny[1]);
   c.fillStyle = sun;
   c.fillRect(0, 0, w, h);
@@ -220,7 +220,7 @@ try {
       }
     for (const name of dying) sizes.push(await save(prefix + name, page.evaluate(paintSprite, { src: uri(`${name}.png`), side: -1, size: 256, ...sprite })));
     for (const name of trees) sizes.push(await save(prefix + name, page.evaluate(paintSprite, { src: uri(`lit/${name}.png`), side: -1, size: 640, ...sprite, cool: treeCool })));
-    for (const near of [true, false]) sizes.push(await save(`${prefix}${air}-${near ? "near" : "far"}`, page.evaluate(AIR[air], { near })));
+    for (const near of air ? [true, false] : []) sizes.push(await save(`${prefix}${air}-${near ? "near" : "far"}`, page.evaluate(AIR[air], { near })));
     const under = `data:image/webp;base64,${readFileSync(join(out, `${fields[0]}.webp`)).toString("base64")}`;
     for (const [tint, colour] of TINTS) sizes.push(await save(`${prefix}glow-${tint}`, page.evaluate(paintGlow, { colour, ground: under })));
   }

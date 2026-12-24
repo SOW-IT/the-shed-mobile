@@ -136,7 +136,7 @@ export const pictureSide = (side: -1 | 1, mirrored: boolean) => ((side === -1) =
 /** How much haze lies over something standing at `z`, on a map from `minZ` to `maxZ`: `most` at the back, none in the front half. */
 export const hazeAt = (z: number, { minZ, maxZ }: { minZ: number; maxZ: number }, most: number) => most * share(1 - (z - minZ) / (0.55 * (maxZ - minZ)));
 
-/** What a phone falling behind does without, in turn: nothing, the near layer of the air, then the spells' light too. */
+/** What a phone falling behind does without, in turn: nothing, the near layer of the air, then the spells' light too. Where nothing drifts, the spells' light goes first. */
 export type Cut = 0 | 1 | 2;
 /** How a phone's UI thread is keeping up. `behind` and `well`: for how long, in ms; `wait`: how long it must do well before anything comes back. */
 export type Pace = { mean: number; behind: number; well: number; wait: number; cut: Cut; back: boolean };
@@ -151,15 +151,15 @@ const LONGEST_WAIT_MS = 120_000;
  * The pace after a frame `gap` ms after the last. Averaging under about 42 a second for a second and a half takes one
  * more thing away; over about 52 for `wait` gives one back. Each time one that came back has to go again the wait
  * doubles, so nothing comes and goes. A long gap (the app was put away) isn't counted. On the UI thread, where the
- * light's cost is: JavaScript can be on time while it isn't.
+ * light's cost is: JavaScript can be on time while it isn't. `most`: how many things there are to take away.
  */
-export const paceAfter = (pace: Pace, gap: number): Pace => {
+export const paceAfter = (pace: Pace, gap: number, most: Cut = 2): Pace => {
   "worklet";
   if (gap <= 0 || gap > 250) return pace;
   const mean = pace.mean + (gap - pace.mean) / 20;
   const behind = mean > BEHIND_GAP_MS ? pace.behind + gap : 0;
   const well = mean < WELL_GAP_MS ? pace.well + gap : 0;
-  if (behind > BEHIND_FOR_MS && pace.cut < 2) return { mean, behind: 0, well: 0, wait: pace.back ? Math.min(LONGEST_WAIT_MS, pace.wait * 2) : pace.wait, cut: (pace.cut + 1) as Cut, back: false };
+  if (behind > BEHIND_FOR_MS && pace.cut < most) return { mean, behind: 0, well: 0, wait: pace.back ? Math.min(LONGEST_WAIT_MS, pace.wait * 2) : pace.wait, cut: (pace.cut + 1) as Cut, back: false };
   if (well > pace.wait && pace.cut > 0) return { mean, behind: 0, well: 0, wait: pace.wait, cut: (pace.cut - 1) as Cut, back: true };
   return { ...pace, mean, behind, well };
 };
@@ -186,11 +186,14 @@ export const steadyEdge = () => {
 };
 
 /** What the switch's lighting is doing on this phone just now, so whoever compares knows which they are looking at. */
-export const lightNow = ({ asked, cut, everCut, air }: { asked: boolean; cut: Cut; everCut: boolean; /** What drifts there: "snow". */ air: string }, on: boolean) => {
+export const lightNow = ({ asked, cut, everCut, air }: { asked: boolean; cut: Cut; everCut: boolean; /** What drifts there: "snow". */ air: string | null }, on: boolean) => {
   if (!on) return "Off. The map looks as it does in today's app.";
+  const unlit = "spells don't light the ground";
+  const clear = air === null ? null : `there is no ${air} in front of the fight`;
+  const both = clear === null ? unlit : `${unlit} and ${clear}`;
   // First: while it is on nothing is timed, so what the phone went without before doesn't come back by itself.
-  if (asked) return `Reduced: battery saver or reduced motion is on, so spells don't light the ground and there is no ${air} in front of the fight.`;
-  if (cut === 1) return `Reduced: this phone fell behind, so there is no ${air} in front of the fight. It comes back by itself.`;
-  if (cut === 2) return `Reduced: this phone fell well behind, so spells don't light the ground and there is no ${air} in front of the fight. Both come back by themselves.`;
+  if (asked) return `Reduced: battery saver or reduced motion is on, so ${both}.`;
+  if (cut === 1) return `Reduced: this phone fell behind, so ${clear ?? unlit}. It comes back by itself.`;
+  if (cut === 2) return `Reduced: this phone fell well behind, so ${both}. Both come back by themselves.`;
   return everCut ? "Full lighting. It was reduced for a while on this visit, when the phone fell behind." : "Full lighting. It hasn't been reduced on this visit.";
 };
