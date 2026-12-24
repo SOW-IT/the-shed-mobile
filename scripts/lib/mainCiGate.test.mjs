@@ -71,13 +71,13 @@ describe("ci.yml and the main gate", () => {
     expect(jobs.ci.match(/if: \$\{\{ !cancelled\(\) && steps\.install\.outcome == 'success' \}\}/g)).toHaveLength(4);
     const start = jobs.ci.indexOf("node scripts/ci-alongside.mjs start");
     const tests = jobs.ci.indexOf("npx vitest run --coverage");
-    const games = jobs.ci.indexOf("npx vitest run src/lib/games\n");
+    const uncovered = jobs.ci.indexOf("npx vitest run --exclude 'convex/**' --exclude 'shared/**'\n");
     const wait = jobs.ci.indexOf("node scripts/ci-alongside.mjs wait");
     expect(start).toBeGreaterThan(-1);
-    expect(start < tests && tests < games && games < wait).toBe(true);
-    // The game simulations run without coverage, in a step of their own: what the coverage step leaves out is exactly
-    // what that step runs, so no test is left out of both.
-    expect(jobs.ci).toContain("npx vitest run --coverage --exclude 'src/lib/games/**'\n");
+    expect(start < tests && tests < uncovered && uncovered < wait).toBe(true);
+    // Tests outside what coverage measures run without it, in a step of their own. The two steps leave out different
+    // folders, so no test is left out of both.
+    expect(jobs.ci).toContain("npx vitest run --coverage --exclude 'src/**' --exclude 'scripts/**'\n");
     expect(jobs.ci.match(/npx vitest run/g)).toHaveLength(2);
     // Coverage thresholds are checked here, on the whole suite.
     expect(jobs.ci).not.toContain("COVERAGE_THRESHOLDS");

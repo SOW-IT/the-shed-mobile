@@ -19,10 +19,13 @@ import { Platform } from "react-native";
 /** A track looping until it's stopped. `position`: how far into the track it is, in seconds. */
 export type LoopVoice = { setVolume: (gain: number) => void; pause: () => void; resume: () => void; stop: () => void; position: () => number };
 
+export type TrackVoice = { play: (from: number) => void; pause: () => void; stop: () => void; position: () => number };
+
 type AudioOut = {
   available: boolean;
   /** Starts `source` looping at `gain`, `from` seconds in, or null if it can't. */
   startLoop: (source: number, gain: number, from?: number) => Promise<LoopVoice | null>;
+  loadTrack: (source: number, gain: number) => Promise<TrackVoice | null>;
   /** Plays `source` once at `gain`, saying whether it did. */
   playOnce: (source: number, gain: number) => Promise<boolean>;
   /** Gets `source` ready to play once, so its first play isn't late. */
@@ -91,6 +94,40 @@ const nativeOut = (): AudioOut => {
             player.remove();
           },
           position: () => player.currentTime,
+        };
+      } catch {
+        return null;
+      }
+    },
+    loadTrack: async (source, gain) => {
+      const module = await load();
+      if (!module) return null;
+      try {
+        const player = module.createAudioPlayer(source);
+        player.volume = gain;
+        let wanted = 0;
+        let seekingTo: number | null = null;
+        return {
+          play: (from) => {
+            const turn = ++wanted;
+            seekingTo = from;
+            const start = () => {
+              if (turn !== wanted) return;
+              seekingTo = null;
+              player.play();
+            };
+            void player.seekTo(from, 0, 0).then(start, start);
+          },
+          pause: () => {
+            wanted += 1;
+            player.pause();
+          },
+          stop: () => {
+            wanted += 1;
+            player.pause();
+            player.remove();
+          },
+          position: () => seekingTo ?? player.currentTime,
         };
       } catch {
         return null;
@@ -236,6 +273,37 @@ const webOut = (): AudioOut => {
         position: () => (now && data ? (now.audio.currentTime - now.startedAt) % data.duration : place),
       };
     },
+    loadTrack: async (source, gain) => {
+      if (!available) return null;
+      ctx();
+      unlock();
+      let data: AudioBuffer | null = await decode(source);
+      if (!data) return null;
+      let now: ReturnType<typeof play> | null = null;
+      let place = 0;
+      const latency = (audio: AudioContext) => audio.outputLatency || audio.baseLatency || 0;
+      const position = () => (now ? now.audio.currentTime - now.startedAt - latency(now.audio) : place);
+      const halt = () => {
+        if (!now) return;
+        place = position();
+        now.node.stop();
+        now.node.disconnect();
+        now.level.disconnect();
+        now = null;
+      };
+      return {
+        play: (from) => {
+          halt();
+          if (data) now = play(data, gain, false, from);
+        },
+        pause: halt,
+        stop: () => {
+          halt();
+          data = null;
+        },
+        position,
+      };
+    },
     playOnce: async (source, gain) => {
       if (!available || !active) return false;
       const since = released;
@@ -260,6 +328,7 @@ const webOut = (): AudioOut => {
     releaseOnce: () => {
       released += 1;
       effects.clear();
+      sounding.forEach((node) => node.stop());
       sounding.clear();
     },
     setActive: (now) => {

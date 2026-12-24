@@ -21,6 +21,7 @@ export const GAME_VIEWS: Record<GameId, ViewRule> = {
   snakes: { locked: "width", size: 390, aspects: [0.43, 0.5625] },
   doubles: { locked: "width", size: 390, aspects: [0.43, 0.75] },
   stack: { locked: "width", size: 390, aspects: [0.43, 0.5625] },
+  beat: { locked: "width", size: 390, aspects: [0.43, 0.5625] },
 };
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));

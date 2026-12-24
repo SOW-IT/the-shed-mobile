@@ -51,7 +51,7 @@ const run = async (downJitter: (n: number) => number) => {
           const me = withProfiles(message.fighters, profiles).find((f) => f.id === "me");
           if (!me) continue;
           own ??= startOwn(me, clock);
-          own = heardOwn(own, me, message.ack ?? clock, clock);
+          own = heardOwn(own, me, message.ack ?? clock, clock, "plains1");
         }
         if (own && clock % 16 === 0) {
           own = moveOwn(own, { map: "plains1", stick, walkTo: null, swinging: false }, clock);

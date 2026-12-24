@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { sydneyToday } from "../../shared/forms";
 
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -20,4 +21,10 @@ const subscribe = (listener: () => void) => {
 export const useMinuteTick = () => {
   const [, setTick] = useState(0);
   useEffect(() => subscribe(() => setTick((n) => n + 1)), []);
+};
+
+export const useSydneyToday = (): string => {
+  const [today, setToday] = useState(() => sydneyToday());
+  useEffect(() => subscribe(() => setToday(sydneyToday())), []);
+  return today;
 };

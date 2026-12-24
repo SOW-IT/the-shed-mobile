@@ -4,6 +4,7 @@ import { ErrorReporter } from "@/components/ErrorReporter";
 import { OtaAutoUpdate } from "@/components/OtaAutoUpdate";
 import { DevotionalSync } from "@/components/devotionals/DevotionalSync";
 import { GameScoreSync } from "@/components/games/GameScoreSync";
+import { GolfRoundSync } from "@/components/games/GolfRoundSync";
 import { useHomeOrientation } from "@/components/games/landscape";
 import { isSidewaysGame } from "@/components/games/sidewaysGames";
 import { AppPresence } from "@/hooks/useAppPresence";
@@ -261,6 +262,7 @@ export default function RootLayout() {
                 <ErrorReporter />
                 <AppPresence />
                 <GameScoreSync />
+                <GolfRoundSync />
                 <DevotionalSync />
                 <AppUpdatePrompt />
                 <OtaAutoUpdate />

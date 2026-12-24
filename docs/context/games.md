@@ -5,13 +5,14 @@ leaderboard for everyone at SOW. This context owns the games, each person's
 best and the leaderboards. Games are opened from the offline screen, Games and
 the [World](./world.md)'s arcade; the Café's table games belong to the World.
 Guess! and Spot On, party games for a room, have their own Party games
-section under them in the Games list, with no leaderboard.
+section under them in the Games list, with no leaderboard. Mini Golf has a
+new hole each day, a nine-hole course and its own results.
 
 ## Language
 
 **Arcade game**:
 One of the single-player games: Sky Shooter, Mystic Man, Flap, Swoop, Hop,
-Garden Dash, Crossing, Slicer, Snakes, Doubles and Stack. Each plays without
+Garden Dash, Crossing, Slicer, Snakes, Doubles, Stack and Beat. Each plays without
 a connection or an account.
 _Avoid_: mini-game (in copy), level
 
@@ -53,6 +54,22 @@ _Avoid_: save, autosave, resume (in copy)
 A Stack bale dropped square on the one below, so nothing is cut off. It's
 worth twice a plain drop, and every third in a row makes the bale wider again.
 _Avoid_: bullseye, exact drop
+
+**Song**:
+In Beat, one of the World's own tracks with notes to tap, picked on the start
+card. A run is one song from start to end, and every note Perfect with
+no off-beat taps scores 10,000. Each song has its own leaderboard, a tab under
+Beat's. The notes come from the scores
+in `scripts/sounds` (`node scripts/beat-charts.mjs`), never by ear. Not a
+praise song.
+_Avoid_: level, track (in copy)
+
+**Timing**:
+How far from the music a player's taps land in Beat, in milliseconds, saved on
+the phone. Plus means the sound reaches them late, as over Bluetooth, so notes
+fall and are judged that much later. Set by tapping along with a steady beat,
+or 5 ms at a time.
+_Avoid_: calibration, latency, offset (in copy)
 
 **Guess!**:
 The party game where one player holds the phone sideways on their forehead,
@@ -105,6 +122,51 @@ A take-down sticks: made private, a taken-down deck stays for admins, and a
 deck like it shared again waits for an admin. Two reports hide a public deck
 until an admin takes it down or puts it back.
 _Avoid_: custom deck, category (in copy)
+
+**Mini Golf**:
+A 3D golf game with three ways to play: Today's Hole, Nine Holes and Eighteen
+Holes. A hole
+opens at the tee, and dragging turns and tilts the view around the ball until
+you press Aim; then pull back and let go to
+hit. Fewest hits is best, after at most eight a hole, or twelve on the hardest. `golf` in
+ids. It isn't an arcade game: it keeps its own results (`golfRounds`) and pays
+coins only as the **day's prize**.
+_Avoid_: putt putt, level
+
+**Today's Hole** (Mini Golf):
+One hole a day, the same for everyone, made from random obstacles at midnight
+in Sydney. The first finished round to reach the server is a person's score for that
+day, and any later play that day is **practice**, kept nowhere. One finished offline
+counts if it reaches the server by the end of the next day.
+_Avoid_: daily course, daily challenge
+
+**Day's prize** (Mini Golf):
+5 coins for the fewest hits on Today's Hole, paid once within an hour of midnight in
+Sydney. One person gets it: on a tie, whoever's round reached the server first.
+A round that arrives after midnight still counts but can't win.
+_Avoid_: podium, daily bonus
+
+**Nine Holes** (Mini Golf):
+A nine-hole course that never changes, to play as often as you like. Each
+person's best round is on one board that never resets.
+_Avoid_: full course, career
+
+**Eighteen Holes** (Mini Golf):
+Nine Holes followed by nine longer, harder ones (`shared/golf/backNine.ts`), each
+harder than the last. Those allow twelve hits a hole instead of eight. It keeps
+each person's best round on its own board, which never resets.
+_Avoid_: back nine (in copy), hard mode
+
+**Golf round** (Mini Golf):
+One play through a course. It's sent as its shots, which the server plays
+again to count the hits.
+_Avoid_: run, game
+
+**Golf results** (Mini Golf):
+Boards with the fewest hits first, where equal hits share a place: one for Nine
+Holes, one for Eighteen Holes, and one for each day's hole, with buttons to the day before and the day
+after that skip days nobody played.
+_Avoid_: high scores
 
 **Spot On**:
 The party game where the clue-giver alone sees a secret spot on a scale
@@ -165,7 +227,7 @@ _Avoid_: scoreboard, ranking
 
 **Podium**:
 A leaderboard's top three, which pay SOW coins on a leaderboard with enough
-people on it. Climbing pays only the difference from the place already paid,
+people on it. Beat's songs pay none. Climbing pays only the difference from the place already paid,
 so a board pays a person at most 1st place's coins, except that winning 1st
 back after losing it pays again.
 

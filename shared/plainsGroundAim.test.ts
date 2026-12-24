@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { JOB_BASICS } from "./plainsJobs";
-import { GROUND_AIM_DEAD_ZONE, GROUND_AIM_NEAR, aimsCircle, groundAimOf, groundAimSpot, isGroundAimed, stickGroundAim, tiltDistance, withinReach } from "./plainsGroundAim";
+import { GROUND_AIM_DEAD_ZONE, GROUND_AIM_NEAR, aimsCircle, bearingAim, groundAimOf, groundAimSpot, isGroundAimed, stickGroundAim, tiltDistance, withinReach } from "./plainsGroundAim";
 
 const REACH = 6.5;
 
@@ -69,5 +69,17 @@ describe("stick-aimed ground targets", () => {
       expect(isGroundAimed(skill)).toBe(false);
       expect(groundAimOf(skill, 1)).toBeNull();
     }
+  });
+
+  test("a bearing goes to full reach whichever way it was dragged, and straight ahead when it wasn't", () => {
+    const far = bearingAim({ x: 3, z: -4 }, 0, REACH);
+    expect(far.x).toBeCloseTo(0.6 * REACH, 5);
+    expect(far.z).toBeCloseTo(-0.8 * REACH, 5);
+    const near = bearingAim({ x: 0.03, z: -0.04 }, 0, REACH);
+    expect(near.x).toBeCloseTo(far.x, 5);
+    expect(near.z).toBeCloseTo(far.z, 5);
+    const ahead = bearingAim({ x: 0, z: 0 }, Math.PI / 2, REACH);
+    expect(ahead.x).toBeCloseTo(REACH, 5);
+    expect(ahead.z).toBeCloseTo(0, 5);
   });
 });

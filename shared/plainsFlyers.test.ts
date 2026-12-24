@@ -32,6 +32,8 @@ const fieldWith = (map: PlainsMap, m: Monster, target: { x: number; z: number })
   addFighter(field, newFighter("target", { level: 40, exp: 0 }, target, START));
   field.monsters = [m];
   field.respawns = [];
+  // Past the ids given here, so what fills the map beside them never shares one.
+  field.nextId = 100;
   field.bossAt = null;
   return field;
 };

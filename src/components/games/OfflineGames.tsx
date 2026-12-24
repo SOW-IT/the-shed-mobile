@@ -8,6 +8,7 @@ import type { LeaderboardView } from "@/lib/games/leaderboardMenu";
 import { LoadingState } from "@/components/ui";
 import { useCafeTableGames, useGameScreens, useGuessGame, useSpotOnGame } from "./gameLoads";
 import { GamesMenu, GamesNotice } from "./GamesMenu";
+import { LazyGolf } from "./LazyGolf";
 import { OnlineBanner } from "./OnlineBanner";
 import { BoardPeekProvider, useInGameLeaderboard } from "./useInGameLeaderboard";
 import { useMarkPlaying } from "./usePlayingNow";
@@ -47,12 +48,12 @@ export const OfflineGames = ({
   backRef?: Ref<() => boolean>;
 }) => {
   // Straight back into a game the app closed in (an update's restart, iOS closing it), as on a cold start online (ReopenKeptGame).
-  const [view, setView] = useState<GameId | "cafe" | "guess" | "spot-on" | "menu">(reopenKept);
+  const [view, setView] = useState<GameId | "cafe" | "guess" | "spot-on" | "golf" | "menu">(reopenKept);
   const toMenu = () => setView("menu");
   // The menu's leaderboard page, kept here: the menu unmounts under a game,
   // and back from a game played from a board lands on that board.
   const [board, setBoard] = useState<LeaderboardView | null>(null);
-  const game = view === "menu" || view === "cafe" || view === "guess" || view === "spot-on" ? null : view;
+  const game = view === "menu" || view === "cafe" || view === "guess" || view === "spot-on" || view === "golf" ? null : view;
   // Back online, a release may download and restart the app the moment it's
   // free (OtaAutoUpdate), which took players out of their game: it waits
   // until they leave the games (or, as for any game, a long time away).
@@ -97,6 +98,14 @@ export const OfflineGames = ({
     return (
       <>
         <spotOn.SpotOnGame onExit={toMenu} guard={{ asks: partyAsks, onStay: nothingHeld }} />
+        <OnlineBanner />
+      </>
+    );
+  }
+  if (view === "golf") {
+    return (
+      <>
+        <LazyGolf onExit={toMenu} />
         <OnlineBanner />
       </>
     );

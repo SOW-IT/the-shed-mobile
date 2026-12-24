@@ -12,6 +12,8 @@
 // - Hop, mid-run: Play on Flap's board asks first; Continue keeps the run,
 //   Leave game goes to Flap. The browser's back with the board up closes it
 //   and asks too.
+// - Every painted game shows its back button, title, numbers and trophy, before and during a
+//   run: Shooter's sky was painted over them while taps still went through (#1064).
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -67,6 +69,32 @@ const openBoard = async (game, title) => {
   await settled("game-leaderboard-panel");
 };
 
+/**
+ * What in the score bar is painted over, if anything: a button, the title or a number. Scenery lets taps
+ * through, so everything is made to take them for as long as it takes to look.
+ */
+const paintedOver = () => page.evaluate(() => {
+  const all = document.createElement("style");
+  all.textContent = "* { pointer-events: auto !important }";
+  document.head.append(all);
+  const area = [...document.querySelectorAll('[data-testid="game-play-area"]')].at(-1);
+  // The bar holds both buttons; between them are the title and the numbers.
+  const back = area.querySelector('[aria-label="Back to the games"]');
+  const trophy = area.querySelector('[data-testid="game-leaderboard"]');
+  let bar = back;
+  while (!bar.contains(trophy)) bar = bar.parentElement;
+  const words = [...bar.querySelectorAll("*")].filter((el) => el.childElementCount === 0 && !back.contains(el) && !trophy.contains(el) && el.textContent.trim());
+  const covered = [back, ...words, trophy].filter((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    const top = document.elementsFromPoint(x + width / 2, y + height / 2).find((at) => area.contains(at));
+    return !bar.contains(top);
+  }).map((el) => el.getAttribute("aria-label") ?? el.textContent);
+  // The title, and two labels with their numbers.
+  if (words.length < 5) covered.push(`only ${words.length} words found in the bar`);
+  all.remove();
+  return covered;
+});
+
 try {
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
@@ -96,6 +124,21 @@ try {
   // going when the page below loads is kept (#986), and Flap, opened from
   // Hop's board at the end, would carry it on paused instead of starting fresh.
   await expect("flappy: the run ends on its own", seen("game-over"));
+
+  for (const game of ["shooter", "stack", "runner", "hop", "slicer", "crossing"]) {
+    await page.goto(`${BASE}/games/${game}`);
+    await page.getByText(/to start/i).first().waitFor();
+    await expect(`${game}: the whole score bar shows before a run`, paintedOver().then((c) => c.length === 0));
+    await page.keyboard.press(game === "shooter" ? "ArrowLeft" : " ");
+    await page.getByText(/to start/i).first().waitFor({ state: "hidden" });
+    await frames(20);
+    await expect(`${game}: the whole score bar shows during a run`, paintedOver().then((c) => c.length === 0));
+    // Left to end, or left by the dialog, so no run is kept for the next opening (#986).
+    await id("game-play-area").getByLabel("Back to the games").click();
+    const leave = page.getByRole("button", { name: "Leave game", exact: true }).last();
+    if (await leave.waitFor({ timeout: 3_000 }).then(() => true, () => false)) await leave.click();
+    await page.waitForURL((url) => !url.pathname.endsWith(`/${game}`));
+  }
 
   // Hop, mid-run. Opened from the Games list, so the browser's back below is
   // the app's own (a page loaded by goto would go back to another document).

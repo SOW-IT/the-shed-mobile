@@ -117,6 +117,10 @@ async function deleteByEmail(
         .take(WIPE_BATCH),
       (row) => ctx.db.delete("gameScores", row._id)
     ),
+    await deleteBatch(
+      await ctx.db.query("golfRounds").withIndex("by_email_and_course", (q) => q.eq("email", email)).take(WIPE_BATCH),
+      (row) => ctx.db.delete("golfRounds", row._id)
+    ),
     // Whether they're in a game right now (it holds their name).
     await deleteBatch(
       await ctx.db.query("gamePlayers").withIndex("by_email", (q) => q.eq("email", email)).take(WIPE_BATCH),

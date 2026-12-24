@@ -326,6 +326,7 @@
     },
     "games": {
       "files": [
+        "assets/images/arcade/{flap,shooter}-*.png",
         "convex/{gameScores,gameScoreData,gameCharacters,gamePlayers}.ts",
         "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory,cafeAlike,cafeStones}.ts",
         "src/app/games/**",
@@ -335,12 +336,14 @@
       ],
       "routes": [
         "/games",
+        "/games/beat",
         "/games/cafe",
         "/games/chase",
         "/games/crossing",
         "/games/doubles",
         "/games/flappy",
         "/games/glider",
+        "/games/golf",
         "/games/guess",
         "/games/hop",
         "/games/leaderboard",
@@ -368,6 +371,7 @@
         "game-leaderboard-button",
         "game-no-swipe-back",
         "game-over-back",
+        "game-pieces",
         "games-landscape",
         "guest-games",
         "leaderboard-hub",
@@ -431,6 +435,7 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/runner-*.png",
         "src/components/games/{RunnerGame,MysticMan}.tsx",
         "src/lib/games/runner*.ts"
       ],
@@ -471,6 +476,7 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/hop-*.png",
         "src/components/games/HopGame.tsx",
         "src/lib/games/{hop,hopTuning,hopSteer}.ts"
       ],
@@ -552,6 +558,7 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/crossing-*.png",
         "src/components/games/CrossingGame.tsx",
         "src/lib/games/{crossing,crossingTuning}.ts",
         "src/world/CrossingStage.tsx"
@@ -631,6 +638,34 @@
         "guest-games"
       ]
     },
+    "games-golf": {
+      "narrows": [
+        "games"
+      ],
+      "files": [
+        "assets/games/golf/**",
+        "convex/golf.ts",
+        "scripts/render-golf-sounds.mjs",
+        "scripts/sounds/golf.mjs",
+        "shared/golf/**",
+        "src/app/games/golf.tsx",
+        "src/components/games/{GolfResults,GolfRoundSync,LazyGolf}.tsx",
+        "src/lib/golf/*.ts",
+        "src/world/golf/*.ts*"
+      ],
+      "routes": [
+        "/games/golf",
+        "/games/golf?hole=1",
+        "/games/golf?hole=12",
+        "/games/golf?hole=16",
+        "/games/golf?hole=18",
+        "/games/golf?hole=5",
+        "/games/golf?hole=8"
+      ],
+      "checks": [
+        "golf"
+      ]
+    },
     "games-spot-on": {
       "narrows": [
         "games"
@@ -671,13 +706,34 @@
         "games-keep-progress"
       ]
     },
+    "games-beat": {
+      "narrows": [
+        "games"
+      ],
+      "files": [
+        "assets/games/beat/**",
+        "scripts/beat-charts.mjs",
+        "src/components/games/beatTouch.ts",
+        "src/components/games/{BeatGame,BeatStage,BeatTiming}.tsx",
+        "src/lib/games/{beat,beatCharts,beatOffset,beatRoad,beatTiming,beatTuning,songBoard,songPlayer}.ts"
+      ],
+      "routes": [
+        "/games/beat",
+        "/games/beat?autoplay=2000",
+        "/games/leaderboard?game=beat"
+      ],
+      "checks": [
+        "beat"
+      ]
+    },
     "games-stack": {
       "narrows": [
         "games"
       ],
       "files": [
+        "assets/images/arcade/{stack-*,runner-moon}.png",
         "src/components/games/StackGame.tsx",
-        "src/lib/games/{stack,stackTuning}.ts"
+        "src/lib/games/{stack,stackSky,stackTuning}.ts"
       ],
       "routes": [
         "/games/leaderboard?game=stack",
@@ -693,6 +749,7 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/{slicer-*,stack-cloud}.png",
         "src/components/games/SlicerGame.tsx",
         "src/lib/games/slicer.ts",
         "src/world/SlicerStage.tsx"
@@ -728,6 +785,7 @@
       ],
       "routes": [
         "/games",
+        "/games/beat",
         "/games/chase",
         "/games/crossing",
         "/games/doubles",

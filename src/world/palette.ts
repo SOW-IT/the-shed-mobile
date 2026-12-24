@@ -385,49 +385,16 @@ export const crossing = {
   lawnEdge: "rgba(31, 58, 51, 0.1)",
   pathEdge: "#D9C9A3",
   pathDash: "#FFFEF8",
+  /** Traffic until its pictures load. */
+  traffic: "#C9603A",
   water: "#7FC6DA",
   waterDeep: "#6BB6CC",
   foam: "rgba(255, 255, 255, 0.6)",
-  plank: "#C99A62",
-  plankSeam: "#9A6B4A",
-  log: "#9A6B4A",
-  logEnd: "#D9A35F",
-  padLight: "#7DBF6C",
   gravel: "#D8CCB0",
-  sleeper: "#9A6B4A",
-  rail: "#4B5A55",
   lampOff: "#6E4A3A",
   lampOn: "#FF6A2B",
   lampGlow: "rgba(255, 106, 43, 0.22)",
   post: "#FFFEF8",
-  rock: "#B9B6A8",
-  rockLight: "#D6D3C7",
-  pot: "#C9603A",
-  soil: "#6E462C",
-  tyre: "#2E3B37",
-  hub: "#D8D2BE",
-  glass: "#BFE3EC",
-  straw: "#E9C46A",
-  skin: "#E8B48A",
-  mower: "#D8503F",
-  mowerSeat: "#3F5A52",
-  tractor: "#4E9A5B",
-  tractorCab: "#F5EBD2",
-  trailer: "#B7845E",
-  hay: "#E9C46A",
-  excavator: "#F2B84B",
-  excavatorArm: "#D99A2B",
-  tracks: "#3F4A46",
-  bucket: "#8A97A6",
-  cart: "#7FA98A",
-  ute: "#F5EBD2",
-  uteTray: "#D9826A",
-  engine: "#1D4A41",
-  engineTrim: "#C9603A",
-  funnel: "#2E3B37",
-  wagon: "#B7845E",
-  coin: "#F6C744",
-  coinShine: "#FFE9A8",
   star: "#F6D365",
   splash: "#FFFFFF",
   bubble: "#FFFEF8",
@@ -563,29 +530,6 @@ export const chase = {
  * watering can, the golden pumpkin, a beehive and Josh's garden gnome.
  */
 export const slicer = {
-  /**
-   * All sky, edge to edge (staging feedback: no ground): a soft gradient,
-   * from a deeper blue overhead to the Garden's pale horizon, in bands.
-   */
-  sky: garden.sky,
-  /**
-   * The same as fixedColours.games.slicer.sky in theme.ts, the colour
-   * behind the score bar, so the bar and the sky meet unseen now the sky
-   * starts below the bar.
-   */
-  skyTop: "#CDE9EC",
-  skyHorizon: "#E6F4EE",
-  skyLow: garden.skyLow,
-  cloud: "rgba(255, 255, 255, 0.82)",
-  cloudFar: "rgba(255, 255, 255, 0.5)",
-  cloudShade: "rgba(178, 208, 222, 0.45)",
-  /** Far-off treetops on the horizon: pale, so they read as distance, not a floor. */
-  treesFar: "rgba(126, 194, 119, 0.22)",
-  treesNear: "rgba(95, 160, 102, 0.26)",
-  ink: garden.ink,
-  stem: farm.stem,
-  leaf: farm.leaf,
-  leafLight: farm.leafLight,
   /** Each piece's skin, its light and dark, and its inside (and juice) once cut. */
   produce: {
     lettuce: { ...farm.crops.lettuce, flesh: "#DDF2B8" },
@@ -600,17 +544,11 @@ export const slicer = {
     hive: { fruit: "#8A5A2B", light: "#B07A43", dark: "#4A2C16", flesh: "#F6D365" },
     gnome: { fruit: "#3E6FB0", light: "#6B93C9", dark: "#2B4F80", flesh: "#F0C7A5" },
   },
-  seeds: "#FFF6C9",
-  melonSeed: "#2A1F1F",
-  stripe1: "#2E6B40",
-  hiveDoor: "#24150B",
+  /** Round a piece whose picture hasn't loaded. */
+  plainEdge: garden.ink,
   beeWing: "rgba(255, 255, 255, 0.85)",
   bee: "#2B2A26",
   beeBand: "#F6D365",
-  gnomeHat: "#D9503F",
-  gnomeBeard: "#FFFEF8",
-  gnomeSkin: "#F0C7A5",
-  sparkle: "#FFF6C9",
   /** The blade: a bright cream streak with a soft green edge. */
   blade: "#FFFEF8",
   bladeEdge: "rgba(126, 194, 119, 0.55)",
