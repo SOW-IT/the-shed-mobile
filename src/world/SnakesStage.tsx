@@ -525,9 +525,9 @@ export const SnakesStage = ({
         <Garden />
         <View style={[styles.abs, { left: HEDGE, top: HEDGE, ...FIELD }]}>
           <Items state={state} calm={calm} />
-          {ate ? <Eaten key={ate.step} ate={ate} p={p} n={state.steps} /> : null}
+          {ate ? <Eaten key={`ate${ate.step}`} ate={ate} p={p} n={state.steps} /> : null}
           <Snake state={state} p={p} look={look} trail={trail} />
-          {nice ? <Nice key={nice.step} cell={nice.cell} calm={calm} /> : null}
+          {nice ? <Nice key={`nice${nice.step}`} cell={nice.cell} calm={calm} /> : null}
         </View>
       </View>
     </View>
