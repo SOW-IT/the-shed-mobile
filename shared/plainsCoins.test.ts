@@ -38,10 +38,10 @@ const AREA_DROP: Record<PlainsMap, 1 | 2 | null> = {
   metro2: 2,
   metro3: 2,
   metro4: 2,
-  terraces1: null,
-  terraces2: null,
-  terraces3: null,
-  terraces4: null,
+  terraces1: 2,
+  terraces2: 2,
+  terraces3: 2,
+  terraces4: 2,
 };
 
 /**
@@ -175,6 +175,19 @@ const QUEST_COINS: Record<string, readonly [before10Dec: number, before15Dec: nu
   "lost-luggage": [32, 22, 15],
   "blown-fuse": [32, 22, 15],
   "end-of-the-road": [32, 22, 15],
+  // The Blossom Terraces, the same way: The Ruins 3's ladder, then a step up it at each map.
+  "spring-in-its-step": [15, 10, 7],
+  "no-strings-attached": [16, 11, 7],
+  "hare-today": [18, 12, 8],
+  "light-the-way": [16, 11, 7],
+  "three-of-a-kind": [18, 12, 8],
+  "twin-falls": [19, 13, 9],
+  "drum-roll": [18, 12, 8],
+  "on-the-tiles": [19, 13, 9],
+  "beat-the-drum": [21, 14, 9],
+  "cut-flowers": [19, 13, 9],
+  "praying-for-rain": [21, 14, 9],
+  "festival-night": [22, 15, 10],
 };
 
 describe("Plains coins (Daniel, 10, 15 and 23 Dec 2026)", () => {
@@ -230,11 +243,11 @@ describe("Plains coins (Daniel, 10, 15 and 23 Dec 2026)", () => {
     }
     const total = (at: 1 | 2) => QUEST_IDS.reduce((sum, id) => sum + QUEST_COINS[id][at], 0);
     // 684 and 446 at the cut (#971), with The Metro 1's three since (52 and 35), 15 Dec's eighteen fourth and fifth
-    // quests (304 and 205), The Metro 2's three (55 and 37), The Metro 3's (62 and 42) and The Metro 4's (66 and 45).
-    expect([total(1), total(2)]).toEqual([684 + 52 + 304 + 55 + 62 + 66, 446 + 35 + 205 + 37 + 42 + 45]);
-    // Paid until 23 Dec: the 446 + 35 + 37 + 42 + 45 of the first three on every signpost, less the 25 the spread rounds away. More quests,
+    // quests (304 and 205), The Metro 2's three (55 and 37), The Metro 3's (62 and 42), The Metro 4's (66 and 45) and The Terraces' twelve (150 and 100).
+    expect([total(1), total(2)]).toEqual([684 + 52 + 304 + 55 + 62 + 66 + 150, 446 + 35 + 205 + 37 + 42 + 45 + 100]);
+    // Paid until 23 Dec: the 446 + 35 + 37 + 42 + 45 + 100 of the first three on every signpost, less the 25 the spread rounds away. More quests,
     // no more coins.
-    expect(QUEST_IDS.reduce((sum, id) => sum + questCoinSpread(id), 0)).toBe(446 + 35 + 37 + 42 + 45 - 25);
+    expect(QUEST_IDS.reduce((sum, id) => sum + questCoinSpread(id), 0)).toBe(446 + 35 + 37 + 42 + 45 + 100 - 25);
     expect(questCoinCut(17)).toBe(11);
   });
 
@@ -244,7 +257,7 @@ describe("Plains coins (Daniel, 10, 15 and 23 Dec 2026)", () => {
     expect(QUEST_IDS.filter((id) => QUESTS[id].coins > 0 && QUESTS[id].coins >= questCoinSpread(id))).toEqual(["more-snail-trouble", "still-feeling-blue", "still-stumped", "snail-season"]);
     expect(QUEST_IDS.filter((id) => QUESTS[id].coins === 0)).toEqual(["snail-trouble", "feeling-blue", "stumped"]);
     // 580 before.
-    expect(QUEST_IDS.reduce((sum, id) => sum + QUESTS[id].coins, 0)).toBe(366);
+    expect(QUEST_IDS.reduce((sum, id) => sum + QUESTS[id].coins, 0)).toBe(430);
     expect(CLASS_QUEST_COINS).toBe(questCoinCut(11));
     expect(CLASS_QUEST_COINS).toBe(7);
   });

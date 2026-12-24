@@ -33,7 +33,7 @@ const bestSword = (level: number): Sword => {
  * Off the main road: the Beach, and The Highlands 3 (the main road runs on through the Ruins to the Mountains, Q2, and
  * from Lv. 47 the hunter goes on to The Desert 1, through The Highlands 3's far gate).
  */
-const BRANCH_MAPS: readonly PlainsMap[] = ["beach1", "beach2", "highlands3", "caverns1", "caverns2", "caverns3"];
+const BRANCH_MAPS: readonly PlainsMap[] = ["beach1", "beach2", "highlands3", "caverns1", "caverns2", "caverns3", "terraces1", "terraces2", "terraces3", "terraces4"];
 const MAIN_ROAD = HUNTING_MAPS.filter((map) => !BRANCH_MAPS.includes(map));
 /**
  * The Caverns 4 lets you in at Lv. 60 (`levelToEnter`), but The Desert 3 stays the main road to the end of its band: from

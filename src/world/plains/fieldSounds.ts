@@ -173,6 +173,12 @@ const MONSTER_SIZE: Record<MonsterKind, Size> = {
   "sand-wyrm": "big",
   "crystal-spider": "big",
   "runaway-engine": "big",
+  "blossom-hare": "small",
+  "stray-kite": "small",
+  "lantern-keeper": "mid",
+  "drum-panda": "mid",
+  "tile-gecko": "mid",
+  "petal-mantis": "mid",
 };
 
 export const hurtOf = (kind: MonsterKind): EffectName => `hurt-${MONSTER_SIZE[kind]}`;

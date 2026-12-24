@@ -1,5 +1,5 @@
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
-import { avalancheLanes, BOULDER_RADIUS, flightOf, flyHigh, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecFor, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap, type Shot } from "@shared/plains";
+import { crossLanes, fanMarks, sweepAim, avalancheLanes, BOULDER_RADIUS, flightOf, flyHigh, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecFor, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap, type Shot } from "@shared/plains";
 import { plains as colours } from "../palette";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { MONSTER_ART, SPOIL_ART } from "./plainsArt";
@@ -21,6 +21,7 @@ const SHOT_ART: Partial<Record<MonsterKind, ShotArt>> = {
   "giant-bull": { source: BOULDER, size: 0.5, leaf: false },
   skeleton: { source: SPOIL_ART["old-bone"], size: 0.45, leaf: false },
   "glow-worm": { source: SPOIL_ART["glow-sac"], size: 0.4, leaf: false },
+  "tile-gecko": { source: SPOIL_ART["roof-tile"], size: 0.5, leaf: false },
   "fuse-sprite": { source: SPOIL_ART["wisp-ember"], size: 0.36, leaf: false },
 };
 const shotArtOf = (kind: MonsterKind) => SHOT_ART[kind] ?? COCONUT_SHOT;
@@ -81,7 +82,7 @@ export const poseClock = (monsterKind: MonsterKind, move: Move, now: number): { 
     return { kind: "throw", windup: Math.min(0.99, (after - THROW_FOLLOW_MS) / (spec.shots.everyMs - THROW_FOLLOW_MS)), flown: 0, flightMs: spec.flightMs };
   }
   const { wound, flown } = moveProgress(move, windupOf(spec, move), spec.flightMs, now);
-  return { kind: spec.kind === "star" ? "throw" : spec.kind, windup: wound, flown, flightMs: spec.flightMs };
+  return { kind: spec.kind === "star" || spec.kind === "fan" ? "throw" : spec.kind, windup: wound, flown, flightMs: spec.flightMs };
 };
 
 /** Where a monster mid-move looks: where its latest coconut goes, or where the move lands. */
@@ -164,6 +165,26 @@ export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCame
       </>
     );
   }
+  // The flame's mark turns with it, all the way round to where it stops.
+  if (spec.kind === "sweep") return <Cone cam={cam} move={{ from: move.from, to: sweepAim(move, spec, now) }} spec={spec} fill={fill} owner={owner} />;
+  if (spec.kind === "fan") {
+    return (
+      <>
+        {fanMarks(spec, move, map).map((mark) => (
+          <Ring key={`${mark.x},${mark.z}`} cam={cam} at={mark} radius={spec.radius} fill={fill} owner={owner} />
+        ))}
+      </>
+    );
+  }
+  if (spec.kind === "cross") {
+    return (
+      <>
+        {crossLanes(spec, move).map((cut) => (
+          <Lane key={`${cut.from.x},${cut.from.z}`} cam={cam} from={cut.from} to={cut.to} radius={spec.radius} fill={fill} owner={owner} />
+        ))}
+      </>
+    );
+  }
   const shape = markShape(move.kind);
   if (shape === "none") return null;
   if (shape === "ring") return <Ring kind={kind} cam={cam} at={move.to} radius={spec.radius} fill={fill} owner={owner} />;
@@ -203,6 +224,22 @@ const StrafeArrows = ({ cam, move, radius, fill }: { cam: PlainsCamera; move: Mo
   );
 };
 
+const POST_TALL = 0.9;
+/** The stray kite's post, and its string up to the kite: how far it can come after you. */
+export const KiteString = ({ cam, post, kite, high }: { cam: PlainsCamera; post: Spot; kite: Spot; high: number }) => {
+  const foot = cam.project([post.x, 0, post.z]);
+  const top = cam.project([post.x, POST_TALL, post.z]);
+  const end = cam.project([kite.x, high + 0.4, kite.z]);
+  const long = Math.hypot(end.x - top.x, end.y - top.y);
+  const thick = Math.max(3, cam.k * 0.12);
+  return (
+    <View pointerEvents="none" style={styles.shot} testID="plains-kite-string">
+      <View style={{ position: "absolute", left: foot.x - thick / 2, top: top.y, width: thick, height: foot.y - top.y, borderRadius: thick / 2, backgroundColor: colours.kitePost }} />
+      <View style={{ position: "absolute", left: (top.x + end.x) / 2 - long / 2, top: (top.y + end.y) / 2 - 1, width: long, height: 2, backgroundColor: colours.kiteString, transform: [{ rotate: `${Math.atan2(end.y - top.y, end.x - top.x)}rad` }] }} />
+    </View>
+  );
+};
+
 /** A lane on the ground, filling from its start as `fill` goes to 1: a monster's lunge, or a train's warning on The Metro (`testID` its own). */
 export const Lane = ({ cam, from, to, radius, fill, owner, testID = markId(owner) }: { cam: PlainsCamera; from: Spot; to: Spot; radius: number; fill: number; owner: number; testID?: string }) => {
   const a = cam.project([from.x, 0, from.z]);
@@ -223,7 +260,7 @@ export const Lane = ({ cam, from, to, radius, fill, owner, testID = markId(owner
  * A breath's cone on the ground (the Great Yeti's ice breath), with a second one growing inside it as it winds up:
  * the triangle `breathMarkCorners` gives, projected corner by corner, so it stays true to the ground on a slant.
  */
-const Cone = ({ cam, move, spec, fill, owner }: { cam: PlainsCamera; move: Move; spec: MoveSpec; fill: number; owner: number }) => {
+const Cone = ({ cam, move, spec, fill, owner }: { cam: PlainsCamera; move: Pick<Move, "from" | "to">; spec: MoveSpec; fill: number; owner: number }) => {
   const onScreen = (share: number) => breathMarkCorners(move, spec, share).map((p) => cam.project([p.x, 0, p.z]));
   return (
     <View pointerEvents="none" style={styles.shot} testID={markId(owner)}>
@@ -316,12 +353,12 @@ export const MoveShot = ({ cam, map, kind, move, now }: { cam: PlainsCamera; map
     );
   }
   if (spec.kind === "avalanche") return <Boulders cam={cam} map={map} move={move} spec={spec} now={now} />;
-  if (spec.kind !== "throw" && spec.kind !== "star") return null;
+  if (spec.kind !== "throw" && spec.kind !== "star" && spec.kind !== "fan") return null;
   const { flown } = moveProgress(move, windupOf(spec, move), spec.flightMs, now);
-  if (spec.kind === "star") {
+  if (spec.kind === "star" || spec.kind === "fan") {
     return (
       <>
-        {starMarks(spec, move, map).map((mark) => (
+        {(spec.kind === "fan" ? fanMarks : starMarks)(spec, move, map).map((mark) => (
           <Coconut key={`${mark.x},${mark.z}`} cam={cam} from={move.from} to={mark} flown={flown} scale={scale} art={art} />
         ))}
       </>

@@ -946,6 +946,8 @@ export const plains = {
     warrior: "#C8433A",
   },
   stompRing: "#E0514F",
+  kitePost: "#8A5A3C",
+  kiteString: "#F6EBD6",
   stompFill: "rgba(224, 81, 79, 0.28)",
   /** The Metro's signals: green while the line is clear, red from a train's warning until it has passed. */
   signalGreen: "#5FD068",

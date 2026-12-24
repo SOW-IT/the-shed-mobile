@@ -1232,10 +1232,10 @@ describe("quests", () => {
       metro2: [152090, 182510, 219010],
       metro3: [196965, 236355, 283625],
       metro4: [255075, 306085, 367305],
-      terraces1: [],
-      terraces2: [],
-      terraces3: [],
-      terraces4: [],
+      terraces1: [9965, 11960, 14350],
+      terraces2: [11215, 13460, 16150],
+      terraces3: [12620, 15140, 18170],
+      terraces4: [15255, 18305, 21965],
     };
     for (const map of PLAINS_MAPS) expect(questsOn(map).map(questExp), map).toEqual(table[map]);
     expect(questBarShare(1)).toBeCloseTo(0.9, 6);
@@ -1721,7 +1721,7 @@ test("every signpost offers as many quests as levels its area spans, never under
   expect(counts).toEqual({
     plains1: 3, plains2: 3, plains3: 3, forest1: 3, forest2: 3, forest3: 3, beach1: 3, beach2: 3, highlands1: 3, highlands2: 3, highlands3: 3,
     ruins1: 4, ruins2: 4, ruins3: 4, mountains1: 4, mountains2: 4, mountains3: 4, desert1: 5, desert2: 5, desert3: 5,
-    caverns1: 3, caverns2: 5, caverns3: 5, caverns4: 5, metro1: 3, metro2: 3, metro3: 3, metro4: 3,
+    caverns1: 3, caverns2: 5, caverns3: 5, caverns4: 5, metro1: 3, metro2: 3, metro3: 3, metro4: 3, terraces1: 3, terraces2: 3, terraces3: 3, terraces4: 3,
   });
 });
 
