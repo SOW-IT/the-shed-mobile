@@ -11,7 +11,7 @@ import {
   type FlappyPalette,
   type FlappyState,
 } from "@/lib/games/flappy";
-import { POST_COLOURS, postOutline } from "@/lib/games/flappyPosts";
+import { pipeShine } from "@/lib/games/flappyPipes";
 import { FLAPPY_V2 } from "@/lib/games/flappyTuning";
 import { newSeed } from "@/lib/games/random";
 import { fixedColours } from "@/theme";
@@ -34,9 +34,10 @@ const GRASS_HEIGHT = 14;
 const FLAP_KEYS = new Set([" ", "ArrowUp", "w", "W"]);
 const GLOW = require("../../../assets/images/arcade/flap-glow.png") as number;
 const COAST = require("../../../assets/images/arcade/flap-coast.png") as number;
-const POST = require("../../../assets/images/arcade/flap-post.png") as number;
 const SOD = require("../../../assets/images/arcade/flap-sod.png") as number;
 const STRIP = 480;
+/** How far in from the gap a pipe's rim is drawn. */
+const RIM = 16;
 
 const HEAD = FLAPPY.radius * 2 + 8;
 
@@ -45,7 +46,10 @@ const PALETTE: FlappyPalette = {
   sun: g.sun,
   sunset: g.sunset,
   cloud: c.cloud,
-  ...POST_COLOURS,
+  pipe: c.pipe,
+  pipeSunset: c.pipeSunset,
+  pipeNight: c.pipeNight,
+  pipeShadow: c.pipeShadow,
   ground: c.ground,
   groundSunset: c.groundSunset,
   groundNight: c.groundNight,
@@ -102,19 +106,20 @@ const Bird = ({ state, look: wanted }: { state: FlappyState; look: Look | null }
   );
 };
 
-// Only the column moves. Keep the two timber posts until the light changes. The
-// picture hangs from the gap at one length, so a short post is cropped, not squashed.
-type FacesProps = { gapTop: number; gapBottom: number; floor: number; colour: string; outline: string };
+type PipesProps = { gapTop: number; gapBottom: number; floor: number; colour: string; outline: string; shine: string };
 
-const HarbourPosts = memo(function HarbourPosts({ gapTop, gapBottom, floor, colour, outline }: FacesProps) {
+/** The two pipes either side of a gap, each with a rim at the gap and a shine down one side. Only their column moves. */
+const Pipes = memo(function Pipes({ gapTop, gapBottom, floor, colour, outline, shine }: PipesProps) {
   const paint = { backgroundColor: colour, borderColor: outline };
   return (
     <>
       <View style={[styles.pipe, paint, { height: gapTop }]}>
-        <Image source={POST} resizeMode="stretch" fadeDuration={0} style={[styles.timber, { bottom: 0, height: floor }]} />
+        <View style={[styles.shine, { backgroundColor: shine }]} />
+        <View style={[styles.rim, { bottom: RIM, backgroundColor: outline, borderColor: shine }]} />
       </View>
       <View style={[styles.pipe, paint, { top: gapBottom, height: Math.max(0, floor - gapBottom) }]}>
-        <Image source={POST} resizeMode="stretch" fadeDuration={0} style={[styles.timber, { top: 0, height: floor }]} />
+        <View style={[styles.shine, { backgroundColor: shine }]} />
+        <View style={[styles.rim, { top: RIM, backgroundColor: outline, borderColor: shine }]} />
       </View>
     </>
   );
@@ -124,7 +129,7 @@ const Scene = ({ state, look }: { state: FlappyState; look: Look | null }) => {
   const reach = useBoardReach();
   const floor = state.height - FLAPPY.groundHeight;
   const tone = tones(state);
-  const outline = postOutline(tone);
+  const shine = pipeShine(tone);
   const span = state.width + reach.left + reach.right;
   // The image holds two identical strips. Keep a whole cycle beyond the visible edge.
   const cycle = Math.max(STRIP, Math.ceil(span));
@@ -158,12 +163,13 @@ const Scene = ({ state, look }: { state: FlappyState; look: Look | null }) => {
       <View style={[styles.clip, { width: state.width, height: state.height }]} pointerEvents="none">
         {state.pipes.map((pipe) => (
           <View key={pipe.id} style={[styles.pipeColumn, { transform: [{ translateX: pipe.x }] }]}>
-            <HarbourPosts
+            <Pipes
               gapTop={pipe.gapTop}
               gapBottom={pipe.gapTop + pipe.gapHeight}
               floor={floor}
               colour={tone.pipe}
-              outline={outline}
+              outline={tone.outline}
+              shine={shine}
             />
           </View>
         ))}
@@ -262,7 +268,8 @@ const styles = StyleSheet.create({
   sun: { position: "absolute", justifyContent: "center", alignItems: "center" },
   glow: { position: "absolute", width: 190, height: 190 },
   pipeColumn: { position: "absolute", left: 0, top: 0, bottom: 0, width: FLAPPY.pipeWidth },
-  timber: { position: "absolute", left: 0, width: "100%" },
+  shine: { position: "absolute", left: 7, top: 0, bottom: 0, width: 6 },
+  rim: { position: "absolute", left: 0, right: 0, height: 5, borderBottomWidth: 2 },
   pipe: {
     position: "absolute",
     overflow: "hidden",

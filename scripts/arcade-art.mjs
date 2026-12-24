@@ -25,6 +25,10 @@ function paint() {
   };
   let seed = 793;
   const random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
+  /** Uses up the numbers a picture that's gone once drew, so the ones after it stay as they are. */
+  const skip = (count) => {
+    for (let i = 0; i < count; i++) random();
+  };
   const at = (x, y, w, h, draw) => {
     c.save();
     c.translate(x, y);
@@ -244,30 +248,7 @@ function paint() {
   }
   range("flap-sod");
 
-  // Split timber pilings. The live wood colour shows through the grain.
-  size(112, 560);
-  fill("#56242a55", "M75 0H112V560H70L77 288L73 181Z");
-  fill("#ffce8444", "M0 0H18L12 169L16 413L13 560H0Z");
-  for (const x of [16, 49, 83, 96]) {
-    at(x, 0, 1, 1, () => {
-      fill("#361e2a6b", "M0 0L3 61L1 130L5 245L0 301L3 488L1 560L-1 560L-2 301L2 245L-2 130Z");
-    });
-  }
-  for (let i = 0; i < 26; i++) {
-    at(4 + random() * 102, random() * 560, random() + 0.3, 0.2 + random(), () => {
-      fill(i % 3 ? "#43192e35" : "#ffcf804b", "M0 -85Q-7 -12 1 35L3 96Q2 20 0 -8Z");
-    });
-  }
-  fill("#45233578", "M34 102Q49 177 34 210Q22 171 34 102M62 342Q75 399 60 435Q55 367 62 342");
-  // Iron straps with a pair of pegs, at each end and partway along. The picture is
-  // hung at one length for every post, so the straps are the same size on them all.
-  for (const y of [0, 128, 422, 548]) {
-    at(0, y, 1, 1, () => {
-      fill("#273442df", "M0 0H112V12H0Z");
-      fill("#84959b9c", "M0 2H71V3.5H0ZM15 5.5H21V8.5H15ZM89 5.5H95V8.5H89Z");
-    });
-  }
-  save("flap-post");
+  skip(104);
 
   // Hop. The dawn light, peaks and valley form a single panorama. Its sun
   // stays round because the whole painting scales uniformly with board width.
@@ -347,50 +328,69 @@ function paint() {
   fill("#c5d6ff2e", "M128 226L163 262L147 262L140 288L125 262L100 284L83 280ZM487 214L521 268L500 262L494 290L478 258L452 284L436 264L459 232Z");
   save("hop-crest");
 
-  // Each 64 by 14 landing surface is painted at 3x. The speed colour
-  // of a moving cabin shows through its roof and floor, above and below the windows.
-  size(192, 42);
-  fill("#463944", "M0 0H192V25L181 38L134 42L77 39L39 42L12 35L0 26Z");
-  fill("#996754", "M6 10H185L179 30L146 34L130 23L121 34L60 31L55 19L45 35L13 28Z");
-  fill("#d59760", "M9 17L43 14L31 29L13 27ZM68 21L106 17L86 29L71 27ZM143 19L178 17L158 29Z");
-  fill("#438554", "M5 5H187V18L171 21L159 15L128 18L109 24L91 18L53 17L40 23L8 16Z");
-  fill("#b8e85f", "M5 4H187L183 10L136 9L111 16L105 11L49 10L36 15L5 10Z");
-  save("hop-moss");
-  size(192, 42);
-  fill("#193954", "M0 0H192V28L177 41L113 36L94 42L79 35L35 42L0 31Z");
-  fill("#63ceec", "M5 5H187L181 25L168 34L119 28L91 33L64 27L30 34L6 25Z");
-  fill("#e7ffff", "M6 5H186L179 11L115 12L139 24L97 13L74 12L44 29L54 12L6 15Z");
-  fill("#1e3548", "M83 0L106 15L91 23L105 38L79 21L92 14L69 0ZM100 15L135 3L112 15L117 26Z");
-  save("hop-ice");
-  size(192, 42);
-  fill("#102739", "M4 12H188V28H4Z");
-  for (let x = 10; x < 180; x += 30) {
-    at(x, 14, 1, 1, () => {
-      fill("#88d7eb", "M0 0H22V11H0Z");
-      fill("#fff4cd", "M0 0H13L5 11H0Z");
+  // Pencil touches on Hop's platforms, drawn as they always were: a flat pill
+  // with an inked edge, which the app draws itself. Each is laid over a pill
+  // 64 by 14, and the turf reaches 6 above it.
+  const nib = "#2b2a26";
+  const pencil = (colour, width, path) => {
+    c.strokeStyle = colour;
+    c.lineWidth = width;
+    c.lineCap = c.lineJoin = "round";
+    c.stroke(new Path2D(path));
+  };
+  const glint = "M9 3.2Q28 2.5 49 3.1";
+  const drawnOver = (name, w, h, draw) => {
+    size(w * 3, h * 3);
+    c.scale(3, 3);
+    draw();
+    save(name);
+  };
+  for (const name of ["hop-turf", "hop-turf-flower"]) {
+    drawnOver(name, 64, 20, () => {
+      c.save();
+      c.clip(new Path2D("M7 8H57A5 5 0 0 1 57 18H7A5 5 0 0 1 7 8Z"));
+      fill("#a87b52", "M0 14.6Q8 12.9 15 14.4T30 14T45 14.6T64 13.8V20H0Z");
+      pencil(nib + "b0", 0.9, "M0 14.6Q8 12.9 15 14.4T30 14T45 14.6T64 13.8");
+      c.restore();
+      at(0, 6, 1, 1, () => pencil("#edebdf73", 1.8, glint));
+      for (const [x, tall] of name === "hop-turf" ? [[13, 1], [34, 0.8], [52, 0.9]] : [[14, 0.9], [32, 0.75]]) {
+        at(x, 8, tall, tall, () => {
+          fill("#8dbf8b", "M-4.4 0L-5.4 -4.6L-2 -2.4L0.2 -6.8L1.9 -2.4L5.2 -4.4L4.2 0Z");
+          pencil(nib, 1, "M-4.4 -0.6L-5.4 -4.6L-2 -2.4L0.2 -6.8L1.9 -2.4L5.2 -4.4L4.2 -0.6");
+        });
+      }
+      if (name === "hop-turf") return;
+      pencil(nib, 1, "M50 7.8Q50.6 6.6 50 5.4");
+      for (let k = 0; k < 5; k++) at(50 + 2.1 * Math.sin(k * 1.257), 4.3 - 2.1 * Math.cos(k * 1.257), 1.5, 1.5, () => {
+        fill("#fffdf4", "M-1 0A1 1 0 1 0 1 0A1 1 0 1 0 -1 0");
+        pencil(nib, 0.4, "M-1 0A1 1 0 1 0 1 0A1 1 0 1 0 -1 0");
+      });
+      at(50, 4.3, 1.2, 1.2, () => fill("#f2b84b", "M-1 0A1 1 0 1 0 1 0A1 1 0 1 0 -1 0"));
     });
   }
-  fill("#ffdf8a", "M8 32H22V37H8ZM170 32H184V37H170Z");
-  save("hop-cabin");
-  size(66, 48);
-  fill("#203943", "M28 45L8 40L1 25L26 31L27 20Q-9 12 2 0H64Q73 14 39 20V32L64 21L59 38L44 48H23Z");
-  fill("#60ab53", "M33 44L11 37L8 31L29 36V16H36V38L57 28L53 36Z");
-  fill("#fa555f", "M5 4H61Q61 13 43 13Q31 24 20 13Q6 13 5 4");
-  fill("#ffdb47", "M20 4H46Q34 23 20 4Z");
-  save("hop-bloom");
-
-  // A tiny summit guide in a saffron parka, blue snow goggles and a long scarf.
-  size(120, 108);
-  fill("#272039", "M31 69C-9 26 43 -8 75 1Q118 4 116 47L109 71L102 75Q122 98 95 102L93 108H26L20 96L4 99L12 85L0 75Z");
-  fill("#d8522e", "M31 68C0 36 38 2 70 6Q111 5 111 43L99 70L89 79L96 101H33L37 78Z");
-  fill("#ffae2e", "M28 51Q18 7 71 6Q107 9 109 32Q54 21 46 57ZM55 82L86 75L91 101H50Z");
-  fill("#fff19a", "M32 31Q37 12 65 11L60 16Q42 17 32 31");
-  fill("#19334a", "M24 35L49 39Q55 23 101 27Q117 29 114 52Q111 75 90 63L81 60Q49 77 46 51L25 48Z");
-  fill("#55c2dc", "M53 42Q55 32 80 33L79 51Q56 69 53 42M90 33Q116 27 106 55Q87 60 90 33");
-  fill("#e0ffff", "M55 44L62 35L74 33L58 53ZM92 43L99 33H106L92 51Z");
-  fill("#652353", "M39 69Q68 79 99 66L97 80L44 89L22 83L12 92L16 82L8 77Z");
-  fill("#ff4974", "M37 71L13 77L36 80L46 85L94 77L94 72Q60 82 37 71");
-  save("hop-guide");
+  // Which way it goes, and some shading.
+  drawnOver("hop-slide", 64, 14, () => {
+    pencil("#edebdf73", 1.8, glint);
+    pencil(nib + "c0", 1.3, "M10.5 4.8L7.8 7.2L10.7 9.6M53.5 4.6L56.3 7.1L53.4 9.5");
+    pencil(nib + "55", 0.9, "M36 11.2L38.6 8.2M40 11.3L42.8 8M44.2 11.2L47 8.1M48.2 11.2L50.4 8.8");
+  });
+  drawnOver("hop-crack", 64, 14, () => {
+    pencil("#edebdf59", 1.8, "M9 3.2Q18 2.6 26 3");
+    pencil("#5b3b22", 1.7, "M31 1.5L34.6 5L30.6 8.2L34 12.4M34.6 5L39 6.6M50 12.3L47.6 9.2L50.4 7M17 12.3L18.8 9.4");
+    pencil("#5b3b2280", 0.8, "M7 7.4Q13 6.6 20 7.3M42 3.9Q49 3.3 56 4.2");
+  });
+  // The spring's flower, side on.
+  drawnOver("hop-daisy", 26, 10, () => {
+    for (const [x, y, turn] of [[4.6, 5.6, -0.25], [21.4, 5.6, 0.25], [8.6, 4.2, 0.5], [17.4, 4.2, -0.5], [13, 6.4, 0]]) {
+      at(x, y, 1, 1, () => {
+        c.rotate(turn);
+        fill("#fffdf4", "M-4 0A4 2.2 0 1 0 4 0A4 2.2 0 1 0 -4 0");
+        pencil(nib, 0.9, "M-4 0A4 2.2 0 1 0 4 0A4 2.2 0 1 0 -4 0");
+      });
+    }
+    fill("#f2b84b", "M9 4.4Q13 -0.6 17 4.4Q13 6.4 9 4.4Z");
+    pencil(nib, 0.9, "M9 4.4Q13 -0.6 17 4.4Q13 6.4 9 4.4Z");
+  });
 
   // Two curtains of chalk. Vary the height of individual strokes on the fold.
   for (const [name, colour, phase] of [["mint", "#7fddb5", 0], ["lilac", "#b79bea", 2.1]]) {
@@ -793,19 +793,21 @@ function paint() {
   billow(0, 0, 300, 160, "#fffef8", "#d6e6ee", puffs);
   save("stack-cloud");
 
-  // Straw at its real size: a cut bale crops the picture and never squeezes it.
+  // A few loose straws over a flat bale, its light top and its shaded foot.
   size(600, 90);
   c.scale(3, 3);
-  fill(wash(30, "#f6dc8e", "#e9c46a", "#d3a548"), "M0 0H200V30H0Z");
-  for (let i = 0; i < 1500; i++) {
-    at(random() * 200, random() * 30, 1, 1, () => {
-      c.rotate((random() - 0.5) * (random() < 0.3 ? 2.6 : 1.1));
-      c.fillStyle = ["#fdedb4", "#c08d30", "#f4d680", "#a8762a"][i % 4] + (i % 4 === 3 ? "78" : "a0");
-      c.fillRect(0, 0, 3 + random() * 6, 0.45 + random() * 0.45);
+  fill("#f6dc8e", "M0 7Q50 6.4 100 7.1T200 6.8V9.8Q150 10.3 100 9.9T0 10Z");
+  fill("#c99a3f", "M0 26H200V30H0Z");
+  for (const [x, y, w, tilt, colour] of [
+    [12, 16, 9, 0.16, "#c99a3f"], [31, 20, 8, -0.2, "#f6dc8e"], [47, 15, 10, -0.12, "#c99a3f"], [66, 21, 9, 0.14, "#c99a3f"], [83, 14, 8, 0.2, "#c99a3f"],
+    [97, 19, 11, -0.14, "#f6dc8e"], [113, 22, 8, 0.1, "#c99a3f"], [126, 15, 10, 0.12, "#c99a3f"], [146, 20, 9, -0.2, "#c99a3f"], [160, 14, 8, -0.1, "#f6dc8e"], [181, 19, 10, 0.16, "#c99a3f"],
+  ]) {
+    at(x, y, 1, 1, () => {
+      c.rotate(tilt);
+      pencil(colour, 1.1, `M0 0H${w}`);
     });
   }
-  fill("#fff3c466", "M0 0H200V4H0Z");
-  fill("#8a5a3a4d", "M0 24H200V30H0Z");
+  skip(9000);
   save("stack-straw");
 
   size(468, 840);

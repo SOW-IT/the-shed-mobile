@@ -34,7 +34,7 @@ import { GameFrame, startHintFor, useGameSession, useLatest } from "./GameFrame"
 import { useUpright } from "./landscape";
 import { useControls, useTilt, useTiltAvailable } from "./useTilt";
 import type { LeaveGuard } from "./GameFrame";
-import { Preload, Sprite } from "./Sprite";
+import { Preload } from "./Sprite";
 import { GAME_VIEWS } from "@/lib/games/playArea";
 import type { Size } from "@/lib/games/fit";
 import { CharacterPicker, useAvatarArt, useGameLook, type AvatarArt } from "./GameCharacter";
@@ -55,12 +55,17 @@ const MIST = require("../../../assets/images/arcade/hop-mist.png") as number;
 const CREST = require("../../../assets/images/arcade/hop-crest.png") as number;
 const STAR = require("../../../assets/images/arcade/hop-star.png") as number;
 const DUST = require("../../../assets/images/arcade/hop-dust.png") as number;
-const MOSS = require("../../../assets/images/arcade/hop-moss.png") as number;
-const ICE = require("../../../assets/images/arcade/hop-ice.png") as number;
-const GUIDE = require("../../../assets/images/arcade/hop-guide.png") as number;
-const CABIN = require("../../../assets/images/arcade/hop-cabin.png") as number;
-const BLOOM = require("../../../assets/images/arcade/hop-bloom.png") as number;
-const PIECES = [MOSS, ICE, BLOOM, GUIDE, CABIN];
+/** The pencil touches laid over a platform's own flat pill (scripts/arcade-art.mjs). */
+const TURF = require("../../../assets/images/arcade/hop-turf.png") as number;
+const FLOWER = require("../../../assets/images/arcade/hop-turf-flower.png") as number;
+const SLIDE = require("../../../assets/images/arcade/hop-slide.png") as number;
+const CRACK = require("../../../assets/images/arcade/hop-crack.png") as number;
+const DAISY = require("../../../assets/images/arcade/hop-daisy.png") as number;
+const PIECES = [TURF, FLOWER, SLIDE, CRACK, DAISY];
+/** How far the turf's grass reaches above the edge you land on. */
+const TUFT = 6;
+/** A flower on every third grassy platform. */
+const FLOWER_EVERY = 3;
 const RIBBONS = [
   require("../../../assets/images/arcade/hop-mint.png") as number,
   require("../../../assets/images/arcade/hop-lilac.png") as number,
@@ -351,41 +356,47 @@ const BestBadge = ({ state }: { state: HopState }) => {
 
 // Platforms and what sits on them.
 
-/** Preserve the dashed edge on single-use ledges and the speed tint on cabins. */
-const PlatformShape = memo(function PlatformShape({ kind, width, outline, speed }: { kind: HopPlatform["kind"]; width: number; outline: string; speed?: number }) {
-  if (kind === "oneBounce") {
-    return (
-      <View style={[styles.platform, styles.platformDashed, { width, backgroundColor: c.oneBounce, borderColor: outline }]}>
-        <View style={[styles.platformStroke, { backgroundColor: c.page.clouds.grid }]} />
-      </View>
-    );
-  }
-  if (kind === "moving") {
-    return (
-      <Image
-        source={CABIN}
-        resizeMode="stretch"
-        fadeDuration={0}
-        style={[styles.platform, { width, backgroundColor: toneFor(speed ?? 0), borderColor: outline }]}
-      />
-    );
-  }
-  const [source, colour] = kind === "breakable" ? [ICE, c.moving] : [MOSS, c.normal];
-  return <Sprite source={source} style={{ width, height: PH }} plain={{ backgroundColor: colour, borderRadius: PH / 2 }} />;
+const fillOf = (kind: HopPlatform["kind"], speed: number | undefined) =>
+  kind === "moving" ? toneFor(speed ?? 0) : kind === "breakable" ? c.breakable : kind === "oneBounce" ? c.oneBounce : c.normal;
+
+type PlatformShapeProps = { kind: HopPlatform["kind"]; width: number; outline: string; speed?: number; flower?: boolean };
+
+/**
+ * A platform: a flat pill with an inked edge, and a few pencil touches over
+ * it. A one-bounce one is a cream pill with a dashed outline (ONE_BOUNCE_LOOK).
+ */
+const PlatformShape = memo(function PlatformShape({ kind, width, outline, speed, flower = false }: PlatformShapeProps) {
+  const pill = <View style={[styles.platform, { width, backgroundColor: fillOf(kind, speed), borderColor: outline }, kind === "oneBounce" && styles.platformDashed]} />;
+  if (kind === "oneBounce") return pill;
+  const [touches, over] = kind === "moving" ? [SLIDE, 0] : kind === "breakable" ? [CRACK, 0] : [flower ? FLOWER : TURF, TUFT];
+  return (
+    <>
+      {pill}
+      <Image source={touches} fadeDuration={0} resizeMode="stretch" style={[styles.touches, { top: -over, width, height: PH + over }]} />
+    </>
+  );
 });
 
 /** How long a spring moves for after it goes off. */
 const SPRING_SECONDS = 0.3;
 
-/** A spring `age` seconds after it went off (Infinity when it's at rest). */
-const Spring = ({ age }: { age: number }) => {
+/** A spring with a flower on top, `age` seconds after it went off (Infinity when it's at rest). */
+const Spring = ({ age, outline }: { age: number; outline: string }) => {
+  // Squashes as you land, springs up long, then settles.
   const stretch = age < 0.04 ? 0.55 : age < SPRING_SECONDS ? 1 + 0.9 * Math.sin(((age - 0.04) / 0.26) * Math.PI) : 1;
+  const coil = HOP.spring.height * stretch;
   return (
-    <Sprite
-      source={BLOOM}
-      style={{ width: HOP.spring.width, height: HOP.spring.height * stretch + 4 }}
-      plain={{ backgroundColor: c.propellerCap, borderRadius: 4 }}
-    />
+    <View style={[styles.spring, { height: coil + 4 }]}>
+      <View style={[styles.springTop, { backgroundColor: c.spring, borderColor: outline }]} />
+      {[0, 1, 2].map((i) => (
+        <View
+          key={`coil-${i}`}
+          style={[styles.coil, { top: 4 + ((i + 0.5) * coil) / 3 - 1, borderColor: outline, transform: [{ rotate: i % 2 ? "-12deg" : "12deg" }] }]}
+        />
+      ))}
+      <View style={[styles.springBase, { backgroundColor: c.springBase }]} />
+      <Image source={DAISY} fadeDuration={0} style={styles.daisy} />
+    </View>
   );
 };
 
@@ -477,10 +488,10 @@ const PlatformAt = memo(function PlatformAt({ platform, boardWidth, squash, spri
           testID={`hop-platform-${platform.kind}`}
           style={[styles.platformAt, { width: w, transform: [{ translateX: x - w / 2 }, { translateY: y }, { scaleY: squash }] }]}
         >
-          <PlatformShape kind={platform.kind} width={w} outline={outline} speed={track?.speed} />
+          <PlatformShape flower={platform.id % FLOWER_EVERY === 0} kind={platform.kind} width={w} outline={outline} speed={track?.speed} />
           {platform.spring ? (
             <View style={[styles.onTop, { left: w / 2 + platform.spring.offset - HOP.spring.width / 2 }]}>
-              <Spring age={springAge} />
+              <Spring age={springAge} outline={outline} />
             </View>
           ) : null}
           {platform.item ? (
@@ -514,7 +525,7 @@ const Effect = ({ effect, state, outline }: { effect: HopEffect; state: HopState
               styles.half,
               {
                 width: effect.width / 2,
-                backgroundColor: c.page.clouds.grid,
+                backgroundColor: c.breakable,
                 borderColor: outline,
                 transform: [
                   { translateX: x + (side < 0 ? -effect.width / 2 : 0) + side * age * 40 },
@@ -571,21 +582,35 @@ const Effect = ({ effect, state, outline }: { effect: HopEffect; state: HopState
   );
 };
 
-// Original summit guide.
+// Original: the Doodle Hopper.
 
-const SummitGuide = ({ facing, stretch, headwear }: { facing: -1 | 1; stretch: number; headwear?: ReactNode }) => {
+/** `ink` draws its legs: pale at night, when the usual dark would be lost in the sky. */
+const DoodleHopper = ({ facing, stretch, headwear, ink = c.hopperInk }: { facing: -1 | 1; stretch: number; headwear?: ReactNode; ink?: string }) => {
   const legs = 12 * stretch;
   return (
     <View style={styles.hopper}>
       {headwear === undefined ? null : (
         <View style={[styles.hopperHeadwear, { bottom: legs + HOPPER_BODY - HOPPER_SINK }]}>{headwear}</View>
       )}
-      <Sprite source={GUIDE} style={[styles.hopperBody, { transform: [{ scaleX: facing }] }]} plain={{ backgroundColor: c.propeller, borderRadius: HOPPER_BODY / 2 }} />
+      <View style={[styles.hopperBody, { backgroundColor: c.hopper, borderColor: c.hopperInk }]}>
+        <View style={[styles.hopperBelly, { backgroundColor: c.hopperBelly }]} />
+        <View style={[styles.hopperEyes, { transform: [{ translateX: facing * 4 }] }]}>
+          {[0, 1].map((i) => (
+            <View key={`eye-${i}`} style={[styles.hopperEye, { backgroundColor: c.eyeWhite, borderColor: c.hopperInk }]}>
+              <View style={[styles.hopperPupil, { backgroundColor: c.pupil, transform: [{ translateX: facing * 2 }] }]} />
+            </View>
+          ))}
+        </View>
+        <View style={[styles.hopperTuft, { backgroundColor: c.hopperInk }]} />
+        {[-1, 1].map((side) => (
+          <View key={`cheek-${side}`} style={[styles.hopperCheek, { backgroundColor: c.propellerCap, transform: [{ translateX: side * 11 + facing * 3 }] }]} />
+        ))}
+      </View>
       <View style={[styles.hopperLegs, { height: legs }]}>
         {[-1, 1].map((side) => (
           <View key={`leg-${side}`} style={styles.leg}>
-            <View style={[styles.legLine, { backgroundColor: c.springBase, transform: [{ rotate: `${side * 8}deg` }] }]} />
-            <View style={[styles.foot, { backgroundColor: c.propellerCap, transform: [{ translateX: facing * 3 }] }]} />
+            <View style={[styles.legLine, { backgroundColor: ink, transform: [{ rotate: `${side * 8}deg` }] }]} />
+            <View style={[styles.foot, { backgroundColor: ink, transform: [{ translateX: facing * 3 }] }]} />
           </View>
         ))}
       </View>
@@ -593,7 +618,7 @@ const SummitGuide = ({ facing, stretch, headwear }: { facing: -1 | 1; stretch: n
   );
 };
 
-const Character = ({ state, look, art }: { state: HopState; look: Look | null; art: AvatarArt | null }) => {
+const Character = ({ state, look, art, dark }: { state: HopState; look: Look | null; art: AvatarArt | null; dark: boolean }) => {
   const landedFor = state.landedAt === null ? Infinity : state.time - state.landedAt;
   const landing = landedFor < HOP.landSeconds ? Math.sin((landedFor / HOP.landSeconds) * Math.PI) : 0;
   const rising = state.vy > 0 && !state.flight ? Math.min(1, state.vy / HOP.springSpeed) : 0;
@@ -613,7 +638,7 @@ const Character = ({ state, look, art }: { state: HopState; look: Look | null; a
   const figure = look && art ? (
     <art.HopperCharacter look={look} width={FIGURE.width} height={FIGURE.height} facing={state.facing} boosting={boosting} headwear={headwear} />
   ) : (
-    <SummitGuide facing={state.facing} stretch={1 + 0.5 * rising - 0.5 * landing} headwear={headwear} />
+    <DoodleHopper facing={state.facing} stretch={1 + 0.5 * rising - 0.5 * landing} headwear={headwear} ink={dark ? c.hopperBelly : c.hopperInk} />
   );
   return (
     <>
@@ -660,7 +685,7 @@ const Scene = ({ state, look, page, weights }: SceneProps) => {
           <Effect key={effect.id} effect={effect} state={state} outline={c.outline} />
         ))}
       </Camera>
-      <Character state={state} look={art ? look : null} art={art} />
+      <Character state={state} look={art ? look : null} art={art} dark={edge === CHALK} />
       <BestBadge state={state} />
     </View>
   );
@@ -846,7 +871,7 @@ export const HopGame = ({
           <CharacterPicker
             game="hop"
             picture={(pick, art) => <art.HopperCharacter look={pick} width={36} height={46} facing={1} boosting={false} />}
-            original={<SummitGuide facing={1} stretch={1} />}
+            original={<DoodleHopper facing={1} stretch={1} />}
           />
           {tiltReady ? <ControlsChoice controls={controls} onChange={setControls} testID="hop-controls" /> : null}
         </>
@@ -879,9 +904,14 @@ const styles = StyleSheet.create({
   track: { position: "absolute", height: 4, overflow: "hidden" },
   trackDash: { position: "absolute", top: 0, width: 7, height: 4, borderRadius: 2, borderWidth: 1 },
   platformAt: { position: "absolute", left: 0, top: 0, width: PW, height: PH, transformOrigin: "top center" },
-  platform: { width: PW, height: PH, borderRadius: 3, borderWidth: 2, overflow: "hidden" },
+  platform: { width: PW, height: PH, borderRadius: PH / 2, borderWidth: 2 },
+  touches: { position: "absolute", left: 0 },
   platformDashed: ONE_BOUNCE_LOOK,
-  platformStroke: { position: "absolute", left: 8, right: 14, top: 2, height: 2, borderRadius: 1, opacity: 0.45 },
+  spring: { width: HOP.spring.width, justifyContent: "flex-end" },
+  springTop: { position: "absolute", top: 0, left: 0, right: 0, height: 4, borderRadius: 2, borderWidth: 1 },
+  coil: { position: "absolute", left: 3, right: 3, height: 2, borderTopWidth: 2 },
+  springBase: { height: 3, borderRadius: 1 },
+  daisy: { position: "absolute", left: -2, top: -4, width: 26, height: 10 },
   onTop: { position: "absolute", bottom: PH - 1 },
   itemBox: { width: HOP.item.size, height: HOP.item.size, alignItems: "center", justifyContent: "flex-end" },
   hat: { width: 34, height: 26, alignItems: "center", justifyContent: "flex-end" },
@@ -903,9 +933,15 @@ const styles = StyleSheet.create({
   onBack: { position: "absolute", top: 16 },
   hopperHeadwear: { position: "absolute", left: 0, right: 0, alignItems: "center", zIndex: 1 },
   hopper: { width: BOX.width, height: BOX.height, alignItems: "center", justifyContent: "flex-end" },
-  hopperBody: { width: BOX.width, height: HOPPER_BODY },
+  hopperBody: { width: BOX.width, height: HOPPER_BODY, borderRadius: 18, borderWidth: 2.5, alignItems: "center", overflow: "hidden" },
+  hopperBelly: { position: "absolute", bottom: -6, width: 26, height: 18, borderRadius: 13 },
+  hopperEyes: { flexDirection: "row", gap: 3, marginTop: 7 },
+  hopperEye: { width: 11, height: 12, borderRadius: 6, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  hopperPupil: { width: 4, height: 5, borderRadius: 2 },
+  hopperTuft: { position: "absolute", top: 1, width: 8, height: 2, borderRadius: 1 },
+  hopperCheek: { position: "absolute", top: 19, width: 6, height: 4, borderRadius: 2, opacity: 0.4 },
   hopperLegs: { flexDirection: "row", gap: 10 },
-  leg: { width: 8, alignItems: "center" },
-  legLine: { flex: 1, width: 6, borderRadius: 1 },
-  foot: { width: 12, height: 5, borderRadius: 2 },
+  leg: { width: 6, alignItems: "center" },
+  legLine: { flex: 1, width: 2.5, borderRadius: 1 },
+  foot: { width: 9, height: 3, borderRadius: 2 },
 });
