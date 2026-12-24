@@ -112,6 +112,7 @@
         "/review"
       ],
       "checks": [
+        "finance-settings-delegate",
         "small-targets"
       ]
     },
@@ -290,7 +291,8 @@
         "src/app/(tabs)/profile.tsx",
         "src/components/{ProfileView,DeleteAccountCard,BankTab}.tsx",
         "src/hooks/useDeleteAccount.ts",
-        "src/lib/shrinkPhotoForUpload.ts"
+        "src/lib/shrinkPhotoForUpload.ts",
+        "src/lib/staging.ts"
       ],
       "routes": [
         "/profile"
@@ -326,7 +328,6 @@
     },
     "games": {
       "files": [
-        "assets/images/arcade/{flap,shooter}-*.png",
         "convex/{gameScores,gameScoreData,gameCharacters,gamePlayers}.ts",
         "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory,cafeAlike,cafeStones}.ts",
         "src/app/games/**",
@@ -445,6 +446,53 @@
         "/games/runner?preview=hang",
         "/games/runner?preview=tall",
         "/games/runner?preview=wide"
+      ]
+    },
+    "games-flappy": {
+      "narrows": [
+        "games"
+      ],
+      "files": [
+        "assets/images/arcade/flap-*.png",
+        "src/components/games/FlappyGame.tsx",
+        "src/lib/games/flappy*.ts"
+      ],
+      "routes": [
+        "/games/flappy",
+        "/games/flappy?preview=green",
+        "/games/flappy?preview=orange",
+        "/games/flappy?preview=purple"
+      ],
+      "checks": [
+        "game-interrupts",
+        "game-leaderboard-button",
+        "game-over-back",
+        "guest-games"
+      ]
+    },
+    "games-shooter": {
+      "narrows": [
+        "games"
+      ],
+      "files": [
+        "assets/images/arcade/shooter-*.png",
+        "src/components/games/ShooterGame.tsx",
+        "src/components/games/shooterColours.ts",
+        "src/lib/games/shooter*.ts"
+      ],
+      "routes": [
+        "/games/shooter",
+        "/games/shooter?preview=carrier",
+        "/games/shooter?preview=gunship",
+        "/games/shooter?preview=pickup",
+        "/games/shooter?preview=spray",
+        "/games/shooter?preview=tempest"
+      ],
+      "checks": [
+        "game-interrupts",
+        "game-over-back",
+        "game-pieces",
+        "shooter-guns"
       ]
     },
     "games-glider": {
@@ -583,8 +631,7 @@
         "games"
       ],
       "files": [
-        "assets/images/arcade/snakes-*.png",
-        "src/components/games/{SnakesGame.tsx,snakesArt.ts}",
+        "src/components/games/SnakesGame.tsx",
         "src/lib/games/{snakes,snakesTuning}.ts",
         "src/world/SnakesStage.tsx"
       ],
@@ -601,8 +648,7 @@
         "games"
       ],
       "files": [
-        "assets/images/arcade/doubles-*.png",
-        "src/components/games/{DoublesGame.tsx,DoublesBoard.tsx,doublesArt.ts}",
+        "src/components/games/{DoublesGame,DoublesBoard}.tsx",
         "src/lib/games/{doubles,doublesTuning}.ts"
       ],
       "routes": [
@@ -716,8 +762,8 @@
         "assets/games/beat/**",
         "scripts/beat-charts.mjs",
         "src/components/games/beatTouch.ts",
-        "src/components/games/{BeatGame,BeatStage,BeatTiming}.tsx",
-        "src/lib/games/{beat,beatCharts,beatOffset,beatRoad,beatTiming,beatTuning,songBoard,songPlayer}.ts"
+        "src/components/games/{BeatCover,BeatGame,BeatRoad,BeatSpeed,BeatStage,BeatTiming}.tsx",
+        "src/lib/games/{beat,beatCharts,beatOffset,beatRoad,beatSpeed,beatTiming,beatTuning,songBoard,songPlayer}.ts"
       ],
       "routes": [
         "/games/beat",

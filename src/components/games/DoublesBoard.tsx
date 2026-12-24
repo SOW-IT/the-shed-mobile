@@ -2,17 +2,11 @@ import { gridOf, type DoublesState, type Tile } from "@/lib/games/doubles";
 import { DOUBLES } from "@/lib/games/doublesTuning";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
-import { memo, useEffect, useMemo } from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
-import { BENCH_BOTTOM, BENCH_TOP, BEYOND, TILE_ART, TRAY } from "./doublesArt";
-import { Sprite, usePicture } from "./Sprite";
+import { memo, useEffect } from "react";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from "react-native-reanimated";
 
 const c = worldColours.doubles;
-/** A tile has its own colour under its picture. */
-const NO_PLAIN = {};
-/** The pictures of what lies on the bench above and below the tray, where there's room for them. */
-const ON_BENCH = { width: 390, height: 170 };
 const SIZE = DOUBLES.size;
 const SLIDE_MS = 90;
 const POP_MS = 80;
@@ -88,29 +82,11 @@ const TileView = memo(function TileView({ tile, ghost, geo, calm }: { tile: Tile
       style={[styles.tile, { width: geo.cell, height: geo.cell, backgroundColor: colours.bg, borderBottomColor: colours.lip }, big && styles.goal, moving]}
       testID={ghost ? `doubles-ghost-${tile.cell}` : `doubles-cell-${tile.cell}`}
     >
-      <Sprite source={TILE_ART[tile.value] ?? BEYOND} style={styles.fill} plain={NO_PLAIN} />
+      <View style={styles.shine} />
       <Text style={[styles.value, { color: colours.text, fontSize: fontFor(tile.value, geo.cell) }]} numberOfLines={1}>
         {tile.value}
       </Text>
     </Animated.View>
-  );
-});
-
-/** The tray and its empty cells, drawn once: the plain cells only until the picture is here. */
-const Tray = memo(function Tray({ geo }: { geo: BoardGeometry }) {
-  const { ready, onLoad } = usePicture(TRAY);
-  return (
-    <>
-      {ready
-        ? null
-        : Array.from({ length: SIZE * SIZE }, (_, cell) => {
-            const at = spot(cell, geo);
-            return <View key={cell} style={[styles.slot, { left: at.x, top: at.y, width: geo.cell, height: geo.cell }]} />;
-          })}
-      <View style={styles.tray}>
-        <Image source={TRAY} resizeMode="stretch" fadeDuration={0} style={styles.fill} onLoad={onLoad} />
-      </View>
-    </>
   );
 });
 
@@ -120,24 +96,19 @@ const rowsLabel = (grid: readonly number[]) =>
   ).join(". ");
 
 export const DoublesBoard = ({ state, width, height, calm }: { state: DoublesState; width: number; height: number; calm: boolean }) => {
-  const geo = useMemo(() => boardGeometry(width, height), [width, height]);
-  const tray = geo.side + FRAME_TOP + FRAME_BOTTOM;
-  const spare = (height - tray) / 2;
+  const geo = boardGeometry(width, height);
   return (
     <View style={[styles.room, { width, height }]} pointerEvents="box-none">
-      {spare > ON_BENCH.height * 0.75 ? (
-        <>
-          <Image source={BENCH_TOP} fadeDuration={0} style={[styles.onBench, { bottom: spare + tray + 6 }]} />
-          <Image source={BENCH_BOTTOM} fadeDuration={0} style={[styles.onBench, { top: spare + tray + 10 }]} />
-        </>
-      ) : null}
       <View
         style={[styles.frame, { width: geo.side + FRAME_SIDES, height: geo.side + FRAME_TOP + FRAME_BOTTOM }]}
         testID="doubles-board"
         accessible
         accessibilityLabel={rowsLabel(gridOf(state))}
       >
-        <Tray geo={geo} />
+        {Array.from({ length: SIZE * SIZE }, (_, cell) => {
+          const at = spot(cell, geo);
+          return <View key={cell} style={[styles.slot, { left: at.x, top: at.y, width: geo.cell, height: geo.cell }]} />;
+        })}
         {/* One keyed list, so a tile that merges away keeps its view and slides from where it was;
             the ghosts come first, so the merged tile draws over them. */}
         {[...state.gone.map((tile) => ({ tile, ghost: true })), ...state.tiles.map((tile) => ({ tile, ghost: false }))].map(({ tile, ghost }) => (
@@ -158,6 +129,7 @@ const styles = StyleSheet.create({
     borderColor: c.frame,
     borderBottomWidth: FRAME_BOTTOM,
     borderBottomColor: c.frameLip,
+    overflow: "hidden",
   },
   slot: { position: "absolute", borderRadius: 10, backgroundColor: c.slot, borderTopWidth: 2, borderTopColor: c.slotEdge },
   tile: {
@@ -168,11 +140,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: 4,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
   goal: { borderWidth: 2, borderColor: c.shine },
-  fill: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
-  onBench: { position: "absolute", left: 0, ...ON_BENCH },
-  // Over the frame's own borders too: what's in it is measured from inside them.
-  tray: { position: "absolute", left: -FRAME_SIDES / 2, right: -FRAME_SIDES / 2, top: -FRAME_TOP, bottom: -FRAME_BOTTOM },
+  shine: { position: "absolute", left: 6, right: 6, top: 4, height: 4, borderRadius: 2, backgroundColor: c.shine },
   value: { fontFamily: fonts.display, letterSpacing: -0.5 },
 });

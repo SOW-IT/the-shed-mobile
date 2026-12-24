@@ -2,6 +2,10 @@
 // The small controls the night UI sweep found, on the web, signed in as admin:
 // - the profile's notification switches toggle from a click just outside the
 //   40×20 switch, inside its 44pt box, and only once per click;
+// - typing an end time keeps the time typed (the browser hands on every time
+//   it makes of the keys so far, and 10:00 PM starts as 1:00 PM), and an end
+//   before the start is refused when it's saved, on the calendar and on a
+//   campus leader's new weekly;
 // - the menu's "Acting as" picker (1280 wide) and the event's Guest chip
 //   (390 wide) are at least 44pt tall;
 // - a request step whose approver has no name breaks their email at the @
@@ -97,6 +101,51 @@ try {
     await page.screenshot({ path: `${OUT}/acting-as-sidebar.png` });
     const h = await height(control);
     if (h < 44) throw new Error(`${Math.round(h)}pt tall`);
+  });
+
+  const typeTime = async (on, label, keys, want) => {
+    const field = on.locator(`input[type="time"][aria-label="${label}"]`);
+    // Leaving the field first puts the cursor back on the hour.
+    await field.blur();
+    await field.focus();
+    await on.keyboard.type(keys);
+    const got = await field.inputValue();
+    if (got !== want) throw new Error(`${label}: typing ${keys} gave ${got}, not ${want}`);
+  };
+
+  await step("typed end time", async () => {
+    await page.goto(`${BASE}/calendar`);
+    await page.getByRole("button", { name: /^Add an event on/ }).click();
+    await page.getByPlaceholder("e.g. Marketing meeting").fill("Typed times");
+    await typeTime(page, "Start", "0600PM", "18:00");
+    await typeTime(page, "End", "1000PM", "22:00");
+    await page.screenshot({ path: `${OUT}/typed-end-time.png` });
+    await typeTime(page, "End", "0800AM", "08:00");
+    await page.getByRole("button", { name: "Add to Calendar", exact: true }).click();
+    await page.getByText("The event has to end after it starts.").waitFor();
+  });
+
+  await step("a weekly's early end time", async () => {
+    // Signed in as a campus leader, whose new events start as weeklies.
+    const context = await browser.newContext({ ...PINNED, viewport: DESKTOP });
+    const leader = await context.newPage();
+    leader.setDefaultTimeout(TIMEOUT_MS);
+    try {
+      await leader.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.leader)}&secret=${encodeURIComponent(SECRET)}`);
+      await leader.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+      await leader.goto(`${BASE}/attendance`);
+      await leader.getByRole("button", { name: "Create event", exact: true }).click();
+      await typeTime(leader, "Start", "0600PM", "18:00");
+      // Opened late in the evening, it ends the next day, when 5 PM is a fine end.
+      if ((await leader.locator('input[type="date"][aria-label="End date"]').count()) > 0)
+        await leader.getByText("Runs over several days", { exact: true }).click();
+      await typeTime(leader, "End", "0500PM", "17:00");
+      await leader.getByRole("button", { name: "Create weekly", exact: true }).click();
+      await leader.getByText("The event has to end after it starts.").waitFor();
+    } finally {
+      await leader.screenshot({ path: `${OUT}/weekly-early-end.png` }).catch(() => {});
+      await context.close();
+    }
   });
 
   await page.setViewportSize(PHONE);

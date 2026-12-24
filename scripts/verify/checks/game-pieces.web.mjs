@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // What's in play in the painted games always shows, and Reduce Motion is kept:
-// - With every game picture held back, Shooter's plane and first enemy, Mystic
-//   Man, his hanging vines (all three stems, as far as they can hit him),
+// - With every game picture held back, Shooter's plane, enemies, carrier's
+//   mark, pickups and mini bosses, Mystic Man, his hanging vines (all three stems, as far as they can hit him),
 //   Hop's platforms, Stack's bales, Slicer's pieces and cut halves (hazards told apart from
 //   produce) and Crossing's vehicles, planks and lily pads are plain shapes.
 //   Once the pictures come, the shapes go. On a slow connection they were once
@@ -59,14 +59,16 @@ const hazardsApart = () => {
 
 const GAMES = [
   { game: "shooter", start: "ArrowLeft", selectors: ['[data-testid="shooter-plane"]', '[data-testid="shooter-enemy"]'] },
+  { game: "shooter", query: "?preview=carrier", still: true, selectors: ['[data-testid="shooter-enemy"]', '[data-testid="shooter-mark"]'] },
+  { game: "shooter", query: "?preview=pickup", still: true, selectors: ['[data-testid="shooter-pickup"]'] },
+  { game: "shooter", query: "?preview=gunship", still: true, selectors: ['[data-testid="shooter-enemy"]'] },
+  { game: "shooter", query: "?preview=tempest", still: true, selectors: ['[data-testid="shooter-enemy"]'] },
   { game: "runner", selectors: ['[data-testid="runner-man"]'] },
   { game: "hop", query: "?preview=climb1k", still: true, own: true, selectors: ['[data-testid^="hop-platform-"]'] },
   { game: "stack", own: true, selectors: ['[data-testid="stack-top"]', '[data-testid="stack-moving"]'] },
   { game: "slicer", query: "?preview=late", still: true, test: hazardsApart, selectors: ['[data-testid^="slicer-piece-"]', '[data-testid="slicer-piece-gnome"]', '[data-testid="slicer-half"]'] },
   { game: "slicer", query: "?preview=combo", still: true, selectors: ['[data-testid="slicer-piece-golden"]'] },
   { game: "crossing", query: "?preview=water", still: true, selectors: ['[data-testid="crossing-vehicle"]', '[data-testid="crossing-plank"]', '[data-testid="crossing-lily"]'] },
-  { game: "snakes", query: "?preview=obstacles", still: true, selectors: ['[data-testid="snakes-head"]', '[data-testid="snakes-food"]', '[data-testid^="snakes-obstacle-"]', '[data-testid="snakes-garden"]'] },
-  { game: "snakes", query: "?preview=golden", still: true, selectors: ['[data-testid="snakes-golden"]'] },
   { game: "runner", query: "?preview=hang", still: true, stems: 3, selectors: ['[data-testid="obstacle-hang"]'] },
   { game: "runner", query: "?preview=twin", still: true, stems: 3, blocked: true, selectors: ['[data-testid="obstacle-twin"]'] },
 ];

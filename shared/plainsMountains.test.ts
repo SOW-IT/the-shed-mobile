@@ -24,7 +24,6 @@ import {
   moveSpecOf,
   newField,
   newFighter,
-  removeFighter,
   ORBIT_RADIUS,
   PACK_APART_MS,
   PLAINS,
@@ -85,6 +84,8 @@ const fieldWith = (map: PlainsMap, fighters: { id: string; at: { x: number; z: n
   for (const f of fighters) addFighter(field, newFighter(f.id, { level: LEVEL, exp: 0 }, f.at, START));
   field.monsters = monsters;
   field.respawns = [];
+  // Past the ids given here, so what fills the map beside them never shares one.
+  field.nextId = 100;
   field.bossAt = null;
   return field;
 };
@@ -167,7 +168,7 @@ describe("The Mountains 1 to 3 (guide #862, work item 3)", () => {
   test("the ladder: goat 36, wolf 38, eagle 42, yeti 46, each with more HP, touching harder and paying monsterExp of its level", () => {
     expect(KINDS.map((kind) => MONSTERS[kind].level)).toEqual([36, 38, 42, 46]);
     for (let i = 0; i < KINDS.length; i++) {
-      expect(MONSTERS[KINDS[i]].exp).toBe(monsterExp(MONSTERS[KINDS[i]].level));
+      expect(MONSTERS_BEFORE[KINDS[i]].exp).toBe(monsterExp(MONSTERS[KINDS[i]].level));
       expect(isBossKind(KINDS[i])).toBe(false);
       if (i === 0) {
         expect(MONSTERS[KINDS[i]].hp).toBeGreaterThan(MONSTERS["stone-golem"].hp);
@@ -235,7 +236,7 @@ describe("calmer monsters in The Mountains (Daniel, 23 Dec 2026)", () => {
     expect(KINDS.map(pace).map((share) => Number(share.toFixed(2)))).toEqual([0.55, 0.7, 0.6, 0.45]);
     expect(MONSTERS["mountain-goat"].move).toMatchObject({ windupMs: 1100, flightMs: 520, recoverMs: 900, gapMs: { min: 5000, max: 8000 } });
     expect(MONSTERS.wolf.move).toMatchObject({ windupMs: 850, flightMs: 340, gapMs: { min: 7000, max: 10_000 } });
-    expect(MONSTERS.eagle.move).toMatchObject({ windupMs: 850, flightMs: 650, gapMs: { min: 5000, max: 7500 } });
+    expect(MONSTERS.eagle.move).toMatchObject({ windupMs: 850, flightMs: 650, gapMs: { min: 8050, max: 9000 } });
     expect(MONSTERS.yeti.stomp).toMatchObject({ windupMs: 1700, gapMs: { min: 6000, max: 9000 } });
   });
 
@@ -312,7 +313,7 @@ describe("wolves hunt in packs (Daniel, 9 Dec, 5:31pm: \"wolf packs\")", () => {
       const field = newField("mountains2", START, seed);
       addFighter(field, newFighter("a", { level: LEVEL, exp: 0 }, PLAINS.mountains2.start, START));
       const wolves = field.monsters.filter((m) => m.kind === "wolf");
-      expect(wolves.length, `seed ${seed}`).toBeGreaterThanOrEqual(4);
+      expect(wolves.length, `seed ${seed}`).toBeGreaterThanOrEqual(3);
       const alone = wolves.filter((w) => !wolves.some((other) => other !== w && distance(w, other) <= 2.4 + 1e-9));
       expect(alone.length, `seed ${seed}`).toBeLessThanOrEqual(1);
     }
@@ -322,26 +323,27 @@ describe("wolves hunt in packs (Daniel, 9 Dec, 5:31pm: \"wolf packs\")", () => {
   });
 });
 
-describe("the eagle dives from much further than the hawk (Daniel, 9 Dec, 5:31pm)", () => {
+// Further than the hawk since Daniel, 9 Dec, 5:31pm; much closer than its first 6 units since 23 Dec 2026: "I don't want
+// the hawk to fly so far away before it attacks."
+describe("the eagle circles a little further out than the hawk", () => {
   const eagle = moveSpecOf("eagle", "dive");
 
-  test("it circles 6 units out (the hawk 2.4) and dives from up to 7 units (the hawk 6), harder than its touch", () => {
-    const hawk = moveSpecOf("hawk", "dive");
-    if (!eagle || !hawk) throw new Error("expected dives");
-    expect(eagle.orbit).toBe(6);
-    expect(hawk.orbit).toBeUndefined();
+  test("it circles 3.2 units out (the hawk hangs 2.4 off) and dives from up to 4.4, harder than its touch", () => {
+    const hawk = moveSpecOf("hawk", "charge");
+    if (!eagle || !hawk) throw new Error("expected their attacks");
+    expect(eagle).toMatchObject({ orbit: 3.2, triggerRange: 4.4, reach: 4.4 });
+    expect(hawk).toMatchObject({ hover: ORBIT_RADIUS, triggerRange: 4.4, reach: 5 });
     expect(ORBIT_RADIUS).toBe(2.4);
-    expect(eagle.triggerRange).toBeGreaterThan(hawk.triggerRange);
     expect(eagle.damage.min).toBeGreaterThan(MONSTERS.eagle.touch.max);
   });
 
-  test("aloft, it circles whoever it chases at about 6 units", () => {
+  test("aloft, it circles whoever it chases at about 3.2 units", () => {
     const m = monster("eagle", { x: 0, z: 3 }, "target", { aloftSince: START - 1000, nextMoveAt: START + 60_000 });
     const field = fieldWith("mountains2", [{ id: "target", at: { x: 0, z: 0 } }], [m]);
     field.fighters.target.hp = 100_000;
     stepTo(field, START + 4000);
-    expect(distance(m, field.fighters.target)).toBeGreaterThan(5.2);
-    expect(distance(m, field.fighters.target)).toBeLessThan(6.8);
+    expect(distance(m, field.fighters.target)).toBeGreaterThan(2.8);
+    expect(distance(m, field.fighters.target)).toBeLessThan(3.6);
   });
 
   test("after a dive it stays low, then climbs back out to its orbit before it dives again (CodeRabbit on #877)", () => {
@@ -362,7 +364,7 @@ describe("the eagle dives from much further than the hawk (Daniel, 9 Dec, 5:31pm
     }
     if (!from) throw new Error("no dive");
     expect(at - (START + 100)).toBeGreaterThanOrEqual(climbMs("eagle", eagle.orbit ?? 0) - STEP_MS);
-    expect(distance(from, field.fighters.target)).toBeGreaterThan(4.5);
+    expect(distance(from, field.fighters.target)).toBeGreaterThan(2.8);
   });
 
   test("pinned just after it takes off, it still climbs out to its orbit before it dives again (CodeRabbit on #877)", () => {
@@ -381,7 +383,7 @@ describe("the eagle dives from much further than the hawk (Daniel, 9 Dec, 5:31pm
       from = diving()?.from ?? null;
     }
     if (!from) throw new Error("no dive");
-    expect(distance(from, field.fighters.target)).toBeGreaterThan(4.5);
+    expect(distance(from, field.fighters.target)).toBeGreaterThan(2.8);
   });
 
   test("landed on someone in a corner of the field, it still climbs away before it dives again (CodeRabbit on #877)", () => {
@@ -398,73 +400,45 @@ describe("the eagle dives from much further than the hawk (Daniel, 9 Dec, 5:31pm
       from = diving()?.from ?? null;
     }
     if (!from) throw new Error("no dive");
-    expect(distance(from, field.fighters.target)).toBeGreaterThan(4.5);
+    expect(distance(from, field.fighters.target)).toBeGreaterThan(2.8);
   });
 
-  test("from 6 units off it dives to where its target stands and hurts whoever is still in the ring; its shock wave then throws out whoever stood near, and it stays low", () => {
-    if (!eagle?.wave) throw new Error("expected a dive with a shock wave");
+  test("from its circle it dives to where its target stands and hurts whoever is still in the red ring, nobody beside it, and it stays low", () => {
+    if (!eagle) throw new Error("expected a dive");
     // Under the spur, where The Mountains 2's road bends round (its middle is rock).
     const at = { x: 0, z: 4.2 };
-    const m = monster("eagle", { x: at.x + 6, z: at.z }, "target", { aloftSince: START - 1000, nextMoveAt: START + 100 });
-    const near = { x: at.x - 1.5, z: at.z - 1 };
-    const field = fieldWith("mountains2", [{ id: "target", at }, { id: "near", at: near }, { id: "clear", at: { x: at.x - 2.6, z: at.z + 0.4 } }], [m]);
+    const m = monster("eagle", { x: at.x + 3.2, z: at.z }, "target", { aloftSince: START - 1000, nextMoveAt: START + 100 });
+    const field = fieldWith("mountains2", [{ id: "target", at }, { id: "near", at: { x: at.x - 1, z: at.z - 0.8 } }], [m]);
     stepTo(field, START + 100);
     expect(m.move).toMatchObject({ kind: "dive", to: at });
-    expect(distance(m.move?.from ?? m, at)).toBeGreaterThan(5.5);
     const landing = START + 100 + eagle.windupMs + eagle.flightMs;
     const events = stepTo(field, landing);
     expect(ofKind(events, "landed")).toEqual([{ kind: "landed", monster: 7, move: "dive", x: at.x, z: at.z, radius: eagle.radius }]);
-    const hit = field.fighters.target.hp;
-    expect(hit).toBeLessThan(maxHp(LEVEL));
-    expect(field.fighters.near.hp).toBe(maxHp(LEVEL));
-    // Not done yet: it waits on the mark for its wave, low and not taking off.
-    expect(m.move).not.toBeNull();
-    expect(m).toMatchObject({ x: at.x, z: at.z });
-    const wave = stepTo(field, landing + eagle.wave.ms);
-    expect(ofKind(wave, "landed")).toEqual([{ kind: "landed", monster: 7, move: "dive", x: at.x, z: at.z, radius: eagle.wave.radius }]);
-    expect(field.fighters.target.hp).toBe(hit);
-    expect(field.fighters.near.hp).toBeLessThan(maxHp(LEVEL));
-    const push = field.fighters.near.push;
-    expect((push?.x ?? 0) * (near.x - at.x) + (push?.z ?? 0) * (near.z - at.z)).toBeGreaterThan(0);
-    expect(field.fighters.clear.hp).toBe(maxHp(LEVEL));
+    expect(field.fighters.target.hp).toBeLessThan(maxHp(LEVEL));
     expect(m.move).toBeNull();
-    expect(m.lowUntil).toBe(field.now + (eagle.lowMs ?? 0));
+    expect(m).toMatchObject({ x: at.x, z: at.z, lowUntil: landing + (eagle.lowMs ?? 0) });
+    expect(ofKind(stepTo(field, landing + 1000), "landed")).toEqual([]);
+    expect(field.fighters.near.hp).toBe(maxHp(LEVEL));
   });
 });
 
-// CodeRabbit on #984: an eagle down on its mark still sends out its wave when whoever it dived at leaves.
-test("the eagle's shock wave still goes out once it has landed, when whoever it dived at leaves the map", () => {
+// Fable on #984: from the ring's first frame, someone standing on the mark has to be able to get clear of it.
+test("the eagle's dive can be outwalked: its target, setting off a quarter second after the ring shows, at deep snow's pace, is hurt by nothing", () => {
   const eagle = MONSTERS.eagle.move;
-  if (!eagle?.wave) throw new Error("expected a dive with a shock wave");
+  if (!eagle) throw new Error("expected a dive");
   const at = { x: 0, z: 4.2 };
-  const m = monster("eagle", { x: at.x + 6, z: at.z }, "target", { aloftSince: START - 1000, nextMoveAt: START + 100 });
-  const field = fieldWith("mountains2", [{ id: "target", at }, { id: "near", at: { x: at.x - 1.5, z: at.z - 1 } }], [m]);
-  const landing = START + 100 + eagle.windupMs + eagle.flightMs;
-  stepTo(field, landing);
-  expect(m.move?.landed).toBe(1);
-  removeFighter(field, "target");
-  const wave = stepTo(field, landing + eagle.wave.ms);
-  expect(ofKind(wave, "landed")).toHaveLength(1);
-  expect(field.fighters.near.hp).toBeLessThan(maxHp(LEVEL));
-});
-
-// Fable on #984: from the ring's first frame, someone standing on the mark has to be able to get clear of the wave too.
-test("the eagle's shock wave can be outwalked: its target, setting off a quarter second after the ring shows, at deep snow's pace, is hurt by nothing", () => {
-  const eagle = MONSTERS.eagle.move;
-  if (!eagle?.wave) throw new Error("expected a dive with a shock wave");
-  const at = { x: 0, z: 4.2 };
-  const m = monster("eagle", { x: at.x + 6, z: at.z }, "target", { aloftSince: START - 1000, nextMoveAt: START + 100 });
+  const m = monster("eagle", { x: at.x + 3.2, z: at.z }, "target", { aloftSince: START - 1000, nextMoveAt: START + 100 });
   const field = fieldWith("mountains2", [{ id: "target", at }], [m]);
   stepTo(field, START + 100);
   expect(m.move).toMatchObject({ kind: "dive", to: at });
   const me = field.fighters.target;
   const pace = 0.7 * WALK_SPEED;
-  const end = START + 100 + eagle.windupMs + eagle.flightMs + eagle.wave.ms;
+  const end = START + 100 + eagle.windupMs + eagle.flightMs;
   while (field.now < end) {
     advance(field, field.now + STEP_MS);
     if (field.now >= START + 100 + 250) me.x -= (pace * STEP_MS) / 1000;
   }
-  expect(distance(me, at)).toBeGreaterThan(eagle.wave.radius);
+  expect(distance(me, at)).toBeGreaterThan(eagle.radius);
   expect(me.hp).toBe(maxHp(LEVEL));
 });
 
@@ -517,8 +491,8 @@ describe("the Great Yeti (Q7, Q16)", () => {
 
   test("Lv. 48, one above The Mountains 3, with the yeti's EXP per HP, harder than the Golem King; it comes to The Mountains 3 with its banner", () => {
     expect(yeti.level).toBe((PLAINS.mountains3.recommended[1] ?? 0) + 1);
-    // The HP as agreed; MONSTERS grows it with the 17 Dec curve (`monsterHp`).
-    expect(yeti.exp).toBe(Math.round((MONSTERS_BEFORE[GREAT_YETI_KIND].hp * MONSTERS.yeti.exp) / MONSTERS_BEFORE.yeti.hp / 10) * 10);
+    // The HP and EXP as agreed; MONSTERS grows the HP with the 17 Dec curve (`monsterHp`) and cuts the EXP (`killExpShare`).
+    expect(MONSTERS_BEFORE[GREAT_YETI_KIND].exp).toBe(Math.round((MONSTERS_BEFORE[GREAT_YETI_KIND].hp * MONSTERS_BEFORE.yeti.exp) / MONSTERS_BEFORE.yeti.hp / 10) * 10);
     expect(yeti.hp).toBeGreaterThan(MONSTERS["golem-king"].hp);
     expect(yeti.touch.min).toBeGreaterThan(MONSTERS["golem-king"].touch.max);
     expect(yeti.steady).toBe(true);

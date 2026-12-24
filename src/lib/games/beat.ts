@@ -134,10 +134,10 @@ export const hit = (state: BeatState, lane: number, at: number): BeatState => {
 
 type SeenNote = BeatNote & { along: number };
 
-export const notesInView = (state: BeatState): SeenNote[] =>
+export const notesInView = (state: BeatState, fall: number): SeenNote[] =>
   songOf(state.song)
-    .notes.filter((note) => note.at - state.time <= BEAT.fall && note.at - state.time > -BEAT.good && state.marks[note.index] === WAITING)
-    .map((note) => ({ ...note, along: 1 - (note.at - state.time) / BEAT.fall }));
+    .notes.filter((note) => note.at - state.time <= fall && note.at - state.time > -BEAT.good && state.marks[note.index] === WAITING)
+    .map((note) => ({ ...note, along: 1 - (note.at - state.time) / fall }));
 
 export const markLine = (state: BeatState): string | null => {
   const { last } = state;

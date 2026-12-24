@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { BEAT_SONG_IDS, SCORE_LIMITS, SONG_TITLES, songBoard } from "../../../shared/games";
 import { autoPlay, GOOD, hit, markLine, MISS, newBeat, notesInView, OFF_BEAT, overLine, PERFECT, playTo, resumeAt, scoreFor, songOf, SONGS, WAITING, type BeatState } from "./beat";
+import { fallAt, NOTE_LENGTH, roadFor } from "./beatRoad";
 import { BEAT } from "./beatTuning";
 
 const playedBy = (id: BeatState["song"], late: (index: number) => number | null) => {
@@ -134,6 +135,54 @@ describe("a tap", () => {
   });
 });
 
+describe("the speed", () => {
+  const speeds = [BEAT.slowest, 1, 1.5, BEAT.fastest];
+
+  test("changes when a note comes into view, never when it's due", () => {
+    for (const { id, notes } of SONGS) {
+      for (const speed of speeds) {
+        const fall = fallAt(speed);
+        for (const note of notes) {
+          const along = (time: number) => notesInView({ ...newBeat(id), time }, fall).find(({ index }) => index === note.index)?.along;
+          expect(along(note.at - fall - 0.001)).toBeUndefined();
+          expect(along(note.at - fall + 0.001)).toBeCloseTo(0);
+          expect(along(note.at)).toBe(1);
+        }
+      }
+    }
+  });
+
+  test("tapping each note by eye, on the line or a set time off it, scores the same at every speed", () => {
+    const byEye = (id: BeatState["song"], speed: number, off: number) => {
+      const fall = fallAt(speed);
+      let state = newBeat(id);
+      for (const { index } of songOf(id).notes) {
+        const seen = notesInView(playTo(state, songOf(id).notes[index].at - fall / 2), fall).find((note) => note.index === index);
+        const at = songOf(id).notes[index].at - fall / 2 + (1 - (seen?.along ?? 0)) * fall + off;
+        state = hit(playTo(state, at), songOf(id).notes[index].lane, at);
+      }
+      const { perfects, goods, misses, strays, bestCombo, score } = playTo(state, songOf(id).seconds);
+      return { perfects, goods, misses, strays, bestCombo, score };
+    };
+    for (const { id } of SONGS) for (const off of [-0.07, 0, 0.07]) for (const speed of speeds) expect(byEye(id, speed, off)).toEqual(byEye(id, 1, off));
+    expect(byEye("beach", BEAT.fastest, 0).score).toBe(10_000);
+  });
+
+  test("at its slowest, no note is already part of the way down when a song starts", () => {
+    for (const { id } of SONGS) expect(notesInView(newBeat(id), fallAt(BEAT.slowest))).toEqual([]);
+  });
+
+  test("at its slowest, notes in a lane still have room between them", () => {
+    const road = roadFor(460, 150);
+    for (const { notes } of SONGS) {
+      notes.forEach((note, i) => {
+        const next = notes.slice(i + 1).find(({ lane }) => lane === note.lane);
+        if (next) expect(((next.at - note.at) / fallAt(BEAT.slowest)) * road.length).toBeGreaterThan(2 * NOTE_LENGTH);
+      });
+    }
+  });
+});
+
 describe("a run", () => {
   test("a note let past is a miss once its window closes, and breaks the combo", () => {
     const [a, b] = songOf("garden").notes;
@@ -171,12 +220,12 @@ describe("a run", () => {
     const back = playTo(reached, resumeAt(20));
     expect(back.time).toBe(18);
     expect(back.misses).toBe(reached.misses);
-    expect(notesInView(back).every((note) => note.at > 19.7)).toBe(true);
+    expect(notesInView(back, BEAT.fall).every((note) => note.at > 19.7)).toBe(true);
   });
 
   test("notes fall from the top to the line as their time comes", () => {
     const { at } = songOf("garden").notes[0];
-    const along = (time: number) => notesInView(playTo(newBeat("garden"), time)).find((note) => note.index === 0)?.along;
+    const along = (time: number) => notesInView(playTo(newBeat("garden"), time), BEAT.fall).find((note) => note.index === 0)?.along;
     expect(along(at - BEAT.fall - 0.01)).toBeUndefined();
     expect(along(at - BEAT.fall)).toBeCloseTo(0);
     expect(along(at)).toBeCloseTo(1);

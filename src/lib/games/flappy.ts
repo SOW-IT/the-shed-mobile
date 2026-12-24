@@ -148,13 +148,20 @@ const between2 = (from: readonly [number, number], to: readonly [number, number]
 
 const lightness = (hex: string) => [1, 3, 5].reduce((sum, at) => sum + parseInt(hex.slice(at, at + 2), 16), 0) / (3 * 255);
 
+/** Green by day, orange before the sky is, and purple before the light goes. */
+const pipeColour = (day: number, { pipe, pipeSunset, pipeNight }: FlappyPalette) => {
+  const { pipeOrange, pipeOrangeUntil, pipePurple } = FLAPPY_V2;
+  if (day < pipeOrange) return blend(pipe, pipeSunset, day / pipeOrange);
+  return blend(pipeSunset, pipeNight, Math.min(1, Math.max(0, (day - pipeOrangeUntil) / (pipePurple - pipeOrangeUntil))));
+};
+
 export const flappyColours = (pipes: number, palette: FlappyPalette) => {
   const day = dayPassed(pipes);
   const evening = Math.min(1, day / FLAPPY_V2.nightFrom);
   const night = Math.max(0, (day - FLAPPY_V2.nightFrom) / (1 - FLAPPY_V2.nightFrom));
   const dusk = colourAt(palette.sky, FLAPPY_V2.skyFrom + (FLAPPY_V2.skyTo - FLAPPY_V2.skyFrom) * evening);
   const sky = blend(dusk, palette.night, night);
-  const pipe = blend(blend(palette.pipe, palette.pipeSunset, FLAPPY_V2.pipeDeepen * evening), palette.pipeNight, night);
+  const pipe = pipeColour(day, palette);
   const [sunX, sunY] = between2(FLAPPY_V2.sunStart, FLAPPY_V2.sunEnd, day);
   const toNight = (noon: string, sunset: string, dark: string) =>
     blend(blend(noon, sunset, FLAPPY_V2.groundTint * evening), dark, night);

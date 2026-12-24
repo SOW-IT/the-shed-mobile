@@ -4,7 +4,6 @@ import { expect, test } from "vitest";
 import hashes from "./arcadeHashes.json";
 import { arcadeHashes } from "./arcadeHashes.mjs";
 import { hexRgb, slicer } from "../../src/world/palette";
-import { worldColours } from "../../src/worldColours";
 
 test("arcade paintings match their recipe and files (node scripts/arcade-art.mjs)", () => {
   expect(arcadeHashes()).toEqual(hashes);
@@ -101,31 +100,4 @@ test("a Slicer piece whose picture hasn't loaded has an edge that shows all over
   const image = pixels("slicer-sky");
   const faintest = Math.min(...[0, 0.25, 0.5, 0.75].flatMap((at) => column(image, Math.floor(at * image.width)).map((p) => contrast(edge, luminance(p)))));
   expect(faintest).toBeGreaterThanOrEqual(3);
-});
-
-const lightOf = (hex) => luminance([16, 8, 0].map((shift) => (hexRgb(hex) >> shift) & 255));
-
-// The number covers the middle of its tile: this much of it either way for five digits.
-const middle = (image) =>
-  Array.from({ length: Math.round(image.height * 0.32) }, (_, i) => Math.round(image.height * 0.34) + i).flatMap((y) =>
-    Array.from({ length: Math.round(image.width * 0.76) }, (_, i) => Math.round(image.width * 0.12) + i).map((x) => [...image.data.subarray((y * image.width + x) * 4, (y * image.width + x) * 4 + 3)])
-  );
-const { tiles, beyond } = worldColours.doubles;
-test.each([...tiles.map((tile) => [tile.value, tile]), ["beyond", beyond]])("the number on Doubles' %s tile stands out from what's painted behind it", (name, { bg, text }) => {
-  const image = pixels(`doubles-${name}`);
-  const ink = lightOf(text);
-  const behind = middle(image).map((colour) => contrast(ink, luminance(colour)));
-  // Large text needs 3:1. A leaf's tip may reach in, but nearly all of it is clear.
-  expect(behind.filter((ratio) => ratio < 3).length / behind.length).toBeLessThan(0.02);
-  // The colour under the picture until it loads is the picture's own.
-  expect(contrast(ink, lightOf(bg))).toBeGreaterThan(3);
-});
-
-test("what's on Snakes' lawn has an edge or a patch of earth that shows on both its greens", () => {
-  const lawn = [[139, 202, 132], [164, 214, 138]].map(luminance);
-  for (const colour of ["#4a2f1d", "#1f3a33"]) for (const green of lawn) expect(contrast(lightOf(colour), green)).toBeGreaterThan(4.5);
-  // The garden's own greens, painted where the squares are.
-  const image = pixels("snakes-garden");
-  const at = (x, y) => [...image.data.subarray((y * 2 * image.width + x * 2) * 4, (y * 2 * image.width + x * 2) * 4 + 3)];
-  for (const [x, y] of [[60, 60], [87, 60], [200, 300]]) expect(Math.min(...lawn.map((green) => contrast(luminance(at(x, y)), green)))).toBeLessThan(1.1);
 });

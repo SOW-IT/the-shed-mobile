@@ -12,6 +12,8 @@ import {
   type FlappyState,
 } from "@/lib/games/flappy";
 import { pipeShine } from "@/lib/games/flappyPipes";
+import { previewFlappy } from "@/lib/games/flappyPreview";
+import type { FlappyPreview } from "@/lib/games/previewNames";
 import { FLAPPY_V2 } from "@/lib/games/flappyTuning";
 import { newSeed } from "@/lib/games/random";
 import { fixedColours } from "@/theme";
@@ -195,27 +197,30 @@ export const FlappyGame = ({
   active = true,
   guard,
   startScore,
+  flappyScene,
 }: {
   onExit: () => void;
   onLeaderboard?: () => void;
   active?: boolean;
   guard?: LeaveGuard;
   startScore?: number;
+  flappyScene?: FlappyPreview;
 }) => {
-  const session = useGameSession<FlappyState>("flappy", { fresh: FRESH_FLAPPY });
+  const session = useGameSession<FlappyState>("flappy", { fresh: flappyScene ? undefined : FRESH_FLAPPY });
   const look = useGameLook("flappy");
   const { run, setRun, phase } = session;
   const [board, setBoard] = useState<Size | null>(null);
   const { width, height } = board ?? PHONE_BOARD;
-  const preview = useMemo(() => newFlappy(width, height, 1), [width, height]);
-  const latest = useLatest({ session, width, height, startScore });
+  const preview = useMemo(() => (flappyScene ? previewFlappy(flappyScene, width, height) : newFlappy(width, height, 1)), [flappyScene, width, height]);
+  const latest = useLatest({ session, width, height, startScore, posed: !!flappyScene });
   const scene = run ?? preview;
   const tone = tones(scene);
 
   useGameLoop(phase === "playing" && active && !session.paused, (dt) => setRun((state) => state && advance(state, dt, stepFlappy)));
 
   const tap = () => {
-    const { session: current, width: w, height: h, startScore: from } = latest.current;
+    const { session: current, width: w, height: h, startScore: from, posed } = latest.current;
+    if (posed) return;
     if (current.phase === "ready" && w > 0) current.begin(flap(from ? flappyAt(w, h, newSeed(), from) : newFlappy(w, h, newSeed())), !!from);
     else current.setRun((state) => state && flap(state));
   };
@@ -258,6 +263,7 @@ export const FlappyGame = ({
       onExit={onExit}
       guard={guard}
       onLeaderboard={onLeaderboard}
+      hideStartCard={!!flappyScene}
     >
       <Scene state={scene} look={look} />
     </GameFrame>

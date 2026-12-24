@@ -160,6 +160,7 @@ export const FooterAction = ({
         >
           {note ? (
             <View
+              accessibilityLiveRegion="polite"
               style={[
                 styles.footerNote,
                 { backgroundColor: t.card, borderColor: t.warning },

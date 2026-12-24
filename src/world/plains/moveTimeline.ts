@@ -53,6 +53,7 @@ import {
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import type { Look } from "../../../shared/world";
 import { ARROW_FLIGHT_MS, FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, LEAP_SHOCK_MS, NOVA_MS, WAR_CRY_MS, ZONE_MS, zoneLasts } from "./fieldEffects";
+import { isCalled } from "./grandSkills";
 import type { Effect } from "./usePlainsRoom";
 
 export type MoveId = "basic" | JobSkillId;
@@ -171,7 +172,7 @@ const away = (from: Spot, to: Spot): Spot => {
 };
 
 const claw = (id: number, home: Spot, snail: Spot, at: number, nth: number): Effect => ({ id, kind: "shot", shot: "claw", from: home, to: snail, at, by: BY, ...(nth > 0 ? { nth } : {}) });
-const arrow = (id: number, from: Spot, snail: Spot, at: number, extra: { rolled?: true; heavy?: true; gold?: true } = {}): Effect => ({ id, kind: "shot", shot: "arrow", from, to: snail, at, by: BY, ...extra });
+const arrow = (id: number, from: Spot, snail: Spot, at: number, extra: { rolled?: true; heavy?: true; gold?: true; nth?: number } = {}): Effect => ({ id, kind: "shot", shot: "arrow", from, to: snail, at, by: BY, ...extra });
 const zone = (id: number, skill: Extract<Effect, { kind: "zone" }>["skill"], at: Spot, size: number, lasts: number, when: number): Effect => ({ id, kind: "zone", skill, ...at, heading: FACING, size, lasts, at: when });
 const trail = (id: number, skill: Extract<Effect, { kind: "trail" }>["skill"], from: Spot, to: Spot, at: number): Effect => ({ id, kind: "trail", skill, from, to, at });
 
@@ -228,7 +229,7 @@ const volleyScript = (id: JobSkillId, shot: "claw" | "arrow"): Script => {
     still: looses[0] + (shot === "arrow" ? ARROW_FLIGHT_MS / 2 : 90),
     // Deadeye's sure critical hit: a gold arrow, and a crit's spark.
     hits: looses.map((at, n) => ({ at: at + flight, knock: knockOf(id), ...(sureCritOf(id) === n + 1 ? { crit: true as const } : {}) })),
-    effects: looses.map((at, n) => (shot === "claw" ? claw(n + 1, home, snail, at, n) : arrow(n + 1, home, snail, at, sureCritOf(id) === n + 1 ? { gold: true } : {}))),
+    effects: looses.map((at, n) => (shot === "claw" ? claw(n + 1, home, snail, at, n) : arrow(n + 1, home, snail, at, { ...(n > 0 ? { nth: n } : {}), ...(sureCritOf(id) === n + 1 ? { gold: true as const } : {}) }))),
     pose: castFrom(id, LEAD_MS),
     moved: stays,
   };
@@ -448,7 +449,7 @@ const mageScript = (id: JobSkillId): Script | null => {
       endMs: Math.max(LEAD_MS + rollMs + ZONE_MS, ...hits.map((hit) => hit.at)) + SETTLE_MS,
       still: reach(snails[0]) + 60,
       hits: hits.sort((a, b) => a.at - b.at),
-      effects: [zone(1, id, home, orb.radius, rollMs, LEAD_MS), ...(orb.burst > 0 ? snails.map((at, n): Effect => ({ id: 2 + n, kind: "stomp", ...at, radius: orb.burstRadius, at: reach(at) })) : [])],
+      effects: [zone(1, id, home, orb.radius, rollMs, LEAD_MS), ...(orb.burst > 0 ? snails.map((at, n): Effect => ({ id: 2 + n, kind: "stomp", ...at, radius: orb.burstRadius, at: reach(at), ...(id === "arcaneorb" ? {} : { cast: id }) })) : [])],
       pose: castFrom(id, LEAD_MS),
       moved: stays,
     };
@@ -592,7 +593,7 @@ const archerScript = (id: JobSkillId): Script | null => {
       // A Ballista Bolt throws the first well back; the one behind goes a Piercing Arrow's way.
       hits: snails.map((_, on) => ({ at: hit, knock: on === 0 ? knockOf(id) : knockOf("piercingarrow"), on })),
       // And leaves a shock ring where it hit the first, as on the field (CodeRabbit on #1017).
-      effects: [arrow(1, home, end, release, { heavy: true }), ...(id === "ballistabolt" ? [{ id: 2, kind: "stomp" as const, ...snails[0], radius: BALLISTA_RING, at: hit }] : [])],
+      effects: [arrow(1, home, end, release, { heavy: true }), ...(id === "ballistabolt" ? [{ id: 2, kind: "stomp" as const, ...snails[0], radius: BALLISTA_RING, at: hit, cast: id }] : [])],
       pose: castFrom(id, LEAD_MS),
       moved: stays,
     };
@@ -887,6 +888,11 @@ const knockAt = (hits: readonly Hit[], on: number, t: number): Spot =>
 
 const within = (span: Span | undefined, t: number) => span !== undefined && t >= span.at && t < span.until;
 
+/** What the room's cast of a guard or a hawk is shown as (fieldEffects.ts). */
+const calledBy = (move: MoveId): Effect[] => (move !== "basic" && isCalled(move) ? [{ id: 90, kind: "call", skill: move, x: 0, z: 0, at: LEAD_MS, by: BY }] : []);
+/** A trail or a shot says which skill it is of, as the room's do. */
+const ofSkill = (effect: Effect, move: MoveId): Effect => (move !== "basic" && (effect.kind === "trail" || effect.kind === "shot") ? { ...effect, cast: move } : effect);
+
 export const previewFrame = (job: Job, move: MoveId, t: number): PreviewFrame => {
   const script = scriptOf(job, move);
   const loopMs = script.endMs + returnMsOf(job, script);
@@ -939,7 +945,7 @@ export const previewFrame = (job: Job, move: MoveId, t: number): PreviewFrame =>
     const pushed = knockAt(script.hits, on, hit.at);
     return { x: home.x + pushed.x, z: home.z + pushed.z, at: hit.at };
   });
-  return { fighter, snails, aim: script.aim ?? null, effects: script.effects.filter((effect) => effect.at <= at), crits };
+  return { fighter, snails, aim: script.aim ?? null, effects: [...script.effects, ...calledBy(move)].filter((effect) => effect.at <= at).map((effect) => ofSkill(effect, move)), crits };
 };
 
 export type Playing = { playing: number; startedAt: number };

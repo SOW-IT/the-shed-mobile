@@ -418,8 +418,12 @@ const ReceiptSheet = ({
     null
   );
 
+  // The request the saved account was filled in for: the accounts arrive again after a reconnect.
+  const filledFor = useRef<Id<"requests"> | null>(null);
   useEffect(() => {
-    if (!request || !savedAccounts || savedAccounts.length === 0) return;
+    if (!request || !savedAccounts || filledFor.current === request._id) return;
+    filledFor.current = request._id;
+    if (savedAccounts.length === 0) return;
     const [first] = recipients;
     const isDefault =
       recipients.length === 1 &&
@@ -430,12 +434,10 @@ const ReceiptSheet = ({
     const preferred = savedAccounts.find((a) => a.preferred) ?? savedAccounts[0];
     // eslint-disable-next-line react-hooks/set-state-in-effect -- auto-fill on open/load
     setRecipients([{
-      id: newRecipientId(),
+      ...first,
       accountName: preferred.accountName,
       bsb: preferred.bsb,
       accountNumber: preferred.accountNumber,
-      amount: "",
-      files: [],
       saveAccount: false,
     }]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- fills in the saved account when the request or accounts load; rerunning on every edit would refill a field the user cleared
@@ -443,6 +445,7 @@ const ReceiptSheet = ({
 
   useEffect(() => {
     if (request !== null) return;
+    filledFor.current = null;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset draft on close
     setRecipients([emptyRecipient()]);
     setError(null);
