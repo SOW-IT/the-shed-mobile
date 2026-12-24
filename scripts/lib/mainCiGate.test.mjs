@@ -58,7 +58,7 @@ describe("ci.yml and the main gate", () => {
   test("the two required checks are skipped, not failed, when the gate hands over", () => {
     expect(jobs.ci).toMatch(/^ {4}needs: \[main-gate\]$/m);
     expect(jobs["web-sweep"]).toMatch(/^ {4}needs: \[main-gate, /m);
-    for (const id of ["ci", "web-sweep"]) expect(jobs[id]).toContain(`if: \${{ always() && ${GATE} }}`);
+    for (const id of ["ci", "web-sweep"]) expect(jobs[id]).toContain(`if: \${{ always() && ${GATE}`);
   });
 
   test("ci does every check itself, each running after a failed one, so one run reports them all", () => {
@@ -92,8 +92,15 @@ describe("ci.yml and the main gate", () => {
     expect(jobs["web-sweep"]).toContain("node scripts/verify-ci.mjs sweep --dir verify-shards");
   });
 
-  test("a merge's own run on main doesn't share main's queue", () => {
-    expect(ci).toMatch(/^ {2}group: >-\n {4}\$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}\$\{\{ github\.event_name == 'push' && !startsWith\(github\.event\.head_commit\.message, 'chore\(release\): '\) && format\('-\{0\}', github\.sha\) \|\| ''/m);
+  // Releases wait for main's `ci` job, so nothing may make it wait for another commit's run.
+  test("on main each commit's run has its own group, and only the sweep's shards queue", () => {
+    expect(ci).toContain("\n    ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'push' && format('-{0}', github.sha) || '' }}\n");
+    expect(jobs.sweep).toContain("group: sweep-${{ github.event_name == 'push' && 'main' || github.run_id }}-${{ matrix.shard }}\n      cancel-in-progress: false\n");
+    for (const [id, body] of Object.entries(jobs)) if (id !== "sweep") expect(`${id}: ${/^ {4}concurrency:/m.test(body)}`).toBe(`${id}: false`);
+  });
+
+  test("a sweep on main that a newer commit's replaced is skipped, not failed; a pull request's still fails", () => {
+    expect(jobs["web-sweep"]).toContain(`if: \${{ always() && ${GATE} && !(github.event_name == 'push' && needs.sweep.result == 'cancelled') }}`);
   });
 
   test("no gated job is named like a required check", () => {
