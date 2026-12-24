@@ -62,20 +62,21 @@ export const admit = personInMap((ctx, asked) => ctx.runMutation(internal.plains
 export const milestone = httpAction(async (ctx, req) => {
   const body = await signedBody(req);
   if (!body) return json({ error: "unsigned" }, 401);
-  const { userId, map, visit, batch, exp, kills, died, fled, hp, party } = body;
+  const { userId, map, visit, batch, exp, kills, died, fled, hp, party, run } = body;
   const combat = body.combat === undefined ? undefined : combatOf(body.combat, Date.now());
   const spoils = spoilsOf(body.spoils);
   const gear = body.gear === undefined ? {} : spoilsOf(body.gear);
   const potions = body.potions === undefined ? {} : spoilsOf(body.potions);
   const killsBy = body.killsBy === undefined ? undefined : spoilsOf(body.killsBy);
   const killedAt = body.killedAt === undefined ? undefined : killTimesOf(body.killedAt);
-  if (typeof userId !== "string" || typeof map !== "string" || !isCount(batch) || !isCount(exp) || !isCount(kills) || typeof died !== "boolean" || !spoils || !gear || !potions || killsBy === null || killedAt === null || (hp !== undefined && !isCount(hp)) || (visit !== undefined && !isCount(visit)) || (party !== undefined && !isCount(party))) {
+  if (typeof userId !== "string" || typeof map !== "string" || !isCount(batch) || !isCount(exp) || !isCount(kills) || typeof died !== "boolean" || !spoils || !gear || !potions || killsBy === null || killedAt === null || (hp !== undefined && !isCount(hp)) || (visit !== undefined && !isCount(visit)) || (party !== undefined && !isCount(party)) || (run !== undefined && typeof run !== "string")) {
     return json({ error: "bad request" }, 400);
   }
   return json(await ctx.runMutation(internal.plains.saveFor, { userId, map, ...(visit === undefined ? {} : { visit }), batch, exp, kills, ...(killsBy ? { killsBy } : {}), ...(killedAt ? { killedAt } : {}), spoils, ...(Object.keys(gear).length > 0 ? { gear } : {}),
       ...(Object.keys(potions).length > 0 ? { potions } : {}),
       ...(hp === undefined ? {} : { hp }),
       ...(party === undefined ? {} : { party }),
+      ...(run === undefined ? {} : { run }),
       ...(combat === undefined ? {} : { combat }),
       died, fled: fled === true }));
 });

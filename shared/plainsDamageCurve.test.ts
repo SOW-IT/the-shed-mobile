@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { acceptClaim, basicDps, GIANT_SNAIL_KIND, HUNTING_MAPS, isBossKind, mapMonsterKinds, MONSTERS, MONSTERS_BEFORE, PLAINS, treePower, type MonsterKind } from "./plains";
+import { isIdol, isIdolArm } from "./plainsDungeon";
 import { BARE, GEAR, GEAR_IDS, killExpShare, swordDamage, WEAPONS_BEFORE, type GearId, type GearSpec } from "./plainsGear";
 import { basicShareOf, critChanceOf, critMultiplierOf, JOB_IDS, JOB_MIN_LEVEL, type Job } from "./plainsJobs";
 
@@ -36,7 +37,7 @@ const basicHit = (level: number, build: Build) => {
 /** Each class's basic hits on the lobster at Lv. 30 (2.2, 2.2, 2.4 and 1.7 before the stronger weapons of 23 Dec 2026). */
 const LOBSTER_HITS = { mage: 2.1, archer: 2.1, rogue: 2.3, warrior: 1.6 };
 /** Every monster's HP as it was on 23 Dec 2026, before the weapons got stronger (Daniel: "let monster stay the same"). */
-const HP_ON_23_DEC: Record<MonsterKind, number> = {
+const HP_ON_23_DEC: Partial<Record<MonsterKind, number>> = {
   "green-snail": 24, "blue-snail": 58, "red-snail": 109, stump: 191, mushroom: 341, slime: 455,
   "horned-mushroom": 558, "blue-slime": 798, monkey: 1096, snake: 1470, crab: 670, pig: 837, "ribboned-pig": 954,
   lobster: 1141, deer: 1626, boar: 2295, hawk: 1698, bull: 3927, "giant-snail": 2027, "giant-monkey": 16817,
@@ -67,7 +68,7 @@ const averageHits = (level: number, foe: MonsterKind) => {
 
 describe("basic hits to kill a monster around your level", () => {
   test("stronger weapons leave every monster's HP as it was (Daniel, 23 Dec 2026: \"let monster stay the same\")", () => {
-    expect(Object.fromEntries(Object.entries(MONSTERS).map(([kind, { hp }]) => [kind, hp]))).toEqual(HP_ON_23_DEC);
+    expect(Object.fromEntries((Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => !isIdol(kind) && !isIdolArm(kind)).map((kind) => [kind, MONSTERS[kind].hp]))).toEqual(HP_ON_23_DEC);
   });
 
   test("a monster's EXP drops by 35% of what its fight got shorter, from Lv. 20, bosses too (Daniel, 23 Dec 2026: \"make the monsters in the higher level give less exp scale based on how fast they are killed\"; 24 Dec: \"let the exp not reduce as much so that it is still 30ish hours\")", () => {
@@ -134,7 +135,7 @@ describe("basic hits to kill a monster around your level", () => {
       // Less a hundredth: the Giant Monkey sat at 100.0 hits, and its HP grown and rounded is 100.003.
       return Math.ceil(hp / (((min + max) / 2) * treePower(level)) - 0.01);
     };
-    const bosses = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => isBossKind(kind) && kind !== GIANT_SNAIL_KIND);
+    const bosses = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => isBossKind(kind) && kind !== GIANT_SNAIL_KIND && !isIdol(kind) && !isIdolArm(kind));
     expect(Object.fromEntries(bosses.map((boss) => [boss, hits(boss)]))).toEqual({ "giant-monkey": 100, "giant-bull": 86, "golem-king": 64, "great-yeti": 48, "sand-wyrm": 50, "crystal-spider": 50, "runaway-engine": 42 });
   });
 

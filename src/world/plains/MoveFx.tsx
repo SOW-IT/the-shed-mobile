@@ -24,6 +24,9 @@ const SHOT_ART: Partial<Record<MonsterKind, ShotArt>> = {
   skeleton: { source: SPOIL_ART["old-bone"], size: 0.45, leaf: false },
   "glow-worm": { source: SPOIL_ART["glow-sac"], size: 0.4, leaf: false },
   "tile-gecko": { source: SPOIL_ART["roof-tile"], size: 0.5, leaf: false },
+  "idol-fire": { source: SPOIL_ART["wisp-ember"], size: 0.6, leaf: false },
+  "temple-idol": { source: BOULDER, size: 0.62, leaf: false },
+  "temple-idol-angry": { source: SPOIL_ART["wisp-ember"], size: 0.75, leaf: false },
   "fuse-sprite": { source: SPOIL_ART["wisp-ember"], size: 0.36, leaf: false },
 };
 const shotArtOf = (kind: MonsterKind) => SHOT_ART[kind] ?? COCONUT_SHOT;

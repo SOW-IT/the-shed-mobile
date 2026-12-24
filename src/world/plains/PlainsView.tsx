@@ -9,13 +9,13 @@ import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { coinCount } from "@shared/coins";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { artOf, atSignpost, buried, friendInTrouble, leapLanding, DRAIN_SHOWN_MS, flightOf, flyHigh, onRoof, ROOF_HIGH, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, hasMeadow, hasSky, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecFor, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { artOf, atSignpost, buried, friendInTrouble, leapLanding, DRAIN_SHOWN_MS, flightOf, flyHigh, onRoof, ROOF_HIGH, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, hasMeadow, hasSky, hawkHeight, isBossKind, isDungeon, isPlainsMap, KNOCK_MS, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecFor, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import type { MapBox } from "@shared/plainsLayout";
 import { castCooldownOf, type HawkSkill, castLevelOf, castName, chargeGrowth, isChargeSkill, isHavenSkill, isJobSkillId, isLeapSkill, leapOf, type LeapSkill, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, stormWall, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import { circlingOf, hawkFlight, NO_FLIGHT, peckersOf } from "./hawks";
-import type { EmoteId, Look } from "@shared/world";
+import { DANIEL_KIM, type EmoteId, type Look } from "@shared/world";
 import { garden, gold, hud, plains as colours, tiles } from "../palette";
 import { HpBar, LABEL_TO_HP_BAR, useHpDrain } from "./HpBar";
 import { corpseShare, hurtShown, ownDrop, takeShare } from "./hpDrain";
@@ -92,6 +92,9 @@ import { FIELD_ART, FOOT_SHADE, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } fr
 import { KiteString, moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
 import { Trains } from "./Trains";
 import { EngineRails } from "./EngineRails";
+import { DownRings, TempleHud, TempleRun } from "./Temple";
+import { templeSignSpot } from "./templeSign";
+import { TEMPLE_COPY } from "@shared/plainsDungeonCopy";
 import { BobbingSignpostMark } from "./SignpostMark";
 import { LEVEL_UP_MS, LevelUpBurst } from "./LevelUpBurst";
 import { CooldownPie, SkillTrail, TRAIL_MS } from "./SkillFx";
@@ -292,7 +295,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     setAskLeave(false);
     onBackSeen?.();
   };
-  const leaveBy = (then: () => void, depart = false) => {
+  const leaveBy = (then: () => void, depart = false, away = false) => {
     if (leavingRef.current) return;
     onBackSeen?.();
     leavingRef.current = true;
@@ -300,7 +303,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     setAskLeave(false);
     if (depart) onDepart?.();
     // Saved in full, like walking out through the portal: leaving loses no EXP (Daniel, 4 Dec).
-    void flush().then(then);
+    void flush(away).then(then);
   };
   // The World map's teleport (Daniel, 4 Dec): the room saves you and says yes, or no while a snail hurt you lately.
   const teleport: Teleport = {
@@ -397,7 +400,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const defeatBox = useWebFocusTrap(game.defeated !== null);
   const joystick = useRef<Joystick | null>(null);
   const taps = useRef(new Map<number, { x: number; y: number }>());
-  const bottomClear = BARS_CLEAR + insets.bottom;
+  const bottomClear = BARS_CLEAR + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0);
+  const signFade = (view: FieldView, box: Box) => {
+    const cam = camFor({ ...size, map }, view, bottomClear);
+    return cam ? templeSignFade(cam, view, box) : 1;
+  };
   const stageRef = useRef({ width: 0, height: 0, map, bottomClear });
   useEffect(() => {
     stageRef.current = { ...size, bottomClear };
@@ -592,7 +599,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     let bestGap = Infinity;
     for (const m of frame.monsters) {
       // A mole under ground can't be locked on to: tapping its mound picks nothing. Nor can the Crystal Spider on the roof.
-      if (buried(m, frame.now) || onRoof(m, frame.now)) continue;
+      if (m.sealed || buried(m, frame.now) || onRoof(m, frame.now)) continue;
       const spot = monsterTapSpot(view, m, frame.now);
       const gap = Math.hypot(spot.x - x, spot.y - y);
       if (gap < spot.r && gap < bestGap) {
@@ -894,7 +901,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     <View style={styles.fill} onLayout={(e) => setLaid({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains">
       <PanelInsets value={insets}>
       <GestureDetector gesture={stage} touchAction="none">
-        <View style={styles.fill} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
+        <View style={[styles.fill, isDungeon(map) ? styles.temple : null]} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
           <FieldStage frames={frames} size={size} bottomClear={bottomClear} bagX={size.width - bagRight - BAG_CENTRE} map={map} look={look} mark={signMark} buttons={buttonRow} covered={underPanel} calm={stillFlash} dark={dark} mood={mood} />
           <FieldTalk frames={frames} size={size} bottomClear={bottomClear} talkers={talkers} talkNow={talkNow} calm={stillFlash} />
           <StickView shown={stickShown} />
@@ -1098,6 +1105,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           onClose={() => setPartyOpen(false)}
         />
       ) : null}
+      {isDungeon(map) ? <TempleHud frames={frames} fade={signFade} at={templeSignSpot(minimapAt)} reward={game.templeReward} leaving={leaving} onLeave={() => through(DANIEL_KIM.place)} /> : null}
       {game.partyAsks[0] ? <PartyAskCard key={game.partyAsks[0].from} ask={game.partyAsks[0]} onAnswer={(accept) => game.answerParty(game.partyAsks[0].from, accept)} /> : null}
       <PartyToast note={partyControls.note} />
       {shop ? (
@@ -1105,6 +1113,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           <ShopTraded.Provider value={regear}>{shop}</ShopTraded.Provider>
         </ShopArea.Provider>
       ) : null}
+      {map === DANIEL_KIM.place ? <TempleRun entering={leaving} onEnter={() => through("temple")} /> : null}
       {questsOpen ? <PlainsQuestCard frames={frames} map={map} maps={[questsOpen]} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setQuestsOpen(null)} /> : null}
       {reactionsOpen && onReact ? (
         <ReactionsCard
@@ -1122,11 +1131,17 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Stay" onPress={stay} />
           <View ref={leaveBox} style={styles.card}>
             <Text style={styles.cardTitle}>{`Leave ${PLAINS[map].title}?`}</Text>
-            <Text style={styles.cardBody}>Your EXP, kills and spoils are saved.</Text>
-            <Pressable style={styles.cardButton} accessibilityRole="button" onPress={() => leaveBy(() => onLeave(stayed), true)} disabled={leaving} testID="plains-leave-garden">
-              <Text style={styles.cardButtonText}>Back to the Garden</Text>
-            </Pressable>
-            <Pressable style={[styles.cardButton, styles.cardButtonQuiet]} accessibilityRole="button" onPress={() => leaveBy(onExit)} disabled={leaving} testID="plains-leave-world">
+            <Text style={styles.cardBody}>{isDungeon(map) ? "Your EXP is saved. Your party goes on without you." : "Your EXP, kills and spoils are saved."}</Text>
+            {isDungeon(map) ? (
+              <Pressable style={styles.cardButton} accessibilityRole="button" onPress={() => leaveBy(() => onTravel(DANIEL_KIM.place, stayed, "portal"), true)} disabled={leaving} testID="plains-leave-temple">
+                <Text style={styles.cardButtonText}>{TEMPLE_COPY.leave}</Text>
+              </Pressable>
+            ) : (
+              <Pressable style={styles.cardButton} accessibilityRole="button" onPress={() => leaveBy(() => onLeave(stayed), true)} disabled={leaving} testID="plains-leave-garden">
+                <Text style={styles.cardButtonText}>Back to the Garden</Text>
+              </Pressable>
+            )}
+            <Pressable style={[styles.cardButton, styles.cardButtonQuiet]} accessibilityRole="button" onPress={() => leaveBy(onExit, false, true)} disabled={leaving} testID="plains-leave-world">
               <Text style={styles.cardButtonQuietText}>Leave the World</Text>
             </Pressable>
             <Pressable style={styles.cardLink} accessibilityRole="button" onPress={stay} testID="plains-leave-stay">
@@ -1690,7 +1705,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
         {dark ? <DarkGround frames={frames} cam={flat} sight={(view) => camFor(size, view, bottomClear)} dark={dark} depth={GROUND_DEPTH} /> : <FieldArt cam={flat} map={map} />}
         {dark ? null : (
           <>
-            <Fence cam={flat} art={art} portals={PLAINS[map].portals} />
+            {isDungeon(map) ? null : <Fence cam={flat} art={art} portals={PLAINS[map].portals} />}
             <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 1 }]}>
               <Ground cam={flat} art={art} time={time} />
             </View>
@@ -1701,6 +1716,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
         {/* Before the warnings, and no deeper: they, and everyone, are drawn over it. */}
         <GrandFx frames={frames} cam={flat} sight={sight} depth={GROUND_DEPTH + 1} calm={calm} watch={watchPace} />
         <LiveMoves frames={frames} flat={flat} map={map} />
+        {isDungeon(map) ? <DownRings frames={frames} cam={flat} /> : null}
         {PLAINS[map].tracks ? <Trains frames={frames} cam={flat} map={map} /> : null}
         {PLAINS[map].engine ? <EngineRails frames={frames} cam={flat} map={map} /> : null}
         {PLAINS[map].portals.map((portal) => (
@@ -2147,7 +2163,7 @@ const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<E
     const foot = cam.project([x, 0, z]);
     return (
       <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(z), transform: [{ translateX: foot.x }, { translateY: foot.y }] }]} testID="plains-corpse-knocked">
-        <MonsterArt k={cam.k} kind={corpse.monster} right={!facesCamera(corpse.monster) && corpse.to.x < corpse.x} hit lift={0} glide={0} hp={barShare} top={1} barStill ring={null} stomp={null} />
+        <MonsterArt k={cam.k} kind={corpse.monster} level={corpse.level} right={!facesCamera(corpse.monster) && corpse.to.x < corpse.x} hit lift={0} glide={0} hp={barShare} top={1} barStill ring={null} stomp={null} />
       </View>
     );
   }
@@ -2293,6 +2309,7 @@ const blinkShown = (monster: SeenMonster, tick: number) => (monster.blinkAt === 
 
 /** How The Caverns' monsters are drawn otherwise than standing (MonsterState). */
 const monsterState = (monster: SeenMonster, tick: number, dazed: boolean): MonsterState | null => {
+  if (monster.sealed) return "sealed";
   if (buried(monster, tick)) return "buried";
   if (MONSTERS[monster.kind].shell === "curled") return monster.move?.kind === "charge" ? "curled" : dazed ? "back" : null;
   return monster.asleep ? "asleep" : null;
@@ -2330,7 +2347,7 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const [pecker, second] = peckersOf(view, id, tick);
   const hawkSkill = pecker?.skill ?? null;
   const hawk2Skill = second?.skill ?? null;
-  return { k, kind: monster.kind, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, spotHigh, hawkSkill, hawk2Skill, barKey: id, right, hit: view.now - monster.hitAt < 160, stompAgain: monster.stompAgain === true, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
+  return { k, kind: monster.kind, level: monster.level, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, spotHigh, hawkSkill, hawk2Skill, barKey: id, right, hit: view.now - monster.hitAt < 160, stompAgain: monster.stompAgain === true, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
 };
 
 const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));
@@ -2695,6 +2712,11 @@ const overlayFade = (cam: PlainsCamera, view: FieldView, box: Box) => {
   return Math.min(ownFade(cam, view, box), fadeFor(monsters, box, near, CROWD_FADED));
 };
 
+const templeSignFade = (cam: PlainsCamera, view: FieldView, box: Box) => {
+  const fallen = view.others.filter((other) => other.dead).flatMap((other) => [0, 0.8].map((y) => cam.project([other.x, y, other.z])));
+  return Math.min(overlayFade(cam, view, box), fadeFor(fallen, box, OVERLAY_NEAR * cam.k));
+};
+
 const monsterTapSpot = (cam: PlainsCamera, m: SeenMonster, now: number) => {
   const foot = cam.project([m.x, 0, m.z]);
   return { x: foot.x, y: foot.y - (0.4 + hawkHeight(m, now)) * cam.k, r: Math.max(0.9, ART[m.kind].width * 0.65) * cam.k };
@@ -2829,6 +2851,7 @@ const textShadow = { textShadowColor: colours.textShadow, textShadowOffset: { wi
 
 const styles = StyleSheet.create({
   fill: { flex: 1, overflow: "hidden", backgroundColor: colours.fieldSpot },
+  temple: { backgroundColor: colours.templeEdge },
   // What shows past the edge of a lit map, where the camera drops below it to clear the controls.
   pastDusk: { backgroundColor: colours.moodGround },
   hidden: { opacity: 0 },

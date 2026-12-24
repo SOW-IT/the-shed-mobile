@@ -19,13 +19,13 @@ type Gait = (typeof MONSTERS)[keyof typeof MONSTERS]["gait"];
 export type MonsterMotion = { lift: number; glide: number; tilt: number; ring: number; high: number; flap: number; /** On a dark map: how solid its body is drawn, and its level and HP bar. */ seen?: number; named?: number; stomp?: number | null; windup?: number | null; flown?: number | null };
 
 /** `moveKind` and `flightMs`: the pose of the move it is making, when that isn't its one move (a boss's, or a star's throw). */
-type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; hp: number; /** Its top HP as the room sent it (`topHp` reads a room that sent none). */ top?: number; stomp: number | null; /** Its second beat in a row. */ stompAgain?: boolean; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean; /** Its level in light letters, for a dark map. */ pale?: boolean; moveKind?: MoveKind; flightMs?: number; /** Drawn otherwise than standing (The Caverns' monsters). */ state?: MonsterState | null; /** Its id: its HP bar lends what it shows to its corpse's. */ barKey?: number; /** A corpse's: `hp` is the share its bar shows this frame, drawn as given. */ barStill?: boolean };
+type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; hp: number; /** Its top HP as the room sent it (`topHp` reads a room that sent none). */ top?: number; stomp: number | null; /** Its second beat in a row. */ stompAgain?: boolean; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean; /** Its level in light letters, for a dark map. */ pale?: boolean; moveKind?: MoveKind; flightMs?: number; /** Drawn otherwise than standing (The Caverns' monsters). */ state?: MonsterState | null; /** Its id: its HP bar lends what it shows to its corpse's. */ barKey?: number; level?: number; /** A corpse's: `hp` is the share its bar shows this frame, drawn as given. */ barStill?: boolean };
 
 /**
  * "buried": a mole under ground, drawn as its mound with no level or HP bar; "curled": a boulder bug rolled up for its
  * roll; "back": a boulder bug rolled out, on its back; "asleep": a pale newt sleeping in the light, with a "z" over it.
  */
-export type MonsterState = "buried" | "curled" | "back" | "asleep";
+export type MonsterState = "buried" | "curled" | "back" | "asleep" | "sealed";
 
 const HIT_OPACITY = 0.55;
 const INCH_STRETCH = 0.2;
@@ -173,6 +173,7 @@ const MovingTarget = ({ width, height, posed }: TargetSize & { posed: { readonly
 const stateArt = (kind: SeenMonster["kind"], state: MonsterState | null) => {
   const art = ART[kind];
   if (state === "buried") return art.buried ?? art.source;
+  if (state === "sealed") return art.sealed ?? art.source;
   if (state === "curled") return art.curled ?? art.source;
   return state === "back" ? art.dying : art.source;
 };
@@ -191,14 +192,14 @@ const StompBand = ({ k, inner, outer, stomp }: { k: number; inner: number; outer
   );
 };
 
-const MonsterBody = ({ k, kind, right, id, hit, hp, top, stomp, stompAgain = false, bare = false, flying = false, pale = false, state = null, barKey, barStill = false, target, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { target: ReactNode; id?: number; pose: Moved }) => {
+const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, stompAgain = false, bare = false, flying = false, pale = false, state = null, barKey, barStill = false, target, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { target: ReactNode; id?: number; pose: Moved }) => {
   const spec = MONSTERS[kind];
   const art = ART[kind];
   const winged = flyingArt(kind, flying);
   const mood = useMood();
   const source = moodPicture(mood, kind, { right, flying: winged, dying: state === "back" }) ?? (winged ? (art.flying ?? art.source) : stateArt(kind, state));
   const boss = isBossKind(kind);
-  const title = boss ? `${spec.name} Lv. ${spec.level}` : `Lv. ${spec.level}`;
+  const title = boss ? `${spec.name} Lv. ${level ?? spec.level}` : `Lv. ${level ?? spec.level}`;
   const width = artWidth(kind, flying, k);
   const height = width * art.aspect;
   const band = stompBandOf(kind, stompAgain);
@@ -260,7 +261,7 @@ const MonsterBody = ({ k, kind, right, id, hit, hp, top, stomp, stompAgain = fal
           ) : (
             <Text style={[styles.monsterLevel, boss && styles.bossLevel, pale && styles.pale, { left: boss ? -70 : -40, top: -height - 30 }]}>{title}</Text>
           )}
-          <HpBar k={k} top={-height - 30 + LABEL_TO_HP_BAR} share={hpShare(hp, topHp(kind, top))} boss={boss} monster={barKey} still={barStill} />
+          {state === "sealed" ? null : <HpBar k={k} top={-height - 30 + LABEL_TO_HP_BAR} share={hpShare(hp, topHp(kind, top))} boss={boss} monster={barKey} still={barStill} />}
         </Reanimated.View>
       )}
     </>

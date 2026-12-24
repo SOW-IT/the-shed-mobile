@@ -52,6 +52,7 @@ export const PLACE_TRACK: Record<Place, AreaTrack> = {
   metro2: "metro",
   metro3: "metro",
   metro4: "metro",
+  temple: "ruins",
   terraces1: "highlands",
   terraces2: "highlands",
   terraces3: "highlands",
