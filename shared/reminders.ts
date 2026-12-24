@@ -1,6 +1,7 @@
 import { DAY_MS, daysSince } from "./datetime";
 import { formatDate, isValidDateString, isValidDateTimeString } from "./forms";
 
+const HOUR_MS = 60 * 60 * 1000;
 
 export const reminderDelayMs = (count: number): number => {
   if (count === 0) return DAY_MS;
@@ -22,8 +23,11 @@ export const reminderDue = (
     : (trail.reminderCount ?? (trail.lastReminderAt ? 1 : 0));
   const baseline =
     count === 0 ? lastMovement : Math.max(lastMovement, trail.lastReminderAt ?? lastMovement);
+  // The next look is a day away, so a run that starts a little earlier than the one that sent the last reminder mustn't
+  // put this one off till then.
+  const slack = count === 0 ? 0 : HOUR_MS;
   return {
-    due: now - baseline >= reminderDelayMs(count),
+    due: now - baseline >= reminderDelayMs(count) - slack,
     count,
     days: daysSince(lastMovement, now),
   };
