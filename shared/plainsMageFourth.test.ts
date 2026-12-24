@@ -62,7 +62,7 @@ describe("the Mage's fourth skill in the tree", () => {
     expect(canRaiseJobSkill(19, "mage", some, "arcaneorb")).toBe(false);
     expect(canRaiseJobSkill(20, "mage", some, "arcaneorb")).toBe(true);
     // Its path's 20 ranks are counted among those a point could buy: 60 for the whole tree, less the 15 spent.
-    expect(jobPointsToSpend(75, "mage", THREE)).toBe(45);
+    expect(jobPointsToSpend(69, "mage", THREE)).toBe(45);
     expect(jobSlotsOf([...THREE, { id: "arcaneorb", level: 1 }])).toEqual(["twinclaw", "blink", "groupheal", "arcaneorb"]);
   });
 

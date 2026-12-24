@@ -3,7 +3,8 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
 import { acceptClaim, dungeonWins, classQuestExp, gainExp, GIANT_SNAIL_KIND, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, questReady, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId, type PlainsMap } from "../shared/plains";
 import { canEquip, classLockOf, classWeaponOf, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearCatalogue, type GearSlot, type GearSpec } from "../shared/plainsGear";
-import { canChooseClassVersion, canRaiseJobSkill, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, classLearnedOf, isJobSkillId, oldUnits, ranksBackOf, JOB_MIN_LEVEL, JOB_RESET_COINS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobArticle, jobOf, jobPointsLeft, JOBS, jobSkillLevel, opensAtOf, pathReset, raisedJobSkill, rootOf, upgradeFrom, upgradeState, type Job, type LearnedJobSkills } from "../shared/plainsJobs";
+import { isMasteryId, MASTERY_LEVEL, masteryRow, type MasteryId } from "../shared/plainsMasteries";
+import { canChooseClassVersion, canRaiseJobSkill, canRaiseMastery, masteryState, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, classLearnedOf, isJobSkillId, oldUnits, ranksBackOf, JOB_MIN_LEVEL, JOB_RESET_COINS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobArticle, jobOf, jobPointsLeft, JOBS, jobSkillLevel, opensAtOf, pathReset, raisedJobSkill, rootOf, upgradeFrom, upgradeState, type Job, type LearnedJobSkills } from "../shared/plainsJobs";
 import { afterDrinking, isPotionId, packPrice, packsThatFit, POTION_CARRY_MAX, POTIONS, potionsOf } from "../shared/plainsPotions";
 import { GEAR_KEEPER_NPCS, keeperFirstName, sellsGear, sellsPotion, soldElsewhere, type GearKeeper } from "../shared/plainsShops";
 import { hpNow, hpToKeep, restForCap } from "../shared/plainsFountain";
@@ -457,15 +458,32 @@ export const learnSkill = mutation({
   },
 });
 
+const raisedMastery = (level: number, job: Job, learned: LearnedJobSkills, skill: MasteryId): LearnedJobSkills => {
+  const { name, from, job: owner } = masteryRow(skill);
+  if (owner !== job) throw new ConvexError(`${name} is ${jobArticle(owner)} skill.`);
+  if (jobSkillLevel(learned, skill) >= JOB_SKILL_MAX) throw new ConvexError(`${name} is already at its top rank.`);
+  if (level < MASTERY_LEVEL) throw new ConvexError(`${name} opens at Lv. ${MASTERY_LEVEL}.`);
+  const state = masteryState(learned, skill);
+  if (state === "closed") throw new ConvexError(`${name} is on the path you didn't take.`);
+  if (state === "locked") throw new ConvexError(`${name} unlocks when ${JOB_SKILL_TABLE[from].name} reaches rank ${JOB_SKILL_MAX}.`);
+  if (!canRaiseMastery(level, job, learned, skill)) throw new ConvexError("You have no class points left. You get one each level.");
+  return raisedJobSkill(learned, skill);
+};
+
 export const learnJobSkill = mutation({
   args: { skill: v.string() },
   returns: skillsShown,
   handler: async (ctx, { skill }) => {
     const email = await requireEmail(ctx);
-    if (!isJobSkillId(skill)) throw new ConvexError("There's no such class skill.");
+    if (!isJobSkillId(skill) && !isMasteryId(skill)) throw new ConvexError("There's no such class skill.");
     const row = await profileOf(ctx, email);
     const job = jobOf(row?.job);
     if (!row || !job) throw new ConvexError("Choose a class first.");
+    if (isMasteryId(skill)) {
+      const patch = classPatchOf(row, job, raisedMastery(settledProgress(row).level, job, classLearnedOfRow(row, job), skill));
+      await ctx.db.patch("plainsProfiles", row._id, patch);
+      return patch.jobSkills;
+    }
     const spec = JOB_SKILL_TABLE[skill];
     if (spec.job !== job) throw new ConvexError(`${spec.name} is ${jobArticle(spec.job)} skill.`);
     const learned = classLearnedOfRow(row, job);
@@ -843,13 +861,13 @@ export const resetPath = mutation({
   returns: traded,
   handler: async (ctx, { skill }) => {
     const me = await atKeeper(ctx);
-    if (!isJobSkillId(skill)) throw new ConvexError("There's no such class skill.");
+    if (!isJobSkillId(skill) && !isMasteryId(skill)) throw new ConvexError("There's no such class skill.");
     const row = await profileOf(ctx, me.email);
     const job = jobOf(row?.job);
     if (!row || !job) throw new ConvexError("You don't have a class.");
-    const spec = JOB_SKILL_TABLE[skill];
+    const spec = isMasteryId(skill) ? masteryRow(skill) : JOB_SKILL_TABLE[skill];
     if (spec.job !== job) throw new ConvexError(`${spec.name} is ${jobArticle(spec.job)} skill.`);
-    if (upgradeFrom(skill) === undefined) throw new ConvexError(`${spec.name} isn't a path. Reset your class to take it back.`);
+    if (!isMasteryId(skill) && upgradeFrom(skill) === undefined) throw new ConvexError(`${spec.name} isn't a path. Reset your class to take it back.`);
     const reset = pathReset(classLearnedOfRow(row, job), skill);
     if (!reset) throw new ConvexError(`You haven't learned ${spec.name}.`);
     const now = Date.now();
