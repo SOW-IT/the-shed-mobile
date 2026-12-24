@@ -1609,10 +1609,10 @@ function paint() {
     potAbove(108, 141, 23, () => {
       for (const turn of [-0.7, 2.44]) blade2d(108, 141, turn, 17, 9, "#7dc07a", "#ffffff80");
     });
-    potAbove(31, 48, 25, () => {
-      rosette(31, 48, 23, 7, "#5b9a55", "#a9d67a");
-      petalled(28, 44, 9, 6, "#fffef8", "#f0b93e");
-      petalled(41, 55, 7, 6, "#fffef8", "#f0b93e");
+    potAbove(170, 122, 25, () => {
+      rosette(170, 122, 23, 7, "#5b9a55", "#a9d67a");
+      petalled(167, 118, 9, 6, "#fffef8", "#f0b93e");
+      petalled(180, 129, 7, 6, "#fffef8", "#f0b93e");
     });
     // The watering can comes in from the right, cut off by the edge.
     fill("#5b3a2638", "M262 92Q290 70 330 74Q390 62 398 122Q394 160 340 158Q306 156 300 124L262 104Z");

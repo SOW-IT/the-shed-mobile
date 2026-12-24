@@ -1,5 +1,5 @@
 {
-  "recipe": "42a3b1bee9b9620a3c2c54235e1c0cf9d9d215a90edde3f566875184d09fb87a",
+  "recipe": "205b7b6b857c0356c1a6657509f518889ec23bbcd0d688d42bd91948dc398e5a",
   "images": {
     "crossing-cart.png": "3066f6d1e87e574a5dea00fd707e3ce6cbe7848f633342bd08ecc5055ccf3f4c",
     "crossing-coin.png": "cd1693f98c89e81d1209ba89f08486cbef3878dcb55ee8fc6c2c7cc27cac55cf",
@@ -49,7 +49,7 @@
     "doubles-bench.png": "2374b4cbc32faf8ae1355dc0ef30da267e47db9c78d62538776f063f4f9e9072",
     "doubles-beyond.png": "5869bb39db9aef1589c998be8da9e91ede1ed13a26a98c8b18021cc122c857e4",
     "doubles-bottom.png": "2041a5ccc3e3abec27c8700f602cba6b28b726e13eacccdeb811476c6ad03d4c",
-    "doubles-top.png": "127ea0670f1c8c3de16839d3752281a3b0d4f91decdc19ad63266cd662b25b2a",
+    "doubles-top.png": "945fe02c8b801ffa9273b97868c7180a39a42b377e3c10f462d6941dde80b979",
     "doubles-tray.png": "ca595e67e7223c5a0d4e9ae19e7b7c41e6669d7c84720f90b72678cdde488456",
     "flap-coast.png": "a573cac2ce94bba764ed5ab457733522cb4fc8c9cbf583ee700f826a2fe2dfe2",
     "flap-glow.png": "68d732a12536b73efbf9c4d94d133cb360e7e96eaf638047e4bba7592de058f8",
