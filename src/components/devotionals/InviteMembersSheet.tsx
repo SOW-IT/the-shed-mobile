@@ -13,6 +13,7 @@ import {
 import { StatusPill } from "@/components/ui/StatusPill";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { INVITE_SEARCH_MIN } from "@shared/devotionalGroups";
 import { useMutation, useQuery } from "convex/react";
 import { ReactNode, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
@@ -20,7 +21,7 @@ import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
 import { inviteeList } from "./inviteeList";
 
-type Person = { email: string; name: string; photo: string | null };
+type Person = { email: string; shownEmail?: string; name: string; photo: string | null };
 
 /** One person: avatar, name and email, with the action or status on the right. */
 const PersonRow = ({ person, children }: { person: Person; children: ReactNode }) => {
@@ -33,7 +34,7 @@ const PersonRow = ({ person, children }: { person: Person; children: ReactNode }
           {person.name}
         </Text>
         <Text style={[typography.caption, { color: t.muted }]} numberOfLines={1}>
-          {person.email}
+          {person.shownEmail ?? person.email}
         </Text>
       </View>
       {children}
@@ -256,8 +257,8 @@ export const InviteMembersSheet = ({
           ) : (
             <EmptyState
               icon="people-outline"
-              title="No one to invite yet"
-              message="People show up here once they've signed in to The SHED."
+              title="Search for someone by name"
+              message={`Type at least ${INVITE_SEARCH_MIN} letters of their first name or surname, or their whole email. They need to have signed in to The SHED.`}
             />
           )
         ) : null}
