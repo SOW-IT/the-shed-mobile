@@ -233,7 +233,8 @@
       ],
       "checks": [
         "dropped-connection",
-        "small-targets"
+        "small-targets",
+        "typed-end-time"
       ]
     },
     "announcements": {
