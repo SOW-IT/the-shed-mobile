@@ -4,6 +4,8 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { CREEP_ARCHER, person } from "../../lib/sweepSeedData.mjs";
+import { monsterInView } from "../../lib/plainsFighter.mjs";
+import { traceWalker } from "../../lib/plainsWalkToGate.mjs";
 import { installPlainsScale } from "../../lib/plainsZoom.mjs";
 
 const arg = (name) => {
@@ -91,6 +93,7 @@ const keysToward = (near) => [Math.abs(near.dx) > 0.4 ? (near.dx > 0 ? "ArrowRig
 try {
   const page = await (await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2 })).newPage();
   await installPlainsScale(page);
+  await page.addInitScript(traceWalker);
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
@@ -114,9 +117,10 @@ try {
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   console.log("in The Plains 1");
   await page.screenshot({ path: `${OUT}/plains-ranged-creep-0-plains1.png` });
-  await page.waitForFunction(sight, { tilt: ART_TILT, target: "plains-monster" });
 
   for (let step = 0; step < 12; step++) {
+    // One person has 5 monsters on this whole map: with none drawn, up to the nearest, as a player would go.
+    if (!(await monsterInView(page, "plains1"))) throw new Error("no monster came into view to shoot");
     const near = await page.evaluate(sight, { tilt: ART_TILT, target: "plains-monster" });
     if (near && near.distance <= IN_REACH && near.distance >= TOO_CLOSE) break;
     const keys = near && near.distance < TOO_CLOSE ? keysToward({ dx: -near.dx, dz: -near.dz }) : keysToward(near);

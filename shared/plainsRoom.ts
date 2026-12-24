@@ -1149,7 +1149,7 @@ const begunLater = (m: SeenMonster): SeenMonster => {
   return { ...m, ...(m.move ? { move: { ...m.move, at: m.move.at + by } } : {}), ...(typeof m.stompAt === "number" ? { stompAt: m.stompAt + by } : {}) };
 };
 const withoutMove = ({ move: _move, ...m }: SeenMonster): SeenMonster => m;
-/** A landing an older phone has no move for: the hawk's strafe, the vulture's bones, the eagle's shock wave, the bat's later bites. */
+/** A landing an older phone has no move for: the hawk's strafe, the vulture's bones, the bat's later bites. */
 const newFlierLanding = (kind: MonsterKind, event: Extract<FieldEvent, { kind: "landed" }>) =>
   flightOf(kind) !== undefined && (event.move !== "dive" || event.radius !== flightOf(kind)?.radius || (event.step ?? 0) > 0);
 

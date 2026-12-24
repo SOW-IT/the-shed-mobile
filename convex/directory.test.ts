@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { YEAR, ADMIN, newConvex, asUser, seeded } from "../test/convexFixture";
 
@@ -135,6 +135,9 @@ describe("me", () => {
   });
 
   test("listsChurch is true only for an assigned profile in this staff year", async () => {
+    // Before setup(): a clock faked after the first call isn't seen by the functions.
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(YEAR - 1, 9, 15) });
+    onTestFinished(() => void vi.useRealTimers());
     const t = await setup();
     expect((await asUser(t, RACHEL).query(api.directory.me, {}))!.listsChurch).toBe(true);
     await t.run(async (ctx) => {
@@ -148,15 +151,9 @@ describe("me", () => {
     const paused = await asUser(t, "paused@sow.org.au").query(api.directory.me, {});
     expect(paused!.profile).not.toBeNull();
     expect((paused as { listsChurch: boolean }).listsChurch).toBe(false);
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date(Date.UTC(YEAR - 1, 9, 15)));
-    try {
-      const lastYear = await asUser(t, "last.year@sow.org.au").query(api.directory.me, {});
-      expect(lastYear!.profile).not.toBeNull();
-      expect((lastYear as { listsChurch: boolean }).listsChurch).toBe(false);
-    } finally {
-      vi.useRealTimers();
-    }
+    const lastYear = await asUser(t, "last.year@sow.org.au").query(api.directory.me, {});
+    expect(lastYear!.profile).not.toBeNull();
+    expect((lastYear as { listsChurch: boolean }).listsChurch).toBe(false);
   });
 });
 

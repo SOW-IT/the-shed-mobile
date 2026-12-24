@@ -372,6 +372,7 @@ export const ExternalMentorSheet = ({
           multiline
         />
         <ErrorBanner
+          quiet={error === null}
           message={
             error ??
             (emailTwin ? `${emailTwin.name} already uses ${clean.email}.` : null) ??

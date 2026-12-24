@@ -5,6 +5,8 @@ import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { BEACH_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
+import { monsterInView } from "../../lib/plainsFighter.mjs";
+import { traceWalker } from "../../lib/plainsWalkToGate.mjs";
 import { arrowKeys, GATE_CLEAR, headFor, pathTo } from "../../lib/plainsWalk.mjs";
 
 const arg = (name) => {
@@ -57,13 +59,12 @@ const centreOf = (page, testId) =>
     return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null;
   }, testId);
 
-/** Keeps, from each frame the field draws (a dev build's `plainsTrace`), the room's clock, where the Warrior and the monsters stand and the map's ground. */
+/** Keeps, from each frame the field draws (a dev build's `plainsTrace`), the room's clock, where the Warrior stands and the map's ground. */
 const traceFrames = () => {
-  window.seen = { now: 0, me: null, monsters: [], ground: null };
+  window.seen = { now: 0, me: null, ground: null };
   window.plainsTrace = (frame, ground) => {
     window.seen.now = frame.now;
     window.seen.me = { x: frame.me.x, z: frame.me.z, dead: frame.me.dead };
-    window.seen.monsters = frame.monsters.map((m) => ({ x: m.x, z: m.z }));
     window.seen.ground = ground;
   };
 };
@@ -149,28 +150,6 @@ const walkOntoPortal = async (page, to, onTimer = async () => {}) => {
   }
 };
 
-/**
- * Waits for a monster on screen, walking up to the nearest while there is none. A map holds few for one person (#1060),
- * so from the way in they can all be off screen for over a minute: standing there failed about 1 run in 12.
- */
-const meetMonster = async (page) => {
-  const drawn = page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked"));
-  await page.waitForFunction(() => window.seen.me !== null && window.seen.monsters.length > 0);
-  if ((await drawn.count()) > 0) return;
-  const minusZ = await upIsMinusZ(page);
-  // By the wall clock: the field's own stops if the room does.
-  const deadline = Date.now() + TIMEOUT_MS;
-  while ((await drawn.count()) === 0) {
-    if (Date.now() > deadline) throw new Error("no monster came on screen, walking up to the nearest");
-    const { me, monsters, ground } = await seen(page);
-    const away = (m) => Math.hypot(m.x - me.x, m.z - me.z);
-    const nearest = [...monsters].sort((a, b) => away(a) - away(b))[0];
-    const way = nearest && pathTo(ground, me, nearest, { near: 1 });
-    const head = way && headFor(ground, way);
-    await stepWith(page, head ? arrowKeys(head.x - me.x, head.z - me.z, minusZ) : [], STEP_MS);
-  }
-};
-
 const toGarden = async (page) => {
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
@@ -213,6 +192,7 @@ const insideWindow = (page) =>
 try {
   const context = await browser.newContext({ ...PINNED, viewport: SMALL_PHONE, deviceScaleFactor: 2 });
   await context.addInitScript(traceFrames);
+  await context.addInitScript(traceWalker);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
@@ -243,7 +223,7 @@ try {
   await arriveIn(page, "The Beach 1");
   await page.getByTestId("plains-minimap-portal-forest1").waitFor({ state: "attached" });
   await page.getByTestId("plains-minimap-portal-beach2").waitFor({ state: "attached" });
-  await meetMonster(page);
+  await expect(page, "a monster of The Beach 1 comes into view", monsterInView(page, "beach1"));
   await page.screenshot({ path: `${OUT}/plains-beach-1.png` });
 
   await page.getByTestId("plains-minimap").click();
@@ -266,7 +246,7 @@ try {
   await toGarden(page);
   await teleportFromGarden(page, "beach2", "The Beach 2");
   await page.getByTestId("plains-minimap-portal-beach1").waitFor({ state: "attached" });
-  await meetMonster(page);
+  await expect(page, "a monster of The Beach 2 comes into view", monsterInView(page, "beach2"));
   await page.screenshot({ path: `${OUT}/plains-beach-2.png` });
   // Back to the Garden, so The Beach 2 is empty again for world-map-counts, which expects nobody there (#828's shard ran it next).
   await toGarden(page);

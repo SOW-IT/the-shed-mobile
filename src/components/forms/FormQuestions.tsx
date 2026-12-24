@@ -122,7 +122,8 @@ const DateTimeInput = ({
   const timeFloorOn = (d: string) => (earliestDate && d === earliestDate && earliestTime ? earliestTime : undefined);
   const minTime = timeFloorOn(date);
   const set = (d: string, tm: string) => {
-    const floor = timeFloorOn(d);
+    // On the web, typing passes through earlier dates and times, so the form's own check catches one that's too early.
+    const floor = Platform.OS === "web" ? undefined : timeFloorOn(d);
     const clamped = floor && tm && tm < floor ? floor : tm;
     onChange(d || clamped ? `${d}T${clamped}` : "");
   };
