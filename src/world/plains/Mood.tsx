@@ -42,9 +42,9 @@ export const useDusk = () => useMood()?.art.dusk ?? false;
 /**
  * `calm`: the battery saver or reduced motion, which go without the near air and the spells' light. A phone whose UI
  * thread falls behind while `watching` gives up the same, one at a time, and gets them back once it keeps up.
+ * `art`: how the map is lit, for the test page to change.
  */
-export const useMapMood = (map: PlainsMap, frames: Frames<FieldView>, calm: boolean, watching = true): Mood | null => {
-  const art = MAP_MOODS[map];
+export const useMapMood = (map: PlainsMap, frames: Frames<FieldView>, calm: boolean, watching = true, art = MAP_MOODS[map]): Mood | null => {
   const [cut, setCut] = useState<Cut>(0);
   const [everCut, setEverCut] = useState(false);
   const air = art?.air?.name ?? null;

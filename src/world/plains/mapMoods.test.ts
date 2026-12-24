@@ -1,7 +1,7 @@
 import { basename, parse } from "node:path";
 import { describe, expect, it, test, vi } from "vitest";
 import { LOOKS } from "../../../scripts/lib/plainsMoods.mjs";
-import { PLAINS, type MonsterKind, type PlainsMap, type TreeKind } from "../../../shared/plains";
+import { mapMonsterKinds, PLAINS, type MonsterKind, type PlainsMap, type TreeKind } from "../../../shared/plains";
 import type { MapMood } from "./mapMoods";
 
 // Metro turns a required picture into a number; here it is its own name, and one that isn't there still throws.
@@ -34,7 +34,6 @@ const shown = (picture: unknown) => {
   return ext === ".webp" && basename(dir) === "mood" ? name : String(picture);
 };
 
-const kindsOn = (map: PlainsMap): MonsterKind[] => [...new Set([...PLAINS[map].monsters, ...(PLAINS[map].boss ? [PLAINS[map].boss.kind] : [])])];
 const treesOn = (map: PlainsMap): TreeKind[] => [...new Set(PLAINS[map].trees.map((tree) => tree.kind))];
 const keysOf = <K extends string>(record: Partial<Record<K, unknown>>) => Object.keys(record) as K[];
 
@@ -62,7 +61,7 @@ const slotsWanted = (map: PlainsMap, mood: MapMood, looks: Baked = LOOKS) => {
   for (const tint of TINTS) wanted[`glow ${tint}`] = `${look.prefix}glow-${tint}`;
   for (const kind of new Set([...treesOn(map), ...keysOf(mood.trees)])) wanted[kind] = look.prefix + plainName(TREE_ART[kind].source);
   if (look.air) for (const layer of ["near", "far"]) wanted[`air ${layer}`] = `${look.prefix}${look.air}-${layer}`;
-  for (const kind of new Set([...kindsOn(map), ...keysOf(mood.monsters)])) {
+  for (const kind of new Set<MonsterKind>([...mapMonsterKinds(map), ...keysOf(mood.monsters)])) {
     const { source, flying, dying } = MONSTER_ART[kind];
     wanted[`${kind} dying`] = look.prefix + plainName(dying);
     for (const [pose, picture] of [["standing", source], ["flying", flying]] as const) for (const light of ["sun", "lit"]) for (const side of SIDES) if (picture) wanted[`${kind} ${pose} ${light} ${side}`] = `${look.prefix}${plainName(picture)}-${light}-${side}`;
@@ -138,6 +137,13 @@ describe("a picture in the wrong place is caught", () => {
     const { mood } = mountains();
     const looks: Baked = { ...LOOKS, day: { ...LOOKS.snowyDusk, prefix: "day-", fields: { [plainName(FIELD_ART.mountains2)]: {} } } };
     expect(wrong(mood, "mountains2", looks)).toContain("eagle standing sun left");
+  });
+
+  it("a dungeon lit with none of its monsters", () => {
+    const { mood } = mountains();
+    mood.monsters = {};
+    const looks: Baked = { ...LOOKS, temple: { ...LOOKS.snowyDusk, prefix: "temple-", fields: { [plainName(FIELD_ART.temple)]: {} } } };
+    expect(wrong(mood, "temple", looks)).toEqual(expect.arrayContaining(["crab standing sun left", "bat dying", "idol-slam dying", "temple-idol-angry standing lit right"]));
   });
 
   it("two looks with one prefix, which write over each other's", () => {

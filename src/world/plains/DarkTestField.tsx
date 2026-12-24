@@ -15,6 +15,7 @@ import { darkSceneOf, darkTestField, darkTestView, DARK_TEST_MAP } from "./darkT
 import { newFrames } from "./frames";
 import { LoopsHeldAt } from "./Loop";
 import { useMapMood } from "./Mood";
+import { MAP_MOODS } from "./mapMoods";
 import { MenuPanel } from "./MenuPanel";
 import { STAND_IN_LOOK } from "./moveTimeline";
 import { FieldStage } from "./PlainsView";
@@ -34,7 +35,7 @@ const WARN_LAP_MS = 7000;
 const NO_BUTTONS = { left: Number.POSITIVE_INFINITY, bottom: 0 };
 
 /** The dark on a map of its own (darkTest.ts), drawn by the game's own field. `unlit` draws the same scene as a map that isn't dark, `hard` the lights without their soft edges, and `lampsOut` with every crystal unlit. */
-export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, plain = false, watch = false, at, rank = 5, part = 0, under: underAsked }: { /** Which of a rota's skills, or of the everyday fight's classes. */ part?: number; /** A skill to draw a warning over. */ under?: string; /** A skill scene's rank. */ rank?: number; /** Let a phone that falls behind go without, as the game does. A sample is of the whole light otherwise. */ watch?: boolean; /** Draw a map with a mood as the others are, to compare. */ plain?: boolean; /** Hold a bench scene at this many ms, for two shots of one moment. */ at?: number; asked: string | undefined; light: string | undefined; walking: boolean; unlit: boolean; hard: boolean; lampsOut: boolean }) => {
+export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, plain = false, airless = false, watch = false, at, rank = 5, part = 0, under: underAsked }: { /** The map lit with nothing in its air. */ airless?: boolean; /** Which of a rota's skills, or of the everyday fight's classes. */ part?: number; /** A skill to draw a warning over. */ under?: string; /** A skill scene's rank. */ rank?: number; /** Let a phone that falls behind go without, as the game does. A sample is of the whole light otherwise. */ watch?: boolean; /** Draw a map with a mood as the others are, to compare. */ plain?: boolean; /** Hold a bench scene at this many ms, for two shots of one moment. */ at?: number; asked: string | undefined; light: string | undefined; walking: boolean; unlit: boolean; hard: boolean; lampsOut: boolean }) => {
   const requestedMap = BENCH_MAPS.find((name) => asked === `bench-walk-${name}` || asked === `bench-fight-${name}` || asked === `bench-spells-${name}` || asked === `bench-party-${name}` || asked === `bench-raid-${name}` || asked === `bench-rota-${name}` || asked === `bench-duel-${name}` || (asked?.startsWith("bench-skill-") && asked.endsWith(`-${name}`)) || WARNINGS.some((warning) => asked === `bench-${warning}-${name}`));
   const warning = WARNINGS.find((name) => asked?.startsWith(`bench-${name}-`));
   const under = UNDER.find((name) => name === underAsked);
@@ -59,7 +60,11 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
     const lit = cave.lamps.map(() => Number.POSITIVE_INFINITY);
     return { ...cave, litUntil: () => lit };
   }, [bench, map, unlit, scene, lampsOut]);
-  const mood = useMapMood(map, frames, calm, watch);
+  const art = useMemo(() => {
+    const lit = MAP_MOODS[map];
+    return lit && airless ? { ...lit, air: undefined } : lit;
+  }, [map, airless]);
+  const mood = useMapMood(map, frames, calm, watch, art);
   const dark = useDark(field, calm, !calm && !hard);
   // The UI thread's frames while the sample runs: it can fall behind when JS doesn't, and the other way round.
   const ui = useSharedValue(uiSample());
