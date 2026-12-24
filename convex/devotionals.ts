@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalMutation, mutation, type MutationCtx, query } from "./_generated/server";
-import { requireEmail } from "./model";
+import { internalMutation, mutation, query } from "./_generated/server";
+import { emailChanged, requireEmail } from "./model";
 import { parseDayKey } from "../shared/calendar";
 import {
   hasDevotionalContent,
@@ -136,23 +136,15 @@ const MOVE_BATCH = 50;
 const joined = (before: string, after: string) =>
   before.trim() === after.trim() ? after : [before, after].filter((text) => text.trim()).join("\n\n");
 
-const accountsWith = (ctx: MutationCtx, email: string) =>
-  ctx.db
-    .query("users")
-    .withIndex("email", (q) => q.eq("email", email))
-    .take(2);
-
 /**
- * Brings someone's devotionals, groups and sharing choice to their new email. A profile can be matched to the wrong
- * person, and these are private, so nothing moves while an account still has the old email or two have the new one.
+ * Brings someone's devotionals, groups and sharing choice to their new email.
  * If they wrote under the new email before this ran, one day's words are joined and the choice that shares less is kept.
  */
 export const moveToEmail = internalMutation({
   args: { from: v.string(), to: v.string() },
   returns: v.null(),
   handler: async (ctx, { from, to }) => {
-    if (from === to) return null;
-    if ((await accountsWith(ctx, from)).length > 0 || (await accountsWith(ctx, to)).length !== 1) return null;
+    if (!(await emailChanged(ctx, from, to))) return null;
     const entries = await ctx.db
       .query("devotionals")
       .withIndex("by_email_and_date", (q) => q.eq("email", from))
