@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // The Blossom Terraces' six monsters (docs/plains/plans/new-area.md, the build, PR 2): a Lv. 43 Warrior in each map,
 // where the seed last saw it, strikes one of each kind that lives there, stands by it, and waits for its own attack to
-// be warned of on the ground. Each warning is photographed.
+// be warned of on the ground. Each warning is photographed. On the first three maps the map's mini boss is met the same
+// way: one of it, with its name over it and no banner (docs/plains/DESIGN.md, "Mini bosses"; plains-minis visits only maps
+// on the World map).
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -21,10 +23,13 @@ const PHONE = { width: 874, height: 402 };
 const MAPS = ["terraces1", "terraces2", "terraces3", "terraces4"];
 /** Each kind is met on the first map it lives on. */
 const MEETS = { terraces1: ["blossom-hare", "stray-kite"], terraces2: ["lantern-keeper", "drum-panda"], terraces3: ["tile-gecko"], terraces4: ["petal-mantis"] };
+/** The mini boss of each map but the last, which has the Paper Dragon (plains-paper-dragon). It comes 20 s after the room opens. */
+const MINIS = { terraces1: { kind: "big-blossom-hare", name: "Big Blossom Hare" }, terraces2: { kind: "big-lantern-keeper", name: "Big Lantern Keeper" }, terraces3: { kind: "big-drum-panda", name: "Big Drum Panda" } };
 /** Strikes from this near; its attack comes 5 to 8 s after the last at most. */
 const STRIKE_FROM = 1;
 const STEP_MS = 150;
 const MEET_WITHIN_MS = 45_000;
+const NAMED_WITHIN_MS = 5000;
 const DRINK_BELOW_HP = 500;
 const POTION_KEY = "1";
 
@@ -86,11 +91,21 @@ try {
     await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
     await page.waitForFunction(() => window.seen.me !== null && window.seen.monsters.length > 0);
     const kinds = [...new Set((await seen(page)).monsters.map((m) => m.kind))];
-    if (!kinds.every((kind) => PLAINS[map].monsters.includes(kind))) failures.push(`${PLAINS[map].title} has a monster that doesn't live there (${kinds.join(", ")})`);
-    for (const kind of MEETS[map]) {
+    const mini = MINIS[map];
+    // An earlier run on the same backend can have left the map's big one here.
+    const living = [...PLAINS[map].monsters, mini?.kind, PLAINS[map].boss?.kind];
+    if (!kinds.every((kind) => living.includes(kind))) failures.push(`${PLAINS[map].title} has a monster that doesn't live there (${kinds.join(", ")})`);
+    for (const kind of [...MEETS[map], ...(mini ? [mini.kind] : [])]) {
       if (await meet(page, map, kind)) continue;
       failures.push(`the ${kind} on ${PLAINS[map].title} was struck and its attack was warned of on the ground`);
       await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+    }
+    if (mini) {
+      const big = (await seen(page)).monsters.filter((m) => m.kind.startsWith("big-"));
+      if (big.length !== 1) failures.push(`${PLAINS[map].title} has one mini boss, not ${big.length}`);
+      const named = await page.getByText(new RegExp(`^${mini.name} Lv\\. \\d+$`)).first().waitFor({ state: "attached", timeout: NAMED_WITHIN_MS }).then(() => true, () => false);
+      if (!named) failures.push(`${mini.name} on ${PLAINS[map].title} has its name over it`);
+      if ((await page.getByTestId("plains-boss-banner").count()) > 0) failures.push(`${mini.name} on ${PLAINS[map].title} came with no banner`);
     }
     await context.close();
   }
@@ -103,5 +118,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains terraces monsters: each of the six was struck, and warned of its own attack on the ground." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains terraces monsters: each of the six, and each map's mini boss, was struck and warned of its own attack on the ground." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);

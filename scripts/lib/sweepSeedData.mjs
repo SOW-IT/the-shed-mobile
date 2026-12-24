@@ -467,6 +467,8 @@ export const TERRACES_PERSON = 600;
 export const TERRACES_IOS_PEOPLE = [601, 602, 603, 604];
 /** One in each map for the check that fights the monsters (plains-terraces-monsters), with elixirs to last it. */
 export const TERRACES_FIGHT_PEOPLE = [605, 606, 607, 608];
+/** The Paper Dragon check's (plains-paper-dragon), one a run: one that falls or leaves has no way back in yet. */
+export const TERRACES_DRAGON_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 609 + i);
 export const TERRACES_LEVEL = 43;
 /** Each map's arrival spot (PLAINS.terraces1.start and on, which a test pins). */
 export const TERRACES_LAST = [
@@ -475,7 +477,7 @@ export const TERRACES_LAST = [
   { lastPlace: "terraces3", lastX: 7, lastZ: 15.6 },
   { lastPlace: "terraces4", lastX: 0, lastZ: 8.8 },
 ];
-const TERRACES_FIGHTERS = [{ i: TERRACES_PERSON, last: TERRACES_LAST[0] }, ...[TERRACES_IOS_PEOPLE, TERRACES_FIGHT_PEOPLE].flatMap((people) => people.map((i, n) => ({ i, last: TERRACES_LAST[n] })))];
+const TERRACES_FIGHTERS = [{ i: TERRACES_PERSON, last: TERRACES_LAST[0] }, ...[TERRACES_IOS_PEOPLE, TERRACES_FIGHT_PEOPLE].flatMap((people) => people.map((i, n) => ({ i, last: TERRACES_LAST[n] }))), ...TERRACES_DRAGON_PEOPLE.map((i) => ({ i, last: TERRACES_LAST[3] }))];
 /** GEAR["sunforged-helmet"].price, which the test pins. */
 export const CAVE_CAMP_HELMET = 280;
 export const CAVE_CAMP_COINS = CAVE_CAMP_HELMET + (MAX_REPEAT - 1) * (CAVE_CAMP_HELMET - Math.floor(CAVE_CAMP_HELMET / 2));
