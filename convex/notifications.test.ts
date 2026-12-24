@@ -123,16 +123,16 @@ describe("emails.sendBatch (Resend batch action)", () => {
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)[0]).not.toHaveProperty("reply_to");
   });
 
-  test("throws on a non-ok Resend response", async () => {
+  test("throws when Resend refuses the batch", async () => {
     const t = newConvex();
     vi.stubEnv("RESEND_API_KEY", "re_test");
     vi.stubEnv("RESEND_FROM_EMAIL", "noreply@sow.org.au");
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({ ok: false, status: 429, text: () => Promise.resolve("slow down") })
+      vi.fn().mockResolvedValue({ ok: false, status: 422, text: () => Promise.resolve("invalid to") })
     );
     await expect(t.action(internal.emails.sendBatch, { messages })).rejects.toThrow(
-      /Resend error 429: slow down/
+      /Resend error 422: invalid to/
     );
   });
 });

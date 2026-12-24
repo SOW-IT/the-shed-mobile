@@ -1274,7 +1274,7 @@ export const Garden = ({
   }
   if (joshqHere && onTapJoshq) {
     const at = cam.project([JOSH_QUEK.x, 0.8, JOSH_QUEK.z]);
-    targets.push({ key: "a11y-joshq", label: `${JOSH_QUEK.name}, warrior trainer`, x: at.x, y: at.y, onActivate: onTapJoshq });
+    targets.push({ key: "a11y-joshq", label: `${JOSH_QUEK.name}, warrior trainer and keeper of The Café Cellar`, x: at.x, y: at.y, onActivate: onTapJoshq });
   }
   const propTaps: [string, string, (() => void) | undefined][] = [
     ["arcade", "Arcade", onTapArcade],
@@ -1619,7 +1619,7 @@ const FARMER_TAG = "🌱 Josh K.";
 const WILFRED_POSE = { x: WILFRED.x, z: WILFRED.z, heading: WILFRED.heading, walking: false, arrivesAt: 0, stridePhase: 0, strideAmp: 0 };
 const WILFRED_TAG = `⚔️ ${WILFRED.name}`;
 const JOSH_QUEK_POSE = { x: JOSH_QUEK.x, z: JOSH_QUEK.z, heading: JOSH_QUEK.heading, walking: false, arrivesAt: 0, stridePhase: 0, strideAmp: 0 };
-const JOSH_QUEK_TAG = "🛡️ Josh Q.";
+const JOSH_QUEK_TAG = "🛡️ Josh Q. (Cellar)";
 const FARMER_CHEER: Doing = { kind: "emote", id: "cheer", p: 0.5 };
 const SEATED_WITHIN = 0.25;
 const SHOUTS = new Set<string>(Object.values(DUEL_PICKS).map((pick) => pick.icon));

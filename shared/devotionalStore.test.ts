@@ -298,4 +298,65 @@ describe("devotional local storage and sync", () => {
 
     unsub();
   });
+
+  describe("forgetting a deleted account", () => {
+    const words = { passage: "Psalm 23", notes: "Private", prayerPoints: "For Mum" };
+
+    test("leaves none of its words on the phone or on screen, and nobody else's are touched", async () => {
+      const { backend, data } = memoryBackend();
+      const before = createDevotionalStore(backend);
+      await before.saveLocal(ANNA, "2026-11-23", words, null, 10);
+      await before.markSynced(ANNA, "2026-11-23", words, { passage: "Psalm 23", deleted: false, updatedAt: 15 });
+      await before.saveLocal(ANNA, DAY, words, null, 20);
+      await before.saveLocal("ben@sow.org.au", DAY, { ...words, notes: "Ben's" }, null, 30);
+
+      const store = createDevotionalStore(backend);
+      const seen = vi.fn();
+      store.subscribe(ANNA, seen);
+      expect(await store.forget(ANNA)).toBe(true);
+
+      expect(store.getDrafts(ANNA)).toEqual({});
+      expect(store.getDirty(ANNA)).toEqual([]);
+      expect(seen).toHaveBeenCalled();
+      const left = [...data.entries()].find(([key]) => key.includes(ANNA))?.[1] ?? "";
+      expect(left).not.toMatch(/Psalm|Private|Mum/);
+      const fresh = createDevotionalStore(backend);
+      await Promise.all([fresh.load(ANNA), fresh.load("ben@sow.org.au")]);
+      expect(fresh.getDrafts(ANNA)).toEqual({});
+      expect(fresh.getDrafts("ben@sow.org.au")[DAY].notes).toBe("Ben's");
+    });
+
+    test("another open tab can't put them back, and a new account on the same address starts clean", async () => {
+      const { backend } = memoryBackend();
+      const tab = createDevotionalStore(backend);
+      await tab.saveLocal(ANNA, DAY, words, null, 10);
+      const store = createDevotionalStore(backend);
+      await store.forget(ANNA);
+
+      await tab.persistNow(ANNA);
+      expect(tab.getDrafts(ANNA)).toEqual({});
+
+      await store.saveLocal(ANNA, DAY, { ...words, notes: "New start" }, null, 40);
+      const fresh = createDevotionalStore(backend);
+      await fresh.load(ANNA);
+      expect(fresh.getDrafts(ANNA)[DAY]).toMatchObject({ notes: "New start", base: null });
+    });
+
+    test("says when the phone couldn't do it, and a second try finishes the job", async () => {
+      const { backend, data } = memoryBackend();
+      await createDevotionalStore(backend).saveLocal(ANNA, DAY, words, null, 10);
+      let full = true;
+      const store = createDevotionalStore({ ...backend, write: async (key, value) => !full && (await backend.write(key, value)) });
+      expect(await store.forget(ANNA)).toBe(false);
+      full = false;
+      expect(await store.forget(ANNA)).toBe(true);
+      expect(JSON.stringify([...data.values()])).not.toMatch(/Psalm|Private|Mum/);
+    });
+
+    test("writes nothing for someone who never wrote one", async () => {
+      const { backend, data } = memoryBackend();
+      expect(await createDevotionalStore(backend).forget(ANNA)).toBe(true);
+      expect(data.size).toBe(0);
+    });
+  });
 });
