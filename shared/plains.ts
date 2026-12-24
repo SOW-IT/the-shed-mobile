@@ -184,8 +184,20 @@ const CAST_ASKS = 4;
 const MAX_MONSTERS = 20;
 /** The most on the biggest maps, whoever is there: each one costs every phone in the map a view. */
 const MOST_MONSTERS = 24;
-/** `ground`: the map's walkable ground against the first layout's (`groundShare`), so monsters stand as near each other on a map of any size. */
-export const monsterCount = (people: number, ground = 1) => Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * Math.max(1, people)) * ground));
+/**
+ * From this many people a map holds what it did before 23 Dec 2026. With fewer left on a map still over its count, a
+ * kind whose last one is beaten comes back all the same, so no quest waits for others to be beaten (Fable on #1060).
+ */
+const FULL_FROM = 4;
+/**
+ * 5 for one person, 8 for two, 11 for three, then 6 and 2 a person (Daniel, 23 Dec 2026: "have less mobs on the area at
+ * default (unless more people join)"). `ground`: the map's walkable ground against the first layout's (`groundShare`),
+ * so monsters stand as near each other on a map of any size.
+ */
+export const monsterCount = (people: number, ground = 1) => {
+  const there = Math.max(1, people);
+  return Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * there, 2 + 3 * there) * ground));
+};
 
 type ListedKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "clockwork-porter" | "fuse-sprite" | "runaway-engine";
 /** Every ordinary monster a mini boss is a big version of (`MINI_BOSSES`), one for each map. */
@@ -3584,10 +3596,13 @@ const packSpot = (field: Field, kind: MonsterKind): Spot | null => {
   return near.every((p) => Math.hypot(p.x - spot.x, p.z - spot.z) >= SPAWN_CLEAR) ? spot : null;
 };
 
+/** As many of its rarest kind as a map had for one person before 23 Dec 2026, if there is room: quests ask for them. */
+const LEAST_OF_A_KIND = 2;
 /**
  * How many of a map's `want` monsters are each kind: split by how often the
  * map lists the kind (["blue-snail", "blue-snail", "red-snail"] is 2 to 1),
- * rounded by largest remainder, ties to the kind listed first.
+ * rounded by largest remainder, ties to the kind listed first. Where that leaves a kind under LEAST_OF_A_KIND, it takes
+ * places from the kind with the most.
  */
 export const monsterShares = (map: PlainsMap, want: number): Map<MonsterKind, number> => {
   const listed = PLAINS[map].monsters;
@@ -3601,6 +3616,14 @@ export const monsterShares = (map: PlainsMap, want: number): Map<MonsterKind, nu
     if (left <= 0) break;
     shares.set(kind, (shares.get(kind) ?? 0) + 1);
     left--;
+  }
+  const least = Math.min(LEAST_OF_A_KIND, Math.floor(want / shares.size));
+  for (const kind of shares.keys()) {
+    while ((shares.get(kind) ?? 0) < least) {
+      const [most, count] = [...shares].reduce((a, b) => (b[1] > a[1] ? b : a));
+      shares.set(most, count - 1);
+      shares.set(kind, (shares.get(kind) ?? 0) + 1);
+    }
   }
   return shares;
 };
@@ -3618,8 +3641,8 @@ const kindsHeld = (field: Field) => {
  * share, else the kind furthest under its share. A field left lopsided (by
  * people leaving, or a room from before shares) evens out as kills happen.
  */
-/** How many monsters a map holds for this many people: by its ground, and its `crowd` where its shape needs more. */
-export const monstersFor = (map: PlainsMap, people: number) => monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1));
+/** How many monsters a map holds for this many people: by its ground, and its `crowd` where its shape needs more; never fewer than its kinds, so `monsterShares` has a place for each and every quest's monster is there. */
+export const monstersFor = (map: PlainsMap, people: number) => Math.max(new Set(PLAINS[map].monsters).size, monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1)));
 const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monstersFor(field.map, Object.keys(field.fighters).length) : 0);
 
 const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind => {
@@ -3638,8 +3661,9 @@ const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind =
   return best;
 };
 
-const spawn = (field: Field, owed?: MonsterKind) => {
-  const kind = kindToSpawn(field, owed);
+/** `back`: `owed` itself, on a map still over its count since people left. */
+const spawn = (field: Field, owed?: MonsterKind, back = false) => {
+  const kind = back && owed !== undefined ? owed : kindToSpawn(field, owed);
   // The draw that used to pick the kind, kept so spots, headings and every pinned replay stay as they were.
   random(field);
   const at = packSpot(field, kind) ?? spawnSpot(field);
@@ -7874,6 +7898,7 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     for (let i = 0; i < due.length; i++) {
       const owed = field.owed.shift();
       if (regularMonsterCount(field) < want) spawn(field, owed);
+      else if (owed !== undefined && Object.keys(field.fighters).length < FULL_FROM && !field.monsters.some((m) => m.kind === owed)) spawn(field, owed, true);
     }
   }
   fillMonsters(field);
