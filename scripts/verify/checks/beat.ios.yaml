@@ -56,6 +56,10 @@ appId: au.org.sow.theshed
     visible:
       id: beat-speed-value
     timeout: 10000
+- tapOn: "Reset"
+- extendedWaitUntil:
+    visible: "Speed 1x"
+    timeout: 5000
 - tapOn: "Slower"
 - tapOn: "Slower"
 - extendedWaitUntil:
