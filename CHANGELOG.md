@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.242] - 2026-12-24
+
+### Fixed
+- **Mini Golf runs more smoothly in a browser.** The ball's trail and the see-through parts of a hole made a new full-screen picture in memory every frame. They now draw on one that's used again.
+
 ## [2.17.241] - 2026-12-24
 
 ### Changed
