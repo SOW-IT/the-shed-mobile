@@ -211,9 +211,9 @@ export const setAvatar = mutation({
     if (!(await isFreshPhoto(ctx, args.storageId, user._id))) {
       throw new ConvexError("We couldn't use that photo. Please choose it again.");
     }
-    if (user.avatarId && (await ctx.db.system.get("_storage", user.avatarId))) {
-      await ctx.storage.delete(user.avatarId);
-    }
+    const old = user.avatarId;
+    const shared = old && (await ctx.db.query("users").withIndex("by_avatarId", (q) => q.eq("avatarId", old)).take(2)).length > 1;
+    if (old && !shared && (await ctx.db.system.get("_storage", old))) await ctx.storage.delete(old);
     await ctx.db.patch("users", user._id, { avatarId: args.storageId });
     const file = await ctx.db.system.get("_storage", args.storageId);
     if (file && file.size > AVATAR_SMALL_ENOUGH_BYTES) {
