@@ -7,7 +7,6 @@ import { newFrames, type Frames } from "./frames";
 import {
   PLAINS,
   edgesOf,
-  AWAY_MS,
   BUMP_GUARD_MS,
   castLasts,
   castRoots,
@@ -610,7 +609,6 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       }
       if (stopWalkRef.current) own = { ...own, walkTo: null };
       stopWalkRef.current = false;
-      // The room stops your fighter once it hasn't heard from this phone for AWAY_MS, so the phone stops it then too.
       const spinning = localCast !== null && now < localCast.at + castLasts(localCast.skill);
       const rootedNow = spinning && localCast !== null && castRoots(localCast.skill);
       // Cyclone walks at 60% while it spins, and Tempest at half while it is held, as the room has it.
@@ -619,7 +617,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const heldSlows = heldSpin ? heldPace(localCharged) : 1;
       // Rallying Cry from another player: quicker while it lasts.
       const rally = newest.rallyUntil !== undefined && newest.rally !== undefined ? { until: newest.rallyUntil, more: newest.rally } : null;
-      own = moveOwn(own, { map, held: heldByRoom({ dead: seenMe.dead, away: newest.away }, quietFor), stick: seenMe.dead || quietFor >= AWAY_MS ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + swingDuration) || (localCharge !== null && !heldSpin) || rootedNow, job: myJob, pace: walkPace({ ...ultNow, chilledUntil: newest.chilledUntil, rally }, now) * castSlows * heldSlows }, local);
+      // The room stops your fighter once it hasn't heard from this phone for AWAY_MS, so the phone stops it then too.
+      const holds = heldByRoom({ dead: seenMe.dead, away: newest.away }, quietFor);
+      own = moveOwn(own, { map, held: holds, stick: holds ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + swingDuration) || (localCharge !== null && !heldSpin) || rootedNow, job: myJob, pace: walkPace({ ...ultNow, chilledUntil: newest.chilledUntil, rally }, now) * castSlows * heldSlows }, local);
       const dt = Math.min(0.1, elapsed / 1000);
       for (const [monster, until] of gone) if (local > until) gone.delete(monster);
       for (const [monster, flash] of flashes) if (local - flash.at > FLASH_KEEP_MS) flashes.delete(monster);

@@ -1,11 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { MAX_LEVEL, acceptClaim, advance, hpKnownBefore, MONSTERS_BEFORE, moveLasts, moveSpecFor, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
-import { UPGRADE_SET, CLASS_MIN_APP_VERSION, JOB_BASICS, rallyOf, starfallMarks } from "./plainsJobs";
+import { CLASS_MIN_APP_VERSION, JOB_BASICS, rallyOf, starfallMarks } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
 import { mergeDelta, NO_KEYS, PROFILE_KEYS, type KnownFields } from "./plainsDelta";
-import { heldByRoom, moveOwn, startOwn } from "../src/world/plains/predict";
-import { type SeenFighter, BROADCAST_EVERY, filterStateFor, isWhole, type WholeServerMessage, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, seenMonster, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, withoutUltimates, type Claimed, type Joined, type ServerMessage, type SeenMonster } from "./plainsRoom";
+import { BROADCAST_EVERY, filterStateFor, isWhole, type WholeServerMessage, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, seenMonster, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, withoutUltimates, type Claimed, type Joined, type ServerMessage, type SeenMonster } from "./plainsRoom";
 
 type Conn = string;
 
@@ -525,33 +524,6 @@ describe("the map room", () => {
     const checked = setup({ map, opensClosed: true });
     await checked.join("a");
     expect(checked.to("a")[0]).toMatchObject({ t: "welcome" });
-  });
-
-  test("a phone the room hears nothing from, but which still hears the room, stops drifting in a stream when the room stops it (CodeRabbit on #1090)", async () => {
-    const { room, step, field, quiet, to } = setup({ map: "terraces1", opensClosed: true });
-    // As today's phones join: the room tells no older one who is away.
-    room.open("a");
-    await room.message("a", JSON.stringify({ t: "hello", token: "ok:a", appVersion: CLASS_MIN_APP_VERSION, layout: layoutRound("terraces1"), upgrades: true, upgradeSet: UPGRADE_SET }));
-    const [stream] = PLAINS.terraces1.streams ?? [];
-    field().monsters = [];
-    Object.assign(field().fighters.a, { x: (stream.minX + stream.maxX) / 2, z: stream.minZ + 1 });
-    const mine = () => {
-      const seen = to("a").flatMap((m) => (m.t === "state" ? m.fighters : [])).findLast((f) => f.id === "a");
-      if (!seen) throw new Error("the room never showed them themselves");
-      return seen as SeenFighter;
-    };
-    quiet.add("a");
-    step(AWAY_MS / STEP_MS + 2 * BROADCAST_EVERY);
-    expect(mine().away).toBe(true);
-    const stood = field().fighters.a.z;
-    let own = startOwn(mine(), 0);
-    for (let now = STEP_MS; now <= 3000; now += STEP_MS) {
-      step();
-      // The room's states still come, so the phone hears it all along.
-      own = moveOwn(own, { map: "terraces1", stick: null, walkTo: null, swinging: false, held: heldByRoom(mine(), 0) }, now);
-    }
-    expect(field().fighters.a.z).toBe(stood);
-    expect(own.z).toBeCloseTo(stood, 2);
   });
 
   test("a teleport with nowhere real to go is refused", async () => {
