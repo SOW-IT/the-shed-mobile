@@ -8,6 +8,7 @@ import {
   QueryCtx,
 } from "./_generated/server";
 import { internal } from "./_generated/api";
+import { dropPhoto } from "./avatarFiles";
 import { Doc, Id } from "./_generated/dataModel";
 import { assignmentsOf, departmentsOf, divisionsOf } from "../shared/flow";
 import {
@@ -211,9 +212,7 @@ export const setAvatar = mutation({
     if (!(await isFreshPhoto(ctx, args.storageId, user._id))) {
       throw new ConvexError("We couldn't use that photo. Please choose it again.");
     }
-    const old = user.avatarId;
-    const shared = old && (await ctx.db.query("users").withIndex("by_avatarId", (q) => q.eq("avatarId", old)).take(2)).length > 1;
-    if (old && !shared && (await ctx.db.system.get("_storage", old))) await ctx.storage.delete(old);
+    if (user.avatarId) await dropPhoto(ctx, user.avatarId);
     await ctx.db.patch("users", user._id, { avatarId: args.storageId });
     const file = await ctx.db.system.get("_storage", args.storageId);
     if (file && file.size > AVATAR_SMALL_ENOUGH_BYTES) {

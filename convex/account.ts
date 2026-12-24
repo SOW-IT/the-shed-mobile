@@ -10,6 +10,7 @@ import {
   query,
   QueryCtx,
 } from "./_generated/server";
+import { dropPhoto } from "./avatarFiles";
 import { APPLE_FALLBACK_NAME } from "./appleIdentity";
 import { revokeAppleTokens } from "./appleRevoke";
 import { deleteGroupData } from "./devotionalGroups";
@@ -375,9 +376,7 @@ export const wipe = internalMutation({
       await ctx.db.patch("staffProfiles", profile._id, { userId: undefined });
     }
 
-    if (user.avatarId && (await ctx.db.system.get("_storage", user.avatarId))) {
-      await ctx.storage.delete(user.avatarId);
-    }
+    if (user.avatarId) await dropPhoto(ctx, user.avatarId);
     await ctx.db.delete("users", userId);
     return null;
   },
