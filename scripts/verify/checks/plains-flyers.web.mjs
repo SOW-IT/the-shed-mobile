@@ -30,7 +30,9 @@ const ROOMY = { width: 900, height: 700 };
 // A step of the walk, on the room's clock, and how close counts as up to the bird (a swing reaches about 1.5).
 const STEP_MS = 150;
 const NEAR = 1.2;
-const APPROACH_MS = 45_000;
+// By the wall clock, so a slow machine needs longer for the same walk: at half a second a step, 45 s ran out on the way
+// in 27 of 300 simulated walks to an eagle, and 120 s in 1. At full speed the longest took 35 s.
+const APPROACH_MS = 120_000;
 // Less than this in a step went nowhere (a step at walking speed covers about 0.3): a bump, or the way was wrong.
 const STUCK_MOVE = 0.03;
 // The walk follows a way planned over the map's own ground (scripts/lib/plainsWalk.mjs), round its trees and walls and
@@ -81,8 +83,9 @@ const BIRDS = [
   { kind: "bat", plural: "bats", seat: 0, circleMs: 6_000, turnsWanted: 2, longestMs: 18_000, map: "ruins1", title: "The Ruins 1", weaves: true, windupMs: 600, flightMs: 250, settleMs: 1_100, nearest: 0.2, mostly: 1.5, far: { min: 0, max: 3.6 } },
   // The eagle: its circle (orbit 3.2; it was 6 until Daniel, 23 Dec 2026: "I don't want the hawk to fly so far away before
   // it attacks") one way round. It is out there 2.4 s after it takes off, and is watched for 8 s, over two climbs: past
-  // 2.6, wider than the hawk's 2.4, and never past 4.4, without turning back.
-  { kind: "eagle", plural: "eagles", seat: 1, circleMs: 8_000, map: "mountains2", title: "The Mountains 2", weaves: false, windupMs: 850, flightMs: 650, settleMs: 0, nearest: 0, mostly: 0, far: { min: 2.6, max: 4.4 } },
+  // 2.6, wider than the hawk's 2.4, and never past 4.4. A tree on its circle turns it back: once in 33 of 300 simulated
+  // rooms, twice in 1. The bat's zig-zag turns back every 1.05 s.
+  { kind: "eagle", plural: "eagles", seat: 1, circleMs: 8_000, map: "mountains2", title: "The Mountains 2", weaves: false, turnsAtMost: 2, windupMs: 850, flightMs: 650, settleMs: 0, nearest: 0, mostly: 0, far: { min: 2.6, max: 4.4 } },
 ];
 
 mkdirSync(OUT, { recursive: true });
@@ -244,6 +247,9 @@ const clearOfGatesWhile = async (page, minusZ, watching) => {
 const birdOf = (page, id) => page.evaluate((id) => window.seen.birds.find((b) => b.id === id) ?? null, id);
 const hasDied = (page, id) => page.evaluate((id) => window.seen.died.includes(id), id);
 
+/** Why the last walk ran out of time, for the failure's message: verify passes on only that. */
+let heldUp = "";
+
 /**
  * Walks up to the nearest perched bird it has a way to, a short step at a time along a way planned round the map's
  * trees, walls and gates and planned again each step (the bird can hop, and a bump moves the Warrior). Its id, or null.
@@ -303,7 +309,8 @@ const walkUpToBird = async (page, minusZ) => {
     const after = await page.evaluate(() => window.seen.me);
     if (after && Math.hypot(after.x - at.me.x, after.z - at.me.z) < STUCK_MOVE) hold("a step went nowhere");
   }
-  console.log(`walk: out of time, ${last}; ${walked} steps, held up: ${JSON.stringify(held)}`);
+  heldUp = `${last}; ${walked} steps, held up: ${JSON.stringify(held)}`;
+  console.log(`walk: out of time, ${heldUp}`);
   return null;
 };
 
@@ -405,7 +412,7 @@ try {
       if (id === null && attempt < BIRD_TRIES && (await lost())) continue;
       if (id === null) {
         const gone = await lost();
-        throw new Error(`never got up to a ${bird.kind} in ${bird.title}${gone ? `: the Warrior ${gone}` : ""}`);
+        throw new Error(`never got up to a ${bird.kind} in ${bird.title}${gone ? `: the Warrior ${gone}` : ""} (${heldUp})`);
       }
       // Hit it once, so it takes off after the Warrior, and no more. Even a critical leaves it alive (FLYERS_ROW in
       // sweepSeedData.mjs). Then stand still and let it circle.
@@ -455,7 +462,7 @@ try {
     await page.screenshot({ path: `${OUT}/plains-flyers-${bird.kind}-circling.png` });
     await expect(page, `the ${bird.kind} circled long enough to judge (${Math.round(circling.watched)} of ${bird.circleMs} ms${circling.gone ? `; ${circling.gone}` : ""})`, !circling.gone && circling.watched >= bird.circleMs);
     if (bird.weaves) await expect(page, `the bat zig-zags: it turned back round the Warrior at least ${bird.turnsWanted} times in ${Math.round(circling.watched)} ms (got ${circling.turns})`, circling.turns >= bird.turnsWanted);
-    else await expect(page, `the eagle circles steadily one way round (turned back ${circling.turns} times)`, circling.turns <= 1);
+    else await expect(page, `the eagle circles steadily one way round (turned back ${circling.turns} times)`, circling.turns <= bird.turnsAtMost);
     await expect(page, `the ${bird.kind} never sits on the Warrior: ${bird.nearest} or more off all the while it circles (nearest ${near.toFixed(2)})`, near >= bird.nearest);
     await expect(page, `the ${bird.kind} is mostly ${bird.mostly} or more off while it circles (the middle of its distances: ${middle.toFixed(2)}, nearest ${near.toFixed(2)})`, middle >= bird.mostly);
     await expect(page, `the ${bird.kind} circles out to ${bird.far.min} to ${bird.far.max} off (furthest ${far.toFixed(2)})`, far >= bird.far.min && far <= bird.far.max);

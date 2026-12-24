@@ -82,7 +82,7 @@ export const ErrorBanner = ({ message, quiet = false }: { message: string | null
 export const WarningBanner = ({ message }: { message: string | null }) => {
   const t = useAppTheme();
   return message ? (
-    <View style={[styles.error, { backgroundColor: t.warningSoft }]}>
+    <View style={[styles.error, { backgroundColor: t.warningSoft }]} accessibilityLiveRegion="polite">
       <Ionicons name="warning-outline" size={16} color={t.warning} />
       <Text style={[typography.caption, { color: t.warning, flex: 1 }]}>{message}</Text>
     </View>

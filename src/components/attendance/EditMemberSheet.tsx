@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { Doc, Id } from "../../../convex/_generated/dataModel";
@@ -37,8 +37,27 @@ import {
   Txt,
   WarningBanner,
 } from "@/components/ui";
+import { alike, clashNote, editClashes, keepEdit, keepRecordEdits } from "@/components/ui/keepEdits";
 import { sydneyDay } from "@/lib/sydneyTime";
 import { durations, spacing, typography, useAppTheme } from "@/theme";
+
+type MemberForm = {
+  name: string;
+  email: string;
+  personalEmail: string;
+  metadata: Record<string, string>;
+  churchId: Id<"churches"> | null;
+};
+
+const EMPTY_MEMBER: MemberForm = { name: "", email: "", personalEmail: "", metadata: {}, churchId: null };
+
+const memberForm = (row: Partial<MemberForm> | null | undefined): MemberForm => ({
+  name: row?.name ?? "",
+  email: row?.email ?? "",
+  personalEmail: row?.personalEmail ?? "",
+  metadata: row?.metadata ?? {},
+  churchId: row?.churchId ?? null,
+});
 
 export function EditMemberSheet({
   visible,
@@ -125,30 +144,68 @@ export function EditMemberSheet({
       .filter(Boolean)
       .join(", ");
 
+  // Each field by the name a warning gives it.
+  const byLabel = (member: MemberForm, memberNotes: string): Record<string, unknown> => ({
+    name: member.name,
+    email: isStaffOverlay ? member.personalEmail : member.email,
+    church: member.churchId,
+    notes: memberNotes,
+    ...Object.fromEntries(metadataFields.map((f) => [f.key, member.metadata[f._id]])),
+  });
+  const typedByLabel = byLabel({ name, email, personalEmail, metadata, churchId }, notes);
+  const [clashed, setClashed] = useState<string[]>([]);
+  const savedByLabel = byLabel(memberForm(row), eventAttendance?.notes ?? "");
+  const clashing = clashed.filter((label) => !alike(typedByLabel[label], savedByLabel[label]));
+  // Once a field matches the saved one again, a later edit to it replaces nothing of theirs.
+  if (clashing.length < clashed.length) setClashed(clashing);
+  const noteClashes = useEffectEvent((from: { member: MemberForm; notes: string }) => {
+    if (submitting) return; // Our own save coming back.
+    const loaded = byLabel(from.member, from.notes);
+    const found = Object.keys(typedByLabel).filter((label) =>
+      editClashes(typedByLabel[label], loaded[label], savedByLabel[label])
+    );
+    if (found.length > 0) setClashed((labels) => [...new Set([...labels, ...found])]);
+  });
+
+  // The saved values the form was filled from, for the member it was filled for.
+  const filled = useRef<{ who: string; member: MemberForm; notes: string } | null>(null);
   useEffect(() => {
-    if (!visible) return;
-    if (memberId && row === undefined) return;
-    if (memberId && row) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset form when sheet opens
-      setName(row.name);
-      setEmail(row.email ?? "");
-      setPersonalEmail(row.personalEmail ?? "");
-      setMetadata(row.metadata ?? {});
-      setChurchId(row.churchId ?? null);
-    } else if (!memberId) {
-      setName(capitalizeMemberName(prefillName ?? ""));
-      setEmail("");
-      setPersonalEmail("");
-      setMetadata({});
-      setChurchId(null);
+    if (!visible) {
+      filled.current = null;
+      return;
     }
-    setNotes(eventAttendance?.notes ?? "");
+    // Still loading, or someone else deleted them while the form was open.
+    const who = memberId ?? "new";
+    if (memberId && (row === undefined || (row === null && filled.current?.who === who))) return;
+    const latest = memberId ? memberForm(row) : { ...EMPTY_MEMBER, name: capitalizeMemberName(prefillName ?? "") };
+    const latestNotes = eventAttendance?.notes ?? "";
+    const from = filled.current;
+    filled.current = { who, member: latest, notes: latestNotes };
+    if (from?.who === who) {
+      const { member, notes: loadedNotes } = from;
+      if (memberId) noteClashes(from);
+      // The saved member arrived again: keep what was typed.
+      setName((typed) => keepEdit(typed, member.name, latest.name));
+      setEmail((typed) => keepEdit(typed, member.email, latest.email));
+      setPersonalEmail((typed) => keepEdit(typed, member.personalEmail, latest.personalEmail));
+      setMetadata((typed) => keepRecordEdits(typed, member.metadata, latest.metadata));
+      setChurchId((typed) => keepEdit(typed, member.churchId, latest.churchId));
+      setNotes((typed) => keepEdit(typed, loadedNotes, latestNotes));
+      return;
+    }
+    setName(latest.name);
+    setEmail(latest.email);
+    setPersonalEmail(latest.personalEmail);
+    setMetadata(latest.metadata);
+    setChurchId(latest.churchId);
+    setNotes(latestNotes);
+    setClashed([]);
     setError(null);
     setDeleteOpen(false);
     setDeleteText("");
     setConfirmOpen(false);
     setMergeOpen(false);
-  }, [visible, memberId, row, eventAttendance?.attendanceId, eventAttendance?.notes, prefillName]);
+  }, [visible, memberId, row, eventAttendance?.notes, prefillName]);
 
   const sameText = (typed: string, saved: string | undefined) =>
     typed.trim().toLowerCase() === (saved ?? "").trim().toLowerCase();
@@ -291,12 +348,15 @@ export function EditMemberSheet({
         loading ? null : gone ? (
           <Btn title="Close" variant="ghost" onPress={onClose} />
         ) : (
-          <Btn
-            title="Save"
-            onPress={handleSave}
-            loading={submitting}
-            disabled={!dirty || !name.trim() || Boolean(staffEmailOwner) || sowAddress}
-          />
+          <View style={{ gap: spacing.sm }}>
+            <WarningBanner message={clashNote(clashing)} />
+            <Btn
+              title="Save"
+              onPress={handleSave}
+              loading={submitting}
+              disabled={!dirty || !name.trim() || Boolean(staffEmailOwner) || sowAddress}
+            />
+          </View>
         )
       }
     >
