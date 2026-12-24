@@ -697,9 +697,11 @@ export const update = mutation({
     const { startDate, endDate, sharingLevel } = checked.normalized;
     for (const row of rows) {
       const joined = row.status === "member" && row.email !== group.ownerEmail;
+      // Lowering the group's level lowers what each member agreed to, so raising it again asks them again.
+      const agreed = effectiveSharingLevel(sharingLevel, agreedLevel(group, row));
       const changes = {
         ...(row.groupEndDate !== endDate ? { groupEndDate: endDate } : {}),
-        ...(joined && sharingLevel !== group.sharingLevel && !row.sharingLevel ? { sharingLevel: group.sharingLevel } : {}),
+        ...(joined && sharingLevel !== group.sharingLevel && row.sharingLevel !== agreed ? { sharingLevel: agreed } : {}),
         ...(joined && startDate < group.startDate && !row.joinedOn ? { joinedOn: group.startDate } : {}),
       };
       if (Object.keys(changes).length > 0) await ctx.db.patch("devotionalGroupMembers", row._id, changes);

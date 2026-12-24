@@ -21,6 +21,7 @@ import { KEEPERS, SHOP_TABS, type Keeper, type Tab } from "./shopTabs";
 import { Days } from "./FarmPanels";
 import { GearShop } from "./plains/GearShop";
 import { TempleTab } from "./plains/Temple";
+import { isDungeonPlace } from "@shared/world";
 import { ClassTab } from "./plains/ClassTab";
 import { playEffect } from "./effects";
 
@@ -236,8 +237,8 @@ export const ShopPanel = ({
             </Pressable>
           ))}
         </Animated.View>
-        {tab === "temple" ? (
-          <TempleTab onAsked={onClose} />
+        {isDungeonPlace(tab) ? (
+          <TempleTab dungeon={tab} onAsked={onClose} />
         ) : tab === "class" ? (
           <ClassTab keeper={keeper} balance={balance} onDone={onBought} />
         ) : keeper === "wilfred" || keeper === "danielkim" || keeper === "wilfredcamp" ? (

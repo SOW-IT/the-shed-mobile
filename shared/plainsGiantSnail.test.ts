@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  isMiniKind,
   acceptClaim,
   addFighter,
   advance,
@@ -526,8 +527,8 @@ describe("Giant Snail in The Plains 3", () => {
     if (!boss) throw new Error("expected boss to spawn");
     field.monsters = [boss];
     // Neither phone said it knows the newer bosses in its hello, so neither sees them; only the old one misses the snail.
-    expect(field.fighters.old.unseen).toEqual([GIANT_SNAIL_KIND, ...SAID_BOSSES]);
-    expect(field.fighters.fresh.unseen).toEqual([...SAID_BOSSES]);
+    expect(field.fighters.old.unseen?.filter((kind) => !isMiniKind(kind))).toEqual([GIANT_SNAIL_KIND, ...SAID_BOSSES]);
+    expect(field.fighters.fresh.unseen?.filter((kind) => !isMiniKind(kind))).toEqual([...SAID_BOSSES]);
     Object.assign(boss, { bornAt: clock - 5000, x: 0, z: 1, hp: 840, chasing: "fresh", nextStompAt: clock + STEP_MS, restUntil: Infinity });
     Object.assign(field.fighters.fresh, { x: 0, z: 0, heading: 0, hp: 140 });
     Object.assign(field.fighters.old, { x: 0, z: 1.3, heading: Math.PI, hp: 140 });

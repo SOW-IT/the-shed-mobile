@@ -6,7 +6,7 @@ test("Sijin sells furniture and wallpaper only, and Josh everything for the farm
   expect(SHOP_TABS.sijin.map((tab) => tab.id)).toEqual(["furniture", "wallpaper", "class"]);
   expect(SHOP_TABS.josh.map((tab) => tab.id)).toEqual(["seeds", "animals", "sell", "class"]);
   expect(SHOP_TABS.wilfred.map((tab) => tab.id)).toEqual(["swords", "armour", "potions", "sell", "class"]);
-  expect(SHOP_TABS.joshq.map((tab) => tab.id)).toEqual(["class"]);
+  expect(SHOP_TABS.joshq.map((tab) => tab.id)).toEqual(["class", "cellar"]);
   expect(SHOP_TABS.danielkim.map((tab) => tab.id)).toEqual(["swords", "armour", "potions", "sell", "temple"]);
   // Buying animals and buying their feed (and name tags) sit together on one tab.
   expect(SHOP_TABS.josh.find((tab) => tab.id === "animals")?.label).toBe("Animals and feed");
