@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { BARE, canEquip, classLockOf, classOnlyLabel, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_DROP_CHANCE, GEAR_IDS, gearDropAt, gearDropsAt, gearOfSlot, gearSeen, hitTaken, isGearId, needsConfirm, ownedCount, sellPrice, statOf, swordDamage, damageScale, hitGrowth, weaponKindOf, type GearCatalogue, type GearId, type GearSpec } from "./plainsGear";
-import { isBossKind, MAX_LEVEL, MONSTERS, type MonsterKind } from "./plains";
+import { isMiniKind, isBossKind, MAX_LEVEL, MONSTERS, type MonsterKind } from "./plains";
 
 /** The shops' gear: all but what only a boss gives (the Crystal helmet). */
 const sold = (id: GearId) => (GEAR[id] as GearSpec).unsold !== true;
@@ -25,7 +25,7 @@ describe("Wilfred's catalogue", () => {
   });
 
   test("a full set cuts 30% to 45% off the touch of a monster at its level, at every tier, bosses aside (Daniel, 8 Dec)", () => {
-    const monsters = Object.entries(MONSTERS).filter(([kind]) => !isBossKind(kind as MonsterKind)).map(([, spec]) => spec);
+    const monsters = Object.entries(MONSTERS).filter(([kind]) => !isBossKind(kind as MonsterKind) && !isMiniKind(kind as MonsterKind)).map(([, spec]) => spec);
     const levels = [...new Set(monsters.map((m) => m.level))].sort((a, b) => a - b);
     const touchAt = (level: number) => {
       const here = monsters.filter((m) => m.level === level);
@@ -87,7 +87,7 @@ describe("Wilfred's catalogue", () => {
     ]);
     expect(soldOfSlot("helmet").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 10], [3, 15], [6, 25], [9, 35], [15, 50], [20, 70], [30, 100], [40, 140], [50, 200], [60, 280], [70, 390]]);
     expect(soldOfSlot("body").map((id) => [GEAR[id].level, GEAR[id].price])).toEqual([[1, 15], [3, 20], [6, 30], [9, 45], [15, 65], [20, 90], [30, 130], [40, 180], [50, 260], [60, 370], [70, 520]]);
-    expect(GEAR_IDS).toHaveLength(56);
+    expect(GEAR_IDS).toHaveLength(57);
   });
 
   test("the Crystal helmet, the Crystal Spider's own prize: Defence 20 at Lv. 65, a tier above Sunforged; no shop sells it and nothing else drops it; it sells for what a Sunforged helmet does (docs/plains/plans/caverns.md, \"Picked\", 7)", () => {
@@ -95,7 +95,7 @@ describe("Wilfred's catalogue", () => {
     expect(helmet).toMatchObject({ slot: "helmet", level: 65, defence: 20, tier: 10, unsold: true });
     expect(helmet.defence).toBeGreaterThan(GEAR["sunforged-helmet"].defence);
     expect(sellPrice("crystal-helmet")).toBe(sellPrice("sunforged-helmet"));
-    expect(GEAR_IDS.filter((id) => !sold(id))).toEqual(["crystal-helmet", "engineers-plate"]);
+    expect(GEAR_IDS.filter((id) => !sold(id))).toEqual(["crystal-helmet", "idol-mask", "engineers-plate"]);
     for (let level = 1; level <= MAX_LEVEL + 5; level++) for (const job of [undefined, "warrior", "archer", "rogue", "mage"] as const) expect(gearDropsAt(level, job), `Lv. ${level} ${job}`).not.toContain("crystal-helmet");
   });
 
@@ -256,7 +256,7 @@ describe("what you can wear", () => {
       "oak-bow": { slot: "sword", name: "Oak bow", level: 10, price: 80, tier: 3, damage: { min: 22, max: 28 }, job: "archer" },
       "mage-hat": { slot: "helmet", name: "Mage hat", level: 10, price: 50, tier: 3, defence: 4, job: "mage" },
     };
-    expect(GEAR_IDS).toHaveLength(56);
+    expect(GEAR_IDS).toHaveLength(57);
     expect(isGearId("oak-bow")).toBe(false);
     expect(canEquip("oak-bow", 10, "archer")).toBe(false);
     expect(canEquip("oak-bow", 10, "archer", catalogue)).toBe(true);

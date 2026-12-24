@@ -196,7 +196,7 @@ describe("week numbers and marks", () => {
   });
 
   test("the next weekly's form keeps the last one's times and days", () => {
-    const at = (d: number, h: number, m = 0) => new Date(2026, 9, d, h, m).getTime();
+    const at = (d: number, h: number, m = 0) => Date.UTC(2026, 9, d, h - 11, m);
     expect(nextWeeklyInputs({ dateStart: at(28, 18, 30), dateEnd: at(28, 20, 30) }, "2026-11-03")).toEqual({
       startDate: "2026-11-04",
       startTime: "18:30",
