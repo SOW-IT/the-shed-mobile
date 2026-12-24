@@ -6,28 +6,25 @@ import { USE_NATIVE_DRIVER, typography, useAppTheme } from "@/theme";
 import { Btn } from "./buttons";
 import { AppIcon, type AppIconName } from "./icon";
 import { FadeInView, SowSpinner } from "./primitives";
+import { sayOnce } from "./sayOnce";
 import { CHROME_MAX_FONT_SCALE, styles } from "./styles";
 
 export type ToastState = { text: string; tone?: "error" } | null;
 
-/**
- * Speaks `text` on iOS, which ignores the alert role and live regions that
- * Android and browsers read out. `shown` is a new value each time the same
- * words appear again.
- */
-const useSpokenOnIos = (text: string | null, shown: unknown = text) => {
-  useEffect(() => {
-    if (!text || Platform.OS !== "ios") return;
-    AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: true });
-  }, [text, shown]);
+/** Speaks `text` on iOS, which ignores the alert role and live regions that browsers read out. */
+const speakOnIos = (text: string) => {
+  if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: true });
 };
+const speakToast = sayOnce(speakOnIos);
 
 export const Toast = ({ toast }: { toast: ToastState }) => {
   const t = useAppTheme();
   const [opacity] = useState(() => new Animated.Value(0));
   const [lift] = useState(() => new Animated.Value(8));
   const [shown, setShown] = useState<ToastState>(null);
-  useSpokenOnIos(toast?.text ?? null, toast);
+  useEffect(() => {
+    if (toast) speakToast(toast.text, Date.now());
+  }, [toast]);
   useEffect(() => {
     if (!toast) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- drives the show animation
@@ -64,13 +61,16 @@ export const Toast = ({ toast }: { toast: ToastState }) => {
   );
 };
 
-export const ErrorBanner = ({ message }: { message: string | null }) => {
+/** `quiet`: not read out as it appears, for a hint that changes with each letter typed. */
+export const ErrorBanner = ({ message, quiet = false }: { message: string | null; quiet?: boolean }) => {
   const t = useAppTheme();
-  useSpokenOnIos(message);
+  useEffect(() => {
+    if (message && !quiet) speakOnIos(message);
+  }, [message, quiet]);
   return message ? (
     <View
-      accessibilityRole="alert"
-      accessibilityLiveRegion="polite"
+      accessibilityRole={quiet ? undefined : "alert"}
+      accessibilityLiveRegion={quiet ? "none" : "polite"}
       style={[styles.error, { backgroundColor: t.errorBackground }]}
     >
       <Ionicons name="alert-circle" size={16} color={t.errorText} />

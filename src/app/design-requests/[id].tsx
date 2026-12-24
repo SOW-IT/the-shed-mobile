@@ -188,6 +188,15 @@ export default function DesignRequestScreen() {
   const { request, can } = data;
   const run = (action: () => Promise<unknown>, after?: () => void) =>
     runBusy(busy, setBusy, setError, action, after);
+  // An error stays where it happened: opening or closing a sheet clears it.
+  const showDeclining = (open: boolean) => {
+    setError(null);
+    setDeclining(open);
+  };
+  const showCompleting = (open: boolean) => {
+    setError(null);
+    setCompleting(open);
+  };
   const unreadCount = unread[request._id] ?? 0;
 
   const downloadPdf = () =>
@@ -264,7 +273,7 @@ export default function DesignRequestScreen() {
                         variant="danger"
                         onPress={() => {
                           setReason("");
-                          setDeclining(true);
+                          showDeclining(true);
                         }}
                       />
                     </>
@@ -275,7 +284,7 @@ export default function DesignRequestScreen() {
                       icon="checkmark-done"
                       onPress={() => {
                         setNote("");
-                        setCompleting(true);
+                        showCompleting(true);
                       }}
                     />
                   ) : null}
@@ -321,7 +330,7 @@ export default function DesignRequestScreen() {
 
       <Sheet
         visible={declining}
-        onClose={() => setDeclining(false)}
+        onClose={() => showDeclining(false)}
         title="Decline design request"
         footer={
           <View style={{ gap: spacing.sm }}>
@@ -333,11 +342,11 @@ export default function DesignRequestScreen() {
               onPress={() =>
                 void run(
                   () => decline({ id: request._id, reason }),
-                  () => setDeclining(false)
+                  () => showDeclining(false)
                 )
               }
             />
-            <Btn title="Back" variant="ghost" onPress={() => setDeclining(false)} />
+            <Btn title="Back" variant="ghost" onPress={() => showDeclining(false)} />
           </View>
         }
       >
@@ -348,7 +357,7 @@ export default function DesignRequestScreen() {
 
       <Sheet
         visible={completing}
-        onClose={() => setCompleting(false)}
+        onClose={() => showCompleting(false)}
         title="Mark complete"
         footer={
           <View style={{ gap: spacing.sm }}>
@@ -358,11 +367,11 @@ export default function DesignRequestScreen() {
               onPress={() =>
                 void run(
                   () => complete({ id: request._id, note: note.trim() || undefined }),
-                  () => setCompleting(false)
+                  () => showCompleting(false)
                 )
               }
             />
-            <Btn title="Back" variant="ghost" onPress={() => setCompleting(false)} />
+            <Btn title="Back" variant="ghost" onPress={() => showCompleting(false)} />
           </View>
         }
       >

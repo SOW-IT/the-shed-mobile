@@ -88,6 +88,7 @@ export default function MusicScreen({ onBack }: { onBack?: () => void } = {}) {
     if (open?.kind === "exact") {
       setToast({
         text: `This recording was already requested (${open.status.toLowerCase()}).`,
+        tone: "error",
       });
       return;
     }
