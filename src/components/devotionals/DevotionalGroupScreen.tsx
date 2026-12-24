@@ -13,7 +13,7 @@ import {
   type ToastState,
   errorMessage,
 } from "@/components/ui";
-import { spokenState } from "@/lib/spokenState";
+import { spokenState } from "@/components/ui/spokenState";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { monthGrid, shiftMonth } from "@shared/calendar";

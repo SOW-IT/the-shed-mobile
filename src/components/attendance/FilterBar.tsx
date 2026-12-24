@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
-import { spokenState } from "@/lib/spokenState";
+import { spokenState } from "@/components/ui/spokenState";
 
 export function FilterBar({
   count,

@@ -10,7 +10,7 @@ import {
 } from "../../../shared/weeklyInsightsView";
 import { togglePicked } from "../../../shared/churches";
 import { keyed } from "@/lib/listKeys";
-import { spokenState } from "@/lib/spokenState";
+import { spokenState } from "@/components/ui/spokenState";
 import { Avatar, Btn, ReadableColumn, ScrollCap, SearchField } from "@/components/ui";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 

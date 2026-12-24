@@ -34,7 +34,7 @@ import { useCafeTheme } from "./cafe/cafeTheme";
 import { type BackGuard, useLeaveAsk } from "./useLeaveAsk";
 import { useRestartHold } from "@/hooks/useRestartHold";
 import { dropKept, readKept } from "@/lib/games/keptGameStore";
-import { spokenState } from "@/lib/spokenState";
+import { spokenState } from "@/components/ui/spokenState";
 import { useKeepGame } from "./useKeptGame";
 import { UpdateWaitingNote } from "./UpdateWaitingNote";
 

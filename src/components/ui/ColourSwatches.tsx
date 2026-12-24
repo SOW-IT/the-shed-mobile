@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { TAG_COLOUR_NAMES, tagColourHex, type TagColourName } from "@shared/attendanceTags";
 import { typography, useAppTheme, fixedColours } from "@/theme";
-import { spokenState } from "@/lib/spokenState";
+import { spokenState } from "./spokenState";
 
 const SWATCH = 32;
 

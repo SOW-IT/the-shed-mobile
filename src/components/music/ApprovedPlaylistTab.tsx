@@ -7,7 +7,7 @@ import {
 import { EmptyState, LoadingState } from "@/components/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePagedQuery } from "@/hooks/usePagedQuery";
-import { spokenState } from "@/lib/spokenState";
+import { spokenState } from "@/components/ui/spokenState";
 import { radius, spacing, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth } from "convex/react";

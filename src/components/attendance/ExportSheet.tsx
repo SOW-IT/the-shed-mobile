@@ -20,7 +20,7 @@ import {
   type ExportEventForCsv,
 } from "@/lib/attendanceCsv";
 import { downloadCsv } from "@/lib/csvDownload";
-import { spokenState } from "@/lib/spokenState";
+import { spokenState } from "@/components/ui/spokenState";
 import { DateInput } from "@/components/DateInputs";
 import {
   Btn,

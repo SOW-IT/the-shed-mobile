@@ -42,7 +42,7 @@ import { useCalendarView } from "@/hooks/useCalendarView";
 import { sydneyTime } from "@/lib/sydneyTime";
 import { visibleColour } from "@/lib/visibleColour";
 import { Card, FloatingBacking, IconButton, LoadingState, Muted, ReadableColumn, Screen, Segmented, Facts, Txt } from "@/components/ui";
-import { spokenState } from "@/lib/spokenState";
+import { spokenState } from "@/components/ui/spokenState";
 import { durations, radius, spacing, typography, useAppTheme } from "@/theme";
 import { HOME_LINKS } from "@shared/homeContent";
 

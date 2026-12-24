@@ -44,7 +44,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
 import { notify } from "@/lib/notify";
-import { spokenState } from "@/lib/spokenState";
+import { spokenState } from "@/components/ui/spokenState";
 import { HOME_LINKS } from "@shared/homeContent";
 
 type IconName = keyof typeof Ionicons.glyphMap;

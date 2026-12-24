@@ -12,7 +12,7 @@ import { segmentFont } from "./segmentFont";
 import { BADGE_MAX_FONT_SCALE, styles } from "./styles";
 import { useSwipeToClose } from "./swipeToClose";
 import { domNode } from "@/lib/webOnly";
-import { spokenState } from "@/lib/spokenState";
+import { spokenState } from "./spokenState";
 
 const MAX_WEB_MULTILINE_HEIGHT = 320;
 

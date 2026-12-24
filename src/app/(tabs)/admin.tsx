@@ -39,7 +39,7 @@ import { useAdminMutations } from "@/hooks/useAdminMutations";
 import { useGroupedProfiles } from "@/hooks/useGroupedProfiles";
 import { useRowIds } from "@/hooks/useRowIds";
 import { keysFor } from "@/lib/listKeys";
-import { spokenState } from "@/lib/spokenState";
+import { spokenState } from "@/components/ui/spokenState";
 import { sydneyDateTime } from "@/lib/sydneyTime";
 import {
   radius,

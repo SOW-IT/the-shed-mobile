@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { subgroupColour, subgroupLabel } from "../../../shared/rollcall";
 import { CampusMark } from "@/components/CampusMark";
 import { FadeInView, stagger } from "@/components/ui";
-import { spokenState } from "@/lib/spokenState";
+import { spokenState } from "@/components/ui/spokenState";
 import { spacing, useAppTheme } from "@/theme";
 
 const MARK = 40;

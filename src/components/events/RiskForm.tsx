@@ -32,7 +32,7 @@ import {
 } from "@/components/ui";
 import { keyed } from "@/lib/listKeys";
 import { openExternalLink } from "@/lib/openExternalLink";
-import { spokenState } from "@/lib/spokenState";
+import { spokenState } from "@/components/ui/spokenState";
 import { radius, spacing, typography, useAppTheme, fixedColours } from "@/theme";
 import { RiskRatingPill } from "./EventPills";
 import { LabelledField } from "./LabelledField";

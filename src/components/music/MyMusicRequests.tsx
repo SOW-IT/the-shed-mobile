@@ -29,7 +29,7 @@ import { useSpotifyPlaylist } from "./useSpotifyPlaylist";
 import { type SpotifySearchResult, useSpotifySearch } from "./useSpotifySearch";
 import { GuideSheet } from "@/components/ui/GuideSheet";
 import { keyed } from "@/lib/listKeys";
-import { spokenState } from "@/lib/spokenState";
+import { spokenState } from "@/components/ui/spokenState";
 
 export type MusicRequest = Doc<"musicRequests">;
 type SpotifySong = {

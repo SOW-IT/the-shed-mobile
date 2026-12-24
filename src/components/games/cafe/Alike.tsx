@@ -6,7 +6,7 @@
 import { ALIKE_PIECES, ALIKE_SIZE, alikeColour, alikeLeft, alikeName, alikeOwner, alikePlace, alikeTraits, alikeWinWords } from "@shared/cafeAlike";
 import { otherSide, type Side } from "@shared/cafeGames";
 import { REST_YAW, squareCentre, type Solid } from "@/lib/games/table3d";
-import { spokenState } from "@/lib/spokenState";
+import { spokenState } from "@/components/ui/spokenState";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
 import { useEffect, useState } from "react";

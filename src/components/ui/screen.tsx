@@ -4,7 +4,7 @@ import { Animated, Pressable, type ScrollViewInstance, Text, View } from "react-
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { USE_NATIVE_DRIVER, typography, useAppTheme, fixedColours } from "@/theme";
 import { FOOTER_MIN_CLEARANCE, footerClearance } from "@/lib/footerClearance";
-import { spokenState } from "@/lib/spokenState";
+import { spokenState } from "./spokenState";
 import { KeyboardScrollView, useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { FooterHeightContext } from "./buttons";
 import { Toast, ToastState } from "./feedback";

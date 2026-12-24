@@ -18,7 +18,7 @@ import { forgetCheckInDetails, loadCheckInDetails, loadDeviceKey, saveCheckInDet
 import { Btn, Card, EmptyState, ErrorBanner, errorMessage, Field, LoadingState, Muted, Screen } from "@/components/ui";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import { backOr } from "@/lib/goBack";
-import { spokenState } from "@/lib/spokenState";
+import { spokenState } from "@/components/ui/spokenState";
 import { HOME_LINKS } from "@shared/homeContent";
 
 type Device = { clientKey: string; details: CheckInDetails | null };

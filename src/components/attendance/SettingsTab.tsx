@@ -24,7 +24,7 @@ import {
   Sheet,
   Txt,
 } from "@/components/ui";
-import { spokenState } from "@/lib/spokenState";
+import { spokenState } from "@/components/ui/spokenState";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 
 type TagDraft = {

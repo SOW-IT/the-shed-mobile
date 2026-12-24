@@ -21,7 +21,7 @@ import { eventColour } from "@/components/calendar/categoryColours";
 import { visibleColour } from "@/lib/visibleColour";
 import { dayTitle } from "@/components/calendar/dayTitle";
 import { BAR_ROW, barColumn, EventBar, MoreLabel } from "@/components/calendar/EventBar";
-import { spokenState } from "@/lib/spokenState";
+import { spokenState } from "@/components/ui/spokenState";
 import { sydneyTime } from "@/lib/sydneyTime";
 import { radius, typography, useAppTheme } from "@/theme";
 
