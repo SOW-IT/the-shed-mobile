@@ -3396,8 +3396,9 @@ level, standing by someone to get them up, and one full reward a day, counted ap
 | Gear for your level and class | 1 in 2 | 1 in 10 |
 | Lamplighter's Coat | 1 in 10 | 1 in 50 |
 
-- **The rooms' monsters** pay 6% of that bar on top, so a first win is 80% against the temple's 65%. A later win is about 13%, near what
-  the same minutes of hunting pay from Lv. 65, so going again and again is no short cut.
+- **The rooms' monsters** pay 6% of that bar on top, so a first win is 80% against the temple's 65%. In the
+  model of `plainsPace.test.ts` a bar takes 33 minutes at Lv. 50 and 57 at Lv. 74, so a first win is worth 26 to 46 minutes of
+  hunting, and a later one 4 to 8, a little under what the run itself takes.
 - **Lamplighter's Coat** (`lamplighters-coat`): Lv. 50, Defence 19, as Dragonscale plate, in its own colour. No shop sells it.
 - **Older apps** have no Quarry tab and never answer its ready check, which calls the run off after 30 s.
 - **Pictures** are made by `scripts/plains-quarry-art.mjs`. The music is The Caverns' own.
