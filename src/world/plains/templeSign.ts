@@ -1,4 +1,5 @@
-import { DUNGEON_CHAMBERS, REVIVE_MS, type DungeonStage } from "../../../shared/plainsDungeon";
+import { topHp } from "../../../shared/plains";
+import { DUNGEON_CHAMBERS, isIdol, REVIVE_MS, type DungeonStage } from "../../../shared/plainsDungeon";
 import { IDOL_NAME, reviveHint, roomBanner, TEMPLE_COPY, TEMPLE_TITLE } from "../../../shared/plainsDungeonCopy";
 import { MAP_NAME_HEIGHT, type minimapLayout } from "./hudLayout";
 import type { FieldView } from "./usePlainsRoom";
@@ -6,22 +7,27 @@ import type { FieldView } from "./usePlainsRoom";
 const ALL_ARMS = 6;
 
 type Someone = Pick<FieldView["me"], "id" | "name" | "x" | "z" | "dead" | "reviveSince">;
-export type TempleView = Pick<FieldView, "now" | "dungeon"> & { me: Someone; others: readonly Someone[] };
+export type TempleView = Pick<FieldView, "now" | "dungeon"> & { me: Someone; others: readonly Someone[]; monsters: readonly Pick<FieldView["monsters"][number], "kind" | "hp" | "top">[] };
 
 type TempleSign = { stage: DungeonStage; title: string; count: string | null; hint: string | null; down: boolean };
 
 type Told = Pick<TempleSign, "title" | "count" | "hint">;
 
-const toldOf = ({ stage, chamber, left, arms, awake, until }: NonNullable<FieldView["dungeon"]>, now: number): Told => {
-  if (stage === "rest") return { title: TEMPLE_TITLE, count: until === undefined ? null : `${Math.max(0, Math.ceil((until - now) / 1000))}s`, hint: TEMPLE_COPY.rest };
-  if (stage === "boss") return awake ? { title: IDOL_NAME, count: null, hint: null } : { title: IDOL_NAME, count: `${arms} ${arms === 1 ? "arm" : "arms"} left`, hint: arms === ALL_ARMS ? TEMPLE_COPY.bodySealed : null };
+const idolHealth = (view: TempleView) => {
+  const idol = view.monsters.find((m) => isIdol(m.kind));
+  return idol && idol.hp > 0 ? `${Math.max(1, Math.round((100 * idol.hp) / topHp(idol.kind, idol.top)))}% health` : null;
+};
+
+const toldOf = ({ stage, chamber, left, arms, awake, until }: NonNullable<FieldView["dungeon"]>, view: TempleView): Told => {
+  if (stage === "rest") return { title: TEMPLE_TITLE, count: until === undefined ? null : `${Math.max(0, Math.ceil((until - view.now) / 1000))}s`, hint: TEMPLE_COPY.rest };
+  if (stage === "boss") return awake ? { title: IDOL_NAME, count: idolHealth(view), hint: null } : { title: IDOL_NAME, count: `${arms} ${arms === 1 ? "arm" : "arms"} left`, hint: arms === ALL_ARMS ? TEMPLE_COPY.bodySealed : null };
   if (stage === "chamber") return { title: roomBanner(chamber + 1), count: `${left} left`, hint: null };
   return { title: roomBanner(Math.min(DUNGEON_CHAMBERS.length, chamber + 2)), count: null, hint: chamber < 0 ? TEMPLE_COPY.gather : null };
 };
 
 export const templeSign = (view: TempleView | null): TempleSign | null => {
   if (!view?.dungeon) return null;
-  const told = toldOf(view.dungeon, view.now);
+  const told = toldOf(view.dungeon, view);
   const friend = view.me.dead ? undefined : view.others.find((other) => other.dead);
   return { stage: view.dungeon.stage, ...told, hint: friend ? reviveHint(friend.name) : told.hint, down: view.me.dead };
 };

@@ -6,8 +6,8 @@ import { downIn, sameDown, sameSign, templeSign, templeSignSpot, type TempleView
 type Body = TempleView["me"];
 const body = (id: string, extra: Partial<Body> = {}): Body => ({ id, name: id, x: 1, z: 2, dead: false, ...extra });
 const NOW = 100_000;
-const view = (dungeon: Partial<DungeonSeen> | null, me = body("Ada"), others: Body[] = []): TempleView =>
-  ({ now: NOW, me, others, ...(dungeon ? { dungeon: { stage: "chamber", chamber: 0, left: 0, arms: 0, awake: false, ...dungeon } } : {}) });
+const view = (dungeon: Partial<DungeonSeen> | null, me = body("Ada"), others: Body[] = [], monsters: TempleView["monsters"] = []): TempleView =>
+  ({ now: NOW, me, others, monsters, ...(dungeon ? { dungeon: { stage: "chamber", chamber: 0, left: 0, arms: 0, awake: false, ...dungeon } } : {}) });
 
 describe("the temple's counter", () => {
   it("shows only in the temple", () => {
@@ -21,6 +21,11 @@ describe("the temple's counter", () => {
     expect(templeSign(view({ stage: "boss", arms: 6 }))).toMatchObject({ count: "6 arms left", hint: TEMPLE_COPY.bodySealed });
     expect(templeSign(view({ stage: "boss", arms: 1 }))).toMatchObject({ count: "1 arm left", hint: null });
     expect(templeSign(view({ stage: "boss", awake: true }))).toMatchObject({ count: null });
+  });
+
+  it("shows the woken idol's health, which its own bar can't on a phone: it stands taller than the screen", () => {
+    const at = (hp: number) => templeSign(view({ stage: "boss", awake: true }, body("Ada"), [], [{ kind: "temple-idol", hp, top: 2000 }]))?.count;
+    expect([at(2000), at(1240), at(3), at(0)]).toEqual(["100% health", "62% health", "1% health", null]);
   });
 
   it("names the next room between rooms, never a fourth", () => {

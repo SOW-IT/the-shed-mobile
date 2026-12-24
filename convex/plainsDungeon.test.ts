@@ -127,6 +127,47 @@ describe("starting a run", () => {
   });
 });
 
+describe("a run still being asked", () => {
+  test("starting again while it waits keeps the same run", async () => {
+    const { as, runId } = await atTheOutpost();
+    await as.anna.mutation(api.plainsDungeon.ask, {});
+    const first = await runId("anna");
+    await as.anna.mutation(api.plainsDungeon.ask, {});
+    expect(await runId("anna")).toBe(first);
+  });
+
+  test("an answer to a run that is over changes nothing", async () => {
+    const { as, seen, runId } = await atTheOutpost();
+    await as.anna.mutation(api.plainsDungeon.ask, {});
+    const run = await runId("ben");
+    await as.ben.mutation(api.plainsDungeon.answer, { run, ready: false });
+    await as.ben.mutation(api.plainsDungeon.answer, { run, ready: true });
+    expect((await seen("anna")).run?.status).toBe("off");
+  });
+
+  test("a friend who joins another party's run leaves this one, which then goes away", async () => {
+    const { t, as, ids, seen } = await atTheOutpost();
+    await as.anna.mutation(api.plainsDungeon.ask, {});
+    const dan = asUser(t, "dan@sow.org.au");
+    await dan.mutation(api.world.join, {});
+    await reachLevel(t, "dan@sow.org.au", 45);
+    await dan.mutation(api.world.travel, { to: "outpost", teleport: true });
+    const danId = await t.run(async (ctx) => await ctx.db.insert("users", { email: "dan@sow.org.au" }));
+    await as.ben.mutation(api.plainsParty.leave, {});
+    await t.mutation(internal.plainsParty.joinParty, { host: danId, guest: ids.ben });
+    await dan.mutation(api.plainsDungeon.ask, {});
+    expect((await seen("ben")).run?.leaderId).toBe(danId);
+    await later(t, DUNGEON_READY_MS + 10);
+    expect((await seen("anna")).run).toBeNull();
+    expect((await seen("ben")).run).toMatchObject({ status: "off", off: { why: "timedOut" } });
+  });
+
+  test("someone signed out sees no run", async () => {
+    const { t } = await atTheOutpost();
+    expect(await t.query(api.plainsDungeon.mine, { day: "2026-12-24" })).toEqual({ fullReward: true, run: null });
+  });
+});
+
 describe("the temple is shut to everyone else", () => {
   test("no travelling, teleporting or room admission without a run", async () => {
     const { t, as, ids } = await atTheOutpost();

@@ -85,16 +85,17 @@ export const templeWon = async (ctx: MutationCtx, email: string, saved: Pick<Doc
 };
 
 const peopleOf = async (ctx: Ctx, party: PartyView): Promise<(DungeonMember & { email: string })[]> => {
-  const people = [];
-  for (const userId of party.members) {
-    const id = ctx.db.normalizeId("users", userId);
-    const email = (id && (await ctx.db.get("users", id)))?.email?.toLowerCase();
-    if (!email) continue;
-    const [profile, member] = await Promise.all([profileOf(ctx, email), memberByEmail(ctx, email)]);
-    const name = shortName(member?.name ?? (await nameFor(ctx, email)));
-    people.push({ userId, email, name, level: profile ? settledProgress(profile).level : 1, ...(member?.place ? { place: member.place } : {}) });
-  }
-  return people;
+  const people = await Promise.all(
+    party.members.map(async (userId) => {
+      const id = ctx.db.normalizeId("users", userId);
+      const email = (id && (await ctx.db.get("users", id)))?.email?.toLowerCase();
+      if (!email) return [];
+      const [profile, member, known] = await Promise.all([profileOf(ctx, email), memberByEmail(ctx, email), nameFor(ctx, email)]);
+      const name = shortName(member?.name ?? known);
+      return [{ userId, email, name, level: profile ? settledProgress(profile).level : 1, ...(member?.place ? { place: member.place } : {}) }];
+    }),
+  );
+  return people.flat();
 };
 
 const readyToGo = async (ctx: Ctx, me: string, party: PartyView | null) => {

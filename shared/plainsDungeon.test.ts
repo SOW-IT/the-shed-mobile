@@ -220,6 +220,19 @@ describe("a run", () => {
     expect(field.monsters.some((m) => m.called)).toBe(true);
   });
 
+  test("with two arms hurt, the mending arm heals the worse one first", () => {
+    const { field, run } = party(2);
+    toArms(field);
+    const [slam, sweep] = ["idol-slam", "idol-sweep"].map((kind) => field.monsters.find((m) => m.kind === kind));
+    if (!slam || !sweep) throw new Error("no arms");
+    slam.hp = Math.round(slam.hp * 0.8);
+    sweep.hp = Math.round(sweep.hp * 0.3);
+    const before = { slam: slam.hp, sweep: sweep.hp };
+    pass(field, run.mendAt - field.now + 2 * STEP_MS, unhurt(field));
+    expect(sweep.hp).toBeGreaterThan(before.sweep);
+    expect(slam.hp).toBe(before.slam);
+  });
+
   test("the body wakes when the arms are gone and gets angry at 30%", () => {
     const { field } = party(2);
     const { idol } = toIdol(field);
