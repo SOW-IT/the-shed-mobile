@@ -25,6 +25,7 @@ import {
   Txt,
 } from "@/components/ui";
 import { changedRows, clashNote } from "@/components/ui/keepEdits";
+import { spokenState } from "@/components/ui/spokenState";
 import { useDraftOver } from "@/components/ui/useDraftOver";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 
@@ -208,7 +209,7 @@ export function SettingsTab({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={open ? `${name}, hide details` : `${name}, show details`}
-                accessibilityState={{ expanded: open, disabled: !tag.id }}
+                {...spokenState({ expanded: open, disabled: !tag.id })}
                 disabled={!tag.id}
                 onPress={() => toggleExpanded(key)}
                 hitSlop={8}

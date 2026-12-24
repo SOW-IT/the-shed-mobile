@@ -42,6 +42,7 @@ import { useCalendarView } from "@/hooks/useCalendarView";
 import { sydneyTime } from "@/lib/sydneyTime";
 import { visibleColour } from "@/lib/visibleColour";
 import { Card, FloatingBacking, IconButton, LoadingState, Muted, ReadableColumn, Screen, Segmented, Facts, Txt } from "@/components/ui";
+import { spokenState } from "@/components/ui/spokenState";
 import { durations, radius, spacing, typography, useAppTheme } from "@/theme";
 import { HOME_LINKS } from "@shared/homeContent";
 
@@ -539,7 +540,7 @@ export function CalendarView({ onBack }: { onBack?: () => void } = {}) {
                     // The screen stays where it is; the day's events are just below the month.
                     onPress={() => setSelected(day.key)}
                     accessibilityRole="button"
-                    accessibilityState={{ selected: isSelected }}
+                    {...spokenState({ pressed: isSelected })}
                     accessibilityLabel={`${dayTitle(day.key)}, ${evs.length} event${evs.length === 1 ? "" : "s"}`}
                     style={[
                       styles.cell,

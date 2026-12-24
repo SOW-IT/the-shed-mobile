@@ -4,6 +4,7 @@ import { Animated, Pressable, type ScrollViewInstance, Text, View } from "react-
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { USE_NATIVE_DRIVER, typography, useAppTheme, fixedColours } from "@/theme";
 import { FOOTER_MIN_CLEARANCE, footerClearance } from "@/lib/footerClearance";
+import { spokenState } from "./spokenState";
 import { KeyboardScrollView, useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { FooterHeightContext } from "./buttons";
 import { Toast, ToastState } from "./feedback";
@@ -175,6 +176,7 @@ export const TabBar = ({
   });
   return (
     <View
+      accessibilityRole="tablist"
       style={[styles.tabBar, { borderBottomColor: t.separator }]}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
     >
@@ -185,7 +187,7 @@ export const TabBar = ({
             key={segment.key}
             style={styles.tab}
             accessibilityRole="tab"
-            accessibilityState={{ selected }}
+            {...spokenState({ selected })}
             onPress={() => onChange(segment.key)}
           >
             <View style={styles.tabLabelRow}>

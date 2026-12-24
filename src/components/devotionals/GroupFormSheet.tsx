@@ -1,5 +1,6 @@
 import { DateInput } from "@/components/DateInputs";
 import { Btn, ErrorBanner, Field, Muted, Sheet, errorMessage } from "@/components/ui";
+import { spokenState } from "@/components/ui/spokenState";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { shiftDay } from "@shared/calendar";
@@ -112,7 +113,7 @@ const GroupFormBody = ({
                 key={level}
                 onPress={() => setSharingLevel(level)}
                 accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
+                {...spokenState({ checked: selected })}
                 testID={`group-level-${level}`}
                 style={({ pressed }) => [
                   styles.levelRow,
