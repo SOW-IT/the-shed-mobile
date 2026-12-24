@@ -8,6 +8,44 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.246] - 2026-12-24
+
+### Added
+- **Beat: choose how fast the notes come down.** Speed is next to Timing, before a song and when you pause: from 0.5x to 3x, with a small road that shows it as you choose. Only the look changes. The music, when to tap, the scoring and the leaderboards stay the same, and 1x is the speed it always was. Your phone remembers it, signed in or not.
+
+## [2.17.245] - 2026-12-24
+
+### Fixed
+- **A failed roll-call action no longer shows a tick.** When a sign-in, sign-out, guest or edit fails, or a song request can't be deleted or asked for again, the message has a warning icon.
+- **Screen readers read errors out.** Error messages are announced when they appear, on iPhone and the web. On iPhone, the short messages at the bottom of the screen are too.
+- **An error from one sheet no longer follows you to another.** On requests, grievances and members, a failed action's message stayed after you closed its sheet, and showed again in the next one you opened.
+
+## [2.17.244] - 2026-12-24
+
+### Changed
+- test: two tests no longer depend on today's date (#1077)
+
+## [2.17.243] - 2026-12-24
+
+### Fixed
+- **On the web, typing an end time saves the time you typed.** For an event starting at 6 pm, typing 10:00 pm as the end saved 6:01 pm, because the field moved to the earliest allowed time while you were still typing. An end that's before the start is now caught when you save.
+
+## [2.17.242] - 2026-12-24
+
+### Fixed
+- **Mini Golf runs more smoothly in a browser.** The ball's trail and the see-through parts of a hole made a new full-screen picture in memory every frame. They now draw on one that's used again.
+
+## [2.17.241] - 2026-12-24
+
+### Changed
+- **Birds in The Plains stay closer.** Hawks, eagles and vultures no longer fly so far off before they attack. They don't attack any more often.
+- **One red circle for the eagle's attack.** The eagle's dashed outer ring is gone, and so is the shock wave that hurt you there: only the red circle hurts.
+
+## [2.17.240] - 2026-12-24
+
+### Changed
+- **The Plains: fewer monsters when few people are there.** On your own a map holds about 40% fewer monsters (The Plains 1 has 5, was 8; The Mountains 1 has 8, was 13), and with two or three people a few fewer. More come as soon as someone joins, and with four or more people nothing changes. Every kind of monster a map has is still there, bosses come as before, and quests, EXP, coins and drops are the same.
+
 ## [2.17.239] - 2026-12-24
 
 ### Changed

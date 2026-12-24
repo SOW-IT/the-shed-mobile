@@ -10,8 +10,8 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
-import { keysFor, teleport, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
-import { drinkIfHurt } from "../../lib/plainsFighter.mjs";
+import { teleport } from "../../lib/plainsBossCheck.mjs";
+import { drinkIfHurt, keysRound, nearestTo } from "../../lib/plainsFighter.mjs";
 import { FOURTH_ARMY, FOURTH_DANCE, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -28,7 +28,7 @@ const STAB = 1;
 /** How long, on the room's clock, each step of walking or stabbing lasts. */
 const STEP_MS = 250;
 /** How long the check hunts for a monster to hit before giving up. */
-const HUNT_MS = 25_000;
+const HUNT_MS = 45_000;
 /** The Rogue drinks one of the seed's Grand elixirs under this much HP while hunting: the boars felled them (CI, 18 to 21 Dec 2026). */
 const DRINK_BELOW = 200;
 
@@ -118,11 +118,10 @@ const hold = async (page, keys) => {
   for (const key of keys) await page.keyboard.up(key);
 };
 /**
- * Walks to the nearest monster and stabs it with the basic attack (Space), until `done` holds in the page or HUNT_MS
- * pass. Whether it held.
+ * Walks to the nearest monster, round the map's walls, and stabs it with the basic attack (Space), until `done` holds in
+ * the page or HUNT_MS pass. Whether it held.
  */
 const hunt = async (page, done) => {
-  const minusZ = await upIsMinusZ(page);
   const until = Date.now() + HUNT_MS;
   while (Date.now() < until) {
     if (await page.evaluate(done)) return true;
@@ -132,10 +131,8 @@ const hunt = async (page, done) => {
       await hold(page, []);
       continue;
     }
-    const near = monsters.reduce((best, m) => (Math.hypot(m.x - me.x, m.z - me.z) < Math.hypot(best.x - me.x, best.z - me.z) ? m : best));
-    const dx = near.x - me.x;
-    const dz = near.z - me.z;
-    await hold(page, Math.hypot(dx, dz) > STAB ? keysFor(dx, dz, 0.5, minusZ) : ["Space"]);
+    const near = nearestTo(me, monsters);
+    await hold(page, Math.hypot(near.x - me.x, near.z - me.z) > STAB ? await keysRound("highlands1", me, near) : ["Space"]);
   }
   return page.evaluate(done);
 };

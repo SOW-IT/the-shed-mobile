@@ -298,7 +298,7 @@ describe("the vulture circles high and drops bones on you", () => {
 
   test("three bones from further off than the hawk strafes, all three together hurting more than its touch, then it comes down", () => {
     if (!bones?.shots) throw new Error("expected bones");
-    expect(bones).toMatchObject({ windupMs: 600, flightMs: 550, shots: { count: 3, everyMs: 450 }, high: 2.7, lowMs: 2800, passes: 4 });
+    expect(bones).toMatchObject({ windupMs: 600, flightMs: 550, shots: { count: 3, everyMs: 450 }, high: 2.7, lowMs: 2800, passes: 3 });
     expect(bones.triggerRange).toBeGreaterThan(moveSpecOf("hawk", "charge")?.triggerRange ?? Infinity);
     expect(bones.damage.min).toBeLessThan(MONSTERS.vulture.touch.min);
     expect(3 * bones.damage.max).toBeGreaterThan(MONSTERS.vulture.touch.max);

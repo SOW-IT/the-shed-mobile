@@ -792,7 +792,7 @@ export default function EventAttendanceScreen() {
       cancelTransition(`signIn:${m.key}`);
       setLeavingUnsigned((prev) => withoutKey(prev, m.key));
       retryRow(m.key);
-      setToast({ text: errorMessage(e) });
+      setToast({ text: errorMessage(e), tone: "error" });
     };
     if (m.kind === "staff" && m.email) {
       void signIn({ eventId: evId, email: m.email }).catch(onFailure);
@@ -828,7 +828,7 @@ export default function EventAttendanceScreen() {
         setLeavingSignedIn((prev) => withoutKey(prev, key));
         retryRow(key);
       }
-      setToast({ text: errorMessage(e) });
+      setToast({ text: errorMessage(e), tone: "error" });
     };
     if (a.email) void signOut({ eventId: evId, email: a.email }).catch(onFailure);
     else if (a.memberId) void signOut({ eventId: evId, memberId: a.memberId }).catch(onFailure);
@@ -850,7 +850,7 @@ export default function EventAttendanceScreen() {
     if (!canEdit) return;
     hapticSelect();
     void signIn({ eventId: evId, memberId }).catch((e: unknown) =>
-      setToast({ text: errorMessage(e) })
+      setToast({ text: errorMessage(e), tone: "error" })
     );
     setSearch("");
   };
@@ -873,7 +873,7 @@ export default function EventAttendanceScreen() {
         setSearch((current) => (current === rawName ? "" : current));
       }
     } catch (e) {
-      setToast({ text: errorMessage(e) });
+      setToast({ text: errorMessage(e), tone: "error" });
     } finally {
       setAddingGuest(false);
     }
@@ -891,7 +891,7 @@ export default function EventAttendanceScreen() {
       // Another guest's name box may have opened while this one saved.
       setRenaming((current) => (current?.guestId === guestId ? null : current));
     } catch (e) {
-      setToast({ text: errorMessage(e) });
+      setToast({ text: errorMessage(e), tone: "error" });
     } finally {
       setSavingRename(false);
     }
@@ -902,7 +902,7 @@ export default function EventAttendanceScreen() {
     hapticSelect();
     setRemovingGuests((prev) => new Set(prev).add(guest._id));
     void removeGuest({ guestId: guest._id })
-      .catch((e: unknown) => setToast({ text: errorMessage(e) }))
+      .catch((e: unknown) => setToast({ text: errorMessage(e), tone: "error" }))
       .finally(() => setRemovingGuests((prev) => withoutKey(prev, guest._id)));
   };
 
@@ -925,7 +925,7 @@ export default function EventAttendanceScreen() {
       if (id) openMemberEdit(id);
     } catch (e) {
       console.error("ensureForStaff failed", e);
-      setToast({ text: errorMessage(e) });
+      setToast({ text: errorMessage(e), tone: "error" });
     }
   };
 

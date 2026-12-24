@@ -4,7 +4,6 @@ import { plains as colours } from "../palette";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { MONSTER_ART, SPOIL_ART } from "./plainsArt";
 import { depthOf, laneOnScreen, TILT, type PlainsCamera } from "./plainsCamera";
-import { EDGE_ONLY } from "./fxParts";
 
 type Spot = { x: number; z: number };
 
@@ -90,18 +89,7 @@ export const moveAim = (move: Move): Spot => move.shots?.at(-1)?.to ?? move.to;
 
 // Keep the outside edge on the room's hit radius. The symbols sit near the rim so
 // a fighter standing in the middle cannot hide the warning, even with the bird offscreen.
-const FlyerWarning = ({ kind, spec, r, k, fill }: { kind: MonsterKind; spec: MoveSpec; r: number; k: number; fill: number }) => {
-  // The eagle's shock wave: a second, wider ring round its mark, where whoever isn't in the mark is caught after.
-  if (spec.wave) {
-    const inner = r * (0.95 - fill * 0.58);
-    const outer = spec.wave.radius * k;
-    return (
-      <View style={styles.centre}>
-        <View style={{ ...EDGE_ONLY, position: "absolute", left: -inner, top: -inner * TILT, width: inner * 2, height: inner * 2 * TILT, borderRadius: inner, borderWidth: 2, borderColor: colours.stompRing }} />
-        <View testID="plains-move-wave" style={{ position: "absolute", left: -outer, top: -outer * TILT, width: outer * 2, height: outer * 2 * TILT, borderRadius: outer, borderWidth: 2, borderStyle: "dashed", borderColor: colours.stompRing, opacity: 0.35 + 0.5 * fill }} />
-      </View>
-    );
-  }
+const FlyerWarning = ({ kind, r, k, fill }: { kind: MonsterKind; r: number; k: number; fill: number }) => {
   if (kind === "bat") {
     return (
       <View style={styles.centre}>
@@ -126,14 +114,14 @@ const FlyerWarning = ({ kind, spec, r, k, fill }: { kind: MonsterKind; spec: Mov
   );
 };
 
-const Ring = ({ cam, at: spot, radius, fill, owner, kind, spec }: { kind?: MonsterKind; spec?: MoveSpec; cam: PlainsCamera; at: Spot; radius: number; fill: number; owner: number }) => {
+const Ring = ({ cam, at: spot, radius, fill, owner, kind }: { kind?: MonsterKind; cam: PlainsCamera; at: Spot; radius: number; fill: number; owner: number }) => {
   const at = cam.project([spot.x, 0, spot.z]);
   const width = radius * 2 * cam.k;
   const height = width * TILT;
   return (
     <View pointerEvents="none" style={[styles.ring, { left: at.x - width / 2, top: at.y - height / 2, width, height, borderRadius: width / 2 }]} testID={markId(owner)}>
       <View style={{ width: width * fill, height: height * fill, borderRadius: width / 2, backgroundColor: colours.stompFill }} />
-      {kind && spec ? <FlyerWarning kind={kind} spec={spec} r={width / 2} k={cam.k} fill={fill} /> : null}
+      {kind ? <FlyerWarning kind={kind} r={width / 2} k={cam.k} fill={fill} /> : null}
     </View>
   );
 };
@@ -165,9 +153,7 @@ export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCame
     );
   }
   const { wound, flown } = moveProgress(move, windupOf(spec, move), spec.flightMs, now);
-  // The eagle's mark, its shock wave's dashed ring with it, stays until the wave lands (Fable on #984).
-  const waveLeft = spec.wave ? move.at + windupOf(spec, move) + spec.flightMs + spec.wave.ms - now : 0;
-  if (flown >= 1 && waveLeft <= 0) return null;
+  if (flown >= 1) return null;
   const fill = Math.max(0.12, wound);
   if (spec.kind === "star") {
     return (
@@ -180,7 +166,7 @@ export const MoveMark = ({ cam, map, kind, move, now, owner }: { cam: PlainsCame
   }
   const shape = markShape(move.kind);
   if (shape === "none") return null;
-  if (shape === "ring") return <Ring kind={kind} spec={spec} cam={cam} at={move.to} radius={spec.radius} fill={fill} owner={owner} />;
+  if (shape === "ring") return <Ring kind={kind} cam={cam} at={move.to} radius={spec.radius} fill={fill} owner={owner} />;
   if (shape === "cone") return <Cone cam={cam} move={move} spec={spec} fill={fill} owner={owner} />;
   if (shape === "lanes") {
     return (
