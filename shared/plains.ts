@@ -1853,6 +1853,8 @@ type MapSpec = {
   shut?: ShutGate;
   /** Deep snow (The Mountains): walking through it is slower; the packed road between the gates is clear of it. */
   snow?: readonly SnowPatch[];
+  /** Streams (The Terraces): open ground that carries you downhill, towards the bottom of the map. */
+  streams?: readonly MapBox[];
   /** How many snowflakes fall over the screen (drawn only; Daniel, 9 Dec 5:31pm: light in The Mountains 1, thicker in 3). */
   snowfall?: number;
   keeper?: Spot;
@@ -2025,6 +2027,18 @@ export const DEEP_SNOW_PACE = 0.7;
 export const snowPatchAt = (map: PlainsMap, p: Spot) => PLAINS[map].snow?.find((patch) => ((p.x - patch.x) / patch.rx) ** 2 + ((p.z - patch.z) / patch.rz) ** 2 <= 1) ?? null;
 export const snowPace = (map: PlainsMap, p: Spot) => (snowPatchAt(map, p) ? DEEP_SNOW_PACE : 1);
 
+/**
+ * How fast a stream carries whoever stands in it downhill, in units a second (docs/plains/plans/new-area.md): about a
+ * third of a walk, so you can walk up it, and out of its side at any pace.
+ */
+export const STREAM_PACE = 0.7;
+const inStream = (map: PlainsMap, p: Spot) => PLAINS[map].streams?.some((stream) => p.x >= stream.minX && p.x <= stream.maxX && p.z >= stream.minZ && p.z <= stream.maxZ) ?? false;
+/**
+ * Where a stream has carried someone standing at `at` after `dt` seconds, or `at` itself on dry ground. The room and the
+ * phone's own prediction both use it, so they agree on every step. Monsters stand firm in the water.
+ */
+export const streamStep = (map: PlainsMap, at: Spot, dt: number): Spot => (inStream(map, at) ? moveTo(at, { x: at.x, z: at.z + STREAM_PACE * dt }, map) : at);
+
 export type TreeKind = "round" | "autumn" | "pine" | "palm" | "cactus" | "stalagmite" | "blossom" | "lantern";
 type FieldTree = Spot & { id: string; kind: TreeKind };
 export const TREE_EDGE_CLEAR = 3;
@@ -2117,6 +2131,9 @@ const FIRST_STEPS = drawnLayout({ round: 1, w: 30, d: 17, crowd: 1.2, boxes: [[0
 const TWIN_FALLS = drawnLayout({ round: 1, w: 32, d: 18, crowd: 1.2, boxes: [[9, 8.5, 14, 1]] });
 /** Three steps up the hill, back and forth. */
 const LANTERN_WALK = drawnLayout({ round: 1, w: 22, d: 26, crowd: 1.2, boxes: [[8, 8, 14, 1], [0, 17, 14, 1]] });
+/** A stream from the fence to the bottom of a map, its west bank `x` along the drawing. */
+const STREAM_WIDE = 2.2;
+const streamDown = ({ layout, at }: ReturnType<typeof drawnLayout>, x: number): MapBox => ({ minX: at(x, 0).x, maxX: at(x + STREAM_WIDE, 0).x, minZ: layout.edges.minZ, maxZ: layout.edges.maxZ });
 /** A round festival ground: the oldest tree at its back, its two near corners cut off by the hill. */
 const FESTIVAL_GROUND = drawnLayout({ round: 1, w: 28, d: 20, ovals: [[14, 0, 5, 3.6], [0, 20, 6, 5], [28, 20, 6, 5]] });
 const TREES_TERRACES1 = [[3.6, -4.2], [12, -3.6], [-10.6, 5.2], [-5.6, 5.8]] as const;
@@ -2570,6 +2587,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [{ to: "terraces2", ...FIRST_STEPS.at(0.8, 4), side: "W", title: "The Terraces 2" }],
     signpost: { ...FIRST_STEPS.at(26.6, 15), quests: "terraces1" },
     trees: fieldTrees("terraces1", ["blossom"], TREES_TERRACES1),
+    streams: [streamDown(FIRST_STEPS, 22.5)],
     maxKillsPerMinute: 20,
   },
   terraces2: {
@@ -2584,6 +2602,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     ],
     signpost: { ...TWIN_FALLS.at(28.4, 15.6), quests: "terraces2" },
     trees: fieldTrees("terraces2", ["blossom"], TREES_TERRACES2),
+    streams: [streamDown(TWIN_FALLS, 10.5), streamDown(TWIN_FALLS, 19.5)],
     maxKillsPerMinute: 20,
   },
   terraces3: {
@@ -2598,6 +2617,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     ],
     signpost: { ...LANTERN_WALK.at(20.2, 22.6), quests: "terraces3" },
     trees: [...fieldTrees("terraces3", ["blossom"], TREES_TERRACES3), ...fieldLanterns("terraces3", LANTERNS_TERRACES3)],
+    streams: [streamDown(LANTERN_WALK, 10)],
     maxKillsPerMinute: 20,
   },
   terraces4: {
@@ -7925,10 +7945,13 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
       continue;
     }
     const was = { x: f.x, z: f.z };
+    const knocked = f.push !== null;
     moveFighter(f, dt, field.map, field.now);
     // Which way they last stepped, for the cave wisp's lead: lock-on can turn them to face something else.
     if (f.walking && (was.x !== f.x || was.z !== f.z)) f.strideHeading = Math.atan2(f.x - was.x, f.z - was.z);
     else delete f.strideHeading;
+    // A knock carries them on its own.
+    if (!knocked) Object.assign(f, streamStep(field.map, { x: f.x, z: f.z }, dt));
     faceLock(field, f);
     casting(field, f, events);
     ultimateTick(field, f, events);

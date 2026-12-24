@@ -38,6 +38,10 @@ const AREA_DROP: Record<PlainsMap, 1 | 2 | null> = {
   metro2: 2,
   metro3: 2,
   metro4: 2,
+  terraces1: 2,
+  terraces2: 2,
+  terraces3: 2,
+  terraces4: 2,
 };
 
 /**

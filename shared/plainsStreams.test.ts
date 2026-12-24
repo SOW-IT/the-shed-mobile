@@ -1,0 +1,62 @@
+import { describe, expect, test } from "vitest";
+import { moveOwn, startOwn } from "../src/world/plains/predict";
+import { PLAINS, PLAINS_MAPS, STREAM_PACE, streamStep, walkStep, type PlainsMap } from "./plains";
+import { isBlocked } from "./plainsGround";
+import type { SeenFighter } from "./plainsRoom";
+import { WALK_SPEED } from "./world";
+
+const STREAMED = PLAINS_MAPS.filter((map) => PLAINS[map].streams);
+const midOf = (map: PlainsMap, n = 0) => {
+  const stream = PLAINS[map].streams?.[n];
+  if (!stream) throw new Error(`${map} has no stream ${n}`);
+  return { x: (stream.minX + stream.maxX) / 2, z: stream.minZ + 1 };
+};
+
+describe("streams (The Terraces)", () => {
+  test("only The Terraces 1 to 3 have them, and none reaches a gate, a signpost or where you arrive", () => {
+    expect(STREAMED).toEqual(["terraces1", "terraces2", "terraces3"]);
+    for (const map of STREAMED) {
+      const { streams = [], portals, signpost, start } = PLAINS[map];
+      for (const stream of streams) for (const spot of [...portals, start, ...(signpost ? [signpost] : [])]) expect(spot.x < stream.minX - 1 || spot.x > stream.maxX + 1, map).toBe(true);
+    }
+  });
+
+  test("one carries you downhill, and dry ground doesn't", () => {
+    const at = midOf("terraces1");
+    const carried = streamStep("terraces1", at, 1);
+    expect(carried.x).toBeCloseTo(at.x);
+    expect(carried.z).toBeCloseTo(at.z + STREAM_PACE);
+    expect(streamStep("terraces1", PLAINS.terraces1.start, 1)).toEqual(PLAINS.terraces1.start);
+    expect(streamStep("plains1", { x: 0, z: 0 }, 1)).toEqual({ x: 0, z: 0 });
+  });
+
+  test("you can walk up it, slowly", () => {
+    const at = midOf("terraces2");
+    const from = { x: at.x, z: at.z + 4 };
+    const walked = walkStep(from, { x: 0, z: -1 }, 0.1, "terraces2");
+    if (!walked) throw new Error("didn't walk");
+    expect(streamStep("terraces2", walked, 0.1).z).toBeCloseTo(from.z - 0.1 * (WALK_SPEED - STREAM_PACE));
+  });
+
+  test("it never puts anyone in a wall or off the map, however long they stand in it", () => {
+    for (const map of STREAMED)
+      for (const n of (PLAINS[map].streams ?? []).keys()) {
+        let at = midOf(map, n);
+        for (let i = 0; i < 600; i++) {
+          at = streamStep(map, at, 0.05);
+          expect(isBlocked(PLAINS[map].layout, at), map).toBe(false);
+        }
+        expect(at.z, map).toBeLessThanOrEqual(PLAINS[map].layout.edges.maxZ);
+      }
+  });
+
+  test("your phone drifts exactly as the room does", () => {
+    const at = midOf("terraces3");
+    const server = { ...at, heading: 0 } as SeenFighter;
+    const own = moveOwn(startOwn(server, 1000), { map: "terraces3", stick: null, walkTo: null, swinging: false }, 1050);
+    expect({ x: own.x, z: own.z }).toEqual(streamStep("terraces3", at, 0.05));
+    expect(own.walking).toBe(false);
+    const held = moveOwn(startOwn(server, 1000), { map: "terraces3", stick: null, walkTo: null, swinging: false, held: true }, 1050);
+    expect({ x: held.x, z: held.z }).toEqual(at);
+  });
+});

@@ -525,6 +525,10 @@ describe("places and the pads between them", () => {
       metro2: ["metro1", "metro3"],
       metro3: ["metro2", "metro4"],
       metro4: ["metro3"],
+      terraces1: ["terraces2"],
+      terraces2: ["terraces1", "terraces3"],
+      terraces3: ["terraces2", "terraces4"],
+      terraces4: ["terraces3"],
     });
     for (const place of PLACES.filter((p) => p !== "beach")) {
       for (const pad of PORTALS[place]) expect(PORTALS[pad.to].some((back) => back.to === place)).toBe(true);
