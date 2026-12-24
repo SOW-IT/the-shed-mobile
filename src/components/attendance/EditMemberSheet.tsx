@@ -340,12 +340,15 @@ export function EditMemberSheet({
         loading ? null : gone ? (
           <Btn title="Close" variant="ghost" onPress={onClose} />
         ) : (
-          <Btn
-            title="Save"
-            onPress={handleSave}
-            loading={submitting}
-            disabled={!dirty || !name.trim() || Boolean(staffEmailOwner) || sowAddress}
-          />
+          <View style={{ gap: spacing.sm }}>
+            <WarningBanner message={clashNote(clashing)} />
+            <Btn
+              title="Save"
+              onPress={handleSave}
+              loading={submitting}
+              disabled={!dirty || !name.trim() || Boolean(staffEmailOwner) || sowAddress}
+            />
+          </View>
         )
       }
     >
@@ -527,7 +530,6 @@ export function EditMemberSheet({
               </Txt>
             </View>
           ) : null}
-          <WarningBanner message={clashNote(clashing)} />
           <ErrorBanner message={error} />
           <Sheet
             visible={deleteOpen}
