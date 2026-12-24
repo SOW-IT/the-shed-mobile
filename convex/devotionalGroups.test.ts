@@ -818,11 +818,12 @@ describe("devotional group review checks", () => {
     expect((await ben.query(api.devotionalGroups.mySharingContext, { date: TODAY })).defaultGroupLevel).toBe("passage");
     expect((await ben.query(api.devotionalGroups.mySummary, { today: TODAY })).defaultGroupLevel).toBe("passage");
 
-    // Down and up again is still no more than Ben agreed to.
+    // Down and up again asks Ben again, even for the level he joined with.
     await change("count");
     expect(await row(BEN)).toMatchObject({ effectiveLevel: "count", passage: null });
     await change("everything");
-    expect(await row(BEN)).toMatchObject({ effectiveLevel: "passage", notes: null });
+    expect(await row(BEN)).toMatchObject({ effectiveLevel: "count", passage: null, notes: null });
+    expect(await row(ANNA)).toMatchObject({ effectiveLevel: "everything", notes: "my notes" });
 
     // Cara's invite showed Passage; the group shares Everything by the time she accepts.
     expect((await cara.query(api.devotionalGroups.mySummary, { today: TODAY })).invites).toMatchObject([{ groupId, sharingLevel: "everything" }]);
@@ -853,6 +854,34 @@ describe("devotional group review checks", () => {
     const mine = async (user: typeof anna) => (await user.query(api.devotionalGroups.mySummary, { today: TODAY })).groups[0]?.agreedLevel;
     expect(await mine(ben)).toBe("passage");
     expect(await mine(anna)).toBe("everything");
+  });
+
+  test("a level a member agreed to doesn't outlast the group's level going down", async () => {
+    const t = newConvex();
+    await seedUsers(t);
+    const [anna, ben] = [ANNA, BEN].map((email) => asUser(t, email));
+    const details = { name: "Romans", startDate: "2026-11-10", endDate: "2026-11-30" };
+    const { groupId } = await anna.mutation(api.devotionalGroups.create, { ...details, sharingLevel: "everything" });
+    await anna.mutation(api.devotionalGroups.invite, { groupId, email: BEN });
+    await ben.mutation(api.devotionalGroups.respondInvite, { groupId, accept: true, sharingLevel: "everything" });
+    const change = (sharingLevel: "count" | "passage" | "everything", over = {}) =>
+      anna.mutation(api.devotionalGroups.update, { groupId, ...details, sharingLevel, ...over });
+    const bens = async () => (await ben.query(api.devotionalGroups.mySummary, { today: TODAY })).groups[0]?.agreedLevel;
+
+    await change("everything", { name: "Romans 8" });
+    expect(await bens()).toBe("everything");
+    await change("count");
+    await change("passage");
+    expect(await bens()).toBe("count");
+    await change("everything");
+    expect(await bens()).toBe("count");
+    await ben.mutation(api.devotionalGroups.agreeToSharingLevel, { groupId, sharingLevel: "everything" });
+    expect(await bens()).toBe("everything");
+
+    // A group already lowered while Ben's row still held the higher level.
+    await t.run((ctx) => ctx.db.patch("devotionalGroups", groupId, { sharingLevel: "passage" }));
+    await change("everything");
+    expect(await bens()).toBe("passage");
   });
 
   test("a broken or foreign group link shows nothing instead of failing", async () => {
