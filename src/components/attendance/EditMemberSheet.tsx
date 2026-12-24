@@ -37,7 +37,7 @@ import {
   Txt,
   WarningBanner,
 } from "@/components/ui";
-import { keepEdit, keepRecordEdits } from "@/lib/keepEdits";
+import { keepEdit, keepRecordEdits } from "@/components/ui/keepEdits";
 import { sydneyDay } from "@/lib/sydneyTime";
 import { durations, spacing, typography, useAppTheme } from "@/theme";
 
