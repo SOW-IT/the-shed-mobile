@@ -312,7 +312,8 @@ export const DevotionalGroupScreen = ({
   const pokeWaitMs = Math.max(0, pokeAgainAt - now);
   const canSeePoke = todayInRange && group.meDoneToday && group.pokeableCount > 0;
 
-  const asksForMore = effectiveSharingLevel(group.sharingLevel, group.personalSharingLevel) !== group.effectiveMyLevel;
+  const wouldShare = effectiveSharingLevel(group.sharingLevel, group.personalSharingLevel);
+  const asksForMore = wouldShare !== group.effectiveMyLevel;
   const shareMore = async () => {
     setError(null);
     setResponding(true);
@@ -374,7 +375,7 @@ export const DevotionalGroupScreen = ({
           </Muted>
           <ErrorBanner message={error} />
           <Btn
-            title={`Share ${SHARING_LEVEL_LABELS[group.sharingLevel].toLowerCase()}`}
+            title={`Share ${SHARING_LEVEL_LABELS[wouldShare].toLowerCase()}`}
             variant="tonal"
             loading={responding}
             onPress={() => void shareMore()}
