@@ -1435,7 +1435,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
   },
   "temple-idol-angry": {
     ...idolArm("The Many-Handed Idol", "Many-Handed Idols", {}),
-    stomp: { windupMs: 1000, radius: 3.9, triggerRange: 3.7, damage: { min: 195, max: 218 }, knockback: 1.8, gapMs: { min: 1500, max: 3000 }, again: { windupMs: BUMP_GUARD_MS } },
+    stomp: { windupMs: 1300, radius: 3.9, triggerRange: 3.7, damage: { min: 195, max: 218 }, knockback: 1.8, gapMs: { min: 1500, max: 3000 }, again: { windupMs: BUMP_GUARD_MS } },
     moves: [
       { kind: "barrage", windupMs: 650, flightMs: 600, gapMs: { min: 1500, max: 3000 }, triggerRange: 18, reach: 18, radius: 1.3, damage: { min: 126, max: 140 }, knockback: 0.6, shots: { count: 8, everyMs: 380 } },
       { kind: "star", windupMs: 950, flightMs: 450, gapMs: { min: 1500, max: 3000 }, triggerRange: 18, reach: 9, radius: 1.2, damage: { min: 138, max: 154 }, knockback: 1, rays: { count: 8, at: [3, 6, 9] }, volleys: 2 },
@@ -4387,6 +4387,7 @@ const dungeonKit = (field: Field, run: DungeonRun, ground: DungeonGround): Dunge
   topHp: (f) => maxHp(f.level, f.job),
   bar: dungeonBar(run.level),
   topOf: (m) => topHp(m.kind, m.top),
+  hpOf: (kind) => dungeonHp(kind, run.level, run.size),
   spawn: (kind, at, sealed) => {
     const hp = dungeonHp(kind, run.level, run.size);
     const spot = inBounds(at, field.map);

@@ -1096,7 +1096,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const ws = socket.current;
         // Close a socket still opening too, or its hello would join the room while you're away (agy on #764).
         if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
-          if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: "leave", fled: false } satisfies ClientMessage));
+          if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: "leave", fled: false, away: true } satisfies ClientMessage));
           ws.close();
         }
       } else if (state === "active" && away) {

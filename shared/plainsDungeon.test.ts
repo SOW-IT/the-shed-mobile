@@ -10,6 +10,8 @@ import {
   DUNGEON_CHAMBERS,
   DUNGEON_GATHER_MS,
   DUNGEON_GONE_MS,
+  leaveDungeon,
+  REVIVE_GRACE_MS,
   DUNGEON_LOST_MS,
   DUNGEON_MASK,
   DUNGEON_ONWARD_MS,
@@ -99,14 +101,18 @@ const toArms = (field: Field) => {
   pass(field, DUNGEON_REST_MS);
 };
 
-const toIdol = (field: Field) => {
-  toArms(field);
+const toIdolFrom = (field: Field) => {
   while (field.monsters.some((m) => isIdolArm(m.kind))) fell(field, field.monsters.filter((m) => isIdolArm(m.kind))[0]);
   pass(field, STEP_MS);
   const idol = field.monsters.find((m) => isIdol(m.kind));
   if (!idol) throw new Error("no idol");
   field.monsters = [idol];
   return { idol };
+};
+
+const toIdol = (field: Field) => {
+  toArms(field);
+  return toIdolFrom(field);
 };
 
 const said = (events: readonly FieldEvent[]) => events.flatMap((e) => (e.kind === "temple" ? [e.what] : []));
@@ -344,13 +350,26 @@ describe("going down", () => {
     expect(p0.hp).toBeGreaterThan(0);
   });
 
+  test("being knocked aside for a second doesn't start it again", () => {
+    const { field } = party(2);
+    knockOut(field, "p0");
+    const { p0, p1 } = field.fighters;
+    pass(field, 1500);
+    Object.assign(p1, { x: p0.x + 4, z: p0.z });
+    pass(field, REVIVE_GRACE_MS - 500);
+    expect(p0.dead).toBe(true);
+    Object.assign(p1, { x: p0.x + 0.5, z: p0.z });
+    pass(field, 1000);
+    expect(p0.dead).toBe(false);
+  });
+
   test("walking off before three seconds starts it again", () => {
     const { field } = party(2);
     knockOut(field, "p0");
     const { p0, p1 } = field.fighters;
     pass(field, 2000);
     Object.assign(p1, { x: p0.x + 4, z: p0.z });
-    pass(field, 200);
+    pass(field, REVIVE_GRACE_MS + 200);
     expect(p0.reviveSince).toBeUndefined();
     Object.assign(p1, { x: p0.x + 0.5, z: p0.z });
     pass(field, 2000);
@@ -435,4 +454,15 @@ describe("a phone that drops for a moment", () => {
     expect(paid).toEqual([{ p1: idolExp(expToNext(LEVEL), true) }]);
     expect(events.filter((e) => e.kind === "temple" && e.what === "won")).toHaveLength(1);
   });
+});
+
+test("when someone leaves for good, the idol wakes with the health for those still there", () => {
+  const { field, run } = party(3);
+  toArms(field);
+  const top = () => field.monsters.find((m) => isIdol(m.kind))?.top;
+  expect(top()).toBe(dungeonHp(IDOL_KIND, LEVEL, 3));
+  removeFighter(field, "p2");
+  leaveDungeon(run);
+  toIdolFrom(field);
+  expect(top()).toBe(dungeonHp(IDOL_KIND, LEVEL, 2));
 });

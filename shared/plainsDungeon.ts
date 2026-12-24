@@ -28,7 +28,8 @@ export const DUNGEON_GONE_MS = 30_000;
 export const REVIVE_MS = 3000;
 export const REVIVE_REACH = 1.3;
 const REVIVE_SHARE = 0.4;
-const REVIVE_SAFE_MS = 2000;
+const REVIVE_SAFE_MS = 3000;
+export const REVIVE_GRACE_MS = 1500;
 const LOST_LEAVES_SHARE = 0.3;
 
 export const IDOL_KIND: MonsterKind = "temple-idol";
@@ -57,8 +58,8 @@ const TOUCH_A_LEVEL = 2.08;
 const touchAt = (level: number) => TOUCH_AT_0 + TOUCH_A_LEVEL * level;
 export const levelStrength = (own: number, level: number | undefined) => (level === undefined ? 1 : touchAt(level) / touchAt(own));
 
-const DUNGEON_ROOMS_EXP = 0.15;
-export const DUNGEON_IDOL_EXP = 0.5;
+const DUNGEON_ROOMS_EXP = 0.06;
+export const DUNGEON_IDOL_EXP = 0.59;
 const DUNGEON_LATER_EXP = 0.25;
 const GEAR_CHANCE = { first: 1 / 2, later: 1 / 10 } as const;
 const MASK_CHANCE = { first: 1 / 10, later: 1 / 50 } as const;
@@ -104,6 +105,7 @@ export type DungeonRun = {
   first: Record<string, boolean>;
   gone: Record<string, number>;
   owed: Record<string, true>;
+  helped: Record<string, number>;
 };
 export type DungeonReward = { exp: number; gear: GearId[]; first: boolean };
 export type DungeonEvent =
@@ -112,13 +114,14 @@ export type DungeonEvent =
   | { kind: "down"; fighter: string }
   | { kind: "revived"; fighter: string; by?: string };
 
-export type DungeonSeen = { stage: DungeonStage; chamber: number; left: number; arms: number; awake: boolean; until?: number };
+export type DungeonSeen = { stage: DungeonStage; chamber: number; wave: number; left: number; arms: number; awake: boolean; until?: number };
 export const dungeonSeen = (field: Pick<Field, "dungeon" | "monsters">): DungeonSeen | null => {
   const run = field.dungeon;
   if (!run) return null;
   return {
     stage: run.stage,
     chamber: run.chamber,
+    wave: run.wave,
     left: field.monsters.filter((m) => !isIdol(m.kind) && !isIdolArm(m.kind)).length,
     arms: field.monsters.filter((m) => isIdolArm(m.kind)).length,
     awake: run.awake,
@@ -142,6 +145,7 @@ export const startDungeon = (start: DungeonStart, now: number): DungeonRun => ({
   first: {},
   gone: {},
   owed: {},
+  helped: {},
 });
 
 const beside = (at: Spot, n: number): Spot => ({ x: at.x + ((n % 4) - 1.5) * 0.9, z: at.z });
@@ -153,6 +157,9 @@ export const isWithParty = (run: Pick<DungeonRun, "chamber">, ground: DungeonGro
   const { box } = roomNow(run, ground);
   return x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ;
 };
+export const leaveDungeon = (run: DungeonRun) => {
+  run.size = sizeOf(run.size - 1);
+};
 const mayReturn = (run: DungeonRun, now: number) => Object.keys(run.gone).filter((id) => now - run.gone[id] < DUNGEON_GONE_MS);
 
 export type DungeonKit = {
@@ -162,6 +169,7 @@ export type DungeonKit = {
   bar: number;
   spawn: (kind: MonsterKind, at: Spot, sealed?: boolean) => Monster;
   topOf: (m: Monster) => number;
+  hpOf: (kind: MonsterKind) => number;
   carry: (f: Fighter, to: Spot) => void;
   safe: (f: Fighter, ms: number) => void;
   gearFor: (f: Fighter) => GearId;
@@ -182,9 +190,10 @@ const helpUp = (field: Field, run: DungeonRun, kit: DungeonKit, events: FieldEve
     if (!f.dead) continue;
     const helper = people.find((o) => !o.dead && !o.away && Math.hypot(o.x - f.x, o.z - f.z) <= REVIVE_REACH);
     if (!helper) {
-      delete f.reviveSince;
+      if (field.now - (run.helped[f.id] ?? 0) > REVIVE_GRACE_MS) delete f.reviveSince;
       continue;
     }
+    run.helped[f.id] = field.now;
     f.reviveSince ??= field.now;
     if (field.now - f.reviveSince >= REVIVE_MS) getUp(run, f, REVIVE_SHARE, kit, events, helper.id);
   }
@@ -297,6 +306,8 @@ const fightIdol = (field: Field, run: DungeonRun, kit: DungeonKit, events: Field
     }
     run.awake = true;
     delete idol.sealed;
+    idol.hp = kit.hpOf(idol.kind);
+    idol.top = idol.hp;
     idol.nextMoveAt = field.now + 1500;
     idol.nextStompAt = field.now + 1500;
     events.push({ kind: "temple", what: "wakes" });

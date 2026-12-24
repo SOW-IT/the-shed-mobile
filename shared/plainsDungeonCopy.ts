@@ -13,6 +13,7 @@ export const TEMPLE_COPY = {
   rewardLossNote: "A lost run does not use up today's full reward, so feel free to try again.",
   start: "Start run",
   readyBody: "Head into The Sunken Temple with your party? It takes 10 to 15 minutes.",
+  readyRule: "If a friend goes down, stand next to them for 3 seconds to revive them.",
   readyYes: "I'm ready",
   readyNo: "Not now",
   waiting: "All set. Waiting on the rest of your party.",
@@ -20,7 +21,7 @@ export const TEMPLE_COPY = {
   roomCleared: "Room cleared. The way opens. Going on together.",
   gather: "Gather up. The first monsters are on their way.",
   rest: "Quiet room. Catch your breath while your HP comes back.",
-  boss: "The Many-Handed Idol stirs ahead. Ready yourselves.",
+  boss: "The Many-Handed Idol stirs. Bring down its 6 arms.",
   bodySealed: "The body can't be hurt while any arms are still up.",
   bodyWakes: "All 6 arms are gone. The Idol wakes and moves faster.",
   bodyAngry: "The Idol is angry now. Hold steady, you're nearly there.",
@@ -47,6 +48,7 @@ export const readyTitle = (leader: string) => `${leader} wants to start a run`;
 export const offCopy = ({ why, name }: { why: "calledOff" | "timedOut"; name: string }) =>
   why === "calledOff" ? `${name} isn't ready just now. Run called off.` : `${name} did not answer in time. Their app might need an update.`;
 export const roomBanner = (n: number) => `Room ${n} of 3`;
+export const waveCount = (wave: number, waves: number, left: number) => `Wave ${wave} of ${waves}, ${left} left`;
 export const reviveHint = (name: string) => `Stand next to ${name} for 3 seconds to revive.`;
 export const wonCopy = (exp: number, first: boolean) =>
   first ? `Today's full reward is yours. You earned ${exp.toLocaleString("en-AU")} EXP.` : `You earned ${exp.toLocaleString("en-AU")} EXP, a smaller reward since you already claimed today's first win.`;

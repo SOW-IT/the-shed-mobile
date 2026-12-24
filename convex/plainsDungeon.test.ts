@@ -353,3 +353,16 @@ test("a temple room nobody went into goes with its run", async () => {
   await t.mutation(internal.plainsDungeon.clear, { run });
   expect(await temples()).toEqual([]);
 });
+
+test("in the room: a phone put away keeps its place in the run, while pressing Leave makes the run smaller", async () => {
+  const { ids, room, enter, pass, running } = await inTheTemple(1);
+  await enter("anna");
+  await enter("ben");
+  pass(DUNGEON_GATHER_MS + 200);
+  await room.message("ben", JSON.stringify({ t: "leave", fled: false, away: true }));
+  expect([running().run.size, Object.keys(running().run.gone)]).toEqual([2, [ids.ben]]);
+  await enter("ben", true);
+  expect([running().run.size, running().run.gone]).toEqual([2, {}]);
+  await room.message("ben", JSON.stringify({ t: "leave", fled: false }));
+  expect([running().run.size, running().run.gone]).toEqual([1, {}]);
+});

@@ -124,6 +124,7 @@ export const TempleRun = ({ entering, onEnter }: { entering: boolean; onEnter: (
       <PopIn style={styles.card} testID="temple-ready">
         <Text style={styles.title}>{run.status === "running" || run.me === run.leaderId ? TEMPLE_TITLE : readyTitle(leader?.name ?? "Your leader")}</Text>
         <Text style={styles.cardText}>{run.status === "running" ? TEMPLE_COPY.allReady : mine?.ready ? TEMPLE_COPY.waiting : TEMPLE_COPY.readyBody}</Text>
+        <Text style={styles.cardSmall}>{TEMPLE_COPY.readyRule}</Text>
         <View style={styles.members}>
           {run.members.map((member) => (
             <View key={member.userId} style={[styles.member, member.ready || run.status === "running" ? styles.memberReady : null]} accessible accessibilityLabel={`${member.name}, ${member.ready ? "ready" : "not ready yet"}`}>
@@ -215,7 +216,7 @@ export const TempleHud = ({ frames, at, reward, leaving, onLeave }: { frames: Fr
         {sign.hint ? <Text style={styles.pillHint}>{sign.hint}</Text> : null}
       </View>
       {sign.down ? (
-        <View pointerEvents="none" style={styles.over} testID="temple-you-down">
+        <View pointerEvents="none" style={styles.overTop} testID="temple-you-down">
           <View style={styles.downCard}>
             <Text style={styles.downTitle}>{TEMPLE_COPY.downTitle}</Text>
             <Text style={styles.downBody}>{TEMPLE_COPY.downBody}</Text>
@@ -241,10 +242,12 @@ const styles = StyleSheet.create({
   start: { height: 44, paddingHorizontal: 18, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
   startText: { color: hud.onAccent, fontWeight: "800", fontSize: 15 },
   over: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
+  overTop: { ...StyleSheet.absoluteFill, alignItems: "center" },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: hud.scrim, alignItems: "center", justifyContent: "center" },
   card: { backgroundColor: hud.card, borderRadius: 20, paddingVertical: 18, paddingHorizontal: 22, alignItems: "center", gap: 8, minWidth: 260, maxWidth: 400 },
   title: { color: garden.ink, fontSize: 18, fontWeight: "800", textAlign: "center" },
   cardText: { color: garden.ink, fontSize: 14.5, lineHeight: 20, textAlign: "center" },
+  cardSmall: { color: garden.ink, fontSize: 13, lineHeight: 18, textAlign: "center" },
   cardError: { color: colours.hp, fontSize: 13, fontWeight: "700", textAlign: "center" },
   members: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 6 },
   member: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, borderWidth: 1.5, borderColor: hud.primary },
@@ -267,6 +270,6 @@ const styles = StyleSheet.create({
   pillCount: { color: colours.exp, fontSize: 13, fontWeight: "800" },
   pillHint: { color: hud.card, fontSize: 12.5, fontWeight: "600" },
   downBody: { color: hud.card, fontSize: 12.5, fontWeight: "600", textAlign: "center" },
-  downCard: { marginTop: 90, alignItems: "center", gap: 2, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 16, maxWidth: 330, backgroundColor: colours.pill },
+  downCard: { marginTop: 100, alignItems: "center", gap: 2, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 16, maxWidth: 330, backgroundColor: colours.pill },
   downTitle: { color: colours.hurt, fontSize: 17, fontWeight: "900" },
 });

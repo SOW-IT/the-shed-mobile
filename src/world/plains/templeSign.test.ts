@@ -7,7 +7,7 @@ type Body = TempleView["me"];
 const body = (id: string, extra: Partial<Body> = {}): Body => ({ id, name: id, x: 1, z: 2, dead: false, ...extra });
 const NOW = 100_000;
 const view = (dungeon: Partial<DungeonSeen> | null, me = body("Ada"), others: Body[] = [], monsters: TempleView["monsters"] = []): TempleView =>
-  ({ now: NOW, me, others, monsters, ...(dungeon ? { dungeon: { stage: "chamber", chamber: 0, left: 0, arms: 0, awake: false, ...dungeon } } : {}) });
+  ({ now: NOW, me, others, monsters, ...(dungeon ? { dungeon: { stage: "chamber", chamber: 0, wave: 1, left: 0, arms: 0, awake: false, ...dungeon } } : {}) });
 
 describe("the temple's counter", () => {
   it("shows only in the temple", () => {
@@ -16,7 +16,7 @@ describe("the temple's counter", () => {
   });
 
   it("counts a room's monsters, the rest's seconds and the idol's arms", () => {
-    expect(templeSign(view({ chamber: 1, left: 4 }))).toMatchObject({ title: "Room 2 of 3", count: "4 left" });
+    expect(templeSign(view({ chamber: 1, wave: 2, left: 4 }))).toMatchObject({ title: "Room 2 of 3", count: "Wave 2 of 3, 4 left" });
     expect(templeSign(view({ stage: "rest", chamber: 2, until: NOW + 12_400 }))).toMatchObject({ count: "13s", hint: TEMPLE_COPY.rest });
     expect(templeSign(view({ stage: "boss", arms: 6 }))).toMatchObject({ count: "6 arms left", hint: TEMPLE_COPY.bodySealed });
     expect(templeSign(view({ stage: "boss", arms: 1 }))).toMatchObject({ count: "1 arm left", hint: null });
