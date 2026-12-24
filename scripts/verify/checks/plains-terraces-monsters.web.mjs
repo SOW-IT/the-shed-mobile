@@ -1,0 +1,107 @@
+#!/usr/bin/env node
+// The Blossom Terraces' six monsters (docs/plains/plans/new-area.md, the build, PR 2): a Lv. 43 Warrior in each map,
+// where the seed last saw it, strikes one of each kind that lives there, stands by it, and waits for its own attack to
+// be warned of on the ground. Each warning is photographed.
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright";
+import { PINNED } from "../../lib/pinnedBrowser.mjs";
+import { failureLine } from "../../lib/checkError.mjs";
+import { keysToward, plainsGround } from "../../lib/plainsWalkToGate.mjs";
+import { person, TERRACES_FIGHT_PEOPLE } from "../../lib/sweepSeedData.mjs";
+
+const arg = (name) => {
+  const index = process.argv.indexOf(`--${name}`);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
+const OUT = arg("out") ?? "check-plains-terraces-monsters";
+const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const TIMEOUT_MS = 60_000;
+const PHONE = { width: 874, height: 402 };
+const MAPS = ["terraces1", "terraces2", "terraces3", "terraces4"];
+/** Each kind is met on the first map it lives on. */
+const MEETS = { terraces1: ["blossom-hare", "stray-kite"], terraces2: ["lantern-keeper", "drum-panda"], terraces3: ["tile-gecko"], terraces4: ["petal-mantis"] };
+/** Strikes from this near; its attack comes 5 to 8 s after the last at most. */
+const STRIKE_FROM = 1;
+const STEP_MS = 150;
+const MEET_WITHIN_MS = 45_000;
+const DRINK_BELOW_HP = 500;
+const POTION_KEY = "1";
+
+mkdirSync(OUT, { recursive: true });
+const { PLAINS, wayRound } = await plainsGround();
+
+/** From each frame the field draws: where the Warrior stands, and each living monster with the attack it is making. */
+const traceFrames = () => {
+  window.seen = { me: null, now: 0, monsters: [] };
+  window.plainsTrace = (frame) => {
+    window.seen = {
+      now: frame.now,
+      me: { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead },
+      monsters: frame.monsters.filter((m) => m.hp > 0).map((m) => ({ id: m.id, kind: m.kind, x: m.x, z: m.z, hurt: m.hp < m.top, attack: m.move ? "move" : m.stomp ? "stomp" : null })),
+    };
+  };
+};
+
+const browser = await chromium.launch();
+const failures = [];
+const seen = (page) => page.evaluate(() => window.seen);
+const tick = (page, from) => page.waitForFunction((t) => window.seen.now >= t, from + STEP_MS);
+
+/** Strikes the nearest of `kind` once and stands by it until it attacks. Its warning is drawn: true. */
+const meet = async (page, map, kind) => {
+  const until = Date.now() + MEET_WITHIN_MS;
+  while (Date.now() < until) {
+    const { me, monsters, now } = await seen(page);
+    if (me.dead) return false;
+    if (me.hp < DRINK_BELOW_HP) await page.keyboard.press(POTION_KEY);
+    const near = monsters.filter((m) => m.kind === kind).map((m) => ({ ...m, off: Math.hypot(m.x - me.x, m.z - me.z) })).sort((a, b) => Number(b.hurt) - Number(a.hurt) || a.off - b.off)[0];
+    if (near?.attack) {
+      const mark = near.attack === "move" ? page.getByTestId(`plains-move-mark-${near.id}`) : page.getByTestId("plains-stomp-telegraph");
+      if ((await mark.count()) > 0) {
+        await page.screenshot({ path: `${OUT}/plains-${kind}.png` });
+        return true;
+      }
+    }
+    // Struck once, it comes to the Warrior by itself.
+    const keys = !near || near.hurt ? [] : near.off > STRIKE_FROM ? keysToward(me, wayRound(PLAINS[map].layout, me, near)) : ["Space"];
+    for (const key of keys) await page.keyboard.down(key);
+    await tick(page, now);
+    for (const key of keys) await page.keyboard.up(key);
+  }
+  return false;
+};
+
+try {
+  for (const [n, map] of MAPS.entries()) {
+    const email = person(TERRACES_FIGHT_PEOPLE[n]).email;
+    const context = await browser.newContext({ ...PINNED, viewport: PHONE, deviceScaleFactor: 2 });
+    await context.addInitScript(traceFrames);
+    const page = await context.newPage();
+    page.setDefaultTimeout(TIMEOUT_MS);
+    await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
+    await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+    await page.goto(`${BASE}/world`);
+    await page.getByTestId("plains-minimap").getByText(PLAINS[map].title, { exact: true }).waitFor();
+    await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+    await page.waitForFunction(() => window.seen.me !== null && window.seen.monsters.length > 0);
+    const kinds = [...new Set((await seen(page)).monsters.map((m) => m.kind))];
+    if (!kinds.every((kind) => PLAINS[map].monsters.includes(kind))) failures.push(`${PLAINS[map].title} has a monster that doesn't live there (${kinds.join(", ")})`);
+    for (const kind of MEETS[map]) {
+      if (await meet(page, map, kind)) continue;
+      failures.push(`the ${kind} on ${PLAINS[map].title} was struck and its attack was warned of on the ground`);
+      await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
+    }
+    await context.close();
+  }
+} catch (error) {
+  failures.push(failureLine(error));
+  for (const [i, context] of browser.contexts().entries())
+    for (const page of context.pages()) await page.screenshot({ path: `${OUT}/plains-terraces-monsters-failed-${i + 1}.png` }).catch(() => {});
+} finally {
+  await browser.close();
+}
+
+for (const failure of failures) console.log(`✘ ${failure}`);
+console.log(failures.length === 0 ? "Plains terraces monsters: each of the six was struck, and warned of its own attack on the ground." : `${failures.length} check(s) failed.`);
+process.exit(failures.length === 0 ? 0 : 1);
