@@ -29,6 +29,7 @@ import { useSpotifyPlaylist } from "./useSpotifyPlaylist";
 import { type SpotifySearchResult, useSpotifySearch } from "./useSpotifySearch";
 import { GuideSheet } from "@/components/ui/GuideSheet";
 import { keyed } from "@/lib/listKeys";
+import { spokenState } from "@/components/ui/spokenState";
 
 export type MusicRequest = Doc<"musicRequests">;
 type SpotifySong = {
@@ -986,7 +987,7 @@ const MusicRequestSheetContent = ({
       <Pressable
         onPress={() => setManualExpanded((prev) => !prev)}
         accessibilityRole="button"
-        accessibilityState={{ expanded: manualExpanded }}
+        {...spokenState({ expanded: manualExpanded })}
         style={{
           flexDirection: "row",
           alignItems: "center",

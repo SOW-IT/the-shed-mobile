@@ -30,6 +30,8 @@ const T0 = 1_000_000;
 
 const fieldOn = (map: PlainsMap, people = 1, seed = 7) => {
   const field = newField(map, T0, seed);
+  // Only the ordinary ones: a mini boss takes no place of theirs (shared/plainsMinis.test.ts).
+  field.miniAt = null;
   for (let i = 0; i < people; i++) addFighter(field, newFighter(i === 0 ? "me" : `p${i}`, { level: 30, exp: 0 }, { x: 0, z: 0 }, T0));
   return field;
 };

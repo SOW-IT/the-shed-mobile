@@ -41,8 +41,8 @@ export const useHpDrain = (share: number, drop: Drop, still = false) => {
  * The bar over a monster's or another fighter's head: it eases down with no faded part (Daniel: the faded part is for
  * your own HP). A monster's (`monster`, its id) lends what it shows to its corpse's bar; a corpse's is `still`.
  */
-export const HpBar = memo(function HpBar({ k, x = 0, top, share, boss = false, monster, still = false, testID }: { k: number; x?: number; top: number; share: number; boss?: boolean; monster?: number; still?: boolean; testID?: string }) {
-  const width = (boss ? 1.3 : 0.7) * k;
+export const HpBar = memo(function HpBar({ k, x = 0, top, share, boss = false, mini = false, monster, still = false, testID }: { k: number; x?: number; top: number; share: number; boss?: boolean; mini?: boolean; monster?: number; still?: boolean; testID?: string }) {
+  const width = (boss ? 1.3 : mini ? 1 : 0.7) * k;
   const { fill, driver } = useHpDrain(share, "ease", still);
   useEffect(() => {
     if (monster === undefined) return;

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { BARE, canEquip, classLockOf, classOnlyLabel, compareToWorn, defenceOf, equippedFor, GEAR, GEAR_DROP_CHANCE, GEAR_IDS, gearDropAt, gearDropsAt, gearOfSlot, gearSeen, hitTaken, isGearId, needsConfirm, ownedCount, sellPrice, statOf, swordDamage, damageScale, hitGrowth, weaponKindOf, type GearCatalogue, type GearId, type GearSpec } from "./plainsGear";
-import { isBossKind, MAX_LEVEL, MONSTERS, type MonsterKind } from "./plains";
+import { isMiniKind, isBossKind, MAX_LEVEL, MONSTERS, type MonsterKind } from "./plains";
 
 /** The shops' gear: all but what only a boss gives (the Crystal helmet). */
 const sold = (id: GearId) => (GEAR[id] as GearSpec).unsold !== true;
@@ -25,7 +25,7 @@ describe("Wilfred's catalogue", () => {
   });
 
   test("a full set cuts 30% to 45% off the touch of a monster at its level, at every tier, bosses aside (Daniel, 8 Dec)", () => {
-    const monsters = Object.entries(MONSTERS).filter(([kind]) => !isBossKind(kind as MonsterKind)).map(([, spec]) => spec);
+    const monsters = Object.entries(MONSTERS).filter(([kind]) => !isBossKind(kind as MonsterKind) && !isMiniKind(kind as MonsterKind)).map(([, spec]) => spec);
     const levels = [...new Set(monsters.map((m) => m.level))].sort((a, b) => a - b);
     const touchAt = (level: number) => {
       const here = monsters.filter((m) => m.level === level);
