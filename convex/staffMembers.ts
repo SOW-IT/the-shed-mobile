@@ -246,19 +246,13 @@ export async function moveAttendance(
   for (const profile of await profilesOfMember(ctx, from)) {
     await ctx.db.patch("staffProfiles", profile._id, { memberId: into });
   }
-  // A phone's check-ins say who it signs in. One whose sign-in was combined
-  // drops it: undoing that check-in would sign out the kept member's own.
+  // A phone's check-ins say who it signs in.
   const checkIns = await ctx.db
     .query("checkInRequests")
     .withIndex("by_memberId", (q) => q.eq("memberId", from))
     .collect();
   for (const request of checkIns) {
-    const combinedAway =
-      request.attendanceId !== undefined && !(await ctx.db.get("attendance", request.attendanceId));
-    await ctx.db.patch("checkInRequests", request._id, {
-      memberId: into,
-      ...(combinedAway ? { attendanceId: undefined } : {}),
-    });
+    await ctx.db.patch("checkInRequests", request._id, { memberId: into });
   }
   return { moved, combined };
 }

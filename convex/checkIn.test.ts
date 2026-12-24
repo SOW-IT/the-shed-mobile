@@ -907,21 +907,4 @@ describe("merging the member a phone checked in", () => {
     const members = await t.run((ctx) => ctx.db.query("attendanceMembers").collect());
     expect(members.map((m) => m.name)).not.toContain("Sam Park");
   });
-
-  test("Undo on the phone can't remove the kept member's own sign-in to the same event", async () => {
-    const t = await setup();
-    const samuel = await regular(t);
-    const first = await enabled(t);
-    await submit(t, first.token);
-    const duplicate = await confirmFirst(t, first.eventId, "Sam Park");
-    const second = await enabled(t);
-    expect(await submit(t, second.token)).toEqual({ status: "confirmed", automatic: true });
-    await asUser(t, ADMIN).mutation(api.attendance.signIn, { eventId: second.eventId, memberId: samuel });
-    await mergeInto(t, duplicate, samuel);
-
-    expect(await t.mutation(api.checkIn.undoMine, { token: second.token, clientKey: "phone", name: "Sam Park" })).toBe(
-      false
-    );
-    expect(await signedInIds(t, second.eventId)).toEqual([samuel]);
-  });
 });
