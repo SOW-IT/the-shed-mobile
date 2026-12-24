@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { Doc, Id } from "../../../convex/_generated/dataModel";
@@ -37,8 +37,27 @@ import {
   Txt,
   WarningBanner,
 } from "@/components/ui";
+import { keepEdit, keepRecordEdits } from "@/lib/keepEdits";
 import { sydneyDay } from "@/lib/sydneyTime";
 import { durations, spacing, typography, useAppTheme } from "@/theme";
+
+type MemberForm = {
+  name: string;
+  email: string;
+  personalEmail: string;
+  metadata: Record<string, string>;
+  churchId: Id<"churches"> | null;
+};
+
+const EMPTY_MEMBER: MemberForm = { name: "", email: "", personalEmail: "", metadata: {}, churchId: null };
+
+const memberForm = (row: Partial<MemberForm> | null | undefined): MemberForm => ({
+  name: row?.name ?? "",
+  email: row?.email ?? "",
+  personalEmail: row?.personalEmail ?? "",
+  metadata: row?.metadata ?? {},
+  churchId: row?.churchId ?? null,
+});
 
 export function EditMemberSheet({
   visible,
@@ -125,24 +144,37 @@ export function EditMemberSheet({
       .filter(Boolean)
       .join(", ");
 
+  // The saved values the form was filled from, for the opening it was filled for.
+  const filled = useRef<{ opening: string; member: MemberForm; notes: string } | null>(null);
   useEffect(() => {
-    if (!visible) return;
-    if (memberId && row === undefined) return;
-    if (memberId && row) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset form when sheet opens
-      setName(row.name);
-      setEmail(row.email ?? "");
-      setPersonalEmail(row.personalEmail ?? "");
-      setMetadata(row.metadata ?? {});
-      setChurchId(row.churchId ?? null);
-    } else if (!memberId) {
-      setName(capitalizeMemberName(prefillName ?? ""));
-      setEmail("");
-      setPersonalEmail("");
-      setMetadata({});
-      setChurchId(null);
+    if (!visible) {
+      filled.current = null;
+      return;
     }
-    setNotes(eventAttendance?.notes ?? "");
+    // Still loading, or someone else deleted them while the form was open.
+    if (memberId && (row === undefined || (row === null && filled.current))) return;
+    const opening = `${memberId ?? "new"} ${eventAttendance?.attendanceId ?? ""}`;
+    const latest = memberId ? memberForm(row) : { ...EMPTY_MEMBER, name: capitalizeMemberName(prefillName ?? "") };
+    const latestNotes = eventAttendance?.notes ?? "";
+    const from = filled.current;
+    filled.current = { opening, member: latest, notes: latestNotes };
+    if (from?.opening === opening) {
+      const { member, notes: loadedNotes } = from;
+      // The saved member arrived again: keep what was typed.
+      setName((typed) => keepEdit(typed, member.name, latest.name));
+      setEmail((typed) => keepEdit(typed, member.email, latest.email));
+      setPersonalEmail((typed) => keepEdit(typed, member.personalEmail, latest.personalEmail));
+      setMetadata((typed) => keepRecordEdits(typed, member.metadata, latest.metadata));
+      setChurchId((typed) => keepEdit(typed, member.churchId, latest.churchId));
+      setNotes((typed) => keepEdit(typed, loadedNotes, latestNotes));
+      return;
+    }
+    setName(latest.name);
+    setEmail(latest.email);
+    setPersonalEmail(latest.personalEmail);
+    setMetadata(latest.metadata);
+    setChurchId(latest.churchId);
+    setNotes(latestNotes);
     setError(null);
     setDeleteOpen(false);
     setDeleteText("");

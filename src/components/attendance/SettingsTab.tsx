@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
@@ -24,6 +24,7 @@ import {
   Sheet,
   Txt,
 } from "@/components/ui";
+import { useDraftOver } from "@/hooks/useDraftOver";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 
 type TagDraft = {
@@ -67,10 +68,24 @@ export function SettingsTab({
 }) {
   const t = useAppTheme();
   const allTags = useQuery(api.attendanceTags.list, {});
-  const tags = allTags?.filter((tag) => !isWeekliesTagName(tag.name));
   const saveTags = useMutation(api.attendanceTags.saveAll);
 
-  const [tagDrafts, setTagDrafts] = useState<TagDraft[]>([]);
+  const savedTags = useMemo(
+    () =>
+      (allTags ?? [])
+        .filter((tag) => !isWeekliesTagName(tag.name))
+        .map(
+          (tag): TagDraft => ({
+            id: tag._id,
+            name: tag.name,
+            colour: tag.colour,
+            subgroups: tag.subgroups,
+            list: tagListOf(tag),
+          })
+        ),
+    [allTags]
+  );
+  const { draft: tagDrafts, setDraft: setTagDrafts, discard: discardTagDrafts } = useDraftOver(savedTags);
   const [tagDeletes, setTagDeletes] = useState<Id<"attendanceTags">[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -82,39 +97,16 @@ export function SettingsTab({
     setExpanded((prev) => toggleInSet(prev, key));
   const [activeList, setActiveList] = useState<TagList>("weeklies");
 
-  useEffect(() => {
-    if (allTags) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- sync drafts from server
-      setTagDrafts(
-        allTags
-          .filter((tag) => !isWeekliesTagName(tag.name))
-          .map((tag) => ({
-            id: tag._id,
-            name: tag.name,
-            colour: tag.colour,
-            subgroups: tag.subgroups,
-            list: tagListOf(tag),
-          }))
-      );
-      setTagDeletes([]);
-    }
-  }, [allTags]);
-
-  const serverTagDrafts: TagDraft[] = (tags ?? []).map((tag) => ({
-    id: tag._id,
-    name: tag.name,
-    colour: tag.colour,
-    subgroups: tag.subgroups,
-    list: tagListOf(tag),
-  }));
   const tagsChanged =
-    tagDeletes.length > 0 || !tagsEqual(tagDrafts, serverTagDrafts);
+    tagDeletes.length > 0 || !tagsEqual(tagDrafts, savedTags);
 
   const saveTagsNow = async () => {
     setSaving(true);
     setError(null);
     try {
       await saveTags({ tags: tagDrafts.map((draft) => withList(draft, draft.list)), deleteIds: tagDeletes });
+      discardTagDrafts();
+      setTagDeletes([]);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -123,7 +115,7 @@ export function SettingsTab({
   };
 
   const revertTags = () => {
-    setTagDrafts(serverTagDrafts);
+    discardTagDrafts();
     setTagDeletes([]);
     setError(null);
   };
@@ -139,7 +131,7 @@ export function SettingsTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reports when the draft changes; the parent's callback and the save and revert closures are not watched
   }, [tagsChanged, saving, tagDrafts, tagDeletes, error]);
 
-  if (tags === undefined) return <LoadingState />;
+  if (allTags === undefined) return <LoadingState />;
 
   const scopeFor = (list: TagList) =>
     list === "weeklies" ? subgroups.filter((subgroup) => !isOrgWideSubgroup(subgroup)) : subgroups;

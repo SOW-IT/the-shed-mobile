@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
@@ -29,6 +29,7 @@ import {
   Sheet,
   Txt,
 } from "@/components/ui";
+import { useDraftOver } from "@/hooks/useDraftOver";
 import { spacing, typography, useAppTheme } from "@/theme";
 
 type FieldDraft = {
@@ -150,8 +151,22 @@ export function MetadataTab({
   const ensureDefaults = useMutation(api.attendanceMetadata.ensureDefaults);
   const saveMetadata = useMutation(api.attendanceMetadata.saveAll);
 
-  const [metaDrafts, setMetaDrafts] = useState<FieldDraft[]>([]);
-  const [savedFields, setSavedFields] = useState<FieldDraft[]>([]);
+  const savedFields = useMemo(
+    () =>
+      (metadata ?? []).map(
+        (f): FieldDraft => ({
+          id: f._id,
+          key: f.key,
+          type: f.type,
+          order: f.order,
+          values: f.values,
+          subgroup: f.subgroup,
+          lockedValues: f.lockedValues,
+        })
+      ),
+    [metadata]
+  );
+  const { draft: metaDrafts, setDraft: setMetaDrafts, discard: discardMetaDrafts } = useDraftOver(savedFields);
   const [metaDeletes, setMetaDeletes] = useState<Id<"attendanceMetadata">[]>([]);
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set());
   const [scopeIndex, setScopeIndex] = useState<number | null>(null);
@@ -163,36 +178,6 @@ export function MetadataTab({
   useEffect(() => {
     void ensureDefaults({}).catch(() => {});
   }, [ensureDefaults]);
-
-  useEffect(() => {
-    if (metadata) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- sync drafts from server
-      setMetaDrafts(
-        metadata.map((f) => ({
-          id: f._id,
-          key: f.key,
-          type: f.type,
-          order: f.order,
-          values: f.values,
-          subgroup: f.subgroup,
-          lockedValues: f.lockedValues,
-        }))
-      );
-      setSavedFields(
-        metadata.map((f) => ({
-          id: f._id,
-          key: f.key,
-          type: f.type,
-          order: f.order,
-          values: f.values,
-          subgroup: f.subgroup,
-          lockedValues: f.lockedValues,
-        }))
-      );
-      setMetaDeletes([]);
-      setExpandedKeys(new Set());
-    }
-  }, [metadata]);
 
   const toggleExpanded = (key: string) => {
     setExpandedKeys((prev) => toggleInSet(prev, key));
@@ -211,9 +196,9 @@ export function MetadataTab({
     });
     try {
       await saveMetadata({ fields: nextFields, deleteIds: metaDeletes });
-      setMetaDrafts(nextFields);
-      setSavedFields(nextFields);
+      discardMetaDrafts();
       setMetaDeletes([]);
+      setExpandedKeys(new Set());
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -222,7 +207,7 @@ export function MetadataTab({
   };
 
   const revertMeta = () => {
-    setMetaDrafts(savedFields);
+    discardMetaDrafts();
     setMetaDeletes([]);
     setExpandedKeys(new Set());
     setError(null);
