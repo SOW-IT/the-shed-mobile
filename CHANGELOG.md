@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.247] - 2026-12-24
+
+### Changed
+- **For developers: steadier Plains checks.** Now that one person meets fewer monsters, the checks walk up to one rather than wait for one to wander into view, so pull requests stop failing by chance. Nothing in the app changes.
+
 ## [2.17.246] - 2026-12-24
 
 ### Added
