@@ -85,7 +85,7 @@ export function SettingsTab({
         ),
     [allTags]
   );
-  const { draft: tagDrafts, setDraft: setTagDrafts, discard: discardTagDrafts } = useDraftOver(savedTags);
+  const { draft: tagDrafts, setDraft: setTagDrafts, discard: discardTagDrafts } = useDraftOver(savedTags, tagsEqual);
   const [tagDeletes, setTagDeletes] = useState<Id<"attendanceTags">[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);

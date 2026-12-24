@@ -166,7 +166,7 @@ export function MetadataTab({
       ),
     [metadata]
   );
-  const { draft: metaDrafts, setDraft: setMetaDrafts, discard: discardMetaDrafts } = useDraftOver(savedFields);
+  const { draft: metaDrafts, setDraft: setMetaDrafts, discard: discardMetaDrafts } = useDraftOver(savedFields, fieldsEqual);
   const [metaDeletes, setMetaDeletes] = useState<Id<"attendanceMetadata">[]>([]);
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set());
   const [scopeIndex, setScopeIndex] = useState<number | null>(null);
