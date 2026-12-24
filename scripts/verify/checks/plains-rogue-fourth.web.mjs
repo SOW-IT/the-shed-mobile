@@ -119,10 +119,9 @@ const hold = async (page, keys) => {
 };
 /**
  * Walks to the nearest monster and stabs it with the basic attack (Space), until `done` holds in the page or HUNT_MS
- * pass. Whether it held.
+ * pass. Whether it held. `minusZ` is measured once, by the gate: a chase can end against the top fence.
  */
-const hunt = async (page, done) => {
-  const minusZ = await upIsMinusZ(page);
+const hunt = async (page, minusZ, done) => {
   const until = Date.now() + HUNT_MS;
   while (Date.now() < until) {
     if (await page.evaluate(done)) return true;
@@ -154,12 +153,13 @@ try {
   await dance.getByTestId("plains-skills-close").click();
   await intoHighlands(dance);
   // Up to a monster first: the shadow is out 8 s, and on #1032's CI run the walk to the nearest one took them all.
-  const close = await hunt(dance, () => window.seen.me !== null && window.seen.monsters.some((m) => Math.hypot(m.x - window.seen.me.x, m.z - window.seen.me.z) <= 1.5));
+  const minusZ = await upIsMinusZ(dance);
+  const close = await hunt(dance, minusZ, () => window.seen.me !== null && window.seen.monsters.some((m) => Math.hypot(m.x - window.seen.me.x, m.z - window.seen.me.z) <= 1.5));
   await expect(dance, "the Rogue walks up to a monster", close);
   await dance.keyboard.press(await ringKey(dance, "Shadow Dance"));
   await expect(dance, "a press of Shadow Dance calls the shadow", dance.waitForFunction(() => window.seen.shadows?.skill === "shadowdance").then(() => true, () => false));
   await expect(dance, "one shadow stands by the Rogue", dance.waitForFunction(() => window.seen.drawn === 1, undefined, { timeout: 5_000 }).then(() => true, () => false));
-  const struck = await hunt(dance, () => window.seen.hurt && window.seen.shadows !== null);
+  const struck = await hunt(dance, minusZ, () => window.seen.hurt && window.seen.shadows !== null);
   await expect(dance, "with the shadow out, the Rogue stabs a monster", struck);
   await dance.screenshot({ path: `${OUT}/plains-rogue-fourth-2-dance.png` });
   await expect(dance, "Shadow Dance's shadow stays only one", dance.evaluate(() => window.seen.drawn === 1));
