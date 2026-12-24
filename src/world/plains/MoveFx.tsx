@@ -114,7 +114,7 @@ const FlyerWarning = ({ kind, spec, r, k, fill }: { kind: MonsterKind; spec: Mov
       </View>
     );
   }
-  if (kind === "lamp-moth") {
+  if (plainKind(kind) === "lamp-moth") {
     const inner = k * MOTH_DUST_CORE;
     return <View style={{ position: "absolute", width: inner * 2, height: inner * 2 * TILT, borderRadius: inner, borderWidth: 2, borderColor: colours.starCore, backgroundColor: colours.starFill }} />;
   }

@@ -1573,7 +1573,8 @@ describe("Convex budget in the Plains", () => {
     expect({ level, exp }).toEqual({ level: me.level, exp: me.exp });
     expect(me.level).toBeGreaterThanOrEqual(6);
     const perMinute = (writes.saves + writes.travel) / minutes;
-    expect(perMinute).toBeLessThanOrEqual(1.2);
+    // 1.2 until mini bosses (24 Dec 2026): they drop gear more often, and a piece of gear is saved at once.
+    expect(perMinute).toBeLessThanOrEqual(1.25);
     expect(writes.saves).toBeGreaterThanOrEqual(minutes * 0.8);
     expect(await profileRow(t)).toMatchObject({ level: me.level, exp: me.exp, batch });
     expect(CHECKPOINT_MS).toBe(60_000);

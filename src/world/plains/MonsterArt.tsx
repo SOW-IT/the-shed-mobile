@@ -223,7 +223,7 @@ const MonsterBody = ({ k, kind, hit, hp, top, stomp, bare = false, flying = fals
       ) : null}
       {bare || state === "buried" ? null : (
         <Reanimated.View style={[styles.label, pose.label]}>
-          <Text style={[styles.monsterLevel, named && styles.bossLevel, pale && styles.pale, { left: named ? -70 : -40, top: -height - 30 }]}>{named ? `${spec.name} Lv. ${spec.level}` : `Lv. ${spec.level}`}</Text>
+          <Text style={[styles.monsterLevel, named && styles.bossLevel, pale && styles.pale, { left: named ? -100 : -40, top: -height - 30 }]}>{named ? `${spec.name} Lv. ${spec.level}` : `Lv. ${spec.level}`}</Text>
           <HpBar k={k} top={-height - 30 + LABEL_TO_HP_BAR} share={hpShare(hp, topHp(kind, top))} boss={boss} mini={isMiniKind(kind)} monster={barKey} still={barStill} />
         </Reanimated.View>
       )}
@@ -238,7 +238,9 @@ const styles = StyleSheet.create({
   lockArrow: { position: "absolute", width: 0, height: 0, borderLeftWidth: 9, borderRightWidth: 9, borderTopWidth: 12, borderLeftColor: "transparent", borderRightColor: "transparent", borderTopColor: colours.lock },
   monsterLevel: { position: "absolute", width: 80, textAlign: "center", color: garden.ink, fontSize: 10, fontWeight: "900", textShadowColor: colours.labelLight, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 1 },
   pale: { color: hud.card, textShadowColor: colours.textShadow, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 },
-  bossLevel: { width: 140, fontSize: 11 },
+  // Wide enough for "Big Horned Mushroom Lv. 12" on one line: a second would be under the HP bar. Not `numberOfLines`,
+  // which on web is no wider than its parent, and that has no width.
+  bossLevel: { width: 200, fontSize: 11 },
   shadow: { position: "absolute" },
   label: { position: "absolute", left: 0, top: 0 },
   eyes: { position: "absolute" },

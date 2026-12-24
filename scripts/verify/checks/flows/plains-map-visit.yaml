@@ -88,6 +88,9 @@ appId: au.org.sow.theshed
             id: plains-map-visit-never-shown
           timeout: 20000
           optional: true
+      # Still in the Garden (on 24 Dec the World couldn't be joined, and two visits passed with the Garden's picture).
+      - assertNotVisible:
+          id: world-title
 - takeScreenshot: "${OUT}/check-plains-map-layouts-${MAP}"
 # With FOURTH set, presses the fourth skill's ring (F, by point) and shoots what it calls, twice, a moment apart, after
 # one shot just before: verify.mjs looks for what the skill calls in the three (scripts/lib/iosShotChecks.mjs). A tap

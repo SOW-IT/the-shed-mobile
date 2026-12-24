@@ -8,6 +8,7 @@ import { chromium } from "playwright";
 import { runnerImport } from "vite";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { keysToward } from "../../lib/plainsWalkToGate.mjs";
 import { MINI_BOSS_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -24,11 +25,19 @@ const MAPS = ["plains1", "forest1", "mountains1"];
 const WHOLE_MAP = { width: 3200, height: 1300 };
 /** It comes 20 s after the room opens (MINI_FIRST_MS), or up to 35 s after a kill (MINI_RESPAWN_MAX_MS). */
 const COMES_WITHIN_MS = 45_000;
+/** The biggest maps are taller than the screen: walking until it is on it takes this long at most. */
+const WALK_MS = 45_000;
+const STEP_MS = 150;
+/** A monster fades in over its first second (SPAWN_MS), and a little more. */
+const FADED_IN_MS = 1500;
+/** Its name is 11 px text: one line is well under this, two are over it. */
+const ONE_LINE_PX = 20;
 /** How big a picture of each is cut from the screen, in units across and up. */
 const CUT = { across: 6, up: 5 };
 
 mkdirSync(OUT, { recursive: true });
-const { PLAINS, PLAINS_MAPS, MONSTERS, miniOn, plainKind } = (await runnerImport(join(import.meta.dirname, "../../../shared/plains.ts"), { configFile: false, logLevel: "silent" })).module;
+const load = async (file) => (await runnerImport(join(import.meta.dirname, "../../../shared", file), { configFile: false, logLevel: "silent" })).module;
+const [{ PLAINS, PLAINS_MAPS, MONSTERS, miniOn, plainKind }, { wayRound }] = await Promise.all([load("plains.ts"), load("plainsGround.ts")]);
 const asked = arg("maps");
 const maps = asked === "all" ? PLAINS_MAPS.filter((map) => miniOn(map)) : (asked?.split(",") ?? MAPS);
 const email = person(MINI_BOSS_PERSON).email;
@@ -72,9 +81,9 @@ const teleportTo = async (page, map, title) => {
 
 // RN Web paints Image as a background and keeps a transparent img for accessibility.
 // Check the painted layer as well as the download, including on slow connections.
-const waitForPicture = (page, id) =>
-  page.waitForFunction((key) => {
-    const nodes = [...document.querySelectorAll(`[data-testid="${key}"]`)];
+const waitForPicture = (page, picture) =>
+  page.waitForFunction((wanted) => {
+    const nodes = [...document.querySelectorAll(wanted)];
     return nodes.length > 0 && nodes.every((node) => {
       const img = node.querySelector("img");
       if (!img?.complete || !img.naturalWidth) return false;
@@ -83,19 +92,28 @@ const waitForPicture = (page, id) =>
         return box.width > 0 && box.height > 0 && layer.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && getComputedStyle(layer).backgroundImage !== "none";
       });
     });
-  }, id);
+  }, picture);
+
+/** The ground's own picture: a dark map (The Caverns, The Metro) draws it in plains-dark. */
+const GROUND = '[data-testid="plains-field-art"], [data-testid="plains-dark-ground"]';
 
 /** Where monster `id` stands on the screen, by the field picture's own box, and how many pixels a unit is. */
 const onScreen = (page, id) =>
-  page.evaluate((wanted) => {
+  page.evaluate(([wanted, picture]) => {
     const { ground, monsters } = window.seen;
     const m = monsters.find((one) => one.id === wanted);
-    const field = document.querySelector('[data-testid="plains-field-art"]')?.getBoundingClientRect();
+    const field = document.querySelector(picture)?.getBoundingClientRect();
     if (!m || !field) return null;
     const { art } = ground;
     const unit = field.width / (art.maxX - art.minX);
     return { x: field.left + (m.x - art.minX) * unit, y: field.top + ((m.z - art.minZ) / (art.maxZ - art.minZ)) * field.height, unit };
-  }, id);
+  }, [id, GROUND]);
+
+/**
+ * Whether a monster standing there is on the screen, its name too. No more than that: at a map's edge the camera goes no
+ * further, so one there never gets well inside.
+ */
+const inSight = (at) => !!at && at.x > 0.3 * at.unit && at.x < WHOLE_MAP.width - 0.3 * at.unit && at.y > 2.2 * at.unit && at.y < WHOLE_MAP.height;
 
 /** A picture of monster `id` and the ground round it, cut inside the screen; false if it isn't on it. */
 const cutOut = async (page, id, path) => {
@@ -108,13 +126,31 @@ const cutOut = async (page, id, path) => {
   return true;
 };
 
+/** Walks toward monster `id`, round what stands in the way, until it is well on the screen: its name is drawn only there. */
+const walkIntoView = async (page, map, id) => {
+  const until = Date.now() + WALK_MS;
+  while (Date.now() < until) {
+    if (inSight(await onScreen(page, id))) return true;
+    const { me, monsters, now } = await page.evaluate(() => window.seen);
+    const to = monsters.find((m) => m.id === id);
+    if (!to) return false;
+    const keys = keysToward(me, wayRound(PLAINS[map].layout, me, to));
+    for (const key of keys) await page.keyboard.down(key);
+    await page.waitForFunction((t) => window.seen.now >= t, now + STEP_MS);
+    for (const key of keys) await page.keyboard.up(key);
+  }
+  return false;
+};
+
 try {
   const context = await browser.newContext({ ...PINNED, viewport: WHOLE_MAP, deviceScaleFactor: 1 });
   await context.addInitScript(() => {
-    window.seen = { ground: null, monsters: [] };
+    window.seen = { ground: null, monsters: [], me: null, now: 0 };
     window.plainsTrace = (frame, ground) => {
       window.seen.ground = ground;
-      window.seen.monsters = frame.monsters.map((m) => ({ id: m.id, kind: m.kind, x: m.x, z: m.z }));
+      window.seen.now = frame.now;
+      window.seen.me = { x: frame.me.x, z: frame.me.z };
+      window.seen.monsters = frame.monsters.map((m) => ({ id: m.id, kind: m.kind, x: m.x, z: m.z, bornAt: m.bornAt }));
     };
   });
   const page = await context.newPage();
@@ -128,7 +164,7 @@ try {
     const spec = MONSTERS[kind];
     await toGarden(page);
     await teleportTo(page, map, title);
-    await waitForPicture(page, "plains-field-art");
+    await waitForPicture(page, GROUND);
     const came = await page
       .waitForFunction((big) => window.seen.monsters.some((m) => m.kind === big), kind, { timeout: COMES_WITHIN_MS })
       .then(() => true)
@@ -140,13 +176,19 @@ try {
     await expect(page, `${title}: one mini boss, not ${minis.length}`, minis.length === 1);
     await expect(page, `${title}: ordinary ones of its kind live beside it`, monsters.some((m) => m.kind === plainKind(kind)));
     await expect(page, `${title}: no banner for a mini boss`, (await page.getByTestId("plains-boss-banner").count()) === 0);
+    await expect(page, `${title}: ${spec.name} is on the screen`, walkIntoView(page, map, minis[0].id));
     // It fades in as every monster does, and its name shows over it.
-    await page.getByText(`${spec.name} Lv. ${spec.level}`, { exact: true }).first().waitFor({ state: "attached" });
-    await page.waitForTimeout(1500);
+    const name = page.getByText(`${spec.name} Lv. ${spec.level}`, { exact: true }).first();
+    await name.waitFor();
+    await expect(page, `${title}: ${spec.name}'s name is on one line, clear of its HP bar`, name.boundingBox().then((box) => !!box && box.height < ONE_LINE_PX));
+    await page.waitForFunction((ms) => window.seen.monsters.some((m) => m.kind.startsWith("big-") && window.seen.now - m.bornAt > ms), FADED_IN_MS);
     await page.screenshot({ path: `${OUT}/plains-minis-${map}.png` });
     await cutOut(page, minis[0].id, `${OUT}/plains-minis-${map}-big.png`);
     const plain = (await page.evaluate(() => window.seen)).monsters.filter((m) => m.kind === plainKind(kind));
-    for (const one of plain) if (await cutOut(page, one.id, `${OUT}/plains-minis-${map}-ordinary.png`)) break;
+    const ordinary = `${OUT}/plains-minis-${map}-ordinary.png`;
+    let cut = false;
+    for (const one of plain) if (inSight(await onScreen(page, one.id)) && (cut = await cutOut(page, one.id, ordinary))) break;
+    if (!cut && plain[0] && (await walkIntoView(page, map, plain[0].id))) await cutOut(page, plain[0].id, ordinary);
   }
   await toGarden(page);
 } catch (error) {

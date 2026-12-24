@@ -3348,7 +3348,8 @@ one; The Outpost and The Lantern Camp have none.
 - **A fight** is 20 to 30 seconds for one player of the map's level, and every mark can be walked out of from its middle
   half a second late. Hits push a mini boss back as they push its monster. The first build stood its ground like a final
   boss, and a new player who only swung at the Big Green Snail lost 237 of their 50 HP; pushed back, none.
-- **When** (`miniAt`): 20 s after the room opens, then 25 to 35 s after a kill, one at a time, 6 units clear of a gate, off
+- **When** (`miniAt`): 20 s after the room opens, then 25 to 35 s after a kill (a map that empties while one is due keeps its
+  time, so leaving and coming back is no quicker than waiting), one at a time, 6 units clear of a gate, off
   the Metro's rails, with no banner. Its time and place come from hashes, not the room's `random`, so the ordinary monsters
   come and go as they did. It is on top of the map's count and a train never hits it.
 - **EXP** is about what the same time hunting ordinary ones earns, not what its HP would: Daniel wants levelling alone from
@@ -3358,7 +3359,11 @@ one; The Outpost and The Lantern Camp have none.
 - **Quests**: a kill counts as one of its monster, in the room (`pendingAfter`, `killTimesAfter`) and on the phone
   (`killsAfterEvents`), so Convex needed no change.
 - **Older apps** don't say `minis: true` in their hello, so the room never sends them one, their swings don't reach it and it
-  never hurts them. They see the map's ordinary monsters as before.
+  never hurts them. When a party mate beats one, a mate on an older app still gets their share, and is told of an ordinary
+  one beaten there (`filterStateFor`), so their EXP bar and quests keep up with the room.
+- **Convex's limit**: the most EXP a kill can bring (`maxExpPerKill`) is now the mini boss's on its map. It is claimed as its
+  monster, so Convex can't tell how many of a save's kills were one: the limit is looser for them all. Only the room saves.
+  Convex must have this before the room does, or a mini boss's EXP is cut to the old limit.
 - **On the phone** it is its monster's own picture 1.75 times the size, with its name over it and an HP bar between an
   ordinary one's and a final boss's.
 - Tests: `shared/plainsMinis.test.ts`; checks `plains-minis` on web (`--maps all` photographs all 20) and iOS.

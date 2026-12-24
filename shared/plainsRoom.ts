@@ -71,6 +71,7 @@ import {
   laterForOlder,
   SAID_BOSSES,
   isMiniKind,
+  plainKind,
 } from "./plains";
 import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
 import { classLearnedOf, isCastSkill, isJobSkillId, isWormholeSkill, jobOf, jobSkillLevel, jobSkillRow, knownBefore, oldRankOf, oldUnits, starfall, starfallMarks, unknownTo, UPGRADE_SET, type CastSkill, type CloneSkill, type HawkSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
@@ -360,6 +361,8 @@ export class PlainsRoom<Conn> {
   private readonly saysUltimates = new Map<Conn, boolean>();
   private readonly saysBosses = new Map<Conn, boolean>();
   private readonly saysMinis = new Map<Conn, boolean>();
+  /** When the mini boss was to come as the map emptied: null if it was out, or the map has none. */
+  private miniDue: number | null = null;
   private readonly saysFlyers = new Map<Conn, boolean>();
   private readonly saysCalmMountains = new Map<Conn, boolean>();
   private readonly departed = new Map<string, { player: Player; leftAt: number }>();
@@ -518,7 +521,11 @@ export class PlainsRoom<Conn> {
     this.replace(userId);
     if (this.players.size >= ROOM_CAP) return this.turnAway(conn, "full");
     const now = this.deps.now();
-    if (!this.field) this.field = newField(this.map, now, this.deps.seed());
+    if (!this.field) {
+      this.field = newField(this.map, now, this.deps.seed());
+      // Leaving and coming back is no quicker than waiting: a mini boss due later keeps its time.
+      if (this.miniDue !== null && this.miniDue > now && this.field.miniAt !== undefined) this.field.miniAt = this.miniDue;
+    }
     const left = this.departed.get(userId)?.player;
     this.departed.delete(userId);
     const queued = (left?.unsent ?? []).filter((sent) => sent.batch > savedUpTo(sent, joined));
@@ -862,6 +869,7 @@ export class PlainsRoom<Conn> {
   private halt() {
     if (this.timer !== null) this.deps.stop(this.timer);
     this.timer = null;
+    this.miniDue = this.field?.miniAt ?? null;
     this.field = null;
     this.events = [];
     this.steps = 0;
@@ -925,7 +933,7 @@ export class PlainsRoom<Conn> {
       // point is its clock on the last move plus the time since the room heard it.
       const ack = to.ack ? Math.round(to.ack.at + field.now - to.ack.heard) : undefined;
       const whole: StateMessage = { t: "state", now: field.now, fighters: sent, monsters, events: this.events, ...(ack === undefined ? {} : { ack }), ...(lit ? { lit } : {}), ...(trains ? { trains } : {}), ...(levers ? { levers } : {}) };
-      const state = filterStateFor(to.appVersion, to.ultimates ? whole : withoutUltimates(whole), monsterKinds, (version, capability) => canDraw(to, version, capability), to.upgradeSet);
+      const state = filterStateFor(to.appVersion, to.ultimates ? whole : withoutUltimates(whole), monsterKinds, (version, capability) => canDraw(to, version, capability), to.upgradeSet, to.id);
       this.deps.send(conn, to.delta ? { ...state, d: 1, fighters: deltaOf(to.delta.fighters, state.fighters, PROFILE_KEYS, texts), monsters: deltaOf(to.delta.monsters, state.monsters, NO_KEYS, texts) } : state);
     }
     this.events = [];
@@ -1169,6 +1177,8 @@ export const filterStateFor = (
   can: (version: string | undefined, capability: PlainsCapability) => boolean = supports,
   /** The latest round of upgrades the phone can draw, when it knows upgrades at all (`can`). */
   upgradeSet: number = UPGRADE_SET,
+  /** Whose phone it is, for what only they are told. */
+  me?: string,
 ): StateMessage => {
   const hidden = new Set<number>();
   for (const [id, kind] of monsterKinds) if (!can(version, kind)) hidden.add(id);
@@ -1195,7 +1205,12 @@ export const filterStateFor = (
     if (skilled === null) continue;
     const event = topped ? skilled : leftKnownBefore(skilled, monsterKinds);
     if (event.kind === "kill" || event.kind === "boss") {
-      if (!can(version, event.monsterKind)) continue;
+      if (!can(version, event.monsterKind)) {
+        // A party mate's mini boss, which this phone doesn't know, still pays its player: it is told of an ordinary one
+        // beaten there, so its EXP bar and quests keep up with the room (Fable on #1069).
+        if (event.kind === "kill" && isMiniKind(event.monsterKind) && me !== undefined && event.exp[me] !== undefined) events.push({ ...event, monsterKind: plainKind(event.monsterKind) });
+        continue;
+      }
     } else if (event.kind === "hit" || event.kind === "run-over") {
       if (hidden.has(event.monster)) continue;
     } else if (event.kind === "stomp" || event.kind === "landed") {
