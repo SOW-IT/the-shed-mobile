@@ -1509,7 +1509,8 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     spoil: { id: "roof-tile", chance: 0.025 },
     gait: "dart",
     climbs: true,
-    move: { kind: "fan", windupMs: 900, flightMs: 420, gapMs: { min: 4500, max: 7500 }, triggerRange: 5, minRange: 2.5, reach: 5, radius: 0.6, fan: { count: 3, spread: 0.75 }, damage: { min: 104, max: 118 }, knockback: 0.4 },
+    // No minRange, as with the other monsters you fight at touch range, or a Warrior would never see it.
+    move: { kind: "fan", windupMs: 900, flightMs: 420, gapMs: { min: 4500, max: 7500 }, triggerRange: 5, reach: 5, radius: 0.6, fan: { count: 3, spread: 0.75 }, damage: { min: 104, max: 118 }, knockback: 0.4 },
   },
   "petal-mantis": {
     name: "Petal mantis",
