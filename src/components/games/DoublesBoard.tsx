@@ -126,10 +126,10 @@ export const DoublesBoard = ({ state, width, height, calm }: { state: DoublesSta
   return (
     <View style={[styles.room, { width, height }]} pointerEvents="box-none">
       {spare > ON_BENCH.height * 0.75 ? (
-        <>
+        <View style={[styles.fill, styles.clip]}>
           <Image source={BENCH_TOP} fadeDuration={0} style={[styles.onBench, { bottom: spare + tray + 6 }]} />
           <Image source={BENCH_BOTTOM} fadeDuration={0} style={[styles.onBench, { top: spare + tray + 10 }]} />
-        </>
+        </View>
       ) : null}
       <View
         style={[styles.frame, { width: geo.side + FRAME_SIDES, height: geo.side + FRAME_TOP + FRAME_BOTTOM }]}
@@ -171,6 +171,7 @@ const styles = StyleSheet.create({
   },
   goal: { borderWidth: 2, borderColor: c.shine },
   fill: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
+  clip: { overflow: "hidden" },
   onBench: { position: "absolute", left: 0, ...ON_BENCH },
   // Over the frame's own borders too: what's in it is measured from inside them.
   tray: { position: "absolute", left: -FRAME_SIDES / 2, right: -FRAME_SIDES / 2, top: -FRAME_TOP, bottom: -FRAME_BOTTOM },

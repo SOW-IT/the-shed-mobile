@@ -76,15 +76,15 @@ const Garden = memo(function Garden() {
   );
 });
 
-/** The flower borders outside the hedge, where a tall phone has room above and below it. */
-const Beyond = memo(function Beyond({ top }: { top: number }) {
+/** The flower borders outside the hedge, where a tall phone has room above and below it: as much of them as fits in `room`. */
+const Beyond = memo(function Beyond({ top, room }: { top: number; room: number }) {
   if (top < 30) return null;
   return (
-    <>
+    <View style={[styles.beyond, { top: -room, height: OUTER.height + room * 2 }]}>
       {BORDERS.map((source, i) => (
-        <Image key={source} source={source} fadeDuration={0} resizeMode="stretch" style={[styles.abs, { left: 0, top: i ? OUTER.height - TUCK : TUCK - BORDER, width: WIDTH, height: BORDER }]} />
+        <Image key={source} source={source} fadeDuration={0} resizeMode="stretch" style={[styles.abs, { left: 0, top: room + (i ? OUTER.height - TUCK : TUCK - BORDER), width: WIDTH, height: BORDER }]} />
       ))}
-    </>
+    </View>
   );
 });
 
@@ -171,7 +171,12 @@ const GoldenShape = () => (
   </>
 );
 
-const SnailShape = () => <Sprite source={SNAIL} style={styles.square} plain={styles.snailPlain} />;
+const SnailShape = () => (
+  <>
+    <Earth />
+    <Sprite source={SNAIL} style={styles.square} plain={styles.snailPlain} />
+  </>
+);
 
 const GoldenPiece = memo(function GoldenPiece({ cell, blinking, calm }: { cell: number; blinking: boolean; calm: boolean }) {
   const opacity = useBlink(blinking, calm);
@@ -528,7 +533,7 @@ export const SnakesStage = ({
   return (
     <View pointerEvents="none" testID="snakes-board" style={{ width, height, backgroundColor: sc.lawn, overflow: "visible" }}>
       <View style={[styles.abs, { left, top, ...OUTER, transform: [{ scale }], transformOrigin: "top left" }]}>
-        <Beyond top={top} />
+        <Beyond top={top} room={top / scale} />
         <Garden />
         <View style={[styles.abs, { left: HEDGE, top: HEDGE, ...FIELD }]}>
           <Items state={state} calm={calm} />
@@ -544,6 +549,7 @@ export const SnakesStage = ({
 const styles = StyleSheet.create({
   abs: { position: "absolute" },
   picture: { position: "absolute" },
+  beyond: { position: "absolute", left: 0, width: WIDTH, overflow: "hidden" },
   square: { position: "absolute", left: 0, top: 0, width: CELL, height: CELL },
   garden: { position: "absolute", left: 0, top: 0, ...OUTER },
   gardenPlain: { borderWidth: HEDGE, borderColor: sc.hedgeDark, borderRadius: HEDGE * 0.6, backgroundColor: sc.lawn },

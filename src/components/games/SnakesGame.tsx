@@ -22,14 +22,13 @@ import { spacing } from "@/theme";
 import { worldColours } from "@/worldColours";
 import type { Look } from "@shared/world";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Image, PanResponder, StyleSheet, View } from "react-native";
+import { PanResponder, StyleSheet, View } from "react-native";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
 import { CharacterPicker, useGameLook } from "./GameCharacter";
-import { SNAKES_PIECES } from "./snakesArt";
-import { Preload } from "./Sprite";
+import { BADGE, SNAKES_PIECES } from "./snakesArt";
+import { Preload, Sprite } from "./Sprite";
 
 const c = worldColours.snakes;
-const BADGE = require("../../../assets/images/arcade/snakes-badge.png") as number;
 const PHONE_BOARD = { width: GAME_VIEWS.snakes.size, height: 640 };
 /** A new run, to check a run kept on the phone against (useGameSession). */
 const FRESH_SNAKES = () => newSnakes(1);
@@ -106,7 +105,7 @@ const useStageLoad = () => {
 /** A small garden snake for the picker's "just the snake". */
 const SnakeBadge = () => (
   <View testID="snakes-badge">
-    <Image source={BADGE} fadeDuration={0} style={styles.badge} />
+    <Sprite source={BADGE} style={styles.badge} plain={styles.badgePlain} />
   </View>
 );
 
@@ -268,4 +267,5 @@ const styles = StyleSheet.create({
   extra: { alignItems: "center", gap: spacing.xs },
   loadingBoard: { backgroundColor: worldColours.lawn },
   badge: { width: 40, height: 34 },
+  badgePlain: { borderRadius: 17, backgroundColor: c.goBack.bg },
 });

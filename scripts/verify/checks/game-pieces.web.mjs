@@ -66,6 +66,8 @@ const GAMES = [
   { game: "crossing", query: "?preview=water", still: true, selectors: ['[data-testid="crossing-vehicle"]', '[data-testid="crossing-plank"]', '[data-testid="crossing-lily"]'] },
   { game: "snakes", query: "?preview=obstacles", still: true, selectors: ['[data-testid="snakes-head"]', '[data-testid="snakes-food"]', '[data-testid^="snakes-obstacle-"]', '[data-testid="snakes-garden"]'] },
   { game: "snakes", query: "?preview=golden", still: true, selectors: ['[data-testid="snakes-golden"]'] },
+  { game: "snakes", query: "?preview=snail", still: true, selectors: ['[data-testid="snakes-snail"]'] },
+  { game: "snakes", selectors: ['[data-testid="snakes-badge"]'] },
   { game: "runner", query: "?preview=hang", still: true, stems: 3, selectors: ['[data-testid="obstacle-hang"]'] },
   { game: "runner", query: "?preview=twin", still: true, stems: 3, blocked: true, selectors: ['[data-testid="obstacle-twin"]'] },
 ];

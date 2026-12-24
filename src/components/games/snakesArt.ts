@@ -22,8 +22,10 @@ export const SCARECROW = require("../../../assets/images/arcade/snakes-scarecrow
 export const HEAD_ART = require("../../../assets/images/arcade/snakes-head.png") as number;
 export const HEAD_OVER = require("../../../assets/images/arcade/snakes-head-over.png") as number;
 export const GARDEN = require("../../../assets/images/arcade/snakes-garden.png") as number;
+/** The picker's "just the snake". */
+export const BADGE = require("../../../assets/images/arcade/snakes-badge.png") as number;
 /** The flower borders above and below the hedge. */
 export const BORDERS = [require("../../../assets/images/arcade/snakes-border0.png") as number, require("../../../assets/images/arcade/snakes-border1.png") as number];
 
-/** Everything in play and the borders, for the game to load while it gets the garden ready. */
-export const SNAKES_PIECES = [GARDEN, ...BORDERS, ...Object.values(PRODUCE_ART), GOLDEN, ROCK_ART, SOIL, SNAIL, POT, SCARECROW, HEAD_ART, HEAD_OVER];
+/** Everything in play, the borders and the badge, for the game to load while it gets the garden ready. */
+export const SNAKES_PIECES = [BADGE, GARDEN, ...BORDERS, ...Object.values(PRODUCE_ART), GOLDEN, ROCK_ART, SOIL, SNAIL, POT, SCARECROW, HEAD_ART, HEAD_OVER];

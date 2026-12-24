@@ -3,7 +3,7 @@ import { PNG } from "pngjs";
 import { expect, test } from "vitest";
 import hashes from "./arcadeHashes.json";
 import { arcadeHashes } from "./arcadeHashes.mjs";
-import { hexRgb, slicer } from "../../src/world/palette";
+import { garden, hexRgb, slicer } from "../../src/world/palette";
 import { worldColours } from "../../src/worldColours";
 
 test("arcade paintings match their recipe and files (node scripts/arcade-art.mjs)", () => {
@@ -122,10 +122,24 @@ test.each([...tiles.map((tile) => [tile.value, tile]), ["beyond", beyond]])("the
 });
 
 test("what's on Snakes' lawn has an edge or a patch of earth that shows on both its greens", () => {
-  const lawn = [[139, 202, 132], [164, 214, 138]].map(luminance);
-  for (const colour of ["#4a2f1d", "#1f3a33"]) for (const green of lawn) expect(contrast(lightOf(colour), green)).toBeGreaterThan(4.5);
-  // The garden's own greens, painted where the squares are.
-  const image = pixels("snakes-garden");
-  const at = (x, y) => [...image.data.subarray((y * 2 * image.width + x * 2) * 4, (y * 2 * image.width + x * 2) * 4 + 3)];
-  for (const [x, y] of [[60, 60], [87, 60], [200, 300]]) expect(Math.min(...lawn.map((green) => contrast(luminance(at(x, y)), green)))).toBeLessThan(1.1);
+  // All read from the pictures: two squares side by side, each by its commonest shade.
+  const lawn = pixels("snakes-garden");
+  const shade = (nth) => {
+    const [size, wall] = [27 * 2, 19.5 * 2];
+    const seen = Array.from({ length: size * size }, (_, i) => {
+      const at = (Math.floor(wall + 3 * size + Math.floor(i / size)) * lawn.width + Math.floor(wall + nth * size + (i % size))) * 4;
+      return luminance(lawn.data.subarray(at, at + 3));
+    });
+    return seen.sort((a, b) => a - b)[Math.floor(seen.length / 2)];
+  };
+  const greens = [shade(3), shade(4)];
+  expect(contrast(...greens)).toBeGreaterThan(1.05);
+  // The soil's commonest shade across its middle: it has darker and paler crumbs.
+  const soil = pixels("snakes-soil");
+  const across = Array.from({ length: Math.round(soil.width * 0.7) }, (_, i) => luminance(column(soil, Math.round(soil.width * 0.15) + i)[soil.height / 2])).sort((x, y) => x - y);
+  const earth = across[Math.floor(across.length / 2)];
+  for (const green of greens) {
+    expect(contrast(lightOf(garden.ink), green)).toBeGreaterThan(4.5);
+    expect(contrast(earth, green)).toBeGreaterThan(3);
+  }
 });
