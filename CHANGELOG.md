@@ -8,6 +8,39 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.252] - 2026-12-24
+
+### Fixed
+- **Merging two members keeps their self check-in working.** Someone who had checked in as the merged-away member was told a leader couldn't confirm them, and their phone stopped signing them in by itself. A check-in still waiting when you merged also made the duplicate again when you confirmed it. All of these now follow the member you kept, except a check-in a leader had taken back, which stays taken back.
+
+## [2.17.251] - 2026-12-24
+
+### Changed
+- **The Plains room server** holds each connection to what a phone really sends.
+
+### Fixed
+- **Two people filling in the same event form no longer wipe each other's answers.** What someone else saves shows up in your open form next to yours, and saving keeps both. If you both changed the same answer, you see what they put and are asked before yours replaces it.
+- **Forms keep what you've typed when the connection drops and comes back.** Editing a member, the Metadata and Settings tabs in Attendance, and the receipt form went back to the saved values after a reconnect.
+- **Two people editing the same member, tags or fields no longer undo each other.** Their changes to things you haven't touched come through as you edit. If you both changed the same thing, a warning says so before you save.
+
+## [2.17.250] - 2026-12-24
+
+### Changed
+- **Stronger weapons in The Plains.** From the Lv. 20 weapons on, each new
+  weapon hits 16% harder than the one before it (it was 14% at Lv. 20, down to
+  8% at Lv. 70). A Lv. 70 weapon now does 170-190 damage before your level's
+  bonus, up from 108-120. Prices are the same, and so are the monsters' HP and
+  hits, so a fight at your level is shorter the higher you are.
+- **Monsters from Lv. 30 give a little less EXP,** as their fights are
+  shorter: 1% to 2% less at Lv. 30, up to 7% less in The Metro.
+  Bosses from Lv. 20 give a little less too. Quests pay the same.
+
+## [2.17.249] - 2026-12-24
+
+### Changed
+- **Shooter's new guns are won, not given.** Reaching a score no longer changes your gun. Instead, an enemy with a gold mark brings the next one: shoot it down, then fly into the green crate it drops. The double comes from 3,000 points and the diagonal shots from 10,000 (they used to arrive at 6,000). From 17,500 a mini boss, the gunship, brings the triple, and from 25,000 a tougher one, the tempest, brings a new machine-gun spray that sweeps from side to side in place of the all-around gun. Both bosses have an HP bar and warn you before each attack, with a different sign for each: rays for an aimed burst, a bar with a gap for a wall of bullets, and two long arms for a spiral. If the marked enemy gets away or you miss the crate, it comes back a few seconds later, and a gun you've won lasts the whole run.
+- Shooter's enemies are paced for the later guns, so there's no longer an easy stretch from 6,000 points. The leaderboard stays the same. A run saved on your phone before this update carries on with the gun its score would have won under the new rules.
+
 ## [2.17.248] - 2026-12-24
 
 ### Changed

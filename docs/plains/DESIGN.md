@@ -3326,8 +3326,11 @@ A party dungeon from The Outpost, from Daniel's answers in `docs/plains/plans/du
   by the day the idol falls. A run keeps its copy while everyone is away (CodeRabbit on #1067).
 - **The idol.** Six arms: slam, sweep, fire, frost, one that mends the others (6% every 9 s) and one that calls monsters
   (2 at a time, every 18 s). Then the body, faster and with bigger rings, and angrier at 30% health.
-- **Health by party.** An idol for four has 1 in every case; for three 0.72, for two 0.46. Bots that never stop hitting
-  took 7 to 9 minutes for a run. People haven't played it for balance yet.
+- **Health by party.** An idol for four has 1 in every case; for three 0.72, for two 0.46. Bots with gear for their level,
+  up to 100 potions each and no skills won 7 of 12 runs, in 8 to 13 minutes. The others ran out of potions, mostly parties
+  with Rogues and no Warrior. People haven't played it for balance yet.
+- **What the HUD covers.** The temple's sign fades when a fighter, a monster or a friend who is down is behind it. With a
+  party panel showing, the camera goes that much further down at a map's bottom edge, on every map (Fable on #1067).
 
 | Reward, each player's own roll | First win of the day | Later wins |
 | --- | --- | --- |
@@ -3385,3 +3388,27 @@ Daniel, 23 Dec: "improve performance and have less mobs on the area at default (
 - **Quests alone**, on the six maps with a rare kind, in the same model: 8% to 45% longer for a Warrior (Molehills 2.0
   to 2.9 minutes, the most) and up to 18% for an Archer, from the longer walk. The wait between two of the rare kind is
   what it was: 12 s for pigs, 13 s for lobsters, 22 s for boulder bugs.
+
+## Stronger weapons from Lv. 20 (23 Dec 2026, `feat/plains-weapon-scale`)
+
+Daniel, 23 Dec: "the weapons should scale more with level, give me drafts of what it would look like", then of 15%,
+25% and 40% a tier, "18% is good"; on the monsters, "let monster stay the same", and "to offset, make the monsters in the
+higher level give less exp scale based on how fast they are killed". 24 Dec, once the hours were counted: "make the
+weapons scale 16% but let the exp not reduce as much so that it is still 30ish hours".
+
+- **The weapons** (`GEAR`, all four classes alike): Lv. 20 34-41 (was 33-40), Lv. 30 48-57 (44-52), Lv. 40 68-79 (57-66),
+  Lv. 50 94-108 (72-82), Lv. 60 128-144 (89-100), Lv. 70 170-190 (108-120). In the same hands each hits 16% harder
+  than the tier before (14%, 12%, 11%, 10%, 9% and 8% before). Up to Lv. 10, and every price, as they were. This
+  replaces the "one wider, one further" rule of 8 Dec.
+- **Monsters' HP and hits** are as they were: `hitGrowth` reads the weapons from before (`WEAPONS_BEFORE`), not `GEAR`.
+  Bosses fall sooner too: the Runaway Engine takes 42 average weapon hits at its level (52 before).
+- **EXP** (`killExpShare`): each monster's, bosses too, drops by 35% (`EXP_CUT_SHARE`) of what its fight got shorter: 0.5%
+  less at Lv. 20, 1% at 30, 3% at 40, 4% at 50, 6% at 60 and 7% at 70. Quest EXP still reads the EXP from before, and Convex's claim
+  ceiling keeps it (`LEGACY_EXP_PER_KILL`) for rooms still on the old numbers. The cut goes by the monster's level.
+- **The pace**: with the fewer monsters of #1060, a lone player in the real room code (basic attacks, all four classes) takes
+  about 30.1 hours from Lv. 20 to 75, 29.8 before both. Lv. 20 to 30 is 7% longer, from #1060's walks; no other ten
+  levels are more than about 5% off. The hours come from a simulated player that isn't in the repo, so no test holds
+  them, and they rest on #1060's longer walks for one to three people: measure again if its counts change. Where a map
+  is full, levelling is quicker than before.
+- **Older apps** show the old weapon numbers in the shop and the Bag until they update. The room works out every hit,
+  HP bar and EXP, so those are right on every phone.

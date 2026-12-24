@@ -390,7 +390,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const defeatBox = useWebFocusTrap(game.defeated !== null);
   const joystick = useRef<Joystick | null>(null);
   const taps = useRef(new Map<number, { x: number; y: number }>());
-  const bottomClear = BARS_CLEAR + insets.bottom;
+  const bottomClear = BARS_CLEAR + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0);
+  const signFade = (view: FieldView, box: Box) => {
+    const cam = camFor({ ...size, map }, view, bottomClear);
+    return cam ? templeSignFade(cam, view, box) : 1;
+  };
   const stageRef = useRef({ width: 0, height: 0, map, bottomClear });
   useEffect(() => {
     stageRef.current = { ...size, bottomClear };
@@ -1091,7 +1095,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           onClose={() => setPartyOpen(false)}
         />
       ) : null}
-      {isDungeon(map) ? <TempleHud frames={frames} at={templeSignSpot(minimapAt)} reward={game.templeReward} leaving={leaving} onLeave={() => through(DANIEL_KIM.place)} /> : null}
+      {isDungeon(map) ? <TempleHud frames={frames} fade={signFade} at={templeSignSpot(minimapAt)} reward={game.templeReward} leaving={leaving} onLeave={() => through(DANIEL_KIM.place)} /> : null}
       {game.partyAsks[0] ? <PartyAskCard key={game.partyAsks[0].from} ask={game.partyAsks[0]} onAnswer={(accept) => game.answerParty(game.partyAsks[0].from, accept)} /> : null}
       <PartyToast note={partyControls.note} />
       {shop ? (
@@ -2659,6 +2663,11 @@ const overlayFade = (cam: PlainsCamera, view: FieldView, box: Box) => {
     return [0, 0.8, 1.5].map((y) => cam.project([m.x, y + lift, m.z]));
   });
   return Math.min(ownFade(cam, view, box), fadeFor(monsters, box, near, CROWD_FADED));
+};
+
+const templeSignFade = (cam: PlainsCamera, view: FieldView, box: Box) => {
+  const fallen = view.others.filter((other) => other.dead).flatMap((other) => [0, 0.8].map((y) => cam.project([other.x, y, other.z])));
+  return Math.min(overlayFade(cam, view, box), fadeFor(fallen, box, OVERLAY_NEAR * cam.k));
 };
 
 const monsterTapSpot = (cam: PlainsCamera, m: SeenMonster, now: number) => {

@@ -89,13 +89,20 @@ async function authorizeFill(
   return { event, form };
 }
 
+// The save the caller's version started from, null for a form not saved before. If there is a later one, nothing is
+// saved and the answer is null. Left out to save regardless, and by apps from before it.
+const editedFrom = v.optional(v.union(v.number(), v.null()));
+const savedSince = (form: { updatedAt?: number }, from: number | null | undefined) =>
+  from !== undefined && from !== (form.updatedAt ?? null);
+
 const asDraft = (fields: typeof MARKETING_FIELDS) => fields.map((f) => ({ ...f, required: false }));
 
 export const saveMarketing = mutation({
-  args: { id: v.id("eventRequests"), answers: designAnswersValidator, submit: v.boolean() },
+  args: { id: v.id("eventRequests"), answers: designAnswersValidator, submit: v.boolean(), editedFrom },
   handler: async (ctx, args) => {
     const caller = await requireEventStaff(ctx);
     const { event, form } = await authorizeFill(ctx, caller, args.id, "marketing");
+    if (savedSince(form, args.editedFrom)) return null;
     const answers: FormAnswers = normalizeAnswers(MARKETING_FIELDS, args.answers);
     const problem = answersProblem(
       args.submit ? MARKETING_FIELDS : asDraft(MARKETING_FIELDS),
@@ -104,37 +111,42 @@ export const saveMarketing = mutation({
       form.answers
     );
     if (problem) throw new ConvexError(problem);
-    await ctx.db.patch("eventSubForms", form._id, { answers, updatedAt: Date.now() });
+    const updatedAt = Date.now();
+    await ctx.db.patch("eventSubForms", form._id, { answers, updatedAt });
     if (args.submit) await submitForm(ctx, caller, event, "marketing");
-    return null;
+    return updatedAt;
   },
 });
 
 export const saveRisk = mutation({
-  args: { id: v.id("eventRequests"), risk: riskDataValidator, submit: v.boolean() },
+  args: { id: v.id("eventRequests"), risk: riskDataValidator, submit: v.boolean(), editedFrom },
   handler: async (ctx, args) => {
     const caller = await requireEventStaff(ctx);
     const { event, form } = await authorizeFill(ctx, caller, args.id, "risk");
+    if (savedSince(form, args.editedFrom)) return null;
     const risk: RiskData = normalizeRisk(args.risk);
     const problem = args.submit ? riskProblem(args.risk) : riskDraftProblem(risk);
     if (problem) throw new ConvexError(problem);
-    await ctx.db.patch("eventSubForms", form._id, { risk, updatedAt: Date.now() });
+    const updatedAt = Date.now();
+    await ctx.db.patch("eventSubForms", form._id, { risk, updatedAt });
     if (args.submit) await submitForm(ctx, caller, event, "risk");
-    return null;
+    return updatedAt;
   },
 });
 
 export const saveFinance = mutation({
-  args: { id: v.id("eventRequests"), finance: financeDataValidator, submit: v.boolean() },
+  args: { id: v.id("eventRequests"), finance: financeDataValidator, submit: v.boolean(), editedFrom },
   handler: async (ctx, args) => {
     const caller = await requireEventStaff(ctx);
     const { event, form } = await authorizeFill(ctx, caller, args.id, "finance");
+    if (savedSince(form, args.editedFrom)) return null;
     const finance: FinanceData = normalizeFinance(args.finance);
     const problem = args.submit ? financeProblem(args.finance) : financeDraftProblem(finance);
     if (problem) throw new ConvexError(problem);
-    await ctx.db.patch("eventSubForms", form._id, { finance, updatedAt: Date.now() });
+    const updatedAt = Date.now();
+    await ctx.db.patch("eventSubForms", form._id, { finance, updatedAt });
     if (args.submit) await submitForm(ctx, caller, event, "finance");
-    return null;
+    return updatedAt;
   },
 });
 

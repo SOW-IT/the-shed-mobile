@@ -1,9 +1,11 @@
 // Sky Shooter: a plane at the bottom fires upward on its own while enemies
 // fly in from the top and sides and shoot back. Points for every tenth of a
-// second survived and for every enemy shot down. Pure: each step takes a
-// state and returns the next.
+// second survived and for every enemy shot down. New guns are won: a marked
+// enemy or a mini boss brings each, and drops it when it's shot down
+// (shooterDrops.ts). Pure: each step takes a state and returns the next.
 import { between, random } from "./random";
-import { SHOOTER_V2 } from "./shooterTuning";
+import { BOSSES, DROPS, GUN_DROPS, SHOOTER_V2, SPRAY, type Gun } from "./shooterTuning";
+import { bossAct, bringGun, dropGun, gunDue, steerCarrier, takePickup, type BossAttack } from "./shooterDrops";
 
 export const SHOOTER = {
   /** The plane's hit circle. Small on purpose: you dodge with the core. */
@@ -37,10 +39,6 @@ export const SHOOTER = {
   giantRingBullets: SHOOTER_V2.giantRingBullets,
   ringSpeedShare: SHOOTER_V2.ringSpeedShare,
   enemyFireDelay: SHOOTER_V2.enemyFireDelay,
-  doubleFromScore: SHOOTER_V2.doubleFromScore,
-  coneFromScore: SHOOTER_V2.coneFromScore,
-  tripleConeFromScore: SHOOTER_V2.tripleConeFromScore,
-  ringFromScore: SHOOTER_V2.ringFromScore,
   fastFromScore: SHOOTER_V2.fastFromScore,
   fastFireShare: SHOOTER_V2.fastFireShare,
   giantFromScore: SHOOTER_V2.giantFromScore,
@@ -49,7 +47,7 @@ export const SHOOTER = {
 export type Bullet = { id: number; x: number; y: number; vx: number; vy: number };
 export type Enemy = {
   id: number;
-  kind: "small" | "fast" | "big" | "giant";
+  kind: "small" | "fast" | "big" | "giant" | "gunship" | "tempest";
   x: number;
   y: number;
   vx: number;
@@ -59,6 +57,10 @@ export type Enemy = {
   /** Seconds the enemy has been visible on screen. */
   shown?: number;
   volleys?: number;
+  /** Brings the next gun: seconds it has been here, and its HP when it came. */
+  carrier?: { age: number; hp: number };
+  /** A mini boss's attack under way. */
+  attack?: BossAttack | null;
 };
 
 export type ShooterState = {
@@ -77,6 +79,13 @@ export type ShooterState = {
   spawnIn: number;
   nextId: number;
   seed: number;
+  gun: Gun;
+  /** The next gun, falling to be flown into. */
+  pickup: { x: number; y: number } | null;
+  /** The next gun was won but its pickup missed: it falls again. */
+  gunWon: boolean;
+  /** Seconds until the next gun can come, once the score is there. */
+  gunWait: number;
 };
 
 export const newShooter = (width: number, height: number, seed: number): ShooterState => ({
@@ -95,6 +104,10 @@ export const newShooter = (width: number, height: number, seed: number): Shooter
   spawnIn: 0.8,
   nextId: 1,
   seed,
+  gun: "single",
+  pickup: null,
+  gunWon: false,
+  gunWait: 0,
 });
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -118,7 +131,7 @@ const shooterScore = (time: number, killPoints: number) =>
 /** Equivalent difficulty time driven by score as a run climbs toward 10,000 and beyond. */
 export const scoreDifficultyTime = (score: number) => {
   const over = Math.max(0, score - SHOOTER_V2.rampFromScore);
-  const span = SHOOTER_V2.tripleConeFromScore - SHOOTER_V2.rampFromScore;
+  const span = SHOOTER_V2.rampToScore - SHOOTER_V2.rampFromScore;
   const progress = over / span;
   return progress <= 1
     ? SHOOTER_V2.timeAtTenK * progress ** 1.1
@@ -159,17 +172,15 @@ export const bigShare = (time: number, score = 0) =>
 
 export const fastShare = (score: number) => {
   if (score < SHOOTER.fastFromScore) return 0;
-  const span = SHOOTER.tripleConeFromScore - SHOOTER.fastFromScore;
+  const span = SHOOTER_V2.mostFastFromScore - SHOOTER.fastFromScore;
   const share = Math.min(1, (score - SHOOTER.fastFromScore) / span);
   return SHOOTER_V2.fastShare + (SHOOTER_V2.mostFastShare - SHOOTER_V2.fastShare) * share;
 };
 
-export const enemyHp = (kind: Enemy["kind"], score = 0) => {
-  if (kind === "giant") return 14;
-  if (kind === "big") return score >= 9000 ? 9 : score >= 6000 ? 7 : 6;
-  if (kind === "fast") return score >= 9000 ? 2 : 1;
-  return score >= 9000 ? 2 : 1;
-};
+const HP = { small: [1, 2, 2], fast: [1, 1, 2], big: [6, 7, 9], giant: [14, 14, 14] } as const;
+
+/** Hits an ordinary enemy takes. A carrier's or a boss's come from GUN_DROPS. */
+export const enemyHp = (kind: keyof typeof HP, score = 0) => HP[kind][SHOOTER_V2.tougherFrom.filter((from) => score >= from).length];
 
 export const PATTERN_FROM = SHOOTER_V2.patternFrom;
 
@@ -190,7 +201,7 @@ const spawnEnemy = (state: ShooterState): Enemy => {
   const giant = state.score >= SHOOTER.giantFromScore && random(state) < SHOOTER_V2.giantShare;
   const big = !giant && t > 25 && random(state) < bigShare(state.time, state.score);
   const fast = !giant && !big && random(state) < fastShare(state.score);
-  const kind: Enemy["kind"] = giant ? "giant" : big ? "big" : fast ? "fast" : "small";
+  const kind = giant ? "giant" : big ? "big" : fast ? "fast" : "small";
   const baseSpeed = between(state, 65, 110) + enemySpeedUp(state.time, state.score);
   const speed = giant ? baseSpeed * SHOOTER_V2.giantSpeedShare : fast ? baseSpeed * SHOOTER_V2.fastSpeedShare : baseSpeed;
   const edge = random(state);
@@ -260,63 +271,51 @@ const inside = (state: ShooterState, x: number, y: number, margin: number) =>
 const onScreen = (state: ShooterState, x: number, y: number) =>
   x >= 0 && x <= state.width && y >= 0 && y <= state.height;
 
-const radiusOf = (enemy: Enemy) =>
-  enemy.kind === "giant"
-    ? SHOOTER.giantRadius
-    : enemy.kind === "big"
-      ? SHOOTER.bigRadius
-      : enemy.kind === "fast"
-        ? SHOOTER.fastRadius
-        : SHOOTER.smallRadius;
-
-const pointsOf = (enemy: Enemy) =>
-  enemy.kind === "giant"
-    ? SHOOTER.giantPoints
-    : enemy.kind === "big"
-      ? SHOOTER.bigPoints
-      : enemy.kind === "fast"
-        ? SHOOTER.fastPoints
-        : SHOOTER.smallPoints;
-
-/** Player weapon layout: single, double at 3k, double + diagonal at 6k, triple + diagonal at 10k, all-around at 15k. */
-export const playerVolley = (score: number): readonly { lane: number; angle: number }[] => {
-  if (score >= SHOOTER.ringFromScore) {
-    return [
-      { lane: -12, angle: SHOOTER_V2.coneAngles[0] },
-      { lane: -12, angle: 0 },
-      { lane: 0, angle: 0 },
-      { lane: 12, angle: 0 },
-      { lane: 12, angle: SHOOTER_V2.coneAngles[1] },
-      ...SHOOTER_V2.allAroundAngles.map((angle) => ({ lane: 0, angle })),
-    ];
-  }
-  if (score >= SHOOTER.tripleConeFromScore) {
-    return [
-      { lane: -12, angle: SHOOTER_V2.coneAngles[0] },
-      { lane: -12, angle: 0 },
-      { lane: 0, angle: 0 },
-      { lane: 12, angle: 0 },
-      { lane: 12, angle: SHOOTER_V2.coneAngles[1] },
-    ];
-  }
-  if (score >= SHOOTER.coneFromScore) {
-    return [
-      { lane: -10, angle: SHOOTER_V2.coneAngles[0] },
-      { lane: -8, angle: 0 },
-      { lane: 8, angle: 0 },
-      { lane: 10, angle: SHOOTER_V2.coneAngles[1] },
-    ];
-  }
-  if (score >= SHOOTER.doubleFromScore) return [{ lane: -8, angle: 0 }, { lane: 8, angle: 0 }];
-  return [{ lane: 0, angle: 0 }];
+const RADIUS: Record<Enemy["kind"], number> = {
+  small: SHOOTER.smallRadius,
+  fast: SHOOTER.fastRadius,
+  big: SHOOTER.bigRadius,
+  giant: SHOOTER.giantRadius,
+  gunship: BOSSES.gunship.radius,
+  tempest: BOSSES.tempest.radius,
 };
+export const radiusOf = (enemy: Pick<Enemy, "kind">) => RADIUS[enemy.kind];
+
+const POINTS: Record<Enemy["kind"], number> = {
+  small: SHOOTER.smallPoints,
+  fast: SHOOTER.fastPoints,
+  big: SHOOTER.bigPoints,
+  giant: SHOOTER.giantPoints,
+  gunship: GUN_DROPS.triple.points,
+  tempest: GUN_DROPS.spray.points,
+};
+
+const [LEFT, RIGHT] = SHOOTER_V2.coneAngles;
+type Barrel = { lane: number; angle: number };
+const BARRELS: Record<Exclude<Gun, "spray">, readonly Barrel[]> = {
+  single: [{ lane: 0, angle: 0 }],
+  double: [{ lane: -8, angle: 0 }, { lane: 8, angle: 0 }],
+  diagonal: [{ lane: -10, angle: LEFT }, { lane: -8, angle: 0 }, { lane: 8, angle: 0 }, { lane: 10, angle: RIGHT }],
+  triple: [{ lane: -12, angle: LEFT }, { lane: -12, angle: 0 }, { lane: 0, angle: 0 }, { lane: 12, angle: 0 }, { lane: 12, angle: RIGHT }],
+};
+
+/** What a gun fires at once. The spray's two streams sweep from side to side with time. */
+export const playerVolley = (gun: Gun, time = 0): readonly Barrel[] => {
+  if (gun !== "spray") return BARRELS[gun];
+  const angle = SPRAY.reach * Math.sin((time * 2 * Math.PI) / SPRAY.seconds);
+  return [{ lane: -6, angle }, { lane: 6, angle }];
+};
+
+export const shotEvery = (gun: Gun) => (gun === "spray" ? SPRAY.every : SHOOTER.shotEvery);
+
+export const isBoss = ({ kind }: Pick<Enemy, "kind">) => kind === "gunship" || kind === "tempest";
 
 const near = (ax: number, ay: number, bx: number, by: number, distance: number) =>
   (ax - bx) ** 2 + (ay - by) ** 2 < distance ** 2;
 
 export const shooterAt = (width: number, height: number, seed: number, score: number): ShooterState => {
   const time = score / SHOOTER.pointsPerSecond;
-  return { ...newShooter(width, height, seed), time, score };
+  return { ...newShooter(width, height, seed), time, score, gun: gunDue(score) };
 };
 
 export const stepShooter = (previous: ShooterState, dt: number): ShooterState => {
@@ -333,14 +332,13 @@ export const stepShooter = (previous: ShooterState, dt: number): ShooterState =>
   let shots = previous.shots.map(move).filter((shot) => inside(state, shot.x, shot.y, 20));
   state.fireIn -= dt;
   if (state.fireIn <= 0) {
-    state.fireIn += SHOOTER.shotEvery;
+    state.fireIn += shotEvery(state.gun);
     const half = SHOOTER.planeSize / 2;
-    for (const { lane, angle } of playerVolley(state.score)) {
-      const radial = lane === 0 && angle !== 0;
+    for (const { lane, angle } of playerVolley(state.gun, state.time)) {
       shots.push({
         id: state.nextId++,
-        x: state.player.x + (radial ? Math.sin(angle) * half : lane),
-        y: state.player.y + (radial ? -Math.cos(angle) * half : -half),
+        x: state.player.x + lane,
+        y: state.player.y - half,
         vx: Math.sin(angle) * SHOOTER.shotSpeed,
         vy: -Math.cos(angle) * SHOOTER.shotSpeed,
       });
@@ -350,12 +348,16 @@ export const stepShooter = (previous: ShooterState, dt: number): ShooterState =>
   let enemies = previous.enemies.map(move);
   state.spawnIn -= dt;
   if (state.spawnIn <= 0) {
-    state.spawnIn += spawnInterval(state.time, state.score);
+    const calm = enemies.some(isBoss) ? DROPS.bossCalm : state.pickup || enemies.some((e) => e.carrier) ? DROPS.carrierCalm : 1;
+    state.spawnIn += spawnInterval(state.time, state.score) * calm;
     enemies.push(spawnEnemy(state));
   }
+  bringGun(state, enemies, dt);
+  enemies = enemies.flatMap((enemy) => steerCarrier(state, enemy, dt) ?? []);
 
   const bullets = previous.bullets.map(move).filter((b) => inside(state, b.x, b.y, 20));
   enemies = enemies.map((enemy) => {
+    if (isBoss(enemy)) return bossAct(state, enemy, bullets, dt);
     const visible = onScreen(state, enemy.x, enemy.y);
     const shown = visible ? (enemy.shown ?? 0) + dt : (enemy.shown ?? 0);
     const fireIn = enemy.fireIn - dt;
@@ -365,7 +367,7 @@ export const stepShooter = (previous: ShooterState, dt: number): ShooterState =>
     return {
       ...enemy,
       shown,
-      fireIn: fireIn + enemyFireInterval(enemy.kind, state.time, state.score),
+      fireIn: fireIn + enemyFireInterval(enemy.kind, state.time, state.score) * (enemy.carrier ? DROPS.carrierFire : 1),
       volleys: (enemy.volleys ?? 0) + 1,
     };
   });
@@ -379,7 +381,7 @@ export const stepShooter = (previous: ShooterState, dt: number): ShooterState =>
       enemy.hp -= 1;
       if (enemy.hp <= 0) {
         state.kills += 1;
-        state.killPoints += pointsOf(enemy);
+        state.killPoints += enemy.carrier ? dropGun(state, enemy) : POINTS[enemy.kind];
         return false;
       }
     }
@@ -387,6 +389,7 @@ export const stepShooter = (previous: ShooterState, dt: number): ShooterState =>
   });
   shots = shots.filter((shot) => !spent.has(shot.id));
 
+  takePickup(state, dt);
   const { x, y } = state.player;
   const hitByBullet = bullets.some((b) => near(b.x, b.y, x, y, SHOOTER.bulletRadius + SHOOTER.hitRadius));
   const rammed = enemies.some((enemy) => near(enemy.x, enemy.y, x, y, radiusOf(enemy) * 0.7 + SHOOTER.hitRadius));

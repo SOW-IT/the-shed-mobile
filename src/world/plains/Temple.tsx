@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { memo, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import Reanimated, { useAnimatedStyle } from "react-native-reanimated";
 import { api } from "../../../convex/_generated/api";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { sydneyDayKey } from "@shared/calendar";
@@ -11,6 +12,7 @@ import { GEAR } from "@shared/plainsGear";
 import { DANIEL_KIM } from "@shared/world";
 import { useWebFocusTrap } from "../Overlays";
 import { garden, glass, hud, plains as colours } from "../palette";
+import { useEasedFrame } from "./drawn";
 import { useFrame, type Frames } from "./frames";
 import { GearThumb } from "./GearThumb";
 import { TILT, type PlainsCamera } from "./plainsCamera";
@@ -202,15 +204,18 @@ const Result = ({ title, reward, line, leaving, onLeave, testID }: { title: stri
   );
 };
 
-export const TempleHud = ({ frames, at, reward, leaving, onLeave }: { frames: Frames<FieldView>; at: { left: number; top: number; width: number }; reward: DungeonReward | null; leaving: boolean; onLeave: () => void }) => {
+export const TempleHud = ({ frames, fade, at, reward, leaving, onLeave }: { frames: Frames<FieldView>; fade: (view: FieldView, box: { left: number; top: number; width: number; height: number }) => number; at: { left: number; top: number; width: number }; reward: DungeonReward | null; leaving: boolean; onLeave: () => void }) => {
   const sign = useFrame(frames, templeSign, sameSign);
   const temple = useTemple();
+  const [height, setHeight] = useState(0);
+  const opacity = useEasedFrame(frames, (view) => (view && height > 0 ? fade(view, { ...at, height }) : 1));
+  const faded = useAnimatedStyle(() => ({ opacity: opacity.value }));
   if (!sign) return null;
   if (sign.stage === "won") return <Result testID="temple-won" title={TEMPLE_COPY.won} reward={reward} line={null} leaving={leaving} onLeave={onLeave} />;
   if (sign.stage === "lost") return <Result testID="temple-lost" title={TEMPLE_COPY.lostTitle} reward={null} line={temple?.fullReward === false ? TEMPLE_COPY.lostLess : TEMPLE_COPY.lostFull} leaving={leaving} onLeave={onLeave} />;
   return (
     <>
-      <View pointerEvents="none" style={[styles.pill, { left: at.left, top: at.top, maxWidth: at.width }]} testID="temple-hud">
+      <Reanimated.View pointerEvents="none" style={[styles.pill, { left: at.left, top: at.top, maxWidth: at.width }, faded]} onLayout={(e) => setHeight(e.nativeEvent.layout.height)} testID="temple-hud">
         <Text style={styles.pillTitle}>{sign.title}</Text>
         {sign.count ? (
           <Text style={styles.pillCount} testID="temple-count">
@@ -218,7 +223,7 @@ export const TempleHud = ({ frames, at, reward, leaving, onLeave }: { frames: Fr
           </Text>
         ) : null}
         {sign.hint ? <Text style={styles.pillHint}>{sign.hint}</Text> : null}
-      </View>
+      </Reanimated.View>
       {sign.down ? (
         <View pointerEvents="none" style={styles.overTop} testID="temple-you-down">
           <View style={styles.downCard}>

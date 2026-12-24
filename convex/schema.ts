@@ -1400,7 +1400,8 @@ export default defineSchema({
       "clientKey",
       "status",
       "forSomeoneElse",
-    ]),
+    ])
+    .index("by_memberId", ["memberId"]),
 
   attendanceAuditLog: defineTable({
     actorEmail: v.string(),

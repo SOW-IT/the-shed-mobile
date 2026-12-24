@@ -406,6 +406,8 @@ export const get = query({
       requesterName: await nameOf(ctx, event.requesterEmail, event.year),
       cancelledByName: await nameOf(ctx, event.cancelledBy, event.year),
       forms: formViews,
+      // This server takes a save's `editedFrom`. The web app can be some minutes newer than the server.
+      checksEditedFrom: true,
       directorThreshold: eventDirectorThresholdOr(settings?.eventDirectorApprovalThreshold),
       can: {
         edit: acts && access.requesterSide && event.status === "IN_PROGRESS",
