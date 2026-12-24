@@ -4,13 +4,11 @@ import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
 import { memo, useEffect, useMemo } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
-import { BENCH_BOTTOM, BENCH_TOP, BEYOND, TILE_ART, TRAY } from "./doublesArt";
-import { Sprite, usePicture } from "./Sprite";
+import { BENCH_BOTTOM, BENCH_TOP, TRAY } from "./doublesArt";
+import { usePicture } from "./Sprite";
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from "react-native-reanimated";
 
 const c = worldColours.doubles;
-/** A tile has its own colour under its picture. */
-const NO_PLAIN = {};
 /** The pictures of what lies on the bench above and below the tray, where there's room for them. */
 const ON_BENCH = { width: 390, height: 170 };
 const SIZE = DOUBLES.size;
@@ -88,7 +86,8 @@ const TileView = memo(function TileView({ tile, ghost, geo, calm }: { tile: Tile
       style={[styles.tile, { width: geo.cell, height: geo.cell, backgroundColor: colours.bg, borderBottomColor: colours.lip }, big && styles.goal, moving]}
       testID={ghost ? `doubles-ghost-${tile.cell}` : `doubles-cell-${tile.cell}`}
     >
-      <Sprite source={TILE_ART[tile.value] ?? BEYOND} style={styles.fill} plain={NO_PLAIN} />
+      <View style={styles.shine} />
+      <View style={[styles.leaf, { backgroundColor: colours.lip }]} />
       <Text style={[styles.value, { color: colours.text, fontSize: fontFor(tile.value, geo.cell) }]} numberOfLines={1}>
         {tile.value}
       </Text>
@@ -170,6 +169,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   goal: { borderWidth: 2, borderColor: c.shine },
+  shine: { position: "absolute", left: 6, right: 6, top: 4, height: 4, borderRadius: 2, backgroundColor: c.shine },
+  // A tile's one small touch: a leaf in its bottom corner, clear of the number.
+  leaf: { position: "absolute", right: 6, bottom: 5, width: 12, height: 12, borderTopLeftRadius: 11, borderBottomRightRadius: 11 },
   fill: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
   clip: { overflow: "hidden" },
   onBench: { position: "absolute", left: 0, ...ON_BENCH },

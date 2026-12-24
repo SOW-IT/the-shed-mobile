@@ -501,7 +501,7 @@ export const get = query({
       visitorMinWeeklies: settings.visitorMinWeeklies,
     };
     if (!profile) {
-      const roleOf = await memberRoleResolver(ctx, fields);
+      const roleOf = await memberRolesFor(ctx, fields, [row]);
       return {
         ...row,
         isStaffOverlay: false,

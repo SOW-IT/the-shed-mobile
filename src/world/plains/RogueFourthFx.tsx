@@ -4,6 +4,7 @@ import type { CloneSkill } from "@shared/plainsJobs";
 import type { Look } from "@shared/world";
 import { plains as colours } from "../palette";
 import { SHADOW_FADE_MS } from "./artClock";
+import { shadowPlaces } from "./shadowPlaces";
 import type { PlainsCamera } from "./plainsCamera";
 
 // The Rogue's fourth skill (docs/plains/plans/skills-layer3.md, section 4): their shadows, faint copies of them standing
@@ -14,14 +15,6 @@ type Spot = { x: number; y: number };
 type ShadowSpot = Spot & { key: string };
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
-/** Where each shadow stands, in units from the Rogue: one at their left shoulder, two either side, three with one further left. */
-const SPOTS: Record<1 | 2 | 3, readonly (readonly [number, number])[]> = {
-  1: [[-0.75, 0.15]],
-  2: [[-0.75, 0.15], [0.75, 0.15]],
-  3: [[-0.75, 0.15], [0.75, 0.15], [-1.5, 0.3]],
-};
-const SHADOWS: Record<CloneSkill, 1 | 2 | 3> = { shadowclone: 1, twinfang: 1, shadowdance: 1, splitshade: 2, shadowarmy: 3 };
-
 /** The palettes' darkest skin, hair and top (src/world/palette.ts, `people`): a shadow is the Rogue, dressed in the dark. */
 const SHADOW_SKIN = 11;
 const SHADOW_HAIR = 5;
@@ -32,7 +25,7 @@ export const shadowLook = (look: Look): Look => ({ ...look, skin: SHADOW_SKIN, h
 /** Where on the screen each of a skill's shadows stands, from the Rogue's own spot. */
 export const shadowSpots = (cam: PlainsCamera, skill: CloneSkill): ShadowSpot[] => {
   const here = cam.project([0, 0, 0]);
-  return SPOTS[SHADOWS[skill]].map(([x, z]) => {
+  return shadowPlaces(skill).map(([x, z]) => {
     const at = cam.project([x, 0, z]);
     return { key: `${x},${z}`, x: at.x - here.x, y: at.y - here.y };
   });

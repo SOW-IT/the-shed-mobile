@@ -1,5 +1,5 @@
-import { Doc } from "./_generated/dataModel";
-import { QueryCtx } from "./_generated/server";
+import { Doc, Id } from "./_generated/dataModel";
+import { MutationCtx, QueryCtx } from "./_generated/server";
 
 export const AVATAR_SMALL_ENOUGH_BYTES = 64 * 1024;
 
@@ -31,3 +31,12 @@ export async function photoFor(
     : null;
   return photoUrl(ctx, user, directoryUser);
 }
+
+/** Deletes a photo its owner no longer wants, unless another profile shows it too. */
+export const dropPhoto = async (ctx: MutationCtx, storageId: Id<"_storage">) => {
+  const usedBy = await ctx.db
+    .query("users")
+    .withIndex("by_avatarId", (q) => q.eq("avatarId", storageId))
+    .take(2);
+  if (usedBy.length < 2 && (await ctx.db.system.get("_storage", storageId))) await ctx.storage.delete(storageId);
+};
