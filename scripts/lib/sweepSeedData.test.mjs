@@ -4,7 +4,7 @@ import { life } from "../../shared/animals";
 import { monthGrid } from "../../shared/calendar";
 import { growth } from "../../shared/farm";
 import { memberNameMatch, nameMatch, nameWords } from "../../shared/mergeSuggestions";
-import { gainExp, MAX_LEVEL, maxHp, MONSTERS, PLAINS, settledProgress, strengthOf } from "../../shared/plains";
+import { acceptClaim, gainExp, MAX_LEVEL, maxHp, MONSTERS, PLAINS, settledProgress, strengthOf } from "../../shared/plains";
 import { canEquip, defenceOf, GEAR, gearSeen, hitTaken, sellPrice, swordDamage } from "../../shared/plainsGear";
 import { basicShareOf, classLearnedOf, critMultiplierOf, healCircle, jobPoints, jobPointsLeft, ranksBackOf, upgradeState } from "../../shared/plainsJobs";
 import { POTION_CARRY_MAX, POTIONS } from "../../shared/plainsPotions";
@@ -431,6 +431,9 @@ describe("the Plains checks' fighters", () => {
       const row = rows().plainsProfiles.find((profile) => profile.email === person(i).email);
       expect(row).toMatchObject({ level: 1, exp: ONE_KILL_TO_LV2 });
       expect(settledProgress(row)).toEqual({ level: 1, exp: ONE_KILL_TO_LV2 });
+      // The seed's clock is up to an hour ahead (seedInstant), and the save must still count the kill.
+      const claim = { batch: 1, exp: MONSTERS["green-snail"].exp, kills: 1, died: false, spoils: {} };
+      expect(acceptClaim("plains1", row, claim, NOW - HOUR).level).toBe(2);
       expect(gainExp(row, MONSTERS["green-snail"].exp).level).toBe(2);
     }
   });

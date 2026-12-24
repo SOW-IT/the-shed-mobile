@@ -637,7 +637,9 @@ const plainsRows = (now) => [
   plainsRow(person(CLASS_NOTICE_PERSON).email, now, { kills: 300, ...FIGHTER_GEAR[2], level: 10 }),
   plainsRow(person(CLASS_QUESTED_PERSON).email, now, { kills: 300, ...FIGHTER_GEAR[2], level: 10, classQuest: { accepted: { archer: now - DAY } } }),
   plainsRow(person(LEVEL_UP_WATCHER).email, now, { kills: 70, ...FIGHTER_GEAR[2] }),
-  ...LEVEL_UP_PEOPLE.map((i) => plainsRow(person(i).email, now, { exp: ONE_KILL_TO_LV2 })),
+  // `now` is the next full hour (seedInstant), and kills earn no credit until then: with none to start with, the save would
+  // refuse the kill and put them back to Lv. 1.
+  ...LEVEL_UP_PEOPLE.map((i) => plainsRow(person(i).email, now, { exp: ONE_KILL_TO_LV2, credit: 10 })),
   plainsRow(person(MAP_ZOOM_PERSON).email, now, { kills: 70, ...FIGHTER_GEAR[2] }),
   ...HEAL_PAIRS.flatMap(({ mage, friend }) => [
     plainsRow(person(mage).email, now, { kills: 120, ...HEAL_MAGE_ROW, jobSince: now - DAY }),
