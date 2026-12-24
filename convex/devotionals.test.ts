@@ -302,6 +302,8 @@ describe("when someone's email changes", () => {
     await t.run(async (ctx) => {
       await ctx.db.insert("devotionals", entry(OLD, "2026-11-20", "From before", ""));
       await ctx.db.insert("devotionals", entry(ANNA, "2026-11-20", "From after", "John 1"));
+      await ctx.db.insert("devotionals", entry(OLD, "2026-11-22", "Shepherd"));
+      await ctx.db.insert("devotionals", entry(ANNA, "2026-11-22", "Word", "John 1"));
       await ctx.db.insert("devotionals", entry(OLD, "2026-11-21", "Same"));
       await ctx.db.insert("devotionals", entry(ANNA, "2026-11-21", "Same"));
       await ctx.db.insert("devotionalSharingSettings", { email: OLD, level: "count", updatedAt: 1 });
@@ -316,10 +318,84 @@ describe("when someone's email changes", () => {
     const anna = asUser(t, ANNA);
     expect(await anna.query(api.devotionals.byDate, { date: "2026-11-20" })).toMatchObject({ passage: "John 1", notes: "From before\n\nFrom after" });
     expect(await anna.query(api.devotionals.byDate, { date: "2026-11-21" })).toMatchObject({ notes: "Same" });
+    expect(await anna.query(api.devotionals.byDate, { date: "2026-11-22" })).toMatchObject({ passage: "John 1", notes: "Psalm 23\nShepherd\n\nWord" });
     await t.run(async (ctx) => {
       expect((await ctx.db.query("devotionalSharingSettings").take(10)).map((row) => [row.email, row.level])).toEqual([[ANNA, "count"]]);
       expect((await ctx.db.query("devotionalGroupMembers").take(10)).map((row) => [row.email, row.sharingLevel])).toEqual([[ANNA, "count"], [BEN, "passage"]]);
       expect(await ctx.db.get("devotionalGroups", groupId)).toMatchObject({ memberCount: 2 });
+    });
+  });
+
+  test("someone who still has an account under the old address keeps their devotionals", async () => {
+    const t = newConvex();
+    const LEGACY = "sam.lee@sowaustralia.com";
+    const SAM = "sam.lee@sow.org.au";
+    await t.run(async (ctx) => {
+      await ctx.db.insert("users", { email: LEGACY, name: "Sam Lee" });
+      await ctx.db.insert("devotionals", entry(LEGACY, "2026-11-20", "Private"));
+      await ctx.db.insert("staffProfiles", { email: LEGACY, name: "Sam Lee", year: 2026 });
+      await linkUserProfiles(ctx, await ctx.db.insert("users", { email: SAM, name: "Sam Lee" }));
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    expect(await asUser(t, SAM).query(api.devotionals.byDate, { date: "2026-11-20" })).toBeNull();
+    expect(await asUser(t, LEGACY).query(api.devotionals.byDate, { date: "2026-11-20" })).toMatchObject({ notes: "Private" });
+  });
+
+  test("nothing moves where two accounts have the new address", async () => {
+    const t = newConvex();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("users", { email: ANNA, name: "Another Anna" });
+      await ctx.db.insert("devotionals", entry(OLD, "2026-11-20", "From before"));
+      await ctx.db.insert("devotionals", entry(ANNA, "2026-11-20", "Another Anna's"));
+    });
+
+    await signInAs(t, OLD, ANNA);
+
+    expect(await asUser(t, ANNA).query(api.devotionals.byDate, { date: "2026-11-20" })).toMatchObject({ notes: "Another Anna's" });
+    expect(await asUser(t, OLD).query(api.devotionals.byDate, { date: "2026-11-20" })).toMatchObject({ notes: "From before" });
+  });
+
+  test("a profile only matched by its name brings nobody's devotionals with it", async () => {
+    const t = newConvex();
+    const LEGACY = "sam.lee@sowaustralia.com";
+    const SAM = "sam.lee@sow.org.au";
+    await t.run(async (ctx) => {
+      // Their account has moved on to another address, so none has the old one.
+      await ctx.db.insert("users", { email: "samuel.lee@sow.org.au", name: "Samuel Lee" });
+      await ctx.db.insert("devotionals", entry(LEGACY, "2026-11-20", "Private"));
+      await ctx.db.insert("staffProfiles", { email: LEGACY, name: "Sam Lee", year: 2026 });
+      await linkUserProfiles(ctx, await ctx.db.insert("users", { email: SAM, name: "Sam Lee" }));
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    expect(await asUser(t, SAM).query(api.devotionals.byDate, { date: "2026-11-20" })).toBeNull();
+  });
+
+  test("a group they joined under one address and were only invited to under the other keeps them once, as a member", async () => {
+    const t = newConvex();
+    const joinedBefore = await group(t, BEN, 2);
+    const joinedAfter = await group(t, BEN, 2);
+    await t.run(async (ctx) => {
+      const row = (groupId: typeof joinedBefore, email: string, status: "member" | "invited") =>
+        ctx.db.insert("devotionalGroupMembers", { groupId, email, status, invitedAt: 1 });
+      await row(joinedBefore, OLD, "member");
+      await row(joinedBefore, ANNA, "invited");
+      await row(joinedAfter, OLD, "invited");
+      await row(joinedAfter, ANNA, "member");
+      await ctx.db.insert("devotionalReminderLogs", { email: OLD, date: "2026-11-20", sentAt: 1 });
+      await ctx.db.insert("devotionalReminderLogs", { email: ANNA, date: "2026-11-20", sentAt: 2 });
+    });
+
+    await signInAs(t, OLD, ANNA);
+
+    await t.run(async (ctx) => {
+      expect((await ctx.db.query("devotionalGroupMembers").take(10)).map((row) => [row.groupId, row.email, row.status])).toEqual([
+        [joinedBefore, ANNA, "member"],
+        [joinedAfter, ANNA, "member"],
+      ]);
+      expect(await ctx.db.get("devotionalGroups", joinedBefore)).toMatchObject({ memberCount: 2 });
+      expect(await ctx.db.query("devotionalReminderLogs").take(10)).toMatchObject([{ email: ANNA, sentAt: 2 }]);
     });
   });
 });
