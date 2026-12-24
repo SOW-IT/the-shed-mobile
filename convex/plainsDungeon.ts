@@ -11,7 +11,7 @@ import { shortName } from "../shared/names";
 import { PARTY_MAX, type PartyView } from "../shared/plainsParty";
 import { DANIEL_KIM, TEMPLE } from "../shared/world";
 import { optionalEmail, requireEmail, type Ctx } from "./model";
-import { partyOfEmail } from "./plainsParty";
+import { partyOfEmail, partyOfUser } from "./plainsParty";
 import { profileOf } from "./plainsRest";
 import { memberByEmail, nameFor } from "./world";
 
@@ -61,6 +61,12 @@ export const heldByRun = async (ctx: Ctx, room: Doc<"worldRooms">) =>
     .withIndex("by_roomId", (q) => q.eq("roomId", room._id))
     .first()) !== null;
 
+const leftParty = async (ctx: Ctx, run: Doc<"plainsDungeonRuns">, rows: Doc<"plainsDungeonMembers">[]) => {
+  const party = await partyOfUser(ctx, run.leaderId);
+  if (party?.leader !== run.leaderId) return rows.find((row) => row.userId === run.leaderId);
+  return rows.find((row) => !party.members.includes(row.userId));
+};
+
 const goingRun = async (ctx: Ctx, email: string) => {
   const mine = await mineOf(ctx, email);
   const run = mine && (await ctx.db.get("plainsDungeonRuns", mine.runId));
@@ -94,7 +100,7 @@ export const dungeonJoined = async (ctx: Ctx, email: string, profile: Pick<Doc<"
   const run = await goingRun(ctx, email);
   if (!run) return null;
   const room = run.roomId && (await ctx.db.get("worldRooms", run.roomId));
-  return { run: { id: run._id, since: run._creationTime, level: run.level, size: run.size, ...(room ? { copy: room.instance } : {}), ...(run.status === "over" ? { over: true } : {}) }, ...(profile?.temple ? { wonOn: profile.temple.day } : {}) };
+  return { run: { id: run._id, since: room ? room._creationTime : run._creationTime, level: run.level, size: run.size, ...(room ? { copy: room.instance } : {}), ...(run.status === "over" ? { over: true } : {}) }, ...(profile?.temple ? { wonOn: profile.temple.day } : {}) };
 };
 
 export const templeWon = async (ctx: MutationCtx, runId: string | undefined, saved: Pick<Doc<"plainsProfiles">, "temple">, wonAt: number) => {
@@ -165,6 +171,11 @@ export const answer = mutation({
     await ctx.db.patch("plainsDungeonMembers", mine._id, { ready: true });
     const rows = await rowsOf(ctx, run._id);
     if (rows.some((row) => !row.ready && row._id !== mine._id)) return null;
+    const quitter = await leftParty(ctx, run, rows);
+    if (quitter) {
+      await callOff(ctx, run, "calledOff", quitter.name);
+      return null;
+    }
     for (const row of rows) {
       const member = await memberByEmail(ctx, row.email);
       if (member?.place === DANIEL_KIM.place) continue;

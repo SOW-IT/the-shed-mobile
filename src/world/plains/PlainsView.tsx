@@ -290,7 +290,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     setAskLeave(false);
     onBackSeen?.();
   };
-  const leaveBy = (then: () => void, depart = false) => {
+  const leaveBy = (then: () => void, depart = false, away = false) => {
     if (leavingRef.current) return;
     onBackSeen?.();
     leavingRef.current = true;
@@ -298,7 +298,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     setAskLeave(false);
     if (depart) onDepart?.();
     // Saved in full, like walking out through the portal: leaving loses no EXP (Daniel, 4 Dec).
-    void flush().then(then);
+    void flush(away).then(then);
   };
   // The World map's teleport (Daniel, 4 Dec): the room saves you and says yes, or no while a snail hurt you lately.
   const teleport: Teleport = {
@@ -1127,7 +1127,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
                 <Text style={styles.cardButtonText}>Back to the Garden</Text>
               </Pressable>
             )}
-            <Pressable style={[styles.cardButton, styles.cardButtonQuiet]} accessibilityRole="button" onPress={() => leaveBy(onExit)} disabled={leaving} testID="plains-leave-world">
+            <Pressable style={[styles.cardButton, styles.cardButtonQuiet]} accessibilityRole="button" onPress={() => leaveBy(onExit, false, true)} disabled={leaving} testID="plains-leave-world">
               <Text style={styles.cardButtonQuietText}>Leave the World</Text>
             </Pressable>
             <Pressable style={styles.cardLink} accessibilityRole="button" onPress={stay} testID="plains-leave-stay">

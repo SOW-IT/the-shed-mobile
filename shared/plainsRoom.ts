@@ -83,6 +83,7 @@ import { isUltimateId, keptMeter, meterFull, type UltimateId } from "./plainsUlt
 import { slotsFor, type Slots } from "./plainsHud";
 import { deltaOf, NO_KEYS, PROFILE_KEYS, type Delta, type FieldTexts, type SentFields } from "./plainsDelta";
 import type { Look } from "./world";
+import { sydneyDayKey } from "./calendar";
 import { isIdol, leaveDungeon, standBeforeLeaving, dungeonArrival, dungeonSeen, isWithParty, type DungeonReward, type DungeonSeen, type DungeonStart } from "./plainsDungeon";
 import { isPartyAskKind, PARTY_ASK_MS, PARTY_MAX, type PartyAskKind, type PartyRefusal, type PartyView } from "./plainsParty";
 
@@ -110,6 +111,8 @@ export const STALE_PRESS_MS = 800;
 const USUAL_SLIP_MS = 50;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
+
+const idolDays = (claim: Claim) => Object.entries(claim.killedAt ?? {}).flatMap(([kind, times]) => (isIdol(kind as MonsterKind) ? (times ?? []).map((at) => sydneyDayKey(at)) : []));
 
 export type Joined = { name: string; look: Look; member?: string; level: number; exp: number; batch: number; spoils: Record<string, number>; gear?: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobUpgrades?: unknown; classRanks?: unknown; jobSince?: number; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[]; party?: PartyView | null; combat?: unknown; dungeon?: { run: DungeonStart; wonOn?: string } };
 export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; gear?: Record<string, number>; quests?: Record<string, QuestState>; replaced?: boolean };
@@ -355,6 +358,7 @@ export class PlainsRoom<Conn> {
   private timer: unknown = null;
   private steps = 0;
   private emptyAt = 0;
+  private paid: { run: string; rewards: Record<string, DungeonReward> } | null = null;
   private events: FieldEvent[] = [];
   /** The monsters on the field at the last broadcast, by id: a hit on one that left since still has its kind (filterStateFor). */
   private kindsSent = new Map<number, MonsterKind>();
@@ -532,12 +536,15 @@ export class PlainsRoom<Conn> {
     if (dungeon && (dungeon.run.since ?? 0) < (this.field?.dungeon?.since ?? 0)) return this.deps.close(conn, "unavailable");
     if (dungeon && this.field && this.field.dungeon?.id !== dungeon.run.id) this.clearFor(dungeon.run);
     if (!this.field) this.field = newField(this.map, now, this.deps.seed(), dungeon?.run);
-    if (dungeon && this.field.dungeon) {
-      if (dungeon.wonOn !== undefined) this.field.dungeon.wonOn[userId] = dungeon.wonOn;
-    }
     const left = this.departed.get(userId)?.player;
     this.departed.delete(userId);
     const queued = (left?.unsent ?? []).filter((sent) => sent.batch > savedUpTo(sent, joined));
+    const run = this.field.dungeon;
+    if (dungeon && run) {
+      const wonOn = [...(dungeon.wonOn === undefined ? [] : [dungeon.wonOn]), ...queued.flatMap(idolDays)].sort().at(-1);
+      if (wonOn !== undefined) run.wonOn[userId] = wonOn;
+      if (this.paid?.run === run.id) run.rewards = { ...this.paid.rewards, ...run.rewards };
+    }
     const potions = queued.reduce((held, sent) => afterDrinking(held, sent.potions ?? {}), potionsOf(joined.potions));
     const skills = learnedOf(joined.skills);
     const job = classFor(appVersion, joined.job);
@@ -905,6 +912,8 @@ export class PlainsRoom<Conn> {
   private halt() {
     if (this.timer !== null) this.deps.stop(this.timer);
     this.timer = null;
+    const run = this.field?.dungeon;
+    if (run && Object.keys(run.rewards).length > 0) this.paid = { run: run.id, rewards: run.rewards };
     this.field = null;
     this.events = [];
     this.steps = 0;

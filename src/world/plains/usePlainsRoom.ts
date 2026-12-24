@@ -180,7 +180,7 @@ type PlainsRoomState = {
   relearn: () => void;
   regear: () => void;
   claimQuest: (quest: QuestId) => Promise<boolean>;
-  flush: () => Promise<void>;
+  flush: (away?: boolean) => Promise<void>;
   attacked: () => boolean;
   teleport: (to: "garden" | PlainsMap) => Promise<boolean | "offline" | "level" | "failed">;
   rejoin: () => void;
@@ -1221,7 +1221,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   }, [autoLock, send]);
 
   const goodbye = useCallback(
-    (fled: boolean) =>
+    (fled: boolean, away = false) =>
       new Promise<void>((resolve) => {
         const ws = socket.current;
         if (!ws || ws.readyState !== WebSocket.OPEN) return resolve();
@@ -1232,11 +1232,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         };
         const timer = setTimeout(finish, LEAVE_WAIT_MS);
         leaving.current = finish;
-        send({ t: "leave", fled });
+        send({ t: "leave", fled, ...(away ? { away: true as const } : {}) });
       }),
     [send],
   );
-  const flush = useCallback(() => goodbye(false), [goodbye]);
+  const flush = useCallback((away?: boolean) => goodbye(false, away), [goodbye]);
   /** True when a snail hurt you in the last TELEPORT_CALM_MS, as this phone saw it. The room checks again. */
   const attacked = useCallback(() => hurtAt.current !== null && Date.now() - hurtAt.current < TELEPORT_CALM_MS, []);
   /**
