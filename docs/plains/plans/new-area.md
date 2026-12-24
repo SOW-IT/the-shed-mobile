@@ -98,7 +98,8 @@ for every warning on all four maps, as `moodLight.test.ts` does for The Mountain
 
 ## Quests, prizes and pace
 
-- **Two quests a map**, eight in all: Daniel's rule of 16 Dec gives an area map as many quests as the levels it spans.
+- **Three quests a map**, twelve in all. Daniel's rule gives a map as many quests as the levels it spans, and never under
+  three (`plains.test.ts`); each of these spans two or three.
 - **No new gear.** Lv. 40 weapons already exist.
 - **Levelling alone from Lv. 20 to 75 stays about 30 hours**, held by `plainsPace.test.ts`.
 - **Older apps** see no gate and never enter. Schema changes only add.
