@@ -12,6 +12,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
+import { standThroughGate } from "../../lib/plainsGateStand.mjs";
 import { METRO_TWO_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -26,6 +27,8 @@ const ROOMY = { width: 900, height: 700 };
 const STEP_MS = 150;
 const WALK_MS = 45_000;
 const NEAR = 0.45;
+/** A step of the room that takes longer than this has stalled. */
+const STALL_MS = 2_000;
 /** The two lines' trains come one after the other, 10 to 15 s apart: one on a given line within 40 s. */
 const TRAIN_WITHIN_MS = 40_000;
 /** The warning (TRAIN_WARN_MS) and the pass (TRAIN_PASS_MS), and some over. */
@@ -49,8 +52,8 @@ const MOTH_TURNS = Math.PI / 2;
 const MOTH_CLEAR = 6;
 /** The doors shut at 0.8 of a gate's 1.5 s wait: pictured this far in. */
 const DOORS_PICTURED_MS = 1_000;
-/** A gate's wait and the trip through. */
-const THROUGH_MS = 15_000;
+/** The walk to a gate, its wait and the trip through, with a bump or two off its pad. */
+const THROUGH_MS = 65_000;
 
 const POTION_KEY = "1";
 
@@ -229,13 +232,31 @@ try {
   const through = async (to, name, from) => {
     const gate = (await seen(page)).ground.gates.find((g) => g.to === to);
     await expect(page, `the gate to ${name} is a train's doorway`, page.getByTestId("plains-train-doorway").first().isVisible());
-    await expect(page, `walked onto the doors to ${name}`, walkTo(page, gate, minusZ));
-    const closing = await page.getByTestId("plains-train-doors").waitFor({ state: "attached", timeout: 5_000 }).then(() => true).catch(() => false);
-    await expect(page, `the doors to ${name} closed round the Warrior as it waited`, closing);
-    const since = (await seen(page)).portalSince;
-    if (since !== null && since !== undefined) await page.waitForFunction((t) => window.seen.now >= t, since + DOORS_PICTURED_MS).catch(() => {});
-    await page.screenshot({ path: `${OUT}/plains-metro-2-doors-to-${to}.png` });
-    await page.getByTestId("plains-minimap").getByText(name, { exact: true }).waitFor({ timeout: THROUGH_MS });
+    const arrived = page.getByTestId("plains-minimap").getByText(name, { exact: true });
+    let closed = false;
+    const taken = await standThroughGate({
+      look: async () => {
+        const now = await seen(page);
+        return { me: now.me, gate: now.ground?.gates.find((g) => g.to === to), waiting: (now.portalSince ?? null) !== null };
+      },
+      arrived: async () => (await arrived.count()) > 0,
+      walkOn: (at) => walkTo(page, at, minusZ),
+      stepOff: (at) => stepWith(page, keysFor(-at.x, -at.z, 0.05, minusZ)),
+      pause: async () => page.waitForFunction((t) => window.seen.now >= t, (await seen(page)).now + STEP_MS, { timeout: STALL_MS }).catch(() => {}),
+      // The doors, pictured as they shut. A rat that bumps the Warrior off opens them again: then the next wait's.
+      onWait: async () => {
+        const since = (await seen(page)).portalSince;
+        closed ||= await page.getByTestId("plains-train-doors").waitFor({ state: "attached", timeout: STALL_MS }).then(() => true).catch(() => false);
+        if (!closed) return false;
+        await page.waitForFunction(([at, ms]) => window.seen.portalSince !== at || window.seen.now >= at + ms, [since, DOORS_PICTURED_MS], { timeout: STALL_MS }).catch(() => {});
+        await page.screenshot({ path: `${OUT}/plains-metro-2-doors-to-${to}.png` });
+        return true;
+      },
+      withinMs: THROUGH_MS,
+    });
+    await expect(page, `the doors to ${name} closed round the Warrior as it waited`, closed);
+    await expect(page, `the train's doors took the Warrior to ${name}`, taken);
+    if (!taken || !gate) throw new Error(`the Warrior never reached ${name}`);
     // The room's frames are the new map's: its gates lead back.
     await page.waitForFunction((map) => window.seen.ground?.gates?.some((g) => g.to === map), from);
   };
