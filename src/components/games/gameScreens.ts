@@ -6,6 +6,7 @@ import type { GliderPreview } from "@/lib/games/glider";
 import type { HopPreview } from "@/lib/games/hop";
 import type { ChasePreview } from "@/lib/games/chase";
 import type { CrossingPreview } from "@/lib/games/crossing";
+import type { ShooterPreview } from "@/lib/games/previewNames";
 import type { SlicerPreview } from "@/lib/games/slicer";
 import type { SnakesPreview } from "@/lib/games/snakes";
 import type { DoublesDrill } from "@/lib/games/doubles";
@@ -40,6 +41,10 @@ type GameScreenProps = {
   chaseScene?: ChasePreview;
   /** Test builds only: a still moment of a Crossing run. */
   crossingScene?: CrossingPreview;
+  /** Test builds only: a still moment of a Shooter run. */
+  shooterScene?: ShooterPreview;
+  /** Test builds only: a Shooter run that times its frames. */
+  shooterMeter?: boolean;
   /** Test builds only: a still moment of a Slicer run. */
   slicerScene?: SlicerPreview;
   /** Test builds only: a Slicer practice run that opens with tomatoes hanging still. */
@@ -49,7 +54,7 @@ type GameScreenProps = {
   /** Test builds only: a still moment of a Snakes run. */
   snakesScene?: SnakesPreview;
   doublesDrill?: DoublesDrill;
-  /** Test builds only: a practice run that plays itself to this score, then ends (Hop, Garden Dash, Crossing, Slicer, Snakes and Stack). */
+  /** Test builds only: a practice run that plays itself to this score, then ends (Shooter, Hop, Garden Dash, Crossing, Slicer, Snakes and Stack). */
   autoplay?: number;
   /**
    * Test builds only: a Garden Dash practice run for the checks. `corners`

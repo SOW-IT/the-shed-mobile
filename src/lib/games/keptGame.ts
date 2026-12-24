@@ -49,10 +49,17 @@ export const WORLD_CAFE_WITHIN_MS = PRESENCE_TTL_MS + CAFE_AWAY_GRACE_MS;
 
 const reopenWithin = (kind: KeptKind) => (kind === "world-cafe" ? WORLD_CAFE_WITHIN_MS : REOPEN_WITHIN_MS);
 
-const FORMAT = 1;
+/**
+ * How each kind of game is written, 1 unless it's here. A higher number goes
+ * out when an older app would crash on what's now kept (after a rollback, the
+ * phone's old bundle reads the new one's save): it lets the save go instead.
+ * This app still reads the lower ones. Shooter's 2 can hold a mini boss.
+ */
+const FORMATS: Partial<Record<KeptKind, number>> = { shooter: 2 };
+export const keptFormat = (kind: KeptKind): number => FORMATS[kind] ?? 1;
 
 export type Kept<T> = {
-  format: typeof FORMAT;
+  format: number;
   kind: KeptKind;
   /** An arcade run's leaderboard version (keptVersion); null for the others. */
   version: number | null;
@@ -100,12 +107,12 @@ export const decodeKept = (saved: string | null, kind: KeptKind): Kept<unknown> 
     const parsed: unknown = JSON.parse(saved, reviver);
     if (typeof parsed !== "object" || parsed === null) return null;
     const { format, kind: savedKind, version = null, owner, savedAt, state, rescued } = parsed as Record<string, unknown>;
-    if (format !== FORMAT || savedKind !== kind) return null;
+    if (typeof format !== "number" || format < 1 || format > keptFormat(kind) || savedKind !== kind) return null;
     if (version !== keptVersion(kind)) return null;
     if (owner !== null && typeof owner !== "string") return null;
     if (typeof savedAt !== "number" || !Number.isFinite(savedAt)) return null;
     if (state === undefined || state === null) return null;
-    return { format: FORMAT, kind, version: keptVersion(kind), owner, savedAt, state, ...(rescued === true ? { rescued } : {}) };
+    return { format, kind, version: keptVersion(kind), owner, savedAt, state, ...(rescued === true ? { rescued } : {}) };
   } catch {
     return null;
   }

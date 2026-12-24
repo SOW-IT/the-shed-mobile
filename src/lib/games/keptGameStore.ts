@@ -3,7 +3,7 @@
 // restarts for an update, and a game screen opens on its kept state at once.
 import { File, Paths } from "expo-file-system";
 import { Platform } from "react-native";
-import { decodeKept, encodeKept, KEPT_KINDS, keptVersion, type Kept, type KeptKind } from "./keptGame";
+import { decodeKept, encodeKept, KEPT_KINDS, keptFormat, keptVersion, type Kept, type KeptKind } from "./keptGame";
 
 const onWeb = () => Platform.OS === "web" && typeof window !== "undefined";
 
@@ -50,7 +50,7 @@ export const readKept = (kind: KeptKind): Kept<unknown> | null => {
 
 /** Keeps a game on the phone; false when it couldn't be written. */
 export const keepGame = <T>(kind: KeptKind, state: T, owner: string | null = null, { rescued = false } = {}): boolean =>
-  write(kind, encodeKept({ format: 1, kind, version: keptVersion(kind), owner, savedAt: Date.now(), state, ...(rescued ? { rescued } : {}) }));
+  write(kind, encodeKept({ format: keptFormat(kind), kind, version: keptVersion(kind), owner, savedAt: Date.now(), state, ...(rescued ? { rescued } : {}) }));
 
 export function dropKept(kind: KeptKind): void {
   try {

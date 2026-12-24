@@ -43,7 +43,7 @@ const onEverySong = <T>(value: T): Record<SongBoardId, T> => ({ "beat-garden": v
 export const GAME_INFO: Record<GameId, { title: string; blurb: string }> = {
   shooter: {
     title: "Shooter",
-    blurb: "Drag to fly. Your plane fires on its own. Dodge everything.",
+    blurb: "Drag to fly. Your plane fires on its own. Dodge everything. Shoot down a marked enemy and fly into what it drops for a new gun.",
   },
   runner: {
     title: "Mystic Man",
