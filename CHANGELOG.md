@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.264] - 2026-12-25
+
+### Changed
+- **Devotional groups ask again.** When an owner lowers a group's sharing level and later raises it, members keep sharing at the lower level until they agree to share more, even if they agreed to that level before.
+
 ## [2.17.263] - 2026-12-25
 
 ### Added
