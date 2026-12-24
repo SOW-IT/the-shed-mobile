@@ -75,6 +75,10 @@ describe("what a phone may send", () => {
     expect(allowed("{}")).toBe(false);
   });
 
+  test("a message is text", () => {
+    expect(messageLimit(() => 0)(new ArrayBuffer(2))).toBe(false);
+  });
+
   test("a message may be as long as a hello with a big token, and no longer", () => {
     const allowed = messageLimit(() => 0);
     expect(allowed("x".repeat(MESSAGE_CHARS))).toBe(true);
@@ -98,8 +102,9 @@ describe("phones arriving", () => {
   test("the addresses of one home count as one network", () => {
     expect(networkOf("1.2.3.4")).toBe("1.2.3.4");
     expect(networkOf("2001:db8:0:12::1")).toBe(networkOf("2001:0DB8:0000:0012:aaaa:bbbb:cccc:dddd"));
-    expect(networkOf("2001:db8::1")).toBe("2001:db8:0:0");
-    expect(networkOf("2001:db8:0:13::1")).not.toBe(networkOf("2001:db8:0:12::1"));
+    expect(networkOf("2001:db8::1")).toBe("20010db8000000");
+    expect(networkOf("2001:db8:0:13::1")).toBe(networkOf("2001:db8:0:12::1"));
+    expect(networkOf("2001:db8:0:112::1")).not.toBe(networkOf("2001:db8:0:12::1"));
     expect(networkOf(null)).toBe("unknown");
   });
 

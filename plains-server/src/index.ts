@@ -115,17 +115,17 @@ export const ARRIVING_CAP = 10;
 export const messageLimit = (now: () => number) => {
   let left = MESSAGES_AT_ONCE;
   let at = now();
-  return (data: string) => {
+  return (data: unknown) => {
     const time = now();
     left = Math.min(MESSAGES_AT_ONCE, left + (Math.max(0, time - at) / 1000) * MESSAGES_A_SECOND);
     at = time;
-    if (data.length > MESSAGE_CHARS || left < 1) return false;
+    if (typeof data !== "string" || data.length > MESSAGE_CHARS || left < 1) return false;
     left--;
     return true;
   };
 };
 
-/** One home or venue: an IPv4 address, or the first half of an IPv6 one, which a network hands out whole. */
+/** One home or venue: an IPv4 address, or the first 56 bits of an IPv6 one, about what one home is given. */
 export const networkOf = (address: string | null) => {
   if (!address) return "unknown";
   if (!address.includes(":")) return address;
@@ -134,7 +134,7 @@ export const networkOf = (address: string | null) => {
   const end = tail ? tail.split(":") : [];
   const zeros = address.includes("::") ? Math.max(0, 8 - start.length - end.length) : 0;
   const groups = [...start, ...Array.from({ length: zeros }, () => "0"), ...end];
-  return groups.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, "")).join(":");
+  return groups.slice(0, 4).map((group) => group.padStart(4, "0")).join("").slice(0, 14);
 };
 
 export const isHello = (data: string) => {
@@ -219,18 +219,19 @@ export class MapRoom {
     let greeted = false;
     let refused = false;
     socket.addEventListener("message", (event) => {
-      if (refused || typeof event.data !== "string") return;
-      if (!allowed(event.data)) {
+      const { data } = event;
+      if (refused) return;
+      if (!allowed(data) || typeof data !== "string") {
         refused = true;
-        shut(socket, 1008, "too many messages");
+        shut(socket, 1008, "not a phone's messages");
         gone();
         return;
       }
-      if (!greeted && isHello(event.data)) {
+      if (!greeted && isHello(data)) {
         greeted = true;
         settled();
       }
-      void room.message(socket, event.data);
+      void room.message(socket, data);
     });
     socket.addEventListener("close", gone);
     socket.addEventListener("error", gone);
