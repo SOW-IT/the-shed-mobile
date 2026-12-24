@@ -298,6 +298,7 @@ describe("levels and EXP", () => {
       "clockwork-porter": 2938,
       "fuse-sprite": 3152,
       "runaway-engine": 14400,
+      "paper-dragon": 1900,
       "blossom-hare": 187,
       "stray-kite": 201,
       "lantern-keeper": 215,

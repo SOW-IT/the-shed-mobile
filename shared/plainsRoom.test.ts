@@ -166,7 +166,7 @@ describe("the map room", () => {
       }
     });
 
-    const MORE_MOVES_ROUNDS: Partial<Record<PlainsMap, number>> = { plains3: 1, forest3: 1, beach2: 1, highlands1: 1, highlands2: 1, highlands3: 1, ruins1: 1, ruins2: 1, ruins3: 1, mountains1: 1, mountains2: 1, mountains3: 1, desert3: 1, caverns1: 3, caverns2: 2, caverns4: 1, metro1: 1, metro2: 1, metro4: 1, terraces1: 1, terraces2: 1, terraces3: 1, terraces4: 1 };
+    const MORE_MOVES_ROUNDS: Partial<Record<PlainsMap, number>> = { plains3: 1, forest3: 1, beach2: 1, highlands1: 1, highlands2: 1, highlands3: 1, ruins1: 1, ruins2: 1, ruins3: 1, mountains1: 1, mountains2: 1, mountains3: 1, desert3: 1, caverns1: 3, caverns2: 2, caverns4: 1, metro1: 1, metro2: 1, metro4: 1, terraces1: 2, terraces2: 2, terraces3: 2, terraces4: 2 };
 
     test.each(Object.entries(MORE_MOVES_ROUNDS) as [PlainsMap, number][])("%s, whose monsters have moves an older app can't draw, tells an app with round %i to update, and takes one of today's", async (map, before) => {
       // The Terraces aren't open yet: a room that lets a check in stands in for the day they are.

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   acceptClaim, addFighter, advance, arrivalSpot, expToNext, HIT_AT_MS, HUNTING_MAPS, inLane, isBossKind, isMiniKind, killTimesAfter, levelToEnter, markShape, maxHp, MINI_BOSSES, MINI_FIRST_MS, MINI_RESPAWN_MAX_MS,
   MINI_RESPAWN_MIN_MS, miniOn, MONSTERS, monstersFor, newField, newFighter, NOTHING_PENDING, pendingAfter, plainKind, PLAINS, PLAINS_MAPS, questsAfterKills, questsOn, questTargets, saveDue, STEP_MS, SWING_MS,
-  TRAIN_MONSTER_SHARE, treePower, touchRoll, unseenBy, type Field, type FieldEvent, type MiniKind, type MonsterKind, type PlainsMap,
+  TOUCH_RANGE, TRAIN_MONSTER_SHARE, treePower, touchRoll, unseenBy, type Field, type FieldEvent, type MiniKind, type MonsterKind, type PlainsMap,
 } from "./plains";
 import { BARE, GEAR, isGearId, swordDamage, type GearId, type GearSpec } from "./plainsGear";
 import { WALK_SPEED } from "./world";
@@ -47,7 +47,7 @@ describe("mini bosses: a big one of a map's own monsters (Daniel, 24 Dec 2026)",
       const hunting = HUNTING_MAPS.includes(map);
       expect(Number(PLAINS[map].boss !== undefined) + Number(miniOn(map) !== undefined), map).toBe(hunting ? 1 : 0);
     }
-    expect(MINI_MAPS).toHaveLength(20);
+    expect(MINI_MAPS).toHaveLength(23);
   });
 
   test("each is one of its map's own monsters, no two in an area alike, bigger in everything and never a final boss", () => {
@@ -62,7 +62,7 @@ describe("mini bosses: a big one of a map's own monsters (Daniel, 24 Dec 2026)",
       expect(big.spoil.chance, kind).toBeGreaterThan(plain.spoil.chance);
       expect(big.chaseSpeed, kind).toBeLessThan(plain.chaseSpeed);
     }
-    expect(new Set(Object.values(MINI_BOSSES).map((spec) => spec.map)).size).toBe(20);
+    expect(new Set(Object.values(MINI_BOSSES).map((spec) => spec.map)).size).toBe(23);
   });
 
   test.each(MINI_MAPS)("%s: about 20 to 30 seconds alone at the map's level: 17 to 27 of them hitting it, the rest getting out of its way", (map) => {
@@ -74,13 +74,18 @@ describe("mini bosses: a big one of a map's own monsters (Daniel, 24 Dec 2026)",
   test.each(MINI_MAPS)("%s: its big hit can be walked out of from the middle of the mark, half a second late, and no two hits kill, in armour of the map's level", (map) => {
     const kind = mini(map);
     const { move, stomp, touch } = MONSTERS[kind];
-    expect(stomp).toBeUndefined();
     const level = PLAINS[map].recommended[0];
     const job = level < 10 ? undefined : ("mage" as const);
     const wearer = { level, job, hp: maxHp(level, job), gear: { ...BARE, helmet: armourAt(level, "helmet"), body: armourAt(level, "body") } };
     // The hardest touch as it lands in that armour, and the big hit in the same proportion.
     const worst = Math.max(...Array.from({ length: 80 }, (_, id) => touchRoll({ ...wearer, id: `w${id}` }, { id, kind })));
-    expect(2 * worst * Math.max(1, (move?.damage.max ?? 0) / touch.max), kind).toBeLessThan(maxHp(level, job));
+    expect(2 * worst * Math.max(1, (move?.damage.max ?? 0) / touch.max, (stomp?.damage.max ?? 0) / touch.max), kind).toBeLessThan(maxHp(level, job));
+    if (stomp) {
+      // A ring round itself (The Terraces' hare and panda): out of it from right up against it, and back in out of the panda's second beat from its far edge.
+      expect((WALK_SPEED * (stomp.windupMs - 500)) / 1000 + TOUCH_RANGE, kind).toBeGreaterThan(stomp.radius);
+      const band = stomp.again?.band;
+      if (band) expect((WALK_SPEED * ((stomp.again?.windupMs ?? 0) - 500)) / 1000, kind).toBeGreaterThan(band.outer - band.inner);
+    }
     if (!move) return;
     const across = markShape(move.kind) === "cone" ? move.reach * Math.tan(move.cone ?? 0) : move.radius;
     // A barrage's shots each mark where you stand as they are let go: only their flight is left to get clear.
@@ -242,6 +247,6 @@ describe("what a mini boss is worth", () => {
 
 test("a phone that doesn't say it knows them is never shown one, and can't be hurt by one", () => {
   const minis = MINI_MAPS.map(mini);
-  expect(unseenBy("2.17.231", true).filter((kind) => minis.some((m) => m === kind))).toHaveLength(20);
+  expect(unseenBy("2.17.231", true).filter((kind) => minis.some((m) => m === kind))).toHaveLength(23);
   expect(unseenBy("2.17.231", true, true).filter(isMiniKind)).toEqual([]);
 });

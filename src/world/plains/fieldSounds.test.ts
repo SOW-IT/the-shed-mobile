@@ -131,7 +131,7 @@ describe("the effects", () => {
   });
 
   it("sounds every boss big when it's hurt", () => {
-    for (const kind of ["giant-snail", "giant-monkey", "giant-bull", "golem-king", "great-yeti", "sand-wyrm", "crystal-spider", "runaway-engine"] as const) expect(hurtOf(kind), kind).toBe("hurt-big");
+    for (const kind of ["giant-snail", "giant-monkey", "giant-bull", "golem-king", "great-yeti", "sand-wyrm", "crystal-spider", "runaway-engine", "paper-dragon"] as const) expect(hurtOf(kind), kind).toBe("hurt-big");
   });
 
   it("has a rendered file and a length for every effect, and no file without one", () => {

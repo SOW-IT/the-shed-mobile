@@ -47,7 +47,7 @@ const HP_ON_23_DEC: Record<Exclude<MonsterKind, MiniKind>, number> = {
   "tunnel-rat": 85241, "lamp-moth": 90726, "drain-eel": 96006, "track-cricket": 122965, "rust-centipede": 130650,
   "clockwork-porter": 138706, "fuse-sprite": 147525, "runaway-engine": 751825,
   // The Terraces' came after, on the same curve.
-  "blossom-hare": 7485, "stray-kite": 7958, "lantern-keeper": 8484, "drum-panda": 9124, "tile-gecko": 10209, "petal-mantis": 12225,
+  "blossom-hare": 7485, "stray-kite": 7958, "lantern-keeper": 8484, "drum-panda": 9124, "tile-gecko": 10209, "petal-mantis": 12225, "paper-dragon": 84995,
 };
 const fightHit = (level: number, build: Build) => basicHit(level, build) * treePower(level);
 
@@ -136,7 +136,7 @@ describe("basic hits to kill a monster around your level", () => {
       return Math.ceil(hp / (((min + max) / 2) * treePower(level)) - 0.01);
     };
     const bosses = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => isBossKind(kind) && kind !== GIANT_SNAIL_KIND);
-    expect(Object.fromEntries(bosses.map((boss) => [boss, hits(boss)]))).toEqual({ "giant-monkey": 100, "giant-bull": 86, "golem-king": 64, "great-yeti": 48, "sand-wyrm": 50, "crystal-spider": 50, "runaway-engine": 42 });
+    expect(Object.fromEntries(bosses.map((boss) => [boss, hits(boss)]))).toEqual({ "giant-monkey": 100, "giant-bull": 86, "golem-king": 64, "great-yeti": 48, "sand-wyrm": 50, "crystal-spider": 50, "runaway-engine": 42, "paper-dragon": 53 });
   });
 
   test("the Sand Wyrm at Lv. 63 on basic attacks that all land: 25 to 65 seconds alone, about 9 for a party of one of each class (30 to 75 and 12 until the stronger weapons of 23 Dec 2026)", () => {
