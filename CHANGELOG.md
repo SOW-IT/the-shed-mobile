@@ -8,6 +8,29 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.250] - 2026-12-24
+
+### Changed
+- **Stronger weapons in The Plains.** From the Lv. 20 weapons on, each new
+  weapon hits 16% harder than the one before it (it was 14% at Lv. 20, down to
+  8% at Lv. 70). A Lv. 70 weapon now does 170-190 damage before your level's
+  bonus, up from 108-120. Prices are the same, and so are the monsters' HP and
+  hits, so a fight at your level is shorter the higher you are.
+- **Monsters from Lv. 30 give a little less EXP,** as their fights are
+  shorter: 1% to 2% less at Lv. 30, up to 7% less in The Metro.
+  Bosses from Lv. 20 give a little less too. Quests pay the same.
+
+## [2.17.249] - 2026-12-24
+
+### Changed
+- **Shooter's new guns are won, not given.** Reaching a score no longer changes your gun. Instead, an enemy with a gold mark brings the next one: shoot it down, then fly into the green crate it drops. The double comes from 3,000 points and the diagonal shots from 10,000 (they used to arrive at 6,000). From 17,500 a mini boss, the gunship, brings the triple, and from 25,000 a tougher one, the tempest, brings a new machine-gun spray that sweeps from side to side in place of the all-around gun. Both bosses have an HP bar and warn you before each attack, with a different sign for each: rays for an aimed burst, a bar with a gap for a wall of bullets, and two long arms for a spiral. If the marked enemy gets away or you miss the crate, it comes back a few seconds later, and a gun you've won lasts the whole run.
+- Shooter's enemies are paced for the later guns, so there's no longer an easy stretch from 6,000 points. The leaderboard stays the same. A run saved on your phone before this update carries on with the gun its score would have won under the new rules.
+
+## [2.17.248] - 2026-12-24
+
+### Changed
+- test: a run and a check no longer fail by chance (#1079)
+
 ## [2.17.247] - 2026-12-24
 
 ### Changed
