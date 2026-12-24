@@ -1,6 +1,6 @@
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { api } from "../../../../convex/_generated/api";
 import {
@@ -16,16 +16,16 @@ import {
   eventSize,
   financeProblem,
   isSubFormKind,
+  normalizeFinance,
+  normalizeRisk,
   riskProblem,
   SUB_FORM_LABELS,
+  type FinanceData,
+  type RiskData,
   type SubFormKind,
 } from "@shared/eventRequests";
-import {
-  answersFromDraft,
-  draftFromAnswers,
-  FormQuestions,
-  type FormDraft,
-} from "@/components/forms/FormQuestions";
+import { answersFromDraft, draftFromAnswers, type FormDraft } from "@/components/forms/formDraft";
+import { FormQuestions } from "@/components/forms/FormQuestions";
 import { CommentsButton } from "@/components/CommentThreadSheet";
 import { EventCommentsSheet } from "@/components/events/EventCommentsSheet";
 import { SubFormStatusPill } from "@/components/events/EventPills";
@@ -33,18 +33,21 @@ import { EVENT_REQUEST_ICON } from "@/components/events/eventRequestIcon";
 import {
   financeDataFrom,
   financeDraftFrom,
-  FinanceFormEditor,
-  FinanceView,
-  type FinanceDraft,
-} from "@/components/events/FinanceForm";
-import {
   riskDataFrom,
   riskDraftFrom,
-  RiskFormEditor,
-  RiskStandardLinks,
-  RiskView,
+  type FinanceDraft,
   type RiskDraft,
-} from "@/components/events/RiskForm";
+} from "@/components/events/eventFormDrafts";
+import { FinanceFormEditor, FinanceView } from "@/components/events/FinanceForm";
+import { RiskFormEditor, RiskStandardLinks, RiskView } from "@/components/events/RiskForm";
+import {
+  mergeFinance,
+  mergeMarketing,
+  mergeRisk,
+  receiveSaved,
+  type Clash,
+  type OpenForm,
+} from "@/components/events/keepFormEdits";
 import { LabelledField } from "@/components/events/LabelledField";
 import { SignInPrompt } from "@/components/SignInPrompt";
 import { subFormCardLine } from "@/lib/eventRequestText";
@@ -98,7 +101,31 @@ const RemindButton = ({
   );
 };
 
-type Drafts = { marketing?: FormDraft; risk?: RiskDraft; finance?: FinanceDraft };
+type OpenForms = {
+  marketing?: OpenForm<FormDraft, FormAnswers>;
+  risk?: OpenForm<RiskDraft, RiskData>;
+  finance?: OpenForm<FinanceDraft, FinanceData>;
+};
+
+const NO_RISK_FORM: RiskData = { noRisks: false, risks: [] };
+const NO_FINANCE_FORM: FinanceData = { income: [], expenses: [] };
+
+const ClashCard = ({ clashes }: { clashes: Clash[] }) => {
+  const t = useAppTheme();
+  return (
+    <Card style={{ backgroundColor: t.warningSoft }}>
+      <Text style={[typography.headline, { color: t.text }]}>Someone else changed these too</Text>
+      {clashes.map(({ label, note }) => (
+        <View key={label} style={{ gap: 4 }}>
+          <Text style={[typography.label, { color: t.text }]}>{label}</Text>
+          <Text selectable style={[typography.body, { color: t.text }]}>
+            {note}
+          </Text>
+        </View>
+      ))}
+    </Card>
+  );
+};
 
 const MarketingAnswers = ({
   fields,
@@ -148,8 +175,11 @@ export default function EventSubFormScreen() {
   const remind = useMutation(api.eventSubForms.remind);
   const markNotificationsRead = useMutation(api.notifications.markReadForEventRequest);
 
-  const [drafts, setDrafts] = useState<Drafts>({});
-  useRestartHold(Object.keys(drafts).length > 0);
+  const [open, setOpen] = useState<OpenForms>({});
+  useRestartHold(Object.keys(open).length > 0);
+  // The save on its way, so its arrival isn't taken for someone else's.
+  const sent = useRef<unknown>(undefined);
+  const [replacing, setReplacing] = useState<{ submit: boolean } | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [openedThreadLink, setOpenedThreadLink] = useState<string | null>(null);
   const [askingChanges, setAskingChanges] = useState(false);
@@ -175,17 +205,41 @@ export default function EventSubFormScreen() {
 
   const current = kind && data ? data.forms[kind] : null;
   const canFill = !!current?.can.fill;
-  useEffect(() => {
-    if (!kind || !current || !canFill || drafts[kind] || !forms) return;
-    const seeded: Drafts =
+  // Before the screen shows, so nothing typed can go into the form as it was and put their answers back.
+  useLayoutEffect(() => {
+    if (!kind || !current || !canFill || !forms) return;
+    const savedAt = current.updatedAt ?? null;
+    if (open[kind]?.savedAt === savedAt) return;
+    const mine = sent.current;
+    sent.current = undefined;
+    setOpen((o) =>
       kind === "marketing"
-        ? { marketing: draftFromAnswers(forms.marketing, current.answers ?? {}) }
+        ? {
+            ...o,
+            marketing: receiveSaved(
+              o.marketing,
+              current.answers ?? {},
+              savedAt,
+              mine,
+              (saved) => draftFromAnswers(forms.marketing, saved),
+              (draft, saved, latest) => mergeMarketing(forms.marketing, draft, saved, latest)
+            ),
+          }
         : kind === "risk"
-          ? { risk: riskDraftFrom(current.risk) }
-          : { finance: financeDraftFrom(current.finance) };
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- seed the form once loaded
-    setDrafts((d) => ({ ...d, ...seeded }));
-  }, [kind, current, canFill, drafts, forms]);
+          ? { ...o, risk: receiveSaved(o.risk, current.risk ?? NO_RISK_FORM, savedAt, mine, riskDraftFrom, mergeRisk) }
+          : {
+              ...o,
+              finance: receiveSaved(
+                o.finance,
+                current.finance ?? NO_FINANCE_FORM,
+                savedAt,
+                mine,
+                financeDraftFrom,
+                mergeFinance
+              ),
+            }
+    );
+  }, [kind, current, canFill, open, forms]);
 
   const goBack = () => backOr(router, id ? `/event-requests/${id}` : "/event-requests");
 
@@ -225,59 +279,77 @@ export default function EventSubFormScreen() {
     setAskingChanges(open);
   };
 
-  const save = (submit: boolean) => {
-    if (kind === "marketing" && drafts.marketing) {
-      const answers = normalizeAnswers(forms.marketing, answersFromDraft(forms.marketing, drafts.marketing));
+  const clashes = open[kind]?.clashes ?? [];
+  // A server from before `editedFrom` refuses it, and answers null to every save.
+  const checked = data.checksEditedFrom;
+  const write = (submit: boolean, data: unknown, action: () => Promise<number | null>) =>
+    void run(async () => {
+      sent.current = data;
+      const savedAt = await action().catch((e: unknown) => {
+        sent.current = undefined;
+        throw e;
+      });
+      if (checked && savedAt === null) {
+        sent.current = undefined;
+        return setError("Someone else saved this form just now. Their changes are in it with yours: check it, then save again.");
+      }
+      if (submit) goBack();
+      else setToast({ text: "Draft saved" });
+    });
+
+  const save = (submit: boolean, replace = false) => {
+    const ask = !replace && clashes.length > 0;
+    if (kind === "marketing" && open.marketing) {
+      const { draft, savedAt: editedFrom } = open.marketing;
+      const answers = normalizeAnswers(forms.marketing, answersFromDraft(forms.marketing, draft));
       const problem = submit ? answersProblem(forms.marketing, answers, sydneyToday(), current.answers) : null;
       if (problem) return setError(problem);
-      return void run(
-        () => saveMarketing({ id: event._id, answers, submit }),
-        submit ? goBack : () => setToast({ text: "Draft saved" })
-      );
+      if (ask) return setReplacing({ submit });
+      return write(submit, answers, () => saveMarketing({ id: event._id, answers, submit, ...(checked ? { editedFrom } : {}) }));
     }
-    if (kind === "risk" && drafts.risk) {
-      const risk = riskDataFrom(drafts.risk);
+    if (kind === "risk" && open.risk) {
+      const { draft, savedAt: editedFrom } = open.risk;
+      const risk = riskDataFrom(draft);
       const problem = submit ? riskProblem(risk) : null;
       if (problem) return setError(problem);
-      return void run(
-        () => saveRisk({ id: event._id, risk, submit }),
-        submit ? goBack : () => setToast({ text: "Draft saved" })
-      );
+      if (ask) return setReplacing({ submit });
+      return write(submit, normalizeRisk(risk), () => saveRisk({ id: event._id, risk, submit, ...(checked ? { editedFrom } : {}) }));
     }
-    if (kind === "finance" && drafts.finance) {
-      const finance = financeDataFrom(drafts.finance);
+    if (kind === "finance" && open.finance) {
+      const { draft, savedAt: editedFrom } = open.finance;
+      const finance = financeDataFrom(draft);
       const problem = submit ? financeProblem(finance) : null;
       if (problem) return setError(problem);
-      return void run(
-        () => saveFinance({ id: event._id, finance, submit }),
-        submit ? goBack : () => setToast({ text: "Draft saved" })
-      );
+      if (ask) return setReplacing({ submit });
+      return write(submit, normalizeFinance(finance), () => saveFinance({ id: event._id, finance, submit, ...(checked ? { editedFrom } : {}) }));
     }
   };
 
-  const change = (next: Drafts) => {
-    setDrafts((d) => ({ ...d, ...next }));
+  const typed = <Form extends { draft: unknown }>(form: Form | undefined, draft: Form["draft"]) =>
+    form && { ...form, draft };
+  const change = (next: (forms: OpenForms) => OpenForms) => {
+    setOpen(next);
     if (error) setError(null);
   };
 
   let body: ReactNode;
   if (canFill) {
     body =
-      kind === "marketing" && drafts.marketing ? (
+      kind === "marketing" && open.marketing ? (
         <FormQuestions
           fields={forms.marketing}
-          draft={drafts.marketing}
-          onChange={(marketing) => change({ marketing })}
+          draft={open.marketing.draft}
+          onChange={(draft) => change((o) => ({ ...o, marketing: typed(o.marketing, draft) }))}
           departments={[]}
           minDate={sydneyToday()}
           size={eventSize(event.answers.registrationGoal as number | undefined)}
         />
-      ) : kind === "risk" && drafts.risk ? (
-        <RiskFormEditor draft={drafts.risk} onChange={(risk) => change({ risk })} />
-      ) : kind === "finance" && drafts.finance ? (
+      ) : kind === "risk" && open.risk ? (
+        <RiskFormEditor draft={open.risk.draft} onChange={(draft) => change((o) => ({ ...o, risk: typed(o.risk, draft) }))} />
+      ) : kind === "finance" && open.finance ? (
         <FinanceFormEditor
-          draft={drafts.finance}
-          onChange={(finance) => change({ finance })}
+          draft={open.finance.draft}
+          onChange={(draft) => change((o) => ({ ...o, finance: typed(o.finance, draft) }))}
           directorThreshold={data.directorThreshold}
         />
       ) : (
@@ -371,6 +443,7 @@ export default function EventSubFormScreen() {
                 </Row>
               </Card>
             </FadeInView>
+            {canFill && clashes.length > 0 ? <ClashCard clashes={clashes} /> : null}
             {body}
           </View>
         </ReadableColumn>
@@ -416,6 +489,16 @@ export default function EventSubFormScreen() {
         />
         <ErrorBanner message={error} />
       </Sheet>
+
+      <ConfirmDialog
+        visible={replacing !== null}
+        title="Save your version?"
+        message={`Someone else also changed ${andList(clashes.map((clash) => clash.label))} while you had this open. Saving keeps what your form shows now.`}
+        confirmLabel="Save mine"
+        cancelLabel="Keep editing"
+        onConfirm={() => save(replacing?.submit ?? false, true)}
+        onClose={() => setReplacing(null)}
+      />
 
       <ConfirmDialog
         visible={confirmReopen}
