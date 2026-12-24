@@ -242,6 +242,18 @@ describe("account.deleteMine", () => {
     });
   });
 
+  test("a photo another account shows too stays when one of them goes", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    const staff = await seedAccount(t, { email: STAFF, name: "Sam Smith", provider: "google", providerAccountId: "g-1" });
+    await t.run((ctx) => ctx.db.insert("users", { email: "jo@sow.org.au", avatarId: staff.avatarId }));
+
+    await as(t, staff.userId, staff.sessionId).action(api.account.deleteMine, { confirmName: "sam smith" });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    expect(await t.run((ctx) => ctx.db.system.get("_storage", staff.avatarId))).not.toBeNull();
+  });
+
   test("an Apple guest is removed entirely, revoking Apple's tokens", async () => {
     vi.useFakeTimers();
     withAppleKey();

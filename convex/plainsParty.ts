@@ -46,6 +46,12 @@ export const partyOfUser = async (ctx: Ctx, userId: string): Promise<PartyView |
   return mine ? await viewOf(ctx, mine.partyId) : null;
 };
 
+export const partyOfEmail = async (ctx: Ctx, email: string): Promise<{ me: string; party: PartyView } | null> => {
+  const mine = await membershipByEmail(ctx, email);
+  const party = mine && (await viewOf(ctx, mine.partyId));
+  return mine && party ? { me: mine.userId, party } : null;
+};
+
 const emailOfUser = async (ctx: Ctx, userId: string) => {
   const id = ctx.db.normalizeId("users", userId);
   const user = id ? await ctx.db.get("users", id) : null;

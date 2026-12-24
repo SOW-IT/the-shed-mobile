@@ -55,6 +55,25 @@ const WeaponThumb = ({ item, size }: { item: GearId; size: number }) => {
   );
 };
 
+const MaskArt = ({ size }: { size: number }) => {
+  const ink = Math.max(1, size * 0.035);
+  const eye = { width: size * 0.15, height: size * 0.11, borderRadius: size * 0.06, backgroundColor: colours.idolEye, borderColor: garden.ink, borderWidth: ink };
+  const fin = { position: "absolute", top: size * 0.08, width: size * 0.17, height: size * 0.32, borderRadius: size * 0.09, backgroundColor: colours.idolFin, borderColor: garden.ink, borderWidth: ink } as const;
+  return (
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+      <View style={[fin, { left: size * 0.14, transform: [{ rotate: "-24deg" }] }]} />
+      <View style={[fin, { right: size * 0.14, transform: [{ rotate: "24deg" }] }]} />
+      <View style={{ width: size * 0.68, height: size * 0.62, marginTop: size * 0.14, borderRadius: size * 0.24, backgroundColor: colours.idolMask, borderColor: garden.ink, borderWidth: ink, alignItems: "center", justifyContent: "center", gap: size * 0.07 }}>
+        <View style={{ flexDirection: "row", gap: size * 0.1 }}>
+          <View style={eye} />
+          <View style={eye} />
+        </View>
+        <View style={{ width: size * 0.26, height: size * 0.06, borderRadius: size * 0.03, backgroundColor: garden.ink }} />
+      </View>
+    </View>
+  );
+};
+
 const HelmetArt = ({ item, size }: { item: GearId; size: number }) => {
   const fill = gearColour(item);
   const ink = Math.max(1, size * 0.035);
@@ -83,7 +102,7 @@ export const GearThumb = memo(function GearThumb({ item, size }: { item: GearId;
   const slot = GEAR[item].slot;
   return (
     <View pointerEvents="none" style={{ width: size, height: size }}>
-      {slot === "sword" ? <WeaponThumb item={item} size={size} /> : slot === "helmet" ? <HelmetArt item={item} size={size} /> : <ArmourArt item={item} size={size} />}
+      {slot === "sword" ? <WeaponThumb item={item} size={size} /> : item === "idol-mask" ? <MaskArt size={size} /> : slot === "helmet" ? <HelmetArt item={item} size={size} /> : <ArmourArt item={item} size={size} />}
     </View>
   );
 });

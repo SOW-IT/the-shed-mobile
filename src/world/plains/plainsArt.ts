@@ -8,7 +8,7 @@ import type { MonsterKind, PlainsMap, SpoilId, TreeKind } from "@shared/plains";
  */
 export type EyeSpot = { x: number; y: number; gap: number };
 
-type MonsterArt = { source: ImageSourcePropType; dying: ImageSourcePropType; aspect: number; width: number; flying?: ImageSourcePropType; flyingWidth?: number; eyes?: EyeSpot; /** Under ground (the mole): its mound. */ buried?: ImageSourcePropType; /** Curled up for its roll (the boulder bug). */ curled?: ImageSourcePropType };
+type MonsterArt = { source: ImageSourcePropType; dying: ImageSourcePropType; aspect: number; width: number; flying?: ImageSourcePropType; flyingWidth?: number; eyes?: EyeSpot; /** Under ground (the mole): its mound. */ buried?: ImageSourcePropType; /** Curled up for its roll (the boulder bug). */ curled?: ImageSourcePropType; sealed?: ImageSourcePropType };
 
 const SNAIL_ASPECT = 229 / 256;
 
@@ -343,6 +343,55 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
     aspect: 1,
     width: 3.6,
   },
+  "idol-slam": {
+    source: require("../../../assets/images/plains/idol-slam.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/idol-slam-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 2.2,
+  },
+  "idol-sweep": {
+    source: require("../../../assets/images/plains/idol-sweep.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/idol-sweep-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 2.2,
+  },
+  "idol-fire": {
+    source: require("../../../assets/images/plains/idol-fire.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/idol-fire-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 2.2,
+  },
+  "idol-frost": {
+    source: require("../../../assets/images/plains/idol-frost.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/idol-frost-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 2.2,
+  },
+  "idol-mend": {
+    source: require("../../../assets/images/plains/idol-mend.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/idol-mend-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 2.2,
+  },
+  "idol-call": {
+    source: require("../../../assets/images/plains/idol-call.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/idol-call-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 2.2,
+  },
+  "temple-idol": {
+    source: require("../../../assets/images/plains/temple-idol.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/temple-idol-dying.png") as ImageSourcePropType,
+    sealed: require("../../../assets/images/plains/temple-idol-asleep.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 4,
+  },
+  "temple-idol-angry": {
+    source: require("../../../assets/images/plains/temple-idol-angry.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/temple-idol-angry-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 4.2,
+  },
 };
 
 export const SPOIL_ASPECT = 139 / 160;
@@ -427,6 +476,7 @@ export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   metro2: require("../../../assets/images/plains/lit/field-metro-2.jpg") as ImageSourcePropType,
   metro3: require("../../../assets/images/plains/lit/field-metro-3.jpg") as ImageSourcePropType,
   metro4: require("../../../assets/images/plains/lit/field-metro-4.jpg") as ImageSourcePropType,
+  temple: require("../../../assets/images/plains/lit/field-temple.jpg") as ImageSourcePropType,
   terraces1: require("../../../assets/images/plains/lit/field-terraces-1.jpg") as ImageSourcePropType,
   terraces2: require("../../../assets/images/plains/lit/field-terraces-2.jpg") as ImageSourcePropType,
   terraces3: require("../../../assets/images/plains/lit/field-terraces-3.jpg") as ImageSourcePropType,
