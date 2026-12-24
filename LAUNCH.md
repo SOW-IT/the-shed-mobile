@@ -24,6 +24,10 @@ dev web `https://the-shed-web-dev.vercel.app` (Vercel `the-shed-web-dev`).
       person. Until then both read as before, nothing breaks. Once the
       minimum app version is 2.10.18 or later, drop the full list from
       `attendance.roster` (calls without a `limit`).
+- [ ] **Repair self check-ins left behind by merges before #1073, once
+      `checkInBackfill` is on prod:** `npx convex run --prod checkInBackfill:run`
+      only counts them. If `moved` isn't 0, run it again with
+      `'{"apply": true}'`. Then delete `convex/checkInBackfill.ts` and its test.
 - [ ] **Confirm an over-the-air update reaches a phone.** iOS 2.9.23 and
       Android 2.9.24 are the first store builds with `expo-updates`. Check a
       publish lands with `eas update:list` and a phone on one of those builds.

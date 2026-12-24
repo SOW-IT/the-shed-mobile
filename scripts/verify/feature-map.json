@@ -178,7 +178,7 @@
     },
     "attendance": {
       "files": [
-        "convex/{attendance*,events,eventGuests,checkIn,memberCount,memberPairSuggestions,memberRoles,mergeSuggestions,rollCallOrder,rosterHistory,staffMembers,twigAbsences}.ts",
+        "convex/{attendance*,events,eventGuests,checkIn,checkInBackfill,memberCount,memberPairSuggestions,memberRoles,mergeSuggestions,rollCallOrder,rosterHistory,staffMembers,twigAbsences}.ts",
         "shared/{rollcall*,attendanceMemberMeta,attendanceTags,checkIn*,eventGuests,memberMerge,memberRole,mergeSuggestions,rollCallLikelihood,twigAbsence}.ts",
         "src/app/(tabs)/attendance.tsx",
         "src/app/attendance/**",

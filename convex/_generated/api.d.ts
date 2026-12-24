@@ -38,6 +38,7 @@ import type * as calendarAudit from "../calendarAudit.js";
 import type * as calendarData from "../calendarData.js";
 import type * as categoryPeople from "../categoryPeople.js";
 import type * as checkIn from "../checkIn.js";
+import type * as checkInBackfill from "../checkInBackfill.js";
 import type * as churches from "../churches.js";
 import type * as cleanup from "../cleanup.js";
 import type * as coins from "../coins.js";
@@ -172,6 +173,7 @@ declare const fullApi: ApiFromModules<{
   calendarData: typeof calendarData;
   categoryPeople: typeof categoryPeople;
   checkIn: typeof checkIn;
+  checkInBackfill: typeof checkInBackfill;
   churches: typeof churches;
   cleanup: typeof cleanup;
   coins: typeof coins;
