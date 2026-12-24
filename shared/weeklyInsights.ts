@@ -1,6 +1,6 @@
-import { DAY_MS, toDateInputValue, toTimeInputValue } from "./datetime";
+import { DAY_MS } from "./datetime";
 import { eventStaffYear, sydneyYmd } from "./flow";
-import { subgroupMatches } from "./rollcall";
+import { eventInputsFromMs, subgroupMatches } from "./rollcall";
 import { round1 } from "./numbers";
 
 export type WeeklySettings = {
@@ -242,17 +242,16 @@ export function nextWeeklyInputs(
   previous: { dateStart: number; dateEnd: number },
   today: string
 ): { startDate: string; startTime: string; endDate: string; endTime: string } {
-  const start = new Date(previous.dateStart);
-  const end = new Date(previous.dateEnd);
-  const dayOf = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
-  const days = Math.round((dayOf(end) - dayOf(start)) / DAY_MS);
-  const startDate = nextWeeklyDate(toDateInputValue(start), today);
+  const start = eventInputsFromMs(previous.dateStart);
+  const end = eventInputsFromMs(previous.dateEnd);
+  const days = Math.round((Date.parse(end.date) - Date.parse(start.date)) / DAY_MS);
+  const startDate = nextWeeklyDate(start.date, today);
   const [y, m, d] = startDate.split("-").map(Number);
   return {
     startDate,
-    startTime: toTimeInputValue(start),
+    startTime: start.time,
     endDate: new Date(Date.UTC(y, m - 1, d) + days * DAY_MS).toISOString().slice(0, 10),
-    endTime: toTimeInputValue(end),
+    endTime: end.time,
   };
 }
 

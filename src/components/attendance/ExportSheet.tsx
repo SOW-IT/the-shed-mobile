@@ -5,10 +5,11 @@ import { Pressable, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
 import {
-  dateInputFromMs,
-  parseDateInputValue,
-} from "../../../shared/datetime";
-import { subgroupLabel, tagFilterLabels } from "../../../shared/rollcall";
+  eventInputsFromMs,
+  exportWindowFromInputs,
+  subgroupLabel,
+  tagFilterLabels,
+} from "../../../shared/rollcall";
 import { togglePicked } from "../../../shared/churches";
 import {
   ATTENDANCE_PCT_HEADER,
@@ -41,21 +42,9 @@ const NOTES_FIELD_KEY = NOTES_HEADER;
 
 type ExportFormat = "list" | "matrix";
 
-const MIN_DATE = new Date(2024, 0, 1);
+const MIN_DATE = "2024-01-01";
 
-const startOfDay = (ms: number): number => {
-  const d = new Date(ms);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-};
-const endOfDay = (ms: number): number => {
-  const d = new Date(ms);
-  d.setHours(23, 59, 59, 999);
-  return d.getTime();
-};
-
-const fromInputDate = (value: string): number | undefined =>
-  parseDateInputValue(value)?.getTime();
+const sydneyToday = (): string => eventInputsFromMs(Date.now()).date;
 
 const ToggleRow = ({
   label,
@@ -142,9 +131,9 @@ export function ExportSheet({
   );
   const tags = useQuery(api.attendanceTags.list, isEvent ? "skip" : {});
 
-  const [fromMs, setFromMs] = useState<number | undefined>(undefined);
-  const [toMs, setToMs] = useState<number | undefined>(undefined);
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [today, setToday] = useState(sydneyToday);
   const [selectedTags, setSelectedTags] = useState<Id<"attendanceTags">[]>([]);
   const [selectedKeys, setSelectedKeys] = useState<string[] | null>(null);
   const [format, setFormat] = useState<ExportFormat>("list");
@@ -155,9 +144,9 @@ export function ExportSheet({
   useEffect(() => {
     if (!visible) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset on open
-    setFromMs(undefined);
-    setToMs(Date.now());
-    setNowMs(Date.now());
+    setFrom("");
+    setTo(sydneyToday());
+    setToday(sydneyToday());
     setSelectedTags([]);
     setSelectedKeys(null);
     setFormat("list");
@@ -204,8 +193,6 @@ export function ExportSheet({
 
   const download = async () => {
     setError(null);
-    const dateStart = fromMs != null ? startOfDay(fromMs) : undefined;
-    const dateEnd = toMs != null ? endOfDay(toMs) : undefined;
     const chosenKeys = orderedFieldKeys.filter(isSelected);
 
     setDownloading(true);
@@ -223,8 +210,7 @@ export function ExportSheet({
       } else {
         const data = await convex.query(api.attendanceExport.eventsForExport, {
           subgroup,
-          dateStart,
-          dateEnd,
+          ...exportWindowFromInputs(from, to),
           tagIds: selectedTags.length ? selectedTags : undefined,
         });
         if (!data) throw new Error("You need to be signed in to export.");
@@ -265,7 +251,7 @@ export function ExportSheet({
         <Btn
           title="Export CSV"
           loading={downloading}
-          disabled={fields === undefined || (!isEvent && fromMs == null)}
+          disabled={fields === undefined || (!isEvent && !from)}
           onPress={() => void download()}
         />
       }
@@ -298,21 +284,21 @@ export function ExportSheet({
             <DateInput
               label="From"
               halfWidth
-              value={fromMs ? dateInputFromMs(fromMs) : ""}
-              min={dateInputFromMs(MIN_DATE.getTime())}
-              max={dateInputFromMs(toMs ?? nowMs)}
-              onChange={(s) => setFromMs(fromInputDate(s))}
+              value={from}
+              min={MIN_DATE}
+              max={to || today}
+              onChange={setFrom}
               needed
             />
             <DateInput
               label="To"
               halfWidth
-              value={toMs ? dateInputFromMs(toMs) : ""}
-              min={dateInputFromMs(fromMs ?? MIN_DATE.getTime())}
-              max={dateInputFromMs(nowMs)}
+              value={to}
+              min={from || MIN_DATE}
+              max={today}
               placeholder="Today"
-              onChange={(s) => setToMs(fromInputDate(s))}
-              onClear={() => setToMs(undefined)}
+              onChange={setTo}
+              onClear={() => setTo("")}
             />
           </View>
           <View style={{ height: spacing.md }} />

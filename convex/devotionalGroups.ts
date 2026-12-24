@@ -8,27 +8,22 @@ import {
   firstNameOf,
   GROUP_POKE_COOLDOWN_MS,
   highestSharingLevel,
+  INVITE_SEARCH_MIN,
+  INVITES_A_DAY,
   isDateInRange,
   isDevotionalDone,
+  maskedEmail,
+  matchesNameStart,
   sydneyDateTime,
   validateGroupInput,
   type DevotionalSharingLevel,
 } from "../shared/devotionalGroups";
 import { monthBounds, validateDevotionalMonth, validateTodayDevotionalDate } from "../shared/devotionals";
-import { staffEmailCandidates } from "../shared/rollcallImport";
 import { internal } from "./_generated/api";
 import { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { devotionalSharingLevelValidator } from "./devotionalGroupData";
-import {
-  currentStaffYear,
-  memoAsync,
-  optionalProfile,
-  profileForCurrentYear,
-  requireEmail,
-  resolveName,
-  type Ctx,
-} from "./model";
+import { currentStaffYear, memoAsync, optionalProfile, optionalUser, requireEmail, resolveName, type Ctx } from "./model";
 import { photoFor } from "./photo";
 import { appUrl } from "./requests";
 
@@ -36,6 +31,7 @@ const MEMBER_LIMIT = 200;
 const GROUP_LIMIT = 100;
 const INVITABLE_SCAN_LIMIT = 1000;
 const INVITABLE_RESULT_LIMIT = 60;
+const NAME_SEARCH_RESULT_LIMIT = 10;
 const REMINDER_GROUP_BATCH = 4;
 const NOTIFICATION_PURGE_BATCH = 200;
 
@@ -55,13 +51,6 @@ const personName = async (ctx: Ctx, email: string, user?: Doc<"users"> | null): 
 const wantsDevotionalNudges = async (ctx: Ctx, email: string) =>
   (await userByEmail(ctx, email))?.devotionalReminders !== false;
 
-const hasStaffProfile = async (ctx: Ctx, email: string): Promise<boolean> => {
-  for (const candidate of staffEmailCandidates(email)) {
-    if (await profileForCurrentYear(ctx, candidate)) return true;
-  }
-  return false;
-};
-
 const personSummary = async (ctx: Ctx, email: string) => {
   const user = await userByEmail(ctx, email);
   const [name, photo] = await Promise.all([
@@ -69,6 +58,17 @@ const personSummary = async (ctx: Ctx, email: string) => {
     photoFor(ctx, user, email),
   ]);
   return { email, name, photo };
+};
+
+/**
+ * Who `invite` is for. Someone not on staff or leading a campus is given a person's masked email and account id in
+ * place of the email (`handleOf`), and apps out now send back whatever stood in `email`.
+ */
+const handleOf = (user: Doc<"users">, email: string) => `${maskedEmail(email)} ${user._id}`;
+
+const invitedAccount = async (ctx: Ctx, sent: string) => {
+  const id = ctx.db.normalizeId("users", sent.trim().split(" ").at(-1) ?? "");
+  return id ? await ctx.db.get("users", id) : await userByEmail(ctx, sent.trim().toLowerCase());
 };
 
 const personalLevelOf = async (
@@ -390,11 +390,13 @@ export const getGroup = query({
       return a.name.localeCompare(b.name);
     });
 
+    const seesEmails = inviteRows.length > 0 && (await optionalProfile(ctx)) !== null;
     const pendingInvites = await Promise.all(
       inviteRows.map(async (row) => {
-        const person = await personSummary(ctx, row.email);
+        const [person, user] = await Promise.all([personSummary(ctx, row.email), userByEmail(ctx, row.email)]);
         return {
           ...person,
+          email: seesEmails || !user ? person.email : handleOf(user, row.email),
           invitedAt: row.invitedAt,
         };
       })
@@ -580,6 +582,10 @@ export const searchInvitableUsers = query({
       throw new ConvexError("Only the group owner can invite members.");
     }
 
+    const queryText = (args.search ?? "").trim().toLowerCase();
+    const seesEveryone = (await optionalProfile(ctx)) !== null;
+    if (!seesEveryone && queryText.length < INVITE_SEARCH_MIN) return [];
+
     const [memberRows, inviteRows, users] = await Promise.all([
       membersOf(ctx, group._id),
       invitesOf(ctx, group._id),
@@ -597,26 +603,19 @@ export const searchInvitableUsers = query({
       if (!byEmail.has(normalized)) byEmail.set(normalized, user);
     }
 
-    const queryText = (args.search ?? "").trim().toLowerCase();
-    // Staff emails are for people with a staff profile. Anyone else finds staff by typing their whole email.
-    const onStaff = (await optionalProfile(ctx)) !== null;
-    const candidates = [...byEmail.entries()]
+    const matched = [...byEmail.entries()]
       .map(([candidateEmail, user]) => ({
         email: candidateEmail,
         accountName: user.name?.trim() || candidateEmail.split("@")[0],
         user,
       }))
-      .filter(
-        (c) => !queryText || c.accountName.toLowerCase().includes(queryText) || c.email.includes(queryText)
+      .filter((c) =>
+        seesEveryone
+          ? !queryText || c.accountName.toLowerCase().includes(queryText) || c.email.includes(queryText)
+          : c.email === queryText || (c.accountName.toLowerCase() !== c.email.split("@")[0] && matchesNameStart(c.accountName, queryText))
       )
-      .sort((a, b) => a.accountName.localeCompare(b.accountName));
-    const matched: typeof candidates = [];
-    for (const candidate of candidates) {
-      if (matched.length === INVITABLE_RESULT_LIMIT) break;
-      if (onStaff || candidate.email === queryText || !(await hasStaffProfile(ctx, candidate.email))) {
-        matched.push(candidate);
-      }
-    }
+      .sort((a, b) => a.accountName.localeCompare(b.accountName))
+      .slice(0, seesEveryone ? INVITABLE_RESULT_LIMIT : NAME_SEARCH_RESULT_LIMIT);
 
     const people = await Promise.all(
       matched.map(async (c) => {
@@ -625,7 +624,8 @@ export const searchInvitableUsers = query({
           photoFor(ctx, c.user, c.email),
         ]);
         return {
-          email: c.email,
+          email: seesEveryone ? c.email : handleOf(c.user, c.email),
+          shownEmail: seesEveryone ? c.email : maskedEmail(c.email),
           name,
           photo,
           status: statusByEmail.get(c.email) ?? ("none" as const),
@@ -736,12 +736,12 @@ export const invite = mutation({
     if (group.ownerEmail !== ownerEmail) {
       throw new ConvexError("Only the group owner can invite members.");
     }
-    const targetEmail = args.email.trim().toLowerCase();
+    const account = args.email.trim() ? await invitedAccount(ctx, args.email) : null;
+    const targetEmail = (account?.email ?? args.email).trim().toLowerCase();
     if (!targetEmail || targetEmail === ownerEmail) {
       throw new ConvexError("Choose someone else to invite.");
     }
-    const account = await userByEmail(ctx, targetEmail);
-    if (!account) {
+    if (!account?.email) {
       throw new ConvexError("That person hasn't joined The SHED yet.");
     }
     const existing = await membershipOf(ctx, group._id, targetEmail);
@@ -757,6 +757,13 @@ export const invite = mutation({
     }
 
     const now = Date.now();
+    const day = sydneyDateTime(now).date;
+    const owner = await optionalUser(ctx);
+    const sent = owner?.devotionalInvites?.day === day ? owner.devotionalInvites.sent : 0;
+    if (sent >= INVITES_A_DAY) {
+      throw new ConvexError(`You can send ${INVITES_A_DAY} invites a day. Try again tomorrow.`);
+    }
+    if (owner) await ctx.db.patch("users", owner._id, { devotionalInvites: { day, sent: sent + 1 } });
     await ctx.db.insert("devotionalGroupMembers", {
       groupId: group._id,
       email: targetEmail,
@@ -783,10 +790,11 @@ export const invite = mutation({
       body: "Tap to accept or decline.",
       url,
     });
+    const written = (await optionalProfile(ctx)) ? message : "You're invited to a devotional group";
     await ctx.scheduler.runAfter(0, internal.emails.send, {
       to: targetEmail,
-      subject: message,
-      body: `${message}.\n\nOpen in The SHED: ${appUrl(url)}`,
+      subject: written,
+      body: `${written}.\n\nOpen in The SHED: ${appUrl(url)}`,
     });
     return { alreadyInvited: false };
   },
@@ -855,7 +863,7 @@ export const removeMember = mutation({
     if (group.ownerEmail !== ownerEmail) {
       throw new ConvexError("Only the group owner can remove members.");
     }
-    const targetEmail = args.email.trim().toLowerCase();
+    const targetEmail = ((await invitedAccount(ctx, args.email))?.email ?? args.email).trim().toLowerCase();
     if (targetEmail === ownerEmail) {
       throw new ConvexError("You can't remove yourself. Delete the group instead.");
     }

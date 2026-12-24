@@ -113,10 +113,11 @@ export class MapRoom {
     this.env = env;
   }
 
-  private roomFor(map: PlainsMap) {
+  private roomFor({ map, copy }: { map: PlainsMap; copy: number }) {
     if (this.room) return this.room;
     const env = this.env;
     this.room = new PlainsRoom<Socket>(map, {
+      copy,
       now: () => Date.now(),
       every: (ms, run) => setInterval(run, ms),
       stop: (timer) => clearInterval(timer as ReturnType<typeof setInterval>),
@@ -145,7 +146,7 @@ export class MapRoom {
       return new Response("Too many connections", { status: 429 });
     }
     setTimeout(settled, ADMIT_MS);
-    const room = this.roomFor(where.map);
+    const room = this.roomFor(where);
     const pair = new WebSocketPair();
     const socket = pair[1];
     socket.accept();
