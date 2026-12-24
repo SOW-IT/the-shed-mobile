@@ -275,6 +275,8 @@ export default function EventSubFormScreen() {
     runBusy(busy, setBusy, setError, action, after);
 
   const clashes = open[kind]?.clashes ?? [];
+  // A server from before `editedFrom` refuses it, and answers null to every save.
+  const checked = data.checksEditedFrom;
   const write = (submit: boolean, data: unknown, action: () => Promise<number | null>) =>
     void run(async () => {
       sent.current = data;
@@ -282,7 +284,7 @@ export default function EventSubFormScreen() {
         sent.current = undefined;
         throw e;
       });
-      if (savedAt === null) {
+      if (checked && savedAt === null) {
         sent.current = undefined;
         return setError("Someone else saved this form just now. Their changes are in it with yours: check it, then save again.");
       }
@@ -298,7 +300,7 @@ export default function EventSubFormScreen() {
       const problem = submit ? answersProblem(forms.marketing, answers, sydneyToday(), current.answers) : null;
       if (problem) return setError(problem);
       if (ask) return setReplacing({ submit });
-      return write(submit, answers, () => saveMarketing({ id: event._id, answers, submit, editedFrom }));
+      return write(submit, answers, () => saveMarketing({ id: event._id, answers, submit, ...(checked ? { editedFrom } : {}) }));
     }
     if (kind === "risk" && open.risk) {
       const { draft, savedAt: editedFrom } = open.risk;
@@ -306,7 +308,7 @@ export default function EventSubFormScreen() {
       const problem = submit ? riskProblem(risk) : null;
       if (problem) return setError(problem);
       if (ask) return setReplacing({ submit });
-      return write(submit, normalizeRisk(risk), () => saveRisk({ id: event._id, risk, submit, editedFrom }));
+      return write(submit, normalizeRisk(risk), () => saveRisk({ id: event._id, risk, submit, ...(checked ? { editedFrom } : {}) }));
     }
     if (kind === "finance" && open.finance) {
       const { draft, savedAt: editedFrom } = open.finance;
@@ -314,7 +316,7 @@ export default function EventSubFormScreen() {
       const problem = submit ? financeProblem(finance) : null;
       if (problem) return setError(problem);
       if (ask) return setReplacing({ submit });
-      return write(submit, normalizeFinance(finance), () => saveFinance({ id: event._id, finance, submit, editedFrom }));
+      return write(submit, normalizeFinance(finance), () => saveFinance({ id: event._id, finance, submit, ...(checked ? { editedFrom } : {}) }));
     }
   };
 

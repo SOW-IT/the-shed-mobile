@@ -285,7 +285,7 @@ describe("saving a form", () => {
     const t = await setup();
     const id = await create(t);
     const first = await save(t, ELLA, id, "Ella's", null);
-    expect((await get(t, id)).forms.marketing.updatedAt).toBe(first);
+    expect(await get(t, id)).toMatchObject({ checksEditedFrom: true, forms: { marketing: { updatedAt: first } } });
 
     vi.setSystemTime(Date.now() + 1000);
     expect(await save(t, EVA, id, "Eva's", null)).toBeNull();
