@@ -248,6 +248,7 @@ export const mySummary = query({
         groupId: group._id,
         groupName: group.name,
         ownerName: await cachedName(group.ownerEmail),
+        sharingLevel: group.sharingLevel,
         invitedAt: invite.invitedAt,
       });
     }
@@ -803,15 +804,16 @@ export const respondInvite = mutation({
   },
 });
 
-/** A member agrees to share what the group now asks for. `sharingLevel` is the level they were shown. */
+/** A member agrees to share more. `sharingLevel` is the level they were shown; what is kept is never above the group's. */
 export const agreeToSharingLevel = mutation({
   args: { groupId: v.id("devotionalGroups"), sharingLevel: devotionalSharingLevelValidator },
   returns: v.null(),
   handler: async (ctx, args) => {
     const email = await requireEmail(ctx);
+    const group = await ctx.db.get("devotionalGroups", args.groupId);
     const membership = await membershipOf(ctx, args.groupId, email);
-    if (membership?.status !== "member") throw new ConvexError("You aren't in this group.");
-    await ctx.db.patch("devotionalGroupMembers", membership._id, { sharingLevel: args.sharingLevel });
+    if (!group || membership?.status !== "member") throw new ConvexError("You aren't in this group.");
+    await ctx.db.patch("devotionalGroupMembers", membership._id, { sharingLevel: effectiveSharingLevel(group.sharingLevel, args.sharingLevel) });
     return null;
   },
 });

@@ -825,13 +825,34 @@ describe("devotional group review checks", () => {
     expect(await row(BEN)).toMatchObject({ effectiveLevel: "passage", notes: null });
 
     // Cara's invite showed Passage; the group shares Everything by the time she accepts.
+    expect((await cara.query(api.devotionalGroups.mySummary, { today: TODAY })).invites).toMatchObject([{ groupId, sharingLevel: "everything" }]);
     await cara.mutation(api.devotionalGroups.respondInvite, { groupId, accept: true, sharingLevel: "passage" });
     expect(await row(CARA)).toMatchObject({ effectiveLevel: "passage", notes: null });
+
+    // Ben's card offers Everything, but the group is back to Passage by the time he taps it.
+    await change("passage");
+    await ben.mutation(api.devotionalGroups.agreeToSharingLevel, { groupId, sharingLevel: "everything" });
+    await change("everything");
+    expect(await row(BEN)).toMatchObject({ effectiveLevel: "passage", notes: null });
 
     await ben.mutation(api.devotionalGroups.agreeToSharingLevel, { groupId, sharingLevel: "everything" });
     expect(await row(BEN)).toMatchObject({ effectiveLevel: "everything", notes: "my notes", prayer: "my prayer" });
     expect(await row(CARA)).toMatchObject({ notes: null });
     await expect(asUser(t, DAN).mutation(api.devotionalGroups.agreeToSharingLevel, { groupId, sharingLevel: "count" })).rejects.toThrow(/aren't in this group/);
+  });
+
+  test("accepting without a level, as older apps do, agrees to the group's level that day and no more", async () => {
+    const t = newConvex();
+    await seedUsers(t);
+    const [anna, ben] = [ANNA, BEN].map((email) => asUser(t, email));
+    const details = { name: "Romans", startDate: "2026-11-10", endDate: "2026-11-30" };
+    const { groupId } = await anna.mutation(api.devotionalGroups.create, { ...details, sharingLevel: "passage" });
+    await anna.mutation(api.devotionalGroups.invite, { groupId, email: BEN });
+    await ben.mutation(api.devotionalGroups.respondInvite, { groupId, accept: true });
+    await anna.mutation(api.devotionalGroups.update, { groupId, ...details, sharingLevel: "everything" });
+    const mine = async (user: typeof anna) => (await user.query(api.devotionalGroups.mySummary, { today: TODAY })).groups[0]?.agreedLevel;
+    expect(await mine(ben)).toBe("passage");
+    expect(await mine(anna)).toBe("everything");
   });
 
   test("a broken or foreign group link shows nothing instead of failing", async () => {
