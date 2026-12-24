@@ -1711,9 +1711,9 @@ const PLAINS_REGIONS = ["plains", "forest", "beach", "highlands", "ruins", "moun
 type PlainsRegion = (typeof PLAINS_REGIONS)[number];
 const regionOf = (map: PlainsMap): PlainsRegion => PLAINS_REGIONS.find((region) => map.startsWith(region)) ?? "plains";
 /** Whether the phone draws grass tufts, flowers and butterflies on a map: not on The Desert's sand, nor The Metro's tiles. */
-export const hasMeadow = (map: PlainsMap) => regionOf(map) !== "desert" && !map.startsWith("metro");
+export const hasMeadow = (map: PlainsMap) => regionOf(map) !== "desert" && !map.startsWith("metro") && !isDungeon(map);
 /** Whether birds fly over a map: not over The Metro, under ground. (The Caverns have none as they are dark.) */
-export const hasSky = (map: PlainsMap) => !map.startsWith("metro");
+export const hasSky = (map: PlainsMap) => !map.startsWith("metro") && !isDungeon(map);
 /**
  * What a spoil sells for, from the level band of the maps its monster lives on (Daniel, 10 Dec 2026: "everything up
  * to lvl 30 area should be 1 coin drops and from lvl 30 to 60 it should be 2 coins"). A map counts by the first level

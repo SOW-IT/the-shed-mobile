@@ -259,8 +259,8 @@ describe("what a run pays", () => {
     const exp = idolExp(expToNext(LEVEL), true);
     expect(kill.exp).toEqual({ p0: exp, p1: exp, p2: exp });
     expect(field.fighters.p2.dead).toBe(false);
-    const saved = { level: 40, exp: 0, credit: 100, creditAt: START, spoils: {}, gear: {} };
-    const after = acceptClaim("temple", saved as never, { batch: 1, exp, kills: 1, killsBy: { [IDOL_KIND]: 1 }, spoils: {}, gear: { "runed-helmet": 1, [DUNGEON_MASK]: 1 }, died: false }, START);
+    const saved = { level: 40, exp: 0, batch: 0, credit: 100, creditAt: START, spoils: {}, gear: {} };
+    const after = acceptClaim("temple", saved, { batch: 1, exp, kills: 1, killsBy: { [IDOL_KIND]: 1 }, spoils: {}, gear: { "runed-helmet": 1, [DUNGEON_MASK]: 1 }, died: false }, START);
     expect(after.gained).toBe(exp);
     expect(after.gear).toEqual({ "runed-helmet": 1, [DUNGEON_MASK]: 1 });
   });

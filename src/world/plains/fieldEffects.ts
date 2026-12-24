@@ -1,4 +1,5 @@
 import { type FieldEvent, MONSTERS, PUDDLE_MS, SPOIL_NAMES } from "../../../shared/plains";
+import { roomBanner, TEMPLE_COPY } from "../../../shared/plainsDungeonCopy";
 import { GEAR, type GearId } from "../../../shared/plainsGear";
 import { isPotionId } from "../../../shared/plainsPotions";
 import { isDodgeSkill, isLeapSkill, isLungeStab, isWarCry, isPierceSkill, isRollSkill, isRushSkill, isStarSkill, isTeleportSkill, JOB_SKILL_TABLE, type CastSkill, type Job, type LeapSkill } from "../../../shared/plainsJobs";
@@ -79,6 +80,23 @@ export const flightMs = (event: Extract<FieldEvent, { kind: "hit" }>, job: Job |
  */
 type ShownTimeline = { stamp: number; behind: number };
 
+const templeBanner = (event: Extract<FieldEvent, { kind: "temple" }>): string | null => {
+  switch (event.what) {
+    case "chamber":
+      return roomBanner(event.n ?? 1);
+    case "cleared":
+      return TEMPLE_COPY.roomCleared;
+    case "boss":
+      return TEMPLE_COPY.boss;
+    case "wakes":
+      return TEMPLE_COPY.bodyWakes;
+    case "angry":
+      return TEMPLE_COPY.bodyAngry;
+    default:
+      return null;
+  }
+};
+
 export const effectsOf = (
   events: readonly FieldEvent[],
   me: string,
@@ -152,6 +170,10 @@ export const effectsOf = (
     }
     if (event.kind === "cast" && event.skill === "galearrow" && event.fighter !== me && event.to) return [{ id: id(), kind: "gale", from: { x: event.x, z: event.z }, to: event.to, heading: event.heading, at: event.at + shown.behind }];
     if (trail.length > 0) return trail;
+    if (event.kind === "temple") {
+      const text = templeBanner(event);
+      return text === null ? [] : [{ id: id(), kind: "banner", text, at }];
+    }
     if (event.kind === "boss") return [{ id: id(), kind: "banner", text: event.message, at }];
     if (event.kind === "stomp" || event.kind === "landed") return [{ id: id(), kind: "stomp", x: event.x, z: event.z, radius: event.radius, at: stompShownAt }];
     return [];

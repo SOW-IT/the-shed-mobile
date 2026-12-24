@@ -173,6 +173,14 @@ const MONSTER_SIZE: Record<MonsterKind, Size> = {
   "sand-wyrm": "big",
   "crystal-spider": "big",
   "runaway-engine": "big",
+  "idol-slam": "big",
+  "idol-sweep": "big",
+  "idol-fire": "big",
+  "idol-frost": "big",
+  "idol-mend": "big",
+  "idol-call": "big",
+  "temple-idol": "big",
+  "temple-idol-angry": "big",
 };
 
 export const hurtOf = (kind: MonsterKind): EffectName => `hurt-${MONSTER_SIZE[kind]}`;
@@ -267,6 +275,16 @@ export const cuesOf = (events: readonly FieldEvent[], me: string, seen: Seen): C
         break;
       case "boss":
         add("boss-roar", 1);
+        break;
+      case "temple":
+        if (event.what === "boss" || event.what === "wakes" || event.what === "angry") add("boss-roar", 1);
+        if (event.what === "won") add("level-up", 1);
+        break;
+      case "down":
+        add("you-down", event.fighter === me ? 1 : theirs(seen.at(event.fighter)));
+        break;
+      case "revived":
+        add("potion", event.fighter === me ? 1 : theirs(seen.at(event.fighter)));
         break;
       default:
         break;

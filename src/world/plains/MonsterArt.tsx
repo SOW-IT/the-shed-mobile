@@ -16,13 +16,13 @@ type Gait = (typeof MONSTERS)[keyof typeof MONSTERS]["gait"];
 export type MonsterMotion = { lift: number; glide: number; tilt: number; ring: number; high: number; flap: number; /** On a dark map: how solid its body is drawn, and its level and HP bar. */ seen?: number; named?: number; stomp?: number | null; windup?: number | null; flown?: number | null };
 
 /** `moveKind` and `flightMs`: the pose of the move it is making, when that isn't its one move (a boss's, or a star's throw). */
-type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; hp: number; /** Its top HP as the room sent it (`topHp` reads a room that sent none). */ top?: number; stomp: number | null; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean; /** Its level in light letters, for a dark map. */ pale?: boolean; moveKind?: MoveKind; flightMs?: number; /** Drawn otherwise than standing (The Caverns' monsters). */ state?: MonsterState | null; /** Its id: its HP bar lends what it shows to its corpse's. */ barKey?: number; /** A corpse's: `hp` is the share its bar shows this frame, drawn as given. */ barStill?: boolean };
+type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; hp: number; /** Its top HP as the room sent it (`topHp` reads a room that sent none). */ top?: number; stomp: number | null; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean; /** Its level in light letters, for a dark map. */ pale?: boolean; moveKind?: MoveKind; flightMs?: number; /** Drawn otherwise than standing (The Caverns' monsters). */ state?: MonsterState | null; /** Its id: its HP bar lends what it shows to its corpse's. */ barKey?: number; level?: number; /** A corpse's: `hp` is the share its bar shows this frame, drawn as given. */ barStill?: boolean };
 
 /**
  * "buried": a mole under ground, drawn as its mound with no level or HP bar; "curled": a boulder bug rolled up for its
  * roll; "back": a boulder bug rolled out, on its back; "asleep": a pale newt sleeping in the light, with a "z" over it.
  */
-export type MonsterState = "buried" | "curled" | "back" | "asleep";
+export type MonsterState = "buried" | "curled" | "back" | "asleep" | "sealed";
 
 const HIT_OPACITY = 0.55;
 const INCH_STRETCH = 0.2;
@@ -170,11 +170,12 @@ const MovingTarget = ({ width, height, posed }: TargetSize & { posed: { readonly
 const stateArt = (kind: SeenMonster["kind"], state: MonsterState | null) => {
   const art = ART[kind];
   if (state === "buried") return art.buried ?? art.source;
+  if (state === "sealed") return art.sealed ?? art.source;
   if (state === "curled") return art.curled ?? art.source;
   return state === "back" ? art.dying : art.source;
 };
 
-const MonsterBody = ({ k, kind, hit, hp, top, stomp, bare = false, flying = false, pale = false, state = null, barKey, barStill = false, target, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { target: ReactNode; pose: Moved }) => {
+const MonsterBody = ({ k, kind, level, hit, hp, top, stomp, bare = false, flying = false, pale = false, state = null, barKey, barStill = false, target, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { target: ReactNode; pose: Moved }) => {
   const spec = MONSTERS[kind];
   const art = ART[kind];
   const winged = flyingArt(kind, flying);
@@ -222,8 +223,8 @@ const MonsterBody = ({ k, kind, hit, hp, top, stomp, bare = false, flying = fals
       ) : null}
       {bare || state === "buried" ? null : (
         <Reanimated.View style={[styles.label, pose.label]}>
-          <Text style={[styles.monsterLevel, boss && styles.bossLevel, pale && styles.pale, { left: boss ? -70 : -40, top: -height - 30 }]}>{boss ? `${spec.name} Lv. ${spec.level}` : `Lv. ${spec.level}`}</Text>
-          <HpBar k={k} top={-height - 30 + LABEL_TO_HP_BAR} share={hpShare(hp, topHp(kind, top))} boss={boss} monster={barKey} still={barStill} />
+          <Text style={[styles.monsterLevel, boss && styles.bossLevel, pale && styles.pale, { left: boss ? -70 : -40, top: -height - 30 }]}>{boss ? `${spec.name} Lv. ${level ?? spec.level}` : `Lv. ${level ?? spec.level}`}</Text>
+          {state === "sealed" ? null : <HpBar k={k} top={-height - 30 + LABEL_TO_HP_BAR} share={hpShare(hp, topHp(kind, top))} boss={boss} monster={barKey} still={barStill} />}
         </Reanimated.View>
       )}
     </>

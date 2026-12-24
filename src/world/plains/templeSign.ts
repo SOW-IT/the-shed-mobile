@@ -1,0 +1,34 @@
+import { DUNGEON_CHAMBERS, REVIVE_MS, type DungeonStage } from "../../../shared/plainsDungeon";
+import { IDOL_NAME, reviveHint, roomBanner, TEMPLE_COPY, TEMPLE_TITLE } from "../../../shared/plainsDungeonCopy";
+import type { FieldView } from "./usePlainsRoom";
+
+const ALL_ARMS = 6;
+
+export type TempleSign = { stage: DungeonStage; title: string; count: string | null; hint: string | null; down: boolean };
+
+type Told = Pick<TempleSign, "title" | "count" | "hint">;
+
+const toldOf = ({ stage, chamber, left, arms, awake, until }: NonNullable<FieldView["dungeon"]>, now: number): Told => {
+  if (stage === "rest") return { title: TEMPLE_TITLE, count: until === undefined ? null : `${Math.max(0, Math.ceil((until - now) / 1000))}s`, hint: TEMPLE_COPY.rest };
+  if (stage === "boss") return awake ? { title: IDOL_NAME, count: null, hint: null } : { title: IDOL_NAME, count: `${arms} ${arms === 1 ? "arm" : "arms"} left`, hint: arms === ALL_ARMS ? TEMPLE_COPY.bodySealed : null };
+  if (stage === "chamber") return { title: roomBanner(chamber + 1), count: `${left} left`, hint: null };
+  return { title: roomBanner(Math.min(DUNGEON_CHAMBERS.length, chamber + 2)), count: null, hint: chamber < 0 ? TEMPLE_COPY.gather : null };
+};
+
+export const templeSign = (view: FieldView | null): TempleSign | null => {
+  if (!view?.dungeon) return null;
+  const told = toldOf(view.dungeon, view.now);
+  const friend = view.me.dead ? undefined : view.others.find((other) => other.dead);
+  return { stage: view.dungeon.stage, ...told, hint: friend ? reviveHint(friend.name) : told.hint, down: view.me.dead };
+};
+
+export const sameSign = (a: TempleSign | null, b: TempleSign | null) => a === b || (a !== null && b !== null && a.stage === b.stage && a.title === b.title && a.count === b.count && a.hint === b.hint && a.down === b.down);
+
+type Down = { id: string; x: number; z: number; share: number };
+
+export const downIn = (view: FieldView | null, steps: number): readonly Down[] =>
+  view?.dungeon === undefined || view.dungeon.stage === "lost"
+    ? []
+    : [view.me, ...view.others].flatMap((f) => (f.dead ? [{ id: f.id, x: f.x, z: f.z, share: f.reviveSince === undefined ? 0 : Math.min(1, Math.max(0, Math.round(((view.now - f.reviveSince) / REVIVE_MS) * steps) / steps)) }] : []));
+
+export const sameDown = (a: readonly Down[], b: readonly Down[]) => a.length === b.length && a.every((one, i) => one.id === b[i].id && one.x === b[i].x && one.z === b[i].z && one.share === b[i].share);
