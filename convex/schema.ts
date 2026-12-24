@@ -76,7 +76,8 @@ export default defineSchema({
     deletionTag: v.optional(v.string()),
   })
     .index("email", ["email"])
-    .index("by_churchId", ["churchId"]),
+    .index("by_churchId", ["churchId"])
+    .index("by_avatarId", ["avatarId"]),
 
   churches: defineTable({
     name: v.string(),
