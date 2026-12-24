@@ -11,7 +11,7 @@ type EventId = Id<"events">;
 const NONE = { moved: 0, takenBack: 0, keptFixed: 0, noKeptMember: 0 };
 
 const admin = (t: T) => asUser(t, ADMIN);
-const run = (t: T, apply?: boolean) => t.action(internal.checkInBackfill.run, apply === undefined ? {} : { apply });
+const run = (t: T, apply?: boolean) => t.mutation(internal.checkInBackfill.run, apply === undefined ? {} : { apply });
 const requests = (t: T) => t.run((ctx) => ctx.db.query("checkInRequests").collect());
 const member = (t: T, name: string) => admin(t).mutation(api.attendanceMembers.create, { name });
 const signIn = (t: T, eventId: EventId, memberId: MemberId) =>
@@ -65,6 +65,20 @@ const oldMerge = async (t: T, removeId: MemberId, keepId: MemberId) => {
   expect(await t.run((ctx) => ctx.db.get("attendanceMembers", removeId))).toBeNull();
   aMinuteLater();
 };
+
+const manyWaiting = (t: T, eventId: EventId, memberId: MemberId, count: number) =>
+  t.run(async (ctx) => {
+    for (let i = 0; i < count; i++) {
+      await ctx.db.insert("checkInRequests", {
+        eventId,
+        clientKey: `phone${i}`,
+        name: "Someone Else",
+        memberId,
+        status: "pending",
+        requestedAt: Date.now(),
+      });
+    }
+  });
 
 const attendees = (t: T, eventId: EventId) =>
   t.run(async (ctx) =>
@@ -146,23 +160,12 @@ describe("repairing check-ins left behind by past merges", () => {
     expect(await requests(t)).toEqual(before);
   });
 
-  test("goes through every page", async () => {
+  test("repairs hundreds in one go", async () => {
     const t = await seeded();
     const samuel = await regular(t, "Samuel Park", 3);
     const sam = await member(t, "Sam Park");
     const { eventId } = await enabled(t);
-    await t.run(async (ctx) => {
-      for (let i = 0; i < 230; i++) {
-        await ctx.db.insert("checkInRequests", {
-          eventId,
-          clientKey: `phone${i}`,
-          name: "Sam Park",
-          memberId: sam,
-          status: "pending",
-          requestedAt: Date.now(),
-        });
-      }
-    });
+    await manyWaiting(t, eventId, sam, 230);
     await oldMerge(t, sam, samuel);
     expect(await run(t)).toMatchObject({ checked: 230, moved: 230 });
     expect(await run(t, true)).toMatchObject({ checked: 230, moved: 230 });
@@ -214,6 +217,30 @@ describe("a check-in a leader took back before the merge", () => {
     expect(await mine(t, first.token)).toBe("dismissed");
   });
 
+  test("stays taken back when that sign-in was then taken off and put back", async () => {
+    const t = await seeded();
+    const { samuel, sam, first } = await takenBack(t, false);
+    const sammy = await member(t, "Sammy Park");
+    await signIn(t, first.eventId, sammy);
+    await oldMerge(t, sammy, samuel);
+    await oldMerge(t, sam, samuel);
+    await signOut(t, first.eventId, samuel);
+    await signIn(t, first.eventId, samuel);
+    expect(await run(t, true)).toMatchObject({ takenBack: 1 });
+    expect(await mine(t, first.token)).toBe("dismissed");
+  });
+
+  test("stays taken back when a later merge brings a sign-in", async () => {
+    const t = await seeded();
+    const { samuel, sam, first } = await takenBack(t, false);
+    const sammy = await member(t, "Sammy Park");
+    await signIn(t, first.eventId, sammy);
+    await oldMerge(t, sam, samuel);
+    await oldMerge(t, sammy, samuel);
+    expect(await run(t, true)).toMatchObject({ takenBack: 1 });
+    expect(await mine(t, first.token)).toBe("dismissed");
+  });
+
   test("stays taken back through a chain of merges", async () => {
     const t = await seeded();
     const { samuel, sam, first } = await takenBack(t, true);
@@ -240,6 +267,50 @@ describe("a check-in a leader took back before the merge", () => {
     await oldMerge(t, sam, samuel);
     expect(await run(t, true)).toMatchObject({ moved: 1, takenBack: 0 });
     expect(await mine(t, first.token)).toBe("confirmed");
+  });
+});
+
+describe("two members merged into the same one, with many check-ins between theirs", () => {
+  const sammysPhone = phone("Sammy Park", "sammy");
+  const samuelsPhone = phone("Samuel Park", "samuel");
+
+  test("a check-in just moved isn't taken for the kept member's own and dismissed", async () => {
+    const t = await seeded();
+    const samuel = await regular(t, "Samuel Park", 3);
+    const sam = await member(t, "Sam Park");
+    const sammy = await member(t, "Sammy Park");
+    const event = await enabled(t);
+    await signIn(t, event.eventId, samuel);
+    await checkedIn(t, event, sam);
+    await signOut(t, event.eventId, samuel);
+    await manyWaiting(t, event.eventId, samuel, 120);
+    await checkedIn(t, event, sammy, sammysPhone);
+    await oldMerge(t, sam, samuel);
+    await oldMerge(t, sammy, samuel);
+
+    expect(await run(t, true)).toMatchObject({ moved: 2, takenBack: 0, keptFixed: 0 });
+    expect(await mine(t, event.token)).toBe("confirmed");
+    expect(await mine(t, event.token, sammysPhone)).toBe("confirmed");
+  });
+
+  test("the kept member's own is counted once, the same in the dry run as in the real one", async () => {
+    const t = await seeded();
+    const samuel = await regular(t, "Samuel Park", 3);
+    const sam = await member(t, "Sam Park");
+    const sammy = await member(t, "Sammy Park");
+    await checkedIn(t, await enabled(t), samuel, samuelsPhone);
+    const event = await enabled(t);
+    await submit(t, event.token, samuelsPhone);
+    await checkedIn(t, event, sam);
+    await manyWaiting(t, event.eventId, samuel, 120);
+    await checkedIn(t, event, sammy, sammysPhone);
+    await oldMerge(t, sam, samuel);
+    await oldMerge(t, sammy, samuel);
+
+    const dry = await run(t);
+    expect(dry).toMatchObject({ moved: 2, takenBack: 0, keptFixed: 1 });
+    expect(await run(t, true)).toEqual({ ...dry, applied: true });
+    expect(await undo(t, event.token, samuelsPhone)).toBe(false);
   });
 });
 
