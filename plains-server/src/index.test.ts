@@ -198,6 +198,7 @@ describe("a map room's door", () => {
       expect(await knock(at)).toBe(429);
     }
     vi.advanceTimersByTime(10_000);
+    expect(phones[4].close.mock.calls).toEqual([[1000, "timeout"]]);
     await fill(at);
   });
 
