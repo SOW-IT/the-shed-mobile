@@ -1,15 +1,16 @@
 import { advance, useGameLoop, useWebKeys } from "@/components/games/useGameLoop";
 import { newSeed } from "@/lib/games/random";
 import { isBoss, moveShooter, newShooter, SHOOTER, shooterAt, stepShooter, type Enemy, type ShooterState } from "@/lib/games/shooter";
-import { nextGun, withGun } from "@/lib/games/shooterDrops";
+import { keptShape, nextGun, warnedOf, withGun } from "@/lib/games/shooterDrops";
 import { autoStepTo, previewShooter } from "@/lib/games/shooterPreview";
+import { frameLines, newFrameMeter, noteFrame, pauseMeter, resetMeter } from "@/lib/games/frameMeter";
 import type { ShooterPreview } from "@/lib/games/previewNames";
-import { BOSSES, DROPS } from "@/lib/games/shooterTuning";
+import { BOSS_FAN, BOSSES, DROPS, WALL } from "@/lib/games/shooterTuning";
 import { hapticSelect } from "@/components/ui";
 import { fixedColours } from "@/theme";
 import { shooterColours as palette } from "./shooterColours";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { Image, PanResponder, StyleSheet, View } from "react-native";
+import { Image, PanResponder, StyleSheet, Text, View } from "react-native";
 import { GameFrame, startHintFor, useGameSession, useLatest } from "./GameFrame";
 import type { LeaveGuard } from "./GameFrame";
 import type { Size } from "@/lib/games/fit";
@@ -21,11 +22,7 @@ import { useReducedMotion } from "react-native-reanimated";
 const c = fixedColours.games.shooter;
 const PHONE_BOARD = { width: 390, height: GAME_VIEWS.shooter.size };
 /** A new run, to check a run kept on the phone against (useGameSession). One kept before guns were won has no gun: withGun gives it one. */
-const FRESH_SHOOTER = (): ShooterState => {
-  const fresh: Partial<ShooterState> = newShooter(PHONE_BOARD.width, PHONE_BOARD.height, 1);
-  for (const key of ["gun", "pickup", "gunWon", "gunWait"] as const) delete fresh[key];
-  return fresh as ShooterState;
-};
+const FRESH_SHOOTER = () => keptShape(newShooter(PHONE_BOARD.width, PHONE_BOARD.height, 1));
 const SKY = require("../../../assets/images/arcade/shooter-sky.png") as number;
 const STARS = require("../../../assets/images/arcade/shooter-stars.png") as number;
 const WISPS = require("../../../assets/images/arcade/shooter-wisps.png") as number;
@@ -73,6 +70,8 @@ const PIECES = [PLANE, MARK.source, ...[...Object.values(ENEMIES), ...Object.val
 const STARS_SPEED = 9;
 const WISPS_SPEED = 30;
 const HP_WIDTH = 96;
+/** How thick a warning is drawn. */
+const RAY = 5;
 /** Arrow keys move the plane this many points a second. */
 const KEY_SPEED = 340;
 
@@ -98,6 +97,45 @@ const Mark = ({ enemy, still }: { enemy: Enemy; still: boolean }) => (
     <Sprite source={MARK.source} style={MARK.style} plain={MARK.plain} />
   </View>
 );
+
+/** A gold bar out of a boss, from `from` to `from + long` away from its middle. */
+const Ray = ({ enemy, angle, from, long }: { enemy: Enemy; angle: number; from: number; long: number }) => {
+  const middle = from + long / 2;
+  const x = enemy.x + Math.cos(angle) * middle - long / 2;
+  const y = enemy.y + Math.sin(angle) * middle - RAY / 2;
+  return <View style={[styles.ray, { width: long, transform: [{ translateX: x }, { translateY: y }, { rotate: `${angle}rad` }] }]} />;
+};
+
+/**
+ * What a boss is about to do, by shape: rays at the plane (an aimed fan), a
+ * bar along the top with the gap to fly through (a wall), or a long arm to
+ * each side (a spiral). None of it moves by itself, so Reduce Motion keeps it all.
+ */
+const Warning = ({ enemy, state: { player, width, height } }: { enemy: Enemy; state: ShooterState }) => {
+  const attack = warnedOf(enemy);
+  if (!attack || (enemy.kind !== "gunship" && enemy.kind !== "tempest")) return null;
+  const { kind, aim } = attack;
+  const edge = BOSSES[enemy.kind].radius + 24;
+  if (kind === "wall" || kind === "walls") {
+    const left = Math.max(0, aim - WALL.gap / 2);
+    const right = Math.min(width, aim + WALL.gap / 2);
+    return (
+      <View testID="shooter-tell-wall" style={[styles.clip, { width, height }]}>
+        <View style={[styles.wall, { width: left }]} />
+        <View style={[styles.wall, { left: right, width: width - right }]} />
+      </View>
+    );
+  }
+  const at = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+  const rays = kind === "fan" ? BOSS_FAN.map((offset) => at + offset) : [aim, aim + Math.PI];
+  return (
+    <View testID={`shooter-tell-${kind}`} style={[styles.clip, { width, height }]}>
+      {rays.map((angle) => (
+        <Ray key={angle} enemy={enemy} angle={angle} from={edge} long={kind === "fan" ? 34 : 64} />
+      ))}
+    </View>
+  );
+};
 
 /** A mini boss's HP, and the ring that closes in on it before it fires. */
 const BossSigns = ({ enemy, still }: { enemy: Enemy; still: boolean }) => {
@@ -163,7 +201,10 @@ const Scene = ({ state, still }: { state: ShooterState; still: boolean }) => (
     })}
     {state.enemies.map((enemy) =>
       isBoss(enemy) ? (
-        <BossSigns key={enemy.id} enemy={enemy} still={still} />
+        <View key={enemy.id}>
+          <BossSigns enemy={enemy} still={still} />
+          <Warning enemy={enemy} state={state} />
+        </View>
       ) : enemy.carrier ? (
         <Mark key={enemy.id} enemy={enemy} still={still} />
       ) : null
@@ -222,6 +263,7 @@ export const ShooterGame = ({
   guard,
   startScore,
   shooterScene,
+  shooterMeter = false,
   autoplay,
 }: {
   onExit: () => void;
@@ -230,6 +272,7 @@ export const ShooterGame = ({
   guard?: LeaveGuard;
   startScore?: number;
   shooterScene?: ShooterPreview;
+  shooterMeter?: boolean;
   autoplay?: number;
 }) => {
   const session = useGameSession<ShooterState>("shooter", { fresh: FRESH_SHOOTER, carryOn: withGun });
@@ -249,7 +292,13 @@ export const ShooterGame = ({
   const latest = useLatest({ session, width, height, scale, startScore, practice: !!startScore || !!autoplay, posed: !!shooterScene });
   const keys = useRef(new Set<string>());
 
-  useGameLoop(phase === "playing" && active && !session.paused, (dt) => {
+  const running = phase === "playing" && active && !session.paused;
+  const [meter] = useState(newFrameMeter);
+  useEffect(() => {
+    if (!running) pauseMeter(meter);
+  }, [running, meter]);
+  useGameLoop(running, (dt) => {
+    if (shooterMeter && run) noteFrame(meter, performance.now(), [run.enemies.some(isBoss) ? "boss" : run.gun]);
     const held = keys.current;
     const dx = (held.has("ArrowRight") ? 1 : 0) - (held.has("ArrowLeft") ? 1 : 0);
     const dy = (held.has("ArrowDown") ? 1 : 0) - (held.has("ArrowUp") ? 1 : 0);
@@ -262,7 +311,9 @@ export const ShooterGame = ({
 
   const startIfReady = () => {
     const { session: current, width: w, height: h, startScore: from, practice, posed } = latest.current;
-    if (current.phase === "ready" && w > 0 && !posed) current.begin(from ? shooterAt(w, h, newSeed(), from) : newShooter(w, h, newSeed()), practice);
+    if (current.phase !== "ready" || w <= 0 || posed) return;
+    resetMeter(meter);
+    current.begin(from ? shooterAt(w, h, newSeed(), from) : newShooter(w, h, newSeed()), practice);
   };
 
   const [responder] = useState(() => {
@@ -318,6 +369,11 @@ export const ShooterGame = ({
       <View testID={`shooter-gun-${scene.gun}`} style={[styles.clip, { width: world?.width ?? width, height: world?.height ?? height }]} pointerEvents="none">
         <Scene state={scene} still={still} />
       </View>
+      {shooterMeter && run?.over ? (
+        <Text testID="shooter-meter" style={styles.meter}>
+          {frameLines(meter).join("\n")}
+        </Text>
+      ) : null}
     </GameFrame>
   );
 };
@@ -331,5 +387,8 @@ const styles = StyleSheet.create({
   hp: { position: "absolute", left: 0, top: 0, width: HP_WIDTH, height: 9, borderRadius: 5, padding: 2, backgroundColor: palette.bossHpTrack, borderWidth: 0.5, borderColor: palette.bossHp },
   hpLeft: { height: "100%", borderRadius: 3, backgroundColor: palette.bossHp },
   tell: { position: "absolute", left: 0, top: 0, borderWidth: 3, borderColor: palette.mark },
+  ray: { position: "absolute", left: 0, top: 0, height: RAY, borderRadius: RAY / 2, backgroundColor: palette.mark },
+  wall: { position: "absolute", left: 0, top: 2, height: RAY, borderRadius: RAY / 2, backgroundColor: palette.mark },
+  meter: { position: "absolute", left: 4, right: 4, top: 20, padding: 4, fontSize: 11, lineHeight: 14, color: palette.mark, backgroundColor: palette.bossHpTrack },
   bullet: { position: "absolute", left: 0, top: 0, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
 });

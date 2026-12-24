@@ -241,7 +241,7 @@ describe("Sky Shooter v2: past 75 s a new wave every 30 s, without end", () => {
     expect(top.player.y).toBe(SHOOTER.planeSize / 2);
   });
 
-  test("giant enemies spawn from 12,000, are bigger and slower than big enemies, and shoot all around", () => {
+  test("giant enemies spawn from 11,000, are bigger and slower than big enemies, and shoot all around", () => {
     expect(SHOOTER.giantRadius).toBeGreaterThan(SHOOTER.bigRadius);
     expect(enemyHp("giant", 30000)).toBeGreaterThan(enemyHp("big", 30000));
     expect(volleyOf({ kind: "giant", volleys: 0 }, 600, 10000).ring).toBe(true);
@@ -260,8 +260,8 @@ describe("Sky Shooter v2: past 75 s a new wave every 30 s, without end", () => {
       }
       return spawned;
     };
-    expect(seen(11000).some((e) => e.kind === "giant")).toBe(false);
-    const late = seen(12100);
+    expect(seen(10000).some((e) => e.kind === "giant")).toBe(false);
+    const late = seen(11100);
     const giants = late.filter((e) => e.kind === "giant");
     const bigs = late.filter((e) => e.kind === "big");
     expect(giants.length).toBeGreaterThan(0);
@@ -285,19 +285,20 @@ describe("Sky Shooter v2: past 75 s a new wave every 30 s, without end", () => {
     const scores = [1000, 3000, 5000, 7000, 9000, 12000, 15000];
     for (let i = 1; i < scores.length; i++) {
       expect(scoreDifficultyTime(scores[i])).toBeGreaterThan(scoreDifficultyTime(scores[i - 1]));
-      expect(spawnInterval(30, scores[i])).toBeLessThan(spawnInterval(30, scores[i - 1]));
-      expect(fireInterval(30, scores[i])).toBeLessThan(fireInterval(30, scores[i - 1]));
-      expect(bulletSpeed(30, scores[i])).toBeGreaterThan(bulletSpeed(30, scores[i - 1]));
-      expect(enemySpeedUp(30, scores[i])).toBeGreaterThan(enemySpeedUp(30, scores[i - 1]));
+      expect(spawnInterval(0, scores[i])).toBeLessThan(spawnInterval(0, scores[i - 1]));
+      expect(fireInterval(0, scores[i])).toBeLessThan(fireInterval(0, scores[i - 1]));
+      expect(bulletSpeed(0, scores[i])).toBeGreaterThan(bulletSpeed(0, scores[i - 1]));
+      expect(enemySpeedUp(0, scores[i])).toBeGreaterThan(enemySpeedUp(0, scores[i - 1]));
     }
     expect(patternsAt(40, 1000)).toEqual([]);
-    expect(patternsAt(40, 7000)).toEqual(["double"]);
-    expect(patternsAt(40, 9000)).toEqual(["double", "ring"]);
+    expect(patternsAt(40, 9000)).toEqual([]);
+    expect(patternsAt(40, 10000)).toEqual(["double"]);
+    expect(patternsAt(40, 11000)).toEqual(["double", "ring"]);
     expect(patternsAt(40, 12000)).toEqual(["double", "ring", "wideFan"]);
     expect(patternsAt(40, 15000)).toEqual(["double", "ring", "wideFan", "burst"]);
-    expect(fastShare(6999)).toBe(0);
-    expect(fastShare(7000)).toBeGreaterThan(0);
-    expect(fastShare(14000)).toBeGreaterThan(fastShare(7000));
+    expect(fastShare(8999)).toBe(0);
+    expect(fastShare(9000)).toBeGreaterThan(0);
+    expect(fastShare(12500)).toBeGreaterThan(fastShare(9000));
     // Nothing gets tougher before the diagonal can have been won.
     for (const kind of ["small", "fast", "big"] as const) expect(enemyHp(kind, GUN_DROPS.diagonal.from)).toBe(enemyHp(kind, 0));
     expect([0, 13000, 20000].map((score) => enemyHp("small", score))).toEqual([1, 2, 2]);
@@ -305,7 +306,7 @@ describe("Sky Shooter v2: past 75 s a new wave every 30 s, without end", () => {
     expect([0, 13000, 20000].map((score) => enemyHp("big", score))).toEqual([6, 7, 9]);
   });
 
-  test("faster enemies appear from 7,000 and shoot faster than normal enemies", () => {
+  test("faster enemies appear from 9,000 and shoot faster than normal enemies", () => {
     expect(enemyFireInterval("fast", 600)).toBeLessThan(enemyFireInterval("small", 600));
     const spawnKinds = (score: number) => {
       let state = shooterAt(BOARD.width, BOARD.height, 4, score);
@@ -317,7 +318,7 @@ describe("Sky Shooter v2: past 75 s a new wave every 30 s, without end", () => {
       return kinds;
     };
     expect(spawnKinds(3000).has("fast")).toBe(false);
-    expect(spawnKinds(7000).has("fast")).toBe(true);
+    expect(spawnKinds(9000).has("fast")).toBe(true);
     const normalState: ShooterState = {
       ...shooterAt(BOARD.width, BOARD.height, 1, 6000),
       spawnIn: 1e9,

@@ -43,6 +43,8 @@ type GameScreenProps = {
   crossingScene?: CrossingPreview;
   /** Test builds only: a still moment of a Shooter run. */
   shooterScene?: ShooterPreview;
+  /** Test builds only: a Shooter run that times its frames. */
+  shooterMeter?: boolean;
   /** Test builds only: a still moment of a Slicer run. */
   slicerScene?: SlicerPreview;
   /** Test builds only: a Slicer practice run that opens with tomatoes hanging still. */

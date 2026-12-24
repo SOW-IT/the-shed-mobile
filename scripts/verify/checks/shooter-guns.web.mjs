@@ -3,7 +3,7 @@
 // (?start=, ?autoplay=, test builds only), the double's marked carrier and
 // both mini bosses come at their scores, are shot down, drop a pickup, and
 // only the pickup changes the gun. A boss warns before it fires and its HP
-// bar goes down. The mark and the pickup hold still with Reduce Motion on.
+// bar goes down. Each attack has its own warning. The mark and the pickup hold still with Reduce Motion on.
 // Then a picture of each moment.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -67,6 +67,15 @@ const wins = (from, before, after, boss) =>
     if (boss && !(hp[0] > hp.at(-1) && hp.every((width, i) => i === 0 || width <= hp[i - 1]))) failures.push(`${after}: the boss's HP bar didn't go down (${hp[0]} to ${hp.at(-1)})`);
   });
 
+/** Each attack has a warning of its own shape, and only its own, with Reduce Motion on too. */
+const warns = (kind) =>
+  withPage(`warn-${kind}`, { reducedMotion: "reduce" }, async (page) => {
+    await page.goto(`${BASE}/games/shooter?preview=warn-${kind}`);
+    await page.getByTestId("shooter-boss-tell").waitFor({ state: "attached" });
+    const shapes = await page.locator('[data-testid^="shooter-tell-"]').evaluateAll((all) => all.map((el) => el.dataset.testid));
+    if (shapes.join() !== `shooter-tell-${kind}`) failures.push(`the ${kind} is warned of by ${shapes.join(", ") || "nothing"}`);
+  });
+
 /** The turn (b) and size (a) of a piece on a still board, from its transform. */
 const pose = async (reducedMotion, preview, id) => {
   let matrix = null;
@@ -98,7 +107,8 @@ const picture = (preview) =>
 await Promise.all([wins(3000, "single", "double", false), wins(17500, "diagonal", "triple", true), wins(25000, "triple", "spray", true)]);
 await holdsStill("carrier", "shooter-mark");
 await holdsStill("pickup", "shooter-pickup");
-const PREVIEWS = ["carrier", "pickup", "single", "double", "diagonal", "triple", "spray", "gunship", "tempest"];
+await Promise.all(["fan", "wall", "spiral"].map(warns));
+const PREVIEWS = ["carrier", "pickup", "single", "double", "diagonal", "triple", "spray", "gunship", "tempest", "warn-fan", "warn-wall", "warn-spiral"];
 for (let i = 0; i < PREVIEWS.length; i += 3) await Promise.all(PREVIEWS.slice(i, i + 3).map(picture));
 
 await browser.close();

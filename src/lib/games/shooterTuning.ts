@@ -19,19 +19,19 @@ export const SHOOTER_V2 = {
   /** How hard a score makes the waves, as seconds of a run: up to `timeAtTenK` at `rampToScore`, then as much again as `timePerLateSpan` for each such span. The guns' scores are apart, in GUN_DROPS. */
   rampFromScore: 1000,
   rampToScore: 10000,
-  timeAtTenK: 190,
-  timePerLateSpan: 540,
-  fastFromScore: 7000,
-  mostFastFromScore: 14000,
-  fastShare: 0.15,
+  timeAtTenK: 130,
+  timePerLateSpan: 620,
+  fastFromScore: 9000,
+  mostFastFromScore: 12500,
+  fastShare: 0.1,
   mostFastShare: 0.35,
   fastSpeedShare: 1.4,
   fastFireShare: 0.7,
   fastBulletSpeedShare: 1.1,
   /** Enemies take more hits once the diagonal, and then the triple, can be won. */
-  tougherFrom: [13000, 20000],
-  giantFromScore: 12000,
-  giantShare: 0.12,
+  tougherFrom: [12000, 19000],
+  giantFromScore: 11000,
+  giantShare: 0.16,
   giantSpeedShare: 0.35,
   giantFireShare: 1.35,
   giantRingBullets: 12,
@@ -68,8 +68,8 @@ export const DROPS = {
   pickupSpeed: 95,
   pickupRadius: 18,
   /** Other enemies come this much less often while a boss, or a carrier or its pickup, is here. */
-  bossCalm: 2.4,
-  carrierCalm: 1.6,
+  bossCalm: 3.2,
+  carrierCalm: 2,
 } as const;
 
 /** The spray sweeps this far to each side (radians), there and back in this many seconds. */
@@ -77,13 +77,13 @@ export const SPRAY = { every: 0.045, reach: 0.42, seconds: 0.9 } as const;
 
 /** Mini bosses: each attack is shown for `tell` seconds before its first bullet. */
 export const BOSSES = {
-  gunship: { radius: 42, tell: 0.8, rest: 1.5, tiredRest: 1.2, attacks: ["fan", "wall"] },
+  gunship: { radius: 42, tell: 0.9, rest: 1.8, tiredRest: 1.2, attacks: ["fan", "wall"] },
   tempest: { radius: 50, tell: 0.7, rest: 1.2, tiredRest: 0.7, attacks: ["spiral", "walls", "fan"] },
 } as const;
 
 export const BOSS_ATTACKS = {
   /** Aimed fans, one after another. */
-  fan: { volleys: 3, every: 0.5, speed: 200 },
+  fan: { volleys: 3, every: 0.5, speed: 175 },
   /** A row of bullets from the top edge, with one gap to fly through. */
   wall: { volleys: 1, every: 1, speed: 140 },
   walls: { volleys: 2, every: 1.5, speed: 150 },

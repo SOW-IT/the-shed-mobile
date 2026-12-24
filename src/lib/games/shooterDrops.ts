@@ -30,6 +30,13 @@ export const withGun = (kept: ShooterState): ShooterState => {
   return { ...kept, gun, pickup, gunWon, gunWait };
 };
 
+/** What a kept run must hold to go on: a new run's state, less what withGun fills in. */
+export const keptShape = (fresh: ShooterState): ShooterState => {
+  const shape: Partial<ShooterState> = { ...fresh };
+  for (const key of ["gun", "pickup", "gunWon", "gunWait"] as const) delete shape[key];
+  return shape as ShooterState;
+};
+
 /** Sends the next gun once the score is there: with its carrier, or falling again if it was won and missed. */
 export const bringGun = (state: ShooterState, enemies: Enemy[], dt: number) => {
   state.gunWait = Math.max(0, state.gunWait - dt);
@@ -97,6 +104,9 @@ export const takePickup = (state: ShooterState, dt: number) => {
   state.pickup = missed ? null : pickup;
   if (missed) state.gunWait = DROPS.comesBackAfter;
 };
+
+/** The attack a boss is warning of. Between two walls it warns of the next one's gap, which it has picked by then. */
+export const warnedOf = ({ attack }: Enemy): BossAttack | null => (attack && (attack.tell > 0 || attack.kind === "walls") ? attack : null);
 
 /** Below half its HP a boss rests less between attacks. */
 const tired = (enemy: Enemy) => !!enemy.carrier && enemy.hp < enemy.carrier.hp / 2;

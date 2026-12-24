@@ -2,10 +2,10 @@ import { describe, expect, test } from "vitest";
 import { decodeKept, encodeKept, fitsShape, keptVersion } from "./keptGame";
 import { SHOOTER_PREVIEWS } from "./previewNames";
 import { isBoss, newShooter, playerVolley, radiusOf, SHOOTER, shooterAt, shotEvery, stepShooter, type Enemy, type ShooterState } from "./shooter";
-import { gunDue, nextGun, withGun } from "./shooterDrops";
+import { gunDue, keptShape, nextGun, warnedOf, withGun } from "./shooterDrops";
 import { autoStepTo, previewShooter } from "./shooterPreview";
 import { flyAs, PILOTS } from "./shooterTestPilots";
-import { BOSSES, DROPS, GUN_DROPS, GUNS, SPRAY, WALL, type Gun } from "./shooterTuning";
+import { BOSS_ATTACKS, BOSSES, DROPS, GUN_DROPS, GUNS, SPRAY, WALL, type Gun } from "./shooterTuning";
 
 const FRAME = 1 / 60;
 const BOARD = { width: 390, height: 700 };
@@ -181,8 +181,33 @@ describe("mini bosses", () => {
   });
 
   test("a second wall's gap can be reached from the first one's", () => {
-    // From gap to gap at an easy drag (300 a second) in the time between the walls.
-    expect(WALL.mostShift / 300).toBeLessThan(1);
+    const { every, speed } = BOSS_ATTACKS.walls;
+    const moved = Array.from({ length: 40 }, (_, seed) => {
+      const start = { ...at(0, { gun: "triple", enemies: [boss("tempest", 1)] }), seed: seed + 1 };
+      const state = play(start, BOSSES.tempest.tell + every + 0.1);
+      const rows = [...new Set(state.bullets.map((b) => Math.round(b.y)))].sort((a, b) => b - a);
+      expect(rows).toHaveLength(2);
+      const [first, second] = rows.map((y) => {
+        const xs = [0, ...state.bullets.filter((b) => Math.round(b.y) === y).map((b) => b.x).sort((a, b) => a - b), BOARD.width];
+        const i = xs.findIndex((x, n) => n > 0 && x - xs[n - 1] > WALL.spacing * 1.5);
+        expect(i).toBeGreaterThan(0);
+        return (xs[i] + xs[i - 1]) / 2;
+      });
+      // How fast the plane has to go from gap to gap: an easy drag is 300 a second.
+      return Math.abs(first - second) / ((rows[0] - rows[1]) / speed);
+    });
+    expect(Math.max(...moved)).toBeLessThan(120);
+    expect(Math.max(...moved)).toBeGreaterThan(30);
+  });
+
+  test("the next wall's gap is warned of where the wall then opens", () => {
+    let state = play(fight(boss("tempest", 1)), BOSSES.tempest.tell + 0.1);
+    const warned = warnedOf(state.enemies[0]);
+    expect(warned).toMatchObject({ kind: "walls", left: 1 });
+    state = play({ ...state, bullets: [] }, BOSS_ATTACKS.walls.every);
+    expect(state.bullets.length).toBeGreaterThan(5);
+    for (const { x } of state.bullets) expect(Math.abs(x - (warned?.aim ?? x))).toBeGreaterThan(WALL.gap / 2);
+    expect(warnedOf(state.enemies[0])).toBeNull();
   });
 
   test("below half its HP a boss rests less", () => {
@@ -212,7 +237,11 @@ describe("a kept or part-way run", () => {
 
   test("a run kept before guns were won goes on with the gun its score would have won", () => {
     const { gun: _gun, pickup: _pickup, gunWon: _won, gunWait: _wait, ...old } = shooterAt(BOARD.width, BOARD.height, 2, 12_000);
-    expect(fitsShape(old, newShooter(BOARD.width, BOARD.height, 1))).toBe(false);
+    const fresh = newShooter(BOARD.width, BOARD.height, 1);
+    expect(fitsShape(old, fresh)).toBe(false);
+    expect(fitsShape(old, keptShape(fresh))).toBe(true);
+    const { player: _player, ...broken } = old;
+    expect(fitsShape(broken, keptShape(fresh))).toBe(false);
     expect(withGun(old as ShooterState)).toMatchObject({ score: 12_000, gun: "diagonal", pickup: null, gunWon: false, gunWait: 0 });
   });
 });
@@ -222,6 +251,7 @@ describe("test builds", () => {
     const seen = Object.fromEntries(SHOOTER_PREVIEWS.map((name) => [name, previewShooter(name, BOARD.width, BOARD.height)]));
     expect(carrierIn(seen.carrier)?.kind).toBe("big");
     expect(seen.pickup.pickup).not.toBeNull();
+    for (const kind of ["fan", "wall", "spiral"] as const) expect(warnedOf(seen[`warn-${kind}`].enemies[0])?.kind).toBe(kind);
     for (const gun of GUNS) expect(seen[gun]).toMatchObject({ gun, over: false });
     for (const kind of ["gunship", "tempest"] as const) {
       expect(carrierIn(seen[kind])?.kind).toBe(kind);

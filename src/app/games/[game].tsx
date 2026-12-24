@@ -50,6 +50,8 @@ export default function GameScreen() {
   const crossingScene = testBuild && game === "crossing" && preview && isCrossingPreview(preview) ? preview : undefined;
   // And Shooter (?preview=gunship).
   const shooterScene = testBuild && game === "shooter" && preview && isShooterPreview(preview) ? preview : undefined;
+  // And Shooter with a frame meter (?meter=1), shown when the run ends.
+  const shooterMeter = testBuild && game === "shooter" && meter === "1";
   // And Slicer (?preview=combo).
   const slicerScene = testBuild && game === "slicer" && preview && isSlicerPreview(preview) ? preview : undefined;
   // And a Slicer practice run that opens with tomatoes hanging still (?hang=1), for checks to slice.
@@ -135,6 +137,7 @@ export default function GameScreen() {
       chaseScene={chaseScene}
       crossingScene={crossingScene}
       shooterScene={shooterScene}
+      shooterMeter={shooterMeter}
       slicerScene={slicerScene}
       hang={hangStart}
       slicerWave={slicerWave}

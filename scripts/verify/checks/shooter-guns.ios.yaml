@@ -3,7 +3,9 @@ appId: au.org.sow.theshed
 # Shooter's new guns on the phone: a practice run that flies itself meets the
 # marked carrier, flies into its pickup and has the double; another beats the
 # gunship for the triple, and another the tempest for the spray. Then a
-# picture of each moment.
+# picture of each moment, and the frame times of a run from the tempest on
+# into the spray (?meter=1), to read in the last screenshot. A simulator's
+# numbers are its own, not a phone's.
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
     visible:
@@ -54,3 +56,89 @@ appId: au.org.sow.theshed
     timeout: 120000
 - takeScreenshot: "${OUT}/check-shooter-won-spray"
 - openLink: "theshedmobile://games"
+# carrier
+- openLink: "theshedmobile://games/shooter?preview=carrier"
+- extendedWaitUntil:
+    visible:
+      id: shooter-mark
+    timeout: 30000
+- takeScreenshot: "${OUT}/check-shooter-carrier"
+- openLink: "theshedmobile://games"
+# pickup
+- openLink: "theshedmobile://games/shooter?preview=pickup"
+- extendedWaitUntil:
+    visible:
+      id: shooter-pickup
+    timeout: 30000
+- takeScreenshot: "${OUT}/check-shooter-pickup"
+- openLink: "theshedmobile://games"
+# single
+- openLink: "theshedmobile://games/shooter?preview=single"
+- extendedWaitUntil:
+    visible:
+      id: shooter-gun-single
+    timeout: 30000
+- takeScreenshot: "${OUT}/check-shooter-single"
+- openLink: "theshedmobile://games"
+# diagonal
+- openLink: "theshedmobile://games/shooter?preview=diagonal"
+- extendedWaitUntil:
+    visible:
+      id: shooter-gun-diagonal
+    timeout: 30000
+- takeScreenshot: "${OUT}/check-shooter-diagonal"
+- openLink: "theshedmobile://games"
+# gunship
+- openLink: "theshedmobile://games/shooter?preview=gunship"
+- extendedWaitUntil:
+    visible:
+      id: shooter-boss-hp
+    timeout: 30000
+- takeScreenshot: "${OUT}/check-shooter-gunship"
+- openLink: "theshedmobile://games"
+# tempest
+- openLink: "theshedmobile://games/shooter?preview=tempest"
+- extendedWaitUntil:
+    visible:
+      id: shooter-boss-hp
+    timeout: 30000
+- takeScreenshot: "${OUT}/check-shooter-tempest"
+- openLink: "theshedmobile://games"
+# warn-fan
+- openLink: "theshedmobile://games/shooter?preview=warn-fan"
+- extendedWaitUntil:
+    visible:
+      id: shooter-tell-fan
+    timeout: 30000
+- takeScreenshot: "${OUT}/check-shooter-warn-fan"
+- openLink: "theshedmobile://games"
+# warn-wall
+- openLink: "theshedmobile://games/shooter?preview=warn-wall"
+- extendedWaitUntil:
+    visible:
+      id: shooter-tell-wall
+    timeout: 30000
+- takeScreenshot: "${OUT}/check-shooter-warn-wall"
+- openLink: "theshedmobile://games"
+# warn-spiral
+- openLink: "theshedmobile://games/shooter?preview=warn-spiral"
+- extendedWaitUntil:
+    visible:
+      id: shooter-tell-spiral
+    timeout: 30000
+- takeScreenshot: "${OUT}/check-shooter-warn-spiral"
+- openLink: "theshedmobile://games"
+# frame times
+- openLink: "theshedmobile://games/shooter?start=25000&autoplay=36000&meter=1"
+- extendedWaitUntil:
+    visible:
+      id: game-play-area
+    timeout: 30000
+- tapOn:
+    id: game-play-area
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: shooter-meter
+    timeout: 180000
+- takeScreenshot: "${OUT}/check-shooter-frames"

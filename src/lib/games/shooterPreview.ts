@@ -28,6 +28,12 @@ const moment = (preview: ShooterPreview, width: number): { gun: Gun; seconds: nu
       return { gun: "diagonal", seconds: 2.6, enemies: [bossAt("gunship", x - 40, 1)] };
     case "tempest":
       return { gun: "triple", seconds: 2.4, enemies: [bossAt("tempest", x + 40, 0)] };
+    case "warn-fan":
+      return { gun: "diagonal", seconds: 0.4, enemies: [bossAt("gunship", x - 40, 0)] };
+    case "warn-wall":
+      return { gun: "diagonal", seconds: 0.4, enemies: [bossAt("gunship", x - 40, 1)] };
+    case "warn-spiral":
+      return { gun: "triple", seconds: 0.4, enemies: [bossAt("tempest", x + 40, 0)] };
     default:
       return { gun: preview, seconds: 1.1, enemies: [some[0], some[1]] };
   }

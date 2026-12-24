@@ -76,7 +76,7 @@ export const CROSSING_PREVIEWS = ["start", "road", "water", "warning", "coming",
 export type CrossingPreview = (typeof CROSSING_PREVIEWS)[number];
 export const isCrossingPreview = (value: string): value is CrossingPreview => (CROSSING_PREVIEWS as readonly string[]).includes(value);
 
-export const SHOOTER_PREVIEWS = ["carrier", "pickup", "single", "double", "diagonal", "triple", "spray", "gunship", "tempest"] as const;
+export const SHOOTER_PREVIEWS = ["carrier", "pickup", "single", "double", "diagonal", "triple", "spray", "gunship", "tempest", "warn-fan", "warn-wall", "warn-spiral"] as const;
 export type ShooterPreview = (typeof SHOOTER_PREVIEWS)[number];
 export const isShooterPreview = (value: string): value is ShooterPreview => (SHOOTER_PREVIEWS as readonly string[]).includes(value);
 
