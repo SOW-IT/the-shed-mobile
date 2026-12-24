@@ -45,7 +45,10 @@ export const mergeMarketing = (
   const clashes = fields.flatMap((field): Clash[] => {
     const lost = [field.key, otherKey(field)].some((key) =>
       [mine, theirs].some(
-        (side) => !Array.isArray(after[key]) && !same(side[key], was[key]) && !same(after[key], side[key])
+        (side) =>
+          ![after, mine, was, theirs].some((answers) => Array.isArray(answers[key])) &&
+          !same(side[key], was[key]) &&
+          !same(after[key], side[key])
       )
     );
     return lost ? [{ label: field.shortLabel, note: `They put: ${formatAnswer(field, theirs) ?? "nothing"}` }] : [];

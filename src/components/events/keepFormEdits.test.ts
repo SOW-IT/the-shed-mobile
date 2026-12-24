@@ -24,6 +24,7 @@ describe("a Marketing form someone else saved while it was open", () => {
     const { saves, clashes } = merge({ printed: [a, b] }, { printed: [b, c] }, { printed: [a] });
     expect(saves.printed).toEqual([c]);
     expect(clashes).toEqual([]);
+    expect(merge({ printed: [a, b] }, { printed: [b] }, { printed: [a] })).toMatchObject({ saves: {}, clashes: [] });
   });
 
   test("keeps what is typed where both changed the same answer, and shows theirs", () => {

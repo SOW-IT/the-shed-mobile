@@ -1,6 +1,6 @@
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { api } from "../../../../convex/_generated/api";
 import {
@@ -205,7 +205,8 @@ export default function EventSubFormScreen() {
 
   const current = kind && data ? data.forms[kind] : null;
   const canFill = !!current?.can.fill;
-  useEffect(() => {
+  // Before the screen shows, so nothing typed can go into the form as it was and put their answers back.
+  useLayoutEffect(() => {
     if (!kind || !current || !canFill || !forms) return;
     const savedAt = current.updatedAt ?? null;
     if (open[kind]?.savedAt === savedAt) return;
@@ -484,7 +485,7 @@ export default function EventSubFormScreen() {
 
       <ConfirmDialog
         visible={replacing !== null}
-        title="Save over their changes?"
+        title="Save your version?"
         message={`Someone else also changed ${andList(clashes.map((clash) => clash.label))} while you had this open. Saving keeps what your form shows now.`}
         confirmLabel="Save mine"
         cancelLabel="Keep editing"
