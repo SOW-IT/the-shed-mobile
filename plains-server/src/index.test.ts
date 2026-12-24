@@ -1,5 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
-import { ARRIVING_CAP, arrivals, isHello, MESSAGE_CHARS, MESSAGES_A_SECOND, MESSAGES_AT_ONCE, messageLimit, networkOf, sendOrDrop, shut, type Socket } from "./index";
+import * as worker from "./index";
+import { sendOrDrop, shut, type Socket } from "./index";
+import { ARRIVING_CAP, arrivals, isHello, MESSAGE_CHARS, MESSAGES_A_SECOND, MESSAGES_AT_ONCE, messageLimit, networkOf } from "./limits";
 
 const socketThat = (send: (data: string) => void, close: (code?: number, reason?: string) => void = () => undefined): Socket => ({
   accept: () => undefined,
@@ -112,4 +114,11 @@ describe("phones arriving", () => {
     expect(isHello('{"t":"hello","token":"a"}')).toBe(true);
     for (const data of ['{"t":"ping"}', "hello", "null", "3"]) expect(isHello(data)).toBe(false);
   });
+});
+
+// Cloudflare takes each export for a way in, and won't start the server over one that is a plain value.
+test("the server's main file exports only functions, classes and its handler", () => {
+  const { default: handler, ...others } = worker;
+  expect(typeof handler.fetch).toBe("function");
+  for (const [name, value] of Object.entries(others)) expect(typeof value, name).toBe("function");
 });
