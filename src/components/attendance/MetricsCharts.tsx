@@ -14,13 +14,13 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import type {
-  FollowUpPerson,
-  FollowUpReasonCode,
-  SplitPoint,
-  TrendPoint,
+import {
+  shortDate,
+  type FollowUpPerson,
+  type FollowUpReasonCode,
+  type SplitPoint,
+  type TrendPoint,
 } from "../../../shared/attendanceMetrics";
-import { shortDate } from "../../../shared/datetime";
 import { chartColumnA11y } from "@/lib/chartColumnLabel";
 
 const BAR_MIN = 3;

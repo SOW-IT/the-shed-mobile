@@ -27,15 +27,13 @@ import { api } from "../../../convex/_generated/api";
 import { Doc, Id } from "../../../convex/_generated/dataModel";
 import {
   addDaysToDateInputValue,
-  dateInputFromMs,
   minuteAfterTime,
-  parseDateTimeInputValues,
-  toDateInputValue,
-  toTimeInputValue,
 } from "../../../shared/datetime";
 import {
   defaultEventInputs,
   endDateAfterStartChange,
+  eventInputsFromMs,
+  eventMsFromInputs,
   eventWindowFromInputs,
   isMultiDayEvent,
   isOrgWideSubgroup,
@@ -53,15 +51,13 @@ import {
   weeklyName,
 } from "../../../shared/weeklyInsights";
 
-const defaultDate = (): string => toDateInputValue(new Date());
+const defaultDate = (): string => eventInputsFromMs(Date.now()).date;
 
 // A new one-off event starts at the nearest half hour and runs two hours.
 const nowWhen = () => {
   const now = defaultEventInputs();
   return { dateStr: now.startDate, endDateStr: now.endDate, startTime: now.startTime, endTime: now.endTime };
 };
-
-const timeInputFromMs = (ms: number): string => toTimeInputValue(new Date(ms));
 
 type EditableEvent = Pick<
   Doc<"events">,
@@ -236,10 +232,10 @@ export function CreateEventSheet({
       name: event.name,
       tags: event.tagIds ?? [],
       collaborators: event.subgroups,
-      dateStr: dateInputFromMs(event.dateStart),
-      endDateStr: dateInputFromMs(event.dateEnd),
-      startTime: timeInputFromMs(event.dateStart),
-      endTime: timeInputFromMs(event.dateEnd),
+      dateStr: eventInputsFromMs(event.dateStart).date,
+      endDateStr: eventInputsFromMs(event.dateEnd).date,
+      startTime: eventInputsFromMs(event.dateStart).time,
+      endTime: eventInputsFromMs(event.dateEnd).time,
     };
     const savedKind: Kind = event.weekly ? "weekly" : "event";
     const saved = event.weekly;
@@ -272,7 +268,7 @@ export function CreateEventSheet({
   const weekly = kind === "weekly" && canBeWeekly;
   // The start alone says which week it is, so an end that's too early (or half typed) leaves the form as it was and
   // Save says what's wrong.
-  const suggestAt = parseDateTimeInputValues(dateStr, startTime);
+  const suggestAt = eventMsFromInputs(dateStr, startTime);
   const suggestion = useQuery(
     api.weeklyInsights.suggestWeekly,
     visible && weekly && suggestAt !== null
