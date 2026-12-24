@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.244] - 2026-12-24
+
+### Changed
+- test: two tests no longer depend on today's date (#1077)
+
 ## [2.17.243] - 2026-12-24
 
 ### Fixed
