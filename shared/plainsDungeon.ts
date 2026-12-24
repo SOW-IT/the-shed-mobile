@@ -204,11 +204,10 @@ const getUp = (run: DungeonRun, f: Fighter, share: number, kit: DungeonKit, even
   events.push({ kind: "revived", fighter: f.id, ...(by === undefined ? {} : { by }) });
 };
 
-export const standBeforeLeaving = (run: DungeonRun, f: Fighter, topHp: number) => {
+export const standBeforeLeaving = (f: Fighter, topHp: number) => {
   if (!f.dead) return;
   f.dead = false;
   f.hp = Math.max(1, Math.round(topHp * LOST_LEAVES_SHARE));
-  delete run.down[f.id];
 };
 
 const helpUp = (field: Field, run: DungeonRun, kit: DungeonKit, events: FieldEvent[]) => {

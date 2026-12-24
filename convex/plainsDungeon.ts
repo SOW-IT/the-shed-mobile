@@ -96,7 +96,7 @@ export const templeRoom = async (ctx: MutationCtx, email: string, now: number): 
   return await ctx.db.get("worldRooms", roomId);
 };
 
-export const dungeonJoined = async (ctx: Ctx, email: string, profile: Pick<Doc<"plainsProfiles">, "temple"> | null): Promise<{ run: DungeonStart; wonOn?: string } | null> => {
+export const dungeonJoined = async (ctx: Ctx, email: string, profile: Pick<Doc<"plainsProfiles">, "temple"> | null): Promise<{ run: DungeonStart & { id: Id<"plainsDungeonRuns"> }; wonOn?: string } | null> => {
   const run = await goingRun(ctx, email);
   if (!run) return null;
   const room = run.roomId && (await ctx.db.get("worldRooms", run.roomId));

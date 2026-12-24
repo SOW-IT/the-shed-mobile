@@ -475,7 +475,7 @@ export class PlainsRoom<Conn> {
       const leaver = field.fighters[player.id];
       if (run && message.away === true) run.gone[player.id] = this.deps.now();
       else if (run && leaver) {
-        standBeforeLeaving(run, leaver, maxHp(leaver.level, leaver.job));
+        standBeforeLeaving(leaver, maxHp(leaver.level, leaver.job));
         leaveDungeon(run, player.id);
       }
       this.flush(player, true);
@@ -532,7 +532,7 @@ export class PlainsRoom<Conn> {
     const now = this.deps.now();
     const dungeon = PLAINS[this.map].dungeon ? joined.dungeon : undefined;
     if (PLAINS[this.map].dungeon && !dungeon) return this.turnAway(conn, "denied");
-    if (dungeon?.run.copy !== undefined && this.deps.copy !== undefined && dungeon.run.copy !== this.deps.copy) return this.deps.close(conn, "unavailable");
+    if (this.wrongCopy(joined)) return this.deps.close(conn, "unavailable");
     if (dungeon && (dungeon.run.since ?? 0) < (this.field?.dungeon?.since ?? 0)) return this.deps.close(conn, "unavailable");
     if (dungeon && this.field && this.field.dungeon?.id !== dungeon.run.id) this.clearFor(dungeon.run);
     if (!this.field) this.field = newField(this.map, now, this.deps.seed(), dungeon?.run);
@@ -1092,7 +1092,16 @@ export class PlainsRoom<Conn> {
     return count;
   }
 
+  private wrongCopy(joined: Joined) {
+    const copy = PLAINS[this.map].dungeon ? joined.dungeon?.run.copy : undefined;
+    return copy !== undefined && this.deps.copy !== undefined && copy !== this.deps.copy;
+  }
+
   private async joinAfterSaves(conn: Conn, userId: string) {
+    if (PLAINS[this.map].dungeon) {
+      const asked = await this.deps.join(userId);
+      if (!asked || this.wrongCopy(asked)) return asked;
+    }
     let visit: number | undefined;
     for (;;) {
       await this.savingOf(userId);

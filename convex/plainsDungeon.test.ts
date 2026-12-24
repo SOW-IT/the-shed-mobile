@@ -243,6 +243,7 @@ describe("the day's full reward", () => {
     const before = await as.anna.query(api.plains.mine, {});
     const saved = await win(t, ids.anna, 1, joined?.visit ?? 0, exp, { run: joined?.dungeon?.run.id });
     expect(saved?.gear?.[DUNGEON_MASK]).toBe(1);
+    expect(saved?.wonOn).toBe(sydneyDayKey(Date.now()));
     expect((saved?.level ?? 0) * 1e9 + (saved?.exp ?? 0)).toBeGreaterThan((before?.level ?? 0) * 1e9 + (before?.exp ?? 0));
     expect(await seen("anna")).toMatchObject({ fullReward: false, run: { status: "over" } });
     expect((await seen("ben")).fullReward).toBe(true);
@@ -257,7 +258,7 @@ describe("the day's full reward", () => {
     await set();
     await as.anna.mutation(api.world.travel, { to: "temple" });
     const joined = await t.mutation(internal.plains.admitFor, { userId: ids.anna, map: "temple" });
-    for (let i = 0; i < 2; i++) await win(t, ids.anna, 1, joined?.visit ?? 0, 10);
+    for (let i = 0; i < 2; i++) expect((await win(t, ids.anna, 1, joined?.visit ?? 0, 10))?.wonOn).toBe(sydneyDayKey(Date.now()));
     const row = await t.run(async (ctx) => await ctx.db.query("plainsProfiles").withIndex("by_email", (q) => q.eq("email", emailOf("anna"))).unique());
     expect(row?.temple?.wins).toBe(1);
   });
@@ -391,8 +392,11 @@ test("in the room: the party meets in the first chamber, monsters come at the av
 });
 
 test("in the room: a party sent to another copy never enters this one, so it can't end this one's run", async () => {
-  const { room, closed, enter } = await inTheTemple(2);
+  const { t, room, closed, enter } = await inTheTemple(2);
+  const visits = async () => (await t.run(async (ctx) => await ctx.db.query("plainsProfiles").withIndex("by_email", (q) => q.eq("email", emailOf("anna"))).unique()))?.visits;
+  const before = await visits();
   await enter("anna");
+  expect(await visits()).toEqual(before);
   expect(closed).toEqual(["anna"]);
   expect(room.current).toBeNull();
 });
@@ -498,6 +502,8 @@ test("in the room: pressing Leave while down goes out on 30% HP, not full", asyn
     const row = await t.run(async (ctx) => await ctx.db.query("plainsProfiles").withIndex("by_email", (q) => q.eq("email", emailOf("ben"))).unique());
     expect(row?.hp).toBe(Math.round(maxHp(LEVELS.ben) * 0.3));
   });
+  await enter("ben", true);
+  expect(field.fighters[ids.ben].dead).toBe(true);
 });
 
 test("in the room: a win still waiting to be saved uses up the day's full reward for the next run", async () => {
