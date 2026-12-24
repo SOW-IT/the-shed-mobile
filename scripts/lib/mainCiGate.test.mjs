@@ -58,7 +58,7 @@ describe("ci.yml and the main gate", () => {
   test("the two required checks are skipped, not failed, when the gate hands over", () => {
     expect(jobs.ci).toMatch(/^ {4}needs: \[main-gate\]$/m);
     expect(jobs["web-sweep"]).toMatch(/^ {4}needs: \[main-gate, /m);
-    for (const id of ["ci", "web-sweep"]) expect(jobs[id]).toContain(`if: \${{ always() && ${GATE}`);
+    expect(jobs.ci).toContain(`\n    if: \${{ always() && ${GATE} }}\n`);
   });
 
   test("ci does every check itself, each running after a failed one, so one run reports them all", () => {
@@ -97,6 +97,15 @@ describe("ci.yml and the main gate", () => {
     expect(ci).toContain("\n    ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'push' && format('-{0}', github.sha) || '' }}\n");
     expect(jobs.sweep).toContain("group: sweep-${{ github.event_name == 'push' && 'main' || github.run_id }}-${{ matrix.shard }}\n      cancel-in-progress: false\n");
     for (const [id, body] of Object.entries(jobs)) if (id !== "sweep") expect(`${id}: ${/^ {4}concurrency:/m.test(body)}`).toBe(`${id}: false`);
+  });
+
+  // GitHub calls a job that ran out of time "cancelled", as it does one a newer commit replaced; a step's timeout is a failure.
+  test("a sweep shard that runs out of time fails by a step's limit, before the job's", () => {
+    const limits = [...jobs.sweep.matchAll(/^( +)timeout-minutes: (\d+)$/gm)].map(([, indent, minutes]) => ({ step: indent.length > 4, minutes: Number(minutes) }));
+    const steps = limits.filter((l) => l.step).reduce((sum, l) => sum + l.minutes, 0);
+    expect(limits.find((l) => !l.step).minutes).toBeGreaterThan(steps);
+    const sweeping = jobs.sweep.slice(jobs.sweep.indexOf("- name: Sweep screens\n"), jobs.sweep.indexOf("- name: Save Metro's cache"));
+    expect(sweeping).toMatch(/^ {8}timeout-minutes: 25$/m);
   });
 
   test("a sweep on main that a newer commit's replaced is skipped, not failed; a pull request's still fails", () => {

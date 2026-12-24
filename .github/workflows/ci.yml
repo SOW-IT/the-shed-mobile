@@ -192,11 +192,15 @@ jobs:
     # chain skips this one too. Not on a PR whose verify screens stand in.
     if: ${{ !cancelled() && needs.plan.outputs.run == 'true' && needs.plan.outputs.covers-sweep != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    # On main each shard has one running and one waiting, and a newer commit's
-    # takes the waiting place, so a busy evening sweeps the newest commit and
-    # not every one. Nothing deploys on the sweep's word. A pull request's
-    # shards never wait for another run's.
+    # Over the sum of the steps' own limits, so a stuck step is what times out.
+    # A step's timeout is a failure; the job's is "cancelled", which on main
+    # reads as replaced by a newer commit (the Web sweep job's `if`).
+    timeout-minutes: 60
+    # On main each shard has one running and one waiting, and a later arrival
+    # takes the waiting place. In a burst of merges a commit can so get some of
+    # its shards or none, and only the last is sure of a whole sweep. Nothing
+    # deploys on the sweep's word. A pull request's shards never wait for
+    # another run's.
     concurrency:
       group: sweep-${{ github.event_name == 'push' && 'main' || github.run_id }}-${{ matrix.shard }}
       cancel-in-progress: false
@@ -289,6 +293,8 @@ jobs:
           else
             node scripts/sweep.mjs --base http://localhost:8082 --out sweep --shard "$SWEEP_SHARD"
           fi
+        # 17 to 21 minutes on 24 and 25 Dec 2026.
+        timeout-minutes: 25
       - name: Save Metro's cache
         if: always() && matrix.shard == 1 && steps.metro-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -317,8 +323,9 @@ jobs:
   web-sweep:
     name: Web sweep (affected screens on PRs, every screen on main)
     needs: [main-gate, plan, sweep, verify-shard]
-    # On main, skipped when a newer commit's sweep took this one's place: it
-    # isn't a broken screen. A pull request's cancelled sweep still fails.
+    # On main, skipped when a newer commit's sweep took this one's place (or
+    # someone cancelled it): it isn't a broken screen. A shard that ran out of
+    # time failed, and shows red. A pull request's cancelled sweep still fails.
     if: ${{ always() && needs.main-gate.outputs.run != 'false' && !(github.event_name == 'push' && needs.sweep.result == 'cancelled') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
