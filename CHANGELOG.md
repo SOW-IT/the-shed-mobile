@@ -8,6 +8,39 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.257] - 2026-12-25
+
+### Fixed
+- **Profile photos.** Sending the same photo twice, as a phone does after losing its connection, no longer removes it.
+
+## [2.17.256] - 2026-12-25
+
+### Fixed
+- **Back works on a roll call opened from a link.** It did nothing when there was no earlier screen, and deleting that event left you on "Event not found". Both now go to Attendance.
+
+## [2.17.255] - 2026-12-25
+
+### Changed
+- **The Plains: every skill looks grander.** Each class opens in its own way: the ground cracks under a Warrior, runes turn round a Mage, wind winds round an Archer and smoke creeps in to a Rogue. Every upgrade has an effect of its own, and skills grow bigger, fuller and longer with rank. Guards, shields and hawks keep a quiet light round you while they last, and other players' effects are fainter. With Reduce Motion on, nothing lights the whole screen and much less moves.
+- **The Plains: monsters' attacks are easier to see coming.** The marks on the ground now have a dark edge with a light line in it on every map, and are drawn over every skill.
+- **The Plains: The Mountains 3 is lit like a cold dusk.** Spells, orbs and the Great Yeti's crown light the snow and whoever stands near them, the low sun catches everyone's edge, haze lies over the back of the map and snow falls in front of and behind the fight. A trial on this one map.
+
+## [2.17.254] - 2026-12-25
+
+### Changed
+- **Opening a member loads less.** The app read every campus's whole list of weekly roles to show one member's role. It now reads only theirs.
+
+## [2.17.253] - 2026-12-25
+
+### Changed
+- **You choose when a devotional group sees more.** An invite now says what the group shares. If the group's sharing level goes up later, you keep yours until you tap to share more.
+- **Who sets delegations.** In Finance settings, the Finance Head and admins add or remove delegations.
+
+## [2.17.252] - 2026-12-24
+
+### Fixed
+- **Merging two members keeps their self check-in working.** Someone who had checked in as the merged-away member was told a leader couldn't confirm them, and their phone stopped signing them in by itself. A check-in still waiting when you merged also made the duplicate again when you confirmed it. All of these now follow the member you kept, except a check-in a leader had taken back, which stays taken back.
+
 ## [2.17.251] - 2026-12-24
 
 ### Changed

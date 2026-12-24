@@ -25,9 +25,18 @@ const turnFrom = (heading, want) => Math.abs(Math.atan2(Math.sin(heading - want)
 /**
  * Which monster to line up on from `me`: the nearest of `near` with no wall between (the room's `clearWay`), or null.
  * One across The Ruins 2's crossed wall can't be lined up on or hit: taking the nearest whatever stood between
- * failed plains-charge, plains-warrior-upgrades and plains-awakening on #947's CI.
+ * failed plains-charge, plains-warrior-upgrades and plains-awakening on #947's CI. With `room`, one that can be pushed
+ * that far too: a mummy at The Ruins 3's west edge had 0.1 to go, and failed plains-arcane-beam on #1050's CI.
  */
-export const targetOf = ({ PLAINS, clearWay }, map, me, near) => near.find((monster) => clearWay(PLAINS[map].layout, me, monster)) ?? null;
+export const targetOf = ({ PLAINS, clearWay }, map, me, near, room = 0) =>
+  near.find((monster) => clearWay(PLAINS[map].layout, me, monster) && (room === 0 || roomBehind({ PLAINS, clearWay }, map, me, monster, room))) ?? null;
+
+/** Whether `monster` could be pushed `room` further east or west of `me` before the map's edge or a wall. */
+const roomBehind = ({ PLAINS, clearWay }, map, me, monster, room) => {
+  const { layout } = PLAINS[map];
+  const to = { x: monster.x + (monster.x > me.x ? room : -room), z: monster.z };
+  return to.x >= layout.edges.minX && to.x <= layout.edges.maxX && clearWay(layout, monster, to);
+};
 
 /**
  * Walks with the arrow keys on `map` until a monster past its first `spawnMs` is straight east or west of the Warrior,
@@ -35,8 +44,10 @@ export const targetOf = ({ PLAINS, clearWay }, map, me, near) => near.find((mons
  * the walls, it walks round toward the nearest by the room's route finder. Returns which way ("ArrowRight" or
  * "ArrowLeft"), or null. With `drinkBelow`, the fighter drinks before a step that starts under that much HP (the trace
  * then keeps `hp` and `dead` in `me`): Awakening's and Arcane Beam's fighters were felled on the way (CI, 18 to 21 Dec 2026).
+ * With `room`, only a monster with that much ground behind it will do; with none of those in sight, it walks toward
+ * one past the walls, or else the map's start, and the monsters after it follow it off the edge.
  */
-export const lineUp = async (page, map, { side, ahead, spawnMs, drinkBelow = 0, still = false }) => {
+export const lineUp = async (page, map, { side, ahead, spawnMs, drinkBelow = 0, still = false, room = 0 }) => {
   const ground = await plainsGround();
   const minusZ = await upIsMinusZ(page, () => window.seen.me.z);
   const upOrDown = (dz) => ((dz < 0) === minusZ ? "ArrowUp" : "ArrowDown");
@@ -47,9 +58,11 @@ export const lineUp = async (page, map, { side, ahead, spawnMs, drinkBelow = 0, 
       const near = window.seen.monsters.filter((m) => window.seen.now - m.bornAt >= spawnMs).map((m) => ({ x: m.x, z: m.z, dx: m.x - me.x, dz: m.z - me.z })).sort((a, b) => Math.hypot(a.dx, a.dz) - Math.hypot(b.dx, b.dz));
       return { me: { x: me.x, z: me.z }, near, heading: me.heading, moves: window.seen.monsters.some((m) => m.inMove === true) };
     }, spawnMs);
-    const m = targetOf(ground, map, seen.me, seen.near);
+    const m = targetOf(ground, map, seen.me, seen.near, room);
     if (!m) {
-      const to = seen.near[0] ? ground.wayRound(ground.PLAINS[map].layout, seen.me, seen.near[0]) : null;
+      const pinned = room > 0 && targetOf(ground, map, seen.me, seen.near) !== null;
+      const goal = pinned ? (seen.near.find((other) => roomBehind(ground, map, seen.me, other, room)) ?? ground.PLAINS[map].start) : seen.near[0];
+      const to = goal ? ground.wayRound(ground.PLAINS[map].layout, seen.me, goal) : null;
       const keys = to ? [...(Math.abs(to.x - seen.me.x) > NEAR ? [to.x > seen.me.x ? "ArrowRight" : "ArrowLeft"] : []), ...(Math.abs(to.z - seen.me.z) > NEAR ? [upOrDown(to.z - seen.me.z)] : [])] : [];
       await stepWith(page, keys.length > 0 ? keys : ["ArrowRight"]);
       continue;
