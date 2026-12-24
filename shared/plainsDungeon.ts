@@ -87,7 +87,7 @@ export const DUNGEON_SPECS: Record<DungeonPlace, DungeonSpec> = {
   },
   quarry: {
     minLevel: 50,
-    chambers: [{ kinds: ["glow-worm", "mole"] }, { kinds: ["crystal-crab", "boulder-bug"] }, { kinds: ["cave-wisp", "spiderling"] }],
+    chambers: [{ kinds: ["glow-worm", "pale-newt"] }, { kinds: ["crystal-crab", "boulder-bug"] }, { kinds: ["cave-wisp", "spiderling"] }],
     waves: 3,
     hits: { mob: 11, arm: 0, boss: 900 },
     boss: LANTERN_KIND,
@@ -397,6 +397,7 @@ const call = (field: Field, run: DungeonRun, kit: DungeonKit) => {
 const holdStill = (field: Field, boss: Monster, ms: number) => {
   boss.move = null;
   boss.stompAt = null;
+  delete boss.stompAgain;
   boss.nextMoveAt = field.now + ms;
   boss.nextStompAt = field.now + ms;
 };
@@ -433,7 +434,7 @@ const fightBoss = (field: Field, run: DungeonRun, kit: DungeonKit, events: Field
     return;
   }
   if (lid) mindLid(field, run, boss, lid, kit, events);
-  if (angry && boss.kind !== angry && boss.hp <= kit.topOf(boss) * ANGRY_SHARE) {
+  if (angry && !boss.sealed && boss.kind !== angry && boss.hp <= kit.topOf(boss) * ANGRY_SHARE) {
     boss.kind = angry;
     holdStill(field, boss, 1000);
     events.push({ kind: "temple", what: "angry", dungeon: run.dungeon });

@@ -1472,11 +1472,11 @@ const LISTED_BEFORE: Record<ListedKind, MonsterSpec> = {
     ],
   }),
   "quarry-lantern-blue": rootedBoss("The Lamplighter", "Lamplighters", 60, 50000, { min: 125, max: 140 }, {
-    stomp: { windupMs: 1250, radius: 3.9, triggerRange: 3.7, damage: { min: 184, max: 204 }, knockback: 1.8, gapMs: { min: 1500, max: 2900 }, again: { windupMs: 1250 } },
+    stomp: { windupMs: 1450, radius: 3.9, triggerRange: 3.7, damage: { min: 184, max: 204 }, knockback: 1.8, gapMs: { min: 1500, max: 2900 }, again: { windupMs: 1450 } },
     moves: [
-      { kind: "barrage", windupMs: 650, flightMs: 900, gapMs: { min: 1500, max: 2900 }, triggerRange: 18, reach: 18, radius: 1.4, damage: { min: 150, max: 167 }, knockback: 0.6, shots: { count: 9, everyMs: 360 } },
+      { kind: "barrage", windupMs: 650, flightMs: 900, gapMs: { min: 1500, max: 2900 }, triggerRange: 18, reach: 18, radius: 1.2, damage: { min: 150, max: 167 }, knockback: 0.6, shots: { count: 7, everyMs: 430 } },
       { kind: "breath", windupMs: 1050, flightMs: 300, gapMs: { min: 1500, max: 2900 }, triggerRange: 12, reach: 12, radius: 12, cone: 0.4, damage: { min: 163, max: 181 }, knockback: 1 },
-      { kind: "star", windupMs: 950, flightMs: 450, gapMs: { min: 1500, max: 2900 }, triggerRange: 18, reach: 9, radius: 1.2, damage: { min: 160, max: 178 }, knockback: 1, rays: { count: 8, at: [3, 6, 9] }, volleys: 2 },
+      { kind: "star", windupMs: 950, flightMs: 450, gapMs: { min: 1500, max: 2900 }, triggerRange: 18, reach: 9, radius: 1.05, damage: { min: 160, max: 178 }, knockback: 1, rays: { count: 8, at: [3, 6, 9] }, volleys: 2 },
     ],
   }),
 };
@@ -1656,7 +1656,7 @@ export const stompWindupOf = (kind: MonsterKind, again: boolean | undefined) => 
 };
 
 /** `upgrades`, `flyers` and `calm-mountains` have no version: a phone says so itself in its hello, and the room asks that (docs/adr/0026). */
-export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "party" | "chat" | "upgrades" | "top-hp" | "flyers" | "calm-mountains";
+export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "party" | "chat" | "upgrades" | "top-hp" | "flyers" | "calm-mountains" | "dungeon-prizes";
 
 export const CHAT_MIN_APP_VERSION = "2.16.20";
 
@@ -2211,7 +2211,7 @@ const QUARRY_GROUND: DungeonGround = {
     { box: boxOn(QUARRY.at, 15.5, 0, 14, 10), arrive: QUARRY.at(22.5, 8.4) },
     { box: boxOn(QUARRY.at, 31, 0, 13, 13), arrive: QUARRY.at(37.5, 11.4) },
   ],
-  hall: { box: boxOn(QUARRY.at, 4, 12, 25.5, 17), arrive: QUARRY.at(16.75, 22.5), boss: QUARRY.at(16.75, 16.4), arms: [] },
+  hall: { box: boxOn(QUARRY.at, 4, 12, 25.5, 17), arrive: QUARRY.at(16.75, 19.9), boss: QUARRY.at(16.75, 16.4), arms: [] },
 };
 
 export const PLAINS: Record<PlainsMap, MapSpec> = {

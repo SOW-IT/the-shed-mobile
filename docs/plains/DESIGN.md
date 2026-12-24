@@ -3383,12 +3383,15 @@ The Sunken Temple that he had settled holds: 2 to 4 people within 15 levels, the
 level, standing by someone to get them up, and one full reward a day, counted apart from the other two dungeons'.
 
 - **Getting in.** Wilfred Teh's Quarry tab in The Lantern Camp. Everyone must be there, Lv. 50 or higher.
-- **The rooms.** Glow-worms and moles, crystal crabs and boulder bugs, cave wisps and spiderlings, three waves each. Then the 20 s of rest.
+- **The rooms.** Glow-worms and pale newts, crystal crabs and boulder bugs, cave wisps and spiderlings, three waves each. Then the 20 s of rest.
 - **The Lamplighter.** One body, no arms: a stomp, a run of lit lamps, a wide cone of flame and a star of six rays. At 75% and 45% health
   its shutters close and cave wisps at half health come, as many as a wave; nothing hurts it until they are beaten. At 30% its flame
   turns blue and it attacks faster, with a double stomp and star.
+  The flame waits for the shutters to open, so the two never come together (Gemini on #1110).
+- **Older phones.** A phone says in its hello that it knows the dungeon prizes (`prizes`). One that doesn't is shown a Runed helmet for
+  the Many-Handed Mask and a Dragonscale plate for the Lamplighter's Coat: its player card broke on gear it had no name for.
 - **How hard.** Bots in gear for their level, with 100 Mega potions each and no class skills, win 6 of 8 set parties from Lv. 50 to 75 in
-  8 to 11 minutes. The same bots lose The Sunken Temple from Lv. 50. Hits grow with the level and a potion stays at 150 HP, so it
+  7 to 10 minutes. The same bots lose The Sunken Temple from Lv. 50. Hits grow with the level and a potion stays at 150 HP, so it
   is hardest at Lv. 75: the blue double stomp was cut for that (Fable on #1110). People haven't played it for balance.
 
 | Reward, each player's own roll | First win of the day | Later wins |

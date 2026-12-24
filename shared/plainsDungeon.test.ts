@@ -649,9 +649,13 @@ describe("The Dark Quarry", () => {
 
   test("a blow past every mark shuts it once, and the win still comes after", () => {
     const { field } = toLantern(2);
-    expect(dropTo(field, 0.1).sort()).toEqual(["angry", "shuts"]);
+    lanternOf(field).stompAgain = true;
+    expect(dropTo(field, 0.1)).toEqual(["shuts"]);
+    expect(lanternOf(field)).toMatchObject({ kind: LANTERN_KIND, sealed: true });
+    expect(lanternOf(field).stompAgain).toBeUndefined();
     field.monsters = [lanternOf(field)];
-    expect(said(pass(field, STEP_MS, unhurt(field)))).toEqual(["opens"]);
+    expect(said(pass(field, STEP_MS, unhurt(field)))).toEqual(["opens", "angry"]);
+    expect(lanternOf(field).kind).toBe(BLUE_LANTERN_KIND);
     expect(said(fell(field, lanternOf(field)))).toContain("won");
   });
 

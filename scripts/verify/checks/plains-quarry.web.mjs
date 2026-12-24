@@ -141,7 +141,7 @@ try {
   await Promise.all([leader, friend].map((page) => page.getByTestId("temple-hud").waitFor()));
   await expect(leader, "both are in the same quarry", leader.waitForFunction((id) => window.seen.others.some((f) => f.id === id), friendId).then(() => true, () => false));
   await shot(leader, "plains-quarry-gather");
-  await expect(leader, "the first room's monsters come at the party's average level", leader.waitForFunction(() => window.seen.dungeon?.stage === "chamber" && window.seen.monsters.length > 0 && window.seen.monsters.every((m) => m.level === 55 && ["glow-worm", "mole"].includes(m.kind))).then(() => true, () => false));
+  await expect(leader, "the first room's monsters come at the party's average level", leader.waitForFunction(() => window.seen.dungeon?.stage === "chamber" && window.seen.monsters.length > 0 && window.seen.monsters.every((m) => m.level === 55 && ["glow-worm", "pale-newt"].includes(m.kind))).then(() => true, () => false));
   await expect(leader, "the counter says Room 1 of 3", shows(leader.getByTestId("temple-hud").getByText("Room 1 of 3")));
   await shot(leader, "plains-quarry-room-1");
 

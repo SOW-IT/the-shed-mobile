@@ -75,7 +75,7 @@ import {
   isMiniKind,
   plainKind,
 } from "./plains";
-import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
+import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearId, type GearSpec } from "./plainsGear";
 import { classLearnedOf, isCastSkill, isJobSkillId, isWormholeSkill, jobOf, jobSkillLevel, jobSkillRow, knownBefore, oldRankOf, oldUnits, starfall, starfallMarks, unknownTo, UPGRADE_SET, type CastSkill, type CloneSkill, type HawkSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
 import { savedUpTo, type VisitSaved } from "./plainsVisits";
@@ -152,7 +152,7 @@ export type Stick = { x: number; z: number };
 
 export type ClientMessage =
   /** `back`: this phone was in this room a moment ago and lost its socket, so it asks for the place it stood. */
-  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean; appVersion?: string; delta?: boolean; party?: boolean; upgrades?: boolean; /** The latest round of upgrades this phone can draw (UPGRADE_SET); left out by the first build with upgrades, which knows round 1. */ upgradeSet?: number; ultimates?: boolean; /** It can draw the Giant Monkey and the Giant Bull (SAID_BOSSES). */ bosses?: boolean; /** It draws every flier's own attack from 19 Dec 2026 (`newFlierMove`). */ flyers?: boolean; /** It has The Mountains' longer attacks from 23 Dec 2026 (`laterForOlder`). */ calmMountains?: boolean; /** It draws the mini bosses (`MINI_BOSSES`). */ minis?: boolean; /** Which drawing of this map it has (`layoutRound`); left out by apps from before maps had layouts, which have the first. */ layout?: number }
+  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean; appVersion?: string; delta?: boolean; party?: boolean; upgrades?: boolean; /** The latest round of upgrades this phone can draw (UPGRADE_SET); left out by the first build with upgrades, which knows round 1. */ upgradeSet?: number; ultimates?: boolean; /** It can draw the Giant Monkey and the Giant Bull (SAID_BOSSES). */ bosses?: boolean; /** It draws every flier's own attack from 19 Dec 2026 (`newFlierMove`). */ flyers?: boolean; /** It has The Mountains' longer attacks from 23 Dec 2026 (`laterForOlder`). */ calmMountains?: boolean; /** It draws the mini bosses (`MINI_BOSSES`). */ minis?: boolean; prizes?: boolean; /** Which drawing of this map it has (`layoutRound`); left out by apps from before maps had layouts, which have the first. */ layout?: number }
   | { t: "input"; stick: Stick | null; attack: boolean; rewind?: number; lead?: number; at?: number; from?: { x: number; z: number; heading: number } }
   | { t: "touch"; monster: number; rewind?: number; at?: number }
   | { t: "walk"; to: Stick; at?: number }
@@ -307,6 +307,7 @@ type Player = {
   flyers?: boolean;
   /** It said in its hello it has The Mountains' longer attacks: older phones are told each began later. */
   calmMountains?: boolean;
+  prizes?: boolean;
 };
 
 type PartyAskOpen = { from: string; to: string; kind: PartyAskKind; at: number };
@@ -376,6 +377,7 @@ export class PlainsRoom<Conn> {
   private miniDue: number | null = null;
   private readonly saysFlyers = new Map<Conn, boolean>();
   private readonly saysCalmMountains = new Map<Conn, boolean>();
+  private readonly saysPrizes = new Map<Conn, boolean>();
   private readonly departed = new Map<string, { player: Player; leftAt: number }>();
   /** Where each fighter whose socket dropped stood, for KEEP_LOST_MS. */
   private readonly lost = new Map<string, Pick<Fighter, "x" | "z" | "heading" | "shoved"> & { at: number }>();
@@ -433,6 +435,7 @@ export class PlainsRoom<Conn> {
       this.saysMinis.set(conn, message.minis === true);
       this.saysFlyers.set(conn, message.flyers === true);
       this.saysCalmMountains.set(conn, message.calmMountains === true);
+      this.saysPrizes.set(conn, message.prizes === true);
       if (this.wrongLayout(conn, message.layout)) return;
     }
     if (message.t === "hello") return this.hello(conn, message.token, message.autoLock !== false, message.touch === true, message.from, message.back === true, typeof message.appVersion === "string" ? message.appVersion : undefined, message.delta === true, message.party === true, message.upgrades === true ? upgradeSetOf(message.upgradeSet) : 0);
@@ -508,6 +511,7 @@ export class PlainsRoom<Conn> {
     this.saysMinis.delete(conn);
     this.saysFlyers.delete(conn);
     this.saysCalmMountains.delete(conn);
+    this.saysPrizes.delete(conn);
     this.waiting.delete(conn);
     this.admitting.delete(conn);
     const player = this.players.get(conn);
@@ -600,11 +604,13 @@ export class PlainsRoom<Conn> {
     player.minis = saysMinis;
     player.flyers = saysFlyers;
     player.calmMountains = this.saysCalmMountains.get(conn) === true;
+    player.prizes = this.saysPrizes.get(conn) === true;
     this.saysUltimates.delete(conn);
     this.saysBosses.delete(conn);
     this.saysMinis.delete(conn);
     this.saysFlyers.delete(conn);
     this.saysCalmMountains.delete(conn);
+    this.saysPrizes.delete(conn);
     const reward = this.field.dungeon?.rewards[userId];
     this.deps.send(conn, { t: "welcome", you: userId, now, bag, potions, skills, slots: slotsFor(skills, joined.hud), ...(job ? learnedFields(jobSkills, upgradeSet) : {}), ...(Object.keys(readyAt).length > 0 ? { readyAt: readyKnownBefore(readyAt, upgradeSet) } : {}), ...(reward ? { temple: reward } : {}) });
     this.start();
@@ -1200,8 +1206,8 @@ export class PlainsRoom<Conn> {
 }
 
 /** Whether a phone can draw something: upgrades and the newer bosses by what it said in its hello, the rest by its version. */
-const canDraw = (to: Pick<Player, "upgradeSet" | "bosses" | "minis" | "flyers" | "calmMountains">, version: string | undefined, capability: PlainsCapability) =>
-  capability === "upgrades" ? to.upgradeSet > 0 : capability === "flyers" ? to.flyers === true : capability === "calm-mountains" ? to.calmMountains === true : isMonsterKind(capability) && SAID_BOSSES.includes(capability) ? to.bosses === true : isMonsterKind(capability) && isMiniKind(capability) ? to.minis === true : supports(version, capability);
+const canDraw = (to: Pick<Player, "upgradeSet" | "bosses" | "minis" | "flyers" | "calmMountains" | "prizes">, version: string | undefined, capability: PlainsCapability) =>
+  capability === "upgrades" ? to.upgradeSet > 0 : capability === "flyers" ? to.flyers === true : capability === "calm-mountains" ? to.calmMountains === true : capability === "dungeon-prizes" ? to.prizes === true : isMonsterKind(capability) && SAID_BOSSES.includes(capability) ? to.bosses === true : isMonsterKind(capability) && isMiniKind(capability) ? to.minis === true : supports(version, capability);
 
 const moveSeen = (move: Move): Move => ({
   kind: move.kind,
@@ -1306,7 +1312,8 @@ export const filterStateFor = (
     : state.fighters.map((f) => (f.lockedOn !== null && hidden.has(f.lockedOn) ? { ...f, lockedOn: null } : f));
   const skilled = classes ? unlocked : unlocked.map(fighterWithoutClassSkills);
   const armed = can(version, "class-weapons") ? skilled : skilled.map(withoutClassWeapon);
-  const chatting = can(version, "chat") ? armed : armed.map(withoutMember);
+  const dressed = can(version, "dungeon-prizes") ? armed : armed.map(withoutPrizes);
+  const chatting = can(version, "chat") ? dressed : dressed.map(withoutMember);
   if (set >= UPGRADE_SET) return { ...state, fighters: chatting, monsters, events };
   return { ...state, fighters: chatting.map((f) => fighterKnownBefore(f, set)), monsters, events };
 };
@@ -1411,6 +1418,12 @@ const isClassWeapon = (id: Equipped["sword"]) => {
 };
 
 const withoutClassWeapon = (f: SentFighter): SentFighter => (f.gear && isClassWeapon(f.gear.sword) ? { ...f, gear: { ...f.gear, sword: STARTER_SWORD } } : f);
+
+const PRIZE_BEFORE: Partial<Record<GearId, GearId>> = { "idol-mask": "runed-helmet", "lamplighters-coat": "dragonscale-plate" };
+const wornBefore = (id: GearId | null) => (id === null ? null : (PRIZE_BEFORE[id] ?? id));
+
+const withoutPrizes = (f: SentFighter): SentFighter =>
+  f.gear && [f.gear.helmet, f.gear.body].some((id) => id !== null && PRIZE_BEFORE[id]) ? { ...f, gear: { ...f.gear, helmet: wornBefore(f.gear.helmet), body: wornBefore(f.gear.body) } } : f;
 
 const withoutClassSkills = (event: FieldEvent): FieldEvent | null => {
   if (event.kind === "heal" || event.kind === "shot") return null;
