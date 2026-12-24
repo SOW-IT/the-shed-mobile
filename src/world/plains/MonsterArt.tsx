@@ -4,9 +4,8 @@ import Reanimated, { useAnimatedStyle, useDerivedValue, type AnimatedStyle } fro
 import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompOf, topHp, type MoveKind } from "@shared/plains";
 import type { SeenMonster } from "@shared/plainsRoom";
 import { garden, hud, plains as colours } from "../palette";
-import { MonsterLight, moodPicture, useMood } from "./Mood";
+import { MonsterLight, moodArtOf, moodPicture, useMood } from "./Mood";
 import { warned } from "./warned";
-import { isMoodMonster } from "./moodLight";
 import { FOOT_SHADE, MONSTER_ART as ART, type EyeSpot } from "./plainsArt";
 import { TILT } from "./plainsCamera";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
@@ -182,6 +181,7 @@ const MonsterBody = ({ k, kind, right, id, hit, hp, top, stomp, bare = false, fl
   const art = ART[kind];
   const winged = flyingArt(kind, flying);
   const mood = useMood();
+  const litArt = moodArtOf(mood, kind);
   const source = moodPicture(mood, kind, { right, flying: winged, dying: state === "back" }) ?? (winged ? (art.flying ?? art.source) : stateArt(kind, state));
   const boss = isBossKind(kind);
   const title = boss ? `${spec.name} Lv. ${spec.level}` : `Lv. ${spec.level}`;
@@ -222,10 +222,10 @@ const MonsterBody = ({ k, kind, right, id, hit, hp, top, stomp, bare = false, fl
       ) : null}
       {target}
       <Reanimated.Image testID="plains-monster-shadow" source={FOOT_SHADE} resizeMode="stretch" style={[styles.shadow, { left: -width * 0.59, top: -width * 0.14, width: width * 1.18, height: width * 0.28 }, pose.shadow]} />
-      {mood && id !== undefined && isMoodMonster(kind) ? (
+      {mood && id !== undefined && litArt ? (
         <Reanimated.View style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.frame]}>
           <Image source={source} style={styles.fill} />
-          <MonsterLight mood={mood} id={id} kind={kind} right={right} flying={winged} />
+          <MonsterLight mood={mood} id={id} art={litArt} right={right} flying={winged} />
         </Reanimated.View>
       ) : (
         <Reanimated.Image source={source} style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.body]} />

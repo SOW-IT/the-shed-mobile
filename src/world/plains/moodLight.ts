@@ -1,4 +1,4 @@
-import { PLAINS, type MonsterKind, type PlainsMap } from "../../../shared/plains";
+import { PLAINS, type MonsterKind, type PlainsMap, type TreeKind } from "../../../shared/plains";
 import { isHawkSkill, JOB_SKILL_TABLE } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, ZONE_FADE_MS, zoneLasts } from "./fieldEffects";
@@ -6,20 +6,18 @@ import type { Effect, FieldView, ZoneSkill } from "./usePlainsRoom";
 
 type Spot = { x: number; z: number };
 
-/** What colour a light is. `MOOD_TINTS` in moodArt.ts has the paint. */
+/** What colour a light is. `moodTints` in palette.ts has the paint. */
 export type MoodTint = "ember" | "arcane" | "holy" | "frost" | "heal";
 
 /** A light on the ground of a map with a mood. `glow`: how bright, 0 to 1. `painted`: its pool is in the ground's picture already. */
 export type MoodLight = Spot & { reach: number; tint: MoodTint; glow: number; painted?: true; /** The monster whose crown it is. */ crownOf?: number };
 
-/** The maps lit this way. A trial on one (Daniel, 22 Dec 2026). */
-export const hasMood = (map: PlainsMap) => map === "mountains3";
-
 /** The pools that can be drawn at once, each always in its own colour: two Fireballs, and one of the rest with another frost for the boss. */
 export const POOL_TINTS: readonly MoodTint[] = ["ember", "ember", "arcane", "holy", "heal", "frost", "frost"];
 
 const GATE = { reach: 2.6, glow: 0.7 };
-const BOSS = { reach: 4.2, glow: 0.62, breathing: 0.85 };
+/** The monsters that give off light. `busy`: how bright while it breathes or stomps. */
+export const CROWNS: Partial<Record<MonsterKind, { tint: MoodTint; reach: number; glow: number; busy: number }>> = { "great-yeti": { tint: "frost", reach: 4.2, glow: 0.62, busy: 0.85 } };
 const FADE_IN_MS = 120;
 
 const ZONE_TINTS: Partial<Record<ZoneSkill, MoodTint>> = {
@@ -93,17 +91,22 @@ const fighterLight = (fighter: SeenFighter, now: number): MoodLight | null => {
 
 /**
  * Every light on the map now, brightest first. `calm` (the battery saver, reduced motion, a phone falling well behind)
- * keeps only the ones that stand still: the gates and the boss's crown, without its slow pulse.
+ * keeps only the ones that stand still: the gates, the lamps and the boss's crown, without its slow pulse.
  */
-export const moodLights = (map: PlainsMap, view: FieldView, calm: boolean): MoodLight[] => {
+export const moodLights = (map: PlainsMap, view: FieldView, calm: boolean, lampTrees: Partial<Record<TreeKind, { reach: number; glow: number }>> = {}): MoodLight[] => {
   const gates = PLAINS[map].portals.map((gate): MoodLight => ({ x: gate.x, z: gate.z, reach: GATE.reach, tint: "ember", glow: GATE.glow, painted: true }));
+  const lamps = PLAINS[map].trees.flatMap((tree): MoodLight[] => {
+    const lamp = lampTrees[tree.kind];
+    return lamp ? [{ x: tree.x, z: tree.z, ...lamp, tint: "ember", painted: true }] : [];
+  });
   const crowns = view.monsters.flatMap((monster): MoodLight[] => {
-    if (monster.kind !== "great-yeti") return [];
-    const breathing = monster.move?.kind === "breath" || monster.stompAt !== undefined && monster.stompAt !== null;
-    return [{ x: monster.x, z: monster.z, crownOf: monster.id, reach: BOSS.reach, tint: "frost", glow: breathing ? BOSS.breathing : BOSS.glow + (calm ? 0 : 0.06 * Math.sin(view.now / 620)) }];
+    const crown = CROWNS[monster.kind];
+    if (!crown) return [];
+    const busy = monster.move?.kind === "breath" || monster.stompAt !== undefined && monster.stompAt !== null;
+    return [{ x: monster.x, z: monster.z, crownOf: monster.id, reach: crown.reach, tint: crown.tint, glow: busy ? crown.busy : crown.glow + (calm ? 0 : 0.06 * Math.sin(view.now / 620)) }];
   });
   const moving = calm ? [] : [...view.effects.map((effect) => effectLight(effect, view)), ...[view.me, ...view.others].map((fighter) => fighterLight(fighter, view.now))];
-  return [...gates, ...crowns, ...moving.filter((light): light is MoodLight => light !== null)].filter((light) => light.glow > 0.02).sort((a, b) => b.glow - a.glow);
+  return [...gates, ...lamps, ...crowns, ...moving.filter((light): light is MoodLight => light !== null)].filter((light) => light.glow > 0.02).sort((a, b) => b.glow - a.glow);
 };
 
 /** The light each pool of `POOL_TINTS` shows, the brightest of its colour first. A gate's is in the ground's picture already. */
@@ -127,17 +130,13 @@ export const litBy = (lights: readonly MoodLight[], at: Spot): Lit | null => {
 /** The lights that fall on a monster: all of them but its own crown. */
 export const lightsOn = (lights: readonly MoodLight[], monster: { id: number }) => lights.filter((light) => light.crownOf !== monster.id);
 
-/** The monsters with mood pictures: this map's own. */
-export type MoodMonster = Extract<MonsterKind, "eagle" | "yeti" | "great-yeti">;
-export const isMoodMonster = (kind: MonsterKind): kind is MoodMonster => kind === "eagle" || kind === "yeti" || kind === "great-yeti";
-
 /** Which side of its picture something on that side of the screen is: a monster looking right is drawn mirrored. */
 export const pictureSide = (side: -1 | 1, mirrored: boolean) => ((side === -1) === mirrored ? "right" : "left");
 
-/** How much haze lies over something standing at `z`, on a map from `minZ` to `maxZ`: thickest at the back, none in the front half. */
-export const hazeAt = (z: number, { minZ, maxZ }: { minZ: number; maxZ: number }) => 0.5 * share(1 - (z - minZ) / (0.55 * (maxZ - minZ)));
+/** How much haze lies over something standing at `z`, on a map from `minZ` to `maxZ`: `most` at the back, none in the front half. */
+export const hazeAt = (z: number, { minZ, maxZ }: { minZ: number; maxZ: number }, most: number) => most * share(1 - (z - minZ) / (0.55 * (maxZ - minZ)));
 
-/** What a phone falling behind does without, in turn: nothing, the near snow, then the spells' light too. */
+/** What a phone falling behind does without, in turn: nothing, the near layer of the air, then the spells' light too. */
 export type Cut = 0 | 1 | 2;
 /** How a phone's UI thread is keeping up. `behind` and `well`: for how long, in ms; `wait`: how long it must do well before anything comes back. */
 export type Pace = { mean: number; behind: number; well: number; wait: number; cut: Cut; back: boolean };
@@ -187,11 +186,11 @@ export const steadyEdge = () => {
 };
 
 /** What the switch's lighting is doing on this phone just now, so whoever compares knows which they are looking at. */
-export const lightNow = ({ asked, cut, everCut }: { asked: boolean; cut: Cut; everCut: boolean }, on: boolean) => {
+export const lightNow = ({ asked, cut, everCut, air }: { asked: boolean; cut: Cut; everCut: boolean; /** What drifts there: "snow". */ air: string }, on: boolean) => {
   if (!on) return "Off. The map looks as it does in today's app.";
   // First: while it is on nothing is timed, so what the phone went without before doesn't come back by itself.
-  if (asked) return "Reduced: battery saver or reduced motion is on, so spells don't light the snow and there is no snow in front of the fight.";
-  if (cut === 1) return "Reduced: this phone fell behind, so there is no snow in front of the fight. It comes back by itself.";
-  if (cut === 2) return "Reduced: this phone fell well behind, so spells don't light the snow and there is no snow in front of the fight. Both come back by themselves.";
+  if (asked) return `Reduced: battery saver or reduced motion is on, so spells don't light the ground and there is no ${air} in front of the fight.`;
+  if (cut === 1) return `Reduced: this phone fell behind, so there is no ${air} in front of the fight. It comes back by itself.`;
+  if (cut === 2) return `Reduced: this phone fell well behind, so spells don't light the ground and there is no ${air} in front of the fight. Both come back by themselves.`;
   return everCut ? "Full lighting. It was reduced for a while on this visit, when the phone fell behind." : "Full lighting. It hasn't been reduced on this visit.";
 };

@@ -904,11 +904,9 @@ export const plains = {
   mountainsSpot: "#7E93A3",
   desertSpot: "#D39A45",
   cavernsSpot: "#7FD3DE",
-  /** The Mountains 3's light (moodLight.ts): each kind of light, the low sun on an edge, and the air at the back. */
+  /** The lit maps' light (mapMoods.ts): each kind of light, then each look's sun on an edge, the air at the back, and the colour past the field. */
   moodTints: { ember: "#FF8420", arcane: "#B583FF", holy: "#FFE08A", frost: "#7FE4FF", heal: "#7DF0A0" },
-  moodSun: "#FFDCA0",
-  moodAir: "#7C9FD4",
-  moodGround: "#6B7FA0",
+  moods: { snowyDusk: { sun: "#FFDCA0", haze: "#7C9FD4", ground: "#6B7FA0" } },
   /** Behind a level or a name there: its white fur and bright pools are too near a white letter. */
   moodPlate: "rgba(18, 30, 54, 0.82)",
   /** A warning's two lines there: whatever the ground's lightness, one of them is at least 3 to 1 against it (moodLight.test.ts). */

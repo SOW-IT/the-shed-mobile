@@ -81,7 +81,7 @@ const FlowerArt = ({ k, plant }: { k: number; plant: Plant }) => {
 };
 
 const PlantAt = memo(function PlantAt({ cam, plant, clock }: { cam: PlainsCamera; plant: Plant; clock: LoopClock }) {
-  const quiet = useMood() !== null;
+  const quiet = useMood()?.art.dusk ?? false;
   const foot = cam.project([plant.x, 0, plant.z]);
   return (
     <View pointerEvents="none" style={[styles.abs, { left: foot.x, top: foot.y, zIndex: depthOf(plant.z) }, quiet ? styles.quiet : null]} testID="plains-plant">

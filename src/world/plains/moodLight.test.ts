@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { artOf, PLAINS } from "../../../shared/plains";
 import { crowdView } from "./crowdBench";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS } from "./fieldEffects";
-import { hasMood, hazeAt, isMoodMonster, lightNow, lightsOn, litBy, moodLights, pictureSide, POOL_TINTS, PACE_AT_START, paceAfter, poolsOf, steadyEdge, type MoodLight, type Pace } from "./moodLight";
+import { hazeAt, lightNow, lightsOn, litBy, moodLights, pictureSide, POOL_TINTS, PACE_AT_START, paceAfter, poolsOf, steadyEdge, type MoodLight, type Pace } from "./moodLight";
 import { hud, plains as colours } from "../palette";
 import type { Effect, FieldView } from "./usePlainsRoom";
 
@@ -13,15 +13,18 @@ const moving = (view: FieldView, calm = false) => moodLights(MAP, view, calm).fi
 const lamp = (x: number, over: Partial<MoodLight> = {}): MoodLight => ({ x, z: 0, reach: 4, tint: "ember", glow: 1, ...over });
 
 describe("the lights on The Mountains 3", () => {
-  it("is the only map lit this way, and has a picture for each of its monsters", () => {
-    expect(Object.keys(PLAINS).filter((map) => hasMood(map as keyof typeof PLAINS))).toEqual([MAP]);
-    for (const kind of PLAINS[MAP].monsters) expect(isMoodMonster(kind)).toBe(true);
-    expect(isMoodMonster(PLAINS[MAP].boss?.kind ?? "stump")).toBe(true);
-  });
-
   it("lights each gate, whose pool is painted on the ground", () => {
     expect(moodLights(MAP, quiet, false)).toHaveLength(PLAINS[MAP].portals.length);
     expect(moving(quiet)).toEqual([]);
+  });
+
+  it("lights the ground round each tree that is a lamp, which is painted there too", () => {
+    const pines = PLAINS[MAP].trees.filter((tree) => tree.kind === "pine");
+    expect(pines.length).toBeGreaterThan(0);
+    const lamps = moodLights(MAP, quiet, true, { pine: { reach: 3.4, glow: 0.8 } }).filter((light) => light.reach === 3.4);
+    expect(lamps).toHaveLength(pines.length);
+    expect(lamps[0]).toMatchObject({ tint: "ember", glow: 0.8, painted: true });
+    expect(pines).toContainEqual(expect.objectContaining({ x: lamps[0].x, z: lamps[0].z }));
   });
 
   it("carries a Fireball's light along with it, flares where it lands and goes out", () => {
@@ -81,9 +84,9 @@ describe("the light on someone", () => {
 describe("the haze", () => {
   it("is thickest at the back and gone nearer than that", () => {
     const art = artOf(MAP);
-    expect(hazeAt(art.minZ, art)).toBe(0.5);
-    expect(hazeAt(art.minZ + 1, art)).toBeLessThan(0.5);
-    expect(hazeAt(art.minZ + 0.6 * (art.maxZ - art.minZ), art)).toBe(0);
+    expect(hazeAt(art.minZ, art, 0.5)).toBe(0.5);
+    expect(hazeAt(art.minZ + 1, art, 0.5)).toBeLessThan(0.5);
+    expect(hazeAt(art.minZ + 0.6 * (art.maxZ - art.minZ), art, 0.5)).toBe(0);
   });
 });
 
@@ -176,8 +179,8 @@ it("lights the Great Yeti by a Fireball that bursts right on it, and not by its 
 });
 
 it("says why the light is reduced, and promises it back only while the phone is being timed", () => {
-  const now = (over: Partial<Parameters<typeof lightNow>[0]>) => lightNow({ asked: false, cut: 0, everCut: false, ...over }, true);
-  expect(now({ cut: 1 })).toMatch(/comes back by itself/);
+  const now = (over: Partial<Parameters<typeof lightNow>[0]>) => lightNow({ asked: false, cut: 0, everCut: false, air: "petals", ...over }, true);
+  expect(now({ cut: 1 })).toMatch(/no petals in front of the fight. It comes back by itself/);
   expect(now({ cut: 2 })).toMatch(/come back by themselves/);
   for (const cut of [0, 1, 2] as const) expect(now({ asked: true, cut })).toMatch(/battery saver or reduced motion is on, so spells don't light/);
   expect(now({})).toMatch(/^Full lighting/);
