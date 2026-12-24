@@ -1,0 +1,18 @@
+appId: au.org.sow.theshed
+---
+# A mini boss on a phone (docs/plains/DESIGN.md, "Mini bosses"): The Forest 2's Big Horned Mushroom, the longest name,
+# photographed once it is due, about 20 s after the room opens. A pass says only that a phone joins and leaves a map
+# that has one: it comes at a random spot, often off the screen, and Maestro can't see into the field on iOS, so nothing
+# here can fail for want of it. If it is in the screenshot, it is about twice its ordinary ones' size, with its name
+# over it on one line. One map: two ran past a check's 300 s. The
+# rules are shared/plainsMinis.test.ts's, and the web check plains-minis finds each by the page's trace. Signs in as the
+# layouts' Lv. 57 Warrior.
+- runFlow:
+    file: flows/plains-map-sign-in.yaml
+- runFlow:
+    file: flows/plains-map-visit.yaml
+    env:
+      MAP: forest2
+      MINI: "yes"
+- runFlow:
+    file: flows/plains-map-sign-out.yaml
