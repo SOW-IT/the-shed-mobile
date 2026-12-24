@@ -1,6 +1,6 @@
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
-import { YEAR, ADMIN, newConvex, asUser, seeded } from "../test/convexFixture";
+import { type T, YEAR, ADMIN, newConvex, asUser, seeded } from "../test/convexFixture";
 
 const RACHEL = "rachel@sow.org.au";
 const HENRY = "henry@sow.org.au";
@@ -439,5 +439,78 @@ describe("orgChart", () => {
       year: YEAR + 1,
     }));
     expect(adminNext.year).toBe(YEAR + 1);
+  });
+});
+
+describe("yearStructure", () => {
+  const NEWCOMER = "newcomer@sow.org.au";
+  const APPLE = "relay@privaterelay.appleid.com";
+
+  async function structureFor(t: T, email: string) {
+    const structure = await asUser(t, email).query(api.directory.yearStructure, { year: YEAR });
+    if (!structure) throw new Error(`no structure for ${email}`);
+    return structure;
+  }
+
+  async function withSettings() {
+    const t = await setup();
+    const admin = asUser(t, ADMIN);
+    await admin.mutation(api.admin.addPraiseManager, { year: YEAR, email: RACHEL });
+    await admin.mutation(api.admin.setDirectorThreshold, { year: YEAR, amount: 4000 });
+    await admin.mutation(api.admin.setEventDirectorThreshold, { year: YEAR, amount: 6000 });
+    await t.run(async (ctx) => {
+      const division = await ctx.db
+        .query("divisions")
+        .withIndex("by_year_and_name", (q) => q.eq("year", YEAR).eq("name", "Engagement"))
+        .unique();
+      if (!division) throw new Error("no Engagement division");
+      await ctx.db.patch("divisions", division._id, { headEmail: HENRY });
+      await ctx.db.insert("users", { email: APPLE, name: "Apple Person" });
+      await ctx.db.insert("users", { email: NEWCOMER, name: "New Comer" });
+    });
+    return t;
+  }
+
+  test("someone with a staff profile sees heads, managers and approval amounts", async () => {
+    const t = await withSettings();
+    const structure = await structureFor(t, RACHEL);
+    expect(structure.divisions.find((d) => d.name === "Engagement")?.headEmail).toBe(HENRY);
+    expect(structure.departments.find((d) => d.name === "Finance")?.headEmail).toBe(FIONA);
+    expect(structure).toMatchObject({
+      budgetManagerEmail: BELLA,
+      praiseManagerEmails: [RACHEL],
+      directorApprovalThreshold: 4000,
+      eventDirectorApprovalThreshold: 6000,
+    });
+  });
+
+  test.each([APPLE, NEWCOMER])("%s, with no staff profile, gets the same shape with no emails or amounts", async (email) => {
+    const t = await withSettings();
+    const mine = await structureFor(t, email);
+    const staff = await structureFor(t, RACHEL);
+    expect(mine).toEqual({
+      ...staff,
+      divisions: staff.divisions.map((d) => ({ ...d, headEmail: null })),
+      departments: staff.departments.map((d) => ({ ...d, headEmail: null })),
+      budgetManagerEmail: null,
+      praiseManagerEmails: [],
+      directorApprovalThreshold: null,
+      eventDirectorApprovalThreshold: null,
+    });
+    expect(JSON.stringify(mine)).not.toContain("@");
+  });
+
+  test("a newcomer sees everything once an admin gives them a profile", async () => {
+    const t = await withSettings();
+    const newcomer = asUser(t, NEWCOMER);
+    expect((await newcomer.query(api.directory.me, {}))?.profile).toBeNull();
+    expect((await newcomer.query(api.admin.financeSettingsRole, { year: YEAR })).canView).toBe(false);
+    await asUser(t, ADMIN).mutation(api.admin.setStaffProfile, {
+      year: YEAR,
+      email: NEWCOMER,
+      roles: ["Staff"],
+      department: "Marketing",
+    });
+    expect((await newcomer.query(api.directory.yearStructure, { year: YEAR }))?.budgetManagerEmail).toBe(BELLA);
   });
 });

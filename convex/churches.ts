@@ -39,6 +39,7 @@ import { env } from "./environment";
 
 const MAX_CHURCHES = 500;
 const MAX_ATTENDEES = 500;
+const UNNAMED_STAFF = "SOW staff";
 
 const tidy = (text: string | undefined) => text?.trim().replace(/\s+/g, " ") || undefined;
 export const churchNameKey = (name: string) => tidy(name)?.toLowerCase() ?? "";
@@ -263,12 +264,13 @@ export const directory = query({
         const profile = await currentProfile(ctx, user.email);
         if (!profile && !staffViewer) continue;
         const member = profile ? null : await findMemberByEmail(ctx, user.email);
+        const name = personDisplayName(user.name, user.email) || user.email;
         people.push({
-          name: personDisplayName(user.name, user.email) || user.email,
+          name: staffViewer || !name.includes("@") ? name : (profile?.name ?? UNNAMED_STAFF),
           role: profile ? leadingRole(rolesOf(profile)) : memberRole(member),
           group: groupOfProfile(profile),
           campus: profile ? campusOfProfile(profile) : memberCampus(member),
-          email: profile || staffViewer ? user.email : null,
+          email: staffViewer ? user.email : null,
           memberId: null,
         });
       }
@@ -281,7 +283,7 @@ export const directory = query({
           role: profile ? leadingRole(rolesOf(profile)) : memberRole(member),
           group: groupOfProfile(profile),
           campus: (profile && campusOfProfile(profile)) ?? memberCampus(member),
-          email: profile?.email ?? null,
+          email: (staffViewer && profile?.email) || null,
           memberId: staffViewer ? member._id : null,
         });
       }

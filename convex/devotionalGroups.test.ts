@@ -910,6 +910,29 @@ describe("devotional group review checks", () => {
     expect((await anna.query(api.devotionalGroups.searchInvitableUsers, { groupId, search: "noname" })).map((p) => p.name)).toEqual(["noname"]);
   });
 
+  test("invite search lists staff to people with a staff profile; anyone else types the whole email", async () => {
+    const t = newConvex();
+    await seedUsers(t);
+    const anna = asUser(t, ANNA);
+    const onStaff = (email: string) =>
+      t.run((ctx) => ctx.db.insert("staffProfiles", { email, year: 2027, assignments: [{ role: "Staff" }] }));
+    await onStaff(BEN);
+    const { groupId } = await anna.mutation(api.devotionalGroups.create, {
+      name: "Search",
+      startDate: "2026-11-01",
+      endDate: "2026-11-30",
+      sharingLevel: "count",
+    });
+    const found = async (search?: string) =>
+      (await anna.query(api.devotionalGroups.searchInvitableUsers, { groupId, search })).map((p) => p.email);
+    expect(await found()).toEqual([CARA, DAN]);
+    expect(await found("ben")).toEqual([]);
+    expect(await found("sow.org.au")).toEqual([CARA, DAN]);
+    expect(await found(BEN.toUpperCase())).toEqual([BEN]);
+    await onStaff(ANNA);
+    expect(await found()).toEqual([BEN, CARA, DAN]);
+  });
+
   test("the 8pm reminder lands once on both daylight saving changeover days", async () => {
     const cases = [
       { day: Date.UTC(2026, 3, 5), date: "2026-04-05", sendsAt: 10 },

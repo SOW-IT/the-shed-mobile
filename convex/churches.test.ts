@@ -133,7 +133,7 @@ describe("who can add and edit churches", () => {
     const forVisitors = await t.query(api.churches.directory, {});
     expect(forVisitors.map((d) => [d.church.name, d.church.address, d.people.map((p) => [p.name, p.email]), d.peopleCount])).toEqual([
       ["Abba Church", null, [], 0],
-      ["Grace Church", "1 Church St", [["Sam Staff", STAFF]], 1],
+      ["Grace Church", "1 Church St", [["Sam Staff", null]], 1],
     ]);
     expect(await t.run((ctx) => ctx.db.get("churches", grace))).toMatchObject({ name: "Grace Church", address: "1 Church St" });
   });
@@ -157,12 +157,25 @@ describe("an account with no staff profile sees what a visitor sees", () => {
         .sort();
 
     expect(await people(outsider)).toEqual(await people(t));
-    expect(await people(outsider)).toEqual([["Sam Staff", STAFF, false]]);
+    expect(await people(outsider)).toEqual([["Sam Staff", null, false]]);
     expect(await people(sam)).toEqual([
       ["Gus Guest", "gus@gmail.com", false],
       ["Mia Member", null, true],
       ["Sam Staff", STAFF, false],
     ]);
+  });
+
+  test("someone on staff with no name is listed without their email", async () => {
+    const { t, sam } = await setup();
+    const grace = await sam.mutation(api.churches.add, { name: "Grace Church" });
+    await t.run(async (ctx) => {
+      await ctx.db.insert("staffProfiles", { email: "noname@sow.org.au", year: YEAR, assignments: [{ role: "Staff" }] });
+      await ctx.db.insert("users", { email: "noname@sow.org.au", churchId: grace });
+    });
+    const names = async (who: { query: typeof t.query }) =>
+      (await who.query(api.churches.directory, {})).flatMap((d) => d.people.map((p) => p.name));
+    expect(await names(t)).toEqual(["SOW staff"]);
+    expect(await names(sam)).toEqual(["noname@sow.org.au"]);
   });
 
   test("no last online or signed-in state on profiles, except their own", async () => {
@@ -274,10 +287,10 @@ describe("the Churches page", () => {
 
     const forVisitors = (await t.query(api.churches.directory, {}))[1].people;
     expect(forVisitors.map((p) => [p.name, p.role, p.email, p.memberId])).toEqual([
-      ["Hal Head", "Head of Department", "hal@sow.org.au", null],
-      ["Sam Staff", "Staff", STAFF, null],
-      ["Pia President", "President", "pia@sow.org.au", null],
-      ["Eve Exec", "Executive", "eve@sow.org.au", null],
+      ["Hal Head", "Head of Department", null, null],
+      ["Sam Staff", "Staff", null, null],
+      ["Pia President", "President", null, null],
+      ["Eve Exec", "Executive", null, null],
     ]);
   });
 

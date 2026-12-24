@@ -15,11 +15,20 @@ import {
   type DevotionalSharingLevel,
 } from "../shared/devotionalGroups";
 import { monthBounds, validateDevotionalMonth, validateTodayDevotionalDate } from "../shared/devotionals";
+import { staffEmailCandidates } from "../shared/rollcallImport";
 import { internal } from "./_generated/api";
 import { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { devotionalSharingLevelValidator } from "./devotionalGroupData";
-import { currentStaffYear, memoAsync, requireEmail, resolveName, type Ctx } from "./model";
+import {
+  currentStaffYear,
+  memoAsync,
+  optionalProfile,
+  profileForCurrentYear,
+  requireEmail,
+  resolveName,
+  type Ctx,
+} from "./model";
 import { photoFor } from "./photo";
 import { appUrl } from "./requests";
 
@@ -45,6 +54,13 @@ const personName = async (ctx: Ctx, email: string, user?: Doc<"users"> | null): 
 
 const wantsDevotionalNudges = async (ctx: Ctx, email: string) =>
   (await userByEmail(ctx, email))?.devotionalReminders !== false;
+
+const hasStaffProfile = async (ctx: Ctx, email: string): Promise<boolean> => {
+  for (const candidate of staffEmailCandidates(email)) {
+    if (await profileForCurrentYear(ctx, candidate)) return true;
+  }
+  return false;
+};
 
 const personSummary = async (ctx: Ctx, email: string) => {
   const user = await userByEmail(ctx, email);
@@ -582,7 +598,9 @@ export const searchInvitableUsers = query({
     }
 
     const queryText = (args.search ?? "").trim().toLowerCase();
-    const matched = [...byEmail.entries()]
+    // Staff emails are for people with a staff profile. Anyone else finds staff by typing their whole email.
+    const onStaff = (await optionalProfile(ctx)) !== null;
+    const candidates = [...byEmail.entries()]
       .map(([candidateEmail, user]) => ({
         email: candidateEmail,
         accountName: user.name?.trim() || candidateEmail.split("@")[0],
@@ -591,8 +609,14 @@ export const searchInvitableUsers = query({
       .filter(
         (c) => !queryText || c.accountName.toLowerCase().includes(queryText) || c.email.includes(queryText)
       )
-      .sort((a, b) => a.accountName.localeCompare(b.accountName))
-      .slice(0, INVITABLE_RESULT_LIMIT);
+      .sort((a, b) => a.accountName.localeCompare(b.accountName));
+    const matched: typeof candidates = [];
+    for (const candidate of candidates) {
+      if (matched.length === INVITABLE_RESULT_LIMIT) break;
+      if (onStaff || candidate.email === queryText || !(await hasStaffProfile(ctx, candidate.email))) {
+        matched.push(candidate);
+      }
+    }
 
     const people = await Promise.all(
       matched.map(async (c) => {

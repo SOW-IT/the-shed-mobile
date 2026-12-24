@@ -458,6 +458,8 @@ export const yearStructure = query({
   args: { year: v.number() },
   handler: async (ctx, args) => {
     if ((await optionalEmail(ctx)) === null) return null;
+    // Emails and approval amounts are for people with a staff profile.
+    const onStaff = (await optionalProfile(ctx)) !== null;
     const departments = await ctx.db
       .query("departments")
       .withIndex("by_year_and_name", (q) => q.eq("year", args.year))
@@ -474,19 +476,21 @@ export const yearStructure = query({
       .query("roles")
       .withIndex("by_year_and_name", (q) => q.eq("year", args.year))
       .take(200);
-    const settings = await ctx.db
-      .query("yearSettings")
-      .withIndex("by_year", (q) => q.eq("year", args.year))
-      .first();
+    const settings = onStaff
+      ? await ctx.db
+          .query("yearSettings")
+          .withIndex("by_year", (q) => q.eq("year", args.year))
+          .first()
+      : null;
     return {
       divisions: divisions.map((d) => ({
         name: d.name,
-        headEmail: d.headEmail ?? null,
+        headEmail: (onStaff && d.headEmail) || null,
       })),
       departments: departments.map((d) => ({
         name: d.name,
         division: d.division,
-        headEmail: d.headEmail ?? null,
+        headEmail: (onStaff && d.headEmail) || null,
         colour: d.colour ?? null,
       })),
       universities: universities.map((u) => u.name),
