@@ -244,9 +244,9 @@ describe("levels and EXP", () => {
     expect(monsterExp(0)).toBeGreaterThanOrEqual(1);
   });
 
-  test("every monster's EXP is monsterExp of its level but the bosses', which pay by their HP (Daniel, 6 and 9 Dec), and the mini bosses'", () => {
-    for (const [kind, spec] of Object.entries(MONSTERS)) if (!isBossKind(kind as MonsterKind) && !isMiniKind(kind as MonsterKind)) expect(spec.exp, kind).toBe(monsterExp(spec.level));
-    expect(Object.fromEntries(Object.entries(MONSTERS).filter(([kind]) => !isMiniKind(kind as MonsterKind)).map(([kind, spec]) => [kind, spec.exp]))).toEqual({
+  test("every monster's EXP is monsterExp of its level but the bosses', which pay by their HP (Daniel, 6 and 9 Dec) and the mini bosses', before the cut of 23 Dec 2026 (`killExpShare`, plainsDamageCurve.test.ts)", () => {
+    for (const [kind, spec] of Object.entries(MONSTERS_BEFORE)) if (!isBossKind(kind as MonsterKind) && !isMiniKind(kind as MonsterKind)) expect(spec.exp, kind).toBe(monsterExp(spec.level));
+    expect(Object.fromEntries(Object.entries(MONSTERS_BEFORE).filter(([kind]) => !isMiniKind(kind as MonsterKind)).map(([kind, spec]) => [kind, spec.exp]))).toEqual({
       "green-snail": 4,
       "blue-snail": 6,
       "red-snail": 9,

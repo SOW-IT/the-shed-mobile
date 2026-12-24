@@ -8,6 +8,49 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.249] - 2026-12-24
+
+### Changed
+- **Shooter's new guns are won, not given.** Reaching a score no longer changes your gun. Instead, an enemy with a gold mark brings the next one: shoot it down, then fly into the green crate it drops. The double comes from 3,000 points and the diagonal shots from 10,000 (they used to arrive at 6,000). From 17,500 a mini boss, the gunship, brings the triple, and from 25,000 a tougher one, the tempest, brings a new machine-gun spray that sweeps from side to side in place of the all-around gun. Both bosses have an HP bar and warn you before each attack, with a different sign for each: rays for an aimed burst, a bar with a gap for a wall of bullets, and two long arms for a spiral. If the marked enemy gets away or you miss the crate, it comes back a few seconds later, and a gun you've won lasts the whole run.
+- Shooter's enemies are paced for the later guns, so there's no longer an easy stretch from 6,000 points. The leaderboard stays the same. A run saved on your phone before this update carries on with the gun its score would have won under the new rules.
+
+## [2.17.248] - 2026-12-24
+
+### Changed
+- test: a run and a check no longer fail by chance (#1079)
+
+## [2.17.247] - 2026-12-24
+
+### Changed
+- **For developers: steadier Plains checks.** Now that one person meets fewer monsters, the checks walk up to one rather than wait for one to wander into view, so pull requests stop failing by chance. Nothing in the app changes.
+
+## [2.17.246] - 2026-12-24
+
+### Added
+- **Beat: choose how fast the notes come down.** Speed is next to Timing, before a song and when you pause: from 0.5x to 3x, with a small road that shows it as you choose. Only the look changes. The music, when to tap, the scoring and the leaderboards stay the same, and 1x is the speed it always was. Your phone remembers it, signed in or not.
+
+## [2.17.245] - 2026-12-24
+
+### Fixed
+- **A failed roll-call action no longer shows a tick.** When a sign-in, sign-out, guest or edit fails, or a song request can't be deleted or asked for again, the message has a warning icon.
+- **Screen readers read errors out.** Error messages are announced when they appear, on iPhone and the web. On iPhone, the short messages at the bottom of the screen are too.
+- **An error from one sheet no longer follows you to another.** On requests, grievances and members, a failed action's message stayed after you closed its sheet, and showed again in the next one you opened.
+
+## [2.17.244] - 2026-12-24
+
+### Changed
+- test: two tests no longer depend on today's date (#1077)
+
+## [2.17.243] - 2026-12-24
+
+### Fixed
+- **On the web, typing an end time saves the time you typed.** For an event starting at 6 pm, typing 10:00 pm as the end saved 6:01 pm, because the field moved to the earliest allowed time while you were still typing. An end that's before the start is now caught when you save.
+
+## [2.17.242] - 2026-12-24
+
+### Fixed
+- **Mini Golf runs more smoothly in a browser.** The ball's trail and the see-through parts of a hole made a new full-screen picture in memory every frame. They now draw on one that's used again.
+
 ## [2.17.241] - 2026-12-24
 
 ### Changed

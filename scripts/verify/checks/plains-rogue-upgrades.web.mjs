@@ -13,6 +13,7 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { keysRound, nearestTo } from "../../lib/plainsFighter.mjs";
 import { person, UPGRADE_BACKSTABBER, UPGRADE_STABBER } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -160,21 +161,16 @@ const movesOn = async (page, key, far, ms = 3000) => {
 // A monster in its first second (SPAWN_MS in shared/plains.ts) can't be targeted: Backstab passes over it.
 const SPAWN_MS = 1000;
 const BACKSTAB_REACH = 4;
+/** One person has 5 monsters on the whole map, so the nearest can be right across it. */
+const WALK_UP_MS = 45_000;
 /** Walks with the arrow keys until a monster Backstab can pick (one past its first second) is within `near` units, and stops. */
 const walkUpTo = async (page, near) => {
-  // Which way ArrowUp walks on this camera: a short step tells.
-  const before = await page.evaluate(() => window.seen.me.z);
-  await page.keyboard.down("ArrowUp");
-  await page.waitForFunction((z) => Math.abs(window.seen.me.z - z) > 0.2, before, { timeout: 5000 });
-  await page.keyboard.up("ArrowUp");
-  const upIsMinusZ = (await page.evaluate(() => window.seen.me.z)) < before;
-  for (let tries = 0; tries < 80; tries++) {
-    const closest = await page.evaluate((spawnMs) => {
-      const me = window.seen.me;
-      return window.seen.monsters.filter((m) => window.seen.now - m.bornAt >= spawnMs).map((m) => ({ dx: m.x - me.x, dz: m.z - me.z })).sort((a, b) => Math.hypot(a.dx, a.dz) - Math.hypot(b.dx, b.dz))[0] ?? null;
-    }, SPAWN_MS);
-    if (closest && Math.hypot(closest.dx, closest.dz) <= near) return true;
-    const keys = closest ? [Math.abs(closest.dx) > 0.4 ? (closest.dx > 0 ? "ArrowRight" : "ArrowLeft") : null, Math.abs(closest.dz) > 0.4 ? ((closest.dz < 0) === upIsMinusZ ? "ArrowUp" : "ArrowDown") : null].filter(Boolean) : ["ArrowRight"];
+  const until = Date.now() + WALK_UP_MS;
+  while (Date.now() < until) {
+    const { me, monsters } = await page.evaluate((spawnMs) => ({ me: window.seen.me, monsters: window.seen.monsters.filter((m) => window.seen.now - m.bornAt >= spawnMs) }), SPAWN_MS);
+    const closest = nearestTo(me, monsters);
+    if (closest && Math.hypot(closest.x - me.x, closest.z - me.z) <= near) return true;
+    const keys = closest ? await keysRound("plains1", me, closest) : [];
     for (const key of keys) await page.keyboard.down(key);
     await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + 150);
     for (const key of keys) await page.keyboard.up(key);

@@ -143,7 +143,7 @@ describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highland
 
   test("the ladder: scorpion 47, sand worm 52, vulture 57, each with more HP, touching harder and paying monsterExp of its level", () => {
     expect(KINDS.map((kind) => MONSTERS[kind].level)).toEqual([47, 52, 57]);
-    // The HP as agreed; MONSTERS grows it with the 17 Dec curve (`monsterHp`).
+    // The HP and EXP as agreed; MONSTERS grows the HP with the 17 Dec curve (`monsterHp`) and cuts the EXP (`killExpShare`).
     expect(KINDS.map((kind) => MONSTERS_BEFORE[kind].hp)).toEqual([4100, 4800, 8700]);
     expect(KINDS.map((kind) => MONSTERS[kind].touch)).toEqual([
       { min: 99, max: 112 },
@@ -151,7 +151,7 @@ describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highland
       { min: 119, max: 134 },
     ]);
     for (let i = 0; i < KINDS.length; i++) {
-      expect(MONSTERS[KINDS[i]].exp).toBe(monsterExp(MONSTERS[KINDS[i]].level));
+      expect(MONSTERS_BEFORE[KINDS[i]].exp).toBe(monsterExp(MONSTERS[KINDS[i]].level));
       expect(isBossKind(KINDS[i])).toBe(false);
       if (i === 0) continue;
       expect(MONSTERS[KINDS[i]].hp).toBeGreaterThan(MONSTERS[KINDS[i - 1]].hp);
@@ -416,11 +416,11 @@ describe("the Sand Wyrm, The Desert 3's boss", () => {
   const wyrm = MONSTERS[SAND_WYRM_KIND];
 
   test("Lv. 63, one above The Desert 3, with the vulture's EXP per HP; it comes to The Desert 3 with its banner", () => {
-    // The HP as agreed; MONSTERS grows it with the 17 Dec curve (`monsterHp`).
+    // The HP and EXP as agreed; MONSTERS grows the HP with the 17 Dec curve (`monsterHp`) and cuts the EXP (`killExpShare`).
     const agreed = MONSTERS_BEFORE[SAND_WYRM_KIND];
     expect([wyrm.level, agreed.hp, wyrm.touch]).toEqual([63, 75000, { min: 137, max: 154 }]);
     expect(wyrm.level).toBe((PLAINS.desert3.recommended[1] ?? 0) + 1);
-    expect(wyrm.exp).toBe(Math.round((agreed.hp * MONSTERS_BEFORE.vulture.exp) / MONSTERS_BEFORE.vulture.hp / 100) * 100);
+    expect(agreed.exp).toBe(Math.round((agreed.hp * MONSTERS_BEFORE.vulture.exp) / MONSTERS_BEFORE.vulture.hp / 100) * 100);
     expect(agreed.hp / MONSTERS_BEFORE.vulture.hp).toBeCloseTo(MONSTERS_BEFORE["golem-king"].hp / MONSTERS_BEFORE["stone-golem"].hp, 0);
     expect(wyrm.steady).toBe(true);
     expect(isBossKind(SAND_WYRM_KIND)).toBe(true);

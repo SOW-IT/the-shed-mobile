@@ -131,14 +131,14 @@ describe("Wilfred's catalogue", () => {
       ["railsteel-greatsword", 70, 900],
       ["railsteel-staff", 70, 900],
     ]);
-    expect(statOf("hunter-bow")).toBe("Damage 33-40");
-    expect(statOf("archmage-staff")).toBe("Damage 44-52");
+    expect(statOf("hunter-bow")).toBe("Damage 34-41");
+    expect(statOf("archmage-staff")).toBe("Damage 48-57");
     expect(canEquip("ranger-bow", 30, "archer")).toBe(true);
     expect(canEquip("ranger-bow", 30, "mage")).toBe(false);
     expect(canEquip("sage-staff", 15, "mage")).toBe(false);
-    expect(statOf("elder-staff")).toBe("Damage 57-66");
-    expect(statOf("dragonslayer-greatsword")).toBe("Damage 72-82");
-    expect(statOf("sunforged-greatsword")).toBe("Damage 89-100");
+    expect(statOf("elder-staff")).toBe("Damage 68-79");
+    expect(statOf("dragonslayer-greatsword")).toBe("Damage 94-108");
+    expect(statOf("sunforged-greatsword")).toBe("Damage 128-144");
     expect(canEquip("sunfire-staff", 59, "mage")).toBe(false);
     expect(canEquip("sunfire-staff", 60, "mage")).toBe(true);
     expect(canEquip("sunfire-staff", 60, "rogue")).toBe(false);
@@ -148,12 +148,18 @@ describe("Wilfred's catalogue", () => {
     expect(statOf("obsidian-plate")).toBe("Defence 16");
   });
 
-  test("each class weapon tier is one wider than the last and starts one further past its top (Daniel, 8 Dec: \"6 at lvl 10, 7 at lvl 20 ... 3 between lvl 10 and 20, 4 between lvl 20 and 30\")", () => {
-    const tiers = (["apprentice-greatsword", "knight-greatsword", "champion-greatsword", "warlord-greatsword", "dragonslayer-greatsword", "sunforged-greatsword"] as const).map((id) => GEAR[id].damage);
-    expect(tiers.map(({ min, max }) => max - min)).toEqual([6, 7, 8, 9, 10, 11]);
-    expect(tiers.slice(1).map(({ min }, n) => min - tiers[n].max)).toEqual([3, 4, 5, 6, 7]);
-    const sameTier = (level: number) => new Set(GEAR_IDS.filter((id) => "job" in GEAR[id] && GEAR[id].level === level).map((id) => statOf(id)));
-    for (const level of [10, 20, 30, 40, 50, 60]) expect(sameTier(level).size).toBe(1);
+  test("from Lv. 20 each class weapon hits 16% harder than the one before it in the same hands, all four classes alike, its range a smaller share of it (Daniel, 23 Dec 2026: \"the weapons should scale more with level\"; 24 Dec: \"make the weapons scale 16%\")", () => {
+    const tiers = (["apprentice-greatsword", "knight-greatsword", "champion-greatsword", "warlord-greatsword", "dragonslayer-greatsword", "sunforged-greatsword", "railsteel-greatsword"] as const).map((id) => ({ id, level: GEAR[id].level, ...GEAR[id].damage }));
+    const hit = (level: number, id: GearId) => swordDamage(level, id).min + swordDamage(level, id).max;
+    const share = ({ min, max }: { min: number; max: number }) => (max - min) / (min + max);
+    for (const [n, tier] of tiers.entries()) {
+      expect(new Set(GEAR_IDS.filter((id) => "job" in GEAR[id] && GEAR[id].level === tier.level).map(statOf)).size).toBe(1);
+      if (n === 0) continue;
+      const gain = hit(tier.level, tier.id) / hit(tier.level, tiers[n - 1].id);
+      expect(gain, tier.id).toBeGreaterThan(1.155);
+      expect(gain, tier.id).toBeLessThan(1.165);
+      expect(share(tier), tier.id).toBeLessThan(share(tiers[n - 1]));
+    }
   });
 
   test("a weapon is drawn by its class's weapon kind, never by its id", () => {
@@ -184,7 +190,7 @@ describe("Wilfred's catalogue", () => {
 
 describe("damage and Defence", () => {
   // The 17 Dec curve's numbers at three levels, worked out by hand: (min + 2 x 19) x 1.05^19 and so on.
-  const SWORDS_AT = { knight: { min: 179, max: 197 }, dragonslayer: { min: 1857, max: 1966 }, railsteel: { min: 9468, max: 9912 } };
+  const SWORDS_AT = { knight: { min: 182, max: 200 }, dragonslayer: { min: 2097, max: 2250 }, railsteel: { min: 11761, max: 12500 } };
   test("a sword's damage gains 2 a level, and 5% more a level from Lv. 1 on top (Daniel, 17 Dec 2026: docs/plains/plans/skills-layer3.md, round 3 Q1)", () => {
     expect(swordDamage(1)).toEqual({ min: 6, max: 9 });
     expect(damageScale(1)).toBe(1);
@@ -196,7 +202,7 @@ describe("damage and Defence", () => {
     expect(swordDamage(75, "railsteel-greatsword")).toEqual(SWORDS_AT.railsteel);
   });
 
-  test("a hit grows as much as its level's monsters do: `hitGrowth` is the shop's best weapon now over before, 1 at Lv. 1", () => {
+  test("`hitGrowth`, what the 17 Dec curve did to a hit and so to monster HP, is 1 at Lv. 1 and about 3.5 at Lv. 75", () => {
     expect(hitGrowth(1)).toBe(1);
     expect(hitGrowth(20)).toBeGreaterThan(3);
     expect(hitGrowth(75)).toBeGreaterThan(3.4);

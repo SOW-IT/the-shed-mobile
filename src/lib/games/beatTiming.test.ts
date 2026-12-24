@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { hit, newBeat, notesInView, PERFECT, playTo, songOf } from "./beat";
 import { CLICK } from "./beatCharts";
+import { BEAT } from "./beatTuning";
 import { audioAt, clampOffset, heardAt, lateBy, measure, offsetLabel, OFFSET_LIMIT_MS, parseOffset, TAPS_NEEDED } from "./beatTiming";
 
 const beatAt = (k: number) => CLICK.first + k * CLICK.interval;
@@ -51,7 +52,7 @@ describe("the offset in a run", () => {
     for (const offsetMs of [-60, 0, 120]) {
       const audio = audioAt(note.at, offsetMs);
       const state = playTo(newBeat("garden"), heardAt(audio, offsetMs));
-      expect(notesInView(state)[0].along).toBeCloseTo(1);
+      expect(notesInView(state, BEAT.fall)[0].along).toBeCloseTo(1);
       expect(audio).toBeCloseTo(note.at + offsetMs / 1000);
     }
   });

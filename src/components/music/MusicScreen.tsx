@@ -88,6 +88,7 @@ export default function MusicScreen({ onBack }: { onBack?: () => void } = {}) {
     if (open?.kind === "exact") {
       setToast({
         text: `This recording was already requested (${open.status.toLowerCase()}).`,
+        tone: "error",
       });
       return;
     }
@@ -109,7 +110,7 @@ export default function MusicScreen({ onBack }: { onBack?: () => void } = {}) {
             : "Request deleted",
       });
     } catch (error) {
-      setToast({ text: `Couldn't delete: ${errorMessage(error)}` });
+      setToast({ text: `Couldn't delete: ${errorMessage(error)}`, tone: "error" });
     }
   };
 
