@@ -2177,16 +2177,16 @@ const TREES_DESERT3 = [[-4, -4.4], [4, -4.4], [-4, 10.4], [4, 10.4]] as const;
 /** Stone lanterns, solid as a trunk is. */
 const fieldLanterns = (map: PlainsMap, spots: readonly (readonly [number, number])[]): FieldTree[] => spots.map(([x, z], i) => ({ id: `${map}-lantern-${i}`, kind: "lantern", x, z }));
 /** The Blossom Terraces 1: one low wall across the hill with a wide stair through it. */
-const FIRST_STEPS = drawnLayout({ round: 1, w: 30, d: 17.5, crowd: 1.2, boxes: [[0, 8, 11, 1.5], [18, 8, 12, 1.5]] });
+const FIRST_STEPS = drawnLayout({ round: 2, w: 30, d: 17.5, crowd: 1.2, boxes: [[0, 8, 11, 1.5], [18, 8, 12, 1.5]] });
 /** One wall in the middle of the hill, a stair at each end. */
-const TWIN_FALLS = drawnLayout({ round: 1, w: 32, d: 18, crowd: 1.2, boxes: [[9, 8.5, 14, 1.5]] });
+const TWIN_FALLS = drawnLayout({ round: 2, w: 32, d: 18, crowd: 1.2, boxes: [[9, 8.5, 14, 1.5]] });
 /** Three steps up the hill, back and forth. */
-const LANTERN_WALK = drawnLayout({ round: 1, w: 22, d: 27, crowd: 1.2, boxes: [[8, 8, 14, 1.5], [0, 17.5, 14, 1.5]] });
+const LANTERN_WALK = drawnLayout({ round: 2, w: 22, d: 27, crowd: 1.2, boxes: [[8, 8, 14, 1.5], [0, 17.5, 14, 1.5]] });
 /** A stream from the fence to the bottom of a map, its west bank `x` along the drawing. */
 const STREAM_WIDE = 2.2;
 const streamDown = ({ layout, at }: ReturnType<typeof drawnLayout>, x: number): MapBox => ({ minX: at(x, 0).x, maxX: at(x + STREAM_WIDE, 0).x, minZ: layout.edges.minZ, maxZ: layout.edges.maxZ });
 /** A round festival ground: the oldest tree at its back, its two near corners cut off by the hill. */
-const FESTIVAL_GROUND = drawnLayout({ round: 1, w: 28, d: 20, crowd: 1.6, ovals: [[14, 0, 5, 3.6], [0, 20, 6, 5], [28, 20, 6, 5]] });
+const FESTIVAL_GROUND = drawnLayout({ round: 2, w: 28, d: 20, crowd: 1.6, ovals: [[14, 0, 5, 3.6], [0, 20, 6, 5], [28, 20, 6, 5]] });
 const TREES_TERRACES1 = [[3.6, -4.2], [11.5, -3.6], [-10.6, 5.7], [-5.6, 6]] as const;
 const TREES_TERRACES2 = [[0, -3.8], [9.6, -4], [12.5, 0.4], [-12.5, 6.5]] as const;
 const TREES_TERRACES3 = [[4.4, -4], [-7.5, 6], [-7, 14.6], [-1.7, 15.5]] as const;
