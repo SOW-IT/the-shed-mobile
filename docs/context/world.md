@@ -547,6 +547,17 @@ _Avoid_: basement, raid
 The Café Cellar's boss. At 70% and 35% health it shuts its lid and can't be
 hurt until the slimes it called are beaten.
 
+**The Dark Quarry**:
+The hardest party dungeon, entered only by a run from Wilfred Teh's Quarry tab
+in The Lantern Camp: 2 to 4 people of Lv. 50 or higher within 15 levels of each
+other, three rooms, a rest, then The Lamplighter. Its full reward is once a day,
+counted apart from the other dungeons'.
+_Avoid_: mine, raid
+
+**The Lamplighter**:
+The Dark Quarry's boss. At 75% and 45% health its shutters close and it can't be
+hurt until the cave wisps it called are beaten; at 30% its flame turns blue.
+
 **Down** (in a dungeon):
 At 0 HP in a dungeon run: you stay where you fell until a teammate has stood
 next to you for 3 seconds. Not **defeated**: there is no card and no EXP lost.

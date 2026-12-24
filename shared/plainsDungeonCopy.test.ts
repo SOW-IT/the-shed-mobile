@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { DUNGEON_COPY, offCopy, readyTitle, refusalCopy, reviveHint, roomBanner, roomClearedTitle, waveCount, wonCopy } from "./plainsDungeonCopy";
+import { GEAR } from "./plainsGear";
 import { DUNGEON_SPECS } from "./plainsDungeon";
 import type { DungeonPlace } from "./world";
 
@@ -13,6 +14,8 @@ test("each reason a run can't start says what to do about it", () => {
   expect(refusalCopy({ why: "needHere", name: "Bo" }, "temple")).toContain("Bo needs to be at The Outpost");
   expect(refusalCopy({ why: "needHere", name: "Bo" }, "cellar")).toContain("Bo needs to be at The Café");
   expect(refusalCopy({ why: "needLevel", name: "Bo" }, "cellar")).toContain("Bo needs to be Lv. 10");
+  expect(refusalCopy({ why: "needHere", name: "Bo" }, "quarry")).toContain("Bo needs to be at The Lantern Camp");
+  expect(refusalCopy({ why: "needLevel", name: "Bo" }, "quarry")).toContain("Bo needs to be Lv. 50");
   expect(refusalCopy({ why: "needParty" }, "cellar")).toContain("Head out to The Plains");
 });
 
@@ -47,6 +50,8 @@ test("the text names each dungeon's own numbers: level, rooms and chance of gear
     expect(copy.howItGoes).toContain(`${spec.chambers.length} rooms`);
     expect(copy.howItGoes).toContain(copy.bossName);
     expect(copy.rewardFull).toContain(`1 in ${1 / spec.gear.first} chance of gear`);
+    if (spec.prize) expect(copy.rewardFull).toContain(GEAR[spec.prize.item].name);
+    if (spec.lid) expect([copy.shuts, copy.opens, copy.lidShut].every(Boolean)).toBe(true);
     expect(copy.rewardLess).toContain(`1 in ${1 / spec.gear.later} chance of gear`);
   }
 });

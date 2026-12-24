@@ -2850,6 +2850,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1, overflow: "hidden", backgroundColor: colours.fieldSpot },
   temple: { backgroundColor: colours.templeEdge },
   cellar: { backgroundColor: colours.cellarEdge },
+  quarry: { backgroundColor: colours.quarryEdge },
   // What shows past the edge of a lit map, where the camera drops below it to clear the controls.
   pastDusk: { backgroundColor: colours.moodGround },
   hidden: { opacity: 0 },
@@ -2975,4 +2976,4 @@ const styles = StyleSheet.create({
   dotMe: { position: "absolute", width: 10, height: 10, borderRadius: 5, backgroundColor: colours.exp, borderWidth: 1.5, borderColor: garden.ink },
 });
 
-const EDGE: Record<DungeonPlace, (typeof styles)["temple" | "cellar"]> = { temple: styles.temple, cellar: styles.cellar };
+const EDGE: Record<DungeonPlace, (typeof styles)[DungeonPlace]> = { temple: styles.temple, cellar: styles.cellar, quarry: styles.quarry };

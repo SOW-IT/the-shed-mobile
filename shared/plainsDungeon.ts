@@ -33,6 +33,8 @@ export const IDOL_ARM_KINDS = ["idol-slam", "idol-sweep", "idol-fire", "idol-fro
 export const isIdolArm = (kind: MonsterKind) => (IDOL_ARM_KINDS as readonly MonsterKind[]).includes(kind);
 const ANGRY_SHARE = 0.3;
 export const KETTLE_KIND: MonsterKind = "cellar-kettle";
+export const LANTERN_KIND: MonsterKind = "quarry-lantern";
+export const BLUE_LANTERN_KIND: MonsterKind = "quarry-lantern-blue";
 const MEND_EVERY_MS = 9000;
 const MEND_SHARE = 0.06;
 const CALL_EVERY_MS = 18_000;
@@ -58,6 +60,7 @@ type DungeonSpec = {
   prize?: Odds & { item: GearId };
 };
 export const DUNGEON_MASK: GearId = "idol-mask";
+export const DUNGEON_COAT: GearId = "lamplighters-coat";
 export const DUNGEON_SPECS: Record<DungeonPlace, DungeonSpec> = {
   temple: {
     minLevel: 30,
@@ -81,6 +84,19 @@ export const DUNGEON_SPECS: Record<DungeonPlace, DungeonSpec> = {
     lid: { shutsAt: [0.7, 0.35], helper: "slime" },
     exp: { rooms: 0.05, boss: 0.3, later: 0.25, topLevel: 30 },
     gear: { first: 1 / 4, later: 1 / 20 },
+  },
+  quarry: {
+    minLevel: 50,
+    chambers: [{ kinds: ["glow-worm", "mole"] }, { kinds: ["crystal-crab", "boulder-bug"] }, { kinds: ["cave-wisp", "spiderling"] }],
+    waves: 3,
+    hits: { mob: 11, arm: 0, boss: 900 },
+    boss: LANTERN_KIND,
+    angry: BLUE_LANTERN_KIND,
+    arms: [],
+    lid: { shutsAt: [0.75, 0.45], helper: "cave-wisp" },
+    exp: { rooms: 0.06, boss: 0.74, later: 0.1 },
+    gear: { first: 1 / 2, later: 1 / 10 },
+    prize: { item: DUNGEON_COAT, first: 1 / 10, later: 1 / 50 },
   },
 };
 const lastKinds = ({ boss, angry }: DungeonSpec) => (angry ? [boss, angry] : [boss]);
