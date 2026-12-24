@@ -1,10 +1,12 @@
+import { ROOM_CAP } from "../../shared/plainsRoom";
+
 /** The longest message a phone sends is its hello, with a sign-in token of about 1 KB. */
 export const MESSAGE_CHARS = 16_384;
 /** A phone sends at most one message a frame, and all it kept at once when its connection comes back. */
 export const MESSAGES_A_SECOND = 300;
 export const MESSAGES_AT_ONCE = 1500;
-/** How many phones on one network may be between connecting and saying who they are. */
-export const ARRIVING_CAP = 10;
+/** How many phones on one network may be between connecting and saying who they are: a full room on one Wi-Fi, all back at once after a deploy. */
+export const ARRIVING_CAP = ROOM_CAP;
 
 /** Whether a socket's messages are the size and number a phone sends. Once it says no, the socket is to be closed. */
 export const messageLimit = (now: () => number) => {
@@ -20,7 +22,10 @@ export const messageLimit = (now: () => number) => {
   };
 };
 
-/** One home or venue: an IPv4 address, or the first 56 bits of an IPv6 one, about what one home is given. */
+/**
+ * One home or venue: an IPv4 address, or the first 56 bits of an IPv6 one, about what one home is given. Cloudflare
+ * gives the address of every phone; requests with none, as through another Worker, all count as one network.
+ */
 export const networkOf = (address: string | null) => {
   if (!address) return "unknown";
   if (!address.includes(":")) return address;

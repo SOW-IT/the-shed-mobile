@@ -140,7 +140,11 @@ export class MapRoom {
     const where = parseRoomPath(new URL(request.url).pathname);
     if (!where || request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket to a map room", { status: 426 });
     const settled = this.arriving.arrive(networkOf(request.headers.get("CF-Connecting-IP")));
-    if (!settled) return new Response("Too many connections", { status: 429 });
+    if (!settled) {
+      console.log("[plains] refused: too many arriving from one network");
+      return new Response("Too many connections", { status: 429 });
+    }
+    setTimeout(settled, ADMIT_MS);
     const room = this.roomFor(where.map);
     const pair = new WebSocketPair();
     const socket = pair[1];
@@ -150,10 +154,7 @@ export class MapRoom {
       settled();
       room.closed(socket);
     };
-    setTimeout(() => {
-      settled();
-      room.expire(socket);
-    }, ADMIT_MS);
+    setTimeout(() => room.expire(socket), ADMIT_MS);
     const allowed = messageLimit(() => Date.now());
     let greeted = false;
     let refused = false;
@@ -162,6 +163,7 @@ export class MapRoom {
       if (refused) return;
       if (!allowed(data) || typeof data !== "string") {
         refused = true;
+        console.log("[plains] refused: messages too long, too many or not text");
         shut(socket, 1008, "not a phone's messages");
         gone();
         return;

@@ -1,7 +1,16 @@
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as worker from "./index";
 import { sendOrDrop, shut, type Socket } from "./index";
 import { ARRIVING_CAP, arrivals, isHello, MESSAGE_CHARS, MESSAGES_A_SECOND, MESSAGES_AT_ONCE, messageLimit, networkOf } from "./limits";
+
+// The server takes WebSocketPair from the runtime as it loads: vitest runs this before the imports.
+const pair = vi.hoisted(() => {
+  const made: { make: () => object } = { make: () => ({}) };
+  Reflect.set(globalThis, "WebSocketPair", function WebSocketPair() {
+    return made.make();
+  });
+  return made;
+});
 
 const socketThat = (send: (data: string) => void, close: (code?: number, reason?: string) => void = () => undefined): Socket => ({
   accept: () => undefined,
@@ -121,4 +130,82 @@ test("the server's main file exports only functions, classes and its handler", (
   const { default: handler, ...others } = worker;
   expect(typeof handler.fetch).toBe("function");
   for (const [name, value] of Object.entries(others)) expect(typeof value, name).toBe("function");
+});
+
+describe("a map room's door", () => {
+  type Listener = (event: { data?: unknown }) => void;
+  const phone = () => {
+    const listeners = new Map<string, Listener[]>();
+    return {
+      accept: vi.fn(),
+      send: vi.fn(),
+      close: vi.fn(),
+      addEventListener: (type: string, listener: Listener) => void listeners.set(type, [...(listeners.get(type) ?? []), listener]),
+      fire: (type: string, data?: unknown) => listeners.get(type)?.forEach((listener) => listener({ data })),
+    };
+  };
+  let phones: ReturnType<typeof phone>[] = [];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    phones = [];
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("no network")));
+    pair.make = () => {
+      const socket = phone();
+      phones.push(socket);
+      return { 0: {}, 1: socket };
+    };
+    // The runtime's own Response can't be a 101.
+    vi.stubGlobal("Response", class {
+      status: number;
+      constructor(_body: unknown, init?: { status?: number }) {
+        this.status = init?.status ?? 200;
+      }
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const room = () => new worker.MapRoom(null, { CONVEX_SITE_URL: "https://example.test" } as ConstructorParameters<typeof worker.MapRoom>[1]);
+  const knock = async (at: worker.MapRoom, from = "1.2.3.4") =>
+    (await at.fetch(new Request("https://room.test/rooms/plains1/1", { headers: { Upgrade: "websocket", "CF-Connecting-IP": from } }))).status;
+  const fill = async (at: worker.MapRoom) => {
+    for (let i = 0; i < ARRIVING_CAP; i++) expect(await knock(at)).toBe(101);
+    expect(await knock(at)).toBe(429);
+  };
+
+  test("a full room on one Wi-Fi gets in at once, and one more waits", async () => {
+    const at = room();
+    await fill(at);
+    expect(await knock(at, "5.6.7.8")).toBe(101);
+  });
+
+  test("a place is free again after a hello, a close, an error, a refusal, or 10 seconds", async () => {
+    const at = room();
+    await fill(at);
+    for (const leave of [
+      () => phones[0].fire("message", '{"t":"hello","token":"a"}'),
+      () => phones[1].fire("close"),
+      () => phones[2].fire("error"),
+      () => phones[3].fire("message", new ArrayBuffer(2)),
+    ]) {
+      leave();
+      expect(await knock(at)).toBe(101);
+      expect(await knock(at)).toBe(429);
+    }
+    vi.advanceTimersByTime(10_000);
+    await fill(at);
+  });
+
+  test("a phone that sends what no phone does is closed once", async () => {
+    const at = room();
+    await knock(at);
+    phones[0].fire("message", "x".repeat(MESSAGE_CHARS + 1));
+    phones[0].fire("message", "x".repeat(MESSAGE_CHARS + 1));
+    expect(phones[0].close.mock.calls).toEqual([[1008, "not a phone's messages"]]);
+  });
 });
