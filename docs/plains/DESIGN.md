@@ -3343,6 +3343,8 @@ weapons scale 16% but let the exp not reduce as much so that it is still 30ish h
   ceiling keeps it (`LEGACY_EXP_PER_KILL`) for rooms still on the old numbers. The cut goes by the monster's level.
 - **The pace**: with the fewer monsters of #1060, a lone player in the real room code (basic attacks, all four classes) takes
   about 30.1 hours from Lv. 20 to 75, 29.8 before both. Lv. 20 to 30 is 7% longer, from #1060's walks; no other ten
-  levels are more than about 5% off.
+  levels are more than about 5% off. The hours come from a simulated player that isn't in the repo, so no test holds
+  them, and they rest on #1060's longer walks for one to three people: measure again if its counts change. Where a map
+  is full, levelling is quicker than before.
 - **Older apps** show the old weapon numbers in the shop and the Bag until they update. The room works out every hit,
   HP bar and EXP, so those are right on every phone.

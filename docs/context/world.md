@@ -580,7 +580,7 @@ still pay what they did on the old bar). Hunting on the right map, each level ta
 the last, except levels 20, 30, 40, 50, 60 and 70, quicker than the one before because of their new class
 weapons (the levelling review, 6 Dec 2026; the weapon tier spread, 8 Dec 2026; stronger weapons, 24 Dec 2026).
 Since 17 Dec 2026 the first level on a new map of the main road is also quicker than the one before:
-Lv. 35 by about 4%, 52 by 8%, 65 by 7% and 73 by 4%. Its higher monsters had slowed it by taking 5% less a level
+Lv. 39 by about 5%, 47 by 7%, 52 by 10% and 73 by 3%. Its higher monsters had slowed it by taking 5% less a level
 above you, and that rule went with the skills rework (docs/plains/plans/skills-layer3.md, round 2 Q3).
 Never an area.
 
@@ -597,7 +597,7 @@ minutes feel the same (Daniel, 18 Dec 2026). A monster's EXP comes from its leve
 10 (rounded: 4, 6, 9, 13, 20 at levels 1, 3, 5, 7, 9), then 10% more for each
 level above; from level 20 a monster gives less again, by 35% of what the
 stronger weapons of 24 Dec 2026 took off its fight (`killExpShare`: 0.5% less at
-level 20, 7% at 70). Your own level never changes it. Your hits knock a monster
+level 20, 7% at 70; rounded, a regular monster gives less from level 30). Your own level never changes it. Your hits knock a monster
 back further the more of its health they take and the higher your level is
 above it, and less when it is above you (`knockScale`).
 
