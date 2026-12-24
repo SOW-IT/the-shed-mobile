@@ -17,6 +17,19 @@ an older bundle for days. A Convex change keeps every released app working:
   released app code uses stays until no supported build calls it. Stop the
   app using it first; remove it in a later release.
 
+## A new table says what account deletion does with it
+
+Deleting an account (`wipe` in `convex/account.ts`) goes table by table, so a
+table added later is left out unless its PR adds it. Four were, and kept a
+deleted person's email until #1039 and #1042: `plainsProfiles`, `guessDecks`,
+`guessDeckReports` and `worldReports`.
+
+- `convex/accountTables.test.ts` has one line per table. A new table doesn't
+  typecheck without one.
+- A table that holds a person's email, name or user id is `wiped` in the same
+  PR, with a test in `convex/account.test.ts`, or its line says what `stays`
+  or how it `leaves`. Review asks about every new `stays`.
+
 ## Convex reads
 
 - A read that grows with a table goes through an index. A `.take(n)` before a
