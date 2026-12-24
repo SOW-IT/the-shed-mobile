@@ -4,6 +4,8 @@ import { audioOut } from "@/lib/audioOut";
 import { autoPlay, hit, newBeat, overLine, playTo, resumeAt, SONGS, type BeatState } from "@/lib/games/beat";
 import { tappedAt } from "@/lib/games/beatLanes";
 import { useBeatOffset } from "@/lib/games/beatOffset";
+import { fallAt, speedLabel } from "@/lib/games/beatRoad";
+import { useBeatSpeed } from "@/lib/games/beatSpeed";
 import { audioAt, heardAt, offsetLabel } from "@/lib/games/beatTiming";
 import { BEAT } from "@/lib/games/beatTuning";
 import type { Size } from "@/lib/games/fit";
@@ -16,6 +18,7 @@ import { worldColours } from "@/worldColours";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { BeatSpeed } from "./BeatSpeed";
 import { BeatStage, LANE_KEYS } from "./BeatStage";
 import { BeatTiming } from "./BeatTiming";
 import { showSong, useShownSong } from "@/lib/games/songBoard";
@@ -33,17 +36,21 @@ const TRACKS: Record<BeatSongId, number> = {
   beach: require("../../../assets/sounds/music/beach.m4a") as number,
 };
 
-const TimingButton = ({ offset, onPress }: { offset: number; onPress: () => void }) => (
+type Setting = "timing" | "speed";
+
+const SettingButton = ({ title, value, icon, testID, onPress }: { title: string; value: string; icon: "options" | "speedometer"; testID: string; onPress: () => void }) => (
   <Pressable
     onPress={onPress}
     accessibilityRole="button"
-    accessibilityLabel={`Timing, ${offsetLabel(offset)}`}
-    testID="beat-open-timing"
-    style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+    accessibilityLabel={`${title} ${value}`}
+    testID={testID}
+    style={({ pressed }) => [styles.row, styles.grow, pressed && styles.rowPressed]}
   >
-    <Ionicons name="options" size={20} color={c.text} />
-    <Text style={[styles.rowTitle, styles.grow]}>Timing</Text>
-    <Text style={styles.rowNote}>{offsetLabel(offset)}</Text>
+    <Ionicons name={icon} size={20} color={c.text} />
+    <View style={styles.grow}>
+      <Text style={styles.rowTitle}>{title}</Text>
+      <Text style={styles.rowNote}>{value}</Text>
+    </View>
   </Pressable>
 );
 
@@ -103,13 +110,14 @@ export const BeatGame = ({
   const { run, setRun, phase } = session;
   const offset = useBeatOffset();
   const [board, setBoard] = useState<Size | null>(null);
-  const [timing, setTiming] = useState(false);
+  const speed = useBeatSpeed();
+  const [setting, setSetting] = useState<Setting | null>(null);
   const [playsItselfTo, setPlaysItselfTo] = useState<number | undefined>(undefined);
   const { width, height } = board ?? PHONE_BOARD;
   const preview = useMemo(() => ({ ...newBeat("beach"), time: PREVIEW_TIME }), []);
   const song = run?.song ?? null;
   const player = useRef<{ song: BeatSongId; gain: number; plays: SongPlayer } | null>(null);
-  const running = phase === "playing" && active && !session.paused && !timing;
+  const running = phase === "playing" && active && !session.paused && !setting;
 
   useEffect(() => {
     if (song) showSong(song);
@@ -185,10 +193,16 @@ export const BeatGame = ({
       }
     },
     undefined,
-    active && !session.paused && !timing
+    active && !session.paused && !setting
   );
 
-  const timingButton = <TimingButton offset={offset} onPress={() => setTiming(true)} />;
+  const settings = (
+    <View style={styles.settings}>
+      <SettingButton title="Timing" value={offsetLabel(offset)} icon="options" testID="beat-open-timing" onPress={() => setSetting("timing")} />
+      <SettingButton title="Speed" value={speedLabel(speed)} icon="speedometer" testID="beat-open-speed" onPress={() => setSetting("speed")} />
+    </View>
+  );
+  const close = () => setSetting(null);
 
   return (
     <GameFrame
@@ -204,18 +218,18 @@ export const BeatGame = ({
       startExtra={
         <View style={styles.picker}>
           <SongPicker onPick={start} />
-          {timingButton}
+          {settings}
           <SoundOff />
         </View>
       }
-      pauseExtra={timingButton}
-      cover={timing ? <BeatTiming onDone={() => setTiming(false)} /> : null}
+      pauseExtra={settings}
+      cover={setting === "timing" ? <BeatTiming onDone={close} /> : setting === "speed" ? <BeatSpeed song={run?.song ?? shownSong} onDone={close} /> : null}
       overDetail={run?.over ? overLine(run) : null}
       onExit={onExit}
       guard={guard}
       onLeaderboard={onLeaderboard}
     >
-      <BeatStage state={run ?? preview} width={width} height={height} onLane={phase === "playing" ? tapLane : null} />
+      <BeatStage state={run ?? preview} width={width} height={height} fall={fallAt(speed)} onLane={phase === "playing" ? tapLane : null} />
     </GameFrame>
   );
 };
@@ -225,6 +239,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 48, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.lg, backgroundColor: c.row },
   rowPressed: { backgroundColor: c.rowPressed },
   grow: { flex: 1 },
+  settings: { flexDirection: "row", gap: spacing.sm },
   rowTitle: { fontFamily: fonts.display, fontSize: 16, color: c.text },
   rowNote: { fontSize: 13, fontWeight: "600", color: c.muted },
   level: { fontFamily: fonts.display, fontSize: 14 },
