@@ -3341,6 +3341,8 @@ weapons scale 16% but let the exp not reduce as much so that it is still 30ish h
 - **EXP** (`killExpShare`): each monster's, bosses too, drops by 35% (`EXP_CUT_SHARE`) of what its fight got shorter: 0.5%
   less at Lv. 20, 1% at 30, 3% at 40, 4% at 50, 6% at 60 and 7% at 70. Quest EXP still reads the EXP from before, and Convex's claim
   ceiling keeps it (`LEGACY_EXP_PER_KILL`) for rooms still on the old numbers. The cut goes by the monster's level.
-- **The pace**: PACE_TODO
+- **The pace**: with the fewer monsters of #1060, a lone player in the real room code (basic attacks, all four classes) takes
+  about 30.1 hours from Lv. 20 to 75, 29.8 before both. Lv. 20 to 30 is 7% longer, from #1060's walks; no other ten
+  levels are more than about 5% off.
 - **Older apps** show the old weapon numbers in the shop and the Bag until they update. The room works out every hit,
   HP bar and EXP, so those are right on every phone.
