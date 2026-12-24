@@ -309,14 +309,15 @@ const Ribbon = ({ cam, path, radius, fill, owner }: { cam: PlainsCamera; path: r
   const [left, right] = bandEdges(cam, path, radius);
   const parts = path.slice(1).map((_, i) => i);
   const last = path.length - 1;
+  const quads = parts.map((i) => ({ at: `${path[i].x},${path[i].z}`, corners: [left[i], left[i + 1], right[i], right[i + 1]] as const }));
   const rim: (readonly [ScreenSpot, ScreenSpot])[] = [...parts.flatMap((i) => [[left[i], left[i + 1]], [right[i], right[i + 1]]] as const), [left[0], right[0]], [left[last], right[last]]];
   return (
     <View pointerEvents="none" style={styles.shot} testID={markId(owner)}>
-      {[1, fill].map((share, coat) =>
-        parts.filter((i) => i < share * last).map((i) => (
-          <Fragment key={`${coat}:${path[i].x},${path[i].z}`}>
-            <ScreenTriangle corners={[left[i], left[i + 1], right[i]]} colour={colours.warnFill} />
-            <ScreenTriangle corners={[right[i], right[i + 1], left[i + 1]]} colour={colours.warnFill} />
+      {(["band", "filled"] as const).map((coat) =>
+        quads.slice(0, coat === "band" ? last : Math.ceil(fill * last)).map(({ at, corners: [a, b, c, d] }) => (
+          <Fragment key={`${coat}:${at}`}>
+            <ScreenTriangle corners={[a, b, c]} colour={colours.warnFill} />
+            <ScreenTriangle corners={[c, d, b]} colour={colours.warnFill} />
           </Fragment>
         )),
       )}
