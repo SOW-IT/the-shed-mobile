@@ -110,7 +110,8 @@ for every warning on all four maps, as `moodLight.test.ts` does for The Mountain
 
 The area is closed until the last one. Closed means the servers refuse it, not only that no gate or World map spot shows
 it: Convex turns away travel, teleports, pokes and saved places, and the map room turns away teleports and joins. One list,
-`shared/closedPlaces.ts`, does all of it, and the last PR opens the area by emptying it. Someone whose saved place is
+`shared/closedPlaces.ts`, does all of it, and the last PR opens the area: it empties the
+list, adds the gates to and from The Outpost, and puts the maps on the World map. Someone whose saved place is
 closed arrives in The Garden. Nothing of the look merges before Daniel's yes to the pictures.
 
 | PR | What | How it is checked |
