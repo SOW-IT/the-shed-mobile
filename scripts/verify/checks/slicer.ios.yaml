@@ -14,9 +14,12 @@ onFlowComplete:
 # Read the screenshots: the garden, the produce, the cut halves and juice,
 # the blade's trail, the wilted leaves and the card.
 - openLink: "theshedmobile://games"
+# The screen, not Slicer's tile: just after the sideways screenshots, iOS can
+# list only the tiles in the top 402 points, a sideways phone's height, though
+# they're all on show. The tile is checked on the way back from each game.
 - extendedWaitUntil:
     visible:
-      id: games-open-slicer
+      id: games-menu
     timeout: 30000
 # Opened by link: a single tap on a sideways game's tile was sometimes lost
 # here, and Maestro's retry could land on the game's Back once it turned.

@@ -2,8 +2,10 @@
 // What's in play in the painted games always shows, and Reduce Motion is kept:
 // - With every game picture held back, Shooter's plane and first enemy, Mystic
 //   Man, his hanging vines (all three stems, as far as they can hit him) and
-//   Hop's ledges are plain shapes. Once the pictures come, the shapes go. On a slow connection they
-//   were once invisible, and an enemy you can't see still hits you (#1064).
+//   Hop's ledges, Slicer's pieces and cut halves (hazards told apart from
+//   produce) and Crossing's vehicles, planks and lily pads are plain shapes.
+//   Once the pictures come, the shapes go. On a slow connection they were once
+//   invisible, and an enemy you can't see still hits you (#1064).
 //   Blocked pictures leave the shapes up, as the twin vines show.
 // - Shooter's stars and cloud move during a run, and hold still with Reduce
 //   Motion on.
@@ -24,37 +26,49 @@ mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 
-/** How many of these pieces are on the page, and how many have a coloured shape over most of them (Mystic Man's cape alone is always there). */
-const pieces = (page, selector) => page.evaluate((query) => {
+/**
+ * Runs in the page: how many of these pieces there are, and how many have a
+ * coloured shape over most of them (Mystic Man's cape alone is always there).
+ * With `stems`, that many thin shapes instead, each at least nine tenths as
+ * long as the piece. With `gone`, whether none has a shape any more.
+ */
+const countPlain = ([query, stems, gone]) => {
   const found = [...document.querySelectorAll(query)];
-  const coloured = (piece, el) => {
-    const { width, height } = el.getBoundingClientRect();
+  const plain = found.filter((piece) => {
     const box = piece.getBoundingClientRect();
-    const [, , , alpha = "1"] = getComputedStyle(el).backgroundColor.match(/[\d.]+/g) ?? [];
-    return width * height > box.width * box.height * 0.4 && Number(alpha) > 0;
-  };
-  return { all: found.length, plain: found.filter((el) => [el, ...el.querySelectorAll("*")].some((part) => coloured(el, part))).length };
-}, selector);
+    const coloured = [piece, ...piece.querySelectorAll("*")].filter((el) => {
+      const [, , , alpha = "1"] = getComputedStyle(el).backgroundColor.match(/[\d.]+/g) ?? [];
+      const { width, height } = el.getBoundingClientRect();
+      return Number(alpha) > 0 && (stems > 0 ? el !== piece && height > box.height * 0.9 : width * height > box.width * box.height * 0.4);
+    });
+    return coloured.length >= Math.max(1, stems);
+  }).length;
+  return gone ? found.length > 0 && plain === 0 : { all: found.length, plain };
+};
 
-/** The same for hanging vines: thin stems, `stems` of them, each at least nine tenths as long as what hits you on the board. */
-const hangers = (page, selector, stems) => page.evaluate(([query, count]) => {
-  const found = [...document.querySelectorAll(query)];
-  const long = (el) => {
-    const [, , , alpha = "1"] = getComputedStyle(el).backgroundColor.match(/[\d.]+/g) ?? [];
-    return Number(alpha) > 0 ? el.getBoundingClientRect().height : 0;
-  };
-  return { all: found.length, plain: found.filter((el) => [...el.querySelectorAll("*")].filter((part) => long(part) > el.getBoundingClientRect().height * 0.9).length >= count).length };
-}, [selector, stems]);
+/** Runs in the page: Slicer's plain hazards are blocks and its plain produce is balls, all with an edge. */
+const hazardsApart = () => {
+  const shapes = (query) => [...document.querySelectorAll(query)].map((piece) => {
+    const { borderRadius, borderWidth, width } = getComputedStyle(piece.firstElementChild);
+    return { round: parseFloat(borderRadius) >= parseFloat(width) * 0.45, edged: parseFloat(borderWidth) >= 1 };
+  });
+  const hazards = shapes('[data-testid="slicer-piece-hive"], [data-testid="slicer-piece-gnome"]');
+  const produce = shapes('[data-testid^="slicer-piece-"]:not([data-testid$="-hive"]):not([data-testid$="-gnome"])');
+  return hazards.length > 1 && produce.length > 1 && hazards.every((s) => !s.round && s.edged) && produce.every((s) => s.round && s.edged);
+};
 
 const GAMES = [
   { game: "shooter", start: "ArrowLeft", selectors: ['[data-testid="shooter-plane"]', '[data-testid="shooter-enemy"]'] },
   { game: "runner", selectors: ['[data-testid="runner-man"]'] },
   { game: "hop", selectors: ['[data-testid="hop-platform-normal"]'] },
+  { game: "slicer", query: "?preview=late", still: true, test: hazardsApart, selectors: ['[data-testid^="slicer-piece-"]', '[data-testid="slicer-piece-gnome"]', '[data-testid="slicer-half"]'] },
+  { game: "slicer", query: "?preview=combo", still: true, selectors: ['[data-testid="slicer-piece-golden"]'] },
+  { game: "crossing", query: "?preview=water", still: true, selectors: ['[data-testid="crossing-vehicle"]', '[data-testid="crossing-plank"]', '[data-testid="crossing-lily"]'] },
   { game: "runner", query: "?preview=hang", still: true, stems: 3, selectors: ['[data-testid="obstacle-hang"]'] },
   { game: "runner", query: "?preview=twin", still: true, stems: 3, blocked: true, selectors: ['[data-testid="obstacle-twin"]'] },
 ];
 
-const heldBack = async ({ game, query = "", start, still = false, stems = 0, blocked = false, selectors }) => {
+const heldBack = async ({ game, query = "", start, still = false, stems = 0, blocked = false, test, selectors }) => {
   const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
   page.setDefaultTimeout(TIMEOUT_MS);
   const name = `${game}${query.replace(/\W+/g, "-")}`;
@@ -77,25 +91,56 @@ const heldBack = async ({ game, query = "", start, still = false, stems = 0, blo
         failures.push(`${game}: no ${selector} came`);
         continue;
       }
-      const { all, plain } = await (stems > 0 ? hangers(page, selector, stems) : pieces(page, selector));
+      const { all, plain } = await page.evaluate(countPlain, [selector, stems, false]);
       if (plain < all) failures.push(`${game}: ${all - plain} of ${all} ${selector} can't be seen before their pictures load`);
     }
+    if (test && !(await page.evaluate(test))) failures.push(`${game}: ${test.name} fails before the pictures load`);
     await page.screenshot({ path: `${OUT}/${name}-held.png` });
     if (held === 0) failures.push(`${game}: no picture was held back, so nothing was tested`);
     if (blocked) return;
     release();
-    // The first piece stays; what was plain is a picture now.
-    const kept = selectors[0];
-    const gone = await page.waitForFunction((query_) => {
-      const shapes = [...document.querySelectorAll(query_)].flatMap((el) => [el, ...el.querySelectorAll("*")]);
-      return shapes.every((el) => !(el.querySelector(":scope > img") && !/, 0\)$/.test(getComputedStyle(el).backgroundColor)));
-    }, kept, { timeout: 15_000 }).then(() => true, () => false);
-    if (!gone) failures.push(`${game}: ${kept} is still a plain shape after its picture came`);
+    // In a run only the first piece is sure to stay; a preview keeps them all.
+    for (const kept of still ? selectors : selectors.slice(0, 1)) {
+      const gone = await page.waitForFunction(countPlain, [kept, stems, true], { timeout: 15_000 }).then(() => true, () => false);
+      if (!gone) failures.push(`${game}: ${kept} is still a plain shape after its picture came`);
+    }
     await page.screenshot({ path: `${OUT}/${name}-loaded.png` });
   } finally {
     release();
     await page.close();
   }
+};
+
+/**
+ * Starting a run in Crossing swaps the garden behind the start card for a new
+ * one, and a tree can become a rock in the same place. Only the tree's picture
+ * comes here: whatever took a tree's place has to show as a plain shape.
+ */
+const swappedGarden = async () => {
+  const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
+  page.setDefaultTimeout(TIMEOUT_MS);
+  await page.route((url) => /arcade.*crossing-(rock|planter)/.test(decodeURIComponent(url.href)), (route) => route.abort());
+  await page.goto(`${BASE}/games/crossing`);
+  await page.getByText(/to start/i).first().waitFor();
+  await page.waitForLoadState("networkidle").catch(() => {});
+  const trees = await page.evaluate(() => {
+    const found = [...document.querySelectorAll('[data-testid="crossing-prop"]')].filter((prop) => /crossing-tree/.test(decodeURIComponent(prop.innerHTML)));
+    for (const prop of found) prop.wasTree = true;
+    // The same new garden every time, however many random numbers the app has used by now: in this one two of the trees change.
+    Math.random = () => 0.26;
+    return found.length;
+  });
+  await page.keyboard.press("ArrowUp");
+  await page.getByText(/to start/i).first().waitFor({ state: "hidden" });
+  const { swapped, missing } = await page.evaluate(() => {
+    const now = [...document.querySelectorAll('[data-testid="crossing-prop"]')].filter((prop) => prop.wasTree && !/crossing-tree/.test(decodeURIComponent(prop.innerHTML)));
+    const shows = (prop) => [...prop.querySelectorAll("*")].some((el) => Number(getComputedStyle(el).backgroundColor.match(/[\d.]+/g)?.[3] ?? "1") > 0);
+    return { swapped: now.length, missing: now.filter((prop) => !shows(prop)).length };
+  });
+  await page.screenshot({ path: `${OUT}/crossing-swapped.png` });
+  await page.close();
+  if (swapped === 0) failures.push(`crossing: none of ${trees} trees became something else, so nothing was tested`);
+  if (missing > 0) failures.push(`crossing: ${missing} of ${swapped} things that took a tree's place can't be seen before their pictures load`);
 };
 
 const skyMoves = async (reducedMotion) => {
@@ -117,7 +162,9 @@ const skyMoves = async (reducedMotion) => {
 };
 
 try {
-  for (const game of GAMES) await heldBack(game);
+  // Three pages at a time.
+  for (let i = 0; i < GAMES.length; i += 3) await Promise.all(GAMES.slice(i, i + 3).map(heldBack));
+  await swappedGarden();
   if ((await skyMoves("no-preference")).some((moved) => !moved)) failures.push("shooter: the stars or the cloud don't move");
   if ((await skyMoves("reduce")).some((moved) => moved)) failures.push("shooter: the sky moves with Reduce Motion on");
 } catch (error) {

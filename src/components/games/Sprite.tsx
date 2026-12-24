@@ -8,11 +8,13 @@ const seen = new Set<number>();
  * Whether a picture can be seen yet, and what its Image calls when it can. A
  * phone has every picture in the app, so only the web ever has to wait for one.
  */
-const usePicture = (source: number) => {
-  const [ready, setReady] = useState(() => Platform.OS !== "web" || seen.has(source));
+export const usePicture = (source: number) => {
+  // Which picture has come, not just that one has: a piece can turn into another.
+  const [shown, setShown] = useState<number | null>(null);
+  const ready = Platform.OS !== "web" || shown === source || seen.has(source);
   const loaded = useCallback(() => {
     seen.add(source);
-    setReady(true);
+    setShown(source);
   }, [source]);
   return { ready, onLoad: ready ? undefined : loaded };
 };

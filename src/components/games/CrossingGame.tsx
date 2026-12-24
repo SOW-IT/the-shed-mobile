@@ -26,6 +26,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { PanResponder, StyleSheet, Text, View } from "react-native";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
 import { CharacterPicker, useAvatarArt, useGameLook } from "./GameCharacter";
+import { Preload } from "./Sprite";
+import { CROSSING_PIECES } from "./crossingArt";
 
 const c = worldColours.crossing;
 const PHONE_BOARD = { width: GAME_VIEWS.crossing.size, height: 700 };
@@ -258,6 +260,7 @@ export const CrossingGame = ({
       guard={guard}
       onLeaderboard={onLeaderboard}
     >
+      <Preload sources={CROSSING_PIECES} />
       <StageSlot stage={stage} state={scene} width={width} height={height} look={look} />
       {phase === "playing" || (crossingScene && !finished) ? <Pills state={scene} /> : null}
     </GameFrame>

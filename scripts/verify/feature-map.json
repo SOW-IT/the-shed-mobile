@@ -558,6 +558,7 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/crossing-*.png",
         "src/components/games/CrossingGame.tsx",
         "src/lib/games/{crossing,crossingTuning}.ts",
         "src/world/CrossingStage.tsx"
@@ -748,6 +749,7 @@
         "games"
       ],
       "files": [
+        "assets/images/arcade/{slicer-*,stack-cloud}.png",
         "src/components/games/SlicerGame.tsx",
         "src/lib/games/slicer.ts",
         "src/world/SlicerStage.tsx"

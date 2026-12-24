@@ -821,6 +821,566 @@ function paint() {
   fill(wash(256, "#fff4d600", "#fff4d614", "#fff4d670"), "M0 0H8V256H0Z");
   save("stack-glow");
 
+  // Slicer. All sky and no ground, as asked for: only pale treetops far off.
+  // The top is the score bar's own colour, so the two meet unseen.
+  size(720, 340);
+  fill(wash(340, "#cde9ec", "#cde9ec", "#d9eff0", "#e8f5ee", "#f6f3dc"), "M0 0H720V340H0Z");
+  fill("#d3e8e8", "M0 300Q90 262 190 288T390 276T560 290T720 268V340H0Z");
+  fill("#cfe6dc", "M0 316Q120 290 260 310T520 304T720 298V340H0Z");
+  c.globalAlpha = 0.2;
+  for (let x = -6; x < 720; x += 15 + random() * 20) grove(x, 340 + random() * 8, 0.32 + random() * 0.36, random() < 0.3);
+  c.globalAlpha = 1;
+  save("slicer-sky");
+
+  // The produce, each centred in a box three radii wide so its top can stick
+  // out. The circle a swipe cuts is one unit round the middle.
+  const disc = "M-1 0A1 1 0 1 0 1 0A1 1 0 1 0 -1 0";
+  const inBox = (name, draw) => {
+    size(288, 288);
+    at(144, 144, 96, 96, draw);
+    save("slicer-" + name);
+  };
+  const inside = (shape, draw) => {
+    c.save();
+    c.clip(new Path2D(shape));
+    draw();
+    c.restore();
+  };
+  const spot = (colour, x, y, rx, ry, turn = 0) => {
+    c.save();
+    c.translate(x, y);
+    c.rotate(turn);
+    c.scale(rx, ry);
+    fill(colour, disc);
+    c.restore();
+  };
+  const sprig = (y, k) => at(0, y, k, k, () => {
+    fill("#2f6b40", "M0 0.1Q-0.5 -0.34 -1 -0.06Q-0.7 0.3 0 0.16ZM0 0.1Q0.5 -0.34 1 -0.06Q0.7 0.3 0 0.16ZM0 0.1Q-0.5 0.2 -0.56 0.62Q-0.1 0.5 0 0.14ZM0 0.1Q0.5 0.2 0.56 0.62Q0.1 0.5 0 0.14Z");
+    fill("#6fb35c", "M-0.06 0.06Q-0.5 -0.24 -0.88 -0.05Q-0.5 0.08 -0.06 0.12ZM0.06 0.06Q0.5 -0.24 0.88 -0.05Q0.5 0.08 0.06 0.12Z");
+    fill("#4a7a3c", "M-0.08 0.1L-0.05 -0.34L0.1 -0.42L0.09 0.1Z");
+  });
+  const berry = "M0 1C-0.5 0.86 -0.98 0.2 -0.92 -0.32C-0.86 -0.82 -0.4 -0.92 0 -0.78C0.4 -0.92 0.86 -0.82 0.92 -0.32C0.98 0.2 0.5 0.86 0 1Z";
+  const root = "M0 1.14C-0.2 1.04 -0.6 -0.2 -0.56 -0.62C-0.5 -0.96 0.5 -0.96 0.56 -0.62C0.6 -0.2 0.2 1.04 0 1.14Z";
+  const gourd = "M0 -0.72C0.3 -0.92 0.74 -0.8 0.94 -0.4C1.16 0.1 0.98 0.7 0.56 0.86C0.3 0.96 0.14 0.9 0 0.86C-0.14 0.9 -0.3 0.96 -0.56 0.86C-0.98 0.7 -1.16 0.1 -0.94 -0.4C-0.74 -0.8 -0.3 -0.92 0 -0.72Z";
+  const leafy = "M0 -1C0.26 -1.04 0.34 -0.86 0.54 -0.84C0.86 -0.72 0.78 -0.5 0.94 -0.3C1.08 0 0.92 0.16 0.9 0.4C0.8 0.76 0.56 0.74 0.4 0.92C0.1 1.06 -0.1 0.96 -0.36 0.94C-0.7 0.86 -0.72 0.62 -0.88 0.44C-1.06 0.14 -0.92 -0.04 -0.96 -0.3C-0.86 -0.66 -0.64 -0.66 -0.5 -0.86C-0.3 -1 -0.2 -0.94 0 -1Z";
+  const shine = (x, y, k = 1) => spot("#ffffff8c", x, y, 0.26 * k, 0.13 * k, -0.7);
+
+  inBox("tomato", () => {
+    fill("#d9483b", disc);
+    inside(disc, () => {
+      spot("#ee6a52", -0.2, -0.22, 0.82, 0.8);
+      spot("#f58a6c", -0.32, -0.36, 0.42, 0.4);
+      fill("#b5352f59", "M0.2 -1Q0.62 0 0.1 1H1V-1Z");
+    });
+    shine(-0.46, -0.44);
+    sprig(-0.84, 0.66);
+  });
+  inBox("tomato-cut", () => {
+    fill("#c93d33", disc);
+    at(0, 0, 0.9, 0.9, () => fill("#f47f6c", disc));
+    for (let i = 0; i < 5; i++) {
+      c.save();
+      c.rotate((i * Math.PI * 2) / 5 + 0.3);
+      fill("#d8473a", "M0.2 -0.14Q0.7 -0.44 0.76 0Q0.7 0.44 0.2 0.14Z");
+      for (const [x, y] of [[0.42, -0.08], [0.58, 0.1], [0.6, -0.16]]) spot("#ffe0a0", x, y, 0.07, 0.04);
+      c.restore();
+    }
+  });
+  inBox("strawberry", () => {
+    fill("#d63a4a", berry);
+    inside(berry, () => {
+      spot("#ef6370", -0.26, -0.2, 0.62, 0.72);
+      fill("#a9263c59", "M0.3 -1Q0.6 0.2 0 1H1V-1Z");
+    });
+    for (const [x, y] of [[-0.6, -0.24], [-0.2, -0.4], [0.24, -0.34], [0.62, -0.26], [-0.42, 0.1], [0.02, 0], [0.44, 0.1], [-0.2, 0.4], [0.24, 0.42], [0, 0.72]]) spot("#ffe9a0", x, y, 0.05, 0.085);
+    shine(-0.5, -0.5, 0.8);
+    sprig(-0.84, 0.8);
+  });
+  inBox("strawberry-cut", () => {
+    fill("#d63a4a", berry);
+    at(0, 0, 0.86, 0.86, () => fill("#f58d92", berry));
+    at(0, 0, 0.6, 0.62, () => fill("#fbc9c4", berry));
+    spot("#fff1e6", 0, -0.06, 0.15, 0.4);
+  });
+  inBox("lettuce", () => {
+    fill("#3f8a48", leafy);
+    at(0, 0.02, 0.88, 0.88, () => fill("#64ad55", leafy));
+    at(-0.06, -0.06, 0.7, 0.7, () => { c.rotate(0.5); fill("#8cc968", leafy); });
+    at(-0.08, -0.08, 0.46, 0.46, () => { c.rotate(1.2); fill("#b9e28a", leafy); });
+    fill("#dff3b4", "M-0.05 0.86Q0 0.3 -0.1 -0.2L0.02 -0.2Q0.1 0.3 0.09 0.86ZM0 0.4Q-0.34 0.24 -0.52 -0.1Q-0.26 0.1 0 0.24ZM0.04 0.4Q0.36 0.24 0.56 -0.06Q0.3 0.12 0.04 0.24Z");
+  });
+  inBox("lettuce-cut", () => {
+    fill("#4c9a4c", leafy);
+    for (const [k, turn, colour] of [[0.88, 0.2, "#ddf2b8"], [0.74, 0.7, "#8cc968"], [0.62, 1.1, "#eaf8c8"], [0.46, 1.7, "#a6d67a"], [0.32, 2.2, "#f4fbdc"]]) at(0, 0, k, k, () => { c.rotate(turn); fill(colour, leafy); });
+  });
+  inBox("carrot", () => {
+    fill("#3f8a48", "M-0.05 -0.74Q-0.62 -1 -0.5 -1.42Q-0.3 -1.3 -0.2 -1.1Q-0.2 -1.4 0 -1.48Q0.22 -1.36 0.2 -1.1Q0.34 -1.34 0.52 -1.4Q0.6 -1 0.05 -0.74Z");
+    fill("#7cc067", "M-0.04 -0.8Q-0.44 -1.02 -0.42 -1.3Q-0.2 -1.1 -0.04 -0.8M0 -0.8Q-0.1 -1.2 0.02 -1.38Q0.12 -1.16 0 -0.8M0.06 -0.8Q0.44 -1.04 0.44 -1.28Q0.2 -1.12 0.06 -0.8");
+    fill("#e8762c", root);
+    inside(root, () => {
+      fill("#f79a4d", "M-0.6 -1H0.06Q0.1 0.3 -0.02 1.2H-0.6Z");
+      fill("#c2591d73", "M0.28 -1Q0.36 0.2 0 1.2H0.7V-1Z");
+      for (const [x, y, w] of [[-0.6, -0.42, 0.36], [0.2, -0.24, 0.4], [-0.5, 0.06, 0.3], [0.1, 0.3, 0.3], [-0.3, 0.52, 0.22]]) fill("#c2591d", `M${x} ${y}Q${x + w / 2} ${y + 0.08} ${x + w} ${y}V${y + 0.05}Q${x + w / 2} ${y + 0.13} ${x} ${y + 0.05}Z`);
+    });
+    shine(-0.3, -0.62, 0.7);
+  });
+  inBox("carrot-cut", () => {
+    fill("#e8762c", root);
+    at(0, 0.02, 0.84, 0.92, () => fill("#f9b36c", root));
+    at(0, 0, 0.42, 0.84, () => fill("#fdd49a", root));
+  });
+  const pumpkin = (name, body, light, dark, stem) => inBox(name, () => {
+    fill(dark, gourd);
+    inside(gourd, () => {
+      spot(body, -0.7, 0.06, 0.4, 0.86);
+      spot(body, 0.7, 0.06, 0.4, 0.86);
+      spot(body, 0, 0.04, 0.44, 0.94);
+      spot(light, -0.76, -0.08, 0.17, 0.56);
+      spot(light, -0.12, -0.08, 0.2, 0.68);
+      spot(light + "80", 0.66, -0.12, 0.12, 0.5);
+    });
+    fill(stem, "M-0.14 -0.66L-0.1 -0.98Q0 -1.14 0.24 -1.16L0.26 -1Q0.14 -0.96 0.16 -0.66Q0 -0.56 -0.14 -0.66Z");
+    shine(-0.2, -0.5, 0.8);
+    if (name === "golden") {
+      for (const [x, y, k] of [[-1.12, -0.7, 0.24], [1.14, -0.36, 0.18], [-0.86, 1.06, 0.16], [0.94, 0.98, 0.22]]) at(x, y, k, k, () => {
+        fill("#d2972a", "M0 -1.3Q0.2 -0.2 1.3 0Q0.2 0.2 0 1.3Q-0.2 0.2 -1.3 0Q-0.2 -0.2 0 -1.3Z");
+        fill("#fff6c9", "M0 -1Q0.16 -0.16 1 0Q0.16 0.16 0 1Q-0.16 0.16 -1 0Q-0.16 -0.16 0 -1Z");
+      });
+    }
+  });
+  pumpkin("pumpkin", "#ec8a36", "#f9ae5c", "#c5631f", "#5c7f3c");
+  pumpkin("golden", "#f6c744", "#ffeeb0", "#d2972a", "#a8741c");
+  const pumpkinCut = (name, skin, flesh, heart) => inBox(name, () => {
+    fill(skin, gourd);
+    at(0, 0.01, 0.88, 0.88, () => fill(flesh, gourd));
+    at(0, 0.04, 0.56, 0.6, () => fill(heart, gourd));
+    for (const [x, y, turn] of [[-0.3, -0.1, 0.5], [0.28, -0.14, -0.5], [-0.16, 0.26, 0.2], [0.2, 0.28, -0.2], [0, -0.26, 0], [-0.4, 0.2, 0.8], [0.42, 0.16, -0.8]]) spot("#fff6dc", x, y, 0.055, 0.11, turn);
+  });
+  pumpkinCut("pumpkin-cut", "#d8742a", "#fbd08e", "#ee9a45");
+  pumpkinCut("golden-cut", "#e0a930", "#fff3c4", "#f8d568");
+  inBox("watermelon", () => {
+    fill("#4f9d58", disc);
+    inside(disc, () => {
+      spot("#6fb868", -0.26, -0.26, 0.76, 0.74);
+      for (const [x, bend] of [[-0.78, -0.3], [-0.36, -0.16], [0.08, 0.02], [0.5, 0.2], [0.86, 0.3]]) fill("#2e6b40", `M${x * 0.5} -1.02Q${x + bend + 0.1} -0.6 ${x + bend * 0.6} -0.3T${x + bend} 0.2T${x * 0.5} 1.02H${x * 0.5 + 0.06}Q${x + bend + 0.26} 0.6 ${x + bend + 0.2} 0.2T${x + bend * 0.6 + 0.16} -0.3T${x * 0.5 + 0.06} -1.02Z`);
+      fill("#1f4d3059", "M0.3 -1Q0.7 0.1 0.1 1H1V-1Z");
+    });
+    shine(-0.46, -0.5);
+  });
+  inBox("watermelon-cut", () => {
+    fill("#2e6b40", disc);
+    at(0, 0, 0.94, 0.94, () => fill("#8ccb74", disc));
+    at(0, 0, 0.87, 0.87, () => fill("#f4f7d8", disc));
+    at(0, 0, 0.8, 0.8, () => fill("#f2626b", disc));
+    at(0, 0, 0.5, 0.5, () => fill("#f98088", disc));
+    for (let i = 0; i < 10; i++) {
+      const a = (i * Math.PI) / 5 + 0.3;
+      const r = i % 2 ? 0.62 : 0.42;
+      spot("#2a1f1f", Math.cos(a) * r, Math.sin(a) * r, 0.045, 0.085, a - Math.PI / 2);
+    }
+  });
+  inBox("can", () => {
+    fill("#3c648c", "M0.2 0.36L0.78 -0.42L0.68 -0.62L1.02 -0.86L1.16 -0.62L0.9 -0.36L0.36 0.6Z");
+    fill("#31557a", "M-0.72 -0.46Q-0.66 -1.06 -0.2 -1.06Q0.3 -1.06 0.36 -0.46H0.2Q0.14 -0.88 -0.2 -0.88Q-0.5 -0.88 -0.56 -0.46Z");
+    fill("#5f93bf", "M-0.92 -0.5H0.42L0.5 0.76Q0.46 0.92 0.3 0.92H-0.8Q-0.96 0.92 -1 0.76Z");
+    fill("#8fb8da", "M-0.8 -0.36H-0.5L-0.54 0.8H-0.86Z");
+    fill("#3c648c", "M-0.96 -0.56H0.46V-0.38H-0.96ZM-0.98 0.58H0.48L0.49 0.7H-0.99Z");
+    fill("#f6d365", "M-0.24 -0.12Q0.1 0.06 0.02 0.3Q-0.1 0.5 -0.24 0.42Q-0.4 0.5 -0.5 0.3Q-0.56 0.06 -0.24 -0.12Z");
+  });
+  inBox("hive", () => {
+    const skep = "M0 -0.96C0.4 -0.96 0.56 -0.66 0.68 -0.4C0.86 -0.1 0.98 0.3 0.96 0.7Q0.94 0.96 0.72 0.98H-0.72Q-0.94 0.96 -0.96 0.7C-0.98 0.3 -0.86 -0.1 -0.68 -0.4C-0.56 -0.66 -0.4 -0.96 0 -0.96Z";
+    fill("#3d2210", skep);
+    at(0, 0.01, 0.93, 0.94, () => fill("#8a5a2b", skep));
+    inside(skep, () => {
+      for (const y of [-0.78, -0.42, -0.06, 0.3, 0.66]) {
+        fill("#b98348", `M-1 ${y}Q0 ${y + 0.16} 1 ${y}V${y + 0.13}Q0 ${y + 0.29} -1 ${y + 0.13}Z`);
+        fill("#4a2c16", `M-1 ${y + 0.22}Q0 ${y + 0.38} 1 ${y + 0.22}V${y + 0.27}Q0 ${y + 0.43} -1 ${y + 0.27}Z`);
+      }
+    });
+    fill("#24150b", "M-0.3 0.98V0.7Q-0.3 0.42 0 0.42T0.3 0.7V0.98Z");
+  });
+  inBox("gnome", () => {
+    fill("#2b4f80", "M-0.72 1Q-0.86 0.4 -0.4 0.24H0.4Q0.86 0.4 0.72 1Z");
+    fill("#3e6fb0", "M-0.62 0.94Q-0.72 0.44 -0.36 0.3H0.3Q0.4 0.6 0.3 0.94Z");
+    fill("#b8402f", "M-0.62 -0.24Q-0.4 -1.1 0.14 -1.44Q0.56 -0.9 0.62 -0.24Q0 -0.02 -0.62 -0.24Z");
+    fill("#e8624f", "M-0.5 -0.3Q-0.3 -1 0.1 -1.28Q0.02 -0.8 0.02 -0.2Q-0.3 -0.2 -0.5 -0.3Z");
+    fill("#f0c7a5", "M-0.5 -0.22Q0 -0.02 0.5 -0.22Q0.56 0.3 0 0.34Q-0.56 0.3 -0.5 -0.22Z");
+    fill("#fffef8", "M-0.6 0Q-0.3 0.16 0 0.12Q0.3 0.16 0.6 0Q0.62 0.62 0 0.96Q-0.62 0.62 -0.6 0Z");
+    fill("#dfe6e4", "M0.1 0.2Q0.34 0.3 0.5 0.16Q0.46 0.6 0.04 0.86Q0.24 0.5 0.1 0.2Z");
+    spot("#e08a72", 0, 0.08, 0.16, 0.13);
+    spot("#2b2a26", -0.22, -0.06, 0.055, 0.07);
+    spot("#2b2a26", 0.22, -0.06, 0.055, 0.07);
+  });
+
+  // Crossing. Everything is painted at the size and place the rules know it
+  // by: `y` counts up from a row's near edge, as it does on the board.
+  const ink = "#1f3a33";
+  const base = 61;
+  const outlined = (colour, path, width = 1.5) => {
+    fill(colour, path);
+    c.strokeStyle = ink;
+    c.lineWidth = width;
+    c.lineJoin = "round";
+    c.stroke(new Path2D(path));
+  };
+  const slab = (x, y, w, h, r) => {
+    const t = base - y - h;
+    const q = Math.min(r, w / 2, h / 2);
+    return `M${x + q} ${t}H${x + w - q}Q${x + w} ${t} ${x + w} ${t + q}V${t + h - q}Q${x + w} ${t + h} ${x + w - q} ${t + h}H${x + q}Q${x} ${t + h} ${x} ${t + h - q}V${t + q}Q${x} ${t} ${x + q} ${t}Z`;
+  };
+  const glaze = (path, from, to, ...colours) => {
+    const g = c.createLinearGradient(0, base - from, 0, base - to);
+    colours.forEach((colour, i) => g.addColorStop(i / (colours.length - 1), colour));
+    fill(g, path);
+  };
+  /** A box from above and in front, `d` deep over `h` high, lit from the top left. */
+  const box = (x, y, w, h, d, colour, r = 3) => {
+    const front = slab(x + 0.75, y + 0.75, w - 1.5, h + d - 1.5, r);
+    const top = slab(x + 0.75, y + h + 0.75, w - 1.5, d - 1.5, r);
+    outlined(colour, front);
+    glaze(front, y + h, y, "#1f3a3340", "#1f3a3380");
+    outlined(colour, top);
+    glaze(top, y + h + d, y + h, "#ffffff52", "#ffffff0a", "#1f3a331a");
+    if (w > 9 && d > 6) fill("#ffffff6b", slab(x + 3, y + h + d - 3.4, w - 6, 1.2, 0.6));
+  };
+  const orb = (x, y, r, colour, squash = 1, line = 1.5) => {
+    c.save();
+    c.translate(x, base - y);
+    c.scale(1, squash);
+    outlined(colour, `M${-r + 0.7} 0A${r - 0.7} ${r - 0.7} 0 1 0 ${r - 0.7} 0A${r - 0.7} ${r - 0.7} 0 1 0 ${-r + 0.7} 0Z`, line);
+    c.restore();
+  };
+  const plain = (x, y, rx, ry, colour) => {
+    c.save();
+    c.translate(x, base - y);
+    c.scale(rx, ry);
+    fill(colour, "M-1 0A1 1 0 1 0 1 0A1 1 0 1 0 -1 0");
+    c.restore();
+  };
+  /** A clump of leaves: a scalloped edge, darker below, with lit leaves on top. */
+  const bush = (x, y, r, dark, light) => {
+    const lobes = Math.max(7, Math.round(r * 0.75));
+    let path = "";
+    for (let i = 0; i <= lobes; i++) {
+      const a = (i * Math.PI * 2) / lobes;
+      const b = a - Math.PI / lobes;
+      const point = (angle, reach) => `${x + Math.cos(angle) * reach} ${base - y + Math.sin(angle) * reach}`;
+      path += i ? `Q${point(b, r * 1.12)} ${point(a, r * 0.88)}` : `M${point(a, r * 0.88)}`;
+    }
+    outlined(dark, path + "Z", r > 6 ? 1.5 : 1);
+    c.save();
+    c.clip(new Path2D(path));
+    plain(x + r * 0.2, y - r * 0.8, r * 1.1, r * 0.7, "#1f3a3333");
+    plain(x - r * 0.18, y + r * 0.26, r * 0.66, r * 0.6, light + "73");
+    for (let i = 0; i < r * 1.6; i++) {
+      const a = random() * 6.3;
+      const q = random() * r * 0.7;
+      plain(x - r * 0.16 + Math.cos(a) * q, y + r * 0.2 + Math.sin(a) * q, r * 0.13, r * 0.08, light);
+    }
+    c.restore();
+  };
+  const flower = (x, y, r, colour) => {
+    for (let i = 0; i < 5; i++) orb(x + Math.cos(i * 1.257) * r * 0.62, y + Math.sin(i * 1.257) * r * 0.62, r * 0.62, colour, 1, 0.7);
+    for (let i = 0; i < 5; i++) plain(x + Math.cos(i * 1.257) * r * 0.5, y + Math.sin(i * 1.257) * r * 0.5, r * 0.42, r * 0.42, colour);
+    plain(x, y, r * 0.32, r * 0.32, colour === "#f6d365" ? "#c9603a" : "#f6c744");
+  };
+  const wheel = (x, r) => {
+    orb(x, r + 1, r, "#2e3b37");
+    if (r > 5) for (let i = 0; i < 10; i++) plain(x + Math.cos(i * 0.628) * r * 0.78, r + 1 + Math.sin(i * 0.628) * r * 0.78, r * 0.09, r * 0.09, "#5b6b65");
+    plain(x, r + 1, r * 0.46, r * 0.46, "#d8d2be");
+    plain(x, r + 1, r * 0.18, r * 0.18, "#7c857c");
+  };
+  const rod = (x1, y1, x2, y2, width, colour) => {
+    for (const [w, tone] of [[width, ink], [width - 2, colour]]) {
+      c.strokeStyle = tone;
+      c.lineWidth = Math.max(1, w);
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(x1, base - y1);
+      c.lineTo(x2, base - y2);
+      c.stroke();
+    }
+  };
+  const glass = (x, y, w, h) => {
+    outlined("#bfe3ec", slab(x, y, w, h, 2));
+    fill("#ffffffb0", `M${x + 2} ${base - y - 1.6}L${x + w * 0.42} ${base - y - h + 1.4}H${x + w * 0.7}L${x + w * 0.32} ${base - y - 1.6}Z`);
+  };
+  const under = (x, w) => plain(x + w / 2, 3, w / 2, 3.2, "#1f3a3338");
+  const thing = (name, w, draw, scale = 2.5) => {
+    size(Math.round((w + 8) * scale), 64 * scale);
+    c.scale(scale, scale);
+    c.translate(4, 0);
+    draw();
+    save("crossing-" + name);
+  };
+  const cell = 390 / 9;
+  const straw = "#e9c46a";
+  const hay = (x, y, w, h, d) => {
+    box(x, y, w, h, d, straw, 4);
+    c.save();
+    c.clip(new Path2D(slab(x + 1.5, y + 1, w - 3, h + d - 2, 3)));
+    for (let i = 0; i < 34; i++) fill(random() < 0.5 ? "#fbe9ac" : "#b98530a0", `M${x + random() * w} ${base - y - random() * (h + d)}l${2 + random() * 3} ${random() * 2 - 1}l-0.2 0.7Z`);
+    c.restore();
+    for (const at2 of [0.3, 0.7]) fill("#8a5a3a", slab(x + w * at2 - 0.6, y + 1, 1.2, h + d - 2, 0.4));
+  };
+
+  for (const driver of [true, false]) thing(driver ? "mower" : "josh-mower", cell, () => {
+    under(2, 40);
+    box(3, 5, 37, 7, 20, "#d8503f", 5);
+    box(24, 12, 14, 5, 15, "#e2604c");
+    for (const x of [27, 30, 33]) fill("#8f2f26", slab(x, 20, 1.2, 8, 0.6));
+    box(6, 12, 11, 7, 13, "#3f5a52");
+    fill("#ffe9a8", slab(37.4, 12, 1.8, 3, 0.8));
+    rod(22, 22, 19, 30, 3, "#2e3b37");
+    if (driver) {
+      orb(13, 33, 5, "#e8b48a");
+      orb(13, 37, 8, straw, 0.6);
+      plain(13, 37.6, 6, 2.6, "#f6dd97");
+      orb(13, 39, 4, "#f3d684", 0.7, 1);
+      fill("#c9603a", slab(9.4, 36.6, 7.2, 1.3, 0.6));
+    }
+    wheel(10, 5);
+    wheel(32, 4);
+  });
+  thing("tractor", cell * 3, () => {
+    under(4, 120);
+    box(3, 6, 54, 9, 21, "#b7845e");
+    for (const x of [16, 30, 44]) fill("#6e462c70", slab(x, 7, 1, 7, 0.4));
+    hay(8, 17, 20, 8, 15);
+    hay(31, 17, 20, 8, 15);
+    rod(57, 12, 68, 12, 3, "#2e3b37");
+    wheel(17, 5);
+    wheel(43, 5);
+    box(68, 8, 58, 9, 19, "#4e9a5b", 4);
+    for (const y of [22, 25, 28, 31]) fill("#1f3a3355", slab(100, y, 9, 1.2, 0.5));
+    fill("#f6d365", slab(97, 10.4, 26, 1.8, 0.8));
+    fill("#fff1c8", slab(122.4, 13, 2.4, 3.6, 1));
+    box(70, 17, 25, 15, 17, "#f5ebd2", 4);
+    glass(75, 20, 16, 9);
+    box(112, 17, 5, 10, 5, "#2e3b37", 2);
+    wheel(83, 11);
+    wheel(115, 6);
+  });
+  thing("excavator", cell * 2, () => {
+    box(3, 1, 62, 7, 31, "#3f4a46", 6);
+    for (let x = 8; x < 62; x += 5) fill("#8a978f70", slab(x, 2.4, 1.8, 4.6, 0.6));
+    box(7, 8, 46, 10, 25, "#f2b84b", 4);
+    for (let x = 33; x < 50; x += 5) fill("#2e3b37", `M${x} ${base - 9.6}l3 -6h2.2l-3 6Z`);
+    for (const y of [23, 26, 29]) fill("#a8741c", slab(36, y, 12, 1.2, 0.5));
+    box(9, 18, 21, 12, 15, "#f7cb74", 4);
+    glass(13, 20, 13, 8);
+    rod(46, 26, 66, 42, 6, "#d99a2b");
+    rod(66, 42, 78, 20, 5, "#d99a2b");
+    rod(52, 26, 63, 35, 2.6, "#d8d2be");
+    plain(66, 42, 1.6, 1.6, "#2e3b37");
+    box(70, 6, 14, 8, 10, "#8a97a6");
+    for (const x of [71.6, 75.6, 79.6]) fill("#e4e8ec", `M${x} ${base - 6.8}h2.8l-1.4 2.8Z`);
+  });
+  thing("cart", cell, () => {
+    under(8, 32);
+    rod(3, 18, 12, 15, 3, "#9a6b4a");
+    box(9, 6, 29, 9, 18, "#7fa98a", 5);
+    orb(23, 27, 11, "#6e462c", 0.6);
+    for (let i = 0; i < 12; i++) plain(15 + random() * 16, 24 + random() * 6, 0.7, 0.5, "#a9764a");
+    bush(23, 28, 5, "#5b9a55", "#a9d67a");
+    flower(17, 31, 4, "#f4a6b8");
+    flower(28, 32, 4, "#f6d365");
+    wheel(14, 4);
+    wheel(32, 5);
+  });
+  thing("ute", cell * 2, () => {
+    under(4, 80);
+    box(3, 6, 81, 9, 21, "#f5ebd2", 5);
+    fill("#c9603a", slab(5, 10.4, 77, 1.8, 0.8));
+    box(5, 15, 42, 5, 19, "#d9826a");
+    bush(14, 31, 8, "#5b9a55", "#a9d67a");
+    bush(38, 30, 7, "#6fb35c", "#c4e48c");
+    bush(27, 34, 9, "#31856b", "#7dc07a");
+    rod(20, 38, 30, 44, 3, "#9a6b4a");
+    box(49, 15, 21, 11, 18, "#fbf6e6", 4);
+    glass(58, 17, 10, 8);
+    fill("#ffe08a", slab(80, 11, 3, 4, 1));
+    fill("#d8503f", slab(4.4, 12.4, 2, 3, 0.6));
+    wheel(17, 6);
+    wheel(67, 6);
+  });
+  for (const n of [0, 1]) {
+    thing(`wagon${n}`, cell * 2, () => {
+      const w = cell * 2;
+      rod(w - 8, 11, w + 3, 11, 3, "#2e3b37");
+      box(3, 5, w - 10, 10, 20, "#b7845e");
+      for (let x = 14; x < w - 10; x += 11) fill("#6e462c70", slab(x, 6, 1, 8, 0.4));
+      bush(20, 31, 9, "#31856b", "#7dc07a");
+      bush(62, 31, 9, "#6fb35c", "#c4e48c");
+      bush(41, 33, 10, "#5b9a55", "#a9d67a");
+      flower(41, 39, 4, n ? "#f6d365" : "#f4a6b8");
+      flower(18, 36, 3.4, n ? "#f08a6c" : "#ffffff");
+      flower(62, 36, 3.2, n ? "#ffffff" : "#f6d365");
+      wheel(18, 4);
+      wheel(w - 25, 4);
+    });
+  }
+  thing("engine", cell * 2, () => {
+    const w = cell * 2;
+    box(2, 5, w - 6, 10, 21, "#2a6256", 4);
+    fill("#f2b84b", slab(5, 9, w - 14, 1.8, 0.8));
+    box(4, 15, 28, 16, 18, "#c9603a", 4);
+    glass(10, 19, 16, 9);
+    box(36, 15, 40, 9, 15, "#35796a", 7);
+    for (const x of [45, 54]) fill("#f2b84b", slab(x, 16, 2, 22, 0.8));
+    plain(74, 21, 2.6, 3.2, "#fff1c8");
+    box(60, 24, 9, 11, 8, "#2e3b37", 3);
+    plain(66, 50, 6, 5.4, "#fffef8e6");
+    plain(59, 57, 4, 3.6, "#fffef8b8");
+    wheel(16, 6);
+    wheel(42, 5);
+    wheel(66, 5);
+  });
+  for (const length of [2, 3, 4]) {
+    const w = length * cell;
+    thing(`plank${length}`, w, () => {
+      box(1, 9, w - 2, 4, 21, "#c99a62");
+      for (let i = 0; i < length * 9; i++) {
+        const x = 5 + random() * (w - 30);
+        const y = base - 15 - random() * 16;
+        fill(i % 2 ? "#8a5a3a55" : "#f3d2a066", `M${x} ${y}q9 ${random() * 2 - 1} 18 0v0.8q-9 0.6 -18 0Z`);
+      }
+      for (let i = 1; i < length * 2; i++) {
+        fill("#6e462cb0", slab((i * cell) / 2, 9.8, 1.3, 23, 0.4));
+        for (const y of [17, 29]) plain((i * cell) / 2 - 3, y, 0.9, 0.9, "#5b3a26");
+      }
+    });
+    thing(`log${length}`, w, () => {
+      box(1, 9, w - 2, 5, 20, "#9a6b4a", 10);
+      for (let i = 0; i < length * 10; i++) {
+        const x = 8 + random() * (w - 44);
+        const y = base - 12 - random() * 18;
+        fill(i % 3 ? "#5b3a2673" : "#cf9f7399", `M${x} ${y}q${6 + random() * 5} ${random() * 3 - 1.5} ${14 + random() * 10} 0v0.9q-9 0.7 -${14 + random() * 6} 0Z`);
+      }
+      for (let i = 0; i < length; i++) plain(16 + i * cell * 0.86 + random() * 8, 31, 5 + random() * 4, 1.8, "#7dbf6c");
+      orb(w - 9, 21, 8, "#d9a35f", 1.1, 1);
+      for (const r of [5.4, 3.2]) {
+        c.strokeStyle = "#9a6b4a";
+        c.lineWidth = 0.9;
+        c.stroke(new Path2D(`M${w - 9 - r} ${base - 21}a${r} ${r * 1.1} 0 1 0 ${r * 2} 0a${r} ${r * 1.1} 0 1 0 ${-r * 2} 0`));
+      }
+    });
+  }
+
+  // On the grass, centred in a square-and-a-bit.
+  thing("tree", 52, () => {
+    plain(26, 9, 14, 5, "#1f3a3340");
+    outlined("#9a6b4a", slab(22.5, 8, 7, 18, 2));
+    fill("#6e462c80", slab(26.5, 9, 2.4, 14, 1));
+    bush(26, 38, 17, "#31856b", "#87cc69");
+  }, 3);
+  thing("rock", 44, () => {
+    plain(22, 9, 16, 5, "#1f3a3340");
+    const path = `M8 ${base - 13}Q7 ${base - 25} 15 ${base - 30}Q23 ${base - 34} 30 ${base - 28}Q38 ${base - 22} 36 ${base - 12}Q33 ${base - 8} 22 ${base - 8}T8 ${base - 13}Z`;
+    outlined("#b9b6a8", path);
+    c.save();
+    c.clip(new Path2D(path));
+    fill("#dedbd0", `M8 ${base - 20}L15 ${base - 31}L29 ${base - 30}L25 ${base - 20}Z`);
+    fill("#8f8d8280", `M25 ${base - 20}L30 ${base - 30}L40 ${base - 20}L36 ${base - 6}H27Z`);
+    fill("#6fa05a", `M6 ${base - 16}Q12 ${base - 18} 14 ${base - 11}Q10 ${base - 6} 6 ${base - 6}Z`);
+    c.restore();
+  }, 3);
+  [["#f4a6b8", "#ffffff"], ["#f6d365", "#f08a6c"]].forEach(([one, two], n) => {
+    thing(`planter${n}`, 44, () => {
+      plain(22, 8, 17, 4, "#1f3a3340");
+      box(8, 7, 28, 10, 12, "#c9603a", 4);
+      fill("#8f3c2466", slab(10, 13.4, 24, 1.4, 0.6));
+      bush(16, 27, 6.4, "#5b9a55", "#a9d67a");
+      bush(28, 28, 6.4, "#31856b", "#7dc07a");
+      flower(22, 32, 4.6, one);
+      flower(13.6, 31, 3.6, two);
+      flower(30, 32, 3.4, two);
+    }, 3);
+  });
+  for (const n of [0, 1]) {
+    thing(`lily${n}`, 44, () => {
+      const pad = `M22 ${base - 20}L39 ${base - 24}A17 12.6 0 1 0 38.4 ${base - 15}Z`;
+      plain(22, 17.6, 17.4, 12, "#1f3a3330");
+      outlined("#5fa066", pad);
+      c.save();
+      c.clip(new Path2D(pad));
+      plain(19, 22, 13, 8.4, "#86c873");
+      for (let i = 0; i < 9; i++) {
+        const a = 0.5 + i * 0.66;
+        c.strokeStyle = "#4b8a5470";
+        c.lineWidth = 0.8;
+        c.stroke(new Path2D(`M22 ${base - 20}L${22 + Math.cos(a) * 16} ${base - 20 + Math.sin(a) * 12}`));
+      }
+      c.restore();
+      if (n) flower(14, 24, 4.6, "#f4a6b8");
+    }, 3);
+  }
+  thing("coin", 24, () => {
+    plain(12, 11, 7, 2.8, "#1f3a3340");
+    orb(12, 22, 8, "#f6c744");
+    plain(12, 22, 5.4, 5.4, "#d99a2b");
+    plain(12, 22, 4.5, 4.5, "#fbd768");
+    plain(9.6, 25, 1.7, 1.2, "#fff6d0");
+  }, 3);
+
+  // The rows. The lawn's flowers lie flat and tiny, so nothing on open grass
+  // could be a coin or something in the way.
+  const strip = (name, colour, draw) => {
+    size(780, 80);
+    c.scale(2, 2);
+    fill(colour, "M0 0H390V40H0Z");
+    draw();
+    save("crossing-" + name);
+  };
+  for (const [name, colour] of [["lawn", "#82c78b"], ["stripe", "#95d28a"]]) {
+    strip(name, colour, () => {
+      for (let i = 0; i < 130; i++) at(random() * 386, 4 + random() * 34, 0.36 + random() * 0.3, 0.36 + random() * 0.3, () => fill(random() < 0.6 ? "#4f9a5f59" : "#d3f0a870", "M0 0L2 -7L4 -2L7 -8L8 0Z"));
+      for (let i = 0; i < 5; i++) {
+        const x = 8 + random() * 374;
+        const y = 6 + random() * 28;
+        for (const [dx, dy] of [[-0.9, 0], [0.9, 0], [0, -0.9], [0, 0.9]]) fill("#fffef8b8", `M${x + dx - 0.6} ${y + dy - 0.6}h1.2v1.2h-1.2Z`);
+      }
+    });
+  }
+  for (const [name, colour] of [["path", "#f1e6cc"], ["path2", "#eadcbd"]]) {
+    strip(name, colour, () => {
+      for (const y of [11, 28]) fill("#cdb98a38", `M0 ${y}Q100 ${y - 1.6} 195 ${y}T390 ${y}V${y + 5}Q290 ${y + 6.4} 195 ${y + 5}T0 ${y + 5}Z`);
+      for (let i = 0; i < 110; i++) {
+        const r = 0.5 + random() * 1.1;
+        at(random() * 388, 2 + random() * 36, r, r * 0.7, () => fill(["#bfa878a0", "#fffaf0", "#d3bf93"][i % 3], "M-1 0A1 1 0 1 0 1 0A1 1 0 1 0 -1 0"));
+      }
+    });
+  }
+  for (const [name, colour] of [["water", "#7fc6da"], ["water2", "#6bb6cc"]]) {
+    strip(name, colour, () => {
+      fill(wash(40, "#ffffff1f", "#ffffff00", "#2c7c8a2e"), "M0 0H390V40H0Z");
+      for (let i = 0; i < 30; i++) {
+        const x = random() * 360;
+        const y = 4 + random() * 33;
+        const w = 8 + random() * 22;
+        fill(i % 3 ? "#ffffff59" : "#3f93ab66", `M${x} ${y}Q${x + w / 4} ${y - 2} ${x + w / 2} ${y}T${x + w} ${y}Q${x + w * 0.75} ${y + 2.6} ${x + w / 2} ${y + 1.1}T${x} ${y}Z`);
+      }
+    });
+  }
+  strip("rail", "#d8ccb0", () => {
+    for (let i = 0; i < 520; i++) {
+      const r = 0.7 + random() * 1.2;
+      at(random() * 388, 1 + random() * 38, r, r * 0.8, () => fill(["#b3a584", "#efe6d0", "#c4b691", "#9d937a"][i % 4], "M-1 0.2L-0.4 -0.9L0.7 -0.7L1 0.3L0.2 0.9Z"));
+    }
+    for (let i = 0; i < 18; i++) {
+      const x = i * (cell / 2) + 7;
+      fill("#5b3a2680", `M${x + 0.8} 8h7v26h-7Z`);
+      fill("#9a6b4a", `M${x} 7h7v26h-7Z`);
+      fill("#c08f69", `M${x} 7h1.6v26h-1.6Z`);
+      fill("#6e462c80", `M${x + 3} 9h0.8v22h-0.8ZM${x + 5} 8h0.6v20h-0.6Z`);
+    }
+    for (const y of [11, 26]) {
+      fill("#1f3a3340", `M0 ${y + 3}H390V${y + 4.4}H0Z`);
+      fill("#4b5a55", `M0 ${y}H390V${y + 3}H0Z`);
+      fill("#aebbb5", `M0 ${y}H390V${y + 0.9}H0Z`);
+    }
+  });
+
   return art;
 }
 
@@ -843,7 +1403,7 @@ try {
   const art = await page.evaluate(paint);
   for (const [name, data] of Object.entries(art)) {
     const raw = Buffer.from(data, "base64");
-    const bytes = /^(hop|flap|runner|shooter|stack)-/.test(name) ? pack(raw) : raw;
+    const bytes = /^(hop|flap|runner|shooter|stack|slicer|crossing)-/.test(name) ? pack(raw) : raw;
     writeFileSync(new URL("../assets/images/arcade/" + name + ".png", import.meta.url), bytes);
   }
   writeFileSync(new URL("./lib/arcadeHashes.json", import.meta.url), JSON.stringify(arcadeHashes(), null, 2) + "\n");
