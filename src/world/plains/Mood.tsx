@@ -8,7 +8,7 @@ import { plains as colours } from "../palette";
 import { gatedFrames, perFrame, sameEntries, useFrame, type Frames } from "./frames";
 import { Loop, useLoopClock, type LoopTime } from "./Loop";
 import { loopSteps } from "./loopSteps";
-import { MAP_MOODS, type MapMood, type MoodArt } from "./mapMoods";
+import { litMonster, MAP_MOODS, type MapMood, type MoodArt } from "./mapMoods";
 import { CROWNS, hazeAt, leftAfter, lightsOn, litBy, moodLights, mostCut, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, poolsOf, steadyEdge, type Cut, type Lit, type LitEdge, type MoodLight } from "./moodLight";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";
@@ -107,7 +107,7 @@ export const MoodPools = ({ cam, mood, depth }: { cam: PlainsCamera; mood: Mood;
 const SLOTS = POOL_TINTS.map((_, n) => n);
 
 /** A monster's own pictures on a lit map, or undefined for one drawn as on any map. */
-export const moodArtOf = (mood: Mood | null, kind: MonsterKind) => mood?.art.monsters[kind];
+export const moodArtOf = (mood: Mood | null, kind: MonsterKind) => (mood ? litMonster(mood.art, kind) : undefined);
 
 /** A monster's picture with the low sun on its edge, or null for one drawn as on any map. */
 export const moodPicture = (mood: Mood | null, kind: MonsterKind, { right, flying, dying }: { right: boolean; flying: boolean; dying: boolean }) => {

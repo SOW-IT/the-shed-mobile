@@ -1,7 +1,7 @@
 import { basename, parse } from "node:path";
 import { describe, expect, it, test, vi } from "vitest";
 import { LOOKS } from "../../../scripts/lib/plainsMoods.mjs";
-import { PLAINS, type MonsterKind, type PlainsMap, type TreeKind } from "../../../shared/plains";
+import { mapMonsterKinds, PLAINS, type MonsterKind, type PlainsMap, type TreeKind } from "../../../shared/plains";
 import type { MapMood } from "./mapMoods";
 
 // Metro turns a required picture into a number; here it is its own name, and one that isn't there still throws.
@@ -13,7 +13,7 @@ vi.hoisted(() => {
 });
 vi.mock("@shared/plains", () => import("../../../shared/plains"));
 
-const { MAP_MOODS } = await import("./mapMoods");
+const { litMonster, MAP_MOODS } = await import("./mapMoods");
 const { FIELD_ART, MONSTER_ART, TREE_ART } = await import("./plainsArt");
 
 type Baked = Record<string, Omit<(typeof LOOKS)["snowyDusk"], "air"> & { air: string | null }>;
@@ -34,18 +34,17 @@ const shown = (picture: unknown) => {
   return ext === ".webp" && basename(dir) === "mood" ? name : String(picture);
 };
 
-const kindsOn = (map: PlainsMap): MonsterKind[] => [...new Set([...PLAINS[map].monsters, ...(PLAINS[map].boss ? [PLAINS[map].boss.kind] : [])])];
 const treesOn = (map: PlainsMap): TreeKind[] => [...new Set(PLAINS[map].trees.map((tree) => tree.kind))];
 const keysOf = <K extends string>(record: Partial<Record<K, unknown>>) => Object.keys(record) as K[];
 
-/** Every slot of a map's entry, and the picture in it. */
-const slotsOf = (mood: MapMood) => {
+/** Every slot of a map's entry, and the picture in it: a monster's as the game finds them, for each one that can be there. */
+const slotsOf = (map: PlainsMap, mood: MapMood) => {
   const slots: Record<string, string> = { field: shown(mood.field) };
   for (const tint of TINTS) slots[`glow ${tint}`] = shown(mood.glows[tint]);
   for (const kind of keysOf(mood.trees)) slots[kind] = shown(mood.trees[kind]);
   if (mood.air) for (const layer of ["near", "far"] as const) slots[`air ${layer}`] = shown(mood.air[layer].picture);
-  for (const kind of keysOf(mood.monsters)) {
-    const art = mood.monsters[kind];
+  for (const kind of new Set<MonsterKind>([...mapMonsterKinds(map), ...keysOf(mood.monsters)])) {
+    const art = litMonster(mood, kind);
     if (!art) continue;
     slots[`${kind} dying`] = shown(art.dying);
     for (const pose of ["standing", "flying"] as const) for (const light of ["sun", "lit"] as const) for (const side of SIDES) if (art[pose]) slots[`${kind} ${pose} ${light} ${side}`] = shown(art[pose][light][side]);
@@ -62,7 +61,7 @@ const slotsWanted = (map: PlainsMap, mood: MapMood, looks: Baked = LOOKS) => {
   for (const tint of TINTS) wanted[`glow ${tint}`] = `${look.prefix}glow-${tint}`;
   for (const kind of new Set([...treesOn(map), ...keysOf(mood.trees)])) wanted[kind] = look.prefix + plainName(TREE_ART[kind].source);
   if (look.air) for (const layer of ["near", "far"]) wanted[`air ${layer}`] = `${look.prefix}${look.air}-${layer}`;
-  for (const kind of new Set([...kindsOn(map), ...keysOf(mood.monsters)])) {
+  for (const kind of new Set<MonsterKind>([...mapMonsterKinds(map), ...keysOf(mood.monsters)])) {
     const { source, flying, dying } = MONSTER_ART[kind];
     wanted[`${kind} dying`] = look.prefix + plainName(dying);
     for (const [pose, picture] of [["standing", source], ["flying", flying]] as const) for (const light of ["sun", "lit"]) for (const side of SIDES) if (picture) wanted[`${kind} ${pose} ${light} ${side}`] = `${look.prefix}${plainName(picture)}-${light}-${side}`;
@@ -84,7 +83,14 @@ it("lights The Mountains 3 alone, as dusk", () => {
 });
 
 test.each(lit)("$map holds its own picture in every slot, for each monster, its boss and each kind of tree there", ({ map, mood }) => {
-  expect(slotsOf(mood)).toEqual(slotsWanted(map, mood));
+  expect(slotsOf(map, mood)).toEqual(slotsWanted(map, mood));
+});
+
+it("draws a mini boss from its monster's lit pictures", () => {
+  const snail = MAP_MOODS.mountains3?.monsters.yeti;
+  if (!snail) throw new Error("The Mountains 3 has lost its yeti");
+  expect(litMonster({ monsters: { "green-snail": snail } }, "big-green-snail")).toBe(snail);
+  expect(litMonster({ monsters: { "green-snail": snail } }, "big-blue-snail")).toBeUndefined();
 });
 
 test.each(lit)("$map's air always blows right and down, which its tiles need to go round", ({ mood }) => {
@@ -94,7 +100,7 @@ test.each(lit)("$map's air always blows right and down, which its tiles need to 
 it("draws just what the bake makes, each picture made once", () => {
   const baked = bakedBy(LOOKS);
   expect(twice(baked)).toEqual([]);
-  expect([...new Set(lit.flatMap(({ mood }) => Object.values(slotsOf(mood))))].sort()).toEqual(baked.sort());
+  expect([...new Set(lit.flatMap(({ map, mood }) => Object.values(slotsOf(map, mood))))].sort()).toEqual(baked.sort());
 });
 
 describe("a picture in the wrong place is caught", () => {
@@ -105,7 +111,7 @@ describe("a picture in the wrong place is caught", () => {
     return { mood, eagle, yeti };
   };
   const wrong = (mood: MapMood, map: PlainsMap = "mountains3", looks?: Baked) => {
-    const [held, wanted] = [slotsOf(mood), slotsWanted(map, mood, looks)];
+    const [held, wanted] = [slotsOf(map, mood), slotsWanted(map, mood, looks)];
     return [...new Set([...Object.keys(held), ...Object.keys(wanted)])].filter((slot) => held[slot] !== wanted[slot]);
   };
 
@@ -131,6 +137,13 @@ describe("a picture in the wrong place is caught", () => {
     const { mood } = mountains();
     const looks: Baked = { ...LOOKS, day: { ...LOOKS.snowyDusk, prefix: "day-", fields: [plainName(FIELD_ART.mountains2)] } };
     expect(wrong(mood, "mountains2", looks)).toContain("eagle standing sun left");
+  });
+
+  it("a dungeon lit with none of its monsters", () => {
+    const { mood } = mountains();
+    mood.monsters = {};
+    const looks: Baked = { ...LOOKS, temple: { ...LOOKS.snowyDusk, prefix: "temple-", fields: [plainName(FIELD_ART.temple)] } };
+    expect(wrong(mood, "temple", looks)).toEqual(expect.arrayContaining(["crab standing sun left", "bat dying", "idol-slam dying", "temple-idol-angry standing lit right"]));
   });
 
   it("two looks with one prefix, which write over each other's", () => {
