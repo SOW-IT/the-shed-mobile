@@ -92,7 +92,7 @@ appId: au.org.sow.theshed
 - openLink: "theshedmobile://games/shooter?preview=gunship"
 - extendedWaitUntil:
     visible:
-      id: shooter-boss-hp
+      id: shooter-hp-gunship
     timeout: 30000
 - takeScreenshot: "${OUT}/check-shooter-gunship"
 - openLink: "theshedmobile://games"
@@ -100,7 +100,7 @@ appId: au.org.sow.theshed
 - openLink: "theshedmobile://games/shooter?preview=tempest"
 - extendedWaitUntil:
     visible:
-      id: shooter-boss-hp
+      id: shooter-hp-tempest
     timeout: 30000
 - takeScreenshot: "${OUT}/check-shooter-tempest"
 - openLink: "theshedmobile://games"

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { decodeKept, encodeKept, fitsShape, keptVersion } from "./keptGame";
+import { decodeKept, encodeKept, fitsShape, keptFormat, keptVersion } from "./keptGame";
 import { SHOOTER_PREVIEWS } from "./previewNames";
 import { isBoss, newShooter, playerVolley, radiusOf, SHOOTER, shooterAt, shotEvery, stepShooter, type Enemy, type ShooterState } from "./shooter";
 import { gunDue, keptShape, nextGun, warnedOf, withGun } from "./shooterDrops";
@@ -162,6 +162,7 @@ describe("mini bosses", () => {
           if (state.bullets.length === 0) expect(state.enemies[0].attack?.kind).toBe(attack);
           warned += FRAME;
         }
+        expect(state.bullets.length).toBeGreaterThan(0);
         expect(warned).toBeGreaterThanOrEqual(BOSSES[kind].tell);
       });
     }
@@ -228,11 +229,19 @@ describe("a kept or part-way run", () => {
   test("the gun, the pickup and a boss's fight all come back as they were", () => {
     for (const preview of SHOOTER_PREVIEWS) {
       const state = previewShooter(preview, BOARD.width, BOARD.height);
-      const saved = encodeKept({ format: 1, kind: "shooter", version: keptVersion("shooter"), owner: null, savedAt: 1, state });
+      const saved = encodeKept({ format: keptFormat("shooter"), kind: "shooter", version: keptVersion("shooter"), owner: null, savedAt: 1, state });
       const back = withGun(decodeKept(saved, "shooter")?.state as ShooterState);
       expect(back).toEqual(state);
       expect(stepShooter(back, FRAME)).toEqual(stepShooter(state, FRAME));
     }
+  });
+
+  test("a save from before the bosses is read, and an app from then lets a new one go", () => {
+    const save = (format: number) => encodeKept({ format, kind: "shooter", version: keptVersion("shooter"), owner: null, savedAt: 1, state: at(0) });
+    expect(decodeKept(save(1), "shooter")?.state).toEqual(at(0));
+    // That app reads format 1 only, and has no picture for a boss.
+    expect(keptFormat("shooter")).toBeGreaterThan(1);
+    expect(decodeKept(save(keptFormat("shooter") + 1), "shooter")).toBeNull();
   });
 
   test("a run kept before guns were won goes on with the gun its score would have won", () => {

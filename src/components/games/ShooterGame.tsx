@@ -146,7 +146,7 @@ const BossSigns = ({ enemy, still }: { enemy: Enemy; still: boolean }) => {
   const share = Math.max(0, enemy.hp / (enemy.carrier?.hp ?? enemy.hp));
   return (
     <>
-      <View testID="shooter-boss-hp" style={[styles.hp, { transform: [{ translateX: enemy.x - HP_WIDTH / 2 }, { translateY: enemy.y - radius - 24 }] }]}>
+      <View testID={`shooter-hp-${kind}`} style={[styles.hp, { transform: [{ translateX: enemy.x - HP_WIDTH / 2 }, { translateY: enemy.y - radius - 24 }] }]}>
         <View style={[styles.hpLeft, { width: (HP_WIDTH - 4) * share }]} />
       </View>
       {left > 0 ? (
@@ -275,7 +275,9 @@ export const ShooterGame = ({
   shooterMeter?: boolean;
   autoplay?: number;
 }) => {
-  const session = useGameSession<ShooterState>("shooter", { fresh: FRESH_SHOOTER, carryOn: withGun });
+  // A test build's practice run or still moment never carries on the player's own run.
+  const practice = !!startScore || !!autoplay || !!shooterScene;
+  const session = useGameSession<ShooterState>("shooter", { fresh: practice ? undefined : FRESH_SHOOTER, carryOn: withGun });
   const { run, setRun, phase } = session;
   const [board, setBoard] = useState<Size | null>(null);
   const { width, height } = board ?? PHONE_BOARD;
@@ -289,7 +291,7 @@ export const ShooterGame = ({
     if (gun && gun !== "single") hapticSelect();
   }, [gun]);
   const [scale, setScale] = useState(1);
-  const latest = useLatest({ session, width, height, scale, startScore, practice: !!startScore || !!autoplay, posed: !!shooterScene });
+  const latest = useLatest({ session, width, height, scale, startScore, practice, posed: !!shooterScene });
   const keys = useRef(new Set<string>());
 
   const running = phase === "playing" && active && !session.paused;
