@@ -276,7 +276,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   };
   if (row) await ctx.db.patch("plainsProfiles", row._id, next);
   else await ctx.db.insert("plainsProfiles", { email, ...next });
-  return { level: next.level, exp: next.exp, batch: claim.batch, lost: after.lost, spoils, gear, ...(Object.keys(progressed.quests).length > 0 ? { quests: progressed.quests } : {}), ...replaced };
+  return { level: next.level, exp: next.exp, batch: claim.batch, lost: after.lost, spoils, gear, ...(Object.keys(progressed.quests).length > 0 ? { quests: progressed.quests } : {}), ...(isDungeon(map) && saved.temple ? { wonOn: saved.temple.day } : {}), ...replaced };
 };
 
 const claimArgs = {
@@ -297,7 +297,7 @@ const claimArgs = {
   combat: v.optional(plainsCombatValidator),
 };
 
-const savedResult = v.object({ level: v.number(), exp: v.number(), batch: v.number(), lost: v.number(), spoils: v.record(v.string(), v.number()), gear: v.optional(v.record(v.string(), v.number())), quests: v.optional(v.record(v.string(), questShown)), replaced: v.optional(v.boolean()) });
+const savedResult = v.object({ level: v.number(), exp: v.number(), batch: v.number(), lost: v.number(), spoils: v.record(v.string(), v.number()), gear: v.optional(v.record(v.string(), v.number())), quests: v.optional(v.record(v.string(), questShown)), replaced: v.optional(v.boolean()), wonOn: v.optional(v.string()) });
 
 const claimedResult = v.object({
   level: v.number(),

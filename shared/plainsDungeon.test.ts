@@ -465,7 +465,7 @@ test("when someone leaves for good, the idol wakes with the health for those sti
   const top = () => field.monsters.find((m) => isIdol(m.kind))?.top;
   expect(top()).toBe(dungeonHp(IDOL_KIND, LEVEL, 3));
   removeFighter(field, "p2");
-  leaveDungeon(run);
+  leaveDungeon(run, "p2");
   toIdolFrom(field);
   expect(top()).toBe(dungeonHp(IDOL_KIND, LEVEL, 2));
 });

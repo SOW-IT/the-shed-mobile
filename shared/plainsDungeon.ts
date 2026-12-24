@@ -108,6 +108,7 @@ export type DungeonRun = {
   wonOn: Record<string, string>;
   rewards: Record<string, DungeonReward>;
   gone: Record<string, number>;
+  left: Record<string, number>;
   owed: Record<string, true>;
   helped: Record<string, number>;
 };
@@ -151,6 +152,7 @@ export const startDungeon = (start: DungeonStart, now: number): DungeonRun => ({
   wonOn: {},
   rewards: {},
   gone: {},
+  left: {},
   owed: {},
   helped: {},
 });
@@ -164,8 +166,19 @@ export const isWithParty = (run: Pick<DungeonRun, "chamber">, ground: DungeonGro
   const { box } = roomNow(run, ground);
   return x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ;
 };
-export const leaveDungeon = (run: DungeonRun) => {
+export const leaveDungeon = (run: DungeonRun, id: string) => {
+  const before = run.size;
   run.size = sizeOf(run.size - 1);
+  run.left[id] = before - run.size;
+};
+export const returnToDungeon = (run: DungeonRun, id: string) => {
+  run.size = sizeOf(run.size + (run.left[id] ?? 0));
+  delete run.left[id];
+};
+export type DungeonPaid = Pick<DungeonRun, "id" | "wonAt" | "rewards" | "owed">;
+export const paidIn = ({ id, wonAt, rewards, owed }: DungeonRun): DungeonPaid => ({ id, wonAt, rewards, owed });
+export const wonLater = (run: DungeonRun, id: string, day: string | undefined) => {
+  if (day !== undefined && day > (run.wonOn[id] ?? "")) run.wonOn[id] = day;
 };
 const mayReturn = (run: DungeonRun, now: number) => Object.keys(run.gone).filter((id) => now - run.gone[id] < DUNGEON_GONE_MS);
 

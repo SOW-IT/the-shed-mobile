@@ -5,7 +5,7 @@ import { leaveRun, templeRoom } from "./plainsDungeon";
 import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import { reachLevel } from "../test/plainsLevel";
-import { expToNext, layoutRound, type Field, maxHp, PLAINS, STEP_MS } from "../shared/plains";
+import { CHECKPOINT_MS, expToNext, layoutRound, type Field, maxHp, PLAINS, STEP_MS } from "../shared/plains";
 import { DUNGEON_GATHER_MS, DUNGEON_MASK, DUNGEON_ONWARD_MS, DUNGEON_READY_MS, DUNGEON_WAVES, IDOL_KIND, idolExp, winDungeon, type DungeonKit, type DungeonRun } from "../shared/plainsDungeon";
 import { signedHeaders } from "../shared/plainsSignature";
 import { KEEP_RUN_MS, PlainsRoom, type Saved, type ServerMessage } from "../shared/plainsRoom";
@@ -452,6 +452,8 @@ test("in the room: a phone put away keeps its place in the run, while pressing L
   expect([running().run.size, running().run.gone]).toEqual([2, {}]);
   await room.message("ben", JSON.stringify({ t: "leave", fled: false }));
   expect([running().run.size, running().run.gone]).toEqual([1, {}]);
+  await enter("ben", true);
+  expect(running().run.size).toBe(2);
 });
 
 test("in the room: a win pays by the day it happens, and coming back shows what was won without paying again", async () => {
@@ -543,4 +545,47 @@ test("a party asked earlier but let in later isn't older than the one that had i
   await as.anna.mutation(api.world.travel, { to: "temple" });
   const joined = await t.query(internal.plains.joinFor, { userId: ids.anna, map: "temple" });
   expect(joined?.dungeon?.run.since).toBeGreaterThanOrEqual(early + 5_000);
+});
+
+test("in the room: someone cut off as the idol falls is paid once, even after the room shut down", async () => {
+  const { t, ids, room, enter, pass, running } = await inTheTemple(1);
+  const profile = async () => await t.run(async (ctx) => await ctx.db.query("plainsProfiles").withIndex("by_email", (q) => q.eq("email", emailOf("ben"))).unique());
+  await enter("anna");
+  await enter("ben");
+  room.closed("ben");
+  const { field, run } = running();
+  winNow(field, run);
+  await t.run(async (ctx) => {
+    for (const row of await ctx.db.query("plainsDungeonRuns").take(5)) await ctx.db.patch("plainsDungeonRuns", row._id, { status: "over" });
+  });
+  room.closed("anna");
+  pass(KEEP_RUN_MS + 40_000, []);
+  expect(room.current).toBeNull();
+  for (let i = 0; i < 2; i++) {
+    await enter("ben", true);
+    pass(200, ["ben"]);
+    expect(running().run.rewards[ids.ben]).toMatchObject({ first: true });
+    room.closed("ben");
+    await vi.waitFor(async () => expect((await profile())?.temple?.wins).toBe(1));
+    pass(KEEP_RUN_MS + 40_000, []);
+    expect(room.current).toBeNull();
+  }
+});
+
+test("in the room: any save tells the run of a win that landed from another copy", async () => {
+  const { t, ids, room, enter, pass, running } = await inTheTemple(1);
+  await enter("anna");
+  await enter("ben");
+  const { run } = running();
+  const day = sydneyDayKey(Date.now());
+  await t.run(async (ctx) => {
+    const row = await ctx.db.query("plainsProfiles").withIndex("by_email", (q) => q.eq("email", emailOf("anna"))).unique();
+    if (row) await ctx.db.patch("plainsProfiles", row._id, { temple: { day, wins: 1 } });
+  });
+  expect(run.wonOn[ids.anna]).toBeUndefined();
+  const player = room["players"].get("anna");
+  if (!player) throw new Error("anna isn't in the room");
+  player.pending = { ...player.pending, kills: 1, killsBy: { skeleton: 1 } };
+  pass(CHECKPOINT_MS + 1000);
+  await vi.waitFor(() => expect(run.wonOn[ids.anna]).toBe(day));
 });
