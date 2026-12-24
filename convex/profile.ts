@@ -8,7 +8,7 @@ import {
   QueryCtx,
 } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { Doc } from "./_generated/dataModel";
+import { Doc, Id } from "./_generated/dataModel";
 import { assignmentsOf, departmentsOf, divisionsOf } from "../shared/flow";
 import {
   currentStaffYear,
@@ -188,10 +188,29 @@ export const generateAvatarUploadUrl = mutation({
   },
 });
 
+const UPLOAD_GOOD_FOR_MS = 10 * 60 * 1000;
+
+/** A photo is one just uploaded for this: an image that nobody else's profile already uses. */
+const isFreshPhoto = async (ctx: MutationCtx, storageId: Id<"_storage">, userId: Id<"users">) => {
+  const file = await ctx.db.system.get("_storage", storageId);
+  if (!file || Date.now() - file._creationTime > UPLOAD_GOOD_FOR_MS) return false;
+  if (file.contentType && !file.contentType.startsWith("image/")) return false;
+  const usedBy = await ctx.db
+    .query("users")
+    .withIndex("by_avatarId", (q) => q.eq("avatarId", storageId))
+    .take(2);
+  return usedBy.every((user) => user._id === userId);
+};
+
 export const setAvatar = mutation({
   args: { storageId: v.id("_storage") },
   handler: async (ctx, args) => {
     const user = await requireOwnUser(ctx);
+    // Sent twice, the second changes nothing.
+    if (user.avatarId === args.storageId) return null;
+    if (!(await isFreshPhoto(ctx, args.storageId, user._id))) {
+      throw new ConvexError("We couldn't use that photo. Please choose it again.");
+    }
     if (user.avatarId && (await ctx.db.system.get("_storage", user.avatarId))) {
       await ctx.storage.delete(user.avatarId);
     }
