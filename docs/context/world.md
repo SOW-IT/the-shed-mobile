@@ -578,7 +578,7 @@ times a level to 16,437 at level 30, and 1.09 times a level to 84,515 at level 4
 (20% smaller to level 30 and slower growing from there since 9 Dec 2026; quests
 still pay what they did on the old bar). Hunting on the right map, each level takes a bit longer than
 the last, except levels 20, 30, 40, 50, 60 and 70, quicker than the one before because of their new class
-weapons (the levelling review, 6 Dec 2026; the weapon tier spread, 8 Dec 2026; stronger weapons, 23 Dec 2026).
+weapons (the levelling review, 6 Dec 2026; the weapon tier spread, 8 Dec 2026; stronger weapons, 24 Dec 2026).
 Since 17 Dec 2026 the first level on a new map of the main road is also quicker than the one before:
 Lv. 35 by about 4%, 52 by 8%, 65 by 7% and 73 by 4%. Its higher monsters had slowed it by taking 5% less a level
 above you, and that rule went with the skills rework (docs/plains/plans/skills-layer3.md, round 2 Q3).
@@ -595,9 +595,9 @@ the green and blue snails), which hit as before so a new player's first
 minutes feel the same (Daniel, 18 Dec 2026). A monster's EXP comes from its level alone
 (`monsterExp`): 4 at level 1, about 23% more for each level up to 25 at level
 10 (rounded: 4, 6, 9, 13, 20 at levels 1, 3, 5, 7, 9), then 10% more for each
-level above; from level 20 a monster gives less again, by as much as the
-stronger weapons of 23 Dec 2026 shortened its fight (`killExpShare`: 3% less at
-level 20, 27% at 70). Your own level never changes it. Your hits knock a monster
+level above; from level 20 a monster gives less again, by 35% of what the
+stronger weapons of 24 Dec 2026 took off its fight (`killExpShare`: 0.5% less at
+level 20, 7% at 70). Your own level never changes it. Your hits knock a monster
 back further the more of its health they take and the higher your level is
 above it, and less when it is above you (`knockScale`).
 
@@ -605,10 +605,10 @@ above it, and less when it is above you (`knockScale`).
 How a hit grows with your level: (weapon + 2 a level) x 1.05 a level from
 Lv. 1 (`swordDamage`, 17 Dec 2026; before, +1 a level and 5% a level from
 Lv. 20). A monster's HP grows by as much at its level (`hitGrowth`), times the
-**Tree's power** there. The weapons from Lv. 20 have hit harder since 23 Dec
-2026, each 18% more than the one before it in the same hands, and monster HP
+**Tree's power** there. The weapons from Lv. 20 have hit harder since 24 Dec
+2026, each 16% more than the one before it in the same hands, and monster HP
 stayed, so a monster of your level falls sooner the higher you are and gives
-that much less EXP (`killExpShare`). Numbers from 10,000 float over a hit short: "12.4K", "640K",
+a little less EXP (`killExpShare`). Numbers from 10,000 float over a hit short: "12.4K", "640K",
 "1.2M" (`damageNumber`).
 
 **Tree's power**:

@@ -34,7 +34,7 @@ const basicHit = (level: number, build: Build) => {
   return ((min + max) / 2) * basicShareOf(job) * (1 + critChanceOf(job) * (critMultiplierOf(job) - 1));
 };
 /** Each class's basic hits on the lobster at Lv. 30 (2.2, 2.2, 2.4 and 1.7 before the stronger weapons of 23 Dec 2026). */
-const LOBSTER_HITS = { mage: 2, archer: 2, rogue: 2.3, warrior: 1.6 };
+const LOBSTER_HITS = { mage: 2.1, archer: 2.1, rogue: 2.3, warrior: 1.6 };
 /** Every monster's HP as it was on 23 Dec 2026, before the weapons got stronger (Daniel: "let monster stay the same"). */
 const HP_ON_23_DEC: Record<MonsterKind, number> = {
   "green-snail": 24, "blue-snail": 58, "red-snail": 109, stump: 191, mushroom: 341, slime: 455,
@@ -68,8 +68,8 @@ describe("basic hits to kill a monster around your level", () => {
     expect(Object.fromEntries(Object.entries(MONSTERS).map(([kind, { hp }]) => [kind, hp]))).toEqual(HP_ON_23_DEC);
   });
 
-  test("a monster's EXP drops by as much as its fight got shorter, from Lv. 20, bosses too (Daniel, 23 Dec 2026: \"to offset, make the monsters in the higher level give less exp scale based on how fast they are killed\")", () => {
-    expect([1, 10, 19, 20, 30, 40, 50, 60, 70].map((level) => Math.round((killExpShare(level) - 1) * 100) + 0)).toEqual([0, 0, 0, -3, -7, -12, -17, -22, -27]);
+  test("a monster's EXP drops by 35% of what its fight got shorter, from Lv. 20, bosses too (Daniel, 23 Dec 2026: \"make the monsters in the higher level give less exp scale based on how fast they are killed\"; 24 Dec: \"let the exp not reduce as much so that it is still 30ish hours\")", () => {
+    expect([1, 10, 19, 20, 30, 40, 50, 60, 70].map((level) => Math.round((killExpShare(level) - 1) * 100) + 0)).toEqual([0, 0, 0, -1, -1, -3, -4, -6, -7]);
     for (const [kind, { level, exp }] of Object.entries(MONSTERS)) expect(exp, kind).toBe(Math.round(MONSTERS_BEFORE[kind as MonsterKind].exp * killExpShare(level)));
     const byLevel = [...REGULAR].sort((a, b) => MONSTERS[a].level - MONSTERS[b].level).map((kind) => MONSTERS[kind].exp);
     expect(byLevel).toEqual([...byLevel].sort((a, b) => a - b));
@@ -125,7 +125,7 @@ describe("basic hits to kill a monster around your level", () => {
   });
 
   // The Giant Snail is left out: it is the class quest's, met alone at Lv. 10, and takes 30.
-  test("a boss takes 39 to 100 average weapon hits at its own level (52 to 100 until 23 Dec 2026: the weapons got stronger and the bosses stayed, \"let monster stay the same\"), the Sand Wyrm as many as the Great Yeti (Daniel, 13 Dec: \"sand wyrm should be suggested scaling similar to the other bosses\")", () => {
+  test("a boss takes 42 to 100 average weapon hits at its own level (52 to 100 until 23 Dec 2026: the weapons got stronger and the bosses stayed, \"let monster stay the same\"), the Sand Wyrm as many as the Great Yeti (Daniel, 13 Dec: \"sand wyrm should be suggested scaling similar to the other bosses\")", () => {
     const hits = (boss: MonsterKind) => {
       const { level, hp } = MONSTERS[boss];
       const { min, max } = swordDamage(level, bestWeapon(level, "warrior"));
@@ -133,28 +133,28 @@ describe("basic hits to kill a monster around your level", () => {
       return Math.ceil(hp / (((min + max) / 2) * treePower(level)) - 0.01);
     };
     const bosses = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => isBossKind(kind) && kind !== GIANT_SNAIL_KIND);
-    expect(Object.fromEntries(bosses.map((boss) => [boss, hits(boss)]))).toEqual({ "giant-monkey": 100, "giant-bull": 85, "golem-king": 63, "great-yeti": 47, "sand-wyrm": 47, "crystal-spider": 47, "runaway-engine": 39 });
+    expect(Object.fromEntries(bosses.map((boss) => [boss, hits(boss)]))).toEqual({ "giant-monkey": 100, "giant-bull": 86, "golem-king": 64, "great-yeti": 48, "sand-wyrm": 50, "crystal-spider": 50, "runaway-engine": 42 });
   });
 
-  test("the Sand Wyrm at Lv. 63 on basic attacks that all land: 25 to 60 seconds alone, about 9 for a party of one of each class (30 to 75 and 12 until the stronger weapons of 23 Dec 2026)", () => {
+  test("the Sand Wyrm at Lv. 63 on basic attacks that all land: 25 to 65 seconds alone, about 9 for a party of one of each class (30 to 75 and 12 until the stronger weapons of 23 Dec 2026)", () => {
     const dps = JOB_IDS.map((job) => basicDps({ level: 63, job, gear: { ...BARE, sword: bestWeapon(63, job) } }) * treePower(63));
     const { hp } = MONSTERS["sand-wyrm"];
     for (const each of dps) {
       expect(hp / each).toBeGreaterThan(25);
-      expect(hp / each).toBeLessThan(60);
+      expect(hp / each).toBeLessThan(65);
     }
     expect(hp / dps.reduce((a, b) => a + b, 0)).toBeGreaterThan(8);
     expect(hp / dps.reduce((a, b) => a + b, 0)).toBeLessThan(11);
   });
 
-  test("the curve: a hit is (weapon + 2 a level) x 1.05 a level from Lv. 1 (round 3 Q1), so Lv. 75's weapon hits about 13,100 (9,700 before 23 Dec 2026)", () => {
+  test("the curve: a hit is (weapon + 2 a level) x 1.05 a level from Lv. 1 (round 3 Q1), so Lv. 75's weapon hits about 12,100 (9,700 before 23 Dec 2026)", () => {
     const { min, max } = GEAR["starter-sword"].damage ?? { min: 0, max: 0 };
     expect(swordDamage(1)).toEqual({ min, max });
     const warlord = GEAR["warlord-greatsword"].damage ?? { min: 0, max: 0 };
     expect(swordDamage(40, "warlord-greatsword")).toEqual({ min: Math.round((warlord.min + 2 * 39) * 1.05 ** 39), max: Math.round((warlord.max + 2 * 39) * 1.05 ** 39) });
     const top = swordDamage(75, bestWeapon(75, "warrior"));
-    expect((top.min + top.max) / 2).toBeGreaterThan(12500);
-    expect((top.min + top.max) / 2).toBeLessThan(13500);
+    expect((top.min + top.max) / 2).toBeGreaterThan(11600);
+    expect((top.min + top.max) / 2).toBeLessThan(12600);
   });
 
   test("Daniel's case, the Lv. 30 against the Lv. 16 lobster (\"let the lvl 30 kill in 2 hits\", settled as it is at 7:18pm): basic attacks alone, under 2.5 hits for the average class", () => {
@@ -163,12 +163,12 @@ describe("basic hits to kill a monster around your level", () => {
     expect(Object.values(hits).reduce((a, b) => a + b, 0) / JOB_IDS.length).toBeLessThan(2.5);
   });
 
-  test("Daniel's own case from 10 Dec, a Lv. 50 on a Lv. 47 scorpion, at the new curve: a basic hit of about 2,400 to 3,600, and the scorpion still 4 to 6 hits", () => {
+  test("Daniel's own case from 10 Dec, a Lv. 50 on a Lv. 47 scorpion, at the new curve: a basic hit of about 2,300 to 3,500, and the scorpion still 4 to 6.5 hits", () => {
     for (const job of JOB_IDS) {
-      expect(basicHit(50, job), job).toBeGreaterThan(2400);
-      expect(basicHit(50, job), job).toBeLessThan(3600);
+      expect(basicHit(50, job), job).toBeGreaterThan(2300);
+      expect(basicHit(50, job), job).toBeLessThan(3500);
       expect(MONSTERS.scorpion.hp / fightHit(50, job), job).toBeGreaterThan(4);
-      expect(MONSTERS.scorpion.hp / fightHit(50, job), job).toBeLessThan(6);
+      expect(MONSTERS.scorpion.hp / fightHit(50, job), job).toBeLessThan(6.5);
     }
   });
 });

@@ -3303,17 +3303,18 @@ Daniel, 23 Dec: "reduce all quests coins by 30% again". The same rule as 15 Dec,
 
 Daniel, 23 Dec: "the weapons should scale more with level, give me drafts of what it would look like", then of 15%,
 25% and 40% a tier, "18% is good"; on the monsters, "let monster stay the same", and "to offset, make the monsters in the
-higher level give less exp scale based on how fast they are killed".
+higher level give less exp scale based on how fast they are killed". 24 Dec, once the hours were counted: "make the
+weapons scale 16% but let the exp not reduce as much so that it is still 30ish hours".
 
-- **The weapons** (`GEAR`, all four classes alike): Lv. 20 35-42 (was 33-40), Lv. 30 51-61 (44-52), Lv. 40 74-86 (57-66),
-  Lv. 50 105-120 (72-82), Lv. 60 145-163 (89-100), Lv. 70 196-217 (108-120). In the same hands each hits 17% to 18% harder
+- **The weapons** (`GEAR`, all four classes alike): Lv. 20 34-41 (was 33-40), Lv. 30 48-57 (44-52), Lv. 40 68-79 (57-66),
+  Lv. 50 94-108 (72-82), Lv. 60 128-144 (89-100), Lv. 70 170-190 (108-120). In the same hands each hits 16% harder
   than the tier before (14%, 12%, 11%, 10%, 9% and 8% before). Up to Lv. 10, and every price, as they were. This
   replaces the "one wider, one further" rule of 8 Dec.
 - **Monsters' HP and hits** are as they were: `hitGrowth` reads the weapons from before (`WEAPONS_BEFORE`), not `GEAR`.
-  Bosses fall sooner too: the Runaway Engine takes 39 average weapon hits at its level (52 before).
-- **EXP** (`killExpShare`): each monster's, bosses too, times its level's old hit over its new one: 3% less at Lv. 20, 7%
-  at 30, 12% at 40, 17% at 50, 22% at 60 and 27% at 70. Quest EXP still reads the EXP from before, and Convex's claim
+  Bosses fall sooner too: the Runaway Engine takes 42 average weapon hits at its level (52 before).
+- **EXP** (`killExpShare`): each monster's, bosses too, drops by 35% (`EXP_CUT_SHARE`) of what its fight got shorter: 0.5%
+  less at Lv. 20, 1% at 30, 3% at 40, 4% at 50, 6% at 60 and 7% at 70. Quest EXP still reads the EXP from before, and Convex's claim
   ceiling keeps it (`LEGACY_EXP_PER_KILL`) for rooms still on the old numbers. The cut goes by the monster's level.
-- **The pace**: Lv. 20 to 75 is about 36 hours of hunting (34.4 before): the walk between kills is as long as it was.
+- **The pace**: PACE_TODO
 - **Older apps** show the old weapon numbers in the shop and the Bag until they update. The room works out every hit,
   HP bar and EXP, so those are right on every phone.
