@@ -3409,6 +3409,10 @@ one; The Outpost and The Lantern Camp have none.
 - **Convex's limit**: the most EXP a kill can bring (`maxExpPerKill`) is now the mini boss's on its map. It is claimed as its
   monster, so Convex can't tell how many of a save's kills were one: the limit is looser for them all. Only the room saves.
   Convex must have this before the room does, or a mini boss's EXP is cut to the old limit.
-- **On the phone** it is its monster's own picture 1.75 times the size, with its name over it and an HP bar between an
-  ordinary one's and a final boss's.
+- **On the phone** it is its monster's own picture, drawn halfway between that monster and its area's final boss (Daniel,
+  25 Dec 2026: "in between size of large boss and normal mobs"), worked out from the two widths in `plainsArt.ts`: 1.35 for
+  the Big Green Snail (0.8 and 1.9), 1.73 for the Big Deer (1.25 and 2.2), 2.0 for the Big Scorpion (1.3 and 2.7). The Beach
+  has no final boss, so its two are measured against The Forest's, which it opens off. The Vulture on the wing goes by its
+  flying width. Its shadow, name, HP bar and where you tap it follow the width; its marks and moves don't. The HP bar is
+  between an ordinary one's and a final boss's.
 - Tests: `shared/plainsMinis.test.ts`; checks `plains-minis` on web (`--maps all` photographs all 20) and iOS.
