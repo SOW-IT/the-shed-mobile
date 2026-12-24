@@ -49,7 +49,7 @@ describe("The Highlands 3 no longer joins The Desert 1 (Daniel, 11 Dec: \"for hi
         queue.push(to);
       }
     }
-    expect([...seen].sort()).toEqual([...PLAINS_MAPS].sort());
+    expect([...seen].sort()).toEqual(PLAINS_MAPS.filter((map) => map !== "temple").sort());
     for (const map of PLAINS_MAPS)
       for (const portal of PLAINS[map].portals) if (PLAINS_MAPS.includes(portal.to as PlainsMap)) expect(PLAINS[portal.to as PlainsMap].portals.some((p) => p.to === map), `${map} -> ${portal.to}`).toBe(true);
   });

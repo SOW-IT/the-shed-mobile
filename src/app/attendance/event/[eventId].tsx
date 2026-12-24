@@ -1335,7 +1335,7 @@ export default function EventAttendanceScreen() {
     <Screen
       title={event.name}
       subtitle="Attendance"
-      onBack={() => router.back()}
+      onBack={() => backOr(router, "/attendance")}
       toast={toast}
       maxWidth={840}
       stickyHeaderIndices={twoColumn ? undefined : [1]}
@@ -1500,7 +1500,7 @@ export default function EventAttendanceScreen() {
       <CreateEventSheet
         visible={eventEditOpen}
         onClose={() => setEventEditOpen(false)}
-        onDeleted={() => router.back()}
+        onDeleted={() => backOr(router, "/attendance")}
         subgroup={event.subgroups[0] ?? SOW_SUBGROUP}
         subgroups={subgroups}
         event={event}

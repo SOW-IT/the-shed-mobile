@@ -273,6 +273,7 @@ const WATER: Record<Place, readonly Water[]> = {
   metro2: [],
   metro3: [],
   metro4: [],
+  temple: [],
   home: [],
   backyard: [],
 };
@@ -428,8 +429,9 @@ export const OBSTACLES = [
 ] as const;
 export type Obstacle = { id: string; x: number; z: number; rx: number; rz: number };
 
-export const PLACES = ["garden", "chapel", "campfire", "cafe", "beach", "library", "plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4"] as const;
+export const PLACES = ["garden", "chapel", "campfire", "cafe", "beach", "library", "plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "temple"] as const;
 export type PublicPlace = (typeof PLACES)[number];
+export const TEMPLE = "temple";
 export const HOME = "home";
 export const BACKYARD = "backyard";
 export type PrivatePlace = typeof HOME | typeof BACKYARD;
@@ -474,6 +476,7 @@ export const PLACE_TITLES: Record<Place, string> = {
   metro2: "The Metro 2",
   metro3: "The Metro 3",
   metro4: "The Metro 4",
+  temple: "The Sunken Temple",
   home: "Home",
   backyard: "Backyard",
 };
@@ -570,6 +573,7 @@ export const PLACE_OBSTACLES: Record<Place, readonly Obstacle[]> = {
   metro2: [],
   metro3: [],
   metro4: [],
+  temple: [],
   home: [],
   backyard: [...PLOT_OBSTACLES, ...PEN_OBSTACLES],
 };
@@ -712,6 +716,7 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
     { to: "metro4", x: 0, z: -10 },
   ],
   metro4: [{ to: "metro3", x: 0, z: 7 }],
+  temple: [{ to: "outpost", x: 0, z: 7 }],
   cavecamp: [
     { to: "caverns1", x: 0, z: 7 },
     { to: "caverns2", x: 0, z: -10 },
@@ -746,7 +751,7 @@ const OLD_WAYS: readonly (readonly [Place, Place])[] = [
 ];
 const oldWay = (from: Place, to: Place) => OLD_WAYS.some(([a, b]) => a === from && b === to);
 
-export const FIELD_PLACES = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4"] as const satisfies readonly Place[];
+export const FIELD_PLACES = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "temple"] as const satisfies readonly Place[];
 const isField = (place: Place) => (FIELD_PLACES as readonly Place[]).includes(place);
 
 const OLD_APPS_SEE: Partial<Record<Place, Place>> = Object.fromEntries(FIELD_PLACES.map((field) => [field, WORLD_PLACE]));
@@ -764,7 +769,7 @@ export const canTravel = (from: Place, to: Place, homeExit: Place): boolean => {
   );
 };
 
-export const canTeleport = (from: Place, to: Place) => from !== to && (to === WORLD_PLACE || isField(to));
+export const canTeleport = (from: Place, to: Place) => from !== to && to !== TEMPLE && (to === WORLD_PLACE || isField(to));
 
 export type Seat = { id: string; x: number; z: number; heading: number; height: number };
 
@@ -896,6 +901,7 @@ export const SEATS: Record<Place, readonly Seat[]> = {
   metro2: [],
   metro3: [],
   metro4: [],
+  temple: [],
   home: [],
   backyard: [],
 };
@@ -950,6 +956,7 @@ export const STANDS: Record<Place, readonly Stand[]> = {
   metro2: [],
   metro3: [],
   metro4: [],
+  temple: [],
   home: [],
   backyard: [],
 };

@@ -100,6 +100,7 @@ import type * as pagination from "../pagination.js";
 import type * as photo from "../photo.js";
 import type * as plains from "../plains.js";
 import type * as plainsCombatData from "../plainsCombatData.js";
+import type * as plainsDungeon from "../plainsDungeon.js";
 import type * as plainsHudData from "../plainsHudData.js";
 import type * as plainsParty from "../plainsParty.js";
 import type * as plainsRest from "../plainsRest.js";
@@ -234,6 +235,7 @@ declare const fullApi: ApiFromModules<{
   photo: typeof photo;
   plains: typeof plains;
   plainsCombatData: typeof plainsCombatData;
+  plainsDungeon: typeof plainsDungeon;
   plainsHudData: typeof plainsHudData;
   plainsParty: typeof plainsParty;
   plainsRest: typeof plainsRest;
