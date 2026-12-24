@@ -13,22 +13,24 @@ const PAD = 0.35;
 const TREE_TRUNK = 0.45;
 /** No step goes in toward a gate nearer than this: its pad takes you at 0.8 (PORTAL_REACH in shared/plains.ts). */
 export const GATE_CLEAR = 2.2;
+/** How far a walk that starts nearer a wall or a trunk than PAD may go before it is clear of it. */
+const TIGHT = 1.5;
 const STEPS = [
   [1, 0], [-1, 0], [0, 1], [0, -1],
   [1, 1], [1, -1], [-1, 1], [-1, -1],
 ];
 
-const inBlock = (block, x, z) =>
+const inBlock = (block, x, z, pad) =>
   block.shape === "box"
-    ? x > block.minX - PAD && x < block.maxX + PAD && z > block.minZ - PAD && z < block.maxZ + PAD
-    : ((x - block.x) / (block.rx + PAD)) ** 2 + ((z - block.z) / (block.rz + PAD)) ** 2 < 1;
+    ? x > block.minX - pad && x < block.maxX + pad && z > block.minZ - pad && z < block.maxZ + pad
+    : ((x - block.x) / (block.rx + pad)) ** 2 + ((z - block.z) / (block.rz + pad)) ** 2 < 1;
 
-/** Whether a fighter can stand at (x, z), gates aside. */
-export const standable = (ground, x, z) => {
+/** Whether a fighter can stand at (x, z) with `pad` to spare, gates aside. */
+export const standable = (ground, x, z, pad = PAD) => {
   const { edges, blocks = [], trees = [], crystals = [] } = ground;
-  if (x < edges.minX + PAD || x > edges.maxX - PAD || z < edges.minZ + PAD || z > edges.maxZ - PAD) return false;
-  if (blocks.some((block) => inBlock(block, x, z))) return false;
-  return [...trees, ...crystals].every((tree) => Math.hypot(x - tree.x, z - tree.z) >= TREE_TRUNK + PAD);
+  if (x < edges.minX + pad || x > edges.maxX - pad || z < edges.minZ + pad || z > edges.maxZ - pad) return false;
+  if (blocks.some((block) => inBlock(block, x, z, pad))) return false;
+  return [...trees, ...crystals].every((tree) => Math.hypot(x - tree.x, z - tree.z) >= TREE_TRUNK + pad);
 };
 
 /** Whether a step from `from` to `to` goes in toward a gate within GATE_CLEAR. Out from one is fine, however near. */
@@ -41,7 +43,9 @@ export const towardGate = (ground, from, to) =>
 /**
  * The cells from `from` to a spot within `near` of `to` (and, with `far`, no nearer than `far`), as spots, the first
  * one being `from` itself; null when there is no way. Breadth first over the 8 neighbours, so the way is one of the
- * shortest in steps; a diagonal step must have both of its sides open, so the way never cuts a corner.
+ * shortest in steps; a diagonal step must have both of its sides open, so the way never cuts a corner. A monster can
+ * push a fighter flat against a wall, nearer than PAD, where no cell round it is open (plains-beach stood there until its
+ * time ran out on #1065): a way from such a spot may cross the ground by the wall, up to TIGHT, until it is clear.
  */
 export const pathTo = (ground, from, to, { near, far = 0 }) => {
   const { edges } = ground;
@@ -59,6 +63,12 @@ export const pathTo = (ground, from, to, { near, far = 0 }) => {
     }
     return open.get(key);
   };
+  const tight = !standable(ground, from.x, from.z);
+  const hugging = (key) => tight && (key === start || !isOpen(key % cols, Math.floor(key / cols)));
+  const byWall = (col, row) => {
+    const at = middle(col, row);
+    return Math.hypot(at.x - from.x, at.z - from.z) <= TIGHT && standable(ground, at.x, at.z, 0);
+  };
   const goal = (spot) => {
     const off = Math.hypot(spot.x - to.x, spot.z - to.z);
     return off <= near && off >= far;
@@ -73,10 +83,11 @@ export const pathTo = (ground, from, to, { near, far = 0 }) => {
     const col = key % cols;
     const row = (key - col) / cols;
     const here = key === start ? from : middle(col, row);
+    const free = hugging(key) ? (col, row) => isOpen(col, row) || byWall(col, row) : isOpen;
     for (const [dc, dr] of STEPS) {
       const next = (row + dr) * cols + (col + dc);
-      if (cameFrom.has(next) || !isOpen(col + dc, row + dr)) continue;
-      if (dc !== 0 && dr !== 0 && !(isOpen(col + dc, row) && isOpen(col, row + dr))) continue;
+      if (cameFrom.has(next) || !free(col + dc, row + dr)) continue;
+      if (dc !== 0 && dr !== 0 && !(free(col + dc, row) && free(col, row + dr))) continue;
       const there = middle(col + dc, row + dr);
       if (towardGate(ground, here, there)) continue;
       cameFrom.set(next, key);

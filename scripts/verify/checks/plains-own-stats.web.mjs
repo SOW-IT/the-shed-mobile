@@ -4,6 +4,8 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person, SKILLS_CLASSED } from "../../lib/sweepSeedData.mjs";
+import { monsterInView as walkToView } from "../../lib/plainsFighter.mjs";
+import { traceWalker } from "../../lib/plainsWalkToGate.mjs";
 import { plainsScale } from "../../lib/plainsZoom.mjs";
 
 const arg = (name) => {
@@ -119,8 +121,9 @@ const walkClearOfGate = async (page) => {
 };
 
 const lockAMonster = async (page) => {
-  await page.getByTestId("plains-monster").first().waitFor({ state: "attached" });
   for (let tries = 1; tries <= 2 * TRIES; tries += 1) {
+    // One person has 5 monsters on this whole map: with none drawn, up to the nearest, as a player would go.
+    if (!(await walkToView(page, "plains1"))) throw new Error("no monster came into view to lock on to");
     const sight = await page.evaluate(monsterInView, VIEWPORT);
     if (sight?.walk) {
       const keys = [Math.abs(sight.walk.dx) > 20 ? (sight.walk.dx > 0 ? "ArrowRight" : "ArrowLeft") : null, Math.abs(sight.walk.dy) > 20 ? (sight.walk.dy > 0 ? "ArrowDown" : "ArrowUp") : null].filter(Boolean);
@@ -206,6 +209,7 @@ const tapMe = async (page, relock) => {
 try {
   const context = await browser.newContext({ ...PINNED, viewport: VIEWPORT, deviceScaleFactor: 2 });
   await context.addInitScript(traceFrames);
+  await context.addInitScript(traceWalker);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
