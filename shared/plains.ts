@@ -519,7 +519,7 @@ type MonsterSpec = {
   tether?: number;
   /** It comes at you `angle` radians off to one side, then the other, turning every `everyMs`: never straight (the blossom hare, the petal mantis). */
   veers?: { angle: number; everyMs: number };
-  /** It runs straight over walls and rocks (the tile gecko). */
+  /** Walls and rocks don't stop it: the tile gecko runs over them, and the stray kite is blown over them on its string. */
   climbs?: true;
 };
 /**
@@ -1468,6 +1468,7 @@ export const MONSTERS_BEFORE: Record<MonsterKind, MonsterSpec> = {
     spoil: { id: "kite-ribbon", chance: 0.025 },
     gait: "float",
     tether: 5,
+    climbs: true,
     move: { kind: "lunge", windupMs: 1000, flightMs: 380, gapMs: { min: 5000, max: 8000 }, triggerRange: 4, reach: 4, radius: 0.6, damage: { min: 95, max: 107 }, knockback: 1, snaps: 3 },
   },
   "lantern-keeper": {
@@ -7217,7 +7218,8 @@ const onString = (m: Monster, to: Spot): Spot => {
 };
 /** Holds it to its string, whatever took it past the end: a knock, or the way round a tree. */
 const holdString = (field: Field, m: Monster) => {
-  if (MONSTERS[m.kind].tether !== undefined) Object.assign(m, inBounds(onString(m, m), field.map));
+  const held = onString(m, m);
+  if (held !== m) Object.assign(m, MONSTERS[m.kind].climbs ? held : inBounds(held, field.map));
 };
 /** How far it can go from where it is, heading `ux`, `uz`, before its string pulls tight. */
 const stringLeft = (m: Monster, ux: number, uz: number) => {
@@ -7611,10 +7613,10 @@ const flitToward = (m: Monster, to: Spot, now: number, map: PlainsMap): Spot => 
   const { veers } = MONSTERS[m.kind];
   if (veers && Math.hypot(to.x - m.x, to.z - m.z) > VEERS_FROM && clearWay(PLAINS[map].layout, m, to)) {
     const off = turned(m, to, veers.angle * (Math.floor((now + m.id * 173) / veers.everyMs) % 2 === 0 ? 1 : -1));
-    // Only where there is room to: veering at a wall, or at its corner on the way round, held it there.
+    // Only the clear spot just ahead: a far one can lie inside a wall, whose way round led it back where it came from.
     const way = Math.hypot(off.x - m.x, off.z - m.z);
     const ahead = { x: m.x + ((off.x - m.x) * VEERS_FROM) / way, z: m.z + ((off.z - m.z) * VEERS_FROM) / way };
-    return clearWay(PLAINS[map].layout, m, ahead) ? off : to;
+    return clearWay(PLAINS[map].layout, m, ahead) ? ahead : to;
   }
   if (MONSTERS[m.kind].gait !== "flutter") return to;
   // The changing part first: FNV barely moves for a change in the last character alone.

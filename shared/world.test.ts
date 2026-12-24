@@ -106,6 +106,7 @@ import {
   towardCamera,
 } from "./world";
 import { findPath } from "./worldPath";
+import { CLOSED_PLACES, isClosed } from "./closedPlaces";
 import { PLAINS_MAPS } from "./plains";
 
 describe("posAt", () => {
@@ -556,6 +557,16 @@ describe("places and the pads between them", () => {
     expect(canTeleport("plains2", HOME)).toBe(false);
     expect(canTeleport("plains1", "plains1")).toBe(false);
     expect([...FIELD_PLACES]).toEqual([...PLAINS_MAPS]);
+    for (const map of PLAINS_MAPS) if (!isClosed(map)) expect(canTeleport("garden", map), map).toBe(true);
+  });
+
+  test("a map that isn't open yet can't be teleported to, from anywhere: The Blossom Terraces (Fable on #1090)", () => {
+    expect([...CLOSED_PLACES]).toEqual(["terraces1", "terraces2", "terraces3", "terraces4"]);
+    for (const to of ["terraces1", "terraces2", "terraces3", "terraces4"] as const) for (const from of [...PLACES, HOME, BACKYARD] as const) expect(canTeleport(from, to), `${from} to ${to}`).toBe(false);
+  });
+
+  test("no gate leads from an open map to a closed one", () => {
+    for (const from of PLACES) if (!isClosed(from)) for (const pad of PORTALS[from]) expect(isClosed(pad.to), `${from} to ${pad.to}`).toBe(false);
   });
 
   test("you can only travel along a pad, or jump to the Garden or home from anywhere, and The Plains 1 goes where the Garden does for older apps", () => {

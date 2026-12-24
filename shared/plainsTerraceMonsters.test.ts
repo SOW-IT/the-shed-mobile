@@ -147,8 +147,8 @@ describe("the tile gecko", () => {
   });
 
   test("runs straight over a terrace wall, but flicks nothing off the top of one", () => {
-    const from = { x: 6, z: -8 };
-    const me = { x: 6, z: 0 };
+    const from = { x: 6, z: -4 };
+    const me = { x: 6, z: 4 };
     const { field } = fieldOn("terraces3", "tile-gecko", from, me);
     let crossed = false;
     run(field, 12_000, undefined, (m) => {

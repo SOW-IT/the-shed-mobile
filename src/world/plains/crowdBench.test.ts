@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { PLAINS } from "../../../shared/plains";
-import { crowdView, frameSample, uiFrame, uiRead, uiSample } from "./crowdBench";
+import { crowdView, frameSample, rotaView, uiFrame, uiRead, uiSample } from "./crowdBench";
 
 test("a fixed crowd moves, swings, lands hits and switches targets without despawning", () => {
   const start = crowdView(0, true);
@@ -60,4 +60,11 @@ test("the Metro warns, passes and clears once per lap, with no train on other ma
   expect(crowdView(3500, true, "metro1").trains).toBeUndefined();
   expect(crowdView(6000, false, "metro1").trains?.["0"]).toBe(arrival + 6000);
   expect(crowdView(3000, true, "forest1").trains).toBeUndefined();
+});
+
+test("a burst in a party's fight names whose it is, so another player's is drawn as theirs", () => {
+  const casters = new Set<string | undefined>();
+  for (const part of [0, 1, 2]) for (let elapsed = 0; elapsed < 30_000; elapsed += 100) for (const effect of rotaView(elapsed, "mountains3", part).effects) if (effect.kind === "stomp") casters.add(effect.by);
+  expect(casters).not.toContain(undefined);
+  expect([...casters].some((by) => by !== "me")).toBe(true);
 });

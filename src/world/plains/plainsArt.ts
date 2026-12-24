@@ -486,6 +486,7 @@ export const TREE_ART: Record<TreeKind, TreeArt> = {
   palm: { source: require("../../../assets/images/plains/lit/tree-palm.png") as ImageSourcePropType, half: 1.3, aspect: 384 / 680 },
   cactus: { source: require("../../../assets/images/plains/lit/tree-cactus.png") as ImageSourcePropType, half: 0.9, aspect: CACTUS_ASPECT },
   stalagmite: { source: require("../../../assets/images/plains/dark-stalagmite.png") as ImageSourcePropType, half: 0.8, aspect: 300 / 384 },
+  // A stand-in: the round tree recoloured, its lit copy the same file. The painted one, with its own light, replaces both.
   blossom: { source: require("../../../assets/images/plains/lit/tree-blossom.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 507 },
   lantern: { source: require("../../../assets/images/plains/stone-lantern.png") as ImageSourcePropType, half: 0.5, aspect: 192 / 384 },
 };

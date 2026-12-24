@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { moveOwn, startOwn } from "../src/world/plains/predict";
-import { PLAINS, PLAINS_MAPS, plantGrows, STREAM_PACE, streamStep, walkStep, type PlainsMap } from "./plains";
+import { addFighter, advance, newField, newFighter, PLAINS, PLAINS_MAPS, plantGrows, STEP_MS, STREAM_PACE, streamStep, walkStep, type PlainsMap } from "./plains";
 import { isBlocked } from "./plainsGround";
 import type { SeenFighter } from "./plainsRoom";
 import { WALK_SPEED } from "./world";
@@ -58,6 +58,22 @@ describe("streams (The Terraces)", () => {
         }
         expect(at.z, map).toBeLessThanOrEqual(PLAINS[map].layout.edges.maxZ);
       }
+  });
+
+  test("the room's own tick carries a fighter downstream, exactly as far as their phone does", () => {
+    for (const map of ["terraces1", "terraces2", "terraces3"] as const) {
+      const at = midOf(map);
+      const field = newField(map, 1000, 7);
+      addFighter(field, newFighter("me", { level: 40, exp: 0 }, at, 1000));
+      field.monsters = [];
+      let own = startOwn({ ...at, heading: 0 } as SeenFighter, 1000);
+      for (let now = 1000 + STEP_MS; now <= 2000; now += STEP_MS) {
+        advance(field, now);
+        own = moveOwn(own, { map, stick: null, walkTo: null, swinging: false }, now);
+      }
+      expect(field.fighters.me.z - at.z, map).toBeCloseTo(STREAM_PACE, 6);
+      expect({ x: field.fighters.me.x, z: field.fighters.me.z }, map).toEqual({ x: own.x, z: own.z });
+    }
   });
 
   test("your phone drifts exactly as the room does", () => {

@@ -904,6 +904,24 @@ export const plains = {
   mountainsSpot: "#7E93A3",
   desertSpot: "#D39A45",
   cavernsSpot: "#7FD3DE",
+  /** The Mountains 3's light (moodLight.ts): each kind of light, the low sun on an edge, and the air at the back. */
+  moodTints: { ember: "#FF8420", arcane: "#B583FF", holy: "#FFE08A", frost: "#7FE4FF", heal: "#7DF0A0" },
+  moodSun: "#FFDCA0",
+  moodAir: "#7C9FD4",
+  moodGround: "#6B7FA0",
+  /** Behind a level or a name there: its white fur and bright pools are too near a white letter. */
+  moodPlate: "rgba(18, 30, 54, 0.82)",
+  /** A warning's two lines there: whatever the ground's lightness, one of them is at least 3 to 1 against it (moodLight.test.ts). */
+  warnLight: "#FFE3DC",
+  warnDeep: "#6E0F1A",
+  warnFill: "rgba(224, 56, 54, 0.42)",
+  /**
+   * A bird's one red circle there. No red is 3 to 1 against that snow's middling blue, so the circle is filled from the
+   * start, and its rim stands out from its own inside (moodLight.test.ts).
+   */
+  duskRing: "#FF7A6E",
+  duskDisc: "rgba(100, 6, 14, 0.7)",
+  duskFill: "rgba(200, 30, 34, 0.35)",
   metroSpot: "#E9C46A",
   tooLow: "#E0514F",
   tuft: "#5E9E4E",
@@ -959,7 +977,6 @@ export const plains = {
   bossBannerRim: "#F6D365",
   bossDot: "#F6D365",
   claw: "#B57CFF",
-  clawCore: "#F1E4FF",
   fire: "#FF7A1A",
   fireEmber: "#E64617",
   fireGlow: "#FFB347",
@@ -971,23 +988,16 @@ export const plains = {
   healRing: "rgba(155, 232, 157, 0.9)",
   healFill: "rgba(155, 232, 157, 0.22)",
   sanctuaryFill: "rgba(155, 232, 157, 0.16)",
-  wormFill: "rgba(58, 28, 110, 0.5)",
-  wormEdge: "#8E5CE6",
-  wormCore: "#1C0E38",
-  novaFill: "rgba(181, 124, 255, 0.26)",
   lightFill: "rgba(255, 244, 200, 0.3)",
   shieldGlow: "rgba(255, 240, 180, 0.22)",
   shieldEdge: "#FFE9A8",
   shieldShine: "rgba(255, 255, 255, 0.45)",
-  stormFill: "rgba(118, 140, 196, 0.26)",
-  stormShade: "rgba(52, 66, 112, 0.3)",
   stormEdge: "rgba(168, 190, 240, 0.9)",
   starFill: "rgba(255, 222, 130, 0.22)",
   starMark: "rgba(255, 205, 96, 0.95)",
   starGlow: "#FFD76E",
   starCore: "#FFF8DC",
   /** The Mage's Meteor Orb and Meteor Shower: a Falling Star's fall, burning. */
-  meteorGlow: "#FF9548",
   /** Arcane Orb's orb, and the bursts of Orb Explosion and Chain Reaction. */
   orbCore: "#F3E6FF",
   orbGlow: "rgba(176, 120, 255, 0.55)",
@@ -1001,15 +1011,8 @@ export const plains = {
   orbTrail: "rgba(176, 120, 255, 0.25)",
   pinFill: "rgba(255, 236, 170, 0.14)",
   pinEdge: "#F2D58A",
-  smokeFill: "rgba(178, 184, 196, 0.62)",
-  smokeShade: "rgba(112, 118, 134, 0.5)",
-  smokeEdge: "rgba(238, 240, 246, 0.75)",
   primedGlow: "rgba(176, 120, 255, 0.55)",
   primedCore: "#EBDDFF",
-  bladeArc: "rgba(220, 230, 245, 0.85)",
-  bladeGlow: "rgba(170, 190, 230, 0.35)",
-  /** Under Blade Storm's sweeps, so the pale steel reads on light grass. */
-  bladeShadow: "rgba(44, 58, 96, 0.55)",
   rainZone: "rgba(255, 236, 170, 0.22)",
   rainEdge: "rgba(255, 220, 130, 0.85)",
   rainShade: "rgba(104, 72, 18, 0.75)",
@@ -1023,12 +1026,8 @@ export const plains = {
   fortressGlow: "rgba(150, 160, 178, 0.42)",
   fortressEdge: "#E8C25A",
   fortressRoot: "rgba(90, 96, 112, 0.55)",
-  /** Crushing Blow's crack in the ground and its flash. */
-  crushCrack: "rgba(64, 36, 18, 0.9)",
-  crushFlash: "#FFF1C4",
   /** War Cry's shout. */
   warCry: "#FF7A3D",
-  warCryShade: "rgba(120, 30, 10, 0.55)",
   /** A stunned monster's stars. */
   dazeStar: "#FFE066",
   /** A track cricket's chirp: short arcs either side of it, over its back. */
@@ -1046,18 +1045,9 @@ export const plains = {
   critCore: "#FFF8D6",
   blink: "#B57CFF",
   blinkCore: "#F1E4FF",
-  /** The Mage's layer 3: Claw Barrage's last claw, Singularity's darker well and collapse, Shock Step's sparks, Hallowed Ground's gold, Lifeward's wings. */
   /** The Skills window's link from an upgrade to its layer 3, and back. */
   skillLinkFill: "rgba(20, 60, 45, 0.08)",
-  clawGold: "#FFD76E",
-  clawGoldCore: "#FFF8DC",
-  singularityShade: "rgba(10, 4, 26, 0.55)",
-  collapseFlash: "#FFFFFF",
-  shockSpark: "#7FD4FF",
-  shockCore: "#E6F7FF",
-  hallowedFill: "rgba(255, 215, 110, 0.16)",
-  hallowedRing: "rgba(255, 205, 96, 0.9)",
-  hallowedSpark: "#FFE9A8",
+  /** The wings of a player with Lifeward on them. */
   wardWing: "rgba(255, 224, 140, 0.85)",
   wardWingEdge: "#E8B83A",
   /** The Archer's layer 3: Nailing Shot's red ring, Suppressing Fire's struck-out "!", Storm Wall's lane. */
@@ -1264,3 +1254,16 @@ export const floorColours = {
   library: "#796559",
   home: "#A58465",
 };
+
+/** The skills' grand effects, each tint from its darkest to its brightest. scripts/plains-grand.mjs paints with them. */
+export const grandTints = {
+  fire: ["#7A1606", "#FF5A14", "#FFC65C", "#FFF6DC"],
+  gold: ["#5E2204", "#FF8A12", "#FFD766", "#FFF8DE"],
+  wind: ["#0C5A50", "#3FD9A4", "#B8FFE0", "#FFFFFF"],
+  shadow: ["#1C0A38", "#7A35EE", "#C99BFF", "#F6ECFF"],
+  arcane: ["#12164F", "#4A6BFF", "#A9C8FF", "#F3F7FF"],
+  storm: ["#0B3A5C", "#19B8F0", "#A8F1FF", "#FFFFFF"],
+  holy: ["#5F5210", "#E9C93A", "#FFF0A0", "#FFFFFF"],
+  crimson: ["#4A0612", "#F0283C", "#FF9A7A", "#FFF0E6"],
+  dust: ["#8D7A64", "#CDBBA2", "#E6DAC6", "#FFFFFF"],
+} as const;

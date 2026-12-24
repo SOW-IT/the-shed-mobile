@@ -98,6 +98,12 @@ export const sightAround = (width: number, height: number, cell: { x: number; z:
   return { minX: cell.x - halfWide, maxX: cell.x + halfWide, minZ: cell.z - halfDeep, maxZ: cell.z + halfDeep };
 };
 
+/** The part of the map this camera shows, which stops at the map's edges as it does. */
+export const sightOf = ({ width, height, k, focus }: PlainsCamera): Sight => {
+  const [across, deep] = [width / 2 / k, height / 2 / (k * TILT)];
+  return { minX: focus.x - across, maxX: focus.x + across, minZ: focus.z - deep, maxZ: focus.z + deep };
+};
+
 export const inSight = (sight: Sight, at: { x: number; z: number }, reach: number, tall: number) =>
   at.x > sight.minX - reach && at.x < sight.maxX + reach && at.z > sight.minZ - reach / TILT && at.z < sight.maxZ + (tall * RISE) / TILT;
 

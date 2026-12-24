@@ -290,7 +290,8 @@
         "src/app/(tabs)/profile.tsx",
         "src/components/{ProfileView,DeleteAccountCard,BankTab}.tsx",
         "src/hooks/useDeleteAccount.ts",
-        "src/lib/shrinkPhotoForUpload.ts"
+        "src/lib/shrinkPhotoForUpload.ts",
+        "src/lib/staging.ts"
       ],
       "routes": [
         "/profile"
@@ -881,6 +882,7 @@
         "assets/images/plains/**",
         "convex/plains*.ts",
         "plains-server/**",
+        "shared/closedPlaces.ts",
         "shared/plains*.ts",
         "src/app/e2e-plains-dark.tsx",
         "src/world/plains/**"

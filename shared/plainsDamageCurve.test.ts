@@ -47,7 +47,7 @@ const HP_ON_23_DEC: Record<MonsterKind, number> = {
   "tunnel-rat": 85241, "lamp-moth": 90726, "drain-eel": 96006, "track-cricket": 122965, "rust-centipede": 130650,
   "clockwork-porter": 138706, "fuse-sprite": 147525, "runaway-engine": 751825,
   // The Terraces' came after, on the same curve.
-  "blossom-hare": 7485, "stray-kite": 7958, "lantern-keeper": 8484, "drum-panda": 9124, "tile-gecko": 10571, "petal-mantis": 11945,
+  "blossom-hare": 7485, "stray-kite": 7958, "lantern-keeper": 8484, "drum-panda": 9124, "tile-gecko": 10209, "petal-mantis": 12225,
 };
 const fightHit = (level: number, build: Build) => basicHit(level, build) * treePower(level);
 

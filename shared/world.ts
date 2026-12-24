@@ -3,6 +3,7 @@
 // time) and every phone works out where that person is from it, so the
 // backend never sees a position per frame.
 
+import { isClosed } from "./closedPlaces";
 import { PEN_OBSTACLES, PLOT_OBSTACLES } from "./farm";
 
 export const WORLD_PLACE = "garden";
@@ -780,7 +781,7 @@ export const canTravel = (from: Place, to: Place, homeExit: Place): boolean => {
   );
 };
 
-export const canTeleport = (from: Place, to: Place) => from !== to && (to === WORLD_PLACE || isField(to));
+export const canTeleport = (from: Place, to: Place) => from !== to && !isClosed(to) && (to === WORLD_PLACE || isField(to));
 
 export type Seat = { id: string; x: number; z: number; heading: number; height: number };
 

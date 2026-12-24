@@ -44,6 +44,7 @@ import {
 } from "./ui";
 import { FontAwesomeSubsetIcons } from "./ui/subsetIcons";
 import { backOr } from "@/lib/goBack";
+import { stagingUpdate } from "@/lib/staging";
 
 const ProfileFrame = ({
   asTab,
@@ -217,6 +218,7 @@ const VersionText = () => {
   const t = useAppTheme();
   const router = useRouter();
   const taps = useRef({ count: 0, at: 0 });
+  const update = stagingUpdate();
   const onPress = () => {
     const now = Date.now();
     const count = now - taps.current.at < TAP_WINDOW_MS ? taps.current.count + 1 : 1;
@@ -231,6 +233,7 @@ const VersionText = () => {
       style={[typography.caption, styles.versionText, { color: t.muted }]}
     >
       Version {Constants.expoConfig?.version ?? "—"}
+      {update ? `, ${update}` : null}
     </Text>
   );
 };
