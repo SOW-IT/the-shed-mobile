@@ -87,10 +87,10 @@ describe("attendanceMetrics", () => {
 
   test("daily rebuild in the prefill window schedules SOW for current and incoming years", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-09-30T11:00:00Z"));
+    vi.setSystemTime(Date.UTC(YEAR - 1, 8, 30, 11));
     const { t } = await setup();
     const admin = asUser(t, ADMIN);
-    for (const year of [2026, 2027]) {
+    for (const year of [YEAR - 1, YEAR]) {
       await admin.mutation(api.admin.upsertUniversity, { year, name: USYD });
     }
     await t.mutation(internal.attendanceMetrics.recomputeAll, {});
@@ -100,7 +100,7 @@ describe("attendanceMetrics", () => {
     const scheduled = jobs
       .filter((j) => j.name === "attendanceMetrics:recomputeSubgroup")
       .map((j) => j.args[0] as { subgroup: string; staffYear?: number });
-    for (const year of [2026, 2027]) {
+    for (const year of [YEAR - 1, YEAR]) {
       expect(scheduled).toContainEqual({ subgroup: SOW_SUBGROUP, staffYear: year });
     }
     expect(scheduled.some((j) => j.subgroup === USYD)).toBe(true);

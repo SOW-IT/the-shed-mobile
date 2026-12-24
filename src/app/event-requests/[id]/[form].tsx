@@ -219,6 +219,11 @@ export default function EventSubFormScreen() {
   const label = SUB_FORM_LABELS[kind];
   const run = (action: () => Promise<unknown>, after?: () => void) =>
     runBusy(busy, setBusy, setError, action, after);
+  // An error stays where it happened: opening or closing a sheet clears it.
+  const showAskingChanges = (open: boolean) => {
+    setError(null);
+    setAskingChanges(open);
+  };
 
   const save = (submit: boolean) => {
     if (kind === "marketing" && drafts.marketing) {
@@ -331,7 +336,7 @@ export default function EventSubFormScreen() {
                 ) : statusLine ? (
                   <Muted>{statusLine}</Muted>
                 ) : null}
-                {canFill ? null : <ErrorBanner message={error} />}
+                {canFill ? null : <ErrorBanner message={askingChanges ? null : error} />}
                 <Row>
                   {current.can.decide ? (
                     <>
@@ -347,7 +352,7 @@ export default function EventSubFormScreen() {
                         variant="danger"
                         onPress={() => {
                           setReason("");
-                          setAskingChanges(true);
+                          showAskingChanges(true);
                         }}
                       />
                     </>
@@ -381,7 +386,7 @@ export default function EventSubFormScreen() {
 
       <Sheet
         visible={askingChanges}
-        onClose={() => setAskingChanges(false)}
+        onClose={() => showAskingChanges(false)}
         title="Request changes"
         footer={
           <View style={{ gap: spacing.sm }}>
@@ -393,11 +398,11 @@ export default function EventSubFormScreen() {
               onPress={() =>
                 void run(
                   () => requestChanges({ id: event._id, form: kind, reason }),
-                  () => setAskingChanges(false)
+                  () => showAskingChanges(false)
                 )
               }
             />
-            <Btn title="Back" variant="ghost" onPress={() => setAskingChanges(false)} />
+            <Btn title="Back" variant="ghost" onPress={() => showAskingChanges(false)} />
           </View>
         }
       >

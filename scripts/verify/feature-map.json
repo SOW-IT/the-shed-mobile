@@ -715,8 +715,8 @@
         "assets/games/beat/**",
         "scripts/beat-charts.mjs",
         "src/components/games/beatTouch.ts",
-        "src/components/games/{BeatGame,BeatStage,BeatTiming}.tsx",
-        "src/lib/games/{beat,beatCharts,beatOffset,beatRoad,beatTiming,beatTuning,songBoard,songPlayer}.ts"
+        "src/components/games/{BeatCover,BeatGame,BeatRoad,BeatSpeed,BeatStage,BeatTiming}.tsx",
+        "src/lib/games/{beat,beatCharts,beatOffset,beatRoad,beatSpeed,beatTiming,beatTuning,songBoard,songPlayer}.ts"
       ],
       "routes": [
         "/games/beat",

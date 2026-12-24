@@ -10,8 +10,8 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
-import { keysFor, teleport, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
-import { drinkIfHurt } from "../../lib/plainsFighter.mjs";
+import { teleport } from "../../lib/plainsBossCheck.mjs";
+import { drinkIfHurt, keysRound, nearestTo } from "../../lib/plainsFighter.mjs";
 import { FOURTH_ARMY, FOURTH_DANCE, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -28,7 +28,7 @@ const STAB = 1;
 /** How long, on the room's clock, each step of walking or stabbing lasts. */
 const STEP_MS = 250;
 /** How long the check hunts for a monster to hit before giving up. */
-const HUNT_MS = 25_000;
+const HUNT_MS = 45_000;
 /** The Rogue drinks one of the seed's Grand elixirs under this much HP while hunting: the boars felled them (CI, 18 to 21 Dec 2026). */
 const DRINK_BELOW = 200;
 
@@ -118,10 +118,10 @@ const hold = async (page, keys) => {
   for (const key of keys) await page.keyboard.up(key);
 };
 /**
- * Walks to the nearest monster and stabs it with the basic attack (Space), until `done` holds in the page or HUNT_MS
- * pass. Whether it held. `minusZ` is measured once, by the gate: a chase can end against the top fence.
+ * Walks to the nearest monster, round the map's walls, and stabs it with the basic attack (Space), until `done` holds in
+ * the page or HUNT_MS pass. Whether it held.
  */
-const hunt = async (page, minusZ, done) => {
+const hunt = async (page, done) => {
   const until = Date.now() + HUNT_MS;
   while (Date.now() < until) {
     if (await page.evaluate(done)) return true;
@@ -131,10 +131,8 @@ const hunt = async (page, minusZ, done) => {
       await hold(page, []);
       continue;
     }
-    const near = monsters.reduce((best, m) => (Math.hypot(m.x - me.x, m.z - me.z) < Math.hypot(best.x - me.x, best.z - me.z) ? m : best));
-    const dx = near.x - me.x;
-    const dz = near.z - me.z;
-    await hold(page, Math.hypot(dx, dz) > STAB ? keysFor(dx, dz, 0.5, minusZ) : ["Space"]);
+    const near = nearestTo(me, monsters);
+    await hold(page, Math.hypot(near.x - me.x, near.z - me.z) > STAB ? await keysRound("highlands1", me, near) : ["Space"]);
   }
   return page.evaluate(done);
 };
@@ -153,13 +151,12 @@ try {
   await dance.getByTestId("plains-skills-close").click();
   await intoHighlands(dance);
   // Up to a monster first: the shadow is out 8 s, and on #1032's CI run the walk to the nearest one took them all.
-  const minusZ = await upIsMinusZ(dance);
-  const close = await hunt(dance, minusZ, () => window.seen.me !== null && window.seen.monsters.some((m) => Math.hypot(m.x - window.seen.me.x, m.z - window.seen.me.z) <= 1.5));
+  const close = await hunt(dance, () => window.seen.me !== null && window.seen.monsters.some((m) => Math.hypot(m.x - window.seen.me.x, m.z - window.seen.me.z) <= 1.5));
   await expect(dance, "the Rogue walks up to a monster", close);
   await dance.keyboard.press(await ringKey(dance, "Shadow Dance"));
   await expect(dance, "a press of Shadow Dance calls the shadow", dance.waitForFunction(() => window.seen.shadows?.skill === "shadowdance").then(() => true, () => false));
   await expect(dance, "one shadow stands by the Rogue", dance.waitForFunction(() => window.seen.drawn === 1, undefined, { timeout: 5_000 }).then(() => true, () => false));
-  const struck = await hunt(dance, minusZ, () => window.seen.hurt && window.seen.shadows !== null);
+  const struck = await hunt(dance, () => window.seen.hurt && window.seen.shadows !== null);
   await expect(dance, "with the shadow out, the Rogue stabs a monster", struck);
   await dance.screenshot({ path: `${OUT}/plains-rogue-fourth-2-dance.png` });
   await expect(dance, "Shadow Dance's shadow stays only one", dance.evaluate(() => window.seen.drawn === 1));

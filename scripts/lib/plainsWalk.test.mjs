@@ -75,6 +75,20 @@ describe("a check's walk across a Plains map", () => {
     for (let i = 1; i < way.length; i++) expect(towardGate(ground, way[i - 1], way[i])).toBe(false);
   });
 
+  test("steps off a wall it was pushed flat against, where plains-beach stood still on #1065", () => {
+    const ground = groundOf("forest1");
+    const gate = ground.gates.find((g) => g.to === "beach1");
+    const against = { x: -7.3, z: 2.99 };
+    expect(standable(ground, against.x, against.z)).toBe(false);
+    const way = pathTo(ground, against, gate, { near: GATE_CLEAR + 0.5 });
+    expect(way).not.toBeNull();
+    const clear = way.findIndex((spot) => standable(ground, spot.x, spot.z));
+    expect(Math.hypot(way[clear].x - against.x, way[clear].z - against.z)).toBeLessThanOrEqual(1.5);
+    // Never into the wall, and clear of it from then on.
+    expect(way.every((spot) => standable(ground, spot.x, spot.z, 0))).toBe(true);
+    expect(walkable(ground, way.slice(clear))).toBe(true);
+  });
+
   test("keeps within reach and out of the too-close ring when asked", () => {
     const ground = groundOf("plains1");
     const monster = { x: 2, z: 1 };
