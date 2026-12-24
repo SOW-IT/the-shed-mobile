@@ -2,11 +2,11 @@ import {
   addDaysToDateInputValue,
   pad2,
   parseDateInputValue,
-  parseDateTimeInputValues,
-  toDateInputValue,
-  toTimeInputValue,
+  parseTimeInputValue,
 } from "./datetime";
-import { acronym, sydneyYmd, UNIVERSITY_COLOURS, universityColour } from "./flow";
+import { isValidDateString, msFromSydneyDateTimeAnswer, sydneyDateTimeAnswer } from "./forms";
+import { dateFormat } from "./dateFormat";
+import { acronym, SYDNEY_TIME_ZONE, sydneyYmd, UNIVERSITY_COLOURS, universityColour } from "./flow";
 import { canonicalEmailKey } from "./rollcallImport";
 
 export const SOW_SUBGROUP = "SOW";
@@ -92,20 +92,28 @@ export const defaultEventWindow = (now: number = Date.now()): { dateStart: numbe
   return { dateStart, dateEnd: dateStart + 2 * 60 * 60 * 1000 };
 };
 
+// An event is held in Sydney, so its date and times are Sydney's, whatever zone the phone is in: the Calendar and the
+// emails say them that way too.
+export const eventInputsFromMs = (ms: number): { date: string; time: string } => {
+  const [date, time] = sydneyDateTimeAnswer(ms).split("T");
+  return { date, time };
+};
+
+export const eventMsFromInputs = (date: string, time: string): number | null => {
+  const at = parseTimeInputValue(time);
+  if (!at || !isValidDateString(date)) return null;
+  return msFromSydneyDateTimeAnswer(`${date}T${pad2(at.hours)}:${pad2(at.minutes)}`);
+};
+
 // A new one-off event's form starts at the nearest half hour and runs two
 // hours; one that starts after 10 pm ends the next day.
 export const defaultEventInputs = (
   now: number = Date.now()
 ): { startDate: string; startTime: string; endDate: string; endTime: string } => {
   const { dateStart, dateEnd } = defaultEventWindow(now);
-  const start = new Date(dateStart);
-  const end = new Date(dateEnd);
-  return {
-    startDate: toDateInputValue(start),
-    startTime: toTimeInputValue(start),
-    endDate: toDateInputValue(end),
-    endTime: toTimeInputValue(end),
-  };
+  const start = eventInputsFromMs(dateStart);
+  const end = eventInputsFromMs(dateEnd);
+  return { startDate: start.date, startTime: start.time, endDate: end.date, endTime: end.time };
 };
 
 export const eventWindowFromInputs = (fields: {
@@ -114,8 +122,8 @@ export const eventWindowFromInputs = (fields: {
   endDate: string;
   endTime: string;
 }): { dateStart: number; dateEnd: number } | { error: string } => {
-  const dateStart = parseDateTimeInputValues(fields.startDate, fields.startTime);
-  const dateEnd = parseDateTimeInputValues(fields.endDate, fields.endTime);
+  const dateStart = eventMsFromInputs(fields.startDate, fields.startTime);
+  const dateEnd = eventMsFromInputs(fields.endDate, fields.endTime);
   if (dateStart === null || dateEnd === null) {
     return { error: "Enter valid dates (YYYY-MM-DD) and times (HH:MM)." };
   }
@@ -141,17 +149,17 @@ export const endDateAfterStartChange = (
   return addDaysToDateInputValue(nextStart, days) ?? nextStart;
 };
 
+const CLOCK = { timeZone: SYDNEY_TIME_ZONE, hour: "numeric", minute: "2-digit" } as const;
+const SHORT_DAY = { timeZone: SYDNEY_TIME_ZONE, weekday: "short", day: "numeric", month: "short" } as const;
+
 export const formatEventRange = (startMs: number, endMs: number): string => {
   const start = new Date(startMs);
   const end = new Date(endMs);
-  const date = (dateValue: Date) =>
-    `${pad2(dateValue.getDate())}.${pad2(dateValue.getMonth() + 1)}.${String(
-      dateValue.getFullYear()
-    ).slice(-2)}`;
-  const time = (dateValue: Date) =>
-    dateValue
-      .toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit" })
-      .toLowerCase();
+  const date = (at: Date) => {
+    const { year, month, day } = sydneyYmd(at);
+    return `${pad2(day)}.${pad2(month)}.${String(year).slice(-2)}`;
+  };
+  const time = (at: Date) => dateFormat(CLOCK).format(at).toLowerCase();
   if (date(start) === date(end)) {
     return `${date(start)}, ${time(start)} - ${time(end)}`;
   }
@@ -159,19 +167,12 @@ export const formatEventRange = (startMs: number, endMs: number): string => {
 };
 
 export const isMultiDayEvent = (startMs: number, endMs: number): boolean =>
-  toDateInputValue(new Date(startMs)) !== toDateInputValue(new Date(endMs));
+  eventInputsFromMs(startMs).date !== eventInputsFromMs(endMs).date;
 
 export const formatSignInTime = (ms: number, withDay = false): string => {
-  const time = new Date(ms).toLocaleTimeString("en-AU", {
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  const time = dateFormat(CLOCK).format(ms);
   if (!withDay) return time;
-  const day = new Date(ms).toLocaleDateString("en-AU", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
+  const day = dateFormat(SHORT_DAY).format(ms);
   return `${day}, ${time}`;
 };
 

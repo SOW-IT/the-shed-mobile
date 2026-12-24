@@ -11,6 +11,8 @@ import {
   defaultEventInputs,
   defaultEventWindow,
   endDateAfterStartChange,
+  eventInputsFromMs,
+  eventMsFromInputs,
   eventWindowFromInputs,
   capitalizeMemberName,
   typedMemberName,
@@ -144,6 +146,10 @@ describe("weekly tags", () => {
   });
 });
 
+// 24 Jun 2026 is in Sydney's winter (+10:00); 10 Oct to 1 Jan is in its summer.
+const summer = (day: string, time: string) => Date.parse(`${day}T${time}+11:00`);
+const winter = (day: string, time: string) => Date.parse(`${day}T${time}+10:00`);
+
 describe("contrastingText", () => {
   test("picks black on light backgrounds and white on dark ones", () => {
     expect(contrastingText("#ffffff")).toBe("#000000");
@@ -152,7 +158,7 @@ describe("contrastingText", () => {
 });
 
 describe("defaultEventWindow", () => {
-  const at = (h: number, m: number, sec = 0) => new Date(2026, 10, 3, h, m, sec).getTime();
+  const at = (h: number, m: number, sec = 0) => summer("2026-11-03", [h, m, sec].map((n) => String(n).padStart(2, "0")).join(":"));
 
   test("starts at the nearest half hour and runs exactly two hours", () => {
     expect(defaultEventWindow(at(13, 37))).toEqual({ dateStart: at(13, 30), dateEnd: at(15, 30) });
@@ -164,13 +170,13 @@ describe("defaultEventWindow", () => {
   });
 
   test("rounds up into the next day just before midnight", () => {
-    expect(defaultEventWindow(at(23, 50)).dateStart).toBe(new Date(2026, 10, 4, 0, 0).getTime());
+    expect(defaultEventWindow(at(23, 50)).dateStart).toBe(summer("2026-11-04", "00:00"));
   });
 });
 
 describe("defaultEventInputs", () => {
   test("fills today's date, the nearest half hour and two hours later", () => {
-    const now = new Date(2026, 10, 3, 14, 37, 52).getTime();
+    const now = summer("2026-11-03", "14:37");
     expect(defaultEventInputs(now)).toEqual({
       startDate: "2026-11-03",
       startTime: "14:30",
@@ -180,7 +186,7 @@ describe("defaultEventInputs", () => {
   });
 
   test("ends the next day when it starts after 10 pm", () => {
-    const now = new Date(2026, 11, 31, 23, 5).getTime();
+    const now = summer("2026-12-31", "23:05");
     expect(defaultEventInputs(now)).toEqual({
       startDate: "2026-12-31",
       startTime: "23:00",
@@ -190,10 +196,10 @@ describe("defaultEventInputs", () => {
   });
 
   test("starts now when no time is given", () => {
-    vi.useFakeTimers({ now: new Date(2026, 10, 3, 9, 10) });
+    vi.useFakeTimers({ now: summer("2026-11-03", "09:10") });
     try {
       expect(defaultEventInputs()).toMatchObject({ startDate: "2026-11-03", startTime: "09:00", endTime: "11:00" });
-      expect(defaultEventWindow().dateStart).toBe(new Date(2026, 10, 3, 9, 0).getTime());
+      expect(defaultEventWindow().dateStart).toBe(summer("2026-11-03", "09:00"));
     } finally {
       vi.useRealTimers();
     }
@@ -261,12 +267,12 @@ describe("memberMatchesEventCampus", () => {
 
 describe("formatters", () => {
   test("formatSignInTime renders a clock time", () => {
-    const label = formatSignInTime(new Date(2026, 5, 24, 17, 3).getTime());
+    const label = formatSignInTime(winter("2026-06-24", "17:03"));
     expect(label).toMatch(/^5:03\s?pm$/);
   });
 
   test("formatSignInTime puts the day in front for a multi-day event", () => {
-    const ms = new Date(2026, 5, 24, 17, 3).getTime();
+    const ms = winter("2026-06-24", "17:03");
     const label = formatSignInTime(ms, true);
     expect(label).toMatch(/24/);
     expect(label.endsWith(formatSignInTime(ms))).toBe(true);
@@ -275,22 +281,22 @@ describe("formatters", () => {
   test("isMultiDayEvent compares calendar days, not hours", () => {
     expect(
       isMultiDayEvent(
-        new Date(2026, 5, 24, 9, 0).getTime(),
-        new Date(2026, 5, 24, 23, 0).getTime()
+        winter("2026-06-24", "09:00"),
+        winter("2026-06-24", "23:00")
       )
     ).toBe(false);
     expect(
       isMultiDayEvent(
-        new Date(2026, 5, 24, 22, 0).getTime(),
-        new Date(2026, 5, 25, 1, 0).getTime()
+        winter("2026-06-24", "22:00"),
+        winter("2026-06-25", "01:00")
       )
     ).toBe(true);
   });
 
   test("formatEventRange shows a dotted start date then a lowercased time span", () => {
     const label = formatEventRange(
-      new Date(2026, 5, 24, 17, 0).getTime(),
-      new Date(2026, 5, 24, 19, 0).getTime()
+      winter("2026-06-24", "17:00"),
+      winter("2026-06-24", "19:00")
     );
     expect(label).toMatch(/^24\.06\.26, 5:00\s?pm - 7:00\s?pm$/);
     expect(label).toContain(" - ");
@@ -300,8 +306,8 @@ describe("formatters", () => {
 
   test("formatEventRange names the end date when the event runs over several days", () => {
     const label = formatEventRange(
-      new Date(2026, 5, 24, 17, 0).getTime(),
-      new Date(2026, 5, 26, 12, 0).getTime()
+      winter("2026-06-24", "17:00"),
+      winter("2026-06-26", "12:00")
     );
     expect(label).toMatch(/^24\.06\.26, .+ - 26\.06\.26, /);
   });
@@ -317,8 +323,8 @@ describe("multi-day schedule", () => {
         endTime: "12:00",
       })
     ).toEqual({
-      dateStart: new Date(2026, 9, 10, 17, 0).getTime(),
-      dateEnd: new Date(2026, 9, 12, 12, 0).getTime(),
+      dateStart: summer("2026-10-10", "17:00"),
+      dateEnd: summer("2026-10-12", "12:00"),
     });
   });
 
@@ -330,9 +336,20 @@ describe("multi-day schedule", () => {
       endTime: "01:00",
     });
     expect(window).toEqual({
-      dateStart: new Date(2026, 9, 10, 20, 0).getTime(),
-      dateEnd: new Date(2026, 9, 11, 1, 0).getTime(),
+      dateStart: summer("2026-10-10", "20:00"),
+      dateEnd: summer("2026-10-11", "01:00"),
     });
+  });
+
+  test("a form opened on an event, then saved, gives back its own times, summer and winter", () => {
+    for (const ms of [summer("2026-12-30", "18:00"), winter("2026-07-01", "23:30"), summer("2027-01-01", "00:00")]) {
+      const { date, time } = eventInputsFromMs(ms);
+      expect(eventMsFromInputs(date, time)).toBe(ms);
+    }
+    expect(eventInputsFromMs(summer("2027-01-01", "00:00"))).toEqual({ date: "2027-01-01", time: "00:00" });
+    expect(eventMsFromInputs("2026-07-01", "9:05")).toBe(winter("2026-07-01", "09:05"));
+    for (const [date, time] of [["2026-02-30", "09:00"], ["", "09:00"], ["2026-07-01", "25:00"]])
+      expect(eventMsFromInputs(date, time)).toBeNull();
   });
 
   test("rejects an end that isn't after the start", () => {
