@@ -271,6 +271,7 @@ const rememberHomeFrom = async (ctx: MutationCtx, email: string, name: string, f
 /** Where a home's door takes someone: back where they came from, else the Garden. */
 export const homeBackTo = async (ctx: Ctx, email: string): Promise<Place> => {
   const from = (await visitorOf(ctx, email))?.homeFrom;
+  if (from === TEMPLE) return DANIEL_KIM.place;
   return from !== undefined && isPlace(from) && !isPrivatePlace(from) ? from : WORLD_PLACE;
 };
 

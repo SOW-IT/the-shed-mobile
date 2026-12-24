@@ -49,8 +49,10 @@ export const leaveRun = async (ctx: MutationCtx, email: string) => {
   const mine = await mineOf(ctx, email);
   if (!mine) return;
   await ctx.db.delete("plainsDungeonMembers", mine._id);
-  if ((await rowsOf(ctx, mine.runId)).length === 0) return await deleteRun(ctx, mine.runId);
+  const { length: size } = await rowsOf(ctx, mine.runId);
+  if (size === 0) return await deleteRun(ctx, mine.runId);
   const run = await ctx.db.get("plainsDungeonRuns", mine.runId);
+  if (run?.status === "running") await ctx.db.patch("plainsDungeonRuns", run._id, { size });
   if (run?.status === "asking") await callOff(ctx, run, "calledOff", mine.name);
 };
 

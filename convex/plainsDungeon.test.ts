@@ -2,11 +2,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { sydneyDayKey } from "../shared/calendar";
 import { leaveRun, templeRoom } from "./plainsDungeon";
+import { homeBackTo } from "./world";
 import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import { reachLevel } from "../test/plainsLevel";
 import { CHECKPOINT_MS, expToNext, layoutRound, type Field, maxHp, PLAINS, STEP_MS } from "../shared/plains";
-import { DUNGEON_GATHER_MS, DUNGEON_MASK, DUNGEON_ONWARD_MS, DUNGEON_READY_MS, DUNGEON_WAVES, IDOL_KIND, idolExp, winDungeon, type DungeonKit, type DungeonRun } from "../shared/plainsDungeon";
+import { DUNGEON_GATHER_MS, DUNGEON_MASK, DUNGEON_ONWARD_MS, DUNGEON_READY_MS, DUNGEON_WAVES, DUNGEON_WON_MS, IDOL_KIND, idolExp, winDungeon, type DungeonKit, type DungeonRun } from "../shared/plainsDungeon";
 import { signedHeaders } from "../shared/plainsSignature";
 import { KEEP_RUN_MS, PlainsRoom, type Saved, type ServerMessage } from "../shared/plainsRoom";
 
@@ -594,4 +595,51 @@ test("in the room: any save tells the run of a win that landed from another copy
   player.pending = { ...player.pending, kills: 1, killsBy: { skeleton: 1 } };
   pass(CHECKPOINT_MS + 1000);
   await vi.waitFor(() => expect(run.wonOn[ids.anna]).toBe(day));
+});
+
+test("a home's door never leads back into the temple", async () => {
+  const { t, as, set } = await atTheOutpost();
+  await set();
+  await as.anna.mutation(api.world.travel, { to: "temple" });
+  await as.anna.mutation(api.world.travel, { to: "home" });
+  expect(await t.run(async (ctx) => await homeBackTo(ctx, emailOf("anna")))).toBe("outpost");
+});
+
+test("someone leaving a run for good makes it smaller for whoever comes back to it", async () => {
+  const { t, as, ids, set } = await atTheOutpost(PEOPLE);
+  await set();
+  for (const who of PEOPLE) await as[who].mutation(api.world.travel, { to: "temple" });
+  vi.setSystemTime(Date.now() + 60_000);
+  await as.cara.mutation(api.world.travel, { to: "outpost" });
+  const joined = await t.query(internal.plains.joinFor, { userId: ids.anna, map: "temple" });
+  expect(joined?.dungeon?.run.size).toBe(2);
+});
+
+test("in the room: the last one out comes back to the same run when the trip fails", async () => {
+  const { ids, room, enter, pass, running } = await inTheTemple(1);
+  await enter("anna");
+  pass(DUNGEON_GATHER_MS + 200, ["anna"]);
+  const { run } = running();
+  run.chamber = 2;
+  await room.message("anna", JSON.stringify({ t: "leave", fled: false }));
+  pass(5_000, []);
+  await enter("anna", true);
+  expect(running().run).toBe(run);
+  expect([run.chamber, run.size]).toEqual([2, 2]);
+  expect(room.current?.fighters[ids.anna]).toBeDefined();
+});
+
+test("in the room: someone back a while after the win has time to see what they won", async () => {
+  const { ids, room, enter, pass, running } = await inTheTemple(1);
+  await enter("anna");
+  await enter("ben");
+  room.closed("ben");
+  const { field, run } = running();
+  winNow(field, run);
+  await room.message("anna", JSON.stringify({ t: "leave", fled: false }));
+  pass(DUNGEON_WON_MS + 10_000, []);
+  await enter("ben", true);
+  pass(1000, ["ben"]);
+  expect(run.rewards[ids.ben]).toBeDefined();
+  expect((run.until ?? 0) - Date.now()).toBeGreaterThan(5_000);
 });

@@ -384,8 +384,11 @@ export const payOwed = (field: Field, run: DungeonRun, kit: DungeonKit, events: 
 
 export const runDungeon = (field: Field, run: DungeonRun, kit: DungeonKit, events: FieldEvent[]) => {
   const people = Object.values(field.fighters);
-  if (people.length === 0) return;
   const over = run.stage === "won" || run.stage === "lost";
+  if (people.length === 0) {
+    if (over && run.until !== null) run.until = Math.max(run.until, field.now + DUNGEON_LOST_MS);
+    return;
+  }
   if (!over) {
     helpUp(field, run, kit, events);
     if (people.every((f) => f.dead) && mayReturn(run, field.now).every((id) => run.down[id])) {

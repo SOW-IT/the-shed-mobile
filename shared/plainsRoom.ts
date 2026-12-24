@@ -905,7 +905,8 @@ export class PlainsRoom<Conn> {
 
   private haltIfIdle() {
     if (this.players.size > 0 || this.departed.size > 0 || this.lost.size > 0) return;
-    const unfinished = Object.keys(this.field?.dungeon?.gone ?? {}).length > 0;
+    const run = this.field?.dungeon;
+    const unfinished = run !== undefined && run !== null && Object.keys({ ...run.gone, ...run.left }).length > 0;
     if (unfinished && this.deps.now() - this.emptyAt < KEEP_RUN_MS) return;
     this.halt();
   }
