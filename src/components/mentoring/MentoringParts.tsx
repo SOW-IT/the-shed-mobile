@@ -26,6 +26,7 @@ import {
   SearchField,
   WarningBanner,
 } from "@/components/ui";
+import { useRestartHold } from "@/hooks/useRestartHold";
 import { durations, radius, spacing, typography, useAppTheme } from "@/theme";
 
 type Candidates = NonNullable<FunctionReturnType<typeof api.mentoring.candidates>>;
@@ -321,6 +322,8 @@ export const ExternalMentorSheet = ({
     setError(null);
     onClose();
   };
+
+  useRestartHold(visible);
 
   const submit = async () => {
     setSaving(true);

@@ -29,6 +29,7 @@ import {
   type Measurable,
 } from "./ui";
 import { Facts } from "@/components/ui";
+import { useRestartHold } from "@/hooks/useRestartHold";
 
 type Mode = "none" | "add" | "edit";
 
@@ -87,6 +88,7 @@ export const BankTab = () => {
     (savedAccounts ?? []).find((a) => a.preferred) ?? (savedAccounts ?? [])[0];
   const others = (savedAccounts ?? []).filter((a) => a.id !== preferred?.id);
   const editing = mode !== "none";
+  useRestartHold(editing);
   const orderKey = [preferred?.id, ...others.map((a) => a.id)]
     .filter(Boolean)
     .join("|");
