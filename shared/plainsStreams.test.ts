@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { moveOwn, startOwn } from "../src/world/plains/predict";
-import { PLAINS, PLAINS_MAPS, STREAM_PACE, streamStep, walkStep, type PlainsMap } from "./plains";
+import { PLAINS, PLAINS_MAPS, plantGrows, STREAM_PACE, streamStep, walkStep, type PlainsMap } from "./plains";
 import { isBlocked } from "./plainsGround";
 import type { SeenFighter } from "./plainsRoom";
 import { WALK_SPEED } from "./world";
@@ -19,6 +19,16 @@ describe("streams (The Terraces)", () => {
       const { streams = [], portals, signpost, start } = PLAINS[map];
       for (const stream of streams) for (const spot of [...portals, start, ...(signpost ? [signpost] : [])]) expect(spot.x < stream.minX - 1 || spot.x > stream.maxX + 1, map).toBe(true);
     }
+  });
+
+  test("no tuft or flower grows in one, drawn live or baked into the ground", () => {
+    for (const map of STREAMED)
+      for (const stream of PLAINS[map].streams ?? []) {
+        const middle = { x: (stream.minX + stream.maxX) / 2, z: stream.maxZ - 1 };
+        expect(plantGrows(map, middle), map).toBe(false);
+        expect(plantGrows(map, { ...middle, x: stream.minX - 1 }), map).toBe(true);
+      }
+    expect(plantGrows("terraces1", { x: PLAINS.terraces1.layout.edges.minX + 1, z: 0.5 })).toBe(false);
   });
 
   test("one carries you downhill, and dry ground doesn't", () => {

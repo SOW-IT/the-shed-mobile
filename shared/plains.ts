@@ -1926,7 +1926,9 @@ export const snowPace = (map: PlainsMap, p: Spot) => (snowPatchAt(map, p) ? DEEP
  * third of a walk, so you can walk up it, and out of its side at any pace.
  */
 export const STREAM_PACE = 0.7;
-const inStream = (map: PlainsMap, p: Spot) => PLAINS[map].streams?.some((stream) => p.x >= stream.minX && p.x <= stream.maxX && p.z >= stream.minZ && p.z <= stream.maxZ) ?? false;
+const inStream = (map: PlainsMap, p: Spot, bank = 0) => PLAINS[map].streams?.some((stream) => p.x >= stream.minX - bank && p.x <= stream.maxX + bank && p.z >= stream.minZ && p.z <= stream.maxZ) ?? false;
+/** Whether a tuft or flower can grow at a spot: not in a block, nor in a stream or on its stony banks. */
+export const plantGrows = (map: PlainsMap, p: Spot) => !isBlocked(PLAINS[map].layout, p) && !inStream(map, p, 0.4);
 /**
  * Where a stream has carried someone standing at `at` after `dt` seconds, or `at` itself on dry ground. The room and the
  * phone's own prediction both use it, so they agree on every step. Monsters stand firm in the water.

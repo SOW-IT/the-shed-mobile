@@ -30,9 +30,8 @@ const digest = (data) => createHash("sha256").update(data).digest("hex");
 
 async function fieldHashes(page) {
   const hashes = {};
-  const { PLAINS, hasMeadow } = await load("shared/plains.ts");
+  const { PLAINS, hasMeadow, plantGrows } = await load("shared/plains.ts");
   const { HEALING_SPOTS } = await load("shared/plainsFountain.ts");
-  const { isBlocked } = await load("shared/plainsGround.ts");
   const { signalFoot } = await load("src/world/plains/signalFoot.ts");
   const { bakedPlant, plantsOn } = await load("src/world/plains/meadow.ts");
   for (const [map, field] of Object.entries(PLAINS)) {
@@ -41,7 +40,7 @@ async function fieldHashes(page) {
     const grade = grades[region];
     const mask = grade?.[0] ?? ({ metro1: "station", metro2: "junction", metro3: "depot", metro4: "terminus" })[map];
     const art = field.layout.art;
-    const plants = hasMeadow(map) ? plantsOn(art).filter((p, i) => bakedPlant(map, i) && !isBlocked(field.layout, p)) : [];
+    const plants = hasMeadow(map) ? plantsOn(art).filter((p, i) => bakedPlant(map, i) && plantGrows(map, p)) : [];
     if (plants.length && !grade) throw new Error("Missing meadow palette for " + map);
     const fire = HEALING_SPOTS.find((spot) => spot.place === map);
     const input = {
