@@ -1501,6 +1501,17 @@ describe("listStaffProfiles directory name fallback", () => {
   });
 });
 
+describe("listUnassignedUsers", () => {
+  test("only an admin can read it", async () => {
+    const t = await setup();
+    await t.run((ctx) => ctx.db.insert("users", { email: "staffer@sow.org.au" }));
+    await expect(
+      asUser(t, "staffer@sow.org.au").query(api.admin.listUnassignedUsers, { year: YEAR }),
+    ).rejects.toThrow(/admin/i);
+    expect(await t.query(api.admin.listUnassignedUsers, { year: YEAR })).toBeNull();
+  });
+});
+
 describe("listUnassignedUsers directory name fallback", () => {
   test("uses the synced directory name when the signed-in user has no name", async () => {
     const t = await setup();
