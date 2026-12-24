@@ -3,7 +3,7 @@ import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import Animated, { type SharedValue, useAnimatedStyle, useFrameCallback, useSharedValue } from "react-native-reanimated";
 import { QUAD_SIZE, type Camera, type ScreenPoint } from "./camera";
-import { favouriteColour, garden, hud, isLight, pantsColour, people, shade, shirtColour } from "./palette";
+import { favouriteColour, garden, hud, isLight, pantsColour, people, plains, shade, shirtColour } from "./palette";
 import { popShadow } from "./popShadow";
 import { Ellipse, flatQuad, quadTransform } from "./Shapes";
 import {
@@ -673,6 +673,7 @@ const drawAvatar = ({
       ])
     );
   };
+  const masked = capped && capColour === plains.idolMask;
   const capPeakInFront = capOnScreen !== null && capOnScreen.peakInFront;
   const bodyView: BodyView = {
     footX: foot.x,
@@ -1374,7 +1375,7 @@ const drawAvatar = ({
   if (earFlower && !earFlower.front) drawEarFlower();
   if (bow && !bow.front) drawBow();
   if (hat === 3) flowerCrown("back");
-  if (capped && !capPeakInFront) peak();
+  if (capped && !masked && !capPeakInFront) peak();
   if (hat === 4) {
     brimHalf("brimBack", people.hats.sunHat, "back");
   }
@@ -1924,11 +1925,23 @@ const drawAvatar = ({
     for (const c of curlsList) if (c.front) parts.push(<Ellipse key={`curlFront${c.index}`} cx={c.at.x} cy={c.at.y} rx={0.13 * s} ry={0.13 * s} fill={hair} ink={ink * 0.7} inkColour={garden.ink} />);
   }
   if (braid && braid.front) drawBraid();
+  if (masked) {
+    for (const e of [-1, 1] as const) {
+      const fin = headPoint(onScreen, [e * 0.62, 0.92, 0]);
+      const tip = headPoint(onScreen, [e * 0.84, 1.3, 0]);
+      parts.push(capsule(fin.at, tip.at, 0.17 * s + ink * 2, garden.ink, `maskFinInk${e}`), capsule(fin.at, tip.at, 0.17 * s, plains.idolFin, `maskFin${e}`));
+    }
+  }
   if (capped) {
     parts.push(crown());
-    if (capOnScreen) ball("capButton", capOnScreen.top.x, capOnScreen.top.y + ink * 0.4, 0.045 * s, shade(capColour, -0.1));
+    if (masked) {
+      for (const e of [-1, 1] as const) {
+        const eye = headPoint(onScreen, [e * 0.34, 0.62, 0.7], 0.25);
+        if (eye.front) ball(`maskEye${e}`, eye.at.x, eye.at.y, 0.085 * s, plains.idolEye);
+      }
+    } else if (capOnScreen) ball("capButton", capOnScreen.top.x, capOnScreen.top.y + ink * 0.4, 0.045 * s, shade(capColour, -0.1));
   }
-  if (capped && capPeakInFront) peak();
+  if (capped && !masked && capPeakInFront) peak();
   if (hat === 2) {
     parts.push(beanieCrown());
     const pom = projectOnHead(onScreen, [0, 1.06, -0.16]);

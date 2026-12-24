@@ -8,6 +8,31 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.260] - 2026-12-25
+
+### Added
+- **The Sunken Temple.** It is open for parties of 2 to 4 at Lv. 30 or higher. Talk to Daniel at The Outpost to clear 3 rooms and face The Many-Handed Idol together in 10 to 15 minutes.
+
+## [2.17.259] - 2026-12-25
+
+### Documentation
+- Design for a new Plains area, The Blossom Terraces (Lv. 34 to 42). Nothing in the game changes yet.
+
+## [2.17.258] - 2026-12-25
+
+### Changed
+- **Who changes Finance settings.** Only admins and the Finance Head set the Budget Manager and the Director approval amounts. The Finance Head's delegate sees them read only.
+
+## [2.17.257] - 2026-12-25
+
+### Fixed
+- **Profile photos.** Sending the same photo twice, as a phone does after losing its connection, no longer removes it.
+
+## [2.17.256] - 2026-12-25
+
+### Fixed
+- **Back works on a roll call opened from a link.** It did nothing when there was no earlier screen, and deleting that event left you on "Event not found". Both now go to Attendance.
+
 ## [2.17.255] - 2026-12-25
 
 ### Changed

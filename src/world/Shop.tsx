@@ -20,6 +20,7 @@ import { AnimalThumb, FeedThumb, GoodThumb, TagThumb } from "./Animals";
 import { KEEPERS, SHOP_TABS, type Keeper, type Tab } from "./shopTabs";
 import { Days } from "./FarmPanels";
 import { GearShop } from "./plains/GearShop";
+import { TempleTab } from "./plains/Temple";
 import { ClassTab } from "./plains/ClassTab";
 import { playEffect } from "./effects";
 
@@ -235,7 +236,9 @@ export const ShopPanel = ({
             </Pressable>
           ))}
         </Animated.View>
-        {tab === "class" ? (
+        {tab === "temple" ? (
+          <TempleTab onAsked={onClose} />
+        ) : tab === "class" ? (
           <ClassTab keeper={keeper} balance={balance} onDone={onBought} />
         ) : keeper === "wilfred" || keeper === "danielkim" || keeper === "wilfredcamp" ? (
           <GearShop keeper={keeper} tab={tab === "armour" || tab === "sell" || tab === "potions" ? tab : "swords"} balance={balance} itemStyle={(n) => itemStyle(overlay, n)} onDone={onBought} />
