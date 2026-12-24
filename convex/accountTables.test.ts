@@ -22,6 +22,7 @@ const none = (how = "") => ({ fate: "none", how }) as const;
 type Fate = ReturnType<typeof wiped | typeof leaves | typeof stays | typeof none>;
 
 const byMember = "kept by attendance member, not by account";
+const seatInPlay = "during a hand it stays, their seat marked away, until the hand ends or is given up";
 const withMembership = "goes with their place in the World (removeMember)";
 
 const ON_ACCOUNT_DELETION = {
@@ -52,7 +53,9 @@ const ON_ACCOUNT_DELETION = {
   worldDuels: none("member ids only"),
   worldBalls: none(),
   worldThrottle: wiped(),
-  worldChat: leaves("lines keep their email and name until purgeOldChat deletes them, CHAT_KEEP_MS (7 days) after"),
+  worldChat: leaves(
+    "their lines keep their email and name, and lines they heard at a home keep their email, until purgeOldChat deletes them, CHAT_KEEP_MS (7 days) after"
+  ),
   worldLooks: wiped(),
   worldBlocks: wiped("the blocks they made and the blocks made of them"),
   worldNotices: stays("a notice keeps its author's email and name"),
@@ -83,16 +86,16 @@ const ON_ACCOUNT_DELETION = {
   cafeWatchers: leaves("dropped when they leave the World (dropWatchesOf), which the wipe makes them do"),
   cafeRecords: wiped(),
   cafeVersus: wiped(),
-  mahjongTables: leaves("their seat is given up when they leave the World (mahjongMoved)"),
-  mahjongPlayers: leaves("their seat is given up when they leave the World (mahjongMoved)"),
+  mahjongTables: leaves(`their email and name go when they leave the World (mahjongMoved); ${seatInPlay}`),
+  mahjongPlayers: leaves(`their row goes when they leave the World (mahjongMoved); ${seatInPlay}`),
   mahjongHands: none("goes with its table"),
 
   // The Plains.
   plainsProfiles: wiped(),
-  plainsParties: leaves("a party ends when its last member drops out (leaveParty)"),
+  plainsParties: leaves("it keeps its leader's user id until they drop out: then the lead passes on, or the party ends (leaveParty)"),
   plainsPartyMembers: leaves("dropGone removes them PARTY_RECONNECT_MS after they leave the World"),
   plainsDungeonRuns: leaves(
-    "it keeps its leader's user id, and for 12 s the name of whoever called it off, until `clear` deletes it: an hour at most"
+    "it keeps its leader's user id, and the name of whoever it was called off over, until its last member leaves or `clear` deletes it: 12 s after it's called off, an hour after it starts"
   ),
   plainsDungeonMembers: wiped("removeFromWorld takes them out of their run (leaveRun), and a run left empty is deleted"),
 
@@ -101,8 +104,10 @@ const ON_ACCOUNT_DELETION = {
   golfRounds: wiped(),
   gamePlayers: wiped(),
   gamePlayerBeats: wiped(),
-  guessDecks: wiped("a Guest's decks are deleted; a Leader's public decks stop being shared (forgetDecksOf)"),
-  guessDeckWords: wiped("with its deck"),
+  guessDecks: wiped(
+    "a Guest's decks, and a Leader's public ones (forgetDecksOf); a Leader's hidden or taken-down deck stays for admins, with its owner's email and name"
+  ),
+  guessDeckWords: wiped("with its deck, and they stay when it does"),
   guessDeckReports: wiped("the reports they sent, and the reports of a deck that is deleted"),
 
   // Devotionals.
@@ -163,12 +168,12 @@ const ON_ACCOUNT_DELETION = {
   attendanceTags: none(),
   attendanceMetadata: none(),
   attendanceMemberCount: none(),
-  attendanceMetricsSnapshots: none(byMember),
+  attendanceMetricsSnapshots: stays("the names, and photo links, in its follow-up list"),
   checkInRequests: stays("the name they gave, and the email of who decided"),
   mergeSuggestionDismissals: stays("the staff email, and who dismissed it"),
   memberPairSuggestions: stays("the email of who dismissed it"),
   eventGuests: stays("the guest's name, and the email of who added them"),
-  events: none(),
+  events: stays("the email of who turned on self check-in, until it is turned off"),
   eventAttendanceCounts: none(),
   calendarEntries: stays("the email of who made it"),
   calendarAuditLog: stays("the email of who acted"),
@@ -178,8 +183,8 @@ const ON_ACCOUNT_DELETION = {
   staffTrendsSnapshots: none(byMember),
   campusAttendanceSnapshots: none(byMember),
   weeklyInsightsSettings: none(),
-  weeklyTermFacts: none(),
-  weeklyInsightViews: none(byMember),
+  weeklyTermFacts: none(byMember),
+  weeklyInsightViews: stays("the names, and photo links, in its lists of people"),
   weeklyInsightIndex: none(byMember),
   weeklyCategories: none(byMember),
   weeklyCategoryPeople: none(byMember),
