@@ -180,6 +180,11 @@ describe("profile.setChurch", () => {
 });
 
 describe("profile avatars", () => {
+  test("an upload URL needs a signed-in user", async () => {
+    const t = await seeded();
+    await expect(t.mutation(api.profile.generateAvatarUploadUrl, {})).rejects.toThrow(/sign in/i);
+  });
+
   test("generates an upload URL and replaces a previous avatar", async () => {
     const t = await seeded();
     const userId = await t.run((ctx) =>

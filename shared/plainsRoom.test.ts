@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { acceptClaim, advance, hpKnownBefore, MONSTERS_BEFORE, moveLasts, moveSpecFor, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
+import { acceptClaim, advance, MINI_FIRST_MS, setParty, hpKnownBefore, MONSTERS_BEFORE, moveLasts, moveSpecFor, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION, JOB_BASICS, rallyOf, starfallMarks } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
@@ -2367,7 +2367,7 @@ describe("monster HP bars, on the states the room sends (Daniel, 18 Dec 2026: th
     ];
     for (const { conn, appVersion } of phones) {
       room.open(conn);
-      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion, delta: true, bosses: true, layout: layoutRound("plains1") }));
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion, delta: true, bosses: true, minis: true, layout: layoutRound("plains1") }));
     }
     step(1);
     const kinds = Object.keys(MONSTERS) as MonsterKind[];
@@ -3716,5 +3716,131 @@ describe("The Mountains' longer attacks, on the states the room sends", () => {
     const began = (conn: string) => sent.slice(from).flatMap(({ conn: to, message }) => (to === conn && message.t === "state" ? (message.monsters as SeenMonster[]).filter((m) => m.id === 20_001).map((m) => m.move?.at) : [])).at(-1);
     expect(began("new")).toBe(far);
     expect(began("old")).toBe(far + 330);
+  });
+});
+
+describe("mini bosses and a phone from before them (Fable on #1069)", () => {
+  const helloWith = (map: PlainsMap, userId: string, said: Record<string, unknown>) =>
+    JSON.stringify({ t: "hello", token: `ok:${userId}`, appVersion: CLASS_MIN_APP_VERSION, layout: layoutRound(map), bosses: true, ...said });
+  const messagesTo = (sent: readonly { conn: string; message: ServerMessage }[], conn: string) => sent.filter((s) => s.conn === conn).map((s) => s.message);
+  const eventsTo = (sent: readonly { conn: string; message: ServerMessage }[], conn: string) => messagesTo(sent, conn).flatMap((m) => (m.t === "state" && m.events ? m.events : []));
+
+  test("it is never sent one in any message, loses no HP in its way, and is told a party mate's kill as its monster's", async () => {
+    const { room, sent, step, field } = setup({ map: "forest1", joined: (id) => ({ name: id, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {} }) });
+    for (const [conn, said] of [["fresh", { minis: true }], ["old", {}]] as const) {
+      room.open(conn);
+      await room.message(conn, helloWith("forest1", conn, said));
+    }
+    const pinging = (steps: number) => {
+      for (let i = 0; i < steps; i += 20) {
+        for (const conn of ["fresh", "old"]) void room.message(conn, JSON.stringify({ t: "still here" }));
+        step(20);
+      }
+    };
+    const { fresh, old } = field().fighters;
+    // Off to the side, so only the mini boss is near them once it has come.
+    pinging(Math.ceil((MINI_FIRST_MS + 1000) / STEP_MS));
+    const big = field().monsters.find((m) => m.kind === "big-slime");
+    if (!big) throw new Error("the Big Slime has come");
+    field().monsters = [big];
+    field().respawns = [];
+    field().owed = [];
+    // The old phone's fighter stands on it while it hunts the other: no touch and no hop hurts them.
+    Object.assign(fresh, { hp: 1_000_000, x: big.x + 2, z: big.z, dead: false });
+    Object.assign(old, { x: big.x, z: big.z, dead: false });
+    Object.assign(big, { chasing: "fresh", nextMoveAt: 0 });
+    const hp = old.hp;
+    for (let i = 0; i < 60; i++) {
+      Object.assign(old, { x: big.x, z: big.z });
+      field().monsters = field().monsters.filter((m) => m === big);
+      pinging(1);
+    }
+    expect(eventsTo(sent, "fresh").some((e) => e.kind === "landed" && e.monster === big.id)).toBe(true);
+    expect(old.hp).toBeGreaterThanOrEqual(hp);
+
+    // In a party, and the new phone beats it: both are paid.
+    for (const id of ["fresh", "old"]) setParty(field(), id, { id: "pair", leader: "fresh", members: ["fresh", "old"] });
+    Object.assign(big, { hp: 1, move: null, damage: { fresh: MONSTERS["big-slime"].hp }, bornAt: 0, stunUntil: field().now + 60_000, x: 0, z: 0 });
+    Object.assign(fresh, { x: 0, z: -1, heading: 0, stunUntil: 0 });
+    fresh.input.attack = true;
+    pinging(40);
+    const killsTo = (conn: string) => eventsTo(sent, conn).flatMap((e) => (e.kind === "kill" && e.monster === big.id ? [e] : []));
+    expect(killsTo("fresh")).toMatchObject([{ monsterKind: "big-slime" }]);
+    expect(killsTo("old")).toMatchObject([{ monsterKind: "slime" }]);
+    expect(killsTo("old")[0].exp.old).toBeGreaterThan(0);
+
+    expect(JSON.stringify(messagesTo(sent, "fresh"))).toContain("big-slime");
+    expect(JSON.stringify(messagesTo(sent, "old"))).not.toContain("big-");
+    const seenByOld = messagesTo(sent, "old").flatMap((m) => (m.t === "state" ? m.monsters.map((one) => one.id) : []));
+    expect(seenByOld).not.toContain(big.id);
+  });
+
+  test("a kill it wasn't paid for isn't told to it at all", () => {
+    const kill: FieldEvent = { kind: "kill", monster: 9, monsterKind: "big-slime", x: 0, z: 0, exp: { someone: 90 } };
+    const state = { t: "state" as const, now: 0, fighters: [], monsters: [], events: [kill] };
+    const can = (_version: string | undefined, capability: string) => !capability.startsWith("big-");
+    expect(filterStateFor("2.17.231", state, new Map(), can, undefined, "old").events).toEqual([]);
+    expect(filterStateFor("2.17.231", state, new Map(), can, undefined, "someone").events).toEqual([{ ...kill, monsterKind: "slime" }]);
+  });
+
+  test("leaving an emptied map and coming back is no quicker than waiting for it", async () => {
+    const { room, step, field } = setup({ map: "forest1", joined: (id) => ({ name: id, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {} }) });
+    room.open("a");
+    await room.message("a", helloWith("forest1", "a", { minis: true }));
+    step(1);
+    const due = field().now + 33_000;
+    field().miniAt = due;
+    room.closed("a");
+    // The room halts once its last save is in and nobody is held for a lost socket.
+    for (let i = 0; i < 640 && room.current !== null; i++) {
+      await Promise.resolve();
+      step(1);
+    }
+    expect(room.current).toBeNull();
+    room.open("a");
+    await room.message("a", helloWith("forest1", "a", { minis: true }));
+    expect(field().miniAt).toBe(due);
+  });
+
+  test("nor is going out through a portal and back, though its socket closes after the room has halted", async () => {
+    const { room, step, field } = setup({ map: "forest1", joined: (id) => ({ name: id, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {} }) });
+    room.open("a");
+    await room.message("a", helloWith("forest1", "a", { minis: true }));
+    step(1);
+    const due = field().now + 33_000;
+    field().miniAt = due;
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    for (let i = 0; i < 640 && room.current !== null; i++) {
+      await Promise.resolve();
+      step(1);
+    }
+    expect(room.current).toBeNull();
+    room.closed("a");
+    room.open("a");
+    await room.message("a", helloWith("forest1", "a", { minis: true }));
+    expect(field().miniAt).toBe(due);
+  });
+
+  test("nor slower: one that came due while the map was empty is there at once", async () => {
+    const { room, step, field } = setup({ map: "forest1", joined: (id) => ({ name: id, look: LOOK, level: 12, exp: 0, batch: 0, spoils: {} }) });
+    room.open("a");
+    await room.message("a", helloWith("forest1", "a", { minis: true }));
+    step(1);
+    const due = field().now + 2000;
+    field().miniAt = due;
+    await room.message("a", JSON.stringify({ t: "leave", fled: false }));
+    for (let i = 0; i < 640 && room.current !== null; i++) {
+      await Promise.resolve();
+      step(1);
+    }
+    expect(room.current).toBeNull();
+    room.closed("a");
+    step(60);
+    room.open("a");
+    await room.message("a", helloWith("forest1", "a", { minis: true }));
+    expect(field().miniAt).toBe(due);
+    expect(field().now).toBeGreaterThan(due);
+    step(2);
+    expect(field().monsters.filter((m) => m.kind === "big-slime")).toHaveLength(1);
   });
 });

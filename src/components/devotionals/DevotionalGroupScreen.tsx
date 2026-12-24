@@ -13,6 +13,7 @@ import {
   type ToastState,
   errorMessage,
 } from "@/components/ui";
+import { spokenState } from "@/components/ui/spokenState";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { monthGrid, shiftMonth } from "@shared/calendar";
@@ -530,7 +531,7 @@ export const DevotionalGroupScreen = ({
                     disabled={!tappable}
                     onPress={() => setSelectedDayOverride(cell.key)}
                     accessibilityRole="button"
-                    accessibilityState={{ disabled: !tappable, selected: isSelected }}
+                    {...spokenState({ disabled: !tappable, pressed: isSelected })}
                     accessibilityLabel={
                       inRange
                         ? future

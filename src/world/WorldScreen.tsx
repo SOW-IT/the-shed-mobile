@@ -25,6 +25,7 @@ import {
   FARMER,
   WORLD_PLACE,
   asksDevotional,
+  dungeonFrom,
 } from "@shared/world";
 import { FURNITURE, fitInRoom, isFurniture, isTurn, seatHere, seatsHere, type FurnitureId, type Placed, type WallpaperId } from "@shared/home";
 import { CROPS, cropLabel, growth, isCrop, milkStand, penStand, plantCard, plotPrice, plotStand, timeLeft, type BuildingId, type CropId } from "@shared/farm";
@@ -99,6 +100,7 @@ import { mahjongPreviewOf, type MahjongPreview } from "./mahjong/preview";
 import { isSideways } from "./mahjong/layout";
 import { drawnTurned } from "./mahjong/turned";
 import { PlainsView } from "./plains/PlainsView";
+import { TempleRun } from "./plains/Temple";
 import { WorldMapCard } from "./plains/WorldMapCard";
 import { QuestCard } from "./plains/QuestCard";
 import { SkillsCard } from "./plains/SkillsCard";
@@ -240,6 +242,8 @@ const PLACE_MARKS: Record<Place, keyof typeof Ionicons.glyphMap> = {
   metro2: "train",
   metro3: "train",
   metro4: "train",
+  temple: "hand-left",
+  cellar: "cafe",
   home: "home",
   backyard: "flower",
 };
@@ -1981,6 +1985,7 @@ export const WorldScreen = ({
       onSheetTop={setSheetTop}
     />
   );
+  const wayDown = dungeonFrom(world.place);
   const personSheet = (
     <PersonSheet
       // A report started for one person never carries over to another.
@@ -2798,6 +2803,7 @@ export const WorldScreen = ({
       <WorldMenu open={placesOpen} top={insets.top + TOP_BAR_GAP} entries={menuEntries} onClose={() => setPlacesOpen(false)} />
 
       {sheets}
+      {wayDown && me ? <TempleRun dungeon={wayDown} entering={arriving !== null} onEnter={() => go(wayDown)} /> : null}
       {noteOver}
       {veil}
     </View>
