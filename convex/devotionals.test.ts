@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { asUser, newConvex, PINNED_NOW } from "../test/convexFixture";
+import { linkUserProfiles } from "./userLink";
 import { shiftDay } from "../shared/calendar";
 import { latestDevotionalDate } from "../shared/devotionals";
 
@@ -234,5 +235,91 @@ describe("devotionals", () => {
       base: null,
     });
     expect(sameText).toMatchObject({ status: "saved", deleted: false, updatedAt: PINNED_NOW + 60_000 });
+  });
+});
+
+describe("when someone's email changes", () => {
+  const OLD = "anna.old@sow.org.au";
+  const entry = (email: string, date: string, notes: string, passage = "Psalm 23") => ({
+    email, date, passage, notes, prayerPoints: "", updatedAt: 1000,
+  });
+  type T = ReturnType<typeof newConvex>;
+  const group = (t: T, ownerEmail: string, memberCount: number) =>
+    t.run((ctx) =>
+      ctx.db.insert("devotionalGroups", {
+        name: "Advent", startDate: "2026-11-01", endDate: "2026-12-31", sharingLevel: "passage", ownerEmail, memberCount, createdAt: 1, updatedAt: 1,
+      })
+    );
+  const signInAs = async (t: T, before: string, after: string) => {
+    await t.run(async (ctx) => {
+      const userId = await ctx.db.insert("users", { email: after, name: "Anna" });
+      await ctx.db.insert("staffProfiles", { email: before, name: "Anna", year: 2026, userId });
+      await linkUserProfiles(ctx, userId);
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(PINNED_NOW);
+  });
+
+  test("their devotionals, groups and sharing choice come with them, and nobody else's move", async () => {
+    const t = newConvex();
+    const days = Array.from({ length: 130 }, (_, i) => shiftDay("2026-06-01", i));
+    const groupId = await group(t, OLD, 2);
+    await t.run(async (ctx) => {
+      for (const date of days) await ctx.db.insert("devotionals", entry(OLD, date, `Day ${date}`));
+      await ctx.db.insert("devotionals", entry(BEN, days[0], "Ben's"));
+      await ctx.db.insert("devotionalSharingSettings", { email: OLD, level: "count", updatedAt: 1 });
+      await ctx.db.insert("devotionalReminderLogs", { email: OLD, date: days[0], sentAt: 1 });
+      await ctx.db.insert("devotionalGroupMembers", { groupId, email: OLD, status: "member", invitedAt: 1, sharingLevel: "count" });
+      await ctx.db.insert("devotionalGroupMembers", { groupId, email: BEN, status: "member", invitedAt: 1 });
+    });
+
+    await signInAs(t, OLD, ANNA);
+
+    const anna = asUser(t, ANNA);
+    expect(await anna.query(api.devotionals.byDate, { date: days[0] })).toMatchObject({ notes: `Day ${days[0]}`, updatedAt: 1000 });
+    expect(await anna.query(api.devotionals.byDate, { date: days[129] })).not.toBeNull();
+    expect(await asUser(t, BEN).query(api.devotionals.byDate, { date: days[0] })).toMatchObject({ notes: "Ben's" });
+    await t.run(async (ctx) => {
+      expect(JSON.stringify([
+        await ctx.db.query("devotionals").take(200),
+        await ctx.db.query("devotionalSharingSettings").take(10),
+        await ctx.db.query("devotionalReminderLogs").take(10),
+        await ctx.db.query("devotionalGroups").take(10),
+        await ctx.db.query("devotionalGroupMembers").take(10),
+      ])).not.toContain(OLD);
+      expect(await ctx.db.get("devotionalGroups", groupId)).toMatchObject({ ownerEmail: ANNA, memberCount: 2 });
+      expect(await ctx.db.query("devotionalSharingSettings").first()).toMatchObject({ email: ANNA, level: "count" });
+    });
+  });
+
+  test("where both emails were used, no words are lost and nothing is shared more widely", async () => {
+    const t = newConvex();
+    const groupId = await group(t, BEN, 3);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("devotionals", entry(OLD, "2026-11-20", "From before", ""));
+      await ctx.db.insert("devotionals", entry(ANNA, "2026-11-20", "From after", "John 1"));
+      await ctx.db.insert("devotionals", entry(OLD, "2026-11-21", "Same"));
+      await ctx.db.insert("devotionals", entry(ANNA, "2026-11-21", "Same"));
+      await ctx.db.insert("devotionalSharingSettings", { email: OLD, level: "count", updatedAt: 1 });
+      await ctx.db.insert("devotionalSharingSettings", { email: ANNA, level: "everything", updatedAt: 1 });
+      for (const email of [OLD, ANNA, BEN]) {
+        await ctx.db.insert("devotionalGroupMembers", { groupId, email, status: "member", invitedAt: 1, sharingLevel: email === OLD ? "count" : "passage" });
+      }
+    });
+
+    await signInAs(t, OLD, ANNA);
+
+    const anna = asUser(t, ANNA);
+    expect(await anna.query(api.devotionals.byDate, { date: "2026-11-20" })).toMatchObject({ passage: "John 1", notes: "From before\n\nFrom after" });
+    expect(await anna.query(api.devotionals.byDate, { date: "2026-11-21" })).toMatchObject({ notes: "Same" });
+    await t.run(async (ctx) => {
+      expect((await ctx.db.query("devotionalSharingSettings").take(10)).map((row) => [row.email, row.level])).toEqual([[ANNA, "count"]]);
+      expect((await ctx.db.query("devotionalGroupMembers").take(10)).map((row) => [row.email, row.sharingLevel])).toEqual([[ANNA, "count"], [BEN, "passage"]]);
+      expect(await ctx.db.get("devotionalGroups", groupId)).toMatchObject({ memberCount: 2 });
+    });
   });
 });

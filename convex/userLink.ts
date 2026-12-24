@@ -286,6 +286,8 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
         .take(500),
     (row) => ctx.db.patch("worldReports", row._id, { reportedEmail: newEmail })
   );
+  // After the sign-in rather than in it: a long journal is too much to move in one go.
+  await ctx.scheduler.runAfter(0, internal.devotionals.moveToEmail, { from: oldEmail, to: newEmail });
 }
 
 async function inBatches<T>(
