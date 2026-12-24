@@ -1,0 +1,208 @@
+import { ConvexError, v } from "convex/values";
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
+import { settledProgress } from "../shared/plains";
+import { afterWin, dungeonLevel, dungeonRefusal, DUNGEON_READY_MS, winsToday, type DungeonMember, type DungeonStart } from "../shared/plainsDungeon";
+import { refusalCopy } from "../shared/plainsDungeonCopy";
+import { MAX_COPY } from "../shared/plainsRoom";
+import { sydneyDayKey } from "../shared/calendar";
+import { shortName } from "../shared/names";
+import { PARTY_MAX, type PartyView } from "../shared/plainsParty";
+import { DANIEL_KIM, TEMPLE } from "../shared/world";
+import { optionalEmail, requireEmail, type Ctx } from "./model";
+import { partyOfEmail } from "./plainsParty";
+import { profileOf } from "./plainsRest";
+import { memberByEmail, nameFor } from "./world";
+
+const RUN_MS = 60 * 60_000;
+const CALLED_OFF_SHOWN_MS = 12_000;
+const RUN_ROWS = 2 * PARTY_MAX;
+
+const mineOf = (ctx: Ctx, email: string) =>
+  ctx.db
+    .query("plainsDungeonMembers")
+    .withIndex("by_email", (q) => q.eq("email", email))
+    .unique();
+
+const rowsOf = (ctx: Ctx, runId: Id<"plainsDungeonRuns">) =>
+  ctx.db
+    .query("plainsDungeonMembers")
+    .withIndex("by_runId", (q) => q.eq("runId", runId))
+    .take(RUN_ROWS);
+
+const deleteRun = async (ctx: MutationCtx, runId: Id<"plainsDungeonRuns">) => {
+  for (const row of await rowsOf(ctx, runId)) await ctx.db.delete("plainsDungeonMembers", row._id);
+  if (await ctx.db.get("plainsDungeonRuns", runId)) await ctx.db.delete("plainsDungeonRuns", runId);
+};
+
+const callOff = async (ctx: MutationCtx, run: Doc<"plainsDungeonRuns">, why: "calledOff" | "timedOut", name: string) => {
+  await ctx.db.patch("plainsDungeonRuns", run._id, { status: "off", off: { why, name } });
+  await ctx.scheduler.runAfter(CALLED_OFF_SHOWN_MS, internal.plainsDungeon.clear, { run: run._id });
+};
+
+export const leaveRun = async (ctx: MutationCtx, email: string) => {
+  const mine = await mineOf(ctx, email);
+  if (!mine) return;
+  await ctx.db.delete("plainsDungeonMembers", mine._id);
+  if ((await rowsOf(ctx, mine.runId)).length === 0) await deleteRun(ctx, mine.runId);
+};
+
+const goingRun = async (ctx: Ctx, email: string) => {
+  const mine = await mineOf(ctx, email);
+  const run = mine && (await ctx.db.get("plainsDungeonRuns", mine.runId));
+  return run && (run.status === "running" || run.status === "over") ? run : null;
+};
+
+export const templeRoom = async (ctx: MutationCtx, email: string, now: number): Promise<Doc<"worldRooms"> | null> => {
+  const run = await goingRun(ctx, email);
+  if (!run || run.expiresAt <= now) return null;
+  const kept = run.roomId && (await ctx.db.get("worldRooms", run.roomId));
+  if (kept) return kept;
+  const rooms = await ctx.db
+    .query("worldRooms")
+    .withIndex("by_place_and_instance", (q) => q.eq("place", TEMPLE))
+    .take(MAX_COPY);
+  const used = new Set(rooms.map((room) => room.instance));
+  let instance = 1;
+  while (used.has(instance)) instance += 1;
+  if (instance > MAX_COPY) return null;
+  const roomId = await ctx.db.insert("worldRooms", { place: TEMPLE, instance, memberCount: 0 });
+  await ctx.db.patch("plainsDungeonRuns", run._id, { roomId });
+  return await ctx.db.get("worldRooms", roomId);
+};
+
+export const dungeonJoined = async (ctx: Ctx, email: string, profile: Pick<Doc<"plainsProfiles">, "temple"> | null, now: number): Promise<{ run: DungeonStart; first: boolean } | null> => {
+  const run = await goingRun(ctx, email);
+  if (!run) return null;
+  return { run: { id: run._id, level: run.level, size: run.size, ...(run.status === "over" ? { over: true } : {}) }, first: winsToday(profile?.temple, sydneyDayKey(now)) === 0 };
+};
+
+export const templeWon = async (ctx: MutationCtx, email: string, saved: Pick<Doc<"plainsProfiles">, "temple">, now: number) => {
+  const run = await goingRun(ctx, email);
+  if (run?.status === "running") await ctx.db.patch("plainsDungeonRuns", run._id, { status: "over" });
+  return { temple: afterWin(saved.temple, sydneyDayKey(now)) };
+};
+
+const peopleOf = async (ctx: Ctx, party: PartyView): Promise<(DungeonMember & { email: string })[]> => {
+  const people = [];
+  for (const userId of party.members) {
+    const id = ctx.db.normalizeId("users", userId);
+    const email = (id && (await ctx.db.get("users", id)))?.email?.toLowerCase();
+    if (!email) continue;
+    const [profile, member] = await Promise.all([profileOf(ctx, email), memberByEmail(ctx, email)]);
+    const name = shortName(member?.name ?? (await nameFor(ctx, email)));
+    people.push({ userId, email, name, level: profile ? settledProgress(profile).level : 1, ...(member?.place ? { place: member.place } : {}) });
+  }
+  return people;
+};
+
+const readyToGo = async (ctx: Ctx, me: string, party: PartyView | null) => {
+  const people = party ? await peopleOf(ctx, party) : [];
+  return { people, refused: dungeonRefusal(me, party?.leader ?? null, people, DANIEL_KIM.place) };
+};
+
+export const ask = mutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const email = await requireEmail(ctx);
+    const found = await partyOfEmail(ctx, email);
+    const { people, refused } = await readyToGo(ctx, found?.me ?? "", found?.party ?? null);
+    if (refused || !found) throw new ConvexError(refusalCopy(refused ?? { why: "needParty" }));
+    const now = Date.now();
+    const mine = await mineOf(ctx, email);
+    const open = mine && (await ctx.db.get("plainsDungeonRuns", mine.runId));
+    if (open?.status === "asking" && open.leaderId === found.me && open.expiresAt > now) return null;
+    for (const person of people) await leaveRun(ctx, person.email);
+    const run = await ctx.db.insert("plainsDungeonRuns", {
+      leaderId: found.me,
+      level: dungeonLevel(people.map((person) => person.level)),
+      size: people.length,
+      status: "asking",
+      expiresAt: now + DUNGEON_READY_MS,
+    });
+    for (const { userId, email: theirs, name } of people) await ctx.db.insert("plainsDungeonMembers", { runId: run, userId, email: theirs, name, ready: userId === found.me });
+    await ctx.scheduler.runAfter(DUNGEON_READY_MS, internal.plainsDungeon.timeOut, { run });
+    return null;
+  },
+});
+
+export const answer = mutation({
+  args: { run: v.id("plainsDungeonRuns"), ready: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const email = await requireEmail(ctx);
+    const mine = await mineOf(ctx, email);
+    const run = mine && (await ctx.db.get("plainsDungeonRuns", mine.runId));
+    const now = Date.now();
+    if (!mine || !run || run._id !== args.run || run.status !== "asking" || run.expiresAt <= now) return null;
+    if (!args.ready) {
+      await callOff(ctx, run, "calledOff", mine.name);
+      return null;
+    }
+    await ctx.db.patch("plainsDungeonMembers", mine._id, { ready: true });
+    const rows = await rowsOf(ctx, run._id);
+    if (rows.some((row) => !row.ready && row._id !== mine._id)) return null;
+    for (const row of rows) {
+      const member = await memberByEmail(ctx, row.email);
+      if (member?.place === DANIEL_KIM.place) continue;
+      await callOff(ctx, run, "calledOff", row.name);
+      return null;
+    }
+    await ctx.db.patch("plainsDungeonRuns", run._id, { status: "running", expiresAt: now + RUN_MS });
+    await ctx.scheduler.runAfter(RUN_MS, internal.plainsDungeon.clear, { run: run._id });
+    return null;
+  },
+});
+
+export const timeOut = internalMutation({
+  args: { run: v.id("plainsDungeonRuns") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const run = await ctx.db.get("plainsDungeonRuns", args.run);
+    if (run?.status !== "asking") return null;
+    const slow = (await rowsOf(ctx, run._id)).find((row) => !row.ready);
+    if (slow) await callOff(ctx, run, "timedOut", slow.name);
+    else await deleteRun(ctx, run._id);
+    return null;
+  },
+});
+
+export const clear = internalMutation({
+  args: { run: v.id("plainsDungeonRuns") },
+  returns: v.null(),
+  handler: async (ctx, { run }) => {
+    await deleteRun(ctx, run);
+    return null;
+  },
+});
+
+export const mine = query({
+  args: { day: v.string() },
+  returns: v.object({
+    fullReward: v.boolean(),
+    run: v.union(
+      v.null(),
+      v.object({
+        id: v.id("plainsDungeonRuns"),
+        status: v.union(v.literal("asking"), v.literal("running"), v.literal("over"), v.literal("off")),
+        me: v.string(),
+        leaderId: v.string(),
+        expiresAt: v.number(),
+        off: v.optional(v.object({ why: v.union(v.literal("calledOff"), v.literal("timedOut")), name: v.string() })),
+        members: v.array(v.object({ userId: v.string(), name: v.string(), ready: v.boolean() })),
+      }),
+    ),
+  }),
+  handler: async (ctx, { day }) => {
+    const email = await optionalEmail(ctx);
+    if (!email) return { fullReward: true, run: null };
+    const fullReward = winsToday((await profileOf(ctx, email))?.temple, day) === 0;
+    const mine = await mineOf(ctx, email);
+    const run = mine && (await ctx.db.get("plainsDungeonRuns", mine.runId));
+    if (!mine || !run) return { fullReward, run: null };
+    const members = (await rowsOf(ctx, run._id)).map(({ userId, name, ready }) => ({ userId, name, ready }));
+    return { fullReward, run: { id: run._id, status: run.status, me: mine.userId, leaderId: run.leaderId, expiresAt: run.expiresAt, ...(run.off ? { off: run.off } : {}), members } };
+  },
+});

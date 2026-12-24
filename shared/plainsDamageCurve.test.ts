@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { basicDps, GIANT_SNAIL_KIND, HUNTING_MAPS, isBossKind, MONSTERS, PLAINS, treePower, type MonsterKind } from "./plains";
+import { isIdol, isIdolArm } from "./plainsDungeon";
 import { BARE, GEAR, GEAR_IDS, swordDamage, type GearId, type GearSpec } from "./plainsGear";
 import { basicShareOf, critChanceOf, critMultiplierOf, JOB_IDS, JOB_MIN_LEVEL, type Job } from "./plainsJobs";
 
@@ -94,7 +95,7 @@ describe("basic hits to kill a monster around your level", () => {
       // Less a hundredth: the Giant Monkey sat at 100.0 hits, and its HP grown and rounded is 100.003.
       return Math.ceil(hp / (((min + max) / 2) * treePower(level)) - 0.01);
     };
-    const bosses = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => isBossKind(kind) && kind !== GIANT_SNAIL_KIND);
+    const bosses = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => isBossKind(kind) && kind !== GIANT_SNAIL_KIND && !isIdol(kind) && !isIdolArm(kind));
     expect(Object.fromEntries(bosses.map((boss) => [boss, hits(boss)]))).toEqual({ "giant-monkey": 100, "giant-bull": 87, "golem-king": 67, "great-yeti": 52, "sand-wyrm": 59, "crystal-spider": 60, "runaway-engine": 52 });
     for (const boss of bosses) {
       expect(hits(boss), boss).toBeGreaterThanOrEqual(50);

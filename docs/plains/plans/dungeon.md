@@ -1,6 +1,6 @@
-# Party dungeons from The Outpost (design, not agreed yet)
+# Party dungeons from The Outpost
 
-Status: round 1 of questions is waiting for Daniel's answers. Nothing here is built.
+Status: round 1 answered on 24 Dec 2026, with "implement it". Being built on this branch, the draft PR this design came in.
 
 ## The ask
 
@@ -45,13 +45,50 @@ Each has a suggestion. "Yes" from Daniel means the suggestion.
 
 ## Round 1: answers
 
-None yet.
+Daniel, 24 Dec 2026, afternoon, word for word ("yes" is the suggestion):
 
-## Next steps, for whoever picks this up
+> for the-shed-mobile, on latest main pick up the draft design pr with these answers and implement it
+> 1. 2-4 yes
+> 2. yes
+> 3. daily limit of 1, then less chance, get agy gemini 4 neon to write the copy for the wording of how to deliver this information to the user (and other copies)
+> 4. yes
+> 5. only allow parties within 15 levels of each other
+> 6. yes
+> 7. yes
+> 8. no required teamwork, make it simple
+> 9. yes
+> 10. yes, scale based on player size
+> 11. it's the chance for everyone
+> 12. yes
+> 13. give around 5 times what a normal hunting gives at the same time, almost like a quest, maybe around 60-70% of exp for that average level?
+> 14. the sunken temple
 
-1. Write Daniel's answers above, word for word, with the time.
-2. Read the code first: rooms and copies, parties, bosses and their moves, drops, quests, EXP limits, older apps.
-3. Ask one shorter round 2 with only what is still open, each question with a suggestion.
-4. Draft pictures of the boss for Daniel to choose from: whole, half its arms gone, body only.
-5. Add the plan here, split into small PRs. Schema changes are additive only, and no native dependency.
-6. Build nothing until Daniel has agreed to the plan. This PR stays a draft until then.
+## The plan
+
+Numbers live in `shared/plainsDungeon.ts`; this says what they are for.
+
+### Getting in
+
+- The leader talks to Daniel at The Outpost and picks The Sunken Temple. It opens for a party of 2 to 4, everyone Lv. 30 or higher, all within 15 levels, all at The Outpost.
+- Everyone else gets a "Ready?" card for 30 seconds. One "Not now", or the time running out, calls it off. When all are ready, all go in.
+- The copy they go to is theirs. The World map, a poke, a party invite and a teleport never lead into it.
+- An older app never shows the card, so nobody on one is ever taken in.
+
+### The run
+
+- One map, four chambers with no door between them. When a chamber is cleared, the whole party is carried to the next after a few seconds, so nobody is left behind.
+- Three chambers of monsters the game already has, at the party's average level, two waves each. Then a rest that heals. Then the idol.
+- Someone at 0 HP is down, not dead: no EXP lost. A teammate standing next to them for 3 seconds gets them up. When everyone is down the run is over and all go back to The Outpost.
+
+### The Many-Handed Idol
+
+- Six arms round the body, each a monster with its own health bar: slam, sweep, fireballs, a freezing beam, one that heals the others, one that calls monsters in.
+- The body can't be hit until all six are gone. Then it wakes with faster, bigger attacks, and at 30% health it gets angrier: shorter warnings and shorter gaps.
+- No move needs two people (answer 8).
+- Health is by the party's level and size.
+
+### Rewards
+
+- The first win of the day pays in full: about 65% of the EXP bar at the party's average level over the whole run, a 1 in 2 chance of gear for your own level, and a chance of the Idol mask.
+- Later wins that day pay less EXP and drop less often. A run you lose doesn't use up the day's full reward.
+- Every roll is each player's own.

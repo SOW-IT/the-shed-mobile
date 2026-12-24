@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
-import { acceptClaim, classQuestExp, gainExp, GIANT_SNAIL_KIND, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, questReady, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
+import { acceptClaim, dungeonWins, isDungeon, classQuestExp, gainExp, GIANT_SNAIL_KIND, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, questReady, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
 import { canEquip, classLockOf, classWeaponOf, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearCatalogue, type GearSlot, type GearSpec } from "../shared/plainsGear";
 import { canChooseClassVersion, canRaiseJobSkill, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, classLearnedOf, isJobSkillId, oldUnits, ranksBackOf, JOB_MIN_LEVEL, JOB_RESET_COINS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobArticle, jobOf, jobPointsLeft, JOBS, jobSkillLevel, opensAtOf, pathReset, raisedJobSkill, rootOf, upgradeFrom, upgradeState, type Job, type LearnedJobSkills } from "../shared/plainsJobs";
 import { afterDrinking, isPotionId, packPrice, packsThatFit, POTION_CARRY_MAX, POTIONS, potionsOf } from "../shared/plainsPotions";
@@ -22,6 +22,7 @@ import { plainsHudValidator } from "./plainsHudData";
 import { plainsCombatValidator } from "./plainsCombatData";
 import { combatOf, laterCooldowns, runningCooldowns, withoutMeter } from "../shared/plainsCombat";
 import { partyOfUser, partyViewValidator } from "./plainsParty";
+import { dungeonJoined, templeWon } from "./plainsDungeon";
 
 
 const questShown = v.object({ kills: v.number(), killsBy: v.optional(v.record(v.string(), v.number())), acceptedAt: v.number(), doneAt: v.optional(v.number()) });
@@ -234,6 +235,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   for (const [id, count] of Object.entries(after.spoils)) spoils[id] = (spoils[id] ?? 0) + (count ?? 0);
   const gear = { ...(saved.gear ?? {}) };
   for (const [id, count] of Object.entries(after.gear)) gear[id] = (gear[id] ?? 0) + (count ?? 0);
+  const won = isDungeon(map) && dungeonWins(after.killsBy) > 0 ? await templeWon(ctx, email, saved, now) : {};
   const drank = Object.keys(after.potions).length > 0;
   const potions = afterDrinking(potionsOf(saved.potions), after.potions);
   const progressed = questsAfterKills(saved.quests ?? {}, after.killsBy, claim.killedAt, map);
@@ -264,6 +266,7 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
     ...(visit ? { visits: visitSaved(visits, visit.visit, claim.batch) } : {}),
     quests: progressed.quests,
     ...classQuestPatch,
+    ...won,
     credit: after.credit,
     creditAt: after.creditAt,
     savedAt: now,
@@ -370,6 +373,7 @@ const joinedFields = {
   quests: v.optional(v.record(v.string(), questShown)),
   visits: v.array(v.object({ visit: v.number(), batch: v.number() })),
   party: v.optional(v.union(partyViewValidator, v.null())),
+  dungeon: v.optional(v.object({ run: v.object({ id: v.string(), level: v.number(), size: v.number(), over: v.optional(v.boolean()) }), first: v.boolean() })),
   combat: v.optional(plainsCombatValidator),
 };
 
@@ -385,11 +389,13 @@ const joining = async (ctx: Ctx, userId: string, map: string, now: number) => {
   const member = await memberByEmail(ctx, email);
   if (!member || member.place !== map) return null;
   const row = await profileOf(ctx, email);
+  const dungeon = isDungeon(map) ? await dungeonJoined(ctx, email, row, now) : null;
+  if (isDungeon(map) && !dungeon) return null;
   const progress = row ? { ...settledProgress(row), batch: row.batch, spoils: row.spoils, gear: row.gear ?? {} } : FRESH;
   const job = jobOf(row?.job);
   const equipped = equippedFor(row?.equipped, progress.level, row?.gear ?? {}, job);
   const hp = row && progress.level === row.level ? hpNow(row, maxHp(row.level, job), now) : maxHp(progress.level, job);
-  return { email, row, joined: { name: shortName(member.name), look: member.look, member: member._id, ...progress, equipped, potions: potionsOf(row?.potions), hp, skills: learnedOf(row?.skills), ...jobFieldsOf(row), ...(row?.hud ? { hud: row.hud } : {}), quests: row?.quests ?? {}, visits: (row?.visits ?? []).map(({ visit, batch }) => ({ visit, batch })), party: await partyOfUser(ctx, userId), ...combatFieldOf(row?.combat, now) } };
+  return { email, row, joined: { name: shortName(member.name), look: member.look, member: member._id, ...progress, equipped, potions: potionsOf(row?.potions), hp, skills: learnedOf(row?.skills), ...jobFieldsOf(row), ...(row?.hud ? { hud: row.hud } : {}), quests: row?.quests ?? {}, visits: (row?.visits ?? []).map(({ visit, batch }) => ({ visit, batch })), party: await partyOfUser(ctx, userId), ...(dungeon ? { dungeon } : {}), ...combatFieldOf(row?.combat, now) } };
 };
 
 export const joinFor = internalQuery({

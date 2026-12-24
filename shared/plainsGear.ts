@@ -59,6 +59,7 @@ export const GEAR = {
   // does, and worn in The Caverns your own light reaches further (CAVE_REACH.helmet).
   "crystal-helmet": { slot: "helmet", name: "Crystal helmet", level: 65, price: 280, tier: 10, defence: 20, unsold: true },
   "railsteel-helmet": { slot: "helmet", name: "Railsteel helmet", level: 70, price: 390, tier: 11, defence: 21 },
+  "idol-mask": { slot: "helmet", name: "Many-Handed Mask", level: 30, price: 100, tier: 6, defence: 11, unsold: true },
   "padded-tunic": { slot: "body", name: "Padded tunic", level: 1, price: 15, tier: 0, defence: 2 },
   "bronze-mail": { slot: "body", name: "Bronze mail", level: 3, price: 20, tier: 1, defence: 3 },
   "iron-mail": { slot: "body", name: "Iron mail", level: 6, price: 30, tier: 2, defence: 5 },
