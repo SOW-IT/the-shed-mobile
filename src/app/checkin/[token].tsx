@@ -18,6 +18,7 @@ import { forgetCheckInDetails, loadCheckInDetails, loadDeviceKey, saveCheckInDet
 import { Btn, Card, EmptyState, ErrorBanner, errorMessage, Field, LoadingState, Muted, Screen } from "@/components/ui";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import { backOr } from "@/lib/goBack";
+import { spokenState } from "@/components/ui/spokenState";
 import { HOME_LINKS } from "@shared/homeContent";
 
 type Device = { clientKey: string; details: CheckInDetails | null };
@@ -71,7 +72,7 @@ function Chips<T extends string>({
             <Pressable
               key={option.value}
               accessibilityRole="radio"
-              accessibilityState={{ selected: picked }}
+              {...spokenState({ checked: picked })}
               accessibilityLabel={option.label}
               onPress={() => onChange(picked ? null : option.value)}
               style={[

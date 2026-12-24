@@ -9,7 +9,7 @@ import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { coinCount } from "@shared/coins";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { artOf, atSignpost, buried, friendInTrouble, leapLanding, DRAIN_SHOWN_MS, flightOf, flyHigh, onRoof, ROOF_HIGH, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, hasMeadow, hasSky, hawkHeight, isBossKind, isDungeon, isPlainsMap, KNOCK_MS, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecFor, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { artOf, atSignpost, buried, friendInTrouble, leapLanding, DRAIN_SHOWN_MS, flightOf, flyHigh, onRoof, ROOF_HIGH, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, hasMeadow, hasSky, hawkHeight, isBossKind, isMiniKind, plainKind, isDungeon, isPlainsMap, KNOCK_MS, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecFor, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import type { MapBox } from "@shared/plainsLayout";
 import { castCooldownOf, type HawkSkill, castLevelOf, castName, chargeGrowth, isChargeSkill, isHavenSkill, isJobSkillId, isLeapSkill, leapOf, type LeapSkill, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, stormWall, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
@@ -1875,7 +1875,10 @@ const NO_ROSTER: Roster = { monsters: [], others: [], me: "", under: false, rain
 
 const sameRoster = (a: Roster, b: Roster) => a.me === b.me && a.boss === b.boss && a.under === b.under && a.rain === b.rain && a.line === b.line && a.timer === b.timer && sameList(a.monsters, b.monsters) && sameList(a.others, b.others);
 
-const monsterInView = (cam: PlainsCamera, m: SeenMonster) => inView(cam, m, isBossKind(m.kind) ? (stompOf(m.kind)?.radius ?? STOMP_RADIUS) + 1 : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : flightOf(m.kind) ? MONSTER_TALL + flyHigh(m.kind) : MONSTER_TALL);
+/** The tallest mini boss (the Big Track Cricket, 2.55), with its name and HP bar over it. */
+const MINI_TALL = 3.4;
+
+const monsterInView = (cam: PlainsCamera, m: SeenMonster) => inView(cam, m, isBossKind(m.kind) ? (stompOf(m.kind)?.radius ?? STOMP_RADIUS) + 1 : isMiniKind(m.kind) ? 2 * MONSTER_REACH : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : isMiniKind(m.kind) ? MINI_TALL + flyHigh(m.kind) : flightOf(m.kind) ? MONSTER_TALL + flyHigh(m.kind) : MONSTER_TALL);
 
 /** Where a held Arrow Rain or Sanctuary is aimed: the circle drawn on the ground while you hold it. Gale Arrow is ground-aimed too, but draws its own line (`LiveGaleAim`). */
 const rainAimOf = (view: FieldView) => (view.me.charged !== undefined && aimsCircle(view.me.charged) ? (view.skills.aim?.spot ?? null) : null);
@@ -2180,7 +2183,7 @@ const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<E
       <Image source={moodPicture(mood, corpse.monster, { right: false, flying: false, dying: true }) ?? art.dying} style={{ position: "absolute", zIndex: depthOf(end.z), left: foot.x - width / 2, top: foot.y - height, width, height, opacity }} testID="plains-corpse" />
       {barShare > 0 ? (
         <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(end.z), opacity, transform: [{ translateX: foot.x }, { translateY: foot.y }] }]}>
-          <HpBar k={cam.k} top={-height - 30 + LABEL_TO_HP_BAR} share={barShare} boss={isBossKind(corpse.monster)} still />
+          <HpBar k={cam.k} top={-height - 30 + LABEL_TO_HP_BAR} share={barShare} boss={isBossKind(corpse.monster)} mini={isMiniKind(corpse.monster)} still />
         </View>
       ) : null}
     </>
@@ -2305,7 +2308,7 @@ const blinkShown = (monster: SeenMonster, tick: number) => (monster.blinkAt === 
 const monsterState = (monster: SeenMonster, tick: number, dazed: boolean): MonsterState | null => {
   if (monster.sealed) return "sealed";
   if (buried(monster, tick)) return "buried";
-  if (MONSTERS[monster.kind].shell === "curled") return monster.move?.kind === "charge" ? "curled" : dazed ? "back" : null;
+  if (MONSTERS[plainKind(monster.kind)].shell === "curled") return monster.move?.kind === "charge" ? "curled" : dazed ? "back" : null;
   return monster.asleep ? "asleep" : null;
 };
 

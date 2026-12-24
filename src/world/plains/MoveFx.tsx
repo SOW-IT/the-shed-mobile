@@ -1,5 +1,5 @@
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
-import { avalancheLanes, BOULDER_RADIUS, flightOf, flyHigh, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecFor, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap, type Shot } from "@shared/plains";
+import { avalancheLanes, BOULDER_RADIUS, flightOf, flyHigh, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, isMiniKind, plainKind, markShape, moveSpecFor, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap, type Shot } from "@shared/plains";
 import { plains as colours } from "../palette";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { MONSTER_ART, SPOIL_ART, SUGAR_CUBE } from "./plainsArt";
@@ -29,7 +29,10 @@ const SHOT_ART: Partial<Record<MonsterKind, ShotArt>> = {
   "temple-idol-angry": { source: SPOIL_ART["wisp-ember"], size: 0.75, leaf: false },
   "fuse-sprite": { source: SPOIL_ART["wisp-ember"], size: 0.36, leaf: false },
 };
-const shotArtOf = (kind: MonsterKind) => SHOT_ART[kind] ?? COCONUT_SHOT;
+const shotArtOf = (kind: MonsterKind) => {
+  const art = SHOT_ART[plainKind(kind)] ?? COCONUT_SHOT;
+  return isMiniKind(kind) ? { ...art, size: (art.size * MONSTER_ART[kind].width) / MONSTER_ART[plainKind(kind)].width } : art;
+};
 /** Leaves the monkey's hand this high and lands on the ground; the arc's peak grows with the throw, up to COCONUT_ARC. */
 const COCONUT_HAND = 0.97;
 const COCONUT_SIDE = 0.54;
@@ -105,7 +108,7 @@ const FlyerWarning = ({ kind, r, k, fill }: { kind: MonsterKind; r: number; k: n
       </View>
     );
   }
-  if (kind === "lamp-moth") {
+  if (plainKind(kind) === "lamp-moth") {
     const inner = k * MOTH_DUST_CORE;
     return <View style={{ position: "absolute", width: inner * 2, height: inner * 2 * TILT, borderRadius: inner, borderWidth: 2, borderColor: colours.starCore, backgroundColor: colours.starFill }} />;
   }
@@ -359,7 +362,7 @@ export const MoveShot = ({ cam, map, kind, move, now }: { cam: PlainsCamera; map
       </>
     );
   }
-  if (kind === "cave-wisp" || kind === "lamp-moth") {
+  if (kind === "cave-wisp" || plainKind(kind) === "lamp-moth") {
     if (flown <= 0 || flown >= 1) return null;
     const x = move.from.x + (move.to.x - move.from.x) * flown;
     const z = move.from.z + (move.to.z - move.from.z) * flown;
