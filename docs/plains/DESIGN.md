@@ -3367,3 +3367,48 @@ weapons scale 16% but let the exp not reduce as much so that it is still 30ish h
   is full, levelling is quicker than before.
 - **Older apps** show the old weapon numbers in the shop and the Bag until they update. The room works out every hit,
   HP bar and EXP, so those are right on every phone.
+
+## Mini bosses (24 Dec 2026, `feat/plains-mini-bosses`)
+
+Daniel: "add more bosses in the other areas, they can be a bit easier to implement like just big versions of the monsters
+and spawn a lot more often than the final boss of the area". Every map with monsters and no final boss (20 of the 28) has
+one; The Outpost and The Lantern Camp have none.
+
+| Map | Mini boss | HP, in ordinary ones' | EXP, in ordinary ones' | Its big hit |
+| --- | --- | --- | --- | --- |
+| The Plains 1 / 2 | Big Green Snail / Big Blue Snail | 9 / 10 | 4.2 / 5 | none / a lunge |
+| The Forest 1 / 2 | Big Slime / Big Horned Mushroom | 4 / 4 | 3.2 / 3 | a hop / a charge |
+| The Beach 1 / 2 | Big Pig / Big Lobster | 3 / 2.5 | 2.6 / 2.2 | a charge / its own |
+| The Highlands 1 / 2 | Big Deer / Big Boar | 3 / 2.75 | 2.5 / 2.4 | a hop / its own |
+| The Ruins 1 / 2 | Big Skeleton / Big Mummy | 2.25 / 2.25 | 2 / 2 | its own / a breath |
+| The Mountains 1 / 2 | Big Mountain Goat / Big Wolf | 2.5 / 3.25 | 2.2 / 2.7 | its own / its own |
+| The Desert 1 / 2 | Big Scorpion / Big Vulture | 3 / 2 | 2.5 / 1.9 | a lunge / its own |
+| The Caverns 1 / 2 / 3 | Big Glow-worm / Big Pale Newt / Big Boulder Bug | 2.5 / 2.75 / 2 | 2.2 / 2.4 / 1.9 | its own / a hop / a shorter roll |
+| The Metro 1 / 2 / 3 | Big Tunnel Rat / Big Lamp Moth / Big Track Cricket | 2 / 2.25 / 2.25 | 1.9 / 2 / 2.1 | its own / its own / its own |
+
+- **One table** (`MINI_BOSSES`): each is its monster's own numbers with those changes (`miniSpec`), so a change to a monster
+  reaches its big one. "Its own" move is grown (`grownMove`): a mark 1.3 times as wide, a wind-up 1.35 times as long.
+- **A fight** is 20 to 30 seconds for one player of the map's level, and every mark can be walked out of from its middle
+  half a second late. Hits push a mini boss back as they push its monster. The first build stood its ground like a final
+  boss, and a new player who only swung at the Big Green Snail lost 237 of their 50 HP; pushed back, none.
+- **When** (`miniAt`): 20 s after the room opens, then 25 to 35 s after a kill (a map that empties while one is due keeps its
+  time, so leaving and coming back is no quicker or slower than waiting), one at a time, 6 units clear of a gate, off
+  the Metro's rails, with no banner. Wandering, it stops 3 units short of a gate, on the way as well as at the end. Its time and place come from hashes, not the room's `random`, so the ordinary monsters
+  come and go as they did. It is on top of the map's count and a train never hits it.
+- **EXP** is about what the same time hunting ordinary ones earns, not what its HP would: Daniel wants levelling alone from
+  Lv. 20 to 75 to stay about 30 hours, so at most 5% quicker. With #1060's fewer monsters and the stronger weapons, a lone
+  player simulated in the real room code (basic attacks, four classes) takes 28.2 hours, 28.5 without mini bosses: 0.8%
+  quicker, and the pace model says 0.9%. Going for every one as it comes is slower (29.0), for the walk.
+  Spoils and gear drop as often as from the ordinary ones its HP is worth, and a tenth more. The final boss stays the best
+  hunt in its area.
+- **Quests**: a kill counts as one of its monster, in the room (`pendingAfter`, `killTimesAfter`) and on the phone
+  (`killsAfterEvents`), so Convex needed no change.
+- **Older apps** don't say `minis: true` in their hello, so the room never sends them one, their swings don't reach it and it
+  never hurts them. When a party mate beats one, a mate on an older app still gets their share, and is told of an ordinary
+  one beaten there (`filterStateFor`), so their EXP bar and quests keep up with the room.
+- **Convex's limit**: the most EXP a kill can bring (`maxExpPerKill`) is now the mini boss's on its map. It is claimed as its
+  monster, so Convex can't tell how many of a save's kills were one: the limit is looser for them all. Only the room saves.
+  Convex must have this before the room does, or a mini boss's EXP is cut to the old limit.
+- **On the phone** it is its monster's own picture 1.75 times the size, with its name over it and an HP bar between an
+  ordinary one's and a final boss's.
+- Tests: `shared/plainsMinis.test.ts`; checks `plains-minis` on web (`--maps all` photographs all 20) and iOS.

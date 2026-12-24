@@ -1,0 +1,2 @@
+### Added
+- **The Plains: mini bosses.** Every map without a final boss now has a big version of one of its monsters, from the Big Green Snail in The Plains 1 to the Big Track Cricket in The Metro 3. One comes about 20 seconds after you arrive somewhere quiet, and again about half a minute after each kill. It takes about 20 to 30 seconds to beat alone, hits the ground where a red mark warns you, gives more EXP, and drops things more often. Beating one counts for that monster's quest.

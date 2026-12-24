@@ -1,5 +1,5 @@
 import type { ImageSourcePropType } from "react-native";
-import type { MonsterKind, PlainsMap, SpoilId, TreeKind } from "@shared/plains";
+import { MINI_BOSSES, type MiniKind, type MonsterKind, type PlainsMap, type SpoilId, type TreeKind } from "@shared/plains";
 
 /**
  * Where a monster's eyes are in its picture, for a dark map's glowing eyes (Dark.tsx): their middle as shares of the
@@ -12,7 +12,7 @@ type MonsterArt = { source: ImageSourcePropType; dying: ImageSourcePropType; asp
 
 const SNAIL_ASPECT = 229 / 256;
 
-export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
+const LISTED_ART: Record<Exclude<MonsterKind, MiniKind>, MonsterArt> = {
   "green-snail": {
     source: require("../../../assets/images/plains/lit/green-snail.png") as ImageSourcePropType,
     dying: require("../../../assets/images/plains/lit/green-snail-dying.png") as ImageSourcePropType,
@@ -380,6 +380,16 @@ export const MONSTER_ART: Record<MonsterKind, MonsterArt> = {
     width: 1.65,
   },
 };
+
+/** How much bigger than its monster a mini boss is drawn: the biggest stays no bigger than its area's final boss. */
+export const MINI_SCALE = 1.75;
+const miniArt = (art: MonsterArt): MonsterArt => ({ ...art, width: art.width * MINI_SCALE, ...(art.flyingWidth ? { flyingWidth: art.flyingWidth * MINI_SCALE } : {}) });
+
+/** A mini boss is its monster's own pictures, bigger. */
+export const MONSTER_ART = {
+  ...LISTED_ART,
+  ...Object.fromEntries((Object.keys(MINI_BOSSES) as (keyof typeof MINI_BOSSES)[]).map((of) => [`big-${of}`, miniArt(LISTED_ART[of])])),
+} as Record<MonsterKind, MonsterArt>;
 
 export const SPOIL_ASPECT = 139 / 160;
 
