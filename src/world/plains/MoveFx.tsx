@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { ribbonPath, crossLanes, fanMarks, sweepAim, avalancheLanes, BOULDER_RADIUS, flightOf, flyHigh, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecFor, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap, type Shot, isMiniKind, plainKind } from "@shared/plains";
 import { plains as colours } from "../palette";
+import { bandEdges } from "./bandEdges";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { MONSTER_ART, SPOIL_ART, SUGAR_CUBE, LIT_LAMP } from "./plainsArt";
 import { depthOf, laneOnScreen, TILT, type PlainsCamera } from "./plainsCamera";
@@ -305,18 +306,9 @@ const Cone = ({ cam, move, spec, fill, owner }: { cam: PlainsCamera; move: Pick<
 
 type ScreenSpot = { x: number; y: number };
 
-/** Both edges of a band `radius` either side of a line on the ground, on screen. */
-const bandEdges = (cam: PlainsCamera, path: readonly Spot[], radius: number) =>
-  [1, -1].map((side) =>
-    path.map((p, i) => {
-      const [a, b] = [path[Math.max(0, i - 1)], path[Math.min(path.length - 1, i + 1)]];
-      const long = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-      return cam.project([p.x + (side * (b.z - a.z) * radius) / long, 0, p.z - (side * (b.x - a.x) * radius) / long]);
-    }),
-  );
 /** A curved band on the ground (the Paper Dragon's S), filling from its start as it winds up. */
 const Ribbon = ({ cam, path, radius, fill, owner }: { cam: PlainsCamera; path: readonly Spot[]; radius: number; fill: number; owner: number }) => {
-  const [left, right] = bandEdges(cam, path, radius);
+  const [left, right] = bandEdges(path, radius).map((edge) => edge.map((p) => cam.project([p.x, 0, p.z])));
   const parts = path.slice(1).map((_, i) => i);
   const last = path.length - 1;
   const quads = parts.map((i) => ({ at: `${path[i].x},${path[i].z}`, corners: [left[i], left[i + 1], right[i], right[i + 1]] as const }));
@@ -331,7 +323,7 @@ const Ribbon = ({ cam, path, radius, fill, owner }: { cam: PlainsCamera; path: r
           </Fragment>
         )),
       )}
-      {OUTLINE.map(({ colour, thick }) => rim.map(([a, b]) => <Streak key={`${colour}${a.x},${a.y},${b.x},${b.y}`} a={a} b={b} thick={thick} colour={colour} opacity={1} />))}
+      {OUTLINE.map(({ colour, thick }) => rim.filter(([a, b]) => Math.hypot(b.x - a.x, b.y - a.y) > 0.01).map(([a, b]) => <Streak key={`${colour}${a.x},${a.y},${b.x},${b.y}`} a={a} b={b} thick={thick} colour={colour} opacity={1} />))}
     </View>
   );
 };
