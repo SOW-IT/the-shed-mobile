@@ -111,7 +111,7 @@ describe("The Mountains 1 to 3 (guide #862, work item 3)", () => {
   test("The Outpost's far gate leads to The Mountains 1, then on to 2 and 3 and back, and The Mountains 3 on to The Desert 1, Lv. 35-39, 39-43 and 43-47 (Daniel, 10 Dec)", () => {
     expect(PLAINS.outpost.portals.find((p) => p.to === "mountains1")).toMatchObject({ side: "N", title: "The Mountains 1" });
     expect(PLAINS.ruins3.portals.some((p) => p.to === "mountains1")).toBe(false);
-    expect(PLAINS.mountains1.portals.map((p) => p.to)).toEqual(["outpost", "mountains2"]);
+    expect(PLAINS.mountains1.portals.map((p) => p.to)).toEqual(["outpost", "mountains2", "cloudtop"]);
     expect(PLAINS.mountains2.portals.map((p) => p.to)).toEqual(["mountains1", "mountains3"]);
     expect(PLAINS.mountains3.portals.map((p) => p.to)).toEqual(["mountains2", "desert1", "caverns1"]);
     expect(PLAINS.mountains3.portals.find((p) => p.to === "desert1")).toMatchObject({ side: "N", title: "The Desert 1" });

@@ -54,7 +54,7 @@ async function fieldHashes(page) {
       floor: field.cave && { edges: field.layout.edges, blocks: field.layout.blocks },
       cave: field.cave, levers: field.engine?.levers, drains: field.drains,
       map, region, grade, art, plants, base: url(name), light: mask && url(mask + "-light.png"),
-      portals: field.portals, trees: field.trees, snow: field.snow ?? [], fire,
+      portals: field.portals, trees: field.trees, snow: map === "cloudtop" ? [] : (field.snow ?? []), fire,
     };
     if (page) save("lit/" + name, await page.evaluate(paint, input));
     hashes[map] = { input: digest(JSON.stringify(input)), image: digest(readFileSync(asset("lit/" + name))) };
