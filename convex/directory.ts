@@ -46,6 +46,7 @@ import {
   roleTitlesFrom,
   staffLinkId,
 } from "./model";
+import { canEditFinanceSettings } from "./admin";
 import { photoUrl } from "./photo";
 import { teamsFor } from "./teamJobs";
 
@@ -298,6 +299,7 @@ export const orgChart = query({
 
     const nameByEmail: Record<string, string | null> = {};
     const photoByEmail: Record<string, string | null> = {};
+    const accountIdByEmail = new Map<string, string | undefined>();
     for (const profile of profiles) {
       const user = await ctx.db
         .query("users")
@@ -307,6 +309,7 @@ export const orgChart = query({
         .query("directoryUsers")
         .withIndex("by_email", (q) => q.eq("email", profile.email))
         .first();
+      accountIdByEmail.set(profile.email, user?._id ?? dir?._id);
       nameByEmail[profile.email] =
         user?.name ?? dir?.name ?? profile.name ?? null;
       photoByEmail[profile.email] = await photoUrl(ctx, user, dir);
@@ -316,7 +319,8 @@ export const orgChart = query({
     if (!caller) {
       const heads = [...divisions, ...departments].flatMap((d) => (d.headEmail ? [d.headEmail] : []));
       for (const email of new Set([...profiles.map((p) => p.email), ...heads])) {
-        linkByEmail.set(email, (await staffLinkId(ctx, email)) ?? `staff-${linkByEmail.size + 1}`);
+        const link = accountIdByEmail.get(email) ?? (await staffLinkId(ctx, email));
+        linkByEmail.set(email, link ?? `staff-${linkByEmail.size + 1}`);
       }
     }
     const person = (email: string, role?: string) => ({
@@ -468,8 +472,8 @@ export const yearStructure = query({
   args: { year: v.number() },
   handler: async (ctx, args) => {
     if ((await optionalEmail(ctx)) === null) return null;
-    // Emails and approval amounts are for people with a staff profile.
-    const onStaff = (await optionalProfile(ctx)) !== null;
+    // Emails and approval amounts are for people with a staff profile, and next year's Finance Head.
+    const onStaff = (await optionalProfile(ctx)) !== null || (await canEditFinanceSettings(ctx, args.year));
     const departments = await ctx.db
       .query("departments")
       .withIndex("by_year_and_name", (q) => q.eq("year", args.year))

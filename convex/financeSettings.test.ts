@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import type { Persona } from "../shared/actingAs";
-import { api } from "./_generated/api";
-import { actAsEmails } from "./model";
+import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { actAsEmails, delegatesForYear } from "./model";
+import { linkUserProfiles } from "./userLink";
 import { type T, YEAR, ADMIN, asUser, seeded } from "../test/convexFixture";
 
 const FIONA = "fiona@sow.org.au";
@@ -214,6 +216,185 @@ describe("the Director's stand-in", () => {
       expect(await fullRole(t, email)).not.toHaveProperty("adminsSetStandInFor");
     }
   });
+});
+
+describe("a new Director's existing stand-ins", () => {
+  const NEW_DAN = "dan.new@sow.org.au";
+  const setProfile = (
+    who: Awaited<ReturnType<typeof setup>>["admin"],
+    email: string,
+    roles: string[],
+    standIns?: { keep: boolean; ids: Id<"approverDelegations">[] }
+  ) => who.mutation(api.admin.setStaffProfile, { year: YEAR, email, roles, department: "Marketing", standIns });
+  const add = (who: Awaited<ReturnType<typeof setup>>["admin"], fromEmail: string, toEmail: string) =>
+    who.mutation(api.admin.addDelegation, { year: YEAR, fromEmail, toEmail });
+  const covers = (t: T, email: string, who: string) =>
+    t.run(async (ctx) => {
+      const acts = (await actAsEmails(ctx, YEAR, email)).has(who);
+      expect((await delegatesForYear(ctx, YEAR, who)).includes(email)).toBe(acts);
+      return acts;
+    });
+  const listed = async (who: Awaited<ReturnType<typeof setup>>["admin"], fromEmail: string) =>
+    ((await who.query(api.admin.listDelegations, { year: YEAR })) ?? [])
+      .filter((d) => d.fromEmail === fromEmail)
+      .map((d) => [d.toEmail, d.awaitingAdmin]);
+
+  async function withStandIn() {
+    const { t, admin } = await setup();
+    const fiona = asUser(t, FIONA);
+    await setProfile(admin, DAN, ["Staff"]);
+    const id = await add(fiona, DAN, SAM);
+    expect(await covers(t, SAM, DAN)).toBe(true);
+    return { t, admin, fiona, id };
+  }
+
+  test("not decided yet: they're on hold until an admin confirms them in Finance settings", async () => {
+    const { t, admin, fiona, id } = await withStandIn();
+    await setProfile(admin, DAN, ["Director"]);
+    expect(await covers(t, SAM, DAN)).toBe(false);
+    expect((await asUser(t, SAM).query(api.directory.me))?.isDelegate).toBe(false);
+    expect(await listed(admin, DAN)).toEqual([[SAM, true]]);
+
+    await expect(add(fiona, DAN, SAM)).rejects.toThrow(DIRECTOR_ONLY);
+    await expect(fiona.mutation(api.admin.removeDelegation, { id })).rejects.toThrow(DIRECTOR_ONLY);
+    expect(await covers(t, SAM, DAN)).toBe(false);
+
+    expect(await add(admin, DAN, SAM)).toBe(id);
+    expect(await covers(t, SAM, DAN)).toBe(true);
+    expect(await listed(admin, DAN)).toEqual([[SAM, false]]);
+  });
+
+  test("confirmed while setting the Director: they carry on", async () => {
+    const { t, admin, id } = await withStandIn();
+    await setProfile(admin, DAN, ["Director"], { keep: true, ids: [id] });
+    expect(await covers(t, SAM, DAN)).toBe(true);
+    expect(await listed(admin, DAN)).toEqual([[SAM, false]]);
+  });
+
+  test("cleared while setting the Director: they're gone", async () => {
+    const { t, admin, id } = await withStandIn();
+    await setProfile(admin, DAN, ["Director"], { keep: false, ids: [id] });
+    expect(await covers(t, SAM, DAN)).toBe(false);
+    expect(await listed(admin, DAN)).toEqual([]);
+  });
+
+  test("the choice only reaches the stand-ins the admin was shown, and only the Director's", async () => {
+    const { t, admin, fiona, id } = await withStandIn();
+    const other = await add(fiona, BELLA, COVER);
+    await add(fiona, DAN, COVER);
+    await setProfile(admin, DAN, ["Director"], { keep: true, ids: [id] });
+    expect(await listed(admin, DAN)).toEqual([[SAM, false], [COVER, true]]);
+    await setProfile(admin, DAN, ["Director"], { keep: false, ids: [id, other] });
+    expect(await covers(t, SAM, DAN)).toBe(true);
+    expect(await covers(t, COVER, BELLA)).toBe(true);
+  });
+
+  test("no stand-ins: nothing to decide, and other people's carry on", async () => {
+    const { t, admin } = await setup();
+    await setProfile(admin, DAN, ["Director"]);
+    expect(await listed(admin, DAN)).toEqual([]);
+    expect(await covers(t, COVER, FIONA)).toBe(true);
+    await add(admin, DAN, SAM);
+    expect(await covers(t, SAM, DAN)).toBe(true);
+  });
+
+  test("the Director unchanged: saving them again leaves their stand-ins alone", async () => {
+    const { t, admin } = await setup();
+    await setProfile(admin, DAN, ["Director"]);
+    await add(admin, DAN, SAM);
+    await setProfile(admin, DAN, ["Director", "Staff"]);
+    expect(await covers(t, SAM, DAN)).toBe(true);
+    // A year from before the Director was kept in its settings.
+    await t.run(async (ctx) => {
+      const settings = await ctx.db.query("yearSettings").withIndex("by_year", (q) => q.eq("year", YEAR)).first();
+      if (!settings) throw new Error("No year settings");
+      await ctx.db.patch("yearSettings", settings._id, { directorEmail: undefined });
+    });
+    await setProfile(admin, DAN, ["Director", "Staff"]);
+    expect(await covers(t, SAM, DAN)).toBe(true);
+  });
+
+  test("someone who stops being Director has their stand-ins back; being set again asks again", async () => {
+    const { t, admin } = await withStandIn();
+    await setProfile(admin, DAN, ["Director"]);
+    await setProfile(admin, DAN, ["Staff"]);
+    expect(await covers(t, SAM, DAN)).toBe(true);
+    await setProfile(admin, DAN, ["Director"]);
+    expect(await covers(t, SAM, DAN)).toBe(false);
+    await admin.mutation(api.admin.removeStaffProfile, { year: YEAR, email: DAN });
+    expect(await listed(admin, DAN)).toEqual([[SAM, false]]);
+  });
+
+  test("copying a year onto one asks about the Director it brings, once", async () => {
+    const { t, admin } = await withStandIn();
+    const next = YEAR + 1;
+    await setProfile(admin, DAN, ["Director"]);
+    await t.run((ctx) => ctx.db.insert("approverDelegations", { year: next, fromEmail: DAN, toEmail: SAM }));
+    const copy = () => t.mutation(internal.admin.copyYear, { from: YEAR, to: next, force: true });
+    const acts = () => t.run(async (ctx) => (await actAsEmails(ctx, next, SAM)).has(DAN));
+    await copy();
+    expect(await acts()).toBe(false);
+    await admin.mutation(api.admin.addDelegation, { year: next, fromEmail: DAN, toEmail: SAM });
+    await copy();
+    expect(await acts()).toBe(true);
+  });
+
+  // linkUserProfiles moves an old address's rows to the one they sign in with.
+  const linkNewAddress = (t: T) =>
+    t.run(async (ctx) => {
+      for (const email of [DAN, NEW_DAN]) {
+        const rows = await ctx.db
+          .query("staffProfiles")
+          .withIndex("by_email_and_year", (q) => q.eq("email", email))
+          .take(10);
+        for (const row of rows) await ctx.db.patch("staffProfiles", row._id, { importId: "uid-dan" });
+      }
+      const userId = await ctx.db.insert("users", { email: NEW_DAN });
+      await linkUserProfiles(ctx, userId);
+    });
+
+  test("a Director's new address keeps the confirmed ones and holds what the new address had", async () => {
+    const { t, admin } = await setup();
+    const fiona = asUser(t, FIONA);
+    await setProfile(admin, DAN, ["Director"]);
+    await setProfile(admin, NEW_DAN, ["Staff"]);
+    await add(admin, DAN, SAM);
+    await add(fiona, NEW_DAN, SAM);
+    await add(fiona, NEW_DAN, COVER);
+    await linkNewAddress(t);
+    expect(await listed(admin, NEW_DAN)).toEqual([[SAM, false], [COVER, true]]);
+  });
+
+  test("an old address's stand-ins wait when the person is Director under the new one", async () => {
+    const { t, admin, fiona } = await withStandIn();
+    await setProfile(admin, NEW_DAN, ["Director"]);
+    await add(admin, NEW_DAN, COVER);
+    await add(fiona, DAN, COVER);
+    await linkNewAddress(t);
+    expect((await listed(admin, NEW_DAN)).sort()).toEqual([[COVER, false], [SAM, true]]);
+  });
+});
+
+test("next year's Finance Head changes that year's settings before they're on staff this year", async () => {
+  const { t, admin } = await setup();
+  const next = YEAR + 1;
+  const NINA = "nina@sow.org.au";
+  await admin.mutation(api.admin.upsertDivision, { year: next, name: "Governance" });
+  await admin.mutation(api.admin.upsertDepartment, {
+    year: next,
+    name: "Finance",
+    division: "Governance",
+    headEmail: NINA,
+  });
+  expect(await fullRole(t, NINA, next)).toMatchObject({ canView: true, canEdit: true });
+  expect(await fullRole(t, NINA)).toMatchObject({ canView: false, canEdit: false });
+  const nina = asUser(t, NINA);
+  await nina.mutation(api.admin.setDirectorThreshold, { year: next, amount: 7000 });
+  expect((await nina.query(api.directory.yearStructure, { year: next }))?.directorApprovalThreshold).toBe(7000);
+  await nina.query(api.admin.people, { year: next });
+  await expect(nina.mutation(api.admin.setDirectorThreshold, { year: YEAR, amount: 7000 })).rejects.toThrow(
+    /Only admins or the Finance Head/
+  );
 });
 
 test("finance settings need a staff profile", async () => {

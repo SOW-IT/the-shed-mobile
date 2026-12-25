@@ -39,7 +39,8 @@ const STRIPE = 4;
 
 // The chart names people by email for staff and by id for everyone else, so a
 // focus only holds while the viewer stays on the same side of that.
-type Focus = { email: string; name: string | null; byStaff: boolean };
+type Focus = { email: string; name: string | null };
+const holdsFor = (focus: Focus, isStaff: boolean) => focus.email.includes("@") === isStaff;
 
 const Person = ({
   person,
@@ -89,8 +90,8 @@ export default function OrgChartScreen() {
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [savedFocus, setFocus] = useState<Focus | null>(null);
-  const isStaff = !!useQuery(api.directory.me)?.profile;
-  const focus = savedFocus?.byStaff === isStaff ? savedFocus : null;
+  const me = useQuery(api.directory.me);
+  const focus = savedFocus && (me === undefined || holdsFor(savedFocus, !!me?.profile)) ? savedFocus : null;
   const chart = useQuery(
     api.directory.orgChart,
     selectedYear === null ? {} : { year: selectedYear }
@@ -125,7 +126,7 @@ export default function OrgChartScreen() {
   };
   const openResult = (result: OrgSearchResult) => {
     setSelectedYear(result.year);
-    setFocus({ email: result.email, name: result.name, byStaff: isStaff });
+    setFocus({ email: result.email, name: result.name });
     setPicked([]);
     setSearch("");
   };

@@ -456,7 +456,7 @@ export async function delegatorsForYear(
     .query("approverDelegations")
     .withIndex("by_year_and_to", (q) => q.eq("year", year).eq("toEmail", email))
     .take(DELEGATION_QUERY_LIMIT);
-  return rows.map((r) => r.fromEmail);
+  return rows.filter((r) => !r.awaitingAdmin).map((r) => r.fromEmail);
 }
 
 export async function delegatesForYear(
@@ -470,7 +470,7 @@ export async function delegatesForYear(
       q.eq("year", year).eq("fromEmail", fromEmail)
     )
     .take(DELEGATION_QUERY_LIMIT);
-  return rows.map((r) => r.toEmail);
+  return rows.filter((r) => !r.awaitingAdmin).map((r) => r.toEmail);
 }
 
 export async function withDelegatesForYear(
@@ -498,12 +498,36 @@ export interface Approvers {
   directorEmail?: string;
 }
 
-export async function setCachedDirectorEmail(
+/** Puts someone's stand-ins for a year on hold until an admin confirms them, or takes them off hold. */
+export async function setStandInsOnHold(
   ctx: MutationCtx,
   year: number,
-  directorEmail: string | undefined
+  email: string,
+  onHold: boolean
 ): Promise<void> {
-  const value = directorEmail && directorEmail.length > 0 ? directorEmail : "";
+  for await (const row of ctx.db
+    .query("approverDelegations")
+    .withIndex("by_year_and_from", (q) => q.eq("year", year).eq("fromEmail", email))) {
+    if (!!row.awaitingAdmin === onHold) continue;
+    await ctx.db.patch("approverDelegations", row._id, { awaitingAdmin: onHold || undefined });
+  }
+}
+
+/** Every change of a year's Director goes through here: the new one's existing stand-ins wait for an admin. */
+export async function changeDirector(
+  ctx: MutationCtx,
+  year: number,
+  before: string | undefined,
+  after: string | undefined
+): Promise<void> {
+  if ((before ?? "") !== (after ?? "")) {
+    if (before) await setStandInsOnHold(ctx, year, before, false);
+    if (after) await setStandInsOnHold(ctx, year, after, true);
+  }
+  await setCachedDirectorEmail(ctx, year, after ?? "");
+}
+
+async function setCachedDirectorEmail(ctx: MutationCtx, year: number, value: string): Promise<void> {
   const settings = await getYearSettings(ctx, year);
   if (settings) {
     if (settings.directorEmail === value) return;

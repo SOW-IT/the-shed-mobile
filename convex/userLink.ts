@@ -2,7 +2,7 @@ import { internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 import { MutationCtx } from "./_generated/server";
 import { dropOwnReport, dropReport } from "./guessDecks";
-import { isOrgEmail } from "./model";
+import { isOrgEmail, setStandInsOnHold } from "./model";
 import { refreshSearchText, staffSearchText } from "./orgSearch";
 
 const LEGACY_EMAIL_DOMAINS = ["sowaustralia.com"];
@@ -76,6 +76,10 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
     if (Object.keys(patch).length > 0) {
       await ctx.db.patch("yearSettings", setting._id, patch);
     }
+    // Where one of the two is the Director, the other's stand-ins become the Director's.
+    const director = setting.directorEmail?.toLowerCase();
+    if (director === oldEmail.toLowerCase()) await setStandInsOnHold(ctx, setting.year, newEmail, true);
+    else if (director === newEmail.toLowerCase()) await setStandInsOnHold(ctx, setting.year, oldEmail, true);
   }
 
   const delegations = await ctx.db.query("approverDelegations").take(2000);
@@ -83,15 +87,20 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
     const nextFrom = delegation.fromEmail === oldEmail ? newEmail : delegation.fromEmail;
     const nextTo = delegation.toEmail === oldEmail ? newEmail : delegation.toEmail;
     if (nextFrom === delegation.fromEmail && nextTo === delegation.toEmail) continue;
-    const collidesWithExisting =
-      nextFrom !== nextTo &&
-      (await ctx.db
-        .query("approverDelegations")
-        .withIndex("by_year_and_from_and_to", (q) =>
-          q.eq("year", delegation.year).eq("fromEmail", nextFrom).eq("toEmail", nextTo)
-        )
-        .first()) !== null;
-    if (nextFrom === nextTo || collidesWithExisting) {
+    const same =
+      nextFrom === nextTo
+        ? null
+        : await ctx.db
+            .query("approverDelegations")
+            .withIndex("by_year_and_from_and_to", (q) =>
+              q.eq("year", delegation.year).eq("fromEmail", nextFrom).eq("toEmail", nextTo)
+            )
+            .first();
+    if (nextFrom === nextTo || same) {
+      // Of two that become one, a confirmed one counts.
+      if (same?.awaitingAdmin && !delegation.awaitingAdmin) {
+        await ctx.db.patch("approverDelegations", same._id, { awaitingAdmin: undefined });
+      }
       await ctx.db.delete("approverDelegations", delegation._id);
     } else {
       await ctx.db.patch("approverDelegations", delegation._id, {
