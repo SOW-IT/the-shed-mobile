@@ -420,6 +420,20 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     aspect: 1,
     width: 3.4,
   },
+  "quarry-lantern": {
+    source: require("../../../assets/images/plains/quarry-lantern.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/quarry-lantern-dying.png") as ImageSourcePropType,
+    sealed: require("../../../assets/images/plains/quarry-lantern-shut.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 4,
+  },
+  "quarry-lantern-blue": {
+    source: require("../../../assets/images/plains/quarry-lantern-blue.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/quarry-lantern-dying.png") as ImageSourcePropType,
+    sealed: require("../../../assets/images/plains/quarry-lantern-shut.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 4.2,
+  },
 };
 
 /** The Beach has no final boss: its mini bosses are measured against The Forest's, which it opens off. */
@@ -499,6 +513,7 @@ export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
 };
 
 export const SUGAR_CUBE = require("../../../assets/images/plains/cellar-sugar.png") as ImageSourcePropType;
+export const LIT_LAMP = require("../../../assets/images/plains/quarry-lamp.png") as ImageSourcePropType;
 
 export const FOOT_SHADE = require("../../../assets/images/plains/foot-shade.png") as ImageSourcePropType;
 
@@ -536,6 +551,7 @@ export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   cloudtop: require("../../../assets/images/plains/lit/field-cloudtop.jpg") as ImageSourcePropType,
   temple: require("../../../assets/images/plains/lit/field-temple.jpg") as ImageSourcePropType,
   cellar: require("../../../assets/images/plains/lit/field-cellar.jpg") as ImageSourcePropType,
+  quarry: require("../../../assets/images/plains/lit/field-quarry.jpg") as ImageSourcePropType,
 };
 
 const CACTUS_ASPECT = 384 / 560;

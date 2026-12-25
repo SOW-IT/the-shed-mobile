@@ -5,8 +5,8 @@ const ALLOWED_DEEP_LINK_PREFIXES = [
   "/all",
   "/notifications",
   "/attendance/",
-  "/design-requests/",
-  "/event-requests/",
+  "/design-requests",
+  "/event-requests",
   "/announcements/",
   "/profile",
   "/churches",
@@ -14,9 +14,12 @@ const ALLOWED_DEEP_LINK_PREFIXES = [
   "/world",
   "/games",
   "/devotionals",
+  "/music",
+  "/home",
 ] as const;
 
 export const isAllowedDeepLink = (url: string): boolean =>
+  url === "/" ||
   ALLOWED_DEEP_LINK_PREFIXES.some((prefix) => {
     if (!url.startsWith(prefix)) return false;
     if (prefix.endsWith("/") || prefix.endsWith("?")) return true;

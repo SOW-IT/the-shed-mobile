@@ -8,6 +8,22 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.268] - 2026-12-25
+
+### Changed
+- **The Plains: The Mountains 3's lighting is now built so that other areas can each have their own.** Nothing looks different yet.
+
+### Fixed
+- **An app update no longer wipes what you're typing.** It now waits until you've closed or saved comments, song requests, bank details, attendance sheets and admin edits.
+
+## [2.17.267] - 2026-12-25
+
+### Changed
+- **Web sign-in returns you to The SHED's own addresses.** The list of places it can return to is shorter and now has tests.
+
+### Fixed
+- **Your devotionals follow you to a new email address.** When someone's SOW email changed, their devotionals, groups and sharing choice stayed with the old one.
+
 ## [2.17.266] - 2026-12-25
 
 ### Added
