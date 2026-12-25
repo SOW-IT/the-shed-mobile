@@ -3,7 +3,7 @@
 // using scripts/verify/feature-map.json. Uses only Node built-ins so CI can
 // run it before `npm ci` and skip installs entirely on static-only PRs.
 import { appendFileSync, readFileSync } from "node:fs";
-import { changedAgainst, resolveDiffBase, seedGrowth } from "./lib/diffFiles.mjs";
+import { changedAgainst, planFiles, resolveDiffBase, seedGrowth } from "./lib/diffFiles.mjs";
 import { shardCount } from "./lib/sweepShards.mjs";
 import { allRoutes, formatSweepSummary, planSweep } from "./lib/verifyPlan.mjs";
 
@@ -23,6 +23,7 @@ const map = JSON.parse(readFileSync(new URL("./verify/feature-map.json", import.
 let plan;
 let bumped = [];
 let baseLabel = null;
+let note = null;
 
 if (full) {
   plan = planSweep({ changed: [], map, full: true });
@@ -41,12 +42,14 @@ if (full) {
     baseLabel = `${base} @ ${diffBase.slice(0, 7)}`;
     const diff = changedAgainst(diffBase, map);
     bumped = diff.bumped;
-    plan = planSweep({ changed: diff.files, map, seedOnlyAdds: (await seedGrowth(diffBase, diff.files)).seedOnlyAdds });
+    const planned = planFiles(diffBase, diff.files, map);
+    note = planned.note;
+    plan = planSweep({ changed: planned.files, map, seedOnlyAdds: (await seedGrowth(diffBase, diff.files)).seedOnlyAdds });
   }
 }
 
 const shards = plan.run ? Math.max(1, shardCount(plan.routes.length)) : 0;
-const summary = `${formatSweepSummary(plan, { bumped, base: baseLabel })}${
+const summary = `${formatSweepSummary(plan, { bumped, base: baseLabel })}${note ? `\n\n${note}` : ""}${
   shards > 0 ? `\n\nSplit across ${shards} job${shards === 1 ? "" : "s"}.` : ""
 }`;
 console.log(summary);
