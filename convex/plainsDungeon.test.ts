@@ -461,6 +461,26 @@ test("in the room: a phone put away keeps its place in the run, while pressing L
   expect(running().run.size).toBe(2);
 });
 
+test("in the room: the idol has the right health for a party of two again once the second is back", async () => {
+  const { room, enter, pass, running } = await inTheTemple();
+  await enter("anna");
+  await enter("ben");
+  pass(DUNGEON_GATHER_MS + STEP_MS);
+  const { field, run } = running();
+  field.monsters = [];
+  Object.assign(run, { chamber: 2, wave: 3 });
+  pass(DUNGEON_ONWARD_MS + STEP_MS);
+  const top = () => field.monsters.find((m) => m.kind === IDOL_KIND)?.top ?? 0;
+  const forTwo = top();
+  await room.message("ben", JSON.stringify({ t: "leave", fled: false }));
+  pass((run.until ?? 0) - field.now + STEP_MS);
+  field.monsters = field.monsters.filter((m) => m.kind === IDOL_KIND);
+  pass(STEP_MS);
+  expect(top()).toBeLessThan(forTwo);
+  await enter("ben", true);
+  expect(top()).toBe(forTwo);
+});
+
 test("in the room: a win pays by the day it happens, and coming back shows what was won without paying again", async () => {
   const { ids, enter, pass, running, sent, room } = await inTheTemple(1);
   await enter("anna");

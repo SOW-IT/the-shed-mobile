@@ -69,6 +69,7 @@ import {
   type PlainsMap,
   type QuestId,
   type QuestState,
+  dungeonHp,
   isMonsterKind,
   laterForOlder,
   SAID_BOSSES,
@@ -555,7 +556,7 @@ export class PlainsRoom<Conn> {
     const run = this.field.dungeon;
     if (dungeon && run) {
       for (const day of [dungeon.wonOn, ...queued.flatMap(bossDays)]) wonLater(run, userId, day);
-      returnToDungeon(run, userId);
+      returnToDungeon(run, userId, this.field.monsters, (kind) => dungeonHp(run.dungeon, kind, run.level, run.size));
       if (this.paid?.id === run.id) Object.assign(run, this.paid);
       this.paid = null;
     }
