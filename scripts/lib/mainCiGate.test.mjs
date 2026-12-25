@@ -123,10 +123,9 @@ describe("ci.yml and the main gate", () => {
   });
 
   // Releases wait for main's `ci` job, so nothing may make it wait for another commit's run.
-  test("on main each commit's run has its own group, and only the sweep's shards queue", () => {
+  test("on main each commit's run has its own group, and no job queues behind another commit's", () => {
     expect(ci).toContain("\n    ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'push' && format('-{0}', github.sha) || '' }}\n");
-    expect(jobs.sweep).toContain("group: sweep-${{ github.event_name == 'push' && 'main' || github.run_id }}-${{ matrix.shard }}\n      cancel-in-progress: false\n");
-    for (const [id, body] of Object.entries(jobs)) if (id !== "sweep") expect(`${id}: ${/^ {4}concurrency:/m.test(body)}`).toBe(`${id}: false`);
+    for (const [id, body] of Object.entries(jobs)) expect(`${id}: ${/^ {4}concurrency:/m.test(body)}`).toBe(`${id}: false`);
   });
 
   // GitHub calls a job that ran out of time "cancelled", as it does one a newer commit replaced; a step's timeout is a failure.
@@ -138,8 +137,22 @@ describe("ci.yml and the main gate", () => {
     expect(sweeping).toMatch(/^ {8}timeout-minutes: 25$/m);
   });
 
-  test("a sweep on main that a newer commit's replaced is skipped, not failed; a pull request's still fails", () => {
-    expect(jobs["web-sweep"]).toContain(`if: \${{ always() && ${GATE} && !(github.event_name == 'push' && needs.sweep.result == 'cancelled') }}`);
+  test("a cancelled sweep fails the check, never skips it", () => {
+    expect(jobs["web-sweep"]).toContain(`    if: \${{ always() && ${GATE} }}\n`);
+  });
+
+  test("main opens every screen on a timer, not after each merge", () => {
+    expect(ci).toMatch(/^ {2}schedule:\n {4}- cron: "\d+ [\d,]+ \* \* \*"$/m);
+    expect(jobs.plan).toContain("id: sweep\n        if: github.event_name != 'push'\n");
+    expect(jobs.plan).toContain("else\n            node scripts/sweep-plan.mjs --full\n");
+    expect(jobs["web-sweep"]).toContain(`if [ "$RUN" = "true" ]; then [ "$SWEEP" = "success" ]; else echo "Nothing to sweep."; fi\n`);
+    expect(jobs.sweep).toContain("restore-keys: ${{ github.ref != 'refs/heads/main' && format('metro-web-{0}-', runner.os) || '' }}\n");
+  });
+
+  test("a failed sweep of main posts to Google Chat, and a pull request's never does", () => {
+    const post = jobs["web-sweep"].slice(jobs["web-sweep"].indexOf("- name: Post main's failed sweep to Google Chat\n"));
+    expect(post).toContain("        if: failure() && github.event_name == 'schedule'\n");
+    expect(post).toContain("run: node scripts/chat-notify.mjs main-sweep\n");
   });
 
   test("no gated job is named like a required check", () => {
