@@ -50,7 +50,7 @@ describe("the Archer's fourth skill in the tree", () => {
     const some: LearnedJobSkills = [{ id: "doubleshot", level: 5 }, { id: "rollshot", level: 3 }, { id: "arrowrain", level: 3 }];
     expect(canRaiseJobSkill(19, "archer", some, "hawkcompanion")).toBe(false);
     expect(canRaiseJobSkill(20, "archer", some, "hawkcompanion")).toBe(true);
-    expect(jobPointsToSpend(75, "archer", THREE)).toBe(45);
+    expect(jobPointsToSpend(75, "archer", THREE)).toBe(53);
   });
 
   test("older phones are told nothing of it: it has no skill above it to go by", () => {

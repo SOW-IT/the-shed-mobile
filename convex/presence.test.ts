@@ -95,28 +95,23 @@ describe("Last online on a profile", () => {
     });
   });
 
-  test("someone who hasn't signed in has no Last online; signed-out viewers see neither", async () => {
-    const { t, admin } = await setup();
+  test("someone who hasn't signed in has no Last online", async () => {
+    const { admin } = await setup();
     expect(await admin.query(api.profile.get, { email: HANA })).toMatchObject({
       lastOnlineAt: null,
       hasSignedIn: false,
-    });
-    await t.run((ctx) => ctx.db.insert("users", { email: HANA }));
-    expect(await t.query(api.profile.get, { email: HANA })).toMatchObject({
-      lastOnlineAt: null,
-      hasSignedIn: null,
     });
   });
 });
 
 describe("Your own profile", () => {
   test("is yours under either staff email spelling", async () => {
-    const { t } = await setup();
+    const { t, admin } = await setup();
     const hana = asUser(t, HANA);
     for (const email of [HANA, "hana.doe@sowaustralia.com"]) {
       expect((await hana.query(api.profile.get, { email }))?.isMe).toBe(true);
     }
-    expect((await hana.query(api.profile.get, { email: "mia.doe@sow.org.au" }))?.isMe).toBe(
+    expect((await admin.query(api.profile.get, { email: "mia.doe@sow.org.au" }))?.isMe).toBe(
       false
     );
   });

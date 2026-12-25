@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { CLOUDS, COMPASS, keepOut, onLand, placeDecor, random, regionAt, tunnelsOf, worldMapSvg } from "./worldMapArt";
 import { PLAINS } from "../../../shared/plains";
 import { MAX_SCALE, MIN_SCALE, regionTitleBox, regionTitlesFar, spotBoxes } from "./worldMapView";
-import { HEIGHT, isUnderground, LOCKED_SPOTS, type MapPlace, METRO_PANEL, REGIONS, regionOf, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, UNDERGROUND, WIDTH } from "./worldMapLayout";
+import { HEIGHT, isAloft, isUnderground, LOCKED_SPOTS, type MapPlace, METRO_PANEL, REGIONS, regionOf, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, UNDERGROUND, WIDTH } from "./worldMapLayout";
 
 const REDRAW = "run `node scripts/world-map-art.mjs` and commit the SVG and PNG it writes";
 const places = Object.keys(SPOTS) as MapPlace[];
@@ -55,7 +55,7 @@ describe("the World map's art", () => {
   });
 
   test("every spot stands on land, well inside the coast", () => {
-    for (const place of places.filter((place) => !isUnderground(place))) expect(onLand(SPOTS[place], 20), place).toBe(true);
+    for (const place of places.filter((place) => !isUnderground(place) && !isAloft(place))) expect(onLand(SPOTS[place], 20), place).toBe(true);
     for (const spot of LOCKED_SPOTS) expect(onLand(spot, 20), spot.id).toBe(true);
   });
 
@@ -67,7 +67,7 @@ describe("the World map's art", () => {
   });
 
   test("every spot stands on its own region's ground", () => {
-    for (const place of places.filter((place) => !isUnderground(place))) expect(regionAt(SPOTS[place]), place).toBe(regionOf(place));
+    for (const place of places.filter((place) => !isUnderground(place) && !isAloft(place))) expect(regionAt(SPOTS[place]), place).toBe(regionOf(place));
   });
 
   test("The Caverns and The Metro sit off the island, in their framed panels along the north, with every mark inside its own", () => {
@@ -81,6 +81,14 @@ describe("the World map's art", () => {
         expect(x - SPOT_HALF_WIDTH >= left && x + SPOT_HALF_WIDTH <= right && y - SPOT_ABOVE >= top && y + SPOT_BELOW <= bottom, place).toBe(true);
       }
     }
+  });
+
+  test("The Cloudtop floats over the sea, off the island, clear of the panels, right above The Mountains 1's stair of cloud", () => {
+    expect(places.filter(isAloft)).toEqual(["cloudtop"]);
+    const { x, y } = SPOTS.cloudtop;
+    for (const [dx, dy] of [[0, 0], [-SPOT_HALF_WIDTH, -SPOT_ABOVE], [SPOT_HALF_WIDTH, -SPOT_ABOVE]]) expect(onLand({ x: x + dx, y: y + dy })).toBe(false);
+    expect(y - SPOT_ABOVE).toBeGreaterThan(UNDERGROUND.bottom);
+    expect(y).toBeLessThan(SPOTS.mountains1.y);
   });
 
   test("The Metro's stations stand in a line, east to west from The Metro 1, nearest The Desert 3's stairway down", () => {

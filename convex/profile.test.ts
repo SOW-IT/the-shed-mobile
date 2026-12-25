@@ -28,9 +28,10 @@ describe("profile.get", () => {
     expect(profile.isMe).toBe(true);
   });
 
-  test("public person view (1.7.0): readable signed out with an email, private fields hidden", async () => {
+  test("someone else's profile opens for staff, and is null for everyone else", async () => {
     const t = await seeded();
     const email = "pat@sow.org.au";
+    const guest = "gus@gmail.com";
     await t.run(async (ctx) => {
       await ctx.db.insert("staffProfiles", {
         email,
@@ -39,27 +40,28 @@ describe("profile.get", () => {
         assignments: [{ role: "Staff", department: "Data and IT" }],
       });
       await ctx.db.insert("users", { email });
+      await ctx.db.insert("users", { email: guest, name: "Gus Guest" });
     });
 
-    const anon = (await t.query(api.profile.get, { email }))!;
-    expect(anon.name).toBe("Pat Staff");
-    expect(anon.isMe).toBe(false);
-    expect(anon.serviceHistory.map((h) => h.year)).toEqual([YEAR]);
-    expect(anon.lastOnlineAt).toBeNull();
-    expect(anon.hasSignedIn).toBeNull();
-    const viewer = (await asUser(t, ADMIN).query(api.profile.get, { email }))!;
-    expect(viewer.hasSignedIn).toBe(true);
-
+    for (const asked of [email, "PAT@sow.org.au", "nobody@sow.org.au"]) {
+      expect(await t.query(api.profile.get, { email: asked })).toBeNull();
+      expect(await asUser(t, guest).query(api.profile.get, { email: asked })).toBeNull();
+    }
     expect(await t.query(api.profile.get, {})).toBeNull();
 
-    const grace = await t.run(async (ctx) => {
-      const churchId = await ctx.db.insert("churches", { name: "Grace Church", nameKey: "grace church", addedBy: ADMIN });
-      const user = (await ctx.db.query("users").withIndex("email", (q) => q.eq("email", email)).first())!;
-      await ctx.db.patch("users", user._id, { churchId });
-      return churchId;
-    });
-    const listed = (await t.query(api.profile.get, { email }))!;
-    expect(listed.church?._id).toBe(grace);
+    const viewed = (await asUser(t, ADMIN).query(api.profile.get, { email }))!;
+    expect(viewed).toMatchObject({ name: "Pat Staff", isMe: false, hasSignedIn: true });
+    expect(viewed.serviceHistory.map((h) => h.year)).toEqual([YEAR]);
+  });
+
+  test("your own profile opens without a staff role, with or without your email in any letter case", async () => {
+    const t = await seeded();
+    const guest = "gus@gmail.com";
+    await t.run((ctx) => ctx.db.insert("users", { email: guest, name: "Gus Guest" }));
+    const gus = asUser(t, guest);
+    for (const args of [{}, { email: guest }, { email: " Gus@Gmail.com " }]) {
+      expect(await gus.query(api.profile.get, args)).toMatchObject({ email: guest, name: "Gus Guest", isMe: true });
+    }
   });
 
   test("falls back to the directory name when no user row or profile name exists", async () => {
@@ -93,7 +95,6 @@ describe("profile.get", () => {
     });
     expect((await asUser(t, email).query(api.profile.get, {}))!.googleSyncedAt).toBe(directoryAt);
     expect((await asUser(t, ADMIN).query(api.profile.get, { email }))!.googleSyncedAt).toBeNull();
-    expect((await t.query(api.profile.get, { email }))!.googleSyncedAt).toBeNull();
 
     await t.run(async (ctx) => {
       const state = (await ctx.db.query("syncState").first())!;

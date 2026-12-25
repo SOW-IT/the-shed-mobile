@@ -122,6 +122,7 @@ import type * as spotifyConnections from "../spotifyConnections.js";
 import type * as spotifyCrypto from "../spotifyCrypto.js";
 import type * as staffLeavers from "../staffLeavers.js";
 import type * as staffMembers from "../staffMembers.js";
+import type * as staffYear from "../staffYear.js";
 import type * as stepTiming from "../stepTiming.js";
 import type * as storageBackup from "../storageBackup.js";
 import type * as teamJobs from "../teamJobs.js";
@@ -259,6 +260,7 @@ declare const fullApi: ApiFromModules<{
   spotifyCrypto: typeof spotifyCrypto;
   staffLeavers: typeof staffLeavers;
   staffMembers: typeof staffMembers;
+  staffYear: typeof staffYear;
   stepTiming: typeof stepTiming;
   storageBackup: typeof storageBackup;
   teamJobs: typeof teamJobs;

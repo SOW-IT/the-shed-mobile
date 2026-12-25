@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // An offline game keeps going when the connection comes back. Signed in,
-// with the connection off, opens a game from the offline games and starts a
-// run; with the connection back, the same game is still there (the very same
-// play area, not a new one), the "Online" note shows at the top, and back in
-// the menu it says you're back online. Its back button then leads into the app.
+// with the connection off, every game that fetches its drawing is ready to
+// start; then opens a game from the offline games and starts a run; with the
+// connection back, the same game is still there (the very same play area, not
+// a new one), the "Online" note shows at the top, and back in the menu it says
+// you're back online. Its back button then leads into the app.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { offlineGamesLoaded } from "../../lib/offlineGames.mjs";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 
 const arg = (name) => {
@@ -38,15 +40,21 @@ try {
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   // The offline games are fetched a moment after the app is up
   // (usePreloadOfflineGames): wait until they've fully downloaded, then go offline.
-  const gamesLoaded = page.waitForEvent("requestfinished", { predicate: (request) => request.url().includes("OfflineGames"), timeout: 120_000 });
+  const gamesLoaded = offlineGamesLoaded(page);
   await page.goto(`${BASE}/`);
-  const response = await (await gamesLoaded).response();
-  if (!response?.ok()) throw new Error(`the offline games didn't download (${response?.status() ?? "no response"})`);
+  await gamesLoaded;
 
   await page.context().setOffline(true);
   await id("offline-pill").click();
   await expect("offline: the games say you're offline", shows(id("offline-notice")));
   await page.screenshot({ path: `${OUT}/offline-menu.png` });
+
+  // These fetch their drawing on its own (gameArt.ts): without it they say they couldn't load, and can't start.
+  for (const game of ["snakes", "crossing", "chase", "slicer"]) {
+    await id(`games-open-${game}`).click();
+    await expect(`offline: ${game} is ready to start`, shows(page.getByText(/, to start$/).first()));
+    await page.getByRole("button", { name: "Back to the games", exact: true }).first().click();
+  }
 
   // Stack: a tap starts the run, and left alone it keeps swinging.
   await id("games-open-stack").click();
@@ -90,7 +98,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Offline back online: a Stack run started offline is the same run once the connection returns, the Online note shows, the menu says you're back online, and its back button leads into the app."
+    ? "Offline back online: Snakes, Crossing, Dash and Slicer are ready to start offline, a Stack run started offline is the same run once the connection returns, the Online note shows, the menu says you're back online, and its back button leads into the app."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

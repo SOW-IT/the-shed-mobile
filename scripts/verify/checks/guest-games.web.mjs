@@ -9,6 +9,7 @@
 // not the second.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
+import { offlineGamesLoaded } from "../../lib/offlineGames.mjs";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 
@@ -244,11 +245,7 @@ await run("wide", { viewport: { width: 1280, height: 800 }, colorScheme: "dark" 
 
 await run("offline", { viewport: SE, colorScheme: "dark" }, async ({ context, page, id, shows, shot, expect, nothingOfAnAccount, fits }) => {
   // The app loads the offline games a moment after it starts; each of their files can be the last in.
-  const gamesLoaded = Promise.all(
-    ["OfflineGames", "gameScreens", "CafeTableGames", "GuessGame"].map((file) =>
-      page.waitForEvent("requestfinished", { predicate: (request) => new URL(request.url()).pathname.includes(`/${file}`), timeout: 120_000 })
-    )
-  );
+  const gamesLoaded = offlineGamesLoaded(page);
   await page.goto(`${BASE}/`);
   await gamesLoaded;
   await context.setOffline(true);

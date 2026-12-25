@@ -17,6 +17,7 @@ import {
   requireProfile,
   resolveName,
 } from "./model";
+import { yearsNow } from "./staffYear";
 import { notify as notifyPerson } from "./requests";
 import {
   songArtworkUrl,
@@ -44,7 +45,7 @@ async function callerIsPraiseManager(
   ctx: MusicCtx,
   caller: CallerContext,
 ): Promise<boolean> {
-  const year = currentStaffYear();
+  const { staffYear: year } = await yearsNow(ctx);
   if (caller.profile.year !== year) return false;
   const managers = await praiseManagerEmailsForYear(ctx, year);
 
@@ -68,7 +69,7 @@ async function seesReviewQueue(
 }
 
 function nameResolver(ctx: MusicCtx) {
-  return memoAsync((email: string) => resolveName(ctx, email, currentStaffYear()));
+  return memoAsync(async (email: string) => resolveName(ctx, email, (await yearsNow(ctx)).staffYear));
 }
 
 async function withNames(ctx: MusicCtx, rows: MusicRequestRow[]) {
@@ -780,7 +781,7 @@ export const praiseManagers = query({
   handler: async (ctx) => {
     const caller = await optionalProfile(ctx);
     if (!caller) return null;
-    const year = currentStaffYear();
+    const { staffYear: year } = await yearsNow(ctx);
     const nameOf = nameResolver(ctx);
     const people: { email: string; name: string }[] = [];
     for (const email of await praiseManagerEmailsForYear(ctx, year)) {

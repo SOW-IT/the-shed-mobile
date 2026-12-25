@@ -127,3 +127,63 @@ describe("the World and games when someone's email changes", () => {
     await t.finishAllScheduledFunctions(vi.runAllTimers);
   });
 });
+
+test("a notice they pinned stays hidden from someone who blocked them", async () => {
+  const t = newConvex();
+  await t.run(async (ctx) => {
+    await ctx.db.insert("worldBlocks", { email: BEN, blockedEmail: OLD, blockedName: "Anna" });
+    await ctx.db.insert("worldNotices", { authorEmail: OLD, authorName: "Anna", text: "Tea on Friday" });
+    await ctx.db.insert("worldNotices", { authorEmail: BEN, authorName: "Ben", text: "Lost scarf" });
+  });
+  await signInAs(t, OLD, ANNA);
+  const { blocks, notices } = await t.run(async (ctx) => ({ blocks: await ctx.db.query("worldBlocks").take(10), notices: await ctx.db.query("worldNotices").take(10) }));
+  expect(blocks).toMatchObject([{ email: BEN, blockedEmail: ANNA }]);
+  expect(notices.map((notice) => notice.authorEmail)).toEqual([ANNA, BEN]);
+});
+
+describe("their absences and announcements when someone's email changes", () => {
+  const absence = (day: string) => ({ requesterEmail: OLD, staffYear: 2026, day, reason: "Exam", status: "APPROVED" as const });
+  const announcement = (people: string[] | undefined, status: "scheduled" | "sent", senderEmail = BEN) => ({
+    senderEmail, year: 2026, title: "Hi", message: "Hello", audience: { campuses: [], divisions: [], departments: [], roles: [] }, sendEmail: false, status, sendAt: 1,
+    ...(people ? { people } : {}),
+  });
+
+  test("an approved absence stays theirs", async () => {
+    const t = newConvex();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("twigAbsences", absence("2026-12-01"));
+      await ctx.db.insert("twigAbsences", { ...absence("2026-12-01"), requesterEmail: BEN });
+    });
+    await signInAs(t, OLD, ANNA);
+    const rows = await t.run((ctx) => ctx.db.query("twigAbsences").take(10));
+    expect(rows.map((row) => row.requesterEmail)).toEqual([ANNA, BEN]);
+  });
+
+  test("someone who claims an old address by its name doesn't get its absences", async () => {
+    const t = newConvex();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("staffProfiles", { email: "anna@sowaustralia.com", name: "Anna", year: 2026 });
+      await ctx.db.insert("twigAbsences", { ...absence("2026-12-01"), requesterEmail: "anna@sowaustralia.com" });
+      const userId = await ctx.db.insert("users", { email: ANNA, name: "Anna" });
+      await linkUserProfiles(ctx, userId);
+      // The claim itself worked.
+      expect(await ctx.db.query("staffProfiles").take(5)).toMatchObject([{ email: ANNA }]);
+      expect(await ctx.db.query("twigAbsences").take(5)).toMatchObject([{ requesterEmail: "anna@sowaustralia.com" }]);
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+  });
+
+  test("a scheduled announcement still reaches them, once, and their own stay theirs", async () => {
+    const t = newConvex();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("announcements", announcement([OLD, BEN], "scheduled"));
+      await ctx.db.insert("announcements", announcement([OLD, ANNA], "scheduled"));
+      await ctx.db.insert("announcements", announcement(undefined, "scheduled", OLD));
+      await ctx.db.insert("announcements", announcement([OLD], "sent"));
+    });
+    await signInAs(t, OLD, ANNA);
+    const rows = await t.run((ctx) => ctx.db.query("announcements").take(10));
+    expect(rows.map((row) => row.people)).toEqual([[ANNA, BEN], [ANNA], undefined, [OLD]]);
+    expect(rows.map((row) => row.senderEmail)).toEqual([BEN, BEN, ANNA, BEN]);
+  });
+});
