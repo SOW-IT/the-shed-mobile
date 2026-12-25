@@ -8,30 +8,17 @@ import { plains as colours } from "../palette";
 import { gatedFrames, perFrame, sameEntries, useFrame, type Frames } from "./frames";
 import { Loop, useLoopClock, type LoopTime } from "./Loop";
 import { loopSteps } from "./loopSteps";
+import { lightingOf, type Lighting } from "./lighting";
 import { litMonster, MAP_MOODS, type MapMood, type MoodArt } from "./mapMoods";
-import { CROWNS, hazeAt, leftAfter, lightsOn, litBy, moodLights, mostCut, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, poolsOf, steadyEdge, type Cut, type Lit, type LitEdge, type MoodLight } from "./moodLight";
+import { hazeAt, leftAfter, litBy, mostCut, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, steadyEdge, type Cut, type LitEdge } from "./moodLight";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";
-
-/** What the lights do in one frame: the pools to draw, and the light on each monster by its id. */
-type Lighting = { lights: readonly MoodLight[]; pools: readonly (MoodLight | undefined)[]; monsters: ReadonlyMap<number, Lit | null> };
 
 /** How a map with a mood is lit just now. Null on every other map, which are drawn as they always were. `frames` come 20 times a second and `slowFrames` 10, for what React draws: each of its commits has every moving view on the field placed again. */
 export type Mood = { map: PlainsMap; art: MapMood; calm: boolean; /** Whether the battery saver or reduced motion is on, as against a phone falling behind. */ asked: boolean; /** What drifts in the air there: "snow". */ air: string | null; /** Whether it drifts in front of the fight as well as behind it. */ nearAir: boolean; /** What this phone goes without to keep up, and whether it ever has on this visit. */ cut: Cut; everCut: boolean; frames: Frames<FieldView>; slowFrames: Frames<FieldView>; lighting: (view: FieldView) => Lighting; haze: (z: number) => number };
 
 const LIGHT_STEP_MS = 50;
 const EDGE_STEP_MS = 100;
-
-const lightingOf = (map: PlainsMap, art: MapMood, view: FieldView, calm: boolean): Lighting => {
-  const lights = moodLights(map, view, calm, art.lamps);
-  const monsters = new Map<number, Lit | null>();
-  for (const monster of view.monsters) {
-    if (!art.monsters[monster.kind]) continue;
-    // Nobody is lit by their own crown.
-    monsters.set(monster.id, litBy(CROWNS[monster.kind] ? lightsOn(lights, monster) : lights, monster));
-  }
-  return { lights, pools: poolsOf(lights), monsters };
-};
 
 const MoodContext = createContext<Mood | null>(null);
 export const MoodProvider = MoodContext.Provider;
