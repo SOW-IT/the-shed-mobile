@@ -6,9 +6,9 @@ import { PLAINS } from "../../shared/plains";
 import { FAR_MAPS, NEAR_MAPS } from "./plainsMapLayoutsCheck.mjs";
 
 describe("plains-map-layouts' two halves", () => {
-  test("every redrawn map is in exactly one", () => {
-    // The Plains 1's drawing is the field it had before: it was never redrawn.
-    // The check teleports to each map, and nobody can to one that isn't open yet.
+  test("every redrawn map that is open is in exactly one", () => {
+    // The Plains 1's drawing is the field it had before: it was never redrawn. The check gets to a map by the World
+    // map, which leaves out one not open yet: it goes in a half when it opens.
     const redrawn = LAYOUTS.map(({ id }) => id).filter((id) => id !== "plains1" && !isClosed(id));
     expect([...NEAR_MAPS, ...FAR_MAPS].map(({ map }) => map).sort()).toEqual(redrawn.sort());
   });
