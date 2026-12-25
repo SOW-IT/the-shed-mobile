@@ -24,6 +24,7 @@ export const VERIFY_TOOLING = [
   "scripts/sweep-seed.mjs",
   "scripts/lib/diffFiles.mjs",
   "scripts/lib/imageDiff.mjs",
+  "scripts/lib/schemaDiff.mjs",
   "scripts/lib/seedDiff.mjs",
   "scripts/lib/seedTarget.mjs",
   "scripts/lib/stableFrames.mjs",

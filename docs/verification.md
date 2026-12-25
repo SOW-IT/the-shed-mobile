@@ -109,6 +109,23 @@ well: `plains-kill-quest` and `plains-skills-hud` were in the World's and
 not the Plains', so no Plains PR ran them. A check with another name is
 still listed under its area's `checks`.
 
+**A schema that only adds.** `convex/schema.ts` is core, but a change to it
+that only adds (a table, an optional field, a union member, an index) is
+planned by the Convex files that name the tables it adds to, as if they had
+changed: `plainsProfiles` opens the Plains and the profile, not every screen.
+The plan loads both schemas and compares them (`scripts/lib/schemaDiff.mjs`).
+It still runs everything when:
+
+- a table, field or index is gone or changed, or a new field is required;
+- a core file uses the table (`users`, say);
+- no file that opens a screen names the table;
+- a table only gained an index and nothing else in the diff uses that table;
+- a schema can't be loaded, or, for a run on this Mac, `convex/` or
+  `shared/` has uncommitted changes.
+
+The plan's summary says which of these it was. The rest of the diff is
+planned as always.
+
 **Billing and plans** (RevenueCat, subscriptions): unit tests only. The plan
 output says so whenever a billing file is in the diff. The app has no billing
 code today. A future billing area goes in the map with `"unitOnly": true`.
