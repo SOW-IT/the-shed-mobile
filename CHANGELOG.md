@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.304] - 2026-12-26
+
+### Fixed
+- **The twice-daily check of every screen has time to finish.** On a slow
+  machine it was cut off a few minutes before the end.
+
 ## [2.17.303] - 2026-12-26
 
 ### Removed
