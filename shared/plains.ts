@@ -6339,6 +6339,8 @@ const carryAlong = (field: Field, run: Trample, reached: Spot, end: boolean) => 
     const spot = carrySpot(field, reached, run.heading, nth++);
     m.x = spot.x;
     m.z = spot.z;
+    // A stray kite goes no further than its string, carried or not.
+    holdString(field, m);
     m.push = null;
     m.stunUntil = Math.max(m.stunUntil, end ? field.now + HEAP_MS : ends + HEAP_MS);
   }
@@ -7480,7 +7482,8 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
   if (spec.kind === "fan") {
     restAfterMove(field, m, spec.gapMs);
     const hit = new Set<string>();
-    for (const mark of fanMarks(spec, move, field.map)) ringLands(field, m, spec, mark, hit, events);
+    // From the spots as phones are sent them, as the star's: near an edge a rounded ring can fall off the map.
+    for (const mark of fanMarks(spec, { from: spot2(move.from), to: spot2(move.to) }, field.map)) ringLands(field, m, spec, mark, hit, events);
     return;
   }
   if (spec.kind === "cross") {

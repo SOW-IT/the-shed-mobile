@@ -46,7 +46,7 @@ const failures = [];
 const seen = (page) => page.evaluate(() => window.seen);
 const tick = (page, from) => page.waitForFunction((t) => window.seen.now >= t, from + STEP_MS);
 
-/** Strikes one of `kind` and stands by it until one attacks (nextOnMeet). Its warning is drawn: true. */
+/** Strikes one of `kind` and stands by it until it attacks (nextOnMeet). Its own warning is drawn: true. */
 const meet = async (page, map, kind) => {
   const until = Date.now() + MEET_WITHIN_MS;
   let struck = null;
@@ -55,7 +55,9 @@ const meet = async (page, map, kind) => {
     const { me, monsters } = now;
     if (me.dead) return false;
     if (me.hp < DRINK_BELOW_HP) await page.keyboard.press(POTION_KEY);
-    for (const m of struck ? monsters.filter((one) => one.kind === kind && one.attack) : []) {
+    for (const m of struck ? monsters.filter((one) => one.id === struck.id && one.attack) : []) {
+      // A stomp's ring doesn't say whose it is: only with no other monster stomping is it this one's.
+      if (m.attack === "stomp" && monsters.some((one) => one.id !== m.id && one.attack === "stomp")) continue;
       const mark = m.attack === "move" ? page.getByTestId(`plains-move-mark-${m.id}`) : page.getByTestId("plains-stomp-telegraph");
       if ((await mark.count()) === 0) continue;
       await page.screenshot({ path: `${OUT}/plains-${kind}.png` });

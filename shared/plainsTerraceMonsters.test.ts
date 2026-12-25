@@ -151,6 +151,19 @@ describe("the tile gecko", () => {
     }
   });
 
+  test("a tile whose ring falls off the map as phones are sent it hits nobody", () => {
+    const from = { x: 12.2955, z: 1 };
+    const to = { x: 12.2955, z: 3.5 };
+    const spec = moveOf("tile-gecko");
+    const off = { x: from.x + 2.5 * Math.sin(0.75), z: from.z + 2.5 * Math.cos(0.75) };
+    const sent = (p: Spot) => ({ x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100 });
+    expect(fanMarks(spec, { from, to }, "terraces4").some((mark) => gap(mark, off) < 0.01)).toBe(true);
+    expect(fanMarks(spec, { from: sent(from), to: sent(to) }, "terraces4").some((mark) => gap(mark, off) < 0.1)).toBe(false);
+    const { field, m } = fieldOn("terraces4", "tile-gecko", from, off);
+    m.move = { kind: spec.kind, at: T0, from, to };
+    expect(run(field, spec.windupMs + spec.flightMs + STEP_MS).hurt).toEqual([]);
+  });
+
   test("flicks at someone right beside it, who can step out of the fan half a second late", () => {
     const { field } = fieldOn("terraces4", "tile-gecko", OPEN.terraces4, { x: OPEN.terraces4.x + TOUCH_RANGE, z: OPEN.terraces4.z });
     let flicked = false;
