@@ -59,7 +59,8 @@ export const seedTarget = ({ env = {}, envFile = null, envLocal = null, dotEnv =
       : { local: false, why: `CONVEX_SELF_HOSTED_URL is ${selfHosted}, not this machine` };
   }
   const deployment = read("CONVEX_DEPLOYMENT");
-  if (/^(anonymous|local):|^anonymous-/.test(deployment)) return { local: true, why: `the local deployment ${deployment}` };
+  // The CLI goes by the name after the colon: "anonymous:x" is a cloud deployment called x.
+  if (/^local:[^:]+$|^(anonymous:)?anonymous-[^:]+$/.test(deployment)) return { local: true, why: `the local deployment ${deployment}` };
   if (deployment) return { local: false, why: `CONVEX_DEPLOYMENT is ${deployment}, a cloud deployment` };
   return { local: false, why: "no local backend is configured (no CONVEX_SELF_HOSTED_URL, no anonymous or local CONVEX_DEPLOYMENT)" };
 };
