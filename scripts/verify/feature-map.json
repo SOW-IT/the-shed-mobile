@@ -328,7 +328,6 @@
     },
     "games": {
       "files": [
-        "assets/images/arcade/flap-*.png",
         "convex/{gameScores,gameScoreData,gameCharacters,gamePlayers}.ts",
         "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory,cafeAlike,cafeStones}.ts",
         "src/app/games/**",
@@ -449,6 +448,30 @@
         "/games/runner?preview=wide"
       ]
     },
+    "games-flappy": {
+      "narrows": [
+        "games"
+      ],
+      "files": [
+        "assets/images/arcade/flap-*.png",
+        "src/components/games/FlappyGame.tsx",
+        "src/lib/games/flappy*.ts"
+      ],
+      "routes": [
+        "/games/flappy",
+        "/games/flappy?preview=green",
+        "/games/flappy?preview=orange",
+        "/games/flappy?preview=purple"
+      ],
+      "checks": [
+        "game-interrupts",
+        "game-leaderboard-button",
+        "game-over-back",
+        "guest-games",
+        "leaderboard-in-game",
+        "status-bar-after-game"
+      ]
+    },
     "games-shooter": {
       "narrows": [
         "games"
@@ -533,6 +556,7 @@
         "/games/hop?preview=summit"
       ],
       "checks": [
+        "game-pieces",
         "hop",
         "hop-scroll"
       ]
@@ -768,6 +792,7 @@
         "/games/stack?autoplay=40"
       ],
       "checks": [
+        "game-pieces",
         "stack"
       ]
     },

@@ -427,9 +427,10 @@ export const fixedColours = {
     },
     flappy: {
       cloud: "#EAF7F6",
+      /** The pipes go from green through burnt orange to purple as a run gets on. */
       pipe: "#4E9A5E",
-      pipeSunset: "#3D7A48",
-      pipeNight: "#4A8C58",
+      pipeSunset: "#C8581C",
+      pipeNight: "#9A6FD6",
       pipeShadow: "#123020",
       ground: "#D9C38C",
       groundSunset: "#C9925E",
