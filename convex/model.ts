@@ -99,6 +99,48 @@ export async function getProfile(
     .first();
 }
 
+const UNNAMED_STAFF = "SOW staff";
+
+/** A staff member's name for someone without a staff profile, who isn't shown emails. */
+export const nameWithoutEmail = (name: string | null | undefined): string =>
+  name && !name.includes("@") ? name : UNNAMED_STAFF;
+
+/**
+ * What stands in for a staff member's email for someone without a staff profile: the id of their account,
+ * else of their directory record, else of their first staff profile. It is the same in every year, and
+ * the first two outlast any one year's profile. `profile.get` opens it like an email (emailOfLinkId).
+ */
+export async function staffLinkId(
+  ctx: Ctx,
+  email: string
+): Promise<Id<"users"> | Id<"directoryUsers"> | Id<"staffProfiles"> | null> {
+  const user = await ctx.db
+    .query("users")
+    .withIndex("email", (q) => q.eq("email", email))
+    .first();
+  if (user) return user._id;
+  const dirUser = await ctx.db
+    .query("directoryUsers")
+    .withIndex("by_email", (q) => q.eq("email", email))
+    .first();
+  if (dirUser) return dirUser._id;
+  const profile = await ctx.db
+    .query("staffProfiles")
+    .withIndex("by_email_and_year", (q) => q.eq("email", email))
+    .first();
+  return profile?._id ?? null;
+}
+
+/** The email behind a staffLinkId. */
+export async function emailOfLinkId(ctx: Ctx, link: string): Promise<string | null> {
+  for (const table of ["users", "directoryUsers", "staffProfiles"] as const) {
+    const id = ctx.db.normalizeId(table, link);
+    const email = id && (await ctx.db.get(table, id))?.email;
+    if (email) return email;
+  }
+  return null;
+}
+
 export async function findMemberByEmail(
   ctx: Ctx,
   email: string | undefined

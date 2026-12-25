@@ -1,0 +1,3 @@
+### Changed
+- **Staff details.** Staff emails in the Org Chart and its search, the staff structure, church directory and grievances are for people with a staff profile, and so are the Director approval amounts. The Org Chart stays open to everyone, with names, photos, roles and each person's page.
+- **The Director's stand-in.** Only admins set it. The Finance Head still sets everyone else's.

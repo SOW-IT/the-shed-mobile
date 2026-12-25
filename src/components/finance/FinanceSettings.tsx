@@ -123,6 +123,7 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
   const access = useFinanceSettingsAccess(year);
   const canView = access?.canView === true;
   const editable = access?.canEdit === true;
+  const adminsSetStandInFor = access?.adminsSetStandInFor;
   const structure = useQuery(api.directory.yearStructure, canView ? { year } : "skip");
   const financeMembers = useQuery(api.admin.financeMembers, canView ? { year } : "skip");
   const people = useQuery(api.admin.people, canView ? { year } : "skip");
@@ -235,7 +236,7 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
           {(delegations ?? []).map((d) => (
             <Row key={d.id}>
               <Txt style={{ flexGrow: 1 }}>{`${nameOf(d.fromEmail)}  →  ${nameOf(d.toEmail)}`}</Txt>
-              {editable ? (
+              {editable && d.fromEmail !== adminsSetStandInFor ? (
                 <IconButton
                   name="close"
                   size={32}
@@ -248,10 +249,11 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
           ))}
           {editable ? (
             <>
+              {adminsSetStandInFor ? <Muted>Only admins set the Director&apos;s stand-in.</Muted> : null}
               <Select
                 label="Approver (being covered)"
                 value={delegationFrom}
-                options={personOptions}
+                options={personOptions.filter((person) => person.value !== adminsSetStandInFor)}
                 onSelect={setDelegationFrom}
                 placeholder="Choose the approver…"
               />
