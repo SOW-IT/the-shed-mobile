@@ -800,6 +800,16 @@ describe("deleting an account", () => {
       expect(await updates(t, NEW)).toEqual([TAKEN, DONE]);
     });
 
+    test("your list has those with and without an account recorded, newest first", async () => {
+      const t = await setup();
+      const first = await asUser(t, NEW).mutation(api.grievances.submit, input());
+      const userId = await userOf(t, NEW);
+      const second = await as(t, userId).mutation(api.grievances.submit, input());
+      const third = await asUser(t, NEW).mutation(api.grievances.submit, input());
+      const listed = await as(t, userId).query(api.grievances.mine, {});
+      expect(listed?.map((g) => g._id)).toEqual([third, second, first]);
+    });
+
     test("updates are only for the account that raised it", async () => {
       const t = await setup();
       const userId = await account(t, NEW);
