@@ -198,8 +198,8 @@ const PALETTE: FlappyPalette = {
   sunset: "#ff9050",
   cloud: "#e8f8f8",
   pipe: "#50a060",
-  pipeSunset: "#407848",
-  pipeNight: "#488858",
+  pipeSunset: "#c85820",
+  pipeNight: "#9870d8",
   pipeShadow: "#103020",
   ground: "#d8c088",
   groundSunset: "#c89060",
@@ -220,7 +220,6 @@ const difference = (a: string, b: string) => {
 const warmth = (hex: string) => parseInt(hex.slice(1, 3), 16) - parseInt(hex.slice(5, 7), 16);
 
 describe("Flap v2 colours: an afternoon passing into night", () => {
-  const MARKS = [0, 50, 100, 170, 200, 500];
   const at = (pipes: number) => flappyColours(pipes, PALETTE);
 
   test("the day eases in and out, reaches night at pipe 200 and holds there", () => {
@@ -251,12 +250,11 @@ describe("Flap v2 colours: an afternoon passing into night", () => {
     for (let i = 1; i < passes.length; i++) expect(Math.abs(brightness(passes[i]) - brightness(passes[i - 1]))).toBeLessThan(0.03);
   });
 
-  test("the pipes deepen gently, lift a little at night, never go near black, stand out in colour against the sky by body or outline, and their outline is always darker than the body", () => {
-    const tones = MARKS.map((count) => at(count));
-    expect(brightness(tones[1].pipe)).toBeGreaterThan(0.95 * brightness(tones[0].pipe));
-    expect(brightness(tones[2].pipe)).toBeLessThan(brightness(tones[0].pipe));
-    expect(tones[4].pipe).toBe(PALETTE.pipeNight);
-    expect(tones[5].pipe).toBe(tones[4].pipe);
+  test("the pipes go from green through orange to purple, a little at a time, never near black, stand out in colour against the sky by body or outline, and their outline is always darker than the body", () => {
+    expect(at(0).pipe).toBe(PALETTE.pipe);
+    for (const pipes of [72, 85, 100]) expect(at(pipes).pipe, `pipe ${pipes}`).toBe(PALETTE.pipeSunset);
+    for (const pipes of [140, 200, 500]) expect(at(pipes).pipe, `pipe ${pipes}`).toBe(PALETTE.pipeNight);
+    for (let pipes = 1; pipes <= 200; pipes++) expect(difference(at(pipes).pipe, at(pipes - 1).pipe)).toBeLessThan(0.02);
     for (let pipes = 0; pipes <= 220; pipes += 5) {
       const colours = at(pipes);
       expect(brightness(colours.pipe)).toBeGreaterThan(0.3);

@@ -1,0 +1,200 @@
+appId: au.org.sow.theshed
+---
+# The Blossom Terraces on a phone (docs/plains/plans/new-area.md, the build, PR 1): all four maps as they are drawn.
+# No gate leads there yet and Maestro can't walk (inside a Plains map it finds nothing on iOS), so the check signs in as
+# four seeded Lv. 43 Warriors in turn (people 601 to 604, TERRACES_IOS_PEOPLE in scripts/lib/sweepSeedData.mjs; the e2e
+# secret is verify.mjs's own), one last seen in each map, and the World puts each back there. Each signs out from its
+# map, so the World keeps it there for the next run; then the admin signs in again, as the next check expects.
+# Sign out first, as verify.mjs's route flow does: a sign-in link alone keeps whoever is signed in.
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+# The sign-out screen stays up until signOut() resolves, and a sign-in link that lands while it is still up only
+# updates its params, which it doesn't read again: wait until signed out shows (CodeRabbit on #880).
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+    optional: true
+# Run straight after plains-dark, the first sign-out link once didn't take (13 Dec, still signed in on People): send
+# it again, then insist.
+- runFlow:
+    when:
+      notVisible: "Sign in"
+    commands:
+      - openLink: "theshedmobile://e2e-auth?signout=1"
+      - waitForAnimationToEnd:
+          timeout: 8000
+      - openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+# The Terraces 1.
+- openLink: "theshedmobile://e2e-auth?email=sweep.person601%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+# A sign-in link signs in in the background: wait on a screen that asks for it.
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 15000
+- openLink: "theshedmobile://world"
+# A text no screen shows, waited for in full, so the field has time to draw. The World's own screen, or a joining or
+# error card, means the fighter isn't on its map: fail rather than photograph somewhere else.
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 15000
+    optional: true
+- assertNotVisible:
+    id: "world-title|world-editor-close|world-between|plains-connecting|plains-outdated|plains-denied|plains-unavailable|plains-replaced"
+- takeScreenshot: "${OUT}/check-plains-terraces-1"
+# Out of The Terraces 1.
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Sign in"
+    commands:
+      - openLink: "theshedmobile://e2e-auth?signout=1"
+      - waitForAnimationToEnd:
+          timeout: 8000
+      - openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+# The Terraces 2.
+- openLink: "theshedmobile://e2e-auth?email=sweep.person602%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+# A sign-in link signs in in the background: wait on a screen that asks for it.
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 15000
+- openLink: "theshedmobile://world"
+# A text no screen shows, waited for in full, so the field has time to draw. The World's own screen, or a joining or
+# error card, means the fighter isn't on its map: fail rather than photograph somewhere else.
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 15000
+    optional: true
+- assertNotVisible:
+    id: "world-title|world-editor-close|world-between|plains-connecting|plains-outdated|plains-denied|plains-unavailable|plains-replaced"
+- takeScreenshot: "${OUT}/check-plains-terraces-2"
+# Out of The Terraces 2.
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Sign in"
+    commands:
+      - openLink: "theshedmobile://e2e-auth?signout=1"
+      - waitForAnimationToEnd:
+          timeout: 8000
+      - openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+# The Terraces 3.
+- openLink: "theshedmobile://e2e-auth?email=sweep.person603%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+# A sign-in link signs in in the background: wait on a screen that asks for it.
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 15000
+- openLink: "theshedmobile://world"
+# A text no screen shows, waited for in full, so the field has time to draw. The World's own screen, or a joining or
+# error card, means the fighter isn't on its map: fail rather than photograph somewhere else.
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 15000
+    optional: true
+- assertNotVisible:
+    id: "world-title|world-editor-close|world-between|plains-connecting|plains-outdated|plains-denied|plains-unavailable|plains-replaced"
+- takeScreenshot: "${OUT}/check-plains-terraces-3"
+# Out of The Terraces 3.
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Sign in"
+    commands:
+      - openLink: "theshedmobile://e2e-auth?signout=1"
+      - waitForAnimationToEnd:
+          timeout: 8000
+      - openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+# The Terraces 4.
+- openLink: "theshedmobile://e2e-auth?email=sweep.person604%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+# A sign-in link signs in in the background: wait on a screen that asks for it.
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 15000
+- openLink: "theshedmobile://world"
+# A text no screen shows, waited for in full, so the field has time to draw. The World's own screen, or a joining or
+# error card, means the fighter isn't on its map: fail rather than photograph somewhere else.
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 15000
+    optional: true
+- assertNotVisible:
+    id: "world-title|world-editor-close|world-between|plains-connecting|plains-outdated|plains-denied|plains-unavailable|plains-replaced"
+- takeScreenshot: "${OUT}/check-plains-terraces-4"
+# Out of The Terraces 4, then the admin back in.
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Sign in"
+    commands:
+      - openLink: "theshedmobile://e2e-auth?signout=1"
+      - waitForAnimationToEnd:
+          timeout: 8000
+      - openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://e2e-auth?email=sweep.admin%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+# A sign-in link signs in in the background: wait as verify.mjs's route flow does, on a screen that asks for it.
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000

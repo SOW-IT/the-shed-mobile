@@ -18,6 +18,7 @@ import { dropPhoto } from "./photo";
 import { forgetReportsOf, removeFromWorld } from "./world";
 import { forgetFeeder, forgetWaterer } from "./farmData";
 import { endLiveGameOf } from "./cafeGames";
+import { forgetGrievancesOf } from "./grievances";
 import { forgetDecksOf } from "./guessDecks";
 import { typedMatches } from "../shared/typedConfirm";
 
@@ -194,6 +195,7 @@ async function deleteByEmail(
     await forgetDecksOf(ctx, email, includeGuestData, WIPE_BATCH),
     // World reports they made or were named in keep their lines for leaders, with the account's tag for the email.
     await forgetReportsOf(ctx, email, tag, WIPE_BATCH),
+    await forgetGrievancesOf(ctx, email, WIPE_BATCH),
     await deleteBatch(
       await ctx.db.query("coinLedger").withIndex("by_email_and_at", (q) => q.eq("email", email)).take(WIPE_BATCH),
       (row) => ctx.db.delete("coinLedger", row._id)

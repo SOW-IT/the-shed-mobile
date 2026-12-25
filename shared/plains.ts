@@ -70,7 +70,7 @@ import { canWalk, clampToBox, clearWay, glide, groundShare, isBlocked, isClearBy
 import { DUNGEON_SPECS, dungeonHits, dungeonKinds, isIdolArm, isLastBoss, lastBossKinds, levelStrength, mobExp, paidLevel, payOwed, runDungeon, startDungeon, winDungeon, type DungeonEvent, type DungeonGround, type DungeonKit, type DungeonReward, type DungeonRun, type DungeonStart } from "./plainsDungeon";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "temple", "cellar"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "temple", "cellar", "quarry", "terraces1", "terraces2", "terraces3", "terraces4"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
@@ -200,7 +200,7 @@ export const monsterCount = (people: number, ground = 1) => {
   return Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * there, 2 + 3 * there) * ground));
 };
 
-type ListedKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "clockwork-porter" | "fuse-sprite" | "runaway-engine" | "idol-slam" | "idol-sweep" | "idol-fire" | "idol-frost" | "idol-mend" | "idol-call" | "temple-idol" | "temple-idol-angry" | "cellar-kettle";
+type ListedKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "clockwork-porter" | "fuse-sprite" | "runaway-engine" | "idol-slam" | "idol-sweep" | "idol-fire" | "idol-frost" | "idol-mend" | "idol-call" | "temple-idol" | "temple-idol-angry" | "cellar-kettle" | "quarry-lantern" | "quarry-lantern-blue";
 /** Every ordinary monster a mini boss is a big version of (`MINI_BOSSES`), one for each map. */
 type MiniOf = "green-snail" | "blue-snail" | "slime" | "horned-mushroom" | "pig" | "lobster" | "deer" | "boar" | "skeleton" | "mummy" | "mountain-goat" | "wolf" | "scorpion" | "vulture" | "glow-worm" | "pale-newt" | "boulder-bug" | "tunnel-rat" | "lamp-moth" | "track-cricket";
 export type MiniKind = `big-${MiniOf}`;
@@ -213,7 +213,7 @@ export const GREAT_YETI_KIND: MonsterKind = "great-yeti";
 export const SAND_WYRM_KIND: MonsterKind = "sand-wyrm";
 export const CRYSTAL_SPIDER_KIND: MonsterKind = "crystal-spider";
 export const RUNAWAY_ENGINE_KIND: MonsterKind = "runaway-engine";
-const BOSS_KINDS: ReadonlySet<MonsterKind> = new Set([GIANT_SNAIL_KIND, GIANT_MONKEY_KIND, GIANT_BULL_KIND, GOLEM_KING_KIND, GREAT_YETI_KIND, SAND_WYRM_KIND, CRYSTAL_SPIDER_KIND, RUNAWAY_ENGINE_KIND, "idol-slam", "idol-sweep", "idol-fire", "idol-frost", "idol-mend", "idol-call", "temple-idol", "temple-idol-angry", "cellar-kettle"]);
+const BOSS_KINDS: ReadonlySet<MonsterKind> = new Set([GIANT_SNAIL_KIND, GIANT_MONKEY_KIND, GIANT_BULL_KIND, GOLEM_KING_KIND, GREAT_YETI_KIND, SAND_WYRM_KIND, CRYSTAL_SPIDER_KIND, RUNAWAY_ENGINE_KIND, "idol-slam", "idol-sweep", "idol-fire", "idol-frost", "idol-mend", "idol-call", "temple-idol", "temple-idol-angry", "cellar-kettle", "quarry-lantern", "quarry-lantern-blue"]);
 export const isBossKind = (kind: MonsterKind) => BOSS_KINDS.has(kind);
 /**
  * The bosses a phone knows only when it says so in its hello (`bosses`), not by its version: the number this release
@@ -1463,6 +1463,22 @@ const LISTED_BEFORE: Record<ListedKind, MonsterSpec> = {
       { kind: "breath", windupMs: 1400, flightMs: 300, gapMs: { min: 3500, max: 5500 }, triggerRange: 8, reach: 8, radius: 8, cone: 0.3, damage: { min: 42, max: 50 }, knockback: 0.8 },
     ],
   }),
+  "quarry-lantern": rootedBoss("The Lamplighter", "Lamplighters", 60, 50000, { min: 125, max: 140 }, {
+    stomp: { windupMs: 1200, radius: 3.6, triggerRange: 3.4, damage: { min: 218, max: 240 }, knockback: 1.8, gapMs: { min: 2500, max: 4300 } },
+    moves: [
+      { kind: "barrage", windupMs: 800, flightMs: 950, gapMs: { min: 2500, max: 4300 }, triggerRange: 18, reach: 18, radius: 1.4, damage: { min: 146, max: 162 }, knockback: 0.6, shots: { count: 6, everyMs: 430 } },
+      { kind: "breath", windupMs: 1150, flightMs: 300, gapMs: { min: 2500, max: 4300 }, triggerRange: 12, reach: 12, radius: 12, cone: 0.36, damage: { min: 158, max: 175 }, knockback: 1 },
+      { kind: "star", windupMs: 1100, flightMs: 500, gapMs: { min: 2500, max: 4300 }, triggerRange: 18, reach: 9, radius: 1.2, damage: { min: 156, max: 173 }, knockback: 1, rays: { count: 6, at: [3, 6, 9] } },
+    ],
+  }),
+  "quarry-lantern-blue": rootedBoss("The Lamplighter", "Lamplighters", 60, 50000, { min: 125, max: 140 }, {
+    stomp: { windupMs: 1450, radius: 3.9, triggerRange: 3.7, damage: { min: 184, max: 204 }, knockback: 1.8, gapMs: { min: 1500, max: 2900 }, again: { windupMs: 1450 } },
+    moves: [
+      { kind: "barrage", windupMs: 650, flightMs: 900, gapMs: { min: 1500, max: 2900 }, triggerRange: 18, reach: 18, radius: 1.2, damage: { min: 150, max: 167 }, knockback: 0.6, shots: { count: 7, everyMs: 430 } },
+      { kind: "breath", windupMs: 1050, flightMs: 300, gapMs: { min: 1500, max: 2900 }, triggerRange: 12, reach: 12, radius: 12, cone: 0.4, damage: { min: 163, max: 181 }, knockback: 1 },
+      { kind: "star", windupMs: 950, flightMs: 450, gapMs: { min: 1500, max: 2900 }, triggerRange: 18, reach: 9, radius: 1.05, damage: { min: 160, max: 178 }, knockback: 1, rays: { count: 8, at: [3, 6, 9] }, volleys: 2 },
+    ],
+  }),
 };
 
 type MiniSpec = {
@@ -1640,7 +1656,7 @@ export const stompWindupOf = (kind: MonsterKind, again: boolean | undefined) => 
 };
 
 /** `upgrades`, `flyers` and `calm-mountains` have no version: a phone says so itself in its hello, and the room asks that (docs/adr/0026). */
-export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "party" | "chat" | "upgrades" | "top-hp" | "flyers" | "calm-mountains";
+export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "party" | "chat" | "upgrades" | "top-hp" | "flyers" | "calm-mountains" | "dungeon-prizes";
 
 export const CHAT_MIN_APP_VERSION = "2.16.20";
 
@@ -1835,7 +1851,7 @@ export const SPOILS: Record<SpoilId, { name: string }> = {
 };
 export const SPOIL_NAMES = Object.fromEntries(Object.entries(SPOILS).map(([id, spoil]) => [id, spoil.name])) as Record<SpoilId, string>;
 export const isSpoilId = (id: string): id is SpoilId => Object.hasOwn(SPOILS, id);
-const PLAINS_REGIONS = ["plains", "forest", "beach", "highlands", "ruins", "mountains", "desert"] as const;
+const PLAINS_REGIONS = ["plains", "forest", "beach", "highlands", "ruins", "mountains", "desert", "terraces"] as const;
 type PlainsRegion = (typeof PLAINS_REGIONS)[number];
 const regionOf = (map: PlainsMap): PlainsRegion => PLAINS_REGIONS.find((region) => map.startsWith(region)) ?? "plains";
 /** Whether the phone draws grass tufts, flowers and butterflies on a map: not on The Desert's sand, nor The Metro's tiles. */
@@ -1909,6 +1925,8 @@ type MapSpec = {
   shut?: ShutGate;
   /** Deep snow (The Mountains): walking through it is slower; the packed road between the gates is clear of it. */
   snow?: readonly SnowPatch[];
+  /** Streams (The Terraces): open ground that carries you downhill, towards the bottom of the map. */
+  streams?: readonly MapBox[];
   /** How many snowflakes fall over the screen (drawn only; Daniel, 9 Dec 5:31pm: light in The Mountains 1, thicker in 3). */
   snowfall?: number;
   keeper?: Spot;
@@ -2082,7 +2100,21 @@ export const DEEP_SNOW_PACE = 0.7;
 export const snowPatchAt = (map: PlainsMap, p: Spot) => PLAINS[map].snow?.find((patch) => ((p.x - patch.x) / patch.rx) ** 2 + ((p.z - patch.z) / patch.rz) ** 2 <= 1) ?? null;
 export const snowPace = (map: PlainsMap, p: Spot) => (snowPatchAt(map, p) ? DEEP_SNOW_PACE : 1);
 
-export type TreeKind = "round" | "autumn" | "pine" | "palm" | "cactus" | "stalagmite";
+/**
+ * How fast a stream carries whoever stands in it downhill, in units a second (docs/plains/plans/new-area.md): about a
+ * third of a walk, so you can walk up it, and out of its side at any pace.
+ */
+export const STREAM_PACE = 0.7;
+const inStream = (map: PlainsMap, p: Spot, bank = 0) => PLAINS[map].streams?.some((stream) => p.x >= stream.minX - bank && p.x <= stream.maxX + bank && p.z >= stream.minZ && p.z <= stream.maxZ) ?? false;
+/** Whether a tuft or flower can grow at a spot: not in a block, nor in a stream or on its stony banks. */
+export const plantGrows = (map: PlainsMap, p: Spot) => !isBlocked(PLAINS[map].layout, p) && !inStream(map, p, 0.4);
+/**
+ * Where a stream has carried someone standing at `at` after `dt` seconds, or `at` itself on dry ground. The room and the
+ * phone's own prediction both use it, so they agree on every step. Monsters stand firm in the water.
+ */
+export const streamStep = (map: PlainsMap, at: Spot, dt: number): Spot => (inStream(map, at) ? moveTo(at, { x: at.x, z: at.z + STREAM_PACE * dt }, map) : at);
+
+export type TreeKind = "round" | "autumn" | "pine" | "palm" | "cactus" | "stalagmite" | "blossom" | "lantern";
 type FieldTree = Spot & { id: string; kind: TreeKind };
 export const TREE_EDGE_CLEAR = 3;
 const fieldTrees = (map: PlainsMap, kinds: readonly TreeKind[], spots: readonly (readonly [number, number])[]): FieldTree[] => spots.map(([x, z], i) => ({ id: `${map}-${i}`, kind: kinds[i % kinds.length], x, z }));
@@ -2181,11 +2213,40 @@ const TEMPLE_GROUND: DungeonGround = {
     arms: [[17.2, 17.8], [24.8, 17.8], [14.2, 15.4], [27.8, 15.4], [11.2, 18.6], [30.8, 18.6]].map(([x, z]) => TEMPLE.at(x, z)),
   },
 };
+/** Stone lanterns, solid as a trunk is. */
+const fieldLanterns = (map: PlainsMap, spots: readonly (readonly [number, number])[]): FieldTree[] => spots.map(([x, z], i) => ({ id: `${map}-lantern-${i}`, kind: "lantern", x, z }));
+/** The Blossom Terraces 1: one low wall across the hill with a wide stair through it. */
+const FIRST_STEPS = drawnLayout({ round: 1, w: 30, d: 17.5, crowd: 1.2, boxes: [[0, 8, 11, 1.5], [18, 8, 12, 1.5]] });
+/** One wall in the middle of the hill, a stair at each end. */
+const TWIN_FALLS = drawnLayout({ round: 1, w: 32, d: 18, crowd: 1.2, boxes: [[9, 8.5, 14, 1.5]] });
+/** Three steps up the hill, back and forth. */
+const LANTERN_WALK = drawnLayout({ round: 1, w: 22, d: 27, crowd: 1.2, boxes: [[8, 8, 14, 1.5], [0, 17.5, 14, 1.5]] });
+/** A stream from the fence to the bottom of a map, its west bank `x` along the drawing. */
+const STREAM_WIDE = 2.2;
+const streamDown = ({ layout, at }: ReturnType<typeof drawnLayout>, x: number): MapBox => ({ minX: at(x, 0).x, maxX: at(x + STREAM_WIDE, 0).x, minZ: layout.edges.minZ, maxZ: layout.edges.maxZ });
+/** A round festival ground: the oldest tree at its back, its two near corners cut off by the hill. */
+const FESTIVAL_GROUND = drawnLayout({ round: 1, w: 28, d: 20, crowd: 1.6, ovals: [[14, 0, 5, 3.6], [0, 20, 6, 5], [28, 20, 6, 5]] });
+const TREES_TERRACES1 = [[3.6, -4.2], [11.5, -3.6], [-10.6, 5.7], [-5.6, 6]] as const;
+const TREES_TERRACES2 = [[0, -3.8], [9.6, -4], [12.5, 0.4], [-12.5, 6.5]] as const;
+const TREES_TERRACES3 = [[4.4, -4], [-7.5, 6], [-7, 14.6], [-1.7, 15.5]] as const;
+const TREES_TERRACES4 = [[-10.5, 1.6], [10.5, -2.8], [-10, -4.4]] as const;
+const LANTERNS_TERRACES3 = [[7.5, 5.1], [3.8, 14.4], [-3.6, -3.6]] as const;
+const LANTERNS_TERRACES4 = [[-6.4, -1.4], [6.4, -1.4], [-6.4, 5], [6.4, 5]] as const;
 
 const CELLAR = drawnLayout({ round: 1, w: 28, d: 24, boxes: [[13, 0, 2, 9], [0, 9, 28, 2], [0, 10, 4, 14], [24, 10, 4, 14]] });
 const CELLAR_GROUND: DungeonGround = {
   chambers: [0, 15].map((x) => ({ box: boxOn(CELLAR.at, x, 0, 13, 9), arrive: CELLAR.at(x + 6.5, 7.4) })),
   hall: { box: boxOn(CELLAR.at, 4, 11, 20, 13), arrive: CELLAR.at(14, 18), boss: CELLAR.at(14, 14.6), arms: [] },
+};
+
+const QUARRY = drawnLayout({ round: 1, w: 44, d: 29, boxes: [[14, 0, 1.5, 11], [29.5, 0, 1.5, 29], [0, 10, 30, 2], [0, 11, 4, 18], [30, 13, 14, 16]] });
+const QUARRY_GROUND: DungeonGround = {
+  chambers: [
+    { box: boxOn(QUARRY.at, 0, 0, 14, 10), arrive: QUARRY.at(7, 8.4) },
+    { box: boxOn(QUARRY.at, 15.5, 0, 14, 10), arrive: QUARRY.at(22.5, 8.4) },
+    { box: boxOn(QUARRY.at, 31, 0, 13, 13), arrive: QUARRY.at(37.5, 11.4) },
+  ],
+  hall: { box: boxOn(QUARRY.at, 4, 12, 25.5, 17), arrive: QUARRY.at(16.75, 19.9), boss: QUARRY.at(16.75, 16.4), arms: [] },
 };
 
 export const PLAINS: Record<PlainsMap, MapSpec> = {
@@ -2714,6 +2775,68 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     trees: [],
     maxKillsPerMinute: 60,
     dungeon: CELLAR_GROUND,
+  },
+  quarry: {
+    title: "The Dark Quarry",
+    layout: QUARRY.layout,
+    recommended: [50, null],
+    monsters: [],
+    start: QUARRY_GROUND.chambers[0].arrive,
+    portals: [],
+    trees: [],
+    maxKillsPerMinute: 60,
+    dungeon: QUARRY_GROUND,
+  },
+  // The Blossom Terraces (docs/plains/plans/new-area.md): no way in from another map, and off
+  // the World map, until its last PR. Its monsters, quests and signposts come in the PRs between.
+  terraces1: {
+    title: "The Terraces 1",
+    layout: FIRST_STEPS.layout,
+    recommended: [34, 36],
+    monsters: [],
+    start: FIRST_STEPS.at(26.6, 13.5),
+    portals: [{ to: "terraces2", ...FIRST_STEPS.at(0.8, 4), side: "W", title: "The Terraces 2" }],
+    trees: fieldTrees("terraces1", ["blossom"], TREES_TERRACES1),
+    streams: [streamDown(FIRST_STEPS, 22.5)],
+    maxKillsPerMinute: 0,
+  },
+  terraces2: {
+    title: "The Terraces 2",
+    layout: TWIN_FALLS.layout,
+    recommended: [36, 38],
+    monsters: [],
+    start: TWIN_FALLS.at(28.4, 13.4),
+    portals: [
+      { to: "terraces1", ...TWIN_FALLS.at(31.2, 13.4), side: "E", title: "The Terraces 1" },
+      { to: "terraces3", ...TWIN_FALLS.at(6, 0.6), side: "N", title: "The Terraces 3" },
+    ],
+    trees: fieldTrees("terraces2", ["blossom"], TREES_TERRACES2),
+    streams: [streamDown(TWIN_FALLS, 10.5), streamDown(TWIN_FALLS, 19.5)],
+    maxKillsPerMinute: 0,
+  },
+  terraces3: {
+    title: "The Terraces 3",
+    layout: LANTERN_WALK.layout,
+    recommended: [38, 40],
+    monsters: [],
+    start: LANTERN_WALK.at(18, 23.6),
+    portals: [
+      { to: "terraces2", ...LANTERN_WALK.at(18, 26.2), side: "S", title: "The Terraces 2" },
+      { to: "terraces4", ...LANTERN_WALK.at(4, 0.6), side: "N", title: "The Terraces 4" },
+    ],
+    trees: [...fieldTrees("terraces3", ["blossom"], TREES_TERRACES3), ...fieldLanterns("terraces3", LANTERNS_TERRACES3)],
+    streams: [streamDown(LANTERN_WALK, 10)],
+    maxKillsPerMinute: 0,
+  },
+  terraces4: {
+    title: "The Terraces 4",
+    layout: FESTIVAL_GROUND.layout,
+    recommended: [40, 42],
+    monsters: [],
+    start: FESTIVAL_GROUND.at(14, 16.8),
+    portals: [{ to: "terraces3", ...FESTIVAL_GROUND.at(14, 19.2), side: "S", title: "The Terraces 3" }],
+    trees: [...fieldTrees("terraces4", ["blossom"], TREES_TERRACES4), ...fieldLanterns("terraces4", LANTERNS_TERRACES4)],
+    maxKillsPerMinute: 0,
   },
 };
 
@@ -8124,10 +8247,13 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
       continue;
     }
     const was = { x: f.x, z: f.z };
+    const knocked = f.push !== null;
     moveFighter(f, dt, field.map, field.now);
     // Which way they last stepped, for the cave wisp's lead: lock-on can turn them to face something else.
     if (f.walking && (was.x !== f.x || was.z !== f.z)) f.strideHeading = Math.atan2(f.x - was.x, f.z - was.z);
     else delete f.strideHeading;
+    // A knock carries them on its own.
+    if (!knocked) Object.assign(f, streamStep(field.map, { x: f.x, z: f.z }, dt));
     faceLock(field, f);
     casting(field, f, events);
     ultimateTick(field, f, events);

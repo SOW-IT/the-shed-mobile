@@ -17,6 +17,7 @@ import { findJavaHome } from "./lib/javaHome.mjs";
 import { DEFAULT_DEVICE, pickSimulator } from "./lib/simulatorPick.mjs";
 import { WARM_UP_TAP, relaunchFlow, relaunchTracker, resetSteps } from "./lib/iosRelaunch.mjs";
 import { schemeApprovals } from "./lib/iosSchemeApproval.mjs";
+import { planFiles } from "./lib/diffFiles.mjs";
 import { acquire, currentHolder, ownRecord, release, tryAcquire } from "./lib/verifyLock.mjs";
 import { blocking, CHECK_LIMIT_SECONDS, describeChecks, MAX_REPEAT, parseQuarantine, runChecks, warmUpFor } from "./lib/verifyChecks.mjs";
 import { compareImages } from "./lib/imageDiff.mjs";
@@ -40,10 +41,12 @@ const BASE_TREE = join(tmpdir(), `theshed-verify-base-${TREE_HASH}`);
 // of it, so a run that shares $TMPDIR would wipe the bundle another worktree's
 // run is building. Each checkout's Expo servers get a $TMPDIR of their own.
 const EXPO_TMP = join(tmpdir(), `theshed-verify-tmp-${TREE_HASH}`);
-// CI restores Metro's cache before the run (ci.yml) and each job starts on a
-// fresh machine, so there the servers keep the default $TMPDIR and its cache.
+// In CI each job starts on a fresh machine with no Metro cache to clear, so
+// there the servers keep the default $TMPDIR.
 const KEEP_METRO_CACHE = process.env.VERIFY_KEEP_METRO_CACHE === "1";
 const CLEAR_METRO = KEEP_METRO_CACHE ? [] : ["--clear"];
+/** --built's export: 81 s from an empty cache on four cores (25 Dec 2026), so five times that. */
+const BUILD_LIMIT_MS = 400_000;
 const MAP = readFeatureMap();
 // One for the whole Mac, outside every worktree and $TMPDIR (which a sandbox
 // may move): iOS steps share the simulator (verifyLock.mjs). Ports are
@@ -78,6 +81,9 @@ any run on main.
                        sweep does (web only); the before pass keeps to its roles. CI's
                        Verify web uses it when its screens stand in for the sweep's on a PR
                        (scripts/lib/verifyCi.mjs)
+  --built              open the web app as the live site serves it (a build, scripts/serve-web.mjs), not from Metro:
+                       about 2.5 s a screen instead of 7 to 9.5. CI's Verify web uses it. A build has no React
+                       development warnings, which the Web sweep on main (Metro) still fails on
   --web / --ios        run a platform the plan left out
   --device <name>      simulator name (or VERIFY_DEVICE; default "${DEFAULT_DEVICE}" when booted,
                        else an iPhone simulator already booted, else "${DEFAULT_DEVICE}")
@@ -150,6 +156,7 @@ const parseArgs = (argv) => {
     // Checked here, passed to scripts/sweep.mjs as it came.
     routeShard: parseShard(values["route-shard"] ?? null) && values["route-shard"],
     allRoles: flags.has("all-roles"),
+    built: flags.has("built"),
   };
 };
 
@@ -530,11 +537,10 @@ const startBackend = async (label, tree, work) => {
     VERIFY_RANDOM_SEED: "1",
     PLAINS_SERVER_SECRET: PLAINS_SECRET,
   };
-  for (const [key, value] of Object.entries(settings)) {
-    const valueFile = join(dir, `${key}.value`);
-    writeFileSync(valueFile, value);
-    convex(["env", "set"], [key, "--from-file", valueFile]);
-  }
+  // All in one go: each `convex env set` is a fresh start of the CLI. No value has a single quote or a line break in it.
+  const settingsFile = join(dir, "settings.env");
+  writeFileSync(settingsFile, Object.entries(settings).map(([key, value]) => `${key}='${value}'\n`).join(""));
+  convex(["env", "set"], ["--from-file", settingsFile]);
   sh("node", [join(ROOT, "scripts/sweep-seed.mjs")], {
     cwd: tree,
     env: { ...ENV, CONVEX_ENV_FILE: envFile, SWEEP_SEED_OUT: join(dir, "sweep-seed.json"), SWEEP_NOW: String(SEED_NOW) },
@@ -546,6 +552,8 @@ const startBackend = async (label, tree, work) => {
   start("plains", "npx", [
     "--yes", "wrangler@4.164.0", "dev", "--ip", "127.0.0.1", "--port", String(PORTS.plainsRoom), "--inspector-port", String(PORTS.plainsInspector),
     "--persist-to", join(dir, "plains"), "--var", `CONVEX_SITE_URL:http://127.0.0.1:${PORTS.convexSite}`, "--var", `PLAINS_SERVER_SECRET:${PLAINS_SECRET}`,
+    // A map not open yet (shared/closedPlaces.ts) lets this room's seeded fighters in; the backend's E2E_AUTH_ENABLED does the same.
+    "--var", "OPEN_CLOSED_MAPS:1",
   ], { cwd: room, marker: "wrangler", logFile: join(work, "logs/plains.log") });
   await waitFor("Plains room", async () => Boolean(await fetch(`http://127.0.0.1:${PORTS.plainsRoom}/`)), 120_000);
   return `${label} functions on :${PORTS.convex}, Plains room on :${PORTS.plainsRoom}`;
@@ -573,20 +581,59 @@ const seedVariables = (seed) =>
     .filter(([, value]) => typeof value === "string" || typeof value === "number")
     .flatMap(([key, value]) => ["-e", `${key.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()}=${value}`]);
 
-const runWeb = async (label, tree, work, routes, roles, out, checks = [], repeat = 1, { skipRoutes = false, shard = null } = {}) => {
-  requireFreePort(PORTS.web);
-  start("web", "npx", ["expo", "start", "--web", "--port", String(PORTS.web), ...CLEAR_METRO], {
-    cwd: tree, env: appEnv(), marker: `--port ${PORTS.web}`, logFile: join(work, "logs/web.log"),
+/**
+ * Builds the web app as the live site does (vercel.json), pointed at this
+ * run's backend, and resolves to its folder. About 80 s with Metro's cache
+ * empty and 8 s with it full, so it starts beside the backend.
+ */
+const buildWeb = (tree, work) => {
+  const dir = join(work, "web-app");
+  const logFile = join(work, "logs/web-build.log");
+  const child = start("web-build", "npx", ["expo", "export", "--platform", "web", "--output-dir", dir, ...CLEAR_METRO], {
+    cwd: tree, env: { ...appEnv(), WEB_GRANULAR_CHUNKS: "1" }, marker: `--output-dir ${dir}`, logFile,
   });
+  // start() lets this script end before what it started; the build is waited for.
+  child.ref();
+  const built = new Promise((resolve, reject) => {
+    const fail = (why) => reject(new Error(`the web build ${why}: ${readFileSync(logFile, "utf8").slice(-600)}`));
+    const timer = setTimeout(() => {
+      fail(`took over ${BUILD_LIMIT_MS / 1000} s`);
+      void stopRecorded("web-build");
+    }, BUILD_LIMIT_MS);
+    child.on("error", reject);
+    child.on("close", (code, signal) => {
+      clearTimeout(timer);
+      if (code === 0) resolve(dir);
+      else fail(`failed (${signal ?? `exit ${code}`})`);
+    });
+  });
+  // Awaited only once the backend is up: a build that fails before then isn't an unhandled rejection.
+  built.catch(() => {});
+  return built;
+};
+
+const runWeb = async (label, tree, work, routes, roles, out, checks = [], repeat = 1, { skipRoutes = false, shard = null, app = null, together = false } = {}) => {
+  requireFreePort(PORTS.web);
+  if (app) {
+    start("web", "node", [join(ROOT, "scripts/serve-web.mjs"), "--dir", await app, "--port", String(PORTS.web)], {
+      marker: `--port ${PORTS.web}`, logFile: join(work, "logs/web.log"),
+    });
+  } else {
+    start("web", "npx", ["expo", "start", "--web", "--port", String(PORTS.web), ...CLEAR_METRO], {
+      cwd: tree, env: appEnv(), marker: `--port ${PORTS.web}`, logFile: join(work, "logs/web.log"),
+    });
+  }
   try {
     await waitFor("web server", () => httpOk(`http://localhost:${PORTS.web}/`), 180_000);
     const sweep = (sweepRoutes, sweepRoles, sweepOut, slice = null) => spawnSync("node", [
       join(ROOT, "scripts/sweep.mjs"), "--base", `http://localhost:${PORTS.web}`, "--out", sweepOut,
       "--seed", join(work, "convex/sweep-seed.json"), "--routes", sweepRoutes.join(","), "--roles", sweepRoles.join(","),
-      ...(slice ? ["--shard", slice] : []),
+      ...(slice ? ["--shard", slice] : []), ...(app ? ["--built"] : []), ...(together ? ["--roles-together"] : []),
     ], { cwd: work, env: { ...ENV, SWEEP_E2E_SECRET: E2E_SECRET }, encoding: "utf8" });
     let screens;
-    if (skipRoutes) {
+    if (skipRoutes && app) {
+      screens = { failed: false, text: "route screens not opened (--skip routes)" };
+    } else if (skipRoutes) {
       // The checks don't wait for Metro's first bundle the way the sweep
       // does, so the screens they need built are opened first and the
       // results dropped (another job opens the routes): warmUpFor.
@@ -1116,7 +1163,11 @@ const main = async () => {
   const { mergeBase, files, bumped, deleted } = changedFiles(args.base);
   if (bumped.length > 0) log(`version bump only, not counted: ${bumped.join(", ")}`);
   if (deleted.length > 0) log(`deleted with no map rule left, not counted (their importers are): ${deleted.join(", ")}`);
-  const plan = planVerification({ changed: files, map: MAP, full: args.full, only: args.only, unattended: args.unattended });
+  // The schemas are read from commits, so one with uncommitted changes near it stays core.
+  const uncommitted = files.includes("convex/schema.ts") && git("status", "--porcelain", "--", "convex", "shared") !== "";
+  const planned = uncommitted ? { files, note: "convex/schema.ts runs everything: convex/ or shared/ has uncommitted changes" } : planFiles(mergeBase, files, MAP);
+  if (planned.note) log(planned.note);
+  const plan = planVerification({ changed: planned.files, map: MAP, full: args.full, only: args.only, unattended: args.unattended });
   const coverage = planRun({
     plan, map: MAP, changed: files, onMain: onMain(), flags: args,
     hasIosCheck: (name) => existsSync(join(CHECKS_DIR, `${name}.ios.yaml`)),
@@ -1206,13 +1257,16 @@ const main = async () => {
         rmSync(work, { recursive: true, force: true });
         mkdirSync(join(work, "logs"), { recursive: true });
         const soft = label === "before";
+        const app = args.web && args.built ? buildWeb(tree, work) : null;
         try {
           await step(`${label}: local backend`, () => startBackend(label, tree, work), { soft });
           if (steps.at(-1).status === "warn") continue;
           const seed = JSON.parse(readFileSync(join(work, "convex/sweep-seed.json"), "utf8"));
           const routes = resolveRoutes(plan.routes, seed);
           await runScreens({
-            web: args.web && (() => step(`${label}: web`, () => runWeb(label, tree, work, plan.routes, rolesFor(label), join(artifacts, label, "web"), checksOf("web.mjs"), args.repeat, { skipRoutes: args.skip.has("routes"), shard: args.routeShard }), { soft })),
+            web: args.web && (() => step(`${label}: web`, () => runWeb(label, tree, work, plan.routes, rolesFor(label), join(artifacts, label, "web"), checksOf("web.mjs"), args.repeat, {
+              skipRoutes: args.skip.has("routes"), shard: args.routeShard, app, together: args.built && !args.before,
+            }), { soft })),
             ios: args.ios && (async () => {
               await step(`${label}: iOS reset`, () => resetApp(udid, args.app), { soft });
               await step(`${label}: iOS`, () => runIos(label, tree, work, routes, MAP.smoke, join(artifacts, label, "ios"), udid, checksOf("ios.yaml"), args.repeat), { soft });
@@ -1222,12 +1276,13 @@ const main = async () => {
           });
         } finally {
           for (const file of readdirSync(join(work, "logs"))) copyFileSync(join(work, "logs", file), join(logs, `${label}-${file}`));
+          await stopRecorded("web-build");
           await stopRecorded("plains");
           await stopRecorded("convex");
         }
       }
     }
-    if (args.before && plan.routes.length > 0 && (args.web || args.ios)) await step("visual diff", () => visualDiff(artifacts, files), { keepGoing: true });
+    if (args.before && plan.routes.length > 0 && (args.web || args.ios)) await step("visual diff", () => visualDiff(artifacts, planned.files), { keepGoing: true });
   } catch (error) {
     if (!(error instanceof StepFailed)) {
       steps.push({ name: "verify", status: "fail", detail: String(error?.stack ?? error).slice(0, 400) });

@@ -1,3 +1,4 @@
+// @module-tag simulation
 import { beforeAll, describe, expect, test } from "vitest";
 import { SCORE_LIMITS } from "../../../shared/games";
 import {

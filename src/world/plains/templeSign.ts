@@ -1,4 +1,4 @@
-import { topHp } from "../../../shared/plains";
+import { MONSTERS, topHp, type MonsterKind } from "../../../shared/plains";
 import { DUNGEON_SPECS, isLastBoss, REVIVE_MS, type DungeonStage } from "../../../shared/plainsDungeon";
 import { DUNGEON_COPY, reviveHint, roomBanner, roomClearedTitle, waveCount, type DungeonCopy } from "../../../shared/plainsDungeonCopy";
 import { MAP_NAME_HEIGHT, type minimapLayout } from "./hudLayout";
@@ -21,11 +21,13 @@ const armsHint = (arms: number, all: number, view: TempleView, copy: DungeonCopy
   return arms > 1 && view.monsters.some((m) => m.kind === "idol-mend") ? (copy.mending ?? null) : null;
 };
 
+const helpersLeft = (helper: MonsterKind, left: number) => `${left} ${left === 1 ? MONSTERS[helper].name.toLowerCase() : MONSTERS[helper].plural} left`;
+
 const toldOf = ({ stage, chamber, wave, left, arms, awake, shut, until, dungeon = "temple" }: NonNullable<FieldView["dungeon"]>, view: TempleView): Told => {
   const spec = DUNGEON_SPECS[dungeon];
   const copy = DUNGEON_COPY[dungeon];
   if (stage === "rest") return { title: copy.title, count: until === undefined ? null : `${Math.max(0, Math.ceil((until - view.now) / 1000))}s`, hint: copy.rest };
-  if (stage === "boss" && shut) return { title: copy.bossName, count: `${left} ${left === 1 ? "slime" : "slimes"} left`, hint: copy.lidShut ?? null };
+  if (stage === "boss" && shut && spec.lid) return { title: copy.bossName, count: helpersLeft(spec.lid.helper, left), hint: copy.lidShut ?? null };
   if (stage === "boss" && awake) return { title: copy.bossName, count: bossHealth(view), hint: null };
   if (stage === "boss") return { title: copy.bossName, count: `${arms} ${arms === 1 ? "arm" : "arms"} left`, hint: armsHint(arms, spec.arms.length, view, copy) };
   if (stage === "chamber") return { title: roomBanner(chamber + 1, dungeon), count: waveCount(wave, spec.waves, left), hint: null };
