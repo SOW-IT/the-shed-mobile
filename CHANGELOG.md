@@ -8,6 +8,15 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.290] - 2026-12-26
+
+### Changed
+- **People and Churches open once you're signed in.** Signed out, each shows the
+  sign-in prompt. Signed in, both list the same people as before.
+- **Opening someone else's profile is for signed-in staff.** Signed in without a
+  staff role this year, the page says "Staff only". Your own profile opens as
+  before.
+
 ## [2.17.289] - 2026-12-26
 
 ### Fixed
