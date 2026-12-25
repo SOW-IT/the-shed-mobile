@@ -91,6 +91,17 @@ numbers up; four casting is `bench-raid`, one player and five monsters `bench-du
 | One player, The Plains 1, before | 6.7 ms | 60 | 60 | 17 ms |
 | One player, The Plains 1, after | 6.9 ms | 60 | 59.3 | 17 ms |
 
+**Two faults in the timing page, found after these were taken** (CodeRabbit on #1118), in every timing on this page that
+has damage numbers or "JS work":
+
+- The party's damage numbers moved with their monsters, so React drew all ten again every frame, before and after alike.
+  Real ones stay where the hit landed. The party's frame rates are therefore for a harder fight than a real one, and hide
+  some of what drawing a number once saves. Four casting and one player had no such numbers.
+- "JS work" could take in the wait between frames, and later frames, when JS was busy. The party's are too high by an
+  unknown amount, before and after. Frame rates don't use it.
+
+Both are fixed. Nothing has been timed again since.
+
 ## Tried and dropped
 
 - **Other players drawn once, their limbs moved by Reanimated** (some 20 moving views each): JS work rose from 33.9 to

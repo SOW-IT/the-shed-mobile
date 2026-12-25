@@ -6,9 +6,12 @@ export const BLINK_MS = 100;
 export const SHADOW_FADE_MS = 300;
 const SETTLED = Number.MAX_SAFE_INTEGER;
 
+const swingEnd = ({ swingAt, job }: SeenFighter) => (swingAt === null ? null : swingAt + swingMs(job));
+const castEnd = ({ cast }: SeenFighter) => (cast === null || cast === undefined ? null : cast.at + Math.max(HEAVY_MS, castLasts(cast.skill)));
+
 export const artClock = (fighter: SeenFighter, now: number) => {
-  const swinging = fighter.swingAt !== null && now < fighter.swingAt + swingMs(fighter.job);
-  const casting = fighter.cast !== null && fighter.cast !== undefined && now < fighter.cast.at + Math.max(HEAVY_MS, castLasts(fighter.cast.skill));
+  const swinging = now < (swingEnd(fighter) ?? -Infinity);
+  const casting = now < (castEnd(fighter) ?? -Infinity);
   const charging = fighter.charging !== null && fighter.charging !== undefined;
   const walled = fighter.wallUntil !== undefined && now < fighter.wallUntil;
   const shielded = (fighter.shieldUntil !== undefined && now < fighter.shieldUntil) || (fighter.primedUntil !== undefined && now < fighter.primedUntil);
@@ -43,7 +46,8 @@ const turnOf = (id: string) => {
 
 /**
  * `artClock` for another player in a crowd. Where they stand still moves every frame; only their pose is stepped. A swing
- * or a cast that began since the last step is drawn from its start, never from before it.
+ * or a cast that began since the last step is drawn from its start, never from before it, and one that ended since then
+ * is over: someone who sets off just after a swing doesn't show the end of it again (CodeRabbit on #1118).
  */
 export const crowdClock = (fighter: SeenFighter, now: number) => {
   const clock = artClock(fighter, now);
@@ -51,5 +55,6 @@ export const crowdClock = (fighter: SeenFighter, now: number) => {
   const turn = (turnOf(fighter.id) * CROWD_STEP_MS) / TURNS;
   let drawn = Math.floor((now + turn) / CROWD_STEP_MS) * CROWD_STEP_MS - turn;
   for (const began of [fighter.swingAt, fighter.cast?.at, fighter.charging, fighter.ultimate?.at, fighter.shadows?.at, fighter.portalSince]) if (began !== null && began !== undefined && began <= now && began > drawn) drawn = began;
+  for (const ended of [swingEnd(fighter), castEnd(fighter)]) if (ended !== null && ended <= now && ended > drawn) drawn = ended;
   return drawn;
 };

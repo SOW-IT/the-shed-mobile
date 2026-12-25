@@ -71,11 +71,18 @@ test("a burst in a party's fight names whose it is, so another player's is drawn
 
 test("a party's fight always has its ten numbers up, each keeping its id while it is", () => {
   const seen = new Map<number, number>();
-  for (let elapsed = 0; elapsed < 3000; elapsed += 16) {
+  const shown = new Map<string, unknown>();
+  for (let elapsed = 0; elapsed < 3000; elapsed += 1000 / 60) {
     const view = withParty(crowdView(elapsed, true, "plains1", true));
     const numbers = view.effects.filter((e) => e.kind === "damage");
     expect(numbers).toHaveLength(10);
     expect(new Set(view.effects.map((e) => e.id)).size).toBe(view.effects.length);
+    // Nothing about one changes while it is up, so it is drawn once, as a real one is (CodeRabbit on #1118).
+    for (const number of numbers) {
+      const key = `${number.id} ${number.at}`;
+      if (!shown.has(key)) shown.set(key, number);
+      expect(number).toEqual(shown.get(key));
+    }
     for (const { id, at } of numbers) {
       expect(view.now - at).toBeGreaterThanOrEqual(0);
       expect(view.now - at).toBeLessThan(800);
@@ -95,10 +102,26 @@ test("a frame's work is counted from its start until all it set going is done, o
   expect(waiting).toHaveLength(0);
   for (const took of [4, 6, 20]) {
     work.begin(6000);
-    work.begin(6000);
     expect(waiting).toHaveLength(1);
     now += took;
     waiting.pop()?.();
   }
-  expect(work.read()).toEqual({ meanMs: 10, p95Ms: 20 });
+  expect(work.read()).toEqual({ meanMs: 10, p95Ms: 20, late: 0 });
+});
+
+// CodeRabbit on #1118: such a frame was counted with the wait and the frames after it.
+test("a frame whose end comes only after the next has begun is left out and counted as late", () => {
+  let now = 0;
+  const waiting: (() => void)[] = [];
+  const work = workSample((done) => waiting.push(done), () => now);
+  work.begin(6000);
+  now += 30;
+  work.begin(6030);
+  expect(waiting).toHaveLength(1);
+  waiting.pop()?.();
+  expect(work.read()).toEqual({ meanMs: null, p95Ms: null, late: 1 });
+  work.begin(6060);
+  now += 8;
+  waiting.pop()?.();
+  expect(work.read()).toEqual({ meanMs: 8, p95Ms: 8, late: 1 });
 });

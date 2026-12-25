@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { castLasts, HEAVY_MS, swingMs } from "../../../shared/plains";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { randomLook } from "../../../shared/world";
 import { artClock, BLINK_MS, crowdClock, SHADOW_FADE_MS } from "./artClock";
@@ -105,6 +106,16 @@ describe("the clock another player in a crowd is drawn at", () => {
 
   test("a swing is drawn from its start, not from before it", () => {
     for (let began = 5000; began < 5040; began++) expect(crowdClock(fighter({ id: "mate2", swingAt: began }), began + 1)).toBeGreaterThanOrEqual(began);
+  });
+
+  // CodeRabbit on #1118: they stood at rest for a frame, then walked, and the step back showed the swing's end again.
+  test("walking off just after a swing or a cast, its end isn't drawn again", () => {
+    for (let began = 5000; began < 5040; began++) {
+      const swung = began + swingMs("warrior");
+      expect(crowdClock(fighter({ id: "mate2", job: "warrior", walking: true, swingAt: began }), swung + 1)).toBeGreaterThanOrEqual(swung);
+      const cast = began + Math.max(HEAVY_MS, castLasts("cleave"));
+      expect(crowdClock(fighter({ id: "mate2", job: "warrior", walking: true, cast: { skill: "cleave", at: began, heading: 0 } }), cast + 1)).toBeGreaterThanOrEqual(cast);
+    }
   });
 
   test("standing still, the drawing never changes, as for anyone", () => {

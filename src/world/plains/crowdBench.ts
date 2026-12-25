@@ -39,6 +39,14 @@ const besideLap = (n: number) => (elapsed: number): Spot => {
   return { x: x + [0, -1.8, 1.9, 0.4][n], z: z + [0, 0.9, 1.1, -1.4][n] };
 };
 
+/** Where the `i`th monster of the fight is: four close round the fighter, the rest circling further out. */
+const monsterSpot = (elapsed: number, i: number) => {
+  const { x, z } = lapSpot(elapsed);
+  const angle = i < 4 ? ((i + 1) * Math.PI) / 2 : (elapsed * 2 * Math.PI) / LAP_MS + ((i - 4) * Math.PI) / 6;
+  const radius = i < 4 ? 1.2 : 3.2;
+  return { x: x + Math.sin(angle) * radius, z: z + Math.cos(angle) * radius, heading: angle + Math.PI };
+};
+
 /** `spells`: the fight with the map's own monsters, its boss among them, and spells. */
 export const crowdView = (elapsed: number, fight: boolean, map: PlainsMap = "ruins3", spells = false): FieldView => {
   const now = EPOCH + elapsed;
@@ -58,12 +66,9 @@ export const crowdView = (elapsed: number, fight: boolean, map: PlainsMap = "rui
       const kinds = PLAINS[map].monsters;
       const kind = (i === 12 ? PLAINS[map].boss?.kind : undefined) ?? kinds[i % kinds.length];
       const base = spells && kind ? { ...view.monsters[i % 4], kind } : view.monsters[i % 4];
-      const angle = i < 4 ? (i + 1) * Math.PI / 2 : turn + (i - 4) * Math.PI / 6;
-      const radius = i < 4 ? 1.2 : 3.2;
       const hp = MONSTERS[base.kind].hp;
       return {
-        ...base, id: i + 1, moving: true, heading: angle + Math.PI,
-        x: x + Math.sin(angle) * radius, z: z + Math.cos(angle) * radius,
+        ...base, id: i + 1, moving: true, ...monsterSpot(elapsed, i),
         hp: i + 1 === target ? Math.ceil(hp / 2) : hp,
         hitAt: i + 1 === target ? hit : 0,
       };
@@ -75,11 +80,17 @@ export const crowdView = (elapsed: number, fight: boolean, map: PlainsMap = "rui
 const NUMBER_MS = 800;
 const NUMBERS = 10;
 
-/** A party's hits landing one after another, every third a critical one: the numbers cost more on screen than anything else there. */
+/**
+ * A party's hits landing one after another, every third a critical one: the numbers cost more on screen than anything
+ * else there. Each stays where its monster was hit, as a real one does, so nothing about it changes while it is up.
+ */
 const numbersOn = (view: FieldView): Effect[] =>
-  view.monsters.slice(0, NUMBERS).map(({ x, z }, n) => {
-    const through = view.now + (n * NUMBER_MS) / NUMBERS;
-    return { id: 1000 + n + NUMBERS * (Math.floor(through / NUMBER_MS) % 2), kind: "damage", at: view.now - (through % NUMBER_MS), x, z, text: String(120 + n), mine: false, ...(n % 3 === 0 ? { crit: true } : {}) };
+  view.monsters.slice(0, NUMBERS).map((_, n) => {
+    const ahead = (n * NUMBER_MS) / NUMBERS;
+    const nth = Math.floor((view.now + ahead) / NUMBER_MS);
+    const at = nth * NUMBER_MS - ahead;
+    const { x, z } = monsterSpot(at - EPOCH, n);
+    return { id: 1000 + n + NUMBERS * (nth % 2), kind: "damage", at, x, z, text: String(120 + n), mine: false, ...(n % 3 === 0 ? { crit: true } : {}) };
   });
 
 /** `view` with nine others round the fighter: a full party, each with an edge of light of their own on a lit map. */
@@ -305,25 +316,31 @@ const gapsRead = (gaps: readonly number[]) => {
 /**
  * How long JS works in each frame, in ms, from the frame's start until React and all else it set going is done. Gaps
  * between frames can't be shorter than the screen's own (60 a second on a simulator); this can, so it tells how far
- * past that a phone with a faster screen could go. Counted only while `frameSample` counts.
+ * past that a phone with a faster screen could go. Counted only while `frameSample` counts. A frame whose end comes only
+ * after the next has begun can't be told from the wait between them, so it is left out and counted as `late`.
  */
 export const workSample = (idle: (done: () => void) => void, clock: () => number) => {
   const works: number[] = [];
   let waiting = false;
+  let overran = false;
+  let late = 0;
   return {
     begin: (elapsed: number) => {
+      if (waiting) overran = true;
       if (waiting || elapsed < WARMUP_MS || elapsed > WARMUP_MS + SAMPLE_MS) return;
       waiting = true;
+      overran = false;
       const began = clock();
       idle(() => {
         waiting = false;
-        works.push(clock() - began);
+        if (overran) late++;
+        else works.push(clock() - began);
       });
     },
     read: () => {
-      if (works.length === 0) return null;
+      if (works.length === 0) return late === 0 ? null : { meanMs: null, p95Ms: null, late };
       const sorted = [...works].sort((a, b) => a - b);
-      return { meanMs: +(sorted.reduce((sum, ms) => sum + ms, 0) / sorted.length).toFixed(2), p95Ms: +sorted[Math.ceil(sorted.length * 0.95) - 1].toFixed(2) };
+      return { meanMs: +(sorted.reduce((sum, ms) => sum + ms, 0) / sorted.length).toFixed(2), p95Ms: +sorted[Math.ceil(sorted.length * 0.95) - 1].toFixed(2), late };
     },
   };
 };
