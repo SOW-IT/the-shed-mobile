@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.296] - 2026-12-26
+
+### Changed
+- **For developers: pull requests wait less for a test machine.** `main` opens every screen twice a day instead of after each merge, and comments from people no longer start a review check.
+
 ## [2.17.295] - 2026-12-26
 
 ### Added
