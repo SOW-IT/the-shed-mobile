@@ -68,17 +68,19 @@ describe("ci.yml and the main gate", () => {
     // Lint, Expo versions, knip and typecheck start in the background, the
     // unit tests run, then their output is collected (scripts/ci-alongside.mjs,
     // which runs each command after a failed one).
-    expect(jobs.ci.match(/if: \$\{\{ !cancelled\(\) && steps\.install\.outcome == 'success' \}\}/g)).toHaveLength(4);
+    expect(jobs.ci.match(/if: \$\{\{ !cancelled\(\) && steps\.install\.outcome == 'success' \}\}/g)).toHaveLength(5);
     const start = jobs.ci.indexOf("node scripts/ci-alongside.mjs start");
     const tests = jobs.ci.indexOf("npx vitest run --coverage");
     const uncovered = jobs.ci.indexOf("npx vitest run --exclude 'convex/**' --exclude 'shared/**'\n");
+    const games = jobs.ci.indexOf("npx vitest run --tagsFilter=simulation $files\n");
     const wait = jobs.ci.indexOf("node scripts/ci-alongside.mjs wait");
     expect(start).toBeGreaterThan(-1);
-    expect(start < tests && tests < uncovered && uncovered < wait).toBe(true);
+    expect(start < tests && tests < uncovered && uncovered < games && games < wait).toBe(true);
     // Tests outside what coverage measures run without it, in a step of their own. The two steps leave out different
-    // folders, so no test is left out of both.
-    expect(jobs.ci).toContain("npx vitest run --coverage --exclude 'src/**' --exclude 'scripts/**'\n");
-    expect(jobs.ci.match(/npx vitest run/g)).toHaveLength(2);
+    // folders, so no test is left out of both. What the first leaves out by tag, the third runs.
+    expect(jobs.ci).toContain("npx vitest run --coverage --tagsFilter='!simulation' --exclude 'src/**' --exclude 'scripts/**'\n");
+    expect(jobs.ci).toContain("files=\"$(grep -rlw --include='*.test.*' simulation convex shared)\"\n");
+    expect(jobs.ci.match(/npx vitest run/g)).toHaveLength(3);
     // Coverage thresholds are checked here, on the whole suite.
     expect(jobs.ci).not.toContain("COVERAGE_THRESHOLDS");
   });

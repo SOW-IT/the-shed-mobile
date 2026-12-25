@@ -615,7 +615,7 @@ describe("a boss with a hall of its own stays in it, body and all", () => {
     return { centreOut, bodyOut, bodyOutAt, skills };
   };
 
-  test.each(HALLS)("$kind: whatever four classes do from its doorway, no part of it is ever drawn past it", (hall) => {
+  test.each(HALLS)("$kind: whatever four classes do from its doorway, no part of it is ever drawn past it", { tags: ["simulation"] }, (hall) => {
     const skills = new Set<string>();
     let nearest = -Infinity;
     for (let seed = 1; seed <= 12; seed++) {
