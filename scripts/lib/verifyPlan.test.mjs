@@ -237,11 +237,14 @@ describe("the checked-in feature map", () => {
     for (const file of ["assets/images/icon.png", "assets/fonts/Inter.ttf", "assets/sounds/coin.mp3"]) expect(classify(file, realMap).kind, file).toBe("core");
   });
 
-  test("Convex's generated files open nothing: the source they come from decides", () => {
-    for (const file of ["convex/_generated/api.d.ts", "convex/_generated/server.js"]) expect(classify(file, realMap).kind, file).toBe("static");
+  test("Convex's list of functions, only types, opens nothing: the file that was added decides", () => {
+    expect(classify("convex/_generated/api.d.ts", realMap).kind).toBe("static");
     expect(planVerification({ changed: ["convex/_generated/api.d.ts", "convex/plainsDungeon.ts"], map: realMap }).areas).toEqual(["plains"]);
-    // What regenerates them all, a new version of Convex, is still core.
-    expect(classify("package-lock.json", realMap).kind).toBe("core");
+  });
+
+  test.each(["api.js", "server.js", "server.d.ts", "dataModel.d.ts", "component.js", "somethingNew.ts"])("any other generated file runs everything: %s", (name) => {
+    expect(classify(`convex/_generated/${name}`, realMap).kind).toBe("core");
+    expect(planVerification({ changed: [`convex/_generated/${name}`, "convex/_generated/api.d.ts"], map: realMap }).tier).toBe("full");
   });
 
   test("covers every tracked file", () => {

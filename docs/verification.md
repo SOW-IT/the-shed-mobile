@@ -109,9 +109,10 @@ well: `plains-kill-quest` and `plains-skills-hud` were in the World's and
 not the Plains', so no Plains PR ran them. A check with another name is
 still listed under its area's `checks`.
 
-**Convex's generated files** (`convex/_generated/**`) are static. They change
-only when a Convex file is added, renamed or removed, or when Convex itself is
-updated, and that file or `package-lock.json` is in the diff to decide.
+**Convex's list of functions** (`convex/_generated/api.d.ts`) is static. It is
+types only and changes when a Convex file is added, renamed or removed, and
+that file is in the diff to decide. The other generated files are core: they
+run in the app and on the server.
 
 **Billing and plans** (RevenueCat, subscriptions): unit tests only. The plan
 output says so whenever a billing file is in the diff. The app has no billing
