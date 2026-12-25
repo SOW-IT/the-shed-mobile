@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
-import { traceWalker, walkToGate } from "../../lib/plainsWalkToGate.mjs";
+import { plainsGround, traceWalker, walkToGate } from "../../lib/plainsWalkToGate.mjs";
 import { CLOUDTOP_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -18,6 +18,8 @@ const TIMEOUT_MS = 60_000;
 const WALK_MS = 45_000;
 const STEP_MS = 150;
 const NEAR = 0.45;
+const STRIKE_FROM = 1.4;
+const ATTACK_KEY = "Space";
 const ROOMY = { width: 900, height: 700 };
 const PORTRAIT = { width: 390, height: 844 };
 const LANDSCAPE = { width: 844, height: 390 };
@@ -35,6 +37,7 @@ const traceFrames = () => {
     seen.ground = ground;
     seen.now = frame.now;
     seen.me = { x: frame.me.x, z: frame.me.z, dead: frame.me.dead };
+    seen.monsters = frame.monsters.map((m) => ({ id: m.id, kind: m.kind, x: m.x, z: m.z, hp: m.hp }));
     for (const m of frame.monsters) if (!seen.kinds.includes(m.kind)) seen.kinds.push(m.kind);
   };
 };
@@ -52,18 +55,44 @@ const inRoom = async (page, title) => {
   await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor();
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
 };
+const step = async (page, to, minusZ) => {
+  const { me, now } = await seen(page);
+  const keys = keysFor(to.x - me.x, to.z - me.z, NEAR / 2, minusZ);
+  for (const key of keys) await page.keyboard.down(key);
+  await page.waitForFunction((at) => window.seen.now >= at, now + STEP_MS);
+  for (const key of keys) await page.keyboard.up(key);
+};
 const walkTo = async (page, to, minusZ) => {
   const until = Date.now() + WALK_MS;
   while (Date.now() < until) {
-    const { me, now } = await seen(page);
+    const { me } = await seen(page);
     if (!me || me.dead) return false;
     const dx = to.x - me.x;
     const dz = to.z - me.z;
     if (Math.hypot(dx, dz) <= NEAR) return true;
-    const keys = keysFor(dx, dz, NEAR / 2, minusZ);
-    for (const key of keys) await page.keyboard.down(key);
-    await page.waitForFunction((at) => window.seen.now >= at, now + STEP_MS);
-    for (const key of keys) await page.keyboard.up(key);
+    await step(page, to, minusZ);
+  }
+  return false;
+};
+
+const { PLAINS, wayRound } = await plainsGround();
+const provoke = async (page, kind, minusZ) => {
+  const shot = page.getByTestId("plains-move-shot").first();
+  const until = Date.now() + WALK_MS;
+  let struck = false;
+  while (Date.now() < until) {
+    if (struck && (await shot.count()) > 0) {
+      await page.screenshot({ path: `${OUT}/plains-cloudtop-${kind}.png` });
+      return true;
+    }
+    const { me, monsters } = await seen(page);
+    const near = monsters.filter((m) => m.kind === kind && m.hp > 0).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
+    if (!near || me.dead) return false;
+    if (Math.hypot(near.x - me.x, near.z - me.z) > STRIKE_FROM) await step(page, wayRound(PLAINS.cloudtop.layout, me, near), minusZ);
+    else if (!struck) {
+      await page.keyboard.press(ATTACK_KEY);
+      struck = await page.waitForFunction(([id, hp]) => (window.seen.monsters.find((m) => m.id === id)?.hp ?? 0) < hp, [near.id, near.hp], { timeout: 1000 }).then(() => true, () => false);
+    }
   }
   return false;
 };
@@ -101,6 +130,8 @@ try {
   await page.screenshot({ path: `${OUT}/plains-cloudtop-foot.png` });
   await walkToGate(page, "mountains1", "cloudtop", "plains-portal-mountains1");
   await inRoom(page, "The Cloudtop");
+  await page.waitForFunction(() => window.seen.monsters.some((m) => m.kind === "thunderhead") && document.querySelector('[data-testid="plains-portal-mountains1"]'));
+  await expect(page, "struck, a thunderhead throws its bolts", provoke(page, "thunderhead", minusZ));
 } catch (error) {
   failures.push(failureLine(error));
   for (const [i, context] of browser.contexts().entries())
