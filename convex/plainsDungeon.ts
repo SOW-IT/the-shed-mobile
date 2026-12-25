@@ -19,7 +19,7 @@ const RUN_MS = 60 * 60_000;
 const CALLED_OFF_SHOWN_MS = 12_000;
 const RUN_ROWS = 2 * PARTY_MAX;
 
-const dungeonArg = v.optional(v.union(v.literal("temple"), v.literal("cellar")));
+const dungeonArg = v.optional(v.union(v.literal("temple"), v.literal("cellar"), v.literal("quarry")));
 const FIRST_DUNGEON: DungeonPlace = "temple";
 const dungeonOf = (run: Pick<Doc<"plainsDungeonRuns">, "dungeon">): DungeonPlace => run.dungeon ?? FIRST_DUNGEON;
 

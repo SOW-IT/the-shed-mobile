@@ -463,7 +463,7 @@ describe("takeToken", () => {
 describe("places and the pads between them", () => {
   test("every place has a title, and only the listed ones are places", () => {
     for (const place of PLACES) expect(PLACE_TITLES[place]).toMatch(/^The /);
-    expect(PLACES.map(placeName)).toEqual(["Garden", "Chapel", "Campfire", "Café", "Beach", "Library", "Plains 1", "Plains 2", "Plains 3", "Forest 1", "Forest 2", "Forest 3", "Beach 1", "Beach 2", "Highlands 1", "Highlands 2", "Highlands 3", "Ruins 1", "Ruins 2", "Ruins 3", "Mountains 1", "Mountains 2", "Mountains 3", "Desert 1", "Desert 2", "Desert 3", "Outpost", "Caverns 1", "Caverns 2", "Caverns 3", "Caverns 4", "Lantern Camp", "Metro 1", "Metro 2", "Metro 3", "Metro 4", "Sunken Temple", "Café Cellar", "Terraces 1", "Terraces 2", "Terraces 3", "Terraces 4"]);
+    expect(PLACES.map(placeName)).toEqual(["Garden", "Chapel", "Campfire", "Café", "Beach", "Library", "Plains 1", "Plains 2", "Plains 3", "Forest 1", "Forest 2", "Forest 3", "Beach 1", "Beach 2", "Highlands 1", "Highlands 2", "Highlands 3", "Ruins 1", "Ruins 2", "Ruins 3", "Mountains 1", "Mountains 2", "Mountains 3", "Desert 1", "Desert 2", "Desert 3", "Outpost", "Caverns 1", "Caverns 2", "Caverns 3", "Caverns 4", "Lantern Camp", "Metro 1", "Metro 2", "Metro 3", "Metro 4", "Sunken Temple", "Café Cellar", "Dark Quarry", "Terraces 1", "Terraces 2", "Terraces 3", "Terraces 4"]);
     expect(placeName("home")).toBe("Home");
     expect(isPlace("chapel")).toBe(true);
     expect(isPlace("moon")).toBe(false);
@@ -530,6 +530,7 @@ describe("places and the pads between them", () => {
       metro4: ["metro3"],
       temple: ["outpost"],
       cellar: ["cafe"],
+      quarry: ["cavecamp"],
       terraces1: ["terraces2"],
       terraces2: ["terraces1", "terraces3"],
       terraces3: ["terraces2", "terraces4"],
@@ -622,8 +623,8 @@ describe("places and the pads between them", () => {
     expect(canTravel("highlands1", "highlands3", "garden")).toBe(false);
   });
 
-  test("The Outpost leads down to the temple and The Café to its cellar; nowhere else leads to a dungeon", () => {
-    expect([dungeonFrom("outpost"), dungeonFrom("cafe"), dungeonFrom("garden")]).toEqual(["temple", "cellar", null]);
+  test("The Outpost leads down to the temple, The Café to its cellar and The Lantern Camp to the quarry; nowhere else leads to a dungeon", () => {
+    expect([dungeonFrom("outpost"), dungeonFrom("cafe"), dungeonFrom("cavecamp"), dungeonFrom("garden")]).toEqual(["temple", "cellar", "quarry", null]);
   });
 
   test("you arrive on the pad that leads back, facing into the room", () => {

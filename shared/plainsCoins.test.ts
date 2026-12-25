@@ -40,6 +40,7 @@ const AREA_DROP: Record<PlainsMap, 1 | 2 | null> = {
   metro4: 2,
   temple: null,
   cellar: null,
+  quarry: null,
   terraces1: null,
   terraces2: null,
   terraces3: null,
