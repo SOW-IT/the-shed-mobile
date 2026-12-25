@@ -25,9 +25,12 @@ import { appendFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { testsVerdict, upstreamVerdict } from "./lib/deployChain.mjs";
 
-// main's CI runs queue one behind another: the slowest of 37 releases on
-// 17-21 Dec 2026 had its answer 32 minutes after the merge.
-const WAIT_MINUTES = 60;
+// ci runs about 10 minutes, after waiting for one of the 20 runners the
+// repository shares. That took over an hour with ten pull requests queued
+// (25 Dec 2026), so at 60 this gave up on 2.17.269 four minutes before its
+// tests passed. The workflows' own limits (190) are longer, so this is what gives
+// up, and it says why.
+const WAIT_MINUTES = 180;
 // ci takes about 10 minutes, so the first looks are the likeliest to be early.
 // Up to 5 calls a look, out of the budget the whole repository's jobs share.
 const LOOK_EVERY_MS = 30_000;

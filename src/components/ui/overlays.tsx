@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { typedMatches } from "../../../shared/typedConfirm";
+import { useRestartHold } from "@/hooks/useRestartHold";
 import { spacing, typography, useAppTheme } from "@/theme";
 import { Btn } from "./buttons";
 import { Field, OptionSheet } from "./forms";
@@ -138,6 +139,8 @@ export const Sheet = ({
   const t = useAppTheme();
   const insets = useSafeAreaInsets();
   useRegisterModal(visible);
+  // Most sheets hold something being typed or picked, which an update's restart would wipe.
+  useRestartHold(visible);
   const swipe = useSwipeToClose(visible, onClose);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   useEffect(() => {

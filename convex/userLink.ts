@@ -222,6 +222,14 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
   await inBatches(
     () =>
       ctx.db
+        .query("eventSubForms")
+        .withIndex("by_submittedBy", (q) => q.eq("submittedBy", oldEmail))
+        .take(500),
+    (row) => ctx.db.patch("eventSubForms", row._id, { submittedBy: newEmail })
+  );
+  await inBatches(
+    () =>
+      ctx.db
         .query("grievances")
         .withIndex("by_accountEmail", (q) => q.eq("accountEmail", oldEmail))
         .take(500),

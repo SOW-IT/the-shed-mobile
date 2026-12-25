@@ -33,6 +33,7 @@ import {
   currencyText,
   ACCOUNT_NUMBER_MAX_LENGTH,
   BSB_LENGTH,
+  SHORT_BSB,
   digitsOnly,
   sumAmounts,
   toCents,
@@ -319,7 +320,7 @@ const SavedAccountPicker = ({
 }: {
   accounts: SavedAccount[];
   onPick: (account: SavedAccount) => void;
-  onForget: (id: Id<"savedBankAccounts">) => void;
+  onForget: (account: SavedAccount) => void;
 }) => {
   const t = useAppTheme();
   if (accounts.length === 0) return null;
@@ -351,7 +352,7 @@ const SavedAccountPicker = ({
               accessibilityLabel={`Forget saved account ${account.accountName}`}
               accessibilityHint="Removes this saved account"
               style={({ pressed }) => [styles.savedChipForget, pressed && { opacity: 0.6 }]}
-              onPress={() => onForget(account.id)}
+              onPress={() => onForget(account)}
             >
               <Ionicons name="close" size={13} color={t.faint} />
             </Pressable>
@@ -417,6 +418,7 @@ const ReceiptSheet = ({
   const [confirmExceeds, setConfirmExceeds] = useState<{ total: number } | null>(
     null
   );
+  const [forgetting, setForgetting] = useState<SavedAccount | null>(null);
 
   // The request the saved account was filled in for: the accounts arrive again after a reconnect.
   const filledFor = useRef<Id<"requests"> | null>(null);
@@ -478,7 +480,7 @@ const ReceiptSheet = ({
 
   type PickedReceipt = { uri: string; name: string; mimeType?: string | null };
 
-  const uploadPickedReceipts = async (index: number, assets: PickedReceipt[]) => {
+  const uploadPickedReceipts = async (recipientId: string, assets: PickedReceipt[]) => {
     if (assets.length === 0) return;
     setUploading(true);
     // Closed part-way, a file still uploading must not land on the next request's receipt.
@@ -510,8 +512,8 @@ const ReceiptSheet = ({
           previewUri: asset.mimeType?.startsWith("image/") ? asset.uri : undefined,
         };
         ifOpen(setRecipients)((previous) =>
-          previous.map((recipient, recipientIndex) =>
-            recipientIndex === index
+          previous.map((recipient) =>
+            recipient.id === recipientId
               ? { ...recipient, files: [...recipient.files, uploaded] }
               : recipient
           )
@@ -522,7 +524,7 @@ const ReceiptSheet = ({
     }
   };
 
-  const attachFromFiles = async (index: number) => {
+  const attachFromFiles = async (recipientId: string) => {
     setError(null);
     const ifOpen = whileOpen();
     try {
@@ -535,7 +537,7 @@ const ReceiptSheet = ({
       );
       if (result.canceled) return;
       await uploadPickedReceipts(
-        index,
+        recipientId,
         result.assets.map((asset) => ({
           uri: asset.uri,
           name: asset.name || "receipt",
@@ -547,7 +549,7 @@ const ReceiptSheet = ({
     }
   };
 
-  const attachFromGallery = async (index: number) => {
+  const attachFromGallery = async (recipientId: string) => {
     setError(null);
     const ifOpen = whileOpen();
     try {
@@ -565,7 +567,7 @@ const ReceiptSheet = ({
       );
       if (result.canceled) return;
       await uploadPickedReceipts(
-        index,
+        recipientId,
         result.assets.map((asset, assetIndex) => {
           const ext =
             asset.mimeType === "image/png"
@@ -585,15 +587,15 @@ const ReceiptSheet = ({
     }
   };
 
-  const attachFiles = (index: number) => {
+  const attachFiles = (recipientId: string) => {
     if (Platform.OS === "web") {
-      void attachFromFiles(index);
+      void attachFromFiles(recipientId);
       return;
     }
     // eslint-disable-next-line no-restricted-syntax -- a three-choice sheet on iOS and Android only; web returned above
     Alert.alert("Attach receipt", "Choose from your photo library or files.", [
-      { text: "Photo Library", onPress: () => void attachFromGallery(index) },
-      { text: "Files", onPress: () => void attachFromFiles(index) },
+      { text: "Photo Library", onPress: () => void attachFromGallery(recipientId) },
+      { text: "Files", onPress: () => void attachFromFiles(recipientId) },
       { text: "Cancel", style: "cancel" },
     ]);
   };
@@ -637,6 +639,10 @@ const ReceiptSheet = ({
 
   const handleSubmit = () => {
     if (!request || !complete) return;
+    if (recipients.some((recipient) => recipient.bsb.length !== BSB_LENGTH)) {
+      setError(SHORT_BSB);
+      return;
+    }
     setError(null);
     const total = sumAmounts(recipients.map((r) => Number(r.amount)));
     if (toCents(total) > toCents(request.amount)) {
@@ -696,9 +702,7 @@ const ReceiptSheet = ({
                 accountNumber: account.accountNumber,
               })
             }
-            onForget={(id) =>
-              void forgetAccount({ id }).catch((e: unknown) => setError(errorMessage(e)))
-            }
+            onForget={setForgetting}
           />
           <Field
             label="Account name"
@@ -753,7 +757,7 @@ const ReceiptSheet = ({
           <Btn
             title={uploading ? "Uploading…" : "Attach receipts"}
             variant="tonal"
-            onPress={() => attachFiles(index)}
+            onPress={() => attachFiles(recipient.id)}
             disabled={uploading}
           />
           <SaveAccountToggle
@@ -789,6 +793,17 @@ const ReceiptSheet = ({
         destructive={false}
         onConfirm={() => void send()}
         onClose={() => setConfirmExceeds(null)}
+      />
+      <ConfirmDialog
+        visible={forgetting !== null}
+        title={forgetting ? `Delete "${forgetting.accountName}"?` : ""}
+        message="It's removed from your saved accounts."
+        confirmLabel="Delete bank account"
+        onConfirm={() => {
+          if (!forgetting) return;
+          void forgetAccount({ id: forgetting.id }).catch((e: unknown) => setError(errorMessage(e)));
+        }}
+        onClose={() => setForgetting(null)}
       />
     </Sheet>
   );

@@ -17,7 +17,7 @@ test("Sijin sells furniture and wallpaper only, and Josh everything for the farm
   expect(KEEPERS.joshq).toBe(JOSH_QUEK);
   expect(KEEPERS.danielkim).toBe(DANIEL_KIM);
   expect(DANIEL_KIM.place).toBe("outpost");
-  expect(SHOP_TABS.wilfredcamp.map((tab) => tab.id)).toEqual(["swords", "armour", "potions", "sell"]);
+  expect(SHOP_TABS.wilfredcamp.map((tab) => tab.id)).toEqual(["swords", "armour", "potions", "sell", "quarry"]);
   expect(KEEPERS.wilfredcamp).toBe(WILFRED_CAMP);
   expect(WILFRED_CAMP).toMatchObject({ name: WILFRED.name, place: "cavecamp", look: WILFRED.look });
   expect(KEEPER_JOB).toEqual({ sijin: "mage", josh: "archer", wilfred: "rogue", joshq: "warrior", danielkim: "warrior", wilfredcamp: "rogue" });

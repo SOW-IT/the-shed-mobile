@@ -8,6 +8,70 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.273] - 2026-12-25
+
+### Changed
+- **Pull requests are checked faster.** The browser checks open a built copy of the app instead of the development server, and an app-wide change opens each screen once.
+- **A PR runs only the game tests its change reaches.** The tests that play whole games out ran on every PR, even one that only touched a form. `main` still runs them all.
+
+### Fixed
+- **The test data loader can't be pointed at a backend that isn't local.** It reads its settings as the Convex command line does, and refuses when they could mean two backends.
+
+## [2.17.272] - 2026-12-25
+
+### Changed
+- **The main test job is quicker.** The café, golf and boss games that tests play out in full no longer run with coverage, which made them several times slower.
+
+### Fixed
+- **Hop's scrolling check no longer fails on a slow machine.** It waits for
+  the start screen's pictures to arrive before it checks that nothing on that
+  screen redraws. What it allows is the same.
+- **A release waits up to three hours for its tests.** It gave up after one when GitHub's machines were busy, and it then had to be started again by hand.
+- **Three Plains checks no longer fail by chance.** The level-up check's test players had their winning kill refused by the save, a walk to a gate gave up while the next place was still fading in, and the check of all 20 map layouts ran out of time on a slow machine, so it is now two checks of ten maps. Players weren't affected.
+
+## [2.17.271] - 2026-12-25
+
+### Added
+- **The Dark Quarry.** A new dungeon for parties of 2 to 4 at Lv. 50 or higher. Talk to Wilfred Teh in The Lantern Camp to clear 3 rooms of cave monsters and face The Lamplighter. Beat the wisps when its shutters close, and look out for its blue flame. The first win each day pays the most of any dungeon, with a rare chance of the Lamplighter's Coat.
+
+### Fixed
+- Tapping a player who wears a prize from a newer version of the app no longer crashes an older one.
+- **For developers: two Metro checks no longer fail by chance.** The fighter walks back onto a train's doors when a rat bumps it off, and waits for a train by the middle of the line instead of on its edge.
+
+## [2.17.270] - 2026-12-25
+
+### Changed
+- **The nightly Insights rebuild reads far less.** The campus numbers kept for the BigQuery reports are rebuilt once a week, the night before those reports load, instead of every night.
+- **The weekly Convex usage check shows where the usage comes from.** It counts what is written as well as what is read, and lists the 25 functions that use the most.
+- Tests: every database table now says what deleting an account does with it, so a new table can't be left out of account deletion unnoticed.
+
+### Fixed
+- **Party dungeons keep their bosses matched to the party.** When someone leaves and comes back, the boss has the right health for everyone there.
+- **Event forms follow you to a new email address.** A Marketing, Risk or Finance form you sent in still counts as yours after your SOW email changes.
+- **Receipts and bank details are harder to get wrong.** A receipt file stays with the person you added it for, a BSB needs all 6 digits, and deleting a saved account asks first.
+
+## [2.17.269] - 2026-12-25
+
+### Fixed
+- **For developers: releases no longer wait behind the last one's screen sweep.** `main`'s lint, typecheck and unit tests start as soon as a merge gets its version, so an evening of merges keeps reaching phones.
+- **Tapping a notification opens the right page.** Song request notifications, and reminders covering several requests, brought the app forward but opened nothing.
+
+## [2.17.268] - 2026-12-25
+
+### Changed
+- **The Plains: The Mountains 3's lighting is now built so that other areas can each have their own.** Nothing looks different yet.
+
+### Fixed
+- **An app update no longer wipes what you're typing.** It now waits until you've closed or saved comments, song requests, bank details, attendance sheets and admin edits.
+
+## [2.17.267] - 2026-12-25
+
+### Changed
+- **Web sign-in returns you to The SHED's own addresses.** The list of places it can return to is shorter and now has tests.
+
+### Fixed
+- **Your devotionals follow you to a new email address.** When someone's SOW email changed, their devotionals, groups and sharing choice stayed with the old one.
+
 ## [2.17.266] - 2026-12-25
 
 ### Added

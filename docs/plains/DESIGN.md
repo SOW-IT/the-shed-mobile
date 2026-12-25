@@ -2701,7 +2701,7 @@ overlay screenshot, checks.
   at the field picture's real size, which agy paints over. `docs/plains/art/guides/` has the guides, their
   fingerprints and the prompts. `plainsFieldGuide.test.mjs` fails when a layout moves without its guide, or a field
   picture isn't its guide's size.
-- **The overlay** (`plains-map-layouts.web.mjs`): each redrawn map with its edges, blocks and gates drawn over the
+- **The overlay** (`plains-map-layouts.web.mjs`, and `plains-map-layouts-far` from The Ruins on): each redrawn map with its edges, blocks and gates drawn over the
   painted field, from the layout the page traces (`plainsTrace` now also says the art box, blocks and round).
 - **The room** puts a spot it kept for a dropped phone through `inBounds` too, so it is on the map's ground whatever
   the map was when it was kept.
@@ -3375,6 +3375,39 @@ ready check, a private copy, monsters at the average level, standing by someone 
 - **Pictures** are made by `scripts/plains-cellar-art.mjs`. The music is The Caverns' own.
 - **Tests**: `shared/plainsDungeon.test.ts`, `convex/plainsDungeon.test.ts`, and the web check `plains-cellar`, from the party
   invite on The Plains 1 to the first room and back to The Café.
+
+## The Dark Quarry as built (25 Dec 2026, `feat/plains-lantern-dungeon`)
+
+Daniel, 24 Dec: "work on one that is lvl 50 and above ... You talk to the person in the cavern rest area for that one". Every rule of
+The Sunken Temple that he had settled holds: 2 to 4 people within 15 levels, the ready check, a private copy, monsters at the average
+level, standing by someone to get them up, and one full reward a day, counted apart from the other two dungeons'.
+
+- **Getting in.** Wilfred Teh's Quarry tab in The Lantern Camp. Everyone must be there, Lv. 50 or higher.
+- **The rooms.** Glow-worms and pale newts, crystal crabs and boulder bugs, cave wisps and spiderlings, three waves each. Then the 20 s of rest.
+- **The Lamplighter.** One body, no arms: a stomp, a run of lit lamps, a wide cone of flame and a star of six rays. At 75% and 45% health
+  its shutters close and cave wisps at half health come, as many as a wave; nothing hurts it until they are beaten. At 30% its flame
+  turns blue and it attacks faster, with a double stomp and star.
+  The flame waits for the shutters to open, so the two never come together (Gemini on #1110).
+- **Older phones.** A phone says in its hello that it knows the dungeon prizes (`prizes`). One that doesn't is shown a Runed helmet for
+  the Many-Handed Mask and a Dragonscale plate for the Lamplighter's Coat: its player card broke on gear it had no name for.
+- **How hard.** Bots in gear for their level, with 100 Mega potions each and no class skills, win 6 of 8 set parties from Lv. 50 to 75 in
+  7 to 10 minutes. The same bots lose The Sunken Temple from Lv. 50. Hits grow with the level and a potion stays at 150 HP, so it
+  is hardest at Lv. 75: the blue double stomp was cut for that (Fable on #1110). People haven't played it for balance.
+
+| Reward, each player's own roll | First win of the day | Later wins |
+| --- | --- | --- |
+| EXP for the boss, of the bar at the party's average level | 74% | 11.1% |
+| Gear for your level and class | 1 in 2 | 1 in 10 |
+| Lamplighter's Coat | 1 in 10 | 1 in 50 |
+
+- **The rooms' monsters** pay 6% of that bar on top, so a first win is 80% against the temple's 65%. In the
+  model of `plainsPace.test.ts` a bar takes 33 minutes at Lv. 50 and 57 at Lv. 74, so a first win is worth 26 to 46 minutes of
+  hunting, and a later one 6 to 10,
+  about what the run itself takes.
+- **Lamplighter's Coat** (`lamplighters-coat`): Lv. 50, Defence 19, as Dragonscale plate, in its own colour. No shop sells it.
+- **Older apps** have no Quarry tab and never answer its ready check, which calls the run off after 30 s.
+- **Pictures** are made by `scripts/plains-quarry-art.mjs`. The music is The Caverns' own.
+- **Tests**: `shared/plainsDungeon.test.ts`, `convex/plainsDungeon.test.ts`, and the web check `plains-quarry`.
 
 ## One red circle, and birds that stay closer (23 Dec 2026, `fix/plains-bird-marks`)
 

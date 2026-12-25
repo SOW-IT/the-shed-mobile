@@ -51,6 +51,12 @@ const MAX_EVENTS = 800;
 const MAX_EVENT_SCAN = 4000;
 const MAX_PERSONS = 1200;
 const ATTENDANCE_CHUNK = 100;
+/**
+ * The night that rebuilds each campus's snapshots as well as SOW's: Saturday, UTC. Apps read only SOW's (a campus's
+ * Insights come from convex/weeklyInsights.ts); the campus ones are for the BigQuery reports, loaded from the backup
+ * taken on Sundays (.github/workflows/convex-backup.yml). Every night, they read about 6 MB (25 Dec 2026).
+ */
+const WAREHOUSE_EVE_UTC_DAY = 6;
 
 const metricsEventValidator = v.object({
   id: v.string(),
@@ -390,11 +396,14 @@ export const recomputeAll = internalMutation({
   handler: async (ctx, args) => {
     if (args.nightly && nightlyJobsPaused()) return null;
     const years = args.staffYear ? [args.staffYear] : metricsYears();
+    const withCampuses = !args.nightly || new Date().getUTCDay() === WAREHOUSE_EVE_UTC_DAY;
     for (const year of years) {
-      const universities = await ctx.db
-        .query("universities")
-        .withIndex("by_year_and_name", (q) => q.eq("year", year))
-        .take(100);
+      const universities = withCampuses
+        ? await ctx.db
+            .query("universities")
+            .withIndex("by_year_and_name", (q) => q.eq("year", year))
+            .take(100)
+        : [];
       for (const subgroup of [SOW_SUBGROUP, ...universities.map((u) => u.name)]) {
         await ctx.scheduler.runAfter(0, internal.attendanceMetrics.recomputeSubgroup, {
           subgroup,

@@ -13,6 +13,7 @@ import {
   Select,
   Txt,
 } from "@/components/ui";
+import { useRestartHold } from "@/hooks/useRestartHold";
 import { radius, spacing, typography, useAppTheme, WIDE_SCREEN_MIN_WIDTH } from "@/theme";
 
 const ADMIN_CARD_WIDTH = 360;
@@ -50,6 +51,7 @@ export const useStructureDraft = () => {
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [edit, setEdit] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  useRestartHold(editingKey !== null || draft.name.trim() !== "");
   return { draft, setDraft, editingKey, setEditingKey, edit, setEdit, saving, setSaving };
 };
 
