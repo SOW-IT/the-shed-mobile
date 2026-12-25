@@ -536,11 +536,10 @@ const startBackend = async (label, tree, work) => {
     VERIFY_RANDOM_SEED: "1",
     PLAINS_SERVER_SECRET: PLAINS_SECRET,
   };
-  for (const [key, value] of Object.entries(settings)) {
-    const valueFile = join(dir, `${key}.value`);
-    writeFileSync(valueFile, value);
-    convex(["env", "set"], [key, "--from-file", valueFile]);
-  }
+  // All in one go: each `convex env set` is a fresh start of the CLI. No value has a single quote or a line break in it.
+  const settingsFile = join(dir, "settings.env");
+  writeFileSync(settingsFile, Object.entries(settings).map(([key, value]) => `${key}='${value}'\n`).join(""));
+  convex(["env", "set"], ["--from-file", settingsFile]);
   sh("node", [join(ROOT, "scripts/sweep-seed.mjs")], {
     cwd: tree,
     env: { ...ENV, CONVEX_ENV_FILE: envFile, SWEEP_SEED_OUT: join(dir, "sweep-seed.json"), SWEEP_NOW: String(SEED_NOW) },

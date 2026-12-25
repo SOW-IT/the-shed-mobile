@@ -32,7 +32,8 @@ const isLocalUrl = (url) => {
  * Whether the seed may reset the backend these settings point at.
  * `env` is the process environment, `envFile` the text of the file passed as
  * --env-file (null when none is), `envLocal` the text of .env.local (null
- * when there isn't one).
+ * when there isn't one). A backend named by URL comes with that URL and its
+ * admin key, so the seed calls the one this checked.
  */
 export const seedTarget = ({ env = {}, envFile = null, envLocal = null }) => {
   const file = envFile === null ? parseEnv(envLocal) : parseEnv(envFile);
@@ -41,7 +42,7 @@ export const seedTarget = ({ env = {}, envFile = null, envLocal = null }) => {
   const selfHosted = read("CONVEX_SELF_HOSTED_URL");
   if (selfHosted) {
     return isLocalUrl(selfHosted)
-      ? { local: true, why: `the local backend at ${selfHosted}` }
+      ? { local: true, why: `the local backend at ${selfHosted}`, url: selfHosted, adminKey: read("CONVEX_SELF_HOSTED_ADMIN_KEY") }
       : { local: false, why: `CONVEX_SELF_HOSTED_URL is ${selfHosted}, not this machine` };
   }
   const deployment = read("CONVEX_DEPLOYMENT");

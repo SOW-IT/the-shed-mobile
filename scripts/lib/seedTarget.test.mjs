@@ -14,7 +14,15 @@ describe("parseEnv", () => {
 describe("seedTarget", () => {
   test("verify's backend, from the env file the seed passes", () => {
     const target = seedTarget({ envFile: "CONVEX_SELF_HOSTED_URL=http://127.0.0.1:3270\nCONVEX_SELF_HOSTED_ADMIN_KEY=k\n" });
-    expect(target.local).toBe(true);
+    expect(target).toMatchObject({ local: true, url: "http://127.0.0.1:3270", adminKey: "k" });
+  });
+
+  test("the backend it names is the one it checked, not the env file's", () => {
+    const envFile = "CONVEX_SELF_HOSTED_URL=https://convex.example.org\nCONVEX_SELF_HOSTED_ADMIN_KEY=theirs\n";
+    const env = { CONVEX_SELF_HOSTED_URL: "http://127.0.0.1:3270", CONVEX_SELF_HOSTED_ADMIN_KEY: "k" };
+    expect(seedTarget({ env, envFile })).toMatchObject({ local: true, url: "http://127.0.0.1:3270", adminKey: "k" });
+    expect(seedTarget({ env, envFile: "CONVEX_SELF_HOSTED_URL=http://127.0.0.1:1\n" }).url).toBe("http://127.0.0.1:3270");
+    expect(seedTarget({ envLocal: "CONVEX_DEPLOYMENT=anonymous:a\n" }).url).toBeUndefined();
   });
 
   test("the CI sweep's anonymous backend, from .env.local", () => {
