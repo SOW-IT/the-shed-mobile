@@ -378,6 +378,14 @@ crickets and rust centipedes. The Metro 4 and its boss, the Runaway Engine, come
 later (docs/plains/plans/metro.md). Not on the World map yet.
 _Avoid_: subway, underground, tube (as its name)
 
+**The Cloudtop**:
+The cloud island above The Mountains, for levels 70 to 75, reached up The
+Mountains 1's north gate. **Cloud lambs**, **sky rays** and **thunderheads**
+live on it, with a Big Cloud Lamb for its mini boss and no final boss. Its two
+holes and its corners are open sky, which nobody walks into, and its **soft
+cloud** slows you as **deep snow** does.
+_Avoid_: the sky, heaven, the clouds (as its name)
+
 **Train**:
 What runs along a Metro **line** every 20 to 30 seconds. Its **signals** go red
 and its lane shows red 2.5 seconds before it comes out of its tunnel. It hits

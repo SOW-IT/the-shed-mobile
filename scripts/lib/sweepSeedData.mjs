@@ -469,6 +469,8 @@ export const METRO_FOUR_IOS_PERSON = 321;
 export const METRO_FOUR_LEVEL = 74;
 /** The Metro 4's arrival spot (PLAINS.metro4.start, which a test pins). */
 export const METRO_FOUR_LAST = { lastPlace: "metro4", lastX: 14.5, lastZ: 2 };
+export const CLOUDTOP_PERSON = 480;
+export const CLOUDTOP_LAST = { lastPlace: "cloudtop", lastX: 0, lastZ: 8.5 };
 // The Terraces check's fighters (plains-terraces, web and iOS): Lv. 43 Warriors. No gate leads to The Blossom Terraces
 // yet and they aren't on the World map, so each was last in one of them and the World puts them back there. The web one
 // walks through all four from The Terraces 1; Maestro can't walk, so iOS has one in each map (TERRACES_IOS_PEOPLE).
@@ -726,7 +728,7 @@ const plainsRows = (now) => [
   ...[METRO_PERSON, METRO_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: METRO_LEVEL, job: "warrior", gear: { "sunforged-greatsword": 1, "crystal-helmet": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", helmet: "crystal-helmet", body: "sunforged-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[METRO_TWO_PERSON, METRO_TWO_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: METRO_TWO_LEVEL, job: "warrior", gear: { "sunforged-greatsword": 1, "crystal-helmet": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", helmet: "crystal-helmet", body: "sunforged-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[...RANKS_BACK_PEOPLE, ...RANKS_BACK_IOS_PEOPLE].map((i) => plainsRow(person(i).email, now, { level: 30, ...WARRIOR_KIT, oldRanks: true, jobSkills: [{ id: "cleave", level: 10 }, { id: "rush", level: 10 }, { id: "ironwall", level: 6 }], jobSince: now - DAY })),
-  ...[METRO_FOUR_PERSON, METRO_FOUR_IOS_PERSON, MINI_BOSS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 1000, ...BOSS_FIGHTER_POTIONS, level: METRO_FOUR_LEVEL, job: "warrior", gear: { "railsteel-greatsword": 1, "railsteel-helmet": 1, "railsteel-plate": 1 }, equipped: { sword: "railsteel-greatsword", helmet: "railsteel-helmet", body: "railsteel-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
+  ...[METRO_FOUR_PERSON, METRO_FOUR_IOS_PERSON, MINI_BOSS_PERSON, CLOUDTOP_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 1000, ...BOSS_FIGHTER_POTIONS, level: METRO_FOUR_LEVEL, job: "warrior", gear: { "railsteel-greatsword": 1, "railsteel-helmet": 1, "railsteel-plate": 1 }, equipped: { sword: "railsteel-greatsword", helmet: "railsteel-helmet", body: "railsteel-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...TERRACES_FIGHTERS.map(({ i }) => plainsRow(person(i).email, now, { kills: 600, level: TERRACES_LEVEL, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobSince: now - DAY })),
   ...[METRO_THREE_PERSON, METRO_THREE_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 1000, ...BOSS_FIGHTER_POTIONS, level: METRO_THREE_LEVEL, job: "warrior", gear: { "railsteel-greatsword": 1, "railsteel-helmet": 1, "railsteel-plate": 1 }, equipped: { sword: "railsteel-greatsword", helmet: "railsteel-helmet", body: "railsteel-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[CAVE_CAMP_PERSON, CAVE_CAMP_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: 60, job: "warrior", gear: { "sunforged-greatsword": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", body: "sunforged-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
@@ -798,6 +800,7 @@ export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = t
       ...[METRO_TWO_PERSON, METRO_TWO_IOS_PERSON].map((i) => ({ email: person(i).email, name: person(i).name, lastSeenAt: now - DAY, ...METRO_TWO_LAST })),
       ...[METRO_THREE_PERSON, METRO_THREE_IOS_PERSON].map((i) => ({ email: person(i).email, name: person(i).name, lastSeenAt: now - DAY, ...METRO_THREE_LAST })),
       ...[METRO_FOUR_PERSON, METRO_FOUR_IOS_PERSON].map((i) => ({ email: person(i).email, name: person(i).name, lastSeenAt: now - DAY, ...METRO_FOUR_LAST })),
+      { email: person(CLOUDTOP_PERSON).email, name: person(CLOUDTOP_PERSON).name, lastSeenAt: now - DAY, ...CLOUDTOP_LAST },
       ...[TEMPLE_LEADER, TEMPLE_FRIEND].map((i) => ({ email: person(i).email, name: TEMPLE_NAMES[i], lastSeenAt: now - DAY, ...OUTPOST_LAST })),
       ...[QUARRY_LEADER, QUARRY_FRIEND].map((i) => ({ email: person(i).email, name: QUARRY_NAMES[i], lastSeenAt: now - DAY, ...LANTERN_CAMP_LAST })),
       ...[CELLAR_LEADER, CELLAR_FRIEND].map((i) => ({ email: person(i).email, name: CELLAR_NAMES[i], lastSeenAt: now - DAY, ...PLAINS_ONE_LAST })),

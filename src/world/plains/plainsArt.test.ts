@@ -29,11 +29,11 @@ describe("a mini boss's size", () => {
     }
   });
 
-  test("is measured against the boss of its own area, and The Beach's against The Forest's", () => {
+  test("is measured against the boss of its own area, The Beach's against The Forest's and The Cloudtop's against The Mountains'", () => {
     for (const of of MINIS) {
       const home = PLAINS_MAPS.find((map) => PLAINS[map].boss?.kind === areaBossOf(of))?.replace(/\d+$/, "");
       const area = MINI_BOSSES[of].map.replace(/\d+$/, "");
-      expect(home, of).toBe(area === "beach" ? "forest" : area);
+      expect(home, of).toBe(area === "beach" ? "forest" : area === "cloudtop" ? "mountains" : area);
     }
   });
 
