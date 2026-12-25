@@ -104,30 +104,46 @@ describe("wayOutOfCorner", () => {
   });
 });
 
-/** A page whose fighter steps by `up` on z with ArrowUp and the other way with ArrowDown, but for the `blocked` keys. */
-const walker = (up, blocked = []) => {
-  const seen = { me: { z: 0 } };
+/**
+ * A page whose fighter walks `up` a millisecond on z with ArrowUp and the other way with ArrowDown, but for the `blocked`
+ * keys. Its clock moves 5 ms a look. A monster's hit at `knock.at` slides it 1 unit one way over 200 ms, and it can't walk
+ * meanwhile (KNOCKBACK and KNOCK_MS, shared/plains.ts).
+ */
+const walker = (up, blocked = [], knock = null) => {
+  const seen = { me: { z: 0 }, now: 0 };
   vi.stubGlobal("window", { seen });
   const held = new Set();
-  const down = async (key) => {
-    held.add(key);
-    if (!blocked.includes(key)) seen.me.z += key === "ArrowUp" ? up : -up;
+  const tick = () => {
+    seen.now += 5;
+    if (knock && seen.now > knock.at && seen.now <= knock.at + 200) seen.me.z += (knock.way * 5) / 200;
+    else for (const key of held) if (!blocked.includes(key)) seen.me.z += (key === "ArrowUp" ? up : -up) * 5;
   };
-  const waitForFunction = async (holds, arg) => {
-    if (!holds(arg)) throw new Error("timed out");
+  const waitForFunction = async (holds, arg, { timeout = 60_000 } = {}) => {
+    for (const until = seen.now + timeout; !holds(arg); tick()) if (seen.now >= until) throw new Error("timed out");
   };
-  return { held, evaluate: async (read) => read(), keyboard: { down, up: async (key) => held.delete(key) }, waitForFunction };
+  const look = async (read) => {
+    tick();
+    return read();
+  };
+  return { held, evaluate: look, keyboard: { down: async (key) => held.add(key), up: async (key) => held.delete(key) }, waitForFunction };
 };
+const WALK = 2.2 / 1000;
 
 afterEach(() => vi.unstubAllGlobals());
 
 test("tells which way ArrowUp walks, against the top fence too, and leaves no key held", async () => {
   for (const blocked of [[], ["ArrowUp"]]) {
-    for (const up of [-1, 1]) {
+    for (const up of [-WALK, WALK]) {
       const page = walker(up, blocked);
       expect(await upIsMinusZ(page)).toBe(up < 0);
       expect(page.held.size).toBe(0);
     }
   }
-  await expect(upIsMinusZ(walker(1, ["ArrowUp", "ArrowDown"]))).rejects.toThrow("neither");
+  await expect(upIsMinusZ(walker(WALK, ["ArrowUp", "ArrowDown"]))).rejects.toThrow("neither");
+});
+
+test("a monster's knock, whenever it comes, doesn't turn the fighter upside down", async () => {
+  const wrong = [];
+  for (const up of [-WALK, WALK]) for (const way of [-1, 1]) for (let at = -200; at <= 1000; at += 10) if ((await upIsMinusZ(walker(up, [], { at, way }))) !== up < 0) wrong.push({ up, way, at });
+  expect(wrong).toEqual([]);
 });
