@@ -11,6 +11,8 @@ on:
     types: [checks_requested]
   push:
     branches: [main]
+  schedule:
+    - cron: "23 5,17 * * *"
 
 permissions:
   contents: read
@@ -21,7 +23,6 @@ permissions:
 # each release's `ci` waited for the sweep of the one before it, and GitHub
 # drops all but the newest queued run: on 24 and 25 Dec 2026 `ci` started up to
 # 71 minutes after its commit, and 2 of 19 releases reached phones in ten hours.
-# Only main's sweep queues now (the sweep job's own concurrency).
 concurrency:
   group: >-
     ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'push' && format('-{0}', github.sha) || '' }}
@@ -185,11 +186,11 @@ jobs:
         with:
           node-version: 22
       # A merge group sweeps what the queued PRs change since the main it was
-      # built on (each PR already swept its own screens; the push to main
-      # after the merge sweeps every screen). The repo is public, so fetching
-      # that commit needs no credentials.
+      # built on (each PR already swept its own screens). The repo is public,
+      # so fetching that commit needs no credentials.
       - name: Plan web sweep
         id: sweep
+        if: github.event_name != 'push'
         env:
           EVENT: ${{ github.event_name }}
           QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
@@ -216,17 +217,8 @@ jobs:
     if: ${{ !cancelled() && needs.plan.outputs.run == 'true' && needs.plan.outputs.covers-sweep != 'true' }}
     runs-on: ubuntu-latest
     # Over the sum of the steps' own limits, so a stuck step is what times out.
-    # A step's timeout is a failure; the job's is "cancelled", which on main
-    # reads as replaced by a newer commit (the Web sweep job's `if`).
+    # A step's timeout is a failure; the job's is "cancelled".
     timeout-minutes: 60
-    # On main each shard has one running and one waiting, and a later arrival
-    # takes the waiting place. In a burst of merges a commit can so get some of
-    # its shards or none, and only the last is sure of a whole sweep. Nothing
-    # deploys on the sweep's word. A pull request's shards never wait for
-    # another run's.
-    concurrency:
-      group: sweep-${{ github.event_name == 'push' && 'main' || github.run_id }}-${{ matrix.shard }}
-      cancel-in-progress: false
     strategy:
       # Every shard finishes, so one run lists every broken screen.
       fail-fast: false
@@ -350,12 +342,10 @@ jobs:
   web-sweep:
     name: Web sweep (affected screens on PRs, every screen on main)
     needs: [main-gate, ci, plan, sweep, verify-shard]
-    # On main, skipped when a newer commit's sweep took this one's place (or
-    # someone cancelled it): it isn't a broken screen. A shard that ran out of
-    # time failed, and shows red. A pull request's cancelled sweep still fails:
+    # A pull request's cancelled sweep still fails:
     # the ruleset takes a skipped check for a pass, so without always() a run
     # someone cancelled would let its PR merge.
-    if: ${{ always() && needs.main-gate.outputs.run != 'false' && !(github.event_name == 'push' && needs.sweep.result == 'cancelled') }}
+    if: ${{ always() && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

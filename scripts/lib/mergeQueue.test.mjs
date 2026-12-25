@@ -35,6 +35,13 @@ describe("merge queue triggers", () => {
     expect(text).toMatch(/^ {4}name: Web sweep \(affected screens on PRs, every screen on main\)$/m);
   });
 
+  test("the review gate runs for a reviewer's words only, and nobody else's can take its place in the queue", () => {
+    const { text } = byName("review-gate.yml");
+    const reviewers = `contains(fromJSON('["coderabbitai[bot]", "greptile-apps[bot]"]'), github.event.comment.user.login || github.event.review.user.login)`;
+    expect(text.split(reviewers)).toHaveLength(3);
+    expect(text).toContain(`github.event_name != 'pull_request' && !${reviewers}\n    && format('-{0}', github.run_id)`);
+  });
+
   test("the deploy chain starts only from a push to main", () => {
     const release = byName("release-version.yml").on;
     expect(release).toMatch(/^ {2}push:\n {4}branches: \[main\]$/m);

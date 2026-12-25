@@ -171,7 +171,7 @@ CI's **Web sweep** job (`.github/workflows/ci.yml`) uses the same feature map
 on pull requests (`scripts/sweep-plan.mjs`): static-only PRs skip Playwright,
 local Convex and Expo (unless sweep or CI tooling itself changed), area PRs
 sweep smoke plus the matched area's routes across all four roles, and core or
-unmapped changes — as well as every push to `main` — sweep every screen.
+unmapped changes sweep every screen, as does the run on `main` twice a day.
 The plan also splits the screens across up to six parallel jobs
 (`MAX_SHARDS` in `scripts/lib/sweepShards.mjs`, the same limit as Verify
 web's screen jobs). On a full sweep, `node scripts/sweep.mjs --shard 2/6`
@@ -185,8 +185,8 @@ jobs open the same routes, their after pass as all four roles
 (`--all-roles`), and stand in for them, and the Web sweep check passes when each of those jobs' after pass did
 (`node scripts/verify-ci.mjs sweep`, see "Verify web in CI"). The sweep's
 jobs still run on a PR that changes the sweep's own scripts (it then sweeps
-every screen, more than Verify web renders), in the merge queue and on every
-push to `main`.
+every screen, more than Verify web renders), in the merge queue and in the
+twice-daily run on `main`.
 
 ### Tap targets
 
