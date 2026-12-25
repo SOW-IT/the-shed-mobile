@@ -1,33 +1,34 @@
-# Insights → Attendance for SOW: TWIG and PPN
+# Insights → TWIG and PPN
 
-From 2.9.0, Insights → Attendance with **SOW** selected has a switcher:
-**Campuses | TWIG | PPN**. Campuses is the older SOW view
-([attendance-metrics.md](attendance-metrics.md)), with its range picker and
-collaborative switch. TWIG and PPN have a staff-year picker instead. Why it
-works this way: [ADR 0011](adr/0011-sow-twig-ppn-insights.md). Words:
+Insights opens on **TWIG**: the latest TWIG with a roll, how many campus
+leaders came, and the names of those who didn't. Its tabs are TWIG, PPN,
+Weeklies ([weekly-insights.md](weekly-insights.md)) and General
+([attendance-metrics.md](attendance-metrics.md)). Why TWIG and PPN work this
+way: [ADR 0011](adr/0011-sow-twig-ppn-insights.md). Words:
 [Attendance](context/attendance.md).
 
 ## Everything comes from the server
 
 The app draws what the server sends and holds none of the content:
 
-- **The switcher** is `sowInsights.tabs`: each tab's key, label, which picker
-  it uses (`range` for the Campuses view, `years` for a staff-year view) and
-  the picker's title. Change the labels, reorder or remove tabs with a Convex
-  deploy. A tab with the `range` picker shows `attendanceMetrics.view`; a tab
-  with `years` shows `sowInsights.view({ mode: <its key> })`.
-- **Each view** is `sowInsights.view({ mode, staffYear? })`: the staff years to
-  pick from and the blocks to draw, built by `shared/sowInsightsView.ts` from
-  the rules in `shared/sowInsights.ts`. Cards, charts, wording, who is counted,
-  follow-up rules: all a deploy.
+- **The TWIG and PPN tabs** are `sowInsights.tabs`: each tab's key, label,
+  picker title and whether it has a campus picker (`campusPicker`). Change the
+  labels, reorder or remove tabs with a Convex deploy. Weeklies and General
+  are the app's own.
+- **Each view** is `sowInsights.view({ mode, staffYear?, campus? })`: the staff
+  years and campuses to pick from and the blocks to draw, built by
+  `shared/sowInsightsView.ts` from the rules in `shared/sowInsights.ts`. Cards,
+  charts, wording, who is counted, follow-up rules: all a deploy.
 - A mode the server no longer knows (an old tab still on screen) gets a "Not
   available" note, never an error.
 - What needs an app release: a brand-new block type. The app skips block
-  types it doesn't know. 2.9.0 added `monthRows` for the PPN view; 2.9.8
-  replaced it with cards and charts, so nothing sends it any more and the
-  validator and renderer are gone (older apps still have the renderer).
+  types it doesn't know. The latest TWIG's card is the `twigAbsences` block
+  with optional fields (`name`, `date`, `came`, `expected`, `segments`,
+  `info`); an older app draws the same block as a list of TWIGs.
 
-Apps older than 2.9.0 don't show the switcher; they keep the Campuses view.
+Apps from before the four tabs keep TWIG and PPN under Attendance → SOW, in
+the new order, without the Campuses tab: its weeklies by campus are in
+General, and its averages mixed TWIGs, PPNs and every other SOW event.
 
 ## Words
 
@@ -44,29 +45,33 @@ Apps older than 2.9.0 don't show the switcher; they keep the Campuses view.
 ## TWIG
 
 Only campus leaders count in the numbers. Organisers are listed but not
-counted; people with no staff profile are listed and flagged.
+counted; people with no staff profile are listed and flagged. Top to bottom:
 
-- **Cards**: Average attendance (campus leaders per held TWIG), People
-  (different campus leaders), Regulars (campus leaders at half or more of the
-  year's held TWIGs, `regularShare`, counted once more than `followUpMisses`
-  TWIGs have a roll; until then the card shows "–, After 3 TWIGs" and nobody
-  is tagged Regular). The year in progress is compared with
-  last staff year **up to the same date**; a past year with the whole year
-  before. When last year had no TWIG with a roll by that date, the caption
-  says so and the cards show no comparison.
-- **TWIG by TWIG**: campus leaders at each TWIG in order, against the same
-  TWIG (1st with 1st) last staff year in grey.
-- **Campus leader sign-ins by campus**.
-- **Needs follow-up** (year in progress only): regulars who missed the last
-  `followUpMisses` (2) held TWIGs.
-- **Everyone**: searchable, grouped Campus leaders / Organisers (other staff)
-  / No staff profile, each with their share of held TWIGs and when they last
-  came. Every campus leader of the staff year is listed, including those who
-  haven't come this staff year (`0/n · 0%`, "Hasn't come to a TWIG this staff
-  year"): the server loads the year's campus leader profiles as a roster.
-  Filters by group, Regular and **Not yet** (those campus leaders). The cards
-  still count only people who came.
+- **Pickers**: campus and staff year. With a campus picked the server counts
+  only that campus's leaders, everywhere on the page; a TWIG none of them came
+  to still counts as held. A campus leader starts on their own campus,
+  everyone else on all campuses.
+- **The latest TWIG**, then **Earlier TWIGs**: see Absences below.
 - **No roll taken**.
+- **Needs follow-up** (year in progress only, once more than `followUpMisses`
+  TWIGs have a roll): regulars who missed the last `followUpMisses` (2) held
+  TWIGs, with a note when the last one was approved leave, then campus leaders
+  who haven't come this staff year.
+- **Cards**: Average attendance (campus leaders per held TWIG) and Regulars
+  (campus leaders at half or more of the year's held TWIGs, `regularShare`,
+  counted once more than `followUpMisses` TWIGs have a roll; until then the
+  card shows "–, After 3 TWIGs" and nobody is tagged Regular). The year in
+  progress is compared with last staff year **up to the same date**; a past
+  year with the whole year before.
+- **Campus leaders at each TWIG**: came, on leave or absent, with last staff
+  year's count at the same TWIG (1st with 1st) as a line.
+- **Attendance rate by campus** (all campuses only): the share of a campus's
+  leaders who came, over every held TWIG.
+- **Everyone**: searchable, grouped Campus leaders / Organisers (other staff)
+  / No staff profile, each with how many held TWIGs they came to and when they
+  last came. Every campus leader of the staff year is listed, including those
+  who haven't come. Filters by group, Regular, **Not yet** (those campus
+  leaders) and Absent without leave.
 - A year with no TWIG (or PPN) roll yet shows an empty state with a button to
   the latest earlier staff year.
 
@@ -106,8 +111,8 @@ the **Human Resources** division approves or declines it. Code:
   a new request (no email); the leader gets one, and an email, when HR
   decides.
 
-In **Insights → TWIG**, an **Absences** section takes every campus leader of
-the staff year at each TWIG with a roll and sorts them:
+**Insights → TWIG** takes every campus leader of the staff year at each TWIG
+with a roll and sorts them:
 
 | Kind | Meaning |
 | --- | --- |
@@ -117,32 +122,27 @@ the staff year at each TWIG with a roll and sorts them:
 | Absent without leave | **Flagged.** A TWIG on or after 1 Jan 2027 (Sydney), with no request, a declined one, or one still undecided when the TWIG ended. |
 | Absent (before 2027) | A TWIG before 2027: the absence is only noted, never flagged, as there was no form then. |
 
-It shows cards, a stacked bar per TWIG, **Absences at each TWIG**, and in
-**Everyone** a warning and an "Absent without leave" filter on flagged
-leaders. **Absences at each TWIG** has a row per held TWIG, newest first (the
-newest open), with its counts; it opens to the names of the campus leaders
-who were away, in three groups: **Approved absence**, **Not approved** (each
-marked Declined, Waiting for HR, or Not decided before the TWIG) and **No
-request**. Whoever sees the TWIG tab sees the names; the reason a leader
-wrote stays with them and HR. (It replaced two lists, Absent without leave
-and Other absences, in the release after 2.15.5.)
+The latest TWIG shows how many came, a bar of these kinds, and the names of
+those who were away in three groups: **No request**, **Not approved** (each
+marked Declined, Waiting for HR, or Not decided before the TWIG) and
+**Approved leave** (closed until tapped). Each name says when they last came.
+**Earlier TWIGs** has a row each, newest first, that opens to the same groups.
+In **Everyone**, flagged leaders have a warning and an "Absent without leave"
+filter. Whoever sees the TWIG tab sees the names; the reason a leader wrote
+stays with them and HR.
 
 ## PPN
 
 Everyone counts; people with no staff profile are noted, never flagged.
 
-- A caption with the staff year's number of PPNs.
-- **Turnout**: Average per PPN (sign-ins per held PPN) and People cards. The
-  average is compared with last staff year's PPNs **up to the same date**
-  (each counted once; a past year with the whole year before), like TWIG.
-  Then **PPN by PPN**: everyone at each PPN, oldest first, against the PPN in
-  the same calendar month last staff year in grey. A PPN with none that month
-  leaves the grey bar's place empty rather than showing a zero.
-- **Who came**: Campus leaders (their share of sign-ins) and First-timers
-  (their first PPN ever, across every year) cards, then **Who came** (each
-  PPN stacked by campus leaders / other staff / no staff profile),
-  **First-timers** (first PPN against came before) and **Sign-ins by campus**
-  in campus colours. In the campus split, other staff with no campus count
+- **Cards**: Average per PPN (sign-ins per held PPN, against last staff year's
+  PPNs **up to the same date**, each counted once; a past year with the whole
+  year before), People, First-timers (their first PPN ever, across every year)
+  and Campus leaders (their share of sign-ins).
+- **Who came to each PPN**: campus leaders / other staff / no staff profile,
+  oldest first. Once two PPNs have one in the same calendar month last staff
+  year, those are a line over the bars.
+- **Sign-ins by campus** in campus colours. Other staff with no campus count
   under SOW, and anyone else without a university role uses their member
   Campus field, else "No campus".
 - **No roll taken**.
