@@ -356,41 +356,47 @@ const taper = (share: number) => Math.pow(Math.sin(Math.PI * Math.min(1, share *
 const HEAVY_REACH_SCALE = 1.55;
 const HEAVY_THICK_SCALE = 1.8;
 
-const SwooshSegment = memo(function SwooshSegment({ left, top, width, height, colour, opacity, turn }: { left: number; top: number; width: number; height: number; colour: string; opacity: number; turn: number }) {
-  return <View style={{ position: "absolute", left, top, width, height, backgroundColor: colour, opacity, transform: [{ rotate: `${turn}rad` }] }} />;
-});
-
 const SWOOSH_SHARES = Array.from({ length: SWOOSH_POINTS }, (_, n) => n / SWOOSH_POINTS);
 
-const Swoosh = ({ cam, hand, from, to, fade, big }: { cam: PlainsCamera; hand: { x: number; y: number }; from: number; to: number; fade: number; big: boolean }) => {
-  const reach = (BLADE + GRIP / 2) * cam.k * (big ? HEAVY_REACH_SCALE : 1);
+/** The trail's pieces, built again only as the blade moves on: while it fades, React has this one thing to pass over, not every piece. */
+const SwooshArc = memo(function SwooshArc({ k, x, y, from, to, big }: { k: number; x: number; y: number; from: number; to: number; big: boolean }) {
+  const reach = (BLADE + GRIP / 2) * k * (big ? HEAVY_REACH_SCALE : 1);
   const point = (share: number) => {
     const angle = ((from + (to - from) * share) * Math.PI) / 180;
-    return { x: hand.x + Math.sin(angle) * reach, y: hand.y - Math.cos(angle) * reach };
+    return { x: x + Math.sin(angle) * reach, y: y - Math.cos(angle) * reach };
   };
   return (
-    <View pointerEvents="none" style={[styles.origin, { opacity: fade }]} testID={big ? "plains-swoosh-heavy" : "plains-swoosh"}>
+    <>
       {SWOOSH_SHARES.map((share) => {
         const a = point(share);
         const b = point(share + 1 / SWOOSH_POINTS);
         const length = Math.hypot(b.x - a.x, b.y - a.y) + 1.5;
-        const thick = Math.max(1, SWOOSH_WIDTH * cam.k * taper(share) * (big ? HEAVY_THICK_SCALE : 1));
+        const thick = Math.max(1, SWOOSH_WIDTH * k * taper(share) * (big ? HEAVY_THICK_SCALE : 1));
         return (
-          <SwooshSegment
+          <View
             key={share}
-            left={(a.x + b.x) / 2 - length / 2}
-            top={(a.y + b.y) / 2 - thick / 2}
-            width={length}
-            height={thick}
-            colour={big ? colours.heavyTrail : colours.trail}
-            opacity={0.9 * (0.3 + 0.7 * share)}
-            turn={Math.atan2(b.y - a.y, b.x - a.x)}
+            style={{
+              position: "absolute",
+              left: (a.x + b.x) / 2 - length / 2,
+              top: (a.y + b.y) / 2 - thick / 2,
+              width: length,
+              height: thick,
+              backgroundColor: big ? colours.heavyTrail : colours.trail,
+              opacity: 0.9 * (0.3 + 0.7 * share),
+              transform: [{ rotate: `${Math.atan2(b.y - a.y, b.x - a.x)}rad` }],
+            }}
           />
         );
       })}
-    </View>
+    </>
   );
-};
+});
+
+const Swoosh = ({ cam, hand, from, to, fade, big }: { cam: PlainsCamera; hand: { x: number; y: number }; from: number; to: number; fade: number; big: boolean }) => (
+  <View pointerEvents="none" style={[styles.origin, { opacity: fade }]} testID={big ? "plains-swoosh-heavy" : "plains-swoosh"}>
+    <SwooshArc k={cam.k} x={hand.x} y={hand.y} from={from} to={to} big={big} />
+  </View>
+);
 
 const SwordArt = memo(function SwordArt({ k, look }: { k: number; look: WeaponLook }) {
   const long = BLADE * k * look.size;

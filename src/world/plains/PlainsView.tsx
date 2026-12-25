@@ -1706,39 +1706,46 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
     // A lit map's ground colour shows past its edge, where the camera drops below it to clear the controls.
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, mood ? { backgroundColor: mood.art.ground } : null]}>
       <Reanimated.View style={[StyleSheet.absoluteFill, sliding]} testID="plains-world">
-        {dark ? <DarkGround frames={frames} cam={flat} sight={(view) => camFor(size, view, bottomClear)} dark={dark} depth={GROUND_DEPTH} /> : <FieldArt cam={flat} map={map} />}
-        {dark ? null : (
-          <>
-            {isDungeon(map) ? null : <Fence cam={flat} art={art} portals={PLAINS[map].portals} />}
-            <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 1 }]}>
-              <Ground cam={flat} art={art} time={time} />
-            </View>
-          </>
-        )}
+        {/* Grouped with <>: in every frame of a fight React walks from each thing here that hasn't changed to the top of the app, and once for a group. */}
+        <>
+          {dark ? <DarkGround frames={frames} cam={flat} sight={(view) => camFor(size, view, bottomClear)} dark={dark} depth={GROUND_DEPTH} /> : <FieldArt cam={flat} map={map} />}
+          {dark ? null : (
+            <>
+              {isDungeon(map) ? null : <Fence cam={flat} art={art} portals={PLAINS[map].portals} />}
+              <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 1 }]}>
+                <Ground cam={flat} art={art} time={time} />
+              </View>
+            </>
+          )}
+        </>
         {mood ? <MoodPools cam={flat} mood={mood} depth={GROUND_DEPTH + 1} /> : null}
         {mood?.art.air ? <MoodAir air={mood.art.air} shift={shift} time={time} width={size.width} height={size.height} near={false} depth={GROUND_DEPTH + 3} /> : null}
         {/* Before the warnings, and no deeper: they, and everyone, are drawn over it. */}
         <GrandFx frames={frames} cam={flat} sight={sight} depth={GROUND_DEPTH + 1} calm={calm} watch={watchPace} />
         <LiveMoves frames={frames} flat={flat} map={map} />
-        {isDungeon(map) ? <DownRings frames={frames} cam={flat} /> : null}
-        {PLAINS[map].tracks ? <Trains frames={frames} cam={flat} map={map} /> : null}
-        {PLAINS[map].engine ? <EngineRails frames={frames} cam={flat} map={map} /> : null}
-        {PLAINS[map].portals.map((portal) => (
-          <FieldPortal key={`portal-${portal.to}`} frames={frames} size={size} bottomClear={bottomClear} flat={flat} portal={portal} buttons={buttons} map={map} />
-        ))}
-        {PLAINS[map].shut ? <FieldShutGate frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} buttons={buttons} /> : null}
-        {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={artNow} /> : null}
-        {keeper ? <KeeperArt cam={flat} keeper={keeper} /> : null}
-        {restSpot ? <RestRing frames={frames} flat={flat} map={map} spot={restSpot} /> : null}
-        <FieldTrees frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} nearOf={nearOf} dark={dark} />
-        {dark ? <Crystals frames={frames} cam={flat} dark={dark} /> : null}
-        {hasMeadow(map) && !dark ? <FieldPlants frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} /> : null}
+        <>
+          {isDungeon(map) ? <DownRings frames={frames} cam={flat} /> : null}
+          {PLAINS[map].tracks ? <Trains frames={frames} cam={flat} map={map} /> : null}
+          {PLAINS[map].engine ? <EngineRails frames={frames} cam={flat} map={map} /> : null}
+          {PLAINS[map].portals.map((portal) => (
+            <FieldPortal key={`portal-${portal.to}`} frames={frames} size={size} bottomClear={bottomClear} flat={flat} portal={portal} buttons={buttons} map={map} />
+          ))}
+          {PLAINS[map].shut ? <FieldShutGate frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} buttons={buttons} /> : null}
+          {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={artNow} /> : null}
+          {keeper ? <KeeperArt cam={flat} keeper={keeper} /> : null}
+          {restSpot ? <RestRing frames={frames} flat={flat} map={map} spot={restSpot} /> : null}
+          <FieldTrees frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} nearOf={nearOf} dark={dark} />
+          {dark ? <Crystals frames={frames} cam={flat} dark={dark} /> : null}
+          {hasMeadow(map) && !dark ? <FieldPlants frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} /> : null}
+        </>
         <Cast frames={frames} size={size} bottomClear={bottomClear} flat={flat} look={look} map={map} calm={calm} dark={dark} />
       </Reanimated.View>
-      <FieldTooLow frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
-      <FieldShutNote frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
-      {calm || dark || !hasSky(map) ? null : <FieldBirds frames={frames} size={size} now={artNow} />}
-      {mood?.art.air ? mood.nearAir ? <MoodAir air={mood.art.air} shift={shift} time={time} width={size.width} height={size.height} near /> : null : PLAINS[map].snowfall ? <Snowfall k={flat.k} height={size.height} time={time} count={PLAINS[map].snowfall} /> : null}
+      <>
+        <FieldTooLow frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
+        <FieldShutNote frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
+        {calm || dark || !hasSky(map) ? null : <FieldBirds frames={frames} size={size} now={artNow} />}
+        {mood?.art.air ? mood.nearAir ? <MoodAir air={mood.art.air} shift={shift} time={time} width={size.width} height={size.height} near /> : null : PLAINS[map].snowfall ? <Snowfall k={flat.k} height={size.height} time={time} count={PLAINS[map].snowfall} /> : null}
+      </>
     </View>
   );
 };
