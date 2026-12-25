@@ -39,7 +39,7 @@
     "convex/env.d.ts",
     "convex/shared/**",
     "convex/tsconfig.json",
-    "convex/{environment,schema,auth,auth.config,http,crons,model,pagination,googleAuth,appleIdentity,appleRevoke,userLink,emails,comments,history,presence,actingAs,actingAsData,profile}.ts",
+    "convex/{environment,schema,auth,auth.config,http,crons,model,staffYear,pagination,googleAuth,appleIdentity,appleRevoke,userLink,emails,comments,history,presence,actingAs,actingAsData,profile}.ts",
     "eas.json",
     "fingerprint.config.js",
     "metro.config.js",
