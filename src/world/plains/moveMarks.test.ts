@@ -16,6 +16,7 @@ vi.mock("./plainsArt", () => ({ MONSTER_ART: { monkey: { width: 1 } }, SPOIL_ART
 vi.mock("./monsterPose", () => ({ THROW_FOLLOW_MS: 200 }));
 
 const { MoveMark } = await import("./MoveFx");
+const { StompBand } = await import("./StompBand");
 const { fixedCamera } = await import("./plainsCamera");
 
 type Style = { borderColor?: string; borderTopColor?: string; backgroundColor?: string; borderWidth?: number; borderStyle?: string; width?: number; borderRightWidth?: number; };
@@ -95,6 +96,12 @@ test("a bird's marks are plain red alone, and any other flier's keep the light l
     expect(fills).toEqual([colours.stompFill]);
   }
   expect(coloursOf("bat").lines).toEqual(expect.arrayContaining([colours.warnDeep, colours.warnLight]));
+});
+
+// Its thin red line alone was faint on The Terraces 3's evening gold (26 Dec).
+test("both edges of the drum panda's second beat are a light line in a dark edge, like every other warning", () => {
+  const lines = outlinesOf(viewsOf(StompBand({ k: 50, inner: 2.1, outer: 3.6, stomp: 0.5 }))).map(({ style }) => style.borderColor);
+  expect(lines).toEqual([colours.warnFill, colours.warnFill, colours.warnDeep, colours.warnLight, colours.warnDeep, colours.warnLight]);
 });
 
 test("at dusk a bird's circle is still the one outline, brighter, thicker and filled from the start, its fill inside its rim", () => {

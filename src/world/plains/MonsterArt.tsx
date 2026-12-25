@@ -9,6 +9,7 @@ import { warned } from "./warned";
 import { FOOT_SHADE, MONSTER_ART as ART, type EyeSpot } from "./plainsArt";
 import { TILT } from "./plainsCamera";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
+import { StompBand } from "./StompBand";
 import { RESTING_WINGS } from "./flyerLook";
 import { type DiveStyle, diveStyleOf, movePoseOf } from "./monsterPose";
 import { hpShare } from "./overheadHp";
@@ -175,20 +176,6 @@ const stateArt = (kind: SeenMonster["kind"], state: MonsterState | null) => {
   if (state === "sealed") return art.sealed ?? art.source;
   if (state === "curled") return art.curled ?? art.source;
   return state === "back" ? art.dying : art.source;
-};
-
-/** The drum panda's second beat: a band round it, clear in the middle, filling outwards as it winds up. */
-const StompBand = ({ k, inner, outer, stomp }: { k: number; inner: number; outer: number; stomp: number }) => {
-  const ring = (to: number, style: ViewStyle) => <View style={[{ position: "absolute", left: -to * k, top: -to * k, width: to * 2 * k, height: to * 2 * k, borderRadius: to * k, borderWidth: (to - inner) * k, borderColor: colours.stompFill, transform: [{ scaleY: TILT }] }, style]} />;
-  const edge = (at: number) => <View style={{ position: "absolute", left: -at * k, top: -at * k, width: at * 2 * k, height: at * 2 * k, borderRadius: at * k, borderWidth: 2.5, borderColor: colours.stompRing, transform: [{ scaleY: TILT }] }} />;
-  return (
-    <View testID="plains-stomp-band">
-      {ring(outer, {})}
-      {ring(inner + (outer - inner) * Math.max(0.1, stomp), {})}
-      {edge(inner)}
-      {edge(outer)}
-    </View>
-  );
 };
 
 const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, stompAgain = false, bare = false, flying = false, pale = false, state = null, barKey, barStill = false, target, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { target: ReactNode; id?: number; pose: Moved }) => {
