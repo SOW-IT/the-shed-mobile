@@ -25,6 +25,10 @@ const WALK_STEPS = 200;
 /** One step of a walk is this far; held against something for BLOCKED_MS, the next step picks its way again. */
 const STEP = 0.3;
 const BLOCKED_MS = 1000;
+/** How long the fighter gets to come to a stop once the keys are let go. */
+const SETTLE = { looks: 20, everyMs: 250 };
+/** Walking into the stream, it may stop past the far bank: then it turns back, this many times at most. */
+const WADES = 5;
 /** How far the stream must carry someone holding no key: at 0.7 units a second, 1.5 s, and in no less than half that. */
 const DRIFT = { far: 1, sideways: 0.3, leastMs: 750, roomBelow: 3 };
 
@@ -41,6 +45,19 @@ const expect = async (page, what, ok) => {
     await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
   }
 };
+/** Waits until the map's ground has loaded and is drawn. */
+const waitForPicture = (page, id) =>
+  page.waitForFunction((key) => {
+    const nodes = [...document.querySelectorAll(`[data-testid="${key}"]`)];
+    return nodes.length > 0 && nodes.every((node) => {
+      const img = node.querySelector("img");
+      if (!img?.complete || !img.naturalWidth) return false;
+      return [...node.children].some((layer) => {
+        const box = layer.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && layer.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && getComputedStyle(layer).backgroundImage !== "none";
+      });
+    });
+  }, id);
 const me = (page) => page.evaluate(() => window.walkMe);
 
 /** Walks round the map's walls until `there(me)`, then lets go of the keys. */
@@ -54,6 +71,16 @@ const walkUntil = async (page, map, to, there) => {
     for (const key of keys) await page.keyboard.up(key);
   }
   return false;
+};
+/** With no key held, waits until the fighter has stopped going sideways: on a slow machine a walk ends well after its keys are let go. */
+const settled = async (page) => {
+  for (let look = 0, x = Infinity; look < SETTLE.looks; look++) {
+    const at = await me(page);
+    if (Math.abs(at.x - x) < 0.01) return at;
+    x = at.x;
+    await page.waitForTimeout(SETTLE.everyMs);
+  }
+  return me(page);
 };
 /** With no key held, waits until the stream has carried the fighter DRIFT.far downhill, and says how long that took. */
 const carriedDown = async (page) => {
@@ -75,7 +102,15 @@ const intoTheStream = async (page, map) => {
   const at = await me(page);
   // Level with the walker, but far enough from the bottom edge to be carried.
   const to = { x: middle, z: Math.min(at.z, stream.maxZ - DRIFT.roomBelow) };
-  await expect(page, `walked into the stream in ${PLAINS[map].title}`, walkUntil(page, map, to, (p) => Math.abs(p.x - middle) < 0.6 && p.z <= to.z + 0.4));
+  const wade = async () => {
+    for (let go = 0; go < WADES; go++) {
+      if (!(await walkUntil(page, map, to, (p) => Math.abs(p.x - middle) < 0.6 && p.z <= to.z + 0.4))) return false;
+      const { x } = await settled(page);
+      if (x > stream.minX && x < stream.maxX) return true;
+    }
+    return false;
+  };
+  await expect(page, `walked into the stream in ${PLAINS[map].title}`, wade());
   const carried = await carriedDown(page);
   await page.screenshot({ path: `${OUT}/plains-terraces-stream.png` });
   await expect(page, `the stream carried you straight downhill, slower than a walk (${JSON.stringify(carried)})`, carried.moved && carried.ms >= DRIFT.leastMs && carried.sideways <= DRIFT.sideways);
@@ -99,6 +134,7 @@ try {
   const way = wayThroughAll(UP, UP.findIndex((map) => PLAINS[map].title === title));
   for (const [n, map] of way.entries()) {
     if (map === "terraces1") await intoTheStream(page, map);
+    await waitForPicture(page, "plains-field-art");
     await page.screenshot({ path: `${OUT}/plains-${map}.png` });
     const next = way[n + 1];
     if (!next) break;
