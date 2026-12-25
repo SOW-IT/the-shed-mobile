@@ -8,6 +8,7 @@ import {
   mutation,
   QueryCtx,
 } from "./_generated/server";
+import { stillWantsGroupPush } from "./devotionalGroups";
 import { optionalEmail, requireEmail } from "./model";
 import { unreadCountOf } from "./notifications";
 
@@ -148,10 +149,11 @@ export const send = internalAction({
 });
 
 export const tokensForEmails = internalQuery({
-  args: { emails: v.array(v.string()) },
+  args: { emails: v.array(v.string()), devotionalGroupId: v.optional(v.id("devotionalGroups")) },
   handler: async (ctx, args): Promise<PushTarget[]> => {
     const targets: PushTarget[] = [];
     for (const email of args.emails) {
+      if (args.devotionalGroupId && !(await stillWantsGroupPush(ctx, args.devotionalGroupId, email))) continue;
       targets.push(...(await targetsFor(ctx, email)));
     }
     return targets;
@@ -164,10 +166,13 @@ export const sendMany = internalAction({
     title: v.string(),
     body: v.string(),
     url: v.optional(v.string()),
+    // Set for a push only the group's members should get.
+    devotionalGroupId: v.optional(v.id("devotionalGroups")),
   },
   handler: async (ctx, args) => {
     const targets: PushTarget[] = await ctx.runQuery(internal.push.tokensForEmails, {
       emails: args.to,
+      devotionalGroupId: args.devotionalGroupId,
     });
     await pushToTokens(ctx, targets, { title: args.title, body: args.body, url: args.url });
     return null;

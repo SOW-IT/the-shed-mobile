@@ -91,6 +91,10 @@ const membershipOf = (ctx: Ctx, groupId: Id<"devotionalGroups">, email: string) 
     .withIndex("by_groupId_and_email", (q) => q.eq("groupId", groupId).eq("email", email))
     .unique();
 
+/** Checked again as a group's push goes out: they may have left, or turned reminders off, since it was queued. */
+export const stillWantsGroupPush = async (ctx: Ctx, groupId: Id<"devotionalGroups">, email: string): Promise<boolean> =>
+  (await membershipOf(ctx, groupId, email))?.status === "member" && (await wantsDevotionalNudges(ctx, email));
+
 const membersOf = (ctx: Ctx, groupId: Id<"devotionalGroups">) =>
   ctx.db
     .query("devotionalGroupMembers")
@@ -705,19 +709,25 @@ export const sendLevelNotice = internalMutation({
     for (const { email, joinedAt } of await membersOf(ctx, group._id)) {
       // Only the owner changes the level, and someone who joined since saw the new one on their invite.
       if (email === group.ownerEmail || (joinedAt !== undefined && joinedAt >= notice.changedAt)) continue;
-      const unread = await ctx.db
-        .query("notifications")
-        .withIndex("by_user_and_devotionalGroup_and_read", (q) =>
-          q.eq("userEmail", email).eq("devotionalGroupId", group._id).eq("read", false)
-        )
-        .take(50);
-      for (const row of unread) {
-        if (row.url === url) await ctx.db.delete("notifications", row._id);
+      if (notice.sentAt !== undefined) {
+        // Only the last notice can still be unread. Reading from when it went out keeps older reminders from hiding it.
+        const from = notice.sentAt - 60_000;
+        const unread = await ctx.db
+          .query("notifications")
+          .withIndex("by_user_and_devotionalGroup_and_read", (q) =>
+            q.eq("userEmail", email).eq("devotionalGroupId", group._id).eq("read", false).gte("_creationTime", from)
+          )
+          .take(50);
+        for (const row of unread) {
+          if (row.url === url) await ctx.db.delete("notifications", row._id);
+        }
       }
       await ctx.db.insert("notifications", { userEmail: email, ...text, url, devotionalGroupId: group._id, read: false });
       if (await wantsDevotionalNudges(ctx, email)) pushTo.push(email);
     }
-    if (pushTo.length > 0) await ctx.scheduler.runAfter(0, internal.push.sendMany, { to: pushTo, ...text, url });
+    if (pushTo.length > 0) {
+      await ctx.scheduler.runAfter(0, internal.push.sendMany, { to: pushTo, ...text, url, devotionalGroupId: group._id });
+    }
     return null;
   },
 });

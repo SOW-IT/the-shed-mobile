@@ -1956,6 +1956,37 @@ describe("telling members the group's level changed", () => {
     expect((await notices()).filter((n) => !n.read).map((n) => n.body.slice(0, 19))).toEqual(["It's now Everything", "It's now Everything"]);
   });
 
+  test("someone who leaves or turns reminders off after it is queued gets no push", async () => {
+    const { t, ben, dan, groupId } = await setUp();
+    await dan.mutation(api.devotionalGroups.respondInvite, { groupId, accept: true });
+    await t.run(async (ctx) => {
+      for (const email of [BEN, CARA, DAN]) await ctx.db.insert("pushTokens", { email, token: `token-${email}` });
+      const cara = await ctx.db.query("users").withIndex("email", (q) => q.eq("email", CARA)).unique();
+      if (cara) await ctx.db.patch("users", cara._id, { devotionalReminders: false });
+    });
+    await ben.mutation(api.devotionalGroups.leave, { groupId });
+    const tokens = async (devotionalGroupId?: Id<"devotionalGroups">) =>
+      (await t.query(internal.push.tokensForEmails, { emails: [BEN, CARA, DAN], devotionalGroupId })).map((p) => p.token);
+    expect(await tokens(groupId)).toEqual([`token-${DAN}`]);
+    expect(await tokens()).toHaveLength(3);
+  });
+
+  test("a notice not read is replaced even behind a long list of unread reminders", async () => {
+    const { t, groupId, wait, change, notices, told } = await setUp();
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 60; i++) {
+        await ctx.db.insert("notifications", { userEmail: CARA, title: "Devotional reminder", body: "", url: "/devotionals", devotionalGroupId: groupId, read: false });
+      }
+    });
+    await wait(LEVEL_NOTICE_GAP_MS);
+    await change("count");
+    await wait(LEVEL_NOTICE_DELAY_MS);
+    await change("everything");
+    await wait(LEVEL_NOTICE_GAP_MS);
+    expect(await told()).toEqual([BEN, CARA]);
+    expect((await notices()).every((n) => n.body.startsWith("It's now Everything"))).toBe(true);
+  });
+
   test("someone with devotional reminders off finds it in their notifications but gets no push", async () => {
     const { t, wait, change, told, pushes } = await setUp();
     await t.run(async (ctx) => {
