@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.298] - 2026-12-26
+
+### Fixed
+- While you add or edit one bank account, the others can't be opened until you save or cancel, so nothing you typed is lost.
+
 ## [2.17.297] - 2026-12-26
 
 ### Changed
