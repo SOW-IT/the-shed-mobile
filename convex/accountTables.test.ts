@@ -22,7 +22,7 @@ const none = (how = "") => ({ fate: "none", how }) as const;
 type Fate = ReturnType<typeof wiped | typeof leaves | typeof stays | typeof none>;
 
 const byMember = "kept by attendance member, not by account";
-const seatInPlay = "during a hand it stays, their seat marked away, until the hand ends or is given up";
+const seatInPlay = "during a hand a bot takes the seat (giveUpSeatOf)";
 const withMembership = "goes with their place in the World (removeMember)";
 
 const ON_ACCOUNT_DELETION = {
@@ -88,8 +88,8 @@ const ON_ACCOUNT_DELETION = {
   cafeWatchers: leaves("dropped when they leave the World (dropWatchesOf), which the wipe makes them do"),
   cafeRecords: wiped(),
   cafeVersus: wiped(),
-  mahjongTables: leaves(`their email and name go when they leave the World (mahjongMoved); ${seatInPlay}`),
-  mahjongPlayers: leaves(`their row goes when they leave the World (mahjongMoved); ${seatInPlay}`),
+  mahjongTables: leaves(`their email and name go as they leave the World (mahjongMoved); ${seatInPlay}`),
+  mahjongPlayers: leaves(`their row goes as they leave the World (mahjongMoved); ${seatInPlay}`),
   mahjongHands: none("goes with its table"),
 
   // The Plains.
