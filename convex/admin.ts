@@ -2112,17 +2112,11 @@ const copyYearData = async (ctx: MutationCtx, from: number, to: number) => {
       break;
     }
   }
-  await changeDirector(ctx, to, directorBefore, directorEmail);
-  const toSettings = await getYearSettings(ctx, to);
-  const completion = {
+  const toSettingsId = await changeDirector(ctx, to, directorBefore, directorEmail);
+  await ctx.db.patch("yearSettings", toSettingsId, {
     rolloverCopiedFrom: from,
     rolloverCompletedAt: Date.now(),
-  };
-  if (toSettings) {
-    await ctx.db.patch("yearSettings", toSettings._id, completion);
-  } else {
-    await ctx.db.insert("yearSettings", { year: to, ...completion });
-  }
+  });
 
   await settleTeamsAfterCopy(ctx, to);
   return counts;

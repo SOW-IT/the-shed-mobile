@@ -519,22 +519,23 @@ export async function changeDirector(
   year: number,
   before: string | undefined,
   after: string | undefined
-): Promise<void> {
+): Promise<Id<"yearSettings">> {
   if ((before ?? "") !== (after ?? "")) {
     if (before) await setStandInsOnHold(ctx, year, before, false);
     if (after) await setStandInsOnHold(ctx, year, after, true);
   }
-  await setCachedDirectorEmail(ctx, year, after ?? "");
+  return await setCachedDirectorEmail(ctx, year, after ?? "");
 }
 
-async function setCachedDirectorEmail(ctx: MutationCtx, year: number, value: string): Promise<void> {
+async function setCachedDirectorEmail(ctx: MutationCtx, year: number, value: string): Promise<Id<"yearSettings">> {
   const settings = await getYearSettings(ctx, year);
   if (settings) {
-    if (settings.directorEmail === value) return;
-    await ctx.db.patch("yearSettings", settings._id, { directorEmail: value });
-    return;
+    if (settings.directorEmail !== value) {
+      await ctx.db.patch("yearSettings", settings._id, { directorEmail: value });
+    }
+    return settings._id;
   }
-  await ctx.db.insert("yearSettings", { year, directorEmail: value });
+  return await ctx.db.insert("yearSettings", { year, directorEmail: value });
 }
 
 export async function financeApprovers(ctx: Ctx, year: number): Promise<Approvers> {
