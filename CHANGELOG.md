@@ -8,6 +8,18 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.272] - 2026-12-25
+
+### Changed
+- **The main test job is quicker.** The café, golf and boss games that tests play out in full no longer run with coverage, which made them several times slower.
+
+### Fixed
+- **Hop's scrolling check no longer fails on a slow machine.** It waits for
+  the start screen's pictures to arrive before it checks that nothing on that
+  screen redraws. What it allows is the same.
+- **A release waits up to three hours for its tests.** It gave up after one when GitHub's machines were busy, and it then had to be started again by hand.
+- **Three Plains checks no longer fail by chance.** The level-up check's test players had their winning kill refused by the save, a walk to a gate gave up while the next place was still fading in, and the check of all 20 map layouts ran out of time on a slow machine, so it is now two checks of ten maps. Players weren't affected.
+
 ## [2.17.271] - 2026-12-25
 
 ### Added
