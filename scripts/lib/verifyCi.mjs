@@ -76,9 +76,10 @@ export const CHECK_SECONDS = {
 export const USUAL_CHECK_SECONDS = 30;
 /**
  * What one shard's checks should add up to, in those seconds. A check job
- * spends about 4.5 min before its first check (setup, the backend, Metro and
- * the warm-up), so 330 s of checks ends it at about 10 min, inside the
- * screen jobs' time. Every check is now about 4,900 s (106 checks, 13 Dec
+ * spent about 4.5 min before its first check when it opened Metro (setup, the
+ * backend, Metro and the warm-up; a build has no warm-up), so 330 s of checks
+ * ended it at about 10 min. These seconds were measured on Metro too, and a
+ * build is quicker. Every check is now about 4,900 s (106 checks, 13 Dec
  * 2026): at a cap of six each shard held about 820 s and ran 15-19 min, the
  * slowest job of a full run, behind the sweep's 14. At eight a shard holds
  * about 615 s and ends near the sweep's jobs.
@@ -96,7 +97,8 @@ const CHANGED_CHECK_REPEAT = 3;
 const SCREEN_SECONDS = 3;
 /**
  * Seconds of screens one job opens. Before its first screen a job spends
- * about 2 min on setup, the backend and the build, so it ends within 5 min.
+ * about 2 min on setup, the backend and the build, so it ends within 5 min,
+ * or 7 when it opens them before as well, on a backend and build of the base.
  */
 const SCREEN_JOB_SECONDS = 150;
 /**
@@ -273,7 +275,7 @@ export const formatCiPlan = (plan, { bumped = [], base = null } = {}) => {
   } else {
     const checks = plan.checks.map((check) => `\`${check.name}\`${check.repeat > 1 ? ` ×${check.repeat}` : ""}`);
     lines.push(
-      `${plan.shards.length} job${plan.shards.length === 1 ? "" : "s"} side by side: ${plan.routes.length} route(s) before and after, ${checks.length} check(s)${checks.length > 0 ? ` (${checks.join(", ")})` : ""}.`,
+      `${plan.shards.length} job${plan.shards.length === 1 ? "" : "s"} side by side: ${plan.routes.length} route(s)${plan.tier === "full" ? "" : " before and after"}, ${checks.length} check(s)${checks.length > 0 ? ` (${checks.join(", ")})` : ""}.`,
       "",
       "| Job | `node scripts/verify.mjs --base <the base>` plus |",
       "| --- | --- |",

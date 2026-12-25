@@ -34,6 +34,7 @@ const target = seedTarget({
   env: process.env,
   envFile: ENV_FILE === null ? null : readFileSync(ENV_FILE, "utf8"),
   envLocal: existsSync(".env.local") ? readFileSync(".env.local", "utf8") : null,
+  dotEnv: existsSync(".env") ? readFileSync(".env", "utf8") : null,
 });
 if (!target.local) {
   console.error(`The seed empties the backend it runs against, so it only runs against a local one. Refusing: ${target.why}.`);

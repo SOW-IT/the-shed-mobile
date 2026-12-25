@@ -298,8 +298,8 @@ Run the web half locally to debug a failing check (`--only <area> --check
 
 Each job's arguments are in the plan job's summary. `--skip` takes any of
 `static` (lint, knip, typecheck, unit tests), `fingerprint`, `routes` (the
-route screens; the checks still run, after one signed-out screen to let Metro
-build the bundle) and `checks`. `--skip routes` and `--route-shard` are for
+route screens; the checks still run, without `--built` after one signed-out
+screen to let Metro build the bundle) and `checks`. `--skip routes` and `--route-shard` are for
 web runs (`--no-ios`): the iOS checks start from the route flow's sign-in.
 
 ```bash
@@ -307,9 +307,10 @@ node scripts/verify.mjs --no-ios --built --full --no-before --skip static,finger
 node scripts/verify.mjs --no-ios --built --before --skip static,checks --route-shard 1/2
 ```
 
-In CI the servers keep Metro's cache, which the workflow restores
-(`VERIFY_KEEP_METRO_CACHE=1`). A local run still starts Metro with a cleared
-cache in a `$TMPDIR` of its own.
+In CI Metro's cache isn't cleared (`VERIFY_KEEP_METRO_CACHE=1`): the runner
+starts with none, and the sweep's is no use to a build, whose files Metro keeps
+apart. A local run starts Metro with a cleared cache in a `$TMPDIR` of its
+own.
 
 ## Same commit, same verdict
 
