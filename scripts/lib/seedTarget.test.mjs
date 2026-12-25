@@ -21,19 +21,34 @@ describe("seedTarget", () => {
     const env = { CONVEX_SELF_HOSTED_URL: "http://127.0.0.1:3270", CONVEX_SELF_HOSTED_ADMIN_KEY: "k" };
     const remote = "CONVEX_SELF_HOSTED_URL=https://convex.example.org\nCONVEX_SELF_HOSTED_ADMIN_KEY=theirs\n";
     expect(seedTarget({ env, envFile: remote }).local).toBe(false);
-    expect(seedTarget({ env, envFile: "CONVEX_SELF_HOSTED_URL=http://127.0.0.1:3370\n" }).local).toBe(false);
+    expect(seedTarget({ env, envFile: "CONVEX_SELF_HOSTED_URL=http://127.0.0.1:3370\nCONVEX_SELF_HOSTED_ADMIN_KEY=k\n" }).local).toBe(false);
     expect(seedTarget({ env, envFile: "CONVEX_DEPLOYMENT=anonymous:a\n" }).local).toBe(false);
     // The same backend, with the file's own key.
     expect(seedTarget({ env, envFile: "CONVEX_SELF_HOSTED_URL=http://127.0.0.1:3270\nCONVEX_SELF_HOSTED_ADMIN_KEY=file\n" })).toMatchObject({ local: true, adminKey: "file" });
   });
 
   test("refuses a deploy key however and wherever it's written", () => {
-    const local = "CONVEX_SELF_HOSTED_URL=http://127.0.0.1:3270\n";
+    const local = "CONVEX_SELF_HOSTED_URL=http://127.0.0.1:3270\nCONVEX_SELF_HOSTED_ADMIN_KEY=k\n";
     for (const line of ["CONVEX_DEPLOY_KEY=prod:x|y", "export CONVEX_DEPLOY_KEY=prod:x|y", "CONVEX_DEPLOY_KEY: prod:x|y", "CONVEX_DEPLOYMENT_TOKEN='prod:x|y'"]) {
       expect(seedTarget({ envFile: `${local}${line}\n` }).local, line).toBe(false);
       expect(seedTarget({ envLocal: "CONVEX_DEPLOYMENT=anonymous:a\n", dotEnv: `${line}\n` }).local, line).toBe(false);
     }
     expect(seedTarget({ env: { CONVEX_DEPLOYMENT_TOKEN: "prod:x|y" }, envFile: local }).local).toBe(false);
+  });
+
+  test("reads a value on the next line, or over several, as the CLI does", () => {
+    const local = "CONVEX_SELF_HOSTED_URL=http://127.0.0.1:3270\nCONVEX_SELF_HOSTED_ADMIN_KEY=k\n";
+    for (const file of [
+      "CONVEX_DEPLOYMENT=anonymous:a\nCONVEX_DEPLOY_KEY\n=prod:x|k\n",
+      'CONVEX_DEPLOYMENT=anonymous:a\nCONVEX_DEPLOY_KEY=\n"prod:x|k"\n',
+      "CONVEX_DEPLOYMENT=anonymous:a\nCONVEX_DEPLOYMENT_TOKEN:\n'tok'\n",
+      `CONVEX_DEPLOYMENT=dev:cloud-1\nNOTE="\n${local}"\n`,
+      'CONVEX_SELF_HOSTED_URL="http://127.0.0.1\\n.example.org"\nCONVEX_SELF_HOSTED_ADMIN_KEY=k\n',
+      "CONVEX_SELF_HOSTED_URL=http://127.0.0.1:3270\n",
+    ]) {
+      expect(seedTarget({ envFile: file }).local, file).toBe(false);
+    }
+    expect(seedTarget({ envFile: `${local}# a comment\nOTHER='a\nb'\n` }).local).toBe(true);
   });
 
   test("without an env file, .env counts after .env.local, and an empty setting hides the next", () => {
@@ -54,14 +69,14 @@ describe("seedTarget", () => {
 
   test("refuses a deploy key, a remote self-hosted backend, and nothing at all", () => {
     expect(seedTarget({ env: { CONVEX_DEPLOY_KEY: "prod:x|y" }, envLocal: "CONVEX_DEPLOYMENT=anonymous:a\n" }).local).toBe(false);
-    expect(seedTarget({ envFile: "CONVEX_SELF_HOSTED_URL=https://convex.example.org\n" }).local).toBe(false);
-    expect(seedTarget({ envFile: "CONVEX_SELF_HOSTED_URL=not a url\n" }).local).toBe(false);
+    expect(seedTarget({ envFile: "CONVEX_SELF_HOSTED_URL=https://convex.example.org\nCONVEX_SELF_HOSTED_ADMIN_KEY=k\n" }).local).toBe(false);
+    expect(seedTarget({ envFile: "CONVEX_SELF_HOSTED_URL=not a url\nCONVEX_SELF_HOSTED_ADMIN_KEY=k\n" }).local).toBe(false);
     expect(seedTarget({}).local).toBe(false);
   });
 
   test("an env file hides .env.local, and the process environment beats both", () => {
-    expect(seedTarget({ envFile: "CONVEX_SELF_HOSTED_URL=http://localhost:3270\n", envLocal: "CONVEX_DEPLOYMENT=dev:successful-lynx-56\n" }).local).toBe(true);
+    expect(seedTarget({ envFile: "CONVEX_SELF_HOSTED_URL=http://localhost:3270\nCONVEX_SELF_HOSTED_ADMIN_KEY=k\n", envLocal: "CONVEX_DEPLOYMENT=dev:successful-lynx-56\n" }).local).toBe(true);
     expect(seedTarget({ env: { CONVEX_DEPLOYMENT: "dev:successful-lynx-56" }, envLocal: "CONVEX_DEPLOYMENT=anonymous:a\n" }).local).toBe(false);
-    expect(seedTarget({ env: { CONVEX_SELF_HOSTED_URL: "https://convex.example.org" }, envFile: "CONVEX_SELF_HOSTED_URL=http://127.0.0.1:3270\n" }).local).toBe(false);
+    expect(seedTarget({ env: { CONVEX_SELF_HOSTED_URL: "https://convex.example.org" }, envFile: "CONVEX_SELF_HOSTED_URL=http://127.0.0.1:3270\nCONVEX_SELF_HOSTED_ADMIN_KEY=k\n" }).local).toBe(false);
   });
 });

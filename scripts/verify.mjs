@@ -40,8 +40,8 @@ const BASE_TREE = join(tmpdir(), `theshed-verify-base-${TREE_HASH}`);
 // of it, so a run that shares $TMPDIR would wipe the bundle another worktree's
 // run is building. Each checkout's Expo servers get a $TMPDIR of their own.
 const EXPO_TMP = join(tmpdir(), `theshed-verify-tmp-${TREE_HASH}`);
-// CI restores Metro's cache before the run (ci.yml) and each job starts on a
-// fresh machine, so there the servers keep the default $TMPDIR and its cache.
+// In CI each job starts on a fresh machine with no Metro cache to clear, so
+// there the servers keep the default $TMPDIR.
 const KEEP_METRO_CACHE = process.env.VERIFY_KEEP_METRO_CACHE === "1";
 const CLEAR_METRO = KEEP_METRO_CACHE ? [] : ["--clear"];
 /** --built's export: 81 s from an empty cache on four cores (25 Dec 2026), so five times that. */

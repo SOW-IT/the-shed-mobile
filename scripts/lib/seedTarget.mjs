@@ -8,14 +8,19 @@
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
-/** `KEY=value`, `KEY: value` and `export KEY=value` lines of a dotenv file, as the CLI's dotenv reads them, without comments or quotes. */
+// The CLI's own pattern (the dotenv 16 it bundles, lib/main.js): a value may
+// be quoted, sit on the next line or run over several. A parser of our own
+// read such a file differently from the CLI.
+const LINE = /(?:^|^)\s*(?:export\s+)?([\w.-]+)(?:\s*=\s*?|:\s+?)(\s*'(?:\\'|[^'])*'|\s*"(?:\\"|[^"])*"|\s*`(?:\\`|[^`])*`|[^#\r\n]+)?\s*(?:#.*)?(?:$|$)/gm;
+
+/** The settings in a dotenv file, exactly as the Convex CLI reads them. */
 export const parseEnv = (text) =>
   Object.fromEntries(
-    (text ?? "")
-      .split(/\r\n?|\n/)
-      .map((line) => /^\s*(?:export\s+)?([\w.-]+)(?:\s*=|:\s)(.*)$/.exec(line))
-      .filter(Boolean)
-      .map(([, key, raw]) => [key, raw.split(" #")[0].trim().replace(/^(["'`])(.*)\1$/, "$2")])
+    [...(text ?? "").replace(/\r\n?/g, "\n").matchAll(LINE)].map(([, key, raw = ""]) => {
+      const trimmed = raw.trim();
+      const value = trimmed.replace(/^(['"`])([\s\S]*)\1$/gm, "$2");
+      return [key, trimmed.startsWith('"') ? value.replace(/\\n/g, "\n").replace(/\\r/g, "\r") : value];
+    })
   );
 
 const isLocalUrl = (url) => {
@@ -47,6 +52,8 @@ export const seedTarget = ({ env = {}, envFile = null, envLocal = null, dotEnv =
   }
   const selfHosted = read("CONVEX_SELF_HOSTED_URL");
   if (selfHosted) {
+    // Without the key the CLI ignores the URL and picks another backend.
+    if (!read("CONVEX_SELF_HOSTED_ADMIN_KEY")) return { local: false, why: "CONVEX_SELF_HOSTED_URL is set without CONVEX_SELF_HOSTED_ADMIN_KEY" };
     return isLocalUrl(selfHosted)
       ? { local: true, why: `the local backend at ${selfHosted}`, url: selfHosted, adminKey: read("CONVEX_SELF_HOSTED_ADMIN_KEY") }
       : { local: false, why: `CONVEX_SELF_HOSTED_URL is ${selfHosted}, not this machine` };
