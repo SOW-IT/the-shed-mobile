@@ -4,6 +4,8 @@ import {
   DEFAULT_POKE_MESSAGE,
   GROUP_POKE_COOLDOWN_MS,
   INVITES_A_DAY,
+  LEVEL_NOTICE_DELAY_MS,
+  LEVEL_NOTICE_GAP_MS,
   MAX_POKE_MESSAGE_LENGTH,
 } from "../shared/devotionalGroups";
 import { api, internal } from "./_generated/api";
@@ -1827,5 +1829,142 @@ describe("devotional group poke", () => {
     const notes = await t.run((ctx) => ctx.db.query("notifications").collect());
     expect(notes).toHaveLength(1);
     expect(notes[0]).toMatchObject({ userEmail: BEN, url: `/devotionals/${yesterday}` });
+  });
+});
+
+describe("telling members the group's level changed", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+
+  const details = { name: "Romans", startDate: "2026-11-01", endDate: "2026-11-30" };
+  type Level = "count" | "passage" | "everything";
+
+  const setUp = async () => {
+    const t = newConvex();
+    await seedUsers(t);
+    const [anna, ben, cara, dan] = [ANNA, BEN, CARA, DAN].map((email) => asUser(t, email));
+    const { groupId } = await anna.mutation(api.devotionalGroups.create, { ...details, sharingLevel: "passage" });
+    for (const email of [BEN, CARA, DAN]) await anna.mutation(api.devotionalGroups.invite, { groupId, email });
+    for (const user of [ben, cara]) {
+      await user.mutation(api.devotionalGroups.respondInvite, { groupId, accept: true, sharingLevel: "passage" });
+    }
+    const wait = async (ms: number) => {
+      await vi.advanceTimersByTimeAsync(ms);
+      await t.finishInProgressScheduledFunctions();
+    };
+    await wait(1000);
+    const change = (sharingLevel: Level, over = {}) =>
+      anna.mutation(api.devotionalGroups.update, { groupId, ...details, sharingLevel, ...over });
+    const url = `/devotionals/groups/${groupId}?sharing=1`;
+    const notices = () =>
+      t.run(async (ctx) => (await ctx.db.query("notifications").collect()).filter((n) => n.url === url));
+    const told = async () => (await notices()).map((n) => n.userEmail).sort();
+    const pushes = () =>
+      t.run(async (ctx) =>
+        (await ctx.db.system.query("_scheduled_functions").collect())
+          .filter((job) => job.name.includes("sendMany"))
+          .map((job) => (job.args[0] as { to: string[] }).to)
+      );
+    return { t, anna, ben, cara, dan, groupId, wait, change, notices, told, pushes };
+  };
+
+  test("each member gets one notice, but not the owner or someone only invited, and nobody shares more", async () => {
+    const { ben, groupId, wait, change, notices, told, pushes } = await setUp();
+    await change("everything");
+    expect(await told()).toEqual([]);
+    await wait(LEVEL_NOTICE_DELAY_MS);
+    expect(await told()).toEqual([BEN, CARA]);
+    expect(await pushes()).toEqual([[BEN, CARA]]);
+    expect((await notices())[0]).toMatchObject({
+      title: "Romans changed its sharing level",
+      body: "It's now Everything: whether you did your devotional, the passage, your notes and your prayer. You won't share more unless you choose to. Tap to choose what you share.",
+      devotionalGroupId: groupId,
+      read: false,
+    });
+    expect(await ben.query(api.devotionalGroups.getGroup, { groupId, today: TODAY })).toMatchObject({ effectiveMyLevel: "passage" });
+  });
+
+  test("saving the group with the same level tells no one", async () => {
+    const { wait, change, told, pushes } = await setUp();
+    await change("passage", { name: "Romans 8", endDate: "2026-12-05" });
+    await wait(LEVEL_NOTICE_GAP_MS * 2);
+    expect(await told()).toEqual([]);
+    expect(await pushes()).toEqual([]);
+  });
+
+  test("someone who left or was removed before it goes out isn't told, nor anyone when the group is deleted", async () => {
+    const first = await setUp();
+    await first.change("count");
+    await first.ben.mutation(api.devotionalGroups.leave, { groupId: first.groupId });
+    await first.anna.mutation(api.devotionalGroups.removeMember, { groupId: first.groupId, email: CARA });
+    await first.wait(LEVEL_NOTICE_DELAY_MS);
+    expect(await first.told()).toEqual([]);
+    expect(await first.pushes()).toEqual([]);
+
+    const second = await setUp();
+    await second.change("count");
+    await second.anna.mutation(api.devotionalGroups.removeGroup, { groupId: second.groupId });
+    await second.wait(LEVEL_NOTICE_DELAY_MS);
+    expect(await second.told()).toEqual([]);
+  });
+
+  test("someone who joins after the change isn't told: their invite showed the new level", async () => {
+    const { dan, groupId, wait, change, told } = await setUp();
+    await change("count");
+    await wait(1000);
+    await dan.mutation(api.devotionalGroups.respondInvite, { groupId, accept: true, sharingLevel: "count" });
+    await wait(LEVEL_NOTICE_DELAY_MS);
+    expect(await told()).toEqual([BEN, CARA]);
+  });
+
+  test("changes in a row make one notice, with the last level, and none when it ends where it started", async () => {
+    const { wait, change, notices, told, pushes } = await setUp();
+    for (const level of ["everything", "count", "everything", "count"] as const) {
+      await change(level);
+      await wait(LEVEL_NOTICE_DELAY_MS - 1000);
+    }
+    expect(await told()).toEqual([]);
+    await wait(1000);
+    expect(await told()).toEqual([BEN, CARA]);
+    expect((await notices())[0].body).toMatch(/^It's now Count only: only whether you did your devotional\./);
+
+    await wait(LEVEL_NOTICE_GAP_MS);
+    await change("everything");
+    await change("count");
+    await wait(LEVEL_NOTICE_GAP_MS);
+    expect(await pushes()).toHaveLength(1);
+  });
+
+  test("a later change waits an hour after the last notice and takes the place of one not read", async () => {
+    const { t, wait, change, notices, told, pushes } = await setUp();
+    await change("count");
+    await wait(LEVEL_NOTICE_DELAY_MS);
+    await t.run(async (ctx) => {
+      for (const n of await ctx.db.query("notifications").collect()) {
+        if (n.userEmail === BEN) await ctx.db.patch("notifications", n._id, { read: true });
+      }
+    });
+    await change("everything");
+    await wait(LEVEL_NOTICE_GAP_MS - 1000);
+    expect(await pushes()).toHaveLength(1);
+    await wait(1000);
+    expect(await pushes()).toHaveLength(2);
+    // Ben read the first, so it stays in his list; Cara hadn't, so hers was replaced.
+    expect(await told()).toEqual([BEN, BEN, CARA]);
+    expect((await notices()).filter((n) => !n.read).map((n) => n.body.slice(0, 19))).toEqual(["It's now Everything", "It's now Everything"]);
+  });
+
+  test("someone with devotional reminders off finds it in their notifications but gets no push", async () => {
+    const { t, wait, change, told, pushes } = await setUp();
+    await t.run(async (ctx) => {
+      const user = await ctx.db.query("users").withIndex("email", (q) => q.eq("email", BEN)).unique();
+      if (user) await ctx.db.patch("users", user._id, { devotionalReminders: false });
+    });
+    await change("count");
+    await wait(LEVEL_NOTICE_DELAY_MS);
+    expect(await told()).toEqual([BEN, CARA]);
+    expect(await pushes()).toEqual([[CARA]]);
   });
 });

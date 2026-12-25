@@ -786,6 +786,15 @@ export default defineSchema({
     ownerEmail: v.string(),
     memberCount: v.number(),
     lastPokedAt: v.optional(v.number()),
+    // Telling members about a new sharing level: `jobId` is the notice waiting to go out, `sentAt` the last that did.
+    levelNotice: v.optional(
+      v.object({
+        toldLevel: devotionalSharingLevelValidator,
+        changedAt: v.number(),
+        jobId: v.optional(v.id("_scheduled_functions")),
+        sentAt: v.optional(v.number()),
+      })
+    ),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
