@@ -11,7 +11,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { BONFIRE_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
-import { panInto } from "../../lib/plainsBossCheck.mjs";
+import { panInto, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -71,16 +71,13 @@ const stepWith = async (page, key) => {
 };
 /** Walks with the arrow keys until the Warrior stands within NEAR of the bonfire's middle. */
 const walkToBonfire = async (page) => {
-  const before = await page.evaluate(() => window.seen.me.z);
-  await stepWith(page, "ArrowUp");
-  await page.waitForFunction((z) => Math.abs(window.seen.me.z - z) > 0.05, before, { timeout: 5000 });
-  const upIsMinusZ = (await page.evaluate(() => window.seen.me.z)) < before;
+  const minusZ = await upIsMinusZ(page);
   for (let tries = 0; tries < 200; tries++) {
     const me = await page.evaluate(() => window.seen.me);
     const dx = BONFIRE.x - me.x;
     const dz = BONFIRE.z - me.z;
     if (Math.hypot(dx, dz) <= NEAR) return true;
-    if (Math.abs(dz) > Math.abs(dx)) await stepWith(page, (dz < 0) === upIsMinusZ ? "ArrowUp" : "ArrowDown");
+    if (Math.abs(dz) > Math.abs(dx)) await stepWith(page, (dz < 0) === minusZ ? "ArrowUp" : "ArrowDown");
     else await stepWith(page, dx > 0 ? "ArrowRight" : "ArrowLeft");
   }
   return false;
