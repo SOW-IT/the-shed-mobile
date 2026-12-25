@@ -247,7 +247,7 @@ jobs:
         with:
           path: /tmp/metro-cache
           key: metro-web-${{ runner.os }}-${{ hashFiles('package-lock.json', 'babel.config.js') }}
-          restore-keys: ${{ github.event_name != 'push' && format('metro-web-{0}-', runner.os) || '' }}
+          restore-keys: ${{ github.ref != 'refs/heads/main' && format('metro-web-{0}-', runner.os) || '' }}
       - name: Restore the local Convex backend binary
         id: convex-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -386,6 +386,17 @@ jobs:
         env:
           VERIFY_SHARDS: ${{ needs.plan.outputs.verify-shards }}
         run: node scripts/verify-ci.mjs sweep --dir verify-shards
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: failure() && github.event_name == 'schedule'
+        with:
+          persist-credentials: false
+      - name: Post main's failed sweep to Google Chat
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+        run: node scripts/chat-notify.mjs main-sweep
 
   # The web half of scripts/verify.mjs, so nobody has to run it on the Mac:
   # the touched areas' checks (scripts/verify/checks/*.web.mjs) and their

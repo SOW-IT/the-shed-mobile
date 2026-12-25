@@ -142,6 +142,14 @@ describe("ci.yml and the main gate", () => {
     expect(ci).toMatch(/^ {2}schedule:\n {4}- cron: "\d+ [\d,]+ \* \* \*"$/m);
     expect(jobs.plan).toContain("id: sweep\n        if: github.event_name != 'push'\n");
     expect(jobs.plan).toContain("else\n            node scripts/sweep-plan.mjs --full\n");
+    expect(jobs["web-sweep"]).toContain(`if [ "$RUN" = "true" ]; then [ "$SWEEP" = "success" ]; else echo "Nothing to sweep."; fi\n`);
+    expect(jobs.sweep).toContain("restore-keys: ${{ github.ref != 'refs/heads/main' && format('metro-web-{0}-', runner.os) || '' }}\n");
+  });
+
+  test("a failed sweep of main posts to Google Chat, and a pull request's never does", () => {
+    const post = jobs["web-sweep"].slice(jobs["web-sweep"].indexOf("- name: Post main's failed sweep to Google Chat\n"));
+    expect(post).toContain("        if: failure() && github.event_name == 'schedule'\n");
+    expect(post).toContain("run: node scripts/chat-notify.mjs main-sweep\n");
   });
 
   test("no gated job is named like a required check", () => {

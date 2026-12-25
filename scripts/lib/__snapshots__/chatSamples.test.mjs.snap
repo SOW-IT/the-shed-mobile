@@ -829,6 +829,66 @@ exports[`a release whose checks failed on main (held back) > matches its snapsho
 }
 `;
 
+exports[`main-sweep failed > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "failure",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/error_red_48dp.png",
+            "subtitle": "Twice-daily screen check of main",
+            "title": "The SHED",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#d93025"><b>Screen check failed</b></font> · a merge since the last run may have broken a screen; the run's log and screenshots say which. Releases aren't held back",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "<a href="https://github.com/SOW-IT/the-shed-mobile/commit/e5ad3c9a11223344556677889900aabbccddeeff">e5ad3c9</a>",
+                    "topLabel": "Commit",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions/runs/1234567890",
+                          },
+                        },
+                        "text": "Open run",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "main-sweep",
+      },
+    ],
+    "fallbackText": "❌ The SHED Screen check failed: a merge since the last run may have broken a screen; the run's log and screenshots say which. Releases aren't held back",
+  },
+  "threadKey": undefined,
+}
+`;
+
 exports[`nightly staging build, built > matches its snapshot 1`] = `
 {
   "message": {

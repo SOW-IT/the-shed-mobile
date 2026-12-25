@@ -38,7 +38,7 @@ describe("merge queue triggers", () => {
   test("the review gate runs for a reviewer's words only, and nobody else's can take its place in the queue", () => {
     const { text } = byName("review-gate.yml");
     const reviewers = `contains(fromJSON('["coderabbitai[bot]", "greptile-apps[bot]"]'), github.event.comment.user.login || github.event.review.user.login)`;
-    expect(text.split(reviewers)).toHaveLength(3);
+    expect(text.replace(/\s+/g, " ")).toContain(`if: >- \${{ github.event_name == 'pull_request' || ((github.event_name != 'issue_comment' || github.event.issue.pull_request) && ${reviewers}) }}`);
     expect(text).toContain(`github.event_name != 'pull_request' && !${reviewers}\n    && format('-{0}', github.run_id)`);
   });
 

@@ -216,6 +216,17 @@ export const easStagingAutoMessage = ({ version, jobStatus, result, builds = [],
   });
 };
 
+export const mainSweepMessage = ({ sha, commitUrl, runUrl }) =>
+  chatCard({
+    id: "main-sweep",
+    subtitle: "Twice-daily screen check of main",
+    status: "failure",
+    label: "Screen check failed",
+    detail: "a merge since the last run may have broken a screen; the run's log and screenshots say which. Releases aren't held back",
+    facts: [commitFact(sha, commitUrl)],
+    buttons: [{ text: "Open run", url: runUrl }],
+  });
+
 const gb = (bytes) => (bytes / 1024 ** 3).toFixed(2);
 
 // From convex-usage-alert.mjs: bandwidth by deployment, prod file storage.
