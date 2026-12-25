@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.284] - 2026-12-26
+
+### Changed
+- test(plains): lining up on a monster no longer gets stuck by a wall (#1130)
+
 ## [2.17.283] - 2026-12-25
 
 ### Fixed
