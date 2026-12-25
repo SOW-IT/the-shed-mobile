@@ -8,6 +8,20 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.282] - 2026-12-25
+
+### Changed
+- **Adding a Convex file no longer runs every check.** The list of functions
+  Convex generates (`convex/_generated/api.d.ts`) stopped counting as a change
+  to the whole app. The file that was added decides which screens are checked.
+- **Each browser check job runs two sets of checks at once.** Checks of an app-wide or World change take about half as long.
+- **A new push to a PR starts its tests sooner.** The run it replaces now stops its main test job and Verify web's summary, where they used to run on and hold the new run up.
+
+### Fixed
+- **Absences and announcements follow a new email address.** After someone's email changed, their approved TWIG absences counted as "Absent without leave", and announcements scheduled to them by name skipped them.
+- **Snakes, Crossing, Dash and Slicer can be played offline on the web.** With no connection they said "Couldn't load the garden" unless you had opened them earlier in that visit. What they need now comes with the other offline games.
+- **Checks that play games offline no longer fail by chance.** They cut the connection once the first of the games' files had loaded; now they wait for all of them.
+
 ## [2.17.281] - 2026-12-25
 
 ### Changed

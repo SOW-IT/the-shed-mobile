@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { planSweep, readFeatureMap } from "./verifyPlan.mjs";
-import { ciSummaryMarkdown, formatCiPlan, mergeReports, packChecks, planCiVerify, readShardReports, runOrder, sweepVerdict, VERIFY_TOOLING } from "./verifyCi.mjs";
+import { ciSummaryMarkdown, formatCiPlan, mergeReports, packChecks, planCiVerify, readShardReports, runOrder, splitLanes, sweepVerdict, VERIFY_TOOLING } from "./verifyCi.mjs";
 
 const realMap = readFeatureMap();
 const realChecks = readdirSync(new URL("../verify/checks/", import.meta.url))
@@ -42,15 +42,15 @@ describe("packChecks", () => {
 
   test("the long checks land in different shards and every check lands once", () => {
     const names = ["a", "mahjong", "b", "hop", "c", "d"];
-    const shards = packChecks(names);
+    const shards = packChecks(names, { target: 330 });
     expect(shards.flat().sort()).toEqual([...names].sort());
     expect(shards.find((shard) => shard.includes("mahjong"))).not.toContain("hop");
   });
 
   test("never more shards than the cap or than there are checks", () => {
     expect(packChecks(["mahjong"], { repeat: 3 })).toEqual([["mahjong"]]);
-    // 30 usual checks are 900 s: three shards of about 330 s, and a short target hits the cap of eight.
-    expect(packChecks(Array.from({ length: 30 }, (_, i) => `check-${i}`)).length).toBe(3);
+    // 30 usual checks are 900 s: two shards of two lanes of about 330 s, and a short target hits the cap of eight.
+    expect(packChecks(Array.from({ length: 30 }, (_, i) => `check-${i}`)).length).toBe(2);
     expect(packChecks(Array.from({ length: 30 }, (_, i) => `check-${i}`), { target: 100 }).length).toBe(8);
   });
 
@@ -59,6 +59,22 @@ describe("packChecks", () => {
     // About 4,900 s of checks (13 Dec 2026) fill all eight: at the old cap of six the slowest shard ran 19 min.
     expect(shards.length).toBe(8);
     expect(shards.flat().sort()).toEqual([...realChecks].sort());
+  });
+});
+
+describe("splitLanes", () => {
+  const checks = ["person-card", "a", "mahjong", "hop", "b"].map((name) => ({ name, file: `${name}.web.mjs` }));
+
+  test("two lanes of about the same length, each in the order given, every check once", () => {
+    const lanes = splitLanes(checks, 2);
+    expect(lanes.map((lane) => lane.map(({ name }) => name))).toEqual([["hop", "b"], ["person-card", "a", "mahjong"]]);
+    expect(lanes.flat()).toEqual(expect.arrayContaining(checks));
+  });
+
+  test("one lane is the checks as they are, and no lane is empty", () => {
+    expect(splitLanes(checks, 1)).toEqual([checks]);
+    expect(splitLanes(checks.slice(0, 1), 2)).toEqual([checks.slice(0, 1)]);
+    expect(splitLanes([], 2)).toEqual([]);
   });
 });
 
@@ -84,8 +100,8 @@ describe("planCiVerify", () => {
     ]);
     // ios-only has no web check file.
     expect(result.checks).toEqual([{ name: "hop", repeat: 1 }, { name: "coins", repeat: 1 }]);
-    // 160 s and 30 s fit one job of about 330 s.
-    expect(argsOf(result, "checks-1")).toBe("--no-ios --built --full --no-before --skip static,fingerprint,routes --check hop,coins");
+    // Two checks, so two lanes side by side.
+    expect(argsOf(result, "checks-1")).toBe("--no-ios --built --full --no-before --lanes 2 --skip static,fingerprint,routes --check hop,coins");
     expect(argsOf(result, "checks-2")).toBeUndefined();
   });
 

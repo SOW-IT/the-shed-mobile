@@ -15,6 +15,7 @@
     ".vscode/**",
     "LICENSE",
     "convex/_generated/ai/**",
+    "convex/_generated/api.d.ts",
     "convex/cleanup.ts",
     "convex/storageBackup.ts",
     "docs/**",
