@@ -20,6 +20,7 @@ export const VERIFY_TOOLING = [
   ".github/workflows/ci.yml",
   "scripts/verify.mjs",
   "scripts/verify-ci.mjs",
+  "scripts/serve-web.mjs",
   "scripts/sweep.mjs",
   "scripts/sweep-seed.mjs",
   "scripts/lib/diffFiles.mjs",
@@ -88,27 +89,22 @@ const MAX_CHECK_SHARDS = 8;
 const CHANGED_CHECK_REPEAT = 3;
 
 /**
- * Seconds a signed-in screen takes in a CI job: loading, holding still, two
- * identical frames and the tap-target audit, with the signed-out pass open
- * beside it. 5.3 s in #741's first run (sweep shard 1: 78 signed-in screens
- * in 448 s, 27 signed-out ones in 178 s beside them); a little over that
- * for the first screens Metro builds.
+ * Seconds a signed-in screen takes to open, settle and be photographed from a
+ * build (verify --built): 2.4 measured on four cores, 25 Dec 2026. From Metro
+ * it was 7 to 9.5.
  */
-const SCREEN_SECONDS = 6;
+const SCREEN_SECONDS = 3;
 /**
- * Seconds of screens one job opens, before and after together. With about
- * 4.5 min of setup, two backends and two Metro starts, a job ends at about
- * 8.5 min, next to the `ci` job's 8.
+ * Seconds of screens one job opens. Before its first screen a job spends
+ * about 2 min on setup, the backend and the build, so it ends within 5 min.
  */
-const SCREEN_JOB_SECONDS = 240;
+const SCREEN_JOB_SECONDS = 150;
 /**
- * At most this many screen shards. A core change opens every route as four
- * roles before and after: at the sweep's 6 jobs (sweepShards.mjs) each one
- * ran 25-30 min, the slowest part of CI on about half the PRs of 1-2 Dec
- * 2026, and #740's overran its 30-minute limit. At 9 it is about 15 min a
- * job, and fewer runner-minutes in all than 6 jobs of 28.
+ * At most this many screen shards. A core change needs five (204 routes, 25
+ * Dec 2026). From Metro, before and after, it was nine of about 30 min each:
+ * 42% of all of CI's machine time.
  */
-const MAX_SCREEN_SHARDS = 9;
+const MAX_SCREEN_SHARDS = 8;
 
 const unique = (items) => [...new Set(items)];
 const secondsOf = (name) => CHECK_SECONDS[name] ?? USUAL_CHECK_SECONDS;
@@ -159,8 +155,9 @@ const SAFE_NAME = /^[\w-]+$/;
  *   isn't a change to verify's code: it runs the Plains' checks, whose
  *   fighters it adds, and whatever else the diff touches.
  * - Screens: each route of those areas, before (the base) and after, as
- *   signed out and admin (four roles for a core change), with the visual
- *   verdict. A change to verify's code alone renders one small area.
+ *   signed out and admin, with the visual verdict. A core change opens every
+ *   route after only, as all four roles. A change to verify's code alone
+ *   renders one small area.
  *
  * - The sweep: on a PR the Web sweep opens the same routes as these screens
  *   (planSweep plans from the same map), as all four roles, after only. When
@@ -199,21 +196,24 @@ export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [], seedOn
     ...changedChecks.map((name) => `changed check: ${name} (runs ${CHANGED_CHECK_REPEAT} times in a row)`),
   ];
   const shards = [];
-  const add = (id, name, args) => shards.push({ id, name, args: ["--no-ios", ...args].join(" ") });
+  const add = (id, name, args) => shards.push({ id, name, args: ["--no-ios", "--built", ...args].join(" ") });
 
   // Screens. The first shard also compares the native fingerprint.
-  // A route's screens that take a job's time: its signed-in roles before, and
-  // after (all four roles when it stands in for the sweep). The signed-out
-  // screens open side by side with them (scripts/sweep.mjs), so they add
-  // next to nothing.
-  const before = plan.tier === "full" ? 3 : 1;
-  const after = plan.tier === "full" || coversSweep ? 3 : 1;
-  const screenSeconds = plan.routes.length * (before + after) * SCREEN_SECONDS;
+  // After a core change every screen may differ, so the before pass could
+  // never fail one (visualVerdict.mjs, judgeScreens): it is left out, and with
+  // nothing to compare, the four roles open side by side
+  // (sweep.mjs --roles-together) and a route takes one screen's time.
+  // Otherwise a route takes its signed-in roles before, and after (all four
+  // when it stands in for the sweep), one after another. The signed-out
+  // screens open beside them, so they add next to nothing.
+  const compared = plan.tier !== "full";
+  const turns = compared ? 1 + (coversSweep ? 3 : 1) : 1;
+  const screenSeconds = plan.routes.length * turns * SCREEN_SECONDS;
   const screenShards = plan.routes.length > 0 ? Math.min(MAX_SCREEN_SHARDS, Math.ceil(screenSeconds / SCREEN_JOB_SECONDS)) : 0;
   for (let i = 1; i <= screenShards; i++) {
     const skip = i === 1 ? "static,checks" : "static,checks,fingerprint";
     add(`screens-${i}`, screenShards === 1 ? "screens" : `screens ${i} of ${screenShards}`, [
-      "--before", "--skip", skip, ...(coversSweep ? ["--all-roles"] : []), ...(screenShards > 1 ? ["--route-shard", `${i}/${screenShards}`] : []),
+      compared ? "--before" : "--no-before", "--skip", skip, ...(coversSweep ? ["--all-roles"] : []), ...(screenShards > 1 ? ["--route-shard", `${i}/${screenShards}`] : []),
     ]);
   }
   const canary = screenShards === 0 && tooling.length > 0 && map.areas[CANARY_AREA] ? CANARY_AREA : null;

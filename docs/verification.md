@@ -206,18 +206,24 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
 2. **Verify shard (…)** jobs run side by side, each one
    `node scripts/verify.mjs --base HEAD^1 --no-ios …` on the PR merged with
    its base, against its own local backend:
+   - Every job opens a **build** of the web app (`--built`), made as the live
+     site's is, not Metro: about 2.5 s a screen instead of 7 to 9.5 (25 Dec
+     2026). A build has no React development warnings; the Web sweep on
+     `main` still runs on Metro and fails on them.
    - *screens* jobs render the touched areas' routes **before** (the base)
-     **and after**, and judge each pair (see "Visual verdicts"). When those
+     **and after**, and judge each pair (see "Visual verdicts"). A core change
+     has no before pass: every screen may differ after one, so the pair could
+     never fail, and its four roles open side by side. When those
      routes are every route the Web sweep would open (any PR that doesn't
      change the sweep's own scripts), the after pass opens them as all four
      roles (`--all-roles`) and is the PR's sweep: the sweep's own jobs don't
-     run. The before pass stays signed out and admin (four roles for a core
-     change), and the after-only roles' screens are "new". A route opens 6
+     run. The before pass stays signed out and admin, and the after-only
+     roles' screens are "new". A route opens 6
      times instead of 8 (2 before, 2 after, 4 in the sweep). The signed-out
      screens open side by side with the signed-in ones, in a browser context
      of their own (`scripts/sweep.mjs`), so a job's length is its signed-in
-     screens, at about 6 s each on a runner. The routes are sliced across up
-     to nine jobs of about 4 minutes of those (`--route-shard i/n`), a
+     screens. The routes are sliced across up to eight jobs of about two and
+     a half minutes of those (`--route-shard i/n`), a
      screen landing in the same job whichever roles a pass opens.
    - *checks* jobs run the touched areas' web checks
      (`scripts/verify/checks/<name>.web.mjs`), dealt into jobs of about
@@ -297,8 +303,8 @@ build the bundle) and `checks`. `--skip routes` and `--route-shard` are for
 web runs (`--no-ios`): the iOS checks start from the route flow's sign-in.
 
 ```bash
-node scripts/verify.mjs --no-ios --full --no-before --skip static,fingerprint,routes --check mahjong
-node scripts/verify.mjs --no-ios --before --skip static,checks --route-shard 1/2
+node scripts/verify.mjs --no-ios --built --full --no-before --skip static,fingerprint,routes --check mahjong
+node scripts/verify.mjs --no-ios --built --before --skip static,checks --route-shard 1/2
 ```
 
 In CI the servers keep Metro's cache, which the workflow restores
