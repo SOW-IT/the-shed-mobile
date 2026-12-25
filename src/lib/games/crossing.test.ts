@@ -1,3 +1,4 @@
+// @module-tag simulation
 import { describe, expect, test } from "vitest";
 import { CURRENT_GAME_VERSION, MAX_RUN_MS, SCORE_LIMITS, scoreProblem } from "../../../shared/games";
 import { isValidLook } from "../../../shared/world";

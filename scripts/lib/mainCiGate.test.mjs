@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { mainCiGate } from "./mainCiGate.mjs";
@@ -71,18 +72,32 @@ describe("ci.yml and the main gate", () => {
     expect(jobs.ci.match(/if: \$\{\{ !cancelled\(\) && steps\.install\.outcome == 'success' \}\}/g)).toHaveLength(5);
     const start = jobs.ci.indexOf("node scripts/ci-alongside.mjs start");
     const tests = jobs.ci.indexOf("npx vitest run --coverage");
-    const uncovered = jobs.ci.indexOf("npx vitest run --exclude 'convex/**' --exclude 'shared/**'\n");
-    const games = jobs.ci.indexOf("npx vitest run --tagsFilter=simulation $files\n");
+    const uncovered = jobs.ci.indexOf("npx vitest run --tagsFilter='!simulation' --exclude 'convex/**' --exclude 'shared/**'\n");
+    const games = jobs.ci.indexOf("npx vitest run --tagsFilter=simulation $CHANGED $files\n");
     const wait = jobs.ci.indexOf("node scripts/ci-alongside.mjs wait");
     expect(start).toBeGreaterThan(-1);
     expect(start < tests && tests < uncovered && uncovered < games && games < wait).toBe(true);
     // Tests outside what coverage measures run without it, in a step of their own. The two steps leave out different
-    // folders, so no test is left out of both. What the first leaves out by tag, the third runs.
+    // folders, so no test is left out of both. What they leave out by tag, the third runs: all of it off a PR.
     expect(jobs.ci).toContain("npx vitest run --coverage --tagsFilter='!simulation' --exclude 'src/**' --exclude 'scripts/**'\n");
-    expect(jobs.ci).toContain("files=\"$(grep -rlw --include='*.test.*' simulation convex shared)\"\n");
+    expect(jobs.ci).toContain(`files="$(grep -rlE --include='*.test.*' '^// @module-tag simulation$|tags: \\["simulation"\\]' convex shared src scripts)"\n`);
+    expect(jobs.ci).toContain("CHANGED: ${{ github.event_name == 'pull_request' && '--changed=HEAD^1' || '' }}\n");
+    expect(jobs.ci).toContain("fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}\n");
     expect(jobs.ci.match(/npx vitest run/g)).toHaveLength(3);
     // Coverage thresholds are checked here, on the whole suite.
     expect(jobs.ci).not.toContain("COVERAGE_THRESHOLDS");
+  });
+
+  // The other two steps skip a tagged test, so one the third step's search misses would run nowhere, and nothing would fail.
+  test("the simulated games step finds every test that carries the tag", () => {
+    const [, pattern, folders] = ci.match(/grep -rlE --include='\*\.test\.\*' '(.+)' ([a-z ]+)\)"/);
+    const tagged = execFileSync("git", ["ls-files", "*.test.*"], { encoding: "utf8" })
+      .split("\n")
+      .filter((file) => file && file !== "scripts/lib/mainCiGate.test.mjs")
+      .filter((file) => /@module-tag\s+simulation|\btags:[^\n]*simulation/.test(readFileSync(file, "utf8")));
+    expect(tagged.length).toBeGreaterThan(10);
+    const missed = tagged.filter((file) => !folders.split(" ").includes(file.split("/")[0]) || !new RegExp(pattern, "m").test(readFileSync(file, "utf8")));
+    expect(missed).toEqual([]);
   });
 
   test("the sweep shards still run when the gate was skipped, unless a PR's verify screens stand in for them", () => {
