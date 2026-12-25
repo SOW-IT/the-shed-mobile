@@ -59,7 +59,14 @@ describe("ci.yml and the main gate", () => {
   test("the two required checks are skipped, not failed, when the gate hands over", () => {
     expect(jobs.ci).toMatch(/^ {4}needs: \[main-gate\]$/m);
     expect(jobs["web-sweep"]).toMatch(/^ {4}needs: \[main-gate, /m);
-    expect(jobs.ci).toContain(`\n    if: \${{ always() && ${GATE} }}\n`);
+    expect(jobs.ci).toContain(`\n    if: \${{ !(cancelled() && github.event_name != 'push') && ${GATE} }}\n`);
+  });
+
+  // A PR's next run waits for the replaced one's jobs to end, so only one of them goes on after a cancel. That one has
+  // to: a skipped required check passes, so a run someone cancelled after its `ci` would let the PR merge.
+  test("a replaced run stops at once, and a cancelled one still can't pass", () => {
+    const goesOn = Object.keys(jobs).filter((id) => /^ {4}if: .*always\(\)/m.test(jobs[id]));
+    expect(goesOn).toEqual(["web-sweep"]);
   });
 
   test("ci does every check itself, each running after a failed one, so one run reports them all", () => {

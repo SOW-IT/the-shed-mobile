@@ -81,9 +81,12 @@ jobs:
   # `npm ci`: about 1.7 min of tests a shard, against the org's 20 jobs at
   # once that six open PRs queued behind (30 Nov). Every check runs even when one before it failed, so one run
   # reports them all; the job fails if any did.
+  #
+  # A PR's next run waits for the one it replaces to end, so this stops with it. Under always() it went on, or waited
+  # for a machine first: 90 of 400 PR runs were replaced, and held the next one up 7 min on average (25 Dec 2026).
   ci:
     needs: [main-gate]
-    if: ${{ always() && needs.main-gate.outputs.run != 'false' }}
+    if: ${{ !(cancelled() && github.event_name != 'push') && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -349,7 +352,9 @@ jobs:
     needs: [main-gate, plan, sweep, verify-shard]
     # On main, skipped when a newer commit's sweep took this one's place (or
     # someone cancelled it): it isn't a broken screen. A shard that ran out of
-    # time failed, and shows red. A pull request's cancelled sweep still fails.
+    # time failed, and shows red. A pull request's cancelled sweep still fails:
+    # the ruleset takes a skipped check for a pass, so without always() a run
+    # someone cancelled would let its PR merge.
     if: ${{ always() && needs.main-gate.outputs.run != 'false' && !(github.event_name == 'push' && needs.sweep.result == 'cancelled') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -494,7 +499,7 @@ jobs:
   verify-web:
     name: Verify web (area checks, before and after)
     needs: [plan, verify-shard]
-    if: always() && github.event_name == 'pull_request'
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
