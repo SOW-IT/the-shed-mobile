@@ -27,6 +27,7 @@ describe("push deep links", () => {
     expect(isAllowedDeepLink("/devotionals")).toBe(true);
     expect(isAllowedDeepLink("/devotionals/2026-11-25")).toBe(true);
     expect(isAllowedDeepLink("/devotionals/groups/abc123")).toBe(true);
+    expect(isAllowedDeepLink("/devotionals/groups/abc123?sharing=1")).toBe(true);
     expect(isAllowedDeepLink("/devotionalsx")).toBe(false);
   });
 

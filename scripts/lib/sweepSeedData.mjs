@@ -290,6 +290,7 @@ export const LAYER3_DEADEYE = 324;
 // it. The check learns Claw Barrage, so one a run on each of web and iOS (the iOS check is person 500 + its ATTEMPT).
 export const LAYER3_READY_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 326 + i);
 export const LAYER3_READY_IOS_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 501 + i);
+export const MASTERY_READY_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 460 + i);
 export const LAYER3_WALLER = 325;
 // The Rogue's layer 3 (plains-rogue-layer3): one on the Triple Stab, Shadow Step and Blade Storm paths with Flurry, Twin
 // Shadows and Cyclone at rank 2, one on the others with Assassinate, Smoke Screen and Barbed Volley. The check casts
@@ -468,11 +469,15 @@ export const METRO_FOUR_IOS_PERSON = 321;
 export const METRO_FOUR_LEVEL = 74;
 /** The Metro 4's arrival spot (PLAINS.metro4.start, which a test pins). */
 export const METRO_FOUR_LAST = { lastPlace: "metro4", lastX: 14.5, lastZ: 2 };
+export const CLOUDTOP_PERSON = 480;
+export const CLOUDTOP_LAST = { lastPlace: "cloudtop", lastX: 0, lastZ: 8.5 };
 // The Terraces check's fighters (plains-terraces, web and iOS): Lv. 43 Warriors. No gate leads to The Blossom Terraces
 // yet and they aren't on the World map, so each was last in one of them and the World puts them back there. The web one
 // walks through all four from The Terraces 1; Maestro can't walk, so iOS has one in each map (TERRACES_IOS_PEOPLE).
 export const TERRACES_PERSON = 600;
 export const TERRACES_IOS_PEOPLE = [601, 602, 603, 604];
+/** One in each map for the check that fights the monsters (plains-terraces-monsters), with elixirs to last it. */
+export const TERRACES_FIGHT_PEOPLE = [605, 606, 607, 608];
 export const TERRACES_LEVEL = 43;
 /** Each map's arrival spot (PLAINS.terraces1.start and on, which a test pins). */
 export const TERRACES_LAST = [
@@ -481,7 +486,7 @@ export const TERRACES_LAST = [
   { lastPlace: "terraces3", lastX: 7, lastZ: 15.6 },
   { lastPlace: "terraces4", lastX: 0, lastZ: 8.8 },
 ];
-const TERRACES_FIGHTERS = [{ i: TERRACES_PERSON, last: TERRACES_LAST[0] }, ...TERRACES_IOS_PEOPLE.map((i, n) => ({ i, last: TERRACES_LAST[n] }))];
+const TERRACES_FIGHTERS = [{ i: TERRACES_PERSON, last: TERRACES_LAST[0] }, ...[TERRACES_IOS_PEOPLE, TERRACES_FIGHT_PEOPLE].flatMap((people) => people.map((i, n) => ({ i, last: TERRACES_LAST[n] })))];
 /** GEAR["sunforged-helmet"].price, which the test pins. */
 export const CAVE_CAMP_HELMET = 280;
 export const CAVE_CAMP_COINS = CAVE_CAMP_HELMET + (MAX_REPEAT - 1) * (CAVE_CAMP_HELMET - Math.floor(CAVE_CAMP_HELMET / 2));
@@ -613,6 +618,7 @@ const LAYER3_THORNS_ROW = { level: 45, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED,
 const LAYER3_RALLY_ROW = { level: 45, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobUpgrades: [{ id: "whirlwind", level: 5 }, { id: "trample", level: 5 }, { id: "warcry", level: 5 }, { id: "tempest", level: 2 }, { id: "batteringram", level: 2 }, { id: "rallyingcry", level: 2 }] };
 const UPGRADE_WHIRLER_ROW = { level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobUpgrades: [{ id: "whirlwind", level: 2 }, { id: "trample", level: 2 }, { id: "warcry", level: 2 }] };
 const LAYER3_READY_ROW = { level: 45, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "tripleclaw", level: 5 }, { id: "warp", level: 5 }, { id: "guardianlight", level: 3 }] };
+const MASTERY_READY_ROW = { level: 50, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: ["tripleclaw", "warp", "guardianlight", "clawbarrage", "singularity"].map((id) => ({ id, level: 5 })) };
 const LAYER3_CLAW_ROW = { level: 45, hp: 40, ...MAGE_KIT, jobSkills: MAGE_MAXED, jobUpgrades: [{ id: "tripleclaw", level: 5 }, { id: "warp", level: 5 }, { id: "guardianlight", level: 5 }, { id: "clawbarrage", level: 2 }, { id: "singularity", level: 2 }, { id: "lifeward", level: 2 }] };
 const LAYER3_DEADEYE_ROW = { level: 45, ...ARCHER_KIT, jobSkills: ARCHER_MAXED, jobUpgrades: [{ id: "tripleshot", level: 5 }, { id: "pinningshot", level: 5 }, { id: "fallingstar", level: 5 }, { id: "deadeye", level: 2 }, { id: "nailingshot", level: 2 }, { id: "starfall", level: 2 }] };
 const LAYER3_WALLER_ROW = { level: 45, ...ARCHER_KIT, jobSkills: ARCHER_MAXED, jobUpgrades: [{ id: "piercingarrow", level: 5 }, { id: "scattershot", level: 5 }, { id: "arrowstorm", level: 5 }, { id: "ballistabolt", level: 2 }, { id: "suppressingfire", level: 2 }, { id: "stormwall", level: 2 }] };
@@ -676,6 +682,7 @@ const plainsRows = (now) => [
   ...LAYER3_CLAWS.map((i) => plainsRow(person(i).email, now, { ...LAYER3_CLAW_ROW, jobSince: now - DAY })),
   ...LAYER3_PYROS.map((i) => plainsRow(person(i).email, now, { ...LAYER3_PYRO_ROW, jobSince: now - DAY })),
   plainsRow(person(LAYER3_DEADEYE).email, now, { ...LAYER3_DEADEYE_ROW, jobSince: now - DAY }),
+  ...MASTERY_READY_PEOPLE.map((i) => plainsRow(person(i).email, now, { ...MASTERY_READY_ROW, jobSince: now - DAY })),
   ...[...LAYER3_READY_PEOPLE, ...LAYER3_READY_IOS_PEOPLE].map((i) => plainsRow(person(i).email, now, { ...LAYER3_READY_ROW, jobSince: now - DAY })),
   plainsRow(person(LAYER3_WALLER).email, now, { ...LAYER3_WALLER_ROW, jobSince: now - DAY }),
   plainsRow(person(LAYER3_CYCLONE).email, now, { ...LAYER3_CYCLONE_ROW, jobSince: now - DAY }),
@@ -723,8 +730,8 @@ const plainsRows = (now) => [
   ...[METRO_PERSON, METRO_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: METRO_LEVEL, job: "warrior", gear: { "sunforged-greatsword": 1, "crystal-helmet": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", helmet: "crystal-helmet", body: "sunforged-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[METRO_TWO_PERSON, METRO_TWO_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: METRO_TWO_LEVEL, job: "warrior", gear: { "sunforged-greatsword": 1, "crystal-helmet": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", helmet: "crystal-helmet", body: "sunforged-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[...RANKS_BACK_PEOPLE, ...RANKS_BACK_IOS_PEOPLE].map((i) => plainsRow(person(i).email, now, { level: 30, ...WARRIOR_KIT, oldRanks: true, jobSkills: [{ id: "cleave", level: 10 }, { id: "rush", level: 10 }, { id: "ironwall", level: 6 }], jobSince: now - DAY })),
-  ...[METRO_FOUR_PERSON, METRO_FOUR_IOS_PERSON, MINI_BOSS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 1000, ...BOSS_FIGHTER_POTIONS, level: METRO_FOUR_LEVEL, job: "warrior", gear: { "railsteel-greatsword": 1, "railsteel-helmet": 1, "railsteel-plate": 1 }, equipped: { sword: "railsteel-greatsword", helmet: "railsteel-helmet", body: "railsteel-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
-  ...TERRACES_FIGHTERS.map(({ i }) => plainsRow(person(i).email, now, { kills: 600, level: TERRACES_LEVEL, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobSince: now - DAY })),
+  ...[METRO_FOUR_PERSON, METRO_FOUR_IOS_PERSON, MINI_BOSS_PERSON, CLOUDTOP_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 1000, ...BOSS_FIGHTER_POTIONS, level: METRO_FOUR_LEVEL, job: "warrior", gear: { "railsteel-greatsword": 1, "railsteel-helmet": 1, "railsteel-plate": 1 }, equipped: { sword: "railsteel-greatsword", helmet: "railsteel-helmet", body: "railsteel-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
+  ...TERRACES_FIGHTERS.map(({ i }) => plainsRow(person(i).email, now, { kills: 600, ...BOSS_FIGHTER_POTIONS, level: TERRACES_LEVEL, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobSince: now - DAY })),
   ...[METRO_THREE_PERSON, METRO_THREE_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 1000, ...BOSS_FIGHTER_POTIONS, level: METRO_THREE_LEVEL, job: "warrior", gear: { "railsteel-greatsword": 1, "railsteel-helmet": 1, "railsteel-plate": 1 }, equipped: { sword: "railsteel-greatsword", helmet: "railsteel-helmet", body: "railsteel-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[CAVE_CAMP_PERSON, CAVE_CAMP_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: 60, job: "warrior", gear: { "sunforged-greatsword": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", body: "sunforged-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[CAVERNS_DEEP_PERSON, CAVERNS_DEEP_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_DEEP_LEVEL, job: "warrior", ...CAVERNS_DEEP_KIT, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
@@ -795,6 +802,7 @@ export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = t
       ...[METRO_TWO_PERSON, METRO_TWO_IOS_PERSON].map((i) => ({ email: person(i).email, name: person(i).name, lastSeenAt: now - DAY, ...METRO_TWO_LAST })),
       ...[METRO_THREE_PERSON, METRO_THREE_IOS_PERSON].map((i) => ({ email: person(i).email, name: person(i).name, lastSeenAt: now - DAY, ...METRO_THREE_LAST })),
       ...[METRO_FOUR_PERSON, METRO_FOUR_IOS_PERSON].map((i) => ({ email: person(i).email, name: person(i).name, lastSeenAt: now - DAY, ...METRO_FOUR_LAST })),
+      { email: person(CLOUDTOP_PERSON).email, name: person(CLOUDTOP_PERSON).name, lastSeenAt: now - DAY, ...CLOUDTOP_LAST },
       ...[TEMPLE_LEADER, TEMPLE_FRIEND].map((i) => ({ email: person(i).email, name: TEMPLE_NAMES[i], lastSeenAt: now - DAY, ...OUTPOST_LAST })),
       ...[QUARRY_LEADER, QUARRY_FRIEND].map((i) => ({ email: person(i).email, name: QUARRY_NAMES[i], lastSeenAt: now - DAY, ...LANTERN_CAMP_LAST })),
       ...[CELLAR_LEADER, CELLAR_FRIEND].map((i) => ({ email: person(i).email, name: CELLAR_NAMES[i], lastSeenAt: now - DAY, ...PLAINS_ONE_LAST })),

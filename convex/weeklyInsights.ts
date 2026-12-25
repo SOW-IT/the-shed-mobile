@@ -86,7 +86,7 @@ const GATHER_CHUNK = 20;
 const PEOPLE_CHUNK = 300;
 const INDEX_WEEKLIES_WEEKS = 60;
 const NEVER = Number.MAX_SAFE_INTEGER;
-export const VIEW_VERSION = 8;
+export const VIEW_VERSION = 9;
 
 export async function readSettings(
   ctx: QueryCtx
@@ -324,13 +324,22 @@ const personValidator = v.object({
   info: personInfo,
 });
 
-export async function resolvePeople(ctx: QueryCtx, keys: string[], years: number[]): Promise<WeeklyPerson[]> {
+export const profilesIn = (ctx: QueryCtx, year: number) =>
+  ctx.db
+    .query("staffProfiles")
+    .withIndex("by_year", (q) => q.eq("year", year))
+    .take(MAX_PROFILES_PER_YEAR);
+
+/** `read` is a year's profiles the caller has already read. */
+export async function resolvePeople(
+  ctx: QueryCtx,
+  keys: string[],
+  years: number[],
+  read = new Map<number, Doc<"staffProfiles">[]>()
+): Promise<WeeklyPerson[]> {
   const profileByMemberYear = new Map<string, Doc<"staffProfiles">>();
   for (const year of years) {
-    const profiles = await ctx.db
-      .query("staffProfiles")
-      .withIndex("by_year", (q) => q.eq("year", year))
-      .take(MAX_PROFILES_PER_YEAR);
+    const profiles = read.get(year) ?? (await profilesIn(ctx, year));
     for (const p of profiles) {
       if (p.memberId && isAssigned(p)) profileByMemberYear.set(`${p.memberId}:${year}`, p);
     }

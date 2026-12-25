@@ -43,12 +43,13 @@ const armourAt = (level: number, slot: "helmet" | "body") =>
     .reduce<GearId | null>((best, id) => (best === null || GEAR[id].level > GEAR[best].level ? id : best), null);
 
 describe("mini bosses: a big one of a map's own monsters (Daniel, 24 Dec 2026)", () => {
-  test("every map with monsters has either a final boss or a mini boss, never both; The Outpost, The Lantern Camp, The Sunken Temple and The Terraces (not open yet) have neither", () => {
+  test("every map with monsters has either a final boss or a mini boss, never both; The Outpost, The Lantern Camp, The Sunken Temple and a map not open yet have neither", () => {
     for (const map of PLAINS_MAPS) {
-      const hunting = HUNTING_MAPS.includes(map);
+      // The Terraces' bosses come in the PR after their monsters, which takes the closed maps out of this again.
+      const hunting = HUNTING_MAPS.includes(map) && !isClosed(map);
       expect(Number(PLAINS[map].boss !== undefined) + Number(miniOn(map) !== undefined), map).toBe(hunting ? 1 : 0);
     }
-    expect(MINI_MAPS).toHaveLength(20);
+    expect(MINI_MAPS).toHaveLength(21);
   });
 
   test("none comes to The Sunken Temple, and none is among its monsters: its idol and arms are its only bosses", () => {
@@ -90,7 +91,7 @@ describe("mini bosses: a big one of a map's own monsters (Daniel, 24 Dec 2026)",
       expect(big.spoil.chance, kind).toBeGreaterThan(plain.spoil.chance);
       expect(big.chaseSpeed, kind).toBeLessThan(plain.chaseSpeed);
     }
-    expect(new Set(Object.values(MINI_BOSSES).map((spec) => spec.map)).size).toBe(20);
+    expect(new Set(Object.values(MINI_BOSSES).map((spec) => spec.map)).size).toBe(21);
   });
 
   test.each(MINI_MAPS)("%s: about 20 to 30 seconds alone at the map's level: 17 to 27 of them hitting it, the rest getting out of its way", (map) => {
@@ -295,6 +296,6 @@ describe("what a mini boss is worth", () => {
 
 test("a phone that doesn't say it knows them is never shown one, and can't be hurt by one", () => {
   const minis = MINI_MAPS.map(mini);
-  expect(unseenBy("2.17.231", true).filter((kind) => minis.some((m) => m === kind))).toHaveLength(20);
+  expect(unseenBy("2.17.231", true).filter((kind) => minis.some((m) => m === kind))).toHaveLength(21);
   expect(unseenBy("2.17.231", true, true).filter(isMiniKind)).toEqual([]);
 });

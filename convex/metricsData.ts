@@ -128,6 +128,7 @@ export const viewBlockValidator = v.union(
     stacked: v.boolean(),
     axisMax: v.optional(v.number()),
     keepZeros: v.optional(v.boolean()),
+    hideTotals: v.optional(v.boolean()),
     line: v.optional(
       v.object({ key: v.string(), colour: v.string(), values: v.array(v.union(v.number(), v.null())) })
     ),
@@ -142,6 +143,8 @@ export const viewBlockValidator = v.union(
   v.object({
     type: v.literal("breakdown"),
     title: v.string(),
+    unit: v.optional(v.string()),
+    max: v.optional(v.number()),
     rows: v.array(v.object({ label: v.string(), value: v.number(), colour: v.optional(v.string()) })),
   }),
   v.object({

@@ -340,11 +340,65 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     aspect: 1,
     width: 1.2,
   },
+  "cloud-lamb": {
+    source: require("../../../assets/images/plains/cloud-lamb.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/cloud-lamb-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.7,
+  },
+  "sky-ray": {
+    source: require("../../../assets/images/plains/sky-ray.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/sky-ray-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.9,
+  },
+  thunderhead: {
+    source: require("../../../assets/images/plains/thunderhead.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/thunderhead-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.7,
+  },
   "runaway-engine": {
     source: require("../../../assets/images/plains/runaway-engine.png") as ImageSourcePropType,
     dying: require("../../../assets/images/plains/runaway-engine-dying.png") as ImageSourcePropType,
     aspect: 1,
     width: 3.6,
+  },
+  "blossom-hare": {
+    source: require("../../../assets/images/plains/blossom-hare.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/blossom-hare-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.25,
+  },
+  "stray-kite": {
+    source: require("../../../assets/images/plains/stray-kite.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/stray-kite-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.45,
+  },
+  "lantern-keeper": {
+    source: require("../../../assets/images/plains/lantern-keeper.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/lantern-keeper-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.35,
+  },
+  "drum-panda": {
+    source: require("../../../assets/images/plains/drum-panda.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/drum-panda-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.5,
+  },
+  "tile-gecko": {
+    source: require("../../../assets/images/plains/tile-gecko.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/tile-gecko-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.55,
+  },
+  "petal-mantis": {
+    source: require("../../../assets/images/plains/petal-mantis.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/petal-mantis-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.65,
   },
   "idol-slam": {
     source: require("../../../assets/images/plains/idol-slam.png") as ImageSourcePropType,
@@ -419,7 +473,7 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
 };
 
 /** The Beach has no final boss: its mini bosses are measured against The Forest's, which it opens off. */
-const BOSS_AREA: Partial<Record<string, string>> = { beach: "forest" };
+const BOSS_AREA: Partial<Record<string, string>> = { beach: "forest", cloudtop: "mountains" };
 const areaOf = (map: PlainsMap) => map.replace(/\d+$/, "");
 /** The final boss a mini boss is kept smaller than: the one of its own area. */
 export const areaBossOf = (of: MiniOf): ListedKind => {
@@ -488,7 +542,16 @@ export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
   "rusty-segment": require("../../../assets/images/plains/rusty-segment.png") as ImageSourcePropType,
   "brass-cog": require("../../../assets/images/plains/brass-cog.png") as ImageSourcePropType,
   "spark-coil": require("../../../assets/images/plains/spark-coil.png") as ImageSourcePropType,
+  "cloud-wool": require("../../../assets/images/plains/cloud-wool.png") as ImageSourcePropType,
+  "silver-fin": require("../../../assets/images/plains/silver-fin.png") as ImageSourcePropType,
+  "bottled-thunder": require("../../../assets/images/plains/bottled-thunder.png") as ImageSourcePropType,
   "engine-whistle": require("../../../assets/images/plains/engine-whistle.png") as ImageSourcePropType,
+  "blossom-tuft": require("../../../assets/images/plains/blossom-tuft.png") as ImageSourcePropType,
+  "kite-ribbon": require("../../../assets/images/plains/kite-ribbon.png") as ImageSourcePropType,
+  "lantern-wick": require("../../../assets/images/plains/lantern-wick.png") as ImageSourcePropType,
+  "drum-skin": require("../../../assets/images/plains/drum-skin.png") as ImageSourcePropType,
+  "roof-tile": require("../../../assets/images/plains/roof-tile.png") as ImageSourcePropType,
+  "petal-blade": require("../../../assets/images/plains/petal-blade.png") as ImageSourcePropType,
 };
 
 export const SUGAR_CUBE = require("../../../assets/images/plains/cellar-sugar.png") as ImageSourcePropType;
@@ -527,6 +590,7 @@ export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   metro2: require("../../../assets/images/plains/lit/field-metro-2.jpg") as ImageSourcePropType,
   metro3: require("../../../assets/images/plains/lit/field-metro-3.jpg") as ImageSourcePropType,
   metro4: require("../../../assets/images/plains/lit/field-metro-4.jpg") as ImageSourcePropType,
+  cloudtop: require("../../../assets/images/plains/lit/field-cloudtop.jpg") as ImageSourcePropType,
   temple: require("../../../assets/images/plains/lit/field-temple.jpg") as ImageSourcePropType,
   cellar: require("../../../assets/images/plains/lit/field-cellar.jpg") as ImageSourcePropType,
   quarry: require("../../../assets/images/plains/lit/field-quarry.jpg") as ImageSourcePropType,

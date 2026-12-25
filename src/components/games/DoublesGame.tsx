@@ -13,6 +13,8 @@ import { useEffect, useRef, useState } from "react";
 import { PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { DoublesBoard } from "./DoublesBoard";
+import { BENCH, DOUBLES_PIECES } from "./doublesArt";
+import { Preload } from "./Sprite";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
 
 const c = worldColours.doubles;
@@ -199,7 +201,8 @@ export const DoublesGame = ({
   return (
     <GameFrame
       game="doubles"
-      background={worldColours.lawn}
+      background={c.bench}
+      backdrop={BENCH}
       ink={c.ink}
       statusBar="dark"
       session={session}
@@ -216,6 +219,7 @@ export const DoublesGame = ({
       guard={guard}
       onLeaderboard={onLeaderboard}
     >
+      <Preload sources={DOUBLES_PIECES} />
       <DoublesBoard state={scene} width={width} height={height} calm={calm} />
       {run?.asking ? (
         <Ask

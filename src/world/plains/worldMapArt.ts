@@ -1,6 +1,6 @@
 import { PLAINS } from "../../../shared/plains";
 import { mapArt as c } from "../palette";
-import { HEIGHT, isUnderground, LOCKED_SPOTS, type MapPlace, METRO_PANEL, REGIONS, ROADS, SPOTS, UNDERGROUND, WIDTH } from "./worldMapLayout";
+import { HEIGHT, isAloft, isUnderground, LOCKED_SPOTS, type MapPlace, METRO_PANEL, REGIONS, ROADS, SPOTS, UNDERGROUND, WIDTH } from "./worldMapLayout";
 import { type Box, MIN_SCALE, regionTitleBox, spotBoxes } from "./worldMapView";
 
 type P = { x: number; y: number };
@@ -74,8 +74,8 @@ const toRoad = (p: P, a: P, b: P) => {
 };
 
 /** The island's areas and roads: The Caverns and The Metro, in their panels, make no land. */
-const ISLAND = REGIONS.filter((region) => region.ground !== "caverns" && region.ground !== "metro");
-const ISLAND_ROADS = ROADS.filter(([a, b]) => !isUnderground(a) && !isUnderground(b));
+const ISLAND = REGIONS.filter((region) => region.ground !== "caverns" && region.ground !== "metro" && region.ground !== "sky");
+const ISLAND_ROADS = ROADS.filter(([a, b]) => [a, b].every((place) => !isUnderground(place) && !isAloft(place)));
 
 const ROADS_IN = new Map(ISLAND.map((region) => [region, ROADS.filter(([a, b]) => region.places.includes(a) && region.places.includes(b))]));
 
@@ -348,6 +348,7 @@ const compass = ({ x, y }: P, r: number) =>
 const DENSITY: Record<Ground, { kind: string; per10k: number; r: number }[]> = {
   caverns: [],
   metro: [],
+  sky: [],
   garden: [
     { kind: "bush", per10k: 2.4, r: 6 },
     { kind: "flower", per10k: 9, r: 2 },
@@ -582,6 +583,18 @@ const metroPanel = () => {
   ].join("");
 };
 
+const cloudStairOf = (): Road => {
+  const [from, to] = [SPOTS.mountains1, SPOTS.cloudtop];
+  return curve(from, { x: from.x - 6, y: from.y - 50 }, { x: to.x + 14, y: to.y + 74 }, { x: to.x + 6, y: to.y + 38 });
+};
+
+const cloudIsland = () => {
+  const { x, y } = SPOTS.cloudtop;
+  const puffs: [number, number, number][] = [[-40, 8, 17], [-22, -12, 21], [4, -20, 23], [28, -9, 20], [42, 9, 16], [20, 20, 19], [-6, 23, 20], [-28, 19, 17], [0, 2, 30]];
+  const drawn = (grow: number, colour: string, dy = 0) => puffs.map(([dx, dz, r]) => circle(x + dx, y + dz + dy, r + grow, colour)).join("");
+  return drawn(1, c.seaDeep, 6) + drawn(1.6, c.ink) + drawn(0, c.skyShade) + drawn(-3, c.sky, -2);
+};
+
 /** The railway between The Metro's stations: two rails on sleepers, straight along the panel. */
 const railwayOf = () =>
   ROADS.filter(([a, b]) => inMetro(a) && inMetro(b)).map(([a, b]) => {
@@ -619,8 +632,8 @@ export const worldMapSvg = (): string => {
   const caveRoads = caveRoadsOf();
   // Placed as before the tunnel, then cleared off it: placing round it would take other draws and move everything.
   const decor = placeDecor(rand, roads).filter((item) => [0, 0.5, 1].every((up) => roadGap({ x: item.at.x, y: item.at.y - item.tall * up }, tunnels) >= item.r + ROAD_CLEAR / 2));
-  const fills: Record<Ground, string> = { garden: c.garden, plains: c.plains, forest: c.forest, beach: c.beach, highlands: c.highlands, ruins: c.ruins, outpost: c.outpost, mountains: c.mountains, desert: c.desert, caverns: c.caverns, metro: c.metro };
-  const shades: Record<Ground, string> = { garden: c.gardenShade, plains: c.plainsShade, forest: c.forestShade, beach: c.beachShade, highlands: c.highlandsShade, ruins: c.ruinsShade, outpost: c.outpostShade, mountains: c.mountainsShade, desert: c.desertShade, caverns: c.cavernsShade, metro: c.metroShade };
+  const fills: Record<Ground, string> = { garden: c.garden, plains: c.plains, forest: c.forest, beach: c.beach, highlands: c.highlands, ruins: c.ruins, outpost: c.outpost, mountains: c.mountains, desert: c.desert, caverns: c.caverns, metro: c.metro, sky: c.sky };
+  const shades: Record<Ground, string> = { garden: c.gardenShade, plains: c.plainsShade, forest: c.forestShade, beach: c.beachShade, highlands: c.highlandsShade, ruins: c.ruinsShade, outpost: c.outpostShade, mountains: c.mountainsShade, desert: c.desertShade, caverns: c.cavernsShade, metro: c.metroShade, sky: c.skyShade };
   const meadows = Array.from({ length: 90 }, () => ({ x: rand() * WIDTH, y: rand() * HEIGHT, w: 14 + rand() * 20 }))
     .map((p) => ({ ...p, ...nearest(p) }))
     .filter((p) => onLand(p, p.w + RIM) && p.gap > p.w)
@@ -651,6 +664,9 @@ export const worldMapSvg = (): string => {
     ...caveRoads.map((road) => `<path d="${road.d}" fill="none" stroke="${c.tunnel}" stroke-width="3.6" stroke-linecap="round"/>`),
     ...tunnels.map((tunnel) => `<path d="${tunnel.d}" fill="none" stroke="${c.ink}" stroke-width="4.6" stroke-dasharray="2.5 5.5" stroke-linecap="round" opacity="0.35"/>`),
     ...tunnels.map((tunnel) => `<path d="${tunnel.d}" fill="none" stroke="${c.tunnel}" stroke-width="3" stroke-dasharray="2.5 5.5" stroke-linecap="round"/>`),
+    `<path d="${cloudStairOf().d}" fill="none" stroke="${c.ink}" stroke-width="7.4" stroke-dasharray="0.1 9" stroke-linecap="round" opacity="0.5"/>`,
+    `<path d="${cloudStairOf().d}" fill="none" stroke="${c.cloud}" stroke-width="5.6" stroke-dasharray="0.1 9" stroke-linecap="round"/>`,
+    cloudIsland(),
     compass(COMPASS, COMPASS.r),
     ...CLOUDS.map((at) => cloud(at, at.size)),
     `</svg>`,

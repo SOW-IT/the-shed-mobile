@@ -296,8 +296,17 @@ describe("levels and EXP", () => {
       "track-cricket": 2377,
       "rust-centipede": 2551,
       "clockwork-porter": 2938,
+      "cloud-lamb": 2377,
+      "sky-ray": 2737,
+      thunderhead: 3152,
       "fuse-sprite": 3152,
       "runaway-engine": 14400,
+      "blossom-hare": 187,
+      "stray-kite": 201,
+      "lantern-keeper": 215,
+      "drum-panda": 231,
+      "tile-gecko": 266,
+      "petal-mantis": 307,
       "idol-slam": 0,
       "idol-sweep": 0,
       "idol-fire": 0,
@@ -1098,7 +1107,7 @@ describe("what Convex accepts", () => {
 
   test("a room still on the numbers before the levelling review has its claims taken whole on every map (Convex deploys first)", () => {
     // Each map's best EXP a kill before the review: no map's went down, so no old-room ceiling is needed.
-    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35, highlands1: 57, highlands2: 69, highlands3: 92, ruins1: 115, ruins2: 168, ruins3: 2110, mountains1: 361, mountains2: 528, mountains3: 4600, desert1: 1369, desert2: 2205, desert3: 18900, outpost: 0, caverns1: 503, caverns2: 667, caverns3: 949, caverns4: 8600, cavecamp: 0, metro1: 1, metro2: 1, metro3: 1, metro4: 1, temple: 0, cellar: 0, quarry: 0, terraces1: 0, terraces2: 0, terraces3: 0, terraces4: 0 };
+    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35, highlands1: 57, highlands2: 69, highlands3: 92, ruins1: 115, ruins2: 168, ruins3: 2110, mountains1: 361, mountains2: 528, mountains3: 4600, desert1: 1369, desert2: 2205, desert3: 18900, outpost: 0, caverns1: 503, caverns2: 667, caverns3: 949, caverns4: 8600, cavecamp: 0, metro1: 1, metro2: 1, metro3: 1, metro4: 1, cloudtop: 1, temple: 0, cellar: 0, quarry: 0, terraces1: 0, terraces2: 0, terraces3: 0, terraces4: 0 };
     for (const map of PLAINS_MAPS) {
       const kills = 10;
       const after = acceptClaim(map, { level: 20, exp: 0, credit: kills, creditAt: T0, batch: 0 }, { batch: 1, exp: kills * before[map], kills, spoils: {}, died: false }, T0);
@@ -1244,13 +1253,14 @@ describe("quests", () => {
       metro2: [152090, 182510, 219010],
       metro3: [196965, 236355, 283625],
       metro4: [255075, 306085, 367305],
+      cloudtop: [214690, 257630, 309155, 370985, 445180],
       temple: [],
       cellar: [],
       quarry: [],
-      terraces1: [],
-      terraces2: [],
-      terraces3: [],
-      terraces4: [],
+      terraces1: [9965, 11960, 14350],
+      terraces2: [11215, 13460, 16150],
+      terraces3: [12620, 15140, 18170],
+      terraces4: [15255, 18305, 21965],
     };
     for (const map of PLAINS_MAPS) expect(questsOn(map).map(questExp), map).toEqual(table[map]);
     expect(questBarShare(1)).toBeCloseTo(0.9, 6);
@@ -1273,8 +1283,8 @@ describe("quests", () => {
     expect(questLevel("plains1")).toBe(2);
     expect(questLevel("forest1")).toBe(10);
     expect(questLevel("forest2")).toBe(13);
-    // The branches beside the road: the Beach, and The Caverns beside The Desert.
-    const mainRoad = HUNTING_MAPS.filter((map) => !map.startsWith("beach") && !map.startsWith("caverns"));
+    // The branches beside the road: the Beach, The Caverns beside The Desert, and The Blossom Terraces beside The Ruins 3 and The Mountains.
+    const mainRoad = HUNTING_MAPS.filter((map) => !map.startsWith("beach") && map !== "cloudtop" && !map.startsWith("caverns") && !map.startsWith("terraces"));
     const firsts = mainRoad.map((map) => questExp(questsOn(map)[0]));
     for (let i = 1; i < firsts.length; i++) expect(firsts[i], mainRoad[i]).toBeGreaterThan(firsts[i - 1]);
     expect(questExp("pinch-and-oink")).toBeGreaterThan(questExp("into-the-woods"));
@@ -1737,7 +1747,7 @@ test("every signpost offers as many quests as levels its area spans, never under
   expect(counts).toEqual({
     plains1: 3, plains2: 3, plains3: 3, forest1: 3, forest2: 3, forest3: 3, beach1: 3, beach2: 3, highlands1: 3, highlands2: 3, highlands3: 3,
     ruins1: 4, ruins2: 4, ruins3: 4, mountains1: 4, mountains2: 4, mountains3: 4, desert1: 5, desert2: 5, desert3: 5,
-    caverns1: 3, caverns2: 5, caverns3: 5, caverns4: 5, metro1: 3, metro2: 3, metro3: 3, metro4: 3,
+    caverns1: 3, caverns2: 5, caverns3: 5, caverns4: 5, metro1: 3, metro2: 3, metro3: 3, metro4: 3, cloudtop: 5, terraces1: 3, terraces2: 3, terraces3: 3, terraces4: 3,
   });
 });
 

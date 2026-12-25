@@ -14,13 +14,19 @@ permissions:
   statuses: write
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event.issue.number }}
+  group: >-
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.event.issue.number }}${{
+    github.event_name != 'pull_request' && !contains(fromJSON('["coderabbitai[bot]", "greptile-apps[bot]"]'), github.event.comment.user.login || github.event.review.user.login)
+    && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: false
 
 jobs:
   review-gate:
     name: Post the CodeRabbit review status
-    if: ${{ github.event_name != 'issue_comment' || github.event.issue.pull_request }}
+    if: >-
+      ${{ github.event_name == 'pull_request' ||
+      ((github.event_name != 'issue_comment' || github.event.issue.pull_request) &&
+      contains(fromJSON('["coderabbitai[bot]", "greptile-apps[bot]"]'), github.event.comment.user.login || github.event.review.user.login)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

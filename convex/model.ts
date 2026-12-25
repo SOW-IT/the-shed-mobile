@@ -50,6 +50,9 @@ export const accountsWith = async (ctx: Ctx, email: string): Promise<number> =>
       .take(2)
   ).length;
 
+/** Whether anyone is signed in, with or without an email on their account. */
+export const isSignedIn = async (ctx: Ctx): Promise<boolean> => (await ctx.auth.getUserIdentity()) !== null;
+
 export async function optionalUser(ctx: Ctx): Promise<Doc<"users"> | null> {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) return null;

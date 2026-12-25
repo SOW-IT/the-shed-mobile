@@ -33,7 +33,6 @@ import {
   isRollSkill,
   JOB_BASICS,
   JOB_IDS,
-  jobCooldownOf,
   jobDamageShare,
   jobDistance,
   jobRadius,
@@ -57,7 +56,8 @@ import {
   type JobSkillId,
   type LearnedJobSkills,
 } from "./plainsJobs";
-import { MELEE_STUN_MS, carryOf, heldPace, spinsWhileHeld, tempestOf, isWarCry, rallyOf, thornsOf, isGreatBlow, isStunRush, isTrampleRun, staggerOf, SURE_SWING_MS, stabCritOf, barbOf, castAs, castPace, CHARGE_BOSS_DAZE, isBackstab, isBladeRing, isDaggerFan, isPrimeSkill, smokeScreenOf, hushMsOf, isFanShot, isPierceSkill, isPinShot, isStarSkill, isTripleArrow, headingFromTo, nailOf, starfall, starfallMarks, stormWall, sureCritOf, chargeDazeMsOf, dazeMsOf, guardOf, heldSwing, isDodgeSkill, isGuardSkill, isHeldSwing, isLungeStab, isRushSkill, isTeleportSkill, jobSplashShare, RUSH_GRACE_MS, shadowStepOf, smokeMsOf } from "./plainsJobs";
+import { LEECH_EVERY_MS, masteryLeech, masteryMend, masteryPower, MEND_EVERY_MS, MEND_RADIUS, type Mastered } from "./plainsMasteries";
+import { learnedCooldownOf, masteredOf, MELEE_STUN_MS, carryOf, heldPace, spinsWhileHeld, tempestOf, isWarCry, rallyOf, thornsOf, isGreatBlow, isStunRush, isTrampleRun, staggerOf, SURE_SWING_MS, stabCritOf, barbOf, castAs, castPace, CHARGE_BOSS_DAZE, isBackstab, isBladeRing, isDaggerFan, isPrimeSkill, smokeScreenOf, hushMsOf, isFanShot, isPierceSkill, isPinShot, isStarSkill, isTripleArrow, headingFromTo, nailOf, starfall, starfallMarks, stormWall, sureCritOf, chargeDazeMsOf, dazeMsOf, guardOf, heldSwing, isDodgeSkill, isGuardSkill, isHeldSwing, isLungeStab, isRushSkill, isTeleportSkill, jobSplashShare, RUSH_GRACE_MS, shadowStepOf, smokeMsOf } from "./plainsJobs";
 import { GROUND_AIM_DEAD_ZONE, groundAimOf, groundAimSpot } from "./plainsGroundAim";
 import { BEAM, beamShare, damageCut, GALE, galeShare, isUltimateId, METER_FILL_SECONDS, meterAfter, meterFull, RAGE, ULTIMATES, ultimateLastsMs, VEIL, type UltimateId } from "./plainsUltimates";
 import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Potions } from "./plainsPotions";
@@ -70,7 +70,7 @@ import { canWalk, clampToBox, clearWay, glide, groundShare, isBlocked, isClearBy
 import { DUNGEON_SPECS, dungeonHits, dungeonKinds, isIdolArm, isLastBoss, lastBossKinds, levelStrength, mobExp, paidLevel, payOwed, runDungeon, startDungeon, winDungeon, type DungeonEvent, type DungeonGround, type DungeonKit, type DungeonReward, type DungeonRun, type DungeonStart } from "./plainsDungeon";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "temple", "cellar", "quarry", "terraces1", "terraces2", "terraces3", "terraces4"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry", "terraces1", "terraces2", "terraces3", "terraces4"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
@@ -200,9 +200,9 @@ export const monsterCount = (people: number, ground = 1) => {
   return Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * there, 2 + 3 * there) * ground));
 };
 
-type ListedKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "clockwork-porter" | "fuse-sprite" | "runaway-engine" | "idol-slam" | "idol-sweep" | "idol-fire" | "idol-frost" | "idol-mend" | "idol-call" | "temple-idol" | "temple-idol-angry" | "cellar-kettle" | "quarry-lantern" | "quarry-lantern-blue";
+type ListedKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "clockwork-porter" | "fuse-sprite" | "cloud-lamb" | "sky-ray" | "thunderhead" | "runaway-engine" | "idol-slam" | "idol-sweep" | "idol-fire" | "idol-frost" | "idol-mend" | "idol-call" | "temple-idol" | "temple-idol-angry" | "cellar-kettle" | "quarry-lantern" | "quarry-lantern-blue" | "blossom-hare" | "stray-kite" | "lantern-keeper" | "drum-panda" | "tile-gecko" | "petal-mantis";
 /** Every ordinary monster a mini boss is a big version of (`MINI_BOSSES`), one for each map. */
-type MiniOf = "green-snail" | "blue-snail" | "slime" | "horned-mushroom" | "pig" | "lobster" | "deer" | "boar" | "skeleton" | "mummy" | "mountain-goat" | "wolf" | "scorpion" | "vulture" | "glow-worm" | "pale-newt" | "boulder-bug" | "tunnel-rat" | "lamp-moth" | "track-cricket";
+type MiniOf = "green-snail" | "blue-snail" | "slime" | "horned-mushroom" | "pig" | "lobster" | "deer" | "boar" | "skeleton" | "mummy" | "mountain-goat" | "wolf" | "scorpion" | "vulture" | "glow-worm" | "pale-newt" | "boulder-bug" | "tunnel-rat" | "lamp-moth" | "track-cricket" | "cloud-lamb";
 export type MiniKind = `big-${MiniOf}`;
 export type MonsterKind = ListedKind | MiniKind;
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
@@ -268,10 +268,10 @@ export const STOMP_RADIUS = 2.4;
  * still in it. `again`: a second stomp straight after, with its own (shorter) wind-up (the Giant Bull, Daniel 9 Dec:
  * "giant bull should stomp 2 in a row").
  */
-type StompSpec = { windupMs: number; radius: number; triggerRange: number; damage: { min: number; max: number }; knockback: number; gapMs: { min: number; max: number }; again?: { windupMs: number } };
+type StompSpec = { windupMs: number; radius: number; triggerRange: number; damage: { min: number; max: number }; knockback: number; gapMs: { min: number; max: number }; again?: { windupMs: number; /** The second beat hits this band round it, not the ring: step in after the first (the drum panda). */ band?: { inner: number; outer: number } }; /** It springs this far back, away from whoever it chases, once it has landed (the blossom hare). */ springs?: number };
 export const classQuestExp = () => Math.round(questBar(10) / 2);
-export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket" | "moth-dust" | "eel-fin" | "cricket-wing" | "rusty-segment" | "brass-cog" | "spark-coil" | "engine-whistle";
-type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float" | "scurry" | "flutter" | "march" | "zip";
+export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket" | "moth-dust" | "eel-fin" | "cricket-wing" | "rusty-segment" | "brass-cog" | "spark-coil" | "cloud-wool" | "silver-fin" | "bottled-thunder" | "engine-whistle" | "blossom-tuft" | "kite-ribbon" | "lantern-wick" | "drum-skin" | "roof-tile" | "petal-blade";
+type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float" | "scurry" | "flutter" | "march" | "zip" | "waddle" | "rock" | "sway";
 
 /**
  * A monster's special move (Daniel, 6 Dec, Q83 and Q84): it stops for `windupMs` with a red mark on the ground where
@@ -279,7 +279,11 @@ type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot"
  * the monster `reach` units at you along a lane `radius` wide; a throw lands a projectile in a ring `radius` wide
  * where you stood. Walk or Dash out of the mark to dodge it.
  */
-export type MoveKind = "lunge" | "throw" | "charge" | "dive" | "barrage" | "star" | "avalanche" | "breath" | "burrow" | "screech" | "drop" | "leap";
+export type MoveKind = "lunge" | "throw" | "charge" | "dive" | "barrage" | "star" | "avalanche" | "breath" | "burrow" | "screech" | "drop" | "leap" | "sweep" | "fan" | "cross";
+/** One bound (the goat, the blossom hare): the hare turns with each. */
+const BOUND_MS = 1000;
+/** A sway (the petal mantis): it rocks on the spot, then glides. It glides in from the other side each time. */
+const SWAY_MS = 2400;
 type Gap = { readonly min: number; readonly max: number };
 /**
  * `minRange`: the move is only made on someone at least this far off (the Giant Monkey's charge). `shots`: a barrage,
@@ -336,9 +340,17 @@ export type MoveSpec = {
   passes?: number;
   /** A charge that bounces (the boulder bug's roll): stopped short by a wall, it turns off it once and rolls on for what is left. */
   bounce?: true;
+  /** A lunge on a string (the stray kite): it is snapped back this far towards its post once it lands. */
+  snaps?: number;
+  /** A sweep (the lantern keeper): the cone turns this far round, in radians, clockwise as a clock hand does, over its flight. */
+  turn?: number;
+  /** A fan (the tile gecko): `count` rings at the target's distance, `spread` radians apart, the middle one on them. */
+  fan?: { count: number; spread: number };
+  /** A cross (the petal mantis): how far each cut runs either side of the middle. */
+  arm?: number;
 };
 /** A screech (the Crystal Spider's lights out) marks nothing: it hurts nobody. */
-export const markShape = (kind: MoveKind) => (kind === "lunge" || kind === "charge" ? "lane" : kind === "breath" ? "cone" : kind === "avalanche" ? "lanes" : kind === "screech" ? "none" : "ring");
+export const markShape = (kind: MoveKind) => (kind === "lunge" || kind === "charge" ? "lane" : kind === "breath" || kind === "sweep" ? "cone" : kind === "fan" ? "fan" : kind === "cross" ? "cross" : kind === "avalanche" ? "lanes" : kind === "screech" ? "none" : "ring");
 /** Moves that carry the monster from its spot to `to` in flight; the breath and the avalanche leave it standing. */
 /** A leap (the track cricket) carries it through the air to its ring, as a burrow carries the sand worm under the ground. */
 const runsAlong = (kind: MoveKind) => kind === "lunge" || kind === "charge" || kind === "dive" || kind === "burrow" || kind === "leap";
@@ -394,6 +406,32 @@ export const inCone = (move: Pick<Move, "from" | "to">, spec: Pick<MoveSpec, "re
   const aim = Math.atan2(move.to.x - move.from.x, move.to.z - move.from.z);
   const off = Math.abs(((Math.atan2(dx, dz) - aim + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
   return off <= (spec.cone ?? 0);
+};
+/** Where a sweep's flame points at `now`: at whoever it chased until its wind-up ends, then clockwise on screen. */
+export const sweepAim = (move: Pick<Move, "at" | "from" | "to">, spec: Pick<MoveSpec, "windupMs" | "flightMs" | "reach" | "turn">, now: number): Spot => {
+  const share = Math.max(0, Math.min(1, (now - move.at - spec.windupMs) / spec.flightMs));
+  const angle = Math.atan2(move.to.x - move.from.x, move.to.z - move.from.z) - (spec.turn ?? 0) * share;
+  return { x: move.from.x + Math.sin(angle) * spec.reach, z: move.from.z + Math.cos(angle) * spec.reach };
+};
+/** A fan's rings, the first to its left. Those off the map or on a block are left out. */
+export const fanMarks = (spec: Pick<MoveSpec, "fan">, move: Pick<Move, "from" | "to">, map: PlainsMap): Spot[] => {
+  if (!spec.fan) return [];
+  const { count, spread } = spec.fan;
+  const { minX, maxX, minZ, maxZ } = edgesOf(map);
+  const far = Math.hypot(move.to.x - move.from.x, move.to.z - move.from.z);
+  const aim = Math.atan2(move.to.x - move.from.x, move.to.z - move.from.z);
+  return Array.from({ length: count }, (_, n) => aim + (n - (count - 1) / 2) * spread)
+    .map((angle) => ({ x: move.from.x + Math.sin(angle) * far, z: move.from.z + Math.cos(angle) * far }))
+    .filter((p) => p.x >= minX && p.x <= maxX && p.z >= minZ && p.z <= maxZ && !isBlocked(PLAINS[map].layout, p));
+};
+/** A cross's two cuts, corner to corner through where its target stood: the four sides between them are safe. */
+export const crossLanes = (spec: Pick<MoveSpec, "arm">, move: Pick<Move, "from" | "to">): { from: Spot; to: Spot }[] => {
+  const aim = Math.atan2(move.to.x - move.from.x, move.to.z - move.from.z);
+  const arm = spec.arm ?? 0;
+  return [aim - Math.PI / 4, aim + Math.PI / 4].map((angle) => {
+    const along = { x: Math.sin(angle) * arm, z: Math.cos(angle) * arm };
+    return { from: { x: move.to.x - along.x, z: move.to.z - along.z }, to: { x: move.to.x + along.x, z: move.to.z + along.z } };
+  });
 };
 /** One coconut of a barrage: thrown at `at`, landing at `to`. `from`: where a flier dropped it from (the vulture's bones). */
 export type Shot = { at: number; to: Spot; from?: Spot };
@@ -493,6 +531,12 @@ type MonsterSpec = {
   loot?: number;
   /** It runs on the map's `engine` rails and nowhere else (the Runaway Engine): `runEngine` moves it, not the chase. */
   engine?: true;
+  /** It is on a string this long, tied to a post where it came (the stray kite): it never goes further, and out of reach of it you are safe. */
+  tether?: number;
+  /** It comes at you `angle` radians off to one side, then the other, turning every `everyMs`: never straight (the blossom hare, the petal mantis). */
+  veers?: { angle: number; everyMs: number };
+  /** Walls and rocks don't stop it: the tile gecko runs over them, and the stray kite is blown over them on its string. */
+  climbs?: true;
   rooted?: true;
 };
 /**
@@ -1413,6 +1457,45 @@ const LISTED_BEFORE: Record<ListedKind, MonsterSpec> = {
     move: { kind: "star", windupMs: 800, flightMs: 250, gapMs: { min: 9000, max: 13000 }, triggerRange: 2.6, reach: 1.7, radius: 0.75, damage: { min: 165, max: 182 }, knockback: 0.8, rays: { count: 5, at: [1.7] } },
     arcs: 2,
   },
+  "cloud-lamb": {
+    name: "Cloud lamb",
+    plural: "cloud lambs",
+    level: 71,
+    hp: 25000,
+    touch: { min: 145, max: 161 },
+    exp: monsterExp(71),
+    wanderSpeed: WALK_SPEED * 0.35,
+    chaseSpeed: WALK_SPEED * 0.6,
+    spoil: { id: "cloud-wool", chance: 0.025 },
+    gait: "bounce",
+    move: { kind: "charge", windupMs: 900, flightMs: 650, gapMs: { min: 3500, max: 5500 }, triggerRange: 4.5, reach: 5, radius: 0.8, damage: { min: 172, max: 191 }, knockback: 1.6, recoverMs: 900, bounce: true },
+  },
+  "sky-ray": {
+    name: "Sky ray",
+    plural: "sky rays",
+    level: 73,
+    hp: 27000,
+    touch: { min: 149, max: 165 },
+    exp: monsterExp(73),
+    wanderSpeed: WALK_SPEED * 0.45,
+    chaseSpeed: WALK_SPEED * 0.65,
+    spoil: { id: "silver-fin", chance: 0.025 },
+    gait: "float",
+    move: { kind: "throw", windupMs: 850, flightMs: 350, gapMs: { min: 3500, max: 5500 }, triggerRange: 5.5, reach: 5.5, radius: 1.15, damage: { min: 160, max: 177 }, knockback: 0.9 },
+  },
+  thunderhead: {
+    name: "Thunderhead",
+    plural: "thunderheads",
+    level: 75,
+    hp: 29500,
+    touch: { min: 153, max: 169 },
+    exp: monsterExp(75),
+    wanderSpeed: WALK_SPEED * 0.3,
+    chaseSpeed: WALK_SPEED * 0.5,
+    spoil: { id: "bottled-thunder", chance: 0.025 },
+    gait: "float",
+    move: { kind: "star", windupMs: 1000, flightMs: 250, gapMs: { min: 5000, max: 7500 }, triggerRange: 3.4, reach: 3.4, radius: 0.7, damage: { min: 180, max: 199 }, knockback: 1, rays: { count: 6, at: [2, 3.4] } },
+  },
   // The Metro 4's boss (docs/plains/plans/metro.md, "The Runaway Engine"): it laps its loop clockwise and stops at each
   // corner to vent steam (its stomp), throws coal at anyone far off, and a lever thrown as it comes runs it into a
   // buffer stop. Running it takes ENGINE_RUNNING_TAKES of a hit, stopped all of it, dazed at a buffer twice.
@@ -1431,6 +1514,90 @@ const LISTED_BEFORE: Record<ListedKind, MonsterSpec> = {
     engine: true,
     stomp: { windupMs: 1200, radius: 2.8, triggerRange: 0, damage: { min: 220, max: 245 }, knockback: 1.7, gapMs: BOSS_MOVE_GAP_MS },
     move: { kind: "throw", windupMs: 900, flightMs: 550, gapMs: BOSS_MOVE_GAP_MS, triggerRange: 12, minRange: 5, reach: 12, radius: 1.3, damage: { min: 185, max: 205 }, knockback: 0.7 },
+  },
+  "blossom-hare": {
+    name: "Blossom hare",
+    plural: "blossom hares",
+    level: 35,
+    hp: 1690,
+    touch: { min: 75, max: 85 },
+    exp: monsterExp(35),
+    wanderSpeed: WALK_SPEED * 0.45,
+    chaseSpeed: WALK_SPEED * 0.6,
+    spoil: { id: "blossom-tuft", chance: 0.025 },
+    gait: "bound",
+    veers: { angle: 0.7, everyMs: BOUND_MS },
+    stomp: { windupMs: 1000, radius: 1.7, triggerRange: 1.6, damage: { min: 94, max: 106 }, knockback: 1.2, gapMs: { min: 5000, max: 8000 }, springs: 2.5 },
+  },
+  "stray-kite": {
+    name: "Stray kite",
+    plural: "stray kites",
+    level: 36,
+    hp: 1770,
+    touch: { min: 77, max: 87 },
+    exp: monsterExp(36),
+    wanderSpeed: WALK_SPEED * 0.4,
+    chaseSpeed: WALK_SPEED * 0.6,
+    spoil: { id: "kite-ribbon", chance: 0.025 },
+    gait: "float",
+    tether: 5,
+    climbs: true,
+    move: { kind: "lunge", windupMs: 1000, flightMs: 380, gapMs: { min: 5000, max: 8000 }, triggerRange: 4, reach: 4, radius: 0.6, damage: { min: 95, max: 107 }, knockback: 1, snaps: 3 },
+  },
+  "lantern-keeper": {
+    name: "Lantern keeper",
+    plural: "lantern keepers",
+    level: 37,
+    hp: 1880,
+    touch: { min: 79, max: 89 },
+    exp: monsterExp(37),
+    wanderSpeed: WALK_SPEED * 0.25,
+    chaseSpeed: WALK_SPEED * 0.45,
+    spoil: { id: "lantern-wick", chance: 0.025 },
+    gait: "rock",
+    move: { kind: "sweep", windupMs: 1100, flightMs: 4000, gapMs: { min: 5000, max: 8000 }, triggerRange: 2.8, reach: 3.2, radius: 3.2, cone: 0.3, turn: 3.6, damage: { min: 99, max: 112 }, knockback: 0.5 },
+  },
+  "drum-panda": {
+    name: "Drum panda",
+    plural: "drum pandas",
+    level: 38,
+    hp: 1980,
+    touch: { min: 81, max: 91 },
+    exp: monsterExp(38),
+    wanderSpeed: WALK_SPEED * 0.35,
+    chaseSpeed: WALK_SPEED * 0.5,
+    spoil: { id: "drum-skin", chance: 0.025 },
+    gait: "waddle",
+    stomp: { windupMs: 1100, radius: 2.1, triggerRange: 1.9, damage: { min: 101, max: 114 }, knockback: 1.4, gapMs: { min: 5000, max: 8000 }, again: { windupMs: 1000, band: { inner: 2.1, outer: 3.6 } } },
+  },
+  "tile-gecko": {
+    name: "Tile gecko",
+    plural: "tile geckos",
+    level: 40,
+    hp: 2260,
+    touch: { min: 85, max: 96 },
+    exp: monsterExp(40),
+    wanderSpeed: WALK_SPEED * 0.5,
+    chaseSpeed: WALK_SPEED * 0.65,
+    spoil: { id: "roof-tile", chance: 0.025 },
+    gait: "dart",
+    climbs: true,
+    // No minRange, as with the other monsters you fight at touch range, or a Warrior would never see it.
+    move: { kind: "fan", windupMs: 900, flightMs: 420, gapMs: { min: 4500, max: 7500 }, triggerRange: 5, reach: 5, radius: 0.6, fan: { count: 3, spread: 0.75 }, damage: { min: 104, max: 118 }, knockback: 0.4 },
+  },
+  "petal-mantis": {
+    name: "Petal mantis",
+    plural: "petal mantises",
+    level: 42,
+    hp: 2620,
+    touch: { min: 89, max: 100 },
+    exp: monsterExp(42),
+    wanderSpeed: WALK_SPEED * 0.35,
+    chaseSpeed: WALK_SPEED * 0.62,
+    spoil: { id: "petal-blade", chance: 0.025 },
+    gait: "sway",
+    veers: { angle: 0.85, everyMs: SWAY_MS },
+    move: { kind: "cross", windupMs: 950, flightMs: 250, gapMs: { min: 5000, max: 8000 }, triggerRange: 3.2, reach: 3.2, radius: 0.5, arm: 2.4, damage: { min: 109, max: 123 }, knockback: 1 },
   },
   "idol-slam": idolArm("Slamming arm", "slamming arms", { stomp: { windupMs: 1300, radius: 2.8, triggerRange: 2.7, damage: { min: 150, max: 168 }, knockback: 1.6, gapMs: { min: 3500, max: 5500 } } }),
   "idol-sweep": idolArm("Sweeping arm", "sweeping arms", { move: { kind: "breath", windupMs: 1100, flightMs: 250, gapMs: { min: 4000, max: 6000 }, triggerRange: 4.5, reach: 4.6, radius: 4.6, cone: 0.7, damage: { min: 118, max: 132 }, knockback: 1.6 } }),
@@ -1529,6 +1696,7 @@ export const MINI_BOSSES: Record<MiniOf, MiniSpec> = {
   "tunnel-rat": { map: "metro1", name: "Big Tunnel Rat", times: 2, pays: 1.9 },
   "lamp-moth": { map: "metro2", name: "Big Lamp Moth", times: 2.25, pays: 2 },
   "track-cricket": { map: "metro3", name: "Big Track Cricket", times: 2.25, pays: 2.1 },
+  "cloud-lamb": { map: "cloudtop", name: "Big Cloud Lamb", times: 2.25, pays: 2.1 },
 };
 const MINI_OF = Object.keys(MINI_BOSSES) as MiniOf[];
 const PLAIN_OF = new Map<MonsterKind, MiniOf>(MINI_OF.map((of) => [`big-${of}`, of]));
@@ -1650,6 +1818,8 @@ export const laterForOlder = (kind: MonsterKind): number => {
 };
 /** A boss's stomp, and the wind-up of the one it is making (`again`: its second). */
 export const stompOf = (kind: MonsterKind) => MONSTERS[kind].stomp;
+/** The band its second beat hits, for a monster whose second is one (the drum panda). */
+export const stompBandOf = (kind: MonsterKind, again: boolean | undefined) => (again ? MONSTERS[kind].stomp?.again?.band : undefined);
 export const stompWindupOf = (kind: MonsterKind, again: boolean | undefined) => {
   const stomp = MONSTERS[kind].stomp;
   return again && stomp?.again ? stomp.again.windupMs : (stomp?.windupMs ?? STOMP_WINDUP_MS);
@@ -1698,7 +1868,6 @@ const SCUTTLE_ROCK = 4;
 const TROT_MS = 380;
 const WIGGLE_MS = 300;
 const WIGGLE_SWAY = 7;
-const BOUND_MS = 1000;
 const BOUND_AIR = 0.6;
 /** An inch: it moves while it stretches out, then stops to pull its tail up. */
 const INCH_MS = 1100;
@@ -1724,6 +1893,15 @@ const MARCH_ROCK = 5;
 /** A zip (the fuse sprite): a quick dart, a hover, another dart, off the ground the whole time. */
 const ZIP_MS = 1000;
 const ZIP_ON = 0.35;
+/** A waddle (the drum panda): three steps, rocking, then it sits. */
+const WADDLE_MS = 2100;
+const WADDLE_ON = 0.6;
+const WADDLE_ROCK = 8;
+/** A rock (the lantern keeper): foot to foot, stone heavy, moving on only as it tips. */
+const ROCK_MS = 1600;
+const ROCK_TILT = 7;
+const SWAY_GLIDE = 0.5;
+const SWAY_TILT = 6;
 
 const gaitPhase = (period: number, id: number, now: number) => (((now + id * 173) % period) + period) % period / period;
 
@@ -1745,6 +1923,9 @@ export const gaitPace = (kind: MonsterKind, id: number, now: number) => {
   if (gait === "flutter") return 1 + 0.42 * Math.sin(2 * Math.PI * gaitPhase(FLUTTER_MS, id, now));
   if (gait === "march") return gaitPhase(MARCH_MS, id, now) < MARCH_ON ? 1 / MARCH_ON : 0;
   if (gait === "zip") return gaitPhase(ZIP_MS, id, now) < ZIP_ON ? 1 / ZIP_ON : 0;
+  if (gait === "waddle") return gaitPhase(WADDLE_MS, id, now) < WADDLE_ON ? 1 / WADDLE_ON : 0;
+  if (gait === "rock") return 1 - Math.cos(4 * Math.PI * gaitPhase(ROCK_MS, id, now));
+  if (gait === "sway") return gaitPhase(SWAY_MS, id, now) >= SWAY_GLIDE ? 1 / (1 - SWAY_GLIDE) : 0;
   if (gait === "scurry") {
     const phase = gaitPhase(SCURRY_MS, id, now);
     return SCURRY_DASHES.some(([from, to]) => phase >= from && phase < to) ? 1 / SCURRY_ON : 0;
@@ -1793,6 +1974,15 @@ export const gaitTilt = (kind: MonsterKind, id: number, now: number) => {
   if (gait === "flutter") return FLUTTER_ROCK * Math.sin(2 * Math.PI * gaitPhase(FLUTTER_MS * 2, id, now));
   // A march: tick, tock, one side then the other each step.
   if (gait === "march") return MARCH_ROCK * Math.sign(Math.sin(2 * Math.PI * gaitPhase(MARCH_MS * 2, id, now)));
+  if (gait === "waddle") {
+    const phase = gaitPhase(WADDLE_MS, id, now);
+    return phase < WADDLE_ON ? WADDLE_ROCK * Math.sin((3 * Math.PI * phase) / WADDLE_ON) : 0;
+  }
+  if (gait === "rock") return ROCK_TILT * Math.sin(2 * Math.PI * gaitPhase(ROCK_MS, id, now));
+  if (gait === "sway") {
+    const phase = gaitPhase(SWAY_MS, id, now);
+    return phase < SWAY_GLIDE ? SWAY_TILT * Math.sin((4 * Math.PI * phase) / SWAY_GLIDE) : 0;
+  }
   if (gait === "scurry") {
     const phase = gaitPhase(SCURRY_MS, id, now);
     const last = SCURRY_DASHES.at(-1)?.[1] ?? 0;
@@ -1846,16 +2036,26 @@ export const SPOILS: Record<SpoilId, { name: string }> = {
   "rusty-segment": { name: "Rusty segment" },
   "brass-cog": { name: "Brass cog" },
   "spark-coil": { name: "Spark coil" },
+  "cloud-wool": { name: "Cloud wool" },
+  "silver-fin": { name: "Silver fin" },
+  "bottled-thunder": { name: "Bottled thunder" },
   "engine-whistle": { name: "Engine whistle" },
   "vulture-talon": { name: "Vulture talon" },
+  "blossom-tuft": { name: "Blossom tuft" },
+  "kite-ribbon": { name: "Kite ribbon" },
+  "lantern-wick": { name: "Lantern wick" },
+  "drum-skin": { name: "Drum skin" },
+  "roof-tile": { name: "Roof tile" },
+  "petal-blade": { name: "Petal blade" },
 };
 export const SPOIL_NAMES = Object.fromEntries(Object.entries(SPOILS).map(([id, spoil]) => [id, spoil.name])) as Record<SpoilId, string>;
 export const isSpoilId = (id: string): id is SpoilId => Object.hasOwn(SPOILS, id);
 const PLAINS_REGIONS = ["plains", "forest", "beach", "highlands", "ruins", "mountains", "desert", "terraces"] as const;
 type PlainsRegion = (typeof PLAINS_REGIONS)[number];
 const regionOf = (map: PlainsMap): PlainsRegion => PLAINS_REGIONS.find((region) => map.startsWith(region)) ?? "plains";
-/** Whether the phone draws grass tufts, flowers and butterflies on a map: not on The Desert's sand, nor The Metro's tiles. */
-export const hasMeadow = (map: PlainsMap) => regionOf(map) !== "desert" && !map.startsWith("metro") && !isDungeon(map);
+/** Whether the phone draws grass tufts, flowers and butterflies on a map: not on The Desert's sand, nor The Metro's tiles, nor The Cloudtop. */
+export const hasMeadow = (map: PlainsMap) => regionOf(map) !== "desert" && !map.startsWith("metro") && map !== "cloudtop" && !isDungeon(map);
+export const hasFence = (map: PlainsMap) => map !== "cloudtop" && !isDungeon(map);
 /** Whether birds fly over a map: not over The Metro, under ground. (The Caverns have none as they are dark.) */
 export const hasSky = (map: PlainsMap) => !map.startsWith("metro") && !isDungeon(map);
 /**
@@ -2178,6 +2378,7 @@ const TREES_RUINS3 = [[-6.6, 2.4], [-13.4, 2.4], [6.6, -4.4], [13.4, -4.4], [6.6
 const TREES_OUTPOST = [[-0.6, 1.4]] as const;
 /** A switchback: three ledges, one above the next, joined at alternate ends by gaps in two long rock bands. */
 const PASS_ROAD = drawnLayout({ round: 2, w: 24, d: 20, crowd: 1.5, boxes: [[0, 5.5, 17, 2], [7, 12.5, 17, 2]] });
+const CLOUDTOP = drawnLayout({ round: 1, w: 34, d: 20, crowd: 1.95, ovals: [[10.5, 9.6, 3.8, 3.2], [23.5, 9.6, 3.8, 3.2], [0, 0, 5, 3.6], [34, 0, 5, 3.6], [0, 20, 6, 4.4], [34, 20, 6, 4.4]] });
 /** Down one side of a rock spur from the north edge and back up the other. */
 const HORSESHOE = drawnLayout({ round: 2, w: 28, d: 16, crowd: 1.1, boxes: [[11, 0, 6, 10]] });
 /** The pass up the west side and, through a gap in its cliff, the Great Yeti's shelf, open fence to bottom for its avalanche. */
@@ -2216,16 +2417,16 @@ const TEMPLE_GROUND: DungeonGround = {
 /** Stone lanterns, solid as a trunk is. */
 const fieldLanterns = (map: PlainsMap, spots: readonly (readonly [number, number])[]): FieldTree[] => spots.map(([x, z], i) => ({ id: `${map}-lantern-${i}`, kind: "lantern", x, z }));
 /** The Blossom Terraces 1: one low wall across the hill with a wide stair through it. */
-const FIRST_STEPS = drawnLayout({ round: 1, w: 30, d: 17.5, crowd: 1.2, boxes: [[0, 8, 11, 1.5], [18, 8, 12, 1.5]] });
+const FIRST_STEPS = drawnLayout({ round: 2, w: 30, d: 17.5, crowd: 1.2, boxes: [[0, 8, 11, 1.5], [18, 8, 12, 1.5]] });
 /** One wall in the middle of the hill, a stair at each end. */
-const TWIN_FALLS = drawnLayout({ round: 1, w: 32, d: 18, crowd: 1.2, boxes: [[9, 8.5, 14, 1.5]] });
+const TWIN_FALLS = drawnLayout({ round: 2, w: 32, d: 18, crowd: 1.2, boxes: [[9, 8.5, 14, 1.5]] });
 /** Three steps up the hill, back and forth. */
-const LANTERN_WALK = drawnLayout({ round: 1, w: 22, d: 27, crowd: 1.2, boxes: [[8, 8, 14, 1.5], [0, 17.5, 14, 1.5]] });
+const LANTERN_WALK = drawnLayout({ round: 2, w: 22, d: 27, crowd: 1.2, boxes: [[8, 8, 14, 1.5], [0, 17.5, 14, 1.5]] });
 /** A stream from the fence to the bottom of a map, its west bank `x` along the drawing. */
 const STREAM_WIDE = 2.2;
 const streamDown = ({ layout, at }: ReturnType<typeof drawnLayout>, x: number): MapBox => ({ minX: at(x, 0).x, maxX: at(x + STREAM_WIDE, 0).x, minZ: layout.edges.minZ, maxZ: layout.edges.maxZ });
 /** A round festival ground: the oldest tree at its back, its two near corners cut off by the hill. */
-const FESTIVAL_GROUND = drawnLayout({ round: 1, w: 28, d: 20, crowd: 1.6, ovals: [[14, 0, 5, 3.6], [0, 20, 6, 5], [28, 20, 6, 5]] });
+const FESTIVAL_GROUND = drawnLayout({ round: 2, w: 28, d: 20, crowd: 1.6, ovals: [[14, 0, 5, 3.6], [0, 20, 6, 5], [28, 20, 6, 5]] });
 const TREES_TERRACES1 = [[3.6, -4.2], [11.5, -3.6], [-10.6, 5.7], [-5.6, 6]] as const;
 const TREES_TERRACES2 = [[0, -3.8], [9.6, -4], [12.5, 0.4], [-12.5, 6.5]] as const;
 const TREES_TERRACES3 = [[4.4, -4], [-7.5, 6], [-7, 14.6], [-1.7, 15.5]] as const;
@@ -2462,6 +2663,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [
       { to: "outpost", ...PASS_ROAD.at(0.8, 2.8), side: "W", title: "The Outpost" },
       { to: "mountains2", ...PASS_ROAD.at(21, 19.2), side: "S", title: "The Mountains 2" },
+      { to: "cloudtop", ...PASS_ROAD.at(18, 0.6), side: "N", title: "The Cloudtop" },
     ],
     signpost: { ...PASS_ROAD.at(3.6, 4.5), quests: "mountains1" },
     trees: [],
@@ -2754,6 +2956,18 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     engine: METRO_4_RAILS,
     boss: { kind: RUNAWAY_ENGINE_KIND, banner: RUNAWAY_ENGINE_BANNER, drops: RUNAWAY_ENGINE_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 70, at: METRO_4.at(15.5, 4.75), prize: ENGINEERS_PLATE_PRIZE },
   },
+  cloudtop: {
+    title: "The Cloudtop",
+    layout: CLOUDTOP.layout,
+    recommended: [70, 75],
+    monsters: ["cloud-lamb", "cloud-lamb", "cloud-lamb", "sky-ray", "sky-ray", "thunderhead"],
+    start: CLOUDTOP.at(17, 16.5),
+    portals: [{ to: "mountains1", ...CLOUDTOP.at(17, 19.2), side: "S", title: "The Mountains 1" }],
+    signpost: { ...CLOUDTOP.at(20.4, 16.6), quests: "cloudtop" },
+    trees: [],
+    snow: snowPatches([[0, -5.2, 3.2, 1.2], [-15.2, 1.6, 1.4, 2], [15.2, 1.6, 1.4, 2]]),
+    maxKillsPerMinute: 20,
+  },
   temple: {
     title: "The Sunken Temple",
     layout: TEMPLE.layout,
@@ -2788,55 +3002,59 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     dungeon: QUARRY_GROUND,
   },
   // The Blossom Terraces (docs/plains/plans/new-area.md): no way in from another map, and off
-  // the World map, until its last PR. Its monsters, quests and signposts come in the PRs between.
+  // the World map, until its last PR. Its mini bosses and the Paper Dragon come in the PR between.
   terraces1: {
     title: "The Terraces 1",
     layout: FIRST_STEPS.layout,
     recommended: [34, 36],
-    monsters: [],
+    monsters: ["blossom-hare", "blossom-hare", "stray-kite"],
     start: FIRST_STEPS.at(26.6, 13.5),
     portals: [{ to: "terraces2", ...FIRST_STEPS.at(0.8, 4), side: "W", title: "The Terraces 2" }],
+    signpost: { ...FIRST_STEPS.at(28.6, 11.8), quests: "terraces1" },
     trees: fieldTrees("terraces1", ["blossom"], TREES_TERRACES1),
     streams: [streamDown(FIRST_STEPS, 22.5)],
-    maxKillsPerMinute: 0,
+    maxKillsPerMinute: 20,
   },
   terraces2: {
     title: "The Terraces 2",
     layout: TWIN_FALLS.layout,
     recommended: [36, 38],
-    monsters: [],
+    monsters: ["lantern-keeper", "stray-kite", "drum-panda"],
     start: TWIN_FALLS.at(28.4, 13.4),
     portals: [
       { to: "terraces1", ...TWIN_FALLS.at(31.2, 13.4), side: "E", title: "The Terraces 1" },
       { to: "terraces3", ...TWIN_FALLS.at(6, 0.6), side: "N", title: "The Terraces 3" },
     ],
+    signpost: { ...TWIN_FALLS.at(28.6, 10.9), quests: "terraces2" },
     trees: fieldTrees("terraces2", ["blossom"], TREES_TERRACES2),
     streams: [streamDown(TWIN_FALLS, 10.5), streamDown(TWIN_FALLS, 19.5)],
-    maxKillsPerMinute: 0,
+    maxKillsPerMinute: 20,
   },
   terraces3: {
     title: "The Terraces 3",
     layout: LANTERN_WALK.layout,
     recommended: [38, 40],
-    monsters: [],
+    monsters: ["drum-panda", "drum-panda", "tile-gecko"],
     start: LANTERN_WALK.at(18, 23.6),
     portals: [
       { to: "terraces2", ...LANTERN_WALK.at(18, 26.2), side: "S", title: "The Terraces 2" },
       { to: "terraces4", ...LANTERN_WALK.at(4, 0.6), side: "N", title: "The Terraces 4" },
     ],
+    signpost: { ...LANTERN_WALK.at(20.2, 22.4), quests: "terraces3" },
     trees: [...fieldTrees("terraces3", ["blossom"], TREES_TERRACES3), ...fieldLanterns("terraces3", LANTERNS_TERRACES3)],
     streams: [streamDown(LANTERN_WALK, 10)],
-    maxKillsPerMinute: 0,
+    maxKillsPerMinute: 20,
   },
   terraces4: {
     title: "The Terraces 4",
     layout: FESTIVAL_GROUND.layout,
     recommended: [40, 42],
-    monsters: [],
+    monsters: ["petal-mantis", "petal-mantis", "tile-gecko"],
     start: FESTIVAL_GROUND.at(14, 16.8),
     portals: [{ to: "terraces3", ...FESTIVAL_GROUND.at(14, 19.2), side: "S", title: "The Terraces 3" }],
+    signpost: { ...FESTIVAL_GROUND.at(16.6, 15.6), quests: "terraces4" },
     trees: [...fieldTrees("terraces4", ["blossom"], TREES_TERRACES4), ...fieldLanterns("terraces4", LANTERNS_TERRACES4)],
-    maxKillsPerMinute: 0,
+    maxKillsPerMinute: 20,
   },
 };
 
@@ -2991,6 +3209,8 @@ export type Fighter = {
   skills: Learned;
   job?: Job;
   jobSkills?: LearnedJobSkills;
+  leechedAt?: number;
+  mendedAt?: number;
   readyAt: Partial<Record<CastSkill, number>>;
   cast: Cast | null;
   /** When this fighter last Blinked or Warped: the cast is gone at once, and a train spares Blink's moment. */
@@ -3195,6 +3415,8 @@ export type Monster = {
   /** How many moves it has made (`MonsterSpec.windsDown`, the clockwork porter). The room's own. */
   wound?: number;
   slammedLast?: true;
+  /** Where its string is tied (`MonsterSpec.tether`): where it came. Phones draw the post and the string. */
+  post?: Spot;
   /**
    * The Runaway Engine on its rails (`runEngine`), the room's own: how far it is round its loop clockwise from the first
    * corner, until when it stands at a corner, and the spur it is out on, how far along and whether it is backing out.
@@ -4593,12 +4815,33 @@ const hawkFly = (field: Field, f: Fighter, events: FieldEvent[]) => {
   if (field.now >= flying.until) hawkGone(field, f);
 };
 
+const leechHit = (field: Field, f: Fighter, mastered: Mastered, events: FieldEvent[]) => {
+  const share = masteryLeech(mastered);
+  if (share <= 0 || f.dead || field.now < (f.leechedAt ?? -Infinity) + LEECH_EVERY_MS) return;
+  const top = maxHp(f.level, f.job);
+  const healed = Math.min(Math.round(top * share), top - f.hp);
+  if (healed <= 0) return;
+  f.leechedAt = field.now;
+  f.hp += healed;
+  events.push({ kind: "heal", fighter: f.id, by: f.id, healed });
+};
+
+const mendAround = (field: Field, f: Fighter, middle: Spot, mastered: Mastered | null, events: FieldEvent[]) => {
+  const share = mastered ? masteryMend(mastered) : 0;
+  if (share <= 0 || field.now < (f.mendedAt ?? -Infinity) + MEND_EVERY_MS) return;
+  f.mendedAt = field.now;
+  const amount = Math.round(maxHp(f.level, f.job) * share);
+  healAround(field, f, middle, { radius: MEND_RADIUS, amount, others: amount }, events);
+};
+
 const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind, burn = false, torn = false, plainStruck?: number) => {
   const spec = MONSTERS[target.kind];
   const shell = shellTakes(target, from ?? f);
   // Nailed by this Archer: their own hits on it do more while it lasts, whatever the hit.
   const nail = target.nailed !== undefined && target.nailed.by === f.id && field.now < target.nailed.until ? target.nailed.more : 0;
-  const nailedHit = nail > 0 ? Math.max(1, Math.round(struck * (1 + nail))) : struck;
+  const mastered = masteredOf(f.jobSkills, skill);
+  const own = mastered ? Math.max(1, Math.round(struck * masteryPower(mastered, { health: target.hp / topHp(target.kind, target.top), boss: isBossKind(target.kind) }))) : struck;
+  const nailedHit = nail > 0 ? Math.max(1, Math.round(own * (1 + nail))) : own;
   // Marked by a hawk (Scout Hawk, Eagle Eye): everyone's hits on it do more while it lasts.
   const spot = target.spotted !== undefined && field.now < target.spotted.until ? target.spotted.more : 0;
   const spottedHit = spot > 0 ? Math.max(1, Math.round(nailedHit * (1 + spot))) : nailedHit;
@@ -4651,6 +4894,7 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
     if (starts) rallyPack(field, target, f.id);
   }
   events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(armoured ? { shell: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}), ...(burn ? { burn: true as const } : {}), ...(torn ? { torn: true as const } : {}) });
+  if (mastered && !burn && !torn) leechHit(field, f, mastered, events);
   if (target.hp > 0) {
     // Any hit on a barbed monster, from anyone, tears Barbed Volley's barb out: once this fighter's own hit is done
     // (`tearBarbs`), so what their skill marks on its hit (Assassinate's `again`, a sure crit, a burst) marks that hit,
@@ -5524,6 +5768,7 @@ const landLeap = (field: Field, f: Fighter, cast: Cast, skill: LeapSkill, prefix
   const leap = leapOf(cast.level, skill);
   const middle = cast.spot ?? { x: f.x, z: f.z };
   lightCrystalsInArea(field, f, cast, skill, middle);
+  mendAround(field, f, middle, masteredOf(f.jobSkills, skill), events);
   const knock = jobSkillRow(skill).knockback ?? HIT_KNOCKBACK;
   // Aftershock's landing holds what it stuns where it is, so its second ring finds them; the ring knocks them back.
   leapRing(field, f, skill, middle, leap.radius, leap.share, leap.dazeMs, leap.ring ? 0 : knock, prefix, events);
@@ -5572,7 +5817,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   f.facingHold = castHoldsFacing(skill) ? heading : null;
   f.swingAt = null;
   f.input.walkTo = null;
-  f.readyAt[skill] = at + jobCooldownOf(skill, level);
+  f.readyAt[skill] = at + learnedCooldownOf(f.jobSkills, skill, level);
   const cast: Cast = { skill, at, heading, level, landed: true, target: motion.target?.id ?? null, hitsAt: (row.hitsAtMs ?? []).map((ms) => at + ms) };
   f.cast = cast;
   const landed = motion.push ? teleportEnd(skill, from, motion.push, field.map) : null;
@@ -5584,6 +5829,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     f.push = null;
     f.shoved = false;
   } else if (motion.push) f.push = motion.push;
+  if (!isLeapSkill(skill)) mendAround(field, f, skill === "smokescreen" ? from : (aimed ?? f), masteredOf(f.jobSkills, skill), events);
   // Dodge's sidesteps, and Backstab for its stab: it lands touching the monster, which mustn't bump it off first.
   if (isDodgeSkill(skill) || isBackstab(skill)) f.safe = { from: at, until: at + jobSafeMs(skill, level) };
   if (isPrimeSkill(skill)) {
@@ -6119,6 +6365,8 @@ const carryAlong = (field: Field, run: Trample, reached: Spot, end: boolean) => 
     const spot = carrySpot(field, reached, run.heading, nth++);
     m.x = spot.x;
     m.z = spot.z;
+    // A stray kite goes no further than its string, carried or not.
+    holdString(field, m);
     m.push = null;
     m.stunUntil = Math.max(m.stunUntil, end ? field.now + HEAP_MS : ends + HEAP_MS);
   }
@@ -6521,7 +6769,7 @@ const burnOn = (field: Field, f: Fighter, events: FieldEvent[]) => {
 const letGo = (f: Fighter, now: number) => {
   if (f.charged === "tempest" && (f.spun ?? 0) > 0) {
     const level = castLevelOf(f, "tempest");
-    if (level > 0) f.readyAt.tempest = Math.max(f.readyAt.tempest ?? 0, now + jobCooldownOf("tempest", level));
+    if (level > 0) f.readyAt.tempest = Math.max(f.readyAt.tempest ?? 0, now + learnedCooldownOf(f.jobSkills, "tempest", level));
   }
   f.charging = null;
   f.charged = null;
@@ -7193,6 +7441,25 @@ const landFlier = (field: Field, m: Monster, spec: MoveSpec) => {
 };
 
 /** The move's wind-up and flight: a lunge carries the monster along its lane; whoever is in the mark when it lands is hit. */
+const SPRING_SPEED = 9;
+/** Throws it `far` along `dx`, `dz`: the kite back towards its post, the hare away from whoever it thumped at. */
+const springTo = (m: Monster, dx: number, dz: number, far: number) => {
+  const length = Math.hypot(dx, dz);
+  if (length > 1e-6) m.push = { x: dx / length, z: dz / length, speed: SPRING_SPEED, left: far, wait: 0 };
+};
+
+/** The lantern keeper's flame as it turns: it hits each fighter once a sweep, as it passes them. */
+const sweepOver = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: FieldEvent[]) => {
+  const burnt = (m.trampled ??= []);
+  const aim = sweepAim(move, spec, field.now);
+  m.heading = Math.atan2(aim.x - move.from.x, aim.z - move.from.z);
+  for (const f of Object.values(field.fighters)) {
+    if (burnt.includes(f.id) || !hurtByMove(field, f, m, move) || !inCone({ from: move.from, to: aim }, spec, f)) continue;
+    burnt.push(f.id);
+    hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, move.from);
+  }
+};
+
 const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: FieldEvent[]) => {
   if (spec.kind === "barrage") {
     stepBarrage(field, m, move, spec, events);
@@ -7211,9 +7478,10 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
     m.z = move.from.z + (move.to.z - move.from.z) * t;
     if (spec.kind === "charge") trample(field, m, was, move, spec, events);
   }
+  if (spec.kind === "sweep" && field.now >= flyFrom) sweepOver(field, m, move, spec, events);
   if (spec.kind === "avalanche" && field.now >= flyFrom) rollBoulders(field, m, move, spec, (field.now - flyFrom) / spec.flightMs, events);
   if (field.now < flyFrom + spec.flightMs) return;
-  if (spec.kind === "avalanche") {
+  if (spec.kind === "avalanche" || spec.kind === "sweep") {
     m.trampled = [];
     restAfterMove(field, m, spec.gapMs);
     return;
@@ -7235,6 +7503,22 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
     else restAfterMove(field, m, spec.gapMs);
     const hit = new Set<string>();
     for (const mark of starMarks(spec, sent, field.map)) ringLands(field, m, spec, mark, hit, events);
+    return;
+  }
+  if (spec.kind === "fan") {
+    restAfterMove(field, m, spec.gapMs);
+    const hit = new Set<string>();
+    // From the spots as phones are sent them, as the star's: near an edge a rounded ring can fall off the map.
+    for (const mark of fanMarks(spec, { from: spot2(move.from), to: spot2(move.to) }, field.map)) ringLands(field, m, spec, mark, hit, events);
+    return;
+  }
+  if (spec.kind === "cross") {
+    restAfterMove(field, m, spec.gapMs);
+    events.push({ kind: "landed", monster: m.id, move: spec.kind, x: move.to.x, z: move.to.z, radius: spec.arm ?? spec.radius });
+    for (const f of Object.values(field.fighters)) {
+      if (!hurtByMove(field, f, m, move) || !crossLanes(spec, move).some((cut) => toSegment(f, cut.from, cut.to) <= spec.radius)) continue;
+      hurtWith(field, f, m, moveRoll(f, m, spec.damage), spec.knockback, events, move.to);
+    }
     return;
   }
   if (spec.kind === "screech") {
@@ -7295,6 +7579,7 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
       f.chilledUntil = Math.max(f.chilledUntil ?? 0, field.now + (fringe ? 1000 : spec.chillMs));
     }
   }
+  if (spec.snaps !== undefined && m.post) springTo(m, m.post.x - m.x, m.post.z - m.z, Math.min(spec.snaps, Math.hypot(m.post.x - m.x, m.post.z - m.z)));
   if (!bitesOn) return;
   if (chased.dead) {
     landFlier(field, m, spec);
@@ -7398,10 +7683,35 @@ const onItsGround = (field: Field, m: Monster, p: Spot) => {
   const keep = keepOf(field, m);
   return !keep || (p.x >= keep.minX && p.x <= keep.maxX && p.z >= keep.minZ && p.z <= keep.maxZ);
 };
-/** Whoever it chases has gone out of its reach: too far off, or off the ground it keeps to. */
+/** Out of reach of a monster on a string (the stray kite), even at the end of it. */
+const beyondString = (m: Monster, target: Spot) => {
+  const { tether, move } = MONSTERS[m.kind];
+  return tether !== undefined && m.post !== undefined && Math.hypot(target.x - m.post.x, target.z - m.post.z) > tether + (move?.radius ?? 0);
+};
+/** The nearest its string lets it get to `to`. */
+const onString = (m: Monster, to: Spot): Spot => {
+  const { tether } = MONSTERS[m.kind];
+  if (tether === undefined || !m.post) return to;
+  const far = Math.hypot(to.x - m.post.x, to.z - m.post.z);
+  return far <= tether ? to : { x: m.post.x + ((to.x - m.post.x) * tether) / far, z: m.post.z + ((to.z - m.post.z) * tether) / far };
+};
+/** Holds it to its string, whatever took it past the end: a knock, or the way round a tree. */
+const holdString = (field: Field, m: Monster) => {
+  const held = onString(m, m);
+  if (held !== m) Object.assign(m, MONSTERS[m.kind].climbs ? held : inBounds(held, field.map));
+};
+/** How far it can go from where it is, heading `ux`, `uz`, before its string pulls tight. */
+const stringLeft = (m: Monster, ux: number, uz: number) => {
+  const { tether } = MONSTERS[m.kind];
+  if (tether === undefined || !m.post) return Infinity;
+  const [x, z] = [m.x - m.post.x, m.z - m.post.z];
+  const along = x * ux + z * uz;
+  return Math.max(0, -along + Math.sqrt(Math.max(0, along * along - (x * x + z * z) + tether * tether)));
+};
+/** Whoever it chases has gone out of its reach: too far off, or off the ground or the string it keeps to. */
 const hasLeft = (field: Field, m: Monster, target: Spot, distance: number) => {
   const kept = inKeep(keepOf(field, m), target);
-  return distance > GIVE_UP_DISTANCE || kept.x !== target.x || kept.z !== target.z;
+  return distance > GIVE_UP_DISTANCE || kept.x !== target.x || kept.z !== target.z || beyondString(m, target);
 };
 
 /** How far a lane from `from` heading `dx`, `dz` (a unit vector) gets before an edge, a trunk or a block stops it. */
@@ -7467,11 +7777,11 @@ const startMove = (field: Field, m: Monster, spec: MoveSpec, target: Spot & { id
   const ux = dx / distance;
   const uz = dz / distance;
   const lane = spec.past === undefined ? spec.reach : Math.min(spec.reach, distance + spec.past);
-  const reach = runs ? Math.min(reachInBox(m, ux, uz, lane, keep ?? edgesOf(field.map)), reachPastTrees(m, ux, uz, spec.reach, field.map), reachPastBlocks(PLAINS[field.map].layout, m, ux, uz, spec.reach)) : 0;
-  const to = spec.kind === "breath" ? { x: m.x + (dx / distance) * spec.reach, z: m.z + (dz / distance) * spec.reach } : runs ? inBounds({ x: m.x + (dx / distance) * reach, z: m.z + (dz / distance) * reach }, field.map) : inBounds(spec.kind === "burrow" || spec.kind === "leap" ? inKeep(keep, target) : { x: target.x, z: target.z }, field.map);
+  const reach = runs ? Math.min(stringLeft(m, ux, uz), reachInBox(m, ux, uz, lane, keep ?? edgesOf(field.map)), reachPastTrees(m, ux, uz, spec.reach, field.map), reachPastBlocks(PLAINS[field.map].layout, m, ux, uz, spec.reach)) : 0;
+  const to = spec.kind === "breath" || spec.kind === "sweep" ? { x: m.x + (dx / distance) * spec.reach, z: m.z + (dz / distance) * spec.reach } : runs ? inBounds({ x: m.x + (dx / distance) * reach, z: m.z + (dz / distance) * reach }, field.map) : inBounds(spec.kind === "burrow" || spec.kind === "leap" ? inKeep(keep, target) : { x: target.x, z: target.z }, field.map);
   m.move = { kind: spec.kind, at: field.now, from: { x: m.x, z: m.z }, to, ...(step > 0 ? { step } : {}), ...((spec.kind === "barrage" || MONSTERS[m.kind].pack !== undefined) && target.id !== undefined ? { chases: target.id } : {}), ...(flightOf(m.kind) === spec ? { flyers: true as const } : {}) };
   m.moving = false;
-  if (spec.kind === "charge") m.trampled = [];
+  if (spec.kind === "charge" || spec.kind === "sweep") m.trampled = [];
 };
 
 export const TAKEOFF_MS = 400;
@@ -7764,19 +8074,32 @@ const settleBy = (field: Field, m: Monster, move: Move, spec: MoveSpec, dt: numb
 /** How often a lamp moth's flight jinks to a new angle, and how far off its way it can jink. */
 const FLIT_MS = 260;
 const FLIT_ANGLE = 0.75;
-/**
- * Where a fluttering flier (the lamp moth) heads to get to `to`: off at an angle that jinks every FLIT_MS, so it comes
- * at you in an erratic zig-zag (the bat's is a steady, controlled circle). From its id and the time, so nothing is stored.
- */
-const flitToward = (m: Monster, to: Spot, now: number): Spot => {
-  if (MONSTERS[m.kind].gait !== "flutter") return to;
-  // The changing part first: FNV barely moves for a change in the last character alone.
-  const angle = FLIT_ANGLE * (2 * hashShare(`${Math.floor(now / FLIT_MS)}:flit:${m.id}`) - 1);
+/** Nearer than this, a monster that veers comes straight on, so it still gets to you. */
+const VEERS_FROM = 1.5;
+/** `to`, turned `angle` radians round `m`. */
+const turned = (m: Spot, to: Spot, angle: number): Spot => {
   const dx = to.x - m.x;
   const dz = to.z - m.z;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
   return { x: m.x + dx * cos + dz * sin, z: m.z - dx * sin + dz * cos };
+};
+/**
+ * Where a fluttering flier (the lamp moth) heads to get to `to`: off at an angle that jinks every FLIT_MS, so it comes
+ * at you in an erratic zig-zag (the bat's is a steady, controlled circle). From its id and the time, so nothing is stored.
+ */
+const flitToward = (m: Monster, to: Spot, now: number, map: PlainsMap): Spot => {
+  const { veers } = MONSTERS[m.kind];
+  if (veers && Math.hypot(to.x - m.x, to.z - m.z) > VEERS_FROM && clearWay(PLAINS[map].layout, m, to)) {
+    const off = turned(m, to, veers.angle * (Math.floor((now + m.id * 173) / veers.everyMs) % 2 === 0 ? 1 : -1));
+    // Only the clear spot just ahead: a far one can lie inside a wall, whose way round led it back where it came from.
+    const way = Math.hypot(off.x - m.x, off.z - m.z);
+    const ahead = { x: m.x + ((off.x - m.x) * VEERS_FROM) / way, z: m.z + ((off.z - m.z) * VEERS_FROM) / way };
+    return clearWay(PLAINS[map].layout, m, ahead) ? ahead : to;
+  }
+  if (MONSTERS[m.kind].gait !== "flutter") return to;
+  // The changing part first: FNV barely moves for a change in the last character alone.
+  return turned(m, to, FLIT_ANGLE * (2 * hashShare(`${Math.floor(now / FLIT_MS)}:flit:${m.id}`) - 1));
 };
 
 /** The lamp moth's dust: over its wind-up it flutters in to hang right over its mark, there by the time it shakes it down. */
@@ -7807,9 +8130,10 @@ const closeIn = (field: Field, m: Monster, target: Fighter | undefined, dt: numb
     keepAway(field, m, target, away, dt, keep);
     return;
   }
-  const to = inKeep(keep, target);
+  const to = onString(m, inKeep(keep, target));
   m.moving = Math.hypot(to.x - m.x, to.z - m.z) > TOUCH_RANGE * 0.6;
-  if (m.moving) walkRound(m, flitToward(m, to, field.now), MONSTERS[m.kind].chaseSpeed * gaitPace(m.kind, m.id, field.now) * groundPace(field.map, m) * dt, field.map, false, keep);
+  if (m.moving) walkRound(m, flitToward(m, to, field.now, field.map), MONSTERS[m.kind].chaseSpeed * gaitPace(m.kind, m.id, field.now) * groundPace(field.map, m) * dt, field.map, MONSTERS[m.kind].climbs === true, keep);
+  holdString(field, m);
   // A crystal crab scuttles sideways and keeps its shell to whoever it chases, walking or not.
   if (MONSTERS[m.kind].shell === "front" && Math.hypot(target.x - m.x, target.z - m.z) > 1e-6) m.heading = Math.atan2(target.x - m.x, target.z - m.z);
 };
@@ -7976,6 +8300,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
       rallyPack(field, m, found.id);
     }
   }
+  if (spec.tether !== undefined) m.post ??= spot2(m);
   const target = m.chasing ? field.fighters[m.chasing] : undefined;
   if (m.chasing && (!target || target.dead)) stopChasing(m);
   // Back on its ground (or taunted): its 5 s to give up start again from the next time they leave. This runs before
@@ -8018,10 +8343,12 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
   if (stomp && m.stompAt !== undefined && m.stompAt !== null) {
     m.moving = false;
     if (field.now >= m.stompAt + stompWindupOf(m.kind, m.stompAgain)) {
-      events.push({ kind: "stomp", monster: m.id, x: m.x, z: m.z, radius: stomp.radius });
+      const band = stompBandOf(m.kind, m.stompAgain);
+      events.push({ kind: "stomp", monster: m.id, x: m.x, z: m.z, radius: band?.outer ?? stomp.radius });
       for (const f of Object.values(field.fighters)) {
         if (f.dead || f.away || field.now < f.guardUntil || piercing(field, f) || isSafe(f, field.now) || !fightsWith(f, m)) continue;
-        if (Math.hypot(f.x - m.x, f.z - m.z) <= stomp.radius) {
+        const off = Math.hypot(f.x - m.x, f.z - m.z);
+        if (band ? off > band.inner && off <= band.outer : off <= stomp.radius) {
           hurtWith(field, f, m, stompRoll(f, m), stomp.knockback, events);
         }
       }
@@ -8033,6 +8360,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
       }
       m.stompAt = null;
       delete m.stompAgain;
+      if (stomp.springs !== undefined && target) springTo(m, m.x - target.x, m.z - target.z, stomp.springs);
       m.nextStompAt = notHushed(m, field.now + gapAfter(stomp.gapMs, m.id, field.now));
       if (spec.moves) m.nextMoveAt = Math.max(m.nextMoveAt ?? 0, m.nextStompAt);
     }
@@ -8043,6 +8371,8 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     return;
   }
   if (slide(m, dt, field.map)) {
+    // Its string holds, however hard it is knocked.
+    holdString(field, m);
     m.moving = false;
     return;
   }
@@ -8096,7 +8426,8 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
       }
     }
     const picked = field.now >= (m.nextMoveAt ?? 0) && !packmateLunging(field, m) ? pickMove(m, target, distance, field.now, field.map) : undefined;
-    const next = picked && (!startsOnItsGround(picked.kind) || onItsGround(field, m, target)) ? picked : undefined;
+    // The kite only swoops at someone its string reaches; the gecko flicks its tiles from the ground, not off a wall.
+    const next = picked && !beyondString(m, target) && !(spec.climbs && isBlocked(PLAINS[field.map].layout, m)) && (!startsOnItsGround(picked.kind) || onItsGround(field, m, target)) ? picked : undefined;
     const canSlam = stomp !== undefined && distance <= stomp.triggerRange && field.now >= (m.nextStompAt ?? 0) && (!spec.moves || field.now >= (m.nextMoveAt ?? 0));
     const turnAbout = canSlam && next !== undefined && (next.minRange ?? 0) < stomp.triggerRange;
     if (canSlam && !(turnAbout && m.slammedLast)) {
@@ -8137,11 +8468,11 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     const looping = lamp !== undefined && !lamp.crystal;
     const round = looping ? Math.atan2(m.x - lamp.x, m.z - lamp.z) - LAMP_LOOP_STEP : angle;
     const from = lamp ? { x: lamp.x + Math.sin(round) * LAMP_HOVER, z: lamp.z + Math.cos(round) * LAMP_HOVER } : { x: m.x + Math.sin(angle) * reach, z: m.z + Math.cos(angle) * reach };
-    m.wanderTo = inBounds(inKeep(standingGroundOf(field, m), from), field.map);
+    m.wanderTo = inBounds(onString(m, inKeep(standingGroundOf(field, m), from)), field.map);
   }
   m.moving = true;
   const was = { x: m.x, z: m.z };
-  const arrived = walkRound(m, m.wanderTo, spec.wanderSpeed * gaitPace(m.kind, m.id, field.now) * groundPace(field.map, m) * dt, field.map, false, standingGroundOf(field, m));
+  const arrived = walkRound(m, m.wanderTo, spec.wanderSpeed * gaitPace(m.kind, m.id, field.now) * groundPace(field.map, m) * dt, field.map, spec.climbs === true, standingGroundOf(field, m));
   // A mini boss keeps off the gates all the way there, round walls too: it stops short, and may only walk away from one it is by already.
   if (isMiniKind(m.kind) && gateGap(field.map, m) < Math.min(MINI_GATE_CLEAR / 2, gateGap(field.map, was))) {
     Object.assign(m, was, { wanderTo: null, moving: false, restUntil: field.now + between(field, 1000, 3500) });
@@ -8153,6 +8484,7 @@ const moveMonster = (field: Field, m: Monster, dt: number, events: FieldEvent[])
     m.moving = looping === true;
     m.restUntil = looping ? field.now : field.now + between(field, 1000, 3500);
   }
+  holdString(field, m);
 };
 
 /** Two decimals is a hundredth of a unit, under a pixel at any zoom: full precision was most of each message. */
@@ -8339,6 +8671,10 @@ const LEGACY_EXP_PER_KILL: Partial<Record<PlainsMap, number>> = {
   metro2: 2064,
   metro3: 2551,
   metro4: 14400,
+  terraces1: 201,
+  terraces2: 239,
+  terraces3: 278,
+  terraces4: 322,
 };
 const DUNGEON_ABOVE = 12;
 const maxExpPerKill = (map: PlainsMap, level: number) => isDungeonPlace(map) ? Math.ceil(dungeonBar(map, level + DUNGEON_ABOVE) * DUNGEON_SPECS[map].exp.boss) : Math.max(LEGACY_EXP_PER_KILL[map] ?? 0, ...mapMonsterKinds(map).map((kind) => MONSTERS[kind].exp));
@@ -8534,6 +8870,11 @@ export const QUESTS = {
   "lost-luggage": { title: "Lost luggage", map: "metro4", goal: { "rust-centipede": 10, "clockwork-porter": 6, "fuse-sprite": 3 }, coins: 10 },
   "blown-fuse": { title: "Blown fuse", map: "metro4", goal: { "rust-centipede": 20, "clockwork-porter": 12, "fuse-sprite": 6 }, coins: 10, after: "lost-luggage" },
   "end-of-the-road": { title: "End of the road", map: "metro4", goal: { "rust-centipede": 32, "clockwork-porter": 20, "fuse-sprite": 10 }, coins: 10, after: "blown-fuse" },
+  "counting-sheep": { title: "Counting sheep", map: "cloudtop", goal: { "cloud-lamb": 10, "sky-ray": 6, thunderhead: 3 }, coins: 6 },
+  "head-in-the-clouds": { title: "Head in the clouds", map: "cloudtop", goal: { "cloud-lamb": 18, "sky-ray": 12, thunderhead: 6 }, coins: 6, after: "counting-sheep" },
+  "silver-lining": { title: "Silver lining", map: "cloudtop", goal: { "cloud-lamb": 24, "sky-ray": 16, thunderhead: 8 }, coins: 6, after: "head-in-the-clouds" },
+  "storm-in-a-teacup": { title: "Storm in a teacup", map: "cloudtop", goal: { "cloud-lamb": 27, "sky-ray": 18, thunderhead: 9 }, coins: 6, after: "silver-lining" },
+  "steal-their-thunder": { title: "Steal their thunder", map: "cloudtop", goal: { "cloud-lamb": 33, "sky-ray": 22, thunderhead: 11 }, coins: 7, after: "storm-in-a-teacup" },
   // Three kinds: today's totals (15, 30, 48) in the map's own mix, three of the easiest to one of the hardest; the
   // coins are The Desert 2's and 3's beside them (docs/plains/plans/caverns.md, "What you win").
   molehills: { title: "Molehills", map: "caverns2", goal: { "glow-worm": 8, mole: 5, "pale-newt": 2 }, coins: 3 },
@@ -8572,6 +8913,19 @@ export const QUESTS = {
   "shell-shock": { title: "Shell shock", map: "caverns3", goal: { "pale-newt": 33, "crystal-crab": 22, "boulder-bug": 11 }, coins: 4, after: "crystal-clear" },
   "tangled-web": { title: "Tangled web", map: "caverns4", goal: { "boulder-bug": 27, "cave-wisp": 18, spiderling: 9 }, coins: 4, after: "the-spiders-hollow" },
   "into-the-web": { title: "Into the web", map: "caverns4", goal: { "boulder-bug": 33, "cave-wisp": 22, spiderling: 11 }, coins: 4, after: "tangled-web" },
+  // The Blossom Terraces: three a map. The Terraces 2 lists its three kinds evenly, and so do its quests.
+  "spring-in-its-step": { title: "Spring in its step", map: "terraces1", goal: { "blossom-hare": 10, "stray-kite": 5 }, coins: 4 },
+  "no-strings-attached": { title: "No strings attached", map: "terraces1", goal: { "blossom-hare": 20, "stray-kite": 10 }, coins: 4, after: "spring-in-its-step" },
+  "hare-today": { title: "Hare today", map: "terraces1", goal: { "blossom-hare": 32, "stray-kite": 16 }, coins: 5, after: "no-strings-attached" },
+  "light-the-way": { title: "Light the way", map: "terraces2", goal: { "lantern-keeper": 5, "stray-kite": 5, "drum-panda": 5 }, coins: 4 },
+  "three-of-a-kind": { title: "Three of a kind", map: "terraces2", goal: { "lantern-keeper": 10, "stray-kite": 10, "drum-panda": 10 }, coins: 5, after: "light-the-way" },
+  "twin-falls": { title: "The twin falls", map: "terraces2", goal: { "lantern-keeper": 16, "stray-kite": 16, "drum-panda": 16 }, coins: 6, after: "three-of-a-kind" },
+  "drum-roll": { title: "Drum roll", map: "terraces3", goal: { "drum-panda": 10, "tile-gecko": 5 }, coins: 5 },
+  "on-the-tiles": { title: "On the tiles", map: "terraces3", goal: { "drum-panda": 20, "tile-gecko": 10 }, coins: 6, after: "drum-roll" },
+  "beat-the-drum": { title: "Beat the drum", map: "terraces3", goal: { "drum-panda": 32, "tile-gecko": 16 }, coins: 6, after: "on-the-tiles" },
+  "cut-flowers": { title: "Cut flowers", map: "terraces4", goal: { "petal-mantis": 10, "tile-gecko": 5 }, coins: 6 },
+  "praying-for-rain": { title: "Praying for rain", map: "terraces4", goal: { "petal-mantis": 20, "tile-gecko": 10 }, coins: 6, after: "cut-flowers" },
+  "festival-night": { title: "Festival night", map: "terraces4", goal: { "petal-mantis": 32, "tile-gecko": 16 }, coins: 7, after: "praying-for-rain" },
 } as const satisfies Record<string, QuestSpec>;
 export type QuestId = keyof typeof QUESTS;
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];

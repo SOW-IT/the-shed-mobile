@@ -179,11 +179,86 @@ const LANTERN_NIGHT: Look = {
   lamps: LANTERNS,
 };
 
+const SPRING_MONSTERS: MapMood["monsters"] = {
+  "blossom-hare": {
+    standing: {
+      sun: { left: require("../../../assets/images/plains/mood/terraces1-blossom-hare-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces1-blossom-hare-sun-right.webp") as ImageSourcePropType },
+      lit: { left: require("../../../assets/images/plains/mood/terraces1-blossom-hare-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces1-blossom-hare-lit-right.webp") as ImageSourcePropType },
+    },
+    dying: require("../../../assets/images/plains/mood/terraces1-blossom-hare-dying.webp") as ImageSourcePropType,
+  },
+  "stray-kite": {
+    standing: {
+      sun: { left: require("../../../assets/images/plains/mood/terraces1-stray-kite-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces1-stray-kite-sun-right.webp") as ImageSourcePropType },
+      lit: { left: require("../../../assets/images/plains/mood/terraces1-stray-kite-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces1-stray-kite-lit-right.webp") as ImageSourcePropType },
+    },
+    dying: require("../../../assets/images/plains/mood/terraces1-stray-kite-dying.webp") as ImageSourcePropType,
+  },
+};
+
+const AFTERNOON_MONSTERS: MapMood["monsters"] = {
+  "lantern-keeper": {
+    standing: {
+      sun: { left: require("../../../assets/images/plains/mood/terraces2-lantern-keeper-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces2-lantern-keeper-sun-right.webp") as ImageSourcePropType },
+      lit: { left: require("../../../assets/images/plains/mood/terraces2-lantern-keeper-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces2-lantern-keeper-lit-right.webp") as ImageSourcePropType },
+    },
+    dying: require("../../../assets/images/plains/mood/terraces2-lantern-keeper-dying.webp") as ImageSourcePropType,
+  },
+  "stray-kite": {
+    standing: {
+      sun: { left: require("../../../assets/images/plains/mood/terraces2-stray-kite-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces2-stray-kite-sun-right.webp") as ImageSourcePropType },
+      lit: { left: require("../../../assets/images/plains/mood/terraces2-stray-kite-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces2-stray-kite-lit-right.webp") as ImageSourcePropType },
+    },
+    dying: require("../../../assets/images/plains/mood/terraces2-stray-kite-dying.webp") as ImageSourcePropType,
+  },
+  "drum-panda": {
+    standing: {
+      sun: { left: require("../../../assets/images/plains/mood/terraces2-drum-panda-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces2-drum-panda-sun-right.webp") as ImageSourcePropType },
+      lit: { left: require("../../../assets/images/plains/mood/terraces2-drum-panda-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces2-drum-panda-lit-right.webp") as ImageSourcePropType },
+    },
+    dying: require("../../../assets/images/plains/mood/terraces2-drum-panda-dying.webp") as ImageSourcePropType,
+  },
+};
+
+const EVENING_MONSTERS: MapMood["monsters"] = {
+  "drum-panda": {
+    standing: {
+      sun: { left: require("../../../assets/images/plains/mood/terraces3-drum-panda-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces3-drum-panda-sun-right.webp") as ImageSourcePropType },
+      lit: { left: require("../../../assets/images/plains/mood/terraces3-drum-panda-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces3-drum-panda-lit-right.webp") as ImageSourcePropType },
+    },
+    dying: require("../../../assets/images/plains/mood/terraces3-drum-panda-dying.webp") as ImageSourcePropType,
+  },
+  "tile-gecko": {
+    standing: {
+      sun: { left: require("../../../assets/images/plains/mood/terraces3-tile-gecko-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces3-tile-gecko-sun-right.webp") as ImageSourcePropType },
+      lit: { left: require("../../../assets/images/plains/mood/terraces3-tile-gecko-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces3-tile-gecko-lit-right.webp") as ImageSourcePropType },
+    },
+    dying: require("../../../assets/images/plains/mood/terraces3-tile-gecko-dying.webp") as ImageSourcePropType,
+  },
+};
+
+const NIGHT_MONSTERS: MapMood["monsters"] = {
+  "petal-mantis": {
+    standing: {
+      sun: { left: require("../../../assets/images/plains/mood/terraces4-petal-mantis-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces4-petal-mantis-sun-right.webp") as ImageSourcePropType },
+      lit: { left: require("../../../assets/images/plains/mood/terraces4-petal-mantis-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces4-petal-mantis-lit-right.webp") as ImageSourcePropType },
+    },
+    dying: require("../../../assets/images/plains/mood/terraces4-petal-mantis-dying.webp") as ImageSourcePropType,
+  },
+  "tile-gecko": {
+    standing: {
+      sun: { left: require("../../../assets/images/plains/mood/terraces4-tile-gecko-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces4-tile-gecko-sun-right.webp") as ImageSourcePropType },
+      lit: { left: require("../../../assets/images/plains/mood/terraces4-tile-gecko-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces4-tile-gecko-lit-right.webp") as ImageSourcePropType },
+    },
+    dying: require("../../../assets/images/plains/mood/terraces4-tile-gecko-dying.webp") as ImageSourcePropType,
+  },
+};
+
 /** The maps that are lit. To light another: bake its pictures, and add it here. */
 export const MAP_MOODS: Partial<Record<PlainsMap, MapMood>> = {
   mountains3: { ...SNOWY_DUSK, field: require("../../../assets/images/plains/mood/field-mountains-3.webp") as ImageSourcePropType, monsters: MOUNTAIN_MONSTERS },
-  terraces1: { ...SPRING_MORNING, field: require("../../../assets/images/plains/mood/field-terraces-1.webp") as ImageSourcePropType, monsters: {} },
-  terraces2: { ...PETAL_AFTERNOON, field: require("../../../assets/images/plains/mood/field-terraces-2.webp") as ImageSourcePropType, monsters: {} },
-  terraces3: { ...GOLDEN_EVENING, field: require("../../../assets/images/plains/mood/field-terraces-3.webp") as ImageSourcePropType, monsters: {} },
-  terraces4: { ...LANTERN_NIGHT, field: require("../../../assets/images/plains/mood/field-terraces-4.webp") as ImageSourcePropType, monsters: {} },
+  terraces1: { ...SPRING_MORNING, field: require("../../../assets/images/plains/mood/field-terraces-1.webp") as ImageSourcePropType, monsters: SPRING_MONSTERS },
+  terraces2: { ...PETAL_AFTERNOON, field: require("../../../assets/images/plains/mood/field-terraces-2.webp") as ImageSourcePropType, monsters: AFTERNOON_MONSTERS },
+  terraces3: { ...GOLDEN_EVENING, field: require("../../../assets/images/plains/mood/field-terraces-3.webp") as ImageSourcePropType, monsters: EVENING_MONSTERS },
+  terraces4: { ...LANTERN_NIGHT, field: require("../../../assets/images/plains/mood/field-terraces-4.webp") as ImageSourcePropType, monsters: NIGHT_MONSTERS },
 };

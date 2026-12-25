@@ -4,7 +4,8 @@
 // they read, and Invite Members lists who can be invited apart from who is
 // already in the group or invited. Then one invitation end to end: search,
 // pick Dara, send, see her waiting in Group settings, and cancel it there,
-// which leaves the group as the seed made it for the next run.
+// which leaves the group as the seed made it for the next run. Last, the link
+// in a notice about the group's level opens the choice of what you share.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -138,6 +139,12 @@ try {
   await shot("settings-waiting");
   expect("cancelling Dara's invite didn't take her off the list", await cancelInvite("Dara Sweep"));
   expect("the group isn't back to the seed's invites", await shown(page.getByText(`${WAITING} waiting to join`)));
+
+  await page.goto(`${BASE}/devotionals/groups/${seed.devotionalGroupId}?sharing=1`);
+  expect("a level notice's link doesn't open what you share", await shown(id("personal-sharing-passage")));
+  await shot("sharing");
+  await id("sheet-close").click();
+  expect("closing what you share doesn't leave the group", (await gone(id("personal-sharing-passage"))) && (await shown(id("group-calendar-grid"))));
 } catch (error) {
   failures.push(failureLine(error));
   await shot("failed").catch(() => {});
@@ -148,7 +155,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Devotional group: the calendar counts the seeded days, a day lists who read what, Invite Members splits who can be invited from who's in or invited, and an invitation is sent, shows as waiting and is cancelled."
+    ? "Devotional group: the calendar counts the seeded days, a day lists who read what, Invite Members splits who can be invited from who's in or invited, and an invitation is sent, shows as waiting and is cancelled. A level notice's link opens what you share."
     : `${failures.length} step(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

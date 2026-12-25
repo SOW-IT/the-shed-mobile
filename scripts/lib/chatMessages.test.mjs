@@ -150,6 +150,6 @@ describe("chat-notify.mjs", () => {
 
   test("prints every sample and refuses an unknown kind", () => {
     expect(cli(["samples"])).toContain("--- warehouse checks, problems");
-    expect(cli(["nope"])).toContain("Usage: chat-notify.mjs release|convex-deploy|eas-production|eas-staging-auto|samples");
+    expect(cli(["nope"])).toContain("Usage: chat-notify.mjs release|convex-deploy|eas-production|eas-staging-auto|main-sweep|samples");
   });
 });

@@ -323,6 +323,7 @@ export const BankTab = () => {
                     name="create-outline"
                     size={40}
                     accessibilityLabel="Edit preferred bank details"
+                    disabled={editing}
                     onPress={() => startEdit(preferred)}
                   />
                   <IconButton
@@ -376,6 +377,7 @@ export const BankTab = () => {
                       name="create-outline"
                       size={40}
                       accessibilityLabel={`Edit ${account.accountName}`}
+                      disabled={editing}
                       onPress={() => startEdit(account)}
                     />
                     <IconButton

@@ -90,7 +90,7 @@ export function peopleRows(
     section: r.section,
     tags: [r.category, ...(r.noCampus ? ["noCampus"] : [])],
     category: pill(r.category),
-    primary: `${r.attended}/${r.held} (${pctText(r.pct)})`,
+    primary: `${r.attended} of ${r.held}`,
     secondary: r.window
       ? `${lastCame(r, year)}. Came to ${r.window.attended} of the last ${r.window.held}.`
       : lastCame(r, year),
@@ -100,16 +100,11 @@ export function peopleRows(
   }));
 }
 
-export function peopleBlock(
-  title: string,
-  rows: PeopleRow[],
-  subtitle?: string
-): WeeklyBlock {
+export function peopleBlock(title: string, rows: PeopleRow[]): WeeklyBlock {
   const present = new Set(rows.flatMap((r) => r.tags));
   return {
     type: "people",
     title,
-    subtitle,
     sections: SECTION_ORDER.map((key) => ({ key, label: SECTION_LABELS[key] })),
     filters: [
       ...CATEGORY_ORDER.filter((c) => present.has(c)).map((c) => ({
@@ -120,7 +115,7 @@ export function peopleBlock(
       ...(present.has("noCampus") ? [{ key: "noCampus", label: "No campus set" }] : []),
     ],
     sorts: [
-      { key: "pct", label: "Attendance %" },
+      { key: "pct", label: "Attendance" },
       { key: "name", label: "Name" },
       { key: "last", label: "Last came" },
     ],
@@ -146,6 +141,10 @@ export function followUpBlocks(people: WeeklyFollowUp[], year: number): WeeklyBl
   });
   const pick = (g: FollowUpGroupKey, needs?: boolean) =>
     people.filter((p) => p.group === g && (needs === undefined || p.needsFollowUp === needs)).map(row);
+  const visitors = [
+    { key: "visitor_gone", title: "Haven't come back", people: pick("visitor", true) },
+    { key: "visitor_recent", title: "Came recently", people: pick("visitor", false) },
+  ].filter((g) => g.people.length > 0);
   return [
     {
       type: "followUpGroups",
@@ -158,17 +157,18 @@ export function followUpBlocks(people: WeeklyFollowUp[], year: number): WeeklyBl
       preview: FOLLOW_UP_PREVIEW,
       emptyText: "Nobody needs a follow-up right now.",
     },
-    {
-      type: "followUpGroups",
-      title: "Visitors",
-      icon: "airplane-outline",
-      groups: [
-        { key: "visitor_gone", title: "Haven't come back", people: pick("visitor", true) },
-        { key: "visitor_recent", title: "Came recently", people: pick("visitor", false) },
-      ].filter((g) => g.people.length > 0),
-      preview: FOLLOW_UP_PREVIEW,
-      emptyText: "No visitors from other campuses lately.",
-    },
+    ...(visitors.length
+      ? [
+          {
+            type: "followUpGroups" as const,
+            title: "Visitors",
+            icon: "airplane-outline",
+            groups: visitors,
+            preview: FOLLOW_UP_PREVIEW,
+            emptyText: "No visitors from other campuses lately.",
+          },
+        ]
+      : []),
   ];
 }
 
@@ -177,14 +177,6 @@ export const countDelta = (now: number | null, then: number | null): ViewCard["d
   const pct = Math.round(((now - then) / then) * 100);
   return { text: `${pct > 0 ? "+" : ""}${pct}%`, direction: pct > 0 ? "up" : pct < 0 ? "down" : "flat" };
 };
-
-const shareDelta = (now: number | null, then: number | null): ViewCard["delta"] => {
-  if (now === null || then === null) return undefined;
-  const pts = Math.round((now - then) * 100);
-  return { text: `${pts > 0 ? "+" : ""}${pts} pts`, direction: pts > 0 ? "up" : pts < 0 ? "down" : "flat" };
-};
-
-const stayedShare = (s: PeriodSummary) => (s.newcomers ? s.newcomersStayed / s.newcomers : null);
 
 export function summaryCards(
   s: PeriodSummary,
@@ -197,8 +189,6 @@ export function summaryCards(
     title,
     body: compareNote && last ? `${body} ${compareNote}` : body,
   });
-  const stayed = stayedShare(s);
-  const lastStayed = last ? stayedShare(last) : null;
   return [
     {
       label: "Weeklies average",
@@ -235,24 +225,10 @@ export function summaryCards(
       label: "Newcomers",
       value: String(s.newcomers),
       delta: countDelta(s.newcomers, last?.newcomers ?? null),
-      hint: last ? vs(String(last.newcomers)) : undefined,
-      info: info("Newcomers", "People who came to their first weekly at this campus in this period."),
-    },
-    {
-      label: "Newcomers who stayed",
-      value: stayed === null ? "–" : pctText(stayed),
-      delta: shareDelta(stayed, lastStayed),
-      hint: s.newcomers ? `${s.newcomersStayed} of ${s.newcomers} came back` : undefined,
-      info: info("Newcomers who stayed", "The share of this period's newcomers who came to a second weekly."),
-    },
-    {
-      label: "Campus share",
-      value: s.campusShare === null ? "–" : pctText(s.campusShare),
-      delta: shareDelta(s.campusShare, last?.campusShare ?? null),
-      hint: last?.campusShare != null ? vs(pctText(last.campusShare)) : undefined,
+      hint: s.newcomers ? `${s.newcomersStayed} came back` : last ? vs(String(last.newcomers)) : undefined,
       info: info(
-        "Campus share",
-        "The share of student sign-ins that came from this campus's own people, counting people with no campus set. Visitors from other campuses make up the rest."
+        "Newcomers",
+        "People who came to their first weekly at this campus in this period, and how many of them came to a second."
       ),
     },
   ];
@@ -261,8 +237,6 @@ export function summaryCards(
 const THIS_COLOUR = "primary";
 const LAST_COLOUR = "#9CA3AFA6";
 
-type CategoryPoint = { at: number; label: string; counts: TermResult["byCategory"][number]["counts"] };
-
 export function weekLabels(weeklies: { week: number }[]): string[] {
   const seen = new Map<number, number>();
   return weeklies.map(({ week }) => {
@@ -270,27 +244,6 @@ export function weekLabels(weeklies: { week: number }[]): string[] {
     seen.set(week, n);
     return n === 1 ? `W${week}` : `W${week}-${n}`;
   });
-}
-
-const termPoints = (t: TermResult): CategoryPoint[] => {
-  const labels = weekLabels(t.byCategory);
-  return t.byCategory.map((p, i) => ({ at: p.at, label: labels[i], counts: p.counts }));
-};
-
-function byCategoryChart(points: CategoryPoint[], title: string, subtitle?: string): WeeklyBlock {
-  const used = CATEGORY_ORDER.filter((c) => points.some((p) => (p.counts[c] ?? 0) > 0));
-  return {
-    type: "multiBars",
-    title,
-    subtitle,
-    legend: used.map((c) => ({ key: c, colour: CATEGORY_META[c].colour, label: CATEGORY_META[c].label })),
-    points: points.map((p) => ({
-      at: p.at,
-      label: p.label,
-      segments: used.map((c) => ({ key: c, value: p.counts[c] ?? 0, colour: CATEGORY_META[c].colour })),
-    })),
-    stacked: true,
-  };
 }
 
 export function buildTermBlocks(input: {
@@ -305,77 +258,45 @@ export function buildTermBlocks(input: {
   const { term } = result;
   const lastWeek = term.weeklies[term.weeklies.length - 1].week;
   const point = before ? `${before.term.label}${running ? ` up to week ${lastWeek}` : ""}` : null;
-  const count = `${term.weeklies.length} weekl${term.weeklies.length === 1 ? "y" : "ies"}${running ? " so far" : ""}`;
   const compareNote = before
     ? running
       ? `Compared with ${point}, the same point in the ${termWord(term.system)}. ${before.term.label}'s own page has its whole ${termWord(term.system)}.`
       : `Compared with ${point}.`
     : undefined;
-  const [average, people, ...mix] = summaryCards(
+  const cards = summaryCards(
     result.summary,
     before?.summary ?? null,
     compareNote,
     input.jointCounted
   );
-  const blocks: WeeklyBlock[] = [
-    { type: "updated", computedAt: input.computedAt },
+  const labels = weekLabels(term.weeklies);
+  const thenWeeklies = before?.term.weeklies ?? [];
+  const thenCounts = new Map(weekLabels(thenWeeklies).map((label, i) => [label, thenWeeklies[i].count]));
+  const used = CATEGORY_ORDER.filter((c) => result.byCategory.some((p) => (p.counts[c] ?? 0) > 0));
+  return [
+    { type: "cards", layout: "grid", cards: cards.slice(0, 2) },
+    ...(input.followUps ? followUpBlocks(input.followUps, term.year) : []),
     {
-      type: "caption",
-      text: before
-        ? `${term.label}: ${count}, compared with ${point}.`
-        : `${term.label}: ${count}.`,
-    },
-    { type: "heading", text: "Turnout" },
-    { type: "cards", layout: "grid", cards: [average, people] },
-  ];
-  type WeekPoint = { at: number; week: number; n: number; now: number; then: number };
-  const weeks = new Map<string, WeekPoint>();
-  const add = (weeklies: TermResult["term"]["weeklies"], side: "now" | "then") =>
-    weekLabels(weeklies).forEach((label, i) => {
-      const w = weeklies[i];
-      const point = weeks.get(label) ?? { at: w.at, week: w.week, n: i, now: 0, then: 0 };
-      point[side] = w.count;
-      weeks.set(label, point);
-    });
-  add(term.weeklies, "now");
-  add(before?.term.weeklies ?? [], "then");
-  if (before) {
-    blocks.push({
       type: "multiBars",
-      title: "Week by week",
-      subtitle: `Against ${point}`,
+      title: "Who came each week",
       legend: [
-        { key: "now", colour: THIS_COLOUR, label: term.label },
-        { key: "then", colour: LAST_COLOUR, label: before.term.label },
+        ...used.map((c) => ({ key: c, colour: CATEGORY_META[c].colour, label: CATEGORY_META[c].label })),
+        ...(before ? [{ key: "then", colour: "text", label: before.term.label, shape: "line" as const }] : []),
       ],
-      points: [...weeks.entries()]
-        .sort((a, b) => a[1].week - b[1].week || a[1].n - b[1].n)
-        .map(([label, p]) => ({
-          at: p.at,
-          label,
-          segments: [
-            { key: "now", value: p.now, colour: THIS_COLOUR },
-            { key: "then", value: p.then, colour: LAST_COLOUR },
-          ],
-        })),
-      stacked: false,
-      keepZeros: true,
-    });
-  }
-  blocks.push(
-    { type: "heading", text: "Who came" },
-    { type: "cards", layout: "grid", cards: mix },
-    byCategoryChart(termPoints(result), "Who came each week", "Head count by category")
-  );
-  if (input.followUps) blocks.push(...followUpBlocks(input.followUps, term.year));
-  blocks.push(
-    peopleBlock(
-      "Everyone",
-      peopleRows(result.rows, term.year),
-      `Everyone who came in ${term.label}${result.rows.some((r) => r.attended === 0) ? ` or the ${termWord(term.system)} before` : ""}.`
-    )
-  );
-  return blocks;
+      points: result.byCategory.map((p, i) => ({
+        at: p.at,
+        label: labels[i],
+        segments: used.map((c) => ({ key: c, value: p.counts[c] ?? 0, colour: CATEGORY_META[c].colour })),
+      })),
+      stacked: true,
+      ...(before
+        ? { line: { key: "then", colour: "text", values: labels.map((label) => thenCounts.get(label) ?? null) } }
+        : {}),
+    },
+    { type: "cards", layout: "grid", cards: cards.slice(2) },
+    peopleBlock("Everyone", peopleRows(result.rows, term.year)),
+    { type: "updated", computedAt: input.computedAt },
+  ];
 }
 
 const withoutYear = (t: { label: string }) => t.label.split(" ").slice(0, -1).join(" ");
@@ -393,37 +314,25 @@ export function buildYearBlocks(input: {
   const { result, lastYear } = input;
   const { cut } = input;
   const point = lastYear ? `${lastYear.year}${cut ? ` up to ${cut}` : ""}` : null;
-  const names = result.terms.map(withoutYear);
-  const across = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
-  const count = `${result.summary.weeklies} weekl${result.summary.weeklies === 1 ? "y" : "ies"} in ${across}`;
   const compareNote = lastYear
     ? cut
       ? `Compared with ${point}, the same point in the year. ${lastYear.year}'s own page has the whole year.`
       : `Compared with ${point}.`
     : undefined;
-  const [average, people, ...mix] = summaryCards(
+  const cards = summaryCards(
     result.summary,
     lastYear?.summary ?? null,
     compareNote,
     input.jointCounted
   );
   const blocks: WeeklyBlock[] = [
-    { type: "updated", computedAt: input.computedAt },
-    {
-      type: "caption",
-      text: lastYear
-        ? `${result.year}: ${count}, compared with ${point}.`
-        : `${result.year}: ${count}.`,
-    },
-    { type: "heading", text: "Turnout" },
-    { type: "cards", layout: "grid", cards: [average, people] },
+    { type: "cards", layout: "grid", cards },
   ];
   if (lastYear) {
     const slots = [...new Set([...input.terms, ...input.lastYearTerms].map((t) => t.term.slot))].sort();
     blocks.push({
       type: "multiBars",
       title: `Weeklies average by ${termWord(input.terms[0]?.term.system ?? input.lastYearTerms[0].term.system)}`,
-      subtitle: `Against ${point}`,
       legend: [
         { key: "now", colour: THIS_COLOUR, label: String(result.year) },
         { key: "then", colour: LAST_COLOUR, label: String(lastYear.year) },
@@ -444,11 +353,10 @@ export function buildYearBlocks(input: {
       keepZeros: true,
     });
   }
-  blocks.push({ type: "heading", text: "Who came" }, { type: "cards", layout: "grid", cards: mix });
-  for (const t of input.terms) {
-    blocks.push(byCategoryChart(termPoints(t), `Who came each week in ${termName(t)}`, "Head count by category"));
-  }
-  blocks.push(peopleBlock("Everyone", peopleRows(result.rows, result.year), `Everyone who came in ${result.year}.`));
+  blocks.push(peopleBlock("Everyone", peopleRows(result.rows, result.year)), {
+    type: "updated",
+    computedAt: input.computedAt,
+  });
   return blocks;
 }
 
