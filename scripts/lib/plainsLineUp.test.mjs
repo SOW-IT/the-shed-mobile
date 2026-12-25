@@ -1,11 +1,8 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { PLAINS, walkStep } from "../../shared/plains";
+import { isBlocked } from "../../shared/plainsGround";
 import { lineUp, targetOf } from "./plainsLineUp.mjs";
 import { plainsGround } from "./plainsWalkToGate.mjs";
-
-const { runnerImport } = await import("vite");
-const { moveTo } = (await runnerImport(new URL("../../shared/plains.ts", import.meta.url).pathname, { configFile: false, logLevel: "silent" })).module;
-/** How far a walk goes in 50 ms. */
-const STEP = 0.11;
 
 describe("lineUp's target, in The Ruins 2's four rooms", () => {
   // From the south-east room, (1, 0.5) is nearer but across the crossed wall's middle; (8, 5) is in the same room.
@@ -57,36 +54,6 @@ describe("lineUp's `still`, for a check that must not be hurt by a throw already
     const { seen, page } = pageWhereAMoveEndsAt(12_000);
     expect(await lineUp(page, "plains1", asked)).toBe("ArrowRight");
     expect(seen.now).toBeLessThan(12_000);
-  });
-});
-
-describe("lineUp beside a wall", () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  // Where #1141's CI had its Mage in The Ruins 3: against the lower wall, a mummy past its end and lower, another
-  // monster straight above. Down into the wall hid the mummy, so it turned to the one above; a step up showed the mummy
-  // again, and it went down and up until its tries ran out.
-  test("walks to the wall's end, where straight down to the monster is blocked", async () => {
-    const mummy = { x: 5.1, z: 3 };
-    const seen = { me: { x: 2.4, z: 1.5, heading: 0 }, now: 10_000, monsters: [{ id: 1, ...mummy, bornAt: 0 }, { id: 2, x: 2.5, z: -2.5, bornAt: 0 }] };
-    vi.stubGlobal("window", { seen });
-    const held = new Set();
-    const way = (more, less) => (held.has(more) ? STEP : 0) - (held.has(less) ? STEP : 0);
-    const step = () => {
-      seen.now += 50;
-      const dx = way("ArrowRight", "ArrowLeft");
-      const dz = way("ArrowDown", "ArrowUp");
-      if (dx !== 0 || dz !== 0) seen.me = { ...moveTo(seen.me, { x: seen.me.x + dx, z: seen.me.z + dz }, "ruins3"), heading: Math.atan2(dx, dz) };
-    };
-    const waitForFunction = async (ready, given) => {
-      for (let n = 0; !ready(given); n++) {
-        if (n > 200) throw new Error("timed out");
-        step();
-      }
-    };
-    const page = { evaluate: async (fn, given) => fn(given), waitForFunction, waitForTimeout: async () => step(), keyboard: { down: async (key) => void held.add(key), up: async (key) => void held.delete(key) } };
-    expect(await lineUp(page, "ruins3", { side: 0.3, ahead: { min: 1.5, max: 2.8 }, spawnMs: 1000, room: 1 })).toBe("ArrowRight");
-    expect(Math.abs(seen.me.z - mummy.z)).toBeLessThanOrEqual(0.3);
   });
 });
 
@@ -142,5 +109,60 @@ describe("lineUp's `room`, for a check that pushes its monster back", () => {
     const page = { evaluate: async (fn, given) => fn(given), waitForFunction, waitForTimeout: async () => {}, keyboard: { down, up: async (key) => void held.delete(key) } };
     expect(await lineUp(page, "ruins3", { side: 0.3, ahead: { min: 1.5, max: 2.8 }, spawnMs: 1000, room: 1 })).toBe("ArrowLeft");
     expect(seen.monsters[0].x).toBeGreaterThanOrEqual(-16);
+  });
+});
+
+describe("lineUp among walls, with monsters that follow the fighter", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const TICK_MS = 50;
+  const CHASE = 1.2;
+  const seeded = (seed) => () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+
+  const pageIn = (map, seed) => {
+    const random = seeded(seed * 7919 + 1);
+    const { layout, start } = PLAINS[map];
+    const { minX, maxX, minZ, maxZ } = layout.edges;
+    const openSpot = () => {
+      const spot = { x: minX + random() * (maxX - minX), z: minZ + random() * (maxZ - minZ) };
+      return isBlocked(layout, spot) ? openSpot() : spot;
+    };
+    const me = { ...start, heading: 0 };
+    const seen = { me, now: 10_000, monsters: Array.from({ length: 8 }, (_, id) => ({ id, ...openSpot(), bornAt: 0 })) };
+    const held = new Set();
+    const pull = (more, less) => Number(held.has(more)) - Number(held.has(less));
+    const tick = () => {
+      seen.now += TICK_MS;
+      const stick = { x: pull("ArrowRight", "ArrowLeft"), z: pull("ArrowDown", "ArrowUp") };
+      if (stick.x !== 0 || stick.z !== 0) {
+        Object.assign(me, walkStep(me, stick, TICK_MS / 1000, map));
+        me.heading = Math.atan2(stick.x, stick.z);
+      }
+      for (const monster of seen.monsters) {
+        const away = Math.hypot(me.x - monster.x, me.z - monster.z);
+        if (away > 4 || away < 0.6) continue;
+        const by = (CHASE * TICK_MS) / 1000 / away;
+        const next = { x: monster.x + (me.x - monster.x) * by, z: monster.z + (me.z - monster.z) * by };
+        if (!isBlocked(layout, next)) Object.assign(monster, next);
+      }
+    };
+    vi.stubGlobal("window", { seen });
+    const waitForFunction = async (ready, given) => {
+      for (let n = 0; !ready(given); n++) {
+        if (n > 200) throw new Error("timed out");
+        tick();
+      }
+    };
+    const keyboard = { down: async (key) => void held.add(key), up: async (key) => void held.delete(key) };
+    return { evaluate: async (fn, given) => structuredClone(fn(given)), waitForFunction, waitForTimeout: async () => tick(), keyboard };
+  };
+
+  test.each([
+    ["ruins3", { side: 0.3, ahead: { min: 1.5, max: 2.8 }, spawnMs: 1000, room: 1 }],
+    ["ruins2", { side: 0.35, ahead: { min: 0.8, max: 1.6 }, spawnMs: 1000 }],
+  ])("finds one on %s wherever they stand", async (map, asked) => {
+    const lost = [];
+    for (let seed = 0; seed < 150; seed++) if ((await lineUp(pageIn(map, seed), map, asked)) === null) lost.push(seed);
+    expect(lost).toEqual([]);
   });
 });

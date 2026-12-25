@@ -15,7 +15,7 @@ const OUT = arg("out") ?? "check-plains-quest-maps";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const HERE = "forest1";
-const TOP_DOWN = ["metro4", "metro3", "metro2", "metro1", "caverns4", "caverns3", "caverns2", "caverns1", "desert3", "desert2", "desert1", "mountains3", "mountains2", "mountains1", "ruins3", "ruins2", "ruins1", "highlands3", "highlands2", "highlands1", "beach2", "beach1", "forest3", "forest2", "forest1", "plains3", "plains2", "plains1"];
+const TOP_DOWN = ["cloudtop", "metro4", "metro3", "metro2", "metro1", "caverns4", "caverns3", "caverns2", "caverns1", "desert3", "desert2", "desert1", "mountains3", "mountains2", "mountains1", "ruins3", "ruins2", "ruins1", "highlands3", "highlands2", "highlands1", "beach2", "beach1", "forest3", "forest2", "forest1", "plains3", "plains2", "plains1"];
 const PORTRAIT = { width: 390, height: 844 };
 const LANDSCAPE = { width: 844, height: 390 };
 
@@ -58,7 +58,7 @@ const openQuests = async (page) => {
   await page.getByTestId("quest-map-done-plains1").filter({ hasText: "1/3" }).waitFor();
 };
 
-const headerOrder = (page) => page.evaluate(() => [...document.querySelectorAll('[data-testid^="quest-map-"]')].map((node) => node.dataset.testid).filter((id) => /^quest-map-[a-z]+\d$/.test(id)).map((id) => id.replace("quest-map-", "")));
+const headerOrder = (page) => page.evaluate(() => [...document.querySelectorAll('[data-testid^="quest-map-"]')].map((node) => node.dataset.testid).filter((id) => /^quest-map-[a-z]+\d?$/.test(id)).map((id) => id.replace("quest-map-", "")));
 const expanded = (page, map) => page.getByTestId(`quest-map-${map}`).getAttribute("aria-expanded");
 // A claimed row fits when its title isn't cut off and every chip and the total sit inside the row.
 const fits = (page, id) =>

@@ -109,6 +109,31 @@ well: `plains-kill-quest` and `plains-skills-hud` were in the World's and
 not the Plains', so no Plains PR ran them. A check with another name is
 still listed under its area's `checks`.
 
+**Convex's list of functions** (`convex/_generated/api.d.ts`) is static. It is
+types only and changes when a Convex file is added, renamed or removed, and
+that file is in the diff to decide. The other generated files are core: they
+run in the app and on the server.
+
+**A schema that only adds.** `convex/schema.ts` is core, but a change to it
+that only adds (a table, an optional field, a union member, an index) is
+planned by the Convex files that name the tables it adds to, as if they had
+changed: `plainsProfiles` opens the Plains and the profile, not every screen.
+The plan loads both schemas and compares them (`scripts/lib/schemaDiff.mjs`).
+It still runs everything when:
+
+- a table, field or index is gone or changed, or a new field is required;
+- a core file uses the table (`users`, say);
+- no file that opens a screen names the table;
+- a table only gained an index and nothing else in the diff uses that table;
+- the schema's text changed and its tables didn't, or `...authTables` was
+  added, removed, moved or used in any other way;
+- a schema can't be loaded or holds something that can't be compared (a
+  function, say), or, for a run on this Mac, `convex/` or
+  `shared/` has uncommitted changes.
+
+The plan's summary says which of these it was. The rest of the diff is
+planned as always.
+
 **Billing and plans** (RevenueCat, subscriptions): unit tests only. The plan
 output says so whenever a billing file is in the diff. The app has no billing
 code today. A future billing area goes in the map with `"unitOnly": true`.
@@ -226,8 +251,11 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
      a half minutes of those (`--route-shard i/n`), a
      screen landing in the same job whichever roles a pass opens.
    - *checks* jobs run the touched areas' web checks
-     (`scripts/verify/checks/<name>.web.mjs`), dealt into jobs of about
-     five and a half minutes of checks each, the longest first, by each
+     (`scripts/verify/checks/<name>.web.mjs`). A job runs two sets of them
+     side by side (`--lanes 2`), each set on its own backend, Plains room and
+     web server, from one build. They are dealt into sets of about
+     five and a half minutes (about seven and a half on a full run, which is
+     at the cap of eight jobs), the longest first, by each
      check's median time on CI (`CHECK_SECONDS`, refreshed with
      `node scripts/check-seconds.mjs --days 3 --write`). Up to eight jobs:
      GitHub runs 20 of our jobs at once and a full run has about 22, so more
@@ -620,7 +648,8 @@ the same way, so a port stays this run's between its before and after
 phases. 8081 and ports Node's `fetch` refuses are never picked. The `ports`
 step lists what it got. To fix a port, set `VERIFY_CONVEX_PORT`,
 `VERIFY_CONVEX_SITE_PORT`, `VERIFY_PLAINS_ROOM_PORT`,
-`VERIFY_PLAINS_INSPECTOR_PORT`, `VERIFY_METRO_PORT` or `VERIFY_WEB_PORT`; the run
+`VERIFY_PLAINS_INSPECTOR_PORT`, `VERIFY_METRO_PORT` or `VERIFY_WEB_PORT`
+(with `_2` after them for the second set of `--lanes 2`); the run
 fails if another run has reserved it.
 
 Everything else a run writes is per worktree: `.verify/` (pids, work folders,

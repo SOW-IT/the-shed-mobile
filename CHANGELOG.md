@@ -8,6 +8,69 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.285] - 2026-12-26
+
+### Added
+- **The Cloudtop.** A new map for Lv. 70 to 75, up the new north gate on The Mountains 1. Cloud lambs, sky rays and thunderheads live there, with a Big Cloud Lamb now and then. It has five quests, three new drops and its own spot on the World map.
+
+## [2.17.284] - 2026-12-26
+
+### Changed
+- test(plains): lining up on a monster no longer gets stuck by a wall (#1130)
+
+## [2.17.283] - 2026-12-25
+
+### Fixed
+- **Deleting your account during a mahjong hand gives the hand up.** A bot takes the seat and the others play on, as when someone gives up. Before, the end of the hand could save coins for the deleted account.
+
+## [2.17.282] - 2026-12-25
+
+### Changed
+- **Adding a Convex file no longer runs every check.** The list of functions
+  Convex generates (`convex/_generated/api.d.ts`) stopped counting as a change
+  to the whole app. The file that was added decides which screens are checked.
+- **Each browser check job runs two sets of checks at once.** Checks of an app-wide or World change take about half as long.
+- **A new push to a PR starts its tests sooner.** The run it replaces now stops its main test job and Verify web's summary, where they used to run on and hold the new run up.
+
+### Fixed
+- **Absences and announcements follow a new email address.** After someone's email changed, their approved TWIG absences counted as "Absent without leave", and announcements scheduled to them by name skipped them.
+- **Snakes, Crossing, Dash and Slicer can be played offline on the web.** With no connection they said "Couldn't load the garden" unless you had opened them earlier in that visit. What they need now comes with the other offline games.
+- **Checks that play games offline no longer fail by chance.** They cut the connection once the first of the games' files had loaded; now they wait for all of them.
+
+## [2.17.281] - 2026-12-25
+
+### Changed
+- **Opening someone's profile by their email is for signed-in staff.** Anyone
+  else sees the sign-in prompt there. People still open from People and
+  Churches, and your own profile opens as before.
+
+## [2.17.280] - 2026-12-25
+
+### Changed
+- **Signed-in screens reuse what they last loaded.** Most of them looked at the clock to work out the staff year, so the server read everything again each time a screen was opened. The year is now kept in the database.
+
+## [2.17.279] - 2026-12-25
+
+### Changed
+- **Fewer checks for a small database change.** A pull request whose
+  `convex/schema.ts` only adds a table, an optional field, a union member or
+  an index now runs the checks of the screens that use those tables, not
+  every check. A change that can't be traced still runs everything, and
+  `main` still opens every screen after a merge.
+- **Hop is back to its hand-drawn look, in front of the mountains.** The flat inked platforms and the moving ones with their dashed tracks are drawn as they were, with a little more on them: grass and a flower here and there, arrows on the ones that move, and a daisy on each spring. The climber in goggles stays.
+- **Flap's pipes are back, and change colour as you go.** They start green, turn orange as the afternoon warms and are purple by night, with a rim and a shine that show up better after dark.
+- **Stack's bales are simpler again.** They are flat and golden with a few loose straws, over the same farm and sky.
+
+## [2.17.278] - 2026-12-25
+
+### Fixed
+- **Self check-ins left behind by past merges can be repaired.** Merging two members used to leave a phone's self check-ins on the profile that was removed. A one-off repair, run by hand, moves them to the member who was kept.
+
+## [2.17.277] - 2026-12-25
+
+### Fixed
+- **Your World and games follow you to a new email address.** When someone's SOW email changed, their coins, home, farm, Plains character, look, game scores and blocks stayed with the old one.
+
 ## [2.17.276] - 2026-12-25
 
 ### Fixed

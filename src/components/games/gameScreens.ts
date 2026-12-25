@@ -6,7 +6,7 @@ import type { GliderPreview } from "@/lib/games/glider";
 import type { HopPreview } from "@/lib/games/hop";
 import type { ChasePreview } from "@/lib/games/chase";
 import type { CrossingPreview } from "@/lib/games/crossing";
-import type { ShooterPreview } from "@/lib/games/previewNames";
+import type { FlappyPreview, ShooterPreview } from "@/lib/games/previewNames";
 import type { SlicerPreview } from "@/lib/games/slicer";
 import type { SnakesPreview } from "@/lib/games/snakes";
 import type { DoublesDrill } from "@/lib/games/doubles";
@@ -41,6 +41,8 @@ type GameScreenProps = {
   chaseScene?: ChasePreview;
   /** Test builds only: a still moment of a Crossing run. */
   crossingScene?: CrossingPreview;
+  /** Test builds only: a still moment of a Flap run. */
+  flappyScene?: FlappyPreview;
   /** Test builds only: a still moment of a Shooter run. */
   shooterScene?: ShooterPreview;
   /** Test builds only: a Shooter run that times its frames. */

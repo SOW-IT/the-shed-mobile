@@ -171,7 +171,7 @@
   },
   "convex/churches.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
+      "count": 7
     },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 4
@@ -428,7 +428,7 @@
   },
   "convex/profile.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 22
+      "count": 18
     }
   },
   "convex/push.ts": {

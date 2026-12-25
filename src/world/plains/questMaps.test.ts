@@ -16,9 +16,9 @@ describe("the Quests tab's map groups", () => {
   test("leaves out a map that isn't open yet, at any level", () => {
     expect(questsOn("terraces1").length).toBeGreaterThan(0);
     const groups = questMaps({}, 100, "plains1", {});
-    expect(groups[0]?.map).toBe("metro4");
+    expect(groups[0]?.map).toBe("cloudtop");
     expect(groups.filter((group) => group.map.startsWith("terraces"))).toEqual([]);
-    expect(openQuestMap(groups, null)).toBe("metro4");
+    expect(openQuestMap(groups, null)).toBe("cloudtop");
     // The Garden's list, too (QuestCard).
     expect(QUEST_LIST_MAPS.filter((map) => map.startsWith("terraces"))).toEqual([]);
   });

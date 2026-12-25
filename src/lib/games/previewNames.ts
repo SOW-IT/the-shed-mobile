@@ -72,6 +72,10 @@ export const CHASE_PREVIEWS = [
 export type ChasePreview = (typeof CHASE_PREVIEWS)[number];
 export const isChasePreview = (value: string): value is ChasePreview => (CHASE_PREVIEWS as readonly string[]).includes(value);
 
+export const FLAPPY_PREVIEWS = ["green", "orange", "purple"] as const;
+export type FlappyPreview = (typeof FLAPPY_PREVIEWS)[number];
+export const isFlappyPreview = (value: string): value is FlappyPreview => (FLAPPY_PREVIEWS as readonly string[]).includes(value);
+
 export const CROSSING_PREVIEWS = ["start", "road", "water", "warning", "coming", "far", "caught", "over"] as const;
 export type CrossingPreview = (typeof CROSSING_PREVIEWS)[number];
 export const isCrossingPreview = (value: string): value is CrossingPreview => (CROSSING_PREVIEWS as readonly string[]).includes(value);

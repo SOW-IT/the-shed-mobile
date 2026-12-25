@@ -242,6 +242,7 @@ const PLACE_MARKS: Record<Place, keyof typeof Ionicons.glyphMap> = {
   metro2: "train",
   metro3: "train",
   metro4: "train",
+  cloudtop: "cloud",
   temple: "hand-left",
   cellar: "cafe",
   quarry: "flashlight",
