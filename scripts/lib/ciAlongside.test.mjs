@@ -49,16 +49,6 @@ describe("ci-alongside.mjs", () => {
     expect(results.map(({ status }) => status)).toEqual([0, 3, 0]);
   });
 
-  test("what follows -- runs at the same time, and the output keeps the commands' order", () => {
-    const dir = mkdtempSync(join(tmpdir(), "ci-alongside-"));
-    // The first can only end once the last has run, and the last waits for the one before it.
-    run(dir, "start", `until [ -f ${join(dir, "types")} ]; do sleep 0.05; done; echo lint`, "--", "echo knip", `echo types; touch ${join(dir, "types")}`);
-    const wait = spawnSync(process.execPath, [SCRIPT, "wait"], { encoding: "utf8", env: { ...process.env, CI_ALONGSIDE_DIR: dir, CI_ALONGSIDE_WAIT_MINUTES: String(5 / 60) } });
-    expect(wait.status).toBe(0);
-    expect(wait.stdout.match(/^(lint|knip|types)$/gm)).toEqual(["lint", "knip", "types"]);
-    expect(JSON.parse(readFileSync(join(dir, "results.json"), "utf8"))).toHaveLength(3);
-  }, 10_000);
-
   test("wait passes when every command passed", () => {
     const dir = mkdtempSync(join(tmpdir(), "ci-alongside-"));
     execFileSync(process.execPath, [SCRIPT, "start", "true", "echo ok"], { env: { ...process.env, CI_ALONGSIDE_DIR: dir } });

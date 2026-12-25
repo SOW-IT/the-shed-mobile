@@ -6,18 +6,17 @@
 // PR runs. A second job would do the same, but the org runs 20 jobs at once
 // and full PR runs already queue for them (#685 made `ci` one job for that).
 //
-//   node scripts/ci-alongside.mjs start "<command>" ...   starts them in the background, one after another;
-//                                                         "--" between two starts what follows it at the same time
+//   node scripts/ci-alongside.mjs start "<command>" ...   starts them in the background, one after another
 //   node scripts/ci-alongside.mjs wait                    waits for them, prints each one's output, fails if any did
 //
 // Every command runs even when one before it failed, so one run reports them
 // all, as the separate steps did. CI_ALONGSIDE_DIR (default
 // node_modules/.cache/ci-alongside, which git and the linters skip) holds
-// each command's output, progress.json (the commands finished so far and those
-// running), and, once all have finished, results.json. If one stalls past
+// each command's output, progress.json (the commands finished so far and the
+// one running), and, once all have finished, results.json. If one stalls past
 // the wait, wait still prints the finished ones' output and the stalled one's
 // output so far, and names it.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -40,37 +39,17 @@ if (mode === "start") {
   child.unref();
   console.log(`Running alongside the next steps: ${commands.join("; ")}`);
 } else if (mode === "run") {
-  const queues = [[]];
+  const results = [];
   for (const [index, command] of commands.entries()) {
-    if (command === "--") queues.push([]);
-    else queues.at(-1).push({ index, command, log: join(DIR, `${index}.log`) });
-  }
-  const finished = [];
-  const running = new Set();
-  // In the order the commands were given, whichever finished first.
-  const results = () => finished.toSorted((a, b) => a.index - b.index).map(({ index: _, ...result }) => result);
-  const note = () => writeWhole(PROGRESS, { results: results(), running: [...running] });
-  const runOne = async ({ index, command, log }) => {
+    const log = join(DIR, `${index}.log`);
     const out = openSync(log, "w");
     const started = Date.now();
-    const job = { command, log, started };
-    running.add(job);
-    note();
-    const status = await new Promise((resolve) => {
-      const child = spawn(command, { shell: true, stdio: ["ignore", out, out] });
-      child.on("error", () => resolve(1));
-      child.on("close", (code) => resolve(code ?? 1));
-    });
-    running.delete(job);
-    finished.push({ index, command, log, status, seconds: Math.round((Date.now() - started) / 1000) });
-    note();
-  };
-  await Promise.all(
-    queues.map(async (queue) => {
-      for (const job of queue) await runOne(job);
-    })
-  );
-  writeWhole(RESULTS, results());
+    writeWhole(PROGRESS, { results, running: { command, log, started } });
+    const { status } = spawnSync(command, { shell: true, stdio: ["ignore", out, out] });
+    results.push({ command, log, status: status ?? 1, seconds: Math.round((Date.now() - started) / 1000) });
+  }
+  writeWhole(PROGRESS, { results });
+  writeWhole(RESULTS, results);
 } else if (mode === "wait") {
   const minutes = Number(process.env.CI_ALONGSIDE_WAIT_MINUTES ?? 15);
   const deadline = Date.now() + minutes * 60_000;
@@ -88,13 +67,13 @@ if (mode === "start") {
       printLogs(progress.results);
       const { lines } = summary(progress.results);
       for (const line of lines) console.log(line);
-      for (const running of progress.running ?? []) {
+      const { running } = progress;
+      if (running) {
         console.log(`::group::… ${running.command} (still running after ${Math.round((Date.now() - running.started) / 1000)} s)`);
         console.log(existsSync(running.log) ? readFileSync(running.log, "utf8") : "");
         console.log("::endgroup::");
         console.log(`::error title=${running.command}::still running after the ${minutes}-minute wait; its output so far is in the "${STEP}" step's log.`);
-      }
-      if (!progress.running?.length) {
+      } else {
         console.log(`::error::The commands started alongside the unit tests never began (no ${PROGRESS}).`);
       }
       process.exit(1);

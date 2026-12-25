@@ -1,12 +1,18 @@
 // Which unit tests and lint CI's `ci` job runs for a pull request (scripts/ci-units.mjs, .github/workflows/ci.yml).
 // A push to main, and a merge group, run everything.
 
-/** Folders whose files no code in convex/ or shared/ depends on. A few tests there import from src/, and `--changed` finds those. */
+/** Folders whose files no code in convex/ or shared/ depends on. A few of the tests there do: BACKEND_TEST_HELPERS. */
 const OUTSIDE_BACKEND = /^((src|scripts|assets|docs|changelog\.d|plains-server|\.claude|\.github)\/|[^/]+\.md$)/;
 const BACKEND = /^(convex|shared)\//;
 
-/** What a test uses to read files it doesn't import, or to run a command: `--changed` can't tell when those change. */
-export const READS_FILES = /["']node:(fs|fs\/promises|child_process)["']|import\.meta\.glob|["'](fs|child_process)["']/;
+/** Files in src/ that tests in convex/ and shared/ import. A change to one can change how much of the backend those tests cover. */
+export const BACKEND_TEST_HELPERS = ["src/lib/attendanceCsv.ts", "src/lib/golf/testSolver.ts", "src/lib/otaUpdateButton.ts", "src/world/plains/predict.ts"];
+
+/**
+ * What a test uses to read files it doesn't import, or to run a command: `--changed` can't tell when those change.
+ * require.extensions is how a test loads the code that requires pictures, which `--changed` doesn't follow either.
+ */
+export const READS_FILES = /["']node:(fs|fs\/promises|child_process)["']|import\.meta\.glob|["'](fs|child_process)["']|require\.extensions/;
 
 /**
  * @param {string[] | null} changed the files a pull request changes, or null for everything
@@ -16,7 +22,7 @@ export const READS_FILES = /["']node:(fs|fs\/promises|child_process)["']|import\
 export const planUnits = (changed) => {
   // A file in none of the folders above (a config, the lockfile, a file at the root) can reach anything.
   const all = !changed || changed.length === 0 || changed.some((file) => !OUTSIDE_BACKEND.test(file) && !BACKEND.test(file));
-  return { all, backend: all || changed.some((file) => BACKEND.test(file)) };
+  return { all, backend: all || changed.some((file) => BACKEND.test(file) || BACKEND_TEST_HELPERS.includes(file)) };
 };
 
 const TESTS = ["vitest", "run", "--tagsFilter=!simulation"];

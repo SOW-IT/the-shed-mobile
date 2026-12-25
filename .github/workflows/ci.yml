@@ -117,13 +117,13 @@ jobs:
       # knip (no unused files, exports or dependencies) and the typecheck run
       # in the background while the unit tests run (scripts/ci-alongside.mjs):
       # the runner has four cores, and one after another they made `ci` the
-      # slowest check on small PRs. Lint, the longest, runs beside the others.
-      # Their output is printed by the step after the tests, one group each.
+      # slowest check on small PRs. Their output is printed by the step after
+      # the tests, one group each.
       - name: Start lint, Expo versions, knip and typecheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: >-
           node scripts/ci-alongside.mjs start
-          "node scripts/ci-units.mjs lint" --
+          "node scripts/ci-units.mjs lint"
           "EXPO_OFFLINE=1 npx expo install --check"
           "npx knip"
           "npx tsc --noEmit"
