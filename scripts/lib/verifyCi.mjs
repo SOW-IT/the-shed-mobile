@@ -56,26 +56,32 @@ const CANARY_AREA = "home";
  * checks and no Plains ones; by 13 Dec half the Plains checks took 50-130 s,
  * so a full plan's slowest shard ran 15-19 min while the planner thought it
  * was about 10. By 17 Dec the 12-14 Dec table was a median 62 s off a
- * shard's checks (plains-map-layouts, at the usual 30, took 173-189).
- * It is in two halves since 25 Dec: 125 each is half its 236 and a sign-in, until
- * they are measured.
+ * shard's checks (plains-map-layouts, at the usual 30, took 173-189). Checks
+ * have run on a build, two sets side by side, since 25 Dec: the table from
+ * Metro was a median 300 s off a job's checks, and this one is about 40 off
+ * the jobs it was made from.
  */
-// Measured: each check's median of its newest 10 passing runs in 89 PR runs since 2026-12-18 (8697 rows), node scripts/check-seconds.mjs.
+// Measured: each check's median of its newest 10 passing runs in 81 check jobs on 25 Dec 2026, on a build with two sets side by side (1352 rows), from the jobs' logs.
 export const CHECK_SECONDS = {
-  chase: 242, hop: 199, "mahjong-landscape": 183, "spot-on": 165, mahjong: 146,
-  "plains-crystal-spider": 142, "plains-map-layouts": 125, "plains-map-layouts-far": 125, "plains-golem-king": 125, "game-over-back": 119, "plains-great-yeti": 119,
-  "plains-giant-monkey": 117, slicer: 115, "plains-metro-4": 110, "arcade-crowd": 109, "plains-flyers": 107,
-  "cafe-stones": 103, "backyard-chat": 96, "plains-giant-bull": 95, "plains-outpost": 94, "guest-games": 88,
-  "world-idle-commits": 87, "plains-skill-tree": 81, "plains-beach": 80, crossing: 76, guess: 76, "garden-chairs": 75,
-  "cafe-alike": 73, "twig-absence": 73, "plains-caverns-deep": 67, "leaderboard-hub": 65, "plains-metro-2": 65,
-  "plains-top-fence": 65, "plains-party": 61, "plains-metro": 60, "plains-dark": 59, "plains-reach-ring": 59,
-  "coins-rewin": 58, "game-interrupts": 58, "plains-ruins": 58, "arcade-podium": 57, "plains-mountains": 57,
-  "world-nap": 57, "plains-archer-upgrades": 56, "plains-desert": 56, "plains-skills-hud": 56, doubles: 52, snakes: 52,
-  "world-chat-paging": 51, "plains-cave-camp": 50, "cafe-memory": 49, "plains-mage-fourth": 49,
-  "plains-warrior-upgrades": 48, "cafe-bot": 45, "home-furniture": 45, "person-card": 45, "plains-kill-quest": 15,
-  "plains-ranged-creep": 15, "world-map-zoom": 15, "plains-teleport": 14, "arcade-party-games": 13,
-  "devotional-invite": 13, "leaderboard-link-tab": 13, "plains-class-hud": 13, "update-blocker": 12, "coins-podium": 11,
-  "offline-back-online": 11, "merge-suggestions": 9, "hop-scroll": 6,
+  "plains-giant-bull": 169, "plains-giant-monkey": 143, "plains-crystal-spider": 142, "spot-on": 139,
+  "plains-great-yeti": 136, beat: 130, "plains-golem-king": 129, mahjong: 120, "plains-metro-4": 115,
+  "plains-flyers": 104, "game-over-back": 101, "plains-minis": 89, "mahjong-landscape": 87, chase: 85, golf: 82,
+  "backyard-chat": 78, "plains-map-layouts": 73, "plains-map-layouts-far": 72, "arcade-crowd": 70, "plains-outpost": 70,
+  slicer: 65, hop: 62, "plains-caverns-deep": 61, "plains-metro-2": 59, "coins-rewin": 58, "guest-games": 58,
+  "plains-metro": 55, "plains-terraces": 55, "plains-mountains": 53, "world-idle-commits": 53, "plains-desert": 52,
+  "plains-ruins": 52, "garden-chairs": 49, guess: 48, "world-nap": 48, "plains-cellar": 47, "plains-skill-tree": 47,
+  "twig-absence": 47, "plains-blink-walls": 15, "games-keep-progress": 14, "plains-own-stats": 14,
+  "plains-quest-maps": 14, "plains-rogue-layer3": 14, "plains-warrior-layer3": 14, "cafe-back-confirm": 13,
+  "farm-chat-over-prices": 13, "plains-charge": 13, "plains-dark": 13, "steps-drag": 13, "cafe-bot": 12,
+  "plains-awakening": 12, "plains-chat-reactions": 12, "small-targets": 12, "game-leaderboard-button": 11,
+  "leaderboard-in-game": 11, "plains-class-notice": 11, "plains-kill-quest": 11, "plains-layer3-tree": 11,
+  "plains-ranged-creep": 11, "rps-ask": 11, "arcade-cards": 10, "cafe-memory": 10, "eye-shapes": 10, outfits: 10,
+  "plains-key-aim": 10, "plains-player-hp": 10, "plains-top-gear": 10, "wilfred-potions": 10, "plains-bag-equip": 9,
+  "cafe-mancala": 8, "cafe-reversi": 7, "dropped-connection": 7, "swoop-letterbox": 7, "world-sound": 7,
+  "games-landscape": 6, "nav-games": 6, "passage-multi": 6, "passage-picker-close": 6, "plains-class-hud": 6,
+  "plains-ranks-back": 6, "world-map-zoom": 6, "arcade-party-games": 5, "devotional-invite": 5,
+  "finance-settings-delegate": 5, "offline-back-online": 5, "plains-teleport": 5, "coins-podium": 4, "hop-scroll": 4,
+  "leaderboard-link-tab": 4, "merge-suggestions": 4, "update-blocker": 2,
 };
 export const USUAL_CHECK_SECONDS = 30;
 /**
@@ -84,10 +90,11 @@ export const USUAL_CHECK_SECONDS = 30;
  */
 const LANES = 2;
 /**
- * What one lane's checks should add up to, in those seconds. They were
- * measured on Metro; a build takes about 30% less (142 checks, 7,211 s in the
- * table, 5,079 s on a build, 25 Dec 2026). A full run fills all eight jobs
- * with two lanes of about 450 s each.
+ * What one lane's checks should add up to, in those seconds. A full run (147
+ * checks, about 5,300 s by the table, 25 Dec 2026) fills all eight jobs with
+ * two lanes of about 330 s. More, shorter jobs would each spend another 3 to
+ * 4 minutes on setup: twelve end a full run 1.6 minutes sooner for 15 more
+ * machine minutes, while GitHub runs only 20 of our jobs at once.
  */
 const LANE_SECONDS = 330;
 const MAX_CHECK_SHARDS = 8;
