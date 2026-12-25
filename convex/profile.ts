@@ -22,7 +22,6 @@ import {
 import { hasSignedIn, lastOnlineAt } from "./presence";
 import { canonicalEmailKey } from "../shared/rollcallImport";
 import { viewOf } from "./churches";
-import { isAssigned } from "./staffMembers";
 import { AVATAR_SMALL_ENOUGH_BYTES, photoUrl, dropPhoto } from "./photo";
 
 export const get = query({
@@ -34,6 +33,10 @@ export const get = query({
       return user ? await ownProfileWithoutEmail(ctx, user) : null;
     }
     const email = (args.email ?? callerEmail ?? "").trim().toLowerCase();
+    const isMe =
+      callerEmail !== null && canonicalEmailKey(email) === canonicalEmailKey(callerEmail);
+    // Someone else's profile is for staff. Null is what the screen shows its sign-in prompt for.
+    if (!isMe && (await optionalProfile(ctx)) === null) return null;
 
     const user = await ctx.db
       .query("users")
@@ -73,12 +76,7 @@ export const get = query({
       .sort((a, b) => b.year - a.year);
 
     const anyProfile = serviceHistory.find((h) => h.name) ?? null;
-    const isMe =
-      callerEmail !== null && canonicalEmailKey(email) === canonicalEmailKey(callerEmail);
-    const seesPrivate = isMe || (await optionalProfile(ctx)) !== null;
-    const onStaff = serviceHistory.some((h) => h.year === currentStaffYear() && isAssigned(h));
-    const church =
-      user?.churchId && (onStaff || seesPrivate) ? await ctx.db.get("churches", user.churchId) : null;
+    const church = user?.churchId ? await ctx.db.get("churches", user.churchId) : null;
     const directorySync = isMe && dirUser
       ? await ctx.db
           .query("syncState")
@@ -108,8 +106,8 @@ export const get = query({
       // Your own profile shows "Synced from Google" in this place, never "Last online".
       // Reading it anyway made each of your own heartbeats and token refreshes rerun
       // this query, reading up to 20 sessions and their refresh tokens each time.
-      lastOnlineAt: seesPrivate && !isMe ? await lastOnlineAt(ctx, email) : null,
-      hasSignedIn: seesPrivate ? await hasSignedIn(ctx, email) : null,
+      lastOnlineAt: !isMe ? await lastOnlineAt(ctx, email) : null,
+      hasSignedIn: await hasSignedIn(ctx, email),
       serviceHistory: serviceHistory.map((h) => ({
         year: h.year,
         roles: rolesOf(h),

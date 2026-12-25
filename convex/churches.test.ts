@@ -165,7 +165,7 @@ describe("an account with no staff profile sees what a visitor sees", () => {
     ]);
   });
 
-  test("no last online or signed-in state on profiles, except their own", async () => {
+  test("no profiles, except their own", async () => {
     const { t, sam } = await setup();
     const ids = await t.run(async (ctx) => ({
       tom: await ctx.db.insert("users", { email: "tom@gmail.com", name: "Tom Guest" }),
@@ -176,10 +176,11 @@ describe("an account with no staff profile sees what a visitor sees", () => {
       lastOnlineAt: profile?.lastOnlineAt === null ? null : "set",
       hasSignedIn: profile?.hasSignedIn,
     });
-    const hidden = { lastOnlineAt: null, hasSignedIn: null };
 
-    expect(privateFields(await outsider.query(api.profile.get, { email: "tom@gmail.com" }))).toEqual(hidden);
-    expect(privateFields(await t.query(api.profile.get, { email: "tom@gmail.com" }))).toEqual(hidden);
+    for (const email of ["tom@gmail.com", STAFF]) {
+      expect(await outsider.query(api.profile.get, { email })).toBeNull();
+      expect(await t.query(api.profile.get, { email })).toBeNull();
+    }
     expect(privateFields(await sam.query(api.profile.get, { email: "tom@gmail.com" }))).toEqual({
       lastOnlineAt: null,
       hasSignedIn: true,
@@ -187,7 +188,6 @@ describe("an account with no staff profile sees what a visitor sees", () => {
     expect(
       privateFields(await signedIn(t, ids.tom, "tom@gmail.com").query(api.profile.get, {}))
     ).toEqual({ lastOnlineAt: null, hasSignedIn: true });
-    expect((await outsider.query(api.profile.get, { email: STAFF }))?.name).toBe("Sam Staff");
   });
 });
 
@@ -335,7 +335,7 @@ describe("the Churches page", () => {
     expect(await churchOf(sam, "max@sow.org.au")).toBe("Grace Church");
     expect(await churchOf(max, "max@sow.org.au")).toBe("Grace Church");
     expect(await churchOf(t, "max@sow.org.au")).toBeNull();
-    expect(await churchOf(t, "pia@sow.org.au")).toBe("Grace Church");
+    expect(await churchOf(t, "pia@sow.org.au")).toBeNull();
   });
 
   test("a person's leading role, and where a role sorts", () => {
@@ -546,7 +546,6 @@ describe("your church in your Profile", () => {
       church: { _id: grace, name: "Grace Church", address: "1 Church St", serviceTimes: null },
     });
     expect((await asUser(t, ADMIN).query(api.profile.get, { email: STAFF }))!.church?.name).toBe("Grace Church");
-    expect((await t.query(api.profile.get, { email: STAFF }))!.church?.name).toBe("Grace Church");
 
     await sam.mutation(api.profile.setChurch, { churchId: null });
     expect((await sam.query(api.profile.get, {}))!.church).toBeNull();
