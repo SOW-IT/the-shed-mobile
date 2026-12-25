@@ -4,6 +4,7 @@ import {
   MINI_RESPAWN_MIN_MS, miniOn, MONSTERS, monstersFor, newField, newFighter, NOTHING_PENDING, pendingAfter, plainKind, PLAINS, PLAINS_MAPS, questsAfterKills, questsOn, questTargets, saveDue, STEP_MS, SWING_MS,
   TRAIN_MONSTER_SHARE, treePower, touchRoll, unseenBy, type Field, type FieldEvent, type MiniKind, type MonsterKind, type PlainsMap,
 } from "./plains";
+import { isClosed } from "./closedPlaces";
 import { BARE, GEAR, isGearId, swordDamage, type GearId, type GearSpec } from "./plainsGear";
 import { WALK_SPEED } from "./world";
 
@@ -42,7 +43,7 @@ const armourAt = (level: number, slot: "helmet" | "body") =>
     .reduce<GearId | null>((best, id) => (best === null || GEAR[id].level > GEAR[best].level ? id : best), null);
 
 describe("mini bosses: a big one of a map's own monsters (Daniel, 24 Dec 2026)", () => {
-  test("every map with monsters has either a final boss or a mini boss, never both; The Outpost, The Lantern Camp and The Sunken Temple have neither", () => {
+  test("every map with monsters has either a final boss or a mini boss, never both; The Outpost, The Lantern Camp, The Sunken Temple and The Terraces (not open yet) have neither", () => {
     for (const map of PLAINS_MAPS) {
       const hunting = HUNTING_MAPS.includes(map);
       expect(Number(PLAINS[map].boss !== undefined) + Number(miniOn(map) !== undefined), map).toBe(hunting ? 1 : 0);
@@ -64,6 +65,17 @@ describe("mini bosses: a big one of a map's own monsters (Daniel, 24 Dec 2026)",
     expect(field.miniAt).toBeUndefined();
     expect(seen.size).toBeGreaterThan(0);
     expect([...seen].filter(isMiniKind)).toEqual([]);
+  });
+
+  test("none comes to a map that isn't open yet, however long a room there stays open", () => {
+    for (const map of ["terraces1", "terraces2", "terraces3", "terraces4"] as const) {
+      expect(isClosed(map), map).toBe(true);
+      expect(miniOn(map), map).toBeUndefined();
+      const field = alone(map);
+      advance(field, T0 + MINI_FIRST_MS + 2 * MINI_RESPAWN_MAX_MS);
+      expect(field.miniAt, map).toBeUndefined();
+      expect(minisIn(field), map).toEqual([]);
+    }
   });
 
   test("each is one of its map's own monsters, no two in an area alike, bigger in everything and never a final boss", () => {

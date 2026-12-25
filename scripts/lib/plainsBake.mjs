@@ -22,6 +22,7 @@ const grades = {
   ruins: ["sand", "#574371", "#ffc078"],
   mountains: ["frost", "#6860ae", "#fff3ea"],
   outpost: ["frost", "#477199", "#ffedbc"],
+  terraces: ["meadow", "#4d7a86", "#fff0b4"],
   desert: ["sand", "#994b54", "#ffc25c"],
 };
 
@@ -29,9 +30,8 @@ const digest = (data) => createHash("sha256").update(data).digest("hex");
 
 async function fieldHashes(page) {
   const hashes = {};
-  const { PLAINS, hasMeadow } = await load("shared/plains.ts");
+  const { PLAINS, hasMeadow, plantGrows } = await load("shared/plains.ts");
   const { HEALING_SPOTS } = await load("shared/plainsFountain.ts");
-  const { isBlocked } = await load("shared/plainsGround.ts");
   const { signalFoot } = await load("src/world/plains/signalFoot.ts");
   const { bakedPlant, plantsOn } = await load("src/world/plains/meadow.ts");
   for (const [map, field] of Object.entries(PLAINS)) {
@@ -40,7 +40,7 @@ async function fieldHashes(page) {
     const grade = grades[region];
     const mask = grade?.[0] ?? ({ metro1: "station", metro2: "junction", metro3: "depot", metro4: "terminus" })[map];
     const art = field.layout.art;
-    const plants = hasMeadow(map) ? plantsOn(art).filter((p, i) => bakedPlant(map, i) && !isBlocked(field.layout, p)) : [];
+    const plants = hasMeadow(map) ? plantsOn(art).filter((p, i) => bakedPlant(map, i) && plantGrows(map, p)) : [];
     if (plants.length && !grade) throw new Error("Missing meadow palette for " + map);
     const fire = HEALING_SPOTS.find((spot) => spot.place === map);
     const input = {
@@ -329,6 +329,10 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
   for (const tree of trees) {
     const a = x(tree.x);
     const b = y(tree.z);
+    if (tree.kind === "lantern") {
+      pool(a + unit * 0.2, b + deep * 0.15, unit * 0.6, deep * 0.4, "#22376270", 0.43);
+      continue;
+    }
     const size = tree.kind === "pine" ? 1.6 : 1.15;
     pool(a + unit * 0.62, b + deep * 0.52, unit * size, deep * 1.07, "#22376270", 0.43);
     pool(a, b, unit * 0.97, deep * 0.48, "#0e343b9c");
