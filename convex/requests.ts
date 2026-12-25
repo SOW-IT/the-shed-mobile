@@ -67,6 +67,7 @@ import {
   rolesOf,
   withDelegatesForYear,
 } from "./model";
+import { yearsNow } from "./staffYear";
 import { env } from "./environment";
 
 type Step = keyof typeof STEP_FIELDS;
@@ -803,7 +804,7 @@ export const requestYears = query({
     const hasPast = await hasPastRequests(ctx, caller.email, caller.year);
     // A role being previewed has no review history of its own.
     if ((await lensFor(ctx, caller)).kind === "as") return { reviewedBefore: false, hasPast };
-    for (let y = currentStaffYear(); y >= EARLIEST_REQUEST_YEAR; y--) {
+    for (let y = (await yearsNow(ctx)).staffYear; y >= EARLIEST_REQUEST_YEAR; y--) {
       if (await reviewedSomeIn(ctx, caller.email, y)) return { reviewedBefore: true, hasPast };
     }
     return { reviewedBefore: false, hasPast };
@@ -1772,7 +1773,7 @@ async function delegatesForOfficeholderYears(
   reqYear: number,
   officeholderEmail: string
 ): Promise<string[]> {
-  const years = new Set([reqYear, currentStaffYear()]);
+  const years = new Set([reqYear, (await yearsNow(ctx)).staffYear]);
   const emails: string[] = [];
   const seen = new Set<string>();
   for (const year of years) {

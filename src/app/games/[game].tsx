@@ -8,6 +8,7 @@ import {
   isChasePreview,
   isCrossingPreview,
   isDoublesDrill,
+  isFlappyPreview,
   isGliderPreview,
   isHopPreview,
   isPatternKind,
@@ -48,6 +49,8 @@ export default function GameScreen() {
   const chaseScene = testBuild && game === "chase" && preview && isChasePreview(preview) ? preview : undefined;
   // And Crossing (?preview=water).
   const crossingScene = testBuild && game === "crossing" && preview && isCrossingPreview(preview) ? preview : undefined;
+  // And Flap, by the colour of its pipes (?preview=orange).
+  const flappyScene = testBuild && game === "flappy" && preview && isFlappyPreview(preview) ? preview : undefined;
   // And Shooter (?preview=gunship).
   const shooterScene = testBuild && game === "shooter" && preview && isShooterPreview(preview) ? preview : undefined;
   // And Shooter with a frame meter (?meter=1), shown when the run ends.
@@ -136,6 +139,7 @@ export default function GameScreen() {
       hopScene={hopScene}
       chaseScene={chaseScene}
       crossingScene={crossingScene}
+      flappyScene={flappyScene}
       shooterScene={shooterScene}
       shooterMeter={shooterMeter}
       slicerScene={slicerScene}

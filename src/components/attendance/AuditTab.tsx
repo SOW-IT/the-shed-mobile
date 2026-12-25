@@ -16,6 +16,7 @@ import {
   Btn,
   EmptyState,
   LoadingState,
+  LoadMoreFooter,
   MultiSelect,
   SearchField,
   SowSpinner,
@@ -113,6 +114,8 @@ export function AuditTab({
     rows: accumulated,
     result: page,
     hasMore,
+    loadMore,
+    loadingMore,
     refreshing,
   } = usePagedQuery(api.attendanceAudit.list, {
     scopeKey,
@@ -292,11 +295,7 @@ export function AuditTab({
               </View>
             </View>
           ))}
-          {hasMore ? (
-            <View style={{ alignItems: "center", paddingVertical: spacing.md }}>
-              <SowSpinner size={36} />
-            </View>
-          ) : null}
+          <LoadMoreFooter loadingMore={loadingMore} hasMore={hasMore} onLoadMore={loadMore} label="Load more" />
         </>
       )}
     </KeyboardScrollView>

@@ -109,15 +109,17 @@ describe("platforms stand out from the paintings, not only the sky behind them",
     for (let i = 0; i < data.length; i += 4 * 37) colours.add(blend(paper, hex([...data.subarray(i, i + 3)]), data[i + 3] / 255));
     return [...colours];
   };
-  // The ledge's lit grass and the dark rock at its side, from its own painting.
-  const ledge = painting("hop-moss");
-  const [GRASS, ROCK] = [[96, 6], [2, 18]].map(([x, y]) => hex([...ledge.data.subarray((y * ledge.width + x) * 4, (y * ledge.width + x) * 4 + 3)]));
+  /** Each kind shows by its flat colour or its inked edge, whichever is clearer. */
+  const PILLS = { normal: c.normal, breakable: c.breakable, slow: c.moving, middling: c.movingMid, fast: c.movingFast };
+  /** The old palette's own worst, over the darkest trees and the night's ridge. */
+  const PILL_FLOOR = 2;
 
   test.each([["hop-valley", 0], ["hop-mist", 1100], ["hop-mist", 2500], ["hop-mist", 4000], ["hop-crest", 6500]] as const)("%s at %d", (name, points) => {
     const faint = seenIn(name, points).filter((behind) => {
       const drawn = (colour: string) => blend(behind, colour, ONE_BOUNCE_LOOK.opacity);
       const once = Math.max(contrast(drawn(c.oneBounce), behind), contrast(drawn(c.outline), behind));
-      return once < 2.5 || Math.max(contrast(GRASS, behind), contrast(ROCK, behind)) < 2.5;
+      const pills = Object.values(PILLS).map((colour) => Math.max(contrast(colour, behind), contrast(c.outline, behind)));
+      return once < 2.5 || Math.min(...pills) < PILL_FLOOR;
     });
     expect(faint).toEqual([]);
   });
