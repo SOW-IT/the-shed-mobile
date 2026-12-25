@@ -267,7 +267,7 @@ export const directory = query({
         const member = profile ? null : await findMemberByEmail(ctx, user.email);
         const name = personDisplayName(user.name, user.email) || user.email;
         people.push({
-          name: staffViewer ? name : nameWithoutEmail(name.includes("@") ? profile?.name : name),
+          name: staffViewer ? name : nameWithoutEmail(user.name?.includes("@") ? profile?.name : user.name?.trim() || profile?.name),
           role: profile ? leadingRole(rolesOf(profile)) : memberRole(member),
           group: groupOfProfile(profile),
           campus: profile ? campusOfProfile(profile) : memberCampus(member),

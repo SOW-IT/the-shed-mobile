@@ -304,6 +304,22 @@ describe("orgChart", () => {
     }
   );
 
+  test("a head with an account but no staff profile opens with their name and photo", async () => {
+    const t = await setup();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("users", { email: "uma@sow.org.au", name: "Uma U", image: "https://example.com/U.png" });
+      await ctx.db.insert("directoryUsers", { email: "dee@sow.org.au", name: "Dee D" });
+      for (const [name, headEmail] of [["Uma's", "uma@sow.org.au"], ["Dee's", "dee@sow.org.au"]]) {
+        await ctx.db.insert("departments", { year: YEAR, name, division: "Engagement", headEmail });
+      }
+    });
+    const departments = (await t.query(api.directory.orgChart, {})).divisions.flatMap((d) => d.departments);
+    const open = (name: string) =>
+      t.query(api.profile.get, { email: departments.find((d) => d.name === name)?.head?.email });
+    expect(await open("Uma's")).toMatchObject({ email: "", name: "Uma U", photo: "https://example.com/U.png" });
+    expect(await open("Dee's")).toMatchObject({ email: "", name: "Dee D" });
+  });
+
   test("a link opened after getting a staff profile shows the email", async () => {
     const t = await setup();
     const link = (await t.query(api.directory.orgChart, {})).director?.email;

@@ -12,6 +12,7 @@ import { Doc, Id } from "./_generated/dataModel";
 import { assignmentsOf, departmentsOf, divisionsOf } from "../shared/flow";
 import {
   currentStaffYear,
+  emailOfLinkId,
   isOrgEmail,
   nameWithoutEmail,
   optionalEmail,
@@ -37,9 +38,8 @@ export const get = query({
     // Someone without a staff profile opens a person by id, not email (staffLinkId).
     const asked = (args.email ?? callerEmail ?? "").trim();
     const byId = asked !== "" && !asked.includes("@");
-    const linkedId = byId ? ctx.db.normalizeId("staffProfiles", asked) : null;
-    const linked = linkedId ? await ctx.db.get("staffProfiles", linkedId) : null;
-    const email = linked?.email ?? asked.toLowerCase();
+    const linked = byId ? await emailOfLinkId(ctx, asked) : null;
+    const email = linked ?? asked.toLowerCase();
 
     const user = await ctx.db
       .query("users")

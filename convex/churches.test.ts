@@ -174,11 +174,13 @@ describe("an account with no staff profile sees what a visitor sees", () => {
     await t.run(async (ctx) => {
       await ctx.db.insert("staffProfiles", { email: "noname@sow.org.au", year: YEAR, assignments: [{ role: "Staff" }] });
       await ctx.db.insert("users", { email: "noname@sow.org.au", churchId: grace });
+      await ctx.db.insert("staffProfiles", { email: "nora.name@sow.org.au", year: YEAR, assignments: [{ role: "Staff" }] });
+      await ctx.db.insert("users", { email: "nora.name@sow.org.au", churchId: grace });
     });
     const names = async (who: { query: typeof t.query }) =>
       (await who.query(api.churches.directory, {})).flatMap((d) => d.people.map((p) => p.name));
-    expect(await names(t)).toEqual(["SOW staff"]);
-    expect(await names(sam)).toEqual(["noname@sow.org.au"]);
+    expect(await names(t)).toEqual(["SOW staff", "SOW staff"]);
+    expect(await names(sam)).toEqual(["noname@sow.org.au", "Nora Name"]);
   });
 
   test("no last online or signed-in state on profiles, except their own", async () => {

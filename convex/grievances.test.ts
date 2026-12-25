@@ -580,7 +580,9 @@ describe("seeing grievances", () => {
       const opened = await asUser(t, email).query(api.grievances.get, { id });
       expect(opened?.grievance.assigneeEmail).toBe(assigneeEmail);
       expect(opened?.assigneeName).toBe(assigneeName);
-      expect((await asUser(t, email).query(api.grievances.mine, {}))?.[0].assigneeEmail).toBe(assigneeEmail);
+      const listed = (await asUser(t, email).query(api.grievances.mine, {}))?.find((g) => g._id === id);
+      expect(listed).toBeDefined();
+      expect(listed?.assigneeEmail).toBe(assigneeEmail);
     }
   });
 
