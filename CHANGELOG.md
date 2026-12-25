@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.297] - 2026-12-26
+
+### Changed
+- Insights opens its TWIG and PPN pages without reading every event there has ever been.
+
 ## [2.17.296] - 2026-12-26
 
 ### Changed
