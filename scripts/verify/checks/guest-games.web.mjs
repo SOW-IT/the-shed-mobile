@@ -192,7 +192,8 @@ await run("phone", { viewport: SE, colorScheme: "light" }, async (on) => {
     // The sign-in screen leaves once it has signed the last person out and this one in.
     await page.waitForURL((url) => !url.pathname.startsWith("/e2e-auth"));
     await refreshed;
-    await page.waitForTimeout(300);
+    // The app holds this lock until it has stored what the refresh answered.
+    await page.evaluate(() => navigator.locks.request("__convexAuthRefreshToken", () => {}));
     const user = await userNow();
     if (user === null || user === before) throw new Error(`${email} isn't signed in`);
     await page.goto(`${BASE}/games/leaderboard`);
