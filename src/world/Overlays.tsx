@@ -52,6 +52,7 @@ const PLACE_ICONS: Record<Place, string> = {
   metro3: "🚇",
   metro4: "🚇",
   temple: "🏛️",
+  cellar: "🫖",
   terraces1: "🌸",
   terraces2: "🌸",
   terraces3: "🌸",

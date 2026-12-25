@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { acceptClaim, basicDps, GIANT_SNAIL_KIND, HUNTING_MAPS, isBossKind, mapMonsterKinds, MONSTERS, MONSTERS_BEFORE, PLAINS, treePower, type MonsterKind } from "./plains";
-import { isIdol, isIdolArm } from "./plainsDungeon";
+import { acceptClaim, basicDps, GIANT_SNAIL_KIND, HUNTING_MAPS, isBossKind, isMiniKind, mapMonsterKinds, MONSTERS, MONSTERS_BEFORE, PLAINS, treePower, type MonsterKind } from "./plains";
+import { isIdolArm, isLastBoss } from "./plainsDungeon";
 import { BARE, GEAR, GEAR_IDS, killExpShare, swordDamage, WEAPONS_BEFORE, type GearId, type GearSpec } from "./plainsGear";
 import { basicShareOf, critChanceOf, critMultiplierOf, JOB_IDS, JOB_MIN_LEVEL, type Job } from "./plainsJobs";
 
@@ -52,7 +52,7 @@ const HP_ON_23_DEC: Partial<Record<MonsterKind, number>> = {
 };
 const fightHit = (level: number, build: Build) => basicHit(level, build) * treePower(level);
 
-const REGULAR = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => !isBossKind(kind));
+const REGULAR = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => !isBossKind(kind) && !isMiniKind(kind));
 const foeOf = (level: number): MonsterKind =>
   REGULAR.filter((kind) => MONSTERS[kind].level <= level).reduce((a, b) => {
     const [x, y] = [MONSTERS[a], MONSTERS[b]];
@@ -68,7 +68,7 @@ const averageHits = (level: number, foe: MonsterKind) => {
 
 describe("basic hits to kill a monster around your level", () => {
   test("stronger weapons leave every monster's HP as it was (Daniel, 23 Dec 2026: \"let monster stay the same\")", () => {
-    expect(Object.fromEntries((Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => !isIdol(kind) && !isIdolArm(kind)).map((kind) => [kind, MONSTERS[kind].hp]))).toEqual(HP_ON_23_DEC);
+    expect(Object.fromEntries((Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => !isMiniKind(kind) && !isLastBoss(kind) && !isIdolArm(kind)).map((kind) => [kind, MONSTERS[kind].hp]))).toEqual(HP_ON_23_DEC);
   });
 
   test("a monster's EXP drops by 35% of what its fight got shorter, from Lv. 20, bosses too (Daniel, 23 Dec 2026: \"make the monsters in the higher level give less exp scale based on how fast they are killed\"; 24 Dec: \"let the exp not reduce as much so that it is still 30ish hours\")", () => {
@@ -80,7 +80,8 @@ describe("basic hits to kill a monster around your level", () => {
 
   test("a room still on the EXP from before the cut is paid in full, on every map and for every monster (Convex deploys before the room)", () => {
     for (const map of HUNTING_MAPS) {
-      for (const kind of mapMonsterKinds(map)) {
+      // Such a room has no mini bosses either.
+      for (const kind of mapMonsterKinds(map).filter((each) => !isMiniKind(each))) {
         const { exp } = MONSTERS_BEFORE[kind];
         const saved = { level: 1, exp: 0, batch: 0, credit: 5, creditAt: 0 };
         expect(acceptClaim(map, saved, { batch: 1, exp, kills: 1, killsBy: { [kind]: 1 }, spoils: {}, died: false }, 0).gained, `${map} ${kind}`).toBe(exp);
@@ -135,7 +136,7 @@ describe("basic hits to kill a monster around your level", () => {
       // Less a hundredth: the Giant Monkey sat at 100.0 hits, and its HP grown and rounded is 100.003.
       return Math.ceil(hp / (((min + max) / 2) * treePower(level)) - 0.01);
     };
-    const bosses = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => isBossKind(kind) && kind !== GIANT_SNAIL_KIND && !isIdol(kind) && !isIdolArm(kind));
+    const bosses = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => isBossKind(kind) && kind !== GIANT_SNAIL_KIND && !isLastBoss(kind) && !isIdolArm(kind));
     expect(Object.fromEntries(bosses.map((boss) => [boss, hits(boss)]))).toEqual({ "giant-monkey": 100, "giant-bull": 86, "golem-king": 64, "great-yeti": 48, "sand-wyrm": 50, "crystal-spider": 50, "runaway-engine": 42 });
   });
 

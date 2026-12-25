@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { PUDDLE_MS, STOMP_WINDUP_MS, type FieldEvent } from "../../../shared/plains";
-import { TEMPLE_COPY } from "../../../shared/plainsDungeonCopy";
+import { DUNGEON_COPY } from "../../../shared/plainsDungeonCopy";
 import { ARROW_FLIGHT_MS, effectsOf, FIREBALL_FLIGHT_MS, flightMs, isGroundZone, keptFor, NOVA_MS, shotOf, STAR_BURST_MS, trailOf, WAR_CRY_MS, zoneLasts } from "./fieldEffects";
 import { grandAfterMs } from "./grand";
 
@@ -385,8 +385,10 @@ test("Sky Hunter's dive draws a burst on the ground under its monster; a plain p
 test("each turn of a temple run shows its own banner, and a win or a loss shows none: the result card says it", () => {
   const banner = (event: FieldEvent) => shown([event]).map((e) => (e.kind === "banner" ? e.text : e.kind));
   expect(banner({ kind: "temple", what: "chamber", n: 2 })).toEqual(["Room 2 of 3"]);
-  expect(banner({ kind: "temple", what: "wakes" })).toEqual([TEMPLE_COPY.bodyWakes]);
-  expect(banner({ kind: "temple", what: "angry" })).toEqual([TEMPLE_COPY.bodyAngry]);
+  expect(banner({ kind: "temple", what: "wakes" })).toEqual([DUNGEON_COPY.temple.wakes]);
+  expect(banner({ kind: "temple", what: "angry" })).toEqual([DUNGEON_COPY.temple.angry]);
+  expect(banner({ kind: "temple", what: "chamber", n: 2, dungeon: "cellar" })).toEqual(["Room 2 of 2"]);
+  expect([banner({ kind: "temple", what: "shuts", dungeon: "cellar" }), banner({ kind: "temple", what: "opens", dungeon: "cellar" })]).toEqual([[DUNGEON_COPY.cellar.shuts], [DUNGEON_COPY.cellar.opens]]);
   expect([banner({ kind: "temple", what: "won", rewards: {} }), banner({ kind: "temple", what: "lost" })]).toEqual([[], []]);
 });
 

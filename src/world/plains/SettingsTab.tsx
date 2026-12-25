@@ -36,7 +36,7 @@ const Row = ({ icon, title, children }: { icon: keyof typeof Ionicons.glyphMap; 
  * The Plains menu's Settings. Each row is a soft card inside the glass, named in a word or two ("Small map", not
  * "Small minimap"); what a switch does in full is its screen-reader hint (19 Dec 2026).
  */
-export const SettingsTab = ({ onEditHud, caves = false, lit = null }: { /** This map's own light, in the staging app: to turn it off and on and compare, and to say what this phone goes without. */ lit?: Pick<Mood, "asked" | "cut" | "everCut"> | null; onEditHud: () => void; /** Whether there is a dark map to light: without one the "Cave light" row would do nothing. */ caves?: boolean }) => {
+export const SettingsTab = ({ onEditHud, caves = false, lit = null }: { /** This map's own light, in the staging app: to turn it off and on and compare, and to say what this phone goes without. */ lit?: Pick<Mood, "asked" | "cut" | "everCut" | "air"> | null; onEditHud: () => void; /** Whether there is a dark map to light: without one the "Cave light" row would do nothing. */ caves?: boolean }) => {
   const [minimap, setMinimap] = useWorldSetting("plainsMinimap");
   const [autoLock, setAutoLock] = useWorldSetting("plainsAutoLock");
   const [caveLight, setCaveLight] = useWorldSetting("plainsCaveLight");

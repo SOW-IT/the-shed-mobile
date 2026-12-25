@@ -113,6 +113,10 @@ describe("The Sunken Temple", () => {
     expect([heard({ kind: "temple", what: "boss" }), heard({ kind: "temple", what: "wakes" }), heard({ kind: "temple", what: "angry" }), heard({ kind: "temple", what: "won", rewards: { me: { exp: 1, gear: [], first: true } } }), heard({ kind: "temple", what: "cleared" })]).toEqual([["boss-roar"], ["boss-roar"], ["boss-roar"], ["level-up"], []]);
   });
 
+  it("roars as the kettle shuts its lid, and says nothing as it opens", () => {
+    expect([cues({ kind: "temple", what: "shuts", dungeon: "cellar" }), cues({ kind: "temple", what: "opens", dungeon: "cellar" })]).toEqual([[{ sound: "boss-roar", volume: 1 }], []]);
+  });
+
   it("sounds a fall and a revival, a teammate's quieter than yours", () => {
     expect(cues({ kind: "down", fighter: "me" })).toEqual([{ sound: "you-down", volume: 1 }]);
     expect(cues({ kind: "down", fighter: "near" })).toEqual([{ sound: "you-down", volume: OTHERS_VOLUME }]);

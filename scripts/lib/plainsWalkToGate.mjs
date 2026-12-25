@@ -12,6 +12,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const NEAR = 0.3;
 /** Standing on a gate this long with no timer, the walk steps off and back on. */
 const ON_GATE_WAIT_MS = 1000;
+/** Off the map, how long the place beyond has to show: a fade lies between them, long on a busy runner. */
+const ARRIVE_MS = 30_000;
 
 let loaded = null;
 /** The maps, the route finder and its line-of-way test, from the same TypeScript the room and the phone run. */
@@ -65,7 +67,7 @@ export const traceWalker = () => {
  * `stepMs`; false if `steps` go by without arriving, or the fighter falls or leaves the map, saying which in the log.
  * The page needs `traceWalker` as an init script.
  */
-export const walkToGate = async (page, map, to, arrived, { steps = 400, stepMs = 150 } = {}) => {
+export const walkToGate = async (page, map, to, arrived, { steps = 400, stepMs = 150, arriveMs = ARRIVE_MS } = {}) => {
   const ground = await plainsGround();
   const held = new Set();
   const hold = async (want) => {
@@ -87,6 +89,9 @@ export const walkToGate = async (page, map, to, arrived, { steps = 400, stepMs =
         return false;
       }
       if ((await page.getByTestId("plains-me").count()) === 0) {
+        // Through the gate, the map goes before the next place is there (plains-cellar, #1093's CI).
+        await hold([]);
+        if (await page.getByTestId(arrived).waitFor({ timeout: arriveMs }).then(() => true, () => false)) return true;
         console.log(`walkToGate: off ${map} on the way to its gate to ${to}, last at ${last}`);
         return false;
       }

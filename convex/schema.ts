@@ -71,6 +71,8 @@ export default defineSchema({
     avatarId: v.optional(v.id("_storage")),
     reminderEmails: v.optional(v.boolean()),
     devotionalReminders: v.optional(v.boolean()),
+    // Devotional group invites sent on their latest Sydney day of inviting.
+    devotionalInvites: v.optional(v.object({ day: v.string(), sent: v.number() })),
     // Set by account.wipe on its first pass: what stands in for the email on World reports, the same for every
     // pass and for a second wipe of the same account. Gone with the row.
     deletionTag: v.optional(v.string()),
@@ -629,6 +631,7 @@ export default defineSchema({
     potions: v.optional(v.record(v.string(), v.number())),
     potionSlot: v.optional(v.string()),
     temple: v.optional(v.object({ day: v.string(), wins: v.number() })),
+    cellar: v.optional(v.object({ day: v.string(), wins: v.number() })),
     hp: v.optional(v.number()),
     restSince: v.optional(v.number()),
     visits: v.optional(v.array(v.object({ visit: v.number(), batch: v.number(), map: v.string(), at: v.number() }))),
@@ -679,6 +682,7 @@ export default defineSchema({
     .index("by_email", ["email"]),
 
   plainsDungeonRuns: defineTable({
+    dungeon: v.optional(v.union(v.literal("temple"), v.literal("cellar"))),
     leaderId: v.string(),
     level: v.number(),
     size: v.number(),

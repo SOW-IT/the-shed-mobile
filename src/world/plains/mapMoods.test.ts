@@ -1,0 +1,138 @@
+import { basename, parse } from "node:path";
+import { describe, expect, it, test, vi } from "vitest";
+import { LOOKS } from "../../../scripts/lib/plainsMoods.mjs";
+import { PLAINS, type MonsterKind, type PlainsMap, type TreeKind } from "../../../shared/plains";
+import type { MapMood } from "./mapMoods";
+
+// Metro turns a required picture into a number; here it is its own name, and one that isn't there still throws.
+vi.hoisted(() => {
+  for (const end of [".webp", ".png", ".jpg"])
+    require.extensions[end] = (module) => {
+      module.exports = module.filename;
+    };
+});
+vi.mock("@shared/plains", () => import("../../../shared/plains"));
+
+const { MAP_MOODS } = await import("./mapMoods");
+const { FIELD_ART, MONSTER_ART, TREE_ART } = await import("./plainsArt");
+
+type Baked = Record<string, Omit<(typeof LOOKS)["snowyDusk"], "air"> & { air: string | null }>;
+
+const lit = (Object.keys(MAP_MOODS) as PlainsMap[]).map((map) => {
+  const mood = MAP_MOODS[map];
+  if (!mood) throw new Error(`${map} has no mood`);
+  return { map, mood };
+});
+const TINTS = ["ember", "arcane", "holy", "frost", "heal"] as const;
+const SIDES = ["left", "right"] as const;
+
+/** A picture's name on an unlit map: what its baked ones are named after. */
+const plainName = (picture: unknown) => parse(String(picture)).name;
+/** A baked picture by its name, and anything else by its whole path, which matches none. */
+const shown = (picture: unknown) => {
+  const { dir, name, ext } = parse(String(picture));
+  return ext === ".webp" && basename(dir) === "mood" ? name : String(picture);
+};
+
+const kindsOn = (map: PlainsMap): MonsterKind[] => [...new Set([...PLAINS[map].monsters, ...(PLAINS[map].boss ? [PLAINS[map].boss.kind] : [])])];
+const treesOn = (map: PlainsMap): TreeKind[] => [...new Set(PLAINS[map].trees.map((tree) => tree.kind))];
+const keysOf = <K extends string>(record: Partial<Record<K, unknown>>) => Object.keys(record) as K[];
+
+/** Every slot of a map's entry, and the picture in it. */
+const slotsOf = (mood: MapMood) => {
+  const slots: Record<string, string> = { field: shown(mood.field) };
+  for (const tint of TINTS) slots[`glow ${tint}`] = shown(mood.glows[tint]);
+  for (const kind of keysOf(mood.trees)) slots[kind] = shown(mood.trees[kind]);
+  if (mood.air) for (const layer of ["near", "far"] as const) slots[`air ${layer}`] = shown(mood.air[layer].picture);
+  for (const kind of keysOf(mood.monsters)) {
+    const art = mood.monsters[kind];
+    if (!art) continue;
+    slots[`${kind} dying`] = shown(art.dying);
+    for (const pose of ["standing", "flying"] as const) for (const light of ["sun", "lit"] as const) for (const side of SIDES) if (art[pose]) slots[`${kind} ${pose} ${light} ${side}`] = shown(art[pose][light][side]);
+  }
+  return slots;
+};
+
+/** What each slot must hold: this map's own ground, and the pictures its own look is baked into. */
+const slotsWanted = (map: PlainsMap, mood: MapMood, looks: Baked = LOOKS) => {
+  const field = plainName(FIELD_ART[map]);
+  const look = Object.values(looks).find(({ fields }) => fields.includes(field));
+  if (!look) throw new Error(`no look in plainsMoods.mjs bakes ${field}`);
+  const wanted: Record<string, string> = { field };
+  for (const tint of TINTS) wanted[`glow ${tint}`] = `${look.prefix}glow-${tint}`;
+  for (const kind of new Set([...treesOn(map), ...keysOf(mood.trees)])) wanted[kind] = look.prefix + plainName(TREE_ART[kind].source);
+  if (look.air) for (const layer of ["near", "far"]) wanted[`air ${layer}`] = `${look.prefix}${look.air}-${layer}`;
+  for (const kind of new Set([...kindsOn(map), ...keysOf(mood.monsters)])) {
+    const { source, flying, dying } = MONSTER_ART[kind];
+    wanted[`${kind} dying`] = look.prefix + plainName(dying);
+    for (const [pose, picture] of [["standing", source], ["flying", flying]] as const) for (const light of ["sun", "lit"]) for (const side of SIDES) if (picture) wanted[`${kind} ${pose} ${light} ${side}`] = `${look.prefix}${plainName(picture)}-${light}-${side}`;
+  }
+  return wanted;
+};
+
+/** Every picture the bake makes, as often as it makes it. */
+const bakedBy = (looks: Baked) =>
+  Object.values(looks).flatMap(({ prefix, fields, standing, dying, trees, air }) => [
+    ...fields,
+    ...[...standing.flatMap((name) => SIDES.flatMap((side) => [`${name}-sun-${side}`, `${name}-lit-${side}`])), ...dying, ...trees, ...(air ? [`${air}-near`, `${air}-far`] : []), ...TINTS.map((tint) => `glow-${tint}`)].map((name) => prefix + name),
+  ]);
+const twice = (names: string[]) => names.filter((name, n) => names.indexOf(name) !== n);
+
+it("lights The Mountains 3, as dusk, and The Terraces, of which only the last is as dark", () => {
+  expect(Object.fromEntries(lit.map(({ map, mood }) => [map, mood.dusk]))).toEqual({ mountains3: true, terraces1: false, terraces2: false, terraces3: false, terraces4: true });
+});
+
+test.each(lit)("$map holds its own picture in every slot, for each monster, its boss and each kind of tree there", ({ map, mood }) => {
+  expect(slotsOf(mood)).toEqual(slotsWanted(map, mood));
+});
+
+test.each(lit)("$map's air always blows right and down, which its tiles need to go round", ({ mood }) => {
+  for (const layer of mood.air ? [mood.air.near, mood.air.far] : []) expect(Math.min(layer.wind.x, layer.wind.y)).toBeGreaterThan(0);
+});
+
+it("draws just what the bake makes, each picture made once", () => {
+  const baked = bakedBy(LOOKS);
+  expect(twice(baked)).toEqual([]);
+  expect([...new Set(lit.flatMap(({ mood }) => Object.values(slotsOf(mood))))].sort()).toEqual(baked.sort());
+});
+
+describe("a picture in the wrong place is caught", () => {
+  const mountains = () => {
+    const mood = structuredClone(MAP_MOODS.mountains3);
+    const { eagle, yeti } = mood?.monsters ?? {};
+    if (!mood || !eagle || !yeti) throw new Error("The Mountains 3 has lost its eagle or its yeti");
+    return { mood, eagle, yeti };
+  };
+  const wrong = (mood: MapMood, map: PlainsMap = "mountains3", looks?: Baked) => {
+    const [held, wanted] = [slotsOf(mood), slotsWanted(map, mood, looks)];
+    return [...new Set([...Object.keys(held), ...Object.keys(wanted)])].filter((slot) => held[slot] !== wanted[slot]);
+  };
+
+  it("another monster's, a swapped side, or one that was never baked", () => {
+    const { mood, eagle, yeti } = mountains();
+    expect(wrong(mood)).toEqual([]);
+    yeti.standing.lit.left = eagle.standing.lit.left;
+    [eagle.standing.sun.left, eagle.standing.sun.right] = [eagle.standing.sun.right, eagle.standing.sun.left];
+    yeti.dying = MONSTER_ART.yeti.dying;
+    expect(wrong(mood).sort()).toEqual(["eagle standing sun left", "eagle standing sun right", "yeti dying", "yeti standing lit left"]);
+  });
+
+  it("another map's ground, or a monster of the map left out", () => {
+    const { mood } = mountains();
+    // As baked as this map's own, and in the same place.
+    const own: unknown = mood.field;
+    mood.field = String(own).replace("field-mountains-3", "field-mountains-2") as MapMood["field"];
+    delete mood.monsters.yeti;
+    expect(wrong(mood)).toEqual(expect.arrayContaining(["field", "yeti dying", "yeti standing sun left"]));
+  });
+
+  it("a dusk monster on a map lit as day", () => {
+    const { mood } = mountains();
+    const looks: Baked = { ...LOOKS, day: { ...LOOKS.snowyDusk, prefix: "day-", fields: [plainName(FIELD_ART.mountains2)] } };
+    expect(wrong(mood, "mountains2", looks)).toContain("eagle standing sun left");
+  });
+
+  it("two looks with one prefix, which write over each other's", () => {
+    expect(twice(bakedBy({ ...LOOKS, day: { ...LOOKS.snowyDusk, fields: ["field-highlands-1"] } }))).toContain("eagle-sun-left");
+  });
+});

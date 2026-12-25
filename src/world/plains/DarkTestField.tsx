@@ -21,11 +21,11 @@ import { FieldStage } from "./PlainsView";
 import { SettingsTab } from "./SettingsTab";
 import type { FieldView } from "./usePlainsRoom";
 
-const BENCH_MAPS = ["plains1", "forest1", "beach1", "mountains3", "metro1", "caverns3", "ruins3"] as const;
+const BENCH_MAPS = ["plains1", "forest1", "beach1", "mountains3", "metro1", "caverns3", "ruins3", "terraces1", "terraces2", "terraces3", "terraces4"] as const;
 const GROUND_ART = require("../../../assets/images/plains/dark-ground.jpg") as ImageSourcePropType;
 
 /** The staging app's lighting row, as on a phone that fell behind. */
-const LIT_IN_TEST = { asked: false, cut: 1, everCut: true } as const;
+const LIT_IN_TEST = { asked: false, cut: 1, everCut: true, air: "snow" } as const;
 const nothing = () => undefined;
 /** Every visit starts its scene at this moment of the view's clock, so a walk is at the same place on its lap each time. */
 const SCENE_EPOCH = 10_000_000;

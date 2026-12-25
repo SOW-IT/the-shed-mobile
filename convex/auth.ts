@@ -15,6 +15,7 @@ import {
 import { allowedDomain as resolveAllowedDomain } from "./model";
 import { linkUserProfiles } from "./userLink";
 import { env } from "./environment";
+import { signInRedirect } from "./shared/signInRedirect";
 
 const allowedDomain = resolveAllowedDomain();
 
@@ -119,29 +120,7 @@ const AppleLogin = ConvexCredentials<DataModel>({
 
 export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
   callbacks: {
-    async redirect({ redirectTo }) {
-      const allowed = [env("SITE_URL"), env("APP_URL")].filter(
-        (url): url is string => !!url
-      );
-      if (redirectTo.startsWith("/") && !redirectTo.startsWith("//")) {
-        return `${env("SITE_URL") ?? ""}${redirectTo}`;
-      }
-      if (
-        allowed.some((url) => redirectTo === url || redirectTo.startsWith(`${url}/`)) ||
-        /^https?:\/\/localhost(:\d+)?(\/|$|\?)/.test(redirectTo) ||
-        /^https:\/\/[a-z0-9-]+-kimchankwons-projects\.vercel\.app(\/|$|\?)/.test(
-          redirectTo
-        ) ||
-        redirectTo.startsWith("theshedmobile://") ||
-        redirectTo.startsWith("theshedmobilestaging://") ||
-        /^exp:\/\/(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?([/?]|$)/.test(
-          redirectTo
-        )
-      ) {
-        return redirectTo;
-      }
-      throw new Error(`Invalid redirectTo: ${redirectTo}`);
-    },
+    redirect: async ({ redirectTo }) => signInRedirect(redirectTo),
     async afterUserCreatedOrUpdated(ctx, { userId }) {
       await linkUserProfiles(ctx, userId);
     },
