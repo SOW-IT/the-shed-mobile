@@ -9,7 +9,7 @@ import { gatedFrames, newFrames, perFrame, sameEntries, useFrame, type Frames } 
 import { Loop, useLoopClock, type LoopTime } from "./Loop";
 import { loopSteps } from "./loopSteps";
 import { lightingOf, type Lighting } from "./lighting";
-import { bodiesOf, drawnBody, pictureLoader } from "./litBodies";
+import { drawnBody, lastCome, pictureLoader, picturesOf } from "./litBodies";
 import { litMonster, MAP_MOODS, type MapMood, type MoodArt } from "./mapMoods";
 import { hazeAt, leftAfter, litBy, mostCut, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, steadyEdge, type Cut, type LitEdge } from "./moodLight";
 import { TILT, type PlainsCamera } from "./plainsCamera";
@@ -122,8 +122,11 @@ const bodies = pictureLoader((picture: ImageSourcePropType) => {
 export const useLitBody = (art: MoodArt | undefined, wanted: ImageSourcePropType) => {
   const [last, setLast] = useState(wanted);
   const waits = Platform.OS === "web" && art !== undefined;
+  // Followed at each change, not only when one loads: a bird that turned and then took off kept the side from before it turned.
+  const shown = waits ? lastCome(wanted, last, bodies.has) : last;
+  if (shown !== last) setLast(shown);
   useEffect(() => {
-    if (waits) for (const picture of bodiesOf(art)) void bodies.load(picture);
+    if (waits) for (const picture of picturesOf(art)) void bodies.load(picture);
   }, [waits, art]);
   useEffect(() => {
     if (!waits || bodies.has(wanted)) return;
@@ -135,7 +138,7 @@ export const useLitBody = (art: MoodArt | undefined, wanted: ImageSourcePropType
       here = false;
     };
   }, [waits, wanted]);
-  return waits ? drawnBody(wanted, last, bodies.has) : wanted;
+  return waits ? drawnBody(wanted, shown, bodies.has) : wanted;
 };
 
 const EDGE_GLOW = 0.85;
