@@ -59,7 +59,7 @@ import { PotionIcon } from "./PotionIcon";
 import { POTION_IDS, POTIONS, RED_POTION, slotPotionOf, type PotionId } from "@shared/plainsPotions";
 import { FieldsCard } from "./FieldsCard";
 import { FighterArt, sameFighterArt, type FighterArtProps } from "./FighterArt";
-import { artClock } from "./artClock";
+import { artClock, CROWD, crowdClock } from "./artClock";
 import { FlyingArrow } from "./FlyingArrow";
 import { flyerBob, RESTING_WINGS, wingScale } from "./flyerLook";
 import { MonsterArt, type MonsterMotion, type MonsterState, MovingMonsterArt } from "./MonsterArt";
@@ -2430,7 +2430,7 @@ const fighterPlace = (cam: PlainsCamera, view: FieldView | null, id: string) => 
 const fighterLook = (cam: PlainsCamera, view: FieldView | null, id: string, myLook: Look | null): FighterArtProps | null => {
   const fighter = fighterIn(view, id);
   if (!view || !fighter) return null;
-  const now = artClock(fighter, view.now);
+  const now = fighter !== view.me && view.others.length >= CROWD ? crowdClock(fighter, view.now) : artClock(fighter, view.now);
   if (fighter !== view.me) return { cam, fighter, look: fighter.look, now, name: fighter.name, mate: fighter.party !== undefined && fighter.party === view.me.party };
   if (!myLook) return null;
   const { charged } = view.me;

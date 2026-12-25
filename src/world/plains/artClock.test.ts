@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { randomLook } from "../../../shared/world";
-import { artClock, BLINK_MS, SHADOW_FADE_MS } from "./artClock";
+import { artClock, BLINK_MS, crowdClock, SHADOW_FADE_MS } from "./artClock";
 
 const fighter = (over: Partial<SeenFighter> = {}): SeenFighter => ({
   id: "me",
@@ -78,5 +78,36 @@ describe("the clock a fighter is drawn at", () => {
     expect(artClock(hurt, 1099)).toBe(1000);
     expect(artClock(hurt, 1100)).toBe(1000 + BLINK_MS);
     expect(artClock(hurt, 2100)).toBe(artClock(fighter(), 0));
+  });
+});
+
+describe("the clock another player in a crowd is drawn at", () => {
+  const walker = (id: string) => fighter({ id, walking: true });
+
+  test("a walk is drawn about 30 times a second, never ahead of now and never a step behind", () => {
+    const drawn = Array.from({ length: 1200 }, (_, n) => ({ now: 5000 + n * (1000 / 120), at: crowdClock(walker("mate1"), 5000 + n * (1000 / 120)) }));
+    for (const { now, at } of drawn) {
+      expect(at).toBeLessThanOrEqual(now);
+      expect(now - at).toBeLessThan(32);
+    }
+    const steps = new Set(drawn.map((d) => d.at)).size;
+    expect(steps).toBeGreaterThan(300);
+    expect(steps).toBeLessThan(320);
+  });
+
+  test("they take turns: four in a row never all change in one frame", () => {
+    const four = ["a", "b", "c", "d"].map(walker);
+    for (let now = 5000; now < 6000; now += 1000 / 120) {
+      const changed = four.filter((f) => crowdClock(f, now) !== crowdClock(f, now + 1000 / 120));
+      expect(changed.length).toBeLessThanOrEqual(2);
+    }
+  });
+
+  test("a swing is drawn from its start, not from before it", () => {
+    for (let began = 5000; began < 5040; began++) expect(crowdClock(fighter({ id: "mate2", swingAt: began }), began + 1)).toBeGreaterThanOrEqual(began);
+  });
+
+  test("standing still, the drawing never changes, as for anyone", () => {
+    expect(crowdClock(fighter(), 1000)).toBe(crowdClock(fighter(), 5000));
   });
 });

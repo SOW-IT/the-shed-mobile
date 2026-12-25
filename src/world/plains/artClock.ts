@@ -27,3 +27,29 @@ export const artClock = (fighter: SeenFighter, now: number) => {
   if (shadows !== null) return Math.max(shadows.at + SHADOW_FADE_MS, blink);
   return now < fighter.guardUntil ? blink : SETTLED;
 };
+
+/** From this many others on the map, their arms and feet are drawn about 30 times a second, as monsters' are, not every frame. */
+export const CROWD = 4;
+/** Whole and a multiple of `TURNS`, so no step lands a rounding error ahead of now. */
+const CROWD_STEP_MS = 32;
+/** They take turns, so no one frame draws them all. */
+const TURNS = 4;
+
+const turnOf = (id: string) => {
+  let sum = 0;
+  for (let n = 0; n < id.length; n++) sum += id.charCodeAt(n);
+  return sum % TURNS;
+};
+
+/**
+ * `artClock` for another player in a crowd. Where they stand still moves every frame; only their pose is stepped. A swing
+ * or a cast that began since the last step is drawn from its start, never from before it.
+ */
+export const crowdClock = (fighter: SeenFighter, now: number) => {
+  const clock = artClock(fighter, now);
+  if (clock !== now) return clock;
+  const turn = (turnOf(fighter.id) * CROWD_STEP_MS) / TURNS;
+  let drawn = Math.floor((now + turn) / CROWD_STEP_MS) * CROWD_STEP_MS - turn;
+  for (const began of [fighter.swingAt, fighter.cast?.at, fighter.charging, fighter.ultimate?.at, fighter.shadows?.at, fighter.portalSince]) if (began !== null && began !== undefined && began <= now && began > drawn) drawn = began;
+  return drawn;
+};
