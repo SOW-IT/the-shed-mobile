@@ -59,6 +59,7 @@ export const MAX_RECEIPT_UPLOAD_BYTES = 5 * 1024 * 1024;
 export const digitsOnly = (text: string): string => text.replace(/[^0-9]/g, "");
 
 export const BSB_LENGTH = 6;
+export const SHORT_BSB = `A BSB has ${BSB_LENGTH} digits. Check it and try again.`;
 export const ACCOUNT_NUMBER_MAX_LENGTH = 10;
 
 export const maskAccount = (accountNumber: string): string =>

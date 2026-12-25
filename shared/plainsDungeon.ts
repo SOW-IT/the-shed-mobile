@@ -227,9 +227,16 @@ export const leaveDungeon = (run: DungeonRun, id: string) => {
   run.size = sizeOf(run.size - 1);
   run.left[id] = before - run.size;
 };
-export const returnToDungeon = (run: DungeonRun, id: string) => {
+/** Back in the run: a boss or arm is brought to the health this party calls for, less any damage done. */
+export const returnToDungeon = (run: DungeonRun, id: string, monsters: readonly Monster[], hpFor: (kind: MonsterKind) => number) => {
   run.size = sizeOf(run.size + (run.left[id] ?? 0));
   delete run.left[id];
+  for (const m of monsters) {
+    if (m.top === undefined || !(isLastBoss(m.kind) || isIdolArm(m.kind))) continue;
+    const short = Math.max(0, hpFor(m.kind) - m.top);
+    m.hp += short;
+    m.top += short;
+  }
 };
 export type DungeonPaid = Pick<DungeonRun, "id" | "wonAt" | "rewards" | "owed">;
 export const paidIn = ({ id, wonAt, rewards, owed }: DungeonRun): DungeonPaid => ({ id, wonAt, rewards, owed });

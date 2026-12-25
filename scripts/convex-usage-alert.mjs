@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { postToChat } from "./lib/chatCards.mjs";
 import { usageMessage } from "./lib/chatMessages.mjs";
-import { databaseBandwidthByDeployment } from "./lib/usageRows.mjs";
+import { databaseBandwidthByDeployment, topFunctions, topFunctionsTable } from "./lib/usageRows.mjs";
 
 const GB = 1024 ** 3;
 const PLAN_DATABASE_BANDWIDTH_GB = Number(process.env.CONVEX_PLAN_DB_BANDWIDTH_GB || 1);
@@ -78,6 +78,8 @@ const fetchFunctionUsage = async (from, to) => {
 
 
 const FILE_LIST_LIMIT = 8000;
+/** How many functions the report names: in Oct 2026 the top 15 were nearly 90% of all reads. */
+const TOP_FUNCTIONS = 25;
 
 const productionFileStorage = () => {
   if (!process.env.CONVEX_DEPLOY_KEY) return null;
@@ -118,6 +120,7 @@ const run = async () => {
       ? "Production files: not measured (no CONVEX_DEPLOY_KEY)."
       : `Production files: ${storage.truncated ? "at least " : ""}${gb(storage.bytes)} GB in ${storage.files} file(s). The plan's ${PLAN_FILE_STORAGE_GB} GB file storage is team-wide and also counts dev and backups, so treat this as a lower bound.`,
   ];
+  const functions = topFunctionsTable(topFunctions(rows, TOP_FUNCTIONS), bandwidthTotal);
   const warnings = [];
   if (bandwidthTotal >= WARN_AT * PLAN_DATABASE_BANDWIDTH_GB * GB) warnings.push("database bandwidth used");
   if (projectedBandwidth >= PLAN_DATABASE_BANDWIDTH_GB * GB) warnings.push("database bandwidth projected over the plan");
@@ -127,12 +130,15 @@ const run = async () => {
 
   const text = lines.join("\n");
   console.log(text);
+  console.log(`\nThe functions that used the most this period:\n${functions.join("\n")}`);
   if (warnings.length > 0) console.log(`::warning::Convex usage: ${warnings.join("; ")}`);
   summary(
     [
       warnings.length > 0 ? `## Convex usage warning: ${warnings.join("; ")}` : "## Convex usage",
       "",
       ...lines.map((line) => `- ${line}`),
+      "",
+      ...functions,
     ].join("\n")
   );
 
