@@ -20,6 +20,7 @@ import {
   questCount,
   questExp,
   saveDue,
+  MONSTERS,
   settledProgress,
   STEP_MS,
   type Field,
@@ -170,9 +171,8 @@ describe("your progress", () => {
     expect(await profileRow(t)).toMatchObject({
       kills: PLAINS.plains1.maxKillsPerMinute,
       spoils: { "green-snail-shell": PLAINS.plains1.maxKillsPerMinute },
-      // 60 green snails at 3 EXP: the Lv. 1 bar (92) and 88 into Lv. 2's.
-      level: 3,
-      exp: 71,
+      // No more than 60 of the map's best kill, its mini boss.
+      ...settledProgress({ level: 1, exp: 60 * MONSTERS["big-green-snail"].exp }),
     });
   });
 
@@ -1573,7 +1573,8 @@ describe("Convex budget in the Plains", () => {
     expect({ level, exp }).toEqual({ level: me.level, exp: me.exp });
     expect(me.level).toBeGreaterThanOrEqual(6);
     const perMinute = (writes.saves + writes.travel) / minutes;
-    expect(perMinute).toBeLessThanOrEqual(1.2);
+    // 1.2 until mini bosses (24 Dec 2026): they drop gear more often, and a piece of gear is saved at once.
+    expect(perMinute).toBeLessThanOrEqual(1.25);
     expect(writes.saves).toBeGreaterThanOrEqual(minutes * 0.8);
     expect(await profileRow(t)).toMatchObject({ level: me.level, exp: me.exp, batch });
     expect(CHECKPOINT_MS).toBe(60_000);

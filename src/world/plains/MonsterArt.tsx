@@ -1,12 +1,11 @@
 import { memo, type ReactNode } from "react";
 import { Image, StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "react-native";
 import Reanimated, { useAnimatedStyle, useDerivedValue, type AnimatedStyle } from "react-native-reanimated";
-import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompOf, topHp, type MoveKind } from "@shared/plains";
+import { HAWK_HIGH, isBossKind, isMiniKind, MONSTERS, STOMP_RADIUS, stompOf, topHp, type MoveKind } from "@shared/plains";
 import type { SeenMonster } from "@shared/plainsRoom";
 import { garden, hud, plains as colours } from "../palette";
-import { MonsterLight, moodPicture, useMood } from "./Mood";
+import { MonsterLight, moodArtOf, moodPicture, useDusk, useMood } from "./Mood";
 import { warned } from "./warned";
-import { isMoodMonster } from "./moodLight";
 import { FOOT_SHADE, MONSTER_ART as ART, type EyeSpot } from "./plainsArt";
 import { TILT } from "./plainsCamera";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
@@ -183,9 +182,12 @@ const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, bare = fa
   const art = ART[kind];
   const winged = flyingArt(kind, flying);
   const mood = useMood();
+  const dusk = useDusk();
+  const litArt = moodArtOf(mood, kind);
   const source = moodPicture(mood, kind, { right, flying: winged, dying: state === "back" }) ?? (winged ? (art.flying ?? art.source) : stateArt(kind, state));
   const boss = isBossKind(kind);
-  const title = boss ? `${spec.name} Lv. ${level ?? spec.level}` : `Lv. ${level ?? spec.level}`;
+  const named = boss || isMiniKind(kind);
+  const title = named ? `${spec.name} Lv. ${level ?? spec.level}` : `Lv. ${level ?? spec.level}`;
   const width = artWidth(kind, flying, k);
   const height = width * art.aspect;
   const stompWidth = (stompOf(kind)?.radius ?? STOMP_RADIUS) * 2 * k;
@@ -223,10 +225,10 @@ const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, bare = fa
       ) : null}
       {target}
       <Reanimated.Image testID="plains-monster-shadow" source={FOOT_SHADE} resizeMode="stretch" style={[styles.shadow, { left: -width * 0.59, top: -width * 0.14, width: width * 1.18, height: width * 0.28 }, pose.shadow]} />
-      {mood && id !== undefined && isMoodMonster(kind) ? (
+      {mood && id !== undefined && litArt ? (
         <Reanimated.View style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.frame]}>
           <Image source={source} style={styles.fill} />
-          <MonsterLight mood={mood} id={id} kind={kind} right={right} flying={winged} />
+          <MonsterLight mood={mood} id={id} art={litArt} right={right} flying={winged} />
         </Reanimated.View>
       ) : (
         <Reanimated.Image source={source} style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.body]} />
@@ -238,14 +240,14 @@ const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, bare = fa
       ) : null}
       {bare || state === "buried" ? null : (
         <Reanimated.View style={[styles.label, pose.label]}>
-          {mood ? (
-            <View style={[styles.plated, { left: boss ? -90 : -40, top: -height - 30, width: boss ? 180 : 80 }]}>
-              <Text style={[styles.plate, boss && styles.bossPlate]} numberOfLines={1}>{title}</Text>
+          {dusk ? (
+            <View style={[styles.plated, { left: named ? -90 : -40, top: -height - 30, width: named ? 180 : 80 }]}>
+              <Text style={[styles.plate, named && styles.bossPlate]} numberOfLines={1}>{title}</Text>
             </View>
           ) : (
-            <Text style={[styles.monsterLevel, boss && styles.bossLevel, pale && styles.pale, { left: boss ? -70 : -40, top: -height - 30 }]}>{title}</Text>
+            <Text style={[styles.monsterLevel, named && styles.bossLevel, pale && styles.pale, { left: named ? -100 : -40, top: -height - 30 }]}>{title}</Text>
           )}
-          {state === "sealed" ? null : <HpBar k={k} top={-height - 30 + LABEL_TO_HP_BAR} share={hpShare(hp, topHp(kind, top))} boss={boss} monster={barKey} still={barStill} />}
+          {state === "sealed" && hp >= topHp(kind, top) ? null : <HpBar k={k} top={-height - 30 + LABEL_TO_HP_BAR} share={hpShare(hp, topHp(kind, top))} boss={boss} mini={isMiniKind(kind)} monster={barKey} still={barStill} />}
         </Reanimated.View>
       )}
     </>
@@ -263,7 +265,9 @@ const styles = StyleSheet.create({
   plated: { position: "absolute", alignItems: "center" },
   plate: { overflow: "hidden", paddingHorizontal: 4, borderRadius: 5, color: hud.card, backgroundColor: colours.moodPlate, fontSize: 10, fontWeight: "900" },
   bossPlate: { fontSize: 11 },
-  bossLevel: { width: 140, fontSize: 11 },
+  // Wide enough for "Big Horned Mushroom Lv. 12" on one line: a second would be under the HP bar. Not `numberOfLines`,
+  // which on web is no wider than its parent, and that has no width.
+  bossLevel: { width: 200, fontSize: 11 },
   shadow: { position: "absolute" },
   label: { position: "absolute", left: 0, top: 0 },
   eyes: { position: "absolute" },

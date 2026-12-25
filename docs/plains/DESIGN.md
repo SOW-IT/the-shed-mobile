@@ -3345,6 +3345,37 @@ A party dungeon from The Outpost, from Daniel's answers in `docs/plains/plans/du
 - **Tests**: `shared/plainsDungeon.test.ts`, `convex/plainsDungeon.test.ts`, `src/world/plains/templeSign.test.ts`, and
   the web check `plains-temple`, which plays from the party invite to a revival and out again.
 
+## The Café Cellar as built (25 Dec 2026, `feat/plains-cellar-dungeon`)
+
+Daniel, 24 Dec: "work on another dungeon that is available from lvl 10, that you talk to josh quek about, that is easier, but
+gives less reward". It keeps every rule of The Sunken Temple that he had already settled: 2 to 4 people within 15 levels, the
+ready check, a private copy, monsters at the average level, standing by someone to get them up, and one full reward a day.
+
+- **One set of rules, a row for each dungeon.** `DUNGEON_SPECS` (`shared/plainsDungeon.ts`) holds a dungeon's level, rooms, boss
+  and rewards, `DUNGEON_DOOR` (`shared/world.ts`) the place it opens from, `DUNGEON_COPY` its words (Gemini's again).
+- **Getting in.** Josh Quek's Cellar tab in The Café. Parties are made on The Plains, and stay together on the walk over.
+- **The rooms.** Mushrooms and slimes, then horned mushrooms and blue slimes, three waves each. Then the 20 s of rest.
+- **The Grumpy Kettle.** One body, no arms: a stomp, sugar cubes and a cone of steam. At 70% and at 35% health its lid clamps
+  shut and slimes at half health come, 3 for a party of two, 5 for three, 6 for four. Nothing hurts it until they are beaten.
+- **How long.** Bots with gear for their level and no skills took 3 to 5 minutes from Lv. 10 to 60, nearly always with nobody
+  down. One pair of a Mage and an Archer who only ever backed away was cornered and lost. People haven't played it for balance.
+
+| Reward, each player's own roll | First win of the day | Later wins |
+| --- | --- | --- |
+| EXP for the kettle, of the bar at the party's average level | 30% | 7.5% |
+| Gear for your level and class | 1 in 4 | 1 in 20 |
+
+- **The rooms' monsters** pay 5% of that bar on top, so a first win is 35% against the temple's 65%. In the
+  model of `plainsPace.test.ts` that is about 4 minutes of hunting at Lv. 10 and 9 at Lv. 30.
+- **Its EXP stops growing at Lv. 30** (`topLevel`). A bar takes longer to hunt the higher you are while a run takes the same
+  5 minutes, so without it going again and again would have beaten hunting from about Lv. 60 (Fable on #1104). There is no prize of its own.
+- **Each dungeon has its own day.** A win here leaves the temple's full reward, and the other way round.
+- **Older apps** ask Convex without naming a dungeon, which means the temple, so they play on as they did. They have no Cellar
+  tab and never answer its ready check, which calls the run off after 30 s.
+- **Pictures** are made by `scripts/plains-cellar-art.mjs`. The music is The Caverns' own.
+- **Tests**: `shared/plainsDungeon.test.ts`, `convex/plainsDungeon.test.ts`, and the web check `plains-cellar`, from the party
+  invite on The Plains 1 to the first room and back to The Café.
+
 ## One red circle, and birds that stay closer (23 Dec 2026, `fix/plains-bird-marks`)
 
 Daniel, 23 Dec 9:38pm: "I just don't like the dotted outlines where the hawk or eagle is not attacking, but it's sort of like a warning area. I don't want that. I just want the red circle. I don't want the hawk to fly so far away before it attacks."
@@ -3412,3 +3443,54 @@ weapons scale 16% but let the exp not reduce as much so that it is still 30ish h
   is full, levelling is quicker than before.
 - **Older apps** show the old weapon numbers in the shop and the Bag until they update. The room works out every hit,
   HP bar and EXP, so those are right on every phone.
+
+## Mini bosses (24 Dec 2026, `feat/plains-mini-bosses`)
+
+Daniel: "add more bosses in the other areas, they can be a bit easier to implement like just big versions of the monsters
+and spawn a lot more often than the final boss of the area". Every map with monsters and no final boss (20 of the 28) has
+one; The Outpost, The Lantern Camp and The Sunken Temple have none.
+
+| Map | Mini boss | HP, in ordinary ones' | EXP, in ordinary ones' | Its big hit |
+| --- | --- | --- | --- | --- |
+| The Plains 1 / 2 | Big Green Snail / Big Blue Snail | 9 / 10 | 4.2 / 5 | none / a lunge |
+| The Forest 1 / 2 | Big Slime / Big Horned Mushroom | 4 / 4 | 3.2 / 3 | a hop / a charge |
+| The Beach 1 / 2 | Big Pig / Big Lobster | 3 / 2.5 | 2.6 / 2.2 | a charge / its own |
+| The Highlands 1 / 2 | Big Deer / Big Boar | 3 / 2.75 | 2.5 / 2.4 | a hop / its own |
+| The Ruins 1 / 2 | Big Skeleton / Big Mummy | 2.25 / 2.25 | 2 / 2 | its own / a breath |
+| The Mountains 1 / 2 | Big Mountain Goat / Big Wolf | 2.5 / 3.25 | 2.2 / 2.7 | its own / its own |
+| The Desert 1 / 2 | Big Scorpion / Big Vulture | 3 / 2 | 2.5 / 1.9 | a lunge / its own |
+| The Caverns 1 / 2 / 3 | Big Glow-worm / Big Pale Newt / Big Boulder Bug | 2.5 / 2.75 / 2 | 2.2 / 2.4 / 1.9 | its own / a hop / a shorter roll |
+| The Metro 1 / 2 / 3 | Big Tunnel Rat / Big Lamp Moth / Big Track Cricket | 2 / 2.25 / 2.25 | 1.9 / 2 / 2.1 | its own / its own / its own |
+
+- **One table** (`MINI_BOSSES`): each is its monster's own numbers with those changes (`miniSpec`), so a change to a monster
+  reaches its big one. "Its own" move is grown (`grownMove`): a mark 1.3 times as wide, a wind-up 1.35 times as long.
+- **A fight** is 20 to 30 seconds for one player of the map's level, and every mark can be walked out of from its middle
+  half a second late. Hits push a mini boss back as they push its monster. The first build stood its ground like a final
+  boss, and a new player who only swung at the Big Green Snail lost 237 of their 50 HP; pushed back, none.
+- **When** (`miniAt`): 20 s after the room opens, then 25 to 35 s after a kill (a map that empties while one is due keeps its
+  time, so leaving and coming back is no quicker or slower than waiting), one at a time, 6 units clear of a gate, off
+  the Metro's rails, with no banner. Wandering, it stops 3 units short of a gate, on the way as well as at the end. Its time and place come from hashes, not the room's `random`, so the ordinary monsters
+  come and go as they did. It is on top of the map's count and a train never hits it.
+- **EXP** is about what the same time hunting ordinary ones earns, not what its HP would: Daniel wants levelling alone from
+  Lv. 20 to 75 to stay about 30 hours, so at most 5% quicker. With #1060's fewer monsters and the stronger weapons, a lone
+  player simulated in the real room code (basic attacks, four classes) takes 28.2 hours, 28.5 without mini bosses: 0.8%
+  quicker, and the pace model says 0.9%. Going for every one as it comes is slower (29.0), for the walk.
+  Spoils and gear drop as often as from the ordinary ones its HP is worth, and a tenth more; in The Plains 1 and 2, half
+  that (`drops`). There it was worth 9 or 10 snails at once, so hunting it gave 65% and 67% more spoils an hour (gear 65%
+  and 77%) against 1 to 27% on the other maps (gear 1 to 35%). Halved, it is 12% and 11% (gear 12% and 19%). Daniel, 25 Dec 2026, "yes to
+  all". The final boss stays the best hunt in its area.
+- **Quests**: a kill counts as one of its monster, in the room (`pendingAfter`, `killTimesAfter`) and on the phone
+  (`killsAfterEvents`), so Convex needed no change.
+- **Older apps** don't say `minis: true` in their hello, so the room never sends them one, their swings don't reach it and it
+  never hurts them. When a party mate beats one, a mate on an older app still gets their share, and is told of an ordinary
+  one beaten there (`filterStateFor`), so their EXP bar and quests keep up with the room.
+- **Convex's limit**: the most EXP a kill can bring (`maxExpPerKill`) is now the mini boss's on its map. It is claimed as its
+  monster, so Convex can't tell how many of a save's kills were one: the limit is looser for them all. Only the room saves.
+  Convex must have this before the room does, or a mini boss's EXP is cut to the old limit.
+- **On the phone** it is its monster's own picture, drawn halfway between that monster and its area's final boss (Daniel,
+  25 Dec 2026: "in between size of large boss and normal mobs"), worked out from the two widths in `plainsArt.ts`: 1.35 for
+  the Big Green Snail (0.8 and 1.9), 1.73 for the Big Deer (1.25 and 2.2), 2.0 for the Big Scorpion (1.3 and 2.7). The Beach
+  has no final boss, so its two are measured against The Forest's, which it opens off. The Vulture on the wing goes by its
+  flying width. Its shadow, name, HP bar and where you tap it follow the width; its marks and moves don't. The HP bar is
+  between an ordinary one's and a final boss's.
+- Tests: `shared/plainsMinis.test.ts`; checks `plains-minis` on web (`--maps all` photographs all 20) and iOS.

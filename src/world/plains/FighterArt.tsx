@@ -19,7 +19,7 @@ import { PrimedGlow } from "./RogueFx";
 import { RallyBanner, SureSwingGlow, TempestRings, ThornSpikes } from "./WarriorLayer3Fx";
 import { ShadowFigure, shadowLook, shadowSpots } from "./RogueFourthFx";
 import { FortressGlow, WhirlCharge } from "./WarriorFx";
-import { EdgeLit, useMood } from "./Mood";
+import { EdgeLit, useDusk, useMood } from "./Mood";
 import { AT_REST, bowPose, mixPose, motionOf, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
 import { fighterHpShare } from "./overheadHp";
@@ -75,6 +75,7 @@ export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
 
 export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now, name, rank: myRank, aim, bare = false, mate = false, pale = false }: FighterArtProps) {
   const mood = useMood();
+  const dusk = useDusk();
   const rank = myRank ?? (fighter.chargedRank === undefined ? 1 : rankFromOld(fighter.chargedRank));
   const gear = gearSeen(fighter.gear);
   const { look, capColour } = useMemo(() => gearedLook(plainLook, { body: gear.body, helmet: gear.helmet }), [plainLook, gear.body, gear.helmet]);
@@ -170,7 +171,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
           </EdgeLit>
         </View>
         {!bare && name ? (
-          <NameTag x={figure.foot.x} y={figure.foot.y - 1.9 * cam.k} name={name} mate={mate} pale={pale} plated={mood !== null} />
+          <NameTag x={figure.foot.x} y={figure.foot.y - 1.9 * cam.k} name={name} mate={mate} pale={pale} plated={dusk} />
         ) : null}
         {hpLeft !== null ? (
           <HpBar k={cam.k} x={figure.foot.x} top={figure.foot.y - 1.9 * cam.k + LABEL_TO_HP_BAR} share={hpLeft} testID="plains-fighter-hp" />

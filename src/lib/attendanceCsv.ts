@@ -1,6 +1,5 @@
 import { csvLine } from "./csv";
-import { pad2, toTimeInputValue } from "../../shared/datetime";
-import { subgroupLabel } from "../../shared/rollcall";
+import { eventInputsFromMs, subgroupLabel } from "../../shared/rollcall";
 import type { ExportEvent } from "../../convex/attendanceExport";
 
 export type ExportEventForCsv = ExportEvent;
@@ -19,12 +18,12 @@ export const isReservedExportFieldKey = (key: string): boolean =>
   isNotesExportFieldKey(key) || key.trim().toLowerCase() === ATTENDANCE_PCT_HEADER.toLowerCase();
 
 const formatDate = (ms: number): string => {
-  const d = new Date(ms);
-  return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()}`;
+  const [year, month, day] = eventInputsFromMs(ms).date.split("-");
+  return `${day}.${month}.${year}`;
 };
 
 const formatDateTime = (ms: number): string =>
-  `${formatDate(ms)} ${toTimeInputValue(new Date(ms))}`;
+  `${formatDate(ms)} ${eventInputsFromMs(ms).time}`;
 
 export const buildAttendanceCsv = (
   events: ExportEvent[],

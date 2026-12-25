@@ -72,6 +72,8 @@ import {
   isMonsterKind,
   laterForOlder,
   SAID_BOSSES,
+  isMiniKind,
+  plainKind,
 } from "./plains";
 import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearSpec } from "./plainsGear";
 import { classLearnedOf, isCastSkill, isJobSkillId, isWormholeSkill, jobOf, jobSkillLevel, jobSkillRow, knownBefore, oldRankOf, oldUnits, starfall, starfallMarks, unknownTo, UPGRADE_SET, type CastSkill, type CloneSkill, type HawkSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
@@ -84,7 +86,7 @@ import { slotsFor, type Slots } from "./plainsHud";
 import { deltaOf, NO_KEYS, PROFILE_KEYS, type Delta, type FieldTexts, type SentFields } from "./plainsDelta";
 import type { Look } from "./world";
 import { sydneyDayKey } from "./calendar";
-import { isIdol, leaveDungeon, paidIn, returnToDungeon, standBeforeLeaving, wonLater, dungeonArrival, dungeonSeen, isWithParty, type DungeonPaid, type DungeonReward, type DungeonSeen, type DungeonStart } from "./plainsDungeon";
+import { isLastBoss, leaveDungeon, paidIn, returnToDungeon, standBeforeLeaving, wonLater, dungeonArrival, dungeonSeen, isWithParty, type DungeonPaid, type DungeonReward, type DungeonSeen, type DungeonStart } from "./plainsDungeon";
 import { isPartyAskKind, PARTY_ASK_MS, PARTY_MAX, type PartyAskKind, type PartyRefusal, type PartyView } from "./plainsParty";
 
 export const ROOM_CAP = 20;
@@ -112,7 +114,7 @@ const USUAL_SLIP_MS = 50;
 const PENDING_CAP = 2 * ROOM_CAP;
 export const BROADCAST_EVERY = 2;
 
-const idolDays = (claim: Claim) => Object.entries(claim.killedAt ?? {}).flatMap(([kind, times]) => (isIdol(kind as MonsterKind) ? (times ?? []).map((at) => sydneyDayKey(at)) : []));
+const bossDays = (claim: Claim) => Object.entries(claim.killedAt ?? {}).flatMap(([kind, times]) => (isLastBoss(kind as MonsterKind) ? (times ?? []).map((at) => sydneyDayKey(at)) : []));
 
 export type Joined = { name: string; look: Look; member?: string; level: number; exp: number; batch: number; spoils: Record<string, number>; gear?: Record<string, number>; equipped?: Equipped; potions?: Record<string, number>; hp?: number; skills?: unknown; job?: Job; jobSkills?: unknown; jobUpgrades?: unknown; classRanks?: unknown; jobSince?: number; hud?: unknown; quests?: Record<string, QuestState>; visit?: number; visits?: VisitSaved[]; party?: PartyView | null; combat?: unknown; dungeon?: { run: DungeonStart; wonOn?: string } };
 export type Saved = { level: number; exp: number; batch: number; lost: number; spoils: Record<string, number>; gear?: Record<string, number>; quests?: Record<string, QuestState>; replaced?: boolean; wonOn?: string };
@@ -150,7 +152,7 @@ export type Stick = { x: number; z: number };
 
 export type ClientMessage =
   /** `back`: this phone was in this room a moment ago and lost its socket, so it asks for the place it stood. */
-  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean; appVersion?: string; delta?: boolean; party?: boolean; upgrades?: boolean; /** The latest round of upgrades this phone can draw (UPGRADE_SET); left out by the first build with upgrades, which knows round 1. */ upgradeSet?: number; ultimates?: boolean; /** It can draw the Giant Monkey and the Giant Bull (SAID_BOSSES). */ bosses?: boolean; /** It draws every flier's own attack from 19 Dec 2026 (`newFlierMove`). */ flyers?: boolean; /** It has The Mountains' longer attacks from 23 Dec 2026 (`laterForOlder`). */ calmMountains?: boolean; /** Which drawing of this map it has (`layoutRound`); left out by apps from before maps had layouts, which have the first. */ layout?: number }
+  | { t: "hello"; token: string; autoLock?: boolean; touch?: boolean; from?: string; back?: boolean; appVersion?: string; delta?: boolean; party?: boolean; upgrades?: boolean; /** The latest round of upgrades this phone can draw (UPGRADE_SET); left out by the first build with upgrades, which knows round 1. */ upgradeSet?: number; ultimates?: boolean; /** It can draw the Giant Monkey and the Giant Bull (SAID_BOSSES). */ bosses?: boolean; /** It draws every flier's own attack from 19 Dec 2026 (`newFlierMove`). */ flyers?: boolean; /** It has The Mountains' longer attacks from 23 Dec 2026 (`laterForOlder`). */ calmMountains?: boolean; /** It draws the mini bosses (`MINI_BOSSES`). */ minis?: boolean; /** Which drawing of this map it has (`layoutRound`); left out by apps from before maps had layouts, which have the first. */ layout?: number }
   | { t: "input"; stick: Stick | null; attack: boolean; rewind?: number; lead?: number; at?: number; from?: { x: number; z: number; heading: number } }
   | { t: "touch"; monster: number; rewind?: number; at?: number }
   | { t: "walk"; to: Stick; at?: number }
@@ -299,6 +301,8 @@ type Player = {
   ultimates?: boolean;
   /** It said in its hello it can draw the Giant Monkey and the Giant Bull: other phones are never sent them. */
   bosses?: boolean;
+  /** It said in its hello it can draw the mini bosses: other phones are never sent them, and they never hurt it. */
+  minis?: boolean;
   /** It said in its hello it draws every flier's own attack: older phones are sent only the dives they know. */
   flyers?: boolean;
   /** It said in its hello it has The Mountains' longer attacks: older phones are told each began later. */
@@ -367,6 +371,9 @@ export class PlainsRoom<Conn> {
   private readonly admitting = new Set<Conn>();
   private readonly saysUltimates = new Map<Conn, boolean>();
   private readonly saysBosses = new Map<Conn, boolean>();
+  private readonly saysMinis = new Map<Conn, boolean>();
+  /** When the mini boss was to come as the map emptied: null if it was out, or the map has none. */
+  private miniDue: number | null = null;
   private readonly saysFlyers = new Map<Conn, boolean>();
   private readonly saysCalmMountains = new Map<Conn, boolean>();
   private readonly departed = new Map<string, { player: Player; leftAt: number }>();
@@ -423,6 +430,7 @@ export class PlainsRoom<Conn> {
     if (message.t === "hello") {
       this.saysUltimates.set(conn, message.ultimates === true);
       this.saysBosses.set(conn, message.bosses === true);
+      this.saysMinis.set(conn, message.minis === true);
       this.saysFlyers.set(conn, message.flyers === true);
       this.saysCalmMountains.set(conn, message.calmMountains === true);
       if (this.wrongLayout(conn, message.layout)) return;
@@ -497,6 +505,7 @@ export class PlainsRoom<Conn> {
   closed(conn: Conn) {
     this.saysUltimates.delete(conn);
     this.saysBosses.delete(conn);
+    this.saysMinis.delete(conn);
     this.saysFlyers.delete(conn);
     this.saysCalmMountains.delete(conn);
     this.waiting.delete(conn);
@@ -535,13 +544,17 @@ export class PlainsRoom<Conn> {
     if (this.wrongCopy(joined)) return this.deps.close(conn, "unavailable");
     if (dungeon && (dungeon.run.since ?? 0) < (this.field?.dungeon?.since ?? 0)) return this.deps.close(conn, "unavailable");
     if (dungeon && this.field && this.field.dungeon?.id !== dungeon.run.id) this.clearFor(dungeon.run);
-    if (!this.field) this.field = newField(this.map, now, this.deps.seed(), dungeon?.run);
+    if (!this.field) {
+      this.field = newField(this.map, now, this.deps.seed(), dungeon?.run);
+      // Leaving and coming back is no quicker than waiting, and no slower: a mini boss keeps its time, and one overdue comes at once.
+      if (this.miniDue !== null && this.field.miniAt !== undefined) this.field.miniAt = this.miniDue;
+    }
     const left = this.departed.get(userId)?.player;
     this.departed.delete(userId);
     const queued = (left?.unsent ?? []).filter((sent) => sent.batch > savedUpTo(sent, joined));
     const run = this.field.dungeon;
     if (dungeon && run) {
-      for (const day of [dungeon.wonOn, ...queued.flatMap(idolDays)]) wonLater(run, userId, day);
+      for (const day of [dungeon.wonOn, ...queued.flatMap(bossDays)]) wonLater(run, userId, day);
       returnToDungeon(run, userId);
       if (this.paid?.id === run.id) Object.assign(run, this.paid);
       this.paid = null;
@@ -564,7 +577,8 @@ export class PlainsRoom<Conn> {
     const ultQueued = queued.map((sent) => sent.combat?.ult ?? (sent.died ? 0 : undefined)).filter((ult): ult is number => ult !== undefined).at(-1);
     if (job) fighter.ult = ultQueued ?? ultSaved;
     const saysBosses = this.saysBosses.get(conn) === true;
-    fighter.unseen = unseenBy(appVersion, saysBosses);
+    const saysMinis = this.saysMinis.get(conn) === true;
+    fighter.unseen = unseenBy(appVersion, saysBosses, saysMinis);
     const saysFlyers = this.saysFlyers.get(conn) === true;
     if (saysFlyers) delete fighter.flyersBefore;
     else fighter.flyersBefore = true;
@@ -583,10 +597,12 @@ export class PlainsRoom<Conn> {
     player.ultSaved = ultQueued ?? ultSaved;
     player.ultimates = this.saysUltimates.get(conn) === true;
     player.bosses = saysBosses;
+    player.minis = saysMinis;
     player.flyers = saysFlyers;
     player.calmMountains = this.saysCalmMountains.get(conn) === true;
     this.saysUltimates.delete(conn);
     this.saysBosses.delete(conn);
+    this.saysMinis.delete(conn);
     this.saysFlyers.delete(conn);
     this.saysCalmMountains.delete(conn);
     const reward = this.field.dungeon?.rewards[userId];
@@ -914,6 +930,8 @@ export class PlainsRoom<Conn> {
   private halt() {
     if (this.timer !== null) this.deps.stop(this.timer);
     this.timer = null;
+    // A portal halts twice, on the leave and on its socket closing: the second has no field to read.
+    if (this.field) this.miniDue = this.field.miniAt ?? null;
     const run = this.field?.dungeon;
     if (run && run.wonAt !== null) this.paid = paidIn(run);
     this.field = null;
@@ -980,7 +998,7 @@ export class PlainsRoom<Conn> {
       // point is its clock on the last move plus the time since the room heard it.
       const ack = to.ack ? Math.round(to.ack.at + field.now - to.ack.heard) : undefined;
       const whole: StateMessage = { t: "state", now: field.now, fighters: sent, monsters, events: this.events, ...(ack === undefined ? {} : { ack }), ...(lit ? { lit } : {}), ...(trains ? { trains } : {}), ...(levers ? { levers } : {}), ...(dungeon ? { dungeon } : {}) };
-      const state = filterStateFor(to.appVersion, to.ultimates ? whole : withoutUltimates(whole), monsterKinds, (version, capability) => canDraw(to, version, capability), to.upgradeSet);
+      const state = filterStateFor(to.appVersion, to.ultimates ? whole : withoutUltimates(whole), monsterKinds, (version, capability) => canDraw(to, version, capability), to.upgradeSet, to.id);
       this.deps.send(conn, to.delta ? { ...state, d: 1, fighters: deltaOf(to.delta.fighters, state.fighters, PROFILE_KEYS, texts), monsters: deltaOf(to.delta.monsters, state.monsters, NO_KEYS, texts) } : state);
     }
     this.events = [];
@@ -1053,7 +1071,7 @@ export class PlainsRoom<Conn> {
     player.batch += 1;
     const party = player.partyPeak;
     player.partyPeak = 1 + (this.field ? matesIn(this.field, player.id).length : 0);
-    const run = Object.entries(claim.killsBy).some(([kind, n]) => isIdol(kind as MonsterKind) && (n ?? 0) > 0) ? this.field?.dungeon?.id : undefined;
+    const run = Object.entries(claim.killsBy).some(([kind, n]) => isLastBoss(kind as MonsterKind) && (n ?? 0) > 0) ? this.field?.dungeon?.id : undefined;
     const sent: Claim = {
       ...(player.visit === undefined ? {} : { visit: player.visit }),
       batch: player.batch,
@@ -1182,8 +1200,8 @@ export class PlainsRoom<Conn> {
 }
 
 /** Whether a phone can draw something: upgrades and the newer bosses by what it said in its hello, the rest by its version. */
-const canDraw = (to: Pick<Player, "upgradeSet" | "bosses" | "flyers" | "calmMountains">, version: string | undefined, capability: PlainsCapability) =>
-  capability === "upgrades" ? to.upgradeSet > 0 : capability === "flyers" ? to.flyers === true : capability === "calm-mountains" ? to.calmMountains === true : isMonsterKind(capability) && SAID_BOSSES.includes(capability) ? to.bosses === true : supports(version, capability);
+const canDraw = (to: Pick<Player, "upgradeSet" | "bosses" | "minis" | "flyers" | "calmMountains">, version: string | undefined, capability: PlainsCapability) =>
+  capability === "upgrades" ? to.upgradeSet > 0 : capability === "flyers" ? to.flyers === true : capability === "calm-mountains" ? to.calmMountains === true : isMonsterKind(capability) && SAID_BOSSES.includes(capability) ? to.bosses === true : isMonsterKind(capability) && isMiniKind(capability) ? to.minis === true : supports(version, capability);
 
 const moveSeen = (move: Move): Move => ({
   kind: move.kind,
@@ -1237,6 +1255,8 @@ export const filterStateFor = (
   can: (version: string | undefined, capability: PlainsCapability) => boolean = supports,
   /** The latest round of upgrades the phone can draw, when it knows upgrades at all (`can`). */
   upgradeSet: number = UPGRADE_SET,
+  /** Whose phone it is, for what only they are told. */
+  me?: string,
 ): StateMessage => {
   const hidden = new Set<number>();
   for (const [id, kind] of monsterKinds) if (!can(version, kind)) hidden.add(id);
@@ -1263,7 +1283,12 @@ export const filterStateFor = (
     if (skilled === null) continue;
     const event = topped ? skilled : leftKnownBefore(skilled, monsterKinds);
     if (event.kind === "kill" || event.kind === "boss") {
-      if (!can(version, event.monsterKind)) continue;
+      if (!can(version, event.monsterKind)) {
+        // A party mate's mini boss, which this phone doesn't know, still pays its player: it is told of an ordinary one
+        // beaten there, so its EXP bar and quests keep up with the room (Fable on #1069).
+        if (event.kind === "kill" && isMiniKind(event.monsterKind) && me !== undefined && event.exp[me] !== undefined) events.push({ ...event, monsterKind: plainKind(event.monsterKind) });
+        continue;
+      }
     } else if (event.kind === "hit" || event.kind === "run-over") {
       if (hidden.has(event.monster)) continue;
     } else if (event.kind === "stomp" || event.kind === "landed") {

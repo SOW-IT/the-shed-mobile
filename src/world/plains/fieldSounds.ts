@@ -1,4 +1,4 @@
-import type { FieldEvent, MonsterKind } from "../../../shared/plains";
+import { isMiniKind, type FieldEvent, type MiniKind, type MonsterKind } from "../../../shared/plains";
 import type { CastSkill, Job } from "../../../shared/plainsJobs";
 import type { EffectName } from "../effects";
 
@@ -121,7 +121,7 @@ export const SKILL_SOUND: Record<CastSkill, EffectName> = {
 type Size = "small" | "mid" | "big";
 
 /** How big each monster sounds when it's hurt. A monster added without one fails the typecheck. */
-const MONSTER_SIZE: Record<MonsterKind, Size> = {
+const MONSTER_SIZE: Record<Exclude<MonsterKind, MiniKind>, Size> = {
   "green-snail": "small",
   "blue-snail": "small",
   "red-snail": "small",
@@ -181,9 +181,10 @@ const MONSTER_SIZE: Record<MonsterKind, Size> = {
   "idol-call": "big",
   "temple-idol": "big",
   "temple-idol-angry": "big",
+  "cellar-kettle": "big",
 };
 
-export const hurtOf = (kind: MonsterKind): EffectName => `hurt-${MONSTER_SIZE[kind]}`;
+export const hurtOf = (kind: MonsterKind): EffectName => `hurt-${isMiniKind(kind) ? "big" : MONSTER_SIZE[kind]}`;
 
 type Cue = { sound: EffectName; volume: number };
 
@@ -277,7 +278,7 @@ export const cuesOf = (events: readonly FieldEvent[], me: string, seen: Seen): C
         add("boss-roar", 1);
         break;
       case "temple":
-        if (event.what === "boss" || event.what === "wakes" || event.what === "angry") add("boss-roar", 1);
+        if (event.what === "boss" || event.what === "wakes" || event.what === "angry" || event.what === "shuts") add("boss-roar", 1);
         if (event.what === "won" && event.rewards[me]) add("level-up", 1);
         break;
       case "down":

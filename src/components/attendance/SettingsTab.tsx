@@ -25,7 +25,9 @@ import {
   Txt,
 } from "@/components/ui";
 import { changedRows, clashNote } from "@/components/ui/keepEdits";
+import { spokenState } from "@/components/ui/spokenState";
 import { useDraftOver } from "@/components/ui/useDraftOver";
+import { useRestartHold } from "@/hooks/useRestartHold";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 
 type TagDraft = {
@@ -118,6 +120,7 @@ export function SettingsTab({
   const clash = clashNote(clashing.map((tag) => tag.name.trim() || "a tag"));
   const tagsChanged =
     tagDeletes.length > 0 || !tagsEqual(tagDrafts, savedTags);
+  useRestartHold(tagsChanged);
 
   const saveTagsNow = async () => {
     setSaving(true);
@@ -208,7 +211,7 @@ export function SettingsTab({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={open ? `${name}, hide details` : `${name}, show details`}
-                accessibilityState={{ expanded: open, disabled: !tag.id }}
+                {...spokenState({ expanded: open, disabled: !tag.id })}
                 disabled={!tag.id}
                 onPress={() => toggleExpanded(key)}
                 hitSlop={8}

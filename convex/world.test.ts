@@ -57,6 +57,7 @@ import {
   withHeight,
   CUSTOM_COLOUR,
   customColour,
+  isDungeonPlace,
 } from "../shared/world";
 
 const ANNA = "anna@sow.org.au";
@@ -383,7 +384,7 @@ describe("places", () => {
     const { anna, a } = await two();
     expect(a.place).toBe("garden");
     expect(await anna.query(api.world.roster, { roomId: a.roomId })).toMatchObject({ place: "garden" });
-    expect(await anna.query(api.world.places, {})).toEqual({ garden: 2, chapel: 0, campfire: 0, cafe: 0, beach: 0, library: 0, plains1: 0, plains2: 0, plains3: 0, forest1: 0, forest2: 0, forest3: 0, beach1: 0, beach2: 0, highlands1: 0, highlands2: 0, highlands3: 0, ruins1: 0, ruins2: 0, ruins3: 0, mountains1: 0, mountains2: 0, mountains3: 0, desert1: 0, desert2: 0, desert3: 0, outpost: 0, caverns1: 0, caverns2: 0, caverns3: 0, caverns4: 0, cavecamp: 0, metro1: 0, metro2: 0, metro3: 0, metro4: 0, temple: 0 });
+    expect(await anna.query(api.world.places, {})).toEqual({ garden: 2, chapel: 0, campfire: 0, cafe: 0, beach: 0, library: 0, plains1: 0, plains2: 0, plains3: 0, forest1: 0, forest2: 0, forest3: 0, beach1: 0, beach2: 0, highlands1: 0, highlands2: 0, highlands3: 0, ruins1: 0, ruins2: 0, ruins3: 0, mountains1: 0, mountains2: 0, mountains3: 0, desert1: 0, desert2: 0, desert3: 0, outpost: 0, caverns1: 0, caverns2: 0, caverns3: 0, caverns4: 0, cavecamp: 0, metro1: 0, metro2: 0, metro3: 0, metro4: 0, temple: 0, cellar: 0 });
   });
 
   test("the World map's counts: someone in a Plains map counts there, and leaving the map takes them off", async () => {
@@ -428,7 +429,7 @@ describe("places", () => {
         await ctx.db.patch("worldState", row._id, { actBucket: fullBucket("act", Date.now()) });
       });
     await reachLevel(t, ANNA, MAX_LEVEL);
-    for (const from of PLACES.filter((place) => place !== "temple")) {
+    for (const from of PLACES.filter((place) => !isDungeonPlace(place))) {
       for (const pad of PORTALS[from]) {
         await walkTo(t, anna, a.memberId, from);
         await fresh(a.memberId);

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { isDungeonPlace } from "./world";
 import {
   addFighter,
   advance,
@@ -71,7 +72,7 @@ describe("the fence along the top of every map (Daniel, 7 Dec: \"just a fence an
     const trees = [...treesOf(map), ...(PLAINS[map].cave?.crystals ?? [])];
     // The Mountains 1's ledges are too narrow for any trunk to keep this rule, so it has none (plains.ts, PASS_ROAD);
     // The Metro is a station, with nothing growing in it.
-    expect(trees.length > 0).toBe(map !== "mountains1" && map !== "temple" && !map.startsWith("metro"));
+    expect(trees.length > 0).toBe(map !== "mountains1" && !isDungeonPlace(map) && !map.startsWith("metro"));
     const edge = PLAINS[map].layout.edges;
     for (const tree of trees) {
       const nearestEdge = Math.min(tree.x - edge.minX, edge.maxX - tree.x, tree.z - edge.minZ, edge.maxZ - tree.z);
