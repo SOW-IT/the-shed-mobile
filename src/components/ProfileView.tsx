@@ -306,7 +306,7 @@ export const ProfileView = ({
           <EmptyState
             icon="lock-closed-outline"
             title="Staff only"
-            message="Only people with a staff role this year can open a profile by email. Look for them in People instead."
+            message="Only people with a staff role this year can open someone else's profile."
           />
         ) : (
           <SignInPrompt what="page" />

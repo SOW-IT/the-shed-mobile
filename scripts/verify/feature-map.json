@@ -271,6 +271,9 @@
       "routes": [
         "/",
         "/org"
+      ],
+      "checks": [
+        "profile-staff-only"
       ]
     },
     "churches": {
@@ -298,6 +301,7 @@
         "/profile"
       ],
       "checks": [
+        "profile-staff-only",
         "small-targets"
       ]
     },

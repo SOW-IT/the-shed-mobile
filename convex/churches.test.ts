@@ -183,7 +183,7 @@ describe("an account with no staff profile sees what a visitor sees", () => {
     expect(await names(sam)).toEqual(["noname@sow.org.au", "Nora Name"]);
   });
 
-  test("no profiles by email, except their own; by link, no last online or signed-in state", async () => {
+  test("no profiles, by email or by link, except their own", async () => {
     const { t, sam } = await setup();
     const ids = await t.run(async (ctx) => ({
       tom: await ctx.db.insert("users", { email: "tom@gmail.com", name: "Tom Guest" }),
@@ -200,14 +200,8 @@ describe("an account with no staff profile sees what a visitor sees", () => {
       expect(await t.query(api.profile.get, { email })).toBeNull();
     }
     const link = (await linkOf(t, STAFF)) ?? undefined;
-    for (const who of [outsider, t]) {
-      expect(await who.query(api.profile.get, { email: link })).toMatchObject({
-        name: "Sam Staff",
-        email: "",
-        lastOnlineAt: null,
-        hasSignedIn: null,
-      });
-    }
+    expect(link).toBeDefined();
+    for (const who of [outsider, t]) expect(await who.query(api.profile.get, { email: link })).toBeNull();
     expect(privateFields(await sam.query(api.profile.get, { email: "tom@gmail.com" }))).toEqual({
       lastOnlineAt: null,
       hasSignedIn: true,
@@ -307,7 +301,7 @@ describe("the Churches page", () => {
       ["Eve Exec", "Executive", await linkOf(t, "eve@sow.org.au"), null],
     ]);
     expect(JSON.stringify(forVisitors)).not.toContain("@");
-    expect((await t.query(api.profile.get, { email: forVisitors[0].email ?? undefined }))?.name).toBe("Hal Head");
+    expect((await sam.query(api.profile.get, { email: forVisitors[0].email ?? undefined }))?.name).toBe("Hal Head");
   });
 
   test("a signed-up user whose current profile has no assignments is listed as their member row, not as staff", async () => {
@@ -366,7 +360,8 @@ describe("the Churches page", () => {
     expect(await churchOf(t, "max@sow.org.au")).toBeNull();
     expect(await churchOf(t, "pia@sow.org.au")).toBeNull();
     expect(await churchOf(t, ids.max)).toBeNull();
-    expect(await churchOf(t, ids.pia)).toBe("Grace Church");
+    expect(await churchOf(t, ids.pia)).toBeNull();
+    expect(await churchOf(sam, ids.pia)).toBe("Grace Church");
   });
 
   test("a person's leading role, and where a role sorts", () => {

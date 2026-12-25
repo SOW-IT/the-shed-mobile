@@ -198,7 +198,7 @@ export const me = query({
 export const nameForEmail = query({
   args: { email: v.string(), year: v.optional(v.number()) },
   handler: async (ctx, args) => {
-    if ((await optionalEmail(ctx)) === null) return null;
+    if ((await optionalProfile(ctx)) === null) return null;
     const year = args.year ?? currentStaffYear();
     const profile = await getProfile(ctx, args.email, year);
     if (profile?.name) return profile.name;
