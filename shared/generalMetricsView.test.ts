@@ -57,7 +57,7 @@ describe("buildGeneralView: all years", () => {
     expect(types(blocks)).toEqual([
       "label", "heading", "cards", "multiBars", "multiBars",
       "heading", "cards", "multiBars",
-      "heading", "label", "cards", "multiBars", "multiBars",
+      "heading", "cards", "multiBars", "multiBars",
       "heading", "multiBars",
     ]);
     expect(blocks[0]).toEqual({ type: "label", text: "2027 vs 2026" });

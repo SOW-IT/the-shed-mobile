@@ -333,6 +333,35 @@ jobs:
           fi
         # 17 to 21 minutes on 24 and 25 Dec 2026.
         timeout-minutes: 25
+      # What Verify web's builds of the app start from (verify-shard): once a
+      # day, as a build fetches again only the files that changed since. From
+      # nothing each time, or it would only ever grow.
+      - name: Name today's web build cache
+        id: web-build
+        if: ${{ !cancelled() && matrix.shard == 1 && github.ref == 'refs/heads/main' }}
+        run: node scripts/ci-web-cache.mjs key
+      - name: See whether it's saved already
+        id: web-build-cache
+        if: ${{ !cancelled() && steps.web-build.outcome == 'success' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/web-build/metro-cache
+          key: ${{ steps.web-build.outputs.key }}
+          lookup-only: true
+      - name: Build the web app for its cache
+        id: web-build-fill
+        if: ${{ !cancelled() && steps.web-build-cache.outcome == 'success' && steps.web-build-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        env:
+          WEB_BUILD_CACHE: /tmp/web-build
+        run: node scripts/ci-web-cache.mjs fill
+        timeout-minutes: 6
+      - name: Save the web build's cache
+        if: ${{ !cancelled() && steps.web-build-fill.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/web-build/metro-cache
+          key: ${{ steps.web-build.outputs.key }}
       - name: Save Metro's cache
         if: always() && matrix.shard == 1 && steps.metro-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -428,6 +457,7 @@ jobs:
       CI: "1"
       # The runner starts empty, so there is nothing to clear.
       VERIFY_KEEP_METRO_CACHE: "1"
+      WEB_BUILD_CACHE: /tmp/web-build
     steps:
       # The PR merged with its base, as the sweep tests it; HEAD^1 is the base
       # that the before screenshots are rendered from.
@@ -439,8 +469,21 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      # The sweep's cache, read only: its first shard saves it. Metro's is no use here: these jobs build the app
-      # (verify --built), and Metro keeps a build's files apart from the development server's.
+      # main's cache of a build of the app (its sweep's first shard saves one a
+      # day): with it the build takes seconds, where from nothing it held every
+      # check up for 80 s or more. Metro keeps a build's files apart from the
+      # development server's, so the sweep's own cache is no use here.
+      - name: Name the web build's cache
+        id: web-build
+        run: node scripts/ci-web-cache.mjs key
+      - name: Restore the web build's cache
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/web-build/metro-cache
+          key: ${{ steps.web-build.outputs.key }}
+          restore-keys: ${{ steps.web-build.outputs.prefix }}
+      # The sweep's cache, read only: its first shard saves it.
       - name: Restore the local Convex backend binary
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

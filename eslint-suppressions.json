@@ -479,9 +479,6 @@
   "convex/sowInsights.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 10
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 4
     }
   },
   "convex/spotifyConnections.test.ts": {
@@ -775,7 +772,7 @@
   },
   "shared/weeklyInsightsView.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 28
+      "count": 21
     }
   },
   "shared/weeklyInsightsView.ts": {

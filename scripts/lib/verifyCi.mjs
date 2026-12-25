@@ -38,6 +38,7 @@ export const VERIFY_TOOLING = [
   "scripts/lib/verifyPorts.mjs",
   "scripts/lib/verifyReport.mjs",
   "scripts/lib/visualVerdict.mjs",
+  "scripts/lib/webBuildCache.mjs",
 ];
 
 /** The area whose checks sign in as the people the seed adds (SEED_FILE's fighters). */

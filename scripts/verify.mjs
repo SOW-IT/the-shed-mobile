@@ -3,7 +3,7 @@
 // docs/verification.md explains the tiers and the feature map.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir, tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -28,6 +28,7 @@ import { parseShard } from "./lib/sweepShards.mjs";
 import { runScreens } from "./lib/verifyPhase.mjs";
 import { reservePorts } from "./lib/verifyPorts.mjs";
 import { checkSwaps } from "./serve-web.mjs";
+import { forgetAppConfig } from "./lib/webBuildCache.mjs";
 import { runOrder, splitLanes } from "./lib/verifyCi.mjs";
 import { classify, isVersionOnlyDiff, planRun, planVerification, readFeatureMap, resolveRoutes, routeSlug, touchesNativeCode, VERSION_FILES } from "./lib/verifyPlan.mjs";
 
@@ -46,6 +47,10 @@ const EXPO_TMP = join(tmpdir(), `theshed-verify-tmp-${TREE_HASH}`);
 // there the servers keep the default $TMPDIR.
 const KEEP_METRO_CACHE = process.env.VERIFY_KEEP_METRO_CACHE === "1";
 const CLEAR_METRO = KEEP_METRO_CACHE ? [] : ["--clear"];
+// CI's builds start from main's cache (scripts/ci-web-cache.mjs), in a $TMPDIR of its own. One folder per checkout:
+// worktrees that share node_modules would read each other's entries. A before pass builds another tree, where packages
+// have other paths, so only the app's own files come from the cache there.
+const WEB_BUILD_CACHE = process.env.WEB_BUILD_CACHE || null;
 /** --built's export: 81 s from an empty cache on four cores (25 Dec 2026), so five times that. */
 const BUILD_LIMIT_MS = 400_000;
 const MAP = readFeatureMap();
@@ -249,6 +254,8 @@ const stopRecorded = async (name) => {
     }
     for (let i = 0; i < 50 && alive(pid); i++) await sleep(100);
     if (alive(pid)) process.kill(-pid, "SIGKILL");
+    // Its files are copied, or its port taken again, right after.
+    for (let i = 0; i < 50 && alive(pid); i++) await sleep(100);
   }
   rmSync(file, { force: true });
 };
@@ -555,25 +562,35 @@ const convexBinary = () => {
 /** A lane's backend, sign-in keys, sweep-seed.json and Plains room, in a folder of its own. */
 const laneDir = (work, lane) => join(work, laneName("convex", lane));
 
-const startBackend = async (label, tree, work, lane = 1) => {
+/** Starts a lane's Convex backend on what its folder holds. */
+const runBackend = async (work, lane) => {
   const ports = lanePorts(lane);
   const dir = laneDir(work, lane);
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(join(dir, "storage"), { recursive: true });
   requireFreePort(ports.convex);
   requireFreePort(ports.convexSite);
-  const binary = convexBinary();
-  const adminKey = sh(binary, ["keygen", "admin-key", "--instance-name", INSTANCE.name, "--instance-secret", INSTANCE.secret]);
-  start(laneName("convex", lane), binary, [
+  start(laneName("convex", lane), convexBinary(), [
     "--port", String(ports.convex), "--site-proxy-port", String(ports.convexSite),
     "--instance-name", INSTANCE.name, "--instance-secret", INSTANCE.secret,
     "--local-storage", join(dir, "storage"), "--disable-beacon", join(dir, "db.sqlite3"),
   ], { marker: INSTANCE.name, logFile: join(work, `logs/${laneName("convex", lane)}.log`) });
   await waitFor("Convex backend", () => httpOk(`http://127.0.0.1:${ports.convex}/version`), 60_000);
+};
 
-  const envFile = join(dir, "env");
-  writeFileSync(envFile, `CONVEX_SELF_HOSTED_URL=http://127.0.0.1:${ports.convex}\nCONVEX_SELF_HOSTED_ADMIN_KEY=${adminKey}\n`);
-  const convex = (command, rest = []) => sh("npx", ["convex", ...command, "--env-file", envFile, ...rest], { cwd: tree });
+/** The Convex CLI on a lane's backend; `file` is its env file. */
+const laneConvex = (tree, work, lane) => {
+  const file = join(laneDir(work, lane), "env");
+  const adminKey = sh(convexBinary(), ["keygen", "admin-key", "--instance-name", INSTANCE.name, "--instance-secret", INSTANCE.secret]);
+  writeFileSync(file, `CONVEX_SELF_HOSTED_URL=http://127.0.0.1:${lanePorts(lane).convex}\nCONVEX_SELF_HOSTED_ADMIN_KEY=${adminKey}\n`);
+  return { file, run: (command, rest = []) => sh("npx", ["convex", ...command, "--env-file", file, ...rest], { cwd: tree }) };
+};
+
+/** The first lane's backend, with the tree's functions, sign-in keys and seed. */
+const fillBackend = async (tree, work) => {
+  const dir = laneDir(work, 1);
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(join(dir, "storage"), { recursive: true });
+  await runBackend(work, 1);
+  const { file: envFile, run: convex } = laneConvex(tree, work, 1);
   // `convex dev` writes this backend's URLs into the tree's .env.local as
   // EXPO_PUBLIC_CONVEX_URL, which would point the checkout's own Metro at a
   // backend that's gone once verify stops. Put the file back as it was.
@@ -590,7 +607,7 @@ const startBackend = async (label, tree, work, lane = 1) => {
   const settings = {
     JWT_PRIVATE_KEY: readFileSync(join(dir, "jwt_private_key.tmp"), "utf8").trim(),
     JWKS: readFileSync(join(dir, "jwks.tmp"), "utf8").trim(),
-    SITE_URL: `http://127.0.0.1:${ports.convexSite}`,
+    SITE_URL: `http://127.0.0.1:${PORTS.convexSite}`,
     E2E_AUTH_ENABLED: "true",
     E2E_AUTH_SECRET: E2E_SECRET,
     // Mahjong deals the same hands every run (convex/mahjong.ts, dealRandom).
@@ -605,8 +622,26 @@ const startBackend = async (label, tree, work, lane = 1) => {
     cwd: tree,
     env: { ...ENV, CONVEX_ENV_FILE: envFile, SWEEP_SEED_OUT: join(dir, "sweep-seed.json"), SWEEP_NOW: String(SEED_NOW) },
   });
+};
+
+/**
+ * The second lane's backend, from a copy of the first's folder: deploying and
+ * seeding again took each check job about a minute. The first is stopped for
+ * the copy, so its database file is whole. Setting SITE_URL also has Convex
+ * read convex/auth.config.ts again, for this backend's own address.
+ */
+const copyBackend = async (tree, work) => {
+  await stopRecorded(laneName("convex", 1));
+  rmSync(laneDir(work, 2), { recursive: true, force: true });
+  cpSync(laneDir(work, 1), laneDir(work, 2), { recursive: true });
+  await Promise.all([runBackend(work, 1), runBackend(work, 2)]);
+  laneConvex(tree, work, 2).run(["env", "set"], ["SITE_URL", `http://127.0.0.1:${lanePorts(2).convexSite}`]);
+};
+
+const startRoom = async (tree, work, lane) => {
+  const ports = lanePorts(lane);
+  const dir = laneDir(work, lane);
   const room = join(tree, "plains-server");
-  if (!existsSync(room)) return `${label} functions on :${ports.convex}`;
   requireFreePort(ports.plainsRoom);
   requireFreePort(ports.plainsInspector);
   start(laneName("plains", lane), "npx", [
@@ -616,7 +651,16 @@ const startBackend = async (label, tree, work, lane = 1) => {
     "--var", "OPEN_CLOSED_MAPS:1",
   ], { cwd: room, marker: "wrangler", logFile: join(work, `logs/${laneName("plains", lane)}.log`) });
   await waitFor("Plains room", async () => Boolean(await fetch(`http://127.0.0.1:${ports.plainsRoom}/`)), 120_000);
-  return `${label} functions on :${ports.convex}, Plains room on :${ports.plainsRoom}`;
+};
+
+const startBackend = async (label, tree, work, lanes = 1) => {
+  await fillBackend(tree, work);
+  if (lanes === 2) await copyBackend(tree, work);
+  const running = lanes === 2 ? [1, 2] : [1];
+  const rooms = existsSync(join(tree, "plains-server"));
+  // One after the other: on a fresh runner the first installs wrangler, and two installs at once can break each other.
+  if (rooms) for (const lane of running) await startRoom(tree, work, lane);
+  return running.map((lane) => `${label} functions on :${lanePorts(lane).convex}${rooms ? `, Plains room on :${lanePorts(lane).plainsRoom}` : ""}`).join("; ");
 };
 
 const backendUrls = (ports) => ({
@@ -648,13 +692,17 @@ const seedVariables = (seed) =>
 /**
  * Builds the web app as the live site does (vercel.json), pointed at this
  * run's backend, and resolves to its folder. About 80 s with Metro's cache
- * empty and 8 s with it full, so it starts beside the backend.
+ * empty and 8 s with it full (WEB_BUILD_CACHE), so it starts beside the backend.
  */
 const buildWeb = (tree, work) => {
   const dir = join(work, "web-app");
   const logFile = join(work, "logs/web-build.log");
-  const child = start("web-build", "npx", ["expo", "export", "--platform", "web", "--output-dir", dir, ...CLEAR_METRO], {
-    cwd: tree, env: { ...appEnv(), WEB_GRANULAR_CHUNKS: "1" }, marker: `--output-dir ${dir}`, logFile,
+  if (WEB_BUILD_CACHE) {
+    mkdirSync(WEB_BUILD_CACHE, { recursive: true });
+    forgetAppConfig(WEB_BUILD_CACHE, JSON.parse(readFileSync(join(tree, "app.json"), "utf8")).expo.slug);
+  }
+  const child = start("web-build", "npx", ["expo", "export", "--platform", "web", "--output-dir", dir, ...(WEB_BUILD_CACHE ? [] : CLEAR_METRO)], {
+    cwd: tree, env: { ...appEnv(), WEB_GRANULAR_CHUNKS: "1", ...(WEB_BUILD_CACHE ? { TMPDIR: WEB_BUILD_CACHE } : {}) }, marker: `--output-dir ${dir}`, logFile,
   });
   // start() lets this script end before what it started; the build is waited for.
   child.ref();
@@ -1336,9 +1384,7 @@ const main = async () => {
         const soft = label === "before";
         const app = args.web && args.built ? buildWeb(tree, work) : null;
         try {
-          await step(`${label}: local backend`, () => startBackend(label, tree, work), { soft });
-          // One after the other: `convex dev` writes into the checkout.
-          if (args.lanes === 2) await step(`${label}: second backend`, () => startBackend(label, tree, work, 2), { soft });
+          await step(args.lanes === 2 ? `${label}: local backends` : `${label}: local backend`, () => startBackend(label, tree, work, args.lanes), { soft });
           if (steps.at(-1).status === "warn") continue;
           const seed = JSON.parse(readFileSync(join(work, "convex/sweep-seed.json"), "utf8"));
           const routes = resolveRoutes(plan.routes, seed);
