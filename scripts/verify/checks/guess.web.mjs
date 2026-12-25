@@ -10,6 +10,7 @@
 // upright the round is drawn sideways.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { offlineGamesLoaded } from "../../lib/offlineGames.mjs";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 
@@ -326,11 +327,7 @@ await run("offline", { viewport: { width: 430, height: 900 } }, async (page) => 
   // Offline, Guess! is in the offline games, preloaded with them.
   // The app loads the offline games a moment after it starts; going offline before they're in would leave none.
   // Each of its files (LazyOfflineGames, preloadGames) is a request of its own, and any can be the last.
-  const gamesLoaded = Promise.all(
-    ["OfflineGames", "gameScreens", "CafeTableGames", "GuessGame"].map((file) =>
-      page.waitForEvent("requestfinished", { predicate: (request) => new URL(request.url()).pathname.includes(`/${file}`), timeout: 120_000 })
-    )
-  );
+  const gamesLoaded = offlineGamesLoaded(page);
   await page.goto(`${BASE}/`);
   await gamesLoaded;
   await page.context().setOffline(true);

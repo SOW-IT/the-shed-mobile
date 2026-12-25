@@ -6,6 +6,7 @@
 // the menu it says you're back online. Its back button then leads into the app.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { offlineGamesLoaded } from "../../lib/offlineGames.mjs";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 
 const arg = (name) => {
@@ -38,10 +39,9 @@ try {
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   // The offline games are fetched a moment after the app is up
   // (usePreloadOfflineGames): wait until they've fully downloaded, then go offline.
-  const gamesLoaded = page.waitForEvent("requestfinished", { predicate: (request) => request.url().includes("OfflineGames"), timeout: 120_000 });
+  const gamesLoaded = offlineGamesLoaded(page);
   await page.goto(`${BASE}/`);
-  const response = await (await gamesLoaded).response();
-  if (!response?.ok()) throw new Error(`the offline games didn't download (${response?.status() ?? "no response"})`);
+  await gamesLoaded;
 
   await page.context().setOffline(true);
   await id("offline-pill").click();
