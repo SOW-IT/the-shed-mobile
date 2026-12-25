@@ -1397,6 +1397,15 @@ export default defineSchema({
     eventId: v.optional(v.id("events")),
   }),
 
+  // The TWIGs and PPNs among the events, so the Insights tab needn't read every event to find them (sowEvents.ts).
+  sowEvents: defineTable({
+    eventId: v.id("events"),
+    mode: v.union(v.literal("twig"), v.literal("ppn")),
+    dateStart: v.number(),
+  })
+    .index("by_eventId", ["eventId"])
+    .index("by_mode_and_dateStart", ["mode", "dateStart"]),
+
   eventAttendanceCounts: defineTable({
     eventId: v.id("events"),
     count: v.number(),

@@ -206,7 +206,7 @@
     },
     "insights": {
       "files": [
-        "convex/{attendanceMetrics,generalMetrics,metricsData,sowInsights,weeklyInsights,weeklyInsightsData}.ts",
+        "convex/{attendanceMetrics,generalMetrics,metricsData,sowEvents,sowInsights,weeklyInsights,weeklyInsightsData}.ts",
         "shared/{attendanceMetrics,attendanceMetricsView,generalMetricsView,sowInsights,sowInsightsView,weeklyInsights,weeklyInsightsView}.ts",
         "src/app/(tabs)/insights.tsx",
         "src/components/attendance/{InsightsBlocks,InsightsPage,InsightsRows,InsightsSelectors,MetricsCharts,TwigRoll,WeeklyBlocks}.tsx",
