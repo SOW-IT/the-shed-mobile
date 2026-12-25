@@ -12,6 +12,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
+import { doorsOpen, standThroughGate } from "../../lib/plainsGateStand.mjs";
 import { METRO_TWO_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -26,6 +27,8 @@ const ROOMY = { width: 900, height: 700 };
 const STEP_MS = 150;
 const WALK_MS = 45_000;
 const NEAR = 0.45;
+/** A step of the room that takes longer than this has stalled. */
+const STALL_MS = 2_000;
 /** The two lines' trains come one after the other, 10 to 15 s apart: one on a given line within 40 s. */
 const TRAIN_WITHIN_MS = 40_000;
 /** The warning (TRAIN_WARN_MS) and the pass (TRAIN_PASS_MS), and some over. */
@@ -47,10 +50,10 @@ const MOTH_WATCH_MS = 8_000;
 const MOTH_TURNS = Math.PI / 2;
 /** A moth this far from the Warrior isn't after it. */
 const MOTH_CLEAR = 6;
-/** The doors shut at 0.8 of a gate's 1.5 s wait: pictured this far in. */
-const DOORS_PICTURED_MS = 1_000;
-/** A gate's wait and the trip through. */
-const THROUGH_MS = 15_000;
+/** The doors slide shut over the first 1.2 s of a gate's 1.5 s wait: proved and pictured once no more open than this. */
+const DOORS_NEARLY_SHUT = 0.25;
+/** The walk to a gate, its wait and the trip through, with a bump or two off its pad. */
+const THROUGH_MS = 65_000;
 
 const POTION_KEY = "1";
 
@@ -60,11 +63,12 @@ console.log(`signed in as ${email}`);
 
 /** Keeps, from each frame the field draws, where the Warrior stands and its HP, the trains, the monsters and the ground. */
 const traceFrames = () => {
-  window.seen = { me: null, now: 0, trains: {}, monsters: [], kinds: [], ground: null };
+  window.seen = { me: null, now: 0, hits: 0, trains: {}, monsters: [], kinds: [], ground: null };
   window.plainsTrace = (frame, ground) => {
     const seen = window.seen;
     seen.ground = ground;
     seen.now = frame.now;
+    if (seen.me && frame.me.hp < seen.me.hp) seen.hits++;
     seen.me = { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead };
     seen.trains = frame.trains ?? {};
     seen.monsters = frame.monsters.map((m) => ({ id: m.id, kind: m.kind, x: m.x, z: m.z }));
@@ -229,13 +233,50 @@ try {
   const through = async (to, name, from) => {
     const gate = (await seen(page)).ground.gates.find((g) => g.to === to);
     await expect(page, `the gate to ${name} is a train's doorway`, page.getByTestId("plains-train-doorway").first().isVisible());
-    await expect(page, `walked onto the doors to ${name}`, walkTo(page, gate, minusZ));
-    const closing = await page.getByTestId("plains-train-doors").waitFor({ state: "attached", timeout: 5_000 }).then(() => true).catch(() => false);
-    await expect(page, `the doors to ${name} closed round the Warrior as it waited`, closing);
-    const since = (await seen(page)).portalSince;
-    if (since !== null && since !== undefined) await page.waitForFunction((t) => window.seen.now >= t, since + DOORS_PICTURED_MS).catch(() => {});
-    await page.screenshot({ path: `${OUT}/plains-metro-2-doors-to-${to}.png` });
-    await page.getByTestId("plains-minimap").getByText(name, { exact: true }).waitFor({ timeout: THROUGH_MS });
+    const arrived = page.getByTestId("plains-minimap").getByText(name, { exact: true });
+    let closed = false;
+    const taken = await standThroughGate({
+      name,
+      look: async () => {
+        const now = await seen(page);
+        return { me: now.me, gate: now.ground?.gates.find((g) => g.to === to), since: now.portalSince ?? null, now: now.now, hits: now.hits };
+      },
+      arrived: async () => (await arrived.count()) > 0,
+      walkOn: (at) => walkTo(page, at, minusZ),
+      stepOff: (at) => stepWith(page, keysFor(-at.x, -at.z, 0.05, minusZ)),
+      pause: async () => page.waitForFunction((t) => window.seen.now >= t, (await seen(page)).now + STEP_MS, { timeout: STALL_MS }).catch(() => {}),
+      // The doors nearly shut, during the Warrior's own wait. A bump off the pad opens them again. A bite on it starts
+      // the wait over, and the page may then leave them open (RESTARTED_MS in trainDoors.ts): not this wait's.
+      onWait: async () => {
+        closed = false;
+        const since = (await seen(page)).portalSince ?? null;
+        if (since === null) return false;
+        const boxes = await page
+          .waitForFunction(
+            ([nearly, began]) => {
+              const now = window.seen.portalSince ?? null;
+              if (now !== began) return "ended";
+              const doors = document.querySelector('[data-testid="plains-train-doors"]');
+              if (!doors || doors.children.length !== 2) return null;
+              const box = (el) => (({ left, right, width }) => ({ left, right, width }))(el.getBoundingClientRect());
+              const [doorway, left, right] = [doors, ...doors.children].map(box);
+              return right.left - left.right <= nearly * doorway.width ? { doorway, doors: [left, right] } : null;
+            },
+            [DOORS_NEARLY_SHUT, since],
+            { timeout: STALL_MS },
+          )
+          .then((found) => found.jsonValue())
+          .catch(() => null);
+        if (!boxes || boxes === "ended") return false;
+        closed = doorsOpen(boxes.doorway, boxes.doors) <= DOORS_NEARLY_SHUT;
+        await page.screenshot({ path: `${OUT}/plains-metro-2-doors-to-${to}.png` });
+        return closed;
+      },
+      withinMs: THROUGH_MS,
+    });
+    await expect(page, `the doors to ${name} slid at least three-quarters shut as the Warrior waited`, closed);
+    await expect(page, `the train's doors took the Warrior to ${name}`, taken);
+    if (!taken || !gate) throw new Error(`the Warrior never reached ${name}`);
     // The room's frames are the new map's: its gates lead back.
     await page.waitForFunction((map) => window.seen.ground?.gates?.some((g) => g.to === map), from);
   };
@@ -251,5 +292,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains metro 2: The Metro 2 has two crossing lines with their signals, rats, lamp moths and an eel in each of three drain grates; an eel lunges out at a Warrior beside its grate and slides back in; the two lines' trains take turns; a moth loops round a lamp; the train's doors close round the Warrior to The Metro 1 and back." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains metro 2: The Metro 2 has two crossing lines with their signals, rats, lamp moths and an eel in each of three drain grates; an eel lunges out at a Warrior beside its grate and slides back in; the two lines' trains take turns; a moth loops round a lamp; the train's doors slide at least three-quarters shut as the Warrior waits, to The Metro 1 and back." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);

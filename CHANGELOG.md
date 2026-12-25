@@ -8,6 +8,15 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.271] - 2026-12-25
+
+### Added
+- **The Dark Quarry.** A new dungeon for parties of 2 to 4 at Lv. 50 or higher. Talk to Wilfred Teh in The Lantern Camp to clear 3 rooms of cave monsters and face The Lamplighter. Beat the wisps when its shutters close, and look out for its blue flame. The first win each day pays the most of any dungeon, with a rare chance of the Lamplighter's Coat.
+
+### Fixed
+- Tapping a player who wears a prize from a newer version of the app no longer crashes an older one.
+- **For developers: two Metro checks no longer fail by chance.** The fighter walks back onto a train's doors when a rat bumps it off, and waits for a train by the middle of the line instead of on its edge.
+
 ## [2.17.270] - 2026-12-25
 
 ### Changed
