@@ -40,6 +40,11 @@ export const get = query({
     const byId = asked !== "" && !asked.includes("@");
     const linked = byId ? await emailOfLinkId(ctx, asked) : null;
     const email = linked ?? asked.toLowerCase();
+    const isMe =
+      callerEmail !== null && canonicalEmailKey(email) === canonicalEmailKey(callerEmail);
+    const seesPrivate = isMe || (await optionalProfile(ctx)) !== null;
+    // By email, someone else's profile opens for staff. Null shows the screen's sign-in prompt.
+    if (!byId && !seesPrivate) return null;
 
     const user = await ctx.db
       .query("users")
@@ -79,9 +84,6 @@ export const get = query({
       .sort((a, b) => b.year - a.year);
 
     const anyProfile = serviceHistory.find((h) => h.name) ?? null;
-    const isMe =
-      callerEmail !== null && canonicalEmailKey(email) === canonicalEmailKey(callerEmail);
-    const seesPrivate = isMe || (await optionalProfile(ctx)) !== null;
     const onStaff = serviceHistory.some((h) => h.year === currentStaffYear() && isAssigned(h));
     const church =
       user?.churchId && (onStaff || seesPrivate) ? await ctx.db.get("churches", user.churchId) : null;
