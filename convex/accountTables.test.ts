@@ -191,6 +191,7 @@ const ON_ACCOUNT_DELETION = {
 
   // Settings and sync.
   appUpdatePolicy: none(),
+  currentYears: none("the staff and calendar years"),
   syncState: none(),
 } satisfies Record<TableNames, Fate>;
 
