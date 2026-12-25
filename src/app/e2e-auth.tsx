@@ -7,6 +7,17 @@ import { E2E_BUILD } from "@/env";
 
 const E2E_ENABLED = __DEV__ || E2E_BUILD;
 
+/**
+ * Runs `work` when no token refresh is under way, and keeps the next one waiting. On a load the sign-in library
+ * refreshes the last person's token at once, as this screen signs them out: answered late, that refresh signed the new
+ * person out again (guest-games in CI, 25 Dec 2026). The name is the library's own lock's (its react/client.tsx);
+ * React Native has no such locks, and a check there starts signed out.
+ */
+const betweenRefreshes = (work: () => Promise<void>) =>
+  typeof navigator !== "undefined" && "locks" in navigator && navigator.locks
+    ? navigator.locks.request("__convexAuthRefreshToken", work)
+    : work();
+
 export default function E2eAuthScreen() {
   const { signIn, signOut } = useAuthActions();
   const router = useRouter();
@@ -31,15 +42,17 @@ export default function E2eAuthScreen() {
         WORLD_SETTINGS.mahjongSideTiles.set("me");
       }
       if (E2E_ENABLED && signout === "1") {
-        await signOut().catch(() => {});
+        await betweenRefreshes(() => signOut().catch(() => {}));
       } else if (
         E2E_ENABLED &&
         typeof email === "string" &&
         typeof secret === "string"
       ) {
         try {
-          await signOut().catch(() => {});
-          await signIn("e2e", { email, secret });
+          await betweenRefreshes(async () => {
+            await signOut().catch(() => {});
+            await signIn("e2e", { email, secret });
+          });
         } catch (e) {
           console.warn("[e2e-auth] sign-in failed", e);
         }

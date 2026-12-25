@@ -179,11 +179,20 @@ await run("phone", { viewport: SE, colorScheme: "light" }, async (on) => {
       const jwt = Object.entries(localStorage).find(([key]) => key.startsWith("__convexAuthJWT_"))?.[1];
       return jwt ? JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub.split("|")[0] : null;
     });
+  // The app refreshes the last person's token as it loads. Here that's answered late, and it must not sign the next one out.
+  const refreshes = (request) => request.postData()?.includes('"refreshToken"') ?? false;
+  await page.route(/\/api\/action/, async (route) => {
+    if (refreshes(route.request())) await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await route.continue();
+  });
   const as = async (email) => {
     const before = await userNow();
+    const refreshed = before === null ? null : page.waitForResponse((response) => refreshes(response.request()));
     await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
     // The sign-in screen leaves once it has signed the last person out and this one in.
     await page.waitForURL((url) => !url.pathname.startsWith("/e2e-auth"));
+    await refreshed;
+    await page.waitForTimeout(300);
     const user = await userNow();
     if (user === null || user === before) throw new Error(`${email} isn't signed in`);
     await page.goto(`${BASE}/games/leaderboard`);
