@@ -1288,7 +1288,9 @@ export default defineSchema({
     // The last reminder someone sent by hand to finish it (see eventSubForms.remind).
     nudgedAt: v.optional(v.number()),
     nudgedBy: v.optional(v.string()),
-  }).index("by_eventRequest_and_kind", ["eventRequestId", "kind"]),
+  })
+    .index("by_eventRequest_and_kind", ["eventRequestId", "kind"])
+    .index("by_submittedBy", ["submittedBy"]),
 
   eventRequestEvents: defineTable({
     eventRequestId: v.id("eventRequests"),

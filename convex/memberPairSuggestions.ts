@@ -133,6 +133,9 @@ export const writePairs = internalMutation({
   handler: async (ctx, { builtAt, pairs }) => {
     const year = currentStaffYear();
     for (const { memberA, memberB } of pairs) {
+      // Before the sign-ins, which are up to 800 rows a pair: a dismissed pair stays dismissed.
+      const existing = await pairRow(ctx, memberA, memberB);
+      if (existing?.status === "dismissed") continue;
       const [a, b] = await Promise.all([ctx.db.get("attendanceMembers", memberA), ctx.db.get("attendanceMembers", memberB)]);
       if (!a || !b) continue;
       if ((await staffRecently(ctx, memberA, year)) || (await staffRecently(ctx, memberB, year))) {
@@ -142,8 +145,6 @@ export const writePairs = internalMutation({
       const signInsB = await signInsOf(ctx, memberB);
       const eventsOfA = new Set(signInsA.map((r) => r.eventId));
       if (signInsB.some((r) => eventsOfA.has(r.eventId))) continue;
-      const existing = await pairRow(ctx, memberA, memberB);
-      if (existing?.status === "dismissed") continue;
       const stats = { statsA: statsOf(signInsA), statsB: statsOf(signInsB) };
       if (existing) {
         await ctx.db.patch("memberPairSuggestions", existing._id, { builtAt, ...stats });
