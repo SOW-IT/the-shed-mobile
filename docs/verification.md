@@ -253,9 +253,10 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
    - *checks* jobs run the touched areas' web checks
      (`scripts/verify/checks/<name>.web.mjs`). A job runs two sets of them
      side by side (`--lanes 2`), each set on its own backend, Plains room and
-     web server, from one build. They are dealt into sets of about
-     five and a half minutes (about seven and a half on a full run, which is
-     at the cap of eight jobs), the longest first, by each
+     web server, from one build. The second backend starts from a copy of the
+     first's files, so the functions and the seed go in once. They are dealt
+     into sets of about five and a half minutes (about seven and a half on a
+     full run, which is at the cap of eight jobs), the longest first, by each
      check's median time on CI (`CHECK_SECONDS`, refreshed with
      `node scripts/check-seconds.mjs --days 3 --write`). Up to eight jobs:
      GitHub runs 20 of our jobs at once and a full run has about 22, so more
@@ -335,10 +336,11 @@ node scripts/verify.mjs --no-ios --built --full --no-before --skip static,finger
 node scripts/verify.mjs --no-ios --built --before --skip static,checks --route-shard 1/2
 ```
 
-In CI Metro's cache isn't cleared (`VERIFY_KEEP_METRO_CACHE=1`): the runner
-starts with none, and the sweep's is no use to a build, whose files Metro keeps
-apart. A local run starts Metro with a cleared cache in a `$TMPDIR` of its
-own.
+In CI Metro's cache isn't cleared (`VERIFY_KEEP_METRO_CACHE=1`). A build starts
+from the one that `main`'s sweep saves once a day (`WEB_BUILD_CACHE`,
+`scripts/ci-web-cache.mjs`), so only files changed since are read again. The
+sweep's own is no use to a build, whose files Metro keeps apart. A local run
+starts Metro with a cleared cache in a `$TMPDIR` of its own.
 
 ## Same commit, same verdict
 
