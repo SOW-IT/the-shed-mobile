@@ -88,7 +88,7 @@ export const SLICER_PREVIEWS = ["start", "midwave", "combo", "hazard", "late", "
 export type SlicerPreview = (typeof SLICER_PREVIEWS)[number];
 export const isSlicerPreview = (value: string): value is SlicerPreview => (SLICER_PREVIEWS as readonly string[]).includes(value);
 
-export const SNAKES_PREVIEWS = ["start", "mid", "long", "obstacles", "golden", "over", "beads"] as const;
+export const SNAKES_PREVIEWS = ["start", "mid", "long", "obstacles", "golden", "snail", "over", "beads"] as const;
 export type SnakesPreview = (typeof SNAKES_PREVIEWS)[number];
 export const isSnakesPreview = (value: string): value is SnakesPreview => (SNAKES_PREVIEWS as readonly string[]).includes(value);
 

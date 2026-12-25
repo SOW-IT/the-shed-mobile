@@ -304,7 +304,7 @@ describe("TWIG absence requests", () => {
     vi.setSystemTime(Date.UTC(2027, 0, 27, 2));
     const view = got(await asUser(t, ADMIN).query(api.sowInsights.view, { mode: "twig", staffYear: 2027 }));
     const [jan25] = pick(view.blocks, "twigAbsences")[0].twigs;
-    expect(jan25.groups[0].people.map((p) => [p.name, p.reason])).toEqual([["Lee Leader", "Approved"]]);
+    expect(got(jan25.groups.find((g) => g.key === "approved")).people.map((p) => p.name)).toEqual(["Lee Leader"]);
   });
 });
 
@@ -425,7 +425,7 @@ describe("TWIG Insights absences", () => {
     await asUser(t, HANA).mutation(api.twigAbsences.decide, { id: umaLeave, approve: false });
 
     const view = got(await asUser(t, STEVE).query(api.sowInsights.view, { mode: "twig", staffYear: 2027 }));
-    // Each TWIG, newest first, opens to approved, not approved and no request.
+    // Each TWIG, newest first, opens to no request, not approved and approved leave.
     const [list] = pick(view.blocks, "twigAbsences");
     expect(
       list.twigs.map((twig) => [
@@ -436,24 +436,24 @@ describe("TWIG Insights absences", () => {
     ).toEqual([
       [
         "TWIG 18 Jan (18 Jan 2027)",
-        "Approved 1, not approved 1, no request 0",
+        "0 of 2 came. No request 0, not approved 1, approved leave 1",
         [
-          ["Approved absence", [["Lee Leader", "Approved"]]],
-          ["Not approved", [["Uma Usyd", "Declined"]]],
           ["No request", []],
+          ["Not approved", [["Uma Usyd", "Declined"]]],
+          ["Approved leave", [["Lee Leader", "Approved leave"]]],
         ],
       ],
-      ["TWIG 11 Jan (11 Jan 2027)", "Every campus leader came", [["Approved absence", []], ["Not approved", []], ["No request", []]]],
+      ["TWIG 11 Jan (11 Jan 2027)", "Every campus leader came", [["No request", []], ["Not approved", []], ["Approved leave", []]]],
       [
         "TWIG 7 Dec (7 Dec 2026)",
-        "Approved 0, not approved 0, no request 1",
-        [["Approved absence", []], ["Not approved", []], ["No request", [["Lee Leader", "No request"]]]],
+        "1 of 2 came. No request 1, not approved 0, approved leave 0",
+        [["No request", [["Lee Leader", "No request"]]], ["Not approved", []], ["Approved leave", []]],
       ],
     ]);
     // Approved leave isn't attendance: Lee is still 1 of 3.
     const everyone = pick(view.blocks, "people")[0];
     const leeRow = got(everyone.rows.find((r) => r.name === "Lee Leader"));
-    expect(leeRow.primary).toBe("1/3 (33%)");
+    expect(leeRow.primary).toBe("1 of 3");
     expect(leeRow.warning).toBeUndefined();
     const umaRow = got(everyone.rows.find((r) => r.name === "Uma Usyd"));
     expect(umaRow.tags).toContain("flagged");
@@ -480,7 +480,7 @@ describe("TWIG Insights absences", () => {
     const again = await ask("Sick, with a doctor's note");
     expect(await umaReason()).toEqual([["Not approved", "Not decided before the TWIG"]]);
     await decide(again, true);
-    expect(await umaReason()).toEqual([["Approved absence", "Approved"]]);
+    expect(await umaReason()).toEqual([["Approved leave", "Approved leave"]]);
   });
 
   test("a pending request isn't flagged until the TWIG ends without an approval", async () => {
@@ -494,12 +494,13 @@ describe("TWIG Insights absences", () => {
         p.name,
         p.reason,
       ]);
-    const flaggedCount = (blocks: Block[]) => got(pick(blocks, "cards")[1]).cards[0].value;
+    const kinds = (blocks: Block[]) => got(pick(blocks, "twigAbsences")[0].twigs[0].segments).map((s) => [s.key, s.value]);
     expect(notApproved(during.blocks)).toEqual([["Uma Usyd", "Waiting for HR"]]);
 
     vi.setSystemTime(Date.UTC(2027, 0, 20, 6));
     const later = got(await asUser(t, ADMIN).query(api.sowInsights.view, { mode: "twig", staffYear: 2027 }));
     expect(notApproved(later.blocks)).toEqual([["Uma Usyd", "Not decided before the TWIG"]]);
-    expect([flaggedCount(during.blocks), flaggedCount(later.blocks)]).toEqual(["0", "1"]);
+    expect(kinds(during.blocks)).toEqual([["came", 1], ["pending", 1]]);
+    expect(kinds(later.blocks)).toEqual([["came", 1], ["flagged", 1]]);
   });
 });

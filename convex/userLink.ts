@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { PLOT_COUNT } from "../shared/farm";
+import { NOTICES_MAX } from "../shared/worldNotices";
 import { internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 import { internalMutation, MutationCtx } from "./_generated/server";
@@ -256,6 +257,25 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
   await inBatches(
     () =>
       ctx.db
+        .query("announcements")
+        .withIndex("by_sender_and_status", (q) => q.eq("senderEmail", oldEmail))
+        .take(500),
+    (row) => ctx.db.patch("announcements", row._id, { senderEmail: newEmail })
+  );
+  // Those still to be sent to people picked by name. 500 is all of them: only admins schedule, up to 10 each.
+  const scheduled = await ctx.db
+    .query("announcements")
+    .withIndex("by_status_and_sendAt", (q) => q.eq("status", "scheduled"))
+    .take(500);
+  for (const { _id, people } of scheduled) {
+    if (!people?.some(isOldEmail)) continue;
+    await ctx.db.patch("announcements", _id, {
+      people: [...new Set(people.map((e) => (isOldEmail(e) ? newEmail : e)))],
+    });
+  }
+  await inBatches(
+    () =>
+      ctx.db
         .query("eventSubForms")
         .withIndex("by_submittedBy", (q) => q.eq("submittedBy", oldEmail))
         .take(500),
@@ -361,7 +381,10 @@ export async function linkUserProfiles(ctx: MutationCtx, userId: Id<"users">) {
     await rekeyEmail(ctx, oldEmail, email);
     // Their own, so only for a profile this account already had: the matches below can be someone else's.
     // Blocks in the sign-in, so none lapses; the rest after it, as it can be too much to move in one go.
-    if (await emailChanged(ctx, oldEmail, email)) await moveBlocks(ctx, oldEmail, email);
+    if (await emailChanged(ctx, oldEmail, email)) {
+      await moveBlocks(ctx, oldEmail, email);
+      await moveAbsences(ctx, oldEmail, email);
+    }
     await ctx.scheduler.runAfter(0, internal.devotionals.moveToEmail, { from: oldEmail, to: email });
     await ctx.scheduler.runAfter(0, internal.userLink.moveWorldToEmail, { from: oldEmail, to: email });
   }
@@ -540,6 +563,17 @@ async function moveOneOfEach(ctx: MutationCtx, from: string, to: string) {
   }
 }
 
+/** An approved absence left behind would count as "Absent without leave" in Insights. Its reason is private. */
+const moveAbsences = (ctx: MutationCtx, from: string, to: string) =>
+  inBatches(
+    () =>
+      ctx.db
+        .query("twigAbsences")
+        .withIndex("by_requesterEmail_and_day", (q) => q.eq("requesterEmail", from))
+        .take(500),
+    (row) => ctx.db.patch("twigAbsences", row._id, { requesterEmail: to })
+  );
+
 async function moveBlocks(ctx: MutationCtx, from: string, to: string) {
   const blocked = (email: string, blockedEmail: string) =>
     ctx.db
@@ -559,6 +593,10 @@ async function moveBlocks(ctx: MutationCtx, from: string, to: string) {
     .take(HISTORY_BATCH);
   for (const block of ofMe) {
     if (!(await blocked(block.email, to))) await ctx.db.patch("worldBlocks", block._id, { blockedEmail: to });
+  }
+  // A block hides notices by who wrote them.
+  for (const notice of await ctx.db.query("worldNotices").take(NOTICES_MAX)) {
+    if (notice.authorEmail === from) await ctx.db.patch("worldNotices", notice._id, { authorEmail: to });
   }
 }
 

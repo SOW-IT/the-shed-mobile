@@ -15,8 +15,10 @@ import { radius, spacing, typography, useAppTheme } from "@/theme";
 import { ChromeScreen } from "@/components/ChromeScreen";
 import { FilterChip, FilterRow, FilterSummary, NoMatches } from "@/components/FilterChips";
 import { OrgSearchResults, type OrgSearchResult } from "@/components/OrgSearchResults";
+import { SignInPrompt } from "@/components/SignInPrompt";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useHeldValue } from "@/hooks/useHeldValue";
+import { useSignedOut } from "@/hooks/useSignedOut";
 import {
   Avatar,
   FadeInView,
@@ -92,9 +94,10 @@ export default function OrgChartScreen() {
   const [savedFocus, setFocus] = useState<Focus | null>(null);
   const me = useQuery(api.directory.me);
   const focus = savedFocus && (me === undefined || holdsFor(savedFocus, !!me?.profile)) ? savedFocus : null;
+  const signedOut = useSignedOut();
   const chart = useQuery(
     api.directory.orgChart,
-    selectedYear === null ? {} : { year: selectedYear }
+    signedOut ? "skip" : selectedYear === null ? {} : { year: selectedYear }
   );
   const settledSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
   const searchingAllYears = isOrgSearchQuery(search);
@@ -108,6 +111,13 @@ export default function OrgChartScreen() {
   );
   const found = held && refinesOrgSearch(search, held.query) ? held.found : undefined;
 
+  if (signedOut) {
+    return (
+      <ChromeScreen header={{ title: "People", icon: "people-outline" }}>
+        <SignInPrompt what="page" />
+      </ChromeScreen>
+    );
+  }
   if (!chart) {
     return (
       <ChromeScreen>

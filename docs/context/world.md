@@ -378,6 +378,14 @@ crickets and rust centipedes. The Metro 4 and its boss, the Runaway Engine, come
 later (docs/plains/plans/metro.md). Not on the World map yet.
 _Avoid_: subway, underground, tube (as its name)
 
+**The Cloudtop**:
+The cloud island above The Mountains, for levels 70 to 75, reached up The
+Mountains 1's north gate. **Cloud lambs**, **sky rays** and **thunderheads**
+live on it, with a Big Cloud Lamb for its mini boss and no final boss. Its two
+holes and its corners are open sky, which nobody walks into, and its **soft
+cloud** slows you as **deep snow** does.
+_Avoid_: the sky, heaven, the clouds (as its name)
+
 **Train**:
 What runs along a Metro **line** every 20 to 30 seconds. Its **signals** go red
 and its lane shows red 2.5 seconds before it comes out of its tunnel. It hits
@@ -1081,18 +1089,27 @@ the party member in most trouble and turns the monsters round them on the
 Warrior; Last Stand also guards that friend and steadies the Warrior.
 _Avoid_: jump, slam (Ground Slam was another draft), dash
 
+**Mastery**:
+The fourth layer of the **Skill tree**, one under each **Layer 3**, opening
+once that layer 3 is at rank 5, whatever your level. It is not a new cast: it makes the layer
+3's own cast stronger in one or two ways (more damage to the wounded, to a fresh
+monster or to a boss, health back per hit or per cast, a shorter cooldown). Five
+ranks, a class point each. In the app it is called by its name or "mastery", never by its layer.
+_Avoid_: layer 4 skill (in copy), passive, perk (the ways one helps, in code)
+
 **Path**:
-The **Upgrade** you chose from a pair, with the **Layer 3** under it. Wilfred
-switches one: 50 coins for a layer 3 alone, 100 for an upgrade with its layer
-3, the ranks coming back as class points ("switching paths"). The class reset
+The **Upgrade** you chose from a pair, with the **Layer 3** and the **Mastery**
+under it. Wilfred switches one: 50 coins a layer, so 50 for a mastery alone, 100
+for a layer 3 with its mastery and 150 for all three, the ranks coming back as
+class points ("switching paths"). The class reset
 (200 coins) still undoes the lot.
 _Avoid_: branch, build, spec
 
 **Skill tree**:
 The board in the Skills window: the basic attack on top, your class skills
 under it, and under each of those its two **Upgrades**, shown even while
-locked, and under each upgrade its **Layer 3**, faded while locked or off your
-path.
+locked, and under each upgrade its **Layer 3** and that layer 3's **Mastery**,
+faded while locked or off your path.
 _Avoid_: skill board, talent tree
 
 **Wormhole**:

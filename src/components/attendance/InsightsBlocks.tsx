@@ -1,9 +1,7 @@
 import { type Href, useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Id } from "../../../convex/_generated/dataModel";
-import { type FollowUpPerson } from "../../../shared/attendanceMetrics";
 import {
   type ViewBlock,
   type ViewLegendItem,
@@ -11,17 +9,14 @@ import {
 import { type WeeklyBlock } from "../../../shared/weeklyInsightsView";
 import { timeAgo as sharedTimeAgo } from "@shared/datetime";
 import {
-  BarChart,
   BreakdownBars,
   ChartCard,
-  FollowUpRow,
   MetricCard,
   MultiStackedBarChart,
-  StackedBarChart,
 } from "@/components/attendance/MetricsCharts";
 import { renderWeeklyBlock } from "@/components/attendance/WeeklyBlocks";
-import { EmptyState, FadeInView, ReadableColumn, Sheet, stagger } from "@/components/ui";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { EmptyState, FadeInView, Sheet, stagger } from "@/components/ui";
+import { spacing, typography, useAppTheme } from "@/theme";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -30,7 +25,7 @@ const timeAgo = (ms: number): string => {
   return days < 7 ? sharedTimeAgo(ms) : `${days}d ago`;
 };
 
-const CHART_TYPES = new Set(["bars", "breakdown", "stacked", "multiBars"]);
+const CHART_TYPES = new Set(["breakdown", "multiBars"]);
 const CHART_MIN_WIDTH = 440;
 
 const isCalendarYear = (at: number) => Number.isInteger(at) && at >= 1000 && at <= 9999;
@@ -40,14 +35,12 @@ const tooltipTitle = (p: { at: number; label: string }) => (isCalendarYear(p.at)
 export function InsightsBlocks({
   blocks,
   width,
-  onOpenMember,
   onOpenPerson,
   onEditMember,
   onPickPeriod,
 }: {
   blocks: (ViewBlock | WeeklyBlock)[];
   width: number;
-  onOpenMember?: (memberId: Id<"attendanceMembers">) => void;
   onOpenPerson?: (personKey: string, subgroup?: string) => void;
   onEditMember?: (memberId: string) => void;
   onPickPeriod?: (period: string) => void;
@@ -55,7 +48,6 @@ export function InsightsBlocks({
   const t = useAppTheme();
   const router = useRouter();
   const [info, setInfo] = useState<{ title: string; body: string } | null>(null);
-  const [showAll, setShowAll] = useState(false);
 
   const tokens: Record<string, string> = {
     text: t.text,
@@ -66,51 +58,12 @@ export function InsightsBlocks({
   const paint = (c: string): string => (c.startsWith("#") ? c : (tokens[c] ?? t.primary));
   const legend = (items: ViewLegendItem[]) => items.map((l) => ({ ...l, colour: paint(l.colour) }));
 
-  const openPerson = (person: FollowUpPerson) => {
-    if (person.key.startsWith("member:")) {
-      onOpenMember?.(person.key.slice("member:".length) as Id<"attendanceMembers">);
-    } else if (person.key.startsWith("staff:")) {
-      router.push({
-        pathname: "/person/[email]",
-        params: { email: person.key.slice("staff:".length) },
-      });
-    }
-  };
-
   const renderChart = (block: ViewBlock | WeeklyBlock, key: string, chartWidth: number): ReactNode => {
     switch (block.type) {
-      case "bars": {
-        const colour = paint(block.colour);
-        return (
-          <ChartCard
-            key={key}
-            title={block.title}
-            width={chartWidth}
-            fullscreenContent={<BarChart points={block.points} colour={colour} fullscreen />}
-          >
-            <BarChart points={block.points} colour={colour} />
-          </ChartCard>
-        );
-      }
       case "breakdown":
         return (
           <ChartCard key={key} title={block.title} width={chartWidth}>
-            <BreakdownBars wideLabels rows={block.rows} />
-          </ChartCard>
-        );
-      case "stacked":
-        return (
-          <ChartCard
-            key={key}
-            title={block.title}
-            subtitle={block.subtitle}
-            width={chartWidth}
-            legendItems={legend(block.legend)}
-            fullscreenContent={
-              <StackedBarChart points={block.points} labels={block.labels} tooltipLabel={tooltipTitle} fullscreen />
-            }
-          >
-            <StackedBarChart points={block.points} labels={block.labels} tooltipLabel={tooltipTitle} />
+            <BreakdownBars rows={block.rows} unit={block.unit} max={block.max} />
           </ChartCard>
         );
       case "multiBars": {
@@ -132,6 +85,7 @@ export function InsightsBlocks({
           stacked: block.stacked,
           axisMax: block.axisMax,
           keepZeros: block.keepZeros,
+          hideTotals: block.hideTotals,
           line,
           unit: block.unit,
         };
@@ -184,7 +138,8 @@ export function InsightsBlocks({
         );
       case "cards": {
         const grid = block.layout === "grid";
-        const cols = grid ? (width >= 640 ? 3 : 2) : Math.max(1, block.cards.length);
+        const count = Math.max(1, block.cards.length);
+        const cols = !grid ? count : width < 640 ? 2 : count <= 4 ? count : 3;
         const cardWidth = (width - spacing.sm * (cols - 1)) / cols;
         return (
           <View key={key} style={[styles.cardRow, grid && styles.wrap]}>
@@ -196,53 +151,13 @@ export function InsightsBlocks({
                   delta={card.delta}
                   hint={card.hint}
                   width={cardWidth}
-                  labelLines={2}
+                  labelLines={grid ? 1 : 2}
+                  hintSpace={block.cards.some((c) => c.hint)}
                   onPress={card.info ? () => setInfo(card.info ?? null) : undefined}
                 />
               </FadeInView>
             ))}
           </View>
-        );
-      }
-      case "followUps": {
-        const shown = showAll ? block.people : block.people.slice(0, block.preview);
-        return (
-          <ReadableColumn key={key} maxWidth={560}>
-            <View style={[styles.followCard, { backgroundColor: t.card }, t.surfaceEdge]}>
-              <View style={styles.followHeader}>
-                <Ionicons name="heart-outline" size={18} color={t.primary} />
-                <Text style={[typography.headline, { color: t.text, flex: 1 }]}>
-                  {block.title}
-                </Text>
-                <Text style={[typography.caption, { color: t.muted }]}>{block.total}</Text>
-              </View>
-              {block.people.length === 0 ? (
-                <View style={styles.followEmpty}>
-                  <Ionicons name="checkmark-circle-outline" size={22} color={t.success} />
-                  <Text style={[typography.caption, { color: t.muted }]}>{block.emptyText}</Text>
-                </View>
-              ) : (
-                shown.map((person) => (
-                  <FollowUpRow key={person.key} person={person} onOpen={openPerson} />
-                ))
-              )}
-              {block.people.length > block.preview ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setShowAll((v) => !v)}
-                  style={({ pressed }) => [styles.followMore, pressed && { opacity: 0.6 }]}
-                >
-                  <Text style={[typography.caption, { color: t.primary, fontWeight: "700" }]}>
-                    {showAll
-                      ? "Show fewer"
-                      : block.total > block.people.length
-                        ? `Show top ${block.people.length}`
-                        : `Show all ${block.people.length}`}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-          </ReadableColumn>
         );
       }
       case "empty":
@@ -266,6 +181,8 @@ export function InsightsBlocks({
       default:
         return renderWeeklyBlock(block, key, {
           onOpenPerson,
+          onInfo: setInfo,
+          width,
           onEditMember,
           // An app link built by the backend; typed routes can't check it here.
           onOpenLink: (link) => router.push(link as Href),
@@ -317,18 +234,4 @@ const styles = StyleSheet.create({
   },
   cardRow: { flexDirection: "row", gap: spacing.sm },
   wrap: { flexWrap: "wrap" },
-  followCard: {
-    borderRadius: radius.md,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  followHeader: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  followEmpty: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.md,
-  },
-  // 44pt to tap: 6pt more padding each side, taken back by the margins.
-  followMore: { alignSelf: "center", paddingVertical: spacing.sm + 6, marginVertical: -6 },
 });

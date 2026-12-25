@@ -78,16 +78,17 @@ export const CHECK_SECONDS = {
 };
 export const USUAL_CHECK_SECONDS = 30;
 /**
- * What one shard's checks should add up to, in those seconds. A check job
- * spent about 4.5 min before its first check when it opened Metro (setup, the
- * backend, Metro and the warm-up; a build has no warm-up), so 330 s of checks
- * ended it at about 10 min. These seconds were measured on Metro too, and a
- * build is quicker. Every check is now about 4,900 s (106 checks, 13 Dec
- * 2026): at a cap of six each shard held about 820 s and ran 15-19 min, the
- * slowest job of a full run, behind the sweep's 14. At eight a shard holds
- * about 615 s and ends near the sweep's jobs.
+ * Sets of checks a job runs side by side (verify --lanes). On four cores, 50
+ * checks in pairs of sets passed as they do one at a time (25 Dec 2026).
  */
-const SHARD_SECONDS = 330;
+const LANES = 2;
+/**
+ * What one lane's checks should add up to, in those seconds. They were
+ * measured on Metro; a build takes about 30% less (142 checks, 7,211 s in the
+ * table, 5,079 s on a build, 25 Dec 2026). A full run fills all eight jobs
+ * with two lanes of about 450 s each.
+ */
+const LANE_SECONDS = 330;
 const MAX_CHECK_SHARDS = 8;
 /** A changed check runs this many times in a row (docs/verification.md, "Same commit, same verdict"). */
 const CHANGED_CHECK_REPEAT = 3;
@@ -134,7 +135,7 @@ export const runOrder = (checks) => {
  * first, each into the shard with the least so far. Names keep their given
  * order inside a shard.
  */
-export const packChecks = (names, { repeat = 1, target = SHARD_SECONDS, max = MAX_CHECK_SHARDS } = {}) => {
+export const packChecks = (names, { repeat = 1, target = LANE_SECONDS * LANES, max = MAX_CHECK_SHARDS } = {}) => {
   if (names.length === 0) return [];
   const cost = (name) => secondsOf(name) * repeat;
   const total = names.reduce((sum, name) => sum + cost(name), 0);
@@ -146,6 +147,17 @@ export const packChecks = (names, { repeat = 1, target = SHARD_SECONDS, max = MA
   }
   return bins.map((bin) => bin.names.sort((a, b) => names.indexOf(a) - names.indexOf(b)));
 };
+
+/**
+ * Splits one job's checks between its lanes (verify --lanes), by the same
+ * seconds. The same checks always split the same way, so what a check finds
+ * on its backend doesn't change from run to run.
+ * @template {{ name: string }} T
+ * @param {T[]} checks
+ * @param {number} lanes
+ */
+export const splitLanes = (checks, lanes) =>
+  packChecks(checks.map(({ name }) => name), { target: 1, max: lanes }).map((names) => checks.filter(({ name }) => names.includes(name)));
 
 const CHECK_FILE = /^scripts\/verify\/checks\/([^/]+)\.web\.mjs$/;
 const SAFE_NAME = /^[\w-]+$/;
@@ -230,7 +242,7 @@ export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [], seedOn
 
   // Checks. `--full` only makes every area's checks nameable by --check;
   // the routes are skipped and --no-before keeps it to one pass.
-  const checkArgs = (names, extra = []) => ["--full", "--no-before", "--skip", "static,fingerprint,routes", "--check", names.join(","), ...extra];
+  const checkArgs = (names, extra = []) => ["--full", "--no-before", ...(names.length > 1 ? ["--lanes", String(LANES)] : []), "--skip", "static,fingerprint,routes", "--check", names.join(","), ...extra];
   packChecks(once).forEach((names, i) => add(`checks-${i + 1}`, `checks: ${names.join(", ")}`, checkArgs(names)));
   packChecks(changedChecks, { repeat: CHANGED_CHECK_REPEAT }).forEach((names, i) =>
     add(`checks-x${CHANGED_CHECK_REPEAT}-${i + 1}`, `checks ×${CHANGED_CHECK_REPEAT}: ${names.join(", ")}`, checkArgs(names, ["--repeat", String(CHANGED_CHECK_REPEAT)]))

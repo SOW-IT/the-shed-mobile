@@ -48,7 +48,7 @@ describe("mini bosses: a big one of a map's own monsters (Daniel, 24 Dec 2026)",
       const hunting = HUNTING_MAPS.includes(map);
       expect(Number(PLAINS[map].boss !== undefined) + Number(miniOn(map) !== undefined), map).toBe(hunting ? 1 : 0);
     }
-    expect(MINI_MAPS).toHaveLength(20);
+    expect(MINI_MAPS).toHaveLength(21);
   });
 
   test("none comes to The Sunken Temple, and none is among its monsters: its idol and arms are its only bosses", () => {
@@ -90,7 +90,7 @@ describe("mini bosses: a big one of a map's own monsters (Daniel, 24 Dec 2026)",
       expect(big.spoil.chance, kind).toBeGreaterThan(plain.spoil.chance);
       expect(big.chaseSpeed, kind).toBeLessThan(plain.chaseSpeed);
     }
-    expect(new Set(Object.values(MINI_BOSSES).map((spec) => spec.map)).size).toBe(20);
+    expect(new Set(Object.values(MINI_BOSSES).map((spec) => spec.map)).size).toBe(21);
   });
 
   test.each(MINI_MAPS)("%s: about 20 to 30 seconds alone at the map's level: 17 to 27 of them hitting it, the rest getting out of its way", (map) => {
@@ -295,6 +295,6 @@ describe("what a mini boss is worth", () => {
 
 test("a phone that doesn't say it knows them is never shown one, and can't be hurt by one", () => {
   const minis = MINI_MAPS.map(mini);
-  expect(unseenBy("2.17.231", true).filter((kind) => minis.some((m) => m === kind))).toHaveLength(20);
+  expect(unseenBy("2.17.231", true).filter((kind) => minis.some((m) => m === kind))).toHaveLength(21);
   expect(unseenBy("2.17.231", true, true).filter(isMiniKind)).toEqual([]);
 });

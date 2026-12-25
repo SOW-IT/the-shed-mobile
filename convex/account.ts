@@ -20,6 +20,7 @@ import { forgetFeeder, forgetWaterer } from "./farmData";
 import { endLiveGameOf } from "./cafeGames";
 import { forgetGrievancesOf } from "./grievances";
 import { forgetDecksOf } from "./guessDecks";
+import { giveUpSeatOf } from "./mahjong";
 import { typedMatches } from "../shared/typedConfirm";
 
 const accountKind = v.union(v.literal("sow"), v.literal("apple"));
@@ -80,6 +81,7 @@ async function deleteByEmail(
 ): Promise<boolean> {
   // First out of the Garden, so a later sweep can't keep rate limits under this email.
   await endLiveGameOf(ctx, email, Date.now());
+  await giveUpSeatOf(ctx, email, Date.now());
   await removeFromWorld(ctx, email);
   const more = [
     await deleteBatch(

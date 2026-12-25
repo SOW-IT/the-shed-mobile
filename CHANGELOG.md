@@ -8,6 +8,97 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.291] - 2026-12-26
+
+### Added
+- **Insights shows one campus at a time for TWIG.** Pick a campus and every number and name on the page is that campus's leaders. Campus leaders start on their own campus.
+- **Campus leaders who haven't come to a TWIG this staff year are listed under Needs follow-up**, and someone whose last absence was approved leave says so.
+- **TWIG attendance rate by campus.** It's the share of each campus's leaders who came, in place of a count of sign-ins that the biggest campus always led.
+
+### Removed
+- **Insights no longer has a Campuses view for SOW, or a Bars and Lines button.** Weeklies by campus are in General.
+
+### Changed
+- **Insights opens on the latest TWIG and who wasn't there.** It shows how many campus leaders came, then the names of those who didn't: no request, not approved, and approved leave. Earlier TWIGs open the same way underneath.
+- **Insights has four tabs: TWIG, PPN, Weeklies and General.** The campus and year pickers sit at the top of the page, so nothing floats over the names.
+- **Weeklies puts Needs follow-up near the top**, and one chart now shows who came each week with the term before as a line.
+- **PPN is four numbers and one chart** of who came, with last year as a line.
+- **Campus and category labels are easier to read**, most of all in dark mode.
+
+## [2.17.290] - 2026-12-26
+
+### Changed
+- **People and Churches open once you're signed in.** Signed out, each shows the
+  sign-in prompt. Signed in, both list the same people as before.
+- **Opening someone else's profile is for signed-in staff.** Signed in without a
+  staff role this year, the page says "Staff only". Your own profile opens as
+  before.
+
+## [2.17.289] - 2026-12-26
+
+### Fixed
+- The Plains check for your own card no longer fails when the fighter stands by the signpost or can't reach the nearest monster.
+
+## [2.17.288] - 2026-12-26
+
+### Changed
+- **The main test job runs only what a pull request can change.** One that touches nothing in the backend or the shared rules skips most of their tests and their lint. Merges to `main` still run everything.
+
+### Fixed
+- A release goes out as soon as its tests pass, instead of waiting for the last release's screen checks to finish too. On 25 December that held three releases up by 16 to 45 minutes.
+
+## [2.17.287] - 2026-12-26
+
+### Changed
+- **Snakes is played in a hedge garden.** There are flower borders outside the hedge, the snake has markings along its back, and everything good to eat sits on a patch of dug earth. Rocks, pots and the scarecrow don't.
+- **Doubles is played in a seed tray on a potting bench.** The tiles stay plain, with a small leaf in the corner, and 16, 32, 64, 256 and 512 are deeper colours so their numbers are easier to read.
+
+## [2.17.286] - 2026-12-26
+
+### Added
+- **A fourth layer of skills.** Max a layer 3 skill and a new one opens under it, 32 in all, each making that skill stronger in its own way: more damage to hurt monsters, fresh ones or bosses, health back, or a shorter cooldown. Spend class points on it in the Skills window.
+
+## [2.17.285] - 2026-12-26
+
+### Added
+- **The Cloudtop.** A new map for Lv. 70 to 75, up the new north gate on The Mountains 1. Cloud lambs, sky rays and thunderheads live there, with a Big Cloud Lamb now and then. It has five quests, three new drops and its own spot on the World map.
+
+## [2.17.284] - 2026-12-26
+
+### Changed
+- test(plains): lining up on a monster no longer gets stuck by a wall (#1130)
+
+## [2.17.283] - 2026-12-25
+
+### Fixed
+- **Deleting your account during a mahjong hand gives the hand up.** A bot takes the seat and the others play on, as when someone gives up. Before, the end of the hand could save coins for the deleted account.
+
+## [2.17.282] - 2026-12-25
+
+### Changed
+- **Adding a Convex file no longer runs every check.** The list of functions
+  Convex generates (`convex/_generated/api.d.ts`) stopped counting as a change
+  to the whole app. The file that was added decides which screens are checked.
+- **Each browser check job runs two sets of checks at once.** Checks of an app-wide or World change take about half as long.
+- **A new push to a PR starts its tests sooner.** The run it replaces now stops its main test job and Verify web's summary, where they used to run on and hold the new run up.
+
+### Fixed
+- **Absences and announcements follow a new email address.** After someone's email changed, their approved TWIG absences counted as "Absent without leave", and announcements scheduled to them by name skipped them.
+- **Snakes, Crossing, Dash and Slicer can be played offline on the web.** With no connection they said "Couldn't load the garden" unless you had opened them earlier in that visit. What they need now comes with the other offline games.
+- **Checks that play games offline no longer fail by chance.** They cut the connection once the first of the games' files had loaded; now they wait for all of them.
+
+## [2.17.281] - 2026-12-25
+
+### Changed
+- **Opening someone's profile by their email is for signed-in staff.** Anyone
+  else sees the sign-in prompt there. People still open from People and
+  Churches, and your own profile opens as before.
+
+## [2.17.280] - 2026-12-25
+
+### Changed
+- **Signed-in screens reuse what they last loaded.** Most of them looked at the clock to work out the staff year, so the server read everything again each time a screen was opened. The year is now kept in the database.
+
 ## [2.17.279] - 2026-12-25
 
 ### Changed

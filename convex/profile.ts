@@ -24,7 +24,6 @@ import {
 import { hasSignedIn, lastOnlineAt } from "./presence";
 import { canonicalEmailKey } from "../shared/rollcallImport";
 import { viewOf } from "./churches";
-import { isAssigned } from "./staffMembers";
 import { AVATAR_SMALL_ENOUGH_BYTES, photoUrl, dropPhoto } from "./photo";
 
 export const get = query({
@@ -35,11 +34,15 @@ export const get = query({
       const user = await optionalUser(ctx);
       return user ? await ownProfileWithoutEmail(ctx, user) : null;
     }
-    // Someone without a staff profile opens a person by id, not email (staffLinkId).
+    // The lists give someone without a staff profile an id, not an email (staffLinkId).
     const asked = (args.email ?? callerEmail ?? "").trim();
     const byId = asked !== "" && !asked.includes("@");
     const linked = byId ? await emailOfLinkId(ctx, asked) : null;
     const email = linked ?? asked.toLowerCase();
+    const isMe =
+      callerEmail !== null && canonicalEmailKey(email) === canonicalEmailKey(callerEmail);
+    // Someone else's profile opens for staff. The screen says so when this is null.
+    if (!isMe && (await optionalProfile(ctx)) === null) return null;
 
     const user = await ctx.db
       .query("users")
@@ -79,12 +82,7 @@ export const get = query({
       .sort((a, b) => b.year - a.year);
 
     const anyProfile = serviceHistory.find((h) => h.name) ?? null;
-    const isMe =
-      callerEmail !== null && canonicalEmailKey(email) === canonicalEmailKey(callerEmail);
-    const seesPrivate = isMe || (await optionalProfile(ctx)) !== null;
-    const onStaff = serviceHistory.some((h) => h.year === currentStaffYear() && isAssigned(h));
-    const church =
-      user?.churchId && (onStaff || seesPrivate) ? await ctx.db.get("churches", user.churchId) : null;
+    const church = user?.churchId ? await ctx.db.get("churches", user.churchId) : null;
     const directorySync = isMe && dirUser
       ? await ctx.db
           .query("syncState")
@@ -103,21 +101,21 @@ export const get = query({
       (at): at is number => at !== null
     );
     const name = user?.name ?? dirUser?.name ?? anyProfile?.name ?? null;
-    const hidesEmail = byId && !(linked && seesPrivate);
+    const unknownId = byId && !linked;
     return {
-      email: hidesEmail ? "" : email,
+      email: unknownId ? "" : email,
       isMe,
       reminderEmails: isMe ? user?.reminderEmails !== false : null,
       devotionalReminders: isMe ? user?.devotionalReminders !== false : null,
       googleSyncedAt: isMe && googleSyncTimes.length ? Math.max(...googleSyncTimes) : null,
-      name: hidesEmail ? nameWithoutEmail(name) : name,
+      name: unknownId ? nameWithoutEmail(name) : name,
       photo: await photoUrl(ctx, user, dirUser),
       church: church ? viewOf(church) : null,
       // Your own profile shows "Synced from Google" in this place, never "Last online".
       // Reading it anyway made each of your own heartbeats and token refreshes rerun
       // this query, reading up to 20 sessions and their refresh tokens each time.
-      lastOnlineAt: seesPrivate && !isMe ? await lastOnlineAt(ctx, email) : null,
-      hasSignedIn: seesPrivate ? await hasSignedIn(ctx, email) : null,
+      lastOnlineAt: isMe ? null : await lastOnlineAt(ctx, email),
+      hasSignedIn: await hasSignedIn(ctx, email),
       serviceHistory: serviceHistory.map((h) => ({
         year: h.year,
         roles: rolesOf(h),

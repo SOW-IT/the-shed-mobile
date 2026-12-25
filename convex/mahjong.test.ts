@@ -1127,3 +1127,69 @@ describe("a bot standing in", () => {
     void t;
   });
 });
+
+describe("someone deletes their account while they hold a seat", () => {
+  const deleteAccount = async (t: T, email: string) => {
+    const userId = await t.run((ctx) => ctx.db.insert("users", { email, name: "Ben" }));
+    await t.mutation(internal.account.wipe, { userId });
+  };
+  const keptUnder = (t: T, email: string) =>
+    t.run(async (ctx) => ({
+      wallets: (await ctx.db.query("worldWallets").collect()).filter((w) => w.email === email).length,
+      ledger: (await ctx.db.query("coinLedger").collect()).filter((row) => row.email === email).length,
+      players: (await ctx.db.query("mahjongPlayers").collect()).filter((row) => row.email === email).length,
+      seats: (await ctx.db.query("mahjongTables").collect()).flatMap((table) => table.seats).filter((s) => s.kind === "human" && s.email === email).length,
+    }));
+  const NOTHING = { wallets: 0, ledger: 0, players: 0, seats: 0 };
+  const balance = async (t: T, email: string) => (await wallet(t, email))?.balance;
+  const playToEnd = async (t: T) => {
+    while ((await tableRows(t))[0].phase === "playing") await tickNow(t);
+  };
+
+  test("mid-hand for coins: they give the hand up, a bot plays on, and the end writes nothing under their email", async () => {
+    const { t } = await twoAndTwoBots(FOR_COINS);
+    await deleteAccount(t, BEN);
+    expect(await keptUnder(t, BEN)).toEqual(NOTHING);
+    expect((await tableRows(t))[0].seats[1]).toMatchObject({ kind: "bot" });
+    expect(await balance(t, ANNA)).toBe(START_COINS + 1);
+    await playToEnd(t);
+    expect(await keptUnder(t, BEN)).toEqual(NOTHING);
+  });
+
+  test("after walking off from the hand: the same", async () => {
+    const { t, ben } = await twoAndTwoBots(FOR_COINS);
+    later(REFILL);
+    await ben.who.mutation(api.world.travel, { to: "garden" });
+    await deleteAccount(t, BEN);
+    expect(await keptUnder(t, BEN)).toEqual(NOTHING);
+    expect(await balance(t, ANNA)).toBe(START_COINS + 1);
+    await playToEnd(t);
+    expect(await keptUnder(t, BEN)).toEqual(NOTHING);
+  });
+
+  test("a hand for points moves no coins", async () => {
+    const { t } = await twoAndTwoBots();
+    const before = await balance(t, ANNA);
+    await deleteAccount(t, BEN);
+    expect(await balance(t, ANNA)).toBe(before);
+    await playToEnd(t);
+    expect(await keptUnder(t, BEN)).toEqual(NOTHING);
+    expect(await balance(t, ANNA)).toBe(before);
+  });
+
+  test("the only person at the table, already out of the Café: the table and its room go", async () => {
+    const t = newConvex();
+    const anna = await inCafe(t, ANNA);
+    later(REFILL);
+    await anna.who.mutation(api.world.sit, { seat: "mahjong-a-0" });
+    for (const seat of [1, 2, 3]) await anna.who.mutation(api.mahjong.addBot, { seat });
+    await deal(t, anna.who);
+    later(REFILL);
+    await anna.who.mutation(api.world.travel, { to: "garden" });
+    await deleteAccount(t, ANNA);
+    expect(await tableRows(t)).toEqual([]);
+    expect(await t.run((ctx) => ctx.db.query("mahjongHands").collect())).toEqual([]);
+    expect(await t.run((ctx) => ctx.db.get("worldRooms", anna.roomId))).toBeNull();
+    expect(await keptUnder(t, ANNA)).toEqual(NOTHING);
+  });
+});
