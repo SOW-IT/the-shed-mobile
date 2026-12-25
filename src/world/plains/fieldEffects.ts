@@ -1,5 +1,5 @@
 import { type FieldEvent, MONSTERS, PUDDLE_MS, SPOIL_NAMES } from "../../../shared/plains";
-import { roomBanner, TEMPLE_COPY } from "../../../shared/plainsDungeonCopy";
+import { DUNGEON_COPY, roomBanner } from "../../../shared/plainsDungeonCopy";
 import { GEAR, type GearId } from "../../../shared/plainsGear";
 import { isPotionId } from "../../../shared/plainsPotions";
 import { isDodgeSkill, isLeapSkill, isLungeStab, isWarCry, isPierceSkill, isRollSkill, isRushSkill, isStarSkill, isTeleportSkill, JOB_SKILL_TABLE, type CastSkill, type Job, type LeapSkill } from "../../../shared/plainsJobs";
@@ -82,18 +82,19 @@ export const flightMs = (event: Extract<FieldEvent, { kind: "hit" }>, job: Job |
  */
 type ShownTimeline = { stamp: number; behind: number };
 
-const templeBanner = (event: Extract<FieldEvent, { kind: "temple" }>): string | null => {
-  switch (event.what) {
+const templeBanner = ({ what, dungeon = "temple", ...event }: Extract<FieldEvent, { kind: "temple" }>): string | null => {
+  const copy = DUNGEON_COPY[dungeon];
+  switch (what) {
     case "chamber":
-      return roomBanner(event.n ?? 1);
+      return roomBanner("n" in event ? (event.n ?? 1) : 1, dungeon);
     case "cleared":
-      return TEMPLE_COPY.roomCleared;
+      return copy.roomCleared;
     case "boss":
-      return TEMPLE_COPY.boss;
     case "wakes":
-      return TEMPLE_COPY.bodyWakes;
     case "angry":
-      return TEMPLE_COPY.bodyAngry;
+    case "shuts":
+    case "opens":
+      return copy[what] ?? null;
     default:
       return null;
   }

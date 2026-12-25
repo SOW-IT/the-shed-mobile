@@ -136,7 +136,7 @@ describe("me", () => {
   });
 
   test("listsChurch is true only for an assigned profile in this staff year", async () => {
-    // Before setup(): a clock faked after the first call isn't seen by the functions.
+    // Before setup(): the test backend never runs a function earlier than its last commit, so a clock set back afterwards is ignored.
     vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(YEAR - 1, 9, 15) });
     onTestFinished(() => void vi.useRealTimers());
     const t = await setup();

@@ -8,6 +8,20 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.266] - 2026-12-25
+
+### Added
+- **The Café Cellar.** An easier dungeon for parties of 2 to 4 at Lv. 10 or higher. Talk to Josh Quek at The Café to clear 2 rooms and face The Grumpy Kettle together in about 5 minutes. It has its own full reward each day, smaller than The Sunken Temple's.
+
+## [2.17.265] - 2026-12-25
+
+### Changed
+- test: merging members who checked in by phone, and sign-in rules (#1107)
+
+### Fixed
+- **Deleting your account clears your devotionals from the phone too.** They were deleted from The SHED, but a copy stayed on the phone or browser you wrote them on.
+- **Repeat reminders come on the day they're due.** Some second and later reminders about waiting requests came a day late.
+
 ## [2.17.264] - 2026-12-25
 
 ### Changed
