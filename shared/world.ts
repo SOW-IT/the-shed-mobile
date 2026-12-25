@@ -275,6 +275,7 @@ const WATER: Record<Place, readonly Water[]> = {
   metro4: [],
   temple: [],
   cellar: [],
+  quarry: [],
   home: [],
   backyard: [],
 };
@@ -430,9 +431,9 @@ export const OBSTACLES = [
 ] as const;
 export type Obstacle = { id: string; x: number; z: number; rx: number; rz: number };
 
-export const PLACES = ["garden", "chapel", "campfire", "cafe", "beach", "library", "plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "temple", "cellar"] as const;
+export const PLACES = ["garden", "chapel", "campfire", "cafe", "beach", "library", "plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "temple", "cellar", "quarry"] as const;
 export type PublicPlace = (typeof PLACES)[number];
-export const DUNGEON_DOOR = { temple: "outpost", cellar: "cafe" } as const satisfies Partial<Record<Place, Place>>;
+export const DUNGEON_DOOR = { temple: "outpost", cellar: "cafe", quarry: "cavecamp" } as const satisfies Partial<Record<Place, Place>>;
 export type DungeonPlace = keyof typeof DUNGEON_DOOR;
 export type DungeonDoor = (typeof DUNGEON_DOOR)[DungeonPlace];
 export const DUNGEON_PLACES = Object.keys(DUNGEON_DOOR) as DungeonPlace[];
@@ -484,6 +485,7 @@ export const PLACE_TITLES: Record<Place, string> = {
   metro4: "The Metro 4",
   temple: "The Sunken Temple",
   cellar: "The Café Cellar",
+  quarry: "The Dark Quarry",
   home: "Home",
   backyard: "Backyard",
 };
@@ -582,6 +584,7 @@ export const PLACE_OBSTACLES: Record<Place, readonly Obstacle[]> = {
   metro4: [],
   temple: [],
   cellar: [],
+  quarry: [],
   home: [],
   backyard: [...PLOT_OBSTACLES, ...PEN_OBSTACLES],
 };
@@ -726,6 +729,7 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
   metro4: [{ to: "metro3", x: 0, z: 7 }],
   temple: [{ to: "outpost", x: 0, z: 7 }],
   cellar: [{ to: "cafe", x: 0, z: 7 }],
+  quarry: [{ to: "cavecamp", x: 0, z: 7 }],
   cavecamp: [
     { to: "caverns1", x: 0, z: 7 },
     { to: "caverns2", x: 0, z: -10 },
@@ -760,7 +764,7 @@ const OLD_WAYS: readonly (readonly [Place, Place])[] = [
 ];
 const oldWay = (from: Place, to: Place) => OLD_WAYS.some(([a, b]) => a === from && b === to);
 
-export const FIELD_PLACES = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "temple", "cellar"] as const satisfies readonly Place[];
+export const FIELD_PLACES = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "temple", "cellar", "quarry"] as const satisfies readonly Place[];
 const isField = (place: Place) => (FIELD_PLACES as readonly Place[]).includes(place);
 
 const OLD_APPS_SEE: Partial<Record<Place, Place>> = Object.fromEntries(FIELD_PLACES.map((field) => [field, WORLD_PLACE]));
@@ -912,6 +916,7 @@ export const SEATS: Record<Place, readonly Seat[]> = {
   metro4: [],
   temple: [],
   cellar: [],
+  quarry: [],
   home: [],
   backyard: [],
 };
@@ -968,6 +973,7 @@ export const STANDS: Record<Place, readonly Stand[]> = {
   metro4: [],
   temple: [],
   cellar: [],
+  quarry: [],
   home: [],
   backyard: [],
 };

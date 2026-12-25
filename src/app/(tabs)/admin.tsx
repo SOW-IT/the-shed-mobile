@@ -37,6 +37,7 @@ import {
 } from "@/components/ui";
 import { useAdminMutations } from "@/hooks/useAdminMutations";
 import { useGroupedProfiles } from "@/hooks/useGroupedProfiles";
+import { useRestartHold } from "@/hooks/useRestartHold";
 import { useRowIds } from "@/hooks/useRowIds";
 import { keysFor } from "@/lib/listKeys";
 import { spokenState } from "@/components/ui/spokenState";
@@ -517,6 +518,7 @@ export default function AdminScreen() {
     AssignmentDraft[]
   >([emptyDraft()]);
   const [savingAssign, setSavingAssign] = useState(false);
+  useRestartHold(editingUserEmail !== null || assigningUserEmail !== null);
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirm | null>(
     null,
   );

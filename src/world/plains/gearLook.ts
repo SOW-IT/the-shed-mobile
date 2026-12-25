@@ -44,7 +44,7 @@ const drawnWeapon = (id: GearId): WeaponLook => {
   return { kind, ...looks[rank], size: CLASS_SIZES[Math.min(CLASS_SIZES.length - 1, rank)] };
 };
 
-export const gearColour = (id: GearId) => (id === "padded-tunic" ? colours.tunic : id === "idol-mask" ? colours.idolMask : colours.tierMetal[GEAR[id].tier]);
+export const gearColour = (id: GearId) => (id === "padded-tunic" ? colours.tunic : id === "idol-mask" ? colours.idolMask : id === "lamplighters-coat" ? colours.lampCoat : colours.tierMetal[GEAR[id].tier]);
 
 const rgbOf = (hex: string) => parseInt(hex.slice(1), 16);
 
