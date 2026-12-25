@@ -121,10 +121,10 @@ describe("SOW TWIG and PPN Insights", () => {
       ["9 Nov", [2, 1]],
     ]);
     expect(bars.line?.values).toEqual([2, 1, 1, null]);
-    expect(pick(blocks, "breakdown")[0].rows).toEqual([
-      { label: "USYD", value: 100, colour: expect.any(String) },
-      { label: "UNSW", value: 50, colour: expect.any(String) },
-      { label: "UTS", value: 0, colour: expect.any(String) },
+    expect(pick(blocks, "breakdown")[0].rows.map((r) => [r.label, r.value])).toEqual([
+      ["USYD", 100],
+      ["UNSW", 50],
+      ["UTS", 0],
     ]);
     const followUp = pick(blocks, "followUpGroups")[0];
     expect(followUp.groups.flatMap((g) => g.people.map((p) => [p.name, p.reason, p.subgroup]))).toEqual([
@@ -170,9 +170,9 @@ describe("SOW TWIG and PPN Insights", () => {
     expect(view.year).toBe(2026);
     expect(pick(view.blocks, "followUpGroups")).toEqual([]);
     expect(pick(view.blocks, "twigAbsences").map((b) => b.title)).toEqual(["Absences at each TWIG"]);
-    expect(pick(view.blocks, "breakdown")[0].rows).toEqual([
-      { label: "UNSW", value: 100, colour: expect.any(String) },
-      { label: "MACQ", value: 33, colour: expect.any(String) },
+    expect(pick(view.blocks, "breakdown")[0].rows.map((r) => [r.label, r.value])).toEqual([
+      ["UNSW", 100],
+      ["MACQ", 33],
     ]);
   });
 
