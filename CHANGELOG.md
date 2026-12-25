@@ -8,6 +8,18 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.270] - 2026-12-25
+
+### Changed
+- **The nightly Insights rebuild reads far less.** The campus numbers kept for the BigQuery reports are rebuilt once a week, the night before those reports load, instead of every night.
+- **The weekly Convex usage check shows where the usage comes from.** It counts what is written as well as what is read, and lists the 25 functions that use the most.
+- Tests: every database table now says what deleting an account does with it, so a new table can't be left out of account deletion unnoticed.
+
+### Fixed
+- **Party dungeons keep their bosses matched to the party.** When someone leaves and comes back, the boss has the right health for everyone there.
+- **Event forms follow you to a new email address.** A Marketing, Risk or Finance form you sent in still counts as yours after your SOW email changes.
+- **Receipts and bank details are harder to get wrong.** A receipt file stays with the person you added it for, a BSB needs all 6 digits, and deleting a saved account asks first.
+
 ## [2.17.269] - 2026-12-25
 
 ### Fixed
