@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.278] - 2026-12-25
+
+### Fixed
+- **Self check-ins left behind by past merges can be repaired.** Merging two members used to leave a phone's self check-ins on the profile that was removed. A one-off repair, run by hand, moves them to the member who was kept.
+
 ## [2.17.277] - 2026-12-25
 
 ### Fixed
