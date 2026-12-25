@@ -56,6 +56,10 @@ export const PLACE_TRACK: Record<Place, AreaTrack> = {
   temple: "ruins",
   cellar: "caverns",
   quarry: "caverns",
+  terraces1: "highlands",
+  terraces2: "highlands",
+  terraces3: "highlands",
+  terraces4: "highlands",
 };
 
 /** The boss fight's track of each area that has a boss: its own theme made tense. */

@@ -1,3 +1,5 @@
+import { isClosed } from "../shared/closedPlaces";
+
 // Every environment variable the backend's functions read. Set them with
 // `npx convex env set`; LAUNCH.md says which ones prod needs. The exception is
 // CONVEX_SITE_URL: Convex sets it, and convex/auth.config.ts reads it directly
@@ -30,3 +32,9 @@ export type EnvName =
 
 /** The variable's value, read at the call, so a test can set it first. */
 export const env = (name: EnvName): string | undefined => process.env[name];
+
+/**
+ * Whether this backend refuses a place: one not open yet (shared/closedPlaces.ts). A check's throwaway backend, the only
+ * kind with E2E_AUTH_ENABLED (never prod), lets its seeded fighters in to test it.
+ */
+export const shutTo = (place: string) => isClosed(place) && env("E2E_AUTH_ENABLED") !== "true";

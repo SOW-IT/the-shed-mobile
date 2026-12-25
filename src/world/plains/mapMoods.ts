@@ -1,4 +1,5 @@
 import type { ImageSourcePropType } from "react-native";
+import { plainKind } from "@shared/plains";
 import type { MonsterKind, PlainsMap, TreeKind } from "../../../shared/plains";
 import { plains as colours } from "../palette";
 import type { MoodTint } from "./moodLight";
@@ -32,12 +33,15 @@ type Look = {
   trees: Partial<Record<TreeKind, Picture>>;
   /** What drifts in the air, 512 px tiles behind and in front of the fight; left out, nothing does. `name` is for the staging app's switch. */
   air?: { name: string; near: AirLayer; far: AirLayer };
-  /** Trees that are lamps. This lights whoever stands by one; its pool has to be in `field` already, which plains-mood.mjs can't paint yet. */
+  /** Trees that are lamps. This lights whoever stands by one; its pool has to be in `field` already: `pools` in plainsMoods.mjs. */
   lamps?: Partial<Record<TreeKind, { reach: number; glow: number }>>;
 };
 
 /** How one map is lit: its own ground, its monsters, and the look it has. One left out of `monsters` is drawn as on any map. */
 export type MapMood = Look & { field: Picture; monsters: Partial<Record<MonsterKind, MoodArt>> };
+
+/** A monster's lit pictures. A mini boss has its monster's, as on any map, so `monsters` never lists one. */
+export const litMonster = ({ monsters }: Pick<MapMood, "monsters">, kind: MonsterKind) => monsters[plainKind(kind)];
 
 // Every picture is baked by scripts/plains-mood.mjs from the ones the unlit maps are drawn with.
 const SNOWY_DUSK: Look = {
@@ -87,7 +91,99 @@ const MOUNTAIN_MONSTERS: MapMood["monsters"] = {
   },
 };
 
+// The Blossom Terraces: morning, afternoon, evening and night as you climb.
+const PETAL_WIND = { near: { x: 44, y: 46, sway: 24 }, far: { x: 17, y: 20, sway: 10 } };
+const LANTERNS: Look["lamps"] = { lantern: { reach: 3.4, glow: 0.8 } };
+
+const SPRING_MORNING: Look = {
+  ...colours.moods.springMorning,
+  hazeMost: 0.5,
+  dusk: false,
+  glows: {
+    ember: require("../../../assets/images/plains/mood/terraces1-glow-ember.webp") as ImageSourcePropType,
+    arcane: require("../../../assets/images/plains/mood/terraces1-glow-arcane.webp") as ImageSourcePropType,
+    holy: require("../../../assets/images/plains/mood/terraces1-glow-holy.webp") as ImageSourcePropType,
+    frost: require("../../../assets/images/plains/mood/terraces1-glow-frost.webp") as ImageSourcePropType,
+    heal: require("../../../assets/images/plains/mood/terraces1-glow-heal.webp") as ImageSourcePropType,
+  },
+  trees: { blossom: require("../../../assets/images/plains/mood/terraces1-tree-blossom.webp") as ImageSourcePropType },
+  air: {
+    name: "blossom",
+    near: { picture: require("../../../assets/images/plains/mood/terraces1-petals-near.webp") as ImageSourcePropType, wind: PETAL_WIND.near },
+    far: { picture: require("../../../assets/images/plains/mood/terraces1-petals-far.webp") as ImageSourcePropType, wind: PETAL_WIND.far },
+  },
+};
+
+const PETAL_AFTERNOON: Look = {
+  ...colours.moods.petalAfternoon,
+  hazeMost: 0.5,
+  dusk: false,
+  glows: {
+    ember: require("../../../assets/images/plains/mood/terraces2-glow-ember.webp") as ImageSourcePropType,
+    arcane: require("../../../assets/images/plains/mood/terraces2-glow-arcane.webp") as ImageSourcePropType,
+    holy: require("../../../assets/images/plains/mood/terraces2-glow-holy.webp") as ImageSourcePropType,
+    frost: require("../../../assets/images/plains/mood/terraces2-glow-frost.webp") as ImageSourcePropType,
+    heal: require("../../../assets/images/plains/mood/terraces2-glow-heal.webp") as ImageSourcePropType,
+  },
+  trees: { blossom: require("../../../assets/images/plains/mood/terraces2-tree-blossom.webp") as ImageSourcePropType },
+  air: {
+    name: "blossom",
+    near: { picture: require("../../../assets/images/plains/mood/terraces2-petals-near.webp") as ImageSourcePropType, wind: PETAL_WIND.near },
+    far: { picture: require("../../../assets/images/plains/mood/terraces2-petals-far.webp") as ImageSourcePropType, wind: PETAL_WIND.far },
+  },
+};
+
+const GOLDEN_EVENING: Look = {
+  ...colours.moods.goldenEvening,
+  hazeMost: 0.5,
+  dusk: false,
+  glows: {
+    ember: require("../../../assets/images/plains/mood/terraces3-glow-ember.webp") as ImageSourcePropType,
+    arcane: require("../../../assets/images/plains/mood/terraces3-glow-arcane.webp") as ImageSourcePropType,
+    holy: require("../../../assets/images/plains/mood/terraces3-glow-holy.webp") as ImageSourcePropType,
+    frost: require("../../../assets/images/plains/mood/terraces3-glow-frost.webp") as ImageSourcePropType,
+    heal: require("../../../assets/images/plains/mood/terraces3-glow-heal.webp") as ImageSourcePropType,
+  },
+  trees: {
+    blossom: require("../../../assets/images/plains/mood/terraces3-tree-blossom.webp") as ImageSourcePropType,
+    lantern: require("../../../assets/images/plains/mood/terraces3-stone-lantern.webp") as ImageSourcePropType,
+  },
+  air: {
+    name: "blossom",
+    near: { picture: require("../../../assets/images/plains/mood/terraces3-petals-near.webp") as ImageSourcePropType, wind: PETAL_WIND.near },
+    far: { picture: require("../../../assets/images/plains/mood/terraces3-petals-far.webp") as ImageSourcePropType, wind: PETAL_WIND.far },
+  },
+  lamps: LANTERNS,
+};
+
+const LANTERN_NIGHT: Look = {
+  ...colours.moods.lanternNight,
+  hazeMost: 0.5,
+  dusk: true,
+  glows: {
+    ember: require("../../../assets/images/plains/mood/terraces4-glow-ember.webp") as ImageSourcePropType,
+    arcane: require("../../../assets/images/plains/mood/terraces4-glow-arcane.webp") as ImageSourcePropType,
+    holy: require("../../../assets/images/plains/mood/terraces4-glow-holy.webp") as ImageSourcePropType,
+    frost: require("../../../assets/images/plains/mood/terraces4-glow-frost.webp") as ImageSourcePropType,
+    heal: require("../../../assets/images/plains/mood/terraces4-glow-heal.webp") as ImageSourcePropType,
+  },
+  trees: {
+    blossom: require("../../../assets/images/plains/mood/terraces4-tree-blossom.webp") as ImageSourcePropType,
+    lantern: require("../../../assets/images/plains/mood/terraces4-stone-lantern.webp") as ImageSourcePropType,
+  },
+  air: {
+    name: "blossom",
+    near: { picture: require("../../../assets/images/plains/mood/terraces4-petals-near.webp") as ImageSourcePropType, wind: PETAL_WIND.near },
+    far: { picture: require("../../../assets/images/plains/mood/terraces4-petals-far.webp") as ImageSourcePropType, wind: PETAL_WIND.far },
+  },
+  lamps: LANTERNS,
+};
+
 /** The maps that are lit. To light another: bake its pictures, and add it here. */
 export const MAP_MOODS: Partial<Record<PlainsMap, MapMood>> = {
   mountains3: { ...SNOWY_DUSK, field: require("../../../assets/images/plains/mood/field-mountains-3.webp") as ImageSourcePropType, monsters: MOUNTAIN_MONSTERS },
+  terraces1: { ...SPRING_MORNING, field: require("../../../assets/images/plains/mood/field-terraces-1.webp") as ImageSourcePropType, monsters: {} },
+  terraces2: { ...PETAL_AFTERNOON, field: require("../../../assets/images/plains/mood/field-terraces-2.webp") as ImageSourcePropType, monsters: {} },
+  terraces3: { ...GOLDEN_EVENING, field: require("../../../assets/images/plains/mood/field-terraces-3.webp") as ImageSourcePropType, monsters: {} },
+  terraces4: { ...LANTERN_NIGHT, field: require("../../../assets/images/plains/mood/field-terraces-4.webp") as ImageSourcePropType, monsters: {} },
 };

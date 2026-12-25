@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, arrivalSpot, blinkEnd, edgesOf, headingToLock, lockOn, GATE_SPOTS, PIERCE_MS, PIERCE_SAFE_LEEWAY_MS, pierceSafeMs, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, PRESS_KEEP_MS, pushEnd, steer, SWING_MS, swingMs, TREE_TRUNK, treesOf, type PlainsMap } from "../../../shared/plains";
+import { addFighter, advance, arrivalSpot, blinkEnd, edgesOf, headingToLock, lockOn, GATE_SPOTS, PIERCE_MS, PIERCE_SAFE_LEEWAY_MS, pierceSafeMs, inBounds, KNOCK_MS, KNOCKBACK, knockFor, newFighter, newField, PLAINS, PLAINS_MAPS, PRESS_KEEP_MS, pushEnd, steer, SWING_MS, swingMs, TREE_TRUNK, treesOf, type PlainsMap, streamStep } from "../../../shared/plains";
 import { clearWay } from "../../../shared/plainsGround";
 import { dodgeSafeMs, RUSH_GRACE_MS } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
@@ -367,8 +367,13 @@ describe("a blink over a wall that the phone and the room call differently", () 
       const guess = pushEnd(from, push, map);
       if (Math.hypot(room.x - guess.x, room.z - guess.z) < 0.03) continue;
       let own = startOwn(fighter(guess), 1000);
-      for (let at = 1000; at <= 5000; at += 50) own = moveOwn(heardOwn(own, fighter(room), at, at, map), still(map), at + 50);
-      expect(Math.hypot(own.x - room.x, own.z - room.z), JSON.stringify({ map, from, push, room, guess })).toBeLessThan(0.1);
+      // Standing in a stream, the room's fighter is carried as well.
+      let there = { x: room.x, z: room.z };
+      for (let at = 1000; at <= 5000; at += 50) {
+        own = moveOwn(heardOwn(own, fighter(there), at, at, map), still(map), at + 50);
+        there = streamStep(map, there, 0.05);
+      }
+      expect(Math.hypot(own.x - there.x, own.z - there.z), JSON.stringify({ map, from, push, room, guess })).toBeLessThan(0.1);
     }
   });
 
