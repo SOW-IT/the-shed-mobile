@@ -25,8 +25,8 @@ import { appendFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { testsVerdict, upstreamVerdict } from "./lib/deployChain.mjs";
 
-// main's CI runs queue one behind another: the slowest of 37 releases on
-// 17-21 Dec 2026 had its answer 32 minutes after the merge.
+// ci runs about 10 minutes, after up to 15 waiting for one of the 20 runners
+// the repository shares (22-25 Dec 2026).
 const WAIT_MINUTES = 60;
 // ci takes about 10 minutes, so the first looks are the likeliest to be early.
 // Up to 5 calls a look, out of the budget the whole repository's jobs share.
