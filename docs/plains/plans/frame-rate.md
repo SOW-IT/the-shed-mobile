@@ -63,6 +63,18 @@ changes, so each number is now drawn once and the view round it moves.
 | The Plains 1, before | 28.9 ms | 34.2 | 30.9 | 63 ms |
 | The Plains 1, after | 32.1 ms | 30.8 | 36.8 | 43 ms |
 
+## Sword trails in 16 pieces, not 32
+
+The same fight, medians of three calm rounds (two for The Plains 1, after). The curve strays by about half a point at most;
+at four times the size the stripes are slightly wider.
+
+| | JS work | JS's slowest 5% | JS fps | UI fps |
+| --- | --- | --- | --- | --- |
+| The Mountains 3, before | 32.4 ms | 53.8 ms | 30.5 | 36.0 |
+| The Mountains 3, after | 30.7 ms | 48.6 ms | 32.3 | 35.7 |
+| The Plains 1, before | 30.3 ms | 51.2 ms | 32.7 | 36.7 |
+| The Plains 1, after | 28.1 ms | 43.1 ms | 35.1 | 37.5 |
+
 ## Tried and dropped
 
 - **Other players drawn once, their limbs moved by Reanimated** (some 20 moving views each): JS work rose from 33.9 to
@@ -71,3 +83,5 @@ changes, so each number is now drawn once and the view round it moves.
 - **Monsters changing pose in turns, not all on one frame:** no difference beyond chance on either thread.
 - **Shadows, feet and arms drawn on Skia canvases:** JS gained 4 to 7 frames a second, but the UI thread fell from about
   40 to 12 (The Mountains 3) and 18 (The Plains 1). Some twenty small canvases a frame were too many.
+- **Arms and sleeves as one shape with a border, not a dark shape behind a coloured one:** half the views, but iOS draws a
+  border's outer edge on a tilted view as a staircase, which shows on every raised arm. Not timed.

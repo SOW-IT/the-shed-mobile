@@ -295,7 +295,8 @@ const swordPose = (swing: number | null, hitShare: number): SwordPose => {
   return blend(CHOPPED, AT_REST, easeInOut(back));
 };
 
-const SWOOSH_POINTS = 32;
+/** Straight pieces in a trail's curve: with 16 they stray from it by half a point at most, too little to see, and each is a view to place while it grows. */
+const SWOOSH_POINTS = 16;
 const SWOOSH_WIDTH = 0.12;
 const SWOOSH_FADE = 0.3;
 const BLADE = 0.74;
