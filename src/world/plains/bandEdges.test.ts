@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { MONSTERS, ribbonPath, type MoveSpec } from "@shared/plains";
+import { MONSTERS, ribbonPath, type MoveSpec } from "../../../shared/plains";
 import { bandEdges } from "./bandEdges";
 
 type Spot = { x: number; z: number };
