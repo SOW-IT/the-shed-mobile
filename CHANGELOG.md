@@ -8,6 +8,14 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.288] - 2026-12-26
+
+### Changed
+- **The main test job runs only what a pull request can change.** One that touches nothing in the backend or the shared rules skips most of their tests and their lint. Merges to `main` still run everything.
+
+### Fixed
+- A release goes out as soon as its tests pass, instead of waiting for the last release's screen checks to finish too. On 25 December that held three releases up by 16 to 45 minutes.
+
 ## [2.17.287] - 2026-12-26
 
 ### Changed
