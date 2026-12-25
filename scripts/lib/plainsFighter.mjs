@@ -2,9 +2,8 @@
 // a monster when none is in view. Fighters felled while they lined up failed plains-awakening, plains-arcane-beam and
 // plains-rogue-fourth, and maps with no monster by the gate failed plains-ruins and plains-mountains (CI, 18 to
 // 21 Dec 2026).
-import { keysToward, plainsGround } from "./plainsWalkToGate.mjs";
+import { keysToward, plainsGround, POTION_KEY } from "./plainsWalkToGate.mjs";
 
-const POTION_KEY = "1";
 /** How long each step toward a monster holds its keys. */
 const STEP_MS = 150;
 

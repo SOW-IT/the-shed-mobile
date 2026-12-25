@@ -6,7 +6,7 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
-import { keysToward, plainsGround } from "../../lib/plainsWalkToGate.mjs";
+import { keysToward, plainsGround, POTION_KEY } from "../../lib/plainsWalkToGate.mjs";
 import { person, TERRACES_FIGHT_PEOPLE } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -23,10 +23,14 @@ const MAPS = ["terraces1", "terraces2", "terraces3", "terraces4"];
 const MEETS = { terraces1: ["blossom-hare", "stray-kite"], terraces2: ["lantern-keeper", "drum-panda"], terraces3: ["tile-gecko"], terraces4: ["petal-mantis"] };
 /** Strikes from this near; its attack comes 5 to 8 s after the last at most. */
 const STRIKE_FROM = 1;
+/**
+ * Once struck, it comes to the Warrior; further off than this, the Warrior goes to it. A stray kite can't leave its
+ * string, so one stood off from was never seen to attack (#1141's CI).
+ */
+const STAY_WITHIN = 2.5;
 const STEP_MS = 150;
 const MEET_WITHIN_MS = 45_000;
 const DRINK_BELOW_HP = 500;
-const POTION_KEY = "1";
 
 mkdirSync(OUT, { recursive: true });
 const { PLAINS, wayRound } = await plainsGround();
@@ -63,8 +67,7 @@ const meet = async (page, map, kind) => {
         return true;
       }
     }
-    // Struck once, it comes to the Warrior by itself.
-    const keys = !near || near.hurt ? [] : near.off > STRIKE_FROM ? keysToward(me, wayRound(PLAINS[map].layout, me, near)) : ["Space"];
+    const keys = !near || (near.hurt && near.off <= STAY_WITHIN) ? [] : near.off > STRIKE_FROM ? keysToward(me, wayRound(PLAINS[map].layout, me, near)) : ["Space"];
     for (const key of keys) await page.keyboard.down(key);
     await tick(page, now);
     for (const key of keys) await page.keyboard.up(key);

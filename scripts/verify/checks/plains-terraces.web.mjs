@@ -27,6 +27,8 @@ const STEP = 0.3;
 const BLOCKED_MS = 1000;
 /** Not moved sideways for this long, the fighter has stopped. */
 const STILL_MS = 500;
+/** On the way to a gate the Warrior drinks one of the seed's Grand elixirs under this much of their 588 HP. */
+const DRINK_BELOW_HP = 400;
 /** Walking into the stream, it may stop past the far bank: then it turns back, this many times at most. */
 const WADES = 5;
 /** How far the stream must carry someone holding no key: at 0.7 units a second, 1.5 s, and in no less than half that. */
@@ -139,7 +141,7 @@ try {
     await page.screenshot({ path: `${OUT}/plains-${map}.png` });
     const next = way[n + 1];
     if (!next) break;
-    if (!(await walkToGate(page, map, next, "plains-portal-timer"))) {
+    if (!(await walkToGate(page, map, next, "plains-portal-timer", { drinkBelow: DRINK_BELOW_HP }))) {
       await expect(page, `walked to ${PLAINS[map].title}'s gate to ${PLAINS[next].title}`, false);
       break;
     }

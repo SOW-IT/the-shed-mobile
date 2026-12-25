@@ -21,6 +21,24 @@ const walk = (ground, map, to, from, steps = 600) => {
   return null;
 };
 
+test("walkToGate drinks when hurt, and only under the HP it is given (plains-terraces fell on the way, #1141's CI)", async () => {
+  const drinks = async (hp, options) => {
+    const pressed = [];
+    let looks = 0;
+    const page = {
+      keyboard: { down: async () => {}, up: async () => {}, press: async (key) => pressed.push(key) },
+      evaluate: async () => ({ ...PLAINS.ruins2.start, hp }),
+      waitForTimeout: async () => {},
+      getByTestId: (id) => ({ count: async () => (id === "plains-me" ? 1 : id === "there" ? Number(++looks > 1) : 0) }),
+    };
+    expect(await walkToGate(page, "ruins2", "ruins3", "there", options)).toBe(true);
+    return pressed;
+  };
+  expect(await drinks(399, { drinkBelow: 400 })).toEqual(["1"]);
+  expect(await drinks(400, { drinkBelow: 400 })).toEqual([]);
+  expect(await drinks(1)).toEqual([]);
+});
+
 describe("walkToGate's way round (docs/plains/plans/map-layouts.md, the shared walkToGate helper)", () => {
   test("the keys point at the next stop, up being toward the fence", () => {
     expect(keysToward({ x: 0, z: 0 }, { x: 2, z: -2 })).toEqual(["ArrowRight", "ArrowUp"]);

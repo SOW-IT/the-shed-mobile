@@ -70,7 +70,12 @@ export const lineUp = async (page, map, { side, ahead, spawnMs, drinkBelow = 0, 
     const toward = m.dx > 0 ? "ArrowRight" : "ArrowLeft";
     const away = m.dx > 0 ? "ArrowLeft" : "ArrowRight";
     const along = Math.abs(m.dx);
-    if (Math.abs(m.dz) > side) await stepWith(page, [upOrDown(m.dz)]);
+    if (Math.abs(m.dz) > side) {
+      // A wall can lie straight up or down though the slant to it is clear: walk along to the wall's end first. Against
+      // the wall the monster was hidden, another took its place, and the Mage went down and up for good (#1141's CI).
+      const straight = ground.clearWay(ground.PLAINS[map].layout, seen.me, { x: seen.me.x, z: m.z });
+      await stepWith(page, [straight ? upOrDown(m.dz) : toward]);
+    }
     else if (along > ahead.max) await stepWith(page, [toward]);
     else if (along < ahead.min) await stepWith(page, [away]);
     else {

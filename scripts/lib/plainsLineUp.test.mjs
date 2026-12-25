@@ -2,6 +2,11 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { lineUp, targetOf } from "./plainsLineUp.mjs";
 import { plainsGround } from "./plainsWalkToGate.mjs";
 
+const { runnerImport } = await import("vite");
+const { moveTo } = (await runnerImport(new URL("../../shared/plains.ts", import.meta.url).pathname, { configFile: false, logLevel: "silent" })).module;
+/** How far a walk goes in 50 ms. */
+const STEP = 0.11;
+
 describe("lineUp's target, in The Ruins 2's four rooms", () => {
   // From the south-east room, (1, 0.5) is nearer but across the crossed wall's middle; (8, 5) is in the same room.
   const me = { x: 3, z: 5 };
@@ -52,6 +57,36 @@ describe("lineUp's `still`, for a check that must not be hurt by a throw already
     const { seen, page } = pageWhereAMoveEndsAt(12_000);
     expect(await lineUp(page, "plains1", asked)).toBe("ArrowRight");
     expect(seen.now).toBeLessThan(12_000);
+  });
+});
+
+describe("lineUp beside a wall", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // Where #1141's CI had its Mage in The Ruins 3: against the lower wall, a mummy past its end and lower, another
+  // monster straight above. Down into the wall hid the mummy, so it turned to the one above; a step up showed the mummy
+  // again, and it went down and up until its tries ran out.
+  test("walks to the wall's end, where straight down to the monster is blocked", async () => {
+    const mummy = { x: 5.1, z: 3 };
+    const seen = { me: { x: 2.4, z: 1.5, heading: 0 }, now: 10_000, monsters: [{ id: 1, ...mummy, bornAt: 0 }, { id: 2, x: 2.5, z: -2.5, bornAt: 0 }] };
+    vi.stubGlobal("window", { seen });
+    const held = new Set();
+    const way = (more, less) => (held.has(more) ? STEP : 0) - (held.has(less) ? STEP : 0);
+    const step = () => {
+      seen.now += 50;
+      const dx = way("ArrowRight", "ArrowLeft");
+      const dz = way("ArrowDown", "ArrowUp");
+      if (dx !== 0 || dz !== 0) seen.me = { ...moveTo(seen.me, { x: seen.me.x + dx, z: seen.me.z + dz }, "ruins3"), heading: Math.atan2(dx, dz) };
+    };
+    const waitForFunction = async (ready, given) => {
+      for (let n = 0; !ready(given); n++) {
+        if (n > 200) throw new Error("timed out");
+        step();
+      }
+    };
+    const page = { evaluate: async (fn, given) => fn(given), waitForFunction, waitForTimeout: async () => step(), keyboard: { down: async (key) => void held.add(key), up: async (key) => void held.delete(key) } };
+    expect(await lineUp(page, "ruins3", { side: 0.3, ahead: { min: 1.5, max: 2.8 }, spawnMs: 1000, room: 1 })).toBe("ArrowRight");
+    expect(Math.abs(seen.me.z - mummy.z)).toBeLessThanOrEqual(0.3);
   });
 });
 
