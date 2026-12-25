@@ -4,8 +4,8 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person, SKILLS_CLASSED } from "../../lib/sweepSeedData.mjs";
-import { monsterInView as walkToView } from "../../lib/plainsFighter.mjs";
-import { traceWalker } from "../../lib/plainsWalkToGate.mjs";
+import { keysRound } from "../../lib/plainsFighter.mjs";
+import { plainsGround, traceWalker } from "../../lib/plainsWalkToGate.mjs";
 import { plainsScale } from "../../lib/plainsZoom.mjs";
 
 const arg = (name) => {
@@ -28,6 +28,12 @@ const CLEAR_OF_GATE = 4;
 // has outlasted that second. A tap on one further off showed a lock that was gone by the time your card opened.
 const LOCK_WITHIN = 6;
 const LOCK_KEPT_MS = 1300;
+// On the ground: nearer than this, the signpost takes taps meant for you or a monster (SIGN_TAP in PlainsView.tsx is 0.9).
+const CLEAR_OF_SIGN = 2.5;
+const LOCK_LIMIT_MS = 90_000;
+const STEP_MS = 300;
+/** Steps toward one monster before trying the next nearest. */
+const STEPS_EACH = 20;
 // How much the ground is squashed front to back on screen (TILT in src/world/plains/plainsCamera.ts).
 const TILT = 768 / 21.6 / (1376 / 24);
 
@@ -83,9 +89,6 @@ const closeCard = async (page) => {
 const monsterInView = ({ width, height, k, tilt, within }) => {
   const feet = [...document.querySelectorAll('[data-testid="plains-monster"]')].map((node) => node.getBoundingClientRect());
   const me = document.querySelector('[data-testid="plains-me"]')?.getBoundingClientRect();
-  // No monster drawn at all is not a reason to stop: off the screen they aren't drawn, so with every one out of sight
-  // the walk below steps east to find them (#942's CI run: standing in The Plains 1's top-left corner, all eight tries
-  // after the second came back with nothing to do).
   if (!me) return null;
   // A tap near the signpost's board opens its quests instead of locking (#895's CI run: a snail by the sign took all ten
   // tries): leave out a monster whose tap lands within a board's width of the board.
@@ -102,15 +105,7 @@ const monsterInView = ({ width, height, k, tilt, within }) => {
     const foot = inside.sort(byGap).at(-1);
     return { tap: { x: foot.left, y: foot.top - 10 } };
   }
-  // Walk toward the nearest one away from the sign; with only the sign's left, step east to find others (#895's CI
-  // run walked up toward a snail by the sign ten times). Leave out one under the HUD: at the map's bottom edge the
-  // camera stops, so a monster down there stays under the HUD however far you walk (#938's CI run: a snail by the
-  // Garden gate took all ten tries, the walk turning left and right under it), or under the minimap, which the top
-  // edge holds the same way. With none left, step east and away from the edge you stand near (the camera stops there,
-  // so you are drawn off the screen's middle, toward it).
-  const reachable = feet.filter((foot) => !bySign(foot) && !onMinimap(foot) && foot.top < height - 180);
-  const nearest = reachable.sort(byGap)[0];
-  return { walk: nearest ? { dx: nearest.left - me.left, dy: nearest.top - me.top } : { dx: 200, dy: me.top > height / 2 ? -200 : 200 } };
+  return {};
 };
 
 const gateCleared = ({ span, clear }) => {
@@ -130,33 +125,46 @@ const walkClearOfGate = async (page) => {
   await page.keyboard.up("d");
 };
 
+/**
+ * Locks on to a monster, standing clear of the signpost: beside it, the sign takes the tap on you, and each retry went
+ * back to the monster there (#1148's CI run opened no card in five taps). Walks by the room's way round the trees, and
+ * gives up on one it can't get a tap on, such as one under the HUD at the map's edge, for the next nearest.
+ */
 const lockAMonster = async (page) => {
+  const { signpost } = (await plainsGround()).PLAINS.plains1;
+  const byTheSign = (at) => Math.hypot(at.x - signpost.x, at.z - signpost.z) < CLEAR_OF_SIGN;
   const stage = await page.getByTestId("plains").boundingBox();
   const sightArgs = { ...VIEWPORT, k: plainsScale(stage.width, stage.height), tilt: TILT, within: LOCK_WITHIN };
-  for (let tries = 1; tries <= 2 * TRIES; tries += 1) {
-    // One person has 5 monsters on this whole map: with none drawn, up to the nearest, as a player would go.
-    if (!(await walkToView(page, "plains1"))) throw new Error("no monster came into view to lock on to");
-    const sight = await page.evaluate(monsterInView, sightArgs);
-    if (sight?.walk) {
-      const keys = [Math.abs(sight.walk.dx) > 20 ? (sight.walk.dx > 0 ? "ArrowRight" : "ArrowLeft") : null, Math.abs(sight.walk.dy) > 20 ? (sight.walk.dy > 0 ? "ArrowDown" : "ArrowUp") : null].filter(Boolean);
-      console.log(`try ${tries}: no monster near enough and well inside the screen, walking ${keys.join("+")}`);
-      for (const key of keys) await page.keyboard.down(key);
-      // Walk until a monster the tap would take shows: the same test as monsterInView's, leaving out those by the sign.
-      await page.waitForFunction(`(${monsterInView})(${JSON.stringify(sightArgs)})?.tap !== undefined`, null, { timeout: 2000 }).catch(() => {});
-      for (const key of keys) await page.keyboard.up(key);
+  const until = Date.now() + LOCK_LIMIT_MS;
+  let steps = 0;
+  for (let tries = 1; Date.now() < until; ) {
+    const { me, monsters } = await page.evaluate(() => ({ me: window.walkMe, monsters: window.walkMonsters }));
+    const sight = me ? await page.evaluate(monsterInView, sightArgs) : null;
+    if (!sight) {
+      await page.getByTestId("plains-me").waitFor({ state: "attached", timeout: 2000 }).catch(() => {});
       continue;
     }
-    if (!sight?.tap) {
-      console.log(`try ${tries}: you aren't on the screen yet`);
-      await page.getByTestId("plains-me").waitFor({ state: "attached", timeout: 2000 }).catch(() => {});
+    const leaving = byTheSign(me);
+    if (leaving || !sight.tap) {
+      const away = monsters.filter((at) => !byTheSign(at)).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z));
+      const to = leaving || away.length === 0 ? { x: 0, z: 0 } : away[Math.floor(steps / STEPS_EACH) % away.length];
+      const keys = await keysRound("plains1", me, to);
+      for (const key of keys) await page.keyboard.down(key);
+      // A monster the tap would take ends the step early.
+      await page.waitForFunction(`${!leaving} && (${monsterInView})(${JSON.stringify(sightArgs)})?.tap !== undefined`, null, { timeout: STEP_MS }).catch(() => {});
+      for (const key of keys) await page.keyboard.up(key);
+      steps += 1;
       continue;
     }
     await page.mouse.click(sight.tap.x, sight.tap.y);
     const locked = await page.waitForFunction((kept) => (window.ownSeen?.lockedOn ?? null) !== null && Date.now() - window.ownSeen.since >= kept, LOCK_KEPT_MS, { timeout: 3000 + LOCK_KEPT_MS }).then(() => true, () => false);
-    if (locked) return (await seen(page)).lockedOn;
+    if (locked) {
+      console.log(`locked on after ${steps} steps`);
+      return (await seen(page)).lockedOn;
+    }
     const quests = await page.getByTestId("quest-card").isVisible();
     const worldMap = await page.getByTestId("world-map").isVisible();
-    console.log(`try ${tries}: a tap on a monster locked nothing that lasted${quests ? ", the signpost's quests opened" : ""}${worldMap ? ", the World map opened" : ""}`);
+    console.log(`tap ${tries}: a tap on a monster locked nothing that lasted${quests ? ", the signpost's quests opened" : ""}${worldMap ? ", the World map opened" : ""}`);
     if (worldMap) {
       await page.getByTestId("world-map-close").click();
       await page.getByTestId("world-map").waitFor({ state: "detached" });
@@ -165,8 +173,9 @@ const lockAMonster = async (page) => {
       await page.getByTestId("quest-card-close").click();
       await page.getByTestId("quest-card").waitFor({ state: "detached" });
     }
+    tries += 1;
   }
-  throw new Error(`${2 * TRIES} tries locked no monster`);
+  throw new Error(`locked no monster in ${LOCK_LIMIT_MS / 1000} s, ${steps} steps`);
 };
 
 // What else takes a tap near you: each monster's body, and the map's signpost, whose board opens its quests when
