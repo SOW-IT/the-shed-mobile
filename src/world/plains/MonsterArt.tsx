@@ -4,7 +4,7 @@ import Reanimated, { useAnimatedStyle, useDerivedValue, type AnimatedStyle } fro
 import { HAWK_HIGH, isBossKind, isMiniKind, MONSTERS, STOMP_RADIUS, stompOf, topHp, type MoveKind } from "@shared/plains";
 import type { SeenMonster } from "@shared/plainsRoom";
 import { garden, hud, plains as colours } from "../palette";
-import { MonsterLight, moodArtOf, moodPicture, useDusk, useMood } from "./Mood";
+import { MonsterLight, moodArtOf, moodPicture, useDusk, useLitBody, useMood } from "./Mood";
 import { warned } from "./warned";
 import { FOOT_SHADE, MONSTER_ART as ART, type EyeSpot } from "./plainsArt";
 import { TILT } from "./plainsCamera";
@@ -184,7 +184,7 @@ const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, bare = fa
   const mood = useMood();
   const dusk = useDusk();
   const litArt = moodArtOf(mood, kind);
-  const source = moodPicture(mood, kind, { right, flying: winged, dying: state === "back" }) ?? (winged ? (art.flying ?? art.source) : stateArt(kind, state));
+  const source = useLitBody(litArt, moodPicture(mood, kind, { right, flying: winged, dying: state === "back" }) ?? (winged ? (art.flying ?? art.source) : stateArt(kind, state)));
   const boss = isBossKind(kind);
   const named = boss || isMiniKind(kind);
   const title = named ? `${spec.name} Lv. ${level ?? spec.level}` : `Lv. ${level ?? spec.level}`;
