@@ -187,7 +187,8 @@ await run("phone", { viewport: SE, colorScheme: "light" }, async (on) => {
   });
   const as = async (email) => {
     const before = await userNow();
-    const refreshed = before === null ? null : page.waitForResponse((response) => refreshes(response.request()));
+    // There may be none: the app skips the refresh when the next person is in before it starts.
+    const refreshed = before === null ? null : page.waitForResponse((response) => refreshes(response.request()), { timeout: 10_000 }).catch(() => null);
     await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
     // The sign-in screen leaves once it has signed the last person out and this one in.
     await page.waitForURL((url) => !url.pathname.startsWith("/e2e-auth"));
