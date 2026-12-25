@@ -73,6 +73,7 @@ export const GEAR = {
   "dragonscale-plate": { slot: "body", name: "Dragonscale plate", level: 50, price: 260, tier: 8, defence: 19 },
   "sunforged-plate": { slot: "body", name: "Sunforged plate", level: 60, price: 370, tier: 9, defence: 23 },
   "railsteel-plate": { slot: "body", name: "Railsteel plate", level: 70, price: 520, tier: 11, defence: 27 },
+  "lamplighters-coat": { slot: "body", name: "Lamplighter's Coat", level: 50, price: 260, tier: 8, defence: 19, unsold: true },
   // The Runaway Engine's own prize (docs/plains/plans/metro.md, "What you win"): a little better than Railsteel plate,
   // never sold; it sells back for what Railsteel plate does, and has a look of its own (tier 12, soot-black iron).
   "engineers-plate": { slot: "body", name: "Engineer's plate", level: 75, price: 520, tier: 12, defence: 29, unsold: true },

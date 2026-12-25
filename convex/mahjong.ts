@@ -776,6 +776,17 @@ const giveUp = async (ctx: MutationCtx, table: Table, seat: number, now: number)
   await controlChanged(ctx, table._id, now);
 };
 
+/**
+ * Called when an account is deleted, before its coins go: they give up the hand they hold a seat in, so its end can't
+ * write a wallet or a coin record for them again. Any other seat goes as they leave the World.
+ */
+export const giveUpSeatOf = async (ctx: MutationCtx, email: string, now: number) => {
+  const held = await heldSeatOf(ctx, email);
+  if (held?.table.phase !== "playing") return;
+  await giveUp(ctx, held.table, held.seat, now);
+  await dropRoomIfEmpty(ctx, held.table.roomId);
+};
+
 const PLACE_TABLE_CENTRE = (table: MahjongTableId) => {
   const seats = [0, 1, 2, 3].map((i) => seatIn(CAFE_PLACE, `${table}-${i}`)!);
   return { x: seats.reduce((sum, s) => sum + s.x, 0) / 4, z: seats.reduce((sum, s) => sum + s.z, 0) / 4 };

@@ -162,6 +162,9 @@ const MONSTER_SIZE: Record<Exclude<MonsterKind, MiniKind>, Size> = {
   "drain-eel": "mid",
   "rust-centipede": "mid",
   "clockwork-porter": "mid",
+  "cloud-lamb": "mid",
+  "sky-ray": "mid",
+  thunderhead: "mid",
   bull: "big",
   "stone-golem": "big",
   yeti: "big",
@@ -182,6 +185,8 @@ const MONSTER_SIZE: Record<Exclude<MonsterKind, MiniKind>, Size> = {
   "temple-idol": "big",
   "temple-idol-angry": "big",
   "cellar-kettle": "big",
+  "quarry-lantern": "big",
+  "quarry-lantern-blue": "big",
 };
 
 export const hurtOf = (kind: MonsterKind): EffectName => `hurt-${isMiniKind(kind) ? "big" : MONSTER_SIZE[kind]}`;

@@ -36,6 +36,8 @@ import {
   getProfile,
   isAdminProfile,
   leadsACampus,
+  isSignedIn,
+  nameWithoutEmail,
   nextStaffYear,
   optionalEmail,
   optionalProfile,
@@ -43,13 +45,16 @@ import {
   rolesOf,
   roleTitlesForYear,
   roleTitlesFrom,
+  staffLinkId,
 } from "./model";
+import { yearsNow } from "./staffYear";
 import { photoUrl } from "./photo";
 import { teamsFor } from "./teamJobs";
 
 export const me = query({
   args: {},
   handler: async (ctx) => {
+    const { staffYear } = await yearsNow(ctx);
     const caller = await optionalProfile(ctx);
     const email = caller?.email ?? (await optionalEmail(ctx));
     if (!email) {
@@ -58,20 +63,20 @@ export const me = query({
       const photo = await photoUrl(ctx, user, null);
       return {
         email: "",
-        year: currentStaffYear(),
+        year: staffYear,
         name: user.name ?? null,
         photo,
         profile: null,
       };
     }
-    const year = caller?.year ?? currentStaffYear();
+    const year = caller?.year ?? staffYear;
     const settings = await ctx.db
       .query("yearSettings")
       .withIndex("by_year", (q) => q.eq("year", year))
       .first();
 
     const isPraiseManager =
-      caller?.profile.year === currentStaffYear() &&
+      caller?.profile.year === staffYear &&
       (settings?.praiseManagerEmails ?? []).some(
         (managerEmail) => managerEmail.toLowerCase() === email.toLowerCase(),
       );
@@ -114,7 +119,7 @@ export const me = query({
     const mentorship = await ctx.db
       .query("mentorships")
       .withIndex("by_mentorEmail_and_year", (q) =>
-        q.eq("mentorEmail", email).eq("year", currentStaffYear()),
+        q.eq("mentorEmail", email).eq("year", staffYear),
       )
       .first();
     const isAdmin = await isAdminProfile(ctx, profile);
@@ -194,7 +199,7 @@ export const me = query({
 export const nameForEmail = query({
   args: { email: v.string(), year: v.optional(v.number()) },
   handler: async (ctx, args) => {
-    if ((await optionalEmail(ctx)) === null) return null;
+    if ((await optionalProfile(ctx)) === null) return null;
     const year = args.year ?? currentStaffYear();
     const profile = await getProfile(ctx, args.email, year);
     if (profile?.name) return profile.name;
@@ -256,8 +261,21 @@ async function divisionYears(ctx: QueryCtx): Promise<number[]> {
 export const orgChart = query({
   args: { year: v.optional(v.number()) },
   handler: async (ctx, args) => {
-    const thisYear = currentStaffYear();
-    const nextYear = nextStaffYear();
+    const { staffYear: thisYear } = await yearsNow(ctx);
+    const nextYear = thisYear + 1;
+    // Signed out the screen shows its sign-in prompt. Released apps read the chart's fields, so it's empty, not null.
+    if (!(await isSignedIn(ctx))) {
+      return {
+        year: thisYear,
+        availableYears: [thisYear],
+        nextYear: null,
+        roleTitles: {},
+        director: null,
+        staff: [],
+        divisions: [],
+        universities: [],
+      };
+    }
 
     const caller = await optionalProfile(ctx);
     const canSeeNextYear = await viewsAsAdmin(ctx, caller);
@@ -309,9 +327,17 @@ export const orgChart = query({
         user?.name ?? dir?.name ?? profile.name ?? null;
       photoByEmail[profile.email] = await photoUrl(ctx, user, dir);
     }
+    // Without a staff profile the chart is the same, with an id in place of each email.
+    const linkByEmail = new Map<string, string>();
+    if (!caller) {
+      const heads = [...divisions, ...departments].flatMap((d) => (d.headEmail ? [d.headEmail] : []));
+      for (const email of new Set([...profiles.map((p) => p.email), ...heads])) {
+        linkByEmail.set(email, (await staffLinkId(ctx, email)) ?? `staff-${linkByEmail.size + 1}`);
+      }
+    }
     const person = (email: string, role?: string) => ({
-      email,
-      name: nameByEmail[email] ?? null,
+      email: caller ? email : (linkByEmail.get(email) ?? ""),
+      name: caller ? (nameByEmail[email] ?? null) : nameWithoutEmail(nameByEmail[email]),
       photo: photoByEmail[email] ?? null,
       role: role ?? null,
     });
@@ -458,6 +484,8 @@ export const yearStructure = query({
   args: { year: v.number() },
   handler: async (ctx, args) => {
     if ((await optionalEmail(ctx)) === null) return null;
+    // Emails and approval amounts are for people with a staff profile.
+    const onStaff = (await optionalProfile(ctx)) !== null;
     const departments = await ctx.db
       .query("departments")
       .withIndex("by_year_and_name", (q) => q.eq("year", args.year))
@@ -474,19 +502,21 @@ export const yearStructure = query({
       .query("roles")
       .withIndex("by_year_and_name", (q) => q.eq("year", args.year))
       .take(200);
-    const settings = await ctx.db
-      .query("yearSettings")
-      .withIndex("by_year", (q) => q.eq("year", args.year))
-      .first();
+    const settings = onStaff
+      ? await ctx.db
+          .query("yearSettings")
+          .withIndex("by_year", (q) => q.eq("year", args.year))
+          .first()
+      : null;
     return {
       divisions: divisions.map((d) => ({
         name: d.name,
-        headEmail: d.headEmail ?? null,
+        headEmail: (onStaff && d.headEmail) || null,
       })),
       departments: departments.map((d) => ({
         name: d.name,
         division: d.division,
-        headEmail: d.headEmail ?? null,
+        headEmail: (onStaff && d.headEmail) || null,
         colour: d.colour ?? null,
       })),
       universities: universities.map((u) => u.name),

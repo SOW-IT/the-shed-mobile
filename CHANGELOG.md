@@ -8,6 +8,191 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.293] - 2026-12-26
+
+### Changed
+- Browser checks on a pull request are shared out by how long each takes now, so the slowest job of a full run ends about three minutes sooner.
+
+## [2.17.292] - 2026-12-26
+
+### Changed
+- Browser checks on a pull request start sooner: each job builds the app from a cache that `main` saves once a day, and copies its test backend for the second set of checks instead of filling it again.
+
+## [2.17.291] - 2026-12-26
+
+### Added
+- **Insights shows one campus at a time for TWIG.** Pick a campus and every number and name on the page is that campus's leaders. Campus leaders start on their own campus.
+- **Campus leaders who haven't come to a TWIG this staff year are listed under Needs follow-up**, and someone whose last absence was approved leave says so.
+- **TWIG attendance rate by campus.** It's the share of each campus's leaders who came, in place of a count of sign-ins that the biggest campus always led.
+
+### Removed
+- **Insights no longer has a Campuses view for SOW, or a Bars and Lines button.** Weeklies by campus are in General.
+
+### Changed
+- **Insights opens on the latest TWIG and who wasn't there.** It shows how many campus leaders came, then the names of those who didn't: no request, not approved, and approved leave. Earlier TWIGs open the same way underneath.
+- **Insights has four tabs: TWIG, PPN, Weeklies and General.** The campus and year pickers sit at the top of the page, so nothing floats over the names.
+- **Weeklies puts Needs follow-up near the top**, and one chart now shows who came each week with the term before as a line.
+- **PPN is four numbers and one chart** of who came, with last year as a line.
+- **Campus and category labels are easier to read**, most of all in dark mode.
+
+## [2.17.290] - 2026-12-26
+
+### Changed
+- **People and Churches open once you're signed in.** Signed out, each shows the
+  sign-in prompt. Signed in, both list the same people as before.
+- **Opening someone else's profile is for signed-in staff.** Signed in without a
+  staff role this year, the page says "Staff only". Your own profile opens as
+  before.
+
+## [2.17.289] - 2026-12-26
+
+### Fixed
+- The Plains check for your own card no longer fails when the fighter stands by the signpost or can't reach the nearest monster.
+
+## [2.17.288] - 2026-12-26
+
+### Changed
+- **The main test job runs only what a pull request can change.** One that touches nothing in the backend or the shared rules skips most of their tests and their lint. Merges to `main` still run everything.
+
+### Fixed
+- A release goes out as soon as its tests pass, instead of waiting for the last release's screen checks to finish too. On 25 December that held three releases up by 16 to 45 minutes.
+
+## [2.17.287] - 2026-12-26
+
+### Changed
+- **Snakes is played in a hedge garden.** There are flower borders outside the hedge, the snake has markings along its back, and everything good to eat sits on a patch of dug earth. Rocks, pots and the scarecrow don't.
+- **Doubles is played in a seed tray on a potting bench.** The tiles stay plain, with a small leaf in the corner, and 16, 32, 64, 256 and 512 are deeper colours so their numbers are easier to read.
+
+## [2.17.286] - 2026-12-26
+
+### Added
+- **A fourth layer of skills.** Max a layer 3 skill and a new one opens under it, 32 in all, each making that skill stronger in its own way: more damage to hurt monsters, fresh ones or bosses, health back, or a shorter cooldown. Spend class points on it in the Skills window.
+
+## [2.17.285] - 2026-12-26
+
+### Added
+- **The Cloudtop.** A new map for Lv. 70 to 75, up the new north gate on The Mountains 1. Cloud lambs, sky rays and thunderheads live there, with a Big Cloud Lamb now and then. It has five quests, three new drops and its own spot on the World map.
+
+## [2.17.284] - 2026-12-26
+
+### Changed
+- test(plains): lining up on a monster no longer gets stuck by a wall (#1130)
+
+## [2.17.283] - 2026-12-25
+
+### Fixed
+- **Deleting your account during a mahjong hand gives the hand up.** A bot takes the seat and the others play on, as when someone gives up. Before, the end of the hand could save coins for the deleted account.
+
+## [2.17.282] - 2026-12-25
+
+### Changed
+- **Adding a Convex file no longer runs every check.** The list of functions
+  Convex generates (`convex/_generated/api.d.ts`) stopped counting as a change
+  to the whole app. The file that was added decides which screens are checked.
+- **Each browser check job runs two sets of checks at once.** Checks of an app-wide or World change take about half as long.
+- **A new push to a PR starts its tests sooner.** The run it replaces now stops its main test job and Verify web's summary, where they used to run on and hold the new run up.
+
+### Fixed
+- **Absences and announcements follow a new email address.** After someone's email changed, their approved TWIG absences counted as "Absent without leave", and announcements scheduled to them by name skipped them.
+- **Snakes, Crossing, Dash and Slicer can be played offline on the web.** With no connection they said "Couldn't load the garden" unless you had opened them earlier in that visit. What they need now comes with the other offline games.
+- **Checks that play games offline no longer fail by chance.** They cut the connection once the first of the games' files had loaded; now they wait for all of them.
+
+## [2.17.281] - 2026-12-25
+
+### Changed
+- **Opening someone's profile by their email is for signed-in staff.** Anyone
+  else sees the sign-in prompt there. People still open from People and
+  Churches, and your own profile opens as before.
+
+## [2.17.280] - 2026-12-25
+
+### Changed
+- **Signed-in screens reuse what they last loaded.** Most of them looked at the clock to work out the staff year, so the server read everything again each time a screen was opened. The year is now kept in the database.
+
+## [2.17.279] - 2026-12-25
+
+### Changed
+- **Fewer checks for a small database change.** A pull request whose
+  `convex/schema.ts` only adds a table, an optional field, a union member or
+  an index now runs the checks of the screens that use those tables, not
+  every check. A change that can't be traced still runs everything, and
+  `main` still opens every screen after a merge.
+- **Hop is back to its hand-drawn look, in front of the mountains.** The flat inked platforms and the moving ones with their dashed tracks are drawn as they were, with a little more on them: grass and a flower here and there, arrows on the ones that move, and a daisy on each spring. The climber in goggles stays.
+- **Flap's pipes are back, and change colour as you go.** They start green, turn orange as the afternoon warms and are purple by night, with a rim and a shine that show up better after dark.
+- **Stack's bales are simpler again.** They are flat and golden with a few loose straws, over the same farm and sky.
+
+## [2.17.278] - 2026-12-25
+
+### Fixed
+- **Self check-ins left behind by past merges can be repaired.** Merging two members used to leave a phone's self check-ins on the profile that was removed. A one-off repair, run by hand, moves them to the member who was kept.
+
+## [2.17.277] - 2026-12-25
+
+### Fixed
+- **Your World and games follow you to a new email address.** When someone's SOW email changed, their coins, home, farm, Plains character, look, game scores and blocks stayed with the old one.
+
+## [2.17.276] - 2026-12-25
+
+### Fixed
+- **Long lists no longer stop partway.** Older completed requests couldn't be reached on a big monitor, and a filtered Audit or Events list in Attendance could stop at a spinner. Those two now have a Load more button.
+- **The tests on `main` pass again.** One asked the map layout check to visit The Terraces, which are not open yet.
+
+## [2.17.275] - 2026-12-25
+
+### Changed
+- **Deleting your account also deletes the grievances you raised.** Their history and the notifications about them go too. Ones you sent without signing in stay.
+
+## [2.17.274] - 2026-12-25
+
+### Changed
+- **The Plains: The Mountains 3's lighting is now built so that other areas can each have their own.** Nothing looks different yet.
+- **Getting ready for a new Plains area, The Blossom Terraces (Lv. 34 to 42).** Its four maps are built, with their walls, stairs and streams, each at its own time of day from a spring morning to a lantern-lit night. It stays closed until it is finished: the servers turn everyone away.
+- **Staff details.** Staff emails in the Org Chart and its search, the staff structure, church directory and grievances are for people with a staff profile, and so are the Director approval amounts. The Org Chart stays open to everyone, with names, photos, roles and each person's page.
+- **The Director's stand-in.** Only admins set it. The Finance Head still sets everyone else's.
+- **Mini bosses are ready for the areas that get new lighting.** On a lit map they are drawn with the same light as the monster they grew from. No lit map has a mini boss yet, so nothing looks different today.
+
+## [2.17.273] - 2026-12-25
+
+### Changed
+- **Pull requests are checked faster.** The browser checks open a built copy of the app instead of the development server, and an app-wide change opens each screen once.
+- **A PR runs only the game tests its change reaches.** The tests that play whole games out ran on every PR, even one that only touched a form. `main` still runs them all.
+
+### Fixed
+- **The test data loader can't be pointed at a backend that isn't local.** It reads its settings as the Convex command line does, and refuses when they could mean two backends.
+
+## [2.17.272] - 2026-12-25
+
+### Changed
+- **The main test job is quicker.** The café, golf and boss games that tests play out in full no longer run with coverage, which made them several times slower.
+
+### Fixed
+- **Hop's scrolling check no longer fails on a slow machine.** It waits for
+  the start screen's pictures to arrive before it checks that nothing on that
+  screen redraws. What it allows is the same.
+- **A release waits up to three hours for its tests.** It gave up after one when GitHub's machines were busy, and it then had to be started again by hand.
+- **Three Plains checks no longer fail by chance.** The level-up check's test players had their winning kill refused by the save, a walk to a gate gave up while the next place was still fading in, and the check of all 20 map layouts ran out of time on a slow machine, so it is now two checks of ten maps. Players weren't affected.
+
+## [2.17.271] - 2026-12-25
+
+### Added
+- **The Dark Quarry.** A new dungeon for parties of 2 to 4 at Lv. 50 or higher. Talk to Wilfred Teh in The Lantern Camp to clear 3 rooms of cave monsters and face The Lamplighter. Beat the wisps when its shutters close, and look out for its blue flame. The first win each day pays the most of any dungeon, with a rare chance of the Lamplighter's Coat.
+
+### Fixed
+- Tapping a player who wears a prize from a newer version of the app no longer crashes an older one.
+- **For developers: two Metro checks no longer fail by chance.** The fighter walks back onto a train's doors when a rat bumps it off, and waits for a train by the middle of the line instead of on its edge.
+
+## [2.17.270] - 2026-12-25
+
+### Changed
+- **The nightly Insights rebuild reads far less.** The campus numbers kept for the BigQuery reports are rebuilt once a week, the night before those reports load, instead of every night.
+- **The weekly Convex usage check shows where the usage comes from.** It counts what is written as well as what is read, and lists the 25 functions that use the most.
+- Tests: every database table now says what deleting an account does with it, so a new table can't be left out of account deletion unnoticed.
+
+### Fixed
+- **Party dungeons keep their bosses matched to the party.** When someone leaves and comes back, the boss has the right health for everyone there.
+- **Event forms follow you to a new email address.** A Marketing, Risk or Finance form you sent in still counts as yours after your SOW email changes.
+- **Receipts and bank details are harder to get wrong.** A receipt file stays with the person you added it for, a BSB needs all 6 digits, and deleting a saved account asks first.
+
 ## [2.17.269] - 2026-12-25
 
 ### Fixed

@@ -2,7 +2,7 @@ import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native"
 import { avalancheLanes, BOULDER_RADIUS, flightOf, flyHigh, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, isMiniKind, plainKind, markShape, moveSpecFor, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap, type Shot } from "@shared/plains";
 import { plains as colours } from "../palette";
 import { THROW_FOLLOW_MS } from "./monsterPose";
-import { MONSTER_ART, SPOIL_ART, SUGAR_CUBE } from "./plainsArt";
+import { MONSTER_ART, SPOIL_ART, SUGAR_CUBE, LIT_LAMP } from "./plainsArt";
 import { depthOf, laneOnScreen, TILT, type PlainsCamera } from "./plainsCamera";
 import { Streak } from "./fxParts";
 import { warned } from "./warned";
@@ -13,6 +13,8 @@ const COCONUT = require("../../../assets/images/plains/coconut.png") as ImageSou
 const COCONUT_SIZE = 0.38;
 const BOULDER = require("../../../assets/images/plains/boulder.png") as ImageSourcePropType;
 const SAND_CLUMP = require("../../../assets/images/plains/sand-clump.png") as ImageSourcePropType;
+const GUST = require("../../../assets/images/plains/gust.png") as ImageSourcePropType;
+const BOLT = require("../../../assets/images/plains/bolt.png") as ImageSourcePropType;
 /** What a monster throws: a coconut, or one of SHOT_ART, with dust off its hand instead of a leaf. */
 type ShotArt = { source: ImageSourcePropType; size: number; leaf: boolean };
 const COCONUT_SHOT: ShotArt = { source: COCONUT, size: COCONUT_SIZE, leaf: true };
@@ -26,8 +28,12 @@ const SHOT_ART: Partial<Record<MonsterKind, ShotArt>> = {
   "idol-fire": { source: SPOIL_ART["wisp-ember"], size: 0.6, leaf: false },
   "temple-idol": { source: BOULDER, size: 0.62, leaf: false },
   "cellar-kettle": { source: SUGAR_CUBE, size: 0.42, leaf: false },
+  "quarry-lantern": { source: LIT_LAMP, size: 0.62, leaf: false },
+  "quarry-lantern-blue": { source: LIT_LAMP, size: 0.7, leaf: false },
   "temple-idol-angry": { source: SPOIL_ART["wisp-ember"], size: 0.75, leaf: false },
   "fuse-sprite": { source: SPOIL_ART["wisp-ember"], size: 0.36, leaf: false },
+  "sky-ray": { source: GUST, size: 0.8, leaf: false },
+  thunderhead: { source: BOLT, size: 0.55, leaf: false },
 };
 const shotArtOf = (kind: MonsterKind) => {
   const art = SHOT_ART[plainKind(kind)] ?? COCONUT_SHOT;

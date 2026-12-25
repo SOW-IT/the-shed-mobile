@@ -23,8 +23,10 @@ import {
   JOBS,
   pathReset,
   upgradeFrom,
-  type JobSkillId,
+  treeName,
+  type TreeId,
 } from "@shared/plainsJobs";
+import { isMasteryId } from "@shared/plainsMasteries";
 import { WILFRED } from "@shared/world";
 import { glass, gold, hud, plains as colours } from "../palette";
 import { KEEPER_JOB, type Keeper } from "../shopTabs";
@@ -54,7 +56,7 @@ export const ClassTab = ({
   const resetPath = useMutation(api.plains.resetPath);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<"choose" | "reset" | JobSkillId | null>(null);
+  const [confirm, setConfirm] = useState<"choose" | "reset" | TreeId | null>(null);
 
   const npcJob = KEEPER_JOB[keeper];
   const spec = JOBS[npcJob];
@@ -68,12 +70,12 @@ export const ClassTab = ({
   // The paths taken, each upgrade and each layer 3 (docs/plains/plans/skills-layer3.md, Q7): Wilfred switches them for 50 coins a layer.
   const learned = classLearnedOf(mine?.jobSkills, mine?.jobUpgrades, currentJob, mine?.classRanks);
   const paths = learned.flatMap(({ id }) => {
-    if (!isJobSkillId(id) || upgradeFrom(id) === undefined) return [];
+    if (!isMasteryId(id) && (!isJobSkillId(id) || upgradeFrom(id) === undefined)) return [];
     const reset = pathReset(learned, id);
     return reset ? [{ id, ...reset }] : [];
   });
   const switching = confirm !== null && confirm !== "choose" && confirm !== "reset" ? (paths.find((path) => path.id === confirm) ?? null) : null;
-  const pathWords = (gone: JobSkillId[]) => gone.map((id) => JOB_SKILL_TABLE[id].name).join(" and ");
+  const pathWords = (gone: TreeId[]) => gone.map(treeName).join(", ").replace(/, ([^,]+)$/, " and $1");
 
   // A second tap before `busy` re-renders would send the mutation again, and its refusal ("You haven't learned Claw
   // Barrage.") would replace the first one's success (Fable on #1013): the ref holds it at once.
@@ -206,7 +208,7 @@ export const ClassTab = ({
                     look={styles.pathRow}
                     dim={busy || balance < path.coins}
                   >
-                    <Text style={styles.pathName} numberOfLines={1}>{`${isLayer3(path.id) ? "Layer 3" : "Layer 2"}: ${pathWords(path.gone)}`}</Text>
+                    <Text style={styles.pathName} numberOfLines={1}>{`${isMasteryId(path.id) ? "Mastery" : isLayer3(path.id) ? "Layer 3" : "Layer 2"}: ${pathWords(path.gone)}`}</Text>
                     <View style={styles.price}>
                       <GoldCoin size={14} />
                       <Text style={styles.priceText}>{path.coins}</Text>
@@ -315,7 +317,7 @@ export const ClassTab = ({
           <PopIn style={styles.confirmCard} accessibilityViewIsModal>
             <Text style={styles.confirmTitle} accessibilityRole="header">{`Reset ${pathWords(switching.gone)}?`}</Text>
             <Text style={styles.confirmBody}>
-              {`${switching.points} class ${switching.points === 1 ? "point comes" : "points come"} back to spend again.${isLayer3(switching.id) ? "" : ` The other path from ${JOB_SKILL_TABLE[upgradeFrom(switching.id) ?? switching.id].name} opens.`}`}
+              {`${switching.points} class ${switching.points === 1 ? "point comes" : "points come"} back to spend again.${isMasteryId(switching.id) || isLayer3(switching.id) ? "" : ` The other path from ${JOB_SKILL_TABLE[upgradeFrom(switching.id) ?? switching.id].name} opens.`}`}
             </Text>
             <View style={styles.confirmLine}>
               <Text style={styles.detail}>Price</Text>
@@ -338,7 +340,7 @@ export const ClassTab = ({
               <TapBox
                 onPress={() => {
                   setConfirm(null);
-                  void run(async () => (await resetPath({ skill: switching.id }), `${pathWords(switching.gone)} reset. Spend the points in Skills.`));
+                  void run(async () => (await resetPath({ skill: switching.id, showsMasteries: true }), `${pathWords(switching.gone)} reset. Spend the points in Skills.`));
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={`Reset ${pathWords(switching.gone)} for ${switching.coins} coins`}

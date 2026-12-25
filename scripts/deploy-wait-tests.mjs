@@ -25,17 +25,18 @@ import { appendFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { testsVerdict, upstreamVerdict } from "./lib/deployChain.mjs";
 
-// ci runs about 10 minutes, after up to 15 waiting for one of the 20 runners
-// the repository shares (22-25 Dec 2026).
-const WAIT_MINUTES = 60;
+// ci runs about 10 minutes, after waiting for one of the 20 runners the
+// repository shares. That took over an hour with ten pull requests queued
+// (25 Dec 2026), so at 60 this gave up on 2.17.269 four minutes before its
+// tests passed. The workflows' own limits (190) are longer, so this is what gives
+// up, and it says why.
+const WAIT_MINUTES = 180;
 // ci takes about 10 minutes, so the first looks are the likeliest to be early.
 // Up to 5 calls a look, out of the budget the whole repository's jobs share.
 const LOOK_EVERY_MS = 30_000;
 const SLOW_LOOK_EVERY_MS = 60_000;
 const SLOW_AFTER_MINUTES = 15;
 const CALL_TIMEOUT_MS = 20_000;
-/** A run in one of these has no job to ask about yet. */
-const NOT_STARTED = ["queued", "waiting", "pending", "requested"];
 
 const sha = process.env.DEPLOYED_SHA;
 const repo = process.env.GITHUB_REPOSITORY;
@@ -63,11 +64,9 @@ const look = () => {
     if (follows) return follows;
   }
   const runs = list(`repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${sha}&branch=main&event=push&per_page=100`, "workflow_runs");
-  return testsVerdict({
-    sha,
-    mainSha,
-    runs: runs.map((run) => ({ ...run, jobs: NOT_STARTED.includes(run.status) ? [] : jobsOf(run.id) })),
-  });
+  // Whatever a run's status: GitHub calls one "pending" while its screen sweep waits for the last release's, though
+  // its ci has finished. 2.17.285 waited 20 minutes that way, and was overtaken (25 Dec 2026).
+  return testsVerdict({ sha, mainSha, runs: runs.map((run) => ({ ...run, jobs: jobsOf(run.id) })) });
 };
 
 const wait = async () => {

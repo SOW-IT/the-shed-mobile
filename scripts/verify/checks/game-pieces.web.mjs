@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 // What's in play in the painted games always shows, and Reduce Motion is kept:
 // - With every game picture held back, Shooter's plane, enemies, carrier's
-//   mark, pickups and mini bosses, Mystic Man, his hanging vines (all three stems, as far as they can hit him) and
-//   Hop's ledges, Slicer's pieces and cut halves (hazards told apart from
-//   produce) and Crossing's vehicles, planks and lily pads are plain shapes.
-//   Once the pictures come, the shapes go. On a slow connection they were once
-//   invisible, and an enemy you can't see still hits you (#1064).
+//   mark, pickups and mini bosses, Mystic Man, his hanging vines (all three stems, as far as they can hit him),
+//   Hop's platforms, Stack's bales, Slicer's pieces and cut halves (hazards told apart from
+//   produce), Crossing's vehicles, planks and lily pads, and Snakes' head,
+//   food, golden food, snail, obstacles and garden are plain shapes.
+//   Once the pictures come, the shapes go, except Hop's and Stack's: those are
+//   the pieces themselves, so they are only photographed again. On a slow
+//   connection pieces were once invisible, and an enemy you can't see still
+//   hits you (#1064).
 //   Blocked pictures leave the shapes up, as the twin vines show.
 // - Shooter's stars and cloud move during a run, and hold still with Reduce
 //   Motion on.
@@ -30,9 +33,10 @@ const failures = [];
  * Runs in the page: how many of these pieces there are, and how many have a
  * coloured shape over most of them (Mystic Man's cape alone is always there).
  * With `stems`, that many thin shapes instead, each at least nine tenths as
- * long as the piece. With `gone`, whether none has a shape any more.
+ * long as the piece. With `layers`, one shape for each picture the piece is
+ * made of. With `gone`, whether none has a shape any more.
  */
-const countPlain = ([query, stems, gone]) => {
+const countPlain = ([query, stems, layers, gone]) => {
   const found = [...document.querySelectorAll(query)];
   const plain = found.filter((piece) => {
     const box = piece.getBoundingClientRect();
@@ -41,7 +45,7 @@ const countPlain = ([query, stems, gone]) => {
       const { width, height } = el.getBoundingClientRect();
       return Number(alpha) > 0 && (stems > 0 ? el !== piece && height > box.height * 0.9 : width * height > box.width * box.height * 0.4);
     });
-    return coloured.length >= Math.max(1, stems);
+    return coloured.length >= Math.max(1, stems, gone ? 1 : layers);
   }).length;
   return gone ? found.length > 0 && plain === 0 : { all: found.length, plain };
 };
@@ -57,6 +61,9 @@ const hazardsApart = () => {
   return hazards.length > 1 && produce.length > 1 && hazards.every((s) => !s.round && s.edged) && produce.every((s) => s.round && s.edged);
 };
 
+/** What's good to eat in Snakes lies on a patch of soil, which has a shape of its own. */
+const ON_SOIL = /snakes-(food|golden|snail)"/;
+
 const GAMES = [
   { game: "shooter", start: "ArrowLeft", selectors: ['[data-testid="shooter-plane"]', '[data-testid="shooter-enemy"]'] },
   { game: "shooter", query: "?preview=carrier", still: true, selectors: ['[data-testid="shooter-enemy"]', '[data-testid="shooter-mark"]'] },
@@ -64,15 +71,20 @@ const GAMES = [
   { game: "shooter", query: "?preview=gunship", still: true, selectors: ['[data-testid="shooter-enemy"]'] },
   { game: "shooter", query: "?preview=tempest", still: true, selectors: ['[data-testid="shooter-enemy"]'] },
   { game: "runner", selectors: ['[data-testid="runner-man"]'] },
-  { game: "hop", selectors: ['[data-testid="hop-platform-normal"]'] },
+  { game: "hop", query: "?preview=climb1k", still: true, own: true, selectors: ['[data-testid^="hop-platform-"]'] },
+  { game: "stack", own: true, selectors: ['[data-testid="stack-top"]', '[data-testid="stack-moving"]'] },
   { game: "slicer", query: "?preview=late", still: true, test: hazardsApart, selectors: ['[data-testid^="slicer-piece-"]', '[data-testid="slicer-piece-gnome"]', '[data-testid="slicer-half"]'] },
   { game: "slicer", query: "?preview=combo", still: true, selectors: ['[data-testid="slicer-piece-golden"]'] },
   { game: "crossing", query: "?preview=water", still: true, selectors: ['[data-testid="crossing-vehicle"]', '[data-testid="crossing-plank"]', '[data-testid="crossing-lily"]'] },
+  { game: "snakes", query: "?preview=obstacles", still: true, selectors: ['[data-testid="snakes-head"]', '[data-testid="snakes-food"]', '[data-testid^="snakes-obstacle-"]', '[data-testid="snakes-garden"]'] },
+  { game: "snakes", query: "?preview=golden", still: true, selectors: ['[data-testid="snakes-golden"]'] },
+  { game: "snakes", query: "?preview=snail", still: true, selectors: ['[data-testid="snakes-snail"]'] },
+  { game: "snakes", selectors: ['[data-testid="snakes-badge"]'] },
   { game: "runner", query: "?preview=hang", still: true, stems: 3, selectors: ['[data-testid="obstacle-hang"]'] },
   { game: "runner", query: "?preview=twin", still: true, stems: 3, blocked: true, selectors: ['[data-testid="obstacle-twin"]'] },
 ];
 
-const heldBack = async ({ game, query = "", start, still = false, stems = 0, blocked = false, test, selectors }) => {
+const heldBack = async ({ game, query = "", start, still = false, stems = 0, blocked = false, own = false, test, selectors }) => {
   const page = await browser.newPage({ ...PINNED, viewport: { width: 430, height: 900 } });
   page.setDefaultTimeout(TIMEOUT_MS);
   const name = `${game}${query.replace(/\W+/g, "-")}`;
@@ -95,7 +107,7 @@ const heldBack = async ({ game, query = "", start, still = false, stems = 0, blo
         failures.push(`${game}: no ${selector} came`);
         continue;
       }
-      const { all, plain } = await page.evaluate(countPlain, [selector, stems, false]);
+      const { all, plain } = await page.evaluate(countPlain, [selector, stems, ON_SOIL.test(selector) ? 2 : 1, false]);
       if (plain < all) failures.push(`${game}: ${all - plain} of ${all} ${selector} can't be seen before their pictures load`);
     }
     if (test && !(await page.evaluate(test))) failures.push(`${game}: ${test.name} fails before the pictures load`);
@@ -103,9 +115,15 @@ const heldBack = async ({ game, query = "", start, still = false, stems = 0, blo
     if (held === 0) failures.push(`${game}: no picture was held back, so nothing was tested`);
     if (blocked) return;
     release();
+    // Hop's platforms and Stack's bales are coloured shapes themselves, with only light touches from pictures.
+    if (own) {
+      await page.waitForLoadState("networkidle").catch(() => {});
+      await page.screenshot({ path: `${OUT}/${name}-loaded.png` });
+      return;
+    }
     // In a run only the first piece is sure to stay; a preview keeps them all.
     for (const kept of still ? selectors : selectors.slice(0, 1)) {
-      const gone = await page.waitForFunction(countPlain, [kept, stems, true], { timeout: 15_000 }).then(() => true, () => false);
+      const gone = await page.waitForFunction(countPlain, [kept, stems, 1, true], { timeout: 15_000 }).then(() => true, () => false);
       if (!gone) failures.push(`${game}: ${kept} is still a plain shape after its picture came`);
     }
     await page.screenshot({ path: `${OUT}/${name}-loaded.png` });

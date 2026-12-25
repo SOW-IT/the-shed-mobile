@@ -65,13 +65,13 @@ import { isUltimateId, meterFull, ultimateLastsMs, GALE } from "../../../shared/
 import { afterRelease, firstHitMs, flashedBy, holdOver, keptAfterShown, keptWhileHeld, landsAtLungeEnd, leadOf, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
-import { blinkOwn, bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, safeAfterRush, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
+import { heldByRoom, blinkOwn, bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, safeAfterRush, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
 import { barHp, cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, skillKnock, stepStrike, type KnownHp, type Snapshot, type Strike } from "./smooth";
 import type { DungeonReward, DungeonSeen } from "../../../shared/plainsDungeon";
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
-import { type JobSkillId, leapOf, isLeapSkill, basicKnockbackOf, castCooldownOf, castPace, heldPace, spinsWhileHeld, flurryFirmUntil, isBackstab, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isPinShot, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, rankFromOld, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
+import { type JobSkillId, leapOf, isLeapSkill, basicKnockbackOf, learnedCooldownOf, castPace, heldPace, spinsWhileHeld, flurryFirmUntil, isBackstab, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isPinShot, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, rankFromOld, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { aimsCircle } from "../../../shared/plainsGroundAim";
@@ -625,7 +625,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const heldSlows = heldSpin ? heldPace(localCharged) : 1;
       // Rallying Cry from another player: quicker while it lasts.
       const rally = newest.rallyUntil !== undefined && newest.rally !== undefined ? { until: newest.rallyUntil, more: newest.rally } : null;
-      own = moveOwn(own, { map, stick: seenMe.dead || quietFor >= AWAY_MS ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + swingDuration) || (localCharge !== null && !heldSpin) || rootedNow, job: myJob, pace: walkPace({ ...ultNow, chilledUntil: newest.chilledUntil, rally }, now) * castSlows * heldSlows }, local);
+      own = moveOwn(own, { map, held: heldByRoom({ dead: seenMe.dead, away: newest.away }, quietFor), stick: seenMe.dead || quietFor >= AWAY_MS ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + swingDuration) || (localCharge !== null && !heldSpin) || rootedNow, job: myJob, pace: walkPace({ ...ultNow, chilledUntil: newest.chilledUntil, rally }, now) * castSlows * heldSlows }, local);
       const dt = Math.min(0.1, elapsed / 1000);
       for (const [monster, until] of gone) if (local > until) gone.delete(monster);
       for (const [monster, flash] of flashes) if (local - flash.at > FLASH_KEEP_MS) flashes.delete(monster);
@@ -738,11 +738,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           charge(null, null);
           if (held < chargeNeeds(skill) || ask.phase === "drop") {
             // Tempest has spun from the moment it was held, so the room starts its cooldown however the hold ends.
-            if (spinsWhileHeld(skill)) readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
+            if (spinsWhileHeld(skill)) readyAt = { ...readyAt, [skill]: now + learnedCooldownOf(jobLearned, skill, level) };
             put(ws0, { t: "skill", skill, phase: "cancel", ...timing(), at: Date.now() });
             continue;
           }
-          readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
+          readyAt = { ...readyAt, [skill]: now + learnedCooldownOf(jobLearned, skill, level) };
           const stab = isLungeStab(skill) ? jobMotion(skill, level, { ...me, lockedOn }, heading, now, shownMonsters) : null;
           localCast = { skill, at: now, heading, level, landed: firstHitMs(skill) === null, ...(stab ? { moveMs: stab.moveMs } : {}) };
           // Tempest's sound played as its spin began, with the hold (below).
@@ -791,7 +791,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (needsTarget(skill) && !motion?.target) continue;
         const castHeading = motion ? motion.heading : heading;
         localSwing = { at: null, lastEnd: now };
-        readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
+        readyAt = { ...readyAt, [skill]: now + learnedCooldownOf(jobLearned, skill, level) };
         localCast = { skill, at: now, heading: castHeading, level, landed: firstHitMs(skill) === null, ...(motion && isRushSkill(skill) ? { moveMs: motion.moveMs } : {}) };
         playEffect(SKILL_SOUND[skill], 1, true);
         safeUntil = safeAfterRush(skill, motion?.moveMs ?? 0, now, safeAfterCast(skill, level, now, safeUntil));
@@ -880,7 +880,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (away) ws.close();
         else {
           const version = appVersion();
-          put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}), ...(version ? { appVersion: version } : {}), upgrades: true, upgradeSet: UPGRADE_SET, delta: true, party: true, ultimates: true, bosses: true, minis: true, flyers: true, calmMountains: true, layout: layoutRound(map) });
+          put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}), ...(version ? { appVersion: version } : {}), upgrades: true, upgradeSet: UPGRADE_SET, delta: true, party: true, ultimates: true, bosses: true, minis: true, flyers: true, calmMountains: true, prizes: true, layout: layoutRound(map) });
         }
       };
       ws.onmessage = (event) => {

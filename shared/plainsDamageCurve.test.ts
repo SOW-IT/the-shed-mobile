@@ -47,6 +47,7 @@ const HP_ON_23_DEC: Partial<Record<MonsterKind, number>> = {
   "crystal-crab": 38318, "boulder-bug": 46878, "cave-wisp": 60845, spiderling: 69636, "crystal-spider": 446261,
   "tunnel-rat": 85241, "lamp-moth": 90726, "drain-eel": 96006, "track-cricket": 122965, "rust-centipede": 130650,
   "clockwork-porter": 138706, "fuse-sprite": 147525, "runaway-engine": 751825,
+  "cloud-lamb": 122965, "sky-ray": 133445, thunderhead: 147525,
 };
 const fightHit = (level: number, build: Build) => basicHit(level, build) * treePower(level);
 
@@ -93,7 +94,7 @@ describe("basic hits to kill a monster around your level", () => {
   });
 
   test("the yardstick: a Lv. 47 player fights the scorpion, a Lv. 50 one the glow-worm (The Caverns 1), a Lv. 35 one the stone golem, with the Lv. 40, 50 and 30 weapons; from Lv. 52 the sand worm, The Caverns' pale newt at 53 and crystal crab at 56, the vulture at 57, the boulder bug from 58, the cave wisp at 61 and the spiderling from 63, with the Lv. 60 weapon from 60; The Metro 1's tunnel rat from 66, The Metro 2's lamp moth at 68 and drain eel from 69, with the Lv. 70 weapon from 70; The Metro 3's track cricket at 71 and rust centipede from 72", () => {
-    expect([5, 15, 25, 35, 47, 50, 52, 53, 56, 57, 58, 61, 63, 65, 66, 67, 68, 69, 70, 71, 72, 73].map(foeOf)).toEqual(["red-snail", "ribboned-pig", "bat", "stone-golem", "scorpion", "glow-worm", "sand-worm", "pale-newt", "crystal-crab", "vulture", "boulder-bug", "cave-wisp", "spiderling", "spiderling", "tunnel-rat", "tunnel-rat", "lamp-moth", "drain-eel", "drain-eel", "track-cricket", "rust-centipede", "rust-centipede"]);
+    expect([5, 15, 25, 35, 47, 50, 52, 53, 56, 57, 58, 61, 63, 65, 66, 67, 68, 69, 70, 71, 72, 73].map(foeOf)).toEqual(["red-snail", "ribboned-pig", "bat", "stone-golem", "scorpion", "glow-worm", "sand-worm", "pale-newt", "crystal-crab", "vulture", "boulder-bug", "cave-wisp", "spiderling", "spiderling", "tunnel-rat", "tunnel-rat", "lamp-moth", "drain-eel", "drain-eel", "track-cricket", "rust-centipede", "sky-ray"]);
     expect([5, 15, 35, 47, 50, 59, 60, 69, 70].map((level) => bestWeapon(level, level < JOB_MIN_LEVEL ? "beginner" : "warrior"))).toEqual(["bronze-sword", "apprentice-greatsword", "champion-greatsword", "warlord-greatsword", "dragonslayer-greatsword", "dragonslayer-greatsword", "sunforged-greatsword", "sunforged-greatsword", "railsteel-greatsword"]);
   });
 

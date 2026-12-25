@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { expToNext, MAX_LEVEL, maxHp } from "@shared/plains";
-import { BARE, type Equipped } from "@shared/plainsGear";
+import { gearSeen, type Equipped } from "@shared/plainsGear";
 import { learnedOf, SKILLS } from "@shared/plainsSkills";
 import { classLearnedOf, jobOf, JOBS, jobSkillLevel, jobSkillRow, jobSlotsOf, type CastSkill } from "@shared/plainsJobs";
 import type { SeenFighter } from "@shared/plainsRoom";
@@ -32,7 +32,7 @@ type Props = {
  */
 export const FighterCard = ({ fighter, mine = false, party, onProfile, onClose }: Props) => {
   const card = useQuery(api.plains.fighterCard, { fighter: fighter.id });
-  const gear: Equipped = fighter.gear ?? BARE;
+  const gear: Equipped = gearSeen(fighter.gear);
   const top = maxHp(fighter.level, fighter.job);
   const hp = fighter.dead ? 0 : Math.max(0, Math.min(top, fighter.hp));
   const need = expToNext(fighter.level);

@@ -1,9 +1,11 @@
-# Insights → Attendance (metrics dashboard)
+# Insights: General, and the attendance Snapshots
 
-> From 2.5.0 a **campus**'s view is built from its weekly meetings instead:
-> see [weekly-insights.md](weekly-insights.md). What follows now describes the
-> org-wide **SOW** view, the only Snapshots the app reads (campus Snapshots
-> are still built each night, for BigQuery).
+> Insights → **Weeklies** is built from weekly meetings
+> ([weekly-insights.md](weekly-insights.md)) and **TWIG** and **PPN** from
+> their own query ([sow-insights.md](sow-insights.md)). What follows describes
+> **General**, and the Snapshots behind the old Attendance → SOW → Campuses
+> view. No current app shows that view: `attendanceMetrics.view` stays for
+> phones on an older bundle, and the Snapshots also feed BigQuery.
 
 A leader-facing dashboard that turns raw sign-in data into trends and gentle
 follow-up prompts for a sub-group and time range.
@@ -11,8 +13,9 @@ follow-up prompts for a sub-group and time range.
 - **UI (server-driven):** `api.attendanceMetrics.view` returns the tab as a
   list of typed blocks (`cards`, `bars`, `breakdown`, `followUps`, `label`,
   `heading`, `updated`, `empty`), laid out by `shared/attendanceMetricsView.ts`.
-  `src/components/attendance/MetricsTab.tsx` only draws each block type and
-  skips types it doesn't know, so what the tab shows, its wording and its
+  `src/components/attendance/InsightsBlocks.tsx` only draws each block type and
+  skips types it doesn't know (`bars`, `stacked` and `followUps` are drawn by
+  older apps only), so what the tab shows, its wording and its
   order change with a **Convex deploy**, not an app release. The range presets
   come from `api.attendanceMetrics.rangeOptions` the same way. A brand-new
   block type still needs an app release before it appears.
@@ -43,8 +46,7 @@ follow-up prompts for a sub-group and time range.
 - **General's charts** for those four series are staff and student leader bars
   side by side with Overall as a line over them (the `multiBars` block's
   `line`), with `%` on the Retention and Served 2+ years axes (`unit`).
-  General has no bars/lines switch: it always draws bars. The app still sends
-  `lines: true`, which the server ignores since 2.10.0.
+  The app still sends `lines: true`, which the server ignores since 2.10.0.
 - **Weeklies average by campus** is bucketed by Sydney calendar year (the
   chart says so) and follows the weekly Insights' `jointWeeklies` setting:
   off, a weekly shared by several campuses counts for none of them, like the
@@ -61,11 +63,15 @@ The dashboard never scans attendance history on the device. Snapshots are
 rebuilt by one cron, fanning out one bounded recompute per sub-group:
 
 - **Nightly rebuild** (`attendance metrics daily rebuild`, **16:06 UTC ≈
-  02:06–03:06 Sydney**) — `recomputeAll` recomputes **SOW and every campus**
-  for the current staff year. The app reads only the SOW snapshots; each
-  campus's Insights are built from its weeklies since 2.5.0 (see
-  [weekly-insights.md](weekly-insights.md)), and the campus snapshots feed the
-  BigQuery `insights_*` report views. Roll-call and event changes therefore show up in
+  02:06–03:06 Sydney**) — `recomputeAll` recomputes **SOW** for the
+  current staff year, and **every campus** on Saturday's run. The app reads
+  only the SOW snapshots; each campus's Insights are built from its weeklies
+  since 2.5.0 (see [weekly-insights.md](weekly-insights.md)). The campus
+  snapshots feed the BigQuery `insights_*` report views, loaded from the
+  weekly backup (`convex-backup.yml`, Sundays at 15:17 UTC), so building them
+  the other six nights read about 6 MB a night for nobody. Before loading a
+  backup taken on another day, run `recomputeAll` by hand: that always
+  rebuilds the campuses. Roll-call and event changes therefore show up in
   Insights the next morning, not within minutes; the trade-off is that the
   backend no longer re-reads a megabyte of snapshots every 15 minutes.
 - **Rollover** — the October 1 prefill job (`prefillNextStaffYear`) kicks a
@@ -141,8 +147,8 @@ reason (at risk → lapsed → declining → newcomer-no-return → re-engaged).
 - **SOW:** under **Weeklies**, the weeklies average for each campus over the
   chosen range (from each campus's recent weeklies); under **SOW events**,
   Average per event, People and New people.
-  There's no follow-up list at org level. From 2.9.0 this is the **Campuses**
-  tab; TWIG and PPN have their own tabs ([sow-insights.md](sow-insights.md)).
+  There's no follow-up list at org level. Only apps from before Insights had
+  a TWIG, PPN, Weeklies and General tab show this.
 - **A campus (before 2.5.0, historical):** three numbers, one chart and Needs
   follow-up, from these Snapshots. A campus is now its weeklies view; see
   [weekly-insights.md](weekly-insights.md).

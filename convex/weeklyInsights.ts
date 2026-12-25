@@ -86,7 +86,7 @@ const GATHER_CHUNK = 20;
 const PEOPLE_CHUNK = 300;
 const INDEX_WEEKLIES_WEEKS = 60;
 const NEVER = Number.MAX_SAFE_INTEGER;
-export const VIEW_VERSION = 8;
+export const VIEW_VERSION = 9;
 
 export async function readSettings(
   ctx: QueryCtx

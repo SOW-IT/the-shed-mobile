@@ -5,12 +5,14 @@ import {
   computeTwig,
   isRunning,
   isSowMode,
+  leaderCampuses,
   roleIn,
   sowModeOf,
   type SowEvent,
   type SowPeople,
 } from "./sowInsights";
 import { buildPpnBlocks, buildTwigBlocks } from "./sowInsightsView";
+import { twigAttendance } from "./twigAbsence";
 import type { WeeklyPerson } from "./weeklyInsights";
 import type { WeeklyBlock } from "./weeklyInsightsView";
 
@@ -80,10 +82,6 @@ describe("TWIG", () => {
     expect(result.last).toBeNull();
     expect(result.lastLabel).toBeNull();
     expect(result.followUp.map((r) => r.key)).toEqual(["a", "c"]);
-    expect(result.byCampus).toEqual([
-      { campus: UNSW, value: 4 },
-      { campus: USYD, value: 3 },
-    ]);
     expect(result.noRoll.map((e) => e.id)).toEqual(["t5"]);
   });
 
@@ -118,21 +116,19 @@ describe("TWIG", () => {
     });
     const blocks = buildTwigBlocks({ result, people, missesForFollowUp: 2 });
     expect(blocks.map((b) => b.type)).toEqual([
-      "caption",
+      "eventList",
+      "followUpGroups",
       "cards",
       "multiBars",
-      "breakdown",
-      "followUpGroups",
       "people",
-      "eventList",
     ]);
-    expect(pick(blocks, "caption")[0].text).toBe(
-      "Staff year 2027: 4 TWIGs so far, compared with staff year 2026, to 20 Nov 2025. Only campus leaders are counted."
-    );
     const cards = pick(blocks, "cards")[0].cards;
     expect(cards[0].info?.body).toContain("Compared with staff year 2026, to 20 Nov 2025: the same point in last staff year.");
-    expect(cards.map((c) => c.hint)).toEqual(["vs 0", "vs 0", "vs 0"]);
-    expect(pick(blocks, "multiBars")[0].points.map((p) => p.label)).toEqual(["5 Oct", "12 Oct", "19 Oct", "26 Oct", "#5"]);
+    expect(cards.map((c) => [c.label, c.hint])).toEqual([["Average attendance", "vs 0"], ["Regulars", "vs 0"]]);
+    const [chart] = pick(blocks, "multiBars");
+    expect(chart.points.map((p) => p.label)).toEqual(["5 Oct", "12 Oct", "19 Oct", "26 Oct"]);
+    expect(chart.line?.values).toEqual([0, 0, 0, 0]);
+    expect(chart.legend.map((l) => l.label)).toEqual(["Came", "Came in 2026"]);
     const rows = pick(blocks, "people")[0].rows;
     expect(rows.find((r) => r.key === "x")).toMatchObject({
       name: "Unknown",
@@ -150,9 +146,6 @@ describe("TWIG", () => {
       subgroup: UNSW,
       secondary: "Last came 12 Oct 2026",
     });
-    expect(pick(blocks, "people")[0].subtitle).toBe(
-      "Everyone who came to a TWIG in staff year 2027, and campus leaders who haven't come this staff year."
-    );
     expect(pick(blocks, "followUpGroups")[0].groups[0].people.map((p) => [p.key, p.subgroup])).toEqual([
       ["a", UNSW],
       ["c", UNSW],
@@ -170,10 +163,8 @@ describe("TWIG", () => {
       rules: RULES,
     });
     const blocks = buildTwigBlocks({ result, people, missesForFollowUp: 2 });
-    expect(pick(blocks, "caption")[0].text).toBe(
-      "Staff year 2027: 1 TWIG so far. There's no earlier staff year to compare with. Only campus leaders are counted."
-    );
-    expect(pick(blocks, "multiBars")[0].legend.map((l) => l.key)).toEqual(["now"]);
+    expect(pick(blocks, "multiBars")[0].legend.map((l) => l.key)).toEqual(["came"]);
+    expect(pick(blocks, "multiBars")[0].line).toBeUndefined();
     expect(pick(blocks, "followUpGroups")[0].groups).toEqual([]);
     expect(pick(blocks, "eventList")).toEqual([]);
     const cards = pick(blocks, "cards")[0].cards;
@@ -197,14 +188,12 @@ describe("TWIG", () => {
     expect(result.last).toBeNull();
     expect(result.lastLabel).toBe("staff year 2026, to 15 Oct 2025");
     const blocks = buildTwigBlocks({ result, people, missesForFollowUp: 2 });
-    expect(pick(blocks, "caption")[0].text).toBe(
-      "Staff year 2027: 1 TWIG so far. No TWIG had a roll in staff year 2026, to 15 Oct 2025, so there's nothing to compare with yet. Only campus leaders are counted."
-    );
     expect(
       pick(blocks, "cards")[0].cards.every((c) => !c.delta && (c.label === "Regulars" || !c.hint))
     ).toBe(true);
     expect(pick(blocks, "followUpGroups")[0].emptyText).toBe("Follow-up starts once 3 TWIGs have a roll.");
-    expect(pick(blocks, "multiBars")[0].points.map((p) => p.segments.map((x) => x.value))).toEqual([[1, 0]]);
+    expect(pick(blocks, "multiBars")[0].points.map((p) => p.segments.map((x) => x.value))).toEqual([[1]]);
+    expect(pick(blocks, "multiBars")[0].line?.values).toEqual([0]);
   });
 
   test("campus leaders who never came are listed as 0 of n; others on the roster are not", () => {
@@ -222,14 +211,75 @@ describe("TWIG", () => {
     expect(result.rows.map((r) => r.key)).not.toContain("gone");
     expect(result.rows.find((r) => r.key === "d")).toMatchObject({ attended: 0, held: 4, pct: 0, regular: false });
     expect(result.summary.people).toBe(3);
-    const block = pick(buildTwigBlocks({ result, people: roster, missesForFollowUp: 2 }), "people")[0];
+    const blocks = buildTwigBlocks({ result, people: roster, missesForFollowUp: 2 });
+    const never = pick(blocks, "followUpGroups")[0].groups.find((g) => g.key === "never");
+    expect(never?.title).toBe("Haven't come this staff year");
+    expect(never?.people.map((p) => [p.key, p.reason, p.secondary])).toEqual([["d", "Came to 0 of 4", ""]]);
+    const block = pick(blocks, "people")[0];
     expect(block.rows.find((r) => r.key === "d")).toMatchObject({
-      primary: "0/4 (0%)",
+      primary: "0 of 4",
       secondary: "Hasn't come to a TWIG this staff year",
       tags: ["leader", "notYet"],
       section: "leader",
     });
     expect(block.filters.map((f) => f.key)).toEqual(["leader", "staff", "none", "regular", "notYet"]);
+  });
+
+  test("one campus counts only its own leaders, and still counts a TWIG none of them came to", () => {
+    const result = computeTwig({
+      year: 2027,
+      events,
+      lastEvents: [],
+      people,
+      now: NOW,
+      rules: RULES,
+      roster: ["a", "b", "c"],
+      campus: UNSW,
+    });
+    expect(result.held).toHaveLength(4);
+    expect(result.counts).toEqual([2, 2, 0, 0]);
+    expect(result.summary).toEqual({ held: 4, avg: 1, people: 2, regulars: 2 });
+    expect(result.rows.map((r) => r.key).sort()).toEqual(["a", "c"]);
+    const blocks = buildTwigBlocks({ result, people, missesForFollowUp: 2, campus: UNSW });
+    expect(pick(blocks, "people")[0].filters.map((f) => f.key)).toEqual(["regular"]);
+    expect(leaderCampuses(["a", "b", "c", "s", "gone"], people, 2027)).toEqual([UNSW, USYD]);
+  });
+
+  test("absences: the latest TWIG first with who was away, and each campus's attendance rate", () => {
+    const roster = ["a", "b", "c"];
+    const result = computeTwig({ year: 2027, events, lastEvents: [], people, now: NOW, rules: RULES, roster });
+    const absences = result.held.map((e) =>
+      twigAttendance({
+        event: { ...e, end: e.at },
+        roster: roster.map((key) => ({ key, email: key })),
+        requests: e.id === "t4" ? [{ email: "a", status: "APPROVED", at: 1 }] : [],
+        now: NOW,
+      })
+    );
+    const blocks = buildTwigBlocks({ result, people, missesForFollowUp: 2, absences, roster });
+    expect(blocks[0].type).toBe("twigAbsences");
+    const [latest, , , first] = pick(blocks, "twigAbsences")[0].twigs;
+    expect(latest).toMatchObject({ name: "t4", date: "26 Oct 2026", came: 1, expected: 3 });
+    expect(latest.segments?.map((s) => [s.label, s.value])).toEqual([["Came", 1], ["Approved leave", 1], ["Absent", 1]]);
+    expect(latest.groups.map((g) => [g.title, g.people.map((p) => p.name)])).toEqual([
+      ["No request", ["C"]],
+      ["Not approved", []],
+      ["Approved leave", ["A"]],
+    ]);
+    expect(latest.groups[0].people[0].secondary).toBe("Last came 12 Oct 2026");
+    expect(first.subtitle).toBe("Every campus leader came");
+    expect(pick(blocks, "breakdown")[0]).toMatchObject({
+      unit: "%",
+      max: 100,
+      rows: [
+        { label: "USYD", value: 75 },
+        { label: "UNSW", value: 50 },
+      ],
+    });
+    expect(pick(blocks, "followUpGroups")[0].groups[0].people.map((p) => p.reason)).toEqual([
+      "Came to 2 of 4. On approved leave for the last one.",
+      "Came to 2 of 4",
+    ]);
   });
 
   test("a row opens a campus page only for a real campus, not SOW", () => {
@@ -327,32 +377,21 @@ describe("PPN", () => {
     });
     const blocks = buildPpnBlocks({ result });
     expect(blocks.map((b) => b.type)).toEqual([
-      "caption", "heading", "cards", "multiBars", "heading", "cards", "multiBars", "stacked", "breakdown", "eventList",
+      "cards", "multiBars", "breakdown", "eventList",
     ]);
-    expect(pick(blocks, "caption")[0].text).toBe("Staff year 2027: 2 PPNs.");
-    const [turnout, whoCame] = pick(blocks, "cards");
-    expect(turnout.cards.map((c) => [c.label, c.value, c.delta?.text ?? null, c.hint ?? null])).toEqual([
+    expect(pick(blocks, "cards")[0].cards.map((c) => [c.label, c.value, c.delta?.text ?? null, c.hint ?? null])).toEqual([
       ["Average per PPN", "2", "+100%", "vs 1"],
-      ["People", "3", null, null],
+      ["People", "3", null, "2 PPNs"],
+      ["First-timers", "2", null, null],
+      ["Campus leaders", "75%", null, "3 of 4 sign-ins"],
     ]);
-    expect(whoCame.cards.map((c) => [c.label, c.value, c.hint ?? null])).toEqual([
-      ["Campus leaders", "75%", "3 of 4 sign-ins"],
-      ["First-timers", "2", null],
-    ]);
-    const [byPpn, who] = pick(blocks, "multiBars");
-    expect(byPpn.subtitle).toBe("Everyone at each PPN, against the same month in 2026");
-    expect(byPpn.points.map((p) => [p.label, p.segments.map((x) => x.value)])).toEqual([
-      ["20 Oct", [2]],
-      ["17 Nov", [2, 1]],
-    ]);
+    const [who] = pick(blocks, "multiBars");
+    expect(who.points.map((p) => p.label)).toEqual(["20 Oct", "17 Nov"]);
+    expect(who.line).toBeUndefined();
     expect(who.legend.map((l) => l.key)).toEqual(["leader", "none"]);
     expect(who.points.map((p) => p.segments.map((x) => x.value))).toEqual([
       [1, 1],
       [2, 0],
-    ]);
-    expect(pick(blocks, "stacked")[0].points.map((p) => [p.fresh, p.returning])).toEqual([
-      [1, 1],
-      [1, 1],
     ]);
     expect(pick(blocks, "breakdown")[0].rows).toEqual([
       { label: "UNSW", value: 2, colour: expect.any(String) },
@@ -361,13 +400,26 @@ describe("PPN", () => {
     ]);
   });
 
-  test("a year with nothing to compare has no last-year bars; SOW gets no campus colour; no PPN yet is an empty state", () => {
+  test("last staff year is a line once two PPNs have one in the same month", () => {
+    const result = computePpn({
+      year: 2027,
+      events: [event("p1", at(2026, 10, 20), ["a"]), event("p2", at(2026, 11, 17), ["a"]), event("p3", at(2026, 11, 19), ["b"])],
+      lastEvents: [event("l1", at(2025, 11, 17), ["a", "b"])],
+      earlier: [],
+      people,
+      now: NOW,
+    });
+    const [who] = pick(buildPpnBlocks({ result }), "multiBars");
+    expect(who.line?.values).toEqual([null, 2, 2]);
+    expect(who.legend.at(-1)).toMatchObject({ label: "Same month in 2026", shape: "line" });
+  });
+
+  test("a year with nothing to compare has no last-year line; SOW gets no campus colour; no PPN yet is an empty state", () => {
     const only = buildPpnBlocks({
       result: computePpn({ year: 2027, events: [event("p1", at(2026, 10, 20), ["a", "s"])], lastEvents: [], earlier: [], people, now: NOW }),
     });
-    const [byPpn, who] = pick(only, "multiBars");
-    expect(byPpn.subtitle).toBe("Everyone at each PPN");
-    expect(byPpn.legend.map((l) => l.key)).toEqual(["now"]);
+    const [who] = pick(only, "multiBars");
+    expect(who.line).toBeUndefined();
     expect(who.legend.map((l) => l.label)).toEqual(["Campus leaders", "Other staff"]);
     expect(pick(only, "cards")[0].cards[0]).toMatchObject({ value: "2", delta: undefined, hint: undefined });
     expect(pick(only, "breakdown")[0].rows).toEqual([

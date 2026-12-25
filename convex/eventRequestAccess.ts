@@ -22,7 +22,6 @@ import {
   actAsEmails,
   type CallerContext,
   Ctx,
-  currentStaffYear,
   displayName,
   getApprovers,
   getDepartment,
@@ -32,6 +31,7 @@ import {
   withDelegatesForYear,
 } from "./model";
 import { appUrl, notify } from "./requests";
+import { yearsNow } from "./staffYear";
 import { isCampusLeaderProfile } from "../shared/mentoring";
 
 export type EventRequest = Doc<"eventRequests">;
@@ -58,8 +58,8 @@ export async function requireEventStaff(ctx: Ctx): Promise<CallerContext> {
 
 export type Approver = { email: string; year: number };
 
-const approverYears = (event: Pick<EventRequest, "year">) => [
-  ...new Set([currentStaffYear(), event.year]),
+const approverYears = async (ctx: Ctx, event: Pick<EventRequest, "year">) => [
+  ...new Set([(await yearsNow(ctx)).staffYear, event.year]),
 ];
 
 export async function headOf(
@@ -67,7 +67,7 @@ export async function headOf(
   event: Pick<EventRequest, "year">,
   department: string
 ): Promise<Approver | null> {
-  for (const year of approverYears(event)) {
+  for (const year of await approverYears(ctx, event)) {
     const email = (await getDepartment(ctx, year, department))?.headEmail;
     if (email) return { email, year };
   }
@@ -79,7 +79,7 @@ export async function teamHeadOf(
   event: Pick<EventRequest, "year">,
   job: TeamJob
 ): Promise<Approver | null> {
-  for (const year of approverYears(event)) {
+  for (const year of await approverYears(ctx, event)) {
     const department = (await teamsFor(ctx, year))[job];
     const email = (await getDepartment(ctx, year, department))?.headEmail;
     if (email) return { email, year };
@@ -91,7 +91,7 @@ export async function directorOf(
   ctx: Ctx,
   event: Pick<EventRequest, "year">
 ): Promise<Approver | null> {
-  for (const year of approverYears(event)) {
+  for (const year of await approverYears(ctx, event)) {
     const email = (await getApprovers(ctx, year, "")).directorEmail;
     if (email) return { email, year };
   }
@@ -131,7 +131,7 @@ export const approverTitleFor = async (
   approver: Approver | null,
   kind: SubFormKind,
   step: FinanceStep | undefined
-) => approverTitle(await teamsFor(ctx, approver?.year ?? currentStaffYear()), kind, step);
+) => approverTitle(await teamsFor(ctx, approver?.year ?? (await yearsNow(ctx)).staffYear), kind, step);
 
 export const stepApproverTitle = async (
   ctx: Ctx,
@@ -341,7 +341,7 @@ export async function emailInbox(
 }
 
 export async function teamOf(ctx: Ctx, job: TeamJob): Promise<string[]> {
-  const year = currentStaffYear();
+  const { staffYear: year } = await yearsNow(ctx);
   const department = (await teamsFor(ctx, year))[job];
   const emails = new Set<string>();
   for await (const profile of ctx.db

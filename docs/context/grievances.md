@@ -32,6 +32,8 @@ _Avoid_: categories
 Whoever raised the grievance. They hear by email at each stage, and by push if
 they were signed in. Once someone on the team has it, those emails reply to that
 person, so the conversation carries on by email, outside THE SHED.
+Deleting their account deletes the grievances it raised, open or closed, with
+their history; ones sent signed out stay.
 _Avoid_: complainant, requester
 
 **Stage**:

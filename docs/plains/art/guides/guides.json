@@ -10,7 +10,7 @@
   "highlands1": "b8fad45a",
   "highlands2": "f2841de7",
   "highlands3": "9145324c",
-  "mountains1": "91339004",
+  "mountains1": "21724b03",
   "mountains2": "7be6c1f6",
   "mountains3": "04649886",
   "outpost": "7bd0429a",
@@ -18,5 +18,9 @@
   "plains3": "20561e06",
   "ruins1": "563f94f4",
   "ruins2": "ab68c19f",
-  "ruins3": "26c1377e"
+  "ruins3": "26c1377e",
+  "terraces1": "5feeb740",
+  "terraces2": "f689fd2a",
+  "terraces3": "8d3645c1",
+  "terraces4": "49369ac4"
 }

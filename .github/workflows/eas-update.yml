@@ -102,7 +102,7 @@ jobs:
     needs: check
     if: needs.check.outputs.publish == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 190
     outputs:
       outcome: ${{ steps.wait.outputs.outcome }}
     env:

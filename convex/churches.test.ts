@@ -2,12 +2,15 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { leadingRole, roleRank } from "./churches";
+import { staffLinkId } from "./model";
 import { type T, YEAR, ADMIN, asUser, seeded } from "../test/convexFixture";
 
 const STAFF = "sam.staff@sow.org.au";
 
 const signedIn = (t: T, userId: string, email: string) =>
   t.withIdentity({ email, subject: `${userId}|session`, issuer: "test" });
+
+const linkOf = (t: T, email: string) => t.run((ctx) => staffLinkId(ctx, email));
 
 async function setup() {
   const t = await seeded();
@@ -130,16 +133,17 @@ describe("who can add and edit churches", () => {
     expect((await gus.query(api.profile.get, {}))!.church?.name).toBe("Grace Church");
 
     expect(await t.query(api.churches.list, {})).toEqual([]);
-    const forVisitors = await t.query(api.churches.directory, {});
-    expect(forVisitors.map((d) => [d.church.name, d.church.address, d.people.map((p) => [p.name, p.email]), d.peopleCount])).toEqual([
+    expect(await t.query(api.churches.directory, {})).toEqual([]);
+    await gus.mutation(api.profile.setChurch, { churchId: null });
+    expect((await gus.query(api.churches.directory, {})).map((d) => [d.church.name, d.church.address, d.people.map((p) => [p.name, p.email]), d.peopleCount])).toEqual([
       ["Abba Church", null, [], 0],
-      ["Grace Church", "1 Church St", [["Sam Staff", STAFF]], 1],
+      ["Grace Church", "1 Church St", [["Sam Staff", await linkOf(t, STAFF)]], 1],
     ]);
     expect(await t.run((ctx) => ctx.db.get("churches", grace))).toMatchObject({ name: "Grace Church", address: "1 Church St" });
   });
 });
 
-describe("an account with no staff profile sees what a visitor sees", () => {
+describe("an account with no staff profile", () => {
   test("no other people's emails or member ids in the directory", async () => {
     const { t, sam } = await setup();
     const grace = await sam.mutation(api.churches.add, { name: "Grace Church" });
@@ -156,8 +160,11 @@ describe("an account with no staff profile sees what a visitor sees", () => {
         .people.map((p) => [p.name, p.email, p.memberId !== null])
         .sort();
 
-    expect(await people(outsider)).toEqual(await people(t));
-    expect(await people(outsider)).toEqual([["Sam Staff", STAFF, false]]);
+    const noEmailId = await t.run((ctx) => ctx.db.insert("users", { name: "Apple user" }));
+    const noEmail = t.withIdentity({ subject: `${noEmailId}|s`, issuer: "test" });
+    expect(await people(outsider)).toEqual(await people(noEmail));
+    expect(await t.query(api.churches.directory, {})).toEqual([]);
+    expect(await people(outsider)).toEqual([["Sam Staff", await linkOf(t, STAFF), false]]);
     expect(await people(sam)).toEqual([
       ["Gus Guest", "gus@gmail.com", false],
       ["Mia Member", null, true],
@@ -165,7 +172,22 @@ describe("an account with no staff profile sees what a visitor sees", () => {
     ]);
   });
 
-  test("no last online or signed-in state on profiles, except their own", async () => {
+  test("someone on staff with no name is listed without their email", async () => {
+    const { t, sam } = await setup();
+    const grace = await sam.mutation(api.churches.add, { name: "Grace Church" });
+    await t.run(async (ctx) => {
+      await ctx.db.insert("staffProfiles", { email: "noname@sow.org.au", year: YEAR, assignments: [{ role: "Staff" }] });
+      await ctx.db.insert("users", { email: "noname@sow.org.au", churchId: grace });
+      await ctx.db.insert("staffProfiles", { email: "nora.name@sow.org.au", year: YEAR, assignments: [{ role: "Staff" }] });
+      await ctx.db.insert("users", { email: "nora.name@sow.org.au", churchId: grace });
+    });
+    const names = async (who: { query: typeof t.query }) =>
+      (await who.query(api.churches.directory, {})).flatMap((d) => d.people.map((p) => p.name));
+    expect(await names(asUser(t, "gus@gmail.com"))).toEqual(["SOW staff", "SOW staff"]);
+    expect(await names(sam)).toEqual(["noname@sow.org.au", "Nora Name"]);
+  });
+
+  test("no profiles, by email or by link, except their own", async () => {
     const { t, sam } = await setup();
     const ids = await t.run(async (ctx) => ({
       tom: await ctx.db.insert("users", { email: "tom@gmail.com", name: "Tom Guest" }),
@@ -176,10 +198,14 @@ describe("an account with no staff profile sees what a visitor sees", () => {
       lastOnlineAt: profile?.lastOnlineAt === null ? null : "set",
       hasSignedIn: profile?.hasSignedIn,
     });
-    const hidden = { lastOnlineAt: null, hasSignedIn: null };
 
-    expect(privateFields(await outsider.query(api.profile.get, { email: "tom@gmail.com" }))).toEqual(hidden);
-    expect(privateFields(await t.query(api.profile.get, { email: "tom@gmail.com" }))).toEqual(hidden);
+    for (const email of ["tom@gmail.com", STAFF]) {
+      expect(await outsider.query(api.profile.get, { email })).toBeNull();
+      expect(await t.query(api.profile.get, { email })).toBeNull();
+    }
+    const link = (await linkOf(t, STAFF)) ?? undefined;
+    expect(link).toBeDefined();
+    for (const who of [outsider, t]) expect(await who.query(api.profile.get, { email: link })).toBeNull();
     expect(privateFields(await sam.query(api.profile.get, { email: "tom@gmail.com" }))).toEqual({
       lastOnlineAt: null,
       hasSignedIn: true,
@@ -187,7 +213,6 @@ describe("an account with no staff profile sees what a visitor sees", () => {
     expect(
       privateFields(await signedIn(t, ids.tom, "tom@gmail.com").query(api.profile.get, {}))
     ).toEqual({ lastOnlineAt: null, hasSignedIn: true });
-    expect((await outsider.query(api.profile.get, { email: STAFF }))?.name).toBe("Sam Staff");
   });
 });
 
@@ -272,13 +297,15 @@ describe("the Churches page", () => {
     expect(grace_[8]).toMatchObject({ email: "fay@sow.org.au", memberId: null });
     expect(grace_[9]).toMatchObject({ email: null, memberId: expect.any(String) });
 
-    const forVisitors = (await t.query(api.churches.directory, {}))[1].people;
-    expect(forVisitors.map((p) => [p.name, p.role, p.email, p.memberId])).toEqual([
-      ["Hal Head", "Head of Department", "hal@sow.org.au", null],
-      ["Sam Staff", "Staff", STAFF, null],
-      ["Pia President", "President", "pia@sow.org.au", null],
-      ["Eve Exec", "Executive", "eve@sow.org.au", null],
+    const forNonStaff = (await asUser(t, "gus@gmail.com").query(api.churches.directory, {}))[1].people;
+    expect(forNonStaff.map((p) => [p.name, p.role, p.email, p.memberId])).toEqual([
+      ["Hal Head", "Head of Department", await linkOf(t, "hal@sow.org.au"), null],
+      ["Sam Staff", "Staff", await linkOf(t, STAFF), null],
+      ["Pia President", "President", await linkOf(t, "pia@sow.org.au"), null],
+      ["Eve Exec", "Executive", await linkOf(t, "eve@sow.org.au"), null],
     ]);
+    expect(JSON.stringify(forNonStaff)).not.toContain("@");
+    expect((await sam.query(api.profile.get, { email: forNonStaff[0].email ?? undefined }))?.name).toBe("Hal Head");
   });
 
   test("a signed-up user whose current profile has no assignments is listed as their member row, not as staff", async () => {
@@ -300,7 +327,7 @@ describe("the Churches page", () => {
     });
     const forStaff = (await sam.query(api.churches.directory, {}))[0].people;
     expect(forStaff.find((p) => p.name === "Olly User")).toMatchObject({ role: "Alumni", group: "member" });
-    expect((await t.query(api.churches.directory, {}))[0].people).toEqual([]);
+    expect((await asUser(t, "gus@gmail.com").query(api.churches.directory, {}))[0].people).toEqual([]);
   });
 
   test("members' churches are only for staff and campus leaders", async () => {
@@ -328,14 +355,16 @@ describe("the Churches page", () => {
     expect(await names(sam)).toEqual(everyone);
     expect(await names(pia)).toEqual(everyone);
     expect(await names(max)).toEqual(["Pia President", "Sam Staff"]);
-    expect(await names(t)).toEqual(["Pia President", "Sam Staff"]);
 
     const churchOf = async (who: { query: typeof t.query }, email: string) =>
       (await who.query(api.profile.get, { email }))?.church?.name ?? null;
     expect(await churchOf(sam, "max@sow.org.au")).toBe("Grace Church");
     expect(await churchOf(max, "max@sow.org.au")).toBe("Grace Church");
     expect(await churchOf(t, "max@sow.org.au")).toBeNull();
-    expect(await churchOf(t, "pia@sow.org.au")).toBe("Grace Church");
+    expect(await churchOf(t, "pia@sow.org.au")).toBeNull();
+    expect(await churchOf(t, ids.max)).toBeNull();
+    expect(await churchOf(t, ids.pia)).toBeNull();
+    expect(await churchOf(sam, ids.pia)).toBe("Grace Church");
   });
 
   test("a person's leading role, and where a role sorts", () => {
@@ -546,7 +575,6 @@ describe("your church in your Profile", () => {
       church: { _id: grace, name: "Grace Church", address: "1 Church St", serviceTimes: null },
     });
     expect((await asUser(t, ADMIN).query(api.profile.get, { email: STAFF }))!.church?.name).toBe("Grace Church");
-    expect((await t.query(api.profile.get, { email: STAFF }))!.church?.name).toBe("Grace Church");
 
     await sam.mutation(api.profile.setChurch, { churchId: null });
     expect((await sam.query(api.profile.get, {}))!.church).toBeNull();

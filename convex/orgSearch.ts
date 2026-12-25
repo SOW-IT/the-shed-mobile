@@ -11,7 +11,16 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, query } from "./_generated/server";
 import { viewsAsAdmin } from "./actingAs";
-import { type Ctx, currentStaffYear, nextStaffYear, optionalProfile, roleTitlesForYear } from "./model";
+import {
+  type Ctx,
+  currentStaffYear,
+  isSignedIn,
+  nameWithoutEmail,
+  nextStaffYear,
+  optionalProfile,
+  roleTitlesForYear,
+  staffLinkId,
+} from "./model";
 import { photoUrl } from "./photo";
 
 export const ORG_SEARCH_LIMIT = 40;
@@ -21,12 +30,15 @@ const BACKFILL_BATCH_SIZE = 200;
 export const searchAllYears = query({
   args: { query: v.string() },
   handler: async (ctx, args) => {
-    if (!isOrgSearchQuery(args.query)) return { results: [], more: false };
+    if (!isOrgSearchQuery(args.query) || !(await isSignedIn(ctx))) return { results: [], more: false };
     const terms = orgSearchTerms(args.query);
     const thisYear = currentStaffYear();
     const nextYear = nextStaffYear();
-    const canSeeNextYear = await viewsAsAdmin(ctx, await optionalProfile(ctx));
+    const caller = await optionalProfile(ctx);
+    const canSeeNextYear = await viewsAsAdmin(ctx, caller);
     const visible = (year: number) => year <= thisYear || (canSeeNextYear && year === nextYear);
+    // Emails are for people with a staff profile, to search by as well as to see.
+    const searchable = (text = "") => (caller ? text : text.replace(/\S*@\S*/g, " "));
 
     const candidates = new Map<Id<"staffProfiles">, Doc<"staffProfiles">>();
     let complete = true;
@@ -45,7 +57,7 @@ export const searchAllYears = query({
         (profile) =>
           visible(profile.year) &&
           assignmentsOf(profile).length > 0 &&
-          matchesOrgSearch(terms, profile.searchText ?? "")
+          matchesOrgSearch(terms, searchable(profile.searchText))
       )
       .sort((a, b) => b.year - a.year);
     const shown = matched.slice(0, ORG_SEARCH_LIMIT);
@@ -54,7 +66,7 @@ export const searchAllYears = query({
     for (const year of new Set(shown.map((profile) => profile.year))) {
       titlesByYear.set(year, await roleTitlesForYear(ctx, year));
     }
-    const people = new Map<string, { name: string | null; photo: string | null }>();
+    const people = new Map<string, { email: string; name: string | null; photo: string | null }>();
     for (const profile of shown) {
       if (people.has(profile.email)) continue;
       const user = await ctx.db
@@ -65,8 +77,10 @@ export const searchAllYears = query({
         .query("directoryUsers")
         .withIndex("by_email", (q) => q.eq("email", profile.email))
         .first();
+      const name = user?.name ?? dir?.name ?? profile.name ?? null;
       people.set(profile.email, {
-        name: user?.name ?? dir?.name ?? profile.name ?? null,
+        email: caller ? profile.email : ((await staffLinkId(ctx, profile.email)) ?? profile._id),
+        name: caller ? name : nameWithoutEmail(name),
         photo: await photoUrl(ctx, user, dir),
       });
     }
@@ -76,7 +90,7 @@ export const searchAllYears = query({
         const person = people.get(profile.email);
         return {
           year: profile.year,
-          email: profile.email,
+          email: person?.email ?? "",
           name: person?.name ?? null,
           photo: person?.photo ?? null,
           roles: [

@@ -1,3 +1,4 @@
+// @module-tag simulation
 // Split out of glider.test.ts so CI's test shards can run it alongside the rest.
 import { describe, expect, test } from "vitest";
 import { FIRST_WORLD, GLIDER, HILL_SHAPES, difficulty, hold, newGlider, stepGlider, shapeChance, worldHills, worldRules, worldShapes } from "./glider";

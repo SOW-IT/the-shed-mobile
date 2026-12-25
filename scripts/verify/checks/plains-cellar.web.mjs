@@ -107,8 +107,8 @@ const openCardOf = async (page, id) => {
 };
 
 const toCafe = async (page) => {
-  if (!(await walkToGate(page, "plains1", "garden", "world-title"))) throw new Error("never reached The Garden");
-  await inRoom(page, "Garden");
+  await walkToGate(page, "plains1", "garden", "world-title");
+  if (!(await inRoom(page, "Garden"))) throw new Error("never reached The Garden");
   await byPad(page, "The Café", (timeout) => inRoom(page, "Café", timeout));
 };
 

@@ -2,11 +2,15 @@ import { gridOf, type DoublesState, type Tile } from "@/lib/games/doubles";
 import { DOUBLES } from "@/lib/games/doublesTuning";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
-import { memo, useEffect } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { memo, useEffect, useMemo, useState } from "react";
+import { Image, Platform, StyleSheet, Text, View } from "react-native";
+import { BENCH_BOTTOM, BENCH_TOP, TRAY } from "./doublesArt";
+import { usePicture } from "./Sprite";
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from "react-native-reanimated";
 
 const c = worldColours.doubles;
+/** The pictures of what lies on the bench above and below the tray, where there's room for them. */
+const ON_BENCH = { width: 390, height: 170 };
 const SIZE = DOUBLES.size;
 const SLIDE_MS = 90;
 const POP_MS = 80;
@@ -19,6 +23,7 @@ const FRAME_BOTTOM = 8;
 
 type BoardGeometry = { side: number; pad: number; gap: number; cell: number };
 
+/** GameFrame gives every screen a board 390 wide and scales it whole, so a side is always 364: the size the tray is painted for. */
 const boardGeometry = (width: number, height: number): BoardGeometry => {
   const side = Math.max(120, Math.min(MAX_SIDE, width - MARGIN * 2 - FRAME_SIDES, height - MARGIN * 2 - FRAME_TOP - FRAME_BOTTOM));
   const pad = Math.round(side * 0.035);
@@ -83,10 +88,31 @@ const TileView = memo(function TileView({ tile, ghost, geo, calm }: { tile: Tile
       testID={ghost ? `doubles-ghost-${tile.cell}` : `doubles-cell-${tile.cell}`}
     >
       <View style={styles.shine} />
+      <View style={[styles.leaf, { backgroundColor: colours.lip }]} />
       <Text style={[styles.value, { color: colours.text, fontSize: fontFor(tile.value, geo.cell) }]} numberOfLines={1}>
         {tile.value}
       </Text>
     </Animated.View>
+  );
+});
+
+/** The tray and its empty cells, drawn once: the plain cells only until the picture can be seen. */
+const Tray = memo(function Tray({ geo }: { geo: BoardGeometry }) {
+  const { ready, onLoad } = usePicture(TRAY);
+  // A phone counts a picture as ready before it has decoded it, so there the tray says when it has loaded.
+  const [decoded, setDecoded] = useState(Platform.OS === "web");
+  return (
+    <>
+      {ready && decoded
+        ? null
+        : Array.from({ length: SIZE * SIZE }, (_, cell) => {
+            const at = spot(cell, geo);
+            return <View key={cell} style={[styles.slot, { left: at.x, top: at.y, width: geo.cell, height: geo.cell }]} />;
+          })}
+      <View style={styles.tray}>
+        <Image source={TRAY} resizeMode="stretch" fadeDuration={0} style={styles.fill} onLoad={decoded ? onLoad : () => setDecoded(true)} />
+      </View>
+    </>
   );
 });
 
@@ -96,19 +122,24 @@ const rowsLabel = (grid: readonly number[]) =>
   ).join(". ");
 
 export const DoublesBoard = ({ state, width, height, calm }: { state: DoublesState; width: number; height: number; calm: boolean }) => {
-  const geo = boardGeometry(width, height);
+  const geo = useMemo(() => boardGeometry(width, height), [width, height]);
+  const tray = geo.side + FRAME_TOP + FRAME_BOTTOM;
+  const spare = (height - tray) / 2;
   return (
     <View style={[styles.room, { width, height }]} pointerEvents="box-none">
+      {spare > ON_BENCH.height * 0.75 ? (
+        <View style={[styles.fill, styles.clip]}>
+          <Image source={BENCH_TOP} fadeDuration={0} style={[styles.onBench, { bottom: spare + tray + 6 }]} />
+          <Image source={BENCH_BOTTOM} fadeDuration={0} style={[styles.onBench, { top: spare + tray + 10 }]} />
+        </View>
+      ) : null}
       <View
         style={[styles.frame, { width: geo.side + FRAME_SIDES, height: geo.side + FRAME_TOP + FRAME_BOTTOM }]}
         testID="doubles-board"
         accessible
         accessibilityLabel={rowsLabel(gridOf(state))}
       >
-        {Array.from({ length: SIZE * SIZE }, (_, cell) => {
-          const at = spot(cell, geo);
-          return <View key={cell} style={[styles.slot, { left: at.x, top: at.y, width: geo.cell, height: geo.cell }]} />;
-        })}
+        <Tray geo={geo} />
         {/* One keyed list, so a tile that merges away keeps its view and slides from where it was;
             the ghosts come first, so the merged tile draws over them. */}
         {[...state.gone.map((tile) => ({ tile, ghost: true })), ...state.tiles.map((tile) => ({ tile, ghost: false }))].map(({ tile, ghost }) => (
@@ -129,7 +160,6 @@ const styles = StyleSheet.create({
     borderColor: c.frame,
     borderBottomWidth: FRAME_BOTTOM,
     borderBottomColor: c.frameLip,
-    overflow: "hidden",
   },
   slot: { position: "absolute", borderRadius: 10, backgroundColor: c.slot, borderTopWidth: 2, borderTopColor: c.slotEdge },
   tile: {
@@ -140,9 +170,15 @@ const styles = StyleSheet.create({
     borderBottomWidth: 4,
     alignItems: "center",
     justifyContent: "center",
-    overflow: "hidden",
   },
   goal: { borderWidth: 2, borderColor: c.shine },
   shine: { position: "absolute", left: 6, right: 6, top: 4, height: 4, borderRadius: 2, backgroundColor: c.shine },
+  // A tile's one small touch: a leaf in its bottom corner, clear of the number.
+  leaf: { position: "absolute", right: 6, bottom: 5, width: 12, height: 12, borderTopLeftRadius: 11, borderBottomRightRadius: 11 },
+  fill: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
+  clip: { overflow: "hidden" },
+  onBench: { position: "absolute", left: 0, ...ON_BENCH },
+  // Over the frame's own borders too: what's in it is measured from inside them.
+  tray: { position: "absolute", left: -FRAME_SIDES / 2, right: -FRAME_SIDES / 2, top: -FRAME_TOP, bottom: -FRAME_BOTTOM },
   value: { fontFamily: fonts.display, letterSpacing: -0.5 },
 });
