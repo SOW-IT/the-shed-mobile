@@ -1,6 +1,6 @@
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Image, Platform, StyleSheet, View, type ImageSourcePropType, type ImageStyle, type StyleProp, type ViewStyle } from "react-native";
-import Reanimated, { runOnJS, useAnimatedStyle, useFrameCallback, useSharedValue, type AnimatedStyle, type SharedValue } from "react-native-reanimated";
+import Reanimated, { runOnJS, useAnimatedStyle, useFrameCallback, useSharedValue, type SharedValue } from "react-native-reanimated";
 import { Asset } from "expo-asset";
 import { webStyle } from "@/lib/webOnly";
 import { artOf, type MonsterKind, type PlainsMap } from "@shared/plains";
@@ -106,23 +106,17 @@ export const moodPicture = (mood: Mood | null, kind: MonsterKind, { right, flyin
 
 const EDGE_GLOW = 0.85;
 
-type LitMonster = { mood: Mood; id: number; art: MoodArt; right: boolean; flying: boolean; /** Where the monster's picture is, and how it moves. */ box: ViewStyle; pose: AnimatedStyle<ViewStyle> };
-
 /**
- * The side of a monster a light falls on, in the light's colour, laid over its picture and moving as it does. It is
- * there only while a light falls on it: a view round every monster, lit or not, is one more for the phone to place in
- * each frame of a fight. On or off, as fading one took 2 frames a second off an iPhone.
+ * The side of a monster a light falls on, in the light's colour. Drawn inside the monster's own moving view, as a still
+ * picture either on or off: moving one of its own for each of a crowd took 6 frames a second off an iPhone, and fading
+ * one 2.
  */
-export const MonsterLight = memo(function MonsterLight({ mood, id, art, right, flying, box, pose }: LitMonster) {
+export const MonsterLight = memo(function MonsterLight({ mood, id, art, right, flying }: { mood: Mood; id: number; art: MoodArt; right: boolean; flying: boolean }) {
   const steady = useMemo(() => steadyEdge(), []);
   const lit = useFrame<FieldView, LitEdge | null>(mood.slowFrames, (view) => (view ? steady(mood.lighting(view).monsters.get(id) ?? null, view.now) : null));
   if (!lit) return null;
   const mask = ((flying ? art.flying : undefined) ?? art.standing).lit[pictureSide(lit.side, right)];
-  return (
-    <Reanimated.View pointerEvents="none" style={[box, pose]}>
-      <Silhouette source={mask} colour={colours.moodTints[lit.tint]} style={[styles.fill, styles.lit]} testID="plains-mood-lit" />
-    </Reanimated.View>
-  );
+  return <Silhouette source={mask} colour={colours.moodTints[lit.tint]} style={[styles.fill, styles.lit]} testID="plains-mood-lit" />;
 });
 
 /** A picture's shape in one colour. The web's `Image` loads each new picture through a few renders and colours it with a filter, painted again whenever anything moves over it, so there it is a plain box cut to the shape. */
