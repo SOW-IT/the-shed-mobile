@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.277] - 2026-12-25
+
+### Fixed
+- **Your World and games follow you to a new email address.** When someone's SOW email changed, their coins, home, farm, Plains character, look, game scores and blocks stayed with the old one.
+
 ## [2.17.276] - 2026-12-25
 
 ### Fixed
