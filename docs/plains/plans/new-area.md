@@ -112,7 +112,9 @@ The area is closed until the last one. Closed means the servers refuse it, not o
 it: Convex turns away travel, teleports, pokes and saved places, and the map room turns away teleports and joins. One list,
 `shared/closedPlaces.ts`, does all of it, and the last PR opens the area: it empties the
 list, adds the gates to and from The Outpost, and puts the maps on the World map. Someone whose saved place is
-closed arrives in The Garden. Nothing of the look merges before Daniel's yes to the pictures.
+closed arrives in The Garden. Once the area is open, Convex never goes back to a version older than PR 2 while anyone is on
+these maps: it would take a visit's kills as saved and give nothing for them. Close the area first and let the visits end.
+Nothing of the look merges before Daniel's yes to the pictures.
 
 | PR | What | How it is checked |
 | --- | --- | --- |

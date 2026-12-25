@@ -320,6 +320,24 @@ describe("Battering Ram", () => {
     }
   });
 
+  test("a stray kite is carried no further than its string", () => {
+    const start = { x: 0.5, z: 5 };
+    const post = { x: 0.5, z: 2 };
+    const field = warrior(taking("batteringram"), "me", start, newField("terraces2", T0, 11));
+    const [kite] = monsters(field, [{ x: 0.5, z: 6.2 }], "stray-kite", { post });
+    press(field, "rush");
+    const events: FieldEvent[] = [];
+    let far = 0;
+    for (let t = 0; t < 1200; t += STEP_MS) {
+      events.push(...run(field, STEP_MS));
+      far = Math.max(far, distance(kite, post));
+    }
+    expect(ofKind(events, "hit").find((hit) => hit.monster === kite.id)?.carried).toBe(true);
+    expect(distance(field.fighters.me, post), "the Warrior ran on past the end of its string").toBeGreaterThan(5);
+    expect(far).toBeGreaterThan(4.5);
+    expect(far).toBeLessThanOrEqual(5.01);
+  });
+
   test("the first takes the whole hit, each after it 75% of that", () => {
     expect(carryOf(1)).toEqual({ most: 4, share: 0.75 });
     expect(carryOf(JOB_SKILL_MAX)).toEqual({ most: 6, share: 0.75 });
