@@ -8,6 +8,13 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.281] - 2026-12-25
+
+### Changed
+- **Opening someone's profile by their email is for signed-in staff.** Anyone
+  else sees the sign-in prompt there. People still open from People and
+  Churches, and your own profile opens as before.
+
 ## [2.17.280] - 2026-12-25
 
 ### Changed
