@@ -611,6 +611,8 @@ const startBackend = async (label, tree, work, lane = 1) => {
   start(laneName("plains", lane), "npx", [
     "--yes", "wrangler@4.164.0", "dev", "--ip", "127.0.0.1", "--port", String(ports.plainsRoom), "--inspector-port", String(ports.plainsInspector),
     "--persist-to", join(dir, "plains"), "--var", `CONVEX_SITE_URL:http://127.0.0.1:${ports.convexSite}`, "--var", `PLAINS_SERVER_SECRET:${PLAINS_SECRET}`,
+    // A map not open yet (shared/closedPlaces.ts) lets this room's seeded fighters in; the backend's E2E_AUTH_ENABLED does the same.
+    "--var", "OPEN_CLOSED_MAPS:1",
   ], { cwd: room, marker: "wrangler", logFile: join(work, `logs/${laneName("plains", lane)}.log`) });
   await waitFor("Plains room", async () => Boolean(await fetch(`http://127.0.0.1:${ports.plainsRoom}/`)), 120_000);
   return `${label} functions on :${ports.convex}, Plains room on :${ports.plainsRoom}`;

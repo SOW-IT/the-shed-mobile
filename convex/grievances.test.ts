@@ -569,6 +569,23 @@ describe("seeing grievances", () => {
     });
   });
 
+  test("staff emails on your own grievance are for people with a staff profile", async () => {
+    const t = await setup();
+    for (const [email, assigneeEmail, assigneeName] of [
+      [MEMBER, undefined, "SOW staff"],
+      [LEO, HANA, HANA],
+    ] as const) {
+      const id = await asUser(t, email).mutation(api.grievances.submit, input());
+      await asUser(t, HANA).mutation(api.grievances.assign, { id, assigneeEmail: HANA });
+      const opened = await asUser(t, email).query(api.grievances.get, { id });
+      expect(opened?.grievance.assigneeEmail).toBe(assigneeEmail);
+      expect(opened?.assigneeName).toBe(assigneeName);
+      const listed = (await asUser(t, email).query(api.grievances.mine, {}))?.find((g) => g._id === id);
+      expect(listed).toBeDefined();
+      expect(listed?.assigneeEmail).toBe(assigneeEmail);
+    }
+  });
+
   test("the team's lists and what's waiting on them", async () => {
     const t = await setup();
     const a = await t.mutation(api.grievances.submit, input({ email: "a@example.com" }));
