@@ -1,6 +1,9 @@
-import { describe, expect, test } from "vitest";
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { execFile, execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import { schemaAdditions, schemaReach, standIns, tableUsers } from "./schemaDiff.mjs";
 import { classify, readFeatureMap, SWEEP_TOOLING } from "./verifyPlan.mjs";
 import { VERIFY_TOOLING } from "./verifyCi.mjs";
@@ -13,7 +16,7 @@ const union = (...members) => ({ kind: "union", members });
 const object = (fields) => ({ kind: "object", fields });
 const index = (...fields) => ({ type: "index", config: fields });
 const table = (fields, indexes = {}) => ({ document: object(fields), indexes });
-const schema = (tables, rest = {}) => ({ tables, options: {}, others: {}, ...rest });
+const schema = (tables, rest = {}) => ({ tables, options: {}, others: {}, beforeAuth: [], ...rest });
 
 const cats = { name: string, mood: union(literal("calm"), literal("cross")) };
 const base = schema({ cats: table(cats, { by_name: index("name") }), dogs: table({ name: string }) });
@@ -39,10 +42,17 @@ describe("schemaAdditions", () => {
     ["a union member that is gone", withCats({ ...cats, mood: union(literal("calm")) }), "table cats changed by more than an addition"],
     ["an index that is gone", withCats(cats, {}), "index cats.by_name changed or is gone"],
     ["an index over other fields", withCats(cats, { by_name: index("name", "mood") }), "index cats.by_name changed or is gone"],
+    ["a required field named like one every object has", withCats({ ...cats, toString: number }), "table cats changed by more than an addition"],
+    ["auth tables that are gone", schema(base.tables, { beforeAuth: null }), "...authTables was added, removed or moved"],
+    ["auth tables that moved", schema(base.tables, { beforeAuth: ["cats"] }), "...authTables was added, removed or moved"],
     ["an option", schema(base.tables, { options: { schemaValidation: false } }), "the schema's options changed"],
     ["another export", schema(base.tables, { others: { approvalStatus: string } }), "something else convex/schema.ts exports changed"],
   ])("refuses %s", (_, head, why) => {
     expect(schemaAdditions(base, head)).toEqual({ tables: null, indexed: null, why });
+  });
+
+  test("a new table named like something every object has is new", () => {
+    expect(schemaAdditions(base, schema({ ...base.tables, valueOf: table({ name: string }) })).tables).toEqual(["valueOf"]);
   });
 
   test("looks inside nested objects and arrays", () => {
@@ -103,5 +113,76 @@ describe("this repository's schema", () => {
   test("a change to how this is judged runs everything", () => {
     expect(SWEEP_TOOLING).toContain("scripts/lib/schemaDiff.mjs");
     expect(VERIFY_TOOLING).toContain("scripts/lib/schemaDiff.mjs");
+  });
+});
+
+describe("planFiles, between two commits", () => {
+  const SCHEMA = `import { authTables } from "@convex-dev/auth/server";
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+
+export default defineSchema({
+  ...authTables,
+  users: defineTable({ email: v.string() }),
+  cats: defineTable({ name: v.string() }).index("by_name", ["name"]),
+});
+`;
+  const map = { static: [], core: ["convex/schema.ts", "convex/auth.ts"], areas: { cats: { files: ["convex/cats.ts"], routes: ["/cats"] } } };
+  const everything = ["convex/schema.ts", "README.md"];
+  let repo;
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: repo, encoding: "utf8" }).trim();
+  const commit = (schemaText) => {
+    writeFileSync(join(repo, "convex/schema.ts"), schemaText);
+    git("add", ".");
+    git("commit", "-q", "--allow-empty", "-m", "x");
+    return git("rev-parse", "HEAD");
+  };
+  let baseCommit;
+  beforeAll(() => {
+    repo = mkdtempSync(join(tmpdir(), "plan-files-"));
+    git("init", "-q");
+    mkdirSync(join(repo, "convex"));
+    writeFileSync(join(repo, "convex/cats.ts"), 'export const all = (ctx) => ctx.db.query("cats");');
+    writeFileSync(join(repo, "convex/tables.ts"), 'import { defineTable } from "convex/server";\nexport const moreTables = { birds: defineTable({}) };');
+    baseCommit = commit(SCHEMA);
+  });
+  afterAll(() => rmSync(repo, { recursive: true, force: true }));
+
+  // In a process of its own, as planFiles asks git about the folder it runs in.
+  const code = `import { planFiles } from ${JSON.stringify(new URL("./diffFiles.mjs", import.meta.url).href)};
+    const [base, head, files, map] = JSON.parse(process.argv[1]);
+    console.log(JSON.stringify(planFiles(base, files, map, head)));`;
+  const planned = async (text) => {
+    const input = JSON.stringify([baseCommit, commit(text), everything, map]);
+    return JSON.parse((await promisify(execFile)(process.execPath, ["--input-type=module", "-e", code, input], { cwd: repo })).stdout);
+  };
+  const edited = (...edits) => edits.reduce((text, [from, to]) => {
+    expect(text).toContain(from);
+    return text.replace(from, () => to);
+  }, SCHEMA);
+  const addsAge = ["name: v.string()", "name: v.string(), age: v.optional(v.number())"];
+  const withoutAuth = ["  ...authTables,\n", ""];
+  const withAuthLast = [/* the end of the last table */ '["name"]),\n', '["name"]),\n  ...authTables,\n'];
+
+  test("an addition is planned by the files that use its table", async () => {
+    expect(await planned(edited(addsAge))).toEqual({ files: ["README.md", "convex/cats.ts"], note: expect.stringContaining("only adds to cats") });
+  });
+
+  test.each([
+    ["the auth tables removed", [withoutAuth], /authTables was added, removed or moved/],
+    ["the auth tables moved", [withoutAuth, withAuthLast], /authTables was added, removed or moved/],
+    ["the auth tables removed beside an addition", [withoutAuth, addsAge], /authTables was added, removed or moved/],
+    ["the auth tables moved beside an addition", [withoutAuth, withAuthLast, addsAge], /authTables was added, removed or moved/],
+    ["another spread in their place", [["...authTables", "...moreTables"], ['import { v }', 'import { moreTables } from "./tables";\nimport { v }']], /authTables was added, removed or moved/],
+    ["a spread from the package that has no stand-in", [["...authTables", "...otherTables"], ["{ authTables }", "{ otherTables }"]], /could not be compared/],
+    ["only some of the auth tables", [["...authTables", '...Object.fromEntries(Object.entries(authTables).filter(([name]) => name !== "users"))'], addsAge], /can't be compared/],
+    ["a comment", [["  users:", "  // Everyone.\n  users:"]], /its text changed and its tables did not/],
+    ["a function it exports", [["export default", "export const label = () => 1;\nexport default"], addsAge], /can't be compared/],
+    ["a validator read in a way the stand-ins don't know", [["v.string()", 'v[v.string().isOptional ? "number" : "string"]()'], addsAge], /could not be compared/],
+    ["a table that is gone", [['  cats: defineTable({ name: v.string() }).index("by_name", ["name"]),\n', ""]], /table cats is gone/],
+  ])("%s: everything runs", async (_, edits, why) => {
+    const plan = await planned(edited(...edits));
+    expect(plan.files).toEqual(everything);
+    expect(plan.note).toMatch(why);
   });
 });

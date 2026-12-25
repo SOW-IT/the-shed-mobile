@@ -67,7 +67,7 @@ export const planFiles = (diffBase, files, map, headRef = "HEAD") => {
   const others = files.filter((file) => file !== SCHEMA_FILE);
   const reach = schemaReach(diffBase, { headRef, changed: others, opensScreens: (file) => classify(file, map).kind !== "static" });
   if (reach.why) return { files, note: `${SCHEMA_FILE} runs everything: ${reach.why}` };
-  if (reach.tables.length === 0) return { files: others, note: `${SCHEMA_FILE} loads the same as before` };
+  if (reach.tables.length === 0) return { files, note: `${SCHEMA_FILE} runs everything: its text changed and its tables did not` };
   return {
     files: [...new Set([...others, ...reach.files])],
     note: `${SCHEMA_FILE} only adds to ${reach.tables.join(", ")}: planned by the files that use ${reach.tables.length === 1 ? "it" : "them"} (${reach.files.join(", ")})`,

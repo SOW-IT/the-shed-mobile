@@ -120,7 +120,10 @@ It still runs everything when:
 - a core file uses the table (`users`, say);
 - no file that opens a screen names the table;
 - a table only gained an index and nothing else in the diff uses that table;
-- a schema can't be loaded, or, for a run on this Mac, `convex/` or
+- the schema's text changed and its tables didn't, or `...authTables` was
+  added, removed, moved or used in any other way;
+- a schema can't be loaded or holds something that can't be compared (a
+  function, say), or, for a run on this Mac, `convex/` or
   `shared/` has uncommitted changes.
 
 The plan's summary says which of these it was. The rest of the diff is

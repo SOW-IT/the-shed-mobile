@@ -8,23 +8,30 @@
 // No packages: the plan jobs run before `npm ci`, so Convex's own builders are stand-ins that write down what they're given.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { registerHooks, stripTypeScriptTypes } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 
 export const SCHEMA_FILE = "convex/schema.ts";
+const TEST = /\.test\.[cm]?[jt]sx?$/;
 
 /** Stand-ins for the packages the schema imports. One it starts importing later fails to load, and everything runs. */
 const PACKAGES = {
+  // Reading something of a validator that these don't have throws, where undefined would compare the same on both sides.
   "convex/values": `
-    const kind = (name) => (...args) => ({ kind: name, args });
-    const object = (fields) => ({ kind: "object", fields });
-    const union = (...members) => ({ kind: "union", members });
-    const optional = (value) => ({ kind: "optional", value });
-    const array = (element) => ({ kind: "array", element });
-    const record = (key, value) => ({ kind: "record", key, value });
+    const strict = (value) => new Proxy(value, {
+      get(target, key) {
+        if (typeof key === "string" && key !== "toJSON" && !Object.hasOwn(target, key)) throw new TypeError("no stand-in for a validator's " + key);
+        return target[key];
+      },
+    });
+    const kind = (name) => (...args) => strict({ kind: name, args });
+    const object = (fields) => strict({ kind: "object", fields });
+    const union = (...members) => strict({ kind: "union", members });
+    const optional = (value) => strict({ kind: "optional", value });
+    const array = (element) => strict({ kind: "array", element });
+    const record = (key, value) => strict({ kind: "record", key, value });
     const simple = ["any", "boolean", "bytes", "float64", "id", "int64", "literal", "null", "number", "string"];
     export const v = { object, union, optional, array, record, ...Object.fromEntries(simple.map((name) => [name, kind(name)])) };`,
   "convex/server": `
@@ -39,13 +46,28 @@ const PACKAGES = {
     };
     export const defineSchema = (tables, options = {}) => ({
       options,
-      tables: Object.fromEntries(Object.entries(tables).map(([name, { table }]) => [name, table])),
+      // The tables written before ...authTables, which its own would replace. Null without it.
+      beforeAuth: "...authTables" in tables ? Object.keys(tables).slice(0, Object.keys(tables).indexOf("...authTables")) : null,
+      tables: Object.fromEntries(Object.entries(tables).filter(([name]) => name !== "...authTables").map(([name, { table }]) => [name, table])),
     });`,
-  // Its tables change with the package, and package-lock.json is core.
-  "@convex-dev/auth/server": "export const authTables = {};",
+  // Its tables change with the package, and package-lock.json is core. One marker stands for them all, so that they are
+  // there, and where, can be compared.
+  "@convex-dev/auth/server": 'export const authTables = { "...authTables": {} };',
 };
 
-const plain = (value) => JSON.parse(JSON.stringify(value));
+/** The only two lines that may name authTables: anything else done with it, the marker can't show. */
+const AUTH_LINES = ['import { authTables } from "@convex-dev/auth/server";', "...authTables,"];
+const readsAuthPlainly = (sources) =>
+  Object.entries(sources).every(([path, text]) => TEST.test(path) || !text.includes("authTables") ||
+    (path === SCHEMA_FILE && text.split("\n").every((line) => !line.includes("authTables") || AUTH_LINES.includes(line.trim()))));
+
+/** Throws on a value JSON would drop or alter (a function, a RegExp, undefined): two of those can't be compared. */
+const assertPlain = (value, where) => {
+  if (value === null || typeof value === "string" || typeof value === "boolean" || Number.isFinite(value)) return;
+  const plain = Array.isArray(value) || (typeof value === "object" && [Object.prototype, null].includes(Object.getPrototypeOf(value)));
+  if (!plain) throw new TypeError(`Error: ${where} can't be compared`);
+  for (const [key, inner] of Object.entries(value)) assertPlain(inner, `${where}.${key}`);
+};
 
 /**
  * Whether everything `was` accepts, `is` accepts too, with nothing new required: fields added are optional, and unions
@@ -63,8 +85,8 @@ const widens = (was, is) => {
   if (was.kind === "record") return widens(was.key, is.key) && widens(was.value, is.value);
   if (was.kind === "object") {
     return (
-      Object.keys(was.fields).every((name) => is.fields[name] && widens(was.fields[name], is.fields[name])) &&
-      Object.keys(is.fields).every((name) => was.fields[name] || is.fields[name].kind === "optional")
+      Object.keys(was.fields).every((name) => Object.hasOwn(is.fields, name) && widens(was.fields[name], is.fields[name])) &&
+      Object.keys(is.fields).every((name) => Object.hasOwn(was.fields, name) || is.fields[name].kind === "optional")
     );
   }
   return false;
@@ -73,28 +95,27 @@ const widens = (was, is) => {
 /**
  * The tables a change from the schema `base` to `head` adds to, or why it does more than add. `indexed` are the ones
  * that only gained an index: Convex never picks an index by itself, so only code that names the new one can differ.
- * @param {{ tables: Record<string, { document: object, indexes: object }>, options: object, others: object }} base
+ * @param {{ tables: Record<string, { document: object, indexes: object }>, options: object, others: object, beforeAuth: string[] | null }} base
  * @returns {{ tables: string[], indexed: string[], why: null } | { tables: null, indexed: null, why: string }}
  */
 export const schemaAdditions = (base, head) => {
   const no = (why) => ({ tables: null, indexed: null, why });
   if (!isDeepStrictEqual(base.options, head.options)) return no("the schema's options changed");
   if (!isDeepStrictEqual(base.others, head.others)) return no("something else convex/schema.ts exports changed");
+  if (!isDeepStrictEqual(base.beforeAuth, head.beforeAuth)) return no("...authTables was added, removed or moved");
   const tables = [];
   const indexed = [];
   for (const [name, was] of Object.entries(base.tables)) {
     const is = head.tables[name];
-    if (!is) return no(`table ${name} is gone`);
+    if (!Object.hasOwn(head.tables, name)) return no(`table ${name} is gone`);
     if (isDeepStrictEqual(was, is)) continue;
     if (!widens(was.document, is.document)) return no(`table ${name} changed by more than an addition`);
     const index = Object.keys(was.indexes).find((key) => !isDeepStrictEqual(was.indexes[key], is.indexes[key]));
     if (index) return no(`index ${name}.${index} changed or is gone`);
     (isDeepStrictEqual(was.document, is.document) ? indexed : tables).push(name);
   }
-  return { tables: [...tables, ...Object.keys(head.tables).filter((name) => !base.tables[name])], indexed, why: null };
+  return { tables: [...tables, ...Object.keys(head.tables).filter((name) => !Object.hasOwn(base.tables, name))], indexed, why: null };
 };
-
-const TEST = /\.test\.[cm]?[jt]sx?$/;
 
 /**
  * The Convex files that name a table: in quotes (`db.query("x")`, `Id<"x">`) or as `tables.x`. convex/schema.ts itself,
@@ -145,7 +166,9 @@ const sourcesAt = (ref) => {
 /** What a schema module loads as: its tables and options, and whatever else it exports. */
 const loadSchema = async (file) => {
   const { default: schema, ...others } = await import(file);
-  return plain({ ...schema, others });
+  const loaded = { ...schema, others: { ...others } };
+  assertPlain(loaded, SCHEMA_FILE);
+  return loaded;
 };
 
 /** The schema in `sources`, loaded in a process of its own: the import hooks it needs stay out of this one. */
@@ -164,7 +187,7 @@ const schemaIn = (sources, dir) => {
  * @param {string} baseRef
  * @param {{ headRef?: string, changed: string[], opensScreens: (file: string) => boolean }} input changed: the diff's files; opensScreens: whether the feature map gives a file screens or checks
  * @returns {{ files: string[], tables: string[], why: null } | { files: null, tables: null, why: string }}
- *   files: what stands in for the schema (none when the schema loads the same); why: it stays core
+ *   files: what stands in for the schema (none, with no tables, when the schema loads the same); why: it stays core
  */
 export const schemaReach = (baseRef, { headRef = "HEAD", changed, opensScreens }) => {
   const no = (why) => ({ files: null, tables: null, why });
@@ -172,6 +195,7 @@ export const schemaReach = (baseRef, { headRef = "HEAD", changed, opensScreens }
   try {
     dir = mkdtempSync(join(tmpdir(), "schema-diff-"));
     const [base, head] = [sourcesAt(baseRef), sourcesAt(headRef)];
+    if (![base, head].every(readsAuthPlainly)) return no("authTables is used in a way that can't be compared");
     const added = schemaAdditions(schemaIn(base, join(dir, "base")), schemaIn(head, join(dir, "head")));
     if (added.why) return no(added.why);
     const { files, why } = standIns(added, { sources: head, changed, opensScreens });
@@ -189,6 +213,8 @@ export const schemaReach = (baseRef, { headRef = "HEAD", changed, opensScreens }
 };
 
 if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === "--load") {
+  // Here and not at the top, so on a Node without them (before 22.15) this process fails and everything runs.
+  const { registerHooks, stripTypeScriptTypes } = await import("node:module");
   registerHooks({
     resolve: (specifier, context, next) =>
       PACKAGES[specifier] ? { url: `stand-in:${specifier}`, shortCircuit: true }
