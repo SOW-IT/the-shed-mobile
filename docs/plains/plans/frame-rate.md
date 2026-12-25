@@ -85,3 +85,36 @@ at four times the size the stripes are slightly wider.
   40 to 12 (The Mountains 3) and 18 (The Plains 1). Some twenty small canvases a frame were too many.
 - **Arms and sleeves as one shape with a border, not a dark shape behind a coloured one:** half the views, but iOS draws a
   border's outer edge on a tilted view as a staircase, which shows on every raised arm. Not timed.
+- **All the other players on one Skia canvas**, painted from their own views, with names and HP still views. JS gained,
+  but the UI thread fell far below what it gives today. Medians of three calm rounds, all nine painted in each:
+
+  | | JS work | JS fps | UI fps |
+  | --- | --- | --- | --- |
+  | The Mountains 3, views | 32.1 ms | 30.9 | 34.0 |
+  | The Mountains 3, canvas | 22.6 ms | 43.1 | 19.3 |
+  | The Plains 1, views | 28.0 ms | 35.3 | 37.1 |
+  | The Plains 1, canvas | 18.6 ms | 52.3 | 24.2 |
+
+  A canvas is also at one depth, so it put players behind monsters they should be in front of. Only the simulator has
+  drawn it: a real iPhone may draw Skia faster, and hasn't been tried. Not in the app; the code is kept on the Mac mini as
+  `~/agent-ops/queue/resume-plains-fewer-mobs-files/canvas/speed-dropped-canvas.patch`.
+- **Why Skia slows the screen while JS speeds up**, from its iOS code: a canvas draws on the main thread, the one that
+  puts frames on the screen. Each new picture there waits for a free buffer, clears the whole canvas, draws every shape
+  again and sends it off (`RNSkMetalCanvasProvider.mm`, `MetalWindowContext.mm`). So the work leaves JS for the thread that
+  was already behind, and a faster JS sends it more pictures. How much is waiting and how much drawing isn't measured.
+- **A canvas can't call a component to learn what it draws.** The app is built with the React Compiler, which puts a hook
+  in every component, so a call from outside React throws. Tests aren't built with it and pass.
+- **Fewer effects from other players in a crowd**: their sword trails cut to the 60% nearest the blade in 8 pieces, about
+  half as many flying bits in their skills, no ring of lights round their big landings, smaller fireball bursts. Every ring,
+  mark and crack stayed. It looked much the same and saved nothing beyond chance. Medians of three calm rounds, ten players:
+
+  | | JS work | JS fps | UI fps |
+  | --- | --- | --- | --- |
+  | The Mountains 3, nine others casting: whole | 29.0 ms | 34.0 | 37.7 |
+  | The same, fewer | 27.1 ms | 36.2 | 39.8 |
+  | The Plains 1, nine others casting: whole | 26.3 ms | 37.3 | 41.7 |
+  | The same, fewer | 26.6 ms | 37.0 | 39.0 |
+  | The Mountains 3, all with swords: whole | 30.2 ms | 32.7 | 36.6 |
+  | The same, fewer | 30.3 ms | 32.7 | 34.5 |
+
+  The 4 ms that hiding "skill effects" saved earlier was four spells of your own: that scene has none of anyone else's.
