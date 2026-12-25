@@ -135,18 +135,53 @@ describe("what it does in the room", () => {
   });
 
   test("a hit of its skill does more, and a basic hit doesn't", () => {
-    const total = (rank: number) => hits(cast(at("endlessclaws", rank), "endlessclaws")).filter((e) => e.skill === "clawbarrage").reduce((sum, e) => sum + e.damage, 0);
-    expect(total(5)).toBeGreaterThan(total(0) * 1.1);
+    const first = (rank: number) => hits(cast(at("endlessclaws", rank), "endlessclaws")).filter((e) => e.skill === "clawbarrage")[0].damage;
+    expect(first(5) / first(0)).toBeCloseTo(1.15, 2);
     expect(masteredOf(pathTo("endlessclaws", 5), undefined)).toBeNull();
     expect(masteredOf(pathTo("endlessclaws", 5), "blink")).toBeNull();
     expect(masteredOf(undefined, "clawbarrage")).toBeNull();
     expect(masteredOf([], "heavy")).toBeNull();
   });
 
+  test("the room counts a monster's health and whether it is a boss", () => {
+    const first = (id: MasteryId, rank: number, health: number, kind?: MonsterKind) => {
+      const field = at(id, rank, kind);
+      field.monsters[0].hp = (field.monsters[0].top ?? 0) * health;
+      if (!JOB_SKILL_TABLE[MASTERIES[id].from].charge) return hits(cast(field, id))[0].damage;
+      lockOn(field, "me", 100);
+      askCast(field, "me", MASTERIES[id].from, "charge", null);
+      advance(field, field.now + 350);
+      askCast(field, "me", MASTERIES[id].from, "release", null, false, 350);
+      return hits(advance(field, field.now + 1500))[0].damage;
+    };
+    const more = (id: MasteryId, health: number, kind?: MonsterKind) => first(id, 5, health, kind) / first(id, 0, health, kind);
+    expect(more("endlessclaws", 0.2)).toBeCloseTo(1.45, 2);
+    expect(more("ironnail", 0.95)).toBeCloseTo(1.45, 2);
+    expect(more("titanbreaker", 0.5, "great-yeti")).toBeCloseTo(1.35, 2);
+  });
+
+  test("a heal on cast comes at most every five seconds, however short the cooldown", () => {
+    const field = at("twilight", 5);
+    field.fighters.me.hp = 50;
+    const healed: number[] = [];
+    for (let n = 0; n < 5; n++) healed.push(heals(cast(field, "twilight", 2000)).length);
+    expect(healed).toEqual([1, 0, 0, 1, 0]);
+  });
+
+  test("Holy Ring heals round the circle you lay", () => {
+    const field = at("holyring", 5);
+    addFighter(field, newFighter("there", { level: 75, exp: 0 }, { x: 7, z: 0 }, T0));
+    for (const f of Object.values(field.fighters)) f.hp = 50;
+    askCast(field, "me", "hallowedground", "charge", null);
+    advance(field, field.now + 350);
+    askCast(field, "me", "hallowedground", "release", { x: 4, z: 0 }, false, 350, { x: 4, z: 0 });
+    expect(heals(advance(field, field.now + 100)).map((e) => e.fighter)).toContain("there");
+  });
+
   test("haste shortens the cooldown the room and the phone both count", () => {
     const learned = pathTo("farsight", 5);
     const plain = jobCooldownOf("eagleeye", 5);
-    expect(learnedCooldownOf(learned, "eagleeye", 5)).toBe(Math.round(plain * 0.85));
+    expect(learnedCooldownOf(learned, "eagleeye", 5)).toBe(Math.round(plain * 0.9));
     expect(learnedCooldownOf([], "eagleeye", 5)).toBe(plain);
     const field = at("farsight", 5);
     cast(field, "farsight", 100);
@@ -154,19 +189,14 @@ describe("what it does in the room", () => {
   });
 
   test("a leech's hits heal, a little at a time and never past the top", () => {
-    const field = at("stormstep", 5);
-    const me = field.fighters.me;
-    me.hp = 100;
-    const healed = heals(cast(field, "stormstep", 1500, 2.6));
-    expect(healed).toHaveLength(1);
-    expect(healed[0].healed).toBe(Math.round(maxHp(75, "mage") * 0.02));
     const spinning = at("razorwind", 5);
     spinning.fighters.me.hp = 100;
-    const spins = heals(cast(spinning, "razorwind", 1300)).length;
-    expect(spins).toBeGreaterThan(1);
-    expect(spins).toBeLessThanOrEqual(Math.ceil(1300 / LEECH_EVERY_MS));
-    const full = at("stormstep", 5);
-    expect(heals(cast(full, "stormstep"))).toEqual([]);
+    const healed = heals(cast(spinning, "razorwind", 1300));
+    expect(healed[0].healed).toBe(Math.round(maxHp(75, "rogue") * 0.02));
+    expect(healed.length).toBeGreaterThan(1);
+    expect(healed.length).toBeLessThanOrEqual(Math.ceil(1300 / LEECH_EVERY_MS));
+    const full = at("razorwind", 5);
+    expect(heals(cast(full, "razorwind"))).toEqual([]);
   });
 
   test("mending heals the caster and anyone near as it is cast", () => {
@@ -177,6 +207,31 @@ describe("what it does in the room", () => {
     const healed = heals(cast(field, "battlehymn", 100));
     expect(healed.map((e) => e.fighter).sort()).toEqual(["mate", "me"]);
     expect(new Set(healed.map((e) => e.healed))).toEqual(new Set([Math.round(maxHp(75, "warrior") * 0.1)]));
+  });
+
+  test("Never Fall heals where you land, not where you leapt from", () => {
+    const field = at("neverfall", 5);
+    addFighter(field, newFighter("mate", { level: 75, exp: 0 }, { x: 4.5, z: 0 }, T0));
+    addFighter(field, newFighter("behind", { level: 75, exp: 0 }, { x: -3.8, z: 0 }, T0));
+    for (const f of Object.values(field.fighters)) f.hp = 200;
+    askCast(field, "me", "laststand", "charge", null);
+    advance(field, field.now + 350);
+    askCast(field, "me", "laststand", "release", { x: 4, z: 0 }, false, 350, { x: 4, z: 0 });
+    const healed = heals(advance(field, field.now + 1000)).map((e) => e.fighter);
+    expect(healed).toContain("mate");
+    expect(healed).toContain("me");
+    expect(healed).not.toContain("behind");
+  });
+
+  test("Storm Step heals round where you blink to", () => {
+    const field = at("stormstep", 5);
+    field.fighters.me.hp = 100;
+    expect(heals(cast(field, "stormstep", 300)).map((e) => [e.fighter, e.healed])).toEqual([["me", Math.round(maxHp(75, "mage") * 0.1)]]);
+  });
+
+  test("a rank to come is shown beside the one you have", () => {
+    expect(masteryLines("endlessclaws", 1, 2)).toEqual(["3% → 6% more damage", "6% → 12% more again below 35% health"]);
+    expect(masteryLines("endlessclaws", 0, 1)).toEqual(["3% more damage", "6% more again below 35% health"]);
   });
 
   test("changing class drops it", () => {

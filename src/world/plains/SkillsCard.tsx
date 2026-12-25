@@ -29,7 +29,7 @@ import {
   type CastSkill,
   type Job,
   type JobSkillId,
-  type UpgradeState,
+  type UpgradeState, type LearnedJobSkills,
 } from "@shared/plainsJobs";
 import { MASTERIES, MASTERY_LEVEL, masteryLines, masteryOver, masteryRow, isMasteryId, type MasteryId } from "@shared/plainsMasteries";
 import { slotsFor } from "@shared/plainsHud";
@@ -391,6 +391,7 @@ export const SkillsBody = ({ onLearned, map }: { onLearned?: (() => void) | unde
         <Detail
           map={map}
           row={shownRow}
+          learned={jobLearned}
           job={job}
           wide={wide}
           asking={asking === shownRow.id}
@@ -453,7 +454,7 @@ const Spread = ({ width, children }: { width: number | null; children: ReactNode
     </ScrollView>
   );
 
-type DetailProps = { map: PlainsMap | undefined; row: Row; job: Job | undefined; wide: boolean; asking: boolean; busy: boolean; problem: string | null; onAsk: () => void; onCancel: () => void; onConfirm: () => void };
+type DetailProps = { map: PlainsMap | undefined; row: Row; learned: LearnedJobSkills; job: Job | undefined; wide: boolean; asking: boolean; busy: boolean; problem: string | null; onAsk: () => void; onCancel: () => void; onConfirm: () => void };
 
 /**
  * An upgrade's layer 3, the tree's third tier, under it: faded while locked or off your path, bright once the upgrade
@@ -517,7 +518,7 @@ const MasteryNode = ({ mastery, size, tight, named, bubble, onHold, selected, po
         pop={pop}
         ranked={at > 0}
         minBox={tight ? THIRD_BOX : 0}
-        label={`${name}, layer 4, ${masteryStanding(mastery)}${state === "locked" ? `, max ${JOB_SKILL_TABLE[from].name} to open` : ""}`}
+        label={`${name}, mastery, ${masteryStanding(mastery)}${state === "locked" ? `, max ${JOB_SKILL_TABLE[from].name} to open` : ""}`}
         name={name}
         bubble={bubble}
         onHold={onHold}
@@ -559,7 +560,7 @@ const MasteryDetail = ({ mastery, job, wide, asking, busy, problem, onAsk, onCan
         </View>
       </View>
       <View testID={`plains-skill-next-${id}`}>
-        {masteryLines(id, next).map((line) => (
+        {masteryLines(id, at, next).map((line) => (
           <Text key={line} style={styles.masteryLine}>{line}</Text>
         ))}
       </View>
@@ -599,7 +600,7 @@ const standing = (row: Row) => {
   return state === "taken" || state === undefined ? `rank ${row.at} of ${row.max}` : state === "open" ? (!row.open ? "needs a class point" : row.upgrade?.layer3 ? "ready to learn" : "ready to choose") : state === "closed" ? (row.upgrade?.layer3 ? "not on your path" : "not chosen") : "locked";
 };
 
-const Detail = ({ map, row, job, wide, asking, busy, problem, onAsk, onCancel, onConfirm }: DetailProps) => {
+const Detail = ({ map, row, learned, job, wide, asking, busy, problem, onAsk, onCancel, onConfirm }: DetailProps) => {
   const { id, name, blurb, at, max, open, upgrade, opensAt } = row;
   // A layer 3 has no pair to choose between: it is learned, as a skill is.
   const choosing = upgrade?.state === "open" && upgrade.layer3 !== true;
@@ -636,7 +637,7 @@ const Detail = ({ map, row, job, wide, asking, busy, problem, onAsk, onCancel, o
       {upgrade && waiting && isJobSkillId(id) ? (
         upgrade.state === "closed" ? <StatChips stats={statsOf(id, 1)} testID={`plains-skill-next-${id}`} /> : <ChangeChips changes={upgradeChanges(upgrade.from, id, max)} testID={`plains-skill-next-${id}`} />
       ) : (
-        <ChangeChips changes={statChanges(id, at, max)} testID={`plains-skill-next-${id}`} />
+        <ChangeChips changes={statChanges(id, at, max, learned)} testID={`plains-skill-next-${id}`} />
       )}
       {opensAt ? (
         <Text style={styles.note} testID="plains-skill-opens-note">{`Fourth skill, for the fourth button. Opens at Lv. ${opensAt}, with its paths.`}</Text>

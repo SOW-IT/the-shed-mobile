@@ -7,14 +7,15 @@ export const MASTERY_LEVEL = 70;
 export const MASTERY_SET = 14;
 const FINISH_BELOW = 0.35;
 const OPENER_ABOVE = 0.8;
-export const LEECH_EVERY_MS = 400;
+export const LEECH_EVERY_MS = 350;
+export const MEND_EVERY_MS = 5000;
 export const MEND_RADIUS = 4;
 
 const POWER = 0.03;
 const HUNT = 0.06;
 const BOSS = 0.04;
 const LEECH = 0.004;
-const HASTE = 0.03;
+const HASTE = 0.02;
 const MEND = 0.02;
 
 const finisher = { power: POWER, finish: HUNT };
@@ -29,7 +30,7 @@ export const MASTERIES = {
   endlessclaws: { job: "mage", from: "clawbarrage", name: "Endless Claws", blurb: "Your claws go for the wounded.", perks: finisher },
   sunfire: { job: "mage", from: "pyroblast", name: "Sunfire", blurb: "A burning first strike.", perks: opener },
   blackhole: { job: "mage", from: "singularity", name: "Black Hole", blurb: "The wormhole opens more often.", perks: haste },
-  stormstep: { job: "mage", from: "shockstep", name: "Storm Step", blurb: "Land in a crowd and heal from it.", perks: leech },
+  stormstep: { job: "mage", from: "shockstep", name: "Storm Step", blurb: "Blink in and heal everyone near.", perks: mend },
   holyring: { job: "mage", from: "hallowedground", name: "Holy Ring", blurb: "Laying the circle heals at once.", perks: mend },
   guardianangel: { job: "mage", from: "lifeward", name: "Guardian Angel", blurb: "A deeper heal, ready sooner.", perks: support },
   cataclysm: { job: "mage", from: "meteorshower", name: "Cataclysm", blurb: "The stars finish what's hurt.", perks: finisher },
@@ -42,7 +43,7 @@ export const MASTERIES = {
   cometrain: { job: "archer", from: "starfall", name: "Comet Rain", blurb: "Great arrows, more often.", perks: haste },
   stormtalon: { job: "archer", from: "skyhunter", name: "Storm Talon", blurb: "Your hawk goes for bosses.", perks: bossbane },
   farsight: { job: "archer", from: "eagleeye", name: "Far Sight", blurb: "Your hawk comes back sooner.", perks: haste },
-  hundredcuts: { job: "rogue", from: "flurry", name: "Hundred Cuts", blurb: "Every stab gives you health.", perks: leech },
+  hundredcuts: { job: "rogue", from: "flurry", name: "Hundred Cuts", blurb: "Each stab bites deeper into the wounded.", perks: finisher },
   silentend: { job: "rogue", from: "assassinate", name: "Silent End", blurb: "Deadliest on a fresh monster.", perks: opener },
   twilight: { job: "rogue", from: "twinshadows", name: "Twilight", blurb: "Slip away sooner, and healthier.", perks: support },
   nightfall: { job: "rogue", from: "smokescreen", name: "Nightfall", blurb: "The smoke heals everyone near.", perks: support },
@@ -85,10 +86,11 @@ const PERK_WORDS: Record<PerkKind, (percent: string) => string> = {
   finish: (percent) => `${percent} more again below ${Math.round(FINISH_BELOW * 100)}% health`,
   opener: (percent) => `${percent} more again above ${Math.round(OPENER_ABOVE * 100)}% health`,
   bossbane: (percent) => `${percent} more again on bosses`,
-  leech: (percent) => `Each hit heals you ${percent}`,
+  leech: (percent) => `Its hits heal you ${percent} of your full health`,
   haste: (percent) => `${percent} shorter cooldown`,
-  mend: (percent) => `Casting it heals you and players near you ${percent}`,
+  mend: (percent) => `Heals you and players near you ${percent} of your full health, up to every ${MEND_EVERY_MS / 1000} s`,
 };
 const PERK_KINDS = Object.keys(PERK_WORDS) as PerkKind[];
-export const masteryLines = (id: MasteryId, rank: number): string[] =>
-  PERK_KINDS.filter((kind) => perkAt(id, kind, 1) > 0).map((kind) => PERK_WORDS[kind](`${Math.round(perkAt(id, kind, rank) * 1000) / 10}%`));
+const perkPercent = (id: MasteryId, kind: PerkKind, rank: number) => `${Math.round(perkAt(id, kind, rank) * 1000) / 10}%`;
+export const masteryLines = (id: MasteryId, rank: number, next = rank): string[] =>
+  PERK_KINDS.filter((kind) => perkAt(id, kind, 1) > 0).map((kind) => PERK_WORDS[kind](rank === 0 || next === rank ? perkPercent(id, kind, next) : `${perkPercent(id, kind, rank)} → ${perkPercent(id, kind, next)}`));

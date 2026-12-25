@@ -15,10 +15,10 @@ const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const SIZES = { landscape: { width: 844, height: 390 }, small: { width: 667, height: 375 }, portrait: { width: 390, height: 844 }, wide: { width: 1280, height: 800 } };
 const BEFORE = {
-  endlessclaws: /^Endless Claws, layer 4, ready to learn$/,
-  blackhole: /^Black Hole, layer 4, ready to learn$/,
-  guardianangel: /^Guardian Angel, layer 4, locked, max Lifeward to open$/,
-  sunfire: /^Sunfire, layer 4, not on your path$/,
+  endlessclaws: /^Endless Claws, mastery, ready to learn$/,
+  blackhole: /^Black Hole, mastery, ready to learn$/,
+  guardianangel: /^Guardian Angel, mastery, locked, max Lifeward to open$/,
+  sunfire: /^Sunfire, mastery, not on your path$/,
 };
 
 mkdirSync(OUT, { recursive: true });
@@ -80,7 +80,7 @@ try {
   await page.getByTestId("plains-skill-level-endlessclaws").filter({ hasText: /^1\/5$/ }).waitFor();
   await node.click();
   const label = (await node.getAttribute("aria-label")) ?? "";
-  if (label !== "Endless Claws, layer 4, rank 1 of 5") failures.push(`the learned mastery reads "${label}"`);
+  if (label !== "Endless Claws, mastery, rank 1 of 5") failures.push(`the learned mastery reads "${label}"`);
   await page.screenshot({ path: `${OUT}/plains-masteries-2-learned.png` });
 } catch (error) {
   failures.push(failureLine(error));

@@ -161,10 +161,18 @@ describe("the masteries, Lv. 70", () => {
   test("Wilfred takes back a mastery alone, or with the layer 3 above it", async () => {
     const MASTER = [...READY, { id: "endlessclaws", level: 3 }];
     const alone = await aMaster(75, MASTER);
-    expect(await alone.anna.mutation(api.plains.resetPath, { skill: "endlessclaws" })).toEqual({ balance: 450, coins: -PATH_RESET_COINS });
+    expect(await alone.anna.mutation(api.plains.resetPath, { skill: "endlessclaws", showsMasteries: true })).toEqual({ balance: 450, coins: -PATH_RESET_COINS });
     expect(await learnedNow(alone.t)).toEqual(READY);
     const both = await aMaster(75, MASTER);
-    expect(await both.anna.mutation(api.plains.resetPath, { skill: "clawbarrage" })).toEqual({ balance: 400, coins: -2 * PATH_RESET_COINS });
+    expect(await both.anna.mutation(api.plains.resetPath, { skill: "clawbarrage", showsMasteries: true })).toEqual({ balance: 400, coins: -2 * PATH_RESET_COINS });
     expect(await learnedNow(both.t)).toEqual(READY.filter((r) => r.id !== "clawbarrage"));
+    const all = await aMaster(75, MASTER);
+    expect(await all.anna.mutation(api.plains.resetPath, { skill: "tripleclaw", showsMasteries: true })).toEqual({ balance: 350, coins: -3 * PATH_RESET_COINS });
+  });
+
+  test("a phone too old to show a mastery pays the price it showed, and the mastery goes too", async () => {
+    const { t, anna } = await aMaster(75, [...READY, { id: "endlessclaws", level: 3 }], PATH_RESET_COINS);
+    expect(await anna.mutation(api.plains.resetPath, { skill: "clawbarrage" })).toEqual({ balance: 0, coins: -PATH_RESET_COINS });
+    expect(await learnedNow(t)).toEqual(READY.filter((r) => r.id !== "clawbarrage"));
   });
 });

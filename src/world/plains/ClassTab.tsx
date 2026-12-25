@@ -75,7 +75,7 @@ export const ClassTab = ({
     return reset ? [{ id, ...reset }] : [];
   });
   const switching = confirm !== null && confirm !== "choose" && confirm !== "reset" ? (paths.find((path) => path.id === confirm) ?? null) : null;
-  const pathWords = (gone: TreeId[]) => gone.map(treeName).join(" and ");
+  const pathWords = (gone: TreeId[]) => gone.map(treeName).join(", ").replace(/, ([^,]+)$/, " and $1");
 
   // A second tap before `busy` re-renders would send the mutation again, and its refusal ("You haven't learned Claw
   // Barrage.") would replace the first one's success (Fable on #1013): the ref holds it at once.
@@ -208,7 +208,7 @@ export const ClassTab = ({
                     look={styles.pathRow}
                     dim={busy || balance < path.coins}
                   >
-                    <Text style={styles.pathName} numberOfLines={1}>{`${isMasteryId(path.id) ? "Layer 4" : isLayer3(path.id) ? "Layer 3" : "Layer 2"}: ${pathWords(path.gone)}`}</Text>
+                    <Text style={styles.pathName} numberOfLines={1}>{`${isMasteryId(path.id) ? "Mastery" : isLayer3(path.id) ? "Layer 3" : "Layer 2"}: ${pathWords(path.gone)}`}</Text>
                     <View style={styles.price}>
                       <GoldCoin size={14} />
                       <Text style={styles.priceText}>{path.coins}</Text>
@@ -340,7 +340,7 @@ export const ClassTab = ({
               <TapBox
                 onPress={() => {
                   setConfirm(null);
-                  void run(async () => (await resetPath({ skill: switching.id }), `${pathWords(switching.gone)} reset. Spend the points in Skills.`));
+                  void run(async () => (await resetPath({ skill: switching.id, showsMasteries: true }), `${pathWords(switching.gone)} reset. Spend the points in Skills.`));
                 }}
                 accessibilityRole="button"
                 accessibilityLabel={`Reset ${pathWords(switching.gone)} for ${switching.coins} coins`}

@@ -21,9 +21,9 @@ Daniel, 25 Dec 2026: "work on a new map and 4th layer of skills new lvl 70".
 | Hurt monsters, below 35% health | 6% more again | 30% |
 | Fresh monsters, above 80% health | 6% more again | 30% |
 | Bosses | 4% more again | 20% |
-| Health per hit | 0.4% of your top health, at most once every 0.4 s | 2% |
-| Cooldown | 3% shorter | 15% |
-| Heal on cast, you and players within 4 units | 2% of top health | 10% |
+| Health per hit | 0.4% of your top health, at most once every 0.35 s | 2% |
+| Cooldown | 2% shorter | 10% |
+| Heal on cast, you and players within 4 units | 2% of your top health, at most once every 5 s | 10% |
 
 ## The 32
 
@@ -32,7 +32,7 @@ Daniel, 25 Dec 2026: "work on a new map and 4th layer of skills new lvl 70".
 | Mage | Claw Barrage | **Endless Claws** | hurt monsters |
 | Mage | Pyroblast | **Sunfire** | fresh monsters |
 | Mage | Singularity | **Black Hole** | cooldown |
-| Mage | Shock Step | **Storm Step** | health per hit |
+| Mage | Shock Step | **Storm Step** | heal on cast |
 | Mage | Hallowed Ground | **Holy Ring** | heal on cast |
 | Mage | Lifeward | **Guardian Angel** | cooldown and heal on cast |
 | Mage | Meteor Shower | **Cataclysm** | hurt monsters |
@@ -45,7 +45,7 @@ Daniel, 25 Dec 2026: "work on a new map and 4th layer of skills new lvl 70".
 | Archer | Starfall | **Comet Rain** | cooldown |
 | Archer | Sky Hunter | **Storm Talon** | bosses |
 | Archer | Eagle Eye | **Far Sight** | cooldown |
-| Rogue | Flurry | **Hundred Cuts** | health per hit |
+| Rogue | Flurry | **Hundred Cuts** | hurt monsters |
 | Rogue | Assassinate | **Silent End** | fresh monsters |
 | Rogue | Twin Shadows | **Twilight** | cooldown and heal on cast |
 | Rogue | Smoke Screen | **Nightfall** | cooldown and heal on cast |
@@ -63,6 +63,9 @@ Daniel, 25 Dec 2026: "work on a new map and 4th layer of skills new lvl 70".
 | Warrior | Last Stand | **Never Fall** | heal on cast |
 
 ## Older phones
+
+An older phone's Wilfred shows a path's price without its mastery, so `resetPath` charges it that and takes the mastery
+back for nothing (`showsMasteries`). It also counts mastery ranks as points still to spend; the server refuses those.
 
 `UPGRADE_SET` is 14. A phone that says 13 or less is not sent a mastery's id; its casts, hits and cooldowns are the
 layer 3's.
