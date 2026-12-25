@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.292] - 2026-12-26
+
+### Changed
+- Browser checks on a pull request start sooner: each job builds the app from a cache that `main` saves once a day, and copies its test backend for the second set of checks instead of filling it again.
+
 ## [2.17.291] - 2026-12-26
 
 ### Added
