@@ -90,6 +90,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The commit before a PR's merge, for the games it changes.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -116,10 +118,11 @@ jobs:
       # tests in src/ and scripts/ run in a step of their own without it. Each
       # step names what it leaves out, so a new folder runs in both, not in
       # neither (24 Dec 2026: the first step went over its 8 minutes on #1050
-      # with every test passing). The games played out whole in convex/ and
-      # shared/ carry the tag "simulation" (vitest.config.ts) and run in a
-      # third step, for the same reason: with coverage they were 240 of 620 s
-      # of test time (25 Dec 2026), and every line is covered without them.
+      # with every test passing). The games played out whole carry the tag
+      # "simulation" (vitest.config.ts) and run in a third step, without
+      # coverage: every line is covered without them. On a PR that step runs
+      # only the ones that import something the PR changes; they were half the
+      # test time of a PR that touched no game (25 Dec 2026). main runs all.
       # A suite that outgrows a limit stops CI and gets looked at, as #1041's
       # nearly did at 12 minutes.
       - name: Unit tests, with the coverage thresholds
@@ -128,17 +131,22 @@ jobs:
         timeout-minutes: 8
       - name: Unit tests in src and scripts, without coverage
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npx vitest run --exclude 'convex/**' --exclude 'shared/**'
+        run: npx vitest run --tagsFilter='!simulation' --exclude 'convex/**' --exclude 'shared/**'
         timeout-minutes: 5
-      # Only the files that name the tag, as loading every other one to find
-      # none takes longer than the games do. Finding none fails the step.
-      - name: Simulated games in convex and shared, without coverage
+      # Only the files that carry the tag, as loading every other one to find
+      # none takes longer than the games do. A test that reads a file it
+      # doesn't import can't have the tag: `--changed` follows imports. A
+      # changed package.json or vitest.config.ts runs them all, and an import
+      # of a deleted file fails the typecheck.
+      - name: Simulated games, without coverage
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          CHANGED: ${{ github.event_name == 'pull_request' && '--changed=HEAD^1' || '' }}
         run: |
-          files="$(grep -rlw --include='*.test.*' simulation convex shared)"
+          files="$(grep -rlE --include='*.test.*' '^// @module-tag simulation$|tags: \["simulation"\]' convex shared src scripts)"
           # shellcheck disable=SC2086
-          npx vitest run --tagsFilter=simulation $files
-        timeout-minutes: 3
+          npx vitest run --tagsFilter=simulation $CHANGED $files
+        timeout-minutes: 5
       - name: Lint, Expo versions, knip and typecheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/ci-alongside.mjs wait

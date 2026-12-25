@@ -1,3 +1,4 @@
+// @module-tag simulation
 import { describe, expect, test } from "vitest";
 import { backNine } from "../../../shared/golf/backNine";
 import { buildHole, courseFor, HOLE_KINDS } from "../../../shared/golf/course";
