@@ -37,8 +37,6 @@ const LOOK_EVERY_MS = 30_000;
 const SLOW_LOOK_EVERY_MS = 60_000;
 const SLOW_AFTER_MINUTES = 15;
 const CALL_TIMEOUT_MS = 20_000;
-/** A run in one of these has no job to ask about yet. */
-const NOT_STARTED = ["queued", "waiting", "pending", "requested"];
 
 const sha = process.env.DEPLOYED_SHA;
 const repo = process.env.GITHUB_REPOSITORY;
@@ -66,11 +64,9 @@ const look = () => {
     if (follows) return follows;
   }
   const runs = list(`repos/${repo}/actions/workflows/ci.yml/runs?head_sha=${sha}&branch=main&event=push&per_page=100`, "workflow_runs");
-  return testsVerdict({
-    sha,
-    mainSha,
-    runs: runs.map((run) => ({ ...run, jobs: NOT_STARTED.includes(run.status) ? [] : jobsOf(run.id) })),
-  });
+  // Whatever a run's status: GitHub calls one "pending" while its screen sweep waits for the last release's, though
+  // its ci has finished. 2.17.285 waited 20 minutes that way, and was overtaken (25 Dec 2026).
+  return testsVerdict({ sha, mainSha, runs: runs.map((run) => ({ ...run, jobs: jobsOf(run.id) })) });
 };
 
 const wait = async () => {

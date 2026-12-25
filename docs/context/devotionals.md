@@ -32,6 +32,11 @@ it), **Passage**, or **Everything** (notes and prayer too). Each group has
 one and so do you; the group sees the lower of the two.
 _Avoid_: privacy, visibility
 
+**Level notice**:
+The notification members get when the owner changes a group's sharing level.
+It never changes what anyone shares.
+_Avoid_: alert, reminder
+
 **Group poke**:
 A ping from someone who has done today's devotional to group members who
 haven't and have devotional reminders on, with an optional message.

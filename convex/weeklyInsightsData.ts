@@ -65,11 +65,19 @@ export const weeklyBlockValidator = v.union(
     type: v.literal("twigAbsences"),
     title: v.string(),
     icon: v.string(),
+    info: v.optional(v.object({ title: v.string(), body: v.string() })),
     twigs: v.array(
       v.object({
         key: v.string(),
         title: v.string(),
         subtitle: v.string(),
+        name: v.optional(v.string()),
+        date: v.optional(v.string()),
+        came: v.optional(v.number()),
+        expected: v.optional(v.number()),
+        segments: v.optional(
+          v.array(v.object({ key: v.string(), label: v.string(), value: v.number(), colour: v.string() }))
+        ),
         groups: v.array(v.object({ key: v.string(), title: v.string(), people: v.array(followRow) })),
       })
     ),

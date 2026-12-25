@@ -76,6 +76,7 @@ import {
   isMiniKind,
   plainKind,
 } from "./plains";
+import { isMasteryId, MASTERY_SET } from "./plainsMasteries";
 import { GEAR, gearSeen, STARTER_SWORD, type Equipped, type GearId, type GearSpec } from "./plainsGear";
 import { classLearnedOf, isCastSkill, isJobSkillId, isWormholeSkill, jobOf, jobSkillLevel, jobSkillRow, knownBefore, oldRankOf, oldUnits, starfall, starfallMarks, unknownTo, UPGRADE_SET, type CastSkill, type CloneSkill, type HawkSkill, type Job, type LearnedJobSkills } from "./plainsJobs";
 import { afterDrinking, isPotionId, potionsOf, type Potions } from "./plainsPotions";
@@ -1331,7 +1332,7 @@ const upgradeSetOf = (said: unknown) => (typeof said === "number" && Number.isFi
  * `jobSkills` and `jobUpgrades`, its copy in old ranks (1 to 10) that apps from before ranks went to 5 read.
  */
 const learnedFields = (learned: LearnedJobSkills, set: number): { jobSkills: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; classRanks: LearnedJobSkills } => {
-  const drawn = learned.filter((entry) => isCastSkill(entry.id) && knownBefore(entry.id, set) === entry.id && !unknownTo(entry.id, set));
+  const drawn = learned.filter((entry) => isMasteryId(entry.id) ? set >= MASTERY_SET : isCastSkill(entry.id) && knownBefore(entry.id, set) === entry.id && !unknownTo(entry.id, set));
   const { jobSkills, jobUpgrades } = oldUnits(drawn);
   return { jobSkills, ...(jobUpgrades.length > 0 ? { jobUpgrades } : {}), classRanks: drawn };
 };

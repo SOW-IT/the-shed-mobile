@@ -14,6 +14,7 @@ import { viewsAsAdmin } from "./actingAs";
 import {
   type Ctx,
   currentStaffYear,
+  isSignedIn,
   nameWithoutEmail,
   nextStaffYear,
   optionalProfile,
@@ -29,7 +30,7 @@ const BACKFILL_BATCH_SIZE = 200;
 export const searchAllYears = query({
   args: { query: v.string() },
   handler: async (ctx, args) => {
-    if (!isOrgSearchQuery(args.query)) return { results: [], more: false };
+    if (!isOrgSearchQuery(args.query) || !(await isSignedIn(ctx))) return { results: [], more: false };
     const terms = orgSearchTerms(args.query);
     const thisYear = currentStaffYear();
     const nextYear = nextStaffYear();

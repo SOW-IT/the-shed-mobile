@@ -786,6 +786,15 @@ export default defineSchema({
     ownerEmail: v.string(),
     memberCount: v.number(),
     lastPokedAt: v.optional(v.number()),
+    // Telling members about a new sharing level: `jobId` is the notice waiting to go out, `sentAt` the last that did.
+    levelNotice: v.optional(
+      v.object({
+        toldLevel: devotionalSharingLevelValidator,
+        changedAt: v.number(),
+        jobId: v.optional(v.id("_scheduled_functions")),
+        sentAt: v.optional(v.number()),
+      })
+    ),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -1387,6 +1396,15 @@ export default defineSchema({
     changes: v.optional(v.array(entryChangeValidator)),
     eventId: v.optional(v.id("events")),
   }),
+
+  // The TWIGs and PPNs among the events, so the Insights tab needn't read every event to find them (sowEvents.ts).
+  sowEvents: defineTable({
+    eventId: v.id("events"),
+    mode: v.union(v.literal("twig"), v.literal("ppn")),
+    dateStart: v.number(),
+  })
+    .index("by_eventId", ["eventId"])
+    .index("by_mode_and_dateStart", ["mode", "dateStart"]),
 
   eventAttendanceCounts: defineTable({
     eventId: v.id("events"),

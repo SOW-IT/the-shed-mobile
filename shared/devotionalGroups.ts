@@ -49,6 +49,23 @@ export const SHARING_LEVEL_DESCRIPTIONS: Record<DevotionalSharingLevel, string> 
 export const inviteSharingNote = (level: DevotionalSharingLevel | undefined) =>
   `${level ? `Shares: ${SHARING_LEVEL_DESCRIPTIONS[level].toLowerCase()}. ` : ""}Shares from the day you join.`;
 
+/** How long a new level waits before members are told, so a few changes in a row make one notice. */
+export const LEVEL_NOTICE_DELAY_MS = 5 * 60 * 1000;
+/** The least time between two of those notices from one group. */
+export const LEVEL_NOTICE_GAP_MS = 60 * 60 * 1000;
+
+const LEVEL_NOTICE_WORDS: Record<DevotionalSharingLevel, string> = {
+  count: "only whether you did your devotional",
+  passage: "whether you did your devotional, and the passage",
+  everything: "whether you did your devotional, the passage, your notes and your prayer",
+};
+
+/** What members are told when the owner changes the group's level. */
+export const levelNoticeText = (groupName: string, level: DevotionalSharingLevel) => ({
+  title: `${groupName} changed its sharing level`,
+  body: `It's now ${SHARING_LEVEL_LABELS[level]}: ${LEVEL_NOTICE_WORDS[level]}. You won't share more unless you choose to. Tap to choose what you share.`,
+});
+
 const isDevotionalSharingLevel = (value: unknown): value is DevotionalSharingLevel =>
   typeof value === "string" && (DEVOTIONAL_SHARING_LEVELS as readonly string[]).includes(value);
 

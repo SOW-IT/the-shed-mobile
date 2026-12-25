@@ -74,7 +74,7 @@ export const CATEGORY_META: Record<WeeklyCategory, { label: string; colour: stri
   newcomer: { label: "Newcomer", colour: "#8B5CF6" },
   regular: { label: "Regular", colour: "#16A34A" },
   visitor: { label: "Visitor", colour: "#3B82F6" },
-  leader: { label: "Leader", colour: "#DC2626" },
+  leader: { label: "Leader", colour: "#0F766E" },
   staff: { label: "Staff, alumni & guests", colour: "#6B7280" },
 };
 

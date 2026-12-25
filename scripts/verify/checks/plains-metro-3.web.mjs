@@ -25,6 +25,8 @@ const ROOMY = { width: 900, height: 700 };
 const STEP_MS = 150;
 const WALK_MS = 45_000;
 const NEAR = 0.45;
+/** How far in from the gate the Warrior waits: a way round (plainsWalk.mjs) never goes nearer a gate than its GATE_CLEAR. */
+const WAY_IN_CLEAR = 3;
 /** One line: a train every 20 to 30 s (TRAIN_GAP_MS), so one within 40 s. */
 const TRAIN_WITHIN_MS = 40_000;
 /** The warning (TRAIN_WARN_MS) and the pass (TRAIN_PASS_MS), and some over. */
@@ -44,6 +46,8 @@ const BACK_OFF_STEPS = 5;
 /** After a strike, a leap within its gap (3 to 5 s) and wind-up. */
 const LEAP_AFTER_STRIKE_MS = 7_000;
 const IN_GRATE = 0.2;
+/** A lunge (its wind-up, flight and 2 s on the floor) and the slide home, a few times over. */
+const EELS_HOME_WITHIN_MS = 15_000;
 const DRINK_BELOW_HP = 500;
 const POTION_KEY = "1";
 const KINDS = ["track-cricket", "rust-centipede", "drain-eel"];
@@ -52,9 +56,12 @@ mkdirSync(OUT, { recursive: true });
 const email = person(METRO_THREE_PERSON).email;
 console.log(`signed in as ${email}`);
 
-/** Keeps, from each frame the field draws, where the Warrior stands and its HP, the trains, the monsters (and any that has leapt) and the ground. */
-const traceFrames = () => {
-  window.seen = { me: null, now: 0, trains: {}, monsters: [], kinds: [], ground: null, leapt: [] };
+/**
+ * Keeps, from each frame the field draws, where the Warrior stands and its HP, the trains, the monsters (and any that has
+ * leapt), the ground, and which grates have had an eel in them (`eelIn`, by the grate's place in `ground.drains`).
+ */
+const traceFrames = (inGrate) => {
+  window.seen = { me: null, now: 0, trains: {}, monsters: [], kinds: [], ground: null, leapt: [], eelIn: [] };
   window.plainsTrace = (frame, ground) => {
     const seen = window.seen;
     seen.ground = ground;
@@ -64,6 +71,8 @@ const traceFrames = () => {
     seen.monsters = frame.monsters.map((m) => ({ id: m.id, kind: m.kind, x: m.x, z: m.z, move: m.move?.kind ?? null }));
     for (const m of frame.monsters) if (m.move?.kind === "leap" && !seen.leapt.includes(m.id)) seen.leapt.push(m.id);
     for (const m of frame.monsters) if (!seen.kinds.includes(m.kind)) seen.kinds.push(m.kind);
+    for (const [i, drain] of (ground.drains ?? []).entries())
+      if (!seen.eelIn.includes(i) && frame.monsters.some((m) => m.kind === "drain-eel" && Math.hypot(m.x - drain.x, m.z - drain.z) <= inGrate)) seen.eelIn.push(i);
   };
 };
 
@@ -86,30 +95,30 @@ const stepWith = async (page, keys) => {
   for (const key of keys) await page.keyboard.up(key);
 };
 
+/**
+ * A step toward `to`, round the parked carriages: walking straight at a cricket behind one, the Warrior stood against it
+ * or slid along it for as long as the cricket stayed there.
+ */
+const stepToward = async (page, { ground, me }, to, near, minusZ) => {
+  const way = pathTo(ground, me, to, { near });
+  const head = way ? headFor(ground, way) : to;
+  await stepWith(page, arrowKeys(head.x - me.x, head.z - me.z, minusZ));
+};
+
 const walkTo = async (page, to, minusZ) => {
   const until = Date.now() + WALK_MS;
   while (Date.now() < until) {
-    const { me } = await seen(page);
-    if (!me || me.dead) return false;
-    const dx = to.x - me.x;
-    const dz = to.z - me.z;
-    if (Math.hypot(dx, dz) <= NEAR) return true;
-    await stepWith(page, keysFor(dx, dz, NEAR / 2, minusZ));
+    const now = await seen(page);
+    if (!now.me || now.me.dead) return false;
+    if (Math.hypot(to.x - now.me.x, to.z - now.me.z) <= NEAR) return true;
+    await stepToward(page, now, to, NEAR, minusZ);
   }
   return false;
 };
 
-/** The eel by a grate: the drain eel nearest it, if one is within `within`. */
-const eelBy = (monsters, drain, within) =>
-  monsters
-    .filter((m) => m.kind === "drain-eel")
-    .map((m) => ({ ...m, off: Math.hypot(m.x - drain.x, m.z - drain.z) }))
-    .filter((m) => m.off <= within)
-    .sort((a, b) => a.off - b.off)[0];
-
 try {
   const context = await browser.newContext({ ...PINNED, viewport: ROOMY, deviceScaleFactor: 2 });
-  await context.addInitScript(traceFrames);
+  await context.addInitScript(traceFrames, IN_GRATE);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
@@ -132,12 +141,15 @@ try {
   const { kinds, monsters } = await seen(page);
   await expect(page, `crickets, centipedes and drain eels live in The Metro 3, and its mini boss, nothing else (${kinds.join(", ")})`, KINDS.every((kind) => kinds.includes(kind)) && kinds.every((kind) => kind === "big-track-cricket" || KINDS.includes(kind)));
   const eels = monsters.filter((m) => m.kind === "drain-eel");
-  await expect(page, `an eel in each grate (${eels.length} eels)`, eels.length === 4 && ground.drains.every((drain) => eelBy(eels, drain, IN_GRATE)));
+  // Each at some moment, not all at once: one near the Warrior lunges out of its grate and is back within about 3 s, and
+  // a run starts where the last one ended (1 of 20 runs, 25 Dec).
+  const inEach = await page.waitForFunction((grates) => window.seen.eelIn.length === grates, ground.drains.length, { timeout: EELS_HOME_WITHIN_MS }).then(() => true, () => false);
+  await expect(page, `an eel in each grate (${eels.length} eels, in grates ${(await seen(page)).eelIn.join(", ")})`, eels.length === 4 && inEach);
   await page.screenshot({ path: `${OUT}/plains-metro-3.png` });
 
   // A train first, while nothing chases the Warrior (a monster here chases only once struck): back to the platform by the
   // way in, off the line.
-  await expect(page, "walked back to the way in", walkTo(page, { x: ground.gates[0].x + 2, z: ground.gates[0].z }, minusZ));
+  await expect(page, "walked back to the way in", walkTo(page, { x: ground.gates[0].x + WAY_IN_CLEAR, z: ground.gates[0].z }, minusZ));
   const trainBy = (await seen(page)).now + TRAIN_WITHIN_MS;
   while ((await seen(page)).trains["0"] === undefined && (await seen(page)).now < trainBy && !(await seen(page)).me.dead) await stepWith(page, []);
   const warned = (await seen(page)).trains["0"] !== undefined;
@@ -208,7 +220,7 @@ try {
     const dx = cricket.x - now.me.x;
     const dz = cricket.z - now.me.z;
     const off = Math.hypot(dx, dz);
-    if (off > STRIKE_FROM) await stepWith(page, keysFor(dx, dz, NEAR / 2, minusZ));
+    if (off > STRIKE_FROM) await stepToward(page, now, cricket, STRIKE_FROM, minusZ);
     else {
       // Strike it, then back off the way it came at us.
       await page.keyboard.down("Space");

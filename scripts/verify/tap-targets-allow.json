@@ -38,7 +38,7 @@
   {
     "role": "div",
     "pattern": "^(\\d+ )?'\\d\\d$",
-    "routes": ["/insights?tab=general", "/insights?tab=attendance"],
+    "routes": ["/insights?tab=general"],
     "reason": "TODO: the insights chart's year bars are 36pt wide."
   },
   {

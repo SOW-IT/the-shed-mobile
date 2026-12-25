@@ -9,6 +9,7 @@ import { gatedFrames, perFrame, sameEntries, useFrame, type Frames } from "./fra
 import { Loop, useLoopClock, type LoopTime } from "./Loop";
 import { loopSteps } from "./loopSteps";
 import { lightingOf, type Lighting } from "./lighting";
+import { bodiesOf, drawnBody, pictureLoader } from "./litBodies";
 import { litMonster, MAP_MOODS, type MapMood, type MoodArt } from "./mapMoods";
 import { hazeAt, leftAfter, litBy, mostCut, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, steadyEdge, type Cut, type LitEdge } from "./moodLight";
 import { TILT, type PlainsCamera } from "./plainsCamera";
@@ -102,6 +103,39 @@ export const moodPicture = (mood: Mood | null, kind: MonsterKind, { right, flyin
   if (!art) return null;
   if (dying) return art.dying;
   return ((flying ? art.flying : undefined) ?? art.standing).sun[pictureSide(-1, right)];
+};
+
+/** Kept, so the browser doesn't drop one before it is first drawn. */
+const heldPictures: HTMLImageElement[] = [];
+const bodies = pictureLoader((picture: ImageSourcePropType) => {
+  const image = new window.Image();
+  heldPictures.push(image);
+  image.src = Asset.fromModule(picture as number).uri;
+  return image.decode();
+});
+
+/**
+ * A monster's body on a lit map, whose two sides are two pictures. The web's `Image` draws nothing while a new picture
+ * loads, so a monster was gone for a moment the first time it turned round. There, all of a monster's pictures are asked
+ * for as it appears, and it keeps the last one until the next has come. An iPhone's `Image` keeps the last one by itself.
+ */
+export const useLitBody = (art: MoodArt | undefined, wanted: ImageSourcePropType) => {
+  const [last, setLast] = useState(wanted);
+  const waits = Platform.OS === "web" && art !== undefined;
+  useEffect(() => {
+    if (waits) for (const picture of bodiesOf(art)) void bodies.load(picture);
+  }, [waits, art]);
+  useEffect(() => {
+    if (!waits || bodies.has(wanted)) return;
+    let here = true;
+    void bodies.load(wanted).then(() => {
+      if (here) setLast(wanted);
+    });
+    return () => {
+      here = false;
+    };
+  }, [waits, wanted]);
+  return waits ? drawnBody(wanted, last, bodies.has) : wanted;
 };
 
 const EDGE_GLOW = 0.85;
