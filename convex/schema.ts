@@ -964,6 +964,13 @@ export default defineSchema({
     lastSuccessAt: v.optional(v.number()),
   }).index("by_key", ["key"]),
 
+  // One row: the years it is now, for queries, which shouldn't read the clock
+  // (staffYear.ts).
+  currentYears: defineTable({
+    staffYear: v.number(),
+    calendarYear: v.number(),
+  }),
+
   yearSettings: defineTable({
     year: v.number(),
     budgetManagerEmail: v.optional(v.string()),
