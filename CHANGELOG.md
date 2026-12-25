@@ -8,6 +8,14 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.267] - 2026-12-25
+
+### Changed
+- **Web sign-in returns you to The SHED's own addresses.** The list of places it can return to is shorter and now has tests.
+
+### Fixed
+- **Your devotionals follow you to a new email address.** When someone's SOW email changed, their devotionals, groups and sharing choice stayed with the old one.
+
 ## [2.17.266] - 2026-12-25
 
 ### Added
