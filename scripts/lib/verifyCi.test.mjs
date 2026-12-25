@@ -226,6 +226,48 @@ describe("the screens standing in for the Web sweep", () => {
     expect(result.shards.every((shard) => !shard.args.includes("--all-roles"))).toBe(true);
   });
 
+  const SEED = "scripts/lib/sweepSeedData.mjs";
+  const every = "--no-ios --built --full --no-before --skip static,checks,fingerprint --all-roles";
+
+  test("the seed's own rows changed: the diff's screens before and after, and every screen after only in place of the sweep's jobs", () => {
+    const result = withSweep(["src/home/Home.tsx", SEED]);
+    expect(result.coversSweep).toBe(true);
+    // 45 routes at 3 s a screen fit one job.
+    expect(result.shards.filter((shard) => shard.id.startsWith("screens-"))).toEqual([
+      { id: "screens-1", name: "screens", args: "--no-ios --built --before --skip static,checks" },
+      { id: "screens-all-1", name: "every screen, 1 of 1", args: every },
+    ]);
+    // With no screens in the diff, beside the small area that exercises verify.
+    expect(withSweep([SEED]).shards.filter((shard) => shard.id.startsWith("screens-")).map((shard) => shard.id)).toEqual(["screens-1", "screens-all-1"]);
+    // Every one of them has to pass for the Web sweep to.
+    const passed = { steps: [{ name: "after: web", status: "pass" }] };
+    expect(sweepVerdict({ shards: result.shards, reports: { "screens-1": passed } }).pass).toBe(false);
+    expect(sweepVerdict({ shards: result.shards, reports: { "screens-1": passed, "screens-all-1": passed } }).pass).toBe(true);
+  });
+
+  test("on the real map those jobs slice every route between them", () => {
+    const changed = ["convex/plains.ts", SEED];
+    const result = planCiVerify({ changed, map: realMap, webChecks: realChecks, sweepRoutes: planSweep({ changed, map: realMap }).routes });
+    const slices = result.shards.filter((shard) => shard.id.startsWith("screens-all-"));
+    expect(slices.length).toBeGreaterThan(1);
+    expect(slices.length).toBeLessThanOrEqual(8);
+    expect(slices.map((shard) => shard.args)).toEqual(slices.map((_, i) => `${every} --route-shard ${i + 1}/${slices.length}`));
+  });
+
+  test("the seed with one of the sweep's own scripts keeps the sweep's jobs, and after a core change nothing is opened twice", () => {
+    expect(withSweep(["src/home/Home.tsx", SEED, "scripts/sweep.mjs"]).coversSweep).toBe(false);
+    const core = withSweep(["src/theme.ts", SEED]);
+    expect(core.coversSweep).toBe(true);
+    expect(core.shards.some((shard) => shard.id.startsWith("screens-all-"))).toBe(false);
+  });
+
+  test("a seed that only adds people opens no more screens", () => {
+    const changed = ["src/home/Home.tsx", SEED];
+    const sweep = planSweep({ changed, map, seedOnlyAdds: true });
+    const result = planCiVerify({ changed, map, webChecks, sweepRoutes: sweep.routes, seedOnlyAdds: true });
+    expect(result.shards.some((shard) => shard.id.startsWith("screens-all-"))).toBe(false);
+  });
+
   test("nothing to sweep: nothing to stand in for", () => {
     expect(withSweep(["README.md"]).coversSweep).toBe(false);
     expect(plan(["src/home/Home.tsx"]).coversSweep).toBe(false);

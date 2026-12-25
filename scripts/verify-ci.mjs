@@ -30,13 +30,12 @@ const say = (markdown) => {
 
 const plan = async () => {
   const base = arg("base", "origin/main");
-  const map = readFeatureMap();
   const webChecks = readdirSync(new URL("./verify/checks/", import.meta.url))
     .filter((file) => file.endsWith(".web.mjs"))
     .map((file) => file.replace(/\.web\.mjs$/, ""));
   const diffBase = resolveDiffBase(base);
   if (!diffBase) throw new Error(`could not resolve the diff base (${base})`);
-  const { files: diff, bumped } = changedAgainst(diffBase, map);
+  const { files: diff, bumped, map } = changedAgainst(diffBase, readFeatureMap());
   const { files, note } = planFiles(diffBase, diff, map);
   // What the Web sweep would open for this diff (scripts/sweep-plan.mjs plans the same).
   const { seedOnlyAdds, why } = await seedGrowth(diffBase, files);

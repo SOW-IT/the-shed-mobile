@@ -237,7 +237,9 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
      routes are every route the Web sweep would open (any PR that doesn't
      change the sweep's own scripts), the after pass opens them as all four
      roles (`--all-roles`) and is the PR's sweep: the sweep's own jobs don't
-     run. The before pass stays signed out and admin, and the after-only
+     run. When the seed's own rows changed, any screen may move, so jobs of
+     their own (*every screen*) open every route after only and are the
+     sweep. The before pass stays signed out and admin, and the after-only
      roles' screens are "new". A route opens 6
      times instead of 8 (2 before, 2 after, 4 in the sweep). The signed-out
      screens open side by side with the signed-in ones, in a browser context
