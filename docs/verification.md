@@ -109,6 +109,10 @@ well: `plains-kill-quest` and `plains-skills-hud` were in the World's and
 not the Plains', so no Plains PR ran them. A check with another name is
 still listed under its area's `checks`.
 
+**Convex's generated files** (`convex/_generated/**`) are static. They change
+only when a Convex file is added, renamed or removed, or when Convex itself is
+updated, and that file or `package-lock.json` is in the diff to decide.
+
 **Billing and plans** (RevenueCat, subscriptions): unit tests only. The plan
 output says so whenever a billing file is in the diff. The app has no billing
 code today. A future billing area goes in the map with `"unitOnly": true`.

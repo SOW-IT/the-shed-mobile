@@ -237,6 +237,13 @@ describe("the checked-in feature map", () => {
     for (const file of ["assets/images/icon.png", "assets/fonts/Inter.ttf", "assets/sounds/coin.mp3"]) expect(classify(file, realMap).kind, file).toBe("core");
   });
 
+  test("Convex's generated files open nothing: the source they come from decides", () => {
+    for (const file of ["convex/_generated/api.d.ts", "convex/_generated/server.js"]) expect(classify(file, realMap).kind, file).toBe("static");
+    expect(planVerification({ changed: ["convex/_generated/api.d.ts", "convex/plainsDungeon.ts"], map: realMap }).areas).toEqual(["plains"]);
+    // What regenerates them all, a new version of Convex, is still core.
+    expect(classify("package-lock.json", realMap).kind).toBe("core");
+  });
+
   test("covers every tracked file", () => {
     const tracked = execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\n").filter(Boolean);
     expect(tracked.filter((file) => classify(file, realMap).kind === "unmapped")).toEqual([]);
