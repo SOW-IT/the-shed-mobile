@@ -14,7 +14,7 @@ const DarkTestField = lazy(() => import("@/world/worldLoad").then((m) => ({ defa
  * `mood=off` draws The Mountains 3 without its light, `air=off` a lit map with nothing in its air, `watch=1` lets a phone that
  * falls behind go without some of it, and `at=` holds a bench scene at one moment.
  * `scene=bench-skill-<skill>-<map>` plays one skill over and over, at `rank=`, `bench-raid-<map>` four players' at once,
- * `bench-rota-<map>` four players going through all of theirs and `bench-duel-<map>` one player and five monsters (`part=`). `under=` draws a skill under a warning.
+ * `bench-rota-<map>` four players going through all of theirs and `bench-duel-<map>` one player and five monsters (`part=`). `bench-mini-<map>` stands its mini boss up, hit and dying. `under=` draws a skill under a warning.
  */
 export default function E2ePlainsDark() {
   const { scene, light, walk, unlit, hard, lamps, mood, air, watch, at, rank, part, under } = useLocalSearchParams<{ scene?: string; light?: string; walk?: string; unlit?: string; hard?: string; lamps?: string; mood?: string; air?: string; watch?: string; at?: string; rank?: string; part?: string; under?: string }>();

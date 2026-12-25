@@ -1,4 +1,4 @@
-import { HIT_AT_MS, MONSTERS, PLAINS, SWING_MS, TRAIN_PASS_MS, TRAIN_WARN_MS, type PlainsMap } from "../../../shared/plains";
+import { HIT_AT_MS, miniOn, MONSTERS, PLAINS, plainKind, SWING_MS, TRAIN_PASS_MS, TRAIN_WARN_MS, type PlainsMap } from "../../../shared/plains";
 import { ULTIMATES, type UltimateId } from "../../../shared/plainsUltimates";
 import { isHawkSkill, JOB_SKILL_IDS, JOB_SKILL_TABLE, jobRadius, starfall, stormWall, type Job, type JobSkillId } from "../../../shared/plainsJobs";
 import { darkTestView } from "./darkTest";
@@ -256,6 +256,20 @@ export const warnView = (elapsed: number, map: PlainsMap, warning: Warning, unde
       monster(3, "eagle", { x: -1.6, z: -1.4 }, warning === "dive" ? { move: { kind: "dive", at, from: { x: -1.6, z: -1.4 }, to, flyers: true } } : {}),
       ...(warning === "strafe" ? [monster(4, "hawk", { x: -1.6, z: 0.2 }, { move: { kind: "charge", at, from: { x: -1.6, z: 0.2 }, to: { x: me.x + 1.4, z: me.z }, flyers: true } })] : []),
     ],
+  };
+};
+
+/** The map's mini boss standing, hit and dying, beside an ordinary one of its kind. A map without one shows the longest name there is. */
+export const miniView = (elapsed: number, map: PlainsMap): FieldView => {
+  const now = EPOCH + elapsed;
+  const view = darkTestView("alone", now, false);
+  const kind = miniOn(map) ?? "big-horned-mushroom";
+  const monster = (id: number, of: SeenMonster["kind"], x: number, over: Partial<SeenMonster> = {}): SeenMonster => ({ ...view.monsters[0], id, kind: of, x, z: 0.6, hp: MONSTERS[of].hp, stompAt: undefined, ...over });
+  return {
+    ...view,
+    me: { ...view.me, x: 0, z: 2.6, walking: false },
+    monsters: [monster(1, kind, -4.6), monster(2, kind, 0, { hp: Math.ceil(MONSTERS[kind].hp / 2), hitAt: now - 40 }), monster(3, plainKind(kind), 2.4)],
+    effects: [{ id: 1, kind: "corpse", monster: kind, x: 5, z: 0.6, at: now - 150 }],
   };
 };
 

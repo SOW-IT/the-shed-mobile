@@ -3,6 +3,7 @@
 // lit as day, with names and levels dressed as on an unlit map, and The Mountains 3 as dusk, with a plate behind them.
 // Spells light the ground on all four, and something drifts behind and in front of the fight.
 // A phone that falls behind gives up the near air and then the spells' light, or that light first where nothing drifts.
+// A mini boss is lit as its monster is, standing, hit and dying, and the longest name fits its plate at dusk.
 // The scenes are scripted, so nothing here depends on a room.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -28,6 +29,14 @@ const MAPS = [
   { map: "plains3", field: "field-plains-3", dusk: false },
   { map: "mountains3", field: "field-mountains-3", dusk: true },
 ];
+
+/** Each lit map's mini boss, by its monster's pictures: The Plains 3 and The Mountains 3 have none. */
+const MINIS = [
+  { map: "plains1", name: "Big Green Snail", picture: "green-snail" },
+  { map: "plains2", name: "Big Blue Snail", picture: "blue-snail" },
+];
+/** Shown on a dusk map that has no mini boss of its own (`miniView` in crowdBench.ts). */
+const LONGEST = "Big Horned Mushroom";
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -57,6 +66,33 @@ const look = async ({ map, field, dusk }) => {
   await context.close();
 };
 
+/** The mini-boss scene of a map, its pictures loaded: what each picture of a monster there is, and the mini bosses' names. */
+const minisOn = async (map, name) => {
+  const context = await browser.newContext({ ...PINNED, viewport: { width: 844, height: 390 }, reducedMotion: "no-preference" });
+  const page = await context.newPage();
+  page.setDefaultTimeout(TIMEOUT_MS);
+  await page.goto(`${BASE}/e2e-plains-dark?unlit=1&scene=bench-mini-${map}&at=${HELD_AT}`, { timeout: FIRST_LOAD_MS });
+  await page.getByText(name).first().waitFor({ state: "attached", timeout: FIRST_LOAD_MS });
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="plains-world"] img')].every((image) => image.complete && image.naturalWidth > 0));
+  await page.screenshot({ path: `${OUT}/mini-${map}.png` });
+  const seen = await page.evaluate((called) => ({
+    pictures: [...document.querySelectorAll('[data-testid="plains-world"] img')].map((image) => decodeURIComponent(image.src)),
+    names: [...document.querySelectorAll('[data-testid="plains-world"] *')].filter((node) => node.childElementCount === 0 && node.textContent.startsWith(called)).map((node) => ({ text: node.textContent, cut: node.scrollWidth > node.clientWidth })),
+  }), name);
+  await context.close();
+  return seen;
+};
+
+const litMinis = async ({ map, name, picture }) => {
+  const { pictures, names } = await minisOn(map, name);
+  const drawn = pictures.filter((src) => src.includes(picture));
+  const lit = (of) => drawn.filter((src) => src.includes(`golden-${picture}-${of}`)).length;
+  expect(`${map} shows ${name} standing and hit, by name (${names.map(({ text }) => text)})`, names.length === 2);
+  expect(`${map}'s two mini bosses and their small one have the sun on them (${lit("sun")})`, lit("sun") === 3);
+  expect(`${map}'s dying mini boss is lit (${lit("dying")})`, lit("dying") === 1);
+  expect(`${map} draws none of them unlit (${drawn.filter((src) => !src.includes("golden-"))})`, drawn.every((src) => src.includes("golden-")));
+};
+
 /**
  * A phone that draws a frame every `SLOW_FRAME_MS`, and what is left of The Plains 1's light at the first moment `gone`
  * is missing. Slowed by its frames alone, so a busy machine changes nothing.
@@ -82,6 +118,9 @@ const afterFallingBehind = async (air, gone) => {
 
 try {
   for (const lit of MAPS) await look(lit);
+  for (const mini of MINIS) await litMinis(mini);
+  const { names } = await minisOn("mountains3", LONGEST);
+  expect(`the longest name is whole on its plate at dusk (${JSON.stringify(names)})`, names.length === 2 && names.every(({ cut }) => !cut));
   const airy = await afterFallingBehind("on", "plains-air-near");
   expect(`a slow phone gives up the near air before the spells' light (${JSON.stringify(airy)})`, airy.pools > 0 && airy.far === 1);
   const airless = await afterFallingBehind("off", "plains-mood-pool");
@@ -96,4 +135,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.log(`FAIL ${failure}`);
   process.exit(1);
 }
-console.log("PASS each lit map has its own ground, its air, its spells' light, and names dressed for day or dusk");
+console.log("PASS each lit map has its own ground, its air, its spells' light, and names dressed for day or dusk, and its mini boss lit");

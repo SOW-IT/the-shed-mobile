@@ -3494,3 +3494,17 @@ one; The Outpost, The Lantern Camp and The Sunken Temple have none.
   flying width. Its shadow, name, HP bar and where you tap it follow the width; its marks and moves don't. The HP bar is
   between an ordinary one's and a final boss's.
 - Tests: `shared/plainsMinis.test.ts`; checks `plains-minis` on web (`--maps all` photographs all 20) and iOS.
+
+## The Plains' golden afternoon as built (25 Dec 2026, `feat/plains-light-plains`)
+
+Daniel, 23 Dec: "after the light improvements trial and performance fix, apply those to the other areas as well". The
+Plains 1 to 3 are the first after The Mountains 3.
+
+- **The look** is `goldenAfternoon` in `scripts/lib/plainsMoods.mjs` (what is baked) and `mapMoods.ts` (what is drawn):
+  a low sun on everyone's edge, warm light over the grass, pollen in the air. The Plains 1 is a new player's first map, so
+  it is the lightest and nowhere darker than it was; The Plains 3 has the deepest gold, for its autumn trees.
+- **It is day, not dusk:** names, levels and a bird's circle are drawn as on an unlit map.
+- **Mini bosses** are drawn from their monster's lit pictures (`litMonster`), so they need no bake of their own. On a dusk
+  map a name's plate is 212 px wide, which holds the longest, "Big Horned Mushroom Lv. 12".
+- **Checks:** `plains-light` (web) holds each lit map at one moment on `/e2e-plains-dark`. `scene=bench-mini-<map>` there
+  stands a map's mini boss up, hit and dying.
