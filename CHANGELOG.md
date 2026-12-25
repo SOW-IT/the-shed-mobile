@@ -8,6 +8,14 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.268] - 2026-12-25
+
+### Changed
+- **The Plains: The Mountains 3's lighting is now built so that other areas can each have their own.** Nothing looks different yet.
+
+### Fixed
+- **An app update no longer wipes what you're typing.** It now waits until you've closed or saved comments, song requests, bank details, attendance sheets and admin edits.
+
 ## [2.17.267] - 2026-12-25
 
 ### Changed
