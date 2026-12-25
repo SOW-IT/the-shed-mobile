@@ -22,6 +22,8 @@ const FIRST_LOAD_MS = 180_000;
 const HELD_AT = 3700;
 /** Slower than the 24 ms a frame that counts as falling behind (BEHIND_GAP_MS in moodLight.ts). */
 const SLOW_FRAME_MS = 45;
+/** Longer than the fight ever goes between two spells that light the ground. */
+const GONE_MS = 1200;
 const NO_PLATE = "rgba(0, 0, 0, 0)";
 const MAPS = [
   { map: "plains1", field: "field-plains-1", dusk: false },
@@ -95,7 +97,8 @@ const litMinis = async ({ map, name, picture }) => {
 
 /**
  * A phone that draws a frame every `SLOW_FRAME_MS`, and what is left of The Plains 1's light at the first moment `gone`
- * is missing. Slowed by its frames alone, so a busy machine changes nothing.
+ * has been missing for `GONE_MS`. Slowed by its frames alone, so a busy machine changes nothing. The fight runs: held at
+ * one moment, nothing works the light on the ground out again.
  */
 const afterFallingBehind = async (air, gone) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 844, height: 390 }, reducedMotion: "no-preference" });
@@ -105,12 +108,16 @@ const afterFallingBehind = async (air, gone) => {
   }, SLOW_FRAME_MS);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-plains-dark?unlit=1&watch=1&air=${air}&scene=bench-spells-plains1&at=${HELD_AT}`, { timeout: FIRST_LOAD_MS });
+  await page.goto(`${BASE}/e2e-plains-dark?unlit=1&watch=1&air=${air}&scene=bench-spells-plains1`, { timeout: FIRST_LOAD_MS });
   await page.getByTestId("plains-mood-pool").first().waitFor({ state: "attached", timeout: FIRST_LOAD_MS });
-  const left = await page.waitForFunction((id) => {
+  const left = await page.waitForFunction(({ id, goneMs }) => {
     const count = (testId) => document.querySelectorAll(`[data-testid="${testId}"]`).length;
-    return count(id) === 0 && { pools: count("plains-mood-pool"), near: count("plains-air-near"), far: count("plains-air-far") };
-  }, gone, { polling: 50 });
+    const seen = { pools: count("plains-mood-pool"), near: count("plains-air-near"), far: count("plains-air-far") };
+    if (count(id) > 0) window.wentAt = undefined;
+    else window.wentAt ??= { at: performance.now(), pools: seen.pools };
+    // What was there with it as it went: the spells' light goes a second and a half after the near air.
+    return window.wentAt && performance.now() - window.wentAt.at > goneMs && { ...seen, pools: window.wentAt.pools };
+  }, { id: gone, goneMs: GONE_MS }, { polling: 50 });
   const seen = await left.jsonValue();
   await context.close();
   return seen;
