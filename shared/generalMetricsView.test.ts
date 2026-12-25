@@ -222,7 +222,7 @@ describe("buildGeneralView: one staff year", () => {
 
   it("falls back to all years for a year with no data", () => {
     const blocks = buildGeneralView({ trends: trends(), campusAttendance, scope: 2031, signedIn: true });
-    expect(chart(blocks, "Retention")).toBeDefined();
+    expect(chart(blocks, "Student leaders by campus")).toBeDefined();
   });
 });
 
