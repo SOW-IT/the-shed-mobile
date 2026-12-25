@@ -109,6 +109,11 @@ well: `plains-kill-quest` and `plains-skills-hud` were in the World's and
 not the Plains', so no Plains PR ran them. A check with another name is
 still listed under its area's `checks`.
 
+**Convex's list of functions** (`convex/_generated/api.d.ts`) is static. It is
+types only and changes when a Convex file is added, renamed or removed, and
+that file is in the diff to decide. The other generated files are core: they
+run in the app and on the server.
+
 **A schema that only adds.** `convex/schema.ts` is core, but a change to it
 that only adds (a table, an optional field, a union member, an index) is
 planned by the Convex files that name the tables it adds to, as if they had

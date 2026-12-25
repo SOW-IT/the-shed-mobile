@@ -237,6 +237,16 @@ describe("the checked-in feature map", () => {
     for (const file of ["assets/images/icon.png", "assets/fonts/Inter.ttf", "assets/sounds/coin.mp3"]) expect(classify(file, realMap).kind, file).toBe("core");
   });
 
+  test("Convex's list of functions, only types, opens nothing: the file that was added decides", () => {
+    expect(classify("convex/_generated/api.d.ts", realMap).kind).toBe("static");
+    expect(planVerification({ changed: ["convex/_generated/api.d.ts", "convex/plainsDungeon.ts"], map: realMap }).areas).toEqual(["plains"]);
+  });
+
+  test.each(["api.js", "server.js", "server.d.ts", "dataModel.d.ts", "component.js", "somethingNew.ts"])("any other generated file runs everything: %s", (name) => {
+    expect(classify(`convex/_generated/${name}`, realMap).kind).toBe("core");
+    expect(planVerification({ changed: [`convex/_generated/${name}`, "convex/_generated/api.d.ts"], map: realMap }).tier).toBe("full");
+  });
+
   test("covers every tracked file", () => {
     const tracked = execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\n").filter(Boolean);
     expect(tracked.filter((file) => classify(file, realMap).kind === "unmapped")).toEqual([]);
