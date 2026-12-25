@@ -5,6 +5,7 @@
 // one step: out of a game to the picker, out of the picker to the Games list.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { offlineGamesLoaded } from "../../lib/offlineGames.mjs";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 
@@ -117,8 +118,9 @@ try {
   // Offline, the games open in a modal over the app, and Escape used to
   // close that modal without asking. Now it asks, and Leave from the picker
   // goes back to the offline games list, still in the modal.
-  await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
-  await page.waitForTimeout(2_000);
+  const gamesLoaded = offlineGamesLoaded(page);
+  await page.goto(`${BASE}/`);
+  await gamesLoaded;
   await page.context().setOffline(true);
   await id("offline-pill").click();
   await id("games-open-cafe").click();

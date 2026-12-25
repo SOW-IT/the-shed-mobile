@@ -3,7 +3,6 @@ import {
   assignmentsOf,
   eventStaffYear,
   roleNeedsUniversity,
-  staffYearForDate,
   sydneyCalendarYear,
 } from "../shared/flow";
 import {
@@ -50,6 +49,7 @@ import {
 } from "./attendanceCounts";
 import { deleteRollCallOrder, rankingInputsChanged, scheduleRank } from "./rollCallOrder";
 import { calendarSyncConfigured } from "./googleCalendar";
+import { yearsNow } from "./staffYear";
 import { deleteEventGuests } from "./eventGuests";
 import { EVENT_GUESTS_MAX } from "../shared/eventGuests";
 
@@ -290,7 +290,7 @@ export const subgroups = query({
   args: {},
   handler: async (ctx) => {
     if (!(await optionalProfile(ctx))) return [];
-    const year = staffYearForDate(new Date());
+    const { staffYear: year } = await yearsNow(ctx);
     const universities = await ctx.db
       .query("universities")
       .withIndex("by_year_and_name", (q) => q.eq("year", year))

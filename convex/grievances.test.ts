@@ -3,6 +3,7 @@ import { staffYearStartMs } from "../shared/flow";
 import { DEFAULT_GRIEVANCE_CATEGORIES, type GrievanceInput } from "../shared/grievances";
 import { api, internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
+import { forgetGrievancesOf } from "./grievances";
 import {
   type T,
   DAY,
@@ -569,6 +570,23 @@ describe("seeing grievances", () => {
     });
   });
 
+  test("staff emails on your own grievance are for people with a staff profile", async () => {
+    const t = await setup();
+    for (const [email, assigneeEmail, assigneeName] of [
+      [MEMBER, undefined, "SOW staff"],
+      [LEO, HANA, HANA],
+    ] as const) {
+      const id = await asUser(t, email).mutation(api.grievances.submit, input());
+      await asUser(t, HANA).mutation(api.grievances.assign, { id, assigneeEmail: HANA });
+      const opened = await asUser(t, email).query(api.grievances.get, { id });
+      expect(opened?.grievance.assigneeEmail).toBe(assigneeEmail);
+      expect(opened?.assigneeName).toBe(assigneeName);
+      const listed = (await asUser(t, email).query(api.grievances.mine, {}))?.find((g) => g._id === id);
+      expect(listed).toBeDefined();
+      expect(listed?.assigneeEmail).toBe(assigneeEmail);
+    }
+  });
+
   test("the team's lists and what's waiting on them", async () => {
     const t = await setup();
     const a = await t.mutation(api.grievances.submit, input({ email: "a@example.com" }));
@@ -602,5 +620,107 @@ describe("seeing grievances", () => {
     await asUser(t, HANA).mutation(api.notifications.markReadForGrievance, { grievanceId: id });
     expect((await notificationsFor(t, HANA))[0].read).toBe(true);
     await t.mutation(api.notifications.markReadForGrievance, { grievanceId: id });
+  });
+});
+
+describe("deleting an account", () => {
+  const userOf = (t: T, email: string) => t.run((ctx) => ctx.db.insert("users", { email, name: "Sam Lee" }));
+  const rows = (t: T, id: Id<"grievances">) =>
+    t.run(async (ctx) => ({
+      grievance: await ctx.db.get("grievances", id),
+      events: (await ctx.db.query("grievanceEvents").collect()).filter((e) => e.grievanceId === id).length,
+      notified: (await ctx.db.query("notifications").collect())
+        .filter((n) => n.grievanceId === id)
+        .map((n) => n.userEmail)
+        .sort(),
+    }));
+
+  test("deletes the grievances they raised, open or closed, with the history and everyone's notifications", async () => {
+    const t = await setup();
+    const open = await asUser(t, MEMBER).mutation(api.grievances.submit, input());
+    const closed = await asUser(t, MEMBER).mutation(api.grievances.submit, input());
+    await asUser(t, HANA).mutation(api.grievances.close, { id: closed, outcome: "NOT_PROCEEDING", note: "Sorted" });
+    const theirs = await asUser(t, LEO).mutation(api.grievances.submit, input());
+    const signedOut = await t.mutation(api.grievances.submit, input({ email: MEMBER }));
+    const kept = { theirs: await rows(t, theirs), signedOut: await rows(t, signedOut) };
+    expect((await rows(t, open)).notified).toEqual([CARL, HANA, PIA]);
+    expect((await rows(t, closed)).notified).toContain(MEMBER);
+
+    await t.mutation(internal.account.wipe, { userId: await userOf(t, MEMBER) });
+
+    const gone = { grievance: null, events: 0, notified: [] };
+    expect(await rows(t, open)).toEqual(gone);
+    expect(await rows(t, closed)).toEqual(gone);
+    expect(await rows(t, theirs)).toEqual(kept.theirs);
+    // Nothing proves who typed the email on one sent signed out, so it stays; only their own notifications go.
+    expect((await rows(t, signedOut)).grievance).toEqual(kept.signedOut.grievance);
+  });
+
+  test("a staff account's own grievances go too, while its other notifications stay", async () => {
+    const t = await setup();
+    const id = await asUser(t, LEO).mutation(api.grievances.submit, input());
+    await asUser(t, HANA).mutation(api.grievances.assign, { id, assigneeEmail: HANA });
+    await t.run((ctx) => ctx.db.insert("notifications", { userEmail: LEO, title: "Hi", body: "Hello", read: false }));
+    expect((await rows(t, id)).notified).toContain(LEO);
+
+    await t.mutation(internal.account.wipe, { userId: await userOf(t, LEO) });
+
+    expect(await rows(t, id)).toEqual({ grievance: null, events: 0, notified: [] });
+    expect((await notificationsFor(t, LEO)).map((n) => n.title)).toEqual(["Hi"]);
+  });
+
+  test("one they look after stays as it was, and the team can still pass it on", async () => {
+    const t = await setup();
+    const id = await asUser(t, MEMBER).mutation(api.grievances.submit, input());
+    await asUser(t, HANA).mutation(api.grievances.assign, { id, assigneeEmail: HANA });
+    const before = await rows(t, id);
+
+    await t.mutation(internal.account.wipe, { userId: await userOf(t, HANA) });
+
+    expect(await rows(t, id)).toEqual(before);
+    expect(before.grievance).toMatchObject({ status: "IN_PROGRESS", assigneeEmail: HANA });
+    await asUser(t, CARL).mutation(api.grievances.assign, { id, assigneeEmail: CARL });
+    expect(await get(t, id)).toMatchObject({ status: "IN_PROGRESS", assigneeEmail: CARL });
+  });
+
+  test("their music requests and Plains chat stay", async () => {
+    const t = await setup();
+    const kept = await t.run(async (ctx) => {
+      const roomId = await ctx.db.insert("worldRooms", { place: "plains1", instance: 1, memberCount: 0 });
+      const memberId = await ctx.db.insert("worldMembers", { roomId, email: LEO, name: "Leo", look: { skin: 0, hair: 0, hairColour: 0, shirt: 0 }, joinedAt: 0 });
+      return {
+        song: await ctx.db.insert("musicRequests", {
+          requesterEmail: MEMBER,
+          title: "A song",
+          artist: "Someone",
+          link: "https://example.com",
+          status: "PENDING",
+        }),
+        line: await ctx.db.insert("worldChat", { roomId, memberId, place: "plains1", email: MEMBER, name: "Sam", text: "hi", at: PINNED_NOW }),
+      };
+    });
+
+    await t.mutation(internal.account.wipe, { userId: await userOf(t, MEMBER) });
+
+    await t.run(async (ctx) => {
+      expect(await ctx.db.get("musicRequests", kept.song)).toMatchObject({ requesterEmail: MEMBER });
+      expect(await ctx.db.get("worldChat", kept.line)).toMatchObject({ email: MEMBER });
+    });
+  });
+
+  test("more than one pass can hold goes over several, a grievance after the rows that hang off it", async () => {
+    const t = await setup();
+    const first = await asUser(t, MEMBER).mutation(api.grievances.submit, input());
+    const second = await asUser(t, MEMBER).mutation(api.grievances.submit, input());
+    // 1 event and 3 notifications each, then the grievance itself: 5 rows, and 10 in all.
+    const pass = (batch: number) => t.run((ctx) => forgetGrievancesOf(ctx, MEMBER, batch));
+    expect(await pass(1)).toBe(true);
+    expect(await rows(t, first)).toMatchObject({ grievance: { _id: first }, events: 0, notified: [CARL, HANA, PIA] });
+    expect(await pass(3)).toBe(true);
+    expect(await rows(t, first)).toMatchObject({ grievance: { _id: first }, notified: [] });
+    expect(await pass(6)).toBe(true);
+    expect((await rows(t, first)).grievance).toBeNull();
+    expect(await rows(t, second)).toMatchObject({ grievance: null, events: 0, notified: [] });
+    expect(await pass(1)).toBe(false);
   });
 });

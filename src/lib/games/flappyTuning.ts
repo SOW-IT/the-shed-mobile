@@ -19,7 +19,10 @@ export const FLAPPY_V2 = {
   nightFrom: 0.85,
   darkBelow: 0.4,
   nightCloudTint: 0.45,
-  pipeDeepen: 1,
+  /** When in the day (0 to 1) the pipes have turned orange, start to leave it, and are purple. */
+  pipeOrange: 0.28,
+  pipeOrangeUntil: 0.52,
+  pipePurple: 0.75,
   outlineDepth: 0.45,
   groundTint: 1,
   cloudTint: 0.35,

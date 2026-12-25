@@ -49,7 +49,8 @@ describe("The Outpost: a field with no monsters (Daniel, 8 Dec, Q14)", () => {
     expect(questsOn("outpost")).toEqual([]);
     expect(levelToEnter("outpost")).toBe(30);
     expect(recommendedLabel("outpost")).toBe("Lv. 30+");
-    expect(HUNTING_MAPS).toEqual(PLAINS_MAPS.filter((map) => map !== "outpost" && map !== "cavecamp" && !isDungeonPlace(map)));
+    // The Terraces get their monsters in their second PR (docs/plains/plans/new-area.md).
+    expect(HUNTING_MAPS).toEqual(PLAINS_MAPS.filter((map) => map !== "outpost" && map !== "cavecamp" && !isDungeonPlace(map) && !map.startsWith("terraces")));
   });
 
   test("spawns no monster however many people are in it, and none comes back over time", () => {

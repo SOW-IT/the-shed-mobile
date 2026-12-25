@@ -7,6 +7,7 @@
 // makes a move and sees Bot reply.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { offlineGamesLoaded } from "../../lib/offlineGames.mjs";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { pauseClock } from "../../lib/pageClock.mjs";
 
@@ -90,10 +91,9 @@ try {
     // (usePreloadOfflineGames); go offline before that and they "didn't
     // load". So wait until they've fully downloaded (requestfinished, not
     // just the response's headers), then go offline.
-    const gamesLoaded = page.waitForEvent("requestfinished", { predicate: (request) => request.url().includes("OfflineGames"), timeout: 120_000 });
+    const gamesLoaded = offlineGamesLoaded(page);
     await page.goto(`${BASE}/`);
-    const response = await (await gamesLoaded).response();
-    if (!response?.ok()) throw new Error(`the offline games didn't download (${response?.status() ?? "no response"})`);
+    await gamesLoaded;
     // Offline, Café Games opens from the offline games list.
     await page.context().setOffline(true);
     // The app notices the connection go, and offers the offline games.

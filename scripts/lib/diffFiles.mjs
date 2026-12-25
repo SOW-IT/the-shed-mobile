@@ -2,6 +2,7 @@
 // (scripts/sweep-plan.mjs, scripts/verify-ci.mjs). Node built-ins only, so a
 // plan job runs before `npm ci`.
 import { execFileSync } from "node:child_process";
+import { SCHEMA_FILE, schemaReach } from "./schemaDiff.mjs";
 import { SEED_FILE, seedChangeBetween } from "./seedDiff.mjs";
 import { classify, isVersionOnlyDiff, VERSION_FILES } from "./verifyPlan.mjs";
 
@@ -54,4 +55,21 @@ export const seedGrowth = async (diffBase, files) => {
   if (!files.includes(SEED_FILE)) return { seedOnlyAdds: false, why: null };
   const why = await seedChangeBetween(diffBase);
   return { seedOnlyAdds: why === null, why };
+};
+
+/**
+ * The diff's files as the plans read them: a schema that only adds is replaced by the files that use the tables it adds
+ * to (schemaDiff.mjs), and `note` says so. Any other schema change stays in the list, where the map calls it core.
+ * @returns {{ files: string[], note: string | null }}
+ */
+export const planFiles = (diffBase, files, map, headRef = "HEAD") => {
+  if (!files.includes(SCHEMA_FILE)) return { files, note: null };
+  const others = files.filter((file) => file !== SCHEMA_FILE);
+  const reach = schemaReach(diffBase, { headRef, changed: others, opensScreens: (file) => classify(file, map).kind !== "static" });
+  if (reach.why) return { files, note: `${SCHEMA_FILE} runs everything: ${reach.why}` };
+  if (reach.tables.length === 0) return { files, note: `${SCHEMA_FILE} runs everything: its text changed and its tables did not` };
+  return {
+    files: [...new Set([...others, ...reach.files])],
+    note: `${SCHEMA_FILE} only adds to ${reach.tables.join(", ")}: planned by the files that use ${reach.tables.length === 1 ? "it" : "them"} (${reach.files.join(", ")})`,
+  };
 };

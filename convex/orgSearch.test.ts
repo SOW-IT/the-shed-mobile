@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
+import { focusOrgChart, orgPeopleCount } from "../shared/orgChart";
 import { api, internal } from "./_generated/api";
 import { ORG_SEARCH_LIMIT } from "./orgSearch";
 import { ADMIN, UNSW, YEAR, asUser, seeded, type T } from "../test/convexFixture";
@@ -43,10 +44,10 @@ async function setup() {
   return t;
 }
 
-const search = (t: T, query: string, as?: string) =>
+const search = (t: T, query: string, as: string | null = DANIEL) =>
   (as ? asUser(t, as) : t).query(api.orgSearch.searchAllYears, { query });
 
-const found = async (t: T, query: string, as?: string) =>
+const found = async (t: T, query: string, as?: string | null) =>
   (await search(t, query, as)).results.map((r) => `${r.year} ${r.email}`);
 
 describe("searchAllYears", () => {
@@ -181,6 +182,57 @@ describe("searchAllYears", () => {
     const { results, more } = await search(t, "kira archive");
     expect(results.map((r) => r.name)).toEqual(["Kira Filer0", "Kira Filer1", "Kira Filer2"]);
     expect(more).toBe(true);
+  });
+});
+
+describe("without a staff profile", () => {
+  const APPLE = "relay@privaterelay.appleid.com";
+
+  test.each([null, APPLE])("%s finds the same people, with ids in place of emails", async (as) => {
+    const t = await setup();
+    const theirs = await search(t, "kim", as);
+    const staffs = await search(t, "kim");
+    expect(theirs.results.map((r) => [r.year, r.name, r.roles])).toEqual(staffs.results.map((r) => [r.year, r.name, r.roles]));
+    expect(JSON.stringify(theirs)).not.toContain("@");
+    const daniels = theirs.results.filter((r) => r.name === "Daniel Kim").map((r) => r.email);
+    expect(daniels).toHaveLength(3);
+    expect(new Set(daniels).size).toBe(1);
+  });
+
+  test("a result opens on its year's chart", async () => {
+    const t = await setup();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("universities", { year: YEAR - 2, name: UNSW });
+      await ctx.db.insert("divisions", { year: YEAR - 1, name: "Governance" });
+      await ctx.db.insert("departments", { year: YEAR - 1, name: "Finance", division: "Governance" });
+    });
+    const { results } = await search(t, "daniel", null);
+    expect(results.map((r) => r.year)).toEqual([YEAR, YEAR - 1, YEAR - 2]);
+    for (const { email, year } of results) {
+      const chart = await t.query(api.directory.orgChart, { year });
+      expect(orgPeopleCount(focusOrgChart(chart, email))).toBe(1);
+    }
+  });
+
+  test("search goes by name, role and team only", async () => {
+    const t = await setup();
+    for (const query of [DANIEL, "daniel.k", "sow.org", "@"]) {
+      expect((await search(t, query, null)).results).toEqual([]);
+    }
+    expect(await found(t, "daniel.k")).toHaveLength(3);
+  });
+
+  test("someone with no name is found by role without an email", async () => {
+    const t = await setup();
+    await t.run((ctx) =>
+      ctx.db.insert("staffProfiles", {
+        email: "nameless@sow.org.au",
+        year: YEAR - 1,
+        assignments: [{ role: "Staff", department: "Archive" }],
+        searchText: "nameless@sow.org.au Staff Archive",
+      })
+    );
+    expect((await search(t, "archive", null)).results.map((r) => r.name)).toEqual(["SOW staff"]);
   });
 });
 

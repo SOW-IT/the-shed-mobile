@@ -14,7 +14,7 @@ export type Socket = {
 type RoomStub = { fetch: (request: Request) => Promise<Response> };
 type RoomNamespace = { idFromName: (name: string) => unknown; get: (id: unknown, options?: { locationHint?: string }) => RoomStub };
 
-type Env = { MAP_ROOM: RoomNamespace; CONVEX_SITE_URL: string; PLAINS_SERVER_SECRET: string; LOG_REFUSED_HITS?: string };
+type Env = { MAP_ROOM: RoomNamespace; CONVEX_SITE_URL: string; PLAINS_SERVER_SECRET: string; LOG_REFUSED_HITS?: string; /** Set by scripts/verify.mjs for its own room, never in wrangler.toml. */ OPEN_CLOSED_MAPS?: string };
 
 const WebSocketPair = Reflect.get(globalThis, "WebSocketPair") as new () => Record<0 | 1, Socket>;
 
@@ -126,6 +126,7 @@ export class MapRoom {
       verify: (token) => verify(token, env.CONVEX_SITE_URL),
       // Only the dev room sets LOG_REFUSED_HITS (wrangler.toml); read with `wrangler tail`.
       ...(env.LOG_REFUSED_HITS === "1" ? { log: (line: string) => console.log(`[plains] ${line}`) } : {}),
+      ...(env.OPEN_CLOSED_MAPS === "1" ? { opensClosed: true } : {}),
       join: (userId) => joinFor(env, userId, map),
       admit: (userId) => admitFor(env, userId, map),
       save: (userId, savedMap, claim: Claim) => saveFor(env, userId, savedMap, claim),

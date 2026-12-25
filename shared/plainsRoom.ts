@@ -86,6 +86,7 @@ import { combatOf, cooldownsMoved, laterCooldowns, runningCooldowns, type ReadyA
 import { isUltimateId, keptMeter, meterFull, type UltimateId } from "./plainsUltimates";
 import { slotsFor, type Slots } from "./plainsHud";
 import { deltaOf, NO_KEYS, PROFILE_KEYS, type Delta, type FieldTexts, type SentFields } from "./plainsDelta";
+import { isClosed } from "./closedPlaces";
 import type { Look } from "./world";
 import { sydneyDayKey } from "./calendar";
 import { isLastBoss, leaveDungeon, paidIn, returnToDungeon, standBeforeLeaving, wonLater, dungeonArrival, dungeonSeen, isWithParty, type DungeonPaid, type DungeonReward, type DungeonSeen, type DungeonStart } from "./plainsDungeon";
@@ -141,6 +142,8 @@ type RoomDeps<Conn> = {
   wait?: (ms: number) => Promise<void>;
   /** Where the dev room writes swings it didn't land, and why. Production leaves it out. */
   log?: (line: string) => void;
+  /** Lets people into a map that isn't open yet (shared/closedPlaces.ts): a check's own room only. */
+  opensClosed?: boolean;
 };
 
 export const SAVE_TRIES = 3;
@@ -479,7 +482,7 @@ export class PlainsRoom<Conn> {
       const fighter = field.fighters[player.id];
       const to = typeof message.to === "string" ? message.to : "";
       const low = !!fighter && isPlainsMap(to) && tooLowFor(fighter.level, to);
-      const ok = !!fighter && (to === "garden" || isPlainsMap(to)) && to !== this.map && !isDungeon(to) && !low && mayTeleport(fighter, field.now);
+      const ok = !!fighter && (to === "garden" || (isPlainsMap(to) && !isClosed(to))) && to !== this.map && !isDungeon(to) && !low && mayTeleport(fighter, field.now);
       this.deps.send(conn, { t: "teleport", to, ok, ...(low ? { why: "level" as const } : {}) });
       if (ok) await this.message(conn, JSON.stringify({ t: "leave", fled: false } satisfies ClientMessage));
     } else if (message.t === "leave") {
@@ -524,6 +527,7 @@ export class PlainsRoom<Conn> {
   private async hello(conn: Conn, token: string, autoLock: boolean, touch: boolean, from: unknown, back: boolean, appVersion?: string, delta = false, saysParty = false, upgradeSet = 0) {
     if (!this.waiting.has(conn)) return;
     this.waiting.delete(conn);
+    if (isClosed(this.map) && this.deps.opensClosed !== true) return this.turnAway(conn, "denied");
     this.admitting.add(conn);
     let userId: string | null;
     let joined: Joined | null;

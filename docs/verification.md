@@ -109,6 +109,31 @@ well: `plains-kill-quest` and `plains-skills-hud` were in the World's and
 not the Plains', so no Plains PR ran them. A check with another name is
 still listed under its area's `checks`.
 
+**Convex's list of functions** (`convex/_generated/api.d.ts`) is static. It is
+types only and changes when a Convex file is added, renamed or removed, and
+that file is in the diff to decide. The other generated files are core: they
+run in the app and on the server.
+
+**A schema that only adds.** `convex/schema.ts` is core, but a change to it
+that only adds (a table, an optional field, a union member, an index) is
+planned by the Convex files that name the tables it adds to, as if they had
+changed: `plainsProfiles` opens the Plains and the profile, not every screen.
+The plan loads both schemas and compares them (`scripts/lib/schemaDiff.mjs`).
+It still runs everything when:
+
+- a table, field or index is gone or changed, or a new field is required;
+- a core file uses the table (`users`, say);
+- no file that opens a screen names the table;
+- a table only gained an index and nothing else in the diff uses that table;
+- the schema's text changed and its tables didn't, or `...authTables` was
+  added, removed, moved or used in any other way;
+- a schema can't be loaded or holds something that can't be compared (a
+  function, say), or, for a run on this Mac, `convex/` or
+  `shared/` has uncommitted changes.
+
+The plan's summary says which of these it was. The rest of the diff is
+planned as always.
+
 **Billing and plans** (RevenueCat, subscriptions): unit tests only. The plan
 output says so whenever a billing file is in the diff. The app has no billing
 code today. A future billing area goes in the map with `"unitOnly": true`.
@@ -206,22 +231,31 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
 2. **Verify shard (…)** jobs run side by side, each one
    `node scripts/verify.mjs --base HEAD^1 --no-ios …` on the PR merged with
    its base, against its own local backend:
+   - Every job opens a **build** of the web app (`--built`), made as the live
+     site's is, not Metro: about 2.5 s a screen instead of 7 to 9.5 (25 Dec
+     2026). A build has no React development warnings; the Web sweep on
+     `main` still runs on Metro and fails on them.
    - *screens* jobs render the touched areas' routes **before** (the base)
-     **and after**, and judge each pair (see "Visual verdicts"). When those
+     **and after**, and judge each pair (see "Visual verdicts"). A core change
+     has no before pass: every screen may differ after one, so the pair could
+     never fail, and its four roles open side by side. When those
      routes are every route the Web sweep would open (any PR that doesn't
      change the sweep's own scripts), the after pass opens them as all four
      roles (`--all-roles`) and is the PR's sweep: the sweep's own jobs don't
-     run. The before pass stays signed out and admin (four roles for a core
-     change), and the after-only roles' screens are "new". A route opens 6
+     run. The before pass stays signed out and admin, and the after-only
+     roles' screens are "new". A route opens 6
      times instead of 8 (2 before, 2 after, 4 in the sweep). The signed-out
      screens open side by side with the signed-in ones, in a browser context
      of their own (`scripts/sweep.mjs`), so a job's length is its signed-in
-     screens, at about 6 s each on a runner. The routes are sliced across up
-     to nine jobs of about 4 minutes of those (`--route-shard i/n`), a
+     screens. The routes are sliced across up to eight jobs of about two and
+     a half minutes of those (`--route-shard i/n`), a
      screen landing in the same job whichever roles a pass opens.
    - *checks* jobs run the touched areas' web checks
-     (`scripts/verify/checks/<name>.web.mjs`), dealt into jobs of about
-     five and a half minutes of checks each, the longest first, by each
+     (`scripts/verify/checks/<name>.web.mjs`). A job runs two sets of them
+     side by side (`--lanes 2`), each set on its own backend, Plains room and
+     web server, from one build. They are dealt into sets of about
+     five and a half minutes (about seven and a half on a full run, which is
+     at the cap of eight jobs), the longest first, by each
      check's median time on CI (`CHECK_SECONDS`, refreshed with
      `node scripts/check-seconds.mjs --days 3 --write`). Up to eight jobs:
      GitHub runs 20 of our jobs at once and a full run has about 22, so more
@@ -292,18 +326,19 @@ Run the web half locally to debug a failing check (`--only <area> --check
 
 Each job's arguments are in the plan job's summary. `--skip` takes any of
 `static` (lint, knip, typecheck, unit tests), `fingerprint`, `routes` (the
-route screens; the checks still run, after one signed-out screen to let Metro
-build the bundle) and `checks`. `--skip routes` and `--route-shard` are for
+route screens; the checks still run, without `--built` after one signed-out
+screen to let Metro build the bundle) and `checks`. `--skip routes` and `--route-shard` are for
 web runs (`--no-ios`): the iOS checks start from the route flow's sign-in.
 
 ```bash
-node scripts/verify.mjs --no-ios --full --no-before --skip static,fingerprint,routes --check mahjong
-node scripts/verify.mjs --no-ios --before --skip static,checks --route-shard 1/2
+node scripts/verify.mjs --no-ios --built --full --no-before --skip static,fingerprint,routes --check mahjong
+node scripts/verify.mjs --no-ios --built --before --skip static,checks --route-shard 1/2
 ```
 
-In CI the servers keep Metro's cache, which the workflow restores
-(`VERIFY_KEEP_METRO_CACHE=1`). A local run still starts Metro with a cleared
-cache in a `$TMPDIR` of its own.
+In CI Metro's cache isn't cleared (`VERIFY_KEEP_METRO_CACHE=1`): the runner
+starts with none, and the sweep's is no use to a build, whose files Metro keeps
+apart. A local run starts Metro with a cleared cache in a `$TMPDIR` of its
+own.
 
 ## Same commit, same verdict
 
@@ -613,7 +648,8 @@ the same way, so a port stays this run's between its before and after
 phases. 8081 and ports Node's `fetch` refuses are never picked. The `ports`
 step lists what it got. To fix a port, set `VERIFY_CONVEX_PORT`,
 `VERIFY_CONVEX_SITE_PORT`, `VERIFY_PLAINS_ROOM_PORT`,
-`VERIFY_PLAINS_INSPECTOR_PORT`, `VERIFY_METRO_PORT` or `VERIFY_WEB_PORT`; the run
+`VERIFY_PLAINS_INSPECTOR_PORT`, `VERIFY_METRO_PORT` or `VERIFY_WEB_PORT`
+(with `_2` after them for the second set of `--lanes 2`); the run
 fails if another run has reserved it.
 
 Everything else a run writes is per worktree: `.verify/` (pids, work folders,

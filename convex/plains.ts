@@ -12,6 +12,7 @@ import { admitVisit, overtaken, visitSaved } from "../shared/plainsVisits";
 import { canRaise, isSkillId, learnedOf, raised, SKILL_MAX, SKILLS, skillLevel } from "../shared/plainsSkills";
 import { cleanHud, slotsAfterLearning } from "../shared/plainsHud";
 import { PLACE_TITLES } from "../shared/world";
+import { shutTo } from "./environment";
 import { CLASS_TRAINERS } from "../shared/plainsClassNotice";
 import { shortName } from "../shared/names";
 import { awardQuest, ensureWallet } from "./coins";
@@ -395,7 +396,7 @@ const combatFieldOf = (stored: Doc<"plainsProfiles">["combat"], now: number) => 
 };
 
 const joining = async (ctx: Ctx, userId: string, map: string, now: number) => {
-  if (!isPlainsMap(map)) return null;
+  if (!isPlainsMap(map) || shutTo(map)) return null;
   const email = await emailOfUser(ctx, userId);
   if (!email) return null;
   const member = await memberByEmail(ctx, email);
