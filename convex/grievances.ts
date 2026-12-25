@@ -424,6 +424,41 @@ export const close = mutation({
   },
 });
 
+/**
+ * Deletes the grievances this account raised, open or closed, each with its history and everyone's notifications
+ * about it. At most `batch` rows a pass; says whether more may be left. One they only look after is someone else's
+ * and stays, still assigned to them as when a handler leaves the team, until the team passes it on. One sent signed
+ * out stays too: anyone could have typed that email.
+ */
+export const forgetGrievancesOf = async (ctx: MutationCtx, email: string, batch: number): Promise<boolean> => {
+  let left = batch;
+  while (left > 0) {
+    const g = await ctx.db
+      .query("grievances")
+      .withIndex("by_accountEmail", (q) => q.eq("accountEmail", email))
+      .first();
+    if (!g) return false;
+    const events = await ctx.db
+      .query("grievanceEvents")
+      .withIndex("by_grievance", (q) => q.eq("grievanceId", g._id))
+      .take(left);
+    for (const event of events) await ctx.db.delete("grievanceEvents", event._id);
+    left -= events.length;
+    if (left === 0) break;
+    const notifications = await ctx.db
+      .query("notifications")
+      .withIndex("by_grievance", (q) => q.eq("grievanceId", g._id))
+      .take(left);
+    for (const row of notifications) await ctx.db.delete("notifications", row._id);
+    left -= notifications.length;
+    // The grievance goes last: it's how the next pass finds the rest.
+    if (left === 0) break;
+    await ctx.db.delete("grievances", g._id);
+    left--;
+  }
+  return true;
+};
+
 // 1 October: grievances still open move to the new staff year's list.
 export const carryForward = internalMutation({
   args: {},
