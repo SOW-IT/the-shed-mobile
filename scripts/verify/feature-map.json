@@ -635,7 +635,8 @@
         "games"
       ],
       "files": [
-        "src/components/games/SnakesGame.tsx",
+        "assets/images/arcade/snakes-*.png",
+        "src/components/games/{SnakesGame.tsx,snakesArt.ts}",
         "src/lib/games/{snakes,snakesTuning}.ts",
         "src/world/SnakesStage.tsx"
       ],
@@ -644,6 +645,7 @@
         "/games/snakes?preview=long"
       ],
       "checks": [
+        "game-pieces",
         "snakes"
       ]
     },
@@ -652,7 +654,8 @@
         "games"
       ],
       "files": [
-        "src/components/games/{DoublesGame,DoublesBoard}.tsx",
+        "assets/images/arcade/doubles-*.png",
+        "src/components/games/{DoublesGame.tsx,DoublesBoard.tsx,doublesArt.ts}",
         "src/lib/games/{doubles,doublesTuning}.ts"
       ],
       "routes": [
