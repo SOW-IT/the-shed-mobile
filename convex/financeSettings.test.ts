@@ -224,7 +224,7 @@ describe("a new Director's existing stand-ins", () => {
     who: Awaited<ReturnType<typeof setup>>["admin"],
     email: string,
     roles: string[],
-    standIns?: { keep: boolean; ids: Id<"approverDelegations">[] }
+    standIns?: { keep: boolean; shown: { id: Id<"approverDelegations">; toEmail: string }[] }
   ) => who.mutation(api.admin.setStaffProfile, { year: YEAR, email, roles, department: "Marketing", standIns });
   const add = (who: Awaited<ReturnType<typeof setup>>["admin"], fromEmail: string, toEmail: string) =>
     who.mutation(api.admin.addDelegation, { year: YEAR, fromEmail, toEmail });
@@ -284,14 +284,14 @@ describe("a new Director's existing stand-ins", () => {
 
   test("confirmed while setting the Director: they carry on", async () => {
     const { t, admin, id } = await withStandIn();
-    await setProfile(admin, DAN, ["Director"], { keep: true, ids: [id] });
+    await setProfile(admin, DAN, ["Director"], { keep: true, shown: [{ id, toEmail: SAM }] });
     expect(await covers(t, SAM, DAN)).toBe(true);
     expect(await listed(admin, DAN)).toEqual([[SAM, false]]);
   });
 
   test("cleared while setting the Director: they're gone", async () => {
     const { t, admin, id } = await withStandIn();
-    await setProfile(admin, DAN, ["Director"], { keep: false, ids: [id] });
+    await setProfile(admin, DAN, ["Director"], { keep: false, shown: [{ id, toEmail: SAM }] });
     expect(await covers(t, SAM, DAN)).toBe(false);
     expect(await listed(admin, DAN)).toEqual([]);
   });
@@ -300,11 +300,21 @@ describe("a new Director's existing stand-ins", () => {
     const { t, admin, fiona, id } = await withStandIn();
     const other = await add(fiona, BELLA, COVER);
     await add(fiona, DAN, COVER);
-    await setProfile(admin, DAN, ["Director"], { keep: true, ids: [id] });
+    await setProfile(admin, DAN, ["Director"], { keep: true, shown: [{ id, toEmail: SAM }] });
     expect(await listed(admin, DAN)).toEqual([[SAM, false], [COVER, true]]);
-    await setProfile(admin, DAN, ["Director"], { keep: false, ids: [id, other] });
+    await setProfile(admin, DAN, ["Director"], {
+      keep: false,
+      shown: [{ id, toEmail: SAM }, { id: other, toEmail: COVER }],
+    });
     expect(await covers(t, SAM, DAN)).toBe(true);
     expect(await covers(t, COVER, BELLA)).toBe(true);
+  });
+
+  test("one that is for someone else by the time the admin saves stays on hold", async () => {
+    const { t, admin, id } = await withStandIn();
+    await t.run((ctx) => ctx.db.patch("approverDelegations", id, { toEmail: COVER }));
+    await setProfile(admin, DAN, ["Director"], { keep: true, shown: [{ id, toEmail: SAM }] });
+    expect(await listed(admin, DAN)).toEqual([[COVER, true]]);
   });
 
   test("no stand-ins: nothing to decide, and other people's carry on", async () => {
@@ -435,7 +445,16 @@ test("next year's Finance Head changes that year's settings before they're on st
   expect(structure?.directorApprovalThreshold).toBe(7000);
   expect(structure?.praiseManagerEmails).toEqual([]);
   expect(structure?.departments.map((d) => d.headEmail)).toEqual([null]);
-  await nina.query(api.admin.people, { year: next });
+  await t.run((ctx) => ctx.db.insert("directoryUsers", { email: "elsewhere@sow.org.au", name: "Not that year" }));
+  const profiles = await t.run((ctx) =>
+    ctx.db
+      .query("staffProfiles")
+      .withIndex("by_year", (q) => q.eq("year", next))
+      .take(100)
+  );
+  expect((await nina.query(api.admin.people, { year: next }))?.map((p) => p.email).sort()).toEqual(
+    profiles.map((p) => p.email).sort()
+  );
   expect(await nina.query(api.stepTiming.summary, { year: next })).not.toBeNull();
   expect(await nina.query(api.stepTiming.summary, { year: YEAR })).toBeNull();
   await expect(nina.mutation(api.admin.setDirectorThreshold, { year: YEAR, amount: 7000 })).rejects.toThrow(

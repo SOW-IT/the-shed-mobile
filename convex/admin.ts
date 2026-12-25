@@ -557,11 +557,11 @@ const assertChaplaincyExists = async (ctx: MutationCtx, year: number) => {
   }
 };
 
-// What the admin chose for the new Director's existing stand-ins. The ids are the ones they were shown: any other
-// stays on hold.
+// What the admin chose for the new Director's existing stand-ins, as they were shown: any other, or one that is
+// for someone else by now, stays on hold.
 const standInChoice = v.object({
   keep: v.boolean(),
-  ids: v.array(v.id("approverDelegations")),
+  shown: v.array(v.object({ id: v.id("approverDelegations"), toEmail: v.string() })),
 });
 type StandInChoice = Infer<typeof standInChoice>;
 
@@ -569,11 +569,11 @@ const settleStandIns = async (
   ctx: MutationCtx,
   year: number,
   email: string,
-  { keep, ids }: StandInChoice,
+  { keep, shown }: StandInChoice,
 ) => {
-  for (const id of new Set(ids)) {
+  for (const { id, toEmail } of shown) {
     const row = await ctx.db.get("approverDelegations", id);
-    if (!row?.awaitingAdmin || row.year !== year || row.fromEmail !== email) continue;
+    if (!row?.awaitingAdmin || row.year !== year || row.fromEmail !== email || row.toEmail !== toEmail) continue;
     if (keep) await ctx.db.patch("approverDelegations", id, { awaitingAdmin: undefined });
     else await ctx.db.delete("approverDelegations", id);
   }
@@ -1430,7 +1430,9 @@ export const people = query({
         departments: string[];
       }
     >();
-    const directory = await ctx.db.query("directoryUsers").take(4000);
+    // Next year's Finance Head, before they're on staff, sees only that year's people.
+    const onStaff = (await optionalProfile(ctx)) !== null;
+    const directory = onStaff ? await ctx.db.query("directoryUsers").take(4000) : [];
     for (const user of directory) {
       byEmail.set(user.email, {
         email: user.email,
@@ -1439,7 +1441,7 @@ export const people = query({
         departments: [],
       });
     }
-    const users = await ctx.db.query("users").take(1000);
+    const users = onStaff ? await ctx.db.query("users").take(1000) : [];
     for (const user of users) {
       if (!user.email || !isOrgEmail(user.email)) continue;
       const existing = byEmail.get(user.email);

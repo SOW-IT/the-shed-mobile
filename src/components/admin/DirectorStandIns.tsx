@@ -18,7 +18,7 @@ export const useDirectorStandIns = (year: number, email: string | null) => {
   const [choice, setChoice] = useState<{ email: string; year: number; shown: string; keep: boolean } | null>(null);
   const rows = (delegations ?? []).filter((d) => d.fromEmail === email);
   // The choice is for the stand-ins shown when it was made: if they change, the admin chooses again.
-  const shown = rows.map((d) => d.id).join(",");
+  const shown = rows.map((d) => `${d.id} ${d.toEmail}`).join(",");
   const keep = choice?.email === email && choice.year === year && choice.shown === shown ? choice.keep : null;
   return {
     rows,
@@ -26,7 +26,7 @@ export const useDirectorStandIns = (year: number, email: string | null) => {
     reset: () => setChoice(null),
     choose: (next: boolean) => email !== null && setChoice({ email, year, shown, keep: next }),
     ready: email === null || (delegations !== undefined && (rows.length === 0 || keep !== null)),
-    standIns: rows.length > 0 && keep !== null ? { keep, ids: rows.map((d) => d.id) } : undefined,
+    standIns: rows.length > 0 && keep !== null ? { keep, shown: rows.map(({ id, toEmail }) => ({ id, toEmail })) } : undefined,
   };
 };
 

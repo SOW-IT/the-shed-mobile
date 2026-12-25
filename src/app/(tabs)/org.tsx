@@ -13,6 +13,7 @@ import {
 } from "../../../shared/orgChart";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import { ChromeScreen } from "@/components/ChromeScreen";
+import { FinanceSettingsButton } from "@/components/finance/FinanceSettings";
 import { FilterChip, FilterRow, FilterSummary, NoMatches } from "@/components/FilterChips";
 import { OrgSearchResults, type OrgSearchResult } from "@/components/OrgSearchResults";
 import { SignInPrompt } from "@/components/SignInPrompt";
@@ -95,6 +96,8 @@ export default function OrgChartScreen() {
   const me = useQuery(api.directory.me);
   const focus = savedFocus && (me === undefined || holdsFor(savedFocus, !!me?.profile)) ? savedFocus : null;
   const signedOut = useSignedOut();
+  // Whoever signs in next starts from the whole chart.
+  if (signedOut && savedFocus) setFocus(null);
   const chart = useQuery(
     api.directory.orgChart,
     signedOut ? "skip" : selectedYear === null ? {} : { year: selectedYear }
@@ -160,6 +163,8 @@ export default function OrgChartScreen() {
       }
     >
       <ReadableColumn>
+        {/* Next year's Finance Head lands here until they have a profile this year. */}
+        {me && !me.profile ? <FinanceSettingsButton year={me.year} /> : null}
         <View style={styles.finder}>
           <SearchField
             value={search}

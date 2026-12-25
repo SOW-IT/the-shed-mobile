@@ -29,10 +29,15 @@ const LEGACY_CLAIM_NOTIFY_EMAIL = "it@sow.org.au";
 
 /** In each year where one of the two is the Director, the other's stand-ins are about to become the Director's. */
 async function holdJoiningStandIns(ctx: MutationCtx, oldEmail: string, newEmail: string) {
-  const delegations = await ctx.db.query("approverDelegations").take(2000);
-  const years = new Set(
-    delegations.filter((d) => d.fromEmail === oldEmail || d.fromEmail === newEmail).map((d) => d.year)
-  );
+  // Either is a year's Director by its settings or by their own profile, so these are all the years it can be.
+  const years = new Set((await ctx.db.query("yearSettings").take(100)).map((s) => s.year));
+  for (const email of [oldEmail, newEmail]) {
+    const profiles = await ctx.db
+      .query("staffProfiles")
+      .withIndex("by_email_and_year", (q) => q.eq("email", email))
+      .take(100);
+    for (const profile of profiles) years.add(profile.year);
+  }
   for (const year of years) {
     const director = (await getApprovers(ctx, year, "")).directorEmail?.toLowerCase();
     if (director === oldEmail.toLowerCase()) await setStandInsOnHold(ctx, year, newEmail, true);
