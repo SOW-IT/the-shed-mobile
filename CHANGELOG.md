@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.269] - 2026-12-25
+
+### Fixed
+- **For developers: releases no longer wait behind the last one's screen sweep.** `main`'s lint, typecheck and unit tests start as soon as a merge gets its version, so an evening of merges keeps reaching phones.
+- **Tapping a notification opens the right page.** Song request notifications, and reminders covering several requests, brought the app forward but opened nothing.
+
 ## [2.17.268] - 2026-12-25
 
 ### Changed
