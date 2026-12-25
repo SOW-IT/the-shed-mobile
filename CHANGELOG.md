@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.286] - 2026-12-26
+
+### Added
+- **A fourth layer of skills.** Max a layer 3 skill and a new one opens under it, 32 in all, each making that skill stronger in its own way: more damage to hurt monsters, fresh ones or bosses, health back, or a shorter cooldown. Spend class points on it in the Skills window.
+
 ## [2.17.285] - 2026-12-26
 
 ### Added
