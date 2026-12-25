@@ -32,7 +32,8 @@ describe("profile.get", () => {
     const t = await seeded();
     const email = "pat@sow.org.au";
     const guest = "gus@gmail.com";
-    await t.run(async (ctx) => {
+    const formerStaff = "finn@sow.org.au";
+    const noEmailId = await t.run(async (ctx) => {
       await ctx.db.insert("staffProfiles", {
         email,
         year: YEAR,
@@ -41,12 +42,24 @@ describe("profile.get", () => {
       });
       await ctx.db.insert("users", { email });
       await ctx.db.insert("users", { email: guest, name: "Gus Guest" });
+      // Two years back: last year's profile still counts for a while after the year changes.
+      await ctx.db.insert("staffProfiles", {
+        email: formerStaff,
+        year: YEAR - 2,
+        name: "Finn Former",
+        assignments: [{ role: "Staff", department: "Data and IT" }],
+      });
+      return await ctx.db.insert("users", { name: "Apple user" });
     });
 
-    for (const asked of [email, "PAT@sow.org.au", "nobody@sow.org.au"]) {
-      expect(await t.query(api.profile.get, { email: asked })).toBeNull();
-      expect(await asUser(t, guest).query(api.profile.get, { email: asked })).toBeNull();
+    const finn = asUser(t, formerStaff);
+    const noEmail = t.withIdentity({ subject: `${noEmailId}|s`, issuer: "test" });
+    for (const who of [t, asUser(t, guest), finn, noEmail]) {
+      for (const asked of [email, "PAT@sow.org.au", "pat@sowaustralia.com", "nobody@sow.org.au"]) {
+        expect(await who.query(api.profile.get, { email: asked })).toBeNull();
+      }
     }
+    expect((await finn.query(api.profile.get, {}))?.serviceHistory.map((h) => h.year)).toEqual([YEAR - 2]);
     expect(await t.query(api.profile.get, {})).toBeNull();
 
     const viewed = (await asUser(t, ADMIN).query(api.profile.get, { email }))!;

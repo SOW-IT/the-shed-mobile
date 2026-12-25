@@ -43,7 +43,7 @@ export const get = query({
     const isMe =
       callerEmail !== null && canonicalEmailKey(email) === canonicalEmailKey(callerEmail);
     const seesPrivate = isMe || (await optionalProfile(ctx)) !== null;
-    // By email, someone else's profile opens for staff. Null shows the screen's sign-in prompt.
+    // By email, someone else's profile opens for staff. The screen says so when this is null.
     if (!byId && !seesPrivate) return null;
 
     const user = await ctx.db
