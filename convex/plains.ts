@@ -3,7 +3,7 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
 import { acceptClaim, dungeonWins, classQuestExp, gainExp, GIANT_SNAIL_KIND, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, questReady, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId, type PlainsMap } from "../shared/plains";
 import { canEquip, classLockOf, classWeaponOf, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearCatalogue, type GearSlot, type GearSpec } from "../shared/plainsGear";
-import { isMasteryId, MASTERY_LEVEL, masteryRow, type MasteryId } from "../shared/plainsMasteries";
+import { isMasteryId, masteryRow, type MasteryId } from "../shared/plainsMasteries";
 import { canChooseClassVersion, canRaiseJobSkill, canRaiseMastery, masteryState, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, classLearnedOf, isJobSkillId, oldUnits, ranksBackOf, JOB_MIN_LEVEL, JOB_RESET_COINS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobArticle, jobOf, jobPointsLeft, JOBS, jobSkillLevel, opensAtOf, pathReset, raisedJobSkill, rootOf, upgradeFrom, upgradeState, type Job, type LearnedJobSkills, PATH_RESET_COINS } from "../shared/plainsJobs";
 import { afterDrinking, isPotionId, packPrice, packsThatFit, POTION_CARRY_MAX, POTIONS, potionsOf } from "../shared/plainsPotions";
 import { GEAR_KEEPER_NPCS, keeperFirstName, sellsGear, sellsPotion, soldElsewhere, type GearKeeper } from "../shared/plainsShops";
@@ -463,7 +463,6 @@ const raisedMastery = (level: number, job: Job, learned: LearnedJobSkills, skill
   const { name, from, job: owner } = masteryRow(skill);
   if (owner !== job) throw new ConvexError(`${name} is ${jobArticle(owner)} skill.`);
   if (jobSkillLevel(learned, skill) >= JOB_SKILL_MAX) throw new ConvexError(`${name} is already at its top rank.`);
-  if (level < MASTERY_LEVEL) throw new ConvexError(`${name} opens at Lv. ${MASTERY_LEVEL}.`);
   const state = masteryState(learned, skill);
   if (state === "closed") throw new ConvexError(`${name} is on the path you didn't take.`);
   if (state === "locked") throw new ConvexError(`${name} unlocks when ${JOB_SKILL_TABLE[from].name} reaches rank ${JOB_SKILL_MAX}.`);

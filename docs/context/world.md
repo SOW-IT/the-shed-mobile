@@ -1082,8 +1082,8 @@ Warrior; Last Stand also guards that friend and steadies the Warrior.
 _Avoid_: jump, slam (Ground Slam was another draft), dash
 
 **Mastery**:
-The fourth layer of the **Skill tree**, one under each **Layer 3**, opening at
-Lv. 70 once that layer 3 is at rank 5. It is not a new cast: it makes the layer
+The fourth layer of the **Skill tree**, one under each **Layer 3**, opening
+once that layer 3 is at rank 5, whatever your level. It is not a new cast: it makes the layer
 3's own cast stronger in one or two ways (more damage to the wounded, to a fresh
 monster or to a boss, health back per hit or per cast, a shorter cooldown). Five
 ranks, a class point each. In the app it is called by its name or "mastery", never by its layer.

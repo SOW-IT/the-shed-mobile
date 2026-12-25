@@ -26,7 +26,7 @@ const RUNS = `${OUT}/.plains-masteries-runs`;
 const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
 writeFileSync(RUNS, String(run + 1));
 if (run >= MASTERY_READY_PEOPLE.length) {
-  console.log(`✘ run ${run + 1}: every seeded Lv. 70 Mage has learned a mastery. Seed again for more runs.`);
+  console.log(`✘ run ${run + 1}: every seeded Mage has learned a mastery. Seed again for more runs.`);
   process.exit(1);
 }
 const email = person(MASTERY_READY_PEOPLE[run]).email;
@@ -91,5 +91,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains masteries: at Lv. 70 the fourth layer opens under a maxed layer 3, and one is learned from the tree." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains masteries: the fourth layer opens under a maxed layer 3, and one is learned from the tree." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);

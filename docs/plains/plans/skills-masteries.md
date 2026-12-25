@@ -1,10 +1,12 @@
-# Plan: the fourth skill layer, Lv. 70 (the masteries)
+# Plan: the fourth skill layer (the masteries)
 
-Daniel, 25 Dec 2026: "work on a new map and 4th layer of skills new lvl 70".
+Daniel, 25 Dec 2026: "work on a new map and 4th layer of skills new lvl 70", then on 26 Dec: "fourth layer of skills don't have to be at
+lvl 70".
 
 ## What it is
 
-- One **mastery** under each of the 32 layer 3s. It opens at **Lv. 70** with that layer 3 at rank 5.
+- One **mastery** under each of the 32 layer 3s. It opens once that layer 3 is at rank 5, with no level of its own, as layers 2
+  and 3 do. The first can be learned at Lv. 23, with every point put into one path.
 - Five ranks, one class point each. The level cap stays 75.
 - It is not a new cast. The layer 3's own cast gets stronger, so no slot, key or aim changes, and a phone on an older
   version sees the cast it already knows.

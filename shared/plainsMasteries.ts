@@ -3,7 +3,6 @@ import type { Job, JobSkillId } from "./plainsJobs";
 export type PerkKind = "power" | "finish" | "opener" | "bossbane" | "leech" | "haste" | "mend";
 type MasteryRow = { job: Job; from: JobSkillId; name: string; blurb: string; perks: Partial<Record<PerkKind, number>> };
 
-export const MASTERY_LEVEL = 70;
 export const MASTERY_SET = 14;
 const FINISH_BELOW = 0.35;
 const OPENER_ABOVE = 0.8;

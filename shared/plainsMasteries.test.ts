@@ -23,7 +23,7 @@ import {
   type Job,
   type LearnedJobSkills,
 } from "./plainsJobs";
-import { isMasteryId, LEECH_EVERY_MS, MASTERIES, MASTERY_IDS, MASTERY_LEVEL, masteryLines, masteryOver, masteryPower, masteryRow, type MasteryId } from "./plainsMasteries";
+import { isMasteryId, LEECH_EVERY_MS, MASTERIES, MASTERY_IDS, masteryLines, masteryOver, masteryPower, masteryRow, type MasteryId } from "./plainsMasteries";
 
 const T0 = 1_000_000;
 
@@ -67,16 +67,16 @@ describe("the fourth layer in the tree", () => {
     expect(isMasteryId("twinclaw")).toBe(false);
   });
 
-  test("it opens at Lv. 70 with the layer 3 under it full, and takes five points", () => {
+  test("it opens at any level with the layer 3 above it full, and takes five points", () => {
     const ready = pathTo("endlessclaws", 0);
     const short = ready.map((entry) => (entry.id === "clawbarrage" ? { ...entry, level: 4 } : entry));
     expect(masteryState(short, "endlessclaws")).toBe("locked");
     expect(masteryState(ready, "endlessclaws")).toBe("open");
     expect(masteryState(ready, "sunfire")).toBe("closed");
-    expect(canRaiseMastery(MASTERY_LEVEL - 1, "mage", ready, "endlessclaws")).toBe(false);
-    expect(canRaiseMastery(MASTERY_LEVEL, "mage", ready, "endlessclaws")).toBe(true);
-    expect(canRaiseMastery(MASTERY_LEVEL, "mage", short, "endlessclaws")).toBe(false);
-    expect(canRaiseMastery(MASTERY_LEVEL, "archer", ready, "endlessclaws")).toBe(false);
+    expect(canRaiseMastery(22, "mage", ready, "endlessclaws")).toBe(false);
+    expect(canRaiseMastery(23, "mage", ready, "endlessclaws")).toBe(true);
+    expect(canRaiseMastery(23, "mage", short, "endlessclaws")).toBe(false);
+    expect(canRaiseMastery(23, "archer", ready, "endlessclaws")).toBe(false);
     let learned = ready;
     for (let n = 0; n < 6; n++) learned = raisedJobSkill(learned, "endlessclaws");
     expect(masteryState(learned, "endlessclaws")).toBe("taken");
@@ -84,7 +84,7 @@ describe("the fourth layer in the tree", () => {
     expect(canRaiseMastery(75, "mage", learned, "endlessclaws")).toBe(false);
   });
 
-  test("the badge counts its ranks from Lv. 70, so the points past Lv. 67 have something to buy", () => {
+  test("the badge counts its ranks, so the points past Lv. 67 have something to buy", () => {
     const paths: Record<Job, MasteryId[]> = {
       mage: ["endlessclaws", "blackhole", "holyring", "cataclysm"],
       archer: ["perfectaim", "ironnail", "hurricane", "stormtalon"],
@@ -93,8 +93,8 @@ describe("the fourth layer in the tree", () => {
     };
     for (const [job, ids] of Object.entries(paths) as [Job, MasteryId[]][]) {
       const full = ids.flatMap((id) => pathTo(id, 0));
-      expect(jobPointsToSpend(69, job, full), job).toBe(0);
-      expect(jobSkillsWaiting(69, job, full), job).toBe(0);
+      expect(jobSkillsWaiting(67, job, full), job).toBe(0);
+      expect(jobSkillsWaiting(68, job, full), job).toBe(1);
       expect(jobSkillsWaiting(70, job, full), job).toBe(3);
       expect(jobPointsToSpend(75, job, full), job).toBe(8);
     }

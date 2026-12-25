@@ -109,7 +109,7 @@ describe("resetPath", () => {
   });
 });
 
-describe("the masteries, Lv. 70", () => {
+describe("the masteries", () => {
   const READY = [
     { id: "twinclaw", level: 5 },
     { id: "blink", level: 5 },
@@ -132,18 +132,17 @@ describe("the masteries, Lv. 70", () => {
     return classLearnedOf(row?.jobSkills, row?.jobUpgrades, "mage", row?.classRanks);
   };
 
-  test("one is learned at Lv. 70 over a layer 3 at its top rank, for a class point", async () => {
-    const { t, learn } = await aMaster(70);
-    const before = jobPointsLeft(70, READY);
+  test("one is learned well before Lv. 70 over a layer 3 at its top rank, for a class point", async () => {
+    const { t, learn } = await aMaster(38);
+    const before = jobPointsLeft(38, READY);
     await learn("endlessclaws");
     await learn("endlessclaws");
     const learned = await learnedNow(t);
     expect(learned).toContainEqual({ id: "endlessclaws", level: 2 });
-    expect(jobPointsLeft(70, learned)).toBe(before - 2);
+    expect(jobPointsLeft(38, learned)).toBe(before - 2);
   });
 
   test("it is refused, saying why", async () => {
-    await expect((await aMaster(69)).learn("endlessclaws")).rejects.toThrow("Endless Claws opens at Lv. 70.");
     const { learn } = await aMaster(70);
     await expect(learn("perfectaim")).rejects.toThrow("Perfect Aim is an Archer skill.");
     await expect(learn("sunfire")).rejects.toThrow("Sunfire is on the path you didn't take.");

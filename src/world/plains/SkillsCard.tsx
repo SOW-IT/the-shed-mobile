@@ -31,7 +31,7 @@ import {
   type JobSkillId,
   type UpgradeState, type LearnedJobSkills,
 } from "@shared/plainsJobs";
-import { MASTERIES, MASTERY_LEVEL, masteryLines, masteryOver, masteryRow, isMasteryId, type MasteryId } from "@shared/plainsMasteries";
+import { MASTERIES, masteryLines, masteryOver, masteryRow, isMasteryId, type MasteryId } from "@shared/plainsMasteries";
 import { slotsFor } from "@shared/plainsHud";
 import { settledProgress, wallsStopBlinks, type PlainsMap } from "@shared/plains";
 import { glass, gold, menu } from "../palette";
@@ -56,7 +56,7 @@ type Props = { onClose: () => void; onLearned?: () => void };
  */
 type Row = { id: CastSkill; name: string; blurb: string; at: number; max: number; open: boolean; /** A fourth class skill not yet open at the player's level: the level it opens at. */ opensAt?: number; upgrade?: { from: JobSkillId; fromAt: number; state: UpgradeState; other: JobSkillId | undefined; layer3?: true } };
 
-type Mastery = { id: MasteryId; name: string; from: JobSkillId; at: number; state: UpgradeState; open: boolean; early: boolean };
+type Mastery = { id: MasteryId; name: string; from: JobSkillId; at: number; state: UpgradeState; open: boolean };
 
 type Pick = CastSkill | MasteryId | "basic";
 
@@ -191,7 +191,7 @@ export const SkillsBody = ({ onLearned, map }: { onLearned?: (() => void) | unde
     const id = masteryOver(third.id);
     if (!id) return [];
     const { name, from } = MASTERIES[id];
-    return [{ id, name, from, at: jobSkillLevel(jobLearned, id), state: masteryState(jobLearned, id), open: mine !== undefined && canRaiseMastery(level, job, jobLearned, id), early: level < MASTERY_LEVEL }];
+    return [{ id, name, from, at: jobSkillLevel(jobLearned, id), state: masteryState(jobLearned, id), open: mine !== undefined && canRaiseMastery(level, job, jobLearned, id) }];
   });
   // A short landscape phone has no room under the pair for names: the tiles alone, named in the detail beside them.
   // Each upgrade's layer 3 hangs under it, a size smaller, as the third tier of the tree. On a short landscape phone
@@ -498,12 +498,12 @@ const ThirdNode = ({ row, size, tight, named, bubble, onHold, selected, pop, onP
   );
 };
 
-const masteryStanding = ({ at, state, open, early }: Mastery) =>
-  state === "closed" ? "not on your path" : early ? `opens at Lv. ${MASTERY_LEVEL}` : state === "locked" ? "locked" : at > 0 ? `rank ${at} of ${JOB_SKILL_MAX}` : open ? "ready to learn" : "needs a class point";
+const masteryStanding = ({ at, state, open }: Mastery) =>
+  state === "closed" ? "not on your path" : state === "locked" ? "locked" : at > 0 ? `rank ${at} of ${JOB_SKILL_MAX}` : open ? "ready to learn" : "needs a class point";
 
 const MasteryNode = ({ mastery, size, tight, named, bubble, onHold, selected, pop, onPress }: { mastery: Mastery; size: number; tight: boolean; named: boolean; bubble: "start" | "center" | "end"; onHold: (held: boolean) => void; selected: boolean; pop: number; onPress: () => void }) => {
-  const { id, name, from, at, state, open, early } = mastery;
-  const reachable = !early && (state === "open" || state === "taken");
+  const { id, name, from, at, state, open } = mastery;
+  const reachable = state === "open" || state === "taken";
   return (
     <>
       <View style={[styles.thirdDrop, tight ? styles.thirdDropTight : null, reachable ? styles.lineOn : null]} pointerEvents="none" />
@@ -539,13 +539,13 @@ const MasteryNode = ({ mastery, size, tight, named, bubble, onHold, selected, po
 type MasteryDetailProps = { mastery: Mastery; job: Job; wide: boolean; asking: boolean; busy: boolean; problem: string | null; onAsk: () => void; onCancel: () => void; onConfirm: () => void };
 
 const MasteryDetail = ({ mastery, job, wide, asking, busy, problem, onAsk, onCancel, onConfirm }: MasteryDetailProps) => {
-  const { id, name, from, at, state, open, early } = mastery;
+  const { id, name, from, at, state, open } = mastery;
   const skill = JOB_SKILL_TABLE[from].name;
   const verb = at === 0 ? "Learn" : "Raise";
   const most = at >= JOB_SKILL_MAX;
-  const tag = state === "closed" ? "Off path" : early ? `Opens at Lv. ${MASTERY_LEVEL}` : state === "locked" ? "Locked" : most ? "Max" : `${at} → ${at + 1}`;
+  const tag = state === "closed" ? "Off path" : state === "locked" ? "Locked" : most ? "Max" : `${at} → ${at + 1}`;
   const next = Math.min(JOB_SKILL_MAX, at + 1);
-  const note = state === "closed" ? "Other path. Wilfred can switch it." : state === "locked" ? `Needs ${skill} ${JOB_SKILL_MAX}/${JOB_SKILL_MAX}${early ? ` and Lv. ${MASTERY_LEVEL}` : ""}.` : early ? `Opens at Lv. ${MASTERY_LEVEL}.` : null;
+  const note = state === "closed" ? "Other path. Wilfred can switch it." : state === "locked" ? `Needs ${skill} ${JOB_SKILL_MAX}/${JOB_SKILL_MAX}.` : null;
   return (
     <>
       <View style={styles.detailTop}>

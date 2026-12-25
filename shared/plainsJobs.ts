@@ -1,5 +1,5 @@
 import { compareVersions, isAppVersion } from "./appLinks";
-import { isMasteryId, MASTERIES, MASTERY_IDS, MASTERY_LEVEL, masteryCooldown, masteryOver, type Mastered, type MasteryId } from "./plainsMasteries";
+import { isMasteryId, MASTERIES, MASTERY_IDS, masteryCooldown, masteryOver, type Mastered, type MasteryId } from "./plainsMasteries";
 import { cooldownOf, isSkillId, longerCooldown, SKILLS, skillLevel, type Learned, type SkillId } from "./plainsSkills";
 import { BEAM, GALE, isUltimateId, ULTIMATE_OF, ULTIMATES, type UltimateId } from "./plainsUltimates";
 
@@ -1174,7 +1174,7 @@ export const masteryState = (learned: LearnedJobSkills, id: MasteryId): UpgradeS
 };
 export const canRaiseMastery = (level: number, job: Job | undefined, learned: LearnedJobSkills, id: MasteryId) => {
   const state = masteryState(learned, id);
-  return MASTERIES[id].job === job && level >= MASTERY_LEVEL && (state === "open" || state === "taken") && jobSkillLevel(learned, id) < JOB_SKILL_MAX && jobPointsLeft(level, learned) > 0;
+  return MASTERIES[id].job === job && (state === "open" || state === "taken") && jobSkillLevel(learned, id) < JOB_SKILL_MAX && jobPointsLeft(level, learned) > 0;
 };
 export const masteredOf = (learned: LearnedJobSkills | undefined, skill: CastSkill | undefined): Mastered | null => {
   if (!learned || !skill || !isJobSkillId(skill)) return null;
@@ -1197,13 +1197,13 @@ export const canRaiseJobSkill = (level: number, job: Job | undefined, learned: L
  * Ranks a class can still buy: each class skill to the top, and one of its upgrades (the one taken, or either) to the
  * top. Past Lv. 37 a class has more points than this (30 fill one), so the badge and the Skills card count only what can be spent.
  */
-const jobRanksLeft = (job: Job, learned: LearnedJobSkills, level = Infinity) => skillsOfJob(job).filter((id) => level >= opensAtOf(id)).reduce((sum, id) => sum + ranksLeftBelow(learned, id, level), 0);
+const jobRanksLeft = (job: Job, learned: LearnedJobSkills, level = Infinity) => skillsOfJob(job).filter((id) => level >= opensAtOf(id)).reduce((sum, id) => sum + ranksLeftBelow(learned, id), 0);
 /** Ranks still to buy in `id` and down one path under it: the one taken, or either. */
-const ranksLeftBelow = (learned: LearnedJobSkills, id: JobSkillId, level: number): number => {
+const ranksLeftBelow = (learned: LearnedJobSkills, id: JobSkillId): number => {
   const next = upgradeTaken(learned, id) ?? upgradesOf(id)[0];
-  const mastery = level >= MASTERY_LEVEL ? masteryOver(id) : undefined;
+  const mastery = masteryOver(id);
   const above = mastery === undefined ? 0 : JOB_SKILL_MAX - jobSkillLevel(learned, mastery);
-  return JOB_SKILL_MAX - jobSkillLevel(learned, id) + above + (next === undefined ? 0 : ranksLeftBelow(learned, next, level));
+  return JOB_SKILL_MAX - jobSkillLevel(learned, id) + above + (next === undefined ? 0 : ranksLeftBelow(learned, next));
 };
 /** Class points you can spend now: those left, but no more than the ranks still to buy. The Skills card's pill shows this. */
 export const jobPointsToSpend = (level: number, job: Job, learned: LearnedJobSkills) => Math.min(jobPointsLeft(level, learned), jobRanksLeft(job, learned, level));
