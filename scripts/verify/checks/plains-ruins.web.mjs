@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { monsterInView } from "../../lib/plainsFighter.mjs";
-import { traceWalker } from "../../lib/plainsWalkToGate.mjs";
+import { traceWalker, walkToGate } from "../../lib/plainsWalkToGate.mjs";
 import { RUINS_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -15,17 +15,11 @@ const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-plains-ruins";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
-const STEP_TIMEOUT_MS = 8_000;
-// The Ruins 3 walk runs from the start corner to the far gate across the map: about 24 units at about 0.13 a step (the
-// minimap dot moving DEAD_ZONE_PX / 2), some 180 steps before knockback; 80, enough for the Highlands walks, ran out.
-const MAX_STEPS = 400;
 const MAX_TELEPORT_TRIES = 4;
 const MAX_WALK_TRIES = 3;
 const ARRIVE_MS = 12_000;
 const LEAVE_TRY_MS = 10_000;
 const LEAVE_TRIES = 4;
-const DEAD_ZONE_PX = 2;
-const SETTLE_FRAMES = 18;
 const MAX_PANS = 12;
 const PAN_STEP_PX = 200;
 const SPOT_MARGIN_PX = 28;
@@ -43,75 +37,6 @@ const expect = async (page, what, ok) => {
   if (!(await ok)) {
     failures.push(what);
     await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
-
-const centreOf = (page, testId) =>
-  page.evaluate((id) => {
-    const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
-    return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null;
-  }, testId);
-
-const walkOnto = async (page, dotId, arrived) => {
-  const held = new Set();
-  const hold = async (want) => {
-    for (const key of [...held])
-      if (!want.has(key)) {
-        await page.keyboard.up(key);
-        held.delete(key);
-      }
-    for (const key of want)
-      if (!held.has(key)) {
-        await page.keyboard.down(key);
-        held.add(key);
-      }
-  };
-  try {
-    for (let step = 0; step < MAX_STEPS; step++) {
-      if ((await page.getByTestId(arrived).count()) > 0) {
-        await hold(new Set());
-        const stayed = await page.evaluate(
-          ([done, frames]) =>
-            new Promise((resolve) => {
-              let seen = 0;
-              const tick = () => {
-                if (!document.querySelector(`[data-testid="${done}"]`)) return resolve(false);
-                if (++seen >= frames) return resolve(true);
-                requestAnimationFrame(tick);
-              };
-              requestAnimationFrame(tick);
-            }),
-          [arrived, SETTLE_FRAMES],
-        );
-        if (stayed || (await page.getByTestId(dotId).count()) === 0) return true;
-        continue;
-      }
-      const me = await centreOf(page, "plains-minimap-me");
-      const portal = await centreOf(page, dotId);
-      if (!me || !portal) return false;
-      const want = new Set();
-      if (portal.x - me.x > DEAD_ZONE_PX) want.add("ArrowRight");
-      if (me.x - portal.x > DEAD_ZONE_PX) want.add("ArrowLeft");
-      if (portal.y - me.y > DEAD_ZONE_PX) want.add("ArrowDown");
-      if (me.y - portal.y > DEAD_ZONE_PX) want.add("ArrowUp");
-      await hold(want);
-      if (want.size === 0) {
-        await page.getByTestId(arrived).waitFor({ timeout: STEP_TIMEOUT_MS });
-        return true;
-      }
-      await page.waitForFunction(
-        ([from, near, done]) => {
-          if (document.querySelector(`[data-testid="${done}"]`)) return true;
-          const box = document.querySelector('[data-testid="plains-minimap-me"]')?.getBoundingClientRect();
-          return !!box && Math.hypot(box.left + box.width / 2 - from.x, box.top + box.height / 2 - from.y) > near;
-        },
-        [me, DEAD_ZONE_PX / 2, arrived],
-        { timeout: STEP_TIMEOUT_MS },
-      );
-    }
-    return false;
-  } finally {
-    await hold(new Set());
   }
 };
 
@@ -142,16 +67,12 @@ const arriveIn = async (page, title) => {
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
 };
 
-const walkThrough = async (page, dotId, title) => {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      await walkOnto(page, dotId, "plains-portal-timer");
-      await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor({ timeout: ARRIVE_MS });
-      return true;
-    } catch (error) {
-      if (attempt === MAX_WALK_TRIES) throw error;
-    }
+const walkThrough = async (page, map, to, title) => {
+  for (let attempt = 1; attempt <= MAX_WALK_TRIES; attempt++) {
+    if (!(await walkToGate(page, map, to, "plains-portal-timer"))) continue;
+    if (await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor({ timeout: ARRIVE_MS }).then(() => true, () => false)) return true;
   }
+  return false;
 };
 
 const teleportFromGarden = async (page, map, title) => {
@@ -236,7 +157,7 @@ try {
 
   await toGarden(page);
   await teleportFromGarden(page, "highlands2", "The Highlands 2");
-  await expect(page, "walked through The Highlands 2's branch gate into The Ruins 1", walkThrough(page, "plains-minimap-portal-ruins1", "The Ruins 1"));
+  await expect(page, "walked through The Highlands 2's branch gate into The Ruins 1", walkThrough(page, "highlands2", "ruins1", "The Ruins 1"));
   await arriveIn(page, "The Ruins 1");
   await page.getByTestId("plains-minimap-portal-highlands2").waitFor({ state: "attached" });
   await expect(page, "a monster of The Ruins 1 comes into view", monsterInView(page, "ruins1"));
