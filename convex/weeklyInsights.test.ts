@@ -135,6 +135,8 @@ const block = <T extends Block["type"]>(blocks: Block[], type: T, title?: string
 const names = (b: { groups: { key: string; people: { name: string }[] }[] }) =>
   Object.fromEntries(b.groups.map((g) => [g.key, g.people.map((p) => p.name)]));
 
+const comparedWith = (blocks: Block[]) => block(blocks, "cards").cards[0].info?.body.split("Compared with ")[1];
+
 describe("first build and the view", () => {
   test("stores each term's facts, every view and the campus index", async () => {
     const { t, leader } = await setup();
@@ -163,7 +165,7 @@ describe("first build and the view", () => {
       was_coming: ["Ana Doe"],
       newcomer: ["Nia New"],
     });
-    expect(names(block(blocks, "followUpGroups", "Visitors"))).toEqual({});
+    expect(block(blocks, "followUpGroups", "Visitors")).toBeUndefined();
     const people = block(blocks, "people");
     expect(people.rows.map((r) => [r.name, r.category.label, r.section])).toEqual([
       ["Nia New", "Newcomer", "campus"],
@@ -202,7 +204,7 @@ describe("first build and the view", () => {
     expect(past.period).toBe("2025-T2");
     expect((past.blocks as Block[]).some((b) => b.type === "followUpGroups")).toBe(false);
     const year = (await leader.query(api.weeklyInsights.view, { subgroup: UNSW, period: "2026" }))!;
-    expect((year.blocks[1] as { text: string }).text).toMatch(/^2026: 11 weeklies in T1 and T2, compared with 2025 up to T2 week \d+\.$/);
+    expect(comparedWith(year.blocks as Block[])).toMatch(/^2025 up to T2 week \d+, the same point in the year\./);
     expect((await leader.query(api.weeklyInsights.view, { subgroup: UNSW, period: "nope" }))!.period).toBe("2026-T2");
     expect(await t.query(api.weeklyInsights.view, { subgroup: UNSW })).toBeNull();
   });
@@ -365,15 +367,13 @@ describe("nightly builds only redo what changed", () => {
     expect(after[`${UNSW}|2026-T1`].computedAt).toBe(views[`${UNSW}|2026-T1`].computedAt);
   });
 
-  test("once the term stops running it loses \"so far\" and its follow-ups", async () => {
+  test("once the term stops running it's compared with the whole term before", async () => {
     const { t, leader } = await setup();
     await rebuild(t);
     vi.setSystemTime(wed(2026, 8, 5) + 19 * DAY);
     await rebuild(t);
     const now = (await leader.query(api.weeklyInsights.view, { subgroup: UNSW }))!;
-    expect((now.blocks[1] as { text: string }).text).toBe(
-      "T2 2026: 8 weeklies, compared with T1 2026."
-    );
+    expect(comparedWith(now.blocks as Block[])).toBe("T1 2026.");
     expect((await indexDoc(t))!.nextCompareAt).toBe(Date.UTC(2026, 11, 31, 13));
   });
 
@@ -393,13 +393,12 @@ describe("nightly builds only redo what changed", () => {
     vi.setSystemTime(wed(2026, 12, 2));
     await rebuild(t);
     const yearView = async () => (await viewDocs(t))[`${UNSW}|2026`].blocks;
-    expect(block(await yearView(), "multiBars", "Weeklies average by term").subtitle).toBe("Against 2025 up to T2 week 10");
+    expect(comparedWith(await yearView())).toMatch(/^2025 up to T2 week 10, /);
     expect((await indexDoc(t))!.nextCompareAt).toBe(Date.UTC(2026, 11, 31, 13));
     vi.setSystemTime(Date.UTC(2026, 11, 31, 16));
     await rebuild(t);
     const after = await yearView();
-    expect(block(after, "multiBars", "Weeklies average by term").subtitle).toBe("Against 2025");
-    expect((after[1] as { text: string }).text).toBe("2026: 12 weeklies in T1 and T2, compared with 2025.");
+    expect(comparedWith(after)).toBe("2025.");
     expect((await indexDoc(t))!.nextCompareAt).toBe(Date.UTC(2027, 11, 31, 13));
   });
 
@@ -515,12 +514,11 @@ describe("year so far", () => {
     await rebuild(t);
     const blocks = (await leader.query(api.weeklyInsights.view, { subgroup: UNSW, period: "2026" }))!.blocks as Block[];
     const chart = block(blocks, "multiBars", "Weeklies average by term");
-    expect(chart.subtitle).toBe("Against 2025 up to T2 week 2");
     expect(chart.points.find((p) => p.label === "T2")!.segments[1].value).toBe(2);
-    expect((blocks[1] as { text: string }).text).toMatch(/, compared with 2025 up to T2 week 2\.$/);
+    expect(comparedWith(blocks)).toMatch(/^2025 up to T2 week 2, /);
     expect(
       blocks.flatMap((b) => (b.type === "cards" ? b.cards : [])).map((c) => c.hint)
-    ).toEqual(["vs 2", "vs 2", "vs 2", "vs 2", undefined, "vs 100%"]);
+    ).toEqual(["vs 2", "vs 2", "vs 2", "vs 2"]);
     const t2 = (await leader.query(api.weeklyInsights.view, { subgroup: UNSW, period: "2025-T2" }))!.blocks as Block[];
     expect(block(t2, "cards").cards[0].value).toBe("2.3");
   });
@@ -530,9 +528,9 @@ describe("a term that's gone", () => {
   test("the term after it is redone against its new term before", async () => {
     const { t, leader, ids } = await setup();
     await rebuild(t);
-    const caption = async (period: string) =>
-      ((await leader.query(api.weeklyInsights.view, { subgroup: UNSW, period }))!.blocks[1] as { text: string }).text;
-    expect(await caption("2026-T1")).toBe("T1 2026: 4 weeklies, compared with T2 2025.");
+    const before = async (period: string) =>
+      comparedWith((await leader.query(api.weeklyInsights.view, { subgroup: UNSW, period }))!.blocks as Block[]);
+    expect(await before("2026-T1")).toBe("T2 2025.");
     vi.setSystemTime(NOW + DAY);
     await t.run(async (ctx) => {
       for (const eventId of ids.weeklies.slice(0, T2_2025.length)) {
@@ -544,7 +542,7 @@ describe("a term that's gone", () => {
     });
     await rebuild(t);
     expect(Object.keys(await factDocs(t)).sort()).toEqual([`${UNSW}|2026-T1`, `${UNSW}|2026-T2`]);
-    expect(await caption("2026-T1")).toBe("T1 2026: 4 weeklies.");
+    expect(await before("2026-T1")).toBeUndefined();
   });
 });
 

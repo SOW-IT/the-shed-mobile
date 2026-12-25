@@ -5,13 +5,12 @@ import { round1 } from "./numbers";
 
 type SowMode = "twig" | "ppn";
 
-type SowTab = { key: string; label: string; picker: "range" | "years"; pickerTitle?: string };
+type SowTab = { key: string; label: string; picker: "range" | "years"; pickerTitle?: string; campusPicker?: boolean };
 
 const STAFF_YEAR_PICKER = "Staff year (1 Oct to 30 Sep)";
 
 export const SOW_TABS: SowTab[] = [
-  { key: "campuses", label: "Campuses", picker: "range" },
-  { key: "twig", label: "TWIG", picker: "years", pickerTitle: STAFF_YEAR_PICKER },
+  { key: "twig", label: "TWIG", picker: "years", pickerTitle: STAFF_YEAR_PICKER, campusPicker: true },
   { key: "ppn", label: "PPN", picker: "years", pickerTitle: STAFF_YEAR_PICKER },
 ];
 
@@ -97,21 +96,34 @@ export type TwigResult = {
   counts: number[];
   lastCounts: number[];
   lastHeld: SowEvent[];
-  byCampus: Split;
   rows: TwigRow[];
   followUp: TwigRow[];
+  neverCame: TwigRow[];
 };
 
 type SowRules = { regularShare: number; followUpMisses: number };
 
-const leadersAt = (event: SowEvent, people: SowPeople, year: number) =>
-  event.people.filter((key) => roleIn(people.get(key), year) === "leader");
+type LeaderTest = (key: string, year: number) => boolean;
 
-function twigSummary(held: SowEvent[], people: SowPeople, year: number, rules: SowRules): TwigSummary {
+const leaderTest =
+  (people: SowPeople, campus: string | null): LeaderTest =>
+  (key, year) =>
+    roleIn(people.get(key), year) === "leader" && (campus === null || campusIn(people.get(key), year) === campus);
+
+const leadersAt = (event: SowEvent, isLeader: LeaderTest, year: number) =>
+  event.people.filter((key) => isLeader(key, year));
+
+export function leaderCampuses(roster: string[], people: SowPeople, year: number): string[] {
+  const isLeader = leaderTest(people, null);
+  const campuses = roster.flatMap((key) => (isLeader(key, year) ? (campusIn(people.get(key), year) ?? []) : []));
+  return [...new Set(campuses)].sort((a, b) => a.localeCompare(b));
+}
+
+function twigSummary(held: SowEvent[], isLeader: LeaderTest, year: number, rules: SowRules): TwigSummary {
   const times = new Map<string, number>();
   let total = 0;
   for (const event of held) {
-    for (const key of leadersAt(event, people, year)) {
+    for (const key of leadersAt(event, isLeader, year)) {
       times.set(key, (times.get(key) ?? 0) + 1);
       total += 1;
     }
@@ -135,18 +147,21 @@ export function computeTwig(input: {
   now: number;
   rules: SowRules;
   roster?: string[];
+  campus?: string | null;
 }): TwigResult {
-  const { year, people, rules } = input;
+  const { year, people, rules, campus = null } = input;
+  const isLeader = leaderTest(people, campus);
   const held = heldOf(input.events);
   const lastHeld = heldOf(input.lastEvents);
   const running = isRunning(year, input.now);
   const cut = running ? staffYearStartMs(year - 1) + (input.now - staffYearStartMs(year)) : Infinity;
   const lastSoFar = lastHeld.filter((e) => e.at <= cut);
-  const last = lastSoFar.length ? twigSummary(lastSoFar, people, year - 1, rules) : null;
+  const last = lastSoFar.length ? twigSummary(lastSoFar, isLeader, year - 1, rules) : null;
 
   const seen = new Map<string, { attended: number; lastAt: number }>();
   for (const event of held) {
     for (const key of event.people) {
+      if (campus !== null && !isLeader(key, year)) continue;
       const row = seen.get(key) ?? { attended: 0, lastAt: 0 };
       seen.set(key, { attended: row.attended + 1, lastAt: Math.max(row.lastAt, event.at) });
     }
@@ -168,7 +183,7 @@ export function computeTwig(input: {
     };
   });
   for (const key of input.roster ?? []) {
-    if (seen.has(key) || roleIn(people.get(key), year) !== "leader") continue;
+    if (seen.has(key) || !isLeader(key, year)) continue;
     rows.push({
       key,
       role: "leader",
@@ -187,25 +202,27 @@ export function computeTwig(input: {
           .filter((r) => r.regular && recent.every((e) => !e.people.includes(r.key)))
           .sort((a, b) => b.lastAt - a.lastAt)
       : [];
+  const neverCame =
+    running && held.length > rules.followUpMisses ? rows.filter((r) => r.role === "leader" && r.attended === 0) : [];
 
   return {
     year,
     running,
     held,
     noRoll: noRollOf(input.events),
-    summary: twigSummary(held, people, year, rules),
+    summary: twigSummary(held, isLeader, year, rules),
     last,
     lastLabel: lastHeld.length
       ? running
         ? `staff year ${year - 1}, to ${dayLabel(cut)} ${sydneyYmd(new Date(cut)).year}`
         : `staff year ${year - 1}`
       : null,
-    counts: held.map((e) => leadersAt(e, people, year).length),
-    lastCounts: lastHeld.map((e) => leadersAt(e, people, year - 1).length),
+    counts: held.map((e) => leadersAt(e, isLeader, year).length),
+    lastCounts: lastHeld.map((e) => leadersAt(e, isLeader, year - 1).length),
     lastHeld,
-    byCampus: splitByCampus(held.flatMap((e) => leadersAt(e, people, year)), people, year),
     rows,
     followUp,
+    neverCame,
   };
 }
 

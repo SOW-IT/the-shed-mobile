@@ -209,12 +209,14 @@
         "convex/{attendanceMetrics,generalMetrics,metricsData,sowInsights,weeklyInsights,weeklyInsightsData}.ts",
         "shared/{attendanceMetrics,attendanceMetricsView,generalMetricsView,sowInsights,sowInsightsView,weeklyInsights,weeklyInsightsView}.ts",
         "src/app/(tabs)/insights.tsx",
-        "src/components/attendance/{GeneralMetricsTab,InsightsBlocks,InsightsSelectors,MetricsCharts,MetricsTab,WeeklyBlocks}.tsx",
+        "src/components/attendance/{InsightsBlocks,InsightsPage,InsightsRows,InsightsSelectors,MetricsCharts,TwigRoll,WeeklyBlocks}.tsx",
         "src/lib/chartColumnLabel.ts"
       ],
       "routes": [
-        "/insights?tab=attendance",
-        "/insights?tab=general"
+        "/insights",
+        "/insights?tab=general",
+        "/insights?tab=ppn",
+        "/insights?tab=weeklies"
       ]
     },
     "calendar": {

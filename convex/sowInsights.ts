@@ -1,9 +1,11 @@
 import { v } from "convex/values";
 import { assignmentsOf, roleNeedsUniversity, staffYearForDate, staffYearStartMs } from "../shared/flow";
 import {
+  campusIn,
   computePpn,
   computeTwig,
   isSowMode,
+  leaderCampuses,
   roleIn,
   SOW_TABS,
   sowModeOf,
@@ -55,6 +57,7 @@ export const tabs = query({
         label: v.string(),
         picker: v.union(v.literal("range"), v.literal("years")),
         pickerTitle: v.optional(v.string()),
+        campusPicker: v.optional(v.boolean()),
       })
     )
   ),
@@ -65,16 +68,19 @@ export const view = query({
   args: {
     mode: v.string(),
     staffYear: v.optional(v.number()),
+    campus: v.optional(v.string()),
   },
   returns: v.union(
     v.null(),
     v.object({
       years: v.array(v.object({ key: v.string(), label: v.string() })),
       year: v.number(),
+      campuses: v.optional(v.array(v.string())),
+      campus: v.optional(v.union(v.string(), v.null())),
       blocks: v.array(weeklyBlockValidator),
     })
   ),
-  handler: async (ctx, { mode, staffYear }) => {
+  handler: async (ctx, { mode, staffYear, campus: askedCampus }) => {
     if (!(await optionalProfile(ctx))) return null;
     if (!isSowMode(mode)) {
       return {
@@ -122,14 +128,20 @@ export const view = query({
     if (mode === "twig") {
       const { settings } = await readSettings(ctx);
       const rules = { regularShare: settings.regularShare, followUpMisses: settings.followUpMisses };
-      const result = computeTwig({ year, events: thisYear, lastEvents: lastYear, people, now, rules, roster });
+      const campuses = leaderCampuses(roster, people, year);
+      const campus = askedCampus !== undefined && campuses.includes(askedCampus) ? askedCampus : null;
+      const result = computeTwig({ year, events: thisYear, lastEvents: lastYear, people, now, rules, roster, campus });
       const docs = new Map(inYear(year).map((e) => [e._id as string, e]));
       const held = thisYear.filter((e) => e.people.length > 0).sort((a, b) => a.at - b.at);
       const requests = await absenceRequestsFor(
         ctx,
         held.map((e) => ({ id: e.id as Id<"events">, at: e.at }))
       );
-      const onRoster = leaders.filter((l) => roleIn(people.get(l.key), year) === "leader");
+      const onRoster = leaders.filter(
+        (l) =>
+          roleIn(people.get(l.key), year) === "leader" &&
+          (campus === null || campusIn(people.get(l.key), year) === campus)
+      );
       const absences = held.map((e) =>
         twigAttendance({
           event: { ...e, end: docs.get(e.id)?.dateEnd ?? e.at },
@@ -141,12 +153,16 @@ export const view = query({
       return {
         years: yearOptions,
         year,
+        campuses,
+        campus,
         blocks: buildTwigBlocks({
           result,
           people,
           missesForFollowUp: rules.followUpMisses,
           earlierYear,
           absences,
+          roster: onRoster.map((l) => l.key),
+          campus,
         }),
       };
     }
