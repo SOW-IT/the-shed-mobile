@@ -273,6 +273,7 @@ const WATER: Record<Place, readonly Water[]> = {
   metro2: [],
   metro3: [],
   metro4: [],
+  cloudtop: [],
   temple: [],
   cellar: [],
   home: [],
@@ -430,7 +431,7 @@ export const OBSTACLES = [
 ] as const;
 export type Obstacle = { id: string; x: number; z: number; rx: number; rz: number };
 
-export const PLACES = ["garden", "chapel", "campfire", "cafe", "beach", "library", "plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "temple", "cellar"] as const;
+export const PLACES = ["garden", "chapel", "campfire", "cafe", "beach", "library", "plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar"] as const;
 export type PublicPlace = (typeof PLACES)[number];
 export const DUNGEON_DOOR = { temple: "outpost", cellar: "cafe" } as const satisfies Partial<Record<Place, Place>>;
 export type DungeonPlace = keyof typeof DUNGEON_DOOR;
@@ -482,6 +483,7 @@ export const PLACE_TITLES: Record<Place, string> = {
   metro2: "The Metro 2",
   metro3: "The Metro 3",
   metro4: "The Metro 4",
+  cloudtop: "The Cloudtop",
   temple: "The Sunken Temple",
   cellar: "The Café Cellar",
   home: "Home",
@@ -580,6 +582,7 @@ export const PLACE_OBSTACLES: Record<Place, readonly Obstacle[]> = {
   metro2: [],
   metro3: [],
   metro4: [],
+  cloudtop: [],
   temple: [],
   cellar: [],
   home: [],
@@ -674,6 +677,7 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
   mountains1: [
     { to: "outpost", x: 0, z: 7 },
     { to: "mountains2", x: 0, z: -10 },
+    { to: "cloudtop", x: 3.2, z: 3 },
   ],
   mountains2: [
     { to: "mountains1", x: 0, z: 7 },
@@ -724,6 +728,7 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
     { to: "metro4", x: 0, z: -10 },
   ],
   metro4: [{ to: "metro3", x: 0, z: 7 }],
+  cloudtop: [{ to: "mountains1", x: 0, z: 7 }],
   temple: [{ to: "outpost", x: 0, z: 7 }],
   cellar: [{ to: "cafe", x: 0, z: 7 }],
   cavecamp: [
@@ -760,7 +765,7 @@ const OLD_WAYS: readonly (readonly [Place, Place])[] = [
 ];
 const oldWay = (from: Place, to: Place) => OLD_WAYS.some(([a, b]) => a === from && b === to);
 
-export const FIELD_PLACES = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "temple", "cellar"] as const satisfies readonly Place[];
+export const FIELD_PLACES = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar"] as const satisfies readonly Place[];
 const isField = (place: Place) => (FIELD_PLACES as readonly Place[]).includes(place);
 
 const OLD_APPS_SEE: Partial<Record<Place, Place>> = Object.fromEntries(FIELD_PLACES.map((field) => [field, WORLD_PLACE]));
@@ -910,6 +915,7 @@ export const SEATS: Record<Place, readonly Seat[]> = {
   metro2: [],
   metro3: [],
   metro4: [],
+  cloudtop: [],
   temple: [],
   cellar: [],
   home: [],
@@ -966,6 +972,7 @@ export const STANDS: Record<Place, readonly Stand[]> = {
   metro2: [],
   metro3: [],
   metro4: [],
+  cloudtop: [],
   temple: [],
   cellar: [],
   home: [],

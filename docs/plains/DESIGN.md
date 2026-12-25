@@ -3066,6 +3066,23 @@ The rest of PR 3 of `docs/plains/plans/metro.md`'s build plan, after The Metro 2
   one leaps, and watches a train warned of and passing. Its iOS half photographs The Metro 3 every 2.5 s for 35 s. Both
   end in The Metro 3.
 
+## The Cloudtop as built (25 Dec 2026, `feat/plains-cloudtop`)
+
+A second place to hunt from Lv. 70 to the cap, beside The Metro 3 and 4. `docs/plains/plans/cloudtop.md` has the
+choices behind it and the ones left for Daniel.
+
+- **The map** (`cloudtop`, Lv. 70-75): 34 by 20 (`drawnLayout`, round 1, `crowd` 1.45), a figure of eight round two
+  holes of open sky, its corners cut off by sky too. No fence (`hasFence`), grass or trees. Three patches of soft cloud
+  use `snow`, so they slow you to 0.7 as deep snow does.
+- **The way in**: a gate on The Mountains 1's top ledge, at its north-east. Teleport takes you there from the World map
+  at Lv. 70, where it is a cloud floating off the island's edge with a stair up from The Mountains 1.
+- **Monsters**: cloud lamb (Lv. 71, a bouncing charge), sky ray (Lv. 73, throws a gust), thunderhead (Lv. 75, a star
+  of six bolts). HP and EXP come from the same ladders as every other map's, so it keeps the main road's pace within 15%
+  (`plainsPace.test.ts` holds it as a branch).
+- **Mini boss**: the Big Cloud Lamb. No final boss, so its size is measured against The Mountains' Great Yeti.
+- **Quests**: five, as the band spans five levels. Together they pay 31 coins, about what The Metro 4's three do (30).
+- **Older apps**: their bundle has no `cloudtop`, so The Mountains 1's new gate isn't drawn for them and does nothing.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

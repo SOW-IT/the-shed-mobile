@@ -394,6 +394,7 @@ export const LAYOUTS = [
     gates: [
       { x: 0.8, z: 2.8, side: "W", to: "The Outpost" },
       { x: 21, z: 19.2, side: "S", to: "The Mountains 2" },
+      { x: 18, z: 0.6, side: "N", to: "The Cloudtop" },
     ],
     signpost: { x: 3.6, z: 4.5 },
     paths: [[[0, 2.8], [16, 2.6], [20.5, 4.6], [20.5, 8.4], [16, 10], [8, 10], [3.5, 11.6], [3.5, 15.4], [8, 17.2], [17, 17], [21, 20]]],

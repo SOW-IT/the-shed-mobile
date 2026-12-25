@@ -56,8 +56,8 @@
     "image": "b7a1b22c770715934e89edf40f7edac13546877f18005dc838417f275b3505ee"
   },
   "mountains1": {
-    "input": "2936afe3b8c63b7ae0baf86d7cb9b0c410b3da9dc68e8fcf4008072f65a30d7f",
-    "image": "880168b179636b5cccfb74e0adbe890928c7bec881dce5c6bc7b59cf5e7d02df"
+    "input": "8127f52c3bc60e68428f7f19d199a91c30160685b0a6711cd9da27be6847cd4c",
+    "image": "c6383be205dc44c6b9848dd2aa39f25a0a3f141e8443983b590e143ed557233b"
   },
   "mountains2": {
     "input": "07d1298041a8d70770762302ccae0750f13b66bda6e127aa6a7e312731d1c5d7",
@@ -118,6 +118,10 @@
   "metro4": {
     "input": "7b44dd0dbca2488b8bfbb279a9bbb85891366a8e2ff2994cd58592aee0d0ad5e",
     "image": "d7d353db9ebe29a0baefc0281ad212c937a2e59d23ba8462125344f33f8973b1"
+  },
+  "cloudtop": {
+    "input": "62f32ac2abb8d5a0095866f76abc72e643ea5fc00fce0bdd23d366ea7972d013",
+    "image": "cbbdd9bf26134a662d949725f76358e3df397f458ed75ee9099f66d931f6f498"
   },
   "temple": {
     "input": "bff430589eb6d1b3587b157337ef45a3beefa8df83b5441b3e1f57e8c35ad901",

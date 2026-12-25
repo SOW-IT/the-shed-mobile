@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { PLAINS, PLAINS_MAPS } from "../../../shared/plains";
 import { DUNGEON_PLACES, PORTALS } from "../../../shared/world";
-import { HEIGHT, isMapPlace, isUnderground, LOCKED_SPOTS, type MapPlace, OFF_MAP, peopleOn, REGIONS, regionOf, ROADS, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, WIDTH } from "./worldMapLayout";
+import { HEIGHT, isMapPlace, isAloft, isUnderground, LOCKED_SPOTS, type MapPlace, OFF_MAP, peopleOn, REGIONS, regionOf, ROADS, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, WIDTH } from "./worldMapLayout";
 
 const places = Object.keys(SPOTS) as MapPlace[];
 type Box = { left: number; right: number; top: number; bottom: number };
@@ -83,7 +83,7 @@ describe("the World map's layout", () => {
     expect(SPOTS.ruins1.y).toBeGreaterThan(SPOTS.highlands2.y);
     expect(SPOTS.outpost.x).toBeLessThan(middle.x);
     const deserts = [SPOTS.desert1, SPOTS.desert2, SPOTS.desert3];
-    const others = places.filter((place) => !place.startsWith("desert") && !isUnderground(place)).map((place) => SPOTS[place].y);
+    const others = places.filter((place) => !place.startsWith("desert") && !isUnderground(place) && !isAloft(place)).map((place) => SPOTS[place].y);
     expect(Math.max(...deserts.map((at) => at.y))).toBeLessThan(Math.min(...others));
   });
 
