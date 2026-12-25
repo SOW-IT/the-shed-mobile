@@ -1,7 +1,8 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
-import { emailChanged, requireEmail } from "./model";
+import { requireEmail } from "./model";
+import { emailChanged } from "./userLink";
 import { parseDayKey } from "../shared/calendar";
 import {
   hasDevotionalContent,

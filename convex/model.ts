@@ -19,19 +19,6 @@ import { env } from "./environment";
 
 export type Ctx = QueryCtx | MutationCtx;
 
-/**
- * Whether one account went from one email to the other. A profile can be matched to the wrong person, so what is private
- * or their own moves only when no account is left on the old email and exactly one has the new one.
- */
-export const emailChanged = async (ctx: Ctx, from: string, to: string) => {
-  const accountsWith = (email: string) =>
-    ctx.db
-      .query("users")
-      .withIndex("email", (q) => q.eq("email", email))
-      .take(2);
-  return from !== to && (await accountsWith(from)).length === 0 && (await accountsWith(to)).length === 1;
-};
-
 export const DELEGATION_QUERY_LIMIT = 500;
 
 export const currentStaffYear = () => staffYearForDate(new Date());

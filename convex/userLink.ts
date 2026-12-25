@@ -6,8 +6,21 @@ import { internalMutation, MutationCtx } from "./_generated/server";
 import { walletOf } from "./coins";
 import { animalsOf, buildingsOf, farmOf } from "./farmData";
 import { dropOwnReport, dropReport } from "./guessDecks";
-import { emailChanged, isOrgEmail } from "./model";
+import { isOrgEmail } from "./model";
 import { refreshSearchText, staffSearchText } from "./orgSearch";
+
+/**
+ * Whether one account went from one email to the other. A profile can be matched to the wrong person, so what is private
+ * or their own moves only when no account is left on the old email and exactly one has the new one.
+ */
+export const emailChanged = async (ctx: MutationCtx, from: string, to: string) => {
+  const accountsWith = (email: string) =>
+    ctx.db
+      .query("users")
+      .withIndex("email", (q) => q.eq("email", email))
+      .take(2);
+  return from !== to && (await accountsWith(from)).length === 0 && (await accountsWith(to)).length === 1;
+};
 
 const LEGACY_EMAIL_DOMAINS = ["sowaustralia.com"];
 
