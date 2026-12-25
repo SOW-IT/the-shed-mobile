@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.302] - 2026-12-26
+
+### Changed
+- For developers: each of `main`'s twice-daily screen test jobs is about 3 minutes shorter.
+
 ## [2.17.301] - 2026-12-26
 
 ### Fixed
