@@ -1,4 +1,5 @@
 import type { ImageSourcePropType } from "react-native";
+import { plainKind } from "@shared/plains";
 import type { MonsterKind, PlainsMap, TreeKind } from "../../../shared/plains";
 import { plains as colours } from "../palette";
 import type { MoodTint } from "./moodLight";
@@ -38,6 +39,9 @@ type Look = {
 
 /** How one map is lit: its own ground, its monsters, and the look it has. One left out of `monsters` is drawn as on any map. */
 export type MapMood = Look & { field: Picture; monsters: Partial<Record<MonsterKind, MoodArt>> };
+
+/** A monster's lit pictures. A mini boss has its monster's, as on any map, so `monsters` never lists one. */
+export const litMonster = ({ monsters }: Pick<MapMood, "monsters">, kind: MonsterKind) => monsters[plainKind(kind)];
 
 // Every picture is baked by scripts/plains-mood.mjs from the ones the unlit maps are drawn with.
 const SNOWY_DUSK: Look = {

@@ -36,6 +36,7 @@ import {
   getProfile,
   isAdminProfile,
   leadsACampus,
+  nameWithoutEmail,
   nextStaffYear,
   optionalEmail,
   optionalProfile,
@@ -43,6 +44,7 @@ import {
   rolesOf,
   roleTitlesForYear,
   roleTitlesFrom,
+  staffLinkId,
 } from "./model";
 import { photoUrl } from "./photo";
 import { teamsFor } from "./teamJobs";
@@ -309,9 +311,17 @@ export const orgChart = query({
         user?.name ?? dir?.name ?? profile.name ?? null;
       photoByEmail[profile.email] = await photoUrl(ctx, user, dir);
     }
+    // Without a staff profile the chart is the same, with an id in place of each email.
+    const linkByEmail = new Map<string, string>();
+    if (!caller) {
+      const heads = [...divisions, ...departments].flatMap((d) => (d.headEmail ? [d.headEmail] : []));
+      for (const email of new Set([...profiles.map((p) => p.email), ...heads])) {
+        linkByEmail.set(email, (await staffLinkId(ctx, email)) ?? `staff-${linkByEmail.size + 1}`);
+      }
+    }
     const person = (email: string, role?: string) => ({
-      email,
-      name: nameByEmail[email] ?? null,
+      email: caller ? email : (linkByEmail.get(email) ?? ""),
+      name: caller ? (nameByEmail[email] ?? null) : nameWithoutEmail(nameByEmail[email]),
       photo: photoByEmail[email] ?? null,
       role: role ?? null,
     });
@@ -458,6 +468,8 @@ export const yearStructure = query({
   args: { year: v.number() },
   handler: async (ctx, args) => {
     if ((await optionalEmail(ctx)) === null) return null;
+    // Emails and approval amounts are for people with a staff profile.
+    const onStaff = (await optionalProfile(ctx)) !== null;
     const departments = await ctx.db
       .query("departments")
       .withIndex("by_year_and_name", (q) => q.eq("year", args.year))
@@ -474,19 +486,21 @@ export const yearStructure = query({
       .query("roles")
       .withIndex("by_year_and_name", (q) => q.eq("year", args.year))
       .take(200);
-    const settings = await ctx.db
-      .query("yearSettings")
-      .withIndex("by_year", (q) => q.eq("year", args.year))
-      .first();
+    const settings = onStaff
+      ? await ctx.db
+          .query("yearSettings")
+          .withIndex("by_year", (q) => q.eq("year", args.year))
+          .first()
+      : null;
     return {
       divisions: divisions.map((d) => ({
         name: d.name,
-        headEmail: d.headEmail ?? null,
+        headEmail: (onStaff && d.headEmail) || null,
       })),
       departments: departments.map((d) => ({
         name: d.name,
         division: d.division,
-        headEmail: d.headEmail ?? null,
+        headEmail: (onStaff && d.headEmail) || null,
         colour: d.colour ?? null,
       })),
       universities: universities.map((u) => u.name),

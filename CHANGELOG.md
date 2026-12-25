@@ -8,6 +8,50 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.275] - 2026-12-25
+
+### Changed
+- **Deleting your account also deletes the grievances you raised.** Their history and the notifications about them go too. Ones you sent without signing in stay.
+
+## [2.17.274] - 2026-12-25
+
+### Changed
+- **The Plains: The Mountains 3's lighting is now built so that other areas can each have their own.** Nothing looks different yet.
+- **Getting ready for a new Plains area, The Blossom Terraces (Lv. 34 to 42).** Its four maps are built, with their walls, stairs and streams, each at its own time of day from a spring morning to a lantern-lit night. It stays closed until it is finished: the servers turn everyone away.
+- **Staff details.** Staff emails in the Org Chart and its search, the staff structure, church directory and grievances are for people with a staff profile, and so are the Director approval amounts. The Org Chart stays open to everyone, with names, photos, roles and each person's page.
+- **The Director's stand-in.** Only admins set it. The Finance Head still sets everyone else's.
+- **Mini bosses are ready for the areas that get new lighting.** On a lit map they are drawn with the same light as the monster they grew from. No lit map has a mini boss yet, so nothing looks different today.
+
+## [2.17.273] - 2026-12-25
+
+### Changed
+- **Pull requests are checked faster.** The browser checks open a built copy of the app instead of the development server, and an app-wide change opens each screen once.
+- **A PR runs only the game tests its change reaches.** The tests that play whole games out ran on every PR, even one that only touched a form. `main` still runs them all.
+
+### Fixed
+- **The test data loader can't be pointed at a backend that isn't local.** It reads its settings as the Convex command line does, and refuses when they could mean two backends.
+
+## [2.17.272] - 2026-12-25
+
+### Changed
+- **The main test job is quicker.** The café, golf and boss games that tests play out in full no longer run with coverage, which made them several times slower.
+
+### Fixed
+- **Hop's scrolling check no longer fails on a slow machine.** It waits for
+  the start screen's pictures to arrive before it checks that nothing on that
+  screen redraws. What it allows is the same.
+- **A release waits up to three hours for its tests.** It gave up after one when GitHub's machines were busy, and it then had to be started again by hand.
+- **Three Plains checks no longer fail by chance.** The level-up check's test players had their winning kill refused by the save, a walk to a gate gave up while the next place was still fading in, and the check of all 20 map layouts ran out of time on a slow machine, so it is now two checks of ten maps. Players weren't affected.
+
+## [2.17.271] - 2026-12-25
+
+### Added
+- **The Dark Quarry.** A new dungeon for parties of 2 to 4 at Lv. 50 or higher. Talk to Wilfred Teh in The Lantern Camp to clear 3 rooms of cave monsters and face The Lamplighter. Beat the wisps when its shutters close, and look out for its blue flame. The first win each day pays the most of any dungeon, with a rare chance of the Lamplighter's Coat.
+
+### Fixed
+- Tapping a player who wears a prize from a newer version of the app no longer crashes an older one.
+- **For developers: two Metro checks no longer fail by chance.** The fighter walks back onto a train's doors when a rat bumps it off, and waits for a train by the middle of the line instead of on its edge.
+
 ## [2.17.270] - 2026-12-25
 
 ### Changed

@@ -1,3 +1,4 @@
+// @module-tag simulation
 import { describe, expect, test } from "vitest";
 import { decodeKept, encodeKept, fitsShape, keptFormat, keptVersion } from "./keptGame";
 import { SHOOTER_PREVIEWS } from "./previewNames";
