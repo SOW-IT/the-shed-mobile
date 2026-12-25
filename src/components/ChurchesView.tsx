@@ -23,6 +23,8 @@ import { ChromeScreen } from "./ChromeScreen";
 import { ChurchMap, churchMapAvailable, type ChurchPin } from "./ChurchMap";
 import { type Church, ChurchDetails, ChurchForm, useCanEditChurches } from "./ChurchPicker";
 import { FilterChip, FilterRow, FilterSummary, NoMatches } from "./FilterChips";
+import { SignInPrompt } from "./SignInPrompt";
+import { useSignedOut } from "@/hooks/useSignedOut";
 import { radius, spacing, typography, useAppTheme } from "../theme";
 import { Card, EmptyState, FadeInView, FooterAction, LoadingState, ScrollCap, SearchField, stagger, Facts } from "./ui";
 
@@ -152,7 +154,8 @@ function ChurchCard({
 export function ChurchesView() {
   const router = useRouter();
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const directory = useQuery(api.churches.directory);
+  const signedOut = useSignedOut();
+  const directory = useQuery(api.churches.directory, signedOut ? "skip" : {});
   const canEdit = useCanEditChurches();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<ChurchFilter>(NO_CHURCH_FILTER);
@@ -223,7 +226,9 @@ export function ChurchesView() {
         ) : undefined
       }
     >
-      {directory === undefined ? (
+      {signedOut ? (
+        <SignInPrompt what="page" />
+      ) : directory === undefined ? (
         <LoadingState />
       ) : directory.length === 0 ? (
         <EmptyState
