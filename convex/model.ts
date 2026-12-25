@@ -10,12 +10,12 @@ import {
   type RoleTitles,
   incomingStaffYear as incomingStaffYearForDate,
   staffYearForDate,
-  withinRolloverAuthGrace,
 } from "../shared/flow";
 import { staffEmailCandidates } from "../shared/rollcallImport";
 import { Doc, Id } from "./_generated/dataModel";
 import { MutationCtx, QueryCtx } from "./_generated/server";
 import { env } from "./environment";
+import { yearsNow } from "./staffYear";
 
 export type Ctx = QueryCtx | MutationCtx;
 
@@ -72,10 +72,11 @@ export async function profileForCurrentYear(
   ctx: Ctx,
   email: string
 ): Promise<CallerContext | null> {
-  const year = currentStaffYear();
+  const { staffYear: year, calendarYear } = await yearsNow(ctx);
   const profile = await getProfile(ctx, email, year);
   if (profile) return { email, year, profile };
-  if (!withinRolloverAuthGrace(year)) return null;
+  // Last year's profile counts until 31 December: only from October to then is the staff year ahead of the calendar's.
+  if (calendarYear >= year) return null;
   const previous = await getProfile(ctx, email, year - 1);
   if (!previous) return null;
   return { email, year, profile: previous };
@@ -264,7 +265,7 @@ export async function isAdminProfile(
   profile: Doc<"staffProfiles">
 ): Promise<boolean> {
   if (isFixedAdminIn(await teamsFor(ctx, profile.year), profile)) return true;
-  if (profile.year !== currentStaffYear()) return false;
+  if (profile.year !== (await yearsNow(ctx)).staffYear) return false;
   return (await chosenAdmin(ctx, profile.email)) !== null;
 }
 

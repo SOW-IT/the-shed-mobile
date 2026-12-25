@@ -27,6 +27,7 @@ import {
   optionalProfile,
   requireAttendanceManager,
 } from "./model";
+import { yearsNow } from "./staffYear";
 import { logAttendanceAction } from "./attendanceAudit";
 
 const LOCKED_FIELD_KEYS = new Set([
@@ -87,7 +88,7 @@ export const list = query({
   args: { subgroup: v.optional(v.string()) },
   handler: async (ctx, { subgroup }) => {
     if (!(await optionalProfile(ctx))) return [];
-    const orgYear = currentStaffYear();
+    const { staffYear: orgYear } = await yearsNow(ctx);
     const [rows, universityNames, roleRows] = await Promise.all([
       ctx.db.query("attendanceMetadata").collect(),
       lockedUniversityNames(ctx, orgYear),

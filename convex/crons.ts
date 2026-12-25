@@ -20,6 +20,10 @@ crons.cron(
   {}
 );
 
+// Hourly, so it runs a minute after midnight in Sydney with or without daylight saving, and a restored backup's old
+// years last an hour at most. It reads one row and writes only when a year has changed.
+crons.cron("keep the current years", "1 * * * *", internal.staffYear.keepYears, {});
+
 // 00:01 on 1 October in Sydney, just after the staff year changes.
 crons.cron("carry open grievances into the new staff year", "1 14 30 9 *", internal.grievances.carryForward, {});
 crons.cron("carry finance settings into the new staff year", "1 14 30 9 *", internal.admin.carryFinanceSettingsForward, {});

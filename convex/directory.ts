@@ -47,12 +47,14 @@ import {
   staffLinkId,
 } from "./model";
 import { canEditFinanceSettings } from "./admin";
+import { yearsNow } from "./staffYear";
 import { photoUrl } from "./photo";
 import { teamsFor } from "./teamJobs";
 
 export const me = query({
   args: {},
   handler: async (ctx) => {
+    const { staffYear } = await yearsNow(ctx);
     const caller = await optionalProfile(ctx);
     const email = caller?.email ?? (await optionalEmail(ctx));
     if (!email) {
@@ -61,20 +63,20 @@ export const me = query({
       const photo = await photoUrl(ctx, user, null);
       return {
         email: "",
-        year: currentStaffYear(),
+        year: staffYear,
         name: user.name ?? null,
         photo,
         profile: null,
       };
     }
-    const year = caller?.year ?? currentStaffYear();
+    const year = caller?.year ?? staffYear;
     const settings = await ctx.db
       .query("yearSettings")
       .withIndex("by_year", (q) => q.eq("year", year))
       .first();
 
     const isPraiseManager =
-      caller?.profile.year === currentStaffYear() &&
+      caller?.profile.year === staffYear &&
       (settings?.praiseManagerEmails ?? []).some(
         (managerEmail) => managerEmail.toLowerCase() === email.toLowerCase(),
       );
@@ -117,7 +119,7 @@ export const me = query({
     const mentorship = await ctx.db
       .query("mentorships")
       .withIndex("by_mentorEmail_and_year", (q) =>
-        q.eq("mentorEmail", email).eq("year", currentStaffYear()),
+        q.eq("mentorEmail", email).eq("year", staffYear),
       )
       .first();
     const isAdmin = await isAdminProfile(ctx, profile);
@@ -259,8 +261,8 @@ async function divisionYears(ctx: QueryCtx): Promise<number[]> {
 export const orgChart = query({
   args: { year: v.optional(v.number()) },
   handler: async (ctx, args) => {
-    const thisYear = currentStaffYear();
-    const nextYear = nextStaffYear();
+    const { staffYear: thisYear } = await yearsNow(ctx);
+    const nextYear = thisYear + 1;
 
     const caller = await optionalProfile(ctx);
     const canSeeNextYear = await viewsAsAdmin(ctx, caller);

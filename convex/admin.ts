@@ -68,6 +68,7 @@ import {
 } from "./model";
 import { staffSearchText, yearSearchContext } from "./orgSearch";
 import { hasSignedIn } from "./presence";
+import { yearsNow } from "./staffYear";
 import {
   attachMember,
   isAssigned,
@@ -1609,7 +1610,7 @@ export const canEditFinanceSettings = async (
   if (caller && (await isAdminProfile(ctx, caller.profile))) return true;
   if ((await financeHeadEmail(ctx, year)) !== email) return false;
   // Next year's Finance Head may not be on staff yet this year.
-  return caller !== null || (year > currentStaffYear() && (await getProfile(ctx, email, year)) !== null);
+  return caller !== null || (year > (await yearsNow(ctx)).staffYear && (await getProfile(ctx, email, year)) !== null);
 };
 
 // The Director a year's stand-ins are for: that year's, or the year before's until it has one.

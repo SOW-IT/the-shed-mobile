@@ -53,6 +53,7 @@ import {
   staffProfileOfMember,
   staffRowName,
 } from "./staffMembers";
+import { yearsNow } from "./staffYear";
 
 export type MemberRow = {
   key: string;
@@ -313,7 +314,7 @@ export const list = query({
     if (!(await optionalProfile(ctx))) {
       return { page: [], isDone: true, continueCursor: "", total: 0 };
     }
-    const viewingYear = sydneyCalendarYear(new Date());
+    const { calendarYear: viewingYear } = await yearsNow(ctx);
     const metadataFields = await allMetadataFields(ctx);
     const q = args.search?.trim().toLowerCase();
     const filters = activeFilters(args.filters);

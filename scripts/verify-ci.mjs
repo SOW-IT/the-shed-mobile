@@ -13,7 +13,7 @@
 // Node built-ins only: both run without `npm ci`.
 import { appendFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { changedAgainst, resolveDiffBase, seedGrowth } from "./lib/diffFiles.mjs";
+import { changedAgainst, planFiles, resolveDiffBase, seedGrowth } from "./lib/diffFiles.mjs";
 import { ciSummaryMarkdown, formatCiPlan, mergeReports, planCiVerify, readShardReports, sweepVerdict } from "./lib/verifyCi.mjs";
 import { planSweep, readFeatureMap } from "./lib/verifyPlan.mjs";
 
@@ -36,13 +36,14 @@ const plan = async () => {
     .map((file) => file.replace(/\.web\.mjs$/, ""));
   const diffBase = resolveDiffBase(base);
   if (!diffBase) throw new Error(`could not resolve the diff base (${base})`);
-  const { files, bumped } = changedAgainst(diffBase, map);
+  const { files: diff, bumped } = changedAgainst(diffBase, map);
+  const { files, note } = planFiles(diffBase, diff, map);
   // What the Web sweep would open for this diff (scripts/sweep-plan.mjs plans the same).
   const { seedOnlyAdds, why } = await seedGrowth(diffBase, files);
   if (why) console.log(`The seed counts as verify tooling: ${why}.`);
   const sweep = planSweep({ changed: files, map, seedOnlyAdds });
   const result = planCiVerify({ changed: files, map, webChecks, sweepRoutes: sweep.run ? sweep.routes : [], seedOnlyAdds });
-  say(formatCiPlan(result, { bumped, base: `${base} @ ${diffBase.slice(0, 7)}` }));
+  say(`${formatCiPlan(result, { bumped, base: `${base} @ ${diffBase.slice(0, 7)}` })}${note ? `\n\n${note}` : ""}`);
   const output = arg("github-output", process.env.GITHUB_OUTPUT || null);
   if (output) appendFileSync(output, `run=${result.run}\nshards=${JSON.stringify(result.shards)}\ncovers-sweep=${result.coversSweep}\n`);
   return 0;

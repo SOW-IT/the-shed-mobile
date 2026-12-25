@@ -8,6 +8,28 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.279] - 2026-12-25
+
+### Changed
+- **Fewer checks for a small database change.** A pull request whose
+  `convex/schema.ts` only adds a table, an optional field, a union member or
+  an index now runs the checks of the screens that use those tables, not
+  every check. A change that can't be traced still runs everything, and
+  `main` still opens every screen after a merge.
+- **Hop is back to its hand-drawn look, in front of the mountains.** The flat inked platforms and the moving ones with their dashed tracks are drawn as they were, with a little more on them: grass and a flower here and there, arrows on the ones that move, and a daisy on each spring. The climber in goggles stays.
+- **Flap's pipes are back, and change colour as you go.** They start green, turn orange as the afternoon warms and are purple by night, with a rim and a shine that show up better after dark.
+- **Stack's bales are simpler again.** They are flat and golden with a few loose straws, over the same farm and sky.
+
+## [2.17.278] - 2026-12-25
+
+### Fixed
+- **Self check-ins left behind by past merges can be repaired.** Merging two members used to leave a phone's self check-ins on the profile that was removed. A one-off repair, run by hand, moves them to the member who was kept.
+
+## [2.17.277] - 2026-12-25
+
+### Fixed
+- **Your World and games follow you to a new email address.** When someone's SOW email changed, their coins, home, farm, Plains character, look, game scores and blocks stayed with the old one.
+
 ## [2.17.276] - 2026-12-25
 
 ### Fixed

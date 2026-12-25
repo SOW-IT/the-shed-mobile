@@ -17,6 +17,7 @@ import { findJavaHome } from "./lib/javaHome.mjs";
 import { DEFAULT_DEVICE, pickSimulator } from "./lib/simulatorPick.mjs";
 import { WARM_UP_TAP, relaunchFlow, relaunchTracker, resetSteps } from "./lib/iosRelaunch.mjs";
 import { schemeApprovals } from "./lib/iosSchemeApproval.mjs";
+import { planFiles } from "./lib/diffFiles.mjs";
 import { acquire, currentHolder, ownRecord, release, tryAcquire } from "./lib/verifyLock.mjs";
 import { blocking, CHECK_LIMIT_SECONDS, describeChecks, MAX_REPEAT, parseQuarantine, runChecks, warmUpFor } from "./lib/verifyChecks.mjs";
 import { compareImages } from "./lib/imageDiff.mjs";
@@ -1162,7 +1163,11 @@ const main = async () => {
   const { mergeBase, files, bumped, deleted } = changedFiles(args.base);
   if (bumped.length > 0) log(`version bump only, not counted: ${bumped.join(", ")}`);
   if (deleted.length > 0) log(`deleted with no map rule left, not counted (their importers are): ${deleted.join(", ")}`);
-  const plan = planVerification({ changed: files, map: MAP, full: args.full, only: args.only, unattended: args.unattended });
+  // The schemas are read from commits, so one with uncommitted changes near it stays core.
+  const uncommitted = files.includes("convex/schema.ts") && git("status", "--porcelain", "--", "convex", "shared") !== "";
+  const planned = uncommitted ? { files, note: "convex/schema.ts runs everything: convex/ or shared/ has uncommitted changes" } : planFiles(mergeBase, files, MAP);
+  if (planned.note) log(planned.note);
+  const plan = planVerification({ changed: planned.files, map: MAP, full: args.full, only: args.only, unattended: args.unattended });
   const coverage = planRun({
     plan, map: MAP, changed: files, onMain: onMain(), flags: args,
     hasIosCheck: (name) => existsSync(join(CHECKS_DIR, `${name}.ios.yaml`)),
@@ -1277,7 +1282,7 @@ const main = async () => {
         }
       }
     }
-    if (args.before && plan.routes.length > 0 && (args.web || args.ios)) await step("visual diff", () => visualDiff(artifacts, files), { keepGoing: true });
+    if (args.before && plan.routes.length > 0 && (args.web || args.ios)) await step("visual diff", () => visualDiff(artifacts, planned.files), { keepGoing: true });
   } catch (error) {
     if (!(error instanceof StepFailed)) {
       steps.push({ name: "verify", status: "fail", detail: String(error?.stack ?? error).slice(0, 400) });
