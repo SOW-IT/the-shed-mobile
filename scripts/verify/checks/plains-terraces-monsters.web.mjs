@@ -26,6 +26,8 @@ const MAPS = ["terraces1", "terraces2", "terraces3", "terraces4"];
 const MEETS = { terraces1: ["blossom-hare", "stray-kite"], terraces2: ["lantern-keeper", "drum-panda"], terraces3: ["tile-gecko"], terraces4: ["petal-mantis"] };
 /** The mini boss of each map but the last, which has the Paper Dragon (plains-paper-dragon). It comes 20 s after the room opens. */
 const MINIS = { terraces1: { kind: "big-blossom-hare", name: "Big Blossom Hare" }, terraces2: { kind: "big-lantern-keeper", name: "Big Lantern Keeper" }, terraces3: { kind: "big-drum-panda", name: "Big Drum Panda" } };
+/** These stomp twice: a ring, then a band whose clear middle is where to stand. Both have to be warned of. */
+const TWO_BEATS = ["drum-panda", "big-drum-panda"];
 const STEP_MS = 150;
 const MEET_WITHIN_MS = 45_000;
 const NAMED_WITHIN_MS = 5000;
@@ -41,7 +43,7 @@ const traceFrames = () => {
     window.seen = {
       now: frame.now,
       me: { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead },
-      monsters: frame.monsters.filter((m) => m.hp > 0).map((m) => ({ id: m.id, kind: m.kind, x: m.x, z: m.z, hp: m.hp, attack: m.move ? "move" : typeof m.stompAt === "number" ? "stomp" : null })),
+      monsters: frame.monsters.filter((m) => m.hp > 0).map((m) => ({ id: m.id, kind: m.kind, x: m.x, z: m.z, hp: m.hp, attack: m.move ? "move" : typeof m.stompAt !== "number" ? null : m.stompAgain ? "band" : "stomp" })),
     };
   };
 };
@@ -55,16 +57,19 @@ const tick = (page, from) => page.waitForFunction((t) => window.seen.now >= t, f
 const meet = async (page, map, kind) => {
   const until = Date.now() + MEET_WITHIN_MS;
   let struck = null;
+  let ringSeen = false;
   while (Date.now() < until) {
     const now = await seen(page);
     const { me, monsters } = now;
     if (me.dead) return false;
     if (me.hp < DRINK_BELOW_HP) await page.keyboard.press(POTION_KEY);
     for (const m of struck ? monsters.filter((one) => one.id === struck.id && one.attack) : []) {
-      // A stomp's ring doesn't say whose it is: only with no other monster stomping is it this one's.
-      if (m.attack === "stomp" && monsters.some((one) => one.id !== m.id && one.attack === "stomp")) continue;
-      const mark = m.attack === "move" ? page.getByTestId(`plains-move-mark-${m.id}`) : page.getByTestId("plains-stomp-telegraph");
+      // A stomp's ring or band doesn't say whose it is: only with no other monster making one is it this one's.
+      if (m.attack !== "move" && monsters.some((one) => one.id !== m.id && one.attack === m.attack)) continue;
+      const mark = page.getByTestId({ move: `plains-move-mark-${m.id}`, stomp: "plains-stomp-telegraph", band: "plains-stomp-band" }[m.attack]);
       if ((await mark.count()) === 0) continue;
+      ringSeen ||= m.attack === "stomp";
+      if (TWO_BEATS.includes(kind) && !(ringSeen && m.attack === "band")) continue;
       await page.screenshot({ path: `${OUT}/plains-${kind}.png` });
       return true;
     }

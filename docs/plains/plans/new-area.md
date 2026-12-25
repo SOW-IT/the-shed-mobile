@@ -112,9 +112,17 @@ The area is closed until the last one. Closed means the servers refuse it, not o
 it: Convex turns away travel, teleports, pokes and saved places, and the map room turns away teleports and joins. One list,
 `shared/closedPlaces.ts`, does all of it, and the last PR opens the area: it empties the
 list, adds the gates to and from The Outpost, and puts the maps on the World map. Someone whose saved place is
-closed arrives in The Garden. Once the area is open, Convex never goes back to a version older than PR 2 while anyone is on
-these maps: it would take a visit's kills as saved and give nothing for them. Close the area first and let the visits end.
-Nothing of the look merges before Daniel's yes to the pictures.
+closed arrives in The Garden. Nothing of the look merges before Daniel's yes to the pictures.
+
+**Going back, once the area is open.** A Convex older than PR 2 takes a save from these maps as done and gives nothing for
+its kills, and the room never sends it again. So, in this order:
+
+1. Close the area, and wait until nobody is on its maps.
+2. Keep the newer Convex for 31 minutes more. A map room goes on trying a save that failed for 30 minutes after its player
+   leaves (`KEEP_DEPARTED_MS`), then drops it. How many are waiting (`waitingSaves`) is only in the room's memory, where
+   nobody can read it, so the time is the only way to tell.
+3. Then put the older Convex back. It doesn't know the Terraces' spoils, so nobody can sell them until the newer one
+   returns.
 
 | PR | What | How it is checked |
 | --- | --- | --- |
