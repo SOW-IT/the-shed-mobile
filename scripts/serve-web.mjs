@@ -2,8 +2,8 @@
 // Serves a web build (`expo export --platform web`) the way the live site does (vercel.json): a file if there is
 // one, else index.html for the app to route. verify opens screens from it in CI (scripts/verify.mjs, --built).
 //
-//   node scripts/serve-web.mjs --dir dist --port 8192
-import { existsSync, readFileSync, statSync } from "node:fs";
+//   node scripts/serve-web.mjs --dir dist --port 8192 [--swap from=to,from=to]
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -34,8 +34,41 @@ export const fileFor = (dir, pathname) => {
   return BUILT.test(path) ? null : join(dir, "index.html");
 };
 
-/** @param {string} dir */
-export const webServer = (dir) =>
+/**
+ * "from=to,from=to" as pairs. A build holds the addresses of the backend it was made for, so verify's second lane
+ * swaps them for its own backend's as the scripts are served, instead of building the app twice.
+ * @param {string | undefined} text
+ */
+export const parseSwaps = (text) =>
+  (text ?? "").split(",").filter(Boolean).map((pair) => {
+    const [from, to, ...rest] = pair.split("=");
+    if (!from || !to || rest.length > 0) throw new Error(`--swap ${pair}: it takes from=to`);
+    return [from, to];
+  });
+
+/**
+ * Stops a second lane that would talk to the first one's backend: both hold the same people, so its checks would mostly
+ * pass. Every address must be in one of the build's scripts, as webServer swaps it only there.
+ * @param {string} dir
+ * @param {string[][]} swaps
+ * @param {string[]} [mayMiss] addresses a build needn't hold
+ */
+export const checkSwaps = (dir, swaps, mayMiss = []) => {
+  if (swaps.length === 0) return;
+  const texts = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((file) => /\.(js|html|json|css|map)$/.test(file)).map((file) => ({ file, text: readFileSync(join(dir, file), "utf8") }));
+  for (const [from] of swaps) {
+    const holding = texts.filter(({ text }) => text.includes(from)).map(({ file }) => file);
+    if (holding.length === 0 && !mayMiss.includes(from)) throw new Error(`no script of the build holds ${from}, so --lanes can't point it at a second backend`);
+    const other = holding.find((file) => extname(file) !== ".js");
+    if (other) throw new Error(`${other} holds ${from}, and only scripts are pointed at a second backend`);
+  }
+};
+
+/**
+ * @param {string} dir
+ * @param {string[][]} [swaps]
+ */
+export const webServer = (dir, swaps = []) =>
   createServer((request, response) => {
     const file = fileFor(dir, new URL(request.url, "http://localhost").pathname);
     if (!file) return void response.writeHead(404).end();
@@ -44,13 +77,14 @@ export const webServer = (dir) =>
       // The names under _expo and assets carry a hash of what's in them.
       "cache-control": file.endsWith(".html") ? "no-cache" : "public, max-age=31536000, immutable",
     });
-    response.end(readFileSync(file));
+    if (swaps.length === 0 || extname(file) !== ".js") return void response.end(readFileSync(file));
+    response.end(swaps.reduce((text, [from, to]) => text.replaceAll(from, to), readFileSync(file, "utf8")));
   });
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const arg = (name) => process.argv[process.argv.indexOf(`--${name}`) + 1];
+  const arg = (name) => (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : undefined);
   const dir = arg("dir");
   const port = Number(arg("port"));
   if (!existsSync(join(dir, "index.html"))) throw new Error(`no index.html in ${dir}: build it first`);
-  webServer(dir).listen(port, () => console.log(`serving ${dir} on :${port}`));
+  webServer(dir, parseSwaps(arg("swap"))).listen(port, () => console.log(`serving ${dir} on :${port}`));
 }

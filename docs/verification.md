@@ -246,8 +246,11 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
      a half minutes of those (`--route-shard i/n`), a
      screen landing in the same job whichever roles a pass opens.
    - *checks* jobs run the touched areas' web checks
-     (`scripts/verify/checks/<name>.web.mjs`), dealt into jobs of about
-     five and a half minutes of checks each, the longest first, by each
+     (`scripts/verify/checks/<name>.web.mjs`). A job runs two sets of them
+     side by side (`--lanes 2`), each set on its own backend, Plains room and
+     web server, from one build. They are dealt into sets of about
+     five and a half minutes (about seven and a half on a full run, which is
+     at the cap of eight jobs), the longest first, by each
      check's median time on CI (`CHECK_SECONDS`, refreshed with
      `node scripts/check-seconds.mjs --days 3 --write`). Up to eight jobs:
      GitHub runs 20 of our jobs at once and a full run has about 22, so more
@@ -640,7 +643,8 @@ the same way, so a port stays this run's between its before and after
 phases. 8081 and ports Node's `fetch` refuses are never picked. The `ports`
 step lists what it got. To fix a port, set `VERIFY_CONVEX_PORT`,
 `VERIFY_CONVEX_SITE_PORT`, `VERIFY_PLAINS_ROOM_PORT`,
-`VERIFY_PLAINS_INSPECTOR_PORT`, `VERIFY_METRO_PORT` or `VERIFY_WEB_PORT`; the run
+`VERIFY_PLAINS_INSPECTOR_PORT`, `VERIFY_METRO_PORT` or `VERIFY_WEB_PORT`
+(with `_2` after them for the second set of `--lanes 2`); the run
 fails if another run has reserved it.
 
 Everything else a run writes is per worktree: `.verify/` (pids, work folders,
