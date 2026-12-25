@@ -1501,6 +1501,22 @@ describe("listStaffProfiles directory name fallback", () => {
   });
 });
 
+describe("listUnassignedUsers", () => {
+  test("staff who aren't admins can't read it", async () => {
+    const t = await setup();
+    await asUser(t, ADMIN).mutation(api.admin.setStaffProfile, {
+      year: YEAR,
+      email: "staffer@sow.org.au",
+      roles: ["Staff"],
+      department: "Marketing",
+    });
+    await expect(
+      asUser(t, "staffer@sow.org.au").query(api.admin.listUnassignedUsers, { year: YEAR }),
+    ).rejects.toThrow(/Only admins/);
+    expect(await t.query(api.admin.listUnassignedUsers, { year: YEAR })).toBeNull();
+  });
+});
+
 describe("listUnassignedUsers directory name fallback", () => {
   test("uses the synced directory name when the signed-in user has no name", async () => {
     const t = await setup();

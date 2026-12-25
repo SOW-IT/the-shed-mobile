@@ -9,6 +9,8 @@ import { mergeDelta, PROFILE_KEYS, type KnownFields } from "./plainsDelta";
 
 const T0 = 1_000_000;
 const SNAIL_EXP = MONSTERS["green-snail"].exp;
+/** The Plains 1's best kill is its mini boss. */
+const BEST_EXP = MONSTERS["big-green-snail"].exp;
 const LOOK = randomLook(() => 0.5);
 
 const party = (members: string[], id = "p1", leader = members[0]): PartyView => ({ id, leader, members });
@@ -176,8 +178,8 @@ describe("Convex's claim ceiling with parties", () => {
   test("the EXP ceiling per kill still holds: shares are never more than a full kill", () => {
     const share = acceptClaim("plains1", saved, claimOf(10, 10 * SNAIL_EXP, 2), T0 + 60_000);
     expect(share.gained).toBe(10 * SNAIL_EXP);
-    const greedy = acceptClaim("plains1", saved, claimOf(10, 10 * SNAIL_EXP + 50, 2), T0 + 60_000);
-    expect(greedy.gained).toBe(10 * SNAIL_EXP);
+    const greedy = acceptClaim("plains1", saved, claimOf(10, 10 * BEST_EXP + 50, 2), T0 + 60_000);
+    expect(greedy.gained).toBe(10 * BEST_EXP);
   });
 });
 

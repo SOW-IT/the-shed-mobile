@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from "react-native";
 import { tagColourHex } from "../../../shared/attendanceTags";
 import { radius, typography, fixedColours } from "@/theme";
+import { spokenState } from "@/components/ui/spokenState";
 
 export const AttendanceTagPill = ({
   name,
@@ -46,7 +47,7 @@ export const AttendanceTagPill = ({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={name}
-      accessibilityState={{ selected: Boolean(selected) }}
+      {...spokenState({ pressed: Boolean(selected) })}
       onPress={onPress}
       style={({ pressed }) => pressed && { opacity: 0.7 }}
     >

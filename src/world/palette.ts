@@ -844,6 +844,9 @@ export const plains = {
   /** Leather, bronze, iron, steel, mithril (Lv. 15), gilded (Lv. 20), runed (Lv. 30), obsidian (Lv. 40), dragonscale (Lv. 50), sunforged (Lv. 60), crystal (the Crystal helmet, Lv. 65: a pale cyan), railsteel (Lv. 70: a blued steel), engineer's (the Engineer's plate, Lv. 75: a soot-black iron). */
   tierMetal: ["#8A5A3A", "#B87333", "#8C969E", "#D6DEE4", "#8FD3E8", "#E8B83A", "#8A5FD1", "#4A4360", "#C0453A", "#F2B632", "#BFF4F7", "#4F6F8F", "#2B2724"],
   tunic: "#B89B72",
+  idolMask: "#7DB5A6",
+  idolFin: "#EF8F73",
+  idolEye: "#F2C75C",
   blades: [
     { blade: "#D9E6EE", guard: "#8A5A3A" },
     { blade: "#D59A5C", guard: "#7A4A2A" },
@@ -923,6 +926,8 @@ export const plains = {
   duskDisc: "rgba(100, 6, 14, 0.7)",
   duskFill: "rgba(200, 30, 34, 0.35)",
   metroSpot: "#E9C46A",
+  templeEdge: "#698E8E",
+  cellarEdge: "#8A6A54",
   tooLow: "#E0514F",
   tuft: "#5E9E4E",
   tuftLight: "#7DBA62",
