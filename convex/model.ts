@@ -105,19 +105,14 @@ export const nameWithoutEmail = (name: string | null | undefined): string =>
   name && !name.includes("@") ? name : UNNAMED_STAFF;
 
 /**
- * What stands in for a staff member's email for someone without a staff profile: the id of their first
- * staff profile, the same in every year, or of their account for a head who has none.
- * `profile.get` opens it like an email (emailOfLinkId).
+ * What stands in for a staff member's email for someone without a staff profile: the id of their account,
+ * else of their directory record, else of their first staff profile. It is the same in every year, and
+ * the first two outlast any one year's profile. `profile.get` opens it like an email (emailOfLinkId).
  */
 export async function staffLinkId(
   ctx: Ctx,
   email: string
-): Promise<Id<"staffProfiles"> | Id<"users"> | Id<"directoryUsers"> | null> {
-  const first = await ctx.db
-    .query("staffProfiles")
-    .withIndex("by_email_and_year", (q) => q.eq("email", email))
-    .first();
-  if (first) return first._id;
+): Promise<Id<"users"> | Id<"directoryUsers"> | Id<"staffProfiles"> | null> {
   const user = await ctx.db
     .query("users")
     .withIndex("email", (q) => q.eq("email", email))
@@ -127,12 +122,17 @@ export async function staffLinkId(
     .query("directoryUsers")
     .withIndex("by_email", (q) => q.eq("email", email))
     .first();
-  return dirUser?._id ?? null;
+  if (dirUser) return dirUser._id;
+  const profile = await ctx.db
+    .query("staffProfiles")
+    .withIndex("by_email_and_year", (q) => q.eq("email", email))
+    .first();
+  return profile?._id ?? null;
 }
 
 /** The email behind a staffLinkId. */
 export async function emailOfLinkId(ctx: Ctx, link: string): Promise<string | null> {
-  for (const table of ["staffProfiles", "users", "directoryUsers"] as const) {
+  for (const table of ["users", "directoryUsers", "staffProfiles"] as const) {
     const id = ctx.db.normalizeId(table, link);
     const email = id && (await ctx.db.get(table, id))?.email;
     if (email) return email;

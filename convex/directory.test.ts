@@ -320,6 +320,23 @@ describe("orgChart", () => {
     expect(await open("Dee's")).toMatchObject({ email: "", name: "Dee D" });
   });
 
+  test.each(["users", "directoryUsers"] as const)(
+    "a link still opens the person after their earliest staff profile is removed (%s)",
+    async (table) => {
+      const t = await setup();
+      const earliest = await t.run(async (ctx) => {
+        await ctx.db.insert(table, { email: DAN, name: "Dan D" });
+        return await ctx.db.insert("staffProfiles", { email: DAN, year: YEAR - 3, assignments: [{ role: "Staff" }] });
+      });
+      const link = (await t.query(api.directory.orgChart, {})).director?.email;
+      await t.run((ctx) => ctx.db.delete("staffProfiles", earliest));
+      const opened = await t.query(api.profile.get, { email: link });
+      expect(opened).toMatchObject({ email: "", name: "Dan D" });
+      expect(opened?.serviceHistory.map((h) => h.year)).toContain(YEAR);
+      expect((await t.query(api.directory.orgChart, {})).director?.email).toBe(link);
+    }
+  );
+
   test("a link opened after getting a staff profile shows the email", async () => {
     const t = await setup();
     const link = (await t.query(api.directory.orgChart, {})).director?.email;
