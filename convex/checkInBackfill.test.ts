@@ -467,6 +467,48 @@ describe("the kept member's own check-in when the other had none", () => {
   });
 });
 
+describe("merges since #1073 on top of an earlier one", () => {
+  const samuelsPhone = phone("Samuel Park", "samuel");
+  const mergesMoveCheckIns = () => vi.setSystemTime(Date.parse("2026-12-25T00:00:00Z"));
+
+  test("the kept member's Undo still can't remove a sign-in left for both", async () => {
+    const t = await seeded();
+    const samuel = await regular(t, "Samuel Park", 3);
+    const sam = await member(t, "Sam Park");
+    const sammy = await member(t, "Sammy Park");
+    await checkedIn(t, await enabled(t), samuel, samuelsPhone);
+    const event = await enabled(t);
+    await submit(t, event.token, samuelsPhone);
+    await signIn(t, event.eventId, sam);
+    await oldMerge(t, sam, samuel);
+    mergesMoveCheckIns();
+    await merge(t, sammy, samuel);
+
+    expect(await run(t, true)).toMatchObject({ keptFixed: 1, unsure: [] });
+    expect(await undo(t, event.token, samuelsPhone)).toBe(false);
+    expect(await attendees(t, event.eventId)).toEqual([samuel]);
+  });
+
+  test("an approval withdrawn by Undo isn't carried over when the undone check-in has moved on", async () => {
+    const t = await seeded();
+    const samuel = await regular(t, "Samuel Park", 6);
+    const sammy = await regular(t, "Sammy Park", 2);
+    const sam = await member(t, "Sam Park");
+    await checkedIn(t, await enabled(t), sam);
+    await oldMerge(t, sam, sammy);
+    await checkedIn(t, await enabled(t), sammy);
+    const undone = await enabled(t);
+    expect(await submit(t, undone.token)).toEqual({ status: "confirmed", automatic: true });
+    expect(await undo(t, undone.token)).toBe(true);
+    mergesMoveCheckIns();
+    await merge(t, sammy, samuel);
+
+    const stranded = (await requests(t)).find((r) => r.memberId === sam);
+    expect(await run(t, true)).toMatchObject({ moved: 0, unsure: [stranded?._id] });
+    expect(await submit(t, (await enabled(t)).token)).toEqual({ status: "pending", automatic: false });
+  });
+});
+
 describe("what the audit log and the phone's later check-ins say", () => {
   test("a removed member's name can hold a line break", async () => {
     const t = await seeded();
