@@ -156,7 +156,7 @@ const ON_ACCOUNT_DELETION = {
   eventRequestComments: stays("the author's email"),
   eventRequestCommentReads: stays("the email"),
   grievances: wiped(
-    "the ones their account raised, also one held for it after an email change; one they look after stays with their email, and so does one sent signed out"
+    "the ones their account raised; one they look after stays with their email, and so does one sent signed out"
   ),
   grievanceEvents: wiped("with the grievance; on someone else's, the email of who acted stays"),
   grievanceSettings: none(),

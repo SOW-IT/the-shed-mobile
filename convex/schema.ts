@@ -1531,9 +1531,11 @@ export default defineSchema({
     year: v.number(),
     submittedAt: v.number(),
     accountEmail: v.optional(v.string()),
-    // In place of accountEmail while more than one account has the new email of whoever raised it: only the team sees
-    // it until a sign-in when just theirs does.
-    heldFor: v.optional(v.id("users")),
+    // Whose it is, whatever their email is by now. Unset on one sent signed out, and on one from before this field until
+    // its account next signs in; accountEmail says whose those are.
+    raisedBy: v.optional(v.id("users")),
+    // In-app updates waiting for a sign-in when it is certain whose they are.
+    keptUpdates: v.optional(v.array(v.string())),
     ...grievanceFields,
     status: grievanceStatusValidator,
     assigneeEmail: v.optional(v.string()),
@@ -1544,8 +1546,8 @@ export default defineSchema({
   })
     .index("by_year", ["year"])
     .index("by_status_and_year", ["status", "year"])
-    .index("by_accountEmail", ["accountEmail"])
-    .index("by_heldFor", ["heldFor"])
+    .index("by_accountEmail_and_raisedBy", ["accountEmail", "raisedBy"])
+    .index("by_raisedBy", ["raisedBy"])
     .index("by_assigneeEmail_and_status", ["assigneeEmail", "status"]),
 
   teamJobs: defineTable({

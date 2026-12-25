@@ -20,12 +20,14 @@ import {
 } from "../shared/grievances";
 import { grievanceFields } from "./grievanceData";
 import {
+  accountsWith,
   Ctx,
   currentStaffYear,
   nameOf,
   nameWithoutEmail,
   optionalEmail,
   optionalProfile,
+  optionalUser,
   profileForCurrentYear,
 } from "./model";
 import { appUrl, notify } from "./requests";
@@ -170,17 +172,24 @@ async function tellSubmitter(
     body: `Hi ${g.name},\n\n${opts.body}${link}\n\nBlessings,\nThe SOW team`,
     ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
   });
-  await notify(ctx, {
-    to: g.accountEmail,
-    actor: opts.actor,
-    subject: opts.subject,
+  if (g.accountEmail && (await accountsWith(ctx, g.accountEmail)) > 1) {
+    await ctx.db.patch("grievances", g._id, { keptUpdates: [...(g.keptUpdates ?? []), opts.subject] });
+    return;
+  }
+  await tellInApp(ctx, g, g.accountEmail, opts.subject, opts.actor);
+}
+
+const tellInApp = (ctx: MutationCtx, g: Grievance, to: string | undefined, subject: string, actor?: string) =>
+  notify(ctx, {
+    to,
+    actor,
+    subject,
     pushTitle: "Grievance update",
-    body: opts.subject,
+    body: subject,
     url: grievanceUrl(g),
     grievanceId: g._id,
     email: false,
   });
-}
 
 // In-app and push only: grievances never go to a team inbox.
 async function tellTeam(
@@ -205,6 +214,90 @@ async function tellTeam(
       grievanceId: g._id,
       email: false,
     });
+  }
+}
+
+const raisedByAccount = (ctx: Ctx, userId: Id<"users">) =>
+  ctx.db.query("grievances").withIndex("by_raisedBy", (q) => q.eq("raisedBy", userId));
+
+/** Those with no account recorded, which go by the email. */
+const raisedWithOnly = (ctx: Ctx, email: string) =>
+  ctx.db
+    .query("grievances")
+    .withIndex("by_accountEmail_and_raisedBy", (q) => q.eq("accountEmail", email).eq("raisedBy", undefined));
+
+const noticesTo = (ctx: MutationCtx, email: string, grievanceId: Id<"grievances">) =>
+  ctx.db
+    .query("notifications")
+    .withIndex("by_user_and_grievance_and_read", (q) => q.eq("userEmail", email).eq("grievanceId", grievanceId))
+    .collect();
+
+/** Takes its notices out of the feed, and keeps the unread ones for later. */
+async function keepBackNotices(ctx: MutationCtx, g: Grievance) {
+  if (!g.accountEmail) return;
+  const notices = await noticesTo(ctx, g.accountEmail, g._id);
+  if (notices.length === 0) return;
+  for (const notice of notices) await ctx.db.delete("notifications", notice._id);
+  await ctx.db.patch("grievances", g._id, {
+    keptUpdates: [...(g.keptUpdates ?? []), ...notices.filter((n) => !n.read).map((n) => n.body)],
+  });
+}
+
+/** The team's notices go with a handler's assignments; those to whoever raised one, with settleGrievances. */
+export async function moveTeamNotices(ctx: MutationCtx, from: string, to: string) {
+  const notices = await ctx.db
+    .query("notifications")
+    .withIndex("by_user_and_grievance_and_read", (q) => q.eq("userEmail", from).gt("grievanceId", undefined))
+    .collect();
+  for (const { _id, grievanceId } of notices) {
+    const g = grievanceId && (await ctx.db.get("grievances", grievanceId));
+    if (g && g.accountEmail !== from) await ctx.db.patch("notifications", _id, { userEmail: to });
+  }
+}
+
+/**
+ * At each sign-in: records whose the grievances from before raisedBy are, where that is certain, and brings the
+ * account's own to its email. `oldEmails` are those its staff profiles had until now.
+ */
+export async function settleGrievances(ctx: MutationCtx, userId: Id<"users">, email: string, oldEmails: string[]) {
+  for (const old of oldEmails) {
+    const shared = (await accountsWith(ctx, old)) > 0;
+    for (const g of await raisedWithOnly(ctx, old).collect()) {
+      if (shared) {
+        // Not certain whose it is, so only the team keeps it.
+        await keepBackNotices(ctx, g);
+        await ctx.db.patch("grievances", g._id, { accountEmail: undefined, keptUpdates: undefined });
+      } else await ctx.db.patch("grievances", g._id, { raisedBy: userId });
+    }
+  }
+
+  const alone = (await accountsWith(ctx, email)) === 1;
+  if (alone) {
+    for (const g of await raisedWithOnly(ctx, email).collect()) {
+      await ctx.db.patch("grievances", g._id, { raisedBy: userId });
+    }
+  } else {
+    const theirs = await ctx.db
+      .query("grievances")
+      .withIndex("by_accountEmail_and_raisedBy", (q) => q.eq("accountEmail", email))
+      .collect();
+    for (const g of theirs) await keepBackNotices(ctx, g);
+  }
+
+  for (const g of await raisedByAccount(ctx, userId).collect()) {
+    if (g.accountEmail && g.accountEmail !== email) {
+      if (!alone) await keepBackNotices(ctx, g);
+      else {
+        for (const notice of await noticesTo(ctx, g.accountEmail, g._id)) {
+          await ctx.db.patch("notifications", notice._id, { userEmail: email });
+        }
+      }
+    }
+    if (g.accountEmail !== email) await ctx.db.patch("grievances", g._id, { accountEmail: email });
+    if (alone && g.keptUpdates) {
+      for (const subject of g.keptUpdates) await tellInApp(ctx, g, email, subject);
+      await ctx.db.patch("grievances", g._id, { keptUpdates: undefined });
+    }
   }
 }
 
@@ -309,6 +402,7 @@ export const submit = mutation({
       year: currentStaffYear(),
       submittedAt: Date.now(),
       accountEmail,
+      raisedBy: (await optionalUser(ctx))?._id,
       status: "SUBMITTED",
     });
     await logEvent(ctx, id, input.email, "submitted");
@@ -439,15 +533,7 @@ export const forgetGrievancesOf = async (
 ): Promise<boolean> => {
   let left = batch;
   while (left > 0) {
-    const g =
-      (await ctx.db
-        .query("grievances")
-        .withIndex("by_accountEmail", (q) => q.eq("accountEmail", email))
-        .first()) ??
-      (await ctx.db
-        .query("grievances")
-        .withIndex("by_heldFor", (q) => q.eq("heldFor", userId))
-        .first());
+    const g = (await raisedByAccount(ctx, userId).first()) ?? (await raisedWithOnly(ctx, email).first());
     if (!g) return false;
     const events = await ctx.db
       .query("grievanceEvents")
@@ -547,6 +633,8 @@ export const remindOutgoingHandlers = internalMutation({
   },
 });
 
+const withoutUpkeep = ({ raisedBy: _raisedBy, keptUpdates: _keptUpdates, ...rest }: Grievance) => rest;
+
 // Staff emails are for people with a staff profile; the names are sent beside them.
 const withoutStaffEmails = <G extends { assigneeEmail?: string; closedBy?: string }>(grievance: G): G => ({
   ...grievance,
@@ -559,14 +647,16 @@ export const mine = query({
   handler: async (ctx) => {
     const email = await optionalEmail(ctx);
     if (!email) return null;
-    const rows = await ctx.db
-      .query("grievances")
-      .withIndex("by_accountEmail", (q) => q.eq("accountEmail", email))
-      .order("desc")
-      .take(LIST_LIMIT);
+    const user = await optionalUser(ctx);
+    const rows = [
+      ...(user ? await raisedByAccount(ctx, user._id).order("desc").take(LIST_LIMIT) : []),
+      ...(await raisedWithOnly(ctx, email).order("desc").take(LIST_LIMIT)),
+    ]
+      .sort((a, b) => b._creationTime - a._creationTime)
+      .slice(0, LIST_LIMIT);
     const onStaff = (await optionalProfile(ctx)) !== null;
     // The reference is for the team only.
-    return rows.map(({ ref: _ref, ...rest }) => (onStaff ? rest : withoutStaffEmails(rest)));
+    return rows.map(withoutUpkeep).map(({ ref: _ref, ...rest }) => (onStaff ? rest : withoutStaffEmails(rest)));
   },
 });
 
@@ -608,7 +698,7 @@ export const submitted = query({
         );
       }
     }
-    return rows.sort((a, b) => a.submittedAt - b.submittedAt);
+    return rows.map(withoutUpkeep).sort((a, b) => a.submittedAt - b.submittedAt);
   },
 });
 
@@ -647,9 +737,10 @@ export const get = query({
     const g = id ? await ctx.db.get("grievances", id) : null;
     if (!g) return null;
     const isHandler = (await viewingAsHandler(ctx)) !== null;
-    if (!isHandler && g.accountEmail !== email) return null;
+    const isTheirs = g.raisedBy ? g.raisedBy === (await optionalUser(ctx))?._id : g.accountEmail === email;
+    if (!isHandler && !isTheirs) return null;
     const open = isOpenGrievance(g.status);
-    const { ref, ...rest } = g;
+    const { ref, ...rest } = withoutUpkeep(g);
     const onStaff = (await optionalProfile(ctx)) !== null;
     const assigneeName = await nameOf(ctx, g.assigneeEmail, g.year);
     const closedByName = await nameOf(ctx, g.closedBy, g.year);

@@ -41,6 +41,15 @@ export const allowedDomain = () =>
 export const isOrgEmail = (email: string | null | undefined): boolean =>
   !!email && email.toLowerCase().endsWith(`@${allowedDomain()}`);
 
+/** How many accounts have an email, counted up to 2. */
+export const accountsWith = async (ctx: Ctx, email: string): Promise<number> =>
+  (
+    await ctx.db
+      .query("users")
+      .withIndex("email", (q) => q.eq("email", email))
+      .take(2)
+  ).length;
+
 export async function optionalUser(ctx: Ctx): Promise<Doc<"users"> | null> {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) return null;

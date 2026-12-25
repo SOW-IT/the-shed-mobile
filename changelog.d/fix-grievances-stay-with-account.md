@@ -1,3 +1,3 @@
 ### Fixed
 
-- **Grievances stay with the account that raised them.** They and their notifications follow someone's own email change once it is certain, and deleting the account deletes any still waiting.
+- **Grievances stay with the account that raised them.** Each one now records its account, so it and its updates follow someone's own email change, and deleting the account deletes it.
