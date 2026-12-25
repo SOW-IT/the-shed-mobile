@@ -264,14 +264,6 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
     () =>
       ctx.db
         .query("grievances")
-        .withIndex("by_accountEmail", (q) => q.eq("accountEmail", oldEmail))
-        .take(500),
-    (row) => ctx.db.patch("grievances", row._id, { accountEmail: newEmail })
-  );
-  await inBatches(
-    () =>
-      ctx.db
-        .query("grievances")
         .withIndex("by_assigneeEmail_and_status", (q) => q.eq("assigneeEmail", oldEmail))
         .take(500),
     (row) => ctx.db.patch("grievances", row._id, { assigneeEmail: newEmail })
@@ -333,6 +325,16 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
   );
 }
 
+const moveGrievancesRaised = (ctx: MutationCtx, oldEmail: string, newEmail: string) =>
+  inBatches(
+    () =>
+      ctx.db
+        .query("grievances")
+        .withIndex("by_accountEmail", (q) => q.eq("accountEmail", oldEmail))
+        .take(500),
+    (row) => ctx.db.patch("grievances", row._id, { accountEmail: newEmail })
+  );
+
 async function inBatches<T>(
   nextBatch: () => Promise<T[]>,
   move: (row: T) => Promise<void>
@@ -363,6 +365,7 @@ export async function linkUserProfiles(ctx: MutationCtx, userId: Id<"users">) {
     if (await emailChanged(ctx, oldEmail, email)) {
       await moveBlocks(ctx, oldEmail, email);
       await moveAbsences(ctx, oldEmail, email);
+      await moveGrievancesRaised(ctx, oldEmail, email);
     }
     await ctx.scheduler.runAfter(0, internal.devotionals.moveToEmail, { from: oldEmail, to: email });
     await ctx.scheduler.runAfter(0, internal.userLink.moveWorldToEmail, { from: oldEmail, to: email });

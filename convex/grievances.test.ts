@@ -4,6 +4,7 @@ import { DEFAULT_GRIEVANCE_CATEGORIES, type GrievanceInput } from "../shared/gri
 import { api, internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 import { forgetGrievancesOf } from "./grievances";
+import { linkUserProfiles } from "./userLink";
 import {
   type T,
   DAY,
@@ -681,6 +682,27 @@ describe("deleting an account", () => {
     expect(before.grievance).toMatchObject({ status: "IN_PROGRESS", assigneeEmail: HANA });
     await asUser(t, CARL).mutation(api.grievances.assign, { id, assigneeEmail: CARL });
     expect(await get(t, id)).toMatchObject({ status: "IN_PROGRESS", assigneeEmail: CARL });
+  });
+
+  test("one raised from an older email stays with that email when a staff profile is linked", async () => {
+    const t = await setup();
+    const LEGACY = "sam@sowaustralia.com";
+    const id = await asUser(t, LEGACY).mutation(api.grievances.submit, input());
+    const before = await rows(t, id);
+    const userId = await t.run(async (ctx) => {
+      await ctx.db.insert("staffProfiles", { email: LEGACY, name: "Sam Lee", year: YEAR });
+      return await ctx.db.insert("users", { email: "sam@sow.org.au", name: "Sam Lee" });
+    });
+
+    await t.run((ctx) => linkUserProfiles(ctx, userId));
+
+    const [profile] = await t.run((ctx) =>
+      ctx.db.query("staffProfiles").withIndex("by_userId", (q) => q.eq("userId", userId)).collect()
+    );
+    expect(profile.email).toBe("sam@sow.org.au");
+    expect(await rows(t, id)).toEqual(before);
+    await t.mutation(internal.account.wipe, { userId });
+    expect(await rows(t, id)).toEqual(before);
   });
 
   test("their music requests and Plains chat stay", async () => {
