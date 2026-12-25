@@ -15,14 +15,16 @@ on:
 permissions:
   contents: read
 
-# One run per branch, and a newer push replaces it, except on main, where
-# runs queue and none is cancelled halfway. A merge's own run on main only
-# hands over to its release commit's run (the main-gate job), so it gets a
-# group of its own: it never waits in main's queue, and never takes the
-# queue's one waiting place from a release commit's run.
+# One run per branch, and a newer push replaces it, except on main: there each
+# commit has a group of its own, so its `ci` job starts at once. Releases wait
+# for that job (scripts/deploy-wait-tests.mjs). While main's runs queued whole,
+# each release's `ci` waited for the sweep of the one before it, and GitHub
+# drops all but the newest queued run: on 24 and 25 Dec 2026 `ci` started up to
+# 71 minutes after its commit, and 2 of 19 releases reached phones in ten hours.
+# Only main's sweep queues now (the sweep job's own concurrency).
 concurrency:
   group: >-
-    ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'chore(release): ') && format('-{0}', github.sha) || '' }}
+    ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'push' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # The "main requires ci" ruleset needs two checks by these exact names: `ci`
@@ -190,7 +192,18 @@ jobs:
     # chain skips this one too. Not on a PR whose verify screens stand in.
     if: ${{ !cancelled() && needs.plan.outputs.run == 'true' && needs.plan.outputs.covers-sweep != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # Over the sum of the steps' own limits, so a stuck step is what times out.
+    # A step's timeout is a failure; the job's is "cancelled", which on main
+    # reads as replaced by a newer commit (the Web sweep job's `if`).
+    timeout-minutes: 60
+    # On main each shard has one running and one waiting, and a later arrival
+    # takes the waiting place. In a burst of merges a commit can so get some of
+    # its shards or none, and only the last is sure of a whole sweep. Nothing
+    # deploys on the sweep's word. A pull request's shards never wait for
+    # another run's.
+    concurrency:
+      group: sweep-${{ github.event_name == 'push' && 'main' || github.run_id }}-${{ matrix.shard }}
+      cancel-in-progress: false
     strategy:
       # Every shard finishes, so one run lists every broken screen.
       fail-fast: false
@@ -280,6 +293,8 @@ jobs:
           else
             node scripts/sweep.mjs --base http://localhost:8082 --out sweep --shard "$SWEEP_SHARD"
           fi
+        # 17 to 21 minutes on 24 and 25 Dec 2026.
+        timeout-minutes: 25
       - name: Save Metro's cache
         if: always() && matrix.shard == 1 && steps.metro-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -308,7 +323,10 @@ jobs:
   web-sweep:
     name: Web sweep (affected screens on PRs, every screen on main)
     needs: [main-gate, plan, sweep, verify-shard]
-    if: ${{ always() && needs.main-gate.outputs.run != 'false' }}
+    # On main, skipped when a newer commit's sweep took this one's place (or
+    # someone cancelled it): it isn't a broken screen. A shard that ran out of
+    # time failed, and shows red. A pull request's cancelled sweep still fails.
+    if: ${{ always() && needs.main-gate.outputs.run != 'false' && !(github.event_name == 'push' && needs.sweep.result == 'cancelled') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
