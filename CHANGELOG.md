@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.301] - 2026-12-26
+
+### Fixed
+- **The check on how the World's bat flies no longer fails by chance.** It
+  judged how near the bat comes before the bat had flown clear of you.
+
 ## [2.17.300] - 2026-12-26
 
 ### Changed
