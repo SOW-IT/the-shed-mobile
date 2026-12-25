@@ -21,8 +21,11 @@ unreviewed push of review fixes, so the gate now passes a small one and the
 script lists the rest. The third (8 Dec 2026, #768 to #831) found three PRs
 merged on a red Verify web, one of them (#824) red on its own stale check,
 which then failed three later runs; a `ci` test now ties that check's numbers
-to `shared/`, and the script lists merges over a failed check. Each later run
-checks whether those gates held and looks for the next gap.
+to `shared/`, and the script lists merges over a failed check. The one of 25
+Dec 2026 (#1035 to #1089) found account deletion had missed four tables added
+over a month, each in a reviewed PR; `convex/accountTables.test.ts` now makes
+every table say what deletion does with it. Each later run checks whether
+those gates held and looks for the next gap.
 
 ## 1. Gather the data
 

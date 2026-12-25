@@ -2,7 +2,7 @@ import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native"
 import { crossLanes, fanMarks, sweepAim, avalancheLanes, BOULDER_RADIUS, flightOf, flyHigh, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecFor, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap, type Shot, isMiniKind, plainKind } from "@shared/plains";
 import { plains as colours } from "../palette";
 import { THROW_FOLLOW_MS } from "./monsterPose";
-import { MONSTER_ART, SPOIL_ART, SUGAR_CUBE } from "./plainsArt";
+import { MONSTER_ART, SPOIL_ART, SUGAR_CUBE, LIT_LAMP } from "./plainsArt";
 import { depthOf, laneOnScreen, TILT, type PlainsCamera } from "./plainsCamera";
 import { Streak } from "./fxParts";
 import { warned } from "./warned";
@@ -27,6 +27,8 @@ const SHOT_ART: Partial<Record<MonsterKind, ShotArt>> = {
   "idol-fire": { source: SPOIL_ART["wisp-ember"], size: 0.6, leaf: false },
   "temple-idol": { source: BOULDER, size: 0.62, leaf: false },
   "cellar-kettle": { source: SUGAR_CUBE, size: 0.42, leaf: false },
+  "quarry-lantern": { source: LIT_LAMP, size: 0.62, leaf: false },
+  "quarry-lantern-blue": { source: LIT_LAMP, size: 0.7, leaf: false },
   "temple-idol-angry": { source: SPOIL_ART["wisp-ember"], size: 0.75, leaf: false },
   "fuse-sprite": { source: SPOIL_ART["wisp-ember"], size: 0.36, leaf: false },
 };

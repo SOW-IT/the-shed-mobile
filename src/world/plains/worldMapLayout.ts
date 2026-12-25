@@ -4,7 +4,7 @@ import type { PlainsMap } from "../../../shared/plains";
 /**
  * Maps not on the World map: those still closed, which both servers refuse as well (shared/closedPlaces.ts).
  */
-export const OFF_MAP = ["temple", "cellar", ...CLOSED_PLACES] as const satisfies readonly PlainsMap[];
+export const OFF_MAP = ["temple", "cellar", "quarry", ...CLOSED_PLACES] as const satisfies readonly PlainsMap[];
 export type MapPlace = "garden" | Exclude<PlainsMap, (typeof OFF_MAP)[number]>;
 export const isMapPlace = <P extends "garden" | PlainsMap>(place: P): place is Extract<P, MapPlace> => !(OFF_MAP as readonly string[]).includes(place);
 type At = { x: number; y: number };

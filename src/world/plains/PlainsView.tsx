@@ -2860,6 +2860,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1, overflow: "hidden", backgroundColor: colours.fieldSpot },
   temple: { backgroundColor: colours.templeEdge },
   cellar: { backgroundColor: colours.cellarEdge },
+  quarry: { backgroundColor: colours.quarryEdge },
   hidden: { opacity: 0 },
   stickRing: { position: "absolute", width: STICK_RADIUS * 2, height: STICK_RADIUS * 2, borderRadius: STICK_RADIUS, backgroundColor: colours.well, borderWidth: 1.5, borderColor: colours.ring },
   stickKnob: { position: "absolute", width: 40, height: 40, borderRadius: 20, backgroundColor: colours.knob },
@@ -2983,4 +2984,4 @@ const styles = StyleSheet.create({
   dotMe: { position: "absolute", width: 10, height: 10, borderRadius: 5, backgroundColor: colours.exp, borderWidth: 1.5, borderColor: garden.ink },
 });
 
-const EDGE: Record<DungeonPlace, (typeof styles)["temple" | "cellar"]> = { temple: styles.temple, cellar: styles.cellar };
+const EDGE: Record<DungeonPlace, (typeof styles)[DungeonPlace]> = { temple: styles.temple, cellar: styles.cellar, quarry: styles.quarry };
