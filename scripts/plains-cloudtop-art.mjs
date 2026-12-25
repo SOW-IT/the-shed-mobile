@@ -74,7 +74,7 @@ const path = stones.map(({ x, z }) => {
 }).join("");
 
 const drifts = snow.map((patch) => {
-  const lumps = Array.from({ length: 26 }, () => {
+  const lumps = Array.from({ length: 60 }, () => {
     const turn = random() * Math.PI * 2;
     const far = Math.sqrt(random()) * 0.86;
     return { x: patch.x + Math.cos(turn) * patch.rx * far, z: patch.z + Math.sin(turn) * patch.rz * far, size: 0.75 + random() * 0.5 };
@@ -82,6 +82,6 @@ const drifts = snow.map((patch) => {
   return `<ellipse cx="${px(patch.x)}" cy="${pz(patch.z) + 6}" rx="${patch.rx * across}" ry="${patch.rz * down}" fill="${SHADE}" opacity="0.6"/><ellipse cx="${px(patch.x)}" cy="${pz(patch.z)}" rx="${patch.rx * across}" ry="${patch.rz * down}" fill="#d5dff8"/>${puffs(lumps, 0.42, "#c9d5f4", 5)}${puffs(lumps, 0.38, SOFT)}`;
 }).join("");
 
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="display:block"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4d62ad"/><stop offset="0.3" stop-color="#6f93d8"/><stop offset="1" stop-color="#8fc0ec"/></linearGradient><mask id="land" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}">${land}</mask></defs>${sky}${stars}${puffs(shore, 0.92, INK, 13)}${puffs(shore, 0.86, SHADE, 13)}${puffs(shore, 0.9, INK)}${puffs(shore, 0.82, RIM)}<g mask="url(#land)"><rect width="${width}" height="${height}" fill="${GROUND}"/>${swells}${puffs(shore, 0.72, RIM)}${puffs(shore, 0.42, "#edf2ff", -4)}</g>${curls}${path}${drifts}</svg>`;
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="display:block"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4d62ad"/><stop offset="0.3" stop-color="#5579cc"/><stop offset="1" stop-color="#5f9be0"/></linearGradient><mask id="land" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}">${land}</mask></defs>${sky}${stars}${puffs(shore, 0.92, INK, 13)}${puffs(shore, 0.86, SHADE, 13)}${puffs(shore, 0.9, INK)}${puffs(shore, 0.82, RIM)}<g mask="url(#land)"><rect width="${width}" height="${height}" fill="${GROUND}"/>${swells}${puffs(shore, 0.72, RIM)}${puffs(shore, 0.42, "#edf2ff", -4)}</g>${curls}${path}${drifts}</svg>`;
 
 await drawPictures([{ name: "field-cloudtop.jpg", svg, width, height }]);

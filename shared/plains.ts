@@ -1450,7 +1450,7 @@ const LISTED_BEFORE: Record<ListedKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.5,
     spoil: { id: "bottled-thunder", chance: 0.025 },
     gait: "float",
-    move: { kind: "star", windupMs: 1000, flightMs: 250, gapMs: { min: 5000, max: 7500 }, triggerRange: 3.4, reach: 3, radius: 0.8, damage: { min: 180, max: 199 }, knockback: 1, rays: { count: 6, at: [1.5, 3] } },
+    move: { kind: "star", windupMs: 1000, flightMs: 250, gapMs: { min: 5000, max: 7500 }, triggerRange: 3.4, reach: 3.4, radius: 0.7, damage: { min: 180, max: 199 }, knockback: 1, rays: { count: 6, at: [2, 3.4] } },
   },
   // The Metro 4's boss (docs/plains/plans/metro.md, "The Runaway Engine"): it laps its loop clockwise and stops at each
   // corner to vent steam (its stomp), throws coal at anyone far off, and a lever thrown as it comes runs it into a
@@ -1881,7 +1881,7 @@ export const isSpoilId = (id: string): id is SpoilId => Object.hasOwn(SPOILS, id
 const PLAINS_REGIONS = ["plains", "forest", "beach", "highlands", "ruins", "mountains", "desert"] as const;
 type PlainsRegion = (typeof PLAINS_REGIONS)[number];
 const regionOf = (map: PlainsMap): PlainsRegion => PLAINS_REGIONS.find((region) => map.startsWith(region)) ?? "plains";
-/** Whether the phone draws grass tufts, flowers and butterflies on a map: not on The Desert's sand, nor The Metro's tiles. */
+/** Whether the phone draws grass tufts, flowers and butterflies on a map: not on The Desert's sand, nor The Metro's tiles, nor The Cloudtop. */
 export const hasMeadow = (map: PlainsMap) => regionOf(map) !== "desert" && !map.startsWith("metro") && map !== "cloudtop" && !isDungeon(map);
 export const hasFence = (map: PlainsMap) => map !== "cloudtop" && !isDungeon(map);
 /** Whether birds fly over a map: not over The Metro, under ground. (The Caverns have none as they are dark.) */
@@ -2190,7 +2190,7 @@ const TREES_RUINS3 = [[-6.6, 2.4], [-13.4, 2.4], [6.6, -4.4], [13.4, -4.4], [6.6
 const TREES_OUTPOST = [[-0.6, 1.4]] as const;
 /** A switchback: three ledges, one above the next, joined at alternate ends by gaps in two long rock bands. */
 const PASS_ROAD = drawnLayout({ round: 2, w: 24, d: 20, crowd: 1.5, boxes: [[0, 5.5, 17, 2], [7, 12.5, 17, 2]] });
-const CLOUDTOP = drawnLayout({ round: 1, w: 34, d: 20, crowd: 1.45, ovals: [[10.5, 9.6, 3.8, 3.2], [23.5, 9.6, 3.8, 3.2], [0, 0, 5, 3.6], [34, 0, 5, 3.6], [0, 20, 6, 4.4], [34, 20, 6, 4.4]] });
+const CLOUDTOP = drawnLayout({ round: 1, w: 34, d: 20, crowd: 1.95, ovals: [[10.5, 9.6, 3.8, 3.2], [23.5, 9.6, 3.8, 3.2], [0, 0, 5, 3.6], [34, 0, 5, 3.6], [0, 20, 6, 4.4], [34, 20, 6, 4.4]] });
 /** Down one side of a rock spur from the north edge and back up the other. */
 const HORSESHOE = drawnLayout({ round: 2, w: 28, d: 16, crowd: 1.1, boxes: [[11, 0, 6, 10]] });
 /** The pass up the west side and, through a gap in its cliff, the Great Yeti's shelf, open fence to bottom for its avalanche. */
@@ -2748,7 +2748,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [{ to: "mountains1", ...CLOUDTOP.at(17, 19.2), side: "S", title: "The Mountains 1" }],
     signpost: { ...CLOUDTOP.at(20.4, 16.6), quests: "cloudtop" },
     trees: [],
-    snow: snowPatches([[0, -5.2, 3.2, 1.2], [-13.6, 1.6, 1.8, 2], [13.6, 1.6, 1.8, 2]]),
+    snow: snowPatches([[0, -5.2, 3.2, 1.2], [-15.2, 1.6, 1.4, 2], [15.2, 1.6, 1.4, 2]]),
     maxKillsPerMinute: 20,
   },
   temple: {

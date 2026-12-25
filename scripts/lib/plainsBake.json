@@ -120,8 +120,8 @@
     "image": "d7d353db9ebe29a0baefc0281ad212c937a2e59d23ba8462125344f33f8973b1"
   },
   "cloudtop": {
-    "input": "62f32ac2abb8d5a0095866f76abc72e643ea5fc00fce0bdd23d366ea7972d013",
-    "image": "cbbdd9bf26134a662d949725f76358e3df397f458ed75ee9099f66d931f6f498"
+    "input": "0d16ed1fe3b0b57f53abdf8ea703550b15cec88774f1cbaa88e6587fb89bfa90",
+    "image": "12fe0c14f7332bf6b5d8ad915214e8a464d84895bdc721bbf4fb5dbaf0348e62"
   },
   "temple": {
     "input": "bff430589eb6d1b3587b157337ef45a3beefa8df83b5441b3e1f57e8c35ad901",
@@ -131,7 +131,7 @@
     "input": "99f693eb281bc5cfbc56b33209806624d98813fbfc30ec3683b5cc609c179e1a",
     "image": "2a9303a3f8fbb29f92593b376d405786924e44f608edf64d6d90fedb17095253"
   },
-  "recipe": "c4d21b86cda9b4a658ec6e2ddc5a8738adb68e72acbed832a0ba66ba0ad92d40",
+  "recipe": "1d5afa93a840cc10db6d9f77b922793590057e0e945571e7098566b315e24156",
   "sources": {
     "green-snail": "07b04a8e80e2f9d5bf41a13260d960576ca3a6b5620d031d4a9fd818beb9d786",
     "green-snail-dying": "c73bc3b3063b27e43ee65e95212831d0c2cfee29de5e6331b46d53cd4595c5a9",

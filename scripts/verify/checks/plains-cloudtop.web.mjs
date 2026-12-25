@@ -95,6 +95,9 @@ try {
   await expect(page, "walked back to where it came in", walkTo(page, arrived, minusZ));
   await walkToGate(page, "cloudtop", "mountains1", "plains-portal-cloudtop");
   await inRoom(page, "The Mountains 1");
+  await page.waitForFunction(() => window.seen.ground?.art && !document.querySelector('[data-testid="plains-portal-mountains1"]'));
+  const settled = (await seen(page)).now + 2500;
+  await page.waitForFunction((at) => window.seen.now >= at, settled);
   await page.screenshot({ path: `${OUT}/plains-cloudtop-foot.png` });
   await walkToGate(page, "mountains1", "cloudtop", "plains-portal-mountains1");
   await inRoom(page, "The Cloudtop");

@@ -3071,7 +3071,7 @@ The rest of PR 3 of `docs/plains/plans/metro.md`'s build plan, after The Metro 2
 A second place to hunt from Lv. 70 to the cap, beside The Metro 3 and 4. `docs/plains/plans/cloudtop.md` has the
 choices behind it and the ones left for Daniel.
 
-- **The map** (`cloudtop`, Lv. 70-75): 34 by 20 (`drawnLayout`, round 1, `crowd` 1.45), a figure of eight round two
+- **The map** (`cloudtop`, Lv. 70-75): 34 by 20 (`drawnLayout`, round 1, `crowd` 1.95), a figure of eight round two
   holes of open sky, its corners cut off by sky too. No fence (`hasFence`), grass or trees. Three patches of soft cloud
   use `snow`, so they slow you to 0.7 as deep snow does.
 - **The way in**: a gate on The Mountains 1's top ledge, at its north-east. Teleport takes you there from the World map
@@ -3080,8 +3080,10 @@ choices behind it and the ones left for Daniel.
   of six bolts). HP and EXP come from the same ladders as every other map's, so it keeps the main road's pace within 15%
   (`plainsPace.test.ts` holds it as a branch).
 - **Mini boss**: the Big Cloud Lamb. No final boss, so its size is measured against The Mountains' Great Yeti.
-- **Quests**: five, as the band spans five levels. Together they pay 31 coins, about what The Metro 4's three do (30).
-- **Older apps**: their bundle has no `cloudtop`, so The Mountains 1's new gate isn't drawn for them and does nothing.
+- **Quests**: five, as the band spans five levels. Together they pay 31 coins, about what The Metro 4's three do (30), for 223 kills to
+  its 119: more quests, no more coins (15 Dec).
+- **Older apps**: their bundle has no `cloudtop`, so The Mountains 1's new gate isn't drawn for them. Standing on
+  it shows the travel ring and goes nowhere, as The Desert 3's stairs do.
 
 ## Next agent: start here
 
