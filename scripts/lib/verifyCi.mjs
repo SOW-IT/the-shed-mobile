@@ -54,11 +54,13 @@ const CANARY_AREA = "home";
  * so a full plan's slowest shard ran 15-19 min while the planner thought it
  * was about 10. By 17 Dec the 12-14 Dec table was a median 62 s off a
  * shard's checks (plains-map-layouts, at the usual 30, took 173-189).
+ * It is in two halves since 25 Dec: 125 each is half its 236 and a sign-in, until
+ * they are measured.
  */
 // Measured: each check's median of its newest 10 passing runs in 89 PR runs since 2026-12-18 (8697 rows), node scripts/check-seconds.mjs.
 export const CHECK_SECONDS = {
-  chase: 242, "plains-map-layouts": 236, hop: 199, "mahjong-landscape": 183, "spot-on": 165, mahjong: 146,
-  "plains-crystal-spider": 142, "plains-golem-king": 125, "game-over-back": 119, "plains-great-yeti": 119,
+  chase: 242, hop: 199, "mahjong-landscape": 183, "spot-on": 165, mahjong: 146,
+  "plains-crystal-spider": 142, "plains-map-layouts": 125, "plains-map-layouts-far": 125, "plains-golem-king": 125, "game-over-back": 119, "plains-great-yeti": 119,
   "plains-giant-monkey": 117, slicer: 115, "plains-metro-4": 110, "arcade-crowd": 109, "plains-flyers": 107,
   "cafe-stones": 103, "backyard-chat": 96, "plains-giant-bull": 95, "plains-outpost": 94, "guest-games": 88,
   "world-idle-commits": 87, "plains-skill-tree": 81, "plains-beach": 80, crossing: 76, guess: 76, "garden-chairs": 75,
