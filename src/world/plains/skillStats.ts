@@ -62,7 +62,7 @@ import {
   wormhole,
   type CastSkill,
   type Job,
-  type JobSkillId,
+  type JobSkillId, learnedCooldownOf, type LearnedJobSkills,
 } from "../../../shared/plainsJobs";
 import { BEAM, BEAM_TICKS, beamShare, GALE, galeShare, isUltimateId, RAGE, VEIL, type UltimateId } from "../../../shared/plainsUltimates";
 
@@ -406,9 +406,10 @@ export const classStats = (job: Job): Stat[] => [{ kind: "hp", value: percent(JO
 
 export const isRanged = (job: Job) => JOB_BASICS[job].shape === "ranged";
 
-export const statChanges = (id: CastSkill, at: number, max: number): StatChange[] => {
-  const now = at > 0 ? statsOf(id, at) : [];
-  const next = at < max ? statsOf(id, at + 1) : [];
+export const statChanges = (id: CastSkill, at: number, max: number, learned: LearnedJobSkills = []): StatChange[] => {
+  const mastered = (rank: number) => statsOf(id, rank).map((stat) => (stat.kind === "cooldown" ? { ...stat, value: seconds(learnedCooldownOf(learned, id, rank)) } : stat));
+  const now = at > 0 ? mastered(at) : [];
+  const next = at < max ? mastered(at + 1) : [];
   const kinds = [...(next.length > 0 ? next : now)].map((stat) => stat.kind);
   return kinds.map((kind) => ({ kind, now: now.find((stat) => stat.kind === kind)?.value ?? null, next: next.find((stat) => stat.kind === kind)?.value ?? null }));
 };

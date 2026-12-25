@@ -3430,6 +3430,18 @@ describe("upgrades in the room (docs/adr/0026)", () => {
     });
   });
 
+  test("the welcome lists a mastery only to a phone that knows the fourteenth round", async () => {
+    const MASTER: Joined = { name: "Mage M", look: LOOK, level: 75, exp: 0, batch: 1, spoils: {}, job: "mage", classRanks: [{ id: "twinclaw", level: 5 }, { id: "tripleclaw", level: 5 }, { id: "clawbarrage", level: 5 }, { id: "endlessclaws", level: 2 }], gear: {}, equipped: { sword: "starter-sword", helmet: null, body: null } };
+    for (const [upgradeSet, knows] of [[14, true], [13, false]] as const) {
+      const { room, to } = setup({ joined: () => MASTER });
+      room.open("a");
+      await room.message("a", JSON.stringify({ t: "hello", token: "ok:a", appVersion: CLASS_MIN_APP_VERSION, upgrades: true, upgradeSet }));
+      const welcome = JSON.stringify(to("a").find((m) => m.t === "welcome"));
+      expect(welcome.includes("endlessclaws"), String(upgradeSet)).toBe(knows);
+      expect(welcome).toContain("clawbarrage");
+    }
+  });
+
   describe("the thirteenth round: the Warrior's fourth skill", () => {
     // Cleave, Charge, Iron Wall at the top; Leap from Lv. 20, Guardian Leap and Last Stand under it.
     const WARRIOR: Joined = { name: "Warrior W", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "warrior", classRanks: [{ id: "cleave", level: 5 }, { id: "rush", level: 5 }, { id: "ironwall", level: 5 }, { id: "leap", level: 5 }, { id: "guardianleap", level: 5 }, { id: "laststand", level: 1 }], jobSince: 900_000 };
