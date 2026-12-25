@@ -12,6 +12,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ConvexHttpClient } from "convex/browser";
 import { seedTarget } from "./lib/seedTarget.mjs";
 import { seedInstant } from "./lib/stableFrames.mjs";
 import {
@@ -33,6 +34,7 @@ const target = seedTarget({
   env: process.env,
   envFile: ENV_FILE === null ? null : readFileSync(ENV_FILE, "utf8"),
   envLocal: existsSync(".env.local") ? readFileSync(".env.local", "utf8") : null,
+  dotEnv: existsSync(".env") ? readFileSync(".env", "utf8") : null,
 });
 if (!target.local) {
   console.error(`The seed empties the backend it runs against, so it only runs against a local one. Refusing: ${target.why}.`);
@@ -52,7 +54,14 @@ const convex = (args, stdout = "ignore", timeout = undefined) =>
 // tried once more, so a stall costs minutes and not the job's whole limit.
 const IMPORT_LIMIT_MS = 120_000;
 
-const run = (fn, args, identity) => {
+// A backend named by URL and admin key (verify's) is called from this process: `convex run` starts the CLI
+// afresh for each of the seed's forty-odd calls, about a second each. The CI sweep's anonymous one has no key here.
+const run = async (fn, args, identity) => {
+  if (target.url && target.adminKey) {
+    const client = new ConvexHttpClient(target.url, { logger: false });
+    client.setAdminAuth(target.adminKey, identity ? { email: identity, subject: identity, issuer: "sweep" } : undefined);
+    return await client.function(fn, undefined, args);
+  }
   const out = convex(
     ["run", fn, JSON.stringify(args), ...(identity ? ["--identity", JSON.stringify({ email: identity, subject: identity, issuer: "sweep" })] : [])],
     "pipe"
@@ -102,38 +111,38 @@ const schema = readFileSync("convex/schema.ts", "utf8");
 const hasTable = (table) => new RegExp(`^\\s*${table}: defineTable\\(`, "m").test(schema);
 importTables(bulkRows({ now, year, hasTable, versionedBoards: schema.includes("by_game_and_version_and_score"), classRanks: schema.includes("classRanks:") }), "--replace-all");
 
-run("admin:seed", { adminEmail: admin });
-run("admin:upsertDepartment", { year, name: "Marketing", division: "Engagement", headEmail: staff }, admin);
-run("admin:setStaffProfile", { year, email: staff, roles: ["Head of Department"], department: "Marketing" }, admin);
-run("admin:upsertDepartment", { year, name: "Finance", division: "Governance", headEmail: finance }, admin);
-run("admin:setStaffProfile", { year, email: finance, roles: ["Head of Department"], department: "Finance" }, admin);
-run("admin:setBudgetManager", { year, email: finance }, admin);
-run("admin:upsertUniversity", { year, name: UNSW }, admin);
-run("admin:setStaffProfile", { year, email: leader, roles: ["Student Leader"], university: UNSW }, admin);
+await run("admin:seed", { adminEmail: admin });
+await run("admin:upsertDepartment", { year, name: "Marketing", division: "Engagement", headEmail: staff }, admin);
+await run("admin:setStaffProfile", { year, email: staff, roles: ["Head of Department"], department: "Marketing" }, admin);
+await run("admin:upsertDepartment", { year, name: "Finance", division: "Governance", headEmail: finance }, admin);
+await run("admin:setStaffProfile", { year, email: finance, roles: ["Head of Department"], department: "Finance" }, admin);
+await run("admin:setBudgetManager", { year, email: finance }, admin);
+await run("admin:upsertUniversity", { year, name: UNSW }, admin);
+await run("admin:setStaffProfile", { year, email: leader, roles: ["Student Leader"], university: UNSW }, admin);
 // Two of the forty are campus leaders, so Possible duplicates has staff to
 // match members against (it only suggests for people with a role).
 for (const { email } of DUPLICATE_STAFF) {
-  run("admin:setStaffProfile", { year, email, roles: ["Student Leader"], university: UNSW }, admin);
+  await run("admin:setStaffProfile", { year, email, roles: ["Student Leader"], university: UNSW }, admin);
 }
 
 // The event is on for the whole of a verify run, and checks run against the
 // real clock: ending an hour after `now` (the top of the next hour) ended it
 // before a full run's after-phase checks, and the roll call hid "Add guest".
-const eventId = run(
+const eventId = await run(
   "events:create",
   { name: "Sweep weekly", dateStart: now - HOUR, dateEnd: now + 6 * HOUR, subgroups: [UNSW] },
   leader
 );
-const memberId = run("attendanceMembers:create", { name: "Sweep Member", metadata: { Campus: UNSW } }, leader);
-run("attendance:signIn", { eventId, memberId }, leader);
+const memberId = await run("attendanceMembers:create", { name: "Sweep Member", metadata: { Campus: UNSW } }, leader);
+await run("attendance:signIn", { eventId, memberId }, leader);
 // Possible duplicates: members who match someone on staff, and members who
 // match each other. The pairs are worked out by a nightly job, run here.
 for (const { name, campus } of DUPLICATE_MEMBERS) {
-  run("attendanceMembers:create", { name, ...(campus ? { metadata: { Campus: campus } } : {}) }, leader);
+  await run("attendanceMembers:create", { name, ...(campus ? { metadata: { Campus: campus } } : {}) }, leader);
 }
-run("memberPairSuggestions:rebuild", {});
-run("requests:submit", { description: "Sweep reimbursement", amount: 42 }, staff);
-const checkInToken = run("checkIn:enable", { eventId }, leader);
+await run("memberPairSuggestions:rebuild", {});
+await run("requests:submit", { description: "Sweep reimbursement", amount: 42 }, staff);
+const checkInToken = await run("checkIn:enable", { eventId }, leader);
 // The calendar shows deadlines and an entry running over several days.
 // The week view only draws the week it's on, so there are two deadlines, three
 // hours before `now` and a day after it: screens opened within a day of the
@@ -143,15 +152,15 @@ const checkInToken = run("checkIn:enable", { eventId }, leader);
 // block on the other six days. Three hours back keeps the earlier one clear of
 // "Sweep weekly", so neither is squeezed into half a day's column.
 for (const [name, at] of [["Sweep deadline", now + DAY], ["Sweep deadline today", now - 3 * HOUR]]) {
-  run("calendar:addEntry", { name, dateStart: at, dateEnd: at, due: "time" }, staff);
+  await run("calendar:addEntry", { name, dateStart: at, dateEnd: at, due: "time" }, staff);
 }
-run("calendar:addEntry", { name: "Sweep camp", dateStart: now, dateEnd: now + 2 * DAY }, staff);
+await run("calendar:addEntry", { name: "Sweep camp", dateStart: now, dateEnd: now + 2 * DAY }, staff);
 
 // A saved devotional for the editor's screenshots, and an empty day beside it.
 // Days in the past, so the device's time zone can't make either one "future".
 const devotionalDate = sydneyDay(now, DEVOTIONAL_DAYS.single);
 const devotionalEmptyDate = sydneyDay(now, DEVOTIONAL_DAYS.empty);
-run(
+await run(
   "devotionals:save",
   { date: devotionalDate, passage: "John 15:1-17", notes: "Remain in the vine.", prayerPoints: "For the campus teams.", base: null },
   admin
@@ -164,7 +173,7 @@ run(
 // invited person gets the notification too.
 let devotionalGroupId;
 if (hasTable("devotionalGroups")) {
-  ({ groupId: devotionalGroupId } = run(
+  ({ groupId: devotionalGroupId } = await run(
     "devotionalGroups:create",
     {
       name: DEVOTIONAL_GROUP.name,
@@ -175,7 +184,7 @@ if (hasTable("devotionalGroups")) {
     admin
   ));
   importTables(devotionalGroupRows(now, devotionalGroupId), "--replace");
-  for (const email of DEVOTIONAL_GROUP.invited) run("devotionalGroups:invite", { groupId: devotionalGroupId, email }, admin);
+  for (const email of DEVOTIONAL_GROUP.invited) await run("devotionalGroups:invite", { groupId: devotionalGroupId, email }, admin);
 }
 
 // A week of the World's chat, for the log's older pages. Its lines need a
@@ -183,8 +192,8 @@ if (hasTable("devotionalGroups")) {
 // then replace the ones their visit wrote.
 if (hasTable("worldChat")) {
   const visitor = "sweep.person0@sow.org.au";
-  const { roomId, memberId } = run("world:join", {}, visitor);
-  run("world:leave", {}, visitor);
+  const { roomId, memberId } = await run("world:join", {}, visitor);
+  await run("world:leave", {}, visitor);
   importTables(chatHistoryRows(now, { roomId, memberId }), "--replace");
 }
 
@@ -193,8 +202,8 @@ if (hasTable("worldChat")) {
 // 64 (`?storeBuild=64`) gets the blocker. Apps that send no build, as every
 // other check's does, are unaffected.
 if (schema.includes("minimumBuild:")) {
-  run("appInstalls:recordStoreVersion", { platform: "ios", version: "2.14.90" });
-  run("appInstalls:setUpdatePolicy", { platform: "ios", minimumBuild: 65 });
+  await run("appInstalls:recordStoreVersion", { platform: "ios", version: "2.14.90" });
+  await run("appInstalls:setUpdatePolicy", { platform: "ios", minimumBuild: 65 });
 }
 
 const seeded = {
