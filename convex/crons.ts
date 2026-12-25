@@ -35,6 +35,8 @@ crons.cron("church map locations", "8 17 * * *", internal.churches.locateAll, { 
 
 crons.cron("weekly insights nightly build", "30 16 * * *", internal.weeklyInsights.rebuildAll, { nightly: true });
 
+crons.cron("keep the list of TWIGs and PPNs", "52 16 * * *", internal.sowEvents.keepSowEvents, {});
+
 crons.cron("purge old app errors", "45 17 * * *", internal.appErrors.purgeOld, {});
 
 crons.cron("recount attendance members", "15 17 * * *", internal.memberCount.recount, { nightly: true });

@@ -149,15 +149,19 @@ Everyone counts; people with no staff profile are noted, never flagged.
 
 ## The query
 
-`convex/sowInsights.ts` computes on each read. There's no snapshot or cron:
-prod has about 40 TWIG/PPN events and 1,500 sign-ins. It reads every event,
-newest first (`MAX_EVENTS`, so if the cap is ever reached it's the oldest that
-drop off), keeps the ones the tags make TWIG or PPN, and lists every staff
-year that has one of that kind (plus the current year) in the picker. It
-reads their sign-ins (`attendance.by_event`) and resolves people with the
-weekly Insights' `resolvePeople`, by staff year. It's reactive, so a sign-in shows straight
-away. If it ever gets slow, precompute per staff year the way
-`weeklyInsightViews` does.
+`convex/sowInsights.ts` computes on each read: there's no snapshot, so a
+sign-in shows straight away. Prod has about 40 TWIG/PPN events and 1,500
+sign-ins. The events come from `sowEvents`, a short list of the TWIGs and PPNs
+that every change to an event or a tag keeps in step (`convex/sowEvents.ts`);
+reading every event to find them was about 40% of what opening the tab read, on
+made-up data the size of prod. A
+daily job builds the list if there is none (until then every event is read) and
+checks all of it on Mondays; after restoring a backup or editing events in the
+Convex dashboard, run `sowEvents:keepSowEvents` with `{"force": true}`. The years in the picker are the staff years that
+have one of that kind, plus the current year. Then it reads the sign-ins of the
+events it needs (`attendance.by_event`) and resolves people with the weekly
+Insights' `resolvePeople`, by staff year. If it ever gets slow, precompute per
+staff year the way `weeklyInsightViews` does.
 
 `regularShare` and `followUpMisses` come from the weekly Insights settings
 (`weeklyInsights:setSettings`).

@@ -3,7 +3,7 @@ import { SOW_SUBGROUP, tagListOf, type TagList } from "./rollcall";
 import { dayLabel, type WeeklyPerson } from "./weeklyInsights";
 import { round1 } from "./numbers";
 
-type SowMode = "twig" | "ppn";
+export type SowMode = "twig" | "ppn";
 
 type SowTab = { key: string; label: string; picker: "range" | "years"; pickerTitle?: string; campusPicker?: boolean };
 
@@ -18,6 +18,7 @@ export const isSowMode = (key: string): key is SowMode => key === "twig" || key 
 
 const TWIG_TAG_NAME = "TWIG";
 const PPN_TAG_NAME = "PPN";
+export const marksSowEvents = (tagName: string) => tagName === TWIG_TAG_NAME || tagName === PPN_TAG_NAME;
 
 export type SowEvent = { id: string; name: string; at: number; people: string[] };
 
