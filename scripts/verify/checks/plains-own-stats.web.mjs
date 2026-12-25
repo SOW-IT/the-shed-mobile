@@ -126,9 +126,9 @@ const walkClearOfGate = async (page) => {
 };
 
 /**
- * Locks on to a monster, standing clear of the signpost: beside it, the sign takes the tap on you, and each retry went
- * back to the monster there (#1148's CI run opened no card in five taps). Walks by the room's way round the trees, and
- * gives up on one it can't get a tap on, such as one under the HUD at the map's edge, for the next nearest.
+ * Locks on to a monster, standing clear of the signpost: beside it, the sign can take the tap on you, and you start
+ * beside it. Gives up on a monster it can't get a tap on, such as one behind a tree or under the HUD at the map's edge,
+ * for the next nearest.
  */
 const lockAMonster = async (page) => {
   const { signpost } = (await plainsGround()).PLAINS.plains1;
@@ -137,11 +137,11 @@ const lockAMonster = async (page) => {
   const sightArgs = { ...VIEWPORT, k: plainsScale(stage.width, stage.height), tilt: TILT, within: LOCK_WITHIN };
   const until = Date.now() + LOCK_LIMIT_MS;
   let steps = 0;
-  for (let tries = 1; Date.now() < until; ) {
+  for (let tries = 1; tries <= 2 * TRIES && Date.now() < until; ) {
     const { me, monsters } = await page.evaluate(() => ({ me: window.walkMe, monsters: window.walkMonsters }));
     const sight = me ? await page.evaluate(monsterInView, sightArgs) : null;
     if (!sight) {
-      await page.getByTestId("plains-me").waitFor({ state: "attached", timeout: 2000 }).catch(() => {});
+      await page.waitForFunction(() => window.walkMe && document.querySelector('[data-testid="plains-me"]'), null, { timeout: 2000 }).catch(() => {});
       continue;
     }
     const leaving = byTheSign(me);
@@ -175,7 +175,7 @@ const lockAMonster = async (page) => {
     }
     tries += 1;
   }
-  throw new Error(`locked no monster in ${LOCK_LIMIT_MS / 1000} s, ${steps} steps`);
+  throw new Error(`locked no monster in ${2 * TRIES} taps or ${LOCK_LIMIT_MS / 1000} s, after ${steps} steps`);
 };
 
 // What else takes a tap near you: each monster's body, and the map's signpost, whose board opens its quests when
