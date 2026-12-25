@@ -51,6 +51,7 @@ import {
   currentStaffYear,
   DELEGATION_QUERY_LIMIT,
   findProfileForYear,
+  getApprovers,
   getDepartment,
   getProfile,
   getYearSettings,
@@ -1578,10 +1579,29 @@ const canEditFinanceSettings = async (
   ctx: QueryCtx,
   year: number,
 ): Promise<boolean> => {
-  const callerEmail = await requireEmail(ctx);
+  await requireEmail(ctx);
   const caller = await optionalProfile(ctx);
-  if (caller && (await isAdminProfile(ctx, caller.profile))) return true;
-  return (await financeHeadEmail(ctx, year)) === callerEmail;
+  if (!caller) return false;
+  if (await isAdminProfile(ctx, caller.profile)) return true;
+  return (await financeHeadEmail(ctx, year)) === caller.email;
+};
+
+// The Director a year's stand-ins are for: that year's, or the year before's until it has one.
+const directorForStandIns = async (ctx: QueryCtx, year: number): Promise<string | null> =>
+  (await getApprovers(ctx, year, "")).directorEmail ??
+  (await getApprovers(ctx, year - 1, "")).directorEmail ??
+  null;
+
+const callerIsAdmin = async (ctx: QueryCtx): Promise<boolean> => {
+  const caller = await optionalProfile(ctx);
+  return caller !== null && (await isAdminProfile(ctx, caller.profile));
+};
+
+const requireMaySetStandInFor = async (ctx: QueryCtx, year: number, email: string): Promise<void> => {
+  const director = await directorForStandIns(ctx, year);
+  if (director && sameEmail(director, email) && !(await callerIsAdmin(ctx))) {
+    throw new ConvexError("Only admins set the Director's stand-in.");
+  }
 };
 
 const requireFinanceSettingsEditor = async (
@@ -1599,23 +1619,26 @@ const financeSettingsViewer = async (
   year: number,
 ): Promise<boolean> => {
   if (await canEditFinanceSettings(ctx, year)) return true;
-  const callerEmail = await requireEmail(ctx);
-  const head = await financeHeadEmail(ctx, year);
-  if (head && (await actAsEmails(ctx, year, callerEmail)).has(head)) return true;
   const caller = await optionalProfile(ctx);
-  return (
-    !!caller &&
-    isMemberOfDepartment(
-      caller.profile,
-      (await teamsFor(ctx, caller.year)).finance,
-    )
+  if (!caller) return false;
+  const head = await financeHeadEmail(ctx, year);
+  if (head && (await actAsEmails(ctx, year, caller.email)).has(head)) return true;
+  return isMemberOfDepartment(
+    caller.profile,
+    (await teamsFor(ctx, caller.year)).finance,
   );
 };
 
 // canSetDelegations always equals canEdit; released apps still read it.
 export const financeSettingsRole = query({
   args: { year: v.number() },
-  returns: v.object({ canView: v.boolean(), canEdit: v.boolean(), canSetDelegations: v.boolean() }),
+  returns: v.object({
+    canView: v.boolean(),
+    canEdit: v.boolean(),
+    canSetDelegations: v.boolean(),
+    // The Director, for an editor who isn't an admin: only admins set their stand-in.
+    adminsSetStandInFor: v.optional(v.string()),
+  }),
   handler: async (ctx, args) => {
     if ((await optionalEmail(ctx)) === null)
       return { canView: false, canEdit: false, canSetDelegations: false };
@@ -1635,7 +1658,14 @@ export const financeSettingsRole = query({
         canSetDelegations: canEdit && roleSees,
       };
     }
-    return { canView, canEdit, canSetDelegations: canEdit };
+    const director =
+      canEdit && !(await callerIsAdmin(ctx)) ? await directorForStandIns(ctx, args.year) : null;
+    return {
+      canView,
+      canEdit,
+      canSetDelegations: canEdit,
+      ...(director ? { adminsSetStandInFor: director } : {}),
+    };
   },
 });
 
@@ -1836,6 +1866,7 @@ export const addDelegation = mutation({
     if (fromEmail === toEmail) {
       throw new ConvexError("Pick two different people.");
     }
+    await requireMaySetStandInFor(ctx, args.year, fromEmail);
     if (!(await getProfile(ctx, fromEmail, args.year))) {
       throw new ConvexError(`${fromEmail} has no profile for ${args.year}.`);
     }
@@ -1865,7 +1896,10 @@ export const removeDelegation = mutation({
   handler: async (ctx, args) => {
     const row = await ctx.db.get("approverDelegations", args.id);
     await requireFinanceSettingsEditor(ctx, row?.year ?? currentStaffYear(), "remove delegations");
-    if (row) await ctx.db.delete("approverDelegations", args.id);
+    if (row) {
+      await requireMaySetStandInFor(ctx, row.year, row.fromEmail);
+      await ctx.db.delete("approverDelegations", args.id);
+    }
     return null;
   },
 });

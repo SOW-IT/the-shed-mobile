@@ -71,6 +71,8 @@ export default defineSchema({
     avatarId: v.optional(v.id("_storage")),
     reminderEmails: v.optional(v.boolean()),
     devotionalReminders: v.optional(v.boolean()),
+    // Devotional group invites sent on their latest Sydney day of inviting.
+    devotionalInvites: v.optional(v.object({ day: v.string(), sent: v.number() })),
     // Set by account.wipe on its first pass: what stands in for the email on World reports, the same for every
     // pass and for a second wipe of the same account. Gone with the row.
     deletionTag: v.optional(v.string()),
@@ -628,6 +630,9 @@ export default defineSchema({
     equipped: v.optional(v.object({ sword: v.optional(v.string()), helmet: v.optional(v.string()), body: v.optional(v.string()) })),
     potions: v.optional(v.record(v.string(), v.number())),
     potionSlot: v.optional(v.string()),
+    temple: v.optional(v.object({ day: v.string(), wins: v.number() })),
+    cellar: v.optional(v.object({ day: v.string(), wins: v.number() })),
+    quarry: v.optional(v.object({ day: v.string(), wins: v.number() })),
     hp: v.optional(v.number()),
     restSince: v.optional(v.number()),
     visits: v.optional(v.array(v.object({ visit: v.number(), batch: v.number(), map: v.string(), at: v.number() }))),
@@ -675,6 +680,27 @@ export default defineSchema({
   })
     .index("by_partyId", ["partyId"])
     .index("by_userId", ["userId"])
+    .index("by_email", ["email"]),
+
+  plainsDungeonRuns: defineTable({
+    dungeon: v.optional(v.union(v.literal("temple"), v.literal("cellar"), v.literal("quarry"))),
+    leaderId: v.string(),
+    level: v.number(),
+    size: v.number(),
+    status: v.union(v.literal("asking"), v.literal("running"), v.literal("over"), v.literal("off")),
+    expiresAt: v.number(),
+    roomId: v.optional(v.id("worldRooms")),
+    off: v.optional(v.object({ why: v.union(v.literal("calledOff"), v.literal("timedOut")), name: v.string() })),
+  }).index("by_roomId", ["roomId"]),
+
+  plainsDungeonMembers: defineTable({
+    runId: v.id("plainsDungeonRuns"),
+    userId: v.string(),
+    email: v.string(),
+    name: v.string(),
+    ready: v.boolean(),
+  })
+    .index("by_runId", ["runId"])
     .index("by_email", ["email"]),
 
   // Head to head per pair and game, from 2 Dec 2026 on: each Café game kind
@@ -1136,6 +1162,7 @@ export default defineSchema({
     ])
     .index("by_announcement_and_read", ["announcementId", "read"])
     .index("by_request", ["requestId"])
+    .index("by_grievance", ["grievanceId"])
     .index("by_devotionalGroup", ["devotionalGroupId"]),
 
   announcements: defineTable({
@@ -1262,7 +1289,9 @@ export default defineSchema({
     // The last reminder someone sent by hand to finish it (see eventSubForms.remind).
     nudgedAt: v.optional(v.number()),
     nudgedBy: v.optional(v.string()),
-  }).index("by_eventRequest_and_kind", ["eventRequestId", "kind"]),
+  })
+    .index("by_eventRequest_and_kind", ["eventRequestId", "kind"])
+    .index("by_submittedBy", ["submittedBy"]),
 
   eventRequestEvents: defineTable({
     eventRequestId: v.id("eventRequests"),

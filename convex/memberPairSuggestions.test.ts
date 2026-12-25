@@ -303,6 +303,23 @@ describe("suggested member pairs", () => {
     ).rejects.toThrow(/no longer exists/);
   });
 
+  test("a dismissed pair's sign-ins aren't read again each night", async () => {
+    const s = await setup();
+    const a = await s.onCampus("Hana Doe");
+    const b = await s.onCampus("Hana Doe");
+    for (let i = 0; i < 30; i++) await s.signIn(await s.event(i), a, i);
+    const [memberA, memberB] = a < b ? [a, b] : [b, a];
+    const docsRead = () =>
+      s.t.run(async (ctx) => {
+        const before = await ctx.meta.getTransactionMetrics();
+        await ctx.runMutation(internal.memberPairSuggestions.writePairs, { builtAt: Date.now(), pairs: [{ memberA, memberB }] });
+        return (await ctx.meta.getTransactionMetrics()).documentsRead.used - before.documentsRead.used;
+      });
+    expect(await docsRead()).toBeGreaterThanOrEqual(30);
+    await s.admin.mutation(api.memberPairSuggestions.dismiss, { memberA, memberB });
+    expect(await docsRead()).toBe(1);
+  });
+
   test("the nightly metrics build schedules the pair build", async () => {
     const s = await setup();
     await s.t.mutation(internal.attendanceMetrics.recomputeAll, {});

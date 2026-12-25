@@ -1,3 +1,4 @@
+// @module-tag simulation
 // Worlds 1-15; glider.worlds-16-30.test.ts has the rest. Split out of glider.test.ts so CI's test shards can run it alongside the rest.
 import { describe, expect, test } from "vitest";
 import { perfectRun } from "./gliderTestPilots";

@@ -178,7 +178,7 @@
     },
     "attendance": {
       "files": [
-        "convex/{attendance*,events,eventGuests,checkIn,memberCount,memberPairSuggestions,memberRoles,mergeSuggestions,rollCallOrder,rosterHistory,staffMembers,twigAbsences}.ts",
+        "convex/{attendance*,events,eventGuests,checkIn,checkInBackfill,memberCount,memberPairSuggestions,memberRoles,mergeSuggestions,rollCallOrder,rosterHistory,staffMembers,twigAbsences}.ts",
         "shared/{rollcall*,attendanceMemberMeta,attendanceTags,checkIn*,eventGuests,memberMerge,memberRole,mergeSuggestions,rollCallLikelihood,twigAbsence}.ts",
         "src/app/(tabs)/attendance.tsx",
         "src/app/attendance/**",
@@ -328,7 +328,6 @@
     },
     "games": {
       "files": [
-        "assets/images/arcade/flap-*.png",
         "convex/{gameScores,gameScoreData,gameCharacters,gamePlayers}.ts",
         "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory,cafeAlike,cafeStones}.ts",
         "src/app/games/**",
@@ -449,6 +448,30 @@
         "/games/runner?preview=wide"
       ]
     },
+    "games-flappy": {
+      "narrows": [
+        "games"
+      ],
+      "files": [
+        "assets/images/arcade/flap-*.png",
+        "src/components/games/FlappyGame.tsx",
+        "src/lib/games/flappy*.ts"
+      ],
+      "routes": [
+        "/games/flappy",
+        "/games/flappy?preview=green",
+        "/games/flappy?preview=orange",
+        "/games/flappy?preview=purple"
+      ],
+      "checks": [
+        "game-interrupts",
+        "game-leaderboard-button",
+        "game-over-back",
+        "guest-games",
+        "leaderboard-in-game",
+        "status-bar-after-game"
+      ]
+    },
     "games-shooter": {
       "narrows": [
         "games"
@@ -533,6 +556,7 @@
         "/games/hop?preview=summit"
       ],
       "checks": [
+        "game-pieces",
         "hop",
         "hop-scroll"
       ]
@@ -620,6 +644,7 @@
         "/games/snakes?preview=long"
       ],
       "checks": [
+        "game-pieces",
         "snakes"
       ]
     },
@@ -770,6 +795,7 @@
         "/games/stack?autoplay=40"
       ],
       "checks": [
+        "game-pieces",
         "stack"
       ]
     },
@@ -885,6 +911,7 @@
         "assets/images/plains/**",
         "convex/plains*.ts",
         "plains-server/**",
+        "shared/closedPlaces.ts",
         "shared/plains*.ts",
         "src/app/e2e-plains-dark.tsx",
         "src/world/plains/**"

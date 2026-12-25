@@ -823,6 +823,9 @@ export const plains = {
   /** Leather, bronze, iron, steel, mithril (Lv. 15), gilded (Lv. 20), runed (Lv. 30), obsidian (Lv. 40), dragonscale (Lv. 50), sunforged (Lv. 60), crystal (the Crystal helmet, Lv. 65: a pale cyan), railsteel (Lv. 70: a blued steel), engineer's (the Engineer's plate, Lv. 75: a soot-black iron). */
   tierMetal: ["#8A5A3A", "#B87333", "#8C969E", "#D6DEE4", "#8FD3E8", "#E8B83A", "#8A5FD1", "#4A4360", "#C0453A", "#F2B632", "#BFF4F7", "#4F6F8F", "#2B2724"],
   tunic: "#B89B72",
+  idolMask: "#7DB5A6",
+  idolFin: "#EF8F73",
+  idolEye: "#F2C75C",
   blades: [
     { blade: "#D9E6EE", guard: "#8A5A3A" },
     { blade: "#D59A5C", guard: "#7A4A2A" },
@@ -883,11 +886,15 @@ export const plains = {
   mountainsSpot: "#7E93A3",
   desertSpot: "#D39A45",
   cavernsSpot: "#7FD3DE",
-  /** The Mountains 3's light (moodLight.ts): each kind of light, the low sun on an edge, and the air at the back. */
+  /** The lit maps' light (mapMoods.ts): each kind of light, then each look's sun on an edge, the air at the back, and the colour past the field. */
   moodTints: { ember: "#FF8420", arcane: "#B583FF", holy: "#FFE08A", frost: "#7FE4FF", heal: "#7DF0A0" },
-  moodSun: "#FFDCA0",
-  moodAir: "#7C9FD4",
-  moodGround: "#6B7FA0",
+  moods: {
+    snowyDusk: { sun: "#FFDCA0", haze: "#7C9FD4", ground: "#6B7FA0" },
+    springMorning: { sun: "#FFF6CF", haze: "#D9F0F6", ground: "#8FBF8A" },
+    petalAfternoon: { sun: "#FFE7A0", haze: "#FFE9BD", ground: "#A9B45E" },
+    goldenEvening: { sun: "#FFC46E", haze: "#F2A583", ground: "#8A7A4C" },
+    lanternNight: { sun: "#C4DCFF", haze: "#4A5CAE", ground: "#22406A" },
+  },
   /** Behind a level or a name there: its white fur and bright pools are too near a white letter. */
   moodPlate: "rgba(18, 30, 54, 0.82)",
   /** A warning's two lines there: whatever the ground's lightness, one of them is at least 3 to 1 against it (moodLight.test.ts). */
@@ -902,6 +909,10 @@ export const plains = {
   duskDisc: "rgba(100, 6, 14, 0.7)",
   duskFill: "rgba(200, 30, 34, 0.35)",
   metroSpot: "#E9C46A",
+  templeEdge: "#698E8E",
+  cellarEdge: "#8A6A54",
+  quarryEdge: "#3F4660",
+  lampCoat: "#C9823A",
   tooLow: "#E0514F",
   tuft: "#5E9E4E",
   tuftLight: "#7DBA62",

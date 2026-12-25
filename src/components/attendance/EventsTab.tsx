@@ -26,7 +26,7 @@ import {
   EmptyState,
   FadeInView,
   LoadingState,
-  SowSpinner,
+  LoadMoreFooter,
   stagger,
 } from "@/components/ui";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
@@ -89,6 +89,8 @@ export function EventsTab({
     rows: accumulated,
     result: page,
     hasMore,
+    loadMore,
+    loadingMore,
   } = usePagedQuery(api.events.listBySubgroup, {
     scopeKey: [subgroup ?? "", host ?? "", ...tagIds].join("|"),
     args: (cursor) =>
@@ -356,10 +358,8 @@ export function EventsTab({
             })}
             </View>
           )}
-          {hasMore && accumulated.length > 0 ? (
-            <View style={{ alignItems: "center", paddingVertical: spacing.md }}>
-              <SowSpinner size={36} />
-            </View>
+          {accumulated.length > 0 ? (
+            <LoadMoreFooter loadingMore={loadingMore} hasMore={hasMore} onLoadMore={loadMore} label="Load more" />
           ) : null}
         </>
       )}

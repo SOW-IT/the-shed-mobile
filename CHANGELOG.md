@@ -8,6 +8,144 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.278] - 2026-12-25
+
+### Fixed
+- **Self check-ins left behind by past merges can be repaired.** Merging two members used to leave a phone's self check-ins on the profile that was removed. A one-off repair, run by hand, moves them to the member who was kept.
+
+## [2.17.277] - 2026-12-25
+
+### Fixed
+- **Your World and games follow you to a new email address.** When someone's SOW email changed, their coins, home, farm, Plains character, look, game scores and blocks stayed with the old one.
+
+## [2.17.276] - 2026-12-25
+
+### Fixed
+- **Long lists no longer stop partway.** Older completed requests couldn't be reached on a big monitor, and a filtered Audit or Events list in Attendance could stop at a spinner. Those two now have a Load more button.
+- **The tests on `main` pass again.** One asked the map layout check to visit The Terraces, which are not open yet.
+
+## [2.17.275] - 2026-12-25
+
+### Changed
+- **Deleting your account also deletes the grievances you raised.** Their history and the notifications about them go too. Ones you sent without signing in stay.
+
+## [2.17.274] - 2026-12-25
+
+### Changed
+- **The Plains: The Mountains 3's lighting is now built so that other areas can each have their own.** Nothing looks different yet.
+- **Getting ready for a new Plains area, The Blossom Terraces (Lv. 34 to 42).** Its four maps are built, with their walls, stairs and streams, each at its own time of day from a spring morning to a lantern-lit night. It stays closed until it is finished: the servers turn everyone away.
+- **Staff details.** Staff emails in the Org Chart and its search, the staff structure, church directory and grievances are for people with a staff profile, and so are the Director approval amounts. The Org Chart stays open to everyone, with names, photos, roles and each person's page.
+- **The Director's stand-in.** Only admins set it. The Finance Head still sets everyone else's.
+- **Mini bosses are ready for the areas that get new lighting.** On a lit map they are drawn with the same light as the monster they grew from. No lit map has a mini boss yet, so nothing looks different today.
+
+## [2.17.273] - 2026-12-25
+
+### Changed
+- **Pull requests are checked faster.** The browser checks open a built copy of the app instead of the development server, and an app-wide change opens each screen once.
+- **A PR runs only the game tests its change reaches.** The tests that play whole games out ran on every PR, even one that only touched a form. `main` still runs them all.
+
+### Fixed
+- **The test data loader can't be pointed at a backend that isn't local.** It reads its settings as the Convex command line does, and refuses when they could mean two backends.
+
+## [2.17.272] - 2026-12-25
+
+### Changed
+- **The main test job is quicker.** The café, golf and boss games that tests play out in full no longer run with coverage, which made them several times slower.
+
+### Fixed
+- **Hop's scrolling check no longer fails on a slow machine.** It waits for
+  the start screen's pictures to arrive before it checks that nothing on that
+  screen redraws. What it allows is the same.
+- **A release waits up to three hours for its tests.** It gave up after one when GitHub's machines were busy, and it then had to be started again by hand.
+- **Three Plains checks no longer fail by chance.** The level-up check's test players had their winning kill refused by the save, a walk to a gate gave up while the next place was still fading in, and the check of all 20 map layouts ran out of time on a slow machine, so it is now two checks of ten maps. Players weren't affected.
+
+## [2.17.271] - 2026-12-25
+
+### Added
+- **The Dark Quarry.** A new dungeon for parties of 2 to 4 at Lv. 50 or higher. Talk to Wilfred Teh in The Lantern Camp to clear 3 rooms of cave monsters and face The Lamplighter. Beat the wisps when its shutters close, and look out for its blue flame. The first win each day pays the most of any dungeon, with a rare chance of the Lamplighter's Coat.
+
+### Fixed
+- Tapping a player who wears a prize from a newer version of the app no longer crashes an older one.
+- **For developers: two Metro checks no longer fail by chance.** The fighter walks back onto a train's doors when a rat bumps it off, and waits for a train by the middle of the line instead of on its edge.
+
+## [2.17.270] - 2026-12-25
+
+### Changed
+- **The nightly Insights rebuild reads far less.** The campus numbers kept for the BigQuery reports are rebuilt once a week, the night before those reports load, instead of every night.
+- **The weekly Convex usage check shows where the usage comes from.** It counts what is written as well as what is read, and lists the 25 functions that use the most.
+- Tests: every database table now says what deleting an account does with it, so a new table can't be left out of account deletion unnoticed.
+
+### Fixed
+- **Party dungeons keep their bosses matched to the party.** When someone leaves and comes back, the boss has the right health for everyone there.
+- **Event forms follow you to a new email address.** A Marketing, Risk or Finance form you sent in still counts as yours after your SOW email changes.
+- **Receipts and bank details are harder to get wrong.** A receipt file stays with the person you added it for, a BSB needs all 6 digits, and deleting a saved account asks first.
+
+## [2.17.269] - 2026-12-25
+
+### Fixed
+- **For developers: releases no longer wait behind the last one's screen sweep.** `main`'s lint, typecheck and unit tests start as soon as a merge gets its version, so an evening of merges keeps reaching phones.
+- **Tapping a notification opens the right page.** Song request notifications, and reminders covering several requests, brought the app forward but opened nothing.
+
+## [2.17.268] - 2026-12-25
+
+### Changed
+- **The Plains: The Mountains 3's lighting is now built so that other areas can each have their own.** Nothing looks different yet.
+
+### Fixed
+- **An app update no longer wipes what you're typing.** It now waits until you've closed or saved comments, song requests, bank details, attendance sheets and admin edits.
+
+## [2.17.267] - 2026-12-25
+
+### Changed
+- **Web sign-in returns you to The SHED's own addresses.** The list of places it can return to is shorter and now has tests.
+
+### Fixed
+- **Your devotionals follow you to a new email address.** When someone's SOW email changed, their devotionals, groups and sharing choice stayed with the old one.
+
+## [2.17.266] - 2026-12-25
+
+### Added
+- **The Café Cellar.** An easier dungeon for parties of 2 to 4 at Lv. 10 or higher. Talk to Josh Quek at The Café to clear 2 rooms and face The Grumpy Kettle together in about 5 minutes. It has its own full reward each day, smaller than The Sunken Temple's.
+
+## [2.17.265] - 2026-12-25
+
+### Changed
+- test: merging members who checked in by phone, and sign-in rules (#1107)
+
+### Fixed
+- **Deleting your account clears your devotionals from the phone too.** They were deleted from The SHED, but a copy stayed on the phone or browser you wrote them on.
+- **Repeat reminders come on the day they're due.** Some second and later reminders about waiting requests came a day late.
+
+## [2.17.264] - 2026-12-25
+
+### Changed
+- **Devotional groups ask again.** When an owner lowers a group's sharing level and later raises it, members keep sharing at the lower level until they agree to share more, even if they agreed to that level before.
+
+## [2.17.263] - 2026-12-25
+
+### Added
+- **The Plains: mini bosses.** Every map without a final boss now has a big version of one of its monsters, from the Big Green Snail in The Plains 1 to the Big Track Cricket in The Metro 3. One comes about 20 seconds after you arrive somewhere quiet, and again about half a minute after each kill. It takes about 20 to 30 seconds to beat alone, hits the ground where a red mark warns you, gives more EXP, and drops things more often. Beating one counts for that monster's quest.
+
+## [2.17.262] - 2026-12-25
+
+### Fixed
+- **On the web, screen readers say what's chosen, ticked or open.** Tabs, choices, checkboxes, switches, filters and the menu only said their name.
+- **Emails aren't lost when the email service is busy.** An approval, reminder or invite email it turned away was never sent. The SHED now tries again for up to 40 minutes.
+
+## [2.17.261] - 2026-12-25
+
+### Changed
+- **Inviting people to a devotional group.** Search for someone by the start of their name or their whole email. You can send up to 100 invites a day.
+
+### Fixed
+- **Back works in a devotional after you lose signal.** If you locked your phone partway through and came back with no internet, Back did nothing until you reconnected. Your words are kept on your phone and sync when you're online again.
+- **Events keep their Sydney time when you're away.** On a phone set to another time zone, an event you added for 6 pm went into the Calendar hours off, and roll call lists showed it in your local time. Event dates and times are now Sydney's everywhere, and so are an attendance export's From and To days.
+
+## [2.17.260] - 2026-12-25
+
+### Added
+- **The Sunken Temple.** It is open for parties of 2 to 4 at Lv. 30 or higher. Talk to Daniel at The Outpost to clear 3 rooms and face The Many-Handed Idol together in 10 to 15 minutes.
+
 ## [2.17.259] - 2026-12-25
 
 ### Documentation

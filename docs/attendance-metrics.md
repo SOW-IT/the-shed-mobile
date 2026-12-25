@@ -3,7 +3,7 @@
 > From 2.5.0 a **campus**'s view is built from its weekly meetings instead:
 > see [weekly-insights.md](weekly-insights.md). What follows now describes the
 > org-wide **SOW** view, the only Snapshots the app reads (campus Snapshots
-> are still built each night, for BigQuery).
+> are built once a week, for BigQuery).
 
 A leader-facing dashboard that turns raw sign-in data into trends and gentle
 follow-up prompts for a sub-group and time range.
@@ -61,11 +61,15 @@ The dashboard never scans attendance history on the device. Snapshots are
 rebuilt by one cron, fanning out one bounded recompute per sub-group:
 
 - **Nightly rebuild** (`attendance metrics daily rebuild`, **16:06 UTC ≈
-  02:06–03:06 Sydney**) — `recomputeAll` recomputes **SOW and every campus**
-  for the current staff year. The app reads only the SOW snapshots; each
-  campus's Insights are built from its weeklies since 2.5.0 (see
-  [weekly-insights.md](weekly-insights.md)), and the campus snapshots feed the
-  BigQuery `insights_*` report views. Roll-call and event changes therefore show up in
+  02:06–03:06 Sydney**) — `recomputeAll` recomputes **SOW** for the
+  current staff year, and **every campus** on Saturday's run. The app reads
+  only the SOW snapshots; each campus's Insights are built from its weeklies
+  since 2.5.0 (see [weekly-insights.md](weekly-insights.md)). The campus
+  snapshots feed the BigQuery `insights_*` report views, loaded from the
+  weekly backup (`convex-backup.yml`, Sundays at 15:17 UTC), so building them
+  the other six nights read about 6 MB a night for nobody. Before loading a
+  backup taken on another day, run `recomputeAll` by hand: that always
+  rebuilds the campuses. Roll-call and event changes therefore show up in
   Insights the next morning, not within minutes; the trade-off is that the
   backend no longer re-reads a megabyte of snapshots every 15 minutes.
 - **Rollover** — the October 1 prefill job (`prefillNextStaffYear`) kicks a

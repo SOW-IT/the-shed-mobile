@@ -76,7 +76,7 @@ const treesOf = (map) => {
   return trees;
 };
 
-const TREE_FILL = { plains: "#4f9a48", forest: "#2f6b33", beach: "#3f9a5a", highlands: "#3d7d46", ruins: "#4a8050", outpost: "#3d7d46", mountains: "#2f5f4a", desert: "#5a9a4e" };
+const TREE_FILL = { plains: "#4f9a48", forest: "#2f6b33", beach: "#3f9a5a", highlands: "#3d7d46", ruins: "#4a8050", outpost: "#3d7d46", mountains: "#2f5f4a", desert: "#5a9a4e", terraces: "#e79ab8" };
 
 const OUT = { W: [-1, 0], E: [1, 0], N: [0, -1], S: [0, 1] };
 

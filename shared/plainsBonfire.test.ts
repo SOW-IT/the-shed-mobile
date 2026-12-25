@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, GATE_SPOTS, maxHp, newField, newFighter, PLAINS, PLAINS_MAPS, STEP_MS, type Field, type FieldEvent, type PlainsMap } from "./plains";
 import { BONFIRE, CAMPFIRE, FOUNTAIN, FOUNTAIN_EVERY_MS, FOUNTAIN_REACH, HEALING_SPOTS, healingSpotAt, healPerTick, byFountain } from "./plainsFountain";
-import { DANIEL_KIM, PORTALS, WORLD_PLACE } from "./world";
+import { DANIEL_KIM, isDungeonPlace, PORTALS, WORLD_PLACE } from "./world";
 
 const START = 50_000;
 const LEVEL = 35;
@@ -49,7 +49,8 @@ describe("The Highlands 3 no longer joins The Desert 1 (Daniel, 11 Dec: \"for hi
         queue.push(to);
       }
     }
-    expect([...seen].sort()).toEqual([...PLAINS_MAPS].sort());
+    // The Blossom Terraces open with their last PR (docs/plains/plans/new-area.md): until then no gate may lead there.
+    expect([...seen].sort()).toEqual(PLAINS_MAPS.filter((map) => !isDungeonPlace(map) && !map.startsWith("terraces")).sort());
     for (const map of PLAINS_MAPS)
       for (const portal of PLAINS[map].portals) if (PLAINS_MAPS.includes(portal.to as PlainsMap)) expect(PLAINS[portal.to as PlainsMap].portals.some((p) => p.to === map), `${map} -> ${portal.to}`).toBe(true);
   });

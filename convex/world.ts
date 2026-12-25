@@ -3,7 +3,9 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { partyBack, partyGone, partyRoomOn } from "./plainsParty";
+import { dungeonRoom, heldByRun, leaveRun, mayEnterDungeon } from "./plainsDungeon";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
+import { shutTo } from "./environment";
 import { isPlainsMap, settledProgress, tooLowFor, tooLowNotice } from "../shared/plains";
 import { jobOf } from "../shared/plainsJobs";
 import {
@@ -73,6 +75,8 @@ import {
   isPingBars,
   PING_PUBLISH_MS,
   WORLD_PLACE,
+  DUNGEON_DOOR,
+  isDungeonPlace,
   HOME,
   HOME_ARRIVAL,
   BACKYARD,
@@ -224,6 +228,7 @@ export const touchPresence = async (ctx: MutationCtx, memberId: Id<"worldMembers
 export const removeFromWorld = async (ctx: MutationCtx, email: string) => {
   const member = await memberByEmail(ctx, email);
   if (member) await removeMember(ctx, member, { keepLimits: false });
+  await leaveRun(ctx, email);
   const now = Date.now();
   for (const home of await ctx.db.query("worldRooms").withIndex("by_owner", (q) => q.eq("owner", email)).take(HOME_CAP)) {
     const guests = await ctx.db
@@ -267,13 +272,14 @@ const rememberHomeFrom = async (ctx: MutationCtx, email: string, name: string, f
 /** Where a home's door takes someone: back where they came from, else the Garden. */
 export const homeBackTo = async (ctx: Ctx, email: string): Promise<Place> => {
   const from = (await visitorOf(ctx, email))?.homeFrom;
-  return from !== undefined && isPlace(from) && !isPrivatePlace(from) ? from : WORLD_PLACE;
+  if (isDungeonPlace(from)) return DUNGEON_DOOR[from];
+  return from !== undefined && isPlace(from) && !isPrivatePlace(from) && !shutTo(from) ? from : WORLD_PLACE;
 };
 
 type Arrival = { place: Place; owner?: string; roomId?: Id<"worldRooms">; spot: { x: number; z: number } };
 
 const cameBackTo = (visitor: Doc<"worldVisitors"> | null, backyardKnown: boolean): Arrival | null => {
-  if (!visitor || !isPlace(visitor.lastPlace) || visitor.lastX === undefined || visitor.lastZ === undefined) return null;
+  if (!visitor || !isPlace(visitor.lastPlace) || shutTo(visitor.lastPlace) || visitor.lastX === undefined || visitor.lastZ === undefined) return null;
   if (visitor.lastPlace === BACKYARD && !backyardKnown) return { place: HOME, owner: visitor.email, spot: { ...HOME_ARRIVAL } };
   if (isPrivatePlace(visitor.lastPlace)) return { place: visitor.lastPlace, owner: visitor.email, spot: clampTarget(visitor.lastX, visitor.lastZ, visitor.lastPlace) };
   return { place: visitor.lastPlace, spot: clampTarget(visitor.lastX, visitor.lastZ, visitor.lastPlace) };
@@ -347,13 +353,13 @@ const deleteRoom = async (ctx: MutationCtx, roomId: Id<"worldRooms">) => {
 
 const leaveRoom = async (ctx: MutationCtx, room: Doc<"worldRooms">) => {
   if (room.memberCount > 1) await ctx.db.patch("worldRooms", room._id, { memberCount: room.memberCount - 1 });
-  else if (await handOnIn(ctx, room._id)) await ctx.db.patch("worldRooms", room._id, { memberCount: 0 });
+  else if ((await handOnIn(ctx, room._id)) || (await heldByRun(ctx, room))) await ctx.db.patch("worldRooms", room._id, { memberCount: 0 });
   else await deleteRoom(ctx, room._id);
 };
 
 export const dropRoomIfEmpty = async (ctx: MutationCtx, roomId: Id<"worldRooms">) => {
   const room = await ctx.db.get("worldRooms", roomId);
-  if (room && room.memberCount === 0 && !(await handOnIn(ctx, roomId))) await deleteRoom(ctx, roomId);
+  if (room && room.memberCount === 0 && !(await handOnIn(ctx, roomId)) && !(await heldByRun(ctx, room))) await deleteRoom(ctx, roomId);
 };
 
 const LEFT_LINE: ChatLine = { text: "left", kind: "leave" };
@@ -545,7 +551,7 @@ const pokedTo = async (ctx: MutationCtx, email: string, rawId: string, now: numb
   if (!poke || poke.to !== email || now - poke.at > POKE_ARRIVAL_MS || (await blockedEither(ctx, email, poke.from))) return null;
   const poker = await memberByEmail(ctx, poke.from);
   const pokerState = poker && (await stateOf(ctx, poker._id));
-  if (poker && pokerState) {
+  if (poker && pokerState && !shutTo(placeOf(poker))) {
     const place = placeOf(poker);
     const owner = (await ownerOf(ctx, poker)) ?? undefined;
     if (!owner || (await mayEnterHome(ctx, owner, email, now))) {
@@ -553,7 +559,7 @@ const pokedTo = async (ctx: MutationCtx, email: string, rawId: string, now: numb
       return asHomeWhenUnknown(there, backyardKnown);
     }
   }
-  if (!isPlace(poke.place)) return null;
+  if (!isPlace(poke.place) || shutTo(poke.place)) return null;
   if (isPrivatePlace(poke.place) && (!poke.owner || !(await mayEnterHome(ctx, poke.owner, email, now)))) return null;
   const extra = poke.place === HOME && poke.owner ? homeObstacles((await homeRowOf(ctx, poke.owner))?.items ?? []) : [];
   return asHomeWhenUnknown({ place: poke.place, owner: poke.owner, spot: beside({ x: poke.x, z: poke.z }, poke.place, extra) }, backyardKnown);
@@ -564,6 +570,13 @@ const invitedTo = async (ctx: MutationCtx, email: string, rawId: string, now: nu
   const invite = inviteId && (await ctx.db.get("worldInvites", inviteId));
   if (!invite || invite.guest !== email || invite.expiresAt <= now || (await blockedEither(ctx, email, invite.owner))) return null;
   return { place: HOME, owner: invite.owner, spot: { ...HOME_ARRIVAL } };
+};
+
+const dungeonOr = async (ctx: MutationCtx, email: string, wanted: Arrival | null, now: number): Promise<Arrival | null> => {
+  if (!wanted || !isDungeonPlace(wanted.place)) return wanted;
+  const room = await dungeonRoom(ctx, email, wanted.place, now);
+  const door = DUNGEON_DOOR[wanted.place];
+  return room ? { ...wanted, roomId: room._id } : { place: door, spot: arrivalSpot(wanted.place, door) };
 };
 
 const arrivalRoom = async (ctx: MutationCtx, wanted: Arrival, current?: Doc<"worldRooms">) => {
@@ -582,6 +595,7 @@ const switchRoom = async (ctx: MutationCtx, member: Doc<"worldMembers">, here: D
   await cafeMoved(ctx, member.email, room._id, Date.now());
   await mahjongMoved(ctx, member.email, room._id, Date.now());
   await dropWatchesOf(ctx, member.email);
+  if (isDungeonPlace(here.place) && place !== here.place) await leaveRun(ctx, member.email);
 };
 
 const landIn = async (ctx: MutationCtx, room: Doc<"worldRooms">, spot: { x: number; z: number }, now: number, except?: Id<"worldMembers">) => {
@@ -653,7 +667,7 @@ export const join = mutation({
     let room = member && (await ctx.db.get("worldRooms", member.roomId));
     const askedFor = async () =>
       (args.invite !== undefined ? await invitedTo(ctx, email, args.invite, now) : null) ??
-      (args.poke !== undefined ? await pokedTo(ctx, email, args.poke, now, backyardKnown) : null);
+      (args.poke !== undefined ? await dungeonOr(ctx, email, await pokedTo(ctx, email, args.poke, now, backyardKnown), now) : null);
     if (!member || !room) {
       if (member) await removeMember(ctx, member);
       // Back soon after leaving: the rate limits carry on where they were,
@@ -668,7 +682,7 @@ export const join = mutation({
         await ctx.db.patch("worldThrottle", kept._id, { joinBucket: token.bucket, at: now });
         buckets = { moveBucket: kept.moveBucket, actBucket: kept.actBucket, sayBucket: kept.sayBucket };
       }
-      const wanted = (await askedFor()) ?? (await backToTable(ctx, email, cameBackTo(await visitorOf(ctx, email), backyardKnown)));
+      const wanted = (await askedFor()) ?? (await dungeonOr(ctx, email, await backToTable(ctx, email, cameBackTo(await visitorOf(ctx, email), backyardKnown)), now));
       const wantedRoom = wanted && (await arrivalRoom(ctx, wanted));
       const back = wantedRoom ? wanted : null;
       room = wantedRoom ?? (await roomWithSpace(ctx));
@@ -706,7 +720,8 @@ export const join = mutation({
       if (args.rejoin !== member._id) {
         await ctx.db.patch("worldMembers", member._id, { visits: (member.visits ?? 1) + 1 });
       }
-      const asked = await askedFor();
+      // Still in a place that has closed since: out to The Garden, as a new visit would be.
+      const asked = (await askedFor()) ?? (shutTo(placeOf(member)) ? { place: WORLD_PLACE, spot: spawnFor(email) } : null);
       const there = asked && (await arrivalRoom(ctx, asked, room));
       if (asked && there) {
         const fromGarden = placeOf(member) === WORLD_PLACE;
@@ -859,14 +874,15 @@ export const travel = mutation({
   ),
   handler: async (ctx, args) => {
     const { to } = args;
-    if (!isPlace(to)) throw new ConvexError("That isn't somewhere you can go.");
+    if (!isPlace(to) || shutTo(to)) throw new ConvexError("That isn't somewhere you can go.");
     const { email, member, state } = await requireMe(ctx);
     const now = Date.now();
     const from = placeOf(member);
     const homeExit = from === HOME ? await homeBackTo(ctx, email) : WORLD_PLACE;
     const byPad = canTravel(from, to, homeExit);
     const teleport = from !== to && (args.teleport === true || (!byPad && canTeleport(from, to)));
-    if (teleport ? !canTeleport(from, to) : !byPad) throw new ConvexError(`There's no way to ${PLACE_TITLES[to]} from here.`);
+    const dungeon = isDungeonPlace(to) && from !== to ? to : null;
+    if (dungeon ? from !== DUNGEON_DOOR[dungeon] || !(await mayEnterDungeon(ctx, email, dungeon, now)) : teleport ? !canTeleport(from, to) : !byPad) throw new ConvexError(`There's no way to ${PLACE_TITLES[to]} from here.`);
     const here = (await ctx.db.get("worldRooms", member.roomId))!;
     let owner: string | undefined;
     if (isPrivatePlace(to)) {
@@ -903,7 +919,9 @@ export const travel = mutation({
     }
     const token = spend("act", state, now);
     if (!token.ok) return { ok: false as const, retryInMs: token.retryInMs, serverNow: now };
-    const room = (to === CAFE_PLACE ? await tableRoomFor(ctx, email) : null) ?? (await partyRoomOn(ctx, email, to)) ?? (await roomFor(ctx, to, owner));
+    const dungeonCopy = dungeon ? await dungeonRoom(ctx, email, dungeon, now) : null;
+    if (dungeon && !dungeonCopy) throw new ConvexError(`There's no way to ${PLACE_TITLES[to]} from here.`);
+    const room = dungeonCopy ?? (to === CAFE_PLACE ? await tableRoomFor(ctx, email) : null) ?? (await partyRoomOn(ctx, email, to)) ?? (await roomFor(ctx, to, owner));
     if (!room) throw new ConvexError(`Their ${to === BACKYARD ? "backyard" : "home"} is full. Try again in a bit.`);
     await switchRoom(ctx, member, here, room, to);
     if (from === WORLD_PLACE) await restAt(ctx, email, false, now);

@@ -130,7 +130,7 @@ try {
   await expect(page, `The Metro 3 has four drain grates (${ground.drains.length})`, ground.drains.length === 4);
   await page.waitForFunction((kinds) => kinds.every((kind) => window.seen.kinds.includes(kind)), KINDS, { timeout: TIMEOUT_MS }).catch(() => {});
   const { kinds, monsters } = await seen(page);
-  await expect(page, `crickets, centipedes and drain eels live in The Metro 3, nothing else (${kinds.join(", ")})`, KINDS.every((kind) => kinds.includes(kind)) && kinds.every((kind) => KINDS.includes(kind)));
+  await expect(page, `crickets, centipedes and drain eels live in The Metro 3, and its mini boss, nothing else (${kinds.join(", ")})`, KINDS.every((kind) => kinds.includes(kind)) && kinds.every((kind) => kind === "big-track-cricket" || KINDS.includes(kind)));
   const eels = monsters.filter((m) => m.kind === "drain-eel");
   await expect(page, `an eel in each grate (${eels.length} eels)`, eels.length === 4 && ground.drains.every((drain) => eelBy(eels, drain, IN_GRATE)));
   await page.screenshot({ path: `${OUT}/plains-metro-3.png` });

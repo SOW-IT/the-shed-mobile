@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { isDungeonPlace } from "./world";
 import {
   addFighter,
   advance,
@@ -34,7 +35,7 @@ const OLD_FAR_GATE = { x: 10.6, z: -8.0 };
 const UP = { x: 0, z: -1 };
 /**
  * Somewhere to walk straight up from to the fence: the middle, or the nearest column to it with no block, trunk or
- * cave crystal in the way.
+ * cave crystal in the way, and no stream, which would push you back from the fence.
  */
 const underSky = (map: PlainsMap) => {
   const { layout } = PLAINS[map];
@@ -42,7 +43,7 @@ const underSky = (map: PlainsMap) => {
   const from = Math.min(0, layout.edges.maxZ);
   for (let off = 0; off < layout.edges.maxX; off += 0.5) {
     for (const x of [off, -off]) {
-      const clear = (z: number) => !isBlocked(layout, { x, z }) && solid.every((t) => Math.hypot(t.x - x, t.z - z) > TREE_TRUNK + 0.5);
+      const clear = (z: number) => !isBlocked(layout, { x, z }) && !PLAINS[map].streams?.some((s) => x >= s.minX && x <= s.maxX) && solid.every((t) => Math.hypot(t.x - x, t.z - z) > TREE_TRUNK + 0.5);
       if (Array.from({ length: 100 }, (_, i) => from + (FIELD_TOP - from) * (i / 99)).every(clear)) return { x, z: from };
     }
   }
@@ -71,7 +72,7 @@ describe("the fence along the top of every map (Daniel, 7 Dec: \"just a fence an
     const trees = [...treesOf(map), ...(PLAINS[map].cave?.crystals ?? [])];
     // The Mountains 1's ledges are too narrow for any trunk to keep this rule, so it has none (plains.ts, PASS_ROAD);
     // The Metro is a station, with nothing growing in it.
-    expect(trees.length > 0).toBe(map !== "mountains1" && !map.startsWith("metro"));
+    expect(trees.length > 0).toBe(map !== "mountains1" && !isDungeonPlace(map) && !map.startsWith("metro"));
     const edge = PLAINS[map].layout.edges;
     for (const tree of trees) {
       const nearestEdge = Math.min(tree.x - edge.minX, edge.maxX - tree.x, tree.z - edge.minZ, edge.maxZ - tree.z);

@@ -21,6 +21,24 @@ export const SHARING_LEVEL_LABELS: Record<DevotionalSharingLevel, string> = {
   everything: "Everything",
 };
 
+/** How many invites one person can send in a day, over all their groups. */
+export const INVITES_A_DAY = 100;
+/** How much of a name to type before someone who isn't on staff or leading a campus sees matches. */
+export const INVITE_SEARCH_MIN = 3;
+
+/** Whether what was typed starts one of the words of a name. */
+export const matchesNameStart = (name: string, typed: string) => {
+  const words = name.toLowerCase().split(/\s+/);
+  const sought = typed.trim().toLowerCase().replace(/\s+/g, " ");
+  return words.some((_, i) => words.slice(i).join(" ").startsWith(sought));
+};
+
+/** Enough of an email to tell two people with one name apart: "b…@gmail.com". */
+export const maskedEmail = (email: string) => {
+  const [local = "", domain = ""] = email.split("@");
+  return `${local.slice(0, 1)}…@${domain}`;
+};
+
 export const SHARING_LEVEL_DESCRIPTIONS: Record<DevotionalSharingLevel, string> = {
   count: "Whether you did it that day",
   passage: "Done plus the passage",

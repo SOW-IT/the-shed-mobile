@@ -32,7 +32,7 @@ export const SHRINKABLE_TABLES = {
   cafeWatchers: "removed when someone stops watching (cafeGames.dropStaleWatches)",
   mahjongHands: "replaced each hand and removed with the table (mahjong.ts)",
   // Caches rebuilt from other tables
-  attendanceMetricsSnapshots: "rebuilt nightly (attendanceMetrics.writeSnapshots)",
+  attendanceMetricsSnapshots: "rebuilt nightly for SOW and on Saturdays for the campuses (attendanceMetrics.writeSnapshots)",
   campusAttendanceSnapshots: "rebuilt by generalMetrics.recomputeCampusWeeklyAttendance",
   staffTrendsSnapshots: "rebuilt by generalMetrics.recomputeStaffTrends",
   rosterHistorySnapshots: "rebuilt by rosterHistory.rebuild",

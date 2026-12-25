@@ -1,4 +1,4 @@
-import type { FieldEvent, MonsterKind } from "../../../shared/plains";
+import { isMiniKind, type FieldEvent, type MiniKind, type MonsterKind } from "../../../shared/plains";
 import type { CastSkill, Job } from "../../../shared/plainsJobs";
 import type { EffectName } from "../effects";
 
@@ -121,7 +121,7 @@ export const SKILL_SOUND: Record<CastSkill, EffectName> = {
 type Size = "small" | "mid" | "big";
 
 /** How big each monster sounds when it's hurt. A monster added without one fails the typecheck. */
-const MONSTER_SIZE: Record<MonsterKind, Size> = {
+const MONSTER_SIZE: Record<Exclude<MonsterKind, MiniKind>, Size> = {
   "green-snail": "small",
   "blue-snail": "small",
   "red-snail": "small",
@@ -173,9 +173,20 @@ const MONSTER_SIZE: Record<MonsterKind, Size> = {
   "sand-wyrm": "big",
   "crystal-spider": "big",
   "runaway-engine": "big",
+  "idol-slam": "big",
+  "idol-sweep": "big",
+  "idol-fire": "big",
+  "idol-frost": "big",
+  "idol-mend": "big",
+  "idol-call": "big",
+  "temple-idol": "big",
+  "temple-idol-angry": "big",
+  "cellar-kettle": "big",
+  "quarry-lantern": "big",
+  "quarry-lantern-blue": "big",
 };
 
-export const hurtOf = (kind: MonsterKind): EffectName => `hurt-${MONSTER_SIZE[kind]}`;
+export const hurtOf = (kind: MonsterKind): EffectName => `hurt-${isMiniKind(kind) ? "big" : MONSTER_SIZE[kind]}`;
 
 type Cue = { sound: EffectName; volume: number };
 
@@ -267,6 +278,16 @@ export const cuesOf = (events: readonly FieldEvent[], me: string, seen: Seen): C
         break;
       case "boss":
         add("boss-roar", 1);
+        break;
+      case "temple":
+        if (event.what === "boss" || event.what === "wakes" || event.what === "angry" || event.what === "shuts") add("boss-roar", 1);
+        if (event.what === "won" && event.rewards[me]) add("level-up", 1);
+        break;
+      case "down":
+        add("you-down", event.fighter === me ? 1 : theirs(seen.at(event.fighter)));
+        break;
+      case "revived":
+        add("potion", event.fighter === me ? 1 : theirs(seen.at(event.fighter)));
         break;
       default:
         break;

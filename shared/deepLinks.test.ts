@@ -29,4 +29,20 @@ describe("push deep links", () => {
     expect(isAllowedDeepLink("/devotionals/groups/abc123")).toBe(true);
     expect(isAllowedDeepLink("/devotionalsx")).toBe(false);
   });
+
+  test("a song request's push opens the Praise List", () => {
+    expect(isAllowedDeepLink("/music?tab=my-requests")).toBe(true);
+    expect(isAllowedDeepLink("/music?tab=review")).toBe(true);
+    expect(isAllowedDeepLink("/musicx")).toBe(false);
+  });
+
+  test("a reminder about several things opens their list, or Home", () => {
+    expect(isAllowedDeepLink("/design-requests?tab=queue")).toBe(true);
+    expect(isAllowedDeepLink("/event-requests?tab=review")).toBe(true);
+    expect(isAllowedDeepLink("/event-requests?tab=mine")).toBe(true);
+    expect(isAllowedDeepLink("/")).toBe(true);
+    expect(isAllowedDeepLink("/home")).toBe(true);
+    expect(isAllowedDeepLink("//evil.example")).toBe(false);
+    expect(isAllowedDeepLink("/design-requestsx")).toBe(false);
+  });
 });
