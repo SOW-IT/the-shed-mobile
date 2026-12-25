@@ -255,8 +255,8 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
      side by side (`--lanes 2`), each set on its own backend, Plains room and
      web server, from one build. The second backend starts from a copy of the
      first's files, so the functions and the seed go in once. They are dealt
-     into sets of about five and a half minutes (about seven and a half on a
-     full run, which is at the cap of eight jobs), the longest first, by each
+     into sets of about five and a half minutes (a full run fills the cap of
+     eight jobs), the longest first, by each
      check's median time on CI (`CHECK_SECONDS`, refreshed with
      `node scripts/check-seconds.mjs --days 3 --write`). Up to eight jobs:
      GitHub runs 20 of our jobs at once and a full run has about 22, so more
