@@ -313,6 +313,9 @@ export async function linkUserProfiles(ctx: MutationCtx, userId: Id<"users">) {
   );
   for (const oldEmail of oldEmails) {
     await rekeyEmail(ctx, oldEmail, email);
+    // Private, so only for a profile this account already had: the matches below can be someone else's.
+    // After the sign-in rather than in it, as a long journal is too much to move in one go.
+    await ctx.scheduler.runAfter(0, internal.devotionals.moveToEmail, { from: oldEmail, to: email });
   }
 
   let unbound = await ctx.db
