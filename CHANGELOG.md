@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.289] - 2026-12-26
+
+### Fixed
+- The Plains check for your own card no longer fails when the fighter stands by the signpost or can't reach the nearest monster.
+
 ## [2.17.288] - 2026-12-26
 
 ### Changed
