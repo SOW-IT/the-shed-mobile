@@ -73,27 +73,30 @@ describe("ci.yml and the main gate", () => {
   });
 
   test("ci does every check itself, each running after a failed one, so one run reports them all", () => {
-    for (const command of ["npx eslint . --max-warnings 0", "npx expo install --check", "npx knip", "npx tsc --noEmit", "npx vitest run --coverage"]) {
+    for (const command of ["node scripts/ci-units.mjs lint", "npx expo install --check", "npx knip", "npx tsc --noEmit", "npx vitest run --coverage"]) {
       expect(jobs.ci).toContain(command);
     }
     // Lint, Expo versions, knip and typecheck start in the background, the
     // unit tests run, then their output is collected (scripts/ci-alongside.mjs,
     // which runs each command after a failed one).
     expect(jobs.ci.match(/if: \$\{\{ !cancelled\(\) && steps\.install\.outcome == 'success' \}\}/g)).toHaveLength(5);
+    // This one runs unless the plan says it can't matter: with no plan, it runs.
+    expect(jobs.ci).toContain("if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.units.outputs.backend != 'false' }}\n        run: npx vitest run --coverage");
     const start = jobs.ci.indexOf("node scripts/ci-alongside.mjs start");
     const tests = jobs.ci.indexOf("npx vitest run --coverage");
-    const uncovered = jobs.ci.indexOf("npx vitest run --tagsFilter='!simulation' --exclude 'convex/**' --exclude 'shared/**'\n");
+    const uncovered = jobs.ci.indexOf("node scripts/ci-units.mjs test\n");
     const games = jobs.ci.indexOf("npx vitest run --tagsFilter=simulation $CHANGED $files\n");
     const wait = jobs.ci.indexOf("node scripts/ci-alongside.mjs wait");
     expect(start).toBeGreaterThan(-1);
     expect(start < tests && tests < uncovered && uncovered < games && games < wait).toBe(true);
-    // Tests outside what coverage measures run without it, in a step of their own. The two steps leave out different
-    // folders, so no test is left out of both. What they leave out by tag, the third runs: all of it off a PR.
+    // Tests outside what coverage measures run without it, in a step of their own, which leaves out only what the
+    // coverage step runs (ciUnits.test.mjs). What they leave out by tag, the third runs: all of it off a PR.
+    expect(jobs.ci).toContain("BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}\n");
     expect(jobs.ci).toContain("npx vitest run --coverage --tagsFilter='!simulation' --exclude 'src/**' --exclude 'scripts/**'\n");
     expect(jobs.ci).toContain(`files="$(grep -rlE --include='*.test.*' '^// @module-tag simulation$|tags: \\["simulation"\\]' convex shared src scripts)"\n`);
     expect(jobs.ci).toContain("CHANGED: ${{ github.event_name == 'pull_request' && '--changed=HEAD^1' || '' }}\n");
     expect(jobs.ci).toContain("fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}\n");
-    expect(jobs.ci.match(/npx vitest run/g)).toHaveLength(3);
+    expect(jobs.ci.match(/npx vitest run/g)).toHaveLength(2);
     // Coverage thresholds are checked here, on the whole suite.
     expect(jobs.ci).not.toContain("COVERAGE_THRESHOLDS");
   });

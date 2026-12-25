@@ -8,6 +8,71 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.294] - 2026-12-26
+
+### Fixed
+- Browser checks on The Plains no longer walk upside down after a monster knocks the player. The Metro 3's check also walks round parked carriages, and waits for an eel that is out of its grate.
+
+## [2.17.293] - 2026-12-26
+
+### Changed
+- Browser checks on a pull request are shared out by how long each takes now, so the slowest job of a full run ends about three minutes sooner.
+
+## [2.17.292] - 2026-12-26
+
+### Changed
+- Browser checks on a pull request start sooner: each job builds the app from a cache that `main` saves once a day, and copies its test backend for the second set of checks instead of filling it again.
+
+## [2.17.291] - 2026-12-26
+
+### Added
+- **Insights shows one campus at a time for TWIG.** Pick a campus and every number and name on the page is that campus's leaders. Campus leaders start on their own campus.
+- **Campus leaders who haven't come to a TWIG this staff year are listed under Needs follow-up**, and someone whose last absence was approved leave says so.
+- **TWIG attendance rate by campus.** It's the share of each campus's leaders who came, in place of a count of sign-ins that the biggest campus always led.
+
+### Removed
+- **Insights no longer has a Campuses view for SOW, or a Bars and Lines button.** Weeklies by campus are in General.
+
+### Changed
+- **Insights opens on the latest TWIG and who wasn't there.** It shows how many campus leaders came, then the names of those who didn't: no request, not approved, and approved leave. Earlier TWIGs open the same way underneath.
+- **Insights has four tabs: TWIG, PPN, Weeklies and General.** The campus and year pickers sit at the top of the page, so nothing floats over the names.
+- **Weeklies puts Needs follow-up near the top**, and one chart now shows who came each week with the term before as a line.
+- **PPN is four numbers and one chart** of who came, with last year as a line.
+- **Campus and category labels are easier to read**, most of all in dark mode.
+
+## [2.17.290] - 2026-12-26
+
+### Changed
+- **People and Churches open once you're signed in.** Signed out, each shows the
+  sign-in prompt. Signed in, both list the same people as before.
+- **Opening someone else's profile is for signed-in staff.** Signed in without a
+  staff role this year, the page says "Staff only". Your own profile opens as
+  before.
+
+## [2.17.289] - 2026-12-26
+
+### Fixed
+- The Plains check for your own card no longer fails when the fighter stands by the signpost or can't reach the nearest monster.
+
+## [2.17.288] - 2026-12-26
+
+### Changed
+- **The main test job runs only what a pull request can change.** One that touches nothing in the backend or the shared rules skips most of their tests and their lint. Merges to `main` still run everything.
+
+### Fixed
+- A release goes out as soon as its tests pass, instead of waiting for the last release's screen checks to finish too. On 25 December that held three releases up by 16 to 45 minutes.
+
+## [2.17.287] - 2026-12-26
+
+### Changed
+- **Snakes is played in a hedge garden.** There are flower borders outside the hedge, the snake has markings along its back, and everything good to eat sits on a patch of dug earth. Rocks, pots and the scarecrow don't.
+- **Doubles is played in a seed tray on a potting bench.** The tiles stay plain, with a small leaf in the corner, and 16, 32, 64, 256 and 512 are deeper colours so their numbers are easier to read.
+
+## [2.17.286] - 2026-12-26
+
+### Added
+- **A fourth layer of skills.** Max a layer 3 skill and a new one opens under it, 32 in all, each making that skill stronger in its own way: more damage to hurt monsters, fresh ones or bosses, health back, or a shorter cooldown. Spend class points on it in the Skills window.
+
 ## [2.17.285] - 2026-12-26
 
 ### Added

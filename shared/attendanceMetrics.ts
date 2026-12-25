@@ -87,11 +87,11 @@ export type ComputeInput = {
   includeCollaborative: boolean;
 };
 
-export type TrendPoint = Infer<typeof trendPoint>;
-export type SplitPoint = Infer<typeof splitPoint>;
+type TrendPoint = Infer<typeof trendPoint>;
+type SplitPoint = Infer<typeof splitPoint>;
 type CompositionPoint = Infer<typeof compositionPoint>;
 export type FollowUpPerson = Infer<typeof followUp>;
-export type FollowUpReasonCode = FollowUpPerson["reasonCode"];
+type FollowUpReasonCode = FollowUpPerson["reasonCode"];
 type MetricsBreakdown = Infer<typeof breakdown>;
 export type SubgroupMetricsData = Infer<typeof metricsDataValidator>;
 

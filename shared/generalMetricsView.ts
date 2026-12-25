@@ -199,7 +199,7 @@ function allYearsView(
   if (avgYearsCards.length > 0 || yearsCharts.length > 0) {
     blocks.push({ type: "heading", text: "Years served" });
     if (avgYearsCards.length > 0) {
-      blocks.push({ type: "label", text: "Average years served" }, { type: "cards", cards: avgYearsCards });
+      blocks.push({ type: "cards", cards: avgYearsCards });
     }
     blocks.push(...yearsCharts);
   }

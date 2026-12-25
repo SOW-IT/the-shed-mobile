@@ -33,7 +33,6 @@ import {
   isRollSkill,
   JOB_BASICS,
   JOB_IDS,
-  jobCooldownOf,
   jobDamageShare,
   jobDistance,
   jobRadius,
@@ -57,7 +56,8 @@ import {
   type JobSkillId,
   type LearnedJobSkills,
 } from "./plainsJobs";
-import { MELEE_STUN_MS, carryOf, heldPace, spinsWhileHeld, tempestOf, isWarCry, rallyOf, thornsOf, isGreatBlow, isStunRush, isTrampleRun, staggerOf, SURE_SWING_MS, stabCritOf, barbOf, castAs, castPace, CHARGE_BOSS_DAZE, isBackstab, isBladeRing, isDaggerFan, isPrimeSkill, smokeScreenOf, hushMsOf, isFanShot, isPierceSkill, isPinShot, isStarSkill, isTripleArrow, headingFromTo, nailOf, starfall, starfallMarks, stormWall, sureCritOf, chargeDazeMsOf, dazeMsOf, guardOf, heldSwing, isDodgeSkill, isGuardSkill, isHeldSwing, isLungeStab, isRushSkill, isTeleportSkill, jobSplashShare, RUSH_GRACE_MS, shadowStepOf, smokeMsOf } from "./plainsJobs";
+import { LEECH_EVERY_MS, masteryLeech, masteryMend, masteryPower, MEND_EVERY_MS, MEND_RADIUS, type Mastered } from "./plainsMasteries";
+import { learnedCooldownOf, masteredOf, MELEE_STUN_MS, carryOf, heldPace, spinsWhileHeld, tempestOf, isWarCry, rallyOf, thornsOf, isGreatBlow, isStunRush, isTrampleRun, staggerOf, SURE_SWING_MS, stabCritOf, barbOf, castAs, castPace, CHARGE_BOSS_DAZE, isBackstab, isBladeRing, isDaggerFan, isPrimeSkill, smokeScreenOf, hushMsOf, isFanShot, isPierceSkill, isPinShot, isStarSkill, isTripleArrow, headingFromTo, nailOf, starfall, starfallMarks, stormWall, sureCritOf, chargeDazeMsOf, dazeMsOf, guardOf, heldSwing, isDodgeSkill, isGuardSkill, isHeldSwing, isLungeStab, isRushSkill, isTeleportSkill, jobSplashShare, RUSH_GRACE_MS, shadowStepOf, smokeMsOf } from "./plainsJobs";
 import { GROUND_AIM_DEAD_ZONE, groundAimOf, groundAimSpot } from "./plainsGroundAim";
 import { BEAM, beamShare, damageCut, GALE, galeShare, isUltimateId, METER_FILL_SECONDS, meterAfter, meterFull, RAGE, ULTIMATES, ultimateLastsMs, VEIL, type UltimateId } from "./plainsUltimates";
 import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Potions } from "./plainsPotions";
@@ -3049,6 +3049,8 @@ export type Fighter = {
   skills: Learned;
   job?: Job;
   jobSkills?: LearnedJobSkills;
+  leechedAt?: number;
+  mendedAt?: number;
   readyAt: Partial<Record<CastSkill, number>>;
   cast: Cast | null;
   /** When this fighter last Blinked or Warped: the cast is gone at once, and a train spares Blink's moment. */
@@ -4651,12 +4653,33 @@ const hawkFly = (field: Field, f: Fighter, events: FieldEvent[]) => {
   if (field.now >= flying.until) hawkGone(field, f);
 };
 
+const leechHit = (field: Field, f: Fighter, mastered: Mastered, events: FieldEvent[]) => {
+  const share = masteryLeech(mastered);
+  if (share <= 0 || f.dead || field.now < (f.leechedAt ?? -Infinity) + LEECH_EVERY_MS) return;
+  const top = maxHp(f.level, f.job);
+  const healed = Math.min(Math.round(top * share), top - f.hp);
+  if (healed <= 0) return;
+  f.leechedAt = field.now;
+  f.hp += healed;
+  events.push({ kind: "heal", fighter: f.id, by: f.id, healed });
+};
+
+const mendAround = (field: Field, f: Fighter, middle: Spot, mastered: Mastered | null, events: FieldEvent[]) => {
+  const share = mastered ? masteryMend(mastered) : 0;
+  if (share <= 0 || field.now < (f.mendedAt ?? -Infinity) + MEND_EVERY_MS) return;
+  f.mendedAt = field.now;
+  const amount = Math.round(maxHp(f.level, f.job) * share);
+  healAround(field, f, middle, { radius: MEND_RADIUS, amount, others: amount }, events);
+};
+
 const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed: Push, events: FieldEvent[], skill?: CastSkill, crit = false, from?: Spot, seenAt = field.now - f.rewind, burn = false, torn = false, plainStruck?: number) => {
   const spec = MONSTERS[target.kind];
   const shell = shellTakes(target, from ?? f);
   // Nailed by this Archer: their own hits on it do more while it lasts, whatever the hit.
   const nail = target.nailed !== undefined && target.nailed.by === f.id && field.now < target.nailed.until ? target.nailed.more : 0;
-  const nailedHit = nail > 0 ? Math.max(1, Math.round(struck * (1 + nail))) : struck;
+  const mastered = masteredOf(f.jobSkills, skill);
+  const own = mastered ? Math.max(1, Math.round(struck * masteryPower(mastered, { health: target.hp / topHp(target.kind, target.top), boss: isBossKind(target.kind) }))) : struck;
+  const nailedHit = nail > 0 ? Math.max(1, Math.round(own * (1 + nail))) : own;
   // Marked by a hawk (Scout Hawk, Eagle Eye): everyone's hits on it do more while it lasts.
   const spot = target.spotted !== undefined && field.now < target.spotted.until ? target.spotted.more : 0;
   const spottedHit = spot > 0 ? Math.max(1, Math.round(nailedHit * (1 + spot))) : nailedHit;
@@ -4709,6 +4732,7 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
     if (starts) rallyPack(field, target, f.id);
   }
   events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(armoured ? { shell: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}), ...(burn ? { burn: true as const } : {}), ...(torn ? { torn: true as const } : {}) });
+  if (mastered && !burn && !torn) leechHit(field, f, mastered, events);
   if (target.hp > 0) {
     // Any hit on a barbed monster, from anyone, tears Barbed Volley's barb out: once this fighter's own hit is done
     // (`tearBarbs`), so what their skill marks on its hit (Assassinate's `again`, a sure crit, a burst) marks that hit,
@@ -5582,6 +5606,7 @@ const landLeap = (field: Field, f: Fighter, cast: Cast, skill: LeapSkill, prefix
   const leap = leapOf(cast.level, skill);
   const middle = cast.spot ?? { x: f.x, z: f.z };
   lightCrystalsInArea(field, f, cast, skill, middle);
+  mendAround(field, f, middle, masteredOf(f.jobSkills, skill), events);
   const knock = jobSkillRow(skill).knockback ?? HIT_KNOCKBACK;
   // Aftershock's landing holds what it stuns where it is, so its second ring finds them; the ring knocks them back.
   leapRing(field, f, skill, middle, leap.radius, leap.share, leap.dazeMs, leap.ring ? 0 : knock, prefix, events);
@@ -5630,7 +5655,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
   f.facingHold = castHoldsFacing(skill) ? heading : null;
   f.swingAt = null;
   f.input.walkTo = null;
-  f.readyAt[skill] = at + jobCooldownOf(skill, level);
+  f.readyAt[skill] = at + learnedCooldownOf(f.jobSkills, skill, level);
   const cast: Cast = { skill, at, heading, level, landed: true, target: motion.target?.id ?? null, hitsAt: (row.hitsAtMs ?? []).map((ms) => at + ms) };
   f.cast = cast;
   const landed = motion.push ? teleportEnd(skill, from, motion.push, field.map) : null;
@@ -5642,6 +5667,7 @@ const beginJobCast = (field: Field, f: Fighter, ask: CastAsk, skill: JobSkillId,
     f.push = null;
     f.shoved = false;
   } else if (motion.push) f.push = motion.push;
+  if (!isLeapSkill(skill)) mendAround(field, f, skill === "smokescreen" ? from : (aimed ?? f), masteredOf(f.jobSkills, skill), events);
   // Dodge's sidesteps, and Backstab for its stab: it lands touching the monster, which mustn't bump it off first.
   if (isDodgeSkill(skill) || isBackstab(skill)) f.safe = { from: at, until: at + jobSafeMs(skill, level) };
   if (isPrimeSkill(skill)) {
@@ -6579,7 +6605,7 @@ const burnOn = (field: Field, f: Fighter, events: FieldEvent[]) => {
 const letGo = (f: Fighter, now: number) => {
   if (f.charged === "tempest" && (f.spun ?? 0) > 0) {
     const level = castLevelOf(f, "tempest");
-    if (level > 0) f.readyAt.tempest = Math.max(f.readyAt.tempest ?? 0, now + jobCooldownOf("tempest", level));
+    if (level > 0) f.readyAt.tempest = Math.max(f.readyAt.tempest ?? 0, now + learnedCooldownOf(f.jobSkills, "tempest", level));
   }
   f.charging = null;
   f.charged = null;
