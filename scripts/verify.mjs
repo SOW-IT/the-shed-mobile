@@ -26,7 +26,8 @@ import { formatHistory, historyEntry, REPORT_SCHEMA, runVerdict, summarizeHistor
 import { parseShard } from "./lib/sweepShards.mjs";
 import { runScreens } from "./lib/verifyPhase.mjs";
 import { reservePorts } from "./lib/verifyPorts.mjs";
-import { runOrder } from "./lib/verifyCi.mjs";
+import { checkSwaps } from "./serve-web.mjs";
+import { runOrder, splitLanes } from "./lib/verifyCi.mjs";
 import { classify, isVersionOnlyDiff, planRun, planVerification, readFeatureMap, resolveRoutes, routeSlug, touchesNativeCode, VERSION_FILES } from "./lib/verifyPlan.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
@@ -83,6 +84,8 @@ any run on main.
   --built              open the web app as the live site serves it (a build, scripts/serve-web.mjs), not from Metro:
                        about 2.5 s a screen instead of 7 to 9.5. CI's Verify web uses it. A build has no React
                        development warnings, which the Web sweep on main (Metro) still fails on
+  --lanes <1|2>        run the web checks in two sets side by side, each on a backend, Plains room and web server of
+                       its own (with --built and --no-before). CI's Verify web uses it
   --web / --ios        run a platform the plan left out
   --device <name>      simulator name (or VERIFY_DEVICE; default "${DEFAULT_DEVICE}" when booted,
                        else an iPhone simulator already booted, else "${DEFAULT_DEVICE}")
@@ -110,6 +113,12 @@ const repeatCount = (value) => {
   return count;
 };
 
+const laneCount = (value) => {
+  if (value === undefined || value === "1") return 1;
+  if (value !== "2") throw new Error("--lanes takes 1 or 2");
+  return 2;
+};
+
 // CI's Verify web check splits one run across jobs (scripts/lib/verifyCi.mjs):
 // each job leaves out what another job, or the `ci` check, already covers.
 const SKIPPABLE = ["static", "fingerprint", "routes", "checks"];
@@ -125,13 +134,14 @@ const parseArgs = (argv) => {
   const values = {};
   for (let i = 0; i < argv.length; i++) {
     const name = argv[i].replace(/^--/, "");
-    if (["only", "base", "device", "app", "repeat", "check", "skip", "route-shard"].includes(name)) {
+    if (["only", "base", "device", "app", "repeat", "check", "skip", "route-shard", "lanes"].includes(name)) {
       const value = argv[++i];
       if (!value || value.startsWith("--")) throw new Error(`--${name} needs a value`);
       values[name] = value;
     }
     else flags.add(name);
   }
+  if (values.lanes === "2" && !(flags.has("built") && flags.has("no-before"))) throw new Error("--lanes 2 goes with --built and --no-before");
   return {
     help: flags.has("help") || flags.has("h"),
     dryRun: flags.has("dry-run"),
@@ -156,6 +166,7 @@ const parseArgs = (argv) => {
     routeShard: parseShard(values["route-shard"] ?? null) && values["route-shard"],
     allRoles: flags.has("all-roles"),
     built: flags.has("built"),
+    lanes: laneCount(values.lanes),
   };
 };
 
@@ -172,7 +183,16 @@ const PORT_ROLES = [
   // one already running (maestroDriver.mjs). Maestro's own default is 22087.
   { name: "maestroDriver", variable: "VERIFY_MAESTRO_DRIVER_PORT", preferred: 22187, ios: true },
 ];
+/** The second lane's own ports (--lanes 2), named as the first's with a 2 after. */
+const LANE_ROLES = ["convex", "convexSite", "plainsRoom", "plainsInspector", "web"].map((name) => {
+  const { variable, preferred } = PORT_ROLES.find((role) => role.name === name);
+  return { name: `${name}2`, variable: `${variable}_2`, preferred };
+});
 let PORTS = null;
+/** A lane's ports, under the names the first lane has. */
+const lanePorts = (lane) => (lane === 1 ? PORTS : Object.fromEntries(LANE_ROLES.map(({ name }) => [name.slice(0, -1), PORTS[name]])));
+/** What a lane's processes and log files are called: the first lane's names are the ones a run has always had. */
+const laneName = (name, lane) => (lane === 1 ? name : `${name}-${lane}`);
 const BUNDLE_ID = "au.org.sow.theshed";
 const APP_SCHEME = "theshedmobile";
 const DEV_CLIENT_SCHEME = "exp+the-shed-mobile";
@@ -348,7 +368,7 @@ const releasePorts = () => {
   ports = null;
 };
 const takePorts = (args) => {
-  const roles = PORT_ROLES.filter((role) => (role.web ? args.web : role.ios ? args.ios : true));
+  const roles = [...PORT_ROLES.filter((role) => (role.web ? args.web : role.ios ? args.ios : true)), ...(args.lanes === 2 ? LANE_ROLES : [])];
   ports = reservePorts({
     roles,
     env: process.env,
@@ -458,12 +478,48 @@ const routeFlowLimitMs = (routes) => Math.max(20 * 60_000, routes * 12_000);
 
 const timedOutWhy = `timed out after ${CHECK_LIMIT_SECONDS} s (verify's limit for one check)`;
 
+/**
+ * Runs a check's script and resolves to what it said, killed at the limit. Not spawnSync, which would stop this
+ * script, and so the other lane, until the check ends.
+ */
+const runCheck = (args, options) =>
+  new Promise((resolve) => {
+    const child = spawn("node", args, { ...options, stdio: ["ignore", "pipe", "pipe"] });
+    const said = { stdout: "", stderr: "" };
+    let timedOut = false;
+    for (const stream of ["stdout", "stderr"]) child[stream].setEncoding("utf8").on("data", (text) => void (said[stream] += text));
+    const done = (status, signal) => {
+      clearTimeout(timer);
+      resolve({ ...said, status, signal, timedOut });
+    };
+    // A browser the check left open can hold the pipes, which keeps "close" from coming: past the limit nothing waits for them.
+    const letGo = (status, signal) => {
+      child.stdout.destroy();
+      child.stderr.destroy();
+      done(status, signal);
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      if (child.exitCode !== null || child.signalCode !== null) letGo(child.exitCode, child.signalCode);
+      else child.kill("SIGTERM");
+    }, CHECK_LIMIT_SECONDS * 1000);
+    child.on("error", (error) => {
+      said.stderr += String(error);
+      done(null, null);
+    });
+    child.on("close", done);
+    child.on("exit", (status, signal) => {
+      if (timedOut) letGo(status, signal);
+    });
+  });
+
 // Runs a platform's checks and records them. Resolves to the step's detail,
 // or throws naming every check that fell short, after all of them have run.
 // `screens` is what the route pass said, and whether it failed: the checks
 // run either way.
-const recordChecks = async ({ label, platform, checks, repeat, runOne, screens }) => {
-  const results = await runChecks(checks, runOne, { platform, repeat: label === "after" ? repeat : 1, quarantine: loadQuarantine() });
+const recordChecks = async ({ label, platform, checks, repeat, runOne, screens, lanes = [checks] }) => {
+  const options = { platform, repeat: label === "after" ? repeat : 1, quarantine: loadQuarantine() };
+  const results = (await Promise.all(lanes.map((set, i) => runChecks(set, (check, attempt) => runOne(check, attempt, i + 1), options)))).flat();
   checkResults.push(...results.map((result) => ({ ...result, phase: label })));
   const [first, ...why] = describeChecks(results).split("\n");
   const detail = [[screens.text, first].filter(Boolean).join("; "), ...why].join("\n");
@@ -495,23 +551,27 @@ const convexBinary = () => {
   return join(dir, builds.at(-1), "convex-local-backend");
 };
 
-const startBackend = async (label, tree, work) => {
-  const dir = join(work, "convex");
+/** A lane's backend, sign-in keys, sweep-seed.json and Plains room, in a folder of its own. */
+const laneDir = (work, lane) => join(work, laneName("convex", lane));
+
+const startBackend = async (label, tree, work, lane = 1) => {
+  const ports = lanePorts(lane);
+  const dir = laneDir(work, lane);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(join(dir, "storage"), { recursive: true });
-  requireFreePort(PORTS.convex);
-  requireFreePort(PORTS.convexSite);
+  requireFreePort(ports.convex);
+  requireFreePort(ports.convexSite);
   const binary = convexBinary();
   const adminKey = sh(binary, ["keygen", "admin-key", "--instance-name", INSTANCE.name, "--instance-secret", INSTANCE.secret]);
-  start("convex", binary, [
-    "--port", String(PORTS.convex), "--site-proxy-port", String(PORTS.convexSite),
+  start(laneName("convex", lane), binary, [
+    "--port", String(ports.convex), "--site-proxy-port", String(ports.convexSite),
     "--instance-name", INSTANCE.name, "--instance-secret", INSTANCE.secret,
     "--local-storage", join(dir, "storage"), "--disable-beacon", join(dir, "db.sqlite3"),
-  ], { marker: INSTANCE.name, logFile: join(work, "logs/convex.log") });
-  await waitFor("Convex backend", () => httpOk(`http://127.0.0.1:${PORTS.convex}/version`), 60_000);
+  ], { marker: INSTANCE.name, logFile: join(work, `logs/${laneName("convex", lane)}.log`) });
+  await waitFor("Convex backend", () => httpOk(`http://127.0.0.1:${ports.convex}/version`), 60_000);
 
   const envFile = join(dir, "env");
-  writeFileSync(envFile, `CONVEX_SELF_HOSTED_URL=http://127.0.0.1:${PORTS.convex}\nCONVEX_SELF_HOSTED_ADMIN_KEY=${adminKey}\n`);
+  writeFileSync(envFile, `CONVEX_SELF_HOSTED_URL=http://127.0.0.1:${ports.convex}\nCONVEX_SELF_HOSTED_ADMIN_KEY=${adminKey}\n`);
   const convex = (command, rest = []) => sh("npx", ["convex", ...command, "--env-file", envFile, ...rest], { cwd: tree });
   // `convex dev` writes this backend's URLs into the tree's .env.local as
   // EXPO_PUBLIC_CONVEX_URL, which would point the checkout's own Metro at a
@@ -529,7 +589,7 @@ const startBackend = async (label, tree, work) => {
   const settings = {
     JWT_PRIVATE_KEY: readFileSync(join(dir, "jwt_private_key.tmp"), "utf8").trim(),
     JWKS: readFileSync(join(dir, "jwks.tmp"), "utf8").trim(),
-    SITE_URL: `http://127.0.0.1:${PORTS.convexSite}`,
+    SITE_URL: `http://127.0.0.1:${ports.convexSite}`,
     E2E_AUTH_ENABLED: "true",
     E2E_AUTH_SECRET: E2E_SECRET,
     // Mahjong deals the same hands every run (convex/mahjong.ts, dealRandom).
@@ -545,21 +605,25 @@ const startBackend = async (label, tree, work) => {
     env: { ...ENV, CONVEX_ENV_FILE: envFile, SWEEP_SEED_OUT: join(dir, "sweep-seed.json"), SWEEP_NOW: String(SEED_NOW) },
   });
   const room = join(tree, "plains-server");
-  if (!existsSync(room)) return `${label} functions on :${PORTS.convex}`;
-  requireFreePort(PORTS.plainsRoom);
-  requireFreePort(PORTS.plainsInspector);
-  start("plains", "npx", [
-    "--yes", "wrangler@4.164.0", "dev", "--ip", "127.0.0.1", "--port", String(PORTS.plainsRoom), "--inspector-port", String(PORTS.plainsInspector),
-    "--persist-to", join(dir, "plains"), "--var", `CONVEX_SITE_URL:http://127.0.0.1:${PORTS.convexSite}`, "--var", `PLAINS_SERVER_SECRET:${PLAINS_SECRET}`,
-  ], { cwd: room, marker: "wrangler", logFile: join(work, "logs/plains.log") });
-  await waitFor("Plains room", async () => Boolean(await fetch(`http://127.0.0.1:${PORTS.plainsRoom}/`)), 120_000);
-  return `${label} functions on :${PORTS.convex}, Plains room on :${PORTS.plainsRoom}`;
+  if (!existsSync(room)) return `${label} functions on :${ports.convex}`;
+  requireFreePort(ports.plainsRoom);
+  requireFreePort(ports.plainsInspector);
+  start(laneName("plains", lane), "npx", [
+    "--yes", "wrangler@4.164.0", "dev", "--ip", "127.0.0.1", "--port", String(ports.plainsRoom), "--inspector-port", String(ports.plainsInspector),
+    "--persist-to", join(dir, "plains"), "--var", `CONVEX_SITE_URL:http://127.0.0.1:${ports.convexSite}`, "--var", `PLAINS_SERVER_SECRET:${PLAINS_SECRET}`,
+  ], { cwd: room, marker: "wrangler", logFile: join(work, `logs/${laneName("plains", lane)}.log`) });
+  await waitFor("Plains room", async () => Boolean(await fetch(`http://127.0.0.1:${ports.plainsRoom}/`)), 120_000);
+  return `${label} functions on :${ports.convex}, Plains room on :${ports.plainsRoom}`;
 };
 
+const backendUrls = (ports) => ({
+  EXPO_PUBLIC_CONVEX_URL: `http://127.0.0.1:${ports.convex}`,
+  EXPO_PUBLIC_CONVEX_SITE_URL: `http://127.0.0.1:${ports.convexSite}`,
+  EXPO_PUBLIC_PLAINS_ROOM_URL: `ws://127.0.0.1:${ports.plainsRoom}`,
+});
+
 const appEnv = () => ({
-  EXPO_PUBLIC_CONVEX_URL: `http://127.0.0.1:${PORTS.convex}`,
-  EXPO_PUBLIC_CONVEX_SITE_URL: `http://127.0.0.1:${PORTS.convexSite}`,
-  EXPO_PUBLIC_PLAINS_ROOM_URL: `ws://127.0.0.1:${PORTS.plainsRoom}`,
+  ...backendUrls(PORTS),
   EXPO_PUBLIC_E2E: "1",
   CI: "1",
   ...(KEEP_METRO_CACHE ? {} : { TMPDIR: EXPO_TMP }),
@@ -609,19 +673,32 @@ const buildWeb = (tree, work) => {
   return built;
 };
 
-const runWeb = async (label, tree, work, routes, roles, out, checks = [], repeat = 1, { skipRoutes = false, shard = null, app = null, together = false } = {}) => {
-  requireFreePort(PORTS.web);
-  if (app) {
-    start("web", "node", [join(ROOT, "scripts/serve-web.mjs"), "--dir", await app, "--port", String(PORTS.web)], {
-      marker: `--port ${PORTS.web}`, logFile: join(work, "logs/web.log"),
-    });
-  } else {
+/** Serves a build on a lane's web port, pointed at that lane's backend. */
+const serveBuild = async (app, work, lane) => {
+  const { web } = lanePorts(lane);
+  requireFreePort(web);
+  const built = backendUrls(PORTS);
+  const own = backendUrls(lanePorts(lane));
+  const swaps = lane === 1 ? [] : Object.keys(built).map((name) => [built[name], own[name]]);
+  // The app doesn't read the site address today (src/env.ts), so a build may not hold it.
+  checkSwaps(app, swaps, [built.EXPO_PUBLIC_CONVEX_SITE_URL]);
+  const swap = swaps.length > 0 ? ["--swap", swaps.map((pair) => pair.join("=")).join(",")] : [];
+  start(laneName("web", lane), "node", [join(ROOT, "scripts/serve-web.mjs"), "--dir", app, "--port", String(web), ...swap], {
+    marker: `--port ${web}`, logFile: join(work, `logs/${laneName("web", lane)}.log`),
+  });
+  await waitFor("web server", () => httpOk(`http://localhost:${web}/`), 180_000);
+};
+
+const runWeb = async (label, tree, work, routes, roles, out, checks = [], repeat = 1, { skipRoutes = false, shard = null, app = null, together = false, lanes = 1 } = {}) => {
+  if (!app) {
+    requireFreePort(PORTS.web);
     start("web", "npx", ["expo", "start", "--web", "--port", String(PORTS.web), ...CLEAR_METRO], {
       cwd: tree, env: appEnv(), marker: `--port ${PORTS.web}`, logFile: join(work, "logs/web.log"),
     });
   }
   try {
-    await waitFor("web server", () => httpOk(`http://localhost:${PORTS.web}/`), 180_000);
+    if (app) for (let lane = 1; lane <= lanes; lane++) await serveBuild(await app, work, lane);
+    else await waitFor("web server", () => httpOk(`http://localhost:${PORTS.web}/`), 180_000);
     const sweep = (sweepRoutes, sweepRoles, sweepOut, slice = null) => spawnSync("node", [
       join(ROOT, "scripts/sweep.mjs"), "--base", `http://localhost:${PORTS.web}`, "--out", sweepOut,
       "--seed", join(work, "convex/sweep-seed.json"), "--routes", sweepRoutes.join(","), "--roles", sweepRoles.join(","),
@@ -646,21 +723,21 @@ const runWeb = async (label, tree, work, routes, roles, out, checks = [], repeat
       screens = { failed: result.status !== 0, text: result.status === 0 ? summary : `${summary} ${broken}`.trim() };
     }
     return await recordChecks({
-      label, platform: "web", checks, repeat, screens,
-      runOne: async ({ name, file }, attempt) => {
-        const check = spawnSync("node", [
-          file, "--base", `http://localhost:${PORTS.web}`, "--out", join(out, "checks"),
-          "--seed", join(work, "convex/sweep-seed.json"),
-        ], { cwd: work, env: { ...ENV, SWEEP_E2E_SECRET: E2E_SECRET }, encoding: "utf8", timeout: CHECK_LIMIT_SECONDS * 1000 });
+      label, platform: "web", checks, repeat, screens, lanes: splitLanes(checks, lanes),
+      runOne: async ({ name, file }, attempt, lane) => {
+        const check = await runCheck([
+          file, "--base", `http://localhost:${lanePorts(lane).web}`, "--out", join(out, "checks"),
+          "--seed", join(laneDir(work, lane), "sweep-seed.json"),
+        ], { cwd: work, env: { ...ENV, SWEEP_E2E_SECRET: E2E_SECRET } });
         const logFile = join(work, `logs/check-${name}-web${attempt > 1 ? `-${attempt}` : ""}.log`);
         writeFileSync(logFile, `${check.stdout}\n${check.stderr}`);
         if (check.status === 0) return null;
-        if (check.error?.code === "ETIMEDOUT") return timedOutWhy;
+        if (check.timedOut) return timedOutWhy;
         return check.stdout.split("\n").filter((line) => line.startsWith("✘")).slice(0, 6).join(" ") || check.stderr.slice(-400) || `exited ${check.status ?? check.signal}`;
       },
     });
   } finally {
-    await stopRecorded("web");
+    for (let lane = 1; lane <= lanes; lane++) await stopRecorded(laneName("web", lane));
   }
 };
 
@@ -1253,12 +1330,14 @@ const main = async () => {
         const app = args.web && args.built ? buildWeb(tree, work) : null;
         try {
           await step(`${label}: local backend`, () => startBackend(label, tree, work), { soft });
+          // One after the other: `convex dev` writes into the checkout.
+          if (args.lanes === 2) await step(`${label}: second backend`, () => startBackend(label, tree, work, 2), { soft });
           if (steps.at(-1).status === "warn") continue;
           const seed = JSON.parse(readFileSync(join(work, "convex/sweep-seed.json"), "utf8"));
           const routes = resolveRoutes(plan.routes, seed);
           await runScreens({
             web: args.web && (() => step(`${label}: web`, () => runWeb(label, tree, work, plan.routes, rolesFor(label), join(artifacts, label, "web"), checksOf("web.mjs"), args.repeat, {
-              skipRoutes: args.skip.has("routes"), shard: args.routeShard, app, together: args.built && !args.before,
+              skipRoutes: args.skip.has("routes"), shard: args.routeShard, app, together: args.built && !args.before, lanes: args.lanes,
             }), { soft })),
             ios: args.ios && (async () => {
               await step(`${label}: iOS reset`, () => resetApp(udid, args.app), { soft });
@@ -1270,8 +1349,7 @@ const main = async () => {
         } finally {
           for (const file of readdirSync(join(work, "logs"))) copyFileSync(join(work, "logs", file), join(logs, `${label}-${file}`));
           await stopRecorded("web-build");
-          await stopRecorded("plains");
-          await stopRecorded("convex");
+          for (const name of ["plains-2", "convex-2", "plains", "convex"]) await stopRecorded(name);
         }
       }
     }
