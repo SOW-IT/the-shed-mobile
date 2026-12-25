@@ -25,9 +25,11 @@ import {
   isIdolArm,
   mobExp,
   REVIVE_MS,
+  returnToDungeon,
   waveSize,
   winsToday,
   type DungeonMember,
+  type DungeonRun,
 } from "./plainsDungeon";
 import { sydneyDayKey } from "./calendar";
 import { isBlocked } from "./plainsGround";
@@ -476,6 +478,46 @@ test("when someone leaves for good, the idol wakes with the health for those sti
   leaveDungeon(run, "p2");
   toIdolFrom(field);
   expect(top()).toBe(dungeonHp("temple", IDOL_KIND, LEVEL, 2));
+});
+
+describe("when someone leaves and comes back", () => {
+  const full = dungeonHp("temple", IDOL_KIND, LEVEL, 3);
+  const goAndReturn = (field: Field, run: DungeonRun, between: () => void) => {
+    const ids = ["p1", "p2"];
+    for (const id of ids) leaveDungeon(run, id);
+    between();
+    for (const id of ids) returnToDungeon(run, id, field.monsters, (kind) => dungeonHp("temple", kind, LEVEL, run.size));
+  };
+
+  test("the idol has a full party's health, less what it was already hit for", () => {
+    const { field, run } = party(3);
+    toArms(field);
+    let idol: Monster | undefined;
+    goAndReturn(field, run, () => {
+      idol = toIdolFrom(field).idol;
+      expect(idol.top).toBe(dungeonHp("temple", IDOL_KIND, LEVEL, 1));
+      idol.hp -= 1000;
+    });
+    expect(run.size).toBe(3);
+    expect([idol?.hp, idol?.top]).toEqual([full - 1000, full]);
+  });
+
+  test("an idol that woke to the whole party gains nothing", () => {
+    const { field, run } = party(3);
+    const { idol } = toIdol(field);
+    idol.hp -= 1000;
+    goAndReturn(field, run, () => {});
+    expect([idol.hp, idol.top]).toEqual([full - 1000, full]);
+  });
+
+  test("arms grown for fewer are made up too", () => {
+    const { field, run } = party(3);
+    toHall(field);
+    goAndReturn(field, run, () => pass(field, DUNGEON_REST_MS));
+    const arms = field.monsters.filter((m) => isIdolArm(m.kind));
+    expect(arms).toHaveLength(IDOL_ARM_KINDS.length);
+    for (const arm of arms) expect(arm.hp).toBe(dungeonHp("temple", arm.kind, LEVEL, 3));
+  });
 });
 
 describe("The Café Cellar", () => {
