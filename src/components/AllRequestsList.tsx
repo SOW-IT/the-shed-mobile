@@ -1,6 +1,6 @@
 import { useQuery } from "convex/react";
 import { MutableRefObject, useCallback, useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import {
   requestCompleted,
   requestCreatedAt,
@@ -98,15 +98,18 @@ export const AllRequestsList = ({
   const hasMore = filtered.length > shown.length;
   const stepActorsOf = useRequestStepActors(isCompleted ? undefined : shown.map((r) => r._id));
 
-  const pending = useRef(false);
+  // From what's shown, not `visible`: a link to a request far down shows more than that.
+  const count = shown.length;
+  const loadMore = useCallback(() => setVisible(count + PAGE_SIZE), [count]);
+  // On a wide screen a page can end above the bottom, with nothing to scroll for the next one.
+  const { height: windowHeight } = useWindowDimensions();
+  const page = `${filter} ${count}`;
+  const [measured, setMeasured] = useState({ page: "", height: 0 });
+  const shortOfScreen = measured.page === page && measured.height < windowHeight;
   useEffect(() => {
-    pending.current = false;
-  }, [visible]);
-  const loadMore = useCallback(() => {
-    if (pending.current) return;
-    pending.current = true;
-    setVisible((n) => n + PAGE_SIZE);
-  }, []);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- how tall a page is, is only known once it's laid out
+    if (shortOfScreen && hasMore) loadMore();
+  }, [shortOfScreen, hasMore, loadMore]);
   const earlierLoadMoreRef = useRef<(() => void) | null>(null);
   const showEarlier = isCompleted && requests != null && !hasMore;
   const earlier = useEarlierYears(api.requests.earlierAll, {
@@ -148,30 +151,32 @@ export const AllRequestsList = ({
           title={`No ${filter} requests`}
         />
       ) : (
-        <Grid minColumnWidth={380}>
-          {shown.map((request, index) => {
-            const card = (
-              <RequestCard
-                request={request}
-                showRequester
-                collapsible={isCompleted}
-                unread={unread[request._id] ?? 0}
-                stepActors={isCompleted ? undefined : stepActorsOf(request._id)}
-                autoExpand={request._id === focusId}
-                autoOpenThread={request._id === focusId && focusThread}
-                deepLinkOpenKey={request._id === focusId ? focusReopenKey : undefined}
-                onAutoOpenThread={request._id === focusId ? onFocusThreadOpened : undefined}
-              />
-            );
-            return index < PAGE_SIZE ? (
-              <FadeInView key={request._id} delay={stagger(index)}>
-                {card}
-              </FadeInView>
-            ) : (
-              <View key={request._id}>{card}</View>
-            );
-          })}
-        </Grid>
+        <View onLayout={(e) => setMeasured({ page, height: e.nativeEvent.layout.height })}>
+          <Grid minColumnWidth={380}>
+            {shown.map((request, index) => {
+              const card = (
+                <RequestCard
+                  request={request}
+                  showRequester
+                  collapsible={isCompleted}
+                  unread={unread[request._id] ?? 0}
+                  stepActors={isCompleted ? undefined : stepActorsOf(request._id)}
+                  autoExpand={request._id === focusId}
+                  autoOpenThread={request._id === focusId && focusThread}
+                  deepLinkOpenKey={request._id === focusId ? focusReopenKey : undefined}
+                  onAutoOpenThread={request._id === focusId ? onFocusThreadOpened : undefined}
+                />
+              );
+              return index < PAGE_SIZE ? (
+                <FadeInView key={request._id} delay={stagger(index)}>
+                  {card}
+                </FadeInView>
+              ) : (
+                <View key={request._id}>{card}</View>
+              );
+            })}
+          </Grid>
+        </View>
       )}
       {hasMore && (
         <View style={{ alignItems: "center", paddingVertical: spacing.md }}>

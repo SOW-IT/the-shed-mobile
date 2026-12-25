@@ -1,10 +1,10 @@
+import { CLOSED_PLACES } from "../../../shared/closedPlaces";
 import type { PlainsMap } from "../../../shared/plains";
 
 /**
- * Maps not on the World map: none since The Metro took its panel (Daniel, 16 Dec 2026: "Second box, map bigger"). A map
- * listed here has no spot and no teleport; you walk in.
+ * Maps not on the World map: those still closed, which both servers refuse as well (shared/closedPlaces.ts).
  */
-export const OFF_MAP = ["temple", "cellar", "quarry"] as const satisfies readonly PlainsMap[];
+export const OFF_MAP = ["temple", "cellar", "quarry", ...CLOSED_PLACES] as const satisfies readonly PlainsMap[];
 export type MapPlace = "garden" | Exclude<PlainsMap, (typeof OFF_MAP)[number]>;
 export const isMapPlace = <P extends "garden" | PlainsMap>(place: P): place is Extract<P, MapPlace> => !(OFF_MAP as readonly string[]).includes(place);
 type At = { x: number; y: number };
