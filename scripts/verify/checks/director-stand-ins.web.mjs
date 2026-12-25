@@ -89,6 +89,12 @@ try {
   expect("the admin isn't asked about the stand-in", await shown(page.getByText(/^Already has stand-ins in Finance settings/)));
   expect("Save works before the admin chooses", await button(page, "Save").isDisabled());
   await shot(page, "asked");
+  await choose(page, "Stand-ins", "Remove them");
+  await button(page, "Cancel").click();
+  await page.getByRole("button", { name: new RegExp(`^Edit .*${PERSON}`) }).click();
+  await choose(page, "Role", "Director");
+  await page.getByText(/^Already has stand-ins in Finance settings/).waitFor();
+  expect("a choice from a cancelled edit is kept", await button(page, "Save").isDisabled());
   await choose(page, "Stand-ins", "Keep them");
   await button(page, "Save").click();
   await page.getByText(`Saved ${PERSON}`).waitFor();

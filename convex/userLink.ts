@@ -6,7 +6,7 @@ import { internalMutation, MutationCtx } from "./_generated/server";
 import { walletOf } from "./coins";
 import { animalsOf, buildingsOf, farmOf } from "./farmData";
 import { dropOwnReport, dropReport } from "./guessDecks";
-import { isOrgEmail, setStandInsOnHold } from "./model";
+import { getApprovers, isOrgEmail, setStandInsOnHold } from "./model";
 import { refreshSearchText, staffSearchText } from "./orgSearch";
 
 /**
@@ -26,7 +26,23 @@ const LEGACY_EMAIL_DOMAINS = ["sowaustralia.com"];
 
 const LEGACY_CLAIM_NOTIFY_EMAIL = "it@sow.org.au";
 
+/** In each year where one of the two is the Director, the other's stand-ins are about to become the Director's. */
+async function holdJoiningStandIns(ctx: MutationCtx, oldEmail: string, newEmail: string) {
+  const delegations = await ctx.db.query("approverDelegations").take(2000);
+  const years = new Set(
+    delegations.filter((d) => d.fromEmail === oldEmail || d.fromEmail === newEmail).map((d) => d.year)
+  );
+  for (const year of years) {
+    const director = (await getApprovers(ctx, year, "")).directorEmail?.toLowerCase();
+    if (director === oldEmail.toLowerCase()) await setStandInsOnHold(ctx, year, newEmail, true);
+    else if (director === newEmail.toLowerCase()) await setStandInsOnHold(ctx, year, oldEmail, true);
+  }
+}
+
 async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) {
+  // First, while the profiles and settings still say which of the two is the Director.
+  await holdJoiningStandIns(ctx, oldEmail, newEmail);
+
   const profiles = await ctx.db
     .query("staffProfiles")
     .withIndex("by_email_and_year", (q) => q.eq("email", oldEmail))
@@ -93,10 +109,6 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
     if (Object.keys(patch).length > 0) {
       await ctx.db.patch("yearSettings", setting._id, patch);
     }
-    // Where one of the two is the Director, the other's stand-ins become the Director's.
-    const director = setting.directorEmail?.toLowerCase();
-    if (director === oldEmail.toLowerCase()) await setStandInsOnHold(ctx, setting.year, newEmail, true);
-    else if (director === newEmail.toLowerCase()) await setStandInsOnHold(ctx, setting.year, oldEmail, true);
   }
 
   const delegations = await ctx.db.query("approverDelegations").take(2000);

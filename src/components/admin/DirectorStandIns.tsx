@@ -10,17 +10,21 @@ const REMOVE = "remove";
 
 /**
  * For someone being made Director who already has stand-ins in Finance settings: the admin keeps or removes them
- * before saving. `email` is null while nobody is being made Director.
+ * before saving. `email` is null while nobody is being made Director. Call `reset` when a form opens, so a choice
+ * made in a cancelled one isn't kept.
  */
 export const useDirectorStandIns = (year: number, email: string | null) => {
   const delegations = useQuery(api.admin.listDelegations, email === null ? "skip" : { year });
-  const [choice, setChoice] = useState<{ email: string; year: number; keep: boolean } | null>(null);
+  const [choice, setChoice] = useState<{ email: string; year: number; shown: string; keep: boolean } | null>(null);
   const rows = (delegations ?? []).filter((d) => d.fromEmail === email);
-  const keep = choice?.email === email && choice.year === year ? choice.keep : null;
+  // The choice is for the stand-ins shown when it was made: if they change, the admin chooses again.
+  const shown = rows.map((d) => d.id).join(",");
+  const keep = choice?.email === email && choice.year === year && choice.shown === shown ? choice.keep : null;
   return {
     rows,
     keep,
-    choose: (next: boolean) => email !== null && setChoice({ email, year, keep: next }),
+    reset: () => setChoice(null),
+    choose: (next: boolean) => email !== null && setChoice({ email, year, shown, keep: next }),
     ready: email === null || (delegations !== undefined && (rows.length === 0 || keep !== null)),
     standIns: rows.length > 0 && keep !== null ? { keep, ids: rows.map((d) => d.id) } : undefined,
   };

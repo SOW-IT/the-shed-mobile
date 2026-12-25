@@ -248,7 +248,7 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
                   title="Confirm"
                   variant="tonal"
                   onPress={() =>
-                    void run(() => addDelegation({ year, fromEmail: d.fromEmail, toEmail: d.toEmail }))
+                    void run(() => addDelegation({ year, fromEmail: d.fromEmail, toEmail: d.toEmail, confirming: d.id }))
                   }
                 />
               ) : null}
@@ -320,7 +320,9 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
 export const FinanceSettingsButton = ({ year }: { year: number }) => {
   const router = useRouter();
   const access = useFinanceSettingsAccess(year);
-  if (!access?.canView) return null;
+  // Next year's Finance Head may only see next year's.
+  const nextYear = useFinanceSettingsAccess(access?.canView === false ? year + 1 : undefined);
+  if (!access?.canView && !nextYear?.canView) return null;
   return (
     <Row>
       <Btn

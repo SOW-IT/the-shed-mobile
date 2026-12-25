@@ -1882,7 +1882,13 @@ export const listDelegations = query({
 });
 
 export const addDelegation = mutation({
-  args: { year: v.number(), fromEmail: v.string(), toEmail: v.string() },
+  args: {
+    year: v.number(),
+    fromEmail: v.string(),
+    toEmail: v.string(),
+    // The one on hold that the caller is confirming: if it has gone, nothing is added in its place.
+    confirming: v.optional(v.id("approverDelegations")),
+  },
   handler: async (ctx, args) => {
     await requireFinanceSettingsEditor(ctx, args.year, "set delegations");
     assertManagedYear(args.year);
@@ -1910,6 +1916,9 @@ export const addDelegation = mutation({
           .eq("toEmail", toEmail),
       )
       .unique();
+    if (args.confirming && existing?._id !== args.confirming) {
+      throw new ConvexError("That stand-in has been removed, so there's nothing to confirm.");
+    }
     if (existing) {
       // Adding one that's on hold confirms it. Only an admin gets this far for the Director.
       if (existing.awaitingAdmin) await ctx.db.patch("approverDelegations", existing._id, { awaitingAdmin: undefined });

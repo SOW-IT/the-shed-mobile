@@ -563,11 +563,13 @@ export default function AdminScreen() {
       initial = [emptyDraft()];
     }
     setEditingAssignments(initial);
+    editStandIns.reset();
     setEditingUserEmail(email);
   };
 
   const startAssign = (email: string) => {
     setAssigningAssignments([emptyDraft()]);
+    assignStandIns.reset();
     setAssigningUserEmail(email);
   };
 

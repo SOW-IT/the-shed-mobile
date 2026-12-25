@@ -474,8 +474,10 @@ export const yearStructure = query({
   args: { year: v.number() },
   handler: async (ctx, args) => {
     if ((await optionalEmail(ctx)) === null) return null;
-    // Emails and approval amounts are for people with a staff profile, and next year's Finance Head.
-    const onStaff = (await optionalProfile(ctx)) !== null || (await canEditFinanceSettings(ctx, args.year));
+    // Emails and approval amounts are for people with a staff profile. Next year's Finance Head gets only what
+    // Finance settings shows.
+    const onStaff = (await optionalProfile(ctx)) !== null;
+    const seesSettings = onStaff || (await canEditFinanceSettings(ctx, args.year));
     const departments = await ctx.db
       .query("departments")
       .withIndex("by_year_and_name", (q) => q.eq("year", args.year))
@@ -492,7 +494,7 @@ export const yearStructure = query({
       .query("roles")
       .withIndex("by_year_and_name", (q) => q.eq("year", args.year))
       .take(200);
-    const settings = onStaff
+    const settings = seesSettings
       ? await ctx.db
           .query("yearSettings")
           .withIndex("by_year", (q) => q.eq("year", args.year))
@@ -513,7 +515,7 @@ export const yearStructure = query({
       roles: assignableRoleRows(roles).map((r) => r.name),
       roleTitles: roleTitlesFrom(roles),
       budgetManagerEmail: settings?.budgetManagerEmail ?? null,
-      praiseManagerEmails: settings?.praiseManagerEmails ?? [],
+      praiseManagerEmails: (onStaff && settings?.praiseManagerEmails) || [],
       directorApprovalThreshold: settings?.directorApprovalThreshold ?? null,
       eventDirectorApprovalThreshold:
         settings?.eventDirectorApprovalThreshold ?? null,

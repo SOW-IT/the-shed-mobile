@@ -264,6 +264,24 @@ describe("a new Director's existing stand-ins", () => {
     expect(await listed(admin, DAN)).toEqual([[SAM, false]]);
   });
 
+  test("confirming one that was removed meanwhile adds nothing, even if another took its place", async () => {
+    const { t, admin, id } = await withStandIn();
+    await setProfile(admin, DAN, ["Director"]);
+    const confirm = (confirming: Id<"approverDelegations">) =>
+      admin.mutation(api.admin.addDelegation, { year: YEAR, fromEmail: DAN, toEmail: SAM, confirming });
+    await admin.mutation(api.admin.removeDelegation, { id });
+    await expect(confirm(id)).rejects.toThrow("nothing to confirm");
+    expect(await listed(admin, DAN)).toEqual([]);
+
+    const other = await t.run((ctx) =>
+      ctx.db.insert("approverDelegations", { year: YEAR, fromEmail: DAN, toEmail: SAM, awaitingAdmin: true })
+    );
+    await expect(confirm(id)).rejects.toThrow("nothing to confirm");
+    expect(await listed(admin, DAN)).toEqual([[SAM, true]]);
+    expect(await confirm(other)).toBe(other);
+    expect(await covers(t, SAM, DAN)).toBe(true);
+  });
+
   test("confirmed while setting the Director: they carry on", async () => {
     const { t, admin, id } = await withStandIn();
     await setProfile(admin, DAN, ["Director"], { keep: true, ids: [id] });
@@ -373,6 +391,24 @@ describe("a new Director's existing stand-ins", () => {
     await linkNewAddress(t);
     expect((await listed(admin, NEW_DAN)).sort()).toEqual([[COVER, false], [SAM, true]]);
   });
+
+  test.each([undefined, "no settings"])(
+    "the old address's stand-ins wait when only the new one's profile says Director (%s)",
+    async (noSettings) => {
+      const { t, admin } = await withStandIn();
+      await setProfile(admin, NEW_DAN, ["Director"]);
+      await add(admin, NEW_DAN, COVER);
+      await t.run(async (ctx) => {
+        for (const row of await ctx.db.query("yearSettings").take(10)) {
+          if (noSettings) await ctx.db.delete("yearSettings", row._id);
+          else await ctx.db.patch("yearSettings", row._id, { directorEmail: undefined });
+        }
+      });
+      await linkNewAddress(t);
+      expect((await listed(admin, NEW_DAN)).sort()).toEqual([[COVER, false], [SAM, true]]);
+      expect(await covers(t, SAM, NEW_DAN)).toBe(false);
+    }
+  );
 });
 
 test("next year's Finance Head changes that year's settings before they're on staff this year", async () => {
@@ -390,8 +426,18 @@ test("next year's Finance Head changes that year's settings before they're on st
   expect(await fullRole(t, NINA)).toMatchObject({ canView: false, canEdit: false });
   const nina = asUser(t, NINA);
   await nina.mutation(api.admin.setDirectorThreshold, { year: next, amount: 7000 });
-  expect((await nina.query(api.directory.yearStructure, { year: next }))?.directorApprovalThreshold).toBe(7000);
+  await t.run(async (ctx) => {
+    for (const settings of await ctx.db.query("yearSettings").take(10)) {
+      await ctx.db.patch("yearSettings", settings._id, { praiseManagerEmails: [NINA] });
+    }
+  });
+  const structure = await nina.query(api.directory.yearStructure, { year: next });
+  expect(structure?.directorApprovalThreshold).toBe(7000);
+  expect(structure?.praiseManagerEmails).toEqual([]);
+  expect(structure?.departments.map((d) => d.headEmail)).toEqual([null]);
   await nina.query(api.admin.people, { year: next });
+  expect(await nina.query(api.stepTiming.summary, { year: next })).not.toBeNull();
+  expect(await nina.query(api.stepTiming.summary, { year: YEAR })).toBeNull();
   await expect(nina.mutation(api.admin.setDirectorThreshold, { year: YEAR, amount: 7000 })).rejects.toThrow(
     /Only admins or the Finance Head/
   );
