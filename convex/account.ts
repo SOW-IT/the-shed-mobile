@@ -75,6 +75,7 @@ async function deleteBatch<T extends { _id: string }>(
 
 async function deleteByEmail(
   ctx: MutationCtx,
+  userId: Id<"users">,
   email: string,
   includeGuestData: boolean,
   tag: string
@@ -197,7 +198,7 @@ async function deleteByEmail(
     await forgetDecksOf(ctx, email, includeGuestData, WIPE_BATCH),
     // World reports they made or were named in keep their lines for leaders, with the account's tag for the email.
     await forgetReportsOf(ctx, email, tag, WIPE_BATCH),
-    await forgetGrievancesOf(ctx, email, WIPE_BATCH),
+    await forgetGrievancesOf(ctx, userId, email, WIPE_BATCH),
     await deleteBatch(
       await ctx.db.query("coinLedger").withIndex("by_email_and_at", (q) => q.eq("email", email)).take(WIPE_BATCH),
       (row) => ctx.db.delete("coinLedger", row._id)
@@ -342,7 +343,7 @@ export const wipe = internalMutation({
     }
 
     const email = user.email?.toLowerCase();
-    const moreByEmail = email ? await deleteByEmail(ctx, email, !isOrgEmail(email), tag) : false;
+    const moreByEmail = email ? await deleteByEmail(ctx, userId, email, !isOrgEmail(email), tag) : false;
     if (sessions.length === WIPE_BATCH || moreByEmail) {
       await ctx.scheduler.runAfter(0, internal.account.wipe, { userId });
       return null;

@@ -688,7 +688,10 @@ describe("deleting an account", () => {
     const t = await setup();
     const LEGACY = "sam@sowaustralia.com";
     const id = await asUser(t, LEGACY).mutation(api.grievances.submit, input());
+    await asUser(t, HANA).mutation(api.grievances.assign, { id, assigneeEmail: HANA });
+    await t.run((ctx) => ctx.db.insert("notifications", { userEmail: LEGACY, title: "Hi", body: "Hello", read: false }));
     const before = await rows(t, id);
+    expect(before.notified).toContain(LEGACY);
     const userId = await t.run(async (ctx) => {
       await ctx.db.insert("staffProfiles", { email: LEGACY, name: "Sam Lee", year: YEAR });
       return await ctx.db.insert("users", { email: "sam@sow.org.au", name: "Sam Lee" });
@@ -700,9 +703,80 @@ describe("deleting an account", () => {
       ctx.db.query("staffProfiles").withIndex("by_userId", (q) => q.eq("userId", userId)).collect()
     );
     expect(profile.email).toBe("sam@sow.org.au");
+    expect((await notificationsFor(t, "sam@sow.org.au")).map((n) => n.title)).toEqual(["Hi"]);
     expect(await rows(t, id)).toEqual(before);
     await t.mutation(internal.account.wipe, { userId });
     expect(await rows(t, id)).toEqual(before);
+  });
+
+  test("the notices about one come with it when their email changes", async () => {
+    const t = await setup();
+    const id = await asUser(t, LEO).mutation(api.grievances.submit, input());
+    await asUser(t, HANA).mutation(api.grievances.assign, { id, assigneeEmail: HANA });
+    const titles = (await notificationsFor(t, LEO)).map((n) => n.title);
+    expect(titles).not.toEqual([]);
+    const NEW = "leo.new@sow.org.au";
+    await t.run(async (ctx) => {
+      const userId = await ctx.db.insert("users", { email: LEO, name: "Leo" });
+      await linkUserProfiles(ctx, userId);
+      await ctx.db.patch("users", userId, { email: NEW });
+      await linkUserProfiles(ctx, userId);
+    });
+    expect((await notificationsFor(t, NEW)).map((n) => n.title)).toEqual(titles);
+    expect(await get(t, id)).toMatchObject({ accountEmail: NEW });
+  });
+
+  describe("when their new email is shared with another account", () => {
+    const OLD = "sam.old@sow.org.au";
+    const NEW = "sam@sow.org.au";
+    const moved = async () => {
+      const t = await setup();
+      const id = await asUser(t, OLD).mutation(api.grievances.submit, input());
+      await asUser(t, HANA).mutation(api.grievances.assign, { id, assigneeEmail: HANA });
+      expect(await notificationsFor(t, OLD)).not.toEqual([]);
+      const { userId, otherId } = await t.run(async (ctx) => {
+        const otherId = await ctx.db.insert("users", { email: NEW, name: "Sam Lim" });
+        const userId = await ctx.db.insert("users", { email: NEW, name: "Sam Lee" });
+        await ctx.db.insert("staffProfiles", { email: OLD, name: "Sam Lee", year: YEAR, userId });
+        await linkUserProfiles(ctx, userId);
+        return { userId, otherId };
+      });
+      return { t, id, userId, otherId };
+    };
+    const sees = async (t: T, email: string, id: Id<"grievances">) => ({
+      listed: (await asUser(t, email).query(api.grievances.mine, {}))?.some((g) => g._id === id),
+      opened: (await asUser(t, email).query(api.grievances.get, { id })) !== null,
+    });
+    const HIDDEN = { listed: false, opened: false };
+
+    test("only the team sees theirs until a sign-in when the email is theirs alone", async () => {
+      const { t, id, userId, otherId } = await moved();
+      await t.run((ctx) => linkUserProfiles(ctx, otherId));
+      expect(await sees(t, NEW, id)).toEqual(HIDDEN);
+      expect(await sees(t, OLD, id)).toEqual(HIDDEN);
+      expect((await sees(t, HANA, id)).opened).toBe(true);
+      expect(await notificationsFor(t, NEW)).toEqual([]);
+      expect(await notificationsFor(t, OLD)).toEqual([]);
+
+      await t.run(async (ctx) => {
+        await ctx.db.patch("users", otherId, { email: "sam.lim@sow.org.au" });
+        await linkUserProfiles(ctx, otherId);
+      });
+      expect(await sees(t, "sam.lim@sow.org.au", id)).toEqual(HIDDEN);
+
+      await t.run((ctx) => linkUserProfiles(ctx, userId));
+      expect(await sees(t, NEW, id)).toEqual({ listed: true, opened: true });
+      expect((await get(t, id)).heldFor).toBeUndefined();
+    });
+
+    test("deleting their account deletes theirs, and deleting the other one doesn't", async () => {
+      const { t, id, userId, otherId } = await moved();
+      const before = (await rows(t, id)).grievance;
+      await t.mutation(internal.account.wipe, { userId: otherId });
+      expect((await rows(t, id)).grievance).toEqual(before);
+      await t.mutation(internal.account.wipe, { userId });
+      expect(await rows(t, id)).toEqual({ grievance: null, events: 0, notified: [] });
+    });
   });
 
   test("their music requests and Plains chat stay", async () => {
@@ -735,7 +809,8 @@ describe("deleting an account", () => {
     const first = await asUser(t, MEMBER).mutation(api.grievances.submit, input());
     const second = await asUser(t, MEMBER).mutation(api.grievances.submit, input());
     // 1 event and 3 notifications each, then the grievance itself: 5 rows, and 10 in all.
-    const pass = (batch: number) => t.run((ctx) => forgetGrievancesOf(ctx, MEMBER, batch));
+    const userId = await userOf(t, MEMBER);
+    const pass = (batch: number) => t.run((ctx) => forgetGrievancesOf(ctx, userId, MEMBER, batch));
     expect(await pass(1)).toBe(true);
     expect(await rows(t, first)).toMatchObject({ grievance: { _id: first }, events: 0, notified: [CARL, HANA, PIA] });
     expect(await pass(3)).toBe(true);

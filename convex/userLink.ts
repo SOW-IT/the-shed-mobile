@@ -14,14 +14,17 @@ import { refreshSearchText, staffSearchText } from "./orgSearch";
  * Whether one account went from one email to the other. A profile can be matched to the wrong person, so what is private
  * or their own moves only when no account is left on the old email and exactly one has the new one.
  */
-export const emailChanged = async (ctx: MutationCtx, from: string, to: string) => {
-  const accountsWith = (email: string) =>
-    ctx.db
+export const emailChanged = async (ctx: MutationCtx, from: string, to: string) =>
+  from !== to && (await accountsWith(ctx, from)) === 0 && (await accountsWith(ctx, to)) === 1;
+
+/** How many accounts have an email, counted up to 2. */
+const accountsWith = async (ctx: MutationCtx, email: string) =>
+  (
+    await ctx.db
       .query("users")
       .withIndex("email", (q) => q.eq("email", email))
-      .take(2);
-  return from !== to && (await accountsWith(from)).length === 0 && (await accountsWith(to)).length === 1;
-};
+      .take(2)
+  ).length;
 
 const LEGACY_EMAIL_DOMAINS = ["sowaustralia.com"];
 
@@ -268,11 +271,12 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
         .take(500),
     (row) => ctx.db.patch("grievances", row._id, { assigneeEmail: newEmail })
   );
+  // Not those about a grievance: linkUserProfiles moves them, once it's certain whose they are.
   await inBatches(
     () =>
       ctx.db
         .query("notifications")
-        .withIndex("by_user", (q) => q.eq("userEmail", oldEmail))
+        .withIndex("by_user_and_grievance_and_read", (q) => q.eq("userEmail", oldEmail).eq("grievanceId", undefined))
         .take(500),
     (row) => ctx.db.patch("notifications", row._id, { userEmail: newEmail })
   );
@@ -325,14 +329,30 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
   );
 }
 
-const moveGrievancesRaised = (ctx: MutationCtx, oldEmail: string, newEmail: string) =>
+const holdGrievances = (ctx: MutationCtx, oldEmail: string, userId: Id<"users">) =>
   inBatches(
     () =>
       ctx.db
         .query("grievances")
         .withIndex("by_accountEmail", (q) => q.eq("accountEmail", oldEmail))
         .take(500),
-    (row) => ctx.db.patch("grievances", row._id, { accountEmail: newEmail })
+    (row) => ctx.db.patch("grievances", row._id, { accountEmail: undefined, heldFor: userId })
+  );
+
+const grievanceNotices = (ctx: MutationCtx, email: string) => () =>
+  ctx.db
+    .query("notifications")
+    .withIndex("by_user_and_grievance_and_read", (q) => q.eq("userEmail", email).gt("grievanceId", undefined))
+    .take(500);
+
+const handOverGrievances = (ctx: MutationCtx, userId: Id<"users">, email: string) =>
+  inBatches(
+    () =>
+      ctx.db
+        .query("grievances")
+        .withIndex("by_heldFor", (q) => q.eq("heldFor", userId))
+        .take(500),
+    (row) => ctx.db.patch("grievances", row._id, { accountEmail: email, heldFor: undefined })
   );
 
 async function inBatches<T>(
@@ -365,11 +385,21 @@ export async function linkUserProfiles(ctx: MutationCtx, userId: Id<"users">) {
     if (await emailChanged(ctx, oldEmail, email)) {
       await moveBlocks(ctx, oldEmail, email);
       await moveAbsences(ctx, oldEmail, email);
-      await moveGrievancesRaised(ctx, oldEmail, email);
+      await inBatches(grievanceNotices(ctx, oldEmail), (row) =>
+        ctx.db.patch("notifications", row._id, { userEmail: email })
+      );
+    }
+    if ((await accountsWith(ctx, oldEmail)) === 0) {
+      await holdGrievances(ctx, oldEmail, userId);
+      // Any not moved above would be read by whoever has either email next.
+      await inBatches(grievanceNotices(ctx, oldEmail), (row) => ctx.db.delete("notifications", row._id));
     }
     await ctx.scheduler.runAfter(0, internal.devotionals.moveToEmail, { from: oldEmail, to: email });
     await ctx.scheduler.runAfter(0, internal.userLink.moveWorldToEmail, { from: oldEmail, to: email });
   }
+
+  // On every sign-in, as the email may have been shared at the one that changed it.
+  if ((await accountsWith(ctx, email)) === 1) await handOverGrievances(ctx, userId, email);
 
   let unbound = await ctx.db
     .query("staffProfiles")

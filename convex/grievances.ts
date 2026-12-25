@@ -431,13 +431,23 @@ export const close = mutation({
  * and stays, still assigned to them as when a handler leaves the team, until the team passes it on. One sent signed
  * out stays too: anyone could have typed that email.
  */
-export const forgetGrievancesOf = async (ctx: MutationCtx, email: string, batch: number): Promise<boolean> => {
+export const forgetGrievancesOf = async (
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  email: string,
+  batch: number
+): Promise<boolean> => {
   let left = batch;
   while (left > 0) {
-    const g = await ctx.db
-      .query("grievances")
-      .withIndex("by_accountEmail", (q) => q.eq("accountEmail", email))
-      .first();
+    const g =
+      (await ctx.db
+        .query("grievances")
+        .withIndex("by_accountEmail", (q) => q.eq("accountEmail", email))
+        .first()) ??
+      (await ctx.db
+        .query("grievances")
+        .withIndex("by_heldFor", (q) => q.eq("heldFor", userId))
+        .first());
     if (!g) return false;
     const events = await ctx.db
       .query("grievanceEvents")
