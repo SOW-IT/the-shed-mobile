@@ -75,6 +75,22 @@ at four times the size the stripes are slightly wider.
 | The Plains 1, before | 30.3 ms | 51.2 ms | 32.7 | 36.7 |
 | The Plains 1, after | 28.1 ms | 43.1 ms | 35.1 | 37.5 |
 
+## The whole branch against `main` (26 Dec 2026)
+
+Everything kept, against `main` at `97715edca`, timed together. Medians of three calm rounds. The party has its ten damage
+numbers up; four casting is `bench-raid`, one player and five monsters `bench-duel`.
+
+| | JS work | JS fps | UI fps | UI's slowest 5% |
+| --- | --- | --- | --- | --- |
+| Party of ten, The Mountains 3, before | 33.9 ms | 29.3 | 29.3 | 81 ms |
+| Party of ten, The Mountains 3, after | 29.6 ms | 33.4 | 35.2 | 44 ms |
+| Party of ten, The Plains 1, before | 31.3 ms | 31.7 | 37.0 | 55 ms |
+| Party of ten, The Plains 1, after | 26.9 ms | 36.6 | 38.8 | 41 ms |
+| Four casting, The Mountains 3, before | 17.1 ms | 56.2 | 51.1 | 34 ms |
+| Four casting, The Mountains 3, after | 17.3 ms | 54.6 | 49.4 | 36 ms |
+| One player, The Plains 1, before | 6.7 ms | 60 | 60 | 17 ms |
+| One player, The Plains 1, after | 6.9 ms | 60 | 59.3 | 17 ms |
+
 ## Tried and dropped
 
 - **Other players drawn once, their limbs moved by Reanimated** (some 20 moving views each): JS work rose from 33.9 to
