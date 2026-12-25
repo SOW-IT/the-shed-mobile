@@ -838,6 +838,51 @@ describe("deleting an account", () => {
       }
     });
 
+    test("an account with no email has its own deleted with it", async () => {
+      const t = await setup();
+      const userId = await t.run((ctx) => ctx.db.insert("users", { name: "Sam Lee" }));
+      const id = await as(t, userId).mutation(api.grievances.submit, input());
+      expect(await get(t, id)).toMatchObject({ raisedBy: userId });
+      await t.mutation(internal.account.wipe, { userId });
+      expect(await rows(t, id)).toEqual({ grievance: null, events: 0, notified: [] });
+    });
+
+    test("one with no account recorded isn't shown where the email doesn't say whose it is", async () => {
+      const t = await setup();
+      const id = await asUser(t, NEW).mutation(api.grievances.submit, input());
+      const userId = await userOf(t, NEW);
+      expect(await sees(t, userId, id)).toEqual(THEIRS);
+      const other = await userOf(t, NEW);
+      expect(await sees(t, userId, id)).toEqual(HIDDEN);
+      expect(await sees(t, other, id)).toEqual(HIDDEN);
+    });
+
+    test("updates that waited arrive in the feed without a push", async () => {
+      const t = await setup();
+      const userId = await account(t, NEW);
+      const id = await as(t, userId).mutation(api.grievances.submit, input());
+      const other = await userOf(t, NEW);
+      await taken(t, id);
+      expect(await updates(t, NEW)).toEqual([]);
+      await signIn(t, other, OLD);
+      await signIn(t, userId, NEW);
+      expect(await updates(t, NEW)).toEqual([TAKEN]);
+      expect(await pushesTo(t, NEW)).toHaveLength(0);
+    });
+
+    test("a handler keeps the team's notices when those to whoever raised it are held back", async () => {
+      const t = await setup();
+      const handler = await userOf(t, HANA);
+      const userId = await account(t, OLD);
+      const id = await as(t, userId).mutation(api.grievances.submit, input());
+      const before = (await notificationsFor(t, HANA)).map((n) => n.title);
+      expect(before).toEqual(["New grievance"]);
+      await signIn(t, userId, HANA);
+      await t.run((ctx) => linkUserProfiles(ctx, handler));
+      expect((await notificationsFor(t, HANA)).map((n) => n.title)).toEqual(before);
+      expect((await get(t, id)).keptUpdates ?? []).toEqual([]);
+    });
+
     test("a handler's notices go with them when their email changes", async () => {
       const t = await setup();
       const id = await asUser(t, MEMBER).mutation(api.grievances.submit, input());

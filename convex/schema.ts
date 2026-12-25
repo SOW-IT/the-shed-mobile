@@ -1565,7 +1565,8 @@ export default defineSchema({
     .index("by_year", ["year"])
     .index("by_status_and_year", ["status", "year"])
     .index("by_accountEmail_and_raisedBy", ["accountEmail", "raisedBy"])
-    .index("by_raisedBy", ["raisedBy"])
+    .index("by_raisedBy_and_accountEmail", ["raisedBy", "accountEmail"])
+    .index("by_raisedBy_and_keptUpdates", ["raisedBy", "keptUpdates"])
     .index("by_assigneeEmail_and_status", ["assigneeEmail", "status"]),
 
   teamJobs: defineTable({

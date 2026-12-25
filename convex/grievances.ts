@@ -160,6 +160,9 @@ const logEvent = async (
   await ctx.db.insert("grievanceEvents", { grievanceId, action, actorEmail, detail });
 };
 
+/** Only notices to whoever raised a grievance have this title; the team's say what happened. */
+const RAISER_TITLE = "Grievance update";
+
 async function tellSubmitter(
   ctx: MutationCtx,
   g: Grievance,
@@ -172,24 +175,21 @@ async function tellSubmitter(
     body: `Hi ${g.name},\n\n${opts.body}${link}\n\nBlessings,\nThe SOW team`,
     ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
   });
-  if (g.accountEmail && (await accountsWith(ctx, g.accountEmail)) > 1) {
+  if (g.accountEmail && !(await canGoByEmail(ctx, g.accountEmail))) {
     await ctx.db.patch("grievances", g._id, { keptUpdates: [...(g.keptUpdates ?? []), opts.subject] });
     return;
   }
-  await tellInApp(ctx, g, g.accountEmail, opts.subject, opts.actor);
-}
-
-const tellInApp = (ctx: MutationCtx, g: Grievance, to: string | undefined, subject: string, actor?: string) =>
-  notify(ctx, {
-    to,
-    actor,
-    subject,
-    pushTitle: "Grievance update",
-    body: subject,
+  await notify(ctx, {
+    to: g.accountEmail,
+    actor: opts.actor,
+    subject: opts.subject,
+    pushTitle: RAISER_TITLE,
+    body: opts.subject,
     url: grievanceUrl(g),
     grievanceId: g._id,
     email: false,
   });
+}
 
 // In-app and push only: grievances never go to a team inbox.
 async function tellTeam(
@@ -218,7 +218,7 @@ async function tellTeam(
 }
 
 const raisedByAccount = (ctx: Ctx, userId: Id<"users">) =>
-  ctx.db.query("grievances").withIndex("by_raisedBy", (q) => q.eq("raisedBy", userId));
+  ctx.db.query("grievances").withIndex("by_raisedBy_and_accountEmail", (q) => q.eq("raisedBy", userId));
 
 /** Those with no account recorded, which go by the email. */
 const raisedWithOnly = (ctx: Ctx, email: string) =>
@@ -226,16 +226,22 @@ const raisedWithOnly = (ctx: Ctx, email: string) =>
     .query("grievances")
     .withIndex("by_accountEmail_and_raisedBy", (q) => q.eq("accountEmail", email).eq("raisedBy", undefined));
 
-const noticesTo = (ctx: MutationCtx, email: string, grievanceId: Id<"grievances">) =>
-  ctx.db
-    .query("notifications")
-    .withIndex("by_user_and_grievance_and_read", (q) => q.eq("userEmail", email).eq("grievanceId", grievanceId))
-    .collect();
+/** Whether an email is enough to say whose something is. */
+const canGoByEmail = async (ctx: Ctx, email: string) => (await accountsWith(ctx, email)) < 2;
 
-/** Takes its notices out of the feed, and keeps the unread ones for later. */
+/** The notices to whoever raised it. A handler can have some of the team's about the same one. */
+const noticesToRaiser = async (ctx: MutationCtx, email: string, grievanceId: Id<"grievances">) =>
+  (
+    await ctx.db
+      .query("notifications")
+      .withIndex("by_user_and_grievance_and_read", (q) => q.eq("userEmail", email).eq("grievanceId", grievanceId))
+      .collect()
+  ).filter((notice) => notice.title === RAISER_TITLE);
+
+/** Takes them out of the feed, and keeps the unread ones for later. */
 async function keepBackNotices(ctx: MutationCtx, g: Grievance) {
   if (!g.accountEmail) return;
-  const notices = await noticesTo(ctx, g.accountEmail, g._id);
+  const notices = await noticesToRaiser(ctx, g.accountEmail, g._id);
   if (notices.length === 0) return;
   for (const notice of notices) await ctx.db.delete("notifications", notice._id);
   await ctx.db.patch("grievances", g._id, {
@@ -249,56 +255,81 @@ export async function moveTeamNotices(ctx: MutationCtx, from: string, to: string
     .query("notifications")
     .withIndex("by_user_and_grievance_and_read", (q) => q.eq("userEmail", from).gt("grievanceId", undefined))
     .collect();
-  for (const { _id, grievanceId } of notices) {
-    const g = grievanceId && (await ctx.db.get("grievances", grievanceId));
-    if (g && g.accountEmail !== from) await ctx.db.patch("notifications", _id, { userEmail: to });
+  for (const { _id, title } of notices) {
+    if (title !== RAISER_TITLE) await ctx.db.patch("notifications", _id, { userEmail: to });
   }
+}
+
+/** Runs `settle` on each, which has to take it out of `next`'s range. */
+async function settleEach(next: () => Promise<Grievance | null>, settle: (g: Grievance) => Promise<void>) {
+  for (let g = await next(); g; g = await next()) await settle(g);
 }
 
 /**
  * At each sign-in: records whose the grievances from before raisedBy are, where that is certain, and brings the
- * account's own to its email. `oldEmails` are those its staff profiles had until now.
+ * account's own to its email. `oldEmails` are those its staff profiles had until now. Reads only what has to change.
  */
 export async function settleGrievances(ctx: MutationCtx, userId: Id<"users">, email: string, oldEmails: string[]) {
+  const isTheirs = (g: Grievance) => ctx.db.patch("grievances", g._id, { raisedBy: userId });
   for (const old of oldEmails) {
     const shared = (await accountsWith(ctx, old)) > 0;
-    for (const g of await raisedWithOnly(ctx, old).collect()) {
-      if (shared) {
+    await settleEach(
+      () => raisedWithOnly(ctx, old).first(),
+      async (g) => {
+        if (!shared) return await isTheirs(g);
         // Not certain whose it is, so only the team keeps it.
         await keepBackNotices(ctx, g);
         await ctx.db.patch("grievances", g._id, { accountEmail: undefined, keptUpdates: undefined });
-      } else await ctx.db.patch("grievances", g._id, { raisedBy: userId });
-    }
+      }
+    );
   }
 
   const alone = (await accountsWith(ctx, email)) === 1;
-  if (alone) {
-    for (const g of await raisedWithOnly(ctx, email).collect()) {
-      await ctx.db.patch("grievances", g._id, { raisedBy: userId });
-    }
-  } else {
-    const theirs = await ctx.db
+  if (alone) await settleEach(() => raisedWithOnly(ctx, email).first(), isTheirs);
+  else {
+    for await (const g of ctx.db
       .query("grievances")
-      .withIndex("by_accountEmail_and_raisedBy", (q) => q.eq("accountEmail", email))
-      .collect();
-    for (const g of theirs) await keepBackNotices(ctx, g);
+      .withIndex("by_accountEmail_and_raisedBy", (q) => q.eq("accountEmail", email))) {
+      await keepBackNotices(ctx, g);
+    }
   }
 
-  for (const g of await raisedByAccount(ctx, userId).collect()) {
-    if (g.accountEmail && g.accountEmail !== email) {
-      if (!alone) await keepBackNotices(ctx, g);
-      else {
-        for (const notice of await noticesTo(ctx, g.accountEmail, g._id)) {
-          await ctx.db.patch("notifications", notice._id, { userEmail: email });
-        }
+  const elsewhere = async () => {
+    const before = await ctx.db
+      .query("grievances")
+      .withIndex("by_raisedBy_and_accountEmail", (q) => q.eq("raisedBy", userId).lt("accountEmail", email))
+      .first();
+    if (before) return before;
+    return await ctx.db
+      .query("grievances")
+      .withIndex("by_raisedBy_and_accountEmail", (q) => q.eq("raisedBy", userId).gt("accountEmail", email))
+      .first();
+  };
+  await settleEach(elsewhere, async (g) => {
+    if (!alone) await keepBackNotices(ctx, g);
+    else if (g.accountEmail) {
+      for (const notice of await noticesToRaiser(ctx, g.accountEmail, g._id)) {
+        await ctx.db.patch("notifications", notice._id, { userEmail: email });
       }
     }
-    if (g.accountEmail !== email) await ctx.db.patch("grievances", g._id, { accountEmail: email });
-    if (alone && g.keptUpdates) {
-      for (const subject of g.keptUpdates) await tellInApp(ctx, g, email, subject);
+    await ctx.db.patch("grievances", g._id, { accountEmail: email });
+  });
+
+  if (!alone) return;
+  await settleEach(
+    () =>
+      ctx.db
+        .query("grievances")
+        .withIndex("by_raisedBy_and_keptUpdates", (q) => q.eq("raisedBy", userId).gt("keptUpdates", undefined))
+        .first(),
+    async (g) => {
+      // In the feed only, with no push: they aren't new.
+      for (const body of g.keptUpdates ?? []) {
+        await ctx.db.insert("notifications", { userEmail: email, title: RAISER_TITLE, body, url: grievanceUrl(g), grievanceId: g._id, read: false });
+      }
       await ctx.db.patch("grievances", g._id, { keptUpdates: undefined });
     }
-  }
+  );
 }
 
 // Signed-in people are limited per account only; the shared cap applies to
@@ -528,12 +559,12 @@ export const close = mutation({
 export const forgetGrievancesOf = async (
   ctx: MutationCtx,
   userId: Id<"users">,
-  email: string,
+  email: string | undefined,
   batch: number
 ): Promise<boolean> => {
   let left = batch;
   while (left > 0) {
-    const g = (await raisedByAccount(ctx, userId).first()) ?? (await raisedWithOnly(ctx, email).first());
+    const g = (await raisedByAccount(ctx, userId).first()) ?? (email ? await raisedWithOnly(ctx, email).first() : null);
     if (!g) return false;
     const events = await ctx.db
       .query("grievanceEvents")
@@ -650,7 +681,7 @@ export const mine = query({
     const user = await optionalUser(ctx);
     const rows = [
       ...(user ? await raisedByAccount(ctx, user._id).order("desc").take(LIST_LIMIT) : []),
-      ...(await raisedWithOnly(ctx, email).order("desc").take(LIST_LIMIT)),
+      ...((await canGoByEmail(ctx, email)) ? await raisedWithOnly(ctx, email).order("desc").take(LIST_LIMIT) : []),
     ]
       .sort((a, b) => b._creationTime - a._creationTime)
       .slice(0, LIST_LIMIT);
@@ -737,7 +768,9 @@ export const get = query({
     const g = id ? await ctx.db.get("grievances", id) : null;
     if (!g) return null;
     const isHandler = (await viewingAsHandler(ctx)) !== null;
-    const isTheirs = g.raisedBy ? g.raisedBy === (await optionalUser(ctx))?._id : g.accountEmail === email;
+    const isTheirs = g.raisedBy
+      ? g.raisedBy === (await optionalUser(ctx))?._id
+      : g.accountEmail === email && (await canGoByEmail(ctx, email));
     if (!isHandler && !isTheirs) return null;
     const open = isOpenGrievance(g.status);
     const { ref, ...rest } = withoutUpkeep(g);
