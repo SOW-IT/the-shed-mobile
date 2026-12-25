@@ -349,7 +349,7 @@ jobs:
 
   web-sweep:
     name: Web sweep (affected screens on PRs, every screen on main)
-    needs: [main-gate, plan, sweep, verify-shard]
+    needs: [main-gate, ci, plan, sweep, verify-shard]
     # On main, skipped when a newer commit's sweep took this one's place (or
     # someone cancelled it): it isn't a broken screen. A shard that ran out of
     # time failed, and shows red. A pull request's cancelled sweep still fails:
@@ -359,6 +359,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # A `ci` cancelled before it starts is skipped, which the ruleset takes
+      # for a pass, as when someone re-runs only it and then cancels.
+      - name: The ci job wasn't cancelled
+        if: needs.ci.result == 'cancelled' || needs.ci.result == 'skipped'
+        run: |
+          echo "ci was cancelled, so this commit isn't tested. Re-run it."
+          exit 1
       - name: Every planned shard passed
         if: needs.plan.outputs.covers-sweep != 'true'
         env:

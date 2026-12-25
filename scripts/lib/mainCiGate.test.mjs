@@ -67,6 +67,9 @@ describe("ci.yml and the main gate", () => {
   test("a replaced run stops at once, and a cancelled one still can't pass", () => {
     const goesOn = Object.keys(jobs).filter((id) => /^ {4}if: .*always\(\)/m.test(jobs[id]));
     expect(goesOn).toEqual(["web-sweep"]);
+    // Nor can one where only `ci` was run again and then cancelled.
+    expect(jobs["web-sweep"]).toMatch(/^ {4}needs: \[main-gate, ci, /m);
+    expect(jobs["web-sweep"]).toContain("if: needs.ci.result == 'cancelled' || needs.ci.result == 'skipped'\n");
   });
 
   test("ci does every check itself, each running after a failed one, so one run reports them all", () => {
