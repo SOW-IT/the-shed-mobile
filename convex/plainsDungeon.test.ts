@@ -7,7 +7,7 @@ import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import { reachLevel } from "../test/plainsLevel";
 import { CHECKPOINT_MS, expToNext, layoutRound, type Field, maxHp, PLAINS, STEP_MS } from "../shared/plains";
-import { DUNGEON_GATHER_MS, DUNGEON_MASK, DUNGEON_ONWARD_MS, DUNGEON_READY_MS, DUNGEON_SPECS, DUNGEON_WON_MS, IDOL_KIND, bossExp, KETTLE_KIND, winDungeon, type DungeonKit, type DungeonRun } from "../shared/plainsDungeon";
+import { DUNGEON_GATHER_MS, DUNGEON_MASK, DUNGEON_ONWARD_MS, DUNGEON_READY_MS, DUNGEON_SPECS, DUNGEON_WON_MS, IDOL_KIND, bossExp, KETTLE_KIND, LANTERN_KIND, winDungeon, type DungeonKit, type DungeonRun } from "../shared/plainsDungeon";
 import { signedHeaders } from "../shared/plainsSignature";
 import { KEEP_RUN_MS, PlainsRoom, type Saved, type ServerMessage } from "../shared/plainsRoom";
 
@@ -731,4 +731,30 @@ describe("The Café Cellar", () => {
     const { as } = await atTheOutpost();
     await expect(as.anna.mutation(api.plainsDungeon.ask, { dungeon: "cellar" })).rejects.toThrow("needs to be at The Café");
   });
+});
+
+test("a Lv. 50 party goes down to The Dark Quarry from The Lantern Camp, and a win leaves the other dungeons' full rewards", async () => {
+  const t = newConvex();
+  const as = { anna: asUser(t, emailOf("anna")), ben: asUser(t, emailOf("ben")) };
+  const ids = {} as Record<"anna" | "ben", string>;
+  for (const who of ["anna", "ben"] as const) {
+    await as[who].mutation(api.world.join, {});
+    await reachLevel(t, emailOf(who), who === "anna" ? 50 : 60);
+    await as[who].mutation(api.world.travel, { to: "cavecamp", teleport: true });
+    ids[who] = await t.run(async (ctx) => await ctx.db.insert("users", { email: emailOf(who) }));
+  }
+  await t.mutation(internal.plainsParty.joinParty, { host: ids.anna, guest: ids.ben });
+  vi.setSystemTime(Date.now() + 60_000);
+  const day = sydneyDayKey(Date.now());
+  await as.anna.mutation(api.plainsDungeon.ask, { dungeon: "quarry" });
+  const { run } = await as.ben.query(api.plainsDungeon.mine, { day, dungeon: "quarry" });
+  if (!run) throw new Error("no run");
+  await as.ben.mutation(api.plainsDungeon.answer, { run: run.id, ready: true });
+  expect(await as.anna.mutation(api.world.travel, { to: "quarry" })).toMatchObject({ ok: true, place: "quarry", instance: 1 });
+  const joined = await t.mutation(internal.plains.admitFor, { userId: ids.anna, map: "quarry" });
+  expect(joined?.dungeon?.run).toMatchObject({ level: 55, size: 2 });
+  await saveSigned(t, { userId: ids.anna, map: "quarry", visit: joined?.visit ?? 0, batch: 1, exp: bossExp(DUNGEON_SPECS.quarry, expToNext(55), true), kills: 1, run: joined?.dungeon?.run.id, killsBy: { [LANTERN_KIND]: 1 }, spoils: {}, gear: {}, died: false });
+  const full = async (dungeon: "temple" | "cellar" | "quarry") => (await as.anna.query(api.plainsDungeon.mine, { day, dungeon })).fullReward;
+  expect([await full("temple"), await full("cellar"), await full("quarry")]).toEqual([true, true, false]);
+  expect(await as.anna.mutation(api.world.travel, { to: "cavecamp" })).toMatchObject({ ok: true, place: "cavecamp" });
 });

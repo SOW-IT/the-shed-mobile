@@ -54,9 +54,10 @@ const playOut = (kind: CafeGameKind, players: Record<Side, Player>, random: () =
 // that must be quick on a slow phone too, which runs this about ten times
 // slower than a laptop. Its slowest moves (Tic-tac-toe's second, Four in a
 // Row's middle game) take about 2 ms on a laptop, so 20 to 40 ms on a slow
-// phone. Coverage (CI runs these tests with it) slows them about fivefold,
-// hence the room: 50 ms here. The slowest positions met are timed again, the
-// best of five, so a test runner busy with other files doesn't count.
+// phone. Coverage slows them about fivefold, hence the room: 50 ms here. CI
+// runs them without it, by their tag (vitest.config.ts). The slowest positions
+// met are timed again, the best of five, so a test runner busy with other
+// files doesn't count.
 const BUDGET_MS = 50;
 const timeAgain = (kind: CafeGameKind, board: CafeBoard) =>
   Math.min(
@@ -90,10 +91,15 @@ describe("Bot", () => {
     for (const kind of CAFE_GAME_ORDER) expect(hasCafeBot(kind)).toBe(true);
   });
 
+  test.each(PLAYED)("%s: a game against a random player ends, with no move refused", (kind) => {
+    expect(() => playOut(kind, { a: "bot", b: "random" }, seeded(7))).not.toThrow();
+  });
+
   for (const kind of PLAYED) {
     describe(kind, () => {
       test(
         "against a random player: always moves legally, finishes, wins most games, inside the time budget",
+        { timeout: LONG_MS, tags: ["simulation"] },
         () => {
           const random = seeded(kind.length * 7919);
           let botWins = 0;
@@ -106,19 +112,18 @@ describe("Bot", () => {
           // Worth beating: it wins most games against someone playing at random.
           expect(botWins / GAMES[kind]).toBeGreaterThan(kind === "ticTacToe" ? 0.6 : 0.8);
           expect(slowestMove(kind, times)).toBeLessThan(BUDGET_MS);
-        },
-        LONG_MS
+        }
       );
 
       test(
         "against itself: always moves legally and finishes, inside the time budget",
+        { timeout: LONG_MS, tags: ["simulation"] },
         () => {
           const random = seeded(kind.length * 104729);
           const times: Timed[] = [];
           for (let game = 0; game < GAMES[kind] / 2; game++) playOut(kind, { a: "bot", b: "bot" }, random, times);
           expect(slowestMove(kind, times)).toBeLessThan(BUDGET_MS);
-        },
-        LONG_MS
+        }
       );
     });
   }

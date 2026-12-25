@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     exclude: [...configDefaults.exclude, "**/.claude/worktrees/**"],
     testTimeout: 20_000,
+    tags: [{ name: "simulation", description: "Plays whole games out. Coverage makes these about four times slower, so CI runs them without it" }],
     environment: "edge-runtime",
     server: { deps: { inline: ["convex-test"] } },
     // Tests write their logs straight out. Sent through Vitest, a log from an email a test scheduled can arrive as the

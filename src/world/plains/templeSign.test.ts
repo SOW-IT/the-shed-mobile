@@ -45,6 +45,7 @@ describe("the temple's counter", () => {
     expect(templeSign(view({ dungeon: "cellar", stage: "onward", chamber: 1 }))).toMatchObject({ hint: cellar.toBoss });
     const kettle = [{ kind: "cellar-kettle" as const, hp: 700, top: 1000 }];
     expect(templeSign(view({ dungeon: "cellar", stage: "boss", awake: true, shut: true, left: 3 }, body("Ada"), [], kettle))).toMatchObject({ title: cellar.bossName, count: "3 slimes left", hint: cellar.lidShut });
+    expect([2, 1].map((left) => templeSign(view({ dungeon: "quarry", stage: "boss", awake: true, shut: true, left }))?.count)).toEqual(["2 cave wisps left", "1 cave wisp left"]);
     expect(templeSign(view({ dungeon: "cellar", stage: "boss", awake: true, shut: true, left: 1 }))).toMatchObject({ count: "1 slime left" });
     expect(templeSign(view({ dungeon: "cellar", stage: "boss", awake: true }, body("Ada"), [], kettle))).toMatchObject({ count: "70% health", hint: null });
   });

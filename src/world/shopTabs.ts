@@ -41,6 +41,7 @@ export const SHOP_TABS: Record<Keeper, readonly { id: Tab; icon: string; label: 
     { id: "armour", icon: "🛡️", label: "Armour" },
     { id: "potions", icon: "🧪", label: "Potions" },
     { id: "sell", icon: "🧺", label: "Sell" },
+    { id: "quarry", icon: "🏮", label: "Quarry" },
   ],
 };
 

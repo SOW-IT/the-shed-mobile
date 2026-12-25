@@ -632,6 +632,7 @@ export default defineSchema({
     potionSlot: v.optional(v.string()),
     temple: v.optional(v.object({ day: v.string(), wins: v.number() })),
     cellar: v.optional(v.object({ day: v.string(), wins: v.number() })),
+    quarry: v.optional(v.object({ day: v.string(), wins: v.number() })),
     hp: v.optional(v.number()),
     restSince: v.optional(v.number()),
     visits: v.optional(v.array(v.object({ visit: v.number(), batch: v.number(), map: v.string(), at: v.number() }))),
@@ -682,7 +683,7 @@ export default defineSchema({
     .index("by_email", ["email"]),
 
   plainsDungeonRuns: defineTable({
-    dungeon: v.optional(v.union(v.literal("temple"), v.literal("cellar"))),
+    dungeon: v.optional(v.union(v.literal("temple"), v.literal("cellar"), v.literal("quarry"))),
     leaderId: v.string(),
     level: v.number(),
     size: v.number(),

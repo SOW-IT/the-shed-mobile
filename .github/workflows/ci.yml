@@ -116,17 +116,29 @@ jobs:
       # tests in src/ and scripts/ run in a step of their own without it. Each
       # step names what it leaves out, so a new folder runs in both, not in
       # neither (24 Dec 2026: the first step went over its 8 minutes on #1050
-      # with every test passing).
+      # with every test passing). The games played out whole in convex/ and
+      # shared/ carry the tag "simulation" (vitest.config.ts) and run in a
+      # third step, for the same reason: with coverage they were 240 of 620 s
+      # of test time (25 Dec 2026), and every line is covered without them.
       # A suite that outgrows a limit stops CI and gets looked at, as #1041's
       # nearly did at 12 minutes.
       - name: Unit tests, with the coverage thresholds
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npx vitest run --coverage --exclude 'src/**' --exclude 'scripts/**'
+        run: npx vitest run --coverage --tagsFilter='!simulation' --exclude 'src/**' --exclude 'scripts/**'
         timeout-minutes: 8
       - name: Unit tests in src and scripts, without coverage
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npx vitest run --exclude 'convex/**' --exclude 'shared/**'
         timeout-minutes: 5
+      # Only the files that name the tag, as loading every other one to find
+      # none takes longer than the games do. Finding none fails the step.
+      - name: Simulated games in convex and shared, without coverage
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          files="$(grep -rlw --include='*.test.*' simulation convex shared)"
+          # shellcheck disable=SC2086
+          npx vitest run --tagsFilter=simulation $files
+        timeout-minutes: 3
       - name: Lint, Expo versions, knip and typecheck
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/ci-alongside.mjs wait
