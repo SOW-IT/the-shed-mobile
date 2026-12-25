@@ -80,8 +80,7 @@ import { Tree, treeFade, treeReach, treeTall } from "./Tree";
 import { Fence } from "./Fence";
 import { caveFieldOf } from "./caveLight";
 import { Crystals, DarkGround, useDark, type Dark } from "./Dark";
-import { MoodPools, MoodProvider, moodPicture, MoodSnow, useMapMood, useMood, type Mood } from "./Mood";
-import { MOOD_FIELD } from "./moodArt";
+import { MoodPools, MoodProvider, MoodAir, moodPicture, useDusk, useMapMood, useMood, type Mood } from "./Mood";
 import { UpdateToPlay } from "./UpdateToPlay";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
@@ -1605,7 +1604,7 @@ const FieldArt = memo(function FieldArt({ cam, map }: { cam: PlainsCamera; map: 
   const topLeft = cam.project([art.minX, 0, art.minZ]);
   const bottomRight = cam.project([art.maxX, 0, art.maxZ]);
   const box = { position: "absolute", zIndex: GROUND_DEPTH, left: topLeft.x, top: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y } as const;
-  return <Image testID="plains-field-art" source={mood ? MOOD_FIELD : FIELD_ART[map]} style={box} />;
+  return <Image testID="plains-field-art" source={mood?.art.field ?? FIELD_ART[map]} style={box} />;
 });
 
 const PortalView = memo(function PortalView({ cam, portal, label, door }: { cam: PlainsCamera; portal: Portal; label: AnimatedStyle<ViewStyle> | null; door: boolean }) {
@@ -1704,7 +1703,8 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
   const restSpot = restSpotIn(map);
   const mood = useMood();
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, mood ? styles.pastDusk : null]}>
+    // A lit map's ground colour shows past its edge, where the camera drops below it to clear the controls.
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, mood ? { backgroundColor: mood.art.ground } : null]}>
       <Reanimated.View style={[StyleSheet.absoluteFill, sliding]} testID="plains-world">
         {dark ? <DarkGround frames={frames} cam={flat} sight={(view) => camFor(size, view, bottomClear)} dark={dark} depth={GROUND_DEPTH} /> : <FieldArt cam={flat} map={map} />}
         {dark ? null : (
@@ -1716,7 +1716,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
           </>
         )}
         {mood ? <MoodPools cam={flat} mood={mood} depth={GROUND_DEPTH + 1} /> : null}
-        {mood ? <MoodSnow shift={shift} time={time} width={size.width} height={size.height} near={false} depth={GROUND_DEPTH + 3} /> : null}
+        {mood?.art.air ? <MoodAir air={mood.art.air} shift={shift} time={time} width={size.width} height={size.height} near={false} depth={GROUND_DEPTH + 3} /> : null}
         {/* Before the warnings, and no deeper: they, and everyone, are drawn over it. */}
         <GrandFx frames={frames} cam={flat} sight={sight} depth={GROUND_DEPTH + 1} calm={calm} watch={watchPace} />
         <LiveMoves frames={frames} flat={flat} map={map} />
@@ -1738,7 +1738,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
       <FieldTooLow frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
       <FieldShutNote frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
       {calm || dark || !hasSky(map) ? null : <FieldBirds frames={frames} size={size} now={artNow} />}
-      {mood ? mood.nearSnow ? <MoodSnow shift={shift} time={time} width={size.width} height={size.height} near /> : null : PLAINS[map].snowfall ? <Snowfall k={flat.k} height={size.height} time={time} count={PLAINS[map].snowfall} /> : null}
+      {mood?.art.air ? mood.nearAir ? <MoodAir air={mood.art.air} shift={shift} time={time} width={size.width} height={size.height} near /> : null : PLAINS[map].snowfall ? <Snowfall k={flat.k} height={size.height} time={time} count={PLAINS[map].snowfall} /> : null}
     </View>
   );
 };
@@ -1900,8 +1900,8 @@ const rosterOf = (cam: PlainsCamera | null, view: FieldView | null, map: PlainsM
 };
 
 const Cast = ({ frames, size, bottomClear, flat, look, map, calm, dark }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; look: Look; map: PlainsMap; calm: boolean; dark: Dark | null }) => {
-  const mood = useMood();
-  const pale = mood !== null || dark !== null;
+  const dusk = useDusk();
+  const pale = dusk || dark !== null;
   const roster = useFrame(frames, (view) => rosterOf(camFor(size, view, bottomClear), view, map), sameRoster);
   useEffect(() => {
     bossNear.follow(map, roster.boss);
@@ -1943,14 +1943,14 @@ const LiveMoves = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: Pla
 };
 
 const LiveMovesNow = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: PlainsCamera; map: PlainsMap }) => {
-  const lit = useMood() !== null;
+  const dusk = useDusk();
   const view = useFrame(frames, (frame) => frame);
   if (!view) return null;
   const { now } = view;
   return (
     <>
       <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
-        {view.monsters.map((m) => (m.move ? <MoveMark key={`mark${m.id}`} cam={flat} map={map} kind={m.kind} move={m.move} now={now} owner={m.id} lit={lit} /> : null))}
+        {view.monsters.map((m) => (m.move ? <MoveMark key={`mark${m.id}`} cam={flat} map={map} kind={m.kind} move={m.move} now={now} owner={m.id} dusk={dusk} /> : null))}
       </View>
       {view.monsters.map((m) => (m.drained ? <Drained key={`drain${m.id}`} view={view} cam={flat} monster={m} drained={m.drained} now={now} shownAt={view.shownAt} /> : null))}
       {view.monsters.map((m) => (m.move ? <MoveShot key={`shot${m.id}`} cam={flat} map={map} kind={m.kind} move={m.move} now={now} /> : null))}
@@ -2363,12 +2363,12 @@ const FieldMonster = ({ frames, flat, id, dark }: { frames: Frames<FieldView>; f
   const motion = useDrawn(frames, (view) => (view ? standing(view).motion : RESTING_MOTION));
   const art = useFrame(frames, (view) => monsterLook(flat.k, view, id), sameLook);
   const style = useAnimatedStyle(() => placed(place));
-  const mood = useMood();
+  const dusk = useDusk();
   if (!art) return null;
   const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, spotHigh, hawkSkill, hawk2Skill, ...still } = art;
   return (
     <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : art.state === "buried" ? "plains-monster-buried" : "plains-monster"}>
-      <MovingMonsterArt {...still} pale={mood !== null || dark !== null} eyes={dark?.eyes ?? false} motion={motion} id={id} />
+      <MovingMonsterArt {...still} pale={dusk || dark !== null} eyes={dark?.eyes ?? false} motion={motion} id={id} />
       {dust !== null ? <StompDust cam={flat} at={FOOT} age={dust} front /> : null}
       {pinLeft !== null && pinAge !== null ? <PinMark cam={flat} at={FOOT} left={pinLeft} age={pinAge} /> : null}
       {dazeLeft !== null ? <DazedStars cam={flat} at={FOOT} left={dazeLeft} now={dazeAt} height={dazeHigh} /> : null}
@@ -2851,8 +2851,6 @@ const styles = StyleSheet.create({
   temple: { backgroundColor: colours.templeEdge },
   cellar: { backgroundColor: colours.cellarEdge },
   quarry: { backgroundColor: colours.quarryEdge },
-  // What shows past the edge of a lit map, where the camera drops below it to clear the controls.
-  pastDusk: { backgroundColor: colours.moodGround },
   hidden: { opacity: 0 },
   stickRing: { position: "absolute", width: STICK_RADIUS * 2, height: STICK_RADIUS * 2, borderRadius: STICK_RADIUS, backgroundColor: colours.well, borderWidth: 1.5, borderColor: colours.ring },
   stickKnob: { position: "absolute", width: 40, height: 40, borderRadius: 20, backgroundColor: colours.knob },
