@@ -12,6 +12,7 @@ import {
   type HomeLink,
   paragraphs,
 } from "../../../shared/homeContent";
+import { useRestartHold } from "@/hooks/useRestartHold";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import { CampusMark } from "@/components/CampusMark";
 import { openExternalLink } from "@/lib/openExternalLink";
@@ -400,6 +401,8 @@ const ContactCard = ({ title, body }: { title: string; body: string }) => {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+
+  useRestartHold(email !== "" || message !== "");
 
   const effectiveEmail = signedInEmail ?? email;
   const canSend =

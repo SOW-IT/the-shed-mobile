@@ -1,5 +1,5 @@
-import { describe, expect, test } from "vitest";
-import { keysToward, nextStop, plainsGround, upIsMinusZ } from "./plainsWalkToGate.mjs";
+import { describe, expect, test, vi } from "vitest";
+import { keysToward, nextStop, plainsGround, upIsMinusZ, walkToGate } from "./plainsWalkToGate.mjs";
 
 const { runnerImport } = await import("vite");
 const { moveTo, PLAINS } = (await runnerImport(new URL("../../shared/plains.ts", import.meta.url).pathname, { configFile: false, logLevel: "silent" })).module;
@@ -50,6 +50,34 @@ describe("walkToGate's way round (docs/plains/plans/map-layouts.md, the shared w
   ])("from %s's start to its gate to %s", async (map, to) => {
     const ground = await plainsGround();
     expect(walk(ground, map, to, PLAINS[map].start)).not.toBeNull();
+  });
+});
+
+/** A page whose fighter has just left the map: `arrives` says whether the place beyond ever shows. */
+const leftPage = (arrives) => {
+  let there = false;
+  return {
+    keyboard: { down: async () => {}, up: async () => {} },
+    getByTestId: (id) => ({
+      count: async () => (id === "world-title" && there ? 1 : 0),
+      waitFor: async () => {
+        if (!arrives) throw new Error("timed out");
+        there = true;
+      },
+    }),
+  };
+};
+
+describe("walkToGate, once the fighter is off the map", () => {
+  test("waits for the place beyond to fade in", async () => {
+    expect(await walkToGate(leftPage(true), "plains1", "garden", "world-title")).toBe(true);
+  });
+
+  test("says so when it never shows: the fighter went somewhere else", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await walkToGate(leftPage(false), "plains1", "garden", "world-title")).toBe(false);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("walkToGate: off plains1"));
+    log.mockRestore();
   });
 });
 
