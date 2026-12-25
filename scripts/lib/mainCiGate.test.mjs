@@ -115,7 +115,7 @@ describe("ci.yml and the main gate", () => {
   });
 
   test("the Web sweep check reads verify's screen shards when they stood in for the sweep", () => {
-    expect(jobs["web-sweep"]).toMatch(/^ {4}needs: \[main-gate, plan, sweep, verify-shard\]$/m);
+    expect(jobs["web-sweep"]).toMatch(/^ {4}needs: \[main-gate, ci, plan, sweep, verify-shard\]$/m);
     expect(jobs["web-sweep"]).toContain("node scripts/verify-ci.mjs sweep --dir verify-shards");
   });
 
