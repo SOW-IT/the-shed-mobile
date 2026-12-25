@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.293] - 2026-12-26
+
+### Changed
+- Browser checks on a pull request are shared out by how long each takes now, so the slowest job of a full run ends about three minutes sooner.
+
 ## [2.17.292] - 2026-12-26
 
 ### Changed
