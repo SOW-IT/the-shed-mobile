@@ -179,6 +179,7 @@ const ON_ACCOUNT_DELETION = {
   eventGuests: stays("the guest's name, and the email of who added them"),
   events: stays("the email of who turned on self check-in, until it is turned off"),
   eventAttendanceCounts: none(),
+  sowEvents: none(),
   calendarEntries: stays("the email of who made it"),
   calendarAuditLog: stays("the email of who acted"),
   googleSyncLocks: none("the owner is a run's own id"),

@@ -12,6 +12,9 @@ import {
   INVITES_A_DAY,
   isDateInRange,
   isDevotionalDone,
+  LEVEL_NOTICE_DELAY_MS,
+  LEVEL_NOTICE_GAP_MS,
+  levelNoticeText,
   maskedEmail,
   matchesNameStart,
   sydneyDateTime,
@@ -87,6 +90,10 @@ const membershipOf = (ctx: Ctx, groupId: Id<"devotionalGroups">, email: string) 
     .query("devotionalGroupMembers")
     .withIndex("by_groupId_and_email", (q) => q.eq("groupId", groupId).eq("email", email))
     .unique();
+
+/** Checked again as a group's push goes out: they may have left, or turned reminders off, since it was queued. */
+export const stillWantsGroupPush = async (ctx: Ctx, groupId: Id<"devotionalGroups">, email: string): Promise<boolean> =>
+  (await membershipOf(ctx, groupId, email))?.status === "member" && (await wantsDevotionalNudges(ctx, email));
 
 const membersOf = (ctx: Ctx, groupId: Id<"devotionalGroups">) =>
   ctx.db
@@ -668,6 +675,63 @@ export const create = mutation({
   },
 });
 
+/** The group's `levelNotice` after its level changes: the waiting notice starts over, or goes if members already know. */
+const planLevelNotice = async (
+  ctx: MutationCtx,
+  group: Doc<"devotionalGroups">,
+  level: DevotionalSharingLevel,
+  now: number
+): Promise<Doc<"devotionalGroups">["levelNotice"]> => {
+  const before = group.levelNotice;
+  if (before?.jobId) await ctx.scheduler.cancel(before.jobId);
+  const toldLevel = before?.jobId ? before.toldLevel : group.sharingLevel;
+  const notice = { toldLevel, changedAt: now, ...(before?.sentAt === undefined ? {} : { sentAt: before.sentAt }) };
+  if (level === toldLevel) return notice;
+  const sendAt = Math.max(now + LEVEL_NOTICE_DELAY_MS, (before?.sentAt ?? 0) + LEVEL_NOTICE_GAP_MS);
+  const jobId = await ctx.scheduler.runAt(sendAt, internal.devotionalGroups.sendLevelNotice, { groupId: group._id });
+  return { ...notice, jobId };
+};
+
+export const sendLevelNotice = internalMutation({
+  args: { groupId: v.id("devotionalGroups") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const group = await ctx.db.get("devotionalGroups", args.groupId);
+    const notice = group?.levelNotice;
+    if (!group || !notice?.jobId) return null;
+    await ctx.db.patch("devotionalGroups", group._id, {
+      levelNotice: { toldLevel: group.sharingLevel, changedAt: notice.changedAt, sentAt: Date.now() },
+    });
+
+    const url = `/devotionals/groups/${group._id}?sharing=1`;
+    const text = levelNoticeText(group.name, group.sharingLevel);
+    const pushTo: string[] = [];
+    for (const { email, joinedAt } of await membersOf(ctx, group._id)) {
+      // Only the owner changes the level, and someone who joined since saw the new one on their invite.
+      if (email === group.ownerEmail || (joinedAt !== undefined && joinedAt >= notice.changedAt)) continue;
+      if (notice.sentAt !== undefined) {
+        // Only the last notice can still be unread. Reading from when it went out keeps older reminders from hiding it.
+        const from = notice.sentAt - 60_000;
+        const unread = await ctx.db
+          .query("notifications")
+          .withIndex("by_user_and_devotionalGroup_and_read", (q) =>
+            q.eq("userEmail", email).eq("devotionalGroupId", group._id).eq("read", false).gte("_creationTime", from)
+          )
+          .take(50);
+        for (const row of unread) {
+          if (row.url === url) await ctx.db.delete("notifications", row._id);
+        }
+      }
+      await ctx.db.insert("notifications", { userEmail: email, ...text, url, devotionalGroupId: group._id, read: false });
+      if (await wantsDevotionalNudges(ctx, email)) pushTo.push(email);
+    }
+    if (pushTo.length > 0) {
+      await ctx.scheduler.runAfter(0, internal.push.sendMany, { to: pushTo, ...text, url, devotionalGroupId: group._id });
+    }
+    return null;
+  },
+});
+
 export const update = mutation({
   args: {
     groupId: v.id("devotionalGroups"),
@@ -686,9 +750,13 @@ export const update = mutation({
     }
     const checked = validateGroupInput(args);
     if (!checked.ok) throw new ConvexError(checked.error);
+    const now = Date.now();
     await ctx.db.patch("devotionalGroups", group._id, {
       ...checked.normalized,
-      updatedAt: Date.now(),
+      ...(checked.normalized.sharingLevel !== group.sharingLevel
+        ? { levelNotice: await planLevelNotice(ctx, group, checked.normalized.sharingLevel, now) }
+        : {}),
+      updatedAt: now,
     });
     const rows = await ctx.db
       .query("devotionalGroupMembers")

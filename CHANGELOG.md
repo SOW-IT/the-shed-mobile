@@ -8,6 +8,31 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.297] - 2026-12-26
+
+### Changed
+- Insights opens its TWIG and PPN pages without reading every event there has ever been.
+
+## [2.17.296] - 2026-12-26
+
+### Changed
+- **For developers: pull requests wait less for a test machine.** `main` opens every screen twice a day instead of after each merge, and comments from people no longer start a review check.
+
+## [2.17.295] - 2026-12-26
+
+### Added
+- **Devotional groups tell you when the sharing level changes.** When the owner changes how much a group sees, each member gets one notification with the new level, and tapping it opens where you choose what you share. You never share more until you choose to. Several changes in a row make one notification, and with Devotional reminders off it waits in Notifications without a push.
+
+## [2.17.294] - 2026-12-26
+
+### Fixed
+- Browser checks on The Plains no longer walk upside down after a monster knocks the player. The Metro 3's check also walks round parked carriages, and waits for an eel that is out of its grate.
+
+## [2.17.293] - 2026-12-26
+
+### Changed
+- Browser checks on a pull request are shared out by how long each takes now, so the slowest job of a full run ends about three minutes sooner.
+
 ## [2.17.292] - 2026-12-26
 
 ### Changed

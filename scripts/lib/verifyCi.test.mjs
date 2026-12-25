@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { planSweep, readFeatureMap } from "./verifyPlan.mjs";
-import { ciSummaryMarkdown, formatCiPlan, mergeReports, packChecks, planCiVerify, readShardReports, runOrder, splitLanes, sweepVerdict, VERIFY_TOOLING } from "./verifyCi.mjs";
+import { CHECK_SECONDS, ciSummaryMarkdown, formatCiPlan, mergeReports, packChecks, planCiVerify, readShardReports, runOrder, splitLanes, sweepVerdict, USUAL_CHECK_SECONDS, VERIFY_TOOLING } from "./verifyCi.mjs";
 
 const realMap = readFeatureMap();
 const realChecks = readdirSync(new URL("../verify/checks/", import.meta.url))
@@ -41,10 +41,10 @@ describe("packChecks", () => {
   });
 
   test("the long checks land in different shards and every check lands once", () => {
-    const names = ["a", "mahjong", "b", "hop", "c", "d"];
+    const names = ["a", "mahjong", "b", "spot-on", "c", "d"];
     const shards = packChecks(names, { target: 330 });
     expect(shards.flat().sort()).toEqual([...names].sort());
-    expect(shards.find((shard) => shard.includes("mahjong"))).not.toContain("hop");
+    expect(shards.find((shard) => shard.includes("mahjong"))).not.toContain("spot-on");
   });
 
   test("never more shards than the cap or than there are checks", () => {
@@ -54,20 +54,22 @@ describe("packChecks", () => {
     expect(packChecks(Array.from({ length: 30 }, (_, i) => `check-${i}`), { target: 100 }).length).toBe(8);
   });
 
-  test("the real map's checks split into at most eight shards of about equal length", () => {
+  test("the real map's checks split into eight shards, no lane much longer than the rest", () => {
     const shards = packChecks(realChecks);
-    // About 4,900 s of checks (13 Dec 2026) fill all eight: at the old cap of six the slowest shard ran 19 min.
     expect(shards.length).toBe(8);
+    const seconds = (names) => names.reduce((sum, name) => sum + (CHECK_SECONDS[name] ?? USUAL_CHECK_SECONDS), 0);
+    const lanes = shards.flatMap((shard) => splitLanes(shard.map((name) => ({ name })), 2)).map((lane) => seconds(lane.map(({ name }) => name)));
+    expect(Math.max(...lanes) - Math.min(...lanes)).toBeLessThan(60);
     expect(shards.flat().sort()).toEqual([...realChecks].sort());
   });
 });
 
 describe("splitLanes", () => {
-  const checks = ["person-card", "a", "mahjong", "hop", "b"].map((name) => ({ name, file: `${name}.web.mjs` }));
+  const checks = ["person-card", "a", "mahjong", "spot-on", "b"].map((name) => ({ name, file: `${name}.web.mjs` }));
 
   test("two lanes of about the same length, each in the order given, every check once", () => {
     const lanes = splitLanes(checks, 2);
-    expect(lanes.map((lane) => lane.map(({ name }) => name))).toEqual([["hop", "b"], ["person-card", "a", "mahjong"]]);
+    expect(lanes.map((lane) => lane.map(({ name }) => name))).toEqual([["a", "spot-on"], ["person-card", "mahjong", "b"]]);
     expect(lanes.flat()).toEqual(expect.arrayContaining(checks));
   });
 
