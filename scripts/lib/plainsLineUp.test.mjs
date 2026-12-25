@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { PLAINS, walkStep } from "../../shared/plains";
+import { isBlocked } from "../../shared/plainsGround";
 import { lineUp, targetOf } from "./plainsLineUp.mjs";
 import { plainsGround } from "./plainsWalkToGate.mjs";
 
@@ -107,5 +109,60 @@ describe("lineUp's `room`, for a check that pushes its monster back", () => {
     const page = { evaluate: async (fn, given) => fn(given), waitForFunction, waitForTimeout: async () => {}, keyboard: { down, up: async (key) => void held.delete(key) } };
     expect(await lineUp(page, "ruins3", { side: 0.3, ahead: { min: 1.5, max: 2.8 }, spawnMs: 1000, room: 1 })).toBe("ArrowLeft");
     expect(seen.monsters[0].x).toBeGreaterThanOrEqual(-16);
+  });
+});
+
+describe("lineUp among walls, with monsters that follow the fighter", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const TICK_MS = 50;
+  const CHASE = 1.2;
+  const seeded = (seed) => () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+
+  const pageIn = (map, seed) => {
+    const random = seeded(seed * 7919 + 1);
+    const { layout, start } = PLAINS[map];
+    const { minX, maxX, minZ, maxZ } = layout.edges;
+    const openSpot = () => {
+      const spot = { x: minX + random() * (maxX - minX), z: minZ + random() * (maxZ - minZ) };
+      return isBlocked(layout, spot) ? openSpot() : spot;
+    };
+    const me = { ...start, heading: 0 };
+    const seen = { me, now: 10_000, monsters: Array.from({ length: 8 }, (_, id) => ({ id, ...openSpot(), bornAt: 0 })) };
+    const held = new Set();
+    const pull = (more, less) => Number(held.has(more)) - Number(held.has(less));
+    const tick = () => {
+      seen.now += TICK_MS;
+      const stick = { x: pull("ArrowRight", "ArrowLeft"), z: pull("ArrowDown", "ArrowUp") };
+      if (stick.x !== 0 || stick.z !== 0) {
+        Object.assign(me, walkStep(me, stick, TICK_MS / 1000, map));
+        me.heading = Math.atan2(stick.x, stick.z);
+      }
+      for (const monster of seen.monsters) {
+        const away = Math.hypot(me.x - monster.x, me.z - monster.z);
+        if (away > 4 || away < 0.6) continue;
+        const by = (CHASE * TICK_MS) / 1000 / away;
+        const next = { x: monster.x + (me.x - monster.x) * by, z: monster.z + (me.z - monster.z) * by };
+        if (!isBlocked(layout, next)) Object.assign(monster, next);
+      }
+    };
+    vi.stubGlobal("window", { seen });
+    const waitForFunction = async (ready, given) => {
+      for (let n = 0; !ready(given); n++) {
+        if (n > 200) throw new Error("timed out");
+        tick();
+      }
+    };
+    const keyboard = { down: async (key) => void held.add(key), up: async (key) => void held.delete(key) };
+    return { evaluate: async (fn, given) => structuredClone(fn(given)), waitForFunction, waitForTimeout: async () => tick(), keyboard };
+  };
+
+  test.each([
+    ["ruins3", { side: 0.3, ahead: { min: 1.5, max: 2.8 }, spawnMs: 1000, room: 1 }],
+    ["ruins2", { side: 0.35, ahead: { min: 0.8, max: 1.6 }, spawnMs: 1000 }],
+  ])("finds one on %s wherever they stand", async (map, asked) => {
+    const lost = [];
+    for (let seed = 0; seed < 150; seed++) if ((await lineUp(pageIn(map, seed), map, asked)) === null) lost.push(seed);
+    expect(lost).toEqual([]);
   });
 });
