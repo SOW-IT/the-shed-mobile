@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.294] - 2026-12-26
+
+### Fixed
+- Browser checks on The Plains no longer walk upside down after a monster knocks the player. The Metro 3's check also walks round parked carriages, and waits for an eel that is out of its grate.
+
 ## [2.17.293] - 2026-12-26
 
 ### Changed
