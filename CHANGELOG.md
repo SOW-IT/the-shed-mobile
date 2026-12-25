@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.275] - 2026-12-25
+
+### Changed
+- **Deleting your account also deletes the grievances you raised.** Their history and the notifications about them go too. Ones you sent without signing in stay.
+
 ## [2.17.274] - 2026-12-25
 
 ### Changed
