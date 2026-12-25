@@ -23,6 +23,7 @@ import {
   Ctx,
   currentStaffYear,
   nameOf,
+  nameWithoutEmail,
   optionalEmail,
   optionalProfile,
   profileForCurrentYear,
@@ -501,6 +502,13 @@ export const remindOutgoingHandlers = internalMutation({
   },
 });
 
+// Staff emails are for people with a staff profile; the names are sent beside them.
+const withoutStaffEmails = <G extends { assigneeEmail?: string; closedBy?: string }>(grievance: G): G => ({
+  ...grievance,
+  assigneeEmail: undefined,
+  closedBy: undefined,
+});
+
 export const mine = query({
   args: {},
   handler: async (ctx) => {
@@ -511,8 +519,9 @@ export const mine = query({
       .withIndex("by_accountEmail", (q) => q.eq("accountEmail", email))
       .order("desc")
       .take(LIST_LIMIT);
+    const onStaff = (await optionalProfile(ctx)) !== null;
     // The reference is for the team only.
-    return rows.map(({ ref: _ref, ...rest }) => rest);
+    return rows.map(({ ref: _ref, ...rest }) => (onStaff ? rest : withoutStaffEmails(rest)));
   },
 });
 
@@ -596,12 +605,15 @@ export const get = query({
     if (!isHandler && g.accountEmail !== email) return null;
     const open = isOpenGrievance(g.status);
     const { ref, ...rest } = g;
+    const onStaff = (await optionalProfile(ctx)) !== null;
+    const assigneeName = await nameOf(ctx, g.assigneeEmail, g.year);
+    const closedByName = await nameOf(ctx, g.closedBy, g.year);
     return {
-      grievance: rest,
+      grievance: onStaff ? rest : withoutStaffEmails(rest),
       // The reference is for the team only.
       ref: isHandler ? ref : null,
-      assigneeName: await nameOf(ctx, g.assigneeEmail, g.year),
-      closedByName: await nameOf(ctx, g.closedBy, g.year),
+      assigneeName: onStaff || !assigneeName ? assigneeName : nameWithoutEmail(assigneeName),
+      closedByName: onStaff || !closedByName ? closedByName : nameWithoutEmail(closedByName),
       isHandler,
       can: {
         take: isHandler && open && g.assigneeEmail !== email,
