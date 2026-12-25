@@ -88,7 +88,7 @@ import { api } from "../../../convex/_generated/api";
 import { GrandFx } from "./GrandFx";
 import { shakeOf } from "./grand";
 import { FIELD_ART, FOOT_SHADE, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
-import { moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
+import { KiteString, moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
 import { Trains } from "./Trains";
 import { EngineRails } from "./EngineRails";
 import { DownRings, TempleHud, TempleRun } from "./Temple";
@@ -1950,6 +1950,7 @@ const LiveMovesNow = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: 
   return (
     <>
       <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
+        {view.monsters.map((m) => (m.post ? <KiteString key={`string${m.id}`} cam={flat} post={m.post} kite={m} high={kiteHigh(m, now)} /> : null))}
         {view.monsters.map((m) => (m.move ? <MoveMark key={`mark${m.id}`} cam={flat} map={map} kind={m.kind} move={m.move} now={now} owner={m.id} dusk={dusk} /> : null))}
       </View>
       {view.monsters.map((m) => (m.drained ? <Drained key={`drain${m.id}`} view={view} cam={flat} monster={m} drained={m.drained} now={now} shownAt={view.shownAt} /> : null))}
@@ -2270,6 +2271,15 @@ const HIDDEN_PLACE = { x: 0, y: 0, zIndex: 0, opacity: 0 };
 const RESTING_MOTION: MonsterMotion = { lift: 0, glide: 0, tilt: 0, ring: 1, high: 0, flap: RESTING_WINGS, stomp: null, windup: null, flown: null };
 const HIDDEN_MONSTER = { place: HIDDEN_PLACE, motion: RESTING_MOTION };
 
+/** How high a stray kite flies on its string: it swoops low to strike, and climbs again as it is snapped back. */
+const KITE_HIGH = 0.8;
+const KITE_LOW = 0.15;
+const kiteHigh = (monster: SeenMonster, now: number) => {
+  if (MONSTERS[monster.kind].tether === undefined) return 0;
+  const clock = monster.move ? poseClock(monster.kind, monster.move, now) : null;
+  return clock ? KITE_HIGH - (KITE_HIGH - KITE_LOW) * clock.flown : KITE_HIGH;
+};
+
 /** Where a monster is, which changes every frame it walks, and how its body moves, which changes less often: told to Reanimated apart, so a step leaves its pose alone. */
 const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number, dark: Dark | null) => {
   const monster = monsterIn(view, id);
@@ -2293,7 +2303,7 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number, dar
   const bob = aloft ? flyerBob(monster.kind, tick, monster.id, windingUp) : 0;
   // A spiderling comes down from the roof on its thread as it appears.
   const lowering = spec.fromRoof ? ROOF_HIGH * (1 - born) : 0;
-  const high = Math.max(0, hawkHeight(monster, tick) + bob + lowering);
+  const high = Math.max(0, hawkHeight(monster, tick) + bob + lowering + kiteHigh(monster, view.now));
   const flap = aloft ? wingScale(monster.kind, tick, monster.id, windingUp) : RESTING_WINGS;
   const place = { x: foot.x, y: foot.y, zIndex: depthOf(monster.z), opacity: (spec.fromRoof ? 1 : born) * blinkShown(monster, tick) * (1 - STALLED_FADE * view.dim) };
   const motion: MonsterMotion = { lift, glide, tilt, ring, high, flap, stomp, windup, flown, ...(dark ? { seen: dark.seen(view, monster, monster.kind), named: dark.named(view, monster, monster.kind) } : null) };
@@ -2344,7 +2354,7 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const [pecker, second] = peckersOf(view, id, tick);
   const hawkSkill = pecker?.skill ?? null;
   const hawk2Skill = second?.skill ?? null;
-  return { k, kind: monster.kind, level: monster.level, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, spotHigh, hawkSkill, hawk2Skill, barKey: id, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
+  return { k, kind: monster.kind, level: monster.level, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, spotHigh, hawkSkill, hawk2Skill, barKey: id, right, hit: view.now - monster.hitAt < 160, stompAgain: monster.stompAgain === true, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
 };
 
 const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));
