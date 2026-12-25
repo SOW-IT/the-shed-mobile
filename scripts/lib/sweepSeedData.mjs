@@ -335,6 +335,10 @@ export const TEMPLE_LEADER = 386;
 export const TEMPLE_FRIEND = 387;
 export const CELLAR_LEADER = 388;
 export const CELLAR_FRIEND = 389;
+export const QUARRY_LEADER = 390;
+export const QUARRY_FRIEND = 391;
+export const LANTERN_CAMP_LAST = { lastPlace: "cavecamp", lastX: -1.5999999999999996, lastZ: 1.1999999999999993 };
+const QUARRY_NAMES = { [QUARRY_LEADER]: "Opal Sweep", [QUARRY_FRIEND]: "Rocky Sweep" };
 export const PLAINS_ONE_LAST = { lastPlace: "plains1", lastX: -9.4, lastZ: 6.4 };
 const CELLAR_NAMES = { [CELLAR_LEADER]: "Coco Sweep", [CELLAR_FRIEND]: "Benny Sweep" };
 export const OUTPOST_LAST = { lastPlace: "outpost", lastX: 0.5999999999999996, lastZ: -2.5999999999999996 };
@@ -712,6 +716,7 @@ const plainsRows = (now) => [
   plainsRow(person(OUTPOST_IOS_PERSON).email, now, { kills: 900, ...OUTPOST_LEVEL, jobSince: now - DAY }),
   plainsRow(person(TEMPLE_LEADER).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: 45, job: "warrior", gear: { "warlord-greatsword": 1, "obsidian-helmet": 1, "obsidian-plate": 1 }, equipped: { sword: "warlord-greatsword", helmet: "obsidian-helmet", body: "obsidian-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY }),
   plainsRow(person(TEMPLE_FRIEND).email, now, { kills: 900, level: 30, job: "mage", gear: { "archmage-staff": 1 }, equipped: { sword: "archmage-staff" }, classQuest: { doneAt: 0 }, jobSince: now - DAY }),
+  ...[[QUARRY_LEADER, "warrior", "dragonslayer-greatsword", 60], [QUARRY_FRIEND, "archer", "dragonbone-bow", 50]].map(([i, job, sword, level]) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level, job, gear: { [sword]: 1, "dragonscale-helmet": 1, "dragonscale-plate": 1 }, equipped: { sword, helmet: "dragonscale-helmet", body: "dragonscale-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   plainsRow(person(CELLAR_LEADER).email, now, { kills: 300, potions: { "greater-potion": 90 }, potionSlot: "greater-potion", level: 20, job: "warrior", gear: { "apprentice-greatsword": 1, "iron-mail": 1 }, equipped: { sword: "apprentice-greatsword", body: "iron-mail" }, classQuest: { doneAt: 0 }, jobSince: now - DAY }),
   plainsRow(person(CELLAR_FRIEND).email, now, { kills: 300, potions: { "greater-potion": 90 }, potionSlot: "greater-potion", level: 10, job: "archer", gear: { "apprentice-bow": 1, "iron-mail": 1 }, equipped: { sword: "apprentice-bow", body: "iron-mail" }, classQuest: { doneAt: 0 }, jobSince: now - DAY }),
   plainsRow(person(QUEST_KILLER).email, now, { kills: 70, ...FIGHTER_GEAR[2], quests: Object.fromEntries(Object.entries(QUEST_KILLER_QUESTS).map(([id, quest]) => [id, { ...quest, acceptedAt: now - DAY }])) }),
@@ -774,6 +779,7 @@ export const bulkRows = ({ now, year, hasTable = () => true, versionedBoards = t
       ...[METRO_THREE_PERSON, METRO_THREE_IOS_PERSON].map((i) => ({ email: person(i).email, name: person(i).name, lastSeenAt: now - DAY, ...METRO_THREE_LAST })),
       ...[METRO_FOUR_PERSON, METRO_FOUR_IOS_PERSON].map((i) => ({ email: person(i).email, name: person(i).name, lastSeenAt: now - DAY, ...METRO_FOUR_LAST })),
       ...[TEMPLE_LEADER, TEMPLE_FRIEND].map((i) => ({ email: person(i).email, name: TEMPLE_NAMES[i], lastSeenAt: now - DAY, ...OUTPOST_LAST })),
+      ...[QUARRY_LEADER, QUARRY_FRIEND].map((i) => ({ email: person(i).email, name: QUARRY_NAMES[i], lastSeenAt: now - DAY, ...LANTERN_CAMP_LAST })),
       ...[CELLAR_LEADER, CELLAR_FRIEND].map((i) => ({ email: person(i).email, name: CELLAR_NAMES[i], lastSeenAt: now - DAY, ...PLAINS_ONE_LAST })),
     ],
     worldLooks: [

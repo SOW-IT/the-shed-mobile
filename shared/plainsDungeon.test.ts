@@ -22,6 +22,9 @@ import {
   bossExp,
   isLastBoss,
   KETTLE_KIND,
+  LANTERN_KIND,
+  BLUE_LANTERN_KIND,
+  DUNGEON_COAT,
   isIdolArm,
   mobExp,
   REVIVE_MS,
@@ -32,6 +35,7 @@ import {
   type DungeonRun,
 } from "./plainsDungeon";
 import { sydneyDayKey } from "./calendar";
+import { GEAR } from "./plainsGear";
 import { isBlocked } from "./plainsGround";
 import { DUNGEON_PLACES, type DungeonPlace } from "./world";
 
@@ -633,6 +637,89 @@ describe("The Café Cellar", () => {
     const total = ({ exp }: typeof CELLAR) => exp.rooms + exp.boss;
     expect(total(CELLAR) / total(TEMPLE)).toBeCloseTo(0.54, 2);
     expect([CELLAR.gear.first / TEMPLE.gear.first, CELLAR.gear.later / TEMPLE.gear.later]).toEqual([0.5, 0.5]);
+  });
+});
+
+describe("The Dark Quarry", () => {
+  const QUARRY = DUNGEON_SPECS.quarry;
+  const lanternOf = (field: Field) => {
+    const lantern = field.monsters.find((m) => isLastBoss(m.kind));
+    if (!lantern) throw new Error("no lantern");
+    return lantern;
+  };
+  const toLantern = (size: number) => {
+    const { field, run } = party(size, { dungeon: "quarry", level: 60 });
+    const events = toHall(field);
+    pass(field, DUNGEON_REST_MS + STEP_MS, unhurt(field));
+    return { field, run, events };
+  };
+  const dropTo = (field: Field, share: number) => {
+    const lantern = lanternOf(field);
+    lantern.hp = Math.floor((lantern.top ?? 0) * share);
+    return said(pass(field, STEP_MS, unhurt(field)));
+  };
+
+  test("only a party at The Lantern Camp, all Lv. 50 or higher, may start a run", () => {
+    const pair = (level: number, place = "cavecamp"): DungeonMember[] => ["anna", "ben"].map((userId, i) => ({ userId, name: userId, level: level + i, place }));
+    expect(dungeonRefusal("anna", "anna", pair(50), "quarry")).toBeNull();
+    expect(dungeonRefusal("anna", "anna", pair(49), "quarry")).toEqual({ why: "needLevel", name: "anna" });
+    expect(dungeonRefusal("anna", "anna", pair(50, "outpost"), "quarry")).toEqual({ why: "needHere", name: "anna" });
+  });
+
+  test("everywhere the party is put is open, and rock stands between each room and the next", () => {
+    const { chambers, hall } = groundOf("quarry");
+    for (const spot of [...chambers.map((c) => c.arrive), hall.arrive, hall.boss]) expect(isBlocked(PLAINS.quarry.layout, spot)).toBe(false);
+    for (const [a, b] of [[chambers[0], chambers[1]], [chambers[1], chambers[2]]]) expect(isBlocked(PLAINS.quarry.layout, { x: (a.box.maxX + b.box.minX) / 2, z: a.arrive.z })).toBe(true);
+    expect(isBlocked(PLAINS.quarry.layout, { x: hall.arrive.x, z: hall.box.minZ - 1 })).toBe(true);
+    expect(isBlocked(PLAINS.quarry.layout, { x: hall.box.maxX + 0.75, z: hall.arrive.z })).toBe(true);
+  });
+
+  test.each([2, 4])("three rooms, a rest, shutters that close twice, then a blue flame: party of %i", (size) => {
+    const { field, events } = toLantern(size);
+    expect(said(events)).toEqual(["cleared", "chamber", "cleared", "chamber", "cleared", "rest"]);
+    expect(lanternOf(field)).toMatchObject({ kind: LANTERN_KIND, level: 60, top: dungeonHp("quarry", LANTERN_KIND, 60, size) });
+    for (const share of QUARRY.lid?.shutsAt ?? []) {
+      expect(dropTo(field, share)).toEqual(["shuts"]);
+      const wisps = field.monsters.filter((m) => m.called);
+      expect(wisps.map((m) => m.kind)).toEqual(Array.from({ length: waveSize(size) }, () => "cave-wisp"));
+      field.monsters = [lanternOf(field)];
+      expect(said(pass(field, STEP_MS, unhurt(field)))).toEqual(["opens"]);
+    }
+    expect(dropTo(field, 0.29)).toEqual(["angry"]);
+    expect(lanternOf(field).kind).toBe(BLUE_LANTERN_KIND);
+  });
+
+  test("a blow past every mark shuts it once, and the win still comes after", () => {
+    const { field } = toLantern(2);
+    lanternOf(field).stompAgain = true;
+    expect(dropTo(field, 0.1)).toEqual(["shuts"]);
+    expect(lanternOf(field)).toMatchObject({ kind: LANTERN_KIND, sealed: true });
+    expect(lanternOf(field).stompAgain).toBeUndefined();
+    field.monsters = [lanternOf(field)];
+    expect(said(pass(field, STEP_MS, unhurt(field)))).toEqual(["opens", "angry"]);
+    expect(lanternOf(field).kind).toBe(BLUE_LANTERN_KIND);
+    expect(said(fell(field, lanternOf(field)))).toContain("won");
+  });
+
+  test("a win can give the Lamplighter's Coat, kept at Lv. 50, and leads back to The Lantern Camp", () => {
+    const { field, run } = toLantern(2);
+    run.lids = 2;
+    const won = fell(field, lanternOf(field)).find((e) => e.kind === "temple" && e.what === "won");
+    if (won?.kind !== "temple" || won.what !== "won") throw new Error("no win");
+    const exp = bossExp(QUARRY, expToNext(60), true);
+    expect(won.rewards.p0).toMatchObject({ exp, first: true });
+    const saved = { level: 60, exp: 0, batch: 0, credit: 100, creditAt: START, spoils: {}, gear: {} };
+    const kept = acceptClaim("quarry", saved, { batch: 1, exp, kills: 1, killsBy: { [LANTERN_KIND]: 1 }, spoils: {}, gear: { [DUNGEON_COAT]: 1 }, died: false }, START);
+    expect(kept.gained).toBe(exp);
+    expect(kept.gear).toMatchObject({ [DUNGEON_COAT]: 1 });
+    expect(GEAR[DUNGEON_COAT]).toMatchObject({ slot: "body", level: QUARRY.minLevel, defence: GEAR["dragonscale-plate"].defence, unsold: true });
+    expect(pass(field, DUNGEON_WON_MS + STEP_MS).flatMap((e) => (e.kind === "portal" ? [e.to] : []))).toEqual(["cavecamp", "cavecamp"]);
+  });
+
+  test("its first win of the day pays more than the temple's, and later wins less, as its bars take longer to hunt", () => {
+    const pays = ({ exp }: typeof QUARRY, first: boolean) => exp.rooms + exp.boss * (first ? 1 : exp.later);
+    expect(pays(QUARRY, true)).toBeGreaterThan(pays(TEMPLE, true));
+    expect(pays(QUARRY, false)).toBeLessThan(pays(TEMPLE, false));
   });
 });
 

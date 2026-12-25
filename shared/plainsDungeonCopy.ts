@@ -82,11 +82,30 @@ const WORDS: Record<DungeonPlace, DungeonWords> = {
     opens: "The lid pops open. You can hurt the kettle now.",
     lidShut: "Lid shut. Beat every slime to hurt it.",
   },
+  quarry: {
+    tab: "Quarry",
+    bossName: "The Lamplighter",
+    intro: "I know the way to The Dark Quarry. Get a party of 2 to 4 at Lv. 50 or higher, within 15 levels of each other, for your own private run.",
+    howItGoes: "Clear 3 rooms of cave monsters at your party's average level, rest to heal up, then face The Lamplighter. Expect about 10 minutes, so bring plenty of potions.",
+    rewardFull: "Today's full reward is ready: your first win gives full EXP and a 1 in 2 chance of gear for each player, plus a rare chance of the Lamplighter's Coat.",
+    rewardLess: "Today's first win is done. Later wins give less EXP and a 1 in 10 chance of gear. Full rewards return at midnight Sydney time.",
+    readyBody: "Head into The Dark Quarry with your party? It takes about 10 minutes.",
+    needParty: "You need a party of 2 to 4. Tap a player to invite them.",
+    rest: "Quiet cavern. Catch your breath while your HP comes back.",
+    toBoss: "On to The Lamplighter",
+    boss: "The Lamplighter flares up. Watch for lit lamps and flame.",
+    won: "Well done, you cleared the quarry!",
+    leave: "Back to The Lantern Camp",
+    angry: "Its flame turns blue and it speeds up. Hold steady, nearly there.",
+    shuts: "The shutters slam closed and wisps appear. Beat them all.",
+    opens: "The shutters swing open. You can hurt The Lamplighter now.",
+    lidShut: "Shutters closed. Beat every wisp to hurt it.",
+  },
 };
 
 export type DungeonCopy = typeof SHARED & DungeonWords & { title: string; rooms: number };
 const copyFor = (dungeon: DungeonPlace): DungeonCopy => ({ ...SHARED, ...WORDS[dungeon], title: PLACE_TITLES[dungeon], rooms: DUNGEON_SPECS[dungeon].chambers.length });
-export const DUNGEON_COPY: Record<DungeonPlace, DungeonCopy> = { temple: copyFor("temple"), cellar: copyFor("cellar") };
+export const DUNGEON_COPY: Record<DungeonPlace, DungeonCopy> = { temple: copyFor("temple"), cellar: copyFor("cellar"), quarry: copyFor("quarry") };
 
 export const refusalCopy = ({ why, name = "Your party leader" }: DungeonRefusal, dungeon: DungeonPlace) => {
   if (why === "needParty") return DUNGEON_COPY[dungeon].needParty;
