@@ -286,6 +286,9 @@
       ],
       "routes": [
         "/churches"
+      ],
+      "checks": [
+        "profile-staff-only"
       ]
     },
     "profile": {

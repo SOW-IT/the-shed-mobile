@@ -1,5 +1,6 @@
 ### Changed
-- **Opening someone else's profile is for signed-in staff.** People and
-  Churches list the same names as before. Tapping one shows the sign-in prompt
-  when you're signed out, and "Staff only" when you're signed in without a staff
-  role this year. Your own profile opens as before.
+- **People and Churches open once you're signed in.** Signed out, each shows the
+  sign-in prompt. Signed in, both list the same people as before.
+- **Opening someone else's profile is for signed-in staff.** Signed in without a
+  staff role this year, the page says "Staff only". Your own profile opens as
+  before.

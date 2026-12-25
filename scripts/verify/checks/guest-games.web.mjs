@@ -217,7 +217,7 @@ await run("wide", { viewport: { width: 1280, height: 800 }, colorScheme: "dark" 
   await page.goto(`${BASE}/`);
   const item = page.getByRole("button", { name: "Games", exact: true }).first();
   await expect("the sidebar offers Games", shows(item, 30_000));
-  await page.getByPlaceholder(/Search people/).first().waitFor();
+  await page.getByText("Sign in to see this page", { exact: true }).filter({ visible: true }).first().waitFor();
   await shot("1-home");
   await item.click();
   await page.waitForURL(/\/games\/?$/);

@@ -28,6 +28,7 @@ import {
   currentStaffYear,
   findMemberByEmail,
   getProfile,
+  isSignedIn,
   nameWithoutEmail,
   nightlyJobsPaused,
   optionalEmail,
@@ -237,6 +238,7 @@ export const directory = query({
   args: {},
   returns: v.array(v.object({ church: churchView, people: v.array(personView), peopleCount: v.number() })),
   handler: async (ctx) => {
+    if (!(await isSignedIn(ctx))) return [];
     const staffViewer = (await optionalProfile(ctx)) !== null;
     const fields = await ctx.db.query("attendanceMetadata").take(200);
     const campusField = fields.find((f) => f.key === CAMPUS_FIELD_KEY);

@@ -22,7 +22,7 @@ import { awardPlace, awardRewin, paidForRun, type RunPayout } from "./coins";
 import { scoreGameIdValidator } from "./gameScoreData";
 import { beatenInTop, beatenPush } from "../shared/leaderboard";
 import { accountName, fullName } from "../shared/names";
-import { Ctx, currentStaffYear, optionalEmail, requireEmail, resolveName } from "./model";
+import { Ctx, currentStaffYear, isSignedIn, optionalEmail, requireEmail, resolveName } from "./model";
 
 export const LEADERBOARD_SIZE = 10;
 /** The most rows one page of the full leaderboard may ask for. */
@@ -53,8 +53,6 @@ const boardVersion = (version: number | undefined): GameVersion => (isGameVersio
  * so someone signed out gets an empty answer rather than an error: apps
  * released before the games hid the boards from them still ask.
  */
-const signedIn = async (ctx: Ctx): Promise<boolean> => (await ctx.auth.getUserIdentity()) !== null;
-
 const bestOf = (ctx: Ctx, email: string, game: ScoreGameId, version: GameVersion) =>
   ctx.db
     .query("gameScores")
@@ -214,7 +212,7 @@ export const leaderboard = query({
     me: meValidator,
   }),
   handler: async (ctx, args) => {
-    if (!(await signedIn(ctx))) return { top: [], me: null };
+    if (!(await isSignedIn(ctx))) return { top: [], me: null };
     const { game } = args;
     const version = boardVersion(args.version);
     const email = await optionalEmail(ctx);
@@ -257,7 +255,7 @@ export const leaderboardPage = query({
     if (paginationOpts.numItems > MAX_PAGE_SIZE) {
       throw new ConvexError(`Ask for at most ${MAX_PAGE_SIZE} scores at a time.`);
     }
-    if (!(await signedIn(ctx))) return { page: [], isDone: true, continueCursor: "" };
+    if (!(await isSignedIn(ctx))) return { page: [], isDone: true, continueCursor: "" };
     const email = await optionalEmail(ctx);
     const result = await board(ctx, game, boardVersion(version)).order("desc").paginate(paginationOpts);
     const page = [];
@@ -285,7 +283,7 @@ export const podium = query({
     v.object({ id: v.id("gameScores"), name: v.string(), score: v.number(), isMe: v.boolean(), look: v.union(v.null(), worldLookValidator) })
   ),
   handler: async (ctx, { game, version }) => {
-    if (!(await signedIn(ctx))) return [];
+    if (!(await isSignedIn(ctx))) return [];
     const email = await optionalEmail(ctx);
     const rows = await board(ctx, game, boardVersion(version)).order("desc").take(PODIUM_PLACES);
     const top = [];
@@ -334,7 +332,7 @@ export const hub = query({
     })
   ),
   handler: async (ctx) => {
-    if (!(await signedIn(ctx))) return SCORE_GAME_IDS.map((game) => ({ game, leader: null, entries: 0, needed: 0 }));
+    if (!(await isSignedIn(ctx))) return SCORE_GAME_IDS.map((game) => ({ game, leader: null, entries: 0, needed: 0 }));
     const rows = [];
     for (const game of SCORE_GAME_IDS) {
       const version = CURRENT_GAME_VERSION[game];

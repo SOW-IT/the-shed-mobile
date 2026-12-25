@@ -36,6 +36,7 @@ import {
   getProfile,
   isAdminProfile,
   leadsACampus,
+  isSignedIn,
   nameWithoutEmail,
   nextStaffYear,
   optionalEmail,
@@ -262,6 +263,19 @@ export const orgChart = query({
   handler: async (ctx, args) => {
     const { staffYear: thisYear } = await yearsNow(ctx);
     const nextYear = thisYear + 1;
+    // Signed out the screen shows its sign-in prompt. Released apps read the chart's fields, so it's empty, not null.
+    if (!(await isSignedIn(ctx))) {
+      return {
+        year: thisYear,
+        availableYears: [thisYear],
+        nextYear: null,
+        roleTitles: {},
+        director: null,
+        staff: [],
+        divisions: [],
+        universities: [],
+      };
+    }
 
     const caller = await optionalProfile(ctx);
     const canSeeNextYear = await viewsAsAdmin(ctx, caller);

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Opening someone else's profile, from People and from an address with an
-// email in it. Signed out it asks you to sign in; signed in without a staff
-// role it says "Staff only", with no Sign in; staff see the person. Your own
+// Who can open People, Churches and someone else's profile. Signed out, all
+// three ask you to sign in. Signed in without a staff role, both lists open and
+// a person says "Staff only", with no Sign in; staff see the person. Your own
 // profile opens without a role.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -45,6 +45,15 @@ const run = async (label, email, steps) => {
     const signIn = await page.getByRole("button", { name: "Sign in with your SOW account" }).filter({ visible: true }).count();
     expect(`${where}: the sign-in button is there only with the prompt`, signIn > 0 === (expected === PROMPT));
   };
+  /** Waits until nothing around the text is still fading in. */
+  const settled = (text) =>
+    page.waitForFunction((wanted) => {
+      const found = [...document.querySelectorAll("*")].filter((el) => el.childElementCount === 0 && el.textContent === wanted && el.checkVisibility());
+      return found.length > 0 && found.every((el) => {
+        for (let at = el; at; at = at.parentElement) if (Number(getComputedStyle(at).opacity) < 1) return false;
+        return true;
+      });
+    }, text);
   const openFromPeople = async () => {
     await page.goto(`${BASE}/org`);
     await page.getByTestId("org-person").first().click();
@@ -56,7 +65,7 @@ const run = async (label, email, steps) => {
       await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
       await page.waitForURL((url) => !url.pathname.startsWith("/e2e-auth"));
     }
-    await steps({ page, words, expect, shot, personShows, openFromPeople });
+    await steps({ page, words, expect, shot, personShows, openFromPeople, settled });
   } catch (error) {
     failures.push(`${label}: ${failureLine(error)}`);
     await page.screenshot({ path: `${OUT}/failed-${label}.png` }).catch(() => {});
@@ -65,33 +74,46 @@ const run = async (label, email, steps) => {
   }
 };
 
-await run("signed-out", null, async ({ page, expect, shot, personShows, openFromPeople }) => {
-  expect("People opens a person without their email in the address", !(await openFromPeople()).includes("@"));
-  await personShows("from People", PROMPT);
-  await shot("from-people");
+await run("signed-out", null, async ({ page, expect, shot, personShows, settled }) => {
+  for (const list of ["org", "churches"]) {
+    await page.goto(`${BASE}/${list}`);
+    await personShows(list, PROMPT);
+    expect(`${list}: nobody is listed`, (await page.getByTestId("org-person").or(page.getByRole("button", { name: /^Open .+, / })).count()) === 0);
+    expect(`${list}: there's nothing to search`, (await page.getByPlaceholder(/^Search /).count()) === 0);
+    await settled(PROMPT);
+    await shot(list);
+  }
   await page.goto(`${BASE}/person/${ADMIN}`);
   await personShows("by email", PROMPT);
+  await settled(PROMPT);
+  await shot("person");
 });
 
 // A new account each run, so nothing has given it a role.
 const guest = `no.role.${Date.now()}@sow.org.au`;
-await run("no-role", guest, async ({ page, words, expect, shot, personShows, openFromPeople }) => {
+await run("no-role", guest, async ({ page, words, expect, shot, personShows, openFromPeople, settled }) => {
+  await page.goto(`${BASE}/churches`);
+  await words("No churches yet").or(page.getByPlaceholder("Search churches or people")).first().waitFor();
+  expect("Churches opens without the prompt", (await words(PROMPT).count()) === 0);
   expect("People opens a person without their email in the address", !(await openFromPeople()).includes("@"));
   await personShows("from People", STAFF_ONLY);
+  await settled(STAFF_ONLY);
   await shot("from-people");
   await page.goto(`${BASE}/person/${ADMIN}`);
   await personShows("by email", STAFF_ONLY);
   await page.goto(`${BASE}/profile`);
   await words(guest).first().waitFor();
+  await settled(guest);
   await shot("own-profile");
 });
 
-await run("staff", STAFF, async ({ page, words, expect, shot, personShows, openFromPeople }) => {
+await run("staff", STAFF, async ({ page, words, expect, shot, personShows, openFromPeople, settled }) => {
   expect("People opens a person by their email", (await openFromPeople()).includes("@"));
   await personShows("from People", HISTORY);
   await page.goto(`${BASE}/person/${ADMIN}`);
   await words(ADMIN).first().waitFor();
   await personShows("by email", HISTORY);
+  await settled(ADMIN);
   await shot("by-email");
 });
 
@@ -100,7 +122,7 @@ await browser.close();
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Someone else's profile asks you to sign in when signed out, says \"Staff only\" without a staff role, and opens for staff; your own opens without a role."
+    ? "Signed out, People, Churches and a person ask you to sign in; without a staff role both lists open and a person says \"Staff only\"; staff see the person; your own profile opens without a role."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);
