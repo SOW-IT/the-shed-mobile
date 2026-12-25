@@ -10,12 +10,12 @@ import {
   type RoleTitles,
   incomingStaffYear as incomingStaffYearForDate,
   staffYearForDate,
-  withinRolloverAuthGrace,
 } from "../shared/flow";
 import { staffEmailCandidates } from "../shared/rollcallImport";
 import { Doc, Id } from "./_generated/dataModel";
 import { MutationCtx, QueryCtx } from "./_generated/server";
 import { env } from "./environment";
+import { yearsNow } from "./staffYear";
 
 export type Ctx = QueryCtx | MutationCtx;
 
@@ -72,10 +72,11 @@ export async function profileForCurrentYear(
   ctx: Ctx,
   email: string
 ): Promise<CallerContext | null> {
-  const year = currentStaffYear();
+  const { staffYear: year, calendarYear } = await yearsNow(ctx);
   const profile = await getProfile(ctx, email, year);
   if (profile) return { email, year, profile };
-  if (!withinRolloverAuthGrace(year)) return null;
+  // Last year's profile counts until 31 December: only from October to then is the staff year ahead of the calendar's.
+  if (calendarYear >= year) return null;
   const previous = await getProfile(ctx, email, year - 1);
   if (!previous) return null;
   return { email, year, profile: previous };
@@ -96,6 +97,48 @@ export async function getProfile(
     .query("staffProfiles")
     .withIndex("by_email_and_year", (q) => q.eq("email", email).eq("year", year))
     .first();
+}
+
+const UNNAMED_STAFF = "SOW staff";
+
+/** A staff member's name for someone without a staff profile, who isn't shown emails. */
+export const nameWithoutEmail = (name: string | null | undefined): string =>
+  name && !name.includes("@") ? name : UNNAMED_STAFF;
+
+/**
+ * What stands in for a staff member's email for someone without a staff profile: the id of their account,
+ * else of their directory record, else of their first staff profile. It is the same in every year, and
+ * the first two outlast any one year's profile. `profile.get` opens it like an email (emailOfLinkId).
+ */
+export async function staffLinkId(
+  ctx: Ctx,
+  email: string
+): Promise<Id<"users"> | Id<"directoryUsers"> | Id<"staffProfiles"> | null> {
+  const user = await ctx.db
+    .query("users")
+    .withIndex("email", (q) => q.eq("email", email))
+    .first();
+  if (user) return user._id;
+  const dirUser = await ctx.db
+    .query("directoryUsers")
+    .withIndex("by_email", (q) => q.eq("email", email))
+    .first();
+  if (dirUser) return dirUser._id;
+  const profile = await ctx.db
+    .query("staffProfiles")
+    .withIndex("by_email_and_year", (q) => q.eq("email", email))
+    .first();
+  return profile?._id ?? null;
+}
+
+/** The email behind a staffLinkId. */
+export async function emailOfLinkId(ctx: Ctx, link: string): Promise<string | null> {
+  for (const table of ["users", "directoryUsers", "staffProfiles"] as const) {
+    const id = ctx.db.normalizeId(table, link);
+    const email = id && (await ctx.db.get(table, id))?.email;
+    if (email) return email;
+  }
+  return null;
 }
 
 export async function findMemberByEmail(
@@ -222,7 +265,7 @@ export async function isAdminProfile(
   profile: Doc<"staffProfiles">
 ): Promise<boolean> {
   if (isFixedAdminIn(await teamsFor(ctx, profile.year), profile)) return true;
-  if (profile.year !== currentStaffYear()) return false;
+  if (profile.year !== (await yearsNow(ctx)).staffYear) return false;
   return (await chosenAdmin(ctx, profile.email)) !== null;
 }
 

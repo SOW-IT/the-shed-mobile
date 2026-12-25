@@ -1,9 +1,27 @@
+import { v } from "convex/values";
+import { PLOT_COUNT } from "../shared/farm";
+import { NOTICES_MAX } from "../shared/worldNotices";
 import { internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
-import { MutationCtx } from "./_generated/server";
+import { internalMutation, MutationCtx } from "./_generated/server";
+import { walletOf } from "./coins";
+import { animalsOf, buildingsOf, farmOf } from "./farmData";
 import { dropOwnReport, dropReport } from "./guessDecks";
 import { isOrgEmail } from "./model";
 import { refreshSearchText, staffSearchText } from "./orgSearch";
+
+/**
+ * Whether one account went from one email to the other. A profile can be matched to the wrong person, so what is private
+ * or their own moves only when no account is left on the old email and exactly one has the new one.
+ */
+export const emailChanged = async (ctx: MutationCtx, from: string, to: string) => {
+  const accountsWith = (email: string) =>
+    ctx.db
+      .query("users")
+      .withIndex("email", (q) => q.eq("email", email))
+      .take(2);
+  return from !== to && (await accountsWith(from)).length === 0 && (await accountsWith(to)).length === 1;
+};
 
 const LEGACY_EMAIL_DOMAINS = ["sowaustralia.com"];
 
@@ -218,6 +236,33 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
   await inBatches(
     () =>
       ctx.db
+        .query("announcements")
+        .withIndex("by_sender_and_status", (q) => q.eq("senderEmail", oldEmail))
+        .take(500),
+    (row) => ctx.db.patch("announcements", row._id, { senderEmail: newEmail })
+  );
+  // Those still to be sent to people picked by name. 500 is all of them: only admins schedule, up to 10 each.
+  const scheduled = await ctx.db
+    .query("announcements")
+    .withIndex("by_status_and_sendAt", (q) => q.eq("status", "scheduled"))
+    .take(500);
+  for (const { _id, people } of scheduled) {
+    if (!people?.some(isOldEmail)) continue;
+    await ctx.db.patch("announcements", _id, {
+      people: [...new Set(people.map((e) => (isOldEmail(e) ? newEmail : e)))],
+    });
+  }
+  await inBatches(
+    () =>
+      ctx.db
+        .query("eventSubForms")
+        .withIndex("by_submittedBy", (q) => q.eq("submittedBy", oldEmail))
+        .take(500),
+    (row) => ctx.db.patch("eventSubForms", row._id, { submittedBy: newEmail })
+  );
+  await inBatches(
+    () =>
+      ctx.db
         .query("grievances")
         .withIndex("by_accountEmail", (q) => q.eq("accountEmail", oldEmail))
         .take(500),
@@ -313,6 +358,14 @@ export async function linkUserProfiles(ctx: MutationCtx, userId: Id<"users">) {
   );
   for (const oldEmail of oldEmails) {
     await rekeyEmail(ctx, oldEmail, email);
+    // Their own, so only for a profile this account already had: the matches below can be someone else's.
+    // Blocks in the sign-in, so none lapses; the rest after it, as it can be too much to move in one go.
+    if (await emailChanged(ctx, oldEmail, email)) {
+      await moveBlocks(ctx, oldEmail, email);
+      await moveAbsences(ctx, oldEmail, email);
+    }
+    await ctx.scheduler.runAfter(0, internal.devotionals.moveToEmail, { from: oldEmail, to: email });
+    await ctx.scheduler.runAfter(0, internal.userLink.moveWorldToEmail, { from: oldEmail, to: email });
   }
 
   let unbound = await ctx.db
@@ -389,3 +442,166 @@ export async function linkUserProfiles(ctx: MutationCtx, userId: Id<"users">) {
     }
   }
 }
+
+/** Coin and golf rows moved in one go; both keep every one ever made. */
+const HISTORY_BATCH = 500;
+
+const plainsProfileOf = (ctx: MutationCtx, email: string) =>
+  ctx.db
+    .query("plainsProfiles")
+    .withIndex("by_email", (q) => q.eq("email", email))
+    .unique();
+
+const homeOf = (ctx: MutationCtx, owner: string) =>
+  ctx.db
+    .query("worldHomes")
+    .withIndex("by_owner", (q) => q.eq("owner", owner))
+    .unique();
+
+/** Their coins and what coins bought: home, farm and fighter. False where the new email has any, as two can't be mixed. */
+async function moveBelongings(ctx: MutationCtx, from: string, to: string) {
+  if ((await walletOf(ctx, to)) || (await homeOf(ctx, to)) || (await farmOf(ctx, to)) || (await plainsProfileOf(ctx, to))) return false;
+  const [wallet, home, farm, fighter] = [await walletOf(ctx, from), await homeOf(ctx, from), await farmOf(ctx, from), await plainsProfileOf(ctx, from)];
+  if (wallet) await ctx.db.patch("worldWallets", wallet._id, { email: to });
+  if (home) await ctx.db.patch("worldHomes", home._id, { owner: to });
+  if (farm) await ctx.db.patch("worldFarms", farm._id, { owner: to });
+  if (fighter) await ctx.db.patch("plainsProfiles", fighter._id, { email: to });
+
+  // Who fed and watered, first: these find the animals and plants by their owner.
+  const renamed = <Care extends { email: string }>(care: Care[]) => care.map((one) => (one.email === from ? { ...one, email: to } : one));
+  const feeding = await ctx.db
+    .query("worldFeeders")
+    .withIndex("by_email_and_owner", (q) => q.eq("email", from))
+    .take(HISTORY_BATCH);
+  for (const row of feeding) {
+    for (const animal of await animalsOf(ctx, row.owner)) await ctx.db.patch("worldAnimals", animal._id, { feedings: renamed(animal.feedings) });
+    await ctx.db.patch("worldFeeders", row._id, { email: to });
+  }
+  const watering = await ctx.db
+    .query("worldWaterers")
+    .withIndex("by_email_and_owner", (q) => q.eq("email", from))
+    .take(HISTORY_BATCH);
+  const plantsOf = (owner: string) =>
+    ctx.db
+      .query("worldPlants")
+      .withIndex("by_owner_and_plot", (q) => q.eq("owner", owner))
+      .take(PLOT_COUNT);
+  for (const row of watering) {
+    for (const plant of await plantsOf(row.owner)) await ctx.db.patch("worldPlants", plant._id, { waterings: renamed(plant.waterings) });
+    await ctx.db.patch("worldWaterers", row._id, { email: to });
+  }
+
+  for (const building of await buildingsOf(ctx, from)) await ctx.db.patch("worldBuildings", building._id, { owner: to });
+  for (const animal of await animalsOf(ctx, from)) await ctx.db.patch("worldAnimals", animal._id, { owner: to });
+  for (const plant of await plantsOf(from)) await ctx.db.patch("worldPlants", plant._id, { owner: to });
+  const feeders = await ctx.db
+    .query("worldFeeders")
+    .withIndex("by_owner", (q) => q.eq("owner", from))
+    .take(HISTORY_BATCH);
+  for (const row of feeders) await ctx.db.patch("worldFeeders", row._id, { owner: to });
+  const waterers = await ctx.db
+    .query("worldWaterers")
+    .withIndex("by_owner", (q) => q.eq("owner", from))
+    .take(HISTORY_BATCH);
+  for (const row of waterers) await ctx.db.patch("worldWaterers", row._id, { owner: to });
+  return true;
+}
+
+/** What someone has once each: their look, best scores and café tallies. One the new email already has stays as it is. */
+async function moveOneOfEach(ctx: MutationCtx, from: string, to: string) {
+  const lookOf = (email: string) =>
+    ctx.db
+      .query("worldLooks")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .unique();
+  const look = await lookOf(from);
+  if (look && !(await lookOf(to))) await ctx.db.patch("worldLooks", look._id, { email: to });
+
+  const scores = await ctx.db
+    .query("gameScores")
+    .withIndex("by_email_and_game_and_version", (q) => q.eq("email", from))
+    .take(HISTORY_BATCH);
+  for (const score of scores) {
+    const taken = await ctx.db
+      .query("gameScores")
+      .withIndex("by_email_and_game_and_version", (q) => q.eq("email", to).eq("game", score.game).eq("version", score.version))
+      .first();
+    if (!taken) await ctx.db.patch("gameScores", score._id, { email: to });
+  }
+
+  const records = await ctx.db
+    .query("cafeRecords")
+    .withIndex("by_email_and_kind", (q) => q.eq("email", from))
+    .take(HISTORY_BATCH);
+  for (const record of records) {
+    const taken = await ctx.db
+      .query("cafeRecords")
+      .withIndex("by_email_and_kind", (q) => q.eq("email", to).eq("kind", record.kind))
+      .first();
+    if (!taken) await ctx.db.patch("cafeRecords", record._id, { email: to });
+  }
+}
+
+/** An approved absence left behind would count as "Absent without leave" in Insights. Its reason is private. */
+const moveAbsences = (ctx: MutationCtx, from: string, to: string) =>
+  inBatches(
+    () =>
+      ctx.db
+        .query("twigAbsences")
+        .withIndex("by_requesterEmail_and_day", (q) => q.eq("requesterEmail", from))
+        .take(500),
+    (row) => ctx.db.patch("twigAbsences", row._id, { requesterEmail: to })
+  );
+
+async function moveBlocks(ctx: MutationCtx, from: string, to: string) {
+  const blocked = (email: string, blockedEmail: string) =>
+    ctx.db
+      .query("worldBlocks")
+      .withIndex("by_email_and_blockedEmail", (q) => q.eq("email", email).eq("blockedEmail", blockedEmail))
+      .first();
+  const mine = await ctx.db
+    .query("worldBlocks")
+    .withIndex("by_email_and_blockedEmail", (q) => q.eq("email", from))
+    .take(HISTORY_BATCH);
+  for (const block of mine) {
+    if (!(await blocked(to, block.blockedEmail))) await ctx.db.patch("worldBlocks", block._id, { email: to });
+  }
+  const ofMe = await ctx.db
+    .query("worldBlocks")
+    .withIndex("by_blockedEmail", (q) => q.eq("blockedEmail", from))
+    .take(HISTORY_BATCH);
+  for (const block of ofMe) {
+    if (!(await blocked(block.email, to))) await ctx.db.patch("worldBlocks", block._id, { blockedEmail: to });
+  }
+  // A block hides notices by who wrote them.
+  for (const notice of await ctx.db.query("worldNotices").take(NOTICES_MAX)) {
+    if (notice.authorEmail === from) await ctx.db.patch("worldNotices", notice._id, { authorEmail: to });
+  }
+}
+
+/** Brings someone's World and games to their new email. `history` is a later batch, once the rest has moved. */
+export const moveWorldToEmail = internalMutation({
+  args: { from: v.string(), to: v.string(), history: v.optional(v.boolean()) },
+  returns: v.null(),
+  handler: async (ctx, { from, to, history }) => {
+    if (!(await emailChanged(ctx, from, to))) return null;
+    if (!history) {
+      await moveOneOfEach(ctx, from, to);
+      if (!(await moveBelongings(ctx, from, to))) return null;
+    }
+    const coins = await ctx.db
+      .query("coinLedger")
+      .withIndex("by_email_and_at", (q) => q.eq("email", from))
+      .take(HISTORY_BATCH);
+    for (const row of coins) await ctx.db.patch("coinLedger", row._id, { email: to });
+    const rounds = await ctx.db
+      .query("golfRounds")
+      .withIndex("by_email_and_course", (q) => q.eq("email", from))
+      .take(HISTORY_BATCH);
+    for (const row of rounds) await ctx.db.patch("golfRounds", row._id, { email: to });
+    if (coins.length === HISTORY_BATCH || rounds.length === HISTORY_BATCH) {
+      await ctx.scheduler.runAfter(0, internal.userLink.moveWorldToEmail, { from, to, history: true });
+    }
+    return null;
+  },
+});

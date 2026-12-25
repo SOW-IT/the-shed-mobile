@@ -44,6 +44,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
 import { notify } from "@/lib/notify";
+import { spokenState } from "@/components/ui/spokenState";
 import { HOME_LINKS } from "@shared/homeContent";
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -141,6 +142,7 @@ const NavItemRow = ({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
+      aria-current={selected ? "page" : undefined}
       accessibilityLabel={[label, note, badge > 0 ? `${badge} to action` : undefined].filter(Boolean).join(", ")}
       testID={`nav-item-${navKey}`}
       style={({ pressed }) => [
@@ -201,7 +203,7 @@ const NavGroupRows = ({
       <Pressable
         onPress={toggle}
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        {...spokenState({ expanded: open })}
         accessibilityLabel={
           !open && total > 0 ? `${label}, ${total} to action` : label
         }

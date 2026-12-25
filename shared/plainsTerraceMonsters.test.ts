@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, crossLanes, fanMarks, inBounds, MONSTERS, newField, newFighter, PLAINS, questsOn, STEP_MS, sweepAim, TOUCH_RANGE, type Field, type FieldEvent, type Monster, type MonsterKind, type PlainsMap } from "./plains";
+import { addFighter, advance, crossLanes, fanMarks, gaitPace, gaitTilt, inBounds, MONSTERS, newField, newFighter, PLAINS, questsOn, STEP_MS, sweepAim, TOUCH_RANGE, type Field, type FieldEvent, type Monster, type MonsterKind, type PlainsMap } from "./plains";
 import { isBlocked } from "./plainsGround";
 import { WALK_SPEED } from "./world";
 
@@ -187,6 +187,19 @@ test("the petal mantis's cuts make an X: its arms hit, and in front, behind and 
   expect(crossLanes(spec, { from: at, to: { x: at.x + 3, z: at.z } })).toHaveLength(2);
   for (const [x, z] of [[0, 0], [1.2, 1.2], [-1.2, 1.2], [1.2, -1.2], [-1.2, -1.2]]) expect(attack("terraces4", "petal-mantis", aim, { x: 3 + x, z }).hurt, `${x},${z}`).toHaveLength(1);
   for (const [x, z] of [[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]]) expect(attack("terraces4", "petal-mantis", aim, { x: 3 + x, z }).hurt, `${x},${z}`).toEqual([]);
+});
+
+test.each([
+  { kind: "drum-panda", most: 8, rocksAs: "walks" },
+  { kind: "petal-mantis", most: 6, rocksAs: "stands" },
+] as const)("the $kind rocks to both sides while it $rocksAs, and is level the rest of the time", ({ kind, most, rocksAs }) => {
+  const looks = Array.from({ length: 500 }, (_, n) => T0 + n * 10).map((now) => ({ walks: gaitPace(kind, 3, now) > 0, tilt: gaitTilt(kind, 3, now) }));
+  const rocking = looks.filter(({ walks }) => walks === (rocksAs === "walks")).map(({ tilt }) => tilt);
+  const level = looks.filter(({ walks }) => walks !== (rocksAs === "walks")).map(({ tilt }) => tilt);
+  expect(Math.max(...rocking)).toBeCloseTo(most, 1);
+  expect(Math.min(...rocking)).toBeCloseTo(-most, 1);
+  expect(level.length).toBeGreaterThan(0);
+  expect(level.every((tilt) => tilt === 0)).toBe(true);
 });
 
 test("the spots these tests stand on are open ground", () => {

@@ -56,8 +56,8 @@
     "image": "b7a1b22c770715934e89edf40f7edac13546877f18005dc838417f275b3505ee"
   },
   "mountains1": {
-    "input": "2936afe3b8c63b7ae0baf86d7cb9b0c410b3da9dc68e8fcf4008072f65a30d7f",
-    "image": "880168b179636b5cccfb74e0adbe890928c7bec881dce5c6bc7b59cf5e7d02df"
+    "input": "8127f52c3bc60e68428f7f19d199a91c30160685b0a6711cd9da27be6847cd4c",
+    "image": "c6383be205dc44c6b9848dd2aa39f25a0a3f141e8443983b590e143ed557233b"
   },
   "mountains2": {
     "input": "07d1298041a8d70770762302ccae0750f13b66bda6e127aa6a7e312731d1c5d7",
@@ -119,9 +119,21 @@
     "input": "7b44dd0dbca2488b8bfbb279a9bbb85891366a8e2ff2994cd58592aee0d0ad5e",
     "image": "d7d353db9ebe29a0baefc0281ad212c937a2e59d23ba8462125344f33f8973b1"
   },
+  "cloudtop": {
+    "input": "0d16ed1fe3b0b57f53abdf8ea703550b15cec88774f1cbaa88e6587fb89bfa90",
+    "image": "12fe0c14f7332bf6b5d8ad915214e8a464d84895bdc721bbf4fb5dbaf0348e62"
+  },
   "temple": {
     "input": "bff430589eb6d1b3587b157337ef45a3beefa8df83b5441b3e1f57e8c35ad901",
     "image": "f9e98725b84698c39471c6dd02abdf8ebb1e3836ea7328b803cf7f511c834934"
+  },
+  "cellar": {
+    "input": "99f693eb281bc5cfbc56b33209806624d98813fbfc30ec3683b5cc609c179e1a",
+    "image": "2a9303a3f8fbb29f92593b376d405786924e44f608edf64d6d90fedb17095253"
+  },
+  "quarry": {
+    "input": "ec801837206714ad4e94348ac43dc994977eed34d5ba13d621645d3b40c6f28b",
+    "image": "af84ff481ee78dfbc87941c8cd9d242ded5e29f0284ded1fac77b4374079c962"
   },
   "terraces1": {
     "input": "966ecfdd291eb0493469c3635b185cfac7b42c9322fa385e5cd56fdb8557b759",
@@ -139,7 +151,7 @@
     "input": "f1fbff4c755b663c54ca5342a46c58f355127920d900887fca33731c90a76bc4",
     "image": "f157f9f763bd7f5f1b57bc19f3213f38b1ca3f4c78690bb5a4a8287747d04326"
   },
-  "recipe": "2cb2f4a580fee76ba6467a24c3c9e82ba3b954faf352b86b524aed19bf6bb4db",
+  "recipe": "895393261439dd7f816a984927cff6adb802a8a0bf58a8446e77829b9acbb5a5",
   "sources": {
     "green-snail": "07b04a8e80e2f9d5bf41a13260d960576ca3a6b5620d031d4a9fd818beb9d786",
     "green-snail-dying": "c73bc3b3063b27e43ee65e95212831d0c2cfee29de5e6331b46d53cd4595c5a9",

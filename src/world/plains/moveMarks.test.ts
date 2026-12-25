@@ -12,7 +12,7 @@ vi.hoisted(() => {
 // The app's own path alias, which vitest does not know.
 vi.mock("@shared/plains", () => import("../../../shared/plains"));
 vi.mock("react-native", () => ({ Image: "Image", View: "View", StyleSheet: { create: <T,>(styles: T) => styles } }));
-vi.mock("./plainsArt", () => ({ MONSTER_ART: { monkey: { width: 1 } }, SPOIL_ART: {} }));
+vi.mock("./plainsArt", () => ({ MONSTER_ART: { monkey: { width: 1 } }, SPOIL_ART: {}, SUGAR_CUBE: 0, LIT_LAMP: 0 }));
 vi.mock("./monsterPose", () => ({ THROW_FOLLOW_MS: 200 }));
 
 const { MoveMark } = await import("./MoveFx");
@@ -36,7 +36,7 @@ const attack = (kind: MonsterKind, shots?: (spec: NonNullable<ReturnType<typeof 
   if (!spec) throw new Error(`expected ${kind} to fly`);
   const move: Move = { kind: spec.kind, at: 1000, from: { x: 2.4, z: 0 }, to: { x: -0.6, z: 0 }, flyers: true, ...(shots ? { shots: shots(spec) } : {}) };
   const cam = fixedCamera(800, 400, 50, { x: 0, z: 0 });
-  const at = (now: number, lit = false) => viewsOf(MoveMark({ cam, map: "highlands2", kind, move, now, owner: 7, lit }));
+  const at = (now: number, dusk = false) => viewsOf(MoveMark({ cam, map: "highlands2", kind, move, now, owner: 7, dusk }));
   return { spec, at, k: cam.k };
 };
 
@@ -97,7 +97,7 @@ test("a bird's marks are plain red alone, and any other flier's keep the light l
   expect(coloursOf("bat").lines).toEqual(expect.arrayContaining([colours.warnDeep, colours.warnLight]));
 });
 
-test("on a lit map a bird's circle is still the one outline, brighter, thicker and filled from the start, its fill inside its rim", () => {
+test("at dusk a bird's circle is still the one outline, brighter, thicker and filled from the start, its fill inside its rim", () => {
   for (const kind of ["eagle", "vulture"] as const) {
     const { spec, at, k } = attack(kind);
     for (const share of [0, 0.5, 0.99]) {
@@ -111,7 +111,7 @@ test("on a lit map a bird's circle is still the one outline, brighter, thicker a
   }
 });
 
-test("on a lit map the hawk's strip and arrows change in nothing but their red", () => {
+test("at dusk the hawk's strip and arrows change in nothing but their red", () => {
   const { spec, at } = attack("hawk");
   const now = 1000 + spec.windupMs / 2;
   const redder = at(now).map(({ style, testID }) => ({ testID, style: style.borderColor === colours.stompRing ? { ...style, borderColor: colours.duskRing } : style }));

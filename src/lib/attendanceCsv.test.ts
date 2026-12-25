@@ -8,7 +8,8 @@ import {
   type ExportEventForCsv,
 } from "./attendanceCsv";
 
-const at = (iso: string) => new Date(iso).getTime();
+/** A time in Sydney, in its summer. */
+const at = (iso: string) => Date.parse(`${iso}+11:00`);
 
 const exportRow = (row: {
   name: string;

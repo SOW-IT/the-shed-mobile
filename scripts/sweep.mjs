@@ -18,6 +18,8 @@ const SECRET = process.env.SWEEP_E2E_SECRET || "sweep-only-secret";
 const SEED = arg("seed", "sweep-seed.json");
 const seed = existsSync(SEED) ? JSON.parse(readFileSync(SEED, "utf8")) : null;
 
+// The app is a build served as files (scripts/serve-web.mjs), not Metro: every chunk is there from the start.
+const BUILT = process.argv.includes("--built");
 const roleArg = arg("roles", null)?.split(",");
 const roles = [
   ["out", null],
@@ -218,7 +220,7 @@ const warmWorld = async (email) => {
   }
 };
 const opensWorld = ({ route }) => route === "/world" || route.startsWith("/world?");
-const sweepsWorld = passes.some(({ role: [, email], routes: picked }) => email && picked.some(opensWorld));
+const sweepsWorld = !BUILT && passes.some(({ role: [, email], routes: picked }) => email && picked.some(opensWorld));
 const warmEmail = sweepsWorld ? roles.find(([, email]) => email)?.[1] : null;
 if (warmEmail && !(await warmWorld(warmEmail))) {
   console.log("World warm-up failed; leader's /world may count the World's build");
@@ -312,10 +314,15 @@ const sweepPasses = async (list) => {
 // is in the World). SWEEP_ONE_AT_A_TIME=1 runs every pass in turn, as before.
 const signedOut = passes.filter(({ role: [, email] }) => !email);
 const signedIn = passes.filter(({ role: [, email] }) => email);
-const sideBySide = process.env.SWEEP_ONE_AT_A_TIME !== "1";
-const runs = sideBySide
-  ? await Promise.all([sweepPasses(signedOut), sweepPasses(signedIn)])
-  : [await sweepPasses([...signedOut, ...signedIn])];
+// --roles-together opens those side by side too: for screens nothing is
+// compared with, where who else is on may show.
+const lanes =
+  process.env.SWEEP_ONE_AT_A_TIME === "1"
+    ? [[...signedOut, ...signedIn]]
+    : process.argv.includes("--roles-together")
+      ? passes.map((pass) => [pass])
+      : [signedOut, signedIn];
+const runs = await Promise.all(lanes.map(sweepPasses));
 const results = runs.flatMap((run) => run.results);
 const frames = { moving: runs.flatMap((run) => run.moving) };
 

@@ -91,8 +91,8 @@ The maps use the systems the other maps use, with no renderer of their own:
 1. **The field** is drawn from its layout, with its walls and stairs exactly on the room's blocks
    (`plainsFieldStandIn.mjs`), then goes through the shared bake (`plainsBake.mjs`) for plants, shadows and gate glow.
 2. **The light** is #1050's: graded ground, haze at the back, a sun or moon edge on everyone, spells that light the ground,
-   and something drifting in the air, here petals, with sparks at night. Each map is one entry of data. When the shared
-   system of the lighting rollout lands, the entries move into it.
+   and something drifting in the air, here petals, with sparks at night. Each map is one entry of data
+   in the shared system of #1093: `mapMoods.ts` for the game, `plainsMoods.mjs` for what `plains-mood.mjs` bakes.
 3. **Stone lanterns** are lights as the gates are: a painted pool on the ground, and a warm edge on whoever stands near.
 
 Pink never lies on the ground beyond a few pale petals, so a red mark is never lost in it. The build proves 3 to 1 contrast
@@ -116,7 +116,7 @@ closed arrives in The Garden. Nothing of the look merges before Daniel's yes to 
 
 | PR | What | How it is checked |
 | --- | --- | --- |
-| 1 | The four maps, their inner gates and the streams, closed on the servers | Layout, walking and older-app tests; walk every map on web and iPhone |
-| 2 | The six monsters, their moves and spoils, and the twelve quests (the game's rule: a map with monsters has its quests) | Damage curve, pace and coin tests; each warning read in the game |
+| 1 | The four maps, their light, their inner gates and the streams, closed on the servers | Layout, walking and older-app tests; walk every map on web and iPhone |
+| 2 | The six monsters, their lit pictures, their moves and spoils, and the twelve quests (the game's rule: a map with monsters has its quests) | Damage curve, pace and coin tests; each warning read in the game |
 | 3 | The three mini bosses and the Paper Dragon | Boss tests; a fight won alone and in a party |
-| 4 | The World map, the light on all four maps, and the gates in and out | Contrast tests; a 16-monster fight as smooth as on The Mountains 3; staging for Daniel |
+| 4 | The World map, and the gates in and out | Contrast tests; a 16-monster fight as smooth as on The Mountains 3; staging for Daniel |

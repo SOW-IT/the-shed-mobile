@@ -12,7 +12,9 @@ import { Doc, Id } from "./_generated/dataModel";
 import { assignmentsOf, departmentsOf, divisionsOf } from "../shared/flow";
 import {
   currentStaffYear,
+  emailOfLinkId,
   isOrgEmail,
+  nameWithoutEmail,
   optionalEmail,
   optionalProfile,
   optionalUser,
@@ -33,7 +35,16 @@ export const get = query({
       const user = await optionalUser(ctx);
       return user ? await ownProfileWithoutEmail(ctx, user) : null;
     }
-    const email = (args.email ?? callerEmail ?? "").trim().toLowerCase();
+    // Someone without a staff profile opens a person by id, not email (staffLinkId).
+    const asked = (args.email ?? callerEmail ?? "").trim();
+    const byId = asked !== "" && !asked.includes("@");
+    const linked = byId ? await emailOfLinkId(ctx, asked) : null;
+    const email = linked ?? asked.toLowerCase();
+    const isMe =
+      callerEmail !== null && canonicalEmailKey(email) === canonicalEmailKey(callerEmail);
+    const seesPrivate = isMe || (await optionalProfile(ctx)) !== null;
+    // By email, someone else's profile opens for staff. Null shows the screen's sign-in prompt.
+    if (!byId && !seesPrivate) return null;
 
     const user = await ctx.db
       .query("users")
@@ -73,9 +84,6 @@ export const get = query({
       .sort((a, b) => b.year - a.year);
 
     const anyProfile = serviceHistory.find((h) => h.name) ?? null;
-    const isMe =
-      callerEmail !== null && canonicalEmailKey(email) === canonicalEmailKey(callerEmail);
-    const seesPrivate = isMe || (await optionalProfile(ctx)) !== null;
     const onStaff = serviceHistory.some((h) => h.year === currentStaffYear() && isAssigned(h));
     const church =
       user?.churchId && (onStaff || seesPrivate) ? await ctx.db.get("churches", user.churchId) : null;
@@ -96,13 +104,15 @@ export const get = query({
     const googleSyncTimes = [googleSignInAt, directorySyncedAt].filter(
       (at): at is number => at !== null
     );
+    const name = user?.name ?? dirUser?.name ?? anyProfile?.name ?? null;
+    const hidesEmail = byId && !(linked && seesPrivate);
     return {
-      email,
+      email: hidesEmail ? "" : email,
       isMe,
       reminderEmails: isMe ? user?.reminderEmails !== false : null,
       devotionalReminders: isMe ? user?.devotionalReminders !== false : null,
       googleSyncedAt: isMe && googleSyncTimes.length ? Math.max(...googleSyncTimes) : null,
-      name: user?.name ?? dirUser?.name ?? anyProfile?.name ?? null,
+      name: hidesEmail ? nameWithoutEmail(name) : name,
       photo: await photoUrl(ctx, user, dirUser),
       church: church ? viewOf(church) : null,
       // Your own profile shows "Synced from Google" in this place, never "Last online".

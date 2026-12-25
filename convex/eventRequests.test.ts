@@ -3,6 +3,7 @@ import { sydneyDateTimeAnswer, type FormAnswers } from "../shared/forms";
 import { SUB_FORM_INBOXES, type FinanceData, type RiskData } from "../shared/eventRequests";
 import { api, internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
+import { linkUserProfiles } from "./userLink";
 import {
   type T,
   DAY,
@@ -312,6 +313,20 @@ describe("saving a form", () => {
 });
 
 describe("the Marketing form", () => {
+  test("a form someone sent in stays theirs when their email changes", async () => {
+    const t = await setup();
+    const id = await create(t);
+    await submitMarketing(t, id);
+    const now = "eva.new@sow.org.au";
+    await t.run(async (ctx) => {
+      const userId = await ctx.db.insert("users", { email: EVA, name: "Eva" });
+      await linkUserProfiles(ctx, userId);
+      await ctx.db.patch("users", userId, { email: now });
+      await linkUserProfiles(ctx, userId);
+    });
+    expect((await get(t, id, now)).forms.marketing).toMatchObject({ status: "PENDING", submittedBy: now });
+  });
+
   test("saves drafts, then goes to the Marketing Head with the team told", async () => {
     const t = await setup();
     const id = await create(t);

@@ -162,6 +162,9 @@ const MONSTER_SIZE: Record<Exclude<MonsterKind, MiniKind>, Size> = {
   "drain-eel": "mid",
   "rust-centipede": "mid",
   "clockwork-porter": "mid",
+  "cloud-lamb": "mid",
+  "sky-ray": "mid",
+  thunderhead: "mid",
   bull: "big",
   "stone-golem": "big",
   yeti: "big",
@@ -188,6 +191,9 @@ const MONSTER_SIZE: Record<Exclude<MonsterKind, MiniKind>, Size> = {
   "idol-call": "big",
   "temple-idol": "big",
   "temple-idol-angry": "big",
+  "cellar-kettle": "big",
+  "quarry-lantern": "big",
+  "quarry-lantern-blue": "big",
 };
 
 export const hurtOf = (kind: MonsterKind): EffectName => `hurt-${isMiniKind(kind) ? "big" : MONSTER_SIZE[kind]}`;
@@ -284,7 +290,7 @@ export const cuesOf = (events: readonly FieldEvent[], me: string, seen: Seen): C
         add("boss-roar", 1);
         break;
       case "temple":
-        if (event.what === "boss" || event.what === "wakes" || event.what === "angry") add("boss-roar", 1);
+        if (event.what === "boss" || event.what === "wakes" || event.what === "angry" || event.what === "shuts") add("boss-roar", 1);
         if (event.what === "won" && event.rewards[me]) add("level-up", 1);
         break;
       case "down":

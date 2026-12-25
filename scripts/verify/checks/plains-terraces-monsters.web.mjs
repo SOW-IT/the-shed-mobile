@@ -8,7 +8,8 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
-import { keysToward, plainsGround } from "../../lib/plainsWalkToGate.mjs";
+import { nextOnMeet } from "../../lib/plainsMeet.mjs";
+import { keysToward, plainsGround, POTION_KEY } from "../../lib/plainsWalkToGate.mjs";
 import { person, TERRACES_FIGHT_PEOPLE } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -25,13 +26,10 @@ const MAPS = ["terraces1", "terraces2", "terraces3", "terraces4"];
 const MEETS = { terraces1: ["blossom-hare", "stray-kite"], terraces2: ["lantern-keeper", "drum-panda"], terraces3: ["tile-gecko"], terraces4: ["petal-mantis"] };
 /** The mini boss of each map but the last, which has the Paper Dragon (plains-paper-dragon). It comes 20 s after the room opens. */
 const MINIS = { terraces1: { kind: "big-blossom-hare", name: "Big Blossom Hare" }, terraces2: { kind: "big-lantern-keeper", name: "Big Lantern Keeper" }, terraces3: { kind: "big-drum-panda", name: "Big Drum Panda" } };
-/** Strikes from this near; its attack comes 5 to 8 s after the last at most. */
-const STRIKE_FROM = 1;
 const STEP_MS = 150;
 const MEET_WITHIN_MS = 45_000;
 const NAMED_WITHIN_MS = 5000;
 const DRINK_BELOW_HP = 500;
-const POTION_KEY = "1";
 
 mkdirSync(OUT, { recursive: true });
 const { PLAINS, wayRound } = await plainsGround();
@@ -43,7 +41,7 @@ const traceFrames = () => {
     window.seen = {
       now: frame.now,
       me: { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead },
-      monsters: frame.monsters.filter((m) => m.hp > 0).map((m) => ({ id: m.id, kind: m.kind, x: m.x, z: m.z, hurt: m.hp < m.top, attack: m.move ? "move" : typeof m.stompAt === "number" ? "stomp" : null })),
+      monsters: frame.monsters.filter((m) => m.hp > 0).map((m) => ({ id: m.id, kind: m.kind, x: m.x, z: m.z, hp: m.hp, attack: m.move ? "move" : typeof m.stompAt === "number" ? "stomp" : null })),
     };
   };
 };
@@ -53,26 +51,29 @@ const failures = [];
 const seen = (page) => page.evaluate(() => window.seen);
 const tick = (page, from) => page.waitForFunction((t) => window.seen.now >= t, from + STEP_MS);
 
-/** Strikes the nearest of `kind` once and stands by it until it attacks. Its warning is drawn: true. */
+/** Strikes one of `kind` and stands by it until one attacks (nextOnMeet). Its warning is drawn: true. */
 const meet = async (page, map, kind) => {
   const until = Date.now() + MEET_WITHIN_MS;
+  let struck = null;
   while (Date.now() < until) {
-    const { me, monsters, now } = await seen(page);
+    const now = await seen(page);
+    const { me, monsters } = now;
     if (me.dead) return false;
     if (me.hp < DRINK_BELOW_HP) await page.keyboard.press(POTION_KEY);
-    const near = monsters.filter((m) => m.kind === kind).map((m) => ({ ...m, off: Math.hypot(m.x - me.x, m.z - me.z) })).sort((a, b) => Number(b.hurt) - Number(a.hurt) || a.off - b.off)[0];
-    if (near?.attack) {
-      const mark = near.attack === "move" ? page.getByTestId(`plains-move-mark-${near.id}`) : page.getByTestId("plains-stomp-telegraph");
-      if ((await mark.count()) > 0) {
-        await page.screenshot({ path: `${OUT}/plains-${kind}.png` });
-        return true;
-      }
+    for (const m of struck ? monsters.filter((one) => one.kind === kind && one.attack) : []) {
+      const mark = m.attack === "move" ? page.getByTestId(`plains-move-mark-${m.id}`) : page.getByTestId("plains-stomp-telegraph");
+      if ((await mark.count()) === 0) continue;
+      await page.screenshot({ path: `${OUT}/plains-${kind}.png` });
+      return true;
     }
-    // Struck once, it comes to the Warrior by itself.
-    const keys = !near || near.hurt ? [] : near.off > STRIKE_FROM ? keysToward(me, wayRound(PLAINS[map].layout, me, near)) : ["Space"];
+    const next = nextOnMeet(now, kind, struck);
+    const keys = next?.act === "walk" ? keysToward(me, wayRound(PLAINS[map].layout, me, next.near)) : next?.act === "strike" ? ["Space"] : [];
     for (const key of keys) await page.keyboard.down(key);
-    await tick(page, now);
+    await tick(page, now.now);
     for (const key of keys) await page.keyboard.up(key);
+    const after = await seen(page);
+    const hit = after.monsters.find((m) => m.kind === kind && m.hp < (monsters.find((was) => was.id === m.id)?.hp ?? 0));
+    if (hit) struck = { id: hit.id, at: after.now };
   }
   return false;
 };

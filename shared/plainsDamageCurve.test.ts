@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { acceptClaim, basicDps, GIANT_SNAIL_KIND, HUNTING_MAPS, isBossKind, isMiniKind, mapMonsterKinds, MONSTERS, MONSTERS_BEFORE, PLAINS, treePower, type MiniKind, type MonsterKind } from "./plains";
-import { isIdol, isIdolArm } from "./plainsDungeon";
+import { isIdolArm, isLastBoss } from "./plainsDungeon";
 import { BARE, GEAR, GEAR_IDS, killExpShare, swordDamage, WEAPONS_BEFORE, type GearId, type GearSpec } from "./plainsGear";
 import { basicShareOf, critChanceOf, critMultiplierOf, JOB_IDS, JOB_MIN_LEVEL, type Job } from "./plainsJobs";
 
@@ -47,6 +47,7 @@ const HP_ON_23_DEC: Partial<Record<Exclude<MonsterKind, MiniKind>, number>> = {
   "crystal-crab": 38318, "boulder-bug": 46878, "cave-wisp": 60845, spiderling: 69636, "crystal-spider": 446261,
   "tunnel-rat": 85241, "lamp-moth": 90726, "drain-eel": 96006, "track-cricket": 122965, "rust-centipede": 130650,
   "clockwork-porter": 138706, "fuse-sprite": 147525, "runaway-engine": 751825,
+  "cloud-lamb": 122965, "sky-ray": 133445, thunderhead: 147525,
   // The Terraces' came after, on the same curve.
   "blossom-hare": 7485, "stray-kite": 7958, "lantern-keeper": 8484, "drum-panda": 9124, "tile-gecko": 10209, "petal-mantis": 12225, "paper-dragon": 84995,
 };
@@ -68,7 +69,7 @@ const averageHits = (level: number, foe: MonsterKind) => {
 
 describe("basic hits to kill a monster around your level", () => {
   test("stronger weapons leave every monster's HP as it was (Daniel, 23 Dec 2026: \"let monster stay the same\")", () => {
-    expect(Object.fromEntries((Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => !isIdol(kind) && !isIdolArm(kind) && !isMiniKind(kind)).map((kind) => [kind, MONSTERS[kind].hp]))).toEqual(HP_ON_23_DEC);
+    expect(Object.fromEntries((Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => !isMiniKind(kind) && !isLastBoss(kind) && !isIdolArm(kind)).map((kind) => [kind, MONSTERS[kind].hp]))).toEqual(HP_ON_23_DEC);
   });
 
   test("a monster's EXP drops by 35% of what its fight got shorter, from Lv. 20, bosses too (Daniel, 23 Dec 2026: \"make the monsters in the higher level give less exp scale based on how fast they are killed\"; 24 Dec: \"let the exp not reduce as much so that it is still 30ish hours\")", () => {
@@ -95,7 +96,7 @@ describe("basic hits to kill a monster around your level", () => {
   });
 
   test("the yardstick: a Lv. 47 player fights the scorpion, a Lv. 50 one the glow-worm (The Caverns 1), a Lv. 35 one the blossom hare, with the Lv. 40, 50 and 30 weapons; from Lv. 52 the sand worm, The Caverns' pale newt at 53 and crystal crab at 56, the vulture at 57, the boulder bug from 58, the cave wisp at 61 and the spiderling from 63, with the Lv. 60 weapon from 60; The Metro 1's tunnel rat from 66, The Metro 2's lamp moth at 68 and drain eel from 69, with the Lv. 70 weapon from 70; The Metro 3's track cricket at 71 and rust centipede from 72", () => {
-    expect([5, 15, 25, 35, 47, 50, 52, 53, 56, 57, 58, 61, 63, 65, 66, 67, 68, 69, 70, 71, 72, 73].map(foeOf)).toEqual(["red-snail", "ribboned-pig", "bat", "blossom-hare", "scorpion", "glow-worm", "sand-worm", "pale-newt", "crystal-crab", "vulture", "boulder-bug", "cave-wisp", "spiderling", "spiderling", "tunnel-rat", "tunnel-rat", "lamp-moth", "drain-eel", "drain-eel", "track-cricket", "rust-centipede", "rust-centipede"]);
+    expect([5, 15, 25, 35, 47, 50, 52, 53, 56, 57, 58, 61, 63, 65, 66, 67, 68, 69, 70, 71, 72, 73].map(foeOf)).toEqual(["red-snail", "ribboned-pig", "bat", "blossom-hare", "scorpion", "glow-worm", "sand-worm", "pale-newt", "crystal-crab", "vulture", "boulder-bug", "cave-wisp", "spiderling", "spiderling", "tunnel-rat", "tunnel-rat", "lamp-moth", "drain-eel", "drain-eel", "track-cricket", "rust-centipede", "sky-ray"]);
     expect([5, 15, 35, 47, 50, 59, 60, 69, 70].map((level) => bestWeapon(level, level < JOB_MIN_LEVEL ? "beginner" : "warrior"))).toEqual(["bronze-sword", "apprentice-greatsword", "champion-greatsword", "warlord-greatsword", "dragonslayer-greatsword", "dragonslayer-greatsword", "sunforged-greatsword", "sunforged-greatsword", "railsteel-greatsword"]);
   });
 
@@ -136,7 +137,7 @@ describe("basic hits to kill a monster around your level", () => {
       // Less a hundredth: the Giant Monkey sat at 100.0 hits, and its HP grown and rounded is 100.003.
       return Math.ceil(hp / (((min + max) / 2) * treePower(level)) - 0.01);
     };
-    const bosses = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => isBossKind(kind) && kind !== GIANT_SNAIL_KIND && !isIdol(kind) && !isIdolArm(kind));
+    const bosses = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => isBossKind(kind) && kind !== GIANT_SNAIL_KIND && !isLastBoss(kind) && !isIdolArm(kind));
     expect(Object.fromEntries(bosses.map((boss) => [boss, hits(boss)]))).toEqual({ "giant-monkey": 100, "giant-bull": 86, "golem-king": 64, "great-yeti": 48, "sand-wyrm": 50, "crystal-spider": 50, "runaway-engine": 42, "paper-dragon": 53 });
   });
 

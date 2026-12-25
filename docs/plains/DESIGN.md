@@ -2701,7 +2701,7 @@ overlay screenshot, checks.
   at the field picture's real size, which agy paints over. `docs/plains/art/guides/` has the guides, their
   fingerprints and the prompts. `plainsFieldGuide.test.mjs` fails when a layout moves without its guide, or a field
   picture isn't its guide's size.
-- **The overlay** (`plains-map-layouts.web.mjs`): each redrawn map with its edges, blocks and gates drawn over the
+- **The overlay** (`plains-map-layouts.web.mjs`, and `plains-map-layouts-far` from The Ruins on): each redrawn map with its edges, blocks and gates drawn over the
   painted field, from the layout the page traces (`plainsTrace` now also says the art box, blocks and round).
 - **The room** puts a spot it kept for a dropped phone through `inBounds` too, so it is on the map's ground whatever
   the map was when it was kept.
@@ -3066,6 +3066,25 @@ The rest of PR 3 of `docs/plains/plans/metro.md`'s build plan, after The Metro 2
   one leaps, and watches a train warned of and passing. Its iOS half photographs The Metro 3 every 2.5 s for 35 s. Both
   end in The Metro 3.
 
+## The Cloudtop as built (25 Dec 2026, `feat/plains-cloudtop`)
+
+A second place to hunt from Lv. 70 to the cap, beside The Metro 3 and 4. `docs/plains/plans/cloudtop.md` has the
+choices behind it and the ones left for Daniel.
+
+- **The map** (`cloudtop`, Lv. 70-75): 34 by 20 (`drawnLayout`, round 1, `crowd` 1.95), a figure of eight round two
+  holes of open sky, its corners cut off by sky too. No fence (`hasFence`), grass or trees. Three patches of soft cloud
+  use `snow`, so they slow you to 0.7 as deep snow does.
+- **The way in**: a gate on The Mountains 1's top ledge, at its north-east. Teleport takes you there from the World map
+  at Lv. 70, where it is a cloud floating off the island's edge with a stair up from The Mountains 1.
+- **Monsters**: cloud lamb (Lv. 71, a bouncing charge), sky ray (Lv. 73, throws a gust), thunderhead (Lv. 75, a star
+  of six bolts). HP and EXP come from the same ladders as every other map's, so it keeps the main road's pace within 15%
+  (`plainsPace.test.ts` holds it as a branch).
+- **Mini boss**: the Big Cloud Lamb. No final boss, so its size is measured against The Mountains' Great Yeti.
+- **Quests**: five, as the band spans five levels. Together they pay 31 coins, about what The Metro 4's three do (30), for 223 kills to
+  its 119: more quests, no more coins (15 Dec).
+- **Older apps**: their bundle has no `cloudtop`, so The Mountains 1's new gate isn't drawn for them. Standing on
+  it shows the travel ring and goes nowhere, as The Desert 3's stairs do.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
@@ -3345,6 +3364,70 @@ A party dungeon from The Outpost, from Daniel's answers in `docs/plains/plans/du
 - **Tests**: `shared/plainsDungeon.test.ts`, `convex/plainsDungeon.test.ts`, `src/world/plains/templeSign.test.ts`, and
   the web check `plains-temple`, which plays from the party invite to a revival and out again.
 
+## The Café Cellar as built (25 Dec 2026, `feat/plains-cellar-dungeon`)
+
+Daniel, 24 Dec: "work on another dungeon that is available from lvl 10, that you talk to josh quek about, that is easier, but
+gives less reward". It keeps every rule of The Sunken Temple that he had already settled: 2 to 4 people within 15 levels, the
+ready check, a private copy, monsters at the average level, standing by someone to get them up, and one full reward a day.
+
+- **One set of rules, a row for each dungeon.** `DUNGEON_SPECS` (`shared/plainsDungeon.ts`) holds a dungeon's level, rooms, boss
+  and rewards, `DUNGEON_DOOR` (`shared/world.ts`) the place it opens from, `DUNGEON_COPY` its words (Gemini's again).
+- **Getting in.** Josh Quek's Cellar tab in The Café. Parties are made on The Plains, and stay together on the walk over.
+- **The rooms.** Mushrooms and slimes, then horned mushrooms and blue slimes, three waves each. Then the 20 s of rest.
+- **The Grumpy Kettle.** One body, no arms: a stomp, sugar cubes and a cone of steam. At 70% and at 35% health its lid clamps
+  shut and slimes at half health come, 3 for a party of two, 5 for three, 6 for four. Nothing hurts it until they are beaten.
+- **How long.** Bots with gear for their level and no skills took 3 to 5 minutes from Lv. 10 to 60, nearly always with nobody
+  down. One pair of a Mage and an Archer who only ever backed away was cornered and lost. People haven't played it for balance.
+
+| Reward, each player's own roll | First win of the day | Later wins |
+| --- | --- | --- |
+| EXP for the kettle, of the bar at the party's average level | 30% | 7.5% |
+| Gear for your level and class | 1 in 4 | 1 in 20 |
+
+- **The rooms' monsters** pay 5% of that bar on top, so a first win is 35% against the temple's 65%. In the
+  model of `plainsPace.test.ts` that is about 4 minutes of hunting at Lv. 10 and 9 at Lv. 30.
+- **Its EXP stops growing at Lv. 30** (`topLevel`). A bar takes longer to hunt the higher you are while a run takes the same
+  5 minutes, so without it going again and again would have beaten hunting from about Lv. 60 (Fable on #1104). There is no prize of its own.
+- **Each dungeon has its own day.** A win here leaves the temple's full reward, and the other way round.
+- **Older apps** ask Convex without naming a dungeon, which means the temple, so they play on as they did. They have no Cellar
+  tab and never answer its ready check, which calls the run off after 30 s.
+- **Pictures** are made by `scripts/plains-cellar-art.mjs`. The music is The Caverns' own.
+- **Tests**: `shared/plainsDungeon.test.ts`, `convex/plainsDungeon.test.ts`, and the web check `plains-cellar`, from the party
+  invite on The Plains 1 to the first room and back to The Café.
+
+## The Dark Quarry as built (25 Dec 2026, `feat/plains-lantern-dungeon`)
+
+Daniel, 24 Dec: "work on one that is lvl 50 and above ... You talk to the person in the cavern rest area for that one". Every rule of
+The Sunken Temple that he had settled holds: 2 to 4 people within 15 levels, the ready check, a private copy, monsters at the average
+level, standing by someone to get them up, and one full reward a day, counted apart from the other two dungeons'.
+
+- **Getting in.** Wilfred Teh's Quarry tab in The Lantern Camp. Everyone must be there, Lv. 50 or higher.
+- **The rooms.** Glow-worms and pale newts, crystal crabs and boulder bugs, cave wisps and spiderlings, three waves each. Then the 20 s of rest.
+- **The Lamplighter.** One body, no arms: a stomp, a run of lit lamps, a wide cone of flame and a star of six rays. At 75% and 45% health
+  its shutters close and cave wisps at half health come, as many as a wave; nothing hurts it until they are beaten. At 30% its flame
+  turns blue and it attacks faster, with a double stomp and star.
+  The flame waits for the shutters to open, so the two never come together (Gemini on #1110).
+- **Older phones.** A phone says in its hello that it knows the dungeon prizes (`prizes`). One that doesn't is shown a Runed helmet for
+  the Many-Handed Mask and a Dragonscale plate for the Lamplighter's Coat: its player card broke on gear it had no name for.
+- **How hard.** Bots in gear for their level, with 100 Mega potions each and no class skills, win 6 of 8 set parties from Lv. 50 to 75 in
+  7 to 10 minutes. The same bots lose The Sunken Temple from Lv. 50. Hits grow with the level and a potion stays at 150 HP, so it
+  is hardest at Lv. 75: the blue double stomp was cut for that (Fable on #1110). People haven't played it for balance.
+
+| Reward, each player's own roll | First win of the day | Later wins |
+| --- | --- | --- |
+| EXP for the boss, of the bar at the party's average level | 74% | 11.1% |
+| Gear for your level and class | 1 in 2 | 1 in 10 |
+| Lamplighter's Coat | 1 in 10 | 1 in 50 |
+
+- **The rooms' monsters** pay 6% of that bar on top, so a first win is 80% against the temple's 65%. In the
+  model of `plainsPace.test.ts` a bar takes 33 minutes at Lv. 50 and 57 at Lv. 74, so a first win is worth 26 to 46 minutes of
+  hunting, and a later one 6 to 10,
+  about what the run itself takes.
+- **Lamplighter's Coat** (`lamplighters-coat`): Lv. 50, Defence 19, as Dragonscale plate, in its own colour. No shop sells it.
+- **Older apps** have no Quarry tab and never answer its ready check, which calls the run off after 30 s.
+- **Pictures** are made by `scripts/plains-quarry-art.mjs`. The music is The Caverns' own.
+- **Tests**: `shared/plainsDungeon.test.ts`, `convex/plainsDungeon.test.ts`, and the web check `plains-quarry`.
+
 ## One red circle, and birds that stay closer (23 Dec 2026, `fix/plains-bird-marks`)
 
 Daniel, 23 Dec 9:38pm: "I just don't like the dotted outlines where the hawk or eagle is not attacking, but it's sort of like a warning area. I don't want that. I just want the red circle. I don't want the hawk to fly so far away before it attacks."
@@ -3417,7 +3500,7 @@ weapons scale 16% but let the exp not reduce as much so that it is still 30ish h
 
 Daniel: "add more bosses in the other areas, they can be a bit easier to implement like just big versions of the monsters
 and spawn a lot more often than the final boss of the area". Every map with monsters and no final boss (20 of the 28) has
-one; The Outpost and The Lantern Camp have none.
+one; The Outpost, The Lantern Camp and The Sunken Temple have none.
 
 | Map | Mini boss | HP, in ordinary ones' | EXP, in ordinary ones' | Its big hit |
 | --- | --- | --- | --- | --- |
@@ -3444,8 +3527,10 @@ one; The Outpost and The Lantern Camp have none.
   Lv. 20 to 75 to stay about 30 hours, so at most 5% quicker. With #1060's fewer monsters and the stronger weapons, a lone
   player simulated in the real room code (basic attacks, four classes) takes 28.2 hours, 28.5 without mini bosses: 0.8%
   quicker, and the pace model says 0.9%. Going for every one as it comes is slower (29.0), for the walk.
-  Spoils and gear drop as often as from the ordinary ones its HP is worth, and a tenth more. The final boss stays the best
-  hunt in its area.
+  Spoils and gear drop as often as from the ordinary ones its HP is worth, and a tenth more; in The Plains 1 and 2, half
+  that (`drops`). There it was worth 9 or 10 snails at once, so hunting it gave 65% and 67% more spoils an hour (gear 65%
+  and 77%) against 1 to 27% on the other maps (gear 1 to 35%). Halved, it is 12% and 11% (gear 12% and 19%). Daniel, 25 Dec 2026, "yes to
+  all". The final boss stays the best hunt in its area.
 - **Quests**: a kill counts as one of its monster, in the room (`pendingAfter`, `killTimesAfter`) and on the phone
   (`killsAfterEvents`), so Convex needed no change.
 - **Older apps** don't say `minis: true` in their hello, so the room never sends them one, their swings don't reach it and it
@@ -3454,6 +3539,10 @@ one; The Outpost and The Lantern Camp have none.
 - **Convex's limit**: the most EXP a kill can bring (`maxExpPerKill`) is now the mini boss's on its map. It is claimed as its
   monster, so Convex can't tell how many of a save's kills were one: the limit is looser for them all. Only the room saves.
   Convex must have this before the room does, or a mini boss's EXP is cut to the old limit.
-- **On the phone** it is its monster's own picture 1.75 times the size, with its name over it and an HP bar between an
-  ordinary one's and a final boss's.
+- **On the phone** it is its monster's own picture, drawn halfway between that monster and its area's final boss (Daniel,
+  25 Dec 2026: "in between size of large boss and normal mobs"), worked out from the two widths in `plainsArt.ts`: 1.35 for
+  the Big Green Snail (0.8 and 1.9), 1.73 for the Big Deer (1.25 and 2.2), 2.0 for the Big Scorpion (1.3 and 2.7). The Beach
+  has no final boss, so its two are measured against The Forest's, which it opens off. The Vulture on the wing goes by its
+  flying width. Its shadow, name, HP bar and where you tap it follow the width; its marks and moves don't. The HP bar is
+  between an ordinary one's and a final boss's.
 - Tests: `shared/plainsMinis.test.ts`; checks `plains-minis` on web (`--maps all` photographs all 20) and iOS.

@@ -378,6 +378,14 @@ crickets and rust centipedes. The Metro 4 and its boss, the Runaway Engine, come
 later (docs/plains/plans/metro.md). Not on the World map yet.
 _Avoid_: subway, underground, tube (as its name)
 
+**The Cloudtop**:
+The cloud island above The Mountains, for levels 70 to 75, reached up The
+Mountains 1's north gate. **Cloud lambs**, **sky rays** and **thunderheads**
+live on it, with a Big Cloud Lamb for its mini boss and no final boss. Its two
+holes and its corners are open sky, which nobody walks into, and its **soft
+cloud** slows you as **deep snow** does.
+_Avoid_: the sky, heaven, the clouds (as its name)
+
 **Train**:
 What runs along a Metro **line** every 20 to 30 seconds. Its **signals** go red
 and its lane shows red 2.5 seconds before it comes out of its tunnel. It hits
@@ -536,8 +544,30 @@ _Avoid_: quest (it isn't one), raid
 The Sunken Temple's boss. Its body can't be hurt until its six arms, each with
 its own health and its own attack, are gone.
 
-**Down** (in the temple):
-At 0 HP in a temple run: you stay where you fell until a teammate has stood
+**The Café Cellar**:
+The easier party dungeon, entered only by a run from Josh Quek's Cellar tab in
+The Café: 2 to 4 people of Lv. 10 or higher within 15 levels of each other, two
+rooms, a rest, then The Grumpy Kettle. Its full reward is once a day too,
+counted apart from The Sunken Temple's.
+_Avoid_: basement, raid
+
+**The Grumpy Kettle**:
+The Café Cellar's boss. At 70% and 35% health it shuts its lid and can't be
+hurt until the slimes it called are beaten.
+
+**The Dark Quarry**:
+The highest-level party dungeon, entered only by a run from Wilfred Teh's Quarry tab
+in The Lantern Camp: 2 to 4 people of Lv. 50 or higher within 15 levels of each
+other, three rooms, a rest, then The Lamplighter. Its full reward is once a day,
+counted apart from the other dungeons'.
+_Avoid_: mine, raid
+
+**The Lamplighter**:
+The Dark Quarry's boss. At 75% and 45% health its shutters close and it can't be
+hurt until the cave wisps it called are beaten; at 30% its flame turns blue.
+
+**Down** (in a dungeon):
+At 0 HP in a dungeon run: you stay where you fell until a teammate has stood
 next to you for 3 seconds. Not **defeated**: there is no card and no EXP lost.
 
 **Map**:

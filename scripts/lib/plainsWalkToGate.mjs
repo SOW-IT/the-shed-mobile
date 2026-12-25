@@ -12,6 +12,10 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const NEAR = 0.3;
 /** Standing on a gate this long with no timer, the walk steps off and back on. */
 const ON_GATE_WAIT_MS = 1000;
+/** The key that drinks a potion. */
+export const POTION_KEY = "1";
+/** Off the map, how long the place beyond has to show: a fade lies between them, long on a busy runner. */
+const ARRIVE_MS = 30_000;
 
 let loaded = null;
 /** The maps, the route finder and its line-of-way test, from the same TypeScript the room and the phone run. */
@@ -19,8 +23,8 @@ export const plainsGround = async () => {
   if (!loaded) {
     const { runnerImport } = await import("vite");
     const load = async (file) => (await runnerImport(join(ROOT, file), { configFile: false, logLevel: "silent" })).module;
-    const [{ PLAINS }, { clearWay, wayRound }] = await Promise.all([load("shared/plains.ts"), load("shared/plainsGround.ts")]);
-    loaded = { PLAINS, clearWay, wayRound };
+    const [{ PLAINS }, { clearWay, isBlocked, wayRound }] = await Promise.all([load("shared/plains.ts"), load("shared/plainsGround.ts")]);
+    loaded = { PLAINS, clearWay, isBlocked, wayRound };
   }
   return loaded;
 };
@@ -54,7 +58,7 @@ export const traceWalker = () => {
   window.walkMe = null;
   window.walkMonsters = [];
   window.plainsTrace = (frame, ground) => {
-    window.walkMe = frame.me ? { x: frame.me.x, z: frame.me.z } : null;
+    window.walkMe = frame.me ? { x: frame.me.x, z: frame.me.z, hp: frame.me.hp } : null;
     window.walkMonsters = (frame.monsters ?? []).filter((m) => m.hp > 0).map((m) => ({ x: m.x, z: m.z }));
     before?.(frame, ground);
   };
@@ -63,9 +67,10 @@ export const traceWalker = () => {
 /**
  * Walks to `map`'s gate to `to` until `arrived` (a test id) shows. Each step holds the keys toward the next stop for
  * `stepMs`; false if `steps` go by without arriving, or the fighter falls or leaves the map, saying which in the log.
- * The page needs `traceWalker` as an init script.
+ * With `drinkBelow`, the fighter drinks before a step that starts under that much HP: a map's own monsters can fell one
+ * who never does (plains-terraces, #1141's CI). The page needs `traceWalker` as an init script.
  */
-export const walkToGate = async (page, map, to, arrived, { steps = 400, stepMs = 150 } = {}) => {
+export const walkToGate = async (page, map, to, arrived, { steps = 400, stepMs = 150, arriveMs = ARRIVE_MS, drinkBelow = 0 } = {}) => {
   const ground = await plainsGround();
   const held = new Set();
   const hold = async (want) => {
@@ -87,6 +92,9 @@ export const walkToGate = async (page, map, to, arrived, { steps = 400, stepMs =
         return false;
       }
       if ((await page.getByTestId("plains-me").count()) === 0) {
+        // Through the gate, the map goes before the next place is there (plains-cellar, #1093's CI).
+        await hold([]);
+        if (await page.getByTestId(arrived).waitFor({ timeout: arriveMs }).then(() => true, () => false)) return true;
         console.log(`walkToGate: off ${map} on the way to its gate to ${to}, last at ${last}`);
         return false;
       }
@@ -96,6 +104,7 @@ export const walkToGate = async (page, map, to, arrived, { steps = 400, stepMs =
         continue;
       }
       last = `${me.x.toFixed(1)}, ${me.z.toFixed(1)}`;
+      if (me.hp < drinkBelow) await page.keyboard.press(POTION_KEY);
       const stop = nextStop(ground, map, to, me);
       const keys = keysToward(me, stop);
       if (keys.length === 0) {
@@ -144,4 +153,10 @@ export const upIsMinusZ = async (page, readZ, { moveMs = 2500, pollMs = 50 } = {
   const down = await probe("ArrowDown");
   if (down === null) throw new Error("the fighter couldn't step up or down to tell which way is up");
   return !down;
+};
+
+/** The walk through every map of a row, each one's gate leading to the next, from the map at `first`: straight down from the top, else down to the bottom and then up. */
+export const wayThroughAll = (maps, first) => {
+  const down = maps.slice(0, first + 1).reverse();
+  return first === maps.length - 1 ? down : [...down, ...maps.slice(1)];
 };

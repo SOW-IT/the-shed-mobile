@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { MAX_LEVEL, acceptClaim, advance, hpKnownBefore, MONSTERS_BEFORE, moveLasts, moveSpecFor, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId, MINI_FIRST_MS, setParty } from "./plains";
+import { MAX_LEVEL, acceptClaim, advance, MINI_FIRST_MS, setParty, hpKnownBefore, MONSTERS_BEFORE, moveLasts, moveSpecFor, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION, JOB_BASICS, rallyOf, starfallMarks } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
@@ -3746,6 +3746,19 @@ describe("The Mountains' longer attacks, on the states the room sends", () => {
     expect(began("new")).toBe(far);
     expect(began("old")).toBe(far + 330);
   });
+});
+
+test("a phone that doesn't know the dungeon prizes is shown gear it does know in their place", async () => {
+  const { room, sent, step } = setup({ joined: (id) => ({ name: id, look: LOOK, level: 60, exp: 0, batch: 0, spoils: {}, equipped: id === "winner" ? { sword: "steel-sword", helmet: "idol-mask", body: "lamplighters-coat" } : { sword: "steel-sword", helmet: "runed-helmet", body: null } }) });
+  for (const [conn, said] of [["winner", { prizes: true }], ["old", {}]] as const) {
+    room.open(conn);
+    await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: TOP_HP_MIN_APP_VERSION, layout: layoutRound("plains1"), ...said }));
+  }
+  step(BROADCAST_EVERY);
+  const gearSentTo = (conn: string, of: string) => sent.flatMap(({ conn: to, message }) => (to === conn && message.t === "state" ? message.fighters.flatMap((f) => (f.id === of && f.gear ? [f.gear] : [])) : [])).at(-1);
+  expect(gearSentTo("winner", "winner")).toMatchObject({ helmet: "idol-mask", body: "lamplighters-coat" });
+  expect(gearSentTo("old", "winner")).toMatchObject({ sword: "steel-sword", helmet: "runed-helmet", body: "dragonscale-plate" });
+  expect(gearSentTo("old", "old")).toMatchObject({ helmet: "runed-helmet", body: null });
 });
 
 describe("mini bosses and a phone from before them (Fable on #1069)", () => {

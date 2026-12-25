@@ -7,7 +7,6 @@ import {
   dungeonLevel,
   dungeonRefusal,
   dungeonSeen,
-  DUNGEON_CHAMBERS,
   DUNGEON_GATHER_MS,
   DUNGEON_GONE_MS,
   leaveDungeon,
@@ -16,32 +15,47 @@ import {
   DUNGEON_MASK,
   DUNGEON_ONWARD_MS,
   DUNGEON_REST_MS,
-  DUNGEON_WAVES,
+  DUNGEON_SPECS,
   DUNGEON_WON_MS,
   IDOL_ARM_KINDS,
   IDOL_KIND,
-  idolExp,
-  isIdol,
+  bossExp,
+  isLastBoss,
+  KETTLE_KIND,
+  LANTERN_KIND,
+  BLUE_LANTERN_KIND,
+  DUNGEON_COAT,
   isIdolArm,
   mobExp,
   REVIVE_MS,
+  returnToDungeon,
   waveSize,
   winsToday,
   type DungeonMember,
+  type DungeonRun,
 } from "./plainsDungeon";
 import { sydneyDayKey } from "./calendar";
+import { GEAR } from "./plainsGear";
 import { isBlocked } from "./plainsGround";
+import { DUNGEON_PLACES, type DungeonPlace } from "./world";
 
 const START = 100_000;
 const LEVEL = 45;
-const GROUND = PLAINS.temple.dungeon ?? { chambers: [], hall: { box: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 }, arrive: { x: 0, z: 0 }, idol: { x: 0, z: 0 }, arms: [] } };
+const TEMPLE = DUNGEON_SPECS.temple;
+const CELLAR = DUNGEON_SPECS.cellar;
+const groundOf = (dungeon: DungeonPlace) => {
+  const { dungeon: ground } = PLAINS[dungeon];
+  if (!ground) throw new Error(`${dungeon} has no ground`);
+  return ground;
+};
+const GROUND = groundOf("temple");
 
-const party = (size: number, { first = true, over = false } = {}) => {
-  const field = newField("temple", START, 7, { id: "run", level: LEVEL, size, ...(over ? { over: true } : {}) });
+const party = (size: number, { first = true, over = false, dungeon = "temple", level = LEVEL }: { first?: boolean; over?: boolean; dungeon?: DungeonPlace; level?: number } = {}) => {
+  const field = newField(dungeon, START, 7, { id: "run", level, size, ...(over ? { over: true } : {}) });
   const run = field.dungeon;
-  if (!run) throw new Error("the temple has no run");
+  if (!run) throw new Error("no run");
   for (let i = 0; i < size; i++) {
-    addFighter(field, newFighter(`p${i}`, { level: LEVEL, exp: 0 }, inBounds(dungeonArrival(run, GROUND, i), "temple"), START));
+    addFighter(field, newFighter(`p${i}`, { level, exp: 0 }, inBounds(dungeonArrival(run, groundOf(dungeon), i), dungeon), START));
     if (!first) run.wonOn[`p${i}`] = sydneyDayKey(START);
   }
   return { field, run };
@@ -91,7 +105,7 @@ const clearRoom = (field: Field) => {
 const toHall = (field: Field) => {
   pass(field, DUNGEON_GATHER_MS);
   const events: FieldEvent[] = [];
-  for (const _ of DUNGEON_CHAMBERS) {
+  for (const _ of DUNGEON_SPECS[field.dungeon?.dungeon ?? "temple"].chambers) {
     events.push(...clearRoom(field), ...pass(field, DUNGEON_ONWARD_MS + STEP_MS));
   }
   return events;
@@ -105,7 +119,7 @@ const toArms = (field: Field) => {
 const toIdolFrom = (field: Field) => {
   while (field.monsters.some((m) => isIdolArm(m.kind))) fell(field, field.monsters.filter((m) => isIdolArm(m.kind))[0]);
   pass(field, STEP_MS);
-  const idol = field.monsters.find((m) => isIdol(m.kind));
+  const idol = field.monsters.find((m) => isLastBoss(m.kind));
   if (!idol) throw new Error("no idol");
   field.monsters = [idol];
   return { idol };
@@ -123,8 +137,8 @@ describe("who may start a run", () => {
   const crew = [member("anna", 45), member("ben", 50)];
 
   test("a party of two at The Outpost, both Lv. 30 or higher and close in level", () => {
-    expect(dungeonRefusal("anna", "anna", crew, "outpost")).toBeNull();
-    expect(dungeonRefusal("anna", "anna", [member("anna", 30), member("ben", 45)], "outpost")).toBeNull();
+    expect(dungeonRefusal("anna", "anna", crew, "temple")).toBeNull();
+    expect(dungeonRefusal("anna", "anna", [member("anna", 30), member("ben", 45)], "temple")).toBeNull();
   });
 
   test.each([
@@ -135,7 +149,7 @@ describe("who may start a run", () => {
     ["nobody more than 15 levels apart", "anna", "anna", [member("anna", 30), member("ben", 46)], { why: "needClose" }],
     ["nobody who is elsewhere", "anna", "anna", [member("anna", 45), member("ben", 45, "garden")], { why: "needHere", name: "ben" }],
   ] as const)("%s", (_title, me, leader, members, refusal) => {
-    expect(dungeonRefusal(me, leader, members, "outpost")).toEqual(refusal);
+    expect(dungeonRefusal(me, leader, members, "temple")).toEqual(refusal);
   });
 
   test("monsters are at the party's average level", () => {
@@ -154,7 +168,7 @@ describe("who may start a run", () => {
 
 describe("the temple's ground", () => {
   test("everywhere the party is put is open, and no room leads into another", () => {
-    const spots = [...GROUND.chambers.map((c) => c.arrive), GROUND.hall.arrive, GROUND.hall.idol, ...GROUND.hall.arms];
+    const spots = [...GROUND.chambers.map((c) => c.arrive), GROUND.hall.arrive, GROUND.hall.boss, ...GROUND.hall.arms];
     expect(spots.map((spot) => isBlocked(PLAINS.temple.layout, spot))).toEqual(spots.map(() => false));
     const [a, b] = GROUND.chambers;
     for (let z = a.box.minZ; z <= GROUND.hall.box.minZ; z += 0.05) {
@@ -185,7 +199,7 @@ describe("a run", () => {
       expect(field.monsters).toHaveLength(waveSize(size));
       expect(new Set(field.monsters.map((m) => m.level))).toEqual(new Set([LEVEL]));
       const events = clearRoom(field);
-      expect(events.filter((e) => e.kind === "kill")).toHaveLength(waveSize(size) * DUNGEON_WAVES);
+      expect(events.filter((e) => e.kind === "kill")).toHaveLength(waveSize(size) * TEMPLE.waves);
       expect(run.stage).toBe("onward");
       pass(field, DUNGEON_ONWARD_MS + STEP_MS);
       expect(run.chamber).toBe(1);
@@ -253,8 +267,8 @@ describe("a run", () => {
 
   test("the arms and the body are bigger for a bigger party", () => {
     for (const kind of ["idol-slam", IDOL_KIND] as const) {
-      expect(dungeonHp(kind, LEVEL, 2)).toBeLessThan(dungeonHp(kind, LEVEL, 3));
-      expect(dungeonHp(kind, LEVEL, 3)).toBeLessThan(dungeonHp(kind, LEVEL, 4));
+      expect(dungeonHp("temple", kind, LEVEL, 2)).toBeLessThan(dungeonHp("temple", kind, LEVEL, 3));
+      expect(dungeonHp("temple", kind, LEVEL, 3)).toBeLessThan(dungeonHp("temple", kind, LEVEL, 4));
     }
   });
 });
@@ -263,9 +277,9 @@ describe("what a run pays", () => {
   test("a day's first win is about 65% of a level at the party's average, and a later one much less", () => {
     const bar = expToNext(LEVEL);
     for (const size of [2, 3, 4]) {
-      const rooms = mobExp(bar, size) * waveSize(size) * DUNGEON_WAVES * DUNGEON_CHAMBERS.length;
-      expect((rooms + idolExp(bar, true)) / bar).toBeCloseTo(0.65, 1);
-      expect((rooms + idolExp(bar, false)) / bar).toBeLessThan(0.3);
+      const rooms = mobExp(TEMPLE, bar, size) * waveSize(size) * TEMPLE.waves * TEMPLE.chambers.length;
+      expect((rooms + bossExp(TEMPLE, bar, true)) / bar).toBeCloseTo(0.65, 1);
+      expect((rooms + bossExp(TEMPLE, bar, false)) / bar).toBeLessThan(0.3);
     }
   });
 
@@ -275,9 +289,9 @@ describe("what a run pays", () => {
     run.down.p2 = true;
     Object.assign(field.fighters.p2, { dead: true, hp: 0, x: GROUND.hall.arrive.x, z: GROUND.hall.arrive.z });
     const events = fell(field, idol);
-    const kill = events.find((e) => e.kind === "kill" && isIdol(e.monsterKind));
+    const kill = events.find((e) => e.kind === "kill" && isLastBoss(e.monsterKind));
     if (kill?.kind !== "kill") throw new Error("no kill");
-    const exp = idolExp(expToNext(LEVEL), true);
+    const exp = bossExp(TEMPLE, expToNext(LEVEL), true);
     expect(kill.exp).toEqual({ p0: exp, p1: exp, p2: exp });
     expect(field.fighters.p2.dead).toBe(false);
     const saved = { level: 40, exp: 0, batch: 0, credit: 100, creditAt: START, spoils: {}, gear: {} };
@@ -454,7 +468,7 @@ describe("a phone that drops for a moment", () => {
     const kills = events.flatMap((e) => (e.kind === "kill" ? [e] : []));
     expect(kills.map((e) => e.when)).toEqual([field.dungeon?.wonAt]);
     const paid = kills.map((e) => e.exp);
-    expect(paid).toEqual([{ p1: idolExp(expToNext(LEVEL), true) }]);
+    expect(paid).toEqual([{ p1: bossExp(TEMPLE, expToNext(LEVEL), true) }]);
     expect(events.filter((e) => e.kind === "temple" && e.what === "won")).toHaveLength(1);
   });
 });
@@ -462,10 +476,257 @@ describe("a phone that drops for a moment", () => {
 test("when someone leaves for good, the idol wakes with the health for those still there", () => {
   const { field, run } = party(3);
   toArms(field);
-  const top = () => field.monsters.find((m) => isIdol(m.kind))?.top;
-  expect(top()).toBe(dungeonHp(IDOL_KIND, LEVEL, 3));
+  const top = () => field.monsters.find((m) => isLastBoss(m.kind))?.top;
+  expect(top()).toBe(dungeonHp("temple", IDOL_KIND, LEVEL, 3));
   removeFighter(field, "p2");
   leaveDungeon(run, "p2");
   toIdolFrom(field);
-  expect(top()).toBe(dungeonHp(IDOL_KIND, LEVEL, 2));
+  expect(top()).toBe(dungeonHp("temple", IDOL_KIND, LEVEL, 2));
+});
+
+describe("when someone leaves and comes back", () => {
+  const full = dungeonHp("temple", IDOL_KIND, LEVEL, 3);
+  const goAndReturn = (field: Field, run: DungeonRun, between: () => void) => {
+    const ids = ["p1", "p2"];
+    for (const id of ids) leaveDungeon(run, id);
+    between();
+    for (const id of ids) returnToDungeon(run, id, field.monsters, (kind) => dungeonHp("temple", kind, LEVEL, run.size));
+  };
+
+  test("the idol has a full party's health, less what it was already hit for", () => {
+    const { field, run } = party(3);
+    toArms(field);
+    let idol: Monster | undefined;
+    goAndReturn(field, run, () => {
+      idol = toIdolFrom(field).idol;
+      expect(idol.top).toBe(dungeonHp("temple", IDOL_KIND, LEVEL, 1));
+      idol.hp -= 1000;
+    });
+    expect(run.size).toBe(3);
+    expect([idol?.hp, idol?.top]).toEqual([full - 1000, full]);
+  });
+
+  test("an idol that woke to the whole party gains nothing", () => {
+    const { field, run } = party(3);
+    const { idol } = toIdol(field);
+    idol.hp -= 1000;
+    goAndReturn(field, run, () => {});
+    expect([idol.hp, idol.top]).toEqual([full - 1000, full]);
+  });
+
+  test("arms grown for fewer are made up too", () => {
+    const { field, run } = party(3);
+    toHall(field);
+    goAndReturn(field, run, () => pass(field, DUNGEON_REST_MS));
+    const arms = field.monsters.filter((m) => isIdolArm(m.kind));
+    expect(arms).toHaveLength(IDOL_ARM_KINDS.length);
+    for (const arm of arms) expect(arm.hp).toBe(dungeonHp("temple", arm.kind, LEVEL, 3));
+  });
+});
+
+describe("The Café Cellar", () => {
+  const cellar = (size: number, more: Partial<Parameters<typeof party>[1]> = {}) => party(size, { dungeon: "cellar", level: 20, ...more });
+  const kettleOf = (field: Field) => {
+    const kettle = field.monsters.find((m) => m.kind === KETTLE_KIND);
+    if (!kettle) throw new Error("no kettle");
+    return kettle;
+  };
+  const toKettle = (field: Field) => {
+    toHall(field);
+    pass(field, DUNGEON_REST_MS + STEP_MS, unhurt(field));
+    return kettleOf(field);
+  };
+  const dropTo = (field: Field, share: number) => {
+    const kettle = kettleOf(field);
+    kettle.hp = Math.floor((kettle.top ?? 0) * share);
+    return said(pass(field, STEP_MS, unhurt(field)));
+  };
+  const helpers = (field: Field) => field.monsters.filter((m) => m.called);
+
+  test("a party of two at The Café, Lv. 10 or higher, may start a run, and nobody lower or at The Outpost", () => {
+    const pair = (level: number, place = "cafe"): DungeonMember[] => ["anna", "ben"].map((userId, i) => ({ userId, name: userId, level: level + i, place }));
+    expect(dungeonRefusal("anna", "anna", pair(10), "cellar")).toBeNull();
+    expect(dungeonRefusal("anna", "anna", pair(9), "cellar")).toEqual({ why: "needLevel", name: "anna" });
+    expect(dungeonRefusal("anna", "anna", pair(10, "outpost"), "cellar")).toEqual({ why: "needHere", name: "anna" });
+  });
+
+  test("everywhere the party is put is open", () => {
+    const { chambers, hall } = groundOf("cellar");
+    for (const spot of [...chambers.map((c) => c.arrive), hall.arrive, hall.boss]) expect(isBlocked(PLAINS.cellar.layout, spot)).toBe(false);
+  });
+
+  test("two rooms, a rest, then the kettle is awake at once: it has no arms", () => {
+    const { field, run } = cellar(2);
+    const events = toHall(field);
+    expect(said(events)).toEqual(["cleared", "chamber", "cleared", "rest"]);
+    expect(kettleOf(field).sealed).toBe(true);
+    expect(said(pass(field, DUNGEON_REST_MS + STEP_MS, unhurt(field)))).toEqual(["boss"]);
+    expect(run.awake).toBe(true);
+    expect(kettleOf(field)).toMatchObject({ level: 20, top: dungeonHp("cellar", KETTLE_KIND, 20, 2) });
+    expect(dungeonSeen(field)).toMatchObject({ dungeon: "cellar", stage: "boss", arms: 0, awake: true });
+    expect(dungeonSeen(field)?.shut).toBeUndefined();
+  });
+
+  test.each([2, 3, 4])("at 70%% and 35%% health the lid shuts until the slimes are beaten: party of %i", (size) => {
+    const { field } = cellar(size);
+    toKettle(field);
+    for (const share of CELLAR.lid?.shutsAt ?? []) {
+      expect(dropTo(field, share + 0.02)).toEqual([]);
+      expect(dropTo(field, share)).toEqual(["shuts"]);
+      expect(helpers(field).map((m) => m.kind)).toEqual(Array.from({ length: waveSize(size) }, () => "slime"));
+      expect(dungeonSeen(field)).toMatchObject({ shut: true, left: waveSize(size) });
+      const { hp } = kettleOf(field);
+      pass(field, 2000, () => {
+        unhurt(field)();
+        const kettle = kettleOf(field);
+        Object.assign(field.fighters.p0, { x: kettle.x, z: kettle.z + 0.8, heading: Math.PI });
+        field.fighters.p0.lockedOn = kettle.id;
+        steer(field, "p0", { attack: true, stick: null, walkTo: null });
+      });
+      expect(kettleOf(field).hp).toBe(hp);
+      field.monsters = [kettleOf(field)];
+      expect(said(pass(field, STEP_MS, unhurt(field)))).toEqual(["opens"]);
+      expect(kettleOf(field).sealed).toBeUndefined();
+      expect(dungeonSeen(field)?.shut).toBeUndefined();
+    }
+    expect(dropTo(field, 0.1)).toEqual([]);
+  });
+
+  test("health knocked past both marks at once shuts the lid once", () => {
+    const { field } = cellar(2);
+    toKettle(field);
+    expect(dropTo(field, 0.2)).toEqual(["shuts"]);
+    field.monsters = [kettleOf(field)];
+    expect(said(pass(field, 1000, unhurt(field)))).toEqual(["opens"]);
+  });
+
+  test("a win pays everyone, gives no mask, and sends the party back to The Café", () => {
+    const { field, run } = cellar(2);
+    const kettle = toKettle(field);
+    run.lids = 2;
+    const events = fell(field, kettle);
+    const won = events.find((e) => e.kind === "temple" && e.what === "won");
+    if (won?.kind !== "temple" || won.what !== "won") throw new Error("no win");
+    const exp = bossExp(CELLAR, expToNext(20), true);
+    expect(won).toMatchObject({ dungeon: "cellar", rewards: { p0: { exp, first: true }, p1: { exp, first: true } } });
+    expect(CELLAR.prize).toBeUndefined();
+    const saved = { level: 20, exp: 0, batch: 0, credit: 100, creditAt: START, spoils: {}, gear: {} };
+    expect(acceptClaim("cellar", saved, { batch: 1, exp, kills: 1, killsBy: { [KETTLE_KIND]: 1 }, spoils: {}, gear: {}, died: false }, START).gained).toBe(exp);
+    expect(pass(field, DUNGEON_WON_MS + STEP_MS).flatMap((e) => (e.kind === "portal" ? [e.to] : []))).toEqual(["cafe", "cafe"]);
+  });
+
+  test("its EXP stops growing at Lv. 30, so going again never beats hunting; the temple's keeps growing", () => {
+    const paidAt = (dungeon: DungeonPlace, level: number) => {
+      const { field, run } = party(2, { dungeon, level });
+      toArms(field);
+      run.awake = true;
+      run.lids = 2;
+      const boss = field.monsters.find((m) => isLastBoss(m.kind));
+      if (!boss) throw new Error("no boss");
+      delete boss.sealed;
+      field.monsters = [boss];
+      const won = fell(field, boss).find((e) => e.kind === "temple" && e.what === "won");
+      if (won?.kind !== "temple" || won.what !== "won") throw new Error("no win");
+      return won.rewards.p0.exp;
+    };
+    expect([paidAt("cellar", 30), paidAt("cellar", 60)]).toEqual([bossExp(CELLAR, expToNext(30), true), bossExp(CELLAR, expToNext(30), true)]);
+    expect(paidAt("temple", 60)).toBe(bossExp(TEMPLE, expToNext(60), true));
+  });
+
+  test("it pays about half of what the temple does, with half the chance of gear", () => {
+    const total = ({ exp }: typeof CELLAR) => exp.rooms + exp.boss;
+    expect(total(CELLAR) / total(TEMPLE)).toBeCloseTo(0.54, 2);
+    expect([CELLAR.gear.first / TEMPLE.gear.first, CELLAR.gear.later / TEMPLE.gear.later]).toEqual([0.5, 0.5]);
+  });
+});
+
+describe("The Dark Quarry", () => {
+  const QUARRY = DUNGEON_SPECS.quarry;
+  const lanternOf = (field: Field) => {
+    const lantern = field.monsters.find((m) => isLastBoss(m.kind));
+    if (!lantern) throw new Error("no lantern");
+    return lantern;
+  };
+  const toLantern = (size: number) => {
+    const { field, run } = party(size, { dungeon: "quarry", level: 60 });
+    const events = toHall(field);
+    pass(field, DUNGEON_REST_MS + STEP_MS, unhurt(field));
+    return { field, run, events };
+  };
+  const dropTo = (field: Field, share: number) => {
+    const lantern = lanternOf(field);
+    lantern.hp = Math.floor((lantern.top ?? 0) * share);
+    return said(pass(field, STEP_MS, unhurt(field)));
+  };
+
+  test("only a party at The Lantern Camp, all Lv. 50 or higher, may start a run", () => {
+    const pair = (level: number, place = "cavecamp"): DungeonMember[] => ["anna", "ben"].map((userId, i) => ({ userId, name: userId, level: level + i, place }));
+    expect(dungeonRefusal("anna", "anna", pair(50), "quarry")).toBeNull();
+    expect(dungeonRefusal("anna", "anna", pair(49), "quarry")).toEqual({ why: "needLevel", name: "anna" });
+    expect(dungeonRefusal("anna", "anna", pair(50, "outpost"), "quarry")).toEqual({ why: "needHere", name: "anna" });
+  });
+
+  test("everywhere the party is put is open, and rock stands between each room and the next", () => {
+    const { chambers, hall } = groundOf("quarry");
+    for (const spot of [...chambers.map((c) => c.arrive), hall.arrive, hall.boss]) expect(isBlocked(PLAINS.quarry.layout, spot)).toBe(false);
+    for (const [a, b] of [[chambers[0], chambers[1]], [chambers[1], chambers[2]]]) expect(isBlocked(PLAINS.quarry.layout, { x: (a.box.maxX + b.box.minX) / 2, z: a.arrive.z })).toBe(true);
+    expect(isBlocked(PLAINS.quarry.layout, { x: hall.arrive.x, z: hall.box.minZ - 1 })).toBe(true);
+    expect(isBlocked(PLAINS.quarry.layout, { x: hall.box.maxX + 0.75, z: hall.arrive.z })).toBe(true);
+  });
+
+  test.each([2, 4])("three rooms, a rest, shutters that close twice, then a blue flame: party of %i", (size) => {
+    const { field, events } = toLantern(size);
+    expect(said(events)).toEqual(["cleared", "chamber", "cleared", "chamber", "cleared", "rest"]);
+    expect(lanternOf(field)).toMatchObject({ kind: LANTERN_KIND, level: 60, top: dungeonHp("quarry", LANTERN_KIND, 60, size) });
+    for (const share of QUARRY.lid?.shutsAt ?? []) {
+      expect(dropTo(field, share)).toEqual(["shuts"]);
+      const wisps = field.monsters.filter((m) => m.called);
+      expect(wisps.map((m) => m.kind)).toEqual(Array.from({ length: waveSize(size) }, () => "cave-wisp"));
+      field.monsters = [lanternOf(field)];
+      expect(said(pass(field, STEP_MS, unhurt(field)))).toEqual(["opens"]);
+    }
+    expect(dropTo(field, 0.29)).toEqual(["angry"]);
+    expect(lanternOf(field).kind).toBe(BLUE_LANTERN_KIND);
+  });
+
+  test("a blow past every mark shuts it once, and the win still comes after", () => {
+    const { field } = toLantern(2);
+    lanternOf(field).stompAgain = true;
+    expect(dropTo(field, 0.1)).toEqual(["shuts"]);
+    expect(lanternOf(field)).toMatchObject({ kind: LANTERN_KIND, sealed: true });
+    expect(lanternOf(field).stompAgain).toBeUndefined();
+    field.monsters = [lanternOf(field)];
+    expect(said(pass(field, STEP_MS, unhurt(field)))).toEqual(["opens", "angry"]);
+    expect(lanternOf(field).kind).toBe(BLUE_LANTERN_KIND);
+    expect(said(fell(field, lanternOf(field)))).toContain("won");
+  });
+
+  test("a win can give the Lamplighter's Coat, kept at Lv. 50, and leads back to The Lantern Camp", () => {
+    const { field, run } = toLantern(2);
+    run.lids = 2;
+    const won = fell(field, lanternOf(field)).find((e) => e.kind === "temple" && e.what === "won");
+    if (won?.kind !== "temple" || won.what !== "won") throw new Error("no win");
+    const exp = bossExp(QUARRY, expToNext(60), true);
+    expect(won.rewards.p0).toMatchObject({ exp, first: true });
+    const saved = { level: 60, exp: 0, batch: 0, credit: 100, creditAt: START, spoils: {}, gear: {} };
+    const kept = acceptClaim("quarry", saved, { batch: 1, exp, kills: 1, killsBy: { [LANTERN_KIND]: 1 }, spoils: {}, gear: { [DUNGEON_COAT]: 1 }, died: false }, START);
+    expect(kept.gained).toBe(exp);
+    expect(kept.gear).toMatchObject({ [DUNGEON_COAT]: 1 });
+    expect(GEAR[DUNGEON_COAT]).toMatchObject({ slot: "body", level: QUARRY.minLevel, defence: GEAR["dragonscale-plate"].defence, unsold: true });
+    expect(pass(field, DUNGEON_WON_MS + STEP_MS).flatMap((e) => (e.kind === "portal" ? [e.to] : []))).toEqual(["cavecamp", "cavecamp"]);
+  });
+
+  test("its first win of the day pays more than the temple's, and later wins less, as its bars take longer to hunt", () => {
+    const pays = ({ exp }: typeof QUARRY, first: boolean) => exp.rooms + exp.boss * (first ? 1 : exp.later);
+    expect(pays(QUARRY, true)).toBeGreaterThan(pays(TEMPLE, true));
+    expect(pays(QUARRY, false)).toBeLessThan(pays(TEMPLE, false));
+  });
+});
+
+test("every dungeon opens from a place with a door into it, and has monsters for each of its rooms", () => {
+  for (const dungeon of DUNGEON_PLACES) {
+    const spec = DUNGEON_SPECS[dungeon];
+    expect(groundOf(dungeon).chambers).toHaveLength(spec.chambers.length);
+    expect(groundOf(dungeon).hall.arms).toHaveLength(spec.arms.length);
+  }
 });

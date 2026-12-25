@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // The Blossom Terraces 1 to 4 (docs/plains/plans/new-area.md, the build, PR 1): a Lv. 43 Warrior the World puts back in
 // the area (no gate leads there yet, and it isn't on the World map). It stands in a stream, which carries it downhill
-// and lets it walk out, then walks through every gate to the far end: from The Terraces 1 up to 4, or back down when the
-// last run on this backend ended at the top.
+// and lets it walk out, and walks through every gate: from The Terraces 1 up to 4, back down when the last run on this
+// backend ended at the top, or down first and then up when it stopped part way.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
-import { keysToward, plainsGround, traceWalker, walkToGate } from "../../lib/plainsWalkToGate.mjs";
+import { keysToward, plainsGround, traceWalker, walkToGate, wayThroughAll } from "../../lib/plainsWalkToGate.mjs";
 import { person, TERRACES_PERSON } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -25,6 +25,12 @@ const WALK_STEPS = 200;
 /** One step of a walk is this far; held against something for BLOCKED_MS, the next step picks its way again. */
 const STEP = 0.3;
 const BLOCKED_MS = 1000;
+/** Not moved sideways for this long, the fighter has stopped. */
+const STILL_MS = 500;
+/** On the way to a gate the Warrior drinks one of the seed's Grand elixirs under this much of their 588 HP. */
+const DRINK_BELOW_HP = 400;
+/** Walking into the stream, it may stop past the far bank: then it turns back, this many times at most. */
+const WADES = 5;
 /** How far the stream must carry someone holding no key: at 0.7 units a second, 1.5 s, and in no less than half that. */
 const DRIFT = { far: 1, sideways: 0.3, leastMs: 750, roomBelow: 3 };
 
@@ -35,14 +41,25 @@ const { PLAINS, wayRound } = await plainsGround();
 
 const browser = await chromium.launch();
 const failures = [];
-/** The maps this run stood in: fewer than four when the last run stopped part way. */
-const walked = [];
 const expect = async (page, what, ok) => {
   if (!(await ok)) {
     failures.push(what);
     await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
   }
 };
+/** Waits until the map's ground has loaded and is drawn. */
+const waitForPicture = (page, id) =>
+  page.waitForFunction((key) => {
+    const nodes = [...document.querySelectorAll(`[data-testid="${key}"]`)];
+    return nodes.length > 0 && nodes.every((node) => {
+      const img = node.querySelector("img");
+      if (!img?.complete || !img.naturalWidth) return false;
+      return [...node.children].some((layer) => {
+        const box = layer.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && layer.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && getComputedStyle(layer).backgroundImage !== "none";
+      });
+    });
+  }, id);
 const me = (page) => page.evaluate(() => window.walkMe);
 
 /** Walks round the map's walls until `there(me)`, then lets go of the keys. */
@@ -56,6 +73,17 @@ const walkUntil = async (page, map, to, there) => {
     for (const key of keys) await page.keyboard.up(key);
   }
   return false;
+};
+/** With no key held, waits until the fighter has stopped going sideways: on a slow machine a walk ends well after its keys are let go. */
+const settled = async (page) => {
+  await page.evaluate(() => { window.stoodAt = null; });
+  await page.waitForFunction((ms) => {
+    const now = performance.now();
+    const { x } = window.walkMe;
+    if (!window.stoodAt || Math.abs(window.stoodAt.x - x) > 0.01) window.stoodAt = { x, since: now };
+    return now - window.stoodAt.since >= ms;
+  }, STILL_MS);
+  return me(page);
 };
 /** With no key held, waits until the stream has carried the fighter DRIFT.far downhill, and says how long that took. */
 const carriedDown = async (page) => {
@@ -77,7 +105,15 @@ const intoTheStream = async (page, map) => {
   const at = await me(page);
   // Level with the walker, but far enough from the bottom edge to be carried.
   const to = { x: middle, z: Math.min(at.z, stream.maxZ - DRIFT.roomBelow) };
-  await expect(page, `walked into the stream in ${PLAINS[map].title}`, walkUntil(page, map, to, (p) => Math.abs(p.x - middle) < 0.6 && p.z <= to.z + 0.4));
+  const wade = async () => {
+    for (let go = 0; go < WADES; go++) {
+      if (!(await walkUntil(page, map, to, (p) => Math.abs(p.x - middle) < 0.6 && p.z <= to.z + 0.4))) return false;
+      const { x } = await settled(page);
+      if (x > stream.minX && x < stream.maxX) return true;
+    }
+    return false;
+  };
+  await expect(page, `walked into the stream in ${PLAINS[map].title}`, wade());
   const carried = await carriedDown(page);
   await page.screenshot({ path: `${OUT}/plains-terraces-stream.png` });
   await expect(page, `the stream carried you straight downhill, slower than a walk (${JSON.stringify(carried)})`, carried.moved && carried.ms >= DRIFT.leastMs && carried.sideways <= DRIFT.sideways);
@@ -98,15 +134,14 @@ try {
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.waitForFunction(() => window.walkMe !== null);
   const title = await page.getByTestId("plains-minimap").getByText(/^The Terraces [1-4]$/).innerText();
-  const first = UP.findIndex((map) => PLAINS[map].title === title);
-  const way = first === UP.length - 1 ? [...UP].reverse() : UP.slice(first);
+  const way = wayThroughAll(UP, UP.findIndex((map) => PLAINS[map].title === title));
   for (const [n, map] of way.entries()) {
-    walked.push(map);
     if (map === "terraces1") await intoTheStream(page, map);
+    await waitForPicture(page, "plains-field-art");
     await page.screenshot({ path: `${OUT}/plains-${map}.png` });
     const next = way[n + 1];
     if (!next) break;
-    if (!(await walkToGate(page, map, next, "plains-portal-timer"))) {
+    if (!(await walkToGate(page, map, next, "plains-portal-timer", { drinkBelow: DRINK_BELOW_HP }))) {
       await expect(page, `walked to ${PLAINS[map].title}'s gate to ${PLAINS[next].title}`, false);
       break;
     }
@@ -123,5 +158,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? `Plains terraces: walked gate to gate through ${walked.map((map) => PLAINS[map].title).join(", ")}${walked.includes("terraces1") ? "; the stream carries you downhill, and you can walk up it and out of it" : ""}.` : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? `Plains terraces: walked gate to gate through ${UP.map((map) => PLAINS[map].title).join(", ")}; the stream carries you downhill, and you can walk up it and out of it.` : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);

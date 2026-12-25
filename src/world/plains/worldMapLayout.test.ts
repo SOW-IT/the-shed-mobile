@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { PLAINS, PLAINS_MAPS } from "../../../shared/plains";
-import { PORTALS } from "../../../shared/world";
-import { HEIGHT, isMapPlace, isUnderground, LOCKED_SPOTS, type MapPlace, OFF_MAP, peopleOn, REGIONS, regionOf, ROADS, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, WIDTH } from "./worldMapLayout";
+import { DUNGEON_PLACES, PORTALS } from "../../../shared/world";
+import { HEIGHT, isMapPlace, isAloft, isUnderground, LOCKED_SPOTS, type MapPlace, OFF_MAP, peopleOn, REGIONS, regionOf, ROADS, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, WIDTH } from "./worldMapLayout";
 
 const places = Object.keys(SPOTS) as MapPlace[];
 type Box = { left: number; right: number; top: number; bottom: number };
@@ -22,7 +22,7 @@ const apart = (a: Box, b: Box) => a.right <= b.left || b.right <= a.left || a.bo
 describe("the World map's layout", () => {
   test("every map and the Garden has a spot, The Metro's too since its panel (Daniel, 16 Dec 2026); and no spot's dot, name, level or 'You are here' tag covers another's", () => {
     // The Blossom Terraces, closed until their last PR (docs/plains/plans/new-area.md).
-    expect(OFF_MAP).toEqual(["temple", "terraces1", "terraces2", "terraces3", "terraces4"]);
+    expect(OFF_MAP).toEqual([...DUNGEON_PLACES, "terraces1", "terraces2", "terraces3", "terraces4"]);
     expect(new Set(places)).toEqual(new Set(["garden", ...PLAINS_MAPS.filter((map) => !(OFF_MAP as readonly string[]).includes(map))]));
     for (const a of places) {
       for (const b of places) {
@@ -84,7 +84,7 @@ describe("the World map's layout", () => {
     expect(SPOTS.ruins1.y).toBeGreaterThan(SPOTS.highlands2.y);
     expect(SPOTS.outpost.x).toBeLessThan(middle.x);
     const deserts = [SPOTS.desert1, SPOTS.desert2, SPOTS.desert3];
-    const others = places.filter((place) => !place.startsWith("desert") && !isUnderground(place)).map((place) => SPOTS[place].y);
+    const others = places.filter((place) => !place.startsWith("desert") && !isUnderground(place) && !isAloft(place)).map((place) => SPOTS[place].y);
     expect(Math.max(...deserts.map((at) => at.y))).toBeLessThan(Math.min(...others));
   });
 

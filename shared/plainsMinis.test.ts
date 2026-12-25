@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  acceptClaim, addFighter, advance, arrivalSpot, expToNext, HIT_AT_MS, HUNTING_MAPS, inLane, isBossKind, isMiniKind, killTimesAfter, levelToEnter, markShape, maxHp, MINI_BOSSES, MINI_FIRST_MS, MINI_RESPAWN_MAX_MS,
+  acceptClaim, addFighter, advance, arrivalSpot, expToNext, HIT_AT_MS, HUNTING_MAPS, inLane, isBossKind, isMiniKind, killTimesAfter, levelToEnter, mapMonsterKinds, markShape, maxHp, MINI_BOSSES, MINI_FIRST_MS, MINI_RESPAWN_MAX_MS,
   MINI_RESPAWN_MIN_MS, miniOn, MONSTERS, monstersFor, newField, newFighter, NOTHING_PENDING, pendingAfter, plainKind, PLAINS, PLAINS_MAPS, questsAfterKills, questsOn, questTargets, saveDue, STEP_MS, SWING_MS,
   TOUCH_RANGE, TRAIN_MONSTER_SHARE, treePower, touchRoll, unseenBy, type Field, type FieldEvent, type MiniKind, type MonsterKind, type PlainsMap,
 } from "./plains";
@@ -42,12 +42,28 @@ const armourAt = (level: number, slot: "helmet" | "body") =>
     .reduce<GearId | null>((best, id) => (best === null || GEAR[id].level > GEAR[best].level ? id : best), null);
 
 describe("mini bosses: a big one of a map's own monsters (Daniel, 24 Dec 2026)", () => {
-  test("every map with monsters has either a final boss or a mini boss, never both; The Outpost and The Lantern Camp have neither", () => {
+  test("every map with monsters has either a final boss or a mini boss, never both; The Outpost, The Lantern Camp and The Sunken Temple have neither", () => {
     for (const map of PLAINS_MAPS) {
       const hunting = HUNTING_MAPS.includes(map);
       expect(Number(PLAINS[map].boss !== undefined) + Number(miniOn(map) !== undefined), map).toBe(hunting ? 1 : 0);
     }
-    expect(MINI_MAPS).toHaveLength(23);
+    expect(MINI_MAPS).toHaveLength(24);
+  });
+
+  test("none comes to The Sunken Temple, and none is among its monsters: its idol and arms are its only bosses", () => {
+    expect(miniOn("temple")).toBeUndefined();
+    expect(mapMonsterKinds("temple").filter(isMiniKind)).toEqual([]);
+    const field = newField("temple", T0, 7, { id: "run", level: 45, size: 2 });
+    for (const id of ["a", "b"]) addFighter(field, newFighter(id, { level: 45, exp: 0 }, PLAINS.temple.start, T0));
+    const seen = new Set<MonsterKind>();
+    while (field.now < T0 + MINI_FIRST_MS + MINI_RESPAWN_MAX_MS) {
+      for (const f of Object.values(field.fighters)) if (!f.dead) f.hp = maxHp(f.level, f.job);
+      advance(field, field.now + STEP_MS);
+      for (const m of field.monsters) seen.add(m.kind);
+    }
+    expect(field.miniAt).toBeUndefined();
+    expect(seen.size).toBeGreaterThan(0);
+    expect([...seen].filter(isMiniKind)).toEqual([]);
   });
 
   test("each is one of its map's own monsters, no two in an area alike, bigger in everything and never a final boss", () => {
@@ -62,7 +78,7 @@ describe("mini bosses: a big one of a map's own monsters (Daniel, 24 Dec 2026)",
       expect(big.spoil.chance, kind).toBeGreaterThan(plain.spoil.chance);
       expect(big.chaseSpeed, kind).toBeLessThan(plain.chaseSpeed);
     }
-    expect(new Set(Object.values(MINI_BOSSES).map((spec) => spec.map)).size).toBe(23);
+    expect(new Set(Object.values(MINI_BOSSES).map((spec) => spec.map)).size).toBe(24);
   });
 
   test.each(MINI_MAPS)("%s: about 20 to 30 seconds alone at the map's level: 17 to 27 of them hitting it, the rest getting out of its way", (map) => {
@@ -211,6 +227,31 @@ describe("what a mini boss is worth", () => {
     expect(after).toMatchObject({ gained: exp, killsBy: { [plainKind(mini(map))]: 1 }, spoils: { [spoil.id]: 1 } });
   });
 
+  test("hunting one adds no more than about a third to a player's spoils and gear an hour, in The Plains 1 and 2 as elsewhere", () => {
+    const wait = (MINI_RESPAWN_MIN_MS + MINI_RESPAWN_MAX_MS) / 2000;
+    const mostElsewhere = { spoils: 0, gear: 0 };
+    const added = MINI_MAPS.map((map) => {
+      const level = middle(map);
+      const big = MONSTERS[mini(map)];
+      const kinds = [...new Set(PLAINS[map].monsters)].filter((kind) => MONSTERS[kind].drain === undefined);
+      const seconds = kinds.reduce((sum, kind) => sum + secondsToBeat(level, kind) + WALK_S, 0);
+      const more = (ordinary: number, once: number) => (wait + once / (ordinary / seconds)) / (wait + secondsToBeat(level, mini(map)) + WALK_S) - 1;
+      return { map, spoils: more(kinds.reduce((sum, kind) => sum + MONSTERS[kind].spoil.chance, 0), big.spoil.chance), gear: more(kinds.length, big.loot ?? 1) };
+    });
+    const early = added.filter(({ map }) => map === "plains1" || map === "plains2");
+    for (const { spoils, gear } of added.filter((each) => !early.includes(each))) {
+      mostElsewhere.spoils = Math.max(mostElsewhere.spoils, spoils);
+      mostElsewhere.gear = Math.max(mostElsewhere.gear, gear);
+    }
+    for (const { map, spoils, gear } of early) {
+      expect(spoils, map).toBeGreaterThan(0.05);
+      expect(spoils, map).toBeLessThan(mostElsewhere.spoils);
+      expect(gear, map).toBeGreaterThan(0.05);
+      expect(gear, map).toBeLessThan(mostElsewhere.gear);
+    }
+    for (const { map, spoils, gear } of added) expect(Math.max(spoils, gear), map).toBeLessThan(0.35);
+  });
+
   test("the final boss stays the best hunt in its area: more EXP a kill and a minute, its wait counted, than any mini boss there", () => {
     const area = (map: PlainsMap) => map.replace(/\d+$/, "");
     for (const map of HUNTING_MAPS) {
@@ -247,6 +288,6 @@ describe("what a mini boss is worth", () => {
 
 test("a phone that doesn't say it knows them is never shown one, and can't be hurt by one", () => {
   const minis = MINI_MAPS.map(mini);
-  expect(unseenBy("2.17.231", true).filter((kind) => minis.some((m) => m === kind))).toHaveLength(23);
+  expect(unseenBy("2.17.231", true).filter((kind) => minis.some((m) => m === kind))).toHaveLength(24);
   expect(unseenBy("2.17.231", true, true).filter(isMiniKind)).toEqual([]);
 });

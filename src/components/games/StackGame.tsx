@@ -41,7 +41,7 @@ const CLOUD_DRIFT = 0.3;
 /** Where a world height lands on the board, from its top. */
 const screenY = (state: StackState, y: number) => state.height - STACK.ground - y + state.camera;
 
-/** The straw at its own size, cropped by the bale, so a cut never squeezes it. */
+/** A few straws at their own size, cropped by the bale, so a cut never squeezes them. */
 const Straw = ({ width }: { width: number }) => (
   <Image source={STRAW} fadeDuration={0} style={[styles.straw, { left: (width - STRAW_WIDTH) / 2 - 1.5 }]} />
 );

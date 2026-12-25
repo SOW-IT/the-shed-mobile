@@ -1,14 +1,26 @@
 import { describe, expect, test } from "vitest";
 import { MONSTERS, PLAINS_MAPS, questsOn } from "../../../shared/plains";
-import { openQuestMap, questDefeated, questDefeatedLabel, questMaps, questsReadyIn } from "./questMaps";
+import { CLOSED_PLACES } from "../../../shared/closedPlaces";
+import { openQuestMap, QUEST_LIST_MAPS, questDefeated, questDefeatedLabel, questMaps, questsReadyIn } from "./questMaps";
 
 const DAY = 86_400_000;
 
 describe("the Quests tab's map groups", () => {
-  test("lists every map with quests from the furthest to The Plains 1", () => {
+  test("lists every open map with quests from the furthest to The Plains 1", () => {
     const maps = questMaps({}, 1, "plains1", {}).map((group) => group.map);
-    expect(maps).toEqual([...PLAINS_MAPS].reverse().filter((map) => questsOn(map).length > 0));
+    expect(maps).toEqual([...PLAINS_MAPS].reverse().filter((map) => questsOn(map).length > 0 && !(CLOSED_PLACES as readonly string[]).includes(map)));
     expect(maps.at(-1)).toBe("plains1");
+  });
+
+  // plains-quest-maps on #1141's CI: once they had quests, The Terraces topped everyone's list while still closed.
+  test("leaves out a map that isn't open yet, at any level", () => {
+    expect(questsOn("terraces1").length).toBeGreaterThan(0);
+    const groups = questMaps({}, 100, "plains1", {});
+    expect(groups[0]?.map).toBe("cloudtop");
+    expect(groups.filter((group) => group.map.startsWith("terraces"))).toEqual([]);
+    expect(openQuestMap(groups, null)).toBe("cloudtop");
+    // The Garden's list, too (QuestCard).
+    expect(QUEST_LIST_MAPS.filter((map) => map.startsWith("terraces"))).toEqual([]);
   });
 
   test("counts claimed quests out of every quest on the map, including ones not open yet", () => {
