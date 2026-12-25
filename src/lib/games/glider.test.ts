@@ -1,3 +1,4 @@
+// @module-tag simulation
 import { describe, expect, test } from "vitest";
 import { CURRENT_GAME_VERSION, SCORE_LIMITS, scoreProblem } from "../../../shared/games";
 import { GLIDER_V3 } from "./gliderTuning";

@@ -2,6 +2,7 @@ import { basename, parse } from "node:path";
 import { describe, expect, it, test, vi } from "vitest";
 import { LOOKS } from "../../../scripts/lib/plainsMoods.mjs";
 import { mapMonsterKinds, PLAINS, type MonsterKind, type PlainsMap, type TreeKind } from "../../../shared/plains";
+import { crowdView } from "./crowdBench";
 import type { MapMood } from "./mapMoods";
 
 // Metro turns a required picture into a number; here it is its own name, and one that isn't there still throws.
@@ -14,6 +15,7 @@ vi.hoisted(() => {
 vi.mock("@shared/plains", () => import("../../../shared/plains"));
 
 const { litMonster, MAP_MOODS } = await import("./mapMoods");
+const { lightingOf } = await import("./lighting");
 const { FIELD_ART, MONSTER_ART, TREE_ART } = await import("./plainsArt");
 
 type Baked = Record<string, { prefix: string; fields: object; standing: string[]; dying: string[]; trees: string[]; air: string | null }>;
@@ -43,7 +45,7 @@ const slotsOf = (map: PlainsMap, mood: MapMood) => {
   for (const tint of TINTS) slots[`glow ${tint}`] = shown(mood.glows[tint]);
   for (const kind of keysOf(mood.trees)) slots[kind] = shown(mood.trees[kind]);
   if (mood.air) for (const layer of ["near", "far"] as const) slots[`air ${layer}`] = shown(mood.air[layer].picture);
-  for (const kind of new Set([...mapMonsterKinds(map), ...keysOf(mood.monsters)])) {
+  for (const kind of new Set<MonsterKind>([...mapMonsterKinds(map), ...keysOf(mood.monsters)])) {
     const art = litMonster(mood, kind);
     if (!art) continue;
     slots[`${kind} dying`] = shown(art.dying);
@@ -90,6 +92,19 @@ it("draws a mini boss from its monster's lit pictures", () => {
   if (!snail) throw new Error("The Mountains 3 has lost its yeti");
   expect(litMonster({ monsters: { "green-snail": snail } }, "big-green-snail")).toBe(snail);
   expect(litMonster({ monsters: { "green-snail": snail } }, "big-blue-snail")).toBeUndefined();
+});
+
+it("lights a mini boss's edge as it does its monster's", () => {
+  const snail = MAP_MOODS.mountains3?.monsters.yeti;
+  if (!snail) throw new Error("The Mountains 3 has lost its yeti");
+  const fight = crowdView(3700, true, "mountains3", true);
+  const at = { ...fight.monsters[0], x: fight.me.x, z: fight.me.z };
+  const kinds: MonsterKind[] = ["green-snail", "big-green-snail", "big-blue-snail"];
+  const view = { ...fight, monsters: kinds.map((kind, n) => ({ ...at, kind, id: n + 1 })) };
+  const { monsters } = lightingOf("mountains3", { monsters: { "green-snail": snail } }, view, false);
+  expect(monsters.get(1)).toBeTruthy();
+  expect(monsters.get(2)).toEqual(monsters.get(1));
+  expect(monsters.has(3)).toBe(false);
 });
 
 test.each(lit)("$map's air always blows right and down, which its tiles need to go round", ({ mood }) => {
