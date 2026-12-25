@@ -178,14 +178,15 @@ describe("SOW TWIG and PPN Insights", () => {
 
   test("a campus counts only its own leaders; one with none that year falls back to all", async () => {
     const { admin } = await setup();
-    const unsw = (await admin.query(api.sowInsights.view, { mode: "twig", campus: UNSW }))!;
-    expect(unsw.campus).toBe(UNSW);
-    const [latest, ...earlier] = pick(unsw.blocks, "twigAbsences")[0].twigs;
+    const unsw = await admin.query(api.sowInsights.view, { mode: "twig", campus: UNSW });
+    expect(unsw?.campus).toBe(UNSW);
+    const blocks = unsw?.blocks ?? [];
+    const [latest, ...earlier] = pick(blocks, "twigAbsences")[0].twigs;
     expect(latest).toMatchObject({ name: "TWIG NOV 9", came: 0, expected: 1 });
     expect(earlier.map((twig) => twig.came)).toEqual([0, 1, 1]);
-    expect(pick(unsw.blocks, "people")[0].rows.map((r) => r.name)).toEqual(["Lee Leader"]);
-    expect(pick(unsw.blocks, "breakdown")).toEqual([]);
-    expect((await admin.query(api.sowInsights.view, { mode: "twig", campus: MQ }))!.campus).toBeNull();
+    expect(pick(blocks, "people")[0].rows.map((r) => r.name)).toEqual(["Lee Leader"]);
+    expect(pick(blocks, "breakdown")).toEqual([]);
+    expect(await admin.query(api.sowInsights.view, { mode: "twig", campus: MQ })).toMatchObject({ campus: null });
   });
 
   test("the tabs come from the server, and an unknown tab shows a note instead of failing", async () => {

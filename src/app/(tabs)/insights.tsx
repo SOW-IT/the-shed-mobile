@@ -32,10 +32,12 @@ function SowPage({
 }) {
   const [staffYear, setStaffYear] = useState<number | undefined>(undefined);
   const [campus, setCampus] = useState(tab.campusPicker ? homeCampus : null);
-  const view = useQuery(
+  const latest = useQuery(
     api.sowInsights.view,
     opened ? { mode: tab.key, staffYear, ...(campus ? { campus } : {}) } : "skip"
   );
+  const [view, setView] = useState(latest);
+  if (latest !== undefined && latest !== view) setView(latest);
   return (
     <InsightsPage
       view={view}
