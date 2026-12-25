@@ -1,10 +1,10 @@
 import { memo, type ReactNode } from "react";
 import { Image, StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "react-native";
 import Reanimated, { useAnimatedStyle, useDerivedValue, type AnimatedStyle } from "react-native-reanimated";
-import { HAWK_HIGH, isBossKind, isMiniKind, MONSTERS, STOMP_RADIUS, stompOf, topHp, type MoveKind } from "@shared/plains";
+import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompBandOf, stompOf, topHp, type MoveKind, isMiniKind } from "@shared/plains";
 import type { SeenMonster } from "@shared/plainsRoom";
 import { garden, hud, plains as colours } from "../palette";
-import { MonsterLight, moodArtOf, moodPicture, useDusk, useMood } from "./Mood";
+import { MonsterLight, moodArtOf, moodPicture, useDusk, useLitBody, useMood } from "./Mood";
 import { warned } from "./warned";
 import { FOOT_SHADE, MONSTER_ART as ART, type EyeSpot } from "./plainsArt";
 import { TILT } from "./plainsCamera";
@@ -18,7 +18,7 @@ type Gait = (typeof MONSTERS)[keyof typeof MONSTERS]["gait"];
 export type MonsterMotion = { lift: number; glide: number; tilt: number; ring: number; high: number; flap: number; /** On a dark map: how solid its body is drawn, and its level and HP bar. */ seen?: number; named?: number; stomp?: number | null; windup?: number | null; flown?: number | null };
 
 /** `moveKind` and `flightMs`: the pose of the move it is making, when that isn't its one move (a boss's, or a star's throw). */
-type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; hp: number; /** Its top HP as the room sent it (`topHp` reads a room that sent none). */ top?: number; stomp: number | null; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean; /** Its level in light letters, for a dark map. */ pale?: boolean; moveKind?: MoveKind; flightMs?: number; /** Drawn otherwise than standing (The Caverns' monsters). */ state?: MonsterState | null; /** Its id: its HP bar lends what it shows to its corpse's. */ barKey?: number; level?: number; /** A corpse's: `hp` is the share its bar shows this frame, drawn as given. */ barStill?: boolean };
+type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; hp: number; /** Its top HP as the room sent it (`topHp` reads a room that sent none). */ top?: number; stomp: number | null; /** Its second beat in a row. */ stompAgain?: boolean; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean; /** Its level in light letters, for a dark map. */ pale?: boolean; moveKind?: MoveKind; flightMs?: number; /** Drawn otherwise than standing (The Caverns' monsters). */ state?: MonsterState | null; /** Its id: its HP bar lends what it shows to its corpse's. */ barKey?: number; level?: number; /** A corpse's: `hp` is the share its bar shows this frame, drawn as given. */ barStill?: boolean };
 
 /**
  * "buried": a mole under ground, drawn as its mound with no level or HP bar; "curled": a boulder bug rolled up for its
@@ -177,24 +177,40 @@ const stateArt = (kind: SeenMonster["kind"], state: MonsterState | null) => {
   return state === "back" ? art.dying : art.source;
 };
 
-const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, bare = false, flying = false, pale = false, state = null, barKey, barStill = false, target, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { target: ReactNode; id?: number; pose: Moved }) => {
+/** The drum panda's second beat: a band round it, clear in the middle, filling outwards as it winds up. */
+const StompBand = ({ k, inner, outer, stomp }: { k: number; inner: number; outer: number; stomp: number }) => {
+  const ring = (to: number, style: ViewStyle) => <View style={[{ position: "absolute", left: -to * k, top: -to * k, width: to * 2 * k, height: to * 2 * k, borderRadius: to * k, borderWidth: (to - inner) * k, borderColor: colours.stompFill, transform: [{ scaleY: TILT }] }, style]} />;
+  const edge = (at: number) => <View style={{ position: "absolute", left: -at * k, top: -at * k, width: at * 2 * k, height: at * 2 * k, borderRadius: at * k, borderWidth: 2.5, borderColor: colours.stompRing, transform: [{ scaleY: TILT }] }} />;
+  return (
+    <View testID="plains-stomp-band">
+      {ring(outer, {})}
+      {ring(inner + (outer - inner) * Math.max(0.1, stomp), {})}
+      {edge(inner)}
+      {edge(outer)}
+    </View>
+  );
+};
+
+const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, stompAgain = false, bare = false, flying = false, pale = false, state = null, barKey, barStill = false, target, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { target: ReactNode; id?: number; pose: Moved }) => {
   const spec = MONSTERS[kind];
   const art = ART[kind];
   const winged = flyingArt(kind, flying);
   const mood = useMood();
   const dusk = useDusk();
   const litArt = moodArtOf(mood, kind);
-  const source = moodPicture(mood, kind, { right, flying: winged, dying: state === "back" }) ?? (winged ? (art.flying ?? art.source) : stateArt(kind, state));
+  const source = useLitBody(litArt, moodPicture(mood, kind, { right, flying: winged, dying: state === "back" }) ?? (winged ? (art.flying ?? art.source) : stateArt(kind, state)));
   const boss = isBossKind(kind);
   const named = boss || isMiniKind(kind);
   const title = named ? `${spec.name} Lv. ${level ?? spec.level}` : `Lv. ${level ?? spec.level}`;
   const width = artWidth(kind, flying, k);
   const height = width * art.aspect;
-  const stompWidth = (stompOf(kind)?.radius ?? STOMP_RADIUS) * 2 * k;
+  const band = stompBandOf(kind, stompAgain);
+  const stompWidth = (band?.outer ?? stompOf(kind)?.radius ?? STOMP_RADIUS) * 2 * k;
   const stompHeight = stompWidth * TILT;
   return (
     <>
-      {stomp !== null ? (
+      {stomp !== null && band ? <StompBand k={k} inner={band.inner} outer={band.outer} stomp={stomp} /> : null}
+      {stomp !== null && !band ? (
         <View
           style={[
             styles.stompRing,

@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { BEACH_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
-import { panInto } from "../../lib/plainsBossCheck.mjs";
+import { panInto, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
 import { monsterInView } from "../../lib/plainsFighter.mjs";
 import { traceWalker } from "../../lib/plainsWalkToGate.mjs";
 import { arrowKeys, GATE_CLEAR, headFor, pathTo } from "../../lib/plainsWalk.mjs";
@@ -80,15 +80,6 @@ const stepWith = async (page, keys, ms) => {
   } finally {
     for (const key of keys) await page.keyboard.up(key);
   }
-};
-
-/** Which way ArrowUp walks on this camera: a short step tells. */
-const upIsMinusZ = async (page) => {
-  const before = (await seen(page)).me.z;
-  await page.keyboard.down("ArrowUp");
-  await page.waitForFunction((z) => Math.abs(window.seen.me.z - z) > 0.2, before, { timeout: STEP_TIMEOUT_MS });
-  await page.keyboard.up("ArrowUp");
-  return (await seen(page)).me.z < before;
 };
 
 /**

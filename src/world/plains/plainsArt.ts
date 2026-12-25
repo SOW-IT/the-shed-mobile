@@ -364,6 +364,42 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     aspect: 1,
     width: 3.6,
   },
+  "blossom-hare": {
+    source: require("../../../assets/images/plains/blossom-hare.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/blossom-hare-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.25,
+  },
+  "stray-kite": {
+    source: require("../../../assets/images/plains/stray-kite.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/stray-kite-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.45,
+  },
+  "lantern-keeper": {
+    source: require("../../../assets/images/plains/lantern-keeper.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/lantern-keeper-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.35,
+  },
+  "drum-panda": {
+    source: require("../../../assets/images/plains/drum-panda.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/drum-panda-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.5,
+  },
+  "tile-gecko": {
+    source: require("../../../assets/images/plains/tile-gecko.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/tile-gecko-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.55,
+  },
+  "petal-mantis": {
+    source: require("../../../assets/images/plains/petal-mantis.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/petal-mantis-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.65,
+  },
   "idol-slam": {
     source: require("../../../assets/images/plains/idol-slam.png") as ImageSourcePropType,
     dying: require("../../../assets/images/plains/idol-slam-dying.png") as ImageSourcePropType,
@@ -510,6 +546,12 @@ export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
   "silver-fin": require("../../../assets/images/plains/silver-fin.png") as ImageSourcePropType,
   "bottled-thunder": require("../../../assets/images/plains/bottled-thunder.png") as ImageSourcePropType,
   "engine-whistle": require("../../../assets/images/plains/engine-whistle.png") as ImageSourcePropType,
+  "blossom-tuft": require("../../../assets/images/plains/blossom-tuft.png") as ImageSourcePropType,
+  "kite-ribbon": require("../../../assets/images/plains/kite-ribbon.png") as ImageSourcePropType,
+  "lantern-wick": require("../../../assets/images/plains/lantern-wick.png") as ImageSourcePropType,
+  "drum-skin": require("../../../assets/images/plains/drum-skin.png") as ImageSourcePropType,
+  "roof-tile": require("../../../assets/images/plains/roof-tile.png") as ImageSourcePropType,
+  "petal-blade": require("../../../assets/images/plains/petal-blade.png") as ImageSourcePropType,
 };
 
 export const SUGAR_CUBE = require("../../../assets/images/plains/cellar-sugar.png") as ImageSourcePropType;
