@@ -11,7 +11,7 @@ import {
   type FlappyPalette,
   type FlappyState,
 } from "@/lib/games/flappy";
-import { pipeShine } from "@/lib/games/flappyPipes";
+import { coastOpacity, pipeShine } from "@/lib/games/flappyPipes";
 import { previewFlappy } from "@/lib/games/flappyPreview";
 import type { FlappyPreview } from "@/lib/games/previewNames";
 import { FLAPPY_V2 } from "@/lib/games/flappyTuning";
@@ -160,7 +160,7 @@ const Scene = ({ state, look }: { state: FlappyState; look: Look | null }) => {
         source={COAST}
         fadeDuration={0}
         resizeMode="stretch"
-        style={{ position: "absolute", left: -reach.left, width: span, height: floor, opacity: 1 - 0.82 * tone.day }}
+        style={{ position: "absolute", left: -reach.left, width: span, height: floor, opacity: coastOpacity(tone.day) }}
       />
       <View style={[styles.clip, { width: state.width, height: state.height }]} pointerEvents="none">
         {state.pipes.map((pipe) => (

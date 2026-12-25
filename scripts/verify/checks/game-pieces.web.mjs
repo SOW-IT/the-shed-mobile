@@ -4,8 +4,10 @@
 //   mark, pickups and mini bosses, Mystic Man, his hanging vines (all three stems, as far as they can hit him),
 //   Hop's platforms, Stack's bales, Slicer's pieces and cut halves (hazards told apart from
 //   produce) and Crossing's vehicles, planks and lily pads are plain shapes.
-//   Once the pictures come, the shapes go. On a slow connection they were once
-//   invisible, and an enemy you can't see still hits you (#1064).
+//   Once the pictures come, the shapes go, except Hop's and Stack's: those are
+//   the pieces themselves, so they are only photographed again. On a slow
+//   connection pieces were once invisible, and an enemy you can't see still
+//   hits you (#1064).
 //   Blocked pictures leave the shapes up, as the twin vines show.
 // - Shooter's stars and cloud move during a run, and hold still with Reduce
 //   Motion on.
