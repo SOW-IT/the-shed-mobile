@@ -8,6 +8,24 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.274] - 2026-12-25
+
+### Changed
+- **The Plains: The Mountains 3's lighting is now built so that other areas can each have their own.** Nothing looks different yet.
+- **Getting ready for a new Plains area, The Blossom Terraces (Lv. 34 to 42).** Its four maps are built, with their walls, stairs and streams, each at its own time of day from a spring morning to a lantern-lit night. It stays closed until it is finished: the servers turn everyone away.
+- **Staff details.** Staff emails in the Org Chart and its search, the staff structure, church directory and grievances are for people with a staff profile, and so are the Director approval amounts. The Org Chart stays open to everyone, with names, photos, roles and each person's page.
+- **The Director's stand-in.** Only admins set it. The Finance Head still sets everyone else's.
+- **Mini bosses are ready for the areas that get new lighting.** On a lit map they are drawn with the same light as the monster they grew from. No lit map has a mini boss yet, so nothing looks different today.
+
+## [2.17.273] - 2026-12-25
+
+### Changed
+- **Pull requests are checked faster.** The browser checks open a built copy of the app instead of the development server, and an app-wide change opens each screen once.
+- **A PR runs only the game tests its change reaches.** The tests that play whole games out ran on every PR, even one that only touched a form. `main` still runs them all.
+
+### Fixed
+- **The test data loader can't be pointed at a backend that isn't local.** It reads its settings as the Convex command line does, and refuses when they could mean two backends.
+
 ## [2.17.272] - 2026-12-25
 
 ### Changed

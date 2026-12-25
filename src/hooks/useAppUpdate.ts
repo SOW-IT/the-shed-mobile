@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 import { api } from "../../convex/_generated/api";
 import { appLinkForScheme, storeHasNewer, updateRouteFor, updateStatusArgs } from "../../shared/appLinks";
+import { E2E_BUILD } from "@/env";
 import { appScheme, appStoreBuild, appVersion } from "@/hooks/useReportAppVersion";
 import { openExternalLink } from "@/lib/openExternalLink";
 import { otaUpdateDriver, otaUpdates, useOtaState } from "@/lib/otaUpdates";
@@ -32,7 +33,10 @@ const storeName = (platform: "ios" | "android" | null) => (platform === "android
 
 const PREVIEW_FAIL_AFTER_MS = 1500;
 
-const preview = __DEV__ ? previewFromSearch(globalThis.location?.search) : null;
+/** A dev build, or one CI builds for its checks. */
+const TEST_BUILD = __DEV__ || E2E_BUILD;
+
+const preview = TEST_BUILD ? previewFromSearch(globalThis.location?.search) : null;
 startPreview(preview);
 
 const failLater = () =>
@@ -40,13 +44,13 @@ const failLater = () =>
 
 const previewDriver: UpdateDriver = { fetch: failLater, reload: failLater, isActive: () => true };
 
-// Dev only: `?storeBuild=64` makes this app ask as store build 64, to see the
+// Test builds only: `?storeBuild=64` makes this app ask as store build 64, to see the
 // minimum store build's blocker (verify's update-blocker check). Web and the
 // staging app never ask, so it shows nothing there.
 const previewBuild = (value: string | string[] | undefined): number | undefined =>
   typeof value === "string" && /^\d+$/.test(value) ? Number(value) : undefined;
 
-const usePreviewBuild: () => number | undefined = __DEV__
+const usePreviewBuild: () => number | undefined = TEST_BUILD
   ? () => previewBuild(useGlobalSearchParams().storeBuild)
   : () => undefined;
 
