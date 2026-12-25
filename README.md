@@ -698,7 +698,7 @@ the room in step").
 Signed-in testing uses the `e2e-auth` bypass: `src/app/e2e-auth.tsx` handles
 `/e2e-auth?email=…&secret=…` in dev builds (or with `EXPO_PUBLIC_E2E=1`), and
 the backend accepts it only when `E2E_AUTH_ENABLED` is `true` and the secret
-matches `E2E_AUTH_SECRET`. Never set either on prod.
+matches `E2E_AUTH_SECRET`. Never set either on prod: `E2E_AUTH_ENABLED` also lets people into Plains maps that aren't open yet (`shutTo` in `convex/environment.ts`).
 
 ## Not yet implemented
 

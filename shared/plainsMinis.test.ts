@@ -43,9 +43,10 @@ const armourAt = (level: number, slot: "helmet" | "body") =>
     .reduce<GearId | null>((best, id) => (best === null || GEAR[id].level > GEAR[best].level ? id : best), null);
 
 describe("mini bosses: a big one of a map's own monsters (Daniel, 24 Dec 2026)", () => {
-  test("every map with monsters has either a final boss or a mini boss, never both; The Outpost, The Lantern Camp, The Sunken Temple and The Terraces (not open yet) have neither", () => {
+  test("every map with monsters has either a final boss or a mini boss, never both; The Outpost, The Lantern Camp, The Sunken Temple and a map not open yet have neither", () => {
     for (const map of PLAINS_MAPS) {
-      const hunting = HUNTING_MAPS.includes(map);
+      // The Terraces' bosses come in the PR after their monsters, which takes the closed maps out of this again.
+      const hunting = HUNTING_MAPS.includes(map) && !isClosed(map);
       expect(Number(PLAINS[map].boss !== undefined) + Number(miniOn(map) !== undefined), map).toBe(hunting ? 1 : 0);
     }
     expect(MINI_MAPS).toHaveLength(21);

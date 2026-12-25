@@ -4,12 +4,12 @@ import { useRef, useState, type ReactNode } from "react";
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
-import { levelToEnter, MONSTERS, PLAINS, PLAINS_MAPS, progressTotal, questCount, questExp, questGoal, questOpen, questProgress, questProgressText, questReady, QUESTS, questsOn, questTargets, recommendedLabel, settledProgress, type Kills, type MonsterKind, type PlainsMap, type QuestId, type QuestState } from "@shared/plains";
+import { levelToEnter, MONSTERS, PLAINS, progressTotal, questCount, questExp, questGoal, questOpen, questProgress, questProgressText, questReady, QUESTS, questsOn, questTargets, recommendedLabel, settledProgress, type Kills, type MonsterKind, type PlainsMap, type QuestId, type QuestState } from "@shared/plains";
 import { garden, glass, hud, menu, plains as colours } from "../palette";
 import { FloatNote } from "./FloatNote";
 import { PanelFrame, PanelTitle } from "./MenuPanel";
 import { MONSTER_ART } from "./plainsArt";
-import { openQuestMap, questDefeated, questDefeatedLabel, questMaps, type QuestMapGroup } from "./questMaps";
+import { openQuestMap, QUEST_LIST_MAPS, questDefeated, questDefeatedLabel, questMaps, type QuestMapGroup } from "./questMaps";
 import { TapBox } from "./TapBox";
 import { playEffect } from "../effects";
 
@@ -90,7 +90,7 @@ export const QuestCard = ({ intro, maps = null, unsavedKills = {}, acceptIn = nu
         ) : null}
         {maps?.length === 0 ? null : <View style={[styles.section, wide ? styles.column : null]}>
           {intro ? <Text style={styles.heading}>Quests</Text> : null}
-          {(maps ?? PLAINS_MAPS).flatMap((map) => {
+          {(maps ?? QUEST_LIST_MAPS).flatMap((map) => {
             const shown = questsOn(map).filter((id) => mine?.quests?.[id] !== undefined || questOpen(id, mine?.quests ?? {}));
             if (shown.length === 0) return [];
             return [
