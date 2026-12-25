@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { keysToward, nextStop, plainsGround, upIsMinusZ } from "./plainsWalkToGate.mjs";
+import { keysToward, nextStop, plainsGround, upIsMinusZ, wayThroughAll } from "./plainsWalkToGate.mjs";
 
 const { runnerImport } = await import("vite");
 const { moveTo, PLAINS } = (await runnerImport(new URL("../../shared/plains.ts", import.meta.url).pathname, { configFile: false, logLevel: "silent" })).module;
@@ -79,5 +79,17 @@ describe("upIsMinusZ, which way ArrowUp walks", () => {
 
   test("walled in both ways, it says so", async () => {
     await expect(upIsMinusZ(fakePage({}), null, { pollMs: 1 })).rejects.toThrow("couldn't step up or down");
+  });
+});
+
+describe("wayThroughAll", () => {
+  const maps = ["a", "b", "c", "d"];
+  test.each([
+    ["the bottom", 0, "abcd"],
+    ["the second", 1, "babcd"],
+    ["the third", 2, "cbabcd"],
+    ["the top", 3, "dcba"],
+  ])("from %s it stands in every map, gate to gate", (_, first, way) => {
+    expect(wayThroughAll(maps, first).join("")).toBe(way);
   });
 });

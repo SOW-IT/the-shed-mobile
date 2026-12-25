@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // The Blossom Terraces 1 to 4 (docs/plains/plans/new-area.md, the build, PR 1): a Lv. 43 Warrior the World puts back in
 // the area (no gate leads there yet, and it isn't on the World map). It stands in a stream, which carries it downhill
-// and lets it walk out, then walks through every gate to the far end: from The Terraces 1 up to 4, or back down when the
-// last run on this backend ended at the top.
+// and lets it walk out, and walks through every gate: from The Terraces 1 up to 4, back down when the last run on this
+// backend ended at the top, or down first and then up when it stopped part way.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
-import { keysToward, plainsGround, traceWalker, walkToGate } from "../../lib/plainsWalkToGate.mjs";
+import { keysToward, plainsGround, traceWalker, walkToGate, wayThroughAll } from "../../lib/plainsWalkToGate.mjs";
 import { person, TERRACES_PERSON } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -35,8 +35,6 @@ const { PLAINS, wayRound } = await plainsGround();
 
 const browser = await chromium.launch();
 const failures = [];
-/** The maps this run stood in: fewer than four when the last run stopped part way. */
-const walked = [];
 const expect = async (page, what, ok) => {
   if (!(await ok)) {
     failures.push(what);
@@ -98,10 +96,8 @@ try {
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.waitForFunction(() => window.walkMe !== null);
   const title = await page.getByTestId("plains-minimap").getByText(/^The Terraces [1-4]$/).innerText();
-  const first = UP.findIndex((map) => PLAINS[map].title === title);
-  const way = first === UP.length - 1 ? [...UP].reverse() : UP.slice(first);
+  const way = wayThroughAll(UP, UP.findIndex((map) => PLAINS[map].title === title));
   for (const [n, map] of way.entries()) {
-    walked.push(map);
     if (map === "terraces1") await intoTheStream(page, map);
     await page.screenshot({ path: `${OUT}/plains-${map}.png` });
     const next = way[n + 1];
@@ -123,5 +119,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? `Plains terraces: walked gate to gate through ${walked.map((map) => PLAINS[map].title).join(", ")}${walked.includes("terraces1") ? "; the stream carries you downhill, and you can walk up it and out of it" : ""}.` : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? `Plains terraces: walked gate to gate through ${UP.map((map) => PLAINS[map].title).join(", ")}; the stream carries you downhill, and you can walk up it and out of it.` : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);

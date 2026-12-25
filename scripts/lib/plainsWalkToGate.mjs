@@ -145,3 +145,9 @@ export const upIsMinusZ = async (page, readZ, { moveMs = 2500, pollMs = 50 } = {
   if (down === null) throw new Error("the fighter couldn't step up or down to tell which way is up");
   return !down;
 };
+
+/** The walk through every map of a row, each one's gate leading to the next, from the map at `first`: straight down from the top, else down to the bottom and then up. */
+export const wayThroughAll = (maps, first) => {
+  const down = maps.slice(0, first + 1).reverse();
+  return first === maps.length - 1 ? down : [...down, ...maps.slice(1)];
+};
