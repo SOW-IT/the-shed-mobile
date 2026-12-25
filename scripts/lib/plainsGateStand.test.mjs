@@ -128,10 +128,39 @@ describe("standThroughGate, in the real room", () => {
     expect(walkedOnFrom).toEqual(["off the pad", "off the pad"]);
   });
 
-  test("hit on the pad once they are, it waits the new wait out", async () => {
+  test.each([
+    ["hit on the pad", 0.3, ["stepping off the pad, hit during its wait", "try 2, hit during its wait", "taken on try 2 (stepped off 1)"]],
+    ["knocked off it", 2, ["try 2, knocked off the pad", "taken on try 2"]],
+  ])("%s once the doors are pictured, it pictures them again for the wait that takes it", async (_, off, said) => {
+    const { drive, lines, hits } = room({ bumps: [{ at: 1400, off }] });
+    const picturedAfter = [];
+    expect(await standThroughGate({ ...drive, onWait: async () => picturedAfter.push(hits()) > 0 })).toBe(true);
+    expect(picturedAfter).toEqual([0, 1]);
+    expect(lines).toEqual(says(...said));
+  });
+
+  test("hit on the pad with nothing to picture, it stands the new wait out", async () => {
     const { drive, lines } = room({ bumps: [{ at: 1400, off: 0.3 }] });
     expect(await standThroughGate(drive)).toBe(true);
     expect(lines).toEqual(says("taken on try 1"));
+  });
+
+  test("taken with the doors never pictured is a no", async () => {
+    const { drive, lines } = room();
+    const onWait = async () => {
+      await drive.pause();
+      return false;
+    };
+    expect(await standThroughGate({ ...drive, onWait })).toBe(false);
+    expect(lines).toEqual(says("taken on a wait `onWait` wasn't true of, on try 1"));
+  });
+
+  test("arriving only after the time is up is a no", async () => {
+    const { drive, lines } = room();
+    let late = 0;
+    const arrived = async () => (await drive.arrived()) && (late = 60_000) > 0;
+    expect(await standThroughGate({ ...drive, arrived, clock: () => drive.clock() + late })).toBe(false);
+    expect(lines.at(-1)).toContain("out of time");
   });
 
   test("a felled fighter, or no time left, is a no", async () => {

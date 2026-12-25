@@ -16,8 +16,8 @@ const RAN_OUT_MS = 1_350;
 const LEAVES_WITHIN_MS = 1_000;
 
 /**
- * True once `arrived()`. False when the fighter falls, `withinMs` runs out, or the gate itself fails: a fighter that
- * walked on and wasn't hit gets no wait, or stands a whole wait out and isn't taken.
+ * True once `arrived()` within `withinMs`. False when the fighter falls, the time runs out, or the gate itself fails: a
+ * fighter that walked on and wasn't hit gets no wait, or stands a whole wait out and isn't taken.
  *
  * Only something that happened to the fighter allows another try: a hit (every push comes with one), being off the pad,
  * or a walk that never reached it. Each try after the first and each step off the pad is printed with its reason.
@@ -27,13 +27,15 @@ const LEAVES_WITHIN_MS = 1_000;
  *   `hits` counts the hits it has taken.
  * - `walkOn(gate)`: walks to the pad, false if it never got there. `stepOff(gate)`: one step away from it, repeated until
  *   the fighter is off. `pause()`: lets the room run on a moment.
- * - `onWait()`: called while the wait runs, until it returns true (the doors closing, pictured). A hit before then starts
- *   the wait over, and the page may leave the doors open for that one, so the fighter steps off for a fresh wait.
+ * - `onWait()`, if given: called while a wait runs, until it returns true (the doors closing, pictured). It has to be true
+ *   of the wait that takes the fighter. A hit starts the wait over, and the page may leave the doors open for that one, so
+ *   the fighter steps off for a fresh wait and `onWait` runs again. With no `onWait`, it stands the new wait out.
  */
-export const standThroughGate = async ({ name, look, arrived, walkOn, stepOff, pause, onWait = async () => true, withinMs, clock = Date.now, log = console.log }) => {
+export const standThroughGate = async ({ name, look, arrived, walkOn, stepOff, pause, onWait, withinMs, clock = Date.now, log = console.log }) => {
   const from = clock();
   const until = from + withinMs;
-  let shown = false;
+  /** Whether `onWait` has been true of the wait running now. */
+  let shown = !onWait;
   let tries = 0;
   let stepsOff = 0;
   let why = "";
@@ -61,7 +63,10 @@ export const standThroughGate = async ({ name, look, arrived, walkOn, stepOff, p
   };
 
   while (clock() < until) {
-    if (await arrived()) return end(true, "taken");
+    if (await arrived()) {
+      if (clock() >= until) break;
+      return shown ? end(true, "taken") : end(false, "taken on a wait `onWait` wasn't true of,");
+    }
     const seen = await look();
     const { me, gate, since, now, hits } = seen;
     if (me?.dead) return end(false, "felled");
@@ -77,7 +82,8 @@ export const standThroughGate = async ({ name, look, arrived, walkOn, stepOff, p
         // Counted from now: the frame with the hit can come just before the one with the wait's new start.
         wait = { began: now, hits };
         ranOut = null;
-        if (!shown) {
+        if (onWait) {
+          shown = false;
           await stepClear("hit during its wait");
           continue;
         }
@@ -96,6 +102,7 @@ export const standThroughGate = async ({ name, look, arrived, walkOn, stepOff, p
       idleFrom = null;
       wait = null;
       ranOut = null;
+      shown = !onWait;
       hitsAtWalk = hits;
       reached = await walkOn(gate);
       continue;
@@ -109,7 +116,7 @@ export const standThroughGate = async ({ name, look, arrived, walkOn, stepOff, p
       await stepClear(hitsAtWalk === null ? "on it from the start with no wait begun" : "hit, and on it with no wait begun");
     } else return end(false, "walked onto the pad, wasn't hit, and the room began no wait");
   }
-  return (await arrived()) ? end(true, "taken") : end(false, "out of time");
+  return end(false, "out of time");
 };
 
 /**

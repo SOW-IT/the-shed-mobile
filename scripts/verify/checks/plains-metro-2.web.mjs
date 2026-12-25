@@ -248,6 +248,7 @@ try {
       // The doors nearly shut, during the Warrior's own wait. A bump off the pad opens them again. A bite on it starts
       // the wait over, and the page may then leave them open (RESTARTED_MS in trainDoors.ts): not this wait's.
       onWait: async () => {
+        closed = false;
         const since = (await seen(page)).portalSince ?? null;
         if (since === null) return false;
         const boxes = await page
