@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // A monster on a lit map has a picture for each side it faces. The first time one turns round, the other side's picture
 // may still be loading: here it is held back, and the monster must keep the side it has, not vanish, then change once
-// the picture comes. On the test page's scripted fight on The Mountains 3, so nothing here depends on a room.
+// the picture comes. On the test page's scripted fight with The Mountains 3's own yetis and eagles (`bench-fight` has
+// monsters with no lit pictures), so nothing here depends on a room.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -18,6 +19,8 @@ const FIRST_LOAD_MS = 180_000;
 const SMALL_PHONE = { width: 667, height: 375 };
 // The turn and the new picture can reach the screen a few frames apart.
 const TURNED_FRAMES = 12;
+// The ring of monsters goes round in seconds. `evaluate` has no limit of its own.
+const TURN_MS = 45_000;
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -32,11 +35,11 @@ try {
     await held;
     await route.continue();
   });
-  await page.goto(`${BASE}/e2e-plains-dark?scene=bench-fight-mountains3`, { timeout: FIRST_LOAD_MS });
+  await page.goto(`${BASE}/e2e-plains-dark?scene=bench-spells-mountains3`, { timeout: FIRST_LOAD_MS });
   await page.getByTestId("plains-me").waitFor({ state: "attached", timeout: FIRST_LOAD_MS });
 
   const turned = await page.evaluate(
-    (frames) =>
+    ({ frames, limit }) =>
       new Promise((done) => {
         const sideOf = (body) => /-sun-(left|right)/.exec(decodeURIComponent(getComputedStyle(body).backgroundImage))?.[1];
         const mirrored = (node) => {
@@ -48,6 +51,7 @@ try {
         };
         const facing = new Map();
         const asked = new Set();
+        const begin = performance.now();
         // Followed once its first side is there to be kept.
         const follow = async (body) => {
           asked.add(body);
@@ -67,14 +71,16 @@ try {
             was.since = mirrored(body) === was.mirrored ? 0 : was.since + 1;
             if (was.since >= frames) return done("kept");
           }
+          if (performance.now() - begin > limit) return done(asked.size === 0 ? "no lit monster" : "no turn");
           requestAnimationFrame(look);
         };
         look();
       }),
-    TURNED_FRAMES
+    { frames: TURNED_FRAMES, limit: TURN_MS }
   );
   await page.screenshot({ path: `${OUT}/turned-while-loading.png` });
-  if (turned !== "kept") failures.push("a lit monster vanished as it turned round, its other side's picture still loading");
+  if (turned === "vanished") failures.push("a lit monster vanished as it turned round, its other side's picture still loading");
+  else if (turned !== "kept") failures.push(`nothing to judge in ${TURN_MS / 1000} s: ${turned}`);
 
   letGo();
   await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="plains-world"] div')].some((body) => /-sun-right/.test(decodeURIComponent(getComputedStyle(body).backgroundImage))));
