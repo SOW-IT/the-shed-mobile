@@ -1,8 +1,7 @@
-import { PLAINS, type PlainsMap } from "@shared/plains";
+import { PLAINS, plantGrows, type PlainsMap } from "@shared/plains";
 import { memo, useMemo, type ReactNode } from "react";
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
-import { isBlocked } from "@shared/plainsGround";
 import type { MapBox } from "@shared/plainsLayout";
 import { garden, plains as colours } from "../palette";
 import { cloudLap, flapSteps, flightSteps, SNOW_BLOWS, snowLaps, SWAY_MS, swaySteps } from "./artLoops";
@@ -29,7 +28,7 @@ type Plant = MeadowPlant & { frost: boolean };
 const plantsUp = (map: PlainsMap): readonly Plant[] => {
   const { layout, snowfall } = PLAINS[map];
   const frost = map === "outpost" || !!snowfall;
-  return plantsOn(layout.art).filter((plant, index) => !bakedPlant(map, index) && !isBlocked(layout, plant)).map((plant) => ({ ...plant, frost }));
+  return plantsOn(layout.art).filter((plant, index) => !bakedPlant(map, index) && plantGrows(map, plant)).map((plant) => ({ ...plant, frost }));
 };
 const BLADES = [-1, 0, 1] as const;
 

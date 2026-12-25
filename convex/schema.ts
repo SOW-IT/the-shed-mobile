@@ -1169,6 +1169,7 @@ export default defineSchema({
     ])
     .index("by_announcement_and_read", ["announcementId", "read"])
     .index("by_request", ["requestId"])
+    .index("by_grievance", ["grievanceId"])
     .index("by_devotionalGroup", ["devotionalGroupId"]),
 
   announcements: defineTable({

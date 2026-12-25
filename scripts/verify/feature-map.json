@@ -883,6 +883,7 @@
         "assets/images/plains/**",
         "convex/plains*.ts",
         "plains-server/**",
+        "shared/closedPlaces.ts",
         "shared/plains*.ts",
         "src/app/e2e-plains-dark.tsx",
         "src/world/plains/**"

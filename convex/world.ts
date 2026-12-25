@@ -5,6 +5,7 @@ import { internalMutation, mutation, query, type MutationCtx } from "./_generate
 import { partyBack, partyGone, partyRoomOn } from "./plainsParty";
 import { dungeonRoom, heldByRun, leaveRun, mayEnterDungeon } from "./plainsDungeon";
 import { paginationOptsValidator, paginationResultValidator } from "convex/server";
+import { shutTo } from "./environment";
 import { isPlainsMap, settledProgress, tooLowFor, tooLowNotice } from "../shared/plains";
 import { jobOf } from "../shared/plainsJobs";
 import {
@@ -272,13 +273,13 @@ const rememberHomeFrom = async (ctx: MutationCtx, email: string, name: string, f
 export const homeBackTo = async (ctx: Ctx, email: string): Promise<Place> => {
   const from = (await visitorOf(ctx, email))?.homeFrom;
   if (isDungeonPlace(from)) return DUNGEON_DOOR[from];
-  return from !== undefined && isPlace(from) && !isPrivatePlace(from) ? from : WORLD_PLACE;
+  return from !== undefined && isPlace(from) && !isPrivatePlace(from) && !shutTo(from) ? from : WORLD_PLACE;
 };
 
 type Arrival = { place: Place; owner?: string; roomId?: Id<"worldRooms">; spot: { x: number; z: number } };
 
 const cameBackTo = (visitor: Doc<"worldVisitors"> | null, backyardKnown: boolean): Arrival | null => {
-  if (!visitor || !isPlace(visitor.lastPlace) || visitor.lastX === undefined || visitor.lastZ === undefined) return null;
+  if (!visitor || !isPlace(visitor.lastPlace) || shutTo(visitor.lastPlace) || visitor.lastX === undefined || visitor.lastZ === undefined) return null;
   if (visitor.lastPlace === BACKYARD && !backyardKnown) return { place: HOME, owner: visitor.email, spot: { ...HOME_ARRIVAL } };
   if (isPrivatePlace(visitor.lastPlace)) return { place: visitor.lastPlace, owner: visitor.email, spot: clampTarget(visitor.lastX, visitor.lastZ, visitor.lastPlace) };
   return { place: visitor.lastPlace, spot: clampTarget(visitor.lastX, visitor.lastZ, visitor.lastPlace) };
@@ -550,7 +551,7 @@ const pokedTo = async (ctx: MutationCtx, email: string, rawId: string, now: numb
   if (!poke || poke.to !== email || now - poke.at > POKE_ARRIVAL_MS || (await blockedEither(ctx, email, poke.from))) return null;
   const poker = await memberByEmail(ctx, poke.from);
   const pokerState = poker && (await stateOf(ctx, poker._id));
-  if (poker && pokerState) {
+  if (poker && pokerState && !shutTo(placeOf(poker))) {
     const place = placeOf(poker);
     const owner = (await ownerOf(ctx, poker)) ?? undefined;
     if (!owner || (await mayEnterHome(ctx, owner, email, now))) {
@@ -558,7 +559,7 @@ const pokedTo = async (ctx: MutationCtx, email: string, rawId: string, now: numb
       return asHomeWhenUnknown(there, backyardKnown);
     }
   }
-  if (!isPlace(poke.place)) return null;
+  if (!isPlace(poke.place) || shutTo(poke.place)) return null;
   if (isPrivatePlace(poke.place) && (!poke.owner || !(await mayEnterHome(ctx, poke.owner, email, now)))) return null;
   const extra = poke.place === HOME && poke.owner ? homeObstacles((await homeRowOf(ctx, poke.owner))?.items ?? []) : [];
   return asHomeWhenUnknown({ place: poke.place, owner: poke.owner, spot: beside({ x: poke.x, z: poke.z }, poke.place, extra) }, backyardKnown);
@@ -719,7 +720,8 @@ export const join = mutation({
       if (args.rejoin !== member._id) {
         await ctx.db.patch("worldMembers", member._id, { visits: (member.visits ?? 1) + 1 });
       }
-      const asked = await askedFor();
+      // Still in a place that has closed since: out to The Garden, as a new visit would be.
+      const asked = (await askedFor()) ?? (shutTo(placeOf(member)) ? { place: WORLD_PLACE, spot: spawnFor(email) } : null);
       const there = asked && (await arrivalRoom(ctx, asked, room));
       if (asked && there) {
         const fromGarden = placeOf(member) === WORLD_PLACE;
@@ -872,7 +874,7 @@ export const travel = mutation({
   ),
   handler: async (ctx, args) => {
     const { to } = args;
-    if (!isPlace(to)) throw new ConvexError("That isn't somewhere you can go.");
+    if (!isPlace(to) || shutTo(to)) throw new ConvexError("That isn't somewhere you can go.");
     const { email, member, state } = await requireMe(ctx);
     const now = Date.now();
     const from = placeOf(member);
