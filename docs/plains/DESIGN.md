@@ -2701,7 +2701,7 @@ overlay screenshot, checks.
   at the field picture's real size, which agy paints over. `docs/plains/art/guides/` has the guides, their
   fingerprints and the prompts. `plainsFieldGuide.test.mjs` fails when a layout moves without its guide, or a field
   picture isn't its guide's size.
-- **The overlay** (`plains-map-layouts.web.mjs`): each redrawn map with its edges, blocks and gates drawn over the
+- **The overlay** (`plains-map-layouts.web.mjs`, and `plains-map-layouts-far` from The Ruins on): each redrawn map with its edges, blocks and gates drawn over the
   painted field, from the layout the page traces (`plainsTrace` now also says the art box, blocks and round).
 - **The room** puts a spot it kept for a dropped phone through `inBounds` too, so it is on the map's ground whatever
   the map was when it was kept.
