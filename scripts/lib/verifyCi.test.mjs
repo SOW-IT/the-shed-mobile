@@ -70,23 +70,22 @@ describe("planCiVerify", () => {
 
   test("an area with no checks: its screens before and after, in one job", () => {
     const result = plan(["src/home/Home.tsx"]);
-    expect(result.shards).toEqual([{ id: "screens-1", name: "screens", args: "--no-ios --before --skip static,checks" }]);
+    expect(result.shards).toEqual([{ id: "screens-1", name: "screens", args: "--no-ios --built --before --skip static,checks" }]);
     expect(result.routes).toEqual(["/", "/org", "/home"]);
   });
 
   test("an area with checks: screen jobs sliced by route, and its web checks", () => {
     const result = plan(["src/games/Hop.tsx"]);
     // 42 routes, each one signed-in screen before and one after (signed out
-    // opens beside them), at 7 s a screen is 588 s: three slices of 240 s.
+    // opens beside them), at 3 s a screen is 252 s: two slices of 150 s.
     expect(result.shards.filter((shard) => shard.id.startsWith("screens-")).map((shard) => shard.args)).toEqual([
-      "--no-ios --before --skip static,checks --route-shard 1/3",
-      "--no-ios --before --skip static,checks,fingerprint --route-shard 2/3",
-      "--no-ios --before --skip static,checks,fingerprint --route-shard 3/3",
+      "--no-ios --built --before --skip static,checks --route-shard 1/2",
+      "--no-ios --built --before --skip static,checks,fingerprint --route-shard 2/2",
     ]);
     // ios-only has no web check file.
     expect(result.checks).toEqual([{ name: "hop", repeat: 1 }, { name: "coins", repeat: 1 }]);
     // 160 s and 30 s fit one job of about 330 s.
-    expect(argsOf(result, "checks-1")).toBe("--no-ios --full --no-before --skip static,fingerprint,routes --check hop,coins");
+    expect(argsOf(result, "checks-1")).toBe("--no-ios --built --full --no-before --skip static,fingerprint,routes --check hop,coins");
     expect(argsOf(result, "checks-2")).toBeUndefined();
   });
 
@@ -103,21 +102,25 @@ describe("planCiVerify", () => {
     const result = plan(["src/theme.ts"]);
     expect(result.tier).toBe("full");
     expect(result.checks.map((check) => check.name)).toEqual(["hop", "coins", "mahjong", "pews"]);
-    // 45 routes, each three signed-in screens before and three after, at 6 s a screen: seven jobs of about 240 s.
-    expect(result.shards.filter((shard) => shard.id.startsWith("screens-")).length).toBe(7);
+    // 45 routes after only, the four roles side by side, at 3 s a screen: 135 s, one job.
+    const screens = result.shards.filter((shard) => shard.id.startsWith("screens-"));
+    expect(screens.map((shard) => shard.args)).toEqual(["--no-ios --built --no-before --skip static,checks"]);
   });
 
-  test("a core change on the real map: capped at nine screen jobs", () => {
-    // At six (the sweep's cap) a core change's screen jobs ran 25-30 min, and #740's past its 30-minute limit.
+  test("a core change on the real map: at most eight screen jobs, none with a before pass that could never fail one", () => {
+    // From Metro, before and after, it was nine jobs of about 30 min (24 Dec 2026).
     const result = planCiVerify({ changed: ["src/theme.ts"], map: { ...realMap, core: [...realMap.core, "src/theme.ts"] }, webChecks: realChecks });
     expect(result.tier).toBe("full");
-    expect(result.shards.filter((shard) => shard.id.startsWith("screens-")).length).toBe(9);
+    const screens = result.shards.filter((shard) => shard.id.startsWith("screens-"));
+    expect(screens.length).toBeGreaterThan(1);
+    expect(screens.length).toBeLessThanOrEqual(8);
+    expect(screens.every((shard) => shard.args.includes("--no-before"))).toBe(true);
   });
 
   test("a changed check runs three times in a job of its own, with no screens", () => {
     const result = plan(["scripts/verify/checks/pews.web.mjs"]);
     expect(result.shards).toEqual([
-      { id: "checks-x3-1", name: "checks ×3: pews", args: "--no-ios --full --no-before --skip static,fingerprint,routes --check pews --repeat 3" },
+      { id: "checks-x3-1", name: "checks ×3: pews", args: "--no-ios --built --full --no-before --skip static,fingerprint,routes --check pews --repeat 3" },
     ]);
   });
 
@@ -135,7 +138,7 @@ describe("planCiVerify", () => {
     const result = plan(["scripts/verify.mjs"]);
     expect(result.tier).toBe("static");
     expect(result.checks.map((check) => check.name)).toEqual(["hop", "coins", "mahjong", "pews"]);
-    expect(argsOf(result, "screens-1")).toBe("--no-ios --only home --before --skip static,checks");
+    expect(argsOf(result, "screens-1")).toBe("--no-ios --built --only home --before --skip static,checks");
     expect(result.reasons[0]).toBe("verify tooling: scripts/verify.mjs");
   });
 
@@ -178,7 +181,7 @@ describe("planCiVerify", () => {
   test("the plan's summary lists each job and its arguments", () => {
     const text = formatCiPlan(plan(["src/home/Home.tsx"]), { base: "HEAD^1 @ abc1234" });
     expect(text).toContain("### Verify web plan: `scoped` (against `HEAD^1 @ abc1234`)");
-    expect(text).toContain("| screens | `--no-ios --before --skip static,checks` |");
+    expect(text).toContain("| screens | `--no-ios --built --before --skip static,checks` |");
     expect(formatCiPlan(plan(["README.md"]))).toContain("Nothing to verify on the web");
   });
 });
@@ -209,10 +212,10 @@ describe("the screens standing in for the Web sweep", () => {
   test("an app change: the same routes as the sweep, so the after pass opens all four roles, in jobs sized for them", () => {
     const result = withSweep(["src/games/Hop.tsx"]);
     expect(result.coversSweep).toBe(true);
-    // 42 routes, each one signed-in screen before and three after, at 7 s a
-    // screen is 1,176 s: five jobs of about 240 s.
+    // 42 routes, each one signed-in screen before and three after, at 3 s a
+    // screen is 504 s: four jobs of about 150 s.
     expect(result.shards.filter((shard) => shard.id.startsWith("screens-")).map((shard) => shard.args)).toEqual(
-      Array.from({ length: 5 }, (_, i) => `--no-ios --before --skip static,checks${i === 0 ? "" : ",fingerprint"} --all-roles --route-shard ${i + 1}/5`)
+      Array.from({ length: 4 }, (_, i) => `--no-ios --built --before --skip static,checks${i === 0 ? "" : ",fingerprint"} --all-roles --route-shard ${i + 1}/4`)
     );
     expect(result.reasons.some((reason) => /stand in for its jobs/.test(reason))).toBe(true);
   });

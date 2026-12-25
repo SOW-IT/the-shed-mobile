@@ -1,3 +1,4 @@
+// @module-tag simulation
 import { describe, expect, test } from "vitest";
 import { SCORE_LIMITS } from "../../../shared/games";
 import { GUN_DROPS } from "./shooterTuning";
