@@ -1,194 +1,203 @@
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { useQuery } from "convex/react";
+import { type FunctionReturnType } from "convex/server";
 import { GENERAL_RECENT_YEARS } from "../../../shared/attendanceMetrics";
-import {
-  DEFAULT_RANGE_WEEKS,
-  resolveRangeWeeks,
-} from "../../../shared/attendanceMetricsView";
-import { staffYearForDate, sydneyCalendarYear } from "../../../shared/flow";
 import { isOrgWideSubgroup } from "../../../shared/rollcall";
 import { api } from "../../../convex/_generated/api";
-import { Id } from "../../../convex/_generated/dataModel";
-import { EditMemberSheet } from "@/components/attendance/EditMemberSheet";
-import { GeneralMetricsTab } from "@/components/attendance/GeneralMetricsTab";
-import {
-  AttendanceRangeFab,
-  ChartModeFab,
-  type GeneralScope,
-  GeneralScopeFab,
-  PeriodFab,
-} from "@/components/attendance/InsightsSelectors";
-import {
-  type ChartMode,
-  ChartModeProvider,
-} from "@/components/attendance/MetricsCharts";
-import { MetricsTab } from "@/components/attendance/MetricsTab";
+import { CampusSelector } from "@/components/attendance/CampusSelector";
+import { InsightsPage } from "@/components/attendance/InsightsPage";
+import { CampusChip, type GeneralScope, GeneralScopeChip, PeriodChip } from "@/components/attendance/InsightsSelectors";
 import { LoadingState } from "@/components/ui";
 import { PagerScreen, type PagerTab } from "@/components/PagerScreen";
 import { useAttendanceSubgroup } from "@/hooks/useAttendanceSubgroup";
 import { HOME_LINKS } from "@shared/homeContent";
 
-export default function InsightsScreen() {
-  const { tab } = useLocalSearchParams<{ tab?: string }>();
-  const me = useQuery(api.directory.me);
-  const year = me?.year ?? staffYearForDate(new Date());
-  const calendarYear = sydneyCalendarYear(new Date());
-  const subgroups = useQuery(api.events.subgroups);
-  const metadata = useQuery(api.attendanceMetadata.list, {});
+type SowTab = NonNullable<FunctionReturnType<typeof api.sowInsights.tabs>>[number];
+type OpenPerson = (personKey: string, subgroup?: string) => void;
 
-  const [active, setActive] = useState("general");
-  const [subgroup, setSelectedSubgroup] = useAttendanceSubgroup(
-    subgroups,
-    me?.profile?.assignments
-  );
-  const [memberSheetOpen, setMemberSheetOpen] = useState(false);
-  const [memberSheetId, setMemberSheetId] = useState<Id<"attendanceMembers"> | null>(
-    null
-  );
-  const [pickedWeeks, setAttendanceWeeks] = useState(DEFAULT_RANGE_WEEKS);
-  const rangeOptions = useQuery(api.attendanceMetrics.rangeOptions, {});
-  const attendanceWeeks = resolveRangeWeeks(pickedWeeks, rangeOptions);
-  const [includeCollaborative, setIncludeCollaborative] = useState(true);
-  const [generalScope, setGeneralScope] = useState<GeneralScope>(null);
-  const [chartMode, setChartMode] = useState<ChartMode>("bar");
-  const generalView = useQuery(api.generalMetrics.view, { scope: generalScope, lines: true });
-  const router = useRouter();
-  const campus = subgroup ?? subgroups?.[0] ?? null;
-  const campusSelected = !!campus && !isOrgWideSubgroup(campus);
-  const [periodByCampus, setPeriodByCampus] = useState<Record<string, string>>({});
-  const weeklyView = useQuery(
-    api.weeklyInsights.view,
-    campusSelected && me?.profile ? { subgroup: campus, period: periodByCampus[campus] } : "skip"
-  );
-  const sowSelected = !!campus && !campusSelected;
-  const sowTabs = useQuery(api.sowInsights.tabs, sowSelected && me?.profile ? {} : "skip");
-  const [sowTabKey, setSowTabKey] = useState<string | null>(null);
-  const [sowYear, setSowYear] = useState<number | undefined>(undefined);
-  const sowTab = sowTabs?.find((tab) => tab.key === sowTabKey) ?? sowTabs?.[0] ?? null;
-  const sowYearsTab = sowTab?.picker === "years" ? sowTab : null;
-  const sowTabView = useQuery(
+const WEEKLIES = "weeklies";
+const GENERAL = "general";
+
+function SowPage({
+  tab,
+  opened,
+  homeCampus,
+  onOpenPerson,
+}: {
+  tab: SowTab;
+  opened: boolean;
+  homeCampus: string | null;
+  onOpenPerson: OpenPerson;
+}) {
+  const [staffYear, setStaffYear] = useState<number | undefined>(undefined);
+  const [campus, setCampus] = useState(tab.campusPicker ? homeCampus : null);
+  const view = useQuery(
     api.sowInsights.view,
-    sowSelected && sowYearsTab && me?.profile ? { mode: sowYearsTab.key, staffYear: sowYear } : "skip"
+    opened ? { mode: tab.key, staffYear, ...(campus ? { campus } : {}) } : "skip"
   );
-  const openPerson = (personKey: string, rowSubgroup?: string) => {
-    const target = campusSelected ? campus : rowSubgroup;
-    router.push({
-      pathname: "/attendance/member/[key]",
-      params: { key: personKey, ...(target ? { subgroup: target } : {}) },
-    });
-  };
-
-  useEffect(() => {
-    if (tab === "attendance" || tab === "general") {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- deep-link tab param
-      setActive(tab);
-    }
-  }, [tab]);
-
-  const openEditMember = (memberId: Id<"attendanceMembers">) => {
-    setMemberSheetId(memberId);
-    setMemberSheetOpen(true);
-  };
-
-  if (me === undefined || subgroups === undefined || metadata === undefined) {
-    return <LoadingState />;
-  }
-
-  // Insights is only for people who are signed in.
-  if (me === null || !me.profile) return <Redirect href={HOME_LINKS.home} />;
-  const isStaff = !!me.profile;
-
-  const generalTab: PagerTab = {
-    key: "general",
-    label: "General",
-    render: () => (
-      <GeneralMetricsTab view={generalView} />
-    ),
-  };
-  const attendanceTab: PagerTab = {
-    key: "attendance",
-    label: "Attendance",
-    render: () => (
-      <MetricsTab
-        subgroups={subgroups}
-        selectedSubgroup={subgroup}
-        onSelectedSubgroupChange={setSelectedSubgroup}
-        onOpenMember={openEditMember}
-        onOpenPerson={openPerson}
-        rangeWeeks={attendanceWeeks}
-        includeCollaborative={includeCollaborative}
-        weeklyView={weeklyView}
-        sowTabs={sowTabs}
-        sowTab={sowTab}
-        onSowTabChange={setSowTabKey}
-        sowTabView={sowTabView}
-        onSowYearChange={setSowYear}
-      />
-    ),
-  };
-  const tabs: PagerTab[] = isStaff ? [generalTab, attendanceTab] : [generalTab];
-  const activeKey = tabs.some((t) => t.key === active) ? active : "general";
-
-  const floating = (
-    <>
-      {activeKey === "attendance" && isStaff && campusSelected ? (
-        weeklyView?.periods.length ? (
-          <PeriodFab
-            periods={weeklyView.periods}
-            value={weeklyView.period}
-            onChange={(key) => setPeriodByCampus((current) => ({ ...current, [campus]: key }))}
-            sheetTitle={weeklyView.pickerTitle}
-            placeholder={weeklyView.pickerLabel}
-          />
+  return (
+    <InsightsPage
+      view={view}
+      viewKey={`${view?.year}-${view?.campus}`}
+      controls={
+        view ? (
+          <>
+            {tab.campusPicker && view.campuses?.length ? (
+              <CampusChip campuses={view.campuses} value={view.campus ?? null} onChange={setCampus} />
+            ) : null}
+            {view.years.length ? (
+              <PeriodChip
+                periods={view.years}
+                value={String(view.year)}
+                onChange={(key) => setStaffYear(Number(key))}
+                sheetTitle={tab.pickerTitle}
+              />
+            ) : null}
+          </>
         ) : null
-      ) : activeKey === "attendance" && isStaff && sowYearsTab ? (
-        sowTabView?.years.length ? (
-          <PeriodFab
-            periods={sowTabView.years}
-            value={String(sowTabView.year)}
-            onChange={(key) => setSowYear(Number(key))}
-            sheetTitle={sowYearsTab.pickerTitle}
-          />
-        ) : null
-      ) : activeKey === "attendance" && isStaff ? (
-        <AttendanceRangeFab
-          options={rangeOptions ?? []}
-          weeks={attendanceWeeks}
-          onWeeksChange={setAttendanceWeeks}
-          includeCollaborative={includeCollaborative}
-          onCollaborativeChange={setIncludeCollaborative}
+      }
+      onOpenPerson={onOpenPerson}
+      onPickPeriod={(period) => setStaffYear(Number(period))}
+    />
+  );
+}
+
+function WeekliesPage({
+  campuses,
+  campus,
+  opened,
+  onCampusChange,
+  onOpenPerson,
+}: {
+  campuses: string[];
+  campus: string | null;
+  opened: boolean;
+  onCampusChange: (campus: string) => void;
+  onOpenPerson: OpenPerson;
+}) {
+  const [periodByCampus, setPeriodByCampus] = useState<Record<string, string>>({});
+  const view = useQuery(
+    api.weeklyInsights.view,
+    opened && campus ? { subgroup: campus, period: periodByCampus[campus] } : "skip"
+  );
+  return (
+    <InsightsPage
+      view={campus ? view : null}
+      viewKey={`${campus}-${view?.period}`}
+      header={
+        <CampusSelector
+          subgroups={campuses}
+          selected={campus}
+          onSelect={onCampusChange}
+          labelOf={(subgroup) => subgroup}
+          showLabels
         />
-      ) : (
-        <GeneralScopeFab
-          years={generalView?.years ?? []}
-          value={generalScope}
-          onChange={setGeneralScope}
+      }
+      controls={
+        campus && view?.periods.length ? (
+          <PeriodChip
+            periods={view.periods}
+            value={view.period}
+            onChange={(key) => setPeriodByCampus((current) => ({ ...current, [campus]: key }))}
+            sheetTitle={view.pickerTitle}
+            placeholder={view.pickerLabel}
+          />
+        ) : null
+      }
+      onOpenPerson={(personKey) => onOpenPerson(personKey, campus ?? undefined)}
+    />
+  );
+}
+
+function GeneralPage({ opened }: { opened: boolean }) {
+  const [scope, setScope] = useState<GeneralScope>(null);
+  const view = useQuery(api.generalMetrics.view, opened ? { scope, lines: true } : "skip");
+  return (
+    <InsightsPage
+      view={view}
+      controls={
+        <GeneralScopeChip
+          years={view?.years ?? []}
+          value={scope}
+          onChange={setScope}
           recentYears={GENERAL_RECENT_YEARS}
         />
-      )}
-      {activeKey === "general" ? null : <ChartModeFab mode={chartMode} onChange={setChartMode} />}
-    </>
+      }
+    />
   );
+}
+
+export default function InsightsScreen() {
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  const router = useRouter();
+  const me = useQuery(api.directory.me);
+  const subgroups = useQuery(api.events.subgroups);
+  const sowTabs = useQuery(api.sowInsights.tabs, me?.profile ? {} : "skip");
+  const campuses = subgroups?.filter((subgroup) => !isOrgWideSubgroup(subgroup));
+  const [campus, setCampus] = useAttendanceSubgroup(campuses, me?.profile?.assignments);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string[]>([]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- deep-link tab param
+    if (tab) setPicked(tab);
+  }, [tab]);
+
+  if (me === undefined || subgroups === undefined) return <LoadingState />;
+  if (me === null || !me.profile) return <Redirect href={HOME_LINKS.home} />;
+  if (!sowTabs || !campuses) return <LoadingState />;
+
+  const homeCampus = me.profile.assignments.find((a) => a.university && campuses.includes(a.university))?.university;
+  const yearTabs = sowTabs.filter((sowTab) => sowTab.picker === "years");
+  const keys = [...yearTabs.map((sowTab) => sowTab.key), WEEKLIES, GENERAL];
+  const activeKey = picked && keys.includes(picked) ? picked : keys[0];
+  if (!opened.includes(activeKey)) setOpened([...opened, activeKey]);
+  const isOpened = (key: string) => opened.includes(key);
+
+  const openPerson: OpenPerson = (personKey, subgroup) =>
+    router.push({
+      pathname: "/attendance/member/[key]",
+      params: { key: personKey, ...(subgroup ? { subgroup } : {}) },
+    });
+
+  const tabs: PagerTab[] = [
+    ...yearTabs.map((sowTab) => ({
+      key: sowTab.key,
+      label: sowTab.label,
+      render: () => (
+        <SowPage
+          key={sowTab.key}
+          tab={sowTab}
+          opened={isOpened(sowTab.key)}
+          homeCampus={homeCampus ?? null}
+          onOpenPerson={openPerson}
+        />
+      ),
+    })),
+    {
+      key: WEEKLIES,
+      label: "Weeklies",
+      render: () => (
+        <WeekliesPage
+          campuses={campuses}
+          campus={campus}
+          opened={isOpened(WEEKLIES)}
+          onCampusChange={setCampus}
+          onOpenPerson={openPerson}
+        />
+      ),
+    },
+    { key: GENERAL, label: "General", render: () => <GeneralPage opened={isOpened(GENERAL)} /> },
+  ];
 
   return (
-    <ChartModeProvider value={chartMode}>
-      <PagerScreen
-        tabs={tabs}
-        activeKey={activeKey}
-        onActiveKeyChange={setActive}
-        floating={floating}
-        fullWidth
-        header={{ title: "Insights", icon: "stats-chart-outline" }}
-      />
-      <EditMemberSheet
-        visible={memberSheetOpen}
-        onClose={() => setMemberSheetOpen(false)}
-        year={calendarYear}
-        staffYear={year}
-        memberId={memberSheetId}
-        metadataFields={metadata}
-      />
-    </ChartModeProvider>
+    <PagerScreen
+      tabs={tabs}
+      activeKey={activeKey}
+      onActiveKeyChange={setPicked}
+      fullWidth
+      header={{ title: "Insights", icon: "stats-chart-outline" }}
+    />
   );
 }
