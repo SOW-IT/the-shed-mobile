@@ -120,13 +120,13 @@ describe("the Mage's layer 3 in the tree", () => {
     expect(classLearnedOf(undefined, undefined, "mage", [{ id: "twinclaw", level: 5 }, { id: "tripleclaw", level: 5 }, { id: "pyroblast", level: 2 }])).toEqual([{ id: "twinclaw", level: 5 }, { id: "tripleclaw", level: 5 }]);
   });
 
-  test("every class can spend 60 points now, a whole path under each of its four skills (Arcane Orb from PR 7, Hawk Companion from PR 8, Shadow Clone from PR 9, Leap from PR 10)", () => {
-    expect(jobPointsToSpend(75, "mage", [])).toBe(60);
-    expect(jobPointsToSpend(75, "archer", [])).toBe(60);
-    expect(jobPointsToSpend(75, "rogue", [])).toBe(60);
-    expect(jobPointsToSpend(75, "warrior", [])).toBe(60);
+  test("every class can spend all 68 points, a whole path under each of its four skills (Arcane Orb from PR 7, Hawk Companion from PR 8, Shadow Clone from PR 9, Leap from PR 10)", () => {
+    expect(jobPointsToSpend(75, "mage", [])).toBe(68);
+    expect(jobPointsToSpend(75, "archer", [])).toBe(68);
+    expect(jobPointsToSpend(75, "rogue", [])).toBe(68);
+    expect(jobPointsToSpend(75, "warrior", [])).toBe(68);
     const twoLayers: LearnedJobSkills = [...taking("pyroblast", 5), ...taking("singularity", 5)];
-    expect(jobPointsToSpend(75, "mage", twoLayers)).toBe(30);
+    expect(jobPointsToSpend(75, "mage", twoLayers)).toBe(38);
   });
 
   test("older phones know a layer 3 by its upgrade, and by its skill when they can't draw the upgrade either", () => {
