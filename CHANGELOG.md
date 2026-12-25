@@ -8,6 +8,17 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.276] - 2026-12-25
+
+### Fixed
+- **Long lists no longer stop partway.** Older completed requests couldn't be reached on a big monitor, and a filtered Audit or Events list in Attendance could stop at a spinner. Those two now have a Load more button.
+- **The tests on `main` pass again.** One asked the map layout check to visit The Terraces, which are not open yet.
+
+## [2.17.275] - 2026-12-25
+
+### Changed
+- **Deleting your account also deletes the grievances you raised.** Their history and the notifications about them go too. Ones you sent without signing in stay.
+
 ## [2.17.274] - 2026-12-25
 
 ### Changed
