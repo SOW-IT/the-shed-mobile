@@ -5,10 +5,11 @@ import { Id } from "../../../../convex/_generated/dataModel";
 
 export default function DevotionalGroupPage() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, sharing } = useLocalSearchParams<{ id?: string; sharing?: string }>();
   return (
     <DevotionalGroupScreen
       groupId={(id ?? "") as Id<"devotionalGroups">}
+      openSharing={sharing === "1"}
       onBack={() => backOr(router, "/devotionals?tab=groups")}
     />
   );

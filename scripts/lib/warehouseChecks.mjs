@@ -34,6 +34,7 @@ export const SHRINKABLE_TABLES = {
   // Caches rebuilt from other tables
   attendanceMetricsSnapshots: "rebuilt nightly for SOW and on Saturdays for the campuses (attendanceMetrics.writeSnapshots)",
   campusAttendanceSnapshots: "rebuilt by generalMetrics.recomputeCampusWeeklyAttendance",
+  sowEvents: "kept in step with the events, and rebuilt weekly (sowEvents.keepSowEvents)",
   staffTrendsSnapshots: "rebuilt by generalMetrics.recomputeStaffTrends",
   rosterHistorySnapshots: "rebuilt by rosterHistory.rebuild",
   weeklyCategories: "rebuilt nightly (weeklyInsights.saveIndex)",

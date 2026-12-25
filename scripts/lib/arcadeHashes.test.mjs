@@ -3,7 +3,8 @@ import { PNG } from "pngjs";
 import { expect, test } from "vitest";
 import hashes from "./arcadeHashes.json";
 import { arcadeHashes } from "./arcadeHashes.mjs";
-import { hexRgb, slicer } from "../../src/world/palette";
+import { garden, hexRgb, slicer } from "../../src/world/palette";
+import { worldColours } from "../../src/worldColours";
 
 test("arcade paintings match their recipe and files (node scripts/arcade-art.mjs)", () => {
   expect(arcadeHashes()).toEqual(hashes);
@@ -100,4 +101,35 @@ test("a Slicer piece whose picture hasn't loaded has an edge that shows all over
   const image = pixels("slicer-sky");
   const faintest = Math.min(...[0, 0.25, 0.5, 0.75].flatMap((at) => column(image, Math.floor(at * image.width)).map((p) => contrast(edge, luminance(p)))));
   expect(faintest).toBeGreaterThanOrEqual(3);
+});
+
+const lightOf = (hex) => luminance([16, 8, 0].map((shift) => (hexRgb(hex) >> shift) & 255));
+
+const { tiles, beyond } = worldColours.doubles;
+test.each([...tiles.map((tile) => [tile.value, tile]), ["beyond", beyond]])("the number on Doubles' %s tile stands out from its colour", (_, { bg, text }) => {
+  // Large text needs 3:1.
+  expect(contrast(lightOf(text), lightOf(bg))).toBeGreaterThan(3);
+});
+
+test("what's on Snakes' lawn has an edge or a patch of earth that shows on both its greens", () => {
+  // All read from the pictures: two squares side by side, each by its commonest shade.
+  const lawn = pixels("snakes-garden");
+  const shade = (nth) => {
+    const [size, wall] = [27 * 2, 19.5 * 2];
+    const seen = Array.from({ length: size * size }, (_, i) => {
+      const at = (Math.floor(wall + 3 * size + Math.floor(i / size)) * lawn.width + Math.floor(wall + nth * size + (i % size))) * 4;
+      return luminance(lawn.data.subarray(at, at + 3));
+    });
+    return seen.sort((a, b) => a - b)[Math.floor(seen.length / 2)];
+  };
+  const greens = [shade(3), shade(4)];
+  expect(contrast(...greens)).toBeGreaterThan(1.05);
+  // The soil's commonest shade across its middle: it has darker and paler crumbs.
+  const soil = pixels("snakes-soil");
+  const across = Array.from({ length: Math.round(soil.width * 0.7) }, (_, i) => luminance(column(soil, Math.round(soil.width * 0.15) + i)[soil.height / 2])).sort((x, y) => x - y);
+  const earth = across[Math.floor(across.length / 2)];
+  for (const green of greens) {
+    expect(contrast(lightOf(garden.ink), green)).toBeGreaterThan(4.5);
+    expect(contrast(earth, green)).toBeGreaterThan(3);
+  }
 });

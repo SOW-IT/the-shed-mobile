@@ -1,20 +1,19 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ReactNode, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Btn, Sheet } from "@/components/ui";
+import { Sheet } from "@/components/ui";
 import { spokenState } from "@/components/ui/spokenState";
+import { subgroupLabel } from "../../../shared/rollcall";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 
-type AttendanceRangeOption = { weeks: number; label: string; isDefault?: boolean };
+const ALL_CAMPUSES = "All campuses";
 
-function SelectorFab({
+function SelectorChip({
   label,
-  icon = "options-outline",
   sheetTitle,
   children,
 }: {
   label: string;
-  icon?: keyof typeof Ionicons.glyphMap;
   sheetTitle: string;
   children: (close: () => void) => ReactNode;
 }) {
@@ -28,16 +27,13 @@ function SelectorFab({
         accessibilityLabel={`${sheetTitle}: ${label}`}
         onPress={() => setOpen(true)}
         style={({ pressed }) => [
-          styles.fab,
-          styles.fabRight,
+          styles.chip,
           t.surfaceEdge,
-          { backgroundColor: t.primary, opacity: pressed ? 0.85 : 1 },
+          { backgroundColor: t.card, opacity: pressed ? 0.7 : 1 },
         ]}
       >
-        <Ionicons name={icon} size={16} color={t.onPrimary} />
-        <Text style={[typography.caption, { color: t.onPrimary, fontWeight: "800" }]}>
-          {label}
-        </Text>
+        <Text style={[typography.caption, { color: t.text, fontWeight: "800" }]}>{label}</Text>
+        <Ionicons name="chevron-down" size={16} color={t.muted} />
       </Pressable>
       <Sheet visible={open} onClose={close} title={sheetTitle}>
         {children(close)}
@@ -75,53 +71,6 @@ function OptionRow({
   );
 }
 
-export function AttendanceRangeFab({
-  options,
-  weeks,
-  onWeeksChange,
-  includeCollaborative,
-  onCollaborativeChange,
-}: {
-  options: AttendanceRangeOption[];
-  weeks: number;
-  onWeeksChange: (weeks: number) => void;
-  includeCollaborative: boolean;
-  onCollaborativeChange: (value: boolean) => void;
-}) {
-  const t = useAppTheme();
-  const label = options.find((o) => o.weeks === weeks)?.label ?? "Range";
-  return (
-    <SelectorFab icon="calendar-outline" label={label} sheetTitle="Time range">
-      {(close) => (
-        <View style={{ gap: spacing.sm }}>
-          {options.map((option) => (
-            <OptionRow
-              key={option.weeks}
-              label={option.label}
-              selected={option.weeks === weeks}
-              onPress={() => onWeeksChange(option.weeks)}
-            />
-          ))}
-          <Pressable
-            accessibilityRole="switch"
-            {...spokenState({ checked: includeCollaborative })}
-            onPress={() => onCollaborativeChange(!includeCollaborative)}
-            style={styles.toggleRow}
-          >
-            <Ionicons
-              name={includeCollaborative ? "checkbox" : "square-outline"}
-              size={20}
-              color={includeCollaborative ? t.primary : t.muted}
-            />
-            <Text style={[typography.body, { color: t.text }]}>Collaborative events</Text>
-          </Pressable>
-          <Btn title="Done" onPress={close} />
-        </View>
-      )}
-    </SelectorFab>
-  );
-}
-
 type PickerPeriod = {
   key: string;
   label: string;
@@ -131,7 +80,7 @@ type PickerPeriod = {
   slot?: number;
 };
 
-export function PeriodFab({
+export function PeriodChip({
   periods,
   value,
   onChange,
@@ -150,7 +99,7 @@ export function PeriodFab({
   const years = [...new Set(periods.map((p) => p.group!))];
   const columns = Math.max(0, ...periods.map((p) => p.slot ?? 0));
   return (
-    <SelectorFab icon="calendar-outline" label={label} sheetTitle={sheetTitle}>
+    <SelectorChip label={label} sheetTitle={sheetTitle}>
       {(close) => {
         const pick = (key: string) => {
           onChange(key);
@@ -218,46 +167,43 @@ export function PeriodFab({
           </View>
         );
       }}
-    </SelectorFab>
+    </SelectorChip>
   );
 }
 
-export function ChartModeFab({
-  mode,
+export function CampusChip({
+  campuses,
+  value,
   onChange,
 }: {
-  mode: "bar" | "line";
-  onChange: (mode: "bar" | "line") => void;
+  campuses: string[];
+  value: string | null;
+  onChange: (campus: string | null) => void;
 }) {
-  const t = useAppTheme();
-  const isLine = mode === "line";
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Chart style: ${isLine ? "lines" : "bars"}. Switch to ${isLine ? "bars" : "lines"}`}
-      onPress={() => onChange(isLine ? "bar" : "line")}
-      style={({ pressed }) => [
-        styles.fab,
-        styles.fabLeft,
-        t.surfaceEdge,
-        { backgroundColor: t.card, opacity: pressed ? 0.85 : 1 },
-      ]}
-    >
-      <Ionicons
-        name={isLine ? "analytics-outline" : "bar-chart-outline"}
-        size={16}
-        color={t.text}
-      />
-      <Text style={[typography.caption, { color: t.text, fontWeight: "800" }]}>
-        {isLine ? "Lines" : "Bars"}
-      </Text>
-    </Pressable>
+    <SelectorChip label={value ? subgroupLabel(value) : ALL_CAMPUSES} sheetTitle="Campus">
+      {(close) => (
+        <View style={{ gap: spacing.sm }}>
+          {[null, ...campuses].map((campus) => (
+            <OptionRow
+              key={campus ?? "all"}
+              label={campus ?? ALL_CAMPUSES}
+              selected={campus === value}
+              onPress={() => {
+                onChange(campus);
+                close();
+              }}
+            />
+          ))}
+        </View>
+      )}
+    </SelectorChip>
   );
 }
 
 export type GeneralScope = number | null | "all";
 
-export function GeneralScopeFab({
+export function GeneralScopeChip({
   years,
   value,
   onChange,
@@ -270,12 +216,12 @@ export function GeneralScopeFab({
 }) {
   const label =
     value === null
-      ? `Last ${recentYears}y`
+      ? `Last ${recentYears} years`
       : value === "all"
         ? "All history"
         : String(value);
   return (
-    <SelectorFab icon="stats-chart-outline" label={label} sheetTitle="Compare">
+    <SelectorChip label={label} sheetTitle="Compare">
       {(close) => (
         <View style={{ gap: spacing.sm }}>
           <OptionRow
@@ -311,7 +257,7 @@ export function GeneralScopeFab({
           })}
         </View>
       )}
-    </SelectorFab>
+    </SelectorChip>
   );
 }
 
@@ -329,23 +275,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     paddingHorizontal: 4,
   },
-  fab: {
-    position: "absolute",
-    bottom: spacing.md,
+  chip: {
     minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
+    gap: 4,
+    paddingHorizontal: 11,
     borderRadius: radius.full,
-    zIndex: 20,
-  },
-  fabRight: {
-    right: spacing.lg,
-  },
-  fabLeft: {
-    left: spacing.lg,
   },
   optionRow: {
     flexDirection: "row",
@@ -354,13 +290,5 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 14,
     borderRadius: radius.md,
-  },
-  toggleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 2,
-    marginTop: spacing.xs,
   },
 });

@@ -30,6 +30,7 @@ import {
   Btn,
   Card,
   ConfirmDialog,
+  EmptyState,
   ErrorBanner,
   errorMessage,
   FadeInView,
@@ -291,7 +292,7 @@ export const ProfileView = ({
   const router = useRouter();
   const goBack = () => backOr(router, "/org");
 
-  if (profile === undefined) {
+  if (profile === undefined || (profile === null && me === undefined)) {
     return (
       <ProfileFrame asTab={asTab} onBack={goBack}>
         <LoadingState />
@@ -301,7 +302,15 @@ export const ProfileView = ({
   if (profile === null) {
     return (
       <ProfileFrame asTab={asTab} onBack={goBack}>
-        <SignInPrompt what="page" />
+        {email && me ? (
+          <EmptyState
+            icon="lock-closed-outline"
+            title="Staff only"
+            message="Only people with a staff role this year can open someone else's profile."
+          />
+        ) : (
+          <SignInPrompt what="page" />
+        )}
         {email ? null : <VersionText />}
         {email ? null : <AppUpdateButton />}
       </ProfileFrame>

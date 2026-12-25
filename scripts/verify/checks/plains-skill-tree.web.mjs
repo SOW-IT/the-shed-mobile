@@ -18,6 +18,7 @@ import { failureLine } from "../../lib/checkError.mjs";
 import { person, SKILLS_CLASSED, UPGRADE_CASTER, UPGRADE_CHOOSERS, UPGRADE_LOCKED } from "../../lib/sweepSeedData.mjs";
 import { settledTop } from "../../lib/settledTop.mjs";
 import { installPlainsScale } from "../../lib/plainsZoom.mjs";
+import { upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
 import { arrowKeys, headFor, pathTo } from "../../lib/plainsWalk.mjs";
 
 const arg = (name) => {
@@ -137,14 +138,7 @@ const below = async (page, upgrade, from) => {
 
 const roomTime = (page, at) => page.waitForFunction((at) => window.seen.now >= at, at);
 const now = (page) => page.evaluate(() => window.seen.now);
-/** Which way ArrowUp walks on this camera: a short step tells. */
-const upIsMinusZ = async (page) => {
-  const before = await page.evaluate(() => window.seen.me.z);
-  await page.keyboard.down("ArrowUp");
-  await page.waitForFunction((z) => Math.abs(window.seen.me.z - z) > 0.2, before, { timeout: 5000 });
-  await page.keyboard.up("ArrowUp");
-  return (await page.evaluate(() => window.seen.me.z)) < before;
-};
+
 const stepWith = async (page, keys) => {
   for (const key of keys) await page.keyboard.down(key);
   await roomTime(page, (await now(page)) + STEP_MS);

@@ -6,6 +6,7 @@ import { ADMIN, UNSW, YEAR, asUser, seeded, type T } from "../test/convexFixture
 
 const DANIEL = "daniel.kim@sow.org.au";
 const DANA = "dana.lee@sow.org.au";
+const GUEST = "gus@gmail.com";
 const KIMBERLY = "kimberly.ong@sow.org.au";
 
 async function setup() {
@@ -51,6 +52,12 @@ const found = async (t: T, query: string, as?: string | null) =>
   (await search(t, query, as)).results.map((r) => `${r.year} ${r.email}`);
 
 describe("searchAllYears", () => {
+  test("finds nobody signed out", async () => {
+    const t = await setup();
+    expect(await search(t, "daniel", null)).toEqual({ results: [], more: false });
+    expect((await search(t, "daniel", GUEST)).results).not.toEqual([]);
+  });
+
   test("lists every year a person appears, newest first, with that year's role and team", async () => {
     const t = await setup();
     await t.run((ctx) => ctx.db.insert("users", { email: DANIEL, name: "Daniel Kim" }));
@@ -188,7 +195,7 @@ describe("searchAllYears", () => {
 describe("without a staff profile", () => {
   const APPLE = "relay@privaterelay.appleid.com";
 
-  test.each([null, APPLE])("%s finds the same people, with ids in place of emails", async (as) => {
+  test.each([GUEST, APPLE])("%s finds the same people, with ids in place of emails", async (as) => {
     const t = await setup();
     const theirs = await search(t, "kim", as);
     const staffs = await search(t, "kim");
@@ -206,10 +213,10 @@ describe("without a staff profile", () => {
       await ctx.db.insert("divisions", { year: YEAR - 1, name: "Governance" });
       await ctx.db.insert("departments", { year: YEAR - 1, name: "Finance", division: "Governance" });
     });
-    const { results } = await search(t, "daniel", null);
+    const { results } = await search(t, "daniel", GUEST);
     expect(results.map((r) => r.year)).toEqual([YEAR, YEAR - 1, YEAR - 2]);
     for (const { email, year } of results) {
-      const chart = await t.query(api.directory.orgChart, { year });
+      const chart = await asUser(t, GUEST).query(api.directory.orgChart, { year });
       expect(orgPeopleCount(focusOrgChart(chart, email))).toBe(1);
     }
   });
@@ -217,7 +224,7 @@ describe("without a staff profile", () => {
   test("search goes by name, role and team only", async () => {
     const t = await setup();
     for (const query of [DANIEL, "daniel.k", "sow.org", "@"]) {
-      expect((await search(t, query, null)).results).toEqual([]);
+      expect((await search(t, query, GUEST)).results).toEqual([]);
     }
     expect(await found(t, "daniel.k")).toHaveLength(3);
   });
@@ -232,7 +239,7 @@ describe("without a staff profile", () => {
         searchText: "nameless@sow.org.au Staff Archive",
       })
     );
-    expect((await search(t, "archive", null)).results.map((r) => r.name)).toEqual(["SOW staff"]);
+    expect((await search(t, "archive", GUEST)).results.map((r) => r.name)).toEqual(["SOW staff"]);
   });
 });
 

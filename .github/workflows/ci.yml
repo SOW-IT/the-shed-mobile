@@ -11,6 +11,8 @@ on:
     types: [checks_requested]
   push:
     branches: [main]
+  schedule:
+    - cron: "23 5,17 * * *"
 
 permissions:
   contents: read
@@ -21,7 +23,6 @@ permissions:
 # each release's `ci` waited for the sweep of the one before it, and GitHub
 # drops all but the newest queued run: on 24 and 25 Dec 2026 `ci` started up to
 # 71 minutes after its commit, and 2 of 19 releases reached phones in ten hours.
-# Only main's sweep queues now (the sweep job's own concurrency).
 concurrency:
   group: >-
     ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'push' && format('-{0}', github.sha) || '' }}
@@ -89,11 +90,14 @@ jobs:
     if: ${{ !(cancelled() && github.event_name != 'push') && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # The commit before a pull request's merge.
+      BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The commit before a PR's merge, for the games it changes.
+          # The commit before a PR's merge, for the tests it can change.
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -102,7 +106,15 @@ jobs:
       - id: install
         run: npm ci
         timeout-minutes: 6
-      # Lint (whole repo, warnings fail), the Expo versions against the SDK,
+      # A pull request runs the tests it can change (scripts/lib/ciUnits.mjs):
+      # 48 of 112 PRs changed nothing in convex/ or shared/, and ran all their
+      # tests, 60% of the test time (25 Dec 2026). Without a plan, the steps
+      # below run everything.
+      - name: Plan the unit tests
+        id: units
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node scripts/ci-units.mjs plan
+      # Lint (warnings fail), the Expo versions against the SDK,
       # knip (no unused files, exports or dependencies) and the typecheck run
       # in the background while the unit tests run (scripts/ci-alongside.mjs):
       # the runner has four cores, and one after another they made `ci` the
@@ -112,7 +124,7 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: >-
           node scripts/ci-alongside.mjs start
-          "npx eslint . --max-warnings 0 --concurrency auto"
+          "node scripts/ci-units.mjs lint"
           "EXPO_OFFLINE=1 npx expo install --check"
           "npx knip"
           "npx tsc --noEmit"
@@ -129,12 +141,12 @@ jobs:
       # A suite that outgrows a limit stops CI and gets looked at, as #1041's
       # nearly did at 12 minutes.
       - name: Unit tests, with the coverage thresholds
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.units.outputs.backend != 'false' }}
         run: npx vitest run --coverage --tagsFilter='!simulation' --exclude 'src/**' --exclude 'scripts/**'
         timeout-minutes: 8
-      - name: Unit tests in src and scripts, without coverage
+      - name: Unit tests, without coverage
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npx vitest run --tagsFilter='!simulation' --exclude 'convex/**' --exclude 'shared/**'
+        run: node scripts/ci-units.mjs test
         timeout-minutes: 5
       # Only the files that carry the tag, as loading every other one to find
       # none takes longer than the games do. A test that reads a file it
@@ -185,11 +197,11 @@ jobs:
         with:
           node-version: 22
       # A merge group sweeps what the queued PRs change since the main it was
-      # built on (each PR already swept its own screens; the push to main
-      # after the merge sweeps every screen). The repo is public, so fetching
-      # that commit needs no credentials.
+      # built on (each PR already swept its own screens). The repo is public,
+      # so fetching that commit needs no credentials.
       - name: Plan web sweep
         id: sweep
+        if: github.event_name != 'push'
         env:
           EVENT: ${{ github.event_name }}
           QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
@@ -216,17 +228,8 @@ jobs:
     if: ${{ !cancelled() && needs.plan.outputs.run == 'true' && needs.plan.outputs.covers-sweep != 'true' }}
     runs-on: ubuntu-latest
     # Over the sum of the steps' own limits, so a stuck step is what times out.
-    # A step's timeout is a failure; the job's is "cancelled", which on main
-    # reads as replaced by a newer commit (the Web sweep job's `if`).
+    # A step's timeout is a failure; the job's is "cancelled".
     timeout-minutes: 60
-    # On main each shard has one running and one waiting, and a later arrival
-    # takes the waiting place. In a burst of merges a commit can so get some of
-    # its shards or none, and only the last is sure of a whole sweep. Nothing
-    # deploys on the sweep's word. A pull request's shards never wait for
-    # another run's.
-    concurrency:
-      group: sweep-${{ github.event_name == 'push' && 'main' || github.run_id }}-${{ matrix.shard }}
-      cancel-in-progress: false
     strategy:
       # Every shard finishes, so one run lists every broken screen.
       fail-fast: false
@@ -255,7 +258,7 @@ jobs:
         with:
           path: /tmp/metro-cache
           key: metro-web-${{ runner.os }}-${{ hashFiles('package-lock.json', 'babel.config.js') }}
-          restore-keys: ${{ github.event_name != 'push' && format('metro-web-{0}-', runner.os) || '' }}
+          restore-keys: ${{ github.ref != 'refs/heads/main' && format('metro-web-{0}-', runner.os) || '' }}
       - name: Restore the local Convex backend binary
         id: convex-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -322,6 +325,35 @@ jobs:
           fi
         # 17 to 21 minutes on 24 and 25 Dec 2026.
         timeout-minutes: 25
+      # What Verify web's builds of the app start from (verify-shard): once a
+      # day, as a build fetches again only the files that changed since. From
+      # nothing each time, or it would only ever grow.
+      - name: Name today's web build cache
+        id: web-build
+        if: ${{ !cancelled() && matrix.shard == 1 && github.ref == 'refs/heads/main' }}
+        run: node scripts/ci-web-cache.mjs key
+      - name: See whether it's saved already
+        id: web-build-cache
+        if: ${{ !cancelled() && steps.web-build.outcome == 'success' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/web-build/metro-cache
+          key: ${{ steps.web-build.outputs.key }}
+          lookup-only: true
+      - name: Build the web app for its cache
+        id: web-build-fill
+        if: ${{ !cancelled() && steps.web-build-cache.outcome == 'success' && steps.web-build-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        env:
+          WEB_BUILD_CACHE: /tmp/web-build
+        run: node scripts/ci-web-cache.mjs fill
+        timeout-minutes: 6
+      - name: Save the web build's cache
+        if: ${{ !cancelled() && steps.web-build-fill.outcome == 'success' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/web-build/metro-cache
+          key: ${{ steps.web-build.outputs.key }}
       - name: Save Metro's cache
         if: always() && matrix.shard == 1 && steps.metro-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -350,12 +382,10 @@ jobs:
   web-sweep:
     name: Web sweep (affected screens on PRs, every screen on main)
     needs: [main-gate, ci, plan, sweep, verify-shard]
-    # On main, skipped when a newer commit's sweep took this one's place (or
-    # someone cancelled it): it isn't a broken screen. A shard that ran out of
-    # time failed, and shows red. A pull request's cancelled sweep still fails:
+    # A pull request's cancelled sweep still fails:
     # the ruleset takes a skipped check for a pass, so without always() a run
     # someone cancelled would let its PR merge.
-    if: ${{ always() && needs.main-gate.outputs.run != 'false' && !(github.event_name == 'push' && needs.sweep.result == 'cancelled') }}
+    if: ${{ always() && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -396,6 +426,17 @@ jobs:
         env:
           VERIFY_SHARDS: ${{ needs.plan.outputs.verify-shards }}
         run: node scripts/verify-ci.mjs sweep --dir verify-shards
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: failure() && github.event_name == 'schedule'
+        with:
+          persist-credentials: false
+      - name: Post main's failed sweep to Google Chat
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+        run: node scripts/chat-notify.mjs main-sweep
 
   # The web half of scripts/verify.mjs, so nobody has to run it on the Mac:
   # the touched areas' checks (scripts/verify/checks/*.web.mjs) and their
@@ -417,6 +458,7 @@ jobs:
       CI: "1"
       # The runner starts empty, so there is nothing to clear.
       VERIFY_KEEP_METRO_CACHE: "1"
+      WEB_BUILD_CACHE: /tmp/web-build
     steps:
       # The PR merged with its base, as the sweep tests it; HEAD^1 is the base
       # that the before screenshots are rendered from.
@@ -428,8 +470,21 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      # The sweep's cache, read only: its first shard saves it. Metro's is no use here: these jobs build the app
-      # (verify --built), and Metro keeps a build's files apart from the development server's.
+      # main's cache of a build of the app (its sweep's first shard saves one a
+      # day): with it the build takes seconds, where from nothing it held every
+      # check up for 80 s or more. Metro keeps a build's files apart from the
+      # development server's, so the sweep's own cache is no use here.
+      - name: Name the web build's cache
+        id: web-build
+        run: node scripts/ci-web-cache.mjs key
+      - name: Restore the web build's cache
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/web-build/metro-cache
+          key: ${{ steps.web-build.outputs.key }}
+          restore-keys: ${{ steps.web-build.outputs.prefix }}
+      # The sweep's cache, read only: its first shard saves it.
       - name: Restore the local Convex backend binary
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

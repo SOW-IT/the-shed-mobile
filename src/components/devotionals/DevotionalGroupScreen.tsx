@@ -41,6 +41,7 @@ import { GroupFormSheet, type GroupFormValues } from "./GroupFormSheet";
 import { GroupSettingsSheet } from "./GroupSettingsSheet";
 import { InviteMembersSheet } from "./InviteMembersSheet";
 import { PokeGroupSheet } from "./PokeGroupSheet";
+import { SharingSettingsSheet } from "./SharingSettingsSheet";
 
 const WEEKDAYS = [
   { key: "mon", label: "M" },
@@ -88,9 +89,12 @@ const LEGEND = [
 
 export const DevotionalGroupScreen = ({
   groupId,
+  openSharing = false,
   onBack,
 }: {
   groupId: Id<"devotionalGroups">;
+  /** Opened from a notice about the group's level: show where this person picks their own. */
+  openSharing?: boolean;
   onBack: () => void;
 }) => {
   const t = useAppTheme();
@@ -109,6 +113,7 @@ export const DevotionalGroupScreen = ({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [pokeOpen, setPokeOpen] = useState(false);
+  const [sharingClosed, setSharingClosed] = useState(!openSharing);
   const [now, setNow] = useState(() => Date.now());
   const [responding, setResponding] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -317,6 +322,7 @@ export const DevotionalGroupScreen = ({
   const asksForMore = wouldShare !== group.effectiveMyLevel;
   const shareMore = async () => {
     setError(null);
+    setSharingClosed(true);
     setResponding(true);
     try {
       await agreeToSharing({ groupId, sharingLevel: wouldShare });
@@ -764,6 +770,13 @@ export const DevotionalGroupScreen = ({
         }}
         onSubmit={handleEdit}
         onClose={() => setEditOpen(false)}
+      />
+
+      {/* When the group asks for more, the card at the top is the choice. */}
+      <SharingSettingsSheet
+        visible={!sharingClosed && !asksForMore}
+        personalLevel={group.personalSharingLevel}
+        onClose={() => setSharingClosed(true)}
       />
 
       <PokeGroupSheet

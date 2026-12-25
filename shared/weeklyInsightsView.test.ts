@@ -75,13 +75,12 @@ describe("people list", () => {
     expect(ben).toMatchObject({
       tags: ["newcomer", "noCampus"],
       category: { label: "Newcomer" },
-      primary: "1/4 (25%)",
+      primary: "1 of 4",
       secondary: "Last came T1W1 (18 Feb)",
       warning: "No campus set",
     });
     expect(rows.find((r) => r.key === "Di")!.secondary).toBe("Last came T1W3 (5 Mar 2025)");
-    const block = peopleBlock("Everyone", rows, "sub");
-    expect(block).toMatchObject({ type: "people", subtitle: "sub" });
+    const block = peopleBlock("Everyone", rows);
     if (block.type !== "people") throw new Error();
     expect(block.filters.map((f) => f.key)).toEqual(["newcomer", "regular", "visitor", "staff", "noCampus"]);
     expect(peopleBlock("x", []).type === "people" && (peopleBlock("x", []) as { filters: unknown[] }).filters).toEqual([]);
@@ -97,13 +96,17 @@ describe("people list", () => {
   });
 
   test("helpers", () => {
-    expect(pill("leader")).toEqual({ label: "Leader", colour: "#DC2626" });
+    expect(pill("leader")).toEqual({ label: "Leader", colour: "#0F766E" });
     expect(dateText(wed(2026, 3, 4), 2026)).toBe("4 Mar");
     expect(dateText(wed(2025, 3, 4), 2026)).toBe("4 Mar 2025");
   });
 });
 
 describe("follow-ups", () => {
+  test("no visitors, no Visitors list", () => {
+    expect(followUpBlocks([], 2026).map((b) => "title" in b && b.title)).toEqual(["Needs follow-up"]);
+  });
+
   test("groups the lists and leaves empty groups out", () => {
     const [needs, visitors] = followUpBlocks(
       [
@@ -125,7 +128,7 @@ describe("follow-ups", () => {
 
 describe("cards", () => {
   const s: PeriodSummary = { weeklies: 4, weeklyAvg: 10, people: 20, regulars: 5, newcomers: 4, newcomersStayed: 2, campusShare: 0.8 };
-  test("compare with last year in % for counts and points for shares", () => {
+  test("compare with last year in %, and say how many newcomers came back", () => {
     const cards = summaryCards(s, { ...s, weeklyAvg: 8, people: 20, regulars: 10, newcomers: 0, campusShare: 0.85 });
     const byLabel = Object.fromEntries(cards.map((card) => [card.label, card]));
     expect(byLabel["Weeklies average"]).toMatchObject({ value: "10", delta: { text: "+25%", direction: "up" }, hint: "vs 8" });
@@ -134,8 +137,7 @@ describe("cards", () => {
     expect(byLabel.People.delta).toEqual({ text: "0%", direction: "flat" });
     expect(byLabel.Regulars.delta).toEqual({ text: "-50%", direction: "down" });
     expect(byLabel.Newcomers.delta).toBeUndefined();
-    expect(byLabel["Newcomers who stayed"]).toMatchObject({ value: "50%", hint: "2 of 4 came back", delta: undefined });
-    expect(byLabel["Campus share"]).toMatchObject({ value: "80%", delta: { text: "-5 pts", direction: "down" } });
+    expect(byLabel.Newcomers).toMatchObject({ value: "4", hint: "2 came back" });
   });
 
   test("the (i) follows the jointWeeklies setting", () => {
@@ -149,13 +151,11 @@ describe("cards", () => {
   test("with nothing to compare, or nothing yet", () => {
     const empty: PeriodSummary = { weeklies: 0, weeklyAvg: null, people: 0, regulars: 0, newcomers: 0, newcomersStayed: 0, campusShare: null };
     const cards = summaryCards(empty, null);
-    expect(cards.map((card) => card.value)).toEqual(["–", "0", "0", "0", "–", "–"]);
+    expect(cards.map((card) => card.value)).toEqual(["–", "0", "0", "0"]);
     expect(cards.every((card) => card.delta === undefined && card.hint === undefined)).toBe(true);
-    const up = summaryCards({ ...s, campusShare: 0.9 }, { ...s, newcomersStayed: 1, weeklyAvg: null });
-    expect(up.find((card) => card.label === "Campus share")!.delta!.direction).toBe("up");
-    expect(up.find((card) => card.label === "Newcomers who stayed")!.delta!.text).toBe("+25 pts");
+    const up = summaryCards({ ...s, newcomers: 0 }, { ...s, weeklyAvg: null });
+    expect(up.find((card) => card.label === "Newcomers")!.hint).toBe("vs 4");
     expect(up.find((card) => card.label === "Weeklies average")!.hint).toBeUndefined();
-    expect(summaryCards(s, s).find((card) => card.label === "Campus share")!.delta!.direction).toBe("flat");
   });
 });
 
@@ -169,7 +169,6 @@ describe("term view", () => {
       running: true,
       followUps: followUps(terms, result.rows, c),
     });
-    expect(blocks[1]).toEqual({ type: "caption", text: "T1 2026: 4 weeklies so far, compared with T1 2025 up to week 4." });
     const cards = byType(blocks, "cards")[0].cards;
     expect(cards[0].hint).toBe("vs 2");
     expect(cards[0].info!.body).toBe(
@@ -177,31 +176,27 @@ describe("term view", () => {
     );
     expect(cards[1].info!.body).toMatch(/Mega and combined weeklies aren't counted\. Compared with T1 2025 up to week 4/);
     expect(byType(blocks, "multiBars")[0]).toMatchObject({
-      subtitle: "Against T1 2025 up to week 4",
-      legend: [{ label: "T1 2026" }, { label: "T1 2025", colour: "#9CA3AFA6" }],
+      stacked: true,
+      line: { values: [2, 2, 2, null] },
     });
-    expect(byType(blocks, "followUpGroups")).toHaveLength(2);
+    expect(byType(blocks, "multiBars")[0].legend.at(-1)).toMatchObject({ label: "T1 2025", shape: "line" });
     const charts = byType(blocks, "multiBars");
-    expect(charts.map((b) => b.title)).toEqual(["Week by week", "Who came each week"]);
-    expect(blocks.slice(2).map((b) => b.type)).toEqual([
-      "heading",
+    expect(charts.map((b) => b.title)).toEqual(["Who came each week"]);
+    expect(blocks.map((b) => b.type)).toEqual([
       "cards",
-      "multiBars",
-      "heading",
-      "cards",
-      "multiBars",
       "followUpGroups",
       "followUpGroups",
+      "multiBars",
+      "cards",
       "people",
+      "updated",
     ]);
-    expect(byType(blocks, "heading").map((h) => h.text)).toEqual(["Turnout", "Who came"]);
     expect(byType(blocks, "cards").map((b) => b.cards.map((c) => c.label))).toEqual([
       ["Weeklies average", "People"],
-      ["Regulars", "Newcomers", "Newcomers who stayed", "Campus share"],
+      ["Regulars", "Newcomers"],
     ]);
     expect(charts[0].points.map((p) => p.label)).toEqual(["W1", "W2", "W3", "W4"]);
-    expect(charts[0].points[3].segments.map((sg) => sg.value)).toEqual([1, 0]);
-    expect(byType(blocks, "people")[0].subtitle).toBe("Everyone who came in T1 2026 or the term before.");
+    expect(charts[0].points[3].segments.reduce((n, sg) => n + sg.value, 0)).toBe(1);
   });
 
   test("a semester campus says semester, not term", () => {
@@ -213,10 +208,7 @@ describe("term view", () => {
       running: true,
       followUps: null,
     });
-    expect(byType(blocks, "people")[0].subtitle).toBe("Everyone who came in T1 2026 or the semester before.");
     expect(byType(blocks, "cards")[0].cards[0].info?.body).toContain("the same point in the semester");
-    const alone = buildTermBlocks({ computedAt: 1, result: computeTerm(sems, 0, c), before: null, running: false, followUps: null });
-    expect(byType(alone, "caption")[0].text).toBe("T1 2025: 3 weeklies.");
     const ana = computeTerm(sems, 1, c).rows.find((r) => r.key === "Ana")!;
     const member = buildMemberBlocks({ name: "Ana", lines: [], details: [], history: [{ term: sems[1], row: ana }], followUp: null, events: [], year: 2026, current: true });
     expect(byType(member, "termHistory")[0].title).toBe("Weeklies by semester");
@@ -231,21 +223,17 @@ describe("term view", () => {
       running: false,
       followUps: null,
     });
-    expect(blocks[1]).toEqual({ type: "caption", text: "T1 2026: 4 weeklies, compared with T1 2025." });
     const cards = byType(blocks, "cards")[0].cards;
     expect(cards[0].hint).toBe("vs 2");
     expect(cards[0].info!.body).toMatch(/signed in to\. Compared with T1 2025\.$/);
-    expect(byType(blocks, "multiBars")[0].subtitle).toBe("Against T1 2025");
   });
 
   test("a finished term with no term before it", () => {
     const one = build([[wed(2026, 2, 18), ["Ana"]]]);
     const blocks = buildTermBlocks({ computedAt: 1, result: computeTerm(one, 0, c), before: null, running: false, followUps: null });
-    expect(blocks[1]).toEqual({ type: "caption", text: "T1 2026: 1 weekly." });
     expect(byType(blocks, "cards")[0].cards.every((card) => card.hint === undefined || !card.hint.startsWith("vs"))).toBe(true);
     expect(byType(blocks, "followUpGroups")).toHaveLength(0);
-    expect(byType(blocks, "multiBars").map((b) => b.title)).toEqual(["Who came each week"]);
-    expect(byType(blocks, "people")[0].subtitle).toBe("Everyone who came in T1 2026.");
+    expect(byType(blocks, "multiBars").map((b) => [b.title, b.line])).toEqual([["Who came each week", undefined]]);
   });
 });
 
@@ -259,16 +247,13 @@ describe("year view", () => {
       terms: [computeTerm(terms, 1, c)],
       lastYearTerms: [computeTerm(terms, 0, c)],
     });
-    expect(blocks[1]).toEqual({ type: "caption", text: "2026: 4 weeklies in T1, compared with 2025 up to T1 week 2." });
     const cards = byType(blocks, "cards")[0].cards;
     expect(cards[0].hint).toMatch(/^vs [\d.]+$/);
     expect(cards[0].info!.body).toMatch(/Compared with 2025 up to T1 week 2, the same point in the year/);
-    const [byTerm, byCat] = byType(blocks, "multiBars");
-    expect(byTerm).toMatchObject({ subtitle: "Against 2025 up to T1 week 2", legend: [{ label: "2026" }, { label: "2025" }] });
+    const [byTerm, ...rest] = byType(blocks, "multiBars");
+    expect(rest).toEqual([]);
+    expect(byTerm).toMatchObject({ legend: [{ label: "2026" }, { label: "2025" }] });
     expect(byTerm.points).toMatchObject([{ label: "T1", segments: [{ value: 1.5 }, { value: 2 }] }]);
-    expect(byCat).toMatchObject({ title: "Who came each week in T1", subtitle: "Head count by category" });
-    expect(byCat.points[0].label).toBe("W1");
-    expect(byType(blocks, "people")[0].subtitle).toBe("Everyone who came in 2026.");
   });
 
   test("a full past year, and a first year with nothing before it", () => {
@@ -280,7 +265,6 @@ describe("year view", () => {
       terms: [computeTerm(terms, 1, c)],
       lastYearTerms: [],
     });
-    expect((full[1] as { text: string }).text).toBe("2026: 4 weeklies in T1, compared with 2025.");
     const fullCards = byType(full, "cards")[0].cards;
     expect(fullCards[0].hint).toMatch(/^vs [\d.]+$/);
     expect(fullCards[0].info!.body).toMatch(/Compared with 2025\.$/);
@@ -293,9 +277,8 @@ describe("year view", () => {
       terms: [computeTerm(terms, 0, c)],
       lastYearTerms: [],
     });
-    expect((first[1] as { text: string }).text).toBe("2025: 3 weeklies in T1.");
     expect(byType(first, "cards")[0].cards[0].info!.body).toMatch(/signed in to\.$/);
-    expect(byType(first, "multiBars")).toHaveLength(1);
+    expect(byType(first, "multiBars")).toHaveLength(0);
   });
 });
 
@@ -335,7 +318,7 @@ describe("two weeklies in one week", () => {
     ]);
   });
 
-  test("the week-by-week chart lines both up against the term before", () => {
+  test("the term before is a line, matched week by week", () => {
     const next = [...dup, ...build([[wed(2026, 6, 3), ["Ana"]], [wed(2026, 6, 10), ["Ana", "Ben"]]]).map((t) => ({ ...t }))];
     const blocks = buildTermBlocks({
       computedAt: 1,
@@ -344,28 +327,11 @@ describe("two weeklies in one week", () => {
       running: false,
       followUps: null,
     });
-    const chart = byType(blocks, "multiBars").find((b) => b.title === "Week by week")!;
-    expect(chart.points.map((p) => [p.label, p.segments.map((sg) => sg.value)])).toEqual([
-      ["W1", [1, 3]],
-      ["W2", [2, 2]],
-      ["W2-2", [0, 4]],
+    const [chart] = byType(blocks, "multiBars");
+    expect(chart.points.map((p, i) => [p.label, p.segments.reduce((n, sg) => n + sg.value, 0), chart.line?.values[i]])).toEqual([
+      ["W1", 1, 3],
+      ["W2", 2, 2],
     ]);
-  });
-});
-
-describe("semester years", () => {
-  test("the caption names each semester", () => {
-    const held = [wed(2026, 3, 4), wed(2026, 8, 5)].map((at, i) => ({ eventId: `s${i}`, at, count: 1 }));
-    const sems = deriveTerms(held, "semesters", 18).map((t) => ({ ...t, attendance: { Ana: [0] } }));
-    const blocks = buildYearBlocks({
-      computedAt: 1,
-      result: computeYear(sems, 2026, c)!,
-      lastYear: null,
-      cut: null,
-      terms: [computeTerm(sems, 0, c), computeTerm(sems, 1, c)],
-      lastYearTerms: [],
-    });
-    expect((blocks[1] as { text: string }).text).toBe("2026: 2 weeklies in Sem 1 and Sem 2.");
   });
 });
 

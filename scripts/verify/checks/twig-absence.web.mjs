@@ -11,8 +11,8 @@
 // asking again, and asking again marks it; HR sees the repeat with the
 // declined request beside it. Then the seed's two
 // other campus leaders ask about last week's TWIG (one approved, one
-// declined), and as the admin: Insights → TWIG's absences at each TWIG, with
-// one leader in each group. Cleanup puts the seed back, even after
+// declined), and as the admin: Insights opens on that TWIG, with one leader in
+// each group; the leader's opens on their own campus. Cleanup puts the seed back, even after
 // a failed step: the requests, the TWIG and its member go, and the tag, HR
 // profile, department and division go when the check made them.
 import { execFileSync } from "node:child_process";
@@ -272,28 +272,34 @@ try {
     run("twigAbsences:decide", { id: ask(BREE, "Assignment due"), approve: false }, HR);
   }
 
-  // The admin: Insights → SOW → TWIG, last week's TWIG open to its groups.
+  // The admin: Insights opens on TWIG, last week's TWIG with its groups, and
+  // one campus at a time.
   await signIn(admin);
-  await page.goto(`${BASE}/insights?tab=attendance`);
-  const sow = page.getByRole("button", { name: /^SOW/ });
-  if (await shown(sow, 10_000)) await sow.first().click();
-  const twigTab = page.getByText("TWIG", { exact: true });
-  if (await shown(twigTab, 10_000)) await twigTab.first().click();
-  const heading = text("Absences at each TWIG");
-  expect("Insights → TWIG has no list of absences at each TWIG", await shown(heading, 30_000));
-  expect("last week's TWIG doesn't count one in each group", await shown(text("Approved 1, not approved 1, no request 1")));
+  await page.goto(`${BASE}/insights`);
+  expect("Insights doesn't open on last week's TWIG", await shown(text("Sweep TWIG"), 30_000));
+  expect("last week's TWIG doesn't count its campus leaders", await shown(text("of 3 came")));
+  expect("a campus isn't offered", await shown(page.getByRole("button", { name: "Campus: All campuses", exact: true })));
   for (const [group, who] of [
-    ["Approved absence", "Abel Sweep"],
-    ["Not approved", "Bree Sweep"],
     ["No request", "Sweep Leader"],
+    ["Not approved", "Bree Sweep"],
   ]) {
-    expect(`${group} is missing`, await shown(text(group)));
+    expect(`${group} doesn't have one leader`, await shown(page.getByRole("button", { name: `${group}, 1`, exact: true })));
     expect(`${who} isn't listed`, await shown(text(who)));
   }
   expect("Bree isn't marked declined", await shown(text("Declined")));
-  expect("Insights shows a leader's reason", !(await shown(text("Family wedding"), 1_000)));
-  await heading.first().scrollIntoViewIfNeeded();
   await shot("insights");
+  await page.getByRole("button", { name: "Approved leave, 1", exact: true }).click();
+  expect("Abel isn't listed under approved leave", await shown(text("Abel Sweep")));
+  expect("Insights shows a leader's reason", !(await shown(text("Family wedding"), 1_000)));
+
+  // A campus leader's Insights opens on their own campus.
+  await signIn(leader);
+  await page.goto(`${BASE}/insights`);
+  const ownCampus = page.getByRole("button", { name: "Campus: UNSW", exact: true });
+  expect("a campus leader's Insights doesn't open on their campus", await shown(ownCampus, 30_000));
+  await ownCampus.click();
+  await page.getByRole("button", { name: "All campuses", exact: true }).click();
+  expect("All campuses can't be picked", await shown(page.getByRole("button", { name: "Campus: All campuses", exact: true })));
 } catch (error) {
   failures.push(failureLine(error));
   await page?.screenshot().then((png) => writeFileSync(`${OUT}/twig-absence-failed.png`, png)).catch(() => {});
@@ -305,7 +311,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "TWIG absence: from Attendance's absences button the leader requests an absence for a Monday with a reason, HR sees it, approves it, the decided request opens with no buttons, a declined request is asked again and HR sees the earlier one, and Insights → TWIG lists last week's TWIG with one leader approved, one declined and one with no request."
+    ? "TWIG absence: from Attendance's absences button the leader requests an absence for a Monday with a reason, HR sees it, approves it, the decided request opens with no buttons, a declined request is asked again and HR sees the earlier one, and Insights opens on last week's TWIG with one leader approved, one declined and one with no request, and on the leader's own campus for them."
     : `${failures.length} step(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);
