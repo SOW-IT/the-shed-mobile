@@ -3,12 +3,13 @@ import { ADMIN, asUser, createEvent, MINUTE, pinClock, seeded, type T } from "..
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 
-pinClock();
+// Before #1073 merged, when merges still left check-ins behind.
+pinClock(Date.parse("2026-12-01T00:00:00Z"));
 
 type MemberId = Id<"attendanceMembers">;
 type EventId = Id<"events">;
 
-const NONE = { moved: 0, takenBack: 0, keptFixed: 0, noKeptMember: 0 };
+const NONE = { moved: 0, takenBack: 0, keptFixed: 0, noKeptMember: 0, unsure: [] };
 
 const admin = (t: T) => asUser(t, ADMIN);
 const run = (t: T, apply?: boolean) => t.mutation(internal.checkInBackfill.run, apply === undefined ? {} : { apply });
@@ -386,5 +387,151 @@ describe("the kept member's own check-in to the same event", () => {
 
     expect(await run(t, true)).toMatchObject({ moved: 1, keptFixed: 0 });
     expect(await undo(t, event.token, samuelsPhone)).toBe(true);
+  });
+});
+
+describe("the kept member's own check-in when the other had none", () => {
+  const samuelsPhone = phone("Samuel Park", "samuel");
+
+  /** Samuel's phone signs him in by itself, and a leader signs Sam in by hand. */
+  const byHand = async (t: T) => {
+    const samuel = await regular(t, "Samuel Park", 3);
+    const sam = await member(t, "Sam Park");
+    await checkedIn(t, await enabled(t), samuel, samuelsPhone);
+    const event = await enabled(t);
+    expect(await submit(t, event.token, samuelsPhone)).toEqual({ status: "confirmed", automatic: true });
+    await signIn(t, event.eventId, sam);
+    return { samuel, sam, event };
+  };
+
+  test("Undo can't remove the one sign-in left for both", async () => {
+    const t = await seeded();
+    const { samuel, sam, event } = await byHand(t);
+    await oldMerge(t, sam, samuel);
+    expect(await run(t)).toEqual({ ...NONE, checked: 2, keptFixed: 1, applied: false });
+    expect(await run(t, true)).toMatchObject({ moved: 0, keptFixed: 1 });
+
+    expect(await undo(t, event.token, samuelsPhone)).toBe(false);
+    expect(await attendees(t, event.eventId)).toEqual([samuel]);
+    expect(await mine(t, event.token, samuelsPhone)).toBe("confirmed");
+    expect(await run(t, true)).toEqual({ ...NONE, checked: 2, applied: true });
+  });
+
+  test("isn't brought back by the other's sign-in after a leader took it back", async () => {
+    const t = await seeded();
+    const { samuel, sam, event } = await byHand(t);
+    await signOut(t, event.eventId, samuel);
+    await oldMerge(t, sam, samuel);
+    expect(await run(t, true)).toMatchObject({ keptFixed: 1 });
+    expect(await mine(t, event.token, samuelsPhone)).toBe("dismissed");
+  });
+
+  test("keeps its Undo when the other wasn't there", async () => {
+    const t = await seeded();
+    const { samuel, sam, event } = await byHand(t);
+    await signOut(t, event.eventId, sam);
+    await oldMerge(t, sam, samuel);
+    expect(await run(t, true)).toMatchObject(NONE);
+    expect(await undo(t, event.token, samuelsPhone)).toBe(true);
+  });
+
+  test("keeps its Undo when made after the merge", async () => {
+    const t = await seeded();
+    const samuel = await regular(t, "Samuel Park", 3);
+    const sam = await member(t, "Sam Park");
+    await checkedIn(t, await enabled(t), samuel, samuelsPhone);
+    const event = await enabled(t);
+    await signIn(t, event.eventId, sam);
+    await oldMerge(t, sam, samuel);
+    await signOut(t, event.eventId, samuel);
+    await submit(t, event.token, samuelsPhone);
+    expect(await run(t, true)).toMatchObject(NONE);
+    expect(await undo(t, event.token, samuelsPhone)).toBe(true);
+  });
+
+  test("is left alone and listed if a merge since #1073 may have brought it", async () => {
+    const t = await seeded();
+    const { samuel, sam, event } = await byHand(t);
+    await signOut(t, event.eventId, samuel);
+    const sammy = await member(t, "Sammy Park");
+    await checkedIn(t, event, sammy, phone("Sammy Park", "sammy"));
+    await oldMerge(t, sam, samuel);
+    vi.setSystemTime(Date.parse("2026-12-25T00:00:00Z"));
+    await merge(t, sammy, samuel);
+
+    const before = await requests(t);
+    const { unsure, ...counts } = await run(t, true);
+    expect(counts).toMatchObject({ moved: 0, keptFixed: 0 });
+    expect(unsure).toContain(before.find((r) => r.name === "Sammy Park")?._id);
+    expect(await requests(t)).toEqual(before);
+  });
+});
+
+describe("what the audit log and the phone's later check-ins say", () => {
+  test("a removed member's name can hold a line break", async () => {
+    const t = await seeded();
+    const samuel = await regular(t, "Samuel Park", 3);
+    const sam = await member(t, "Sam Park");
+    const first = await enabled(t);
+    await checkedIn(t, first, sam);
+    await signOut(t, first.eventId, sam);
+    const sammy = await member(t, "Sammy\nPark");
+    await signIn(t, first.eventId, sammy);
+    await oldMerge(t, sammy, samuel);
+    await oldMerge(t, sam, samuel);
+    expect(await run(t, true)).toMatchObject({ moved: 1, takenBack: 1 });
+    expect(await mine(t, first.token)).toBe("dismissed");
+  });
+
+  test("an approval that a later Undo would have withdrawn isn't carried over", async () => {
+    const t = await seeded();
+    const samuel = await regular(t, "Samuel Park", 3);
+    const sam = await member(t, "Sam Park");
+    await checkedIn(t, await enabled(t), sam);
+    await oldMerge(t, sam, samuel);
+    await checkedIn(t, await enabled(t), samuel);
+    const undone = await enabled(t);
+    expect(await submit(t, undone.token)).toEqual({ status: "confirmed", automatic: true });
+    expect(await undo(t, undone.token)).toBe(true);
+
+    const before = await requests(t);
+    const stranded = before.find((r) => r.memberId === sam);
+    expect(await run(t)).toMatchObject({ moved: 0, unsure: [stranded?._id] });
+    expect(await run(t, true)).toMatchObject({ moved: 0, unsure: [stranded?._id] });
+    expect(await requests(t)).toEqual(before);
+    expect(await submit(t, (await enabled(t)).token)).toEqual({ status: "pending", automatic: false });
+  });
+
+  test("a sign-in and sign-out at the same instant leave the check-in alone, and listed", async () => {
+    const t = await seeded();
+    const samuel = await regular(t, "Samuel Park", 3);
+    const sam = await member(t, "Sam Park");
+    const first = await enabled(t);
+    await checkedIn(t, first, sam);
+    // So far ahead that convex-test's 0.001 ms step between rows is lost to rounding.
+    vi.useFakeTimers({ toFake: ["Date"], now: 2e14 });
+    const times = await t.run(async (ctx) => {
+      const ids = [];
+      for (const action of ["attendance.signOut", "attendance.signIn"]) {
+        ids.push(
+          await ctx.db.insert("attendanceAuditLog", {
+            actorEmail: ADMIN,
+            entityType: "attendance",
+            action,
+            summary: action,
+            eventId: first.eventId,
+            memberId: sam,
+          })
+        );
+      }
+      return await Promise.all(ids.map(async (id) => (await ctx.db.get("attendanceAuditLog", id))?._creationTime));
+    });
+    expect(times[0]).toBe(times[1]);
+    await seeded(t); // The admin needs a role in that year too.
+    await oldMerge(t, sam, samuel);
+
+    const before = await requests(t);
+    expect(await run(t, true)).toMatchObject({ moved: 0, unsure: [before[0]._id] });
+    expect(await requests(t)).toEqual(before);
   });
 });

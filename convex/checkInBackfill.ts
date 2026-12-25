@@ -1,10 +1,17 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
+import { SELF_CHECK_IN_ACTOR } from "./checkIn";
 
 type MemberId = Id<"attendanceMembers">;
 type EventId = Id<"events">;
 type Merge = { from: MemberId; into: MemberId; at: number };
+
+/** When #1073 merged. Merges from then on may have put the check-ins right themselves. */
+const MERGES_MOVE_CHECK_INS = Date.parse("2026-12-24T12:32:29Z");
+
+/** The audit log can't settle what happened, so the check-in is left alone. */
+class Unsure extends Error {}
 
 /** The merge that removed a member: who was kept, and when. */
 async function mergeOf(ctx: MutationCtx, memberId: MemberId): Promise<Merge | null> {
@@ -23,7 +30,7 @@ async function mergesInto(ctx: MutationCtx, memberId: MemberId): Promise<Merge[]
   for await (const entry of ctx.db
     .query("attendanceAuditLog")
     .withIndex("by_member_and_action", (q) => q.eq("memberId", memberId).eq("action", "member.merge"))) {
-    const id = entry.detail?.match(/^Removed member .* \((\S+)\)$/m)?.[1];
+    const id = entry.detail?.match(/Removed member "[\s\S]*" \((\S+)\)$/)?.[1];
     const removed = id ? ctx.db.normalizeId("attendanceMembers", id) : null;
     const merge = removed && (await mergeOf(ctx, removed));
     if (merge) merges.push(merge);
@@ -68,6 +75,7 @@ async function wasSignedIn(
   const signIn = await lastEntry(ctx, memberId, eventId, "attendance.signIn", before);
   const signOut = await lastEntry(ctx, memberId, eventId, "attendance.signOut", before);
   if (signIn > signOut) return true;
+  if (signIn && signIn === signOut) throw new Unsure();
   let known = signOut > 0;
   for (const merge of await mergesInto(ctx, memberId)) {
     if (merge.at <= signOut || merge.at >= before) continue;
@@ -103,8 +111,55 @@ async function broughtBack(ctx: MutationCtx, request: Doc<"checkInRequests">, tr
 }
 
 /**
- * Repairs self check-ins left on members that merges removed before merges moved them (#1073). Without `apply` it
- * changes nothing and only counts. Safe to run again: a repaired check-in's member exists, so it is passed over.
+ * Whether a phone's Undo has since withdrawn its approvals for a member a merge kept. Undo couldn't reach this one, left
+ * on the removed member, so moving it would bring a withdrawn approval back.
+ */
+async function undoneSince(ctx: MutationCtx, request: Doc<"checkInRequests">, trail: readonly Merge[]) {
+  for await (const other of ctx.db
+    .query("checkInRequests")
+    .withIndex("by_clientKey_and_status_and_forSomeoneElse", (q) =>
+      q.eq("clientKey", request.clientKey).eq("status", "dismissed")
+    )) {
+    if (other.decidedBy !== SELF_CHECK_IN_ACTOR) continue;
+    if (trail.some(({ into, at }) => other.memberId === into && confirmedAt(other) >= at)) return true;
+  }
+  return false;
+}
+
+/** What a check-in whose member was merged away needs. */
+async function repairMoved(ctx: MutationCtx, request: Doc<"checkInRequests">, trail: readonly Merge[], kept: MemberId) {
+  const confirmed = request.status === "confirmed";
+  if (confirmed && (await undoneSince(ctx, request, trail))) throw new Unsure();
+  // Undo has done nothing for this phone since the merge, and the sign-in may stand for someone else's too.
+  return {
+    patch: { memberId: kept, attendanceId: undefined },
+    takenBack: confirmed && (await broughtBack(ctx, request, trail, kept)),
+  };
+}
+
+/**
+ * What a kept member's own check-in needs: no Undo of a sign-in that also stands for a member merged into them, and not
+ * brought back by that member's sign-in. Null if nothing. Merges from before the check-in don't touch it.
+ */
+async function repairKept(ctx: MutationCtx, request: Doc<"checkInRequests">, kept: MemberId, merges: readonly Merge[]) {
+  if (request.status !== "confirmed") return null;
+  const since = merges.filter(({ at }) => at >= confirmedAt(request));
+  let shared = false;
+  let takenBack = false;
+  for (const { from, at } of since) {
+    if (at >= MERGES_MOVE_CHECK_INS || !(await wasSignedIn(ctx, from, request.eventId, at))) continue;
+    shared = true;
+    if (!((await wasSignedIn(ctx, kept, request.eventId, at)) ?? true)) takenBack = true;
+  }
+  if (!shared || (!takenBack && !request.attendanceId)) return null;
+  // It may have been the removed member's: moved by this repair, which clears attendanceId, or by a merge since #1073.
+  if (!request.attendanceId || since.some(({ at }) => at >= MERGES_MOVE_CHECK_INS)) throw new Unsure();
+  return { patch: { attendanceId: undefined }, takenBack };
+}
+
+/**
+ * Repairs self check-ins that merges before #1073 left on the members they removed, and the kept members' own. Without
+ * `apply` it changes nothing and only counts. Safe to run again: a repaired check-in is passed over.
  *
  *   npx convex run checkInBackfill:run
  *   npx convex run checkInBackfill:run '{"apply": true}'
@@ -122,44 +177,50 @@ export const run = internalMutation({
     moved: v.number(),
     /** Of those moved, the ones a leader had taken back, now marked so. */
     takenBack: v.number(),
-    /** The kept member's own check-ins put right alongside. */
+    /** The kept members' own check-ins put right. */
     keptFixed: v.number(),
     /** Left alone: their member is gone and no merge says who was kept. */
     noKeptMember: v.number(),
+    /** Left alone: what they need isn't certain. After a repair this can list check-ins it moved. */
+    unsure: v.array(v.id("checkInRequests")),
   }),
   handler: async (ctx, { apply = false }) => {
     const dismissed = { status: "dismissed" as const, decidedAt: Date.now() };
     const patches = new Map<Id<"checkInRequests">, Partial<Doc<"checkInRequests">>>();
-    const kept = new Set<Id<"checkInRequests">>();
-    const counts = { checked: 0, moved: 0, takenBack: 0, noKeptMember: 0 };
+    const counts = { checked: 0, moved: 0, takenBack: 0, keptFixed: 0, noKeptMember: 0 };
+    const unsure: Id<"checkInRequests">[] = [];
+    const byMember = new Map<MemberId, Doc<"checkInRequests">[]>();
     for await (const request of ctx.db.query("checkInRequests")) {
       counts.checked++;
-      if (!request.memberId || (await ctx.db.get("attendanceMembers", request.memberId))) continue;
-      const trail = await mergesFrom(ctx, request.memberId);
-      if (!trail) {
-        counts.noKeptMember++;
-        continue;
-      }
-      const { from, into, at } = trail.last;
-      const confirmed = request.status === "confirmed";
-      const back = confirmed && (await broughtBack(ctx, request, trail.merges, into));
-      counts.moved++;
-      if (back) counts.takenBack++;
-      // Undo has done nothing for this phone since the merge, and the sign-in may stand for someone else's too.
-      patches.set(request._id, { memberId: into, attendanceId: undefined, ...(back ? dismissed : {}) });
-      if (!confirmed || !((await wasSignedIn(ctx, from, request.eventId, at)) ?? true)) continue;
-      // The kept member's own check-ins to that event, from before the merge brought this sign-in.
-      for await (const own of ctx.db
-        .query("checkInRequests")
-        .withIndex("by_memberId", (q) => q.eq("memberId", into))) {
-        if (own.eventId !== request.eventId || own.status !== "confirmed" || confirmedAt(own) >= at) continue;
-        const stood = (await wasSignedIn(ctx, into, own.eventId, at)) ?? true;
-        if (stood && !own.attendanceId) continue;
-        kept.add(own._id);
-        patches.set(own._id, { ...patches.get(own._id), ...(stood ? { attendanceId: undefined } : dismissed) });
+      if (!request.memberId) continue;
+      const others = byMember.get(request.memberId);
+      if (others) others.push(request);
+      else byMember.set(request.memberId, [request]);
+    }
+    for (const [memberId, requests] of byMember) {
+      const here = await ctx.db.get("attendanceMembers", memberId);
+      const merges = here ? await mergesInto(ctx, memberId) : [];
+      const trail = here ? null : await mergesFrom(ctx, memberId);
+      if (!here && !trail) counts.noKeptMember += requests.length;
+      for (const request of requests) {
+        try {
+          const repair = trail
+            ? await repairMoved(ctx, request, trail.merges, trail.last.into)
+            : await repairKept(ctx, request, memberId, merges);
+          if (!repair) continue;
+          if (!trail) counts.keptFixed++;
+          else {
+            counts.moved++;
+            if (repair.takenBack) counts.takenBack++;
+          }
+          patches.set(request._id, { ...repair.patch, ...(repair.takenBack ? dismissed : {}) });
+        } catch (error) {
+          if (!(error instanceof Unsure)) throw error;
+          unsure.push(request._id);
+        }
       }
     }
     if (apply) for (const [id, patch] of patches) await ctx.db.patch("checkInRequests", id, patch);
-    return { applied: apply, ...counts, keptFixed: kept.size };
+    return { applied: apply, ...counts, unsure };
   },
 });
