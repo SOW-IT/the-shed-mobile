@@ -2,8 +2,8 @@ import { gridOf, type DoublesState, type Tile } from "@/lib/games/doubles";
 import { DOUBLES } from "@/lib/games/doublesTuning";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
-import { memo, useEffect, useMemo } from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { memo, useEffect, useMemo, useState } from "react";
+import { Image, Platform, StyleSheet, Text, View } from "react-native";
 import { BENCH_BOTTOM, BENCH_TOP, TRAY } from "./doublesArt";
 import { usePicture } from "./Sprite";
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from "react-native-reanimated";
@@ -23,6 +23,7 @@ const FRAME_BOTTOM = 8;
 
 type BoardGeometry = { side: number; pad: number; gap: number; cell: number };
 
+/** GameFrame gives every screen a board 390 wide and scales it whole, so a side is always 364: the size the tray is painted for. */
 const boardGeometry = (width: number, height: number): BoardGeometry => {
   const side = Math.max(120, Math.min(MAX_SIDE, width - MARGIN * 2 - FRAME_SIDES, height - MARGIN * 2 - FRAME_TOP - FRAME_BOTTOM));
   const pad = Math.round(side * 0.035);
@@ -95,19 +96,21 @@ const TileView = memo(function TileView({ tile, ghost, geo, calm }: { tile: Tile
   );
 });
 
-/** The tray and its empty cells, drawn once: the plain cells only until the picture is here. */
+/** The tray and its empty cells, drawn once: the plain cells only until the picture can be seen. */
 const Tray = memo(function Tray({ geo }: { geo: BoardGeometry }) {
   const { ready, onLoad } = usePicture(TRAY);
+  // A phone counts a picture as ready before it has decoded it, so there the tray says when it has loaded.
+  const [decoded, setDecoded] = useState(Platform.OS === "web");
   return (
     <>
-      {ready
+      {ready && decoded
         ? null
         : Array.from({ length: SIZE * SIZE }, (_, cell) => {
             const at = spot(cell, geo);
             return <View key={cell} style={[styles.slot, { left: at.x, top: at.y, width: geo.cell, height: geo.cell }]} />;
           })}
       <View style={styles.tray}>
-        <Image source={TRAY} resizeMode="stretch" fadeDuration={0} style={styles.fill} onLoad={onLoad} />
+        <Image source={TRAY} resizeMode="stretch" fadeDuration={0} style={styles.fill} onLoad={decoded ? onLoad : () => setDecoded(true)} />
       </View>
     </>
   );
