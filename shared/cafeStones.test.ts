@@ -526,7 +526,7 @@ describe("Bot", () => {
     throw new Error("the game didn't end");
   };
 
-  test("beats someone playing at random, and never makes an illegal move", { timeout: 120_000 }, () => {
+  test("beats someone playing at random, and never makes an illegal move", { timeout: 120_000, tags: ["simulation"] }, () => {
     const random = seeded(4242);
     let wins = 0;
     for (let game = 0; game < 200; game++) {
@@ -536,7 +536,7 @@ describe("Bot", () => {
     expect(wins).toBeGreaterThan(180);
   });
 
-  test("finishes every game against itself, and thinks quickly", { timeout: 120_000 }, () => {
+  test("finishes every game against itself, and thinks quickly", { timeout: 120_000, tags: ["simulation"] }, () => {
     const random = seeded(99);
     const seen: CafeBoard[] = [];
     for (let game = 0; game < 100; game++) playOut({ a: "bot", b: "bot" }, random, seen);

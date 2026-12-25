@@ -70,7 +70,7 @@ import { canWalk, clampToBox, clearWay, glide, groundShare, isBlocked, isClearBy
 import { DUNGEON_SPECS, dungeonHits, dungeonKinds, isIdolArm, isLastBoss, lastBossKinds, levelStrength, mobExp, paidLevel, payOwed, runDungeon, startDungeon, winDungeon, type DungeonEvent, type DungeonGround, type DungeonKit, type DungeonReward, type DungeonRun, type DungeonStart } from "./plainsDungeon";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "temple", "cellar"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "temple", "cellar", "quarry"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
@@ -200,7 +200,7 @@ export const monsterCount = (people: number, ground = 1) => {
   return Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * there, 2 + 3 * there) * ground));
 };
 
-type ListedKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "clockwork-porter" | "fuse-sprite" | "runaway-engine" | "idol-slam" | "idol-sweep" | "idol-fire" | "idol-frost" | "idol-mend" | "idol-call" | "temple-idol" | "temple-idol-angry" | "cellar-kettle";
+type ListedKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "clockwork-porter" | "fuse-sprite" | "runaway-engine" | "idol-slam" | "idol-sweep" | "idol-fire" | "idol-frost" | "idol-mend" | "idol-call" | "temple-idol" | "temple-idol-angry" | "cellar-kettle" | "quarry-lantern" | "quarry-lantern-blue";
 /** Every ordinary monster a mini boss is a big version of (`MINI_BOSSES`), one for each map. */
 type MiniOf = "green-snail" | "blue-snail" | "slime" | "horned-mushroom" | "pig" | "lobster" | "deer" | "boar" | "skeleton" | "mummy" | "mountain-goat" | "wolf" | "scorpion" | "vulture" | "glow-worm" | "pale-newt" | "boulder-bug" | "tunnel-rat" | "lamp-moth" | "track-cricket";
 export type MiniKind = `big-${MiniOf}`;
@@ -213,7 +213,7 @@ export const GREAT_YETI_KIND: MonsterKind = "great-yeti";
 export const SAND_WYRM_KIND: MonsterKind = "sand-wyrm";
 export const CRYSTAL_SPIDER_KIND: MonsterKind = "crystal-spider";
 export const RUNAWAY_ENGINE_KIND: MonsterKind = "runaway-engine";
-const BOSS_KINDS: ReadonlySet<MonsterKind> = new Set([GIANT_SNAIL_KIND, GIANT_MONKEY_KIND, GIANT_BULL_KIND, GOLEM_KING_KIND, GREAT_YETI_KIND, SAND_WYRM_KIND, CRYSTAL_SPIDER_KIND, RUNAWAY_ENGINE_KIND, "idol-slam", "idol-sweep", "idol-fire", "idol-frost", "idol-mend", "idol-call", "temple-idol", "temple-idol-angry", "cellar-kettle"]);
+const BOSS_KINDS: ReadonlySet<MonsterKind> = new Set([GIANT_SNAIL_KIND, GIANT_MONKEY_KIND, GIANT_BULL_KIND, GOLEM_KING_KIND, GREAT_YETI_KIND, SAND_WYRM_KIND, CRYSTAL_SPIDER_KIND, RUNAWAY_ENGINE_KIND, "idol-slam", "idol-sweep", "idol-fire", "idol-frost", "idol-mend", "idol-call", "temple-idol", "temple-idol-angry", "cellar-kettle", "quarry-lantern", "quarry-lantern-blue"]);
 export const isBossKind = (kind: MonsterKind) => BOSS_KINDS.has(kind);
 /**
  * The bosses a phone knows only when it says so in its hello (`bosses`), not by its version: the number this release
@@ -1463,6 +1463,22 @@ const LISTED_BEFORE: Record<ListedKind, MonsterSpec> = {
       { kind: "breath", windupMs: 1400, flightMs: 300, gapMs: { min: 3500, max: 5500 }, triggerRange: 8, reach: 8, radius: 8, cone: 0.3, damage: { min: 42, max: 50 }, knockback: 0.8 },
     ],
   }),
+  "quarry-lantern": rootedBoss("The Lamplighter", "Lamplighters", 60, 50000, { min: 125, max: 140 }, {
+    stomp: { windupMs: 1200, radius: 3.6, triggerRange: 3.4, damage: { min: 218, max: 240 }, knockback: 1.8, gapMs: { min: 2500, max: 4300 } },
+    moves: [
+      { kind: "barrage", windupMs: 800, flightMs: 950, gapMs: { min: 2500, max: 4300 }, triggerRange: 18, reach: 18, radius: 1.4, damage: { min: 146, max: 162 }, knockback: 0.6, shots: { count: 6, everyMs: 430 } },
+      { kind: "breath", windupMs: 1150, flightMs: 300, gapMs: { min: 2500, max: 4300 }, triggerRange: 12, reach: 12, radius: 12, cone: 0.36, damage: { min: 158, max: 175 }, knockback: 1 },
+      { kind: "star", windupMs: 1100, flightMs: 500, gapMs: { min: 2500, max: 4300 }, triggerRange: 18, reach: 9, radius: 1.2, damage: { min: 156, max: 173 }, knockback: 1, rays: { count: 6, at: [3, 6, 9] } },
+    ],
+  }),
+  "quarry-lantern-blue": rootedBoss("The Lamplighter", "Lamplighters", 60, 50000, { min: 125, max: 140 }, {
+    stomp: { windupMs: 1450, radius: 3.9, triggerRange: 3.7, damage: { min: 184, max: 204 }, knockback: 1.8, gapMs: { min: 1500, max: 2900 }, again: { windupMs: 1450 } },
+    moves: [
+      { kind: "barrage", windupMs: 650, flightMs: 900, gapMs: { min: 1500, max: 2900 }, triggerRange: 18, reach: 18, radius: 1.2, damage: { min: 150, max: 167 }, knockback: 0.6, shots: { count: 7, everyMs: 430 } },
+      { kind: "breath", windupMs: 1050, flightMs: 300, gapMs: { min: 1500, max: 2900 }, triggerRange: 12, reach: 12, radius: 12, cone: 0.4, damage: { min: 163, max: 181 }, knockback: 1 },
+      { kind: "star", windupMs: 950, flightMs: 450, gapMs: { min: 1500, max: 2900 }, triggerRange: 18, reach: 9, radius: 1.05, damage: { min: 160, max: 178 }, knockback: 1, rays: { count: 8, at: [3, 6, 9] }, volleys: 2 },
+    ],
+  }),
 };
 
 type MiniSpec = {
@@ -1640,7 +1656,7 @@ export const stompWindupOf = (kind: MonsterKind, again: boolean | undefined) => 
 };
 
 /** `upgrades`, `flyers` and `calm-mountains` have no version: a phone says so itself in its hello, and the room asks that (docs/adr/0026). */
-export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "party" | "chat" | "upgrades" | "top-hp" | "flyers" | "calm-mountains";
+export type PlainsCapability = MonsterKind | "class-weapons" | "class-skills" | "quest-claim" | "party" | "chat" | "upgrades" | "top-hp" | "flyers" | "calm-mountains" | "dungeon-prizes";
 
 export const CHAT_MIN_APP_VERSION = "2.16.20";
 
@@ -2188,6 +2204,16 @@ const CELLAR_GROUND: DungeonGround = {
   hall: { box: boxOn(CELLAR.at, 4, 11, 20, 13), arrive: CELLAR.at(14, 18), boss: CELLAR.at(14, 14.6), arms: [] },
 };
 
+const QUARRY = drawnLayout({ round: 1, w: 44, d: 29, boxes: [[14, 0, 1.5, 11], [29.5, 0, 1.5, 29], [0, 10, 30, 2], [0, 11, 4, 18], [30, 13, 14, 16]] });
+const QUARRY_GROUND: DungeonGround = {
+  chambers: [
+    { box: boxOn(QUARRY.at, 0, 0, 14, 10), arrive: QUARRY.at(7, 8.4) },
+    { box: boxOn(QUARRY.at, 15.5, 0, 14, 10), arrive: QUARRY.at(22.5, 8.4) },
+    { box: boxOn(QUARRY.at, 31, 0, 13, 13), arrive: QUARRY.at(37.5, 11.4) },
+  ],
+  hall: { box: boxOn(QUARRY.at, 4, 12, 25.5, 17), arrive: QUARRY.at(16.75, 19.9), boss: QUARRY.at(16.75, 16.4), arms: [] },
+};
+
 export const PLAINS: Record<PlainsMap, MapSpec> = {
   plains1: {
     title: "The Plains 1",
@@ -2714,6 +2740,17 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     trees: [],
     maxKillsPerMinute: 60,
     dungeon: CELLAR_GROUND,
+  },
+  quarry: {
+    title: "The Dark Quarry",
+    layout: QUARRY.layout,
+    recommended: [50, null],
+    monsters: [],
+    start: QUARRY_GROUND.chambers[0].arrive,
+    portals: [],
+    trees: [],
+    maxKillsPerMinute: 60,
+    dungeon: QUARRY_GROUND,
   },
 };
 

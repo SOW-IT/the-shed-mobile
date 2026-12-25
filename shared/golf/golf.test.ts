@@ -53,11 +53,11 @@ describe("courses", () => {
     expect(Math.min(...Object.values(seen))).toBeGreaterThan(20);
   });
 
-  test.each(Array.from({ length: 10 }, (_, i) => addDays(DAY, i * 29)))("the hole for %s can be finished", (day) => {
+  test.each(Array.from({ length: 10 }, (_, i) => addDays(DAY, i * 29)))("the hole for %s can be finished", { tags: ["simulation"] }, (day) => {
     expect(solveHole(courseFor(day).holes[0], MAX_HITS - 2)).not.toBeNull();
   });
 
-  test("a day's hole usually takes a few hits", () => {
+  test("a day's hole usually takes a few hits", { tags: ["simulation"] }, () => {
     const usual = Array.from({ length: 4 }, (_, i) => sloppyHits(courseFor(addDays(DAY, i * 29)).holes[0], MAX_HITS, i * 57 + 3));
     expect(totalHits(usual) / usual.length).toBeGreaterThan(3);
   });
@@ -100,16 +100,16 @@ describe("courses", () => {
     expect(playHole(course, 9, feebly(MOST_HITS)).done).toBe(true);
   });
 
-  test.each(HOLE_KINDS)("%s can be finished however it's laid out", (kind) => {
+  test.each(HOLE_KINDS)("%s can be finished however it's laid out", { tags: ["simulation"] }, (kind) => {
     for (let i = 0; i < 5; i++) expect(solveHole(buildHole(kind, `s${i}`), MAX_HITS - 2), `${kind} s${i}`).not.toBeNull();
   });
 
-  test("the hard holes take more hits than the easy ones", () => {
+  test("the hard holes take more hits than the easy ones", { tags: ["simulation"] }, () => {
     const usual = (kind: "bunkers" | "bend" | "snail" | "doors") => Array.from({ length: 2 }, (_, i) => sloppyHits(buildHole(kind, `s${i}`), MAX_HITS, i * 57 + 3)).reduce((sum, n) => sum + n, 0);
     expect(usual("snail") + usual("doors")).toBeGreaterThan(usual("bunkers") + usual("bend"));
   });
 
-  test.each(HOLE_KINDS)("%s never traps a ball", (kind) => {
+  test.each(HOLE_KINDS)("%s never traps a ball", { tags: ["simulation"] }, (kind) => {
     for (let i = 0; i < 2; i++) {
       const hole = buildHole(kind, `s${i}`);
       const stray = playShot(hole, teeBall(hole), [i % 2 ? 600 : -600, -800, 100 - i * 15, i * 40]);
