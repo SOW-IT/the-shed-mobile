@@ -9,7 +9,7 @@ import { plains as colours } from "../palette";
 import { useBatterySaver, WORLD_SETTINGS } from "../settings";
 import { caveFieldOf } from "./caveLight";
 import { FIELD_ART } from "./plainsArt";
-import { crowdView, duelView, frameSample, raidView, rotaView, skillView, uiFrame, uiRead, uiSample, ultimateView, UNDER, WARNINGS, warnView, withParty } from "./crowdBench";
+import { crowdView, duelView, frameSample, raidView, rotaView, skillView, uiFrame, uiRead, uiSample, ultimateView, UNDER, WARNINGS, warnView, withParty, workSample } from "./crowdBench";
 import { useDark } from "./Dark";
 import { darkSceneOf, darkTestField, darkTestView, DARK_TEST_MAP } from "./darkTest";
 import { newFrames } from "./frames";
@@ -84,6 +84,8 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
   useEffect(() => {
     if (!ready) return;
     let sample = bench ? frameSample() : null;
+    // Every phone's JS has it; a browser without it just gives no reading.
+    const work = bench && typeof requestIdleCallback === "function" ? workSample((done) => requestIdleCallback(done), () => performance.now()) : null;
     const begin = performance.now();
     let next = 0;
     const start = Date.now();
@@ -95,6 +97,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
     const show = () => {
       if (!bench) return frames.set(darkTestView(scene, SCENE_EPOCH + Date.now() - start, walking));
       const elapsed = performance.now() - begin;
+      work?.begin(elapsed);
       if (warning) frames.set(warnView(at ?? elapsed % WARN_LAP_MS, map, warning, under));
       else if (ultimate) frames.set(ultimateView(at ?? elapsed, map, ultimate));
       else if (skill) frames.set(skillView(at ?? elapsed, map, skill, rank));
@@ -109,7 +112,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
       reading ??= sample(elapsed);
       const uiReading = reading ? uiRead(uiGaps.get(), elapsed) : undefined;
       if (uiReading === undefined) return;
-      setResult(bench + " " + JSON.stringify({ ...reading, ui: uiReading }));
+      setResult(bench + " " + JSON.stringify({ ...reading, ui: uiReading, work: work?.read() ?? null }));
       sample = null;
     };
     let marked = false;

@@ -71,9 +71,21 @@ export const crowdView = (elapsed: number, fight: boolean, map: PlainsMap = "rui
   };
 };
 
+/** How long a hit's number is up, and how many are up at once in a party's fight. */
+const NUMBER_MS = 800;
+const NUMBERS = 10;
+
+/** A party's hits landing one after another, every third a critical one: the numbers cost more on screen than anything else there. */
+const numbersOn = (view: FieldView): Effect[] =>
+  view.monsters.slice(0, NUMBERS).map(({ x, z }, n) => {
+    const through = view.now + (n * NUMBER_MS) / NUMBERS;
+    return { id: 1000 + n + NUMBERS * (Math.floor(through / NUMBER_MS) % 2), kind: "damage", at: view.now - (through % NUMBER_MS), x, z, text: String(120 + n), mine: false, ...(n % 3 === 0 ? { crit: true } : {}) };
+  });
+
 /** `view` with nine others round the fighter: a full party, each with an edge of light of their own on a lit map. */
 export const withParty = (view: FieldView): FieldView => ({
   ...view,
+  effects: [...view.effects, ...numbersOn(view)],
   others: Array.from({ length: 9 }, (_, i) => {
     const angle = (i * 2 * Math.PI) / 9;
     return { ...view.me, id: `mate${i}`, name: `Mate ${i + 1}`, x: view.me.x + 2.2 * Math.sin(angle), z: view.me.z + 2.2 * Math.cos(angle), lockedOn: null };
@@ -288,6 +300,32 @@ const gapsRead = (gaps: readonly number[]) => {
   const sorted = [...gaps].sort((a, b) => a - b);
   const ms = sorted.reduce((sum, gap) => sum + gap, 0);
   return { fps: +((1000 * sorted.length) / ms).toFixed(1), meanMs: +(ms / sorted.length).toFixed(2), p95Ms: +sorted[Math.ceil(sorted.length * 0.95) - 1].toFixed(2), worstMs: +sorted[sorted.length - 1].toFixed(2), over33: sorted.filter((gap) => gap > 33.4).length };
+};
+
+/**
+ * How long JS works in each frame, in ms, from the frame's start until React and all else it set going is done. Gaps
+ * between frames can't be shorter than the screen's own (60 a second on a simulator); this can, so it tells how far
+ * past that a phone with a faster screen could go. Counted only while `frameSample` counts.
+ */
+export const workSample = (idle: (done: () => void) => void, clock: () => number) => {
+  const works: number[] = [];
+  let waiting = false;
+  return {
+    begin: (elapsed: number) => {
+      if (waiting || elapsed < WARMUP_MS || elapsed > WARMUP_MS + SAMPLE_MS) return;
+      waiting = true;
+      const began = clock();
+      idle(() => {
+        waiting = false;
+        works.push(clock() - began);
+      });
+    },
+    read: () => {
+      if (works.length === 0) return null;
+      const sorted = [...works].sort((a, b) => a - b);
+      return { meanMs: +(sorted.reduce((sum, ms) => sum + ms, 0) / sorted.length).toFixed(2), p95Ms: +sorted[Math.ceil(sorted.length * 0.95) - 1].toFixed(2) };
+    },
+  };
 };
 
 export const frameSample = () => {
