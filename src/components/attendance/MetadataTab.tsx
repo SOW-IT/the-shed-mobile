@@ -32,6 +32,7 @@ import {
 import { clashNote, nextOptionId } from "@/components/ui/keepEdits";
 import { spokenState } from "@/components/ui/spokenState";
 import { useDraftOver } from "@/components/ui/useDraftOver";
+import { useRestartHold } from "@/hooks/useRestartHold";
 import { spacing, typography, useAppTheme } from "@/theme";
 
 type FieldDraft = {
@@ -177,6 +178,7 @@ export function MetadataTab({
   const clash = clashNote(clashing.map((field) => field.key.trim() || "a field"));
   const metadataChanged =
     metaDeletes.length > 0 || !fieldsEqual(metaDrafts, savedFields);
+  useRestartHold(metadataChanged);
 
   const saveMetaNow = async () => {
     setSaving(true);

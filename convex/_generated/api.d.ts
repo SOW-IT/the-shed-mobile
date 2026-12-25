@@ -113,6 +113,7 @@ import type * as requests from "../requests.js";
 import type * as rollCallOrder from "../rollCallOrder.js";
 import type * as rosterHistory from "../rosterHistory.js";
 import type * as shared_musicLinks from "../shared/musicLinks.js";
+import type * as shared_signInRedirect from "../shared/signInRedirect.js";
 import type * as shared_youtube from "../shared/youtube.js";
 import type * as sowInsights from "../sowInsights.js";
 import type * as spotify from "../spotify.js";
@@ -248,6 +249,7 @@ declare const fullApi: ApiFromModules<{
   rollCallOrder: typeof rollCallOrder;
   rosterHistory: typeof rosterHistory;
   "shared/musicLinks": typeof shared_musicLinks;
+  "shared/signInRedirect": typeof shared_signInRedirect;
   "shared/youtube": typeof shared_youtube;
   sowInsights: typeof sowInsights;
   spotify: typeof spotify;
