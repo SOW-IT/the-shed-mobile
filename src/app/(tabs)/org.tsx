@@ -15,6 +15,7 @@ import {
 } from "../../../shared/orgChart";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import { ChromeScreen } from "@/components/ChromeScreen";
+import { FinanceSettingsButton } from "@/components/finance/FinanceSettings";
 import { FilterChip, FilterRow, FilterSummary, NoMatches } from "@/components/FilterChips";
 import { OrgSearchResults, type OrgSearchResult } from "@/components/OrgSearchResults";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -40,10 +41,11 @@ const SEARCH_DEBOUNCE_MS = 250;
 // a stripe width kept in the stylesheet, so the stripe came out 1pt wide.
 const STRIPE = 4;
 
-// The chart names people by email for staff and by id for everyone else, and
-// signed out it's another chart, so a focus only holds for the same kind of viewer.
-type Viewer = "staff" | "signedIn" | "signedOut";
-type Focus = { email: string; name: string | null; by: Viewer };
+// The chart names people by email for staff and by id for everyone else, so a
+// focus only holds while the viewer stays on the same side of that. Signed out
+// it's another chart, so signing in or out drops it.
+type Focus = { email: string; name: string | null; signedOut: boolean };
+const holdsFor = (focus: Focus, isStaff: boolean) => focus.email.includes("@") === isStaff;
 
 const Person = ({
   person,
@@ -93,10 +95,13 @@ export default function OrgChartScreen() {
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [savedFocus, setFocus] = useState<Focus | null>(null);
-  const isStaff = !!useQuery(api.directory.me)?.profile;
   const signedOut = useSignedOut();
-  const viewer: Viewer = signedOut ? "signedOut" : isStaff ? "staff" : "signedIn";
-  const focus = savedFocus?.by === viewer ? savedFocus : null;
+  // Signed out, this can still be the answer from before.
+  const liveMe = useQuery(api.directory.me);
+  const me = signedOut ? null : liveMe;
+  if (savedFocus && savedFocus.signedOut !== signedOut) setFocus(null);
+  const focus =
+    savedFocus?.signedOut === signedOut && (me === undefined || holdsFor(savedFocus, !!me?.profile)) ? savedFocus : null;
   const chart = useQuery(api.directory.orgChart, orgChartArgs(signedOut, selectedYear));
   const settledSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
   const searchingAllYears = isOrgSearchQuery(search);
@@ -129,7 +134,7 @@ export default function OrgChartScreen() {
   };
   const openResult = (result: OrgSearchResult) => {
     setSelectedYear(result.year);
-    setFocus({ email: result.email, name: result.name, by: viewer });
+    setFocus({ email: result.email, name: result.name, signedOut });
     setPicked([]);
     setSearch("");
   };
@@ -153,6 +158,8 @@ export default function OrgChartScreen() {
       }
     >
       <ReadableColumn>
+        {/* Next year's Finance Head may have no other way in: they land here with no profile this year. */}
+        {me ? <FinanceSettingsButton year={me.year} nextYearOnly /> : null}
         <View style={styles.finder}>
           <SearchField
             value={search}

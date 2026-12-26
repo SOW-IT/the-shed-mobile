@@ -996,6 +996,8 @@ export default defineSchema({
     year: v.number(),
     fromEmail: v.string(),
     toEmail: v.string(),
+    // Set while fromEmail is a new Director and no admin has confirmed the row yet: it does nothing until then.
+    awaitingAdmin: v.optional(v.boolean()),
   })
     // eslint-disable-next-line @convex-dev/no-duplicate-indexes -- listDelegations takes the first 500 in creation order; the longer index would pick by email once it hits the cap
     .index("by_year", ["year"])

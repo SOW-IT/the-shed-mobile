@@ -8,7 +8,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
 import { blocking, describeChecks } from "./verifyChecks.mjs";
 import { SEED_FILE } from "./seedDiff.mjs";
-import { planVerification } from "./verifyPlan.mjs";
+import { planVerification, SWEEP_TOOLING } from "./verifyPlan.mjs";
 
 /**
  * Verify's own code. A PR that changes any of it runs every web check, and
@@ -170,6 +170,9 @@ export const splitLanes = (checks, lanes) =>
 const CHECK_FILE = /^scripts\/verify\/checks\/([^/]+)\.web\.mjs$/;
 const SAFE_NAME = /^[\w-]+$/;
 
+/** Whether a diff changes the sweep's own scripts or jobs: then those jobs run, whatever else opens the screens. The seed is data. */
+const changesSweep = (changed) => changed.some((file) => file !== SEED_FILE && SWEEP_TOOLING.some((glob) => matchesGlob(file, glob)));
+
 /**
  * What CI's Verify web check runs for a diff.
  *
@@ -192,6 +195,13 @@ const SAFE_NAME = /^[\w-]+$/;
  *   reads these shards' after pass (sweepVerdict). A route then opens 6
  *   times (2 roles before, 4 after) where it opened 8 (2 before, 2 after,
  *   4 in the sweep), in fewer jobs.
+ *   A change to the seed's own rows can move any screen, so the sweep opens
+ *   them all while the diff's areas may be few. Then jobs of their own open
+ *   every route after only, as after a core change, and stand in for it: from
+ *   a build that is about 20 machine minutes, where the sweep's six jobs on
+ *   Metro take about 90 (#1104, 25 Dec 2026). A change to the sweep's own
+ *   scripts still runs the sweep's jobs, which are what it changes, also
+ *   beside a core change (CodeRabbit on #1145).
  *
  * Each shard is one `node scripts/verify.mjs` with `args`. The CI job has
  * already run lint, typecheck and the unit tests, so every shard skips them.
@@ -199,7 +209,10 @@ const SAFE_NAME = /^[\w-]+$/;
  */
 export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [], seedOnlyAdds = false }) => {
   const plan = planVerification({ changed, map, unattended: true });
-  const coversSweep = sweepRoutes.length > 0 && plan.routes.length > 0 && sweepRoutes.every((route) => plan.routes.includes(route));
+  const canCover = sweepRoutes.length > 0 && !changesSweep(changed);
+  const screensCover = canCover && plan.routes.length > 0 && sweepRoutes.every((route) => plan.routes.includes(route));
+  const everyScreen = canCover && !screensCover && changed.includes(SEED_FILE) && !seedOnlyAdds;
+  const coversSweep = screensCover || everyScreen;
   const tooling = changed.filter((file) => VERIFY_TOOLING.some((glob) => matchesGlob(file, glob)) && !(seedOnlyAdds && file === SEED_FILE));
   const seedGrew = seedOnlyAdds && changed.includes(SEED_FILE);
   const everything = plan.tier === "full" || tooling.length > 0;
@@ -232,20 +245,27 @@ export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [], seedOn
   // when it stands in for the sweep), one after another. The signed-out
   // screens open beside them, so they add next to nothing.
   const compared = plan.tier !== "full";
-  const turns = compared ? 1 + (coversSweep ? 3 : 1) : 1;
+  const turns = compared ? 1 + (screensCover ? 3 : 1) : 1;
   const screenSeconds = plan.routes.length * turns * SCREEN_SECONDS;
   const screenShards = plan.routes.length > 0 ? Math.min(MAX_SCREEN_SHARDS, Math.ceil(screenSeconds / SCREEN_JOB_SECONDS)) : 0;
   for (let i = 1; i <= screenShards; i++) {
     const skip = i === 1 ? "static,checks" : "static,checks,fingerprint";
     add(`screens-${i}`, screenShards === 1 ? "screens" : `screens ${i} of ${screenShards}`, [
-      compared ? "--before" : "--no-before", "--skip", skip, ...(coversSweep ? ["--all-roles"] : []), ...(screenShards > 1 ? ["--route-shard", `${i}/${screenShards}`] : []),
+      compared ? "--before" : "--no-before", "--skip", skip, ...(screensCover ? ["--all-roles"] : []), ...(screenShards > 1 ? ["--route-shard", `${i}/${screenShards}`] : []),
     ]);
   }
   const canary = screenShards === 0 && tooling.length > 0 && map.areas[CANARY_AREA] ? CANARY_AREA : null;
-  if (coversSweep) reasons.push(`the screens open every route the Web sweep would, the after pass as all four roles, so they stand in for its jobs`);
+  if (screensCover) reasons.push(`the screens open every route the Web sweep would, the after pass as all four roles, so they stand in for its jobs`);
   if (canary) {
     reasons.push(`no screens in the diff: rendering ${canary} before and after to exercise verify`);
     add("screens-1", `screens, ${canary}`, ["--only", canary, "--before", "--skip", "static,checks"]);
+  }
+  if (everyScreen) {
+    reasons.push(`${SEED_FILE} can move any screen: jobs of their own open every route after only, as all four roles, and stand in for the Web sweep's jobs`);
+    const count = Math.min(MAX_SCREEN_SHARDS, Math.ceil((sweepRoutes.length * SCREEN_SECONDS) / SCREEN_JOB_SECONDS));
+    for (let i = 1; i <= count; i++) {
+      add(`screens-all-${i}`, `every screen, ${i} of ${count}`, ["--full", "--no-before", "--skip", "static,checks,fingerprint", "--all-roles", ...(count > 1 ? ["--route-shard", `${i}/${count}`] : [])]);
+    }
   }
 
   // Checks. `--full` only makes every area's checks nameable by --check;
@@ -271,7 +291,8 @@ export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [], seedOn
 
 /**
  * The Web sweep's verdict on a PR whose verify screens stood in for it
- * (planCiVerify's coversSweep): every screen shard left a report, and its
+ * (planCiVerify's coversSweep): every screen shard (only the every-screen
+ * ones, when the plan has them, as they open all of it) left a report, and its
  * after pass over the route screens passed. That pass is scripts/sweep.mjs
  * on the PR's code as all four roles, the run the sweep's own jobs make:
  * a broken screen, a console error or a small tap target fails it. The
@@ -279,7 +300,8 @@ export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [], seedOn
  * @param {{ shards: { id: string, name: string }[], reports: Record<string, object | null> }} input reports: by shard id
  */
 export const sweepVerdict = ({ shards, reports }) => {
-  const screens = shards.filter((shard) => shard.id.startsWith("screens-"));
+  const every = shards.filter((shard) => shard.id.startsWith("screens-all-"));
+  const screens = every.length > 0 ? every : shards.filter((shard) => shard.id.startsWith("screens-"));
   const problems = screens.flatMap((shard) => {
     const report = reports[shard.id] ?? null;
     if (!report) return [`${shard.name}: no report (the job crashed, was cancelled or timed out)`];

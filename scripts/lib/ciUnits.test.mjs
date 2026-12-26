@@ -52,6 +52,19 @@ describe("the commands", () => {
   });
 });
 
+describe("tests tagged as simulations", () => {
+  const vitestTags = (text) => [...text.matchAll(/(?:\/\/|\*)\s*@module-tag\s+([\w\-/]+)\b/g)].map(([, tag]) => tag);
+
+  test("every file Vitest tags, even by a string that looks like a tag, is one the simulated games step runs", () => {
+    const tag = ["//", "@module-tag", "simulation"].join(" ");
+    expect(vitestTags(`expect(ci).toContain("${tag}");`)).toEqual(["simulation"]);
+    const [, pattern] = read(".github/workflows/ci.yml").match(/grep -rlE --include='\*\.test\.\*' '(.+)' [a-z ]+\)"/);
+    const tagged = files("*.test.*").filter((file) => vitestTags(read(file)).includes("simulation"));
+    expect(tagged.length).toBeGreaterThan(5);
+    expect(tagged.filter((file) => !new RegExp(pattern, "m").test(read(file)))).toEqual([]);
+  });
+});
+
 describe("the repo keeps to what the plan assumes", () => {
   const code = files("convex", "shared", "src").filter((file) => /\.(tsx?|m?js)$/.test(file) && !file.includes("_generated/"));
 
