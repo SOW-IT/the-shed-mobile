@@ -8,6 +8,16 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.342] - 2026-12-27
+
+### Changed
+- **Updates go out about two and a half minutes sooner.** For developers: the backend tests now run beside the lint,
+  types and other tests instead of before them. A release still waits for both.
+
+### Fixed
+- **Insights waits for a TWIG to end before it says "Absent without leave".** From 1 January 2027, leaders who hadn't
+  signed in yet would have been marked that way while the TWIG was still on. Until it ends they show as "Absent".
+
 ## [2.17.341] - 2026-12-27
 
 ### Changed
