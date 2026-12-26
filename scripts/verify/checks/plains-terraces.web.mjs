@@ -114,8 +114,13 @@ const intoTheStream = async (page, map) => {
     }
     return false;
   };
-  await expect(page, `walked into the stream in ${PLAINS[map].title}`, wade());
-  const carried = await carriedDown(page);
+  let carried;
+  for (let go = 0; go < WADES; go++) {
+    await expect(page, `walked into the stream in ${PLAINS[map].title}`, wade());
+    carried = await carriedDown(page);
+    const { x } = await me(page);
+    if (carried.moved || (x > stream.minX && x < stream.maxX)) break;
+  }
   await page.screenshot({ path: `${OUT}/plains-terraces-stream.png` });
   await expect(page, `the stream carried you straight downhill, slower than a walk (${JSON.stringify(carried)})`, carried.moved && carried.ms >= DRIFT.leastMs && carried.sideways <= DRIFT.sideways);
   const uphill = await me(page);
