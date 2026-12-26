@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Who can open People, Churches and someone else's profile. Signed out, all
-// three ask you to sign in. Signed in without a staff role, both lists open and
+// Who can open People, Churches and someone else's profile. Signed out,
+// Churches and a person ask you to sign in, and People opens (people-signed-out). Signed in without a staff role, both lists open and
 // a person says "Staff only", with no Sign in; staff see the person. Your own
 // profile opens without a role.
 import { mkdirSync } from "node:fs";
@@ -75,14 +75,12 @@ const run = async (label, email, steps) => {
 };
 
 await run("signed-out", null, async ({ page, expect, shot, personShows, settled }) => {
-  for (const list of ["org", "churches"]) {
-    await page.goto(`${BASE}/${list}`);
-    await personShows(list, PROMPT);
-    expect(`${list}: nobody is listed`, (await page.getByTestId("org-person").or(page.getByRole("button", { name: /^Open .+, / })).count()) === 0);
-    expect(`${list}: there's nothing to search`, (await page.getByPlaceholder(/^Search /).count()) === 0);
-    await settled(PROMPT);
-    await shot(list);
-  }
+  await page.goto(`${BASE}/churches`);
+  await personShows("churches", PROMPT);
+  expect("churches: nobody is listed", (await page.getByRole("button", { name: /^Open .+, / }).count()) === 0);
+  expect("churches: there's nothing to search", (await page.getByPlaceholder(/^Search /).count()) === 0);
+  await settled(PROMPT);
+  await shot("churches");
   await page.goto(`${BASE}/person/${ADMIN}`);
   await personShows("by email", PROMPT);
   await settled(PROMPT);
@@ -122,7 +120,7 @@ await browser.close();
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Signed out, People, Churches and a person ask you to sign in; without a staff role both lists open and a person says \"Staff only\"; staff see the person; your own profile opens without a role."
+    ? "Signed out, Churches and a person ask you to sign in; without a staff role both lists open and a person says \"Staff only\"; staff see the person; your own profile opens without a role."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);
