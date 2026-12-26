@@ -1,5 +1,6 @@
 import type { Job } from "../../../shared/plainsJobs";
 import type { GrandArt } from "./grandArt";
+import { RISE } from "./plainsCamera";
 
 // What makes a skill look strong, beyond its own effect: an opening round the caster, a release, and what it leaves
 // behind. All of it is looks, worked out from what the room already said, and all of it lies under everyone, their names
@@ -111,6 +112,63 @@ export const painter = (cast: Cast) => {
   };
 };
 export type Painter = ReturnType<typeof painter>;
+
+/** How many times as tall as it is wide each picture is, for those that aren't square (GRAND_ART's own sizes: grandArt.test.ts). */
+const TALLER: readonly [RegExp, number][] = [[/^(pillar|bolt|sword)-/, 2.5], [/^(light-arrow$|fissure-)/, 3], [/^(trail|streak)-/, 4], [/^flame-/, 5 / 3], [/^(shield-|slab$|thorn$|stoop-)/, 4 / 3], [/^(banner-|meteor$)/, 2], [/^wings-/, 0.625], [/^feather$/, 1.5]];
+export const tallerOf = (art: GrandArt) => TALLER.find(([arts]) => arts.test(art))?.[1] ?? 1;
+
+/** What to draw `size` at, as a share of it, for it to stay under `most`: near all of it while it is small, and what grows still grows, only less. */
+const shareUpTo = (size: number, most: number) => 1 / Math.hypot(1, size / most);
+
+/** How much of a monster's height a cut across it may take at rank 5, and the light behind it: all of this is under the monster, so what is much smaller than it isn't seen. */
+const CUT_SHARE = 1;
+const LIGHT_SHARE = 1.2;
+/** What lies on the ground under it may be this much wider than it is tall. */
+const UNDER_SHARE = 1.6;
+/** The share of all that at rank 1. */
+const FIRST_RANK = 0.8;
+
+/**
+ * The same brushes for what a skill draws on one monster `tall` units high, standing at `at`: about its
+ * size at most, however strong the skill, and across its middle (Daniel, 25 Dec 2026: Claw Barrage's claws were nine times
+ * a snail's height). The light over the whole field and the way there are drawn without it.
+ */
+export const onMonster = (paint: Painter, cast: Cast, at: Spot, tall: number): Painter => {
+  const whole = tall * (FIRST_RANK + (1 - FIRST_RANK) * cast.rank);
+  return {
+    ...paint,
+    lay: (beat, name, item) => {
+      const { art, flat, wide, stretch = 1, high } = item;
+      const size = wide * Math.max(1, tallerOf(art) * stretch);
+      const share = flat ? UNDER_SHARE : /^(cut|claw)-/.test(art) ? CUT_SHARE : LIGHT_SHARE;
+      const out = Math.hypot(item.x - at.x, item.z - at.z);
+      const centred = out < 1e-6 && !flat && !item.stands;
+      const near = shareUpTo(out, (UNDER_SHARE * whole) / 2);
+      paint.lay(beat, name, { ...item, x: at.x + (item.x - at.x) * near, z: at.z + (item.z - at.z) * near, wide: wide * shareUpTo(size, share * whole), ...(high === undefined ? {} : { high: centred ? tall / 2 / RISE : high * shareUpTo(high, tall) }) });
+    },
+  };
+};
+
+/** How wide something that stands along the way to a monster `tall` units high is, for it to be no taller than the light on it. */
+export const besideMonster = (wide: number, art: GrandArt, tall: number) => wide * shareUpTo(wide * tallerOf(art), LIGHT_SHARE * tall);
+
+/** The share of a picture's width from its middle to its edge, for one that lies in a circle or flies out of it. */
+const HALF = 0.46;
+/**
+ * The same brushes for a skill that hits all round `at`, out to `radius`: the bits it throws stop at the edge of what it
+ * hits, and its light stands no taller than that is wide. Its rings and marks, which end there already, are left as they are.
+ */
+export const inArea = (paint: Painter, at: Spot, radius: number): Painter => ({
+  ...paint,
+  lay: (beat, name, item) => {
+    const { art, wide, stretch = 1 } = item;
+    if (item.stands) return paint.lay(beat, name, art.startsWith("pillar-") ? { ...item, stretch: stretch * shareUpTo(wide * tallerOf(art) * stretch, 2 * radius) } : item);
+    if (!/^(burst-|dust$|shard$|ember-|smoke-|gleam-|glyph-|feather$)/.test(art)) return paint.lay(beat, name, item);
+    const reach = Math.hypot(item.x - at.x, item.z - at.z) + HALF * wide;
+    const less = Math.min(1, radius / reach);
+    paint.lay(beat, name, { ...item, x: at.x + (item.x - at.x) * less, z: at.z + (item.z - at.z) * less, wide: wide * less });
+  },
+});
 
 /** How long what a skill leaves stays: longer for each layer and rank. */
 export const staysMs = (cast: Cast) => AFTER_MS * (0.28 + 0.24 * cast.layer) * (0.6 + 0.4 * cast.rank);

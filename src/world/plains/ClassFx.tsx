@@ -11,7 +11,7 @@ import { OrbFx } from "./MageFourthFx";
 import { LeapFx } from "./WarriorFourthFx";
 import { GrandPicture } from "./GrandFx";
 import type { WeaponLook } from "./gearLook";
-import { TILT, type PlainsCamera } from "./plainsCamera";
+import { RISE, TILT, type PlainsCamera } from "./plainsCamera";
 import type { ZoneSkill } from "./usePlainsRoom";
 
 type Spot = { x: number; z: number };
@@ -183,21 +183,23 @@ export const FireballShot = ({ cam, from, to, rise, age, burst, big = false }: {
   );
 };
 
-/** How much bigger Triple Claw's third claw is drawn than the two before it; Claw Barrage's fourth, gold, bigger again. */
-const THIRD_CLAW = 1.35;
-const GOLD_CLAW = 1.6;
+/** How much of the monster's height a claw takes, and the widest it gets, in units: Triple Claw's third more than the two before it, Claw Barrage's fourth, gold, most. */
+const CLAW = { share: 0.6, most: 1.5 };
+const THIRD_CLAW = { share: 0.75, most: 2 };
+const GOLD_CLAW = { share: 0.85, most: 2.4 };
 
 /**
- * A claw of the Mage's across a monster, `rise` up it: three rakes in one picture, opened over CLAW_IN_MS and faded out.
+ * A claw of the Mage's across the middle of a monster `tall` units high, and never as high as it is: three rakes in one
+ * picture, opened over CLAW_IN_MS and faded out.
  * `crossed`: the second, the other way. `third`, and Claw Barrage's `gold` fourth, are bigger.
  */
-export const ClawShot = ({ cam, to, rise, age, crossed, third = false, gold = false }: { cam: PlainsCamera; to: Spot; rise: number; age: number; crossed: boolean; third?: boolean; gold?: boolean }) => {
+export const ClawShot = ({ cam, to, tall, age, crossed, third = false, gold = false }: { cam: PlainsCamera; to: Spot; tall: number; age: number; crossed: boolean; third?: boolean; gold?: boolean }) => {
   const fade = Math.max(0, 1 - Math.max(0, age - CLAW_IN_MS) / (SHOT_MS - CLAW_IN_MS));
-  const unit = cam.project([to.x, 0, to.z]).y - cam.project([to.x, 1, to.z]).y;
-  const wide = 1.5 * (gold ? GOLD_CLAW : third ? THIRD_CLAW : 1) * (0.6 + 0.4 * Math.min(1, age / CLAW_IN_MS));
+  const { share, most } = gold ? GOLD_CLAW : third ? THIRD_CLAW : CLAW;
+  const wide = Math.min(most, share * tall) * (0.6 + 0.4 * Math.min(1, age / CLAW_IN_MS));
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={gold ? "plains-shot-claw-gold" : third ? "plains-shot-claw-third" : crossed ? "plains-shot-claw-crossed" : "plains-shot-claw"}>
-      <GrandPicture cam={cam} item={{ key: "claw", art: gold ? "cut-gold" : "claw-arcane", x: to.x, z: to.z, high: rise / unit, wide, opacity: fade, turn: crossed ? Math.PI / 2 : 0 }} />
+      <GrandPicture cam={cam} item={{ key: "claw", art: gold ? "cut-gold" : "claw-arcane", x: to.x, z: to.z, high: tall / 2 / RISE, wide, opacity: fade, turn: crossed ? Math.PI / 2 : 0 }} />
     </View>
   );
 };

@@ -20,7 +20,7 @@ import { SanctuaryAim } from "./MageFx";
 import { BurnFlare, FLARE_MS } from "./MageLayer3Fx";
 import { MonsterArt } from "./MonsterArt";
 import { PREVIEW_FOCUS, PREVIEW_HEIGHT, PREVIEW_K, PREVIEW_WALL_LENGTH, PREVIEW_WIDTH, previewFrame, STAND_IN_LOOK, type MoveId } from "./moveTimeline";
-import { MONSTER_ART } from "./plainsArt";
+import { monsterTall } from "./plainsArt";
 import { depthOf, fixedCamera, TILT } from "./plainsCamera";
 import { weaponLook } from "./gearLook";
 import { ROLL_KNEEL } from "./classPoses";
@@ -32,7 +32,7 @@ const CAM = fixedCamera(PREVIEW_WIDTH, PREVIEW_HEIGHT, PREVIEW_K, PREVIEW_FOCUS)
 const FLAT = fixedCamera(PREVIEW_WIDTH, PREVIEW_HEIGHT, PREVIEW_K, { x: PREVIEW_WIDTH / 2 / PREVIEW_K, z: PREVIEW_HEIGHT / 2 / (PREVIEW_K * TILT) });
 const SHIFT = CAM.project([0, 0, 0]);
 const SNAIL = "green-snail";
-const SNAIL_TALL = MONSTER_ART[SNAIL].width * MONSTER_ART[SNAIL].aspect;
+const SNAIL_TALL = monsterTall(SNAIL);
 const SNAIL_RISE = (SNAIL_TALL * PREVIEW_K) / 2;
 /** Where a stunned snail's stars circle, as the field puts them over a monster's head. */
 const DAZE_HEIGHT = SNAIL_TALL + 0.15;
@@ -51,7 +51,7 @@ export const MovePreview = memo(function MovePreview({ job, move, t }: { job: Jo
   const size = weaponLook(gearSeen(fighter.gear).sword).size;
   return (
     <View pointerEvents="none" style={styles.world}>
-      <GrandPictures cam={FLAT} slots={inPlace(grandOf({ now: t, me: fighter, others: [], effects }, less.thin, less.calm))} depth={GROUND_DEPTH - 1} />
+      <GrandPictures cam={FLAT} slots={inPlace(grandOf({ now: t, me: fighter, others: [], effects, monsters: snails.map(({ x, z }, id) => ({ id, kind: SNAIL, x, z })), tallOf: monsterTall }, less.thin, less.calm))} depth={GROUND_DEPTH - 1} />
       {effects.map((e) =>
         e.kind === "trail" && t - e.at <= TRAIL_MS ? (
           <View key={`t${e.id}`} pointerEvents="none" style={[styles.origin, { zIndex: e.skill === "blink" ? GROUND_DEPTH : depthOf(Math.min(e.from.z, e.to.z)) - 1 }]}>
@@ -118,7 +118,7 @@ export const MovePreview = memo(function MovePreview({ job, move, t }: { job: Jo
         {effects.map((e) => {
           const age = t - e.at;
           if (e.kind === "shot" && e.shot === "fireball" && age <= FIREBALL_FLIGHT_MS + FIREBALL_BURST_MS) return <FireballShot key={`f${e.id}`} cam={FLAT} from={e.from} to={e.to} rise={SNAIL_RISE} age={age} burst={e.burst ?? 0} big={e.heavy === true} />;
-          if (e.kind === "shot" && e.shot === "claw" && age <= SHOT_MS) return <ClawShot key={`c${e.id}`} cam={FLAT} to={e.to} rise={SNAIL_RISE} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} gold={(e.nth ?? 0) === 3} />;
+          if (e.kind === "shot" && e.shot === "claw" && age <= SHOT_MS) return <ClawShot key={`c${e.id}`} cam={FLAT} to={e.to} tall={SNAIL_TALL} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} gold={(e.nth ?? 0) === 3} />;
           if (e.kind === "flare" && age >= 0 && age <= FLARE_MS) return <BurnFlare key={`b${e.id}`} cam={FLAT} at={e} rise={SNAIL_TALL / 2} age={age} />;
           if (e.kind === "zone" && !isGroundZone(e.skill) && age <= zoneLasts(e.skill, e.lasts)) return <ZoneFx key={`z${e.id}`} cam={FLAT} skill={e.skill} at={e} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
           return null;
