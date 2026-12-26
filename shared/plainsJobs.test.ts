@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test } from "vitest";
 import {
   addFighter,
   advance,
@@ -13,6 +13,7 @@ import {
   newField,
   newFighter,
   PIERCE_CHARGE_MS,
+  PLAINS,
   STEP_MS,
   steer,
   SWING_MS,
@@ -299,6 +300,11 @@ describe("rogue swing speed and walk speed", () => {
 describe("deploy safety: beginner fight replay matches the 7 Dec numbers (damage-scaled knockback, 1.3x skill cooldowns) byte-for-byte, with Dash at 2.5 units over 300 ms", () => {
   test("a fighter with no job produces identical positions, stats and events", () => {
     const start = 10_000;
+    const listed = PLAINS.plains1.monsters;
+    PLAINS.plains1.monsters = ["green-snail"];
+    onTestFinished(() => {
+      PLAINS.plains1.monsters = listed;
+    });
     const field = newField("plains1", start, 42);
     // One green snail short of Lv. 2 (92 since the levelling review, a snail 3 EXP; was 80 and 2).
     const me = newFighter("me", { level: 1, exp: 70 }, { x: 0, z: 0 }, start, BARE, { "red-potion": 2 }, [
