@@ -40,6 +40,7 @@ import { restartStarted } from "@/lib/restartHold";
 import { fillLoading, useDormant } from "./dormant";
 import { blendIn, headFor, rebaseLocalWalk, type LocalWalk } from "./blend";
 import { nextClockOffset, type ClockOffset } from "./clockSync";
+import { asShown, shownAfter } from "./talk";
 import { restingGait, type Gait } from "./gait";
 import { canRecover, keepWalkOnRejoin, shouldAdoptServerWalk } from "./resumeRecovery";
 import { createTrips, retryTripIn, TRIP_CANCELLED, type TripResult, walkAfterTrip } from "./trip";
@@ -254,6 +255,7 @@ export const useWorld = (
   const saveLookM = useMutation(api.world.saveLook).withOptimisticUpdate(showLook);
   // Server time minus this phone's, smoothed over replies.
   const offset = useRef<ClockOffset | null>(null);
+  const [mySaid, setMySaid] = useState<{ text: string; at: number } | null>(null);
 
   const [session, setSession] = useState<Session | null>(null);
   const sessionRef = useRef<Session | null>(null);
@@ -328,6 +330,7 @@ export const useWorld = (
     if (next !== null) {
       offset.current = next;
       serverOffset = next.offset;
+      setMySaid((shown) => shownAfter(shown, next.offset - before, clock()));
       const rebased = rebaseLocalWalk(myWalkRef.current, myServerWalkRef.current, next.offset - before);
       if (rebased) {
         myWalkRef.current = rebased;
@@ -766,6 +769,8 @@ export const useWorld = (
       typingSentAt.current = null;
       const sentAt = Date.now();
       stats.current.say++;
+      const line = cleanLine(text);
+      setMySaid(line === null ? null : { text: line, at: clock() });
       try {
         const reply = await sayM({ text });
         heard(reply.serverNow, sentAt);
@@ -1143,7 +1148,7 @@ export const useWorld = (
       isMe: m.isMe,
       walk: m.isMe ? (myWalk ?? state) : state,
       gait: m.isMe ? myWalk?.gait : undefined,
-      say: state?.say,
+      say: m.isMe ? asShown(mySaid, state?.say) : state?.say,
       act: state?.act,
       ask: state?.ask,
       reply: state?.reply,
@@ -1157,7 +1162,7 @@ export const useWorld = (
       ping: m.isMe ? (myBars ?? undefined) : undefined,
       job: m.job,
     };
-  }), [members, states, myWalk, mySeat, myBars]);
+  }), [members, states, myWalk, mySaid, mySeat, myBars]);
 
   return {
     status: error ? ("error" as const) : roster ? ("in" as const) : ("joining" as const),

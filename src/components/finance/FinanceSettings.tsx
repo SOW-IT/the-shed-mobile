@@ -1,5 +1,5 @@
 import { useQuery } from "convex/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "expo-router";
 import { View } from "react-native";
 import { api } from "@convex/_generated/api";
@@ -32,17 +32,24 @@ const useFinanceSettingsAccess = (year: number | undefined) =>
 
 const useRun = () => {
   const [error, setError] = useState<string | null>(null);
+  // Counts clears, so an action started before one can't bring its error back.
+  const clears = useRef(0);
   const run = async (action: () => Promise<unknown>) => {
+    const startedAt = clears.current;
     setError(null);
     try {
       await action();
       return true;
     } catch (e) {
-      setError(errorMessage(e));
+      if (clears.current === startedAt) setError(errorMessage(e));
       return false;
     }
   };
-  return { error, run };
+  const clear = () => {
+    clears.current += 1;
+    setError(null);
+  };
+  return { error, run, clear };
 };
 
 const YearPicker = ({
@@ -117,9 +124,10 @@ const ThresholdCard = ({
   );
 };
 
-export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) => {
+/** `openYear`: the year to start on, if it's one the picker has. */
+export const FinanceSettingsPanel = ({ currentYear, openYear }: { currentYear: number; openYear?: number }) => {
   const t = useAppTheme();
-  const [year, setYear] = useState(currentYear);
+  const [year, setYear] = useState(openYear === currentYear + 1 ? openYear : currentYear);
   const access = useFinanceSettingsAccess(year);
   const otherYear = useFinanceSettingsAccess(year === currentYear ? currentYear + 1 : currentYear);
   const canView = access?.canView === true;
@@ -137,6 +145,8 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
     removeDelegation,
   } = useAdminMutations();
   const { error, run } = useRun();
+  // Its own, shown in its card: the one at the top is off screen from there.
+  const { error: delegationError, run: runDelegation, clear: clearDelegationError } = useRun();
   const [budgetManagerEmail, setBudgetManagerEmail] = useState<string | null>(null);
   const [delegationFrom, setDelegationFrom] = useState("");
   const [delegationTo, setDelegationTo] = useState("");
@@ -146,6 +156,7 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
     setBudgetManagerEmail(null);
     setDelegationFrom("");
     setDelegationTo("");
+    clearDelegationError();
   };
   if (access === undefined) return <LoadingState />;
   const yearPicker = <YearPicker currentYear={currentYear} year={year} onChange={changeYear} />;
@@ -235,6 +246,7 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
       <View style={{ gap: spacing.md }}>
         <SectionTitle chip={year}>Approver delegation</SectionTitle>
         <Card>
+          <ErrorBanner message={delegationError} />
           <Muted>A delegate can approve, decline and pay for their approver this staff year.</Muted>
           {(delegations ?? []).length === 0 ? <Muted>No delegations set.</Muted> : null}
           {(delegations ?? []).map((d) => (
@@ -248,7 +260,7 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
                   title="Confirm"
                   variant="tonal"
                   onPress={() =>
-                    void run(() => addDelegation({ year, fromEmail: d.fromEmail, toEmail: d.toEmail, confirming: d.id }))
+                    void runDelegation(() => addDelegation({ year, fromEmail: d.fromEmail, toEmail: d.toEmail, confirming: d.id }))
                   }
                 />
               ) : null}
@@ -284,7 +296,7 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
                 title="Add delegation"
                 disabled={!delegationFrom || !delegationTo || delegationFrom === delegationTo}
                 onPress={() =>
-                  void run(() =>
+                  void runDelegation(() =>
                     addDelegation({ year, fromEmail: delegationFrom, toEmail: delegationTo })
                   ).then((ok) => {
                     if (ok) {
@@ -309,7 +321,8 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
         }
         confirmLabel="Remove delegation"
         onConfirm={() => {
-          if (removing) void run(() => removeDelegation({ id: removing.id }));
+          // The one that was shown: if it has changed since, the admin is told and decides again.
+          if (removing) void runDelegation(() => removeDelegation({ id: removing.id }));
         }}
         onClose={() => setRemoving(null)}
       />

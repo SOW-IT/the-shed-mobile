@@ -2,7 +2,8 @@
 // Chat over the farm's price tags. In the admin's backyard (the seed's), on a
 // phone-sized window, you stand in front of a locked plot and say something
 // long, so your bubble rises over the price tags behind you. Where the bubble
-// and a tag overlap, the bubble is the one on top: the line can be read.
+// and a tag overlap, the bubble is the one on top: the line can be read. It also stays up, on a phone whose clock runs
+// behind the server's, while the server's copy of the line takes over from the phone's own.
 //
 // What is on top is asked of the page itself: everything over the stage lets
 // clicks through (pointer-events: none), so for a moment they're turned on and
@@ -24,6 +25,10 @@ const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const WALK_MS = 30_000;
+// How far behind the phone's clock is put as the line is said (it can misjudge the server's by up to a second), and how
+// long the bubble is then watched: longer than that, and well inside the 8 s a bubble lasts.
+const BEHIND_MS = 800;
+const WATCH_MS = 2_000;
 // A rerun on the same backend says a new line, so an old bubble can't pass it.
 const LINE = `Has anyone seen how much the plots behind me cost these days ${String(Date.now()).slice(-4)}`;
 
@@ -34,6 +39,11 @@ const expect = (what, ok) => {
   if (!ok) failures.push(what);
 };
 const context = await browser.newContext({ ...PINNED, viewport: { width: 390, height: 844 } });
+await context.addInitScript(() => {
+  const real = Date.now.bind(Date);
+  window.behindMs = 0;
+  Date.now = () => real() - window.behindMs;
+});
 const page = await context.newPage();
 page.setDefaultTimeout(TIMEOUT_MS);
 const id = (testId) => page.getByTestId(testId);
@@ -144,14 +154,35 @@ try {
     }
     await shot("standing");
     await id("world-chat-input").fill(LINE);
+    // Whether the bubble, once up, is there on every frame.
+    await page.evaluate(
+      ([behind, watch]) => {
+        window.behindMs = behind;
+        window.bubbleWatch = null;
+        let since = null;
+        const frame = (at) => {
+          const up = document.querySelector('[data-testid="world-bubble"]') !== null;
+          if (up) since ??= at;
+          if (since !== null && !up) window.bubbleWatch = `gone after ${Math.round(at - since)} ms`;
+          else if (since !== null && at - since >= watch) window.bubbleWatch = "stayed";
+          else requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      },
+      [BEHIND_MS, WATCH_MS],
+    );
     await id("world-send").click();
     expect("your line didn't show over your head", await id("world-bubble").waitFor({ timeout: 15_000 }).then(() => true, () => false));
     // The bubble has grown in.
     await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('[data-testid="world-bubble"]')).opacity) > 0.99, null, { timeout: 5_000 }).catch(() => {});
-    const found = (await overlaps()) ?? [];
+    const kept = await page.waitForFunction(() => window.bubbleWatch, null, { timeout: 15_000 }).then((handle) => handle.jsonValue(), () => "never seen");
+    expect(`your bubble didn't stay up while the server's copy of the line arrived (${kept})`, kept === "stayed");
+    const measured = await overlaps();
+    expect("your bubble was gone when it was measured against the price tags", measured !== null);
+    const found = measured ?? [];
     await shot("said");
     console.log(`· in front of plot ${spot.plot}: the bubble overlaps ${found.length} price tag(s)${found.map((o) => `\n  ${o.price} coins at ${o.x},${o.y}: ${o.bubbleOnTop ? "bubble on top" : o.tagOnTop ? "tag on top" : "something else on top"}`).join("")}`);
-    expect("the bubble doesn't overlap any price tag, so nothing was tested (stand somewhere else)", found.length > 0);
+    expect("the bubble doesn't overlap any price tag, so nothing was tested (stand somewhere else)", measured === null || found.length > 0);
     for (const o of found) expect(`the ${o.price}-coin price tag is drawn over your chat bubble at ${o.x},${o.y}`, o.bubbleOnTop);
     // The page stays as it was shot: a close-up of where they overlap.
     if (found.length > 0) {

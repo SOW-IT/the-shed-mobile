@@ -195,7 +195,7 @@ export const SnakesGame = ({
   const [responder] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => latest.current.session.phase !== "over",
-      onMoveShouldSetPanResponder: () => latest.current.session.phase !== "over",
+      onMoveShouldSetPanResponder: () => latest.current.session.phase === "playing",
       onPanResponderGrant: (event) => {
         finger.on = hands.current.start();
         finger.touch = touchDown(event.nativeEvent.pageX, event.nativeEvent.pageY);

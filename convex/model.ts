@@ -511,6 +511,18 @@ export interface Approvers {
   directorEmail?: string;
 }
 
+/**
+ * Every way off hold goes through here. The row is replaced, so its id was on hold at most once and a late answer
+ * to that hold can't settle the next one.
+ */
+export async function takeStandInOffHold(
+  ctx: MutationCtx,
+  { _id, year, fromEmail, toEmail }: Doc<"approverDelegations">
+): Promise<Id<"approverDelegations">> {
+  await ctx.db.delete("approverDelegations", _id);
+  return await ctx.db.insert("approverDelegations", { year, fromEmail, toEmail });
+}
+
 /** Puts someone's stand-ins for a year on hold until an admin confirms them, or takes them off hold. */
 export async function setStandInsOnHold(
   ctx: MutationCtx,
@@ -522,13 +534,8 @@ export async function setStandInsOnHold(
     .query("approverDelegations")
     .withIndex("by_year_and_from", (q) => q.eq("year", year).eq("fromEmail", email))) {
     if (!!row.awaitingAdmin === onHold) continue;
-    if (onHold) {
-      await ctx.db.patch("approverDelegations", row._id, { awaitingAdmin: true });
-      continue;
-    }
-    // A new row, so a late answer to this hold can't settle the next one.
-    await ctx.db.delete("approverDelegations", row._id);
-    await ctx.db.insert("approverDelegations", { year, fromEmail: row.fromEmail, toEmail: row.toEmail });
+    if (onHold) await ctx.db.patch("approverDelegations", row._id, { awaitingAdmin: true });
+    else await takeStandInOffHold(ctx, row);
   }
 }
 

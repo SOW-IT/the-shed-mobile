@@ -196,7 +196,7 @@ export const CrossingGame = ({
   const [responder] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => latest.current.session.phase !== "over",
-      onMoveShouldSetPanResponder: () => latest.current.session.phase !== "over",
+      onMoveShouldSetPanResponder: () => latest.current.session.phase === "playing",
       onPanResponderGrant: (event) => {
         touch.x = event.nativeEvent.pageX;
         touch.y = event.nativeEvent.pageY;

@@ -1,5 +1,5 @@
 import { useQuery } from "convex/react";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { api } from "@convex/_generated/api";
 import { FinanceSettingsPanel } from "@/components/finance/FinanceSettings";
 import { SignInPrompt } from "@/components/SignInPrompt";
@@ -8,6 +8,7 @@ import { backOr } from "@/lib/goBack";
 
 export default function FinanceSettingsScreen() {
   const router = useRouter();
+  const { year } = useLocalSearchParams<{ year?: string }>();
   const me = useQuery(api.directory.me);
   const goBack = () => backOr(router, "/");
   return (
@@ -17,7 +18,7 @@ export default function FinanceSettingsScreen() {
       ) : me === null ? (
         <SignInPrompt what="page" />
       ) : (
-        <FinanceSettingsPanel currentYear={me.year ?? new Date().getFullYear()} />
+        <FinanceSettingsPanel currentYear={me.year ?? new Date().getFullYear()} openYear={Number(year)} />
       )}
     </Screen>
   );

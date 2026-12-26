@@ -2445,7 +2445,7 @@ describe("returning staff identity", () => {
       year: YEAR,
       assignments: [{ role: "Staff", department: "Finance" }],
     });
-    expect(saved).toBe(existingId);
+    expect(saved.profileId).toBe(existingId);
     const rows = await t.run((ctx) =>
       ctx.db
         .query("staffProfiles")

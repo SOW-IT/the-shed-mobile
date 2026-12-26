@@ -10,7 +10,12 @@ import {
   StructureEditor,
   useStructureDraft,
 } from "@/components/admin/StructureEditor";
-import { DirectorStandIns, useDirectorStandIns } from "@/components/admin/DirectorStandIns";
+import {
+  DirectorStandIns,
+  type StandInsLeftOnHold,
+  StandInsLeftOnHoldDialog,
+  useDirectorStandIns,
+} from "@/components/admin/DirectorStandIns";
 import { TeamJobsCard } from "@/components/admin/TeamJobsCard";
 import { newestVersions, UserActivityLine } from "@/components/admin/UserActivityLine";
 import {
@@ -502,6 +507,13 @@ export default function AdminScreen() {
     }
   };
 
+  const [standInsLeft, setStandInsLeft] = useState<StandInsLeftOnHold | null>(null);
+  const saveProfile = (args: Parameters<typeof setStaffProfile>[0]) =>
+    run(async () => {
+      const { standInsStillOnHold: emails } = await setStaffProfile(args);
+      if (emails.length > 0) setStandInsLeft({ year: args.year, emails });
+    });
+
   const roleDraft = useStructureDraft();
   const divisionDraft = useStructureDraft();
   const universityDraft = useStructureDraft();
@@ -663,18 +675,16 @@ export default function AdminScreen() {
       return;
     }
     setSavingAssign(true);
-    void run(() =>
-      setStaffProfile({
-        email,
-        year: selectedYear,
-        assignments: assigningAssignments.map((a) => ({
-          role: a.role,
-          department: a.department || undefined,
-          university: a.university || undefined,
-        })),
-        standIns: assignStandIns.standIns,
-      }),
-    )
+    void saveProfile({
+      email,
+      year: selectedYear,
+      assignments: assigningAssignments.map((a) => ({
+        role: a.role,
+        department: a.department || undefined,
+        university: a.university || undefined,
+      })),
+      standIns: assignStandIns.standIns,
+    })
       .then((ok) => {
         if (ok) {
           setAssigningUserEmail(null);
@@ -883,21 +893,19 @@ export default function AdminScreen() {
                     return;
                   }
                   setSavingEditUser(true);
-                  void run(() =>
-                    setStaffProfile({
-                      email: profile.email,
-                      year: selectedYear,
-                      assignments: [
-                        ...lockedHeadAssignments,
-                        ...editingAssignments.map((a) => ({
-                          role: a.role,
-                          department: a.department || undefined,
-                          university: a.university || undefined,
-                        })),
-                      ],
-                      standIns: editStandIns.standIns,
-                    }),
-                  )
+                  void saveProfile({
+                    email: profile.email,
+                    year: selectedYear,
+                    assignments: [
+                      ...lockedHeadAssignments,
+                      ...editingAssignments.map((a) => ({
+                        role: a.role,
+                        department: a.department || undefined,
+                        university: a.university || undefined,
+                      })),
+                    ],
+                    standIns: editStandIns.standIns,
+                  })
                     .then((ok) => {
                       if (ok) {
                         setEditingUserEmail(null);
@@ -1457,6 +1465,7 @@ export default function AdminScreen() {
         }}
         onClose={() => setSyncConfirm(false)}
       />
+      <StandInsLeftOnHoldDialog left={standInsLeft} nameOf={nameOf} onClose={() => setStandInsLeft(null)} />
       <Toast toast={toast} />
       <ConnectStaffRecordSheet
         staff={connecting}

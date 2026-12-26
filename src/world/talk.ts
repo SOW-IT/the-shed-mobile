@@ -21,6 +21,25 @@ export const bubbleAge = (say: { at: number } | undefined, now: number): number 
   return age >= 0 && age < BUBBLE_MS ? age : null;
 };
 
+/** The same line said again within this is one line to the room, not two (`say` in convex/world.ts). */
+const SAME_LINE_MS = 5000;
+
+type Said = { text: string; at: number };
+
+/**
+ * Your own line, from when this phone first showed it. The server's copy carries the server's time, which this phone's
+ * idea of the server's clock can be up to a second behind: the line then counted as not said yet, and its bubble went
+ * away until the clock caught up. Someone else's text, or an older line of yours, is left as the server has it.
+ */
+export const asShown = (shown: Said | null, said: Said | undefined): Said | undefined =>
+  shown && said && said.text === shown.text && Math.abs(said.at - shown.at) < SAME_LINE_MS ? shown : said;
+
+/** `shown` once this phone's idea of the server's clock moves by `by`, so its bubble keeps its age; null once the server's copy is over too. */
+export const shownAfter = (shown: Said | null, by: number, now: number): Said | null => {
+  if (!shown || now - shown.at >= BUBBLE_MS + SAME_LINE_MS) return null;
+  return by === 0 ? shown : { ...shown, at: shown.at + by };
+};
+
 export const talkAge = (say: { text: string; at: number } | undefined, now: number): number | null => {
   const age = bubbleAge(say, now);
   return say && age !== null && age < talkMs(say.text) ? age : null;
