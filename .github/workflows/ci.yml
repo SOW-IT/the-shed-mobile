@@ -12,7 +12,8 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "23 5,17 * * *"
+    - cron: "23 5 * * *"
+    - cron: "23 17 * * *"
 
 permissions:
   contents: read
@@ -216,8 +217,12 @@ jobs:
           fi
       - name: Plan web verify
         id: verify
-        if: github.event_name == 'pull_request'
-        run: node scripts/verify-ci.mjs plan --base HEAD^1
+        if: github.event_name == 'pull_request' || github.event.schedule == '23 17 * * *'
+        env:
+          PLAN_ARGS: ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '--every-check' }}
+        run: |
+          # shellcheck disable=SC2086
+          node scripts/verify-ci.mjs plan $PLAN_ARGS
 
   sweep:
     name: Sweep screens (shard ${{ matrix.shard }} of ${{ needs.plan.outputs.shard-total }})
@@ -469,6 +474,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+      - name: Detach from main, so the report is written where a pull request's is
+        if: github.event_name == 'schedule'
+        run: git checkout --detach
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -564,7 +572,7 @@ jobs:
   verify-web:
     name: Verify web (area checks, before and after)
     needs: [plan, verify-shard]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event.schedule == '23 17 * * *') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -585,7 +593,7 @@ jobs:
           VERIFY_RUN: ${{ needs.plan.outputs.verify-run }}
           VERIFY_SHARDS: ${{ needs.plan.outputs.verify-shards }}
           VERIFY_SHARD_RESULT: ${{ needs.verify-shard.result }}
-          VERIFY_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          VERIFY_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           VERIFY_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/verify-ci.mjs summary --dir verify-shards --out verify-report
       - name: Keep the merged report
@@ -598,3 +606,10 @@ jobs:
           # Rerunning a failed shard reruns this job too: without overwrite each attempt added another
           # verify-web-report (run 48749878866 has three), and a download could pick up the failed one.
           overwrite: true
+      - name: Post main's failed checks to Google Chat
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+        run: node scripts/chat-notify.mjs main-checks

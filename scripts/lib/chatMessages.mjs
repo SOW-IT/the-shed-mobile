@@ -227,6 +227,17 @@ export const mainSweepMessage = ({ sha, commitUrl, runUrl }) =>
     buttons: [{ text: "Open run", url: runUrl }],
   });
 
+export const mainChecksMessage = ({ sha, commitUrl, runUrl }) =>
+  chatCard({
+    id: "main-checks",
+    subtitle: "Daily run of every web check on main",
+    status: "failure",
+    label: "Web checks failed",
+    detail: "a merge in the last day may have broken a feature; Verify web's summary in the run names the checks. Releases aren't held back",
+    facts: [commitFact(sha, commitUrl)],
+    buttons: [{ text: "Open run", url: runUrl }],
+  });
+
 const gb = (bytes) => (bytes / 1024 ** 3).toFixed(2);
 
 // From convex-usage-alert.mjs: bandwidth by deployment, prod file storage.
