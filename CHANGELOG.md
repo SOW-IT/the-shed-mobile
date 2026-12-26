@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.322] - 2026-12-26
+
+### Fixed
+- **Names in People and Churches.** Without a staff role, a name no longer looks like a button that only leads to a "Staff only" page.
+- **Skill paths in the Plains.** Choosing a path says Wilfred can switch it for coins, not that the other one locks for good. In his Class tab, long skill names show in full, and the text says which reset opens the other path.
+
 ## [2.17.321] - 2026-12-26
 
 ### Changed
