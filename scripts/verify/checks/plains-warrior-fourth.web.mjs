@@ -6,7 +6,9 @@
 //    Warrior is in the air, then the landing's ring and Aftershock's second.
 //  - On the Guardian Leap path: a Last Stand leaps and, landed, the Warrior stands steady (the room says until when).
 // Nothing is learned, so one of each serves every run.
+import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
+import { cpus, loadavg } from "node:os";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
@@ -152,22 +154,29 @@ try {
     const landedOn = Math.hypot(to.x - quaked.x, to.z - quaked.z);
     await expect(quake, `the Warrior landed where its ring is (${landedOn.toFixed(2)} away)`, landedOn < 1);
   }
-  // EXPERIMENT, not to merge: the same leap with and without the mid-air picture, and when the page drew.
-  for (let n = 0; n < 8; n++) {
-    await ringKey(quake, "Aftershock");
-    await quake.evaluate(() => Object.assign(window.seen, { zones: [], ids: {}, frames: [] }));
-    const zone = await leap(quake, "Aftershock", "aftershock", null);
-    if (!zone) { console.log(`EXP ${n} no zone`); continue; }
-    const shot = n % 2 === 0;
-    await zoneAged(quake, zone, AIR_MS / 2);
-    const began = Date.now();
-    if (shot) await quake.screenshot({ path: `${OUT}/exp-air.png` });
-    const took = Date.now() - began;
-    await zoneAged(quake, zone, 2200);
-    const { frames, ids } = await quake.evaluate(() => window.seen);
-    const ages = frames.map(([age]) => Math.round(age)).filter((age) => age <= 2200);
-    const gap = ages.slice(1).map((age, i) => [age - ages[i], ages[i], age]).sort((a, b) => b[0] - a[0])[0];
-    console.log(`EXP ${n} shot=${shot} took=${took} ring=${ids["plains-leap-aftershock"] === true} frames=${ages.length} inRing=${ages.filter((age) => age >= 1200 && age <= 1600).length} longestGap=${gap.join("/")} ages=${ages.join(",")}`);
+  // EXPERIMENT, not to merge: the same leap on a busy machine, with and without the check's pictures.
+  console.log(`EXP cpus=${cpus().length} load=${loadavg().map((n) => n.toFixed(1)).join("/")}`);
+  for (const [busy, shot] of [[8, true], [8, false], [16, true], [16, false]]) {
+    const spinners = Array.from({ length: busy }, () => spawn(process.execPath, ["-e", "setTimeout(() => process.exit(), 40000); const f = () => { const t = Date.now(); while (Date.now() - t < 50); setImmediate(f); }; f();"], { stdio: "ignore" }));
+    try {
+      await ringKey(quake, "Aftershock");
+      await quake.evaluate(() => Object.assign(window.seen, { zones: [], ids: {}, frames: [] }));
+      const zone = await leap(quake, "Aftershock", "aftershock", shot ? "exp-aim.png" : null);
+      if (!zone) throw new Error("no zone");
+      await zoneAged(quake, zone, AIR_MS / 2);
+      if (shot) await quake.screenshot({ path: `${OUT}/exp-air.png` });
+      await zoneAged(quake, zone, AIR_MS + RING_MS + 100);
+      if (shot) await quake.screenshot({ path: `${OUT}/exp-ring-${busy}.png` });
+      await zoneAged(quake, zone, 2200);
+      const { frames, ids } = await quake.evaluate(() => window.seen);
+      const ages = frames.filter(([age]) => age <= 2400);
+      const gaps = ages.slice(1).map(([age], i) => [Math.round(ages[i][0]), Math.round(age)]).filter(([x, y]) => y - x > 60).map((g) => g.join("-"));
+      console.log(`EXP busy=${busy} shot=${shot} landing=${ids["plains-leap-landing"] === true} ring=${ids["plains-leap-aftershock"] === true} frames=${ages.length} inRing=${ages.filter(([age]) => age >= 1200 && age <= 1600).length} ringShownAt=${ages.filter(([, on]) => on).map(([age]) => Math.round(age)).join(",")} gaps=${gaps.join(" ")}`);
+    } catch (error) {
+      console.log(`EXP busy=${busy} shot=${shot} ${failureLine(error)}`);
+    } finally {
+      for (const spinner of spinners) spinner.kill();
+    }
   }
   await backToGarden(quake);
   await quake.context().close();
