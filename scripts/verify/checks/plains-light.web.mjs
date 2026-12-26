@@ -67,6 +67,16 @@ const MINIS = [
   { map: "plains2", name: "Big Blue Snail", look: "golden", picture: "blue-snail" },
   { map: "forest1", name: "Big Slime", look: "forest", picture: "slime" },
   { map: "forest2", name: "Big Horned Mushroom", look: "forest", picture: "horned-mushroom" },
+  { map: "beach1", name: "Big Pig", look: "beach1", picture: "pig" },
+  { map: "beach2", name: "Big Lobster", look: "beach2", picture: "lobster" },
+  { map: "highlands1", name: "Big Deer", look: "highlands", picture: "deer" },
+  { map: "highlands2", name: "Big Boar", look: "highlands", picture: "boar" },
+  { map: "ruins1", name: "Big Skeleton", look: "ruins", picture: "skeleton" },
+  { map: "ruins2", name: "Big Mummy", look: "ruins", picture: "mummy" },
+  { map: "mountains1", name: "Big Mountain Goat", look: "alpine", picture: "mountain-goat" },
+  { map: "mountains2", name: "Big Wolf", look: "alpine", picture: "wolf" },
+  { map: "desert1", name: "Big Scorpion", look: "desert", picture: "scorpion" },
+  { map: "desert2", name: "Big Vulture", look: "desert", picture: "vulture" },
 ];
 /** Shown on a dusk map that has no mini boss of its own (`miniView` in crowdBench.ts). */
 const LONGEST = "Big Horned Mushroom";

@@ -3638,3 +3638,10 @@ Plains 1 to 3 are the first after The Mountains 3.
   through leaves, green-gold over the grass, fireflies in the air. The Forest 3 is the sunniest. It is day, as on The Plains.
 - **Air** can now be motes of any colour, number and size (`mote`, `many`, `wide`), or mist, for the areas still to come.
 - **Warnings** keep 3 to 1 on all three grounds (`moodLight.test.ts`).
+
+## The Beach's light as built (27 Dec 2026, `feat/plains-light-beach`)
+
+- **The looks** are `seaNoon` for The Beach 1, a bright midday with pale light off the sea, and `seaSunset` for The Beach 2,
+  peach and rose over the sand. Both are day: names and levels have no plate behind them.
+- **Air** is sea spray, small pale motes blowing in off the water.
+- **Warnings** keep 3 to 1 on both grounds, and neither map has a bird (`moodLight.test.ts`).
