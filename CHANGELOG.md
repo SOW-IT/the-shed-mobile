@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.321] - 2026-12-26
+
+### Changed
+- For developers: each job of the full screen sweep splits its screens evenly between two pages, so it finishes sooner.
+
 ## [2.17.320] - 2026-12-26
 
 ### Fixed
