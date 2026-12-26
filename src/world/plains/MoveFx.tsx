@@ -7,7 +7,7 @@ import { THROW_FOLLOW_MS } from "./monsterPose";
 import { inPlainRed } from "./plainRed";
 import { MONSTER_ART, SPOIL_ART, SUGAR_CUBE, LIT_LAMP } from "./plainsArt";
 import { depthOf, laneOnScreen, TILT, type PlainsCamera } from "./plainsCamera";
-import { Streak } from "./fxParts";
+import { EDGE_ONLY, Streak } from "./fxParts";
 import { warned } from "./warned";
 
 type Spot = { x: number; z: number };
@@ -339,7 +339,7 @@ const Ribbon = ({ cam, path, radius, fill, owner }: { cam: PlainsCamera; path: r
 const Coil = ({ cam, at, inner, outer, fill, owner }: { cam: PlainsCamera; at: Spot; inner: number; outer: number; fill: number; owner: number }) => {
   const middle = cam.project([at.x, 0, at.z]);
   const oval = (to: number, thick: number, colour: string, key: string) => (
-    <View key={key} style={{ position: "absolute", left: middle.x - to * cam.k, top: middle.y - to * cam.k, width: 2 * to * cam.k, height: 2 * to * cam.k, borderRadius: to * cam.k, borderWidth: thick, borderColor: colour, transform: [{ scaleY: TILT }] }} />
+    <View key={key} style={{ ...EDGE_ONLY, position: "absolute", left: middle.x - to * cam.k, top: middle.y - to * cam.k, width: 2 * to * cam.k, height: 2 * to * cam.k, borderRadius: to * cam.k, borderWidth: thick, borderColor: colour, transform: [{ scaleY: TILT }] }} />
   );
   return (
     <View pointerEvents="none" style={styles.shot} testID={markId(owner)}>

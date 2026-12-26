@@ -36,6 +36,26 @@ for (const size of SIZES) {
     const context = await browser.newContext({ ...PINNED, viewport: size.viewport, colorScheme: scheme });
     const page = await context.newPage();
     page.setDefaultTimeout(TIMEOUT_MS);
+    await page.addInitScript(() => {
+      const heights = (window.__cardHeights = {});
+      const sample = () => {
+        for (const card of document.querySelectorAll('[data-testid^="games-open-"]')) {
+          if (card.tagName === "BUTTON" || card.getAttribute("role") === "button") {
+            const seen = (heights[card.dataset.testid] ??= []);
+            if (card.offsetHeight > 0 && seen.at(-1) !== card.offsetHeight) seen.push(card.offsetHeight);
+          }
+        }
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+    const resized = () =>
+      page.evaluate(async () => {
+        for (let frame = 0; frame < 3; frame += 1) await new Promise(requestAnimationFrame);
+        return Object.entries(window.__cardHeights)
+          .filter(([, seen]) => seen.length > 1)
+          .map(([card, seen]) => `${card} ${seen.join(" to ")}`);
+      });
     const id = (testId) => page.getByTestId(testId).first();
     const box = (testId) => id(testId).boundingBox();
     const text = (testId) => id(testId).textContent({ timeout: 10_000 }).then((t) => t ?? "", () => "");
@@ -118,6 +138,26 @@ for (const size of SIZES) {
       const dashTitle = await box("games-open-chase-title");
       await expect("Dash's title stays inside its card", dash && dashTitle && dashTitle.x + dashTitle.width <= dash.x + dash.width);
       await expect("no sideways scroll", page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+      const jumpedInArcade = await resized();
+      await expect(`the arcade's cards keep their height while it loads (${jumpedInArcade.join(", ")})`, jumpedInArcade.length === 0);
+
+      await page.goto(`${BASE}/games`);
+      await id("games-playing-hop").waitFor();
+      await id("games-open-runner-place").waitFor();
+      await id("games-open-garden").getByText(/online now$|^Nobody online/).waitFor();
+      await page.screenshot({ path: `${OUT}/games-list-${size.name}-${scheme}.png` });
+      const measured = await page.evaluate(() => Object.keys(window.__cardHeights).length);
+      await expect("the Games list's cards were measured", measured > 5);
+      const jumpedInList = await resized();
+      await expect(`the Games list's cards keep their height while it loads (${jumpedInList.join(", ")})`, jumpedInList.length === 0);
+
+      await context.clearCookies();
+      await page.evaluate(() => localStorage.clear());
+      await page.goto(`${BASE}/games`);
+      await id("games-open-hop").waitFor();
+      await id("guest-sign-in").waitFor();
+      const jumpedSignedOut = await resized();
+      await expect(`signed out, the cards keep their height too (${jumpedSignedOut.join(", ")})`, jumpedSignedOut.length === 0);
     } catch (error) {
       failures.push(`${where}: ${failureLine(error)}`);
       await page.screenshot({ path: `${OUT}/failed-error-${size.name}-${scheme}.png` }).catch(() => {});
