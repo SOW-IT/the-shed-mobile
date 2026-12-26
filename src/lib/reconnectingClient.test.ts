@@ -81,7 +81,7 @@ const refusedWhile = async (refresh: () => Promise<string | null>) => {
   socket().refuseToken();
   await vi.advanceTimersByTimeAsync(100);
   expect(fetchToken).toHaveBeenCalledTimes(1);
-  return { fetchToken, signedIn };
+  return { client, fetchToken, signedIn };
 };
 
 beforeEach(() => {
@@ -145,17 +145,48 @@ test("signing out while it's trying ends it, signed out and connected", async ()
   expect(fetchToken).toHaveBeenCalledTimes(2);
 });
 
+// As the auth provider does it: clearAuth on signing out, setAuth on signing in, both at once when the sign-in is replaced.
 test.each([
-  ["the browser coming back online", new Event("online"), 1],
-  ["another tab signing in or out", Object.assign(new Event("storage"), { key: "__convexAuthJWT_test" }), 1],
-  ["another tab saving something else", Object.assign(new Event("storage"), { key: "theme" }), 0],
-])("on web, %s", async (_, event, triesAtOnce) => {
+  ["signing out, then in again,", offline, 5_000],
+  ["a sign-in that replaces it", offline, 0],
+  ["a sign-in while a try hasn't answered", () => new Promise<null>(() => {}), 0],
+])("%s opens the connection with the new token", async (_, refresh, signedOutMs) => {
+  const { client, fetchToken } = await refusedWhile(refresh);
+  await vi.advanceTimersByTimeAsync(20_000);
+  const tries = fetchToken.mock.calls.length;
+  client.clearAuth();
+  if (signedOutMs > 0) await vi.advanceTimersByTimeAsync(signedOutMs);
+  const token = jwt();
+  const signedInAgain = vi.fn();
+  client.setAuth(() => Promise.resolve(token), signedInAgain);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(FakeSocket.opened.length).toBeGreaterThan(1);
+  expect(socket().tokens).toContain(token);
+  expect(signedInAgain).toHaveBeenLastCalledWith(true);
+  // The one before isn't asked again.
+  expect(fetchToken).toHaveBeenCalledTimes(tries);
+  expect(app.listeners.size).toBe(0);
+});
+
+test("closing the client ends the wait", async () => {
+  const { client, fetchToken } = await refusedWhile(offline);
+  await vi.advanceTimersByTimeAsync(5_000);
+  const tries = fetchToken.mock.calls.length;
+  expect(app.listeners.size).toBe(1);
+  void client.close();
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(app.listeners.size).toBe(0);
+  expect(fetchToken).toHaveBeenCalledTimes(tries);
+  expect(FakeSocket.opened).toHaveLength(1);
+});
+
+test("the browser coming back online tries again at once", async () => {
   app.platform.OS = "web";
   vi.stubGlobal("window", new EventTarget());
   const { fetchToken } = await refusedWhile(offline);
   await vi.advanceTimersByTimeAsync(40_000);
   const tries = fetchToken.mock.calls.length;
-  window.dispatchEvent(event);
+  window.dispatchEvent(new Event("online"));
   await vi.advanceTimersByTimeAsync(10);
-  expect(fetchToken).toHaveBeenCalledTimes(tries + triesAtOnce);
+  expect(fetchToken).toHaveBeenCalledTimes(tries + 1);
 });
