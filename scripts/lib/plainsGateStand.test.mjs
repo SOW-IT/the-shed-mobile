@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, arrivalSpot, newField, newFighter, PLAINS, portalAt, STEP_MS, steer } from "../../shared/plains";
-import { doorsOpen, standThroughGate, strayedFromLine } from "./plainsGateStand.mjs";
+import { doorsOpen, mapOf, standThroughGate, strayedFromLine } from "./plainsGateStand.mjs";
 
 const T0 = 1_000_000;
 const LOOK_MS = 150;
@@ -10,8 +10,9 @@ const [MAP, NEXT] = ["metro2", "metro1"];
  * The real room (`advance`, whose gate rule is standOnPortal in shared/plains.ts) with one fighter by its gate and no
  * monsters. `bumps`: at a time from the start, a monster's hit and its push to so far from the gate, as `hurtWith`
  * leaves it. `broken`: runs after each of the room's steps, to break its gate. `takes: false`: the page never leaves.
+ * `leaves`: once the room takes the fighter, how long the page goes on drawing the old map, and how far from the gate.
  */
-const room = ({ bumps = [], deadAt = Infinity, withinMs = 20_000, broken = () => {}, takes = true } = {}) => {
+const room = ({ bumps = [], deadAt = Infinity, withinMs = 20_000, broken = () => {}, takes = true, leaves = { afterMs: 0, off: 0 } } = {}) => {
   const field = newField(MAP, T0, 7);
   addFighter(field, newFighter("me", { level: 68, exp: 0 }, arrivalSpot(MAP, NEXT), T0));
   field.monsters = [];
@@ -24,6 +25,7 @@ const room = ({ bumps = [], deadAt = Infinity, withinMs = 20_000, broken = () =>
   const walkedOnFrom = [];
   let hits = 0;
   let through = false;
+  let takenAt = null;
   const run = (ms) => {
     for (let ran = 0; ran < ms && !through; ran += STEP_MS) {
       if (left.length > 0 && field.now - T0 >= left[0].at) {
@@ -31,7 +33,12 @@ const room = ({ bumps = [], deadAt = Infinity, withinMs = 20_000, broken = () =>
         if (me.portalSince !== null) me.portalSince = field.now;
         hits++;
       }
-      through = advance(field, field.now + STEP_MS).some((e) => e.kind === "portal" && e.to === NEXT) && takes;
+      if (takenAt !== null) field.now += STEP_MS;
+      else if (advance(field, field.now + STEP_MS).some((e) => e.kind === "portal" && e.to === NEXT) && takes) {
+        takenAt = field.now;
+        if (leaves.afterMs > 0) Object.assign(me, { x: gate.x + inward * leaves.off, z: gate.z });
+      }
+      through = takenAt !== null && field.now - takenAt >= leaves.afterMs;
       broken(me, field.now);
     }
   };
@@ -75,6 +82,31 @@ describe("standThroughGate, in the real room", () => {
     expect(await standThroughGate(drive)).toBe(true);
     expect(hits()).toBe(1);
     expect(lines).toEqual(says("try 2, knocked off the pad", "taken on try 2"));
+  });
+
+  // plains-metro-2 on #1147, 26 Dec 2026: a rat hit the Warrior on its way to the gate (900 HP to 779), and the page drew
+  // it by the pad's rim, its wait over, for a moment after the room took it. That read as a knock.
+  test.each([
+    ["by the pad's rim, hit on the way there", 0.6, [{ at: 150, off: 3 }]],
+    ["just off the pad", 0.9, []],
+    ["on the pad", 0.2, []],
+  ])("taken, and still drawn %s while the page is slow to leave, it waits for the next map", async (_, off, bumps) => {
+    const { drive, lines, walkedOnFrom } = room({ bumps, leaves: { afterMs: 2_000, off } });
+    expect(await standThroughGate({ ...drive, onWait: async () => true })).toBe(true);
+    expect(walkedOnFrom).toHaveLength(1);
+    expect(lines).toEqual(says("taken on try 1"));
+  });
+
+  test("a wait that ends unhit with no next map gets another try, which says how far off it was", async () => {
+    let moved = false;
+    const { drive, lines, me } = room({
+      broken: (f, now) => {
+        if (!moved && f.portalSince !== null && now - f.portalSince > 700) [moved, f.portalSince, f.x] = [true, null, f.x + 2 * -Math.sign(f.x)];
+      },
+    });
+    expect(await standThroughGate(drive)).toBe(true);
+    expect(me.shoved).toBe(false);
+    expect(lines).toEqual([expect.stringMatching(/try 2, off the pad with no hit, [12]\.\d\d from the gate, /), expect.stringContaining("taken on try 2")]);
   });
 
   test("knocked off and back on, where the room begins no wait, it steps right off and on again and says so", async () => {
@@ -171,6 +203,12 @@ describe("standThroughGate, in the real room", () => {
     expect(await standThroughGate(late.drive)).toBe(false);
     expect(late.lines.at(-1)).toContain("out of time");
   });
+});
+
+test("mapOf tells the two ends of a gate apart, and nothing drawn yet from both", () => {
+  const seen = (map) => ({ ground: { gates: PLAINS[map].portals } });
+  expect(mapOf(seen(MAP))).toBe(mapOf(seen(MAP)));
+  expect(new Set([mapOf(seen(MAP)), mapOf(seen(NEXT)), mapOf(seen("desert3")), mapOf({ ground: null })]).size).toBe(4);
 });
 
 test("doorsOpen is the gap between the doors over the doorway's width", () => {

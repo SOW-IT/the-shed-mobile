@@ -14,6 +14,14 @@ const NO_WAIT_MS = 1_000;
 const RAN_OUT_MS = 1_350;
 /** The page leaves the map on the message that ends the wait. Still there this long after, the gate didn't take it. */
 const LEAVES_WITHIN_MS = 1_000;
+/**
+ * A wait that ended with no hit is the room taking the fighter: it clears the wait in the same message. The page saves
+ * and fades before the next map is up, still drawing the old one, so it gets this long before that counts as a knock.
+ */
+const NEXT_MAP_MS = 5_000;
+
+/** Which map `seen` (a check's trace) was drawn on, by where its gates lead: for a walk to stop once the map changes. */
+export const mapOf = ({ ground }) => ground?.gates.map((g) => g.to).join();
 
 /**
  * True once `arrived()` within `withinMs`. False when the fighter falls, the time runs out, or the gate itself fails: a
@@ -25,7 +33,7 @@ const LEAVES_WITHIN_MS = 1_000;
  * - `look()`: `{ me: { x, z, dead }, gate, since, now, hits }`. `gate` is undefined once the map has no such gate (the
  *   next map is up), `since` is when the room began the fighter's wait (null for none), `now` is the room's clock, and
  *   `hits` counts the hits it has taken.
- * - `walkOn(gate)`: walks to the pad, false if it never got there. `stepOff(gate)`: one step away from it, repeated until
+ * - `walkOn(gate)`: walks to the pad, false if it never got there or the map changed (`mapOf`). `stepOff(gate)`: one step away from it, repeated until
  *   the fighter is off. `pause()`: lets the room run on a moment.
  * - `onWait()`, if given: called while a wait runs, until it returns true (the doors closing, pictured). It has to be true
  *   of the wait that takes the fighter. A hit starts the wait over, and the page may leave the doors open for that one, so
@@ -48,6 +56,8 @@ export const standThroughGate = async ({ name, look, arrived, walkOn, stepOff, p
   let wait = null;
   /** When a wait began that followed one which ran out. */
   let ranOut = null;
+  /** When the wait was first seen over, with no hit in it. */
+  let overFrom = null;
 
   const say = (what) => log(`gate to ${name}: ${what}, ${((clock() - from) / 1000).toFixed(1)} s in`);
   const end = (taken, how) => {
@@ -77,6 +87,7 @@ export const standThroughGate = async ({ name, look, arrived, walkOn, stepOff, p
     if (since !== null) {
       tries ||= 1;
       idleFrom = null;
+      overFrom = null;
       wait ??= { began: since, hits };
       if (hits !== wait.hits) {
         // Counted from now: the frame with the hit can come just before the one with the wait's new start.
@@ -94,14 +105,23 @@ export const standThroughGate = async ({ name, look, arrived, walkOn, stepOff, p
       else shown = await onWait();
       continue;
     }
+    if (wait !== null && hits === wait.hits) {
+      overFrom ??= now;
+      if (now - overFrom < NEXT_MAP_MS) {
+        await pause();
+        continue;
+      }
+    }
     const off = offBy(seen);
     const hit = hits !== hitsAtWalk;
     if (off > PAD_REACH || (off > ON_PAD && (hit || !reached))) {
-      if (++tries > 1) say(`try ${tries}, ${why || (reached ? "knocked off the pad" : "it never reached the pad")}`);
+      const knocked = wait !== null && hits === wait.hits ? "off the pad with no hit" : "knocked off the pad";
+      if (++tries > 1) say(`try ${tries}, ${why || (reached ? knocked : "it never reached the pad")}, ${off.toFixed(2)} from the gate`);
       why = "";
       idleFrom = null;
       wait = null;
       ranOut = null;
+      overFrom = null;
       shown = !onWait;
       hitsAtWalk = hits;
       reached = await walkOn(gate);

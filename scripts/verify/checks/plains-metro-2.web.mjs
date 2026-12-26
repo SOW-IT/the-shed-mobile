@@ -12,7 +12,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
-import { doorsOpen, standThroughGate } from "../../lib/plainsGateStand.mjs";
+import { doorsOpen, mapOf, standThroughGate } from "../../lib/plainsGateStand.mjs";
 import { METRO_TWO_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -96,11 +96,14 @@ const stepWith = async (page, keys) => {
   for (const key of keys) await page.keyboard.up(key);
 };
 
+/** Walks to `to`, on the map it starts on: false once a gate has taken the Warrior to another. */
 const walkTo = async (page, to, minusZ) => {
+  const map = mapOf(await seen(page));
   const until = Date.now() + WALK_MS;
   while (Date.now() < until) {
-    const { me } = await seen(page);
-    if (!me || me.dead) return false;
+    const now = await seen(page);
+    const { me } = now;
+    if (!me || me.dead || mapOf(now) !== map) return false;
     const dx = to.x - me.x;
     const dz = to.z - me.z;
     if (Math.hypot(dx, dz) <= NEAR) return true;
