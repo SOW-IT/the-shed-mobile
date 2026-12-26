@@ -2305,7 +2305,7 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number, dar
   const foot = cam.project([monster.x, 0, monster.z]);
   const tick = stepped(view.now, ART_STEP_MS);
   const born = Math.max(0, Math.min(1, (tick - monster.bornAt) / SPAWN_MS));
-  const stillWhenIdle = spec.gait === "hop" || spec.gait === "leap" || spec.gait === "bound" || spec.gait === "trot" || spec.gait === "wiggle" || spec.gait === "inch" || spec.gait === "clatter";
+  const stillWhenIdle = spec.gait === "hop" || spec.gait === "leap" || spec.gait === "bound" || spec.gait === "trot" || spec.gait === "wiggle" || spec.gait === "inch" || spec.gait === "clatter" || spec.gait === "toddle" || spec.gait === "patter" || spec.gait === "bustle" || spec.gait === "gust" || spec.gait === "tumble" || spec.gait === "spring";
   const aloft = flightOf(monster.kind) !== undefined && hawkHeight(monster, tick) > 0;
   const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (view.now - monster.stompAt) / stompWindupOf(monster.kind, monster.stompAgain))) : null;
   const clock = monster.move ? poseClock(monster.kind, monster.move, view.now) : null;

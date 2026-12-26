@@ -264,13 +264,18 @@ Plains menu's Settings (saved on the device).
 _Avoid_: aggro range (that is a monster's), radius
 
 **The Plains**:
-The first field, made of The Plains 1, 2 and 3.
+The first field, for levels 1 to 9, made of The Plains 1 (Lv. 1-3, green
+snails and sprouts), The Plains 2 (Lv. 3-6, blue snails, ladybugs, red snails
+and hedgehogs) and The Plains 3 (Lv. 6-9, red snails, stumps and leaf piles,
+with the Giant Snail). Since 27 Dec 2026 every level from 1 to 9 has a monster
+of its own there or in The Forest 1.
 
 **The Forest**:
 The second field, for levels 9 to 18: The Forest 1 (Lv. 9-12, mushrooms that
-hop at you and slimes that bounce), The Forest 2 (Lv. 12-15, horned mushrooms
-and blue slimes) and The Forest 3 (Lv. 15-18, monkeys that throw coconuts and
-snakes that lunge), each reached through the far portal of the one before.
+hop at you, pinecones that tip themselves along and slimes that bounce), The
+Forest 2 (Lv. 12-15, horned mushrooms and blue slimes) and The Forest 3 (Lv.
+15-18, monkeys that throw coconuts, tree frogs that leap onto you and snakes
+that lunge), each reached through the far portal of the one before.
 
 **The Beach**:
 A side road off The Forest 1, for levels 13 to 16: The Beach 1 (Lv. 13-14,
@@ -601,6 +606,20 @@ A map's own shape: the ground you can walk on and the box its painted field
 covers. Its **round** goes up whenever the shape or the gates change, and an
 app a round behind can't play that map until it updates (since 13 Dec 2026).
 _Avoid_: bounds (for the shape), version (for the round)
+
+**Monster set**:
+A group of monsters added to maps that are already open, all in one release:
+a phone says the latest set it can draw in its hello (`monsterSet`), and the
+room never sends a phone that says less a monster of a later set, its hits, or
+a spoil it drops as it drops (the totals in a save can still name them, and
+that phone skips names it doesn't know); that phone's fighter can't hit one,
+and one never chases or hurts it. A monster nobody on the map can fight doesn't
+count toward the map's number, and new ones come only of kinds someone there
+can fight, so a phone alone or with other older phones always has the map's
+usual number to fight. Set 1 is the sprout, ladybug, hedgehog and leaf pile (27
+Dec 2026), set 2 the pinecone and tree frog (28 Dec 2026). Unlike a layout's
+round, it never keeps a phone off a map.
+_Avoid_: round (that is a layout's), version
 
 **Block**:
 Ground in a layout that nobody can stand on: thicket, cliff, wall, water or

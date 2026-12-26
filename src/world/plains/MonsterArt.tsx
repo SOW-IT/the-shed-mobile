@@ -1,7 +1,7 @@
 import { memo, type ReactNode } from "react";
 import { Image, StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "react-native";
 import Reanimated, { useAnimatedStyle, useDerivedValue, type AnimatedStyle } from "react-native-reanimated";
-import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompBandOf, stompOf, topHp, type MoveKind, isMiniKind } from "@shared/plains";
+import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompBandOf, stompOf, tiltsForward, topHp, type MoveKind, isMiniKind } from "@shared/plains";
 import type { SeenMonster } from "@shared/plainsRoom";
 import { garden, hud, plains as colours } from "../palette";
 import { MonsterLight, moodArtOf, moodPicture, useDusk, useLitBody, useMood } from "./Mood";
@@ -53,7 +53,7 @@ const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: numb
   const raised = motion.high * k;
   const gaitLiftNow = posing ? 0 : motion.lift;
   const inching = gait === "inch" && !posing;
-  const gaitBob = posing || gait === "inch" ? 0 : gait === "glide" || gait === "slither" ? motion.glide * k : gaitLiftNow * (gait === "hop" || gait === "leap" || gait === "bound" ? 0.45 : 0.16) * k;
+  const gaitBob = posing || gait === "inch" ? 0 : gait === "glide" || gait === "slither" ? motion.glide * k : gaitLiftNow * (gait === "hop" || gait === "leap" || gait === "bound" || gait === "spring" ? 0.45 : 0.16) * k;
   const bob = raised + gaitBob + move.lift * k;
   const bounce = gait === "bounce" && !posing ? 0.14 * (1 - gaitLiftNow) : 0;
   const diving = (moveKind === "dive" || moveKind === "charge") && flown !== null && flown > 0 && flown < 1;
@@ -62,7 +62,7 @@ const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: numb
   // An inch: long and low as it reaches forward, back to its own shape as it pulls its tail up.
   const sx = (1 + bounce) * (inching ? 1 + INCH_STRETCH * gaitLiftNow : 1) * move.sx;
   const sy = (1 - bounce) * (inching ? 1 - INCH_SQUASH * gaitLiftNow : 1) * move.sy * flapScale;
-  const angle = (posing ? 0 : motion.tilt) + face * move.lean;
+  const angle = (posing ? 0 : tiltsForward(gait) ? face * motion.tilt : motion.tilt) + face * move.lean;
   const rad = (angle * Math.PI) / 180;
   const pivotX = (height / 2) * sy * Math.sin(rad);
   const pivotY = (height / 2) * (1 - sy * Math.cos(rad));

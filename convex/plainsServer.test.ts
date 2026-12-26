@@ -159,7 +159,7 @@ describe("the room's way into Convex", () => {
     expect((await post(t, "/plains/claim", { userId, map: "plains1", quest: "snail-trouble" }, "forged")).status).toBe(401);
     expect((await post(t, "/plains/claim", { userId, map: "plains1", quest: 5 })).status).toBe(400);
     expect((await post(t, "/plains/claim", { userId, map: "plains1", quest: "snail-trouble" })).body).toBeNull();
-    await post(t, "/plains/milestone", { userId, map: "plains1", batch: 1, exp: 36, kills: 12, spoils: {}, died: false });
+    await post(t, "/plains/milestone", { userId, map: "plains1", batch: 1, exp: 36, kills: 12, killsBy: { "green-snail": 12 }, spoils: {}, died: false });
     const paid = await post(t, "/plains/claim", { userId, map: "plains1", quest: "snail-trouble" });
     expect(paid.status).toBe(200);
     expect(paid.body).toMatchObject({ coins: 0, expGained: questExp("snail-trouble"), ...settledProgress({ level: 1, exp: 36 + questExp("snail-trouble") }), levelled: true });

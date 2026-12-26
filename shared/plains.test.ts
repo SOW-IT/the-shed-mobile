@@ -40,6 +40,7 @@ import {
   questsOn,
   QUESTS,
   QUEST_IDS,
+  SET_KINDS,
   SPOILS,
   spoilPrice,
   expToNext,
@@ -248,9 +249,15 @@ describe("levels and EXP", () => {
     for (const [kind, spec] of Object.entries(MONSTERS_BEFORE)) if (!isBossKind(kind as MonsterKind) && !isMiniKind(kind as MonsterKind)) expect(spec.exp, kind).toBe(monsterExp(spec.level));
     expect(Object.fromEntries(Object.entries(MONSTERS_BEFORE).filter(([kind]) => !isMiniKind(kind as MonsterKind)).map(([kind, spec]) => [kind, spec.exp]))).toEqual({
       "green-snail": 4,
+      sprout: 5,
       "blue-snail": 6,
+      ladybug: 7,
       "red-snail": 9,
+      hedgehog: 11,
       stump: 13,
+      "leaf-pile": 16,
+      pinecone: 25,
+      "tree-frog": 49,
       mushroom: 20,
       slime: 28,
       "horned-mushroom": 30,
@@ -358,7 +365,7 @@ describe("levels and EXP", () => {
     expect(GENTLE_UP_TO).toBe(3);
     const kinds = Object.keys(MONSTERS) as MonsterKind[];
     const gentle = kinds.filter((kind) => MONSTERS[kind].level <= GENTLE_UP_TO);
-    expect(gentle).toEqual(["green-snail", "blue-snail", "big-green-snail", "big-blue-snail"]);
+    expect(gentle).toEqual(["green-snail", "sprout", "blue-snail", "big-green-snail", "big-blue-snail"]);
     for (const kind of kinds) expect(strengthOf(kind)).toBe(gentle.includes(kind) ? 1 : MONSTER_STRENGTH);
     expect(strengthOf("red-snail")).toBe(1.15);
     // A bare Lv. 1 takes exactly the table's range from either snail: what a new player's first minutes always felt like.
@@ -1197,7 +1204,7 @@ describe("quests", () => {
       expect(questsOn(map)).toHaveLength(3);
       expect(questBefore(next)).toBe(first);
       expect(questBefore(last)).toBe(next);
-      const kinds = new Set(PLAINS[map].monsters);
+      const kinds = new Set(PLAINS[map].monsters.filter((kind) => !SET_KINDS.includes(kind)));
       for (const id of [next, last]) expect(questTargets(id)).toHaveLength(Math.min(2, kinds.size));
       expect(questCount(next)).toBeGreaterThan(questCount(first));
       expect(questCount(last)).toBeGreaterThan(questCount(next));
@@ -1356,9 +1363,9 @@ describe("The Plains 2 and 3", () => {
 
   test("each map's monsters and recommended levels", () => {
     expect(PLAINS.plains2).toMatchObject({ recommended: [3, 6] });
-    expect(new Set(PLAINS.plains2.monsters)).toEqual(new Set(["blue-snail", "red-snail"]));
+    expect(new Set(PLAINS.plains2.monsters)).toEqual(new Set(["blue-snail", "ladybug", "red-snail", "hedgehog"]));
     expect(PLAINS.plains3).toMatchObject({ recommended: [6, 9] });
-    expect(new Set(PLAINS.plains3.monsters)).toEqual(new Set(["red-snail", "stump"]));
+    expect(new Set(PLAINS.plains3.monsters)).toEqual(new Set(["red-snail", "stump", "leaf-pile"]));
     expect(recommendedLabel("plains2")).toBe("Lv. 3-6");
     expect(isPlainsMap("plains3")).toBe(true);
   });
@@ -1395,7 +1402,8 @@ describe("The Plains 2 and 3", () => {
     expect(after.killsBy).toEqual({ "blue-snail": 2, "red-snail": 1 });
     expect(after.gained).toBe(15);
     expect(acceptClaim("plains2", saved, { batch: 1, exp: 15, kills: 3, spoils: {}, died: false }, T0).killsBy).toEqual({});
-    expect(acceptClaim("plains1", saved, { batch: 1, exp: 4, kills: 2, spoils: {}, died: false }, T0).killsBy).toEqual({ "green-snail": 2 });
+    expect(acceptClaim("plains1", saved, { batch: 1, exp: 4, kills: 2, spoils: {}, died: false }, T0).killsBy).toEqual({});
+    expect(acceptClaim("plains1", saved, { batch: 1, exp: 4, kills: 2, killsBy: { "green-snail": 1, sprout: 1 }, spoils: {}, died: false }, T0).killsBy).toEqual({ "green-snail": 1, sprout: 1 });
   });
 
   test("a map's EXP cap follows its own monsters, and only gear near its monsters' levels drops", () => {
@@ -1404,7 +1412,8 @@ describe("The Plains 2 and 3", () => {
     expect(acceptClaim("plains1", saved, { batch: 1, exp: 100, kills: 2, spoils: {}, died: false }, T0).gained).toBe(2 * MONSTERS["big-green-snail"].exp);
     // The Plains 3's best kill is its Giant Snail (20).
     expect(acceptClaim("plains3", saved, { batch: 1, exp: 1000, kills: 2, spoils: {}, died: false }, T0).gained).toBe(2 * MONSTERS[GIANT_SNAIL_KIND].exp);
-    expect(acceptClaim("plains2", saved, { batch: 1, exp: 8, kills: 2, spoils: {}, gear: { "steel-sword": 1, "iron-sword": 1 }, died: false }, T0).gear).toEqual({ "iron-sword": 1 });
+    expect(acceptClaim("plains2", saved, { batch: 1, exp: 8, kills: 2, spoils: {}, gear: { "steel-sword": 1, "iron-sword": 1 }, died: false }, T0).gear).toEqual({ "steel-sword": 1, "iron-sword": 1 });
+    expect(acceptClaim("plains1", saved, { batch: 1, exp: 8, kills: 2, spoils: {}, gear: { "bronze-sword": 1, "iron-sword": 1 }, died: false }, T0).gear).toEqual({ "bronze-sword": 1 });
   });
 
   test("a Plains 3 kill drops gear from the stump's level window", () => {
@@ -1556,7 +1565,7 @@ describe("The Forest 1", () => {
     expect(PLAINS.plains3.portals.map((p) => p.to)).toEqual(["plains2", "forest1"]);
     expect(PLAINS.forest1.portals.map((p) => p.to)).toEqual(["plains3", "forest2", "beach1"]);
     expect(PLAINS.forest1).toMatchObject({ title: "The Forest 1", recommended: [9, 12] });
-    expect(new Set(PLAINS.forest1.monsters)).toEqual(new Set(["mushroom", "slime"]));
+    expect(new Set(PLAINS.forest1.monsters)).toEqual(new Set(["mushroom", "slime", "pinecone"]));
     expect(PLAINS.forest1.signpost?.quests).toBe("forest1");
     expect(isPlainsMap("forest1")).toBe(true);
   });
