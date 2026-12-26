@@ -50,6 +50,24 @@ export const LOOKS = {
     treeCool: 0.12,
     air: "pollen",
   },
+  forestLight: {
+    prefix: "forest-",
+    fields: {
+      "field-forest-1": {},
+      "field-forest-2": { grade: 0.22, dim: 0.94, haze: 0.36 },
+      "field-forest-3": { grade: 0.2, air: "#f2f7b4", ramp: ["#1c4a30", "#6aa84a", "#f6ffb0"], sunny: ["rgba(255,232,120,0.65)", "rgba(20,70,50,0.35)"] },
+    },
+    glowOwn: 0.5,
+    ground: { grade: 0.26, dim: 0.94, quiet: 0.15, haze: 0.32, ramp: ["#123f3a", "#4f9a52", "#eaffb0"], air: "#d5f2b8", warm: "#ffd98a", keep: 0.05, warmFrom: 120, gateFrom: 256, ice: 0, from: 0.15, bend: 1.25, rich: 1.2, sunny: ["rgba(255,240,150,0.6)", "rgba(10,60,70,0.4)"] },
+    sprite: { rim: 0.8, cool: 0.22, shade: "#2f6a5a", sun: "#f4ffb4" },
+    standing: ["mushroom", "slime", "horned-mushroom", "blue-slime", "monkey", "snake", "giant-monkey"],
+    dying: ["mushroom-dying", "slime-dying", "horned-mushroom-dying", "blue-slime-dying", "monkey-dying", "snake-dying", "giant-monkey-dying"],
+    big: { "giant-monkey": 384, "giant-monkey-dying": 384 },
+    trees: ["tree-pine", "tree-round", "tree-palm"],
+    treeCool: 0.24,
+    air: "fireflies",
+    mote: ["#fdffd2", "#c6f25a"], many: 0.4, wide: 2.1,
+  },
   // The Blossom Terraces, a time of day each.
   springMorning: {
     prefix: "terraces1-",

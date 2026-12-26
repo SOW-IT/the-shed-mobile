@@ -3631,3 +3631,10 @@ Plains 1 to 3 are the first after The Mountains 3.
   map a name's plate is 212 px wide, which holds the longest, "Big Horned Mushroom Lv. 12".
 - **Checks:** `plains-light` (web) holds each lit map at one moment on `/e2e-plains-dark`. `scene=bench-mini-<map>` there
   stands a map's mini boss up, hit and dying.
+
+## The Forest's light as built (27 Dec 2026, `feat/plains-light-forest`)
+
+- **The look** is `forestLight` in `scripts/lib/plainsMoods.mjs` (what is baked) and `areaMoods.ts` (what is drawn): sun
+  through leaves, green-gold over the grass, fireflies in the air. The Forest 3 is the sunniest. It is day, as on The Plains.
+- **Air** can now be motes of any colour, number and size (`mote`, `many`, `wide`), or mist, for the areas still to come.
+- **Warnings** keep 3 to 1 on all three grounds (`moodLight.test.ts`).
