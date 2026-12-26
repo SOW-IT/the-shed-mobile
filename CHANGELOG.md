@@ -8,6 +8,26 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.339] - 2026-12-27
+
+### Changed
+- The Plains: every skill's effect is smaller, and the same size whatever monster it hits, so claws, stabs, arrows, heavy blows and charges no longer cover it. Rings still end exactly where a skill hits, and sparks and dust stay inside them. Damage, reach and timing are the same.
+
+### Fixed
+- **The Paper Dragon's ring of fire no longer slows the game down on iPhone.** The phone was repainting the whole ring
+  every frame as it filled. The drum panda's second stomp had the same problem.
+
+## [2.17.338] - 2026-12-27
+
+### Fixed
+- **The Games list no longer jumps as it loads.** Each game keeps room for your place and for who's playing, and the World keeps room for how many are online.
+- **Deleting an account keeps what another account needs.** When two accounts have the same email address, deleting one leaves the notifications, journals, scores and World belongings kept under that address until the last of them is deleted. The deleted account still leaves its Plains party and dungeon run straight away, and if the address is inside that dungeon in the World it is moved out to the dungeon's door.
+
+## [2.17.337] - 2026-12-27
+
+### Changed
+- **The Forest is lit.** Sunlight falls through the leaves and catches the edge of everyone, the monsters and the trees, spells and orbs light the ground, and fireflies drift through the air. The Forest 3 is the sunniest of the three.
+
 ## [2.17.336] - 2026-12-27
 
 ### Fixed

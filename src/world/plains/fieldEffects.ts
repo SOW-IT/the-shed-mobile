@@ -164,7 +164,7 @@ export const effectsOf = (
     if (event.kind === "level") return [{ id: id(), kind: "levelup", fighter: event.fighter, level: event.level, at }];
     // Someone else's Blink (or an upgrade of it) shows its trail; your own was drawn when you pressed it.
     const trailed = event.kind === "cast" && event.fighter !== me && event.to ? trailOf(event.skill) : null;
-    const trail: Effect[] = event.kind === "cast" && event.to && trailed ? [{ id: id(), kind: "trail", skill: trailed, from: { x: event.x, z: event.z }, to: event.to, at: event.at + shown.behind, cast: event.skill, caster: event.fighter }] : [];
+    const trail: Effect[] = event.kind === "cast" && event.to && trailed ? [{ id: id(), kind: "trail", skill: trailed, from: { x: event.x, z: event.z }, to: event.to, heading: event.heading, at: event.at + shown.behind, cast: event.skill, caster: event.fighter }] : [];
     if (event.kind === "cast" && isZone(event.skill) && event.size !== undefined) {
       // Nova Step and Shock Step burst where the Mage lands; a wormhole, a rain or a Sanctuary where the room put it; the rest around the caster.
       const lands = event.skill === "novastep" || event.skill === "shockstep";

@@ -19,7 +19,7 @@ const { MoveMark } = await import("./MoveFx");
 const { StompBand } = await import("./StompBand");
 const { fixedCamera } = await import("./plainsCamera");
 
-type Style = { borderColor?: string; borderTopColor?: string; backgroundColor?: string; borderWidth?: number; borderStyle?: string; width?: number; borderRightWidth?: number; };
+type Style = { borderColor?: string; borderTopColor?: string; backgroundColor?: string; borderWidth?: number; borderStyle?: string; width?: number; borderRightWidth?: number; overflow?: string; };
 type Drawn = ReactElement<{ children?: ReactNode; style?: unknown; testID?: string }>;
 
 /** Every View `node` draws, its components run, with its styles as one. */
@@ -102,6 +102,19 @@ test("a bird's marks are plain red alone, and any other flier's keep the light l
 test("both edges of the drum panda's second beat are a light line in a dark edge, like every other warning", () => {
   const lines = outlinesOf(viewsOf(StompBand({ k: 50, inner: 2.1, outer: 3.6, stomp: 0.5 }))).map(({ style }) => style.borderColor);
   expect(lines).toEqual([colours.warnFill, colours.warnFill, colours.warnDeep, colours.warnLight, colours.warnDeep, colours.warnLight]);
+});
+
+test("a ring whose edge thickens as it winds up clips, so an iPhone doesn't repaint it every frame", () => {
+  const cam = fixedCamera(800, 400, 50, { x: 0, z: 0 });
+  const coil: Move = { kind: "coil", at: 1000, from: { x: 0, z: 0 }, to: { x: 0, z: 0 } };
+  const coilAt = (now: number) => viewsOf(MoveMark({ cam, map: "terraces4", kind: "paper-dragon", move: coil, now, owner: 7 }));
+  const bandAt = (stomp: number) => viewsOf(StompBand({ k: 50, inner: 2.1, outer: 3.6, stomp }));
+  for (const [early, late] of [[coilAt(1500), coilAt(2500)], [bandAt(0.3), bandAt(0.8)]]) {
+    const thickening = late.filter(({ style }, i) => style.borderWidth !== early[i].style.borderWidth);
+    expect(thickening).toHaveLength(1);
+    expect(thickening[0].style.overflow).toBe("hidden");
+  }
+  expect(outlinesOf(coilAt(2000)).every(({ style }) => style.overflow === "hidden")).toBe(true);
 });
 
 test("at dusk a bird's circle is still the one outline, brighter, thicker and filled from the start, its fill inside its rim", () => {
