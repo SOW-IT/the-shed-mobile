@@ -77,8 +77,8 @@ const step = async (page, keys, ms) => {
 
 const openCardOf = async (page, id) => {
   for (let tries = 1; tries <= TAP_TRIES; tries++) {
-    const at = (await seen(page)).others.findIndex((f) => f.id === id);
-    const box = at < 0 ? null : await page.getByTestId("plains-other").nth(at).getByTestId(/plains-(fighter|mate)-tag/).boundingBox();
+    const drawn = page.locator(`[id="plains-other-${id}"]`);
+    const box = (await drawn.count()) === 0 ? null : await drawn.getByTestId(/plains-(fighter|mate)-tag/).boundingBox();
     if (box) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     if (await shows(page.getByTestId("fighter-card"), 3000)) return;
   }

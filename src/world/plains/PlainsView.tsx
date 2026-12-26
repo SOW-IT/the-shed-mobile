@@ -2479,7 +2479,7 @@ const FieldFighter = ({ frames, flat, id, look, pale = false }: { frames: Frames
   if (!tag) return null;
   const mine = tag !== "other";
   return (
-    <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={mine ? "plains-me" : "plains-other"}>
+    <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={mine ? "plains-me" : "plains-other"} nativeID={mine ? undefined : `plains-other-${id}`}>
       {hawk !== null ? <CirclingHawk frames={frames} flat={flat} id={id} skill={hawk} /> : null}
       <FieldFighterArt frames={frames} flat={flat} id={id} look={look} pale={pale} />
       {mine ? <View pointerEvents="none" testID={`plains-me-sword-${tag.slice(3)}`} /> : null}

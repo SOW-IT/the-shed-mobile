@@ -32,7 +32,7 @@ export const artClock = (fighter: SeenFighter, now: number) => {
 };
 
 /** From this many others on the map, their arms and feet are drawn about 30 times a second, as monsters' are, not every frame. */
-export const CROWD = 4;
+const CROWD = 4;
 /** Whole and a multiple of `TURNS`, so no step lands a rounding error ahead of now. */
 const CROWD_STEP_MS = 32;
 export const BIG_CROWD = 6;
@@ -62,7 +62,7 @@ export const crowdClock = (fighter: SeenFighter, now: number, others = CROWD) =>
   return drawn;
 };
 
-export type Posed = { fighter: SeenFighter; now: number; stepped?: boolean };
+type Posed = { fighter: SeenFighter; now: number; stepped?: boolean };
 
 export const crowdPose = (fighter: SeenFighter, now: number, others: number): Posed => {
   const live = artClock(fighter, now);

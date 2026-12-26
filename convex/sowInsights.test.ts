@@ -93,7 +93,7 @@ describe("SOW TWIG and PPN Insights", () => {
     expect(await t.query(api.sowInsights.view, { mode: "twig" })).toBeNull();
   });
 
-  test("TWIG counts campus leaders, flags people with no staff profile, and follows up regulars", async () => {
+  test("TWIG counts campus leaders and flags people with no staff profile", async () => {
     const { admin } = await setup();
     const view = (await admin.query(api.sowInsights.view, { mode: "twig" }))!;
     expect(view.year).toBe(2027);
@@ -104,7 +104,7 @@ describe("SOW TWIG and PPN Insights", () => {
     ]);
     const blocks = view.blocks;
     expect(blocks.map((b) => b.type)).toEqual([
-      "twigAbsences", "eventList", "followUpGroups", "cards", "multiBars", "breakdown", "people",
+      "twigAbsences", "eventList", "cards", "multiBars", "breakdown", "people",
     ]);
     expect(view.campuses).toEqual([UNSW, USYD, UTS]);
     expect(view.campus).toBeNull();
@@ -125,11 +125,6 @@ describe("SOW TWIG and PPN Insights", () => {
       ["USYD", 100],
       ["UNSW", 50],
       ["UTS", 0],
-    ]);
-    const followUp = pick(blocks, "followUpGroups")[0];
-    expect(followUp.groups.flatMap((g) => g.people.map((p) => [p.name, p.reason, p.subgroup]))).toEqual([
-      ["Lee Leader", "Came to 2 of 4", UNSW],
-      ["Zara Zero", "Came to 0 of 4", UTS],
     ]);
     const everyone = pick(blocks, "people")[0];
     expect(
@@ -164,7 +159,7 @@ describe("SOW TWIG and PPN Insights", () => {
     expect(pick(blocks, "eventList")[0].rows).toEqual([{ title: "TWIG NOV 16", subtitle: "16 Nov 2026" }]);
   });
 
-  test("a past staff year has no follow-up, and counts that year's roles", async () => {
+  test("a past staff year has no upcoming leave, and counts that year's roles", async () => {
     const { admin } = await setup();
     const view = (await admin.query(api.sowInsights.view, { mode: "twig", staffYear: 2026 }))!;
     expect(view.year).toBe(2026);
@@ -174,6 +169,41 @@ describe("SOW TWIG and PPN Insights", () => {
       ["UNSW", 100],
       ["MACQ", 33],
     ]);
+  });
+
+  test("upcoming leave: approved only, from today, for that campus, without days that have a roll", async () => {
+    const { t, admin } = await setup();
+    await t.run(async (ctx) => {
+      const ask = (requesterEmail: string, day: string, status: "APPROVED" | "PENDING" | "DECLINED") =>
+        ctx.db.insert("twigAbsences", { requesterEmail, staffYear: 2027, day, status, reason: "Private reason" });
+      await ask("lee@sow.org.au", "2026-11-23", "APPROVED");
+      await ask("uma@sow.org.au", "2026-11-23", "PENDING");
+      await ask("zara@sow.org.au", "2026-11-23", "DECLINED");
+      await ask("zara@sow.org.au", "2026-11-30", "APPROVED");
+      await ask("zara@sow.org.au", "2026-11-09", "APPROVED");
+      await ask("zara@sow.org.au", "2026-11-20", "APPROVED");
+      const twig = (await ctx.db.query("attendanceTags").collect()).find((tag) => tag.name === "TWIG");
+      const uma = (await ctx.db.query("attendanceMembers").collect()).find((m) => m.name === "Uma Usyd");
+      if (!twig || !uma) throw new Error("setup has no TWIG tag or Uma");
+      const at = NOW - 3600_000;
+      const eventId = await ctx.db.insert("events", { name: "TWIG today", dateStart: at, dateEnd: NOW, subgroups: [SOW], tagIds: [twig._id] });
+      await ctx.db.insert("attendance", { eventId, memberId: uma._id, signInTime: at });
+      await ask("lee@sow.org.au", "2027-10-04", "APPROVED");
+      await ask("gone@sow.org.au", "2026-11-23", "APPROVED");
+    });
+    const leave = async (campus?: string) => {
+      const view = await admin.query(api.sowInsights.view, { mode: "twig", ...(campus ? { campus } : {}) });
+      expect(JSON.stringify(view)).not.toContain("Private reason");
+      return pick(view?.blocks ?? [], "followUpGroups").flatMap((b) =>
+        b.groups.map((g) => [g.key, g.people.map((p) => p.name)])
+      );
+    };
+    expect(await leave()).toEqual([
+      ["2026-11-23", ["Lee Leader"]],
+      ["2026-11-30", ["Zara Zero"]],
+    ]);
+    expect(await leave(UNSW)).toEqual([["2026-11-23", ["Lee Leader"]]]);
+    expect(await leave(USYD)).toEqual([]);
   });
 
   test("a campus counts only its own leaders; one with none that year falls back to all", async () => {

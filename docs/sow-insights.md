@@ -18,7 +18,7 @@ The app draws what the server sends and holds none of the content:
 - **Each view** is `sowInsights.view({ mode, staffYear?, campus? })`: the staff
   years and campuses to pick from and the blocks to draw, built by
   `shared/sowInsightsView.ts` from the rules in `shared/sowInsights.ts`. Cards,
-  charts, wording, who is counted, follow-up rules: all a deploy.
+  charts, wording and who is counted: all a deploy.
 - A mode the server no longer knows (an old tab still on screen) gets a "Not
   available" note, never an error.
 - What needs an app release: a brand-new block type. The app skips block
@@ -52,11 +52,11 @@ counted; people with no staff profile are listed and flagged. Top to bottom:
   to still counts as held. A campus leader starts on their own campus,
   everyone else on all campuses.
 - **The latest TWIG**, then **Earlier TWIGs**: see Absences below.
+- **Upcoming approved leave** (year in progress only, when there is any): who
+  HR has excused, by day, from today to the end of the staff year. A day
+  whose TWIG has a roll is left out, as its names are under that TWIG.
+  Requests still waiting or declined aren't listed.
 - **No roll taken**.
-- **Needs follow-up** (year in progress only, once more than `followUpMisses`
-  TWIGs have a roll): regulars who missed the last `followUpMisses` (2) held
-  TWIGs, with a note when the last one was approved leave, then campus leaders
-  who haven't come this staff year.
 - **Cards**: Average attendance (campus leaders per held TWIG) and Regulars
   (campus leaders at half or more of the year's held TWIGs, `regularShare`,
   counted once more than `followUpMisses` TWIGs have a roll; until then the
@@ -125,10 +125,11 @@ with a roll and sorts them:
 The latest TWIG shows how many came, a bar of these kinds, and the names of
 those who were away in three groups: **No request**, **Not approved** (each
 marked Declined, Waiting for HR, or Not decided before the TWIG) and
-**Approved leave** (closed until tapped). Each name says when they last came.
+**Approved leave**. Each name says when they last came.
 **Earlier TWIGs** has a row each, newest first, that opens to the same groups.
 In **Everyone**, flagged leaders have a warning and an "Absent without leave"
-filter. Whoever sees the TWIG tab sees the names; the reason a leader wrote
+filter. TWIG has no Needs follow-up list: that is for weeklies. Whoever sees
+the TWIG tab sees the names, upcoming leave included; the reason a leader wrote
 stays with them and HR.
 
 ## PPN

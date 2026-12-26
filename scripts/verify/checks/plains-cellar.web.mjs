@@ -98,9 +98,9 @@ const signIn = async (who) => {
 
 const openCardOf = async (page, id) => {
   for (let tries = 1; tries <= TAP_TRIES; tries++) {
-    const at = (await seen(page)).others.findIndex((f) => f.id === id);
-    const tag = page.getByTestId("plains-other").nth(at).getByTestId(/plains-(fighter|mate)-tag/);
-    if (at >= 0) await clickMiddle(page, tag);
+    const drawn = page.locator(`[id="plains-other-${id}"]`);
+    const tag = drawn.getByTestId(/plains-(fighter|mate)-tag/);
+    if ((await drawn.count()) > 0) await clickMiddle(page, tag);
     if (await shows(page.getByTestId("fighter-card"), 3000)) return;
   }
   throw new Error(`tapping ${id}'s name tag ${TAP_TRIES} times opened no card`);

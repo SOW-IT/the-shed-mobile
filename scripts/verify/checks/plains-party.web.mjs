@@ -102,12 +102,9 @@ const openSpotOn = (page, box) =>
 /** Taps `id`'s name tag on `page` until their card opens. When the tag is covered, `target` (their own page) steps aside. */
 const tapTagOf = async (page, id, target) => {
   for (let tries = 1; ; tries += 1) {
-    const index = await page.waitForFunction((id) => {
-      const at = window.partySeen.others.findIndex((f) => f.id === id);
-      return at >= 0 && document.querySelectorAll('[data-testid="plains-other"]').length > at ? { at } : null;
-    }, id);
-    const { at } = await index.jsonValue();
-    const tag = page.getByTestId("plains-other").nth(at).getByTestId(/plains-(fighter|mate)-tag/);
+    const drawn = page.locator(`[id="plains-other-${id}"]`);
+    await drawn.waitFor({ state: "attached" });
+    const tag = drawn.getByTestId(/plains-(fighter|mate)-tag/);
     const box = await tag.boundingBox();
     if (!box) throw new Error(`no name tag drawn for ${id}`);
     const spot = await openSpotOn(page, box);

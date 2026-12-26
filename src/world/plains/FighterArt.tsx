@@ -78,7 +78,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
   const rank = myRank ?? (fighter.chargedRank === undefined ? 1 : rankFromOld(fighter.chargedRank));
   const gear = gearSeen(fighter.gear);
   const { look, capColour } = useMemo(() => gearedLook(plainLook, { body: gear.body, helmet: gear.helmet }), [plainLook, gear.body, gear.helmet]);
-  const [deadAt, setDeadAt] = useState<number | null>(null);
+  const [deadAt, setDeadAt] = useState<number | null>(() => (fighter.dead ? now - FALL_MS : null));
   const [anchor, setAnchor] = useState<{ swingAt: number; side: number; aim: number | null } | null>(null);
   if (fighter.dead && deadAt === null) setDeadAt(now);
   if (!fighter.dead && deadAt !== null) setDeadAt(null);
