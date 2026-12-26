@@ -9,6 +9,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { FLYERS_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
+import { turnCounter, watchRoom } from "../../lib/plainsRoomTurns.mjs";
 import { arrowKeys, GATE_CLEAR, headFor, pathTo } from "../../lib/plainsWalk.mjs";
 
 const arg = (name) => {
@@ -326,15 +327,26 @@ const walkUpToBird = async (page, minusZ) => {
  * `settleMs` (`gaps`), those from when it first got `outAt` off on that flight (`outGaps`), the longest it was
  * nearer than `nearest` in one flight, held frames left out (`closeMs`), and its speed. A dive in the middle starts the angle afresh, so the dive itself never counts as a turn.
  */
-const watchCircling = async (page, id, { settleMs, outAt, nearest, circleMs, turnsWanted = 0, longestMs = circleMs }) =>
-  page.evaluate(
-    ({ id, circleMs, turnsWanted, longestMs, waitMs, minLeg, settleMs, outAt, nearest, takeoffMs, newFlightMs }) =>
+let onRoomState = () => {};
+const watchCircling = async (page, id, { settleMs, outAt, nearest, circleMs, turnsWanted = 0, longestMs = circleMs }) => {
+  const turnsSeen = turnCounter(id, { minLeg: MIN_LEG, takeoffMs: TAKEOFF_MS, newFlightMs: NEW_FLIGHT_MS });
+  await page.evaluate(() => {
+    window.turnsInRoom = 0;
+  });
+  let told = 0;
+  onRoomState = (state) => {
+    const turns = turnsSeen(state);
+    if (turns === told) return;
+    told = turns;
+    page.evaluate((turns) => {
+      window.turnsInRoom = turns;
+    }, turns).catch(() => {});
+  };
+  return page.evaluate(
+    ({ id, circleMs, turnsWanted, longestMs, waitMs, settleMs, outAt, nearest, takeoffMs, newFlightMs }) =>
       new Promise((done) => {
         const started = performance.now();
         let last = null;
-        let lastWay = 0;
-        let leg = 0;
-        let turns = 0;
         let watched = 0;
         let settled = 0;
         let path = 0;
@@ -344,6 +356,7 @@ const watchCircling = async (page, id, { settleMs, outAt, nearest, circleMs, tur
         const gaps = [];
         const outGaps = [];
         const tick = () => {
+          const turns = window.turnsInRoom;
           const me = window.seen.me;
           const bird = window.seen.birds.find((b) => b.id === id);
           const at = window.seen.now;
@@ -357,26 +370,13 @@ const watchCircling = async (page, id, { settleMs, outAt, nearest, circleMs, tur
             last = null;
             out = false;
             close = 0;
-            lastWay = 0;
-            leg = 0;
           }
           if (flying) {
             const gap = Math.hypot(bird.x - me.x, bird.z - me.z);
             // A late update from the room holds every monster where it was drawn while the clock runs on. Time held so
             // isn't time the bird spent there (Fable on #1150).
             const drawn = window.seen.others.map((m) => `${m.x},${m.z}`).join(" ");
-            const angle = Math.atan2(bird.x - me.x, bird.z - me.z);
             if (last && at > last.at) {
-              const swept = Math.atan2(Math.sin(angle - last.angle), Math.cos(angle - last.angle));
-              if (swept !== 0) {
-                const way = Math.sign(swept);
-                if (lastWay !== 0 && way !== lastWay) {
-                  if (Math.abs(leg) >= minLeg) turns++;
-                  leg = 0;
-                }
-                lastWay = way;
-                leg += swept;
-              }
               watched += at - last.at;
               if (at - bird.aloftSince >= settleMs) {
                 settled += at - last.at;
@@ -390,15 +390,18 @@ const watchCircling = async (page, id, { settleMs, outAt, nearest, circleMs, tur
               out ||= gap >= outAt;
               if (out) outGaps.push(gap);
             }
-            last = { angle, at, gap, drawn, aloftSince: bird.aloftSince, x: bird.x, z: bird.z };
+            last = { at, gap, drawn, aloftSince: bird.aloftSince, x: bird.x, z: bird.z };
           }
           if ((watched >= circleMs && turns >= turnsWanted) || watched >= longestMs || performance.now() - started > waitMs) return done({ gone: false, turns, gaps, outGaps, closeMs, watched, settled, path });
           requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
       }),
-    { id, circleMs, turnsWanted, longestMs, waitMs: turnsWanted ? BAT_CIRCLE_WAIT_MS : CIRCLE_WAIT_MS, minLeg: MIN_LEG, settleMs, outAt, nearest, takeoffMs: TAKEOFF_MS, newFlightMs: NEW_FLIGHT_MS },
-  );
+    { id, circleMs, turnsWanted, longestMs, waitMs: turnsWanted ? BAT_CIRCLE_WAIT_MS : CIRCLE_WAIT_MS, settleMs, outAt, nearest, takeoffMs: TAKEOFF_MS, newFlightMs: NEW_FLIGHT_MS },
+  ).finally(() => {
+    onRoomState = () => {};
+  });
+};
 
 try {
   for (const bird of BIRDS) {
@@ -408,6 +411,7 @@ try {
     await context.addInitScript(traceFrames);
     const page = await context.newPage();
     page.setDefaultTimeout(TIMEOUT_MS);
+    await watchRoom(page, (state) => onRoomState(state));
     await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
     await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
     await page.goto(`${BASE}/world`);
