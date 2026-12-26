@@ -317,12 +317,13 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
   );
 };
 
-export const FinanceSettingsButton = ({ year }: { year: number }) => {
+/** `nextYearOnly` is for a screen everyone opens: only someone who can see next year's and not this year's gets it. */
+export const FinanceSettingsButton = ({ year, nextYearOnly = false }: { year: number; nextYearOnly?: boolean }) => {
   const router = useRouter();
   const access = useFinanceSettingsAccess(year);
   // Next year's Finance Head may only see next year's.
   const nextYear = useFinanceSettingsAccess(access?.canView === false ? year + 1 : undefined);
-  if (!access?.canView && !nextYear?.canView) return null;
+  if (!nextYear?.canView && (nextYearOnly || !access?.canView)) return null;
   return (
     <Row>
       <Btn

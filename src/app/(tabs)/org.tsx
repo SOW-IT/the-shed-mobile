@@ -163,8 +163,8 @@ export default function OrgChartScreen() {
       }
     >
       <ReadableColumn>
-        {/* Next year's Finance Head lands here until they have a profile this year. */}
-        {me && !me.profile ? <FinanceSettingsButton year={me.year} /> : null}
+        {/* Next year's Finance Head may have no other way in: they land here with no profile this year. */}
+        {me ? <FinanceSettingsButton year={me.year} nextYearOnly /> : null}
         <View style={styles.finder}>
           <SearchField
             value={search}

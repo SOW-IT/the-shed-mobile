@@ -574,6 +574,8 @@ const settleStandIns = async (
   for (const { id, toEmail } of shown) {
     const row = await ctx.db.get("approverDelegations", id);
     if (!row?.awaitingAdmin || row.year !== year || row.fromEmail !== email || row.toEmail !== toEmail) continue;
+    // As when confirming in Finance settings, a stand-in needs a profile that year.
+    if (keep && !(await getProfile(ctx, toEmail, year))) continue;
     if (keep) await ctx.db.patch("approverDelegations", id, { awaitingAdmin: undefined });
     else await ctx.db.delete("approverDelegations", id);
   }

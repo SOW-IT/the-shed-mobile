@@ -513,7 +513,13 @@ export async function setStandInsOnHold(
     .query("approverDelegations")
     .withIndex("by_year_and_from", (q) => q.eq("year", year).eq("fromEmail", email))) {
     if (!!row.awaitingAdmin === onHold) continue;
-    await ctx.db.patch("approverDelegations", row._id, { awaitingAdmin: onHold || undefined });
+    if (onHold) {
+      await ctx.db.patch("approverDelegations", row._id, { awaitingAdmin: true });
+      continue;
+    }
+    // A new row, so a late answer to this hold can't settle the next one.
+    await ctx.db.delete("approverDelegations", row._id);
+    await ctx.db.insert("approverDelegations", { year, fromEmail: row.fromEmail, toEmail: row.toEmail });
   }
 }
 

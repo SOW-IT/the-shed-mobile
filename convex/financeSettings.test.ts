@@ -317,6 +317,24 @@ describe("a new Director's existing stand-ins", () => {
     expect(await listed(admin, DAN)).toEqual([[COVER, true]]);
   });
 
+  test("a stand-in with no profile that year stays on hold", async () => {
+    const { admin, id } = await withStandIn();
+    await admin.mutation(api.admin.removeStaffProfile, { year: YEAR, email: SAM });
+    await setProfile(admin, DAN, ["Director"], { keep: true, shown: [{ id, toEmail: SAM }] });
+    expect(await listed(admin, DAN)).toEqual([[SAM, true]]);
+  });
+
+  test("a late answer from an earlier time as Director doesn't settle the next one", async () => {
+    const { t, admin, id } = await withStandIn();
+    await setProfile(admin, DAN, ["Director"]);
+    await setProfile(admin, DAN, ["Staff"]);
+    await setProfile(admin, DAN, ["Director"]);
+    await expect(
+      admin.mutation(api.admin.addDelegation, { year: YEAR, fromEmail: DAN, toEmail: SAM, confirming: id })
+    ).rejects.toThrow("nothing to confirm");
+    expect(await covers(t, SAM, DAN)).toBe(false);
+  });
+
   test("no stand-ins: nothing to decide, and other people's carry on", async () => {
     const { t, admin } = await setup();
     await setProfile(admin, DAN, ["Director"]);
