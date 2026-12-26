@@ -8,6 +8,45 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.343] - 2026-12-27
+
+### Added
+- **Four new monsters on The Plains 1 to 3, so every level from 1 to 9 has one of its own.** A Lv. 2 sprout in The Plains 1 toddles about on root feet. The Plains 2 gets a Lv. 4 ladybug that patters along in short runs and a Lv. 6 hedgehog that bustles about, bobbing as it goes. The Plains 3 gets a Lv. 8 leaf pile that sits still until a gust slides it on. They only bump into you, as every monster before Lv. 16 does. Their spoils sell for 1 coin each: Sprout leaf, Spotted wing, Hedgehog quill and Autumn leaf.
+- **An app that hasn't updated yet can still play all three maps.** It doesn't see the new monsters, they don't chase or hurt it (a War Cry doesn't turn them either), and it can't hit them. Alone, or with other apps that haven't updated, it has the map's usual number of monsters to fight (6 on The Plains 2 when alone: 4 blue snails and 2 red ones). Beside updated players it sees the snails and stumps at their usual shares, a little fewer than they see, and when a party mate beats a new monster its EXP bar catches up at the next save.
+- **Two new monsters in The Forest, so Lv. 10 and Lv. 17 have one of their own.** The Forest 1 gets a Lv. 10 pinecone that tips itself forward a step at a time, then rests. The Forest 3 gets a Lv. 17 tree frog that sits, then springs a long way; now and then it leaps onto where you stand, with a red ring first, so stepping away is enough. Their spoils sell for 1 coin each: Pine nut and Lily pad.
+- **An app that hasn't updated yet still plays The Forest.** It doesn't see the pinecone or the tree frog, they don't chase or hurt it, and it can't hit them. Alone, or with other apps that haven't updated, it has the map's usual number of monsters to fight. Beside updated players it sees the others at their usual shares, a little fewer than they see.
+- **Four new monsters, so Lv. 39, 41, 43 and 45 have one of their own.** Each shows a red mark first, so stepping away is enough. Their spoils sell for 2 coins each, like their neighbours'.
+  - **Paper parasol**, Lv. 39, The Terraces 3: spins along, then wobbles to a stop. It flings rain out along five lines; stand between them. Drops Oiled paper.
+  - **Dango**, Lv. 41, The Terraces 4: taps twice on its skewer, then bounds. Now and then it bounces onto where you stand. Drops Rice dumplings.
+  - **Snow penguin**, Lv. 43, The Mountains 3: waddles, then flops onto its belly and slides. It slides at you down a lane, and a little past you. Drops Frozen fish.
+  - **Snowman**, Lv. 45, The Mountains 3: leans back, then heaves itself forward. It throws three snowballs, each at where you stand. Drops Carrot nose.
+- **An app that hasn't updated yet still plays all three maps.** It doesn't see the new monsters, they don't chase or hurt it, and it can't hit them. Alone, or with other apps that haven't updated, it has the map's usual number of monsters to fight. Beside updated players it sees the others at their usual shares, a little fewer than they see.
+
+### Changed
+- **The screen checks open a slow screen twice before calling it broken.** For developers: the first full run on
+  `main` failed because one correct screen took over 15 seconds on a slow machine. At most three screens a
+  run get a second try, and the last line names them.
+- **The maps' mixes.** When you're alone, The Plains 1 is 4 green snails and a sprout (was 5 green snails), and The Plains 3 is 2 red snails, 2 stumps and a leaf pile (was 2 red snails and 3 stumps). The Plains 2 holds one more monster for one player, 6 instead of 5, so it keeps 2 red snails: 2 blue snails, a ladybug, 2 red snails and a hedgehog (was 3 blue and 2 red). With two or more people every map holds what it did.
+- **No quest changes from this.** Every quest on The Plains 1 to 3 asks for what it did and pays the same EXP (and, as for all quests through The Mountains, no coins). The quests that still use each kind: green snails, "Snail trouble", "More snail trouble" and "Snail season"; blue snails, "Feeling blue", "Still feeling blue" and "Deep blue"; red snails, "Still feeling blue", "Deep blue", "Still stumped" and "Stumped for good"; stumps, "Stumped", "Still stumped" and "Stumped for good". No quest asks for a sprout, ladybug, hedgehog or leaf pile.
+- **The Plains 2 can drop steel gear now**, from its hedgehogs, as any Lv. 6 monster does.
+- **The maps' mixes.** Alone in The Forest 1 you meet 3 mushrooms, 2 slimes and a pinecone (was 4 mushrooms and 2 slimes); in The Forest 3, 3 monkeys, 2 snakes and a tree frog (was 4 monkeys and 2 snakes). The same number of monsters in all.
+- **No quest changes from this.** Every Forest quest asks for what it did and pays the same EXP (and, as for all quests through The Mountains, no coins). The quests that still use each kind: mushrooms and slimes, "Into the woods", "Deeper into the woods" and "Lost in the woods"; monkeys and snakes, "Monkey business", "Snakes in the grass" and "King of the jungle". No quest asks for a pinecone or tree frog.
+- **The maps' mixes.** Alone in The Terraces 3 you meet 5 drum pandas, 2 tile geckos and a paper parasol (was 5 and 3); in The Terraces 4, 3 petal mantises, 2 tile geckos and a dango (was 4 and 2); in The Mountains 3, 3 eagles, 2 yetis, a snow penguin and a snowman (was 5 and 2). The same number of monsters in all.
+- **No quest changes.** Every quest on these maps asks for the same monsters and gives the same EXP, and none asks for a new monster. The quests that still use each kind: drum pandas and tile geckos, "Drum roll", "On the tiles" and "Beat the drum"; petal mantises and tile geckos, "Cut flowers", "Praying for rain" and "Festival night"; eagles and yetis, "Snow blind", "Big foot", "Peak season" and "Abominable".
+- **A test now finds one kind of mistake that stops the app only on phones.** For developers: a function marked
+  `"worklet"` runs on the animation thread and can only call others marked the same way. The web build runs such a
+  call without complaint; an iPhone stops with an error.
+
+## [2.17.342] - 2026-12-27
+
+### Changed
+- **Updates go out about two and a half minutes sooner.** For developers: the backend tests now run beside the lint,
+  types and other tests instead of before them. A release still waits for both.
+
+### Fixed
+- **Insights waits for a TWIG to end before it says "Absent without leave".** From 1 January 2027, leaders who hadn't
+  signed in yet would have been marked that way while the TWIG was still on. Until it ends they show as "Absent".
+
 ## [2.17.341] - 2026-12-27
 
 ### Changed

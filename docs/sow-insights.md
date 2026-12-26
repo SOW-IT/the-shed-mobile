@@ -119,8 +119,8 @@ with a roll and sorts them:
 | Came | Signed in. |
 | Approved leave | Didn't sign in; HR approved a request. Not counted as attended: the numbers above stay as they were. |
 | Leave pending | Asked, HR hasn't decided, and the TWIG hasn't ended yet. |
-| Absent without leave | **Flagged.** A TWIG on or after 1 Jan 2027 (Sydney), with no request, a declined one, or one still undecided when the TWIG ended. |
-| Absent (before 2027) | A TWIG before 2027: the absence is only noted, never flagged, as there was no form then. |
+| Absent without leave | **Flagged**, once the TWIG has ended. A TWIG on or after 1 Jan 2027 (Sydney), with no request, a declined one, or one still undecided when it ended. |
+| Absent | A TWIG that hasn't ended yet, or one before 2027: the absence is only noted. Before 2027 it is never flagged, as there was no form then. |
 
 The latest TWIG shows how many came, a bar of these kinds, and the names of
 those who were away in three groups: **No request**, **Not approved** (each

@@ -76,6 +76,7 @@ const claim = (batch: number, extra: Partial<{ exp: number; kills: number; spoil
   spoils: {},
   died: false,
   ...extra,
+  ...((extra.kills ?? 0) > 0 ? { killsBy: { "green-snail": extra.kills ?? 0 } } : {}),
 });
 
 describe("the gate pad", () => {
