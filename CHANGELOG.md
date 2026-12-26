@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.318] - 2026-12-26
+
+### Fixed
+- **Signing out resets the People screen.** The search box, the team and campus filters and the chosen year all go back to how the screen first opens. Signing in resets them too.
+
 ## [2.17.317] - 2026-12-26
 
 ### Fixed
