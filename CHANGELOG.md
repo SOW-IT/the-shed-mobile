@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.315] - 2026-12-26
+
+### Changed
+- **The Blossom Terraces' bosses are built.** A mini boss for each of its first three maps, and its final boss, the Paper Dragon. The area is still closed.
+
 ## [2.17.314] - 2026-12-26
 
 ### Changed
