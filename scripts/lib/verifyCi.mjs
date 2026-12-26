@@ -97,8 +97,7 @@ const LANES = 2;
  * 4 minutes on setup: twelve end a full run 1.6 minutes sooner for 15 more
  * machine minutes, while GitHub runs only 20 of our jobs at once.
  */
-const LANE_SECONDS = 330;
-const CORE_LANE_SECONDS = 170;
+const LANE_SECONDS = 170;
 const MAX_CHECK_SHARDS = 8;
 /** A changed check runs this many times in a row (docs/verification.md, "Same commit, same verdict"). */
 const CHANGED_CHECK_REPEAT = 3;
@@ -199,8 +198,8 @@ const shardOf = (id, name, args) => ({ id, name, args: ["--no-ios", "--built", .
 
 const checkArgs = (names, extra = []) => ["--full", "--no-before", ...(names.length > 1 ? ["--lanes", String(LANES)] : []), "--skip", "static,fingerprint,routes", "--check", names.join(","), ...extra];
 
-const checkShards = (names, laneSeconds) =>
-  packChecks(names, { target: laneSeconds * LANES }).map((shard, i) => shardOf(`checks-${i + 1}`, `checks: ${shard.join(", ")}`, checkArgs(shard)));
+const checkShards = (names) =>
+  packChecks(names).map((shard, i) => shardOf(`checks-${i + 1}`, `checks: ${shard.join(", ")}`, checkArgs(shard)));
 
 /** Whether a diff changes the sweep's own scripts or jobs: then those jobs run, whatever else opens the screens. The seed is data. */
 const changesSweep = (changed) => changed.some((file) => file !== SEED_FILE && SWEEP_TOOLING.some((glob) => matchesGlob(file, glob)));
@@ -309,7 +308,7 @@ export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [], seedOn
 
   // Checks. `--full` only makes every area's checks nameable by --check;
   // the routes are skipped and --no-before keeps it to one pass.
-  shards.push(...checkShards(once, fewerPlainsChecks ? CORE_LANE_SECONDS : LANE_SECONDS));
+  shards.push(...checkShards(once));
   packChecks(changedChecks, { repeat: CHANGED_CHECK_REPEAT }).forEach((names, i) =>
     add(`checks-x${CHANGED_CHECK_REPEAT}-${i + 1}`, `checks ×${CHANGED_CHECK_REPEAT}: ${names.join(", ")}`, checkArgs(names, ["--repeat", String(CHANGED_CHECK_REPEAT)]))
   );
@@ -338,7 +337,7 @@ export const planEveryCheck = ({ map, webChecks }) => {
     areas: Object.keys(map.areas),
     routes: [],
     checks: names.map((name) => ({ name, repeat: 1 })),
-    shards: checkShards(names, LANE_SECONDS),
+    shards: checkShards(names),
     coversSweep: false,
   };
 };
