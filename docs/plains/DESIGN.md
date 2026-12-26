@@ -3110,6 +3110,52 @@ Daniel approved, its pictures, and the build in four PRs. The last one opens the
   shows the travel ring and goes nowhere, as at The Mountains 1's gate to The Cloudtop. A friend who is there shows as
   "Elsewhere" (`olderApp.test.ts`).
 
+## The suitcase mimic as built (27 Dec 2026, `feat/plains-level-73`)
+
+The first of the monsters for the levels below 75 that had none (Daniel, 26 Dec: "add monsters overall so that there is
+at least 1 every level"; he agreed to fill each empty level with its own monster, one area at a time). The Metro 4 runs
+from Lv. 73, but its monsters were Lv. 72, 74 and 75; the only Lv. 73 monster was The Cloudtop's sky ray.
+
+- **The monster** (`suitcase-mimic`, Lv. 73): a lost suitcase whose lid is a jaw. The sky ray's numbers, as both are
+  Lv. 73 on the same ladders: 27,000 HP before the tree's power (133,445 in play), touch 149-165, `monsterExp(73)`
+  (2,737 after the cut), spoil 1 in 40.
+- **Its walk**, `gait: "clatter"`: four quick low hops in the first half of every 1.4 s, rocking 7 degrees one way and
+  then the other, then it sits. It stands still when idle, as a hopper does.
+- **Its attack**: a `barrage` of three boots, 550 ms apart (0.9 s wind-up, each 0.6 s in the air, a ring of 0.9, 118-131
+  each), each thrown at where whoever it chases stands then, so walking on leaves every boot behind. The second boot
+  comes inside the guard the first left (`BUMP_GUARD_MS`), so standing still takes two of the three. A barrage was a
+  boss's move or the vulture's; this is the first ordinary monster on the ground to throw one. The boots are drawn
+  with the spoil's picture (`SHOT_ART`).
+- **Spoil**: Odd boot, 2 coins as every spoil above Lv. 30.
+- **The map's monsters**: three rust centipedes, two mimics, two porters and a fuse sprite. With two centipedes, two
+  mimics, two porters and a sprite, Lv. 73 came 4.6% quicker than Lv. 72, past the pace test's 4% for a map's first
+  level; with the third centipede kept it stays inside.
+- **Quests**: none new; the map spans three levels, so the rule (one quest a level, never under three) gives it three
+  already. Daniel, 27 Dec: one of them uses the mimic. "Lost luggage" asks for 8 centipedes, 6 mimics and 5 porters
+  (was 10 centipedes, 6 porters and 3 sprites): the same 19 kills, in three kinds as its neighbours are, so the HUD's
+  tracker line stays as long as its neighbours'. "Blown fuse" still asks for the sprites. Its 10 coins and 255,075 EXP
+  stay (its EXP is the bar's share, not the kills'). "Blown fuse" and "End of the road" keep their goals.
+  - Someone part-way keeps their centipede and porter kills up to the new goal (a save caps them at the goal, so 10
+    centipedes count as 8); fuse sprites no longer count toward it, and the mimics are still to beat. Someone who met
+    the old goal and hadn't claimed it needs 6 mimics before it is ready; no other kill finishes it, and no save holds a
+    mimic kill from before, so nobody's finishes by itself. Someone who claimed it keeps it, and Blown fuse stays open;
+    the claimed row shows the centipedes and porters they beat, with no mimics (`questDefeated` leaves out a kind their
+    saved kills don't name; without that it would show 6 mimics they never fought).
+  - An older app reads a save made under the new goal with the old goal, so it shows it unfinished (8 of 10 centipedes,
+    5 of 6 porters, 0 of 3 sprites); it can't go into The Metro 4 to hunt or claim (the round, below), so the server's
+    answer is the one that counts once it updates.
+- **Older apps**: The Metro 4's round goes from 2 to 3 (`METRO_4`), so an app from before is told to update when it
+  joins The Metro 4, as at The Terraces. It has no picture for the mimic and doesn't know the clatter. Nothing changes
+  on any other map.
+- **Art**: Gemini (Neon, through agy) drew the mimic, its beaten pose and the boot on flat magenta, in the flat style of
+  The Metro's stand-ins (`scripts/plains-metro-art.mjs`): one thick dark outline, flat fills, facing left on a 256
+  square. The magenta was keyed out and the pictures cut to the stand-ins' sizes by hand; the script doesn't draw them.
+- **Schema**: none. No Convex change.
+- **Checks**: `shared/plainsMetro4.test.ts` (the barrage standing and walking, the clatter, the numbers against the
+  sky ray's, Lost luggage's goal and each way a save can meet it), `src/world/plains/questMaps.test.ts` (a claim from
+  before shows no mimics), `shared/plainsRoom.test.ts` (an app on round 2 is told to update in The Metro 4), and the
+  `plains-metro-4` web check now expects mimics among the map's monsters.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
