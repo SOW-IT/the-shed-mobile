@@ -145,7 +145,7 @@ describe("planCiVerify", () => {
       const result = planned(["src/theme.ts"]);
       expect(names(result).filter(isPlains).sort()).toEqual([...CORE_PLAINS_CHECKS].sort());
       expect(names(result).filter((name) => !isPlains(name)).sort()).toEqual(realChecks.filter((name) => !isPlains(name)).sort());
-      expect(result.reasons).toContain(`a core change runs a few of the Plains' checks: main's daily run covers the other ${allPlains.length - CORE_PLAINS_CHECKS.length}`);
+      expect(result.reasons).toContain(`a core change runs a few of the Plains' checks: main's twice-daily run covers the other ${allPlains.length - CORE_PLAINS_CHECKS.length}`);
     });
 
     test("each of the few exists", () => {
@@ -171,7 +171,7 @@ describe("planCiVerify", () => {
     test("a Plains check it leaves out still runs three times when its own file changed", () => {
       const result = planned(["src/theme.ts", "scripts/verify/checks/plains-minis.web.mjs"]);
       expect(result.checks).toContainEqual({ name: "plains-minis", repeat: 3 });
-      expect(result.reasons).toContain(`a core change runs a few of the Plains' checks: main's daily run covers the other ${allPlains.length - CORE_PLAINS_CHECKS.length - 1}`);
+      expect(result.reasons).toContain(`a core change runs a few of the Plains' checks: main's twice-daily run covers the other ${allPlains.length - CORE_PLAINS_CHECKS.length - 1}`);
     });
   });
 
@@ -182,15 +182,17 @@ describe("planCiVerify", () => {
     expect(result.shards).toHaveLength(1);
   });
 
-  test("main's daily run: every check once and no screens, at a time the workflow runs", () => {
+  test("main's twice-daily run: every check once and no screens, each time the schedule runs", () => {
     const result = planEveryCheck({ map: realMap, webChecks: realChecks });
     expect(result.checks.map((check) => check.name).sort()).toEqual([...realChecks].sort());
     expect(result.shards.every((shard) => shard.id.startsWith("checks-"))).toBe(true);
     const ci = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
-    const crons = [...ci.matchAll(/^ {4}- cron: "([^"]+)"$/gm)].map(([, cron]) => cron);
-    const daily = [...ci.matchAll(/github\.event\.schedule == '([^']+)'/g)].map(([, cron]) => cron);
-    expect(daily).toHaveLength(2);
-    expect(crons).toEqual(expect.arrayContaining(daily));
+    expect([...ci.matchAll(/^ {4}- cron: "([^"]+)"$/gm)].map(([, cron]) => cron)).toEqual(["23 5,17 * * *"]);
+    expect(ci).toContain("        id: verify\n        if: github.event_name == 'pull_request' || github.event_name == 'schedule'\n");
+    const planStep = ci.slice(ci.indexOf("        id: verify\n"), ci.indexOf("\n  sweep:\n"));
+    expect(planStep).toContain("          PLAN_ARGS: ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '--every-check' }}\n");
+    expect(planStep).toContain("          node scripts/verify-ci.mjs plan $PLAN_ARGS\n");
+    expect(ci).toContain("    needs: [plan, verify-shard]\n    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'schedule') }}\n");
     const shardJob = ci.slice(ci.indexOf("\n  verify-shard:\n"), ci.indexOf("\n  verify-web:\n"));
     const detach = shardJob.indexOf("if: github.event_name == 'schedule'\n        run: git checkout --detach\n");
     expect(detach).toBeGreaterThan(0);
@@ -335,11 +337,18 @@ describe("the screens standing in for the Web sweep", () => {
     expect(slices.map((shard) => shard.args)).toEqual(slices.map((_, i) => `${every} --route-shard ${i + 1}/${slices.length}`));
   });
 
-  test("the seed with one of the sweep's own scripts keeps the sweep's jobs, and after a core change nothing is opened twice", () => {
+  test("a change to the sweep's own scripts keeps the sweep's jobs, beside the seed or a core change", () => {
     expect(withSweep(["src/home/Home.tsx", SEED, "scripts/sweep.mjs"]).coversSweep).toBe(false);
-    const both = withSweep(["src/theme.ts", "scripts/sweep.mjs"]);
-    expect(both.tier).toBe("full");
-    expect(both.coversSweep).toBe(false);
+    // sweep-backend.sh is the sweep's alone; sweep.mjs is Verify web's too.
+    expect(VERIFY_TOOLING).not.toContain("scripts/sweep-backend.sh");
+    for (const script of ["scripts/sweep.mjs", "scripts/sweep-backend.sh"]) {
+      const both = withSweep(["src/theme.ts", script]);
+      expect(both.tier).toBe("full");
+      expect(both.coversSweep).toBe(false);
+    }
+  });
+
+  test("the seed beside a core change opens nothing twice", () => {
     const core = withSweep(["src/theme.ts", SEED]);
     expect(core.coversSweep).toBe(true);
     expect(core.shards.some((shard) => shard.id.startsWith("screens-all-"))).toBe(false);
