@@ -10,6 +10,9 @@ import schema from "./schema";
 //
 // Say what the code does, not what it should do. A new `stays` is the reviewer's cue to ask whether it may.
 
+// Rows kept by email (deleteByEmail) go with the last account on that email: while another has it, they stay, except
+// push tokens, and a place in a dungeon run that is the deleted account's.
+
 /** The wipe deletes the person's rows, or rewrites them so they lead to no one. */
 const wiped = (how = "") => ({ fate: "wiped", how }) as const;
 /** The wipe doesn't touch it, and the rows that hold the person go another way: say which. */
@@ -95,11 +98,15 @@ const ON_ACCOUNT_DELETION = {
   // The Plains.
   plainsProfiles: wiped(),
   plainsParties: leaves("it keeps its leader's user id until they drop out: then the lead passes on, or the party ends (leaveParty)"),
-  plainsPartyMembers: leaves("dropGone removes them PARTY_RECONNECT_MS after they leave the World"),
+  plainsPartyMembers: leaves(
+    "dropGone removes them PARTY_RECONNECT_MS after they leave the World; while another account has the email, the wipe takes the deleted account's out at once (leavePartyOf)"
+  ),
   plainsDungeonRuns: leaves(
     "it keeps its leader's user id, and the name of whoever it was called off over, until its last member leaves or `clear` deletes it: 12 s after it's called off, an hour after it starts"
   ),
-  plainsDungeonMembers: wiped("removeFromWorld takes them out of their run (leaveRun), and a run left empty is deleted"),
+  plainsDungeonMembers: wiped(
+    "removeFromWorld takes them out of their run (leaveRun), and a run left empty is deleted; while another account has the email, only the deleted account's place goes, and the World presence on the email moves out to the door (leaveRunOf)"
+  ),
 
   // Games.
   gameScores: wiped(),

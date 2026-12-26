@@ -454,6 +454,167 @@ describe("account.wipe", () => {
     });
   });
 
+  describe("when another account has the same email", () => {
+    const OTHER = "other@sow.org.au";
+    const bucket = { tokens: 1, at: 0 };
+    const look = { skin: 1, hair: 1, hairColour: 1, shirt: 1 };
+    /** Rows in every kind of table the wipe clears by email. */
+    const seedRows = (t: T, email: string) =>
+      t.run(async (ctx) => {
+        const at = { playedAt: 0, updatedAt: 0 };
+        await ctx.db.insert("notifications", { userEmail: email, title: "Hi", body: "Hello", read: false });
+        await ctx.db.insert("lastSeen", { email, at: 0 });
+        await ctx.db.insert("appPresence", { email, appSeenAt: 0 });
+        await ctx.db.insert("appInstalls", { email, platform: "ios", version: "2.7.0", seenAt: 0 });
+        await ctx.db.insert("actingAs", { email, persona: { role: "director" } });
+        await ctx.db.insert("savedBankAccounts", { email, accountName: "Gina", bsb: "062000", accountNumber: "1", lastUsedAt: 0 });
+        await ctx.db.insert("gameScores", { email, game: "runner", score: 1, runId: "r", durationMs: 1, ...at });
+        await ctx.db.insert("gamePlayers", { email, game: "runner", name: "Gina", since: 0 });
+        await ctx.db.insert("cafeRecords", { email, kind: "fourInARow", wins: 1, losses: 0, draws: 0 });
+        await ctx.db.insert("cafeVersus", { a: email, b: OTHER, aWins: 1, bWins: 0, draws: 0 });
+        await ctx.db.insert("worldLooks", { email, look, updatedAt: 0 });
+        await ctx.db.insert("worldBlocks", { email, blockedEmail: OTHER, blockedName: "Other" });
+        await ctx.db.insert("worldBlocks", { email: OTHER, blockedEmail: email, blockedName: "Gina" });
+        await ctx.db.insert("worldReports", worldReport(OTHER, email, "About"));
+        await ctx.db.insert("coinLedger", { email, delta: 5, kind: "start", at: 0 });
+        await ctx.db.insert("worldHomes", { owner: email, wallpaper: "plain", items: [], bucket });
+        await ctx.db.insert("plainsProfiles", freshRow(email, 0));
+        await ctx.db.insert("devotionals", { email, date: "2026-12-26", passage: "", notes: "Mine", prayerPoints: "", updatedAt: 0 });
+      });
+    const TABLES = [
+      "notifications", "lastSeen", "appPresence", "appInstalls", "actingAs", "savedBankAccounts", "gameScores", "gamePlayers",
+      "cafeRecords", "cafeVersus", "worldLooks", "worldBlocks", "worldReports", "coinLedger", "worldHomes", "plainsProfiles",
+      "devotionals",
+    ] as const;
+    const everyRow = (t: T) =>
+      t.run(async (ctx) => {
+        const all: Record<string, unknown[]> = {};
+        for (const table of TABLES) all[table] = await ctx.db.query(table).collect();
+        return all;
+      });
+    const wipe = async (t: T, userId: Id<"users">) => {
+      await t.mutation(internal.account.wipe, { userId });
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+      expect(await t.run((ctx) => ctx.db.get("users", userId))).toBeNull();
+    };
+    const accountOn = (t: T, email: string) => t.run((ctx) => ctx.db.insert("users", { email, name: "Gina Guest" }));
+
+    test("deleting one keeps what is kept by the email, and deleting the last clears it", async () => {
+      vi.useFakeTimers();
+      const t = newConvex();
+      const [first, last] = [await accountOn(t, GUEST), await accountOn(t, GUEST)];
+      await seedRows(t, GUEST);
+      const before = await everyRow(t);
+
+      await wipe(t, first);
+      expect(await everyRow(t)).toEqual(before);
+      expect(await t.run((ctx) => ctx.db.get("users", last))).not.toBeNull();
+
+      await wipe(t, last);
+      const { worldReports, ...rest } = await everyRow(t);
+      expect(Object.values(rest).flat()).toEqual([]);
+      expect(worldReports).toHaveLength(1);
+      expect(JSON.stringify(worldReports)).not.toContain(GUEST);
+    });
+
+    test("an account whose email is its own has it all cleared at once, whoever else there is", async () => {
+      vi.useFakeTimers();
+      const t = newConvex();
+      const userId = await accountOn(t, GUEST);
+      await accountOn(t, OTHER);
+      await seedRows(t, GUEST);
+      await wipe(t, userId);
+      const { worldReports: _tagged, ...rest } = await everyRow(t);
+      expect(Object.values(rest).flat()).toEqual([]);
+    });
+
+    test("two deleted together leave nothing behind", async () => {
+      vi.useFakeTimers();
+      const t = newConvex();
+      const both = [await accountOn(t, GUEST), await accountOn(t, GUEST)];
+      await seedRows(t, GUEST);
+      await t.run(async (ctx) => {
+        // Enough that each takes more than one pass.
+        for (const userId of both) for (let i = 0; i <= WIPE_BATCH; i++) await ctx.db.insert("authSessions", { userId, expirationTime: 0 });
+      });
+      for (const userId of both) await t.mutation(internal.account.wipe, { userId });
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+      expect((await counts(t, GUEST)).users).toBe(0);
+      const { worldReports: _tagged, ...rest } = await everyRow(t);
+      expect(Object.values(rest).flat()).toEqual([]);
+    });
+
+    test("push tokens go either way, and a place in a dungeon run only with its own account", async () => {
+      vi.useFakeTimers();
+      const t = newConvex();
+      const [first, second] = [await accountOn(t, GUEST), await accountOn(t, GUEST)];
+      const third = await accountOn(t, GUEST);
+      await t.run(async (ctx) => {
+        const runId = await ctx.db.insert("plainsDungeonRuns", { leaderId: second, level: 30, size: 1, status: "running", expiresAt: Date.now() + 60_000 });
+        await ctx.db.insert("plainsDungeonMembers", { runId, userId: second, email: GUEST, name: "Gina Guest", ready: true });
+        await ctx.db.insert("pushTokens", { email: GUEST, token: "t" });
+      });
+      const left = () =>
+        t.run(async (ctx) => ({
+          tokens: (await ctx.db.query("pushTokens").collect()).length,
+          places: (await ctx.db.query("plainsDungeonMembers").collect()).length,
+        }));
+      await wipe(t, first);
+      expect(await left()).toEqual({ tokens: 0, places: 1 });
+      await wipe(t, second);
+      expect(await left()).toEqual({ tokens: 0, places: 0 });
+      expect(await t.run((ctx) => ctx.db.get("users", third))).not.toBeNull();
+    });
+
+    test("the deleted account leaves its party at once, and the lead passes on", async () => {
+      vi.useFakeTimers();
+      const t = newConvex();
+      const [first, second] = [await accountOn(t, GUEST), await accountOn(t, GUEST)];
+      const [otto, olga] = [await accountOn(t, OTHER), await accountOn(t, "olga@sow.org.au")];
+      const partyId = await t.run(async (ctx) => {
+        const partyId = await ctx.db.insert("plainsParties", { leader: first, createdAt: 0 });
+        await ctx.db.insert("plainsPartyMembers", { partyId, userId: first, email: GUEST, since: 0 });
+        await ctx.db.insert("plainsPartyMembers", { partyId, userId: otto, email: OTHER, since: 1 });
+        await ctx.db.insert("plainsPartyMembers", { partyId, userId: olga, email: "olga@sow.org.au", since: 2 });
+        return partyId;
+      });
+      await wipe(t, first);
+      const party = await t.run(async (ctx) => ({
+        leader: (await ctx.db.get("plainsParties", partyId))?.leader,
+        members: (await ctx.db.query("plainsPartyMembers").collect()).map((row) => row.userId),
+      }));
+      expect(party).toEqual({ leader: otto, members: [otto, olga] });
+      expect(await t.run((ctx) => ctx.db.get("users", second))).not.toBeNull();
+    });
+
+    test("leaving the deleted account's dungeon run takes the World presence on the email back out to the door", async () => {
+      vi.useFakeTimers();
+      const t = newConvex();
+      const [first, second] = [await accountOn(t, GUEST), await accountOn(t, GUEST)];
+      await t.withIdentity({ email: GUEST, subject: `${second}|session`, issuer: "test" }).mutation(api.world.join, {});
+      const temple = await t.run(async (ctx) => {
+        const member = await ctx.db.query("worldMembers").first();
+        if (!member) throw new Error("not in the World");
+        await ctx.db.delete("worldRooms", member.roomId);
+        const roomId = await ctx.db.insert("worldRooms", { place: "temple", instance: 1, memberCount: 1 });
+        await ctx.db.patch("worldMembers", member._id, { roomId, place: "temple" });
+        const runId = await ctx.db.insert("plainsDungeonRuns", { leaderId: OTHER, level: 30, size: 2, status: "running", expiresAt: Date.now() + 60_000, roomId });
+        await ctx.db.insert("plainsDungeonMembers", { runId, userId: first, email: GUEST, name: "Gina Guest", ready: true });
+        await ctx.db.insert("plainsDungeonMembers", { runId, userId: "otto", email: OTHER, name: "Otto", ready: true });
+        return roomId;
+      });
+      await t.mutation(internal.account.wipe, { userId: first });
+      const after = await t.run(async (ctx) => {
+        const member = await ctx.db.query("worldMembers").first();
+        const room = member && (await ctx.db.get("worldRooms", member.roomId));
+        return { place: member?.place, room: room?.place, temple: (await ctx.db.get("worldRooms", temple))?.memberCount };
+      });
+      expect(after).toEqual({ place: "outpost", room: "outpost", temple: 0 });
+      expect(await t.run((ctx) => ctx.db.query("plainsDungeonRuns").collect())).toMatchObject([{ size: 1 }]);
+      expect(await t.run((ctx) => ctx.db.get("users", second))).not.toBeNull();
+    });
+  });
+
   test("takes the user off any game they're playing", async () => {
     vi.useFakeTimers();
     const t = newConvex();
