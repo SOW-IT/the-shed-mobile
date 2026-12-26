@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, inBounds, MONSTERS, newField, newFighter, PAPER_DRAGON_KIND, PLAINS, ribbonAt, ribbonPath, STEP_MS, SWORD_REACH, treesOf, type Field, type FieldEvent, type Monster, type MoveKind, type MoveSpec } from "./plains";
+import { addFighter, advance, inBounds, MONSTERS, newField, newFighter, PAPER_DRAGON_KIND, PLAINS, ribbonAt, ribbonPath, STEP_MS, SWORD_REACH, TOUCH_RANGE, treesOf, type Field, type FieldEvent, type Monster, type MoveKind, type MoveSpec } from "./plains";
 import { WALK_SPEED } from "./world";
 
 type Spot = { x: number; z: number };
@@ -100,6 +100,19 @@ describe("the Paper Dragon (docs/plains/plans/new-area.md, Lv. 43)", () => {
         expect({ x: dragon.x, z: dragon.z }).toEqual(caught);
         expect(dragon.move ?? null).toBeNull();
       }
+    });
+
+    test("standing against it while it hangs there doesn't hurt", () => {
+      const start = begun("ribbon", from, { x: 0, z: 3 });
+      const { field, dragon } = start;
+      played(start, () => ({ x: 9, z: 8 }));
+      const until = field.now + 3000 - 2 * STEP_MS;
+      const events: FieldEvent[] = [];
+      while (field.now < until) {
+        Object.assign(field.fighters.me, { x: dragon.x + TOUCH_RANGE / 2, z: dragon.z, hp: 1000, guardUntil: 0, push: null });
+        events.push(...advance(field, field.now + STEP_MS));
+      }
+      expect(events.filter((e) => e.kind === "hurt")).toEqual([]);
     });
   });
 

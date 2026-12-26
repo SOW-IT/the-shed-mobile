@@ -269,6 +269,7 @@ type Player = {
   batch: number;
   pending: Pending;
   unsent: Claim[];
+  leftAt?: number;
   unsavedExp: number;
   lastSaveAt: number;
   bag: number;
@@ -927,7 +928,9 @@ export class PlainsRoom<Conn> {
 
   private depart(player: Player) {
     if ([...this.players.values()].includes(player)) return;
-    if (this.departed.get(player.id)?.player !== player) this.departed.set(player.id, { player, leftAt: this.deps.now() });
+    player.leftAt ??= this.deps.now();
+    if (this.deps.now() - player.leftAt >= KEEP_DEPARTED_MS) return;
+    if (this.departed.get(player.id)?.player !== player) this.departed.set(player.id, { player, leftAt: player.leftAt });
     this.start();
   }
 

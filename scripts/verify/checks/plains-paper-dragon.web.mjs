@@ -19,7 +19,7 @@ const RUNS = `${OUT}/.plains-paper-dragon-runs`;
 const run = existsSync(RUNS) ? Number(readFileSync(RUNS, "utf8")) || 0 : 0;
 writeFileSync(RUNS, String(run + 1));
 if (run >= TERRACES_DRAGON_PEOPLE.length) {
-  console.log(`✘ run ${run + 1}: the seed has ${TERRACES_DRAGON_PEOPLE.length} Warriors for the Paper Dragon, one a run. Seed again for more runs.`);
+  console.log(`✘ run ${run + 1}: the seed has ${TERRACES_DRAGON_PEOPLE.length} Warriors for the Paper Dragon, one a run. Seed again and delete ${RUNS} for more runs.`);
   process.exit(1);
 }
 

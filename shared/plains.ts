@@ -7604,7 +7604,8 @@ const stepMove = (field: Field, m: Monster, move: Move, spec: MoveSpec, events: 
     m.trampled = [];
     Object.assign(m, inBounds(m, field.map));
     restAfterMove(field, m, spec.gapMs);
-    m.stunUntil = Math.max(m.stunUntil, field.now + (spec.recoverMs ?? 0));
+    m.dazedUntil = field.now + (spec.recoverMs ?? 0);
+    m.stunUntil = Math.max(m.stunUntil, m.dazedUntil);
     return;
   }
   if (spec.kind === "coil") {

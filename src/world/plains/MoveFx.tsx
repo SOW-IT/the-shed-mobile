@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { ribbonPath, crossLanes, fanMarks, sweepAim, avalancheLanes, BOULDER_RADIUS, flightOf, flyHigh, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecFor, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap, type Shot, isMiniKind, plainKind } from "@shared/plains";
 import { plains as colours } from "../palette";
-import { bandEdges } from "./bandEdges";
+import { bandEdges, roundEnds } from "./bandEdges";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { inPlainRed } from "./plainRed";
 import { MONSTER_ART, SPOIL_ART, SUGAR_CUBE, LIT_LAMP } from "./plainsArt";
@@ -310,7 +310,12 @@ const Ribbon = ({ cam, path, radius, fill, owner }: { cam: PlainsCamera; path: r
   const parts = path.slice(1).map((_, i) => i);
   const last = path.length - 1;
   const quads = parts.map((i) => ({ at: `${path[i].x},${path[i].z}`, corners: [left[i], left[i + 1], right[i], right[i + 1]] as const }));
-  const rim: (readonly [ScreenSpot, ScreenSpot])[] = [...parts.flatMap((i) => [[left[i], left[i + 1]], [right[i], right[i + 1]]] as const), [left[0], right[0]], [left[last], right[last]]];
+  const caps = roundEnds(path, radius).map((arc, end) => {
+    const middle = path[end * last];
+    const spots = arc.map((p) => cam.project([p.x, 0, p.z]));
+    return { at: `cap${end}`, full: end, middle: cam.project([middle.x, 0, middle.z]), sides: spots.slice(1).map((b, i) => [spots[i], b] as const) };
+  });
+  const rim: (readonly [ScreenSpot, ScreenSpot])[] = [...parts.flatMap((i) => [[left[i], left[i + 1]], [right[i], right[i + 1]]] as const), ...caps.flatMap(({ sides }) => sides)];
   return (
     <View pointerEvents="none" style={styles.shot} testID={markId(owner)}>
       {(["band", "filled"] as const).map((coat) =>
@@ -320,6 +325,9 @@ const Ribbon = ({ cam, path, radius, fill, owner }: { cam: PlainsCamera; path: r
             <ScreenTriangle corners={[c, d, b]} colour={colours.warnFill} />
           </Fragment>
         )),
+      )}
+      {(["band", "filled"] as const).map((coat) =>
+        caps.filter(({ full }) => coat === "band" || fill >= full).map(({ at, middle, sides }) => sides.map(([a, b]) => <ScreenTriangle key={`${coat}:${at}:${a.x},${a.y}`} corners={[middle, a, b]} colour={colours.warnFill} />)),
       )}
       {OUTLINE.map(({ colour, thick }) => rim.filter(([a, b]) => Math.hypot(b.x - a.x, b.y - a.y) > 0.01).map(([a, b]) => <Streak key={`${colour}${a.x},${a.y},${b.x},${b.y}`} a={a} b={b} thick={thick} colour={colour} opacity={1} />))}
     </View>
