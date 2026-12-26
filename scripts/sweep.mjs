@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "./lib/pinnedBrowser.mjs";
 import { frameJudge } from "./lib/stableFrames.mjs";
-import { openUntilSettled } from "./lib/sweepScreen.mjs";
+import { screenOpener } from "./lib/sweepScreen.mjs";
 import { evenLanes, parseShard, shardScreens, worldChunk } from "./lib/sweepShards.mjs";
 import { AUDIT_VIEWPORT, checkAllowList, describeTarget, findSmallTargets, judgeTargets, MIN_TARGET } from "./lib/tapTargets.mjs";
 import { allRoutes, resolveRoutes, routeSlug } from "./lib/verifyPlan.mjs";
@@ -227,6 +227,8 @@ if (warmEmail && !(await warmWorld(warmEmail))) {
   console.log("World warm-up failed; leader's /world may count the World's build");
 }
 
+const openScreen = screenOpener();
+
 /** Opens one role's screens in `session`, signing it in first. */
 const sweepPass = async (session, { role: [role, email], routes: passRoutes }) => {
   const { page } = session;
@@ -253,7 +255,7 @@ const sweepPass = async (session, { role: [role, email], routes: passRoutes }) =
     const clock = stopwatch();
     let tries = 1;
     try {
-      const opened = await openUntilSettled({
+      const opened = await openScreen({
         open: async () => {
           await session.openPage(BASE + route, { waitUntil: "domcontentloaded" });
           clock.lap("load");
@@ -261,7 +263,7 @@ const sweepPass = async (session, { role: [role, email], routes: passRoutes }) =
         settled: () => session.waitUntilSettled(),
       });
       tries = opened.tries;
-      if (!opened.settled) errors.push(`still changing after ${READY_TIMEOUT_MS / 1000}s, opened ${tries} times`);
+      if (!opened.settled) errors.push(`still changing after ${READY_TIMEOUT_MS / 1000}s${tries > 1 ? ", opened twice" : ""}`);
     } catch (error) {
       errors.push(`navigation: ${String(error).slice(0, 200)}`);
     }
