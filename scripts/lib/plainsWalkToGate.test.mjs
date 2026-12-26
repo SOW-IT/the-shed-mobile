@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { keysToward, nextStop, plainsGround, upIsMinusZ, walkToGate, wayThroughAll } from "./plainsWalkToGate.mjs";
+import { keysToward, nextStop, plainsGround, walkToGate, wayThroughAll } from "./plainsWalkToGate.mjs";
 
 const { runnerImport } = await import("vite");
 const { moveTo, PLAINS } = (await runnerImport(new URL("../../shared/plains.ts", import.meta.url).pathname, { configFile: false, logLevel: "silent" })).module;
@@ -96,35 +96,6 @@ describe("walkToGate, once the fighter is off the map", () => {
     expect(await walkToGate(leftPage(false), "plains1", "garden", "world-title")).toBe(false);
     expect(log).toHaveBeenCalledWith(expect.stringContaining("walkToGate: off plains1"));
     log.mockRestore();
-  });
-});
-
-/** A page whose fighter moves `perKey[key]` in z for each poll a key is held: 0 is a wall in that way. */
-const fakePage = (perKey) => {
-  let z = 0;
-  const held = new Set();
-  return {
-    evaluate: async () => z,
-    waitForTimeout: async () => {
-      for (const key of held) z += perKey[key] ?? 0;
-    },
-    keyboard: { down: async (key) => held.add(key), up: async (key) => held.delete(key) },
-  };
-};
-
-describe("upIsMinusZ, which way ArrowUp walks", () => {
-  test("a step up tells", async () => {
-    expect(await upIsMinusZ(fakePage({ ArrowUp: -0.1, ArrowDown: 0.1 }), null, { pollMs: 1 })).toBe(true);
-    expect(await upIsMinusZ(fakePage({ ArrowUp: 0.1, ArrowDown: -0.1 }), null, { pollMs: 1 })).toBe(false);
-  });
-
-  test("with a wall above, a step down tells, the other way round", async () => {
-    expect(await upIsMinusZ(fakePage({ ArrowUp: 0, ArrowDown: 0.1 }), null, { pollMs: 1 })).toBe(true);
-    expect(await upIsMinusZ(fakePage({ ArrowUp: 0, ArrowDown: -0.1 }), null, { pollMs: 1 })).toBe(false);
-  });
-
-  test("walled in both ways, it says so", async () => {
-    await expect(upIsMinusZ(fakePage({}), null, { pollMs: 1 })).rejects.toThrow("couldn't step up or down");
   });
 });
 

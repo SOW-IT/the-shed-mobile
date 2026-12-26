@@ -131,30 +131,6 @@ export const walkToGate = async (page, map, to, arrived, { steps = 400, stepMs =
   }
 };
 
-/**
- * Whether ArrowUp walks toward smaller z on this camera, told by a short step: `readZ` is a page function giving the
- * fighter's z. Next to a wall, ArrowUp can go nowhere (The Ruins 2's crossed wall, #947's CI): then a step down tells,
- * the other way round. Throws if neither moves the fighter.
- */
-export const upIsMinusZ = async (page, readZ, { moveMs = 2500, pollMs = 50 } = {}) => {
-  const probe = async (key) => {
-    const before = await page.evaluate(readZ);
-    await page.keyboard.down(key);
-    let now = before;
-    for (let waited = 0; waited < moveMs && Math.abs(now - before) <= 0.2; waited += pollMs) {
-      await page.waitForTimeout(pollMs);
-      now = await page.evaluate(readZ);
-    }
-    await page.keyboard.up(key);
-    return Math.abs(now - before) > 0.2 ? now < before : null;
-  };
-  const up = await probe("ArrowUp");
-  if (up !== null) return up;
-  const down = await probe("ArrowDown");
-  if (down === null) throw new Error("the fighter couldn't step up or down to tell which way is up");
-  return !down;
-};
-
 /** The walk through every map of a row, each one's gate leading to the next, from the map at `first`: straight down from the top, else down to the bottom and then up. */
 export const wayThroughAll = (maps, first) => {
   const down = maps.slice(0, first + 1).reverse();

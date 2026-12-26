@@ -59,24 +59,13 @@ const Person = ({
 }) => {
   const t = useAppTheme();
   const router = useRouter();
-  return (
-    <Pressable
-      testID="org-person"
-      accessibilityRole="button"
-      accessibilityLabel={[person.name ?? person.email, tag ?? person.role]
-        .filter(Boolean)
-        .join(", ")}
-      // At least 44pt to press; a smaller avatar's row gives the extra back
-      // with a negative margin, so the cards stay as tall as before.
-      style={({ pressed }) => [
-        styles.personRow,
-        { marginVertical: -Math.max(0, (44 - size) / 2) },
-        pressed && { opacity: 0.5 },
-      ]}
-      onPress={() =>
-        router.push({ pathname: "/person/[email]", params: { email: person.email } })
-      }
-    >
+  const signedOut = useSignedOut();
+  const label = [person.name ?? person.email, tag ?? person.role].filter(Boolean).join(", ");
+  // At least 44pt to press; a smaller avatar's row gives the extra back
+  // with a negative margin, so the cards stay as tall as before.
+  const rowStyle = [styles.personRow, { marginVertical: -Math.max(0, (44 - size) / 2) }];
+  const row = (
+    <>
       <Avatar photo={person.photo} name={person.name} size={size} />
       <Txt style={[styles.personName, bold && styles.personNameBold]} numberOfLines={1}>
         {person.name ?? person.email}
@@ -84,7 +73,23 @@ const Person = ({
       <Text style={[typography.caption, styles.personTag, { color: t.faint }]} numberOfLines={2}>
         {tag ?? person.role ?? ""}
       </Text>
+    </>
+  );
+  const opens = signedOut || person.email.includes("@");
+  return opens ? (
+    <Pressable
+      testID="org-person"
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [rowStyle, pressed && { opacity: 0.5 }]}
+      onPress={() => router.push({ pathname: "/person/[email]", params: { email: person.email } })}
+    >
+      {row}
     </Pressable>
+  ) : (
+    <View testID="org-person" accessible accessibilityLabel={label} style={rowStyle}>
+      {row}
+    </View>
   );
 };
 

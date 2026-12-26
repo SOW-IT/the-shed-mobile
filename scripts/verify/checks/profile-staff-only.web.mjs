@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Who can open People, Churches and someone else's profile. Signed out,
-// Churches and a person ask you to sign in, and People opens (people-signed-out). Signed in without a staff role, both lists open and
-// a person says "Staff only", with no Sign in; staff see the person. Your own
+// Churches and a person ask you to sign in, and People opens (people-signed-out). Signed in without a staff role, both lists open,
+// a name in them opens nothing, and a person's own address says "Staff only", with no Sign in; staff see the person. Your own
 // profile opens without a role.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -93,12 +93,19 @@ await run("no-role", guest, async ({ page, words, expect, shot, personShows, ope
   await page.goto(`${BASE}/churches`);
   await words("No churches yet").or(page.getByPlaceholder("Search churches or people")).first().waitFor();
   expect("Churches opens without the prompt", (await words(PROMPT).count()) === 0);
-  expect("People opens a person without their email in the address", !(await openFromPeople()).includes("@"));
-  await personShows("from People", STAFF_ONLY);
-  await settled(STAFF_ONLY);
-  await shot("from-people");
+  expect("Churches: no name opens a person", (await page.getByRole("button", { name: /^Open .+, / }).count()) === 0);
+  await page.goto(`${BASE}/org`);
+  const names = page.getByTestId("org-person").filter({ visible: true });
+  await names.first().waitFor();
+  const buttons = await names.evaluateAll((rows) => rows.filter((row) => row.getAttribute("role") === "button").length);
+  expect(`People: no name is a button (${buttons} are)`, buttons === 0);
+  await names.first().click();
+  expect("People: tapping a name stays on People", new URL(page.url()).pathname === "/org");
+  await shot("people");
   await page.goto(`${BASE}/person/${ADMIN}`);
   await personShows("by email", STAFF_ONLY);
+  await settled(STAFF_ONLY);
+  await shot("by-email");
   await page.goto(`${BASE}/profile`);
   await words(guest).first().waitFor();
   await settled(guest);
@@ -120,7 +127,7 @@ await browser.close();
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Signed out, Churches and a person ask you to sign in; without a staff role both lists open and a person says \"Staff only\"; staff see the person; your own profile opens without a role."
+    ? "Signed out, Churches and a person ask you to sign in; without a staff role both lists open, no name in them opens a person, and a person's address says \"Staff only\"; staff see the person; your own profile opens without a role."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);
