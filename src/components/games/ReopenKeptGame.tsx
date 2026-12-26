@@ -1,6 +1,5 @@
 import { type Href, useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { useOpensSignedOut } from "@/hooks/useOpensSignedOut";
 import { gameToReopen, keptRoute, plainStart, saveId } from "@/lib/games/keptGame";
 import { allKept, noteReopened, reopenedSave } from "@/lib/games/keptGameStore";
 
@@ -16,17 +15,15 @@ export const ReopenKeptGame = () => {
   const pathname = usePathname();
   const params = useGlobalSearchParams();
   const [plain] = useState(() => plainStart(pathname, params));
-  // Signed out, the app is on its way to Games: open the game over that, or the redirect would take its place.
-  const opensOnGames = useOpensSignedOut();
   const done = useRef(false);
   useEffect(() => {
-    if (done.current || opensOnGames) return;
+    if (done.current) return;
     done.current = true;
     if (!plain) return;
     const kept = gameToReopen(allKept(), Date.now(), reopenedSave());
     if (!kept) return;
     noteReopened(saveId(kept));
     router.push(keptRoute(kept.kind) as Href);
-  }, [plain, router, opensOnGames]);
+  }, [plain, router]);
   return null;
 };

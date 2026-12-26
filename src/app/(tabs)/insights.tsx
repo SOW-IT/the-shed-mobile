@@ -147,7 +147,7 @@ export default function InsightsScreen() {
   }, [tab]);
 
   if (me === undefined || subgroups === undefined) return <LoadingState />;
-  if (!me?.profile) return <Redirect href={me === null ? HOME_LINKS.signedOut : HOME_LINKS.home} />;
+  if (me === null || !me.profile) return <Redirect href={HOME_LINKS.home} />;
   if (!sowTabs || !campuses) return <LoadingState />;
 
   const homeCampus = me.profile.assignments.find((a) => a.university && campuses.includes(a.university))?.university;

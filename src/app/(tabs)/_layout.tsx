@@ -4,12 +4,11 @@ import { hapticSelect, LoadingState, usePressScale } from "@/components/ui";
 import { useBadgeSync } from "@/hooks/useBadgeSync";
 import { useGrievancesBadge } from "@/hooks/useGrievancesBadge";
 import { usePushRegistration } from "@/hooks/usePushRegistration";
-import { useOpensSignedOut } from "@/hooks/useOpensSignedOut";
 import { useReportAppVersion } from "@/hooks/useReportAppVersion";
 import { BOTTOM_TAB_HEIGHT, radius, useAppTheme, fixedColours } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useQuery } from "convex/react";
-import { Redirect, Tabs } from "expo-router";
+import { Tabs } from "expo-router";
 import type { ReactElement } from "react";
 import {
   AccessibilityState,
@@ -26,7 +25,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
-import { HOME_LINKS, HOME_TAB_SHOWN } from "../../../shared/homeContent";
+import { HOME_TAB_SHOWN } from "../../../shared/homeContent";
 
 const TabPill = ({
   focused,
@@ -169,19 +168,9 @@ export default function TabsLayout() {
   const grievancesBadge = useGrievancesBadge();
 
   const wide = useWideLayout();
-  const opensOnGames = useOpensSignedOut();
 
   if (waitingForRole) {
     return <LoadingState />;
-  }
-  // Here, not in the index screen, so the tab bar isn't drawn on the way.
-  if (opensOnGames) {
-    return (
-      <>
-        <LoadingState />
-        <Redirect href={HOME_LINKS.opensSignedOut} />
-      </>
-    );
   }
 
   return (

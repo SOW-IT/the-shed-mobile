@@ -22,27 +22,40 @@ import {
   staffLinkId,
 } from "./model";
 import { photoUrl } from "./photo";
+import { yearsNow } from "./staffYear";
 
 export const ORG_SEARCH_LIMIT = 40;
 const ORG_SEARCH_CANDIDATES = 100;
+const YEAR_PROFILES = 1000;
 const BACKFILL_BATCH_SIZE = 200;
 
 export const searchAllYears = query({
   args: { query: v.string() },
   handler: async (ctx, args) => {
-    if (!isOrgSearchQuery(args.query) || !(await isSignedIn(ctx))) return { results: [], more: false };
+    if (!isOrgSearchQuery(args.query)) return { results: [], more: false };
     const terms = orgSearchTerms(args.query);
-    const thisYear = currentStaffYear();
+    // Signed out, only this staff year's people, as on the chart.
+    const signedIn = await isSignedIn(ctx);
+    const thisYear = signedIn ? currentStaffYear() : (await yearsNow(ctx)).staffYear;
     const nextYear = nextStaffYear();
     const caller = await optionalProfile(ctx);
     const canSeeNextYear = await viewsAsAdmin(ctx, caller);
-    const visible = (year: number) => year <= thisYear || (canSeeNextYear && year === nextYear);
+    const visible = (year: number) =>
+      year === thisYear || (signedIn && (year < thisYear || (canSeeNextYear && year === nextYear)));
     // Emails are for people with a staff profile, to search by as well as to see.
     const searchable = (text = "") => (caller ? text : text.replace(/\S*@\S*/g, " "));
 
     const candidates = new Map<Id<"staffProfiles">, Doc<"staffProfiles">>();
     let complete = true;
-    for (const word of orgSearchIndexWords(terms)) {
+    // Not the search index signed out: it covers emails and every year, and `more` would say how many it found there.
+    if (!signedIn) {
+      const profiles = await ctx.db
+        .query("staffProfiles")
+        .withIndex("by_year", (q) => q.eq("year", thisYear))
+        .take(YEAR_PROFILES);
+      for (const profile of profiles) candidates.set(profile._id, profile);
+    }
+    for (const word of signedIn ? orgSearchIndexWords(terms) : []) {
       const found = await ctx.db
         .query("staffProfiles")
         .withSearchIndex("search_text", (q) => q.search("searchText", word))

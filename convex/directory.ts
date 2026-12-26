@@ -263,24 +263,12 @@ export const orgChart = query({
   handler: async (ctx, args) => {
     const { staffYear: thisYear } = await yearsNow(ctx);
     const nextYear = thisYear + 1;
-    // Signed out the screen shows its sign-in prompt. Released apps read the chart's fields, so it's empty, not null.
-    if (!(await isSignedIn(ctx))) {
-      return {
-        year: thisYear,
-        availableYears: [thisYear],
-        nextYear: null,
-        roleTitles: {},
-        director: null,
-        staff: [],
-        divisions: [],
-        universities: [],
-      };
-    }
-
+    // Signed out, anyone sees this staff year's chart, whichever year they ask for.
+    const signedIn = await isSignedIn(ctx);
     const caller = await optionalProfile(ctx);
     const canSeeNextYear = await viewsAsAdmin(ctx, caller);
 
-    const requestedYear = args.year ?? thisYear;
+    const requestedYear = (signedIn ? args.year : undefined) ?? thisYear;
     const year =
       requestedYear > thisYear &&
       !(canSeeNextYear && requestedYear === nextYear)
@@ -288,7 +276,7 @@ export const orgChart = query({
         : requestedYear;
 
     const availableYears = [
-      ...new Set([...(await divisionYears(ctx)), thisYear, year]),
+      ...new Set([...(signedIn ? await divisionYears(ctx) : []), thisYear, year]),
     ]
       .filter((y) => y <= thisYear || (canSeeNextYear && y === nextYear))
       .sort((a, b) => b - a);
@@ -377,10 +365,11 @@ export const orgChart = query({
           p.email !== directorEmail
         );
       })
+      // Signed out, the order goes by the names shown: it mustn't say where an email comes in the alphabet.
       .sort((a, b) =>
-        (nameByEmail[a.email] ?? a.email).localeCompare(
-          nameByEmail[b.email] ?? b.email,
-        ),
+        signedIn
+          ? (nameByEmail[a.email] ?? a.email).localeCompare(nameByEmail[b.email] ?? b.email)
+          : nameWithoutEmail(nameByEmail[a.email]).localeCompare(nameWithoutEmail(nameByEmail[b.email])),
       )
       .map((p) => person(p.email, rolesFor(p).map(titled).join(", ")));
 

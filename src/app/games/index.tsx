@@ -2,7 +2,6 @@ import { GamesMenu } from "@/components/games/GamesMenu";
 import { useSignedOut } from "@/hooks/useSignedOut";
 import { backOr } from "@/lib/goBack";
 import { useNavigation, useRouter } from "expo-router";
-import { HOME_LINKS } from "@shared/homeContent";
 
 export default function GamesScreen() {
   const router = useRouter();
@@ -15,8 +14,7 @@ export default function GamesScreen() {
   };
   return (
     <GamesMenu
-      // Signed out, "/" is this list: back goes to the rest of the app.
-      onBack={() => backOr(router, signedOut ? HOME_LINKS.signedOut : "/profile")}
+      onBack={() => backOr(router, signedOut ? "/" : "/profile")}
       onOpen={(target) => router.push(`/games/${target}`)}
       onGarden={openGarden}
     />
