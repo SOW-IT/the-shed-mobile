@@ -129,7 +129,7 @@ export const useLitBody = (art: MoodArt | undefined, wanted: ImageSourcePropType
     if (waits) for (const picture of picturesOf(art)) void bodies.load(picture);
   }, [waits, art]);
   useEffect(() => {
-    if (!waits || bodies.has(wanted)) return;
+    if (!waits || shown === wanted) return;
     let here = true;
     void bodies.load(wanted).then(() => {
       if (here) setLast(wanted);
@@ -137,7 +137,7 @@ export const useLitBody = (art: MoodArt | undefined, wanted: ImageSourcePropType
     return () => {
       here = false;
     };
-  }, [waits, wanted]);
+  }, [waits, wanted, shown]);
   return waits ? drawnBody(wanted, shown, bodies.has) : wanted;
 };
 
