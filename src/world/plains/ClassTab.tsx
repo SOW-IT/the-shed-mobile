@@ -195,7 +195,7 @@ export const ClassTab = ({
             </View>
             {keeper === "wilfred" && paths.length > 0 ? (
               <View style={styles.paths} testID="class-paths">
-                <Text style={styles.detail}>Reset a path: its ranks come back as class points. Reset a Layer 2 to choose between its two paths again.</Text>
+                <Text style={styles.detail}>Reset a path: its ranks come back as class points. Resetting a Layer 2 also opens the other path.</Text>
                 {paths.map((path) => (
                   <TapBox
                     key={path.id}
