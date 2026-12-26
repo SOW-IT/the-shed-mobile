@@ -890,6 +890,7 @@ export const plains = {
   moodTints: { ember: "#FF8420", arcane: "#B583FF", holy: "#FFE08A", frost: "#7FE4FF", heal: "#7DF0A0" },
   moods: {
     snowyDusk: { sun: "#FFDCA0", haze: "#7C9FD4", ground: "#6B7FA0" },
+    goldenAfternoon: { sun: "#FFE9A6", haze: "#FFEEC2", ground: "#BCD47E" },
     springMorning: { sun: "#FFF6CF", haze: "#D9F0F6", ground: "#8FBF8A" },
     petalAfternoon: { sun: "#FFE7A0", haze: "#FFE9BD", ground: "#A9B45E" },
     goldenEvening: { sun: "#FFC46E", haze: "#F2A583", ground: "#8A7A4C" },

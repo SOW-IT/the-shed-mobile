@@ -1,14 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { bodiesOf, drawnBody, pictureLoader } from "./litBodies";
+import { drawnBody, lastCome, pictureLoader, picturesOf } from "./litBodies";
 import type { MoodArt } from "./mapMoods";
 
 const pose = (name: string) => ({ sun: { left: { uri: `${name}-left` }, right: { uri: `${name}-right` } }, lit: { left: { uri: `${name}-lit-left` }, right: { uri: `${name}-lit-right` } } });
 const EAGLE: MoodArt = { standing: pose("eagle"), flying: pose("eagle-flying"), dying: { uri: "eagle-dying" } };
 
 describe("a lit monster turning round", () => {
-  it("has every picture its body can change to asked for: both sides, on the ground and in the air, and its fall", () => {
-    expect(bodiesOf(EAGLE)).toEqual(["eagle-left", "eagle-right", "eagle-flying-left", "eagle-flying-right", "eagle-dying"].map((uri) => ({ uri })));
-    expect(bodiesOf({ standing: EAGLE.standing, dying: EAGLE.dying })).toHaveLength(3);
+  it("has every picture it can change to asked for: both sides, on the ground and in the air, its fall, then the edges a light falls on", () => {
+    const bodies = ["eagle-left", "eagle-right", "eagle-flying-left", "eagle-flying-right", "eagle-dying"];
+    const edges = ["eagle-lit-left", "eagle-lit-right", "eagle-flying-lit-left", "eagle-flying-lit-right"];
+    expect(picturesOf(EAGLE)).toEqual([...bodies, ...edges].map((uri) => ({ uri })));
+    expect(picturesOf({ standing: EAGLE.standing, dying: EAGLE.dying })).toHaveLength(5);
   });
 
   it("keeps the side it has until the other has come, then draws that", async () => {
@@ -20,6 +22,17 @@ describe("a lit monster turning round", () => {
     arrive();
     await turned;
     expect(drawnBody("right", "left", has)).toBe("right");
+  });
+
+  it("keeps the side it has now, not an older one, as it takes off", () => {
+    const has = (picture: string) => picture !== "flying-right";
+    const drawn: string[] = [];
+    let last = "left";
+    for (const wanted of ["left", "right", "flying-right"]) {
+      last = lastCome(wanted, last, has);
+      drawn.push(drawnBody(wanted, last, has));
+    }
+    expect(drawn).toEqual(["left", "right", "right"]);
   });
 
   it("asks for each picture once, however many monsters want it", async () => {

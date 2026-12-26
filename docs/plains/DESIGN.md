@@ -546,7 +546,7 @@ After round 5 the draw loop still called `setView` 60 times a second on the hook
 - **One world layer that slides.** Everything standing on the field is drawn inside one `View` (`plains-world`) with a camera that never moves (`originCamera`: the world's origin at the layer's corner), and the layer is translated by where the real camera puts the origin. Walking changes one transform. The field art, portals, the signpost, trees and plants keep the same props frame after frame, so their `memo` holds and they are not rebuilt.
 - **Depth by `zIndex`.** Things used to be sorted by `z` into one list every frame. Each now carries `zIndex: depthOf(z)` (hundredths of a tile), so plants can live in six memoised groups and still be drawn between the snails and people they stand among. Ties keep the old order: portals, signpost, trees, plants, corpses, snails, others, you.
 - **Plants in six groups.** Each group sways 10 times a second, a sixth of a step apart, so a frame rebuilds one group. Which plants exist is decided by a `Sight` box that only changes when the camera crosses a two-tile cell (`sightCell`, `sightAround`, `inSight`), not by a per-frame cull.
-- **Moving things are a wrapper and its art.** A snail or a person is a wrapper translated to their feet each frame, around art drawn at the origin (`MonsterArt`, `FighterArt`). A snail's art re-renders at most 30 times a second, and not at all standing still. A person's art runs on `artClock`: the real time while they walk, swing, cast, charge, flash or fall, and one fixed "settled" time otherwise, so someone standing still is not rebuilt at all. Swings and walking still animate on every frame.
+- **Moving things are a wrapper and its art.** A snail or a person is a wrapper translated to their feet each frame, around art drawn at the origin (`MonsterArt`, `FighterArt`). A snail's art re-renders at most 30 times a second, and not at all standing still. A person's art runs on `artClock`: the real time while they walk, swing, cast, charge, flash or fall, and one fixed "settled" time otherwise, so someone standing still is not rebuilt at all. Your own swings and walking animate on every frame. With four or five others on the map their poses are redrawn about 30 times a second, and with six or more about 15 (Daniel, 26 Dec 2026), a turn included (`crowdPose`, `samePose`). Where they stand still moves on every frame. Someone well off the screen isn't drawn at all.
 - **Slower ambient art.** Cloud shadows update 20 times a second, butterflies (now in the world layer), birds, the signpost's bobbing mark and the lock ring 30 times.
 - A tree's fade is worked out in the scene and handed to the tree as a number, so a tree re-renders only when its fade changes.
 - The swoosh follows the swinger instead of staying where the swing began. Swinging locks movement, so it only differs when a push lands mid-swing.
@@ -3605,3 +3605,17 @@ one; The Outpost, The Lantern Camp and The Sunken Temple have none.
   flying width. Its shadow, name, HP bar and where you tap it follow the width; its marks and moves don't. The HP bar is
   between an ordinary one's and a final boss's.
 - Tests: `shared/plainsMinis.test.ts`; checks `plains-minis` on web (`--maps all` photographs all 20) and iOS.
+
+## The Plains' golden afternoon as built (25 Dec 2026, `feat/plains-light-plains`)
+
+Daniel, 23 Dec: "after the light improvements trial and performance fix, apply those to the other areas as well". The
+Plains 1 to 3 are the first after The Mountains 3.
+
+- **The look** is `goldenAfternoon` in `scripts/lib/plainsMoods.mjs` (what is baked) and `mapMoods.ts` (what is drawn):
+  a low sun on everyone's edge, warm light over the grass, pollen in the air. The Plains 1 is a new player's first map, so
+  it is the lightest and nowhere darker than it was; The Plains 3 has the deepest gold, for its autumn trees.
+- **It is day, not dusk:** names, levels and a bird's circle are drawn as on an unlit map.
+- **Mini bosses** are drawn from their monster's lit pictures (`litMonster`), so they need no bake of their own. On a dusk
+  map a name's plate is 212 px wide, which holds the longest, "Big Horned Mushroom Lv. 12".
+- **Checks:** `plains-light` (web) holds each lit map at one moment on `/e2e-plains-dark`. `scene=bench-mini-<map>` there
+  stands a map's mini boss up, hit and dying.

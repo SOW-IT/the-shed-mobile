@@ -9,10 +9,10 @@ appId: au.org.sow.theshed
 # to the setup.
 - openLink: "theshedmobile://games"
 # Spot On's row starts below the fold, under Guess!'s: wait for the list
-# (Guess!'s row, at the fold's edge, as guess.ios.yaml does), then scroll.
+# (its first row, as guess.ios.yaml does), then scroll.
 - extendedWaitUntil:
     visible:
-      id: games-open-guess
+      id: games-open-shooter
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
