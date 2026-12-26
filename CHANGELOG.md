@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.324] - 2026-12-26
+
+### Fixed
+- **Doubles no longer gets stuck when you make 2048.** On a phone, "Keep going" and "Finish here" often did nothing, because the board took the touch if your finger moved at all. The question then came back each time you opened the game. "End run" and "Keep playing" had the same fault. All four now work, and a board that was stuck carries on from where it was.
+
 ## [2.17.323] - 2026-12-26
 
 ### Added
