@@ -409,3 +409,8 @@ test("a guard put up or a hawk called is shown as a call of whoever cast it, kep
   expect(theirs).toMatchObject({ kind: "call", skill: "raptor", by: "you" });
   expect(keptFor(theirs, 1600)).toBeGreaterThan(1600);
 });
+
+test("another Rogue's lunge that a wall stops keeps the way they face", () => {
+  const [trail] = shown([{ kind: "cast", fighter: "you", skill: "flurry", at: 900, x: 2, z: 3, heading: -1.2, to: { x: 2, z: 3 }, target: 7 }]);
+  expect(trail).toMatchObject({ kind: "trail", skill: "twinstab", from: { x: 2, z: 3 }, to: { x: 2, z: 3 }, heading: -1.2, cast: "flurry", caster: "you" });
+});
