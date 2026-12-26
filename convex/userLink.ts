@@ -6,22 +6,17 @@ import { Id } from "./_generated/dataModel";
 import { internalMutation, MutationCtx } from "./_generated/server";
 import { walletOf } from "./coins";
 import { animalsOf, buildingsOf, farmOf } from "./farmData";
+import { moveTeamNotices, settleGrievances } from "./grievances";
 import { dropOwnReport, dropReport } from "./guessDecks";
-import { getApprovers, isOrgEmail, setStandInsOnHold } from "./model";
+import { accountsWith, getApprovers, isOrgEmail, setStandInsOnHold } from "./model";
 import { refreshSearchText, staffSearchText } from "./orgSearch";
 
 /**
  * Whether one account went from one email to the other. A profile can be matched to the wrong person, so what is private
  * or their own moves only when no account is left on the old email and exactly one has the new one.
  */
-export const emailChanged = async (ctx: MutationCtx, from: string, to: string) => {
-  const accountsWith = (email: string) =>
-    ctx.db
-      .query("users")
-      .withIndex("email", (q) => q.eq("email", email))
-      .take(2);
-  return from !== to && (await accountsWith(from)).length === 0 && (await accountsWith(to)).length === 1;
-};
+export const emailChanged = async (ctx: MutationCtx, from: string, to: string) =>
+  from !== to && (await accountsWith(ctx, from)) === 0 && (await accountsWith(ctx, to)) === 1;
 
 const LEGACY_EMAIL_DOMAINS = ["sowaustralia.com"];
 
@@ -290,23 +285,17 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
     () =>
       ctx.db
         .query("grievances")
-        .withIndex("by_accountEmail", (q) => q.eq("accountEmail", oldEmail))
-        .take(500),
-    (row) => ctx.db.patch("grievances", row._id, { accountEmail: newEmail })
-  );
-  await inBatches(
-    () =>
-      ctx.db
-        .query("grievances")
         .withIndex("by_assigneeEmail_and_status", (q) => q.eq("assigneeEmail", oldEmail))
         .take(500),
     (row) => ctx.db.patch("grievances", row._id, { assigneeEmail: newEmail })
   );
+  // The notices about a grievance, then the rest.
+  await moveTeamNotices(ctx, oldEmail, newEmail);
   await inBatches(
     () =>
       ctx.db
         .query("notifications")
-        .withIndex("by_user", (q) => q.eq("userEmail", oldEmail))
+        .withIndex("by_user_and_grievance_and_read", (q) => q.eq("userEmail", oldEmail).eq("grievanceId", undefined))
         .take(500),
     (row) => ctx.db.patch("notifications", row._id, { userEmail: newEmail })
   );
@@ -393,6 +382,8 @@ export async function linkUserProfiles(ctx: MutationCtx, userId: Id<"users">) {
     await ctx.scheduler.runAfter(0, internal.devotionals.moveToEmail, { from: oldEmail, to: email });
     await ctx.scheduler.runAfter(0, internal.userLink.moveWorldToEmail, { from: oldEmail, to: email });
   }
+
+  await settleGrievances(ctx, userId, email, oldEmails);
 
   let unbound = await ctx.db
     .query("staffProfiles")

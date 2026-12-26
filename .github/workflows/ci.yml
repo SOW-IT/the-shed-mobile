@@ -324,9 +324,9 @@ jobs:
           SWEEP_SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.shard-total }}
         run: |
           if [ -n "$SWEEP_ROUTES" ]; then
-            node scripts/sweep.mjs --base http://localhost:8082 --out sweep --shard "$SWEEP_SHARD" --routes "$SWEEP_ROUTES"
+            node scripts/sweep.mjs --base http://localhost:8082 --out sweep --shard "$SWEEP_SHARD" --even-lanes --routes "$SWEEP_ROUTES"
           else
-            node scripts/sweep.mjs --base http://localhost:8082 --out sweep --shard "$SWEEP_SHARD"
+            node scripts/sweep.mjs --base http://localhost:8082 --out sweep --shard "$SWEEP_SHARD" --even-lanes
           fi
         # A sixth of every screen took 17 to 24 minutes on 24 and 25 Dec 2026.
         # On main's schedule a slow runner needed about 28 (26 Dec), cut off at
