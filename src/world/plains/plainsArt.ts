@@ -328,6 +328,12 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     aspect: 1,
     width: 1.8,
   },
+  "suitcase-mimic": {
+    source: require("../../../assets/images/plains/suitcase-mimic.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/suitcase-mimic-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.5,
+  },
   "clockwork-porter": {
     source: require("../../../assets/images/plains/clockwork-porter.png") as ImageSourcePropType,
     dying: require("../../../assets/images/plains/clockwork-porter-dying.png") as ImageSourcePropType,
@@ -545,6 +551,7 @@ export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
   "eel-fin": require("../../../assets/images/plains/eel-fin.png") as ImageSourcePropType,
   "cricket-wing": require("../../../assets/images/plains/cricket-wing.png") as ImageSourcePropType,
   "rusty-segment": require("../../../assets/images/plains/rusty-segment.png") as ImageSourcePropType,
+  "odd-boot": require("../../../assets/images/plains/odd-boot.png") as ImageSourcePropType,
   "brass-cog": require("../../../assets/images/plains/brass-cog.png") as ImageSourcePropType,
   "spark-coil": require("../../../assets/images/plains/spark-coil.png") as ImageSourcePropType,
   "cloud-wool": require("../../../assets/images/plains/cloud-wool.png") as ImageSourcePropType,

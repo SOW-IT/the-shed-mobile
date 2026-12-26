@@ -13,6 +13,9 @@ import {
   ENGINE_RUNNING_TAKES,
   ENGINE_SPEED,
   engineTakes,
+  gaitLift,
+  gaitPace,
+  gaitTilt,
   inLane,
   LEVER_GAP_MS,
   LEVER_STAND_MS,
@@ -38,6 +41,7 @@ import {
   type MonsterKind,
 } from "./plains";
 import { isBlocked } from "./plainsGround";
+import { WALK_SPEED } from "./world";
 
 type Spot = { x: number; z: number };
 
@@ -443,6 +447,47 @@ describe("The Metro 4's monsters", () => {
       if (charges < 3) expect(porter.dazedUntil, `after ${charges}`).toBeUndefined();
     }
     expect(dazedAfterThird).toBe(true);
+  });
+
+  test("a suitcase mimic flings three boots, each where you stand as it throws: stand still and the first and the third hit you, the second coming inside the bump's guard", () => {
+    const field = terminus(plan(31, 3));
+    const mimic = put(field, "suitcase-mimic", plan(31.5, 6));
+    const events = wait(field, 2800, () => {
+      field.fighters.me.hp = maxHp(LEVEL);
+    });
+    expect(events.filter((e) => e.kind === "landed" && e.monster === mimic.id && e.move === "barrage")).toHaveLength(3);
+    expect(events.filter((e) => e.kind === "hurt" && e.fighter === "me")).toHaveLength(2);
+  });
+
+  test("walk on at your own pace and every boot lands where you were", () => {
+    const from = plan(30.5, 2);
+    const field = terminus(from);
+    put(field, "suitcase-mimic", plan(33.5, 7));
+    const events = wait(field, 2800, () => {
+      const me = field.fighters.me;
+      Object.assign(me, { hp: maxHp(LEVEL), x: from.x, z: from.z + ((field.now - START) / 1000) * WALK_SPEED, push: null });
+    });
+    expect(events.filter((e) => e.kind === "landed").length).toBeGreaterThan(0);
+    expect(events.filter((e) => e.kind === "hurt" && e.fighter === "me")).toEqual([]);
+  });
+
+  test("a suitcase mimic clatters: four quick hops in the first half of every 1.4 s, rocking one way then the other, then it sits", () => {
+    const id = 0;
+    const at = (share: number) => 1_400_000 + share * 1400;
+    for (const share of [0.55, 0.7, 0.9]) expect([gaitPace("suitcase-mimic", id, at(share)), gaitLift("suitcase-mimic", id, at(share)), gaitTilt("suitcase-mimic", id, at(share))]).toEqual([0, 0, 0]);
+    const hops = [0.0625, 0.1875, 0.3125, 0.4375].map(at);
+    expect(hops.map((now) => gaitPace("suitcase-mimic", id, now))).toEqual([2, 2, 2, 2]);
+    expect(hops.map((now) => Math.round(gaitLift("suitcase-mimic", id, now) * 100) / 100)).toEqual([1, 1, 1, 1]);
+    expect(hops.map((now) => Math.sign(gaitTilt("suitcase-mimic", id, now)))).toEqual([1, -1, 1, -1]);
+  });
+
+  test("Lv. 73, the level The Metro 4 had no monster of, on the sky ray's HP, EXP, touch and spoil odds: the same curves, no richer", () => {
+    const { level, hp, exp, touch, spoil } = MONSTERS["suitcase-mimic"];
+    const ray = MONSTERS["sky-ray"];
+    expect({ level, hp, exp, touch, chance: spoil.chance }).toEqual({ level: 73, hp: ray.hp, exp: ray.exp, touch: ray.touch, chance: ray.spoil.chance });
+    expect(spoilPrice("odd-boot")).toBe(2);
+    expect([...new Set(PLAINS.metro4.monsters.map((kind) => MONSTERS[kind].level))].sort()).toEqual([72, 73, 74, 75]);
+    expect(PLAINS_MAPS.filter((map) => PLAINS[map].monsters.includes("suitcase-mimic"))).toEqual(["metro4"]);
   });
 
   test("a fuse sprite's shock jumps to everyone within 2 units of the one it hurt, and no further", () => {

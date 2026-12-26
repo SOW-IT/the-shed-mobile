@@ -3110,6 +3110,40 @@ Daniel approved, its pictures, and the build in four PRs. The last one opens the
   shows the travel ring and goes nowhere, as at The Mountains 1's gate to The Cloudtop. A friend who is there shows as
   "Elsewhere" (`olderApp.test.ts`).
 
+## The suitcase mimic as built (27 Dec 2026, `feat/plains-level-73`)
+
+The first of the monsters for the levels below 75 that had none (Daniel, 26 Dec: "add monsters overall so that there is
+at least 1 every level"; he agreed to fill each empty level with its own monster, one area at a time). The Metro 4 runs
+from Lv. 73, but its monsters were Lv. 72, 74 and 75; the only Lv. 73 monster was The Cloudtop's sky ray.
+
+- **The monster** (`suitcase-mimic`, Lv. 73): a lost suitcase whose lid is a jaw. The sky ray's numbers, as both are
+  Lv. 73 on the same ladders: 27,000 HP before the tree's power (133,445 in play), touch 149-165, `monsterExp(73)`
+  (2,737 after the cut), spoil 1 in 40.
+- **Its walk**, `gait: "clatter"`: four quick low hops in the first half of every 1.4 s, rocking 7 degrees one way and
+  then the other, then it sits. It stands still when idle, as a hopper does.
+- **Its attack**: a `barrage` of three boots, 550 ms apart (0.9 s wind-up, each 0.6 s in the air, a ring of 0.9, 118-131
+  each), each thrown at where whoever it chases stands then, so walking on leaves every boot behind. The second boot
+  comes inside the guard the first left (`BUMP_GUARD_MS`), so standing still takes two of the three. A barrage was a
+  boss's move or the vulture's; this is the first ordinary monster on the ground to throw one. The boots are drawn
+  with the spoil's picture (`SHOT_ART`).
+- **Spoil**: Odd boot, 2 coins as every spoil above Lv. 30.
+- **The map's monsters**: three rust centipedes, two mimics, two porters and a fuse sprite. With two centipedes, two
+  mimics, two porters and a sprite, Lv. 73 came 4.6% quicker than Lv. 72, past the pace test's 4% for a map's first
+  level; with the third centipede kept it stays inside.
+- **Quests**: none new, and the three at The Metro 4's signpost keep their goals. The map spans three levels, so the
+  rule (one quest a level, never under three) gives it three already, and changing a goal would move the line for
+  anyone halfway through one.
+- **Older apps**: The Metro 4's round goes from 2 to 3 (`METRO_4`), so an app from before is told to update when it
+  joins The Metro 4, as at The Terraces. It has no picture for the mimic and doesn't know the clatter. Nothing changes
+  on any other map.
+- **Art**: Gemini (Neon, through agy) drew the mimic, its beaten pose and the boot on flat magenta, in the flat style of
+  The Metro's stand-ins (`scripts/plains-metro-art.mjs`): one thick dark outline, flat fills, facing left on a 256
+  square. The magenta was keyed out and the pictures cut to the stand-ins' sizes by hand; the script doesn't draw them.
+- **Schema**: none. No Convex change.
+- **Checks**: `shared/plainsMetro4.test.ts` (the barrage standing and walking, the clatter, the numbers against the
+  sky ray's), `shared/plainsRoom.test.ts` (an app on round 2 is told to update in The Metro 4), and the
+  `plains-metro-4` web check now expects mimics among the map's monsters.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
