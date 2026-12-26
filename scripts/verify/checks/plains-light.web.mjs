@@ -38,6 +38,9 @@ const MAPS = [
   { map: "highlands1", field: "field-highlands-1", dusk: false },
   { map: "highlands2", field: "field-highlands-2", dusk: false },
   { map: "highlands3", field: "field-highlands-3", dusk: false },
+  { map: "ruins1", field: "field-ruins-1", dusk: false },
+  { map: "ruins2", field: "field-ruins-2", dusk: false },
+  { map: "ruins3", field: "field-ruins-3", dusk: false },
 ];
 
 /** Each lit map's mini boss, by its monster's pictures: The Plains 3 and The Mountains 3 have none. */
@@ -50,6 +53,8 @@ const MINIS = [
   { map: "beach2", name: "Big Lobster", look: "beach2", picture: "lobster" },
   { map: "highlands1", name: "Big Deer", look: "highlands", picture: "deer" },
   { map: "highlands2", name: "Big Boar", look: "highlands", picture: "boar" },
+  { map: "ruins1", name: "Big Skeleton", look: "ruins", picture: "skeleton" },
+  { map: "ruins2", name: "Big Mummy", look: "ruins", picture: "mummy" },
 ];
 /** Shown on a dusk map that has no mini boss of its own (`miniView` in crowdBench.ts). */
 const LONGEST = "Big Horned Mushroom";

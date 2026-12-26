@@ -3655,3 +3655,10 @@ Plains 1 to 3 are the first after The Mountains 3.
   over them, and the mist in front of the fight is at most 4.3% white, as just over 5% would take a warning under 3 to 1.
 - **Outlined warnings** keep 3 to 1 on all three grounds, through the mist too (`moodLight.test.ts`). The hawk's lane keeps the
   plain red Daniel chose, which does not: 1.6 to 1.8 against the middle of each ground's tones, a little more than on the unlit ground (1.4 to 1.7).
+
+## The Ruins' light as built (27 Dec 2026, `feat/plains-light-ruins`)
+
+- **One look**, `dustyEvening`, stronger on each map: late sun over the sand on The Ruins 1, warmer and hazier on The Ruins 2,
+  and a deep orange evening with violet shade on The Ruins 3. All still day: names and levels have no plate behind them.
+- **Air** is dust, small warm motes.
+- **Outlined warnings** keep 3 to 1 on all three grounds, and no map has a bird (`moodLight.test.ts`).
