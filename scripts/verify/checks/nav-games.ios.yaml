@@ -71,7 +71,7 @@ appId: au.org.sow.theshed
     id: nav-item-games
 - extendedWaitUntil:
     visible:
-      id: games-open-guess
+      id: games-open-shooter
     timeout: 30000
 - takeScreenshot: "${OUT}/nav-games-list"
 # Back to People, where the drawer was opened: a link would open People under the list.

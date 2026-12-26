@@ -5,6 +5,7 @@
 // leap (a ring) from either. It fails unless the breath or the avalanche comes; the others are photographed when they do.
 // The Warrior holds off for them outside its stomp range (scripts/lib/plainsBossCheck.mjs, HOLD_AT): within it when a
 // move falls due, the Yeti stomps or leaps.
+// It chases only once hit: if it wanders off before the first hit lands, the Warrior walks up to it again.
 import { meetBoss } from "../../lib/plainsBossCheck.mjs";
 import { BOSS_YETI_FIGHTER } from "../../lib/sweepSeedData.mjs";
 

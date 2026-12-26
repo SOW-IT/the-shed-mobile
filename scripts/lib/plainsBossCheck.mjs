@@ -8,6 +8,7 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { failureLine } from "./checkError.mjs";
 import { drinkIfHurt } from "./plainsFighter.mjs";
+import { plainsGround } from "./plainsWalkToGate.mjs";
 import { PINNED } from "./pinnedBrowser.mjs";
 import { person } from "./sweepSeedData.mjs";
 
@@ -25,6 +26,9 @@ const RUN_MS = 210_000;
 const ROUND_MIN_MS = 30_000;
 const ROUNDS = 3;
 const NEAR = 1.4;
+// Nearer than this to a turn on an axis, the walk round to it needs no key on that axis; at the turn itself, any.
+const TURN_CLOSE = 0.17;
+const TURN_EXACT = 0.02;
 // The Warrior keeps GATE_CLEAR from every gate of the map (the page says where they are, `window.seen.ground`), so
 // neither its walk nor a charge's knock carries it off the map (CODING_STANDARDS.md): a pad is 0.8 across and takes
 // you only after 1.5 s on it (PORTAL_REACH, PORTAL_STAND_MS), and a step away follows any knock. 3.5 kept the walk
@@ -326,8 +330,32 @@ const clearGate = async (page, minusZ) => {
   return true;
 };
 
+/**
+ * Which way the walk up steps from `me`, and the `dead` keysFor takes for it: at the boss, or the next turn round what
+ * the map's layout has in the way, by the room's own route finder. Straight at it, the Great Tree's stump in The Forest
+ * 3 held a Warrior 12 units from the Giant Monkey until its time ran out (CI, 19 Dec; #1184's ran out on its rim too).
+ */
+export const wayUpTo = ({ PLAINS, wayRound }, map, me, boss) => {
+  const stop = wayRound(PLAINS[map].layout, me, boss);
+  const dx = stop.x - me.x;
+  const dz = stop.z - me.z;
+  if (stop === boss) return { dx, dz, dead: NEAR / 2 };
+  return { dx, dz, dead: Math.max(Math.abs(dx), Math.abs(dz)) > TURN_CLOSE ? TURN_CLOSE : TURN_EXACT };
+};
+
+/**
+ * Why the Warrior should walk up to the boss again, or null. A boss chases only whoever hit it: one that wandered `off`
+ * before the first hit landed stayed away while the Warrior swung at nothing for the rest of the run (great-yeti and
+ * giant-monkey, CI, 21 to 26 Dec). Once hit, see QUIET_MS.
+ */
+export const whyWalkBack = ({ provoked, attacking, off, quietMs }) => {
+  if (!provoked) return attacking && off > NEAR ? `not hit yet and ${off.toFixed(1)} off` : null;
+  return quietMs > QUIET_MS ? `no move for ${QUIET_MS / 1000} s` : null;
+};
+
 /** Walks with the arrow keys, a short step at a time on the room's clock, until the Warrior stands within NEAR of the boss, never toward a gate. */
-const walkUpTo = async (page, minusZ, deadline) => {
+const walkUpTo = async (page, map, minusZ, deadline) => {
+  const rules = await plainsGround();
   const until = Math.min(Date.now() + APPROACH_MS, deadline);
   const ground = await groundOf(page);
   let side = 1;
@@ -343,9 +371,7 @@ const walkUpTo = async (page, minusZ, deadline) => {
       console.log("walk: stopped, the Warrior fell on the way");
       return false;
     }
-    const dx = at.boss.x - at.me.x;
-    const dz = at.boss.z - at.me.z;
-    last = { me: at.me, boss: at.boss, distance: Math.hypot(dx, dz) };
+    last = { me: at.me, boss: at.boss, distance: Math.hypot(at.boss.x - at.me.x, at.boss.z - at.me.z) };
     if (last.distance <= NEAR) return true;
     // A boss standing by a gate: wait for it to wander off rather than follow it there.
     if (gateNear(ground, at.boss)) {
@@ -354,13 +380,14 @@ const walkUpTo = async (page, minusZ, deadline) => {
     }
     // Toward it, never toward a gate: straight across or along when the slant would graze one. Waiting there instead
     // left a Warrior just clear of The Mountains 3's left gate standing for the whole approach (#933).
-    const ways = [{ dx, dz }, { dx, dz: 0 }, { dx: 0, dz }].filter((way) => keysFor(way.dx, way.dz, NEAR / 2, minusZ).length > 0);
+    const { dx, dz, dead } = wayUpTo(rules, map, at.me, at.boss);
+    const ways = [{ dx, dz }, { dx, dz: 0 }, { dx: 0, dz }].filter((way) => keysFor(way.dx, way.dz, dead, minusZ).length > 0);
     const way = ways.find((option) => !gateNear(ground, { x: at.me.x + Math.sign(option.dx) * 0.5, z: at.me.z + Math.sign(option.dz) * 0.5 }));
     if (!way) {
       await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + STEP_MS);
       continue;
     }
-    await stepWith(page, keysFor(way.dx, way.dz, NEAR / 2, minusZ));
+    await stepWith(page, keysFor(way.dx, way.dz, dead, minusZ));
     // Head-on into a tree (The Ruins 3 has seven) the Warrior doesn't move: go round it, a few steps across the way
     // to the boss, the other side next time.
     const after = await page.evaluate(() => window.seen.me);
@@ -545,7 +572,7 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
       }
       // Close up, its name and level are over its head. A walk that doesn't get there (the Warrior beaten on the way,
       // 10 Dec) ends the round like a fall: the next comes back from the Garden.
-      if (!(await walkUpTo(page, minusZ, until))) {
+      if (!(await walkUpTo(page, map, minusZ, until))) {
         console.log(`round ${round}: the walk up didn't get there; moves begun (units off): ${(await page.evaluate(() => window.seen.begun.splice(0))).join(", ") || "none"}`);
         continue;
       }
@@ -559,16 +586,24 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
       while (seen.size < moves.length && Date.now() < until && !(await page.evaluate(() => window.seen.me?.dead === true || window.seen.boss === null))) {
         const left = moves.filter((move) => !seen.has(move));
         await drinkIfHurt(page, DRINK_BELOW_HP);
-        const { hp, moving } = await page.evaluate(() => ({ hp: window.seen.boss?.hp ?? null, moving: window.seen.boss?.move != null || window.seen.boss?.stompAt != null }));
+        const { hp, moving, off } = await page.evaluate(() => {
+          const { me, boss } = window.seen;
+          return { hp: boss?.hp ?? null, moving: boss?.move != null || boss?.stompAt != null, off: me && boss ? Math.hypot(boss.x - me.x, boss.z - me.z) : 0 };
+        });
+        if (!provoked && hp !== null && hp < fullHp) {
+          provoked = true;
+          lastMoveAt = Date.now();
+          await page.evaluate(() => window.seen.begun.push("(hit)"));
+        }
         if (moving) lastMoveAt = Date.now();
-        if (!provoked && hp < fullHp) await page.evaluate(() => window.seen.begun.push("(hit)"));
-        provoked ||= hp < fullHp;
-        if (provoked && !attacking && Date.now() - lastMoveAt > QUIET_MS) {
-          console.log(`no move for ${QUIET_MS / 1000} s while holding off: walking back up to hit it again`);
-          if (!(await walkUpTo(page, minusZ, until))) break;
+        const why = whyWalkBack({ provoked, attacking, off, quietMs: Date.now() - lastMoveAt });
+        if (why) {
+          console.log(`${why}: walking back up to hit it`);
+          if (attacking) await page.keyboard.up("Space");
+          attacking = false;
+          if (!(await walkUpTo(page, map, minusZ, until))) break;
           fullHp = await page.evaluate(() => window.seen.boss?.hp ?? null);
           provoked = false;
-          lastMoveAt = Date.now();
         }
         // Once hit, far moves first, kept FAR_BAND off and not attacking, while the Warrior is still whole: up close
         // the boss's touch and slam beat it sooner. Then the attack held, so it closes in.
@@ -609,7 +644,11 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
         } else await clearGate(page, minusZ);
       }
       await page.keyboard.up("Space");
-      const ended = await page.evaluate(() => (window.seen.me?.dead === true ? "the Warrior fell" : window.seen.boss === null ? "the boss went" : "watched"));
+      const ended = await page.evaluate(() => {
+        const { me, boss } = window.seen;
+        if (me?.dead === true) return "the Warrior fell";
+        return boss === null ? "the boss went" : `watched, the boss ${me ? Math.hypot(boss.x - me.x, boss.z - me.z).toFixed(1) : "?"} off`;
+      });
       console.log(`round ${round}: ${ended}, ${Math.max(0, Math.round((until - Date.now()) / 1000))} s left, moves seen so far: ${[...seen].join(", ") || "none"}`);
       // Each move begun this round and how far off the Warrior was then: far moves come only from outside stomp range.
       console.log(`round ${round}: moves begun (units off): ${(await page.evaluate(() => window.seen.begun.splice(0))).join(", ") || "none"}`);

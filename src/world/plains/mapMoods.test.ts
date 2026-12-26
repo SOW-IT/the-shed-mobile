@@ -79,7 +79,7 @@ const bakedBy = (looks: Baked) =>
   ]);
 const twice = (names: string[]) => names.filter((name, n) => names.indexOf(name) !== n);
 
-it("lights every map but The Cloudtop and the dungeons", () => {
+it("leaves these maps unlit", () => {
   const unlit = PLAINS_MAPS.filter((map) => MAP_MOODS[map] === undefined);
   expect(unlit).toEqual(["cloudtop", "temple", "cellar", "quarry"]);
 });

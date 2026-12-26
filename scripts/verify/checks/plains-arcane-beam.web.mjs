@@ -17,6 +17,7 @@ import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { BEAM_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
+import { BEAM_MS, judgeBeam, WINDOW_MS } from "../../lib/plainsBeamTape.mjs";
 import { lineUp } from "../../lib/plainsLineUp.mjs";
 
 const arg = (name) => {
@@ -28,10 +29,6 @@ const OUT = arg("out") ?? "check-plains-arcane-beam";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
-// The beam (BEAM in shared/plainsUltimates.ts): 8 s, 4.5 long, 0.6 each side, from 0.2 behind the Mage.
-const BEAM_MS = 8000;
-const REACH = 4.5;
-const HALF_WIDTH = 0.6;
 // Line up well inside it, so the monster is held from the first tick.
 const AHEAD = { min: 1.5, max: 2.8 };
 const SIDE = 0.3;
@@ -41,13 +38,10 @@ const ROOM = 1;
 const SPAWN_MS = 1000;
 /** The Mage drinks one of the seed's Grand elixirs under this much HP while lining up. */
 const DRINK_BELOW = 200;
-// Held: in the beam's lane for this long (more than a tick, 250 ms), as the phone drew it.
-const HELD_MS = 400;
 // Over any WINDOW_MS, a monster the beam held may come no nearer than a walking one can, with room to spare: the
 // Ruins' monsters walk about 1 a second (0.15 in 150 ms; a mountain goat mid-bound covers 0.39, which the check allowed
 // for when it ran in The Mountains). The phone's old slide back to where the room had a monster was 0.6 to 2.9 in 150 ms
 // (src/world/plains/beamDrawn.test.ts on the old code).
-const WINDOW_MS = 150;
 const MOST_CLOSER = 0.55;
 // Watched this long after the beam ends: the old slide came about 300 ms after its last tick.
 const AFTER_MS = 1000;
@@ -112,47 +106,6 @@ const backToGarden = async (page) => {
   await page.getByTestId("world-me").waitFor({ state: "attached" });
 };
 
-/** Whether `m` stands in the beam cast from `me` along its heading (facing x = sin, z = cos, as the room's). */
-const inLane = (me, m) => {
-  const dir = { x: Math.sin(me.heading), z: Math.cos(me.heading) };
-  const dx = m.x - me.x;
-  const dz = m.z - me.z;
-  const along = dx * dir.x + dz * dir.z;
-  return along >= -0.2 && along <= REACH && Math.abs(dx * dir.z - dz * dir.x) <= HALF_WIDTH;
-};
-
-/**
- * From the frames taped over the beam: each monster the beam held, the most it came nearer the Mage over any
- * WINDOW_MS, and how far off it was drawn when first held and at the end.
- */
-const judge = (tape, castAt) => {
-  const byMonster = new Map();
-  for (const frame of tape)
-    for (const m of frame.monsters) {
-      const away = Math.hypot(m.x - frame.me.x, m.z - frame.me.z);
-      const lane = frame.now <= castAt + BEAM_MS && inLane(frame.me, m);
-      byMonster.set(m.id, [...(byMonster.get(m.id) ?? []), { now: frame.now, away, lane }]);
-    }
-  const held = [];
-  for (const [id, frames] of byMonster) {
-    let since = null;
-    let reached = null;
-    let first = null;
-    let worst = 0;
-    for (const [n, frame] of frames.entries()) {
-      if (frame.lane && since === null) reached = frame;
-      since = frame.lane ? (since ?? frame.now) : frame.now > castAt + BEAM_MS ? since : null;
-      if (since === null || frame.now - since < HELD_MS) continue;
-      // From where the beam reached it: by HELD_MS later it may have pushed it most of its way (3.02 to 3.11, #1039's CI).
-      first ??= reached;
-      const later = frames.slice(n + 1).find((next) => next.now >= frame.now + WINDOW_MS);
-      if (later) worst = Math.max(worst, frame.away - later.away);
-    }
-    if (first) held.push({ id, worst, from: first.away, to: frames.at(-1).away });
-  }
-  return held;
-};
-
 try {
   const page = await signIn();
   await intoRuins3(page);
@@ -174,7 +127,7 @@ try {
     window.taping = false;
     return window.tape;
   });
-  const held = judge(tape, castAt);
+  const held = judgeBeam(tape, castAt);
   const said = held.map((m) => `#${m.id} ${m.from.toFixed(2)} to ${m.to.toFixed(2)}, nearer by up to ${m.worst.toFixed(2)}`).join("; ") || "none";
   await expect(page, `the beam held a monster (${said})`, held.length > 0);
   await expect(page, `no monster the beam held is drawn coming at the Mage more than ${MOST_CLOSER} in ${WINDOW_MS} ms (${said})`, held.every((m) => m.worst <= MOST_CLOSER));
