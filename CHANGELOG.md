@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.310] - 2026-12-26
+
+### Fixed
+- Insights: picking another year or campus for a TWIG or PPN shows your choice and a loading sign straight away, instead of leaving the old numbers up.
+- Insights on the web: moving between the tabs no longer forgets the year, campus or term you picked.
+
 ## [2.17.309] - 2026-12-26
 
 ### Fixed
