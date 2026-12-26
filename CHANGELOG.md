@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.327] - 2026-12-27
+
+### Fixed
+- **iPhone checks no longer start with the People list open.** Verify's tour of the screens ends on it, so the first check's first tap closed the list instead of pressing its button. Nothing in the app changes.
+
 ## [2.17.326] - 2026-12-26
 
 ### Changed
