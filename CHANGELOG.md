@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.332] - 2026-12-27
+
+### Fixed
+- For developers: the Mahjong and farm chat checks wait until the person has stopped moving before they tap or measure.
+
 ## [2.17.331] - 2026-12-27
 
 ### Added
