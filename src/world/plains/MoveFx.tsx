@@ -4,6 +4,7 @@ import { ribbonPath, crossLanes, fanMarks, sweepAim, avalancheLanes, BOULDER_RAD
 import { plains as colours } from "../palette";
 import { bandEdges, roundEnds } from "./bandEdges";
 import { THROW_FOLLOW_MS } from "./monsterPose";
+import { inPlainRed } from "./plainRed";
 import { MONSTER_ART, SPOIL_ART, SUGAR_CUBE, LIT_LAMP } from "./plainsArt";
 import { depthOf, laneOnScreen, TILT, type PlainsCamera } from "./plainsCamera";
 import { Streak } from "./fxParts";
@@ -133,9 +134,6 @@ const FlyerWarning = ({ kind, r, k, fill }: { kind: MonsterKind; r: number; k: n
   );
 };
 
-/** The birds' attacks are marked in plain red, with none of the outlines of `warned` (Daniel, 23 and 24 Dec 2026: "I just want the red circle", and for the hawk "the line with the arrows"). */
-const BIRDS: readonly MonsterKind[] = ["eagle", "hawk", "vulture"];
-
 /** The rim of a bird's circle at dusk (`dusk` in mapMoods.ts): thicker than the 2.5 it has elsewhere. */
 const DUSK_RIM = 4;
 
@@ -167,7 +165,7 @@ const markId = (owner: number) => `plains-move-mark-${owner}`;
 export const MoveMark = ({ cam, map, kind, move, now, owner, dusk = false }: { dusk?: boolean; cam: PlainsCamera; map: PlainsMap; kind: MonsterKind; move: Move; now: number; owner: number }) => {
   const spec = moveSpecFor(kind, move);
   if (!spec) return null;
-  const plain = BIRDS.includes(kind);
+  const plain = inPlainRed(kind);
   if (spec.kind === "barrage") {
     const flying = shotsInFlight(spec, move, now);
     // A flier's (the vulture's) first bone is marked from the start of its wind-up, where it will fall: the mark follows
