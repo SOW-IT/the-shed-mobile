@@ -15,7 +15,7 @@ import { maestroDrivers, strayMaestro } from "./lib/strayMaestro.mjs";
 import { collectShots, findShot, SHOTS_FOLDER } from "./lib/maestroShots.mjs";
 import { findJavaHome } from "./lib/javaHome.mjs";
 import { DEFAULT_DEVICE, pickSimulator } from "./lib/simulatorPick.mjs";
-import { WARM_UP_TAP, relaunchFlow, relaunchTracker, resetSteps } from "./lib/iosRelaunch.mjs";
+import { CLOSE_PEOPLE, WARM_UP_TAP, relaunchFlow, relaunchTracker, resetSteps } from "./lib/iosRelaunch.mjs";
 import { schemeApprovals } from "./lib/iosSchemeApproval.mjs";
 import { planFiles } from "./lib/diffFiles.mjs";
 import { acquire, currentHolder, ownRecord, release, tryAcquire } from "./lib/verifyLock.mjs";
@@ -918,6 +918,7 @@ const iosFlow = (routes, smoke, adminEmail) => {
     // The driver's first tap, so no check's first tap is the one the simulator can lose (WARM_UP_TAP).
     ...WARM_UP_TAP,
     ...routes.filter(({ route }) => !route.startsWith("/checkin/not-") && route !== "/no-such-page").flatMap((r) => visit("admin", r, true)),
+    ...CLOSE_PEOPLE,
   ];
   return `${lines.join("\n")}\n`;
 };
