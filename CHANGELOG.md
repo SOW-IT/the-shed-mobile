@@ -8,6 +8,16 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.337] - 2026-12-27
+
+### Changed
+- **The Forest is lit.** Sunlight falls through the leaves and catches the edge of everyone, the monsters and the trees, spells and orbs light the ground, and fireflies drift through the air. The Forest 3 is the sunniest of the three.
+
+## [2.17.336] - 2026-12-27
+
+### Fixed
+- **Choosing a character in the arcade.** On the start cards of Hop, Snakes, Dash, Crossing and Mystic Man, a tap on a character with a finger that moved a little started the run instead of choosing them, and the next tap could be lost. It now chooses the character. To start with a swipe, swipe anywhere outside the characters.
+
 ## [2.17.335] - 2026-12-27
 
 ### Fixed

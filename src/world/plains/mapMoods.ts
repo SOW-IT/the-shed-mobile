@@ -2,6 +2,7 @@ import type { ImageSourcePropType } from "react-native";
 import { plainKind } from "@shared/plains";
 import type { MonsterKind, PlainsMap, TreeKind } from "../../../shared/plains";
 import { plains as colours } from "../palette";
+import { AREA_MOODS } from "./areaMoods";
 import type { MoodTint } from "./moodLight";
 
 type Picture = ImageSourcePropType;
@@ -18,7 +19,7 @@ type AirLayer = { picture: Picture; wind: Wind };
  * One time of day, which the maps of an area can share. Its sun is always in the upper left, where the grounds' painted
  * shadows say it is.
  */
-type Look = {
+export type Look = {
   /** The sun (or moon) on an edge, the air at the back, and what shows past the field's edge. */
   sun: string;
   haze: string;
@@ -323,6 +324,7 @@ export const MAP_MOODS: Partial<Record<PlainsMap, MapMood>> = {
   plains1: { ...GOLDEN_AFTERNOON, field: require("../../../assets/images/plains/mood/field-plains-1.webp") as ImageSourcePropType, monsters: PLAINS_MONSTERS },
   plains2: { ...GOLDEN_AFTERNOON, field: require("../../../assets/images/plains/mood/field-plains-2.webp") as ImageSourcePropType, monsters: PLAINS_MONSTERS },
   plains3: { ...GOLDEN_AFTERNOON, field: require("../../../assets/images/plains/mood/field-plains-3.webp") as ImageSourcePropType, monsters: PLAINS_MONSTERS },
+  ...AREA_MOODS,
   mountains3: { ...SNOWY_DUSK, field: require("../../../assets/images/plains/mood/field-mountains-3.webp") as ImageSourcePropType, monsters: MOUNTAIN_MONSTERS },
   terraces1: { ...SPRING_MORNING, field: require("../../../assets/images/plains/mood/field-terraces-1.webp") as ImageSourcePropType, monsters: SPRING_MONSTERS },
   terraces2: { ...PETAL_AFTERNOON, field: require("../../../assets/images/plains/mood/field-terraces-2.webp") as ImageSourcePropType, monsters: AFTERNOON_MONSTERS },
