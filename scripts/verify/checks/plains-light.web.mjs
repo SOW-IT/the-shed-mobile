@@ -54,7 +54,7 @@ const UNDERGROUND = [
   { map: "caverns2", field: "field-caverns-2" },
   { map: "caverns3", field: "field-caverns-3" },
   { map: "caverns4", field: "field-caverns-4" },
-  { map: "cavecamp", field: "field-cave-camp" },
+  { map: "cavecamp", field: "field-cave-camp", town: true },
   { map: "metro1", field: "field-metro-1" },
   { map: "metro2", field: "field-metro-2" },
   { map: "metro3", field: "field-metro-3" },
@@ -97,7 +97,7 @@ const look = async ({ map, field, dusk }) => {
   await context.close();
 };
 
-const glowOnly = async ({ map, field }) => {
+const glowOnly = async ({ map, field, town = false }) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 844, height: 390 }, reducedMotion: "no-preference" });
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
@@ -113,7 +113,7 @@ const glowOnly = async ({ map, field }) => {
   }));
   const grounds = seen.pictures.filter((src) => src.includes(field));
   expect(`${map} keeps its own ground (${grounds})`, grounds.length > 0 && grounds.every((src) => !src.includes("/mood/")));
-  expect(`${map}'s monsters catch the spells' light`, seen.lit > 0);
+  expect(`${map}'s monsters catch the spells' light`, town || seen.lit > 0);
   expect(`${map} has nothing drifting (${seen.air})`, seen.air === 0);
   await context.close();
 };
@@ -174,8 +174,11 @@ const afterFallingBehind = async (air, gone) => {
 };
 
 try {
-  for (const lit of MAPS) await look(lit);
-  for (const lit of UNDERGROUND) await glowOnly(lit);
+  const looks = [...MAPS.map((lit) => () => look(lit)), ...UNDERGROUND.map((lit) => () => glowOnly(lit))];
+  const lookOn = async () => {
+    for (let next = looks.shift(); next; next = looks.shift()) await next();
+  };
+  await Promise.all([lookOn(), lookOn(), lookOn()]);
   for (const mini of MINIS) await litMinis(mini);
   const { names } = await minisOn("mountains3", LONGEST);
   expect(`the longest name is whole on its plate at dusk (${JSON.stringify(names)})`, names.length === 2 && names.every(({ cut }) => !cut));
