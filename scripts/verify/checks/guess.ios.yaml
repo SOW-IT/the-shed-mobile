@@ -19,7 +19,7 @@ onFlowComplete:
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
     visible:
-      id: games-open-guess
+      id: games-open-shooter
     timeout: 30000
 # Let the list settle first: a tap straight after it appears was lost (as in hop).
 - waitForAnimationToEnd:
