@@ -375,7 +375,7 @@ export const ChaseGame = ({
     const page = (event: GestureResponderEvent) => [event.nativeEvent.pageX, event.nativeEvent.pageY] as const;
     return PanResponder.create({
       onStartShouldSetPanResponder: () => latest.current.session.phase !== "over",
-      onMoveShouldSetPanResponder: () => latest.current.session.phase !== "over",
+      onMoveShouldSetPanResponder: () => latest.current.session.phase === "playing",
       onPanResponderGrant: (event) => {
         const starting = latest.current.session.phase !== "playing";
         hands.current.start();

@@ -99,7 +99,7 @@ try {
     // The app notices the connection go, and offers the offline games.
     await id("offline-pill").waitFor({ timeout: 30_000 });
     await id("offline-pill").click();
-    await id("games-open-cafe").click();
+    await id("games-open-cafe").press("Enter");
     await id("cafe-local-picker-card").waitFor();
     // Bot replies on a timer (BOT_THINK_MS); the clock is held around each
     // move so "Bot's turn" can't pass before it's looked for. It's taken

@@ -8,6 +8,36 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.336] - 2026-12-27
+
+### Fixed
+- **Choosing a character in the arcade.** On the start cards of Hop, Snakes, Dash, Crossing and Mystic Man, a tap on a character with a finger that moved a little started the run instead of choosing them, and the next tap could be lost. It now chooses the character. To start with a swipe, swipe anywhere outside the characters.
+
+## [2.17.335] - 2026-12-27
+
+### Fixed
+- **On iPhone, Done on an empty date or time now picks the one shown.** Before, it stayed empty unless you turned the wheel first. The wheel also opens on the time now, not the time the form was opened.
+
+## [2.17.334] - 2026-12-27
+
+### Fixed
+- **The app reconnects by itself after a bad connection.** If your sign-in was due to renew while the network was failing, the app could stay on old information until you closed and reopened it. It now keeps trying, and catches up once the network is back.
+- **Admin now says when "Keep them" couldn't keep one of a new Director's
+  stand-ins.** Someone with no staff profile that year stays on hold. The message
+  names them and opens Finance settings.
+- **Removing a stand-in that has just changed now says nothing was removed.** If
+  another admin changed it while the question was open, the question used to close
+  and nothing happened.
+- **A late answer can no longer settle a stand-in's next hold.** A Confirm or a
+  save sent late by a phone that was offline counts only for the hold it was
+  about.
+
+## [2.17.333] - 2026-12-27
+
+### Fixed
+- **The Café checks open it by key.** For developers: the Games list moves when who's playing loads, and a tap could miss the Café's card.
+- **Your chat bubble in the World no longer blinks out just after you say something.** On a slow connection it could vanish for up to a second, then come back.
+
 ## [2.17.332] - 2026-12-27
 
 ### Fixed

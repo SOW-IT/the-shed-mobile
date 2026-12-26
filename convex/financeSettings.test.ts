@@ -259,7 +259,7 @@ describe("a new Director's existing stand-ins", () => {
     await expect(fiona.mutation(api.admin.removeDelegation, { id })).rejects.toThrow(DIRECTOR_ONLY);
     expect(await covers(t, SAM, DAN)).toBe(false);
 
-    expect(await add(admin, DAN, SAM)).toBe(id);
+    await add(admin, DAN, SAM);
     expect(await covers(t, SAM, DAN)).toBe(true);
     expect(await listed(admin, DAN)).toEqual([[SAM, false]]);
   });
@@ -276,9 +276,11 @@ describe("a new Director's existing stand-ins", () => {
     const other = await t.run((ctx) =>
       ctx.db.insert("approverDelegations", { year: YEAR, fromEmail: DAN, toEmail: SAM, awaitingAdmin: true })
     );
-    await expect(confirm(id)).rejects.toThrow("nothing to confirm");
+    await expect(confirm(id)).rejects.toThrow("on hold again");
     expect(await listed(admin, DAN)).toEqual([[SAM, true]]);
-    expect(await confirm(other)).toBe(other);
+    const confirmed = await confirm(other);
+    // A second admin confirming the same hold.
+    expect(await confirm(other)).toBe(confirmed);
     expect(await covers(t, SAM, DAN)).toBe(true);
   });
 
@@ -301,7 +303,7 @@ describe("a new Director's existing stand-ins", () => {
     const other = await add(fiona, BELLA, COVER);
     await add(fiona, DAN, COVER);
     await setProfile(admin, DAN, ["Director"], { keep: true, shown: [{ id, toEmail: SAM }] });
-    expect(await listed(admin, DAN)).toEqual([[SAM, false], [COVER, true]]);
+    expect((await listed(admin, DAN)).sort()).toEqual([[COVER, true], [SAM, false]]);
     await setProfile(admin, DAN, ["Director"], {
       keep: false,
       shown: [{ id, toEmail: SAM }, { id: other, toEmail: COVER }],
@@ -320,8 +322,62 @@ describe("a new Director's existing stand-ins", () => {
   test("a stand-in with no profile that year stays on hold", async () => {
     const { admin, id } = await withStandIn();
     await admin.mutation(api.admin.removeStaffProfile, { year: YEAR, email: SAM });
-    await setProfile(admin, DAN, ["Director"], { keep: true, shown: [{ id, toEmail: SAM }] });
+    const saved = await setProfile(admin, DAN, ["Director"], { keep: true, shown: [{ id, toEmail: SAM }] });
+    expect(saved.standInsStillOnHold).toEqual([SAM]);
     expect(await listed(admin, DAN)).toEqual([[SAM, true]]);
+  });
+
+  test("one that was kept isn't reported as still on hold", async () => {
+    const { admin, id } = await withStandIn();
+    const saved = await setProfile(admin, DAN, ["Director"], { keep: true, shown: [{ id, toEmail: SAM }] });
+    expect(saved.standInsStillOnHold).toEqual([]);
+  });
+
+  test.each(["confirmed", "kept"])("a late answer to a hold that was %s doesn't settle the next one", async (how) => {
+    const { t, admin, id } = await withStandIn();
+    const shown = [{ id, toEmail: SAM }];
+    if (how === "kept") await setProfile(admin, DAN, ["Director"], { keep: true, shown });
+    else {
+      await setProfile(admin, DAN, ["Director"]);
+      await admin.mutation(api.admin.addDelegation, { year: YEAR, fromEmail: DAN, toEmail: SAM, confirming: id });
+    }
+    expect(await covers(t, SAM, DAN)).toBe(true);
+    await setProfile(admin, DAN, ["Staff"]);
+    await setProfile(admin, DAN, ["Director"]);
+
+    await expect(
+      admin.mutation(api.admin.addDelegation, { year: YEAR, fromEmail: DAN, toEmail: SAM, confirming: id })
+    ).rejects.toThrow("on hold again");
+    for (const keep of [true, false]) {
+      await setProfile(admin, DAN, ["Director"], { keep, shown });
+      expect(await listed(admin, DAN)).toEqual([[SAM, true]]);
+    }
+  });
+
+  test("a removal asked about one hold leaves the next one alone", async () => {
+    const { admin, id } = await withStandIn();
+    await setProfile(admin, DAN, ["Director"]);
+    await admin.mutation(api.admin.addDelegation, { year: YEAR, fromEmail: DAN, toEmail: SAM, confirming: id });
+    await setProfile(admin, DAN, ["Staff"]);
+    await setProfile(admin, DAN, ["Director"]);
+    await expect(admin.mutation(api.admin.removeDelegation, { id })).rejects.toThrow("nothing was removed");
+    expect(await listed(admin, DAN)).toEqual([[SAM, true]]);
+  });
+
+  test("a removal asked about one that was removed and added again leaves the new one alone", async () => {
+    const { t, admin, fiona, id } = await withStandIn();
+    await admin.mutation(api.admin.removeDelegation, { id });
+    await add(fiona, DAN, SAM);
+    await expect(admin.mutation(api.admin.removeDelegation, { id })).rejects.toThrow("nothing was removed");
+    expect(await covers(t, SAM, DAN)).toBe(true);
+  });
+
+  test("removing one that came off hold meanwhile says nothing was removed", async () => {
+    const { t, admin, id } = await withStandIn();
+    await setProfile(admin, DAN, ["Director"]);
+    await setProfile(admin, DAN, ["Staff"]);
+    await expect(admin.mutation(api.admin.removeDelegation, { id })).rejects.toThrow("nothing was removed");
+    expect(await covers(t, SAM, DAN)).toBe(true);
   });
 
   test("a late answer from an earlier time as Director doesn't settle the next one", async () => {
@@ -331,7 +387,7 @@ describe("a new Director's existing stand-ins", () => {
     await setProfile(admin, DAN, ["Director"]);
     await expect(
       admin.mutation(api.admin.addDelegation, { year: YEAR, fromEmail: DAN, toEmail: SAM, confirming: id })
-    ).rejects.toThrow("nothing to confirm");
+    ).rejects.toThrow("on hold again");
     expect(await covers(t, SAM, DAN)).toBe(false);
   });
 
@@ -408,7 +464,7 @@ describe("a new Director's existing stand-ins", () => {
     await add(fiona, NEW_DAN, SAM);
     await add(fiona, NEW_DAN, COVER);
     await linkNewAddress(t);
-    expect(await listed(admin, NEW_DAN)).toEqual([[SAM, false], [COVER, true]]);
+    expect((await listed(admin, NEW_DAN)).sort()).toEqual([[COVER, true], [SAM, false]]);
   });
 
   test("an old address's stand-ins wait when the person is Director under the new one", async () => {

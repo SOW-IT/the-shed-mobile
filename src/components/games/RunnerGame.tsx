@@ -288,7 +288,7 @@ export const RunnerGame = ({
     let swiped = false;
     return PanResponder.create({
       onStartShouldSetPanResponder: () => latest.current.session.phase !== "over",
-      onMoveShouldSetPanResponder: () => latest.current.session.phase !== "over",
+      onMoveShouldSetPanResponder: () => latest.current.session.phase === "playing",
       // The hop starts on touch, so a tap never waits. A swipe up a moment
       // later turns it into the big jump; a swipe down drops into a slide.
       onPanResponderGrant: () => {

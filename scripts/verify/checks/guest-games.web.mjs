@@ -130,7 +130,7 @@ await run("phone", { viewport: SE, colorScheme: "light" }, async (on) => {
   await expect("the list shows your own best", id("games-open-runner-best").textContent().then((t) => t === score.toLocaleString("en-AU")));
 
   // A Café game, passing the phone: three in a row wins it.
-  await id("games-open-cafe").click();
+  await id("games-open-cafe").press("Enter");
   await id("cafe-local-picker-card").waitFor();
   await expect("Café Games offers Bot too", shows(id("cafe-local-vs-bot")));
   await id("cafe-local-ticTacToe").click();
