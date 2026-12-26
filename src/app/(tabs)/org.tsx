@@ -42,9 +42,8 @@ const SEARCH_DEBOUNCE_MS = 250;
 const STRIPE = 4;
 
 // The chart names people by email for staff and by id for everyone else, so a
-// focus only holds while the viewer stays on the same side of that. Signed out
-// it's another chart, so signing in or out drops it.
-type Focus = { email: string; name: string | null; signedOut: boolean };
+// focus only holds while the viewer stays on the same side of that.
+type Focus = { email: string; name: string | null };
 const holdsFor = (focus: Focus, isStaff: boolean) => focus.email.includes("@") === isStaff;
 
 const Person = ({
@@ -89,19 +88,23 @@ const Person = ({
   );
 };
 
+// The tab stays open through signing in and out, so a new key starts it afresh:
+// nobody sees the search, filters, year or person the last one left there.
 export default function OrgChartScreen() {
+  const signedOut = useSignedOut();
+  return <OrgChart key={signedOut ? "signed-out" : "signed-in"} signedOut={signedOut} />;
+}
+
+const OrgChart = ({ signedOut }: { signedOut: boolean }) => {
   const t = useAppTheme();
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [savedFocus, setFocus] = useState<Focus | null>(null);
-  const signedOut = useSignedOut();
   // Signed out, this can still be the answer from before.
   const liveMe = useQuery(api.directory.me);
   const me = signedOut ? null : liveMe;
-  if (savedFocus && savedFocus.signedOut !== signedOut) setFocus(null);
-  const focus =
-    savedFocus?.signedOut === signedOut && (me === undefined || holdsFor(savedFocus, !!me?.profile)) ? savedFocus : null;
+  const focus = savedFocus && (me === undefined || holdsFor(savedFocus, !!me?.profile)) ? savedFocus : null;
   const chart = useQuery(api.directory.orgChart, orgChartArgs(signedOut, selectedYear));
   const settledSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
   const searchingAllYears = isOrgSearchQuery(search);
@@ -111,8 +114,7 @@ export default function OrgChartScreen() {
   );
   const { value: held } = useHeldValue(
     liveFound === undefined ? undefined : { query: settledSearch, found: liveFound },
-    // Signing out drops what was found signed in.
-    signedOut ? "org-search-signed-out" : "org-search"
+    "org-search"
   );
   const found = held && refinesOrgSearch(search, held.query) ? held.found : undefined;
 
@@ -134,7 +136,7 @@ export default function OrgChartScreen() {
   };
   const openResult = (result: OrgSearchResult) => {
     setSelectedYear(result.year);
-    setFocus({ email: result.email, name: result.name, signedOut });
+    setFocus({ email: result.email, name: result.name });
     setPicked([]);
     setSearch("");
   };
@@ -331,7 +333,7 @@ export default function OrgChartScreen() {
       )}
     </ChromeScreen>
   );
-}
+};
 
 const styles = StyleSheet.create({
   finder: {
