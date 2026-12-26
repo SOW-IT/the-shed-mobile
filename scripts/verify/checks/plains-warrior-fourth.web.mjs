@@ -44,7 +44,7 @@ const expect = async (page, what, ok) => {
 // Keeps, from each frame, where the Warrior is, whether they are holding a skill, every zone, until when the room says
 // they stand steady, and which test ids were ever in the page (a held aim is gone again once the key is up).
 const traceFrames = () => {
-  window.seen = { me: null, now: 0, charging: null, zones: [], steadyUntil: null, ids: {} };
+  window.seen = { me: null, now: 0, charging: null, zones: [], steadyUntil: null, ids: {}, frames: [] };
   window.plainsTrace = (frame) => {
     const seen = window.seen;
     seen.now = frame.now;
@@ -54,6 +54,8 @@ const traceFrames = () => {
     for (const effect of frame.effects)
       if (effect.kind === "zone" && !seen.zones.some((zone) => zone.id === effect.id)) seen.zones.push({ id: effect.id, skill: effect.skill, x: effect.x, z: effect.z, at: effect.at });
     for (const id of ["plains-leap-aim", "plains-leap-mark", "plains-leap-landing", "plains-leap-aftershock"]) if (document.querySelector(`[data-testid="${id}"]`)) seen.ids[id] = true;
+    const zone = seen.zones.at(-1);
+    if (zone) seen.frames.push([frame.now - zone.at, document.querySelector('[data-testid="plains-leap-aftershock"]') !== null]);
   };
 };
 
@@ -149,6 +151,23 @@ try {
     await expect(quake, `the Warrior leapt (moved ${moved.toFixed(2)})`, moved >= LEAPT);
     const landedOn = Math.hypot(to.x - quaked.x, to.z - quaked.z);
     await expect(quake, `the Warrior landed where its ring is (${landedOn.toFixed(2)} away)`, landedOn < 1);
+  }
+  // EXPERIMENT, not to merge: the same leap with and without the mid-air picture, and when the page drew.
+  for (let n = 0; n < 8; n++) {
+    await ringKey(quake, "Aftershock");
+    await quake.evaluate(() => Object.assign(window.seen, { zones: [], ids: {}, frames: [] }));
+    const zone = await leap(quake, "Aftershock", "aftershock", null);
+    if (!zone) { console.log(`EXP ${n} no zone`); continue; }
+    const shot = n % 2 === 0;
+    await zoneAged(quake, zone, AIR_MS / 2);
+    const began = Date.now();
+    if (shot) await quake.screenshot({ path: `${OUT}/exp-air.png` });
+    const took = Date.now() - began;
+    await zoneAged(quake, zone, 2200);
+    const { frames, ids } = await quake.evaluate(() => window.seen);
+    const ages = frames.map(([age]) => Math.round(age)).filter((age) => age <= 2200);
+    const gap = ages.slice(1).map((age, i) => [age - ages[i], ages[i], age]).sort((a, b) => b[0] - a[0])[0];
+    console.log(`EXP ${n} shot=${shot} took=${took} ring=${ids["plains-leap-aftershock"] === true} frames=${ages.length} inRing=${ages.filter((age) => age >= 1200 && age <= 1600).length} longestGap=${gap.join("/")} ages=${ages.join(",")}`);
   }
   await backToGarden(quake);
   await quake.context().close();
