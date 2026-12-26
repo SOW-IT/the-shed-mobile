@@ -231,3 +231,42 @@ describe("parties in Convex", () => {
     expect(travelled).toMatchObject({ ok: true, instance: lands });
   });
 });
+
+describe("two accounts on one address", () => {
+  const SHARED = "shared@sow.org.au";
+  const inTwoParties = async () => {
+    const { t, ids } = await inThePlains(["anna", "ben"]);
+    const account = async () => {
+      const id = await t.run(async (ctx) => await ctx.db.insert("users", { email: SHARED }));
+      return { id, as: t.withIdentity({ subject: `${id}|session`, issuer: "test", email: SHARED }) };
+    };
+    const [google, apple] = [await account(), await account()];
+    await google.as.mutation(api.world.join, {});
+    await t.mutation(internal.plainsParty.joinParty, { host: ids.anna, guest: google.id });
+    await google.as.mutation(api.world.leave, {});
+    vi.setSystemTime(Date.now() + 60_000);
+    await apple.as.mutation(api.world.join, {});
+    await t.mutation(internal.plainsParty.joinParty, { host: ids.ben, guest: apple.id });
+    return { t, ids, google, apple };
+  };
+
+  test("each sees its own party, and leaves only that one", async () => {
+    const { t, ids, google, apple } = await inTwoParties();
+    expect(await google.as.query(api.plainsParty.mine, {})).toMatchObject({ me: google.id, leader: ids.anna });
+    expect(await apple.as.query(api.plainsParty.mine, {})).toMatchObject({ me: apple.id, leader: ids.ben });
+    await apple.as.mutation(api.plainsParty.leave, {});
+    expect(await apple.as.query(api.plainsParty.mine, {})).toBeNull();
+    expect((await membersOf(t, "anna"))?.members.map((m) => m.userId)).toEqual([ids.anna, google.id]);
+  });
+
+  test("one coming back to the World doesn't keep the other's place, and both can leave the World", async () => {
+    const { t, google, apple } = await inTwoParties();
+    expect((await membersOf(t, "anna"))?.members.find((m) => m.userId === google.id)).toMatchObject({ away: true });
+    await apple.as.mutation(api.world.leave, {});
+    expect((await membersOf(t, "ben"))?.members.find((m) => m.userId === apple.id)).toMatchObject({ away: true });
+    vi.setSystemTime(Date.now() + PARTY_RECONNECT_MS);
+    const scheduled = await t.run(async (ctx) => await ctx.db.system.query("_scheduled_functions").collect());
+    for (const drop of scheduled.filter((s) => s.name.includes("dropGone"))) await t.mutation(internal.plainsParty.dropGone, drop.args[0] as ReturnType<typeof dropArgs>);
+    expect([await membersOf(t, "anna"), await membersOf(t, "ben")]).toEqual([null, null]);
+  });
+});

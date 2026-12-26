@@ -11,7 +11,7 @@ import { shortName } from "../shared/names";
 import { PARTY_MAX, type PartyView } from "../shared/plainsParty";
 import { DUNGEON_DOOR, isDungeonPlace, type DungeonPlace } from "../shared/world";
 import { optionalEmail, requireEmail, type Ctx } from "./model";
-import { partyOfEmail, partyOfUser } from "./plainsParty";
+import { partyOfCaller, partyOfUser } from "./plainsParty";
 import { profileOf } from "./plainsRest";
 import { memberByEmail, nameFor } from "./world";
 
@@ -133,7 +133,9 @@ const peopleOf = async (ctx: Ctx, party: PartyView): Promise<(DungeonMember & { 
       return [{ userId, email, name, level: profile ? settledProgress(profile).level : 1, ...(member?.place ? { place: member.place } : {}) }];
     }),
   );
-  return people.flat();
+  const onePerAddress = new Map<string, (typeof people)[number][number]>();
+  for (const person of people.flat()) if (!onePerAddress.has(person.email) || person.userId === party.leader) onePerAddress.set(person.email, person);
+  return [...onePerAddress.values()];
 };
 
 const readyToGo = async (ctx: Ctx, me: string, party: PartyView | null, dungeon: DungeonPlace) => {
@@ -146,7 +148,7 @@ export const ask = mutation({
   returns: v.null(),
   handler: async (ctx, { dungeon = FIRST_DUNGEON }) => {
     const email = await requireEmail(ctx);
-    const found = await partyOfEmail(ctx, email);
+    const found = await partyOfCaller(ctx, email);
     const { people, refused } = await readyToGo(ctx, found?.me ?? "", found?.party ?? null, dungeon);
     if (refused || !found) throw new ConvexError(refusalCopy(refused ?? { why: "needParty" }, dungeon));
     const now = Date.now();

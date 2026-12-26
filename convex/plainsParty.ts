@@ -7,7 +7,7 @@ import { jobOf } from "../shared/plainsJobs";
 import { PARTY_RECONNECT_MS, rosterWith, rosterWithout, type PartyRoster, type PartyView } from "../shared/plainsParty";
 import { ROOM_CAP, WORLD_PLACE } from "../shared/world";
 import { shortName } from "../shared/names";
-import { optionalEmail, requireEmail, type Ctx } from "./model";
+import { optionalEmail, optionalUser, requireEmail, type Ctx } from "./model";
 import { memberByEmail, nameFor } from "./world";
 import { profileOf } from "./plainsRest";
 
@@ -20,11 +20,16 @@ const membershipByUser = (ctx: Ctx, userId: string) =>
     .withIndex("by_userId", (q) => q.eq("userId", userId))
     .unique();
 
-const membershipByEmail = (ctx: Ctx, email: string) =>
+const membershipsOnEmail = (ctx: Ctx, email: string) =>
   ctx.db
     .query("plainsPartyMembers")
     .withIndex("by_email", (q) => q.eq("email", email))
-    .unique();
+    .collect();
+
+const membershipOfCaller = async (ctx: Ctx, email: string) => {
+  const user = await optionalUser(ctx);
+  return user ? await membershipByUser(ctx, user._id) : ((await membershipsOnEmail(ctx, email))[0] ?? null);
+};
 
 const rowsOf = (ctx: Ctx, partyId: Id<"plainsParties">) =>
   ctx.db
@@ -46,8 +51,8 @@ export const partyOfUser = async (ctx: Ctx, userId: string): Promise<PartyView |
   return mine ? await viewOf(ctx, mine.partyId) : null;
 };
 
-export const partyOfEmail = async (ctx: Ctx, email: string): Promise<{ me: string; party: PartyView } | null> => {
-  const mine = await membershipByEmail(ctx, email);
+export const partyOfCaller = async (ctx: Ctx, email: string): Promise<{ me: string; party: PartyView } | null> => {
+  const mine = await membershipOfCaller(ctx, email);
   const party = mine && (await viewOf(ctx, mine.partyId));
   return mine && party ? { me: mine.userId, party } : null;
 };
@@ -111,7 +116,7 @@ export const leave = mutation({
   returns: v.null(),
   handler: async (ctx) => {
     const email = await requireEmail(ctx);
-    const mine = await membershipByEmail(ctx, email);
+    const mine = await membershipOfCaller(ctx, email);
     if (mine) await leaveParty(ctx, mine);
     return null;
   },
@@ -122,7 +127,7 @@ export const kick = mutation({
   returns: v.null(),
   handler: async (ctx, { member }) => {
     const email = await requireEmail(ctx);
-    const mine = await membershipByEmail(ctx, email);
+    const mine = await membershipOfCaller(ctx, email);
     const party = mine ? await ctx.db.get("plainsParties", mine.partyId) : null;
     if (!mine || !party || party.leader !== mine.userId) throw new ConvexError("Only the party's leader can kick.");
     const theirs = await membershipByUser(ctx, member);
@@ -148,7 +153,7 @@ export const mine = query({
   handler: async (ctx) => {
     const email = await optionalEmail(ctx);
     if (!email) return null;
-    const me = await membershipByEmail(ctx, email);
+    const me = await membershipOfCaller(ctx, email);
     if (!me) return null;
     const party = await ctx.db.get("plainsParties", me.partyId);
     if (!party) return null;
@@ -169,14 +174,15 @@ export const mine = query({
 });
 
 export const partyGone = async (ctx: MutationCtx, email: string, now: number) => {
-  const mine = await membershipByEmail(ctx, email);
-  if (!mine) return;
-  await ctx.db.patch("plainsPartyMembers", mine._id, { goneAt: now });
-  await ctx.scheduler.runAfter(PARTY_RECONNECT_MS, internal.plainsParty.dropGone, { member: mine._id, goneAt: now });
+  for (const { _id, goneAt } of await membershipsOnEmail(ctx, email)) {
+    if (goneAt !== undefined) continue;
+    await ctx.db.patch("plainsPartyMembers", _id, { goneAt: now });
+    await ctx.scheduler.runAfter(PARTY_RECONNECT_MS, internal.plainsParty.dropGone, { member: _id, goneAt: now });
+  }
 };
 
 export const partyBack = async (ctx: MutationCtx, email: string) => {
-  const mine = await membershipByEmail(ctx, email);
+  const mine = await membershipOfCaller(ctx, email);
   if (mine?.goneAt !== undefined) await ctx.db.patch("plainsPartyMembers", mine._id, { goneAt: undefined });
 };
 
@@ -192,7 +198,7 @@ export const dropGone = internalMutation({
 
 export const partyRoomOn = async (ctx: Ctx, email: string, place: string): Promise<Doc<"worldRooms"> | null> => {
   if (!isPlainsMap(place)) return null;
-  const mine = await membershipByEmail(ctx, email);
+  const mine = await membershipOfCaller(ctx, email);
   if (!mine) return null;
   for (const row of bySince(await rowsOf(ctx, mine.partyId))) {
     if (row._id === mine._id) continue;
