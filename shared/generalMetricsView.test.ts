@@ -52,22 +52,24 @@ const chart = (blocks: ViewBlock[], title: string) =>
   );
 
 describe("buildGeneralView: all years", () => {
-  it("groups each section's cards with its charts: people, retention, years served, weeklies", () => {
+  it("shows people, retention and years served as cards, and charts the campuses over the years", () => {
     const blocks = buildGeneralView({ trends: trends(), campusAttendance, scope: null, signedIn: true });
     expect(types(blocks)).toEqual([
-      "label", "heading", "cards", "multiBars", "multiBars",
-      "heading", "cards", "multiBars",
-      "heading", "label", "cards", "multiBars", "multiBars",
+      "label", "heading", "cards", "multiBars",
+      "heading", "cards",
+      "heading", "cards",
+      "heading", "cards",
       "heading", "multiBars",
     ]);
     expect(blocks[0]).toEqual({ type: "label", text: "2027 vs 2026" });
     expect(blocks.filter((b) => b.type === "heading").map((b) => "text" in b && b.text)).toEqual([
       "People serving",
       "Retention",
-      "Years served",
+      "Average years served",
+      "Served 2+ years",
       "Weeklies",
     ]);
-    const [headcount, retention, avgYears] = cardsBlocks(blocks);
+    const [headcount, retention, avgYears, twoPlus] = cardsBlocks(blocks);
     expect(headcount.cards).toEqual([
       { label: "Overall", value: "13", delta: { text: "+8%", direction: "up" } },
       { label: "Staff", value: "8", delta: { text: "+14%", direction: "up" } },
@@ -85,54 +87,24 @@ describe("buildGeneralView: all years", () => {
       ["Staff", "1.9", "+0.1y"],
       ["Student leaders", "1.2", "+0.1y"],
     ]);
+    expect(twoPlus.cards.map((c) => [c.label, c.value, c.delta?.text])).toEqual([
+      ["Overall", "30%", "0pp"],
+      ["Staff", "40%", "0pp"],
+      ["Student leaders", "20%", "0pp"],
+    ]);
     expect(blocks.some((b) => b.type === "cards" && b.cards.some((c) => c.hint))).toBe(false);
     expect(blocks.flatMap((b) => ("subtitle" in b && b.subtitle ? [b.subtitle] : []))).toEqual([
       "Calendar years, Jan–Dec",
     ]);
     expect(blocks.filter((b) => b.type === "multiBars").map((b) => "title" in b && b.title)).toEqual([
-      "Staff & student leaders",
       "Student leaders by campus",
-      "Retention",
-      "Average years served",
-      "Served 2+ years",
       "Weeklies average by campus",
     ]);
   });
 
-  it("draws staff and student leaders as side-by-side bars with overall as a line over them", () => {
-    const blocks = buildGeneralView({ trends: trends(), campusAttendance, scope: null, signedIn: true });
-    const multi = (title: string) => {
-      const c = chart(blocks, title);
-      if (c?.type !== "multiBars") throw new Error(`no ${title}`);
-      return c;
-    };
-    const people = multi("Staff & student leaders");
-    expect(people.stacked).toBe(false);
-    expect(people.line).toEqual({ key: "Overall", colour: "text", values: [10, 12, 13] });
-    expect(people.points.map((p) => p.segments.map((s) => [s.key, s.value]))).toEqual([
-      [["Staff", 6], ["SLs", 4]],
-      [["Staff", 7], ["SLs", 5]],
-      [["Staff", 8], ["SLs", 5]],
-    ]);
-    expect(people.legend[0]).toMatchObject({ key: "Overall", shape: "line" });
-    expect(people.unit).toBeUndefined();
-
-    const retention = multi("Retention");
-    expect(retention).toMatchObject({ unit: "%", axisMax: 100, stacked: false });
-    expect(retention.points.map((p) => p.at)).toEqual([2026, 2027]);
-    expect(retention.line?.values).toEqual([80, 85]);
-
-    expect(multi("Served 2+ years")).toMatchObject({ unit: "%", axisMax: 100 });
-    expect(multi("Served 2+ years").points[0].segments.map((s) => s.key)).toEqual(["Staff"]);
-    expect(multi("Average years served").unit).toBeUndefined();
-    expect(multi("Average years served").line?.values).toEqual([1, 1.5, 1.6]);
-    expect(multi("Student leaders by campus")).toMatchObject({ stacked: true });
-    expect(multi("Student leaders by campus").line).toBeUndefined();
-  });
-
   it("is the same for signed-out viewers, and ignores a picked year for them", () => {
     const blocks = buildGeneralView({ trends: trends(), campusAttendance, scope: 2026, signedIn: false });
-    expect(chart(blocks, "Staff & student leaders")).toBeDefined();
+    expect(chart(blocks, "Student leaders by campus")).toMatchObject({ type: "multiBars", stacked: true });
   });
 
   it("drops the test campus and campuses with no leaders in the window, and colours campuses by their colour", () => {
@@ -166,7 +138,7 @@ describe("buildGeneralView: all years", () => {
       scope: null,
       signedIn: true,
     });
-    expect(types(blocks)).toEqual(["label", "heading", "cards", "multiBars"]);
+    expect(types(blocks)).toEqual(["label", "heading", "cards"]);
     expect(blocks[0]).toEqual({ type: "label", text: "2025" });
     expect(cardsBlocks(blocks)[0].cards[0].delta).toBeUndefined();
   });
@@ -179,15 +151,15 @@ describe("buildGeneralView: all years", () => {
       years,
       allStaff: Array(n).fill(1),
       staff: Array(n).fill(1),
-      studentLeaders: Array(n).fill(0),
-      studentLeadersByCampus: [],
-      campuses: [],
+      studentLeaders: Array(n).fill(1),
+      studentLeadersByCampus: [{ campus: "University of Sydney", counts: years.map(() => 1) }],
+      campuses: ["University of Sydney"],
       retention: series(none, none, none),
       avgTenureYears: series(none, none, none),
       tenure2Plus: series(none, none, none),
     });
     const points = (b: ViewBlock[]) => {
-      const c = chart(b, "Staff & student leaders");
+      const c = chart(b, "Student leaders by campus");
       return c?.type === "multiBars" ? c.points.length : 0;
     };
     expect(points(buildGeneralView({ trends: t, campusAttendance: null, scope: null, signedIn: false }))).toBe(5);
@@ -206,7 +178,8 @@ describe("buildGeneralView: one staff year", () => {
     expect(types(blocks)).toEqual([
       "label", "heading", "cards", "label", "cards",
       "heading", "cards",
-      "heading", "label", "cards", "label", "cards",
+      "heading", "cards",
+      "heading", "cards",
       "heading", "label", "cards",
     ]);
     expect(blocks[0]).toEqual({ type: "label", text: "2026 vs 2025" });
@@ -223,7 +196,7 @@ describe("buildGeneralView: one staff year", () => {
     expect(retention.cards.map((c) => c.label)).toEqual(["Overall", "Staff", "Student leaders"]);
     expect(avgYears.cards[0]).toMatchObject({ value: "1.5", delta: { text: "+0.5y", direction: "up" } });
     expect(twoPlus.cards[0]).toMatchObject({ label: "Overall", value: "30%", delta: { text: "+20pp" } });
-    expect(blocks[13]).toEqual({ type: "label", text: "Weeklies average by campus, Jan–Dec 2026" });
+    expect(blocks[12]).toEqual({ type: "label", text: "Weeklies average by campus, Jan–Dec 2026" });
     expect(weekly.cards).toEqual([
       { label: "USYD", value: "44", delta: { text: "+10%", direction: "up" } },
     ]);
@@ -249,7 +222,7 @@ describe("buildGeneralView: one staff year", () => {
 
   it("falls back to all years for a year with no data", () => {
     const blocks = buildGeneralView({ trends: trends(), campusAttendance, scope: 2031, signedIn: true });
-    expect(chart(blocks, "Retention")).toBeDefined();
+    expect(chart(blocks, "Student leaders by campus")).toBeDefined();
   });
 });
 

@@ -1,5 +1,5 @@
-import { Avatar, Card, Facts } from "@/components/ui";
-import { radius, spacing, typography, useAppTheme, type AppTheme, fixedColours } from "@/theme";
+import { Card } from "@/components/ui";
+import { radius, spacing, typography, useAppTheme, fixedColours } from "@/theme";
 import { keyed } from "@/lib/listKeys";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { createContext, ReactNode, useContext, useState } from "react";
@@ -14,13 +14,6 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import type {
-  FollowUpPerson,
-  FollowUpReasonCode,
-  SplitPoint,
-  TrendPoint,
-} from "../../../shared/attendanceMetrics";
-import { shortDate } from "../../../shared/datetime";
 import { chartColumnA11y } from "@/lib/chartColumnLabel";
 
 const BAR_MIN = 3;
@@ -30,6 +23,8 @@ const BAR_MAX_W = 36;
 const BAR_MIN_W = 5;
 const BAR_GAP = 4;
 const BAR_LABEL_H = 15;
+const LABEL_CHAR_PX = 5;
+const VALUE_GAP = 4;
 const BAR_VALUE_H = 18;
 const Y_AXIS_W = 32;
 const chartContainerH = (ch: number) => ch + BAR_LABEL_H + BAR_VALUE_H;
@@ -57,11 +52,6 @@ function niceAxis(
 
 const yAt = (v: number, max: number, chartHeight: number) =>
   max > 0 ? chartHeight - (v / max) * chartHeight : chartHeight;
-
-export type ChartMode = "bar" | "line";
-const ChartModeContext = createContext<ChartMode>("bar");
-export const ChartModeProvider = ChartModeContext.Provider;
-const useChartMode = (): ChartMode => useContext(ChartModeContext);
 
 type LegendItem = { key: string; colour: string; label: string; shape?: "line" };
 
@@ -133,157 +123,11 @@ function LinePath({
   );
 }
 
-function LineSeriesChart({
-  labels,
-  series,
-  max,
-  fullscreen,
-  tooltipLabelFor,
-  selectedKey,
-}: {
-  labels: string[];
-  series: { key: string; id?: string; label?: string; colour: string; values: (number | null)[] }[];
-  max: number;
-  fullscreen: boolean;
-  tooltipLabelFor: (i: number) => string;
-  selectedKey?: string | null;
-}) {
-  const chartHeight = fullscreen ? CHART_HEIGHT_FULL : CHART_HEIGHT;
-  const [w, setW] = useState(0);
-  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-  if (labels.length === 0) return <EmptyChart />;
-  const count = labels.length;
-  const colW = w > 0 ? w / count : 0;
-  const xAt = (i: number) => colW * (i + 0.5);
-  const { max: axisMax, ticks } = niceAxis(max, chartHeight);
-  const LABEL_MIN_PX = 22;
-  const labelStep =
-    count <= 8 || colW >= LABEL_MIN_PX
-      ? 1
-      : Math.ceil(LABEL_MIN_PX / Math.max(1, colW || 1));
-  const multi = series.length > 1;
-  return (
-    <View
-      style={[styles.chartWithYAxis, { height: chartContainerH(chartHeight) }]}
-    >
-      <YAxis max={axisMax} chartHeight={chartHeight} ticks={ticks} />
-      <View
-        style={{ flex: 1, height: chartContainerH(chartHeight) }}
-        onLayout={(e) => setW(e.nativeEvent.layout.width)}
-      >
-        <ChartGrid max={axisMax} ticks={ticks} chartHeight={chartHeight} />
-        <View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            left: 0,
-            right: 0,
-            top: BAR_VALUE_H,
-            height: chartHeight,
-          }}
-        >
-          {w > 0
-            ? series.map((s) => (
-                <LinePath
-                  key={s.key}
-                  colour={s.colour}
-                  opacity={
-                    selectedKey != null && (s.id ?? s.key) !== selectedKey
-                      ? 0.2
-                      : 1
-                  }
-                  points={s.values.map((v, i) =>
-                    v === null ? null : { x: xAt(i), y: yAt(v, axisMax, chartHeight) }
-                  )}
-                />
-              ))
-            : null}
-        </View>
-        <View
-          style={[
-            styles.barRow,
-            {
-              height: chartContainerH(chartHeight),
-              justifyContent: "flex-start",
-            },
-          ]}
-        >
-          {w === 0
-            ? null
-            : keyed(labels, (label) => label).map(({ item: label, key, index: i }) => {
-                const active =
-                  fullscreen && (selectedIdx === i || hoveredIdx === i);
-                const shown = series.flatMap((s) => {
-                  const value = s.values[i];
-                  return value === null ? [] : [{ ...s, value }];
-                });
-                const anchorY = Math.min(
-                  chartHeight,
-                  ...shown.map((s) => yAt(s.value, axisMax, chartHeight))
-                );
-                return (
-                  <Pressable
-                    key={key}
-                    pointerEvents={fullscreen ? "auto" : "none"}
-                    {...chartColumnA11y({
-                      fullscreen,
-                      selected: selectedIdx === i,
-                      title: tooltipLabelFor(i),
-                      rows: shown.map((s) => ({ label: s.label ?? s.key, value: s.value })),
-                      web: Platform.OS === "web",
-                    })}
-                    onPress={
-                      fullscreen
-                        ? () => setSelectedIdx(selectedIdx === i ? null : i)
-                        : undefined
-                    }
-                    onHoverIn={fullscreen ? () => setHoveredIdx(i) : undefined}
-                    onHoverOut={fullscreen ? () => setHoveredIdx(null) : undefined}
-                    style={{
-                      width: colW,
-                      height: chartContainerH(chartHeight),
-                      paddingTop: BAR_VALUE_H,
-                      alignItems: "center",
-                      justifyContent: "flex-end",
-                      zIndex: active ? 10 : 0,
-                    }}
-                  >
-                    {active ? (
-                      <View
-                        style={{
-                          position: "absolute",
-                          top: BAR_VALUE_H + anchorY,
-                          left: 0,
-                          width: colW,
-                          height: 0,
-                        }}
-                      >
-                        <BarTooltip
-                          edge={edgeOf(i, count)}
-                          year={tooltipLabelFor(i)}
-                          rows={shown.map((s) => ({
-                            label: s.label ?? s.key,
-                            value: s.value,
-                            colour: multi ? s.colour : undefined,
-                          }))}
-                        />
-                      </View>
-                    ) : null}
-                    <BarLabel text={i % labelStep === 0 ? label : ""} />
-                  </Pressable>
-                );
-              })}
-        </View>
-      </View>
-    </View>
-  );
-}
-
 function useBarFit(
   count: number,
   chartHeight = CHART_HEIGHT,
-  maxBarWidth = BAR_MAX_W
+  maxBarWidth = BAR_MAX_W,
+  longestLabel = 0
 ) {
   const [w, setW] = useState(0);
   const onLayout = (e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width);
@@ -307,12 +151,9 @@ function useBarFit(
     }
   }
   const showValues = barWidth >= 18;
-  const LABEL_MIN_PX = 22;
-  const slotPitch = barWidth + gap;
-  const labelStep =
-    count <= 8 || barWidth >= LABEL_MIN_PX
-      ? 1
-      : Math.ceil(LABEL_MIN_PX / Math.max(1, slotPitch));
+  const labelMinPx = Math.max(22, longestLabel * LABEL_CHAR_PX + BAR_GAP);
+  const slotPitch = Math.max(1, barWidth + gap, count > 0 ? w / count : 0);
+  const labelStep = Math.max(1, Math.ceil(labelMinPx / slotPitch));
   return {
     w,
     onLayout,
@@ -431,6 +272,7 @@ export function MetricCard({
   width,
   onPress,
   labelLines = 1,
+  hintSpace = false,
 }: {
   label: string;
   value: string;
@@ -439,6 +281,7 @@ export function MetricCard({
   width: number;
   onPress?: () => void;
   labelLines?: number;
+  hintSpace?: boolean;
 }) {
   const t = useAppTheme();
   const [deltaColour, deltaBackground] = !delta
@@ -488,16 +331,13 @@ export function MetricCard({
           </View>
         ) : null}
       </View>
-      <View style={styles.hintSlot}>
-        {hint ? (
-          <Text
-            style={[typography.caption, { color: t.faint }]}
-            numberOfLines={2}
-          >
-            {hint}
+      {hint || hintSpace ? (
+        <View style={styles.hintSlot}>
+          <Text style={[typography.caption, { color: t.faint }]} numberOfLines={2}>
+            {hint ?? ""}
           </Text>
-        ) : null}
-      </View>
+        </View>
+      ) : null}
     </>
   );
   if (onPress) {
@@ -527,8 +367,7 @@ function Legend({
   onToggle?: (key: string) => void;
 }) {
   const t = useAppTheme();
-  const mode = useChartMode();
-  const dimOthers = interactive && mode === "line" && selectedKey != null;
+  const dimOthers = interactive && selectedKey != null;
   return (
     <View style={styles.legendBlock}>
       <View style={styles.legendRow}>
@@ -803,6 +642,7 @@ function BarFrame({
   tooltipTitle,
   tooltipRows,
   valueOf,
+  valueLift,
   renderBar,
   children,
 }: {
@@ -819,6 +659,7 @@ function BarFrame({
   tooltipTitle: (i: number) => string;
   tooltipRows: (i: number) => TooltipRow[];
   valueOf?: (i: number) => number;
+  valueLift?: (i: number) => number;
   renderBar: (i: number, selected: boolean) => ReactNode;
   children?: ReactNode;
 }) {
@@ -885,7 +726,7 @@ function BarFrame({
                         rows={tooltipRows(i)}
                       />
                     ) : fit.showValues && valueOf ? (
-                      <Text style={[styles.barValue, { color: t.muted }]}>
+                      <Text style={[styles.barValue, { color: t.muted, marginBottom: VALUE_GAP + (valueLift?.(i) ?? 0) }]}>
                         {valueOf(i)}
                       </Text>
                     ) : null}
@@ -898,185 +739,6 @@ function BarFrame({
         {children}
       </View>
     </View>
-  );
-}
-
-export function BarChart({
-  points,
-  colour,
-  fullscreen = false,
-}: {
-  points: TrendPoint[];
-  colour?: string;
-  fullscreen?: boolean;
-}) {
-  const t = useAppTheme();
-  const bar = colour ?? t.primary;
-  const mode = useChartMode();
-  const chartHeight = fullscreen ? CHART_HEIGHT_FULL : CHART_HEIGHT;
-  const fit = useBarFit(points.length, chartHeight);
-  const selection = useBarSelection();
-  if (points.length === 0) return <EmptyChart />;
-  const dataMax = Math.max(1, ...points.map((p) => p.value));
-  const { max: axisMax, ticks } = niceAxis(dataMax, chartHeight);
-  const labelFor = (i: number) => points[i].label;
-  if (mode === "line") {
-    return (
-      <LineSeriesChart
-        labels={points.map((p) => p.label)}
-        series={[{ key: "", colour: bar, values: points.map((p) => p.value) }]}
-        max={dataMax}
-        fullscreen={fullscreen}
-        tooltipLabelFor={labelFor}
-      />
-    );
-  }
-  return (
-    <BarFrame
-      count={points.length}
-      fit={fit}
-      chartHeight={chartHeight}
-      axis={{ max: axisMax, ticks }}
-      fullscreen={fullscreen}
-      selection={selection}
-      keyOf={(i) => `${points[i].at}-${i}`}
-      labelOf={(i) => points[i].label}
-      tooltipTitle={labelFor}
-      tooltipRows={(i) => [{ label: "", value: points[i].value }]}
-      valueOf={(i) => points[i].value}
-      renderBar={(i, selected) => (
-        <View
-          style={{
-            width: barInner(fit.barWidth),
-            height: Math.max(BAR_MIN, (points[i].value / axisMax) * chartHeight),
-            backgroundColor: selected ? t.accent : bar,
-            borderRadius: radius.sm,
-          }}
-        />
-      )}
-    />
-  );
-}
-
-export function StackedBarChart({
-  points,
-  fullscreen = false,
-  labels = { fresh: "New", returning: "Returning" },
-  tooltipLabel,
-}: {
-  points: SplitPoint[];
-  fullscreen?: boolean;
-  labels?: { fresh: string; returning: string };
-  tooltipLabel?: (p: SplitPoint) => string;
-}) {
-  const t = useAppTheme();
-  const mode = useChartMode();
-  const { selectedKey } = useChartSelection();
-  const chartHeight = fullscreen ? CHART_HEIGHT_FULL : CHART_HEIGHT;
-  const fit = useBarFit(points.length, chartHeight);
-  const selection = useBarSelection();
-  if (points.length === 0) return <EmptyChart />;
-  const stackedDataMax = Math.max(
-    1,
-    ...points.map((p) => p.fresh + p.returning)
-  );
-  const { max: stackedMax, ticks } = niceAxis(stackedDataMax, chartHeight);
-  const scale = (n: number) => (n / stackedMax) * chartHeight;
-  const labelFor = (i: number) =>
-    tooltipLabel ? tooltipLabel(points[i]) : points[i].label;
-  if (mode === "line") {
-    const lineMax = Math.max(
-      1,
-      ...points.map((p) => Math.max(p.fresh, p.returning))
-    );
-    return (
-      <LineSeriesChart
-        labels={points.map((p) => p.label)}
-        series={[
-          {
-            key: labels.fresh,
-            id: "fresh",
-            colour: t.accent,
-            values: points.map((p) => p.fresh),
-          },
-          {
-            key: labels.returning,
-            id: "returning",
-            colour: t.primary,
-            values: points.map((p) => p.returning),
-          },
-        ]}
-        max={lineMax}
-        fullscreen={fullscreen}
-        tooltipLabelFor={labelFor}
-        selectedKey={selectedKey}
-      />
-    );
-  }
-  const baseSegments = [
-    { id: "fresh" as const, colour: t.accent },
-    { id: "returning" as const, colour: t.primary },
-  ];
-  const segmentOrder =
-    selectedKey && baseSegments.some((s) => s.id === selectedKey)
-      ? [
-          ...baseSegments.filter((s) => s.id !== selectedKey),
-          ...baseSegments.filter((s) => s.id === selectedKey),
-        ]
-      : baseSegments;
-  const segmentsAt = (i: number) => {
-    const values: Record<"fresh" | "returning", number> = {
-      fresh: points[i].fresh,
-      returning: points[i].returning,
-    };
-    return segmentOrder
-      .map((s) => ({ ...s, value: values[s.id] }))
-      .filter((s) => s.value > 0);
-  };
-  return (
-    <BarFrame
-      count={points.length}
-      fit={fit}
-      chartHeight={chartHeight}
-      axis={{ max: stackedMax, ticks }}
-      fullscreen={fullscreen}
-      selection={selection}
-      keyOf={(i) => `${points[i].at}-${i}`}
-      labelOf={(i) => points[i].label}
-      tooltipTitle={labelFor}
-      tooltipRows={(i) => [
-        { label: labels.fresh, value: points[i].fresh, colour: t.accent },
-        { label: labels.returning, value: points[i].returning, colour: t.primary },
-      ]}
-      valueOf={(i) => points[i].fresh + points[i].returning}
-      renderBar={(i, selected) => {
-        const visible = segmentsAt(i);
-        return (
-          <View
-            style={{
-              width: barInner(fit.barWidth),
-              opacity: selected ? 0.7 : 1,
-            }}
-          >
-            {visible.map((seg, si) => (
-              <View
-                key={seg.id}
-                style={{
-                  height: Math.max(BAR_MIN, scale(seg.value)),
-                  backgroundColor: seg.colour,
-                  borderTopLeftRadius: si === 0 ? radius.sm : 0,
-                  borderTopRightRadius: si === 0 ? radius.sm : 0,
-                  borderBottomLeftRadius:
-                    si === visible.length - 1 ? radius.sm : 0,
-                  borderBottomRightRadius:
-                    si === visible.length - 1 ? radius.sm : 0,
-                }}
-              />
-            ))}
-          </View>
-        );
-      }}
-    />
   );
 }
 
@@ -1103,6 +765,7 @@ export function MultiStackedBarChart({
   stacked = true,
   axisMax,
   keepZeros = false,
+  hideTotals = false,
   line,
   unit = "",
 }: {
@@ -1112,10 +775,10 @@ export function MultiStackedBarChart({
   stacked?: boolean;
   axisMax?: number;
   keepZeros?: boolean;
+  hideTotals?: boolean;
   line?: OverlayLine;
   unit?: string;
 }) {
-  const mode = useChartMode();
   const { selectedKey } = useChartSelection();
   const chartHeight = fullscreen ? CHART_HEIGHT_FULL : CHART_HEIGHT;
   const maxSegs = Math.max(1, ...points.map((p) => p.segments.length));
@@ -1126,7 +789,8 @@ export function MultiStackedBarChart({
   const fit = useBarFit(
     points.length,
     chartHeight,
-    stacked ? BAR_MAX_W : groupedSlot
+    stacked ? BAR_MAX_W : groupedSlot,
+    Math.max(0, ...points.map((p) => p.label.length))
   );
   const selection = useBarSelection();
   if (points.length === 0) return <EmptyChart />;
@@ -1157,28 +821,6 @@ export function MultiStackedBarChart({
     }
   }
   const seriesKeys = [...seriesByKey.keys()];
-  if (mode === "line") {
-    return (
-      <LineSeriesChart
-        labels={points.map((p) => p.label)}
-        series={[
-          ...(line ? [line] : []),
-          ...[...seriesByKey.values()].map((seg) => ({
-            key: seg.key,
-            label: seg.label,
-            colour: seg.colour,
-            values: points.map(
-              (p) => p.segments.find((s) => s.key === seg.key)?.value ?? null
-            ),
-          })),
-        ]}
-        max={axis.max}
-        fullscreen={fullscreen}
-        tooltipLabelFor={labelFor}
-        selectedKey={selectedKey}
-      />
-    );
-  }
   const visibleAt = (i: number) => {
     const p = points[i];
     const filtered = keepZeros
@@ -1217,7 +859,11 @@ export function MultiStackedBarChart({
           colour: seg.colour,
         })),
       ]}
-      valueOf={stacked ? (i) => totals[i] : undefined}
+      valueOf={stacked && !hideTotals ? (i) => totals[i] : undefined}
+      valueLift={(i) => {
+        const above = scale(line?.values[i] ?? 0) - scale(totals[i]);
+        return above > -BAR_VALUE_H ? Math.max(0, above + LINE_DOT / 2) : 0;
+      }}
       renderBar={(i, selected) => {
         const total = totals[i];
         const visible = visibleAt(i);
@@ -1315,14 +961,16 @@ export function MultiStackedBarChart({
 
 export function BreakdownBars({
   rows,
-  wideLabels = false,
+  unit = "",
+  max: fixedMax,
 }: {
   rows: { label: string; value: number; colour?: string }[];
-  wideLabels?: boolean;
+  unit?: string;
+  max?: number;
 }) {
   const t = useAppTheme();
   if (rows.length === 0) return <EmptyChart />;
-  const max = Math.max(1, ...rows.map((r) => r.value));
+  const max = fixedMax ?? Math.max(1, ...rows.map((r) => r.value));
   return (
     <View style={{ gap: spacing.sm }}>
       {rows.slice(0, 8).map((r) => (
@@ -1330,10 +978,10 @@ export function BreakdownBars({
           <Text
             style={[
               typography.caption,
-              wideLabels ? styles.breakdownLabelWide : styles.breakdownLabel,
+              styles.breakdownLabel,
               { color: t.text },
             ]}
-            numberOfLines={wideLabels ? 2 : 1}
+            numberOfLines={2}
           >
             {r.label}
           </Text>
@@ -1352,74 +1000,14 @@ export function BreakdownBars({
           <Text
             style={[
               typography.caption,
-              { color: t.muted, width: 28, textAlign: "right" },
+              { color: t.muted, width: 40, textAlign: "right" },
             ]}
           >
-            {r.value}
+            {`${r.value}${unit}`}
           </Text>
         </View>
       ))}
     </View>
-  );
-}
-
-const REASON_TONE: Record<FollowUpReasonCode, keyof AppTheme> = {
-  at_risk: "warning",
-  lapsed: "danger",
-  declining: "warning",
-  newcomer_no_return: "primary",
-  reengaged: "success",
-};
-
-export function FollowUpRow({
-  person,
-  onOpen,
-}: {
-  person: FollowUpPerson;
-  onOpen?: (person: FollowUpPerson) => void;
-}) {
-  const t = useAppTheme();
-  const tone = t[REASON_TONE[person.reasonCode]] as string;
-  const last = person.lastAttended ? shortDate(person.lastAttended) : "—";
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Open ${person.name}`}
-      onPress={() => onOpen?.(person)}
-      style={({ pressed }) => [
-        styles.followRow,
-        { borderTopColor: t.separator },
-        pressed && { opacity: 0.7 },
-      ]}
-    >
-      <Avatar photo={person.photo ?? null} name={person.name} size={40} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text
-          style={[typography.headline, { color: t.text }]}
-          numberOfLines={1}
-        >
-          {person.name}
-        </Text>
-        <Facts
-          numberOfLines={1}
-          parts={[
-            person.kind === "staff" ? person.subtitle || "Staff" : "Member",
-            `Last seen ${last}`,
-          ]}
-        />
-        <View
-          style={[
-            styles.reasonPill,
-            { backgroundColor: withAlpha(tone, 0.14) },
-          ]}
-        >
-          <Text style={[styles.reasonText, { color: tone }]} numberOfLines={2}>
-            {person.reason}
-          </Text>
-        </View>
-      </View>
-      <Ionicons name="chevron-forward" size={18} color={t.faint} />
-    </Pressable>
   );
 }
 
@@ -1432,14 +1020,6 @@ function EmptyChart() {
       </Text>
     </View>
   );
-}
-
-function withAlpha(colour: string, alpha: number): string {
-  if (colour.startsWith("#") && colour.length === 7) {
-    const n = parseInt(colour.slice(1), 16);
-    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
-  }
-  return colour;
 }
 
 const styles = StyleSheet.create({
@@ -1471,7 +1051,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
   },
   deltaText: { fontSize: 12, fontWeight: "700" },
-  hintSlot: { minHeight: 15, justifyContent: "center" },
+  hintSlot: { minHeight: 18, justifyContent: "center" },
   chartCard: {
     padding: spacing.md,
     gap: spacing.md,
@@ -1534,7 +1114,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     minWidth: 24,
   },
-  barValue: { fontSize: 11, fontWeight: "700", marginBottom: 4 },
+  barValue: { fontSize: 11, fontWeight: "700" },
   barLabel: { fontSize: 10, letterSpacing: -0.2 },
   legendBlock: { gap: 6, flexShrink: 1, minWidth: 0 },
   legendRow: {
@@ -1555,29 +1135,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.sm,
   },
-  breakdownLabel: { width: 96 },
-  breakdownLabelWide: { width: "42%" },
+  breakdownLabel: { width: "30%" },
   breakdownTrack: {
     flex: 1,
     height: 10,
     borderRadius: radius.full,
     overflow: "hidden",
   },
-  followRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  reasonPill: {
-    alignSelf: "flex-start",
-    borderRadius: radius.sm,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    marginTop: 2,
-  },
-  reasonText: { fontSize: 12, fontWeight: "700", letterSpacing: -0.1 },
   emptyChart: {
     alignItems: "center",
     justifyContent: "center",

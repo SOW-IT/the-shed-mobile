@@ -4,7 +4,9 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { BEACH_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
-import { panInto } from "../../lib/plainsBossCheck.mjs";
+import { panInto, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
+import { monsterInView } from "../../lib/plainsFighter.mjs";
+import { traceWalker } from "../../lib/plainsWalkToGate.mjs";
 import { arrowKeys, GATE_CLEAR, headFor, pathTo } from "../../lib/plainsWalk.mjs";
 
 const arg = (name) => {
@@ -78,15 +80,6 @@ const stepWith = async (page, keys, ms) => {
   } finally {
     for (const key of keys) await page.keyboard.up(key);
   }
-};
-
-/** Which way ArrowUp walks on this camera: a short step tells. */
-const upIsMinusZ = async (page) => {
-  const before = (await seen(page)).me.z;
-  await page.keyboard.down("ArrowUp");
-  await page.waitForFunction((z) => Math.abs(window.seen.me.z - z) > 0.2, before, { timeout: STEP_TIMEOUT_MS });
-  await page.keyboard.up("ArrowUp");
-  return (await seen(page)).me.z < before;
 };
 
 /**
@@ -190,6 +183,7 @@ const insideWindow = (page) =>
 try {
   const context = await browser.newContext({ ...PINNED, viewport: SMALL_PHONE, deviceScaleFactor: 2 });
   await context.addInitScript(traceFrames);
+  await context.addInitScript(traceWalker);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
@@ -220,7 +214,7 @@ try {
   await arriveIn(page, "The Beach 1");
   await page.getByTestId("plains-minimap-portal-forest1").waitFor({ state: "attached" });
   await page.getByTestId("plains-minimap-portal-beach2").waitFor({ state: "attached" });
-  await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
+  await expect(page, "a monster of The Beach 1 comes into view", monsterInView(page, "beach1"));
   await page.screenshot({ path: `${OUT}/plains-beach-1.png` });
 
   await page.getByTestId("plains-minimap").click();
@@ -243,7 +237,7 @@ try {
   await toGarden(page);
   await teleportFromGarden(page, "beach2", "The Beach 2");
   await page.getByTestId("plains-minimap-portal-beach1").waitFor({ state: "attached" });
-  await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
+  await expect(page, "a monster of The Beach 2 comes into view", monsterInView(page, "beach2"));
   await page.screenshot({ path: `${OUT}/plains-beach-2.png` });
   // Back to the Garden, so The Beach 2 is empty again for world-map-counts, which expects nobody there (#828's shard ran it next).
   await toGarden(page);

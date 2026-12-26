@@ -20,10 +20,12 @@ export const VERIFY_TOOLING = [
   ".github/workflows/ci.yml",
   "scripts/verify.mjs",
   "scripts/verify-ci.mjs",
+  "scripts/serve-web.mjs",
   "scripts/sweep.mjs",
   "scripts/sweep-seed.mjs",
   "scripts/lib/diffFiles.mjs",
   "scripts/lib/imageDiff.mjs",
+  "scripts/lib/schemaDiff.mjs",
   "scripts/lib/seedDiff.mjs",
   "scripts/lib/seedTarget.mjs",
   "scripts/lib/stableFrames.mjs",
@@ -36,6 +38,7 @@ export const VERIFY_TOOLING = [
   "scripts/lib/verifyPorts.mjs",
   "scripts/lib/verifyReport.mjs",
   "scripts/lib/visualVerdict.mjs",
+  "scripts/lib/webBuildCache.mjs",
 ];
 
 /** The area whose checks sign in as the people the seed adds (SEED_FILE's fighters). */
@@ -53,62 +56,69 @@ const CANARY_AREA = "home";
  * checks and no Plains ones; by 13 Dec half the Plains checks took 50-130 s,
  * so a full plan's slowest shard ran 15-19 min while the planner thought it
  * was about 10. By 17 Dec the 12-14 Dec table was a median 62 s off a
- * shard's checks (plains-map-layouts, at the usual 30, took 173-189).
+ * shard's checks (plains-map-layouts, at the usual 30, took 173-189). Checks
+ * have run on a build, two sets side by side, since 25 Dec: the table from
+ * Metro was a median 300 s off a job's checks, and this one is about 40 off
+ * the jobs it was made from.
  */
-// Measured: each check's median of its newest 10 passing runs in 89 PR runs since 2026-12-18 (8697 rows), node scripts/check-seconds.mjs.
+// Measured: each check's median of its newest 10 passing runs in 81 check jobs on 25 Dec 2026, on a build with two sets side by side (1352 rows), from the jobs' logs.
 export const CHECK_SECONDS = {
-  chase: 242, "plains-map-layouts": 236, hop: 199, "mahjong-landscape": 183, "spot-on": 165, mahjong: 146,
-  "plains-crystal-spider": 142, "plains-golem-king": 125, "game-over-back": 119, "plains-great-yeti": 119,
-  "plains-giant-monkey": 117, slicer: 115, "plains-metro-4": 110, "arcade-crowd": 109, "plains-flyers": 107,
-  "cafe-stones": 103, "backyard-chat": 96, "plains-giant-bull": 95, "plains-outpost": 94, "guest-games": 88,
-  "world-idle-commits": 87, "plains-skill-tree": 81, "plains-beach": 80, crossing: 76, guess: 76, "garden-chairs": 75,
-  "cafe-alike": 73, "twig-absence": 73, "plains-caverns-deep": 67, "leaderboard-hub": 65, "plains-metro-2": 65,
-  "plains-top-fence": 65, "plains-party": 61, "plains-metro": 60, "plains-dark": 59, "plains-reach-ring": 59,
-  "coins-rewin": 58, "game-interrupts": 58, "plains-ruins": 58, "arcade-podium": 57, "plains-mountains": 57,
-  "world-nap": 57, "plains-archer-upgrades": 56, "plains-desert": 56, "plains-skills-hud": 56, doubles: 52, snakes: 52,
-  "world-chat-paging": 51, "plains-cave-camp": 50, "cafe-memory": 49, "plains-mage-fourth": 49,
-  "plains-warrior-upgrades": 48, "cafe-bot": 45, "home-furniture": 45, "person-card": 45, "plains-kill-quest": 15,
-  "plains-ranged-creep": 15, "world-map-zoom": 15, "plains-teleport": 14, "arcade-party-games": 13,
-  "devotional-invite": 13, "leaderboard-link-tab": 13, "plains-class-hud": 13, "update-blocker": 12, "coins-podium": 11,
-  "offline-back-online": 11, "merge-suggestions": 9, "hop-scroll": 6,
+  "plains-giant-bull": 169, "plains-giant-monkey": 143, "plains-crystal-spider": 142, "spot-on": 139,
+  "plains-great-yeti": 136, beat: 130, "plains-golem-king": 129, mahjong: 120, "plains-metro-4": 115,
+  "plains-flyers": 104, "game-over-back": 101, "plains-minis": 89, "mahjong-landscape": 87, chase: 85, golf: 82,
+  "backyard-chat": 78, "plains-map-layouts": 73, "plains-map-layouts-far": 72, "arcade-crowd": 70, "plains-outpost": 70,
+  slicer: 65, hop: 62, "plains-caverns-deep": 61, "plains-metro-2": 59, "coins-rewin": 58, "guest-games": 58,
+  "plains-metro": 55, "plains-terraces": 55, "plains-mountains": 53, "world-idle-commits": 53, "plains-desert": 52,
+  "plains-ruins": 52, "garden-chairs": 49, guess: 48, "world-nap": 48, "plains-cellar": 47, "plains-skill-tree": 47,
+  "twig-absence": 47, "plains-blink-walls": 15, "games-keep-progress": 14, "plains-own-stats": 14,
+  "plains-quest-maps": 14, "plains-rogue-layer3": 14, "plains-warrior-layer3": 14, "cafe-back-confirm": 13,
+  "farm-chat-over-prices": 13, "plains-charge": 13, "plains-dark": 13, "steps-drag": 13, "cafe-bot": 12,
+  "plains-awakening": 12, "plains-chat-reactions": 12, "small-targets": 12, "game-leaderboard-button": 11,
+  "leaderboard-in-game": 11, "plains-class-notice": 11, "plains-kill-quest": 11, "plains-layer3-tree": 11,
+  "plains-ranged-creep": 11, "rps-ask": 11, "arcade-cards": 10, "cafe-memory": 10, "eye-shapes": 10, outfits: 10,
+  "plains-key-aim": 10, "plains-player-hp": 10, "plains-top-gear": 10, "wilfred-potions": 10, "plains-bag-equip": 9,
+  "cafe-mancala": 8, "cafe-reversi": 7, "dropped-connection": 7, "swoop-letterbox": 7, "world-sound": 7,
+  "games-landscape": 6, "nav-games": 6, "passage-multi": 6, "passage-picker-close": 6, "plains-class-hud": 6,
+  "plains-ranks-back": 6, "world-map-zoom": 6, "arcade-party-games": 5, "devotional-invite": 5,
+  "finance-settings-delegate": 5, "offline-back-online": 5, "plains-teleport": 5, "coins-podium": 4, "hop-scroll": 4,
+  "leaderboard-link-tab": 4, "merge-suggestions": 4, "update-blocker": 2,
 };
 export const USUAL_CHECK_SECONDS = 30;
 /**
- * What one shard's checks should add up to, in those seconds. A check job
- * spends about 4.5 min before its first check (setup, the backend, Metro and
- * the warm-up), so 330 s of checks ends it at about 10 min, inside the
- * screen jobs' time. Every check is now about 4,900 s (106 checks, 13 Dec
- * 2026): at a cap of six each shard held about 820 s and ran 15-19 min, the
- * slowest job of a full run, behind the sweep's 14. At eight a shard holds
- * about 615 s and ends near the sweep's jobs.
+ * Sets of checks a job runs side by side (verify --lanes). On four cores, 50
+ * checks in pairs of sets passed as they do one at a time (25 Dec 2026).
  */
-const SHARD_SECONDS = 330;
+const LANES = 2;
+/**
+ * What one lane's checks should add up to, in those seconds. A full run (147
+ * checks, about 5,300 s by the table, 25 Dec 2026) fills all eight jobs with
+ * two lanes of about 330 s. More, shorter jobs would each spend another 3 to
+ * 4 minutes on setup: twelve end a full run 1.6 minutes sooner for 15 more
+ * machine minutes, while GitHub runs only 20 of our jobs at once.
+ */
+const LANE_SECONDS = 330;
 const MAX_CHECK_SHARDS = 8;
 /** A changed check runs this many times in a row (docs/verification.md, "Same commit, same verdict"). */
 const CHANGED_CHECK_REPEAT = 3;
 
 /**
- * Seconds a signed-in screen takes in a CI job: loading, holding still, two
- * identical frames and the tap-target audit, with the signed-out pass open
- * beside it. 5.3 s in #741's first run (sweep shard 1: 78 signed-in screens
- * in 448 s, 27 signed-out ones in 178 s beside them); a little over that
- * for the first screens Metro builds.
+ * Seconds a signed-in screen takes to open, settle and be photographed from a
+ * build (verify --built): 2.4 measured on four cores, 25 Dec 2026. From Metro
+ * it was 7 to 9.5.
  */
-const SCREEN_SECONDS = 6;
+const SCREEN_SECONDS = 3;
 /**
- * Seconds of screens one job opens, before and after together. With about
- * 4.5 min of setup, two backends and two Metro starts, a job ends at about
- * 8.5 min, next to the `ci` job's 8.
+ * Seconds of screens one job opens. Before its first screen a job spends
+ * about 2 min on setup, the backend and the build, so it ends within 5 min,
+ * or 7 when it opens them before as well, on a backend and build of the base.
  */
-const SCREEN_JOB_SECONDS = 240;
+const SCREEN_JOB_SECONDS = 150;
 /**
- * At most this many screen shards. A core change opens every route as four
- * roles before and after: at the sweep's 6 jobs (sweepShards.mjs) each one
- * ran 25-30 min, the slowest part of CI on about half the PRs of 1-2 Dec
- * 2026, and #740's overran its 30-minute limit. At 9 it is about 15 min a
- * job, and fewer runner-minutes in all than 6 jobs of 28.
+ * At most this many screen shards. A core change needs five (204 routes, 25
+ * Dec 2026). From Metro, before and after, it was nine of about 30 min each:
+ * 42% of all of CI's machine time.
  */
-const MAX_SCREEN_SHARDS = 9;
+const MAX_SCREEN_SHARDS = 8;
 
 const unique = (items) => [...new Set(items)];
 const secondsOf = (name) => CHECK_SECONDS[name] ?? USUAL_CHECK_SECONDS;
@@ -133,7 +143,7 @@ export const runOrder = (checks) => {
  * first, each into the shard with the least so far. Names keep their given
  * order inside a shard.
  */
-export const packChecks = (names, { repeat = 1, target = SHARD_SECONDS, max = MAX_CHECK_SHARDS } = {}) => {
+export const packChecks = (names, { repeat = 1, target = LANE_SECONDS * LANES, max = MAX_CHECK_SHARDS } = {}) => {
   if (names.length === 0) return [];
   const cost = (name) => secondsOf(name) * repeat;
   const total = names.reduce((sum, name) => sum + cost(name), 0);
@@ -145,6 +155,17 @@ export const packChecks = (names, { repeat = 1, target = SHARD_SECONDS, max = MA
   }
   return bins.map((bin) => bin.names.sort((a, b) => names.indexOf(a) - names.indexOf(b)));
 };
+
+/**
+ * Splits one job's checks between its lanes (verify --lanes), by the same
+ * seconds. The same checks always split the same way, so what a check finds
+ * on its backend doesn't change from run to run.
+ * @template {{ name: string }} T
+ * @param {T[]} checks
+ * @param {number} lanes
+ */
+export const splitLanes = (checks, lanes) =>
+  packChecks(checks.map(({ name }) => name), { target: 1, max: lanes }).map((names) => checks.filter(({ name }) => names.includes(name)));
 
 const CHECK_FILE = /^scripts\/verify\/checks\/([^/]+)\.web\.mjs$/;
 const SAFE_NAME = /^[\w-]+$/;
@@ -159,8 +180,9 @@ const SAFE_NAME = /^[\w-]+$/;
  *   isn't a change to verify's code: it runs the Plains' checks, whose
  *   fighters it adds, and whatever else the diff touches.
  * - Screens: each route of those areas, before (the base) and after, as
- *   signed out and admin (four roles for a core change), with the visual
- *   verdict. A change to verify's code alone renders one small area.
+ *   signed out and admin, with the visual verdict. A core change opens every
+ *   route after only, as all four roles. A change to verify's code alone
+ *   renders one small area.
  *
  * - The sweep: on a PR the Web sweep opens the same routes as these screens
  *   (planSweep plans from the same map), as all four roles, after only. When
@@ -199,21 +221,24 @@ export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [], seedOn
     ...changedChecks.map((name) => `changed check: ${name} (runs ${CHANGED_CHECK_REPEAT} times in a row)`),
   ];
   const shards = [];
-  const add = (id, name, args) => shards.push({ id, name, args: ["--no-ios", ...args].join(" ") });
+  const add = (id, name, args) => shards.push({ id, name, args: ["--no-ios", "--built", ...args].join(" ") });
 
   // Screens. The first shard also compares the native fingerprint.
-  // A route's screens that take a job's time: its signed-in roles before, and
-  // after (all four roles when it stands in for the sweep). The signed-out
-  // screens open side by side with them (scripts/sweep.mjs), so they add
-  // next to nothing.
-  const before = plan.tier === "full" ? 3 : 1;
-  const after = plan.tier === "full" || coversSweep ? 3 : 1;
-  const screenSeconds = plan.routes.length * (before + after) * SCREEN_SECONDS;
+  // After a core change every screen may differ, so the before pass could
+  // never fail one (visualVerdict.mjs, judgeScreens): it is left out, and with
+  // nothing to compare, the four roles open side by side
+  // (sweep.mjs --roles-together) and a route takes one screen's time.
+  // Otherwise a route takes its signed-in roles before, and after (all four
+  // when it stands in for the sweep), one after another. The signed-out
+  // screens open beside them, so they add next to nothing.
+  const compared = plan.tier !== "full";
+  const turns = compared ? 1 + (coversSweep ? 3 : 1) : 1;
+  const screenSeconds = plan.routes.length * turns * SCREEN_SECONDS;
   const screenShards = plan.routes.length > 0 ? Math.min(MAX_SCREEN_SHARDS, Math.ceil(screenSeconds / SCREEN_JOB_SECONDS)) : 0;
   for (let i = 1; i <= screenShards; i++) {
     const skip = i === 1 ? "static,checks" : "static,checks,fingerprint";
     add(`screens-${i}`, screenShards === 1 ? "screens" : `screens ${i} of ${screenShards}`, [
-      "--before", "--skip", skip, ...(coversSweep ? ["--all-roles"] : []), ...(screenShards > 1 ? ["--route-shard", `${i}/${screenShards}`] : []),
+      compared ? "--before" : "--no-before", "--skip", skip, ...(coversSweep ? ["--all-roles"] : []), ...(screenShards > 1 ? ["--route-shard", `${i}/${screenShards}`] : []),
     ]);
   }
   const canary = screenShards === 0 && tooling.length > 0 && map.areas[CANARY_AREA] ? CANARY_AREA : null;
@@ -225,7 +250,7 @@ export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [], seedOn
 
   // Checks. `--full` only makes every area's checks nameable by --check;
   // the routes are skipped and --no-before keeps it to one pass.
-  const checkArgs = (names, extra = []) => ["--full", "--no-before", "--skip", "static,fingerprint,routes", "--check", names.join(","), ...extra];
+  const checkArgs = (names, extra = []) => ["--full", "--no-before", ...(names.length > 1 ? ["--lanes", String(LANES)] : []), "--skip", "static,fingerprint,routes", "--check", names.join(","), ...extra];
   packChecks(once).forEach((names, i) => add(`checks-${i + 1}`, `checks: ${names.join(", ")}`, checkArgs(names)));
   packChecks(changedChecks, { repeat: CHANGED_CHECK_REPEAT }).forEach((names, i) =>
     add(`checks-x${CHANGED_CHECK_REPEAT}-${i + 1}`, `checks ×${CHANGED_CHECK_REPEAT}: ${names.join(", ")}`, checkArgs(names, ["--repeat", String(CHANGED_CHECK_REPEAT)]))
@@ -273,7 +298,7 @@ export const formatCiPlan = (plan, { bumped = [], base = null } = {}) => {
   } else {
     const checks = plan.checks.map((check) => `\`${check.name}\`${check.repeat > 1 ? ` ×${check.repeat}` : ""}`);
     lines.push(
-      `${plan.shards.length} job${plan.shards.length === 1 ? "" : "s"} side by side: ${plan.routes.length} route(s) before and after, ${checks.length} check(s)${checks.length > 0 ? ` (${checks.join(", ")})` : ""}.`,
+      `${plan.shards.length} job${plan.shards.length === 1 ? "" : "s"} side by side: ${plan.routes.length} route(s)${plan.tier === "full" ? "" : " before and after"}, ${checks.length} check(s)${checks.length > 0 ? ` (${checks.join(", ")})` : ""}.`,
       "",
       "| Job | `node scripts/verify.mjs --base <the base>` plus |",
       "| --- | --- |",

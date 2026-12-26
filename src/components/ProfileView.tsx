@@ -30,6 +30,7 @@ import {
   Btn,
   Card,
   ConfirmDialog,
+  EmptyState,
   ErrorBanner,
   errorMessage,
   FadeInView,
@@ -44,6 +45,7 @@ import {
 } from "./ui";
 import { FontAwesomeSubsetIcons } from "./ui/subsetIcons";
 import { backOr } from "@/lib/goBack";
+import { stagingUpdate } from "@/lib/staging";
 
 const ProfileFrame = ({
   asTab,
@@ -217,6 +219,7 @@ const VersionText = () => {
   const t = useAppTheme();
   const router = useRouter();
   const taps = useRef({ count: 0, at: 0 });
+  const update = stagingUpdate();
   const onPress = () => {
     const now = Date.now();
     const count = now - taps.current.at < TAP_WINDOW_MS ? taps.current.count + 1 : 1;
@@ -231,6 +234,7 @@ const VersionText = () => {
       style={[typography.caption, styles.versionText, { color: t.muted }]}
     >
       Version {Constants.expoConfig?.version ?? "—"}
+      {update ? `, ${update}` : null}
     </Text>
   );
 };
@@ -288,7 +292,7 @@ export const ProfileView = ({
   const router = useRouter();
   const goBack = () => backOr(router, "/org");
 
-  if (profile === undefined) {
+  if (profile === undefined || (profile === null && me === undefined)) {
     return (
       <ProfileFrame asTab={asTab} onBack={goBack}>
         <LoadingState />
@@ -298,7 +302,15 @@ export const ProfileView = ({
   if (profile === null) {
     return (
       <ProfileFrame asTab={asTab} onBack={goBack}>
-        <SignInPrompt what="page" />
+        {email && me ? (
+          <EmptyState
+            icon="lock-closed-outline"
+            title="Staff only"
+            message="Only people with a staff role this year can open someone else's profile."
+          />
+        ) : (
+          <SignInPrompt what="page" />
+        )}
         {email ? null : <VersionText />}
         {email ? null : <AppUpdateButton />}
       </ProfileFrame>

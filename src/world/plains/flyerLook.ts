@@ -1,4 +1,4 @@
-import type { MonsterKind } from "@shared/plains";
+import { plainKind, type MonsterKind } from "../../../shared/plains";
 
 /**
  * How a flier's wings and body move in the air on a phone (Daniel, 10 Dec: "the eagle and the bat should have slightly
@@ -24,7 +24,7 @@ const LOOKS: Partial<Record<MonsterKind, FlyerLook>> = {
 /** A flier drawn still (no beat): its wings part-way down, as the beat used to start. */
 export const RESTING_WINGS = 0.925;
 
-const flyerLook = (kind: MonsterKind): FlyerLook => LOOKS[kind] ?? HAWK_LOOK;
+const flyerLook = (kind: MonsterKind): FlyerLook => LOOKS[plainKind(kind)] ?? HAWK_LOOK;
 
 /**
  * How tall its body is drawn this instant as its wings beat (1 is at rest): a glide holds the wings out, flat, and so

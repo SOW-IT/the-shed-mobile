@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { monsterInView } from "../../lib/plainsFighter.mjs";
 import { traceWalker, walkToGate } from "../../lib/plainsWalkToGate.mjs";
 import { DESERT_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
@@ -160,13 +161,13 @@ try {
   await page.getByTestId("plains-minimap-portal-mountains3").waitFor({ state: "attached" });
   // No gate back to The Highlands 3 (Daniel, 11 Dec: "for highlands 3, it shouldn't connect directly to desert 1").
   await expect(page, "The Desert 1 has no gate to The Highlands 3", (await page.getByTestId("plains-minimap-portal-highlands3").count()) === 0);
-  await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
+  await expect(page, "a monster of The Desert 1 comes into view", monsterInView(page, "desert1"));
   await expect(page, "a Lv. 50 player has an EXP bar to fill, not the cap's Top", (await page.getByTestId("plains-level").textContent()) === "Lv. 50" && (await page.getByTestId("plains-bars").getByText("Top", { exact: true }).count()) === 0 && (await page.getByTestId("plains-bars").getByText(/^\d+%$/).count()) === 1);
   await page.screenshot({ path: `${OUT}/plains-desert-1.png` });
   await expect(page, "walked through The Desert 1's far gate into The Desert 2, above the Lv. 50 player's teleport level", walkThrough(page, "desert1", "desert2", "The Desert 2"));
   await arriveIn(page, "The Desert 2");
   await page.getByTestId("plains-minimap-portal-desert3").waitFor({ state: "attached" });
-  await page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first().waitFor({ state: "attached" });
+  await expect(page, "a monster of The Desert 2 comes into view", monsterInView(page, "desert2"));
   await page.screenshot({ path: `${OUT}/plains-desert-2.png` });
 
   await toGarden(page);

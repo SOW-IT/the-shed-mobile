@@ -1,4 +1,4 @@
-import { questProgress, questsOn, questTargets, type FieldEvent, type Kills, type MonsterKind, type PlainsMap, type QuestId, type QuestState } from "../../../shared/plains";
+import { plainKind, questProgress, questsOn, questTargets, type FieldEvent, type Kills, type MonsterKind, type PlainsMap, type QuestId, type QuestState } from "../../../shared/plains";
 
 export type KillCount = { unsaved: number; unsavedBy: Kills; lastAt: number | null; lastBatch: Kills };
 export const NO_KILLS: KillCount = { unsaved: 0, unsavedBy: {}, lastAt: null, lastBatch: {} };
@@ -19,7 +19,9 @@ export const killsAfterEvents = (was: KillCount, events: readonly FieldEvent[], 
   for (const event of events) {
     if (event.kind !== "kill" || event.exp[me] === undefined) continue;
     const batch = next.lastAt === at ? next.lastBatch : {};
-    next = { unsaved: next.unsaved + 1, unsavedBy: { ...next.unsavedBy, [event.monsterKind]: (next.unsavedBy[event.monsterKind] ?? 0) + 1 }, lastAt: at, lastBatch: { ...batch, [event.monsterKind]: (batch[event.monsterKind] ?? 0) + 1 } };
+    // A mini boss counts as its monster, as the room counts it (`pendingAfter`).
+    const kind = plainKind(event.monsterKind);
+    next = { unsaved: next.unsaved + 1, unsavedBy: { ...next.unsavedBy, [kind]: (next.unsavedBy[kind] ?? 0) + 1 }, lastAt: at, lastBatch: { ...batch, [kind]: (batch[kind] ?? 0) + 1 } };
   }
   return next;
 };

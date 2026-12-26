@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Platform } from "react-native";
 import { api } from "../../convex/_generated/api";
 import { errorMessage } from "@/components/ui";
+import { forgetLocalDevotionals } from "@/lib/devotionalStorage";
 import { useAccountEmail } from "@/lib/games/gameStorage";
 import { forgetGolfRounds } from "@/lib/golf/golfStore";
 
@@ -53,7 +54,7 @@ export const useDeleteAccount = () => {
       if (apple === "cancelled") return false;
       const email = shownEmail ?? (await convex.query(api.gameScores.myBests, { current: true }))?.email;
       await deleteMine({ confirmName, ...(apple ? { apple } : {}) });
-      if (email) await forgetGolfRounds(email);
+      if (email) await Promise.all([forgetGolfRounds(email), forgetLocalDevotionals(email)]);
       await signOut();
       return true;
     } catch (e) {

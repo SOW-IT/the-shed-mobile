@@ -1,14 +1,14 @@
+import { CLOSED_PLACES } from "../../../shared/closedPlaces";
 import type { PlainsMap } from "../../../shared/plains";
 
 /**
- * Maps not on the World map: none since The Metro took its panel (Daniel, 16 Dec 2026: "Second box, map bigger"). A map
- * listed here has no spot and no teleport; you walk in.
+ * Maps not on the World map: those still closed, which both servers refuse as well (shared/closedPlaces.ts).
  */
-export const OFF_MAP = [] as const satisfies readonly PlainsMap[];
+export const OFF_MAP = ["temple", "cellar", "quarry", ...CLOSED_PLACES] as const satisfies readonly PlainsMap[];
 export type MapPlace = "garden" | Exclude<PlainsMap, (typeof OFF_MAP)[number]>;
 export const isMapPlace = <P extends "garden" | PlainsMap>(place: P): place is Extract<P, MapPlace> => !(OFF_MAP as readonly string[]).includes(place);
 type At = { x: number; y: number };
-type Ground = "garden" | "plains" | "forest" | "beach" | "highlands" | "ruins" | "outpost" | "mountains" | "desert" | "caverns" | "metro";
+type Ground = "garden" | "plains" | "forest" | "beach" | "highlands" | "ruins" | "outpost" | "mountains" | "desert" | "caverns" | "metro" | "sky";
 /**
  * An area of the island: the places in it, whose ground the art draws round their spots and roads. `titleAt` is the
  * middle of its name's top edge, and `farTitleAt` the same with the map zoomed far out, where the marks take up more
@@ -71,6 +71,7 @@ export const SPOTS: Record<MapPlace, At> = {
   metro2: { x: 670, y: 58 },
   metro3: { x: 580, y: 58 },
   metro4: { x: 491, y: 58 },
+  cloudtop: { x: 236, y: 98 + ISLAND_DOWN },
 };
 export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["garden", "plains1"],
@@ -105,6 +106,7 @@ export const ROADS: readonly (readonly [MapPlace, MapPlace])[] = [
   ["metro1", "metro2"],
   ["metro2", "metro3"],
   ["metro3", "metro4"],
+  ["mountains1", "cloudtop"],
 ];
 export const LOCKED_SPOTS: readonly LockedSpot[] = [];
 export const REGIONS: readonly Region[] = [
@@ -123,6 +125,7 @@ export const REGIONS: readonly Region[] = [
   { title: "The Lantern Camp", places: ["cavecamp"], titleAt: null, farTitleAt: null, ground: "caverns" },
   // Off the island too, in its own panel (METRO_PANEL): a stairway goes down from The Desert 3.
   { title: "The Metro", places: ["metro1", "metro2", "metro3", "metro4"], titleAt: { x: 626, y: 124 }, farTitleAt: { x: 626, y: 120 }, ground: "metro" },
+  { title: "The Cloudtop", places: ["cloudtop"], titleAt: null, farTitleAt: null, ground: "sky" },
 ];
 
 /**
@@ -138,6 +141,8 @@ export const UNDERGROUND = { left: 0, top: 0, right: 434, bottom: 150 } as const
 export const METRO_PANEL = { left: 446, top: 0, right: 810, bottom: 150 } as const;
 /** Off the island, in a panel of their own: The Caverns (and The Lantern Camp) and The Metro. */
 export const isUnderground = (place: MapPlace) => REGIONS.some((region) => (region.ground === "caverns" || region.ground === "metro") && region.places.includes(place));
+
+export const isAloft = (place: MapPlace) => REGIONS.some((region) => region.ground === "sky" && region.places.includes(place));
 
 export const SPOT_HALF_WIDTH = 45;
 export const SPOT_ABOVE = 40;

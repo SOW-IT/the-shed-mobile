@@ -1,8 +1,7 @@
-import { PLAINS, type PlainsMap } from "@shared/plains";
+import { PLAINS, plantGrows, type PlainsMap } from "@shared/plains";
 import { memo, useMemo, type ReactNode } from "react";
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
-import { isBlocked } from "@shared/plainsGround";
 import type { MapBox } from "@shared/plainsLayout";
 import { garden, plains as colours } from "../palette";
 import { cloudLap, flapSteps, flightSteps, SNOW_BLOWS, snowLaps, SWAY_MS, swaySteps } from "./artLoops";
@@ -10,6 +9,7 @@ import { depthOf, flatPoint, inSight, type PlainsCamera, type Sight } from "./pl
 import { BUTTERFLY_BEAT_MS, BUTTERFLY_LAP_MS, BUTTERFLY_WING, butterfliesInSight, butterfliesOn, type Butterfly as ButterflyHome } from "./butterflies";
 import { Loop, useLoopClock, type LoopClock, type LoopTime } from "./Loop";
 import { loopSteps } from "./loopSteps";
+import { useDusk } from "./Mood";
 import { bakedPlant, plantsOn, type Plant as MeadowPlant } from "./meadow";
 
 const CLOUD = require("../../../assets/images/plains/lit/cloud.png") as ImageSourcePropType;
@@ -28,7 +28,7 @@ type Plant = MeadowPlant & { frost: boolean };
 const plantsUp = (map: PlainsMap): readonly Plant[] => {
   const { layout, snowfall } = PLAINS[map];
   const frost = map === "outpost" || !!snowfall;
-  return plantsOn(layout.art).filter((plant, index) => !bakedPlant(map, index) && !isBlocked(layout, plant)).map((plant) => ({ ...plant, frost }));
+  return plantsOn(layout.art).filter((plant, index) => !bakedPlant(map, index) && plantGrows(map, plant)).map((plant) => ({ ...plant, frost }));
 };
 const BLADES = [-1, 0, 1] as const;
 
@@ -80,9 +80,10 @@ const FlowerArt = ({ k, plant }: { k: number; plant: Plant }) => {
 };
 
 const PlantAt = memo(function PlantAt({ cam, plant, clock }: { cam: PlainsCamera; plant: Plant; clock: LoopClock }) {
+  const quiet = useDusk();
   const foot = cam.project([plant.x, 0, plant.z]);
   return (
-    <View pointerEvents="none" style={[styles.abs, { left: foot.x, top: foot.y, zIndex: depthOf(plant.z) }]} testID="plains-plant">
+    <View pointerEvents="none" style={[styles.abs, { left: foot.x, top: foot.y, zIndex: depthOf(plant.z) }, quiet ? styles.quiet : null]} testID="plains-plant">
       <Sway plant={plant} clock={clock}>
         {plant.kind === "tuft" ? <TuftArt k={cam.k} plant={plant} /> : <FlowerArt k={cam.k} plant={plant} />}
       </Sway>
@@ -229,6 +230,7 @@ export const Birds = ({ width, height, now, flying }: { width: number; height: n
 const styles = StyleSheet.create({
   abs: { position: "absolute" },
   blade: { position: "absolute", borderTopLeftRadius: 999, borderTopRightRadius: 999, borderWidth: 0.6, borderColor: garden.ink },
+  quiet: { opacity: 0.45 },
   petals: { borderWidth: 1, borderColor: garden.ink },
   wing: { borderRadius: 999, borderWidth: 0.8, borderColor: garden.ink },
   birdWing: { position: "absolute", top: 0, width: 10, height: 2.5, borderRadius: 2, backgroundColor: colours.bird },

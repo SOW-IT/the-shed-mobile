@@ -20,6 +20,10 @@ crons.cron(
   {}
 );
 
+// Hourly, so it runs a minute after midnight in Sydney with or without daylight saving, and a restored backup's old
+// years last an hour at most. It reads one row and writes only when a year has changed.
+crons.cron("keep the current years", "1 * * * *", internal.staffYear.keepYears, {});
+
 // 00:01 on 1 October in Sydney, just after the staff year changes.
 crons.cron("carry open grievances into the new staff year", "1 14 30 9 *", internal.grievances.carryForward, {});
 crons.cron("carry finance settings into the new staff year", "1 14 30 9 *", internal.admin.carryFinanceSettingsForward, {});
@@ -30,6 +34,8 @@ crons.cron("attendance metrics daily rebuild", "6 16 * * *", internal.attendance
 crons.cron("church map locations", "8 17 * * *", internal.churches.locateAll, { nightly: true });
 
 crons.cron("weekly insights nightly build", "30 16 * * *", internal.weeklyInsights.rebuildAll, { nightly: true });
+
+crons.cron("keep the list of TWIGs and PPNs", "52 16 * * *", internal.sowEvents.keepSowEvents, {});
 
 crons.cron("purge old app errors", "45 17 * * *", internal.appErrors.purgeOld, {});
 

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { mainCiGate } from "./mainCiGate.mjs";
@@ -58,29 +59,58 @@ describe("ci.yml and the main gate", () => {
   test("the two required checks are skipped, not failed, when the gate hands over", () => {
     expect(jobs.ci).toMatch(/^ {4}needs: \[main-gate\]$/m);
     expect(jobs["web-sweep"]).toMatch(/^ {4}needs: \[main-gate, /m);
-    for (const id of ["ci", "web-sweep"]) expect(jobs[id]).toContain(`if: \${{ always() && ${GATE} }}`);
+    expect(jobs.ci).toContain(`\n    if: \${{ !(cancelled() && github.event_name != 'push') && ${GATE} }}\n`);
+  });
+
+  // A PR's next run waits for the replaced one's jobs to end, so only one of them goes on after a cancel. That one has
+  // to: a skipped required check passes, so a run someone cancelled after its `ci` would let the PR merge.
+  test("a replaced run stops at once, and a cancelled one still can't pass", () => {
+    const goesOn = Object.keys(jobs).filter((id) => /^ {4}if: .*always\(\)/m.test(jobs[id]));
+    expect(goesOn).toEqual(["web-sweep"]);
+    // Nor can one where only `ci` was run again and then cancelled.
+    expect(jobs["web-sweep"]).toMatch(/^ {4}needs: \[main-gate, ci, /m);
+    expect(jobs["web-sweep"]).toContain("if: needs.ci.result == 'cancelled' || needs.ci.result == 'skipped'\n");
   });
 
   test("ci does every check itself, each running after a failed one, so one run reports them all", () => {
-    for (const command of ["npx eslint . --max-warnings 0", "npx expo install --check", "npx knip", "npx tsc --noEmit", "npx vitest run --coverage"]) {
+    for (const command of ["node scripts/ci-units.mjs lint", "npx expo install --check", "npx knip", "npx tsc --noEmit", "npx vitest run --coverage"]) {
       expect(jobs.ci).toContain(command);
     }
     // Lint, Expo versions, knip and typecheck start in the background, the
     // unit tests run, then their output is collected (scripts/ci-alongside.mjs,
     // which runs each command after a failed one).
-    expect(jobs.ci.match(/if: \$\{\{ !cancelled\(\) && steps\.install\.outcome == 'success' \}\}/g)).toHaveLength(4);
+    expect(jobs.ci.match(/if: \$\{\{ !cancelled\(\) && steps\.install\.outcome == 'success' \}\}/g)).toHaveLength(5);
+    // This one runs unless the plan says it can't matter: with no plan, it runs.
+    expect(jobs.ci).toContain("if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.units.outputs.backend != 'false' }}\n        run: npx vitest run --coverage");
     const start = jobs.ci.indexOf("node scripts/ci-alongside.mjs start");
     const tests = jobs.ci.indexOf("npx vitest run --coverage");
-    const uncovered = jobs.ci.indexOf("npx vitest run --exclude 'convex/**' --exclude 'shared/**'\n");
+    const uncovered = jobs.ci.indexOf("node scripts/ci-units.mjs test\n");
+    const games = jobs.ci.indexOf("npx vitest run --tagsFilter=simulation $CHANGED $files\n");
     const wait = jobs.ci.indexOf("node scripts/ci-alongside.mjs wait");
     expect(start).toBeGreaterThan(-1);
-    expect(start < tests && tests < uncovered && uncovered < wait).toBe(true);
-    // Tests outside what coverage measures run without it, in a step of their own. The two steps leave out different
-    // folders, so no test is left out of both.
-    expect(jobs.ci).toContain("npx vitest run --coverage --exclude 'src/**' --exclude 'scripts/**'\n");
+    expect(start < tests && tests < uncovered && uncovered < games && games < wait).toBe(true);
+    // Tests outside what coverage measures run without it, in a step of their own, which leaves out only what the
+    // coverage step runs (ciUnits.test.mjs). What they leave out by tag, the third runs: all of it off a PR.
+    expect(jobs.ci).toContain("BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}\n");
+    expect(jobs.ci).toContain("npx vitest run --coverage --tagsFilter='!simulation' --exclude 'src/**' --exclude 'scripts/**'\n");
+    expect(jobs.ci).toContain(`files="$(grep -rlE --include='*.test.*' '^// @module-tag simulation$|tags: \\["simulation"\\]' convex shared src scripts)"\n`);
+    expect(jobs.ci).toContain("CHANGED: ${{ github.event_name == 'pull_request' && '--changed=HEAD^1' || '' }}\n");
+    expect(jobs.ci).toContain("fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}\n");
     expect(jobs.ci.match(/npx vitest run/g)).toHaveLength(2);
     // Coverage thresholds are checked here, on the whole suite.
     expect(jobs.ci).not.toContain("COVERAGE_THRESHOLDS");
+  });
+
+  // The other two steps skip a tagged test, so one the third step's search misses would run nowhere, and nothing would fail.
+  test("the simulated games step finds every test that carries the tag", () => {
+    const [, pattern, folders] = ci.match(/grep -rlE --include='\*\.test\.\*' '(.+)' ([a-z ]+)\)"/);
+    const tagged = execFileSync("git", ["ls-files", "*.test.*"], { encoding: "utf8" })
+      .split("\n")
+      .filter((file) => file && file !== "scripts/lib/mainCiGate.test.mjs")
+      .filter((file) => /@module-tag\s+simulation|\btags:[^\n]*simulation/.test(readFileSync(file, "utf8")));
+    expect(tagged.length).toBeGreaterThan(10);
+    const missed = tagged.filter((file) => !folders.split(" ").includes(file.split("/")[0]) || !new RegExp(pattern, "m").test(readFileSync(file, "utf8")));
+    expect(missed).toEqual([]);
   });
 
   test("the sweep shards still run when the gate was skipped, unless a PR's verify screens stand in for them", () => {
@@ -88,12 +118,41 @@ describe("ci.yml and the main gate", () => {
   });
 
   test("the Web sweep check reads verify's screen shards when they stood in for the sweep", () => {
-    expect(jobs["web-sweep"]).toMatch(/^ {4}needs: \[main-gate, plan, sweep, verify-shard\]$/m);
+    expect(jobs["web-sweep"]).toMatch(/^ {4}needs: \[main-gate, ci, plan, sweep, verify-shard\]$/m);
     expect(jobs["web-sweep"]).toContain("node scripts/verify-ci.mjs sweep --dir verify-shards");
   });
 
-  test("a merge's own run on main doesn't share main's queue", () => {
-    expect(ci).toMatch(/^ {2}group: >-\n {4}\$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}\$\{\{ github\.event_name == 'push' && !startsWith\(github\.event\.head_commit\.message, 'chore\(release\): '\) && format\('-\{0\}', github\.sha\) \|\| ''/m);
+  // Releases wait for main's `ci` job, so nothing may make it wait for another commit's run.
+  test("on main each commit's run has its own group, and no job queues behind another commit's", () => {
+    expect(ci).toContain("\n    ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'push' && format('-{0}', github.sha) || '' }}\n");
+    for (const [id, body] of Object.entries(jobs)) expect(`${id}: ${/^ {4}concurrency:/m.test(body)}`).toBe(`${id}: false`);
+  });
+
+  // GitHub calls a job that ran out of time "cancelled", as it does one a newer commit replaced; a step's timeout is a failure.
+  test("a sweep shard that runs out of time fails by a step's limit, before the job's", () => {
+    const limits = [...jobs.sweep.matchAll(/^( +)timeout-minutes: (\d+)$/gm)].map(([, indent, minutes]) => ({ step: indent.length > 4, minutes: Number(minutes) }));
+    const steps = limits.filter((l) => l.step).reduce((sum, l) => sum + l.minutes, 0);
+    expect(limits.find((l) => !l.step).minutes).toBeGreaterThan(steps);
+    const sweeping = jobs.sweep.slice(jobs.sweep.indexOf("- name: Sweep screens\n"), jobs.sweep.indexOf("- name: Save Metro's cache"));
+    expect(sweeping).toMatch(/^ {8}timeout-minutes: 25$/m);
+  });
+
+  test("a cancelled sweep fails the check, never skips it", () => {
+    expect(jobs["web-sweep"]).toContain(`    if: \${{ always() && ${GATE} }}\n`);
+  });
+
+  test("main opens every screen on a timer, not after each merge", () => {
+    expect(ci).toMatch(/^ {2}schedule:\n {4}- cron: "\d+ [\d,]+ \* \* \*"$/m);
+    expect(jobs.plan).toContain("id: sweep\n        if: github.event_name != 'push'\n");
+    expect(jobs.plan).toContain("else\n            node scripts/sweep-plan.mjs --full\n");
+    expect(jobs["web-sweep"]).toContain(`if [ "$RUN" = "true" ]; then [ "$SWEEP" = "success" ]; else echo "Nothing to sweep."; fi\n`);
+    expect(jobs.sweep).toContain("restore-keys: ${{ github.ref != 'refs/heads/main' && format('metro-web-{0}-', runner.os) || '' }}\n");
+  });
+
+  test("a failed sweep of main posts to Google Chat, and a pull request's never does", () => {
+    const post = jobs["web-sweep"].slice(jobs["web-sweep"].indexOf("- name: Post main's failed sweep to Google Chat\n"));
+    expect(post).toContain("        if: failure() && github.event_name == 'schedule'\n");
+    expect(post).toContain("run: node scripts/chat-notify.mjs main-sweep\n");
   });
 
   test("no gated job is named like a required check", () => {

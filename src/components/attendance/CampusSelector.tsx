@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
-import { isOrgWideSubgroup, subgroupColour } from "../../../shared/rollcall";
+import { Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { isOrgWideSubgroup, subgroupColour, subgroupLabel } from "../../../shared/rollcall";
 import { CampusMark } from "@/components/CampusMark";
 import { FadeInView, stagger } from "@/components/ui";
-import { useAppTheme } from "@/theme";
+import { spokenState } from "@/components/ui/spokenState";
+import { typography, useAppTheme } from "@/theme";
 
 const CAMPUS_MARK = 40;
 
@@ -11,12 +12,14 @@ export function CampusSelector({
   selected,
   onSelect,
   labelOf,
+  showLabels = false,
   style,
 }: {
   subgroups: string[];
   selected: string | null;
   onSelect: (subgroup: string) => void;
   labelOf: (subgroup: string) => string;
+  showLabels?: boolean;
   style?: ViewStyle;
 }) {
   const t = useAppTheme();
@@ -31,13 +34,21 @@ export function CampusSelector({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={labelOf(sg)}
-              accessibilityState={{ selected: active }}
+              {...spokenState({ pressed: active })}
               onPress={() => onSelect(sg)}
               style={({ pressed }) => [styles.slot, pressed && { opacity: 0.7 }]}
             >
               <View style={[styles.ring, active && { borderColor: ringColour }]}>
                 <CampusMark campus={sg} circleDiameter={CAMPUS_MARK} />
               </View>
+              {showLabels ? (
+                <Text
+                  style={[typography.caption, { color: active ? t.text : t.muted, fontWeight: active ? "800" : "600" }]}
+                  numberOfLines={1}
+                >
+                  {subgroupLabel(sg)}
+                </Text>
+              ) : null}
             </Pressable>
           </FadeInView>
         );

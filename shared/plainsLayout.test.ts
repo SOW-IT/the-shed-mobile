@@ -19,6 +19,8 @@ const fingerprint = (text: string) => {
  */
 const replay = (map: PlainsMap) => {
   const field = newField(map, T0, 20261213);
+  // The hunt as it was before mini bosses came: they have their own tests (shared/plainsMinis.test.ts).
+  field.miniAt = null;
   const gates = PLAINS[map].portals;
   addFighter(field, newFighter("walker", { level: 50, exp: 0 }, arrivalSpot(map, gates[0].to), T0));
   addFighter(field, newFighter("hunter", { level: 50, exp: 0 }, arrivalSpot(map, gates.at(-1)?.to), T0, undefined, {}, [], "archer", [{ id: "doubleshot", level: 5 }]));
@@ -54,7 +56,7 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
   // The Caverns 3's corners are rock, and The Caverns 4's hollow's (docs/plains/plans/caverns/layouts.mjs), and cliffs
   // fill The Highlands 1's top left and bottom right and all four of The Highlands 2's, and The Lantern Camp's are
   // rock, and mesas cut off The Desert 3's: their own test below.
-  const ROCK_CORNERED: readonly PlainsMap[] = ["caverns3", "caverns4", "highlands1", "highlands2", "cavecamp", "desert3", "metro1", "metro2"];
+  const ROCK_CORNERED: readonly PlainsMap[] = ["caverns3", "caverns4", "highlands1", "highlands2", "cavecamp", "desert3", "metro1", "metro2", "cloudtop"];
   test.each(PLAINS_MAPS.filter((map) => !ROCK_CORNERED.includes(map)))("%s: you can walk to its edges and no further", (map) => {
     const { edges, blocks } = PLAINS[map].layout;
     const low = inBounds({ x: -FAR, z: -FAR }, map);

@@ -3,7 +3,6 @@ import {
   assignmentsOf,
   eventStaffYear,
   roleNeedsUniversity,
-  staffYearForDate,
   sydneyCalendarYear,
 } from "../shared/flow";
 import {
@@ -50,6 +49,8 @@ import {
 } from "./attendanceCounts";
 import { deleteRollCallOrder, rankingInputsChanged, scheduleRank } from "./rollCallOrder";
 import { calendarSyncConfigured } from "./googleCalendar";
+import { syncSowEvent } from "./sowEvents";
+import { yearsNow } from "./staffYear";
 import { deleteEventGuests } from "./eventGuests";
 import { EVENT_GUESTS_MAX } from "../shared/eventGuests";
 
@@ -290,7 +291,7 @@ export const subgroups = query({
   args: {},
   handler: async (ctx) => {
     if (!(await optionalProfile(ctx))) return [];
-    const year = staffYearForDate(new Date());
+    const { staffYear: year } = await yearsNow(ctx);
     const universities = await ctx.db
       .query("universities")
       .withIndex("by_year_and_name", (q) => q.eq("year", year))
@@ -392,6 +393,7 @@ export async function insertEvent(
     ...(eventRequestId ? { eventRequestId } : {}),
   });
   await startEventAttendanceCount(ctx, eventId);
+  await syncSowEvent(ctx, eventId);
   await logAttendanceAction(ctx, {
     actorEmail,
     entityType: "event",
@@ -443,6 +445,7 @@ export async function retimeEvent(
   if (changes.length === 0) return;
   const { name, dateStart, dateEnd } = eventFields;
   await ctx.db.patch("events", eventId, { name, dateStart, dateEnd });
+  await syncSowEvent(ctx, eventId);
   if (rankingInputsChanged(existing, { ...existing, dateStart })) {
     await scheduleRank(ctx, { _id: eventId, dateStart });
   }
@@ -491,6 +494,7 @@ export const update = mutation({
       weekly: weekly === undefined ? existing.weekly : weekly,
     });
     await ctx.db.patch("events", eventId, eventFields);
+    await syncSowEvent(ctx, eventId);
     if (rankingInputsChanged(existing, { ...existing, ...eventFields })) {
       await scheduleRank(ctx, { _id: eventId, dateStart: eventFields.dateStart });
     }
@@ -588,6 +592,7 @@ export async function deleteEvent(ctx: MutationCtx, actorEmail: string, eventId:
   await deleteEventAttendanceCount(ctx, eventId);
   await deleteRollCallOrder(ctx, eventId);
   await ctx.db.delete("events", eventId);
+  await syncSowEvent(ctx, eventId);
   await syncToGoogle(ctx, eventId);
   if (event.eventRequestId) {
     const request = await ctx.db.get("eventRequests", event.eventRequestId);

@@ -104,8 +104,11 @@ import {
   STANDS,
   standIn,
   towardCamera,
+  dungeonFrom,
+  isDungeonPlace,
 } from "./world";
 import { findPath } from "./worldPath";
+import { CLOSED_PLACES, isClosed } from "./closedPlaces";
 import { PLAINS_MAPS } from "./plains";
 
 describe("posAt", () => {
@@ -460,7 +463,7 @@ describe("takeToken", () => {
 describe("places and the pads between them", () => {
   test("every place has a title, and only the listed ones are places", () => {
     for (const place of PLACES) expect(PLACE_TITLES[place]).toMatch(/^The /);
-    expect(PLACES.map(placeName)).toEqual(["Garden", "Chapel", "Campfire", "Café", "Beach", "Library", "Plains 1", "Plains 2", "Plains 3", "Forest 1", "Forest 2", "Forest 3", "Beach 1", "Beach 2", "Highlands 1", "Highlands 2", "Highlands 3", "Ruins 1", "Ruins 2", "Ruins 3", "Mountains 1", "Mountains 2", "Mountains 3", "Desert 1", "Desert 2", "Desert 3", "Outpost", "Caverns 1", "Caverns 2", "Caverns 3", "Caverns 4", "Lantern Camp", "Metro 1", "Metro 2", "Metro 3", "Metro 4"]);
+    expect(PLACES.map(placeName)).toEqual(["Garden", "Chapel", "Campfire", "Café", "Beach", "Library", "Plains 1", "Plains 2", "Plains 3", "Forest 1", "Forest 2", "Forest 3", "Beach 1", "Beach 2", "Highlands 1", "Highlands 2", "Highlands 3", "Ruins 1", "Ruins 2", "Ruins 3", "Mountains 1", "Mountains 2", "Mountains 3", "Desert 1", "Desert 2", "Desert 3", "Outpost", "Caverns 1", "Caverns 2", "Caverns 3", "Caverns 4", "Lantern Camp", "Metro 1", "Metro 2", "Metro 3", "Metro 4", "Cloudtop", "Sunken Temple", "Café Cellar", "Dark Quarry", "Terraces 1", "Terraces 2", "Terraces 3", "Terraces 4"]);
     expect(placeName("home")).toBe("Home");
     expect(isPlace("chapel")).toBe(true);
     expect(isPlace("moon")).toBe(false);
@@ -509,7 +512,7 @@ describe("places and the pads between them", () => {
       ruins1: ["highlands2", "ruins2"],
       ruins2: ["outpost", "ruins1", "ruins3"],
       ruins3: ["ruins2"],
-      mountains1: ["mountains2", "outpost"],
+      mountains1: ["cloudtop", "mountains2", "outpost"],
       mountains2: ["mountains1", "mountains3"],
       mountains3: ["caverns1", "desert1", "mountains2"],
       desert1: ["desert2", "mountains3"],
@@ -525,8 +528,16 @@ describe("places and the pads between them", () => {
       metro2: ["metro1", "metro3"],
       metro3: ["metro2", "metro4"],
       metro4: ["metro3"],
+      cloudtop: ["mountains1"],
+      temple: ["outpost"],
+      cellar: ["cafe"],
+      quarry: ["cavecamp"],
+      terraces1: ["terraces2"],
+      terraces2: ["terraces1", "terraces3"],
+      terraces3: ["terraces2", "terraces4"],
+      terraces4: ["terraces3"],
     });
-    for (const place of PLACES.filter((p) => p !== "beach")) {
+    for (const place of PLACES.filter((p) => p !== "beach" && !isDungeonPlace(p))) {
       for (const pad of PORTALS[place]) expect(PORTALS[pad.to].some((back) => back.to === place)).toBe(true);
     }
   });
@@ -552,6 +563,17 @@ describe("places and the pads between them", () => {
     expect(canTeleport("plains2", HOME)).toBe(false);
     expect(canTeleport("plains1", "plains1")).toBe(false);
     expect([...FIELD_PLACES]).toEqual([...PLAINS_MAPS]);
+    // The party dungeons are walked into with a party.
+    for (const map of PLAINS_MAPS) if (!isClosed(map)) expect(canTeleport("garden", map), map).toBe(!isDungeonPlace(map));
+  });
+
+  test("a map that isn't open yet can't be teleported to, from anywhere: The Blossom Terraces (Fable on #1090)", () => {
+    expect([...CLOSED_PLACES]).toEqual(["terraces1", "terraces2", "terraces3", "terraces4"]);
+    for (const to of ["terraces1", "terraces2", "terraces3", "terraces4"] as const) for (const from of [...PLACES, HOME, BACKYARD] as const) expect(canTeleport(from, to), `${from} to ${to}`).toBe(false);
+  });
+
+  test("no gate leads from an open map to a closed one", () => {
+    for (const from of PLACES) if (!isClosed(from)) for (const pad of PORTALS[from]) expect(isClosed(pad.to), `${from} to ${pad.to}`).toBe(false);
   });
 
   test("you can only travel along a pad, or jump to the Garden or home from anywhere, and The Plains 1 goes where the Garden does for older apps", () => {
@@ -602,10 +624,14 @@ describe("places and the pads between them", () => {
     expect(canTravel("highlands1", "highlands3", "garden")).toBe(false);
   });
 
+  test("The Outpost leads down to the temple, The Café to its cellar and The Lantern Camp to the quarry; nowhere else leads to a dungeon", () => {
+    expect([dungeonFrom("outpost"), dungeonFrom("cafe"), dungeonFrom("cavecamp"), dungeonFrom("garden")]).toEqual(["temple", "cellar", "quarry", null]);
+  });
+
   test("you arrive on the pad that leads back, facing into the room", () => {
     const middle = { x: 0, z: (WALK_BOUNDS.minZ + WALK_BOUNDS.maxZ) / 2 };
     let pairs = 0;
-    for (const from of PLACES.filter((p) => p !== "beach")) {
+    for (const from of PLACES.filter((p) => p !== "beach" && !isDungeonPlace(p))) {
       for (const pad of PORTALS[from]) {
         const label = `${from} to ${pad.to}`;
         const spot = arrivalSpot(from, pad.to);
@@ -625,7 +651,7 @@ describe("places and the pads between them", () => {
         pairs++;
       }
     }
-    expect(pairs).toBe(74);
+    expect(pairs).toBe(82);
   });
 
   test("from the Campfire you land on the Chapel's Campfire pad on its right, facing west", () => {

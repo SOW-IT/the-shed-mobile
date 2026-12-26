@@ -1,16 +1,18 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { type ReactNode, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   type FollowRow,
   type PeopleRow,
   type PeopleSortKey,
-  type Pill,
   type WeeklyBlock,
 } from "../../../shared/weeklyInsightsView";
 import { togglePicked } from "../../../shared/churches";
 import { keyed } from "@/lib/listKeys";
-import { Avatar, Btn, ReadableColumn, ScrollCap, SearchField } from "@/components/ui";
+import { CategoryPill, Panel, PersonRow, SectionLabel } from "@/components/attendance/InsightsRows";
+import { TwigRoll } from "@/components/attendance/TwigRoll";
+import { spokenState } from "@/components/ui/spokenState";
+import { Avatar, Btn, ScrollCap, SearchField } from "@/components/ui";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 
 type Block<T extends WeeklyBlock["type"]> = Extract<WeeklyBlock, { type: T }>;
@@ -18,108 +20,6 @@ type Block<T extends WeeklyBlock["type"]> = Extract<WeeklyBlock, { type: T }>;
 const PAGE = 40;
 
 const LIST_HEIGHT = 380;
-
-function CategoryPill({ pill }: { pill: Pill }) {
-  return (
-    <View style={[styles.pill, { backgroundColor: `${pill.colour}22` }]}>
-      <View style={[styles.dot, { backgroundColor: pill.colour }]} />
-      <Text style={[typography.caption, { color: pill.colour, fontWeight: "700" }]} numberOfLines={1}>
-        {pill.label}
-      </Text>
-    </View>
-  );
-}
-
-function Panel({ title, icon, trailing, children }: { title: string; icon?: string; trailing?: ReactNode; children: ReactNode }) {
-  const t = useAppTheme();
-  return (
-    <View style={[styles.panel, { backgroundColor: t.card }, t.surfaceEdge]}>
-      <View style={styles.panelHeader}>
-        {icon ? (
-          <Ionicons
-            name={(icon in Ionicons.glyphMap ? icon : "list-outline") as keyof typeof Ionicons.glyphMap}
-            size={18}
-            color={t.primary}
-          />
-        ) : null}
-        <Text style={[typography.headline, { color: t.text, flex: 1 }]}>{title}</Text>
-        {trailing}
-      </View>
-      {children}
-    </View>
-  );
-}
-
-function PersonRow({
-  name,
-  photo,
-  pill,
-  badge,
-  dimmed,
-  lines,
-  trailing,
-  warning,
-  onPress,
-}: {
-  name: string;
-  photo?: string | null;
-  pill: Pill;
-  badge?: Pill;
-  dimmed?: boolean;
-  lines: string[];
-  trailing?: string;
-  warning?: string;
-  onPress?: () => void;
-}) {
-  const t = useAppTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Open ${name}`}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.personRow,
-        { borderTopColor: t.separator },
-        dimmed && styles.dimmed,
-        pressed && { opacity: 0.7 },
-      ]}
-    >
-      <Avatar photo={photo ?? null} name={name} size={40} />
-      <View style={{ flex: 1, gap: 3 }}>
-        <View style={styles.nameLine}>
-          <Text style={[typography.headline, { color: t.text, flexShrink: 1 }]} numberOfLines={1}>
-            {name}
-          </Text>
-          <CategoryPill pill={pill} />
-          {badge ? <CategoryPill pill={badge} /> : null}
-        </View>
-        {keyed(lines, (line) => line).map(({ item: line, key }) => (
-          <Text key={key} style={[typography.caption, { color: t.muted }]} numberOfLines={2}>
-            {line}
-          </Text>
-        ))}
-        {warning ? (
-          <Text style={[typography.caption, { color: t.warning, fontWeight: "700" }]}>{warning}</Text>
-        ) : null}
-      </View>
-      {trailing ? (
-        <Text style={[typography.caption, { color: t.text, fontWeight: "800" }]}>{trailing}</Text>
-      ) : null}
-    </Pressable>
-  );
-}
-
-function SectionLabel({ title, count }: { title: string; count: number }) {
-  const t = useAppTheme();
-  return (
-    <View style={[styles.sectionLabel, { borderBottomColor: t.separator }]}>
-      <Text style={[styles.sectionTitle, { color: t.text }]} numberOfLines={1}>
-        {title}
-      </Text>
-      <Text style={[styles.sectionCount, { color: t.faint }]}>{count}</Text>
-    </View>
-  );
-}
 
 const SORT_DIRECTION: Record<PeopleSortKey, 1 | -1> = { pct: -1, name: 1, last: -1 };
 
@@ -172,7 +72,7 @@ function PeopleList({ block, onOpen }: { block: Block<"people">; onOpen?: (key: 
     >
       {block.subtitle ? <Text style={[typography.caption, { color: t.muted }]}>{block.subtitle}</Text> : null}
       <SearchField value={search} onChangeText={searchFor} placeholder="Search by name" />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+      <View style={styles.chipRow}>
         {block.filters.map((f) => {
           const on = chips.includes(f.key);
           const colour = f.colour ?? t.warning;
@@ -180,7 +80,7 @@ function PeopleList({ block, onOpen }: { block: Block<"people">; onOpen?: (key: 
             <Pressable
               key={f.key}
               accessibilityRole="button"
-              accessibilityState={{ selected: on }}
+              {...spokenState({ pressed: on })}
               onPress={() => toggle(f.key)}
               style={[styles.chip, { borderColor: on ? colour : t.separator, backgroundColor: on ? `${colour}22` : t.card }]}
             >
@@ -189,14 +89,14 @@ function PeopleList({ block, onOpen }: { block: Block<"people">; onOpen?: (key: 
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
       <View style={styles.sortRow}>
         <Text style={[typography.caption, { color: t.muted }]}>Sort</Text>
         {block.sorts.map((s) => (
           <Pressable
             key={s.key}
             accessibilityRole="button"
-            accessibilityState={{ selected: sort === s.key }}
+            {...spokenState({ pressed: sort === s.key })}
             onPress={() => setSort(s.key)}
             style={[styles.sortChip, { backgroundColor: sort === s.key ? t.primarySoft : "transparent" }]}
           >
@@ -256,7 +156,6 @@ function FollowUpGroups({
   const t = useAppTheme();
   const total = block.groups.reduce((n, g) => n + g.people.length, 0);
   return (
-    <ReadableColumn maxWidth={640}>
       <Panel
         title={block.title}
         icon={block.icon}
@@ -287,77 +186,6 @@ function FollowUpGroups({
           </ScrollCap>
         )}
       </Panel>
-    </ReadableColumn>
-  );
-}
-
-// Insights → TWIG → Absences: one row per TWIG, newest first, that opens to
-// the campus leaders who were away, in their groups. Reasons are short labels
-// ("Declined"); what a leader wrote stays with them and HR.
-function TwigAbsenceList({
-  block,
-  onOpen,
-}: {
-  block: Block<"twigAbsences">;
-  onOpen?: (key: string, subgroup?: string) => void;
-}) {
-  const t = useAppTheme();
-  const [open, setOpen] = useState<string[]>(() => block.twigs.slice(0, 1).map((twig) => twig.key));
-  return (
-    <ReadableColumn maxWidth={640}>
-      <Panel
-        title={block.title}
-        icon={block.icon}
-        trailing={<Text style={[typography.caption, { color: t.muted }]}>{block.twigs.length}</Text>}
-      >
-        {block.twigs.length === 0 ? (
-          <Text style={[typography.caption, { color: t.muted, paddingVertical: spacing.md }]}>{block.emptyText}</Text>
-        ) : (
-          block.twigs.map((twig) => {
-            const expanded = open.includes(twig.key);
-            return (
-              <View key={twig.key} style={[styles.twigRow, { borderBottomColor: t.separator }]}>
-                <Pressable
-                  onPress={() => setOpen((keys) => togglePicked(keys, twig.key))}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${twig.title}: ${twig.subtitle}`}
-                  accessibilityState={{ expanded }}
-                  aria-expanded={expanded}
-                  style={({ pressed }) => [styles.twigHeader, pressed && { opacity: 0.7 }]}
-                >
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={[typography.body, { color: t.text, fontWeight: "700" }]}>{twig.title}</Text>
-                    <Text style={[typography.caption, { color: t.muted }]}>{twig.subtitle}</Text>
-                  </View>
-                  <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={t.faint} />
-                </Pressable>
-                {expanded
-                  ? twig.groups.map((group) => (
-                      <View key={group.key}>
-                        <SectionLabel title={group.title} count={group.people.length} />
-                        {group.people.length === 0 ? (
-                          <Text style={[typography.caption, { color: t.faint, paddingVertical: spacing.xs }]}>Nobody</Text>
-                        ) : (
-                          group.people.map((p: FollowRow) => (
-                            <PersonRow
-                              key={p.key}
-                              name={p.name}
-                              photo={p.photo}
-                              pill={p.category}
-                              lines={[p.reason]}
-                              onPress={() => onOpen?.(p.key, p.subgroup)}
-                            />
-                          ))
-                        )}
-                      </View>
-                    ))
-                  : null}
-              </View>
-            );
-          })
-        )}
-      </Panel>
-    </ReadableColumn>
   );
 }
 
@@ -368,6 +196,8 @@ export function renderWeeklyBlock(
     onOpenPerson?: (personKey: string, subgroup?: string) => void;
     onEditMember?: (memberId: string) => void;
     onOpenLink?: (link: string) => void;
+    onInfo: (info: { title: string; body: string }) => void;
+    width: number;
     colours: ReturnType<typeof useAppTheme>;
   }
 ): ReactNode {
@@ -378,7 +208,7 @@ export function renderWeeklyBlock(
     case "followUpGroups":
       return <FollowUpGroups key={key} block={block} onOpen={ctx.onOpenPerson} />;
     case "twigAbsences":
-      return <TwigAbsenceList key={key} block={block} onOpen={ctx.onOpenPerson} />;
+      return <TwigRoll key={key} block={block} width={ctx.width} onInfo={ctx.onInfo} onOpen={ctx.onOpenPerson} />;
     case "memberHeader":
       return (
         <View key={key} style={[styles.panel, styles.header, { backgroundColor: t.card }, t.surfaceEdge]}>
@@ -488,31 +318,10 @@ export function renderWeeklyBlock(
 }
 
 const styles = StyleSheet.create({
-  twigRow: { borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: spacing.xs },
-  twigHeader: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.sm, minHeight: 44 },
   panel: { borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
-  panelHeader: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   header: { alignItems: "center", gap: spacing.sm },
-  pill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radius.full,
-    alignSelf: "flex-start",
-  },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  dimmed: { opacity: 0.55 },
-  personRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  nameLine: { flexDirection: "row", alignItems: "center", gap: spacing.xs, flexWrap: "wrap" },
-  chipRow: { gap: spacing.xs, paddingVertical: 2 },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
   chip: {
     flexDirection: "row",
     alignItems: "center",
@@ -524,15 +333,6 @@ const styles = StyleSheet.create({
   },
   sortRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs, flexWrap: "wrap" },
   sortChip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.full },
-  sectionLabel: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: spacing.sm,
-    marginTop: spacing.md,
-    paddingBottom: spacing.xs,
-  },
-  sectionTitle: { flex: 1, fontSize: 13, fontWeight: "700", letterSpacing: -0.05 },
-  sectionCount: { fontSize: 13, fontWeight: "600" },
   empty: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.md },
   kv: {
     flexDirection: "row",

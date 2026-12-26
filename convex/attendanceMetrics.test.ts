@@ -87,10 +87,10 @@ describe("attendanceMetrics", () => {
 
   test("daily rebuild in the prefill window schedules SOW for current and incoming years", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-09-30T11:00:00Z"));
+    vi.setSystemTime(Date.UTC(YEAR - 1, 8, 30, 11));
     const { t } = await setup();
     const admin = asUser(t, ADMIN);
-    for (const year of [2026, 2027]) {
+    for (const year of [YEAR - 1, YEAR]) {
       await admin.mutation(api.admin.upsertUniversity, { year, name: USYD });
     }
     await t.mutation(internal.attendanceMetrics.recomputeAll, {});
@@ -100,7 +100,7 @@ describe("attendanceMetrics", () => {
     const scheduled = jobs
       .filter((j) => j.name === "attendanceMetrics:recomputeSubgroup")
       .map((j) => j.args[0] as { subgroup: string; staffYear?: number });
-    for (const year of [2026, 2027]) {
+    for (const year of [YEAR - 1, YEAR]) {
       expect(scheduled).toContainEqual({ subgroup: SOW_SUBGROUP, staffYear: year });
     }
     expect(scheduled.some((j) => j.subgroup === USYD)).toBe(true);
@@ -190,7 +190,7 @@ describe("attendanceMetrics", () => {
     expect(attendance).toHaveLength(1);
   });
 
-  test("recomputeAll (daily cron entry) rebuilds SOW and every campus, for older apps", async () => {
+  test("recomputeAll rebuilds SOW and every campus when run by hand", async () => {
     const { t } = await setup();
     await expect(
       t.mutation(internal.attendanceMetrics.recomputeAll, {})
@@ -220,6 +220,23 @@ describe("attendanceMetrics", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  test("a nightly run rebuilds SOW, and the campuses only the night before the backup the BigQuery reports load", async () => {
+    const { t } = await setup();
+    const seen = new Set<string>();
+    const rebuiltAt = async (night: string) => {
+      vi.setSystemTime(new Date(night));
+      await t.mutation(internal.attendanceMetrics.recomputeAll, { nightly: true, staffYear: YEAR });
+      const jobs = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+      const fresh = jobs.filter((j) => j.name === "attendanceMetrics:recomputeSubgroup" && !seen.has(j._id));
+      fresh.forEach((j) => seen.add(j._id));
+      return fresh.map((j) => (j.args[0] as { subgroup: string }).subgroup);
+    };
+    // The cron runs at 16:06 UTC; the backup is on Sundays at 15:17 UTC (convex-backup.yml).
+    expect(await rebuiltAt("2027-03-05T16:06:00Z")).toEqual([SOW_SUBGROUP]);
+    expect(await rebuiltAt("2027-03-06T16:06:00Z")).toEqual(expect.arrayContaining([SOW_SUBGROUP, USYD]));
+    expect(await rebuiltAt("2027-03-07T16:06:00Z")).toEqual([SOW_SUBGROUP]);
   });
 
   test("a nightly run still rebuilds where nightly jobs aren't paused", async () => {

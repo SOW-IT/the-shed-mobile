@@ -1,9 +1,11 @@
 import { memo, type ReactNode } from "react";
-import { StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "react-native";
+import { Image, StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "react-native";
 import Reanimated, { useAnimatedStyle, useDerivedValue, type AnimatedStyle } from "react-native-reanimated";
-import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompOf, topHp, type MoveKind } from "@shared/plains";
+import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompBandOf, stompOf, topHp, type MoveKind, isMiniKind } from "@shared/plains";
 import type { SeenMonster } from "@shared/plainsRoom";
 import { garden, hud, plains as colours } from "../palette";
+import { MonsterLight, moodArtOf, moodPicture, useDusk, useLitBody, useMood } from "./Mood";
+import { warned } from "./warned";
 import { FOOT_SHADE, MONSTER_ART as ART, type EyeSpot } from "./plainsArt";
 import { TILT } from "./plainsCamera";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
@@ -16,13 +18,13 @@ type Gait = (typeof MONSTERS)[keyof typeof MONSTERS]["gait"];
 export type MonsterMotion = { lift: number; glide: number; tilt: number; ring: number; high: number; flap: number; /** On a dark map: how solid its body is drawn, and its level and HP bar. */ seen?: number; named?: number; stomp?: number | null; windup?: number | null; flown?: number | null };
 
 /** `moveKind` and `flightMs`: the pose of the move it is making, when that isn't its one move (a boss's, or a star's throw). */
-type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; hp: number; /** Its top HP as the room sent it (`topHp` reads a room that sent none). */ top?: number; stomp: number | null; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean; /** Its level in light letters, for a dark map. */ pale?: boolean; moveKind?: MoveKind; flightMs?: number; /** Drawn otherwise than standing (The Caverns' monsters). */ state?: MonsterState | null; /** Its id: its HP bar lends what it shows to its corpse's. */ barKey?: number; /** A corpse's: `hp` is the share its bar shows this frame, drawn as given. */ barStill?: boolean };
+type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; hp: number; /** Its top HP as the room sent it (`topHp` reads a room that sent none). */ top?: number; stomp: number | null; /** Its second beat in a row. */ stompAgain?: boolean; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean; /** Its level in light letters, for a dark map. */ pale?: boolean; moveKind?: MoveKind; flightMs?: number; /** Drawn otherwise than standing (The Caverns' monsters). */ state?: MonsterState | null; /** Its id: its HP bar lends what it shows to its corpse's. */ barKey?: number; level?: number; /** A corpse's: `hp` is the share its bar shows this frame, drawn as given. */ barStill?: boolean };
 
 /**
  * "buried": a mole under ground, drawn as its mound with no level or HP bar; "curled": a boulder bug rolled up for its
  * roll; "back": a boulder bug rolled out, on its back; "asleep": a pale newt sleeping in the light, with a "z" over it.
  */
-export type MonsterState = "buried" | "curled" | "back" | "asleep";
+export type MonsterState = "buried" | "curled" | "back" | "asleep" | "sealed";
 
 const HIT_OPACITY = 0.55;
 const INCH_STRETCH = 0.2;
@@ -96,7 +98,7 @@ export const MonsterArt = memo(function MonsterArt({ lift, glide, tilt = 0, high
   const width = artWidth(still.kind, flying, still.k);
   const height = width * ART[still.kind].aspect;
   const pose = poseOf(spec.gait, posedMove(still), still.flightMs ?? spec.move?.flightMs ?? 0, still.k, height, still.right, still.stomp, still.windup ?? null, still.flown ?? null, flying, { lift, glide, tilt, ring: ring ?? 1, high, flap }, diveStyleOf(spec.move), still.hit);
-  return <MonsterBody {...still} target={ring !== null ? <Target width={width} height={height} pose={pose} /> : null} pose={{ body: pose.body, shadow: shadowStyle(pose.shadowSize, pose.seen), label: labelStyle(pose.labelLift, pose.named) }} />;
+  return <MonsterBody {...still} target={ring !== null ? <Target width={width} height={height} pose={pose} /> : null} pose={{ body: pose.body, frame: pose.body, shadow: shadowStyle(pose.shadowSize, pose.seen), label: labelStyle(pose.labelLift, pose.named) }} />;
 });
 
 const SOME_EYES: EyeSpot = { x: 0.5, y: 0.38, gap: 0.08 };
@@ -117,7 +119,7 @@ const DarkEyes = ({ k, width, height, spot, posed }: { k: number; width: number;
   );
 };
 
-export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked, eyes = false, ...still }: MonsterStill & { locked: boolean; eyes?: boolean; motion: { readonly value: MonsterMotion } }) {
+export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked, eyes = false, id, ...still }: MonsterStill & { locked: boolean; eyes?: boolean; /** Whose light to draw on it, on a map with a mood. */ id?: number; motion: { readonly value: MonsterMotion } }) {
   const spec = MONSTERS[still.kind];
   const { gait } = spec;
   const moveKind = posedMove(still);
@@ -141,14 +143,14 @@ export const MovingMonsterArt = memo(function MovingMonsterArt({ motion, locked,
   const label = useAnimatedStyle(() => labelStyle(labelLift.value, named.value));
   return (
     <>
-      <MonsterBody {...still} target={locked ? <MovingTarget width={artWidth(still.kind, flying, k)} height={height} posed={posed} /> : null} pose={{ body, shadow, label }} />
+      <MonsterBody {...still} target={locked ? <MovingTarget width={artWidth(still.kind, flying, k)} height={height} posed={posed} /> : null} pose={{ body, frame: body, shadow, label }} id={id} />
       {/* Under ground a mole has no eyes to see, only its mound. */}
       {eyes && still.state !== "buried" ? <DarkEyes k={k} width={artWidth(still.kind, flying, k)} height={height} spot={ART[still.kind].eyes ?? SOME_EYES} posed={posed} /> : null}
     </>
   );
 });
 
-type Moved = { body: AnimatedStyle<ImageStyle>; shadow: AnimatedStyle<ImageStyle>; label: AnimatedStyle<ViewStyle> };
+type Moved = { body: AnimatedStyle<ImageStyle>; /** The same, for a view round the picture. */ frame: AnimatedStyle<ViewStyle>; shadow: AnimatedStyle<ImageStyle>; label: AnimatedStyle<ViewStyle> };
 
 type TargetSize = { width: number; height: number };
 
@@ -170,26 +172,49 @@ const MovingTarget = ({ width, height, posed }: TargetSize & { posed: { readonly
 const stateArt = (kind: SeenMonster["kind"], state: MonsterState | null) => {
   const art = ART[kind];
   if (state === "buried") return art.buried ?? art.source;
+  if (state === "sealed") return art.sealed ?? art.source;
   if (state === "curled") return art.curled ?? art.source;
   return state === "back" ? art.dying : art.source;
 };
 
-const MonsterBody = ({ k, kind, hit, hp, top, stomp, bare = false, flying = false, pale = false, state = null, barKey, barStill = false, target, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { target: ReactNode; pose: Moved }) => {
+/** The drum panda's second beat: a band round it, clear in the middle, filling outwards as it winds up. */
+const StompBand = ({ k, inner, outer, stomp }: { k: number; inner: number; outer: number; stomp: number }) => {
+  const ring = (to: number, style: ViewStyle) => <View style={[{ position: "absolute", left: -to * k, top: -to * k, width: to * 2 * k, height: to * 2 * k, borderRadius: to * k, borderWidth: (to - inner) * k, borderColor: colours.stompFill, transform: [{ scaleY: TILT }] }, style]} />;
+  const edge = (at: number) => <View style={{ position: "absolute", left: -at * k, top: -at * k, width: at * 2 * k, height: at * 2 * k, borderRadius: at * k, borderWidth: 2.5, borderColor: colours.stompRing, transform: [{ scaleY: TILT }] }} />;
+  return (
+    <View testID="plains-stomp-band">
+      {ring(outer, {})}
+      {ring(inner + (outer - inner) * Math.max(0.1, stomp), {})}
+      {edge(inner)}
+      {edge(outer)}
+    </View>
+  );
+};
+
+const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, stompAgain = false, bare = false, flying = false, pale = false, state = null, barKey, barStill = false, target, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { target: ReactNode; id?: number; pose: Moved }) => {
   const spec = MONSTERS[kind];
   const art = ART[kind];
   const winged = flyingArt(kind, flying);
-  const source = winged ? (art.flying ?? art.source) : stateArt(kind, state);
+  const mood = useMood();
+  const dusk = useDusk();
+  const litArt = moodArtOf(mood, kind);
+  const source = useLitBody(litArt, moodPicture(mood, kind, { right, flying: winged, dying: state === "back" }) ?? (winged ? (art.flying ?? art.source) : stateArt(kind, state)));
   const boss = isBossKind(kind);
+  const named = boss || isMiniKind(kind);
+  const title = named ? `${spec.name} Lv. ${level ?? spec.level}` : `Lv. ${level ?? spec.level}`;
   const width = artWidth(kind, flying, k);
   const height = width * art.aspect;
-  const stompWidth = (stompOf(kind)?.radius ?? STOMP_RADIUS) * 2 * k;
+  const band = stompBandOf(kind, stompAgain);
+  const stompWidth = (band?.outer ?? stompOf(kind)?.radius ?? STOMP_RADIUS) * 2 * k;
   const stompHeight = stompWidth * TILT;
   return (
     <>
-      {stomp !== null ? (
+      {stomp !== null && band ? <StompBand k={k} inner={band.inner} outer={band.outer} stomp={stomp} /> : null}
+      {stomp !== null && !band ? (
         <View
           style={[
             styles.stompRing,
+            warned.edge,
             {
               left: -stompWidth / 2,
               top: -stompHeight / 2,
@@ -203,6 +228,7 @@ const MonsterBody = ({ k, kind, hit, hp, top, stomp, bare = false, flying = fals
           <View
             style={[
               styles.stompFill,
+              warned.fill,
               {
                 width: stompWidth * Math.max(0.1, stomp),
                 height: stompHeight * Math.max(0.1, stomp),
@@ -210,11 +236,19 @@ const MonsterBody = ({ k, kind, hit, hp, top, stomp, bare = false, flying = fals
               },
             ]}
           />
+          <View style={[warned.line, { borderRadius: stompWidth / 2 }]} />
         </View>
       ) : null}
       {target}
       <Reanimated.Image testID="plains-monster-shadow" source={FOOT_SHADE} resizeMode="stretch" style={[styles.shadow, { left: -width * 0.59, top: -width * 0.14, width: width * 1.18, height: width * 0.28 }, pose.shadow]} />
-      <Reanimated.Image source={source} style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.body]} />
+      {mood && id !== undefined && litArt ? (
+        <Reanimated.View style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.frame]}>
+          <Image source={source} style={styles.fill} />
+          <MonsterLight mood={mood} id={id} art={litArt} right={right} flying={winged} />
+        </Reanimated.View>
+      ) : (
+        <Reanimated.Image source={source} style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.body]} />
+      )}
       {state === "asleep" ? (
         <Text style={[styles.sleep, pale && styles.pale, { left: width * 0.1, top: -height - 14 }]} testID="plains-monster-asleep">
           z z
@@ -222,8 +256,14 @@ const MonsterBody = ({ k, kind, hit, hp, top, stomp, bare = false, flying = fals
       ) : null}
       {bare || state === "buried" ? null : (
         <Reanimated.View style={[styles.label, pose.label]}>
-          <Text style={[styles.monsterLevel, boss && styles.bossLevel, pale && styles.pale, { left: boss ? -70 : -40, top: -height - 30 }]}>{boss ? `${spec.name} Lv. ${spec.level}` : `Lv. ${spec.level}`}</Text>
-          <HpBar k={k} top={-height - 30 + LABEL_TO_HP_BAR} share={hpShare(hp, topHp(kind, top))} boss={boss} monster={barKey} still={barStill} />
+          {dusk ? (
+            <View style={[styles.plated, { left: named ? -90 : -40, top: -height - 30, width: named ? 180 : 80 }]}>
+              <Text style={[styles.plate, named && styles.bossPlate]} numberOfLines={1}>{title}</Text>
+            </View>
+          ) : (
+            <Text style={[styles.monsterLevel, named && styles.bossLevel, pale && styles.pale, { left: named ? -100 : -40, top: -height - 30 }]}>{title}</Text>
+          )}
+          {state === "sealed" && hp >= topHp(kind, top) ? null : <HpBar k={k} top={-height - 30 + LABEL_TO_HP_BAR} share={hpShare(hp, topHp(kind, top))} boss={boss} mini={isMiniKind(kind)} monster={barKey} still={barStill} />}
         </Reanimated.View>
       )}
     </>
@@ -231,13 +271,19 @@ const MonsterBody = ({ k, kind, hit, hp, top, stomp, bare = false, flying = fals
 };
 
 const styles = StyleSheet.create({
+  fill: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
   stompRing: { position: "absolute", borderWidth: 2.5, borderColor: colours.stompRing, backgroundColor: colours.stompFill, alignItems: "center", justifyContent: "center" },
   stompFill: { backgroundColor: colours.stompFill },
   lockRing: { position: "absolute", borderWidth: 3.5, borderColor: colours.lock, backgroundColor: colours.lockGlow },
   lockArrow: { position: "absolute", width: 0, height: 0, borderLeftWidth: 9, borderRightWidth: 9, borderTopWidth: 12, borderLeftColor: "transparent", borderRightColor: "transparent", borderTopColor: colours.lock },
   monsterLevel: { position: "absolute", width: 80, textAlign: "center", color: garden.ink, fontSize: 10, fontWeight: "900", textShadowColor: colours.labelLight, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 1 },
   pale: { color: hud.card, textShadowColor: colours.textShadow, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 },
-  bossLevel: { width: 140, fontSize: 11 },
+  plated: { position: "absolute", alignItems: "center" },
+  plate: { overflow: "hidden", paddingHorizontal: 4, borderRadius: 5, color: hud.card, backgroundColor: colours.moodPlate, fontSize: 10, fontWeight: "900" },
+  bossPlate: { fontSize: 11 },
+  // Wide enough for "Big Horned Mushroom Lv. 12" on one line: a second would be under the HP bar. Not `numberOfLines`,
+  // which on web is no wider than its parent, and that has no width.
+  bossLevel: { width: 200, fontSize: 11 },
   shadow: { position: "absolute" },
   label: { position: "absolute", left: 0, top: 0 },
   eyes: { position: "absolute" },

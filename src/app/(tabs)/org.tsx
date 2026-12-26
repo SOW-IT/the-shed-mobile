@@ -15,8 +15,10 @@ import { radius, spacing, typography, useAppTheme } from "@/theme";
 import { ChromeScreen } from "@/components/ChromeScreen";
 import { FilterChip, FilterRow, FilterSummary, NoMatches } from "@/components/FilterChips";
 import { OrgSearchResults, type OrgSearchResult } from "@/components/OrgSearchResults";
+import { SignInPrompt } from "@/components/SignInPrompt";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useHeldValue } from "@/hooks/useHeldValue";
+import { useSignedOut } from "@/hooks/useSignedOut";
 import {
   Avatar,
   FadeInView,
@@ -37,7 +39,9 @@ const SEARCH_DEBOUNCE_MS = 250;
 // a stripe width kept in the stylesheet, so the stripe came out 1pt wide.
 const STRIPE = 4;
 
-type Focus = { email: string; name: string | null };
+// The chart names people by email for staff and by id for everyone else, so a
+// focus only holds while the viewer stays on the same side of that.
+type Focus = { email: string; name: string | null; byStaff: boolean };
 
 const Person = ({
   person,
@@ -86,10 +90,13 @@ export default function OrgChartScreen() {
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
-  const [focus, setFocus] = useState<Focus | null>(null);
+  const [savedFocus, setFocus] = useState<Focus | null>(null);
+  const isStaff = !!useQuery(api.directory.me)?.profile;
+  const focus = savedFocus?.byStaff === isStaff ? savedFocus : null;
+  const signedOut = useSignedOut();
   const chart = useQuery(
     api.directory.orgChart,
-    selectedYear === null ? {} : { year: selectedYear }
+    signedOut ? "skip" : selectedYear === null ? {} : { year: selectedYear }
   );
   const settledSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
   const searchingAllYears = isOrgSearchQuery(search);
@@ -103,6 +110,13 @@ export default function OrgChartScreen() {
   );
   const found = held && refinesOrgSearch(search, held.query) ? held.found : undefined;
 
+  if (signedOut) {
+    return (
+      <ChromeScreen header={{ title: "People", icon: "people-outline" }}>
+        <SignInPrompt what="page" />
+      </ChromeScreen>
+    );
+  }
   if (!chart) {
     return (
       <ChromeScreen>
@@ -121,7 +135,7 @@ export default function OrgChartScreen() {
   };
   const openResult = (result: OrgSearchResult) => {
     setSelectedYear(result.year);
-    setFocus({ email: result.email, name: result.name });
+    setFocus({ email: result.email, name: result.name, byStaff: isStaff });
     setPicked([]);
     setSearch("");
   };

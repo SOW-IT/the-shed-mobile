@@ -1,5 +1,7 @@
+// @module-tag simulation
 import { describe, expect, test } from "vitest";
 import { SCORE_LIMITS } from "../../../shared/games";
+import { GUN_DROPS } from "./shooterTuning";
 import {
   bigShare,
   bulletSpeed,
@@ -12,7 +14,7 @@ import {
   newShooter,
   PATTERN_FROM,
   patternsAt,
-  playerVolley,
+  radiusOf,
   scoreDifficultyTime,
   SHOOTER,
   shooterAt,
@@ -40,15 +42,6 @@ const DIRECTIONS = [
   { x: 0, y: 0 },
   ...Array.from({ length: 16 }, (_, i) => ({ x: Math.cos((i * Math.PI) / 8), y: Math.sin((i * Math.PI) / 8) })),
 ];
-
-const radiusOf = (kind: string) =>
-  kind === "giant"
-    ? SHOOTER.giantRadius
-    : kind === "big"
-      ? SHOOTER.bigRadius
-      : kind === "fast"
-        ? SHOOTER.fastRadius
-        : SHOOTER.smallRadius;
 
 const dodger = (state: ShooterState): ShooterState => {
   const half = SHOOTER.planeSize / 2;
@@ -92,7 +85,7 @@ const dodger = (state: ShooterState): ShooterState => {
           for (const e of state.enemies) {
             const dx = e.x + e.vx * t - px;
             const dy = e.y + e.vy * t - py;
-            const gap = Math.sqrt(dx * dx + dy * dy) - radiusOf(e.kind) * 0.7 - SHOOTER.hitRadius;
+            const gap = Math.sqrt(dx * dx + dy * dy) - radiusOf(e) * 0.7 - SHOOTER.hitRadius;
             clear = Math.min(clear, gap * weight);
           }
         }
@@ -119,12 +112,13 @@ const survives = (from: number, seed: number, seconds: number) => {
   return !state.over;
 };
 
+/** The ordinary enemies alone: nothing brings a gun, since the others hold back for it. */
 const measure = (from: number, seconds: number) => {
   let enemies = 0;
   let bullets = 0;
   let speed = 0;
   for (const seed of [1, 2, 3, 4]) {
-    let state: ShooterState = { ...shooterAt(BOARD.width, BOARD.height, seed, from * SHOOTER.pointsPerSecond), fireIn: 1e9 };
+    let state: ShooterState = { ...shooterAt(BOARD.width, BOARD.height, seed, from * SHOOTER.pointsPerSecond), fireIn: 1e9, gunWait: 1e9 };
     for (let i = 0; i < 300; i++) state = { ...stepShooter({ ...state, fireIn: 1e9 }, FRAME), over: false };
     const seen = new Set<number>([...state.enemies, ...state.bullets].map((item) => item.id));
     const end = state.time + seconds;
@@ -243,44 +237,14 @@ describe("Sky Shooter v2: past 75 s a new wave every 30 s, without end", () => {
     expect(state.bullets.length).toBeGreaterThan(0);
   });
 
-  test("the plane shoots double at 3k, double + diagonal at 6k, triple + diagonal at 10k, all-around at 15k, and can fly to the top", () => {
-    expect(playerVolley(0)).toHaveLength(1);
-    expect(playerVolley(2999)).toHaveLength(1);
-    expect(playerVolley(3000)).toHaveLength(2);
-    expect(playerVolley(5999)).toHaveLength(2);
-    const doubleCone = playerVolley(6000);
-    expect(doubleCone).toHaveLength(4);
-    expect(doubleCone.filter((shot) => shot.angle === 0)).toHaveLength(2);
-    expect(doubleCone.some((shot) => shot.angle < 0)).toBe(true);
-    expect(doubleCone.some((shot) => shot.angle > 0)).toBe(true);
-    const tripleCone = playerVolley(10000);
-    expect(tripleCone).toHaveLength(5);
-    expect(tripleCone.filter((shot) => shot.angle === 0)).toHaveLength(3);
-    expect(tripleCone.some((shot) => shot.angle < 0)).toBe(true);
-    expect(tripleCone.some((shot) => shot.angle > 0)).toBe(true);
-    const ring = playerVolley(15000);
-    expect(ring).toHaveLength(10);
-    expect(ring.some((shot) => Math.abs(shot.angle) > Math.PI / 2)).toBe(true);
-    const doubleRun = stepShooter({ ...shooterAt(BOARD.width, BOARD.height, 1, 3000), fireIn: 0, spawnIn: 1e9 }, FRAME);
-    expect(doubleRun.shots).toHaveLength(2);
-    const doubleConeRun = stepShooter({ ...shooterAt(BOARD.width, BOARD.height, 1, 6000), fireIn: 0, spawnIn: 1e9 }, FRAME);
-    expect(doubleConeRun.shots).toHaveLength(4);
-    expect(doubleConeRun.shots.some((shot) => shot.vx < 0 && shot.vy < 0)).toBe(true);
-    expect(doubleConeRun.shots.some((shot) => shot.vx > 0 && shot.vy < 0)).toBe(true);
-    const tripleConeRun = stepShooter({ ...shooterAt(BOARD.width, BOARD.height, 1, 10000), fireIn: 0, spawnIn: 1e9 }, FRAME);
-    expect(tripleConeRun.shots).toHaveLength(5);
-    const ringRun = stepShooter({ ...shooterAt(BOARD.width, BOARD.height, 1, 15000), fireIn: 0, spawnIn: 1e9 }, FRAME);
-    expect(ringRun.shots).toHaveLength(10);
-    expect(ringRun.shots.some((shot) => shot.vy > 0)).toBe(true);
-    expect(ringRun.shots.some((shot) => shot.vx < 0 && shot.vy > 0)).toBe(true);
-    expect(ringRun.shots.some((shot) => shot.vx > 0 && shot.vy > 0)).toBe(true);
+  test("the plane can fly to the top", () => {
     const top = moveShooter(newShooter(BOARD.width, BOARD.height, 1), 0, -2000);
     expect(top.player.y).toBe(SHOOTER.planeSize / 2);
   });
 
-  test("giant enemies spawn from 10,000, are bigger and slower than big enemies, and shoot all around", () => {
+  test("giant enemies spawn from 11,000, are bigger and slower than big enemies, and shoot all around", () => {
     expect(SHOOTER.giantRadius).toBeGreaterThan(SHOOTER.bigRadius);
-    expect(enemyHp("giant", 10000)).toBeGreaterThan(enemyHp("big", 10000));
+    expect(enemyHp("giant", 30000)).toBeGreaterThan(enemyHp("big", 30000));
     expect(volleyOf({ kind: "giant", volleys: 0 }, 600, 10000).ring).toBe(true);
     expect(volleyOf({ kind: "giant", volleys: 1 }, 600, 10000).ring).toBe(true);
     const seen = (score: number) => {
@@ -297,10 +261,10 @@ describe("Sky Shooter v2: past 75 s a new wave every 30 s, without end", () => {
       }
       return spawned;
     };
-    expect(seen(9000).some((e) => e.kind === "giant")).toBe(false);
-    const atTenK = seen(10000);
-    const giants = atTenK.filter((e) => e.kind === "giant");
-    const bigs = atTenK.filter((e) => e.kind === "big");
+    expect(seen(10000).some((e) => e.kind === "giant")).toBe(false);
+    const late = seen(11100);
+    const giants = late.filter((e) => e.kind === "giant");
+    const bigs = late.filter((e) => e.kind === "big");
     expect(giants.length).toBeGreaterThan(0);
     const avg = (list: { speed: number }[]) => list.reduce((sum, item) => sum + item.speed, 0) / list.length;
     expect(avg(giants)).toBeLessThan(avg(bigs));
@@ -319,27 +283,31 @@ describe("Sky Shooter v2: past 75 s a new wave every 30 s, without end", () => {
   });
 
   test("enemies ramp harder and harder as the score approaches 10,000 and beyond", () => {
-    const scores = [1000, 3000, 5000, 7000, 9000, 10000, 15000];
+    const scores = [1000, 3000, 5000, 7000, 9000, 12000, 15000];
     for (let i = 1; i < scores.length; i++) {
       expect(scoreDifficultyTime(scores[i])).toBeGreaterThan(scoreDifficultyTime(scores[i - 1]));
-      expect(spawnInterval(30, scores[i])).toBeLessThan(spawnInterval(30, scores[i - 1]));
-      expect(fireInterval(30, scores[i])).toBeLessThan(fireInterval(30, scores[i - 1]));
-      expect(bulletSpeed(30, scores[i])).toBeGreaterThan(bulletSpeed(30, scores[i - 1]));
-      expect(enemySpeedUp(30, scores[i])).toBeGreaterThan(enemySpeedUp(30, scores[i - 1]));
+      expect(spawnInterval(0, scores[i])).toBeLessThan(spawnInterval(0, scores[i - 1]));
+      expect(fireInterval(0, scores[i])).toBeLessThan(fireInterval(0, scores[i - 1]));
+      expect(bulletSpeed(0, scores[i])).toBeGreaterThan(bulletSpeed(0, scores[i - 1]));
+      expect(enemySpeedUp(0, scores[i])).toBeGreaterThan(enemySpeedUp(0, scores[i - 1]));
     }
     expect(patternsAt(40, 1000)).toEqual([]);
-    expect(patternsAt(40, 5000)).toEqual(["double", "ring"]);
-    expect(patternsAt(40, 7000)).toEqual(["double", "ring", "wideFan"]);
-    expect(patternsAt(40, 10000)).toEqual(["double", "ring", "wideFan", "burst"]);
-    expect(fastShare(5999)).toBe(0);
-    expect(fastShare(6000)).toBeGreaterThan(0);
-    expect(fastShare(10000)).toBeGreaterThan(fastShare(6000));
-    expect(enemyHp("small", 9000)).toBeGreaterThan(enemyHp("small", 0));
-    expect(enemyHp("fast", 9000)).toBeGreaterThan(enemyHp("fast", 6000));
-    expect(enemyHp("big", 9000)).toBeGreaterThan(enemyHp("big", 0));
+    expect(patternsAt(40, 9000)).toEqual([]);
+    expect(patternsAt(40, 10000)).toEqual(["double"]);
+    expect(patternsAt(40, 11000)).toEqual(["double", "ring"]);
+    expect(patternsAt(40, 12000)).toEqual(["double", "ring", "wideFan"]);
+    expect(patternsAt(40, 15000)).toEqual(["double", "ring", "wideFan", "burst"]);
+    expect(fastShare(8999)).toBe(0);
+    expect(fastShare(9000)).toBeGreaterThan(0);
+    expect(fastShare(12500)).toBeGreaterThan(fastShare(9000));
+    // Nothing gets tougher before the diagonal can have been won.
+    for (const kind of ["small", "fast", "big"] as const) expect(enemyHp(kind, GUN_DROPS.diagonal.from)).toBe(enemyHp(kind, 0));
+    expect([0, 13000, 20000].map((score) => enemyHp("small", score))).toEqual([1, 2, 2]);
+    expect([0, 13000, 20000].map((score) => enemyHp("fast", score))).toEqual([1, 1, 2]);
+    expect([0, 13000, 20000].map((score) => enemyHp("big", score))).toEqual([6, 7, 9]);
   });
 
-  test("faster enemies appear from 6,000 and shoot faster than normal enemies", () => {
+  test("faster enemies appear from 9,000 and shoot faster than normal enemies", () => {
     expect(enemyFireInterval("fast", 600)).toBeLessThan(enemyFireInterval("small", 600));
     const spawnKinds = (score: number) => {
       let state = shooterAt(BOARD.width, BOARD.height, 4, score);
@@ -351,7 +319,7 @@ describe("Sky Shooter v2: past 75 s a new wave every 30 s, without end", () => {
       return kinds;
     };
     expect(spawnKinds(3000).has("fast")).toBe(false);
-    expect(spawnKinds(6000).has("fast")).toBe(true);
+    expect(spawnKinds(9000).has("fast")).toBe(true);
     const normalState: ShooterState = {
       ...shooterAt(BOARD.width, BOARD.height, 1, 6000),
       spawnIn: 1e9,
@@ -392,7 +360,9 @@ describe("Sky Shooter v2: past 75 s a new wave every 30 s, without end", () => {
   );
 
   test("however long a run lasts, its points a second stay under the server's limit for v2", () => {
-    const most = SHOOTER.pointsPerSecond + SHOOTER.bigPoints / SHOOTER.spawnFloor;
+    // The four guns' carriers pay once each, over a run that takes minutes to reach them.
+    const guns = Object.values(GUN_DROPS).reduce((sum, { points }) => sum + points, 0) / 60;
+    const most = SHOOTER.pointsPerSecond + SHOOTER.bigPoints / SHOOTER.spawnFloor + guns;
     expect(most).toBeLessThan(SCORE_LIMITS[2].shooter.perSecond);
     let state: ShooterState = shooterAt(BOARD.width, BOARD.height, 3, 6000);
     const start = state.time;

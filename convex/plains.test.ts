@@ -20,6 +20,7 @@ import {
   questCount,
   questExp,
   saveDue,
+  MONSTERS,
   settledProgress,
   STEP_MS,
   type Field,
@@ -170,9 +171,8 @@ describe("your progress", () => {
     expect(await profileRow(t)).toMatchObject({
       kills: PLAINS.plains1.maxKillsPerMinute,
       spoils: { "green-snail-shell": PLAINS.plains1.maxKillsPerMinute },
-      // 60 green snails at 3 EXP: the Lv. 1 bar (92) and 88 into Lv. 2's.
-      level: 3,
-      exp: 71,
+      // No more than 60 of the map's best kill, its mini boss.
+      ...settledProgress({ level: 1, exp: 60 * MONSTERS["big-green-snail"].exp }),
     });
   });
 
@@ -1179,6 +1179,21 @@ describe("The Plains 2 and 3", () => {
     expect(await anna.mutation(api.world.travel, { to: "mountains3", teleport: true })).toMatchObject({ ok: true, place: "mountains3" });
   });
 
+  test("The Cloudtop is up The Mountains 1's north gate at any level, and a teleport away from Lv. 70", async () => {
+    const { t, anna } = await inThePlains();
+    await reachLevel(t, ANNA, 35);
+    expect(await anna.mutation(api.world.travel, { to: "mountains1", teleport: true })).toMatchObject({ ok: true, place: "mountains1" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "cloudtop" })).toMatchObject({ ok: true, place: "cloudtop" });
+    later(10_000);
+    expect(await anna.mutation(api.world.travel, { to: "mountains1" })).toMatchObject({ ok: true, place: "mountains1" });
+    later(10_000);
+    await reachLevel(t, ANNA, 69);
+    await expect(anna.mutation(api.world.travel, { to: "cloudtop", teleport: true })).rejects.toThrow("Reach Lv. 70 to go to The Cloudtop.");
+    await reachLevel(t, ANNA, 70);
+    expect(await anna.mutation(api.world.travel, { to: "cloudtop", teleport: true })).toMatchObject({ ok: true, place: "cloudtop" });
+  });
+
   test("The Mountains 3's far gate walks to The Desert 1, and on through 2 and 3, and The Highlands 3's old way there is kept only for a room still on the old gates (Daniel, 11 Dec); the World map takes you to The Desert 1 from Lv. 47 and to 2 and 3 from Lv. 52 and 57 (the cap was 50 until 13 Dec)", async () => {
     const { t, anna } = await inThePlains();
     await reachLevel(t, ANNA, 24);
@@ -1573,7 +1588,8 @@ describe("Convex budget in the Plains", () => {
     expect({ level, exp }).toEqual({ level: me.level, exp: me.exp });
     expect(me.level).toBeGreaterThanOrEqual(6);
     const perMinute = (writes.saves + writes.travel) / minutes;
-    expect(perMinute).toBeLessThanOrEqual(1.2);
+    // 1.2 until mini bosses (24 Dec 2026): they drop gear more often, and a piece of gear is saved at once.
+    expect(perMinute).toBeLessThanOrEqual(1.25);
     expect(writes.saves).toBeGreaterThanOrEqual(minutes * 0.8);
     expect(await profileRow(t)).toMatchObject({ level: me.level, exp: me.exp, batch });
     expect(CHECKPOINT_MS).toBe(60_000);

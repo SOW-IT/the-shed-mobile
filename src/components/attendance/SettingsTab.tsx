@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
@@ -24,10 +24,16 @@ import {
   Sheet,
   Txt,
 } from "@/components/ui";
+import { changedRows, clashNote } from "@/components/ui/keepEdits";
+import { spokenState } from "@/components/ui/spokenState";
+import { useDraftOver } from "@/components/ui/useDraftOver";
+import { useRestartHold } from "@/hooks/useRestartHold";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 
 type TagDraft = {
   id?: Id<"attendanceTags">;
+  /** Stands for the id of a tag that isn't saved yet. */
+  draftKey?: string;
   name: string;
   colour?: string;
   subgroups?: string[];
@@ -53,8 +59,12 @@ const normalizeTag = (tag: TagDraft) => ({
   list: tag.list,
 });
 
+const sameTag = (a: TagDraft, b: TagDraft) => JSON.stringify(normalizeTag(a)) === JSON.stringify(normalizeTag(b));
+
 const tagsEqual = (a: TagDraft[], b: TagDraft[]) =>
-  JSON.stringify(a.map(normalizeTag)) === JSON.stringify(b.map(normalizeTag));
+  a.length === b.length && a.every((tag, i) => sameTag(tag, b[i]));
+
+const rowKey = (tag: TagDraft) => tag.id ?? tag.draftKey ?? "";
 
 export function SettingsTab({
   subgroups,
@@ -67,54 +77,62 @@ export function SettingsTab({
 }) {
   const t = useAppTheme();
   const allTags = useQuery(api.attendanceTags.list, {});
-  const tags = allTags?.filter((tag) => !isWeekliesTagName(tag.name));
   const saveTags = useMutation(api.attendanceTags.saveAll);
 
-  const [tagDrafts, setTagDrafts] = useState<TagDraft[]>([]);
-  const [tagDeletes, setTagDeletes] = useState<Id<"attendanceTags">[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [deleteIndex, setDeleteIndex] = useState<number | null>(null);
-  const [deleteText, setDeleteText] = useState("");
-  const [colourIndex, setColourIndex] = useState<number | null>(null);
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const toggleExpanded = (key: string) =>
-    setExpanded((prev) => toggleInSet(prev, key));
-  const [activeList, setActiveList] = useState<TagList>("weeklies");
-
-  useEffect(() => {
-    if (allTags) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- sync drafts from server
-      setTagDrafts(
-        allTags
-          .filter((tag) => !isWeekliesTagName(tag.name))
-          .map((tag) => ({
+  const savedTags = useMemo(
+    () =>
+      (allTags ?? [])
+        .filter((tag) => !isWeekliesTagName(tag.name))
+        .map(
+          (tag): TagDraft => ({
             id: tag._id,
             name: tag.name,
             colour: tag.colour,
             subgroups: tag.subgroups,
             list: tagListOf(tag),
-          }))
-      );
-      setTagDeletes([]);
-    }
-  }, [allTags]);
+          })
+        ),
+    [allTags]
+  );
+  const {
+    draft: tagDrafts,
+    setDraft: setTagDrafts,
+    discard: discardTagDrafts,
+    clashing,
+  } = useDraftOver(savedTags, sameTag);
+  const [tagDeletes, setTagDeletes] = useState<Id<"attendanceTags">[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deleteKey, setDeleteKey] = useState<string | null>(null);
+  const [deleteText, setDeleteText] = useState("");
+  const [colourKey, setColourKey] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const toggleExpanded = (key: string) =>
+    setExpanded((prev) => toggleInSet(prev, key));
+  const [activeList, setActiveList] = useState<TagList>("weeklies");
 
-  const serverTagDrafts: TagDraft[] = (tags ?? []).map((tag) => ({
-    id: tag._id,
-    name: tag.name,
-    colour: tag.colour,
-    subgroups: tag.subgroups,
-    list: tagListOf(tag),
-  }));
+  // By key and not place in the list, which moves when someone else adds or removes a tag.
+  const editTag = (key: string | null, change: (tag: TagDraft) => TagDraft) =>
+    setTagDrafts((prev) => prev.map((tag) => (rowKey(tag) === key ? change(tag) : tag)));
+  const deleting = tagDrafts.find((tag) => rowKey(tag) === deleteKey);
+  const colouring = tagDrafts.find((tag) => rowKey(tag) === colourKey);
+
+  const clash = clashNote(clashing.map((tag) => tag.name.trim() || "a tag"));
   const tagsChanged =
-    tagDeletes.length > 0 || !tagsEqual(tagDrafts, serverTagDrafts);
+    tagDeletes.length > 0 || !tagsEqual(tagDrafts, savedTags);
+  useRestartHold(tagsChanged);
 
   const saveTagsNow = async () => {
     setSaving(true);
     setError(null);
     try {
-      await saveTags({ tags: tagDrafts.map((draft) => withList(draft, draft.list)), deleteIds: tagDeletes });
+      await saveTags({ tags: changedRows(tagDrafts, savedTags, sameTag).map((draft) => {
+          const tag = withList(draft, draft.list);
+          delete tag.draftKey;
+          return tag;
+        }), deleteIds: tagDeletes });
+      discardTagDrafts();
+      setTagDeletes([]);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -123,7 +141,7 @@ export function SettingsTab({
   };
 
   const revertTags = () => {
-    setTagDrafts(serverTagDrafts);
+    discardTagDrafts();
     setTagDeletes([]);
     setError(null);
   };
@@ -135,11 +153,12 @@ export function SettingsTab({
       save: () => void saveTagsNow(),
       revert: revertTags,
       error,
+      clash,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reports when the draft changes; the parent's callback and the save and revert closures are not watched
-  }, [tagsChanged, saving, tagDrafts, tagDeletes, error]);
+  }, [tagsChanged, saving, tagDrafts, tagDeletes, error, clash]);
 
-  if (tags === undefined) return <LoadingState />;
+  if (allTags === undefined) return <LoadingState />;
 
   const scopeFor = (list: TagList) =>
     list === "weeklies" ? subgroups.filter((subgroup) => !isOrgWideSubgroup(subgroup)) : subgroups;
@@ -147,13 +166,17 @@ export function SettingsTab({
   const addTag = (list: TagList) =>
     setTagDrafts((prev) => [
       ...prev,
-      { name: "", colour: "blue", subgroups: [...scopeFor(list)], list },
+      {
+        draftKey: `new-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        name: "",
+        colour: "blue",
+        subgroups: [...scopeFor(list)],
+        list,
+      },
     ]);
 
   const section = LISTS.find((l) => l.list === activeList) ?? LISTS[0];
-  const shown = tagDrafts
-    .map((tag, i) => ({ tag, i }))
-    .filter(({ tag }) => tag.list === section.list);
+  const shown = tagDrafts.filter((tag) => tag.list === section.list);
 
   return (
     <>
@@ -170,8 +193,8 @@ export function SettingsTab({
             <Muted>{section.list === "weeklies" ? "No weekly tags yet." : "No event tags yet."}</Muted>
           </View>
         ) : null}
-        {shown.map(({ tag, i }) => {
-          const key = tag.id ?? `new-${i}`;
+        {shown.map((tag) => {
+          const key = rowKey(tag);
           const open = !tag.id || expanded.has(key);
           const name = tag.name.trim() || "New tag";
           return (
@@ -188,7 +211,7 @@ export function SettingsTab({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={open ? `${name}, hide details` : `${name}, show details`}
-                accessibilityState={{ expanded: open, disabled: !tag.id }}
+                {...spokenState({ expanded: open, disabled: !tag.id })}
                 disabled={!tag.id}
                 onPress={() => toggleExpanded(key)}
                 hitSlop={8}
@@ -208,10 +231,10 @@ export function SettingsTab({
                   accessibilityLabel={tag.id ? "Remove tag" : "Discard tag"}
                   onPress={() => {
                     if (tag.id) {
-                      setDeleteIndex(i);
+                      setDeleteKey(key);
                       setDeleteText("");
                     } else {
-                      setTagDrafts((prev) => prev.filter((_, j) => j !== i));
+                      setTagDrafts((prev) => prev.filter((other) => rowKey(other) !== key));
                     }
                   }}
                 />
@@ -224,9 +247,7 @@ export function SettingsTab({
                   label="Name"
                   value={tag.name}
                   disabled={readOnly}
-                  onChangeText={(name) =>
-                    setTagDrafts((prev) => prev.map((x, j) => (j === i ? { ...x, name } : x)))
-                  }
+                  onChangeText={(name) => editTag(key, (x) => ({ ...x, name }))}
                 />
 
                 <View style={{ gap: spacing.xs }}>
@@ -236,7 +257,7 @@ export function SettingsTab({
                     accessibilityLabel={`Choose colour, currently ${tag.colour ?? "blue"}`}
                     accessibilityState={{ disabled: readOnly }}
                     disabled={readOnly}
-                    onPress={() => setColourIndex(i)}
+                    onPress={() => setColourKey(key)}
                     style={({ pressed }) => [
                       styles.colourPickerButton,
                       { borderColor: t.border, backgroundColor: t.card },
@@ -268,11 +289,9 @@ export function SettingsTab({
                     <Segmented
                       segments={LISTS.map((l) => ({ key: l.list, label: l.title }))}
                       active={tag.list}
-                      onChange={(key) => {
-                        setTagDrafts((prev) =>
-                          prev.map((x, j) => (j === i ? withList(x, key as TagList) : x))
-                        );
-                        setActiveList(key as TagList);
+                      onChange={(list) => {
+                        editTag(key, (x) => withList(x, list as TagList));
+                        setActiveList(list as TagList);
                       }}
                     />
                   </View>
@@ -287,16 +306,13 @@ export function SettingsTab({
                       tag.subgroups?.length ? tag.subgroups.includes(subgroup) : true
                     }
                     onToggle={(subgroup) =>
-                      setTagDrafts((prev) =>
-                        prev.map((x, j) => {
-                          if (j !== i) return x;
-                          const set = new Set(x.subgroups?.length ? x.subgroups : scopeFor(x.list));
-                          if (set.has(subgroup)) set.delete(subgroup);
-                          else set.add(subgroup);
-                          if (set.size === 0) return x;
-                          return { ...x, subgroups: [...set] };
-                        })
-                      )
+                      editTag(key, (x) => {
+                        const set = new Set(x.subgroups?.length ? x.subgroups : scopeFor(x.list));
+                        if (set.has(subgroup)) set.delete(subgroup);
+                        else set.add(subgroup);
+                        if (set.size === 0) return x;
+                        return { ...x, subgroups: [...set] };
+                      })
                     }
                   />
                 </View>
@@ -320,23 +336,19 @@ export function SettingsTab({
         </Txt>
       ) : null}
       <Sheet
-        visible={deleteIndex !== null}
-        onClose={() => setDeleteIndex(null)}
+        visible={deleting !== undefined}
+        onClose={() => setDeleteKey(null)}
         title="Delete tag"
         footer={
           <Btn
             title="Delete tag"
             variant="danger"
-            disabled={
-              deleteIndex === null ||
-              !typedMatches(deleteText, tagDrafts[deleteIndex]?.name ?? "")
-            }
+            disabled={!deleting || !typedMatches(deleteText, deleting.name)}
             onPress={() => {
-              if (deleteIndex === null) return;
-              const tag = tagDrafts[deleteIndex];
-              if (tag?.id) setTagDeletes((d) => [...d, tag.id!]);
-              setTagDrafts((prev) => prev.filter((_, j) => j !== deleteIndex));
-              setDeleteIndex(null);
+              const id = deleting?.id;
+              if (id) setTagDeletes((d) => [...d, id]);
+              setTagDrafts((prev) => prev.filter((tag) => rowKey(tag) !== deleteKey));
+              setDeleteKey(null);
             }}
           />
         }
@@ -344,7 +356,7 @@ export function SettingsTab({
         <Muted>
           This removes the tag from all events that use it. Type{" "}
           <Text style={{ fontWeight: "800" }}>
-            {deleteIndex !== null ? tagDrafts[deleteIndex]?.name?.trim() : ""}
+            {deleting?.name.trim()}
           </Text>{" "}
           to confirm.
         </Muted>
@@ -352,22 +364,20 @@ export function SettingsTab({
           label="Tag name"
           value={deleteText}
           onChangeText={setDeleteText}
-          placeholder={deleteIndex !== null ? tagDrafts[deleteIndex]?.name : ""}
+          placeholder={deleting?.name}
         />
       </Sheet>
       <Sheet
-        visible={colourIndex !== null}
-        onClose={() => setColourIndex(null)}
+        visible={colouring !== undefined}
+        onClose={() => setColourKey(null)}
         title="Choose tag colour"
       >
         <ColourSwatches
-          value={colourIndex !== null ? tagColourName(tagDrafts[colourIndex]?.colour) : null}
+          value={colouring ? tagColourName(colouring.colour) : null}
           onChange={(colour) => {
             if (colour === null) return;
-            setTagDrafts((prev) =>
-              prev.map((x, j) => (j === colourIndex ? { ...x, colour } : x))
-            );
-            setColourIndex(null);
+            editTag(colourKey, (x) => ({ ...x, colour }));
+            setColourKey(null);
           }}
         />
       </Sheet>

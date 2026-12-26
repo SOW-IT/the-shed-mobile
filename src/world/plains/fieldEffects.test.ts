@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 import { PUDDLE_MS, STOMP_WINDUP_MS, type FieldEvent } from "../../../shared/plains";
+import { DUNGEON_COPY } from "../../../shared/plainsDungeonCopy";
 import { ARROW_FLIGHT_MS, effectsOf, FIREBALL_FLIGHT_MS, flightMs, isGroundZone, keptFor, NOVA_MS, shotOf, STAR_BURST_MS, trailOf, WAR_CRY_MS, zoneLasts } from "./fieldEffects";
+import { grandAfterMs } from "./grand";
 
 const shown = (events: FieldEvent[]) => {
   let next = 1;
@@ -107,6 +109,7 @@ test("area skills draw their zone for everyone (Arrow Rain and Cleave on the cas
     expect.objectContaining({ kind: "zone", skill: "groupheal", x: 1, z: 1, size: 2.5, at: 1000 }),
     expect.objectContaining({ kind: "zone", skill: "arrowrain", x: 4, z: 0, lasts: 1500, at: 900 }),
     expect.objectContaining({ kind: "trail", skill: "dodge" }),
+    expect.objectContaining({ kind: "call", skill: "ironwall", by: "you", at: 900 }),
     expect.objectContaining({ kind: "zone", skill: "cleave", size: 2.8, at: 900 }),
     expect.objectContaining({ kind: "heal", fighter: "you", amount: 20 }),
   ]);
@@ -131,9 +134,11 @@ test("a potion's heal carries which potion was drunk, for its aura's colour; a G
 test("an Arrow Rain zone stays for its whole volley and fade, while other effects keep the usual time", () => {
   const rain = { id: 1, kind: "zone", skill: "arrowrain", x: 0, z: 0, heading: 0, size: 1.6, lasts: 2300, at: 0 } as const;
   const heal = { ...rain, skill: "groupheal", lasts: 600 } as const;
-  expect(keptFor(rain, 1600)).toBe(zoneLasts("arrowrain", 2300));
+  // Its feathers come down after it, and a heal's gleams go up.
+  expect(keptFor(rain, 1600)).toBe(2300 + grandAfterMs("arrowrain"));
+  expect(grandAfterMs("arrowrain")).toBeGreaterThan(zoneLasts("arrowrain", 2300) - 2300);
   expect(keptFor(rain, 1600)).toBeGreaterThan(2300);
-  expect(keptFor(heal, 1600)).toBe(1600);
+  expect(keptFor(heal, 1600)).toBe(600 + grandAfterMs("groupheal"));
   expect(keptFor({ id: 2, kind: "damage", x: 0, z: 0, text: "9", at: 0, mine: true }, 1600)).toBe(1600);
 });
 
@@ -328,7 +333,7 @@ test("Arrow Storm's circle rains for as long as the room says; Falling Star's ma
   ]);
   expect(zoneLasts("arrowstorm", 3100)).toBe(zoneLasts("arrowrain", 3100));
   expect(zoneLasts("fallingstar", 800)).toBe(800 + STAR_BURST_MS);
-  expect((["arrowstorm", "fallingstar"] as const).map(isGroundZone)).toEqual([false, false]);
+  expect((["arrowstorm", "fallingstar"] as const).map(isGroundZone)).toEqual([false, true]);
 });
 
 test("Blade Storm's spin moves with the Rogue who cast it; Dagger Volley and Smoke Bomb stay where they were cast", () => {
@@ -375,4 +380,32 @@ test("Sky Hunter's dive draws a burst on the ground under its monster; a plain p
     { kind: "hit", monster: 7, by: "me", damage: 50, x: 1, z: 2, at: 900, skill: "skyhunter" },
   ]);
   expect(effects.filter((e) => e.kind === "stomp")).toEqual([expect.objectContaining({ x: 1, z: 2, radius: 0.7 })]);
+});
+
+test("each turn of a temple run shows its own banner, and a win or a loss shows none: the result card says it", () => {
+  const banner = (event: FieldEvent) => shown([event]).map((e) => (e.kind === "banner" ? e.text : e.kind));
+  expect(banner({ kind: "temple", what: "chamber", n: 2 })).toEqual(["Room 2 of 3"]);
+  expect(banner({ kind: "temple", what: "wakes" })).toEqual([DUNGEON_COPY.temple.wakes]);
+  expect(banner({ kind: "temple", what: "angry" })).toEqual([DUNGEON_COPY.temple.angry]);
+  expect(banner({ kind: "temple", what: "chamber", n: 2, dungeon: "cellar" })).toEqual(["Room 2 of 2"]);
+  expect(banner({ kind: "temple", what: "angry", dungeon: "quarry" })).toEqual([DUNGEON_COPY.quarry.angry]);
+  expect([banner({ kind: "temple", what: "shuts", dungeon: "cellar" }), banner({ kind: "temple", what: "opens", dungeon: "cellar" })]).toEqual([[DUNGEON_COPY.cellar.shuts], [DUNGEON_COPY.cellar.opens]]);
+  expect([banner({ kind: "temple", what: "won", rewards: {} }), banner({ kind: "temple", what: "lost" })]).toEqual([[], []]);
+});
+
+test("a breath draws no ring where it ends: its cone on the ground is the mark", () => {
+  expect(shown([{ kind: "landed", monster: 4, move: "breath", x: 1, z: 3, radius: 12 }])).toEqual([]);
+});
+
+test("a fallen temple monster keeps the level it was fought at", () => {
+  const kill: FieldEvent = { kind: "kill", monster: 4, monsterKind: "crab", x: 1, z: 2, exp: {}, level: 43 };
+  expect(shown([kill])).toContainEqual(expect.objectContaining({ kind: "corpse", level: 43 }));
+});
+
+test("a guard put up or a hawk called is shown as a call of whoever cast it, kept until its feathers are down", () => {
+  const [mine] = shown([{ kind: "cast", fighter: "me", skill: "ironwall", at: 0, x: 1, z: 2, heading: 0 }]);
+  expect(mine).toMatchObject({ kind: "call", skill: "ironwall", by: "me" });
+  const [theirs] = shown([{ kind: "cast", fighter: "you", skill: "raptor", at: 0, x: 1, z: 2, heading: 0 }]);
+  expect(theirs).toMatchObject({ kind: "call", skill: "raptor", by: "you" });
+  expect(keptFor(theirs, 1600)).toBeGreaterThan(1600);
 });

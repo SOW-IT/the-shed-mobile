@@ -228,7 +228,7 @@ try {
   // The Caverns 3: dark, four crystals, its three kinds; a crab's shell takes a hit.
   await teleport(page, "caverns3", "The Caverns 3");
   const third = await cave(page);
-  await expect(page, `The Caverns 3 has only pale newts, crystal crabs and boulder bugs (${third.kinds.join(", ")})`, third.kinds.every((kind) => CAVERNS_3.kinds.includes(kind)));
+  await expect(page, `The Caverns 3 has only pale newts, crystal crabs and boulder bugs, and its mini boss (${third.kinds.join(", ")})`, third.kinds.every((kind) => kind === "big-boulder-bug" || CAVERNS_3.kinds.includes(kind)));
   await expect(page, `The Caverns 3 has four crystals, each on the minimap (${third.crystals}, ${third.marks})`, third.crystals === CAVERNS_3.crystals && third.marks === CAVERNS_3.crystals);
   await page.screenshot({ path: `${OUT}/plains-caverns-3.png` });
   await page.setViewportSize(ROOMY);
@@ -243,7 +243,7 @@ try {
   // The Caverns 2: three crystals, its three kinds, and a mole under ground drawn as its mound.
   await teleport(page, "caverns2", "The Caverns 2");
   const second = await cave(page);
-  await expect(page, `The Caverns 2 has only glow-worms, moles and pale newts (${second.kinds.join(", ")})`, second.kinds.every((kind) => CAVERNS_2.kinds.includes(kind)));
+  await expect(page, `The Caverns 2 has only glow-worms, moles and pale newts, and its mini boss (${second.kinds.join(", ")})`, second.kinds.every((kind) => kind === "big-pale-newt" || CAVERNS_2.kinds.includes(kind)));
   await expect(page, `The Caverns 2 has three crystals, each on the minimap (${second.crystals}, ${second.marks})`, second.crystals === CAVERNS_2.crystals && second.marks === CAVERNS_2.crystals);
 
   // Up through the sinkhole to The Desert 2, and back down.

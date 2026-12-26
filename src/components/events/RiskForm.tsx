@@ -32,34 +32,11 @@ import {
 } from "@/components/ui";
 import { keyed } from "@/lib/listKeys";
 import { openExternalLink } from "@/lib/openExternalLink";
+import { spokenState } from "@/components/ui/spokenState";
 import { radius, spacing, typography, useAppTheme, fixedColours } from "@/theme";
 import { RiskRatingPill } from "./EventPills";
+import { blankRisk, type RiskDraft } from "./eventFormDrafts";
 import { LabelledField } from "./LabelledField";
-
-export type RiskDraft = { noRisks: boolean; risks: (RiskRow & { key: string })[]; contingencies: string };
-
-let nextKey = 0;
-const newKey = () => `risk-${nextKey++}`;
-
-const blankRisk = (): RiskRow & { key: string } => ({ key: newKey(), description: "" });
-
-export const riskDraftFrom = (data: RiskData | undefined): RiskDraft => ({
-  noRisks: data?.noRisks ?? false,
-  risks: (data?.risks.length ? data.risks : [{ description: "" }]).map((row) => ({
-    ...row,
-    key: newKey(),
-  })),
-  contingencies: data?.contingencies ?? "",
-});
-
-export const riskDataFrom = (draft: RiskDraft): RiskData => ({
-  noRisks: draft.noRisks,
-  risks: draft.risks.map(({ key, ...row }) => {
-    void key;
-    return row;
-  }),
-  ...(draft.contingencies.trim() ? { contingencies: draft.contingencies } : {}),
-});
 
 const openLink = (url: string) => void openExternalLink(url);
 
@@ -141,7 +118,7 @@ const RiskGuide = () => {
       <Pressable
         onPress={() => setOpen((o) => !o)}
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        {...spokenState({ expanded: open })}
         style={styles.guideHeader}
       >
         <Ionicons name="book-outline" size={18} color={t.primary} />
@@ -238,7 +215,7 @@ const LevelPicker = ({
                 setOpen(false);
               }}
               accessibilityRole="radio"
-              accessibilityState={{ checked: selected }}
+              {...spokenState({ checked: selected })}
               style={({ pressed }) => [
                 styles.levelRow,
                 selected && { backgroundColor: t.primarySoft },

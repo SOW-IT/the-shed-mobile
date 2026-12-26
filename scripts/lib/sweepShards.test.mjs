@@ -1,5 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { MAX_SHARDS, parseShard, shardCount, shardScreens } from "./sweepShards.mjs";
+import { MAX_SHARDS, parseShard, shardCount, shardScreens, worldChunk } from "./sweepShards.mjs";
 
 describe("shardCount", () => {
   test("no routes, no shards", () => {
@@ -92,5 +93,18 @@ describe("shardScreens", () => {
 
   test("one shard of one is the whole sweep", () => {
     expect(shardScreens(roles, routes, { index: 1, total: 1 })).toEqual(roles.map((role) => ({ role, routes })));
+  });
+});
+
+describe("worldChunk", () => {
+  test("is the file the World's screen loads", () => {
+    const chunk = worldChunk(readFileSync("src/app/world.tsx", "utf8"));
+    const files = readdirSync("src/world").filter((file) => chunk.test(`/src/world/${file.replace(/\.tsx?$/, "")}.bundle`));
+    expect(files).toHaveLength(1);
+  });
+
+  test("follows a rename, and says so when there is nothing to follow", () => {
+    expect(worldChunk('lazy(() => import("@/world/garden"))').test("/src/world/garden.bundle")).toBe(true);
+    expect(() => worldChunk('import World from "@/world/garden";')).toThrow("src/app/world.tsx");
   });
 });

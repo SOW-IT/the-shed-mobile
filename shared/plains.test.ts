@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  isMiniKind,
   basicTargets,
   HUNTING_MAPS,
   GIANT_SNAIL_KIND,
@@ -243,9 +244,9 @@ describe("levels and EXP", () => {
     expect(monsterExp(0)).toBeGreaterThanOrEqual(1);
   });
 
-  test("every monster's EXP is monsterExp of its level but the bosses', which pay by their HP (Daniel, 6 and 9 Dec)", () => {
-    for (const [kind, spec] of Object.entries(MONSTERS)) if (!isBossKind(kind as MonsterKind)) expect(spec.exp, kind).toBe(monsterExp(spec.level));
-    expect(Object.fromEntries(Object.entries(MONSTERS).map(([kind, spec]) => [kind, spec.exp]))).toEqual({
+  test("every monster's EXP is monsterExp of its level but the bosses', which pay by their HP (Daniel, 6 and 9 Dec) and the mini bosses', before the cut of 23 Dec 2026 (`killExpShare`, plainsDamageCurve.test.ts)", () => {
+    for (const [kind, spec] of Object.entries(MONSTERS_BEFORE)) if (!isBossKind(kind as MonsterKind) && !isMiniKind(kind as MonsterKind)) expect(spec.exp, kind).toBe(monsterExp(spec.level));
+    expect(Object.fromEntries(Object.entries(MONSTERS_BEFORE).filter(([kind]) => !isMiniKind(kind as MonsterKind)).map(([kind, spec]) => [kind, spec.exp]))).toEqual({
       "green-snail": 4,
       "blue-snail": 6,
       "red-snail": 9,
@@ -295,8 +296,28 @@ describe("levels and EXP", () => {
       "track-cricket": 2377,
       "rust-centipede": 2551,
       "clockwork-porter": 2938,
+      "cloud-lamb": 2377,
+      "sky-ray": 2737,
+      thunderhead: 3152,
       "fuse-sprite": 3152,
       "runaway-engine": 14400,
+      "blossom-hare": 187,
+      "stray-kite": 201,
+      "lantern-keeper": 215,
+      "drum-panda": 231,
+      "tile-gecko": 266,
+      "petal-mantis": 307,
+      "idol-slam": 0,
+      "idol-sweep": 0,
+      "idol-fire": 0,
+      "idol-frost": 0,
+      "idol-mend": 0,
+      "idol-call": 0,
+      "temple-idol": 0,
+      "temple-idol-angry": 0,
+      "cellar-kettle": 0,
+      "quarry-lantern": 0,
+      "quarry-lantern-blue": 0,
     });
     expect(MONSTERS[GIANT_SNAIL_KIND].exp).toBeGreaterThan(5 * monsterExp(MONSTERS[GIANT_SNAIL_KIND].level));
   });
@@ -335,7 +356,7 @@ describe("levels and EXP", () => {
     expect(GENTLE_UP_TO).toBe(3);
     const kinds = Object.keys(MONSTERS) as MonsterKind[];
     const gentle = kinds.filter((kind) => MONSTERS[kind].level <= GENTLE_UP_TO);
-    expect(gentle).toEqual(["green-snail", "blue-snail"]);
+    expect(gentle).toEqual(["green-snail", "blue-snail", "big-green-snail", "big-blue-snail"]);
     for (const kind of kinds) expect(strengthOf(kind)).toBe(gentle.includes(kind) ? 1 : MONSTER_STRENGTH);
     expect(strengthOf("red-snail")).toBe(1.15);
     // A bare Lv. 1 takes exactly the table's range from either snail: what a new player's first minutes always felt like.
@@ -1063,7 +1084,7 @@ describe("what Convex accepts", () => {
   test("more kills than the map could give in the time are cut to what it could", () => {
     const after = acceptClaim("plains1", { ...saved, credit: 0 }, { batch: 1, exp: 9999, kills: 9999, spoils: { "green-snail-shell": 9999 }, died: false }, T0 + 30_000);
     expect(after.kills).toBe(PLAINS.plains1.maxKillsPerMinute / 2);
-    expect(after.gained).toBe(120);
+    expect(after.gained).toBe(30 * MONSTERS["big-green-snail"].exp);
     expect(after.spoils).toEqual({ "green-snail-shell": 30 });
   });
 
@@ -1086,7 +1107,7 @@ describe("what Convex accepts", () => {
 
   test("a room still on the numbers before the levelling review has its claims taken whole on every map (Convex deploys first)", () => {
     // Each map's best EXP a kill before the review: no map's went down, so no old-room ceiling is needed.
-    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35, highlands1: 57, highlands2: 69, highlands3: 92, ruins1: 115, ruins2: 168, ruins3: 2110, mountains1: 361, mountains2: 528, mountains3: 4600, desert1: 1369, desert2: 2205, desert3: 18900, outpost: 0, caverns1: 503, caverns2: 667, caverns3: 949, caverns4: 8600, cavecamp: 0, metro1: 1, metro2: 1, metro3: 1, metro4: 1 };
+    const before: Record<PlainsMap, number> = { plains1: 2, plains2: 7, plains3: 15, forest1: 22, forest2: 28, forest3: 40, beach1: 29, beach2: 35, highlands1: 57, highlands2: 69, highlands3: 92, ruins1: 115, ruins2: 168, ruins3: 2110, mountains1: 361, mountains2: 528, mountains3: 4600, desert1: 1369, desert2: 2205, desert3: 18900, outpost: 0, caverns1: 503, caverns2: 667, caverns3: 949, caverns4: 8600, cavecamp: 0, metro1: 1, metro2: 1, metro3: 1, metro4: 1, cloudtop: 1, temple: 0, cellar: 0, quarry: 0, terraces1: 0, terraces2: 0, terraces3: 0, terraces4: 0 };
     for (const map of PLAINS_MAPS) {
       const kills = 10;
       const after = acceptClaim(map, { level: 20, exp: 0, credit: kills, creditAt: T0, batch: 0 }, { batch: 1, exp: kills * before[map], kills, spoils: {}, died: false }, T0);
@@ -1232,6 +1253,14 @@ describe("quests", () => {
       metro2: [152090, 182510, 219010],
       metro3: [196965, 236355, 283625],
       metro4: [255075, 306085, 367305],
+      cloudtop: [214690, 257630, 309155, 370985, 445180],
+      temple: [],
+      cellar: [],
+      quarry: [],
+      terraces1: [9965, 11960, 14350],
+      terraces2: [11215, 13460, 16150],
+      terraces3: [12620, 15140, 18170],
+      terraces4: [15255, 18305, 21965],
     };
     for (const map of PLAINS_MAPS) expect(questsOn(map).map(questExp), map).toEqual(table[map]);
     expect(questBarShare(1)).toBeCloseTo(0.9, 6);
@@ -1254,8 +1283,8 @@ describe("quests", () => {
     expect(questLevel("plains1")).toBe(2);
     expect(questLevel("forest1")).toBe(10);
     expect(questLevel("forest2")).toBe(13);
-    // The branches beside the road: the Beach, and The Caverns beside The Desert.
-    const mainRoad = HUNTING_MAPS.filter((map) => !map.startsWith("beach") && !map.startsWith("caverns"));
+    // The branches beside the road: the Beach, The Caverns beside The Desert, and The Blossom Terraces beside The Ruins 3 and The Mountains.
+    const mainRoad = HUNTING_MAPS.filter((map) => !map.startsWith("beach") && map !== "cloudtop" && !map.startsWith("caverns") && !map.startsWith("terraces"));
     const firsts = mainRoad.map((map) => questExp(questsOn(map)[0]));
     for (let i = 1; i < firsts.length; i++) expect(firsts[i], mainRoad[i]).toBeGreaterThan(firsts[i - 1]);
     expect(questExp("pinch-and-oink")).toBeGreaterThan(questExp("into-the-woods"));
@@ -1369,7 +1398,8 @@ describe("The Plains 2 and 3", () => {
 
   test("a map's EXP cap follows its own monsters, and only gear near its monsters' levels drops", () => {
     const saved = { level: 1, exp: 0, credit: 60, creditAt: T0, batch: 0 };
-    expect(acceptClaim("plains1", saved, { batch: 1, exp: 100, kills: 2, spoils: {}, died: false }, T0).gained).toBe(8);
+    // The best kill of each map: The Plains 1's is its mini boss.
+    expect(acceptClaim("plains1", saved, { batch: 1, exp: 100, kills: 2, spoils: {}, died: false }, T0).gained).toBe(2 * MONSTERS["big-green-snail"].exp);
     // The Plains 3's best kill is its Giant Snail (20).
     expect(acceptClaim("plains3", saved, { batch: 1, exp: 1000, kills: 2, spoils: {}, died: false }, T0).gained).toBe(2 * MONSTERS[GIANT_SNAIL_KIND].exp);
     expect(acceptClaim("plains2", saved, { batch: 1, exp: 8, kills: 2, spoils: {}, gear: { "steel-sword": 1, "iron-sword": 1 }, died: false }, T0).gear).toEqual({ "iron-sword": 1 });
@@ -1617,11 +1647,11 @@ describe("The Forest 1", () => {
     }
   });
 
-  test("the forest's claim caps EXP at its best kill, a slime's 28, and refuses gear far from its levels", () => {
+  test("the forest's claim caps EXP at its best kill, the Big Slime's, and refuses gear far from its levels", () => {
     const saved = { level: 10, exp: 0, credit: 20, creditAt: T0, batch: 0 };
     const after = acceptClaim("forest1", saved, { batch: 1, exp: 999, kills: 3, killsBy: { mushroom: 2, slime: 1 }, spoils: { "mushroom-cap": 1 }, gear: { "runed-plate": 1 }, died: false }, T0);
     // #785's old-room ceiling (slimes 30) is gone: rooms on main before the levelling review already gave 22.
-    expect(after.gained).toBe(84);
+    expect(after.gained).toBe(3 * MONSTERS["big-slime"].exp);
     expect(acceptClaim("forest1", saved, { batch: 1, exp: 84, kills: 3, killsBy: { slime: 3 }, spoils: {}, died: false }, T0).gained).toBe(84);
     expect(after.gear).toEqual({});
     expect(after.killsBy).toEqual({ mushroom: 2, slime: 1 });
@@ -1717,7 +1747,7 @@ test("every signpost offers as many quests as levels its area spans, never under
   expect(counts).toEqual({
     plains1: 3, plains2: 3, plains3: 3, forest1: 3, forest2: 3, forest3: 3, beach1: 3, beach2: 3, highlands1: 3, highlands2: 3, highlands3: 3,
     ruins1: 4, ruins2: 4, ruins3: 4, mountains1: 4, mountains2: 4, mountains3: 4, desert1: 5, desert2: 5, desert3: 5,
-    caverns1: 3, caverns2: 5, caverns3: 5, caverns4: 5, metro1: 3, metro2: 3, metro3: 3, metro4: 3,
+    caverns1: 3, caverns2: 5, caverns3: 5, caverns4: 5, metro1: 3, metro2: 3, metro3: 3, metro4: 3, cloudtop: 5, terraces1: 3, terraces2: 3, terraces3: 3, terraces4: 3,
   });
 });
 

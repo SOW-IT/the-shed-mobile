@@ -72,15 +72,23 @@ export const CHASE_PREVIEWS = [
 export type ChasePreview = (typeof CHASE_PREVIEWS)[number];
 export const isChasePreview = (value: string): value is ChasePreview => (CHASE_PREVIEWS as readonly string[]).includes(value);
 
+export const FLAPPY_PREVIEWS = ["green", "orange", "purple"] as const;
+export type FlappyPreview = (typeof FLAPPY_PREVIEWS)[number];
+export const isFlappyPreview = (value: string): value is FlappyPreview => (FLAPPY_PREVIEWS as readonly string[]).includes(value);
+
 export const CROSSING_PREVIEWS = ["start", "road", "water", "warning", "coming", "far", "caught", "over"] as const;
 export type CrossingPreview = (typeof CROSSING_PREVIEWS)[number];
 export const isCrossingPreview = (value: string): value is CrossingPreview => (CROSSING_PREVIEWS as readonly string[]).includes(value);
+
+export const SHOOTER_PREVIEWS = ["carrier", "pickup", "single", "double", "diagonal", "triple", "spray", "gunship", "tempest", "warn-fan", "warn-wall", "warn-spiral"] as const;
+export type ShooterPreview = (typeof SHOOTER_PREVIEWS)[number];
+export const isShooterPreview = (value: string): value is ShooterPreview => (SHOOTER_PREVIEWS as readonly string[]).includes(value);
 
 export const SLICER_PREVIEWS = ["start", "midwave", "combo", "hazard", "late", "over"] as const;
 export type SlicerPreview = (typeof SLICER_PREVIEWS)[number];
 export const isSlicerPreview = (value: string): value is SlicerPreview => (SLICER_PREVIEWS as readonly string[]).includes(value);
 
-export const SNAKES_PREVIEWS = ["start", "mid", "long", "obstacles", "golden", "over", "beads"] as const;
+export const SNAKES_PREVIEWS = ["start", "mid", "long", "obstacles", "golden", "snail", "over", "beads"] as const;
 export type SnakesPreview = (typeof SNAKES_PREVIEWS)[number];
 export const isSnakesPreview = (value: string): value is SnakesPreview => (SNAKES_PREVIEWS as readonly string[]).includes(value);
 

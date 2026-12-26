@@ -464,18 +464,18 @@ export type Trail = "tube" | "beads";
 export const previewTrail = (kind: SnakesPreview | undefined): Trail => (kind === "beads" ? "beads" : "tube");
 
 const PREVIEW_SEED = 20261130;
-const PREVIEW_BITES: Record<SnakesPreview, number> = { start: 0, mid: 8, long: 34, obstacles: 22, golden: 9, over: 14, beads: 12 };
+const PREVIEW_BITES: Record<SnakesPreview, number> = { start: 0, mid: 8, long: 34, obstacles: 22, golden: 9, snail: 16, over: 14, beads: 12 };
 
 /**
  * A run played by the snake that steers itself, from the same seed every
  * time, stopped mid-step after the bites asked for. `golden` waits for a
- * golden pumpkin to be out; `over` runs on into the hedge.
+ * golden pumpkin to be out, and `snail` for a snail; `over` runs on into the hedge.
  */
 export const previewSnakes = (kind: SnakesPreview): SnakesState => {
   let state = newSnakes(PREVIEW_SEED);
   const steer = autoTick(Infinity);
   const wanted = PREVIEW_BITES[kind];
-  for (let i = 0; i < 4000 && !state.over && (state.bites < wanted || (kind === "golden" && !state.golden)); i++) state = steer(state);
+  for (let i = 0; i < 4000 && !state.over && (state.bites < wanted || (kind === "golden" && !state.golden) || (kind === "snail" && !state.snail)); i++) state = steer(state);
   if (kind === "over") {
     const stop = autoTick(0);
     for (let i = 0; i < 100 && !state.over; i++) state = stop(state);

@@ -11,6 +11,7 @@ import {
   ConfirmDialog,
   ACCOUNT_NUMBER_MAX_LENGTH,
   BSB_LENGTH,
+  SHORT_BSB,
   digitsOnly,
   ErrorBanner,
   errorMessage,
@@ -29,6 +30,7 @@ import {
   type Measurable,
 } from "./ui";
 import { Facts } from "@/components/ui";
+import { useRestartHold } from "@/hooks/useRestartHold";
 
 type Mode = "none" | "add" | "edit";
 
@@ -87,6 +89,7 @@ export const BankTab = () => {
     (savedAccounts ?? []).find((a) => a.preferred) ?? (savedAccounts ?? [])[0];
   const others = (savedAccounts ?? []).filter((a) => a.id !== preferred?.id);
   const editing = mode !== "none";
+  useRestartHold(editing);
   const orderKey = [preferred?.id, ...others.map((a) => a.id)]
     .filter(Boolean)
     .join("|");
@@ -188,6 +191,10 @@ export const BankTab = () => {
   };
 
   const save = async () => {
+    if (bsbDraft.length !== BSB_LENGTH) {
+      setError(SHORT_BSB);
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -316,6 +323,7 @@ export const BankTab = () => {
                     name="create-outline"
                     size={40}
                     accessibilityLabel="Edit preferred bank details"
+                    disabled={editing}
                     onPress={() => startEdit(preferred)}
                   />
                   <IconButton
@@ -369,6 +377,7 @@ export const BankTab = () => {
                       name="create-outline"
                       size={40}
                       accessibilityLabel={`Edit ${account.accountName}`}
+                      disabled={editing}
                       onPress={() => startEdit(account)}
                     />
                     <IconButton

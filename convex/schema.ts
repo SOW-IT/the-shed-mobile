@@ -71,12 +71,15 @@ export default defineSchema({
     avatarId: v.optional(v.id("_storage")),
     reminderEmails: v.optional(v.boolean()),
     devotionalReminders: v.optional(v.boolean()),
+    // Devotional group invites sent on their latest Sydney day of inviting.
+    devotionalInvites: v.optional(v.object({ day: v.string(), sent: v.number() })),
     // Set by account.wipe on its first pass: what stands in for the email on World reports, the same for every
     // pass and for a second wipe of the same account. Gone with the row.
     deletionTag: v.optional(v.string()),
   })
     .index("email", ["email"])
-    .index("by_churchId", ["churchId"]),
+    .index("by_churchId", ["churchId"])
+    .index("by_avatarId", ["avatarId"]),
 
   churches: defineTable({
     name: v.string(),
@@ -627,6 +630,9 @@ export default defineSchema({
     equipped: v.optional(v.object({ sword: v.optional(v.string()), helmet: v.optional(v.string()), body: v.optional(v.string()) })),
     potions: v.optional(v.record(v.string(), v.number())),
     potionSlot: v.optional(v.string()),
+    temple: v.optional(v.object({ day: v.string(), wins: v.number() })),
+    cellar: v.optional(v.object({ day: v.string(), wins: v.number() })),
+    quarry: v.optional(v.object({ day: v.string(), wins: v.number() })),
     hp: v.optional(v.number()),
     restSince: v.optional(v.number()),
     visits: v.optional(v.array(v.object({ visit: v.number(), batch: v.number(), map: v.string(), at: v.number() }))),
@@ -674,6 +680,27 @@ export default defineSchema({
   })
     .index("by_partyId", ["partyId"])
     .index("by_userId", ["userId"])
+    .index("by_email", ["email"]),
+
+  plainsDungeonRuns: defineTable({
+    dungeon: v.optional(v.union(v.literal("temple"), v.literal("cellar"), v.literal("quarry"))),
+    leaderId: v.string(),
+    level: v.number(),
+    size: v.number(),
+    status: v.union(v.literal("asking"), v.literal("running"), v.literal("over"), v.literal("off")),
+    expiresAt: v.number(),
+    roomId: v.optional(v.id("worldRooms")),
+    off: v.optional(v.object({ why: v.union(v.literal("calledOff"), v.literal("timedOut")), name: v.string() })),
+  }).index("by_roomId", ["roomId"]),
+
+  plainsDungeonMembers: defineTable({
+    runId: v.id("plainsDungeonRuns"),
+    userId: v.string(),
+    email: v.string(),
+    name: v.string(),
+    ready: v.boolean(),
+  })
+    .index("by_runId", ["runId"])
     .index("by_email", ["email"]),
 
   // Head to head per pair and game, from 2 Dec 2026 on: each Café game kind
@@ -759,6 +786,15 @@ export default defineSchema({
     ownerEmail: v.string(),
     memberCount: v.number(),
     lastPokedAt: v.optional(v.number()),
+    // Telling members about a new sharing level: `jobId` is the notice waiting to go out, `sentAt` the last that did.
+    levelNotice: v.optional(
+      v.object({
+        toldLevel: devotionalSharingLevelValidator,
+        changedAt: v.number(),
+        jobId: v.optional(v.id("_scheduled_functions")),
+        sentAt: v.optional(v.number()),
+      })
+    ),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -773,6 +809,8 @@ export default defineSchema({
     invitedAt: v.number(),
     joinedAt: v.optional(v.number()),
     joinedOn: v.optional(v.string()),
+    // The most this member agreed to share here; missing while the group's level is the one they joined with.
+    sharingLevel: v.optional(devotionalSharingLevelValidator),
     groupEndDate: v.optional(v.string()),
   })
     .index("by_groupId_and_email", ["groupId", "email"])
@@ -935,6 +973,13 @@ export default defineSchema({
     detail: v.optional(v.string()),
     lastSuccessAt: v.optional(v.number()),
   }).index("by_key", ["key"]),
+
+  // One row: the years it is now, for queries, which shouldn't read the clock
+  // (staffYear.ts).
+  currentYears: defineTable({
+    staffYear: v.number(),
+    calendarYear: v.number(),
+  }),
 
   yearSettings: defineTable({
     year: v.number(),
@@ -1133,6 +1178,7 @@ export default defineSchema({
     ])
     .index("by_announcement_and_read", ["announcementId", "read"])
     .index("by_request", ["requestId"])
+    .index("by_grievance", ["grievanceId"])
     .index("by_devotionalGroup", ["devotionalGroupId"]),
 
   announcements: defineTable({
@@ -1259,7 +1305,9 @@ export default defineSchema({
     // The last reminder someone sent by hand to finish it (see eventSubForms.remind).
     nudgedAt: v.optional(v.number()),
     nudgedBy: v.optional(v.string()),
-  }).index("by_eventRequest_and_kind", ["eventRequestId", "kind"]),
+  })
+    .index("by_eventRequest_and_kind", ["eventRequestId", "kind"])
+    .index("by_submittedBy", ["submittedBy"]),
 
   eventRequestEvents: defineTable({
     eventRequestId: v.id("eventRequests"),
@@ -1349,6 +1397,15 @@ export default defineSchema({
     eventId: v.optional(v.id("events")),
   }),
 
+  // The TWIGs and PPNs among the events, so the Insights tab needn't read every event to find them (sowEvents.ts).
+  sowEvents: defineTable({
+    eventId: v.id("events"),
+    mode: v.union(v.literal("twig"), v.literal("ppn")),
+    dateStart: v.number(),
+  })
+    .index("by_eventId", ["eventId"])
+    .index("by_mode_and_dateStart", ["mode", "dateStart"]),
+
   eventAttendanceCounts: defineTable({
     eventId: v.id("events"),
     count: v.number(),
@@ -1379,7 +1436,8 @@ export default defineSchema({
       "clientKey",
       "status",
       "forSomeoneElse",
-    ]),
+    ])
+    .index("by_memberId", ["memberId"]),
 
   attendanceAuditLog: defineTable({
     actorEmail: v.string(),

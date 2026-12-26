@@ -8,11 +8,13 @@ import {
   QueryCtx,
 } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { Doc } from "./_generated/dataModel";
+import { Doc, Id } from "./_generated/dataModel";
 import { assignmentsOf, departmentsOf, divisionsOf } from "../shared/flow";
 import {
   currentStaffYear,
+  emailOfLinkId,
   isOrgEmail,
+  nameWithoutEmail,
   optionalEmail,
   optionalProfile,
   optionalUser,
@@ -22,8 +24,7 @@ import {
 import { hasSignedIn, lastOnlineAt } from "./presence";
 import { canonicalEmailKey } from "../shared/rollcallImport";
 import { viewOf } from "./churches";
-import { isAssigned } from "./staffMembers";
-import { AVATAR_SMALL_ENOUGH_BYTES, photoUrl } from "./photo";
+import { AVATAR_SMALL_ENOUGH_BYTES, photoUrl, dropPhoto } from "./photo";
 
 export const get = query({
   args: { email: v.optional(v.string()) },
@@ -33,7 +34,15 @@ export const get = query({
       const user = await optionalUser(ctx);
       return user ? await ownProfileWithoutEmail(ctx, user) : null;
     }
-    const email = (args.email ?? callerEmail ?? "").trim().toLowerCase();
+    // The lists give someone without a staff profile an id, not an email (staffLinkId).
+    const asked = (args.email ?? callerEmail ?? "").trim();
+    const byId = asked !== "" && !asked.includes("@");
+    const linked = byId ? await emailOfLinkId(ctx, asked) : null;
+    const email = linked ?? asked.toLowerCase();
+    const isMe =
+      callerEmail !== null && canonicalEmailKey(email) === canonicalEmailKey(callerEmail);
+    // Someone else's profile opens for staff. The screen says so when this is null.
+    if (!isMe && (await optionalProfile(ctx)) === null) return null;
 
     const user = await ctx.db
       .query("users")
@@ -73,12 +82,7 @@ export const get = query({
       .sort((a, b) => b.year - a.year);
 
     const anyProfile = serviceHistory.find((h) => h.name) ?? null;
-    const isMe =
-      callerEmail !== null && canonicalEmailKey(email) === canonicalEmailKey(callerEmail);
-    const seesPrivate = isMe || (await optionalProfile(ctx)) !== null;
-    const onStaff = serviceHistory.some((h) => h.year === currentStaffYear() && isAssigned(h));
-    const church =
-      user?.churchId && (onStaff || seesPrivate) ? await ctx.db.get("churches", user.churchId) : null;
+    const church = user?.churchId ? await ctx.db.get("churches", user.churchId) : null;
     const directorySync = isMe && dirUser
       ? await ctx.db
           .query("syncState")
@@ -96,20 +100,22 @@ export const get = query({
     const googleSyncTimes = [googleSignInAt, directorySyncedAt].filter(
       (at): at is number => at !== null
     );
+    const name = user?.name ?? dirUser?.name ?? anyProfile?.name ?? null;
+    const unknownId = byId && !linked;
     return {
-      email,
+      email: unknownId ? "" : email,
       isMe,
       reminderEmails: isMe ? user?.reminderEmails !== false : null,
       devotionalReminders: isMe ? user?.devotionalReminders !== false : null,
       googleSyncedAt: isMe && googleSyncTimes.length ? Math.max(...googleSyncTimes) : null,
-      name: user?.name ?? dirUser?.name ?? anyProfile?.name ?? null,
+      name: unknownId ? nameWithoutEmail(name) : name,
       photo: await photoUrl(ctx, user, dirUser),
       church: church ? viewOf(church) : null,
       // Your own profile shows "Synced from Google" in this place, never "Last online".
       // Reading it anyway made each of your own heartbeats and token refreshes rerun
       // this query, reading up to 20 sessions and their refresh tokens each time.
-      lastOnlineAt: seesPrivate && !isMe ? await lastOnlineAt(ctx, email) : null,
-      hasSignedIn: seesPrivate ? await hasSignedIn(ctx, email) : null,
+      lastOnlineAt: isMe ? null : await lastOnlineAt(ctx, email),
+      hasSignedIn: await hasSignedIn(ctx, email),
       serviceHistory: serviceHistory.map((h) => ({
         year: h.year,
         roles: rolesOf(h),
@@ -188,13 +194,30 @@ export const generateAvatarUploadUrl = mutation({
   },
 });
 
+const UPLOAD_GOOD_FOR_MS = 10 * 60 * 1000;
+
+/** A photo is one just uploaded for this: an image that nobody else's profile already uses. */
+const isFreshPhoto = async (ctx: MutationCtx, storageId: Id<"_storage">, userId: Id<"users">) => {
+  const file = await ctx.db.system.get("_storage", storageId);
+  if (!file || Date.now() - file._creationTime > UPLOAD_GOOD_FOR_MS) return false;
+  if (file.contentType && !file.contentType.startsWith("image/")) return false;
+  const usedBy = await ctx.db
+    .query("users")
+    .withIndex("by_avatarId", (q) => q.eq("avatarId", storageId))
+    .take(2);
+  return usedBy.every((user) => user._id === userId);
+};
+
 export const setAvatar = mutation({
   args: { storageId: v.id("_storage") },
   handler: async (ctx, args) => {
     const user = await requireOwnUser(ctx);
-    if (user.avatarId && (await ctx.db.system.get("_storage", user.avatarId))) {
-      await ctx.storage.delete(user.avatarId);
+    // Sent twice, the second changes nothing.
+    if (user.avatarId === args.storageId) return null;
+    if (!(await isFreshPhoto(ctx, args.storageId, user._id))) {
+      throw new ConvexError("We couldn't use that photo. Please choose it again.");
     }
+    if (user.avatarId) await dropPhoto(ctx, user.avatarId);
     await ctx.db.patch("users", user._id, { avatarId: args.storageId });
     const file = await ctx.db.system.get("_storage", args.storageId);
     if (file && file.size > AVATAR_SMALL_ENOUGH_BYTES) {

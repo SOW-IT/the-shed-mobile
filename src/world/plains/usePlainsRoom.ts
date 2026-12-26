@@ -7,7 +7,6 @@ import { newFrames, type Frames } from "./frames";
 import {
   PLAINS,
   edgesOf,
-  AWAY_MS,
   BUMP_GUARD_MS,
   castLasts,
   castRoots,
@@ -41,6 +40,7 @@ import {
   PIERCE_MS,
   skillAim,
   isBossKind,
+  isDungeon,
   stickPushed,
   topHp,
   portalAt,
@@ -64,12 +64,13 @@ import { isUltimateId, meterFull, ultimateLastsMs, GALE } from "../../../shared/
 import { afterRelease, firstHitMs, flashedBy, holdOver, keptAfterShown, keptWhileHeld, landsAtLungeEnd, leadOf, splitEarly, splitLandings, type Unlanded } from "./earlyHits";
 import { laggedLine, traceFrame } from "./lagSim";
 import { freshAsks, pausedAsks, type SkillAsk } from "./skillQueue";
-import { blinkOwn, bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, safeAfterRush, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
+import { heldByRoom, blinkOwn, bumpProof, heardOwn, hpWhileDrinking, moveOwn, nextAttackFacing, nextLocalSwing, pushOwn, safeAfterCast, safeAfterRelease, safeAfterRush, shownOwn, shownSwingAt, startOwn, type AttackFacing, type LocalSwing, type Own, type Press } from "./predict";
 import { barHp, cachedBehind, drawnBehind, drawnLater, glide, holdsGround, keepLate, keepSnapshot, placedFor, playout, sampleAt, serverAhead, startStrike, skillKnock, stepStrike, type KnownHp, type Snapshot, type Strike } from "./smooth";
+import type { DungeonReward, DungeonSeen } from "../../../shared/plainsDungeon";
 import type { GearId } from "../../../shared/plainsGear";
 import { DRINK_GAP_MS, POTIONS, type PotionId, type Potions } from "../../../shared/plainsPotions";
 import type { Learned } from "../../../shared/plainsSkills";
-import { leapOf, isLeapSkill, basicKnockbackOf, castCooldownOf, castPace, heldPace, spinsWhileHeld, flurryFirmUntil, isBackstab, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isPinShot, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, rankFromOld, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
+import { type JobSkillId, leapOf, isLeapSkill, basicKnockbackOf, learnedCooldownOf, castPace, heldPace, spinsWhileHeld, flurryFirmUntil, isBackstab, castLevelOf, isChargeSkill, isDodgeSkill, isJobSkillId, isLungeStab, isPinShot, isRollSkill, isRushSkill, isTeleportSkill, jobSkillLevel, rankFromOld, UPGRADE_SET, type CastSkill, type LearnedJobSkills } from "../../../shared/plainsJobs";
 import { killsAfterEvents, killsAfterSave, NO_KILLS, type KillCount } from "./killCount";
 import { bagShown, lootAfter, lootSaved, NO_LOOT, type Loot } from "./unsavedLoot";
 import { aimsCircle } from "../../../shared/plainsGroundAim";
@@ -107,21 +108,24 @@ const GONE_MS = 3000;
 const NOTHING_UNLANDED: Unlanded = { sword: false, cast: null };
 const FLASH_KEEP_MS = 2000;
 
+/** The skills that burst round what they hit. */
+export type BurstSkill = "ballistabolt" | "orbexplosion" | "chainreaction" | "skyhunter";
+
 
 export type Effect =
   | { id: number; kind: "damage"; x: number; z: number; text: string; at: number; mine: boolean; crit?: boolean; poison?: true; /** A shell took some of it: grey, with a small shield. */ shell?: true; /** A Metro train's hit, drawn as any other (the web check reads it). */ train?: true }
   | { id: number; kind: "label"; text: string; at: number; tone: "gold" | "plain" }
   | { id: number; kind: "spoil"; item: SpoilId; x: number; z: number; at: number }
   | { id: number; kind: "drop"; item: GearId; to: string; x: number; z: number; at: number }
-  | { id: number; kind: "corpse"; monster: MonsterKind; x: number; z: number; at: number; of?: number; to?: { x: number; z: number }; wait?: number }
+  | { id: number; kind: "corpse"; monster: MonsterKind; x: number; z: number; at: number; of?: number; to?: { x: number; z: number }; wait?: number; level?: number }
   /** The glow a beaten glow-worm leaves (docs/plains/plans/caverns.md): a light on a dark map for `PUDDLE_MS`. */
   | { id: number; kind: "puddle"; x: number; z: number; at: number }
   | { id: number; kind: "exp"; amount: number; x: number; z: number; at: number }
   | { id: number; kind: "heal"; fighter: string; amount: number; at: number; potion?: PotionId; /** A healing spot's tick: its aura is drawn the whole time you rest, so no burst. */ rest?: true; /** Lifeward's ward kept them from falling: its wings flare out and its feathers scatter. */ saved?: true }
   | { id: number; kind: "levelup"; fighter: string; level: number; at: number }
   | { id: number; kind: "claimReward"; coins: number; exp: number; at: number }
-  | { id: number; kind: "trail"; skill: TrailSkill; from: { x: number; z: number }; to: { x: number; z: number }; at: number }
-  | { id: number; kind: "shot"; shot: "claw" | "arrow" | "fireball"; from: { x: number; z: number }; to: { x: number; z: number }; at: number; by: string; nth?: number; monster?: number; rolled?: true; /** A Piercing Arrow: drawn bigger, and it flies its whole line. A Pyroblast: a bigger ball. */ heavy?: true; /** Deadeye's sure critical hit: a gold arrow. */ gold?: true; burst?: number }
+  | { id: number; kind: "trail"; skill: TrailSkill; from: { x: number; z: number }; to: { x: number; z: number }; at: number; /** The skill it is of, as `skill` is only the look it shares with others, and who cast it when it is someone else's (grand.ts). */ cast?: CastSkill; caster?: string }
+  | { id: number; kind: "shot"; shot: "claw" | "arrow" | "fireball"; from: { x: number; z: number }; to: { x: number; z: number }; at: number; by: string; nth?: number; monster?: number; rolled?: true; /** A Piercing Arrow: drawn bigger, and it flies its whole line. A Pyroblast: a bigger ball. */ heavy?: true; /** Deadeye's sure critical hit: a gold arrow. */ gold?: true; burst?: number; /** The skill it is of: none for a basic attack. */ cast?: CastSkill }
   /** A burn's tick on a monster (Pyroblast's, Hallowed Ground's): small flames where it was hit. */
   | { id: number; kind: "flare"; x: number; z: number; at: number }
   /** Barbed Volley's barb torn out of a monster: a red tear. */
@@ -130,10 +134,12 @@ export type Effect =
   | { id: number; kind: "thorn"; x: number; z: number; at: number; monster: number }
   | { id: number; kind: "shatter"; x: number; z: number; at: number; monster: number }
   /** `by`: the fighter a zone moves with (Blade Storm spins round the Rogue wherever they walk); the rest stay put. */
-  | { id: number; kind: "zone"; skill: ZoneSkill; x: number; z: number; heading: number; size: number; lasts: number; at: number; by?: string }
+  | { id: number; kind: "zone"; skill: ZoneSkill; x: number; z: number; heading: number; size: number; lasts: number; at: number; by?: string; /** Who cast it, when it is someone else's: theirs is drawn fainter. */ caster?: string }
+  /** A guard put up or a hawk called: a skill with no zone, trail or shot of its own, for its burst round whoever cast it (grandSkills.ts). */
+  | { id: number; kind: "call"; skill: JobSkillId; x: number; z: number; at: number; by?: string }
   | { id: number; kind: "banner"; text: string; at: number }
-  | { id: number; kind: "stomp"; x: number; z: number; radius: number; at: number }
-  | { id: number; kind: "gale"; from: { x: number; z: number }; to: { x: number; z: number }; heading: number; at: number };
+  | { id: number; kind: "stomp"; x: number; z: number; radius: number; at: number; /** The player's skill that burst here, and whose, where it wasn't a monster that stomped: drawn in its own colours (grand.ts), not a warning's red. */ cast?: BurstSkill; by?: string }
+  | { id: number; kind: "gale"; from: { x: number; z: number }; to: { x: number; z: number }; heading: number; at: number; /** Who cast it, when it is someone else's. */ caster?: string };
 
 export type TrailSkill = "dash" | "pierce" | "blink" | "dodge" | "rollshot" | "twinstab" | "rush";
 export type ZoneSkill = "groupheal" | "arrowrain" | "arrowstorm" | "fallingstar" | "arcaneorb" | "orbexplosion" | "chainreaction" | "meteororb" | "meteorshower" | "fanofknives" | "bladestorm" | "daggervolley" | "smokebomb" | "cyclone" | "barbedvolley" | "smokescreen" | "cleave" | "crushingblow" | "whirlwind" | "warcry" | "warp" | "novastep" | "sanctuary" | "guardianlight" | "singularity" | "shockstep" | "hallowedground" | "lifeward" | "stormwall" | "starfall" | "staggerblow" | "rallyingcry" | "leap" | "earthquake" | "aftershock" | "guardianleap" | "laststand";
@@ -150,7 +156,7 @@ export type SkillsView = { learned: Learned; jobLearned: LearnedJobSkills; ready
 /** `lit`: on a dark map, the crystals lit now and until when, on the room's clock (`now`). */
 /** `trains`: on The Metro, the trains warned of or passing, by track, and when each comes out of its tunnel, on the room's clock. */
 /** `levers`: on The Metro 4, the levers whose points are set, and until when on the room's clock. */
-export type FieldView = { now: number; shownAt: number; stalled: boolean; dim: number; me: SeenFighter; others: SeenFighter[]; fightersNow: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number; potions: Potions; drinkReady: boolean; skills: SkillsView; lit?: Readonly<Record<string, number>>; trains?: Readonly<Record<string, number>>; levers?: Readonly<Record<string, number>> };
+export type FieldView = { now: number; shownAt: number; stalled: boolean; dim: number; me: SeenFighter; others: SeenFighter[]; fightersNow: SeenFighter[]; monsters: SeenMonster[]; effects: Effect[]; bag: number; unsavedExp: number; potions: Potions; drinkReady: boolean; skills: SkillsView; lit?: Readonly<Record<string, number>>; trains?: Readonly<Record<string, number>>; levers?: Readonly<Record<string, number>>; dungeon?: DungeonSeen };
 
 export type PartyAskShown = { from: string; name: string; kind: PartyAskKind; until: number };
 export type PartyNote = { text: string; at: number; with?: string };
@@ -159,6 +165,7 @@ type PlainsRoomState = {
   frames: Frames<FieldView>;
   status: "connecting" | "in" | "denied" | "outdated" | "offline" | "unavailable" | "replaced";
   defeated: { lost: number } | null;
+  templeReward: DungeonReward | null;
   kills: KillCount;
   loot: Loot;
   setStick: (stick: Stick | null) => void;
@@ -177,7 +184,7 @@ type PlainsRoomState = {
   relearn: () => void;
   regear: () => void;
   claimQuest: (quest: QuestId) => Promise<boolean>;
-  flush: () => Promise<void>;
+  flush: (away?: boolean) => Promise<void>;
   attacked: () => boolean;
   teleport: (to: "garden" | PlainsMap) => Promise<boolean | "offline" | "level" | "failed">;
   rejoin: () => void;
@@ -214,6 +221,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   const [frames] = useState(() => newFrames<FieldView>());
   const [status, setStatus] = useState<PlainsRoomState["status"]>("connecting");
   const [defeated, setDefeated] = useState<{ lost: number } | null>(null);
+  const [templeReward, setTempleReward] = useState<DungeonReward | null>(null);
   const [kills, setKills] = useState<KillCount>(NO_KILLS);
   const [loot, setLoot] = useState<Loot>(NO_LOOT);
   const [partyAsks, setPartyAsks] = useState<PartyAskShown[]>([]);
@@ -269,6 +277,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
     let lit: Readonly<Record<string, number>> = NONE_LIT;
     let trains: Readonly<Record<string, number>> = NONE_LIT;
     let levers: Readonly<Record<string, number>> = NONE_LIT;
+    let dungeon: DungeonSeen | undefined;
     let ahead: number | null = null;
     let strikes = new Map<number, Strike>();
     // When each swing of yours passed its impact frame with no word from the room yet.
@@ -399,7 +408,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const land = (monster: number, damage: number, aimed?: Push, skill?: CastSkill, dragged = false) => {
         if (stale) return;
         const target = lastShown.get(monster);
-        const push = aimed && target && !dragged ? hitPush(aimed, myLevel, target.kind, damage, skill, topHp(target.kind, target.top)) : aimed;
+        const push = aimed && target && !dragged ? hitPush(aimed, myLevel, target.kind, damage, skill, topHp(target.kind, target.top), target.level) : aimed;
         // A pinned monster, or the one a Pinning Shot (or a Nailing Shot) is pinning with this hit, isn't knocked anywhere.
         // A boss is never pinned, so the room knocks it as any hit (CodeRabbit on #1017).
         const pinning = skill !== undefined && isPinShot(skill) && target !== undefined && !isBossKind(target.kind);
@@ -472,7 +481,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           // As below: only a portal event with you on its gate in the same message takes you anywhere.
           travels: (event: Extract<FieldEvent, { kind: "portal" }>) => {
             const at = where(event.fighter);
-            return at !== null && portalAt(map, at) !== null;
+            return at !== null && (isDungeon(map) || portalAt(map, at) !== null);
           },
           swung: (event: FieldEvent) => swungShots.has(event),
         };
@@ -485,6 +494,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       if (events.some((event) => event.kind === "hurt" && event.fighter === me)) hurtAt.current = local;
       for (const event of events) {
         if (event.kind === "died" && event.fighter === me) setDefeated({ lost: event.lost });
+        if (event.kind === "temple" && event.what === "won" && event.rewards[me]) setTempleReward(event.rewards[me]);
         if (event.kind === "drink" && event.fighter === me) {
           heldRef.current = { ...heldRef.current, [event.potion]: event.left };
           if (drinkRef.current?.potion === event.potion) drinkRef.current = null;
@@ -493,7 +503,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         // stale event from an older connection's fighter (Plains QA on
         // #750, finding 9) never sends a fresh arrival home.
         const here = event.kind === "portal" && event.fighter === me ? where(me) : null;
-        if (event.kind === "portal" && here && portalAt(map, here)) portalRef.current(event.to);
+        if (event.kind === "portal" && here && (isDungeon(map) || portalAt(map, here))) portalRef.current(event.to);
       }
     };
     const loose = (events: readonly FieldEvent[], stamp: number, fighters: SeenFighter[], kept: readonly SeenMonster[], effectAt: number, local: number, stale: boolean) => {
@@ -605,7 +615,6 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       }
       if (stopWalkRef.current) own = { ...own, walkTo: null };
       stopWalkRef.current = false;
-      // The room stops your fighter once it hasn't heard from this phone for AWAY_MS, so the phone stops it then too.
       const spinning = localCast !== null && now < localCast.at + castLasts(localCast.skill);
       const rootedNow = spinning && localCast !== null && castRoots(localCast.skill);
       // Cyclone walks at 60% while it spins, and Tempest at half while it is held, as the room has it.
@@ -614,7 +623,9 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       const heldSlows = heldSpin ? heldPace(localCharged) : 1;
       // Rallying Cry from another player: quicker while it lasts.
       const rally = newest.rallyUntil !== undefined && newest.rally !== undefined ? { until: newest.rallyUntil, more: newest.rally } : null;
-      own = moveOwn(own, { map, stick: seenMe.dead || quietFor >= AWAY_MS ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + swingDuration) || (localCharge !== null && !heldSpin) || rootedNow, job: myJob, pace: walkPace({ ...ultNow, chilledUntil: newest.chilledUntil, rally }, now) * castSlows * heldSlows }, local);
+      // The room stops your fighter once it hasn't heard from this phone for AWAY_MS, so the phone stops it then too.
+      const holds = heldByRoom({ dead: seenMe.dead, away: newest.away }, quietFor);
+      own = moveOwn(own, { map, held: holds, stick: holds ? null : sentStick.current, walkTo: null, swinging: (swingAt !== null && now < swingAt + swingDuration) || (localCharge !== null && !heldSpin) || rootedNow, job: myJob, pace: walkPace({ ...ultNow, chilledUntil: newest.chilledUntil, rally }, now) * castSlows * heldSlows }, local);
       const dt = Math.min(0.1, elapsed / 1000);
       for (const [monster, until] of gone) if (local > until) gone.delete(monster);
       for (const [monster, flash] of flashes) if (local - flash.at > FLASH_KEEP_MS) flashes.delete(monster);
@@ -727,11 +738,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           charge(null, null);
           if (held < chargeNeeds(skill) || ask.phase === "drop") {
             // Tempest has spun from the moment it was held, so the room starts its cooldown however the hold ends.
-            if (spinsWhileHeld(skill)) readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
+            if (spinsWhileHeld(skill)) readyAt = { ...readyAt, [skill]: now + learnedCooldownOf(jobLearned, skill, level) };
             put(ws0, { t: "skill", skill, phase: "cancel", ...timing(), at: Date.now() });
             continue;
           }
-          readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
+          readyAt = { ...readyAt, [skill]: now + learnedCooldownOf(jobLearned, skill, level) };
           const stab = isLungeStab(skill) ? jobMotion(skill, level, { ...me, lockedOn }, heading, now, shownMonsters) : null;
           localCast = { skill, at: now, heading, level, landed: firstHitMs(skill) === null, ...(stab ? { moveMs: stab.moveMs } : {}) };
           // Tempest's sound played as its spin began, with the hold (below).
@@ -756,7 +767,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             const lunge = stab ? stab.push : lungePush(heading, pierceTarget(now, me, heading, shownMonsters, pierceCharge(level, held).reach).distance);
             if (lunge) own = pushOwn(own, lunge);
             lungeUntil = now + (stab ? stab.moveMs : lungeMs(lunge?.left ?? 0));
-            effects = [...effects, { id: id(), kind: "trail", skill: skill === "pierce" ? "pierce" : "twinstab", from: { x: me.x, z: me.z }, to: pushEnd(me, lunge, map), at: now }];
+            effects = [...effects, { id: id(), kind: "trail", skill: skill === "pierce" ? "pierce" : "twinstab", from: { x: me.x, z: me.z }, to: pushEnd(me, lunge, map), at: now, cast: skill }];
           }
           put(ws0, { t: "skill", skill, phase: "release", aim, ...(stickPushed(stick) ? { steered: true } : {}), ...(ground ? { spot: ground.offset } : {}), heldMs: held, ...timing(), at: Date.now() });
           continue;
@@ -780,7 +791,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (needsTarget(skill) && !motion?.target) continue;
         const castHeading = motion ? motion.heading : heading;
         localSwing = { at: null, lastEnd: now };
-        readyAt = { ...readyAt, [skill]: now + castCooldownOf(skill, level) };
+        readyAt = { ...readyAt, [skill]: now + learnedCooldownOf(jobLearned, skill, level) };
         localCast = { skill, at: now, heading: castHeading, level, landed: firstHitMs(skill) === null, ...(motion && isRushSkill(skill) ? { moveMs: motion.moveMs } : {}) };
         playEffect(SKILL_SOUND[skill], 1, true);
         safeUntil = safeAfterRush(skill, motion?.moveMs ?? 0, now, safeAfterCast(skill, level, now, safeUntil));
@@ -789,12 +800,12 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (push && isTeleportSkill(skill)) {
           const landed = teleportEnd(skill, me, push, map);
           own = blinkOwn(own, landed, local);
-          effects = [...effects, { id: id(), kind: "trail", skill: "blink", from: { x: me.x, z: me.z }, to: landed, at: now }];
+          effects = [...effects, { id: id(), kind: "trail", skill: "blink", from: { x: me.x, z: me.z }, to: landed, at: now, cast: skill }];
         } else if (push) {
           own = pushOwn(own, push);
           if (isRushSkill(skill)) lungeUntil = now + (motion?.moveMs ?? 0);
           const trail = skill === "dash" || isDodgeSkill(skill) || isRushSkill(skill) || isRollSkill(skill) ? trailOf(skill) : null;
-          if (trail) effects = [...effects, { id: id(), kind: "trail", skill: trail, from: { x: me.x, z: me.z }, to: pushEnd(me, push, map), at: now }];
+          if (trail) effects = [...effects, { id: id(), kind: "trail", skill: trail, from: { x: me.x, z: me.z }, to: pushEnd(me, push, map), at: now, cast: skill }];
         }
         put(ws0, { t: "skill", skill, phase: "cast", aim, ...timing(), at: Date.now() });
       }
@@ -817,7 +828,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       if (!stalled && !seenMe.dead && now >= guardUntil && ws && !lunging) {
         // A monster mid-move doesn't hurt on touch in the room, so it doesn't bump you here either.
         // A stunned monster doesn't hurt on touch in the room either.
-        const touching = shownMonsters.find((m) => !outOfReach(m, now) && !buried(m, now) && !m.asleep && !gone.has(m.id) && !spawning({ now }, m) && !m.move && !(m.dazedUntil !== undefined && now < m.dazedUntil) && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
+        const touching = shownMonsters.find((m) => !m.sealed && !outOfReach(m, now) && !buried(m, now) && !m.asleep && !gone.has(m.id) && !spawning({ now }, m) && !m.move && !(m.dazedUntil !== undefined && now < m.dazedUntil) && Math.hypot(m.x - me.x, m.z - me.z) < TOUCH_RANGE);
         if (touching) {
           localGuard = now + BUMP_GUARD_MS;
           // Rage, Fortress while it lasts, and a Flurry while its stabs are still to land: nothing knocks you back, as in the
@@ -849,6 +860,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         lit,
         trains,
         levers,
+        ...(dungeon ? { dungeon } : {}),
         skills: { learned, jobLearned, readyAt, rejoins, charging: localCharge, charged: localCharged, aim: localCharge === null || seenMe.dead ? null : chargeAim(localCharged ?? "pierce", sentStick.current, aimingStick(aimStick.current, local), heldAim, me, lockTarget, jobLearned, now, map), aimLocked: lockHolds(lockTarget, now), line },
       };
       frames.set(frame);
@@ -868,7 +880,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         if (away) ws.close();
         else {
           const version = appVersion();
-          put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}), ...(version ? { appVersion: version } : {}), upgrades: true, upgradeSet: UPGRADE_SET, delta: true, party: true, ultimates: true, bosses: true, flyers: true, calmMountains: true, layout: layoutRound(map) });
+          put(ws, { t: "hello", token: tokenRef.current ?? "", autoLock: autoLockRef.current, touch: true, ...(fromRef.current ? { from: fromRef.current } : {}), ...(wasIn ? { back: true } : {}), ...(version ? { appVersion: version } : {}), upgrades: true, upgradeSet: UPGRADE_SET, delta: true, party: true, ultimates: true, bosses: true, minis: true, flyers: true, calmMountains: true, prizes: true, layout: layoutRound(map) });
         }
       };
       ws.onmessage = (event) => {
@@ -885,6 +897,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           wasIn = true;
           known = newKnownState();
           tries = 0;
+          if (message.temple) setTempleReward(message.temple);
           bag = message.bag;
           heldRef.current = message.potions ?? {};
           learned = message.skills ?? [];
@@ -902,7 +915,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
           put(ws, { t: "ping", at: local, ...timing() });
           put(ws, { t: "input", stick: sentStick.current, attack: sentAttack.current, ...timing(), at: local, ...(sentAttack.current && aimFrom ? { from: aimFrom } : {}) });
         } else if (message.t === "full") {
-          copy = copy >= MAX_COPY ? 1 : copy + 1;
+          if (!isDungeon(map)) copy = copy >= MAX_COPY ? 1 : copy + 1;
           tries = 0;
         } else if (message.t === "denied" || message.t === "outdated") {
           closed = true;
@@ -969,6 +982,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             lit = message.lit ?? NONE_LIT;
             trains = message.trains ?? NONE_LIT;
             levers = message.levers ?? NONE_LIT;
+            dungeon = message.dungeon;
             snapshots = keepSnapshot(snapshots, { at: message.now, fighters, monsters: whole.monsters });
           }
           for (const [event, time] of timeShots(message.events, fighters, you, message.now, local + (ahead ?? 0), drawnBehind(shownBehind ?? 0), volleys, localCast)) shotTimes.set(event, time);
@@ -1014,6 +1028,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         lit = NONE_LIT;
         trains = NONE_LIT;
         levers = NONE_LIT;
+        dungeon = undefined;
         ahead = null;
         strikes = new Map();
         awaiting = [];
@@ -1087,7 +1102,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         const ws = socket.current;
         // Close a socket still opening too, or its hello would join the room while you're away (agy on #764).
         if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
-          if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: "leave", fled: false } satisfies ClientMessage));
+          if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: "leave", fled: false, away: true } satisfies ClientMessage));
           ws.close();
         }
       } else if (state === "active" && away) {
@@ -1211,7 +1226,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   }, [autoLock, send]);
 
   const goodbye = useCallback(
-    (fled: boolean) =>
+    (fled: boolean, away = false) =>
       new Promise<void>((resolve) => {
         const ws = socket.current;
         if (!ws || ws.readyState !== WebSocket.OPEN) return resolve();
@@ -1222,11 +1237,11 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
         };
         const timer = setTimeout(finish, LEAVE_WAIT_MS);
         leaving.current = finish;
-        send({ t: "leave", fled });
+        send({ t: "leave", fled, ...(away ? { away: true as const } : {}) });
       }),
     [send],
   );
-  const flush = useCallback(() => goodbye(false), [goodbye]);
+  const flush = useCallback((away?: boolean) => goodbye(false, away), [goodbye]);
   /** True when a snail hurt you in the last TELEPORT_CALM_MS, as this phone saw it. The room checks again. */
   const attacked = useCallback(() => hurtAt.current !== null && Date.now() - hurtAt.current < TELEPORT_CALM_MS, []);
   /**
@@ -1273,5 +1288,5 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
   );
   const refreshParty = useCallback(() => send({ t: "party" }), [send]);
 
-  return { frames, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, kills, loot, setStick, setAimKeys, setAttack, lockOnto, drink, pressSkill, releaseSkill, holdLine, relearn, regear, claimQuest, flush, attacked, teleport, rejoin, partyAsks, partyNote, askParty, answerParty, refreshParty };
+  return { frames, status: PLAINS_ROOM_URL ? status : "unavailable", defeated, templeReward, kills, loot, setStick, setAimKeys, setAttack, lockOnto, drink, pressSkill, releaseSkill, holdLine, relearn, regear, claimQuest, flush, attacked, teleport, rejoin, partyAsks, partyNote, askParty, answerParty, refreshParty };
 };

@@ -219,6 +219,7 @@ export async function moveAttendance(
         .collect()
     ).map((r) => [r.eventId, r])
   );
+  const intoEvents = new Set(byEvent.keys());
   const records = await ctx.db
     .query("attendance")
     .withIndex("by_member", (q) => q.eq("memberId", from))
@@ -246,5 +247,42 @@ export async function moveAttendance(
   for (const profile of await profilesOfMember(ctx, from)) {
     await ctx.db.patch("staffProfiles", profile._id, { memberId: into });
   }
+  await moveCheckIns(ctx, from, into, new Set(records.map((r) => r.eventId)), intoEvents);
   return { moved, combined };
+}
+
+/**
+ * A phone's check-ins say who it signs in, so they follow the member. `fromEvents` and `intoEvents` are the events each
+ * was signed in to before the merge. A confirmed check-in stops counting when a leader signs its member out, and the
+ * other member's sign-in to that event mustn't make it count again.
+ */
+async function moveCheckIns(
+  ctx: MutationCtx,
+  from: MemberId,
+  into: MemberId,
+  fromEvents: ReadonlySet<Id<"events">>,
+  intoEvents: ReadonlySet<Id<"events">>
+) {
+  const checkInsOf = (memberId: MemberId) =>
+    ctx.db
+      .query("checkInRequests")
+      .withIndex("by_memberId", (q) => q.eq("memberId", memberId))
+      .collect();
+  const takenBack = { status: "dismissed" as const, decidedAt: Date.now() };
+  // Both read before either is moved.
+  const [leaving, staying] = [await checkInsOf(from), await checkInsOf(into)];
+  for (const request of leaving) {
+    const revived =
+      request.status === "confirmed" && !fromEvents.has(request.eventId) && intoEvents.has(request.eventId);
+    await ctx.db.patch("checkInRequests", request._id, { memberId: into, ...(revived ? takenBack : {}) });
+  }
+  for (const request of staying) {
+    if (request.status !== "confirmed" || !fromEvents.has(request.eventId)) continue;
+    // Signed in as both: the one sign-in left stands for the other's too, so the phone can't undo it.
+    await ctx.db.patch(
+      "checkInRequests",
+      request._id,
+      intoEvents.has(request.eventId) ? { attendanceId: undefined } : takenBack
+    );
+  }
 }

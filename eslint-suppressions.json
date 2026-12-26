@@ -171,7 +171,7 @@
   },
   "convex/churches.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
+      "count": 7
     },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 4
@@ -428,7 +428,7 @@
   },
   "convex/profile.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 22
+      "count": 18
     }
   },
   "convex/push.ts": {
@@ -479,9 +479,6 @@
   "convex/sowInsights.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 10
-    },
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 4
     }
   },
   "convex/spotifyConnections.test.ts": {
@@ -775,7 +772,7 @@
   },
   "shared/weeklyInsightsView.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 28
+      "count": 21
     }
   },
   "shared/weeklyInsightsView.ts": {
@@ -849,16 +846,6 @@
     }
   },
   "src/components/attendance/MergeMemberSheet.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "src/components/attendance/MetadataTab.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "src/components/attendance/SettingsTab.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }

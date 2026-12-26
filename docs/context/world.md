@@ -378,6 +378,14 @@ crickets and rust centipedes. The Metro 4 and its boss, the Runaway Engine, come
 later (docs/plains/plans/metro.md). Not on the World map yet.
 _Avoid_: subway, underground, tube (as its name)
 
+**The Cloudtop**:
+The cloud island above The Mountains, for levels 70 to 75, reached up The
+Mountains 1's north gate. **Cloud lambs**, **sky rays** and **thunderheads**
+live on it, with a Big Cloud Lamb for its mini boss and no final boss. Its two
+holes and its corners are open sky, which nobody walks into, and its **soft
+cloud** slows you as **deep snow** does.
+_Avoid_: the sky, heaven, the clouds (as its name)
+
 **Train**:
 What runs along a Metro **line** every 20 to 30 seconds. Its **signals** go red
 and its lane shows red 2.5 seconds before it comes out of its tunnel. It hits
@@ -514,8 +522,53 @@ _Avoid_: base, camp, town (as its name)
 The shopkeeper who stands in The Outpost: tap him to open his shop. He sells
 every piece of gear from Lv. 30 (Runed, Obsidian, Dragonscale, Sunforged and Railsteel armour and
 the Lv. 30, 40, 50, 60 and 70 class weapons), every potion including the Elixirs, and buys
-spoils and gear, like Wilfred Teh. He has no Class tab. He stands solid: you
+spoils and gear, like Wilfred Teh. He has no Class tab, but a Temple tab,
+where a party's leader starts a **temple run**. He stands solid: you
 walk round him, as round a tree trunk.
+
+**The Sunken Temple**:
+The party dungeon, entered only by a temple run from Daniel Kim. One map with
+four rooms and no doors between them, a private copy for each party. The World
+map, a poke, a party invite and a teleport never lead into it.
+_Avoid_: raid, instance (as its name)
+
+**Temple run**:
+One party's go at The Sunken Temple, 2 to 4 people of Lv. 30 or higher within
+15 levels of each other: three rooms of monsters at the party's average level,
+a rest, then The Many-Handed Idol. It is won when the idol falls and lost when
+everyone is down at once. The first win of a day (Sydney) pays in full, later
+ones less.
+_Avoid_: quest (it isn't one), raid
+
+**The Many-Handed Idol**:
+The Sunken Temple's boss. Its body can't be hurt until its six arms, each with
+its own health and its own attack, are gone.
+
+**The Café Cellar**:
+The easier party dungeon, entered only by a run from Josh Quek's Cellar tab in
+The Café: 2 to 4 people of Lv. 10 or higher within 15 levels of each other, two
+rooms, a rest, then The Grumpy Kettle. Its full reward is once a day too,
+counted apart from The Sunken Temple's.
+_Avoid_: basement, raid
+
+**The Grumpy Kettle**:
+The Café Cellar's boss. At 70% and 35% health it shuts its lid and can't be
+hurt until the slimes it called are beaten.
+
+**The Dark Quarry**:
+The highest-level party dungeon, entered only by a run from Wilfred Teh's Quarry tab
+in The Lantern Camp: 2 to 4 people of Lv. 50 or higher within 15 levels of each
+other, three rooms, a rest, then The Lamplighter. Its full reward is once a day,
+counted apart from the other dungeons'.
+_Avoid_: mine, raid
+
+**The Lamplighter**:
+The Dark Quarry's boss. At 75% and 45% health its shutters close and it can't be
+hurt until the cave wisps it called are beaten; at 30% its flame turns blue.
+
+**Down** (in a dungeon):
+At 0 HP in a dungeon run: you stay where you fell until a teammate has stood
+next to you for 3 seconds. Not **defeated**: there is no card and no EXP lost.
 
 **Map**:
 One numbered part of a field, like The Plains 2 or Forest 1. Each map is a
@@ -577,10 +630,10 @@ on the first level of a new map (3, 6 and 9), to 1,704 at level 10; then 1.12
 times a level to 16,437 at level 30, and 1.09 times a level to 84,515 at level 49, 307,844 at level 64 and 728,779 at level 74
 (20% smaller to level 30 and slower growing from there since 9 Dec 2026; quests
 still pay what they did on the old bar). Hunting on the right map, each level takes a bit longer than
-the last, except levels 20, 30, 40 and 50, quicker than the one before because of their new class
-weapons, and level 60, about as long as 59 for the same reason (the levelling review, 6 Dec 2026; the weapon tier spread, 8 Dec 2026).
+the last, except levels 20, 30, 40, 50, 60 and 70, quicker than the one before because of their new class
+weapons (the levelling review, 6 Dec 2026; the weapon tier spread, 8 Dec 2026; stronger weapons, 24 Dec 2026).
 Since 17 Dec 2026 the first level on a new map of the main road is also quicker than the one before:
-Lv. 52 by about 10%, 65 by 12% and 70 by 9%. Its higher monsters had slowed it by taking 5% less a level
+Lv. 39 by about 5%, 47 by 7%, 52 by 10% and 73 by 3%. Its higher monsters had slowed it by taking 5% less a level
 above you, and that rule went with the skills rework (docs/plains/plans/skills-layer3.md, round 2 Q3).
 Never an area.
 
@@ -595,7 +648,9 @@ the green and blue snails), which hit as before so a new player's first
 minutes feel the same (Daniel, 18 Dec 2026). A monster's EXP comes from its level alone
 (`monsterExp`): 4 at level 1, about 23% more for each level up to 25 at level
 10 (rounded: 4, 6, 9, 13, 20 at levels 1, 3, 5, 7, 9), then 10% more for each
-level above. Your own level never changes it. Your hits knock a monster
+level above; from level 20 a monster gives less again, by 35% of what the
+stronger weapons of 24 Dec 2026 took off its fight (`killExpShare`: 0.5% less at
+level 20, 7% at 70; rounded, a regular monster gives less from level 30). Your own level never changes it. Your hits knock a monster
 back further the more of its health they take and the higher your level is
 above it, and less when it is above you (`knockScale`).
 
@@ -603,8 +658,10 @@ above it, and less when it is above you (`knockScale`).
 How a hit grows with your level: (weapon + 2 a level) x 1.05 a level from
 Lv. 1 (`swordDamage`, 17 Dec 2026; before, +1 a level and 5% a level from
 Lv. 20). A monster's HP grows by as much at its level (`hitGrowth`), times the
-**Tree's power** there, so a fight with a monster of your level lasts as long
-as it did. Numbers from 10,000 float over a hit short: "12.4K", "640K",
+**Tree's power** there. The weapons from Lv. 20 have hit harder since 24 Dec
+2026, each 16% more than the one before it in the same hands, and monster HP
+stayed, so a monster of your level falls sooner the higher you are and gives
+a little less EXP (`killExpShare`). Numbers from 10,000 float over a hit short: "12.4K", "640K",
 "1.2M" (`damageNumber`).
 
 **Tree's power**:
@@ -1032,18 +1089,27 @@ the party member in most trouble and turns the monsters round them on the
 Warrior; Last Stand also guards that friend and steadies the Warrior.
 _Avoid_: jump, slam (Ground Slam was another draft), dash
 
+**Mastery**:
+The fourth layer of the **Skill tree**, one under each **Layer 3**, opening
+once that layer 3 is at rank 5, whatever your level. It is not a new cast: it makes the layer
+3's own cast stronger in one or two ways (more damage to the wounded, to a fresh
+monster or to a boss, health back per hit or per cast, a shorter cooldown). Five
+ranks, a class point each. In the app it is called by its name or "mastery", never by its layer.
+_Avoid_: layer 4 skill (in copy), passive, perk (the ways one helps, in code)
+
 **Path**:
-The **Upgrade** you chose from a pair, with the **Layer 3** under it. Wilfred
-switches one: 50 coins for a layer 3 alone, 100 for an upgrade with its layer
-3, the ranks coming back as class points ("switching paths"). The class reset
+The **Upgrade** you chose from a pair, with the **Layer 3** and the **Mastery**
+under it. Wilfred switches one: 50 coins a layer, so 50 for a mastery alone, 100
+for a layer 3 with its mastery and 150 for all three, the ranks coming back as
+class points ("switching paths"). The class reset
 (200 coins) still undoes the lot.
 _Avoid_: branch, build, spec
 
 **Skill tree**:
 The board in the Skills window: the basic attack on top, your class skills
 under it, and under each of those its two **Upgrades**, shown even while
-locked, and under each upgrade its **Layer 3**, faded while locked or off your
-path.
+locked, and under each upgrade its **Layer 3** and that layer 3's **Mastery**,
+faded while locked or off your path.
 _Avoid_: skill board, talent tree
 
 **Wormhole**:

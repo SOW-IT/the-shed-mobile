@@ -14,10 +14,13 @@ import { APPLE_FALLBACK_NAME } from "./appleIdentity";
 import { revokeAppleTokens } from "./appleRevoke";
 import { deleteGroupData } from "./devotionalGroups";
 import { isOrgEmail } from "./model";
+import { dropPhoto } from "./photo";
 import { forgetReportsOf, removeFromWorld } from "./world";
 import { forgetFeeder, forgetWaterer } from "./farmData";
 import { endLiveGameOf } from "./cafeGames";
+import { forgetGrievancesOf } from "./grievances";
 import { forgetDecksOf } from "./guessDecks";
+import { giveUpSeatOf } from "./mahjong";
 import { typedMatches } from "../shared/typedConfirm";
 
 const accountKind = v.union(v.literal("sow"), v.literal("apple"));
@@ -78,6 +81,7 @@ async function deleteByEmail(
 ): Promise<boolean> {
   // First out of the Garden, so a later sweep can't keep rate limits under this email.
   await endLiveGameOf(ctx, email, Date.now());
+  await giveUpSeatOf(ctx, email, Date.now());
   await removeFromWorld(ctx, email);
   const more = [
     await deleteBatch(
@@ -193,6 +197,7 @@ async function deleteByEmail(
     await forgetDecksOf(ctx, email, includeGuestData, WIPE_BATCH),
     // World reports they made or were named in keep their lines for leaders, with the account's tag for the email.
     await forgetReportsOf(ctx, email, tag, WIPE_BATCH),
+    await forgetGrievancesOf(ctx, email, WIPE_BATCH),
     await deleteBatch(
       await ctx.db.query("coinLedger").withIndex("by_email_and_at", (q) => q.eq("email", email)).take(WIPE_BATCH),
       (row) => ctx.db.delete("coinLedger", row._id)
@@ -375,9 +380,7 @@ export const wipe = internalMutation({
       await ctx.db.patch("staffProfiles", profile._id, { userId: undefined });
     }
 
-    if (user.avatarId && (await ctx.db.system.get("_storage", user.avatarId))) {
-      await ctx.storage.delete(user.avatarId);
-    }
+    if (user.avatarId) await dropPhoto(ctx, user.avatarId);
     await ctx.db.delete("users", userId);
     return null;
   },

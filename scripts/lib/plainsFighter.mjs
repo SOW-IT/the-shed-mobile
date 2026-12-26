@@ -2,9 +2,8 @@
 // a monster when none is in view. Fighters felled while they lined up failed plains-awakening, plains-arcane-beam and
 // plains-rogue-fourth, and maps with no monster by the gate failed plains-ruins and plains-mountains (CI, 18 to
 // 21 Dec 2026).
-import { keysToward, plainsGround } from "./plainsWalkToGate.mjs";
+import { keysToward, plainsGround, POTION_KEY } from "./plainsWalkToGate.mjs";
 
-const POTION_KEY = "1";
 /** How long each step toward a monster holds its keys. */
 const STEP_MS = 150;
 
@@ -17,8 +16,14 @@ export const drinkIfHurt = async (page, below) => {
   if (me && !me.dead && me.hp < below) await page.keyboard.press(POTION_KEY);
 };
 
+/** The arrow keys toward `to` on `map`, by the room's way round its walls. */
+export const keysRound = async (map, me, to) => {
+  const { PLAINS, wayRound } = await plainsGround();
+  return keysToward(me, wayRound(PLAINS[map].layout, me, to));
+};
+
 /** The nearest of `monsters` to `me`, or null. */
-const nearestTo = (me, monsters) =>
+export const nearestTo = (me, monsters) =>
   monsters.reduce((best, m) => (best === null || Math.hypot(m.x - me.x, m.z - me.z) < Math.hypot(best.x - me.x, best.z - me.z) ? m : best), null);
 
 /**
@@ -26,13 +31,13 @@ const nearestTo = (me, monsters) =>
  * goes by first. The page needs `traceWalker` (plainsWalkToGate.mjs) as an init script.
  */
 export const monsterInView = async (page, map, { waitMs = 60_000 } = {}) => {
-  const { PLAINS, wayRound } = await plainsGround();
+  await plainsGround();
   const drawn = page.getByTestId("plains-monster").or(page.getByTestId("plains-monster-locked")).first();
   const until = Date.now() + waitMs;
   while (Date.now() < until) {
     const { me, monsters } = await page.evaluate(() => ({ me: window.walkMe, monsters: window.walkMonsters ?? [] }));
     const near = me ? nearestTo(me, monsters) : null;
-    const keys = near ? keysToward(me, wayRound(PLAINS[map].layout, me, near)) : [];
+    const keys = near ? await keysRound(map, me, near) : [];
     if ((await drawn.count()) > 0) return true;
     for (const key of keys) await page.keyboard.down(key);
     // One coming into view ends the step early, and counts even when time is up by then.

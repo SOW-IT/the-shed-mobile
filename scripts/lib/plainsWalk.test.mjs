@@ -30,21 +30,20 @@ describe("a check's walk across a Plains map", () => {
     expect(walkable(ground, way)).toBe(true);
   });
 
-  test("on every map, finds a way over open ground from where you come in to any open spot, and never toward a gate", () => {
-    for (const map of PLAINS_MAPS) {
-      const ground = groundOf(map);
-      const start = PLAINS[map].start;
-      let found = 0;
-      for (const to of spotsOf(ground)) {
-        if (!standable(ground, to.x, to.z) || (ground.gates ?? []).some((gate) => Math.hypot(to.x - gate.x, to.z - gate.z) < GATE_CLEAR + 1)) continue;
-        const way = pathTo(ground, start, to, { near: 1.2 });
-        if (way === null) continue;
-        found++;
-        expect(walkable(ground, way), `${map}: from the start to ${to.x}, ${to.z}`).toBe(true);
-        expect(Math.hypot(way[way.length - 1].x - to.x, way[way.length - 1].z - to.z)).toBeLessThanOrEqual(1.2);
-      }
-      expect(found, map).toBeGreaterThan(0);
+  // One test a map: all in one took half its time limit on a usual CI runner, and all of it on a slow one (#1050).
+  test.each(PLAINS_MAPS)("on %s, finds a way over open ground from where you come in to any open spot, and never toward a gate", (map) => {
+    const ground = groundOf(map);
+    const start = PLAINS[map].start;
+    let found = 0;
+    for (const to of spotsOf(ground)) {
+      if (!standable(ground, to.x, to.z) || (ground.gates ?? []).some((gate) => Math.hypot(to.x - gate.x, to.z - gate.z) < GATE_CLEAR + 1)) continue;
+      const way = pathTo(ground, start, to, { near: 1.2 });
+      if (way === null) continue;
+      found++;
+      expect(walkable(ground, way), `${map}: from the start to ${to.x}, ${to.z}`).toBe(true);
+      expect(Math.hypot(way[way.length - 1].x - to.x, way[way.length - 1].z - to.z)).toBeLessThanOrEqual(1.2);
     }
+    expect(found, map).toBeGreaterThan(0);
   });
 
   test("goes round a wall where the straight line crosses one", () => {
@@ -74,6 +73,20 @@ describe("a check's walk across a Plains map", () => {
     const way = pathTo(ground, beside, { x: 0, z: 0 }, { near: 1.2 });
     expect(way).not.toBeNull();
     for (let i = 1; i < way.length; i++) expect(towardGate(ground, way[i - 1], way[i])).toBe(false);
+  });
+
+  test("steps off a wall it was pushed flat against, where plains-beach stood still on #1065", () => {
+    const ground = groundOf("forest1");
+    const gate = ground.gates.find((g) => g.to === "beach1");
+    const against = { x: -7.3, z: 2.99 };
+    expect(standable(ground, against.x, against.z)).toBe(false);
+    const way = pathTo(ground, against, gate, { near: GATE_CLEAR + 0.5 });
+    expect(way).not.toBeNull();
+    const clear = way.findIndex((spot) => standable(ground, spot.x, spot.z));
+    expect(Math.hypot(way[clear].x - against.x, way[clear].z - against.z)).toBeLessThanOrEqual(1.5);
+    // Never into the wall, and clear of it from then on.
+    expect(way.every((spot) => standable(ground, spot.x, spot.z, 0))).toBe(true);
+    expect(walkable(ground, way.slice(clear))).toBe(true);
   });
 
   test("keeps within reach and out of the too-close ring when asked", () => {

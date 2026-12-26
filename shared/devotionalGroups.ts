@@ -21,13 +21,50 @@ export const SHARING_LEVEL_LABELS: Record<DevotionalSharingLevel, string> = {
   everything: "Everything",
 };
 
-export const INVITE_SHARING_NOTE = "Shares from the day you join.";
+/** How many invites one person can send in a day, over all their groups. */
+export const INVITES_A_DAY = 100;
+/** How much of a name to type before someone who isn't on staff or leading a campus sees matches. */
+export const INVITE_SEARCH_MIN = 3;
+
+/** Whether what was typed starts one of the words of a name. */
+export const matchesNameStart = (name: string, typed: string) => {
+  const words = name.toLowerCase().split(/\s+/);
+  const sought = typed.trim().toLowerCase().replace(/\s+/g, " ");
+  return words.some((_, i) => words.slice(i).join(" ").startsWith(sought));
+};
+
+/** Enough of an email to tell two people with one name apart: "b…@gmail.com". */
+export const maskedEmail = (email: string) => {
+  const [local = "", domain = ""] = email.split("@");
+  return `${local.slice(0, 1)}…@${domain}`;
+};
 
 export const SHARING_LEVEL_DESCRIPTIONS: Record<DevotionalSharingLevel, string> = {
   count: "Whether you did it that day",
   passage: "Done plus the passage",
   everything: "Done, passage, Notes and Prayer",
 };
+
+/** What an invite says the group shares. The level is missing for the minutes the web app is newer than the server. */
+export const inviteSharingNote = (level: DevotionalSharingLevel | undefined) =>
+  `${level ? `Shares: ${SHARING_LEVEL_DESCRIPTIONS[level].toLowerCase()}. ` : ""}Shares from the day you join.`;
+
+/** How long a new level waits before members are told, so a few changes in a row make one notice. */
+export const LEVEL_NOTICE_DELAY_MS = 5 * 60 * 1000;
+/** The least time between two of those notices from one group. */
+export const LEVEL_NOTICE_GAP_MS = 60 * 60 * 1000;
+
+const LEVEL_NOTICE_WORDS: Record<DevotionalSharingLevel, string> = {
+  count: "only whether you did your devotional",
+  passage: "whether you did your devotional, and the passage",
+  everything: "whether you did your devotional, the passage, your notes and your prayer",
+};
+
+/** What members are told when the owner changes the group's level. */
+export const levelNoticeText = (groupName: string, level: DevotionalSharingLevel) => ({
+  title: `${groupName} changed its sharing level`,
+  body: `It's now ${SHARING_LEVEL_LABELS[level]}: ${LEVEL_NOTICE_WORDS[level]}. You won't share more unless you choose to. Tap to choose what you share.`,
+});
 
 const isDevotionalSharingLevel = (value: unknown): value is DevotionalSharingLevel =>
   typeof value === "string" && (DEVOTIONAL_SHARING_LEVELS as readonly string[]).includes(value);

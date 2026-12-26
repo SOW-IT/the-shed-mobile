@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, teleport, toGarden, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
+import { standThroughGate, strayedFromLine } from "../../lib/plainsGateStand.mjs";
 import { METRO_MAX_HP, METRO_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -48,12 +49,14 @@ console.log(`signed in as ${email}`);
 
 /** Keeps, from each frame the field draws, where the Warrior stands and its HP, the trains, and the map's ground. */
 const traceFrames = () => {
-  window.seen = { me: null, now: 0, trains: {}, kinds: [], ground: null, history: [], trainHits: [] };
+  window.seen = { me: null, now: 0, hits: 0, trains: {}, kinds: [], ground: null, history: [], trainHits: [] };
   window.plainsTrace = (frame, ground) => {
     const seen = window.seen;
     seen.ground = ground;
     seen.now = frame.now;
+    if (seen.me && frame.me.hp < seen.me.hp) seen.hits++;
     seen.me = { x: frame.me.x, z: frame.me.z, hp: frame.me.hp, dead: frame.me.dead };
+    seen.portalSince = frame.me.portalSince;
     // The last few seconds of frames, to read the train's hit from the frames either side of its moment.
     seen.history.push({ now: frame.now, x: frame.me.x, z: frame.me.z, hp: frame.me.hp });
     if (seen.history.length > 400) seen.history.shift();
@@ -96,25 +99,25 @@ const walkTo = async (page, to, minusZ) => {
   return false;
 };
 
+/** Lets the room run on by a step, or STALL_MS if it has stopped. */
+const roomStep = async (page) => page.waitForFunction((at) => window.seen.now >= at, (await seen(page)).now + STEP_MS, { timeout: STALL_MS }).catch(() => {});
+
 /** Walks onto the gate to `to` and stands there until the map is `title`, walking back on if a rat knocks it off. */
 const throughGate = async (page, to, title, minusZ) => {
-  const gate = (await seen(page)).ground.gates.find((g) => g.to === to);
-  if (!gate) return false;
-  const arrived = page.getByTestId("plains-minimap").getByText(title, { exact: true });
-  const until = Date.now() + GATE_MS + WALK_MS;
-  while (Date.now() < until) {
-    if ((await arrived.count()) > 0) return true;
-    const { me } = await seen(page);
-    if (!me)
-      return arrived
-        .waitFor({ timeout: GATE_MS })
-        .then(() => true)
-        .catch(() => false);
-    if (me.dead) return false;
-    if (Math.hypot(gate.x - me.x, gate.z - me.z) > NEAR) await walkTo(page, gate, minusZ);
-    else await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + STEP_MS, { timeout: STALL_MS }).catch(() => {});
-  }
-  return (await arrived.count()) > 0;
+  const gateIn = (now) => now.ground?.gates.find((g) => g.to === to);
+  if (!gateIn(await seen(page))) return false;
+  return standThroughGate({
+    name: title,
+    look: async () => {
+      const now = await seen(page);
+      return { me: now.me, gate: gateIn(now), since: now.portalSince ?? null, now: now.now, hits: now.hits };
+    },
+    arrived: async () => (await page.getByTestId("plains-minimap").getByText(title, { exact: true }).count()) > 0,
+    walkOn: (gate) => walkTo(page, gate, minusZ),
+    stepOff: (gate) => stepWith(page, keysFor(-gate.x, -gate.z, 0.05, minusZ)),
+    pause: () => roomStep(page),
+    withinMs: GATE_MS + WALK_MS,
+  });
 };
 
 const inLane = (track, at) => at.z >= track.minZ && at.z <= track.maxZ && at.x >= track.minX && at.x <= track.maxX;
@@ -141,7 +144,7 @@ try {
   await expect(page, "The Metro 1 has one line", ground.tracks.length === 1);
   await page.getByTestId("plains-signal-0-start-green").or(page.getByTestId("plains-signal-0-start-red")).waitFor({ state: "attached" });
   await page.waitForFunction(() => window.seen.kinds.length > 0);
-  await expect(page, "only tunnel rats live in The Metro 1", (await seen(page)).kinds.every((kind) => kind === "tunnel-rat"));
+  await expect(page, "only tunnel rats live in The Metro 1, its mini boss a big one", (await seen(page)).kinds.every((kind) => kind === "tunnel-rat" || kind === "big-tunnel-rat"));
   await page.screenshot({ path: `${OUT}/plains-metro-1.png` });
 
   // Onto the line, in the middle, to wait for the next train. If one is already coming, wait for it to pass first.
@@ -161,10 +164,10 @@ try {
     await page.getByTestId("plains-signal-0-start-red").waitFor({ state: "attached" });
     await page.getByTestId("plains-train-lane-0").waitFor({ state: "attached" });
     await page.screenshot({ path: `${OUT}/plains-metro-warning.png` });
-    // On the line until the train comes, stepping back onto it (without drinking) whenever a rat knocks the Warrior off.
+    // By the middle of the line until the train comes, walking back to it (without drinking) whenever a rat knocks the Warrior away.
     while ((await seen(page)).now < at) {
       const { me } = await seen(page);
-      if (!inLane(track, me)) await stepWith(page, keysFor(middle.x - me.x, middle.z - me.z, 0.05, minusZ), false);
+      if (strayedFromLine(track, me)) await stepWith(page, keysFor(middle.x - me.x, middle.z - me.z, 0.05, minusZ), false);
       else await page.waitForFunction((t) => window.seen.now >= t, (await page.evaluate(() => window.seen.now)) + STEP_MS / 3).catch(() => {});
     }
     await page.getByTestId("plains-train-0").waitFor({ state: "attached", timeout: PASSES_WITHIN_MS });

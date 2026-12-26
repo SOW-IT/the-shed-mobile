@@ -1,5 +1,5 @@
-import { describe, expect, test } from "vitest";
-import { keysToward, nextStop, plainsGround, upIsMinusZ } from "./plainsWalkToGate.mjs";
+import { describe, expect, test, vi } from "vitest";
+import { keysToward, nextStop, plainsGround, upIsMinusZ, walkToGate, wayThroughAll } from "./plainsWalkToGate.mjs";
 
 const { runnerImport } = await import("vite");
 const { moveTo, PLAINS } = (await runnerImport(new URL("../../shared/plains.ts", import.meta.url).pathname, { configFile: false, logLevel: "silent" })).module;
@@ -20,6 +20,24 @@ const walk = (ground, map, to, from, steps = 600) => {
   }
   return null;
 };
+
+test("walkToGate drinks when hurt, and only under the HP it is given (plains-terraces fell on the way, #1141's CI)", async () => {
+  const drinks = async (hp, options) => {
+    const pressed = [];
+    let looks = 0;
+    const page = {
+      keyboard: { down: async () => {}, up: async () => {}, press: async (key) => pressed.push(key) },
+      evaluate: async () => ({ ...PLAINS.ruins2.start, hp }),
+      waitForTimeout: async () => {},
+      getByTestId: (id) => ({ count: async () => (id === "plains-me" ? 1 : id === "there" ? Number(++looks > 1) : 0) }),
+    };
+    expect(await walkToGate(page, "ruins2", "ruins3", "there", options)).toBe(true);
+    return pressed;
+  };
+  expect(await drinks(399, { drinkBelow: 400 })).toEqual(["1"]);
+  expect(await drinks(400, { drinkBelow: 400 })).toEqual([]);
+  expect(await drinks(1)).toEqual([]);
+});
 
 describe("walkToGate's way round (docs/plains/plans/map-layouts.md, the shared walkToGate helper)", () => {
   test("the keys point at the next stop, up being toward the fence", () => {
@@ -53,6 +71,34 @@ describe("walkToGate's way round (docs/plains/plans/map-layouts.md, the shared w
   });
 });
 
+/** A page whose fighter has just left the map: `arrives` says whether the place beyond ever shows. */
+const leftPage = (arrives) => {
+  let there = false;
+  return {
+    keyboard: { down: async () => {}, up: async () => {} },
+    getByTestId: (id) => ({
+      count: async () => (id === "world-title" && there ? 1 : 0),
+      waitFor: async () => {
+        if (!arrives) throw new Error("timed out");
+        there = true;
+      },
+    }),
+  };
+};
+
+describe("walkToGate, once the fighter is off the map", () => {
+  test("waits for the place beyond to fade in", async () => {
+    expect(await walkToGate(leftPage(true), "plains1", "garden", "world-title")).toBe(true);
+  });
+
+  test("says so when it never shows: the fighter went somewhere else", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await walkToGate(leftPage(false), "plains1", "garden", "world-title")).toBe(false);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("walkToGate: off plains1"));
+    log.mockRestore();
+  });
+});
+
 /** A page whose fighter moves `perKey[key]` in z for each poll a key is held: 0 is a wall in that way. */
 const fakePage = (perKey) => {
   let z = 0;
@@ -79,5 +125,17 @@ describe("upIsMinusZ, which way ArrowUp walks", () => {
 
   test("walled in both ways, it says so", async () => {
     await expect(upIsMinusZ(fakePage({}), null, { pollMs: 1 })).rejects.toThrow("couldn't step up or down");
+  });
+});
+
+describe("wayThroughAll", () => {
+  const maps = ["a", "b", "c", "d"];
+  test.each([
+    ["the bottom", 0, "abcd"],
+    ["the second", 1, "babcd"],
+    ["the third", 2, "cbabcd"],
+    ["the top", 3, "dcba"],
+  ])("from %s it stands in every map, gate to gate", (_, first, way) => {
+    expect(wayThroughAll(maps, first).join("")).toBe(way);
   });
 });

@@ -1,18 +1,24 @@
 import { type FieldEvent, MONSTERS, PUDDLE_MS, SPOIL_NAMES } from "../../../shared/plains";
+import { DUNGEON_COPY, roomBanner } from "../../../shared/plainsDungeonCopy";
 import { GEAR, type GearId } from "../../../shared/plainsGear";
 import { isPotionId } from "../../../shared/plainsPotions";
 import { isDodgeSkill, isLeapSkill, isLungeStab, isWarCry, isPierceSkill, isRollSkill, isRushSkill, isStarSkill, isTeleportSkill, JOB_SKILL_TABLE, type CastSkill, type Job, type LeapSkill } from "../../../shared/plainsJobs";
 import { GALE } from "../../../shared/plainsUltimates";
+import { ARROW_FLIGHT_MS, FIREBALL_FLIGHT_MS, grandAfterMs } from "./grand";
+import { AFTER_MS } from "./grandPaint";
+import { isCalled } from "./grandSkills";
 import type { ShotTime } from "./shotTiming";
 import type { Effect, TrailSkill, ZoneSkill } from "./usePlainsRoom";
 import { damageNumber } from "./damageNumber";
+
+export { ARROW_FLIGHT_MS, FIREBALL_FLIGHT_MS };
 
 const TRAILS: readonly CastSkill[] = ["dash", "pierce", "blink", "dodge", "rollshot", "twinstab", "rush"] satisfies TrailSkill[];
 const ZONES: readonly CastSkill[] = ["arcaneorb", "orbexplosion", "chainreaction", "meteororb", "meteorshower", "groupheal", "arrowrain", "arrowstorm", "fallingstar", "fanofknives", "bladestorm", "daggervolley", "smokebomb", "cleave", "crushingblow", "whirlwind", "warcry", "warp", "novastep", "sanctuary", "guardianlight", "singularity", "shockstep", "hallowedground", "lifeward", "stormwall", "starfall", "cyclone", "barbedvolley", "smokescreen", "staggerblow", "rallyingcry", "leap", "earthquake", "aftershock", "guardianleap", "laststand"] satisfies ZoneSkill[];
 /** Zones that last as long as the room says and are timed by its clock, so what they show keeps step with what lands. */
 const TIMED_ZONES: readonly CastSkill[] = ["arcaneorb", "orbexplosion", "chainreaction", "meteororb", "meteorshower", "arrowrain", "arrowstorm", "fallingstar", "stormwall", "starfall", "bladestorm", "cyclone", "daggervolley", "barbedvolley", "smokebomb", "smokescreen", "cleave", "crushingblow", "staggerblow", "whirlwind", "warp", "sanctuary", "singularity", "hallowedground", "leap", "earthquake", "aftershock", "guardianleap", "laststand"];
 /** Zones drawn round their caster as they move: the room centres each of Blade Storm's (and Cyclone's) hits on the Rogue where they are then. */
-const MOVING_ZONES: readonly CastSkill[] = ["bladestorm", "cyclone"];
+export const MOVING_ZONES: readonly CastSkill[] = ["bladestorm", "cyclone"];
 /** How wide the burst is drawn where Sky Hunter's hawk dives on its monster. */
 const DIVE_BURST = 0.7;
 /** How long a Falling Star's strike shows after the arrow lands. */
@@ -29,11 +35,10 @@ export const trailOf = (skill: CastSkill): TrailSkill | null =>
   isTeleportSkill(skill) ? "blink" : isRollSkill(skill) ? "rollshot" : isDodgeSkill(skill) ? "dodge" : isLungeStab(skill) ? "twinstab" : isRushSkill(skill) ? "rush" : isTrail(skill) ? skill : null;
 const isZone = (skill: CastSkill): skill is ZoneSkill => ZONES.includes(skill);
 /** Zones drawn on the ground, under everyone standing on them. */
-const GROUND_ZONES: readonly CastSkill[] = ["cleave", "warp", "novastep", "sanctuary", "guardianlight", "singularity", "shockstep", "hallowedground", "lifeward", "leap", "earthquake", "aftershock", "guardianleap", "laststand"];
+const GROUND_ZONES: readonly CastSkill[] = ["cleave", "warp", "novastep", "sanctuary", "guardianlight", "singularity", "shockstep", "hallowedground", "lifeward", "leap", "earthquake", "aftershock", "guardianleap", "laststand", "meteorshower", "starfall", "meteororb", "fallingstar"];
 export const isGroundZone = (skill: ZoneSkill) => GROUND_ZONES.includes(skill);
 export const ZONE_MS = 600;
 export const ZONE_FADE_MS = 300;
-export const ARROW_FLIGHT_MS = 160;
 
 const droppedNotice = (item: GearId) => `Dropped: ${GEAR[item].name}`;
 
@@ -47,10 +52,8 @@ export const zoneLasts = (skill: ZoneSkill, lasts: number) => (isStarSkill(skill
 const GALE_KEEP_MS = GALE.gatherMs + 2000;
 
 export const keptFor = (effect: Effect, otherwise: number) =>
-  effect.kind === "zone" ? Math.max(otherwise, zoneLasts(effect.skill, effect.lasts)) : effect.kind === "gale" ? Math.max(otherwise, GALE_KEEP_MS) : effect.kind === "puddle" ? Math.max(otherwise, PUDDLE_MS) : otherwise;
+  effect.kind === "call" ? Math.max(otherwise, AFTER_MS) : effect.kind === "zone" ? Math.max(otherwise, zoneLasts(effect.skill, effect.lasts), effect.lasts + grandAfterMs(effect.skill)) : effect.kind === "gale" ? Math.max(otherwise, GALE_KEEP_MS) : effect.kind === "puddle" ? Math.max(otherwise, PUDDLE_MS) : effect.kind === "shot" && effect.cast === "pyroblast" ? Math.max(otherwise, FIREBALL_FLIGHT_MS + AFTER_MS) : otherwise;
 
-/** How long a Fireball is in the air before it bursts on what it hit. */
-export const FIREBALL_FLIGHT_MS = 220;
 /** How long its burst shows after that. */
 export const FIREBALL_BURST_MS = 420;
 
@@ -79,6 +82,24 @@ export const flightMs = (event: Extract<FieldEvent, { kind: "hit" }>, job: Job |
  */
 type ShownTimeline = { stamp: number; behind: number };
 
+const templeBanner = ({ what, dungeon = "temple", ...event }: Extract<FieldEvent, { kind: "temple" }>): string | null => {
+  const copy = DUNGEON_COPY[dungeon];
+  switch (what) {
+    case "chamber":
+      return roomBanner("n" in event ? (event.n ?? 1) : 1, dungeon);
+    case "cleared":
+      return copy.roomCleared;
+    case "boss":
+    case "wakes":
+    case "angry":
+    case "shuts":
+    case "opens":
+      return copy[what] ?? null;
+    default:
+      return null;
+  }
+};
+
 export const effectsOf = (
   events: readonly FieldEvent[],
   me: string,
@@ -95,14 +116,15 @@ export const effectsOf = (
     const heavy = (event.kind === "shot" && isPierceSkill(event.skill)) || (event.kind === "hit" && event.skill === "pyroblast");
     // Deadeye's sure crit, its third arrow, alone: a lucky crit on the first two flies as any arrow (Fable on #1017).
     const gold = event.kind === "hit" && event.sure === true;
-    return { by, at: at + (time?.wait ?? 0), ...(time && time.nth > 0 ? { nth: time.nth } : {}), ...(rolled ? { rolled: true as const } : {}), ...(heavy ? { heavy: true as const } : {}), ...(gold ? { gold: true as const } : {}) };
+    const skill = event.kind === "hit" || event.kind === "shot" ? event.skill : undefined;
+    return { by, at: at + (time?.wait ?? 0), ...(skill ? { cast: skill } : {}), ...(time && time.nth > 0 ? { nth: time.nth } : {}), ...(rolled ? { rolled: true as const } : {}), ...(heavy ? { heavy: true as const } : {}), ...(gold ? { gold: true as const } : {}) };
   };
   // A stomp's or a special move's hurt shows when the landing is shown, not when the batch arrives.
   const hurtAt = events.some((event) => event.kind === "stomp" || event.kind === "landed") ? stompShownAt : at;
   return events.flatMap((event): Effect[] => {
     if (event.kind === "kill") {
       const puddle: Effect[] = MONSTERS[event.monsterKind].glows ? [{ id: id(), kind: "puddle", x: event.to?.x ?? event.x, z: event.to?.z ?? event.z, at }] : [];
-      const corpse: Effect[] = [{ id: id(), kind: "corpse", monster: event.monsterKind, x: event.x, z: event.z, at, of: event.monster, ...(event.to ? { to: event.to, wait: event.wait ?? 0 } : {}) }, ...puddle];
+      const corpse: Effect[] = [{ id: id(), kind: "corpse", monster: event.monsterKind, x: event.x, z: event.z, at, of: event.monster, ...(event.level === undefined ? {} : { level: event.level }), ...(event.to ? { to: event.to, wait: event.wait ?? 0 } : {}) }, ...puddle];
       const mine = event.exp[me] ?? 0;
       return mine > 0 ? [...corpse, { id: id(), kind: "exp", amount: mine, x: event.x, z: event.z, at }] : corpse;
     }
@@ -114,7 +136,7 @@ export const effectsOf = (
       // (`burst`) leaves a shock ring there, with its number: the hit is held until its arrow lands (CodeRabbit on #1017).
       // A torn barb (Barbed Volley) is a red tear, and a Thornwall's thorn a red flash, not a burn's flames. A move Stagger
       // Blow broke flies apart.
-      const flare: Effect[] = event.torn === true ? [{ id: id(), kind: "tear", x: event.x, z: event.z, at, monster: event.monster }] : event.skill === "thornwall" ? [{ id: id(), kind: "thorn", x: event.x, z: event.z, at, monster: event.monster }] : event.staggered === true ? [{ id: id(), kind: "shatter", x: event.x, z: event.z, at, monster: event.monster }] : event.burn === true ? [{ id: id(), kind: "flare", x: event.x, z: event.z, at }] : event.dive === true ? [{ id: id(), kind: "stomp", x: event.x, z: event.z, radius: DIVE_BURST, at }] : (event.skill === "ballistabolt" || event.skill === "orbexplosion" || event.skill === "chainreaction") && event.burst !== undefined ? [{ id: id(), kind: "stomp", ...(event.burstFrom ?? { x: event.x, z: event.z }), radius: event.burst, at }] : [];
+      const flare: Effect[] = event.torn === true ? [{ id: id(), kind: "tear", x: event.x, z: event.z, at, monster: event.monster }] : event.skill === "thornwall" ? [{ id: id(), kind: "thorn", x: event.x, z: event.z, at, monster: event.monster }] : event.staggered === true ? [{ id: id(), kind: "shatter", x: event.x, z: event.z, at, monster: event.monster }] : event.burn === true ? [{ id: id(), kind: "flare", x: event.x, z: event.z, at }] : event.dive === true ? [{ id: id(), kind: "stomp", x: event.x, z: event.z, radius: DIVE_BURST, at, cast: "skyhunter", by: event.by }] : (event.skill === "ballistabolt" || event.skill === "orbexplosion" || event.skill === "chainreaction") && event.burst !== undefined ? [{ id: id(), kind: "stomp", ...(event.burstFrom ?? { x: event.x, z: event.z }), radius: event.burst, at, cast: event.skill, by: event.by }] : [];
       return shot && event.from ? [{ id: id(), kind: "shot", shot, from: event.from, to: { x: event.x, z: event.z }, monster: event.monster, ...shotAt(event, event.by), ...(event.burst === undefined ? {} : { burst: event.burst }) }, damage] : [...flare, damage];
     }
     // A train ran it over (The Metro): its number, as a hit's, though nobody struck it.
@@ -142,17 +164,23 @@ export const effectsOf = (
     if (event.kind === "level") return [{ id: id(), kind: "levelup", fighter: event.fighter, level: event.level, at }];
     // Someone else's Blink (or an upgrade of it) shows its trail; your own was drawn when you pressed it.
     const trailed = event.kind === "cast" && event.fighter !== me && event.to ? trailOf(event.skill) : null;
-    const trail: Effect[] = event.kind === "cast" && event.to && trailed ? [{ id: id(), kind: "trail", skill: trailed, from: { x: event.x, z: event.z }, to: event.to, at: event.at + shown.behind }] : [];
+    const trail: Effect[] = event.kind === "cast" && event.to && trailed ? [{ id: id(), kind: "trail", skill: trailed, from: { x: event.x, z: event.z }, to: event.to, at: event.at + shown.behind, cast: event.skill, caster: event.fighter }] : [];
     if (event.kind === "cast" && isZone(event.skill) && event.size !== undefined) {
       // Nova Step and Shock Step burst where the Mage lands; a wormhole, a rain or a Sanctuary where the room put it; the rest around the caster.
       const lands = event.skill === "novastep" || event.skill === "shockstep";
       const spot = lands ? (event.to ?? { x: event.x, z: event.z }) : (event.spot ?? { x: event.x, z: event.z });
       const lasts = isWarCry(event.skill) ? WAR_CRY_MS : (event.lasts ?? (lands ? NOVA_MS : ZONE_MS));
-      return [...trail, { id: id(), kind: "zone", skill: event.skill, ...spot, heading: event.heading, size: event.size, lasts, at: event.fighter !== me ? event.at + shown.behind : TIMED_ZONES.includes(event.skill) ? event.at : at, ...(MOVING_ZONES.includes(event.skill) ? { by: event.fighter } : {}) }];
+      return [...trail, { id: id(), kind: "zone", skill: event.skill, ...spot, heading: event.heading, size: event.size, lasts, at: event.fighter !== me ? event.at + shown.behind : TIMED_ZONES.includes(event.skill) ? event.at : at, ...(MOVING_ZONES.includes(event.skill) ? { by: event.fighter } : {}), ...(event.fighter !== me ? { caster: event.fighter } : {}) }];
     }
-    if (event.kind === "cast" && event.skill === "galearrow" && event.fighter !== me && event.to) return [{ id: id(), kind: "gale", from: { x: event.x, z: event.z }, to: event.to, heading: event.heading, at: event.at + shown.behind }];
+    if (event.kind === "cast" && event.skill === "galearrow" && event.fighter !== me && event.to) return [{ id: id(), kind: "gale", from: { x: event.x, z: event.z }, to: event.to, heading: event.heading, at: event.at + shown.behind, caster: event.fighter }];
     if (trail.length > 0) return trail;
+    if (event.kind === "temple") {
+      const text = templeBanner(event);
+      return text === null ? [] : [{ id: id(), kind: "banner", text, at }];
+    }
+    if (event.kind === "cast" && isCalled(event.skill)) return [{ id: id(), kind: "call", skill: event.skill, x: event.x, z: event.z, at: event.fighter === me ? at : event.at + shown.behind, by: event.fighter }];
     if (event.kind === "boss") return [{ id: id(), kind: "banner", text: event.message, at }];
+    if (event.kind === "landed" && event.move === "breath") return [];
     if (event.kind === "stomp" || event.kind === "landed") return [{ id: id(), kind: "stomp", x: event.x, z: event.z, radius: event.radius, at: stompShownAt }];
     return [];
   });

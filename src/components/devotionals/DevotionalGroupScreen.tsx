@@ -13,18 +13,22 @@ import {
   type ToastState,
   errorMessage,
 } from "@/components/ui";
+import { spokenState } from "@/components/ui/spokenState";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { monthGrid, shiftMonth } from "@shared/calendar";
 import {
   completionTier,
+  effectiveSharingLevel,
   formatGroupDateRange,
   initialGroupMonth,
-  INVITE_SHARING_NOTE,
+  inviteSharingNote,
   isDateInRange,
   monthOverlapsRange,
   monthWithinRange,
   pokeCooldownLabel,
+  SHARING_LEVEL_DESCRIPTIONS,
+  SHARING_LEVEL_LABELS,
 } from "@shared/devotionalGroups";
 import { isFutureDevotionalDate, todayDevotionalDate } from "@shared/devotionals";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
@@ -37,6 +41,7 @@ import { GroupFormSheet, type GroupFormValues } from "./GroupFormSheet";
 import { GroupSettingsSheet } from "./GroupSettingsSheet";
 import { InviteMembersSheet } from "./InviteMembersSheet";
 import { PokeGroupSheet } from "./PokeGroupSheet";
+import { SharingSettingsSheet } from "./SharingSettingsSheet";
 
 const WEEKDAYS = [
   { key: "mon", label: "M" },
@@ -84,9 +89,12 @@ const LEGEND = [
 
 export const DevotionalGroupScreen = ({
   groupId,
+  openSharing = false,
   onBack,
 }: {
   groupId: Id<"devotionalGroups">;
+  /** Opened from a notice about the group's level: show where this person picks their own. */
+  openSharing?: boolean;
   onBack: () => void;
 }) => {
   const t = useAppTheme();
@@ -105,12 +113,14 @@ export const DevotionalGroupScreen = ({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [pokeOpen, setPokeOpen] = useState(false);
+  const [sharingClosed, setSharingClosed] = useState(!openSharing);
   const [now, setNow] = useState(() => Date.now());
   const [responding, setResponding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState>(null);
 
   const respondInvite = useMutation(api.devotionalGroups.respondInvite);
+  const agreeToSharing = useMutation(api.devotionalGroups.agreeToSharingLevel);
   const updateGroup = useMutation(api.devotionalGroups.update);
   const removeMember = useMutation(api.devotionalGroups.removeMember);
   const removeGroup = useMutation(api.devotionalGroups.removeGroup);
@@ -234,7 +244,7 @@ export const DevotionalGroupScreen = ({
       setError(null);
       setResponding(true);
       try {
-        await respondInvite({ groupId, accept });
+        await respondInvite({ groupId, accept, sharingLevel: group.sharingLevel });
         if (!accept) leave();
       } catch (e) {
         setError(errorMessage(e));
@@ -259,7 +269,7 @@ export const DevotionalGroupScreen = ({
             <View style={styles.factRow}>
               <Ionicons name="eye-outline" size={15} color={t.muted} />
               <Text style={[typography.caption, styles.factText, { color: t.text }]}>
-                {INVITE_SHARING_NOTE}
+                {inviteSharingNote(group.sharingLevel)}
               </Text>
             </View>
           </View>
@@ -308,6 +318,22 @@ export const DevotionalGroupScreen = ({
   const pokeWaitMs = Math.max(0, pokeAgainAt - now);
   const canSeePoke = todayInRange && group.meDoneToday && group.pokeableCount > 0;
 
+  const wouldShare = effectiveSharingLevel(group.sharingLevel, group.personalSharingLevel);
+  const asksForMore = wouldShare !== group.effectiveMyLevel;
+  const shareMore = async () => {
+    setError(null);
+    setSharingClosed(true);
+    setResponding(true);
+    try {
+      await agreeToSharing({ groupId, sharingLevel: wouldShare });
+      setToast({ text: "Sharing updated" });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setResponding(false);
+    }
+  };
+
   const handleEdit = async (values: GroupFormValues) => {
     await updateGroup({ groupId, ...values });
     setToast({ text: "Group updated" });
@@ -346,6 +372,24 @@ export const DevotionalGroupScreen = ({
         </View>
       }
     >
+      {asksForMore ? (
+        <Card>
+          <Text style={[typography.headline, { color: t.text }]}>
+            {`This group now shares: ${SHARING_LEVEL_LABELS[group.sharingLevel]}`}
+          </Text>
+          <Muted>
+            {`You still share: ${SHARING_LEVEL_DESCRIPTIONS[group.effectiveMyLevel].toLowerCase()}. If you share more, the group sees it for every day since you joined.`}
+          </Muted>
+          <ErrorBanner message={error} />
+          <Btn
+            title={`Share ${SHARING_LEVEL_LABELS[wouldShare].toLowerCase()}`}
+            variant="tonal"
+            loading={responding}
+            onPress={() => void shareMore()}
+          />
+        </Card>
+      ) : null}
+
       <Card style={styles.todayCard} >
         {todayInRange ? (
           <>
@@ -493,7 +537,7 @@ export const DevotionalGroupScreen = ({
                     disabled={!tappable}
                     onPress={() => setSelectedDayOverride(cell.key)}
                     accessibilityRole="button"
-                    accessibilityState={{ disabled: !tappable, selected: isSelected }}
+                    {...spokenState({ disabled: !tappable, pressed: isSelected })}
                     accessibilityLabel={
                       inRange
                         ? future
@@ -726,6 +770,13 @@ export const DevotionalGroupScreen = ({
         }}
         onSubmit={handleEdit}
         onClose={() => setEditOpen(false)}
+      />
+
+      {/* When the group asks for more, the card at the top is the choice. */}
+      <SharingSettingsSheet
+        visible={!sharingClosed && !asksForMore}
+        personalLevel={group.personalSharingLevel}
+        onClose={() => setSharingClosed(true)}
       />
 
       <PokeGroupSheet

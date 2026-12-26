@@ -8,8 +8,15 @@ import {
   firstNameOf,
   GROUP_POKE_COOLDOWN_MS,
   highestSharingLevel,
+  INVITE_SEARCH_MIN,
+  INVITES_A_DAY,
   isDateInRange,
   isDevotionalDone,
+  LEVEL_NOTICE_DELAY_MS,
+  LEVEL_NOTICE_GAP_MS,
+  levelNoticeText,
+  maskedEmail,
+  matchesNameStart,
   sydneyDateTime,
   validateGroupInput,
   type DevotionalSharingLevel,
@@ -19,7 +26,7 @@ import { internal } from "./_generated/api";
 import { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { devotionalSharingLevelValidator } from "./devotionalGroupData";
-import { currentStaffYear, memoAsync, requireEmail, resolveName, type Ctx } from "./model";
+import { currentStaffYear, memoAsync, optionalProfile, optionalUser, requireEmail, resolveName, type Ctx } from "./model";
 import { photoFor } from "./photo";
 import { appUrl } from "./requests";
 
@@ -27,6 +34,7 @@ const MEMBER_LIMIT = 200;
 const GROUP_LIMIT = 100;
 const INVITABLE_SCAN_LIMIT = 1000;
 const INVITABLE_RESULT_LIMIT = 60;
+const NAME_SEARCH_RESULT_LIMIT = 10;
 const REMINDER_GROUP_BATCH = 4;
 const NOTIFICATION_PURGE_BATCH = 200;
 
@@ -55,6 +63,17 @@ const personSummary = async (ctx: Ctx, email: string) => {
   return { email, name, photo };
 };
 
+/**
+ * Who `invite` is for. Someone not on staff or leading a campus is given a person's masked email and account id in
+ * place of the email (`handleOf`), and apps out now send back whatever stood in `email`.
+ */
+const handleOf = (user: Doc<"users">, email: string) => `${maskedEmail(email)} ${user._id}`;
+
+const invitedAccount = async (ctx: Ctx, sent: string) => {
+  const id = ctx.db.normalizeId("users", sent.trim().split(" ").at(-1) ?? "");
+  return id ? await ctx.db.get("users", id) : await userByEmail(ctx, sent.trim().toLowerCase());
+};
+
 const personalLevelOf = async (
   ctx: Ctx,
   email: string
@@ -72,6 +91,10 @@ const membershipOf = (ctx: Ctx, groupId: Id<"devotionalGroups">, email: string) 
     .withIndex("by_groupId_and_email", (q) => q.eq("groupId", groupId).eq("email", email))
     .unique();
 
+/** Checked again as a group's push goes out: they may have left, or turned reminders off, since it was queued. */
+export const stillWantsGroupPush = async (ctx: Ctx, groupId: Id<"devotionalGroups">, email: string): Promise<boolean> =>
+  (await membershipOf(ctx, groupId, email))?.status === "member" && (await wantsDevotionalNudges(ctx, email));
+
 const membersOf = (ctx: Ctx, groupId: Id<"devotionalGroups">) =>
   ctx.db
     .query("devotionalGroupMembers")
@@ -88,6 +111,10 @@ const sharesFrom = (group: Doc<"devotionalGroups">, member: Doc<"devotionalGroup
   member.email !== group.ownerEmail && member.joinedOn && member.joinedOn > group.startDate
     ? member.joinedOn
     : group.startDate;
+
+/** What a member's devotionals share in this group before their own setting: never more than they agreed to. */
+const agreedLevel = (group: Doc<"devotionalGroups">, member: Doc<"devotionalGroupMembers">) =>
+  member.email === group.ownerEmail ? group.sharingLevel : effectiveSharingLevel(group.sharingLevel, member.sharingLevel);
 
 const membersOnDay = (
   group: Doc<"devotionalGroups">,
@@ -219,6 +246,7 @@ export const mySummary = query({
         startDate: group.startDate,
         endDate: group.endDate,
         sharingLevel: group.sharingLevel,
+        agreedLevel: agreedLevel(group, membership),
         ownerEmail: group.ownerEmail,
         ownerName: await cachedName(group.ownerEmail),
         isOwner: group.ownerEmail === email,
@@ -243,12 +271,13 @@ export const mySummary = query({
         groupId: group._id,
         groupName: group.name,
         ownerName: await cachedName(group.ownerEmail),
+        sharingLevel: group.sharingLevel,
         invitedAt: invite.invitedAt,
       });
     }
     invites.sort((a, b) => b.invitedAt - a.invitedAt);
 
-    const defaultGroupLevel = highestSharingLevel(groups.map((g) => g.sharingLevel));
+    const defaultGroupLevel = highestSharingLevel(groups.map((g) => g.agreedLevel));
     return {
       groups,
       invites,
@@ -307,9 +336,9 @@ export const mySharingContext = query({
     for (const row of memberRows) {
       const group = await ctx.db.get("devotionalGroups", row.groupId);
       if (!group) continue;
-      allLevels.push(group.sharingLevel);
+      allLevels.push(agreedLevel(group, row));
       if (dayKey && isDateInRange(dayKey, group.startDate, group.endDate)) {
-        dateLevels.push(group.sharingLevel);
+        dateLevels.push(agreedLevel(group, row));
       }
     }
     const defaultGroupLevel =
@@ -341,6 +370,7 @@ export const getGroup = query({
         id: group._id,
         name: group.name,
         ownerName,
+        sharingLevel: group.sharingLevel,
       };
     }
 
@@ -367,11 +397,13 @@ export const getGroup = query({
       return a.name.localeCompare(b.name);
     });
 
+    const seesEmails = inviteRows.length > 0 && (await optionalProfile(ctx)) !== null;
     const pendingInvites = await Promise.all(
       inviteRows.map(async (row) => {
-        const person = await personSummary(ctx, row.email);
+        const [person, user] = await Promise.all([personSummary(ctx, row.email), userByEmail(ctx, row.email)]);
         return {
           ...person,
+          email: seesEmails || !user ? person.email : handleOf(user, row.email),
           invitedAt: row.invitedAt,
         };
       })
@@ -419,7 +451,7 @@ export const getGroup = query({
       isOwner,
       memberCount: memberRows.length,
       personalSharingLevel,
-      effectiveMyLevel: effectiveSharingLevel(group.sharingLevel, personalSharingLevel),
+      effectiveMyLevel: effectiveSharingLevel(agreedLevel(group, membership), personalSharingLevel),
       todayDone,
       todayTotal,
       meDoneToday,
@@ -513,7 +545,7 @@ export const dayDetail = query({
           personalLevelOf(ctx, row.email),
         ]);
         const done = isDevotionalDone(devotional);
-        const level = effectiveSharingLevel(group.sharingLevel, personalLevel);
+        const level = effectiveSharingLevel(agreedLevel(group, row), personalLevel);
         const showPassage = done && (level === "passage" || level === "everything");
         const showEverything = done && level === "everything";
         return {
@@ -557,6 +589,10 @@ export const searchInvitableUsers = query({
       throw new ConvexError("Only the group owner can invite members.");
     }
 
+    const queryText = (args.search ?? "").trim().toLowerCase();
+    const seesEveryone = (await optionalProfile(ctx)) !== null;
+    if (!seesEveryone && queryText.length < INVITE_SEARCH_MIN) return [];
+
     const [memberRows, inviteRows, users] = await Promise.all([
       membersOf(ctx, group._id),
       invitesOf(ctx, group._id),
@@ -574,18 +610,19 @@ export const searchInvitableUsers = query({
       if (!byEmail.has(normalized)) byEmail.set(normalized, user);
     }
 
-    const queryText = (args.search ?? "").trim().toLowerCase();
     const matched = [...byEmail.entries()]
       .map(([candidateEmail, user]) => ({
         email: candidateEmail,
         accountName: user.name?.trim() || candidateEmail.split("@")[0],
         user,
       }))
-      .filter(
-        (c) => !queryText || c.accountName.toLowerCase().includes(queryText) || c.email.includes(queryText)
+      .filter((c) =>
+        seesEveryone
+          ? !queryText || c.accountName.toLowerCase().includes(queryText) || c.email.includes(queryText)
+          : c.email === queryText || (c.accountName.toLowerCase() !== c.email.split("@")[0] && matchesNameStart(c.accountName, queryText))
       )
       .sort((a, b) => a.accountName.localeCompare(b.accountName))
-      .slice(0, INVITABLE_RESULT_LIMIT);
+      .slice(0, seesEveryone ? INVITABLE_RESULT_LIMIT : NAME_SEARCH_RESULT_LIMIT);
 
     const people = await Promise.all(
       matched.map(async (c) => {
@@ -594,7 +631,8 @@ export const searchInvitableUsers = query({
           photoFor(ctx, c.user, c.email),
         ]);
         return {
-          email: c.email,
+          email: seesEveryone ? c.email : handleOf(c.user, c.email),
+          shownEmail: seesEveryone ? c.email : maskedEmail(c.email),
           name,
           photo,
           status: statusByEmail.get(c.email) ?? ("none" as const),
@@ -637,6 +675,63 @@ export const create = mutation({
   },
 });
 
+/** The group's `levelNotice` after its level changes: the waiting notice starts over, or goes if members already know. */
+const planLevelNotice = async (
+  ctx: MutationCtx,
+  group: Doc<"devotionalGroups">,
+  level: DevotionalSharingLevel,
+  now: number
+): Promise<Doc<"devotionalGroups">["levelNotice"]> => {
+  const before = group.levelNotice;
+  if (before?.jobId) await ctx.scheduler.cancel(before.jobId);
+  const toldLevel = before?.jobId ? before.toldLevel : group.sharingLevel;
+  const notice = { toldLevel, changedAt: now, ...(before?.sentAt === undefined ? {} : { sentAt: before.sentAt }) };
+  if (level === toldLevel) return notice;
+  const sendAt = Math.max(now + LEVEL_NOTICE_DELAY_MS, (before?.sentAt ?? 0) + LEVEL_NOTICE_GAP_MS);
+  const jobId = await ctx.scheduler.runAt(sendAt, internal.devotionalGroups.sendLevelNotice, { groupId: group._id });
+  return { ...notice, jobId };
+};
+
+export const sendLevelNotice = internalMutation({
+  args: { groupId: v.id("devotionalGroups") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const group = await ctx.db.get("devotionalGroups", args.groupId);
+    const notice = group?.levelNotice;
+    if (!group || !notice?.jobId) return null;
+    await ctx.db.patch("devotionalGroups", group._id, {
+      levelNotice: { toldLevel: group.sharingLevel, changedAt: notice.changedAt, sentAt: Date.now() },
+    });
+
+    const url = `/devotionals/groups/${group._id}?sharing=1`;
+    const text = levelNoticeText(group.name, group.sharingLevel);
+    const pushTo: string[] = [];
+    for (const { email, joinedAt } of await membersOf(ctx, group._id)) {
+      // Only the owner changes the level, and someone who joined since saw the new one on their invite.
+      if (email === group.ownerEmail || (joinedAt !== undefined && joinedAt >= notice.changedAt)) continue;
+      if (notice.sentAt !== undefined) {
+        // Only the last notice can still be unread. Reading from when it went out keeps older reminders from hiding it.
+        const from = notice.sentAt - 60_000;
+        const unread = await ctx.db
+          .query("notifications")
+          .withIndex("by_user_and_devotionalGroup_and_read", (q) =>
+            q.eq("userEmail", email).eq("devotionalGroupId", group._id).eq("read", false).gte("_creationTime", from)
+          )
+          .take(50);
+        for (const row of unread) {
+          if (row.url === url) await ctx.db.delete("notifications", row._id);
+        }
+      }
+      await ctx.db.insert("notifications", { userEmail: email, ...text, url, devotionalGroupId: group._id, read: false });
+      if (await wantsDevotionalNudges(ctx, email)) pushTo.push(email);
+    }
+    if (pushTo.length > 0) {
+      await ctx.scheduler.runAfter(0, internal.push.sendMany, { to: pushTo, ...text, url, devotionalGroupId: group._id });
+    }
+    return null;
+  },
+});
+
 export const update = mutation({
   args: {
     groupId: v.id("devotionalGroups"),
@@ -655,18 +750,29 @@ export const update = mutation({
     }
     const checked = validateGroupInput(args);
     if (!checked.ok) throw new ConvexError(checked.error);
+    const now = Date.now();
     await ctx.db.patch("devotionalGroups", group._id, {
       ...checked.normalized,
-      updatedAt: Date.now(),
+      ...(checked.normalized.sharingLevel !== group.sharingLevel
+        ? { levelNotice: await planLevelNotice(ctx, group, checked.normalized.sharingLevel, now) }
+        : {}),
+      updatedAt: now,
     });
     const rows = await ctx.db
       .query("devotionalGroupMembers")
       .withIndex("by_groupId_and_status", (q) => q.eq("groupId", group._id))
       .take(MEMBER_LIMIT);
+    const { startDate, endDate, sharingLevel } = checked.normalized;
     for (const row of rows) {
-      if (row.groupEndDate !== checked.normalized.endDate) {
-        await ctx.db.patch("devotionalGroupMembers", row._id, { groupEndDate: checked.normalized.endDate });
-      }
+      const joined = row.status === "member" && row.email !== group.ownerEmail;
+      // Lowering the group's level lowers what each member agreed to, so raising it again asks them again.
+      const agreed = effectiveSharingLevel(sharingLevel, agreedLevel(group, row));
+      const changes = {
+        ...(row.groupEndDate !== endDate ? { groupEndDate: endDate } : {}),
+        ...(joined && sharingLevel !== group.sharingLevel && row.sharingLevel !== agreed ? { sharingLevel: agreed } : {}),
+        ...(joined && startDate < group.startDate && !row.joinedOn ? { joinedOn: group.startDate } : {}),
+      };
+      if (Object.keys(changes).length > 0) await ctx.db.patch("devotionalGroupMembers", row._id, changes);
     }
     return null;
   },
@@ -700,12 +806,12 @@ export const invite = mutation({
     if (group.ownerEmail !== ownerEmail) {
       throw new ConvexError("Only the group owner can invite members.");
     }
-    const targetEmail = args.email.trim().toLowerCase();
+    const account = args.email.trim() ? await invitedAccount(ctx, args.email) : null;
+    const targetEmail = (account?.email ?? args.email).trim().toLowerCase();
     if (!targetEmail || targetEmail === ownerEmail) {
       throw new ConvexError("Choose someone else to invite.");
     }
-    const account = await userByEmail(ctx, targetEmail);
-    if (!account) {
+    if (!account?.email) {
       throw new ConvexError("That person hasn't joined The SHED yet.");
     }
     const existing = await membershipOf(ctx, group._id, targetEmail);
@@ -721,6 +827,13 @@ export const invite = mutation({
     }
 
     const now = Date.now();
+    const day = sydneyDateTime(now).date;
+    const owner = await optionalUser(ctx);
+    const sent = owner?.devotionalInvites?.day === day ? owner.devotionalInvites.sent : 0;
+    if (sent >= INVITES_A_DAY) {
+      throw new ConvexError(`You can send ${INVITES_A_DAY} invites a day. Try again tomorrow.`);
+    }
+    if (owner) await ctx.db.patch("users", owner._id, { devotionalInvites: { day, sent: sent + 1 } });
     await ctx.db.insert("devotionalGroupMembers", {
       groupId: group._id,
       email: targetEmail,
@@ -747,10 +860,11 @@ export const invite = mutation({
       body: "Tap to accept or decline.",
       url,
     });
+    const written = (await optionalProfile(ctx)) ? message : "You're invited to a devotional group";
     await ctx.scheduler.runAfter(0, internal.emails.send, {
       to: targetEmail,
-      subject: message,
-      body: `${message}.\n\nOpen in The SHED: ${appUrl(url)}`,
+      subject: written,
+      body: `${written}.\n\nOpen in The SHED: ${appUrl(url)}`,
     });
     return { alreadyInvited: false };
   },
@@ -760,6 +874,8 @@ export const respondInvite = mutation({
   args: {
     groupId: v.id("devotionalGroups"),
     accept: v.boolean(),
+    // The level the invite showed. Left out by apps from before it.
+    sharingLevel: v.optional(devotionalSharingLevelValidator),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -776,6 +892,7 @@ export const respondInvite = mutation({
         status: "member",
         joinedAt: now,
         joinedOn: sydneyDateTime(now).date,
+        sharingLevel: effectiveSharingLevel(group.sharingLevel, args.sharingLevel),
         groupEndDate: group.endDate,
       });
       await ctx.db.patch("devotionalGroups", group._id, {
@@ -785,6 +902,20 @@ export const respondInvite = mutation({
       await ctx.db.delete("devotionalGroupMembers", membership._id);
     }
     await markGroupNotificationsRead(ctx, email, group._id);
+    return null;
+  },
+});
+
+/** A member agrees to share more. `sharingLevel` is the level they were shown; what is kept is never above the group's. */
+export const agreeToSharingLevel = mutation({
+  args: { groupId: v.id("devotionalGroups"), sharingLevel: devotionalSharingLevelValidator },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const email = await requireEmail(ctx);
+    const group = await ctx.db.get("devotionalGroups", args.groupId);
+    const membership = await membershipOf(ctx, args.groupId, email);
+    if (!group || membership?.status !== "member") throw new ConvexError("You aren't in this group.");
+    await ctx.db.patch("devotionalGroupMembers", membership._id, { sharingLevel: effectiveSharingLevel(group.sharingLevel, args.sharingLevel) });
     return null;
   },
 });
@@ -802,7 +933,7 @@ export const removeMember = mutation({
     if (group.ownerEmail !== ownerEmail) {
       throw new ConvexError("Only the group owner can remove members.");
     }
-    const targetEmail = args.email.trim().toLowerCase();
+    const targetEmail = ((await invitedAccount(ctx, args.email))?.email ?? args.email).trim().toLowerCase();
     if (targetEmail === ownerEmail) {
       throw new ConvexError("You can't remove yourself. Delete the group instead.");
     }

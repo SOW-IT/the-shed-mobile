@@ -9,7 +9,7 @@
 //   chat-notify.mjs samples                        print one of each post
 import { existsSync, readFileSync } from "node:fs";
 import { postToChat } from "./lib/chatCards.mjs";
-import { convexDeployMessage, easProductionMessage, easStagingAutoMessage, releaseMessage } from "./lib/chatMessages.mjs";
+import { convexDeployMessage, easProductionMessage, easStagingAutoMessage, mainSweepMessage, releaseMessage } from "./lib/chatMessages.mjs";
 import { SAMPLES } from "./lib/chatSamples.mjs";
 
 const args = process.argv.slice(2).filter((arg) => arg !== "--dry-run");
@@ -107,6 +107,11 @@ const easStagingAuto = () => {
   };
 };
 
+const mainSweep = () => ({
+  post: mainSweepMessage({ sha: env.GITHUB_SHA, commitUrl: env.COMMIT_URL, runUrl: env.RUN_URL }),
+  what: "main's failed screen check",
+});
+
 const run = async () => {
   const [kind, ...rest] = args;
   if (kind === "samples") {
@@ -116,7 +121,7 @@ const run = async () => {
     }
     return;
   }
-  const kinds = { release, "convex-deploy": convexDeploy, "eas-production": easProduction, "eas-staging-auto": easStagingAuto };
+  const kinds = { release, "convex-deploy": convexDeploy, "eas-production": easProduction, "eas-staging-auto": easStagingAuto, "main-sweep": mainSweep };
   if (!kinds[kind]) throw new Error(`Usage: chat-notify.mjs ${Object.keys(kinds).join("|")}|samples [--dry-run]`);
   const job = kinds[kind](rest);
   if (!job) {

@@ -269,13 +269,29 @@ export const teleport = async (page, map, title) => {
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
 };
 
-/** Which way ArrowUp walks on this camera: a short step tells. */
+/** On the room's clock: longer than a knock slides a fighter (KNOCK_MS, shared/plains.ts, 200). */
+const KNOCK_OVER_MS = 250;
+/**
+ * Which way ArrowUp walks on this camera: short steps up and down in turn, until two agree. Against the top fence there
+ * is no step up, so the ones down tell. One step isn't enough: a monster's hit in the middle of it knocks the fighter
+ * further than the step (KNOCKBACK, shared/plains.ts), and one had plains-metro-3 walk upside down for a whole run (1 of
+ * 20, 25 Dec). Each step is KNOCK_OVER_MS after the last, so one knock spoils one step at most and the other two agree.
+ */
 export const upIsMinusZ = async (page) => {
-  const before = await page.evaluate(() => window.seen.me.z);
-  await page.keyboard.down("ArrowUp");
-  await page.waitForFunction((z) => Math.abs(window.seen.me.z - z) > 0.2, before, { timeout: 5000 });
-  await page.keyboard.up("ArrowUp");
-  return (await page.evaluate(() => window.seen.me.z)) < before;
+  const said = { true: 0, false: 0 };
+  let stuck = 0;
+  for (let key = "ArrowUp"; stuck < 2; key = key === "ArrowUp" ? "ArrowDown" : "ArrowUp") {
+    const before = await page.evaluate(() => window.seen.me.z);
+    await page.keyboard.down(key);
+    const moved = await page.waitForFunction((z) => Math.abs(window.seen.me.z - z) > 0.2, before, { timeout: 5000 }).then(() => true, () => false);
+    await page.keyboard.up(key);
+    stuck = moved ? 0 : stuck + 1;
+    if (!moved) continue;
+    const up = (await page.evaluate(() => window.seen.me.z)) < before === (key === "ArrowUp");
+    if (++said[up] === 2) return up;
+    await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + KNOCK_OVER_MS);
+  }
+  throw new Error("neither ArrowUp nor ArrowDown walks the fighter");
 };
 
 /** The keys that step the Warrior by (dx, dz), each axis only past `dead`. */

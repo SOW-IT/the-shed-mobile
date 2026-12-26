@@ -3,11 +3,14 @@ import {
   completionTier,
   DEFAULT_POKE_MESSAGE,
   GROUP_POKE_COOLDOWN_MS,
+  INVITES_A_DAY,
+  LEVEL_NOTICE_DELAY_MS,
+  LEVEL_NOTICE_GAP_MS,
   MAX_POKE_MESSAGE_LENGTH,
 } from "../shared/devotionalGroups";
 import { api, internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
-import { asUser, newConvex } from "../test/convexFixture";
+import { ADMIN, asUser, newConvex, seeded, YEAR } from "../test/convexFixture";
 
 const ANNA = "anna@sow.org.au";
 const BEN = "ben@sow.org.au";
@@ -121,6 +124,7 @@ describe("devotional groups", () => {
       id: groupId,
       name: "Romans Study",
       ownerName: "Anna Smith",
+      sharingLevel: "everything",
     });
     expect(await ben.query(api.devotionalGroups.monthProgress, { groupId, year: 2026, month: 11 })).toBeNull();
     expect(await ben.query(api.devotionalGroups.dayDetail, { groupId, date: "2026-11-25" })).toBeNull();
@@ -142,7 +146,7 @@ describe("devotional groups", () => {
     expect(notifications[0].url).toBe(`/devotionals/groups/${groupId}`);
 
     const ownerViewBeforeAccept = await anna.query(api.devotionalGroups.getGroup, { groupId, today: "2026-11-25" });
-    expect(ownerViewBeforeAccept?.kind === "member" && ownerViewBeforeAccept.pendingInvites.map((p) => p.email)).toEqual([BEN]);
+    expect(ownerViewBeforeAccept?.kind === "member" && ownerViewBeforeAccept.pendingInvites.map((p) => p.name)).toEqual(["Ben Jones"]);
 
     await ben.mutation(api.devotionalGroups.respondInvite, { groupId, accept: true });
 
@@ -346,7 +350,7 @@ describe("devotional groups", () => {
       search: "ben",
     });
     expect(invitable).toHaveLength(1);
-    expect(invitable[0]).toMatchObject({ email: BEN, name: "Ben Jones", status: "invited" });
+    expect(invitable[0]).toMatchObject({ shownEmail: "b…@sow.org.au", name: "Ben Jones", status: "invited" });
 
     await cara.mutation(api.devotionalGroups.respondInvite, { groupId, accept: false });
     expect(await cara.query(api.devotionalGroups.getGroup, { groupId, today: "2026-11-25" })).toBeNull();
@@ -785,6 +789,104 @@ describe("devotional group review checks", () => {
     }
   });
 
+  test("a member keeps the level they joined with until they agree to more", async () => {
+    const t = newConvex();
+    await seedUsers(t);
+    const [anna, ben, cara] = [ANNA, BEN, CARA].map((email) => asUser(t, email));
+    const details = { name: "Romans", startDate: "2026-11-10", endDate: "2026-11-30" };
+    const { groupId } = await anna.mutation(api.devotionalGroups.create, { ...details, sharingLevel: "passage" });
+    await anna.mutation(api.devotionalGroups.invite, { groupId, email: BEN });
+    await anna.mutation(api.devotionalGroups.invite, { groupId, email: CARA });
+    expect(await cara.query(api.devotionalGroups.getGroup, { groupId, today: TODAY })).toMatchObject({ kind: "invited", sharingLevel: "passage" });
+    await ben.mutation(api.devotionalGroups.respondInvite, { groupId, accept: true });
+    // Ben joined before the level was stored with each member, and before join days were.
+    await t.run(async (ctx) => {
+      for (const row of await ctx.db.query("devotionalGroupMembers").collect()) {
+        await ctx.db.patch("devotionalGroupMembers", row._id, { sharingLevel: undefined, joinedOn: undefined });
+      }
+    });
+    for (const [user, date] of [[ben, TODAY], [ben, "2026-11-05"], [cara, TODAY], [anna, TODAY]] as const) {
+      await user.mutation(api.devotionals.save, { date, passage: "Psalm 23", notes: "my notes", prayerPoints: "my prayer", base: null });
+    }
+    const row = async (email: string, date = TODAY) =>
+      (await anna.query(api.devotionalGroups.dayDetail, { groupId, date }))?.members.find((m) => m.email === email);
+    const change = (sharingLevel: "count" | "passage" | "everything", over = {}) =>
+      anna.mutation(api.devotionalGroups.update, { groupId, ...details, sharingLevel, ...over });
+
+    await change("everything", { startDate: "2026-11-01" });
+    expect(await row(BEN)).toMatchObject({ effectiveLevel: "passage", passage: "Psalm 23", notes: null, prayer: null });
+    expect(await row(ANNA)).toMatchObject({ effectiveLevel: "everything", notes: "my notes" });
+    expect(await row(BEN, "2026-11-05")).toBeUndefined();
+    expect(await ben.query(api.devotionalGroups.getGroup, { groupId, today: TODAY })).toMatchObject({ sharingLevel: "everything", effectiveMyLevel: "passage" });
+    expect((await ben.query(api.devotionalGroups.mySharingContext, { date: TODAY })).defaultGroupLevel).toBe("passage");
+    expect((await ben.query(api.devotionalGroups.mySummary, { today: TODAY })).defaultGroupLevel).toBe("passage");
+
+    // Down and up again asks Ben again, even for the level he joined with.
+    await change("count");
+    expect(await row(BEN)).toMatchObject({ effectiveLevel: "count", passage: null });
+    await change("everything");
+    expect(await row(BEN)).toMatchObject({ effectiveLevel: "count", passage: null, notes: null });
+    expect(await row(ANNA)).toMatchObject({ effectiveLevel: "everything", notes: "my notes" });
+
+    // Cara's invite showed Passage; the group shares Everything by the time she accepts.
+    expect((await cara.query(api.devotionalGroups.mySummary, { today: TODAY })).invites).toMatchObject([{ groupId, sharingLevel: "everything" }]);
+    await cara.mutation(api.devotionalGroups.respondInvite, { groupId, accept: true, sharingLevel: "passage" });
+    expect(await row(CARA)).toMatchObject({ effectiveLevel: "passage", notes: null });
+
+    // Ben's card offers Everything, but the group is back to Passage by the time he taps it.
+    await change("passage");
+    await ben.mutation(api.devotionalGroups.agreeToSharingLevel, { groupId, sharingLevel: "everything" });
+    await change("everything");
+    expect(await row(BEN)).toMatchObject({ effectiveLevel: "passage", notes: null });
+
+    await ben.mutation(api.devotionalGroups.agreeToSharingLevel, { groupId, sharingLevel: "everything" });
+    expect(await row(BEN)).toMatchObject({ effectiveLevel: "everything", notes: "my notes", prayer: "my prayer" });
+    expect(await row(CARA)).toMatchObject({ notes: null });
+    await expect(asUser(t, DAN).mutation(api.devotionalGroups.agreeToSharingLevel, { groupId, sharingLevel: "count" })).rejects.toThrow(/aren't in this group/);
+  });
+
+  test("accepting without a level, as older apps do, agrees to the group's level that day and no more", async () => {
+    const t = newConvex();
+    await seedUsers(t);
+    const [anna, ben] = [ANNA, BEN].map((email) => asUser(t, email));
+    const details = { name: "Romans", startDate: "2026-11-10", endDate: "2026-11-30" };
+    const { groupId } = await anna.mutation(api.devotionalGroups.create, { ...details, sharingLevel: "passage" });
+    await anna.mutation(api.devotionalGroups.invite, { groupId, email: BEN });
+    await ben.mutation(api.devotionalGroups.respondInvite, { groupId, accept: true });
+    await anna.mutation(api.devotionalGroups.update, { groupId, ...details, sharingLevel: "everything" });
+    const mine = async (user: typeof anna) => (await user.query(api.devotionalGroups.mySummary, { today: TODAY })).groups[0]?.agreedLevel;
+    expect(await mine(ben)).toBe("passage");
+    expect(await mine(anna)).toBe("everything");
+  });
+
+  test("a level a member agreed to doesn't outlast the group's level going down", async () => {
+    const t = newConvex();
+    await seedUsers(t);
+    const [anna, ben] = [ANNA, BEN].map((email) => asUser(t, email));
+    const details = { name: "Romans", startDate: "2026-11-10", endDate: "2026-11-30" };
+    const { groupId } = await anna.mutation(api.devotionalGroups.create, { ...details, sharingLevel: "everything" });
+    await anna.mutation(api.devotionalGroups.invite, { groupId, email: BEN });
+    await ben.mutation(api.devotionalGroups.respondInvite, { groupId, accept: true, sharingLevel: "everything" });
+    const change = (sharingLevel: "count" | "passage" | "everything", over = {}) =>
+      anna.mutation(api.devotionalGroups.update, { groupId, ...details, sharingLevel, ...over });
+    const bens = async () => (await ben.query(api.devotionalGroups.mySummary, { today: TODAY })).groups[0]?.agreedLevel;
+
+    await change("everything", { name: "Romans 8" });
+    expect(await bens()).toBe("everything");
+    await change("count");
+    await change("passage");
+    expect(await bens()).toBe("count");
+    await change("everything");
+    expect(await bens()).toBe("count");
+    await ben.mutation(api.devotionalGroups.agreeToSharingLevel, { groupId, sharingLevel: "everything" });
+    expect(await bens()).toBe("everything");
+
+    // A group already lowered while Ben's row still held the higher level.
+    await t.run((ctx) => ctx.db.patch("devotionalGroups", groupId, { sharingLevel: "passage" }));
+    await change("everything");
+    expect(await bens()).toBe("passage");
+  });
+
   test("a broken or foreign group link shows nothing instead of failing", async () => {
     const t = newConvex();
     const { annaId } = await seedUsers(t);
@@ -819,25 +921,117 @@ describe("devotional group review checks", () => {
     expect(await unread(CARA)).toBe(0);
   });
 
-  test("invite search matches account names and emails and shows the directory name", async () => {
+  test("renaming a group leaves the level each member agreed to alone", async () => {
     const t = newConvex();
     await seedUsers(t);
-    const anna = asUser(t, ANNA);
+    const [anna, ben] = [ANNA, BEN].map((email) => asUser(t, email));
+    const details = { name: "Romans", startDate: "2026-11-10", endDate: "2026-11-30" };
+    const { groupId } = await anna.mutation(api.devotionalGroups.create, { ...details, sharingLevel: "passage" });
+    for (const email of [BEN, CARA]) await anna.mutation(api.devotionalGroups.invite, { groupId, email });
+    await ben.mutation(api.devotionalGroups.respondInvite, { groupId, accept: true, sharingLevel: "passage" });
+    await asUser(t, CARA).mutation(api.devotionalGroups.respondInvite, { groupId, accept: true, sharingLevel: "passage" });
+    await anna.mutation(api.devotionalGroups.update, { groupId, ...details, sharingLevel: "everything" });
+    const stored = () =>
+      t.run(async (ctx) => {
+        const rows = await ctx.db.query("devotionalGroupMembers").collect();
+        return [BEN, CARA].map((email) => rows.find((r) => r.email === email)?.sharingLevel ?? null);
+      });
+    // Cara joined before members' levels were stored.
     await t.run(async (ctx) => {
-      await ctx.db.insert("users", { email: "noname@sow.org.au" });
-      await ctx.db.insert("directoryUsers", { email: BEN, name: "Benjamin Jones" });
+      const rows = await ctx.db.query("devotionalGroupMembers").collect();
+      for (const r of rows) if (r.email === CARA) await ctx.db.patch("devotionalGroupMembers", r._id, { sharingLevel: undefined });
     });
-    const { groupId } = await anna.mutation(api.devotionalGroups.create, {
+    expect(await stored()).toEqual(["passage", null]);
+
+    await anna.mutation(api.devotionalGroups.update, { groupId, ...details, name: "Romans 8", sharingLevel: "everything" });
+    expect(await stored()).toEqual(["passage", null]);
+    const [group] = (await ben.query(api.devotionalGroups.mySummary, { today: TODAY })).groups;
+    expect(group).toMatchObject({ name: "Romans 8", sharingLevel: "everything", agreedLevel: "passage" });
+  });
+
+  const searchGroup = async (t: ReturnType<typeof newConvex>, owner: string) => {
+    const user = asUser(t, owner);
+    const { groupId } = await user.mutation(api.devotionalGroups.create, {
       name: "Search",
       startDate: "2026-11-01",
       endDate: "2026-11-30",
       sharingLevel: "count",
     });
-    const all = await anna.query(api.devotionalGroups.searchInvitableUsers, { groupId });
+    return { user, groupId, find: (search?: string) => user.query(api.devotionalGroups.searchInvitableUsers, { groupId, search }) };
+  };
+
+  test("staff find anyone by name or email, shown by their directory name", async () => {
+    const t = await seeded();
+    await seedUsers(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("users", { email: "noname@sow.org.au" });
+      await ctx.db.insert("directoryUsers", { email: BEN, name: "Benjamin Jones" });
+    });
+    await asUser(t, ADMIN).mutation(api.admin.setStaffProfile, { year: YEAR, email: ANNA, roles: ["Staff"], department: "Marketing" });
+    const { find } = await searchGroup(t, ANNA);
+    const all = await find();
     expect(all.map((p) => p.email)).not.toContain(ANNA);
-    expect(all.find((p) => p.email === BEN)?.name).toBe("Benjamin Jones");
-    expect((await anna.query(api.devotionalGroups.searchInvitableUsers, { groupId, search: "LEE" })).map((p) => p.email)).toEqual([CARA]);
-    expect((await anna.query(api.devotionalGroups.searchInvitableUsers, { groupId, search: "noname" })).map((p) => p.name)).toEqual(["noname"]);
+    expect(all.find((p) => p.email === BEN)).toMatchObject({ name: "Benjamin Jones", shownEmail: BEN });
+    expect((await find("LEE")).map((p) => p.email)).toEqual([CARA]);
+    expect((await find("noname")).map((p) => p.name)).toEqual(["noname"]);
+  });
+
+  test("anyone else finds people by the start of a name or a whole email, and invites who they found", async () => {
+    const t = newConvex();
+    const { benId } = await seedUsers(t);
+    const { user, groupId, find } = await searchGroup(t, ANNA);
+    for (const search of [undefined, "", "be", "  b ", "sow.org.au", "ones", "ben@sow.org"]) expect(await find(search)).toEqual([]);
+    const names = async (search: string) => (await find(search)).map((p) => p.name);
+    expect(await names("Ben")).toEqual(["Ben Jones"]);
+    expect(await names("ben  jo")).toEqual(["Ben Jones"]);
+    expect(await names("jones")).toEqual(["Ben Jones"]);
+    expect(await names("BEN@sow.org.au")).toEqual(["Ben Jones"]);
+    const [ben] = await find("ben");
+    expect(ben.email).toContain(benId);
+    expect(JSON.stringify(ben)).not.toContain(BEN);
+    // An Apple account with no name is given its email's first part.
+    await t.run((ctx) => ctx.db.insert("users", { email: "zoe.l92@sow.org.au", name: "zoe.l92" }));
+    expect(await names("zoe")).toEqual([]);
+    expect(await names("zoe.l92@sow.org.au")).toEqual(["zoe.l92"]);
+    await user.mutation(api.devotionalGroups.invite, { groupId, email: ben.email });
+    expect((await find("ben"))[0].status).toBe("invited");
+    expect(await asUser(t, BEN).query(api.devotionalGroups.getGroup, { groupId, today: TODAY })).toMatchObject({ kind: "invited" });
+    await expect(user.mutation(api.devotionalGroups.invite, { groupId, email: "b…@sow.org.au nobody" })).rejects.toThrow(/hasn't joined/);
+    const waiting = async () => {
+      const group = await user.query(api.devotionalGroups.getGroup, { groupId, today: TODAY });
+      return group?.kind === "member" ? group.pendingInvites : [];
+    };
+    const [invite] = await waiting();
+    expect(invite).toMatchObject({ name: "Ben Jones", email: ben.email });
+    await user.mutation(api.devotionalGroups.removeMember, { groupId, email: invite.email });
+    expect(await waiting()).toEqual([]);
+  });
+
+  test("a person sends so many invites a day, taken back or not, and more the next day", async () => {
+    const t = newConvex();
+    const { annaId } = await seedUsers(t);
+    const { groupId } = await searchGroup(t, ANNA);
+    const user = t.withIdentity({ email: ANNA, subject: `${annaId}|session`, issuer: "test" });
+    await t.run((ctx) => ctx.db.patch("users", annaId, { devotionalInvites: { day: TODAY, sent: INVITES_A_DAY - 1 } }));
+    await user.mutation(api.devotionalGroups.invite, { groupId, email: BEN });
+    await user.mutation(api.devotionalGroups.removeMember, { groupId, email: BEN });
+    await expect(user.mutation(api.devotionalGroups.invite, { groupId, email: BEN })).rejects.toThrow(/100 invites a day/);
+    vi.setSystemTime(NOW + 24 * 60 * 60 * 1000);
+    await user.mutation(api.devotionalGroups.invite, { groupId, email: BEN });
+  });
+
+  test("what the invite email says", async () => {
+    const t = await seeded();
+    await seedUsers(t);
+    await asUser(t, ADMIN).mutation(api.admin.setStaffProfile, { year: YEAR, email: ANNA, roles: ["Staff"], department: "Marketing" });
+    for (const owner of [ANNA, CARA]) {
+      const { user, groupId } = await searchGroup(t, owner);
+      await user.mutation(api.devotionalGroups.invite, { groupId, email: BEN });
+    }
+    const subjects = await t.run(async (ctx) =>
+      (await ctx.db.system.query("_scheduled_functions").collect()).filter((job) => job.name.startsWith("emails")).map((job) => (job.args[0] as { subject: string }).subject)
+    );
+    expect(subjects).toEqual(["Anna invited you to Search", "You're invited to a devotional group"]);
   });
 
   test("the 8pm reminder lands once on both daylight saving changeover days", async () => {
@@ -1635,5 +1829,173 @@ describe("devotional group poke", () => {
     const notes = await t.run((ctx) => ctx.db.query("notifications").collect());
     expect(notes).toHaveLength(1);
     expect(notes[0]).toMatchObject({ userEmail: BEN, url: `/devotionals/${yesterday}` });
+  });
+});
+
+describe("telling members the group's level changed", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+
+  const details = { name: "Romans", startDate: "2026-11-01", endDate: "2026-11-30" };
+  type Level = "count" | "passage" | "everything";
+
+  const setUp = async () => {
+    const t = newConvex();
+    await seedUsers(t);
+    const [anna, ben, cara, dan] = [ANNA, BEN, CARA, DAN].map((email) => asUser(t, email));
+    const { groupId } = await anna.mutation(api.devotionalGroups.create, { ...details, sharingLevel: "passage" });
+    for (const email of [BEN, CARA, DAN]) await anna.mutation(api.devotionalGroups.invite, { groupId, email });
+    for (const user of [ben, cara]) {
+      await user.mutation(api.devotionalGroups.respondInvite, { groupId, accept: true, sharingLevel: "passage" });
+    }
+    const wait = async (ms: number) => {
+      await vi.advanceTimersByTimeAsync(ms);
+      await t.finishInProgressScheduledFunctions();
+    };
+    await wait(1000);
+    const change = (sharingLevel: Level, over = {}) =>
+      anna.mutation(api.devotionalGroups.update, { groupId, ...details, sharingLevel, ...over });
+    const url = `/devotionals/groups/${groupId}?sharing=1`;
+    const notices = () =>
+      t.run(async (ctx) => (await ctx.db.query("notifications").collect()).filter((n) => n.url === url));
+    const told = async () => (await notices()).map((n) => n.userEmail).sort();
+    const pushes = () =>
+      t.run(async (ctx) =>
+        (await ctx.db.system.query("_scheduled_functions").collect())
+          .filter((job) => job.name.includes("sendMany"))
+          .map((job) => (job.args[0] as { to: string[] }).to)
+      );
+    return { t, anna, ben, cara, dan, groupId, wait, change, notices, told, pushes };
+  };
+
+  test("each member gets one notice, but not the owner or someone only invited, and nobody shares more", async () => {
+    const { ben, groupId, wait, change, notices, told, pushes } = await setUp();
+    await change("everything");
+    expect(await told()).toEqual([]);
+    await wait(LEVEL_NOTICE_DELAY_MS);
+    expect(await told()).toEqual([BEN, CARA]);
+    expect(await pushes()).toEqual([[BEN, CARA]]);
+    expect((await notices())[0]).toMatchObject({
+      title: "Romans changed its sharing level",
+      body: "It's now Everything: whether you did your devotional, the passage, your notes and your prayer. You won't share more unless you choose to. Tap to choose what you share.",
+      devotionalGroupId: groupId,
+      read: false,
+    });
+    expect(await ben.query(api.devotionalGroups.getGroup, { groupId, today: TODAY })).toMatchObject({ effectiveMyLevel: "passage" });
+  });
+
+  test("saving the group with the same level tells no one", async () => {
+    const { wait, change, told, pushes } = await setUp();
+    await change("passage", { name: "Romans 8", endDate: "2026-12-05" });
+    await wait(LEVEL_NOTICE_GAP_MS * 2);
+    expect(await told()).toEqual([]);
+    expect(await pushes()).toEqual([]);
+  });
+
+  test("someone who left or was removed before it goes out isn't told, nor anyone when the group is deleted", async () => {
+    const first = await setUp();
+    await first.change("count");
+    await first.ben.mutation(api.devotionalGroups.leave, { groupId: first.groupId });
+    await first.anna.mutation(api.devotionalGroups.removeMember, { groupId: first.groupId, email: CARA });
+    await first.wait(LEVEL_NOTICE_DELAY_MS);
+    expect(await first.told()).toEqual([]);
+    expect(await first.pushes()).toEqual([]);
+
+    const second = await setUp();
+    await second.change("count");
+    await second.anna.mutation(api.devotionalGroups.removeGroup, { groupId: second.groupId });
+    await second.wait(LEVEL_NOTICE_DELAY_MS);
+    expect(await second.told()).toEqual([]);
+  });
+
+  test("someone who joins after the change isn't told: their invite showed the new level", async () => {
+    const { dan, groupId, wait, change, told } = await setUp();
+    await change("count");
+    await wait(1000);
+    await dan.mutation(api.devotionalGroups.respondInvite, { groupId, accept: true, sharingLevel: "count" });
+    await wait(LEVEL_NOTICE_DELAY_MS);
+    expect(await told()).toEqual([BEN, CARA]);
+  });
+
+  test("changes in a row make one notice, with the last level, and none when it ends where it started", async () => {
+    const { wait, change, notices, told, pushes } = await setUp();
+    for (const level of ["everything", "count", "everything", "count"] as const) {
+      await change(level);
+      await wait(LEVEL_NOTICE_DELAY_MS - 1000);
+    }
+    expect(await told()).toEqual([]);
+    await wait(1000);
+    expect(await told()).toEqual([BEN, CARA]);
+    expect((await notices())[0].body).toMatch(/^It's now Count only: only whether you did your devotional\./);
+
+    await wait(LEVEL_NOTICE_GAP_MS);
+    await change("everything");
+    await change("count");
+    await wait(LEVEL_NOTICE_GAP_MS);
+    expect(await pushes()).toHaveLength(1);
+  });
+
+  test("a later change waits an hour after the last notice and takes the place of one not read", async () => {
+    const { t, wait, change, notices, told, pushes } = await setUp();
+    await change("count");
+    await wait(LEVEL_NOTICE_DELAY_MS);
+    await t.run(async (ctx) => {
+      for (const n of await ctx.db.query("notifications").collect()) {
+        if (n.userEmail === BEN) await ctx.db.patch("notifications", n._id, { read: true });
+      }
+    });
+    await change("everything");
+    await wait(LEVEL_NOTICE_GAP_MS - 1000);
+    expect(await pushes()).toHaveLength(1);
+    await wait(1000);
+    expect(await pushes()).toHaveLength(2);
+    // Ben read the first, so it stays in his list; Cara hadn't, so hers was replaced.
+    expect(await told()).toEqual([BEN, BEN, CARA]);
+    expect((await notices()).filter((n) => !n.read).map((n) => n.body.slice(0, 19))).toEqual(["It's now Everything", "It's now Everything"]);
+  });
+
+  test("someone who leaves or turns reminders off after it is queued gets no push", async () => {
+    const { t, ben, dan, groupId } = await setUp();
+    await dan.mutation(api.devotionalGroups.respondInvite, { groupId, accept: true });
+    await t.run(async (ctx) => {
+      for (const email of [BEN, CARA, DAN]) await ctx.db.insert("pushTokens", { email, token: `token-${email}` });
+      const cara = await ctx.db.query("users").withIndex("email", (q) => q.eq("email", CARA)).unique();
+      if (cara) await ctx.db.patch("users", cara._id, { devotionalReminders: false });
+    });
+    await ben.mutation(api.devotionalGroups.leave, { groupId });
+    const tokens = async (devotionalGroupId?: Id<"devotionalGroups">) =>
+      (await t.query(internal.push.tokensForEmails, { emails: [BEN, CARA, DAN], devotionalGroupId })).map((p) => p.token);
+    expect(await tokens(groupId)).toEqual([`token-${DAN}`]);
+    expect(await tokens()).toHaveLength(3);
+  });
+
+  test("a notice not read is replaced even behind a long list of unread reminders", async () => {
+    const { t, groupId, wait, change, notices, told } = await setUp();
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 60; i++) {
+        await ctx.db.insert("notifications", { userEmail: CARA, title: "Devotional reminder", body: "", url: "/devotionals", devotionalGroupId: groupId, read: false });
+      }
+    });
+    await wait(LEVEL_NOTICE_GAP_MS);
+    await change("count");
+    await wait(LEVEL_NOTICE_DELAY_MS);
+    await change("everything");
+    await wait(LEVEL_NOTICE_GAP_MS);
+    expect(await told()).toEqual([BEN, CARA]);
+    expect((await notices()).every((n) => n.body.startsWith("It's now Everything"))).toBe(true);
+  });
+
+  test("someone with devotional reminders off finds it in their notifications but gets no push", async () => {
+    const { t, wait, change, told, pushes } = await setUp();
+    await t.run(async (ctx) => {
+      const user = await ctx.db.query("users").withIndex("email", (q) => q.eq("email", BEN)).unique();
+      if (user) await ctx.db.patch("users", user._id, { devotionalReminders: false });
+    });
+    await change("count");
+    await wait(LEVEL_NOTICE_DELAY_MS);
+    expect(await told()).toEqual([BEN, CARA]);
+    expect(await pushes()).toEqual([[CARA]]);
   });
 });

@@ -15,6 +15,7 @@ import {
   Txt,
 } from "@/components/ui";
 import { DateInput, TimeInput } from "@/components/DateInputs";
+import { spokenState } from "@/components/ui/spokenState";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
@@ -27,14 +28,13 @@ import { api } from "../../../convex/_generated/api";
 import { Doc, Id } from "../../../convex/_generated/dataModel";
 import {
   addDaysToDateInputValue,
-  dateInputFromMs,
   minuteAfterTime,
-  toDateInputValue,
-  toTimeInputValue,
 } from "../../../shared/datetime";
 import {
   defaultEventInputs,
   endDateAfterStartChange,
+  eventInputsFromMs,
+  eventMsFromInputs,
   eventWindowFromInputs,
   isMultiDayEvent,
   isOrgWideSubgroup,
@@ -52,15 +52,13 @@ import {
   weeklyName,
 } from "../../../shared/weeklyInsights";
 
-const defaultDate = (): string => toDateInputValue(new Date());
+const defaultDate = (): string => eventInputsFromMs(Date.now()).date;
 
 // A new one-off event starts at the nearest half hour and runs two hours.
 const nowWhen = () => {
   const now = defaultEventInputs();
   return { dateStr: now.startDate, endDateStr: now.endDate, startTime: now.startTime, endTime: now.endTime };
 };
-
-const timeInputFromMs = (ms: number): string => toTimeInputValue(new Date(ms));
 
 type EditableEvent = Pick<
   Doc<"events">,
@@ -235,10 +233,10 @@ export function CreateEventSheet({
       name: event.name,
       tags: event.tagIds ?? [],
       collaborators: event.subgroups,
-      dateStr: dateInputFromMs(event.dateStart),
-      endDateStr: dateInputFromMs(event.dateEnd),
-      startTime: timeInputFromMs(event.dateStart),
-      endTime: timeInputFromMs(event.dateEnd),
+      dateStr: eventInputsFromMs(event.dateStart).date,
+      endDateStr: eventInputsFromMs(event.dateEnd).date,
+      startTime: eventInputsFromMs(event.dateStart).time,
+      endTime: eventInputsFromMs(event.dateEnd).time,
     };
     const savedKind: Kind = event.weekly ? "weekly" : "event";
     const saved = event.weekly;
@@ -269,13 +267,9 @@ export function CreateEventSheet({
   }, [visible, ownerGroup, event, isEditing, draft, subgroup]);
 
   const weekly = kind === "weekly" && canBeWeekly;
-  const preview = eventWindowFromInputs({
-    startDate: dateStr,
-    startTime,
-    endDate: multiDay ? endDateStr : dateStr,
-    endTime,
-  });
-  const suggestAt = "error" in preview ? null : preview.dateStart;
+  // The start alone says which week it is, so an end that's too early (or half typed) leaves the form as it was and
+  // Save says what's wrong.
+  const suggestAt = eventMsFromInputs(dateStr, startTime);
   const suggestion = useQuery(
     api.weeklyInsights.suggestWeekly,
     visible && weekly && suggestAt !== null
@@ -693,7 +687,7 @@ export function CreateEventSheet({
                   disabled={isOwner}
                   accessibilityRole="checkbox"
                   accessibilityLabel={isOwner ? `${subgroupLabel(sg)}, owner` : subgroupLabel(sg)}
-                  accessibilityState={{ checked: on, disabled: isOwner }}
+                  {...spokenState({ checked: on, disabled: isOwner })}
                   onPress={() => toggleCollaborator(sg)}
                   style={({ pressed }) => [
                     styles.campusChip,

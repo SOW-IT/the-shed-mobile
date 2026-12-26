@@ -8,6 +8,8 @@ import { USE_NATIVE_DRIVER } from "@/theme";
 import { canRaise, learnedOf, pointsLeft, SKILL_IDS, SKILL_MAX, skillLevel, SKILLS } from "@shared/plainsSkills";
 import {
   canRaiseJobSkill,
+  canRaiseMastery,
+  masteryState,
   classLearnedOf,
   isBlinkSkill,
   isJobSkillId,
@@ -27,8 +29,9 @@ import {
   type CastSkill,
   type Job,
   type JobSkillId,
-  type UpgradeState,
+  type UpgradeState, type LearnedJobSkills,
 } from "@shared/plainsJobs";
+import { MASTERIES, masteryLines, masteryOver, masteryRow, isMasteryId, type MasteryId } from "@shared/plainsMasteries";
 import { slotsFor } from "@shared/plainsHud";
 import { settledProgress, wallsStopBlinks, type PlainsMap } from "@shared/plains";
 import { glass, gold, menu } from "../palette";
@@ -37,7 +40,7 @@ import { LoopingPreview } from "./PreviewBox";
 import { PopIn } from "./PopIn";
 import { PanelFrame, PanelTitle, usePanelSize } from "./MenuPanel";
 import { basicStats, statChanges, statsOf, upgradeChanges } from "./skillStats";
-import { SKILL_ICONS } from "./skillIcons";
+import { masteryIcon, SKILL_ICONS } from "./skillIcons";
 import { BASIC_TAGLINES, SKILL_TAGLINES } from "./skillTaglines";
 import { SkillTile, tileState } from "./SkillTile";
 import { ChangeChips, StatChips } from "./StatChips";
@@ -53,7 +56,9 @@ type Props = { onClose: () => void; onLearned?: () => void };
  */
 type Row = { id: CastSkill; name: string; blurb: string; at: number; max: number; open: boolean; /** A fourth class skill not yet open at the player's level: the level it opens at. */ opensAt?: number; upgrade?: { from: JobSkillId; fromAt: number; state: UpgradeState; other: JobSkillId | undefined; layer3?: true } };
 
-type Pick = CastSkill | "basic";
+type Mastery = { id: MasteryId; name: string; from: JobSkillId; at: number; state: UpgradeState; open: boolean };
+
+type Pick = CastSkill | MasteryId | "basic";
 
 const slotKey = (slot: number, bindings: Bindings) => (slot < 0 ? null : Platform.OS === "web" ? keyLabel(bindings[SKILL_ACTIONS[slot]]) : `${slot + 1}`);
 
@@ -87,14 +92,14 @@ export const SkillsBody = ({ onLearned, map }: { onLearned?: (() => void) | unde
   const tileSize = named ? 54 : 48;
   const [picked, setPicked] = useState<Pick | null>(null);
   // The tile being held for its name: its column and pair are drawn over their neighbours, so the bubble shows whole.
-  const [held, setHeld] = useState<CastSkill | null>(null);
-  const hold = (id: CastSkill) => (on: boolean) => setHeld((was) => (on ? id : was === id ? null : was));
+  const [held, setHeld] = useState<CastSkill | MasteryId | null>(null);
+  const hold = (id: CastSkill | MasteryId) => (on: boolean) => setHeld((was) => (on ? id : was === id ? null : was));
   /** Which way a name bubble runs: inward from the tree's outer edges. */
   const edgeOf = (n: number, of: number): "start" | "center" | "end" => (n === 0 ? "start" : n === of - 1 ? "end" : "center");
-  const [asking, setAsking] = useState<CastSkill | null>(null);
+  const [asking, setAsking] = useState<CastSkill | MasteryId | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [pop, setPop] = useState<{ id: CastSkill | null; n: number }>({ id: null, n: 0 });
+  const [pop, setPop] = useState<{ id: CastSkill | MasteryId | null; n: number }>({ id: null, n: 0 });
   const [pillPulse] = useState(() => new Animated.Value(0));
   // The scroll the detail is in. The window keeps its top, so a confirm that opens below the fold is scrolled
   // into view (smoothly, inside the window), and Cancel or a learned point scrolls back to where you were.
@@ -182,6 +187,12 @@ export const SkillsBody = ({ onLearned, map }: { onLearned?: (() => void) | unde
     return { id, name: row.name, blurb: row.blurb, at: jobSkillLevel(jobLearned, id), max: JOB_SKILL_MAX, open: mine !== undefined && canRaiseJobSkill(level, job, jobLearned, id), upgrade: { from: up.id, fromAt: up.at, state: upgradeState(jobLearned, id) ?? "locked", other: undefined, layer3: true } };
   };
   const thirds = pairs.flat().flatMap((up) => thirdOf(up) ?? []);
+  const masteries: Mastery[] = thirds.flatMap((third) => {
+    const id = masteryOver(third.id);
+    if (!id) return [];
+    const { name, from } = MASTERIES[id];
+    return [{ id, name, from, at: jobSkillLevel(jobLearned, id), state: masteryState(jobLearned, id), open: mine !== undefined && canRaiseMastery(level, job, jobLearned, id) }];
+  });
   // A short landscape phone has no room under the pair for names: the tiles alone, named in the detail beside them.
   // Each upgrade's layer 3 hangs under it, a size smaller, as the third tier of the tree. On a short landscape phone
   // the three tiers fit only a size smaller all through (`tight`): the board doesn't scroll there.
@@ -199,8 +210,8 @@ export const SkillsBody = ({ onLearned, map }: { onLearned?: (() => void) | unde
   // (CodeRabbit on #1025). Null: it fits.
   const pairBox = Math.max(pairSize + 12, 44);
   const spread = !wide && rows.length > 3 ? rows.length * (2 * pairBox + 12) : null;
-  const shown: Pick = picked === "basic" && job ? "basic" : (everyRow.find((row) => row.id === picked) ?? rows.find((row) => row.open) ?? rows[0]).id;
-  const ask = (id: CastSkill) => {
+  const shown: Pick = picked === "basic" && job ? "basic" : masteries.some(({ id }) => id === picked) && picked ? picked : (everyRow.find((row) => row.id === picked) ?? rows.find((row) => row.open) ?? rows[0]).id;
+  const ask = (id: CastSkill | MasteryId) => {
     setProblem(null);
     setPicked(id);
     before.current = scrolled.current;
@@ -220,7 +231,7 @@ export const SkillsBody = ({ onLearned, map }: { onLearned?: (() => void) | unde
     const id = asking;
     setBusy(true);
     setProblem(null);
-    (isJobSkillId(id) ? learnJob({ skill: id }) : learn({ skill: id }))
+    (isJobSkillId(id) || isMasteryId(id) ? learnJob({ skill: id }) : learn({ skill: id }))
       .then(() => {
         close();
         setPop((was) => ({ id, n: was.n + 1 }));
@@ -304,7 +315,7 @@ export const SkillsBody = ({ onLearned, map }: { onLearned?: (() => void) | unde
         <View style={[styles.pairs, !named ? styles.pairsShort : null, tight ? styles.pairsTight : null]} testID="plains-skill-upgrades">
           {rows.map((row, n) => {
             const pair = pairs[n];
-            const holding = pair.some((up) => up.id === held || thirds.some((one) => one.id === held && one.upgrade?.from === up.id));
+            const holding = pair.some((up) => up.id === held || thirds.some((one) => one.upgrade?.from === up.id && (one.id === held || masteries.some((mastery) => mastery.id === held && mastery.from === one.id))));
             return (
               <View key={row.id} style={[styles.column, holding ? styles.onTop : null]}>
                 {pair.length > 0 ? (
@@ -321,7 +332,7 @@ export const SkillsBody = ({ onLearned, map }: { onLearned?: (() => void) | unde
                         const key = slotKey(Math.max(slots.indexOf(up.id), third ? slots.indexOf(third.id) : -1), bindings);
                         const words = state === "locked" ? "locked" : state === "open" ? (up.open ? "ready to choose" : "needs a class point") : state === "closed" ? "not chosen" : `rank ${up.at} of ${up.max}${up.open && up.at < up.max ? ", ready to learn" : ""}`;
                         return (
-                          <View key={up.id} style={[styles.pairItem, held === up.id || (third !== undefined && held === third.id) ? styles.onTop : null]}>
+                          <View key={up.id} style={[styles.pairItem, held === up.id || (third !== undefined && (held === third.id || masteries.some((mastery) => mastery.id === held && mastery.from === third.id))) ? styles.onTop : null]}>
                             <View style={[styles.forkDrop, state === "taken" ? styles.lineOn : null]} pointerEvents="none" />
                             <SkillTile
                               icon={SKILL_ICONS[up.id]}
@@ -344,6 +355,9 @@ export const SkillsBody = ({ onLearned, map }: { onLearned?: (() => void) | unde
                             />
                             {named ? <PairName name={up.name} off={state === "closed"} /> : null}
                             {third ? <ThirdNode row={third} size={thirdSize} tight={tight} named={named} bubble={edgeOf(n * pair.length + k, rows.length * pair.length)} onHold={hold(third.id)} selected={shown === third.id} pop={pop.id === third.id ? pop.n : 0} onPress={() => pick(third.id)} /> : null}
+                            {masteries.filter(({ from }) => from === third?.id).map((mastery) => (
+                              <MasteryNode key={mastery.id} mastery={mastery} size={thirdSize} tight={tight} named={named} bubble={edgeOf(n * pair.length + k, rows.length * pair.length)} onHold={hold(mastery.id)} selected={shown === mastery.id} pop={pop.id === mastery.id ? pop.n : 0} onPress={() => pick(mastery.id)} />
+                            ))}
                           </View>
                         );
                       })}
@@ -358,6 +372,7 @@ export const SkillsBody = ({ onLearned, map }: { onLearned?: (() => void) | unde
       </Spread>
     </View>
   );
+  const shownMastery = masteries.find(({ id }) => id === shown);
   const shownRow = shown === "basic" ? null : (everyRow.find((row) => row.id === shown) ?? null);
   const inspector = (
     <View style={[styles.inspector, wide ? styles.inspectorWide : null]} onLayout={onDetailLayout} testID="plains-skill-detail">
@@ -370,10 +385,13 @@ export const SkillsBody = ({ onLearned, map }: { onLearned?: (() => void) | unde
           <Text style={styles.tagline}>{BASIC_TAGLINES[job]}</Text>
           <StatChips stats={basicStats(job)} />
         </>
+      ) : shownMastery && job ? (
+        <MasteryDetail mastery={shownMastery} job={job} wide={wide} asking={asking === shownMastery.id} busy={busy} problem={problem} onAsk={() => ask(shownMastery.id)} onCancel={close} onConfirm={confirm} />
       ) : shownRow ? (
         <Detail
           map={map}
           row={shownRow}
+          learned={jobLearned}
           job={job}
           wide={wide}
           asking={asking === shownRow.id}
@@ -436,7 +454,7 @@ const Spread = ({ width, children }: { width: number | null; children: ReactNode
     </ScrollView>
   );
 
-type DetailProps = { map: PlainsMap | undefined; row: Row; job: Job | undefined; wide: boolean; asking: boolean; busy: boolean; problem: string | null; onAsk: () => void; onCancel: () => void; onConfirm: () => void };
+type DetailProps = { map: PlainsMap | undefined; row: Row; learned: LearnedJobSkills; job: Job | undefined; wide: boolean; asking: boolean; busy: boolean; problem: string | null; onAsk: () => void; onCancel: () => void; onConfirm: () => void };
 
 /**
  * An upgrade's layer 3, the tree's third tier, under it: faded while locked or off your path, bright once the upgrade
@@ -480,6 +498,98 @@ const ThirdNode = ({ row, size, tight, named, bubble, onHold, selected, pop, onP
   );
 };
 
+const masteryStanding = ({ at, state, open }: Mastery) =>
+  state === "closed" ? "not on your path" : state === "locked" ? "locked" : at > 0 ? `rank ${at} of ${JOB_SKILL_MAX}` : open ? "ready to learn" : "needs a class point";
+
+const MasteryNode = ({ mastery, size, tight, named, bubble, onHold, selected, pop, onPress }: { mastery: Mastery; size: number; tight: boolean; named: boolean; bubble: "start" | "center" | "end"; onHold: (held: boolean) => void; selected: boolean; pop: number; onPress: () => void }) => {
+  const { id, name, from, at, state, open } = mastery;
+  const reachable = state === "open" || state === "taken";
+  return (
+    <>
+      <View style={[styles.thirdDrop, tight ? styles.thirdDropTight : null, reachable ? styles.lineOn : null]} pointerEvents="none" />
+      <SkillTile
+        icon={masteryIcon(id)}
+        at={at}
+        max={JOB_SKILL_MAX}
+        state={at > 0 ? tileState(at, JOB_SKILL_MAX, open) : state === "closed" ? "closed" : reachable ? "learnable" : "locked"}
+        size={size}
+        selected={selected}
+        slotKey={null}
+        pop={pop}
+        ranked={at > 0}
+        minBox={tight ? THIRD_BOX : 0}
+        label={`${name}, mastery, ${masteryStanding(mastery)}${state === "locked" ? `, max ${JOB_SKILL_TABLE[from].name} to open` : ""}`}
+        name={name}
+        bubble={bubble}
+        onHold={onHold}
+        ready={at > 0 && open}
+        onPress={onPress}
+        testID={`plains-skill-row-${id}`}
+        levelTestID={`plains-skill-level-${id}`}
+      />
+      {named ? (
+        <View style={styles.thirdName}>
+          <PairName name={name} off={state === "closed"} />
+        </View>
+      ) : null}
+    </>
+  );
+};
+
+type MasteryDetailProps = { mastery: Mastery; job: Job; wide: boolean; asking: boolean; busy: boolean; problem: string | null; onAsk: () => void; onCancel: () => void; onConfirm: () => void };
+
+const MasteryDetail = ({ mastery, job, wide, asking, busy, problem, onAsk, onCancel, onConfirm }: MasteryDetailProps) => {
+  const { id, name, from, at, state, open } = mastery;
+  const skill = JOB_SKILL_TABLE[from].name;
+  const verb = at === 0 ? "Learn" : "Raise";
+  const most = at >= JOB_SKILL_MAX;
+  const tag = state === "closed" ? "Off path" : state === "locked" ? "Locked" : most ? "Max" : `${at} → ${at + 1}`;
+  const next = Math.min(JOB_SKILL_MAX, at + 1);
+  const note = state === "closed" ? "Other path. Wilfred can switch it." : state === "locked" ? `Needs ${skill} ${JOB_SKILL_MAX}/${JOB_SKILL_MAX}.` : null;
+  return (
+    <>
+      <View style={styles.detailTop}>
+        <Text style={styles.detailName}>{name}</Text>
+        <Text style={styles.detailTag} accessibilityLabel={masteryStanding(mastery)} testID="plains-skill-detail-tag">{tag}</Text>
+      </View>
+      <View style={styles.previewRow}>
+        <LoopingPreview job={job} move={from} testID={`plains-skill-preview-${id}`} />
+        <View style={styles.previewWords}>
+          <Text style={styles.tagline}>{masteryRow(id).blurb}</Text>
+          <Text style={styles.note}>{`Makes ${skill} stronger`}</Text>
+        </View>
+      </View>
+      <View testID={`plains-skill-next-${id}`}>
+        {masteryLines(id, at, next).map((line) => (
+          <Text key={line} style={styles.masteryLine}>{line}</Text>
+        ))}
+      </View>
+      {note ? (
+        <Text style={styles.note} testID={state === "closed" ? "plains-skill-closed-note" : "plains-skill-locked-note"}>{note}</Text>
+      ) : most ? null : asking ? (
+        <PopIn style={[styles.confirm, wide ? styles.bottom : null]} testID="plains-skill-confirm">
+          <Text style={styles.confirmText}>{"1 point. Can't undo."}</Text>
+          {problem ? <Text style={styles.problem}>{problem}</Text> : null}
+          <View style={styles.confirmButtons}>
+            <TapBox box={styles.half} look={styles.quiet} accessibilityRole="button" onPress={onCancel} testID="plains-skill-confirm-cancel">
+              <Text style={styles.quietText}>Cancel</Text>
+            </TapBox>
+            <TapBox box={styles.half} look={styles.spend} dim={busy} disabled={busy} accessibilityRole="button" onPress={onConfirm} testID="plains-skill-confirm-yes">
+              <Ionicons name="arrow-up-circle" size={16} color={menu.onGold} />
+              <Text style={styles.spendText}>{verb}</Text>
+            </TapBox>
+          </View>
+        </PopIn>
+      ) : (
+        <TapBox box={[styles.spendBox, wide ? styles.bottom : null]} look={open ? styles.spend : styles.spendOff} disabled={!open} accessibilityRole="button" accessibilityLabel={`${verb} ${name}`} onPress={onAsk} testID="plains-skill-spend">
+          <Ionicons name={open ? "add-circle" : "star-outline"} size={16} color={open ? menu.onGold : menu.muted} />
+          <Text style={open ? styles.spendText : styles.spendOffText}>{open ? verb : "Level up for a point"}</Text>
+        </TapBox>
+      )}
+    </>
+  );
+};
+
 /** The least tap box of a layer 3 on a short phone, where its tile is drawn small. */
 const THIRD_BOX = 44;
 
@@ -490,7 +600,7 @@ const standing = (row: Row) => {
   return state === "taken" || state === undefined ? `rank ${row.at} of ${row.max}` : state === "open" ? (!row.open ? "needs a class point" : row.upgrade?.layer3 ? "ready to learn" : "ready to choose") : state === "closed" ? (row.upgrade?.layer3 ? "not on your path" : "not chosen") : "locked";
 };
 
-const Detail = ({ map, row, job, wide, asking, busy, problem, onAsk, onCancel, onConfirm }: DetailProps) => {
+const Detail = ({ map, row, learned, job, wide, asking, busy, problem, onAsk, onCancel, onConfirm }: DetailProps) => {
   const { id, name, blurb, at, max, open, upgrade, opensAt } = row;
   // A layer 3 has no pair to choose between: it is learned, as a skill is.
   const choosing = upgrade?.state === "open" && upgrade.layer3 !== true;
@@ -527,7 +637,7 @@ const Detail = ({ map, row, job, wide, asking, busy, problem, onAsk, onCancel, o
       {upgrade && waiting && isJobSkillId(id) ? (
         upgrade.state === "closed" ? <StatChips stats={statsOf(id, 1)} testID={`plains-skill-next-${id}`} /> : <ChangeChips changes={upgradeChanges(upgrade.from, id, max)} testID={`plains-skill-next-${id}`} />
       ) : (
-        <ChangeChips changes={statChanges(id, at, max)} testID={`plains-skill-next-${id}`} />
+        <ChangeChips changes={statChanges(id, at, max, learned)} testID={`plains-skill-next-${id}`} />
       )}
       {opensAt ? (
         <Text style={styles.note} testID="plains-skill-opens-note">{`Fourth skill, for the fourth button. Opens at Lv. ${opensAt}, with its paths.`}</Text>
@@ -653,6 +763,7 @@ const styles = StyleSheet.create({
   pairName: { color: menu.ink, fontSize: PAIR_FONT, fontWeight: "600", textAlign: "center", alignSelf: "stretch" },
   pairNameBox: { alignSelf: "stretch", marginTop: 4, paddingHorizontal: PAIR_NAME_PAD },
   pairNameOff: { opacity: 0.5 },
+  masteryLine: { color: menu.ink, fontSize: 13, fontWeight: "700" },
   note: { color: menu.muted, fontSize: 12, fontWeight: "600" },
   unnamed: { height: 4 },
   onTop: { zIndex: 1 },

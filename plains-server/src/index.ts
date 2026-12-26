@@ -2,6 +2,7 @@ import { parseRoomPath, PlainsRoom, type Claimed, type Joined, type PartyAnswer,
 import { verifyConvexToken, type Jwk } from "../../shared/plainsToken";
 import { signedHeaders } from "../../shared/plainsSignature";
 import type { Claim, PlainsMap, QuestId } from "../../shared/plains";
+import { arrivals, isHello, messageLimit, networkOf } from "./limits";
 
 export type Socket = {
   accept: () => void;
@@ -13,7 +14,7 @@ export type Socket = {
 type RoomStub = { fetch: (request: Request) => Promise<Response> };
 type RoomNamespace = { idFromName: (name: string) => unknown; get: (id: unknown, options?: { locationHint?: string }) => RoomStub };
 
-type Env = { MAP_ROOM: RoomNamespace; CONVEX_SITE_URL: string; PLAINS_SERVER_SECRET: string; LOG_REFUSED_HITS?: string };
+type Env = { MAP_ROOM: RoomNamespace; CONVEX_SITE_URL: string; PLAINS_SERVER_SECRET: string; LOG_REFUSED_HITS?: string; /** Set by scripts/verify.mjs for its own room, never in wrangler.toml. */ OPEN_CLOSED_MAPS?: string };
 
 const WebSocketPair = Reflect.get(globalThis, "WebSocketPair") as new () => Record<0 | 1, Socket>;
 
@@ -105,16 +106,18 @@ export const sendOrDrop = (socket: Socket, text: string, drop: () => void) => {
 
 export class MapRoom {
   private readonly env: Env;
+  private readonly arriving = arrivals();
   private room: PlainsRoom<Socket> | null = null;
 
   constructor(_state: unknown, env: Env) {
     this.env = env;
   }
 
-  private roomFor(map: PlainsMap) {
+  private roomFor({ map, copy }: { map: PlainsMap; copy: number }) {
     if (this.room) return this.room;
     const env = this.env;
     this.room = new PlainsRoom<Socket>(map, {
+      copy,
       now: () => Date.now(),
       every: (ms, run) => setInterval(run, ms),
       stop: (timer) => clearInterval(timer as ReturnType<typeof setInterval>),
@@ -123,6 +126,7 @@ export class MapRoom {
       verify: (token) => verify(token, env.CONVEX_SITE_URL),
       // Only the dev room sets LOG_REFUSED_HITS (wrangler.toml); read with `wrangler tail`.
       ...(env.LOG_REFUSED_HITS === "1" ? { log: (line: string) => console.log(`[plains] ${line}`) } : {}),
+      ...(env.OPEN_CLOSED_MAPS === "1" ? { opensClosed: true } : {}),
       join: (userId) => joinFor(env, userId, map),
       admit: (userId) => admitFor(env, userId, map),
       save: (userId, savedMap, claim: Claim) => saveFor(env, userId, savedMap, claim),
@@ -137,17 +141,43 @@ export class MapRoom {
   async fetch(request: Request) {
     const where = parseRoomPath(new URL(request.url).pathname);
     if (!where || request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket to a map room", { status: 426 });
-    const room = this.roomFor(where.map);
+    const settled = this.arriving.arrive(networkOf(request.headers.get("CF-Connecting-IP")));
+    if (!settled) {
+      console.log("[plains] refused: too many arriving from one network");
+      return new Response("Too many connections", { status: 429 });
+    }
+    setTimeout(settled, ADMIT_MS);
+    const room = this.roomFor(where);
     const pair = new WebSocketPair();
     const socket = pair[1];
     socket.accept();
     room.open(socket);
+    const gone = () => {
+      settled();
+      room.closed(socket);
+    };
     setTimeout(() => room.expire(socket), ADMIT_MS);
+    const allowed = messageLimit(() => Date.now());
+    let greeted = false;
+    let refused = false;
     socket.addEventListener("message", (event) => {
-      if (typeof event.data === "string") void room.message(socket, event.data);
+      const { data } = event;
+      if (refused) return;
+      if (!allowed(data) || typeof data !== "string") {
+        refused = true;
+        console.log("[plains] refused: messages too long, too many or not text");
+        shut(socket, 1008, "not a phone's messages");
+        gone();
+        return;
+      }
+      if (!greeted && isHello(data)) {
+        greeted = true;
+        settled();
+      }
+      void room.message(socket, data);
     });
-    socket.addEventListener("close", () => room.closed(socket));
-    socket.addEventListener("error", () => room.closed(socket));
+    socket.addEventListener("close", gone);
+    socket.addEventListener("error", gone);
     return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
   }
 }

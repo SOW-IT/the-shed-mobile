@@ -58,6 +58,14 @@ describe("reminderDue", () => {
       days: 11,
     });
   });
+
+  it("a morning's run that starts a moment earlier than the last one still reminds that day", () => {
+    const moved = Date.UTC(2026, 5, 1, 3);
+    const first = Date.UTC(2026, 5, 2, 22, 7, 2);
+    expect(reminderDue({ lastReminderAt: first, reminderCount: 1 }, moved, first + 3 * DAY - 1500).due).toBe(true);
+    expect(reminderDue({ lastReminderAt: first, reminderCount: 2 }, moved, first + 7 * DAY - 1500).due).toBe(true);
+    expect(reminderDue({ lastReminderAt: first, reminderCount: 2 }, moved, first + 6 * DAY).due).toBe(false);
+  });
 });
 
 describe("wording", () => {

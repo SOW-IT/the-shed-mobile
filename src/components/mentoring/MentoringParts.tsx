@@ -26,6 +26,7 @@ import {
   SearchField,
   WarningBanner,
 } from "@/components/ui";
+import { useRestartHold } from "@/hooks/useRestartHold";
 import { durations, radius, spacing, typography, useAppTheme } from "@/theme";
 
 type Candidates = NonNullable<FunctionReturnType<typeof api.mentoring.candidates>>;
@@ -322,6 +323,8 @@ export const ExternalMentorSheet = ({
     onClose();
   };
 
+  useRestartHold(visible);
+
   const submit = async () => {
     setSaving(true);
     setError(null);
@@ -372,6 +375,7 @@ export const ExternalMentorSheet = ({
           multiline
         />
         <ErrorBanner
+          quiet={error === null}
           message={
             error ??
             (emailTwin ? `${emailTwin.name} already uses ${clean.email}.` : null) ??

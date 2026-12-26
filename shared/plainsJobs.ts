@@ -1,4 +1,5 @@
 import { compareVersions, isAppVersion } from "./appLinks";
+import { isMasteryId, MASTERIES, MASTERY_IDS, masteryCooldown, masteryOver, type Mastered, type MasteryId } from "./plainsMasteries";
 import { cooldownOf, isSkillId, longerCooldown, SKILLS, skillLevel, type Learned, type SkillId } from "./plainsSkills";
 import { BEAM, GALE, isUltimateId, ULTIMATE_OF, ULTIMATES, type UltimateId } from "./plainsUltimates";
 
@@ -254,7 +255,7 @@ export const JOB_SKILL_TABLE = {
   novastep: { job: "mage", name: "Nova Step", blurb: "Blink further and burst where you land, hitting every monster around you. Nothing can touch you for a moment.", from: "blink", set: 2, charge: false, cooldownMs: [5300, 0], lastsMs: 250, hitsAtMs: [100], damage: [1.5, 0.1], radius: [1.5, 0.0556], distance: blinkDistance(5, 0.0556), safeMs: [400, 33.3333], moveMs: 50, knockback: 0.6 },
   sanctuary: { job: "mage", name: "Sanctuary", blurb: "Hold and aim with the stick, let go to lay a healing circle there. It stays 6 seconds and heals you, and everyone else in it twice as much, each second.", from: "groupheal", set: 2, charge: true, cooldownMs: [10500, 0], lastsMs: 300, heal: [12, 1.3333], radius: [3.4, 0.0667], reach: [4.5, 0], fullMs: 300, minHoldMs: 300, pulses: 6 },
   guardianlight: { job: "mage", name: "Guardian Light", blurb: "Heal you, and everyone else around you twice as much, at once, and put a shield on everyone it reaches.", from: "groupheal", set: 2, charge: false, cooldownMs: [10500, 0], lastsMs: 300, heal: [56, 4], radius: [3.4, 0], shield: [20, 3.3333], shieldMs: 5000 },
-  blink: { job: "mage", name: "Blink", blurb: "Vanish and reappear a short way off, the way the stick points or you face, past a wall if there is ground beyond it. The walls of The Ruins 3, The Mountains 3, The Caverns 4 and The Metro 4 stop it.", charge: false, cooldownMs: [8000, -300], lastsMs: 50, distance: blinkDistance(3.5, 0.15), moveMs: 50 },
+  blink: { job: "mage", name: "Blink", blurb: "Vanish and reappear a short way off, the way the stick points or you face, past a wall if there is ground beyond it. The walls of The Ruins 3, The Mountains 3, The Caverns 4, The Metro 4 and party dungeons stop it.", charge: false, cooldownMs: [8000, -300], lastsMs: 50, distance: blinkDistance(3.5, 0.15), moveMs: 50 },
   groupheal: { job: "mage", name: "Group Heal", blurb: "Hold to grow a healing circle, let go to heal you, and everyone else inside it twice as much.", charge: true, cooldownMs: [15000, -500], lastsMs: 300, heal: [25, 3], radius: [2.5, 0.1], fullMs: 1500, minHoldMs: 300, smallest: 1.2, weakest: 0.4 },
   // The Mage's layer 3 (docs/plains/plans/skills-layer3.md, section 3), the sixth round: one under each upgrade, opened at
   // its upgrade's rank 5. Rank 1 to 5 is old rank 2 to 10, so each scale is [rank 1 - step, step] with step = (rank 5 - rank 1) / 8.
@@ -389,7 +390,7 @@ export const rootOf = (id: JobSkillId): JobSkillId => {
  * Mage's, the Archer's, the Rogue's and the Warrior's layer 3; round 10 the Mage's fourth skill, Arcane Orb, with its
  * upgrades and layer 3s; round 11 the Archer's, Hawk Companion; round 12 the Rogue's, Shadow Clone.
  */
-export const UPGRADE_SET = 13;
+export const UPGRADE_SET = 14;
 const upgradeSetOf = (id: JobSkillId) => jobSkillRow(id).set ?? 1;
 /** Blink and its upgrades: you vanish and are at once where it lands. */
 const BLINKS: readonly CastSkill[] = ["blink", "warp", "novastep", "singularity", "shockstep"];
@@ -997,6 +998,7 @@ export type JobSkillSpec = { job: Job; maxLevel: number };
 const catalogueOf = (ids: readonly JobSkillId[], maxLevel: number): Readonly<Record<string, JobSkillSpec>> => Object.fromEntries(ids.map((id) => [id, { job: JOB_SKILL_TABLE[id].job, maxLevel }]));
 const JOB_SKILLS = catalogueOf(JOB_SKILL_IDS.filter((id) => !isUpgrade(id)), JOB_SKILL_MAX);
 const JOB_UPGRADES = catalogueOf(JOB_SKILL_IDS.filter(isUpgrade), JOB_SKILL_MAX);
+const JOB_MASTERIES: Readonly<Record<string, JobSkillSpec>> = Object.fromEntries(Object.entries(MASTERIES).map(([id, { job }]) => [id, { job, maxLevel: JOB_SKILL_MAX }]));
 const OLD_JOB_SKILLS = catalogueOf(JOB_SKILL_IDS.filter((id) => !isUpgrade(id)), OLD_JOB_SKILL_MAX);
 const OLD_JOB_UPGRADES = catalogueOf(JOB_SKILL_IDS.filter(isUpgrade), OLD_JOB_SKILL_MAX);
 export type LearnedJobSkills = { id: string; level: number }[];
@@ -1050,8 +1052,9 @@ const fromOldRanks = (rawSkills: unknown, rawUpgrades: unknown, job: Job): Learn
 export const classLearnedOf = (rawSkills: unknown, rawUpgrades: unknown, job: Job | undefined, rawRanks: unknown): LearnedJobSkills => {
   if (!job) return [];
   if (Array.isArray(rawRanks)) {
-    const all = learnedJobSkillsOf(rawRanks, job, { ...JOB_SKILLS, ...JOB_UPGRADES });
-    return withUpgrades(all.filter((entry) => !isUpgradeEntry(entry)), all.filter(isUpgradeEntry), JOB_SKILL_MAX);
+    const all = learnedJobSkillsOf(rawRanks, job, { ...JOB_SKILLS, ...JOB_UPGRADES, ...JOB_MASTERIES });
+    const kept = withUpgrades(all.filter((entry) => isJobSkillId(entry.id) && !isUpgradeEntry(entry)), all.filter(isUpgradeEntry), JOB_SKILL_MAX);
+    return [...kept, ...all.filter(({ id }) => isMasteryId(id) && jobSkillLevel(kept, MASTERIES[id].from) >= JOB_SKILL_MAX)];
   }
   return fromOldRanks(rawSkills, rawUpgrades, job).map(({ id, level }) => ({ id, level: Math.min(JOB_SKILL_MAX, level) }));
 };
@@ -1061,7 +1064,7 @@ export const ranksBackOf = (rawSkills: unknown, rawUpgrades: unknown, job: Job |
   !job || Array.isArray(rawRanks) ? 0 : fromOldRanks(rawSkills, rawUpgrades, job).reduce((sum, { level }) => sum + Math.max(0, level - JOB_SKILL_MAX), 0);
 
 /** A learned list back into the two fields it is saved in. */
-export const savedLearned = (learned: LearnedJobSkills) => ({ jobSkills: learned.filter((entry) => !isUpgradeEntry(entry)), jobUpgrades: learned.filter(isUpgradeEntry) });
+export const savedLearned = (learned: LearnedJobSkills) => ({ jobSkills: learned.filter((entry) => isJobSkillId(entry.id) && !isUpgradeEntry(entry)), jobUpgrades: learned.filter(isUpgradeEntry) });
 
 /**
  * A learned list as older apps read it: `jobSkills` and `jobUpgrades` in the old ranks (rank r as 2r), so an app from
@@ -1134,7 +1137,9 @@ export const classNpcMark = (
 
 export const jobArticle = (job: Job) => (job === "archer" ? `an ${JOBS[job].name}` : `a ${JOBS[job].name}`);
 
-export const jobSkillLevel = (learned: LearnedJobSkills, id: JobSkillId) => learned.find((s) => s.id === id)?.level ?? 0;
+export type TreeId = JobSkillId | MasteryId;
+export const treeName = (id: TreeId) => (isMasteryId(id) ? MASTERIES[id].name : JOB_SKILL_TABLE[id].name);
+export const jobSkillLevel = (learned: LearnedJobSkills, id: TreeId) => learned.find((s) => s.id === id)?.level ?? 0;
 /** The upgrade taken from a class skill (or the layer 3 from an upgrade), if one was. */
 function upgradeTaken(learned: LearnedJobSkills, from: JobSkillId): JobSkillId | undefined {
   return upgradesOf(from).find((upgrade) => jobSkillLevel(learned, upgrade) > 0);
@@ -1161,6 +1166,28 @@ export const upgradeState = (learned: LearnedJobSkills, id: JobSkillId): Upgrade
   return jobSkillLevel(learned, from) >= JOB_SKILL_MAX ? "open" : "locked";
 };
 
+export const masteryState = (learned: LearnedJobSkills, id: MasteryId): UpgradeState => {
+  const { from } = MASTERIES[id];
+  if (upgradeState(learned, from) === "closed") return "closed";
+  if (jobSkillLevel(learned, id) > 0) return "taken";
+  return jobSkillLevel(learned, from) >= JOB_SKILL_MAX ? "open" : "locked";
+};
+export const canRaiseMastery = (level: number, job: Job | undefined, learned: LearnedJobSkills, id: MasteryId) => {
+  const state = masteryState(learned, id);
+  return MASTERIES[id].job === job && (state === "open" || state === "taken") && jobSkillLevel(learned, id) < JOB_SKILL_MAX && jobPointsLeft(level, learned) > 0;
+};
+export const masteredOf = (learned: LearnedJobSkills | undefined, skill: CastSkill | undefined): Mastered | null => {
+  if (!learned || !skill || !isJobSkillId(skill)) return null;
+  const root = rootOf(skill);
+  const entry = learned.find(({ id }) => isMasteryId(id) && rootOf(MASTERIES[id].from) === root);
+  return entry && isMasteryId(entry.id) ? { id: entry.id, rank: entry.level } : null;
+};
+export const learnedCooldownOf = (learned: LearnedJobSkills | undefined, skill: CastSkill, level: number) => {
+  const mastered = masteredOf(learned, skill);
+  const plain = castCooldownOf(skill, level);
+  return mastered ? Math.round(plain * masteryCooldown(mastered)) : plain;
+};
+
 export const canRaiseJobSkill = (level: number, job: Job | undefined, learned: LearnedJobSkills, id: JobSkillId) => {
   if (job === undefined || JOB_SKILL_TABLE[id].job !== job || jobSkillLevel(learned, id) >= JOB_SKILL_MAX || jobPointsLeft(level, learned) < 1 || level < opensAtOf(id)) return false;
   const state = upgradeState(learned, id);
@@ -1174,24 +1201,27 @@ const jobRanksLeft = (job: Job, learned: LearnedJobSkills, level = Infinity) => 
 /** Ranks still to buy in `id` and down one path under it: the one taken, or either. */
 const ranksLeftBelow = (learned: LearnedJobSkills, id: JobSkillId): number => {
   const next = upgradeTaken(learned, id) ?? upgradesOf(id)[0];
-  return JOB_SKILL_MAX - jobSkillLevel(learned, id) + (next === undefined ? 0 : ranksLeftBelow(learned, next));
+  const mastery = masteryOver(id);
+  const above = mastery === undefined ? 0 : JOB_SKILL_MAX - jobSkillLevel(learned, mastery);
+  return JOB_SKILL_MAX - jobSkillLevel(learned, id) + above + (next === undefined ? 0 : ranksLeftBelow(learned, next));
 };
 /** Class points you can spend now: those left, but no more than the ranks still to buy. The Skills card's pill shows this. */
 export const jobPointsToSpend = (level: number, job: Job, learned: LearnedJobSkills) => Math.min(jobPointsLeft(level, learned), jobRanksLeft(job, learned, level));
 /** The badge on the menu and the HUD: the points to spend, while some rank can be raised. */
-export const jobSkillsWaiting = (level: number, job: Job, learned: LearnedJobSkills) => (JOB_SKILL_IDS.some((id) => canRaiseJobSkill(level, job, learned, id)) ? jobPointsToSpend(level, job, learned) : 0);
+export const jobSkillsWaiting = (level: number, job: Job, learned: LearnedJobSkills) => (JOB_SKILL_IDS.some((id) => canRaiseJobSkill(level, job, learned, id)) || MASTERY_IDS.some((id) => canRaiseMastery(level, job, learned, id)) ? jobPointsToSpend(level, job, learned) : 0);
 /**
  * Switching a path at Wilfred: an upgrade goes with the layer 3 under it, a layer 3 alone; their ranks come back as
  * points. 50 coins a layer that has ranks, so 100 for an upgrade with its layer 3. A class skill isn't a path: no reset
  * (the class reset is for that). Null when there is nothing to reset.
  */
-export const pathReset = (learned: LearnedJobSkills, id: JobSkillId): { learned: LearnedJobSkills; coins: number; points: number; gone: JobSkillId[] } | null => {
-  if (upgradeFrom(id) === undefined || jobSkillLevel(learned, id) === 0) return null;
-  const gone = [id, ...upgradesOf(id)].filter((one) => jobSkillLevel(learned, one) > 0);
+export const pathReset = (learned: LearnedJobSkills, id: TreeId): { learned: LearnedJobSkills; coins: number; points: number; gone: TreeId[] } | null => {
+  if ((!isMasteryId(id) && upgradeFrom(id) === undefined) || jobSkillLevel(learned, id) === 0) return null;
+  const under = isMasteryId(id) ? [] : [id, ...upgradesOf(id)].flatMap((one) => masteryOver(one) ?? []);
+  const gone = [id, ...(isMasteryId(id) ? [] : upgradesOf(id)), ...under].filter((one) => jobSkillLevel(learned, one) > 0);
   const points = gone.reduce((sum, one) => sum + jobSkillLevel(learned, one), 0);
   return { learned: learned.filter((entry) => !gone.some((one) => one === entry.id)), coins: PATH_RESET_COINS * gone.length, points, gone };
 };
-export const raisedJobSkill = (learned: LearnedJobSkills, id: JobSkillId): LearnedJobSkills =>
+export const raisedJobSkill = (learned: LearnedJobSkills, id: TreeId): LearnedJobSkills =>
   learned.some((s) => s.id === id) ? learned.map((s) => (s.id === id ? { id, level: Math.min(JOB_SKILL_MAX, s.level + 1) } : s)) : [...learned, { id, level: 1 }];
 /** The class skills in the order learned, each with the upgrade taken from it in its place. */
 export const jobSlotsOf = (learned: LearnedJobSkills): JobSkillId[] =>

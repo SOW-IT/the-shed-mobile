@@ -6,6 +6,8 @@ import { optionalProfile, requireAttendanceManager } from "./model";
 import { logAttendanceAction } from "./attendanceAudit";
 import { syncToGoogle } from "./events";
 import { calendarSyncConfigured } from "./googleCalendar";
+import { rebuildSowEvents } from "./sowEvents";
+import { marksSowEvents } from "../shared/sowInsights";
 
 export const list = query({
   args: {},
@@ -63,6 +65,7 @@ export const saveAll = mutation({
         });
       }
     }
+    let retagsEvents = deleteRows.some((row) => marksSowEvents(row.name));
     const deletedIds = new Set(deleteRows.map((row) => row._id));
     const rows = (await ctx.db.query("attendanceTags").collect()).filter(
       (row) => !deletedIds.has(row._id)
@@ -94,6 +97,7 @@ export const saveAll = mutation({
         if (isWeekliesTagName(existing.name) && existing.name !== name) {
           throw new ConvexError("The Weeklies tag can't be renamed; every weekly gets it.");
         }
+        if ((existing.name !== name || tagListOf(existing) !== list) && [existing.name, name].some(marksSowEvents)) retagsEvents = true;
         const nextSubgroups = tagScope(list, tag.subgroups);
         const changed =
           existing.name !== name ||
@@ -140,6 +144,7 @@ export const saveAll = mutation({
         });
       }
     }
+    if (retagsEvents) await rebuildSowEvents(ctx);
     if (!calendarSyncConfigured()) return;
     if (resyncTags.size > 0) {
       for (const event of await ctx.db.query("events").collect()) {

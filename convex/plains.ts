@@ -1,9 +1,10 @@
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
-import { acceptClaim, classQuestExp, gainExp, GIANT_SNAIL_KIND, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, questReady, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId } from "../shared/plains";
+import { acceptClaim, dungeonWins, classQuestExp, gainExp, GIANT_SNAIL_KIND, isPlainsMap, isQuestId, isSpoilId, maxHp, PLAINS, questBefore, questExp, questOpen, questReady, QUESTS, questsAfterKills, settledProgress, spoilPrice, START_CREDIT_MINUTES, type Claim, type QuestState, type SpoilId, type PlainsMap } from "../shared/plains";
 import { canEquip, classLockOf, classWeaponOf, equippedFor, GEAR, isGearId, ownedCount, sellPrice, STARTER_SWORD, type Equipped, type GearCatalogue, type GearSlot, type GearSpec } from "../shared/plainsGear";
-import { canChooseClassVersion, canRaiseJobSkill, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, classLearnedOf, isJobSkillId, oldUnits, ranksBackOf, JOB_MIN_LEVEL, JOB_RESET_COINS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobArticle, jobOf, jobPointsLeft, JOBS, jobSkillLevel, opensAtOf, pathReset, raisedJobSkill, rootOf, upgradeFrom, upgradeState, type Job, type LearnedJobSkills } from "../shared/plainsJobs";
+import { isMasteryId, masteryRow, type MasteryId } from "../shared/plainsMasteries";
+import { canChooseClassVersion, canRaiseJobSkill, canRaiseMastery, masteryState, CLASS_QUEST_COINS, CLASS_QUEST_LEDGER_ITEM, classLearnedOf, isJobSkillId, oldUnits, ranksBackOf, JOB_MIN_LEVEL, JOB_RESET_COINS, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobArticle, jobOf, jobPointsLeft, JOBS, jobSkillLevel, opensAtOf, pathReset, raisedJobSkill, rootOf, upgradeFrom, upgradeState, type Job, type LearnedJobSkills, PATH_RESET_COINS } from "../shared/plainsJobs";
 import { afterDrinking, isPotionId, packPrice, packsThatFit, POTION_CARRY_MAX, POTIONS, potionsOf } from "../shared/plainsPotions";
 import { GEAR_KEEPER_NPCS, keeperFirstName, sellsGear, sellsPotion, soldElsewhere, type GearKeeper } from "../shared/plainsShops";
 import { hpNow, hpToKeep, restForCap } from "../shared/plainsFountain";
@@ -11,6 +12,7 @@ import { admitVisit, overtaken, visitSaved } from "../shared/plainsVisits";
 import { canRaise, isSkillId, learnedOf, raised, SKILL_MAX, SKILLS, skillLevel } from "../shared/plainsSkills";
 import { cleanHud, slotsAfterLearning } from "../shared/plainsHud";
 import { PLACE_TITLES } from "../shared/world";
+import { shutTo } from "./environment";
 import { CLASS_TRAINERS } from "../shared/plainsClassNotice";
 import { shortName } from "../shared/names";
 import { awardQuest, ensureWallet } from "./coins";
@@ -22,6 +24,9 @@ import { plainsHudValidator } from "./plainsHudData";
 import { plainsCombatValidator } from "./plainsCombatData";
 import { combatOf, laterCooldowns, runningCooldowns, withoutMeter } from "../shared/plainsCombat";
 import { partyOfUser, partyViewValidator } from "./plainsParty";
+import { lastBossKinds } from "../shared/plainsDungeon";
+import { isDungeonPlace, type DungeonPlace } from "../shared/world";
+import { dungeonJoined, dungeonWon } from "./plainsDungeon";
 
 
 const questShown = v.object({ kills: v.number(), killsBy: v.optional(v.record(v.string(), v.number())), acceptedAt: v.number(), doneAt: v.optional(v.number()) });
@@ -217,6 +222,14 @@ export const freshRow = (email: string, now: number): Omit<Doc<"plainsProfiles">
   savedAt: now,
 });
 
+const bossKilledAt = (map: DungeonPlace, claim: Claim) => lastBossKinds(map).flatMap((kind) => claim.killedAt?.[kind] ?? []);
+
+type DungeonDays = Pick<Doc<"plainsProfiles">, DungeonPlace>;
+const wonOnOf = (map: PlainsMap, days: DungeonDays) => {
+  const last = isDungeonPlace(map) ? days[map] : undefined;
+  return last ? { wonOn: last.day } : {};
+};
+
 const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim: Claim, now: number) => {
   if (!isPlainsMap(map)) throw new ConvexError("That isn't a map in the fields.");
   if (!claimIsValid(claim)) throw new ConvexError("That save doesn't add up.");
@@ -228,12 +241,13 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
   const stale = visit !== undefined && overtaken(visits, visit.visit);
   const replaced = stale ? { replaced: true } : {};
   const done = visit ? visit.batch : saved.batch;
-  if (claim.batch <= done) return { ...settledProgress(saved), batch: done, lost: 0, spoils: saved.spoils, gear: saved.gear ?? {}, ...(Object.keys(saved.quests ?? {}).length > 0 ? { quests: saved.quests } : {}), ...replaced };
+  if (claim.batch <= done) return { ...settledProgress(saved), batch: done, lost: 0, spoils: saved.spoils, gear: saved.gear ?? {}, ...(Object.keys(saved.quests ?? {}).length > 0 ? { quests: saved.quests } : {}), ...wonOnOf(map, saved), ...replaced };
   const after = acceptClaim(map, saved, claim, now);
   const spoils = { ...saved.spoils };
   for (const [id, count] of Object.entries(after.spoils)) spoils[id] = (spoils[id] ?? 0) + (count ?? 0);
   const gear = { ...(saved.gear ?? {}) };
   for (const [id, count] of Object.entries(after.gear)) gear[id] = (gear[id] ?? 0) + (count ?? 0);
+  const won: DungeonDays = isDungeonPlace(map) && dungeonWins(map, after.killsBy) > 0 ? { [map]: await dungeonWon(ctx, map, claim.run, saved[map], Math.min(now, ...bossKilledAt(map, claim))) } : {};
   const drank = Object.keys(after.potions).length > 0;
   const potions = afterDrinking(potionsOf(saved.potions), after.potions);
   const progressed = questsAfterKills(saved.quests ?? {}, after.killsBy, claim.killedAt, map);
@@ -264,13 +278,14 @@ const saveMilestone = async (ctx: MutationCtx, email: string, map: string, claim
     ...(visit ? { visits: visitSaved(visits, visit.visit, claim.batch) } : {}),
     quests: progressed.quests,
     ...classQuestPatch,
+    ...won,
     credit: after.credit,
     creditAt: after.creditAt,
     savedAt: now,
   };
   if (row) await ctx.db.patch("plainsProfiles", row._id, next);
   else await ctx.db.insert("plainsProfiles", { email, ...next });
-  return { level: next.level, exp: next.exp, batch: claim.batch, lost: after.lost, spoils, gear, ...(Object.keys(progressed.quests).length > 0 ? { quests: progressed.quests } : {}), ...replaced };
+  return { level: next.level, exp: next.exp, batch: claim.batch, lost: after.lost, spoils, gear, ...(Object.keys(progressed.quests).length > 0 ? { quests: progressed.quests } : {}), ...wonOnOf(map, { ...saved, ...won }), ...replaced };
 };
 
 const claimArgs = {
@@ -287,10 +302,11 @@ const claimArgs = {
   died: v.boolean(),
   fled: v.optional(v.boolean()),
   party: v.optional(v.number()),
+  run: v.optional(v.string()),
   combat: v.optional(plainsCombatValidator),
 };
 
-const savedResult = v.object({ level: v.number(), exp: v.number(), batch: v.number(), lost: v.number(), spoils: v.record(v.string(), v.number()), gear: v.optional(v.record(v.string(), v.number())), quests: v.optional(v.record(v.string(), questShown)), replaced: v.optional(v.boolean()) });
+const savedResult = v.object({ level: v.number(), exp: v.number(), batch: v.number(), lost: v.number(), spoils: v.record(v.string(), v.number()), gear: v.optional(v.record(v.string(), v.number())), quests: v.optional(v.record(v.string(), questShown)), replaced: v.optional(v.boolean()), wonOn: v.optional(v.string()) });
 
 const claimedResult = v.object({
   level: v.number(),
@@ -370,6 +386,7 @@ const joinedFields = {
   quests: v.optional(v.record(v.string(), questShown)),
   visits: v.array(v.object({ visit: v.number(), batch: v.number() })),
   party: v.optional(v.union(partyViewValidator, v.null())),
+  dungeon: v.optional(v.object({ run: v.object({ id: v.id("plainsDungeonRuns"), level: v.number(), size: v.number(), over: v.optional(v.boolean()), copy: v.optional(v.number()), since: v.optional(v.number()) }), wonOn: v.optional(v.string()) })),
   combat: v.optional(plainsCombatValidator),
 };
 
@@ -379,17 +396,19 @@ const combatFieldOf = (stored: Doc<"plainsProfiles">["combat"], now: number) => 
 };
 
 const joining = async (ctx: Ctx, userId: string, map: string, now: number) => {
-  if (!isPlainsMap(map)) return null;
+  if (!isPlainsMap(map) || shutTo(map)) return null;
   const email = await emailOfUser(ctx, userId);
   if (!email) return null;
   const member = await memberByEmail(ctx, email);
   if (!member || member.place !== map) return null;
   const row = await profileOf(ctx, email);
+  const dungeon = isDungeonPlace(map) ? await dungeonJoined(ctx, email, map, row) : null;
+  if (isDungeonPlace(map) && !dungeon) return null;
   const progress = row ? { ...settledProgress(row), batch: row.batch, spoils: row.spoils, gear: row.gear ?? {} } : FRESH;
   const job = jobOf(row?.job);
   const equipped = equippedFor(row?.equipped, progress.level, row?.gear ?? {}, job);
   const hp = row && progress.level === row.level ? hpNow(row, maxHp(row.level, job), now) : maxHp(progress.level, job);
-  return { email, row, joined: { name: shortName(member.name), look: member.look, member: member._id, ...progress, equipped, potions: potionsOf(row?.potions), hp, skills: learnedOf(row?.skills), ...jobFieldsOf(row), ...(row?.hud ? { hud: row.hud } : {}), quests: row?.quests ?? {}, visits: (row?.visits ?? []).map(({ visit, batch }) => ({ visit, batch })), party: await partyOfUser(ctx, userId), ...combatFieldOf(row?.combat, now) } };
+  return { email, row, joined: { name: shortName(member.name), look: member.look, member: member._id, ...progress, equipped, potions: potionsOf(row?.potions), hp, skills: learnedOf(row?.skills), ...jobFieldsOf(row), ...(row?.hud ? { hud: row.hud } : {}), quests: row?.quests ?? {}, visits: (row?.visits ?? []).map(({ visit, batch }) => ({ visit, batch })), party: await partyOfUser(ctx, userId), ...(dungeon ? { dungeon } : {}), ...combatFieldOf(row?.combat, now) } };
 };
 
 export const joinFor = internalQuery({
@@ -440,15 +459,31 @@ export const learnSkill = mutation({
   },
 });
 
+const raisedMastery = (level: number, job: Job, learned: LearnedJobSkills, skill: MasteryId): LearnedJobSkills => {
+  const { name, from, job: owner } = masteryRow(skill);
+  if (owner !== job) throw new ConvexError(`${name} is ${jobArticle(owner)} skill.`);
+  if (jobSkillLevel(learned, skill) >= JOB_SKILL_MAX) throw new ConvexError(`${name} is already at its top rank.`);
+  const state = masteryState(learned, skill);
+  if (state === "closed") throw new ConvexError(`${name} is on the path you didn't take.`);
+  if (state === "locked") throw new ConvexError(`${name} unlocks when ${JOB_SKILL_TABLE[from].name} reaches rank ${JOB_SKILL_MAX}.`);
+  if (!canRaiseMastery(level, job, learned, skill)) throw new ConvexError("You have no class points left. You get one each level.");
+  return raisedJobSkill(learned, skill);
+};
+
 export const learnJobSkill = mutation({
   args: { skill: v.string() },
   returns: skillsShown,
   handler: async (ctx, { skill }) => {
     const email = await requireEmail(ctx);
-    if (!isJobSkillId(skill)) throw new ConvexError("There's no such class skill.");
+    if (!isJobSkillId(skill) && !isMasteryId(skill)) throw new ConvexError("There's no such class skill.");
     const row = await profileOf(ctx, email);
     const job = jobOf(row?.job);
     if (!row || !job) throw new ConvexError("Choose a class first.");
+    if (isMasteryId(skill)) {
+      const patch = classPatchOf(row, job, raisedMastery(settledProgress(row).level, job, classLearnedOfRow(row, job), skill));
+      await ctx.db.patch("plainsProfiles", row._id, patch);
+      return patch.jobSkills;
+    }
     const spec = JOB_SKILL_TABLE[skill];
     if (spec.job !== job) throw new ConvexError(`${spec.name} is ${jobArticle(spec.job)} skill.`);
     const learned = classLearnedOfRow(row, job);
@@ -822,27 +857,28 @@ export const chooseClass = mutation({
  * layer 3 alone, goes, its ranks back as class points, for 50 coins a layer. The class and its skills stay.
  */
 export const resetPath = mutation({
-  args: { skill: v.string() },
+  args: { skill: v.string(), showsMasteries: v.optional(v.boolean()) },
   returns: traded,
-  handler: async (ctx, { skill }) => {
+  handler: async (ctx, { skill, showsMasteries }) => {
     const me = await atKeeper(ctx);
-    if (!isJobSkillId(skill)) throw new ConvexError("There's no such class skill.");
+    if (!isJobSkillId(skill) && !isMasteryId(skill)) throw new ConvexError("There's no such class skill.");
     const row = await profileOf(ctx, me.email);
     const job = jobOf(row?.job);
     if (!row || !job) throw new ConvexError("You don't have a class.");
-    const spec = JOB_SKILL_TABLE[skill];
+    const spec = isMasteryId(skill) ? masteryRow(skill) : JOB_SKILL_TABLE[skill];
     if (spec.job !== job) throw new ConvexError(`${spec.name} is ${jobArticle(spec.job)} skill.`);
-    if (upgradeFrom(skill) === undefined) throw new ConvexError(`${spec.name} isn't a path. Reset your class to take it back.`);
+    if (!isMasteryId(skill) && upgradeFrom(skill) === undefined) throw new ConvexError(`${spec.name} isn't a path. Reset your class to take it back.`);
     const reset = pathReset(classLearnedOfRow(row, job), skill);
     if (!reset) throw new ConvexError(`You haven't learned ${spec.name}.`);
     const now = Date.now();
     const wallet = await ensureWallet(ctx, me.email, now);
-    if (wallet.balance < reset.coins) throw new ConvexError(moreCoins(reset.coins - wallet.balance));
-    const balance = wallet.balance - reset.coins;
+    const coins = showsMasteries || isMasteryId(skill) ? reset.coins : PATH_RESET_COINS * reset.gone.filter(isJobSkillId).length;
+    if (wallet.balance < coins) throw new ConvexError(moreCoins(coins - wallet.balance));
+    const balance = wallet.balance - coins;
     await ctx.db.patch("worldWallets", wallet._id, { balance });
     await ctx.db.patch("plainsProfiles", row._id, classPatchOf(row, job, reset.learned));
-    await ctx.db.insert("coinLedger", { email: me.email, delta: -reset.coins, kind: "path-reset", item: skill, at: now });
-    return { balance, coins: -reset.coins };
+    await ctx.db.insert("coinLedger", { email: me.email, delta: -coins, kind: "path-reset", item: skill, at: now });
+    return { balance, coins: -coins };
   },
 });
 

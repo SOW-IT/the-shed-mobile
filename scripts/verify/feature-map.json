@@ -15,6 +15,7 @@
     ".vscode/**",
     "LICENSE",
     "convex/_generated/ai/**",
+    "convex/_generated/api.d.ts",
     "convex/cleanup.ts",
     "convex/storageBackup.ts",
     "docs/**",
@@ -39,7 +40,7 @@
     "convex/env.d.ts",
     "convex/shared/**",
     "convex/tsconfig.json",
-    "convex/{environment,schema,auth,auth.config,http,crons,model,pagination,googleAuth,appleIdentity,appleRevoke,userLink,emails,comments,history,presence,actingAs,actingAsData,profile}.ts",
+    "convex/{environment,schema,auth,auth.config,http,crons,model,staffYear,pagination,googleAuth,appleIdentity,appleRevoke,userLink,emails,comments,history,presence,actingAs,actingAsData,profile}.ts",
     "eas.json",
     "fingerprint.config.js",
     "metro.config.js",
@@ -112,6 +113,7 @@
         "/review"
       ],
       "checks": [
+        "finance-settings-delegate",
         "small-targets"
       ]
     },
@@ -177,7 +179,7 @@
     },
     "attendance": {
       "files": [
-        "convex/{attendance*,events,eventGuests,checkIn,memberCount,memberPairSuggestions,memberRoles,mergeSuggestions,rollCallOrder,rosterHistory,staffMembers,twigAbsences}.ts",
+        "convex/{attendance*,events,eventGuests,checkIn,checkInBackfill,memberCount,memberPairSuggestions,memberRoles,mergeSuggestions,rollCallOrder,rosterHistory,staffMembers,twigAbsences}.ts",
         "shared/{rollcall*,attendanceMemberMeta,attendanceTags,checkIn*,eventGuests,memberMerge,memberRole,mergeSuggestions,rollCallLikelihood,twigAbsence}.ts",
         "src/app/(tabs)/attendance.tsx",
         "src/app/attendance/**",
@@ -204,15 +206,17 @@
     },
     "insights": {
       "files": [
-        "convex/{attendanceMetrics,generalMetrics,metricsData,sowInsights,weeklyInsights,weeklyInsightsData}.ts",
+        "convex/{attendanceMetrics,generalMetrics,metricsData,sowEvents,sowInsights,weeklyInsights,weeklyInsightsData}.ts",
         "shared/{attendanceMetrics,attendanceMetricsView,generalMetricsView,sowInsights,sowInsightsView,weeklyInsights,weeklyInsightsView}.ts",
         "src/app/(tabs)/insights.tsx",
-        "src/components/attendance/{GeneralMetricsTab,InsightsBlocks,InsightsSelectors,MetricsCharts,MetricsTab,WeeklyBlocks}.tsx",
+        "src/components/attendance/{InsightsBlocks,InsightsPage,InsightsRows,InsightsSelectors,MetricsCharts,TwigRoll,WeeklyBlocks}.tsx",
         "src/lib/chartColumnLabel.ts"
       ],
       "routes": [
-        "/insights?tab=attendance",
-        "/insights?tab=general"
+        "/insights",
+        "/insights?tab=general",
+        "/insights?tab=ppn",
+        "/insights?tab=weeklies"
       ]
     },
     "calendar": {
@@ -270,6 +274,9 @@
       "routes": [
         "/",
         "/org"
+      ],
+      "checks": [
+        "profile-staff-only"
       ]
     },
     "churches": {
@@ -282,6 +289,9 @@
       ],
       "routes": [
         "/churches"
+      ],
+      "checks": [
+        "profile-staff-only"
       ]
     },
     "profile": {
@@ -290,12 +300,14 @@
         "src/app/(tabs)/profile.tsx",
         "src/components/{ProfileView,DeleteAccountCard,BankTab}.tsx",
         "src/hooks/useDeleteAccount.ts",
-        "src/lib/shrinkPhotoForUpload.ts"
+        "src/lib/shrinkPhotoForUpload.ts",
+        "src/lib/staging.ts"
       ],
       "routes": [
         "/profile"
       ],
       "checks": [
+        "profile-staff-only",
         "small-targets"
       ]
     },
@@ -326,7 +338,6 @@
     },
     "games": {
       "files": [
-        "assets/images/arcade/{flap,shooter}-*.png",
         "convex/{gameScores,gameScoreData,gameCharacters,gamePlayers}.ts",
         "shared/{games,gameCharacters,names,leaderboard,cafeGames,cafeReversi,cafeMancala,cafeMemory,cafeAlike,cafeStones}.ts",
         "src/app/games/**",
@@ -447,6 +458,55 @@
         "/games/runner?preview=wide"
       ]
     },
+    "games-flappy": {
+      "narrows": [
+        "games"
+      ],
+      "files": [
+        "assets/images/arcade/flap-*.png",
+        "src/components/games/FlappyGame.tsx",
+        "src/lib/games/flappy*.ts"
+      ],
+      "routes": [
+        "/games/flappy",
+        "/games/flappy?preview=green",
+        "/games/flappy?preview=orange",
+        "/games/flappy?preview=purple"
+      ],
+      "checks": [
+        "game-interrupts",
+        "game-leaderboard-button",
+        "game-over-back",
+        "guest-games",
+        "leaderboard-in-game",
+        "status-bar-after-game"
+      ]
+    },
+    "games-shooter": {
+      "narrows": [
+        "games"
+      ],
+      "files": [
+        "assets/images/arcade/shooter-*.png",
+        "src/components/games/ShooterGame.tsx",
+        "src/components/games/shooterColours.ts",
+        "src/lib/games/shooter*.ts"
+      ],
+      "routes": [
+        "/games/shooter",
+        "/games/shooter?preview=carrier",
+        "/games/shooter?preview=gunship",
+        "/games/shooter?preview=pickup",
+        "/games/shooter?preview=spray",
+        "/games/shooter?preview=tempest"
+      ],
+      "checks": [
+        "game-interrupts",
+        "game-over-back",
+        "game-pieces",
+        "shooter-guns"
+      ]
+    },
     "games-glider": {
       "narrows": [
         "games"
@@ -506,6 +566,7 @@
         "/games/hop?preview=summit"
       ],
       "checks": [
+        "game-pieces",
         "hop",
         "hop-scroll"
       ]
@@ -583,7 +644,8 @@
         "games"
       ],
       "files": [
-        "src/components/games/SnakesGame.tsx",
+        "assets/images/arcade/snakes-*.png",
+        "src/components/games/{SnakesGame.tsx,snakesArt.ts}",
         "src/lib/games/{snakes,snakesTuning}.ts",
         "src/world/SnakesStage.tsx"
       ],
@@ -592,6 +654,7 @@
         "/games/snakes?preview=long"
       ],
       "checks": [
+        "game-pieces",
         "snakes"
       ]
     },
@@ -600,7 +663,8 @@
         "games"
       ],
       "files": [
-        "src/components/games/{DoublesGame,DoublesBoard}.tsx",
+        "assets/images/arcade/doubles-*.png",
+        "src/components/games/{DoublesGame.tsx,DoublesBoard.tsx,doublesArt.ts}",
         "src/lib/games/{doubles,doublesTuning}.ts"
       ],
       "routes": [
@@ -714,8 +778,8 @@
         "assets/games/beat/**",
         "scripts/beat-charts.mjs",
         "src/components/games/beatTouch.ts",
-        "src/components/games/{BeatGame,BeatStage,BeatTiming}.tsx",
-        "src/lib/games/{beat,beatCharts,beatOffset,beatRoad,beatTiming,beatTuning,songBoard,songPlayer}.ts"
+        "src/components/games/{BeatCover,BeatGame,BeatRoad,BeatSpeed,BeatStage,BeatTiming}.tsx",
+        "src/lib/games/{beat,beatCharts,beatOffset,beatRoad,beatSpeed,beatTiming,beatTuning,songBoard,songPlayer}.ts"
       ],
       "routes": [
         "/games/beat",
@@ -741,6 +805,7 @@
         "/games/stack?autoplay=40"
       ],
       "checks": [
+        "game-pieces",
         "stack"
       ]
     },
@@ -856,6 +921,7 @@
         "assets/images/plains/**",
         "convex/plains*.ts",
         "plains-server/**",
+        "shared/closedPlaces.ts",
         "shared/plains*.ts",
         "src/app/e2e-plains-dark.tsx",
         "src/world/plains/**"

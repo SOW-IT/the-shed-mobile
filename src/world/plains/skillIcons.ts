@@ -1,5 +1,6 @@
 import type Ionicons from "@expo/vector-icons/Ionicons";
 import type { CastSkill } from "@shared/plainsJobs";
+import { masteryRow, type MasteryId, type PerkKind } from "../../../shared/plainsMasteries";
 
 export const SKILL_ICONS: Record<CastSkill, keyof typeof Ionicons.glyphMap> = {
   heavy: "hammer",
@@ -90,3 +91,14 @@ export const SKILL_ICONS: Record<CastSkill, keyof typeof Ionicons.glyphMap> = {
   rage: "flame-sharp",
   shadowveil: "moon",
 };
+
+const PERK_ICONS: readonly [Exclude<PerkKind, "power">, keyof typeof Ionicons.glyphMap][] = [
+  ["finish", "skull"],
+  ["opener", "flash"],
+  ["bossbane", "trophy"],
+  ["leech", "heart"],
+  ["mend", "medkit"],
+  ["haste", "timer"],
+];
+
+export const masteryIcon = (id: MasteryId) => PERK_ICONS.find(([kind]) => masteryRow(id).perks[kind] !== undefined)?.[1] ?? "star";

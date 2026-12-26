@@ -174,6 +174,12 @@ const open = async (path) => {
   await page.getByTestId("hop-scene").first().waitFor();
   await page.getByText(/Hold a side/).first().waitFor();
   await page.evaluate(() => document.fonts.ready);
+  // Hop's pictures and the avatar drawings in the character picker each redraw their own part when they arrive. On a slow
+  // machine they could arrive while the ready card's second was counted, and read as three commits with nothing moving
+  // (#1116, 25 Dec 2026).
+  await page.getByTestId("character-sij-loading").waitFor({ state: "detached" });
+  await page.waitForLoadState("networkidle");
+  await drawn(page);
   return { context, page };
 };
 const take = (page) => page.evaluate(() => {

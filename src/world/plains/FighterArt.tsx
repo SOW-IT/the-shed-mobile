@@ -5,7 +5,7 @@ import { healCircle, heldSwing, tempestOf, isJobSkillId, isLeapSkill, isLungeSta
 import { gearSeen } from "@shared/plainsGear";
 import type { SeenFighter } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
-import { Avatar, avatarLayers, bodyPoint, figureFor, useAvatarLayers, type Doing } from "../Person";
+import { Avatar, avatarLayers, bodyPoint, figureFor, stepSwings, useAvatarLayers, type Doing } from "../Person";
 import { garden, hud, plains as colours } from "../palette";
 import { bodyLean, headLean, leanShift } from "./lean";
 import type { PlainsCamera } from "./plainsCamera";
@@ -19,6 +19,7 @@ import { PrimedGlow } from "./RogueFx";
 import { RallyBanner, SureSwingGlow, TempestRings, ThornSpikes } from "./WarriorLayer3Fx";
 import { ShadowFigure, shadowLook, shadowSpots } from "./RogueFourthFx";
 import { FortressGlow, WhirlCharge } from "./WarriorFx";
+import { EdgeLit, useDusk, useMood } from "./Mood";
 import { AT_REST, bowPose, mixPose, motionOf, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
 import { fighterHpShare } from "./overheadHp";
@@ -73,6 +74,8 @@ export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.cast?.moveMs === b.fighter.cast?.moveMs;
 
 export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now, name, rank: myRank, aim, bare = false, mate = false, pale = false }: FighterArtProps) {
+  const mood = useMood();
+  const dusk = useDusk();
   const rank = myRank ?? (fighter.chargedRank === undefined ? 1 : rankFromOld(fighter.chargedRank));
   const gear = gearSeen(fighter.gear);
   const { look, capColour } = useMemo(() => gearedLook(plainLook, { body: gear.body, helmet: gear.helmet }), [plainLook, gear.body, gear.helmet]);
@@ -159,16 +162,16 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
       {shadows !== null && doing !== null ? <Shadows cam={cam} shadows={shadows} now={now} figure={figure} pose={pose} look={look} stride={stride} doing={doing} /> : null}
       <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }, { translateY: drop + lift }] }]}>
         <View pointerEvents="none" style={[styles.origin, { transform: body }]}>
-          <View pointerEvents="none" style={[styles.origin, awake ? { transformOrigin: `${figure.foot.x}px ${figure.foot.y}px`, transform: [{ scale: AWAKE_SCALE }] } : null]} testID={awake ? "plains-awakened" : undefined}>
+          <EdgeLit mood={mood} id={fighter.id} k={cam.k} style={[styles.origin, awake ? { transformOrigin: `${figure.foot.x}px ${figure.foot.y}px`, transform: [{ scale: AWAKE_SCALE }] } : null]} testID={awake ? "plains-awakened" : undefined}>
             {towardCamera ? null : sword}
             {doing !== null && SPLIT_HOLD ? <HoldAvatar figure={figure} pose={pose} look={look} stride={stride} doing={doing} capColour={capColour} /> : <Avatar figure={figure} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} />}
             {towardCamera ? sword : null}
             {primed !== null ? <PrimedGlow cam={cam} hand={hand} now={now} left={primed} stabs={fighter.primedStabs ?? 1} /> : null}
             {sure !== null ? <SureSwingGlow cam={cam} hand={hand} now={now} left={sure} /> : null}
-          </View>
+          </EdgeLit>
         </View>
         {!bare && name ? (
-          <NameTag x={figure.foot.x} y={figure.foot.y - 1.9 * cam.k} name={name} mate={mate} pale={pale} />
+          <NameTag x={figure.foot.x} y={figure.foot.y - 1.9 * cam.k} name={name} mate={mate} pale={pale} plated={dusk} />
         ) : null}
         {hpLeft !== null ? (
           <HpBar k={cam.k} x={figure.foot.x} top={figure.foot.y - 1.9 * cam.k + LABEL_TO_HP_BAR} share={hpLeft} testID="plains-fighter-hp" />
@@ -210,6 +213,7 @@ const bowAngle = (cam: PlainsCamera, heading: number, side: number, bow: BowDraw
 };
 
 const SPLIT_HOLD = Platform.OS !== "android";
+const NO_STRIDE = { stridePhase: 0, strideAmp: 0 };
 const STILL_HOLD: Extract<Doing, { kind: "hold" }> = { kind: "hold", hand: 1, at: [AT_REST.hand[0], AT_REST.hand[1]], front: true, lean: 0 };
 
 type AvatarInputs = Parameters<typeof avatarLayers>[0];
@@ -218,25 +222,32 @@ type HeldFigure = Pick<AvatarInputs, "figure" | "pose" | "look" | "stride" | "ca
 
 /** Someone holding something, drawn in pieces: what `HoldAvatar` shows, once for a fighter or once for all their shadows. */
 const useHeldFigure = ({ figure, pose, look, stride, doing, capColour }: HeldFigure) => {
-  const still = { figure, pose, look, t: 0, seed: 1, stride, capColour };
-  const shift = leanShift(figure, look, doing.lean);
-  // One build for the upright body's three layers, one for the arms: walking redraws both, swinging on the spot only the arms.
-  const body = useAvatarLayers({ ...still, doing: STILL_HOLD });
-  const arms = useAvatarLayers({ ...still, doing });
+  const same = { pose, look, t: 0, seed: 1, capColour };
+  const level = { ...figure, bob: 0 };
+  const shift = leanShift(level, look, doing.lean);
+  const down = -figure.bob * figure.up;
+  // The body and head are built once, upright and level, then leant and bobbed as they are; a step or a swing builds only the shadow, feet and arms.
+  const body = useAvatarLayers({ ...same, figure: level, stride: stepSwings(look) ? stride : NO_STRIDE, doing: STILL_HOLD });
+  const limbs = useAvatarLayers({ ...same, figure, stride, doing, layer: "limbs" });
   return (
     <>
-      <View pointerEvents="none" style={[styles.origin, bodyLean(shift)]}>
-        {body.behind}
+      <View pointerEvents="none" style={[styles.origin, bodyLean(leanShift(figure, look, doing.lean))]}>
+        {limbs.ground}
       </View>
-      {arms.backArm}
-      <View pointerEvents="none" style={[styles.origin, bodyLean(shift)]}>
+      {body.behind.length > 0 ? (
+        <View pointerEvents="none" style={[styles.origin, bodyLean(shift, down)]}>
+          {body.behind}
+        </View>
+      ) : null}
+      {limbs.backArm}
+      <View pointerEvents="none" style={[styles.origin, bodyLean(shift, down)]}>
         {body.torso}
       </View>
-      {arms.frontArm}
-      <View pointerEvents="none" style={[styles.origin, headLean(shift)]}>
+      {limbs.frontArm}
+      <View pointerEvents="none" style={[styles.origin, headLean(shift, down)]}>
         {body.head}
       </View>
-      {arms.overArm}
+      {limbs.overArm}
     </>
   );
 };
@@ -255,10 +266,10 @@ const Shadows = ({ cam, shadows, now, look, ...held }: Omit<HeldFigure, "capColo
 };
 
 /** Another fighter's name over their head. It stays put over them while they move, so walking doesn't draw it again. */
-const NameTag = memo(function NameTag({ x, y, name, mate, pale }: { x: number; y: number; name: string; mate: boolean; pale: boolean }) {
+const NameTag = memo(function NameTag({ x, y, name, mate, pale, plated }: { x: number; y: number; name: string; mate: boolean; pale: boolean; plated: boolean }) {
   return (
     <View style={[styles.fighterTag, { left: x - 60, top: y }]} testID={mate ? "plains-mate-tag" : "plains-fighter-tag"}>
-      <Text style={[styles.fighterName, pale && styles.paleName, mate && styles.mateName]} numberOfLines={1}>
+      <Text style={[styles.fighterName, pale && styles.paleName, plated && styles.platedName, mate && styles.mateName]} numberOfLines={1}>
         {name}
       </Text>
     </View>
@@ -284,7 +295,8 @@ const swordPose = (swing: number | null, hitShare: number): SwordPose => {
   return blend(CHOPPED, AT_REST, easeInOut(back));
 };
 
-const SWOOSH_POINTS = 32;
+/** Straight pieces in a trail's curve: with 16 they stray from it by half a point at most, too little to see, and each is a view to place while it grows. */
+const SWOOSH_POINTS = 16;
 const SWOOSH_WIDTH = 0.12;
 const SWOOSH_FADE = 0.3;
 const BLADE = 0.74;
@@ -427,6 +439,7 @@ const styles = StyleSheet.create({
   origin: { position: "absolute", left: 0, top: 0 },
   fighterTag: { position: "absolute", width: 120, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3 },
   fighterName: { color: garden.ink, fontSize: 11, fontWeight: "800" },
+  platedName: { backgroundColor: colours.moodPlate, paddingHorizontal: 4, borderRadius: 6, overflow: "hidden" },
   paleName: { color: hud.card, textShadowColor: colours.textShadow, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 },
   mateName: { color: colours.mate, backgroundColor: colours.mateTag, paddingHorizontal: 4, borderRadius: 6, overflow: "hidden" },
 });

@@ -28,11 +28,14 @@ import {
   currentStaffYear,
   findMemberByEmail,
   getProfile,
+  isSignedIn,
+  nameWithoutEmail,
   nightlyJobsPaused,
   optionalEmail,
   optionalProfile,
   requireProfile,
   rolesOf,
+  staffLinkId,
 } from "./model";
 import { isAssigned, staffProfileOfMember } from "./staffMembers";
 import { env } from "./environment";
@@ -235,6 +238,7 @@ export const directory = query({
   args: {},
   returns: v.array(v.object({ church: churchView, people: v.array(personView), peopleCount: v.number() })),
   handler: async (ctx) => {
+    if (!(await isSignedIn(ctx))) return [];
     const staffViewer = (await optionalProfile(ctx)) !== null;
     const fields = await ctx.db.query("attendanceMetadata").take(200);
     const campusField = fields.find((f) => f.key === CAMPUS_FIELD_KEY);
@@ -263,12 +267,13 @@ export const directory = query({
         const profile = await currentProfile(ctx, user.email);
         if (!profile && !staffViewer) continue;
         const member = profile ? null : await findMemberByEmail(ctx, user.email);
+        const name = personDisplayName(user.name, user.email) || user.email;
         people.push({
-          name: personDisplayName(user.name, user.email) || user.email,
+          name: staffViewer ? name : nameWithoutEmail(user.name?.includes("@") ? profile?.name : user.name?.trim() || profile?.name),
           role: profile ? leadingRole(rolesOf(profile)) : memberRole(member),
           group: groupOfProfile(profile),
           campus: profile ? campusOfProfile(profile) : memberCampus(member),
-          email: profile || staffViewer ? user.email : null,
+          email: staffViewer ? user.email : profile && (await staffLinkId(ctx, profile.email)),
           memberId: null,
         });
       }
@@ -277,11 +282,11 @@ export const directory = query({
         if (!profile && !staffViewer) continue;
         if (profile && (await signedInUser(ctx, profile.email))?.churchId) continue;
         people.push({
-          name: profile?.name ?? member.name,
+          name: staffViewer ? (profile?.name ?? member.name) : nameWithoutEmail(profile?.name ?? member.name),
           role: profile ? leadingRole(rolesOf(profile)) : memberRole(member),
           group: groupOfProfile(profile),
           campus: (profile && campusOfProfile(profile)) ?? memberCampus(member),
-          email: profile?.email ?? null,
+          email: staffViewer || !profile ? (profile?.email ?? null) : await staffLinkId(ctx, profile.email),
           memberId: staffViewer ? member._id : null,
         });
       }

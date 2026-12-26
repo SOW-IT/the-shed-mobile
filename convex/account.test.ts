@@ -242,6 +242,18 @@ describe("account.deleteMine", () => {
     });
   });
 
+  test("a photo another account shows too stays when one of them goes", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    const staff = await seedAccount(t, { email: STAFF, name: "Sam Smith", provider: "google", providerAccountId: "g-1" });
+    await t.run((ctx) => ctx.db.insert("users", { email: "jo@sow.org.au", avatarId: staff.avatarId }));
+
+    await as(t, staff.userId, staff.sessionId).action(api.account.deleteMine, { confirmName: "sam smith" });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+    expect(await t.run((ctx) => ctx.db.system.get("_storage", staff.avatarId))).not.toBeNull();
+  });
+
   test("an Apple guest is removed entirely, revoking Apple's tokens", async () => {
     vi.useFakeTimers();
     withAppleKey();
@@ -523,6 +535,34 @@ describe("account.wipe", () => {
     await t.mutation(internal.account.wipe, { userId });
     await t.finishAllScheduledFunctions(vi.runAllTimers);
     expect(await t.run((ctx) => ctx.db.query("plainsProfiles").collect())).toMatchObject([{ email: "other@sow.org.au" }]);
+  });
+
+  test("takes the user out of a Sunken Temple run that others are still in, and ends a run that was theirs alone", async () => {
+    vi.useFakeTimers();
+    const t = newConvex();
+    const userId = await t.run(async (ctx) => {
+      const userId = await ctx.db.insert("users", { email: GUEST, name: "Gina Guest" });
+      const run = { level: 30, status: "running" as const, expiresAt: Date.now() + 60_000 };
+      const shared = await ctx.db.insert("plainsDungeonRuns", { ...run, leaderId: "other", size: 2 });
+      await ctx.db.insert("plainsDungeonMembers", { runId: shared, userId, email: GUEST, name: "Gina Guest", ready: true });
+      await ctx.db.insert("plainsDungeonMembers", { runId: shared, userId: "other", email: "other@sow.org.au", name: "Otto", ready: true });
+      return userId;
+    });
+    await t.mutation(internal.account.wipe, { userId });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await t.run((ctx) => ctx.db.query("plainsDungeonMembers").collect())).toMatchObject([{ email: "other@sow.org.au" }]);
+    expect(await t.run((ctx) => ctx.db.query("plainsDungeonRuns").collect())).toMatchObject([{ leaderId: "other", size: 1 }]);
+
+    const alone = await t.run(async (ctx) => {
+      const userId = await ctx.db.insert("users", { email: GUEST, name: "Gina Guest" });
+      const runId = await ctx.db.insert("plainsDungeonRuns", { leaderId: userId, level: 30, size: 1, status: "running", expiresAt: Date.now() + 60_000 });
+      await ctx.db.insert("plainsDungeonMembers", { runId, userId, email: GUEST, name: "Gina Guest", ready: true });
+      return userId;
+    });
+    await t.mutation(internal.account.wipe, { userId: alone });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await t.run((ctx) => ctx.db.query("plainsDungeonMembers").collect())).toMatchObject([{ email: "other@sow.org.au" }]);
+    expect(await t.run((ctx) => ctx.db.query("plainsDungeonRuns").collect())).toMatchObject([{ leaderId: "other" }]);
   });
 
   const worldReport = (reporterEmail: string, reportedEmail: string, reason: string) => ({

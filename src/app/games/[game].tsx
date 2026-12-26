@@ -8,9 +8,11 @@ import {
   isChasePreview,
   isCrossingPreview,
   isDoublesDrill,
+  isFlappyPreview,
   isGliderPreview,
   isHopPreview,
   isPatternKind,
+  isShooterPreview,
   isSlicerPreview,
   isSnakesPreview,
   practiceStart,
@@ -47,6 +49,12 @@ export default function GameScreen() {
   const chaseScene = testBuild && game === "chase" && preview && isChasePreview(preview) ? preview : undefined;
   // And Crossing (?preview=water).
   const crossingScene = testBuild && game === "crossing" && preview && isCrossingPreview(preview) ? preview : undefined;
+  // And Flap, by the colour of its pipes (?preview=orange).
+  const flappyScene = testBuild && game === "flappy" && preview && isFlappyPreview(preview) ? preview : undefined;
+  // And Shooter (?preview=gunship).
+  const shooterScene = testBuild && game === "shooter" && preview && isShooterPreview(preview) ? preview : undefined;
+  // And Shooter with a frame meter (?meter=1), shown when the run ends.
+  const shooterMeter = testBuild && game === "shooter" && meter === "1";
   // And Slicer (?preview=combo).
   const slicerScene = testBuild && game === "slicer" && preview && isSlicerPreview(preview) ? preview : undefined;
   // And a Slicer practice run that opens with tomatoes hanging still (?hang=1), for checks to slice.
@@ -57,7 +65,7 @@ export default function GameScreen() {
   const snakesScene = testBuild && game === "snakes" && preview && isSnakesPreview(preview) ? preview : undefined;
   const doublesDrill = testBuild && game === "doubles" && drill && isDoublesDrill(drill) ? drill : undefined;
   const startScore = testBuild ? practiceStart(start) : undefined;
-  // And Hop, Garden Dash, Crossing, Slicer, Snakes or Stack on a practice run that plays itself and ends (?autoplay=600), for checks.
+  // And Shooter, Hop, Garden Dash, Crossing, Slicer, Snakes or Stack on a practice run that plays itself and ends (?autoplay=600), for checks.
   const autoplayTo = testBuild ? practiceStart(autoplay) : undefined;
   // And Garden Dash on a practice run for the checks: the corners left to the
   // driver (?drill=corners), a first stretch with nothing on it for the
@@ -131,6 +139,9 @@ export default function GameScreen() {
       hopScene={hopScene}
       chaseScene={chaseScene}
       crossingScene={crossingScene}
+      flappyScene={flappyScene}
+      shooterScene={shooterScene}
+      shooterMeter={shooterMeter}
       slicerScene={slicerScene}
       hang={hangStart}
       slicerWave={slicerWave}

@@ -9,18 +9,19 @@ import { Sideways, useSideways } from "@/components/games/Sideways";
 import { GoldCoin } from "@/components/games/GoldCoin";
 import { coinCount } from "@shared/coins";
 import { allMaxed, learnedOf, pointsLeft } from "@shared/plainsSkills";
-import { artOf, atSignpost, buried, friendInTrouble, leapLanding, DRAIN_SHOWN_MS, flightOf, flyHigh, onRoof, ROOF_HIGH, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, hasMeadow, hasSky, hawkHeight, isBossKind, isPlainsMap, KNOCK_MS, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecFor, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
+import { artOf, atSignpost, buried, friendInTrouble, leapLanding, DRAIN_SHOWN_MS, flightOf, flyHigh, onRoof, ROOF_HIGH, expToNext, facesCamera, galeLength, gaitLift, gaitTilt, hasFence, hasMeadow, hasSky, hawkHeight, isBossKind, isMiniKind, plainKind, isDungeon, isPlainsMap, KNOCK_MS, MAX_LEVEL, maxHp, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, questMark, questProgressText, QUESTS, recommendedLabel, settledProgress, shutGateAt, SPAWN_MS, STOMP_RADIUS, stompOf, stompWindupOf, moveLasts, moveSpecFor, swingMs, tooLowFor, treesOf, walksInAtAnyLevel, type PlainsMap, type QuestId, type QuestMark, type QuestState, type Signpost } from "@shared/plains";
 import type { MapBox } from "@shared/plainsLayout";
-import { castCooldownOf, type HawkSkill, castLevelOf, castName, chargeGrowth, isChargeSkill, isHavenSkill, isJobSkillId, isLeapSkill, leapOf, type LeapSkill, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, stormWall, type CastSkill } from "@shared/plainsJobs";
+import { learnedCooldownOf, type HawkSkill, castLevelOf, castName, chargeGrowth, isChargeSkill, isHavenSkill, isJobSkillId, isLeapSkill, leapOf, type LeapSkill, jobOf, jobRadius, jobSkillsWaiting, jobSkillLevel, jobSlotsOf, classLearnedOf, stormWall, type CastSkill } from "@shared/plainsJobs";
 import { slotsFor } from "@shared/plainsHud";
 import type { SeenFighter, SeenMonster } from "@shared/plainsRoom";
 import { circlingOf, hawkFlight, NO_FLIGHT, peckersOf } from "./hawks";
-import type { EmoteId, Look } from "@shared/world";
+import { DUNGEON_DOOR, dungeonFrom, isDungeonPlace, type DungeonDoor, type DungeonPlace, type EmoteId, type Look } from "@shared/world";
 import { garden, gold, hud, plains as colours, tiles } from "../palette";
 import { HpBar, LABEL_TO_HP_BAR, useHpDrain } from "./HpBar";
 import { corpseShare, hurtShown, ownDrop, takeShare } from "./hpDrain";
 import { hpShare } from "./overheadHp";
-import { depthOf, inView, originCamera, plainsCamera, plainsSight, sightAround, sightCell, TILT, type PlainsCamera } from "./plainsCamera";
+import { depthOf, inView, originCamera, plainsCamera, plainsSight, sightAround, sightCell, sightOf, TILT, type PlainsCamera } from "./plainsCamera";
+import { IS_STAGING } from "@/lib/staging";
 import { useBatterySaver, useWorldSetting } from "../settings";
 import { reachRingBox, reachRingOf } from "./reachRing";
 import { bossNear, bossSightOf, type BossSight } from "../worldMusic";
@@ -58,7 +59,7 @@ import { PotionIcon } from "./PotionIcon";
 import { POTION_IDS, POTIONS, RED_POTION, slotPotionOf, type PotionId } from "@shared/plainsPotions";
 import { FieldsCard } from "./FieldsCard";
 import { FighterArt, sameFighterArt, type FighterArtProps } from "./FighterArt";
-import { artClock } from "./artClock";
+import { artClock, CROWD, crowdClock } from "./artClock";
 import { FlyingArrow } from "./FlyingArrow";
 import { flyerBob, RESTING_WINGS, wingScale } from "./flyerLook";
 import { MonsterArt, type MonsterMotion, type MonsterState, MovingMonsterArt } from "./MonsterArt";
@@ -79,14 +80,20 @@ import { Tree, treeFade, treeReach, treeTall } from "./Tree";
 import { Fence } from "./Fence";
 import { caveFieldOf } from "./caveLight";
 import { Crystals, DarkGround, useDark, type Dark } from "./Dark";
+import { MoodPools, MoodProvider, MoodAir, moodPicture, useDusk, useMapMood, useMood, type Mood } from "./Mood";
 import { UpdateToPlay } from "./UpdateToPlay";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
+import { GrandFx } from "./GrandFx";
+import { shakeOf } from "./grand";
 import { FIELD_ART, FOOT_SHADE, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
-import { moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
+import { KiteString, moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
 import { Trains } from "./Trains";
 import { EngineRails } from "./EngineRails";
+import { DownRings, TempleHud, TempleRun } from "./Temple";
+import { templeSignSpot } from "./templeSign";
+import { DUNGEON_COPY } from "@shared/plainsDungeonCopy";
 import { BobbingSignpostMark } from "./SignpostMark";
 import { LEVEL_UP_MS, LevelUpBurst } from "./LevelUpBurst";
 import { CooldownPie, SkillTrail, TRAIL_MS } from "./SkillFx";
@@ -145,7 +152,7 @@ type Props = {
   map: PlainsMap;
   look: Look;
   onLeave: (failed: () => void) => void;
-  onTravel: (to: PlainsMap, failed: () => void, how: "portal" | "teleport") => void;
+  onTravel: (to: PlainsMap | DungeonDoor, failed: () => void, how: "portal" | "teleport") => void;
   from?: string | null;
   /** The World room's instance: the room copy to open first. */
   instance?: number;
@@ -194,6 +201,8 @@ export const PlainsView = (props: Props) => {
   );
 };
 
+const leadsOut = (map: PlainsMap, to: string): DungeonDoor | null => (isDungeonPlace(map) && DUNGEON_DOOR[map] === to ? DUNGEON_DOOR[map] : null);
+
 const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onExit, onDepart, onDrawn, chatLog, onChat, covered = false, chatOpen = false, backAsked = false, onBackSeen, onProfile, placeCounts, talkers = NO_TALKERS, talkNow = Date.now, onReact, onShop, shop, sideways }: Props & { sideways: SidewaysView }) => {
   const safe = useSafeAreaInsets();
   const insets = sideways.insets ?? safe;
@@ -225,15 +234,17 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   }, [onLeave, onBackSeen, onDepart, stayed]);
   const through = useCallback(
     (to: string) => {
-      if (!isPlainsMap(to)) return leave();
+      const place = isPlainsMap(to) ? to : leadsOut(map, to);
+      if (!place) return leave();
       if (leavingRef.current) return;
       leavingRef.current = true;
       setLeaving(true);
       onDepart?.();
-      void flushRef.current().then(() => onTravel(to, stayed, "portal"));
+      void flushRef.current().then(() => onTravel(place, stayed, "portal"));
     },
-    [leave, onTravel, onDepart, stayed]
+    [leave, map, onTravel, onDepart, stayed]
   );
+  const leadsTo = dungeonFrom(map);
   const [minimapSize] = useWorldSetting("plainsMinimap");
   const [autoLockSetting] = useWorldSetting("plainsAutoLock");
   const [menu, setMenu] = useState<MenuTab | null>(null);
@@ -287,7 +298,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     setAskLeave(false);
     onBackSeen?.();
   };
-  const leaveBy = (then: () => void, depart = false) => {
+  const leaveBy = (then: () => void, depart = false, away = false) => {
     if (leavingRef.current) return;
     onBackSeen?.();
     leavingRef.current = true;
@@ -295,7 +306,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     setAskLeave(false);
     if (depart) onDepart?.();
     // Saved in full, like walking out through the portal: leaving loses no EXP (Daniel, 4 Dec).
-    void flush().then(then);
+    void flush(away).then(then);
   };
   // The World map's teleport (Daniel, 4 Dec): the room saves you and says yes, or no while a snail hurt you lately.
   const teleport: Teleport = {
@@ -333,6 +344,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const [mapOpen, setMapOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
+  const underPanel = mapOpen || bagOpen || keysOpen || menu !== null || questsOpen !== null;
+  const [light] = useWorldSetting("plainsLight");
+  const unlit = IS_STAGING && light === "off";
+  const mapMood = useMapMood(map, frames, stillFlash, !covered && !underPanel && !unlit);
+  const mood = unlit ? null : mapMood;
   const fighterPanel = () => {
     const view = frames.get();
     return fighterPanelOf(fighterOpen, view?.me.id ?? null, fighterOpen !== null && fighterIn(view, fighterOpen) !== null);
@@ -387,7 +403,11 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const defeatBox = useWebFocusTrap(game.defeated !== null);
   const joystick = useRef<Joystick | null>(null);
   const taps = useRef(new Map<number, { x: number; y: number }>());
-  const bottomClear = BARS_CLEAR + insets.bottom;
+  const bottomClear = BARS_CLEAR + insets.bottom + (party ? PARTY_PANEL_HEIGHT : 0);
+  const signFade = (view: FieldView, box: Box) => {
+    const cam = camFor({ ...size, map }, view, bottomClear);
+    return cam ? templeSignFade(cam, view, box) : 1;
+  };
   const stageRef = useRef({ width: 0, height: 0, map, bottomClear });
   useEffect(() => {
     stageRef.current = { ...size, bottomClear };
@@ -582,7 +602,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     let bestGap = Infinity;
     for (const m of frame.monsters) {
       // A mole under ground can't be locked on to: tapping its mound picks nothing. Nor can the Crystal Spider on the roof.
-      if (buried(m, frame.now) || onRoof(m, frame.now)) continue;
+      if (m.sealed || buried(m, frame.now) || onRoof(m, frame.now)) continue;
       const spot = monsterTapSpot(view, m, frame.now);
       const gap = Math.hypot(spot.x - x, spot.y - y);
       if (gap < spot.r && gap < bestGap) {
@@ -884,8 +904,8 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
     <View style={styles.fill} onLayout={(e) => setLaid({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} testID="plains">
       <PanelInsets value={insets}>
       <GestureDetector gesture={stage} touchAction="none">
-        <View style={styles.fill} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
-          <FieldStage frames={frames} size={size} bottomClear={bottomClear} bagX={size.width - bagRight - BAG_CENTRE} map={map} look={look} mark={signMark} buttons={buttonRow} covered={mapOpen || bagOpen || keysOpen || menu !== null || questsOpen !== null} calm={stillFlash} dark={dark} />
+        <View style={[styles.fill, EDGE[map]]} accessibilityLabel={`${PLAINS[map].title}. Drag in the bottom left to walk, tap to walk somewhere.`}>
+          <FieldStage frames={frames} size={size} bottomClear={bottomClear} bagX={size.width - bagRight - BAG_CENTRE} map={map} look={look} mark={signMark} buttons={buttonRow} covered={underPanel} calm={stillFlash} dark={dark} mood={mood} />
           <FieldTalk frames={frames} size={size} bottomClear={bottomClear} talkers={talkers} talkNow={talkNow} calm={stillFlash} />
           <StickView shown={stickShown} />
         </View>
@@ -1061,7 +1081,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
       {bagOpen ? <FieldsCardNow frames={frames} unsaved={game.loot} onClose={() => setBagOpen(false)} joined={joined} onEquipped={game.regear} /> : null}
       {menu ? (
         <MenuPanel tab={menu} onTab={setMenu} skillsWaiting={skillsWaiting} questsReady={progress ? questsReadyIn(progress.quests ?? {}, settledProgress(progress).level, map, game.kills.unsavedBy) : 0} onClose={() => setMenu(null)}>
-          {menu === "skills" ? <SkillsBody onLearned={relearn} map={map} /> : menu === "quests" ? <PlainsQuestsTab frames={frames} map={map} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setMenu(null)} /> : <SettingsTab onEditHud={editHud} caves={dark !== null} />}
+          {menu === "skills" ? <SkillsBody onLearned={relearn} map={map} /> : menu === "quests" ? <PlainsQuestsTab frames={frames} map={map} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setMenu(null)} /> : <SettingsTab onEditHud={editHud} caves={dark !== null} lit={IS_STAGING ? mapMood : null} />}
         </MenuPanel>
       ) : null}
       {fighterOpen ? (
@@ -1088,6 +1108,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           onClose={() => setPartyOpen(false)}
         />
       ) : null}
+      {isDungeonPlace(map) ? <TempleHud dungeon={map} frames={frames} fade={signFade} at={templeSignSpot(minimapAt)} reward={game.templeReward} leaving={leaving} onLeave={() => through(DUNGEON_DOOR[map])} /> : null}
       {game.partyAsks[0] ? <PartyAskCard key={game.partyAsks[0].from} ask={game.partyAsks[0]} onAnswer={(accept) => game.answerParty(game.partyAsks[0].from, accept)} /> : null}
       <PartyToast note={partyControls.note} />
       {shop ? (
@@ -1095,6 +1116,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           <ShopTraded.Provider value={regear}>{shop}</ShopTraded.Provider>
         </ShopArea.Provider>
       ) : null}
+      {leadsTo ? <TempleRun dungeon={leadsTo} entering={leaving} onEnter={() => through(leadsTo)} /> : null}
       {questsOpen ? <PlainsQuestCard frames={frames} map={map} maps={[questsOpen]} unsavedKills={game.kills.unsavedBy} onClaim={game.claimQuest} onClose={() => setQuestsOpen(null)} /> : null}
       {reactionsOpen && onReact ? (
         <ReactionsCard
@@ -1112,11 +1134,17 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
           <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Stay" onPress={stay} />
           <View ref={leaveBox} style={styles.card}>
             <Text style={styles.cardTitle}>{`Leave ${PLAINS[map].title}?`}</Text>
-            <Text style={styles.cardBody}>Your EXP, kills and spoils are saved.</Text>
-            <Pressable style={styles.cardButton} accessibilityRole="button" onPress={() => leaveBy(() => onLeave(stayed), true)} disabled={leaving} testID="plains-leave-garden">
-              <Text style={styles.cardButtonText}>Back to the Garden</Text>
-            </Pressable>
-            <Pressable style={[styles.cardButton, styles.cardButtonQuiet]} accessibilityRole="button" onPress={() => leaveBy(onExit)} disabled={leaving} testID="plains-leave-world">
+            <Text style={styles.cardBody}>{isDungeon(map) ? "Your EXP is saved. Your party goes on without you." : "Your EXP, kills and spoils are saved."}</Text>
+            {isDungeonPlace(map) ? (
+              <Pressable style={styles.cardButton} accessibilityRole="button" onPress={() => leaveBy(() => onTravel(DUNGEON_DOOR[map], stayed, "portal"), true)} disabled={leaving} testID="plains-leave-temple">
+                <Text style={styles.cardButtonText}>{DUNGEON_COPY[map].leave}</Text>
+              </Pressable>
+            ) : (
+              <Pressable style={styles.cardButton} accessibilityRole="button" onPress={() => leaveBy(() => onLeave(stayed), true)} disabled={leaving} testID="plains-leave-garden">
+                <Text style={styles.cardButtonText}>Back to the Garden</Text>
+              </Pressable>
+            )}
+            <Pressable style={[styles.cardButton, styles.cardButtonQuiet]} accessibilityRole="button" onPress={() => leaveBy(onExit, false, true)} disabled={leaving} testID="plains-leave-world">
               <Text style={styles.cardButtonQuietText}>Leave the World</Text>
             </Pressable>
             <Pressable style={styles.cardLink} accessibilityRole="button" onPress={stay} testID="plains-leave-stay">
@@ -1254,7 +1282,7 @@ const SkillCooldown = ({ skill, frames }: { skill: CastSkill; frames: Frames<Fie
 const CoolingPie = ({ skill, frames }: { skill: CastSkill; frames: Frames<FieldView> }) => {
   const share = useTicked(frames, (view) => {
     const level = skillLevel(view, skill);
-    return level < 1 ? 0 : coolingLeft(view, skill) / castCooldownOf(skill, level);
+    return !view || level < 1 ? 0 : coolingLeft(view, skill) / learnedCooldownOf(view.skills.jobLearned, skill, level);
   });
   return <CooldownPie size={SKILL_RING_SIZE} share={share} />;
 };
@@ -1370,23 +1398,27 @@ const FadingChat = ({ frames, stage, bottomClear, top, left, width, children }: 
   );
 };
 
-type FieldProps = { frames: Frames<FieldView>; size: Stage; bottomClear: number; bagX: number; map: PlainsMap; look: Look; mark: QuestMark; buttons: ButtonRow; calm: boolean; /** Set on a dark map (The Caverns): how its dark is drawn. */ dark?: Dark | null };
+type FieldProps = { frames: Frames<FieldView>; size: Stage; bottomClear: number; bagX: number; map: PlainsMap; look: Look; mark: QuestMark; buttons: ButtonRow; calm: boolean; /** Set on a dark map (The Caverns): how its dark is drawn. */ dark?: Dark | null; /** Set on a map with its own light (moodLight.ts). */ mood?: Mood | null; /** Whether skills show less when the phone falls behind (GrandFx.tsx). */ watchPace?: boolean };
 
 const CALM_STEP_MS = 1000 / 30;
 
-export const FieldStage = memo(function FieldStage({ frames: all, covered, ...rest }: FieldProps & { covered: boolean }) {
+export const FieldStage = memo(function FieldStage({ frames: all, covered, mood = null, watchPace = true, ...rest }: FieldProps & { covered: boolean }) {
   const field = useMemo(() => gatedFrames(all), [all]);
   const step = covered || rest.calm ? CALM_STEP_MS : null;
   useLayoutEffect(() => field.gate(step), [field, step]);
-  return <FieldShown frames={field.frames} {...rest} />;
+  return (
+    <MoodProvider value={mood}>
+      <FieldShown frames={field.frames} watchPace={watchPace && !covered} {...rest} />
+    </MoodProvider>
+  );
 });
 
-const FieldShown = ({ frames, size, bottomClear, bagX, map, look, mark, buttons, calm, dark = null }: FieldProps) => {
+const FieldShown = ({ frames, size, bottomClear, bagX, map, look, mark, buttons, calm, dark = null, watchPace }: FieldProps) => {
   const joined = useFrame(frames, (frame) => frame !== null);
   if (!joined || size.width <= 0) return null;
   return (
     <>
-      <Scene frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={mark} buttons={buttons} calm={calm} dark={dark} />
+      <Scene frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={mark} buttons={buttons} calm={calm} dark={dark} watchPace={watchPace} />
       {restSpotIn(map) ? <FieldRest frames={frames} size={size} bottomClear={bottomClear} map={map} /> : null}
       <FieldEffects frames={frames} size={size} bottomClear={bottomClear} bagX={bagX} />
     </>
@@ -1451,7 +1483,7 @@ const LiveEffects = ({ frames, size, bottomClear, bagX }: { frames: Frames<Field
   const view = useFrame(frames, (frame) => frame);
   const cam = camFor(size, view, bottomClear);
   if (!cam || !view) return null;
-  return <Effects cam={cam} view={view} bagAt={{ x: bagX, y: cam.height - bottomClear + BARS_CLEAR - BAG_BOTTOM - BAG_BOX / 2 }} />;
+  return <Effects frames={frames} stage={size} bottomClear={bottomClear} cam={cam} view={view} bagAt={{ x: bagX, y: cam.height - bottomClear + BARS_CLEAR - BAG_BOTTOM - BAG_BOX / 2 }} />;
 };
 
 const NO_TALKERS: readonly Talker[] = [];
@@ -1567,11 +1599,12 @@ const LABEL_GRAIN = 8;
 const grained = (value: number) => Math.round(value * LABEL_GRAIN) / LABEL_GRAIN;
 
 const FieldArt = memo(function FieldArt({ cam, map }: { cam: PlainsCamera; map: PlainsMap }) {
+  const mood = useMood();
   const art = artOf(map);
   const topLeft = cam.project([art.minX, 0, art.minZ]);
   const bottomRight = cam.project([art.maxX, 0, art.maxZ]);
   const box = { position: "absolute", zIndex: GROUND_DEPTH, left: topLeft.x, top: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y } as const;
-  return <Image testID="plains-field-art" source={FIELD_ART[map]} style={box} />;
+  return <Image testID="plains-field-art" source={mood?.art.field ?? FIELD_ART[map]} style={box} />;
 });
 
 const PortalView = memo(function PortalView({ cam, portal, label, door }: { cam: PlainsCamera; portal: Portal; label: AnimatedStyle<ViewStyle> | null; door: boolean }) {
@@ -1646,9 +1679,20 @@ const NO_POINTS: ReturnType<typeof fieldPoints> = [];
 /** The room's clock for what drifts by itself (Loop.tsx): read once, as its loop begins. */
 const useLoopTime = (frames: Frames<FieldView>, calm: boolean) => useMemo(() => (calm ? null : () => frames.get()?.now ?? 0), [frames, calm]);
 
-const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark = null }: Omit<FieldProps, "bagX">) => {
+const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark = null, watchPace }: Omit<FieldProps, "bagX">) => {
   const flat = useMemo(() => originCamera(size.width, size.height), [size.width, size.height]);
-  const shift = useDrawn(frames, (view) => shiftOf(camFor(size, view, bottomClear)));
+  const sight = useCallback((view: FieldView) => {
+    const cam = camFor(size, view, bottomClear);
+    return cam && sightOf(cam);
+  }, [size, bottomClear]);
+  // Reduce Motion stops the shake even with World's motion at full, as it does the skills' own (GrandFx).
+  const still = useReducedMotion();
+  const shift = useDrawn(frames, (view) => {
+    const at = shiftOf(camFor(size, view, bottomClear));
+    if (calm || still || !view) return at;
+    const shaken = shakeOf(view);
+    return { x: at.x + shaken.x, y: at.y + shaken.y };
+  });
   const sliding = useAnimatedStyle(() => ({ transform: [{ translateX: shift.value.x }, { translateY: shift.value.y }] }));
   const artNow = useTicked(frames, (view) => (calm ? 0 : stepped(view?.now ?? 0, ART_STEP_MS)));
   const time = useLoopTime(frames, calm);
@@ -1657,19 +1701,26 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
   const sign = PLAINS[map].signpost;
   const keeper = keeperIn(map);
   const restSpot = restSpotIn(map);
+  const mood = useMood();
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    // A lit map's ground colour shows past its edge, where the camera drops below it to clear the controls.
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, mood ? { backgroundColor: mood.art.ground } : null]}>
       <Reanimated.View style={[StyleSheet.absoluteFill, sliding]} testID="plains-world">
         {dark ? <DarkGround frames={frames} cam={flat} sight={(view) => camFor(size, view, bottomClear)} dark={dark} depth={GROUND_DEPTH} /> : <FieldArt cam={flat} map={map} />}
         {dark ? null : (
           <>
-            <Fence cam={flat} art={art} portals={PLAINS[map].portals} />
+            {!hasFence(map) ? null : <Fence cam={flat} art={art} portals={PLAINS[map].portals} />}
             <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 1 }]}>
               <Ground cam={flat} art={art} time={time} />
             </View>
           </>
         )}
+        {mood ? <MoodPools cam={flat} mood={mood} depth={GROUND_DEPTH + 1} /> : null}
+        {mood?.art.air ? <MoodAir air={mood.art.air} shift={shift} time={time} width={size.width} height={size.height} near={false} depth={GROUND_DEPTH + 3} /> : null}
+        {/* Before the warnings, and no deeper: they, and everyone, are drawn over it. */}
+        <GrandFx frames={frames} cam={flat} sight={sight} depth={GROUND_DEPTH + 1} calm={calm} watch={watchPace} />
         <LiveMoves frames={frames} flat={flat} map={map} />
+        {isDungeon(map) ? <DownRings frames={frames} cam={flat} /> : null}
         {PLAINS[map].tracks ? <Trains frames={frames} cam={flat} map={map} /> : null}
         {PLAINS[map].engine ? <EngineRails frames={frames} cam={flat} map={map} /> : null}
         {PLAINS[map].portals.map((portal) => (
@@ -1687,7 +1738,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
       <FieldTooLow frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
       <FieldShutNote frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
       {calm || dark || !hasSky(map) ? null : <FieldBirds frames={frames} size={size} now={artNow} />}
-      {PLAINS[map].snowfall ? <Snowfall k={flat.k} height={size.height} time={time} count={PLAINS[map].snowfall} /> : null}
+      {mood?.art.air ? mood.nearAir ? <MoodAir air={mood.art.air} shift={shift} time={time} width={size.width} height={size.height} near /> : null : PLAINS[map].snowfall ? <Snowfall k={flat.k} height={size.height} time={time} count={PLAINS[map].snowfall} /> : null}
     </View>
   );
 };
@@ -1824,7 +1875,10 @@ const NO_ROSTER: Roster = { monsters: [], others: [], me: "", under: false, rain
 
 const sameRoster = (a: Roster, b: Roster) => a.me === b.me && a.boss === b.boss && a.under === b.under && a.rain === b.rain && a.line === b.line && a.timer === b.timer && sameList(a.monsters, b.monsters) && sameList(a.others, b.others);
 
-const monsterInView = (cam: PlainsCamera, m: SeenMonster) => inView(cam, m, isBossKind(m.kind) ? (stompOf(m.kind)?.radius ?? STOMP_RADIUS) + 1 : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : flightOf(m.kind) ? MONSTER_TALL + flyHigh(m.kind) : MONSTER_TALL);
+/** The tallest mini boss (the Big Track Cricket, 2.55), with its name and HP bar over it. */
+const MINI_TALL = 3.4;
+
+const monsterInView = (cam: PlainsCamera, m: SeenMonster) => inView(cam, m, isBossKind(m.kind) ? (stompOf(m.kind)?.radius ?? STOMP_RADIUS) + 1 : isMiniKind(m.kind) ? 2 * MONSTER_REACH : MONSTER_REACH, isBossKind(m.kind) ? 3.4 : isMiniKind(m.kind) ? MINI_TALL + flyHigh(m.kind) : flightOf(m.kind) ? MONSTER_TALL + flyHigh(m.kind) : MONSTER_TALL);
 
 /** Where a held Arrow Rain or Sanctuary is aimed: the circle drawn on the ground while you hold it. Gale Arrow is ground-aimed too, but draws its own line (`LiveGaleAim`). */
 const rainAimOf = (view: FieldView) => (view.me.charged !== undefined && aimsCircle(view.me.charged) ? (view.skills.aim?.spot ?? null) : null);
@@ -1835,7 +1889,7 @@ const rosterOf = (cam: PlainsCamera | null, view: FieldView | null, map: PlainsM
   const inSight = (m: SeenMonster) => monsterInView(cam, m);
   return {
     monsters: view.monsters.filter(inSight).map((m) => m.id),
-    boss: bossSightOf(view.monsters, inSight),
+    boss: view.dungeon?.stage === "rest" ? "none" : bossSightOf(view.monsters, inSight),
     others: view.others.map((f) => f.id),
     me: view.me.id,
     under: view.effects.some((e) => (e.kind === "corpse" && now - e.at <= corpseLasts(e)) || (e.kind === "trail" && now - e.at <= TRAIL_MS) || (e.kind === "zone" && isGroundZone(e.skill) && now - e.at <= zoneLasts(e.skill, e.lasts)) || (e.kind === "shot" && e.shot === "arrow" && now - e.at <= SHOT_MS)),
@@ -1846,6 +1900,8 @@ const rosterOf = (cam: PlainsCamera | null, view: FieldView | null, map: PlainsM
 };
 
 const Cast = ({ frames, size, bottomClear, flat, look, map, calm, dark }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; look: Look; map: PlainsMap; calm: boolean; dark: Dark | null }) => {
+  const dusk = useDusk();
+  const pale = dusk || dark !== null;
   const roster = useFrame(frames, (view) => rosterOf(camFor(size, view, bottomClear), view, map), sameRoster);
   useEffect(() => {
     bossNear.follow(map, roster.boss);
@@ -1860,7 +1916,7 @@ const Cast = ({ frames, size, bottomClear, flat, look, map, calm, dark }: { fram
         <FieldMonster key={`m${id}`} frames={frames} flat={flat} id={id} dark={dark} />
       ))}
       {roster.others.map((id) => (
-        <FieldFighter key={id} frames={frames} flat={flat} id={id} look={null} pale={dark !== null} />
+        <FieldFighter key={id} frames={frames} flat={flat} id={id} look={null} pale={pale} />
       ))}
       {roster.rain ? <LiveRain frames={frames} flat={flat} map={map} /> : null}
       {roster.rain ? <LiveGaleAim frames={frames} flat={flat} map={map} /> : null}
@@ -1887,13 +1943,15 @@ const LiveMoves = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: Pla
 };
 
 const LiveMovesNow = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: PlainsCamera; map: PlainsMap }) => {
+  const dusk = useDusk();
   const view = useFrame(frames, (frame) => frame);
   if (!view) return null;
   const { now } = view;
   return (
     <>
       <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
-        {view.monsters.map((m) => (m.move ? <MoveMark key={`mark${m.id}`} cam={flat} map={map} kind={m.kind} move={m.move} now={now} owner={m.id} /> : null))}
+        {view.monsters.map((m) => (m.post ? <KiteString key={`string${m.id}`} cam={flat} post={m.post} kite={m} high={kiteHigh(m, now)} /> : null))}
+        {view.monsters.map((m) => (m.move ? <MoveMark key={`mark${m.id}`} cam={flat} map={map} kind={m.kind} move={m.move} now={now} owner={m.id} dusk={dusk} /> : null))}
       </View>
       {view.monsters.map((m) => (m.drained ? <Drained key={`drain${m.id}`} view={view} cam={flat} monster={m} drained={m.drained} now={now} shownAt={view.shownAt} /> : null))}
       {view.monsters.map((m) => (m.move ? <MoveShot key={`shot${m.id}`} cam={flat} map={map} kind={m.kind} move={m.move} now={now} /> : null))}
@@ -2098,6 +2156,7 @@ const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<E
   // Its bar drains from what the monster's showed as it died, rather than starting empty, over DRAIN_MS from when the
   // corpse is first drawn, whether or not the hit knocked it back (Fable on #1014).
   const still = useReducedMotion();
+  const mood = useMood();
   const [bar] = useState(() => ({ from: takeShare(corpse.of), at: now }));
   const barShare = corpseShare(bar.from, now - bar.at, still);
   const age = now - corpse.at;
@@ -2111,7 +2170,7 @@ const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<E
     const foot = cam.project([x, 0, z]);
     return (
       <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(z), transform: [{ translateX: foot.x }, { translateY: foot.y }] }]} testID="plains-corpse-knocked">
-        <MonsterArt k={cam.k} kind={corpse.monster} right={!facesCamera(corpse.monster) && corpse.to.x < corpse.x} hit lift={0} glide={0} hp={barShare} top={1} barStill ring={null} stomp={null} />
+        <MonsterArt k={cam.k} kind={corpse.monster} level={corpse.level} right={!facesCamera(corpse.monster) && corpse.to.x < corpse.x} hit lift={0} glide={0} hp={barShare} top={1} barStill ring={null} stomp={null} />
       </View>
     );
   }
@@ -2122,10 +2181,10 @@ const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<E
   const opacity = 1 - (age - knocked) / CORPSE_MS;
   return (
     <>
-      <Image source={art.dying} style={{ position: "absolute", zIndex: depthOf(end.z), left: foot.x - width / 2, top: foot.y - height, width, height, opacity }} testID="plains-corpse" />
+      <Image source={moodPicture(mood, corpse.monster, { right: false, flying: false, dying: true }) ?? art.dying} style={{ position: "absolute", zIndex: depthOf(end.z), left: foot.x - width / 2, top: foot.y - height, width, height, opacity }} testID="plains-corpse" />
       {barShare > 0 ? (
         <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(end.z), opacity, transform: [{ translateX: foot.x }, { translateY: foot.y }] }]}>
-          <HpBar k={cam.k} top={-height - 30 + LABEL_TO_HP_BAR} share={barShare} boss={isBossKind(corpse.monster)} still />
+          <HpBar k={cam.k} top={-height - 30 + LABEL_TO_HP_BAR} share={barShare} boss={isBossKind(corpse.monster)} mini={isMiniKind(corpse.monster)} still />
         </View>
       ) : null}
     </>
@@ -2212,6 +2271,15 @@ const HIDDEN_PLACE = { x: 0, y: 0, zIndex: 0, opacity: 0 };
 const RESTING_MOTION: MonsterMotion = { lift: 0, glide: 0, tilt: 0, ring: 1, high: 0, flap: RESTING_WINGS, stomp: null, windup: null, flown: null };
 const HIDDEN_MONSTER = { place: HIDDEN_PLACE, motion: RESTING_MOTION };
 
+/** How high a stray kite flies on its string: it swoops low to strike, and climbs again as it is snapped back. */
+const KITE_HIGH = 0.8;
+const KITE_LOW = 0.15;
+const kiteHigh = (monster: SeenMonster, now: number) => {
+  if (MONSTERS[monster.kind].tether === undefined) return 0;
+  const clock = monster.move ? poseClock(monster.kind, monster.move, now) : null;
+  return clock ? KITE_HIGH - (KITE_HIGH - KITE_LOW) * clock.flown : KITE_HIGH;
+};
+
 /** Where a monster is, which changes every frame it walks, and how its body moves, which changes less often: told to Reanimated apart, so a step leaves its pose alone. */
 const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number, dark: Dark | null) => {
   const monster = monsterIn(view, id);
@@ -2235,7 +2303,7 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number, dar
   const bob = aloft ? flyerBob(monster.kind, tick, monster.id, windingUp) : 0;
   // A spiderling comes down from the roof on its thread as it appears.
   const lowering = spec.fromRoof ? ROOF_HIGH * (1 - born) : 0;
-  const high = Math.max(0, hawkHeight(monster, tick) + bob + lowering);
+  const high = Math.max(0, hawkHeight(monster, tick) + bob + lowering + kiteHigh(monster, view.now));
   const flap = aloft ? wingScale(monster.kind, tick, monster.id, windingUp) : RESTING_WINGS;
   const place = { x: foot.x, y: foot.y, zIndex: depthOf(monster.z), opacity: (spec.fromRoof ? 1 : born) * blinkShown(monster, tick) * (1 - STALLED_FADE * view.dim) };
   const motion: MonsterMotion = { lift, glide, tilt, ring, high, flap, stomp, windup, flown, ...(dark ? { seen: dark.seen(view, monster, monster.kind), named: dark.named(view, monster, monster.kind) } : null) };
@@ -2248,8 +2316,9 @@ const blinkShown = (monster: SeenMonster, tick: number) => (monster.blinkAt === 
 
 /** How The Caverns' monsters are drawn otherwise than standing (MonsterState). */
 const monsterState = (monster: SeenMonster, tick: number, dazed: boolean): MonsterState | null => {
+  if (monster.sealed) return "sealed";
   if (buried(monster, tick)) return "buried";
-  if (MONSTERS[monster.kind].shell === "curled") return monster.move?.kind === "charge" ? "curled" : dazed ? "back" : null;
+  if (MONSTERS[plainKind(monster.kind)].shell === "curled") return monster.move?.kind === "charge" ? "curled" : dazed ? "back" : null;
   return monster.asleep ? "asleep" : null;
 };
 
@@ -2285,7 +2354,7 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const [pecker, second] = peckersOf(view, id, tick);
   const hawkSkill = pecker?.skill ?? null;
   const hawk2Skill = second?.skill ?? null;
-  return { k, kind: monster.kind, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, spotHigh, hawkSkill, hawk2Skill, barKey: id, right, hit: view.now - monster.hitAt < 160, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
+  return { k, kind: monster.kind, level: monster.level, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, spotHigh, hawkSkill, hawk2Skill, barKey: id, right, hit: view.now - monster.hitAt < 160, stompAgain: monster.stompAgain === true, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
 };
 
 const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));
@@ -2304,11 +2373,12 @@ const FieldMonster = ({ frames, flat, id, dark }: { frames: Frames<FieldView>; f
   const motion = useDrawn(frames, (view) => (view ? standing(view).motion : RESTING_MOTION));
   const art = useFrame(frames, (view) => monsterLook(flat.k, view, id), sameLook);
   const style = useAnimatedStyle(() => placed(place));
+  const dusk = useDusk();
   if (!art) return null;
   const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, spotHigh, hawkSkill, hawk2Skill, ...still } = art;
   return (
     <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : art.state === "buried" ? "plains-monster-buried" : "plains-monster"}>
-      <MovingMonsterArt {...still} pale={dark !== null} eyes={dark?.eyes ?? false} motion={motion} />
+      <MovingMonsterArt {...still} pale={dusk || dark !== null} eyes={dark?.eyes ?? false} motion={motion} id={id} />
       {dust !== null ? <StompDust cam={flat} at={FOOT} age={dust} front /> : null}
       {pinLeft !== null && pinAge !== null ? <PinMark cam={flat} at={FOOT} left={pinLeft} age={pinAge} /> : null}
       {dazeLeft !== null ? <DazedStars cam={flat} at={FOOT} left={dazeLeft} now={dazeAt} height={dazeHigh} /> : null}
@@ -2370,7 +2440,7 @@ const fighterPlace = (cam: PlainsCamera, view: FieldView | null, id: string) => 
 const fighterLook = (cam: PlainsCamera, view: FieldView | null, id: string, myLook: Look | null): FighterArtProps | null => {
   const fighter = fighterIn(view, id);
   if (!view || !fighter) return null;
-  const now = artClock(fighter, view.now);
+  const now = fighter !== view.me && view.others.length >= CROWD ? crowdClock(fighter, view.now) : artClock(fighter, view.now);
   if (fighter !== view.me) return { cam, fighter, look: fighter.look, now, name: fighter.name, mate: fighter.party !== undefined && fighter.party === view.me.party };
   if (!myLook) return null;
   const { charged } = view.me;
@@ -2457,7 +2527,54 @@ const shotRise = (view: FieldView, monster: number | undefined, k: number) => {
   return kind ? (ART[kind].width * ART[kind].aspect * k) / 2 : OPEN_SHOT_RISE * k;
 };
 
-const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bagAt: { x: number; y: number } }) => {
+type DamageProps = { frames: Frames<FieldView>; stage: Stage; bottomClear: number; k: number; hit: Extract<Effect, { kind: "damage" }> };
+
+/**
+ * A hit's number, rising and fading. It is drawn once, and only the small view round it moves: iOS draws a text's
+ * letters and shadow again whenever its place in the layout changes, and ten numbers doing that took 10 to 14 ms of
+ * each frame off the UI thread.
+ */
+const DamageNumber = memo(
+  function DamageNumber({ frames, stage, bottomClear, k, hit }: DamageProps) {
+    const place = useDrawn(frames, (view) => {
+      const cam = camFor(stage, view, bottomClear);
+      if (!cam || !view) return NO_NUMBER;
+      const age = view.now - hit.at;
+      const through = Math.min(1, Math.max(0, age / DAMAGE_MS));
+      const at = cam.project([hit.x, 1.1, hit.z]);
+      return { x: at.x, y: at.y - 30 - through * 30, opacity: age < 0 ? 0 : 1 - through, spark: 1 + 0.3 * Math.max(0, 1 - Math.max(0, age) / 200) };
+    });
+    const rising = useAnimatedStyle(() => ({ opacity: place.value.opacity, transform: [{ translateX: place.value.x }, { translateY: place.value.y }] }));
+    if (hit.crit)
+      return (
+        <Reanimated.View pointerEvents="none" style={[styles.origin, rising]} testID="plains-crit">
+          <CritFlash size={0.9 * k} place={place} />
+          {/* A critical hit the shell took is still the shell's: grey and smaller (CodeRabbit on #938). */}
+          <Text style={[styles.damage, styles.damageCrit, hit.shell ? styles.damageShell : null, styles.critAt]}>{hit.text}</Text>
+        </Reanimated.View>
+      );
+    return (
+      <Reanimated.View pointerEvents="none" style={[styles.origin, rising]}>
+        <Text style={[styles.damage, hit.mine ? styles.damageMine : null, hit.poison ? styles.damagePoison : null, hit.shell ? styles.damageShell : null, styles.numberAt]}>{hit.text}</Text>
+      </Reanimated.View>
+    );
+  },
+  (a, b) => a.frames === b.frames && a.stage === b.stage && a.bottomClear === b.bottomClear && a.k === b.k && sameEntries(a.hit, b.hit)
+);
+
+const NO_NUMBER = { x: 0, y: 0, opacity: 0, spark: 1 };
+
+/** The spark behind a critical hit's number, a little bigger as it lands. Scaled about its middle, which stays 4 below the number's top. */
+const CritFlash = ({ size, place }: { size: number; place: { readonly value: typeof NO_NUMBER } }) => {
+  const landing = useAnimatedStyle(() => ({ transform: [{ scale: place.value.spark }] }));
+  return (
+    <Reanimated.View style={[styles.sparkAt, landing]}>
+      <CritSpark x={0} y={0} size={size} />
+    </Reanimated.View>
+  );
+};
+
+const Effects = ({ frames, stage, bottomClear, cam, view, bagAt }: { frames: Frames<FieldView>; stage: Stage; bottomClear: number; cam: PlainsCamera; view: FieldView; bagAt: { x: number; y: number } }) => {
   const { now, effects, me } = view;
   const head = cam.project([me.x, 1.55, me.z]);
   let labels = 0;
@@ -2480,13 +2597,14 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
             </View>
           );
         }
-        if (e.kind === "stomp") return <StompWave key={e.id} cam={cam} at={e} radius={e.radius} age={age} />;
+        if (e.kind === "stomp") return e.cast !== undefined ? null : <StompWave key={e.id} cam={cam} at={e} radius={e.radius} age={age} />;
         if (e.kind === "shot" && e.shot === "fireball") return age < 0 || age > FIREBALL_FLIGHT_MS + FIREBALL_BURST_MS ? null : <FireballShot key={e.id} cam={cam} from={e.from} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} burst={e.burst ?? 0} big={e.heavy === true} />;
         if (e.kind === "shot") return e.shot === "arrow" || age < 0 || age > SHOT_MS ? null : <ClawShot key={e.id} cam={cam} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} gold={(e.nth ?? 0) === 3} />;
         if (e.kind === "flare") return age < 0 || age > FLARE_MS ? null : <BurnFlare key={e.id} cam={cam} at={e} rise={FLARE_RISE} age={age} />;
         if (e.kind === "tear") return age < 0 || age > TEAR_MS ? null : <BarbTear key={e.id} cam={cam} at={e} rise={tearRise(view, e.monster)} age={age} />;
         if (e.kind === "thorn") return age < 0 || age > THORN_MS ? null : <ThornFlash key={e.id} cam={cam} at={e} rise={tearRise(view, e.monster)} age={age} />;
         if (e.kind === "shatter") return age < 0 || age > STAGGER_MS ? null : <ShatterRing key={e.id} cam={cam} at={e} rise={tearRise(view, e.monster)} age={age} />;
+        if (e.kind === "call") return null;
         if (e.kind === "zone") return age < 0 || age > zoneLasts(e.skill, e.lasts) || isGroundZone(e.skill) ? null : <ZoneFx key={e.id} cam={cam} skill={e.skill} at={zoneSpot(view, e)} heading={e.heading} size={e.size} lasts={e.lasts} age={age} />;
         if (e.kind === "levelup") {
           const who = e.fighter === me.id ? me : othersById(view).get(e.fighter);
@@ -2537,25 +2655,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
             </View>
           );
         }
-        if (e.kind === "damage") {
-          if (age < 0 || age > DAMAGE_MS) return null;
-          const at = cam.project([e.x, 1.1, e.z]);
-          const rise = at.y - 30 - (age / DAMAGE_MS) * 30;
-          if (e.crit) {
-            return (
-              <View key={e.id} pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: 1 - age / DAMAGE_MS }]} testID="plains-crit">
-                <CritSpark x={at.x} y={rise + 4} size={0.9 * cam.k * (1 + 0.3 * Math.max(0, 1 - age / 200))} />
-                {/* A critical hit the shell took is still the shell's: grey and smaller (CodeRabbit on #938). */}
-                <Text style={[styles.damage, styles.damageCrit, e.shell ? styles.damageShell : null, { left: at.x - 50, top: rise - 8 }]}>{e.text}</Text>
-              </View>
-            );
-          }
-          return (
-            <Text key={e.id} style={[styles.damage, e.mine ? styles.damageMine : null, e.poison ? styles.damagePoison : null, e.shell ? styles.damageShell : null, { left: at.x - 40, top: rise, opacity: 1 - age / DAMAGE_MS }]}>
-              {e.text}
-            </Text>
-          );
-        }
+        if (e.kind === "damage") return age < 0 || age > DAMAGE_MS ? null : <DamageNumber key={e.id} frames={frames} stage={stage} bottomClear={bottomClear} k={cam.k} hit={e} />;
         if (e.kind === "label") {
           if (age > LABEL_MS) return null;
           const row = labels++;
@@ -2646,6 +2746,11 @@ const overlayFade = (cam: PlainsCamera, view: FieldView, box: Box) => {
     return [0, 0.8, 1.5].map((y) => cam.project([m.x, y + lift, m.z]));
   });
   return Math.min(ownFade(cam, view, box), fadeFor(monsters, box, near, CROWD_FADED));
+};
+
+const templeSignFade = (cam: PlainsCamera, view: FieldView, box: Box) => {
+  const fallen = view.others.filter((other) => other.dead).flatMap((other) => [0, 0.8].map((y) => cam.project([other.x, y, other.z])));
+  return Math.min(overlayFade(cam, view, box), fadeFor(fallen, box, OVERLAY_NEAR * cam.k));
 };
 
 const monsterTapSpot = (cam: PlainsCamera, m: SeenMonster, now: number) => {
@@ -2782,6 +2887,10 @@ const textShadow = { textShadowColor: colours.textShadow, textShadowOffset: { wi
 
 const styles = StyleSheet.create({
   fill: { flex: 1, overflow: "hidden", backgroundColor: colours.fieldSpot },
+  temple: { backgroundColor: colours.templeEdge },
+  cellar: { backgroundColor: colours.cellarEdge },
+  cloudtop: { backgroundColor: colours.cloudEdge },
+  quarry: { backgroundColor: colours.quarryEdge },
   hidden: { opacity: 0 },
   stickRing: { position: "absolute", width: STICK_RADIUS * 2, height: STICK_RADIUS * 2, borderRadius: STICK_RADIUS, backgroundColor: colours.well, borderWidth: 1.5, borderColor: colours.ring },
   stickKnob: { position: "absolute", width: 40, height: 40, borderRadius: 20, backgroundColor: colours.knob },
@@ -2879,6 +2988,9 @@ const styles = StyleSheet.create({
   bossBanner: { position: "absolute", alignSelf: "center", backgroundColor: colours.bossBannerBg, borderWidth: 1.5, borderColor: colours.bossBannerRim, borderRadius: 16, paddingHorizontal: 18, paddingVertical: 8 },
   bossBannerText: { color: colours.exp, fontSize: 14, fontWeight: "900", ...textShadow },
   damage: { position: "absolute", width: 80, textAlign: "center", color: hud.card, fontSize: 22, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
+  numberAt: { left: -40, top: 0 },
+  critAt: { left: -50, top: -8 },
+  sparkAt: { position: "absolute", left: 0, top: 4 },
   damageMine: { color: colours.hurt },
   damagePoison: { color: colours.poison, fontSize: 17 },
   damageShell: { color: colours.shellHit, fontSize: 15 },
@@ -2905,3 +3017,4 @@ const styles = StyleSheet.create({
   dotMe: { position: "absolute", width: 10, height: 10, borderRadius: 5, backgroundColor: colours.exp, borderWidth: 1.5, borderColor: garden.ink },
 });
 
+const EDGE: Record<DungeonPlace, ViewStyle> & Partial<Record<PlainsMap, ViewStyle>> = { temple: styles.temple, cellar: styles.cellar, quarry: styles.quarry, cloudtop: styles.cloudtop };

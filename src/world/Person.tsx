@@ -3,7 +3,7 @@ import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import Animated, { type SharedValue, useAnimatedStyle, useFrameCallback, useSharedValue } from "react-native-reanimated";
 import { QUAD_SIZE, type Camera, type ScreenPoint } from "./camera";
-import { favouriteColour, garden, hud, isLight, pantsColour, people, shade, shirtColour } from "./palette";
+import { favouriteColour, garden, hud, isLight, pantsColour, people, plains, shade, shirtColour } from "./palette";
 import { popShadow } from "./popShadow";
 import { Ellipse, flatQuad, quadTransform } from "./Shapes";
 import {
@@ -525,7 +525,7 @@ const drawAvatar = ({
    * and feet ("legs"), under the table top, and the rest ("body"), in front
    * of it. Left out, the whole person is drawn, as everywhere else.
    */
-  layer?: "legs" | "body";
+  layer?: "legs" | "body" | "limbs";
   /** Napping (shared/nap.ts): eyes shut and the head dropped, still. Breathing is Sway's. */
   nap?: boolean;
   capColour?: string;
@@ -673,6 +673,7 @@ const drawAvatar = ({
       ])
     );
   };
+  const masked = capped && capColour === plains.idolMask;
   const capPeakInFront = capOnScreen !== null && capOnScreen.peakInFront;
   const bodyView: BodyView = {
     footX: foot.x,
@@ -791,10 +792,11 @@ const drawAvatar = ({
     }
     feet();
     const end = parts.length;
-    return { parts, cuts: { backArm: end, torso: end, frontArm: end, head: end, overArm: end }, ink };
+    return { parts, cuts: { behind: end, backArm: end, torso: end, frontArm: end, head: end, overArm: end }, ink };
   }
   const feetInFront = seated && facing >= 0;
   if (!feetInFront && !swim && layer !== "body") feet();
+  const grounded = parts.length;
   const chin = Math.min(0.7, ((foot.y - (head.y + hh / 2 - (hh - r * 2) * 0.25)) / up - bob) / body.height);
   const accessory = look.accessory ?? 0;
   const pack = accessory === 2 ? backpackPose(bodyView) : null;
@@ -869,23 +871,23 @@ const drawAvatar = ({
     const { fwd, up: rise } = limbs.hands[e < 0 ? 0 : 1];
     return [shoulder, at(0.4 * e + limbs.handsAcross + side * fwd * SWING_ACROSS, 0.34 + rise - facing * fwd * FORESHORTEN)] as const;
   };
-  const arms = (layer: "back" | "front" | "over") => {
+  const arms = (slot: "back" | "front" | "over") => {
     for (const e of [-1, 1]) {
       const hand = e < 0 ? move.hands.l : move.hands.r;
       const drawnIn = !hand ? "back" : move.hands.over && facing >= 0 ? "over" : move.hands.front ? "front" : "back";
-      if (drawnIn !== layer) continue;
+      if (drawnIn !== slot) continue;
       const [a, b] = arm(e);
-      parts.push(capsule(a, b, 0.14 * s + ink * 2, garden.ink, `armInk${e}${layer}`));
-      parts.push(capsule(a, b, 0.14 * s, skin, `arm${e}${layer}`));
+      parts.push(capsule(a, b, 0.14 * s + ink * 2, garden.ink, `armInk${e}${slot}`));
+      parts.push(capsule(a, b, 0.14 * s, skin, `arm${e}${slot}`));
       if (sleeves === 0) continue;
       // A sleeve over the arm from the shoulder, its hem outlined: a short one
       // to above the elbow, a long one to the wrist with a cuff.
       const along = (k: number) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
       const end = along(sleeves === 1 ? 0.36 : 0.72);
       const width = (sleeves === 1 ? 0.2 : 0.165) * s;
-      parts.push(capsule(a, end, width + ink * 2, garden.ink, `sleeveInk${e}${layer}`));
-      parts.push(capsule(a, end, width, sleeveFill, `sleeve${e}${layer}`));
-      if (sleeves === 2) parts.push(capsule(along(0.66), end, width, shade(sleeveFill, -0.16), `cuff${e}${layer}`));
+      parts.push(capsule(a, end, width + ink * 2, garden.ink, `sleeveInk${e}${slot}`));
+      parts.push(capsule(a, end, width, sleeveFill, `sleeve${e}${slot}`));
+      if (sleeves === 2) parts.push(capsule(along(0.66), end, width, shade(sleeveFill, -0.16), `cuff${e}${slot}`));
     }
   };
   const outfit = lookPart(look, "outfit");
@@ -904,9 +906,16 @@ const drawAvatar = ({
     if (hood.seam) parts.push(capsule(hood.seam.a, hood.seam.b, 0.025 * s, shade(shirt, -0.35), "hoodSeam"));
   };
   if (hood?.layer === "behind") drawHood();
-  const cuts = { backArm: parts.length, torso: 0, frontArm: 0, head: 0, overArm: 0 };
+  const cuts = { behind: grounded, backArm: parts.length, torso: 0, frontArm: 0, head: 0, overArm: 0 };
   arms("back");
   cuts.torso = parts.length;
+  if (layer === "limbs") {
+    cuts.frontArm = parts.length;
+    arms("front");
+    cuts.head = cuts.overArm = parts.length;
+    arms("over");
+    return { parts, cuts, ink };
+  }
   if (pack && !pack.over) drawBackpack("packBehind");
   // Bottoms, unless the outfit has its own (a dress, a skirt, overalls). With
   // them the top stops at the waist.
@@ -1374,7 +1383,7 @@ const drawAvatar = ({
   if (earFlower && !earFlower.front) drawEarFlower();
   if (bow && !bow.front) drawBow();
   if (hat === 3) flowerCrown("back");
-  if (capped && !capPeakInFront) peak();
+  if (capped && !masked && !capPeakInFront) peak();
   if (hat === 4) {
     brimHalf("brimBack", people.hats.sunHat, "back");
   }
@@ -1924,11 +1933,23 @@ const drawAvatar = ({
     for (const c of curlsList) if (c.front) parts.push(<Ellipse key={`curlFront${c.index}`} cx={c.at.x} cy={c.at.y} rx={0.13 * s} ry={0.13 * s} fill={hair} ink={ink * 0.7} inkColour={garden.ink} />);
   }
   if (braid && braid.front) drawBraid();
+  if (masked) {
+    for (const e of [-1, 1] as const) {
+      const fin = headPoint(onScreen, [e * 0.62, 0.92, 0]);
+      const tip = headPoint(onScreen, [e * 0.84, 1.3, 0]);
+      parts.push(capsule(fin.at, tip.at, 0.17 * s + ink * 2, garden.ink, `maskFinInk${e}`), capsule(fin.at, tip.at, 0.17 * s, plains.idolFin, `maskFin${e}`));
+    }
+  }
   if (capped) {
     parts.push(crown());
-    if (capOnScreen) ball("capButton", capOnScreen.top.x, capOnScreen.top.y + ink * 0.4, 0.045 * s, shade(capColour, -0.1));
+    if (masked) {
+      for (const e of [-1, 1] as const) {
+        const eye = headPoint(onScreen, [e * 0.34, 0.62, 0.7], 0.25);
+        if (eye.front) ball(`maskEye${e}`, eye.at.x, eye.at.y, 0.085 * s, plains.idolEye);
+      }
+    } else if (capOnScreen) ball("capButton", capOnScreen.top.x, capOnScreen.top.y + ink * 0.4, 0.045 * s, shade(capColour, -0.1));
   }
-  if (capped && capPeakInFront) peak();
+  if (capped && !masked && capPeakInFront) peak();
   if (hat === 2) {
     parts.push(beanieCrown());
     const pom = projectOnHead(onScreen, [0, 1.06, -0.16]);
@@ -2101,7 +2122,8 @@ const AvatarView = (props: AvatarProps) => {
 export const avatarLayers = (props: AvatarProps) => {
   const { parts, cuts } = drawAvatar(props);
   return {
-    behind: parts.slice(0, cuts.backArm),
+    ground: parts.slice(0, cuts.behind),
+    behind: parts.slice(cuts.behind, cuts.backArm),
     backArm: parts.slice(cuts.backArm, cuts.torso),
     torso: parts.slice(cuts.torso, cuts.frontArm),
     frontArm: parts.slice(cuts.frontArm, cuts.head),
@@ -2166,7 +2188,10 @@ export const sameAvatar = (a: AvatarProps, b: AvatarProps) =>
 
 export const Avatar = memo(AvatarView, sameAvatar);
 
-type HeldAvatar = Pick<AvatarProps, "figure" | "pose" | "look" | "t" | "seed" | "stride" | "capColour"> & { doing: Extract<Doing, { kind: "hold" }> };
+type HeldAvatar = Pick<AvatarProps, "figure" | "pose" | "look" | "t" | "seed" | "stride" | "capColour" | "layer"> & { doing: Extract<Doing, { kind: "hold" }> };
+
+/** Whether a step swings part of the body or head (a scarf's tail, a ponytail), so it isn't only moved up and down. */
+export const stepSwings = (look: Look) => look.accessory === 3 || look.hair === 7;
 
 /**
  * `avatarLayers` for someone holding something, built again only when what
@@ -2174,11 +2199,11 @@ type HeldAvatar = Pick<AvatarProps, "figure" | "pose" | "look" | "t" | "seed" | 
  * layers from one build: one build per layer cost a walking fighter four a
  * frame (Greptile on #767).
  */
-export const useAvatarLayers = ({ figure, pose, look, t, seed, stride, capColour, doing }: HeldAvatar) =>
+export const useAvatarLayers = ({ figure, pose, look, t, seed, stride, capColour, doing, layer }: HeldAvatar) =>
   useMemo(
-    () => avatarLayers({ figure, pose, look, t, seed, stride, capColour, doing }),
+    () => avatarLayers({ figure, pose, look, t, seed, stride, capColour, doing, layer }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the numbers sameAvatar compares: figure, pose, stride and doing are new objects every frame.
-    [figure.foot.x, figure.foot.y, figure.s, figure.up, figure.bob, pose.heading, pose.walking, look, t, seed, stride?.stridePhase, stride?.strideAmp, capColour, doing.hand, doing.at[0], doing.at[1], doing.front, doing.lean],
+    [figure.foot.x, figure.foot.y, figure.s, figure.up, figure.bob, pose.heading, pose.walking, look, t, seed, stride?.stridePhase, stride?.strideAmp, capColour, doing.hand, doing.at[0], doing.at[1], doing.front, doing.lean, layer],
   );
 
 const TYPING_DOTS = [0, 1, 2];

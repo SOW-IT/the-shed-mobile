@@ -3,6 +3,7 @@ import { sydneyDateTimeAnswer, type FormAnswers } from "../shared/forms";
 import { SUB_FORM_INBOXES, type FinanceData, type RiskData } from "../shared/eventRequests";
 import { api, internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
+import { linkUserProfiles } from "./userLink";
 import {
   type T,
   DAY,
@@ -276,7 +277,56 @@ describe("the event", () => {
   });
 });
 
+describe("saving a form", () => {
+  const text = async (t: T, id: Id<"eventRequests">) => (await get(t, id)).forms.marketing.answers?.keyMessage;
+  const save = (t: T, email: string, id: Id<"eventRequests">, keyMessage: string, editedFrom?: number | null) =>
+    asUser(t, email).mutation(api.eventSubForms.saveMarketing, { id, answers: { keyMessage }, submit: false, editedFrom });
+
+  test("doesn't replace a version saved after the one being edited, until asked to", async () => {
+    const t = await setup();
+    const id = await create(t);
+    const first = await save(t, ELLA, id, "Ella's", null);
+    expect(await get(t, id)).toMatchObject({ checksEditedFrom: true, forms: { marketing: { updatedAt: first } } });
+
+    vi.setSystemTime(Date.now() + 1000);
+    expect(await save(t, EVA, id, "Eva's", null)).toBeNull();
+    expect(await text(t, id)).toBe("Ella's");
+
+    const second = await save(t, EVA, id, "Eva's");
+    expect(await text(t, id)).toBe("Eva's");
+    expect(await save(t, ELLA, id, "Ella's again", first)).toBeNull();
+    expect(await save(t, EVA, id, "Eva's again", second)).toEqual(expect.any(Number));
+    expect(await text(t, id)).toBe("Eva's again");
+  });
+
+  test("a stale submit of any form sends nothing for approval", async () => {
+    const t = await setup();
+    const id = await create(t);
+    const stale = { id, submit: true, editedFrom: 1 };
+    const eva = asUser(t, EVA);
+    expect(await eva.mutation(api.eventSubForms.saveMarketing, { ...stale, answers: marketingAnswers() })).toBeNull();
+    expect(await eva.mutation(api.eventSubForms.saveRisk, { ...stale, risk: risks() })).toBeNull();
+    expect(await eva.mutation(api.eventSubForms.saveFinance, { ...stale, finance: budget(800) })).toBeNull();
+    const { forms } = await get(t, id);
+    expect([forms.marketing.status, forms.risk.status, forms.finance.status]).toEqual(["DRAFT", "DRAFT", "DRAFT"]);
+  });
+});
+
 describe("the Marketing form", () => {
+  test("a form someone sent in stays theirs when their email changes", async () => {
+    const t = await setup();
+    const id = await create(t);
+    await submitMarketing(t, id);
+    const now = "eva.new@sow.org.au";
+    await t.run(async (ctx) => {
+      const userId = await ctx.db.insert("users", { email: EVA, name: "Eva" });
+      await linkUserProfiles(ctx, userId);
+      await ctx.db.patch("users", userId, { email: now });
+      await linkUserProfiles(ctx, userId);
+    });
+    expect((await get(t, id, now)).forms.marketing).toMatchObject({ status: "PENDING", submittedBy: now });
+  });
+
   test("saves drafts, then goes to the Marketing Head with the team told", async () => {
     const t = await setup();
     const id = await create(t);
