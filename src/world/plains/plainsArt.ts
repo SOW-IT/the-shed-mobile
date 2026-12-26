@@ -22,10 +22,22 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     aspect: SNAIL_ASPECT,
     width: 0.8,
   },
+  sprout: {
+    source: require("../../../assets/images/plains/sprout.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/sprout-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 0.86,
+  },
   "blue-snail": {
     source: require("../../../assets/images/plains/lit/blue-snail.png") as ImageSourcePropType,
     dying: require("../../../assets/images/plains/lit/blue-snail-dying.png") as ImageSourcePropType,
     aspect: SNAIL_ASPECT,
+    width: 0.85,
+  },
+  ladybug: {
+    source: require("../../../assets/images/plains/ladybug.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/ladybug-dying.png") as ImageSourcePropType,
+    aspect: 1,
     width: 0.85,
   },
   "red-snail": {
@@ -34,11 +46,23 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     aspect: SNAIL_ASPECT,
     width: 0.9,
   },
+  hedgehog: {
+    source: require("../../../assets/images/plains/hedgehog.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/hedgehog-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 0.95,
+  },
   stump: {
     source: require("../../../assets/images/plains/stump.png") as ImageSourcePropType,
     dying: require("../../../assets/images/plains/stump-dying.png") as ImageSourcePropType,
     aspect: 1,
     width: 1.05,
+  },
+  "leaf-pile": {
+    source: require("../../../assets/images/plains/leaf-pile.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/leaf-pile-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.3,
   },
   mushroom: {
     source: require("../../../assets/images/plains/mushroom.png") as ImageSourcePropType,
@@ -511,6 +535,10 @@ export const SPOIL_ASPECT = 139 / 160;
 
 export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
   "green-snail-shell": require("../../../assets/images/plains/green-snail-shell.png") as ImageSourcePropType,
+  "sprout-leaf": require("../../../assets/images/plains/sprout-leaf.png") as ImageSourcePropType,
+  "spotted-wing": require("../../../assets/images/plains/spotted-wing.png") as ImageSourcePropType,
+  "hedgehog-quill": require("../../../assets/images/plains/hedgehog-quill.png") as ImageSourcePropType,
+  "autumn-leaf": require("../../../assets/images/plains/autumn-leaf.png") as ImageSourcePropType,
   "blue-snail-shell": require("../../../assets/images/plains/blue-snail-shell.png") as ImageSourcePropType,
   "red-snail-shell": require("../../../assets/images/plains/red-snail-shell.png") as ImageSourcePropType,
   "tree-branch": require("../../../assets/images/plains/tree-branch.png") as ImageSourcePropType,

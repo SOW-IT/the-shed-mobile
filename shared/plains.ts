@@ -201,7 +201,7 @@ export const monsterCount = (people: number, ground = 1) => {
   return Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * there, 2 + 3 * there) * ground));
 };
 
-type ListedKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "suitcase-mimic" | "clockwork-porter" | "fuse-sprite" | "cloud-lamb" | "sky-ray" | "thunderhead" | "runaway-engine" | "idol-slam" | "idol-sweep" | "idol-fire" | "idol-frost" | "idol-mend" | "idol-call" | "temple-idol" | "temple-idol-angry" | "cellar-kettle" | "quarry-lantern" | "quarry-lantern-blue" | "blossom-hare" | "stray-kite" | "lantern-keeper" | "drum-panda" | "tile-gecko" | "petal-mantis" | "paper-dragon";
+type ListedKind = "green-snail" | "sprout" | "blue-snail" | "ladybug" | "red-snail" | "hedgehog" | "stump" | "leaf-pile" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "suitcase-mimic" | "clockwork-porter" | "fuse-sprite" | "cloud-lamb" | "sky-ray" | "thunderhead" | "runaway-engine" | "idol-slam" | "idol-sweep" | "idol-fire" | "idol-frost" | "idol-mend" | "idol-call" | "temple-idol" | "temple-idol-angry" | "cellar-kettle" | "quarry-lantern" | "quarry-lantern-blue" | "blossom-hare" | "stray-kite" | "lantern-keeper" | "drum-panda" | "tile-gecko" | "petal-mantis" | "paper-dragon";
 /** Every ordinary monster a mini boss is a big version of (`MINI_BOSSES`), one for each map. */
 type MiniOf = "green-snail" | "blue-snail" | "slime" | "horned-mushroom" | "pig" | "lobster" | "deer" | "boar" | "skeleton" | "mummy" | "mountain-goat" | "wolf" | "scorpion" | "vulture" | "glow-worm" | "pale-newt" | "boulder-bug" | "tunnel-rat" | "lamp-moth" | "track-cricket" | "cloud-lamb" | "blossom-hare" | "lantern-keeper" | "drum-panda";
 export type MiniKind = `big-${MiniOf}`;
@@ -275,8 +275,8 @@ export const STOMP_RADIUS = 2.4;
  */
 type StompSpec = { windupMs: number; radius: number; triggerRange: number; damage: { min: number; max: number }; knockback: number; gapMs: { min: number; max: number }; again?: { windupMs: number; /** The second beat hits this band round it, not the ring: step in after the first (the drum panda). */ band?: { inner: number; outer: number } }; /** It springs this far back, away from whoever it chases, once it has landed (the blossom hare). */ springs?: number };
 export const classQuestExp = () => Math.round(questBar(10) / 2);
-export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket" | "moth-dust" | "eel-fin" | "cricket-wing" | "rusty-segment" | "odd-boot" | "brass-cog" | "spark-coil" | "cloud-wool" | "silver-fin" | "bottled-thunder" | "engine-whistle" | "blossom-tuft" | "kite-ribbon" | "lantern-wick" | "drum-skin" | "roof-tile" | "petal-blade";
-type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float" | "scurry" | "flutter" | "march" | "zip" | "waddle" | "rock" | "sway" | "clatter";
+export type SpoilId = "green-snail-shell" | "sprout-leaf" | "blue-snail-shell" | "spotted-wing" | "red-snail-shell" | "hedgehog-quill" | "tree-branch" | "autumn-leaf" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket" | "moth-dust" | "eel-fin" | "cricket-wing" | "rusty-segment" | "odd-boot" | "brass-cog" | "spark-coil" | "cloud-wool" | "silver-fin" | "bottled-thunder" | "engine-whistle" | "blossom-tuft" | "kite-ribbon" | "lantern-wick" | "drum-skin" | "roof-tile" | "petal-blade";
+type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float" | "scurry" | "flutter" | "march" | "zip" | "waddle" | "rock" | "sway" | "clatter" | "toddle" | "patter" | "bustle" | "gust";
 
 /**
  * A monster's special move (Daniel, 6 Dec, Q83 and Q84): it stops for `windupMs` with a red mark on the ground where
@@ -710,6 +710,18 @@ const LISTED_BEFORE: Record<ListedKind, MonsterSpec> = {
     spoil: { id: "green-snail-shell", chance: 0.015 },
     gait: "glide",
   },
+  sprout: {
+    name: "Sprout",
+    plural: "sprouts",
+    level: 2,
+    hp: 36,
+    touch: { min: 9, max: 11 },
+    exp: monsterExp(2),
+    wanderSpeed: WALK_SPEED * 0.4,
+    chaseSpeed: WALK_SPEED * 0.56,
+    spoil: { id: "sprout-leaf", chance: 0.0125 },
+    gait: "toddle",
+  },
   "blue-snail": {
     name: "Blue snail",
     plural: "blue snails",
@@ -721,6 +733,18 @@ const LISTED_BEFORE: Record<ListedKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.58,
     spoil: { id: "blue-snail-shell", chance: 0.0125 },
     gait: "glide",
+  },
+  ladybug: {
+    name: "Ladybug",
+    plural: "ladybugs",
+    level: 4,
+    hp: 56,
+    touch: { min: 13, max: 15 },
+    exp: monsterExp(4),
+    wanderSpeed: WALK_SPEED * 0.42,
+    chaseSpeed: WALK_SPEED * 0.58,
+    spoil: { id: "spotted-wing", chance: 0.0125 },
+    gait: "patter",
   },
   "red-snail": {
     name: "Red snail",
@@ -734,6 +758,18 @@ const LISTED_BEFORE: Record<ListedKind, MonsterSpec> = {
     spoil: { id: "red-snail-shell", chance: 0.016 },
     gait: "glide",
   },
+  hedgehog: {
+    name: "Hedgehog",
+    plural: "hedgehogs",
+    level: 6,
+    hp: 88,
+    touch: { min: 17, max: 21 },
+    exp: monsterExp(6),
+    wanderSpeed: WALK_SPEED * 0.42,
+    chaseSpeed: WALK_SPEED * 0.58,
+    spoil: { id: "hedgehog-quill", chance: 0.016 },
+    gait: "bustle",
+  },
   stump: {
     name: "Stump",
     plural: "stumps",
@@ -745,6 +781,18 @@ const LISTED_BEFORE: Record<ListedKind, MonsterSpec> = {
     chaseSpeed: WALK_SPEED * 0.42,
     spoil: { id: "tree-branch", chance: 0.02 },
     gait: "glide",
+  },
+  "leaf-pile": {
+    name: "Leaf pile",
+    plural: "leaf piles",
+    level: 8,
+    hp: 141,
+    touch: { min: 22, max: 26 },
+    exp: monsterExp(8),
+    wanderSpeed: WALK_SPEED * 0.3,
+    chaseSpeed: WALK_SPEED * 0.44,
+    spoil: { id: "autumn-leaf", chance: 0.02 },
+    gait: "gust",
   },
   mushroom: {
     name: "Mushroom",
@@ -1907,8 +1955,12 @@ export const supports = (version: string | undefined, capability: PlainsCapabili
 };
 
 /** The monsters a phone can't draw: those newer than its version, and the bosses and mini bosses it didn't say it knows in its hello. */
-export const unseenBy = (version: string | undefined, saysBosses = false, saysMinis = false): MonsterKind[] =>
-  (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => !supports(version, kind) || (!saysBosses && SAID_BOSSES.includes(kind)) || (!saysMinis && isMiniKind(kind)));
+export const MONSTER_SET = 1;
+const MONSTER_SETS: Partial<Record<MonsterKind, number>> = { sprout: 1, ladybug: 1, hedgehog: 1, "leaf-pile": 1 };
+export const SET_KINDS = Object.keys(MONSTER_SETS) as MonsterKind[];
+export const monsterSetOf = (kind: MonsterKind) => MONSTER_SETS[kind] ?? 0;
+export const unseenBy = (version: string | undefined, saysBosses = false, saysMinis = false, monsterSet = 0): MonsterKind[] =>
+  (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => !supports(version, kind) || (!saysBosses && SAID_BOSSES.includes(kind)) || (!saysMinis && isMiniKind(kind)) || monsterSetOf(kind) > monsterSet);
 
 const fightsWith = (f: Pick<Fighter, "unseen">, m: Pick<Monster, "kind">) => !f.unseen?.includes(m.kind);
 /** Whether `f` can hit `m` now: a monster they fight, and not under ground. */
@@ -1964,6 +2016,19 @@ const CLATTER_MS = 1400;
 const CLATTER_ON = 0.5;
 const CLATTER_HOPS = 4;
 const CLATTER_RATTLE = 7;
+const TODDLE_MS = 900;
+const TODDLE_LEAN = 6;
+const PATTER_MS = 1500;
+const PATTER_ON = 0.6;
+const PATTER_STEPS = 6;
+const PATTER_SHAKE = 2.5;
+const BUSTLE_MS = 1100;
+const BUSTLE_ON = 0.75;
+const BUSTLE_BOBS = 5;
+const GUST_MS = 2000;
+const GUST_ON = 0.35;
+const GUST_PUFF = 0.6;
+const GUST_LEAN = 9;
 
 const gaitPhase = (period: number, id: number, now: number) => (((now + id * 173) % period) + period) % period / period;
 
@@ -1989,6 +2054,9 @@ export const gaitPace = (kind: MonsterKind, id: number, now: number) => {
   if (gait === "rock") return 1 - Math.cos(4 * Math.PI * gaitPhase(ROCK_MS, id, now));
   if (gait === "sway") return gaitPhase(SWAY_MS, id, now) >= SWAY_GLIDE ? 1 / (1 - SWAY_GLIDE) : 0;
   if (gait === "clatter") return gaitPhase(CLATTER_MS, id, now) < CLATTER_ON ? 1 / CLATTER_ON : 0;
+  if (gait === "patter") return gaitPhase(PATTER_MS, id, now) < PATTER_ON ? 1 / PATTER_ON : 0;
+  if (gait === "bustle") return gaitPhase(BUSTLE_MS, id, now) < BUSTLE_ON ? 1 / BUSTLE_ON : 0;
+  if (gait === "gust") return gaitPhase(GUST_MS, id, now) < GUST_ON ? 1 / GUST_ON : 0;
   if (gait === "scurry") {
     const phase = gaitPhase(SCURRY_MS, id, now);
     return SCURRY_DASHES.some(([from, to]) => phase >= from && phase < to) ? 1 / SCURRY_ON : 0;
@@ -2028,6 +2096,15 @@ export const gaitLift = (kind: MonsterKind, id: number, now: number) => {
     const phase = gaitPhase(CLATTER_MS, id, now);
     return phase < CLATTER_ON ? Math.abs(Math.sin((CLATTER_HOPS * Math.PI * phase) / CLATTER_ON)) : 0;
   }
+  if (gait === "toddle") return Math.abs(Math.sin(2 * Math.PI * gaitPhase(TODDLE_MS, id, now)));
+  if (gait === "bustle") {
+    const phase = gaitPhase(BUSTLE_MS, id, now);
+    return phase < BUSTLE_ON ? Math.abs(Math.sin((BUSTLE_BOBS * Math.PI * phase) / BUSTLE_ON)) : 0;
+  }
+  if (gait === "gust") {
+    const phase = gaitPhase(GUST_MS, id, now);
+    return phase < GUST_ON ? GUST_PUFF * Math.sin((Math.PI * phase) / GUST_ON) : 0;
+  }
   return gait === "inch" ? inchStretch(id, now) : 0;
 };
 
@@ -2050,6 +2127,15 @@ export const gaitTilt = (kind: MonsterKind, id: number, now: number) => {
     const phase = gaitPhase(CLATTER_MS, id, now);
     return phase < CLATTER_ON ? CLATTER_RATTLE * Math.sin((CLATTER_HOPS * Math.PI * phase) / CLATTER_ON) : 0;
   }
+  if (gait === "toddle") return TODDLE_LEAN * Math.sin(2 * Math.PI * gaitPhase(TODDLE_MS, id, now));
+  if (gait === "patter") {
+    const phase = gaitPhase(PATTER_MS, id, now);
+    return phase < PATTER_ON ? PATTER_SHAKE * Math.sin((2 * PATTER_STEPS * Math.PI * phase) / PATTER_ON) : 0;
+  }
+  if (gait === "gust") {
+    const phase = gaitPhase(GUST_MS, id, now);
+    return phase < GUST_ON ? -GUST_LEAN * Math.sin((Math.PI * phase) / GUST_ON) : 0;
+  }
   if (gait === "sway") {
     const phase = gaitPhase(SWAY_MS, id, now);
     return phase < SWAY_GLIDE ? SWAY_TILT * Math.sin((4 * Math.PI * phase) / SWAY_GLIDE) : 0;
@@ -2066,9 +2152,13 @@ export const facesCamera = (kind: MonsterKind) => MONSTERS[kind].gait === "scutt
 
 export const SPOILS: Record<SpoilId, { name: string }> = {
   "green-snail-shell": { name: "Green snail shell" },
+  "sprout-leaf": { name: "Sprout leaf" },
   "blue-snail-shell": { name: "Blue snail shell" },
+  "spotted-wing": { name: "Spotted wing" },
   "red-snail-shell": { name: "Red snail shell" },
+  "hedgehog-quill": { name: "Hedgehog quill" },
   "tree-branch": { name: "Tree branch" },
+  "autumn-leaf": { name: "Autumn leaf" },
   "mushroom-cap": { name: "Mushroom cap" },
   "slime-gel": { name: "Slime gel" },
   "mushroom-horn": { name: "Mushroom horn" },
@@ -2527,7 +2617,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Plains 1",
     layout: FIRST_LAYOUT,
     recommended: [1, 3],
-    monsters: ["green-snail"],
+    monsters: ["green-snail", "green-snail", "green-snail", "green-snail", "sprout"],
     start: { x: -9.4, z: 6.4 },
     portals: [
       { to: "garden", ...NEAR_GATE, title: "The Garden" },
@@ -2541,7 +2631,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Plains 2",
     layout: LONG_MEADOW.layout,
     recommended: [3, 6],
-    monsters: ["blue-snail", "blue-snail", "red-snail"],
+    monsters: ["blue-snail", "blue-snail", "blue-snail", "blue-snail", "ladybug", "red-snail", "red-snail", "hedgehog"],
     start: { x: -12.5, z: -1.5 },
     portals: [
       { to: "plains1", ...LONG_MEADOW.at(0.8, 6.5), side: "W", title: "The Plains 1" },
@@ -2555,7 +2645,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Plains 3",
     layout: SNAIL_HOLLOW.layout,
     recommended: [6, 9],
-    monsters: ["red-snail", "stump", "stump"],
+    monsters: ["red-snail", "red-snail", "stump", "stump", "stump", "stump", "leaf-pile"],
     start: { x: -10.5, z: -2 },
     portals: [
       { to: "plains2", ...SNAIL_HOLLOW.at(0.8, 6), side: "W", title: "The Plains 2" },
@@ -4138,8 +4228,7 @@ const LEAST_OF_A_KIND = 2;
  * rounded by largest remainder, ties to the kind listed first. Where that leaves a kind under LEAST_OF_A_KIND, it takes
  * places from the kind with the most.
  */
-export const monsterShares = (map: PlainsMap, want: number): Map<MonsterKind, number> => {
-  const listed = PLAINS[map].monsters;
+export const monsterShares = (map: PlainsMap, want: number, listed: readonly MonsterKind[] = PLAINS[map].monsters): Map<MonsterKind, number> => {
   const weights = new Map<MonsterKind, number>();
   for (const kind of listed) weights.set(kind, (weights.get(kind) ?? 0) + 1);
   const exact = [...weights].map(([kind, weight]) => ({ kind, exact: (want * weight) / listed.length }));
@@ -4151,9 +4240,13 @@ export const monsterShares = (map: PlainsMap, want: number): Map<MonsterKind, nu
     shares.set(kind, (shares.get(kind) ?? 0) + 1);
     left--;
   }
-  const least = Math.min(LEAST_OF_A_KIND, Math.floor(want / shares.size));
+  const asked = new Set(questsOn(map).flatMap((id) => questTargets(id).map(([kind]) => kind)));
+  const unasked = [...shares.keys()].filter((kind) => !asked.has(kind)).length;
+  const evenly = Math.floor(want / shares.size);
+  const askedLeast = Math.max(evenly, Math.min(LEAST_OF_A_KIND, Math.floor((want - unasked) / Math.max(1, shares.size - unasked))));
+  const leastOf = (kind: MonsterKind) => (asked.has(kind) ? Math.min(LEAST_OF_A_KIND, askedLeast) : Math.min(1, evenly));
   for (const kind of shares.keys()) {
-    while ((shares.get(kind) ?? 0) < least) {
+    while ((shares.get(kind) ?? 0) < leastOf(kind)) {
       const [most, count] = [...shares].reduce((a, b) => (b[1] > a[1] ? b : a));
       shares.set(most, count - 1);
       shares.set(kind, (shares.get(kind) ?? 0) + 1);
@@ -4164,9 +4257,10 @@ export const monsterShares = (map: PlainsMap, want: number): Map<MonsterKind, nu
 
 /** Each regular kind's count: alive, plus owed respawns not yet due. */
 const kindsHeld = (field: Field) => {
+  const fought = foughtHere(field);
   const held = new Map<MonsterKind, number>();
-  for (const m of field.monsters) if (listedKind(m.kind)) held.set(m.kind, (held.get(m.kind) ?? 0) + 1);
-  for (const kind of field.owed) held.set(kind, (held.get(kind) ?? 0) + 1);
+  for (const m of field.monsters) if (listedKind(m.kind) && fought(m.kind)) held.set(m.kind, (held.get(m.kind) ?? 0) + 1);
+  for (const kind of field.owed) if (fought(kind)) held.set(kind, (held.get(kind) ?? 0) + 1);
   return held;
 };
 
@@ -4180,10 +4274,13 @@ export const monstersFor = (map: PlainsMap, people: number) => Math.max(new Set(
 const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monstersFor(field.map, Object.keys(field.fighters).length) : 0);
 
 const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind => {
-  const shares = monsterShares(field.map, monstersWanted(field));
+  const fought = foughtHere(field);
+  const listed = PLAINS[field.map].monsters;
+  const foughtListed = listed.filter(fought);
+  const shares = monsterShares(field.map, monstersWanted(field), foughtListed.length === listed.length || foughtListed.length === 0 ? listed : foughtListed);
   const held = kindsHeld(field);
   if (owed !== undefined && (held.get(owed) ?? 0) < (shares.get(owed) ?? 0)) return owed;
-  let best = PLAINS[field.map].monsters[0];
+  let best = [...shares.keys()][0] ?? listed[0];
   let bestShort = -Infinity;
   for (const [kind, share] of shares) {
     const short = share - (held.get(kind) ?? 0);
@@ -4501,7 +4598,14 @@ export const removeFighter = (field: Field, id: string) => {
 
 /** A map's listed monsters: not its boss or mini boss, nor a drain's eel, which comes back to its own grate (`fillDrains`). */
 const listedKind = (kind: MonsterKind) => !isBossKind(kind) && !isMiniKind(kind) && MONSTERS[kind].drain === undefined;
-const regularMonsterCount = (field: Field) => field.monsters.filter((m) => listedKind(m.kind)).length;
+const foughtHere = (field: Field) => {
+  const here = Object.values(field.fighters);
+  return (kind: MonsterKind) => here.length === 0 || here.some((f) => fightsWith(f, { kind }));
+};
+const regularMonsterCount = (field: Field) => {
+  const fought = foughtHere(field);
+  return field.monsters.filter((m) => listedKind(m.kind) && fought(m.kind)).length;
+};
 
 const fillMonsters = (field: Field) => {
   const want = monstersWanted(field);
@@ -6519,7 +6623,7 @@ const thornsBack = (field: Field, events: FieldEvent[]) => {
 /** War Cry: every monster within `radius`, a boss too, turns on the Warrior and stays on them until `until`. */
 const turnOnMe = (field: Field, f: Fighter, at: Spot, radius: number, until: number) => {
   for (const m of field.monsters) {
-    if (spawning(field, m) || Math.hypot(m.x - at.x, m.z - at.z) > radius) continue;
+    if (spawning(field, m) || !fightsWith(f, m) || Math.hypot(m.x - at.x, m.z - at.z) > radius) continue;
     delete m.lost;
     const starts = m.chasing !== f.id;
     m.chasing = f.id;
@@ -8711,7 +8815,7 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     for (let i = 0; i < due.length; i++) {
       const owed = field.owed.shift();
       if (regularMonsterCount(field) < want) spawn(field, owed);
-      else if (owed !== undefined && Object.keys(field.fighters).length < FULL_FROM && !field.monsters.some((m) => m.kind === owed)) spawn(field, owed, true);
+      else if (owed !== undefined && Object.keys(field.fighters).length < FULL_FROM && foughtHere(field)(owed) && !field.monsters.some((m) => m.kind === owed)) spawn(field, owed, true);
     }
   }
   fillMonsters(field);

@@ -38,7 +38,7 @@ const basicHit = (level: number, build: Build) => {
 const LOBSTER_HITS = { mage: 2.1, archer: 2.1, rogue: 2.3, warrior: 1.6 };
 /** Every monster's HP as it was on 23 Dec 2026, before the weapons got stronger (Daniel: "let monster stay the same"). */
 const HP_ON_23_DEC: Partial<Record<Exclude<MonsterKind, MiniKind>, number>> = {
-  "green-snail": 24, "blue-snail": 58, "red-snail": 109, stump: 191, mushroom: 341, slime: 455,
+  "green-snail": 24, sprout: 42, "blue-snail": 58, ladybug: 79, hedgehog: 139, "leaf-pile": 263, "red-snail": 109, stump: 191, mushroom: 341, slime: 455,
   "horned-mushroom": 558, "blue-slime": 798, monkey: 1096, snake: 1470, crab: 670, pig: 837, "ribboned-pig": 954,
   lobster: 1141, deer: 1626, boar: 2295, hawk: 1698, bull: 3927, "giant-snail": 2027, "giant-monkey": 16817,
   "giant-bull": 33786, bat: 2711, skeleton: 3118, mummy: 4597, "stone-golem": 6135, "golem-king": 53950,

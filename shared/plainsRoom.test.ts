@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { MAX_LEVEL, acceptClaim, advance, MINI_FIRST_MS, setParty, hpKnownBefore, MONSTERS_BEFORE, moveLasts, moveSpecFor, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, levelToEnter, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
+import { MAX_LEVEL, acceptClaim, advance, MINI_FIRST_MS, MONSTER_SET, SET_KINDS, setParty, hpKnownBefore, MONSTERS_BEFORE, moveLasts, moveSpecFor, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, levelToEnter, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION, JOB_BASICS, rallyOf, starfallMarks } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
@@ -2462,7 +2462,7 @@ describe("monster HP bars, on the states the room sends (Daniel, 18 Dec 2026: th
     ];
     for (const { conn, appVersion } of phones) {
       room.open(conn);
-      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion, delta: true, bosses: true, minis: true, layout: layoutRound("plains1") }));
+      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion, delta: true, bosses: true, minis: true, monsterSet: MONSTER_SET, layout: layoutRound("plains1") }));
     }
     step(1);
     const kinds = Object.keys(MONSTERS) as MonsterKind[];
@@ -3837,6 +3837,61 @@ test("a phone that doesn't know the dungeon prizes is shown gear it does know in
   expect(gearSentTo("winner", "winner")).toMatchObject({ helmet: "idol-mask", body: "lamplighters-coat" });
   expect(gearSentTo("old", "winner")).toMatchObject({ sword: "steel-sword", helmet: "runed-helmet", body: "dragonscale-plate" });
   expect(gearSentTo("old", "old")).toMatchObject({ helmet: "runed-helmet", body: null });
+});
+
+describe("the new monsters of The Plains 1 to 3 and a phone from before them", () => {
+  const RELEASED = { bosses: true, minis: true, flyers: true, calmMountains: true, prizes: true, upgrades: true, upgradeSet: 1, delta: true, party: true };
+  const helloWith = (userId: string, said: Record<string, unknown>) => JSON.stringify({ t: "hello", token: `ok:${userId}`, appVersion: CLASS_MIN_APP_VERSION, layout: layoutRound("plains1"), ...RELEASED, ...said });
+  const messagesTo = (sent: readonly { conn: string; message: ServerMessage }[], conn: string) => sent.filter((s) => s.conn === conn).map((s) => s.message);
+
+  test("a phone that doesn't say the set joins The Plains 1 as before, is never sent a sprout, can't hit one and is never hurt by one", async () => {
+    const { room, sent, step, field, closed } = setup({ map: "plains1", joined: (id) => ({ name: id, look: LOOK, level: 2, exp: 0, batch: 0, spoils: {} }) });
+    for (const [conn, said] of [["fresh", { monsterSet: MONSTER_SET }], ["old", {}]] as const) {
+      room.open(conn);
+      await room.message(conn, helloWith(conn, said));
+    }
+    expect(closed).toEqual([]);
+    const ping = (steps: number) => {
+      for (let i = 0; i < steps; i++) {
+        for (const conn of ["fresh", "old"]) void room.message(conn, JSON.stringify({ t: "still here" }));
+        step(1);
+      }
+    };
+    ping(2);
+    const sprout = field().monsters.find((m) => m.kind === "sprout");
+    if (!sprout) throw new Error("a sprout is on The Plains 1");
+    const { fresh, old } = field().fighters;
+    expect(old.unseen).toEqual(expect.arrayContaining(SET_KINDS));
+    expect(fresh.unseen?.some((kind) => SET_KINDS.includes(kind))).toBe(false);
+    field().monsters = [sprout];
+    field().respawns = [];
+    field().owed = [];
+    Object.assign(fresh, { x: sprout.x + 3, z: sprout.z, hp: 1_000_000 });
+    const hp = old.hp;
+    for (let i = 0; i < 80; i++) {
+      Object.assign(old, { x: sprout.x, z: sprout.z - 0.6, heading: 0 });
+      Object.assign(sprout, { chasing: "old" });
+      old.input.attack = true;
+      ping(1);
+    }
+    expect(old.hp).toBe(hp);
+    expect(sprout.hp).toBe(MONSTERS.sprout.hp);
+    expect(JSON.stringify(messagesTo(sent, "fresh"))).toContain("sprout");
+    expect(JSON.stringify(messagesTo(sent, "old"))).not.toContain("sprout");
+  });
+
+  test("an older phone is never told a spoil only the new monsters drop, a party mate's or its own", () => {
+    const spoils: FieldEvent[] = SET_KINDS.map((kind) => ({ kind: "spoil", item: MONSTERS[kind].spoil.id, to: "old", x: 0, z: 0 }));
+    const shell: FieldEvent = { kind: "spoil", item: "green-snail-shell", to: "old", x: 0, z: 0 };
+    const state = { t: "state" as const, now: 0, fighters: [], monsters: [], events: [...spoils, shell] };
+    const before = (_version: string | undefined, capability: string) => !SET_KINDS.some((kind) => kind === capability);
+    expect(filterStateFor(CLASS_MIN_APP_VERSION, state, new Map(), before, undefined, "old").events).toEqual([shell]);
+    expect(filterStateFor(CLASS_MIN_APP_VERSION, state, new Map(), () => true, undefined, "old").events).toEqual([...spoils, shell]);
+  });
+
+  test("The Plains 1 to 3 keep their drawings, so no phone is asked to update to go in", () => {
+    expect((["plains1", "plains2", "plains3"] as const).map(layoutRound)).toEqual([0, 1, 2]);
+  });
 });
 
 describe("mini bosses and a phone from before them (Fable on #1069)", () => {

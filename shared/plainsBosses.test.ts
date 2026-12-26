@@ -27,6 +27,7 @@ import {
   newField,
   newFighter,
   PLAINS,
+  MONSTER_SET,
   SAID_BOSSES,
   SPAWN_MS,
   starMarks,
@@ -285,8 +286,8 @@ describe("the Giant Monkey and the Giant Bull (Daniel, 9 Dec 2026)", () => {
   });
 
   test("only phones that say so in their hello see the new bosses, and they never hurt the others", async () => {
-    expect(unseenBy("2.17.0", false, true)).toEqual([...SAID_BOSSES]);
-    expect(unseenBy("2.17.0", true, true)).toEqual([]);
+    expect(unseenBy("2.17.0", false, true, MONSTER_SET)).toEqual([...SAID_BOSSES]);
+    expect(unseenBy("2.17.0", true, true, MONSTER_SET)).toEqual([]);
     let clock = 1_000_000;
     const timers = new Map<number, () => void>();
     let nextTimer = 1;
@@ -309,9 +310,9 @@ describe("the Giant Monkey and the Giant Bull (Daniel, 9 Dec 2026)", () => {
     });
     room.open("says");
     // Both say The Forest 3's layout round, or the room turns them away; it shows the bosses on `bosses` alone.
-    await room.message("says", JSON.stringify({ t: "hello", token: "ok:says", appVersion: "2.17.0", bosses: true, layout: layoutRound("forest3") }));
+    await room.message("says", JSON.stringify({ t: "hello", token: "ok:says", appVersion: "2.17.0", bosses: true, monsterSet: MONSTER_SET, layout: layoutRound("forest3") }));
     room.open("quiet");
-    await room.message("quiet", JSON.stringify({ t: "hello", token: "ok:quiet", appVersion: "2.17.0", layout: layoutRound("forest3") }));
+    await room.message("quiet", JSON.stringify({ t: "hello", token: "ok:quiet", appVersion: "2.17.0", monsterSet: MONSTER_SET, layout: layoutRound("forest3") }));
     const field = room.current;
     if (!field) throw new Error("expected field");
     expect(field.fighters.says.unseen?.filter((kind) => !isMiniKind(kind))).toEqual([]);
