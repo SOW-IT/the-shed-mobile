@@ -189,6 +189,9 @@ describe("planCiVerify", () => {
     const ci = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
     expect([...ci.matchAll(/^ {4}- cron: "([^"]+)"$/gm)].map(([, cron]) => cron)).toEqual(["23 5,17 * * *"]);
     expect(ci).toContain("        id: verify\n        if: github.event_name == 'pull_request' || github.event_name == 'schedule'\n");
+    const planStep = ci.slice(ci.indexOf("        id: verify\n"), ci.indexOf("\n  sweep:\n"));
+    expect(planStep).toContain("          PLAN_ARGS: ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '--every-check' }}\n");
+    expect(planStep).toContain("          node scripts/verify-ci.mjs plan $PLAN_ARGS\n");
     expect(ci).toContain("    needs: [plan, verify-shard]\n    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'schedule') }}\n");
     const shardJob = ci.slice(ci.indexOf("\n  verify-shard:\n"), ci.indexOf("\n  verify-web:\n"));
     const detach = shardJob.indexOf("if: github.event_name == 'schedule'\n        run: git checkout --detach\n");
