@@ -5,13 +5,13 @@ import { Asset } from "expo-asset";
 import { webStyle } from "@/lib/webOnly";
 import { artOf, type MonsterKind, type PlainsMap } from "@shared/plains";
 import { plains as colours } from "../palette";
-import { gatedFrames, perFrame, sameEntries, useFrame, type Frames } from "./frames";
+import { gatedFrames, newFrames, perFrame, sameEntries, useFrame, type Frames } from "./frames";
 import { Loop, useLoopClock, type LoopTime } from "./Loop";
 import { loopSteps } from "./loopSteps";
 import { lightingOf, type Lighting } from "./lighting";
-import { bodiesOf, drawnBody, pictureLoader } from "./litBodies";
+import { drawnBody, lastCome, pictureLoader, picturesOf } from "./litBodies";
 import { litMonster, MAP_MOODS, type MapMood, type MoodArt } from "./mapMoods";
-import { hazeAt, leftAfter, litBy, mostCut, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, steadyEdge, type Cut, type LitEdge } from "./moodLight";
+import { hazeAt, leftAfter, litBy, mostCut, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, steadyEdge, type Cut, type LitEdge, type MoodTint } from "./moodLight";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";
 
@@ -30,9 +30,9 @@ export const useDusk = () => useMood()?.art.dusk ?? false;
 /**
  * `calm`: the battery saver or reduced motion, which go without the near air and the spells' light. A phone whose UI
  * thread falls behind while `watching` gives up the same, one at a time, and gets them back once it keeps up.
+ * `art`: how the map is lit, for the test page to change.
  */
-export const useMapMood = (map: PlainsMap, frames: Frames<FieldView>, calm: boolean, watching = true): Mood | null => {
-  const art = MAP_MOODS[map];
+export const useMapMood = (map: PlainsMap, frames: Frames<FieldView>, calm: boolean, watching = true, art = MAP_MOODS[map]): Mood | null => {
   const [cut, setCut] = useState<Cut>(0);
   const [everCut, setEverCut] = useState(false);
   const air = art?.air?.name ?? null;
@@ -122,11 +122,14 @@ const bodies = pictureLoader((picture: ImageSourcePropType) => {
 export const useLitBody = (art: MoodArt | undefined, wanted: ImageSourcePropType) => {
   const [last, setLast] = useState(wanted);
   const waits = Platform.OS === "web" && art !== undefined;
+  // Followed at each change, not only when one loads: a bird that turned and then took off kept the side from before it turned.
+  const shown = waits ? lastCome(wanted, last, bodies.has) : last;
+  if (shown !== last) setLast(shown);
   useEffect(() => {
-    if (waits) for (const picture of bodiesOf(art)) void bodies.load(picture);
+    if (waits) for (const picture of picturesOf(art)) void bodies.load(picture);
   }, [waits, art]);
   useEffect(() => {
-    if (!waits || bodies.has(wanted)) return;
+    if (!waits || shown === wanted) return;
     let here = true;
     void bodies.load(wanted).then(() => {
       if (here) setLast(wanted);
@@ -134,8 +137,8 @@ export const useLitBody = (art: MoodArt | undefined, wanted: ImageSourcePropType
     return () => {
       here = false;
     };
-  }, [waits, wanted]);
-  return waits ? drawnBody(wanted, last, bodies.has) : wanted;
+  }, [waits, wanted, shown]);
+  return waits ? drawnBody(wanted, shown, bodies.has) : wanted;
 };
 
 const EDGE_GLOW = 0.85;
@@ -148,10 +151,21 @@ const EDGE_GLOW = 0.85;
 export const MonsterLight = memo(function MonsterLight({ mood, id, art, right, flying }: { mood: Mood; id: number; art: MoodArt; right: boolean; flying: boolean }) {
   const steady = useMemo(() => steadyEdge(), []);
   const lit = useFrame<FieldView, LitEdge | null>(mood.slowFrames, (view) => (view ? steady(mood.lighting(view).monsters.get(id) ?? null, view.now) : null));
-  if (!lit) return null;
-  const mask = ((flying ? art.flying : undefined) ?? art.standing).lit[pictureSide(lit.side, right)];
-  return <Silhouette source={mask} colour={colours.moodTints[lit.tint]} style={[styles.fill, styles.lit]} testID="plains-mood-lit" />;
+  const [tint, setTint] = useState<MoodTint | null>(null);
+  if (lit && lit.tint !== tint) setTint(lit.tint);
+  if (tint === null) return null;
+  const masks = ((flying ? art.flying : undefined) ?? art.standing).lit;
+  const shown = lit ? pictureSide(lit.side, right) : null;
+  return (
+    <>
+      {SIDES.map((side) => (
+        <Silhouette key={side} source={masks[side]} colour={colours.moodTints[tint]} style={[styles.fill, side === shown ? styles.lit : styles.unlit]} testID={side === shown ? "plains-mood-lit" : undefined} />
+      ))}
+    </>
+  );
 });
+
+const SIDES = ["left", "right"] as const;
 
 /** A picture's shape in one colour. The web's `Image` loads each new picture through a few renders and colours it with a filter, painted again whenever anything moves over it, so there it is a plain box cut to the shape. */
 const Silhouette = ({ source, colour, style, testID }: { source: ImageSourcePropType; colour: string; style: StyleProp<ImageStyle>; testID?: string }) => {
@@ -174,31 +188,31 @@ const rimStyle = (rim: Rim, k: number, sun: string): ViewStyle | null => {
   return { shadowColor: colour, shadowOffset: { width: x, height: y }, shadowOpacity: 1, shadowRadius: 0.4 };
 };
 
-type Edged = { id: string; k: number; style: StyleProp<ViewStyle>; testID?: string; children: ReactNode };
+type Edged = { mood: Mood | null; id: string; k: number; style: StyleProp<ViewStyle>; testID?: string; children: ReactNode };
 
-const Rimmed = ({ mood, id, k, style, testID, children }: Edged & { mood: Mood }) => {
+const NO_FRAMES = newFrames<FieldView>();
+
+/**
+ * The view round a fighter's figure, with a thin edge of light following their outline on a map with a mood. Fighters
+ * are drawn from views, so theirs can't be baked as a monster's is. A change of light redraws this view alone.
+ */
+export const EdgeLit = ({ mood, id, k, style, testID, children }: Edged) => {
   const steady = useMemo(() => steadyEdge(), []);
   const rim = useFrame<FieldView, Rim>(
-    mood.slowFrames,
+    mood?.slowFrames ?? NO_FRAMES,
     (view) => {
-      if (!view) return SUN;
+      if (!view || !mood) return SUN;
       const fighter = view.me.id === id ? view.me : view.others.find((other) => other.id === id);
       return steady(fighter ? litBy(mood.lighting(view).lights, fighter) : null, view.now) ?? SUN;
     },
     sameEntries,
   );
   return (
-    <View pointerEvents="none" style={[style, rimStyle(rim, k, mood.art.sun)]} testID={testID}>
+    <View pointerEvents="none" style={mood ? [style, rimStyle(rim, k, mood.art.sun)] : style} testID={testID}>
       {children}
     </View>
   );
 };
-
-/**
- * The view round a fighter's figure, with a thin edge of light following their outline on a map with a mood. Fighters
- * are drawn from views, so theirs can't be baked as a monster's is. A change of light redraws this view alone.
- */
-export const EdgeLit = ({ mood, ...edged }: Edged & { mood: Mood | null }) => (mood ? <Rimmed mood={mood} {...edged} /> : <View pointerEvents="none" style={edged.style} testID={edged.testID}>{edged.children}</View>);
 
 /** Haze over a tree at the back: its own shape again in the colour of the air. It stands still, so it costs nothing a frame. */
 export const HazedArt = ({ source, haze, air, style }: { source: ImageSourcePropType; haze: number; /** The air's colour. */ air: string; style: ImageStyle }) => (
@@ -251,6 +265,7 @@ const styles = StyleSheet.create({
   at: { position: "absolute" },
   fill: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
   lit: { opacity: EDGE_GLOW },
+  unlit: { opacity: 0 },
   over: { position: "absolute", left: 0, top: 0 },
   // The bake has worked out how its light adds to the ground (scripts/plains-mood.mjs), so it needs no blending.
   pool: { position: "absolute", left: -POOL_SIZE / 2, top: -POOL_SIZE / 2, width: POOL_SIZE, height: POOL_SIZE },

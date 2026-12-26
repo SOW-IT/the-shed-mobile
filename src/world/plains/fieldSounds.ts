@@ -161,6 +161,7 @@ const MONSTER_SIZE: Record<Exclude<MonsterKind, MiniKind>, Size> = {
   "boulder-bug": "mid",
   "drain-eel": "mid",
   "rust-centipede": "mid",
+  "suitcase-mimic": "mid",
   "clockwork-porter": "mid",
   "cloud-lamb": "mid",
   "sky-ray": "mid",

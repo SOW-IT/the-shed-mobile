@@ -40,7 +40,7 @@ const WAIT_OFF = 2;
 const THERE = 0.6;
 const DRINK_BELOW_HP = 500;
 const POTION_KEY = "1";
-const KINDS = ["rust-centipede", "clockwork-porter", "fuse-sprite"];
+const KINDS = ["rust-centipede", "suitcase-mimic", "clockwork-porter", "fuse-sprite"];
 const ENGINE = "runaway-engine";
 const BANNER = "A whistle echoes down the tunnels of The Metro 4...";
 const NORTH_SPUR = 1;
@@ -125,7 +125,7 @@ try {
   for (const n of [0, 1]) await page.getByTestId(`plains-lever-${n}-idle`).waitFor({ state: "attached" });
   await page.waitForFunction((kinds) => kinds.every((kind) => window.seen.kinds.includes(kind)), KINDS, { timeout: TIMEOUT_MS }).catch(() => {});
   const { kinds } = await seen(page);
-  await expect(page, `centipedes, porters and a fuse sprite live in The Metro 4, and the engine (${kinds.join(", ")})`, KINDS.every((kind) => kinds.includes(kind)) && kinds.every((kind) => [...KINDS, ENGINE].includes(kind)));
+  await expect(page, `centipedes, suitcase mimics, porters and a fuse sprite live in The Metro 4, and the engine (${kinds.join(", ")})`, KINDS.every((kind) => kinds.includes(kind)) && kinds.every((kind) => [...KINDS, ENGINE].includes(kind)));
   await page.screenshot({ path: `${OUT}/plains-metro-4.png` });
 
   // To the north lever and a little east of it, off the rails, to wait for the engine (nothing chases the Warrior until

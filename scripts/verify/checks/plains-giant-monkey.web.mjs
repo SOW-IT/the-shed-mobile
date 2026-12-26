@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The Giant Monkey in The Forest 3 (docs/plains/DESIGN.md, "PR 6 as built"): it comes with its banner, and once it
 // chases a Lv. 30 Warrior its barrage, its star of 16 coconuts, its charge and its stomp each draw their red marks.
+// The Warrior walks up to it round the Great Tree's stump, and again if it wanders off before the first hit lands.
 import { meetBoss } from "../../lib/plainsBossCheck.mjs";
 import { BOSS_MONKEY_FIGHTER } from "../../lib/sweepSeedData.mjs";
 

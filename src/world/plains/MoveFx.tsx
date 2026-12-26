@@ -36,6 +36,7 @@ const SHOT_ART: Partial<Record<MonsterKind, ShotArt>> = {
   "quarry-lantern-blue": { source: LIT_LAMP, size: 0.7, leaf: false },
   "temple-idol-angry": { source: SPOIL_ART["wisp-ember"], size: 0.75, leaf: false },
   "fuse-sprite": { source: SPOIL_ART["wisp-ember"], size: 0.36, leaf: false },
+  "suitcase-mimic": { source: SPOIL_ART["odd-boot"], size: 0.6, leaf: false },
   "sky-ray": { source: GUST, size: 0.8, leaf: false },
   thunderhead: { source: BOLT, size: 0.55, leaf: false },
   "paper-dragon": { source: SPOIL_ART["wisp-ember"], size: 0.5, leaf: false },

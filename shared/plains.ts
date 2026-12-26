@@ -201,7 +201,7 @@ export const monsterCount = (people: number, ground = 1) => {
   return Math.min(MOST_MONSTERS, Math.round(Math.min(MAX_MONSTERS, 6 + 2 * there, 2 + 3 * there) * ground));
 };
 
-type ListedKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "clockwork-porter" | "fuse-sprite" | "cloud-lamb" | "sky-ray" | "thunderhead" | "runaway-engine" | "idol-slam" | "idol-sweep" | "idol-fire" | "idol-frost" | "idol-mend" | "idol-call" | "temple-idol" | "temple-idol-angry" | "cellar-kettle" | "quarry-lantern" | "quarry-lantern-blue" | "blossom-hare" | "stray-kite" | "lantern-keeper" | "drum-panda" | "tile-gecko" | "petal-mantis" | "paper-dragon";
+type ListedKind = "green-snail" | "blue-snail" | "red-snail" | "stump" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "suitcase-mimic" | "clockwork-porter" | "fuse-sprite" | "cloud-lamb" | "sky-ray" | "thunderhead" | "runaway-engine" | "idol-slam" | "idol-sweep" | "idol-fire" | "idol-frost" | "idol-mend" | "idol-call" | "temple-idol" | "temple-idol-angry" | "cellar-kettle" | "quarry-lantern" | "quarry-lantern-blue" | "blossom-hare" | "stray-kite" | "lantern-keeper" | "drum-panda" | "tile-gecko" | "petal-mantis" | "paper-dragon";
 /** Every ordinary monster a mini boss is a big version of (`MINI_BOSSES`), one for each map. */
 type MiniOf = "green-snail" | "blue-snail" | "slime" | "horned-mushroom" | "pig" | "lobster" | "deer" | "boar" | "skeleton" | "mummy" | "mountain-goat" | "wolf" | "scorpion" | "vulture" | "glow-worm" | "pale-newt" | "boulder-bug" | "tunnel-rat" | "lamp-moth" | "track-cricket" | "cloud-lamb" | "blossom-hare" | "lantern-keeper" | "drum-panda";
 export type MiniKind = `big-${MiniOf}`;
@@ -275,8 +275,8 @@ export const STOMP_RADIUS = 2.4;
  */
 type StompSpec = { windupMs: number; radius: number; triggerRange: number; damage: { min: number; max: number }; knockback: number; gapMs: { min: number; max: number }; again?: { windupMs: number; /** The second beat hits this band round it, not the ring: step in after the first (the drum panda). */ band?: { inner: number; outer: number } }; /** It springs this far back, away from whoever it chases, once it has landed (the blossom hare). */ springs?: number };
 export const classQuestExp = () => Math.round(questBar(10) / 2);
-export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket" | "moth-dust" | "eel-fin" | "cricket-wing" | "rusty-segment" | "brass-cog" | "spark-coil" | "cloud-wool" | "silver-fin" | "bottled-thunder" | "engine-whistle" | "blossom-tuft" | "kite-ribbon" | "lantern-wick" | "drum-skin" | "roof-tile" | "petal-blade";
-type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float" | "scurry" | "flutter" | "march" | "zip" | "waddle" | "rock" | "sway";
+export type SpoilId = "green-snail-shell" | "blue-snail-shell" | "red-snail-shell" | "tree-branch" | "mushroom-cap" | "slime-gel" | "mushroom-horn" | "blue-slime-gel" | "banana" | "snake-skin" | "crab-claw" | "truffle" | "pink-ribbon" | "lobster-tail" | "antler" | "boar-tusk" | "hawk-feather" | "bull-horn" | "bat-wing" | "old-bone" | "linen-wrap" | "golem-core" | "goat-horn" | "wolf-pelt" | "eagle-talon" | "yeti-fur" | "scorpion-stinger" | "worm-tooth" | "vulture-talon" | "glow-sac" | "mole-claw" | "newt-tail" | "crystal-shard" | "bug-plate" | "wisp-ember" | "spider-silk" | "chewed-ticket" | "moth-dust" | "eel-fin" | "cricket-wing" | "rusty-segment" | "odd-boot" | "brass-cog" | "spark-coil" | "cloud-wool" | "silver-fin" | "bottled-thunder" | "engine-whistle" | "blossom-tuft" | "kite-ribbon" | "lantern-wick" | "drum-skin" | "roof-tile" | "petal-blade";
+type Gait = "glide" | "hop" | "bounce" | "leap" | "slither" | "scuttle" | "trot" | "wiggle" | "bound" | "inch" | "dart" | "float" | "scurry" | "flutter" | "march" | "zip" | "waddle" | "rock" | "sway" | "clatter";
 
 /**
  * A monster's special move (Daniel, 6 Dec, Q83 and Q84): it stops for `windupMs` with a red mark on the ground where
@@ -1454,6 +1454,19 @@ const LISTED_BEFORE: Record<ListedKind, MonsterSpec> = {
     rails: { on: 1.8, off: 0.75 },
     move: { kind: "charge", windupMs: 700, flightMs: 250, gapMs: { min: 3000, max: 5000 }, triggerRange: 2.8, reach: 2.5, radius: 0.7, damage: { min: 120, max: 135 }, knockback: 0.8, recoverMs: 400, chain: { count: 2, windupMs: 300 } },
   },
+  "suitcase-mimic": {
+    name: "Suitcase mimic",
+    plural: "suitcase mimics",
+    level: 73,
+    hp: 27000,
+    touch: { min: 149, max: 165 },
+    exp: monsterExp(73),
+    wanderSpeed: WALK_SPEED * 0.4,
+    chaseSpeed: WALK_SPEED * 0.6,
+    spoil: { id: "odd-boot", chance: 0.025 },
+    gait: "clatter",
+    move: { kind: "barrage", windupMs: 900, flightMs: 600, gapMs: { min: 4000, max: 6500 }, triggerRange: 5, reach: 5, radius: 0.9, damage: { min: 118, max: 131 }, knockback: 0.5, shots: { count: 3, everyMs: 550 } },
+  },
   // The Metro 4: a stiff march; it pushes a luggage trolley down a long lane (the bull's charge, a 1 s wind-up), and
   // after every third push it winds down and stands still for 2.5 s, the time to hit it.
   "clockwork-porter": {
@@ -1947,6 +1960,10 @@ const ROCK_MS = 1600;
 const ROCK_TILT = 7;
 const SWAY_GLIDE = 0.5;
 const SWAY_TILT = 6;
+const CLATTER_MS = 1400;
+const CLATTER_ON = 0.5;
+const CLATTER_HOPS = 4;
+const CLATTER_RATTLE = 7;
 
 const gaitPhase = (period: number, id: number, now: number) => (((now + id * 173) % period) + period) % period / period;
 
@@ -1971,6 +1988,7 @@ export const gaitPace = (kind: MonsterKind, id: number, now: number) => {
   if (gait === "waddle") return gaitPhase(WADDLE_MS, id, now) < WADDLE_ON ? 1 / WADDLE_ON : 0;
   if (gait === "rock") return 1 - Math.cos(4 * Math.PI * gaitPhase(ROCK_MS, id, now));
   if (gait === "sway") return gaitPhase(SWAY_MS, id, now) >= SWAY_GLIDE ? 1 / (1 - SWAY_GLIDE) : 0;
+  if (gait === "clatter") return gaitPhase(CLATTER_MS, id, now) < CLATTER_ON ? 1 / CLATTER_ON : 0;
   if (gait === "scurry") {
     const phase = gaitPhase(SCURRY_MS, id, now);
     return SCURRY_DASHES.some(([from, to]) => phase >= from && phase < to) ? 1 / SCURRY_ON : 0;
@@ -2006,6 +2024,10 @@ export const gaitLift = (kind: MonsterKind, id: number, now: number) => {
   if (gait === "flutter") return 0.9 + 0.3 * Math.sin(2 * Math.PI * gaitPhase(FLUTTER_MS, id, now));
   // A zip: it hovers, dipping a little at the end of each dart.
   if (gait === "zip") return 0.8 + 0.2 * Math.cos(2 * Math.PI * gaitPhase(ZIP_MS, id, now));
+  if (gait === "clatter") {
+    const phase = gaitPhase(CLATTER_MS, id, now);
+    return phase < CLATTER_ON ? Math.abs(Math.sin((CLATTER_HOPS * Math.PI * phase) / CLATTER_ON)) : 0;
+  }
   return gait === "inch" ? inchStretch(id, now) : 0;
 };
 
@@ -2024,6 +2046,10 @@ export const gaitTilt = (kind: MonsterKind, id: number, now: number) => {
     return phase < WADDLE_ON ? WADDLE_ROCK * Math.sin((3 * Math.PI * phase) / WADDLE_ON) : 0;
   }
   if (gait === "rock") return ROCK_TILT * Math.sin(2 * Math.PI * gaitPhase(ROCK_MS, id, now));
+  if (gait === "clatter") {
+    const phase = gaitPhase(CLATTER_MS, id, now);
+    return phase < CLATTER_ON ? CLATTER_RATTLE * Math.sin((CLATTER_HOPS * Math.PI * phase) / CLATTER_ON) : 0;
+  }
   if (gait === "sway") {
     const phase = gaitPhase(SWAY_MS, id, now);
     return phase < SWAY_GLIDE ? SWAY_TILT * Math.sin((4 * Math.PI * phase) / SWAY_GLIDE) : 0;
@@ -2079,6 +2105,7 @@ export const SPOILS: Record<SpoilId, { name: string }> = {
   "eel-fin": { name: "Eel fin" },
   "cricket-wing": { name: "Cricket wing" },
   "rusty-segment": { name: "Rusty segment" },
+  "odd-boot": { name: "Odd boot" },
   "brass-cog": { name: "Brass cog" },
   "spark-coil": { name: "Spark coil" },
   "cloud-wool": { name: "Cloud wool" },
@@ -2326,7 +2353,7 @@ const METRO_3 = drawnLayout({ round: 1, w: 34, d: 20, crowd: 1.1, boxes: [[6, 5,
  * barrier (two blocks with a 6-unit way between), a strip of platform 2.5 wide, then a loop of track round the old
  * booking hall (solid), with a spur west and a spur north to buffer stops and a lever by each.
  */
-const METRO_4 = drawnLayout({ round: 2, w: 34, d: 20, boxes: [[11, 7.75, 10, 4.5], [27, 0, 2, 7], [27, 13, 2, 7]] });
+const METRO_4 = drawnLayout({ round: 3, w: 34, d: 20, boxes: [[11, 7.75, 10, 4.5], [27, 0, 2, 7], [27, 13, 2, 7]] });
 const METRO_4_LOOP = loopRails(METRO_4, { x: 6.5, z: 3.5, w: 18, d: 13 });
 const METRO_4_RAILS: EngineRails = {
   ...METRO_4_LOOP,
@@ -2992,7 +3019,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     title: "The Metro 4",
     layout: METRO_4.layout,
     recommended: [73, 75],
-    monsters: ["rust-centipede", "rust-centipede", "rust-centipede", "clockwork-porter", "clockwork-porter", "fuse-sprite"],
+    monsters: ["rust-centipede", "rust-centipede", "rust-centipede", "suitcase-mimic", "suitcase-mimic", "clockwork-porter", "clockwork-porter", "fuse-sprite"],
     start: METRO_4.at(31.5, 10),
     // A dead end: the way back is through the concourse's gate in the east (layouts.mjs).
     portals: [{ to: "metro3", ...METRO_4.at(33.2, 10), side: "E", title: "The Metro 3" }],
@@ -9007,7 +9034,7 @@ export const QUESTS = {
   "leap-of-faith": { title: "Leap of faith", map: "metro3", goal: { "track-cricket": 10, "rust-centipede": 5 }, coins: 9 },
   "off-the-rails": { title: "Off the rails", map: "metro3", goal: { "track-cricket": 20, "rust-centipede": 10 }, coins: 9, after: "leap-of-faith" },
   "shunting-yard": { title: "Shunting yard", map: "metro3", goal: { "track-cricket": 32, "rust-centipede": 16 }, coins: 9, after: "off-the-rails" },
-  "lost-luggage": { title: "Lost luggage", map: "metro4", goal: { "rust-centipede": 10, "clockwork-porter": 6, "fuse-sprite": 3 }, coins: 10 },
+  "lost-luggage": { title: "Lost luggage", map: "metro4", goal: { "rust-centipede": 8, "suitcase-mimic": 6, "clockwork-porter": 5 }, coins: 10 },
   "blown-fuse": { title: "Blown fuse", map: "metro4", goal: { "rust-centipede": 20, "clockwork-porter": 12, "fuse-sprite": 6 }, coins: 10, after: "lost-luggage" },
   "end-of-the-road": { title: "End of the road", map: "metro4", goal: { "rust-centipede": 32, "clockwork-porter": 20, "fuse-sprite": 10 }, coins: 10, after: "blown-fuse" },
   "counting-sheep": { title: "Counting sheep", map: "cloudtop", goal: { "cloud-lamb": 10, "sky-ray": 6, thunderhead: 3 }, coins: 6 },

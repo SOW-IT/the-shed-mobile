@@ -11,6 +11,7 @@ import { CampusChip, type GeneralScope, GeneralScopeChip, PeriodChip } from "@/c
 import { LoadingState } from "@/components/ui";
 import { PagerScreen, type PagerTab } from "@/components/PagerScreen";
 import { useAttendanceSubgroup } from "@/hooks/useAttendanceSubgroup";
+import { useSignedOut } from "@/hooks/useSignedOut";
 import { HOME_LINKS } from "@shared/homeContent";
 
 type SowTab = NonNullable<FunctionReturnType<typeof api.sowInsights.tabs>>[number];
@@ -146,6 +147,11 @@ function GeneralPage({
 }
 
 export default function InsightsScreen() {
+  const signedOut = useSignedOut();
+  return <Insights key={signedOut ? "signed-out" : "signed-in"} />;
+}
+
+function Insights() {
   const { tab } = useLocalSearchParams<{ tab?: string }>();
   const router = useRouter();
   const me = useQuery(api.directory.me);

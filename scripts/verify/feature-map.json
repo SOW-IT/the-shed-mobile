@@ -64,7 +64,7 @@
     "src/hooks/{useRowIds,useKeyboardInset,keyboardOverlap,useRestartHold,useReportAppVersion,useAppUpdate,useAppPresence,useHeldValue,useDebouncedValue,useMinuteTick,usePagedQuery,useListTopOnChange,useNavGroupOpen,useLandingTab,useCachedImageUri,useGoogleSignIn,useAppleSignIn,useBadgeSync,useStaffWaitingBadge}.ts",
     "src/lib/pdfLibBundle.d.ts",
     "src/lib/skia.ts",
-    "src/lib/{listKeys,errorReporting,appErrorKinds,staleRelease,restartHold,otaUpdates,otaUpdateButton,deviceStorage,navMenu,screenHeader,goBack,footerClearance,swipePage,sydneyTime,visibleColour,externalLinks,openExternalLink,notify,imageCacheKey,uploadLocalFile,csv,csvDownload,pdfWriter,universityLogos,webOnly}.ts",
+    "src/lib/{listKeys,reconnectingClient,errorReporting,appErrorKinds,staleRelease,restartHold,otaUpdates,otaUpdateButton,deviceStorage,navMenu,screenHeader,goBack,footerClearance,swipePage,sydneyTime,visibleColour,externalLinks,openExternalLink,notify,imageCacheKey,uploadLocalFile,csv,csvDownload,pdfWriter,universityLogos,webOnly}.ts",
     "src/lib/{sound,audioOut,music,soundMix,soundSettings}.ts",
     "src/theme.ts",
     "src/types/**",
@@ -277,6 +277,7 @@
         "/org"
       ],
       "checks": [
+        "failed-token-refresh",
         "people-signed-out",
         "profile-staff-only"
       ]

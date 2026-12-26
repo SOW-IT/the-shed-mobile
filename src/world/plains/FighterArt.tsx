@@ -10,7 +10,7 @@ import { garden, hud, plains as colours } from "../palette";
 import { bodyLean, headLean, leanShift } from "./lean";
 import type { PlainsCamera } from "./plainsCamera";
 import { lungeAimLength, pierceAimLength, thrustPose } from "./thrust";
-import { BLINK_MS } from "./artClock";
+import { BLINK_MS, samePose } from "./artClock";
 import { gearedLook, weaponLook, type WeaponLook } from "./gearLook";
 import { Bow, CleaveCharge, HealCharge, IronWallGlow, RushAura, StompDust, Weapon } from "./ClassFx";
 import { ShieldBubble } from "./MageFx";
@@ -29,17 +29,16 @@ import { RageAura, VEIL_FADE, VeilSmoke } from "./UltimateFx";
 const FALL_MS = 700;
 const HERE = { x: 0, z: 0 };
 
-export type FighterArtProps = { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null; rank?: number; aim?: number; bare?: boolean; mate?: boolean; /** Their name in light letters, for a dark map. */ pale?: boolean };
+export type FighterArtProps = { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null; rank?: number; aim?: number; stepped?: boolean; bare?: boolean; mate?: boolean; /** Their name in light letters, for a dark map. */ pale?: boolean };
 
 
 export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.cam === b.cam &&
   a.look === b.look &&
-  a.now === b.now &&
+  samePose(a, b) &&
   a.name === b.name &&
   a.mate === b.mate &&
   a.pale === b.pale &&
-  a.fighter.heading === b.fighter.heading &&
   a.fighter.walking === b.fighter.walking &&
   a.fighter.dead === b.fighter.dead &&
   a.fighter.hp === b.fighter.hp &&
@@ -79,14 +78,14 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
   const rank = myRank ?? (fighter.chargedRank === undefined ? 1 : rankFromOld(fighter.chargedRank));
   const gear = gearSeen(fighter.gear);
   const { look, capColour } = useMemo(() => gearedLook(plainLook, { body: gear.body, helmet: gear.helmet }), [plainLook, gear.body, gear.helmet]);
-  const [deadAt, setDeadAt] = useState<number | null>(null);
+  const [deadAt, setDeadAt] = useState<number | null>(() => (fighter.dead ? now - FALL_MS : null));
   const [anchor, setAnchor] = useState<{ swingAt: number; side: number; aim: number | null } | null>(null);
   if (fighter.dead && deadAt === null) setDeadAt(now);
   if (!fighter.dead && deadAt !== null) setDeadAt(null);
   const stride = { stridePhase: fighter.walking ? now / 1000 : 0, strideAmp: fighter.walking ? 1 : 0 };
   const pose = { ...HERE, walking: fighter.walking, heading: fighter.heading, arrivesAt: 0 };
   const figure = figureFor(cam, { ...pose, ...stride });
-  const fall = deadAt === null ? 0 : Math.min(1, (now - deadAt) / FALL_MS);
+  const fall = deadAt === null ? 0 : Math.min(1, Math.max(0, now - deadAt) / FALL_MS);
   const pierce = fighter.cast && fighter.cast.skill === "pierce" && now >= fighter.cast.at && now < fighter.cast.at + PIERCE_MS ? fighter.cast : null;
   const motion = fighter.dead || pierce ? null : motionOf(fighter, now);
   const swinging = motion?.kind === "swing" ? motion : null;
@@ -110,7 +109,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
   const hand = bodyPoint(figure, look, side * held.hand[0], held.hand[1], side * held.lean);
   if (swingAt !== null && anchor?.swingAt !== swingAt) setAnchor({ swingAt, side, aim: aimNow });
   const swoosh = fighter.dead || !anchor || anchor.swingAt !== swingAt ? null : anchor.aim === null ? swooshOf(swing, anchor.side, hitShare) : sweepSwooshOf(swing, anchor.aim, anchor.side, hitShare);
-  const pivot = anchor ? swooshPivot(cam, look, { ...HERE, side: anchor.side }, fighter.heading) : null;
+  const pivot = swoosh && anchor ? swooshPivot(cam, look, { ...HERE, side: anchor.side }, fighter.heading) : null;
   const weapon = weaponLook(gear.sword);
   const sword = fighter.dead ? null : weapon.kind === "sword" ? <Sword cam={cam} hand={hand} angle={bladeAngle} look={weapon} /> : weapon.kind === "bow" ? <Bow cam={cam} hand={hand} angle={bowAngle(cam, fighter.heading, side, bow)} look={weapon} draw={bow?.draw ?? 0} nocked={bow?.nocked ?? false} /> : <Weapon cam={cam} hand={hand} angle={bladeAngle} kind={weapon.kind} look={weapon} />;
   const charging = fighter.charging !== undefined && fighter.charging !== null && !fighter.dead ? fighter.charging : null;
@@ -365,41 +364,47 @@ const taper = (share: number) => Math.pow(Math.sin(Math.PI * Math.min(1, share *
 const HEAVY_REACH_SCALE = 1.55;
 const HEAVY_THICK_SCALE = 1.8;
 
-const SwooshSegment = memo(function SwooshSegment({ left, top, width, height, colour, opacity, turn }: { left: number; top: number; width: number; height: number; colour: string; opacity: number; turn: number }) {
-  return <View style={{ position: "absolute", left, top, width, height, backgroundColor: colour, opacity, transform: [{ rotate: `${turn}rad` }] }} />;
-});
-
 const SWOOSH_SHARES = Array.from({ length: SWOOSH_POINTS }, (_, n) => n / SWOOSH_POINTS);
 
-const Swoosh = ({ cam, hand, from, to, fade, big }: { cam: PlainsCamera; hand: { x: number; y: number }; from: number; to: number; fade: number; big: boolean }) => {
-  const reach = (BLADE + GRIP / 2) * cam.k * (big ? HEAVY_REACH_SCALE : 1);
+/** The trail's pieces, built again only as the blade moves on: while it fades, React has this one thing to pass over, not every piece. */
+const SwooshArc = memo(function SwooshArc({ k, x, y, from, to, big }: { k: number; x: number; y: number; from: number; to: number; big: boolean }) {
+  const reach = (BLADE + GRIP / 2) * k * (big ? HEAVY_REACH_SCALE : 1);
   const point = (share: number) => {
     const angle = ((from + (to - from) * share) * Math.PI) / 180;
-    return { x: hand.x + Math.sin(angle) * reach, y: hand.y - Math.cos(angle) * reach };
+    return { x: x + Math.sin(angle) * reach, y: y - Math.cos(angle) * reach };
   };
   return (
-    <View pointerEvents="none" style={[styles.origin, { opacity: fade }]} testID={big ? "plains-swoosh-heavy" : "plains-swoosh"}>
+    <>
       {SWOOSH_SHARES.map((share) => {
         const a = point(share);
         const b = point(share + 1 / SWOOSH_POINTS);
         const length = Math.hypot(b.x - a.x, b.y - a.y) + 1.5;
-        const thick = Math.max(1, SWOOSH_WIDTH * cam.k * taper(share) * (big ? HEAVY_THICK_SCALE : 1));
+        const thick = Math.max(1, SWOOSH_WIDTH * k * taper(share) * (big ? HEAVY_THICK_SCALE : 1));
         return (
-          <SwooshSegment
+          <View
             key={share}
-            left={(a.x + b.x) / 2 - length / 2}
-            top={(a.y + b.y) / 2 - thick / 2}
-            width={length}
-            height={thick}
-            colour={big ? colours.heavyTrail : colours.trail}
-            opacity={0.9 * (0.3 + 0.7 * share)}
-            turn={Math.atan2(b.y - a.y, b.x - a.x)}
+            style={{
+              position: "absolute",
+              left: (a.x + b.x) / 2 - length / 2,
+              top: (a.y + b.y) / 2 - thick / 2,
+              width: length,
+              height: thick,
+              backgroundColor: big ? colours.heavyTrail : colours.trail,
+              opacity: 0.9 * (0.3 + 0.7 * share),
+              transform: [{ rotate: `${Math.atan2(b.y - a.y, b.x - a.x)}rad` }],
+            }}
           />
         );
       })}
-    </View>
+    </>
   );
-};
+});
+
+const Swoosh = ({ cam, hand, from, to, fade, big }: { cam: PlainsCamera; hand: { x: number; y: number }; from: number; to: number; fade: number; big: boolean }) => (
+  <View pointerEvents="none" style={[styles.origin, { opacity: fade }]} testID={big ? "plains-swoosh-heavy" : "plains-swoosh"}>
+    <SwooshArc k={cam.k} x={hand.x} y={hand.y} from={from} to={to} big={big} />
+  </View>
+);
 
 const SwordArt = memo(function SwordArt({ k, look }: { k: number; look: WeaponLook }) {
   const long = BLADE * k * look.size;
