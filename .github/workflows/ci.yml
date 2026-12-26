@@ -110,7 +110,7 @@ jobs:
       - name: Restore the installed packages
         id: packages-cache
         continue-on-error: true
-        timeout-minutes: 3
+        timeout-minutes: 2
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
@@ -120,7 +120,7 @@ jobs:
         env:
           RESTORED: ${{ steps.packages-cache.outputs.cache-hit }}
         run: '[ "$RESTORED" = true ] || npm ci'
-        timeout-minutes: 6
+        timeout-minutes: 4
       - name: Save the installed packages
         if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.install.outcome == 'success' && steps.packages-cache.outputs.cache-hit != 'true' }}
         continue-on-error: true
@@ -278,7 +278,7 @@ jobs:
       - name: Restore the installed packages
         id: packages-cache
         continue-on-error: true
-        timeout-minutes: 3
+        timeout-minutes: 2
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
@@ -309,7 +309,7 @@ jobs:
         env:
           RESTORED: ${{ steps.packages-cache.outputs.cache-hit }}
         run: '[ "$RESTORED" = true ] || npm ci'
-        timeout-minutes: 6
+        timeout-minutes: 4
       # The fonts Chromium needs, as .deb files: installed from here, without
       # apt (scripts/ci-install-chromium.sh), and what apt starts from when
       # something is missing. Keyed by Playwright's version
@@ -522,7 +522,7 @@ jobs:
       - name: Restore the installed packages
         id: packages-cache
         continue-on-error: true
-        timeout-minutes: 3
+        timeout-minutes: 2
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
@@ -552,7 +552,7 @@ jobs:
         env:
           RESTORED: ${{ steps.packages-cache.outputs.cache-hit }}
         run: '[ "$RESTORED" = true ] || npm ci'
-        timeout-minutes: 6
+        timeout-minutes: 4
       # Keyed as in the sweep's jobs, which don't run on most PRs.
       - name: Runner image version
         id: runner-image
