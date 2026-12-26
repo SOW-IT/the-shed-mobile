@@ -18,7 +18,7 @@ const TIMEOUT_MS = 60_000;
 const BOARD_HEIGHT = 895;
 const LEAST_LABEL_PX = 10;
 // The areas of more than one place (REGIONS in src/world/plains/worldMapLayout.ts), as the whole map names them.
-const AREAS = ["Plains", "Forest", "Beach", "Highlands", "Ruins", "Mountains", "Desert", "Caverns", "Metro"];
+const AREAS = ["Plains", "Forest", "Beach", "Highlands", "Ruins", "Mountains", "Desert", "Caverns", "Metro", "Terraces"];
 const QUIET_FRAMES = 6;
 
 mkdirSync(OUT, { recursive: true });
