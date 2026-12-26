@@ -480,14 +480,15 @@ export function CreateEventSheet({
 
   const sameMembers = <T,>(a: readonly T[], b: readonly T[]) =>
     a.length === b.length && a.every((x) => b.includes(x));
+  const shownTerm = suggestion ? pickedTerm : term;
   const openedMark = event?.weekly ?? suggestion?.suggested;
   const dirty =
     (isEditing ? nameValue : name).trim() !== initial.name.trim() ||
     kind !== initialKind ||
     (weekly &&
       !!openedMark &&
-      (pickedTerm?.year !== openedMark.year ||
-        pickedTerm?.slot !== openedMark.slot ||
+      (shownTerm?.year !== openedMark.year ||
+        shownTerm?.slot !== openedMark.slot ||
         pickedWeek !== openedMark.week)) ||
     !sameMembers(selectedTags, initial.tags) ||
     !sameMembers(collaborators, initial.collaborators) ||

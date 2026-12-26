@@ -196,7 +196,7 @@ const NewRequestSheet = ({
       visible={visible}
       onClose={onClose}
       title="New request"
-      unsaved={(!submitting || edited) && isUnsaved({ description, amount }, { description: "", amount: "" })}
+      unsaved={(!submitting || edited) && isUnsaved({ description, amount }, { description: prefill?.description ?? "", amount: prefill?.amount ?? "" })}
       keepsDraft
       footer={
         <View style={{ gap: spacing.sm }}>

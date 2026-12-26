@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { usePreventRemove } from "expo-router";
-import { createContext, ReactNode, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, ReactNode, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Keyboard,
@@ -17,7 +17,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { typedMatches } from "../../../shared/typedConfirm";
 import { useRestartHold } from "@/hooks/useRestartHold";
-import { spacing, typography, useAppTheme } from "@/theme";
+import { durations, spacing, typography, useAppTheme } from "@/theme";
 import { Btn } from "./buttons";
 import { Field, OptionSheet } from "./forms";
 import { useRegisterModal } from "./modalPresence";
@@ -152,11 +152,15 @@ export const DiscardDialog = ({
   </ConfirmDialog>
 );
 
-const SheetContext = createContext<{ close: () => void; setUnsaved: (unsaved: boolean) => void } | null>(null);
+const SheetContext = createContext<{
+  close: () => void;
+  setUnsaved: (unsaved: boolean) => void;
+  setNestedUnsaved: (unsaved: boolean) => void;
+} | null>(null);
 
 export const useUnsavedInSheet = (unsaved: boolean) => {
   const setUnsaved = use(SheetContext)?.setUnsaved;
-  useEffect(() => {
+  useLayoutEffect(() => {
     setUnsaved?.(unsaved);
     return () => setUnsaved?.(false);
   }, [setUnsaved, unsaved]);
@@ -185,13 +189,29 @@ const useAskBeforeDiscarding = ({
 }) => {
   const [asking, setAsking] = useState(false);
   const [unsavedInside, setUnsaved] = useState(false);
+  const [nestedUnsaved, setNestedUnsaved] = useState(false);
   const goBack = useRef<(() => void) | null>(null);
+  const typingIn = useRef<ReturnType<typeof TextInput.State.currentlyFocusedInput>>(null);
   if (asking && !visible) setAsking(false);
   const anyUnsaved = visible && (unsaved || unsavedInside);
+  const outerSheet = use(SheetContext);
+  useLayoutEffect(() => {
+    outerSheet?.setNestedUnsaved(anyUnsaved);
+    return () => outerSheet?.setNestedUnsaved(false);
+  }, [outerSheet, anyUnsaved]);
   const ask = (back: (() => void) | null) => {
     goBack.current = back;
-    if (Platform.OS !== "web") Keyboard.dismiss();
+    if (Platform.OS !== "web" && !asking) {
+      typingIn.current = Keyboard.isVisible() ? TextInput.State.currentlyFocusedInput() : null;
+      Keyboard.dismiss();
+    }
     setAsking(true);
+  };
+  const keepEditing = () => {
+    setAsking(false);
+    const input = typingIn.current;
+    typingIn.current = null;
+    if (input) setTimeout(() => input.focus(), durations.sheetHandoff);
   };
   const requestClose = () => {
     if (!anyUnsaved || keepsDraft) {
@@ -202,20 +222,21 @@ const useAskBeforeDiscarding = ({
     return false;
   };
   const latestRequest = useRef(requestClose);
-  useEffect(() => {
+  useLayoutEffect(() => {
     latestRequest.current = requestClose;
   });
-  const context = useMemo(() => ({ close: () => void latestRequest.current(), setUnsaved }), []);
+  const context = useMemo(() => ({ close: () => void latestRequest.current(), setUnsaved, setNestedUnsaved }), []);
   const question = (
     <>
-      {Platform.OS === "web" && anyUnsaved ? <BrowserBackGuard onBack={ask} /> : null}
+      {Platform.OS === "web" && anyUnsaved && !nestedUnsaved ? <BrowserBackGuard onBack={ask} /> : null}
       <DiscardDialog
         visible={asking && visible}
         onDiscard={() => {
+          typingIn.current = null;
           onClose();
           goBack.current?.();
         }}
-        onKeep={() => setAsking(false)}
+        onKeep={keepEditing}
       />
     </>
   );
@@ -359,9 +380,8 @@ export const Sheet = ({
 
   const bodyStyle = [styles.sheetContent, !hasFooter && { paddingBottom: spacing.lg }];
 
-  return (
+  const modal = (
     <FastModal visible={visible} onRequestClose={requestClose} onShow={onShow}>
-      <SheetContext value={context}>
       <View style={{ flex: 1 }}>
         <Pressable
           style={[StyleSheet.absoluteFill, { backgroundColor: t.overlay }]}
@@ -426,9 +446,9 @@ export const Sheet = ({
         </KeyboardFrame>
       </View>
       {question}
-      </SheetContext>
     </FastModal>
   );
+  return <SheetContext value={context}>{modal}</SheetContext>;
   /* eslint-enable react-hooks/refs */
 };
 

@@ -103,10 +103,12 @@ const openingValues = ({
   };
 };
 
-const sent = ({ endDateStr, ...rest }: ReturnType<typeof openingValues>) => ({
-  ...rest,
-  endDateStr: rest.multiDay ? endDateStr : rest.dateStr,
-});
+const sent = (form: ReturnType<typeof openingValues>) => {
+  const { name, notes, colour, deadline, dateStr, allDay, dueTime, multiDay, endDateStr, startTime, endTime, attendance, where } = form;
+  const shared = { name, notes, colour, deadline, dateStr };
+  if (deadline) return { ...shared, dueTime: allDay ? null : dueTime };
+  return { ...shared, startTime, endTime, endDateStr: multiDay ? endDateStr : null, attendance, where: attendance ? where : null };
+};
 
 // Adds or edits a calendar entry: an event or a deadline, with no campus.
 // Ticking "Take attendance" picks where it's held and carries on in

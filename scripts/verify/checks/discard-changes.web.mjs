@@ -88,6 +88,9 @@ try {
   await nameField.fill("");
   await closesQuietly("typed and undone", tapOutside);
 
+  await openForm();
+  await closesQuietly("untouched, the browser's back", goBack);
+
   for (const [way, close] of Object.entries({ ...ways, "the browser's back": goBack })) {
     if (path() !== "/calendar") await openCalendar();
     await openForm();
