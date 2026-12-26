@@ -8,6 +8,13 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.341] - 2026-12-27
+
+### Changed
+- **`main` runs every web check twice a day.** For developers: it was once a
+  day. A fault that a pull request's shorter set doesn't show is now found in
+  about 12 hours, not a day.
+
 ## [2.17.340] - 2026-12-27
 
 ### Changed
