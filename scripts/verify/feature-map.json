@@ -101,6 +101,7 @@
         "src/app/request/**",
         "src/app/{review,all,finance-settings}.tsx",
         "src/components/finance/**",
+        "src/components/unsavedForms.ts",
         "src/components/{AllRequestsList,MyRequests,PastRequests,RequestCard,RequestTimeline,ReviewList,StepTrack,ReceiptFilesNote,ReceiptRecipientList,ExportRequestsCard}.tsx",
         "src/hooks/useReimbursementsBadge.ts",
         "src/hooks/useRequestStepActors.ts",
@@ -157,6 +158,7 @@
         "src/app/(tabs)/grievances.tsx",
         "src/app/grievances/**",
         "src/components/grievances/**",
+        "src/components/unsavedForms.ts",
         "src/hooks/useGrievancesBadge.ts"
       ],
       "routes": [
@@ -187,6 +189,7 @@
         "src/app/checkin/**",
         "src/components/AttendanceRow.tsx",
         "src/components/attendance/**",
+        "src/components/unsavedForms.ts",
         "src/hooks/useAttendanceSubgroup.ts",
         "src/lib/{attendanceCsv,checkInDevice,rollCallColumns}.ts"
       ],
@@ -237,6 +240,7 @@
         "/calendar?view=week"
       ],
       "checks": [
+        "discard-changes",
         "dropped-connection",
         "small-targets"
       ]
@@ -342,6 +346,9 @@
       ],
       "routes": [
         "/mentoring"
+      ],
+      "checks": [
+        "discard-changes"
       ]
     },
     "games": {

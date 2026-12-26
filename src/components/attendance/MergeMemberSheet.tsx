@@ -259,6 +259,7 @@ export function MergeMemberSheet({
       visible={visible}
       onClose={onClose}
       title={picked ? "Review merge" : "Merge duplicate"}
+      unsaved={!submitting && !merged && Object.values(resolutions).includes("remove")}
       footer={
         picked && ready ? (
           <View style={{ gap: spacing.sm }}>

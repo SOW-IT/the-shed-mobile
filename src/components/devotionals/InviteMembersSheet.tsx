@@ -220,7 +220,7 @@ export const InviteMembersSheet = ({
   );
 
   return (
-    <Sheet visible={visible} title="Invite members" onClose={handleClose} footer={footer}>
+    <Sheet visible={visible} title="Invite members" onClose={handleClose} footer={footer} unsaved={!sending && selected.length > 0}>
       <View style={styles.wrap}>
         <Muted>
           Invite people to {groupName}. They get a notification and join once they accept.

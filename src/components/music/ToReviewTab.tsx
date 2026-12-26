@@ -5,9 +5,11 @@ import {
   ErrorBanner,
   errorMessage,
   Field,
+  isUnsaved,
   LoadingState,
   Muted,
   Sheet,
+  SheetCloseBtn,
 } from "@/components/ui";
 import { usePagedQuery } from "@/hooks/usePagedQuery";
 import { radius, spacing, useAppTheme, fixedColours } from "@/theme";
@@ -210,6 +212,7 @@ function DeclineSheet({
       visible={request !== null}
       onClose={onClose}
       title="Decline song"
+      unsaved={!submitting && isUnsaved(reason, "")}
       footer={
         <View style={styles.stackSm}>
           <Btn
@@ -218,7 +221,7 @@ function DeclineSheet({
             loading={submitting}
             onPress={() => void handleDecline()}
           />
-          <Btn title="Back" variant="ghost" onPress={onClose} />
+          <SheetCloseBtn title="Back" />
         </View>
       }
     >

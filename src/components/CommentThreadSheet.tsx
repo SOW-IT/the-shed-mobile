@@ -10,6 +10,7 @@ import {
   errorMessage,
   ErrorBanner,
   IconButton,
+  isUnsaved,
   Muted,
   Sheet,
   SowSpinner,
@@ -98,6 +99,8 @@ export const CommentThreadSheet = ({
         visible={visible}
         onClose={onClose}
         title="Comments"
+        unsaved={isUnsaved(draft, "")}
+        keepsDraft
         keyboardAnchor="bottom"
         stickToBottom
         footer={
