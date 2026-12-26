@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.319] - 2026-12-26
+
+### Changed
+- For developers: a change to shared code runs a few of the Plains checks instead of all 76, in shorter jobs. Every web check runs on `main` once a day and posts to Google Chat when one fails.
+- For developers: a change to only the backend's schedule opens two screens instead of every screen and check.
+
 ## [2.17.318] - 2026-12-26
 
 ### Fixed
