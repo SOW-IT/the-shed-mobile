@@ -891,6 +891,9 @@ export const plains = {
   moods: {
     snowyDusk: { sun: "#FFDCA0", haze: "#7C9FD4", ground: "#6B7FA0" },
     goldenAfternoon: { sun: "#FFE9A6", haze: "#FFEEC2", ground: "#BCD47E" },
+    forestLight: { sun: "#F4FFB4", haze: "#D5F2B8", ground: "#5FA06A" },
+    seaNoon: { sun: "#FFFBE0", haze: "#E6FBFF", ground: "#EFD9A4" },
+    seaSunset: { sun: "#FFCF94", haze: "#FFC3A0", ground: "#E0A48C" },
     springMorning: { sun: "#FFF6CF", haze: "#D9F0F6", ground: "#8FBF8A" },
     petalAfternoon: { sun: "#FFE7A0", haze: "#FFE9BD", ground: "#A9B45E" },
     goldenEvening: { sun: "#FFC46E", haze: "#F2A583", ground: "#8A7A4C" },

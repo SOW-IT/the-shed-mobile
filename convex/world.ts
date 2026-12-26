@@ -248,6 +248,22 @@ export const removeFromWorld = async (ctx: MutationCtx, email: string) => {
   }
 };
 
+export const leaveRunOf = async (ctx: MutationCtx, email: string, userId: Id<"users">) => {
+  if (!(await leaveRun(ctx, email, userId))) return;
+  const member = await memberByEmail(ctx, email);
+  const here = member && (await ctx.db.get("worldRooms", member.roomId));
+  const state = member && (await stateOf(ctx, member._id));
+  if (!member || !here || !state || !isDungeonPlace(here.place)) return;
+  const door = DUNGEON_DOOR[here.place];
+  const now = Date.now();
+  const room = await roomWithSpace(ctx, door);
+  await switchRoom(ctx, member, here, room, door);
+  const arrival = arrivalSpot(here.place, door);
+  const { x, z } = await landIn(ctx, room, arrival, now, member._id);
+  const heading = arrival.heading === undefined ? {} : { heading: arrival.heading };
+  await ctx.db.patch("worldState", state._id, { ...FRESH_IN_ROOM, fromX: x, fromZ: z, toX: x, toZ: z, startedAt: now, ...heading });
+};
+
 const visitorOf = (ctx: Ctx, email: string) =>
   ctx.db
     .query("worldVisitors")

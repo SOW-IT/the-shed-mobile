@@ -8,6 +8,69 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.340] - 2026-12-27
+
+### Changed
+- **The Beach is lit.** The Beach 1 has bright midday sun off the sea and The Beach 2 has a sunset. The sun catches the edge of everyone, the monsters and the palms, spells and orbs light the sand, and sea spray blows through the air.
+- **Quests pay far fewer coins.** From The Desert and The Caverns up, a quest pays at least 60% fewer coins than
+  before, and so does the class quest. Quests from The Plains to The Mountains, and in The Blossom Terraces, pay no coins now.
+  Every quest gives the same EXP as before.
+
+## [2.17.339] - 2026-12-27
+
+### Changed
+- The Plains: every skill's effect is smaller, and the same size whatever monster it hits, so claws, stabs, arrows, heavy blows and charges no longer cover it. Rings still end exactly where a skill hits, and sparks and dust stay inside them. Damage, reach and timing are the same.
+
+### Fixed
+- **The Paper Dragon's ring of fire no longer slows the game down on iPhone.** The phone was repainting the whole ring
+  every frame as it filled. The drum panda's second stomp had the same problem.
+
+## [2.17.338] - 2026-12-27
+
+### Fixed
+- **The Games list no longer jumps as it loads.** Each game keeps room for your place and for who's playing, and the World keeps room for how many are online.
+- **Deleting an account keeps what another account needs.** When two accounts have the same email address, deleting one leaves the notifications, journals, scores and World belongings kept under that address until the last of them is deleted. The deleted account still leaves its Plains party and dungeon run straight away, and if the address is inside that dungeon in the World it is moved out to the dungeon's door.
+
+## [2.17.337] - 2026-12-27
+
+### Changed
+- **The Forest is lit.** Sunlight falls through the leaves and catches the edge of everyone, the monsters and the trees, spells and orbs light the ground, and fireflies drift through the air. The Forest 3 is the sunniest of the three.
+
+## [2.17.336] - 2026-12-27
+
+### Fixed
+- **Choosing a character in the arcade.** On the start cards of Hop, Snakes, Dash, Crossing and Mystic Man, a tap on a character with a finger that moved a little started the run instead of choosing them, and the next tap could be lost. It now chooses the character. To start with a swipe, swipe anywhere outside the characters.
+
+## [2.17.335] - 2026-12-27
+
+### Fixed
+- **On iPhone, Done on an empty date or time now picks the one shown.** Before, it stayed empty unless you turned the wheel first. The wheel also opens on the time now, not the time the form was opened.
+
+## [2.17.334] - 2026-12-27
+
+### Fixed
+- **The app reconnects by itself after a bad connection.** If your sign-in was due to renew while the network was failing, the app could stay on old information until you closed and reopened it. It now keeps trying, and catches up once the network is back.
+- **Admin now says when "Keep them" couldn't keep one of a new Director's
+  stand-ins.** Someone with no staff profile that year stays on hold. The message
+  names them and opens Finance settings.
+- **Removing a stand-in that has just changed now says nothing was removed.** If
+  another admin changed it while the question was open, the question used to close
+  and nothing happened.
+- **A late answer can no longer settle a stand-in's next hold.** A Confirm or a
+  save sent late by a phone that was offline counts only for the hold it was
+  about.
+
+## [2.17.333] - 2026-12-27
+
+### Fixed
+- **The Café checks open it by key.** For developers: the Games list moves when who's playing loads, and a tap could miss the Café's card.
+- **Your chat bubble in the World no longer blinks out just after you say something.** On a slow connection it could vanish for up to a second, then come back.
+
+## [2.17.332] - 2026-12-27
+
+### Fixed
+- For developers: the Mahjong and farm chat checks wait until the person has stopped moving before they tap or measure.
+
 ## [2.17.331] - 2026-12-27
 
 ### Added

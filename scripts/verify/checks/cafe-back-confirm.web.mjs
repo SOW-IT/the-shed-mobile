@@ -76,7 +76,7 @@ try {
     await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   }
   await page.goto(`${BASE}/games`);
-  await id("games-open-cafe").click();
+  await id("games-open-cafe").press("Enter");
   await page.waitForURL(/\/games\/cafe/);
   await id("cafe-local-picker-card").waitFor();
 
@@ -123,7 +123,7 @@ try {
   await gamesLoaded;
   await page.context().setOffline(true);
   await id("offline-pill").click();
-  await id("games-open-cafe").click();
+  await id("games-open-cafe").press("Enter");
   await id("cafe-local-picker-card").waitFor();
   await page.keyboard.press("Escape");
   await expect("offline: Escape asks", shows(question()));

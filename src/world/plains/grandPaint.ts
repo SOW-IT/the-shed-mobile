@@ -112,6 +112,30 @@ export const painter = (cast: Cast) => {
 };
 export type Painter = ReturnType<typeof painter>;
 
+export const smaller = (paint: Painter, share: number, at?: Spot): Painter => ({
+  ...paint,
+  lay: (beat, name, item) => {
+    if (item.wide === FLASH_WIDE) return paint.lay(beat, name, item);
+    const wide = item.wide * share;
+    if (!at || (item.x === at.x && item.z === at.z)) return paint.lay(beat, name, { ...item, wide });
+    paint.lay(beat, name, { ...item, x: at.x + (item.x - at.x) * share, z: at.z + (item.z - at.z) * share, wide, ...(item.high === undefined ? {} : { high: item.high * share }) });
+  },
+});
+
+const AREA_SHARE = 0.7;
+const HALF = 0.46;
+export const inArea = (paint: Painter, at: Spot, radius: number): Painter => ({
+  ...paint,
+  lay: (beat, name, item) => {
+    const isLight = item.art.startsWith("glow-");
+    if (item.wide === FLASH_WIDE || (item.flat && !isLight)) return paint.lay(beat, name, item);
+    const wide = item.wide * AREA_SHARE;
+    if (item.flat || item.stands) return paint.lay(beat, name, { ...item, wide });
+    const kept = Math.min(1, radius / (Math.hypot(item.x - at.x, item.z - at.z) + HALF * wide));
+    paint.lay(beat, name, { ...item, x: at.x + (item.x - at.x) * kept, z: at.z + (item.z - at.z) * kept, wide: wide * kept });
+  },
+});
+
 /** How long what a skill leaves stays: longer for each layer and rank. */
 export const staysMs = (cast: Cast) => AFTER_MS * (0.28 + 0.24 * cast.layer) * (0.6 + 0.4 * cast.rank);
 
@@ -175,7 +199,7 @@ export const landing = (paint: Painter, cast: Cast, name: string, { at, radius, 
   if (cast.layer > 1 && t > 120) lay("release", `${name}ring2`, { art: ring, ...at, flat: true, wide: across(0.64 * radius * grow(t - 120, 300), RING_FILLS), opacity: 0.85 * (1 - clamp01((t - 120) / lasts) ** 2) });
   lay("release", `${name}glow`, { art: `glow-${groundOf(tint)}`, ...at, flat: true, wide: radius * (cast.calm ? 2.2 : 2.2 + 0.9 * cast.might) * (0.7 + 0.3 * pop), opacity: 0.95 * bright * (1 - clamp01(t / 520)) });
   const tall = clamp01(t / 90) * (1 - clamp01((t - 160) / 420));
-  lay("release", `${name}pillar`, { art: `pillar-${tint}`, ...at, stands: true, wide: radius * (0.7 + 0.8 * cast.might) * (0.55 + 0.45 * paint.size(tall)), stretch: 0.55 + 0.75 * cast.might, opacity: 0.95 * bright * tall });
+  lay("release", `${name}pillar`, { art: `pillar-${tint}`, ...at, stands: true, wide: radius * (0.5 + 0.55 * cast.might) * (0.55 + 0.45 * paint.size(tall)), stretch: 0.45 + 0.4 * cast.might, opacity: 0.95 * bright * tall });
   // Lights standing round it: a layer 3 skill's always, and an earlier one's as it is trained, from none at rank 1 to five at rank 5.
   const crown = cast.layer > 2 ? paint.many(6) : Math.round((cast.mine ? 5 : 2) * cast.rank);
   if (crown > 0) around(paint, `${name}crown`, "release", at, { art: `pillar-${tint}`, count: crown, out: 0.74 * radius, wide: 0.42 * radius, up: 0.5 + 0.4 * cast.might, opacity: 0.8 * bright * clamp01((t - 60) / 90) * (1 - clamp01((t - 260) / 380)) });

@@ -1194,6 +1194,7 @@ Daniel's notes on 6 Dec 2026, as built. A patch: no version gate, and 2.16 phone
 - **Where an arrow starts**: at the bow's tip as drawn at the loose (`bowTipReach` in `ClassFx.tsx`, from the shooter's hand in the loosed bow pose, their body size and their bow's size; lowered into the kneel for Roll Shot), not the middle of the body. Arrows are drawn in the world layer at a depth: shot away from the camera, just behind the shooter, so the arrow passes behind their head; shot toward it, in front of everything it passes.
 - **Other players on the playout clock**: other fighters were placed where the room was `shownBehind` ago but animated on the room's clock, so their bow loosed before their fighter caught up and their arrow (sent when the room lands it, up to the shooter's lead early) left before the string. Now their swing, cast, charge, guard, wall and portal moments are moved by the same playout delay (`drawnLater` in `smooth.ts`, in 10 ms steps so a gliding delay doesn't redraw everyone each frame), their trails and zones start on it too, and each of their arrows and claws waits for that fighter's drawn loose (`timeShots` in `shotTiming.ts`: the swing or cast plus its hit time, never before the room's hit nor more than `MAX_LEAD_MS` after it), with its damage number, kill and spoils held until it lands. Your own shots are unchanged.
 - **Twin Claw crosses**: a claw is three curved slashes drawn in across the target's centre (`ClawShot`); Twin Claw's second claw is mirrored, so it crosses the first. Which claw of a cast a hit is comes from `timeShots`' count per caster and cast.
+- **Skills are small, and one size whatever they hit** (Daniel, 25 to 27 Dec 2026: the claws "cover like double the monster's height"; "they should be the same size despite the monster size, smaller for all in general"). What a skill draws on one monster, or round its caster, goes through `smaller` (`grandPaint.ts`) at a fixed share of its old size (`SHARES` and `arrowShare` in `grandSkills.ts`), and a lunge's cuts are drawn just ahead of where the fighter stops, so they show on a small monster. A skill with an area goes through `inArea`: its light, pillars and thrown bits are smaller and the bits stop at its edge, while its rings and marks still end exactly where the hit does. Nothing asks how big the monster is. Looks only.
 - **Arrow Rain's circle reads on the road**: its growing ring and the faint full-size ring have a dark outer edge (`rainShade`), as Cleave's shockwave does (`shockEdge`). Every ground ring is a circle squashed by the camera's tilt, so it reads as an ellipse on the ground rather than a flat-sided pill.
 - **Roll Shot rolls**: the body tucks and turns one backward somersault over the first 190 ms, comes up on a knee for the arrow at 200 ms, stays down a beat (120 ms) and stands by the end (`rollOf`), with a dust puff where the roll starts and where it ends.
 - **Twin Stab follows its real lunge**: the room sends a lunge's own time with the cast (`cast.moveMs`, Twin Stab and Charge; older rooms leave it out and the phone uses the full time), so a short lunge stabs when it arrives, not as if it had gone the whole 3 units.
@@ -3713,3 +3714,17 @@ Plains 1 to 3 are the first after The Mountains 3.
   map a name's plate is 212 px wide, which holds the longest, "Big Horned Mushroom Lv. 12".
 - **Checks:** `plains-light` (web) holds each lit map at one moment on `/e2e-plains-dark`. `scene=bench-mini-<map>` there
   stands a map's mini boss up, hit and dying.
+
+## The Forest's light as built (27 Dec 2026, `feat/plains-light-forest`)
+
+- **The look** is `forestLight` in `scripts/lib/plainsMoods.mjs` (what is baked) and `areaMoods.ts` (what is drawn): sun
+  through leaves, green-gold over the grass, fireflies in the air. The Forest 3 is the sunniest. It is day, as on The Plains.
+- **Air** can now be motes of any colour, number and size (`mote`, `many`, `wide`), or mist, for the areas still to come.
+- **Warnings** keep 3 to 1 on all three grounds (`moodLight.test.ts`).
+
+## The Beach's light as built (27 Dec 2026, `feat/plains-light-beach`)
+
+- **The looks** are `seaNoon` for The Beach 1, a bright midday with pale light off the sea, and `seaSunset` for The Beach 2,
+  peach and rose over the sand. Both are day: names and levels have no plate behind them.
+- **Air** is sea spray, small pale motes blowing in off the water.
+- **Warnings** keep 3 to 1 on both grounds, and neither map has a bird (`moodLight.test.ts`).

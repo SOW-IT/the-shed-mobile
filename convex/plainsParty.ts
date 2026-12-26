@@ -72,6 +72,11 @@ const leaveParty = async (ctx: MutationCtx, row: Doc<"plainsPartyMembers">) => {
   if (party && party.leader !== next.leader) await ctx.db.patch("plainsParties", party._id, { leader: next.leader });
 };
 
+export const leavePartyOf = async (ctx: MutationCtx, userId: Id<"users">) => {
+  const mine = await membershipByUser(ctx, userId);
+  if (mine) await leaveParty(ctx, mine);
+};
+
 export const partyFor = internalQuery({
   args: { userId: v.string() },
   returns: v.union(partyViewValidator, v.null()),

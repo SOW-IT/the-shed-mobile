@@ -1,6 +1,6 @@
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { Btn, Sheet, Txt } from "@/components/ui";
 import { spacing, typography, useAppTheme } from "@/theme";
@@ -115,10 +115,21 @@ export const DateInput = ({
 }) => {
   const t = useAppTheme();
   const [open, setOpen] = useState(false);
+  const wheelTurned = useRef(false);
+  const [openedAt, setOpenedAt] = useState(() => new Date());
   const current = parseDateInputValue(value);
   const minDate = min ? parseDateInputValue(min) ?? undefined : undefined;
   const maxDate = max ? parseDateInputValue(max) ?? undefined : undefined;
-  const initial = clampDate(current ?? new Date(), minDate, maxDate);
+  const initial = clampDate(current ?? openedAt, minDate, maxDate);
+  const openPicker = () => {
+    wheelTurned.current = false;
+    setOpenedAt(new Date());
+    setOpen(true);
+  };
+  const done = () => {
+    if (!current && !wheelTurned.current) onChange(toDateInputValue(initial));
+    setOpen(false);
+  };
   return (
     <>
       <FieldButton
@@ -126,7 +137,7 @@ export const DateInput = ({
         icon={halfWidth ? null : "calendar-outline"}
         hasValue={current !== null}
         display={current ? formatDateDisplay(current, { withWeekday: !halfWidth }) : placeholder}
-        onOpen={() => setOpen(true)}
+        onOpen={openPicker}
         onClear={onClear ? () => onClear() : undefined}
         needed={needed}
       />
@@ -135,7 +146,7 @@ export const DateInput = ({
         onClose={() => setOpen(false)}
         scrollable={false}
         title={label}
-        footer={<Btn title="Done" onPress={() => setOpen(false)} />}
+        footer={<Btn title="Done" onPress={done} />}
       >
         <View style={{ alignSelf: "stretch", paddingVertical: spacing.sm }}>
           <DateTimePicker
@@ -147,6 +158,7 @@ export const DateInput = ({
             maximumDate={maxDate}
             accentColor={t.primary}
             onValueChange={(_event, date) => {
+              wheelTurned.current = true;
               onChange(toDateInputValue(date));
               if (PICKER_IS_A_DIALOG) setOpen(false);
             }}
@@ -171,12 +183,23 @@ export const TimeInput = ({
 }) => {
   const t = useAppTheme();
   const [open, setOpen] = useState(false);
+  const wheelTurned = useRef(false);
+  const [openedAt, setOpenedAt] = useState(() => new Date());
   const current = inputToTime(value);
   const minTime = min ? inputToTime(min) ?? undefined : undefined;
-  const initial = clampDate(current ?? new Date(), minTime);
+  const initial = clampDate(current ?? openedAt, minTime);
   const close = () => {
     if (min && value && value < min) onChange(min);
     setOpen(false);
+  };
+  const openPicker = () => {
+    wheelTurned.current = false;
+    setOpenedAt(new Date());
+    setOpen(true);
+  };
+  const done = () => {
+    if (!current && !wheelTurned.current) onChange(toTimeInputValue(initial));
+    close();
   };
   return (
     <>
@@ -185,14 +208,14 @@ export const TimeInput = ({
         icon="time-outline"
         hasValue={current !== null}
         display={current ? formatTimeDisplay(current) : "Select time"}
-        onOpen={() => setOpen(true)}
+        onOpen={openPicker}
       />
       <Sheet
         visible={open}
         onClose={close}
         scrollable={false}
         title={label}
-        footer={<Btn title="Done" onPress={close} />}
+        footer={<Btn title="Done" onPress={done} />}
       >
         <View style={{ alignSelf: "stretch", paddingVertical: spacing.sm }}>
           <DateTimePicker
@@ -203,6 +226,7 @@ export const TimeInput = ({
             minimumDate={minTime}
             accentColor={t.primary}
             onValueChange={(_event, date) => {
+              wheelTurned.current = true;
               const chosen = toTimeInputValue(date);
               onChange(min && chosen < min ? min : chosen);
               if (PICKER_IS_A_DIALOG) setOpen(false);
