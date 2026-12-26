@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.316] - 2026-12-26
+
+### Fixed
+- **Two Metro checks no longer mistake a trip through a gate for a knock off it.** Nothing in the app changes.
+
 ## [2.17.315] - 2026-12-26
 
 ### Changed
