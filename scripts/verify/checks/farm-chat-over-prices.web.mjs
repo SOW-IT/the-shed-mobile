@@ -66,9 +66,11 @@ const settled = async () => {
   await page.waitForFunction(
     () => {
       const r = document.querySelector('[data-testid="world-me"]')?.getBoundingClientRect();
-      const now = r ? `${Math.round(r.x)},${Math.round(r.y)}` : "";
+      const veil = document.querySelector('[data-testid="world-veil"]');
+      const tappable = veil && getComputedStyle(veil).pointerEvents === "none";
+      const now = r && tappable ? `${Math.round(r.x)},${Math.round(r.y)}` : "";
       const last = window.__settled;
-      window.__settled = { now, still: last?.now === now ? last.still + 1 : 0 };
+      window.__settled = { now, still: now && last?.now === now ? last.still + 1 : 0 };
       return window.__settled.still >= 4;
     },
     null,

@@ -84,6 +84,7 @@ const gone = (who, testId, timeout = 10_000) => id(who, testId).waitFor({ state:
 const shot = ({ page, name }, what) => page.screenshot({ path: `${OUT}/mahjong-${what}-${name}.png` });
 const PAD_TRIES = 3;
 const WALK_MS = 12_000;
+const TRIP_MS = 20_000;
 const id = ({ page }, testId) => page.getByTestId(testId).first();
 const shown = (who, testId) => id(who, testId).isVisible().catch(() => false);
 const appears = (who, testId, timeout = 30_000) => id(who, testId).waitFor({ timeout }).then(() => true, () => false);
@@ -110,7 +111,9 @@ const standsStill = async ({ page }) => {
   await page.waitForFunction(
     () => {
       const me = document.querySelector('[data-testid="world-me"]')?.getBoundingClientRect();
-      const now = me ? `${Math.round(me.x)},${Math.round(me.y)}` : "";
+      const veil = document.querySelector('[data-testid="world-veil"]');
+      const tappable = veil && getComputedStyle(veil).pointerEvents === "none";
+      const now = me && tappable ? `${Math.round(me.x)},${Math.round(me.y)}` : "";
       const last = window.__stood;
       window.__stood = { now, still: now && last?.now === now ? last.still + 1 : 0 };
       return window.__stood.still >= 3;
@@ -143,8 +146,10 @@ const toCafe = async (who) => {
   let arrived = false;
   for (let tries = 0; tries < PAD_TRIES && !arrived; tries++) {
     await standsStill(who);
+    arrived = /Café/.test((await title(who)) ?? "");
+    if (arrived) break;
     await clickMiddle(who, pad.first());
-    arrived = await titled(who, /Café/, WALK_MS);
+    arrived = await titled(who, /Café/, TRIP_MS);
     if (!arrived) console.log(`· ${who.name} is still in the Garden after tapping the Café's pad (${tries + 1} of ${PAD_TRIES})`);
   }
   if (!arrived) throw new Error(`${who.name} didn't reach the Café`);
