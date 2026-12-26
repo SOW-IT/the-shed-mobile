@@ -59,7 +59,7 @@ import { PotionIcon } from "./PotionIcon";
 import { POTION_IDS, POTIONS, RED_POTION, slotPotionOf, type PotionId } from "@shared/plainsPotions";
 import { FieldsCard } from "./FieldsCard";
 import { FighterArt, sameFighterArt, type FighterArtProps } from "./FighterArt";
-import { artClock } from "./artClock";
+import { artClock, CROWD, crowdClock } from "./artClock";
 import { FlyingArrow } from "./FlyingArrow";
 import { flyerBob, RESTING_WINGS, wingScale } from "./flyerLook";
 import { MonsterArt, type MonsterMotion, type MonsterState, MovingMonsterArt } from "./MonsterArt";
@@ -1483,7 +1483,7 @@ const LiveEffects = ({ frames, size, bottomClear, bagX }: { frames: Frames<Field
   const view = useFrame(frames, (frame) => frame);
   const cam = camFor(size, view, bottomClear);
   if (!cam || !view) return null;
-  return <Effects cam={cam} view={view} bagAt={{ x: bagX, y: cam.height - bottomClear + BARS_CLEAR - BAG_BOTTOM - BAG_BOX / 2 }} />;
+  return <Effects frames={frames} stage={size} bottomClear={bottomClear} cam={cam} view={view} bagAt={{ x: bagX, y: cam.height - bottomClear + BARS_CLEAR - BAG_BOTTOM - BAG_BOX / 2 }} />;
 };
 
 const NO_TALKERS: readonly Talker[] = [];
@@ -2440,7 +2440,7 @@ const fighterPlace = (cam: PlainsCamera, view: FieldView | null, id: string) => 
 const fighterLook = (cam: PlainsCamera, view: FieldView | null, id: string, myLook: Look | null): FighterArtProps | null => {
   const fighter = fighterIn(view, id);
   if (!view || !fighter) return null;
-  const now = artClock(fighter, view.now);
+  const now = fighter !== view.me && view.others.length >= CROWD ? crowdClock(fighter, view.now) : artClock(fighter, view.now);
   if (fighter !== view.me) return { cam, fighter, look: fighter.look, now, name: fighter.name, mate: fighter.party !== undefined && fighter.party === view.me.party };
   if (!myLook) return null;
   const { charged } = view.me;
@@ -2527,7 +2527,54 @@ const shotRise = (view: FieldView, monster: number | undefined, k: number) => {
   return kind ? (ART[kind].width * ART[kind].aspect * k) / 2 : OPEN_SHOT_RISE * k;
 };
 
-const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bagAt: { x: number; y: number } }) => {
+type DamageProps = { frames: Frames<FieldView>; stage: Stage; bottomClear: number; k: number; hit: Extract<Effect, { kind: "damage" }> };
+
+/**
+ * A hit's number, rising and fading. It is drawn once, and only the small view round it moves: iOS draws a text's
+ * letters and shadow again whenever its place in the layout changes, and ten numbers doing that took 10 to 14 ms of
+ * each frame off the UI thread.
+ */
+const DamageNumber = memo(
+  function DamageNumber({ frames, stage, bottomClear, k, hit }: DamageProps) {
+    const place = useDrawn(frames, (view) => {
+      const cam = camFor(stage, view, bottomClear);
+      if (!cam || !view) return NO_NUMBER;
+      const age = view.now - hit.at;
+      const through = Math.min(1, Math.max(0, age / DAMAGE_MS));
+      const at = cam.project([hit.x, 1.1, hit.z]);
+      return { x: at.x, y: at.y - 30 - through * 30, opacity: age < 0 ? 0 : 1 - through, spark: 1 + 0.3 * Math.max(0, 1 - Math.max(0, age) / 200) };
+    });
+    const rising = useAnimatedStyle(() => ({ opacity: place.value.opacity, transform: [{ translateX: place.value.x }, { translateY: place.value.y }] }));
+    if (hit.crit)
+      return (
+        <Reanimated.View pointerEvents="none" style={[styles.origin, rising]} testID="plains-crit">
+          <CritFlash size={0.9 * k} place={place} />
+          {/* A critical hit the shell took is still the shell's: grey and smaller (CodeRabbit on #938). */}
+          <Text style={[styles.damage, styles.damageCrit, hit.shell ? styles.damageShell : null, styles.critAt]}>{hit.text}</Text>
+        </Reanimated.View>
+      );
+    return (
+      <Reanimated.View pointerEvents="none" style={[styles.origin, rising]}>
+        <Text style={[styles.damage, hit.mine ? styles.damageMine : null, hit.poison ? styles.damagePoison : null, hit.shell ? styles.damageShell : null, styles.numberAt]}>{hit.text}</Text>
+      </Reanimated.View>
+    );
+  },
+  (a, b) => a.frames === b.frames && a.stage === b.stage && a.bottomClear === b.bottomClear && a.k === b.k && sameEntries(a.hit, b.hit)
+);
+
+const NO_NUMBER = { x: 0, y: 0, opacity: 0, spark: 1 };
+
+/** The spark behind a critical hit's number, a little bigger as it lands. Scaled about its middle, which stays 4 below the number's top. */
+const CritFlash = ({ size, place }: { size: number; place: { readonly value: typeof NO_NUMBER } }) => {
+  const landing = useAnimatedStyle(() => ({ transform: [{ scale: place.value.spark }] }));
+  return (
+    <Reanimated.View style={[styles.sparkAt, landing]}>
+      <CritSpark x={0} y={0} size={size} />
+    </Reanimated.View>
+  );
+};
+
+const Effects = ({ frames, stage, bottomClear, cam, view, bagAt }: { frames: Frames<FieldView>; stage: Stage; bottomClear: number; cam: PlainsCamera; view: FieldView; bagAt: { x: number; y: number } }) => {
   const { now, effects, me } = view;
   const head = cam.project([me.x, 1.55, me.z]);
   let labels = 0;
@@ -2608,25 +2655,7 @@ const Effects = ({ cam, view, bagAt }: { cam: PlainsCamera; view: FieldView; bag
             </View>
           );
         }
-        if (e.kind === "damage") {
-          if (age < 0 || age > DAMAGE_MS) return null;
-          const at = cam.project([e.x, 1.1, e.z]);
-          const rise = at.y - 30 - (age / DAMAGE_MS) * 30;
-          if (e.crit) {
-            return (
-              <View key={e.id} pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: 1 - age / DAMAGE_MS }]} testID="plains-crit">
-                <CritSpark x={at.x} y={rise + 4} size={0.9 * cam.k * (1 + 0.3 * Math.max(0, 1 - age / 200))} />
-                {/* A critical hit the shell took is still the shell's: grey and smaller (CodeRabbit on #938). */}
-                <Text style={[styles.damage, styles.damageCrit, e.shell ? styles.damageShell : null, { left: at.x - 50, top: rise - 8 }]}>{e.text}</Text>
-              </View>
-            );
-          }
-          return (
-            <Text key={e.id} style={[styles.damage, e.mine ? styles.damageMine : null, e.poison ? styles.damagePoison : null, e.shell ? styles.damageShell : null, { left: at.x - 40, top: rise, opacity: 1 - age / DAMAGE_MS }]}>
-              {e.text}
-            </Text>
-          );
-        }
+        if (e.kind === "damage") return age < 0 || age > DAMAGE_MS ? null : <DamageNumber key={e.id} frames={frames} stage={stage} bottomClear={bottomClear} k={cam.k} hit={e} />;
         if (e.kind === "label") {
           if (age > LABEL_MS) return null;
           const row = labels++;
@@ -2959,6 +2988,9 @@ const styles = StyleSheet.create({
   bossBanner: { position: "absolute", alignSelf: "center", backgroundColor: colours.bossBannerBg, borderWidth: 1.5, borderColor: colours.bossBannerRim, borderRadius: 16, paddingHorizontal: 18, paddingVertical: 8 },
   bossBannerText: { color: colours.exp, fontSize: 14, fontWeight: "900", ...textShadow },
   damage: { position: "absolute", width: 80, textAlign: "center", color: hud.card, fontSize: 22, fontWeight: "900", textShadowColor: colours.damageShadow, textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 2 },
+  numberAt: { left: -40, top: 0 },
+  critAt: { left: -50, top: -8 },
+  sparkAt: { position: "absolute", left: 0, top: 4 },
   damageMine: { color: colours.hurt },
   damagePoison: { color: colours.poison, fontSize: 17 },
   damageShell: { color: colours.shellHit, fontSize: 15 },
