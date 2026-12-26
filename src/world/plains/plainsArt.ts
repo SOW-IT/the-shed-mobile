@@ -506,8 +506,6 @@ export const MONSTER_ART = {
   ...LISTED_ART,
   ...Object.fromEntries((Object.keys(MINI_BOSSES) as MiniOf[]).map((of) => [`big-${of}`, miniArt(of)])),
 } as Record<MonsterKind, MonsterArt>;
-/** How high a monster is drawn on the ground, in units. */
-export const monsterTall = (kind: MonsterKind) => MONSTER_ART[kind].width * MONSTER_ART[kind].aspect;
 
 export const SPOIL_ASPECT = 139 / 160;
 

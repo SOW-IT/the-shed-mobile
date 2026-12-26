@@ -86,8 +86,8 @@ import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 
 import { GrandFx } from "./GrandFx";
-import { shakeOf, tallAt } from "./grand";
-import { FIELD_ART, FOOT_SHADE, MONSTER_ART as ART, monsterTall, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
+import { shakeOf } from "./grand";
+import { FIELD_ART, FOOT_SHADE, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
 import { KiteString, moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
 import { Trains } from "./Trains";
 import { EngineRails } from "./EngineRails";
@@ -2540,7 +2540,7 @@ const tearRise = (view: FieldView, id: number) => {
 
 const shotRise = (view: FieldView, monster: number | undefined, k: number) => {
   const kind = monster === undefined ? undefined : (view.monsters.find((m) => m.id === monster)?.kind ?? view.effects.find((e): e is Extract<Effect, { kind: "corpse" }> => e.kind === "corpse" && e.of === monster)?.monster);
-  return (kind ? monsterTall(kind) / 2 : OPEN_SHOT_RISE) * k;
+  return kind ? (ART[kind].width * ART[kind].aspect * k) / 2 : OPEN_SHOT_RISE * k;
 };
 
 type DamageProps = { frames: Frames<FieldView>; stage: Stage; bottomClear: number; k: number; hit: Extract<Effect, { kind: "damage" }> };
@@ -2631,7 +2631,7 @@ const Effects = ({ frames, stage, bottomClear, cam, view, bagAt }: { frames: Fra
         }
         if (e.kind === "stomp") return e.cast !== undefined ? null : <StompWave key={e.id} cam={cam} at={e} radius={e.radius} age={age} />;
         if (e.kind === "shot" && e.shot === "fireball") return age < 0 || age > FIREBALL_FLIGHT_MS + FIREBALL_BURST_MS ? null : <FireballShot key={e.id} cam={cam} from={e.from} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} burst={e.burst ?? 0} big={e.heavy === true} />;
-        if (e.kind === "shot") return e.shot === "arrow" || age < 0 || age > SHOT_MS ? null : <ClawShot key={e.id} cam={cam} to={e.to} tall={tallAt({ ...view, tallOf: monsterTall }, e.to, e.monster)} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} gold={(e.nth ?? 0) === 3} />;
+        if (e.kind === "shot") return e.shot === "arrow" || age < 0 || age > SHOT_MS ? null : <ClawShot key={e.id} cam={cam} to={e.to} rise={shotRise(view, e.monster, cam.k)} age={age} crossed={(e.nth ?? 0) % 2 === 1} third={(e.nth ?? 0) === 2} gold={(e.nth ?? 0) === 3} />;
         if (e.kind === "flare") return age < 0 || age > FLARE_MS ? null : <BurnFlare key={e.id} cam={cam} at={e} rise={FLARE_RISE} age={age} />;
         if (e.kind === "tear") return age < 0 || age > TEAR_MS ? null : <BarbTear key={e.id} cam={cam} at={e} rise={tearRise(view, e.monster)} age={age} />;
         if (e.kind === "thorn") return age < 0 || age > THORN_MS ? null : <ThornFlash key={e.id} cam={cam} at={e} rise={tearRise(view, e.monster)} age={age} />;

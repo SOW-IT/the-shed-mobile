@@ -7,7 +7,6 @@ import { grandOf, lessFor } from "./grand";
 import { GRAND_ART, type GrandArt } from "./grandArt";
 import type { Grand, Thin } from "./grandPaint";
 import { slotter } from "./grandSlots";
-import { monsterTall } from "./plainsArt";
 import { PACE_AT_START, paceAfter } from "./moodLight";
 import { TILT, type PlainsCamera, type Sight } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";
@@ -115,7 +114,7 @@ export const GrandFx = ({ frames, cam, sight, depth, calm, watch = true }: { fra
   const behind = useThin(watch && !calm);
   const still = useReducedMotion();
   const less = lessFor({ saver: calm, still, behind });
-  const pick = useCallback((view: FieldView | null) => (view ? inPlace(grandOf({ ...view, sight: sight(view), tallOf: monsterTall }, less.thin, less.calm)) : NOTHING), [less.thin, less.calm, sight]);
+  const pick = useCallback((view: FieldView | null) => (view ? inPlace(grandOf({ ...view, sight: sight(view) }, less.thin, less.calm)) : NOTHING), [less.thin, less.calm, sight]);
   const slots = useFrame<FieldView, readonly Grand[]>(frames, pick, same);
   return (
     <>

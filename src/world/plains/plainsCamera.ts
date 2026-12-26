@@ -3,8 +3,7 @@ import type { Camera, ScreenPoint, Vec3 } from "../camera";
 
 /** How much the ground is squashed front to back, as the field pictures are drawn. */
 export const TILT = PICTURE_SCALE.down / PICTURE_SCALE.across;
-/** How much shorter what stands is drawn than it is. */
-export const RISE = 0.95;
+const RISE = 0.95;
 
 /**
  * How much of the field every screen sees, in map units squared (across × screen-tall): the same on a phone and on

@@ -1,8 +1,7 @@
 import { jobRadius, jobSkillLevel, JOB_SKILL_MAX, JOB_SKILL_TABLE, starfall, type CastSkill, type JobSkillId, type LearnedJobSkills } from "../../../shared/plainsJobs";
-import type { MonsterKind } from "../../../shared/plains";
-import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
+import type { SeenFighter } from "../../../shared/plainsRoom";
 import { BEAM, isUltimateId } from "../../../shared/plainsUltimates";
-import { AFTER_MS, ahead, clamp01, ORDER, painter, type Cast, type Grand, type Laid, type Painter, type Spot, type Thin } from "./grandPaint";
+import { AFTER_MS, clamp01, ORDER, painter, type Cast, type Grand, type Laid, type Painter, type Spot, type Thin } from "./grandPaint";
 import { burstOf, callOf, castingOf, galeOf, isGrand, layerOf, mightOf, shadowsOf, shotOfSkill, standingOf, trailOfSkill, ultimateOf, zoneOf, type GrandSkill, type Zone } from "./grandSkills";
 import { inSight, type Sight } from "./plainsCamera";
 import type { Effect } from "./usePlainsRoom";
@@ -31,25 +30,7 @@ export const rankOfSize = (skill: JobSkillId, size: number) => {
   return most - least < 1e-6 ? 0.5 : clamp01((size - least) / (most - least));
 };
 
-type Field = { now: number; me: SeenFighter; others: readonly SeenFighter[]; effects: readonly Effect[]; skills?: { jobLearned: LearnedJobSkills }; /** What of the map is on the screen; without it everything is drawn. */ sight?: Sight | null; monsters?: readonly Pick<SeenMonster, "id" | "kind" | "x" | "z">[]; /** How high a monster is drawn, in units (its picture is known only to the app). */ tallOf?: (kind: MonsterKind) => number };
-
-/** How high a monster is taken to be where none is found: an ordinary one. */
-const SOME_TALL = 1.2;
-/** How far from where a skill lands its monster may be: it is knocked back as it is hit. */
-const HIT_NEAR = 4;
-/** How high the monster a skill hits is: the one it names, alive or as it falls, else the closest to where it lands. */
-export const tallAt = ({ monsters = [], effects, tallOf }: Pick<Field, "monsters" | "effects" | "tallOf">, at: Spot, id?: number): number => {
-  if (!tallOf) return SOME_TALL;
-  const there = [...monsters, ...effects.flatMap((effect) => (effect.kind === "corpse" ? [{ id: effect.of, kind: effect.monster, x: effect.x, z: effect.z }] : []))];
-  const named = id === undefined ? undefined : there.find((monster) => monster.id === id);
-  if (named) return tallOf(named.kind);
-  let [closest, tall] = [HIT_NEAR, SOME_TALL];
-  for (const { kind, x, z } of there) {
-    const far = Math.hypot(x - at.x, z - at.z);
-    if (far < closest) [closest, tall] = [far, tallOf(kind)];
-  }
-  return tall;
-};
+type Field = { now: number; me: SeenFighter; others: readonly SeenFighter[]; effects: readonly Effect[]; skills?: { jobLearned: LearnedJobSkills }; /** What of the map is on the screen; without it everything is drawn. */ sight?: Sight | null };
 
 /** 0 to 1, as `rankOfSize`, of your own skill. */
 const myRank = (view: Field, skill: GrandSkill) => (isUltimateId(skill) ? 0.5 : clamp01((jobSkillLevel(view.skills?.jobLearned ?? [], skill) - 1) / (JOB_SKILL_MAX - 1)));
@@ -110,7 +91,7 @@ const ofZone = (view: Field, zone: Zone, less: Less): Laid[] => {
   const from = zone.by === undefined ? zone : ([view.me, ...view.others].find((fighter) => fighter.id === zone.by) ?? zone);
   if (!near(view, from, zoneReach(zone))) return [];
   const cast = castBy(view, `z${zone.id}-`, isMine(view, zone.caster), skill, less, rankOfSize(skill, zone.size));
-  return drawn(cast, (paint) => zoneOf(paint, cast, zone, { x: from.x, z: from.z }, tallAt(view, ahead(zone, zone.heading, Math.min(zone.size, 1.5))), view.now));
+  return drawn(cast, (paint) => zoneOf(paint, cast, zone, { x: from.x, z: from.z }, view.now));
 };
 
 const ofEffect = (view: Field, effect: Effect, less: Less): Laid[] => {
@@ -137,10 +118,10 @@ const ofEffect = (view: Field, effect: Effect, less: Less): Laid[] => {
   if (!isGrand(skill)) return [];
   if (effect.kind === "trail") {
     const cast = castBy(view, `t${effect.id}-`, isMine(view, effect.caster), skill, less);
-    return drawn(cast, (paint) => trailOfSkill(paint, cast, effect, skill, tallAt(view, effect.to), now));
+    return drawn(cast, (paint) => trailOfSkill(paint, cast, effect, skill, now));
   }
   const cast = castBy(view, `h${effect.id}-`, isMine(view, effect.by), skill, less);
-  return drawn(cast, (paint) => shotOfSkill(paint, cast, effect, skill, tallAt(view, effect.to, effect.monster), effect.shot === "fireball" ? FIREBALL_FLIGHT_MS : effect.shot === "arrow" ? ARROW_FLIGHT_MS : 0, now));
+  return drawn(cast, (paint) => shotOfSkill(paint, cast, effect, skill, effect.shot === "fireball" ? FIREBALL_FLIGHT_MS : effect.shot === "arrow" ? ARROW_FLIGHT_MS : 0, now));
 };
 
 const NONE: readonly Grand[] = [];

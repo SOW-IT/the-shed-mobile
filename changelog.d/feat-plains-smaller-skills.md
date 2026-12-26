@@ -1,3 +1,3 @@
 ### Changed
 
-- The Plains: skills that hit one monster are drawn to its size, so claws, stabs, arrows, heavy blows and charges no longer cover it. Stabs and arrows are a little bigger than a small monster, so they can still be seen. Sparks and dust from skills that hit an area stay inside it. Damage, reach and timing are the same.
+- The Plains: every skill's effect is smaller, and the same size whatever monster it hits, so claws, stabs, arrows, heavy blows and charges no longer cover it. Rings still end exactly where a skill hits, and sparks and dust stay inside them. Damage, reach and timing are the same.

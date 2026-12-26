@@ -11,7 +11,7 @@ import { OrbFx } from "./MageFourthFx";
 import { LeapFx } from "./WarriorFourthFx";
 import { GrandPicture } from "./GrandFx";
 import type { WeaponLook } from "./gearLook";
-import { RISE, TILT, type PlainsCamera } from "./plainsCamera";
+import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { ZoneSkill } from "./usePlainsRoom";
 
 type Spot = { x: number; z: number };
@@ -45,7 +45,7 @@ const groundUnder = (cam: PlainsCamera, to: Spot, rise: number) => {
 };
 
 /** How much longer and thicker a Piercing Arrow is drawn than an arrow. */
-const HEAVY_ARROW = 2.2;
+const HEAVY_ARROW = 1.6;
 
 /**
  * An arrow in flight. `heavy`: a Piercing Arrow (or a Ballista Bolt), bigger and brighter, with a wake of light along
@@ -64,7 +64,7 @@ export const ArrowShot = ({ cam, start, to, rise, age, heavy = false, gold = fal
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={heavy ? "plains-shot-piercing" : gold ? "plains-shot-gold" : "plains-shot-arrow"}>
       {heavy ? <Streak a={start} b={head} thick={Math.max(4, 0.16 * cam.k)} colour={colours.arrowGlow} opacity={0.5 * fade} /> : null}
       {heavy ? <Streak a={start} b={head} thick={Math.max(1.5, 0.045 * cam.k)} colour={colours.starCore} opacity={0.85 * fade} /> : null}
-      <Streak a={tail} b={head} thick={Math.max(3, 0.12 * cam.k) * big * (gold ? 1.4 : 1)} colour={gold ? colours.starGlow : colours.arrowGlow} opacity={(heavy || gold ? 0.8 : 0.6) * fade} />
+      <Streak a={tail} b={head} thick={Math.max(3, 0.12 * cam.k) * big * (gold ? 1.2 : 1)} colour={gold ? colours.starGlow : colours.arrowGlow} opacity={(heavy || gold ? 0.8 : 0.6) * fade} />
       <Streak a={tail} b={head} thick={Math.max(1.5, 0.05 * cam.k) * (heavy ? 1.7 : 1)} colour={gold ? colours.starMark : colours.arrowShaft} opacity={fade} />
     </View>
   );
@@ -72,7 +72,7 @@ export const ArrowShot = ({ cam, start, to, rise, age, heavy = false, gold = fal
 
 /** How high above the ground a Fireball leaves the staff, in units. */
 const FIREBALL_FROM_HEIGHT = 1.15;
-const FIREBALL_SIZE = 0.42;
+const FIREBALL_SIZE = 0.34;
 /** How much bigger a Pyroblast's ball is than a Fireball's. */
 const PYROBLAST_SIZE = 1.4;
 /** How far the ball lifts off its straight line at the middle of its flight, in units. */
@@ -183,23 +183,22 @@ export const FireballShot = ({ cam, from, to, rise, age, burst, big = false }: {
   );
 };
 
-/** How much of the monster's height a claw takes, and the widest it gets, in units: Triple Claw's third more than the two before it, Claw Barrage's fourth, gold, most. */
-const CLAW = { share: 0.6, most: 1.5 };
-const THIRD_CLAW = { share: 0.75, most: 2 };
-const GOLD_CLAW = { share: 0.85, most: 2.4 };
+/** How much bigger Triple Claw's third claw is drawn than the two before it; Claw Barrage's fourth, gold, bigger again. */
+const CLAW_WIDE = 0.9;
+const THIRD_CLAW = 1.2;
+const GOLD_CLAW = 1.4;
 
 /**
- * A claw of the Mage's across the middle of a monster `tall` units high, and never as high as it is: three rakes in one
- * picture, opened over CLAW_IN_MS and faded out.
+ * A claw of the Mage's across a monster, `rise` up it: three rakes in one picture, opened over CLAW_IN_MS and faded out.
  * `crossed`: the second, the other way. `third`, and Claw Barrage's `gold` fourth, are bigger.
  */
-export const ClawShot = ({ cam, to, tall, age, crossed, third = false, gold = false }: { cam: PlainsCamera; to: Spot; tall: number; age: number; crossed: boolean; third?: boolean; gold?: boolean }) => {
+export const ClawShot = ({ cam, to, rise, age, crossed, third = false, gold = false }: { cam: PlainsCamera; to: Spot; rise: number; age: number; crossed: boolean; third?: boolean; gold?: boolean }) => {
   const fade = Math.max(0, 1 - Math.max(0, age - CLAW_IN_MS) / (SHOT_MS - CLAW_IN_MS));
-  const { share, most } = gold ? GOLD_CLAW : third ? THIRD_CLAW : CLAW;
-  const wide = Math.min(most, share * tall) * (0.6 + 0.4 * Math.min(1, age / CLAW_IN_MS));
+  const unit = cam.project([to.x, 0, to.z]).y - cam.project([to.x, 1, to.z]).y;
+  const wide = CLAW_WIDE * (gold ? GOLD_CLAW : third ? THIRD_CLAW : 1) * (0.6 + 0.4 * Math.min(1, age / CLAW_IN_MS));
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={gold ? "plains-shot-claw-gold" : third ? "plains-shot-claw-third" : crossed ? "plains-shot-claw-crossed" : "plains-shot-claw"}>
-      <GrandPicture cam={cam} item={{ key: "claw", art: gold ? "cut-gold" : "claw-arcane", x: to.x, z: to.z, high: tall / 2 / RISE, wide, opacity: fade, turn: crossed ? Math.PI / 2 : 0 }} />
+      <GrandPicture cam={cam} item={{ key: "claw", art: gold ? "cut-gold" : "claw-arcane", x: to.x, z: to.z, high: rise / unit, wide, opacity: fade, turn: crossed ? Math.PI / 2 : 0 }} />
     </View>
   );
 };
