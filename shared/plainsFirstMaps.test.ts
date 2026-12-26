@@ -117,10 +117,10 @@ describe("the quests of The Plains 1 to 3", () => {
 
 describe("phones from before them", () => {
   test("the four are the first set: a phone that doesn't say it in its hello never sees them, and one that does sees them all", () => {
-    expect(MONSTER_SET).toBe(1);
-    expect([...SET_KINDS].sort()).toEqual(NEW.map(({ kind }) => kind).sort());
-    for (const kind of SET_KINDS) expect(monsterSetOf(kind)).toBe(1);
+    const first = SET_KINDS.filter((kind) => monsterSetOf(kind) === 1);
+    expect([...first].sort()).toEqual(NEW.map(({ kind }) => kind).sort());
     expect(unseenBy("2.17.331", true, true)).toEqual(SET_KINDS);
+    expect(unseenBy("2.17.331", true, true, 1)).toEqual(SET_KINDS.filter((kind) => monsterSetOf(kind) > 1));
     expect(unseenBy("2.17.331", true, true, MONSTER_SET)).toEqual([]);
   });
 });

@@ -3238,6 +3238,44 @@ everyone starts. Lv. 2, 4, 6 and 8 had no monster anywhere (green snail 1, blue 
   seeded replays of The Plains 1 (`plainsLayout.test.ts`, `plainsJobs.test.ts`) run with its old monsters, as they test
   the field, not the mix.
 
+## The Forest's new monsters as built (28 Dec 2026, `feat/plains-forest-levels`)
+
+The third PR of the monsters for the levels below 75 that had none, after The Plains 1 to 3 (#1197, which this builds on
+for monster sets). Lv. 10 and 17 had no monster anywhere (mushroom 9, slime 11; monkey 16, snake 18). Daniel, 28 Dec:
+"continue for all the other levels, but it is okay to have a few levels missing, like 4, 8, 12, etc."
+
+| Monster | Lv. | Map | HP (listed, in play) | Touch | EXP | Spoil (chance) | Walk | Move |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Pinecone | 10 | The Forest 1 | 200, 386 | 26-31 | 25 | Pine nut (1 in 50) | `tumble` | none |
+| Tree frog | 17 | The Forest 3 | 395, 1,263 | 41-47 | 49 | Lily pad (1 in 40) | `spring` | `leap`, 38-44 |
+
+- **Numbers**: each between the monsters a level below and above on HP, touch and EXP, with the lower neighbour's spoil
+  chance; both spoils sell for 1 coin. Neither moves faster than its faster neighbour.
+- **Moves**: no monster below Lv. 16 has one, so the pinecone only touches. The tree frog leaps as the track cricket does
+  (an existing move): a 0.9 s red ring where you stand, 0.45 s in the air, a ring of 0.9, 3 to 5 s between, from up to 4
+  units, for 38 to 44, between the monkey's coconut (30 to 35) and the snake's bite (52 to 60). Walking on as the ring
+  shows takes you out of it (tested).
+- **Walks**, each new: the pinecone tips itself forward by up to 30 degrees and back over 45% of 1.3 s, rising a little,
+  then rests; the tree frog sits, then springs a long low way over 30% of 1.6 s, nose up. Both lean the way they go
+  (`tiltsForward`: the picture's tilt follows its facing, which no gait needed before). Each averages its own speed and
+  stands still when idle.
+- **Where**: The Forest 1 lists four mushrooms, two slimes and a pinecone; The Forest 3 four monkeys, two snakes and a tree
+  frog; the old kinds keep their weights to each other. One person meets 3 mushrooms, 2 slimes and a pinecone (was 4 and 2)
+  and 3 monkeys, 2 snakes and a tree frog (was 4 and 2).
+- **Quests**: none changed and none added. `questKillExp` now averages only the kinds from before any monster set, so a
+  new kind doesn't change what a quest pays: with the pinecone counted, The Forest 1's three would have paid 1,195, 1,435
+  and 1,704 (they pay 1,180, 1,415 and 1,695). Minutes to finish each, one person beating whatever is near (the slowest
+  way), was then is: Into the woods 2.3 to 3.1, Deeper into the woods 4.6 to 6.2, Lost in the woods 7.3 to 9.9, Monkey
+  business 3.5 to 4.8, Snakes in the grass 7.0 to 9.6, King of the jungle 11.2 to 15.3.
+- **Pace** (`plainsPace.test.ts`): Lv. 1 to 10 takes 40.8 minutes (was 40.9); Lv. 10 to 18 106.6 (was 106.5). Every level
+  stays inside the test's bounds.
+- **Older apps**: set 2 (`MONSTER_SET` 2). A phone on #1197's release says set 1 and a phone from before it nothing; neither
+  sees the pinecone or tree frog, and #1197's rule keeps a full room of what each can fight (tested from 2, 4 and 8 people
+  on both maps). No layout round changes.
+- **Art**: Gemini (Neon, through agy) drew each monster, its beaten pose and its spoil in the style of the mushroom, slime,
+  monkey and snake; the lit pictures are baked by `scripts/plains-mood.mjs` (`forestLight`).
+- **Checks**: `shared/plainsForestLevels.test.ts`.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

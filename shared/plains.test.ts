@@ -256,6 +256,8 @@ describe("levels and EXP", () => {
       hedgehog: 11,
       stump: 13,
       "leaf-pile": 16,
+      pinecone: 25,
+      "tree-frog": 49,
       mushroom: 20,
       slime: 28,
       "horned-mushroom": 30,
@@ -1563,7 +1565,7 @@ describe("The Forest 1", () => {
     expect(PLAINS.plains3.portals.map((p) => p.to)).toEqual(["plains2", "forest1"]);
     expect(PLAINS.forest1.portals.map((p) => p.to)).toEqual(["plains3", "forest2", "beach1"]);
     expect(PLAINS.forest1).toMatchObject({ title: "The Forest 1", recommended: [9, 12] });
-    expect(new Set(PLAINS.forest1.monsters)).toEqual(new Set(["mushroom", "slime"]));
+    expect(new Set(PLAINS.forest1.monsters)).toEqual(new Set(["mushroom", "slime", "pinecone"]));
     expect(PLAINS.forest1.signpost?.quests).toBe("forest1");
     expect(isPlainsMap("forest1")).toBe(true);
   });

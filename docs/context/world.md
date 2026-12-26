@@ -272,9 +272,10 @@ of its own there or in The Forest 1.
 
 **The Forest**:
 The second field, for levels 9 to 18: The Forest 1 (Lv. 9-12, mushrooms that
-hop at you and slimes that bounce), The Forest 2 (Lv. 12-15, horned mushrooms
-and blue slimes) and The Forest 3 (Lv. 15-18, monkeys that throw coconuts and
-snakes that lunge), each reached through the far portal of the one before.
+hop at you, pinecones that tip themselves along and slimes that bounce), The
+Forest 2 (Lv. 12-15, horned mushrooms and blue slimes) and The Forest 3 (Lv.
+15-18, monkeys that throw coconuts, tree frogs that leap onto you and snakes
+that lunge), each reached through the far portal of the one before.
 
 **The Beach**:
 A side road off The Forest 1, for levels 13 to 16: The Beach 1 (Lv. 13-14,
@@ -616,7 +617,8 @@ and one never chases or hurts it. A monster nobody on the map can fight doesn't
 count toward the map's number, and new ones come only of kinds someone there
 can fight, so a phone alone or with other older phones always has the map's
 usual number to fight. Set 1 is the sprout, ladybug, hedgehog and leaf pile (27
-Dec 2026). Unlike a layout's round, it never keeps a phone off a map.
+Dec 2026), set 2 the pinecone and tree frog (28 Dec 2026). Unlike a layout's
+round, it never keeps a phone off a map.
 _Avoid_: round (that is a layout's), version
 
 **Block**:

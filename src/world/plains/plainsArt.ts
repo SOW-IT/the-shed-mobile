@@ -70,6 +70,12 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     aspect: 1,
     width: 1.0,
   },
+  pinecone: {
+    source: require("../../../assets/images/plains/pinecone.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/pinecone-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.0,
+  },
   slime: {
     source: require("../../../assets/images/plains/slime.png") as ImageSourcePropType,
     dying: require("../../../assets/images/plains/slime-dying.png") as ImageSourcePropType,
@@ -93,6 +99,12 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     dying: require("../../../assets/images/plains/monkey-dying.png") as ImageSourcePropType,
     aspect: 1,
     width: 1.1,
+  },
+  "tree-frog": {
+    source: require("../../../assets/images/plains/tree-frog.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/tree-frog-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.2,
   },
   snake: {
     source: require("../../../assets/images/plains/snake.png") as ImageSourcePropType,
@@ -543,6 +555,8 @@ export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
   "red-snail-shell": require("../../../assets/images/plains/red-snail-shell.png") as ImageSourcePropType,
   "tree-branch": require("../../../assets/images/plains/tree-branch.png") as ImageSourcePropType,
   "mushroom-cap": require("../../../assets/images/plains/mushroom-cap.png") as ImageSourcePropType,
+  "pine-nut": require("../../../assets/images/plains/pine-nut.png") as ImageSourcePropType,
+  "lily-pad": require("../../../assets/images/plains/lily-pad.png") as ImageSourcePropType,
   "slime-gel": require("../../../assets/images/plains/slime-gel.png") as ImageSourcePropType,
   "mushroom-horn": require("../../../assets/images/plains/mushroom-horn.png") as ImageSourcePropType,
   "blue-slime-gel": require("../../../assets/images/plains/blue-slime-gel.png") as ImageSourcePropType,
