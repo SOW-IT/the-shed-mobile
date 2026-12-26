@@ -65,6 +65,7 @@ import {
   requireEmail,
   resolveStaffIdentity,
   rolesOf,
+  takeStandInOffHold,
 } from "./model";
 import { staffSearchText, yearSearchContext } from "./orgSearch";
 import { hasSignedIn } from "./presence";
@@ -565,20 +566,23 @@ const standInChoice = v.object({
 });
 type StandInChoice = Infer<typeof standInChoice>;
 
+/** Returns the emails of those it was asked to keep but left on hold, as they have no profile that year. */
 const settleStandIns = async (
   ctx: MutationCtx,
   year: number,
   email: string,
   { keep, shown }: StandInChoice,
-) => {
+): Promise<string[]> => {
+  const stillOnHold: string[] = [];
   for (const { id, toEmail } of shown) {
     const row = await ctx.db.get("approverDelegations", id);
     if (!row?.awaitingAdmin || row.year !== year || row.fromEmail !== email || row.toEmail !== toEmail) continue;
+    if (!keep) await ctx.db.delete("approverDelegations", id);
     // As when confirming in Finance settings, a stand-in needs a profile that year.
-    if (keep && !(await getProfile(ctx, toEmail, year))) continue;
-    if (keep) await ctx.db.patch("approverDelegations", id, { awaitingAdmin: undefined });
-    else await ctx.db.delete("approverDelegations", id);
+    else if (await getProfile(ctx, toEmail, year)) await takeStandInOffHold(ctx, row);
+    else stillOnHold.push(toEmail);
   }
+  return stillOnHold;
 };
 
 const saveStaffProfile = async (
@@ -588,7 +592,7 @@ const saveStaffProfile = async (
   year: number,
   assignments: Assignment[],
   standIns: StandInChoice | undefined,
-): Promise<Id<"staffProfiles">> => {
+): Promise<{ profileId: Id<"staffProfiles">; standInsStillOnHold: string[] }> => {
   await clearBudgetManagerIfNotFinance(ctx, year, email, assignments);
   await setLeaver(ctx, year, email, false);
   const profileId = await writeStaffProfile(
@@ -605,8 +609,7 @@ const saveStaffProfile = async (
     assignments.some((a) => a.role === DIRECTOR),
     existing,
   );
-  if (standIns) await settleStandIns(ctx, year, email, standIns);
-  return profileId;
+  return { profileId, standInsStillOnHold: standIns ? await settleStandIns(ctx, year, email, standIns) : [] };
 };
 
 export const setStaffProfile = mutation({
@@ -1921,12 +1924,16 @@ export const addDelegation = mutation({
       )
       .unique();
     if (args.confirming && existing?._id !== args.confirming) {
-      throw new ConvexError("That stand-in has been removed, so there's nothing to confirm.");
+      if (!existing) throw new ConvexError("That stand-in has been removed, so there's nothing to confirm.");
+      if (existing.awaitingAdmin) {
+        throw new ConvexError("That stand-in has gone on hold again since you opened it. Check it and confirm again.");
+      }
+      // Another admin got there first.
+      return existing._id;
     }
     if (existing) {
       // Adding one that's on hold confirms it. Only an admin gets this far for the Director.
-      if (existing.awaitingAdmin) await ctx.db.patch("approverDelegations", existing._id, { awaitingAdmin: undefined });
-      return existing._id;
+      return existing.awaitingAdmin ? await takeStandInOffHold(ctx, existing) : existing._id;
     }
     return await ctx.db.insert("approverDelegations", {
       year: args.year,
@@ -1941,10 +1948,12 @@ export const removeDelegation = mutation({
   handler: async (ctx, args) => {
     const row = await ctx.db.get("approverDelegations", args.id);
     await requireFinanceSettingsEditor(ctx, row?.year ?? currentStaffYear(), "remove delegations");
-    if (row) {
-      await requireMaySetStandInFor(ctx, row.year, row.fromEmail);
-      await ctx.db.delete("approverDelegations", args.id);
+    // Its id changes when it comes off hold, so the same stand-in may still be there and active.
+    if (!row) {
+      throw new ConvexError("That stand-in was changed or removed by someone else, so nothing was removed. Check the list.");
     }
+    await requireMaySetStandInFor(ctx, row.year, row.fromEmail);
+    await ctx.db.delete("approverDelegations", args.id);
     return null;
   },
 });

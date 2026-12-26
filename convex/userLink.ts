@@ -8,7 +8,7 @@ import { walletOf } from "./coins";
 import { animalsOf, buildingsOf, farmOf } from "./farmData";
 import { moveTeamNotices, settleGrievances } from "./grievances";
 import { dropOwnReport, dropReport } from "./guessDecks";
-import { accountsWith, getApprovers, isOrgEmail, setStandInsOnHold } from "./model";
+import { accountsWith, getApprovers, isOrgEmail, setStandInsOnHold, takeStandInOffHold } from "./model";
 import { refreshSearchText, staffSearchText } from "./orgSearch";
 
 /**
@@ -129,7 +129,7 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
     if (nextFrom === nextTo || same) {
       // Of two that become one, a confirmed one counts.
       if (same?.awaitingAdmin && !delegation.awaitingAdmin) {
-        await ctx.db.patch("approverDelegations", same._id, { awaitingAdmin: undefined });
+        await takeStandInOffHold(ctx, same);
       }
       await ctx.db.delete("approverDelegations", delegation._id);
     } else {
