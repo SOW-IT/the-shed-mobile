@@ -285,7 +285,7 @@ or prod. Convex Deploy (dev)
 waits for `ci` to pass on `main` for the commit, and nothing after it goes out
 if it fails: dev, the dev web app, prod and phones stay on the last release.
 Only the production website doesn't wait, because Vercel publishes it from git.
-For a flake, rerun `ci`, then the failed job of Convex Deploy (dev), and the
+For a flake, choose **Re-run failed jobs** on `ci`'s run (`ci` alone fails again), then the failed job of Convex Deploy (dev), and the
 rest follows; until then the dev web app and EAS Update stay held as well.
 Otherwise merge the fix. (EAS Update's exports are kept for 3 days: to retry
 an older run, rerun all of its jobs, not only the failed ones.) To release anyway, run EAS Update from `main` by hand with
