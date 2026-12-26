@@ -161,8 +161,7 @@ describe("what must be read on a lit map", () => {
   };
 
   const readAgain = "run `node scripts/plains-mood.mjs` and commit scripts/lib/plainsMoodGrounds.json";
-  const measured = JSON.parse(readFileSync(new URL("../../../scripts/lib/plainsMoodGrounds.json", import.meta.url), "utf8")) as Record<string, { picture: string; darkToLight: number[][] }>;
-  const mists = measured as unknown as Record<string, { picture: string; thickest: number }>;
+  const measured = JSON.parse(readFileSync(new URL("../../../scripts/lib/plainsMoodGrounds.json", import.meta.url), "utf8")) as Record<string, { picture: string; darkToLight: number[][]; thickest?: number }>;
 
   const warnersOn = (map: PlainsMap) => mapMonsterKinds(map).filter((kind) => MONSTERS[kind].move !== undefined || MONSTERS[kind].moves !== undefined);
   const outlinedOn = (map: PlainsMap) => warnersOn(map).filter((kind) => !inPlainRed(kind));
@@ -192,7 +191,7 @@ describe("what must be read on a lit map", () => {
   });
 
   it.each(["highlands1", "highlands2", "highlands3"] as const)("the mist in front of the fight on %s leaves an outlined warning 3 to 1", (map) => {
-    const { picture, thickest } = mists["highlands-mist-near"];
+    const { picture, thickest = 0 } = measured["highlands-mist-near"];
     expect(createHash("sha256").update(readFileSync(new URL("../../../assets/images/plains/mood/highlands-mist-near.webp", import.meta.url))).digest("hex"), readAgain).toBe(picture);
     expect(thickest).toBeGreaterThan(0);
     const through = (colour: number[]) => lightness(over(`rgba(255,255,255,${thickest})`, colour));
