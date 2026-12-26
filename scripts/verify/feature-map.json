@@ -300,6 +300,7 @@
         "convex/{account,bankAccounts,avatars,photo}.ts",
         "src/app/(tabs)/profile.tsx",
         "src/components/{ProfileView,DeleteAccountCard,BankTab}.tsx",
+        "src/components/bankForm.ts",
         "src/hooks/useDeleteAccount.ts",
         "src/lib/shrinkPhotoForUpload.ts",
         "src/lib/staging.ts"
