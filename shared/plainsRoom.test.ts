@@ -869,6 +869,29 @@ describe("the map room", () => {
     expect(room.waitingSaves).toBe(0);
   });
 
+  test("a player who came back gets a whole 30 minutes of tries when they leave again", async () => {
+    const down = { now: true };
+    const { room, join, step } = setup({ down });
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    await join("a2", "a");
+    for (let turn = 0; turn < 31 * 6; turn++) {
+      await room.message("a2", JSON.stringify({ t: "ping" }));
+      step(10_000 / STEP_MS);
+    }
+    expect(room.people).toBe(1);
+    await room.message("a2", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    expect(room.waitingSaves).toBe(1);
+    step((29 * 60_000) / STEP_MS);
+    await room.settled;
+    expect(room.waitingSaves).toBe(1);
+    step((2 * 60_000) / STEP_MS);
+    await room.settled;
+    expect(room.waitingSaves).toBe(0);
+  });
+
   test("rejoining while a parked save is being retried keeps that save, and sends it before anything newer", async () => {
     const down = { now: true };
     const gates: Gates = {};
