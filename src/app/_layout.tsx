@@ -22,7 +22,7 @@ import { useWebAuthCodeExchange } from "@/hooks/useGoogleSignIn";
 import { useOffline } from "@/hooks/useOffline";
 import { durations, useAppTheme } from "@/theme";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
-import { ConvexReactClient, useConvexAuth } from "convex/react";
+import { useConvexAuth } from "convex/react";
 import { requireOptionalNativeModule } from "expo";
 import { useFonts } from "expo-font";
 import {
@@ -40,13 +40,14 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { CONVEX_URL } from "@/env";
 import { notify } from "@/lib/notify";
+import { ReconnectingConvexClient } from "@/lib/reconnectingClient";
 
 const DevMenuPreferences = requireOptionalNativeModule<{
   setPreferencesAsync(preferences: { showFloatingActionButton: boolean }): Promise<void>;
 }>("DevMenuPreferences");
 
 const convex = CONVEX_URL
-  ? new ConvexReactClient(CONVEX_URL, {
+  ? new ReconnectingConvexClient(CONVEX_URL, {
       unsavedChangesWarning: false,
     })
   : null;
