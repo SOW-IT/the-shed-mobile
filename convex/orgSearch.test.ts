@@ -98,6 +98,65 @@ describe("searchAllYears", () => {
     expect(more).toBe(false);
   });
 
+  test("signed out, only the name shown finds someone, not another name on file", async () => {
+    const t = await setup();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("users", { email: DANA, name: "Dana Lee" });
+      await ctx.db.insert("directoryUsers", { email: DANA, name: "Danielle Hidden" });
+      await ctx.db.insert("staffProfiles", {
+        email: DANA,
+        year: YEAR,
+        name: "Private Former",
+        assignments: [{ role: "Staff", department: "Media" }],
+        searchText: `Private Former Dana Lee Danielle Hidden ${DANA} Staff Media Engagement`,
+      });
+    });
+    for (const query of ["hidden", "former", "dana hidden"]) {
+      expect(await search(t, query, null)).toEqual({ results: [], more: false });
+      expect((await search(t, query, GUEST)).results.map((r) => r.name)).toContain("Dana Lee");
+    }
+    for (const query of ["dana", "lee media", "dana staff", "dana engagement"]) {
+      expect((await search(t, query, null)).results.map((r) => r.name)).toEqual(["Dana Lee"]);
+    }
+  });
+
+  test("signed out, someone past the first 1,000 profiles is found, and a match by email still says nothing", async () => {
+    const t = await setup();
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 1001; i++) {
+        await ctx.db.insert("staffProfiles", {
+          email: `crowd${i}@sow.org.au`,
+          year: YEAR,
+          name: `Filler ${i}`,
+          assignments: [{ role: "Staff", department: "Media" }],
+          searchText: `Filler ${i} crowd${i}@sow.org.au Staff Media`,
+        });
+      }
+      await ctx.db.insert("staffProfiles", {
+        email: "zz@sow.org.au",
+        year: YEAR,
+        name: "Zoe Last",
+        assignments: [{ role: "Staff", department: "Media" }],
+        searchText: "Zoe Last zz@sow.org.au Staff Media",
+      });
+    });
+    const { results, more } = await search(t, "zoe", null);
+    expect(results.map((r) => r.name)).toEqual(["Zoe Last"]);
+    expect(more).toBe(false);
+    for (const query of ["crowd", "zebra"]) expect(await search(t, query, null)).toEqual({ results: [], more: false });
+  });
+
+  test("asked as signed out, someone signed in gets the signed-out answers", async () => {
+    const t = await setup();
+    for (const as of [DANIEL, ADMIN, GUEST]) {
+      const who = asUser(t, as);
+      expect(await who.query(api.orgSearch.searchAllYears, { query: "daniel", signedOut: true })).toEqual(await search(t, "daniel", null));
+      expect(await who.query(api.directory.orgChart, { year: YEAR - 1, signedOut: true })).toEqual(await t.query(api.directory.orgChart, {}));
+    }
+    // Saying you're signed in when you aren't gets nothing more.
+    expect(await t.query(api.orgSearch.searchAllYears, { query: "dana", signedOut: false })).toEqual({ results: [], more: false });
+  });
+
   test("lists every year a person appears, newest first, with that year's role and team", async () => {
     const t = await setup();
     await t.run((ctx) => ctx.db.insert("users", { email: DANIEL, name: "Daniel Kim" }));

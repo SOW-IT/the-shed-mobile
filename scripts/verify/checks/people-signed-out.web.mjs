@@ -2,7 +2,8 @@
 // The app opened signed out. It lands on People with this staff year's org
 // chart: no sign-in prompt and no emails. Search finds this year's people,
 // and tapping someone asks you to sign in. Signed in, search offers every
-// year. The seed has one staff year, so convex/directory.test.ts and
+// year, and signing out takes away what it found, even before the server has
+// answered again. The seed has one staff year, so convex/directory.test.ts and
 // convex/orgSearch.test.ts check that other years stay out.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
@@ -87,7 +88,50 @@ const signedOut = (label, viewport) =>
     await shot("3-person");
   });
 
+// Signs out with a search open while the server's new answers are held back, as on a bad connection.
+const signsOut = () =>
+  run("signs-out", { width: 1280, height: 800 }, async ({ page, people, expect, shot }) => {
+    const net = { holding: false, held: [] };
+    await page.routeWebSocket(/\/api\/.*\/sync/, (socket) => {
+      const server = socket.connectToServer();
+      socket.onMessage((message) => server.send(message));
+      server.onMessage((message) => {
+        // Signing out itself waits for an answer to an action, which goes through.
+        if (net.holding && JSON.parse(String(message)).type.startsWith("Transition")) net.held.push(() => socket.send(message));
+        else socket.send(message);
+      });
+    });
+    await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.staff)}&secret=${encodeURIComponent(SECRET)}`);
+    await page.waitForURL((url) => !url.pathname.startsWith("/e2e-auth"));
+    await page.goto(`${BASE}/org`);
+    await people.first().waitFor();
+    await page.getByPlaceholder("Search people, roles or teams in every year", { exact: true }).fill("staff");
+    const results = page.getByTestId("org-search-result").filter({ visible: true });
+    await results.first().waitFor();
+    await shot("1-signed-in");
+
+    const signOut = page.getByRole("button", { name: "Sign out", exact: true }).filter({ visible: true });
+    await signOut.first().click();
+    await page.getByText("Sign out of The SHED?", { exact: true }).waitFor();
+    net.holding = true;
+    await signOut.last().click();
+    await signOut.first().waitFor({ state: "hidden" });
+    expect("signed out, what was found signed in is gone", (await results.count()) === 0);
+    expect("signed out, the chart from before is gone", (await people.count()) === 0);
+    await page.screenshot({ path: `${OUT}/people-signed-out-signs-out-2-waiting.png` });
+
+    net.holding = false;
+    for (const send of net.held.splice(0)) send();
+    const search = page.getByPlaceholder("Search people, roles or teams", { exact: true });
+    await search.waitFor();
+    await results.first().waitFor();
+    await shot("3-signed-out");
+    await search.fill("");
+    await people.first().waitFor();
+  });
+
 await Promise.all([
+  signsOut(),
   signedOut("phone", { width: 390, height: 844 }),
   signedOut("wide", { width: 1280, height: 800 }),
   run("signed-in", { width: 390, height: 844 }, async ({ page, people }) => {
@@ -104,7 +148,7 @@ await browser.close();
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Signed out, the app opens on People with this staff year's chart, without a prompt or an email; search finds this year's people; tapping someone asks you to sign in. Signed in, search offers every year."
+    ? "Signed out, the app opens on People with this staff year's chart, without a prompt or an email; search finds this year's people; tapping someone asks you to sign in. Signed in, search offers every year, and signing out takes away what it found."
     : `${failures.length} check(s) failed.`,
 );
 process.exit(failures.length === 0 ? 0 : 1);

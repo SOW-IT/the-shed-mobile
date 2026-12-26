@@ -47,7 +47,7 @@ import {
   roleTitlesFrom,
   staffLinkId,
 } from "./model";
-import { yearsNow } from "./staffYear";
+import { publicStaffYear, yearsNow } from "./staffYear";
 import { photoUrl } from "./photo";
 import { teamsFor } from "./teamJobs";
 
@@ -259,13 +259,14 @@ async function divisionYears(ctx: QueryCtx): Promise<number[]> {
 }
 
 export const orgChart = query({
-  args: { year: v.optional(v.number()) },
+  // A signed-out screen says so: the app keeps answers by what was asked, so it never gets back one from before signing out.
+  args: { year: v.optional(v.number()), signedOut: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
-    const { staffYear: thisYear } = await yearsNow(ctx);
-    const nextYear = thisYear + 1;
     // Signed out, anyone sees this staff year's chart, whichever year they ask for.
-    const signedIn = await isSignedIn(ctx);
-    const caller = await optionalProfile(ctx);
+    const signedIn = !args.signedOut && (await isSignedIn(ctx));
+    const thisYear = signedIn ? (await yearsNow(ctx)).staffYear : await publicStaffYear(ctx);
+    const nextYear = thisYear + 1;
+    const caller = signedIn ? await optionalProfile(ctx) : null;
     const canSeeNextYear = await viewsAsAdmin(ctx, caller);
 
     const requestedYear = (signedIn ? args.year : undefined) ?? thisYear;

@@ -9,6 +9,8 @@ import {
   departmentHeadTitle,
   filterOrgChart,
   isOrgSearchQuery,
+  orgChartArgs,
+  orgSearchArgs,
   refinesOrgSearch,
 } from "../../../shared/orgChart";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
@@ -38,9 +40,10 @@ const SEARCH_DEBOUNCE_MS = 250;
 // a stripe width kept in the stylesheet, so the stripe came out 1pt wide.
 const STRIPE = 4;
 
-// The chart names people by email for staff and by id for everyone else, so a
-// focus only holds while the viewer stays on the same side of that.
-type Focus = { email: string; name: string | null; byStaff: boolean };
+// The chart names people by email for staff and by id for everyone else, and
+// signed out it's another chart, so a focus only holds for the same kind of viewer.
+type Viewer = "staff" | "signedIn" | "signedOut";
+type Focus = { email: string; name: string | null; by: Viewer };
 
 const Person = ({
   person,
@@ -91,17 +94,15 @@ export default function OrgChartScreen() {
   const [picked, setPicked] = useState<string[]>([]);
   const [savedFocus, setFocus] = useState<Focus | null>(null);
   const isStaff = !!useQuery(api.directory.me)?.profile;
-  const focus = savedFocus?.byStaff === isStaff ? savedFocus : null;
   const signedOut = useSignedOut();
-  const chart = useQuery(
-    api.directory.orgChart,
-    signedOut || selectedYear === null ? {} : { year: selectedYear }
-  );
+  const viewer: Viewer = signedOut ? "signedOut" : isStaff ? "staff" : "signedIn";
+  const focus = savedFocus?.by === viewer ? savedFocus : null;
+  const chart = useQuery(api.directory.orgChart, orgChartArgs(signedOut, selectedYear));
   const settledSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
   const searchingAllYears = isOrgSearchQuery(search);
   const liveFound = useQuery(
     api.orgSearch.searchAllYears,
-    searchingAllYears && isOrgSearchQuery(settledSearch) ? { query: settledSearch } : "skip"
+    searchingAllYears && isOrgSearchQuery(settledSearch) ? orgSearchArgs(signedOut, settledSearch) : "skip"
   );
   const { value: held } = useHeldValue(
     liveFound === undefined ? undefined : { query: settledSearch, found: liveFound },
@@ -128,7 +129,7 @@ export default function OrgChartScreen() {
   };
   const openResult = (result: OrgSearchResult) => {
     setSelectedYear(result.year);
-    setFocus({ email: result.email, name: result.name, byStaff: isStaff });
+    setFocus({ email: result.email, name: result.name, by: viewer });
     setPicked([]);
     setSearch("");
   };
