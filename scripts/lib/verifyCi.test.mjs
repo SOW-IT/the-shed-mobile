@@ -255,10 +255,10 @@ describe("the screens standing in for the Web sweep", () => {
     ]);
     // With no screens in the diff, beside the small area that exercises verify.
     expect(withSweep([SEED]).shards.filter((shard) => shard.id.startsWith("screens-")).map((shard) => shard.id)).toEqual(["screens-1", "screens-all-1"]);
-    // Every one of them has to pass for the Web sweep to.
+    // The Web sweep is theirs alone: the diff's own screens are Verify web's to judge.
     const passed = { steps: [{ name: "after: web", status: "pass" }] };
     expect(sweepVerdict({ shards: result.shards, reports: { "screens-1": passed } }).pass).toBe(false);
-    expect(sweepVerdict({ shards: result.shards, reports: { "screens-1": passed, "screens-all-1": passed } }).pass).toBe(true);
+    expect(sweepVerdict({ shards: result.shards, reports: { "screens-all-1": passed } })).toEqual({ pass: true, screens: 1, problems: [] });
   });
 
   test("on the real map those jobs slice every route between them", () => {
@@ -272,6 +272,9 @@ describe("the screens standing in for the Web sweep", () => {
 
   test("the seed with one of the sweep's own scripts keeps the sweep's jobs, and after a core change nothing is opened twice", () => {
     expect(withSweep(["src/home/Home.tsx", SEED, "scripts/sweep.mjs"]).coversSweep).toBe(false);
+    const both = withSweep(["src/theme.ts", "scripts/sweep.mjs"]);
+    expect(both.tier).toBe("full");
+    expect(both.coversSweep).toBe(false);
     const core = withSweep(["src/theme.ts", SEED]);
     expect(core.coversSweep).toBe(true);
     expect(core.shards.some((shard) => shard.id.startsWith("screens-all-"))).toBe(false);

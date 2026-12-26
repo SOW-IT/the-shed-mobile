@@ -3,6 +3,6 @@
   machine time.** Its screens open from a built copy of the app instead of the
   development server.
 ### Fixed
-- **Deleting a Convex file always runs every check.** It could leave nothing
-  to run when its rule went in the same pull request, though some checks call
-  Convex functions by name.
+- **Deleting a Convex file together with its rule in the feature map runs
+  every check.** It could leave nothing to run, though some checks call Convex
+  functions by name.
