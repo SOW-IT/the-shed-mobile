@@ -8,6 +8,15 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.339] - 2026-12-27
+
+### Changed
+- The Plains: every skill's effect is smaller, and the same size whatever monster it hits, so claws, stabs, arrows, heavy blows and charges no longer cover it. Rings still end exactly where a skill hits, and sparks and dust stay inside them. Damage, reach and timing are the same.
+
+### Fixed
+- **The Paper Dragon's ring of fire no longer slows the game down on iPhone.** The phone was repainting the whole ring
+  every frame as it filled. The drum panda's second stomp had the same problem.
+
 ## [2.17.338] - 2026-12-27
 
 ### Fixed
