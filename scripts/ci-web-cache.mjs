@@ -15,6 +15,10 @@ if (mode === "key") {
   const out = `prefix=${prefix}\nkey=${prefix}${new Date().toISOString().slice(0, 10)}\n`;
   console.log(out);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, out);
+} else if (mode === "packages") {
+  const key = `node-modules-${process.platform}-${process.arch}-node${process.versions.modules}-${packagesKey(readFileSync("package-lock.json", "utf8"), "")}`;
+  console.log(key);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `key=${key}\n`);
 } else if (mode === "fill") {
   const cache = process.env.WEB_BUILD_CACHE;
   if (!cache) throw new Error("WEB_BUILD_CACHE says where the cache goes");
@@ -26,5 +30,5 @@ if (mode === "key") {
   rmSync(dir, { recursive: true, force: true });
   process.exitCode = status ?? 1;
 } else {
-  throw new Error("ci-web-cache.mjs key | fill");
+  throw new Error("ci-web-cache.mjs key | packages | fill");
 }

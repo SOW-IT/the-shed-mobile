@@ -49,8 +49,8 @@ describe("packChecks", () => {
 
   test("never more shards than the cap or than there are checks", () => {
     expect(packChecks(["mahjong"], { repeat: 3 })).toEqual([["mahjong"]]);
-    // 30 usual checks are 900 s: two shards of two lanes of about 330 s, and a short target hits the cap of eight.
-    expect(packChecks(Array.from({ length: 30 }, (_, i) => `check-${i}`)).length).toBe(2);
+    // 30 usual checks are 900 s: three shards of two lanes of about 170 s, and a short target hits the cap of eight.
+    expect(packChecks(Array.from({ length: 30 }, (_, i) => `check-${i}`)).length).toBe(3);
     expect(packChecks(Array.from({ length: 30 }, (_, i) => `check-${i}`), { target: 100 }).length).toBe(8);
   });
 
