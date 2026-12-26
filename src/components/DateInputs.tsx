@@ -116,12 +116,14 @@ export const DateInput = ({
   const t = useAppTheme();
   const [open, setOpen] = useState(false);
   const wheelTurned = useRef(false);
+  const [openedAt, setOpenedAt] = useState(() => new Date());
   const current = parseDateInputValue(value);
   const minDate = min ? parseDateInputValue(min) ?? undefined : undefined;
   const maxDate = max ? parseDateInputValue(max) ?? undefined : undefined;
-  const initial = clampDate(current ?? new Date(), minDate, maxDate);
+  const initial = clampDate(current ?? openedAt, minDate, maxDate);
   const openPicker = () => {
     wheelTurned.current = false;
+    setOpenedAt(new Date());
     setOpen(true);
   };
   const done = () => {
@@ -182,15 +184,17 @@ export const TimeInput = ({
   const t = useAppTheme();
   const [open, setOpen] = useState(false);
   const wheelTurned = useRef(false);
+  const [openedAt, setOpenedAt] = useState(() => new Date());
   const current = inputToTime(value);
   const minTime = min ? inputToTime(min) ?? undefined : undefined;
-  const initial = clampDate(current ?? new Date(), minTime);
+  const initial = clampDate(current ?? openedAt, minTime);
   const close = () => {
     if (min && value && value < min) onChange(min);
     setOpen(false);
   };
   const openPicker = () => {
     wheelTurned.current = false;
+    setOpenedAt(new Date());
     setOpen(true);
   };
   const done = () => {
