@@ -163,6 +163,9 @@ describe("the snow penguin's belly slide", () => {
     expect(diveStyleOf(MONSTERS["snow-penguin"].move)).toBe("belly");
     expect(movePoseOf("charge", 0.5, 0, 850, null, "belly").lean).toBeLessThan(0);
     for (const flown of [0.2, 0.5, 0.8]) expect(movePoseOf("charge", 1, flown, 850, null, "belly").lean).toBeCloseTo(80);
+    const end = movePoseOf("charge", 0.9999, 0, 850, null, "belly");
+    const start = movePoseOf("charge", 1, 0.0001, 850, null, "belly");
+    for (const part of ["lean", "sx", "sy", "shiftX", "lift"] as const) expect(Math.abs(start[part] - end[part]), part).toBeLessThan(0.3);
     expect(movePoseOf("charge", 1, 1, 850, null, "belly")).toEqual({ lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 });
     expect(movePoseOf("charge", 1, 0.5, 850, null)).toEqual(chargePose(1, 0.5));
   });

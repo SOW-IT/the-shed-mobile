@@ -3302,7 +3302,7 @@ EXP is before `killExpShare`, as in `monsterExp`.
 - **Moves**: all existing kinds, and none that another ordinary monster on the same map has. The parasol flings rain along
   five lines, two rings on each, the first line at you; between the lines is safe. The dango bounces onto where you stand,
   then rests 0.9 s. The penguin slides down a lane, 1.5 past you and at most 5 units, slower than the goat's charge after a
-  longer warning, then lies 1 s. The snowman throws three snowballs 0.7 s apart, each at where you stand then; all three do
+  longer warning, then gets up and stands still for 1 s. The snowman throws three snowballs 0.7 s apart, each at where you stand then; all three do
   no more than one yeti slam. Walking aside as the mark shows dodges each one (tested).
 - **Walks**, each new: the parasol turns round three times as it goes (its picture narrows and widens), then wobbles to a
   stop; the dango taps twice on the spot, then one high bound; the penguin waddles, flops onto its belly and slides, slower

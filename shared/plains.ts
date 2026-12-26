@@ -2318,7 +2318,10 @@ export const gaitTilt = (kind: MonsterKind, id: number, now: number) => {
 };
 
 export const facesCamera = (kind: MonsterKind) => MONSTERS[kind].gait === "scuttle";
-export const tiltsForward = (gait: string) => gait === "tumble" || gait === "spring" || gait === "pogo" || gait === "slide" || gait === "heave";
+export const tiltsForward = (gait: string) => {
+  "worklet";
+  return gait === "tumble" || gait === "spring" || gait === "pogo" || gait === "slide" || gait === "heave";
+};
 
 export const SPOILS: Record<SpoilId, { name: string }> = {
   "green-snail-shell": { name: "Green snail shell" },

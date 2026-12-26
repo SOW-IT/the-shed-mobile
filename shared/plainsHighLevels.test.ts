@@ -248,9 +248,10 @@ describe("phones from before them", () => {
   });
 });
 
-test("alone, every kind has a place, and the monsters the quests ask for have the most", () => {
+test("alone, you meet one of each new kind, and at least two of each kind the quests ask for", () => {
   for (const map of ["terraces3", "terraces4", "mountains3"] as const) {
     const shares = monsterShares(map, monstersFor(map, 1));
     for (const { kind } of NEW.filter((one) => one.map === map)) expect(shares.get(kind), kind).toBe(1);
+    for (const kind of questsOn(map).flatMap((id) => Object.keys(QUESTS[id].goal) as MonsterKind[])) expect(shares.get(kind), kind).toBeGreaterThanOrEqual(2);
   }
 });
