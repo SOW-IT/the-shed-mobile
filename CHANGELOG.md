@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.307] - 2026-12-26
+
+### Fixed
+- For developers: the game-over check no longer fails now and then because the Games list moved while it was tapping a game.
+
 ## [2.17.306] - 2026-12-26
 
 ### Added
