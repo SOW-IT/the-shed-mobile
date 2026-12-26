@@ -1,5 +1,5 @@
 import { useQuery } from "convex/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "expo-router";
 import { View } from "react-native";
 import { api } from "@convex/_generated/api";
@@ -32,17 +32,24 @@ const useFinanceSettingsAccess = (year: number | undefined) =>
 
 const useRun = () => {
   const [error, setError] = useState<string | null>(null);
+  // Counts clears, so an action started before one can't bring its error back.
+  const clears = useRef(0);
   const run = async (action: () => Promise<unknown>) => {
+    const startedAt = clears.current;
     setError(null);
     try {
       await action();
       return true;
     } catch (e) {
-      setError(errorMessage(e));
+      if (clears.current === startedAt) setError(errorMessage(e));
       return false;
     }
   };
-  return { error, run, clear: () => setError(null) };
+  const clear = () => {
+    clears.current += 1;
+    setError(null);
+  };
+  return { error, run, clear };
 };
 
 const YearPicker = ({
