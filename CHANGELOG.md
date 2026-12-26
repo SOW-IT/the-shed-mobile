@@ -8,6 +8,20 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.334] - 2026-12-27
+
+### Fixed
+- **The app reconnects by itself after a bad connection.** If your sign-in was due to renew while the network was failing, the app could stay on old information until you closed and reopened it. It now keeps trying, and catches up once the network is back.
+- **Admin now says when "Keep them" couldn't keep one of a new Director's
+  stand-ins.** Someone with no staff profile that year stays on hold. The message
+  names them and opens Finance settings.
+- **Removing a stand-in that has just changed now says nothing was removed.** If
+  another admin changed it while the question was open, the question used to close
+  and nothing happened.
+- **A late answer can no longer settle a stand-in's next hold.** A Confirm or a
+  save sent late by a phone that was offline counts only for the hold it was
+  about.
+
 ## [2.17.333] - 2026-12-27
 
 ### Fixed
