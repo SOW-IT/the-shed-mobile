@@ -28,6 +28,8 @@ const HOLD_MS = 500;
 const AIR_MS = 600;
 /** Aftershock's second ring, this long after the landing. */
 const RING_MS = 600;
+/** How long each ring shows (`LEAP_SHOCK_MS`). */
+const SHOCK_MS = 400;
 /** How far the Warrior must have moved to have leapt: the leap goes up to 4 units, a step far less. */
 const LEAPT = 1;
 
@@ -42,9 +44,9 @@ const expect = async (page, what, ok) => {
 };
 
 // Keeps, from each frame, where the Warrior is, whether they are holding a skill, every zone, until when the room says
-// they stand steady, and which test ids were ever in the page (a held aim is gone again once the key is up).
+// they stand steady, when each frame since a zone came was drawn, and which test ids were ever in the page (a held aim is gone again once the key is up).
 const traceFrames = () => {
-  window.seen = { me: null, now: 0, charging: null, zones: [], steadyUntil: null, ids: {} };
+  window.seen = { me: null, now: 0, charging: null, zones: [], steadyUntil: null, ids: {}, drawnAt: [] };
   window.plainsTrace = (frame) => {
     const seen = window.seen;
     seen.now = frame.now;
@@ -54,6 +56,7 @@ const traceFrames = () => {
     for (const effect of frame.effects)
       if (effect.kind === "zone" && !seen.zones.some((zone) => zone.id === effect.id)) seen.zones.push({ id: effect.id, skill: effect.skill, x: effect.x, z: effect.z, at: effect.at });
     for (const id of ["plains-leap-aim", "plains-leap-mark", "plains-leap-landing", "plains-leap-aftershock"]) if (document.querySelector(`[data-testid="${id}"]`)) seen.ids[id] = true;
+    if (seen.zones.length > 0) seen.drawnAt.push(frame.now);
   };
 };
 
@@ -133,22 +136,35 @@ try {
   await quake.getByTestId("plains-skills-close").click();
   await intoHighlands(quake);
   const from = await quake.evaluate(() => window.seen.me);
-  const quaked = await leap(quake, "Aftershock", "aftershock", "plains-warrior-fourth-2-aim.png");
+  // No picture until both rings are seen: taking one stops the page drawing, for 0.4 s on an idle CI machine and over 1 s
+  // on a busy one, and each ring shows for only 0.4 s (#1176).
+  const quaked = await leap(quake, "Aftershock", "aftershock", null);
   await expect(quake, "holding Aftershock draws where it will land", quake.evaluate(() => window.seen.ids["plains-leap-aim"] === true));
   await expect(quake, "letting go casts Aftershock", quaked !== null);
   if (quaked) {
-    await zoneAged(quake, quaked, AIR_MS / 2);
-    await quake.screenshot({ path: `${OUT}/plains-warrior-fourth-3-air.png` });
+    await zoneAged(quake, quaked, AIR_MS + RING_MS + 100);
+    const ringed = await drew(quake, "plains-leap-aftershock");
+    await quake.screenshot({ path: `${OUT}/plains-warrior-fourth-4-aftershock.png` });
     await expect(quake, "the mark is on the ground while the Warrior is in the air", drew(quake, "plains-leap-mark"));
     await expect(quake, "the landing's ring is drawn", drew(quake, "plains-leap-landing"));
-    await zoneAged(quake, quaked, AIR_MS + RING_MS + 100);
-    await quake.screenshot({ path: `${OUT}/plains-warrior-fourth-4-aftershock.png` });
-    await expect(quake, "Aftershock's second ring is drawn after it", drew(quake, "plains-leap-aftershock"));
+    const ringAt = quaked.at + AIR_MS + RING_MS;
+    const frames = await quake.evaluate(({ from, to }) => window.seen.drawnAt.filter((at) => at >= from && at <= to).length, { from: ringAt, to: ringAt + SHOCK_MS });
+    // 0 frames: the page stood still, and the ring had no chance to show. More: the game didn't draw it.
+    await expect(quake, `Aftershock's second ring is drawn after it (${frames} frames drawn while it was due)`, ringed);
     const to = await quake.evaluate(() => window.seen.me);
     const moved = Math.hypot(to.x - from.x, to.z - from.z);
     await expect(quake, `the Warrior leapt (moved ${moved.toFixed(2)})`, moved >= LEAPT);
     const landedOn = Math.hypot(to.x - quaked.x, to.z - quaked.z);
     await expect(quake, `the Warrior landed where its ring is (${landedOn.toFixed(2)} away)`, landedOn < 1);
+    // A second leap, for the pictures of the aim and the air.
+    await ringKey(quake, "Aftershock");
+    await quake.evaluate(() => Object.assign(window.seen, { zones: [], drawnAt: [] }));
+    const again = await leap(quake, "Aftershock", "aftershock", "plains-warrior-fourth-2-aim.png");
+    await expect(quake, "a second Aftershock casts once it is ready again", again !== null);
+    if (again) {
+      await zoneAged(quake, again, AIR_MS / 2);
+      await quake.screenshot({ path: `${OUT}/plains-warrior-fourth-3-air.png` });
+    }
   }
   await backToGarden(quake);
   await quake.context().close();

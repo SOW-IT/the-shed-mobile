@@ -8,6 +8,26 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.318] - 2026-12-26
+
+### Fixed
+- **Signing out resets the People screen.** The search box, the team and campus filters and the chosen year all go back to how the screen first opens. Signing in resets them too.
+
+## [2.17.317] - 2026-12-26
+
+### Fixed
+- **The check of the Warrior's Aftershock no longer fails by chance.** Its own mid-air picture stopped the page drawing, on a busy machine for longer than the second ring shows. It now looks for the rings before it takes any picture of the leap.
+
+## [2.17.316] - 2026-12-26
+
+### Fixed
+- **Two Metro checks no longer mistake a trip through a gate for a knock off it.** Nothing in the app changes.
+
+## [2.17.315] - 2026-12-26
+
+### Changed
+- **The Blossom Terraces' bosses are built.** A mini boss for each of its first three maps, and its final boss, the Paper Dragon. The area is still closed.
+
 ## [2.17.314] - 2026-12-26
 
 ### Changed
