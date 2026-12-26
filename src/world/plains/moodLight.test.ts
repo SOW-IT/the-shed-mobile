@@ -163,7 +163,7 @@ describe("what must be read on a lit map", () => {
   const readAgain = "run `node scripts/plains-mood.mjs` and commit scripts/lib/plainsMoodGrounds.json";
   const measured = JSON.parse(readFileSync(new URL("../../../scripts/lib/plainsMoodGrounds.json", import.meta.url), "utf8")) as Record<string, { picture: string; darkToLight: number[][] }>;
 
-  it.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("every warning on %s is 3 to 1 against its ground from its darkest spot to its lightest, empty or filling", (map) => {
+  it.each(["plains2", "plains3", "terraces1", "terraces2", "terraces3", "terraces4"] as const)("every warning on %s is 3 to 1 against its ground from its darkest spot to its lightest, empty or filling", (map) => {
     const field = `field-${map.replace(/(\d)$/, "-$1")}`;
     const { picture, darkToLight } = measured[field];
     expect(createHash("sha256").update(readFileSync(new URL(`../../../assets/images/plains/mood/${field}.webp`, import.meta.url))).digest("hex"), readAgain).toBe(picture);
