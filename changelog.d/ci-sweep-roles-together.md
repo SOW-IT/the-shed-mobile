@@ -1,2 +1,2 @@
 ### Changed
-- For developers: the full screen sweep opens its four roles side by side, so each job finishes sooner.
+- For developers: each job of the full screen sweep splits its screens evenly between two pages, so it finishes sooner.
