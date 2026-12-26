@@ -2464,9 +2464,9 @@ const fieldLanterns = (map: PlainsMap, spots: readonly (readonly [number, number
 /** The Blossom Terraces 1: one low wall across the hill with a wide stair through it. */
 const FIRST_STEPS = drawnLayout({ round: 4, w: 30, d: 17.5, crowd: 1.2, boxes: [[0, 8, 11, 1.5], [18, 8, 12, 1.5]] });
 /** One wall in the middle of the hill, a stair at each end. */
-const TWIN_FALLS = drawnLayout({ round: 3, w: 32, d: 18, crowd: 1.2, boxes: [[9, 8.5, 14, 1.5]] });
+const TWIN_FALLS = drawnLayout({ round: 4, w: 32, d: 18, crowd: 1.2, boxes: [[9, 8.5, 14, 1.5]] });
 /** Three steps up the hill, back and forth. */
-const LANTERN_WALK = drawnLayout({ round: 3, w: 22, d: 27, crowd: 1.2, boxes: [[8, 8, 14, 1.5], [0, 17.5, 14, 1.5]] });
+const LANTERN_WALK = drawnLayout({ round: 4, w: 22, d: 27, crowd: 1.2, boxes: [[8, 8, 14, 1.5], [0, 17.5, 14, 1.5]] });
 /** A stream from the fence to the bottom of a map, its west bank `x` along the drawing. */
 const STREAM_WIDE = 2.2;
 const streamDown = ({ layout, at }: ReturnType<typeof drawnLayout>, x: number): MapBox => ({ minX: at(x, 0).x, maxX: at(x + STREAM_WIDE, 0).x, minZ: layout.edges.minZ, maxZ: layout.edges.maxZ });
