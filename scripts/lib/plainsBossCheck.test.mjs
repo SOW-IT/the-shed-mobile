@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { PLAINS, edgesOf } from "../../shared/plains";
-import { BOSS_KEEPS, holdBox, upIsMinusZ, wayAway, wayOutOfCorner } from "./plainsBossCheck.mjs";
+import { PLAINS, edgesOf, walkStep } from "../../shared/plains";
+import { BOSS_KEEPS, holdBox, keysFor, upIsMinusZ, wayAway, wayOutOfCorner, wayUpTo, whyWalkBack } from "./plainsBossCheck.mjs";
+import { plainsGround } from "./plainsWalkToGate.mjs";
 
 const keptMaps = Object.entries(PLAINS)
   .filter(([, map]) => map.boss?.keep)
@@ -146,4 +147,75 @@ test("a monster's knock, whenever it comes, doesn't turn the fighter upside down
   const wrong = [];
   for (const up of [-WALK, WALK]) for (const way of [-1, 1]) for (let at = -200; at <= 1000; at += 10) if ((await upIsMinusZ(walker(up, [], { at, way }))) !== up < 0) wrong.push({ up, way, at });
   expect(wrong).toEqual([]);
+});
+
+describe("wayUpTo", () => {
+  const STEP_MS = 150;
+  const TICK_MS = 50;
+  const NEAR = 1.4;
+  /** walkUpTo's steps, by the room's own walk: how many reach the boss, or null when 120 don't. */
+  const stepsTo = (map, from, boss, wayOf) => {
+    let me = from;
+    let side = 1;
+    let steps = 0;
+    const step = (keys) => {
+      const held = (key) => Number(keys.includes(key));
+      const stick = { x: held("ArrowRight") - held("ArrowLeft"), z: held("ArrowDown") - held("ArrowUp") };
+      for (let ms = 0; ms < STEP_MS; ms += TICK_MS) me = walkStep(me, stick, TICK_MS / 1000, map, "warrior") ?? me;
+      steps++;
+    };
+    while (steps < 120) {
+      if (Math.hypot(boss.x - me.x, boss.z - me.z) <= NEAR) return steps;
+      const was = me;
+      const { dx, dz, dead } = wayOf(me);
+      step(keysFor(dx, dz, dead, true));
+      if (Math.hypot(me.x - was.x, me.z - was.z) >= 0.03) continue;
+      for (let aside = 0; aside < 4; aside++) step(keysFor(-dz * side, dx * side, 0, true));
+      side = -side;
+    }
+    return null;
+  };
+
+  test("walks round the stump in The Forest 3 that held it when it walked straight at the boss", async () => {
+    const rules = await plainsGround();
+    // Where the Warrior and the Giant Monkey stood as the time ran out, 19 Dec's CI.
+    const from = { x: -0.4, z: 5.6 };
+    const boss = { x: -0.8, z: -6.5 };
+    expect(stepsTo("forest3", from, boss, (me) => ({ dx: boss.x - me.x, dz: boss.z - me.z, dead: NEAR / 2 }))).toBeNull();
+    expect(stepsTo("forest3", from, boss, (me) => wayUpTo(rules, "forest3", me, boss))).not.toBeNull();
+  });
+
+  test.each(Object.keys(PLAINS).filter((map) => PLAINS[map].boss))("reaches a boss anywhere on %s from its start", async (map) => {
+    const rules = await plainsGround();
+    const { layout, start, boss: its } = PLAINS[map];
+    const { minX, maxX, minZ, maxZ } = its.keep ?? layout.edges;
+    const missed = [];
+    for (let x = minX + 1; x < maxX; x += 1.5)
+      for (let z = minZ + 1; z < maxZ; z += 1.5) {
+        const boss = { x, z };
+        if (!rules.isBlocked(layout, boss) && stepsTo(map, start, boss, (me) => wayUpTo(rules, map, me, boss)) === null) missed.push(boss);
+      }
+    expect(missed).toEqual([]);
+  });
+
+  test("goes straight at a boss with nothing in the way", async () => {
+    expect(wayUpTo(await plainsGround(), "forest3", { x: -8, z: -7 }, { x: -4, z: -7 })).toEqual({ dx: 4, dz: 0, dead: NEAR / 2 });
+  });
+});
+
+describe("whyWalkBack", () => {
+  const now = { provoked: false, attacking: true, off: 1, quietMs: 0 };
+  test("a boss that wandered off before the first hit is walked up to again, however long it has been", () => {
+    expect(whyWalkBack({ ...now, off: 7.24 })).toBe("not hit yet and 7.2 off");
+  });
+  test("a boss in reach, or an attack not started yet, is left to the attack", () => {
+    expect(whyWalkBack(now)).toBeNull();
+    expect(whyWalkBack({ ...now, attacking: false, off: 7 })).toBeNull();
+    expect(whyWalkBack({ ...now, quietMs: 60_000 })).toBeNull();
+  });
+  test("once hit, it is walked up to only after 12 s with no move, attacking or holding off", () => {
+    expect(whyWalkBack({ ...now, provoked: true, off: 7, quietMs: 11_000 })).toBeNull();
+    expect(whyWalkBack({ ...now, provoked: true, off: 7, quietMs: 12_001 })).toBe("no move for 12 s");
+    expect(whyWalkBack({ ...now, provoked: true, attacking: false, quietMs: 12_001 })).toBe("no move for 12 s");
+  });
 });
