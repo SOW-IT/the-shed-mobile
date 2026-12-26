@@ -132,9 +132,15 @@ off drawing and adds about 2 to the app.
 
 Tried on the lit fight and dropped, as none gained more than chance: one edge picture that changes sides, an edge only on
 the 8 brightest monsters (and one beside the fighter visibly lost its edge), light pools worked out 10 times a second or
-kept in place, names or other players kept as flat pictures, and the drawing order changed only when it must (it needs
-the native flag `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS`). With the edge, pools and pollen all off, the fight was still about
+kept in place, names or
+other players kept as flat pictures. With the edge, pools and pollen all off, the fight was still about
 2 points above `main`.
+
+**`IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS` in a build of its own, dropped.** This Reanimated setting moves views without a full
+layout each frame, but a frame that also writes `zIndex` or a width still does one. So it was timed with the drawing order
+written only when it had to change, for everyone (45% of frames) and then only for those close enough to overlap (17%).
+Medians of three, The Plains 1 lit, 16 monsters and spells: 49.7 for the app with neither, 49.6 with both. Not worth a
+store build.
 
 ## Tried and dropped
 
