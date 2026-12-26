@@ -26,7 +26,7 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     source: require("../../../assets/images/plains/sprout.png") as ImageSourcePropType,
     dying: require("../../../assets/images/plains/sprout-dying.png") as ImageSourcePropType,
     aspect: 1,
-    width: 0.8,
+    width: 0.86,
   },
   "blue-snail": {
     source: require("../../../assets/images/plains/lit/blue-snail.png") as ImageSourcePropType,
@@ -62,7 +62,7 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     source: require("../../../assets/images/plains/leaf-pile.png") as ImageSourcePropType,
     dying: require("../../../assets/images/plains/leaf-pile-dying.png") as ImageSourcePropType,
     aspect: 1,
-    width: 1.05,
+    width: 1.3,
   },
   mushroom: {
     source: require("../../../assets/images/plains/mushroom.png") as ImageSourcePropType,
