@@ -134,6 +134,12 @@ It still runs everything when:
 The plan's summary says which of these it was. The rest of the diff is
 planned as always.
 
+**Convex's schedule** (`convex/crons.ts`) has an area of its own with no
+routes, so a change to it alone opens the smoke screens. The backend they open
+on refuses a schedule it can't read. Nothing checks that a job runs at the
+right time or with the right arguments. A job's own code is another file, and
+that file decides what else runs.
+
 **Billing and plans** (RevenueCat, subscriptions): unit tests only. The plan
 output says so whenever a billing file is in the diff. The app has no billing
 code today. A future billing area goes in the map with `"unitOnly": true`.
@@ -258,7 +264,8 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
      web server, from one build. The second backend starts from a copy of the
      first's files, so the functions and the seed go in once. They are dealt
      into sets of about five and a half minutes (a full run fills the cap of
-     eight jobs), the longest first, by each
+     eight jobs), or a little under three after a core change, so its jobs end
+     in about five minutes, the longest first, by each
      check's median time on CI (`CHECK_SECONDS`, refreshed with
      `node scripts/check-seconds.mjs --days 3 --write`). Up to eight jobs:
      GitHub runs 20 of our jobs at once and a full run has about 22, so more
@@ -275,13 +282,25 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
      seeds and compares what they give (`scripts/lib/seedDiff.mjs`); a row
      changed, or added where everybody sees it (a score, a notice, someone on
      staff), or a seed it can't load, still runs everything.
-   - A core change runs every web check and every route.
+   - A core change runs every route and every web check but most of the
+     Plains': of those it runs the few in `CORE_PLAINS_CHECKS`
+     (`scripts/lib/verifyCi.mjs`), which between them open the map, fight, use
+     a skill, chat, join a party and change gear. The Plains had 76 of the 151
+     checks and over half their time (26 Dec 2026). All of them still run when
+     the PR also changes a Plains or World file or verify's own code, changes
+     the schema by more than adding, deletes a core or unmapped Convex file, or
+     has a file no rule matches. A fault that only one of the
+     others shows is found by `main`'s daily run, up to a day after the merge.
    - A diff that opens no screens, changes no check and doesn't touch
      verify's own code runs nothing, and the check passes straight away.
 3. **Verify web (area checks, before and after)** merges each job's
    `report.json` (`node scripts/verify-ci.mjs summary`) and passes only when
    every planned job passed. Its job summary lists each job, each check with
    its runs and why it failed, and every screen that wasn't the same.
+
+**Every check runs on `main` once a day**, at 17:23 UTC beside the full sweep
+(`node scripts/verify-ci.mjs plan --every-check`), and a failure posts to
+Google Chat. The run's Verify web summary names the checks that failed.
 
 The jobs leave out lint, knip, typecheck and the unit tests (`--skip
 static`): the `ci` check runs all of them. The Web sweep still opens the same
@@ -305,7 +324,7 @@ gh run view <run id>                         # each job's result; the summary is
 
 **It isn't a required check yet.** `main`'s ruleset still requires only `ci`
 and the Web sweep, so a failing Verify web shows red on the PR but doesn't
-block the merge queue (it doesn't run there, or on `main`). It stays that way
+block the merge queue (it doesn't run there, and on `main` only once a day). It stays that way
 until it has a record: it's new, its before and after pass fails on a screen
 that changed where the diff can't reach, and "Still open" below lists screens
 that still differ between two renders of the same code. Once it has been

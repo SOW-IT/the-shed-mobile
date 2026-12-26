@@ -7,8 +7,9 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
 import { blocking, describeChecks } from "./verifyChecks.mjs";
+import { SCHEMA_FILE } from "./schemaDiff.mjs";
 import { SEED_FILE } from "./seedDiff.mjs";
-import { planVerification, SWEEP_TOOLING } from "./verifyPlan.mjs";
+import { classify, planVerification, SWEEP_TOOLING } from "./verifyPlan.mjs";
 
 /**
  * Verify's own code. A PR that changes any of it runs every web check, and
@@ -97,6 +98,7 @@ const LANES = 2;
  * machine minutes, while GitHub runs only 20 of our jobs at once.
  */
 const LANE_SECONDS = 330;
+const CORE_LANE_SECONDS = 170;
 const MAX_CHECK_SHARDS = 8;
 /** A changed check runs this many times in a row (docs/verification.md, "Same commit, same verdict"). */
 const CHANGED_CHECK_REPEAT = 3;
@@ -119,6 +121,22 @@ const SCREEN_JOB_SECONDS = 150;
  * 42% of all of CI's machine time.
  */
 const MAX_SCREEN_SHARDS = 8;
+
+export const CORE_PLAINS_CHECKS = [
+  "plains-bag-equip",
+  "plains-chat-reactions",
+  "plains-class-moves",
+  "plains-dark",
+  "plains-key-aim",
+  "plains-kill-quest",
+  "plains-own-stats",
+  "plains-party",
+  "plains-player-hp",
+  "plains-portal-level",
+  "plains-skill-tree",
+  "plains-skills-hud",
+  "plains-teleport",
+];
 
 const unique = (items) => [...new Set(items)];
 const secondsOf = (name) => CHECK_SECONDS[name] ?? USUAL_CHECK_SECONDS;
@@ -169,6 +187,20 @@ export const splitLanes = (checks, lanes) =>
 
 const CHECK_FILE = /^scripts\/verify\/checks\/([^/]+)\.web\.mjs$/;
 const SAFE_NAME = /^[\w-]+$/;
+const PLAINS_CHECK_PREFIX = "plains-";
+
+const assertSafeNames = (names) => {
+  for (const name of names) {
+    if (!SAFE_NAME.test(name)) throw new Error(`check "${name}": a check's name is letters, digits, - and _ only`);
+  }
+};
+
+const shardOf = (id, name, args) => ({ id, name, args: ["--no-ios", "--built", ...args].join(" ") });
+
+const checkArgs = (names, extra = []) => ["--full", "--no-before", ...(names.length > 1 ? ["--lanes", String(LANES)] : []), "--skip", "static,fingerprint,routes", "--check", names.join(","), ...extra];
+
+const checkShards = (names, laneSeconds) =>
+  packChecks(names, { target: laneSeconds * LANES }).map((shard, i) => shardOf(`checks-${i + 1}`, `checks: ${shard.join(", ")}`, checkArgs(shard)));
 
 /** Whether a diff changes the sweep's own scripts or jobs: then those jobs run, whatever else opens the screens. The seed is data. */
 const changesSweep = (changed) => changed.some((file) => file !== SEED_FILE && SWEEP_TOOLING.some((glob) => matchesGlob(file, glob)));
@@ -215,26 +247,33 @@ export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [], seedOn
   const coversSweep = screensCover || everyScreen;
   const tooling = changed.filter((file) => VERIFY_TOOLING.some((glob) => matchesGlob(file, glob)) && !(seedOnlyAdds && file === SEED_FILE));
   const seedGrew = seedOnlyAdds && changed.includes(SEED_FILE);
-  const everything = plan.tier === "full" || tooling.length > 0;
+  const classified = changed.map((file) => classify(file, map));
+  const coreChange = classified.some(({ kind }) => kind === "core");
+  const everything = tooling.length > 0 || plan.unmapped.length > 0 || changed.some((file) => file === SCHEMA_FILE || (map.everyCheck ?? []).includes(file));
+  const fewerPlainsChecks = coreChange && !everything;
   const inMap = (name) => Object.values(map.areas).some((area) => (area.checks ?? []).includes(name));
   const runnable = (name) => webChecks.includes(name) && inMap(name);
 
   const changedChecks = unique(changed.map((file) => CHECK_FILE.exec(file)?.[1]).filter(Boolean)).filter(runnable);
-  const areas = everything ? Object.keys(map.areas) : unique([...plan.areas, ...(seedGrew && map.areas[SEEDED_AREA] ? [SEEDED_AREA] : [])]);
-  const planned = unique(areas.flatMap((name) => map.areas[name].checks ?? [])).filter(runnable);
+  const checksOf = (areas) => unique(areas.flatMap((name) => map.areas[name].checks ?? []));
+  const touchedAreas = unique([...classified.flatMap(({ areas = [] }) => areas), ...(seedGrew && map.areas[SEEDED_AREA] ? [SEEDED_AREA] : [])]);
+  const touchedChecks = checksOf(touchedAreas);
+  const runsAfterCore = (name) => !name.startsWith(PLAINS_CHECK_PREFIX) || CORE_PLAINS_CHECKS.includes(name) || touchedChecks.includes(name);
+  const allChecks = checksOf(Object.keys(map.areas));
+  const planned = (everything ? allChecks : coreChange ? allChecks.filter(runsAfterCore) : touchedChecks).filter(runnable);
+  const leftToMain = fewerPlainsChecks ? allChecks.filter((name) => runnable(name) && !planned.includes(name) && !changedChecks.includes(name)).length : 0;
   const once = planned.filter((name) => !changedChecks.includes(name));
-  for (const name of [...once, ...changedChecks]) {
-    if (!SAFE_NAME.test(name)) throw new Error(`check "${name}": a check's name is letters, digits, - and _ only`);
-  }
+  assertSafeNames([...once, ...changedChecks]);
 
   const reasons = [
     ...tooling.map((file) => `verify tooling: ${file}`),
-    ...(seedGrew && !everything ? [`${SEED_FILE} only adds people: the ${SEEDED_AREA} checks run, not every check`] : []),
+    ...(seedGrew && !everything && !coreChange ? [`${SEED_FILE} only adds people: the ${SEEDED_AREA} checks run, not every check`] : []),
     ...plan.reasons,
+    ...(leftToMain > 0 ? [`a core change runs a few of the Plains' checks: main's daily run covers the other ${leftToMain}`] : []),
     ...changedChecks.map((name) => `changed check: ${name} (runs ${CHANGED_CHECK_REPEAT} times in a row)`),
   ];
   const shards = [];
-  const add = (id, name, args) => shards.push({ id, name, args: ["--no-ios", "--built", ...args].join(" ") });
+  const add = (id, name, args) => shards.push(shardOf(id, name, args));
 
   // Screens. The first shard also compares the native fingerprint.
   // After a core change every screen may differ, so the before pass could
@@ -270,8 +309,7 @@ export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [], seedOn
 
   // Checks. `--full` only makes every area's checks nameable by --check;
   // the routes are skipped and --no-before keeps it to one pass.
-  const checkArgs = (names, extra = []) => ["--full", "--no-before", ...(names.length > 1 ? ["--lanes", String(LANES)] : []), "--skip", "static,fingerprint,routes", "--check", names.join(","), ...extra];
-  packChecks(once).forEach((names, i) => add(`checks-${i + 1}`, `checks: ${names.join(", ")}`, checkArgs(names)));
+  shards.push(...checkShards(once, fewerPlainsChecks ? CORE_LANE_SECONDS : LANE_SECONDS));
   packChecks(changedChecks, { repeat: CHANGED_CHECK_REPEAT }).forEach((names, i) =>
     add(`checks-x${CHANGED_CHECK_REPEAT}-${i + 1}`, `checks ×${CHANGED_CHECK_REPEAT}: ${names.join(", ")}`, checkArgs(names, ["--repeat", String(CHANGED_CHECK_REPEAT)]))
   );
@@ -286,6 +324,22 @@ export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [], seedOn
     checks: [...once.map((name) => ({ name, repeat: 1 })), ...changedChecks.map((name) => ({ name, repeat: CHANGED_CHECK_REPEAT }))],
     shards,
     coversSweep,
+  };
+};
+
+export const planEveryCheck = ({ map, webChecks }) => {
+  const names = unique(Object.values(map.areas).flatMap((area) => area.checks ?? [])).filter((name) => webChecks.includes(name));
+  assertSafeNames(names);
+  return {
+    run: names.length > 0,
+    tier: "full",
+    reasons: ["main's daily run of every check; the Web sweep opens the screens"],
+    unmapped: [],
+    areas: Object.keys(map.areas),
+    routes: [],
+    checks: names.map((name) => ({ name, repeat: 1 })),
+    shards: checkShards(names, LANE_SECONDS),
+    coversSweep: false,
   };
 };
 

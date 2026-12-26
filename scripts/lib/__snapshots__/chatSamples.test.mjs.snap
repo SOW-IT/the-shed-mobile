@@ -829,6 +829,66 @@ exports[`a release whose checks failed on main (held back) > matches its snapsho
 }
 `;
 
+exports[`main-checks failed > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "failure",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/error_red_48dp.png",
+            "subtitle": "Daily run of every web check on main",
+            "title": "The SHED",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#d93025"><b>Web checks failed</b></font> · a merge in the last day may have broken a feature; Verify web's summary in the run names the checks. Releases aren't held back",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "<a href="https://github.com/SOW-IT/the-shed-mobile/commit/e5ad3c9a11223344556677889900aabbccddeeff">e5ad3c9</a>",
+                    "topLabel": "Commit",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions/runs/1234567890",
+                          },
+                        },
+                        "text": "Open run",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "main-checks",
+      },
+    ],
+    "fallbackText": "❌ The SHED Web checks failed: a merge in the last day may have broken a feature; Verify web's summary in the run names the checks. Releases aren't held back",
+  },
+  "threadKey": undefined,
+}
+`;
+
 exports[`main-sweep failed > matches its snapshot 1`] = `
 {
   "message": {

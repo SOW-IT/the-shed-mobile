@@ -35,7 +35,9 @@ export const resolveDiffBase = (ref) => {
  * `bumped` are the version files that changed in their `"version"` line only.
  */
 export const changedAgainst = (diffBase, map) => {
-  const { left: deleted, convex } = deletedUnmapped(git("diff", "--name-only", "--no-renames", "--diff-filter=D", diffBase, "HEAD").split("\n").filter(Boolean), map);
+  const allDeleted = git("diff", "--name-only", "--no-renames", "--diff-filter=D", diffBase, "HEAD").split("\n").filter(Boolean);
+  const { left: deleted, convex } = deletedUnmapped(allDeleted, map);
+  const deletedCoreConvex = allDeleted.filter((file) => file.startsWith("convex/") && classify(file, map).kind === "core");
   const unique = [
     ...new Set(
       git("diff", "--name-only", "--no-renames", diffBase, "HEAD")
@@ -46,7 +48,7 @@ export const changedAgainst = (diffBase, map) => {
   const bumped = unique.filter(
     (file) => VERSION_FILES.includes(file) && isVersionOnlyDiff(git("diff", "-U0", diffBase, "HEAD", "--", file)),
   );
-  return { files: unique.filter((file) => !bumped.includes(file)), bumped, map: { ...map, core: [...map.core, ...convex] } };
+  return { files: unique.filter((file) => !bumped.includes(file)), bumped, map: { ...map, core: [...map.core, ...convex], everyCheck: [...convex, ...deletedCoreConvex] } };
 };
 
 /** Whether the seed changed against `diffBase` by added people alone (seedDiff.mjs), and says why not when it didn't. */
