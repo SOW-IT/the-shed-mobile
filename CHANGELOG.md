@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.305] - 2026-12-26
+
+### Changed
+- **Smoother parties in The Plains.** Big fights with lots of players and damage numbers run more smoothly on phones. In a crowd, other players' arms and feet are drawn about 30 times a second.
+
 ## [2.17.304] - 2026-12-26
 
 ### Fixed
