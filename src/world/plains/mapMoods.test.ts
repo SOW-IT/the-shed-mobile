@@ -117,7 +117,7 @@ test.each(lit)("$map's air always blows right and down, which its tiles need to 
 });
 
 /** A picture's own path under the plains' art, as the bake's table names it. */
-const artPath = (picture: unknown) => shown(picture).split("/images/plains/")[1].replace(/\.png$/, "");
+const artPath = (picture: unknown) => String(picture).split("/images/plains/")[1].replace(/\.png$/, "");
 
 it("bakes each monster from the picture the unlit map draws", () => {
   const sources = new Set(Object.values(MONSTER_ART).flatMap(({ source, flying, dying }) => [source, dying, ...(flying ? [flying] : [])]).map(artPath));
@@ -127,8 +127,7 @@ it("bakes each monster from the picture the unlit map draws", () => {
 it("draws just what the bake makes, each picture made once", () => {
   const baked = bakedBy(LOOKS);
   expect(twice(baked)).toEqual([]);
-  const own = new Set(Object.values(MONSTER_ART).flatMap(({ source, dying }) => [source, dying]).map(String));
-  expect([...new Set(lit.flatMap(({ map, mood }) => Object.values(slotsOf(map, mood))))].filter((slot) => !own.has(slot)).sort()).toEqual(baked.sort());
+  expect([...new Set(lit.flatMap(({ map, mood }) => Object.values(slotsOf(map, mood))))].sort()).toEqual(baked.sort());
 });
 
 describe("a picture in the wrong place is caught", () => {
