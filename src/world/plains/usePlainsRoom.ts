@@ -125,7 +125,7 @@ export type Effect =
   | { id: number; kind: "heal"; fighter: string; amount: number; at: number; potion?: PotionId; /** A healing spot's tick: its aura is drawn the whole time you rest, so no burst. */ rest?: true; /** Lifeward's ward kept them from falling: its wings flare out and its feathers scatter. */ saved?: true }
   | { id: number; kind: "levelup"; fighter: string; level: number; at: number }
   | { id: number; kind: "claimReward"; coins: number; exp: number; at: number }
-  | { id: number; kind: "trail"; skill: TrailSkill; from: { x: number; z: number }; to: { x: number; z: number }; at: number; /** The skill it is of, as `skill` is only the look it shares with others, and who cast it when it is someone else's (grand.ts). */ cast?: CastSkill; caster?: string }
+  | { id: number; kind: "trail"; skill: TrailSkill; from: { x: number; z: number }; to: { x: number; z: number }; heading?: number; at: number; /** The skill it is of, as `skill` is only the look it shares with others, and who cast it when it is someone else's (grand.ts). */ cast?: CastSkill; caster?: string }
   | { id: number; kind: "shot"; shot: "claw" | "arrow" | "fireball"; from: { x: number; z: number }; to: { x: number; z: number }; at: number; by: string; nth?: number; monster?: number; rolled?: true; /** A Piercing Arrow: drawn bigger, and it flies its whole line. A Pyroblast: a bigger ball. */ heavy?: true; /** Deadeye's sure critical hit: a gold arrow. */ gold?: true; burst?: number; /** The skill it is of: none for a basic attack. */ cast?: CastSkill }
   /** A burn's tick on a monster (Pyroblast's, Hallowed Ground's): small flames where it was hit. */
   | { id: number; kind: "flare"; x: number; z: number; at: number }
@@ -768,7 +768,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
             const lunge = stab ? stab.push : lungePush(heading, pierceTarget(now, me, heading, shownMonsters, pierceCharge(level, held).reach).distance);
             if (lunge) own = pushOwn(own, lunge);
             lungeUntil = now + (stab ? stab.moveMs : lungeMs(lunge?.left ?? 0));
-            effects = [...effects, { id: id(), kind: "trail", skill: skill === "pierce" ? "pierce" : "twinstab", from: { x: me.x, z: me.z }, to: pushEnd(me, lunge, map), at: now, cast: skill }];
+            effects = [...effects, { id: id(), kind: "trail", skill: skill === "pierce" ? "pierce" : "twinstab", from: { x: me.x, z: me.z }, to: pushEnd(me, lunge, map), heading, at: now, cast: skill }];
           }
           put(ws0, { t: "skill", skill, phase: "release", aim, ...(stickPushed(stick) ? { steered: true } : {}), ...(ground ? { spot: ground.offset } : {}), heldMs: held, ...timing(), at: Date.now() });
           continue;

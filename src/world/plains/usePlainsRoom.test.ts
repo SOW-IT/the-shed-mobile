@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { AWAY_MS, PLAINS, STEP_MS } from "../../../shared/plains";
-import { PlainsRoom } from "../../../shared/plainsRoom";
+import { AWAY_MS, inBounds, PLAINS, STEP_MS } from "../../../shared/plains";
+import { PlainsRoom, type Joined } from "../../../shared/plainsRoom";
 import { randomLook } from "../../../shared/world";
-import { usePlainsRoom as mounted } from "./usePlainsRoom";
+import { grandOf } from "./grand";
+import type { Grand } from "./grandPaint";
+import { usePlainsRoom as mounted, type Effect } from "./usePlainsRoom";
 
 /** The hook's effects, kept to run once it has returned, as React does after a first render. */
 const effects = vi.hoisted(() => [] as (() => unknown)[]);
@@ -26,6 +28,7 @@ let leave: (() => void)[] = [];
 /** While true, nothing this phone sends reaches the room; what the room sends still arrives. */
 let mute = false;
 let room: PlainsRoom<string>;
+let rogue: Partial<Joined> = {};
 
 class Socket {
   static OPEN = 1;
@@ -54,6 +57,7 @@ let open: Socket | null = null;
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
   mute = false;
+  rogue = {};
   effects.length = 0;
   leave = [];
   vi.stubGlobal("__DEV__", false);
@@ -67,7 +71,7 @@ beforeEach(() => {
     send: (_conn, message) => open?.onmessage?.({ data: JSON.stringify(message) }),
     close: (_conn, reason) => open?.onclose?.({ reason }),
     verify: async () => "a",
-    join: async () => ({ name: "A", look: LOOK, level: 40, exp: 0, batch: 1, spoils: {} }),
+    join: async () => ({ name: "A", look: LOOK, level: 40, exp: 0, batch: 1, spoils: {}, ...rogue }),
     save: async (_user, _map, claim) => ({ level: 40, exp: 0, batch: claim.batch, lost: 0, spoils: {} }),
     seed: () => 7,
     opensClosed: true,
@@ -89,6 +93,7 @@ const inTheStream = async () => {
   await vi.advanceTimersByTimeAsync(200);
   const field = room.current;
   if (!field) throw new Error("the room has no field");
+  const arrived = { x: field.fighters.a.x, z: field.fighters.a.z };
   field.monsters = [];
   const [stream] = PLAINS.terraces1.streams ?? [];
   Object.assign(field.fighters.a, { x: (stream.minX + stream.maxX) / 2, z: stream.minZ + 1 });
@@ -98,7 +103,7 @@ const inTheStream = async () => {
     if (!me) throw new Error("the phone drew nothing");
     return { x: me.x, z: me.z };
   };
-  return { state, shown, there: () => field.fighters.a };
+  return { state, shown, there: () => field.fighters.a, arrived };
 };
 
 const apart = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -127,4 +132,30 @@ test.each([
   await vi.advanceTimersByTimeAsync(1500);
   expect(there().away).toBe(false);
   expect(apart(shown(), held), "it moves again once heard").toBeGreaterThan(0.3);
+});
+
+test.each([-Math.PI / 2, Math.PI / 2, Math.PI])("a stab whose lunge the edge of the map stops is drawn the way the Rogue faces, %d", async (heading) => {
+  rogue = { job: "rogue", classRanks: [{ id: "twinstab", level: 5 }] };
+  const { state, there, arrived } = await inTheStream();
+  Object.assign(there(), inBounds({ x: arrived.x + 1000 * Math.sin(heading), z: arrived.z + 1000 * Math.cos(heading) }, "terraces1"));
+  await vi.advanceTimersByTimeAsync(600);
+  state.setStick({ x: Math.sin(heading), z: Math.cos(heading) });
+  await vi.advanceTimersByTimeAsync(600);
+  state.setStick(null);
+  await vi.advanceTimersByTimeAsync(300);
+  state.pressSkill("twinstab");
+  await vi.advanceTimersByTimeAsync(500);
+  state.releaseSkill("twinstab");
+  let trail: Extract<Effect, { kind: "trail" }> | undefined;
+  let cut: Grand | undefined;
+  for (let waited = 0; waited < 500 && !cut; waited += FRAME_MS) {
+    await vi.advanceTimersByTimeAsync(FRAME_MS);
+    const view = state.frames.get();
+    trail ??= view?.effects.find((effect) => effect.kind === "trail");
+    cut = view ? grandOf(view).find((item) => item.key.endsWith("-cut0")) : undefined;
+  }
+  if (!trail || !cut) throw new Error("no stab was drawn");
+  expect(apart(trail.from, trail.to)).toBeLessThan(0.01);
+  expect(cut.x - trail.to.x).toBeCloseTo(0.55 * Math.sin(heading), 2);
+  expect(cut.z - trail.to.z).toBeCloseTo(0.55 * Math.cos(heading), 2);
 });

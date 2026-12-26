@@ -8,6 +8,23 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.340] - 2026-12-27
+
+### Changed
+- **The Beach is lit.** The Beach 1 has bright midday sun off the sea and The Beach 2 has a sunset. The sun catches the edge of everyone, the monsters and the palms, spells and orbs light the sand, and sea spray blows through the air.
+- **Quests pay far fewer coins.** From The Desert and The Caverns up, a quest pays at least 60% fewer coins than
+  before, and so does the class quest. Quests from The Plains to The Mountains, and in The Blossom Terraces, pay no coins now.
+  Every quest gives the same EXP as before.
+
+## [2.17.339] - 2026-12-27
+
+### Changed
+- The Plains: every skill's effect is smaller, and the same size whatever monster it hits, so claws, stabs, arrows, heavy blows and charges no longer cover it. Rings still end exactly where a skill hits, and sparks and dust stay inside them. Damage, reach and timing are the same.
+
+### Fixed
+- **The Paper Dragon's ring of fire no longer slows the game down on iPhone.** The phone was repainting the whole ring
+  every frame as it filled. The drum panda's second stomp had the same problem.
+
 ## [2.17.338] - 2026-12-27
 
 ### Fixed

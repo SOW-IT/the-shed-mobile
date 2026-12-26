@@ -185,6 +185,68 @@ it("draws no edge of a skill's area past what it hits, nor off its middle", () =
   expect(wrong).toEqual([]);
 });
 
+const ON_ONE: readonly JobSkillId[] = ["twinclaw", "tripleclaw", "clawbarrage", "doubleshot", "tripleshot", "deadeye", "piercingarrow", "rollshot", "pinningshot", "nailingshot", "scattershot", "suppressingfire", "twinstab", "triplestab", "flurry", "backstab", "assassinate", "crushingblow", "staggerblow", "rush", "stunningcharge", "juggernaut", "batteringram", "trample"];
+const isFlash = (item: Grand) => item.wide === 30;
+const isAlongTheWay = (item: Grand) => /-(way|slab|smoke)/.test(item.key);
+
+it("draws every skill the same whatever monster it hits, from a snail to the Golem King", () => {
+  const against = (skill: JobSkillId, kind: "green-snail" | "skeleton" | "golem-king") => through(skill, 5).map((view) => {
+    const facing = { ...view, monsters: view.monsters.map((monster) => ({ ...monster, kind })) };
+    return grandOf(facing);
+  });
+  for (const skill of JOB_SKILL_IDS) {
+    const onSnail = against(skill, "green-snail");
+    expect(against(skill, "skeleton"), skill).toEqual(onSnail);
+    expect(against(skill, "golem-king"), skill).toEqual(onSnail);
+  }
+});
+
+it("keeps a skill that hits one monster small at every rank, and big enough to see", () => {
+  for (const skill of ON_ONE) for (const rank of [1, 3, 5]) {
+    const widest = Math.max(...drawnThrough(skill, rank).flat().filter((item) => /^[htz]/.test(item.key) && !isFlash(item) && !isAlongTheWay(item)).map((item) => item.wide));
+    expect(widest, `${skill} at rank ${rank}`).toBeGreaterThan(0.75);
+    expect(widest, `${skill} at rank ${rank}`).toBeLessThan(3.2);
+  }
+});
+
+it("puts a lunge's cuts ahead of where the fighter stops, on the monster", () => {
+  const lunge: Effect = { id: 5, kind: "trail", skill: "twinstab", from: { x: 0, z: 0 }, to: { x: 2, z: 0 }, at: NOW - 200, cast: "twinstab", caster: "me" };
+  const cut = grandOf(field([lunge], { id: "me" })).find((item) => item.key.endsWith("-cut0"));
+  expect(cut?.x).toBeCloseTo(2.55, 6);
+});
+
+it.each([0, 1e-7, 0.02])("draws a stab whose lunge went only %d units the way the Rogue faces, yours and another's", (far) => {
+  for (const skill of ["twinstab", "triplestab", "flurry"] as const) for (const caster of ["me", "mate"]) for (const heading of [0, 0.7, Math.PI / 2, Math.PI, -Math.PI / 2, -2.4]) {
+    const to = { x: 4 - far, z: 3 };
+    const stab: Effect = { id: 5, kind: "trail", skill: "twinstab", from: { x: 4, z: 3 }, to, heading, at: NOW - 200, cast: skill, caster };
+    const items = grandOf(field([stab], { id: "me" }));
+    const cut = items.find((item) => item.key.endsWith("-cut0"));
+    expect(cut?.x, `${skill} ${heading}`).toBeCloseTo(to.x + 0.55 * Math.sin(heading), 6);
+    expect(cut?.z, `${skill} ${heading}`).toBeCloseTo(to.z + 0.55 * Math.cos(heading), 6);
+  }
+});
+
+it("draws a stab that went nowhere, and says no heading, where the Rogue stands", () => {
+  for (const [look, skill] of [["twinstab", "flurry"], ["blink", "backstab"]] as const) for (const far of [0, 0.02]) {
+    const stab: Effect = { id: 5, kind: "trail", skill: look, from: { x: 4, z: 3 }, to: { x: 4 - far, z: 3 }, at: NOW - 200, cast: skill, caster: "me" };
+    const cut = grandOf(field([stab], { id: "me" })).find((item) => item.key.endsWith("-cut0"));
+    expect([cut?.x, cut?.z], skill).toEqual([4 - far, 3]);
+  }
+});
+
+it("throws nothing past the edge of what a skill hits", () => {
+  const wrong: string[] = [];
+  const centred = JOB_SKILL_IDS.filter((skill) => !isOrb(skill) && !ON_ONE.includes(skill) && !["meteorshower", "starfall", "stormwall", "aftershock"].includes(skill));
+  for (const skill of centred) for (const rank of [1, 5]) for (const [frame, view] of through(skill, rank).entries()) for (const item of drawnThrough(skill, rank)[frame]) {
+    if (item.flat || item.stands) continue;
+    const mine = view.effects.find((effect) => effect.kind === "zone" && item.key.startsWith(`z${effect.id}-`));
+    if (mine?.kind !== "zone" || mine.by !== undefined) continue;
+    const far = Math.hypot(item.x - mine.x, item.z - mine.z) + reach(item);
+    if (!(far <= mine.size + 1e-6)) wrong.push(`${skill} ${item.key} reaches ${far}, past ${mine.size}`);
+  }
+  expect(wrong).toEqual([]);
+});
+
 it("works out a number for every part of every picture, at the first rank and the last", () => {
   for (const skill of JOB_SKILL_IDS) for (const rank of [1, 5]) {
     notNumbers.clear();
