@@ -287,8 +287,9 @@ try {
     expect(`${who} isn't listed`, await shown(text(who)));
   }
   expect("Bree isn't marked declined", await shown(text("Declined")));
+  expect("the approved Monday isn't under upcoming leave", await shown(text("Upcoming approved leave")) && await shown(text(dayLabel(monday))));
   await shot("insights");
-  await page.getByRole("button", { name: "Approved leave, 1", exact: true }).click();
+  expect("Approved leave doesn't have one leader", await shown(page.getByRole("button", { name: "Approved leave, 1", exact: true })));
   expect("Abel isn't listed under approved leave", await shown(text("Abel Sweep")));
   expect("Insights shows a leader's reason", !(await shown(text("Family wedding"), 1_000)));
 

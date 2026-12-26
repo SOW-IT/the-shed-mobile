@@ -585,29 +585,26 @@ describe("view", () => {
     await seed(t);
     const all = await asUser(t, CALLER).query(api.generalMetrics.view, { scope: null });
     expect(all.years).toContain(YEAR);
-    const hasPeopleChart = (blocks: typeof all.blocks) =>
-      blocks.some((b) => b.type === "multiBars" && b.title === "Staff & student leaders");
+    const hasCampusChart = (blocks: typeof all.blocks) =>
+      blocks.some((b) => b.type === "multiBars" && b.title === "Student leaders by campus");
     expect(all.blocks[0]).toMatchObject({ type: "label" });
     expect(all.blocks[1]).toMatchObject({ type: "heading", text: "People serving" });
     expect(all.blocks[2]).toMatchObject({ type: "cards" });
-    expect(hasPeopleChart(all.blocks)).toBe(true);
-    const retention = (blocks: typeof all.blocks) =>
-      blocks.find((b) => b.type === "multiBars" && b.title === "Retention");
-    expect(retention(all.blocks)).toMatchObject({ unit: "%", line: { key: "Overall" } });
+    expect(hasCampusChart(all.blocks)).toBe(true);
     const withLines = await asUser(t, CALLER).query(api.generalMetrics.view, { scope: null, lines: true });
-    expect(retention(withLines.blocks)).toEqual(retention(all.blocks));
+    expect(withLines.blocks).toEqual(all.blocks);
 
     const year = await asUser(t, CALLER).query(api.generalMetrics.view, { scope: YEAR });
     expect(year.blocks[2]).toMatchObject({ type: "cards" });
     expect(year.blocks[1]).toMatchObject({ type: "heading", text: "People serving" });
-    expect(hasPeopleChart(year.blocks)).toBe(false);
+    expect(hasCampusChart(year.blocks)).toBe(false);
   });
 
   test("signed-out viewers always get the all-years view", async () => {
     const t = newConvex();
     await seed(t);
     const anon = await t.query(api.generalMetrics.view, { scope: YEAR });
-    expect(anon.blocks.some((b) => b.type === "multiBars" && b.title === "Staff & student leaders")).toBe(true);
+    expect(anon.blocks.some((b) => b.type === "multiBars" && b.title === "Student leaders by campus")).toBe(true);
   });
 });
 

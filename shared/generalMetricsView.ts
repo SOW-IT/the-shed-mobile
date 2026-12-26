@@ -5,7 +5,6 @@ import { subgroupColour } from "./rollcall";
 import {
   type ViewBlock,
   type ViewCard,
-  type ViewLegendItem,
   type ViewSegmentPoint,
 } from "./attendanceMetricsView";
 
@@ -67,10 +66,6 @@ const stepDelta = (unit: string) => (
 export const ppDelta = stepDelta("pp");
 export const yearsDelta = stepDelta("y");
 
-const OVERALL: ViewLegendItem = { key: "Overall", colour: "text", label: "Overall" };
-const STAFF: ViewLegendItem = { key: "Staff", colour: "primary", label: "Staff" };
-const LEADERS: ViewLegendItem = { key: "SLs", colour: "accent", label: "Student leaders" };
-
 const RATE_GROUPS = [
   { key: "overall", label: "Overall" },
   { key: "staff", label: "Staff" },
@@ -95,39 +90,17 @@ function rateCards(
   }));
 }
 
-function groupChart(
-  title: string,
-  years: number[],
-  start: number,
-  series: Series,
-  opts: { axisMax?: number; unit?: string } = {}
-): ViewBlock | null {
-  const groups = [
-    { item: STAFF, values: series.staff },
-    { item: LEADERS, values: series.studentLeaders },
+function rateSections(trends: StaffTrendsData, i: number): ViewBlock[] {
+  const retention = rateCards(trends.retention, i, fmtPct, ppDelta);
+  const avgYears = rateCards(trends.avgTenureYears, i, fmtAvg, yearsDelta);
+  const twoPlus = rateCards(trends.tenure2Plus, i, fmtPct, ppDelta);
+  const section = (heading: string, cards: ViewCard[]): ViewBlock[] =>
+    cards.length > 0 ? [{ type: "heading", text: heading }, { type: "cards", cards }] : [];
+  return [
+    ...section("Retention", retention),
+    ...section("Average years served", avgYears),
+    ...section("Served 2+ years", twoPlus),
   ];
-  const points = years
-    .map((y, i) => ({
-      at: y,
-      label: yearLabel(y),
-      overall: series.overall[start + i],
-      segments: groups
-        .map(({ item, values }) => ({ key: item.key, value: values[start + i], colour: item.colour }))
-        .filter((seg): seg is { key: string; value: number; colour: string } => seg.value !== null),
-    }))
-    .filter((p) => p.segments.length > 0 || p.overall !== null);
-  if (points.length === 0) return null;
-  return {
-    type: "multiBars",
-    title,
-    legend: [{ ...OVERALL, shape: "line" }, STAFF, LEADERS],
-    points: points.map(({ at, label, segments }) => ({ at, label, segments })),
-    stacked: false,
-    keepZeros: true,
-    line: { key: OVERALL.key, colour: OVERALL.colour, values: points.map((p) => p.overall) },
-    ...(opts.axisMax !== undefined ? { axisMax: opts.axisMax } : {}),
-    ...(opts.unit ? { unit: opts.unit } : {}),
-  };
 }
 
 function allYearsView(
@@ -159,8 +132,6 @@ function allYearsView(
   const campusSeries = trends.studentLeadersByCampus.filter(
     (c) => !isNoiseCampus(c.campus) && years.some((_, i) => c.counts[idx(i)] > 0)
   );
-  const people = groupChart("Staff & student leaders", years, start, headcount);
-  if (people) blocks.push(people);
   if (campusSeries.length > 0) {
     blocks.push({
       type: "multiBars",
@@ -183,26 +154,7 @@ function allYearsView(
     });
   }
 
-  const retentionCards = rateCards(trends.retention, last, fmtPct, ppDelta);
-  const retentionChart = groupChart("Retention", years, start, trends.retention, { axisMax: 100, unit: "%" });
-  if (retentionCards.length > 0 || retentionChart) {
-    blocks.push({ type: "heading", text: "Retention" });
-    if (retentionCards.length > 0) blocks.push({ type: "cards", cards: retentionCards });
-    if (retentionChart) blocks.push(retentionChart);
-  }
-
-  const avgYearsCards = rateCards(trends.avgTenureYears, last, fmtAvg, yearsDelta);
-  const yearsCharts = [
-    groupChart("Average years served", years, start, trends.avgTenureYears),
-    groupChart("Served 2+ years", years, start, trends.tenure2Plus, { axisMax: 100, unit: "%" }),
-  ].filter((c): c is ViewBlock => c !== null);
-  if (avgYearsCards.length > 0 || yearsCharts.length > 0) {
-    blocks.push({ type: "heading", text: "Years served" });
-    if (avgYearsCards.length > 0) {
-      blocks.push({ type: "cards", cards: avgYearsCards });
-    }
-    blocks.push(...yearsCharts);
-  }
+  blocks.push(...rateSections(trends, last));
 
   const campusWeekly = campusWeeklyPoints(campusAttendance, trendYearCount);
   if (campusWeekly) {
@@ -277,24 +229,7 @@ function yearView(
       { type: "cards", layout: "grid", cards: byCampus }
     );
   }
-  const retention = rateCards(trends.retention, i, fmtPct, ppDelta);
-  if (retention.length > 0) {
-    blocks.push({ type: "heading", text: "Retention" }, { type: "cards", cards: retention });
-  }
-  const avgYears = rateCards(trends.avgTenureYears, i, fmtAvg, yearsDelta);
-  const twoPlus = rateCards(trends.tenure2Plus, i, fmtPct, ppDelta);
-  if (avgYears.length > 0 || twoPlus.length > 0) {
-    blocks.push({ type: "heading", text: "Years served" });
-    if (avgYears.length > 0) {
-      blocks.push(
-        { type: "label", text: "Average years served" },
-        { type: "cards", cards: avgYears }
-      );
-    }
-    if (twoPlus.length > 0) {
-      blocks.push({ type: "label", text: "Served 2+ years" }, { type: "cards", cards: twoPlus });
-    }
-  }
+  blocks.push(...rateSections(trends, i));
   const caIndex = campusAttendance ? campusAttendance.years.indexOf(year) : -1;
   const attendance: ViewCard[] =
     campusAttendance && caIndex >= 0

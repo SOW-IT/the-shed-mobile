@@ -46,6 +46,20 @@ describe("lean", () => {
     expect(across).toBeCloseTo(leant(shift, drawn(0, 1, 0)).x - drawn(0, 1, 0).x, 6);
   });
 
+  test("a level body leant and moved down lands where a bobbing one is drawn", () => {
+    const level = { ...figure, bob: 0 };
+    const down = -figure.bob * figure.up;
+    const matrix = bodyLean(leanShift(level, look, 0.27), down).transform[0].matrix;
+    const rise = bodyScale(look).height * figure.up;
+    for (const [x, y] of [[0, 0], [0.2, 0.4], [-0.1, 1]]) {
+      const real = drawn(x, y, 0.27);
+      const moved = throughMatrix(matrix, { x: figure.foot.x + x * bodyScale(look).width * figure.s, y: figure.foot.y - y * rise });
+      expect(moved.x).toBeCloseTo(real.x, 6);
+      expect(moved.y).toBeCloseTo(real.y, 6);
+    }
+    expect(headLean(leanShift(level, look, 0.27), down).transform).toEqual([{ translateX: 0.27 * figure.s }, { translateY: down }]);
+  });
+
   test("no lean leaves everything where it was", () => {
     const shift = leanShift(figure, look, 0);
     expect(shift.slope).toBe(0);

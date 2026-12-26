@@ -5,7 +5,7 @@ import { healCircle, heldSwing, tempestOf, isJobSkillId, isLeapSkill, isLungeSta
 import { gearSeen } from "@shared/plainsGear";
 import type { SeenFighter } from "@shared/plainsRoom";
 import type { Look } from "@shared/world";
-import { Avatar, avatarLayers, bodyPoint, figureFor, useAvatarLayers, type Doing } from "../Person";
+import { Avatar, avatarLayers, bodyPoint, figureFor, stepSwings, useAvatarLayers, type Doing } from "../Person";
 import { garden, hud, plains as colours } from "../palette";
 import { bodyLean, headLean, leanShift } from "./lean";
 import type { PlainsCamera } from "./plainsCamera";
@@ -213,6 +213,7 @@ const bowAngle = (cam: PlainsCamera, heading: number, side: number, bow: BowDraw
 };
 
 const SPLIT_HOLD = Platform.OS !== "android";
+const NO_STRIDE = { stridePhase: 0, strideAmp: 0 };
 const STILL_HOLD: Extract<Doing, { kind: "hold" }> = { kind: "hold", hand: 1, at: [AT_REST.hand[0], AT_REST.hand[1]], front: true, lean: 0 };
 
 type AvatarInputs = Parameters<typeof avatarLayers>[0];
@@ -221,25 +222,32 @@ type HeldFigure = Pick<AvatarInputs, "figure" | "pose" | "look" | "stride" | "ca
 
 /** Someone holding something, drawn in pieces: what `HoldAvatar` shows, once for a fighter or once for all their shadows. */
 const useHeldFigure = ({ figure, pose, look, stride, doing, capColour }: HeldFigure) => {
-  const still = { figure, pose, look, t: 0, seed: 1, stride, capColour };
-  const shift = leanShift(figure, look, doing.lean);
-  // One build for the upright body's three layers, one for the arms: walking redraws both, swinging on the spot only the arms.
-  const body = useAvatarLayers({ ...still, doing: STILL_HOLD });
-  const arms = useAvatarLayers({ ...still, doing });
+  const same = { pose, look, t: 0, seed: 1, capColour };
+  const level = { ...figure, bob: 0 };
+  const shift = leanShift(level, look, doing.lean);
+  const down = -figure.bob * figure.up;
+  // The body and head are built once, upright and level, then leant and bobbed as they are; a step or a swing builds only the shadow, feet and arms.
+  const body = useAvatarLayers({ ...same, figure: level, stride: stepSwings(look) ? stride : NO_STRIDE, doing: STILL_HOLD });
+  const limbs = useAvatarLayers({ ...same, figure, stride, doing, layer: "limbs" });
   return (
     <>
-      <View pointerEvents="none" style={[styles.origin, bodyLean(shift)]}>
-        {body.behind}
+      <View pointerEvents="none" style={[styles.origin, bodyLean(leanShift(figure, look, doing.lean))]}>
+        {limbs.ground}
       </View>
-      {arms.backArm}
-      <View pointerEvents="none" style={[styles.origin, bodyLean(shift)]}>
+      {body.behind.length > 0 ? (
+        <View pointerEvents="none" style={[styles.origin, bodyLean(shift, down)]}>
+          {body.behind}
+        </View>
+      ) : null}
+      {limbs.backArm}
+      <View pointerEvents="none" style={[styles.origin, bodyLean(shift, down)]}>
         {body.torso}
       </View>
-      {arms.frontArm}
-      <View pointerEvents="none" style={[styles.origin, headLean(shift)]}>
+      {limbs.frontArm}
+      <View pointerEvents="none" style={[styles.origin, headLean(shift, down)]}>
         {body.head}
       </View>
-      {arms.overArm}
+      {limbs.overArm}
     </>
   );
 };
@@ -287,7 +295,8 @@ const swordPose = (swing: number | null, hitShare: number): SwordPose => {
   return blend(CHOPPED, AT_REST, easeInOut(back));
 };
 
-const SWOOSH_POINTS = 32;
+/** Straight pieces in a trail's curve: with 16 they stray from it by half a point at most, too little to see, and each is a view to place while it grows. */
+const SWOOSH_POINTS = 16;
 const SWOOSH_WIDTH = 0.12;
 const SWOOSH_FADE = 0.3;
 const BLADE = 0.74;
