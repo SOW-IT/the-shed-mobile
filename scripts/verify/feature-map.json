@@ -113,6 +113,7 @@
         "/review"
       ],
       "checks": [
+        "director-stand-ins",
         "finance-settings-delegate",
         "small-targets"
       ]
@@ -323,6 +324,9 @@
         "/admin",
         "/admin?tab=system",
         "/admin?tab=teams"
+      ],
+      "checks": [
+        "director-stand-ins"
       ]
     },
     "mentoring": {

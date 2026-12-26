@@ -8,6 +8,51 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.312] - 2026-12-26
+
+### Added
+- **Keep or remove a new Director's stand-ins.** When an admin sets a new Director who already has stand-ins in Finance settings, they choose to keep or remove them before saving. Until an admin confirms them, those stand-ins are on hold, and Finance settings says so with a Confirm button.
+
+### Fixed
+- **Next year's Finance Head can get started early.** They can open and change next year's Finance settings before they're on staff this year. Before, the page was closed to them until the new staff year.
+- **Org Chart search opens on the person you picked.** Picking someone while the page is still loading now goes to them. Before, the choice could be lost.
+
+## [2.17.311] - 2026-12-26
+
+### Changed
+- **A pull request that changes the shared test data is checked in less
+  machine time.** Its screens open from a built copy of the app instead of the
+  development server.
+
+### Fixed
+- **Deleting a Convex file together with its rule in the feature map runs
+  every check.** It could leave nothing to run, though some checks call Convex
+  functions by name.
+
+## [2.17.310] - 2026-12-26
+
+### Fixed
+- Insights: picking another year or campus for a TWIG or PPN shows your choice and a loading sign straight away, instead of leaving the old numbers up.
+- Insights on the web: moving between the tabs no longer forgets the year, campus or term you picked.
+
+## [2.17.309] - 2026-12-26
+
+### Fixed
+- For developers: the tests that guard the CI setup run again. Vitest had been skipping their file.
+
+## [2.17.308] - 2026-12-26
+
+### Fixed
+- Insights: screen readers now read everything on a person's row, such as their campus, how often they came and any absence warning, not only their name.
+- Insights: a year with no campus leaders listed no longer says that every campus leader came to its TWIGs.
+- Insights: opening an earlier TWIG that everyone came to now says so.
+- Insights: the filter and sort buttons are easier to tap.
+
+## [2.17.307] - 2026-12-26
+
+### Fixed
+- For developers: the game-over check no longer fails now and then because the Games list moved while it was tapping a game.
+
 ## [2.17.306] - 2026-12-26
 
 ### Added

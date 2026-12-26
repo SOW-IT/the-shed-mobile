@@ -2,7 +2,8 @@ import { v } from "convex/values";
 import { SUB_FORM_KINDS, SUB_FORM_LABELS, type SubFormKind } from "../shared/eventRequests";
 import { isMemberOfDepartment, STEP_LABELS, type ApprovalStep } from "../shared/flow";
 import { query, type QueryCtx } from "./_generated/server";
-import { displayName, financeApprovers, isAdminProfile, memoAsync, requireProfile } from "./model";
+import { canEditFinanceSettings } from "./admin";
+import { displayName, memoAsync, optionalProfile } from "./model";
 import { teamsFor } from "./teamJobs";
 import { yearRequests } from "./requests";
 
@@ -186,12 +187,10 @@ export const summary = query({
   args: { year: v.number() },
   returns: v.union(v.array(sectionValidator), v.null()),
   handler: async (ctx, { year }) => {
-    const caller = await requireProfile(ctx);
-    const finance = await financeApprovers(ctx, year);
+    const caller = await optionalProfile(ctx);
     const allowed =
-      (await isAdminProfile(ctx, caller.profile)) ||
-      finance.financeHeadEmail === caller.email ||
-      isMemberOfDepartment(caller.profile, (await teamsFor(ctx, caller.year)).finance);
+      (await canEditFinanceSettings(ctx, year)) ||
+      (caller !== null && isMemberOfDepartment(caller.profile, (await teamsFor(ctx, caller.year)).finance));
     if (!allowed) return null;
 
     const samples = new Samples();

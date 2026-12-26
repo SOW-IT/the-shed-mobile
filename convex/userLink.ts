@@ -7,7 +7,7 @@ import { internalMutation, MutationCtx } from "./_generated/server";
 import { walletOf } from "./coins";
 import { animalsOf, buildingsOf, farmOf } from "./farmData";
 import { dropOwnReport, dropReport } from "./guessDecks";
-import { isOrgEmail } from "./model";
+import { getApprovers, isOrgEmail, setStandInsOnHold } from "./model";
 import { refreshSearchText, staffSearchText } from "./orgSearch";
 
 /**
@@ -27,7 +27,28 @@ const LEGACY_EMAIL_DOMAINS = ["sowaustralia.com"];
 
 const LEGACY_CLAIM_NOTIFY_EMAIL = "it@sow.org.au";
 
+/** In each year where one of the two is the Director, the other's stand-ins are about to become the Director's. */
+async function holdJoiningStandIns(ctx: MutationCtx, oldEmail: string, newEmail: string) {
+  // Either is a year's Director by its settings or by their own profile, so these are all the years it can be.
+  const years = new Set((await ctx.db.query("yearSettings").take(100)).map((s) => s.year));
+  for (const email of [oldEmail, newEmail]) {
+    const profiles = await ctx.db
+      .query("staffProfiles")
+      .withIndex("by_email_and_year", (q) => q.eq("email", email))
+      .take(100);
+    for (const profile of profiles) years.add(profile.year);
+  }
+  for (const year of years) {
+    const director = (await getApprovers(ctx, year, "")).directorEmail?.toLowerCase();
+    if (director === oldEmail.toLowerCase()) await setStandInsOnHold(ctx, year, newEmail, true);
+    else if (director === newEmail.toLowerCase()) await setStandInsOnHold(ctx, year, oldEmail, true);
+  }
+}
+
 async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) {
+  // First, while the profiles and settings still say which of the two is the Director.
+  await holdJoiningStandIns(ctx, oldEmail, newEmail);
+
   const profiles = await ctx.db
     .query("staffProfiles")
     .withIndex("by_email_and_year", (q) => q.eq("email", oldEmail))
@@ -101,15 +122,20 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
     const nextFrom = delegation.fromEmail === oldEmail ? newEmail : delegation.fromEmail;
     const nextTo = delegation.toEmail === oldEmail ? newEmail : delegation.toEmail;
     if (nextFrom === delegation.fromEmail && nextTo === delegation.toEmail) continue;
-    const collidesWithExisting =
-      nextFrom !== nextTo &&
-      (await ctx.db
-        .query("approverDelegations")
-        .withIndex("by_year_and_from_and_to", (q) =>
-          q.eq("year", delegation.year).eq("fromEmail", nextFrom).eq("toEmail", nextTo)
-        )
-        .first()) !== null;
-    if (nextFrom === nextTo || collidesWithExisting) {
+    const same =
+      nextFrom === nextTo
+        ? null
+        : await ctx.db
+            .query("approverDelegations")
+            .withIndex("by_year_and_from_and_to", (q) =>
+              q.eq("year", delegation.year).eq("fromEmail", nextFrom).eq("toEmail", nextTo)
+            )
+            .first();
+    if (nextFrom === nextTo || same) {
+      // Of two that become one, a confirmed one counts.
+      if (same?.awaitingAdmin && !delegation.awaitingAdmin) {
+        await ctx.db.patch("approverDelegations", same._id, { awaitingAdmin: undefined });
+      }
       await ctx.db.delete("approverDelegations", delegation._id);
     } else {
       await ctx.db.patch("approverDelegations", delegation._id, {

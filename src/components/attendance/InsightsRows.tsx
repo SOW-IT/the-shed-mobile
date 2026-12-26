@@ -63,7 +63,7 @@ export function PersonRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Open ${name}`}
+      accessibilityLabel={[`Open ${name}`, pill.label, badge?.label, ...lines, trailing, warning].filter(Boolean).join(", ")}
       onPress={onPress}
       style={({ pressed }) => [
         styles.personRow,
