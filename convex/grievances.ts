@@ -593,6 +593,7 @@ export const forgetGrievancesOf = async (
     const g = (await raisedByAccount(ctx, userId).first()) ?? (email ? await raisedWithOnly(ctx, email).first() : null);
     if (!g) return false;
     if (!g.raisedBy && email && !(await canBeFrom(ctx, g, email, account))) {
+      if (left < batch) break;
       left -= await leaveWithTeam(ctx, g, left);
       continue;
     }

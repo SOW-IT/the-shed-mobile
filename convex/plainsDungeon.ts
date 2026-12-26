@@ -50,15 +50,19 @@ const callOff = async (ctx: MutationCtx, run: Doc<"plainsDungeonRuns">, why: "ca
 };
 
 /** With `userId`, only if the place in the run is that account's. */
-export const leaveRun = async (ctx: MutationCtx, email: string, userId?: Id<"users">) => {
+export const leaveRun = async (ctx: MutationCtx, email: string, userId?: Id<"users">): Promise<boolean> => {
   const mine = await mineOf(ctx, email);
-  if (!mine || (userId && mine.userId !== userId)) return;
+  if (!mine || (userId && mine.userId !== userId)) return false;
   await ctx.db.delete("plainsDungeonMembers", mine._id);
   const { length: size } = await rowsOf(ctx, mine.runId);
-  if (size === 0) return await deleteRun(ctx, mine.runId);
+  if (size === 0) {
+    await deleteRun(ctx, mine.runId);
+    return true;
+  }
   const run = await ctx.db.get("plainsDungeonRuns", mine.runId);
   if (run?.status === "running") await ctx.db.patch("plainsDungeonRuns", run._id, { size });
   if (run?.status === "asking") await callOff(ctx, run, "calledOff", mine.name);
+  return true;
 };
 
 export const heldByRun = async (ctx: Ctx, room: Doc<"worldRooms">) =>

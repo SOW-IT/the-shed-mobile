@@ -15,8 +15,8 @@ import { revokeAppleTokens } from "./appleRevoke";
 import { deleteGroupData } from "./devotionalGroups";
 import { accountsWith, isOrgEmail } from "./model";
 import { dropPhoto } from "./photo";
-import { forgetReportsOf, removeFromWorld } from "./world";
-import { leaveRun } from "./plainsDungeon";
+import { forgetReportsOf, leaveRunOf, removeFromWorld } from "./world";
+import { leavePartyOf } from "./plainsParty";
 import { forgetFeeder, forgetWaterer } from "./farmData";
 import { endLiveGameOf } from "./cafeGames";
 import { forgetGrievancesOf } from "./grievances";
@@ -91,7 +91,8 @@ async function deleteByEmail(
     (row) => ctx.db.delete("pushTokens", row._id)
   );
   if ((await accountsWith(ctx, email)) > 1) {
-    await leaveRun(ctx, email, userId);
+    await leaveRunOf(ctx, email, userId);
+    await leavePartyOf(ctx, userId);
     return moreTokens;
   }
   // First out of the Garden, so a later sweep can't keep rate limits under this email.

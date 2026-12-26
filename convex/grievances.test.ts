@@ -911,6 +911,30 @@ describe("deleting an account", () => {
       expect((await notificationsFor(t, NEW)).map((n) => n.title)).toEqual([TEAM]);
     });
 
+    test("one left with the team waits for a pass of its own, so its raiser's notices all go in one", async () => {
+      const t = await setup();
+      const older = await asUser(t, NEW).mutation(api.grievances.submit, input());
+      await t.run(async (ctx) => {
+        const notice = { userEmail: NEW, title: "Grievance update", body: "Hello", grievanceId: older, read: false };
+        for (let i = 0; i < 3; i++) await ctx.db.insert("notifications", notice);
+      });
+      const userId = await userOf(t, NEW);
+      const own = await as(t, userId).mutation(api.grievances.submit, input());
+      const ownRows = await t.run(async (ctx) => {
+        const events = await ctx.db.query("grievanceEvents").withIndex("by_grievance", (q) => q.eq("grievanceId", own)).collect();
+        const notices = await ctx.db.query("notifications").withIndex("by_grievance", (q) => q.eq("grievanceId", own)).collect();
+        return events.length + notices.length + 1;
+      });
+      const pass = async () => ({
+        more: await t.run((ctx) => forgetGrievancesOf(ctx, userId, NEW, ownRows + 2)),
+        own: await t.run((ctx) => ctx.db.get("grievances", own)),
+        notices: (await notificationsFor(t, NEW)).filter((n) => n.grievanceId === older).length,
+        email: (await get(t, older)).accountEmail,
+      });
+      expect(await pass()).toEqual({ more: true, own: null, notices: 3, email: NEW });
+      expect(await pass()).toEqual({ more: false, own: null, notices: 0, email: undefined });
+    });
+
     test("updates that waited arrive in the feed without a push", async () => {
       const t = await setup();
       const userId = await account(t, NEW);

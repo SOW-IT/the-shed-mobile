@@ -565,6 +565,54 @@ describe("account.wipe", () => {
       expect(await left()).toEqual({ tokens: 0, places: 0 });
       expect(await t.run((ctx) => ctx.db.get("users", third))).not.toBeNull();
     });
+
+    test("the deleted account leaves its party at once, and the lead passes on", async () => {
+      vi.useFakeTimers();
+      const t = newConvex();
+      const [first, second] = [await accountOn(t, GUEST), await accountOn(t, GUEST)];
+      const [otto, olga] = [await accountOn(t, OTHER), await accountOn(t, "olga@sow.org.au")];
+      const partyId = await t.run(async (ctx) => {
+        const partyId = await ctx.db.insert("plainsParties", { leader: first, createdAt: 0 });
+        await ctx.db.insert("plainsPartyMembers", { partyId, userId: first, email: GUEST, since: 0 });
+        await ctx.db.insert("plainsPartyMembers", { partyId, userId: otto, email: OTHER, since: 1 });
+        await ctx.db.insert("plainsPartyMembers", { partyId, userId: olga, email: "olga@sow.org.au", since: 2 });
+        return partyId;
+      });
+      await wipe(t, first);
+      const party = await t.run(async (ctx) => ({
+        leader: (await ctx.db.get("plainsParties", partyId))?.leader,
+        members: (await ctx.db.query("plainsPartyMembers").collect()).map((row) => row.userId),
+      }));
+      expect(party).toEqual({ leader: otto, members: [otto, olga] });
+      expect(await t.run((ctx) => ctx.db.get("users", second))).not.toBeNull();
+    });
+
+    test("leaving the deleted account's dungeon run takes the World presence on the email back out to the door", async () => {
+      vi.useFakeTimers();
+      const t = newConvex();
+      const [first, second] = [await accountOn(t, GUEST), await accountOn(t, GUEST)];
+      await t.withIdentity({ email: GUEST, subject: `${second}|session`, issuer: "test" }).mutation(api.world.join, {});
+      const temple = await t.run(async (ctx) => {
+        const member = await ctx.db.query("worldMembers").first();
+        if (!member) throw new Error("not in the World");
+        await ctx.db.delete("worldRooms", member.roomId);
+        const roomId = await ctx.db.insert("worldRooms", { place: "temple", instance: 1, memberCount: 1 });
+        await ctx.db.patch("worldMembers", member._id, { roomId, place: "temple" });
+        const runId = await ctx.db.insert("plainsDungeonRuns", { leaderId: OTHER, level: 30, size: 2, status: "running", expiresAt: Date.now() + 60_000, roomId });
+        await ctx.db.insert("plainsDungeonMembers", { runId, userId: first, email: GUEST, name: "Gina Guest", ready: true });
+        await ctx.db.insert("plainsDungeonMembers", { runId, userId: "otto", email: OTHER, name: "Otto", ready: true });
+        return roomId;
+      });
+      await t.mutation(internal.account.wipe, { userId: first });
+      const after = await t.run(async (ctx) => {
+        const member = await ctx.db.query("worldMembers").first();
+        const room = member && (await ctx.db.get("worldRooms", member.roomId));
+        return { place: member?.place, room: room?.place, temple: (await ctx.db.get("worldRooms", temple))?.memberCount };
+      });
+      expect(after).toEqual({ place: "outpost", room: "outpost", temple: 0 });
+      expect(await t.run((ctx) => ctx.db.query("plainsDungeonRuns").collect())).toMatchObject([{ size: 1 }]);
+      expect(await t.run((ctx) => ctx.db.get("users", second))).not.toBeNull();
+    });
   });
 
   test("takes the user off any game they're playing", async () => {
