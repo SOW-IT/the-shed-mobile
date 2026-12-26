@@ -877,6 +877,40 @@ describe("deleting an account", () => {
       }
     });
 
+    test("one older than the account being deleted stays with the team, with no sign-in in between", async () => {
+      const t = await setup();
+      const id = await asUser(t, NEW).mutation(api.grievances.submit, input());
+      await taken(t, id);
+      const userId = await userOf(t, NEW);
+      await t.mutation(internal.account.wipe, { userId });
+      const left = await get(t, id);
+      expect(left).toMatchObject({ status: "IN_PROGRESS", assigneeEmail: HANA });
+      expect(left.accountEmail).toBeUndefined();
+      expect(await asUser(t, HANA).query(api.grievances.get, { id })).not.toBeNull();
+    });
+
+    test("one left with the team loses its raiser's notices a batch at a time, and its email only after the last", async () => {
+      const t = await setup();
+      const id = await asUser(t, NEW).mutation(api.grievances.submit, input());
+      const TEAM = "Grievance given to you";
+      await t.run(async (ctx) => {
+        const notice = { userEmail: NEW, body: "Hello", grievanceId: id, read: false };
+        await ctx.db.insert("notifications", { ...notice, title: TEAM });
+        for (let i = 0; i < 5; i++) await ctx.db.insert("notifications", { ...notice, title: "Grievance update" });
+      });
+      const userId = await userOf(t, NEW);
+      const pass = async () => ({
+        more: await t.run((ctx) => forgetGrievancesOf(ctx, userId, NEW, 2)),
+        notices: (await notificationsFor(t, NEW)).length,
+        email: (await get(t, id)).accountEmail,
+      });
+      expect(await pass()).toEqual({ more: true, notices: 4, email: NEW });
+      expect(await pass()).toEqual({ more: true, notices: 2, email: NEW });
+      expect((await pass()).email).toBeUndefined();
+      expect(await pass()).toEqual({ more: false, notices: 1, email: undefined });
+      expect((await notificationsFor(t, NEW)).map((n) => n.title)).toEqual([TEAM]);
+    });
+
     test("updates that waited arrive in the feed without a push", async () => {
       const t = await setup();
       const userId = await account(t, NEW);

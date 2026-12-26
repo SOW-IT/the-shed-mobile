@@ -13,9 +13,10 @@ import {
 import { APPLE_FALLBACK_NAME } from "./appleIdentity";
 import { revokeAppleTokens } from "./appleRevoke";
 import { deleteGroupData } from "./devotionalGroups";
-import { isOrgEmail } from "./model";
+import { accountsWith, isOrgEmail } from "./model";
 import { dropPhoto } from "./photo";
 import { forgetReportsOf, removeFromWorld } from "./world";
+import { leaveRun } from "./plainsDungeon";
 import { forgetFeeder, forgetWaterer } from "./farmData";
 import { endLiveGameOf } from "./cafeGames";
 import { forgetGrievancesOf } from "./grievances";
@@ -73,21 +74,32 @@ async function deleteBatch<T extends { _id: string }>(
   return rows.length === WIPE_BATCH;
 }
 
+/**
+ * Deletes what is kept by the account's email. While another account has the same one, nothing on these rows says whose
+ * they are, so they stay until the last account on it goes. Two are cleared even then: push tokens, as a phone still
+ * signed in registers again when the app next starts, and a place in a dungeon run, which records its account.
+ */
 async function deleteByEmail(
   ctx: MutationCtx,
+  userId: Id<"users">,
   email: string,
   includeGuestData: boolean,
   tag: string
 ): Promise<boolean> {
+  const moreTokens = await deleteBatch(
+    await ctx.db.query("pushTokens").withIndex("by_email", (q) => q.eq("email", email)).take(WIPE_BATCH),
+    (row) => ctx.db.delete("pushTokens", row._id)
+  );
+  if ((await accountsWith(ctx, email)) > 1) {
+    await leaveRun(ctx, email, userId);
+    return moreTokens;
+  }
   // First out of the Garden, so a later sweep can't keep rate limits under this email.
   await endLiveGameOf(ctx, email, Date.now());
   await giveUpSeatOf(ctx, email, Date.now());
   await removeFromWorld(ctx, email);
   const more = [
-    await deleteBatch(
-      await ctx.db.query("pushTokens").withIndex("by_email", (q) => q.eq("email", email)).take(WIPE_BATCH),
-      (row) => ctx.db.delete("pushTokens", row._id)
-    ),
+    moreTokens,
     await deleteBatch(
       await ctx.db.query("lastSeen").withIndex("by_email", (q) => q.eq("email", email)).take(WIPE_BATCH),
       (row) => ctx.db.delete("lastSeen", row._id)
@@ -341,7 +353,7 @@ export const wipe = internalMutation({
     }
 
     const email = user.email?.toLowerCase();
-    const moreByEmail = email ? await deleteByEmail(ctx, email, !isOrgEmail(email), tag) : false;
+    const moreByEmail = email ? await deleteByEmail(ctx, userId, email, !isOrgEmail(email), tag) : false;
     const moreGrievances = await forgetGrievancesOf(ctx, userId, email, WIPE_BATCH);
     if (sessions.length === WIPE_BATCH || moreByEmail || moreGrievances) {
       await ctx.scheduler.runAfter(0, internal.account.wipe, { userId });

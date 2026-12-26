@@ -10,6 +10,9 @@ import schema from "./schema";
 //
 // Say what the code does, not what it should do. A new `stays` is the reviewer's cue to ask whether it may.
 
+// Rows kept by email (deleteByEmail) go with the last account on that email: while another has it, they stay, except
+// push tokens, and a place in a dungeon run that is the deleted account's.
+
 /** The wipe deletes the person's rows, or rewrites them so they lead to no one. */
 const wiped = (how = "") => ({ fate: "wiped", how }) as const;
 /** The wipe doesn't touch it, and the rows that hold the person go another way: say which. */
