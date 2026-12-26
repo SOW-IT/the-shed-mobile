@@ -18,7 +18,7 @@ const { litMonster, MAP_MOODS } = await import("./mapMoods");
 const { lightingOf } = await import("./lighting");
 const { FIELD_ART, MONSTER_ART, TREE_ART } = await import("./plainsArt");
 
-type Baked = Record<string, { prefix: string; fields: object; unpainted?: string[]; standing: string[]; dying: string[]; trees: string[]; air: string | null }>;
+type Baked = Record<string, { prefix: string; fields: object; standing: string[]; dying: string[]; trees: string[]; air: string | null }>;
 
 const lit = (Object.keys(MAP_MOODS) as PlainsMap[]).map((map) => {
   const mood = MAP_MOODS[map];
@@ -57,25 +57,25 @@ const slotsOf = (map: PlainsMap, mood: MapMood) => {
 /** What each slot must hold: this map's own ground, and the pictures its own look is baked into. */
 const slotsWanted = (map: PlainsMap, mood: MapMood, looks: Baked = LOOKS) => {
   const field = plainName(FIELD_ART[map]);
-  const look = Object.values(looks).find(({ fields, unpainted }) => field in fields || unpainted?.includes(field));
+  const look = Object.values(looks).find(({ fields }) => field in fields);
   if (!look) throw new Error(`no look in plainsMoods.mjs bakes ${field}`);
-  const wanted: Record<string, string> = look.unpainted ? {} : { field };
+  const wanted: Record<string, string> = { field };
   for (const tint of TINTS) wanted[`glow ${tint}`] = `${look.prefix}glow-${tint}`;
-  for (const kind of new Set([...(look.unpainted ? [] : treesOn(map)), ...keysOf(mood.trees)])) wanted[kind] = look.prefix + plainName(TREE_ART[kind].source);
+  for (const kind of new Set([...treesOn(map), ...keysOf(mood.trees)])) wanted[kind] = look.prefix + plainName(TREE_ART[kind].source);
   if (look.air) for (const layer of ["near", "far"]) wanted[`air ${layer}`] = `${look.prefix}${look.air}-${layer}`;
   for (const kind of new Set<MonsterKind>([...mapMonsterKinds(map), ...keysOf(mood.monsters)])) {
     const { source, flying, dying } = MONSTER_ART[kind];
-    wanted[`${kind} dying`] = look.unpainted ? shown(dying) : look.prefix + plainName(dying);
-    for (const [pose, picture] of [["standing", source], ["flying", flying]] as const) for (const light of ["sun", "lit"]) for (const side of SIDES) if (picture) wanted[`${kind} ${pose} ${light} ${side}`] = look.unpainted && light === "sun" ? shown(picture) : `${look.prefix}${plainName(picture)}-${light}-${side}`;
+    wanted[`${kind} dying`] = look.prefix + plainName(dying);
+    for (const [pose, picture] of [["standing", source], ["flying", flying]] as const) for (const light of ["sun", "lit"]) for (const side of SIDES) if (picture) wanted[`${kind} ${pose} ${light} ${side}`] = `${look.prefix}${plainName(picture)}-${light}-${side}`;
   }
   return wanted;
 };
 
 /** Every picture the bake makes, as often as it makes it. */
 const bakedBy = (looks: Baked) =>
-  Object.values(looks).flatMap(({ prefix, fields, standing, dying, trees, air, unpainted }) => [
+  Object.values(looks).flatMap(({ prefix, fields, standing, dying, trees, air }) => [
     ...Object.keys(fields),
-    ...[...standing.flatMap((name) => SIDES.flatMap((side) => [...(unpainted ? [] : [`${basename(name)}-sun-${side}`]), `${basename(name)}-lit-${side}`])), ...dying.map((name) => basename(name)), ...trees, ...(air ? [`${air}-near`, `${air}-far`] : []), ...TINTS.map((tint) => `glow-${tint}`)].map((name) => prefix + name),
+    ...[...standing.flatMap((name) => SIDES.flatMap((side) => [`${basename(name)}-sun-${side}`, `${basename(name)}-lit-${side}`])), ...dying.map((name) => basename(name)), ...trees, ...(air ? [`${air}-near`, `${air}-far`] : []), ...TINTS.map((tint) => `glow-${tint}`)].map((name) => prefix + name),
   ]);
 const twice = (names: string[]) => names.filter((name, n) => names.indexOf(name) !== n);
 
