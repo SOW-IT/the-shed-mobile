@@ -309,6 +309,13 @@ const NIGHT_MONSTERS: MapMood["monsters"] = {
     },
     dying: require("../../../assets/images/plains/mood/terraces4-tile-gecko-dying.webp") as ImageSourcePropType,
   },
+  "paper-dragon": {
+    standing: {
+      sun: { left: require("../../../assets/images/plains/mood/terraces4-paper-dragon-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces4-paper-dragon-sun-right.webp") as ImageSourcePropType },
+      lit: { left: require("../../../assets/images/plains/mood/terraces4-paper-dragon-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces4-paper-dragon-lit-right.webp") as ImageSourcePropType },
+    },
+    dying: require("../../../assets/images/plains/mood/terraces4-paper-dragon-dying.webp") as ImageSourcePropType,
+  },
 };
 
 /** The maps that are lit. To light another: bake its pictures, and add it here. */

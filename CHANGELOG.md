@@ -8,6 +8,21 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.315] - 2026-12-26
+
+### Changed
+- **The Blossom Terraces' bosses are built.** A mini boss for each of its first three maps, and its final boss, the Paper Dragon. The area is still closed.
+
+## [2.17.314] - 2026-12-26
+
+### Changed
+- **You can see this staff year's org chart without signing in.** People, where the app opens signed out, shows names, photos and roles, and you can search them. Opening someone's profile, Churches and other years still need you to sign in, and no emails are shown.
+
+## [2.17.313] - 2026-12-26
+
+### Fixed
+- **Bank details no longer get stuck.** If you were editing a bank account and it was deleted on another device, you couldn't edit or add any account until you left the page.
+
 ## [2.17.312] - 2026-12-26
 
 ### Added

@@ -9,6 +9,8 @@ import {
   departmentHeadTitle,
   filterOrgChart,
   isOrgSearchQuery,
+  orgChartArgs,
+  orgSearchArgs,
   refinesOrgSearch,
 } from "../../../shared/orgChart";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
@@ -16,7 +18,6 @@ import { ChromeScreen } from "@/components/ChromeScreen";
 import { FinanceSettingsButton } from "@/components/finance/FinanceSettings";
 import { FilterChip, FilterRow, FilterSummary, NoMatches } from "@/components/FilterChips";
 import { OrgSearchResults, type OrgSearchResult } from "@/components/OrgSearchResults";
-import { SignInPrompt } from "@/components/SignInPrompt";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useHeldValue } from "@/hooks/useHeldValue";
 import { useSignedOut } from "@/hooks/useSignedOut";
@@ -41,8 +42,9 @@ const SEARCH_DEBOUNCE_MS = 250;
 const STRIPE = 4;
 
 // The chart names people by email for staff and by id for everyone else, so a
-// focus only holds while the viewer stays on the same side of that.
-type Focus = { email: string; name: string | null };
+// focus only holds while the viewer stays on the same side of that. Signed out
+// it's another chart, so signing in or out drops it.
+type Focus = { email: string; name: string | null; signedOut: boolean };
 const holdsFor = (focus: Focus, isStaff: boolean) => focus.email.includes("@") === isStaff;
 
 const Person = ({
@@ -93,34 +95,27 @@ export default function OrgChartScreen() {
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [savedFocus, setFocus] = useState<Focus | null>(null);
-  const me = useQuery(api.directory.me);
-  const focus = savedFocus && (me === undefined || holdsFor(savedFocus, !!me?.profile)) ? savedFocus : null;
   const signedOut = useSignedOut();
-  // Whoever signs in next starts from the whole chart.
-  if (signedOut && savedFocus) setFocus(null);
-  const chart = useQuery(
-    api.directory.orgChart,
-    signedOut ? "skip" : selectedYear === null ? {} : { year: selectedYear }
-  );
+  // Signed out, this can still be the answer from before.
+  const liveMe = useQuery(api.directory.me);
+  const me = signedOut ? null : liveMe;
+  if (savedFocus && savedFocus.signedOut !== signedOut) setFocus(null);
+  const focus =
+    savedFocus?.signedOut === signedOut && (me === undefined || holdsFor(savedFocus, !!me?.profile)) ? savedFocus : null;
+  const chart = useQuery(api.directory.orgChart, orgChartArgs(signedOut, selectedYear));
   const settledSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
   const searchingAllYears = isOrgSearchQuery(search);
   const liveFound = useQuery(
     api.orgSearch.searchAllYears,
-    searchingAllYears && isOrgSearchQuery(settledSearch) ? { query: settledSearch } : "skip"
+    searchingAllYears && isOrgSearchQuery(settledSearch) ? orgSearchArgs(signedOut, settledSearch) : "skip"
   );
   const { value: held } = useHeldValue(
     liveFound === undefined ? undefined : { query: settledSearch, found: liveFound },
-    "org-search"
+    // Signing out drops what was found signed in.
+    signedOut ? "org-search-signed-out" : "org-search"
   );
   const found = held && refinesOrgSearch(search, held.query) ? held.found : undefined;
 
-  if (signedOut) {
-    return (
-      <ChromeScreen header={{ title: "People", icon: "people-outline" }}>
-        <SignInPrompt what="page" />
-      </ChromeScreen>
-    );
-  }
   if (!chart) {
     return (
       <ChromeScreen>
@@ -139,7 +134,7 @@ export default function OrgChartScreen() {
   };
   const openResult = (result: OrgSearchResult) => {
     setSelectedYear(result.year);
-    setFocus({ email: result.email, name: result.name });
+    setFocus({ email: result.email, name: result.name, signedOut });
     setPicked([]);
     setSearch("");
   };
@@ -169,7 +164,7 @@ export default function OrgChartScreen() {
           <SearchField
             value={search}
             onChangeText={setSearch}
-            placeholder="Search people, roles or teams in every year"
+            placeholder={signedOut ? "Search people, roles or teams" : "Search people, roles or teams in every year"}
             loading={searchingAllYears && (liveFound === undefined || search.trim() !== settledSearch)}
           />
           {searchingAllYears ? null : areas.length > 1 ? (
@@ -194,7 +189,7 @@ export default function OrgChartScreen() {
             </FilterSummary>
           )}
         </View>
-        {searchingAllYears && found ? <OrgSearchResults found={found} onOpen={openResult} /> : null}
+        {searchingAllYears && found ? <OrgSearchResults found={found} onOpen={openResult} everyYear={!signedOut} /> : null}
       </ReadableColumn>
 
       {searchingAllYears ? null : (

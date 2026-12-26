@@ -42,6 +42,13 @@ export const isOrgSearchQuery = (query: string) => query.trim().length >= ORG_SE
 export const refinesOrgSearch = (typed: string, searched: string) =>
   typed.trim().toLowerCase().startsWith(searched.trim().toLowerCase());
 
+// Convex keeps a query's answer by what was asked, through signing out too, and for as long as there's no
+// connection. So a signed-out screen asks something of its own: it can't be given an answer from before.
+export const orgChartArgs = (signedOut: boolean, year: number | null) =>
+  signedOut ? { signedOut } : year === null ? {} : { year };
+
+export const orgSearchArgs = (signedOut: boolean, query: string) => (signedOut ? { query, signedOut } : { query });
+
 type SearchableProfile = {
   email: string;
   name?: string;

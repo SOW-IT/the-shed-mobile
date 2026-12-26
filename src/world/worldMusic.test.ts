@@ -63,7 +63,7 @@ describe("where the boss is", () => {
   });
 
   it("knows every boss by its kind", () => {
-    for (const kind of ["giant-snail", "giant-monkey", "giant-bull", "golem-king", "great-yeti", "sand-wyrm", "crystal-spider", "runaway-engine"] as const) expect(bossSightOf([{ kind, hp: 1 }], () => true), kind).toBe("near");
+    for (const kind of ["giant-snail", "giant-monkey", "giant-bull", "golem-king", "great-yeti", "sand-wyrm", "crystal-spider", "runaway-engine", "paper-dragon"] as const) expect(bossSightOf([{ kind, hp: 1 }], () => true), kind).toBe("near");
   });
 });
 

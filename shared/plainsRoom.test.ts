@@ -166,7 +166,7 @@ describe("the map room", () => {
       }
     });
 
-    const MORE_MOVES_ROUNDS: Partial<Record<PlainsMap, number>> = { plains3: 1, forest3: 1, beach2: 1, highlands1: 1, highlands2: 1, highlands3: 1, ruins1: 1, ruins2: 1, ruins3: 1, mountains1: 1, mountains2: 1, mountains3: 1, desert3: 1, caverns1: 3, caverns2: 2, caverns4: 1, metro1: 1, metro2: 1, metro4: 1, terraces1: 1, terraces2: 1, terraces3: 1, terraces4: 1 };
+    const MORE_MOVES_ROUNDS: Partial<Record<PlainsMap, number>> = { plains3: 1, forest3: 1, beach2: 1, highlands1: 1, highlands2: 1, highlands3: 1, ruins1: 1, ruins2: 1, ruins3: 1, mountains1: 1, mountains2: 1, mountains3: 1, desert3: 1, caverns1: 3, caverns2: 2, caverns4: 1, metro1: 1, metro2: 1, metro4: 1, terraces1: 2, terraces2: 2, terraces3: 2, terraces4: 2 };
 
     test.each(Object.entries(MORE_MOVES_ROUNDS) as [PlainsMap, number][])("%s, whose monsters have moves an older app can't draw, tells an app with round %i to update, and takes one of today's", async (map, before) => {
       // The Terraces aren't open yet: a room that lets a check in stands in for the day they are.
@@ -824,6 +824,51 @@ describe("the map room", () => {
     expect(room.waitingSaves).toBe(0);
     step();
     expect(room.ticking).toBe(false);
+  });
+
+  test("a retry still in flight when a departed player's 30 minutes end doesn't start them again", async () => {
+    const down = { now: true };
+    const gates: Gates = {};
+    const { room, join, step, saves } = setup({ down, gates });
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    const saving = opened();
+    gates.save = saving.gate;
+    step((30 * 60_000) / STEP_MS);
+    expect(room.waitingSaves).toBe(0);
+    const tried = saves.length;
+    saving.open();
+    await room.settled;
+    expect(room.waitingSaves).toBe(0);
+    down.now = false;
+    step((60 * 60_000) / STEP_MS);
+    await room.settled;
+    expect(saves.length - tried).toBe(SAVE_TRIES);
+    expect(room.waitingSaves).toBe(0);
+  });
+
+  test("a player who came back gets a whole 30 minutes of tries when they leave again", async () => {
+    const down = { now: true };
+    const { room, join, step } = setup({ down });
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    await join("a2", "a");
+    for (let turn = 0; turn < 31 * 6; turn++) {
+      await room.message("a2", JSON.stringify({ t: "ping" }));
+      step(10_000 / STEP_MS);
+    }
+    expect(room.people).toBe(1);
+    await room.message("a2", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    expect(room.waitingSaves).toBe(1);
+    step((29 * 60_000) / STEP_MS);
+    await room.settled;
+    expect(room.waitingSaves).toBe(1);
+    step((2 * 60_000) / STEP_MS);
+    await room.settled;
+    expect(room.waitingSaves).toBe(0);
   });
 
   test("rejoining while a parked save is being retried keeps that save, and sends it before anything newer", async () => {

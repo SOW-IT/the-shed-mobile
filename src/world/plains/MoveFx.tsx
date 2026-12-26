@@ -1,6 +1,8 @@
+import { Fragment } from "react";
 import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
-import { crossLanes, fanMarks, sweepAim, avalancheLanes, BOULDER_RADIUS, flightOf, flyHigh, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecFor, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap, type Shot, isMiniKind, plainKind } from "@shared/plains";
+import { ribbonPath, crossLanes, fanMarks, sweepAim, avalancheLanes, BOULDER_RADIUS, flightOf, flyHigh, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecFor, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap, type Shot, isMiniKind, plainKind } from "@shared/plains";
 import { plains as colours } from "../palette";
+import { bandEdges, roundEnds } from "./bandEdges";
 import { THROW_FOLLOW_MS } from "./monsterPose";
 import { MONSTER_ART, SPOIL_ART, SUGAR_CUBE, LIT_LAMP } from "./plainsArt";
 import { depthOf, laneOnScreen, TILT, type PlainsCamera } from "./plainsCamera";
@@ -35,6 +37,7 @@ const SHOT_ART: Partial<Record<MonsterKind, ShotArt>> = {
   "fuse-sprite": { source: SPOIL_ART["wisp-ember"], size: 0.36, leaf: false },
   "sky-ray": { source: GUST, size: 0.8, leaf: false },
   thunderhead: { source: BOLT, size: 0.55, leaf: false },
+  "paper-dragon": { source: SPOIL_ART["wisp-ember"], size: 0.5, leaf: false },
 };
 const shotArtOf = (kind: MonsterKind) => {
   const art = SHOT_ART[plainKind(kind)] ?? COCONUT_SHOT;
@@ -216,6 +219,8 @@ export const MoveMark = ({ cam, map, kind, move, now, owner, dusk = false }: { d
   if (shape === "none") return null;
   if (shape === "ring") return <Ring kind={kind} cam={cam} at={move.to} radius={spec.radius} fill={fill} owner={owner} plain={plain} dusk={dusk} />;
   if (shape === "cone") return <Cone cam={cam} move={move} spec={spec} fill={fill} owner={owner} />;
+  if (shape === "ribbon") return <Ribbon cam={cam} path={ribbonPath(spec, move, map)} radius={spec.radius} fill={fill} owner={owner} />;
+  if (shape === "coil") return <Coil cam={cam} at={move.to} inner={spec.inner ?? 0} outer={spec.radius} fill={fill} owner={owner} />;
   if (shape === "lanes") {
     return (
       <>
@@ -300,6 +305,51 @@ const Cone = ({ cam, move, spec, fill, owner }: { cam: PlainsCamera; move: Pick<
 };
 
 type ScreenSpot = { x: number; y: number };
+
+/** A curved band on the ground (the Paper Dragon's S), filling from its start as it winds up. */
+const Ribbon = ({ cam, path, radius, fill, owner }: { cam: PlainsCamera; path: readonly Spot[]; radius: number; fill: number; owner: number }) => {
+  const [left, right] = bandEdges(path, radius).map((edge) => edge.map((p) => cam.project([p.x, 0, p.z])));
+  const parts = path.slice(1).map((_, i) => i);
+  const last = path.length - 1;
+  const quads = parts.map((i) => ({ at: `${path[i].x},${path[i].z}`, corners: [left[i], left[i + 1], right[i], right[i + 1]] as const }));
+  const caps = roundEnds(path, radius).map((arc, end) => {
+    const middle = path[end * last];
+    const spots = arc.map((p) => cam.project([p.x, 0, p.z]));
+    return { at: `cap${end}`, full: end, middle: cam.project([middle.x, 0, middle.z]), sides: spots.slice(1).map((b, i) => [spots[i], b] as const) };
+  });
+  const rim: (readonly [ScreenSpot, ScreenSpot])[] = [...parts.flatMap((i) => [[left[i], left[i + 1]], [right[i], right[i + 1]]] as const), ...caps.flatMap(({ sides }) => sides)];
+  return (
+    <View pointerEvents="none" style={styles.shot} testID={markId(owner)}>
+      {(["band", "filled"] as const).map((coat) =>
+        quads.slice(0, coat === "band" ? last : Math.ceil(fill * last)).map(({ at, corners: [a, b, c, d] }) => (
+          <Fragment key={`${coat}:${at}`}>
+            <ScreenTriangle corners={[a, b, c]} colour={colours.warnFill} />
+            <ScreenTriangle corners={[c, d, b]} colour={colours.warnFill} />
+          </Fragment>
+        )),
+      )}
+      {(["band", "filled"] as const).map((coat) =>
+        caps.filter(({ full }) => coat === "band" || fill >= full).map(({ at, middle, sides }) => sides.map(([a, b]) => <ScreenTriangle key={`${coat}:${at}:${a.x},${a.y}`} corners={[middle, a, b]} colour={colours.warnFill} />)),
+      )}
+      {OUTLINE.map(({ colour, thick }) => rim.filter(([a, b]) => Math.hypot(b.x - a.x, b.y - a.y) > 0.01).map(([a, b]) => <Streak key={`${colour}${a.x},${a.y},${b.x},${b.y}`} a={a} b={b} thick={thick} colour={colour} opacity={1} />))}
+    </View>
+  );
+};
+
+/** A ring of fire with a safe middle (the Paper Dragon's coil): its band fills inwards as it winds up. */
+const Coil = ({ cam, at, inner, outer, fill, owner }: { cam: PlainsCamera; at: Spot; inner: number; outer: number; fill: number; owner: number }) => {
+  const middle = cam.project([at.x, 0, at.z]);
+  const oval = (to: number, thick: number, colour: string, key: string) => (
+    <View key={key} style={{ position: "absolute", left: middle.x - to * cam.k, top: middle.y - to * cam.k, width: 2 * to * cam.k, height: 2 * to * cam.k, borderRadius: to * cam.k, borderWidth: thick, borderColor: colour, transform: [{ scaleY: TILT }] }} />
+  );
+  return (
+    <View pointerEvents="none" style={styles.shot} testID={markId(owner)}>
+      {oval(outer, (outer - inner) * cam.k, colours.warnFill, "band")}
+      {oval(outer, Math.max(0.12, fill) * (outer - inner) * cam.k, colours.warnFill, "filled")}
+      {OUTLINE.map(({ colour, thick }) => [oval(outer, thick, colour, `${colour}outer`), oval(inner, thick, colour, `${colour}inner`)])}
+    </View>
+  );
+};
 
 const SIDES = [[0, 1], [1, 2], [2, 0]] as const;
 const OUTLINE = [
