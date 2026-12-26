@@ -1,7 +1,7 @@
 ### Added
 
 - **Four new monsters on The Plains 1 to 3, so every level from 1 to 9 has one of its own.** A Lv. 2 sprout in The Plains 1 toddles about on root feet. The Plains 2 gets a Lv. 4 ladybug that patters along in short runs and a Lv. 6 hedgehog that bustles about, bobbing as it goes. The Plains 3 gets a Lv. 8 leaf pile that sits still until a gust slides it on. They only bump into you, as every monster before Lv. 16 does. Their spoils sell for 1 coin each: Sprout leaf, Spotted wing, Hedgehog quill and Autumn leaf.
-- **An app that hasn't updated yet can still play all three maps.** It doesn't see the new monsters, they don't chase or hurt it, and it can't hit them. Until it updates it sees fewer monsters there, as the new ones take some of the places.
+- **An app that hasn't updated yet can still play all three maps.** It doesn't see the new monsters, they don't chase or hurt it (a War Cry doesn't turn them either), and it can't hit them. Alone, or with other apps that haven't updated, it has the map's usual number of monsters to fight. Beside updated players it sees the snails and stumps at their usual shares, a little fewer than they see, and when a party mate beats a new monster its EXP bar catches up at the next save.
 
 ### Changed
 

@@ -4228,8 +4228,7 @@ const LEAST_OF_A_KIND = 2;
  * rounded by largest remainder, ties to the kind listed first. Where that leaves a kind under LEAST_OF_A_KIND, it takes
  * places from the kind with the most.
  */
-export const monsterShares = (map: PlainsMap, want: number): Map<MonsterKind, number> => {
-  const listed = PLAINS[map].monsters;
+export const monsterShares = (map: PlainsMap, want: number, listed: readonly MonsterKind[] = PLAINS[map].monsters): Map<MonsterKind, number> => {
   const weights = new Map<MonsterKind, number>();
   for (const kind of listed) weights.set(kind, (weights.get(kind) ?? 0) + 1);
   const exact = [...weights].map(([kind, weight]) => ({ kind, exact: (want * weight) / listed.length }));
@@ -4258,9 +4257,10 @@ export const monsterShares = (map: PlainsMap, want: number): Map<MonsterKind, nu
 
 /** Each regular kind's count: alive, plus owed respawns not yet due. */
 const kindsHeld = (field: Field) => {
+  const fought = foughtHere(field);
   const held = new Map<MonsterKind, number>();
-  for (const m of field.monsters) if (listedKind(m.kind)) held.set(m.kind, (held.get(m.kind) ?? 0) + 1);
-  for (const kind of field.owed) held.set(kind, (held.get(kind) ?? 0) + 1);
+  for (const m of field.monsters) if (listedKind(m.kind) && fought(m.kind)) held.set(m.kind, (held.get(m.kind) ?? 0) + 1);
+  for (const kind of field.owed) if (fought(kind)) held.set(kind, (held.get(kind) ?? 0) + 1);
   return held;
 };
 
@@ -4274,10 +4274,13 @@ export const monstersFor = (map: PlainsMap, people: number) => Math.max(new Set(
 const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monstersFor(field.map, Object.keys(field.fighters).length) : 0);
 
 const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind => {
-  const shares = monsterShares(field.map, monstersWanted(field));
+  const fought = foughtHere(field);
+  const listed = PLAINS[field.map].monsters;
+  const foughtListed = listed.filter(fought);
+  const shares = monsterShares(field.map, monstersWanted(field), foughtListed.length === listed.length || foughtListed.length === 0 ? listed : foughtListed);
   const held = kindsHeld(field);
   if (owed !== undefined && (held.get(owed) ?? 0) < (shares.get(owed) ?? 0)) return owed;
-  let best = PLAINS[field.map].monsters[0];
+  let best = [...shares.keys()][0] ?? listed[0];
   let bestShort = -Infinity;
   for (const [kind, share] of shares) {
     const short = share - (held.get(kind) ?? 0);
@@ -4595,7 +4598,14 @@ export const removeFighter = (field: Field, id: string) => {
 
 /** A map's listed monsters: not its boss or mini boss, nor a drain's eel, which comes back to its own grate (`fillDrains`). */
 const listedKind = (kind: MonsterKind) => !isBossKind(kind) && !isMiniKind(kind) && MONSTERS[kind].drain === undefined;
-const regularMonsterCount = (field: Field) => field.monsters.filter((m) => listedKind(m.kind)).length;
+const foughtHere = (field: Field) => {
+  const here = Object.values(field.fighters);
+  return (kind: MonsterKind) => here.length === 0 || here.some((f) => fightsWith(f, { kind }));
+};
+const regularMonsterCount = (field: Field) => {
+  const fought = foughtHere(field);
+  return field.monsters.filter((m) => listedKind(m.kind) && fought(m.kind)).length;
+};
 
 const fillMonsters = (field: Field) => {
   const want = monstersWanted(field);
@@ -6613,7 +6623,7 @@ const thornsBack = (field: Field, events: FieldEvent[]) => {
 /** War Cry: every monster within `radius`, a boss too, turns on the Warrior and stays on them until `until`. */
 const turnOnMe = (field: Field, f: Fighter, at: Spot, radius: number, until: number) => {
   for (const m of field.monsters) {
-    if (spawning(field, m) || Math.hypot(m.x - at.x, m.z - at.z) > radius) continue;
+    if (spawning(field, m) || !fightsWith(f, m) || Math.hypot(m.x - at.x, m.z - at.z) > radius) continue;
     delete m.lost;
     const starts = m.chasing !== f.id;
     m.chasing = f.id;
@@ -8805,7 +8815,7 @@ const tick = (field: Field, dt: number, events: FieldEvent[]) => {
     for (let i = 0; i < due.length; i++) {
       const owed = field.owed.shift();
       if (regularMonsterCount(field) < want) spawn(field, owed);
-      else if (owed !== undefined && Object.keys(field.fighters).length < FULL_FROM && !field.monsters.some((m) => m.kind === owed)) spawn(field, owed, true);
+      else if (owed !== undefined && Object.keys(field.fighters).length < FULL_FROM && foughtHere(field)(owed) && !field.monsters.some((m) => m.kind === owed)) spawn(field, owed, true);
     }
   }
   fillMonsters(field);

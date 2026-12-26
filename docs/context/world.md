@@ -609,10 +609,14 @@ _Avoid_: bounds (for the shape), version (for the round)
 **Monster set**:
 A group of monsters added to maps that are already open, all in one release:
 a phone says the latest set it can draw in its hello (`monsterSet`), and the
-room never sends a phone that says less a monster of a later set, its hits or
-its spoils; that phone's fighter can't hit one, and one never hurts it. Set 1 is the
-sprout, ladybug, hedgehog and leaf pile (27 Dec 2026). Unlike a layout's round,
-it never keeps a phone off a map.
+room never sends a phone that says less a monster of a later set, its hits, or
+a spoil it drops as it drops (the totals in a save can still name them, and
+that phone skips names it doesn't know); that phone's fighter can't hit one,
+and one never chases or hurts it. A monster nobody on the map can fight doesn't
+count toward the map's number, and new ones come only of kinds someone there
+can fight, so a phone alone or with other older phones always has the map's
+usual number to fight. Set 1 is the sprout, ladybug, hedgehog and leaf pile (27
+Dec 2026). Unlike a layout's round, it never keeps a phone off a map.
 _Avoid_: round (that is a layout's), version
 
 **Block**:

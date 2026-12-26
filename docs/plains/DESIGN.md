@@ -3206,10 +3206,22 @@ everyone starts. Lv. 2, 4, 6 and 8 had no monster anywhere (green snail 1, blue 
   hadn't updated, new players included, to update before playing the first maps. Instead the four are **monster set 1**
   (`MONSTER_SETS`, `MONSTER_SET`), as the mini bosses are hidden from phones that don't say `minis`: today's app says
   `monsterSet: 1` in its hello, an older one says nothing. To an older phone the room never sends one of them, its hits
-  or the spoils only they drop (`filterStateFor`), its fighter can't hit one and is never touched or chased by one
-  (`unseenBy`). It sees fewer monsters while they hold places, and a party mate's kill of one isn't told to it, so its EXP
-  bar catches up at the next save. A later set raises `MONSTER_SET` and names its kinds; nothing else in the room
-  changes.
+  or a spoil only they drop as it drops (`filterStateFor`; the `saved` totals can still name them, and an older phone
+  skips names it doesn't know), its fighter can't hit one and is never touched or chased by one (`unseenBy`; War Cry
+  too, `turnOnMe`). A party mate's kill of one isn't told to it, so its EXP bar catches up at the next save. A later set
+  raises `MONSTER_SET` and names its kinds; nothing else in the room changes.
+  - **Never short of monsters** (Fable on the PR): a monster that no fighter on the map can fight doesn't count toward the
+    map's number (`regularMonsterCount`, `kindsHeld`), and what spawns is chosen from the kinds someone there can fight
+    (`kindToSpawn`, shares over those kinds). Without it, when everyone but an older phone left, the hidden ones kept
+    their places, which only an updated phone can free: by simulation (one older phone hunting alone, minutes 5 to 10)
+    it saw 3, 2 and 1 of its 5 after The Plains 1 had held 2, 4 and 8 people, 3, 1 and 1 on The Plains 2, and 4, 3 and
+    2 on The Plains 3; now 5 in every case. The hidden ones stay (1 to 4 of them), unseen, until an updated phone comes
+    and beats them, so nothing vanishes and no event is needed; if the only updated phone drops out for a moment,
+    nothing goes and nothing extra comes. With every fighter able to fight every kind (any updated room, and every other
+    map) the rule changes nothing, and The Plains 1's seeded replays come out the same. Mini bosses are left as they
+    were: they are on top of the count, so they never starve anyone.
+  - Beside updated phones an older one sees the kinds it knows at their shares: alone with one updated phone on The
+    Plains 1 or 2 it sees 6 of the 8.
 - **Convex**: a claim that names no kinds counted as The Plains 1's only kind; with two kinds it counts none, as on every
   other map. Only the room saves, and it always names them. No schema change.
 - **Art**: Gemini (Neon, through agy) drew each monster, its beaten pose and its spoil on flat magenta, in the painted
@@ -3220,7 +3232,8 @@ everyone starts. Lv. 2, 4, 6 and 8 had no monster anywhere (green snail 1, blue 
   picture; the sprout is 0.86 wide (the green snail 0.8) so its leaves clear the path. The lit pictures are baked by `scripts/plains-mood.mjs`
   (`goldenAfternoon`); the old ones came out byte for byte the same.
 - **Checks**: `shared/plainsFirstMaps.test.ts` (every level has a monster, the numbers against the neighbours, the walks,
-  the quests as they were, the set), `shared/plainsRoom.test.ts` (an older phone in The Plains 1 is never sent a sprout,
+  the quests as they were, the set, a room shrinking from 2, 4 and 8 people to one older phone hunting for six minutes,
+  two older phones together, an updated phone dropping out and back, an older Warrior's War Cry), `shared/plainsRoom.test.ts` (an older phone in The Plains 1 is never sent a sprout,
   can't hit one and isn't hurt by one; spoils; the maps' rounds), `shared/plainsSpawnKinds.test.ts` (the shares). The
   seeded replays of The Plains 1 (`plainsLayout.test.ts`, `plainsJobs.test.ts`) run with its old monsters, as they test
   the field, not the mix.

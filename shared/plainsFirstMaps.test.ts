@@ -1,5 +1,20 @@
 import { describe, expect, test } from "vitest";
 import {
+  addFighter,
+  advance,
+  askCast,
+  HIT_AT_MS,
+  isBossKind,
+  isMiniKind,
+  maxHp,
+  monstersFor,
+  newField,
+  newFighter,
+  removeFighter,
+  RESPAWN_MS,
+  STEP_MS,
+  type Field,
+  type PlainsMap,
   gaitLift,
   gaitPace,
   gaitTilt,
@@ -16,6 +31,7 @@ import {
   unseenBy,
   type MonsterKind,
 } from "./plains";
+import { upgradeFrom } from "./plainsJobs";
 
 const NEW: readonly { kind: MonsterKind; level: number; map: "plains1" | "plains2" | "plains3"; below: MonsterKind; above: MonsterKind }[] = [
   { kind: "sprout", level: 2, map: "plains1", below: "green-snail", above: "blue-snail" },
@@ -106,5 +122,108 @@ describe("phones from before them", () => {
     for (const kind of SET_KINDS) expect(monsterSetOf(kind)).toBe(1);
     expect(unseenBy("2.17.331", true, true)).toEqual(SET_KINDS);
     expect(unseenBy("2.17.331", true, true, MONSTER_SET)).toEqual([]);
+  });
+});
+
+describe("a phone from before them is never left short of monsters it can fight", () => {
+  const T0 = 1_000_000;
+  const OLD = "2.17.331";
+  const oldFighter = (id: string, at: { x: number; z: number }) => Object.assign(newFighter(id, { level: 30, exp: 0 }, at, T0), { unseen: unseenBy(OLD, true, true) });
+  const listed = (kind: MonsterKind) => !isBossKind(kind) && !isMiniKind(kind);
+  const counts = (field: Field, by: string) => {
+    const regular = field.monsters.filter((m) => listed(m.kind));
+    const seen = regular.filter((m) => !field.fighters[by]?.unseen?.includes(m.kind)).length;
+    return { seen, hidden: regular.length - seen };
+  };
+  const roomOf = (map: PlainsMap, people: number) => {
+    const field = newField(map, T0, 7);
+    field.miniAt = null;
+    field.bossAt = null;
+    const start = PLAINS[map].start;
+    addFighter(field, oldFighter("old", start));
+    for (let i = 1; i < people; i++) addFighter(field, newFighter(`p${i}`, { level: 30, exp: 0 }, start, T0));
+    advance(field, field.now + 5000);
+    return field;
+  };
+  const beatOneSeen = (field: Field, by: string) => {
+    const start = PLAINS[field.map].start;
+    const me = field.fighters[by];
+    Object.assign(me, { x: start.x, z: start.z, heading: 0, hp: maxHp(30), dead: false, lockedOn: null });
+    const target = field.monsters.find((m) => listed(m.kind) && !me.unseen?.includes(m.kind));
+    if (!target) return;
+    Object.assign(target, { x: start.x, z: start.z + 1, hp: 1, bornAt: -Infinity, restUntil: Infinity, chasing: null, push: null, stunUntil: 0, moving: false, wanderTo: null });
+    me.input.attack = true;
+    advance(field, field.now + HIT_AT_MS + STEP_MS);
+    me.input.attack = false;
+  };
+
+  test.each([
+    ["plains1", 2],
+    ["plains1", 4],
+    ["plains1", 8],
+    ["plains2", 2],
+    ["plains2", 4],
+    ["plains2", 8],
+    ["plains3", 2],
+    ["plains3", 4],
+    ["plains3", 8],
+  ] as const)("%s after %i people, everyone else gone: six minutes of hunting, and it always has a whole map's worth to fight", (map, people) => {
+    const field = roomOf(map, people);
+    for (let i = 1; i < people; i++) removeFighter(field, `p${i}`);
+    const want = monstersFor(map, 1);
+    const seen: number[] = [];
+    for (let t = 0; t < 6 * 60_000; t += 3000) {
+      beatOneSeen(field, "old");
+      advance(field, field.now + 3000 - HIT_AT_MS - STEP_MS);
+      seen.push(counts(field, "old").seen);
+    }
+    expect(Math.min(...seen)).toBeGreaterThanOrEqual(want - 2);
+    expect(seen.slice(-40).every((n) => n <= want)).toBe(true);
+    advance(field, field.now + RESPAWN_MS + STEP_MS);
+    expect(counts(field, "old").seen).toBe(want);
+  });
+
+  test("two older phones alone together have the two-person count to fight", () => {
+    const field = newField("plains2", T0, 9);
+    field.miniAt = null;
+    for (const id of ["a", "b"]) addFighter(field, oldFighter(id, PLAINS.plains2.start));
+    for (let t = 0; t < 2 * 60_000; t += 3000) {
+      beatOneSeen(field, "a");
+      advance(field, field.now + 3000 - HIT_AT_MS - STEP_MS);
+    }
+    advance(field, field.now + RESPAWN_MS + STEP_MS);
+    expect(counts(field, "a").seen).toBe(monstersFor("plains2", 2));
+  });
+
+  test("with an updated phone there, nothing changes: the new monsters count and spawn as any; when it drops out and comes back, nothing goes and nothing extra comes", () => {
+    const field = roomOf("plains1", 2);
+    const total = () => field.monsters.filter((m) => listed(m.kind)).length;
+    expect(total()).toBe(monstersFor("plains1", 2));
+    expect(field.monsters.filter((m) => m.kind === "sprout")).toHaveLength(2);
+    const there = field.monsters.map((m) => m.id);
+    removeFighter(field, "p1");
+    advance(field, field.now + 1000);
+    expect(field.monsters.map((m) => m.id)).toEqual(there);
+    addFighter(field, newFighter("p1", { level: 30, exp: 0 }, PLAINS.plains1.start, field.now));
+    advance(field, field.now + 1000);
+    expect(field.monsters.map((m) => m.id)).toEqual(there);
+    expect(counts(field, "old")).toEqual({ seen: 6, hidden: 2 });
+  });
+
+  test("an older Warrior's War Cry turns the monsters it can see, not the ones it can't", () => {
+    const field = newField("plains1", T0, 3);
+    field.miniAt = null;
+    advance(field, field.now + STEP_MS);
+    field.monsters = field.monsters.filter((m) => m.kind === "sprout").slice(0, 1).concat(field.monsters.filter((m) => m.kind === "green-snail").slice(0, 1));
+    field.respawns = [];
+    field.owed = [];
+    const [sprout, snail] = field.monsters;
+    Object.assign(sprout, { x: 1, z: 1, chasing: null, restUntil: Infinity, bornAt: -Infinity });
+    Object.assign(snail, { x: -1, z: 1, chasing: null, restUntil: Infinity, bornAt: -Infinity });
+    const warrior = Object.assign(newFighter("w", { level: 30, exp: 0 }, { x: 0, z: 0 }, T0, undefined, {}, [], "warrior", [{ id: upgradeFrom("warcry") ?? "warcry", level: 10 }, { id: "warcry", level: 1 }]), { unseen: unseenBy(OLD, true, true) });
+    addFighter(field, warrior);
+    askCast(field, "w", "warcry", "cast", null);
+    advance(field, field.now + STEP_MS);
+    expect([sprout.chasing, snail.chasing]).toEqual([null, "w"]);
   });
 });
