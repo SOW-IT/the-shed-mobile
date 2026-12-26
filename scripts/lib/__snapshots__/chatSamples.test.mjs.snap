@@ -839,7 +839,7 @@ exports[`main-checks failed > matches its snapshot 1`] = `
             "imageAltText": "failure",
             "imageType": "CIRCLE",
             "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/error_red_48dp.png",
-            "subtitle": "Daily run of every web check on main",
+            "subtitle": "Twice-daily run of every web check on main",
             "title": "The SHED",
           },
           "sections": [
@@ -847,7 +847,7 @@ exports[`main-checks failed > matches its snapshot 1`] = `
               "widgets": [
                 {
                   "decoratedText": {
-                    "text": "<font color="#d93025"><b>Web checks failed</b></font> · a merge in the last day may have broken a feature; Verify web's summary in the run names the checks. Releases aren't held back",
+                    "text": "<font color="#d93025"><b>Web checks failed</b></font> · a merge since the last run may have broken a feature; Verify web's summary in the run names the checks. Releases aren't held back",
                     "wrapText": true,
                   },
                 },
@@ -883,7 +883,7 @@ exports[`main-checks failed > matches its snapshot 1`] = `
         "cardId": "main-checks",
       },
     ],
-    "fallbackText": "❌ The SHED Web checks failed: a merge in the last day may have broken a feature; Verify web's summary in the run names the checks. Releases aren't held back",
+    "fallbackText": "❌ The SHED Web checks failed: a merge since the last run may have broken a feature; Verify web's summary in the run names the checks. Releases aren't held back",
   },
   "threadKey": undefined,
 }

@@ -290,7 +290,8 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
      the PR also changes a Plains or World file or verify's own code, changes
      the schema by more than adding, deletes a core or unmapped Convex file, or
      has a file no rule matches. A fault that only one of the
-     others shows is found by `main`'s daily run, up to a day after the merge.
+     others shows is found by `main`'s twice-daily run, about 12 hours after
+     the merge at most.
    - A diff that opens no screens, changes no check and doesn't touch
      verify's own code runs nothing, and the check passes straight away.
 3. **Verify web (area checks, before and after)** merges each job's
@@ -298,7 +299,7 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
    every planned job passed. Its job summary lists each job, each check with
    its runs and why it failed, and every screen that wasn't the same.
 
-**Every check runs on `main` once a day**, at 17:23 UTC beside the full sweep
+**Every check runs on `main` twice a day**, at 05:23 and 17:23 UTC beside the full sweep
 (`node scripts/verify-ci.mjs plan --every-check`), and a failure posts to
 Google Chat. The run's Verify web summary names the checks that failed.
 
@@ -324,7 +325,7 @@ gh run view <run id>                         # each job's result; the summary is
 
 **It isn't a required check yet.** `main`'s ruleset still requires only `ci`
 and the Web sweep, so a failing Verify web shows red on the PR but doesn't
-block the merge queue (it doesn't run there, and on `main` only once a day). It stays that way
+block the merge queue (it doesn't run there, and on `main` only twice a day). It stays that way
 until it has a record: it's new, its before and after pass fails on a screen
 that changed where the diff can't reach, and "Still open" below lists screens
 that still differ between two renders of the same code. Once it has been
