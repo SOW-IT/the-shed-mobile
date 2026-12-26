@@ -269,7 +269,7 @@ export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [], seedOn
     ...tooling.map((file) => `verify tooling: ${file}`),
     ...(seedGrew && !everything && !coreChange ? [`${SEED_FILE} only adds people: the ${SEEDED_AREA} checks run, not every check`] : []),
     ...plan.reasons,
-    ...(leftToMain > 0 ? [`a core change runs a few of the Plains' checks: main's daily run covers the other ${leftToMain}`] : []),
+    ...(leftToMain > 0 ? [`a core change runs a few of the Plains' checks: main's twice-daily run covers the other ${leftToMain}`] : []),
     ...changedChecks.map((name) => `changed check: ${name} (runs ${CHANGED_CHECK_REPEAT} times in a row)`),
   ];
   const shards = [];
@@ -333,7 +333,7 @@ export const planEveryCheck = ({ map, webChecks }) => {
   return {
     run: names.length > 0,
     tier: "full",
-    reasons: ["main's daily run of every check; the Web sweep opens the screens"],
+    reasons: ["main's twice-daily run of every check; the Web sweep opens the screens"],
     unmapped: [],
     areas: Object.keys(map.areas),
     routes: [],

@@ -12,8 +12,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "23 5 * * *"
-    - cron: "23 17 * * *"
+    - cron: "23 5,17 * * *"
 
 permissions:
   contents: read
@@ -217,7 +216,7 @@ jobs:
           fi
       - name: Plan web verify
         id: verify
-        if: github.event_name == 'pull_request' || github.event.schedule == '23 17 * * *'
+        if: github.event_name == 'pull_request' || github.event_name == 'schedule'
         env:
           PLAN_ARGS: ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '--every-check' }}
         run: |
@@ -572,7 +571,7 @@ jobs:
   verify-web:
     name: Verify web (area checks, before and after)
     needs: [plan, verify-shard]
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event.schedule == '23 17 * * *') }}
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'schedule') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
