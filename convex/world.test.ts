@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { HOME_CAP } from "../shared/home";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
@@ -2576,6 +2577,37 @@ describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s
     expect((await anna.mutation(api.world.join, { terraces: true })).place).toBe(map);
     expect((await anna.mutation(api.world.join, {})).place).toBe("garden");
     expect(await placeNow(t, back.memberId)).toBe("garden");
+  });
+
+  test("an app that doesn't say it knows it, poked from there: the Garden, not the place it was last in", async () => {
+    const { t, anna, memberId } = await arrived(1);
+    await walkTo(t, anna, memberId, map);
+    await t.run((ctx) => ctx.db.insert("worldVisitors", { email: BEN, name: "ben", lastSeenAt: Date.now(), lastPlace: "outpost", lastX: 0, lastZ: 0 }));
+    const poke = () => t.run((ctx) => ctx.db.insert("worldPokes", { from: ANNA, to: BEN, at: Date.now(), place: map, x: 0, z: 0 }));
+    const ben = asUser(t, BEN);
+    expect((await ben.mutation(api.world.join, { poke: await poke() })).place).toBe("garden");
+    await ben.mutation(api.world.leave, {});
+    await anna.mutation(api.world.leave, {});
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("worldVisitors").withIndex("by_email", (q) => q.eq("email", BEN)).unique();
+      if (!row) throw new Error("no visit to change");
+      await ctx.db.patch("worldVisitors", row._id, { lastPlace: "outpost", lastX: 0, lastZ: 0 });
+    });
+    expect((await ben.mutation(api.world.join, { poke: await poke() })).place).toBe("garden");
+  });
+
+  test("an app that doesn't say it knows it, in there with an invite to a home: the home, or the Garden when that is full", async () => {
+    for (const full of [false, true]) {
+      const { t, anna, memberId } = await arrived(1);
+      await walkTo(t, anna, memberId, map);
+      const invite = await t.run(async (ctx) => {
+        await ctx.db.insert("worldRooms", { place: "home", instance: 1, memberCount: full ? HOME_CAP : 0, owner: BEN });
+        return await ctx.db.insert("worldInvites", { owner: BEN, ownerName: "Ben", guest: ANNA, at: Date.now(), expiresAt: Date.now() + 60_000 });
+      });
+      const joined = await anna.mutation(api.world.join, { invite });
+      expect(joined.place).toBe(full ? "garden" : "home");
+      expect(await placeNow(t, memberId)).toBe(joined.place);
+    }
   });
 
   test("an older app that doesn't know it shows the Garden instead: from there every way out of the Garden still works", async () => {

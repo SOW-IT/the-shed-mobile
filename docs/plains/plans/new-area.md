@@ -123,18 +123,21 @@ less than it should for the Paper Dragon. Neither is put right when the newer Co
 a map room can still send it these kills:
 
 1. Check that Convex is up and saving. Closing the area redeploys the map rooms, and whatever a room still holds in memory
-   goes with the old one, as in every release.
+   goes with the old one, as in every release. The two can't be closed one after the other: a run of Convex Deploy by hand
+   reaches production only from `main`, where the merge has already started both.
 2. Close the area with the newer Convex still running, and wait until nobody is on its maps. Put its four maps back on the
-   list, and take their spots, roads and region out of `src/world/plains/worldMapLayout.ts`: its types leave closed maps
-   out, so the typecheck fails until they go.
+   list, and take them off the World map. Its types leave closed maps out, so the typecheck names what has to go: the spots,
+   roads and region in `src/world/plains/worldMapLayout.ts`, the dotted way to The Mountains 2 in `worldMapArt.ts`, and the
+   climb in `worldMapLayout.test.ts`.
 3. Put the older map rooms back, if they are to go back.
 4. Keep the newer Convex for 35 minutes more. A map room goes on trying a save that failed for 30 minutes after its player
    leaves (`KEEP_DEPARTED_MS`), then drops it. A save's three tries can take over half a minute, both before those 30 minutes
    start and after they end, and the rest is to spare. If Convex was down for any of that time, some saves may have been
    dropped: the wait makes it safe to go back, it doesn't prove that every save landed. Nobody can read how many are waiting
    (`waitingSaves`), which is only in the room's memory.
-5. Then put the older Convex back. One older than PR 2 doesn't know the Terraces' spoils, so nobody can sell them until the
-   newer one returns.
+5. Then put the older Convex back, with `terraces` still among the arguments of `join` in `convex/world.ts`. Every app since
+   the opening sends it, and a Convex that doesn't know it refuses them the whole World. One older than PR 2 doesn't know the
+   Terraces' spoils either, so nobody can sell them until the newer one returns.
 
 | PR | What | How it is checked |
 | --- | --- | --- |

@@ -282,15 +282,17 @@ type KnownPlaces = { backyard: boolean; terraces: boolean };
 
 const unknownTerraces = (place: Place, known: KnownPlaces) => place.startsWith("terraces") && !known.terraces;
 
-const whereKnown = (arrival: Arrival, known: KnownPlaces): Arrival | null => {
-  if (unknownTerraces(arrival.place, known)) return null;
+const gardenFor = (email: string): Arrival => ({ place: WORLD_PLACE, spot: spawnFor(email) });
+
+const whereKnown = (arrival: Arrival, known: KnownPlaces, email: string): Arrival => {
+  if (unknownTerraces(arrival.place, known)) return gardenFor(email);
   return arrival.place === BACKYARD && !known.backyard ? { place: HOME, owner: arrival.owner, spot: { ...HOME_ARRIVAL } } : arrival;
 };
 
 const cameBackTo = (visitor: Doc<"worldVisitors"> | null, known: KnownPlaces): Arrival | null => {
   if (!visitor || !isPlace(visitor.lastPlace) || shutTo(visitor.lastPlace) || visitor.lastX === undefined || visitor.lastZ === undefined) return null;
   const spot = clampTarget(visitor.lastX, visitor.lastZ, visitor.lastPlace);
-  return whereKnown(isPrivatePlace(visitor.lastPlace) ? { place: visitor.lastPlace, owner: visitor.email, spot } : { place: visitor.lastPlace, spot }, known);
+  return whereKnown(isPrivatePlace(visitor.lastPlace) ? { place: visitor.lastPlace, owner: visitor.email, spot } : { place: visitor.lastPlace, spot }, known, visitor.email);
 };
 
 const throttleOf = (ctx: Ctx, email: string) =>
@@ -561,13 +563,13 @@ const pokedTo = async (ctx: MutationCtx, email: string, rawId: string, now: numb
     const owner = (await ownerOf(ctx, poker)) ?? undefined;
     if (!owner || (await mayEnterHome(ctx, owner, email, now))) {
       const there = { place, owner, roomId: poker.roomId, spot: beside(posAt(pokerState, now), place, await obstaclesIn(ctx, poker)) };
-      return whereKnown(there, known);
+      return whereKnown(there, known, email);
     }
   }
   if (!isPlace(poke.place) || shutTo(poke.place)) return null;
   if (isPrivatePlace(poke.place) && (!poke.owner || !(await mayEnterHome(ctx, poke.owner, email, now)))) return null;
   const extra = poke.place === HOME && poke.owner ? homeObstacles((await homeRowOf(ctx, poke.owner))?.items ?? []) : [];
-  return whereKnown({ place: poke.place, owner: poke.owner, spot: beside({ x: poke.x, z: poke.z }, poke.place, extra) }, known);
+  return whereKnown({ place: poke.place, owner: poke.owner, spot: beside({ x: poke.x, z: poke.z }, poke.place, extra) }, known, email);
 };
 
 const invitedTo = async (ctx: MutationCtx, email: string, rawId: string, now: number): Promise<Arrival | null> => {
@@ -726,8 +728,11 @@ export const join = mutation({
         await ctx.db.patch("worldMembers", member._id, { visits: (member.visits ?? 1) + 1 });
       }
       // Still in a place that has closed since: out to The Garden, as a new visit would be.
-      const asked = (await askedFor()) ?? (shutTo(placeOf(member)) || unknownTerraces(placeOf(member), known) ? { place: WORLD_PLACE, spot: spawnFor(email) } : null);
-      const there = asked && (await arrivalRoom(ctx, asked, room));
+      const wanted = await askedFor();
+      const wantedRoom = wanted && (await arrivalRoom(ctx, wanted, room));
+      const mustLeave = shutTo(placeOf(member)) || unknownTerraces(placeOf(member), known);
+      const asked = wantedRoom ? wanted : mustLeave ? gardenFor(email) : null;
+      const there = wantedRoom ?? (asked && (await arrivalRoom(ctx, asked, room)));
       if (asked && there) {
         const fromGarden = placeOf(member) === WORLD_PLACE;
         if (there._id !== room._id) await switchRoom(ctx, member, room, there, asked.place);
