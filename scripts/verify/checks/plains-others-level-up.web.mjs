@@ -164,9 +164,7 @@ const fightUntilLevelUp = async (page) => {
 
 const burstOver = ({ id, nearK }) => {
   const field = document.querySelector('[data-testid="plains"]')?.getBoundingClientRect();
-  const others = window.levelSeen.others;
-  const at = others.findIndex((f) => f.id === id);
-  const fighter = at >= 0 ? document.querySelectorAll('[data-testid="plains-other"]')[at]?.getBoundingClientRect() : null;
+  const fighter = document.getElementById(`plains-other-${id}`)?.getBoundingClientRect() ?? null;
   if (!field || !fighter) return null;
   const k = window.plainsScale(field.width, field.height);
   const labels = [...document.querySelectorAll('[data-testid="plains-level-up"]')]

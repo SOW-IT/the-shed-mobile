@@ -18,7 +18,7 @@ const { litMonster, MAP_MOODS } = await import("./mapMoods");
 const { lightingOf } = await import("./lighting");
 const { FIELD_ART, MONSTER_ART, TREE_ART } = await import("./plainsArt");
 
-type Baked = Record<string, Omit<(typeof LOOKS)["snowyDusk"], "air"> & { air: string | null }>;
+type Baked = Record<string, { prefix: string; fields: object; standing: string[]; dying: string[]; trees: string[]; air: string | null }>;
 
 const lit = (Object.keys(MAP_MOODS) as PlainsMap[]).map((map) => {
   const mood = MAP_MOODS[map];
@@ -57,7 +57,7 @@ const slotsOf = (map: PlainsMap, mood: MapMood) => {
 /** What each slot must hold: this map's own ground, and the pictures its own look is baked into. */
 const slotsWanted = (map: PlainsMap, mood: MapMood, looks: Baked = LOOKS) => {
   const field = plainName(FIELD_ART[map]);
-  const look = Object.values(looks).find(({ fields }) => fields.includes(field));
+  const look = Object.values(looks).find(({ fields }) => field in fields);
   if (!look) throw new Error(`no look in plainsMoods.mjs bakes ${field}`);
   const wanted: Record<string, string> = { field };
   for (const tint of TINTS) wanted[`glow ${tint}`] = `${look.prefix}glow-${tint}`;
@@ -74,13 +74,13 @@ const slotsWanted = (map: PlainsMap, mood: MapMood, looks: Baked = LOOKS) => {
 /** Every picture the bake makes, as often as it makes it. */
 const bakedBy = (looks: Baked) =>
   Object.values(looks).flatMap(({ prefix, fields, standing, dying, trees, air }) => [
-    ...fields,
-    ...[...standing.flatMap((name) => SIDES.flatMap((side) => [`${name}-sun-${side}`, `${name}-lit-${side}`])), ...dying, ...trees, ...(air ? [`${air}-near`, `${air}-far`] : []), ...TINTS.map((tint) => `glow-${tint}`)].map((name) => prefix + name),
+    ...Object.keys(fields),
+    ...[...standing.flatMap((name) => SIDES.flatMap((side) => [`${basename(name)}-sun-${side}`, `${basename(name)}-lit-${side}`])), ...dying.map((name) => basename(name)), ...trees, ...(air ? [`${air}-near`, `${air}-far`] : []), ...TINTS.map((tint) => `glow-${tint}`)].map((name) => prefix + name),
   ]);
 const twice = (names: string[]) => names.filter((name, n) => names.indexOf(name) !== n);
 
-it("lights The Mountains 3, as dusk, and The Terraces, of which only the last is as dark", () => {
-  expect(Object.fromEntries(lit.map(({ map, mood }) => [map, mood.dusk]))).toEqual({ mountains3: true, terraces1: false, terraces2: false, terraces3: false, terraces4: true });
+it("lights The Plains as day, The Mountains 3 as dusk, and The Terraces, of which only the last is as dark", () => {
+  expect(Object.fromEntries(lit.map(({ map, mood }) => [map, mood.dusk]))).toEqual({ plains1: false, plains2: false, plains3: false, mountains3: true, terraces1: false, terraces2: false, terraces3: false, terraces4: true });
 });
 
 test.each(lit)("$map holds its own picture in every slot, for each monster, its boss and each kind of tree there", ({ map, mood }) => {
@@ -109,6 +109,14 @@ it("lights a mini boss's edge as it does its monster's", () => {
 
 test.each(lit)("$map's air always blows right and down, which its tiles need to go round", ({ mood }) => {
   for (const layer of mood.air ? [mood.air.near, mood.air.far] : []) expect(Math.min(layer.wind.x, layer.wind.y)).toBeGreaterThan(0);
+});
+
+/** A picture's own path under the plains' art, as the bake's table names it. */
+const artPath = (picture: unknown) => String(picture).split("/images/plains/")[1].replace(/\.png$/, "");
+
+it("bakes each monster from the picture the unlit map draws", () => {
+  const sources = new Set(Object.values(MONSTER_ART).flatMap(({ source, flying, dying }) => [source, dying, ...(flying ? [flying] : [])]).map(artPath));
+  for (const { standing, dying } of Object.values(LOOKS)) for (const name of [...standing, ...dying]) expect(sources, name).toContain(name);
 });
 
 it("draws just what the bake makes, each picture made once", () => {
@@ -149,18 +157,18 @@ describe("a picture in the wrong place is caught", () => {
 
   it("a dusk monster on a map lit as day", () => {
     const { mood } = mountains();
-    const looks: Baked = { ...LOOKS, day: { ...LOOKS.snowyDusk, prefix: "day-", fields: [plainName(FIELD_ART.mountains2)] } };
+    const looks: Baked = { ...LOOKS, day: { ...LOOKS.snowyDusk, prefix: "day-", fields: { [plainName(FIELD_ART.mountains2)]: {} } } };
     expect(wrong(mood, "mountains2", looks)).toContain("eagle standing sun left");
   });
 
   it("a dungeon lit with none of its monsters", () => {
     const { mood } = mountains();
     mood.monsters = {};
-    const looks: Baked = { ...LOOKS, temple: { ...LOOKS.snowyDusk, prefix: "temple-", fields: [plainName(FIELD_ART.temple)] } };
+    const looks: Baked = { ...LOOKS, temple: { ...LOOKS.snowyDusk, prefix: "temple-", fields: { [plainName(FIELD_ART.temple)]: {} } } };
     expect(wrong(mood, "temple", looks)).toEqual(expect.arrayContaining(["crab standing sun left", "bat dying", "idol-slam dying", "temple-idol-angry standing lit right"]));
   });
 
   it("two looks with one prefix, which write over each other's", () => {
-    expect(twice(bakedBy({ ...LOOKS, day: { ...LOOKS.snowyDusk, fields: ["field-highlands-1"] } }))).toContain("eagle-sun-left");
+    expect(twice(bakedBy({ ...LOOKS, day: { ...LOOKS.snowyDusk, fields: { "field-highlands-1": {} } } }))).toContain("eagle-sun-left");
   });
 });

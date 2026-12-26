@@ -1,0 +1,256 @@
+appId: au.org.sow.theshed
+onFlowStart:
+  - setOrientation: PORTRAIT
+onFlowComplete:
+  - setOrientation: PORTRAIT
+---
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-menu
+    timeout: 30000
+- openLink: "theshedmobile://games/hop"
+- extendedWaitUntil:
+    visible:
+      id: character-picker-hop
+    timeout: 60000
+- extendedWaitUntil:
+    visible: ".*to start"
+    timeout: 120000
+- waitForAnimationToEnd:
+    timeout: 3000
+- repeat:
+    times: 3
+    while:
+      notVisible:
+        id: character-sij
+        text: "radio button, checked"
+    commands:
+      - tapOn:
+          id: character-sij
+          retryTapIfNoChange: false
+      - waitForAnimationToEnd:
+          timeout: 1000
+- assertVisible:
+    id: character-sij
+    text: "radio button, checked"
+- swipe:
+    label: "Press the original in hop with a finger that shifts a little"
+    start: "69%, 63%"
+    end: "72%, 63%"
+    duration: 200
+- extendedWaitUntil:
+    visible:
+      id: character-original
+      text: "radio button, checked"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-character-press-hop"
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-menu
+    timeout: 30000
+- openLink: "theshedmobile://games/snakes"
+- extendedWaitUntil:
+    visible:
+      id: character-picker-snakes
+    timeout: 60000
+- extendedWaitUntil:
+    visible: ".*to start"
+    timeout: 120000
+- waitForAnimationToEnd:
+    timeout: 3000
+- repeat:
+    times: 3
+    while:
+      notVisible:
+        id: character-sij
+        text: "radio button, checked"
+    commands:
+      - tapOn:
+          id: character-sij
+          retryTapIfNoChange: false
+      - waitForAnimationToEnd:
+          timeout: 1000
+- assertVisible:
+    id: character-sij
+    text: "radio button, checked"
+- swipe:
+    label: "Press the original in snakes with a finger that shifts a little"
+    start: "69%, 63%"
+    end: "72%, 63%"
+    duration: 200
+- extendedWaitUntil:
+    visible:
+      id: character-original
+      text: "radio button, checked"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-character-press-snakes"
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-menu
+    timeout: 30000
+- openLink: "theshedmobile://games/chase"
+- extendedWaitUntil:
+    visible:
+      id: character-picker-chase
+    timeout: 60000
+- extendedWaitUntil:
+    visible: ".*to start"
+    timeout: 120000
+- waitForAnimationToEnd:
+    timeout: 3000
+- repeat:
+    times: 3
+    while:
+      notVisible:
+        id: character-sij
+        text: "radio button, checked"
+    commands:
+      - tapOn:
+          id: character-sij
+          retryTapIfNoChange: false
+      - waitForAnimationToEnd:
+          timeout: 1000
+- assertVisible:
+    id: character-sij
+    text: "radio button, checked"
+- swipe:
+    label: "Press the original in chase with a finger that shifts a little"
+    start: "69%, 55%"
+    end: "72%, 55%"
+    duration: 200
+- extendedWaitUntil:
+    visible:
+      id: character-original
+      text: "radio button, checked"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-character-press-chase"
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-menu
+    timeout: 30000
+- openLink: "theshedmobile://games/crossing"
+- extendedWaitUntil:
+    visible:
+      id: character-picker-crossing
+    timeout: 60000
+- extendedWaitUntil:
+    visible: ".*to start"
+    timeout: 120000
+- waitForAnimationToEnd:
+    timeout: 3000
+- repeat:
+    times: 3
+    while:
+      notVisible:
+        id: character-sij
+        text: "radio button, checked"
+    commands:
+      - tapOn:
+          id: character-sij
+          retryTapIfNoChange: false
+      - waitForAnimationToEnd:
+          timeout: 1000
+- assertVisible:
+    id: character-sij
+    text: "radio button, checked"
+- swipe:
+    label: "Press the original in crossing with a finger that shifts a little"
+    start: "69%, 68%"
+    end: "72%, 68%"
+    duration: 200
+- extendedWaitUntil:
+    visible:
+      id: character-original
+      text: "radio button, checked"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-character-press-crossing"
+- swipe:
+    label: "Swipe up from a character: the board leaves it alone"
+    start: "70%, 68%"
+    end: "70%, 45%"
+    duration: 250
+- waitForAnimationToEnd:
+    timeout: 1000
+- assertVisible:
+    id: character-picker-crossing
+- swipe:
+    label: "Swipe up from the lawn: the run starts"
+    start: "70%, 90%"
+    end: "70%, 70%"
+    duration: 250
+- extendedWaitUntil:
+    notVisible:
+      id: character-picker-crossing
+    timeout: 5000
+- extendedWaitUntil:
+    label: "Standing still ends the run"
+    visible:
+      id: game-over-back
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: game-over-back
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible:
+      id: games-menu
+    timeout: 20000
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-menu
+    timeout: 30000
+- openLink: "theshedmobile://games/runner"
+- waitForAnimationToEnd:
+    timeout: 5000
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible:
+      id: character-picker-runner
+    timeout: 60000
+- extendedWaitUntil:
+    visible: ".*to start"
+    timeout: 120000
+- waitForAnimationToEnd:
+    timeout: 3000
+- repeat:
+    times: 3
+    while:
+      notVisible:
+        id: character-sij
+        text: "radio button, checked"
+    commands:
+      - tapOn:
+          id: character-sij
+          retryTapIfNoChange: false
+      - waitForAnimationToEnd:
+          timeout: 1000
+- assertVisible:
+    id: character-sij
+    text: "radio button, checked"
+- swipe:
+    label: "Press the original in runner with a finger that shifts a little"
+    start: "74%, 54%"
+    end: "75%, 54%"
+    duration: 200
+- extendedWaitUntil:
+    visible:
+      id: character-original
+      text: "radio button, checked"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-character-press-runner"
+- tapOn:
+    text: "Back to the games"
+    retryTapIfNoChange: false
+- setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
+- extendedWaitUntil:
+    visible:
+      id: games-menu
+    timeout: 20000

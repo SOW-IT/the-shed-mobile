@@ -8,6 +8,68 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.335] - 2026-12-27
+
+### Fixed
+- **On iPhone, Done on an empty date or time now picks the one shown.** Before, it stayed empty unless you turned the wheel first. The wheel also opens on the time now, not the time the form was opened.
+
+## [2.17.334] - 2026-12-27
+
+### Fixed
+- **The app reconnects by itself after a bad connection.** If your sign-in was due to renew while the network was failing, the app could stay on old information until you closed and reopened it. It now keeps trying, and catches up once the network is back.
+- **Admin now says when "Keep them" couldn't keep one of a new Director's
+  stand-ins.** Someone with no staff profile that year stays on hold. The message
+  names them and opens Finance settings.
+- **Removing a stand-in that has just changed now says nothing was removed.** If
+  another admin changed it while the question was open, the question used to close
+  and nothing happened.
+- **A late answer can no longer settle a stand-in's next hold.** A Confirm or a
+  save sent late by a phone that was offline counts only for the hold it was
+  about.
+
+## [2.17.333] - 2026-12-27
+
+### Fixed
+- **The Café checks open it by key.** For developers: the Games list moves when who's playing loads, and a tap could miss the Café's card.
+- **Your chat bubble in the World no longer blinks out just after you say something.** On a slow connection it could vanish for up to a second, then come back.
+
+## [2.17.332] - 2026-12-27
+
+### Fixed
+- For developers: the Mahjong and farm chat checks wait until the person has stopped moving before they tap or measure.
+
+## [2.17.331] - 2026-12-27
+
+### Added
+- **A Lv. 73 monster in The Metro 4: the suitcase mimic.** A lost suitcase that clatters along in quick hops and flings three old boots at you, one after another, each where you stood. Keep moving and they miss. Its spoil is the Odd boot. An older app is asked to update before it can go into The Metro 4.
+
+### Changed
+- **"Lost luggage" asks for suitcase mimics.** It is now 8 rust centipedes, 6 suitcase mimics and 5 clockwork porters, the same 19 in all, for the same coins and EXP. Fuse sprites move to "Blown fuse" alone. Centipede and porter kills already counted toward it still count, up to the new numbers.
+
+## [2.17.330] - 2026-12-27
+
+### Fixed
+- For developers: three iPhone checks no longer wait for a Games row that now sits below the screen's edge.
+
+## [2.17.329] - 2026-12-27
+
+### Fixed
+- **Insights card titles.** A title that doesn't fit on one line, as with larger text, wraps to a second instead of being cut off.
+- **Insights on a shared device.** Someone signing in no longer lands on the tab, campus and year the last person picked.
+- For developers: the Arcane Beam check no longer takes a pause in drawing for a monster jumping at the Mage.
+- **The Plains' boss checks no longer fail by chance when the boss is behind a wall or wanders off.** The tests' fighter now walks round what is in the way, and walks up again if the boss leaves before it is hit. Nothing changes in the app.
+
+## [2.17.328] - 2026-12-27
+
+### Changed
+- **The Plains 1 to 3 are lit like a golden late afternoon.** The low sun catches the edge of everyone, the snails, the stumps and the trees, spells and orbs light the grass, and pollen drifts through the air. The Plains 1 stays the brightest, and The Plains 3 has the deepest gold to go with its autumn trees.
+- **Big fights in The Plains run more smoothly.** With six or more other players on the map, their arms, feet and swings are drawn about 15 times a second, while where they are still moves smoothly. Your own fighter is unchanged.
+
+## [2.17.327] - 2026-12-27
+
+### Fixed
+- **iPhone checks no longer start with the People list open.** Verify's tour of the screens ends on it, so the first check's first tap closed the list instead of pressing its button. Nothing in the app changes.
+
 ## [2.17.326] - 2026-12-26
 
 ### Changed

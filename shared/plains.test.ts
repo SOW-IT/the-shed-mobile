@@ -295,6 +295,7 @@ describe("levels and EXP", () => {
       "drain-eel": 2064,
       "track-cricket": 2377,
       "rust-centipede": 2551,
+      "suitcase-mimic": 2737,
       "clockwork-porter": 2938,
       "cloud-lamb": 2377,
       "sky-ray": 2737,

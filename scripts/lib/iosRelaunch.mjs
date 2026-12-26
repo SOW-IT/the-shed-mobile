@@ -45,6 +45,8 @@ export const UPRIGHT_STEPS = ["- setOrientation: LANDSCAPE_LEFT", "- setOrientat
  */
 export const WARM_UP_TAP = ["- tapOn:", '    point: "15%,2%"', "    retryTapIfNoChange: false", "    waitToSettleTimeoutMs: 500"];
 
+export const CLOSE_PEOPLE = ["- runFlow:", "    when:", "      visible:", "        id: world-people-x", "    commands:", "      - tapOn:", "          id: world-people-x"];
+
 /**
  * The reset verify.mjs runs before each check: UPRIGHT_STEPS, and the warm-up
  * tap only for a driver it has just restarted along with the app (the app is
