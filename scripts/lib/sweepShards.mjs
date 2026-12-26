@@ -59,3 +59,15 @@ const placeOf = (role, given) => {
   const place = ROLE_ORDER.indexOf(Array.isArray(role) ? role[0] : role);
   return place === -1 ? given : place;
 };
+
+/**
+ * Matches the path of the file Metro builds the World into, read from the screen that loads it (src/app/world.tsx). The
+ * sweep had the name written in: once #1011 renamed the file, every sweep of the World from Metro waited its full three
+ * minutes for the old one.
+ * @param {string} screen the source of src/app/world.tsx
+ */
+export const worldChunk = (screen) => {
+  const name = /import\("@\/world\/(\w+)"\)/.exec(screen)?.[1];
+  if (!name) throw new Error('src/app/world.tsx no longer has an import("@/world/...") to name the World\'s file');
+  return new RegExp(`/${name}\\.bundle$`);
+};

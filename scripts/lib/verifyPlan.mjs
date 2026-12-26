@@ -148,6 +148,17 @@ export const classify = (file, map) => {
   return areas.length > 0 ? { kind: "area", areas } : { kind: "unmapped" };
 };
 
+/**
+ * A deleted file whose map rule went with it is left out of the plan: the files that imported it changed too, and they
+ * decide. Not one of Convex's: a caller that names its function in a string (some web checks do) needn't change, so
+ * callers add these to the map's core and everything runs.
+ */
+export const deletedUnmapped = (deleted, map) => {
+  const unmapped = deleted.filter((file) => classify(file, map).kind === "unmapped");
+  const convex = unmapped.filter((file) => /^convex\/.+\.[jt]s$/.test(file));
+  return { left: unmapped.filter((file) => !convex.includes(file)), convex };
+};
+
 // Changed tests run too, and so do the tests of changed static code (scripts).
 const isCodeOrTest = (file) => /\.(ts|tsx|mjs|js)$/.test(file);
 

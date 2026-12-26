@@ -501,3 +501,17 @@ export async function absenceRequestsFor(
   }
   return out;
 }
+
+export async function approvedLeaveBetween(
+  ctx: Ctx,
+  from: string,
+  before: string
+): Promise<{ email: string; day: string }[]> {
+  const leave: { email: string; day: string }[] = [];
+  for await (const row of ctx.db
+    .query("twigAbsences")
+    .withIndex("by_day", (q) => q.gte("day", from).lt("day", before))) {
+    if (row.status === "APPROVED") leave.push({ email: row.requesterEmail, day: row.day });
+  }
+  return leave;
+}

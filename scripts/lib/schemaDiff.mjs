@@ -55,11 +55,15 @@ const PACKAGES = {
   "@convex-dev/auth/server": 'export const authTables = { "...authTables": {} };',
 };
 
-/** The only two lines that may name authTables: anything else done with it, the marker can't show. */
+/** The only two lines that may name authTables, once each: anything else done with it, the marker can't show. */
 const AUTH_LINES = ['import { authTables } from "@convex-dev/auth/server";', "...authTables,"];
+const namesAuthOnce = (text) => {
+  const lines = text.split("\n").filter((line) => line.includes("authTables")).map((line) => line.trim());
+  return lines.every((line) => AUTH_LINES.includes(line)) && new Set(lines).size === lines.length;
+};
 const readsAuthPlainly = (sources) =>
   Object.entries(sources).every(([path, text]) => TEST.test(path) || !text.includes("authTables") ||
-    (path === SCHEMA_FILE && text.split("\n").every((line) => !line.includes("authTables") || AUTH_LINES.includes(line.trim()))));
+    (path === SCHEMA_FILE && namesAuthOnce(text)));
 
 /** Throws on a value JSON would drop or alter (a function, a RegExp, undefined): two of those can't be compared. */
 const assertPlain = (value, where) => {
