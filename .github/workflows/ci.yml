@@ -122,7 +122,7 @@ jobs:
         run: '[ "$RESTORED" = true ] || npm ci'
         timeout-minutes: 6
       - name: Save the installed packages
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.packages-cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.install.outcome == 'success' && steps.packages-cache.outputs.cache-hit != 'true' }}
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
