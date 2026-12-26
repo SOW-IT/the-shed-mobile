@@ -27,10 +27,12 @@ import {
   tiltsForward,
   unseenBy,
   type Field,
+  type FieldEvent,
   type Monster,
   type MonsterKind,
   type PlainsMap,
 } from "./plains";
+import { filterStateFor, seenMonster } from "./plainsRoom";
 import { WALK_SPEED } from "./world";
 
 const T0 = 1_000_000;
@@ -72,8 +74,8 @@ describe("a monster for Lv. 10 and Lv. 17 in The Forest", () => {
     for (const [kind, spec] of Object.entries(MONSTERS)) if (!NEW.some((one) => one.kind === kind)) expect(gaits).not.toContain(spec.gait);
     for (const gait of gaits) expect(tiltsForward(gait)).toBe(true);
     for (const { kind } of NEW) {
-      const samples = Array.from({ length: 6400 }, (_, i) => gaitPace(kind, 0, i));
-      expect(samples.reduce((a, b) => a + b, 0) / samples.length, kind).toBeCloseTo(1, 1);
+      const samples = Array.from({ length: 20_800 }, (_, i) => gaitPace(kind, 0, i));
+      expect(samples.reduce((a, b) => a + b, 0) / samples.length, kind).toBeCloseTo(1, 3);
     }
     const at = (period: number, share: number) => period * 1000 + share * period;
     expect(gaitTilt("pinecone", 0, at(1300, 0.225))).toBeCloseTo(30);
@@ -125,6 +127,39 @@ describe("the tree frog's leap", () => {
     expect(landings).toHaveLength(1);
     expect(landings[0].clear).toBeGreaterThan(radius);
     expect(landings[0].hurt).toBe(false);
+  });
+});
+
+describe("the tree frog and a phone from before it", () => {
+  test("its leap and its touch never hurt a fighter on set 1, its blows never reach the frog, and that phone is never sent the frog or its landing", () => {
+    const field = newField("forest3", T0, 7);
+    field.miniAt = null;
+    const at = PLAINS.forest3.start;
+    addFighter(field, newFighter("fresh", { level: 17, exp: 0 }, at, field.now));
+    addFighter(field, Object.assign(newFighter("old", { level: 17, exp: 0 }, at, field.now), { unseen: unseenBy("2.17.331", true, true, 1) }));
+    field.monsters = [];
+    field.respawns = [];
+    field.owed = [];
+    const frog: Monster = { id: field.nextId++, kind: "tree-frog", x: at.x - 3, z: at.z, heading: 0, moving: false, hp: MONSTERS["tree-frog"].hp, chasing: "fresh", farSince: null, wanderTo: null, restUntil: 0, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: T0 - 10_000, nextMoveAt: 0 };
+    field.monsters.push(frog);
+    const { fresh, old } = field.fighters;
+    const events: FieldEvent[] = [];
+    for (let t = 0; t < 12_000; t += STEP_MS) {
+      Object.assign(fresh, { hp: 1_000_000 });
+      Object.assign(old, { x: fresh.x, z: fresh.z, heading: Math.PI });
+      old.input.attack = true;
+      events.push(...advance(field, field.now + STEP_MS));
+    }
+    expect(events.filter((e) => e.kind === "landed" && e.monster === frog.id).length).toBeGreaterThan(0);
+    expect(events.some((e) => e.kind === "hurt" && e.fighter === "fresh")).toBe(true);
+    expect(events.some((e) => e.kind === "hurt" && e.fighter === "old")).toBe(false);
+    expect(events.some((e) => e.kind === "hit" && e.by === "old")).toBe(false);
+    expect(old.lockedOn).toBeNull();
+    const state = { t: "state" as const, now: field.now, fighters: [], monsters: [seenMonster(frog)], events };
+    const kinds = new Map<number, MonsterKind>([[frog.id, frog.kind]]);
+    const sent = filterStateFor("2.17.331", state, kinds, (_version, capability) => !(SET_KINDS as string[]).includes(capability) || monsterSetOf(capability as MonsterKind) <= 1, undefined, "old");
+    expect(sent.monsters).toEqual([]);
+    expect(sent.events.some((e) => "monster" in e && e.monster === frog.id)).toBe(false);
   });
 });
 

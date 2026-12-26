@@ -74,7 +74,7 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     source: require("../../../assets/images/plains/pinecone.png") as ImageSourcePropType,
     dying: require("../../../assets/images/plains/pinecone-dying.png") as ImageSourcePropType,
     aspect: 1,
-    width: 1.0,
+    width: 1.05,
   },
   slime: {
     source: require("../../../assets/images/plains/slime.png") as ImageSourcePropType,
@@ -104,7 +104,7 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     source: require("../../../assets/images/plains/tree-frog.png") as ImageSourcePropType,
     dying: require("../../../assets/images/plains/tree-frog-dying.png") as ImageSourcePropType,
     aspect: 1,
-    width: 1.2,
+    width: 1.05,
   },
   snake: {
     source: require("../../../assets/images/plains/snake.png") as ImageSourcePropType,

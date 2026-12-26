@@ -3273,8 +3273,14 @@ for monster sets). Lv. 10 and 17 had no monster anywhere (mushroom 9, slime 11; 
   sees the pinecone or tree frog, and #1197's rule keeps a full room of what each can fight (tested from 2, 4 and 8 people
   on both maps). No layout round changes.
 - **Art**: Gemini (Neon, through agy) drew each monster, its beaten pose and its spoil in the style of the mushroom, slime,
-  monkey and snake; the lit pictures are baked by `scripts/plains-mood.mjs` (`forestLight`).
-- **Checks**: `shared/plainsForestLevels.test.ts`.
+  monkey and snake; the lit pictures are baked by `scripts/plains-mood.mjs` (`forestLight`), and the old ones came out the
+  same. Fable critiqued two rounds: the tree frog's eyes became the house's dark ovals with brows, its beaten pose was
+  redrawn at its own scale and colours, and its green was moved off the snake's and then softened by hand; the pinecone's
+  face was enlarged; the pine nut flattened and the lily pad's outline thickened. Both are drawn 1.05 units wide, beside
+  the mushroom's 1.0 and the monkey's 1.1.
+- **Checks**: `shared/plainsForestLevels.test.ts` (the numbers, the walks, the leap standing and walking on, the quests as
+  they were, set 2, a room shrinking to an older phone, and a phone on set 1 beside a tree frog that is never hurt by it,
+  never hits it and is never sent it or its landing).
 
 ## Next agent: start here
 
