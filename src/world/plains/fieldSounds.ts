@@ -176,6 +176,7 @@ const MONSTER_SIZE: Record<Exclude<MonsterKind, MiniKind>, Size> = {
   "sand-wyrm": "big",
   "crystal-spider": "big",
   "runaway-engine": "big",
+  "paper-dragon": "big",
   "blossom-hare": "small",
   "stray-kite": "small",
   "lantern-keeper": "mid",
