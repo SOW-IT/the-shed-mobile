@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.309] - 2026-12-26
+
+### Fixed
+- For developers: the tests that guard the CI setup run again. Vitest had been skipping their file.
+
 ## [2.17.308] - 2026-12-26
 
 ### Fixed
