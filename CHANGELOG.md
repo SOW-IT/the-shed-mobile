@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.326] - 2026-12-26
+
+### Changed
+- **Evener CI jobs.** Two slow Plains checks were counted as quick, so they could land in one job and hold a pull request up by over a minute.
+
 ## [2.17.325] - 2026-12-26
 
 ### Changed
