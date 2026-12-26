@@ -21,7 +21,7 @@ export const JOB_RESET_COINS = 200;
 /** Switching paths at Wilfred (docs/plains/plans/skills-layer3.md, Q7): 50 coins for each layer reset. */
 export const PATH_RESET_COINS = 50;
 /** 25, then 17 (70%, rounded down, 10 Dec 2026), then 11 (70% of 17, rounded down, 15 Dec), then 7 (23 Dec), with every quest's coins. */
-export const CLASS_QUEST_COINS = 7;
+export const CLASS_QUEST_COINS = 2;
 export const CLASS_QUEST_LEDGER_ITEM = "class-quest";
 export const CLASS_MIN_APP_VERSION = "2.16.0";
 

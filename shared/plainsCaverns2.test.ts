@@ -133,8 +133,8 @@ describe("The Caverns 2 and 3 (docs/plains/plans/caverns.md, build plan, 3)", ()
         [33, 22, 11],
       ]);
     }
-    expect(questsOn("caverns2").map((id) => QUESTS[id].coins)).toEqual([3, 4, 4, 4, 4]);
-    expect(questsOn("caverns3").map((id) => QUESTS[id].coins)).toEqual([4, 4, 4, 4, 4]);
+    expect(questsOn("caverns2").map((id) => QUESTS[id].coins)).toEqual([1, 1, 1, 1, 1]);
+    expect(questsOn("caverns3").map((id) => QUESTS[id].coins)).toEqual([1, 1, 1, 1, 1]);
   });
 });
 
