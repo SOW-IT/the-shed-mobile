@@ -59,8 +59,11 @@ const menu = async (entry) => {
   return false;
 };
 // You have stood still a moment.
-const settled = () =>
-  page.waitForFunction(
+const settled = async () => {
+  await page.evaluate(() => {
+    window.__settled = null;
+  });
+  await page.waitForFunction(
     () => {
       const r = document.querySelector('[data-testid="world-me"]')?.getBoundingClientRect();
       const now = r ? `${Math.round(r.x)},${Math.round(r.y)}` : "";
@@ -71,6 +74,7 @@ const settled = () =>
     null,
     { polling: 300, timeout: WALK_MS }
   );
+};
 // Each price tag the bubble overlaps, with what is drawn at the middle of the overlap.
 const overlaps = () =>
   page.evaluate(() => {

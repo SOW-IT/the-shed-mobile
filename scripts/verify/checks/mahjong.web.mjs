@@ -82,6 +82,8 @@ const holds = ({ page }, predicate, arg, timeout = 10_000) => page.waitForFuncti
 const gone = (who, testId, timeout = 10_000) => id(who, testId).waitFor({ state: "detached", timeout }).then(() => true, () => false);
 
 const shot = ({ page, name }, what) => page.screenshot({ path: `${OUT}/mahjong-${what}-${name}.png` });
+const PAD_TRIES = 3;
+const WALK_MS = 12_000;
 const id = ({ page }, testId) => page.getByTestId(testId).first();
 const shown = (who, testId) => id(who, testId).isVisible().catch(() => false);
 const appears = (who, testId, timeout = 30_000) => id(who, testId).waitFor({ timeout }).then(() => true, () => false);
@@ -96,11 +98,27 @@ const clickMiddle = async ({ page }, locator) => {
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 };
 const title = ({ page }) => page.getByTestId("world-title").textContent();
-const titled = ({ page }, pattern) =>
-  page.waitForFunction((source) => new RegExp(source).test(document.querySelector('[data-testid="world-title"]')?.textContent ?? ""), pattern.source, { timeout: 30_000 }).then(
+const titled = ({ page }, pattern, timeout = 30_000) =>
+  page.waitForFunction((source) => new RegExp(source).test(document.querySelector('[data-testid="world-title"]')?.textContent ?? ""), pattern.source, { timeout }).then(
     () => true,
     () => false
   );
+const standsStill = async ({ page }) => {
+  await page.evaluate(() => {
+    window.__stood = null;
+  });
+  await page.waitForFunction(
+    () => {
+      const me = document.querySelector('[data-testid="world-me"]')?.getBoundingClientRect();
+      const now = me ? `${Math.round(me.x)},${Math.round(me.y)}` : "";
+      const last = window.__stood;
+      window.__stood = { now, still: now && last?.now === now ? last.still + 1 : 0 };
+      return window.__stood.still >= 3;
+    },
+    null,
+    { polling: 200, timeout: WALK_MS }
+  );
+};
 const menu = async ({ page }, entry) => {
   await page.getByTestId("world-title").click();
   await page.getByTestId("world-menu").waitFor();
@@ -122,8 +140,14 @@ const toCafe = async (who) => {
   }
   const pad = who.page.getByRole("button", { name: "Go to The Café", exact: true });
   await pad.first().waitFor({ state: "attached" });
-  await clickMiddle(who, pad.first());
-  if (!(await titled(who, /Café/))) throw new Error(`${who.name} didn't reach the Café`);
+  let arrived = false;
+  for (let tries = 0; tries < PAD_TRIES && !arrived; tries++) {
+    await standsStill(who);
+    await clickMiddle(who, pad.first());
+    arrived = await titled(who, /Café/, WALK_MS);
+    if (!arrived) console.log(`· ${who.name} is still in the Garden after tapping the Café's pad (${tries + 1} of ${PAD_TRIES})`);
+  }
+  if (!arrived) throw new Error(`${who.name} didn't reach the Café`);
   await who.page.waitForTimeout(1500);
 };
 
