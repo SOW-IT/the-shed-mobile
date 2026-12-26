@@ -354,6 +354,24 @@ describe("a new Director's existing stand-ins", () => {
     }
   });
 
+  test("a removal asked about one hold leaves the next one alone", async () => {
+    const { admin, id } = await withStandIn();
+    await setProfile(admin, DAN, ["Director"]);
+    await admin.mutation(api.admin.addDelegation, { year: YEAR, fromEmail: DAN, toEmail: SAM, confirming: id });
+    await setProfile(admin, DAN, ["Staff"]);
+    await setProfile(admin, DAN, ["Director"]);
+    await expect(admin.mutation(api.admin.removeDelegation, { id })).rejects.toThrow("nothing was removed");
+    expect(await listed(admin, DAN)).toEqual([[SAM, true]]);
+  });
+
+  test("a removal asked about one that was removed and added again leaves the new one alone", async () => {
+    const { t, admin, fiona, id } = await withStandIn();
+    await admin.mutation(api.admin.removeDelegation, { id });
+    await add(fiona, DAN, SAM);
+    await expect(admin.mutation(api.admin.removeDelegation, { id })).rejects.toThrow("nothing was removed");
+    expect(await covers(t, SAM, DAN)).toBe(true);
+  });
+
   test("removing one that came off hold meanwhile says nothing was removed", async () => {
     const { t, admin, id } = await withStandIn();
     await setProfile(admin, DAN, ["Director"]);
