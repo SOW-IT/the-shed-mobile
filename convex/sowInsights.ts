@@ -12,12 +12,13 @@ import {
   type SowEvent,
 } from "../shared/sowInsights";
 import { buildPpnBlocks, buildTwigBlocks } from "../shared/sowInsightsView";
+import { sydneyDayKey } from "../shared/calendar";
 import { twigAttendance, type LeaderOnRoster } from "../shared/twigAbsence";
 import { Doc, Id } from "./_generated/dataModel";
 import { query, QueryCtx } from "./_generated/server";
 import { currentStaffYear, optionalProfile } from "./model";
 import { type SowEventAt, sowEventsUntil } from "./sowEvents";
-import { absenceRequestsFor } from "./twigAbsences";
+import { absenceRequestsFor, approvedLeaveBetween } from "./twigAbsences";
 import { profilesIn, readSettings, resolvePeople } from "./weeklyInsights";
 import { weeklyBlockValidator } from "./weeklyInsightsData";
 
@@ -129,6 +130,16 @@ export const view = query({
           roleIn(people.get(l.key), year) === "leader" &&
           (campus === null || campusIn(people.get(l.key), year) === campus)
       );
+      const heldDays = new Set(held.map((e) => sydneyDayKey(e.at)));
+      const keyByEmail = new Map(onRoster.map((l) => [l.email, l.key]));
+      const upcomingLeave = result.running
+        ? (await approvedLeaveBetween(ctx, sydneyDayKey(now), sydneyDayKey(staffYearStartMs(year + 1)))).flatMap(
+            ({ email, day }) => {
+              const key = keyByEmail.get(email);
+              return key && !heldDays.has(day) ? [{ key, day }] : [];
+            }
+          )
+        : [];
       const absences = held.map((e) =>
         twigAttendance({
           event: e,
@@ -148,6 +159,7 @@ export const view = query({
           missesForFollowUp: rules.followUpMisses,
           earlierYear,
           absences,
+          upcomingLeave,
           roster: onRoster.map((l) => l.key),
           campus,
         }),

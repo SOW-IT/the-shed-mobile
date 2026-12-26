@@ -22,11 +22,10 @@ follow-up prompts for a sub-group and time range.
 - **Insights → General** works the same way: `api.generalMetrics.view({ scope, lines })`
   returns blocks built by `shared/generalMetricsView.ts` plus the year list for
   the scope picker. All years, labelled once ("2027 vs 2026"), in sections:
-  **People serving** (Overall / Staff / Student leaders cards, then Staff &
-  student leaders and Student leaders by campus), **Retention**, **Years
-  served** (Average years served cards, then Average years served and Served
-  2+ years) and **Weeklies** (Weeklies average by campus). One year: the same
-  sections as cards, plus that year's leaders by campus and calendar-year
+  **People serving** (Overall / Staff / Student leaders cards, then Student
+  leaders by campus), **Retention**, **Average years served** and **Served 2+
+  years** (the same three cards each) and **Weeklies** (Weeklies average by
+  campus). One year: the same cards, plus that year's leaders by campus and calendar-year
   weeklies averages. Both tabs draw through
   `src/components/attendance/InsightsBlocks.tsx`. Colours travel as theme
   tokens (`text`, `primary`, `accent`, `success`) or campus hex colours.
@@ -43,10 +42,8 @@ follow-up prompts for a sub-group and time range.
   this year in any role, so a student leader who joins staff is retained.
   Retention has no post-rollover grace: the newest year's rate shows from
   1 October and reflects the copied roster until leavers are marked.
-- **General's charts** for those four series are staff and student leader bars
-  side by side with Overall as a line over them (the `multiBars` block's
-  `line`), with `%` on the Retention and Served 2+ years axes (`unit`).
-  The app still sends `lines: true`, which the server ignores since 2.10.0.
+- The app still sends `lines: true` to `generalMetrics.view`, which the server
+  ignores since 2.10.0.
 - **Weeklies average by campus** is bucketed by Sydney calendar year (the
   chart says so) and follows the weekly Insights' `jointWeeklies` setting:
   off, a weekly shared by several campuses counts for none of them, like the

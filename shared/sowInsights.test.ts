@@ -76,16 +76,15 @@ describe("TWIG", () => {
     event("t5", at(2026, 11, 2), []),
   ];
 
-  test("regulars who missed the last two are followed up, most recent first", () => {
+  test("a running year sums up its held TWIGs, and lists the ones with no roll", () => {
     const result = computeTwig({ year: 2027, events, lastEvents: [], people, now: NOW, rules: RULES });
     expect(result.summary).toEqual({ held: 4, avg: 1.8, people: 3, regulars: 3 });
     expect(result.last).toBeNull();
     expect(result.lastLabel).toBeNull();
-    expect(result.followUp.map((r) => r.key)).toEqual(["a", "c"]);
     expect(result.noRoll.map((e) => e.id)).toEqual(["t5"]);
   });
 
-  test("a finished year is compared whole and has no follow-up", () => {
+  test("a finished year is compared whole", () => {
     const past = computeTwig({
       year: 2027,
       events,
@@ -96,10 +95,9 @@ describe("TWIG", () => {
     });
     expect(past.running).toBe(false);
     expect(past.lastLabel).toBe("staff year 2026");
-    expect(past.followUp).toEqual([]);
   });
 
-  test("the view shows cards, bars, campuses, follow-up, everyone and no-roll TWIGs", () => {
+  test("the view shows cards, bars, everyone and no-roll TWIGs, with no follow-up list", () => {
     const result = computeTwig({
       year: 2027,
       events,
@@ -117,7 +115,6 @@ describe("TWIG", () => {
     const blocks = buildTwigBlocks({ result, people, missesForFollowUp: 2 });
     expect(blocks.map((b) => b.type)).toEqual([
       "eventList",
-      "followUpGroups",
       "cards",
       "multiBars",
       "people",
@@ -146,14 +143,10 @@ describe("TWIG", () => {
       subgroup: UNSW,
       secondary: "Last came 12 Oct 2026",
     });
-    expect(pick(blocks, "followUpGroups")[0].groups[0].people.map((p) => [p.key, p.subgroup])).toEqual([
-      ["a", UNSW],
-      ["c", UNSW],
-    ]);
     expect(pick(blocks, "people")[0].filters.map((f) => f.key)).toEqual(["leader", "staff", "none", "regular"]);
   });
 
-  test("with nothing to compare and nobody to follow up, the view says so", () => {
+  test("with nothing to compare, there is no line and no hint", () => {
     const result = computeTwig({
       year: 2027,
       events: [event("t1", at(2026, 10, 5), ["a"])],
@@ -165,7 +158,6 @@ describe("TWIG", () => {
     const blocks = buildTwigBlocks({ result, people, missesForFollowUp: 2 });
     expect(pick(blocks, "multiBars")[0].legend.map((l) => l.key)).toEqual(["came"]);
     expect(pick(blocks, "multiBars")[0].line).toBeUndefined();
-    expect(pick(blocks, "followUpGroups")[0].groups).toEqual([]);
     expect(pick(blocks, "eventList")).toEqual([]);
     const cards = pick(blocks, "cards")[0].cards;
     expect(cards.filter((c) => c.label !== "Regulars").every((c) => !c.hint)).toBe(true);
@@ -191,7 +183,6 @@ describe("TWIG", () => {
     expect(
       pick(blocks, "cards")[0].cards.every((c) => !c.delta && (c.label === "Regulars" || !c.hint))
     ).toBe(true);
-    expect(pick(blocks, "followUpGroups")[0].emptyText).toBe("Follow-up starts once 3 TWIGs have a roll.");
     expect(pick(blocks, "multiBars")[0].points.map((p) => p.segments.map((x) => x.value))).toEqual([[1]]);
     expect(pick(blocks, "multiBars")[0].line?.values).toEqual([0]);
   });
@@ -212,9 +203,6 @@ describe("TWIG", () => {
     expect(result.rows.find((r) => r.key === "d")).toMatchObject({ attended: 0, held: 4, pct: 0, regular: false });
     expect(result.summary.people).toBe(3);
     const blocks = buildTwigBlocks({ result, people: roster, missesForFollowUp: 2 });
-    const never = pick(blocks, "followUpGroups")[0].groups.find((g) => g.key === "never");
-    expect(never?.title).toBe("Haven't come this staff year");
-    expect(never?.people.map((p) => [p.key, p.reason, p.secondary])).toEqual([["d", "Came to 0 of 4", ""]]);
     const block = pick(blocks, "people")[0];
     expect(block.rows.find((r) => r.key === "d")).toMatchObject({
       primary: "0 of 4",
@@ -276,10 +264,25 @@ describe("TWIG", () => {
         { label: "UNSW", value: 50 },
       ],
     });
-    expect(pick(blocks, "followUpGroups")[0].groups[0].people.map((p) => p.reason)).toEqual([
-      "Came to 2 of 4. On approved leave for the last one.",
-      "Came to 2 of 4",
+  });
+
+  test("upcoming approved leave is listed by day, soonest first, even before the year's first roll", () => {
+    const upcomingLeave = [
+      { key: "gone", day: "2026-12-07" },
+      { key: "c", day: "2026-11-23" },
+      { key: "a", day: "2026-11-23" },
+    ];
+    const listed = (from: SowEvent[]) => {
+      const result = computeTwig({ year: 2027, events: from, lastEvents: [], people, now: NOW, rules: RULES });
+      const [leave] = pick(buildTwigBlocks({ result, people, missesForFollowUp: 2, upcomingLeave }), "followUpGroups");
+      expect(leave.title).toBe("Upcoming approved leave");
+      return leave.groups.map((g) => [g.title, g.people.map((p) => [p.name, p.reason, p.category.label])]);
+    };
+    expect(listed(events)).toEqual([
+      ["Mon 23 Nov 2026", [["A", "Last came 12 Oct 2026", "UNSW"], ["C", "Last came 12 Oct 2026", "UNSW"]]],
+      ["Mon 7 Dec 2026", [["Unknown", "Hasn't come this staff year", "Campus leader"]]],
     ]);
+    expect(listed([]).map(([title]) => title)).toEqual(["Mon 23 Nov 2026", "Mon 7 Dec 2026"]);
   });
 
   test("a row opens a campus page only for a real campus, not SOW", () => {
@@ -309,7 +312,6 @@ describe("TWIG", () => {
     const blocks = buildTwigBlocks({ result, people, missesForFollowUp: 2 });
     expect(pick(blocks, "cards")[0].cards[0].info?.body).toContain("Compared with staff year 2025.");
     expect(pick(blocks, "cards")[0].cards[0].hint).toBe("vs 1");
-    expect(pick(blocks, "followUpGroups")).toEqual([]);
   });
 });
 

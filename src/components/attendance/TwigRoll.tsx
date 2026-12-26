@@ -15,7 +15,6 @@ type OpenPerson = (key: string, subgroup?: string) => void;
 const NAMES_SHOWN = 8;
 const EARLIER_SHOWN = 3;
 const NAME_COLUMN_WIDTH = 340;
-const CLOSED_GROUP = "approved";
 
 const columnsFor = (width: number) => Math.max(1, Math.min(3, Math.floor(width / NAME_COLUMN_WIDTH)));
 
@@ -69,17 +68,15 @@ function NobodyAway({ expected }: { expected: number | undefined }) {
 
 function NameGroup({
   group,
-  startOpen,
   columns,
   onOpen,
 }: {
   group: Group;
-  startOpen: boolean;
   columns: number;
   onOpen?: OpenPerson;
 }) {
   const t = useAppTheme();
-  const [open, setOpen] = useState(startOpen);
+  const [open, setOpen] = useState(true);
   const [all, setAll] = useState(false);
   if (group.people.length === 0) return null;
   const cap = NAMES_SHOWN * columns;
@@ -170,13 +167,7 @@ function LatestTwig({
         <NobodyAway expected={twig.expected} />
       ) : (
         twig.groups.map((group) => (
-          <NameGroup
-            key={group.key}
-            group={group}
-            startOpen={group.key !== CLOSED_GROUP}
-            columns={columns}
-            onOpen={onOpen}
-          />
+          <NameGroup key={group.key} group={group} columns={columns} onOpen={onOpen} />
         ))
       )}
     </View>
@@ -223,7 +214,7 @@ function EarlierTwig({
       {expanded && everyoneCame(twig) ? <NobodyAway expected={twig.expected} /> : null}
       {expanded
         ? twig.groups.map((group) => (
-            <NameGroup key={group.key} group={group} startOpen columns={columns} onOpen={onOpen} />
+            <NameGroup key={group.key} group={group} columns={columns} onOpen={onOpen} />
           ))
         : null}
     </View>

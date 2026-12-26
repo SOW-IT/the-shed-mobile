@@ -1,0 +1,154 @@
+# The Plains' frame rate: where a big fight's time goes
+
+Target: about 120 frames a second (8.3 ms a frame) in ordinary play, and 80 to 100 (10 to 12.5 ms) at worst in a big
+fight, on both the JS and the UI thread, without losing much of the animation. It is a target, not a promise.
+
+## What each thing costs (25 Dec 2026)
+
+A party of ten walking and swinging among 16 monsters, with two fireballs, an arcane orb and a sanctuary. Each row is the
+time a frame got shorter when that one thing was hidden, in ms.
+
+| Hidden | The Mountains 3 (lit): JS | UI | The Plains 1: JS | UI |
+| --- | --- | --- | --- | --- |
+| Nothing (the frame itself) | 27.6 | 24.0 | 25.3 | 21.8 |
+| The other nine players | 10.9 or more | 3.0 | 8.6 or more | 3.4 |
+| Monsters | 8.2 | 6.0 | 6.1 | 3.0 |
+| Skill effects | 4.2 | -0.8 | 4.4 | -1.0 |
+| Sword trails | 3.8 | -0.2 | not timed | not timed |
+| Scenery | 1.8 | 3.1 | 3.6 | 2.6 |
+| All shadows | 1.8 | -1.2 | not timed | not timed |
+| Names and HP bars | 0.7 | 0.3 | 2.1 | 0.1 |
+| Edge light | -0.2 | -0.7 | not timed | not timed |
+| Ten damage numbers **added** | -1.6 | -14.3 | -1.9 | -9.9 |
+
+With all of it hidden, both threads sit at 60 a second (16.7 ms), the simulator's own limit.
+
+## How it was measured
+
+- A release bundle on the iPhone 17 Pro simulator, on the timing page (`e2e-plains-dark`, scene `bench-party-<map>`).
+- Each figure comes from the median of three rounds, each started with the Mac at least 45% idle, and kept only if its
+  load was under 12. "Nothing hidden" was timed twice on The Mountains 3 and differed by 0.9 ms on JS and 0.2 on the UI
+  thread, so a difference under about 1.5 ms may be chance.
+- "Or more": JS reached the 60 a second limit, so the real saving may be bigger.
+- The HUD isn't on the timing page, so its cost isn't in these figures.
+- The simulator can't show more than 60 a second. Only a real iPhone with a 120 Hz screen can show whether 80 to 120 is
+  reached.
+
+## Which work costs it (25 Dec 2026)
+
+The same fight on The Mountains 3 with ten damage numbers up all the time, freezing one kind of work at a time (everything
+is still on screen). "JS work" is how long JS is busy each frame, which can be shorter than the screen's 16.7 ms. The
+damage numbers here are already the cheaper ones, so the first row isn't comparable with the table above.
+
+| Frozen | JS work | JS fps | UI fps |
+| --- | --- | --- | --- |
+| Nothing | 31.4 ms | 31.6 | 37.5 |
+| The other nine players' poses, swings and sword trails | 18.8 ms | 51.2 | 39.9 |
+| The other nine players' places | 29.6 ms | 33.4 | 38.6 |
+| Monsters' poses | 28.5 ms | 34.6 | 42.5 |
+| Monsters' places | 29.5 ms | 33.6 | 40.8 |
+| All four | 12.8 ms | 60 | 54.9 |
+
+So redrawing other players' poses in React is the biggest cost by far: 12.6 of 31.4 ms.
+
+## Damage numbers drawn once and moved (kept)
+
+The same fight, medians of three calm rounds. iOS draws a text's letters and shadow again whenever its place in the layout
+changes, so each number is now drawn once and the view round it moves.
+
+| | JS work | JS fps | UI fps | UI's slowest 5% |
+| --- | --- | --- | --- | --- |
+| The Mountains 3, before | 31.7 ms | 31.2 | 25.2 | 88 ms |
+| The Mountains 3, after | 33.0 ms | 30.0 | 35.6 | 45 ms |
+| The Plains 1, before | 28.9 ms | 34.2 | 30.9 | 63 ms |
+| The Plains 1, after | 32.1 ms | 30.8 | 36.8 | 43 ms |
+
+## Sword trails in 16 pieces, not 32
+
+The same fight, medians of three calm rounds (two for The Plains 1, after). The curve strays by about half a point at most;
+at four times the size the stripes are slightly wider.
+
+| | JS work | JS's slowest 5% | JS fps | UI fps |
+| --- | --- | --- | --- | --- |
+| The Mountains 3, before | 32.4 ms | 53.8 ms | 30.5 | 36.0 |
+| The Mountains 3, after | 30.7 ms | 48.6 ms | 32.3 | 35.7 |
+| The Plains 1, before | 30.3 ms | 51.2 ms | 32.7 | 36.7 |
+| The Plains 1, after | 28.1 ms | 43.1 ms | 35.1 | 37.5 |
+
+## The whole branch against `main` (26 Dec 2026)
+
+Everything kept, against `main` at `97715edca`, timed together. Medians of three calm rounds. The party has its ten damage
+numbers up; four casting is `bench-raid`, one player and five monsters `bench-duel`.
+
+| | JS work | JS fps | UI fps | UI's slowest 5% |
+| --- | --- | --- | --- | --- |
+| Party of ten, The Mountains 3, before | 33.9 ms | 29.3 | 29.3 | 81 ms |
+| Party of ten, The Mountains 3, after | 29.6 ms | 33.4 | 35.2 | 44 ms |
+| Party of ten, The Plains 1, before | 31.3 ms | 31.7 | 37.0 | 55 ms |
+| Party of ten, The Plains 1, after | 26.9 ms | 36.6 | 38.8 | 41 ms |
+| Four casting, The Mountains 3, before | 17.1 ms | 56.2 | 51.1 | 34 ms |
+| Four casting, The Mountains 3, after | 17.3 ms | 54.6 | 49.4 | 36 ms |
+| One player, The Plains 1, before | 6.7 ms | 60 | 60 | 17 ms |
+| One player, The Plains 1, after | 6.9 ms | 60 | 59.3 | 17 ms |
+
+**Two faults in the timing page, found after these were taken** (CodeRabbit on #1118), in every timing above that has
+damage numbers or "JS work":
+
+- The party's damage numbers moved with their monsters, so React drew all ten again every frame, before and after alike.
+  Real ones stay where the hit landed. Four casting and one player had no such numbers.
+- "JS work" could take in the wait between frames, and later frames. It now leaves such a frame out and counts it as
+  `late`.
+
+The party timed again with both fixed, against `main` at `a77e64d02` (2.17.301), medians of five calm rounds. No frame was
+late. The Mac was busier than for the table above, a little more so in `main`'s rounds, so compare within this table only.
+
+| | JS work | JS fps | UI fps | UI's slowest 5% |
+| --- | --- | --- | --- | --- |
+| Party of ten, The Mountains 3, before | 35.9 ms | 27.7 | 26.5 | 86 ms |
+| Party of ten, The Mountains 3, after | 28.9 ms | 34.1 | 35.8 | 43 ms |
+| Party of ten, The Plains 1, before | 34.2 ms | 29.0 | 33.4 | 57 ms |
+| Party of ten, The Plains 1, after | 26.5 ms | 37.1 | 38.5 | 40 ms |
+
+## Tried and dropped
+
+- **Other players drawn once, their limbs moved by Reanimated** (some 20 moving views each): JS work rose from 33.9 to
+  44.9 ms on The Mountains 3 and from 31.5 to 41.7 on The Plains 1, and the UI thread fell from about 36 to 23 frames a
+  second on both. Many small moving views cost more than React drawing them again; fewer views a player is the way.
+- **Monsters changing pose in turns, not all on one frame:** no difference beyond chance on either thread.
+- **Shadows, feet and arms drawn on Skia canvases:** JS gained 4 to 7 frames a second, but the UI thread fell from about
+  40 to 12 (The Mountains 3) and 18 (The Plains 1). Some twenty small canvases a frame were too many.
+- **Arms and sleeves as one shape with a border, not a dark shape behind a coloured one:** half the views, but iOS draws a
+  border's outer edge on a tilted view as a staircase, which shows on every raised arm. Not timed.
+- **All the other players on one Skia canvas**, painted from their own views, with names and HP still views. JS gained,
+  but the UI thread fell far below what it gives today. Medians of three calm rounds, all nine painted in each:
+
+  | | JS work | JS fps | UI fps |
+  | --- | --- | --- | --- |
+  | The Mountains 3, views | 32.1 ms | 30.9 | 34.0 |
+  | The Mountains 3, canvas | 22.6 ms | 43.1 | 19.3 |
+  | The Plains 1, views | 28.0 ms | 35.3 | 37.1 |
+  | The Plains 1, canvas | 18.6 ms | 52.3 | 24.2 |
+
+  A canvas is also at one depth, so it put players behind monsters they should be in front of. Only the simulator has
+  drawn it: a real iPhone may draw Skia faster, and hasn't been tried. Not in the app; the code is kept on the Mac mini as
+  `~/agent-ops/queue/resume-plains-fewer-mobs-files/canvas/speed-dropped-canvas.patch`.
+- **Why Skia slows the screen while JS speeds up**, from its iOS code: a canvas draws on the main thread, the one that
+  puts frames on the screen. Each new picture there waits for a free buffer, clears the whole canvas, draws every shape
+  again and sends it off (`RNSkMetalCanvasProvider.mm`, `MetalWindowContext.mm`). So the work leaves JS for the thread that
+  was already behind, and a faster JS sends it more pictures. How much is waiting and how much drawing isn't measured.
+- **A canvas can't call a component to learn what it draws.** The app is built with the React Compiler, which puts a hook
+  in every component, so a call from outside React throws. Tests aren't built with it and pass.
+- **Fewer effects from other players in a crowd**: their sword trails cut to the 60% nearest the blade in 8 pieces, about
+  half as many flying bits in their skills, no ring of lights round their big landings, smaller fireball bursts. Every ring,
+  mark and crack stayed. It looked much the same and saved nothing beyond chance. Medians of three calm rounds, ten players:
+
+  | | JS work | JS fps | UI fps |
+  | --- | --- | --- | --- |
+  | The Mountains 3, nine others casting: whole | 29.0 ms | 34.0 | 37.7 |
+  | The same, fewer | 27.1 ms | 36.2 | 39.8 |
+  | The Plains 1, nine others casting: whole | 26.3 ms | 37.3 | 41.7 |
+  | The same, fewer | 26.6 ms | 37.0 | 39.0 |
+  | The Mountains 3, all with swords: whole | 30.2 ms | 32.7 | 36.6 |
+  | The same, fewer | 30.3 ms | 32.7 | 34.5 |
+
+  The 4 ms that hiding "skill effects" saved earlier was four spells of your own: that scene has none of anyone else's.
