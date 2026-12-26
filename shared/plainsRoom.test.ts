@@ -826,6 +826,28 @@ describe("the map room", () => {
     expect(room.ticking).toBe(false);
   });
 
+  test("a retry still in flight when a departed player's 30 minutes end doesn't start them again", async () => {
+    const down = { now: true };
+    const gates: Gates = {};
+    const { room, join, step, saves } = setup({ down, gates });
+    await join("a");
+    await room.message("a", JSON.stringify({ t: "leave", fled: true }));
+    await room.settled;
+    const saving = opened();
+    gates.save = saving.gate;
+    step((30 * 60_000) / STEP_MS);
+    expect(room.waitingSaves).toBe(0);
+    const tried = saves.length;
+    saving.open();
+    await room.settled;
+    expect(room.waitingSaves).toBe(0);
+    down.now = false;
+    step((60 * 60_000) / STEP_MS);
+    await room.settled;
+    expect(saves.length - tried).toBe(SAVE_TRIES);
+    expect(room.waitingSaves).toBe(0);
+  });
+
   test("rejoining while a parked save is being retried keeps that save, and sends it before anything newer", async () => {
     const down = { now: true };
     const gates: Gates = {};

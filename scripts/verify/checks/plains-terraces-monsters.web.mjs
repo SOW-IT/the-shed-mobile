@@ -39,6 +39,10 @@ const { PLAINS, wayRound } = await plainsGround();
 /** From each frame the field draws: where the Warrior stands, and each living monster with the attack it is making. */
 const traceFrames = () => {
   window.seen = { me: null, now: 0, monsters: [] };
+  window.bannerShown = false;
+  new MutationObserver(() => {
+    window.bannerShown ||= document.querySelector('[data-testid="plains-boss-banner"]') !== null;
+  }).observe(document, { childList: true, subtree: true });
   window.plainsTrace = (frame) => {
     window.seen = {
       now: frame.now,
@@ -113,7 +117,7 @@ try {
       if (big.length !== 1) failures.push(`${PLAINS[map].title} has one mini boss, not ${big.length}`);
       const named = await page.getByText(new RegExp(`^${mini.name} Lv\\. \\d+$`)).first().waitFor({ state: "attached", timeout: NAMED_WITHIN_MS }).then(() => true, () => false);
       if (!named) failures.push(`${mini.name} on ${PLAINS[map].title} has its name over it`);
-      if ((await page.getByTestId("plains-boss-banner").count()) > 0) failures.push(`${mini.name} on ${PLAINS[map].title} came with no banner`);
+      if (await page.evaluate(() => window.bannerShown)) failures.push(`${mini.name} on ${PLAINS[map].title} came with no banner`);
     }
     await context.close();
   }

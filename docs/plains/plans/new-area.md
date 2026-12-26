@@ -114,15 +114,21 @@ it: Convex turns away travel, teleports, pokes and saved places, and the map roo
 list, adds the gates to and from The Outpost, and puts the maps on the World map. Someone whose saved place is
 closed arrives in The Garden. Nothing of the look merges before Daniel's yes to the pictures.
 
-**Going back, once the area is open.** A Convex older than PR 2 takes a save from these maps as done and gives nothing for
-its kills, and the room never sends it again. So, in this order:
+**Going back, once the area is open.** A map room sends each save once it can, and takes any answer from Convex as final. A
+Convex older than PR 2 answers a save from these maps and gives nothing for its kills. One from between PR 2 and PR 3 gives
+less than it should for the Paper Dragon. Neither is put right when the newer Convex returns. So no older Convex may run while
+a map room can still send it these kills:
 
-1. Close the area, and wait until nobody is on its maps.
-2. Keep the newer Convex for 31 minutes more. A map room goes on trying a save that failed for 30 minutes after its player
-   leaves (`KEEP_DEPARTED_MS`), then drops it. How many are waiting (`waitingSaves`) is only in the room's memory, where
-   nobody can read it, so the time is the only way to tell.
-3. Then put the older Convex back. It doesn't know the Terraces' spoils, so nobody can sell them until the newer one
-   returns.
+1. Check that Convex is up and saving. Closing the area redeploys the map rooms, and whatever a room still holds in memory
+   goes with the old one, as in every release.
+2. Close the area with the newer Convex still running, and wait until nobody is on its maps.
+3. Put the older map rooms back, if they are to go back.
+4. Keep the newer Convex for 31 minutes more. A map room goes on trying a save that failed for 30 minutes after its player
+   leaves (`KEEP_DEPARTED_MS`) and never longer, then drops it. If Convex was down for any of that time, some saves may have
+   been dropped: the wait makes it safe to go back, it doesn't prove that every save landed. Nobody can read how many are
+   waiting (`waitingSaves`), which is only in the room's memory.
+5. Then put the older Convex back. One older than PR 2 doesn't know the Terraces' spoils, so nobody can sell them until the
+   newer one returns.
 
 | PR | What | How it is checked |
 | --- | --- | --- |

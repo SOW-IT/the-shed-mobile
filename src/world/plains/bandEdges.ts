@@ -14,6 +14,21 @@ const crossing = (a: Spot, b: Spot, c: Spot, d: Spot): Spot | null => {
   return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
 };
 
+const CAP_STEPS = 6;
+export const roundEnds = (path: readonly Spot[], radius: number): Spot[][] => {
+  const last = path.length - 1;
+  return ([[0, 1, -1], [last, last - 1, 1]] as const).map(([end, inner, along]) => {
+    const [p, q] = [path[end], path[inner]];
+    const long = Math.hypot(p.x - q.x, p.z - q.z) || 1;
+    const out = { x: ((p.x - q.x) * radius) / long, z: ((p.z - q.z) * radius) / long };
+    const left = { x: along * out.z, z: -along * out.x };
+    return Array.from({ length: CAP_STEPS + 1 }, (_, i) => {
+      const turned = (Math.PI * i) / CAP_STEPS;
+      return { x: p.x + left.x * Math.cos(turned) + out.x * Math.sin(turned), z: p.z + left.z * Math.cos(turned) + out.z * Math.sin(turned) };
+    });
+  });
+};
+
 /** An edge point this much nearer the middle line than the band is wide has folded over inside a bend. */
 const FOLDED = 0.97;
 
