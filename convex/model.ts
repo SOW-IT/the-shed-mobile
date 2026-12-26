@@ -41,6 +41,15 @@ export const allowedDomain = () =>
 export const isOrgEmail = (email: string | null | undefined): boolean =>
   !!email && email.toLowerCase().endsWith(`@${allowedDomain()}`);
 
+/** How many accounts have an email, counted up to 2. */
+export const accountsWith = async (ctx: Ctx, email: string): Promise<number> =>
+  (
+    await ctx.db
+      .query("users")
+      .withIndex("email", (q) => q.eq("email", email))
+      .take(2)
+  ).length;
+
 /** Whether anyone is signed in, with or without an email on their account. */
 export const isSignedIn = async (ctx: Ctx): Promise<boolean> => (await ctx.auth.getUserIdentity()) !== null;
 
@@ -460,7 +469,7 @@ export async function delegatorsForYear(
     .query("approverDelegations")
     .withIndex("by_year_and_to", (q) => q.eq("year", year).eq("toEmail", email))
     .take(DELEGATION_QUERY_LIMIT);
-  return rows.map((r) => r.fromEmail);
+  return rows.filter((r) => !r.awaitingAdmin).map((r) => r.fromEmail);
 }
 
 export async function delegatesForYear(
@@ -474,7 +483,7 @@ export async function delegatesForYear(
       q.eq("year", year).eq("fromEmail", fromEmail)
     )
     .take(DELEGATION_QUERY_LIMIT);
-  return rows.map((r) => r.toEmail);
+  return rows.filter((r) => !r.awaitingAdmin).map((r) => r.toEmail);
 }
 
 export async function withDelegatesForYear(
@@ -502,19 +511,57 @@ export interface Approvers {
   directorEmail?: string;
 }
 
-export async function setCachedDirectorEmail(
+/**
+ * Every way off hold goes through here. The row is replaced, so its id was on hold at most once and a late answer
+ * to that hold can't settle the next one.
+ */
+export async function takeStandInOffHold(
+  ctx: MutationCtx,
+  { _id, year, fromEmail, toEmail }: Doc<"approverDelegations">
+): Promise<Id<"approverDelegations">> {
+  await ctx.db.delete("approverDelegations", _id);
+  return await ctx.db.insert("approverDelegations", { year, fromEmail, toEmail });
+}
+
+/** Puts someone's stand-ins for a year on hold until an admin confirms them, or takes them off hold. */
+export async function setStandInsOnHold(
   ctx: MutationCtx,
   year: number,
-  directorEmail: string | undefined
+  email: string,
+  onHold: boolean
 ): Promise<void> {
-  const value = directorEmail && directorEmail.length > 0 ? directorEmail : "";
+  for await (const row of ctx.db
+    .query("approverDelegations")
+    .withIndex("by_year_and_from", (q) => q.eq("year", year).eq("fromEmail", email))) {
+    if (!!row.awaitingAdmin === onHold) continue;
+    if (onHold) await ctx.db.patch("approverDelegations", row._id, { awaitingAdmin: true });
+    else await takeStandInOffHold(ctx, row);
+  }
+}
+
+/** Every change of a year's Director goes through here: the new one's existing stand-ins wait for an admin. */
+export async function changeDirector(
+  ctx: MutationCtx,
+  year: number,
+  before: string | undefined,
+  after: string | undefined
+): Promise<Id<"yearSettings">> {
+  if ((before ?? "") !== (after ?? "")) {
+    if (before) await setStandInsOnHold(ctx, year, before, false);
+    if (after) await setStandInsOnHold(ctx, year, after, true);
+  }
+  return await setCachedDirectorEmail(ctx, year, after ?? "");
+}
+
+async function setCachedDirectorEmail(ctx: MutationCtx, year: number, value: string): Promise<Id<"yearSettings">> {
   const settings = await getYearSettings(ctx, year);
   if (settings) {
-    if (settings.directorEmail === value) return;
-    await ctx.db.patch("yearSettings", settings._id, { directorEmail: value });
-    return;
+    if (settings.directorEmail !== value) {
+      await ctx.db.patch("yearSettings", settings._id, { directorEmail: value });
+    }
+    return settings._id;
   }
-  await ctx.db.insert("yearSettings", { year, directorEmail: value });
+  return await ctx.db.insert("yearSettings", { year, directorEmail: value });
 }
 
 export async function financeApprovers(ctx: Ctx, year: number): Promise<Approvers> {

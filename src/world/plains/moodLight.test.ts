@@ -1,8 +1,11 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { artOf, PLAINS } from "../../../shared/plains";
+import { artOf, mapMonsterKinds, MONSTERS, PLAINS } from "../../../shared/plains";
 import { crowdView } from "./crowdBench";
 import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS } from "./fieldEffects";
 import { hazeAt, leftAfter, lightNow, lightsOn, litBy, moodLights, mostCut, pictureSide, POOL_TINTS, PACE_AT_START, paceAfter, poolsOf, steadyEdge, type MoodLight, type Pace } from "./moodLight";
+import { inPlainRed } from "./plainRed";
 import { hud, plains as colours } from "../palette";
 import type { Effect, FieldView } from "./usePlainsRoom";
 
@@ -152,11 +155,32 @@ describe("what must be read on a lit map", () => {
     for (let ground = 0; ground <= 1; ground += 0.01) expect(Math.max(against(lightness(hex(colours.warnLight)), ground), against(lightness(hex(colours.warnDeep)), ground))).toBeGreaterThanOrEqual(3);
   });
 
+  const over = (paint: string, under: number[]) => {
+    const [r, g, b, a] = (paint.match(/[\d.]+/g) ?? []).map(Number);
+    return [r, g, b].map((c, n) => c * a + under[n] * (1 - a));
+  };
+
+  const readAgain = "run `node scripts/plains-mood.mjs` and commit scripts/lib/plainsMoodGrounds.json";
+  const measured = JSON.parse(readFileSync(new URL("../../../scripts/lib/plainsMoodGrounds.json", import.meta.url), "utf8")) as Record<string, { picture: string; darkToLight: number[][] }>;
+
+  it.each(["plains2", "plains3", "terraces1", "terraces2", "terraces3", "terraces4"] as const)("every warning on %s is 3 to 1 against its ground from its darkest spot to its lightest, empty or filling", (map) => {
+    const field = `field-${map.replace(/(\d)$/, "-$1")}`;
+    const { picture, darkToLight } = measured[field];
+    expect(createHash("sha256").update(readFileSync(new URL(`../../../assets/images/plains/mood/${field}.webp`, import.meta.url))).digest("hex"), readAgain).toBe(picture);
+    const warning = mapMonsterKinds(map).filter((kind) => MONSTERS[kind].move !== undefined || MONSTERS[kind].moves !== undefined);
+    expect(warning.length).toBeGreaterThan(0);
+    expect(warning.filter(inPlainRed)).toEqual([]);
+    const lines = [colours.warnLight, colours.warnDeep].map((line) => lightness(hex(line)));
+    expect(against(lines[0], lines[1])).toBeGreaterThanOrEqual(3);
+    for (const ground of darkToLight) {
+      const band = over(colours.warnFill, ground);
+      for (const under of [ground, band, over(colours.warnFill, band)]) expect(Math.max(...lines.map((line) => against(line, lightness(under)))), `on ${ground.join()}`).toBeGreaterThanOrEqual(3);
+    }
+    const red = lightness(hex(colours.stompRing));
+    expect(Math.min(...darkToLight.map((ground) => against(red, lightness(ground)))), "a bird's plain red would be lost here").toBeLessThan(3);
+  });
+
   it("the rim of a bird's one red circle is 3 to 1 against its own inside, empty or full, on any ground there", () => {
-    const over = (paint: string, under: number[]) => {
-      const [r, g, b, a] = (paint.match(/[\d.]+/g) ?? []).map(Number);
-      return [r, g, b].map((c, n) => c * a + under[n] * (1 - a));
-    };
     // 99 in 100 spots of field-mountains-3.webp are under 0.32 in lightness, which is this grey's.
     for (let ground = 0; ground <= 153; ground += 3) {
       const disc = over(colours.duskDisc, [ground, ground, ground]);

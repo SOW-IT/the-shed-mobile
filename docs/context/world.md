@@ -83,7 +83,8 @@ changes, the old track fades out as the new one fades in (1.5 s). It fades out
 while an arcade or Café game, a mahjong table or another screen covers the
 World, and stops when you leave the World or the app goes to the background.
 Each area of The Plains has its own track, shared by its maps so it plays on
-from one to the next (The Outpost and the Cave Camp have their own), and so
+from one to the next (The Outpost and the Cave Camp have their own; The
+Cloudtop borrows The Mountains' and The Blossom Terraces The Highlands'), and so
 does each place of the World; Home and the Backyard share one. The World's
 Beach and The Beach 1 and 2 are different tracks.
 _Avoid_: soundtrack, BGM (in copy)
@@ -250,8 +251,9 @@ up: The Plains (reached through a portal from the Garden), The Forest
 (through the far portal of The Plains 3), The Beach (through The Forest 1's
 branch gate), The Highlands (through the far portal of The Forest 3), The
 Ruins (through The Highlands 2's branch gate), The Mountains (through The
-Outpost's far gate) and The Desert (through The Highlands 3's far gate or
-The Mountains 3's far gate). The Ruins 3 is a dead end.
+Outpost's far gate), The Blossom Terraces (through The Outpost's west gate)
+and The Desert (through The Highlands 3's far gate or The Mountains 3's far
+gate). The Ruins 3 is a dead end.
 _Avoid_: dungeon, RPG (in copy), zone
 
 **Attack range**:
@@ -301,6 +303,15 @@ The Mountains 2 (Lv. 39-43, wolves and eagles that dive) and The Mountains 3
 of the one before. The Great Yeti is The Mountains 3's boss. The Mountains 3's
 far gate leads on to The Desert 1.
 _Avoid_: peaks, the mountain, snowfield
+
+**The Blossom Terraces**:
+The hillside for levels 34 to 42, through The Outpost's west gate, whose maps
+are called The Terraces 1 to 4: The Terraces 1 (Lv. 34-36, blossom hares and
+stray kites), The Terraces 2 (Lv. 36-38, stray kites, lantern keepers and drum
+pandas), The Terraces 3 (Lv. 38-40, drum pandas and tile geckos) and The
+Terraces 4 (Lv. 40-42, tile geckos and petal mantises). The Paper Dragon is The
+Terraces 4's boss, and its east gate leads on to The Mountains 2.
+_Avoid_: the garden, Japan, blossom fields
 
 **Shut gate**:
 A gate that looks like a greyed portal with a lock and takes no one, for a
@@ -510,9 +521,10 @@ _Avoid_: basement, subterranean
 
 **The Outpost**:
 A traders' camp in the middle of The Ruins 2, The Highlands 3 and The
-Mountains 1, joined to each: a map with no monsters, no signpost and no
-quests, where Daniel Kim keeps his shop. Its portals lead back to The Ruins 2
-(near), on to The Mountains 1 (far) and to The Highlands 3 (branch); The Ruins
+Mountains 1, joined to each, and to The Terraces 1: a map with no monsters, no
+signpost and no quests, where Daniel Kim keeps his shop. Its portals lead back to The Ruins 2
+(near), on to The Mountains 1 (far), to The Highlands 3 (branch) and to The
+Terraces 1 (west); The Ruins
 2's and The Highlands 3's branch gates lead in. Anyone may walk in through a
 portal, at any level, and those portals never say your level is too low; only
 the World map's teleport needs Lv. 30 ("Lv. 30+").

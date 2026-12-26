@@ -263,6 +263,7 @@ function YAxis({
 }
 
 const METRIC_LABEL_LINE = 17;
+const WRAPPED_LABEL_LINES = 2;
 
 export function MetricCard({
   label,
@@ -298,7 +299,7 @@ export function MetricCard({
           // Every label keeps room for all its lines, so a label that wraps
           // doesn't push its number below the numbers beside it.
           style={[styles.metricLabel, { color: t.muted, minHeight: METRIC_LABEL_LINE * labelLines }]}
-          numberOfLines={labelLines}
+          numberOfLines={Math.max(labelLines, WRAPPED_LABEL_LINES)}
         >
           {label}
         </Text>

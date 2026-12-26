@@ -98,8 +98,6 @@ export type TwigResult = {
   lastCounts: number[];
   lastHeld: SowEvent[];
   rows: TwigRow[];
-  followUp: TwigRow[];
-  neverCame: TwigRow[];
 };
 
 type SowRules = { regularShare: number; followUpMisses: number };
@@ -196,16 +194,6 @@ export function computeTwig(input: {
       regular: false,
     });
   }
-  const recent = held.slice(-rules.followUpMisses);
-  const followUp =
-    running && held.length > rules.followUpMisses
-      ? rows
-          .filter((r) => r.regular && recent.every((e) => !e.people.includes(r.key)))
-          .sort((a, b) => b.lastAt - a.lastAt)
-      : [];
-  const neverCame =
-    running && held.length > rules.followUpMisses ? rows.filter((r) => r.role === "leader" && r.attended === 0) : [];
-
   return {
     year,
     running,
@@ -222,8 +210,6 @@ export function computeTwig(input: {
     lastCounts: lastHeld.map((e) => leadersAt(e, isLeader, year - 1).length),
     lastHeld,
     rows,
-    followUp,
-    neverCame,
   };
 }
 

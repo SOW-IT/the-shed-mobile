@@ -8,6 +8,194 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.334] - 2026-12-27
+
+### Fixed
+- **The app reconnects by itself after a bad connection.** If your sign-in was due to renew while the network was failing, the app could stay on old information until you closed and reopened it. It now keeps trying, and catches up once the network is back.
+- **Admin now says when "Keep them" couldn't keep one of a new Director's
+  stand-ins.** Someone with no staff profile that year stays on hold. The message
+  names them and opens Finance settings.
+- **Removing a stand-in that has just changed now says nothing was removed.** If
+  another admin changed it while the question was open, the question used to close
+  and nothing happened.
+- **A late answer can no longer settle a stand-in's next hold.** A Confirm or a
+  save sent late by a phone that was offline counts only for the hold it was
+  about.
+
+## [2.17.333] - 2026-12-27
+
+### Fixed
+- **The Café checks open it by key.** For developers: the Games list moves when who's playing loads, and a tap could miss the Café's card.
+- **Your chat bubble in the World no longer blinks out just after you say something.** On a slow connection it could vanish for up to a second, then come back.
+
+## [2.17.332] - 2026-12-27
+
+### Fixed
+- For developers: the Mahjong and farm chat checks wait until the person has stopped moving before they tap or measure.
+
+## [2.17.331] - 2026-12-27
+
+### Added
+- **A Lv. 73 monster in The Metro 4: the suitcase mimic.** A lost suitcase that clatters along in quick hops and flings three old boots at you, one after another, each where you stood. Keep moving and they miss. Its spoil is the Odd boot. An older app is asked to update before it can go into The Metro 4.
+
+### Changed
+- **"Lost luggage" asks for suitcase mimics.** It is now 8 rust centipedes, 6 suitcase mimics and 5 clockwork porters, the same 19 in all, for the same coins and EXP. Fuse sprites move to "Blown fuse" alone. Centipede and porter kills already counted toward it still count, up to the new numbers.
+
+## [2.17.330] - 2026-12-27
+
+### Fixed
+- For developers: three iPhone checks no longer wait for a Games row that now sits below the screen's edge.
+
+## [2.17.329] - 2026-12-27
+
+### Fixed
+- **Insights card titles.** A title that doesn't fit on one line, as with larger text, wraps to a second instead of being cut off.
+- **Insights on a shared device.** Someone signing in no longer lands on the tab, campus and year the last person picked.
+- For developers: the Arcane Beam check no longer takes a pause in drawing for a monster jumping at the Mage.
+- **The Plains' boss checks no longer fail by chance when the boss is behind a wall or wanders off.** The tests' fighter now walks round what is in the way, and walks up again if the boss leaves before it is hit. Nothing changes in the app.
+
+## [2.17.328] - 2026-12-27
+
+### Changed
+- **The Plains 1 to 3 are lit like a golden late afternoon.** The low sun catches the edge of everyone, the snails, the stumps and the trees, spells and orbs light the grass, and pollen drifts through the air. The Plains 1 stays the brightest, and The Plains 3 has the deepest gold to go with its autumn trees.
+- **Big fights in The Plains run more smoothly.** With six or more other players on the map, their arms, feet and swings are drawn about 15 times a second, while where they are still moves smoothly. Your own fighter is unchanged.
+
+## [2.17.327] - 2026-12-27
+
+### Fixed
+- **iPhone checks no longer start with the People list open.** Verify's tour of the screens ends on it, so the first check's first tap closed the list instead of pressing its button. Nothing in the app changes.
+
+## [2.17.326] - 2026-12-26
+
+### Changed
+- **Evener CI jobs.** Two slow Plains checks were counted as quick, so they could land in one job and hold a pull request up by over a minute.
+
+## [2.17.325] - 2026-12-26
+
+### Changed
+- **Faster CI for a pull request.** Browser checks are dealt into more, shorter jobs, so a Plains change's should end in about five minutes instead of seven to nine. Every job starts from the installed packages, which each release used to throw away.
+
+## [2.17.324] - 2026-12-26
+
+### Fixed
+- **Doubles no longer gets stuck when you make 2048.** On a phone, "Keep going" and "Finish here" often did nothing, because the board took the touch if your finger moved at all. The question then came back each time you opened the game. "End run" and "Keep playing" had the same fault. All four now work, and a board that was stuck carries on from where it was.
+
+## [2.17.323] - 2026-12-26
+
+### Added
+- **The Blossom Terraces.** Four new maps for Lv. 34 to 42, through the new west gate of The Outpost: a spring morning at the bottom of the hill, a lantern festival at night on top. They have six new monsters with drops of their own, a mini boss on each of the first three maps, the Paper Dragon on the last, and twelve quests. Another gate at the top leads on to The Mountains 2, and all four are on the World map.
+
+### Changed
+- The World map is a little wider, with The Blossom Terraces in the sea west of The Outpost.
+
+## [2.17.322] - 2026-12-26
+
+### Fixed
+- **Names in People and Churches.** Without a staff role, a name no longer looks like a button that only leads to a "Staff only" page.
+- **Skill paths in the Plains.** Choosing a path says Wilfred can switch it for coins, not that the other one locks for good. In his Class tab, long skill names show in full, and the text says which reset opens the other path.
+
+## [2.17.321] - 2026-12-26
+
+### Changed
+- For developers: each job of the full screen sweep splits its screens evenly between two pages, so it finishes sooner.
+
+## [2.17.320] - 2026-12-26
+
+### Fixed
+- **Grievances stay with the account that raised them.** Each one now records its account, so it and its updates follow someone's own email change, and deleting the account deletes it.
+
+## [2.17.319] - 2026-12-26
+
+### Changed
+- For developers: a change to shared code runs a few of the Plains checks instead of all 76, in shorter jobs. Every web check runs on `main` once a day and posts to Google Chat when one fails.
+- For developers: a change to only the backend's schedule opens two screens instead of every screen and check.
+
+## [2.17.318] - 2026-12-26
+
+### Fixed
+- **Signing out resets the People screen.** The search box, the team and campus filters and the chosen year all go back to how the screen first opens. Signing in resets them too.
+
+## [2.17.317] - 2026-12-26
+
+### Fixed
+- **The check of the Warrior's Aftershock no longer fails by chance.** Its own mid-air picture stopped the page drawing, on a busy machine for longer than the second ring shows. It now looks for the rings before it takes any picture of the leap.
+
+## [2.17.316] - 2026-12-26
+
+### Fixed
+- **Two Metro checks no longer mistake a trip through a gate for a knock off it.** Nothing in the app changes.
+
+## [2.17.315] - 2026-12-26
+
+### Changed
+- **The Blossom Terraces' bosses are built.** A mini boss for each of its first three maps, and its final boss, the Paper Dragon. The area is still closed.
+
+## [2.17.314] - 2026-12-26
+
+### Changed
+- **You can see this staff year's org chart without signing in.** People, where the app opens signed out, shows names, photos and roles, and you can search them. Opening someone's profile, Churches and other years still need you to sign in, and no emails are shown.
+
+## [2.17.313] - 2026-12-26
+
+### Fixed
+- **Bank details no longer get stuck.** If you were editing a bank account and it was deleted on another device, you couldn't edit or add any account until you left the page.
+
+## [2.17.312] - 2026-12-26
+
+### Added
+- **Keep or remove a new Director's stand-ins.** When an admin sets a new Director who already has stand-ins in Finance settings, they choose to keep or remove them before saving. Until an admin confirms them, those stand-ins are on hold, and Finance settings says so with a Confirm button.
+
+### Fixed
+- **Next year's Finance Head can get started early.** They can open and change next year's Finance settings before they're on staff this year. Before, the page was closed to them until the new staff year.
+- **Org Chart search opens on the person you picked.** Picking someone while the page is still loading now goes to them. Before, the choice could be lost.
+
+## [2.17.311] - 2026-12-26
+
+### Changed
+- **A pull request that changes the shared test data is checked in less
+  machine time.** Its screens open from a built copy of the app instead of the
+  development server.
+
+### Fixed
+- **Deleting a Convex file together with its rule in the feature map runs
+  every check.** It could leave nothing to run, though some checks call Convex
+  functions by name.
+
+## [2.17.310] - 2026-12-26
+
+### Fixed
+- Insights: picking another year or campus for a TWIG or PPN shows your choice and a loading sign straight away, instead of leaving the old numbers up.
+- Insights on the web: moving between the tabs no longer forgets the year, campus or term you picked.
+
+## [2.17.309] - 2026-12-26
+
+### Fixed
+- For developers: the tests that guard the CI setup run again. Vitest had been skipping their file.
+
+## [2.17.308] - 2026-12-26
+
+### Fixed
+- Insights: screen readers now read everything on a person's row, such as their campus, how often they came and any absence warning, not only their name.
+- Insights: a year with no campus leaders listed no longer says that every campus leader came to its TWIGs.
+- Insights: opening an earlier TWIG that everyone came to now says so.
+- Insights: the filter and sort buttons are easier to tap.
+
+## [2.17.307] - 2026-12-26
+
+### Fixed
+- For developers: the game-over check no longer fails now and then because the Games list moved while it was tapping a game.
+
+## [2.17.306] - 2026-12-26
+
+### Added
+- **Insights → TWIG lists upcoming approved leave**, by day, so you can see who won't be there before the night. The reasons stay with HR.
+
+### Removed
+- **TWIG no longer has a Needs follow-up list.** Follow-up is for weekly meetings, and stays under Weeklies.
+
+### Changed
+- **The latest TWIG shows who was on approved leave straight away**, without a tap.
+
 ## [2.17.305] - 2026-12-26
 
 ### Changed

@@ -40,7 +40,7 @@
     "convex/env.d.ts",
     "convex/shared/**",
     "convex/tsconfig.json",
-    "convex/{environment,schema,auth,auth.config,http,crons,model,staffYear,pagination,googleAuth,appleIdentity,appleRevoke,userLink,emails,comments,history,presence,actingAs,actingAsData,profile}.ts",
+    "convex/{environment,schema,auth,auth.config,http,model,staffYear,pagination,googleAuth,appleIdentity,appleRevoke,userLink,emails,comments,history,presence,actingAs,actingAsData,profile}.ts",
     "eas.json",
     "fingerprint.config.js",
     "metro.config.js",
@@ -64,7 +64,7 @@
     "src/hooks/{useRowIds,useKeyboardInset,keyboardOverlap,useRestartHold,useReportAppVersion,useAppUpdate,useAppPresence,useHeldValue,useDebouncedValue,useMinuteTick,usePagedQuery,useListTopOnChange,useNavGroupOpen,useLandingTab,useCachedImageUri,useGoogleSignIn,useAppleSignIn,useBadgeSync,useStaffWaitingBadge}.ts",
     "src/lib/pdfLibBundle.d.ts",
     "src/lib/skia.ts",
-    "src/lib/{listKeys,errorReporting,appErrorKinds,staleRelease,restartHold,otaUpdates,otaUpdateButton,deviceStorage,navMenu,screenHeader,goBack,footerClearance,swipePage,sydneyTime,visibleColour,externalLinks,openExternalLink,notify,imageCacheKey,uploadLocalFile,csv,csvDownload,pdfWriter,universityLogos,webOnly}.ts",
+    "src/lib/{listKeys,reconnectingClient,errorReporting,appErrorKinds,staleRelease,restartHold,otaUpdates,otaUpdateButton,deviceStorage,navMenu,screenHeader,goBack,footerClearance,swipePage,sydneyTime,visibleColour,externalLinks,openExternalLink,notify,imageCacheKey,uploadLocalFile,csv,csvDownload,pdfWriter,universityLogos,webOnly}.ts",
     "src/lib/{sound,audioOut,music,soundMix,soundSettings}.ts",
     "src/theme.ts",
     "src/types/**",
@@ -113,6 +113,7 @@
         "/review"
       ],
       "checks": [
+        "director-stand-ins",
         "finance-settings-delegate",
         "small-targets"
       ]
@@ -276,6 +277,8 @@
         "/org"
       ],
       "checks": [
+        "failed-token-refresh",
+        "people-signed-out",
         "profile-staff-only"
       ]
     },
@@ -298,6 +301,7 @@
       "files": [
         "convex/{account,bankAccounts,avatars,photo}.ts",
         "src/app/(tabs)/profile.tsx",
+        "src/components/bankForm.ts",
         "src/components/{ProfileView,DeleteAccountCard,BankTab}.tsx",
         "src/hooks/useDeleteAccount.ts",
         "src/lib/shrinkPhotoForUpload.ts",
@@ -307,6 +311,7 @@
         "/profile"
       ],
       "checks": [
+        "bank-edit-deleted",
         "profile-staff-only",
         "small-targets"
       ]
@@ -323,6 +328,9 @@
         "/admin",
         "/admin?tab=system",
         "/admin?tab=teams"
+      ],
+      "checks": [
+        "director-stand-ins"
       ]
     },
     "mentoring": {
@@ -982,6 +990,12 @@
         "passage-multi",
         "passage-picker-close"
       ]
+    },
+    "schedules": {
+      "files": [
+        "convex/crons.ts"
+      ],
+      "routes": []
     },
     "app-update": {
       "files": [

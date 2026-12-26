@@ -77,7 +77,7 @@ function ChurchCard({
       </>
     );
     const key = `${index}:${person.memberId ?? email ?? person.name}`;
-    return email ? (
+    return email?.includes("@") ? (
       <Pressable
         key={key}
         accessibilityRole="button"

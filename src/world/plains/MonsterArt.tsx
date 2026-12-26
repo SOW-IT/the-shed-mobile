@@ -9,6 +9,7 @@ import { warned } from "./warned";
 import { FOOT_SHADE, MONSTER_ART as ART, type EyeSpot } from "./plainsArt";
 import { TILT } from "./plainsCamera";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
+import { StompBand } from "./StompBand";
 import { RESTING_WINGS } from "./flyerLook";
 import { type DiveStyle, diveStyleOf, movePoseOf } from "./monsterPose";
 import { hpShare } from "./overheadHp";
@@ -177,20 +178,6 @@ const stateArt = (kind: SeenMonster["kind"], state: MonsterState | null) => {
   return state === "back" ? art.dying : art.source;
 };
 
-/** The drum panda's second beat: a band round it, clear in the middle, filling outwards as it winds up. */
-const StompBand = ({ k, inner, outer, stomp }: { k: number; inner: number; outer: number; stomp: number }) => {
-  const ring = (to: number, style: ViewStyle) => <View style={[{ position: "absolute", left: -to * k, top: -to * k, width: to * 2 * k, height: to * 2 * k, borderRadius: to * k, borderWidth: (to - inner) * k, borderColor: colours.stompFill, transform: [{ scaleY: TILT }] }, style]} />;
-  const edge = (at: number) => <View style={{ position: "absolute", left: -at * k, top: -at * k, width: at * 2 * k, height: at * 2 * k, borderRadius: at * k, borderWidth: 2.5, borderColor: colours.stompRing, transform: [{ scaleY: TILT }] }} />;
-  return (
-    <View testID="plains-stomp-band">
-      {ring(outer, {})}
-      {ring(inner + (outer - inner) * Math.max(0.1, stomp), {})}
-      {edge(inner)}
-      {edge(outer)}
-    </View>
-  );
-};
-
 const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, stompAgain = false, bare = false, flying = false, pale = false, state = null, barKey, barStill = false, target, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { target: ReactNode; id?: number; pose: Moved }) => {
   const spec = MONSTERS[kind];
   const art = ART[kind];
@@ -242,7 +229,7 @@ const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, stompAgai
       {target}
       <Reanimated.Image testID="plains-monster-shadow" source={FOOT_SHADE} resizeMode="stretch" style={[styles.shadow, { left: -width * 0.59, top: -width * 0.14, width: width * 1.18, height: width * 0.28 }, pose.shadow]} />
       {mood && id !== undefined && litArt ? (
-        <Reanimated.View style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.frame]}>
+        <Reanimated.View shouldRasterizeIOS style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.frame]}>
           <Image source={source} style={styles.fill} />
           <MonsterLight mood={mood} id={id} art={litArt} right={right} flying={winged} />
         </Reanimated.View>
@@ -257,7 +244,7 @@ const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, stompAgai
       {bare || state === "buried" ? null : (
         <Reanimated.View style={[styles.label, pose.label]}>
           {dusk ? (
-            <View style={[styles.plated, { left: named ? -90 : -40, top: -height - 30, width: named ? 180 : 80 }]}>
+            <View style={[styles.plated, { left: named ? -106 : -40, top: -height - 30, width: named ? 212 : 80 }]}>
               <Text style={[styles.plate, named && styles.bossPlate]} numberOfLines={1}>{title}</Text>
             </View>
           ) : (
@@ -278,6 +265,7 @@ const styles = StyleSheet.create({
   lockArrow: { position: "absolute", width: 0, height: 0, borderLeftWidth: 9, borderRightWidth: 9, borderTopWidth: 12, borderLeftColor: "transparent", borderRightColor: "transparent", borderTopColor: colours.lock },
   monsterLevel: { position: "absolute", width: 80, textAlign: "center", color: garden.ink, fontSize: 10, fontWeight: "900", textShadowColor: colours.labelLight, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 1 },
   pale: { color: hud.card, textShadowColor: colours.textShadow, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 },
+  // As wide as `bossLevel` and the plate's own padding, so the longest name is on one line here too.
   plated: { position: "absolute", alignItems: "center" },
   plate: { overflow: "hidden", paddingHorizontal: 4, borderRadius: 5, color: hud.card, backgroundColor: colours.moodPlate, fontSize: 10, fontWeight: "900" },
   bossPlate: { fontSize: 11 },

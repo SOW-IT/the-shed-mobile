@@ -15,7 +15,7 @@ import { maestroDrivers, strayMaestro } from "./lib/strayMaestro.mjs";
 import { collectShots, findShot, SHOTS_FOLDER } from "./lib/maestroShots.mjs";
 import { findJavaHome } from "./lib/javaHome.mjs";
 import { DEFAULT_DEVICE, pickSimulator } from "./lib/simulatorPick.mjs";
-import { WARM_UP_TAP, relaunchFlow, relaunchTracker, resetSteps } from "./lib/iosRelaunch.mjs";
+import { CLOSE_PEOPLE, WARM_UP_TAP, relaunchFlow, relaunchTracker, resetSteps } from "./lib/iosRelaunch.mjs";
 import { schemeApprovals } from "./lib/iosSchemeApproval.mjs";
 import { planFiles } from "./lib/diffFiles.mjs";
 import { acquire, currentHolder, ownRecord, release, tryAcquire } from "./lib/verifyLock.mjs";
@@ -30,7 +30,7 @@ import { reservePorts } from "./lib/verifyPorts.mjs";
 import { checkSwaps } from "./serve-web.mjs";
 import { forgetAppConfig } from "./lib/webBuildCache.mjs";
 import { runOrder, splitLanes } from "./lib/verifyCi.mjs";
-import { classify, isVersionOnlyDiff, planRun, planVerification, readFeatureMap, resolveRoutes, routeSlug, touchesNativeCode, VERSION_FILES } from "./lib/verifyPlan.mjs";
+import { deletedUnmapped, isVersionOnlyDiff, planRun, planVerification, readFeatureMap, resolveRoutes, routeSlug, touchesNativeCode, VERSION_FILES } from "./lib/verifyPlan.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
 const STATE = join(ROOT, ".verify");
@@ -301,12 +301,12 @@ const changedFiles = (base) => {
   const mergeBase = git("merge-base", base, "HEAD");
   // A deleted file still counts when a map rule covers its path (a deleted
   // route or screen). One whose rule went with it is left out: the files that
-  // imported it changed too, and they decide the tier.
+  // imported it changed too, and they decide the tier (Convex's own excepted:
+  // deletedUnmapped, verifyPlan.mjs).
   // --no-renames, as CI's plans do (scripts/lib/diffFiles.mjs): a file moved
   // from one area to another counts under both paths, so both areas run.
-  const deleted = git("diff", "--name-only", "--no-renames", "--diff-filter=D", mergeBase)
-    .split("\n")
-    .filter((file) => file && classify(file, MAP).kind === "unmapped");
+  const { left: deleted, convex } = deletedUnmapped(git("diff", "--name-only", "--no-renames", "--diff-filter=D", mergeBase).split("\n").filter(Boolean), MAP);
+  MAP.core.push(...convex);
   const all = [
     ...git("diff", "--name-only", "--no-renames", mergeBase).split("\n").filter((file) => !deleted.includes(file)),
     ...git("ls-files", "--others", "--exclude-standard").split("\n"),
@@ -918,6 +918,7 @@ const iosFlow = (routes, smoke, adminEmail) => {
     // The driver's first tap, so no check's first tap is the one the simulator can lose (WARM_UP_TAP).
     ...WARM_UP_TAP,
     ...routes.filter(({ route }) => !route.startsWith("/checkin/not-") && route !== "/no-such-page").flatMap((r) => visit("admin", r, true)),
+    ...CLOSE_PEOPLE,
   ];
   return `${lines.join("\n")}\n`;
 };

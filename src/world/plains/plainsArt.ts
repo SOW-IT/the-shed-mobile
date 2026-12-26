@@ -1,5 +1,5 @@
 import type { ImageSourcePropType } from "react-native";
-import { isMiniKind, MINI_BOSSES, PLAINS, PLAINS_MAPS, type MiniKind, type MonsterKind, type PlainsMap, type SpoilId, type TreeKind } from "@shared/plains";
+import { areaOf, isMiniKind, MINI_BOSSES, PLAINS, PLAINS_MAPS, type MiniKind, type MonsterKind, type PlainsMap, type SpoilId, type TreeKind } from "@shared/plains";
 
 /**
  * Where a monster's eyes are in its picture, for a dark map's glowing eyes (Dark.tsx): their middle as shares of the
@@ -328,6 +328,12 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     aspect: 1,
     width: 1.8,
   },
+  "suitcase-mimic": {
+    source: require("../../../assets/images/plains/suitcase-mimic.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/suitcase-mimic-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 1.5,
+  },
   "clockwork-porter": {
     source: require("../../../assets/images/plains/clockwork-porter.png") as ImageSourcePropType,
     dying: require("../../../assets/images/plains/clockwork-porter-dying.png") as ImageSourcePropType,
@@ -363,6 +369,12 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     dying: require("../../../assets/images/plains/runaway-engine-dying.png") as ImageSourcePropType,
     aspect: 1,
     width: 3.6,
+  },
+  "paper-dragon": {
+    source: require("../../../assets/images/plains/paper-dragon.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/paper-dragon-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 3.2,
   },
   "blossom-hare": {
     source: require("../../../assets/images/plains/blossom-hare.png") as ImageSourcePropType,
@@ -474,7 +486,6 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
 
 /** The Beach has no final boss: its mini bosses are measured against The Forest's, which it opens off. */
 const BOSS_AREA: Partial<Record<string, string>> = { beach: "forest", cloudtop: "mountains" };
-const areaOf = (map: PlainsMap) => map.replace(/\d+$/, "");
 /** The final boss a mini boss is kept smaller than: the one of its own area. */
 export const areaBossOf = (of: MiniOf): ListedKind => {
   const own = areaOf(MINI_BOSSES[of].map);
@@ -540,6 +551,7 @@ export const SPOIL_ART: Record<SpoilId, ImageSourcePropType> = {
   "eel-fin": require("../../../assets/images/plains/eel-fin.png") as ImageSourcePropType,
   "cricket-wing": require("../../../assets/images/plains/cricket-wing.png") as ImageSourcePropType,
   "rusty-segment": require("../../../assets/images/plains/rusty-segment.png") as ImageSourcePropType,
+  "odd-boot": require("../../../assets/images/plains/odd-boot.png") as ImageSourcePropType,
   "brass-cog": require("../../../assets/images/plains/brass-cog.png") as ImageSourcePropType,
   "spark-coil": require("../../../assets/images/plains/spark-coil.png") as ImageSourcePropType,
   "cloud-wool": require("../../../assets/images/plains/cloud-wool.png") as ImageSourcePropType,

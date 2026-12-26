@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { focusOrgChart, orgPeopleCount } from "../shared/orgChart";
 import { api, internal } from "./_generated/api";
-import { ORG_SEARCH_LIMIT } from "./orgSearch";
+import { ORG_CHART_PROFILES, ORG_SEARCH_LIMIT } from "./orgSearch";
 import { ADMIN, UNSW, YEAR, asUser, seeded, type T } from "../test/convexFixture";
 
 const DANIEL = "daniel.kim@sow.org.au";
@@ -52,10 +52,112 @@ const found = async (t: T, query: string, as?: string | null) =>
   (await search(t, query, as)).results.map((r) => `${r.year} ${r.email}`);
 
 describe("searchAllYears", () => {
-  test("finds nobody signed out", async () => {
+  test("signed out, finds this staff year's people only, with ids in place of emails", async () => {
     const t = await setup();
-    expect(await search(t, "daniel", null)).toEqual({ results: [], more: false });
-    expect((await search(t, "daniel", GUEST)).results).not.toEqual([]);
+    await t.run((ctx) =>
+      ctx.db.insert("staffProfiles", {
+        email: DANA,
+        year: YEAR + 1,
+        name: "Dana Lee",
+        assignments: [{ role: "Staff", department: "Finance" }],
+        searchText: `Dana Lee ${DANA} Staff Finance`,
+      })
+    );
+    const signedOut = await search(t, "daniel", null);
+    expect(signedOut.results.map((r) => [r.year, r.name, r.roles])).toEqual([[YEAR, "Daniel Kim", ["HOD → Media"]]]);
+    expect(signedOut.more).toBe(false);
+    expect(JSON.stringify(signedOut)).not.toContain("@");
+    const chart = await t.query(api.directory.orgChart, {});
+    expect(orgPeopleCount(focusOrgChart(chart, signedOut.results[0].email))).toBe(1);
+    // In other years only: found signed in, not signed out.
+    for (const name of ["dana", "kimberly"]) {
+      expect(await search(t, name, null)).toEqual({ results: [], more: false });
+      expect((await search(t, name, GUEST)).results).not.toEqual([]);
+    }
+    for (const query of [DANIEL, "daniel.k", "sow.org", "@", "d"]) {
+      expect(await search(t, query, null)).toEqual({ results: [], more: false });
+    }
+  });
+
+  test("signed out, `more` says nothing about emails or other years, and old profiles don't crowd out this year's", async () => {
+    const t = await setup();
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 120; i++) {
+        await ctx.db.insert("staffProfiles", {
+          email: `media${i}@sow.org.au`,
+          year: YEAR - 1,
+          name: `Past Media${i}`,
+          assignments: [{ role: "Staff", department: "Media" }],
+          searchText: `Past Media${i} media${i}@sow.org.au Staff Media`,
+        });
+      }
+    });
+    expect(await search(t, "sow", null)).toEqual({ results: [], more: false });
+    const { results, more } = await search(t, "media", null);
+    expect(results.map((r) => [r.year, r.name])).toEqual([[YEAR, "Daniel Kim"]]);
+    expect(more).toBe(false);
+  });
+
+  test("signed out, only the name shown finds someone, not another name on file", async () => {
+    const t = await setup();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("users", { email: DANA, name: "Dana Lee" });
+      await ctx.db.insert("directoryUsers", { email: DANA, name: "Danielle Hidden" });
+      await ctx.db.insert("staffProfiles", {
+        email: DANA,
+        year: YEAR,
+        name: "Private Former",
+        assignments: [{ role: "Staff", department: "Media" }],
+        searchText: `Private Former Dana Lee Danielle Hidden ${DANA} Staff Media Engagement`,
+      });
+    });
+    for (const query of ["hidden", "former", "dana hidden"]) {
+      expect(await search(t, query, null)).toEqual({ results: [], more: false });
+      expect((await search(t, query, GUEST)).results.map((r) => r.name)).toContain("Dana Lee");
+    }
+    for (const query of ["dana", "lee media", "dana staff", "dana engagement"]) {
+      expect((await search(t, query, null)).results.map((r) => r.name)).toEqual(["Dana Lee"]);
+    }
+  });
+
+  test("signed out, search and the chart stop at the same person in a very big year", async () => {
+    const t = await setup();
+    const add = (name: string, email: string) =>
+      t.run((ctx) =>
+        ctx.db.insert("staffProfiles", {
+          email,
+          year: YEAR,
+          name,
+          assignments: [{ role: "Staff", department: "Media" }],
+          searchText: `${name} ${email} Staff Media`,
+        })
+      );
+    const already = await t.run(async (ctx) =>
+      (await ctx.db.query("staffProfiles").withIndex("by_year", (q) => q.eq("year", YEAR)).collect()).length
+    );
+    await t.run(async (ctx) => {
+      for (let i = already; i < ORG_CHART_PROFILES - 1; i++) {
+        await ctx.db.insert("staffProfiles", { email: `crowd${i}@sow.org.au`, year: YEAR, name: `Filler ${i}`, assignments: [] });
+      }
+    });
+    await add("Yuri Within", "yy@sow.org.au");
+    await add("Zoe Past", "zz@sow.org.au");
+    const chart = JSON.stringify(await t.query(api.directory.orgChart, {}));
+    expect(chart).toContain("Yuri Within");
+    expect(chart).not.toContain("Zoe Past");
+    expect((await search(t, "yuri", null)).results.map((r) => r.name)).toEqual(["Yuri Within"]);
+    for (const query of ["zoe", "yy@sow"]) expect(await search(t, query, null)).toEqual({ results: [], more: false });
+  });
+
+  test("asked as signed out, someone signed in gets the signed-out answers", async () => {
+    const t = await setup();
+    for (const as of [DANIEL, ADMIN, GUEST]) {
+      const who = asUser(t, as);
+      expect(await who.query(api.orgSearch.searchAllYears, { query: "daniel", signedOut: true })).toEqual(await search(t, "daniel", null));
+      expect(await who.query(api.directory.orgChart, { year: YEAR - 1, signedOut: true })).toEqual(await t.query(api.directory.orgChart, {}));
+    }
+    // Saying you're signed in when you aren't gets nothing more.
+    expect(await t.query(api.orgSearch.searchAllYears, { query: "dana", signedOut: false })).toEqual({ results: [], more: false });
   });
 
   test("lists every year a person appears, newest first, with that year's role and team", async () => {

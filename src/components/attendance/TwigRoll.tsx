@@ -15,12 +15,13 @@ type OpenPerson = (key: string, subgroup?: string) => void;
 const NAMES_SHOWN = 8;
 const EARLIER_SHOWN = 3;
 const NAME_COLUMN_WIDTH = 340;
-const CLOSED_GROUP = "approved";
 
 const columnsFor = (width: number) => Math.max(1, Math.min(3, Math.floor(width / NAME_COLUMN_WIDTH)));
 
 const spokenCounts = (twig: Twig) =>
   (twig.segments ?? []).map((segment) => `${segment.label} ${segment.value}`).join(", ");
+
+const everyoneCame = (twig: Twig) => twig.groups.every((group) => group.people.length === 0);
 
 const personKeyOf = (row: FollowRow) => row.key.slice(0, row.key.lastIndexOf(":"));
 
@@ -52,19 +53,30 @@ function ShowAll({ all, count, onToggle }: { all: boolean; count: number; onTogg
   );
 }
 
+function NobodyAway({ expected }: { expected: number | undefined }) {
+  const t = useAppTheme();
+  if (expected === 0) {
+    return <Text style={[typography.body, { color: t.muted }]}>No campus leaders are listed for this year.</Text>;
+  }
+  return (
+    <View style={styles.row}>
+      <Ionicons name="checkmark-circle-outline" size={22} color={t.success} />
+      <Text style={[typography.body, { color: t.text }]}>Every campus leader came</Text>
+    </View>
+  );
+}
+
 function NameGroup({
   group,
-  startOpen,
   columns,
   onOpen,
 }: {
   group: Group;
-  startOpen: boolean;
   columns: number;
   onOpen?: OpenPerson;
 }) {
   const t = useAppTheme();
-  const [open, setOpen] = useState(startOpen);
+  const [open, setOpen] = useState(true);
   const [all, setAll] = useState(false);
   if (group.people.length === 0) return null;
   const cap = NAMES_SHOWN * columns;
@@ -117,7 +129,6 @@ function LatestTwig({
 }) {
   const t = useAppTheme();
   const segments = twig.segments ?? [];
-  const everyoneCame = twig.groups.every((group) => group.people.length === 0);
   return (
     <View style={[styles.card, { backgroundColor: t.card }, t.surfaceEdge]}>
       <View style={styles.row}>
@@ -152,20 +163,11 @@ function LatestTwig({
           ))}
         </View>
       </View>
-      {everyoneCame ? (
-        <View style={styles.row}>
-          <Ionicons name="checkmark-circle-outline" size={22} color={t.success} />
-          <Text style={[typography.body, { color: t.text }]}>Every campus leader came</Text>
-        </View>
+      {everyoneCame(twig) ? (
+        <NobodyAway expected={twig.expected} />
       ) : (
         twig.groups.map((group) => (
-          <NameGroup
-            key={group.key}
-            group={group}
-            startOpen={group.key !== CLOSED_GROUP}
-            columns={columns}
-            onOpen={onOpen}
-          />
+          <NameGroup key={group.key} group={group} columns={columns} onOpen={onOpen} />
         ))
       )}
     </View>
@@ -209,9 +211,10 @@ function EarlierTwig({
         </Text>
         <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={t.faint} />
       </Pressable>
+      {expanded && everyoneCame(twig) ? <NobodyAway expected={twig.expected} /> : null}
       {expanded
         ? twig.groups.map((group) => (
-            <NameGroup key={group.key} group={group} startOpen columns={columns} onOpen={onOpen} />
+            <NameGroup key={group.key} group={group} columns={columns} onOpen={onOpen} />
           ))
         : null}
     </View>

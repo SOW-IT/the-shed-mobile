@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { BUBBLE_MS } from "../../shared/world";
-import { bubbleAge, FACE_MIN, mouthAt, nextFlapAt, talkAge, talkMs } from "./talk";
+import { asShown, bubbleAge, FACE_MIN, mouthAt, nextFlapAt, talkAge, shownAfter, talkMs } from "./talk";
+import { nextClockOffset, type ClockOffset } from "./clockSync";
 
 const FACING_US = 0;
 const FACING_AWAY = Math.PI;
@@ -102,5 +103,46 @@ describe("how long a line takes to say", () => {
     expect(talkAge({ text: "", at: 0 }, 0)).toBeNull();
     expect(talkMs("👋")).toBe(QUARTER);
     expect(talkMs("👍🏽")).toBe(QUARTER);
+  });
+});
+
+describe("your own line, once the server's copy of it arrives", () => {
+  // The server read its clock as a slow answer set out (1.2 s there and back), so this phone thinks it is 0.6 s behind.
+  const SENT = 100_000;
+  const heard = (current: ClockOffset | null, serverTime: number, sentAt: number, receivedAt: number): ClockOffset => {
+    const next = nextClockOffset(current, serverTime, sentAt, receivedAt);
+    if (!next) throw new Error("the answer set no clock");
+    return next;
+  };
+  const behind = heard(null, SENT, SENT, SENT + 1200);
+  const clock = (phone: number) => phone + behind.offset;
+  const SAID = 200_000;
+  const shown = { text: "how much are these?", at: clock(SAID) };
+  const servers = { text: shown.text, at: SAID + 10 };
+
+  test("its bubble stays up on a phone whose clock runs behind", () => {
+    expect(behind.offset).toBe(-600);
+    expect(bubbleAge(shown, clock(SAID + 40))).toBe(40);
+    expect(bubbleAge(servers, clock(SAID + 40))).toBeNull();
+    expect(bubbleAge(asShown(shown, servers), clock(SAID + 40))).toBe(40);
+  });
+
+  test("it keeps its age when the answer moves the clock", () => {
+    const next = heard(behind, SAID + 10, SAID, SAID + 40);
+    const after = shownAfter(shown, next.offset - behind.offset, SAID + 40 + next.offset);
+    expect(bubbleAge(asShown(after, servers), SAID + 40 + next.offset)).toBeCloseTo(40);
+  });
+
+  test("another line, an older one with the same words, or none is the server's", () => {
+    expect(asShown(shown, { ...servers, text: "hi" })).toEqual({ ...servers, text: "hi" });
+    expect(asShown(shown, { ...servers, at: shown.at - 5000 })).toEqual({ ...servers, at: shown.at - 5000 });
+    expect(asShown(shown, undefined)).toBeUndefined();
+    expect(asShown(null, servers)).toBe(servers);
+  });
+
+  test("it is let go only once the server's copy is over too, so the bubble never comes back", () => {
+    expect(shownAfter(shown, 0, shown.at + BUBBLE_MS)).toBe(shown);
+    expect(shownAfter(shown, 0, shown.at + BUBBLE_MS + 5000)).toBeNull();
+    expect(shownAfter(null, 100, SAID)).toBeNull();
   });
 });

@@ -130,7 +130,7 @@ await run("phone", { viewport: SE, colorScheme: "light" }, async (on) => {
   await expect("the list shows your own best", id("games-open-runner-best").textContent().then((t) => t === score.toLocaleString("en-AU")));
 
   // A Café game, passing the phone: three in a row wins it.
-  await id("games-open-cafe").click();
+  await id("games-open-cafe").press("Enter");
   await id("cafe-local-picker-card").waitFor();
   await expect("Café Games offers Bot too", shows(id("cafe-local-vs-bot")));
   await id("cafe-local-ticTacToe").click();
@@ -218,7 +218,7 @@ await run("wide", { viewport: { width: 1280, height: 800 }, colorScheme: "dark" 
   await page.goto(`${BASE}/`);
   const item = page.getByRole("button", { name: "Games", exact: true }).first();
   await expect("the sidebar offers Games", shows(item, 30_000));
-  await page.getByText("Sign in to see this page", { exact: true }).filter({ visible: true }).first().waitFor();
+  await id("org-person").waitFor();
   await shot("1-home");
   await item.click();
   await page.waitForURL(/\/games\/?$/);

@@ -9,19 +9,20 @@ import { plains as colours } from "../palette";
 import { useBatterySaver, WORLD_SETTINGS } from "../settings";
 import { caveFieldOf } from "./caveLight";
 import { FIELD_ART } from "./plainsArt";
-import { crowdView, duelView, frameSample, raidView, rotaView, skillView, uiFrame, uiRead, uiSample, ultimateView, UNDER, WARNINGS, warnView, withParty, workSample } from "./crowdBench";
+import { crowdView, duelView, frameSample, miniView, raidView, rotaView, skillView, uiFrame, uiRead, uiSample, ultimateView, UNDER, WARNINGS, warnView, withParty, workSample } from "./crowdBench";
 import { useDark } from "./Dark";
 import { darkSceneOf, darkTestField, darkTestView, DARK_TEST_MAP } from "./darkTest";
 import { newFrames } from "./frames";
 import { LoopsHeldAt } from "./Loop";
 import { useMapMood } from "./Mood";
+import { MAP_MOODS } from "./mapMoods";
 import { MenuPanel } from "./MenuPanel";
 import { STAND_IN_LOOK } from "./moveTimeline";
 import { FieldStage } from "./PlainsView";
 import { SettingsTab } from "./SettingsTab";
 import type { FieldView } from "./usePlainsRoom";
 
-const BENCH_MAPS = ["plains1", "forest1", "beach1", "mountains3", "metro1", "caverns3", "ruins3", "terraces1", "terraces2", "terraces3", "terraces4"] as const;
+const BENCH_MAPS = ["plains1", "plains2", "plains3", "forest1", "beach1", "mountains3", "metro1", "caverns3", "ruins3", "terraces1", "terraces2", "terraces3", "terraces4"] as const;
 const GROUND_ART = require("../../../assets/images/plains/dark-ground.jpg") as ImageSourcePropType;
 
 /** The staging app's lighting row, as on a phone that fell behind. */
@@ -34,8 +35,8 @@ const WARN_LAP_MS = 7000;
 const NO_BUTTONS = { left: Number.POSITIVE_INFINITY, bottom: 0 };
 
 /** The dark on a map of its own (darkTest.ts), drawn by the game's own field. `unlit` draws the same scene as a map that isn't dark, `hard` the lights without their soft edges, and `lampsOut` with every crystal unlit. */
-export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, plain = false, watch = false, at, rank = 5, part = 0, show = false, under: underAsked }: { /** The reading in words on the screen, for a phone in the hand. */ show?: boolean; /** Which of a rota's skills, or of the everyday fight's classes. */ part?: number; /** A skill to draw a warning over. */ under?: string; /** A skill scene's rank. */ rank?: number; /** Let a phone that falls behind go without, as the game does. A sample is of the whole light otherwise. */ watch?: boolean; /** Draw a map with a mood as the others are, to compare. */ plain?: boolean; /** Hold a bench scene at this many ms, for two shots of one moment. */ at?: number; asked: string | undefined; light: string | undefined; walking: boolean; unlit: boolean; hard: boolean; lampsOut: boolean }) => {
-  const requestedMap = BENCH_MAPS.find((name) => asked === `bench-walk-${name}` || asked === `bench-fight-${name}` || asked === `bench-spells-${name}` || asked === `bench-party-${name}` || asked === `bench-raid-${name}` || asked === `bench-rota-${name}` || asked === `bench-duel-${name}` || (asked?.startsWith("bench-skill-") && asked.endsWith(`-${name}`)) || WARNINGS.some((warning) => asked === `bench-${warning}-${name}`));
+export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, plain = false, airless = false, watch = false, at, rank = 5, part = 0, show = false, under: underAsked }: { /** The reading in words on the screen, for a phone in the hand. */ show?: boolean; /** The map lit with nothing in its air. */ airless?: boolean; /** Which of a rota's skills, or of the everyday fight's classes. */ part?: number; /** A skill to draw a warning over. */ under?: string; /** A skill scene's rank. */ rank?: number; /** Let a phone that falls behind go without, as the game does. A sample is of the whole light otherwise. */ watch?: boolean; /** Draw a map with a mood as the others are, to compare. */ plain?: boolean; /** Hold a bench scene at this many ms, for two shots of one moment. */ at?: number; asked: string | undefined; light: string | undefined; walking: boolean; unlit: boolean; hard: boolean; lampsOut: boolean }) => {
+  const requestedMap = BENCH_MAPS.find((name) => asked === `bench-walk-${name}` || asked === `bench-fight-${name}` || asked === `bench-spells-${name}` || asked === `bench-party-${name}` || asked === `bench-raid-${name}` || asked === `bench-rota-${name}` || asked === `bench-duel-${name}` || asked === `bench-mini-${name}` || (asked?.startsWith("bench-skill-") && asked.endsWith(`-${name}`)) || WARNINGS.some((warning) => asked === `bench-${warning}-${name}`));
   const warning = WARNINGS.find((name) => asked?.startsWith(`bench-${name}-`));
   const under = UNDER.find((name) => name === underAsked);
   const map = requestedMap ?? DARK_TEST_MAP;
@@ -59,7 +60,11 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
     const lit = cave.lamps.map(() => Number.POSITIVE_INFINITY);
     return { ...cave, litUntil: () => lit };
   }, [bench, map, unlit, scene, lampsOut]);
-  const mood = useMapMood(map, frames, calm, watch);
+  const art = useMemo(() => {
+    const lit = MAP_MOODS[map];
+    return lit && airless ? { ...lit, air: undefined } : lit;
+  }, [map, airless]);
+  const mood = useMapMood(map, frames, calm, watch, art);
   const dark = useDark(field, calm, !calm && !hard);
   // The UI thread's frames while the sample runs: it can fall behind when JS doesn't, and the other way round.
   const ui = useSharedValue(uiSample());
@@ -103,6 +108,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
       else if (skill) frames.set(skillView(at ?? elapsed, map, skill, rank));
       else if (bench.startsWith("bench-rota")) frames.set(rotaView(at ?? elapsed, map, part));
       else if (bench.startsWith("bench-duel")) frames.set(duelView(at ?? elapsed, map, part));
+      else if (bench.startsWith("bench-mini")) frames.set(miniView(at ?? elapsed, map));
       else if (bench.startsWith("bench-raid")) frames.set(raidView(at ?? elapsed, map));
       else {
         const crowd = crowdView(at ?? elapsed, !bench.startsWith("bench-walk"), map, party || bench.startsWith("bench-spells"));

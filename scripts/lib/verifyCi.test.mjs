@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { planSweep, readFeatureMap } from "./verifyPlan.mjs";
-import { CHECK_SECONDS, ciSummaryMarkdown, formatCiPlan, mergeReports, packChecks, planCiVerify, readShardReports, runOrder, splitLanes, sweepVerdict, USUAL_CHECK_SECONDS, VERIFY_TOOLING } from "./verifyCi.mjs";
+import { CHECK_SECONDS, ciSummaryMarkdown, CORE_PLAINS_CHECKS, formatCiPlan, mergeReports, packChecks, planCiVerify, planEveryCheck, readShardReports, runOrder, splitLanes, sweepVerdict, USUAL_CHECK_SECONDS, VERIFY_TOOLING } from "./verifyCi.mjs";
 
 const realMap = readFeatureMap();
 const realChecks = readdirSync(new URL("../verify/checks/", import.meta.url))
@@ -49,8 +49,8 @@ describe("packChecks", () => {
 
   test("never more shards than the cap or than there are checks", () => {
     expect(packChecks(["mahjong"], { repeat: 3 })).toEqual([["mahjong"]]);
-    // 30 usual checks are 900 s: two shards of two lanes of about 330 s, and a short target hits the cap of eight.
-    expect(packChecks(Array.from({ length: 30 }, (_, i) => `check-${i}`)).length).toBe(2);
+    // 30 usual checks are 900 s: three shards of two lanes of about 170 s, and a short target hits the cap of eight.
+    expect(packChecks(Array.from({ length: 30 }, (_, i) => `check-${i}`)).length).toBe(3);
     expect(packChecks(Array.from({ length: 30 }, (_, i) => `check-${i}`), { target: 100 }).length).toBe(8);
   });
 
@@ -135,6 +135,69 @@ describe("planCiVerify", () => {
     expect(screens.every((shard) => shard.args.includes("--no-before"))).toBe(true);
   });
 
+  describe("which Plains checks a core change runs", () => {
+    const planned = (changed, map = realMap) => planCiVerify({ changed, map, webChecks: realChecks });
+    const names = (result) => result.checks.map((check) => check.name);
+    const isPlains = (name) => name.startsWith("plains-");
+    const allPlains = realChecks.filter(isPlains).sort();
+
+    test("on its own: a few of them, every other check, and a line saying main runs the rest", () => {
+      const result = planned(["src/theme.ts"]);
+      expect(names(result).filter(isPlains).sort()).toEqual([...CORE_PLAINS_CHECKS].sort());
+      expect(names(result).filter((name) => !isPlains(name)).sort()).toEqual(realChecks.filter((name) => !isPlains(name)).sort());
+      expect(result.reasons).toContain(`a core change runs a few of the Plains' checks: main's daily run covers the other ${allPlains.length - CORE_PLAINS_CHECKS.length}`);
+    });
+
+    test("each of the few exists", () => {
+      expect(CORE_PLAINS_CHECKS.filter((name) => !realChecks.includes(name))).toEqual([]);
+    });
+
+    test.each([
+      ["a Plains file", ["src/theme.ts", "src/world/plains/PlainsScreen.tsx"]],
+      ["a World file", ["src/theme.ts", "src/world/garden.ts"]],
+      ["verify's own code", ["src/theme.ts", "scripts/verify.mjs"]],
+      ["a file no rule matches", ["src/theme.ts", "somewhere/new.ts"]],
+      ["a schema change that does more than add", ["src/theme.ts", "convex/schema.ts"]],
+    ])("beside %s: all of them", (_, changed) => {
+      expect(names(planned(changed)).filter(isPlains).sort()).toEqual(allPlains);
+    });
+
+    test("a deleted Convex file, whose callers may name it in a string: all of them", () => {
+      const gone = "convex/gone.ts";
+      const result = planned([gone], { ...realMap, core: [...realMap.core, gone], everyCheck: [gone] });
+      expect(names(result).sort()).toEqual([...realChecks].sort());
+    });
+
+    test("a Plains check it leaves out still runs three times when its own file changed", () => {
+      const result = planned(["src/theme.ts", "scripts/verify/checks/plains-minis.web.mjs"]);
+      expect(result.checks).toContainEqual({ name: "plains-minis", repeat: 3 });
+      expect(result.reasons).toContain(`a core change runs a few of the Plains' checks: main's daily run covers the other ${allPlains.length - CORE_PLAINS_CHECKS.length - 1}`);
+    });
+  });
+
+  test("Convex's schedule opens the smoke screens, on a backend its functions were pushed to, and no checks", () => {
+    const result = planCiVerify({ changed: ["convex/crons.ts"], map: realMap, webChecks: realChecks });
+    expect(result.routes).toEqual(realMap.smoke);
+    expect(result.checks).toEqual([]);
+    expect(result.shards).toHaveLength(1);
+  });
+
+  test("main's daily run: every check once and no screens, at a time the workflow runs", () => {
+    const result = planEveryCheck({ map: realMap, webChecks: realChecks });
+    expect(result.checks.map((check) => check.name).sort()).toEqual([...realChecks].sort());
+    expect(result.shards.every((shard) => shard.id.startsWith("checks-"))).toBe(true);
+    const ci = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
+    const crons = [...ci.matchAll(/^ {4}- cron: "([^"]+)"$/gm)].map(([, cron]) => cron);
+    const daily = [...ci.matchAll(/github\.event\.schedule == '([^']+)'/g)].map(([, cron]) => cron);
+    expect(daily).toHaveLength(2);
+    expect(crons).toEqual(expect.arrayContaining(daily));
+    const shardJob = ci.slice(ci.indexOf("\n  verify-shard:\n"), ci.indexOf("\n  verify-web:\n"));
+    const detach = shardJob.indexOf("if: github.event_name == 'schedule'\n        run: git checkout --detach\n");
+    expect(detach).toBeGreaterThan(0);
+    expect(detach).toBeLessThan(shardJob.indexOf("node scripts/verify.mjs"));
+    expect(shardJob).toContain("path: .verify/artifacts/HEAD/\n");
+  });
+
   test("a changed check runs three times in a job of its own, with no screens", () => {
     const result = plan(["scripts/verify/checks/pews.web.mjs"]);
     expect(result.shards).toEqual([
@@ -185,7 +248,7 @@ describe("planCiVerify", () => {
   });
 
   test("shard ids are unique and safe in an artifact name", () => {
-    const result = planCiVerify({ changed: ["package.json", ...realChecks.map((name) => `scripts/verify/checks/${name}.web.mjs`).slice(0, 3)], map: realMap, webChecks: realChecks });
+    const result = planCiVerify({ changed: ["scripts/verify.mjs", "package.json", ...realChecks.map((name) => `scripts/verify/checks/${name}.web.mjs`).slice(0, 3)], map: realMap, webChecks: realChecks });
     const ids = result.shards.map((shard) => shard.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(id).toMatch(/^[\w-]+$/);
@@ -242,6 +305,51 @@ describe("the screens standing in for the Web sweep", () => {
     const result = withSweep(["src/home/Home.tsx", "scripts/sweep.mjs"]);
     expect(result.coversSweep).toBe(false);
     expect(result.shards.every((shard) => !shard.args.includes("--all-roles"))).toBe(true);
+  });
+
+  const SEED = "scripts/lib/sweepSeedData.mjs";
+  const every = "--no-ios --built --full --no-before --skip static,checks,fingerprint --all-roles";
+
+  test("the seed's own rows changed: the diff's screens before and after, and every screen after only in place of the sweep's jobs", () => {
+    const result = withSweep(["src/home/Home.tsx", SEED]);
+    expect(result.coversSweep).toBe(true);
+    // 45 routes at 3 s a screen fit one job.
+    expect(result.shards.filter((shard) => shard.id.startsWith("screens-"))).toEqual([
+      { id: "screens-1", name: "screens", args: "--no-ios --built --before --skip static,checks" },
+      { id: "screens-all-1", name: "every screen, 1 of 1", args: every },
+    ]);
+    // With no screens in the diff, beside the small area that exercises verify.
+    expect(withSweep([SEED]).shards.filter((shard) => shard.id.startsWith("screens-")).map((shard) => shard.id)).toEqual(["screens-1", "screens-all-1"]);
+    // The Web sweep is theirs alone: the diff's own screens are Verify web's to judge.
+    const passed = { steps: [{ name: "after: web", status: "pass" }] };
+    expect(sweepVerdict({ shards: result.shards, reports: { "screens-1": passed } }).pass).toBe(false);
+    expect(sweepVerdict({ shards: result.shards, reports: { "screens-all-1": passed } })).toEqual({ pass: true, screens: 1, problems: [] });
+  });
+
+  test("on the real map those jobs slice every route between them", () => {
+    const changed = ["convex/plains.ts", SEED];
+    const result = planCiVerify({ changed, map: realMap, webChecks: realChecks, sweepRoutes: planSweep({ changed, map: realMap }).routes });
+    const slices = result.shards.filter((shard) => shard.id.startsWith("screens-all-"));
+    expect(slices.length).toBeGreaterThan(1);
+    expect(slices.length).toBeLessThanOrEqual(8);
+    expect(slices.map((shard) => shard.args)).toEqual(slices.map((_, i) => `${every} --route-shard ${i + 1}/${slices.length}`));
+  });
+
+  test("the seed with one of the sweep's own scripts keeps the sweep's jobs, and after a core change nothing is opened twice", () => {
+    expect(withSweep(["src/home/Home.tsx", SEED, "scripts/sweep.mjs"]).coversSweep).toBe(false);
+    const both = withSweep(["src/theme.ts", "scripts/sweep.mjs"]);
+    expect(both.tier).toBe("full");
+    expect(both.coversSweep).toBe(false);
+    const core = withSweep(["src/theme.ts", SEED]);
+    expect(core.coversSweep).toBe(true);
+    expect(core.shards.some((shard) => shard.id.startsWith("screens-all-"))).toBe(false);
+  });
+
+  test("a seed that only adds people opens no more screens", () => {
+    const changed = ["src/home/Home.tsx", SEED];
+    const sweep = planSweep({ changed, map, seedOnlyAdds: true });
+    const result = planCiVerify({ changed, map, webChecks, sweepRoutes: sweep.routes, seedOnlyAdds: true });
+    expect(result.shards.some((shard) => shard.id.startsWith("screens-all-"))).toBe(false);
   });
 
   test("nothing to sweep: nothing to stand in for", () => {

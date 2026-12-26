@@ -8,7 +8,9 @@ import {
   matchesOrgSearch,
   orgAreaCounts,
   orgAreas,
+  orgChartArgs,
   orgPeopleCount,
+  orgSearchArgs,
   orgSearchIndexWords,
   refinesOrgSearch,
   orgSearchTerms,
@@ -263,5 +265,18 @@ describe("filterOrgChart", () => {
     expect(result.areas.map((a) => a.name)).toContain("Engagement");
     expect(result.active).toEqual([divisionArea("Engagement")]);
     expect(result.people).toBe(0);
+  });
+});
+
+describe("what the People screen asks the server", () => {
+  test("signed in, the chart's year if one is picked, and the search", () => {
+    expect(orgChartArgs(false, null)).toEqual({});
+    expect(orgChartArgs(false, 2025)).toEqual({ year: 2025 });
+    expect(orgSearchArgs(false, "kim")).toEqual({ query: "kim" });
+  });
+
+  test("signed out, it says so and never asks for a year", () => {
+    for (const year of [null, 2025]) expect(orgChartArgs(true, year)).toEqual({ signedOut: true });
+    expect(orgSearchArgs(true, "kim")).toEqual({ query: "kim", signedOut: true });
   });
 });

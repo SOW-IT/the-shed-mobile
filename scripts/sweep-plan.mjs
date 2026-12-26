@@ -42,9 +42,9 @@ if (full) {
     baseLabel = `${base} @ ${diffBase.slice(0, 7)}`;
     const diff = changedAgainst(diffBase, map);
     bumped = diff.bumped;
-    const planned = planFiles(diffBase, diff.files, map);
+    const planned = planFiles(diffBase, diff.files, diff.map);
     note = planned.note;
-    plan = planSweep({ changed: planned.files, map, seedOnlyAdds: (await seedGrowth(diffBase, diff.files)).seedOnlyAdds });
+    plan = planSweep({ changed: planned.files, map: diff.map, seedOnlyAdds: (await seedGrowth(diffBase, diff.files)).seedOnlyAdds });
   }
 }
 

@@ -251,20 +251,36 @@ describe("availableYears", () => {
 });
 
 describe("orgChart", () => {
-  test("empty signed out; without a staff profile, next staff year stays hidden", async () => {
+  test("signed out, whatever year is asked for, it's this staff year's chart and no email", async () => {
     const t = await setup();
-    for (const args of [{}, { year: YEAR - 1 }]) {
-      expect(await t.query(api.directory.orgChart, args)).toEqual({
-        year: YEAR,
-        availableYears: [YEAR],
-        nextYear: null,
-        roleTitles: {},
-        director: null,
-        staff: [],
-        divisions: [],
-        universities: [],
-      });
+    await t.run(async (ctx) => {
+      await ctx.db.insert("users", { email: RACHEL, name: RACHEL });
+      for (const year of [YEAR - 1, YEAR + 1]) {
+        await ctx.db.insert("divisions", { year, name: `Division of ${year}` });
+        await ctx.db.insert("staffProfiles", { email: "other@sow.org.au", year, name: `Only In ${year}`, assignments: [{ role: "Staff" }] });
+      }
+      for (const [email, name] of [["zed@sow.org.au", "Abby A"], ["amy@sow.org.au", "Zoe Z"], ["aaa@sow.org.au", undefined]] as const) {
+        await ctx.db.insert("staffProfiles", { email, year: YEAR, name, assignments: [{ role: "Staff" }] });
+      }
+    });
+    const chart = await t.query(api.directory.orgChart, {});
+    expect(chart).toMatchObject({ year: YEAR, availableYears: [YEAR], nextYear: null, director: { role: "Director" } });
+    expect(chart.divisions.map((d) => d.name)).toEqual(expect.arrayContaining(["Engagement", "Governance"]));
+    // In the order of the names shown, so nobody's place gives away their email.
+    expect(chart.staff.map((p) => p.name)).toEqual(["Abby A", "SOW staff", "Zoe Z"]);
+    expect(JSON.stringify(chart)).not.toContain("@");
+    expect(JSON.stringify(chart)).not.toContain("sow.org");
+    for (const year of [YEAR - 1, YEAR + 1, YEAR + 5]) {
+      expect(await t.query(api.directory.orgChart, { year })).toEqual(chart);
     }
+    // The past year is there for someone signed in, so its absence above is about who's asking.
+    const past = await asUser(t, "gus@gmail.com").query(api.directory.orgChart, { year: YEAR - 1 });
+    expect(past.staff.map((p) => p.name)).toEqual([`Only In ${YEAR - 1}`]);
+    expect(past.availableYears).toEqual([YEAR, YEAR - 1]);
+  });
+
+  test("without a staff profile, next staff year stays hidden", async () => {
+    const t = await setup();
     const guest = asUser(t, "gus@gmail.com");
     const chart = (await guest.query(api.directory.orgChart, {}));
     expect(chart.year).toBe(YEAR);
@@ -275,8 +291,8 @@ describe("orgChart", () => {
     expect(clamped.year).toBe(YEAR);
   });
 
-  test.each(["relay@privaterelay.appleid.com", "newcomer@sow.org.au"])(
-    "%s, with no staff profile, gets the same chart with ids that open each person",
+  test.each([null, "relay@privaterelay.appleid.com", "newcomer@sow.org.au"])(
+    "%s (null is signed out), with no staff profile, gets the same chart with ids that open each person",
     async (viewer) => {
       const t = await setup();
       const UNLISTED = "unlisted@sow.org.au";
@@ -289,7 +305,7 @@ describe("orgChart", () => {
           await ctx.db.insert("departments", { year: YEAR, name: `Dept ${n}`, division: "Engagement", headEmail: `${n}${UNLISTED}` });
         }
       });
-      const who = asUser(t, viewer);
+      const who = viewer ? asUser(t, viewer) : t;
       const theirs = await who.query(api.directory.orgChart, {});
       const staffs = await asUser(t, RACHEL).query(api.directory.orgChart, {});
       expect(JSON.stringify(theirs)).not.toContain("@");

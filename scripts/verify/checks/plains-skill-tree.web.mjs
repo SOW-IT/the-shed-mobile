@@ -229,7 +229,7 @@ try {
   const yes = await chooser.getByTestId("plains-skill-confirm-yes").boundingBox();
   await expect(chooser, `the confirm's Choose button is on screen without scrolling by hand (bottom at ${yes ? Math.round(yes.y + yes.height) : "none"} of ${PORTRAIT.height})`, yes !== null && yes.y >= 0 && yes.y + yes.height <= PORTRAIT.height);
   const warning = (await chooser.getByTestId("plains-skill-confirm").textContent()) ?? "";
-  await expect(chooser, `the warning says Fireball closes for good (got "${warning}")`, /Fireball locks for good/.test(warning));
+  await expect(chooser, `the warning says Fireball closes and Wilfred can switch it (got "${warning}")`, /Closes Fireball\. Wilfred can switch it for coins\./.test(warning));
   await chooser.screenshot({ path: `${OUT}/plains-skill-tree-3-warning.png` });
 
   // Cancel changes nothing.
@@ -261,7 +261,7 @@ try {
   await chooser.getByTestId("plains-skill-detail-tag").filter({ hasText: "1 → 2" }).waitFor();
   await chooser.getByTestId("plains-skill-spend").click();
   const raise = (await chooser.getByTestId("plains-skill-confirm").textContent()) ?? "";
-  await expect(chooser, `raising it asks the ordinary question, with no path warning (got "${raise}")`, /1 point\. Can't undo\./.test(raise) && !/for good/.test(raise));
+  await expect(chooser, `raising it asks the ordinary question, with no path warning (got "${raise}")`, /1 point\. Can't undo\./.test(raise) && !/Closes/.test(raise));
   await chooser.getByTestId("plains-skill-confirm-yes").click();
   await chooser.getByTestId("plains-skill-level-tripleclaw").filter({ hasText: /^2\/5$/ }).waitFor();
 

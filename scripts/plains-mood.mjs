@@ -4,8 +4,9 @@
 // scripts/lib/plainsMoods.mjs: the grounds graded with haze towards their backs, the monsters and trees with the sun on
 // their edge, white masks of the side a light falls on, a pool of light in each colour, and two depths of what drifts in
 // the air. Reads the pictures the game draws today and never writes over them. Run it again after any is repainted.
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { runnerImport } from "vite";
@@ -24,6 +25,9 @@ const out = resolve(option("out", join(ART, "mood")));
 const palette = readFileSync(fileURLToPath(new URL("../src/world/palette.ts", import.meta.url)), "utf8");
 const TINTS = [...(/moodTints: \{([^}]*)\}/.exec(palette)?.[1] ?? "").matchAll(/(\w+): "(#[0-9A-F]{6})"/g)].map(([, tint, colour]) => [tint, colour]);
 if (TINTS.length === 0) throw new Error("no moodTints in src/world/palette.ts");
+
+const TONES = fileURLToPath(new URL("./lib/plainsMoodGrounds.json", import.meta.url));
+const tones = existsSync(TONES) ? JSON.parse(readFileSync(TONES, "utf8")) : {};
 
 const uri = (name) => `data:image/${name.endsWith(".jpg") ? "jpeg" : "png"};base64,${readFileSync(join(ART, name)).toString("base64")}`;
 
@@ -45,6 +49,19 @@ const kit = () => {
   const mix = (a, b, t) => a + (b - a) * t;
   const random = (seed) => () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   globalThis.kit = { load, sheet, rgb, mix, random };
+};
+
+const readTones = async (src) => {
+  const { load, sheet } = globalThis.kit;
+  const art = await load(src);
+  const [, c] = sheet(art.width, art.height);
+  c.drawImage(art, 0, 0);
+  const { data } = c.getImageData(0, 0, art.width, art.height);
+  const channel = Array.from({ length: 256 }, (_, v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  const seen = [];
+  for (let i = 0; i < data.length; i += 4 * 7) seen.push([0.2126 * channel[data[i]] + 0.7152 * channel[data[i + 1]] + 0.0722 * channel[data[i + 2]], data[i], data[i + 1], data[i + 2]]);
+  seen.sort((a, b) => a[0] - b[0]);
+  return Array.from({ length: 21 }, (_, n) => seen[Math.round((n / 20) * (seen.length - 1))].slice(1));
 };
 
 const paintGround = async ({ src, grade, dim, quiet, haze, ramp, air, warm: ember, keep, warmFrom, gateFrom, ice: shine, from, bend, sunny, own = false, horizon = 0, rich = 1, pools = [] }) => {
@@ -112,6 +129,7 @@ const paintGround = async ({ src, grade, dim, quiet, haze, ramp, air, warm: embe
 const paintSprite = async ({ src, side, rim, cool, size, shade: shadeHex, sun: sunHex }) => {
   const { load, sheet, rgb, mix } = globalThis.kit;
   const art = await load(src);
+  // Never bigger than it was painted.
   const scale = Math.min(1, size / Math.max(art.width, art.height));
   const w = Math.round(art.width * scale);
   const h = Math.round(art.height * scale);
@@ -238,16 +256,17 @@ const paintPetals = ({ near, petal, sparks = false }) => {
 };
 
 // Light adds to what it falls on. Blending each pool that way as it moves cost more than all the rest of the lighting, so
-// its colour is worked out here, as light laid on the middle of the ground, and the game lays it on plainly.
-const paintGlow = async ({ colour, ground }) => {
-  const { sheet } = globalThis.kit;
+// its colour is worked out here, as light laid on the middle of the ground, and the game lays it on plainly. `own`: how
+// much of the light's own colour it keeps, for bright ground, where light added to it would all look white.
+const paintGlow = async ({ colour, ground, own = 0 }) => {
+  const { sheet, mix } = globalThis.kit;
   const image = new Image();
   image.src = ground;
   await image.decode();
   const [, s] = sheet(1, 1);
   s.drawImage(image, image.width / 4, image.height / 4, image.width / 2, image.height / 2, 0, 0, 1, 1);
   const snow = s.getImageData(0, 0, 1, 1).data;
-  const lit = "#" + [1, 3, 5].map((at, n) => Math.round(255 * (1 - (1 - parseInt(colour.slice(at, at + 2), 16) / 255) * (1 - snow[n] / 255))).toString(16).padStart(2, "0")).join("");
+  const lit = "#" + [1, 3, 5].map((at, n) => Math.round(mix(255 * (1 - (1 - parseInt(colour.slice(at, at + 2), 16) / 255) * (1 - snow[n] / 255)), parseInt(colour.slice(at, at + 2), 16), own)).toString(16).padStart(2, "0")).join("");
   const [canvas, c] = sheet(192, 192);
   const g = c.createRadialGradient(96, 96, 0, 96, 96, 96);
   for (let n = 0; n <= 12; n++) g.addColorStop(n / 12, `${lit}${Math.round(255 * (1 - n / 12) ** 1.7).toString(16).padStart(2, "0")}`);
@@ -256,8 +275,30 @@ const paintGlow = async ({ colour, ground }) => {
   return canvas.toDataURL("image/webp", 0.9);
 };
 
-const AIR = { snow: paintSnow, petals: paintPetals };
+/** A tile of pollen that repeats every way: warm motes, each a small bright heart in a soft ring. `near`: fewer and out of focus. */
+const paintPollen = ({ near }) => {
+  const { sheet, random } = globalThis.kit;
+  const size = 512;
+  const [canvas, c] = sheet(size, size);
+  const next = random(near ? 23 : 67);
+  for (let n = 0; n < (near ? 7 : 46); n++) {
+    const r = near ? 4 + next() * 5 : 1.6 + next() * 1.8;
+    const [x, y] = [next() * size, next() * size];
+    const glow = near ? 0.2 + 0.2 * next() : 0.55 + 0.4 * next();
+    for (const dx of [-size, 0, size])
+      for (const dy of [-size, 0, size]) {
+        const g = c.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+        g.addColorStop(0, `rgba(255,252,226,${glow})`);
+        g.addColorStop(near ? 0.5 : 0.35, `rgba(255,238,166,${glow * 0.7})`);
+        g.addColorStop(1, "rgba(255,222,120,0)");
+        c.fillStyle = g;
+        c.fillRect(x + dx - r, y + dy - r, 2 * r, 2 * r);
+      }
+  }
+  return canvas.toDataURL("image/webp", 0.8);
+};
 
+const AIR = { snow: paintSnow, pollen: paintPollen, petals: paintPetals };
 /** The back fence stands this far behind where anyone can walk, and the sky starts at it. */
 const FENCE_DEPTH = 0.8;
 /** Where a look's pools fall on the ground's picture, and where its sky ends, both as shares of it. */
@@ -274,7 +315,9 @@ const placed = ({ PLAINS, edgesOf }, field, { gates = 0, lamps = [], spots = [] 
   return { pools, horizon: (edgesOf(map).minZ - FENCE_DEPTH - art.minZ) / deep };
 };
 
-for (const [name, { ground }] of looks) if (!ground.sunny.every((colour) => /^rgba\(\d+,\d+,\d+,[\d.]+\)$/.test(colour))) throw new Error(`${name}: sunny is two colours written rgba(r,g,b,a)`);
+for (const [name, { ground, fields }] of looks)
+  for (const { sunny } of [ground, ...Object.values(fields)])
+    if (sunny && !sunny.every((colour) => /^rgba\(\d+,\d+,\d+,[\d.]+\)$/.test(colour))) throw new Error(`${name}: sunny is two colours written rgba(r,g,b,a)`);
 
 const plainsMaps = (await runnerImport(fileURLToPath(new URL("../shared/plains.ts", import.meta.url)), { configFile: false, logLevel: "silent" })).module;
 const browser = await chromium.launch();
@@ -288,19 +331,25 @@ try {
     return data.length;
   };
   const sizes = [];
-  for (const [, { prefix, fields, ground, sprite, standing, dying, trees, treeCool, air, petal, sparks, pools }] of looks) {
-    for (const name of fields) sizes.push(await save(name, page.evaluate(paintGround, { src: uri(`lit/${name}.jpg`), ...ground, ...placed(plainsMaps, name, pools) })));
+  for (const [, { prefix, fields, ground, sprite, standing, dying, big = {}, trees, treeCool, air, petal, sparks, pools, glowOwn }] of looks) {
+    const sizeOf = (name) => big[basename(name)] ?? 256;
+    for (const [name, over] of Object.entries(fields)) {
+      sizes.push(await save(name, page.evaluate(paintGround, { src: uri(`lit/${name}.jpg`), ...ground, ...over, ...placed(plainsMaps, name, pools) })));
+      const picture = readFileSync(join(out, `${name}.webp`));
+      tones[name] = { picture: createHash("sha256").update(picture).digest("hex"), darkToLight: await page.evaluate(readTones, `data:image/webp;base64,${picture.toString("base64")}`) };
+    }
     for (const name of standing)
       for (const [end, side] of [["left", -1], ["right", 1]]) {
-        sizes.push(await save(`${prefix}${name}-sun-${end}`, page.evaluate(paintSprite, { src: uri(`${name}.png`), side, size: 256, ...sprite })));
-        sizes.push(await save(`${prefix}${name}-lit-${end}`, page.evaluate(paintMask, { src: uri(`${name}.png`), side, size: 128 })));
+        sizes.push(await save(`${prefix}${basename(name)}-sun-${end}`, page.evaluate(paintSprite, { src: uri(`${name}.png`), side, size: sizeOf(name), ...sprite })));
+        sizes.push(await save(`${prefix}${basename(name)}-lit-${end}`, page.evaluate(paintMask, { src: uri(`${name}.png`), side, size: 128 })));
       }
-    for (const name of dying) sizes.push(await save(prefix + name, page.evaluate(paintSprite, { src: uri(`${name}.png`), side: -1, size: 256, ...sprite })));
+    for (const name of dying) sizes.push(await save(prefix + basename(name), page.evaluate(paintSprite, { src: uri(`${name}.png`), side: -1, size: sizeOf(name), ...sprite })));
     for (const name of trees) sizes.push(await save(prefix + name, page.evaluate(paintSprite, { src: uri(existsSync(join(ART, "lit", `${name}.png`)) ? `lit/${name}.png` : `${name}.png`), side: -1, size: 640, ...sprite, cool: treeCool })));
     for (const near of air ? [true, false] : []) sizes.push(await save(`${prefix}${air}-${near ? "near" : "far"}`, page.evaluate(AIR[air], { near, petal, sparks })));
-    const under = `data:image/webp;base64,${readFileSync(join(out, `${fields[0]}.webp`)).toString("base64")}`;
-    for (const [tint, colour] of TINTS) sizes.push(await save(`${prefix}glow-${tint}`, page.evaluate(paintGlow, { colour, ground: under })));
+    const under = `data:image/webp;base64,${readFileSync(join(out, `${Object.keys(fields)[0]}.webp`)).toString("base64")}`;
+    for (const [tint, colour] of TINTS) sizes.push(await save(`${prefix}glow-${tint}`, page.evaluate(paintGlow, { colour, ground: under, own: glowOwn })));
   }
+  if (out === join(ART, "mood")) writeFileSync(TONES, `{\n${Object.keys(tones).sort().map((name) => `  "${name}": ${JSON.stringify(tones[name])}`).join(",\n")}\n}\n`);
   console.log(`${sizes.length} pictures, ${Math.round(sizes.reduce((a, b) => a + b, 0) / 1024)} KB, in ${out}`);
 } finally {
   await browser.close();
