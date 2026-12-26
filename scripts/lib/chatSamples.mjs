@@ -1,6 +1,6 @@
 // One of each Google Chat post, for `node scripts/chat-notify.mjs samples`
 // and the snapshot tests (chatSamples.test.mjs).
-import { convexDeployMessage, easProductionMessage, easStagingAutoMessage, mainSweepMessage, releaseMessage, usageMessage, warehouseMessage } from "./chatMessages.mjs";
+import { convexDeployMessage, easProductionMessage, easStagingAutoMessage, mainChecksMessage, mainSweepMessage, releaseMessage, usageMessage, warehouseMessage } from "./chatMessages.mjs";
 import { chatMessage, checkUpdate } from "./easUpdateReport.mjs";
 
 const REPO = "https://github.com/SOW-IT/the-shed-mobile";
@@ -72,6 +72,7 @@ const usage = {
 
 export const SAMPLES = {
   "main-sweep failed": () => mainSweepMessage({ sha: RELEASE_SHA, commitUrl: `${REPO}/commit/${RELEASE_SHA}`, runUrl: RUN }),
+  "main-checks failed": () => mainChecksMessage({ sha: RELEASE_SHA, commitUrl: `${REPO}/commit/${RELEASE_SHA}`, runUrl: RUN }),
   "release, one pull request": () =>
     releaseMessage({ version: "2.14.20", prs: [pr(632, "World menus: show, don't tell")], ...releaseLinks }),
   "release, several pull requests": () =>

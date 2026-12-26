@@ -46,7 +46,7 @@ export const changedAgainst = (diffBase, map) => {
   const bumped = unique.filter(
     (file) => VERSION_FILES.includes(file) && isVersionOnlyDiff(git("diff", "-U0", diffBase, "HEAD", "--", file)),
   );
-  return { files: unique.filter((file) => !bumped.includes(file)), bumped, map: { ...map, core: [...map.core, ...convex] } };
+  return { files: unique.filter((file) => !bumped.includes(file)), bumped, map: { ...map, core: [...map.core, ...convex], everyCheck: convex } };
 };
 
 /** Whether the seed changed against `diffBase` by added people alone (seedDiff.mjs), and says why not when it didn't. */

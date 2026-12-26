@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { planSweep, readFeatureMap } from "./verifyPlan.mjs";
-import { CHECK_SECONDS, ciSummaryMarkdown, formatCiPlan, mergeReports, packChecks, planCiVerify, readShardReports, runOrder, splitLanes, sweepVerdict, USUAL_CHECK_SECONDS, VERIFY_TOOLING } from "./verifyCi.mjs";
+import { CHECK_SECONDS, ciSummaryMarkdown, CORE_PLAINS_CHECKS, formatCiPlan, mergeReports, packChecks, planCiVerify, planEveryCheck, readShardReports, runOrder, splitLanes, sweepVerdict, USUAL_CHECK_SECONDS, VERIFY_TOOLING } from "./verifyCi.mjs";
 
 const realMap = readFeatureMap();
 const realChecks = readdirSync(new URL("../verify/checks/", import.meta.url))
@@ -135,6 +135,63 @@ describe("planCiVerify", () => {
     expect(screens.every((shard) => shard.args.includes("--no-before"))).toBe(true);
   });
 
+  describe("which Plains checks a core change runs", () => {
+    const planned = (changed, map = realMap) => planCiVerify({ changed, map, webChecks: realChecks });
+    const names = (result) => result.checks.map((check) => check.name);
+    const isPlains = (name) => name.startsWith("plains-");
+    const allPlains = realChecks.filter(isPlains).sort();
+
+    test("on its own: a few of them, every other check, and a line saying main runs the rest", () => {
+      const result = planned(["src/theme.ts"]);
+      expect(names(result).filter(isPlains).sort()).toEqual([...CORE_PLAINS_CHECKS].sort());
+      expect(names(result).filter((name) => !isPlains(name)).sort()).toEqual(realChecks.filter((name) => !isPlains(name)).sort());
+      expect(result.reasons).toContain(`a core change runs a few of the Plains' checks: main's daily run covers the other ${allPlains.length - CORE_PLAINS_CHECKS.length}`);
+    });
+
+    test("each of the few exists", () => {
+      expect(CORE_PLAINS_CHECKS.filter((name) => !realChecks.includes(name))).toEqual([]);
+    });
+
+    test.each([
+      ["a Plains file", ["src/theme.ts", "src/world/plains/PlainsScreen.tsx"]],
+      ["a World file", ["src/theme.ts", "src/world/garden.ts"]],
+      ["verify's own code", ["src/theme.ts", "scripts/verify.mjs"]],
+      ["a file no rule matches", ["src/theme.ts", "somewhere/new.ts"]],
+    ])("beside %s: all of them", (_, changed) => {
+      expect(names(planned(changed)).filter(isPlains).sort()).toEqual(allPlains);
+    });
+
+    test("a deleted Convex file, whose callers may name it in a string: all of them", () => {
+      const gone = "convex/gone.ts";
+      const result = planned([gone], { ...realMap, core: [...realMap.core, gone], everyCheck: [gone] });
+      expect(names(result).sort()).toEqual([...realChecks].sort());
+    });
+
+    test("a Plains check it leaves out still runs three times when its own file changed", () => {
+      const result = planned(["src/theme.ts", "scripts/verify/checks/plains-minis.web.mjs"]);
+      expect(result.checks).toContainEqual({ name: "plains-minis", repeat: 3 });
+      expect(result.reasons).toContain(`a core change runs a few of the Plains' checks: main's daily run covers the other ${allPlains.length - CORE_PLAINS_CHECKS.length - 1}`);
+    });
+  });
+
+  test("Convex's schedule opens the smoke screens, on a backend its functions were pushed to, and no checks", () => {
+    const result = planCiVerify({ changed: ["convex/crons.ts"], map: realMap, webChecks: realChecks });
+    expect(result.routes).toEqual(realMap.smoke);
+    expect(result.checks).toEqual([]);
+    expect(result.shards).toHaveLength(1);
+  });
+
+  test("main's daily run: every check once and no screens, at a time the workflow runs", () => {
+    const result = planEveryCheck({ map: realMap, webChecks: realChecks });
+    expect(result.checks.map((check) => check.name).sort()).toEqual([...realChecks].sort());
+    expect(result.shards.every((shard) => shard.id.startsWith("checks-"))).toBe(true);
+    const ci = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
+    const crons = [...ci.matchAll(/^ {4}- cron: "([^"]+)"$/gm)].map(([, cron]) => cron);
+    const daily = [...ci.matchAll(/github\.event\.schedule == '([^']+)'/g)].map(([, cron]) => cron);
+    expect(daily).toHaveLength(2);
+    expect(crons).toEqual(expect.arrayContaining(daily));
+  });
+
   test("a changed check runs three times in a job of its own, with no screens", () => {
     const result = plan(["scripts/verify/checks/pews.web.mjs"]);
     expect(result.shards).toEqual([
@@ -185,7 +242,7 @@ describe("planCiVerify", () => {
   });
 
   test("shard ids are unique and safe in an artifact name", () => {
-    const result = planCiVerify({ changed: ["package.json", ...realChecks.map((name) => `scripts/verify/checks/${name}.web.mjs`).slice(0, 3)], map: realMap, webChecks: realChecks });
+    const result = planCiVerify({ changed: ["scripts/verify.mjs", "package.json", ...realChecks.map((name) => `scripts/verify/checks/${name}.web.mjs`).slice(0, 3)], map: realMap, webChecks: realChecks });
     const ids = result.shards.map((shard) => shard.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(id).toMatch(/^[\w-]+$/);

@@ -6,7 +6,7 @@ import { SEED_FILE } from "./seedDiff.mjs";
  * @typedef {{ files: string[], routes: string[], unitOnly?: boolean, checks?: string[], checkPrefixes?: string[], narrows?: string[] }} Area
  * @typedef {{
  *   static: string[], core: string[], smoke: string[],
- *   areas: Record<string, Area>, fullOnlyRoutes: string[], nativeFiles?: string[]
+ *   areas: Record<string, Area>, fullOnlyRoutes: string[], nativeFiles?: string[], everyCheck?: string[]
  * }} FeatureMap
  * @typedef {{ kind: "all" } | { kind: "related", files: string[] } | { kind: "none" }} UnitRun
  * @typedef {{
