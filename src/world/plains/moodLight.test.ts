@@ -179,7 +179,7 @@ describe("what must be read on a lit map", () => {
     }
   });
 
-  it.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s has no bird, whose plain red would be lost there", (map) => {
+  it.each(["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s has no bird, whose plain red would be lost there", (map) => {
     expect(warnersOn(map).filter(inPlainRed)).toEqual([]);
     const red = lightness(hex(colours.stompRing));
     expect(Math.min(...measured[groundOf(map)].darkToLight.map((ground) => against(red, lightness(ground))))).toBeLessThan(3);

@@ -37,8 +37,10 @@ const MAPS = [
 
 /** Each lit map's mini boss, by its monster's pictures: The Plains 3 and The Mountains 3 have none. */
 const MINIS = [
-  { map: "plains1", name: "Big Green Snail", picture: "green-snail" },
-  { map: "plains2", name: "Big Blue Snail", picture: "blue-snail" },
+  { map: "plains1", name: "Big Green Snail", look: "golden", picture: "green-snail" },
+  { map: "plains2", name: "Big Blue Snail", look: "golden", picture: "blue-snail" },
+  { map: "forest1", name: "Big Slime", look: "forest", picture: "slime" },
+  { map: "forest2", name: "Big Horned Mushroom", look: "forest", picture: "horned-mushroom" },
 ];
 /** Shown on a dusk map that has no mini boss of its own (`miniView` in crowdBench.ts). */
 const LONGEST = "Big Horned Mushroom";
@@ -88,14 +90,14 @@ const minisOn = async (map, name) => {
   return seen;
 };
 
-const litMinis = async ({ map, name, picture }) => {
+const litMinis = async ({ map, name, look, picture }) => {
   const { pictures, names } = await minisOn(map, name);
   const drawn = pictures.filter((src) => src.includes(picture));
-  const lit = (of) => drawn.filter((src) => src.includes(`golden-${picture}-${of}`)).length;
+  const lit = (of) => drawn.filter((src) => src.includes(`${look}-${picture}-${of}`)).length;
   expect(`${map} shows ${name} standing and hit, by name (${names.map(({ text }) => text)})`, names.length === 2);
   expect(`${map}'s two mini bosses and their small one have the sun on them (${lit("sun")})`, lit("sun") === 3);
   expect(`${map}'s dying mini boss is lit (${lit("dying")})`, lit("dying") === 1);
-  expect(`${map} draws none of them unlit (${drawn.filter((src) => !src.includes("golden-"))})`, drawn.every((src) => src.includes("golden-")));
+  expect(`${map} draws none of them unlit (${drawn.filter((src) => !src.includes(`${look}-`))})`, drawn.every((src) => src.includes(`${look}-`)));
 };
 
 /**
