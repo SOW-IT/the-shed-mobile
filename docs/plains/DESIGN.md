@@ -3269,7 +3269,7 @@ for monster sets). Lv. 10 and 17 had no monster anywhere (mushroom 9, slime 11; 
 - **Where**: The Forest 1 lists four mushrooms, two slimes and a pinecone; The Forest 3 four monkeys, two snakes and a tree
   frog; the old kinds keep their weights to each other. One person meets 3 mushrooms, 2 slimes and a pinecone (was 4 and 2)
   and 3 monkeys, 2 snakes and a tree frog (was 4 and 2).
-- **Quests**: none changed and none added. `questKillExp` now averages only the kinds from before any monster set, so a
+- **Quests**: none changed and none added; since #1201 they pay no coins. `questKillExp` now averages only the kinds from before any monster set, so a
   new kind doesn't change what a quest pays: with the pinecone counted, The Forest 1's three would have paid 1,195, 1,435
   and 1,704 (they pay 1,180, 1,415 and 1,695). Minutes to finish each, one person beating whatever is near (the slowest
   way), was then is: Into the woods 2.3 to 3.1, Deeper into the woods 4.6 to 6.2, Lost in the woods 7.3 to 9.9, Monkey
