@@ -75,7 +75,7 @@ export const lightsOf = (field: DarkField, view: FieldView, reach: number, calm:
   ].filter((light) => light.glow > 0);
 };
 
-export const SPELL_LIGHTS = 3;
+const SPELL_LIGHTS = 3;
 export const spellLightsOf = (lights: readonly MoodLight[]): Light[] => lights.filter((light) => !light.painted).slice(0, SPELL_LIGHTS).map(({ x, z, reach, glow }) => ({ x, z, reach, glow: Math.min(1, glow) }));
 
 const ALWAYS = Number.POSITIVE_INFINITY;

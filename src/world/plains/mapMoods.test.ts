@@ -65,8 +65,8 @@ const slotsWanted = (map: PlainsMap, mood: MapMood, looks: Baked = LOOKS) => {
   if (look.air) for (const layer of ["near", "far"]) wanted[`air ${layer}`] = `${look.prefix}${look.air}-${layer}`;
   for (const kind of new Set<MonsterKind>([...mapMonsterKinds(map), ...keysOf(mood.monsters)])) {
     const { source, flying, dying } = MONSTER_ART[kind];
-    wanted[`${kind} dying`] = look.unpainted ? String(dying) : look.prefix + plainName(dying);
-    for (const [pose, picture] of [["standing", source], ["flying", flying]] as const) for (const light of ["sun", "lit"]) for (const side of SIDES) if (picture) wanted[`${kind} ${pose} ${light} ${side}`] = look.unpainted && light === "sun" ? String(picture) : `${look.prefix}${plainName(picture)}-${light}-${side}`;
+    wanted[`${kind} dying`] = look.unpainted ? shown(dying) : look.prefix + plainName(dying);
+    for (const [pose, picture] of [["standing", source], ["flying", flying]] as const) for (const light of ["sun", "lit"]) for (const side of SIDES) if (picture) wanted[`${kind} ${pose} ${light} ${side}`] = look.unpainted && light === "sun" ? shown(picture) : `${look.prefix}${plainName(picture)}-${light}-${side}`;
   }
   return wanted;
 };
@@ -117,7 +117,7 @@ test.each(lit)("$map's air always blows right and down, which its tiles need to 
 });
 
 /** A picture's own path under the plains' art, as the bake's table names it. */
-const artPath = (picture: unknown) => String(picture).split("/images/plains/")[1].replace(/\.png$/, "");
+const artPath = (picture: unknown) => shown(picture).split("/images/plains/")[1].replace(/\.png$/, "");
 
 it("bakes each monster from the picture the unlit map draws", () => {
   const sources = new Set(Object.values(MONSTER_ART).flatMap(({ source, flying, dying }) => [source, dying, ...(flying ? [flying] : [])]).map(artPath));

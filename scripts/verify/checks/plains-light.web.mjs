@@ -30,6 +30,35 @@ const MAPS = [
   { map: "plains2", field: "field-plains-2", dusk: false },
   { map: "plains3", field: "field-plains-3", dusk: false },
   { map: "mountains3", field: "field-mountains-3", dusk: true },
+  { map: "forest1", field: "field-forest-1", dusk: false },
+  { map: "forest2", field: "field-forest-2", dusk: false },
+  { map: "forest3", field: "field-forest-3", dusk: false },
+  { map: "beach1", field: "field-beach-1", dusk: false },
+  { map: "beach2", field: "field-beach-2", dusk: false },
+  { map: "highlands1", field: "field-highlands-1", dusk: false },
+  { map: "highlands2", field: "field-highlands-2", dusk: false },
+  { map: "highlands3", field: "field-highlands-3", dusk: false },
+  { map: "ruins1", field: "field-ruins-1", dusk: false },
+  { map: "ruins2", field: "field-ruins-2", dusk: false },
+  { map: "ruins3", field: "field-ruins-3", dusk: false },
+  { map: "mountains1", field: "field-mountains-1", dusk: false },
+  { map: "mountains2", field: "field-mountains-2", dusk: false },
+  { map: "desert1", field: "field-desert-1", dusk: false },
+  { map: "desert2", field: "field-desert-2", dusk: false },
+  { map: "desert3", field: "field-desert-3", dusk: true },
+  { map: "outpost", field: "field-outpost", dusk: true },
+];
+
+const UNDERGROUND = [
+  { map: "caverns1", field: "field-caverns-1" },
+  { map: "caverns2", field: "field-caverns-2" },
+  { map: "caverns3", field: "field-caverns-3" },
+  { map: "caverns4", field: "field-caverns-4" },
+  { map: "cavecamp", field: "field-cave-camp" },
+  { map: "metro1", field: "field-metro-1" },
+  { map: "metro2", field: "field-metro-2" },
+  { map: "metro3", field: "field-metro-3" },
+  { map: "metro4", field: "field-metro-4" },
 ];
 
 /** Each lit map's mini boss, by its monster's pictures: The Plains 3 and The Mountains 3 have none. */
@@ -65,6 +94,27 @@ const look = async ({ map, field, dusk }) => {
   expect(`${map} shows its monsters' levels`, seen.plates.length > 0);
   expect(`${map}'s levels have ${dusk ? "a plate" : "no plate"} behind them (${[...new Set(seen.plates)]})`, seen.plates.every((plate) => (plate !== NO_PLATE) === dusk));
   expect(`${map} has something in its air behind and in front of the fight (${seen.air})`, seen.air.every((layers) => layers === 1));
+  await context.close();
+};
+
+const glowOnly = async ({ map, field }) => {
+  const context = await browser.newContext({ ...PINNED, viewport: { width: 844, height: 390 }, reducedMotion: "no-preference" });
+  const page = await context.newPage();
+  page.setDefaultTimeout(TIMEOUT_MS);
+  await page.goto(`${BASE}/e2e-plains-dark?unlit=1&scene=bench-spells-${map}&at=${HELD_AT}`, { timeout: FIRST_LOAD_MS });
+  await page.getByTestId("plains-me").waitFor({ state: "attached", timeout: FIRST_LOAD_MS });
+  await page.getByTestId("plains-mood-pool").first().waitFor({ state: "attached" });
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="plains-world"] img')].every((image) => image.complete && image.naturalWidth > 0));
+  await page.screenshot({ path: `${OUT}/${map}.png` });
+  const seen = await page.evaluate(() => ({
+    pictures: [...document.querySelectorAll('[data-testid="plains-world"] img')].map((image) => decodeURIComponent(image.src)),
+    air: document.querySelectorAll('[data-testid^="plains-air-"]').length,
+    lit: document.querySelectorAll('[data-testid="plains-mood-lit"]').length,
+  }));
+  const grounds = seen.pictures.filter((src) => src.includes(field));
+  expect(`${map} keeps its own ground (${grounds})`, grounds.length > 0 && grounds.every((src) => !src.includes("/mood/")));
+  expect(`${map}'s monsters catch the spells' light`, seen.lit > 0);
+  expect(`${map} has nothing drifting (${seen.air})`, seen.air === 0);
   await context.close();
 };
 
@@ -125,6 +175,7 @@ const afterFallingBehind = async (air, gone) => {
 
 try {
   for (const lit of MAPS) await look(lit);
+  for (const lit of UNDERGROUND) await glowOnly(lit);
   for (const mini of MINIS) await litMinis(mini);
   const { names } = await minisOn("mountains3", LONGEST);
   expect(`the longest name is whole on its plate at dusk (${JSON.stringify(names)})`, names.length === 2 && names.every(({ cut }) => !cut));
