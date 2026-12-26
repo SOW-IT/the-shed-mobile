@@ -4,6 +4,7 @@
 // scripts/lib/plainsMoods.mjs: the grounds graded with haze towards their backs, the monsters and trees with the sun on
 // their edge, white masks of the side a light falls on, a pool of light in each colour, and two depths of what drifts in
 // the air. Reads the pictures the game draws today and never writes over them. Run it again after any is repainted.
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,6 +26,9 @@ const palette = readFileSync(fileURLToPath(new URL("../src/world/palette.ts", im
 const TINTS = [...(/moodTints: \{([^}]*)\}/.exec(palette)?.[1] ?? "").matchAll(/(\w+): "(#[0-9A-F]{6})"/g)].map(([, tint, colour]) => [tint, colour]);
 if (TINTS.length === 0) throw new Error("no moodTints in src/world/palette.ts");
 
+const TONES = fileURLToPath(new URL("./lib/plainsMoodGrounds.json", import.meta.url));
+const tones = existsSync(TONES) ? JSON.parse(readFileSync(TONES, "utf8")) : {};
+
 const uri = (name) => `data:image/${name.endsWith(".jpg") ? "jpeg" : "png"};base64,${readFileSync(join(ART, name)).toString("base64")}`;
 
 /** Everything the page's painters share. Runs in the browser. */
@@ -45,6 +49,19 @@ const kit = () => {
   const mix = (a, b, t) => a + (b - a) * t;
   const random = (seed) => () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   globalThis.kit = { load, sheet, rgb, mix, random };
+};
+
+const readTones = async (src) => {
+  const { load, sheet } = globalThis.kit;
+  const art = await load(src);
+  const [, c] = sheet(art.width, art.height);
+  c.drawImage(art, 0, 0);
+  const { data } = c.getImageData(0, 0, art.width, art.height);
+  const channel = Array.from({ length: 256 }, (_, v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  const seen = [];
+  for (let i = 0; i < data.length; i += 4 * 7) seen.push([0.2126 * channel[data[i]] + 0.7152 * channel[data[i + 1]] + 0.0722 * channel[data[i + 2]], data[i], data[i + 1], data[i + 2]]);
+  seen.sort((a, b) => a[0] - b[0]);
+  return Array.from({ length: 21 }, (_, n) => seen[Math.round((n / 20) * (seen.length - 1))].slice(1));
 };
 
 const paintGround = async ({ src, grade, dim, quiet, haze, ramp, air, warm: ember, keep, warmFrom, gateFrom, ice: shine, from, bend, sunny, own = false, horizon = 0, rich = 1, pools = [] }) => {
@@ -289,7 +306,11 @@ try {
   };
   const sizes = [];
   for (const [, { prefix, fields, ground, sprite, standing, dying, trees, treeCool, air, petal, sparks, pools }] of looks) {
-    for (const name of fields) sizes.push(await save(name, page.evaluate(paintGround, { src: uri(`lit/${name}.jpg`), ...ground, ...placed(plainsMaps, name, pools) })));
+    for (const name of fields) {
+      sizes.push(await save(name, page.evaluate(paintGround, { src: uri(`lit/${name}.jpg`), ...ground, ...placed(plainsMaps, name, pools) })));
+      const picture = readFileSync(join(out, `${name}.webp`));
+      tones[name] = { picture: createHash("sha256").update(picture).digest("hex"), darkToLight: await page.evaluate(readTones, `data:image/webp;base64,${picture.toString("base64")}`) };
+    }
     for (const name of standing)
       for (const [end, side] of [["left", -1], ["right", 1]]) {
         sizes.push(await save(`${prefix}${name}-sun-${end}`, page.evaluate(paintSprite, { src: uri(`${name}.png`), side, size: 256, ...sprite })));
@@ -301,6 +322,7 @@ try {
     const under = `data:image/webp;base64,${readFileSync(join(out, `${fields[0]}.webp`)).toString("base64")}`;
     for (const [tint, colour] of TINTS) sizes.push(await save(`${prefix}glow-${tint}`, page.evaluate(paintGlow, { colour, ground: under })));
   }
+  if (out === join(ART, "mood")) writeFileSync(TONES, `{\n${Object.keys(tones).sort().map((name) => `  "${name}": ${JSON.stringify(tones[name])}`).join(",\n")}\n}\n`);
   console.log(`${sizes.length} pictures, ${Math.round(sizes.reduce((a, b) => a + b, 0) / 1024)} KB, in ${out}`);
 } finally {
   await browser.close();

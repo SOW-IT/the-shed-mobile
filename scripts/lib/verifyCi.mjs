@@ -68,7 +68,7 @@ export const CHECK_SECONDS = {
   "plains-flyers": 104, "game-over-back": 101, "plains-minis": 89, "mahjong-landscape": 87, chase: 85, golf: 82,
   "backyard-chat": 78, "plains-map-layouts": 73, "plains-map-layouts-far": 72, "arcade-crowd": 70, "plains-outpost": 70,
   slicer: 65, hop: 62, "plains-caverns-deep": 61, "plains-metro-2": 59, "coins-rewin": 58, "guest-games": 58,
-  "plains-metro": 55, "plains-terraces": 55, "plains-mountains": 53, "world-idle-commits": 53, "plains-desert": 52,
+  "plains-metro": 55, "plains-terraces": 85, "plains-mountains": 53, "world-idle-commits": 53, "plains-desert": 52,
   "plains-ruins": 52, "garden-chairs": 49, guess: 48, "world-nap": 48, "plains-cellar": 47, "plains-skill-tree": 47,
   "twig-absence": 47, "plains-blink-walls": 15, "games-keep-progress": 14, "plains-own-stats": 14,
   "plains-quest-maps": 14, "plains-rogue-layer3": 14, "plains-warrior-layer3": 14, "cafe-back-confirm": 13,
