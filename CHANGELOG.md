@@ -8,6 +8,14 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.329] - 2026-12-27
+
+### Fixed
+- **Insights card titles.** A title that doesn't fit on one line, as with larger text, wraps to a second instead of being cut off.
+- **Insights on a shared device.** Someone signing in no longer lands on the tab, campus and year the last person picked.
+- For developers: the Arcane Beam check no longer takes a pause in drawing for a monster jumping at the Mage.
+- **The Plains' boss checks no longer fail by chance when the boss is behind a wall or wanders off.** The tests' fighter now walks round what is in the way, and walks up again if the boss leaves before it is hit. Nothing changes in the app.
+
 ## [2.17.328] - 2026-12-27
 
 ### Changed
