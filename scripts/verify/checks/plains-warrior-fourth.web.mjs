@@ -137,9 +137,8 @@ try {
   await expect(quake, "holding Aftershock draws where it will land", quake.evaluate(() => window.seen.ids["plains-leap-aim"] === true));
   await expect(quake, "letting go casts Aftershock", quaked !== null);
   if (quaked) {
-    await zoneAged(quake, quaked, AIR_MS / 2);
-    await quake.screenshot({ path: `${OUT}/plains-warrior-fourth-3-air.png` });
     await expect(quake, "the mark is on the ground while the Warrior is in the air", drew(quake, "plains-leap-mark"));
+    await expect(quake, "the landing's ring is drawn", drew(quake, "plains-leap-landing"));
     await zoneAged(quake, quaked, AIR_MS + RING_MS + 100);
     await quake.screenshot({ path: `${OUT}/plains-warrior-fourth-4-aftershock.png` });
     await expect(quake, "Aftershock's second ring is drawn after it", drew(quake, "plains-leap-aftershock"));
@@ -158,7 +157,8 @@ try {
   const stood = await leap(stander, "Last Stand", "laststand", null);
   await expect(stander, "letting go casts Last Stand", stood !== null);
   if (stood) {
-    await expect(stander, "the landing's ring is drawn", drew(stander, "plains-leap-landing"));
+    await zoneAged(stander, stood, AIR_MS / 2);
+    await stander.screenshot({ path: `${OUT}/plains-warrior-fourth-3-air.png` });
     await zoneAged(stander, stood, AIR_MS + 300);
     await expect(stander, "landed, the room says the Warrior stands steady for a while", stander.waitForFunction(() => window.seen.steadyUntil !== null && window.seen.steadyUntil > window.seen.now + 3000, undefined, { timeout: 5_000 }).then(() => true, () => false));
     await stander.screenshot({ path: `${OUT}/plains-warrior-fourth-5-laststand.png` });

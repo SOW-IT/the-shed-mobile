@@ -298,7 +298,9 @@ const placed = ({ PLAINS, edgesOf }, field, { gates = 0, lamps = [], spots = [] 
   return { pools, horizon: (edgesOf(map).minZ - FENCE_DEPTH - art.minZ) / deep };
 };
 
-for (const [name, { ground }] of looks) if (!ground.sunny.every((colour) => /^rgba\(\d+,\d+,\d+,[\d.]+\)$/.test(colour))) throw new Error(`${name}: sunny is two colours written rgba(r,g,b,a)`);
+for (const [name, { ground, fields }] of looks)
+  for (const { sunny } of [ground, ...Object.values(fields)])
+    if (sunny && !sunny.every((colour) => /^rgba\(\d+,\d+,\d+,[\d.]+\)$/.test(colour))) throw new Error(`${name}: sunny is two colours written rgba(r,g,b,a)`);
 
 const plainsMaps = (await runnerImport(fileURLToPath(new URL("../shared/plains.ts", import.meta.url)), { configFile: false, logLevel: "silent" })).module;
 const browser = await chromium.launch();
