@@ -13,6 +13,7 @@ import {
 } from "../../../shared/orgChart";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import { ChromeScreen } from "@/components/ChromeScreen";
+import { FinanceSettingsButton } from "@/components/finance/FinanceSettings";
 import { FilterChip, FilterRow, FilterSummary, NoMatches } from "@/components/FilterChips";
 import { OrgSearchResults, type OrgSearchResult } from "@/components/OrgSearchResults";
 import { SignInPrompt } from "@/components/SignInPrompt";
@@ -41,7 +42,8 @@ const STRIPE = 4;
 
 // The chart names people by email for staff and by id for everyone else, so a
 // focus only holds while the viewer stays on the same side of that.
-type Focus = { email: string; name: string | null; byStaff: boolean };
+type Focus = { email: string; name: string | null };
+const holdsFor = (focus: Focus, isStaff: boolean) => focus.email.includes("@") === isStaff;
 
 const Person = ({
   person,
@@ -91,9 +93,11 @@ export default function OrgChartScreen() {
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [savedFocus, setFocus] = useState<Focus | null>(null);
-  const isStaff = !!useQuery(api.directory.me)?.profile;
-  const focus = savedFocus?.byStaff === isStaff ? savedFocus : null;
+  const me = useQuery(api.directory.me);
+  const focus = savedFocus && (me === undefined || holdsFor(savedFocus, !!me?.profile)) ? savedFocus : null;
   const signedOut = useSignedOut();
+  // Whoever signs in next starts from the whole chart.
+  if (signedOut && savedFocus) setFocus(null);
   const chart = useQuery(
     api.directory.orgChart,
     signedOut ? "skip" : selectedYear === null ? {} : { year: selectedYear }
@@ -135,7 +139,7 @@ export default function OrgChartScreen() {
   };
   const openResult = (result: OrgSearchResult) => {
     setSelectedYear(result.year);
-    setFocus({ email: result.email, name: result.name, byStaff: isStaff });
+    setFocus({ email: result.email, name: result.name });
     setPicked([]);
     setSearch("");
   };
@@ -159,6 +163,8 @@ export default function OrgChartScreen() {
       }
     >
       <ReadableColumn>
+        {/* Next year's Finance Head may have no other way in: they land here with no profile this year. */}
+        {me ? <FinanceSettingsButton year={me.year} nextYearOnly /> : null}
         <View style={styles.finder}>
           <SearchField
             value={search}
