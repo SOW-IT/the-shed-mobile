@@ -187,22 +187,42 @@ it("draws no edge of a skill's area past what it hits, nor off its middle", () =
 
 /** The skills that hit one monster, or each they are aimed at, with nothing round it. */
 const ON_ONE: readonly JobSkillId[] = ["twinclaw", "tripleclaw", "clawbarrage", "doubleshot", "tripleshot", "deadeye", "piercingarrow", "rollshot", "pinningshot", "nailingshot", "scattershot", "suppressingfire", "twinstab", "triplestab", "flurry", "backstab", "assassinate", "crushingblow", "staggerblow", "rush", "stunningcharge", "juggernaut", "batteringram", "trample"];
+/** Those whose stabs and arrows are drawn bigger on a small monster: at its height or a little over, they weren't seen there. */
+const THIN: readonly JobSkillId[] = ["doubleshot", "tripleshot", "deadeye", "piercingarrow", "rollshot", "pinningshot", "nailingshot", "scattershot", "suppressingfire", "twinstab", "triplestab", "flurry", "backstab", "assassinate"];
 /** What such a skill draws on the way to its monster, not on it. */
 const ON_THE_WAY = /-(way|smoke\d|gone|dust|bow|step|ringing|fire|shield$|slab)/;
 
-it("draws nothing on a monster much bigger than it is, and no claw or cut taller, on the smallest and on a boss", () => {
+it("draws nothing on a monster much bigger than it is, and only a stab taller, on the smallest and on a boss", () => {
   const wrong: string[] = [];
   for (const skill of ON_ONE) for (const tall of [0.7, 2.4]) for (const view of through(skill, 5)) {
     // An Archer's roll is drawn where they left the ground.
     const rolls = view.effects.some((effect) => effect.kind === "trail" && effect.skill === "rollshot");
     const items = grandOf({ ...view, tallOf: () => tall }).filter((item) => /^[htz]/.test(item.key) && item.wide < 20 && !ON_THE_WAY.test(item.key) && !(rolls && item.key.startsWith("t")));
     for (const { key, art, wide, flat, stretch = 1 } of items) {
-      const most = flat ? 1.6 : /^(cut|claw)-/.test(art) ? 1 : 1.2;
+      const most = tall < 1 && THIN.includes(skill) ? 1.75 : flat ? 1.6 : /^(cut|claw)-/.test(art) ? 1 : 1.2;
       const size = wide * Math.max(1, tallerOf(art) * stretch);
       if (!(size <= most * tall)) wrong.push(`${skill} ${key} is ${size}, on one ${tall} tall`);
     }
   }
   expect(wrong).toEqual([]);
+});
+
+it("draws a stab and an arrow half as big again as a small monster, and no bigger than a boss", () => {
+  const biggest = (skill: JobSkillId, rank: number, tall: number) => Math.max(...through(skill, rank).flatMap((view) => grandOf({ ...view, tallOf: () => tall }).filter((item) => /-(hit|end)?bits\d|-cut\d/.test(item.key)).map((item) => item.wide / tall)));
+  for (const skill of THIN) {
+    expect(biggest(skill, 5, 0.7), skill).toBeGreaterThan(1.4);
+    expect(biggest(skill, 5, 0.7), skill).toBeLessThan(1.8);
+    expect(biggest(skill, 5, 2.4), skill).toBeLessThanOrEqual(1.2);
+  }
+});
+
+it("puts a lunge's cuts on a small monster, not behind the fighter who stops short of it", () => {
+  const cut = (tall: number) => {
+    const lunge: Effect = { id: 5, kind: "trail", skill: "twinstab", from: { x: 0, z: 0 }, to: { x: 2, z: 0 }, at: NOW - 200, cast: "twinstab", caster: "me" };
+    return grandOf({ ...field([lunge], { id: "me" }), monsters: [{ id: 1, kind: "slime" as const, x: 2.8, z: 0 }], tallOf: () => tall }).find((item) => item.key.endsWith("-cut0"))?.x;
+  };
+  expect(cut(0.7)).toBeGreaterThan(2.5);
+  expect(cut(2.4)).toBe(2);
 });
 
 it("sizes a shot by the monster it names, alive or as it falls, and by the closest when it names none", () => {

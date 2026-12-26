@@ -1,7 +1,7 @@
 import { isHawkSkill, isJobSkillId, JOB_SKILL_TABLE, opensAtOf, rootOf, starfall, starfallMarks, upgradeFrom, type CastSkill, type Job, type JobSkillId } from "../../../shared/plainsJobs";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { BEAM, GALE, isUltimateId, ULTIMATES, type UltimateId } from "../../../shared/plainsUltimates";
-import { across, AFTER_MS, ahead, along, around, besideMonster, clamp01, CRACKS_FILL, CRATER_FILLS, dustOut, flash, gather, groundOf, inArea, landing, letGo, LOOK, onMonster, plumes, RING_FILLS, rising, scar, scatter, sparks, split, staysMs, stones, sweepAcross, TAU, type Cast, type Painter, type Spot, type Tint } from "./grandPaint";
+import { across, AFTER_MS, ahead, along, around, besideMonster, clamp01, CRACKS_FILL, CRATER_FILLS, dustOut, flash, gather, groundOf, inArea, landing, letGo, LOOK, onMonster, plumes, RING_FILLS, rising, scar, scatter, smallness, sparks, split, staysMs, stones, sweepAcross, TAU, type Cast, type Painter, type Spot, type Tint } from "./grandPaint";
 import { shadowPlaces } from "./shadowPlaces";
 import type { BurstSkill, Effect } from "./usePlainsRoom";
 
@@ -563,6 +563,8 @@ const blinked = (paint: Painter, cast: Cast, effect: Trail, tint: "arcane" | "st
 
 /** How many times each of the Rogue's stabs cuts. */
 const STABS: Partial<Record<GrandSkill, number>> = { twinstab: 2, triplestab: 3, flurry: 5, backstab: 1, assassinate: 2 };
+/** How far short of the monster a lunge ends, in units. */
+const LUNGE_SHORT = 0.8;
 /** The Rogue's: smoke along the way, and then the cuts, or knives and shadows where a dodge ends. */
 const darted = (paint: Painter, cast: Cast, effect: Trail, skill: GrandSkill, tall: number, t: number) => {
   const { from, to } = effect;
@@ -578,19 +580,21 @@ const darted = (paint: Painter, cast: Cast, effect: Trail, skill: GrandSkill, ta
   }
   if (cutsMade > 0) {
     const big = blink ? 1.55 : 1.3;
-    const hit = onMonster(paint, cast, to, tall);
-    struck(hit, cast, "end", to, end, "shadow", big);
-    cuts(hit, cast, "cut", to, end, cutsMade, { big, gapMs: skill === "flurry" ? 60 : 80, from: skill === "backstab" ? -0.75 : 0 });
-    // The stab goes right through: blades of shadow fly on out of the monster's back.
     const heading = Math.atan2(to.x - from.x, to.z - from.z);
+    // A lunge stops short of its monster, and the fighter hid all of it there: a small one's cuts are on it.
+    const on = blink ? to : ahead(to, heading, LUNGE_SHORT * smallness(tall));
+    const hit = onMonster(paint, cast, on, tall, true);
+    struck(hit, cast, "end", on, end, "shadow", big);
+    cuts(hit, cast, "cut", on, end, cutsMade, { big, gapMs: skill === "flurry" ? 60 : 80, from: skill === "backstab" ? -0.75 : 0 });
+    // The stab goes right through: blades of shadow fly on out of the monster's back.
     const blades = 1 + paint.many(5);
     if (end >= 0) for (let n = 0; n < blades; n++) {
       const a = heading + 0.9 * ((n + 0.5) / blades - 0.5);
-      hit.lay("release", `out${n}`, { art: "cut-shadow", ...ahead(to, a, (0.9 + 1.1 * cast.might) * paint.grow(end, 240)), high: 0.45, wide: 0.6 + 0.6 * cast.might, opacity: 1 - clamp01((end - 140) / 340), turn: along(a) - Math.PI / 4 });
+      hit.lay("release", `out${n}`, { art: "cut-shadow", ...ahead(on, a, (0.9 + 1.1 * cast.might) * paint.grow(end, 240)), high: 0.45, wide: 0.6 + 0.6 * cast.might, opacity: 1 - clamp01((end - 140) / 340), turn: along(a) - Math.PI / 4 });
     }
     // Three and more leave their knives in the ground; a Flurry is a whirl of them.
-    if ((skill === "triplestab" || skill === "flurry") && end >= 0) hit.lay("release", "knives", { art: "knives-shadow", ...to, flat: true, wide: (1.4 + 1.3 * cast.might) * paint.grow(end, 260), opacity: left });
-    if (skill === "flurry" && end >= 0) hit.lay("release", "whirl", { art: "gust-shadow", ...to, flat: true, wide: 1.9 + 1.4 * cast.might, opacity: left, turn: paint.spin(-end / 70) });
+    if ((skill === "triplestab" || skill === "flurry") && end >= 0) hit.lay("release", "knives", { art: "knives-shadow", ...on, flat: true, wide: (1.4 + 1.3 * cast.might) * paint.grow(end, 260), opacity: left });
+    if (skill === "flurry" && end >= 0) hit.lay("release", "whirl", { art: "gust-shadow", ...on, flat: true, wide: 1.9 + 1.4 * cast.might, opacity: left, turn: paint.spin(-end / 70) });
     // They vanish into a puff of smoke, and are behind it.
     if (blink) for (const n of [-1, 1]) paint.lay("release", `gone${n}`, { art: "billow", x: from.x + 0.3 * n, z: from.z, high: 0.5 + 0.1 * n, wide: (0.9 + 0.5 * cast.might) * (0.6 + 0.6 * paint.grow(t, 300)), opacity: 1 - clamp01(t / 620) });
     if (skill === "assassinate" && end >= 0) {
@@ -637,7 +641,7 @@ const arrowed = (field: Painter, cast: Cast, effect: Of<"shot">, skill: GrandSki
   const nth = effect.nth ?? 0;
   const tint = gold ? "gold" : "wind";
   const big = (gold ? 1.5 : heavy ? 1.35 : 1) + 0.2 * nth;
-  const paint = onMonster(field, cast, to, tall);
+  const paint = onMonster(field, cast, to, tall, true);
   wayOf(field, "way", from, to, gold ? "streak-gold" : "streak-wind", (heavy ? 0.7 : 0.4) + 0.45 * cast.might, 1 - clamp01((t - 40) / 340));
   struck(paint, cast, "hit", to, t, tint, big);
   if (t < 0) return;

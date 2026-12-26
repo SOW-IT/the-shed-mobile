@@ -38,7 +38,7 @@ const SOME_TALL = 1.2;
 /** How far from where a skill lands its monster may be: it is knocked back as it is hit. */
 const HIT_NEAR = 4;
 /** How high the monster a skill hits is: the one it names, alive or as it falls, else the closest to where it lands. */
-const tallAt = ({ monsters = [], effects, tallOf }: Field, at: Spot, id?: number): number => {
+export const tallAt = ({ monsters = [], effects, tallOf }: Pick<Field, "monsters" | "effects" | "tallOf">, at: Spot, id?: number): number => {
   if (!tallOf) return SOME_TALL;
   const there = [...monsters, ...effects.flatMap((effect) => (effect.kind === "corpse" ? [{ id: effect.of, kind: effect.monster, x: effect.x, z: effect.z }] : []))];
   const named = id === undefined ? undefined : there.find((monster) => monster.id === id);
