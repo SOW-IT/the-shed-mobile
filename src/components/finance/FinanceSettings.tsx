@@ -137,6 +137,8 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
     removeDelegation,
   } = useAdminMutations();
   const { error, run } = useRun();
+  // Its own, shown in its card: the one at the top is off screen from there.
+  const { error: delegationError, run: runDelegation } = useRun();
   const [budgetManagerEmail, setBudgetManagerEmail] = useState<string | null>(null);
   const [delegationFrom, setDelegationFrom] = useState("");
   const [delegationTo, setDelegationTo] = useState("");
@@ -235,6 +237,7 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
       <View style={{ gap: spacing.md }}>
         <SectionTitle chip={year}>Approver delegation</SectionTitle>
         <Card>
+          <ErrorBanner message={delegationError} />
           <Muted>A delegate can approve, decline and pay for their approver this staff year.</Muted>
           {(delegations ?? []).length === 0 ? <Muted>No delegations set.</Muted> : null}
           {(delegations ?? []).map((d) => (
@@ -248,7 +251,7 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
                   title="Confirm"
                   variant="tonal"
                   onPress={() =>
-                    void run(() => addDelegation({ year, fromEmail: d.fromEmail, toEmail: d.toEmail, confirming: d.id }))
+                    void runDelegation(() => addDelegation({ year, fromEmail: d.fromEmail, toEmail: d.toEmail, confirming: d.id }))
                   }
                 />
               ) : null}
@@ -284,7 +287,7 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
                 title="Add delegation"
                 disabled={!delegationFrom || !delegationTo || delegationFrom === delegationTo}
                 onPress={() =>
-                  void run(() =>
+                  void runDelegation(() =>
                     addDelegation({ year, fromEmail: delegationFrom, toEmail: delegationTo })
                   ).then((ok) => {
                     if (ok) {
@@ -309,7 +312,10 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
         }
         confirmLabel="Remove delegation"
         onConfirm={() => {
-          if (removing) void run(() => removeDelegation({ id: removing.id }));
+          if (!removing) return;
+          // Its id may have changed while this was open.
+          const now = delegations?.find((d) => d.fromEmail === removing.fromEmail && d.toEmail === removing.toEmail);
+          void runDelegation(() => removeDelegation({ id: (now ?? removing).id }));
         }}
         onClose={() => setRemoving(null)}
       />

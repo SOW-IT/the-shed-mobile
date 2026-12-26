@@ -1,8 +1,9 @@
 import { useQuery } from "convex/react";
 import { useState } from "react";
+import { useRouter } from "expo-router";
 import { View } from "react-native";
 import { api } from "@convex/_generated/api";
-import { Muted, Select } from "@/components/ui";
+import { ConfirmDialog, Muted, Select } from "@/components/ui";
 import { spacing } from "@/theme";
 
 const KEEP = "keep";
@@ -53,5 +54,33 @@ export const DirectorStandIns = ({
         placeholder="Keep or remove them…"
       />
     </View>
+  );
+};
+
+export type StandInsLeftOnHold = { year: number; emails: string[] };
+
+/** After a save that couldn't keep some of the stand-ins the admin asked to keep. */
+export const StandInsLeftOnHoldDialog = ({
+  left,
+  nameOf,
+  onClose,
+}: {
+  left: StandInsLeftOnHold | null;
+  nameOf: (email: string) => string;
+  onClose: () => void;
+}) => {
+  const router = useRouter();
+  const names = (left?.emails ?? []).map(nameOf).join(", ");
+  return (
+    <ConfirmDialog
+      visible={left !== null}
+      title="Saved, but not every stand-in was kept"
+      message={`No ${left?.year} staff profile: ${names}. They stay on hold and can't act for the Director. Give them a profile, then confirm them in Finance settings.`}
+      destructive={false}
+      confirmLabel="Finance settings"
+      cancelLabel="Close"
+      onConfirm={() => router.push("/finance-settings")}
+      onClose={onClose}
+    />
   );
 };

@@ -2,7 +2,9 @@
 // Making someone Director who already has a stand-in in Finance settings: Save
 // waits until the admin keeps or removes it. Set without that choice, as an
 // older app does, the stand-in is on hold in Finance settings until an admin
-// confirms it. The check takes its person and their stand-in away at the end.
+// confirms it. One who can't be kept is named after the save, and removing one
+// that changed while the question was open still removes it, or says it didn't.
+// The check takes its person and their stand-in away at the end.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -20,6 +22,8 @@ const TIMEOUT_MS = 60_000;
 const ON_HOLD = "On hold until an admin confirms it.";
 // Someone only this check knows, so no other check's people change role.
 const PERSON = "stand-ins-check@sow.org.au";
+// Set as a stand-in, then taken off staff.
+const LEAVER = "stand-ins-leaver@sow.org.au";
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -50,7 +54,17 @@ const signIn = async (email) => {
     if (reply.status !== "success") throw new Error(`${path} failed: ${JSON.stringify(reply)}`);
     return reply.value;
   };
-  return { page, mutate };
+  const query = async (path, args) => {
+    const token = await page.evaluate(() => localStorage.getItem(Object.keys(localStorage).find((key) => key.startsWith("__convexAuthJWT_"))));
+    const reply = await fetch(`${backend}/api/query`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ path, args, format: "json" }),
+    }).then((r) => r.json());
+    if (reply.status !== "success") throw new Error(`${path} failed: ${JSON.stringify(reply)}`);
+    return reply.value;
+  };
+  return { page, mutate, query };
 };
 // The screenshot is the first frame that matches the one before it.
 const shot = async (page, what) => {
@@ -71,17 +85,19 @@ const choose = async (page, field, to) => {
 };
 
 let admin = null;
-let delegationId = null;
-const profile = (role) => ({
+// By person, as a stand-in's id changes when it comes off hold.
+const standIns = async () =>
+  (await admin.query("admin:listDelegations", { year: seed.year })).filter((d) => d.fromEmail === PERSON);
+const profile = (role, email = PERSON) => ({
   year: seed.year,
-  email: PERSON,
+  email,
   assignments: [role === "Staff" ? { role, department: "Data and IT" } : { role }],
 });
 try {
   admin = await signIn(seed.people.admin);
   const { page, mutate } = admin;
   await mutate("admin:setStaffProfile", profile("Staff"));
-  delegationId = await mutate("admin:addDelegation", { year: seed.year, fromEmail: PERSON, toEmail: seed.people.leader });
+  await mutate("admin:addDelegation", { year: seed.year, fromEmail: PERSON, toEmail: seed.people.leader });
 
   await page.goto(`${BASE}/admin`);
   await page.getByRole("button", { name: new RegExp(`^Edit .*${PERSON}`) }).click();
@@ -110,13 +126,55 @@ try {
   await shot(page, "on-hold");
   await button(page, "Confirm").click();
   await page.getByText(ON_HOLD).waitFor({ state: "detached" });
+
+  // Taken off hold, and so given a new id, while "Remove delegation?" is open.
+  await mutate("admin:setStaffProfile", profile("Staff"));
+  await mutate("admin:setStaffProfile", profile("Director"));
+  await page.getByText(ON_HOLD).waitFor();
+  // Not the question's own words, which go on after a colon.
+  const listedRow = page.getByText(new RegExp(`^${PERSON}\\s+→[^:]+$`));
+  const row = listedRow.locator("xpath=ancestor::*[.//*[@aria-label='Remove delegation']][1]");
+  await row.getByRole("button", { name: "Remove delegation" }).click();
+  await page.getByText("Remove delegation?", { exact: true }).waitFor();
+  await mutate("admin:setStaffProfile", profile("Staff"));
+  await page.getByText(ON_HOLD).waitFor({ state: "detached" });
+  await button(page, "Remove delegation").last().click();
+  await listedRow.waitFor({ state: "detached" });
+  expect("a stand-in that changed while the question was open is still there", (await standIns()).length === 0);
+
+  // Removed by someone else while it's open: the admin is told.
+  await mutate("admin:addDelegation", { year: seed.year, fromEmail: PERSON, toEmail: seed.people.leader });
+  await row.getByRole("button", { name: "Remove delegation" }).click();
+  await page.getByText("Remove delegation?", { exact: true }).waitFor();
+  await mutate("admin:removeDelegation", { id: (await standIns())[0].id });
+  await listedRow.waitFor({ state: "detached" });
+  await button(page, "Remove delegation").last().click();
+  const nothingRemoved = page.getByText(/so nothing was removed/);
+  expect("the admin isn't told nothing was removed", await shown(nothingRemoved));
+  await nothingRemoved.scrollIntoViewIfNeeded();
+  await shot(page, "nothing-removed");
+
+  // Kept, but one has no profile that year.
+  await mutate("admin:setStaffProfile", profile("Staff", LEAVER));
+  await mutate("admin:addDelegation", { year: seed.year, fromEmail: PERSON, toEmail: LEAVER });
+  await mutate("admin:removeStaffProfile", { year: seed.year, email: LEAVER });
+  await page.goto(`${BASE}/admin`);
+  await page.getByRole("button", { name: new RegExp(`^Edit .*${PERSON}`) }).click();
+  await choose(page, "Role", "Director");
+  await choose(page, "Stand-ins", "Keep them");
+  await button(page, "Save").click();
+  expect("the admin isn't told who stays on hold", await shown(page.getByText(new RegExp(`staff profile: ${LEAVER}\\. They stay on hold`))));
+  await shot(page, "left-on-hold");
+  await button(page, "Finance settings").last().click();
+  expect("the one with no profile isn't on hold", await shown(page.getByText(ON_HOLD)));
 } catch (error) {
   failures.push(failureLine(error));
   if (admin) await shot(admin.page, "failed").catch(() => {});
 } finally {
   if (admin) {
     const undo = async (path, args) => admin.mutate(path, args).catch((error) => failures.push(failureLine(error)));
-    if (delegationId) await undo("admin:removeDelegation", { id: delegationId });
+    for (const { id } of await standIns().catch(() => [])) await undo("admin:removeDelegation", { id });
+    await undo("admin:removeStaffProfile", { year: seed.year, email: LEAVER });
     await undo("admin:removeStaffProfile", { year: seed.year, email: PERSON });
   }
   await browser.close();

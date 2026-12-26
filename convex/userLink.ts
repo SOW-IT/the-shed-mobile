@@ -7,7 +7,7 @@ import { internalMutation, MutationCtx } from "./_generated/server";
 import { walletOf } from "./coins";
 import { animalsOf, buildingsOf, farmOf } from "./farmData";
 import { dropOwnReport, dropReport } from "./guessDecks";
-import { getApprovers, isOrgEmail, setStandInsOnHold } from "./model";
+import { getApprovers, isOrgEmail, setStandInsOnHold, takeStandInOffHold } from "./model";
 import { refreshSearchText, staffSearchText } from "./orgSearch";
 
 /**
@@ -134,7 +134,7 @@ async function rekeyEmail(ctx: MutationCtx, oldEmail: string, newEmail: string) 
     if (nextFrom === nextTo || same) {
       // Of two that become one, a confirmed one counts.
       if (same?.awaitingAdmin && !delegation.awaitingAdmin) {
-        await ctx.db.patch("approverDelegations", same._id, { awaitingAdmin: undefined });
+        await takeStandInOffHold(ctx, same);
       }
       await ctx.db.delete("approverDelegations", delegation._id);
     } else {
