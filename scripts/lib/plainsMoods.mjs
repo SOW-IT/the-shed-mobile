@@ -94,6 +94,24 @@ export const LOOKS = {
     air: "spray",
     mote: ["#fff0dc", "#ffcf9c"], many: 1.5, wide: 0.8,
   },
+  highlandMorning: {
+    prefix: "highlands-",
+    fields: {
+      "field-highlands-1": {},
+      "field-highlands-2": { haze: 0.42, air: "#dcecf0", sunny: ["rgba(255,244,196,0.5)", "rgba(40,80,130,0.36)"] },
+      "field-highlands-3": { grade: 0.24, air: "#ffe4b4", ramp: ["#54502c", "#c0a648", "#fff2ba"], sunny: ["rgba(255,196,96,0.68)", "rgba(110,64,40,0.34)"] },
+    },
+    glowOwn: 0.55,
+    ground: { grade: 0.14, dim: 0.99, quiet: 0.1, haze: 0.32, ramp: ["#3f6436", "#a5bd58", "#fbffd0"], air: "#eaf5dc", warm: "#ffd98a", keep: 0.05, warmFrom: 150, gateFrom: 256, ice: 0, from: 0.2, bend: 1.2, rich: 1.2, sunny: ["rgba(255,236,150,0.6)", "rgba(50,90,120,0.3)"] },
+    sprite: { rim: 0.82, cool: 0.18, shade: "#4c6c70", sun: "#fff0b8" },
+    standing: ["deer", "boar", "hawk", "hawk-flying", "bull", "giant-bull"],
+    dying: ["deer-dying", "boar-dying", "hawk-dying", "bull-dying", "giant-bull-dying"],
+    big: { "giant-bull": 384, "giant-bull-dying": 384 },
+    trees: ["tree-pine", "tree-round"],
+    treeCool: 0.18,
+    air: "mist",
+    mote: ["#ffffff", "#eef6ee"],
+  },
   // The Blossom Terraces, a time of day each.
   springMorning: {
     prefix: "terraces1-",
