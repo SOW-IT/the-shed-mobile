@@ -229,6 +229,10 @@ const raisedWithOnly = (ctx: Ctx, email: string) =>
 /** Whether an email is enough to say whose something is. */
 const canGoByEmail = async (ctx: Ctx, email: string) => (await accountsWith(ctx, email)) < 2;
 
+/** Whether one with no account recorded is certain to be this account's. */
+const canBeFrom = async (ctx: Ctx, g: Grievance, email: string, account: Doc<"users"> | null) =>
+  (account === null || account._creationTime <= g._creationTime) && (await canGoByEmail(ctx, email));
+
 /** The notices to whoever raised it. A handler can have some of the team's about the same one. */
 const noticesToRaiser = async (ctx: MutationCtx, email: string, grievanceId: Id<"grievances">) =>
   (
@@ -260,6 +264,12 @@ export async function moveTeamNotices(ctx: MutationCtx, from: string, to: string
   }
 }
 
+/** For one where it isn't certain whose it is: only the team keeps it. */
+async function leaveWithTeam(ctx: MutationCtx, g: Grievance) {
+  await keepBackNotices(ctx, g);
+  await ctx.db.patch("grievances", g._id, { accountEmail: undefined, keptUpdates: undefined });
+}
+
 /** Runs `settle` on each, which has to take it out of `next`'s range. */
 async function settleEach(next: () => Promise<Grievance | null>, settle: (g: Grievance) => Promise<void>) {
   for (let g = await next(); g; g = await next()) await settle(g);
@@ -270,23 +280,29 @@ async function settleEach(next: () => Promise<Grievance | null>, settle: (g: Gri
  * account's own to its email. `oldEmails` are those its staff profiles had until now. Reads only what has to change.
  */
 export async function settleGrievances(ctx: MutationCtx, userId: Id<"users">, email: string, oldEmails: string[]) {
-  const isTheirs = (g: Grievance) => ctx.db.patch("grievances", g._id, { raisedBy: userId });
+  const account = await ctx.db.get("users", userId);
   for (const old of oldEmails) {
-    const shared = (await accountsWith(ctx, old)) > 0;
+    const vacated = (await accountsWith(ctx, old)) === 0;
     await settleEach(
       () => raisedWithOnly(ctx, old).first(),
       async (g) => {
-        if (!shared) return await isTheirs(g);
-        // Not certain whose it is, so only the team keeps it.
-        await keepBackNotices(ctx, g);
-        await ctx.db.patch("grievances", g._id, { accountEmail: undefined, keptUpdates: undefined });
+        if (vacated && (await canBeFrom(ctx, g, old, account))) {
+          await ctx.db.patch("grievances", g._id, { raisedBy: userId });
+        } else await leaveWithTeam(ctx, g);
       }
     );
   }
 
-  const alone = (await accountsWith(ctx, email)) === 1;
-  if (alone) await settleEach(() => raisedWithOnly(ctx, email).first(), isTheirs);
-  else {
+  const alone = await canGoByEmail(ctx, email);
+  if (alone) {
+    await settleEach(
+      () => raisedWithOnly(ctx, email).first(),
+      async (g) => {
+        if (await canBeFrom(ctx, g, email, account)) await ctx.db.patch("grievances", g._id, { raisedBy: userId });
+        else await leaveWithTeam(ctx, g);
+      }
+    );
+  } else {
     for await (const g of ctx.db
       .query("grievances")
       .withIndex("by_accountEmail_and_raisedBy", (q) => q.eq("accountEmail", email))) {
@@ -554,7 +570,7 @@ export const close = mutation({
  * Deletes the grievances this account raised, open or closed, each with its history and everyone's notifications
  * about it. At most `batch` rows a pass; says whether more may be left. One they only look after is someone else's
  * and stays, still assigned to them as when a handler leaves the team, until the team passes it on. One sent signed
- * out stays too: anyone could have typed that email.
+ * out stays too: anyone could have typed that email. So does one where it isn't certain whose it is, with the team.
  */
 export const forgetGrievancesOf = async (
   ctx: MutationCtx,
@@ -563,9 +579,15 @@ export const forgetGrievancesOf = async (
   batch: number
 ): Promise<boolean> => {
   let left = batch;
+  const account = await ctx.db.get("users", userId);
   while (left > 0) {
     const g = (await raisedByAccount(ctx, userId).first()) ?? (email ? await raisedWithOnly(ctx, email).first() : null);
     if (!g) return false;
+    if (!g.raisedBy && email && !(await canBeFrom(ctx, g, email, account))) {
+      await leaveWithTeam(ctx, g);
+      left--;
+      continue;
+    }
     const events = await ctx.db
       .query("grievanceEvents")
       .withIndex("by_grievance", (q) => q.eq("grievanceId", g._id))
@@ -681,7 +703,9 @@ export const mine = query({
     const user = await optionalUser(ctx);
     const rows = [
       ...(user ? await raisedByAccount(ctx, user._id).order("desc").take(LIST_LIMIT) : []),
-      ...((await canGoByEmail(ctx, email)) ? await raisedWithOnly(ctx, email).order("desc").take(LIST_LIMIT) : []),
+      ...((await canGoByEmail(ctx, email)) ? await raisedWithOnly(ctx, email).order("desc").take(LIST_LIMIT) : []).filter(
+        (g) => !user || user._creationTime <= g._creationTime
+      ),
     ]
       .sort((a, b) => b._creationTime - a._creationTime)
       .slice(0, LIST_LIMIT);
@@ -768,9 +792,10 @@ export const get = query({
     const g = id ? await ctx.db.get("grievances", id) : null;
     if (!g) return null;
     const isHandler = (await viewingAsHandler(ctx)) !== null;
+    const user = await optionalUser(ctx);
     const isTheirs = g.raisedBy
-      ? g.raisedBy === (await optionalUser(ctx))?._id
-      : g.accountEmail === email && (await canGoByEmail(ctx, email));
+      ? g.raisedBy === user?._id
+      : g.accountEmail === email && (await canBeFrom(ctx, g, email, user));
     if (!isHandler && !isTheirs) return null;
     const open = isOpenGrievance(g.status);
     const { ref, ...rest } = withoutUpkeep(g);
