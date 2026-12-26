@@ -29,6 +29,7 @@ import {
   ErrorBanner,
   errorMessage,
   Field,
+  isUnsaved,
   LoadingState,
   Select,
   Sheet,
@@ -219,6 +220,11 @@ export function EditMemberSheet({
     (!isStaffOverlay && churchId !== (row.churchId ?? null));
   const dirty = !memberId || memberChanged || notesChanged;
 
+  const newMember = { ...EMPTY_MEMBER, name: capitalizeMemberName(prefillName ?? "") };
+  const unsaved = memberId
+    ? Boolean(row) && (memberChanged || notesChanged)
+    : isUnsaved({ name, email, personalEmail, metadata, churchId }, newMember);
+
   const markRole = (roleFieldId: string, mark: MarkedRole | null) =>
     setMetadata((prev) => {
       const next = { ...prev };
@@ -306,6 +312,7 @@ export function EditMemberSheet({
       visible={visible}
       onClose={onClose}
       title={memberId ? "Edit member" : "New member"}
+      unsaved={!submitting && unsaved}
       headerRight={
         memberId && !loading && !gone ? (
           <View style={styles.headerActions}>

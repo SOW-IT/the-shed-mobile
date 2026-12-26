@@ -83,6 +83,7 @@ try {
 
   // Take the entry off again, so a repeat finds the calendar as this one did.
   await button("Cancel").click();
+  await button("Discard").click();
   await nameField.waitFor({ state: "hidden" });
   await page.getByRole("button", { name: new RegExp(FIRST) }).last().click();
   await button("Delete").click();

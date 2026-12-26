@@ -20,13 +20,15 @@ import {
   ErrorBanner,
   errorMessage,
   Field,
+  isUnsaved,
   Muted,
   OptionSheet,
   Row,
   SearchField,
+  Sheet,
+  SheetCloseBtn,
   WarningBanner,
 } from "@/components/ui";
-import { useRestartHold } from "@/hooks/useRestartHold";
 import { durations, radius, spacing, typography, useAppTheme } from "@/theme";
 
 type Candidates = NonNullable<FunctionReturnType<typeof api.mentoring.candidates>>;
@@ -323,8 +325,6 @@ export const ExternalMentorSheet = ({
     onClose();
   };
 
-  useRestartHold(visible);
-
   const submit = async () => {
     setSaving(true);
     setError(null);
@@ -348,13 +348,14 @@ export const ExternalMentorSheet = ({
 
   return (
     <>
-      <OptionSheet
+      <Sheet
         visible={visible && !confirmingDelete}
         title={editing ? "Edit external mentor" : "New external mentor"}
         onClose={close}
+        unsaved={!saving && isUnsaved(draft, draftOf(editing))}
         footer={
           <Row spread>
-            <Btn title="Cancel" variant="ghost" onPress={close} />
+            <SheetCloseBtn title="Cancel" />
             <Btn title="Save" loading={saving} disabled={!ready} onPress={() => void submit()} />
           </Row>
         }
@@ -409,7 +410,7 @@ export const ExternalMentorSheet = ({
             />
           </View>
         ) : null}
-      </OptionSheet>
+      </Sheet>
       <ConfirmDialog
         visible={confirmShown}
         title={`Delete ${editing?.name ?? ""}?`}

@@ -17,11 +17,13 @@ import {
   ErrorBanner,
   errorMessage,
   Field,
+  isUnsaved,
   LoadingState,
   Muted,
   OptionRow,
   SectionTitle,
   Sheet,
+  useUnsavedInSheet,
 } from "@/components/ui";
 import { useMinuteTick } from "@/hooks/useMinuteTick";
 import { spacing } from "@/theme";
@@ -44,6 +46,8 @@ const RequestAbsenceForm = ({ onSent }: { onSent: () => void }) => {
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  useUnsavedInSheet(!saving && isUnsaved({ choice, otherPicked, reason }, { choice: null, otherPicked: false, reason: "" }));
 
   if (viewer === undefined || options === undefined) return <LoadingState />;
   if (!viewer?.canRequest || !options) {

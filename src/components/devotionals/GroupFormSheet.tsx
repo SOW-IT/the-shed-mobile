@@ -1,5 +1,5 @@
 import { DateInput } from "@/components/DateInputs";
-import { Btn, ErrorBanner, Field, Muted, Sheet, errorMessage } from "@/components/ui";
+import { Btn, ErrorBanner, Field, Muted, Sheet, errorMessage, isUnsaved, useUnsavedInSheet } from "@/components/ui";
 import { spokenState } from "@/components/ui/spokenState";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -52,6 +52,9 @@ const GroupFormBody = ({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const [opened] = useState({ name, startDate, endDate, sharingLevel });
+  useUnsavedInSheet(!saving && isUnsaved({ name, startDate, endDate, sharingLevel }, opened));
 
   const handleSave = async () => {
     const checked = validateGroupInput({ name, startDate, endDate, sharingLevel });

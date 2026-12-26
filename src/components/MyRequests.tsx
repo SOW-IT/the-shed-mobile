@@ -33,6 +33,8 @@ import {
   currencyText,
   ACCOUNT_NUMBER_MAX_LENGTH,
   BSB_LENGTH,
+  isUnsaved,
+  SheetCloseBtn,
   SHORT_BSB,
   digitsOnly,
   sumAmounts,
@@ -194,6 +196,8 @@ const NewRequestSheet = ({
       visible={visible}
       onClose={onClose}
       title="New request"
+      unsaved={(!submitting || edited) && isUnsaved({ description, amount }, { description: prefill?.description ?? "", amount: prefill?.amount ?? "" })}
+      keepsDraft
       footer={
         <View style={{ gap: spacing.sm }}>
           <SavingOffline saving={submitting && !edited} />
@@ -305,6 +309,15 @@ const emptyRecipient = (): DraftRecipient => ({
   saveAccount: true,
 });
 
+const BLANK_ACCOUNT = { accountName: "", bsb: "", accountNumber: "" };
+const typedReceipt = ({ accountName, bsb, accountNumber, amount, files }: Omit<DraftRecipient, "id" | "saveAccount">) => ({
+  accountName,
+  bsb,
+  accountNumber,
+  amount,
+  files: files.map((file) => file.storageId),
+});
+
 type SavedAccount = {
   id: Id<"savedBankAccounts">;
   accountName: string;
@@ -410,6 +423,7 @@ const ReceiptSheet = ({
   const savedAccounts = useQuery(api.bankAccounts.listMine, {});
   const forgetAccount = useMutation(api.bankAccounts.remove);
   const [recipients, setRecipients] = useState<DraftRecipient[]>([emptyRecipient()]);
+  const [openedAccount, setOpenedAccount] = useState(BLANK_ACCOUNT);
   const [uploading, setUploading] = useState(false);
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
@@ -434,14 +448,14 @@ const ReceiptSheet = ({
       first.accountNumber === "";
     if (!isDefault) return;
     const preferred = savedAccounts.find((a) => a.preferred) ?? savedAccounts[0];
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- auto-fill on open/load
-    setRecipients([{
-      ...first,
+    const account = {
       accountName: preferred.accountName,
       bsb: preferred.bsb,
       accountNumber: preferred.accountNumber,
-      saveAccount: false,
-    }]);
+    };
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- auto-fill on open/load
+    setOpenedAccount(account);
+    setRecipients([{ ...first, ...account, saveAccount: false }]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- fills in the saved account when the request or accounts load; rerunning on every edit would refill a field the user cleared
   }, [request?._id, savedAccounts]);
 
@@ -450,6 +464,7 @@ const ReceiptSheet = ({
     filledFor.current = null;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset draft on close
     setRecipients([emptyRecipient()]);
+    setOpenedAccount(BLANK_ACCOUNT);
     setError(null);
     setUploading(false);
     setSending(false);
@@ -657,11 +672,15 @@ const ReceiptSheet = ({
     0
   );
 
+  const unsaved =
+    uploading || isUnsaved(recipients.map(typedReceipt), [typedReceipt({ ...openedAccount, amount: "", files: [] })]);
+
   return (
     <Sheet
       visible={request !== null}
       onClose={onClose}
       title="Submit receipt"
+      unsaved={!sending && unsaved}
       footer={
         <View style={{ gap: spacing.sm }}>
           <SavingOffline saving={sending} />
@@ -671,7 +690,7 @@ const ReceiptSheet = ({
             disabled={uploading || !complete}
             loading={sending}
           />
-          <Btn title="Cancel" variant="ghost" onPress={onClose} />
+          <SheetCloseBtn title="Cancel" />
         </View>
       }
     >

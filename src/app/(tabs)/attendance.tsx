@@ -20,6 +20,7 @@ import { SettingsTab } from "@/components/attendance/SettingsTab";
 import { TwigAbsencesSheet, type AbsencesStart } from "@/components/attendance/TwigAbsences";
 import {
   ConfirmDialog,
+  DiscardDialog,
   FooterAction,
   FooterIconActions,
   LoadingState,
@@ -371,21 +372,17 @@ export default function AttendanceScreen() {
         onConfirm={metaSave.save}
         onClose={() => setConfirmSaveMeta(false)}
       />
-      <ConfirmDialog
+      <DiscardDialog
         visible={confirmRevertTags}
-        title="Discard changes?"
         message="Your unsaved tag changes will be lost."
-        confirmLabel="Discard changes"
-        onConfirm={tagsSave.revert}
-        onClose={() => setConfirmRevertTags(false)}
+        onDiscard={tagsSave.revert}
+        onKeep={() => setConfirmRevertTags(false)}
       />
-      <ConfirmDialog
+      <DiscardDialog
         visible={confirmRevertMeta}
-        title="Discard changes?"
         message="Your unsaved metadata changes will be lost."
-        confirmLabel="Discard changes"
-        onConfirm={metaSave.revert}
-        onClose={() => setConfirmRevertMeta(false)}
+        onDiscard={metaSave.revert}
+        onKeep={() => setConfirmRevertMeta(false)}
       />
     </>
   );

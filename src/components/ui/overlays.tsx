@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { usePreventRemove } from "expo-router";
+import { createContext, ReactNode, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Keyboard,
@@ -16,7 +17,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { typedMatches } from "../../../shared/typedConfirm";
 import { useRestartHold } from "@/hooks/useRestartHold";
-import { spacing, typography, useAppTheme } from "@/theme";
+import { durations, spacing, typography, useAppTheme } from "@/theme";
 import { Btn } from "./buttons";
 import { Field, OptionSheet } from "./forms";
 import { useRegisterModal } from "./modalPresence";
@@ -50,6 +51,7 @@ export const ConfirmDialog = ({
   requireText,
   onConfirm,
   onClose,
+  children,
 }: {
   visible: boolean;
   title: string;
@@ -60,6 +62,7 @@ export const ConfirmDialog = ({
   requireText?: string;
   onConfirm: () => void;
   onClose: () => void;
+  children?: ReactNode;
 }) => {
   const [input, setInput] = useState("");
   useEffect(() => {
@@ -75,6 +78,7 @@ export const ConfirmDialog = ({
     <OptionSheet
       visible={visible}
       title={title}
+      accessibilityLabel={title}
       onClose={close}
       contentStyle={styles.confirmContent}
       footer={
@@ -108,8 +112,135 @@ export const ConfirmDialog = ({
           />
         </>
       )}
+      {children}
     </OptionSheet>
   );
+};
+
+const ReturnFocus = () => {
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const focused = document.activeElement;
+    return () => {
+      if (focused instanceof HTMLElement && focused.isConnected) focused.focus();
+    };
+  }, []);
+  return null;
+};
+
+export const DiscardDialog = ({
+  visible,
+  message = "What you changed here isn't saved.",
+  onDiscard,
+  onKeep,
+}: {
+  visible: boolean;
+  message?: string;
+  onDiscard: () => void;
+  onKeep: () => void;
+}) => (
+  <ConfirmDialog
+    visible={visible}
+    title="Discard changes?"
+    message={message}
+    confirmLabel="Discard"
+    cancelLabel="Keep editing"
+    onConfirm={onDiscard}
+    onClose={onKeep}
+  >
+    <ReturnFocus />
+  </ConfirmDialog>
+);
+
+const SheetContext = createContext<{
+  close: () => void;
+  setUnsaved: (unsaved: boolean) => void;
+  setNestedUnsaved: (unsaved: boolean) => void;
+} | null>(null);
+
+export const useUnsavedInSheet = (unsaved: boolean) => {
+  const setUnsaved = use(SheetContext)?.setUnsaved;
+  useLayoutEffect(() => {
+    setUnsaved?.(unsaved);
+    return () => setUnsaved?.(false);
+  }, [setUnsaved, unsaved]);
+};
+
+export const SheetCloseBtn = ({ title }: { title: string }) => {
+  const sheet = use(SheetContext);
+  return <Btn title={title} variant="ghost" onPress={() => sheet?.close()} />;
+};
+
+const BrowserBackGuard = ({ onBack }: { onBack: (goBack: () => void) => void }) => {
+  usePreventRemove(true, ({ repeat }) => onBack(repeat));
+  return null;
+};
+
+const useAskBeforeDiscarding = ({
+  visible,
+  unsaved,
+  keepsDraft,
+  onClose,
+}: {
+  visible: boolean;
+  unsaved: boolean;
+  keepsDraft: boolean;
+  onClose: () => void;
+}) => {
+  const [asking, setAsking] = useState(false);
+  const [unsavedInside, setUnsaved] = useState(false);
+  const [nestedUnsaved, setNestedUnsaved] = useState(false);
+  const goBack = useRef<(() => void) | null>(null);
+  const typingIn = useRef<ReturnType<typeof TextInput.State.currentlyFocusedInput>>(null);
+  if (asking && !visible) setAsking(false);
+  const anyUnsaved = visible && (unsaved || unsavedInside);
+  const outerSheet = use(SheetContext);
+  useLayoutEffect(() => {
+    outerSheet?.setNestedUnsaved(anyUnsaved);
+    return () => outerSheet?.setNestedUnsaved(false);
+  }, [outerSheet, anyUnsaved]);
+  const ask = (back: (() => void) | null) => {
+    goBack.current = back;
+    if (Platform.OS !== "web" && !asking) {
+      typingIn.current = Keyboard.isVisible() ? TextInput.State.currentlyFocusedInput() : null;
+      Keyboard.dismiss();
+    }
+    setAsking(true);
+  };
+  const keepEditing = () => {
+    setAsking(false);
+    const input = typingIn.current;
+    typingIn.current = null;
+    if (input) setTimeout(() => input.focus(), durations.sheetHandoff);
+  };
+  const requestClose = () => {
+    if (!anyUnsaved || keepsDraft) {
+      onClose();
+      return true;
+    }
+    ask(null);
+    return false;
+  };
+  const latestRequest = useRef(requestClose);
+  useLayoutEffect(() => {
+    latestRequest.current = requestClose;
+  });
+  const context = useMemo(() => ({ close: () => void latestRequest.current(), setUnsaved, setNestedUnsaved }), []);
+  const question = (
+    <>
+      {Platform.OS === "web" && anyUnsaved && !nestedUnsaved ? <BrowserBackGuard onBack={ask} /> : null}
+      <DiscardDialog
+        visible={asking && visible}
+        onDiscard={() => {
+          typingIn.current = null;
+          onClose();
+          goBack.current?.();
+        }}
+        onKeep={keepEditing}
+      />
+    </>
+  );
+  return { requestClose, context, question };
 };
 
 export const Sheet = ({
@@ -123,6 +254,8 @@ export const Sheet = ({
   stickToBottom = false,
   keyboardAnchor = "center",
   onShow,
+  unsaved = false,
+  keepsDraft = false,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -135,13 +268,16 @@ export const Sheet = ({
   keyboardAnchor?: "center" | "bottom";
   // See FastModal's onShow.
   onShow?: () => void;
+  unsaved?: boolean;
+  keepsDraft?: boolean;
 }) => {
   const t = useAppTheme();
   const insets = useSafeAreaInsets();
   useRegisterModal(visible);
   // Most sheets hold something being typed or picked, which an update's restart would wipe.
   useRestartHold(visible);
-  const swipe = useSwipeToClose(visible, onClose);
+  const { requestClose, context, question } = useAskBeforeDiscarding({ visible, unsaved, keepsDraft, onClose });
+  const swipe = useSwipeToClose(visible, requestClose);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   useEffect(() => {
     if (Platform.OS !== "ios" || !visible) return;
@@ -229,7 +365,7 @@ export const Sheet = ({
             that keep the header where it was (as IconButton does). */}
         <Pressable
           hitSlop={8}
-          onPress={onClose}
+          onPress={requestClose}
           accessibilityRole="button"
           accessibilityLabel="Close"
           testID="sheet-close"
@@ -244,12 +380,12 @@ export const Sheet = ({
 
   const bodyStyle = [styles.sheetContent, !hasFooter && { paddingBottom: spacing.lg }];
 
-  return (
-    <FastModal visible={visible} onRequestClose={onClose} onShow={onShow}>
+  const modal = (
+    <FastModal visible={visible} onRequestClose={requestClose} onShow={onShow}>
       <View style={{ flex: 1 }}>
         <Pressable
           style={[StyleSheet.absoluteFill, { backgroundColor: t.overlay }]}
-          onPress={onClose}
+          onPress={requestClose}
           accessibilityRole="button"
           accessibilityLabel="Close"
         />
@@ -309,8 +445,10 @@ export const Sheet = ({
           </Animated.View>
         </KeyboardFrame>
       </View>
+      {question}
     </FastModal>
   );
+  return <SheetContext value={context}>{modal}</SheetContext>;
   /* eslint-enable react-hooks/refs */
 };
 
