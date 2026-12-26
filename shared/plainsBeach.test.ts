@@ -208,20 +208,19 @@ describe("The Beach 1 and 2, a side road off The Forest 1 (Daniel, 7 Dec: the be
     expect(still).toBeGreaterThan(crab.xs.length * 0.2);
   });
 
-  test("three quests on each beach signpost, two kinds each, each after the one before, with more to beat and more coins", () => {
+  test("three quests on each beach signpost, two kinds each, each after the one before, with more to beat and no coins", () => {
     for (const map of ["beach1", "beach2"] as const satisfies readonly PlainsMap[]) {
       const ids = questsOn(map);
       expect(ids.length).toBe(3);
       expect(questBefore(ids[0])).toBeNull();
       for (let i = 1; i < ids.length; i++) {
         expect(questBefore(ids[i])).toBe(ids[i - 1]);
-        expect(QUESTS[ids[i]].coins).toBeGreaterThanOrEqual(QUESTS[ids[i - 1]].coins);
         for (const [kind, count] of questTargets(ids[i])) expect(count).toBeGreaterThan((questTargets(ids[i - 1]).find(([k]) => k === kind)?.[1] ?? Infinity));
       }
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
-    expect(questsOn("beach1").map((id) => QUESTS[id].coins)).toEqual([1, 1, 2]);
-    expect(questsOn("beach2").map((id) => QUESTS[id].coins)).toEqual([1, 2, 2]);
+    expect(questsOn("beach1").map((id) => QUESTS[id].coins)).toEqual([0, 0, 0]);
+    expect(questsOn("beach2").map((id) => QUESTS[id].coins)).toEqual([0, 0, 0]);
     expect(questGoal("pinch-and-oink")).toBe("Beat 10 crabs and 5 pigs in The Beach 1");
     expect(questGoal("shore-thing")).toBe("Beat 32 ribboned pigs and 16 lobsters in The Beach 2");
   });

@@ -68,6 +68,8 @@ const questCoinSpread = (id: QuestId) => {
   return Math.max(1, Math.floor((cut(id) * before) / ladder));
 };
 
+const paidAfter23Dec = (id: QuestId) => questCoinCut(questCoinSpread(id));
+
 /** Each quest's coins before 10 Dec, after that cut (Math.floor(before * 0.7)), and after 15 Dec's (questCoinCut). */
 const QUEST_COINS: Record<string, readonly [before10Dec: number, before15Dec: number, after15Dec: number]> = {
   "snail-trouble": [1, 0, 0],
@@ -199,7 +201,7 @@ const QUEST_COINS: Record<string, readonly [before10Dec: number, before15Dec: nu
   "festival-night": [22, 15, 10],
 };
 
-describe("Plains coins (Daniel, 10, 15 and 23 Dec 2026)", () => {
+describe("Plains coins (Daniel, 10, 15, 23 and 27 Dec 2026)", () => {
   test("spoils sell for 1 coin on maps whose band starts under Lv. 30, and 2 from Lv. 30", () => {
     for (const map of PLAINS_MAPS) {
       const drop = AREA_DROP[map];
@@ -260,14 +262,25 @@ describe("Plains coins (Daniel, 10, 15 and 23 Dec 2026)", () => {
     expect(questCoinCut(17)).toBe(11);
   });
 
-  test("23 Dec: every quest pays 70% of what it paid after 15 Dec, rounded down, at least 1, and the class quest too", () => {
-    for (const id of QUEST_IDS) expect(QUESTS[id].coins, id).toBe(questCoinCut(questCoinSpread(id)));
-    // Every paying quest is cut, but for the four that paid 1 and so stay at 1.
-    expect(QUEST_IDS.filter((id) => QUESTS[id].coins > 0 && QUESTS[id].coins >= questCoinSpread(id))).toEqual(["more-snail-trouble", "still-feeling-blue", "still-stumped", "snail-season"]);
-    expect(QUEST_IDS.filter((id) => QUESTS[id].coins === 0)).toEqual(["snail-trouble", "feeling-blue", "stumped"]);
-    // 580 before.
-    expect(QUEST_IDS.reduce((sum, id) => sum + QUESTS[id].coins, 0)).toBe(461);
-    expect(CLASS_QUEST_COINS).toBe(questCoinCut(11));
-    expect(CLASS_QUEST_COINS).toBe(7);
+  test("23 Dec: every quest paid 70% of what it paid after 15 Dec, rounded down, at least 1, and the class quest too", () => {
+    expect(QUEST_IDS.reduce((sum, id) => sum + paidAfter23Dec(id), 0)).toBe(461);
+    expect(questCoinCut(11)).toBe(7);
+  });
+
+  test("27 Dec: quests pay 40% of that, rounded down, and none on maps that start by The Mountains 3's first level", () => {
+    const mountainsReach = PLAINS.mountains3.recommended[0];
+    const freeMaps = PLAINS_MAPS.filter((map) => questsOn(map).length > 0 && PLAINS[map].recommended[0] <= mountainsReach);
+    expect(freeMaps).toEqual([
+      "plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3",
+      "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "terraces1", "terraces2", "terraces3", "terraces4",
+    ]);
+    for (const id of QUEST_IDS) {
+      const expected = freeMaps.includes(QUESTS[id].map) ? 0 : Math.floor((4 * paidAfter23Dec(id)) / 10);
+      expect(QUESTS[id].coins, id).toBe(expected);
+      if (!freeMaps.includes(QUESTS[id].map)) expect(QUESTS[id].coins, id).toBeGreaterThan(0);
+    }
+    expect(QUEST_IDS.reduce((sum, id) => sum + QUESTS[id].coins, 0)).toBe(84);
+    expect(CLASS_QUEST_COINS).toBe(Math.floor(7 * 0.4));
+    expect(CLASS_QUEST_COINS).toBe(2);
   });
 });

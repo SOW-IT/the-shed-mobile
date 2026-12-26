@@ -538,9 +538,9 @@ describe("Lost luggage asks for the suitcase mimic", () => {
   const OLD_GOAL = { "rust-centipede": 10, "clockwork-porter": 6, "fuse-sprite": 3 };
   const killsAfter = (quest: Parameters<typeof questReady>[1], killsBy: Record<string, number>) => questsAfterKills({ "lost-luggage": quest }, killsBy, undefined, "metro4");
 
-  test("three kinds, as its neighbours ask, still 19 kills: 8 centipedes, 6 mimics and 5 porters; the same 10 coins and EXP, and the other two quests as they were", () => {
+  test("three kinds, as its neighbours ask, still 19 kills: 8 centipedes, 6 mimics and 5 porters; 4 coins, the same EXP, and the other two quests as they were", () => {
     expect(QUESTS["lost-luggage"].goal).toEqual({ "rust-centipede": 8, "suitcase-mimic": 6, "clockwork-porter": 5 });
-    expect([questCount("lost-luggage"), QUESTS["lost-luggage"].coins, questExp("lost-luggage")]).toEqual([19, 10, 255075]);
+    expect([questCount("lost-luggage"), QUESTS["lost-luggage"].coins, questExp("lost-luggage")]).toEqual([19, 4, 255075]);
     expect(QUESTS["blown-fuse"].goal).toEqual({ "rust-centipede": 20, "clockwork-porter": 12, "fuse-sprite": 6 });
     expect(QUESTS["end-of-the-road"].goal).toEqual({ "rust-centipede": 32, "clockwork-porter": 20, "fuse-sprite": 10 });
     expect(questGoal("lost-luggage")).toBe("Beat 8 rust centipedes, 6 suitcase mimics and 5 clockwork porters in The Metro 4");
