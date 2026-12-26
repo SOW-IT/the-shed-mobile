@@ -65,7 +65,8 @@ const CANARY_AREA = "home";
 // Measured: each check's median of its newest 10 passing runs in 81 check jobs on 25 Dec 2026, on a build with two sets side by side (1352 rows), from the jobs' logs.
 export const CHECK_SECONDS = {
   "plains-giant-bull": 169, "plains-giant-monkey": 143, "plains-crystal-spider": 142, "spot-on": 139,
-  "plains-great-yeti": 136, beat: 130, "plains-golem-king": 129, mahjong: 120, "plains-metro-4": 115,
+  "plains-great-yeti": 136, beat: 130, "plains-golem-king": 129, mahjong: 120, "plains-paper-dragon": 116,
+  "plains-metro-4": 115, "plains-terraces-monsters": 114,
   "plains-flyers": 104, "game-over-back": 101, "plains-minis": 89, "mahjong-landscape": 87, chase: 85, golf: 82,
   "backyard-chat": 78, "plains-map-layouts": 73, "plains-map-layouts-far": 72, "arcade-crowd": 70, "plains-outpost": 70,
   slicer: 65, hop: 62, "plains-caverns-deep": 61, "plains-metro-2": 59, "coins-rewin": 58, "guest-games": 58,
