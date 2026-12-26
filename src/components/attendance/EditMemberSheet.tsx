@@ -39,6 +39,7 @@ import {
   WarningBanner,
 } from "@/components/ui";
 import { alike, clashNote, editClashes, keepEdit, keepRecordEdits } from "@/components/ui/keepEdits";
+import { memberUnsaved } from "@/components/unsavedForms";
 import { sydneyDay } from "@/lib/sydneyTime";
 import { durations, spacing, typography, useAppTheme } from "@/theme";
 
@@ -220,9 +221,26 @@ export function EditMemberSheet({
     (!isStaffOverlay && churchId !== (row.churchId ?? null));
   const dirty = !memberId || memberChanged || notesChanged;
 
+  const saved = memberForm(row);
   const newMember = { ...EMPTY_MEMBER, name: capitalizeMemberName(prefillName ?? "") };
   const unsaved = memberId
-    ? Boolean(row) && (memberChanged || notesChanged)
+    ? Boolean(row) &&
+      memberUnsaved(
+        {
+          name,
+          email: isStaffOverlay ? personalEmail : email,
+          metadata,
+          churchId: isStaffOverlay ? null : churchId,
+          notes: eventAttendance ? notes : "",
+        },
+        {
+          name: saved.name,
+          email: isStaffOverlay ? saved.personalEmail : saved.email,
+          metadata: saved.metadata,
+          churchId: isStaffOverlay ? null : saved.churchId,
+          notes: eventAttendance?.notes ?? "",
+        }
+      )
     : isUnsaved({ name, email, personalEmail, metadata, churchId }, newMember);
 
   const markRole = (roleFieldId: string, mark: MarkedRole | null) =>

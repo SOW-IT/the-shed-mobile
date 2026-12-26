@@ -343,6 +343,9 @@
       ],
       "routes": [
         "/mentoring"
+      ],
+      "checks": [
+        "discard-changes"
       ]
     },
     "games": {

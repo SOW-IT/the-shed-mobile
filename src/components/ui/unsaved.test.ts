@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { isUnsaved } from "./unsaved";
+import { describe, expect, it, vi } from "vitest";
+import { discardQuestion, isUnsaved } from "./unsaved";
 
 describe("isUnsaved", () => {
   const opened = { name: "Picnic", notes: "", colour: null as string | null, times: ["17:00", "19:00"] };
@@ -31,6 +31,39 @@ describe("isUnsaved", () => {
   it("tells an unticked box and a zero from an empty field", () => {
     expect(isUnsaved<{ allDay?: boolean }>({ allDay: false }, {})).toBe(true);
     expect(isUnsaved<{ amount?: number }>({ amount: 0 }, {})).toBe(true);
+  });
+});
+
+describe("discardQuestion", () => {
+  const asked = () => {
+    const question = discardQuestion();
+    const close = vi.fn();
+    const goBack = vi.fn();
+    question.ask(goBack);
+    return { question, close, goBack };
+  };
+
+  it("closes and carries on back once, however often Discard is tapped", () => {
+    const { question, close, goBack } = asked();
+    question.discard(close, { nested: false });
+    question.discard(close, { nested: false });
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing on a Discard tapped after Keep editing", () => {
+    const { question, close, goBack } = asked();
+    question.keep();
+    question.discard(close, { nested: false });
+    expect(close).not.toHaveBeenCalled();
+    expect(goBack).not.toHaveBeenCalled();
+  });
+
+  it("closes only itself when it's over another pop-up", () => {
+    const { question, close, goBack } = asked();
+    question.discard(close, { nested: true });
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(goBack).not.toHaveBeenCalled();
   });
 });
 

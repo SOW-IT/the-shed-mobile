@@ -15,6 +15,8 @@ const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const ANSWER_MS = 10_000;
 const TYPED = "Discard check picnic";
+const MEMBER = "Discard Check";
+const CHURCH = "Discard check church";
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -127,6 +129,28 @@ try {
   if (await expect("browser's back: no question to answer Discard", shows(question))) {
     await button("Discard").click();
     await expect("browser's back, Discard: it doesn't go back", page.waitForURL(/\/org$/, { timeout: ANSWER_MS }).then(() => true, () => false));
+  }
+
+  if (path() !== "/org") await page.goto(`${BASE}/org`);
+  await page.locator('a[role="tab"][href="/attendance"]').first().click();
+  await page.getByText("Members", { exact: true }).first().click();
+  await button("+ Create member").click();
+  const names = page.getByLabel("Name", { exact: true });
+  await names.first().fill(MEMBER);
+  await button(/^Local church:/).click();
+  await button(/a church$/).click();
+  await page.getByPlaceholder("e.g. Harbour City Church").fill(CHURCH);
+  await goBack();
+  if (await expect("nested, browser's back: no question", shows(question))) {
+    await expect("nested, browser's back: it asks more than once", (await question.count()) === 1);
+    await button("Discard").click();
+    await expect("nested, Discard: the church form stays", gone(page.getByPlaceholder("e.g. Harbour City Church")));
+    await expect("nested, Discard: the question stays", gone(question));
+    const member = (await names.count()) > 0 ? await names.first().inputValue() : "nothing";
+    await expect(`nested, Discard: the member form has ${member}, not "${MEMBER}"`, member === MEMBER);
+    await expect(`nested, Discard: the page is ${path()}`, path() === "/attendance");
+    await goBack();
+    await expect("nested, back again: the member form doesn't ask", shows(question));
   }
 } catch (error) {
   failures.push(failureLine(error));

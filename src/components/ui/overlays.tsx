@@ -26,6 +26,7 @@ import { FastModal, Muted, Row, Txt } from "./primitives";
 import { RevealFocusedInputContext } from "./revealFocus";
 import { styles } from "./styles";
 import { useSwipeToClose } from "./swipeToClose";
+import { discardQuestion } from "./unsaved";
 
 export const dismissKeyboard = (): Promise<void> => {
   if (!Keyboard.isVisible()) return Promise.resolve();
@@ -190,7 +191,7 @@ const useAskBeforeDiscarding = ({
   const [asking, setAsking] = useState(false);
   const [unsavedInside, setUnsaved] = useState(false);
   const [nestedUnsaved, setNestedUnsaved] = useState(false);
-  const goBack = useRef<(() => void) | null>(null);
+  const [held] = useState(discardQuestion);
   const typingIn = useRef<ReturnType<typeof TextInput.State.currentlyFocusedInput>>(null);
   if (asking && !visible) setAsking(false);
   const anyUnsaved = visible && (unsaved || unsavedInside);
@@ -199,8 +200,11 @@ const useAskBeforeDiscarding = ({
     outerSheet?.setNestedUnsaved(anyUnsaved);
     return () => outerSheet?.setNestedUnsaved(false);
   }, [outerSheet, anyUnsaved]);
+  useLayoutEffect(() => {
+    if (!visible) held.keep();
+  }, [visible, held]);
   const ask = (back: (() => void) | null) => {
-    goBack.current = back;
+    held.ask(back);
     if (Platform.OS !== "web" && !asking) {
       typingIn.current = Keyboard.isVisible() ? TextInput.State.currentlyFocusedInput() : null;
       Keyboard.dismiss();
@@ -208,6 +212,7 @@ const useAskBeforeDiscarding = ({
     setAsking(true);
   };
   const keepEditing = () => {
+    held.keep();
     setAsking(false);
     const input = typingIn.current;
     typingIn.current = null;
@@ -233,8 +238,7 @@ const useAskBeforeDiscarding = ({
         visible={asking && visible}
         onDiscard={() => {
           typingIn.current = null;
-          onClose();
-          goBack.current?.();
+          held.discard(onClose, { nested: outerSheet !== null });
         }}
         onKeep={keepEditing}
       />

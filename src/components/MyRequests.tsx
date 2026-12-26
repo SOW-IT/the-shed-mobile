@@ -13,6 +13,7 @@ import {
 } from "../../shared/flow";
 import { api } from "../../convex/_generated/api";
 import { Doc, Id } from "../../convex/_generated/dataModel";
+import { requestUnsaved } from "@/components/unsavedForms";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import { RequestCard } from "@/components/RequestCard";
 import { useRequestUnreadCounts } from "@/hooks/useRequestUnreadCounts";
@@ -140,6 +141,7 @@ const NewRequestSheet = ({
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [department, setDepartment] = useState(defaultDepartment);
+  const [openedDepartment, setOpenedDepartment] = useState(defaultDepartment);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
@@ -161,11 +163,14 @@ const NewRequestSheet = ({
     setDescription(prefill.description);
     setAmount(prefill.amount);
     setDepartment(prefill.department);
+    setOpenedDepartment(prefill.department);
   }, [prefill]);
 
   useEffect(() => {
+    if (department !== "" || defaultDepartment === "") return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- late default adoption
-    if (department === "" && defaultDepartment !== "") setDepartment(defaultDepartment);
+    setDepartment(defaultDepartment);
+    setOpenedDepartment(defaultDepartment);
   }, [defaultDepartment, department]);
 
   const complete = description.trim() !== "" && Number(amount) > 0 && department.trim() !== "";
@@ -182,6 +187,7 @@ const NewRequestSheet = ({
       setDescription("");
       setAmount("");
       setDepartment(defaultDepartment);
+      setOpenedDepartment(defaultDepartment);
       onClose();
     } catch (e) {
       setError(errorMessage(e));
@@ -196,7 +202,7 @@ const NewRequestSheet = ({
       visible={visible}
       onClose={onClose}
       title="New request"
-      unsaved={(!submitting || edited) && isUnsaved({ description, amount }, { description: prefill?.description ?? "", amount: prefill?.amount ?? "" })}
+      unsaved={(!submitting || edited) && requestUnsaved({ description, amount, department }, prefill, openedDepartment)}
       keepsDraft
       footer={
         <View style={{ gap: spacing.sm }}>

@@ -1,5 +1,6 @@
 import { AttendanceTagPill } from "@/components/attendance/AttendanceTagPill";
 import { DeleteImpact } from "@/components/attendance/DeleteImpact";
+import { newEventNameUnsaved } from "@/components/unsavedForms";
 import { CampusMark } from "@/components/CampusMark";
 import {
   Btn,
@@ -482,8 +483,13 @@ export function CreateEventSheet({
     a.length === b.length && a.every((x) => b.includes(x));
   const shownTerm = suggestion ? pickedTerm : term;
   const openedMark = event?.weekly ?? suggestion?.suggested;
+  const openedCode =
+    weekly && suggestion ? weeklyName(suggestion.system, suggestion.suggested.slot, suggestion.suggested.week) : "";
+  const nameChanged = isEditing
+    ? nameValue.trim() !== initial.name.trim()
+    : newEventNameUnsaved(name, { name: initial.name, generated: openedCode });
   const dirty =
-    (isEditing ? nameValue : name).trim() !== initial.name.trim() ||
+    nameChanged ||
     kind !== initialKind ||
     (weekly &&
       !!openedMark &&

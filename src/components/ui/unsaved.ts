@@ -14,3 +14,22 @@ const comparable = (value: unknown): unknown => {
 
 export const isUnsaved = <Form>(now: Form, opened: Form): boolean =>
   JSON.stringify(comparable(now)) !== JSON.stringify(comparable(opened));
+
+export const discardQuestion = () => {
+  let held: { goBack: (() => void) | null } | null = null;
+  return {
+    ask: (goBack: (() => void) | null) => {
+      held = { goBack };
+    },
+    keep: () => {
+      held = null;
+    },
+    discard: (close: () => void, { nested }: { nested: boolean }) => {
+      const answered = held;
+      held = null;
+      if (!answered) return;
+      close();
+      if (!nested) answered.goBack?.();
+    },
+  };
+};
