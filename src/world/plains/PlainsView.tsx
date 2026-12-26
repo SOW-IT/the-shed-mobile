@@ -281,7 +281,6 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const stillFlash = useBatterySaver();
   // The Caverns: dark, with lights (docs/plains/plans/caverns.md). Null on every other map.
   const caveField = useMemo(() => caveFieldOf(map, FIELD_ART[map]), [map]);
-  const dark = useDark(caveField, stillFlash);
   const stalled = useFrame(frames, (view) => view?.stalled ?? false);
   const learned = learnedOf(progress?.skills);
   const classed = jobOf(progress?.job);
@@ -350,6 +349,7 @@ const PlainsField = ({ map, look, onLeave, onTravel, from = null, instance, onEx
   const unlit = IS_STAGING && light === "off";
   const mapMood = useMapMood(map, frames, stillFlash, !covered && !underPanel && !unlit);
   const mood = unlit ? null : mapMood;
+  const dark = useDark(caveField, stillFlash, !stillFlash, mood);
   const fighterPanel = () => {
     const view = frames.get();
     return fighterPanelOf(fighterOpen, view?.me.id ?? null, fighterOpen !== null && fighterIn(view, fighterOpen) !== null);
@@ -1714,7 +1714,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
   const mood = useMood();
   return (
     // A lit map's ground colour shows past its edge, where the camera drops below it to clear the controls.
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, mood ? { backgroundColor: mood.art.ground } : null]}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, mood?.art.ground ? { backgroundColor: mood.art.ground } : null]}>
       <Reanimated.View style={[StyleSheet.absoluteFill, sliding]} testID="plains-world">
         {/* Grouped with <>: in every frame of a fight React walks from each thing here that hasn't changed to the top of the app, and once for a group. */}
         <>

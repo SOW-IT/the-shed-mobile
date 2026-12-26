@@ -168,9 +168,10 @@ type Rim = LitEdge | { side: -1; tint: "sun" };
 const SUN: Rim = { side: -1, tint: "sun" };
 
 /** A hard shadow in the light's colour, a step towards it. Android has no shadow that follows an outline, and draws none. */
-const rimStyle = (rim: Rim, k: number, sun: string): ViewStyle | null => {
+const rimStyle = (rim: Rim, k: number, sun: string | null): ViewStyle | null => {
   if (Platform.OS === "android") return null;
   const colour = rim.tint === "sun" ? sun : colours.moodTints[rim.tint];
+  if (colour === null) return null;
   const x = rim.side * Math.max(1.2, 0.036 * k);
   const y = -Math.max(0.8, 0.022 * k);
   if (Platform.OS === "web") return { filter: `drop-shadow(${x}px ${y}px 0px ${colour})` };

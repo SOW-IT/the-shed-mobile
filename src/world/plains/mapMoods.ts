@@ -21,9 +21,9 @@ type AirLayer = { picture: Picture; wind: Wind };
  */
 export type Look = {
   /** The sun (or moon) on an edge, the air at the back, and what shows past the field's edge. */
-  sun: string;
+  sun: string | null;
   haze: string;
-  ground: string;
+  ground: string | null;
   /** How much haze lies over what stands at the very back, 0 to 1. */
   hazeMost: number;
   /** A ground too dark or too blue for plain red: a bird's circle is filled and brighter, names are white, names and levels have a navy plate, and flowers are toned down. Never in daylight, where all four are as on an unlit map: a bird has its one red circle (Daniel, 23 Dec 2026). */
@@ -39,7 +39,7 @@ export type Look = {
 };
 
 /** How one map is lit: its own ground, its monsters, and the look it has. One left out of `monsters` is drawn as on any map. */
-export type MapMood = Look & { field: Picture; monsters: Partial<Record<MonsterKind, MoodArt>> };
+export type MapMood = Look & { field?: Picture; monsters: Partial<Record<MonsterKind, MoodArt>> };
 
 /** A monster's lit pictures. A mini boss has its monster's, as on any map, so `monsters` never lists one. */
 export const litMonster = ({ monsters }: Pick<MapMood, "monsters">, kind: MonsterKind) => monsters[plainKind(kind)];
