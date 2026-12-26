@@ -161,16 +161,17 @@ describe("what must be read on a lit map", () => {
   };
 
   const readAgain = "run `node scripts/plains-mood.mjs` and commit scripts/lib/plainsMoodGrounds.json";
-  const measured = JSON.parse(readFileSync(new URL("../../../scripts/lib/plainsMoodGrounds.json", import.meta.url), "utf8")) as Record<string, { picture: string; darkToLight: number[][] }>;
+  const measured = JSON.parse(readFileSync(new URL("../../../scripts/lib/plainsMoodGrounds.json", import.meta.url), "utf8")) as Record<string, { picture: string; darkToLight: number[][]; thickest?: number }>;
 
   const warnersOn = (map: PlainsMap) => mapMonsterKinds(map).filter((kind) => MONSTERS[kind].move !== undefined || MONSTERS[kind].moves !== undefined);
+  const outlinedOn = (map: PlainsMap) => warnersOn(map).filter((kind) => !inPlainRed(kind));
   const groundOf = (map: PlainsMap) => `field-${map.replace(/(\d)$/, "-$1")}`;
 
-  it.each(["plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "terraces1", "terraces2", "terraces3", "terraces4"] as const)("every warning on %s is 3 to 1 against its ground from its darkest spot to its lightest, empty or filling", (map) => {
+  it.each(["plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "terraces1", "terraces2", "terraces3", "terraces4"] as const)("every outlined warning on %s is 3 to 1 against its ground from its darkest spot to its lightest, empty or filling", (map) => {
     const field = groundOf(map);
     const { picture, darkToLight } = measured[field];
     expect(createHash("sha256").update(readFileSync(new URL(`../../../assets/images/plains/mood/${field}.webp`, import.meta.url))).digest("hex"), readAgain).toBe(picture);
-    expect(warnersOn(map).length).toBeGreaterThan(0);
+    expect(outlinedOn(map).length).toBeGreaterThan(0);
     const lines = [colours.warnLight, colours.warnDeep].map((line) => lightness(hex(line)));
     expect(against(lines[0], lines[1])).toBeGreaterThanOrEqual(3);
     for (const ground of darkToLight) {
@@ -179,10 +180,25 @@ describe("what must be read on a lit map", () => {
     }
   });
 
-  it.each(["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s has no bird, whose plain red would be lost there", (map) => {
+  it.each(["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s has no bird, whose plain red would be lost there", (map) => {
     expect(warnersOn(map).filter(inPlainRed)).toEqual([]);
     const red = lightness(hex(colours.stompRing));
     expect(Math.min(...measured[groundOf(map)].darkToLight.map((ground) => against(red, lightness(ground))))).toBeLessThan(3);
+  });
+
+  it.each(["highlands2", "highlands3"] as const)("%s has one bird, the hawk, whose lane keeps the plain red Daniel chose", (map) => {
+    expect([...new Set(warnersOn(map).filter(inPlainRed))]).toEqual(["hawk"]);
+  });
+
+  it.each(["highlands1", "highlands2", "highlands3"] as const)("the mist in front of the fight on %s leaves an outlined warning 3 to 1", (map) => {
+    const { picture, thickest = 0 } = measured["highlands-mist-near"];
+    expect(createHash("sha256").update(readFileSync(new URL("../../../assets/images/plains/mood/highlands-mist-near.webp", import.meta.url))).digest("hex"), readAgain).toBe(picture);
+    expect(thickest).toBeGreaterThan(0);
+    const through = (colour: number[]) => lightness(over(`rgba(255,255,255,${thickest})`, colour));
+    for (const ground of measured[groundOf(map)].darkToLight) {
+      const band = over(colours.warnFill, ground);
+      for (const under of [ground, band, over(colours.warnFill, band)]) expect(Math.max(...[colours.warnLight, colours.warnDeep].map((line) => against(through(hex(line)), through(under)))), `on ${ground.join()}`).toBeGreaterThanOrEqual(3);
+    }
   });
 
   it("the rim of a bird's one red circle is 3 to 1 against its own inside, empty or full, on any ground there", () => {

@@ -35,6 +35,9 @@ const MAPS = [
   { map: "forest3", field: "field-forest-3", dusk: false },
   { map: "beach1", field: "field-beach-1", dusk: false },
   { map: "beach2", field: "field-beach-2", dusk: false },
+  { map: "highlands1", field: "field-highlands-1", dusk: false },
+  { map: "highlands2", field: "field-highlands-2", dusk: false },
+  { map: "highlands3", field: "field-highlands-3", dusk: false },
 ];
 
 /** Each lit map's mini boss, by its monster's pictures: The Plains 3 and The Mountains 3 have none. */
@@ -45,6 +48,8 @@ const MINIS = [
   { map: "forest2", name: "Big Horned Mushroom", look: "forest", picture: "horned-mushroom" },
   { map: "beach1", name: "Big Pig", look: "beach1", picture: "pig" },
   { map: "beach2", name: "Big Lobster", look: "beach2", picture: "lobster" },
+  { map: "highlands1", name: "Big Deer", look: "highlands", picture: "deer" },
+  { map: "highlands2", name: "Big Boar", look: "highlands", picture: "boar" },
 ];
 /** Shown on a dusk map that has no mini boss of its own (`miniView` in crowdBench.ts). */
 const LONGEST = "Big Horned Mushroom";
@@ -66,6 +71,11 @@ const look = async ({ map, field, dusk }) => {
   await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="plains-world"] img')].every((image) => image.complete && image.naturalWidth > 0));
   await page.screenshot({ path: `${OUT}/${map}.png` });
   const seen = await page.evaluate(() => ({
+    depths: ["plains-mood-pool", "plains-air-far"].map((id) => {
+      let node = document.querySelector(`[data-testid="${id}"]`);
+      while (node && getComputedStyle(node).zIndex.match(/^(auto|0)$/)) node = node.parentElement;
+      return node && Number(getComputedStyle(node).zIndex);
+    }),
     field: document.querySelector('[data-testid="plains-field-art"] img').src,
     plates: [...document.querySelectorAll('[data-testid="plains-world"] *')].filter((node) => node.childElementCount === 0 && /^Lv\. \d+$/.test(node.textContent)).map((node) => getComputedStyle(node).backgroundColor),
     air: ["near", "far"].map((layer) => document.querySelectorAll(`[data-testid="plains-air-${layer}"]`).length),
@@ -74,6 +84,7 @@ const look = async ({ map, field, dusk }) => {
   expect(`${map} shows its monsters' levels`, seen.plates.length > 0);
   expect(`${map}'s levels have ${dusk ? "a plate" : "no plate"} behind them (${[...new Set(seen.plates)]})`, seen.plates.every((plate) => (plate !== NO_PLATE) === dusk));
   expect(`${map} has something in its air behind and in front of the fight (${seen.air})`, seen.air.every((layers) => layers === 1));
+  expect(`${map}'s far air is as deep as the light on its ground, under the attack warnings (${seen.depths})`, seen.depths[0] < 0 && seen.depths[0] === seen.depths[1]);
   await context.close();
 };
 

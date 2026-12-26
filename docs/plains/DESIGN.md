@@ -3646,3 +3646,12 @@ Plains 1 to 3 are the first after The Mountains 3.
   peach and rose over the sand. Both are day: names and levels have no plate behind them.
 - **Air** is sea spray, small pale motes blowing in off the water.
 - **Warnings** keep 3 to 1 on both grounds, and neither map has a bird (`moodLight.test.ts`).
+
+## The Highlands' light as built (27 Dec 2026, `feat/plains-light-highlands`)
+
+- **One look**, `highlandMorning`, graded per map: a clear morning on The Highlands 1, cooler and hazier on The Highlands 2,
+  and amber over the dry grass of The Highlands 3. All day: names and levels have no plate behind them.
+- **Air** is mist, thin and pale, drifting across the hills. A lit map's far air is now drawn under the attack warnings, not
+  over them, and the mist in front of the fight is at most 4.3% white, as just over 5% would take a warning under 3 to 1.
+- **Outlined warnings** keep 3 to 1 on all three grounds, through the mist too (`moodLight.test.ts`). The hawk's lane keeps the
+  plain red Daniel chose, which does not: 1.6 to 1.8 against the middle of each ground's tones, a little more than on the unlit ground (1.4 to 1.7).
