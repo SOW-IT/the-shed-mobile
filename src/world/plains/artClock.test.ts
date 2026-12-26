@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { castLasts, HEAVY_MS, swingMs } from "../../../shared/plains";
 import type { SeenFighter } from "../../../shared/plainsRoom";
 import { randomLook } from "../../../shared/world";
-import { artClock, BLINK_MS, crowdClock, SHADOW_FADE_MS } from "./artClock";
+import { artClock, BIG_CROWD, BLINK_MS, crowdClock, crowdPose, samePose, SHADOW_FADE_MS } from "./artClock";
 
 const fighter = (over: Partial<SeenFighter> = {}): SeenFighter => ({
   id: "me",
@@ -94,6 +94,39 @@ describe("the clock another player in a crowd is drawn at", () => {
     const steps = new Set(drawn.map((d) => d.at)).size;
     expect(steps).toBeGreaterThan(300);
     expect(steps).toBeLessThan(320);
+  });
+
+  test("six or more others are drawn about 15 times a second, a swing still from its start", () => {
+    const drawn = Array.from({ length: 1200 }, (_, n) => ({ now: 5000 + n * (1000 / 120), at: crowdClock(walker("mate1"), 5000 + n * (1000 / 120), BIG_CROWD) }));
+    for (const { now, at } of drawn) {
+      expect(at).toBeLessThanOrEqual(now);
+      expect(now - at).toBeLessThan(64);
+    }
+    const steps = new Set(drawn.map((d) => d.at)).size;
+    expect(steps).toBeGreaterThan(150);
+    expect(steps).toBeLessThan(160);
+    for (let began = 5000; began < 5070; began++) expect(crowdClock(fighter({ id: "mate2", swingAt: began }), began + 1, BIG_CROWD)).toBeGreaterThanOrEqual(began);
+  });
+
+  test("in a crowd, someone turning as they walk is redrawn only as their pose steps", () => {
+    const redraws = (others: number) => {
+      let shown = crowdPose(walker("mate1"), 5000, others);
+      let count = 0;
+      for (let n = 1; n < 1200; n++) {
+        const next = crowdPose(fighter({ id: "mate1", walking: true, heading: n / 100 }), 5000 + n * (1000 / 120), others);
+        if (samePose(shown, next)) continue;
+        shown = next;
+        count++;
+      }
+      return count;
+    };
+    expect(redraws(1)).toBe(1199);
+    expect(redraws(4)).toBeLessThan(320);
+    expect(redraws(BIG_CROWD)).toBeLessThan(160);
+  });
+
+  test("someone standing in a crowd turns at once", () => {
+    expect(samePose(crowdPose(fighter({ heading: 0 }), 5000, BIG_CROWD), crowdPose(fighter({ heading: 1 }), 5000, BIG_CROWD))).toBe(false);
   });
 
   test("they take turns: four in a row never all change in one frame", () => {

@@ -35,6 +35,8 @@ export const artClock = (fighter: SeenFighter, now: number) => {
 export const CROWD = 4;
 /** Whole and a multiple of `TURNS`, so no step lands a rounding error ahead of now. */
 const CROWD_STEP_MS = 32;
+export const BIG_CROWD = 6;
+const BIG_CROWD_STEP_MS = 64;
 /** They take turns, so no one frame draws them all. */
 const TURNS = 4;
 
@@ -49,12 +51,23 @@ const turnOf = (id: string) => {
  * or a cast that began since the last step is drawn from its start, never from before it, and one that ended since then
  * is over: someone who sets off just after a swing doesn't show the end of it again (CodeRabbit on #1118).
  */
-export const crowdClock = (fighter: SeenFighter, now: number) => {
+export const crowdClock = (fighter: SeenFighter, now: number, others = CROWD) => {
   const clock = artClock(fighter, now);
   if (clock !== now) return clock;
-  const turn = (turnOf(fighter.id) * CROWD_STEP_MS) / TURNS;
-  let drawn = Math.floor((now + turn) / CROWD_STEP_MS) * CROWD_STEP_MS - turn;
+  const step = others >= BIG_CROWD ? BIG_CROWD_STEP_MS : CROWD_STEP_MS;
+  const turn = (turnOf(fighter.id) * step) / TURNS;
+  let drawn = Math.floor((now + turn) / step) * step - turn;
   for (const began of [fighter.swingAt, fighter.cast?.at, fighter.charging, fighter.ultimate?.at, fighter.shadows?.at, fighter.portalSince]) if (began !== null && began !== undefined && began <= now && began > drawn) drawn = began;
   for (const ended of [swingEnd(fighter), castEnd(fighter)]) if (ended !== null && ended <= now && ended > drawn) drawn = ended;
   return drawn;
 };
+
+export type Posed = { fighter: SeenFighter; now: number; stepped?: boolean };
+
+export const crowdPose = (fighter: SeenFighter, now: number, others: number): Posed => {
+  const live = artClock(fighter, now);
+  const stepped = others >= CROWD && live === now;
+  return { fighter, now: stepped ? crowdClock(fighter, now, others) : live, stepped };
+};
+
+export const samePose = (a: Posed, b: Posed) => a.now === b.now && (a.fighter.heading === b.fighter.heading || (a.stepped === true && b.stepped === true));

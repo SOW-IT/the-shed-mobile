@@ -10,7 +10,7 @@ import { garden, hud, plains as colours } from "../palette";
 import { bodyLean, headLean, leanShift } from "./lean";
 import type { PlainsCamera } from "./plainsCamera";
 import { lungeAimLength, pierceAimLength, thrustPose } from "./thrust";
-import { BLINK_MS } from "./artClock";
+import { BLINK_MS, samePose } from "./artClock";
 import { gearedLook, weaponLook, type WeaponLook } from "./gearLook";
 import { Bow, CleaveCharge, HealCharge, IronWallGlow, RushAura, StompDust, Weapon } from "./ClassFx";
 import { ShieldBubble } from "./MageFx";
@@ -29,17 +29,16 @@ import { RageAura, VEIL_FADE, VeilSmoke } from "./UltimateFx";
 const FALL_MS = 700;
 const HERE = { x: 0, z: 0 };
 
-export type FighterArtProps = { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null; rank?: number; aim?: number; bare?: boolean; mate?: boolean; /** Their name in light letters, for a dark map. */ pale?: boolean };
+export type FighterArtProps = { cam: PlainsCamera; fighter: SeenFighter; look: Look; now: number; name: string | null; rank?: number; aim?: number; stepped?: boolean; bare?: boolean; mate?: boolean; /** Their name in light letters, for a dark map. */ pale?: boolean };
 
 
 export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.cam === b.cam &&
   a.look === b.look &&
-  a.now === b.now &&
+  samePose(a, b) &&
   a.name === b.name &&
   a.mate === b.mate &&
   a.pale === b.pale &&
-  a.fighter.heading === b.fighter.heading &&
   a.fighter.walking === b.fighter.walking &&
   a.fighter.dead === b.fighter.dead &&
   a.fighter.hp === b.fighter.hp &&
@@ -110,7 +109,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
   const hand = bodyPoint(figure, look, side * held.hand[0], held.hand[1], side * held.lean);
   if (swingAt !== null && anchor?.swingAt !== swingAt) setAnchor({ swingAt, side, aim: aimNow });
   const swoosh = fighter.dead || !anchor || anchor.swingAt !== swingAt ? null : anchor.aim === null ? swooshOf(swing, anchor.side, hitShare) : sweepSwooshOf(swing, anchor.aim, anchor.side, hitShare);
-  const pivot = anchor ? swooshPivot(cam, look, { ...HERE, side: anchor.side }, fighter.heading) : null;
+  const pivot = swoosh && anchor ? swooshPivot(cam, look, { ...HERE, side: anchor.side }, fighter.heading) : null;
   const weapon = weaponLook(gear.sword);
   const sword = fighter.dead ? null : weapon.kind === "sword" ? <Sword cam={cam} hand={hand} angle={bladeAngle} look={weapon} /> : weapon.kind === "bow" ? <Bow cam={cam} hand={hand} angle={bowAngle(cam, fighter.heading, side, bow)} look={weapon} draw={bow?.draw ?? 0} nocked={bow?.nocked ?? false} /> : <Weapon cam={cam} hand={hand} angle={bladeAngle} kind={weapon.kind} look={weapon} />;
   const charging = fighter.charging !== undefined && fighter.charging !== null && !fighter.dead ? fighter.charging : null;
