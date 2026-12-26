@@ -173,7 +173,7 @@ describe("the map room", () => {
       }
     });
 
-    const MORE_MOVES_ROUNDS: Partial<Record<PlainsMap, number>> = { plains3: 1, forest3: 1, beach2: 1, highlands1: 1, highlands2: 1, highlands3: 1, ruins1: 1, ruins2: 1, ruins3: 1, mountains1: 1, mountains2: 1, mountains3: 1, desert3: 1, caverns1: 3, caverns2: 2, caverns4: 1, metro1: 1, metro2: 1, metro4: 1, terraces1: 3, terraces2: 2, terraces3: 2, terraces4: 3 };
+    const MORE_MOVES_ROUNDS: Partial<Record<PlainsMap, number>> = { plains3: 1, forest3: 1, beach2: 1, highlands1: 1, highlands2: 1, highlands3: 1, ruins1: 1, ruins2: 1, ruins3: 1, mountains1: 1, mountains2: 1, mountains3: 1, desert3: 1, caverns1: 3, caverns2: 2, caverns4: 1, metro1: 1, metro2: 1, metro4: 2, terraces1: 3, terraces2: 2, terraces3: 2, terraces4: 3 };
 
     test.each(Object.entries(MORE_MOVES_ROUNDS) as [PlainsMap, number][])("%s, whose monsters have moves an older app can't draw, tells an app with round %i to update, and takes one of today's", async (map, before) => {
       const made = setup({ map });
@@ -188,7 +188,7 @@ describe("the map room", () => {
     });
 
     test("those are every map where a monster or boss got a new move", () => {
-      const moved: readonly MonsterKind[] = ["lobster", "boar", "skeleton", "mummy", "wolf", "glow-worm", "tunnel-rat", "fuse-sprite", "giant-snail", "giant-monkey", "giant-bull", "great-yeti", "sand-wyrm", "crystal-spider", "stray-kite", "lantern-keeper", "drum-panda", "tile-gecko", "petal-mantis"];
+      const moved: readonly MonsterKind[] = ["lobster", "boar", "skeleton", "mummy", "wolf", "glow-worm", "tunnel-rat", "fuse-sprite", "giant-snail", "giant-monkey", "giant-bull", "great-yeti", "sand-wyrm", "crystal-spider", "stray-kite", "lantern-keeper", "drum-panda", "tile-gecko", "petal-mantis", "suitcase-mimic"];
       const maps = (Object.keys(PLAINS) as PlainsMap[]).filter((map) => PLAINS[map].monsters.some((kind) => moved.includes(kind)) || moved.some((kind) => kind === PLAINS[map].boss?.kind));
       expect(Object.keys(MORE_MOVES_ROUNDS).sort()).toEqual(maps.sort());
     });

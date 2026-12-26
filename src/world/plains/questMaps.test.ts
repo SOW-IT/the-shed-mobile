@@ -85,6 +85,18 @@ describe("a claimed quest's defeated monsters", () => {
     expect(questDefeated("snail-trouble", { kills: 13, acceptedAt: DAY, doneAt: DAY })).toEqual([["green-snail", 13]]);
   });
 
+  test("a quest claimed before a kind joined its goal shows what was beaten, not the new kind (Lost luggage before the suitcase mimic)", () => {
+    const claimed = { kills: 19, killsBy: { "rust-centipede": 10, "clockwork-porter": 6, "fuse-sprite": 3 }, acceptedAt: DAY, doneAt: DAY };
+    const defeated = questDefeated("lost-luggage", claimed);
+    expect(defeated).toEqual([["rust-centipede", 10], ["clockwork-porter", 6]]);
+    expect(questDefeatedLabel(defeated)).toBe("Claimed. Defeated 10 rust centipedes and 6 clockwork porters.");
+  });
+
+  test("a claim since then lists all three", () => {
+    const claimed = { kills: 19, killsBy: { "rust-centipede": 8, "suitcase-mimic": 6, "clockwork-porter": 5 }, acceptedAt: DAY, doneAt: DAY };
+    expect(questDefeated("lost-luggage", claimed)).toEqual([["rust-centipede", 8], ["suitcase-mimic", 6], ["clockwork-porter", 5]]);
+  });
+
   test("lists three monsters with commas and an and", () => {
     expect(questDefeatedLabel([["boulder-bug", 33], ["cave-wisp", 22], ["spiderling", 11]])).toBe(`Claimed. Defeated 33 ${MONSTERS["boulder-bug"].plural}, 22 ${MONSTERS["cave-wisp"].plural} and 11 ${MONSTERS.spiderling.plural}.`);
   });
