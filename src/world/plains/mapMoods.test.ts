@@ -1,7 +1,7 @@
 import { basename, parse } from "node:path";
 import { describe, expect, it, test, vi } from "vitest";
 import { LOOKS } from "../../../scripts/lib/plainsMoods.mjs";
-import { mapMonsterKinds, PLAINS, type MonsterKind, type PlainsMap, type TreeKind } from "../../../shared/plains";
+import { mapMonsterKinds, PLAINS, PLAINS_MAPS, type MonsterKind, type PlainsMap, type TreeKind } from "../../../shared/plains";
 import { crowdView } from "./crowdBench";
 import type { MapMood } from "./mapMoods";
 
@@ -79,8 +79,13 @@ const bakedBy = (looks: Baked) =>
   ]);
 const twice = (names: string[]) => names.filter((name, n) => names.indexOf(name) !== n);
 
-it("lights The Plains as day, The Mountains 3 as dusk, and The Terraces, of which only the last is as dark", () => {
-  expect(Object.fromEntries(lit.map(({ map, mood }) => [map, mood.dusk]))).toEqual({ plains1: false, plains2: false, plains3: false, mountains3: true, terraces1: false, terraces2: false, terraces3: false, terraces4: true });
+it("lights every map but the ones that are dark, camps by lantern or are dungeons", () => {
+  const unlit = PLAINS_MAPS.filter((map) => MAP_MOODS[map] === undefined);
+  expect(unlit).toEqual(["caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "temple", "cellar", "quarry"]);
+});
+
+it("lights them all as day but The Mountains 3 and the last of The Terraces", () => {
+  expect(lit.filter(({ mood }) => mood.dusk).map(({ map }) => map).sort()).toEqual(["mountains3", "terraces4"]);
 });
 
 test.each(lit)("$map holds its own picture in every slot, for each monster, its boss and each kind of tree there", ({ map, mood }) => {
