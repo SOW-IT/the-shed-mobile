@@ -28,6 +28,14 @@ import { publicStaffYear } from "./staffYear";
 export const ORG_SEARCH_LIMIT = 40;
 const ORG_SEARCH_CANDIDATES = 100;
 const BACKFILL_BATCH_SIZE = 200;
+export const ORG_CHART_PROFILES = 1000;
+
+/** The people on a year's chart. Signed-out search looks through the same ones, so whoever it finds is on the chart. */
+export const orgChartProfiles = (ctx: Ctx, year: number) =>
+  ctx.db
+    .query("staffProfiles")
+    .withIndex("by_year", (q) => q.eq("year", year))
+    .take(ORG_CHART_PROFILES);
 
 async function accountsOf(ctx: Ctx, email: string) {
   const user = await ctx.db
@@ -61,11 +69,8 @@ export const searchAllYears = query({
     const candidates = new Map<Id<"staffProfiles">, Doc<"staffProfiles">>();
     let complete = true;
     // Not the search index signed out: it covers emails and every year, and `more` would say how many it found there.
-    // The whole year is read, so nobody is missed.
     if (!signedIn) {
-      for await (const profile of ctx.db.query("staffProfiles").withIndex("by_year", (q) => q.eq("year", thisYear))) {
-        candidates.set(profile._id, profile);
-      }
+      for (const profile of await orgChartProfiles(ctx, thisYear)) candidates.set(profile._id, profile);
     }
     for (const word of signedIn ? orgSearchIndexWords(terms) : []) {
       const found = await ctx.db
