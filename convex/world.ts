@@ -278,11 +278,19 @@ export const homeBackTo = async (ctx: Ctx, email: string): Promise<Place> => {
 
 type Arrival = { place: Place; owner?: string; roomId?: Id<"worldRooms">; spot: { x: number; z: number } };
 
-const cameBackTo = (visitor: Doc<"worldVisitors"> | null, backyardKnown: boolean): Arrival | null => {
+type KnownPlaces = { backyard: boolean; terraces: boolean };
+
+const unknownTerraces = (place: Place, known: KnownPlaces) => place.startsWith("terraces") && !known.terraces;
+
+const whereKnown = (arrival: Arrival, known: KnownPlaces): Arrival | null => {
+  if (unknownTerraces(arrival.place, known)) return null;
+  return arrival.place === BACKYARD && !known.backyard ? { place: HOME, owner: arrival.owner, spot: { ...HOME_ARRIVAL } } : arrival;
+};
+
+const cameBackTo = (visitor: Doc<"worldVisitors"> | null, known: KnownPlaces): Arrival | null => {
   if (!visitor || !isPlace(visitor.lastPlace) || shutTo(visitor.lastPlace) || visitor.lastX === undefined || visitor.lastZ === undefined) return null;
-  if (visitor.lastPlace === BACKYARD && !backyardKnown) return { place: HOME, owner: visitor.email, spot: { ...HOME_ARRIVAL } };
-  if (isPrivatePlace(visitor.lastPlace)) return { place: visitor.lastPlace, owner: visitor.email, spot: clampTarget(visitor.lastX, visitor.lastZ, visitor.lastPlace) };
-  return { place: visitor.lastPlace, spot: clampTarget(visitor.lastX, visitor.lastZ, visitor.lastPlace) };
+  const spot = clampTarget(visitor.lastX, visitor.lastZ, visitor.lastPlace);
+  return whereKnown(isPrivatePlace(visitor.lastPlace) ? { place: visitor.lastPlace, owner: visitor.email, spot } : { place: visitor.lastPlace, spot }, known);
 };
 
 const throttleOf = (ctx: Ctx, email: string) =>
@@ -542,10 +550,7 @@ const roomWithSpace = async (ctx: MutationCtx, place: Place = WORLD_PLACE): Prom
 const beside = (at: { x: number; z: number }, place: Place, extra: ReturnType<typeof homeObstacles>) =>
   clampTarget(at.x + ARRIVE_NEAR * 0.8, at.z + ARRIVE_NEAR * 0.6, place, extra);
 
-const asHomeWhenUnknown = (arrival: Arrival, backyardKnown: boolean): Arrival =>
-  arrival.place === BACKYARD && !backyardKnown ? { place: HOME, owner: arrival.owner, spot: { ...HOME_ARRIVAL } } : arrival;
-
-const pokedTo = async (ctx: MutationCtx, email: string, rawId: string, now: number, backyardKnown: boolean): Promise<Arrival | null> => {
+const pokedTo = async (ctx: MutationCtx, email: string, rawId: string, now: number, known: KnownPlaces): Promise<Arrival | null> => {
   const pokeId = ctx.db.normalizeId("worldPokes", rawId);
   const poke = pokeId && (await ctx.db.get("worldPokes", pokeId));
   if (!poke || poke.to !== email || now - poke.at > POKE_ARRIVAL_MS || (await blockedEither(ctx, email, poke.from))) return null;
@@ -556,13 +561,13 @@ const pokedTo = async (ctx: MutationCtx, email: string, rawId: string, now: numb
     const owner = (await ownerOf(ctx, poker)) ?? undefined;
     if (!owner || (await mayEnterHome(ctx, owner, email, now))) {
       const there = { place, owner, roomId: poker.roomId, spot: beside(posAt(pokerState, now), place, await obstaclesIn(ctx, poker)) };
-      return asHomeWhenUnknown(there, backyardKnown);
+      return whereKnown(there, known);
     }
   }
   if (!isPlace(poke.place) || shutTo(poke.place)) return null;
   if (isPrivatePlace(poke.place) && (!poke.owner || !(await mayEnterHome(ctx, poke.owner, email, now)))) return null;
   const extra = poke.place === HOME && poke.owner ? homeObstacles((await homeRowOf(ctx, poke.owner))?.items ?? []) : [];
-  return asHomeWhenUnknown({ place: poke.place, owner: poke.owner, spot: beside({ x: poke.x, z: poke.z }, poke.place, extra) }, backyardKnown);
+  return whereKnown({ place: poke.place, owner: poke.owner, spot: beside({ x: poke.x, z: poke.z }, poke.place, extra) }, known);
 };
 
 const invitedTo = async (ctx: MutationCtx, email: string, rawId: string, now: number): Promise<Arrival | null> => {
@@ -643,7 +648,7 @@ const FRESH_IN_ROOM = {
 };
 
 export const join = mutation({
-  args: { poke: v.optional(v.string()), invite: v.optional(v.string()), backyard: v.optional(v.boolean()), rejoin: v.optional(v.id("worldMembers")) },
+  args: { poke: v.optional(v.string()), invite: v.optional(v.string()), backyard: v.optional(v.boolean()), terraces: v.optional(v.boolean()), rejoin: v.optional(v.id("worldMembers")) },
   returns: v.object({
     roomId: v.id("worldRooms"),
     memberId: v.id("worldMembers"),
@@ -654,7 +659,7 @@ export const join = mutation({
   handler: async (ctx, args) => {
     const email = await requireEmail(ctx);
     const now = Date.now();
-    const backyardKnown = args.backyard === true;
+    const known = { backyard: args.backyard === true, terraces: args.terraces === true };
     const lastVisit = await visitorOf(ctx, email);
     const quietReturn = backWithinGrace(lastVisit, now);
     // Back within the grace, it's the same visit: it keeps its arrival.
@@ -667,7 +672,7 @@ export const join = mutation({
     let room = member && (await ctx.db.get("worldRooms", member.roomId));
     const askedFor = async () =>
       (args.invite !== undefined ? await invitedTo(ctx, email, args.invite, now) : null) ??
-      (args.poke !== undefined ? await dungeonOr(ctx, email, await pokedTo(ctx, email, args.poke, now, backyardKnown), now) : null);
+      (args.poke !== undefined ? await dungeonOr(ctx, email, await pokedTo(ctx, email, args.poke, now, known), now) : null);
     if (!member || !room) {
       if (member) await removeMember(ctx, member);
       // Back soon after leaving: the rate limits carry on where they were,
@@ -682,7 +687,7 @@ export const join = mutation({
         await ctx.db.patch("worldThrottle", kept._id, { joinBucket: token.bucket, at: now });
         buckets = { moveBucket: kept.moveBucket, actBucket: kept.actBucket, sayBucket: kept.sayBucket };
       }
-      const wanted = (await askedFor()) ?? (await dungeonOr(ctx, email, await backToTable(ctx, email, cameBackTo(await visitorOf(ctx, email), backyardKnown)), now));
+      const wanted = (await askedFor()) ?? (await dungeonOr(ctx, email, await backToTable(ctx, email, cameBackTo(await visitorOf(ctx, email), known)), now));
       const wantedRoom = wanted && (await arrivalRoom(ctx, wanted));
       const back = wantedRoom ? wanted : null;
       room = wantedRoom ?? (await roomWithSpace(ctx));
@@ -721,7 +726,7 @@ export const join = mutation({
         await ctx.db.patch("worldMembers", member._id, { visits: (member.visits ?? 1) + 1 });
       }
       // Still in a place that has closed since: out to The Garden, as a new visit would be.
-      const asked = (await askedFor()) ?? (shutTo(placeOf(member)) ? { place: WORLD_PLACE, spot: spawnFor(email) } : null);
+      const asked = (await askedFor()) ?? (shutTo(placeOf(member)) || unknownTerraces(placeOf(member), known) ? { place: WORLD_PLACE, spot: spawnFor(email) } : null);
       const there = asked && (await arrivalRoom(ctx, asked, room));
       if (asked && there) {
         const fromGarden = placeOf(member) === WORLD_PLACE;

@@ -2558,7 +2558,24 @@ describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s
     const userId = await t.run(async (ctx) => (await ctx.db.query("users").withIndex("email", (q) => q.eq("email", ANNA)).unique())?._id ?? (await ctx.db.insert("users", { email: ANNA })));
     expect(await t.query(internal.plains.joinFor, { userId, map })).not.toBeNull();
     await anna.mutation(api.world.leave, {});
-    expect((await anna.mutation(api.world.join, {})).place).toBe(map);
+    expect((await anna.mutation(api.world.join, { terraces: true })).place).toBe(map);
+  });
+
+  test("an app that doesn't say it knows it opens on the Garden: coming back there, still in there, or poked from there", async () => {
+    const { t, anna, memberId } = await arrived(1);
+    await walkTo(t, anna, memberId, map);
+    const pokeId = await t.run((ctx) => ctx.db.insert("worldPokes", { from: ANNA, to: BEN, at: Date.now(), place: map, x: 0, z: 0 }));
+    const ben = asUser(t, BEN);
+    expect((await ben.mutation(api.world.join, { poke: pokeId })).place).toBe("garden");
+    await ben.mutation(api.world.leave, {});
+    expect((await ben.mutation(api.world.join, { poke: pokeId, terraces: true })).place).toBe(map);
+    await anna.mutation(api.world.leave, {});
+    const back = await anna.mutation(api.world.join, {});
+    expect(back.place).toBe("garden");
+    await walkTo(t, anna, back.memberId, map);
+    expect((await anna.mutation(api.world.join, { terraces: true })).place).toBe(map);
+    expect((await anna.mutation(api.world.join, {})).place).toBe("garden");
+    expect(await placeNow(t, back.memberId)).toBe("garden");
   });
 
   test("an older app that doesn't know it shows the Garden instead: from there every way out of the Garden still works", async () => {
@@ -2579,7 +2596,7 @@ describe.each(["terraces1", "terraces4"] as const)("%s, were it closed: the serv
   const arrived = async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
-    const { memberId } = await anna.mutation(api.world.join, {});
+    const { memberId } = await anna.mutation(api.world.join, { terraces: true });
     await reachLevel(t, ANNA, MAX_LEVEL);
     return { t, anna, memberId };
   };
@@ -2604,13 +2621,13 @@ describe.each(["terraces1", "terraces4"] as const)("%s, were it closed: the serv
   test("the return to a saved place: they arrive in The Garden", async () => {
     const t = newConvex();
     await t.run((ctx) => ctx.db.insert("worldVisitors", { email: ANNA, name: "anna", lastSeenAt: Date.now(), lastPlace: map, lastX: 0, lastZ: 0 }));
-    expect((await asUser(t, ANNA).mutation(api.world.join, {})).place).toBe("garden");
+    expect((await asUser(t, ANNA).mutation(api.world.join, { terraces: true })).place).toBe("garden");
   });
 
   test("someone in it when it closed: opening the app again takes them to The Garden, and they can leave by themselves", async () => {
     const { t, anna, memberId } = await arrived();
     await putIn(t, memberId, map);
-    expect((await anna.mutation(api.world.join, {})).place).toBe("garden");
+    expect((await anna.mutation(api.world.join, { terraces: true })).place).toBe("garden");
     await putIn(t, memberId, map);
     expect(await anna.mutation(api.world.travel, { to: "garden" })).toMatchObject({ ok: true, place: "garden" });
   });
@@ -2621,10 +2638,10 @@ describe.each(["terraces1", "terraces4"] as const)("%s, were it closed: the serv
     await putIn(t, memberId, map);
     const poked = (at: string) => t.run((ctx) => ctx.db.insert("worldPokes", { from: ANNA, to: BEN, at: Date.now(), place: at, x: 0, z: 0 }));
     // While the poker is still there, and once they have gone.
-    expect((await ben.mutation(api.world.join, { poke: await poked(map) })).place).toBe("garden");
+    expect((await ben.mutation(api.world.join, { poke: await poked(map), terraces: true })).place).toBe("garden");
     await ben.mutation(api.world.leave, {});
     await anna.mutation(api.world.leave, {});
-    expect((await ben.mutation(api.world.join, { poke: await poked(map) })).place).toBe("garden");
+    expect((await ben.mutation(api.world.join, { poke: await poked(map), terraces: true })).place).toBe("garden");
   });
 
   test("a home's door: back to The Garden", async () => {

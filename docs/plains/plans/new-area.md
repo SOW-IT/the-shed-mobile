@@ -124,8 +124,9 @@ a map room can still send it these kills:
 
 1. Check that Convex is up and saving. Closing the area redeploys the map rooms, and whatever a room still holds in memory
    goes with the old one, as in every release.
-2. Close the area (put its four maps back on the list) with the newer Convex still running, and wait until nobody is on
-   its maps.
+2. Close the area with the newer Convex still running, and wait until nobody is on its maps. Put its four maps back on the
+   list, and take their spots, roads and region out of `src/world/plains/worldMapLayout.ts`: its types leave closed maps
+   out, so the typecheck fails until they go.
 3. Put the older map rooms back, if they are to go back.
 4. Keep the newer Convex for 35 minutes more. A map room goes on trying a save that failed for 30 minutes after its player
    leaves (`KEEP_DEPARTED_MS`), then drops it. A save's three tries can take over half a minute, both before those 30 minutes
