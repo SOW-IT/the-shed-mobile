@@ -64,7 +64,7 @@ appId: au.org.sow.theshed
     visible:
       id: plains-skill-confirm
     timeout: 10000
-- assertVisible: "Triple Claw locks for good."
+- assertVisible: "Closes Triple Claw. Wilfred can switch it for coins."
 - takeScreenshot: "${OUT}/check-plains-skill-tree-warning"
 # Cancel: the warning goes and both are still there to choose.
 - tapOn:

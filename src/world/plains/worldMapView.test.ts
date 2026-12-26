@@ -464,7 +464,7 @@ describe("the World map's marks as you zoom", () => {
         expect(where === null, region.title).toBe(region.places.length === 1);
         return where ? [{ region, title: at(regionTitleBox(scale, region.title), onScreen(camera, where)) }] : [];
       });
-      expect(named).toHaveLength(9);
+      expect(named).toHaveLength(10);
       for (const { region, title } of named) {
         expect(title.left >= 0 && title.top >= 0 && title.right <= WIDTH * scale && title.bottom <= HEIGHT * scale, `${region.title} inside the board at ${scale.toFixed(2)}`).toBe(true);
         // Zoomed far out a panel's name stays in its own panel: "Caverns" once hung over The Metro's and "Metro" past its

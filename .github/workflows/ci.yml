@@ -103,10 +103,31 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-          cache: npm
+          package-manager-cache: false
+      - name: Name the installed packages' cache
+        id: packages
+        run: node scripts/ci-web-cache.mjs packages
+      - name: Restore the installed packages
+        id: packages-cache
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: ${{ steps.packages.outputs.key }}
       - id: install
-        run: npm ci
-        timeout-minutes: 6
+        name: Install the packages
+        env:
+          RESTORED: ${{ steps.packages-cache.outputs.cache-hit }}
+        run: '[ "$RESTORED" = true ] || npm ci'
+        timeout-minutes: 4
+      - name: Save the installed packages
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.install.outcome == 'success' && steps.packages-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: ${{ steps.packages.outputs.key }}
       # A pull request runs the tests it can change (scripts/lib/ciUnits.mjs):
       # 48 of 112 PRs changed nothing in convex/ or shared/, and ran all their
       # tests, 60% of the test time (25 Dec 2026). Without a plan, the steps
@@ -250,7 +271,18 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-          cache: npm
+          package-manager-cache: false
+      - name: Name the installed packages' cache
+        id: packages
+        run: node scripts/ci-web-cache.mjs packages
+      - name: Restore the installed packages
+        id: packages-cache
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: ${{ steps.packages.outputs.key }}
       # Metro's transform cache (Expo keeps it in $TMPDIR/metro-cache),
       # kept between runs, one per lockfile. Entries are keyed by content, so
       # a cache from an older commit only saves time, never changes a bundle.
@@ -273,8 +305,11 @@ jobs:
           restore-keys: convex-backend-${{ runner.os }}-
       # Each setup step's limit is about twice its usual time, so a stall
       # costs minutes and not the job's whole limit.
-      - run: npm ci
-        timeout-minutes: 6
+      - name: Install the packages
+        env:
+          RESTORED: ${{ steps.packages-cache.outputs.cache-hit }}
+        run: '[ "$RESTORED" = true ] || npm ci'
+        timeout-minutes: 4
       # The fonts Chromium needs, as .deb files: installed from here, without
       # apt (scripts/ci-install-chromium.sh), and what apt starts from when
       # something is missing. Keyed by Playwright's version
@@ -480,7 +515,18 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-          cache: npm
+          package-manager-cache: false
+      - name: Name the installed packages' cache
+        id: packages
+        run: node scripts/ci-web-cache.mjs packages
+      - name: Restore the installed packages
+        id: packages-cache
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: ${{ steps.packages.outputs.key }}
       # main's cache of a build of the app (its sweep's first shard saves one a
       # day): with it the build takes seconds, where from nothing it held every
       # check up for 80 s or more. Metro keeps a build's files apart from the
@@ -502,8 +548,11 @@ jobs:
           path: ~/.cache/convex/binaries
           key: convex-backend-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
           restore-keys: convex-backend-${{ runner.os }}-
-      - run: npm ci
-        timeout-minutes: 6
+      - name: Install the packages
+        env:
+          RESTORED: ${{ steps.packages-cache.outputs.cache-hit }}
+        run: '[ "$RESTORED" = true ] || npm ci'
+        timeout-minutes: 4
       # Keyed as in the sweep's jobs, which don't run on most PRs.
       - name: Runner image version
         id: runner-image

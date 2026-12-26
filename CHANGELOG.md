@@ -8,6 +8,35 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.326] - 2026-12-26
+
+### Changed
+- **Evener CI jobs.** Two slow Plains checks were counted as quick, so they could land in one job and hold a pull request up by over a minute.
+
+## [2.17.325] - 2026-12-26
+
+### Changed
+- **Faster CI for a pull request.** Browser checks are dealt into more, shorter jobs, so a Plains change's should end in about five minutes instead of seven to nine. Every job starts from the installed packages, which each release used to throw away.
+
+## [2.17.324] - 2026-12-26
+
+### Fixed
+- **Doubles no longer gets stuck when you make 2048.** On a phone, "Keep going" and "Finish here" often did nothing, because the board took the touch if your finger moved at all. The question then came back each time you opened the game. "End run" and "Keep playing" had the same fault. All four now work, and a board that was stuck carries on from where it was.
+
+## [2.17.323] - 2026-12-26
+
+### Added
+- **The Blossom Terraces.** Four new maps for Lv. 34 to 42, through the new west gate of The Outpost: a spring morning at the bottom of the hill, a lantern festival at night on top. They have six new monsters with drops of their own, a mini boss on each of the first three maps, the Paper Dragon on the last, and twelve quests. Another gate at the top leads on to The Mountains 2, and all four are on the World map.
+
+### Changed
+- The World map is a little wider, with The Blossom Terraces in the sea west of The Outpost.
+
+## [2.17.322] - 2026-12-26
+
+### Fixed
+- **Names in People and Churches.** Without a staff role, a name no longer looks like a button that only leads to a "Staff only" page.
+- **Skill paths in the Plains.** Choosing a path says Wilfred can switch it for coins, not that the other one locks for good. In his Class tab, long skill names show in full, and the text says which reset opens the other path.
+
 ## [2.17.321] - 2026-12-26
 
 ### Changed

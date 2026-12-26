@@ -1,6 +1,6 @@
 import { PLAINS } from "../../../shared/plains";
 import { mapArt as c } from "../palette";
-import { HEIGHT, isAloft, isUnderground, LOCKED_SPOTS, type MapPlace, METRO_PANEL, REGIONS, ROADS, SPOTS, UNDERGROUND, WIDTH } from "./worldMapLayout";
+import { HEIGHT, ISLAND_RIGHT, isAloft, isUnderground, LOCKED_SPOTS, type MapPlace, METRO_PANEL, regionOf, REGIONS, ROADS, SPOTS, UNDERGROUND, WIDTH } from "./worldMapLayout";
 import { type Box, MIN_SCALE, regionTitleBox, spotBoxes } from "./worldMapView";
 
 type P = { x: number; y: number };
@@ -11,6 +11,7 @@ type Decor = { at: P; r: number; tall: number; svg: string };
 const SEED = 20261213;
 /** How far the island reaches from its nearest spot or road, and the least sea kept between it and the board's edge. */
 const COAST = 84;
+const TERRACES_COAST = 60;
 const SEA_EDGE = 12;
 /** The sandy rim all round the coast. */
 const RIM = 9;
@@ -59,9 +60,10 @@ const WAVES = (() => {
 const bent = (p: P): P => {
   let x = p.x;
   let y = p.y;
+  const across = p.x - ISLAND_RIGHT;
   for (const { kx, ky, phase, amp } of WAVES) {
-    x += amp * Math.sin(kx * p.x + ky * p.y + phase);
-    y += amp * Math.sin(ky * p.x - kx * p.y + phase * 2);
+    x += amp * Math.sin(kx * across + ky * p.y + phase);
+    y += amp * Math.sin(ky * across - kx * p.y + phase * 2);
   }
   return { x, y };
 };
@@ -75,7 +77,10 @@ const toRoad = (p: P, a: P, b: P) => {
 
 /** The island's areas and roads: The Caverns and The Metro, in their panels, make no land. */
 const ISLAND = REGIONS.filter((region) => region.ground !== "caverns" && region.ground !== "metro" && region.ground !== "sky");
-const ISLAND_ROADS = ROADS.filter(([a, b]) => [a, b].every((place) => !isUnderground(place) && !isAloft(place)));
+const onTerraces = (place: MapPlace) => regionOf(place)?.ground === "terraces";
+const overTheSea = (a: MapPlace, b: MapPlace) => a === "terraces4" && b === "mountains2";
+const ISLAND_ROADS = ROADS.filter(([a, b]) => !overTheSea(a, b) && [a, b].every((place) => !isUnderground(place) && !isAloft(place)));
+const coastOf = (a: MapPlace, b: MapPlace) => (onTerraces(a) || onTerraces(b) ? TERRACES_COAST : COAST);
 
 const ROADS_IN = new Map(ISLAND.map((region) => [region, ROADS.filter(([a, b]) => region.places.includes(a) && region.places.includes(b))]));
 
@@ -85,7 +90,7 @@ const reach = (p: P, region: Region) => Math.min(...region.places.map((place) =>
 /** How far out to sea a spot is: below 0 on the island, and more so the further inland. */
 const offshore = (p: P) => {
   const q = bent(p);
-  const near = Math.min(...ISLAND_ROADS.map(([a, b]) => toRoad(q, SPOTS[a], SPOTS[b])), ...LOCKED_SPOTS.map((spot) => toRoad(q, SPOTS[spot.from], spot))) - COAST;
+  const near = Math.min(...ISLAND_ROADS.map(([a, b]) => toRoad(q, SPOTS[a], SPOTS[b]) - coastOf(a, b)), ...LOCKED_SPOTS.map((spot) => toRoad(q, SPOTS[spot.from], spot) - COAST));
   const swing = (q.x - p.x + q.y - p.y) / 2;
   const edge = SEA_EDGE + swing / 2 - Math.min(p.x, p.y, WIDTH - p.x, HEIGHT - p.y);
   // Both limits eased into one, so the coast turns along the board's edge without a corner.
@@ -196,12 +201,13 @@ const hits = (box: Box, p: P, r: number, tall: number) => p.x + r > box.left && 
 
 type Road = { d: string; points: P[]; shut: boolean };
 
-const roadsOf = (rand: () => number): Road[] =>
-  [...ISLAND_ROADS.map(([a, b]) => ({ from: SPOTS[a], to: SPOTS[b], shut: false })), ...LOCKED_SPOTS.map((spot) => ({ from: SPOTS[spot.from], to: { x: spot.x, y: spot.y }, shut: true }))].map(({ from, to, shut }) => {
+const roadsOf = (rand: () => number): Road[] => {
+  const terracesRand = random(SEED + 2);
+  return [...ISLAND_ROADS.map(([a, b]) => ({ from: SPOTS[a], to: SPOTS[b], shut: false, draw: onTerraces(b) ? terracesRand : rand })), ...LOCKED_SPOTS.map((spot) => ({ from: SPOTS[spot.from], to: { x: spot.x, y: spot.y }, shut: true, draw: rand }))].map(({ from, to, shut, draw }) => {
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     const length = Math.hypot(dx, dy);
-    const bend = length * (0.08 + rand() * 0.06) * (rand() < 0.5 ? -1 : 1);
+    const bend = length * (0.08 + draw() * 0.06) * (draw() < 0.5 ? -1 : 1);
     const nx = -dy / length;
     const ny = dx / length;
     const c1 = { x: from.x + dx / 3 + nx * bend, y: from.y + dy / 3 + ny * bend };
@@ -213,6 +219,7 @@ const roadsOf = (rand: () => number): Road[] =>
     });
     return { d: `M${pt(from)}C${pt(c1)} ${pt(c2)} ${pt(to)}`, points, shut };
   });
+};
 
 const roadGap = (p: P, roads: readonly Road[]) => Math.min(...roads.flatMap((road) => road.points.map((q) => Math.hypot(p.x - q.x, p.y - q.y))));
 
@@ -243,6 +250,13 @@ const pine = ({ x, y }: P, s: number) => {
     `<path d="M${n(x - 1 * s)} ${n(y - 12 * s)}L${n(x)} ${n(y - 16 * s)}" stroke="${c.pineLight}" stroke-width="${n(1.1 * s)}" stroke-linecap="round"/>`
   );
 };
+
+const blossomTree = ({ x, y }: P, s: number) =>
+  shadow(x, y, 6 * s) +
+  `<path d="M${n(x)} ${n(y)}V${n(y - 7 * s)}M${n(x)} ${n(y - 4 * s)}L${n(x - 2.6 * s)} ${n(y - 7.4 * s)}M${n(x)} ${n(y - 4.6 * s)}L${n(x + 2.6 * s)} ${n(y - 7.8 * s)}" stroke="${c.trunk}" stroke-width="${n(1.9 * s)}" fill="none" stroke-linecap="round"/>` +
+  blob([[x - 0.4 * s, y - 14 * s, 4.8 * s], [x - 4.6 * s, y - 10.6 * s, 4 * s], [x + 4.6 * s, y - 10.8 * s, 4 * s], [x, y - 9.4 * s, 3.8 * s]], c.blossom, c.blossomLight);
+
+const petalsFallen = ({ x, y }: P, rand: () => number) => Array.from({ length: 5 }, () => circle(x + (rand() - 0.5) * 10, y + (rand() - 0.5) * 6, 0.8 + rand() * 0.4, rand() < 0.5 ? c.blossom : c.blossomLight)).join("");
 
 const mushroom = ({ x, y }: P, s: number) =>
   `<rect x="${n(x - 0.9 * s)}" y="${n(y - 3 * s)}" width="${n(1.8 * s)}" height="${n(3 * s)}" fill="${c.stem}" stroke="${c.ink}" stroke-width="0.6"/>` +
@@ -394,6 +408,11 @@ const DENSITY: Record<Ground, { kind: string; per10k: number; r: number }[]> = {
     { kind: "cactus", per10k: 3.2, r: 5 },
     { kind: "sand", per10k: 6, r: 4 },
   ],
+  terraces: [
+    { kind: "blossom", per10k: 5, r: 8 },
+    { kind: "petals", per10k: 5, r: 4 },
+    { kind: "tuft", per10k: 2.5, r: 3 },
+  ],
   mountains: [
     { kind: "peak", per10k: 3.8, r: 12 },
     { kind: "rock", per10k: 2.4, r: 5 },
@@ -402,7 +421,7 @@ const DENSITY: Record<Ground, { kind: string; per10k: number; r: number }[]> = {
 };
 
 /** How high each stands above its foot, so none is put where its top would cover a name. */
-const TALL: Partial<Record<string, number>> = { tree: 20, pine: 19, palm: 19, bush: 9, hill: 14, rock: 5, peak: 18, column: 14, dune: 11, cactus: 15, tent: 15, campfire: 8, tuft: 6, mushroom: 7 };
+const TALL: Partial<Record<string, number>> = { tree: 20, blossom: 21, pine: 19, palm: 19, bush: 9, hill: 14, rock: 5, peak: 18, column: 14, dune: 11, cactus: 15, tent: 15, campfire: 8, tuft: 6, mushroom: 7 };
 
 const draw = (kind: string, at: P, rand: () => number): string => {
   const s = 0.85 + rand() * 0.35;
@@ -415,6 +434,10 @@ const draw = (kind: string, at: P, rand: () => number): string => {
       return flower(at, c.petals[Math.floor(rand() * c.petals.length)]);
     case "tree":
       return roundTree(at, s);
+    case "blossom":
+      return blossomTree(at, s);
+    case "petals":
+      return petalsFallen(at, rand);
     case "pine":
       return pine(at, s);
     case "mushroom":
@@ -465,7 +488,7 @@ export const placeDecor = (rand: () => number, roads: readonly Road[]): Decor[] 
       for (let tries = 0; tries < want * TRIES && got < want; tries++) {
         const cell = cells[Math.floor(rand() * cells.length)];
         const at = { x: cell.x + (rand() - 0.5) * CELL, y: cell.y + (rand() - 0.5) * CELL };
-        const spread = kind === "tuft" || kind === "flower" || kind === "sand" || kind === "shell" ? 0.8 : 1.1;
+        const spread = kind === "tuft" || kind === "flower" || kind === "sand" || kind === "shell" || kind === "petals" ? 0.8 : 1.1;
         const ground = nearest(at);
         if (ground.region !== region || ground.gap < r + EDGE_CLEAR / 2 || !onLand(at, RIM + r) || !onLand({ x: at.x, y: at.y - tall }, 3)) continue;
         if ([0, 0.5, 1].some((up) => roadGap({ x: at.x, y: at.y - tall * up }, roads) < (up === 0 ? r : r * 0.6) + ROAD_CLEAR)) continue;
@@ -479,15 +502,15 @@ export const placeDecor = (rand: () => number, roads: readonly Road[]): Decor[] 
 };
 
 /** In the open sea below the inset, which The Caverns 4 took the compass's old spot for. */
-export const COMPASS = { x: 66, y: 205, r: 30 };
+export const COMPASS = { x: 66 + ISLAND_RIGHT, y: 205, r: 30 };
 export const CLOUDS: readonly (P & { size: number })[] = [
-  { x: 40, y: 460, size: 1.2 },
-  { x: 92, y: 402, size: 1.1 },
-  { x: 745, y: 430, size: 1.4 },
-  { x: 440, y: 858, size: 1.2 },
+  { x: 46, y: 176, size: 1.2 },
+  { x: 74, y: 690, size: 1.1 },
+  { x: 745 + ISLAND_RIGHT, y: 430, size: 1.4 },
+  { x: 440 + ISLAND_RIGHT, y: 858, size: 1.2 },
   // Over the sea the island left when it moved down, between the two panels and the coast.
-  { x: 300, y: 196, size: 1.3 },
-  { x: 180, y: 250, size: 1.1 },
+  { x: 300 + ISLAND_RIGHT, y: 196, size: 1.3 },
+  { x: 180 + ISLAND_RIGHT, y: 250, size: 1.1 },
 ];
 
 /** A bezier from `from` to `to` with set controls, as a road. */
@@ -515,6 +538,8 @@ export const tunnelsOf = (): Road[] => {
   const first = SPOTS.caverns1;
   const desert = SPOTS.desert2;
   const second = SPOTS.caverns2;
+  const festival = SPOTS.terraces4;
+  const shelf = SPOTS.mountains2;
   // The Desert 3's stairway down to The Metro 1, up into The Metro's panel.
   const sink = SPOTS.desert3;
   const metro = SPOTS.metro1;
@@ -530,6 +555,7 @@ export const tunnelsOf = (): Road[] => {
     // Up the east edge of The Metro's panel and in to The Metro 1 from above its name, not through it (Fable on #980).
     curve(sink, { x: sink.x + 50, y: sink.y - 70 }, { x: STAIR_X, y: METRO_PANEL.bottom + 60 }, { x: STAIR_X, y: METRO_PANEL.bottom }),
     curve({ x: STAIR_X, y: METRO_PANEL.bottom }, { x: STAIR_X, y: 80 }, { x: STAIR_X, y: 36 }, metro),
+    curve(festival, { x: 230, y: 220 }, { x: 300, y: 470 }, shelf),
   ];
 };
 
@@ -632,8 +658,8 @@ export const worldMapSvg = (): string => {
   const caveRoads = caveRoadsOf();
   // Placed as before the tunnel, then cleared off it: placing round it would take other draws and move everything.
   const decor = placeDecor(rand, roads).filter((item) => [0, 0.5, 1].every((up) => roadGap({ x: item.at.x, y: item.at.y - item.tall * up }, tunnels) >= item.r + ROAD_CLEAR / 2));
-  const fills: Record<Ground, string> = { garden: c.garden, plains: c.plains, forest: c.forest, beach: c.beach, highlands: c.highlands, ruins: c.ruins, outpost: c.outpost, mountains: c.mountains, desert: c.desert, caverns: c.caverns, metro: c.metro, sky: c.sky };
-  const shades: Record<Ground, string> = { garden: c.gardenShade, plains: c.plainsShade, forest: c.forestShade, beach: c.beachShade, highlands: c.highlandsShade, ruins: c.ruinsShade, outpost: c.outpostShade, mountains: c.mountainsShade, desert: c.desertShade, caverns: c.cavernsShade, metro: c.metroShade, sky: c.skyShade };
+  const fills: Record<Ground, string> = { garden: c.garden, plains: c.plains, forest: c.forest, beach: c.beach, highlands: c.highlands, ruins: c.ruins, outpost: c.outpost, mountains: c.mountains, desert: c.desert, caverns: c.caverns, metro: c.metro, sky: c.sky, terraces: c.terraces };
+  const shades: Record<Ground, string> = { garden: c.gardenShade, plains: c.plainsShade, forest: c.forestShade, beach: c.beachShade, highlands: c.highlandsShade, ruins: c.ruinsShade, outpost: c.outpostShade, mountains: c.mountainsShade, desert: c.desertShade, caverns: c.cavernsShade, metro: c.metroShade, sky: c.skyShade, terraces: c.terracesShade };
   const meadows = Array.from({ length: 90 }, () => ({ x: rand() * WIDTH, y: rand() * HEIGHT, w: 14 + rand() * 20 }))
     .map((p) => ({ ...p, ...nearest(p) }))
     .filter((p) => onLand(p, p.w + RIM) && p.gap > p.w)

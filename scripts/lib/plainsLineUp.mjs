@@ -1,8 +1,9 @@
 // Lines a Warrior up on a monster straight east or west of it, for the checks that fire a skill along a row
 // (plains-awakening, plains-charge, plains-warrior-upgrades): one copy, where three had drifted apart. The page keeps
 // the frame trace in `window.seen` (`me`, `monsters`, `now`), as those checks' trace does.
+import { upIsMinusZ } from "./plainsBossCheck.mjs";
 import { drinkIfHurt } from "./plainsFighter.mjs";
-import { plainsGround, upIsMinusZ } from "./plainsWalkToGate.mjs";
+import { plainsGround } from "./plainsWalkToGate.mjs";
 
 /** How long each step holds its keys, on the room's clock. */
 const STEP_MS = 150;
@@ -63,7 +64,7 @@ const placesBeside = (ground, map, me, near, along, room) => {
  */
 export const lineUp = async (page, map, { side, ahead, spawnMs, drinkBelow = 0, still = false, room = 0 }) => {
   const ground = await plainsGround();
-  const minusZ = await upIsMinusZ(page, () => window.seen.me.z);
+  const minusZ = await upIsMinusZ(page);
   const upOrDown = (dz) => ((dz < 0) === minusZ ? "ArrowUp" : "ArrowDown");
   const keysTo = (me, to, close) => [...(Math.abs(to.x - me.x) > close ? [to.x > me.x ? "ArrowRight" : "ArrowLeft"] : []), ...(Math.abs(to.z - me.z) > close ? [upOrDown(to.z - me.z)] : [])];
   const turnRoom = Math.min(TURN_ROOM, (ahead.max - ahead.min) / 2);

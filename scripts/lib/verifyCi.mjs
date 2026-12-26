@@ -65,11 +65,12 @@ const CANARY_AREA = "home";
 // Measured: each check's median of its newest 10 passing runs in 81 check jobs on 25 Dec 2026, on a build with two sets side by side (1352 rows), from the jobs' logs.
 export const CHECK_SECONDS = {
   "plains-giant-bull": 169, "plains-giant-monkey": 143, "plains-crystal-spider": 142, "spot-on": 139,
-  "plains-great-yeti": 136, beat: 130, "plains-golem-king": 129, mahjong: 120, "plains-metro-4": 115,
+  "plains-great-yeti": 136, beat: 130, "plains-golem-king": 129, mahjong: 120, "plains-paper-dragon": 116,
+  "plains-metro-4": 115, "plains-terraces-monsters": 114,
   "plains-flyers": 104, "game-over-back": 101, "plains-minis": 89, "mahjong-landscape": 87, chase: 85, golf: 82,
   "backyard-chat": 78, "plains-map-layouts": 73, "plains-map-layouts-far": 72, "arcade-crowd": 70, "plains-outpost": 70,
   slicer: 65, hop: 62, "plains-caverns-deep": 61, "plains-metro-2": 59, "coins-rewin": 58, "guest-games": 58,
-  "plains-metro": 55, "plains-terraces": 55, "plains-mountains": 53, "world-idle-commits": 53, "plains-desert": 52,
+  "plains-metro": 55, "plains-terraces": 85, "plains-mountains": 53, "world-idle-commits": 53, "plains-desert": 52,
   "plains-ruins": 52, "garden-chairs": 49, guess: 48, "world-nap": 48, "plains-cellar": 47, "plains-skill-tree": 47,
   "twig-absence": 47, "plains-blink-walls": 15, "games-keep-progress": 14, "plains-own-stats": 14,
   "plains-quest-maps": 14, "plains-rogue-layer3": 14, "plains-warrior-layer3": 14, "cafe-back-confirm": 13,
@@ -97,8 +98,7 @@ const LANES = 2;
  * 4 minutes on setup: twelve end a full run 1.6 minutes sooner for 15 more
  * machine minutes, while GitHub runs only 20 of our jobs at once.
  */
-const LANE_SECONDS = 330;
-const CORE_LANE_SECONDS = 170;
+const LANE_SECONDS = 170;
 const MAX_CHECK_SHARDS = 8;
 /** A changed check runs this many times in a row (docs/verification.md, "Same commit, same verdict"). */
 const CHANGED_CHECK_REPEAT = 3;
@@ -199,8 +199,8 @@ const shardOf = (id, name, args) => ({ id, name, args: ["--no-ios", "--built", .
 
 const checkArgs = (names, extra = []) => ["--full", "--no-before", ...(names.length > 1 ? ["--lanes", String(LANES)] : []), "--skip", "static,fingerprint,routes", "--check", names.join(","), ...extra];
 
-const checkShards = (names, laneSeconds) =>
-  packChecks(names, { target: laneSeconds * LANES }).map((shard, i) => shardOf(`checks-${i + 1}`, `checks: ${shard.join(", ")}`, checkArgs(shard)));
+const checkShards = (names) =>
+  packChecks(names).map((shard, i) => shardOf(`checks-${i + 1}`, `checks: ${shard.join(", ")}`, checkArgs(shard)));
 
 /** Whether a diff changes the sweep's own scripts or jobs: then those jobs run, whatever else opens the screens. The seed is data. */
 const changesSweep = (changed) => changed.some((file) => file !== SEED_FILE && SWEEP_TOOLING.some((glob) => matchesGlob(file, glob)));
@@ -309,7 +309,7 @@ export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [], seedOn
 
   // Checks. `--full` only makes every area's checks nameable by --check;
   // the routes are skipped and --no-before keeps it to one pass.
-  shards.push(...checkShards(once, fewerPlainsChecks ? CORE_LANE_SECONDS : LANE_SECONDS));
+  shards.push(...checkShards(once));
   packChecks(changedChecks, { repeat: CHANGED_CHECK_REPEAT }).forEach((names, i) =>
     add(`checks-x${CHANGED_CHECK_REPEAT}-${i + 1}`, `checks ×${CHANGED_CHECK_REPEAT}: ${names.join(", ")}`, checkArgs(names, ["--repeat", String(CHANGED_CHECK_REPEAT)]))
   );
@@ -338,7 +338,7 @@ export const planEveryCheck = ({ map, webChecks }) => {
     areas: Object.keys(map.areas),
     routes: [],
     checks: names.map((name) => ({ name, repeat: 1 })),
-    shards: checkShards(names, LANE_SECONDS),
+    shards: checkShards(names),
     coversSweep: false,
   };
 };

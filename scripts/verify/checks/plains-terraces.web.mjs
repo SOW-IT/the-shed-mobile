@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// The Blossom Terraces 1 to 4 (docs/plains/plans/new-area.md, the build, PR 1): a Lv. 43 Warrior the World puts back in
-// the area (no gate leads there yet, and it isn't on the World map). It stands in a stream, which carries it downhill
-// and lets it walk out, and walks through every gate: from The Terraces 1 up to 4, back down when the last run on this
-// backend ended at the top, or down first and then up when it stopped part way.
+// The Blossom Terraces 1 to 4 (docs/plains/plans/new-area.md, the build): a Lv. 43 Warrior the World puts back in
+// the area. It stands in a stream, which carries it downhill and lets it walk out, and walks through every gate: in from
+// The Outpost, up to The Terraces 4 and out to The Mountains 2, back down when the last run on this backend ended there,
+// or down first and then up when it stopped part way.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
@@ -20,7 +20,7 @@ const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const ARRIVE_MS = 15_000;
 const PHONE = { width: 874, height: 402 };
-const UP = ["terraces1", "terraces2", "terraces3", "terraces4"];
+const UP = ["outpost", "terraces1", "terraces2", "terraces3", "terraces4", "mountains2"];
 const WALK_STEPS = 200;
 /** One step of a walk is this far; held against something for BLOCKED_MS, the next step picks its way again. */
 const STEP = 0.3;
@@ -38,6 +38,7 @@ mkdirSync(OUT, { recursive: true });
 const email = person(TERRACES_PERSON).email;
 console.log(`signed in as ${email}`);
 const { PLAINS, wayRound } = await plainsGround();
+const ON_THE_WAY = new RegExp(`^(${UP.map((map) => PLAINS[map].title).join("|")})$`);
 
 const browser = await chromium.launch();
 const failures = [];
@@ -113,13 +114,26 @@ const intoTheStream = async (page, map) => {
     }
     return false;
   };
-  await expect(page, `walked into the stream in ${PLAINS[map].title}`, wade());
-  const carried = await carriedDown(page);
+  let carried;
+  for (let go = 0; go < WADES; go++) {
+    await expect(page, `walked into the stream in ${PLAINS[map].title}`, wade());
+    carried = await carriedDown(page);
+    const { x } = await me(page);
+    if (carried.moved || (x > stream.minX && x < stream.maxX)) break;
+  }
   await page.screenshot({ path: `${OUT}/plains-terraces-stream.png` });
   await expect(page, `the stream carried you straight downhill, slower than a walk (${JSON.stringify(carried)})`, carried.moved && carried.ms >= DRIFT.leastMs && carried.sideways <= DRIFT.sideways);
   const uphill = await me(page);
   await expect(page, "you can walk up the stream against it", walkUntil(page, map, { x: middle, z: uphill.z - 1.5 }, (p) => p.z <= uphill.z - 1));
   await expect(page, "you can step out of the stream", walkUntil(page, map, { x: stream.minX - 1.5, z: uphill.z }, (p) => p.x < stream.minX - 0.5));
+};
+const onTheWorldMap = async (page) => {
+  await page.getByTestId("plains-minimap").click();
+  await page.getByTestId("world-map").waitFor();
+  for (const map of UP) await expect(page, `the World map has ${PLAINS[map].title}`, (await page.getByTestId(`world-map-spot-${map}`).count()) === 1);
+  await page.screenshot({ path: `${OUT}/plains-terraces-world-map.png` });
+  await page.getByTestId("world-map-close").click();
+  await page.getByTestId("world-map").waitFor({ state: "detached" });
 };
 
 try {
@@ -130,15 +144,16 @@ try {
   await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
   await page.goto(`${BASE}/world`);
-  await page.getByTestId("plains-minimap").getByText(/^The Terraces [1-4]$/).waitFor();
+  await page.getByTestId("plains-minimap").getByText(ON_THE_WAY).waitFor();
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.waitForFunction(() => window.walkMe !== null);
-  const title = await page.getByTestId("plains-minimap").getByText(/^The Terraces [1-4]$/).innerText();
+  const title = await page.getByTestId("plains-minimap").getByText(ON_THE_WAY).innerText();
   const way = wayThroughAll(UP, UP.findIndex((map) => PLAINS[map].title === title));
   for (const [n, map] of way.entries()) {
-    if (map === "terraces1") await intoTheStream(page, map);
+    if (n === way.indexOf("terraces1")) await intoTheStream(page, map);
     await waitForPicture(page, "plains-field-art");
     await page.screenshot({ path: `${OUT}/plains-${map}.png` });
+    if (n === way.indexOf("terraces1")) await onTheWorldMap(page);
     const next = way[n + 1];
     if (!next) break;
     if (!(await walkToGate(page, map, next, "plains-portal-timer", { drinkBelow: DRINK_BELOW_HP }))) {

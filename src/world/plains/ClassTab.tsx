@@ -195,7 +195,7 @@ export const ClassTab = ({
             </View>
             {keeper === "wilfred" && paths.length > 0 ? (
               <View style={styles.paths} testID="class-paths">
-                <Text style={styles.detail}>Switch a path: its ranks come back as class points, and the other path opens.</Text>
+                <Text style={styles.detail}>Reset a path: its ranks come back as class points. Resetting a Layer 2 also opens the other path.</Text>
                 {paths.map((path) => (
                   <TapBox
                     key={path.id}
@@ -208,7 +208,7 @@ export const ClassTab = ({
                     look={styles.pathRow}
                     dim={busy || balance < path.coins}
                   >
-                    <Text style={styles.pathName} numberOfLines={1}>{`${isMasteryId(path.id) ? "Mastery" : isLayer3(path.id) ? "Layer 3" : "Layer 2"}: ${pathWords(path.gone)}`}</Text>
+                    <Text style={styles.pathName}>{`${isMasteryId(path.id) ? "Mastery" : isLayer3(path.id) ? "Layer 3" : "Layer 2"}: ${pathWords(path.gone)}`}</Text>
                     <View style={styles.price}>
                       <GoldCoin size={14} />
                       <Text style={styles.priceText}>{path.coins}</Text>
@@ -381,7 +381,7 @@ const styles = StyleSheet.create({
   softText: { color: glass.text, fontWeight: "800", fontSize: 13 },
   paths: { gap: 6 },
   pathBox: { alignSelf: "stretch" },
-  pathRow: { alignSelf: "stretch", minHeight: 36, paddingHorizontal: 12, borderRadius: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, backgroundColor: glass.rowPressed },
+  pathRow: { alignSelf: "stretch", minHeight: 36, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, backgroundColor: glass.rowPressed },
   pathName: { flex: 1, color: glass.text, fontWeight: "700", fontSize: 13 },
   error: { color: glass.error, fontSize: 12.5, textAlign: "center" },
   confirmScrim: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", backgroundColor: colours.confirmScrim, borderRadius: 24 },

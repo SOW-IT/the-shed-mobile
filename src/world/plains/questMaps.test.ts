@@ -1,6 +1,5 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { MONSTERS, PLAINS_MAPS, questsOn } from "../../../shared/plains";
-import { CLOSED_PLACES } from "../../../shared/closedPlaces";
 import { openQuestMap, QUEST_LIST_MAPS, questDefeated, questDefeatedLabel, questMaps, questsReadyIn } from "./questMaps";
 
 const DAY = 86_400_000;
@@ -8,19 +7,29 @@ const DAY = 86_400_000;
 describe("the Quests tab's map groups", () => {
   test("lists every open map with quests from the furthest to The Plains 1", () => {
     const maps = questMaps({}, 1, "plains1", {}).map((group) => group.map);
-    expect(maps).toEqual([...PLAINS_MAPS].reverse().filter((map) => questsOn(map).length > 0 && !(CLOSED_PLACES as readonly string[]).includes(map)));
+    expect([...maps].sort()).toEqual(PLAINS_MAPS.filter((map) => questsOn(map).length > 0).sort());
+    const others = PLAINS_MAPS.filter((map) => questsOn(map).length > 0 && !map.startsWith("terraces"));
+    expect(maps.filter((map) => !map.startsWith("terraces"))).toEqual([...others].reverse());
     expect(maps.at(-1)).toBe("plains1");
   });
 
-  // plains-quest-maps on #1141's CI: once they had quests, The Terraces topped everyone's list while still closed.
-  test("leaves out a map that isn't open yet, at any level", () => {
-    expect(questsOn("terraces1").length).toBeGreaterThan(0);
+  test("The Blossom Terraces sit by their level, between The Ruins and The Mountains, though they were built last", () => {
     const groups = questMaps({}, 100, "plains1", {});
+    const maps = groups.map((group) => group.map);
+    expect(maps.slice(maps.indexOf("mountains1"), maps.indexOf("ruins3") + 1)).toEqual(["mountains1", "terraces4", "terraces3", "terraces2", "terraces1", "ruins3"]);
     expect(groups[0]?.map).toBe("cloudtop");
-    expect(groups.filter((group) => group.map.startsWith("terraces"))).toEqual([]);
     expect(openQuestMap(groups, null)).toBe("cloudtop");
-    // The Garden's list, too (QuestCard).
-    expect(QUEST_LIST_MAPS.filter((map) => map.startsWith("terraces"))).toEqual([]);
+    expect(openQuestMap(questMaps({}, 34, null, {}), null)).toBe("terraces1");
+    expect(openQuestMap(questMaps({}, 40, null, {}), null)).toBe("mountains2");
+  });
+
+  test("leaves out a map that isn't open yet, at any level", async () => {
+    vi.resetModules();
+    vi.doMock("../../../shared/closedPlaces", () => ({ CLOSED_PLACES: ["terraces4"], isClosed: (place: string) => place === "terraces4" }));
+    const closed = await import("./questMaps");
+    vi.doUnmock("../../../shared/closedPlaces");
+    expect(closed.questMaps({}, 100, "plains1", {}).map((group) => group.map)).toEqual(questMaps({}, 100, "plains1", {}).map((group) => group.map).filter((map) => map !== "terraces4"));
+    expect(closed.QUEST_LIST_MAPS).toEqual(QUEST_LIST_MAPS.filter((map) => map !== "terraces4"));
   });
 
   test("counts claimed quests out of every quest on the map, including ones not open yet", () => {

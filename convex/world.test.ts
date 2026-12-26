@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { HOME_CAP } from "../shared/home";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import { reachLevel } from "../test/plainsLevel";
-import { MAX_LEVEL } from "../shared/plains";
+import { levelToEnter, MAX_LEVEL } from "../shared/plains";
 import { currentStaffYear } from "./model";
 import { homeBackTo, removeFromWorld } from "./world";
-import { CLOSED_PLACES } from "../shared/closedPlaces";
 import { BALL_HOME, KICK_GAP_MS, KICK_SPEED } from "../shared/ball";
 import {
   ASK_MS,
@@ -60,6 +60,13 @@ import {
   customColour,
   isDungeonPlace,
 } from "../shared/world";
+
+const shut = vi.hoisted(() => new Set<string>());
+vi.mock("../shared/closedPlaces", async (original) => {
+  const real = await original<typeof import("../shared/closedPlaces")>();
+  return { ...real, isClosed: (place: string) => shut.has(place) || real.isClosed(place) };
+});
+afterEach(() => shut.clear());
 
 const ANNA = "anna@sow.org.au";
 const BEN = "ben@sow.org.au";
@@ -342,9 +349,6 @@ const stateRow = (t: T, memberId: Id<"worldMembers">) =>
 
 const placeNow = (t: T, memberId: Id<"worldMembers">) => t.run(async (ctx) => (await ctx.db.get("worldMembers", memberId))?.place ?? "garden");
 
-/** Built, with no way in until the area's last PR (docs/plains/plans/new-area.md). */
-const NOT_OPEN_YET: readonly Place[] = CLOSED_PLACES;
-
 const route = (from: Place, to: Place): Place[] => {
   const cameFrom = new Map<Place, Place>([[from, from]]);
   const queue: Place[] = [from];
@@ -434,7 +438,6 @@ describe("places", () => {
       });
     await reachLevel(t, ANNA, MAX_LEVEL);
     for (const from of PLACES.filter((place) => !isDungeonPlace(place))) {
-      if (NOT_OPEN_YET.includes(from)) continue;
       for (const pad of PORTALS[from]) {
         await walkTo(t, anna, a.memberId, from);
         await fresh(a.memberId);
@@ -2532,13 +2535,100 @@ describe("path waypoints and devotional presence", () => {
   });
 });
 
-// Named here, not read from the list, so emptying it by mistake fails these.
-describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s, not open yet: the servers refuse every way in (Fable on #1090)", (map) => {
+describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s, open", (map) => {
+  const arrived = async (level: number) => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    const { memberId } = await anna.mutation(api.world.join, {});
+    await reachLevel(t, ANNA, level);
+    return { t, anna, memberId };
+  };
+
+  test("a teleport takes anyone at its level, and nobody below it", async () => {
+    const ready = await arrived(levelToEnter(map));
+    expect(await ready.anna.mutation(api.world.travel, { to: map, teleport: true })).toMatchObject({ ok: true, place: map });
+    const low = await arrived(levelToEnter(map) - 1);
+    await expect(low.anna.mutation(api.world.travel, { to: map, teleport: true })).rejects.toThrow();
+    expect(await placeNow(low.t, low.memberId)).toBe("garden");
+  });
+
+  test("its gates take a new player who walks in, the room admits them, and the app brings them back there next time", async () => {
+    const { t, anna, memberId } = await arrived(1);
+    await walkTo(t, anna, memberId, map);
+    expect(await placeNow(t, memberId)).toBe(map);
+    const userId = await t.run(async (ctx) => (await ctx.db.query("users").withIndex("email", (q) => q.eq("email", ANNA)).unique())?._id ?? (await ctx.db.insert("users", { email: ANNA })));
+    expect(await t.query(internal.plains.joinFor, { userId, map })).not.toBeNull();
+    await anna.mutation(api.world.leave, {});
+    expect((await anna.mutation(api.world.join, { terraces: true })).place).toBe(map);
+  });
+
+  test("an app that doesn't say it knows it opens on the Garden: coming back there, still in there, or poked from there", async () => {
+    const { t, anna, memberId } = await arrived(1);
+    await walkTo(t, anna, memberId, map);
+    const pokeId = await t.run((ctx) => ctx.db.insert("worldPokes", { from: ANNA, to: BEN, at: Date.now(), place: map, x: 0, z: 0 }));
+    const ben = asUser(t, BEN);
+    expect((await ben.mutation(api.world.join, { poke: pokeId })).place).toBe("garden");
+    await ben.mutation(api.world.leave, {});
+    expect((await ben.mutation(api.world.join, { poke: pokeId, terraces: true })).place).toBe(map);
+    await anna.mutation(api.world.leave, {});
+    const back = await anna.mutation(api.world.join, {});
+    expect(back.place).toBe("garden");
+    await walkTo(t, anna, back.memberId, map);
+    expect((await anna.mutation(api.world.join, { terraces: true })).place).toBe(map);
+    expect((await anna.mutation(api.world.join, {})).place).toBe("garden");
+    expect(await placeNow(t, back.memberId)).toBe("garden");
+  });
+
+  test("an app that doesn't say it knows it, poked from there: the Garden, not the place it was last in", async () => {
+    const { t, anna, memberId } = await arrived(1);
+    await walkTo(t, anna, memberId, map);
+    await t.run((ctx) => ctx.db.insert("worldVisitors", { email: BEN, name: "ben", lastSeenAt: Date.now(), lastPlace: "outpost", lastX: 0, lastZ: 0 }));
+    const poke = () => t.run((ctx) => ctx.db.insert("worldPokes", { from: ANNA, to: BEN, at: Date.now(), place: map, x: 0, z: 0 }));
+    const ben = asUser(t, BEN);
+    expect((await ben.mutation(api.world.join, { poke: await poke() })).place).toBe("garden");
+    await ben.mutation(api.world.leave, {});
+    await anna.mutation(api.world.leave, {});
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("worldVisitors").withIndex("by_email", (q) => q.eq("email", BEN)).unique();
+      if (!row) throw new Error("no visit to change");
+      await ctx.db.patch("worldVisitors", row._id, { lastPlace: "outpost", lastX: 0, lastZ: 0 });
+    });
+    expect((await ben.mutation(api.world.join, { poke: await poke() })).place).toBe("garden");
+  });
+
+  test("an app that doesn't say it knows it, in there with an invite to a home: the home, or the Garden when that is full", async () => {
+    for (const full of [false, true]) {
+      const { t, anna, memberId } = await arrived(1);
+      await walkTo(t, anna, memberId, map);
+      const invite = await t.run(async (ctx) => {
+        await ctx.db.insert("worldRooms", { place: "home", instance: 1, memberCount: full ? HOME_CAP : 0, owner: BEN });
+        return await ctx.db.insert("worldInvites", { owner: BEN, ownerName: "Ben", guest: ANNA, at: Date.now(), expiresAt: Date.now() + 60_000 });
+      });
+      const joined = await anna.mutation(api.world.join, { invite });
+      expect(joined.place).toBe(full ? "garden" : "home");
+      expect(await placeNow(t, memberId)).toBe(joined.place);
+    }
+  });
+
+  test("an older app that doesn't know it shows the Garden instead: from there every way out of the Garden still works", async () => {
+    for (const to of ["garden", "home", ...PORTALS.garden.map((pad) => pad.to)] as const) {
+      const { t, anna, memberId } = await arrived(1);
+      await walkTo(t, anna, memberId, map);
+      expect(await anna.mutation(api.world.travel, { to }), to).toMatchObject({ ok: true, place: to });
+      expect(await placeNow(t, memberId), to).toBe(to);
+    }
+  });
+});
+
+describe.each(["terraces1", "terraces4"] as const)("%s, were it closed: the servers refuse every way in (Fable on #1090)", (map) => {
+  beforeEach(() => {
+    shut.add(map);
+  });
   const NOWHERE = /isn't somewhere you can go/;
   const arrived = async () => {
     const t = newConvex();
     const anna = asUser(t, ANNA);
-    const { memberId } = await anna.mutation(api.world.join, {});
+    const { memberId } = await anna.mutation(api.world.join, { terraces: true });
     await reachLevel(t, ANNA, MAX_LEVEL);
     return { t, anna, memberId };
   };
@@ -2563,13 +2653,13 @@ describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s
   test("the return to a saved place: they arrive in The Garden", async () => {
     const t = newConvex();
     await t.run((ctx) => ctx.db.insert("worldVisitors", { email: ANNA, name: "anna", lastSeenAt: Date.now(), lastPlace: map, lastX: 0, lastZ: 0 }));
-    expect((await asUser(t, ANNA).mutation(api.world.join, {})).place).toBe("garden");
+    expect((await asUser(t, ANNA).mutation(api.world.join, { terraces: true })).place).toBe("garden");
   });
 
   test("someone in it when it closed: opening the app again takes them to The Garden, and they can leave by themselves", async () => {
     const { t, anna, memberId } = await arrived();
     await putIn(t, memberId, map);
-    expect((await anna.mutation(api.world.join, {})).place).toBe("garden");
+    expect((await anna.mutation(api.world.join, { terraces: true })).place).toBe("garden");
     await putIn(t, memberId, map);
     expect(await anna.mutation(api.world.travel, { to: "garden" })).toMatchObject({ ok: true, place: "garden" });
   });
@@ -2580,10 +2670,10 @@ describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s
     await putIn(t, memberId, map);
     const poked = (at: string) => t.run((ctx) => ctx.db.insert("worldPokes", { from: ANNA, to: BEN, at: Date.now(), place: at, x: 0, z: 0 }));
     // While the poker is still there, and once they have gone.
-    expect((await ben.mutation(api.world.join, { poke: await poked(map) })).place).toBe("garden");
+    expect((await ben.mutation(api.world.join, { poke: await poked(map), terraces: true })).place).toBe("garden");
     await ben.mutation(api.world.leave, {});
     await anna.mutation(api.world.leave, {});
-    expect((await ben.mutation(api.world.join, { poke: await poked(map) })).place).toBe("garden");
+    expect((await ben.mutation(api.world.join, { poke: await poked(map), terraces: true })).place).toBe("garden");
   });
 
   test("a home's door: back to The Garden", async () => {

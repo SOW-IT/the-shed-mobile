@@ -2,7 +2,7 @@
 // The Paper Dragon in The Terraces 4 (docs/plains/plans/new-area.md, the build, PR 3): it comes with its banner, and
 // once it chases a Lv. 43 Warrior it makes its moves: the ribbon run (an S on the ground), the firecrackers (rings, one
 // after another) and the coil (a ring of fire, safe in the middle). At least one has to be marked on the ground; each is
-// photographed the first time it shows. The map isn't open yet, so the seed last saw each Warrior there.
+// photographed the first time it shows. The seed last saw each Warrior there.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { meetBoss } from "../../lib/plainsBossCheck.mjs";
 import { TERRACES_DRAGON_PEOPLE } from "../../lib/sweepSeedData.mjs";

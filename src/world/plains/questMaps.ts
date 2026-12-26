@@ -1,4 +1,4 @@
-import { MONSTERS, PLAINS_MAPS, questOpen, questReady, questsOn, questTargets, tooLowFor, type Kills, type MonsterKind, type PlainsMap, type QuestId, type QuestState } from "../../../shared/plains";
+import { areaOf, levelToEnter, MONSTERS, PLAINS_MAPS, questOpen, questReady, questsOn, questTargets, tooLowFor, type Kills, type MonsterKind, type PlainsMap, type QuestId, type QuestState } from "../../../shared/plains";
 import { isClosed } from "../../../shared/closedPlaces";
 
 type Saved = Partial<Record<QuestId, QuestState>>;
@@ -12,8 +12,10 @@ export type QuestMapGroup = {
   locked: boolean;
 };
 
+const areaLevel = (map: PlainsMap) => Math.min(...PLAINS_MAPS.filter((other) => areaOf(other) === areaOf(map)).map(levelToEnter));
+
 /** The maps a quest list shows, nearest first: one that isn't open yet (closedPlaces) keeps its quests to itself. */
-export const QUEST_LIST_MAPS: readonly PlainsMap[] = PLAINS_MAPS.filter((map) => !isClosed(map));
+export const QUEST_LIST_MAPS: readonly PlainsMap[] = [...PLAINS_MAPS].sort((a, b) => areaLevel(a) - areaLevel(b)).filter((map) => !isClosed(map));
 
 export const questMaps = (saved: Saved, level: number, here: PlainsMap | null, unsaved: Kills): QuestMapGroup[] =>
   [...QUEST_LIST_MAPS].reverse().flatMap((map) => {

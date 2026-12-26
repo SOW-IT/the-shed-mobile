@@ -21,8 +21,7 @@ const apart = (a: Box, b: Box) => a.right <= b.left || b.right <= a.left || a.bo
 
 describe("the World map's layout", () => {
   test("every map and the Garden has a spot, The Metro's too since its panel (Daniel, 16 Dec 2026); and no spot's dot, name, level or 'You are here' tag covers another's", () => {
-    // The Blossom Terraces, closed until their last PR (docs/plains/plans/new-area.md).
-    expect(OFF_MAP).toEqual([...DUNGEON_PLACES, "terraces1", "terraces2", "terraces3", "terraces4"]);
+    expect(OFF_MAP).toEqual([...DUNGEON_PLACES]);
     expect(new Set(places)).toEqual(new Set(["garden", ...PLAINS_MAPS.filter((map) => !(OFF_MAP as readonly string[]).includes(map))]));
     for (const a of places) {
       for (const b of places) {
@@ -64,12 +63,12 @@ describe("the World map's layout", () => {
     expect(REGIONS.flatMap((region) => region.places).sort()).toEqual([...places].sort());
     for (const place of places) {
       const area = (place === "garden" ? "The Garden" : PLAINS[place].title).replace(/ \d+$/, "");
-      expect(regionOf(place)?.title, place).toBe(area);
+      expect(regionOf(place)?.title, place).toBe(area === "The Terraces" ? "The Blossom Terraces" : area);
     }
   });
 
-  test("the board is close to square, not a strip (Daniel, 13 Dec 2026), 130 taller for The Metro's panel (16 Dec: \"Second box, map bigger\")", () => {
-    expect([WIDTH, HEIGHT]).toEqual([810, 895]);
+  test("the board is close to square, not a strip (Daniel, 13 Dec 2026), 130 taller for The Metro's panel (16 Dec: \"Second box, map bigger\") and 90 wider for The Blossom Terraces", () => {
+    expect([WIDTH, HEIGHT]).toEqual([900, 895]);
     expect(LOCKED_SPOTS).toEqual([]);
   });
 
@@ -86,6 +85,13 @@ describe("the World map's layout", () => {
     const deserts = [SPOTS.desert1, SPOTS.desert2, SPOTS.desert3];
     const others = places.filter((place) => !place.startsWith("desert") && !isUnderground(place) && !isAloft(place)).map((place) => SPOTS[place].y);
     expect(Math.max(...deserts.map((at) => at.y))).toBeLessThan(Math.min(...others));
+  });
+
+  test("The Blossom Terraces lie in the west, climbing from The Terraces 1 beside The Outpost to The Terraces 4 at the top", () => {
+    const climb = [SPOTS.terraces1, SPOTS.terraces2, SPOTS.terraces3, SPOTS.terraces4];
+    for (const at of climb) expect(at.x).toBeLessThan(SPOTS.outpost.x - SPOT_HALF_WIDTH);
+    expect(climb.map((at) => at.y)).toEqual(climb.map((at) => at.y).sort((a, b) => b - a));
+    expect(Math.abs(SPOTS.terraces1.y - SPOTS.outpost.y)).toBeLessThan(40);
   });
 
   test("The Ruins 3 is a dead end: its only road goes back to The Ruins 2 (Daniel, 10 Dec)", () => {
