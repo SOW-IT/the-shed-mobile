@@ -175,8 +175,6 @@ try {
   const stood = await leap(stander, "Last Stand", "laststand", null);
   await expect(stander, "letting go casts Last Stand", stood !== null);
   if (stood) {
-    await zoneAged(stander, stood, AIR_MS / 2);
-    await stander.screenshot({ path: `${OUT}/plains-warrior-fourth-3-air.png` });
     await zoneAged(stander, stood, AIR_MS + 300);
     await expect(stander, "landed, the room says the Warrior stands steady for a while", stander.waitForFunction(() => window.seen.steadyUntil !== null && window.seen.steadyUntil > window.seen.now + 3000, undefined, { timeout: 5_000 }).then(() => true, () => false));
     await stander.screenshot({ path: `${OUT}/plains-warrior-fourth-5-laststand.png` });

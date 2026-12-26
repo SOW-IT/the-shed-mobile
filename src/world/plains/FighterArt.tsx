@@ -85,7 +85,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
   const stride = { stridePhase: fighter.walking ? now / 1000 : 0, strideAmp: fighter.walking ? 1 : 0 };
   const pose = { ...HERE, walking: fighter.walking, heading: fighter.heading, arrivesAt: 0 };
   const figure = figureFor(cam, { ...pose, ...stride });
-  const fall = deadAt === null ? 0 : Math.min(1, (now - deadAt) / FALL_MS);
+  const fall = deadAt === null ? 0 : Math.min(1, Math.max(0, now - deadAt) / FALL_MS);
   const pierce = fighter.cast && fighter.cast.skill === "pierce" && now >= fighter.cast.at && now < fighter.cast.at + PIERCE_MS ? fighter.cast : null;
   const motion = fighter.dead || pierce ? null : motionOf(fighter, now);
   const swinging = motion?.kind === "swing" ? motion : null;
