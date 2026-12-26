@@ -205,7 +205,7 @@ it("keeps a skill that hits one monster small at every rank, and big enough to s
   for (const skill of ON_ONE) for (const rank of [1, 3, 5]) {
     const widest = Math.max(...drawnThrough(skill, rank).flat().filter((item) => /^[htz]/.test(item.key) && !isFlash(item) && !isAlongTheWay(item)).map((item) => item.wide));
     expect(widest, `${skill} at rank ${rank}`).toBeGreaterThan(0.75);
-    expect(widest, `${skill} at rank ${rank}`).toBeLessThan(2.8);
+    expect(widest, `${skill} at rank ${rank}`).toBeLessThan(3.2);
   }
 });
 

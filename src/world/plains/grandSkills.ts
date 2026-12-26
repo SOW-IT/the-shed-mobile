@@ -37,8 +37,8 @@ export const mightOf = (skill: GrandSkill, rank: number) => (0.42 + 0.2 * layerO
 const jobOf = (skill: GrandSkill): Job => (isUltimateId(skill) ? ULTIMATES[skill].job : JOB_SKILL_TABLE[skill].job);
 const lightOf = (cast: Cast) => (cast.layer === 3 ? 0.4 + 0.25 * cast.rank : 0);
 
-const SHARES = { claw: 0.34, stab: 0.45, blow: 0.45, charge: 0.5, caster: 0.65, lasting: 0.8 };
-const arrowShare = (layer: number) => (layer === 1 ? 0.68 : layer === 2 ? 0.6 : 0.5);
+const SHARES = { claw: 0.34, stab: 0.45, blow: 0.52, charge: 0.5, caster: 0.65, lasting: 0.8 };
+const arrowShare = (layer: number) => (layer === 1 ? 0.7 : 0.6);
 
 /** One hit on one monster: a burst of light and sparks, with no edge, as it hits no one else. */
 const struck = (paint: Painter, cast: Cast, name: string, at: Spot, t: number, tint: Tint, big = 1) => {
@@ -510,6 +510,7 @@ const charge = (paint: Painter, cast: Cast, effect: Trail, skill: GrandSkill, t:
   const end = t - 140;
   const left = 1 - clamp01((t - 420) / 380);
   const hit = smaller(paint, SHARES.charge, to);
+  const stars = smaller(paint, SHARES.caster);
   wayOf(paint, "way", from, to, "trail-gold", 0.9 + 0.5 * cast.might, 1 - clamp01((t - 260) / 420));
   dustOut(smaller(paint, SHARES.caster, from), "dust", from, 1.1, t, 6);
   const base = skill === "rush" || skill === "stunningcharge";
@@ -534,7 +535,7 @@ const charge = (paint: Painter, cast: Cast, effect: Trail, skill: GrandSkill, t:
     paint.lay("release", "shield", { art: "shield-gold", ...ahead(between(from, to, paint.moves ? clamp01(t / 500) : 1), heading, 0.6), high: 0.1, stands: true, wide: 0.7 + 0.3 * cast.might, opacity: left });
     for (const side of [-1, 1]) for (const n of [0.4, 0.8]) if (t > 260 * n) paint.lay("release", `slab${side}${n}`, { art: "slab", ...ahead(between(from, to, n), heading + (side * Math.PI) / 2, 0.75), stands: true, wide: 0.35 + 0.12 * cast.might, stretch: paint.grow(t - 260 * n, 160), opacity: left });
   }
-  if (skill === "stunningcharge" && end >= 0) for (let n = 0, all = 3 + paint.many(6); n < all; n++) hit.lay("release", `star${n}`, { art: "gleam-holy", ...ahead(to, (n / all) * TAU + paint.spin(now / 170), 1), high: 1.25, wide: 0.9 + 0.6 * cast.might, opacity: left });
+  if (skill === "stunningcharge" && end >= 0) for (let n = 0, all = 3 + paint.many(6); n < all; n++) stars.lay("release", `star${n}`, { art: "gleam-holy", ...ahead(to, (n / all) * TAU + paint.spin(now / 170), 1), high: 1.25, wide: 0.9 + 0.6 * cast.might, opacity: left });
   if (skill === "juggernaut") for (const n of [0, 0.25, 0.5, 0.75, 1]) if (t > 200 * n) paint.lay("release", `fire${n}`, { art: "flame-crimson", ...between(from, to, n), stands: true, wide: 0.45 + 0.2 * cast.might, stretch: paint.grow(t - 200 * n, 140) * (0.9 + 0.2 * paint.pulse(now / 90 + 5 * n)), opacity: left });
   if (skill === "juggernaut" || skill === "batteringram") flash(paint, cast, "flash", "gold", to, end, 0.7 * lightOf(cast));
 };
