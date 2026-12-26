@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.344] - 2026-12-27
+
+### Changed
+- **A pop-up asks before it throws away what you typed.** Tapping outside a form, its X, Cancel or Back, swiping it down, Android's back button, Escape and the browser's back used to close it and lose the lot. When you've changed something, it now asks "Discard changes?" with Keep editing and Discard. It doesn't ask when nothing changed, when you've put it back as it was, or once it's saved. Comments and new reimbursement requests still keep what you typed when you close them, so they only ask when the browser's back would lose it while they're open. Pop-ups in the World and the games don't ask yet.
+
 ## [2.17.343] - 2026-12-27
 
 ### Added
