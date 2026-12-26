@@ -2284,6 +2284,7 @@ type MapSpec = {
   boss?: BossSpec;
   trees: readonly FieldTree[];
   firstQuestExp?: number;
+  alone?: number;
   shut?: ShutGate;
   /** Deep snow (The Mountains): walking through it is slower; the packed road between the gates is clear of it. */
   snow?: readonly SnowPatch[];
@@ -2632,6 +2633,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     layout: LONG_MEADOW.layout,
     recommended: [3, 6],
     monsters: ["blue-snail", "blue-snail", "blue-snail", "blue-snail", "ladybug", "red-snail", "red-snail", "hedgehog"],
+    alone: 6,
     start: { x: -12.5, z: -1.5 },
     portals: [
       { to: "plains1", ...LONG_MEADOW.at(0.8, 6.5), side: "W", title: "The Plains 1" },
@@ -4270,7 +4272,7 @@ const kindsHeld = (field: Field) => {
  * people leaving, or a room from before shares) evens out as kills happen.
  */
 /** How many monsters a map holds for this many people: by its ground, and its `crowd` where its shape needs more; never fewer than its kinds, so `monsterShares` has a place for each and every quest's monster is there. */
-export const monstersFor = (map: PlainsMap, people: number) => Math.max(new Set(PLAINS[map].monsters).size, monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1)));
+export const monstersFor = (map: PlainsMap, people: number) => Math.max(new Set(PLAINS[map].monsters).size, people <= 1 ? (PLAINS[map].alone ?? 0) : 0, monsterCount(people, groundShare(PLAINS[map].layout) * (PLAINS[map].layout.crowd ?? 1)));
 const monstersWanted = (field: Field) => (hasMonsters(field.map) ? monstersFor(field.map, Object.keys(field.fighters).length) : 0);
 
 const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind => {

@@ -3170,7 +3170,7 @@ everyone starts. Lv. 2, 4, 6 and 8 had no monster anywhere (green snail 1, blue 
 | Leaf pile | 8 | The Plains 3 | 141, 263 | 22-26 | 16 | Autumn leaf (1 in 50) | `gust` |
 
 - **Numbers**: each sits between the monsters a level below and above it on HP, touch and EXP (`monsterExp` of its
-  level), with the lower neighbour's spoil chance, so none is richer; every spoil sells for 1 coin. The sprout's HP is
+  level), with a spoil chance no higher than the lower neighbour's, so none is richer; every spoil sells for 1 coin. The sprout's HP is
   36, not the 33 halfway, because at 33 Lv. 2 came 9.5% slower than Lv. 1, under the pace test's 10% floor for a level
   below 11. The sprout is under `GENTLE_UP_TO`, so it hits as its table says; the other three get the 15% every monster
   from the red snail on has. None moves faster than the snails.
@@ -3182,23 +3182,28 @@ everyone starts. Lv. 2, 4, 6 and 8 had no monster anywhere (green snail 1, blue 
 - **Where**: The Plains 1 lists four green snails and a sprout; The Plains 2 four blue snails, a ladybug, two red snails
   and a hedgehog; The Plains 3 two red snails, four stumps and a leaf pile. The old kinds keep their weights to each
   other. Lv. 6 is The Plains 2's last level and The Plains 3's first; the hedgehog went to The Plains 2: either way one map
-  holds four kinds in five places, and this way the quests came out a little quicker in the model below.
-- **Shares** (`monsterShares`): a kind no quest of its map asks for is held to one place, not two, so it doesn't take a
-  place from what the quests ask for. One person on The Plains 1 meets four green snails and a sprout (with the old floor
-  it would be three and two). No map had such a kind before, so no other map's mix changes. One person gets five
-  monsters, so on The Plains 2 and 3 a new kind still costs an old one a place: The Plains 2 is two blue snails, a
-  ladybug, a red snail and a hedgehog (was three and two); The Plains 3 two red snails, two stumps and a leaf pile (was
-  two and three).
-- **Quests**: none changed and none added (each map spans three levels and has three). Their EXP and coins are as they
-  were (`questKillExp` doesn't move them: each map's are at the floor). Time to finish them, one person beating whatever
+  holds four kinds, and this way the quests came out a little quicker in the model below.
+- **Shares** (`monsterShares`): a kind no quest of its map asks for has a minimum of one place, not two, so it doesn't
+  take a place from what the quests ask for (it can still get more as people join). One person on The Plains 1 meets four
+  green snails and a sprout (with the old minimum it would be three and two). No map had such a kind before, so no other
+  map's mix changes. One person gets five monsters, so on The Plains 3 a new kind still costs an old one a place: two red
+  snails, two stumps and a leaf pile (was two and three).
+- **The Plains 2 holds six for one person** (`alone`; Daniel, 28 Dec, yes to one more place there), so its quests keep
+  two red snails: two blue snails, a ladybug, two red snails and a hedgehog (was three blue and two red of five). With five
+  it would have been one red snail at a time. Two people and more get what they did (8, 10 and so on); The Plains 1 and 3
+  keep five.
+- **Quests**: none changed and none added (each map spans three levels and has three). Their EXP is as it was
+  (`questKillExp` doesn't move it: each map's are at the floor), and since #1201 they pay no coins, as every quest
+  through The Mountains. Time to finish them, one person beating whatever
   is near (the slowest way; someone who beats only what the quest asks needs the same kills, and walks a little further
   between them), was then is:
   - The Plains 1: Snail trouble 1.2 to 1.6 min, More snail trouble 2.5 to 3.3, Snail season 4.1 to 5.4.
-  - The Plains 2: Feeling blue 2.4 to 3.8, Still feeling blue 4.0 to 6.4, Deep blue 6.0 to 12.7 (one red snail at a time
-    for one person).
+  - The Plains 2, with six places: Feeling blue 2.4 to 4.7, Still feeling blue 4.0 to 7.8, Deep blue 6.0 to 11.7 (with
+    five places they were 3.8, 6.4 and 12.7: the sixth place brings back the second red snail, and blue snails are 2 of
+    6 rather than 2 of 5). Someone who beats only snails needs the same kills as before the new monsters, with 4 snails
+    on the map where there were 5.
   - The Plains 3: Stumped 2.1 to 3.3, Still stumped 4.2 to 6.6, Stumped for good 6.4 to 8.3.
-  Daniel's call if that is too slow: one more place on each map for one person (against "less mobs on the area at
-  default") would keep every old kind's count.
+  Seven places on The Plains 2 (three blue snails and two red) would make Deep blue 8.8 minutes this way; Daniel chose six.
 - **Pace** (`plainsPace.test.ts`): Lv. 1 to 9 hunting takes 32.0 minutes (was 32.3), Lv. 1 to 10 40.9 (was 41.1); every
   level below 11 still takes 10% to 30% longer than the one before (Lv. 2 12.6%, was 11.8%).
 - **Gear**: a Lv. 6 monster drops gear from Lv. 3 to 9 (`gearDropsAt`), so steel gear now drops on The Plains 2, from its
@@ -3221,8 +3226,9 @@ everyone starts. Lv. 2, 4, 6 and 8 had no monster anywhere (green snail 1, blue 
     nothing goes and nothing extra comes. With every fighter able to fight every kind (any updated room, and every other
     map) the rule changes nothing, and The Plains 1's seeded replays come out the same. Mini bosses are left as they
     were: they are on top of the count, so they never starve anyone.
-  - Beside updated phones an older one sees the kinds it knows at their shares: alone with one updated phone on The
-    Plains 1 or 2 it sees 6 of the 8.
+  - An older phone alone on The Plains 2 has six to fight, four blue snails and two red ones (it had five before the new
+    monsters). Beside updated phones an older one sees the kinds it knows at their shares: alone with one updated phone
+    on The Plains 1 or 2 it sees 6 of the 8.
 - **Convex**: a claim that names no kinds counted as The Plains 1's only kind; with two kinds it counts none, as on every
   other map. Only the room saves, and it always names them. No schema change.
 - **Art**: Gemini (Neon, through agy) drew each monster, its beaten pose and its spoil on flat magenta, in the painted
