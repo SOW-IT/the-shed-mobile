@@ -474,6 +474,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+      - name: Detach from main, so the report is written where a pull request's is
+        if: github.event_name == 'schedule'
+        run: git checkout --detach
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22

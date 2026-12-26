@@ -157,6 +157,7 @@ describe("planCiVerify", () => {
       ["a World file", ["src/theme.ts", "src/world/garden.ts"]],
       ["verify's own code", ["src/theme.ts", "scripts/verify.mjs"]],
       ["a file no rule matches", ["src/theme.ts", "somewhere/new.ts"]],
+      ["a schema change that does more than add", ["src/theme.ts", "convex/schema.ts"]],
     ])("beside %s: all of them", (_, changed) => {
       expect(names(planned(changed)).filter(isPlains).sort()).toEqual(allPlains);
     });
@@ -190,6 +191,11 @@ describe("planCiVerify", () => {
     const daily = [...ci.matchAll(/github\.event\.schedule == '([^']+)'/g)].map(([, cron]) => cron);
     expect(daily).toHaveLength(2);
     expect(crons).toEqual(expect.arrayContaining(daily));
+    const shardJob = ci.slice(ci.indexOf("\n  verify-shard:\n"), ci.indexOf("\n  verify-web:\n"));
+    const detach = shardJob.indexOf("if: github.event_name == 'schedule'\n        run: git checkout --detach\n");
+    expect(detach).toBeGreaterThan(0);
+    expect(detach).toBeLessThan(shardJob.indexOf("node scripts/verify.mjs"));
+    expect(shardJob).toContain("path: .verify/artifacts/HEAD/\n");
   });
 
   test("a changed check runs three times in a job of its own, with no screens", () => {

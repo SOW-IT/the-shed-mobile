@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
 import { blocking, describeChecks } from "./verifyChecks.mjs";
+import { SCHEMA_FILE } from "./schemaDiff.mjs";
 import { SEED_FILE } from "./seedDiff.mjs";
 import { classify, planVerification, SWEEP_TOOLING } from "./verifyPlan.mjs";
 
@@ -248,7 +249,7 @@ export const planCiVerify = ({ changed, map, webChecks, sweepRoutes = [], seedOn
   const seedGrew = seedOnlyAdds && changed.includes(SEED_FILE);
   const classified = changed.map((file) => classify(file, map));
   const coreChange = classified.some(({ kind }) => kind === "core");
-  const everything = tooling.length > 0 || plan.unmapped.length > 0 || changed.some((file) => (map.everyCheck ?? []).includes(file));
+  const everything = tooling.length > 0 || plan.unmapped.length > 0 || changed.some((file) => file === SCHEMA_FILE || (map.everyCheck ?? []).includes(file));
   const fewerPlainsChecks = coreChange && !everything;
   const inMap = (name) => Object.values(map.areas).some((area) => (area.checks ?? []).includes(name));
   const runnable = (name) => webChecks.includes(name) && inMap(name);

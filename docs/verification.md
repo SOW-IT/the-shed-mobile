@@ -136,7 +136,8 @@ planned as always.
 
 **Convex's schedule** (`convex/crons.ts`) has an area of its own with no
 routes, so a change to it alone opens the smoke screens. The backend they open
-on refuses a schedule it can't read. A job's own code is another file, and
+on refuses a schedule it can't read. Nothing checks that a job runs at the
+right time or with the right arguments. A job's own code is another file, and
 that file decides what else runs.
 
 **Billing and plans** (RevenueCat, subscriptions): unit tests only. The plan
@@ -286,8 +287,9 @@ web-only run doesn't have to happen on this Mac. It's the check **"Verify web
      (`scripts/lib/verifyCi.mjs`), which between them open the map, fight, use
      a skill, chat, join a party and change gear. The Plains had 76 of the 151
      checks and over half their time (26 Dec 2026). All of them still run when
-     the PR also changes a Plains or World file or verify's own code, deletes a
-     Convex file, or has a file no rule matches. A fault that only one of the
+     the PR also changes a Plains or World file or verify's own code, changes
+     the schema by more than adding, deletes a core or unmapped Convex file, or
+     has a file no rule matches. A fault that only one of the
      others shows is found by `main`'s daily run, up to a day after the merge.
    - A diff that opens no screens, changes no check and doesn't touch
      verify's own code runs nothing, and the check passes straight away.
