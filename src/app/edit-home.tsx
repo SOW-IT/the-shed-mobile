@@ -26,6 +26,7 @@ import {
   Btn,
   Card,
   ConfirmDialog,
+  DiscardDialog,
   EmptyState,
   ErrorBanner,
   errorMessage,
@@ -243,16 +244,14 @@ function Editor({
         onConfirm={() => void onReset()}
         onClose={() => setConfirmReset(false)}
       />
-      <ConfirmDialog
+      <DiscardDialog
         visible={confirmDiscard}
-        title="Discard changes?"
         message="You have unsaved changes to this tab."
-        confirmLabel="Discard changes"
-        onConfirm={() => {
+        onDiscard={() => {
           setConfirmDiscard(false);
           onDone();
         }}
-        onClose={() => setConfirmDiscard(false)}
+        onKeep={() => setConfirmDiscard(false)}
       />
     </Screen>
   );

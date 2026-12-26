@@ -25,6 +25,7 @@ import {
   EmptyState,
   ErrorBanner,
   FadeInView,
+  isUnsaved,
   LoadingState,
   Muted,
   OptionRow,
@@ -36,6 +37,7 @@ import {
   SectionTitle,
   Sheet,
   Facts,
+  SheetCloseBtn,
 } from "@/components/ui";
 import { spacing, typography, useAppTheme } from "@/theme";
 import { backOr } from "@/lib/goBack";
@@ -262,6 +264,7 @@ export default function GrievanceScreen() {
         visible={closing !== null}
         onClose={() => showClosing(null)}
         title={resolving ? "Resolve grievance" : "Not proceeding"}
+        unsaved={!busy && isUnsaved(note, "")}
         footer={
           <View style={{ gap: spacing.sm }}>
             <Btn
@@ -276,7 +279,7 @@ export default function GrievanceScreen() {
                 )
               }
             />
-            <Btn title="Back" variant="ghost" onPress={() => showClosing(null)} />
+            <SheetCloseBtn title="Back" />
           </View>
         }
       >

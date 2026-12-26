@@ -3,7 +3,7 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { MAX_GRIEVANCE_OPTION, MAX_GRIEVANCE_OPTIONS } from "@shared/grievances";
-import { Btn, ErrorBanner, Field, IconButton, Muted, runBusy, Sheet } from "@/components/ui";
+import { Btn, ErrorBanner, Field, IconButton, Muted, runBusy, Sheet, SheetCloseBtn } from "@/components/ui";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 
 type Option = { key: number; text: string };
@@ -59,6 +59,7 @@ export const GrievanceOptionsSheet = ({
       visible={visible}
       onClose={close}
       title="Form options"
+      unsaved={!busy && !unchanged}
       footer={
         <View style={{ gap: spacing.sm }}>
           <ErrorBanner message={error} />
@@ -70,7 +71,7 @@ export const GrievanceOptionsSheet = ({
               void runBusy(busy, setBusy, setError, () => save({ categories: texts, expected: base ?? categories }), close)
             }
           />
-          <Btn title="Back" variant="ghost" onPress={close} />
+          <SheetCloseBtn title="Back" />
         </View>
       }
     >

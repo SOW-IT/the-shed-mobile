@@ -237,6 +237,7 @@
         "/calendar?view=week"
       ],
       "checks": [
+        "discard-changes",
         "dropped-connection",
         "small-targets"
       ]

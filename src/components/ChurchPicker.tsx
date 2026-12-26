@@ -19,7 +19,7 @@ import { spokenState } from "@/components/ui/spokenState";
 import { durations, radius, spacing, typography, useAppTheme } from "../theme";
 import { TimeInput } from "./DateInputs";
 import { SavingOffline } from "./SavingOffline";
-import { Btn, ErrorBanner, errorMessage, Field, LoadingState, OptionSheet, Select, Sheet } from "./ui";
+import { Btn, ErrorBanner, errorMessage, Field, isUnsaved, LoadingState, OptionSheet, Select, Sheet } from "./ui";
 
 export type Church = {
   _id: Id<"churches">;
@@ -175,6 +175,14 @@ function ServiceTimesField({
   );
 }
 
+const churchDetails = (church: Church | null) => ({
+  name: church?.name ?? "",
+  address: church?.address ?? "",
+  services: church?.services ?? [],
+  website: church?.website ?? "",
+  instagram: church?.instagram ? `@${church.instagram}` : "",
+});
+
 export function ChurchForm({
   visible,
   church,
@@ -197,16 +205,19 @@ export function ChurchForm({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [openedFor, setOpenedFor] = useState<string | null>(null);
+  const [opened, setOpened] = useState(() => churchDetails(null));
 
   const openKey = visible ? (church?._id ?? "new") : null;
   if (openKey !== openedFor) {
     setOpenedFor(openKey);
     if (openKey) {
-      setName(church?.name ?? "");
-      setAddress(church?.address ?? "");
-      setServices(church?.services ?? []);
-      setWebsite(church?.website ?? "");
-      setInstagram(church?.instagram ? `@${church.instagram}` : "");
+      const from = churchDetails(church);
+      setOpened(from);
+      setName(from.name);
+      setAddress(from.address);
+      setServices(from.services);
+      setWebsite(from.website);
+      setInstagram(from.instagram);
       setError(null);
       setSaving(false);
     }
@@ -240,6 +251,7 @@ export function ChurchForm({
       visible={visible}
       onClose={onClose}
       title={church ? "Edit church" : "Add a church"}
+      unsaved={!saving && isUnsaved({ name, address, services, website, instagram }, opened)}
       footer={
         <View style={{ gap: spacing.sm }}>
           <SavingOffline saving={saving} />

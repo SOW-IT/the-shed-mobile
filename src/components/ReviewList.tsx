@@ -31,10 +31,12 @@ import {
   Field,
   formatAmount,
   IconButton,
+  isUnsaved,
   LoadingState,
   Muted,
   SectionTitle,
   Sheet,
+  SheetCloseBtn,
   stagger,
 } from "@/components/ui";
 
@@ -91,6 +93,7 @@ const DeclineSheet = ({
       visible={target !== null}
       onClose={onClose}
       title="Decline request"
+      unsaved={!submitting && isUnsaved(reason, "")}
       footer={
         <View style={{ gap: spacing.sm }}>
           <SavingOffline saving={submitting} />
@@ -101,7 +104,7 @@ const DeclineSheet = ({
             disabled={reason.trim() === ""}
             onPress={() => void handleDecline()}
           />
-          <Btn title="Back" variant="ghost" onPress={onClose} />
+          <SheetCloseBtn title="Back" />
         </View>
       }
     >
@@ -111,6 +114,9 @@ const DeclineSheet = ({
     </Sheet>
   );
 };
+
+const owedAmount = (request: Doc<"requests"> | null) =>
+  request?.receipt ? Math.min(request.receipt.totalAmount, request.amount).toFixed(2) : "";
 
 const PaySheet = ({
   request,
@@ -128,9 +134,7 @@ const PaySheet = ({
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset on request change
-    setPaidAmount(
-      request?.receipt ? Math.min(request.receipt.totalAmount, request.amount).toFixed(2) : ""
-    );
+    setPaidAmount(owedAmount(request));
     setComment("");
     setError(null);
     setPaying(false);
@@ -160,6 +164,7 @@ const PaySheet = ({
       visible={request !== null}
       onClose={onClose}
       title="Pay reimbursement"
+      unsaved={!paying && isUnsaved({ paidAmount, comment }, { paidAmount: owedAmount(request), comment: "" })}
       footer={
         <View style={{ gap: spacing.sm }}>
           <SavingOffline saving={paying} />
@@ -170,7 +175,7 @@ const PaySheet = ({
             disabled={!(Number(paidAmount) > 0)}
             onPress={() => void handlePay()}
           />
-          <Btn title="Back" variant="ghost" onPress={onClose} />
+          <SheetCloseBtn title="Back" />
         </View>
       }
     >
