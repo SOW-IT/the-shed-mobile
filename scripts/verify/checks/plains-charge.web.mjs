@@ -12,6 +12,7 @@ import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { CHARGE_PEOPLE, person } from "../../lib/sweepSeedData.mjs";
 import { panInto } from "../../lib/plainsBossCheck.mjs";
+import { drinkIfHurt, failIfDown } from "../../lib/plainsFighter.mjs";
 import { lineUp } from "../../lib/plainsLineUp.mjs";
 
 const arg = (name) => {
@@ -37,6 +38,9 @@ const RUSH_MS = 500;
 const SHOWN_FROM_MS = 150;
 // A monster in its first second (SPAWN_MS in shared/plains.ts) can't be targeted: a charge passes over it.
 const SPAWN_MS = 1000;
+const DRINK_BELOW = 300;
+const READY_WAIT_MS = 30_000;
+const READY_LOOK_MS = 500;
 
 mkdirSync(OUT, { recursive: true });
 const RUNS = `${OUT}/.plains-charge-runs`;
@@ -61,7 +65,7 @@ const traceFrames = () => {
   window.seen = { me: null, monsters: [], trails: [], hurts: [], now: 0 };
   window.plainsTrace = (frame) => {
     const seen = window.seen;
-    seen.me = { x: frame.me.x, z: frame.me.z, heading: frame.me.heading };
+    seen.me = { x: frame.me.x, z: frame.me.z, heading: frame.me.heading, hp: frame.me.hp, dead: frame.me.dead };
     seen.monsters = frame.monsters.map((m) => ({ id: m.id, x: m.x, z: m.z, bornAt: m.bornAt, inMove: m.move !== undefined && m.move !== null }));
     seen.now = frame.now;
     for (const effect of frame.effects) {
@@ -99,11 +103,18 @@ const backToGarden = async (page) => {
   await page.getByTestId("world-me").waitFor({ state: "attached" });
 };
 /** The key of the ring that holds Charge, once it is ready. */
-const chargeKey = (page) =>
-  page.waitForFunction(() => {
-    const ring = [...document.querySelectorAll('[data-testid^="plains-skill-"]')].find((el) => el.getAttribute("aria-label") === "Charge, ready");
-    return ring ? ring.getAttribute("data-testid").replace("plains-skill-", "") : null;
-  }, undefined, { timeout: 30_000 }).then((handle) => handle.jsonValue());
+const chargeKey = async (page) => {
+  for (const until = Date.now() + READY_WAIT_MS; Date.now() < until; ) {
+    await failIfDown(page);
+    await drinkIfHurt(page, DRINK_BELOW);
+    const key = await page.waitForFunction(() => {
+      const ring = [...document.querySelectorAll('[data-testid^="plains-skill-"]')].find((el) => el.getAttribute("aria-label") === "Charge, ready");
+      return ring ? ring.getAttribute("data-testid").replace("plains-skill-", "") : null;
+    }, undefined, { timeout: READY_LOOK_MS }).then((handle) => handle.jsonValue(), () => null);
+    if (key !== null) return key;
+  }
+  throw new Error(`Charge wasn't ready within ${READY_WAIT_MS / 1000} s`);
+};
 
 try {
   const page = await signIn();
@@ -118,7 +129,7 @@ try {
   let trailsBefore = 0;
   for (let tries = 0; tries < 3 && !(stunned && ran > OLD_REACH); tries++) {
     const key = await chargeKey(page);
-    if ((await lineUp(page, "ruins2", { side: CHARGE_SIDE, ahead: CHARGE_AHEAD, spawnMs: SPAWN_MS, still: true })) === null) continue;
+    if ((await lineUp(page, "ruins2", { side: CHARGE_SIDE, ahead: CHARGE_AHEAD, spawnMs: SPAWN_MS, still: true, drinkBelow: DRINK_BELOW })) === null) continue;
     trailsBefore = await page.evaluate(() => window.seen.trails.length);
     pressedAt = await page.evaluate(() => window.seen.now);
     await page.keyboard.press(key);

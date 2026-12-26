@@ -2,7 +2,7 @@
 // (plains-awakening, plains-charge, plains-warrior-upgrades): one copy, where three had drifted apart. The page keeps
 // the frame trace in `window.seen` (`me`, `monsters`, `now`), as those checks' trace does.
 import { upIsMinusZ } from "./plainsBossCheck.mjs";
-import { drinkIfHurt } from "./plainsFighter.mjs";
+import { drinkIfHurt, failIfDown } from "./plainsFighter.mjs";
 import { plainsGround } from "./plainsWalkToGate.mjs";
 
 /** How long each step holds its keys, on the room's clock. */
@@ -44,6 +44,13 @@ const roomBehind = ({ PLAINS, clearWay }, map, me, monster, room) => {
 const headingTo = (m) => (m.dx > 0 ? Math.PI / 2 : -Math.PI / 2);
 const facesIt = (heading, m) => turnFrom(heading, headingTo(m)) < FACING;
 
+export const staysInLine = (before, seen, monster, { side, leadMs }) => {
+  const was = before?.near.find((m) => m.id === monster.id);
+  if (!was || seen.now <= before.now) return false;
+  const pace = (monster.z - was.z) / (seen.now - before.now);
+  return Math.abs(monster.dz + pace * leadMs) <= side;
+};
+
 const placesBeside = (ground, map, me, near, along, room) => {
   const { layout } = ground.PLAINS[map];
   const { minX, maxX, minZ, maxZ } = layout.edges;
@@ -62,21 +69,26 @@ const placesBeside = (ground, map, me, near, along, room) => {
  * With `room`, only a monster with that much ground behind it will do; with none of those in sight, it walks toward
  * one past the walls, or else the map's start, and the monsters after it follow it off the edge.
  */
-export const lineUp = async (page, map, { side, ahead, spawnMs, drinkBelow = 0, still = false, room = 0 }) => {
+export const lineUp = async (page, map, { side, ahead, spawnMs, drinkBelow = 0, still = false, room = 0, leadMs = 0 }) => {
   const ground = await plainsGround();
+  if (drinkBelow > 0) await drinkIfHurt(page, drinkBelow);
   const minusZ = await upIsMinusZ(page);
   const upOrDown = (dz) => ((dz < 0) === minusZ ? "ArrowUp" : "ArrowDown");
   const keysTo = (me, to, close) => [...(Math.abs(to.x - me.x) > close ? [to.x > me.x ? "ArrowRight" : "ArrowLeft"] : []), ...(Math.abs(to.z - me.z) > close ? [upOrDown(to.z - me.z)] : [])];
   const turnRoom = Math.min(TURN_ROOM, (ahead.max - ahead.min) / 2);
   let aim = null;
   let last = null;
+  let before = null;
   for (let tries = 0; tries < MAX_TRIES; tries++) {
+    await failIfDown(page);
     if (drinkBelow > 0) await drinkIfHurt(page, drinkBelow);
     const seen = await page.evaluate((spawnMs) => {
       const me = window.seen.me;
       const near = window.seen.monsters.filter((m) => window.seen.now - m.bornAt >= spawnMs).map((m) => ({ id: m.id, x: m.x, z: m.z, dx: m.x - me.x, dz: m.z - me.z })).sort((a, b) => Math.hypot(a.dx, a.dz) - Math.hypot(b.dx, b.dz));
-      return { me: { x: me.x, z: me.z }, near, heading: me.heading, moves: window.seen.monsters.some((m) => m.inMove === true) };
+      return { me: { x: me.x, z: me.z }, near, now: window.seen.now, heading: me.heading, moves: window.seen.monsters.some((m) => m.inMove === true) };
     }, spawnMs);
+    const prior = before;
+    before = seen;
     const inLine = seen.near.filter((m) => Math.abs(m.dz) <= side && Math.abs(m.dx) >= ahead.min + (facesIt(seen.heading, m) ? 0 : turnRoom) && Math.abs(m.dx) <= ahead.max);
     const m = targetOf(ground, map, seen.me, inLine, room);
     if (!m) {
@@ -93,7 +105,8 @@ export const lineUp = async (page, map, { side, ahead, spawnMs, drinkBelow = 0, 
     // In place: east is heading π/2, west −π/2. Turn with a tap toward it if the Warrior faces elsewhere.
     const want = headingTo(m);
     const faces = facesIt(seen.heading, m);
-    if (faces && !(still && seen.moves)) return toward;
+    const stays = leadMs === 0 || staysInLine(prior, seen, m, { side, leadMs });
+    if (faces && stays && !(still && seen.moves)) return toward;
     if (faces) {
       await stepWith(page, []);
       continue;

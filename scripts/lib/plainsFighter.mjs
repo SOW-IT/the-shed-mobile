@@ -16,6 +16,10 @@ export const drinkIfHurt = async (page, below) => {
   if (me && !me.dead && me.hp < below) await page.keyboard.press(POTION_KEY);
 };
 
+export const failIfDown = async (page) => {
+  if (await page.evaluate(() => window.seen.me?.dead ?? false)) throw new Error("the fighter was defeated, so the check stopped");
+};
+
 /** The arrow keys toward `to` on `map`, by the room's way round its walls. */
 export const keysRound = async (map, me, to) => {
   const { PLAINS, wayRound } = await plainsGround();
