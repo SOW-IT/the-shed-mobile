@@ -29,6 +29,7 @@ import {
   ErrorBanner,
   FadeInView,
   Field,
+  isUnsaved,
   LoadingState,
   Muted,
   ReadableColumn,
@@ -37,6 +38,7 @@ import {
   Screen,
   SectionTitle,
   Sheet,
+  SheetCloseBtn,
 } from "@/components/ui";
 import { spacing, typography, useAppTheme } from "@/theme";
 import { backOr } from "@/lib/goBack";
@@ -332,6 +334,7 @@ export default function DesignRequestScreen() {
         visible={declining}
         onClose={() => showDeclining(false)}
         title="Decline design request"
+        unsaved={!busy && isUnsaved(reason, "")}
         footer={
           <View style={{ gap: spacing.sm }}>
             <Btn
@@ -346,7 +349,7 @@ export default function DesignRequestScreen() {
                 )
               }
             />
-            <Btn title="Back" variant="ghost" onPress={() => showDeclining(false)} />
+            <SheetCloseBtn title="Back" />
           </View>
         }
       >
@@ -359,6 +362,7 @@ export default function DesignRequestScreen() {
         visible={completing}
         onClose={() => showCompleting(false)}
         title="Mark complete"
+        unsaved={!busy && isUnsaved(note, "")}
         footer={
           <View style={{ gap: spacing.sm }}>
             <Btn
@@ -371,7 +375,7 @@ export default function DesignRequestScreen() {
                 )
               }
             />
-            <Btn title="Back" variant="ghost" onPress={() => showCompleting(false)} />
+            <SheetCloseBtn title="Back" />
           </View>
         }
       >

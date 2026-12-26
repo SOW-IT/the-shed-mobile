@@ -133,9 +133,24 @@ const rakePose = (wound: number, flown: number): MovePose => {
   return { lean: -24 * bank + 16 * flare, sx: 1 + 0.24 * flare, sy: 1 - 0.14 * flare, shiftX: -0.1 * bank, lift: 0.08 * bank };
 };
 
-export type DiveStyle = "glide" | "stoop" | "flutter" | "rake";
-export const diveStyleOf = (spec: { stoop?: boolean; weave?: unknown; glide?: unknown } | undefined): DiveStyle =>
-  spec?.stoop ? "stoop" : spec?.weave ? "flutter" : spec?.glide ? "rake" : "glide";
+const bellyPose = (wound: number, flown: number): MovePose => {
+  "worklet";
+  const w = clamp01(wound);
+  const f = clamp01(flown);
+  if (w === 0 && f === 0) return { lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 };
+  if (w < 1) {
+    const back = easeOut(w);
+    return { lean: -16 * back + 4 * Math.sin(w * Math.PI * 6) * back, sx: 1 + 0.08 * back, sy: 1 - 0.1 * back, shiftX: -0.12 * back, lift: 0 };
+  }
+  if (f >= 1) return { lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 };
+  const down = f < 0.15 ? easeOut(f / 0.15) : f < 0.85 ? 1 : 1 - easeInOut((f - 0.85) / 0.15);
+  const back = f < 0.15 ? 1 - down : 0;
+  return { lean: 80 * down - 16 * back, sx: 1 - 0.06 * down + 0.08 * back, sy: 1 + 0.1 * down - 0.1 * back, shiftX: -0.4 * down - 0.12 * back, lift: 0.42 * down };
+};
+
+export type DiveStyle = "glide" | "stoop" | "flutter" | "rake" | "belly";
+export const diveStyleOf = (spec: { stoop?: boolean; weave?: unknown; glide?: unknown; belly?: boolean } | undefined): DiveStyle =>
+  spec?.belly ? "belly" : spec?.stoop ? "stoop" : spec?.weave ? "flutter" : spec?.glide ? "rake" : "glide";
 
 export const burrowPose = (wound: number, flown: number): MovePose => {
   "worklet";
@@ -203,7 +218,7 @@ export const movePoseOf = (moveKind: MoveKind | null, windup: number | null, flo
     case "cross":
       return lungePose(windup, f);
     case "charge":
-      return chargePose(windup, f);
+      return dive === "belly" ? bellyPose(windup, f) : chargePose(windup, f);
     case "dive":
       if (dive === "rake") return rakePose(windup, f);
       return dive === "stoop" ? stoopPose(windup, f) : dive === "flutter" ? flutterPose(windup, f) : divePose(windup, f);

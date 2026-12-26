@@ -1,4 +1,4 @@
-import { Btn, ErrorBanner, Field, Sheet, errorMessage } from "@/components/ui";
+import { Btn, ErrorBanner, Field, isUnsaved, Sheet, errorMessage, useUnsavedInSheet } from "@/components/ui";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {
@@ -30,6 +30,8 @@ const PokeGroupBody = ({
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useUnsavedInSheet(!sending && isUnsaved(message, ""));
 
   const charCount = pokeMessageLength(message);
   const overLimit = charCount > MAX_POKE_MESSAGE_LENGTH;

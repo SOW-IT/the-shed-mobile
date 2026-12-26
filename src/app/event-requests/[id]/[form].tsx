@@ -59,6 +59,7 @@ import {
   ErrorBanner,
   FadeInView,
   FooterAction,
+  isUnsaved,
   LoadingState,
   Muted,
   ReadableColumn,
@@ -66,6 +67,7 @@ import {
   runBusy,
   Screen,
   Sheet,
+  SheetCloseBtn,
   type ToastState,
 } from "@/components/ui";
 import { spacing, typography, useAppTheme } from "@/theme";
@@ -461,6 +463,7 @@ export default function EventSubFormScreen() {
         visible={askingChanges}
         onClose={() => showAskingChanges(false)}
         title="Request changes"
+        unsaved={!busy && isUnsaved(reason, "")}
         footer={
           <View style={{ gap: spacing.sm }}>
             <Btn
@@ -475,7 +478,7 @@ export default function EventSubFormScreen() {
                 )
               }
             />
-            <Btn title="Back" variant="ghost" onPress={() => showAskingChanges(false)} />
+            <SheetCloseBtn title="Back" />
           </View>
         }
       >

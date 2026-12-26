@@ -5,8 +5,10 @@ import {
   errorMessage,
   Field,
   InfoBanner,
+  isUnsaved,
   Row,
   Sheet,
+  SheetCloseBtn,
 } from "@/components/ui";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -121,6 +123,7 @@ const MusicRequestSheetContent = ({
     prefill?.requestComment ?? "",
   );
   const [spotifyLink, setSpotifyLink] = useState("");
+  const [opened] = useState({ title, artist, link, requestComment, spotifyLink });
   const musicLink = normalizeMusicLink(spotifyLink);
   const [autofilledFrom, setAutofilledFrom] = useState<string | null>(null);
   const [albumArtUrl, setAlbumArtUrl] = useState<string | null>(
@@ -665,12 +668,17 @@ const MusicRequestSheetContent = ({
       title={
         prefill ? "Edit song" : addsDirectly ? "Add songs" : "Request a song"
       }
+      unsaved={
+        !submitting &&
+        (songs.length > 0 ||
+          isUnsaved({ title, artist, link, requestComment, spotifyLink }, opened))
+      }
       footer={
         <View style={{ gap: spacing.sm }}>
           <ErrorBanner message={error} />
           <SavingOffline saving={submitting} />
           <Row spread>
-            <Btn title="Cancel" variant="ghost" onPress={onClose} />
+            <SheetCloseBtn title="Cancel" />
             <Btn
               title={
                 submitting

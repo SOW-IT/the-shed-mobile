@@ -150,7 +150,7 @@ export function twigAttendance(input: {
         ? "leave"
         : request?.status === "PENDING" && !ended
           ? "pending"
-          : flagged
+          : flagged && ended
             ? "flagged"
             : "noted";
     absences.push({

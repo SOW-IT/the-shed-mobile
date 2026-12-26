@@ -88,7 +88,7 @@ const wait = async () => {
 const SAYS = {
   passed: `::notice::${sha.slice(0, 7)} passed ci on main, so its deploy goes ahead.`,
   superseded: `::notice::main moved past ${sha.slice(0, 7)} while its tests ran, so the release of main's tip deploys it.`,
-  failed: `::error title=Release held back::${sha.slice(0, 7)} failed ci on main, so this deploys nothing. A flake: rerun ci, then the failed job of Convex Deploy (dev), and the rest follows. Otherwise merge the fix.`,
+  failed: `::error title=Release held back::${sha.slice(0, 7)} failed ci on main, so this deploys nothing. A flake: choose Re-run failed jobs on ci's run (ci alone fails again), then the failed job of Convex Deploy (dev), and the rest follows. Otherwise merge the fix.`,
   held: `::error title=Release held back::Convex Deploy (dev) was held for the tests of ${sha.slice(0, 7)} and hasn't run since, so this deploys nothing. Once ci has passed, rerun that run's failed job, and the rest follows.`,
   unknown: `::error title=Release held back::ci gave no result for ${sha.slice(0, 7)} in ${WAIT_MINUTES} minutes, so this deploys nothing. Once it has passed, rerun the failed job of Convex Deploy (dev), and the rest follows.`,
 };

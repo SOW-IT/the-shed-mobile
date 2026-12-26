@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "./lib/pinnedBrowser.mjs";
 import { frameJudge } from "./lib/stableFrames.mjs";
+import { screenOpener } from "./lib/sweepScreen.mjs";
 import { evenLanes, parseShard, shardScreens, worldChunk } from "./lib/sweepShards.mjs";
 import { AUDIT_VIEWPORT, checkAllowList, describeTarget, findSmallTargets, judgeTargets, MIN_TARGET } from "./lib/tapTargets.mjs";
 import { allRoutes, resolveRoutes, routeSlug } from "./lib/verifyPlan.mjs";
@@ -226,6 +227,8 @@ if (warmEmail && !(await warmWorld(warmEmail))) {
   console.log("World warm-up failed; leader's /world may count the World's build");
 }
 
+const openScreen = screenOpener();
+
 /** Opens one role's screens in `session`, signing it in first. */
 const sweepPass = async (session, { role: [role, email], routes: passRoutes }) => {
   const { page } = session;
@@ -250,10 +253,17 @@ const sweepPass = async (session, { role: [role, email], routes: passRoutes }) =
     page.on("pageerror", onError);
     page.on("console", onConsole);
     const clock = stopwatch();
+    let tries = 1;
     try {
-      await session.openPage(BASE + route, { waitUntil: "domcontentloaded" });
-      clock.lap("load");
-      if (!(await session.waitUntilSettled())) errors.push(`still changing after ${READY_TIMEOUT_MS / 1000}s`);
+      const opened = await openScreen({
+        open: async () => {
+          await session.openPage(BASE + route, { waitUntil: "domcontentloaded" });
+          clock.lap("load");
+        },
+        settled: () => session.waitUntilSettled(),
+      });
+      tries = opened.tries;
+      if (!opened.settled) errors.push(`still changing after ${READY_TIMEOUT_MS / 1000}s${tries > 1 ? ", opened twice" : ""}`);
     } catch (error) {
       errors.push(`navigation: ${String(error).slice(0, 200)}`);
     }
@@ -287,7 +297,7 @@ const sweepPass = async (session, { role: [role, email], routes: passRoutes }) =
       tapTargets.failing.length > 0;
     page.off("pageerror", onError);
     page.off("console", onConsole);
-    results.push({ role, route, template, landed: page.url().replace(BASE, ""), bad, errors, consoleErrors, tapTargets, text, ms: clock.laps });
+    results.push({ role, route, template, landed: page.url().replace(BASE, ""), bad, errors, consoleErrors, tapTargets, text, tries, ms: clock.laps });
   }
   return results;
 };
@@ -360,5 +370,7 @@ if (timed.length > 0) {
   });
   console.log(`\nTime a screen, on average: ${parts.join(", ")}.`);
 }
-console.log(`\n${results.length} screens, ${broken.length} broken${smallNote}${moving}.`);
+const slow = results.filter((r) => !r.bad && r.tries > 1).map((r) => `${r.role} ${r.route}`);
+const slowNote = slow.length > 0 ? `, settled only when opened again: ${slow.join(", ")}` : "";
+console.log(`\n${results.length} screens, ${broken.length} broken${smallNote}${moving}${slowNote}.`);
 if (broken.length > 0) process.exit(1);

@@ -100,6 +100,7 @@ export const FastModal = ({
   visible,
   onRequestClose,
   onShow,
+  accessibilityLabel,
   children,
 }: {
   visible: boolean;
@@ -107,6 +108,7 @@ export const FastModal = ({
   // Once the modal is presented: the earliest a modal inside it can open on
   // iOS, which drops one asked for while this one is still presenting.
   onShow?: () => void;
+  accessibilityLabel?: string;
   children: ReactNode;
 }) => {
   const [mounted, setMounted] = useState(visible);
@@ -140,6 +142,7 @@ export const FastModal = ({
       animationType="none"
       onRequestClose={onRequestClose}
       onShow={onShow}
+      aria-label={accessibilityLabel}
       supportedOrientations={ANY_ORIENTATION}
     >
       <Animated.View style={{ flex: 1, opacity }} {...modalTouches}>

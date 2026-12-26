@@ -452,7 +452,9 @@ describe("planRun", () => {
     expect(devotionals.plan.areas).toEqual(["devotionals"]);
     expect(devotionals.run).toMatchObject({ before: false, web: true, ios: true });
     const calendar = real(["src/components/calendar/EventBar.tsx"]);
-    expect(calendar.run).toMatchObject({ before: false, web: true, ios: false });
+    expect(calendar.run).toMatchObject({ before: false, web: true, ios: true });
+    const music = real(["src/components/music/ToReviewTab.tsx"]);
+    expect(music.run).toMatchObject({ before: false, web: true, ios: false });
     const theme = real(["src/theme.ts"]);
     expect(theme.plan.tier).toBe("full");
     expect(theme.run).toMatchObject({ everything: true, before: true, web: true, ios: true });

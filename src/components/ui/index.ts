@@ -10,3 +10,4 @@ export * from "./screen";
 export * from "./measure";
 export * from "./icon";
 export * from "./ColourSwatches";
+export { isUnsaved } from "./unsaved";

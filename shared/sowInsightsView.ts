@@ -154,7 +154,7 @@ const ABSENCE_ORDER: AbsenceKind[] = ["flagged", "noted", "pending", "leave"];
 
 const ABSENCE_INFO = {
   title: "Who is counted",
-  body: "Every campus leader of the staff year, at each TWIG with a roll. Organisers and people with no staff profile aren't counted. From 1 January 2027, missing a TWIG without approved leave counts as absent without leave. A declined request counts as none, and so does one HR hadn't decided by the end of the TWIG. Approved leave isn't counted as coming.",
+  body: "Every campus leader of the staff year, at each TWIG with a roll. Organisers and people with no staff profile aren't counted. From 1 January 2027, missing a TWIG without approved leave counts as absent without leave once the TWIG has ended. A declined request counts as none, and so does one HR hadn't decided by the end of the TWIG. Approved leave isn't counted as coming.",
 };
 
 const absentOf = (t: TwigAttendance, kind: AbsenceKind) => t.absences.filter((a) => a.kind === kind).length;
