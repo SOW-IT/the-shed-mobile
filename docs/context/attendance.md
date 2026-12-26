@@ -177,9 +177,9 @@ both (SOW's monthly night). A campus PPN has the PPN tag alone. See
 A campus leader asking the Human Resources division to excuse them from a
 TWIG, for a TWIG event or a day. **Approved leave** excuses the absence but
 isn't attendance. From 2027, a TWIG absence without approved leave is
-**flagged** ("absent without leave"), except that while a request is
-pending it reads **pending** until the TWIG ends; earlier ones are only
-noted. HR's decision is final: a leader who was declined can ask again
+**flagged** ("absent without leave") once the TWIG has ended. Until then it
+reads **pending** while a request is pending, and is only noted otherwise;
+absences before 2027 are only noted. HR's decision is final: a leader who was declined can ask again
 with a new reason, and HR decides that newer request, the one Insights goes
 by. An approval stands; it can't be asked about again. A leader whose staff profile has no linked member can't ask. See
 [sow-insights.md](../sow-insights.md), "Absences".

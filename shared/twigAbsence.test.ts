@@ -51,11 +51,17 @@ describe("TWIG absence rules", () => {
     expect(during.absences.map((a) => [a.key, a.kind])).toEqual([
       ["b", "leave"],
       ["c", "pending"],
+      ["d", "noted"],
+      ["e", "noted"],
+    ]);
+    expect(during.absences.map((a) => a.reason)).toEqual(["Approved leave", "Leave pending", "Leave declined", "Absent"]);
+    const after = twigAttendance({ event, roster, requests, now: event.end });
+    expect(after.absences.map((a) => [a.key, a.kind])).toEqual([
+      ["b", "leave"],
+      ["c", "flagged"],
       ["d", "flagged"],
       ["e", "flagged"],
     ]);
-    const after = twigAttendance({ event, roster, requests, now: event.end });
-    expect(after.absences.find((a) => a.key === "c")).toMatchObject({ kind: "flagged" });
     const before2027 = twigAttendance({ event: { ...event, at: Date.UTC(2026, 10, 2, 8) }, roster, requests: [], now: event.end });
     expect(before2027.flagged).toBe(false);
     expect(new Set(before2027.absences.map((a) => a.kind))).toEqual(new Set(["noted"]));
