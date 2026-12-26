@@ -76,7 +76,7 @@ const playMysticMan = async ({ page, id }) => {
 
 await run("phone", { viewport: SE, colorScheme: "light" }, async (on) => {
   const { page, id, button, shows, shot, expect, nothingOfAnAccount, fits } = on;
-  await page.goto(`${BASE}/`);
+  await page.goto(`${BASE}/org`);
   await expect("the top bar offers Games", shows(id("top-bar-games"), 30_000));
   await expect("and Sign in, beside it", shows(button("Sign in")));
   await expect("and no game of its own", page.getByTestId("top-bar-guess").count().then((n) => n === 0));
@@ -215,7 +215,7 @@ await run("phone", { viewport: SE, colorScheme: "light" }, async (on) => {
 });
 
 await run("wide", { viewport: { width: 1280, height: 800 }, colorScheme: "dark" }, async ({ page, id, shows, shot, expect, nothingOfAnAccount }) => {
-  await page.goto(`${BASE}/`);
+  await page.goto(`${BASE}/org`);
   const item = page.getByRole("button", { name: "Games", exact: true }).first();
   await expect("the sidebar offers Games", shows(item, 30_000));
   await page.getByText("Sign in to see this page", { exact: true }).filter({ visible: true }).first().waitFor();
@@ -240,13 +240,13 @@ await run("wide", { viewport: { width: 1280, height: 800 }, colorScheme: "dark" 
   await id("leaderboard-back").click();
   await page.waitForURL(/\/games\/?$/);
   await id("games-back").click();
-  await expect("back from a linked list is home", page.waitForURL((url) => !url.pathname.startsWith("/games")).then(() => true, () => false));
+  await expect("back from a linked list is People", page.waitForURL(/\/org\/?$/).then(() => true, () => false));
 });
 
 await run("offline", { viewport: SE, colorScheme: "dark" }, async ({ context, page, id, shows, shot, expect, nothingOfAnAccount, fits }) => {
   // The app loads the offline games a moment after it starts; each of their files can be the last in.
   const gamesLoaded = offlineGamesLoaded(page);
-  await page.goto(`${BASE}/`);
+  await page.goto(`${BASE}/org`);
   await gamesLoaded;
   await context.setOffline(true);
   await id("offline-pill").click();

@@ -16,11 +16,13 @@ export const HOME_TABS = [
 export const HOME_TAB_SHOWN: boolean = false;
 
 // Where a link to Home goes. While Home is hidden, `home` is where the app
-// opens (People signed out, otherwise as before) and `signedOut` is People.
+// opens. `signedOut` is where signing out, or a staff page opened signed out,
+// leaves you: People. `opensSignedOut` is where the app opens with nobody
+// signed in: Games (Daniel, 26 Dec 2026).
 export const homeLinks = (shown: boolean) =>
   shown
-    ? ({ home: "/home", signedOut: "/home" } as const)
-    : ({ home: "/", signedOut: "/org" } as const);
+    ? ({ home: "/home", signedOut: "/home", opensSignedOut: "/home" } as const)
+    : ({ home: "/", signedOut: "/org", opensSignedOut: "/games" } as const);
 
 export const HOME_LINKS = homeLinks(HOME_TAB_SHOWN);
 

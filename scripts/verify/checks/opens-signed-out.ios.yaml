@@ -1,0 +1,39 @@
+appId: au.org.sow.theshed
+# The next check expects the admin, so they're signed in again even when a step fails.
+onFlowComplete:
+  - openLink: "theshedmobile://e2e-auth?email=sweep.admin%40sow.org.au&secret=verify-only-secret"
+  - waitForAnimationToEnd:
+      timeout: 8000
+  # A sign-in link signs in in the background: wait on a screen that asks for it.
+  - openLink: "theshedmobile://org"
+  - extendedWaitUntil:
+      notVisible: "Sign in"
+      timeout: 15000
+---
+# Signed out, the app opens on Games from cold, and back from there is People
+# with its sign-in prompt. That nothing else is drawn on the way is the web
+# check's (opens-signed-out.web.mjs).
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in to see this page"
+    timeout: 30000
+# A cold start, from Metro (verify passes DEV_CLIENT_URL), with no link to a page.
+- stopApp
+- openLink: "${DEV_CLIENT_URL}"
+- extendedWaitUntil:
+    visible:
+      id: games-guest
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertNotVisible: "Sign in to see this page"
+- takeScreenshot: "${OUT}/check-opens-signed-out-first-screen"
+- tapOn:
+    id: games-back
+- extendedWaitUntil:
+    visible: "Sign in to see this page"
+    timeout: 15000
+- takeScreenshot: "${OUT}/check-opens-signed-out-back"

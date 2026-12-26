@@ -165,7 +165,7 @@ it, and the exact steps.
 
 Whenever screens are opened (the scoped and full tiers), the **smoke** routes
 run on web and iOS too: the app launches and the signed-out landing page
-(People, while Home is hidden) renders.
+(Games) renders.
 
 CI's **Web sweep** job (`.github/workflows/ci.yml`) uses the same feature map
 on pull requests (`scripts/sweep-plan.mjs`): static-only PRs skip Playwright,

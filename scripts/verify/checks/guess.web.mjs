@@ -328,7 +328,7 @@ await run("offline", { viewport: { width: 430, height: 900 } }, async (page) => 
   // The app loads the offline games a moment after it starts; going offline before they're in would leave none.
   // Each of its files (LazyOfflineGames, preloadGames) is a request of its own, and any can be the last.
   const gamesLoaded = offlineGamesLoaded(page);
-  await page.goto(`${BASE}/`);
+  await page.goto(`${BASE}/org`);
   await gamesLoaded;
   await page.context().setOffline(true);
   await id(page, "offline-pill").click();

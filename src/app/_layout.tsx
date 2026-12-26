@@ -20,6 +20,7 @@ import { LoadingState } from "@/components/ui";
 import { FONT_SOURCES } from "@/fonts";
 import { useWebAuthCodeExchange } from "@/hooks/useGoogleSignIn";
 import { useOffline } from "@/hooks/useOffline";
+import { useOpensSignedOut } from "@/hooks/useOpensSignedOut";
 import { durations, useAppTheme } from "@/theme";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { ConvexReactClient, useConvexAuth } from "convex/react";
@@ -127,7 +128,9 @@ const RootStack = () => {
   // screen can also ask for it (the mahjong table, which hides the drawer too).
   const pathname = usePathname();
   const chromeHidden = useAppChromeHidden();
-  const fullScreen = pathname.startsWith("/games") || pathname === "/world" || chromeHidden;
+  // Signed out, the app opens on Games: no sidebar on the way there either.
+  const opensOnGames = useOpensSignedOut();
+  const fullScreen = pathname.startsWith("/games") || pathname === "/world" || chromeHidden || opensOnGames;
   const { isAuthenticated } = useConvexAuth();
   const offline = useOffline();
   const [playingOffline, setPlayingOffline] = useState(false);
@@ -173,7 +176,13 @@ const RootStack = () => {
             <Stack.Screen name="world-devotionals" />
             <Stack.Screen name="devotionals/[date]" />
             <Stack.Screen name="devotionals/groups/[id]" />
-            <Stack.Screen name="games/index" />
+            {/* The first screen of all (signed out, the app opens here) is just there: it has nothing to slide over. */}
+            <Stack.Screen
+              name="games/index"
+              options={({ route, navigation }: { route: { key?: string }; navigation: { getState: () => { routes: { key: string }[] } } }) =>
+                navigation.getState().routes[0]?.key === route.key ? { animation: "none" } : {}
+              }
+            />
             {/* No swipe back from a game: a sideways swipe is a move in the game
                 (Sky Shooter steers that way). The back button at the top left is
                 the way out, and it asks first during a run. A sideways game

@@ -18,11 +18,11 @@ import {
 
 describe("homeLinks", () => {
   test("shown, every link to Home goes to Home", () => {
-    expect(homeLinks(true)).toEqual({ home: "/home", signedOut: "/home" });
+    expect(homeLinks(true)).toEqual({ home: "/home", signedOut: "/home", opensSignedOut: "/home" });
   });
 
-  test("hidden, links go where the app opens, and signed out that's People", () => {
-    expect(homeLinks(false)).toEqual({ home: "/", signedOut: "/org" });
+  test("hidden, links go where the app opens: Games signed out, though signing out leaves you on People", () => {
+    expect(homeLinks(false)).toEqual({ home: "/", signedOut: "/org", opensSignedOut: "/games" });
   });
 });
 
