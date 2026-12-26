@@ -71,6 +71,11 @@ const look = async ({ map, field, dusk }) => {
   await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="plains-world"] img')].every((image) => image.complete && image.naturalWidth > 0));
   await page.screenshot({ path: `${OUT}/${map}.png` });
   const seen = await page.evaluate(() => ({
+    depths: ["plains-mood-pool", "plains-air-far"].map((id) => {
+      let node = document.querySelector(`[data-testid="${id}"]`);
+      while (node && getComputedStyle(node).zIndex.match(/^(auto|0)$/)) node = node.parentElement;
+      return node && Number(getComputedStyle(node).zIndex);
+    }),
     field: document.querySelector('[data-testid="plains-field-art"] img').src,
     plates: [...document.querySelectorAll('[data-testid="plains-world"] *')].filter((node) => node.childElementCount === 0 && /^Lv\. \d+$/.test(node.textContent)).map((node) => getComputedStyle(node).backgroundColor),
     air: ["near", "far"].map((layer) => document.querySelectorAll(`[data-testid="plains-air-${layer}"]`).length),
@@ -79,6 +84,7 @@ const look = async ({ map, field, dusk }) => {
   expect(`${map} shows its monsters' levels`, seen.plates.length > 0);
   expect(`${map}'s levels have ${dusk ? "a plate" : "no plate"} behind them (${[...new Set(seen.plates)]})`, seen.plates.every((plate) => (plate !== NO_PLATE) === dusk));
   expect(`${map} has something in its air behind and in front of the fight (${seen.air})`, seen.air.every((layers) => layers === 1));
+  expect(`${map}'s far air is as deep as the light on its ground, under the attack warnings (${seen.depths})`, seen.depths[0] < 0 && seen.depths[0] === seen.depths[1]);
   await context.close();
 };
 
