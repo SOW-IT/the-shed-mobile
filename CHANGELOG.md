@@ -8,6 +8,69 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.319] - 2026-12-26
+
+### Changed
+- For developers: a change to shared code runs a few of the Plains checks instead of all 76, in shorter jobs. Every web check runs on `main` once a day and posts to Google Chat when one fails.
+- For developers: a change to only the backend's schedule opens two screens instead of every screen and check.
+
+## [2.17.318] - 2026-12-26
+
+### Fixed
+- **Signing out resets the People screen.** The search box, the team and campus filters and the chosen year all go back to how the screen first opens. Signing in resets them too.
+
+## [2.17.317] - 2026-12-26
+
+### Fixed
+- **The check of the Warrior's Aftershock no longer fails by chance.** Its own mid-air picture stopped the page drawing, on a busy machine for longer than the second ring shows. It now looks for the rings before it takes any picture of the leap.
+
+## [2.17.316] - 2026-12-26
+
+### Fixed
+- **Two Metro checks no longer mistake a trip through a gate for a knock off it.** Nothing in the app changes.
+
+## [2.17.315] - 2026-12-26
+
+### Changed
+- **The Blossom Terraces' bosses are built.** A mini boss for each of its first three maps, and its final boss, the Paper Dragon. The area is still closed.
+
+## [2.17.314] - 2026-12-26
+
+### Changed
+- **You can see this staff year's org chart without signing in.** People, where the app opens signed out, shows names, photos and roles, and you can search them. Opening someone's profile, Churches and other years still need you to sign in, and no emails are shown.
+
+## [2.17.313] - 2026-12-26
+
+### Fixed
+- **Bank details no longer get stuck.** If you were editing a bank account and it was deleted on another device, you couldn't edit or add any account until you left the page.
+
+## [2.17.312] - 2026-12-26
+
+### Added
+- **Keep or remove a new Director's stand-ins.** When an admin sets a new Director who already has stand-ins in Finance settings, they choose to keep or remove them before saving. Until an admin confirms them, those stand-ins are on hold, and Finance settings says so with a Confirm button.
+
+### Fixed
+- **Next year's Finance Head can get started early.** They can open and change next year's Finance settings before they're on staff this year. Before, the page was closed to them until the new staff year.
+- **Org Chart search opens on the person you picked.** Picking someone while the page is still loading now goes to them. Before, the choice could be lost.
+
+## [2.17.311] - 2026-12-26
+
+### Changed
+- **A pull request that changes the shared test data is checked in less
+  machine time.** Its screens open from a built copy of the app instead of the
+  development server.
+
+### Fixed
+- **Deleting a Convex file together with its rule in the feature map runs
+  every check.** It could leave nothing to run, though some checks call Convex
+  functions by name.
+
+## [2.17.310] - 2026-12-26
+
+### Fixed
+- Insights: picking another year or campus for a TWIG or PPN shows your choice and a loading sign straight away, instead of leaving the old numbers up.
+- Insights on the web: moving between the tabs no longer forgets the year, campus or term you picked.
+
 ## [2.17.309] - 2026-12-26
 
 ### Fixed

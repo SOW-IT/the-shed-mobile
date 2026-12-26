@@ -301,6 +301,12 @@ try {
   await ownCampus.click();
   await page.getByRole("button", { name: "All campuses", exact: true }).click();
   expect("All campuses can't be picked", await shown(page.getByRole("button", { name: "Campus: All campuses", exact: true })));
+
+  // The pick stays while you look at another tab.
+  await page.getByRole("tab", { name: "PPN" }).first().click();
+  await page.getByRole("button", { name: /^Campus: / }).waitFor({ state: "hidden", timeout: 20_000 });
+  await page.getByRole("tab", { name: "TWIG" }).first().click();
+  expect("TWIG forgets the campus picked", await shown(page.getByRole("button", { name: "Campus: All campuses", exact: true })));
 } catch (error) {
   failures.push(failureLine(error));
   await page?.screenshot().then((png) => writeFileSync(`${OUT}/twig-absence-failed.png`, png)).catch(() => {});
@@ -312,7 +318,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "TWIG absence: from Attendance's absences button the leader requests an absence for a Monday with a reason, HR sees it, approves it, the decided request opens with no buttons, a declined request is asked again and HR sees the earlier one, and Insights opens on last week's TWIG with one leader approved, one declined and one with no request, and on the leader's own campus for them."
+    ? "TWIG absence: from Attendance's absences button the leader requests an absence for a Monday with a reason, HR sees it, approves it, the decided request opens with no buttons, a declined request is asked again and HR sees the earlier one, and Insights opens on last week's TWIG with one leader approved, one declined and one with no request, on the leader's own campus for them, and keeps the campus they pick while they look at another tab."
     : `${failures.length} step(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

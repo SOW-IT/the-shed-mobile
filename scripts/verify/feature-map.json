@@ -40,7 +40,7 @@
     "convex/env.d.ts",
     "convex/shared/**",
     "convex/tsconfig.json",
-    "convex/{environment,schema,auth,auth.config,http,crons,model,staffYear,pagination,googleAuth,appleIdentity,appleRevoke,userLink,emails,comments,history,presence,actingAs,actingAsData,profile}.ts",
+    "convex/{environment,schema,auth,auth.config,http,model,staffYear,pagination,googleAuth,appleIdentity,appleRevoke,userLink,emails,comments,history,presence,actingAs,actingAsData,profile}.ts",
     "eas.json",
     "fingerprint.config.js",
     "metro.config.js",
@@ -113,6 +113,7 @@
         "/review"
       ],
       "checks": [
+        "director-stand-ins",
         "finance-settings-delegate",
         "small-targets"
       ]
@@ -276,6 +277,7 @@
         "/org"
       ],
       "checks": [
+        "people-signed-out",
         "profile-staff-only"
       ]
     },
@@ -298,6 +300,7 @@
       "files": [
         "convex/{account,bankAccounts,avatars,photo}.ts",
         "src/app/(tabs)/profile.tsx",
+        "src/components/bankForm.ts",
         "src/components/{ProfileView,DeleteAccountCard,BankTab}.tsx",
         "src/hooks/useDeleteAccount.ts",
         "src/lib/shrinkPhotoForUpload.ts",
@@ -307,6 +310,7 @@
         "/profile"
       ],
       "checks": [
+        "bank-edit-deleted",
         "profile-staff-only",
         "small-targets"
       ]
@@ -323,6 +327,9 @@
         "/admin",
         "/admin?tab=system",
         "/admin?tab=teams"
+      ],
+      "checks": [
+        "director-stand-ins"
       ]
     },
     "mentoring": {
@@ -982,6 +989,12 @@
         "passage-multi",
         "passage-picker-close"
       ]
+    },
+    "schedules": {
+      "files": [
+        "convex/crons.ts"
+      ],
+      "routes": []
     },
     "app-update": {
       "files": [

@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { SCHEMA_FILE, schemaReach } from "./schemaDiff.mjs";
 import { SEED_FILE, seedChangeBetween } from "./seedDiff.mjs";
-import { classify, isVersionOnlyDiff, VERSION_FILES } from "./verifyPlan.mjs";
+import { classify, deletedUnmapped, isVersionOnlyDiff, VERSION_FILES } from "./verifyPlan.mjs";
 
 const git = (...args) =>
   execFileSync("git", ["-c", "core.quotepath=false", ...args], {
@@ -29,14 +29,15 @@ export const resolveDiffBase = (ref) => {
 
 /**
  * Same deleted-file rule as scripts/verify.mjs: a deleted file whose map
- * rule went with it is omitted (its callers decide the tier). --no-renames
+ * rule went with it is omitted (its callers decide the tier), unless it is
+ * Convex's: `map` is returned with that one as core. --no-renames
  * keeps both the old and new paths so cross-area moves check both areas.
  * `bumped` are the version files that changed in their `"version"` line only.
  */
 export const changedAgainst = (diffBase, map) => {
-  const deleted = git("diff", "--name-only", "--no-renames", "--diff-filter=D", diffBase, "HEAD")
-    .split("\n")
-    .filter((file) => file && classify(file, map).kind === "unmapped");
+  const allDeleted = git("diff", "--name-only", "--no-renames", "--diff-filter=D", diffBase, "HEAD").split("\n").filter(Boolean);
+  const { left: deleted, convex } = deletedUnmapped(allDeleted, map);
+  const deletedCoreConvex = allDeleted.filter((file) => file.startsWith("convex/") && classify(file, map).kind === "core");
   const unique = [
     ...new Set(
       git("diff", "--name-only", "--no-renames", diffBase, "HEAD")
@@ -47,7 +48,7 @@ export const changedAgainst = (diffBase, map) => {
   const bumped = unique.filter(
     (file) => VERSION_FILES.includes(file) && isVersionOnlyDiff(git("diff", "-U0", diffBase, "HEAD", "--", file)),
   );
-  return { files: unique.filter((file) => !bumped.includes(file)), bumped };
+  return { files: unique.filter((file) => !bumped.includes(file)), bumped, map: { ...map, core: [...map.core, ...convex], everyCheck: [...convex, ...deletedCoreConvex] } };
 };
 
 /** Whether the seed changed against `diffBase` by added people alone (seedDiff.mjs), and says why not when it didn't. */

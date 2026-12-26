@@ -14,7 +14,7 @@
 import { appendFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { changedAgainst, planFiles, resolveDiffBase, seedGrowth } from "./lib/diffFiles.mjs";
-import { ciSummaryMarkdown, formatCiPlan, mergeReports, planCiVerify, readShardReports, sweepVerdict } from "./lib/verifyCi.mjs";
+import { ciSummaryMarkdown, formatCiPlan, mergeReports, planCiVerify, planEveryCheck, readShardReports, sweepVerdict } from "./lib/verifyCi.mjs";
 import { planSweep, readFeatureMap } from "./lib/verifyPlan.mjs";
 
 const [command, ...rest] = process.argv.slice(2);
@@ -28,15 +28,25 @@ const say = (markdown) => {
   if (stepSummary) appendFileSync(stepSummary, `${markdown}\n`);
 };
 
+const writePlan = (result) => {
+  const output = arg("github-output", process.env.GITHUB_OUTPUT || null);
+  if (output) appendFileSync(output, `run=${result.run}\nshards=${JSON.stringify(result.shards)}\ncovers-sweep=${result.coversSweep}\n`);
+  return 0;
+};
+
 const plan = async () => {
   const base = arg("base", "origin/main");
-  const map = readFeatureMap();
   const webChecks = readdirSync(new URL("./verify/checks/", import.meta.url))
     .filter((file) => file.endsWith(".web.mjs"))
     .map((file) => file.replace(/\.web\.mjs$/, ""));
+  if (rest.includes("--every-check")) {
+    const result = planEveryCheck({ map: readFeatureMap(), webChecks });
+    say(formatCiPlan(result));
+    return writePlan(result);
+  }
   const diffBase = resolveDiffBase(base);
   if (!diffBase) throw new Error(`could not resolve the diff base (${base})`);
-  const { files: diff, bumped } = changedAgainst(diffBase, map);
+  const { files: diff, bumped, map } = changedAgainst(diffBase, readFeatureMap());
   const { files, note } = planFiles(diffBase, diff, map);
   // What the Web sweep would open for this diff (scripts/sweep-plan.mjs plans the same).
   const { seedOnlyAdds, why } = await seedGrowth(diffBase, files);
@@ -44,11 +54,8 @@ const plan = async () => {
   const sweep = planSweep({ changed: files, map, seedOnlyAdds });
   const result = planCiVerify({ changed: files, map, webChecks, sweepRoutes: sweep.run ? sweep.routes : [], seedOnlyAdds });
   say(`${formatCiPlan(result, { bumped, base: `${base} @ ${diffBase.slice(0, 7)}` })}${note ? `\n\n${note}` : ""}`);
-  const output = arg("github-output", process.env.GITHUB_OUTPUT || null);
-  if (output) appendFileSync(output, `run=${result.run}\nshards=${JSON.stringify(result.shards)}\ncovers-sweep=${result.coversSweep}\n`);
-  return 0;
+  return writePlan(result);
 };
-
 
 const sweepCommand = () => {
   const shards = JSON.parse(process.env.VERIFY_SHARDS ?? "[]");
@@ -93,7 +100,7 @@ const summary = () => {
 
 const commands = { plan, summary, sweep: sweepCommand };
 if (!commands[command]) {
-  console.error("usage: node scripts/verify-ci.mjs plan [--base <ref>] | summary --dir <artifacts> --out <dir> | sweep --dir <artifacts>");
+  console.error("usage: node scripts/verify-ci.mjs plan [--base <ref> | --every-check] | summary --dir <artifacts> --out <dir> | sweep --dir <artifacts>");
   process.exit(2);
 }
 process.exit(await commands[command]());
