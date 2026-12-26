@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { MAX_SHARDS, parseShard, shardCount, shardScreens, worldChunk } from "./sweepShards.mjs";
+import { evenLanes, MAX_SHARDS, parseShard, shardCount, shardScreens, worldChunk } from "./sweepShards.mjs";
 
 describe("shardCount", () => {
   test("no routes, no shards", () => {
@@ -106,5 +106,22 @@ describe("worldChunk", () => {
   test("follows a rename, and says so when there is nothing to follow", () => {
     expect(worldChunk('lazy(() => import("@/world/garden"))').test("/src/world/garden.bundle")).toBe(true);
     expect(() => worldChunk('import World from "@/world/garden";')).toThrow("src/app/world.tsx");
+  });
+});
+
+describe("evenLanes", () => {
+  const pass = (role, count) => ({ role, routes: Array.from({ length: count }, (_, i) => `/${role}/${i}`) });
+
+  test("four roles make two lanes of about half the screens each, with every pass in one of them", () => {
+    const passes = [pass("out", 34), pass("leader", 35), pass("staff", 35), pass("admin", 36)];
+    const lanes = evenLanes(passes);
+    expect(lanes.map((lane) => lane.reduce((sum, { routes }) => sum + routes.length, 0))).toEqual([70, 70]);
+    expect(lanes.flat()).toHaveLength(4);
+    expect(new Set(lanes.flat())).toEqual(new Set(passes));
+  });
+
+  test("one role is one lane, and none is none", () => {
+    expect(evenLanes([pass("admin", 3)])).toEqual([[pass("admin", 3)]]);
+    expect(evenLanes([])).toEqual([]);
   });
 });

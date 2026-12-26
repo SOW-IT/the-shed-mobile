@@ -71,3 +71,14 @@ export const worldChunk = (screen) => {
   if (!name) throw new Error('src/app/world.tsx no longer has an import("@/world/...") to name the World\'s file');
   return new RegExp(`/${name}\\.bundle$`);
 };
+
+export const evenLanes = (passes) =>
+  passes
+    .toSorted((a, b) => b.routes.length - a.routes.length)
+    .reduce(
+      ([shorter, longer], pass) => [[...shorter, pass], longer].toSorted((a, b) => screensIn(a) - screensIn(b)),
+      [[], []],
+    )
+    .filter((lane) => lane.length > 0);
+
+const screensIn = (lane) => lane.reduce((sum, { routes }) => sum + routes.length, 0);
