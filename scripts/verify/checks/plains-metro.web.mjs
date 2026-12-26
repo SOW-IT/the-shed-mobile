@@ -86,9 +86,9 @@ const stepWith = async (page, keys, drink = true) => {
   for (const key of keys) await page.keyboard.up(key);
 };
 
-/** Walks to `to`, on the map it starts on: false once a gate has taken the Warrior to another. */
-const walkTo = async (page, to, minusZ) => {
-  const map = mapOf(await seen(page));
+/** Walks to `to` on `on` (by `mapOf`), or on the map it starts on: false once a gate has taken the Warrior to another. */
+const walkTo = async (page, to, minusZ, on) => {
+  const map = on ?? mapOf(await seen(page));
   const until = Date.now() + WALK_MS;
   while (Date.now() < until) {
     const now = await seen(page);
@@ -113,10 +113,10 @@ const throughGate = async (page, to, title, minusZ) => {
     name: title,
     look: async () => {
       const now = await seen(page);
-      return { me: now.me, gate: gateIn(now), since: now.portalSince ?? null, now: now.now, hits: now.hits };
+      return { me: now.me, gate: gateIn(now), map: mapOf(now), since: now.portalSince ?? null, now: now.now, hits: now.hits };
     },
     arrived: async () => (await page.getByTestId("plains-minimap").getByText(title, { exact: true }).count()) > 0,
-    walkOn: (gate) => walkTo(page, gate, minusZ),
+    walkOn: (gate, map) => walkTo(page, gate, minusZ, map),
     stepOff: (gate) => stepWith(page, keysFor(-gate.x, -gate.z, 0.05, minusZ)),
     pause: () => roomStep(page),
     withinMs: GATE_MS + WALK_MS,
