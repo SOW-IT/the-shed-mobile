@@ -3130,9 +3130,19 @@ from Lv. 73, but its monsters were Lv. 72, 74 and 75; the only Lv. 73 monster wa
 - **The map's monsters**: three rust centipedes, two mimics, two porters and a fuse sprite. With two centipedes, two
   mimics, two porters and a sprite, Lv. 73 came 4.6% quicker than Lv. 72, past the pace test's 4% for a map's first
   level; with the third centipede kept it stays inside.
-- **Quests**: none new, and the three at The Metro 4's signpost keep their goals. The map spans three levels, so the
-  rule (one quest a level, never under three) gives it three already, and changing a goal would move the line for
-  anyone halfway through one.
+- **Quests**: none new; the map spans three levels, so the rule (one quest a level, never under three) gives it three
+  already. Daniel, 27 Dec: one of them uses the mimic. "Lost luggage" asks for 7 centipedes, 5 mimics, 5 porters and 2
+  sprites (was 10, 6 and 3): the same 19 kills in the map's own mix, 3:2:2:1, as the caverns' three-kind quests follow
+  theirs. Its 10 coins and 255,075 EXP stay (its EXP is the bar's share, not the kills'). "Blown fuse" and "End of the
+  road" keep their goals.
+  - Someone part-way keeps the kills of the old three up to the new goal (a save caps them at the goal, so 10
+    centipedes count as 7) and has the mimics still to beat. Someone who met the old goal and hadn't claimed it
+    needs 5 mimics before it is ready; no other kill finishes it, and no save holds a mimic kill from before, so
+    nobody's finishes by itself. Someone who claimed it keeps it, and Blown fuse stays open; the claimed row shows what
+    they beat, with no mimics (`questDefeated` leaves out a kind their saved kills don't name).
+  - An older app reads a save made under the new goal with the old goal, so it shows it unfinished (at most 7 of 10
+    centipedes); it can't go into The Metro 4 to hunt or claim (the round, below), so the server's answer is the one
+    that counts once it updates.
 - **Older apps**: The Metro 4's round goes from 2 to 3 (`METRO_4`), so an app from before is told to update when it
   joins The Metro 4, as at The Terraces. It has no picture for the mimic and doesn't know the clatter. Nothing changes
   on any other map.
@@ -3141,7 +3151,8 @@ from Lv. 73, but its monsters were Lv. 72, 74 and 75; the only Lv. 73 monster wa
   square. The magenta was keyed out and the pictures cut to the stand-ins' sizes by hand; the script doesn't draw them.
 - **Schema**: none. No Convex change.
 - **Checks**: `shared/plainsMetro4.test.ts` (the barrage standing and walking, the clatter, the numbers against the
-  sky ray's), `shared/plainsRoom.test.ts` (an app on round 2 is told to update in The Metro 4), and the
+  sky ray's, Lost luggage's goal and each way a save can meet it), `src/world/plains/questMaps.test.ts` (a claim from
+  before shows no mimics), `shared/plainsRoom.test.ts` (an app on round 2 is told to update in The Metro 4), and the
   `plains-metro-4` web check now expects mimics among the map's monsters.
 
 ## Next agent: start here

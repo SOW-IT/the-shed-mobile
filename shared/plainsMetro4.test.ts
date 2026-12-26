@@ -30,6 +30,14 @@ import {
   PLAINS,
   PLAINS_MAPS,
   POINTS_SET_MS,
+  questCount,
+  questExp,
+  questGoal,
+  questOpen,
+  questProgress,
+  questReady,
+  QUESTS,
+  questsAfterKills,
   questsOn,
   recommendedLabel,
   RUNAWAY_ENGINE_KIND,
@@ -459,16 +467,27 @@ describe("The Metro 4's monsters", () => {
     expect(events.filter((e) => e.kind === "hurt" && e.fighter === "me")).toHaveLength(2);
   });
 
-  test("walk on at your own pace and every boot lands where you were", () => {
+  test("walk on at your own pace and all three boots land on your path behind you, where you were when each was thrown, so none hits", () => {
     const from = plan(30.5, 2);
     const field = terminus(from);
-    put(field, "suitcase-mimic", plan(33.5, 7));
-    const events = wait(field, 2800, () => {
-      const me = field.fighters.me;
-      Object.assign(me, { hp: maxHp(LEVEL), x: from.x, z: from.z + ((field.now - START) / 1000) * WALK_SPEED, push: null });
-    });
-    expect(events.filter((e) => e.kind === "landed").length).toBeGreaterThan(0);
-    expect(events.filter((e) => e.kind === "hurt" && e.fighter === "me")).toEqual([]);
+    const mimic = put(field, "suitcase-mimic", plan(33.5, 7));
+    const walked = () => from.z + ((field.now - START) / 1000) * WALK_SPEED;
+    const landings: { x: number; z: number; meZ: number }[] = [];
+    let hurt = 0;
+    for (let t = 0; t < 4000; t += STEP_MS) {
+      for (const e of wait(field, STEP_MS, () => Object.assign(field.fighters.me, { hp: maxHp(LEVEL), x: from.x, z: walked(), push: null }))) {
+        if (e.kind === "landed" && e.monster === mimic.id) landings.push({ x: e.x, z: e.z, meZ: field.fighters.me.z });
+        if (e.kind === "hurt" && e.fighter === "me") hurt++;
+      }
+    }
+    const { radius = 0, flightMs = 0 } = MONSTERS["suitcase-mimic"].move ?? {};
+    expect(landings).toHaveLength(3);
+    for (const { x, z, meZ } of landings) {
+      expect(Math.abs(x - from.x)).toBeLessThan(0.01);
+      expect(Math.abs(meZ - z - (WALK_SPEED * flightMs) / 1000)).toBeLessThan(0.15);
+      expect(meZ - z).toBeGreaterThan(radius);
+    }
+    expect(hurt).toBe(0);
   });
 
   test("a suitcase mimic clatters: four quick hops in the first half of every 1.4 s, rocking one way then the other, then it sits", () => {
@@ -511,6 +530,57 @@ describe("The Metro 4's monsters", () => {
     const events = wait(field, 3000, lunging(field));
     expect(events.some((e) => e.kind === "hurt" && e.fighter === "hit")).toBe(true);
     expect(events.filter((e) => e.kind === "arc")).toEqual([]);
+  });
+});
+
+describe("Lost luggage asks for the suitcase mimic", () => {
+  const T = 1_000;
+  const OLD_GOAL = { "rust-centipede": 10, "clockwork-porter": 6, "fuse-sprite": 3 };
+  const killsAfter = (quest: Parameters<typeof questReady>[1], killsBy: Record<string, number>) => questsAfterKills({ "lost-luggage": quest }, killsBy, undefined, "metro4");
+
+  test("its 19 kills in the map's own mix, three centipedes to two mimics, two porters and a sprite; the same 10 coins and EXP, and the other two quests as they were", () => {
+    expect(QUESTS["lost-luggage"].goal).toEqual({ "rust-centipede": 7, "suitcase-mimic": 5, "clockwork-porter": 5, "fuse-sprite": 2 });
+    expect([questCount("lost-luggage"), QUESTS["lost-luggage"].coins, questExp("lost-luggage")]).toEqual([19, 10, 255075]);
+    expect(QUESTS["blown-fuse"].goal).toEqual({ "rust-centipede": 20, "clockwork-porter": 12, "fuse-sprite": 6 });
+    expect(QUESTS["end-of-the-road"].goal).toEqual({ "rust-centipede": 32, "clockwork-porter": 20, "fuse-sprite": 10 });
+    expect(questGoal("lost-luggage")).toBe("Beat 7 rust centipedes, 5 suitcase mimics, 5 clockwork porters and 2 fuse sprites in The Metro 4");
+  });
+
+  test("part-way through when the release lands: kills of the old three count up to the new goal, and the mimics are still to beat", () => {
+    const partWay = { kills: 12, killsBy: { "rust-centipede": 10, "clockwork-porter": 2, "fuse-sprite": 0 }, acceptedAt: T };
+    expect((questProgress("lost-luggage", partWay, {}))).toEqual({ "rust-centipede": 7, "suitcase-mimic": 0, "clockwork-porter": 2, "fuse-sprite": 0 });
+    expect(questReady("lost-luggage", partWay)).toBe(false);
+    const { quests, ready } = killsAfter(partWay, { "suitcase-mimic": 5, "clockwork-porter": 3, "fuse-sprite": 2 });
+    expect(ready).toEqual(["lost-luggage"]);
+    expect(quests["lost-luggage"]).toMatchObject({ kills: 19, killsBy: { "rust-centipede": 7, "suitcase-mimic": 5, "clockwork-porter": 5, "fuse-sprite": 2 } });
+  });
+
+  test("the old goal met but not yet claimed: not ready until five mimics are beaten, and no other kills finish it", () => {
+    const metOld = { kills: 19, killsBy: OLD_GOAL, acceptedAt: T };
+    expect(questReady("lost-luggage", metOld)).toBe(false);
+    expect(killsAfter(metOld, { "rust-centipede": 20, "clockwork-porter": 20, "fuse-sprite": 20 }).ready).toEqual([]);
+    expect(killsAfter(metOld, { "suitcase-mimic": 4 }).ready).toEqual([]);
+    expect(killsAfter(metOld, { "suitcase-mimic": 5 }).ready).toEqual(["lost-luggage"]);
+  });
+
+  test("nobody's quest finishes by itself: no save holds a mimic kill from before", () => {
+    for (const killsBy of [OLD_GOAL, { "rust-centipede": 99, "clockwork-porter": 99, "fuse-sprite": 99 }]) expect(questReady("lost-luggage", { kills: 19, killsBy, acceptedAt: T })).toBe(false);
+  });
+
+  test("already claimed: it stays done, nothing more to count, and Blown fuse stays open", () => {
+    const claimed = { kills: 19, killsBy: OLD_GOAL, acceptedAt: T, doneAt: T + 1 };
+    expect(questReady("lost-luggage", claimed)).toBe(false);
+    expect((questProgress("lost-luggage", claimed, {}))).toEqual(QUESTS["lost-luggage"].goal);
+    expect(killsAfter(claimed, { "suitcase-mimic": 5 }).quests["lost-luggage"]).toBe(claimed);
+    expect(questOpen("blown-fuse", { "lost-luggage": claimed })).toBe(true);
+  });
+
+  test("a save under the new goal, read with the old goal as an older app does, never reaches it: that app shows it unfinished, and can't reach The Metro 4's signpost anyway", () => {
+    const { quests } = killsAfter({ kills: 0, acceptedAt: T }, { "rust-centipede": 30, "suitcase-mimic": 30, "clockwork-porter": 30, "fuse-sprite": 30 });
+    const saved = quests["lost-luggage"]?.killsBy ?? {};
+    const shownByOlderApp = Object.entries(OLD_GOAL).map(([kind, goal]) => Math.min(goal, saved[kind as keyof typeof saved] ?? 0));
+    expect(shownByOlderApp).toEqual([7, 5, 2]);
+    expect(PLAINS.metro4.layout.round).toBe(3);
   });
 });
 
