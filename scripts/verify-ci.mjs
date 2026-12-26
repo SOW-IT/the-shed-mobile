@@ -8,7 +8,8 @@
 //     exits 1 unless every planned shard passed.
 //   node scripts/verify-ci.mjs sweep --dir <downloaded artifacts>
 //     The Web sweep's verdict on a PR whose screen shards stood in for its
-//     jobs: exits 1 unless each screen shard's after pass passed.
+//     jobs: exits 1 unless each screen shard's after pass passed (only the
+//     every-screen shards', when the plan has them).
 //
 // Node built-ins only: both run without `npm ci`.
 import { appendFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
