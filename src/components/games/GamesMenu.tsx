@@ -155,6 +155,11 @@ const BADGE_OUT = 8;
 const PLAYING_CHAR = 7;
 
 const FIGURES_HEIGHT = 40;
+const PLAYING_LINE_HEIGHT = 16;
+
+const usePlayingHeight = () => Math.max(FACE, PLAYING_LINE_HEIGHT * useWindowDimensions().fontScale);
+
+const PlayingRoom = () => <View style={{ height: usePlayingHeight() }} />;
 
 /**
  * Who's in a game right now: up to three World faces overlapping, the newest
@@ -163,11 +168,12 @@ const FIGURES_HEIGHT = 40;
  */
 const PlayingNow = ({ entry, nameOf, testID }: { entry: NowPlaying; nameOf: (name: string) => string; testID: string }) => {
   const art = useAvatarArt(entry.players.some((p) => p.look !== null));
+  const height = usePlayingHeight();
   const [room, setRoom] = useState(0);
   const lines = cardPlayingLines(entry.players.map((p) => nameOf(p.name)), entry.count, entry.more);
   const shown = entry.players.slice(0, PLAYING_SHOWN);
   return (
-    <View style={styles.playing} testID={testID} importantForAccessibility="no-hide-descendants">
+    <View style={[styles.playing, { height }]} testID={testID} importantForAccessibility="no-hide-descendants">
       <View style={styles.faces}>
         {shown.map((p, i) => (
           <View key={p.id} style={[styles.face, i > 0 && styles.faceOver, { zIndex: shown.length - i }]}>
@@ -282,7 +288,6 @@ type Card = {
   figures?: { best: string; place: string | null } | null;
   playing?: ReactNode;
   playingLabel?: string;
-  keepsRoom?: boolean;
   onPress: () => void;
   testID: string;
 };
@@ -308,7 +313,7 @@ const GameCard = ({ card, style }: { card: Card; style?: object | null }) => {
         testID={card.testID}
         style={({ pressed }) => [styles.card, pressed && styles.rowPressed]}
       >
-        <View style={[styles.cardTop, card.keepsRoom && { minHeight: FIGURES_HEIGHT * fontScale }]}>
+        <View style={[styles.cardTop, { minHeight: FIGURES_HEIGHT * fontScale }]}>
           {/* A long name wraps to a second line before anything shrinks; the score keeps its width. */}
           <Text style={styles.cardTitle} numberOfLines={2} testID={`${card.testID}-title`}>
             {card.title}
@@ -326,7 +331,7 @@ const GameCard = ({ card, style }: { card: Card; style?: object | null }) => {
             </View>
           ) : null}
         </View>
-        {card.playing ?? (card.keepsRoom ? <View style={styles.playingRoom} /> : null)}
+        {card.playing ?? null}
         <View style={styles.cardBadge} pointerEvents="none" testID={`${card.testID}-badge`}>
           <Ionicons name={card.icon} size={15} color={hud.onAccent} />
         </View>
@@ -392,8 +397,6 @@ export const GameRows = ({
   const bests = useBests();
   const { isAuthenticated } = useConvexAuth();
   const signedOut = useSignedOut();
-  const offline = useOffline();
-  const keepsRoom = !signedOut && !offline;
   // Your place on each board, under your best. One query for every game.
   const places = useQuery(api.gameScores.myPlaces, isAuthenticated ? {} : "skip");
   const waiting = useScoreQueue().length;
@@ -406,9 +409,8 @@ export const GameRows = ({
       icon: GAME_ICONS[game],
       title: GAME_INFO[game].title,
       figures: bestFigures(bestOnGame(bests, game), places, game),
-      playing: now ? <PlayingNow entry={now} nameOf={nameOf} testID={`games-playing-${game}`} /> : undefined,
+      playing: now ? <PlayingNow entry={now} nameOf={nameOf} testID={`games-playing-${game}`} /> : <PlayingRoom />,
       playingLabel: now ? playingLine(now.players.map((p) => nameOf(p.name)), now.count, now.more) : undefined,
-      keepsRoom,
       onPress: () => onOpen(game),
       testID: `games-open-${game}`,
     };
@@ -617,7 +619,6 @@ const styles = StyleSheet.create({
   rowTitle: { fontFamily: fonts.display, fontSize: 16, color: glass.text },
   rowNote: { fontSize: 12.5, color: glass.muted, fontWeight: "600" },
   status: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
-  playingRoom: { height: FACE },
   chevron: { width: 18 },
   unseen: { opacity: 0 },
   playing: { flexDirection: "row", alignItems: "center", gap: 6 },
