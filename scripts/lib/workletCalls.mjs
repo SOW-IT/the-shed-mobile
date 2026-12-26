@@ -3,6 +3,9 @@ import { relative } from "node:path";
 
 const RUN_ON_UI = new Set(["useAnimatedStyle", "useDerivedValue", "useFrameCallback", "useAnimatedReaction", "useAnimatedProps", "useAnimatedScrollHandler"]);
 
+const DONE_CALLBACK_OF = new Set(["withTiming", "withSpring", "withDecay", "withRepeat"]);
+const GESTURE_STEP = /^on(Begin|Start|Update|End|Finalize|Change|Touches\w+)$/;
+
 const isFunction = (node) => ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node);
 
 const hasDirective = (node) =>
@@ -10,7 +13,30 @@ const hasDirective = (node) =>
 
 const calledName = (call) => (ts.isIdentifier(call.expression) ? call.expression.text : ts.isPropertyAccessExpression(call.expression) ? call.expression.name.text : null);
 
-const runsOnUi = (node) => hasDirective(node) || (node.parent !== undefined && ts.isCallExpression(node.parent) && node.parent.arguments.includes(node) && RUN_ON_UI.has(calledName(node.parent) ?? ""));
+const wholeChain = (call) => {
+  let at = call;
+  while (at.parent && (ts.isPropertyAccessExpression(at.parent) || ts.isCallExpression(at.parent)) && at.parent.expression === at) at = at.parent;
+  return at.getText();
+};
+
+const isGestureStep = (call) => {
+  if (!GESTURE_STEP.test(calledName(call) ?? "")) return false;
+  const chain = wholeChain(call);
+  return /^Gesture\s*\./.test(chain) && !/\.runOnJS\(\s*true\s*\)/.test(chain);
+};
+
+const runsOnUi = (node) => {
+  if (hasDirective(node)) return true;
+  const call = node.parent;
+  if (call === undefined || !ts.isCallExpression(call) || !call.arguments.includes(node)) return false;
+  const name = calledName(call) ?? "";
+  return RUN_ON_UI.has(name) || DONE_CALLBACK_OF.has(name) || isGestureStep(call);
+};
+
+const isInsideWorklet = (node) => {
+  for (let at = node.parent; at; at = at.parent) if (isFunction(at) && runsOnUi(at)) return true;
+  return false;
+};
 
 const unwrapped = (node) => (node && (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isParenthesizedExpression(node)) ? unwrapped(node.expression) : node);
 
@@ -19,11 +45,6 @@ const functionOf = (declaration) => {
   if (isFunction(declaration)) return declaration;
   const value = ts.isVariableDeclaration(declaration) ? unwrapped(declaration.initializer) : undefined;
   return value && isFunction(value) ? value : null;
-};
-
-const within = (node, ancestor) => {
-  for (let at = node; at; at = at.parent) if (at === ancestor) return true;
-  return false;
 };
 
 export const blockedWorkletCalls = ({ files, options, root }) => {
@@ -38,9 +59,9 @@ export const blockedWorkletCalls = ({ files, options, root }) => {
       if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
         let symbol = checker.getSymbolAtLocation(node.expression);
         if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
-        const target = functionOf(symbol?.valueDeclaration);
+        const target = (symbol?.declarations ?? []).map(functionOf).find((fn) => fn?.body) ?? null;
         const source = target?.getSourceFile();
-        if (target && source && !source.isDeclarationFile && !source.fileName.includes("/node_modules/") && !within(target, worklet)) {
+        if (target && source && !source.isDeclarationFile && !source.fileName.includes("/node_modules/") && !isInsideWorklet(target)) {
           if (runsOnUi(target)) look(target);
           else {
             const from = node.getSourceFile();
