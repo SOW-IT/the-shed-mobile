@@ -17,6 +17,8 @@ const COCONUT_SIZE = 0.38;
 const BOULDER = require("../../../assets/images/plains/boulder.png") as ImageSourcePropType;
 const SAND_CLUMP = require("../../../assets/images/plains/sand-clump.png") as ImageSourcePropType;
 const GUST = require("../../../assets/images/plains/gust.png") as ImageSourcePropType;
+const RAINDROP = require("../../../assets/images/plains/raindrop.png") as ImageSourcePropType;
+const SNOWBALL = require("../../../assets/images/plains/snowball.png") as ImageSourcePropType;
 const BOLT = require("../../../assets/images/plains/bolt.png") as ImageSourcePropType;
 /** What a monster throws: a coconut, or one of SHOT_ART, with dust off its hand instead of a leaf. */
 type ShotArt = { source: ImageSourcePropType; size: number; leaf: boolean };
@@ -29,6 +31,8 @@ const SHOT_ART: Partial<Record<MonsterKind, ShotArt>> = {
   skeleton: { source: SPOIL_ART["old-bone"], size: 0.45, leaf: false },
   "glow-worm": { source: SPOIL_ART["glow-sac"], size: 0.4, leaf: false },
   "tile-gecko": { source: SPOIL_ART["roof-tile"], size: 0.5, leaf: false },
+  "paper-parasol": { source: RAINDROP, size: 0.42, leaf: false },
+  snowman: { source: SNOWBALL, size: 0.46, leaf: false },
   "idol-fire": { source: SPOIL_ART["wisp-ember"], size: 0.6, leaf: false },
   "temple-idol": { source: BOULDER, size: 0.62, leaf: false },
   "cellar-kettle": { source: SUGAR_CUBE, size: 0.42, leaf: false },

@@ -157,3 +157,13 @@ describe("burrowPose (the sand worm and the Sand Wyrm)", () => {
     expect(movePoseOf("burrow", 1, 0.3, MONSTERS["sand-worm"].move?.flightMs ?? 0, null)).toEqual(burrowPose(1, 0.3));
   });
 });
+
+describe("the snow penguin's belly slide", () => {
+  test("it rocks back as it winds up, lies along the ground for most of its slide, and stands again at the end", () => {
+    expect(diveStyleOf(MONSTERS["snow-penguin"].move)).toBe("belly");
+    expect(movePoseOf("charge", 0.5, 0, 850, null, "belly").lean).toBeLessThan(0);
+    for (const flown of [0.2, 0.5, 0.8]) expect(movePoseOf("charge", 1, flown, 850, null, "belly").lean).toBeCloseTo(80);
+    expect(movePoseOf("charge", 1, 1, 850, null, "belly")).toEqual({ lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 });
+    expect(movePoseOf("charge", 1, 0.5, 850, null)).toEqual(chargePose(1, 0.5));
+  });
+});

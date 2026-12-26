@@ -304,8 +304,9 @@ _Avoid_: dungeon, temple, tomb
 **The Mountains**:
 The field for levels 35 to 47, through The Outpost's far gate: The Mountains 1 (Lv. 35-39, mountain goats that butt and wolves that lunge),
 The Mountains 2 (Lv. 39-43, wolves and eagles that dive) and The Mountains 3
-(Lv. 43-47, eagles and yetis that slam), each reached through the far portal
-of the one before. The Great Yeti is The Mountains 3's boss. The Mountains 3's
+(Lv. 43-47, eagles, penguins that slide at you on their bellies, snowmen that
+throw snowballs and yetis that slam), each reached through the far portal of
+the one before. The Great Yeti is The Mountains 3's boss. The Mountains 3's
 far gate leads on to The Desert 1.
 _Avoid_: peaks, the mountain, snowfield
 
@@ -313,8 +314,9 @@ _Avoid_: peaks, the mountain, snowfield
 The hillside for levels 34 to 42, through The Outpost's west gate, whose maps
 are called The Terraces 1 to 4: The Terraces 1 (Lv. 34-36, blossom hares and
 stray kites), The Terraces 2 (Lv. 36-38, stray kites, lantern keepers and drum
-pandas), The Terraces 3 (Lv. 38-40, drum pandas and tile geckos) and The
-Terraces 4 (Lv. 40-42, tile geckos and petal mantises). The Paper Dragon is The
+pandas), The Terraces 3 (Lv. 38-40, drum pandas, paper parasols that spin rain
+out in five lines and tile geckos) and The Terraces 4 (Lv. 40-42, tile geckos,
+dangos that bounce onto you and petal mantises). The Paper Dragon is The
 Terraces 4's boss, and its east gate leads on to The Mountains 2.
 _Avoid_: the garden, Japan, blossom fields
 
@@ -617,8 +619,9 @@ and one never chases or hurts it. A monster nobody on the map can fight doesn't
 count toward the map's number, and new ones come only of kinds someone there
 can fight, so a phone alone or with other older phones always has the map's
 usual number to fight. Set 1 is the sprout, ladybug, hedgehog and leaf pile (27
-Dec 2026), set 2 the pinecone and tree frog (28 Dec 2026). Unlike a layout's
-round, it never keeps a phone off a map.
+Dec 2026), set 2 the pinecone and tree frog (28 Dec 2026), set 3 the paper
+parasol, dango, snow penguin and snowman (27 Dec 2026). Unlike a layout's round,
+it never keeps a phone off a map.
 _Avoid_: round (that is a layout's), version
 
 **Block**:

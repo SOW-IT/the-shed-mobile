@@ -3283,6 +3283,45 @@ for monster sets). Lv. 10 and 17 had no monster anywhere (mushroom 9, slime 11; 
   they were, set 2, a room shrinking to an older phone, and a phone on set 1 beside a tree frog that is never hurt by it,
   never hits it and is never sent it or its landing).
 
+## Lv. 39 to 45's new monsters as built (27 Dec 2026, `feat/plains-levels-39-45`)
+
+The fourth PR of the monsters for the levels below 75 that had none, after The Forest (#1203, which this builds on). Lv. 39,
+41, 43 and 45 had no monster anywhere (drum panda 38, tile gecko 40, eagle and petal mantis 42, yeti 46). Lv. 44 stays a
+gap: Daniel, 27 Dec, "it is okay to have a few levels missing".
+
+| Monster | Lv. | Map | HP (listed, in play) | Touch | EXP | Spoil (1 in 40, 2 coins) | Walk | Move |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Paper parasol | 39 | The Terraces 3 | 2,110, 9,851 | 83-93 | 248 | Oiled paper | `twirl` | `star`, 102-116 |
+| Dango | 41 | The Terraces 4 | 2,430, 11,138 | 87-98 | 286 | Rice dumplings | `pogo` | `leap`, 106-120 |
+| Snow penguin | 43 | The Mountains 3 | 2,810, 13,269 | 91-102 | 329 | Frozen fish | `slide` | `charge`, 108-122 |
+| Snowman | 45 | The Mountains 3 | 3,370, 16,185 | 95-107 | 379 | Carrot nose | `heave` | `barrage`, three of 42-47 |
+
+EXP is before `killExpShare`, as in `monsterExp`.
+
+- **Numbers**: each between the monsters a level or so below and above on HP, touch and EXP, with their spoil chance.
+- **Moves**: all existing kinds, and none that another ordinary monster on the same map has. The parasol flings rain along
+  five lines, two rings on each, the first line at you; between the lines is safe. The dango bounces onto where you stand,
+  then rests 0.9 s. The penguin slides down a lane, 1.5 past you and at most 5 units, slower than the goat's charge after a
+  longer warning, then lies 1 s. The snowman throws three snowballs 0.7 s apart, each at where you stand then; all three do
+  no more than one yeti slam. Walking aside as the mark shows dodges each one (tested).
+- **Walks**, each new: the parasol turns round three times as it goes (its picture narrows and widens), then wobbles to a
+  stop; the dango taps twice on the spot, then one high bound; the penguin waddles, flops onto its belly and slides, slower
+  and slower, then gets up; the snowman leans back, heaves itself over and rocks to a stop. The last three lean the way they
+  go (`tiltsForward`). Each averages its own speed and stands still when idle. The penguin's attack has its own pose
+  (`bellyPose`, from the move's `belly`).
+- **Where**: the old kinds are listed four and two, the new ones once each, so the old kinds keep their weights to each
+  other. One person meets 5 drum pandas, 2 tile geckos and a parasol (was 5 and 3); 3 mantises, 2 geckos and a dango (was 4
+  and 2); 3 eagles, 2 yetis, a penguin and a snowman (was 5 and 2).
+- **Quests**: none changed and none added. Minutes to finish each, one person beating whatever is near (the slowest way),
+  was then is: Drum roll 3.6 to 4.5, On the tiles 7.1 to 8.9, Beat the drum 11.4 to 14.3, Cut flowers 3.1 to 4.1, Praying
+  for rain 6.2 to 8.1, Festival night 9.9 to 13.0, Snow blind 3.5 to 4.9, Big foot 7.1 to 9.8, Peak season 11.3 to 15.6,
+  Abominable 12.8 to 17.6.
+- **Pace** (`plainsPace.test.ts`): Lv. 43 to 47 takes 131.3 minutes (was 131.7), and Lv. 40 to 50 5.4 hours, as before.
+- **Older apps**: set 3 (`MONSTER_SET` 3). A phone that says less sees none of them, and keeps a full room to fight.
+- **Art**: Gemini (Neon, through agy) drew each monster, its beaten pose, its spoil, the raindrop and the snowball; the lit
+  pictures are baked by `scripts/plains-mood.mjs`. Fable critiqued two rounds.
+- **Checks**: `shared/plainsHighLevels.test.ts`.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

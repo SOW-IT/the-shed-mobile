@@ -50,6 +50,7 @@ const HP_ON_23_DEC: Partial<Record<Exclude<MonsterKind, MiniKind>, number>> = {
   "cloud-lamb": 122965, "sky-ray": 133445, thunderhead: 147525,
   // The Terraces' came after, on the same curve.
   "blossom-hare": 7485, "stray-kite": 7958, "lantern-keeper": 8484, "drum-panda": 9124, "tile-gecko": 10209, "petal-mantis": 12225, "paper-dragon": 84995,
+  "paper-parasol": 9851, dango: 11138, "snow-penguin": 13269, snowman: 16185,
 };
 const fightHit = (level: number, build: Build) => basicHit(level, build) * treePower(level);
 

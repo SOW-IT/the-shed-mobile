@@ -183,7 +183,7 @@ describe("phones from before them", () => {
   test("the pinecone and the tree frog are set 2: a phone on set 1, or none, never sees them", () => {
     expect(NEW.map(({ kind }) => monsterSetOf(kind))).toEqual([2, 2]);
     for (const set of [0, 1]) expect(unseenBy(OLD, true, true, set)).toEqual(expect.arrayContaining(["pinecone", "tree-frog"]));
-    expect(unseenBy(OLD, true, true, 2)).toEqual([]);
+    for (const { kind } of NEW) expect(unseenBy(OLD, true, true, 2)).not.toContain(kind);
     expect(SET_KINDS).toEqual(expect.arrayContaining(["pinecone", "tree-frog"]));
   });
 

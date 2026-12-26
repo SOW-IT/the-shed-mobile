@@ -30,6 +30,8 @@ export type MonsterState = "buried" | "curled" | "back" | "asleep" | "sealed";
 const HIT_OPACITY = 0.55;
 const INCH_STRETCH = 0.2;
 const INCH_SQUASH = 0.12;
+const TWIRL_NARROW = 0.5;
+const SLIDE_CENTRE = 0.3;
 
 const flyingArt = (kind: SeenMonster["kind"], flying: boolean) => flying && ART[kind].flying !== undefined;
 
@@ -53,14 +55,15 @@ const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: numb
   const raised = motion.high * k;
   const gaitLiftNow = posing ? 0 : motion.lift;
   const inching = gait === "inch" && !posing;
-  const gaitBob = posing || gait === "inch" ? 0 : gait === "glide" || gait === "slither" ? motion.glide * k : gaitLiftNow * (gait === "hop" || gait === "leap" || gait === "bound" || gait === "spring" ? 0.45 : 0.16) * k;
+  const gaitBob = posing || gait === "inch" ? 0 : gait === "glide" || gait === "slither" ? motion.glide * k : gaitLiftNow * (gait === "hop" || gait === "leap" || gait === "bound" || gait === "spring" || gait === "pogo" || gait === "slide" ? 0.45 : 0.16) * k;
   const bob = raised + gaitBob + move.lift * k;
   const bounce = gait === "bounce" && !posing ? 0.14 * (1 - gaitLiftNow) : 0;
   const diving = (moveKind === "dive" || moveKind === "charge") && flown !== null && flown > 0 && flown < 1;
   // `flap`: how tall the body is drawn as the wings beat (its own rhythm for each flier, flyerLook.ts).
   const flapScale = flying && !diving ? motion.flap : 1;
   // An inch: long and low as it reaches forward, back to its own shape as it pulls its tail up.
-  const sx = (1 + bounce) * (inching ? 1 + INCH_STRETCH * gaitLiftNow : 1) * move.sx;
+  const twirling = gait === "twirl" ? 1 - TWIRL_NARROW * gaitLiftNow : 1;
+  const sx = (1 + bounce) * twirling * (inching ? 1 + INCH_STRETCH * gaitLiftNow : 1) * move.sx;
   const sy = (1 - bounce) * (inching ? 1 - INCH_SQUASH * gaitLiftNow : 1) * move.sy * flapScale;
   const angle = (posing ? 0 : tiltsForward(gait) ? face * motion.tilt : motion.tilt) + face * move.lean;
   const rad = (angle * Math.PI) / 180;
@@ -68,8 +71,9 @@ const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: numb
   const pivotY = (height / 2) * (1 - sy * Math.cos(rad));
   const liftShare = Math.min(1, (motion.high + move.lift) / HAWK_HIGH);
   const labelLift = raised + (stomp !== null ? move.lift * k : 0);
+  const centred = gait === "slide" ? -face * SLIDE_CENTRE * gaitLiftNow * k : 0;
   const { seen, named } = motion;
-  const bodyShape = [{ translateX: face * move.shiftX * k + pivotX }, { translateY: -bob + pivotY }, { rotate: `${angle}deg` }, { scaleX: -face * sx }, { scaleY: sy }];
+  const bodyShape = [{ translateX: face * move.shiftX * k + centred + pivotX }, { translateY: -bob + pivotY }, { rotate: `${angle}deg` }, { scaleX: -face * sx }, { scaleY: sy }];
   return {
     body: { ...(seen === undefined ? null : { opacity: hit ? HIT_OPACITY * seen : seen }), transform: bodyShape },
     seen,
