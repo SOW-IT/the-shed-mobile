@@ -789,7 +789,7 @@ export const HopGame = ({
   const [responder] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => latest.current.session.phase !== "over",
-      onMoveShouldSetPanResponder: () => latest.current.session.phase !== "over",
+      onMoveShouldSetPanResponder: () => latest.current.session.phase === "playing",
       onPanResponderGrant: (event) => {
         hands.current.start();
         hands.current.touch(event, false);
