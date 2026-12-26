@@ -88,13 +88,13 @@ describe("a claimed quest's defeated monsters", () => {
   test("a quest claimed before a kind joined its goal shows what was beaten, not the new kind (Lost luggage before the suitcase mimic)", () => {
     const claimed = { kills: 19, killsBy: { "rust-centipede": 10, "clockwork-porter": 6, "fuse-sprite": 3 }, acceptedAt: DAY, doneAt: DAY };
     const defeated = questDefeated("lost-luggage", claimed);
-    expect(defeated).toEqual([["rust-centipede", 10], ["clockwork-porter", 6], ["fuse-sprite", 3]]);
-    expect(questDefeatedLabel(defeated)).toBe("Claimed. Defeated 10 rust centipedes, 6 clockwork porters and 3 fuse sprites.");
+    expect(defeated).toEqual([["rust-centipede", 10], ["clockwork-porter", 6]]);
+    expect(questDefeatedLabel(defeated)).toBe("Claimed. Defeated 10 rust centipedes and 6 clockwork porters.");
   });
 
-  test("a claim since then lists all four", () => {
-    const claimed = { kills: 19, killsBy: { "rust-centipede": 7, "suitcase-mimic": 5, "clockwork-porter": 5, "fuse-sprite": 2 }, acceptedAt: DAY, doneAt: DAY };
-    expect(questDefeated("lost-luggage", claimed)).toEqual([["rust-centipede", 7], ["suitcase-mimic", 5], ["clockwork-porter", 5], ["fuse-sprite", 2]]);
+  test("a claim since then lists all three", () => {
+    const claimed = { kills: 19, killsBy: { "rust-centipede": 8, "suitcase-mimic": 6, "clockwork-porter": 5 }, acceptedAt: DAY, doneAt: DAY };
+    expect(questDefeated("lost-luggage", claimed)).toEqual([["rust-centipede", 8], ["suitcase-mimic", 6], ["clockwork-porter", 5]]);
   });
 
   test("lists three monsters with commas and an and", () => {

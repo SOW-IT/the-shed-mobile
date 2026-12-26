@@ -9034,7 +9034,7 @@ export const QUESTS = {
   "leap-of-faith": { title: "Leap of faith", map: "metro3", goal: { "track-cricket": 10, "rust-centipede": 5 }, coins: 9 },
   "off-the-rails": { title: "Off the rails", map: "metro3", goal: { "track-cricket": 20, "rust-centipede": 10 }, coins: 9, after: "leap-of-faith" },
   "shunting-yard": { title: "Shunting yard", map: "metro3", goal: { "track-cricket": 32, "rust-centipede": 16 }, coins: 9, after: "off-the-rails" },
-  "lost-luggage": { title: "Lost luggage", map: "metro4", goal: { "rust-centipede": 7, "suitcase-mimic": 5, "clockwork-porter": 5, "fuse-sprite": 2 }, coins: 10 },
+  "lost-luggage": { title: "Lost luggage", map: "metro4", goal: { "rust-centipede": 8, "suitcase-mimic": 6, "clockwork-porter": 5 }, coins: 10 },
   "blown-fuse": { title: "Blown fuse", map: "metro4", goal: { "rust-centipede": 20, "clockwork-porter": 12, "fuse-sprite": 6 }, coins: 10, after: "lost-luggage" },
   "end-of-the-road": { title: "End of the road", map: "metro4", goal: { "rust-centipede": 32, "clockwork-porter": 20, "fuse-sprite": 10 }, coins: 10, after: "blown-fuse" },
   "counting-sheep": { title: "Counting sheep", map: "cloudtop", goal: { "cloud-lamb": 10, "sky-ray": 6, thunderhead: 3 }, coins: 6 },

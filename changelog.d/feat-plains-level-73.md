@@ -4,4 +4,4 @@
 
 ### Changed
 
-- **"Lost luggage" asks for suitcase mimics.** It is now 7 rust centipedes, 5 suitcase mimics, 5 clockwork porters and 2 fuse sprites, the same 19 in all, for the same coins and EXP. Kills already counted toward it still count, up to the new numbers.
+- **"Lost luggage" asks for suitcase mimics.** It is now 8 rust centipedes, 6 suitcase mimics and 5 clockwork porters, the same 19 in all, for the same coins and EXP. Fuse sprites move to "Blown fuse" alone. Centipede and porter kills already counted toward it still count, up to the new numbers.

@@ -3131,18 +3131,19 @@ from Lv. 73, but its monsters were Lv. 72, 74 and 75; the only Lv. 73 monster wa
   mimics, two porters and a sprite, Lv. 73 came 4.6% quicker than Lv. 72, past the pace test's 4% for a map's first
   level; with the third centipede kept it stays inside.
 - **Quests**: none new; the map spans three levels, so the rule (one quest a level, never under three) gives it three
-  already. Daniel, 27 Dec: one of them uses the mimic. "Lost luggage" asks for 7 centipedes, 5 mimics, 5 porters and 2
-  sprites (was 10, 6 and 3): the same 19 kills in the map's own mix, 3:2:2:1, as the caverns' three-kind quests follow
-  theirs. Its 10 coins and 255,075 EXP stay (its EXP is the bar's share, not the kills'). "Blown fuse" and "End of the
-  road" keep their goals.
-  - Someone part-way keeps the kills of the old three up to the new goal (a save caps them at the goal, so 10
-    centipedes count as 7) and has the mimics still to beat. Someone who met the old goal and hadn't claimed it
-    needs 5 mimics before it is ready; no other kill finishes it, and no save holds a mimic kill from before, so
-    nobody's finishes by itself. Someone who claimed it keeps it, and Blown fuse stays open; the claimed row shows what
-    they beat, with no mimics (`questDefeated` leaves out a kind their saved kills don't name).
-  - An older app reads a save made under the new goal with the old goal, so it shows it unfinished (at most 7 of 10
-    centipedes); it can't go into The Metro 4 to hunt or claim (the round, below), so the server's answer is the one
-    that counts once it updates.
+  already. Daniel, 27 Dec: one of them uses the mimic. "Lost luggage" asks for 8 centipedes, 6 mimics and 5 porters
+  (was 10 centipedes, 6 porters and 3 sprites): the same 19 kills, in three kinds as its neighbours are, so the HUD's
+  tracker line stays as long as its neighbours'. "Blown fuse" still asks for the sprites. Its 10 coins and 255,075 EXP
+  stay (its EXP is the bar's share, not the kills'). "Blown fuse" and "End of the road" keep their goals.
+  - Someone part-way keeps their centipede and porter kills up to the new goal (a save caps them at the goal, so 10
+    centipedes count as 8); fuse sprites no longer count toward it, and the mimics are still to beat. Someone who met
+    the old goal and hadn't claimed it needs 6 mimics before it is ready; no other kill finishes it, and no save holds a
+    mimic kill from before, so nobody's finishes by itself. Someone who claimed it keeps it, and Blown fuse stays open;
+    the claimed row shows the centipedes and porters they beat, with no mimics (`questDefeated` leaves out a kind their
+    saved kills don't name; without that it would show 6 mimics they never fought).
+  - An older app reads a save made under the new goal with the old goal, so it shows it unfinished (8 of 10 centipedes,
+    5 of 6 porters, 0 of 3 sprites); it can't go into The Metro 4 to hunt or claim (the round, below), so the server's
+    answer is the one that counts once it updates.
 - **Older apps**: The Metro 4's round goes from 2 to 3 (`METRO_4`), so an app from before is told to update when it
   joins The Metro 4, as at The Terraces. It has no picture for the mimic and doesn't know the clatter. Nothing changes
   on any other map.
