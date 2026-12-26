@@ -76,7 +76,9 @@ try {
         await page.goto(`${BASE}/games/${game}${start}`);
       } else {
         await page.goto(`${BASE}/games`);
-        await id(`games-open-${game}`).click();
+        // Enter, not a tap: who's playing loads after the list and moves the cards, and a card that moves far enough
+        // during a tap doesn't open.
+        await id(`games-open-${game}`).press("Enter");
         await page.waitForURL(new RegExp(`/games/${game}`));
       }
       const area = id("game-play-area");
