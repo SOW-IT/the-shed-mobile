@@ -60,8 +60,8 @@ const phone = async ({ older }: { older: boolean }) => {
       if (unknown(map)) Reflect.deleteProperty(plains.PLAINS, map);
       else plains.PLAINS[map] = { ...plains.PLAINS[map], portals: plains.PLAINS[map].portals.filter((gate) => !unknown(gate.to)) };
     }
-    const places = world.PLACES as unknown as string[];
-    for (const map of NEW_MAPS) places.splice(places.indexOf(map), 1);
+    const places: unknown = world.PLACES;
+    if (Array.isArray(places)) for (const map of NEW_MAPS) places.splice(places.indexOf(map), 1);
   }
   return { ...(await import("./usePlainsRoom")), ...(await import("../chatFormat")), ...(await import("../view")), ...(await import("../homeExit")) };
 };

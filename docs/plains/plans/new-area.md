@@ -5,7 +5,8 @@ At 11:19pm, from three drafts: "blossom terraces, acquire the similar lighting a
 11:21pm: "for the new area, base it off the lighting trial" (#1050, The Mountains 3).
 
 Status: **the look is approved.** Daniel, 25 Dec 2026, 12:20am, asked if he was happy with it or what should change: "yes".
-The build follows in the PRs below.
+All four PRs below are built; "The
+Blossom Terraces as built" in `docs/plains/DESIGN.md` says where the last one differs from the pictures here.
 
 A hillside of low stone steps, pink trees and streams. You climb it from a spring morning at the bottom to a lantern
 festival at night on top.
@@ -80,7 +81,8 @@ It keeps every boss's rules: 1 to 1.5 minutes to come back, and a 1 in 10 drop o
   leads to nothing else.
 - **Out to The Mountains 2** (Lv. 39-43), by a new gate on its west side.
 - **On the World map** it fills the empty sea west of The Outpost. The board grows about 90 to the west; the least zoom
-  depends on its height, so it stays as it is. The last stretch is dotted, as the Caverns' tunnels are.
+  depends on its height, so it stays as it is. The last stretch is dotted, as the Caverns' tunnels are. As built, it
+  comes in to The Mountains 2 from the west: The Cloudtop has since taken the sky over the north.
 
 ![Where it joins the World map](new-area/8-world-map.jpg)
 
@@ -104,20 +106,21 @@ for every warning on all four maps, as `moodLight.test.ts` does for The Mountain
   three (`plains.test.ts`); each of these spans two or three.
 - **No new gear.** Lv. 40 weapons already exist.
 - **Levelling alone from Lv. 20 to 75 stays about 30 hours**, held by `plainsPace.test.ts`.
-- **Older apps** see no gate, and the servers refuse them as they do everyone while the area is closed. Schema changes only add.
+- **Older apps** see no gate. While the area was closed the servers refused them as they did everyone; now that it is open,
+  standing where a gate is goes nowhere for them. Schema changes only add.
 
 ## The build, in small PRs
 
-The area is closed until the last one. Closed means the servers refuse it, not only that no gate or World map spot shows
+The area was closed until the last one. Closed means the servers refuse it, not only that no gate or World map spot shows
 it: Convex turns away travel, teleports, pokes and saved places, and the map room turns away teleports and joins. One list,
-`shared/closedPlaces.ts`, does all of it, and the last PR opens the area: it empties the
-list, adds the gates to and from The Outpost, and puts the maps on the World map. Someone whose saved place is
+`shared/closedPlaces.ts`, does all of it, and the last PR opened the area: it emptied the
+list, added the gates to and from The Outpost and The Mountains 2, and put the maps on the World map. Someone whose saved place is
 closed arrives in The Garden. Nothing of the look merges before Daniel's yes to the pictures.
 
 **Going back, once the area is open.** A Convex older than PR 2 takes a save from these maps as done and gives nothing for
 its kills, and the room never sends it again. So, in this order:
 
-1. Close the area, and wait until nobody is on its maps.
+1. Close the area (put its four maps back on the list), and wait until nobody is on its maps.
 2. Keep the newer Convex for 31 minutes more. A map room goes on trying a save that failed for 30 minutes after its player
    leaves (`KEEP_DEPARTED_MS`), then drops it. How many are waiting (`waitingSaves`) is only in the room's memory, where
    nobody can read it, so the time is the only way to tell.
