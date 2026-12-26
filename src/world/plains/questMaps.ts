@@ -47,7 +47,8 @@ export const questsReadyIn = (saved: Saved, level: number, here: PlainsMap | nul
 export const questDefeated = (id: QuestId, saved: QuestState): [MonsterKind, number][] => {
   const targets = questTargets(id);
   const stored = (kind: MonsterKind) => saved.killsBy?.[kind] ?? (targets.length === 1 ? saved.kills : 0);
-  return targets.map(([kind, goal]) => [kind, Math.max(goal, stored(kind))]);
+  const asked = (kind: MonsterKind) => saved.killsBy === undefined || saved.killsBy[kind] !== undefined;
+  return targets.filter(([kind]) => asked(kind)).map(([kind, goal]) => [kind, Math.max(goal, stored(kind))]);
 };
 
 const listed = (parts: string[]) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`);
