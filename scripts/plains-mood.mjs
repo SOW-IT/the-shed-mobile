@@ -259,8 +259,9 @@ const paintGlow = async ({ colour, ground, own = 0 }) => {
 };
 
 /** A tile of pollen that repeats every way: warm motes, each a small bright heart in a soft ring. `near`: fewer and out of focus. */
-const paintPollen = ({ near }) => {
-  const { sheet, random } = globalThis.kit;
+const paintPollen = ({ near, mote = ["#fffce2", "#ffeea6"] }) => {
+  const { sheet, random, rgb } = globalThis.kit;
+  const [heart, ring] = mote.map((colour) => rgb(colour).join(","));
   const size = 512;
   const [canvas, c] = sheet(size, size);
   const next = random(near ? 23 : 67);
@@ -271,9 +272,9 @@ const paintPollen = ({ near }) => {
     for (const dx of [-size, 0, size])
       for (const dy of [-size, 0, size]) {
         const g = c.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
-        g.addColorStop(0, `rgba(255,252,226,${glow})`);
-        g.addColorStop(near ? 0.5 : 0.35, `rgba(255,238,166,${glow * 0.7})`);
-        g.addColorStop(1, "rgba(255,222,120,0)");
+        g.addColorStop(0, `rgba(${heart},${glow})`);
+        g.addColorStop(near ? 0.5 : 0.35, `rgba(${ring},${glow * 0.7})`);
+        g.addColorStop(1, mote[1] === "#ffeea6" ? "rgba(255,222,120,0)" : `rgba(${ring},0)`);
         c.fillStyle = g;
         c.fillRect(x + dx - r, y + dy - r, 2 * r, 2 * r);
       }
@@ -281,7 +282,7 @@ const paintPollen = ({ near }) => {
   return canvas.toDataURL("image/webp", 0.8);
 };
 
-const AIR = { snow: paintSnow, pollen: paintPollen, petals: paintPetals };
+const AIR = { snow: paintSnow, pollen: paintPollen, motes: paintPollen, petals: paintPetals };
 /** The back fence stands this far behind where anyone can walk, and the sky starts at it. */
 const FENCE_DEPTH = 0.8;
 /** Where a look's pools fall on the ground's picture, and where its sky ends, both as shares of it. */
@@ -312,7 +313,7 @@ try {
     return data.length;
   };
   const sizes = [];
-  for (const [, { prefix, fields, ground, sprite, standing, dying, big = {}, trees, treeCool, air, petal, sparks, pools, glowOwn }] of looks) {
+  for (const [, { prefix, fields, ground, sprite, standing, dying, big = {}, trees, treeCool, air, petal, sparks, mote, pools, glowOwn }] of looks) {
     const sizeOf = (name) => big[basename(name)] ?? 256;
     for (const [name, over] of Object.entries(fields)) sizes.push(await save(name, page.evaluate(paintGround, { src: uri(`lit/${name}.jpg`), ...ground, ...over, ...placed(plainsMaps, name, pools) })));
     for (const name of standing)
@@ -322,7 +323,7 @@ try {
       }
     for (const name of dying) sizes.push(await save(prefix + basename(name), page.evaluate(paintSprite, { src: uri(`${name}.png`), side: -1, size: sizeOf(name), ...sprite })));
     for (const name of trees) sizes.push(await save(prefix + name, page.evaluate(paintSprite, { src: uri(existsSync(join(ART, "lit", `${name}.png`)) ? `lit/${name}.png` : `${name}.png`), side: -1, size: 640, ...sprite, cool: treeCool })));
-    for (const near of air ? [true, false] : []) sizes.push(await save(`${prefix}${air}-${near ? "near" : "far"}`, page.evaluate(AIR[air], { near, petal, sparks })));
+    for (const near of air ? [true, false] : []) sizes.push(await save(`${prefix}${air}-${near ? "near" : "far"}`, page.evaluate(AIR[air], { near, petal, sparks, mote })));
     const under = `data:image/webp;base64,${readFileSync(join(out, `${Object.keys(fields)[0]}.webp`)).toString("base64")}`;
     for (const [tint, colour] of TINTS) sizes.push(await save(`${prefix}glow-${tint}`, page.evaluate(paintGlow, { colour, ground: under, own: glowOwn })));
   }

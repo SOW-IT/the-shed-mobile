@@ -197,8 +197,10 @@ const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, stompAgai
   const winged = flyingArt(kind, flying);
   const mood = useMood();
   const dusk = useDusk();
-  const litArt = moodArtOf(mood, kind);
-  const source = useLitBody(litArt, moodPicture(mood, kind, { right, flying: winged, dying: state === "back" }) ?? (winged ? (art.flying ?? art.source) : stateArt(kind, state)));
+  const posedArt = state === "back" ? art.source : stateArt(kind, state);
+  const light = posedArt === art.source ? mood : null;
+  const litArt = moodArtOf(light, kind);
+  const source = useLitBody(litArt, moodPicture(light, kind, { right, flying: winged, dying: state === "back" }) ?? (winged ? (art.flying ?? art.source) : stateArt(kind, state)));
   const boss = isBossKind(kind);
   const named = boss || isMiniKind(kind);
   const title = named ? `${spec.name} Lv. ${level ?? spec.level}` : `Lv. ${level ?? spec.level}`;

@@ -15,6 +15,7 @@ import { darkSceneOf, darkTestField, darkTestView, DARK_TEST_MAP } from "./darkT
 import { newFrames } from "./frames";
 import { LoopsHeldAt } from "./Loop";
 import { useMapMood } from "./Mood";
+import { PLAINS, PLAINS_MAPS } from "../../../shared/plains";
 import { MAP_MOODS } from "./mapMoods";
 import { MenuPanel } from "./MenuPanel";
 import { STAND_IN_LOOK } from "./moveTimeline";
@@ -22,7 +23,7 @@ import { FieldStage } from "./PlainsView";
 import { SettingsTab } from "./SettingsTab";
 import type { FieldView } from "./usePlainsRoom";
 
-const BENCH_MAPS = ["plains1", "plains2", "plains3", "forest1", "beach1", "mountains3", "metro1", "caverns3", "ruins3", "terraces1", "terraces2", "terraces3", "terraces4"] as const;
+const BENCH_MAPS = PLAINS_MAPS.filter((map) => PLAINS[map].dungeon === undefined);
 const GROUND_ART = require("../../../assets/images/plains/dark-ground.jpg") as ImageSourcePropType;
 
 /** The staging app's lighting row, as on a phone that fell behind. */
