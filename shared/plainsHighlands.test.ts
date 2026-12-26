@@ -795,28 +795,23 @@ describe("The Highlands 2's branch gate", () => {
   });
 });
 
-/** Quests that pay the same as the one before them: the 30% cuts of 15 and 23 Dec, rounded down, made them equal. */
-const SAME_COINS = new Set(["tusks-and-antlers", "the-hills-are-alive", "hawkeye"]);
-
 describe("Highlands quests and spoils", () => {
-  test("three quests on each signpost, each after the one before, coins never falling along it and more all told each map", () => {
+  test("three quests on each signpost, each after the one before, paying no coins", () => {
     for (const map of HIGHLANDS) {
       const ids = questsOn(map);
       expect(ids).toHaveLength(3);
       expect(questBefore(ids[0])).toBeNull();
       for (let i = 1; i < ids.length; i++) {
         expect(questBefore(ids[i])).toBe(ids[i - 1]);
-        if (SAME_COINS.has(ids[i])) expect(QUESTS[ids[i]].coins, ids[i]).toBe(QUESTS[ids[i - 1]].coins);
-        else expect(QUESTS[ids[i]].coins, ids[i]).toBeGreaterThan(QUESTS[ids[i - 1]].coins);
         expect(questExp(ids[i])).toBeGreaterThan(questExp(ids[i - 1]));
         for (const [kind, count] of questTargets(ids[i])) expect(count).toBeGreaterThan(questTargets(ids[i - 1]).find(([k]) => k === kind)?.[1] ?? Infinity);
       }
       for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
     }
     expect(HIGHLANDS.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
-      [2, 2, 2],
-      [2, 2, 3],
-      [2, 3, 4],
+      [0, 0, 0],
+      [0, 0, 0],
+      [0, 0, 0],
     ]);
     expect(questExp("oh-deer")).toBeGreaterThan(questExp("monkey-business"));
     expect(questExp("boar-hunt")).toBeGreaterThan(questExp("oh-deer"));

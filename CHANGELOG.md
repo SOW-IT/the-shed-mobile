@@ -8,6 +8,21 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.341] - 2026-12-27
+
+### Changed
+- **`main` runs every web check twice a day.** For developers: it was once a
+  day. A fault that a pull request's shorter set doesn't show is now found in
+  about 12 hours, not a day.
+
+## [2.17.340] - 2026-12-27
+
+### Changed
+- **The Beach is lit.** The Beach 1 has bright midday sun off the sea and The Beach 2 has a sunset. The sun catches the edge of everyone, the monsters and the palms, spells and orbs light the sand, and sea spray blows through the air.
+- **Quests pay far fewer coins.** From The Desert and The Caverns up, a quest pays at least 60% fewer coins than
+  before, and so does the class quest. Quests from The Plains to The Mountains, and in The Blossom Terraces, pay no coins now.
+  Every quest gives the same EXP as before.
+
 ## [2.17.339] - 2026-12-27
 
 ### Changed

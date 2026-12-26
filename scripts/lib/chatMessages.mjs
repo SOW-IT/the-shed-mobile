@@ -230,10 +230,10 @@ export const mainSweepMessage = ({ sha, commitUrl, runUrl }) =>
 export const mainChecksMessage = ({ sha, commitUrl, runUrl }) =>
   chatCard({
     id: "main-checks",
-    subtitle: "Daily run of every web check on main",
+    subtitle: "Twice-daily run of every web check on main",
     status: "failure",
     label: "Web checks failed",
-    detail: "a merge in the last day may have broken a feature; Verify web's summary in the run names the checks. Releases aren't held back",
+    detail: "a merge since the last run may have broken a feature; Verify web's summary in the run names the checks. Releases aren't held back",
     facts: [commitFact(sha, commitUrl)],
     buttons: [{ text: "Open run", url: runUrl }],
   });

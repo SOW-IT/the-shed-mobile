@@ -100,17 +100,17 @@ describe("a monster for every level of The Plains 1 to 3", () => {
 });
 
 describe("the quests of The Plains 1 to 3", () => {
-  test("keep their goals, coins and EXP: none asks for a new monster, and none is added", () => {
+  test("keep their goals and EXP and pay no coins: none asks for a new monster, and none is added", () => {
     expect(Object.fromEntries((["plains1", "plains2", "plains3"] as const).flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, coins: QUESTS[id].coins, exp: questExp(id) }]))).toEqual({
       "snail-trouble": { goal: { "green-snail": 12 }, coins: 0, exp: 95 },
-      "more-snail-trouble": { goal: { "green-snail": 24 }, coins: 1, exp: 95 },
-      "snail-season": { goal: { "green-snail": 40 }, coins: 1, exp: 95 },
+      "more-snail-trouble": { goal: { "green-snail": 24 }, coins: 0, exp: 95 },
+      "snail-season": { goal: { "green-snail": 40 }, coins: 0, exp: 95 },
       "feeling-blue": { goal: { "blue-snail": 12 }, coins: 0, exp: 190 },
-      "still-feeling-blue": { goal: { "blue-snail": 20, "red-snail": 10 }, coins: 1, exp: 210 },
-      "deep-blue": { goal: { "blue-snail": 30, "red-snail": 20 }, coins: 1, exp: 210 },
+      "still-feeling-blue": { goal: { "blue-snail": 20, "red-snail": 10 }, coins: 0, exp: 210 },
+      "deep-blue": { goal: { "blue-snail": 30, "red-snail": 20 }, coins: 0, exp: 210 },
       stumped: { goal: { stump: 10 }, coins: 0, exp: 470 },
-      "still-stumped": { goal: { stump: 20, "red-snail": 10 }, coins: 1, exp: 560 },
-      "stumped-for-good": { goal: { stump: 25, "red-snail": 20 }, coins: 1, exp: 599 },
+      "still-stumped": { goal: { stump: 20, "red-snail": 10 }, coins: 0, exp: 560 },
+      "stumped-for-good": { goal: { stump: 25, "red-snail": 20 }, coins: 0, exp: 599 },
     });
   });
 });

@@ -6,4 +6,4 @@
 ### Changed
 
 - **The maps' mixes.** Alone in The Forest 1 you meet 3 mushrooms, 2 slimes and a pinecone (was 4 mushrooms and 2 slimes); in The Forest 3, 3 monkeys, 2 snakes and a tree frog (was 4 monkeys and 2 snakes). The same number of monsters in all.
-- **No quest changes.** Every Forest quest asks for what it did, for the same coins and EXP. The quests that still use each kind: mushrooms and slimes, "Into the woods", "Deeper into the woods" and "Lost in the woods"; monkeys and snakes, "Monkey business", "Snakes in the grass" and "King of the jungle". No quest asks for a pinecone or tree frog.
+- **No quest changes from this.** Every Forest quest asks for what it did and pays the same EXP (and, as for all quests through The Mountains, no coins). The quests that still use each kind: mushrooms and slimes, "Into the woods", "Deeper into the woods" and "Lost in the woods"; monkeys and snakes, "Monkey business", "Snakes in the grass" and "King of the jungle". No quest asks for a pinecone or tree frog.
