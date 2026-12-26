@@ -8,6 +8,24 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.309] - 2026-12-26
+
+### Fixed
+- For developers: the tests that guard the CI setup run again. Vitest had been skipping their file.
+
+## [2.17.308] - 2026-12-26
+
+### Fixed
+- Insights: screen readers now read everything on a person's row, such as their campus, how often they came and any absence warning, not only their name.
+- Insights: a year with no campus leaders listed no longer says that every campus leader came to its TWIGs.
+- Insights: opening an earlier TWIG that everyone came to now says so.
+- Insights: the filter and sort buttons are easier to tap.
+
+## [2.17.307] - 2026-12-26
+
+### Fixed
+- For developers: the game-over check no longer fails now and then because the Games list moved while it was tapping a game.
+
 ## [2.17.306] - 2026-12-26
 
 ### Added

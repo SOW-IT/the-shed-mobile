@@ -21,6 +21,8 @@ const columnsFor = (width: number) => Math.max(1, Math.min(3, Math.floor(width /
 const spokenCounts = (twig: Twig) =>
   (twig.segments ?? []).map((segment) => `${segment.label} ${segment.value}`).join(", ");
 
+const everyoneCame = (twig: Twig) => twig.groups.every((group) => group.people.length === 0);
+
 const personKeyOf = (row: FollowRow) => row.key.slice(0, row.key.lastIndexOf(":"));
 
 function SegmentBar({ segments, height }: { segments: NonNullable<Twig["segments"]>; height: number }) {
@@ -48,6 +50,19 @@ function ShowAll({ all, count, onToggle }: { all: boolean; count: number; onTogg
         {all ? "Show fewer" : `Show all ${count}`}
       </Text>
     </Pressable>
+  );
+}
+
+function NobodyAway({ expected }: { expected: number | undefined }) {
+  const t = useAppTheme();
+  if (expected === 0) {
+    return <Text style={[typography.body, { color: t.muted }]}>No campus leaders are listed for this year.</Text>;
+  }
+  return (
+    <View style={styles.row}>
+      <Ionicons name="checkmark-circle-outline" size={22} color={t.success} />
+      <Text style={[typography.body, { color: t.text }]}>Every campus leader came</Text>
+    </View>
   );
 }
 
@@ -114,7 +129,6 @@ function LatestTwig({
 }) {
   const t = useAppTheme();
   const segments = twig.segments ?? [];
-  const everyoneCame = twig.groups.every((group) => group.people.length === 0);
   return (
     <View style={[styles.card, { backgroundColor: t.card }, t.surfaceEdge]}>
       <View style={styles.row}>
@@ -149,11 +163,8 @@ function LatestTwig({
           ))}
         </View>
       </View>
-      {everyoneCame ? (
-        <View style={styles.row}>
-          <Ionicons name="checkmark-circle-outline" size={22} color={t.success} />
-          <Text style={[typography.body, { color: t.text }]}>Every campus leader came</Text>
-        </View>
+      {everyoneCame(twig) ? (
+        <NobodyAway expected={twig.expected} />
       ) : (
         twig.groups.map((group) => (
           <NameGroup key={group.key} group={group} columns={columns} onOpen={onOpen} />
@@ -200,6 +211,7 @@ function EarlierTwig({
         </Text>
         <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={t.faint} />
       </Pressable>
+      {expanded && everyoneCame(twig) ? <NobodyAway expected={twig.expected} /> : null}
       {expanded
         ? twig.groups.map((group) => (
             <NameGroup key={group.key} group={group} columns={columns} onOpen={onOpen} />
