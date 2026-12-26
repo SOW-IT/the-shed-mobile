@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { focusOrgChart, orgPeopleCount } from "../shared/orgChart";
 import { api, internal } from "./_generated/api";
-import { ORG_SEARCH_LIMIT } from "./orgSearch";
+import { ORG_CHART_PROFILES, ORG_SEARCH_LIMIT } from "./orgSearch";
 import { ADMIN, UNSW, YEAR, asUser, seeded, type T } from "../test/convexFixture";
 
 const DANIEL = "daniel.kim@sow.org.au";
@@ -120,30 +120,33 @@ describe("searchAllYears", () => {
     }
   });
 
-  test("signed out, someone past the first 1,000 profiles is found, and a match by email still says nothing", async () => {
+  test("signed out, search and the chart stop at the same person in a very big year", async () => {
     const t = await setup();
-    await t.run(async (ctx) => {
-      for (let i = 0; i < 1001; i++) {
-        await ctx.db.insert("staffProfiles", {
-          email: `crowd${i}@sow.org.au`,
+    const add = (name: string, email: string) =>
+      t.run((ctx) =>
+        ctx.db.insert("staffProfiles", {
+          email,
           year: YEAR,
-          name: `Filler ${i}`,
+          name,
           assignments: [{ role: "Staff", department: "Media" }],
-          searchText: `Filler ${i} crowd${i}@sow.org.au Staff Media`,
-        });
+          searchText: `${name} ${email} Staff Media`,
+        })
+      );
+    const already = await t.run(async (ctx) =>
+      (await ctx.db.query("staffProfiles").withIndex("by_year", (q) => q.eq("year", YEAR)).collect()).length
+    );
+    await t.run(async (ctx) => {
+      for (let i = already; i < ORG_CHART_PROFILES - 1; i++) {
+        await ctx.db.insert("staffProfiles", { email: `crowd${i}@sow.org.au`, year: YEAR, name: `Filler ${i}`, assignments: [] });
       }
-      await ctx.db.insert("staffProfiles", {
-        email: "zz@sow.org.au",
-        year: YEAR,
-        name: "Zoe Last",
-        assignments: [{ role: "Staff", department: "Media" }],
-        searchText: "Zoe Last zz@sow.org.au Staff Media",
-      });
     });
-    const { results, more } = await search(t, "zoe", null);
-    expect(results.map((r) => r.name)).toEqual(["Zoe Last"]);
-    expect(more).toBe(false);
-    for (const query of ["crowd", "zebra"]) expect(await search(t, query, null)).toEqual({ results: [], more: false });
+    await add("Yuri Within", "yy@sow.org.au");
+    await add("Zoe Past", "zz@sow.org.au");
+    const chart = JSON.stringify(await t.query(api.directory.orgChart, {}));
+    expect(chart).toContain("Yuri Within");
+    expect(chart).not.toContain("Zoe Past");
+    expect((await search(t, "yuri", null)).results.map((r) => r.name)).toEqual(["Yuri Within"]);
+    for (const query of ["zoe", "yy@sow"]) expect(await search(t, query, null)).toEqual({ results: [], more: false });
   });
 
   test("asked as signed out, someone signed in gets the signed-out answers", async () => {

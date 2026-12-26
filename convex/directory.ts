@@ -48,6 +48,7 @@ import {
   staffLinkId,
 } from "./model";
 import { canEditFinanceSettings } from "./admin";
+import { orgChartProfiles } from "./orgSearch";
 import { publicStaffYear, yearsNow } from "./staffYear";
 import { photoUrl } from "./photo";
 import { teamsFor } from "./teamJobs";
@@ -295,10 +296,7 @@ export const orgChart = query({
       .query("universities")
       .withIndex("by_year_and_name", (q) => q.eq("year", year))
       .take(200);
-    const profiles = await ctx.db
-      .query("staffProfiles")
-      .withIndex("by_year", (q) => q.eq("year", year))
-      .take(1000);
+    const profiles = await orgChartProfiles(ctx, year);
     const titles = await roleTitlesForYear(ctx, year);
     const titled = (role: string) => roleTitle(role, titles);
 

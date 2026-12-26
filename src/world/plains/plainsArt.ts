@@ -1,5 +1,5 @@
 import type { ImageSourcePropType } from "react-native";
-import { isMiniKind, MINI_BOSSES, PLAINS, PLAINS_MAPS, type MiniKind, type MonsterKind, type PlainsMap, type SpoilId, type TreeKind } from "@shared/plains";
+import { areaOf, isMiniKind, MINI_BOSSES, PLAINS, PLAINS_MAPS, type MiniKind, type MonsterKind, type PlainsMap, type SpoilId, type TreeKind } from "@shared/plains";
 
 /**
  * Where a monster's eyes are in its picture, for a dark map's glowing eyes (Dark.tsx): their middle as shares of the
@@ -480,7 +480,6 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
 
 /** The Beach has no final boss: its mini bosses are measured against The Forest's, which it opens off. */
 const BOSS_AREA: Partial<Record<string, string>> = { beach: "forest", cloudtop: "mountains" };
-const areaOf = (map: PlainsMap) => map.replace(/\d+$/, "");
 /** The final boss a mini boss is kept smaller than: the one of its own area. */
 export const areaBossOf = (of: MiniOf): ListedKind => {
   const own = areaOf(MINI_BOSSES[of].map);

@@ -3,7 +3,8 @@
 // chart: no sign-in prompt and no emails. Search finds this year's people,
 // and tapping someone asks you to sign in. Signed in, search offers every
 // year, and signing out takes away what it found, even before the server has
-// answered again. The seed has one staff year, so convex/directory.test.ts and
+// answered again, and leaves no search, filter or chosen year for whoever is
+// next. The seed has one staff year, so convex/directory.test.ts and
 // convex/orgSearch.test.ts check that other years stay out.
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
@@ -88,13 +89,16 @@ const signedOut = (label, viewport) =>
     await shot("3-person");
   });
 
-// Signs out with a search open while the server's new answers are held back, as on a bad connection.
+// Signs out with a year and a filter chosen and a search open, while the server's new answers are held back, as on a bad connection.
 const signsOut = () =>
   run("signs-out", { width: 1280, height: 800 }, async ({ page, people, expect, shot }) => {
-    const net = { holding: false, held: [] };
+    const net = { holding: false, held: [], asked: [] };
     await page.routeWebSocket(/\/api\/.*\/sync/, (socket) => {
       const server = socket.connectToServer();
-      socket.onMessage((message) => server.send(message));
+      socket.onMessage((message) => {
+        net.asked.push(...(JSON.parse(String(message)).modifications ?? []).filter((asked) => asked.udfPath === "directory:orgChart"));
+        server.send(message);
+      });
       server.onMessage((message) => {
         // Signing out itself waits for an answer to an action, which goes through.
         if (net.holding && JSON.parse(String(message)).type.startsWith("Transition")) net.held.push(() => socket.send(message));
@@ -105,8 +109,18 @@ const signsOut = () =>
     await page.waitForURL((url) => !url.pathname.startsWith("/e2e-auth"));
     await page.goto(`${BASE}/org`);
     await people.first().waitFor();
-    await page.getByPlaceholder("Search people, roles or teams in every year", { exact: true }).fill("staff");
+    const everyYear = page.getByPlaceholder("Search people, roles or teams in every year", { exact: true });
     const results = page.getByTestId("org-search-result").filter({ visible: true });
+    const picked = page.getByRole("checkbox", { checked: true }).filter({ visible: true });
+    const choseYear = () => net.asked.some(({ args }) => args[0].year !== undefined);
+    // Opening someone chooses their year too.
+    await everyYear.fill("staff");
+    await results.first().click();
+    const filter = page.getByRole("checkbox").filter({ visible: true }).first();
+    await filter.click();
+    await picked.first().waitFor();
+    expect("signed in, opening someone chooses their year", choseYear());
+    await everyYear.fill("staff");
     await results.first().waitFor();
     await shot("1-signed-in");
 
@@ -124,10 +138,20 @@ const signsOut = () =>
     for (const send of net.held.splice(0)) send();
     const search = page.getByPlaceholder("Search people, roles or teams", { exact: true });
     await search.waitFor();
-    await results.first().waitFor();
-    await shot("3-signed-out");
-    await search.fill("");
     await people.first().waitFor();
+    expect("signed out, the search is empty", (await search.inputValue()) === "");
+    expect("signed out, no filter is picked", (await filter.count()) === 1 && (await picked.count()) === 0);
+    expect("signed out, nobody is singled out", (await page.getByText("Show everyone", { exact: true }).filter({ visible: true }).count()) === 0);
+    await shot("3-signed-out");
+
+    // The next person signs in from another tab, so this one is never reloaded.
+    net.asked = [];
+    const other = await page.context().newPage();
+    await other.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.staff)}&secret=${encodeURIComponent(SECRET)}`);
+    await everyYear.waitFor();
+    await people.first().waitFor();
+    expect("the next person signed in starts on this staff year", net.asked.length > 0 && !choseYear());
+    expect("the next person signed in starts with an empty search", (await everyYear.inputValue()) === "");
   });
 
 await Promise.all([
@@ -148,7 +172,7 @@ await browser.close();
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Signed out, the app opens on People with this staff year's chart, without a prompt or an email; search finds this year's people; tapping someone asks you to sign in. Signed in, search offers every year, and signing out takes away what it found."
+    ? "Signed out, the app opens on People with this staff year's chart, without a prompt or an email; search finds this year's people; tapping someone asks you to sign in. Signed in, search offers every year, and signing out takes away what it found and leaves no search, filter or year behind."
     : `${failures.length} check(s) failed.`,
 );
 process.exit(failures.length === 0 ? 0 : 1);

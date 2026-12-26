@@ -6,7 +6,7 @@ import { coinDay, START_COINS } from "../shared/coins";
 import { actors, TURN_MS } from "../shared/mahjong/game";
 import { botControlled, DEFAULT_SETTINGS } from "../shared/mahjong/table";
 import { tilesOf } from "../shared/mahjong/testTiles";
-import { ABANDON_MS, BOT_MS } from "./mahjong";
+import { ABANDON_MS, BOT_MS, giveUpSeatOf } from "./mahjong";
 import { coinsFor } from "../shared/mahjong/coins";
 
 const ANNA = "anna@sow.org.au";
@@ -588,6 +588,29 @@ describe("coins", () => {
     expect((await wallet(t, ANNA))!.balance).toBe(START_COINS - coinsFor(points));
   });
 
+  test("deleting your account while your discard is claimed costs giving up, not the win", async () => {
+    const { t, anna, ben } = await twoAndTwoBots(FOR_COINS);
+    const winTile = await claimOnAnnasDiscard(t);
+    await anna.who.mutation(api.mahjong.play, { move: { kind: "discard", tile: winTile } });
+    expect((await handRow(t)).state.stage).toMatchObject({ kind: "claim", from: 0 });
+    const userId = await t.run((ctx) => ctx.db.insert("users", { email: ANNA, name: "Anna" }));
+    await t.mutation(internal.account.wipe, { userId });
+    const [table] = await tableRows(t);
+    expect(table.seats[0]).toMatchObject({ kind: "bot" });
+    expect(table.net).toEqual([0, 1, 0, 0]);
+    expect(await wallet(t, BEN)).toMatchObject({ balance: START_COINS + 1 });
+    // The claim is still Ben's to answer. A bot sits where the discard came from by then, and bots pay nothing.
+    expect((await handRow(t)).state.stage).toMatchObject({ kind: "claim", from: 0 });
+    expect(await ben.who.mutation(api.mahjong.play, { move: { kind: "answer", answer: { kind: "hu" } } })).toEqual({ ok: true });
+    if ((await handRow(t)).state.stage.kind === "claim") await tickNow(t);
+    const row = await handRow(t);
+    expect(row.state.stage).toMatchObject({ kind: "over", result: { kind: "win", winner: 1, from: 0 } });
+    expect(row.settled).toEqual({ deltas: [0, 0, 0, 0], fromBank: [0, 0, 0, 0] });
+    expect(await wallet(t, BEN)).toMatchObject({ balance: START_COINS + 1 });
+    expect(await wallet(t, ANNA)).toBeNull();
+    expect(await ledger(t, ANNA)).toEqual([]);
+  });
+
   test("giving up is refused, not overcharged, when it now costs more than the question said", async () => {
     const { t, anna } = await twoAndTwoBots(FOR_COINS);
     later(REFILL);
@@ -1154,6 +1177,18 @@ describe("someone deletes their account while they hold a seat", () => {
     expect(await balance(t, ANNA)).toBe(START_COINS + 1);
     await playToEnd(t);
     expect(await keptUnder(t, BEN)).toEqual(NOTHING);
+  });
+
+  test("the coin the others get comes out of the leaver's wallet", async () => {
+    const { t } = await twoAndTwoBots(FOR_COINS);
+    // The step on its own: the rest of the deletion takes the leaver's wallet and records away.
+    await t.run((ctx) => giveUpSeatOf(ctx, BEN, Date.now()));
+    expect(await balance(t, BEN)).toBe(START_COINS - 1);
+    expect(await balance(t, ANNA)).toBe(START_COINS + 1);
+    const [paid] = await ledger(t, BEN);
+    const [got] = await ledger(t, ANNA);
+    expect([paid.delta, got.delta]).toEqual([-1, 1]);
+    expect(got.runId).toBe(paid.runId);
   });
 
   test("after walking off from the hand: the same", async () => {

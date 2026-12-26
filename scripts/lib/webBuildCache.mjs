@@ -15,6 +15,11 @@ export const packagesKey = (lockfile, babelConfig) => {
   return createHash("sha256").update(JSON.stringify({ ...rest, packages: { ...packages, "": root } })).update(babelConfig).digest("hex").slice(0, 16);
 };
 
+export const installedKey = (lockfile, packageJson) => {
+  const { version: _version, ...manifest } = JSON.parse(packageJson);
+  return packagesKey(lockfile, JSON.stringify(manifest));
+};
+
 const filesIn = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name));
 
 /**
