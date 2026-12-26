@@ -383,6 +383,7 @@
         "arcade-cards",
         "arcade-party-games",
         "arcade-podium",
+        "character-press",
         "coins-rewin",
         "dropped-connection",
         "game-interrupts",
@@ -463,6 +464,9 @@
         "/games/runner?preview=hang",
         "/games/runner?preview=tall",
         "/games/runner?preview=wide"
+      ],
+      "checks": [
+        "character-press"
       ]
     },
     "games-flappy": {
@@ -573,6 +577,7 @@
         "/games/hop?preview=summit"
       ],
       "checks": [
+        "character-press",
         "game-pieces",
         "hop",
         "hop-scroll"
@@ -616,6 +621,7 @@
         "/games/chase?preview=turning"
       ],
       "checks": [
+        "character-press",
         "chase",
         "chase-frames",
         "chase-skia"
@@ -643,6 +649,7 @@
         "/games/crossing?preview=water"
       ],
       "checks": [
+        "character-press",
         "crossing"
       ]
     },
@@ -661,6 +668,7 @@
         "/games/snakes?preview=long"
       ],
       "checks": [
+        "character-press",
         "game-pieces",
         "snakes"
       ]
