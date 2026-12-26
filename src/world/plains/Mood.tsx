@@ -11,7 +11,7 @@ import { loopSteps } from "./loopSteps";
 import { lightingOf, type Lighting } from "./lighting";
 import { drawnBody, lastCome, pictureLoader, picturesOf } from "./litBodies";
 import { litMonster, MAP_MOODS, type MapMood, type MoodArt } from "./mapMoods";
-import { hazeAt, leftAfter, litBy, mostCut, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, steadyEdge, type Cut, type LitEdge } from "./moodLight";
+import { hazeAt, leftAfter, litBy, mostCut, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, steadyEdge, type Cut, type LitEdge, type MoodTint } from "./moodLight";
 import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";
 
@@ -151,10 +151,21 @@ const EDGE_GLOW = 0.85;
 export const MonsterLight = memo(function MonsterLight({ mood, id, art, right, flying }: { mood: Mood; id: number; art: MoodArt; right: boolean; flying: boolean }) {
   const steady = useMemo(() => steadyEdge(), []);
   const lit = useFrame<FieldView, LitEdge | null>(mood.slowFrames, (view) => (view ? steady(mood.lighting(view).monsters.get(id) ?? null, view.now) : null));
-  if (!lit) return null;
-  const mask = ((flying ? art.flying : undefined) ?? art.standing).lit[pictureSide(lit.side, right)];
-  return <Silhouette source={mask} colour={colours.moodTints[lit.tint]} style={[styles.fill, styles.lit]} testID="plains-mood-lit" />;
+  const [tint, setTint] = useState<MoodTint | null>(null);
+  if (lit && lit.tint !== tint) setTint(lit.tint);
+  if (tint === null) return null;
+  const masks = ((flying ? art.flying : undefined) ?? art.standing).lit;
+  const shown = lit ? pictureSide(lit.side, right) : null;
+  return (
+    <>
+      {SIDES.map((side) => (
+        <Silhouette key={side} source={masks[side]} colour={colours.moodTints[tint]} style={[styles.fill, side === shown ? styles.lit : styles.unlit]} testID={side === shown ? "plains-mood-lit" : undefined} />
+      ))}
+    </>
+  );
 });
+
+const SIDES = ["left", "right"] as const;
 
 /** A picture's shape in one colour. The web's `Image` loads each new picture through a few renders and colours it with a filter, painted again whenever anything moves over it, so there it is a plain box cut to the shape. */
 const Silhouette = ({ source, colour, style, testID }: { source: ImageSourcePropType; colour: string; style: StyleProp<ImageStyle>; testID?: string }) => {
@@ -254,6 +265,7 @@ const styles = StyleSheet.create({
   at: { position: "absolute" },
   fill: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
   lit: { opacity: EDGE_GLOW },
+  unlit: { opacity: 0 },
   over: { position: "absolute", left: 0, top: 0 },
   // The bake has worked out how its light adds to the ground (scripts/plains-mood.mjs), so it needs no blending.
   pool: { position: "absolute", left: -POOL_SIZE / 2, top: -POOL_SIZE / 2, width: POOL_SIZE, height: POOL_SIZE },

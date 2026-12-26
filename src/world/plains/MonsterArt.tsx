@@ -242,7 +242,7 @@ const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, stompAgai
       {target}
       <Reanimated.Image testID="plains-monster-shadow" source={FOOT_SHADE} resizeMode="stretch" style={[styles.shadow, { left: -width * 0.59, top: -width * 0.14, width: width * 1.18, height: width * 0.28 }, pose.shadow]} />
       {mood && id !== undefined && litArt ? (
-        <Reanimated.View style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.frame]}>
+        <Reanimated.View shouldRasterizeIOS style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.frame]}>
           <Image source={source} style={styles.fill} />
           <MonsterLight mood={mood} id={id} art={litArt} right={right} flying={winged} />
         </Reanimated.View>
