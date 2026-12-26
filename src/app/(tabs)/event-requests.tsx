@@ -138,6 +138,7 @@ export default function EventRequestsScreen() {
     return (
       <ChromeScreen header={{ title: "Event Requests", icon: EVENT_REQUEST_ICON.outline }}>
         <EmptyState icon={EVENT_REQUEST_ICON.outline} title="For SOW staff" message={staffOnlyMessage("Event", me)} />
+        <FinanceSettingsButton year={me.year} />
       </ChromeScreen>
     );
   }

@@ -108,7 +108,7 @@ import {
   isDungeonPlace,
 } from "./world";
 import { findPath } from "./worldPath";
-import { CLOSED_PLACES, isClosed } from "./closedPlaces";
+import { CLOSED_PLACES } from "./closedPlaces";
 import { PLAINS_MAPS } from "./plains";
 
 describe("posAt", () => {
@@ -513,12 +513,12 @@ describe("places and the pads between them", () => {
       ruins2: ["outpost", "ruins1", "ruins3"],
       ruins3: ["ruins2"],
       mountains1: ["cloudtop", "mountains2", "outpost"],
-      mountains2: ["mountains1", "mountains3"],
+      mountains2: ["mountains1", "mountains3", "terraces4"],
       mountains3: ["caverns1", "desert1", "mountains2"],
       desert1: ["desert2", "mountains3"],
       desert2: ["caverns2", "desert1", "desert3"],
       desert3: ["desert2", "metro1"],
-      outpost: ["highlands3", "mountains1", "ruins2"],
+      outpost: ["highlands3", "mountains1", "ruins2", "terraces1"],
       caverns1: ["cavecamp", "mountains3"],
       caverns2: ["cavecamp", "caverns3", "desert2"],
       caverns3: ["caverns2", "caverns4"],
@@ -532,10 +532,10 @@ describe("places and the pads between them", () => {
       temple: ["outpost"],
       cellar: ["cafe"],
       quarry: ["cavecamp"],
-      terraces1: ["terraces2"],
+      terraces1: ["outpost", "terraces2"],
       terraces2: ["terraces1", "terraces3"],
       terraces3: ["terraces2", "terraces4"],
-      terraces4: ["terraces3"],
+      terraces4: ["mountains2", "terraces3"],
     });
     for (const place of PLACES.filter((p) => p !== "beach" && !isDungeonPlace(p))) {
       for (const pad of PORTALS[place]) expect(PORTALS[pad.to].some((back) => back.to === place)).toBe(true);
@@ -564,16 +564,17 @@ describe("places and the pads between them", () => {
     expect(canTeleport("plains1", "plains1")).toBe(false);
     expect([...FIELD_PLACES]).toEqual([...PLAINS_MAPS]);
     // The party dungeons are walked into with a party.
-    for (const map of PLAINS_MAPS) if (!isClosed(map)) expect(canTeleport("garden", map), map).toBe(!isDungeonPlace(map));
+    for (const map of PLAINS_MAPS) expect(canTeleport("garden", map), map).toBe(!isDungeonPlace(map));
   });
 
-  test("a map that isn't open yet can't be teleported to, from anywhere: The Blossom Terraces (Fable on #1090)", () => {
-    expect([...CLOSED_PLACES]).toEqual(["terraces1", "terraces2", "terraces3", "terraces4"]);
-    for (const to of ["terraces1", "terraces2", "terraces3", "terraces4"] as const) for (const from of [...PLACES, HOME, BACKYARD] as const) expect(canTeleport(from, to), `${from} to ${to}`).toBe(false);
-  });
-
-  test("no gate leads from an open map to a closed one", () => {
-    for (const from of PLACES) if (!isClosed(from)) for (const pad of PORTALS[from]) expect(isClosed(pad.to), `${from} to ${pad.to}`).toBe(false);
+  test("no map is closed: The Blossom Terraces are teleported to from anywhere, and joined to The Outpost at one end and The Mountains 2 at the other", () => {
+    expect([...CLOSED_PLACES]).toEqual([]);
+    for (const to of ["terraces1", "terraces2", "terraces3", "terraces4"] as const) for (const from of [...PLACES, HOME, BACKYARD] as const) expect(canTeleport(from, to), `${from} to ${to}`).toBe(from !== to);
+    for (const [from, to] of [["outpost", "terraces1"], ["terraces4", "mountains2"]] as const) {
+      expect(canTravel(from, to, "garden")).toBe(true);
+      expect(canTravel(to, from, "garden")).toBe(true);
+    }
+    for (const [from, to] of [["outpost", "terraces4"], ["mountains2", "terraces1"], ["mountains1", "terraces4"], ["outpost", "mountains2"]] as const) expect(canTravel(from, to, "garden"), `${from} to ${to}`).toBe(false);
   });
 
   test("you can only travel along a pad, or jump to the Garden or home from anywhere, and The Plains 1 goes where the Garden does for older apps", () => {
@@ -651,7 +652,7 @@ describe("places and the pads between them", () => {
         pairs++;
       }
     }
-    expect(pairs).toBe(82);
+    expect(pairs).toBe(86);
   });
 
   test("from the Campfire you land on the Chapel's Campfire pad on its right, facing west", () => {

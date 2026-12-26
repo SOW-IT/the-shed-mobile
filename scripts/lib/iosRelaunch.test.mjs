@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { RELAUNCH_TRIES, SIGN_IN_RETRIES, UPRIGHT_STEPS, WARM_UP_TAP, relaunchFlow, relaunchTracker, resetSteps } from "./iosRelaunch.mjs";
+import { CLOSE_PEOPLE, RELAUNCH_TRIES, SIGN_IN_RETRIES, UPRIGHT_STEPS, WARM_UP_TAP, relaunchFlow, relaunchTracker, resetSteps } from "./iosRelaunch.mjs";
 
 describe("WARM_UP_TAP", () => {
   test("is one tap on the status bar, sent once", () => {
@@ -31,6 +31,16 @@ describe("WARM_UP_TAP", () => {
     expect(relaunch.filter((line) => line.startsWith("- tapOn:"))).toHaveLength(1);
     expect(relaunch.findIndex((line) => line.startsWith("- assertVisible: \"Open menu"))).toBeGreaterThan(0);
     expect(tap).toBeGreaterThan(relaunch.findIndex((line) => line.startsWith("- assertVisible: \"Open menu")));
+  });
+});
+
+describe("CLOSE_PEOPLE", () => {
+  test("ends the route pass with the People list closed, so it doesn't take the first check's first tap", () => {
+    const verify = readFileSync(new URL("../verify.mjs", import.meta.url), "utf8");
+    const flow = verify.slice(verify.indexOf("const iosFlow ="), verify.indexOf("const startFrameServer"));
+    expect(flow.indexOf("...CLOSE_PEOPLE")).toBeGreaterThan(flow.indexOf("visit(\"admin\""));
+    expect(readFileSync(new URL("../../src/world/People.tsx", import.meta.url), "utf8")).toContain('testID="world-people-x"');
+    expect(CLOSE_PEOPLE.filter((line) => line.endsWith("id: world-people-x"))).toHaveLength(2);
   });
 });
 

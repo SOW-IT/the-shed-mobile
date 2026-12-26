@@ -109,6 +109,39 @@ late. The Mac was busier than for the table above, a little more so in `main`'s 
 | Party of ten, The Plains 1, before | 34.2 ms | 29.0 | 33.4 | 57 ms |
 | Party of ten, The Plains 1, after | 26.5 ms | 37.1 | 38.5 | 40 ms |
 
+## Lighting The Plains 1 to 3 (26 Dec 2026)
+
+The lit branch against `main` at 2.17.305, medians of three interleaved readings on the iPhone 17 Pro simulator, all at
+its 60 frames a second. So these compare how busy the Mac is instead: the app, and `SimMetalHost`, which draws for the
+simulator, each in percent of one core.
+
+| | App | Drawing | JS work, mean | JS work, slowest 5% |
+| --- | --- | --- | --- | --- |
+| 16 monsters and spells, The Plains 1, `main` | 45.1 | 63.2 | 3.90 ms | 5.44 ms |
+| 16 monsters and spells, The Plains 1, lit | 50.4 | 61.2 | 4.09 ms | 5.81 ms |
+| 16 monsters, no spells, The Plains 1, `main` | 38.7 | 58.4 | 3.20 ms | 4.99 ms |
+| 16 monsters, no spells, The Plains 1, lit | 37.8 | 60.3 | 3.05 ms | 4.62 ms |
+| Party of ten, The Plains 1, `main` | 73.6 | 73.2 | 6.91 ms | 9.48 ms |
+| Party of ten, The Plains 1, lit | 71.6 | 71.3 | 6.28 ms | 8.68 ms |
+| 16 monsters and spells, The Mountains 3 (already lit), `main` | 49.5 | 75.3 | 3.98 ms | 5.54 ms |
+| 16 monsters and spells, The Mountains 3, this branch | 48.3 | 62.3 | 4.01 ms | 5.76 ms |
+
+Two changes to a lit monster made most of the difference: its edge's two pictures stay in place and take turns to show,
+and iOS keeps the lit monster as one flat picture while it moves (`shouldRasterizeIOS`). The second takes about 11 points
+off drawing and adds about 2 to the app.
+
+Tried on the lit fight and dropped, as none gained more than chance: one edge picture that changes sides, an edge only on
+the 8 brightest monsters (and one beside the fighter visibly lost its edge), light pools worked out 10 times a second or
+kept in place, names or
+other players kept as flat pictures. With the edge, pools and pollen all off, the fight was still about
+2 points above `main`.
+
+**`IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS` in a build of its own, dropped.** This Reanimated setting moves views without a full
+layout each frame, but a frame that also writes `zIndex` or a width still does one. So it was timed with the drawing order
+written only when it had to change, for everyone (45% of frames) and then only for those close enough to overlap (17%).
+Medians of three, The Plains 1 lit, 16 monsters and spells: 49.7 for the app with neither, 49.6 with both. Not worth a
+store build.
+
 ## Tried and dropped
 
 - **Other players drawn once, their limbs moved by Reanimated** (some 20 moving views each): JS work rose from 33.9 to

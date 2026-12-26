@@ -70,4 +70,8 @@ export const crowdPose = (fighter: SeenFighter, now: number, others: number): Po
   return { fighter, now: stepped ? crowdClock(fighter, now, others) : live, stepped };
 };
 
-export const samePose = (a: Posed, b: Posed) => a.now === b.now && (a.fighter.heading === b.fighter.heading || (a.stepped === true && b.stepped === true));
+export const samePose = (shown: Posed, next: Posed) => {
+  const bothStepped = shown.stepped === true && next.stepped === true;
+  const steppedBack = bothStepped && next.now < shown.now && shown.now - next.now < BIG_CROWD_STEP_MS;
+  return steppedBack || (shown.now === next.now && (shown.fighter.heading === next.fighter.heading || bothStepped));
+};

@@ -14,6 +14,7 @@ import { useAttendanceSubgroup } from "@/hooks/useAttendanceSubgroup";
 import { HOME_LINKS } from "@shared/homeContent";
 
 type SowTab = NonNullable<FunctionReturnType<typeof api.sowInsights.tabs>>[number];
+type SowChoice = { staffYear?: number; campus: string | null };
 type OpenPerson = (personKey: string, subgroup?: string) => void;
 
 const WEEKLIES = "weeklies";
@@ -22,37 +23,41 @@ const GENERAL = "general";
 function SowPage({
   tab,
   opened,
-  homeCampus,
+  choice,
+  onChoice,
   onOpenPerson,
 }: {
   tab: SowTab;
   opened: boolean;
-  homeCampus: string | null;
+  choice: SowChoice;
+  onChoice: (choice: SowChoice) => void;
   onOpenPerson: OpenPerson;
 }) {
-  const [staffYear, setStaffYear] = useState<number | undefined>(undefined);
-  const [campus, setCampus] = useState(tab.campusPicker ? homeCampus : null);
+  const { staffYear, campus } = choice;
   const latest = useQuery(
     api.sowInsights.view,
     opened ? { mode: tab.key, staffYear, ...(campus ? { campus } : {}) } : "skip"
   );
-  const [view, setView] = useState(latest);
-  if (latest !== undefined && latest !== view) setView(latest);
+  // While a pick loads, the chips stay and show it; the page under them shows it's loading.
+  const [held, setHeld] = useState(latest);
+  if (latest !== undefined && latest !== held) setHeld(latest);
+  const view = latest === undefined && held ? { ...held, year: staffYear ?? held.year, campus } : latest;
+  const pickYear = (key: string) => onChoice({ campus, staffYear: Number(key) });
   return (
     <InsightsPage
-      view={view}
+      view={latest}
       viewKey={`${view?.year}-${view?.campus}`}
       controls={
         view ? (
           <>
             {tab.campusPicker && view.campuses?.length ? (
-              <CampusChip campuses={view.campuses} value={view.campus ?? null} onChange={setCampus} />
+              <CampusChip campuses={view.campuses} value={view.campus ?? null} onChange={(picked) => onChoice({ staffYear, campus: picked })} />
             ) : null}
             {view.years.length ? (
               <PeriodChip
                 periods={view.years}
                 value={String(view.year)}
-                onChange={(key) => setStaffYear(Number(key))}
+                onChange={pickYear}
                 sheetTitle={tab.pickerTitle}
               />
             ) : null}
@@ -60,7 +65,7 @@ function SowPage({
         ) : null
       }
       onOpenPerson={onOpenPerson}
-      onPickPeriod={(period) => setStaffYear(Number(period))}
+      onPickPeriod={pickYear}
     />
   );
 }
@@ -69,19 +74,22 @@ function WeekliesPage({
   campuses,
   campus,
   opened,
+  period,
   onCampusChange,
+  onPeriodChange,
   onOpenPerson,
 }: {
   campuses: string[];
   campus: string | null;
   opened: boolean;
+  period: string | undefined;
   onCampusChange: (campus: string) => void;
+  onPeriodChange: (period: string) => void;
   onOpenPerson: OpenPerson;
 }) {
-  const [periodByCampus, setPeriodByCampus] = useState<Record<string, string>>({});
   const view = useQuery(
     api.weeklyInsights.view,
-    opened && campus ? { subgroup: campus, period: periodByCampus[campus] } : "skip"
+    opened && campus ? { subgroup: campus, period } : "skip"
   );
   return (
     <InsightsPage
@@ -101,7 +109,7 @@ function WeekliesPage({
           <PeriodChip
             periods={view.periods}
             value={view.period}
-            onChange={(key) => setPeriodByCampus((current) => ({ ...current, [campus]: key }))}
+            onChange={onPeriodChange}
             sheetTitle={view.pickerTitle}
             placeholder={view.pickerLabel}
           />
@@ -112,8 +120,15 @@ function WeekliesPage({
   );
 }
 
-function GeneralPage({ opened }: { opened: boolean }) {
-  const [scope, setScope] = useState<GeneralScope>(null);
+function GeneralPage({
+  opened,
+  scope,
+  onScope,
+}: {
+  opened: boolean;
+  scope: GeneralScope;
+  onScope: (scope: GeneralScope) => void;
+}) {
   const view = useQuery(api.generalMetrics.view, opened ? { scope, lines: true } : "skip");
   return (
     <InsightsPage
@@ -122,7 +137,7 @@ function GeneralPage({ opened }: { opened: boolean }) {
         <GeneralScopeChip
           years={view?.years ?? []}
           value={scope}
-          onChange={setScope}
+          onChange={onScope}
           recentYears={GENERAL_RECENT_YEARS}
         />
       }
@@ -140,6 +155,10 @@ export default function InsightsScreen() {
   const [campus, setCampus] = useAttendanceSubgroup(campuses, me?.profile?.assignments);
   const [picked, setPicked] = useState<string | null>(null);
   const [opened, setOpened] = useState<string[]>([]);
+  // Kept here, not in the pages: the web draws only the open tab, so a page forgets its choices when you leave it.
+  const [sowChoices, setSowChoices] = useState<Record<string, SowChoice>>({});
+  const [periodByCampus, setPeriodByCampus] = useState<Record<string, string>>({});
+  const [scope, setScope] = useState<GeneralScope>(null);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- deep-link tab param
@@ -172,7 +191,8 @@ export default function InsightsScreen() {
           key={sowTab.key}
           tab={sowTab}
           opened={isOpened(sowTab.key)}
-          homeCampus={homeCampus ?? null}
+          choice={sowChoices[sowTab.key] ?? { campus: (sowTab.campusPicker && homeCampus) || null }}
+          onChoice={(choice) => setSowChoices((current) => ({ ...current, [sowTab.key]: choice }))}
           onOpenPerson={openPerson}
         />
       ),
@@ -185,12 +205,14 @@ export default function InsightsScreen() {
           campuses={campuses}
           campus={campus}
           opened={isOpened(WEEKLIES)}
+          period={campus ? periodByCampus[campus] : undefined}
           onCampusChange={setCampus}
+          onPeriodChange={(period) => campus && setPeriodByCampus((current) => ({ ...current, [campus]: period }))}
           onOpenPerson={openPerson}
         />
       ),
     },
-    { key: GENERAL, label: "General", render: () => <GeneralPage opened={isOpened(GENERAL)} /> },
+    { key: GENERAL, label: "General", render: () => <GeneralPage opened={isOpened(GENERAL)} scope={scope} onScope={setScope} /> },
   ];
 
   return (

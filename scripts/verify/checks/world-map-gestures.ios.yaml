@@ -5,13 +5,13 @@ appId: au.org.sow.theshed
 # (AGENT-RULES 3): on another size the tap misses and the check fails, it can't pass. Maestro can't pinch, and it can't
 # read where a view is, so the map is put in a known place and a tap proves where a place went: the web check
 # world-map-gestures measures the pinch and each drag.
-# 1. "Show the whole map", then Zoom in three times, round the Garden, to 1.675x (0.496 x 1.5 x 1.5 x 1.5). Not by
+# 1. "Show the whole map", then Zoom in three times, round the Garden, to 1.508x (0.447 x 1.5 x 1.5 x 1.5). Not by
 #    double taps: Maestro takes over two seconds to send two taps, too slow for any double tap (the web check times one).
-# 2. That puts The Ruins 2 at (47.9%, 48.9%) (47.8% before The Metro's panel moved the island down 130). A drag from bare map at (60%, 40%) to (85%, 57%) moves the map 100.5
+# 2. That puts The Ruins 2 at (49.6%, 54.0%). A drag from bare map at (60%, 40%) to (85%, 57%) moves the map 100.5
 #    right and 148.6 down, the map point under the finger staying under it (and the map has room both ways), so The
-#    Ruins 2 ends at (72.9%, 65.9%): a tap at (73%, 66%) lands 1 point from its middle and asks to teleport there (or,
-#    for a fighter below its level, says the level it needs). Had the map not moved, the tap would land 179 points from
-#    it; after the drag the nearest other place is 178 points away. Worked out with worldMapView.ts's own camera maths.
+#    Ruins 2 ends at (74.6%, 71.0%): a tap at (75%, 71%) lands 2 points from its middle and asks to teleport there (or,
+#    for a fighter below its level, says the level it needs). Had the map not moved, the tap would land 180 points from
+#    it; after the drag the nearest other place is 160 points away. Worked out with worldMapView.ts's own camera maths.
 # Ends with the map closed, in the Garden, as the next check expects.
 - openLink: "theshedmobile://world"
 - extendedWaitUntil:
@@ -71,7 +71,7 @@ appId: au.org.sow.theshed
     id: teleport-dialog
 - takeScreenshot: "${OUT}/check-world-map-gestures-dragged"
 - tapOn:
-    point: "73%, 66%"
+    point: "75%, 71%"
 - extendedWaitUntil:
     visible: "Teleport to The Ruins 2\\?|Reach Lv\\. \\d+ to go to The Ruins 2\\."
     timeout: 5000

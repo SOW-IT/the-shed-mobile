@@ -10,6 +10,7 @@ import {
   StructureEditor,
   useStructureDraft,
 } from "@/components/admin/StructureEditor";
+import { DirectorStandIns, useDirectorStandIns } from "@/components/admin/DirectorStandIns";
 import { TeamJobsCard } from "@/components/admin/TeamJobsCard";
 import { newestVersions, UserActivityLine } from "@/components/admin/UserActivityLine";
 import {
@@ -518,6 +519,23 @@ export default function AdminScreen() {
     AssignmentDraft[]
   >([emptyDraft()]);
   const [savingAssign, setSavingAssign] = useState(false);
+  const isDirectorNow = (email: string | null) =>
+    (profiles ?? []).some(
+      (p) => p.email === email && p.assignments.some((a) => a.role === DIRECTOR),
+    );
+  const becomingDirector = (email: string | null, drafts: AssignmentDraft[]) =>
+    drafts.some((a) => a.role === DIRECTOR) && !isDirectorNow(email)
+      ? email
+      : null;
+  const editStandIns = useDirectorStandIns(
+    selectedYear,
+    becomingDirector(editingUserEmail, editingAssignments),
+  );
+  const assignStandIns = useDirectorStandIns(
+    selectedYear,
+    becomingDirector(assigningUserEmail, assigningAssignments),
+  );
+  const nameOf = (email: string) => nameByEmail.get(email) ?? email;
   useRestartHold(editingUserEmail !== null || assigningUserEmail !== null);
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirm | null>(
     null,
@@ -545,11 +563,13 @@ export default function AdminScreen() {
       initial = [emptyDraft()];
     }
     setEditingAssignments(initial);
+    editStandIns.reset();
     setEditingUserEmail(email);
   };
 
   const startAssign = (email: string) => {
     setAssigningAssignments([emptyDraft()]);
+    assignStandIns.reset();
     setAssigningUserEmail(email);
   };
 
@@ -652,6 +672,7 @@ export default function AdminScreen() {
           department: a.department || undefined,
           university: a.university || undefined,
         })),
+        standIns: assignStandIns.standIns,
       }),
     )
       .then((ok) => {
@@ -685,13 +706,18 @@ export default function AdminScreen() {
               universities={structure?.universities ?? []}
               roles={availableRoles}
             />
+            <DirectorStandIns standIns={assignStandIns} nameOf={nameOf} />
             <Row spread loading={savingAssign}>
               <Btn
                 title="Cancel"
                 variant="ghost"
                 onPress={() => setAssigningUserEmail(null)}
               />
-              <Btn title="Save" onPress={() => saveAssign(user.email)} />
+              <Btn
+                title="Save"
+                disabled={!assignStandIns.ready}
+                onPress={() => saveAssign(user.email)}
+              />
             </Row>
           </>
         ) : (
@@ -834,6 +860,7 @@ export default function AdminScreen() {
               minCount={lockedHeadAssignments.length > 0 ? 0 : 1}
               canRemove={canRemoveAssignment}
             />
+            <DirectorStandIns standIns={editStandIns} nameOf={nameOf} />
             <Row spread loading={savingEditUser}>
               <Btn
                 title="Cancel"
@@ -842,7 +869,7 @@ export default function AdminScreen() {
               />
               <Btn
                 title="Save"
-                disabled={!assignmentsChanged}
+                disabled={!assignmentsChanged || !editStandIns.ready}
                 onPress={() => {
                   const isCurrentDirector = profile.assignments.some(
                     (a) => a.role === DIRECTOR,
@@ -868,6 +895,7 @@ export default function AdminScreen() {
                           university: a.university || undefined,
                         })),
                       ],
+                      standIns: editStandIns.standIns,
                     }),
                   )
                     .then((ok) => {

@@ -32,6 +32,16 @@ export async function yearsNow(ctx: Ctx): Promise<YearsNow> {
   return row ? { staffYear: row.staffYear, calendarYear: row.calendarYear } : yearsByClock();
 }
 
+/**
+ * The staff year for what anyone can read signed out. It goes by the clock, so last year's people stop
+ * being public at the rollover even if the row is late. The row is read too: a page left open is only
+ * sent the new year when something it read changes.
+ */
+export async function publicStaffYear(ctx: Ctx): Promise<number> {
+  await yearsNow(ctx);
+  return yearsByClock().staffYear;
+}
+
 /** Run hourly (crons.ts); writes only when a year has changed. */
 export const keepYears = internalMutation({
   args: {},

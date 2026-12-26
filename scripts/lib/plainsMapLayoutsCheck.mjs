@@ -23,7 +23,7 @@ const TIMEOUT_MS = 60_000;
 const WHOLE_MAP = { width: 3200, height: 1300 };
 /** shared/plainsLayout.ts's PICTURE_SCALE: the ground is squashed this much front to back. */
 const TILT = 768 / 21.6 / (1376 / 24);
-/** The maps redrawn so far, with how many blocks each was drawn with: The Plains to The Highlands. */
+/** The maps redrawn so far, with how many blocks each was drawn with. */
 export const NEAR_MAPS = [
   { map: "plains2", title: "The Plains 2", blocks: 1 },
   { map: "plains3", title: "The Plains 3", blocks: 2 },
@@ -35,8 +35,10 @@ export const NEAR_MAPS = [
   { map: "highlands1", title: "The Highlands 1", blocks: 2 },
   { map: "highlands2", title: "The Highlands 2", blocks: 4 },
   { map: "highlands3", title: "The Highlands 3", blocks: 1 },
+  { map: "terraces1", title: "The Terraces 1", blocks: 2 },
+  { map: "terraces2", title: "The Terraces 2", blocks: 1 },
 ];
-/** The Ruins to The Desert. */
+/** The other half. */
 export const FAR_MAPS = [
   { map: "ruins1", title: "The Ruins 1", blocks: 2 },
   { map: "ruins2", title: "The Ruins 2", blocks: 6 },
@@ -48,6 +50,8 @@ export const FAR_MAPS = [
   { map: "desert1", title: "The Desert 1", blocks: 1 },
   { map: "desert2", title: "The Desert 2", blocks: 2 },
   { map: "desert3", title: "The Desert 3", blocks: 4 },
+  { map: "terraces3", title: "The Terraces 3", blocks: 2 },
+  { map: "terraces4", title: "The Terraces 4", blocks: 3 },
 ];
 
 const toGarden = async (page) => {

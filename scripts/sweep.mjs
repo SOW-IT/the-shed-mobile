@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "./lib/pinnedBrowser.mjs";
 import { frameJudge } from "./lib/stableFrames.mjs";
-import { parseShard, shardScreens, worldChunk } from "./lib/sweepShards.mjs";
+import { evenLanes, parseShard, shardScreens, worldChunk } from "./lib/sweepShards.mjs";
 import { AUDIT_VIEWPORT, checkAllowList, describeTarget, findSmallTargets, judgeTargets, MIN_TARGET } from "./lib/tapTargets.mjs";
 import { allRoutes, resolveRoutes, routeSlug } from "./lib/verifyPlan.mjs";
 
@@ -321,7 +321,9 @@ const lanes =
     ? [[...signedOut, ...signedIn]]
     : process.argv.includes("--roles-together")
       ? passes.map((pass) => [pass])
-      : [signedOut, signedIn];
+      : process.argv.includes("--even-lanes")
+        ? evenLanes(passes)
+        : [signedOut, signedIn];
 const runs = await Promise.all(lanes.map(sweepPasses));
 const results = runs.flatMap((run) => run.results);
 const frames = { moving: runs.flatMap((run) => run.moving) };

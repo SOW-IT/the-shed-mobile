@@ -9,13 +9,15 @@ import {
   departmentHeadTitle,
   filterOrgChart,
   isOrgSearchQuery,
+  orgChartArgs,
+  orgSearchArgs,
   refinesOrgSearch,
 } from "../../../shared/orgChart";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import { ChromeScreen } from "@/components/ChromeScreen";
+import { FinanceSettingsButton } from "@/components/finance/FinanceSettings";
 import { FilterChip, FilterRow, FilterSummary, NoMatches } from "@/components/FilterChips";
 import { OrgSearchResults, type OrgSearchResult } from "@/components/OrgSearchResults";
-import { SignInPrompt } from "@/components/SignInPrompt";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useHeldValue } from "@/hooks/useHeldValue";
 import { useSignedOut } from "@/hooks/useSignedOut";
@@ -41,7 +43,8 @@ const STRIPE = 4;
 
 // The chart names people by email for staff and by id for everyone else, so a
 // focus only holds while the viewer stays on the same side of that.
-type Focus = { email: string; name: string | null; byStaff: boolean };
+type Focus = { email: string; name: string | null };
+const holdsFor = (focus: Focus, isStaff: boolean) => focus.email.includes("@") === isStaff;
 
 const Person = ({
   person,
@@ -56,24 +59,13 @@ const Person = ({
 }) => {
   const t = useAppTheme();
   const router = useRouter();
-  return (
-    <Pressable
-      testID="org-person"
-      accessibilityRole="button"
-      accessibilityLabel={[person.name ?? person.email, tag ?? person.role]
-        .filter(Boolean)
-        .join(", ")}
-      // At least 44pt to press; a smaller avatar's row gives the extra back
-      // with a negative margin, so the cards stay as tall as before.
-      style={({ pressed }) => [
-        styles.personRow,
-        { marginVertical: -Math.max(0, (44 - size) / 2) },
-        pressed && { opacity: 0.5 },
-      ]}
-      onPress={() =>
-        router.push({ pathname: "/person/[email]", params: { email: person.email } })
-      }
-    >
+  const signedOut = useSignedOut();
+  const label = [person.name ?? person.email, tag ?? person.role].filter(Boolean).join(", ");
+  // At least 44pt to press; a smaller avatar's row gives the extra back
+  // with a negative margin, so the cards stay as tall as before.
+  const rowStyle = [styles.personRow, { marginVertical: -Math.max(0, (44 - size) / 2) }];
+  const row = (
+    <>
       <Avatar photo={person.photo} name={person.name} size={size} />
       <Txt style={[styles.personName, bold && styles.personNameBold]} numberOfLines={1}>
         {person.name ?? person.email}
@@ -81,28 +73,49 @@ const Person = ({
       <Text style={[typography.caption, styles.personTag, { color: t.faint }]} numberOfLines={2}>
         {tag ?? person.role ?? ""}
       </Text>
+    </>
+  );
+  const opens = signedOut || person.email.includes("@");
+  return opens ? (
+    <Pressable
+      testID="org-person"
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [rowStyle, pressed && { opacity: 0.5 }]}
+      onPress={() => router.push({ pathname: "/person/[email]", params: { email: person.email } })}
+    >
+      {row}
     </Pressable>
+  ) : (
+    <View testID="org-person" accessible accessibilityLabel={label} style={rowStyle}>
+      {row}
+    </View>
   );
 };
 
+// The tab stays open through signing in and out, so a new key starts it afresh:
+// nobody sees the search, filters, year or person the last one left there.
 export default function OrgChartScreen() {
+  const signedOut = useSignedOut();
+  return <OrgChart key={signedOut ? "signed-out" : "signed-in"} signedOut={signedOut} />;
+}
+
+const OrgChart = ({ signedOut }: { signedOut: boolean }) => {
   const t = useAppTheme();
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [savedFocus, setFocus] = useState<Focus | null>(null);
-  const isStaff = !!useQuery(api.directory.me)?.profile;
-  const focus = savedFocus?.byStaff === isStaff ? savedFocus : null;
-  const signedOut = useSignedOut();
-  const chart = useQuery(
-    api.directory.orgChart,
-    signedOut ? "skip" : selectedYear === null ? {} : { year: selectedYear }
-  );
+  // Signed out, this can still be the answer from before.
+  const liveMe = useQuery(api.directory.me);
+  const me = signedOut ? null : liveMe;
+  const focus = savedFocus && (me === undefined || holdsFor(savedFocus, !!me?.profile)) ? savedFocus : null;
+  const chart = useQuery(api.directory.orgChart, orgChartArgs(signedOut, selectedYear));
   const settledSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
   const searchingAllYears = isOrgSearchQuery(search);
   const liveFound = useQuery(
     api.orgSearch.searchAllYears,
-    searchingAllYears && isOrgSearchQuery(settledSearch) ? { query: settledSearch } : "skip"
+    searchingAllYears && isOrgSearchQuery(settledSearch) ? orgSearchArgs(signedOut, settledSearch) : "skip"
   );
   const { value: held } = useHeldValue(
     liveFound === undefined ? undefined : { query: settledSearch, found: liveFound },
@@ -110,13 +123,6 @@ export default function OrgChartScreen() {
   );
   const found = held && refinesOrgSearch(search, held.query) ? held.found : undefined;
 
-  if (signedOut) {
-    return (
-      <ChromeScreen header={{ title: "People", icon: "people-outline" }}>
-        <SignInPrompt what="page" />
-      </ChromeScreen>
-    );
-  }
   if (!chart) {
     return (
       <ChromeScreen>
@@ -135,7 +141,7 @@ export default function OrgChartScreen() {
   };
   const openResult = (result: OrgSearchResult) => {
     setSelectedYear(result.year);
-    setFocus({ email: result.email, name: result.name, byStaff: isStaff });
+    setFocus({ email: result.email, name: result.name });
     setPicked([]);
     setSearch("");
   };
@@ -159,11 +165,13 @@ export default function OrgChartScreen() {
       }
     >
       <ReadableColumn>
+        {/* Next year's Finance Head may have no other way in: they land here with no profile this year. */}
+        {me ? <FinanceSettingsButton year={me.year} nextYearOnly /> : null}
         <View style={styles.finder}>
           <SearchField
             value={search}
             onChangeText={setSearch}
-            placeholder="Search people, roles or teams in every year"
+            placeholder={signedOut ? "Search people, roles or teams" : "Search people, roles or teams in every year"}
             loading={searchingAllYears && (liveFound === undefined || search.trim() !== settledSearch)}
           />
           {searchingAllYears ? null : areas.length > 1 ? (
@@ -188,7 +196,7 @@ export default function OrgChartScreen() {
             </FilterSummary>
           )}
         </View>
-        {searchingAllYears && found ? <OrgSearchResults found={found} onOpen={openResult} /> : null}
+        {searchingAllYears && found ? <OrgSearchResults found={found} onOpen={openResult} everyYear={!signedOut} /> : null}
       </ReadableColumn>
 
       {searchingAllYears ? null : (
@@ -330,7 +338,7 @@ export default function OrgChartScreen() {
       )}
     </ChromeScreen>
   );
-}
+};
 
 const styles = StyleSheet.create({
   finder: {

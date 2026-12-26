@@ -12,7 +12,8 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "23 5,17 * * *"
+    - cron: "23 5 * * *"
+    - cron: "23 17 * * *"
 
 permissions:
   contents: read
@@ -102,10 +103,31 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-          cache: npm
+          package-manager-cache: false
+      - name: Name the installed packages' cache
+        id: packages
+        run: node scripts/ci-web-cache.mjs packages
+      - name: Restore the installed packages
+        id: packages-cache
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: ${{ steps.packages.outputs.key }}
       - id: install
-        run: npm ci
-        timeout-minutes: 6
+        name: Install the packages
+        env:
+          RESTORED: ${{ steps.packages-cache.outputs.cache-hit }}
+        run: '[ "$RESTORED" = true ] || npm ci'
+        timeout-minutes: 4
+      - name: Save the installed packages
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.install.outcome == 'success' && steps.packages-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: ${{ steps.packages.outputs.key }}
       # A pull request runs the tests it can change (scripts/lib/ciUnits.mjs):
       # 48 of 112 PRs changed nothing in convex/ or shared/, and ran all their
       # tests, 60% of the test time (25 Dec 2026). Without a plan, the steps
@@ -216,8 +238,12 @@ jobs:
           fi
       - name: Plan web verify
         id: verify
-        if: github.event_name == 'pull_request'
-        run: node scripts/verify-ci.mjs plan --base HEAD^1
+        if: github.event_name == 'pull_request' || github.event.schedule == '23 17 * * *'
+        env:
+          PLAN_ARGS: ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '--every-check' }}
+        run: |
+          # shellcheck disable=SC2086
+          node scripts/verify-ci.mjs plan $PLAN_ARGS
 
   sweep:
     name: Sweep screens (shard ${{ matrix.shard }} of ${{ needs.plan.outputs.shard-total }})
@@ -245,7 +271,18 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-          cache: npm
+          package-manager-cache: false
+      - name: Name the installed packages' cache
+        id: packages
+        run: node scripts/ci-web-cache.mjs packages
+      - name: Restore the installed packages
+        id: packages-cache
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: ${{ steps.packages.outputs.key }}
       # Metro's transform cache (Expo keeps it in $TMPDIR/metro-cache),
       # kept between runs, one per lockfile. Entries are keyed by content, so
       # a cache from an older commit only saves time, never changes a bundle.
@@ -268,8 +305,11 @@ jobs:
           restore-keys: convex-backend-${{ runner.os }}-
       # Each setup step's limit is about twice its usual time, so a stall
       # costs minutes and not the job's whole limit.
-      - run: npm ci
-        timeout-minutes: 6
+      - name: Install the packages
+        env:
+          RESTORED: ${{ steps.packages-cache.outputs.cache-hit }}
+        run: '[ "$RESTORED" = true ] || npm ci'
+        timeout-minutes: 4
       # The fonts Chromium needs, as .deb files: installed from here, without
       # apt (scripts/ci-install-chromium.sh), and what apt starts from when
       # something is missing. Keyed by Playwright's version
@@ -319,9 +359,9 @@ jobs:
           SWEEP_SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.shard-total }}
         run: |
           if [ -n "$SWEEP_ROUTES" ]; then
-            node scripts/sweep.mjs --base http://localhost:8082 --out sweep --shard "$SWEEP_SHARD" --routes "$SWEEP_ROUTES"
+            node scripts/sweep.mjs --base http://localhost:8082 --out sweep --shard "$SWEEP_SHARD" --even-lanes --routes "$SWEEP_ROUTES"
           else
-            node scripts/sweep.mjs --base http://localhost:8082 --out sweep --shard "$SWEEP_SHARD"
+            node scripts/sweep.mjs --base http://localhost:8082 --out sweep --shard "$SWEEP_SHARD" --even-lanes
           fi
         # A sixth of every screen took 17 to 24 minutes on 24 and 25 Dec 2026.
         # On main's schedule a slow runner needed about 28 (26 Dec), cut off at
@@ -469,10 +509,24 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+      - name: Detach from main, so the report is written where a pull request's is
+        if: github.event_name == 'schedule'
+        run: git checkout --detach
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-          cache: npm
+          package-manager-cache: false
+      - name: Name the installed packages' cache
+        id: packages
+        run: node scripts/ci-web-cache.mjs packages
+      - name: Restore the installed packages
+        id: packages-cache
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: ${{ steps.packages.outputs.key }}
       # main's cache of a build of the app (its sweep's first shard saves one a
       # day): with it the build takes seconds, where from nothing it held every
       # check up for 80 s or more. Metro keeps a build's files apart from the
@@ -494,8 +548,11 @@ jobs:
           path: ~/.cache/convex/binaries
           key: convex-backend-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
           restore-keys: convex-backend-${{ runner.os }}-
-      - run: npm ci
-        timeout-minutes: 6
+      - name: Install the packages
+        env:
+          RESTORED: ${{ steps.packages-cache.outputs.cache-hit }}
+        run: '[ "$RESTORED" = true ] || npm ci'
+        timeout-minutes: 4
       # Keyed as in the sweep's jobs, which don't run on most PRs.
       - name: Runner image version
         id: runner-image
@@ -564,7 +621,7 @@ jobs:
   verify-web:
     name: Verify web (area checks, before and after)
     needs: [plan, verify-shard]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event.schedule == '23 17 * * *') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -585,7 +642,7 @@ jobs:
           VERIFY_RUN: ${{ needs.plan.outputs.verify-run }}
           VERIFY_SHARDS: ${{ needs.plan.outputs.verify-shards }}
           VERIFY_SHARD_RESULT: ${{ needs.verify-shard.result }}
-          VERIFY_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          VERIFY_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           VERIFY_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/verify-ci.mjs summary --dir verify-shards --out verify-report
       - name: Keep the merged report
@@ -598,3 +655,10 @@ jobs:
           # Rerunning a failed shard reruns this job too: without overwrite each attempt added another
           # verify-web-report (run 48749878866 has three), and a download could pick up the failed one.
           overwrite: true
+      - name: Post main's failed checks to Google Chat
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+        run: node scripts/chat-notify.mjs main-checks

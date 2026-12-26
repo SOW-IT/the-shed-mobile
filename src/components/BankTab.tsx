@@ -29,10 +29,9 @@ import {
   measureY,
   type Measurable,
 } from "./ui";
+import { type BankFormMode, openBankForm } from "./bankForm";
 import { Facts } from "@/components/ui";
 import { useRestartHold } from "@/hooks/useRestartHold";
-
-type Mode = "none" | "add" | "edit";
 
 export const BankTab = () => {
   const t = useAppTheme();
@@ -67,7 +66,7 @@ export const BankTab = () => {
     }
   );
 
-  const [mode, setMode] = useState<Mode>("none");
+  const [mode, setMode] = useState<BankFormMode>("none");
   const [editingId, setEditingId] = useState<Id<"savedBankAccounts"> | null>(null);
   const [nameDraft, setNameDraft] = useState("");
   const [bsbDraft, setBsbDraft] = useState("");
@@ -84,6 +83,12 @@ export const BankTab = () => {
   const [cardRefs] = useState(() => new Map<string, Measurable>());
   const [translateYs] = useState(() => new Map<string, Animated.Value>());
   const [prevPositions] = useState(() => new Map<string, number>());
+
+  if (openBankForm(mode, editingId, savedAccounts) !== mode) {
+    setMode("none");
+    setEditingId(null);
+    setError("That bank account was deleted, so your changes weren't saved.");
+  }
 
   const preferred =
     (savedAccounts ?? []).find((a) => a.preferred) ?? (savedAccounts ?? [])[0];

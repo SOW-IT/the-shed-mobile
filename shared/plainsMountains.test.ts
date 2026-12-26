@@ -112,7 +112,7 @@ describe("The Mountains 1 to 3 (guide #862, work item 3)", () => {
     expect(PLAINS.outpost.portals.find((p) => p.to === "mountains1")).toMatchObject({ side: "N", title: "The Mountains 1" });
     expect(PLAINS.ruins3.portals.some((p) => p.to === "mountains1")).toBe(false);
     expect(PLAINS.mountains1.portals.map((p) => p.to)).toEqual(["outpost", "mountains2", "cloudtop"]);
-    expect(PLAINS.mountains2.portals.map((p) => p.to)).toEqual(["mountains1", "mountains3"]);
+    expect(PLAINS.mountains2.portals.map((p) => p.to)).toEqual(["mountains1", "mountains3", "terraces4"]);
     expect(PLAINS.mountains3.portals.map((p) => p.to)).toEqual(["mountains2", "desert1", "caverns1"]);
     expect(PLAINS.mountains3.portals.find((p) => p.to === "desert1")).toMatchObject({ side: "N", title: "The Desert 1" });
     expect(MOUNTAINS.map(recommendedLabel)).toEqual(["Lv. 35-39", "Lv. 39-43", "Lv. 43-47"]);

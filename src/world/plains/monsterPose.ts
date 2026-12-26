@@ -209,6 +209,11 @@ export const movePoseOf = (moveKind: MoveKind | null, windup: number | null, flo
       return dive === "stoop" ? stoopPose(windup, f) : dive === "flutter" ? flutterPose(windup, f) : divePose(windup, f);
     case "breath":
       return lungePose(windup, 0);
+    // The Paper Dragon rears back over its ribbon, then stretches out along it; in its coil it only glides round.
+    case "ribbon":
+      return chargePose(windup, f);
+    case "coil":
+      return { lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 };
     // The lantern keeper leans back as its flame grows, then stands straight and turns with it.
     case "sweep":
       return f > 0 ? { lean: 0, sx: 1, sy: 1, shiftX: 0, lift: 0 } : lungePose(windup, 0);

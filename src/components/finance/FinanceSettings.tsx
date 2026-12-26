@@ -121,6 +121,7 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
   const t = useAppTheme();
   const [year, setYear] = useState(currentYear);
   const access = useFinanceSettingsAccess(year);
+  const otherYear = useFinanceSettingsAccess(year === currentYear ? currentYear + 1 : currentYear);
   const canView = access?.canView === true;
   const editable = access?.canEdit === true;
   const adminsSetStandInFor = access?.adminsSetStandInFor;
@@ -147,15 +148,18 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
     setDelegationTo("");
   };
   if (access === undefined) return <LoadingState />;
+  const yearPicker = <YearPicker currentYear={currentYear} year={year} onChange={changeYear} />;
   if (!canView) {
     return (
-      <EmptyState
-        icon="lock-closed-outline"
-        title="Only the finance team and admins can see the finance settings"
-      />
+      <View style={{ gap: spacing.lg }}>
+        {otherYear?.canView ? yearPicker : null}
+        <EmptyState
+          icon="lock-closed-outline"
+          title="Only the finance team and admins can see the finance settings"
+        />
+      </View>
     );
   }
-  const yearPicker = <YearPicker currentYear={currentYear} year={year} onChange={changeYear} />;
   if (structure === undefined) {
     return (
       <View style={{ gap: spacing.lg }}>
@@ -235,7 +239,19 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
           {(delegations ?? []).length === 0 ? <Muted>No delegations set.</Muted> : null}
           {(delegations ?? []).map((d) => (
             <Row key={d.id}>
-              <Txt style={{ flexGrow: 1 }}>{`${nameOf(d.fromEmail)}  →  ${nameOf(d.toEmail)}`}</Txt>
+              <View style={{ flexGrow: 1, flexShrink: 1 }}>
+                <Txt>{`${nameOf(d.fromEmail)}  →  ${nameOf(d.toEmail)}`}</Txt>
+                {d.awaitingAdmin ? <Muted>On hold until an admin confirms it.</Muted> : null}
+              </View>
+              {d.awaitingAdmin && editable && d.fromEmail !== adminsSetStandInFor ? (
+                <Btn
+                  title="Confirm"
+                  variant="tonal"
+                  onPress={() =>
+                    void run(() => addDelegation({ year, fromEmail: d.fromEmail, toEmail: d.toEmail, confirming: d.id }))
+                  }
+                />
+              ) : null}
               {editable && d.fromEmail !== adminsSetStandInFor ? (
                 <IconButton
                   name="close"
@@ -301,10 +317,13 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
   );
 };
 
-export const FinanceSettingsButton = ({ year }: { year: number }) => {
+/** `nextYearOnly` is for a screen everyone opens: only someone who can see next year's and not this year's gets it. */
+export const FinanceSettingsButton = ({ year, nextYearOnly = false }: { year: number; nextYearOnly?: boolean }) => {
   const router = useRouter();
   const access = useFinanceSettingsAccess(year);
-  if (!access?.canView) return null;
+  // Next year's Finance Head may only see next year's.
+  const nextYear = useFinanceSettingsAccess(access?.canView === false ? year + 1 : undefined);
+  if (!nextYear?.canView && (nextYearOnly || !access?.canView)) return null;
   return (
     <Row>
       <Btn

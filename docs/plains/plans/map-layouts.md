@@ -22,6 +22,7 @@ Top-down and flat, all to one scale. Drawn from `map-layouts/layouts.mjs` by `no
 | [outpost.png](map-layouts/outpost.png) | The Outpost |
 | [mountains.png](map-layouts/mountains.png) | The Mountains 1 to 3 |
 | [desert.png](map-layouts/desert.png) | The Desert 1 to 3 |
+| [terraces.png](map-layouts/terraces.png) | The Blossom Terraces 1 to 4, added with that area |
 | [world-map.png](map-layouts/world-map.png) | The World map: today's strip beside the proposed island |
 
 ![Today's map beside the 21 proposed](map-layouts/overview.png)

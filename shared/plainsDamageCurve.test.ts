@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { acceptClaim, basicDps, GIANT_SNAIL_KIND, HUNTING_MAPS, isBossKind, isMiniKind, mapMonsterKinds, MONSTERS, MONSTERS_BEFORE, PLAINS, treePower, type MonsterKind } from "./plains";
+import { acceptClaim, basicDps, GIANT_SNAIL_KIND, HUNTING_MAPS, isBossKind, isMiniKind, mapMonsterKinds, MONSTERS, MONSTERS_BEFORE, PLAINS, treePower, type MiniKind, type MonsterKind } from "./plains";
 import { isIdolArm, isLastBoss } from "./plainsDungeon";
 import { BARE, GEAR, GEAR_IDS, killExpShare, swordDamage, WEAPONS_BEFORE, type GearId, type GearSpec } from "./plainsGear";
 import { basicShareOf, critChanceOf, critMultiplierOf, JOB_IDS, JOB_MIN_LEVEL, type Job } from "./plainsJobs";
@@ -37,7 +37,7 @@ const basicHit = (level: number, build: Build) => {
 /** Each class's basic hits on the lobster at Lv. 30 (2.2, 2.2, 2.4 and 1.7 before the stronger weapons of 23 Dec 2026). */
 const LOBSTER_HITS = { mage: 2.1, archer: 2.1, rogue: 2.3, warrior: 1.6 };
 /** Every monster's HP as it was on 23 Dec 2026, before the weapons got stronger (Daniel: "let monster stay the same"). */
-const HP_ON_23_DEC: Partial<Record<MonsterKind, number>> = {
+const HP_ON_23_DEC: Partial<Record<Exclude<MonsterKind, MiniKind>, number>> = {
   "green-snail": 24, "blue-snail": 58, "red-snail": 109, stump: 191, mushroom: 341, slime: 455,
   "horned-mushroom": 558, "blue-slime": 798, monkey: 1096, snake: 1470, crab: 670, pig: 837, "ribboned-pig": 954,
   lobster: 1141, deer: 1626, boar: 2295, hawk: 1698, bull: 3927, "giant-snail": 2027, "giant-monkey": 16817,
@@ -49,7 +49,7 @@ const HP_ON_23_DEC: Partial<Record<MonsterKind, number>> = {
   "clockwork-porter": 138706, "fuse-sprite": 147525, "runaway-engine": 751825,
   "cloud-lamb": 122965, "sky-ray": 133445, thunderhead: 147525,
   // The Terraces' came after, on the same curve.
-  "blossom-hare": 7485, "stray-kite": 7958, "lantern-keeper": 8484, "drum-panda": 9124, "tile-gecko": 10209, "petal-mantis": 12225,
+  "blossom-hare": 7485, "stray-kite": 7958, "lantern-keeper": 8484, "drum-panda": 9124, "tile-gecko": 10209, "petal-mantis": 12225, "paper-dragon": 84995,
 };
 const fightHit = (level: number, build: Build) => basicHit(level, build) * treePower(level);
 
@@ -138,7 +138,7 @@ describe("basic hits to kill a monster around your level", () => {
       return Math.ceil(hp / (((min + max) / 2) * treePower(level)) - 0.01);
     };
     const bosses = (Object.keys(MONSTERS) as MonsterKind[]).filter((kind) => isBossKind(kind) && kind !== GIANT_SNAIL_KIND && !isLastBoss(kind) && !isIdolArm(kind));
-    expect(Object.fromEntries(bosses.map((boss) => [boss, hits(boss)]))).toEqual({ "giant-monkey": 100, "giant-bull": 86, "golem-king": 64, "great-yeti": 48, "sand-wyrm": 50, "crystal-spider": 50, "runaway-engine": 42 });
+    expect(Object.fromEntries(bosses.map((boss) => [boss, hits(boss)]))).toEqual({ "giant-monkey": 100, "giant-bull": 86, "golem-king": 64, "great-yeti": 48, "sand-wyrm": 50, "crystal-spider": 50, "runaway-engine": 42, "paper-dragon": 53 });
   });
 
   test("the Sand Wyrm at Lv. 63 on basic attacks that all land: 25 to 65 seconds alone, about 9 for a party of one of each class (30 to 75 and 12 until the stronger weapons of 23 Dec 2026)", () => {

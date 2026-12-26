@@ -236,6 +236,7 @@ export default function RequestsScreen() {
                 ? `No role or department is assigned to ${me.email} for ${me.year} yet. Ask an admin (Data and IT or Human Resources) to set you up.`
                 : staffOnlyMessage("Reimbursement", me)}
             </Muted>
+            <FinanceSettingsButton year={me.year} />
             <Row>
               <Btn title="Sign out" variant="ghost" onPress={() => void signOut()} />
             </Row>

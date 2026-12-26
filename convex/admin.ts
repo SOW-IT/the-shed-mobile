@@ -1,4 +1,4 @@
-import { ConvexError, v } from "convex/values";
+import { ConvexError, type Infer, v } from "convex/values";
 import { personaInDepartment } from "../shared/actingAs";
 import type { Audience } from "../shared/announcements";
 import { ACTIVITY_EMAIL_LIMIT } from "../shared/userActivity";
@@ -48,6 +48,7 @@ import {
   actAsEmails,
   assertManagedYear,
   assignableRoleRows,
+  changeDirector,
   currentStaffYear,
   DELEGATION_QUERY_LIMIT,
   findProfileForYear,
@@ -64,10 +65,10 @@ import {
   requireEmail,
   resolveStaffIdentity,
   rolesOf,
-  setCachedDirectorEmail,
 } from "./model";
 import { staffSearchText, yearSearchContext } from "./orgSearch";
 import { hasSignedIn } from "./presence";
+import { yearsNow } from "./staffYear";
 import {
   attachMember,
   isAssigned,
@@ -92,11 +93,9 @@ const syncDirectorCacheAfterProfileChange = async (
   previous: Doc<"staffProfiles"> | null,
 ) => {
   const wasDirector = previous ? rolesOf(previous).includes(DIRECTOR) : false;
-  if (nowDirector) {
-    await setCachedDirectorEmail(ctx, year, email);
-  } else if (wasDirector) {
-    await setCachedDirectorEmail(ctx, year, "");
-  }
+  if (!nowDirector && !wasDirector) return;
+  const before = (await getYearSettings(ctx, year))?.directorEmail ?? (wasDirector ? email : undefined);
+  await changeDirector(ctx, year, before, nowDirector ? email : undefined);
 };
 
 const setLeaver = async (
@@ -558,12 +557,37 @@ const assertChaplaincyExists = async (ctx: MutationCtx, year: number) => {
   }
 };
 
+// What the admin chose for the new Director's existing stand-ins, as they were shown: any other, or one that is
+// for someone else by now, stays on hold.
+const standInChoice = v.object({
+  keep: v.boolean(),
+  shown: v.array(v.object({ id: v.id("approverDelegations"), toEmail: v.string() })),
+});
+type StandInChoice = Infer<typeof standInChoice>;
+
+const settleStandIns = async (
+  ctx: MutationCtx,
+  year: number,
+  email: string,
+  { keep, shown }: StandInChoice,
+) => {
+  for (const { id, toEmail } of shown) {
+    const row = await ctx.db.get("approverDelegations", id);
+    if (!row?.awaitingAdmin || row.year !== year || row.fromEmail !== email || row.toEmail !== toEmail) continue;
+    // As when confirming in Finance settings, a stand-in needs a profile that year.
+    if (keep && !(await getProfile(ctx, toEmail, year))) continue;
+    if (keep) await ctx.db.patch("approverDelegations", id, { awaitingAdmin: undefined });
+    else await ctx.db.delete("approverDelegations", id);
+  }
+};
+
 const saveStaffProfile = async (
   ctx: MutationCtx,
   existing: Doc<"staffProfiles"> | null,
   email: string,
   year: number,
   assignments: Assignment[],
+  standIns: StandInChoice | undefined,
 ): Promise<Id<"staffProfiles">> => {
   await clearBudgetManagerIfNotFinance(ctx, year, email, assignments);
   await setLeaver(ctx, year, email, false);
@@ -581,6 +605,7 @@ const saveStaffProfile = async (
     assignments.some((a) => a.role === DIRECTOR),
     existing,
   );
+  if (standIns) await settleStandIns(ctx, year, email, standIns);
   return profileId;
 };
 
@@ -602,6 +627,8 @@ export const setStaffProfile = mutation({
         }),
       ),
     ),
+    // Left out by released apps: a new Director's stand-ins then wait in Finance settings.
+    standIns: v.optional(standInChoice),
   },
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
@@ -677,6 +704,7 @@ export const setStaffProfile = mutation({
         email,
         args.year,
         assignments,
+        args.standIns,
       );
     }
 
@@ -730,7 +758,7 @@ export const setStaffProfile = mutation({
       assignmentFor(role, { department, university }),
     );
     const assignments = mergeWithPreservedHeads(existing, submitted);
-    return await saveStaffProfile(ctx, existing, email, args.year, assignments);
+    return await saveStaffProfile(ctx, existing, email, args.year, assignments, args.standIns);
   },
 });
 
@@ -778,7 +806,7 @@ export const removeStaffProfile = mutation({
       });
     }
     if (wasDirector) {
-      await setCachedDirectorEmail(ctx, args.year, "");
+      await changeDirector(ctx, args.year, email, undefined);
     }
     const yearDepartments = await ctx.db
       .query("departments")
@@ -1404,7 +1432,9 @@ export const people = query({
         departments: string[];
       }
     >();
-    const directory = await ctx.db.query("directoryUsers").take(4000);
+    // Next year's Finance Head, before they're on staff, sees only that year's people.
+    const onStaff = (await optionalProfile(ctx)) !== null;
+    const directory = onStaff ? await ctx.db.query("directoryUsers").take(4000) : [];
     for (const user of directory) {
       byEmail.set(user.email, {
         email: user.email,
@@ -1413,7 +1443,7 @@ export const people = query({
         departments: [],
       });
     }
-    const users = await ctx.db.query("users").take(1000);
+    const users = onStaff ? await ctx.db.query("users").take(1000) : [];
     for (const user of users) {
       if (!user.email || !isOrgEmail(user.email)) continue;
       const existing = byEmail.get(user.email);
@@ -1575,15 +1605,16 @@ const financeHeadEmail = async (
     ?.headEmail;
 
 // Only admins and the Finance Head themselves change Finance settings; a delegate sees them.
-const canEditFinanceSettings = async (
+export const canEditFinanceSettings = async (
   ctx: QueryCtx,
   year: number,
 ): Promise<boolean> => {
-  await requireEmail(ctx);
+  const email = await requireEmail(ctx);
   const caller = await optionalProfile(ctx);
-  if (!caller) return false;
-  if (await isAdminProfile(ctx, caller.profile)) return true;
-  return (await financeHeadEmail(ctx, year)) === caller.email;
+  if (caller && (await isAdminProfile(ctx, caller.profile))) return true;
+  if ((await financeHeadEmail(ctx, year)) !== email) return false;
+  // Next year's Finance Head may not be on staff yet this year.
+  return caller !== null || (year > (await yearsNow(ctx)).staffYear && (await getProfile(ctx, email, year)) !== null);
 };
 
 // The Director a year's stand-ins are for: that year's, or the year before's until it has one.
@@ -1849,12 +1880,19 @@ export const listDelegations = query({
       id: r._id,
       fromEmail: r.fromEmail,
       toEmail: r.toEmail,
+      awaitingAdmin: r.awaitingAdmin === true,
     }));
   },
 });
 
 export const addDelegation = mutation({
-  args: { year: v.number(), fromEmail: v.string(), toEmail: v.string() },
+  args: {
+    year: v.number(),
+    fromEmail: v.string(),
+    toEmail: v.string(),
+    // The one on hold that the caller is confirming: if it has gone, nothing is added in its place.
+    confirming: v.optional(v.id("approverDelegations")),
+  },
   handler: async (ctx, args) => {
     await requireFinanceSettingsEditor(ctx, args.year, "set delegations");
     assertManagedYear(args.year);
@@ -1882,7 +1920,14 @@ export const addDelegation = mutation({
           .eq("toEmail", toEmail),
       )
       .unique();
-    if (existing) return existing._id;
+    if (args.confirming && existing?._id !== args.confirming) {
+      throw new ConvexError("That stand-in has been removed, so there's nothing to confirm.");
+    }
+    if (existing) {
+      // Adding one that's on hold confirms it. Only an admin gets this far for the Director.
+      if (existing.awaitingAdmin) await ctx.db.patch("approverDelegations", existing._id, { awaitingAdmin: undefined });
+      return existing._id;
+    }
     return await ctx.db.insert("approverDelegations", {
       year: args.year,
       fromEmail,
@@ -1906,6 +1951,7 @@ export const removeDelegation = mutation({
 
 const copyYearData = async (ctx: MutationCtx, from: number, to: number) => {
   if (from === to) throw new ConvexError("from and to must differ.");
+  const directorBefore = (await getApprovers(ctx, to, "")).directorEmail;
   const counts = {
     divisions: 0,
     departments: 0,
@@ -2071,7 +2117,7 @@ const copyYearData = async (ctx: MutationCtx, from: number, to: number) => {
     }
   }
 
-  let directorEmail = "";
+  let directorEmail: string | undefined;
   for await (const profile of ctx.db
     .query("staffProfiles")
     .withIndex("by_year", (q) => q.eq("year", to))) {
@@ -2080,17 +2126,11 @@ const copyYearData = async (ctx: MutationCtx, from: number, to: number) => {
       break;
     }
   }
-  const toSettings = await getYearSettings(ctx, to);
-  const completion = {
+  const toSettingsId = await changeDirector(ctx, to, directorBefore, directorEmail);
+  await ctx.db.patch("yearSettings", toSettingsId, {
     rolloverCopiedFrom: from,
     rolloverCompletedAt: Date.now(),
-    directorEmail,
-  };
-  if (toSettings) {
-    await ctx.db.patch("yearSettings", toSettings._id, completion);
-  } else {
-    await ctx.db.insert("yearSettings", { year: to, ...completion });
-  }
+  });
 
   await settleTeamsAfterCopy(ctx, to);
   return counts;

@@ -11,13 +11,16 @@ export type OrgSearchResult = OrgSearch["results"][number];
 export function OrgSearchResults({
   found,
   onOpen,
+  everyYear,
 }: {
   found: OrgSearch;
   onOpen: (result: OrgSearchResult) => void;
+  /** False signed out, where only this staff year is searched. */
+  everyYear: boolean;
 }) {
   const t = useAppTheme();
   if (found.results.length === 0) {
-    return <NoMatches message="Nobody matches that search in any year." />;
+    return <NoMatches message={everyYear ? "Nobody matches that search in any year." : "Nobody matches that search."} />;
   }
   return (
     <View style={styles.list}>

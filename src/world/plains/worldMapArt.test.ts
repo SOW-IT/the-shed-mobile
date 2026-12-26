@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { CLOUDS, COMPASS, keepOut, onLand, placeDecor, random, regionAt, tunnelsOf, worldMapSvg } from "./worldMapArt";
 import { PLAINS } from "../../../shared/plains";
 import { MAX_SCALE, MIN_SCALE, regionTitleBox, regionTitlesFar, spotBoxes } from "./worldMapView";
-import { HEIGHT, isAloft, isUnderground, LOCKED_SPOTS, type MapPlace, METRO_PANEL, REGIONS, regionOf, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, UNDERGROUND, WIDTH } from "./worldMapLayout";
+import { HEIGHT, ISLAND_RIGHT, isAloft, isUnderground, LOCKED_SPOTS, type MapPlace, METRO_PANEL, REGIONS, regionOf, SPOT_ABOVE, SPOT_BELOW, SPOT_HALF_WIDTH, SPOTS, UNDERGROUND, WIDTH } from "./worldMapLayout";
 
 const REDRAW = "run `node scripts/world-map-art.mjs` and commit the SVG and PNG it writes";
 const places = Object.keys(SPOTS) as MapPlace[];
@@ -62,8 +62,8 @@ describe("the World map's art", () => {
   test("it is one island: sea along every edge of the board, in the north-west, and in the bay between the Desert and the Forest", () => {
     for (let x = 0; x <= WIDTH; x += 5) for (const y of [0, 4, HEIGHT - 4, HEIGHT]) expect(onLand({ x, y }), `${x}, ${y}`).toBe(false);
     for (let y = 0; y <= HEIGHT; y += 5) for (const x of [0, 4, WIDTH - 4, WIDTH]) expect(onLand({ x, y }), `${x}, ${y}`).toBe(false);
-    expect(onLand({ x: 150, y: 100 })).toBe(false);
-    expect(onLand({ x: 700, y: 398 })).toBe(false);
+    expect(onLand({ x: 150 + ISLAND_RIGHT, y: 100 })).toBe(false);
+    expect(onLand({ x: 700 + ISLAND_RIGHT, y: 398 })).toBe(false);
   });
 
   test("every spot stands on its own region's ground", () => {

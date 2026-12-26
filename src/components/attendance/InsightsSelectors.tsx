@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
     padding: 4,
     borderRadius: radius.md,
   },
-  periodCell: { flex: 1, minHeight: 42 },
+  periodCell: { flex: 1, minHeight: 44 },
   periodButton: {
     alignItems: "center",
     justifyContent: "center",

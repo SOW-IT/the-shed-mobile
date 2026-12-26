@@ -44,7 +44,7 @@ const WAREHOUSE_TABLES = {
     i("rolloverCopiedFrom"),
     t("rolloverCompletedAt"),
   ],
-  approverDelegations: [i("year"), s("fromEmail"), s("toEmail")],
+  approverDelegations: [i("year"), s("fromEmail"), s("toEmail"), b("awaitingAdmin")],
   leavers: [i("year"), s("email")],
   savedBankAccounts: [
     s("email"),

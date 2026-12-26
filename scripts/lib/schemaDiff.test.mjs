@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { schemaAdditions, schemaReach, standIns, tableUsers } from "./schemaDiff.mjs";
-import { classify, readFeatureMap, SWEEP_TOOLING } from "./verifyPlan.mjs";
+import { classify, deletedUnmapped, planVerification, readFeatureMap, SWEEP_TOOLING } from "./verifyPlan.mjs";
 import { VERIFY_TOOLING } from "./verifyCi.mjs";
 
 const string = { kind: "string", args: [] };
@@ -116,6 +116,34 @@ describe("this repository's schema", () => {
   });
 });
 
+describe("changedAgainst, between two commits", () => {
+  test("a deleted file no rule matches is left out, but a Convex one runs everything", () => {
+    const repo = mkdtempSync(join(tmpdir(), "changed-against-"));
+    try {
+      const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: repo, encoding: "utf8" }).trim();
+      git("init", "-q");
+      for (const folder of ["convex", "src"]) mkdirSync(join(repo, folder));
+      for (const file of ["convex/gone.ts", "src/gone.ts", "src/cats.ts"]) writeFileSync(join(repo, file), "1");
+      git("add", ".");
+      git("commit", "-q", "-m", "x");
+      const base = git("rev-parse", "HEAD");
+      git("rm", "-q", "convex/gone.ts", "src/gone.ts");
+      git("commit", "-q", "-m", "y");
+      const code = `import { changedAgainst } from ${JSON.stringify(new URL("./diffFiles.mjs", import.meta.url).href)};
+        const [base, map] = JSON.parse(process.argv[1]);
+        console.log(JSON.stringify(changedAgainst(base, map)));`;
+      const map = { static: [], core: ["src/theme.ts"], smoke: ["/"], fullOnlyRoutes: [], areas: { cats: { files: ["src/cats.ts"], routes: ["/cats"] } } };
+      const result = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", code, JSON.stringify([base, map])], { cwd: repo, encoding: "utf8" }));
+      expect(result.files).toEqual(["convex/gone.ts"]);
+      expect(planVerification({ changed: result.files, map: result.map })).toMatchObject({ tier: "full", reasons: ["core: convex/gone.ts"] });
+      // One that still has a rule is planned by it.
+      expect(deletedUnmapped(["src/cats.ts", "src/gone.ts", "convex/gone.ts", "convex/gone.json"], map)).toEqual({ left: ["src/gone.ts", "convex/gone.json"], convex: ["convex/gone.ts"] });
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("planFiles, between two commits", () => {
   const SCHEMA = `import { authTables } from "@convex-dev/auth/server";
 import { defineSchema, defineTable } from "convex/server";
@@ -173,6 +201,7 @@ export default defineSchema({
     ["the auth tables moved", [withoutAuth, withAuthLast], /authTables was added, removed or moved/],
     ["the auth tables removed beside an addition", [withoutAuth, addsAge], /authTables was added, removed or moved/],
     ["the auth tables moved beside an addition", [withoutAuth, withAuthLast, addsAge], /authTables was added, removed or moved/],
+    ["the auth tables spread twice beside an addition", [withAuthLast, addsAge], /authTables is used in a way that can't be compared/],
     ["another spread in their place", [["...authTables", "...moreTables"], ['import { v }', 'import { moreTables } from "./tables";\nimport { v }']], /authTables was added, removed or moved/],
     ["a spread from the package that has no stand-in", [["...authTables", "...otherTables"], ["{ authTables }", "{ otherTables }"]], /could not be compared/],
     ["only some of the auth tables", [["...authTables", '...Object.fromEntries(Object.entries(authTables).filter(([name]) => name !== "users"))'], addsAge], /can't be compared/],

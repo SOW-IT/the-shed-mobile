@@ -8,6 +8,126 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.326] - 2026-12-26
+
+### Changed
+- **Evener CI jobs.** Two slow Plains checks were counted as quick, so they could land in one job and hold a pull request up by over a minute.
+
+## [2.17.325] - 2026-12-26
+
+### Changed
+- **Faster CI for a pull request.** Browser checks are dealt into more, shorter jobs, so a Plains change's should end in about five minutes instead of seven to nine. Every job starts from the installed packages, which each release used to throw away.
+
+## [2.17.324] - 2026-12-26
+
+### Fixed
+- **Doubles no longer gets stuck when you make 2048.** On a phone, "Keep going" and "Finish here" often did nothing, because the board took the touch if your finger moved at all. The question then came back each time you opened the game. "End run" and "Keep playing" had the same fault. All four now work, and a board that was stuck carries on from where it was.
+
+## [2.17.323] - 2026-12-26
+
+### Added
+- **The Blossom Terraces.** Four new maps for Lv. 34 to 42, through the new west gate of The Outpost: a spring morning at the bottom of the hill, a lantern festival at night on top. They have six new monsters with drops of their own, a mini boss on each of the first three maps, the Paper Dragon on the last, and twelve quests. Another gate at the top leads on to The Mountains 2, and all four are on the World map.
+
+### Changed
+- The World map is a little wider, with The Blossom Terraces in the sea west of The Outpost.
+
+## [2.17.322] - 2026-12-26
+
+### Fixed
+- **Names in People and Churches.** Without a staff role, a name no longer looks like a button that only leads to a "Staff only" page.
+- **Skill paths in the Plains.** Choosing a path says Wilfred can switch it for coins, not that the other one locks for good. In his Class tab, long skill names show in full, and the text says which reset opens the other path.
+
+## [2.17.321] - 2026-12-26
+
+### Changed
+- For developers: each job of the full screen sweep splits its screens evenly between two pages, so it finishes sooner.
+
+## [2.17.320] - 2026-12-26
+
+### Fixed
+- **Grievances stay with the account that raised them.** Each one now records its account, so it and its updates follow someone's own email change, and deleting the account deletes it.
+
+## [2.17.319] - 2026-12-26
+
+### Changed
+- For developers: a change to shared code runs a few of the Plains checks instead of all 76, in shorter jobs. Every web check runs on `main` once a day and posts to Google Chat when one fails.
+- For developers: a change to only the backend's schedule opens two screens instead of every screen and check.
+
+## [2.17.318] - 2026-12-26
+
+### Fixed
+- **Signing out resets the People screen.** The search box, the team and campus filters and the chosen year all go back to how the screen first opens. Signing in resets them too.
+
+## [2.17.317] - 2026-12-26
+
+### Fixed
+- **The check of the Warrior's Aftershock no longer fails by chance.** Its own mid-air picture stopped the page drawing, on a busy machine for longer than the second ring shows. It now looks for the rings before it takes any picture of the leap.
+
+## [2.17.316] - 2026-12-26
+
+### Fixed
+- **Two Metro checks no longer mistake a trip through a gate for a knock off it.** Nothing in the app changes.
+
+## [2.17.315] - 2026-12-26
+
+### Changed
+- **The Blossom Terraces' bosses are built.** A mini boss for each of its first three maps, and its final boss, the Paper Dragon. The area is still closed.
+
+## [2.17.314] - 2026-12-26
+
+### Changed
+- **You can see this staff year's org chart without signing in.** People, where the app opens signed out, shows names, photos and roles, and you can search them. Opening someone's profile, Churches and other years still need you to sign in, and no emails are shown.
+
+## [2.17.313] - 2026-12-26
+
+### Fixed
+- **Bank details no longer get stuck.** If you were editing a bank account and it was deleted on another device, you couldn't edit or add any account until you left the page.
+
+## [2.17.312] - 2026-12-26
+
+### Added
+- **Keep or remove a new Director's stand-ins.** When an admin sets a new Director who already has stand-ins in Finance settings, they choose to keep or remove them before saving. Until an admin confirms them, those stand-ins are on hold, and Finance settings says so with a Confirm button.
+
+### Fixed
+- **Next year's Finance Head can get started early.** They can open and change next year's Finance settings before they're on staff this year. Before, the page was closed to them until the new staff year.
+- **Org Chart search opens on the person you picked.** Picking someone while the page is still loading now goes to them. Before, the choice could be lost.
+
+## [2.17.311] - 2026-12-26
+
+### Changed
+- **A pull request that changes the shared test data is checked in less
+  machine time.** Its screens open from a built copy of the app instead of the
+  development server.
+
+### Fixed
+- **Deleting a Convex file together with its rule in the feature map runs
+  every check.** It could leave nothing to run, though some checks call Convex
+  functions by name.
+
+## [2.17.310] - 2026-12-26
+
+### Fixed
+- Insights: picking another year or campus for a TWIG or PPN shows your choice and a loading sign straight away, instead of leaving the old numbers up.
+- Insights on the web: moving between the tabs no longer forgets the year, campus or term you picked.
+
+## [2.17.309] - 2026-12-26
+
+### Fixed
+- For developers: the tests that guard the CI setup run again. Vitest had been skipping their file.
+
+## [2.17.308] - 2026-12-26
+
+### Fixed
+- Insights: screen readers now read everything on a person's row, such as their campus, how often they came and any absence warning, not only their name.
+- Insights: a year with no campus leaders listed no longer says that every campus leader came to its TWIGs.
+- Insights: opening an earlier TWIG that everyone came to now says so.
+- Insights: the filter and sort buttons are easier to tap.
+
+## [2.17.307] - 2026-12-26
+
+### Fixed
+- For developers: the game-over check no longer fails now and then because the Games list moved while it was tapping a game.
+
 ## [2.17.306] - 2026-12-26
 
 ### Added

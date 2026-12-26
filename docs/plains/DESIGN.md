@@ -3085,6 +3085,31 @@ choices behind it and the ones left for Daniel.
 - **Older apps**: their bundle has no `cloudtop`, so The Mountains 1's new gate isn't drawn for them. Standing on
   it shows the travel ring and goes nowhere, as The Desert 3's stairs do.
 
+## The Blossom Terraces as built (26 Dec 2026, `feat/plains-terraces-1-maps` to `feat/plains-terraces-4-open`)
+
+Four maps for Lv. 34 to 42, a hillside beside The Mountains 1 and 2. `docs/plains/plans/new-area.md` has the design
+Daniel approved, its pictures, and the build in four PRs. The last one opens the area:
+
+- **The ways in and out**: a gate on The Outpost's west side to The Terraces 1's east side, and one on The Terraces 4's
+  east side to The Mountains 2's west side. As at The Outpost's other gates, anyone may walk in at any level. Teleport
+  takes you to each map from its first level (34, 36, 38 and 40).
+- **Rounds**: The Terraces 1 and 4 went from 3 to 4, so an app from while the area was closed is told to update there.
+  The Outpost and The Mountains 2 keep theirs: a new gate has never raised one, as an older app plays on around it.
+- **The Terraces 1's signpost** moved three units along the road, so the new gate isn't on top of it.
+- **The closed list** (`shared/closedPlaces.ts`) is empty. What it does is still tested, with a map put on it by the tests.
+- **On the World map** (`worldMapLayout.ts`) the board is 90 wider and everything older moved 90 right (`ISLAND_RIGHT`).
+  The Terraces are an island of their own west of The Outpost, with pink trees. The spots are a little off the design
+  picture's, so no name covers another. The dotted way on to The Mountains 2 comes in from the west; over the north, as
+  drawn in the picture, it would run through The Cloudtop and the names round it.
+- **The Quests list** puts the area between The Ruins and The Mountains, by level (`questMaps.ts`), though its maps come
+  last in `PLAINS_MAPS`.
+- **Warnings** keep 3 to 1 on all four grounds, by the tones `plains-mood.mjs` measures from the lit pictures
+  (`scripts/lib/plainsMoodGrounds.json`, `moodLight.test.ts`).
+- **Music**: The Highlands' theme and boss theme, until it has its own.
+- **Older apps**: their bundle has no `terraces1` to `terraces4`, so neither new gate is drawn for them. Standing on one
+  shows the travel ring and goes nowhere, as at The Mountains 1's gate to The Cloudtop. A friend who is there shows as
+  "Elsewhere" (`olderApp.test.ts`).
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

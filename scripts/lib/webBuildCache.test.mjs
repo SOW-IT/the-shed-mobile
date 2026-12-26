@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { forgetAppConfig, packagesKey } from "./webBuildCache.mjs";
+import { forgetAppConfig, installedKey, packagesKey } from "./webBuildCache.mjs";
 
 const cacheWith = (entries) => {
   const tmp = mkdtempSync(join(tmpdir(), "web-build-cache-"));
@@ -13,6 +13,19 @@ const cacheWith = (entries) => {
   }
   return tmp;
 };
+
+describe("installedKey", () => {
+  const lock = JSON.stringify({ version: "2.0.0", packages: { "": { version: "2.0.0", dependencies: { globals: "^14.0.0" } } } });
+  const manifest = (version, globals) => JSON.stringify({ version, dependencies: { globals } });
+
+  test("a release keeps the installed packages", () => {
+    expect(installedKey(lock, manifest("2.0.1", "^14.0.0"))).toBe(installedKey(lock, manifest("2.0.0", "^14.0.0")));
+  });
+
+  test("a package.json change without its lockfile change starts from nothing, so npm ci refuses it", () => {
+    expect(installedKey(lock, manifest("2.0.0", "^16.0.0"))).not.toBe(installedKey(lock, manifest("2.0.0", "^14.0.0")));
+  });
+});
 
 describe("which caches a commit may use", () => {
   const lock = (version, react) => JSON.stringify({ name: "app", version, packages: { "": { version, dependencies: { react } }, "node_modules/react": { version: react } } });

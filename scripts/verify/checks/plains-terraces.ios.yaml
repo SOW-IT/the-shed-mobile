@@ -1,7 +1,7 @@
 appId: au.org.sow.theshed
 ---
 # The Blossom Terraces on a phone (docs/plains/plans/new-area.md, the build, PR 1): all four maps as they are drawn.
-# No gate leads there yet and Maestro can't walk (inside a Plains map it finds nothing on iOS), so the check signs in as
+# Maestro can't walk (inside a Plains map it finds nothing on iOS), so the check signs in as
 # four seeded Lv. 43 Warriors in turn (people 601 to 604, TERRACES_IOS_PEOPLE in scripts/lib/sweepSeedData.mjs; the e2e
 # secret is verify.mjs's own), one last seen in each map, and the World puts each back there. Each signs out from its
 # map, so the World keeps it there for the next run; then the admin signs in again, as the next check expects.

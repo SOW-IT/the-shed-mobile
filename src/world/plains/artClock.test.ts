@@ -125,6 +125,22 @@ describe("the clock another player in a crowd is drawn at", () => {
     expect(redraws(BIG_CROWD)).toBeLessThan(160);
   });
 
+  test("as a sixth other player comes, nobody's pose steps back", () => {
+    for (const id of ["a", "b", "c", "d"]) {
+      for (let came = 5000; came < 5128; came++) {
+        let shown = crowdPose(walker(id), came, BIG_CROWD - 1);
+        for (let now = came + 5; now < came + 200; now += 5) {
+          const next = crowdPose(walker(id), now, BIG_CROWD);
+          if (samePose(shown, next)) continue;
+          expect(next.now).toBeGreaterThan(shown.now);
+          expect(now - next.now).toBeLessThan(64);
+          shown = next;
+        }
+        expect(shown.now).toBeGreaterThan(came);
+      }
+    }
+  });
+
   test("someone standing in a crowd turns at once", () => {
     expect(samePose(crowdPose(fighter({ heading: 0 }), 5000, BIG_CROWD), crowdPose(fighter({ heading: 1 }), 5000, BIG_CROWD))).toBe(false);
   });

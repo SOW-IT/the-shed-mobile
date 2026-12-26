@@ -47,7 +47,9 @@ import {
   roleTitlesFrom,
   staffLinkId,
 } from "./model";
-import { yearsNow } from "./staffYear";
+import { canEditFinanceSettings } from "./admin";
+import { orgChartProfiles } from "./orgSearch";
+import { publicStaffYear, yearsNow } from "./staffYear";
 import { photoUrl } from "./photo";
 import { teamsFor } from "./teamJobs";
 
@@ -259,28 +261,17 @@ async function divisionYears(ctx: QueryCtx): Promise<number[]> {
 }
 
 export const orgChart = query({
-  args: { year: v.optional(v.number()) },
+  // A signed-out screen says so: the app keeps answers by what was asked, so it never gets back one from before signing out.
+  args: { year: v.optional(v.number()), signedOut: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
-    const { staffYear: thisYear } = await yearsNow(ctx);
+    // Signed out, anyone sees this staff year's chart, whichever year they ask for.
+    const signedIn = !args.signedOut && (await isSignedIn(ctx));
+    const thisYear = signedIn ? (await yearsNow(ctx)).staffYear : await publicStaffYear(ctx);
     const nextYear = thisYear + 1;
-    // Signed out the screen shows its sign-in prompt. Released apps read the chart's fields, so it's empty, not null.
-    if (!(await isSignedIn(ctx))) {
-      return {
-        year: thisYear,
-        availableYears: [thisYear],
-        nextYear: null,
-        roleTitles: {},
-        director: null,
-        staff: [],
-        divisions: [],
-        universities: [],
-      };
-    }
-
-    const caller = await optionalProfile(ctx);
+    const caller = signedIn ? await optionalProfile(ctx) : null;
     const canSeeNextYear = await viewsAsAdmin(ctx, caller);
 
-    const requestedYear = args.year ?? thisYear;
+    const requestedYear = (signedIn ? args.year : undefined) ?? thisYear;
     const year =
       requestedYear > thisYear &&
       !(canSeeNextYear && requestedYear === nextYear)
@@ -288,7 +279,7 @@ export const orgChart = query({
         : requestedYear;
 
     const availableYears = [
-      ...new Set([...(await divisionYears(ctx)), thisYear, year]),
+      ...new Set([...(signedIn ? await divisionYears(ctx) : []), thisYear, year]),
     ]
       .filter((y) => y <= thisYear || (canSeeNextYear && y === nextYear))
       .sort((a, b) => b - a);
@@ -305,15 +296,13 @@ export const orgChart = query({
       .query("universities")
       .withIndex("by_year_and_name", (q) => q.eq("year", year))
       .take(200);
-    const profiles = await ctx.db
-      .query("staffProfiles")
-      .withIndex("by_year", (q) => q.eq("year", year))
-      .take(1000);
+    const profiles = await orgChartProfiles(ctx, year);
     const titles = await roleTitlesForYear(ctx, year);
     const titled = (role: string) => roleTitle(role, titles);
 
     const nameByEmail: Record<string, string | null> = {};
     const photoByEmail: Record<string, string | null> = {};
+    const accountIdByEmail = new Map<string, string | undefined>();
     for (const profile of profiles) {
       const user = await ctx.db
         .query("users")
@@ -323,6 +312,7 @@ export const orgChart = query({
         .query("directoryUsers")
         .withIndex("by_email", (q) => q.eq("email", profile.email))
         .first();
+      accountIdByEmail.set(profile.email, user?._id ?? dir?._id);
       nameByEmail[profile.email] =
         user?.name ?? dir?.name ?? profile.name ?? null;
       photoByEmail[profile.email] = await photoUrl(ctx, user, dir);
@@ -332,7 +322,8 @@ export const orgChart = query({
     if (!caller) {
       const heads = [...divisions, ...departments].flatMap((d) => (d.headEmail ? [d.headEmail] : []));
       for (const email of new Set([...profiles.map((p) => p.email), ...heads])) {
-        linkByEmail.set(email, (await staffLinkId(ctx, email)) ?? `staff-${linkByEmail.size + 1}`);
+        const link = accountIdByEmail.get(email) ?? (await staffLinkId(ctx, email));
+        linkByEmail.set(email, link ?? `staff-${linkByEmail.size + 1}`);
       }
     }
     const person = (email: string, role?: string) => ({
@@ -377,10 +368,11 @@ export const orgChart = query({
           p.email !== directorEmail
         );
       })
+      // Signed out, the order goes by the names shown: it mustn't say where an email comes in the alphabet.
       .sort((a, b) =>
-        (nameByEmail[a.email] ?? a.email).localeCompare(
-          nameByEmail[b.email] ?? b.email,
-        ),
+        signedIn
+          ? (nameByEmail[a.email] ?? a.email).localeCompare(nameByEmail[b.email] ?? b.email)
+          : nameWithoutEmail(nameByEmail[a.email]).localeCompare(nameWithoutEmail(nameByEmail[b.email])),
       )
       .map((p) => person(p.email, rolesFor(p).map(titled).join(", ")));
 
@@ -484,8 +476,10 @@ export const yearStructure = query({
   args: { year: v.number() },
   handler: async (ctx, args) => {
     if ((await optionalEmail(ctx)) === null) return null;
-    // Emails and approval amounts are for people with a staff profile.
+    // Emails and approval amounts are for people with a staff profile. Next year's Finance Head gets only what
+    // Finance settings shows.
     const onStaff = (await optionalProfile(ctx)) !== null;
+    const seesSettings = onStaff || (await canEditFinanceSettings(ctx, args.year));
     const departments = await ctx.db
       .query("departments")
       .withIndex("by_year_and_name", (q) => q.eq("year", args.year))
@@ -502,7 +496,7 @@ export const yearStructure = query({
       .query("roles")
       .withIndex("by_year_and_name", (q) => q.eq("year", args.year))
       .take(200);
-    const settings = onStaff
+    const settings = seesSettings
       ? await ctx.db
           .query("yearSettings")
           .withIndex("by_year", (q) => q.eq("year", args.year))
@@ -523,7 +517,7 @@ export const yearStructure = query({
       roles: assignableRoleRows(roles).map((r) => r.name),
       roleTitles: roleTitlesFrom(roles),
       budgetManagerEmail: settings?.budgetManagerEmail ?? null,
-      praiseManagerEmails: settings?.praiseManagerEmails ?? [],
+      praiseManagerEmails: (onStaff && settings?.praiseManagerEmails) || [],
       directorApprovalThreshold: settings?.directorApprovalThreshold ?? null,
       eventDirectorApprovalThreshold:
         settings?.eventDirectorApprovalThreshold ?? null,

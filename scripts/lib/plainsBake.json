@@ -60,8 +60,8 @@
     "image": "c6383be205dc44c6b9848dd2aa39f25a0a3f141e8443983b590e143ed557233b"
   },
   "mountains2": {
-    "input": "07d1298041a8d70770762302ccae0750f13b66bda6e127aa6a7e312731d1c5d7",
-    "image": "e7d59ca81e6ea0759fe496e5caa12bfc5b4d09b268adc4be75c3c4a0b56ed699"
+    "input": "a7ce81ef6a1ed7941f230be0ff0fa30c434211952efcb0bcfe6fd6f16a125b51",
+    "image": "e9b08b40805982f10fa41cac6e8d3b537dda0c5bc631dd8744628bde68f32919"
   },
   "mountains3": {
     "input": "961bfd7ed5066abda8fefa42751300f2f6eb99b5b8a62320dc49620dcee8d595",
@@ -80,8 +80,8 @@
     "image": "c40cafebb4ba33f482fb8411607d6df39fb45355671aabe36ddf58226c7da15c"
   },
   "outpost": {
-    "input": "e49740d276dd599d5b2ddf2535925b64fb645678c70cc029c051933d2085f3b0",
-    "image": "702f95517825357ae827e7f18c57d8d5ca13cf226080ab617c49defde319b7d1"
+    "input": "38ccae526a2038591f191a015dc2a79ef09f0e86c906ccf79daa34af9e4e52ab",
+    "image": "38f1003470d8fcffc390383fa55ffab81604688edc161213bb24d09abb531c32"
   },
   "caverns1": {
     "input": "453dc294bc09c1c9c90ea5d3f094f061b94ee42c3045c0e08a191d8455143b3f",
@@ -136,8 +136,8 @@
     "image": "af84ff481ee78dfbc87941c8cd9d242ded5e29f0284ded1fac77b4374079c962"
   },
   "terraces1": {
-    "input": "966ecfdd291eb0493469c3635b185cfac7b42c9322fa385e5cd56fdb8557b759",
-    "image": "74ba6d6f628fe336a333f0593989957e0f3b113ad8fd32fdbc27cd21c1542e41"
+    "input": "d7b2642a2f4fbe266e6f7231522b58b97d045d8a6e4c5a9f56da1cef0e8d71d8",
+    "image": "e8d039b2d76ab28feca78506dc18156446b9ff2da4f5bfa1b7a99938c73469c1"
   },
   "terraces2": {
     "input": "3d032583e4c38a6ac71ef9ecbf4399f58349cde92bb3b1417f20c28b06cfc96b",
@@ -148,8 +148,8 @@
     "image": "ee5137cbc07fa4b57469ba03d1d54486425f4f35a519f8faa9bab59370c55ea5"
   },
   "terraces4": {
-    "input": "f1fbff4c755b663c54ca5342a46c58f355127920d900887fca33731c90a76bc4",
-    "image": "f157f9f763bd7f5f1b57bc19f3213f38b1ca3f4c78690bb5a4a8287747d04326"
+    "input": "dd2b75f3df14fe302ddcd1bc19da3542c7e50883599aaca37892cf32bb412b38",
+    "image": "c60454d16c6db16fa1f33aa42ccce8dcad1532d6a2bee37f07a3735af5d16888"
   },
   "recipe": "895393261439dd7f816a984927cff6adb802a8a0bf58a8446e77829b9acbb5a5",
   "sources": {

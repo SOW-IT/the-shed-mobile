@@ -996,6 +996,8 @@ export default defineSchema({
     year: v.number(),
     fromEmail: v.string(),
     toEmail: v.string(),
+    // Set while fromEmail is a new Director and no admin has confirmed the row yet: it does nothing until then.
+    awaitingAdmin: v.optional(v.boolean()),
   })
     // eslint-disable-next-line @convex-dev/no-duplicate-indexes -- listDelegations takes the first 500 in creation order; the longer index would pick by email once it hits the cap
     .index("by_year", ["year"])
@@ -1549,6 +1551,11 @@ export default defineSchema({
     year: v.number(),
     submittedAt: v.number(),
     accountEmail: v.optional(v.string()),
+    // Whose it is, whatever their email is by now. Unset on one sent signed out, and on one from before this field until
+    // its account next signs in; accountEmail says whose those are.
+    raisedBy: v.optional(v.id("users")),
+    // In-app updates waiting for a sign-in when it is certain whose they are.
+    keptUpdates: v.optional(v.array(v.string())),
     ...grievanceFields,
     status: grievanceStatusValidator,
     assigneeEmail: v.optional(v.string()),
@@ -1559,7 +1566,9 @@ export default defineSchema({
   })
     .index("by_year", ["year"])
     .index("by_status_and_year", ["status", "year"])
-    .index("by_accountEmail", ["accountEmail"])
+    .index("by_accountEmail_and_raisedBy", ["accountEmail", "raisedBy"])
+    .index("by_raisedBy_and_accountEmail", ["raisedBy", "accountEmail"])
+    .index("by_raisedBy_and_keptUpdates", ["raisedBy", "keptUpdates"])
     .index("by_assigneeEmail_and_status", ["assigneeEmail", "status"]),
 
   teamJobs: defineTable({

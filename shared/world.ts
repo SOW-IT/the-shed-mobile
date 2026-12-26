@@ -698,6 +698,7 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
   mountains2: [
     { to: "mountains1", x: 0, z: 7 },
     { to: "mountains3", x: 0, z: -10 },
+    { to: "terraces4", x: 3.2, z: 3 },
   ],
   mountains3: [
     { to: "mountains2", x: 0, z: 7 },
@@ -748,10 +749,10 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
   temple: [{ to: "outpost", x: 0, z: 7 }],
   cellar: [{ to: "cafe", x: 0, z: 7 }],
   quarry: [{ to: "cavecamp", x: 0, z: 7 }],
-  terraces1: [{ to: "terraces2", x: 0, z: -10 }],
+  terraces1: [{ to: "outpost", x: 0, z: 7 }, { to: "terraces2", x: 0, z: -10 }],
   terraces2: [{ to: "terraces1", x: 0, z: 7 }, { to: "terraces3", x: 0, z: -10 }],
   terraces3: [{ to: "terraces2", x: 0, z: 7 }, { to: "terraces4", x: 0, z: -10 }],
-  terraces4: [{ to: "terraces3", x: 0, z: 7 }],
+  terraces4: [{ to: "terraces3", x: 0, z: 7 }, { to: "mountains2", x: 0, z: -10 }],
   cavecamp: [
     { to: "caverns1", x: 0, z: 7 },
     { to: "caverns2", x: 0, z: -10 },
@@ -760,6 +761,7 @@ export const PORTALS: Record<Place, readonly Portal[]> = {
     { to: "ruins2", x: 0, z: 7 },
     { to: "mountains1", x: 0, z: -10 },
     { to: "highlands3", x: 3.2, z: 3 },
+    { to: "terraces1", x: -3.2, z: 3 },
   ],
   home: [
     { to: "garden", x: 0, z: 7 },

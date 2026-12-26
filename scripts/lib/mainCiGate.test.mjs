@@ -93,7 +93,7 @@ describe("ci.yml and the main gate", () => {
     // coverage step runs (ciUnits.test.mjs). What they leave out by tag, the third runs: all of it off a PR.
     expect(jobs.ci).toContain("BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}\n");
     expect(jobs.ci).toContain("npx vitest run --coverage --tagsFilter='!simulation' --exclude 'src/**' --exclude 'scripts/**'\n");
-    expect(jobs.ci).toContain(`files="$(grep -rlE --include='*.test.*' '^// @module-tag simulation$|tags: \\["simulation"\\]' convex shared src scripts)"\n`);
+    expect(jobs.ci).toContain(`files="$(grep -rlE --include='*.test.*' '^// @module-tag${" "}simulation$|tags: \\["simulation"\\]' convex shared src scripts)"\n`);
     expect(jobs.ci).toContain("CHANGED: ${{ github.event_name == 'pull_request' && '--changed=HEAD^1' || '' }}\n");
     expect(jobs.ci).toContain("fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}\n");
     expect(jobs.ci.match(/npx vitest run/g)).toHaveLength(2);
@@ -129,12 +129,20 @@ describe("ci.yml and the main gate", () => {
   });
 
   // GitHub calls a job that ran out of time "cancelled", as it does one a newer commit replaced; a step's timeout is a failure.
-  test("a sweep shard that runs out of time fails by a step's limit, before the job's", () => {
-    const limits = [...jobs.sweep.matchAll(/^( +)timeout-minutes: (\d+)$/gm)].map(([, indent, minutes]) => ({ step: indent.length > 4, minutes: Number(minutes) }));
+  test.each([
+    ["on main's schedule", "schedule", 45],
+    ["on a pull request", "pull_request", 25],
+  ])("a sweep shard that runs out of time %s fails by a step's limit, before the job's", (_, event, sweepMinutes) => {
+    const minutes = (value) => {
+      const [, scheduled, otherwise] = /^\$\{\{ github\.event_name == 'schedule' && (\d+) \|\| (\d+) \}\}$/.exec(value) ?? [null, value, value];
+      return Number(event === "schedule" ? scheduled : otherwise);
+    };
+    const limits = [...jobs.sweep.matchAll(/^( +)timeout-minutes: (.+)$/gm)].map(([, indent, value]) => ({ step: indent.length > 4, minutes: minutes(value) }));
+    expect(limits.filter((l) => !Number.isInteger(l.minutes))).toEqual([]);
     const steps = limits.filter((l) => l.step).reduce((sum, l) => sum + l.minutes, 0);
     expect(limits.find((l) => !l.step).minutes).toBeGreaterThan(steps);
     const sweeping = jobs.sweep.slice(jobs.sweep.indexOf("- name: Sweep screens\n"), jobs.sweep.indexOf("- name: Save Metro's cache"));
-    expect(sweeping).toMatch(/^ {8}timeout-minutes: 25$/m);
+    expect(minutes(/^ {8}timeout-minutes: (.+)$/m.exec(sweeping)[1])).toBe(sweepMinutes);
   });
 
   test("a cancelled sweep fails the check, never skips it", () => {

@@ -334,6 +334,7 @@ describe("email changes: the person stays the same", () => {
         location: "Sydney",
         status: "IN_PROGRESS",
       });
+      const userId = await ctx.db.insert("users", { email: OLD });
       await ctx.db.insert("grievances", {
         ref: "G-1",
         year: YEAR,
@@ -347,7 +348,7 @@ describe("email changes: the person stays the same", () => {
         assigneeEmail: OLD,
       });
       await ctx.db.insert("notifications", { userEmail: OLD, title: "Hi", body: "x", read: false });
-      return await ctx.db.insert("users", { email: OLD });
+      return userId;
     });
 
     await t.run((ctx) => linkUserProfiles(ctx, userId));

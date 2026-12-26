@@ -648,7 +648,7 @@ const Detail = ({ map, row, learned, job, wide, asking, busy, problem, onAsk, on
       ) : at >= max ? null : asking ? (
         <PopIn style={[styles.confirm, wide ? styles.bottom : null]} testID="plains-skill-confirm">
           <Text style={styles.confirmText}>
-            {choosing && other ? `${other} locks for good.` : "1 point. Can't undo."}
+            {choosing && other ? `Closes ${other}. Wilfred can switch it for coins.` : "1 point. Can't undo."}
           </Text>
           {problem ? <Text style={styles.problem}>{problem}</Text> : null}
           <View style={styles.confirmButtons}>

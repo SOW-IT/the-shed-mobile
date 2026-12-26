@@ -55,6 +55,25 @@ describe("the current years", () => {
     expect((await me(t))?.year).toBe(2027);
   });
 
+  test("signed out, last year's people stop being public at the rollover, before the row changes", async () => {
+    const t = newConvex();
+    await t.run(async (ctx) => {
+      for (const [year, name] of [[2026, "Olive Old"], [2027, "Nina New"]] as const) {
+        await ctx.db.insert("staffProfiles", { email: `${year}@sow.org.au`, year, name, assignments: [{ role: "Staff" }], searchText: `${name} Staff` });
+      }
+    });
+    await keep(t);
+    const seen = async () => {
+      const chart = await t.query(api.directory.orgChart, {});
+      const { results } = await t.query(api.orgSearch.searchAllYears, { query: "staff" });
+      return { years: [chart.year, ...chart.availableYears], chart: chart.staff.map((p) => p.name), search: results.map((r) => r.name) };
+    };
+    expect(await seen()).toEqual({ years: [2026, 2026], chart: ["Olive Old"], search: ["Olive Old"] });
+    vi.setSystemTime(ROLLOVER);
+    expect((await rows(t))[0].staffYear).toBe(2026);
+    expect(await seen()).toEqual({ years: [2027, 2027], chart: ["Nina New"], search: ["Nina New"] });
+  });
+
   test("a mutation goes by the clock, whatever the row says", async () => {
     const t = newConvex();
     await keep(t);

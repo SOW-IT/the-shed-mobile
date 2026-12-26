@@ -28,7 +28,7 @@ export const AREAS = [
   { id: "beach", title: "The Beach", ground: "#f1deaa", path: "#c9a26b", line: "long and thin along the water, then a bridge to an islet" },
   { id: "highlands", title: "The Highlands", ground: "#b9cd8c", path: "#e6dcc0", line: "cliffs shape the field: a stair, a crossroads, the bull's corner pasture" },
   { id: "ruins", title: "The Ruins", ground: "#bcc793", path: "#d3cec0", line: "walls and doorways: a gatehouse, four courts, a hall with the Golem King at its end" },
-  { id: "outpost", title: "The Outpost", ground: "#cdbd8e", path: "#e4d7b4", line: "small and safe, a gate on three sides" },
+  { id: "outpost", title: "The Outpost", ground: "#cdbd8e", path: "#e4d7b4", line: "small and safe, a gate on every side" },
   { id: "mountains", title: "The Mountains", ground: "#e8eff3", path: "#c9d6de", line: "a switchback down, a horseshoe round a spur, the Great Yeti's summit shelf" },
   { id: "desert", title: "The Desert", ground: "#eccb8d", path: "#f6e6c0", line: "the biggest and most open: an oasis, a canyon pass, the Sand Wyrm's sink" },
   { id: "terraces", title: "The Blossom Terraces", ground: "#b5d483", path: "#e6d3ad", line: "steps up a hillside, morning to night: one stair, two stairs, a zigzag, and the festival ground on top" },
@@ -369,16 +369,18 @@ export const LAYOUTS = [
       { x: 15, z: 0.6, side: "N", to: "The Mountains 1" },
       { x: 4, z: 12.2, side: "S", to: "The Ruins 2" },
       { x: 17.2, z: 6.5, side: "E", to: "The Highlands 3" },
+      { x: 0.8, z: 7.6, side: "W", to: "The Terraces 1" },
     ],
     paths: [
       [[4, 13], [5, 9.4], [9, 7], [18, 6.5]],
       [[15, 0], [14, 3.8], [9, 7]],
+      [[0, 7.6], [3, 7.7], [6, 7.9], [9, 7]],
     ],
     labels: [
       { x: 5.6, z: 3.4, text: "Daniel Kim's shop" },
       { x: 12, z: 9.6, text: "Bonfire" },
     ],
-    plays: "The smallest map: no monsters, three gates a few steps apart, the shop and the bonfire between them.",
+    plays: "The smallest map: no monsters, four gates a few steps apart, the shop and the bonfire between them.",
   },
   {
     id: "mountains1",
@@ -416,10 +418,14 @@ export const LAYOUTS = [
     gates: [
       { x: 4, z: 0.6, side: "N", to: "The Mountains 1" },
       { x: 24, z: 0.6, side: "N", to: "The Mountains 3" },
+      { x: 0.8, z: 7.6, side: "W", to: "The Terraces 4" },
     ],
     signpost: { x: 7, z: 3.4 },
-    paths: [[[4, 0], [4.5, 6], [7, 11], [14, 12], [21, 11], [23.5, 6], [24, 0]]],
-    plays: "Down one side of a rock spur and back up the other. The road hugs the spur; cutting the corner means wading through deep snow.",
+    paths: [
+      [[4, 0], [4.5, 6], [7, 11], [14, 12], [21, 11], [23.5, 6], [24, 0]],
+      [[0, 7.6], [2.6, 7.7], [5, 8.6], [7, 11]],
+    ],
+    plays: "Down one side of a rock spur and back up the other, with a side gate west to The Blossom Terraces. The road hugs the spur; cutting the corner means wading through deep snow.",
   },
   {
     id: "mountains3",
@@ -526,9 +532,10 @@ export const LAYOUTS = [
     blocks: [{ x: 0, z: 8, w: 11, d: 1.5, kind: "terrace" }, { x: 18, z: 8, w: 12, d: 1.5, kind: "terrace" }],
     ovals: [],
     gates: [
+      { x: 29.2, z: 13.5, side: "E", to: "The Outpost" },
       { x: 0.8, z: 4, side: "W", to: "The Terraces 2" },
     ],
-    signpost: { x: 26.6, z: 15.5 },
+    signpost: { x: 26.6, z: 11 },
     paths: [[[30, 13.5], [22, 13.5], [15, 12.1], [14, 7], [8, 4.2], [0, 4]]],
     plays: "One wall across the hill and one wide stair through it. A stream down the east side carries you.",
   },
@@ -577,6 +584,7 @@ export const LAYOUTS = [
     ovals: [{ x: 14, z: 0, rx: 5, rz: 3.6, kind: "oldtree" }, { x: 0, z: 20, rx: 6, rz: 5, kind: "bank" }, { x: 28, z: 20, rx: 6, rz: 5, kind: "bank" }],
     gates: [
       { x: 14, z: 19.2, side: "S", to: "The Terraces 3" },
+      { x: 27.2, z: 10, side: "E", to: "The Mountains 2" },
     ],
     signpost: { x: 16.4, z: 17.4 },
     paths: [[[14, 20], [14.4, 16.4], [17.4, 11.6], [22.6, 10.2], [28, 10]]],

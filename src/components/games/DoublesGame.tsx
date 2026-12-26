@@ -149,8 +149,8 @@ export const DoublesGame = ({
   const [finger] = useState(() => ({ touch: touchDown(0, 0, true) }));
   const [responder] = useState(() =>
     PanResponder.create({
-      onStartShouldSetPanResponder: () => latest.current.session.phase !== "over",
-      onMoveShouldSetPanResponder: () => latest.current.session.phase !== "over",
+      onStartShouldSetPanResponder: () => latest.current.session.phase !== "over" && !latest.current.asking,
+      onMoveShouldSetPanResponder: () => latest.current.session.phase !== "over" && !latest.current.asking,
       onPanResponderGrant: (event) => {
         finger.touch = touchDown(event.nativeEvent.pageX, event.nativeEvent.pageY);
       },

@@ -1754,7 +1754,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
         <FieldTooLow frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
         <FieldShutNote frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
         {calm || dark || !hasSky(map) ? null : <FieldBirds frames={frames} size={size} now={artNow} />}
-        {mood?.art.air ? mood.nearAir ? <MoodAir air={mood.art.air} shift={shift} time={time} width={size.width} height={size.height} near /> : null : PLAINS[map].snowfall ? <Snowfall k={flat.k} height={size.height} time={time} count={PLAINS[map].snowfall} /> : null}
+        {mood ? mood.art.air && mood.nearAir ? <MoodAir air={mood.art.air} shift={shift} time={time} width={size.width} height={size.height} near /> : null : PLAINS[map].snowfall ? <Snowfall k={flat.k} height={size.height} time={time} count={PLAINS[map].snowfall} /> : null}
       </>
     </View>
   );

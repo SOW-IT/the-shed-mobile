@@ -6,7 +6,7 @@ import { SEED_FILE } from "./seedDiff.mjs";
  * @typedef {{ files: string[], routes: string[], unitOnly?: boolean, checks?: string[], checkPrefixes?: string[], narrows?: string[] }} Area
  * @typedef {{
  *   static: string[], core: string[], smoke: string[],
- *   areas: Record<string, Area>, fullOnlyRoutes: string[], nativeFiles?: string[]
+ *   areas: Record<string, Area>, fullOnlyRoutes: string[], nativeFiles?: string[], everyCheck?: string[]
  * }} FeatureMap
  * @typedef {{ kind: "all" } | { kind: "related", files: string[] } | { kind: "none" }} UnitRun
  * @typedef {{
@@ -146,6 +146,17 @@ export const classify = (file, map) => {
   const narrowed = new Set(matched.flatMap((name) => map.areas[name].narrows ?? []));
   const areas = matched.filter((name) => !narrowed.has(name));
   return areas.length > 0 ? { kind: "area", areas } : { kind: "unmapped" };
+};
+
+/**
+ * A deleted file whose map rule went with it is left out of the plan: the files that imported it changed too, and they
+ * decide. Not one of Convex's: a caller that names its function in a string (some web checks do) needn't change, so
+ * callers add these to the map's core and everything runs.
+ */
+export const deletedUnmapped = (deleted, map) => {
+  const unmapped = deleted.filter((file) => classify(file, map).kind === "unmapped");
+  const convex = unmapped.filter((file) => /^convex\/.+\.[jt]s$/.test(file));
+  return { left: unmapped.filter((file) => !convex.includes(file)), convex };
 };
 
 // Changed tests run too, and so do the tests of changed static code (scripts).
