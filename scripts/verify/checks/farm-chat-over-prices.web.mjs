@@ -59,18 +59,24 @@ const menu = async (entry) => {
   return false;
 };
 // You have stood still a moment.
-const settled = () =>
-  page.waitForFunction(
+const settled = async () => {
+  await page.evaluate(() => {
+    window.__settled = null;
+  });
+  await page.waitForFunction(
     () => {
       const r = document.querySelector('[data-testid="world-me"]')?.getBoundingClientRect();
-      const now = r ? `${Math.round(r.x)},${Math.round(r.y)}` : "";
+      const veil = document.querySelector('[data-testid="world-veil"]');
+      const tappable = veil && getComputedStyle(veil).pointerEvents === "none";
+      const now = r && tappable ? `${Math.round(r.x)},${Math.round(r.y)}` : "";
       const last = window.__settled;
-      window.__settled = { now, still: last?.now === now ? last.still + 1 : 0 };
+      window.__settled = { now, still: now && last?.now === now ? last.still + 1 : 0 };
       return window.__settled.still >= 4;
     },
     null,
     { polling: 300, timeout: WALK_MS }
   );
+};
 // Each price tag the bubble overlaps, with what is drawn at the middle of the overlap.
 const overlaps = () =>
   page.evaluate(() => {
