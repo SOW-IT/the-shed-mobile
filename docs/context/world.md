@@ -264,7 +264,11 @@ Plains menu's Settings (saved on the device).
 _Avoid_: aggro range (that is a monster's), radius
 
 **The Plains**:
-The first field, made of The Plains 1, 2 and 3.
+The first field, for levels 1 to 9, made of The Plains 1 (Lv. 1-3, green
+snails and sprouts), The Plains 2 (Lv. 3-6, blue snails, ladybugs, red snails
+and hedgehogs) and The Plains 3 (Lv. 6-9, red snails, stumps and leaf piles,
+with the Giant Snail). Since 27 Dec 2026 every level from 1 to 9 has a monster
+of its own there or in The Forest 1.
 
 **The Forest**:
 The second field, for levels 9 to 18: The Forest 1 (Lv. 9-12, mushrooms that
@@ -601,6 +605,15 @@ A map's own shape: the ground you can walk on and the box its painted field
 covers. Its **round** goes up whenever the shape or the gates change, and an
 app a round behind can't play that map until it updates (since 13 Dec 2026).
 _Avoid_: bounds (for the shape), version (for the round)
+
+**Monster set**:
+A group of monsters added to maps that are already open, all in one release:
+a phone says the latest set it can draw in its hello (`monsterSet`), and the
+room never sends a phone that says less a monster of a later set, its hits or
+its spoils; that phone's fighter can't hit one, and one never hurts it. Set 1 is the
+sprout, ladybug, hedgehog and leaf pile (27 Dec 2026). Unlike a layout's round,
+it never keeps a phone off a map.
+_Avoid_: round (that is a layout's), version
 
 **Block**:
 Ground in a layout that nobody can stand on: thicket, cliff, wall, water or
