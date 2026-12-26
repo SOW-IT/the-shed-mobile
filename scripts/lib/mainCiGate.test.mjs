@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { mainCiGate } from "./mainCiGate.mjs";
@@ -57,9 +57,9 @@ describe("ci.yml and the main gate", () => {
   });
 
   test("the two required checks are skipped, not failed, when the gate hands over", () => {
-    expect(jobs.ci).toMatch(/^ {4}needs: \[main-gate\]$/m);
+    expect(jobs.ci).toMatch(/^ {4}needs: \[main-gate, checks, backend-tests\]$/m);
     expect(jobs["web-sweep"]).toMatch(/^ {4}needs: \[main-gate, /m);
-    expect(jobs.ci).toContain(`\n    if: \${{ !(cancelled() && github.event_name != 'push') && ${GATE} }}\n`);
+    for (const id of ["ci", "checks", "backend-tests"]) expect(jobs[id], id).toContain(`\n    if: \${{ !(cancelled() && github.event_name != 'push') && ${GATE} }}\n`);
   });
 
   // A PR's next run waits for the replaced one's jobs to end, so only one of them goes on after a cancel. That one has
@@ -72,33 +72,45 @@ describe("ci.yml and the main gate", () => {
     expect(jobs["web-sweep"]).toContain("if: needs.ci.result == 'cancelled' || needs.ci.result == 'skipped'\n");
   });
 
-  test("ci does every check itself, each running after a failed one, so one run reports them all", () => {
-    for (const command of ["node scripts/ci-units.mjs lint", "npx expo install --check", "npx knip", "npx tsc --noEmit", "npx vitest run --coverage"]) {
-      expect(jobs.ci).toContain(command);
+  test("ci passes only when the checks and the backend tests both did, so a release that waits for ci waits for both", () => {
+    for (const id of ["checks", "backend-tests"]) {
+      expect(jobs[id]).toMatch(/^ {4}needs: \[main-gate\]$/m);
+      expect(jobs[id]).not.toMatch(/^ {4}continue-on-error:/m);
+    }
+    const script = jobs.ci.slice(jobs.ci.indexOf("run: |\n") + "run: |\n".length);
+    expect(jobs.ci).toContain("CHECKS: ${{ needs.checks.result }}\n");
+    expect(jobs.ci).toContain("BACKEND: ${{ needs.backend-tests.result }}\n");
+    const results = ["success", "failure", "cancelled", "skipped", ""];
+    const passes = results.flatMap((CHECKS) => results.map((BACKEND) => ({ CHECKS, BACKEND }))).filter((env) => spawnSync("bash", ["-e", "-c", script], { env: { ...process.env, ...env } }).status === 0);
+    expect(passes).toEqual([{ CHECKS: "success", BACKEND: "success" }]);
+  });
+
+  test("each check runs after a failed one, so one run reports them all", () => {
+    for (const command of ["node scripts/ci-units.mjs lint", "npx expo install --check", "npx knip", "npx tsc --noEmit"]) {
+      expect(jobs.checks).toContain(command);
     }
     // Lint, Expo versions, knip and typecheck start in the background, the
     // unit tests run, then their output is collected (scripts/ci-alongside.mjs,
     // which runs each command after a failed one).
-    expect(jobs.ci.match(/if: \$\{\{ !cancelled\(\) && steps\.install\.outcome == 'success' \}\}/g)).toHaveLength(5);
+    expect(jobs.checks.match(/if: \$\{\{ !cancelled\(\) && steps\.install\.outcome == 'success' \}\}/g)).toHaveLength(5);
     // This one runs unless the plan says it can't matter: with no plan, it runs.
-    expect(jobs.ci).toContain("if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.units.outputs.backend != 'false' }}\n        run: npx vitest run --coverage");
-    const start = jobs.ci.indexOf("node scripts/ci-alongside.mjs start");
-    const tests = jobs.ci.indexOf("npx vitest run --coverage");
-    const uncovered = jobs.ci.indexOf("node scripts/ci-units.mjs test\n");
-    const games = jobs.ci.indexOf("npx vitest run --tagsFilter=simulation $CHANGED $files\n");
-    const wait = jobs.ci.indexOf("node scripts/ci-alongside.mjs wait");
+    expect(jobs["backend-tests"]).toContain("if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.units.outputs.backend != 'false' }}\n        run: npx vitest run --coverage");
+    const start = jobs.checks.indexOf("node scripts/ci-alongside.mjs start");
+    const uncovered = jobs.checks.indexOf("node scripts/ci-units.mjs test\n");
+    const games = jobs.checks.indexOf("npx vitest run --tagsFilter=simulation $CHANGED $files\n");
+    const wait = jobs.checks.indexOf("node scripts/ci-alongside.mjs wait");
     expect(start).toBeGreaterThan(-1);
-    expect(start < tests && tests < uncovered && uncovered < games && games < wait).toBe(true);
+    expect(start < uncovered && uncovered < games && games < wait).toBe(true);
     // Tests outside what coverage measures run without it, in a step of their own, which leaves out only what the
     // coverage step runs (ciUnits.test.mjs). What they leave out by tag, the third runs: all of it off a PR.
-    expect(jobs.ci).toContain("BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}\n");
-    expect(jobs.ci).toContain("npx vitest run --coverage --tagsFilter='!simulation' --exclude 'src/**' --exclude 'scripts/**'\n");
-    expect(jobs.ci).toContain(`files="$(grep -rlE --include='*.test.*' '^// @module-tag${" "}simulation$|tags: \\["simulation"\\]' convex shared src scripts)"\n`);
-    expect(jobs.ci).toContain("CHANGED: ${{ github.event_name == 'pull_request' && '--changed=HEAD^1' || '' }}\n");
-    expect(jobs.ci).toContain("fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}\n");
-    expect(jobs.ci.match(/npx vitest run/g)).toHaveLength(2);
+    for (const id of ["checks", "backend-tests"]) expect(jobs[id]).toContain("BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}\n");
+    expect(jobs["backend-tests"]).toContain("npx vitest run --coverage --tagsFilter='!simulation' --exclude 'src/**' --exclude 'scripts/**'\n");
+    expect(jobs.checks).toContain(`files="$(grep -rlE --include='*.test.*' '^// @module-tag${" "}simulation$|tags: \\["simulation"\\]' convex shared src scripts)"\n`);
+    expect(jobs.checks).toContain("CHANGED: ${{ github.event_name == 'pull_request' && '--changed=HEAD^1' || '' }}\n");
+    for (const id of ["checks", "backend-tests"]) expect(jobs[id]).toContain("fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}\n");
+    for (const id of ["checks", "backend-tests"]) expect(jobs[id].match(/npx vitest run/g)).toHaveLength(1);
     // Coverage thresholds are checked here, on the whole suite.
-    expect(jobs.ci).not.toContain("COVERAGE_THRESHOLDS");
+    expect(jobs["backend-tests"]).not.toContain("COVERAGE_THRESHOLDS");
   });
 
   // The other two steps skip a tagged test, so one the third step's search misses would run nowhere, and nothing would fail.
