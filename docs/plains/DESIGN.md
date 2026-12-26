@@ -3654,4 +3654,4 @@ Plains 1 to 3 are the first after The Mountains 3.
 - **Air** is mist, thin and pale, drifting across the hills. A lit map's far air is now drawn under the attack warnings, not
   over them, and the mist in front of the fight is at most 4.3% white, as 5% would take a warning under 3 to 1.
 - **Outlined warnings** keep 3 to 1 on all three grounds, through the mist too (`moodLight.test.ts`). The hawk's lane keeps the
-  plain red Daniel chose, which does not: about 1.6 to 1.8, a little more than on the unlit ground (1.4 to 1.7).
+  plain red Daniel chose, which does not: 1.6 to 1.8 against the middle of each ground's tones, a little more than on the unlit ground (1.4 to 1.7).
