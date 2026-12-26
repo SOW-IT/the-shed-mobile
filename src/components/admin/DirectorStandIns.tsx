@@ -79,7 +79,7 @@ export const StandInsLeftOnHoldDialog = ({
       destructive={false}
       confirmLabel="Finance settings"
       cancelLabel="Close"
-      onConfirm={() => router.push("/finance-settings")}
+      onConfirm={() => router.push(`/finance-settings?year=${left?.year}`)}
       onClose={onClose}
     />
   );

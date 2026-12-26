@@ -42,7 +42,7 @@ const useRun = () => {
       return false;
     }
   };
-  return { error, run };
+  return { error, run, clear: () => setError(null) };
 };
 
 const YearPicker = ({
@@ -117,9 +117,10 @@ const ThresholdCard = ({
   );
 };
 
-export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) => {
+/** `openYear`: the year to start on, if it's one the picker has. */
+export const FinanceSettingsPanel = ({ currentYear, openYear }: { currentYear: number; openYear?: number }) => {
   const t = useAppTheme();
-  const [year, setYear] = useState(currentYear);
+  const [year, setYear] = useState(openYear === currentYear + 1 ? openYear : currentYear);
   const access = useFinanceSettingsAccess(year);
   const otherYear = useFinanceSettingsAccess(year === currentYear ? currentYear + 1 : currentYear);
   const canView = access?.canView === true;
@@ -138,7 +139,7 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
   } = useAdminMutations();
   const { error, run } = useRun();
   // Its own, shown in its card: the one at the top is off screen from there.
-  const { error: delegationError, run: runDelegation } = useRun();
+  const { error: delegationError, run: runDelegation, clear: clearDelegationError } = useRun();
   const [budgetManagerEmail, setBudgetManagerEmail] = useState<string | null>(null);
   const [delegationFrom, setDelegationFrom] = useState("");
   const [delegationTo, setDelegationTo] = useState("");
@@ -148,6 +149,7 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
     setBudgetManagerEmail(null);
     setDelegationFrom("");
     setDelegationTo("");
+    clearDelegationError();
   };
   if (access === undefined) return <LoadingState />;
   const yearPicker = <YearPicker currentYear={currentYear} year={year} onChange={changeYear} />;
@@ -312,10 +314,8 @@ export const FinanceSettingsPanel = ({ currentYear }: { currentYear: number }) =
         }
         confirmLabel="Remove delegation"
         onConfirm={() => {
-          if (!removing) return;
-          // Its id may have changed while this was open.
-          const now = delegations?.find((d) => d.fromEmail === removing.fromEmail && d.toEmail === removing.toEmail);
-          void runDelegation(() => removeDelegation({ id: (now ?? removing).id }));
+          // The one that was shown: if it has changed since, the admin is told and decides again.
+          if (removing) void runDelegation(() => removeDelegation({ id: removing.id }));
         }}
         onClose={() => setRemoving(null)}
       />

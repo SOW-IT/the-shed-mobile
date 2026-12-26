@@ -3,7 +3,7 @@
 // waits until the admin keeps or removes it. Set without that choice, as an
 // older app does, the stand-in is on hold in Finance settings until an admin
 // confirms it. One who can't be kept is named after the save, and removing one
-// that changed while the question was open still removes it, or says it didn't.
+// that changed while the question was open says nothing was removed.
 // The check takes its person and their stand-in away at the end.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
@@ -139,20 +139,18 @@ try {
   await mutate("admin:setStaffProfile", profile("Staff"));
   await page.getByText(ON_HOLD).waitFor({ state: "detached" });
   await button(page, "Remove delegation").last().click();
-  await listedRow.waitFor({ state: "detached" });
-  expect("a stand-in that changed while the question was open is still there", (await standIns()).length === 0);
-
-  // Removed by someone else while it's open: the admin is told.
-  await mutate("admin:addDelegation", { year: seed.year, fromEmail: PERSON, toEmail: seed.people.leader });
-  await row.getByRole("button", { name: "Remove delegation" }).click();
-  await page.getByText("Remove delegation?", { exact: true }).waitFor();
-  await mutate("admin:removeDelegation", { id: (await standIns())[0].id });
-  await listedRow.waitFor({ state: "detached" });
-  await button(page, "Remove delegation").last().click();
   const nothingRemoved = page.getByText(/so nothing was removed/);
   expect("the admin isn't told nothing was removed", await shown(nothingRemoved));
+  expect("a stand-in that changed while the question was open was removed", (await standIns()).length === 1);
   await nothingRemoved.scrollIntoViewIfNeeded();
   await shot(page, "nothing-removed");
+
+  // Asked again, about the stand-in as it is now.
+  await row.getByRole("button", { name: "Remove delegation" }).click();
+  await page.getByText("Remove delegation?", { exact: true }).waitFor();
+  await button(page, "Remove delegation").last().click();
+  await listedRow.waitFor({ state: "detached" });
+  expect("the message stays after a removal that worked", (await nothingRemoved.count()) === 0);
 
   // Kept, but one has no profile that year.
   await mutate("admin:setStaffProfile", profile("Staff", LEAVER));
@@ -167,13 +165,18 @@ try {
   await shot(page, "left-on-hold");
   await button(page, "Finance settings").last().click();
   expect("the one with no profile isn't on hold", await shown(page.getByText(ON_HOLD)));
+  expect("Finance settings doesn't open on the year that was saved", new URL(page.url()).searchParams.get("year") === String(seed.year));
+  await page.goto(`${BASE}/finance-settings?year=${seed.year + 1}`);
+  await page.getByText("Approver delegation", { exact: true }).waitFor();
+  // The picker, and a chip on each section's title.
+  expect("a link to next year's settings opens this year's", (await page.getByText(String(seed.year + 1), { exact: true }).count()) > 1);
 } catch (error) {
   failures.push(failureLine(error));
   if (admin) await shot(admin.page, "failed").catch(() => {});
 } finally {
   if (admin) {
     const undo = async (path, args) => admin.mutate(path, args).catch((error) => failures.push(failureLine(error)));
-    for (const { id } of await standIns().catch(() => [])) await undo("admin:removeDelegation", { id });
+    for (const { id } of await standIns().catch((error) => (failures.push(failureLine(error)), []))) await undo("admin:removeDelegation", { id });
     await undo("admin:removeStaffProfile", { year: seed.year, email: LEAVER });
     await undo("admin:removeStaffProfile", { year: seed.year, email: PERSON });
   }
