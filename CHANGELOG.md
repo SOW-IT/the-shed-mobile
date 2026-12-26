@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.333] - 2026-12-27
+
+### Fixed
+- **The Café checks open it by key.** For developers: the Games list moves when who's playing loads, and a tap could miss the Café's card.
+- **Your chat bubble in the World no longer blinks out just after you say something.** On a slow connection it could vanish for up to a second, then come back.
+
 ## [2.17.332] - 2026-12-27
 
 ### Fixed
