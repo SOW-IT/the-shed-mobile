@@ -167,6 +167,9 @@ const traceFrames = ({ kind, starMarks, beganApartMs }) => {
     avalanche: () => making("avalanche") && marks() >= 2,
     // A chain's later charge: aimed again after the first.
     "second-charge": () => making("charge") && (window.seen.boss.move.step ?? 0) >= 1 && marks() >= 1,
+    // The Paper Dragon's: the S it will fly along, and its ring of fire.
+    ribbon: () => making("ribbon") && marks() >= 1,
+    coil: () => making("coil") && marks() >= 1,
     // The Crystal Spider's web: its ring where the web lands.
     web: () => making("throw") && marks() >= 1,
     // The Crystal Spider's lights out: its screech, before it goes up to the roof.
@@ -471,8 +474,10 @@ const holdOff = async (page, minusZ, look, keep, left) => {
 /**
  * Runs the check. `moves`: the names of the moves to photograph, from `window.bossShows`. `farMoves`: those of them
  * made only from further off; while any is left, the Warrior keeps FAR_BAND off without attacking, then holds the attack.
+ * `lastThere`: the map isn't open yet, so the World map has no spot for it. The seed last saw the Warrior there and the
+ * World puts them back, for one round: once fallen there is no way back in.
  */
-export const meetBoss = async ({ base, who, name, map, title, kind, label, banner, moves, out, starMarks = 12, farMoves = [] }) => {
+export const meetBoss = async ({ base, who, name, map, title, kind, label, banner, moves, out, starMarks = 12, farMoves = [], lastThere = false }) => {
   const until = Date.now() + RUN_MS;
   mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
@@ -493,8 +498,13 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
     await page.goto(`${base}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret")}`);
     await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
     await page.goto(`${base}/world`);
-    await toGarden(page);
-    await teleport(page, map, title);
+    if (lastThere) {
+      await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor();
+      await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+    } else {
+      await toGarden(page);
+      await teleport(page, map, title);
+    }
 
     // It comes with its banner, unless it was already here from an earlier run of the check. The first frame the
     // field draws has the room's monsters, so a boss already here is in it.
@@ -524,7 +534,7 @@ export const meetBoss = async ({ base, who, name, map, title, kind, label, banne
     // only for what the check needs (a move, and a far move where it has them): a second round costs about 2 minutes.
     let walkedUp = false;
     const needMore = () => !walkedUp || seen.size === 0 || (farMoves.length > 0 && !farMoves.some((move) => seen.has(move)));
-    for (let round = 1; round <= ROUNDS && (round === 1 || needMore()) && (round === 1 || until - Date.now() >= ROUND_MIN_MS); round++) {
+    for (let round = 1; round <= (lastThere ? 1 : ROUNDS) && (round === 1 || needMore()) && (round === 1 || until - Date.now() >= ROUND_MIN_MS); round++) {
       if (round > 1) {
         await toGarden(page);
         await teleport(page, map, title);

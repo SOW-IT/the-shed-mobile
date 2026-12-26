@@ -364,6 +364,12 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     aspect: 1,
     width: 3.6,
   },
+  "paper-dragon": {
+    source: require("../../../assets/images/plains/paper-dragon.png") as ImageSourcePropType,
+    dying: require("../../../assets/images/plains/paper-dragon-dying.png") as ImageSourcePropType,
+    aspect: 1,
+    width: 3.2,
+  },
   "blossom-hare": {
     source: require("../../../assets/images/plains/blossom-hare.png") as ImageSourcePropType,
     dying: require("../../../assets/images/plains/blossom-hare-dying.png") as ImageSourcePropType,

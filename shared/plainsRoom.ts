@@ -269,6 +269,7 @@ type Player = {
   batch: number;
   pending: Pending;
   unsent: Claim[];
+  leftAt?: number;
   unsavedExp: number;
   lastSaveAt: number;
   bag: number;
@@ -602,7 +603,7 @@ export class PlainsRoom<Conn> {
     const bag = bagCount(joined.spoils, joined.gear);
     const batch = joined.visit === undefined ? Math.max(joined.batch, left?.batch ?? 0) : 0;
     const fresh = { name: joined.name, look: joined.look, ...(joined.member === undefined ? {} : { member: joined.member }), batch, visitFrom: batch + 1, visit: joined.visit, pending: NOTHING_PENDING, lastSaveAt: now, bag, hpSaved: joined.visit !== undefined && queued.some((sent) => sent.hp !== undefined) ? null : fighter.hp, skillsAt: now, quests: joined.quests, killedAt: {}, heardAt: now, ack: null, known: new Map<string, string>(), usual: null, appVersion, upgradeSet, delta: delta ? { fighters: new Map(), monsters: new Map() } : null, partyable, partyPeak: 1, partyAt: now, partyAsk: 0, readySaved };
-    const player: Player = left ? Object.assign(left, fresh) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
+    const player: Player = left ? Object.assign(left, fresh, { leftAt: undefined }) : { id: userId, unsent: [], unsavedExp: 0, ...fresh };
     this.players.set(conn, player);
     player.ultSaved = ultQueued ?? ultSaved;
     player.ultimates = this.saysUltimates.get(conn) === true;
@@ -927,7 +928,9 @@ export class PlainsRoom<Conn> {
 
   private depart(player: Player) {
     if ([...this.players.values()].includes(player)) return;
-    if (this.departed.get(player.id)?.player !== player) this.departed.set(player.id, { player, leftAt: this.deps.now() });
+    player.leftAt ??= this.deps.now();
+    if (this.deps.now() - player.leftAt >= KEEP_DEPARTED_MS) return;
+    if (this.departed.get(player.id)?.player !== player) this.departed.set(player.id, { player, leftAt: player.leftAt });
     this.start();
   }
 
