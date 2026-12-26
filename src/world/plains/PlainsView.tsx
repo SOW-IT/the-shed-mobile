@@ -1729,7 +1729,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
           )}
         </>
         {mood ? <MoodPools cam={flat} mood={mood} depth={GROUND_DEPTH + 1} /> : null}
-        {mood?.art.air ? <MoodAir air={mood.art.air} shift={shift} time={time} width={size.width} height={size.height} near={false} depth={GROUND_DEPTH + 3} /> : null}
+        {mood?.art.air ? <MoodAir air={mood.art.air} shift={shift} time={time} width={size.width} height={size.height} near={false} depth={GROUND_DEPTH + 1} /> : null}
         {/* Before the warnings, and no deeper: they, and everyone, are drawn over it. */}
         <GrandFx frames={frames} cam={flat} sight={sight} depth={GROUND_DEPTH + 1} calm={calm} watch={watchPace} />
         <LiveMoves frames={frames} flat={flat} map={map} />

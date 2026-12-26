@@ -307,7 +307,7 @@ const paintMist = ({ near, mote }) => {
   const next = random(near ? 31 : 83);
   for (let n = 0; n < (near ? 4 : 9); n++) {
     const [x, y, r, flat] = [next() * size, next() * size, (near ? 150 : 110) + next() * 90, 0.24 + next() * 0.14];
-    const glow = near ? 0.1 + 0.06 * next() : 0.2 + 0.14 * next();
+    const glow = near ? 0.036 + 0.02 * next() : 0.2 + 0.14 * next();
     for (const dx of [-size, 0, size])
       for (const dy of [-size, 0, size]) {
         c.save();
@@ -323,6 +323,16 @@ const paintMist = ({ near, mote }) => {
       }
   }
   return canvas.toDataURL("image/webp", 0.8);
+};
+
+const readThickest = async (src) => {
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  const c = new OffscreenCanvas(image.width, image.height).getContext("2d");
+  c.drawImage(image, 0, 0);
+  const alphas = c.getImageData(0, 0, image.width, image.height).data.filter((_, n) => n % 4 === 3);
+  return Number((alphas.reduce((most, alpha) => Math.max(most, alpha), 0) / 255).toFixed(3));
 };
 
 const AIR = { snow: paintSnow, pollen: paintPollen, fireflies: paintPollen, spray: paintPollen, dust: paintPollen, embers: paintPollen, mist: paintMist, petals: paintPetals };
@@ -373,6 +383,10 @@ try {
     for (const name of dying) sizes.push(await save(prefix + basename(name), page.evaluate(paintSprite, { src: uri(`${name}.png`), side: -1, size: sizeOf(name), ...sprite })));
     for (const name of trees) sizes.push(await save(prefix + name, page.evaluate(paintSprite, { src: uri(existsSync(join(ART, "lit", `${name}.png`)) ? `lit/${name}.png` : `${name}.png`), side: -1, size: 640, ...sprite, cool: treeCool })));
     for (const near of air ? [true, false] : []) sizes.push(await save(`${prefix}${air}-${near ? "near" : "far"}`, page.evaluate(AIR[air], { near, petal, sparks, mote, many, wide })));
+    if (air === "mist") {
+      const picture = readFileSync(join(out, `${prefix}mist-near.webp`));
+      tones[`${prefix}mist-near`] = { picture: createHash("sha256").update(picture).digest("hex"), thickest: await page.evaluate(readThickest, `data:image/webp;base64,${picture.toString("base64")}`) };
+    }
     const under = `data:image/webp;base64,${readFileSync(join(out, `${Object.keys(fields)[0]}.webp`)).toString("base64")}`;
     for (const [tint, colour] of TINTS) sizes.push(await save(`${prefix}glow-${tint}`, page.evaluate(paintGlow, { colour, ground: under, own: glowOwn })));
   }
