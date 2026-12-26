@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.330] - 2026-12-27
+
+### Fixed
+- For developers: three iPhone checks no longer wait for a Games row that now sits below the screen's edge.
+
 ## [2.17.329] - 2026-12-27
 
 ### Fixed
