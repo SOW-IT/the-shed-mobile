@@ -117,7 +117,7 @@ export const LOOKS = {
     fields: {
       "field-ruins-1": {},
       "field-ruins-2": { grade: 0.3, haze: 0.42 },
-      "field-ruins-3": { grade: 0.38, dim: 0.93, ramp: ["#3c2e54", "#b07858", "#ffd9a0"], sunny: ["rgba(255,160,84,0.75)", "rgba(56,28,100,0.5)"] },
+      "field-ruins-3": { grade: 0.34, dim: 1, ramp: ["#4a3a5e", "#c68c64", "#ffe2b0"], sunny: ["rgba(255,160,84,0.75)", "rgba(56,28,100,0.5)"] },
     },
     glowOwn: 0.4,
     ground: { grade: 0.24, dim: 0.97, quiet: 0.2, haze: 0.38, ramp: ["#4a3a4e", "#b48e5c", "#ffe8b4"], air: "#ffcf9c", warm: "#ffc266", keep: 0.08, warmFrom: 140, gateFrom: 256, ice: 0, own: true, from: 0.18, bend: 1.25, rich: 1.25, sunny: ["rgba(255,186,96,0.7)", "rgba(70,40,90,0.42)"] },
@@ -134,7 +134,7 @@ export const LOOKS = {
     prefix: "alpine-",
     fields: {
       "field-mountains-1": {},
-      "field-mountains-2": { own: false, grade: 0.56, dim: 0.88, haze: 0.55, air: "#c9c4ea", ramp: ["#25408a", "#7898da", "#fbeee6"], sunny: ["rgba(255,204,146,0.62)", "rgba(26,36,120,0.5)"] },
+      "field-mountains-2": { own: false, grade: 0.5, dim: 0.95, haze: 0.55, air: "#d2cdf0", ramp: ["#3450a0", "#8caae4", "#fff2ea"], sunny: ["rgba(255,204,146,0.62)", "rgba(26,36,120,0.5)"] },
     },
     glowOwn: 0.5,
     ground: { grade: 0.32, dim: 0.96, quiet: 0.3, haze: 0.36, ramp: ["#3c5a9c", "#9fbfe8", "#fffaf0"], air: "#ffe9d2", warm: "#ffc266", keep: 0.25, warmFrom: 0, gateFrom: 205, ice: 0.7, own: true, from: 0.3, bend: 1.6, rich: 1.15, sunny: ["rgba(255,220,164,0.6)", "rgba(50,70,170,0.4)"] },
