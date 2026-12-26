@@ -233,14 +233,17 @@ const canGoByEmail = async (ctx: Ctx, email: string) => (await accountsWith(ctx,
 const canBeFrom = async (ctx: Ctx, g: Grievance, email: string, account: Doc<"users"> | null) =>
   (account === null || account._creationTime <= g._creationTime) && (await canGoByEmail(ctx, email));
 
-/** The notices to whoever raised it. A handler can have some of the team's about the same one. */
-const noticesToRaiser = async (ctx: MutationCtx, email: string, grievanceId: Id<"grievances">) =>
-  (
-    await ctx.db
-      .query("notifications")
-      .withIndex("by_user_and_grievance_and_read", (q) => q.eq("userEmail", email).eq("grievanceId", grievanceId))
-      .collect()
-  ).filter((notice) => notice.title === RAISER_TITLE);
+/** The notices to whoever raised it, at most `limit`. A handler can have some of the team's about the same one. */
+const noticesToRaiser = async (ctx: MutationCtx, email: string, grievanceId: Id<"grievances">, limit = Infinity) => {
+  const notices: Doc<"notifications">[] = [];
+  for await (const notice of ctx.db
+    .query("notifications")
+    .withIndex("by_user_and_grievance_and_read", (q) => q.eq("userEmail", email).eq("grievanceId", grievanceId))) {
+    if (notice.title === RAISER_TITLE) notices.push(notice);
+    if (notices.length === limit) break;
+  }
+  return notices;
+};
 
 /** Takes them out of the feed, and keeps the unread ones for later. */
 async function keepBackNotices(ctx: MutationCtx, g: Grievance) {
@@ -264,10 +267,16 @@ export async function moveTeamNotices(ctx: MutationCtx, from: string, to: string
   }
 }
 
-/** For one where it isn't certain whose it is: only the team keeps it. */
-async function leaveWithTeam(ctx: MutationCtx, g: Grievance) {
-  await keepBackNotices(ctx, g);
+/**
+ * For one where it isn't certain whose it is: only the team keeps it. Changes at most `limit` rows and says how many.
+ * Its email goes last: it's how the next pass finds the notices that are left.
+ */
+async function leaveWithTeam(ctx: MutationCtx, g: Grievance, limit = Infinity): Promise<number> {
+  const notices = g.accountEmail ? await noticesToRaiser(ctx, g.accountEmail, g._id, limit) : [];
+  for (const notice of notices) await ctx.db.delete("notifications", notice._id);
+  if (notices.length === limit) return limit;
   await ctx.db.patch("grievances", g._id, { accountEmail: undefined, keptUpdates: undefined });
+  return notices.length + 1;
 }
 
 /** Runs `settle` on each, which has to take it out of `next`'s range. */
@@ -584,8 +593,8 @@ export const forgetGrievancesOf = async (
     const g = (await raisedByAccount(ctx, userId).first()) ?? (email ? await raisedWithOnly(ctx, email).first() : null);
     if (!g) return false;
     if (!g.raisedBy && email && !(await canBeFrom(ctx, g, email, account))) {
-      await leaveWithTeam(ctx, g);
-      left--;
+      if (left < batch) break;
+      left -= await leaveWithTeam(ctx, g, left);
       continue;
     }
     const events = await ctx.db

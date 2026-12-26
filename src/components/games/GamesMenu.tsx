@@ -11,7 +11,7 @@ import { worldColours } from "@/worldColours";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useQuery } from "convex/react";
 import { useState, type ReactNode } from "react";
-import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
 import { bestOnGame, GAME_IDS, GAME_INFO, PLAYING_SHOWN, playingLine, type GameId } from "../../../shared/games";
@@ -154,6 +154,13 @@ const BADGE_OUT = 8;
 /** About how wide a character of the playing line is, to choose the sentence that fits. */
 const PLAYING_CHAR = 7;
 
+const FIGURES_HEIGHT = 40;
+const PLAYING_LINE_HEIGHT = 16;
+
+const usePlayingHeight = () => Math.max(FACE, PLAYING_LINE_HEIGHT * useWindowDimensions().fontScale);
+
+const PlayingRoom = () => <View style={{ height: usePlayingHeight() }} />;
+
 /**
  * Who's in a game right now: up to three World faces overlapping, the newest
  * in front, then who in words ("Sam and 3 others are playing"), on one line.
@@ -161,11 +168,12 @@ const PLAYING_CHAR = 7;
  */
 const PlayingNow = ({ entry, nameOf, testID }: { entry: NowPlaying; nameOf: (name: string) => string; testID: string }) => {
   const art = useAvatarArt(entry.players.some((p) => p.look !== null));
+  const height = usePlayingHeight();
   const [room, setRoom] = useState(0);
   const lines = cardPlayingLines(entry.players.map((p) => nameOf(p.name)), entry.count, entry.more);
   const shown = entry.players.slice(0, PLAYING_SHOWN);
   return (
-    <View style={styles.playing} testID={testID} importantForAccessibility="no-hide-descendants">
+    <View style={[styles.playing, { height }]} testID={testID} importantForAccessibility="no-hide-descendants">
       <View style={styles.faces}>
         {shown.map((p, i) => (
           <View key={p.id} style={[styles.face, i > 0 && styles.faceOver, { zIndex: shown.length - i }]}>
@@ -201,6 +209,7 @@ export const MenuRow = ({
   detail,
   status,
   statusLive = false,
+  keepsStatusRoom = false,
   onPress,
   testID,
   style,
@@ -216,6 +225,7 @@ export const MenuRow = ({
   /** A line under the detail, such as who's online, with a green dot when it's anyone. */
   status?: string;
   statusLive?: boolean;
+  keepsStatusRoom?: boolean;
   /** Left out for a row that's only a line of information. */
   onPress?: () => void;
   /** What VoiceOver says, when the title and figures aren't the whole of it. */
@@ -254,9 +264,18 @@ export const MenuRow = ({
               <View style={[styles.dot, !statusLive && styles.dotOff]} />
               <Text style={styles.statusText}>{status}</Text>
             </View>
+          ) : keepsStatusRoom ? (
+            <View style={[styles.status, styles.unseen]} aria-hidden>
+              <Text style={styles.statusText}> </Text>
+            </View>
           ) : null}
         </View>
-        {trailing ?? (onPress ? <Ionicons name="chevron-forward" size={18} color={glass.muted} /> : null)}
+        {trailing ??
+          (onPress ? (
+            <View style={styles.chevron}>
+              <Ionicons name="chevron-forward" size={18} color={glass.muted} />
+            </View>
+          ) : null)}
       </Pressable>
     </Animated.View>
   );
@@ -281,6 +300,7 @@ type Card = {
  */
 const GameCard = ({ card, style }: { card: Card; style?: object | null }) => {
   const { figures } = card;
+  const { fontScale } = useWindowDimensions();
   const said = [card.title, figures ? `best ${figures.best}` : null, figures?.place ? `${figures.place} place` : null, card.playingLabel]
     .filter(Boolean)
     .join(", ");
@@ -293,7 +313,7 @@ const GameCard = ({ card, style }: { card: Card; style?: object | null }) => {
         testID={card.testID}
         style={({ pressed }) => [styles.card, pressed && styles.rowPressed]}
       >
-        <View style={styles.cardTop}>
+        <View style={[styles.cardTop, { minHeight: FIGURES_HEIGHT * fontScale }]}>
           {/* A long name wraps to a second line before anything shrinks; the score keeps its width. */}
           <Text style={styles.cardTitle} numberOfLines={2} testID={`${card.testID}-title`}>
             {card.title}
@@ -389,7 +409,7 @@ export const GameRows = ({
       icon: GAME_ICONS[game],
       title: GAME_INFO[game].title,
       figures: bestFigures(bestOnGame(bests, game), places, game),
-      playing: now ? <PlayingNow entry={now} nameOf={nameOf} testID={`games-playing-${game}`} /> : undefined,
+      playing: now ? <PlayingNow entry={now} nameOf={nameOf} testID={`games-playing-${game}`} /> : <PlayingRoom />,
       playingLabel: now ? playingLine(now.players.map((p) => nameOf(p.name)), now.count, now.more) : undefined,
       onPress: () => onOpen(game),
       testID: `games-open-${game}`,
@@ -418,6 +438,7 @@ export const GameRows = ({
           detail="Walk around and chat with whoever's online."
           status={onlineNow(online)}
           statusLive={(online ?? 0) > 0}
+          keepsStatusRoom
           onPress={onGarden}
           testID="games-open-garden"
           style={rowStyle?.(0)}
@@ -598,6 +619,8 @@ const styles = StyleSheet.create({
   rowTitle: { fontFamily: fonts.display, fontSize: 16, color: glass.text },
   rowNote: { fontSize: 12.5, color: glass.muted, fontWeight: "600" },
   status: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
+  chevron: { width: 18 },
+  unseen: { opacity: 0 },
   playing: { flexDirection: "row", alignItems: "center", gap: 6 },
   playingText: { flex: 1, fontSize: 12, color: glass.text, fontWeight: "700" },
   faces: { flexDirection: "row" },
