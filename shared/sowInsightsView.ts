@@ -20,10 +20,9 @@ import {
   type WeeklyBlock,
 } from "./weeklyInsightsView";
 import { pctText, round1 } from "./numbers";
-import { type AbsenceKind, type TwigAbsence, type TwigAttendance } from "./twigAbsence";
+import { absenceDayLabel, type AbsenceKind, type TwigAbsence, type TwigAttendance } from "./twigAbsence";
 import { plural } from "./reminders";
 
-const FOLLOW_UP_PREVIEW = 5;
 
 const PPN_ROLE_LABEL: Record<SowRole, string> = { leader: "Campus leaders", staff: "Other staff", none: "No staff profile" };
 
@@ -160,6 +159,8 @@ const ABSENCE_INFO = {
 
 const absentOf = (t: TwigAttendance, kind: AbsenceKind) => t.absences.filter((a) => a.kind === kind).length;
 
+const LEAVE_PREVIEW = 5;
+
 const lastCameText = (lastAt: number | undefined) => (lastAt ? lastCame(lastAt) : "Hasn't come this staff year");
 
 function twigAbsencesBlock(input: {
@@ -225,38 +226,47 @@ function twigAbsencesBlock(input: {
   };
 }
 
-function twigFollowUp(input: {
-  result: TwigResult;
+type UpcomingLeave = { key: string; day: string };
+
+function upcomingLeaveBlocks(input: {
+  leave: UpcomingLeave[];
   people: SowPeople;
-  absences: TwigAttendance[];
-  misses: number;
-}): WeeklyBlock {
-  const { result, people, absences, misses } = input;
-  const latest = absences.at(-1);
-  const onLeave = new Set(latest?.absences.filter((a) => a.kind === "leave").map((a) => a.key));
-  const row = (r: TwigRow): FollowRow => ({
-    key: r.key,
-    name: people.get(r.key)?.name ?? "Unknown",
-    photo: people.get(r.key)?.photo ?? null,
-    category: rolePill(r),
-    reason: `Came to ${r.attended} of ${r.held}${onLeave.has(r.key) ? ". On approved leave for the last one." : ""}`,
-    secondary: r.attended > 0 ? lastCame(r.lastAt) : "",
-    subgroup: campusPage(r.campus),
-  });
-  return {
-    type: "followUpGroups",
-    title: "Needs follow-up",
-    icon: "heart-outline",
-    groups: [
-      { key: "missed", title: `Regulars who missed the last ${misses}`, people: result.followUp.map(row) },
-      { key: "never", title: "Haven't come this staff year", people: result.neverCame.map(row) },
-    ].filter((g) => g.people.length > 0),
-    preview: FOLLOW_UP_PREVIEW,
-    emptyText:
-      result.held.length > misses
-        ? `Every regular came to one of the last ${misses} TWIGs.`
-        : `Follow-up starts once ${misses + 1} TWIGs have a roll.`,
+  year: number;
+  lastAt: Map<string, number>;
+}): WeeklyBlock[] {
+  const { leave, people, year, lastAt } = input;
+  if (leave.length === 0) return [];
+  const row = (key: string): FollowRow => {
+    const person = people.get(key);
+    const campus = campusIn(person, year);
+    return {
+      key,
+      name: person?.name ?? "Unknown",
+      photo: person?.photo ?? null,
+      category: rolePill({ role: "leader", campus }),
+      reason: lastCameText(lastAt.get(key)),
+      secondary: "",
+      subgroup: campusPage(campus),
+    };
   };
+  const days = [...new Set(leave.map((l) => l.day))].sort();
+  return [
+    {
+      type: "followUpGroups",
+      title: "Upcoming approved leave",
+      icon: "calendar-outline",
+      groups: days.map((day) => ({
+        key: day,
+        title: absenceDayLabel(day),
+        people: leave
+          .filter((l) => l.day === day)
+          .map((l) => row(l.key))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      })),
+      preview: LEAVE_PREVIEW,
+      emptyText: "Nobody has approved leave coming up.",
+    },
+  ];
 }
 
 function twigChart(result: TwigResult, absences: TwigAttendance[]): WeeklyBlock {
@@ -328,11 +338,14 @@ export function buildTwigBlocks(input: {
   missesForFollowUp: number;
   earlierYear?: number;
   absences?: TwigAttendance[];
+  upcomingLeave?: UpcomingLeave[];
   roster?: string[];
   campus?: string | null;
 }): WeeklyBlock[] {
   const { result, people, missesForFollowUp: misses, absences = [], roster = [] } = input;
   const { held, year } = result;
+  const lastAt = new Map(result.rows.map((r) => [r.key, r.lastAt]));
+  const upcoming = upcomingLeaveBlocks({ leave: input.upcomingLeave ?? [], people, year, lastAt });
   if (held.length === 0) {
     return [
       {
@@ -342,6 +355,7 @@ export function buildTwigBlocks(input: {
         message: `No TWIG in staff year ${year} has a roll yet. TWIGs are events tagged TWIG (and not PPN).`,
         ...seeYear(input.earlierYear),
       },
+      ...upcoming,
       ...noRollBlock(result.noRoll, "TWIG"),
     ];
   }
@@ -349,13 +363,12 @@ export function buildTwigBlocks(input: {
   for (const a of absences.flatMap((t) => t.absences)) {
     if (a.kind === "flagged") flags.set(a.key, (flags.get(a.key) ?? 0) + 1);
   }
-  const lastAt = new Map(result.rows.map((r) => [r.key, r.lastAt]));
   const rows = twigRows(result, people, flags);
   const present = new Set(rows.flatMap((r) => r.tags));
   return [
     ...(absences.length ? [twigAbsencesBlock({ twigs: absences, people, year, lastAt })] : []),
+    ...upcoming,
     ...noRollBlock(result.noRoll, "TWIG"),
-    ...(result.running ? [twigFollowUp({ result, people, absences, misses })] : []),
     { type: "cards", layout: "grid", cards: twigCards(result, misses) },
     twigChart(result, absences),
     ...campusRates(roster, absences, people, year),
