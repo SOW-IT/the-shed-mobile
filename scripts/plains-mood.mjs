@@ -276,21 +276,22 @@ const paintGlow = async ({ colour, ground, own = 0 }) => {
 };
 
 /** A tile of pollen that repeats every way: warm motes, each a small bright heart in a soft ring. `near`: fewer and out of focus. */
-const paintPollen = ({ near }) => {
-  const { sheet, random } = globalThis.kit;
+const paintPollen = ({ near, mote = ["#fffce2", "#ffeea6"], many = 1, wide = 1 }) => {
+  const { sheet, random, rgb } = globalThis.kit;
+  const [heart, ring] = mote.map((colour) => rgb(colour).join(","));
   const size = 512;
   const [canvas, c] = sheet(size, size);
   const next = random(near ? 23 : 67);
-  for (let n = 0; n < (near ? 7 : 46); n++) {
-    const r = near ? 4 + next() * 5 : 1.6 + next() * 1.8;
+  for (let n = 0; n < Math.round((near ? 7 : 46) * many); n++) {
+    const r = (near ? 4 + next() * 5 : 1.6 + next() * 1.8) * wide;
     const [x, y] = [next() * size, next() * size];
     const glow = near ? 0.2 + 0.2 * next() : 0.55 + 0.4 * next();
     for (const dx of [-size, 0, size])
       for (const dy of [-size, 0, size]) {
         const g = c.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
-        g.addColorStop(0, `rgba(255,252,226,${glow})`);
-        g.addColorStop(near ? 0.5 : 0.35, `rgba(255,238,166,${glow * 0.7})`);
-        g.addColorStop(1, "rgba(255,222,120,0)");
+        g.addColorStop(0, `rgba(${heart},${glow})`);
+        g.addColorStop(near ? 0.5 : 0.35, `rgba(${ring},${glow * 0.7})`);
+        g.addColorStop(1, mote[1] === "#ffeea6" ? "rgba(255,222,120,0)" : `rgba(${ring},0)`);
         c.fillStyle = g;
         c.fillRect(x + dx - r, y + dy - r, 2 * r, 2 * r);
       }
@@ -298,7 +299,33 @@ const paintPollen = ({ near }) => {
   return canvas.toDataURL("image/webp", 0.8);
 };
 
-const AIR = { snow: paintSnow, pollen: paintPollen, petals: paintPetals };
+const paintMist = ({ near, mote }) => {
+  const { sheet, random, rgb } = globalThis.kit;
+  const [heart, ring] = mote.map((colour) => rgb(colour).join(","));
+  const size = 512;
+  const [canvas, c] = sheet(size, size);
+  const next = random(near ? 31 : 83);
+  for (let n = 0; n < (near ? 4 : 9); n++) {
+    const [x, y, r, flat] = [next() * size, next() * size, (near ? 150 : 110) + next() * 90, 0.24 + next() * 0.14];
+    const glow = near ? 0.1 + 0.06 * next() : 0.2 + 0.14 * next();
+    for (const dx of [-size, 0, size])
+      for (const dy of [-size, 0, size]) {
+        c.save();
+        c.translate(x + dx, y + dy);
+        c.scale(r, r * flat);
+        const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+        g.addColorStop(0, `rgba(${heart},${glow})`);
+        g.addColorStop(0.5, `rgba(${ring},${glow * 0.45})`);
+        g.addColorStop(1, `rgba(${ring},0)`);
+        c.fillStyle = g;
+        c.fillRect(-1, -1, 2, 2);
+        c.restore();
+      }
+  }
+  return canvas.toDataURL("image/webp", 0.8);
+};
+
+const AIR = { snow: paintSnow, pollen: paintPollen, fireflies: paintPollen, spray: paintPollen, dust: paintPollen, embers: paintPollen, mist: paintMist, petals: paintPetals };
 /** The back fence stands this far behind where anyone can walk, and the sky starts at it. */
 const FENCE_DEPTH = 0.8;
 /** Where a look's pools fall on the ground's picture, and where its sky ends, both as shares of it. */
@@ -315,7 +342,7 @@ const placed = ({ PLAINS, edgesOf }, field, { gates = 0, lamps = [], spots = [] 
   return { pools, horizon: (edgesOf(map).minZ - FENCE_DEPTH - art.minZ) / deep };
 };
 
-for (const [name, { ground, fields }] of looks)
+for (const [name, { ground = {}, fields }] of looks)
   for (const { sunny } of [ground, ...Object.values(fields)])
     if (sunny && !sunny.every((colour) => /^rgba\(\d+,\d+,\d+,[\d.]+\)$/.test(colour))) throw new Error(`${name}: sunny is two colours written rgba(r,g,b,a)`);
 
@@ -331,7 +358,7 @@ try {
     return data.length;
   };
   const sizes = [];
-  for (const [, { prefix, fields, ground, sprite, standing, dying, big = {}, trees, treeCool, air, petal, sparks, pools, glowOwn }] of looks) {
+  for (const [, { prefix, fields, ground, sprite, standing, dying, big = {}, trees, treeCool, air, petal, sparks, mote, many, wide, pools, glowOwn, unpainted }] of looks) {
     const sizeOf = (name) => big[basename(name)] ?? 256;
     for (const [name, over] of Object.entries(fields)) {
       sizes.push(await save(name, page.evaluate(paintGround, { src: uri(`lit/${name}.jpg`), ...ground, ...over, ...placed(plainsMaps, name, pools) })));
@@ -340,13 +367,13 @@ try {
     }
     for (const name of standing)
       for (const [end, side] of [["left", -1], ["right", 1]]) {
-        sizes.push(await save(`${prefix}${basename(name)}-sun-${end}`, page.evaluate(paintSprite, { src: uri(`${name}.png`), side, size: sizeOf(name), ...sprite })));
+        if (!unpainted) sizes.push(await save(`${prefix}${basename(name)}-sun-${end}`, page.evaluate(paintSprite, { src: uri(`${name}.png`), side, size: sizeOf(name), ...sprite })));
         sizes.push(await save(`${prefix}${basename(name)}-lit-${end}`, page.evaluate(paintMask, { src: uri(`${name}.png`), side, size: 128 })));
       }
     for (const name of dying) sizes.push(await save(prefix + basename(name), page.evaluate(paintSprite, { src: uri(`${name}.png`), side: -1, size: sizeOf(name), ...sprite })));
     for (const name of trees) sizes.push(await save(prefix + name, page.evaluate(paintSprite, { src: uri(existsSync(join(ART, "lit", `${name}.png`)) ? `lit/${name}.png` : `${name}.png`), side: -1, size: 640, ...sprite, cool: treeCool })));
-    for (const near of air ? [true, false] : []) sizes.push(await save(`${prefix}${air}-${near ? "near" : "far"}`, page.evaluate(AIR[air], { near, petal, sparks })));
-    const under = `data:image/webp;base64,${readFileSync(join(out, `${Object.keys(fields)[0]}.webp`)).toString("base64")}`;
+    for (const near of air ? [true, false] : []) sizes.push(await save(`${prefix}${air}-${near ? "near" : "far"}`, page.evaluate(AIR[air], { near, petal, sparks, mote, many, wide })));
+    const under = unpainted ? uri(`lit/${unpainted[0]}.jpg`) : `data:image/webp;base64,${readFileSync(join(out, `${Object.keys(fields)[0]}.webp`)).toString("base64")}`;
     for (const [tint, colour] of TINTS) sizes.push(await save(`${prefix}glow-${tint}`, page.evaluate(paintGlow, { colour, ground: under, own: glowOwn })));
   }
   if (out === join(ART, "mood")) writeFileSync(TONES, `{\n${Object.keys(tones).sort().map((name) => `  "${name}": ${JSON.stringify(tones[name])}`).join(",\n")}\n}\n`);

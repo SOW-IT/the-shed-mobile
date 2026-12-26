@@ -30,6 +30,9 @@ const MAPS = [
   { map: "plains2", field: "field-plains-2", dusk: false },
   { map: "plains3", field: "field-plains-3", dusk: false },
   { map: "mountains3", field: "field-mountains-3", dusk: true },
+  { map: "forest1", field: "field-forest-1", dusk: false },
+  { map: "forest2", field: "field-forest-2", dusk: false },
+  { map: "forest3", field: "field-forest-3", dusk: false },
 ];
 
 /** Each lit map's mini boss, by its monster's pictures: The Plains 3 and The Mountains 3 have none. */
@@ -124,7 +127,11 @@ const afterFallingBehind = async (air, gone) => {
 };
 
 try {
-  for (const lit of MAPS) await look(lit);
+  const looks = MAPS.map((lit) => () => look(lit));
+  const lookOn = async () => {
+    for (let next = looks.shift(); next; next = looks.shift()) await next();
+  };
+  await Promise.all([lookOn(), lookOn(), lookOn()]);
   for (const mini of MINIS) await litMinis(mini);
   const { names } = await minisOn("mountains3", LONGEST);
   expect(`the longest name is whole on its plate at dusk (${JSON.stringify(names)})`, names.length === 2 && names.every(({ cut }) => !cut));
