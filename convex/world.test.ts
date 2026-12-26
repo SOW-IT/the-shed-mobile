@@ -3,10 +3,9 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
 import { reachLevel } from "../test/plainsLevel";
-import { MAX_LEVEL } from "../shared/plains";
+import { levelToEnter, MAX_LEVEL } from "../shared/plains";
 import { currentStaffYear } from "./model";
 import { homeBackTo, removeFromWorld } from "./world";
-import { CLOSED_PLACES } from "../shared/closedPlaces";
 import { BALL_HOME, KICK_GAP_MS, KICK_SPEED } from "../shared/ball";
 import {
   ASK_MS,
@@ -60,6 +59,13 @@ import {
   customColour,
   isDungeonPlace,
 } from "../shared/world";
+
+const shut = vi.hoisted(() => new Set<string>());
+vi.mock("../shared/closedPlaces", async (original) => {
+  const real = await original<typeof import("../shared/closedPlaces")>();
+  return { ...real, isClosed: (place: string) => shut.has(place) || real.isClosed(place) };
+});
+afterEach(() => shut.clear());
 
 const ANNA = "anna@sow.org.au";
 const BEN = "ben@sow.org.au";
@@ -342,9 +348,6 @@ const stateRow = (t: T, memberId: Id<"worldMembers">) =>
 
 const placeNow = (t: T, memberId: Id<"worldMembers">) => t.run(async (ctx) => (await ctx.db.get("worldMembers", memberId))?.place ?? "garden");
 
-/** Built, with no way in until the area's last PR (docs/plains/plans/new-area.md). */
-const NOT_OPEN_YET: readonly Place[] = CLOSED_PLACES;
-
 const route = (from: Place, to: Place): Place[] => {
   const cameFrom = new Map<Place, Place>([[from, from]]);
   const queue: Place[] = [from];
@@ -434,7 +437,6 @@ describe("places", () => {
       });
     await reachLevel(t, ANNA, MAX_LEVEL);
     for (const from of PLACES.filter((place) => !isDungeonPlace(place))) {
-      if (NOT_OPEN_YET.includes(from)) continue;
       for (const pad of PORTALS[from]) {
         await walkTo(t, anna, a.memberId, from);
         await fresh(a.memberId);
@@ -2532,8 +2534,47 @@ describe("path waypoints and devotional presence", () => {
   });
 });
 
-// Named here, not read from the list, so emptying it by mistake fails these.
-describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s, not open yet: the servers refuse every way in (Fable on #1090)", (map) => {
+describe.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s, open", (map) => {
+  const arrived = async (level: number) => {
+    const t = newConvex();
+    const anna = asUser(t, ANNA);
+    const { memberId } = await anna.mutation(api.world.join, {});
+    await reachLevel(t, ANNA, level);
+    return { t, anna, memberId };
+  };
+
+  test("a teleport takes anyone at its level, and nobody below it", async () => {
+    const ready = await arrived(levelToEnter(map));
+    expect(await ready.anna.mutation(api.world.travel, { to: map, teleport: true })).toMatchObject({ ok: true, place: map });
+    const low = await arrived(levelToEnter(map) - 1);
+    await expect(low.anna.mutation(api.world.travel, { to: map, teleport: true })).rejects.toThrow();
+    expect(await placeNow(low.t, low.memberId)).toBe("garden");
+  });
+
+  test("its gates take a new player who walks in, the room admits them, and the app brings them back there next time", async () => {
+    const { t, anna, memberId } = await arrived(1);
+    await walkTo(t, anna, memberId, map);
+    expect(await placeNow(t, memberId)).toBe(map);
+    const userId = await t.run(async (ctx) => (await ctx.db.query("users").withIndex("email", (q) => q.eq("email", ANNA)).unique())?._id ?? (await ctx.db.insert("users", { email: ANNA })));
+    expect(await t.query(internal.plains.joinFor, { userId, map })).not.toBeNull();
+    await anna.mutation(api.world.leave, {});
+    expect((await anna.mutation(api.world.join, {})).place).toBe(map);
+  });
+
+  test("an older app that doesn't know it shows the Garden instead: from there every way out of the Garden still works", async () => {
+    for (const to of ["garden", "home", ...PORTALS.garden.map((pad) => pad.to)] as const) {
+      const { t, anna, memberId } = await arrived(1);
+      await walkTo(t, anna, memberId, map);
+      expect(await anna.mutation(api.world.travel, { to }), to).toMatchObject({ ok: true, place: to });
+      expect(await placeNow(t, memberId), to).toBe(to);
+    }
+  });
+});
+
+describe.each(["terraces1", "terraces4"] as const)("%s, were it closed: the servers refuse every way in (Fable on #1090)", (map) => {
+  beforeEach(() => {
+    shut.add(map);
+  });
   const NOWHERE = /isn't somewhere you can go/;
   const arrived = async () => {
     const t = newConvex();

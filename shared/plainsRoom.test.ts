@@ -1,10 +1,17 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { MAX_LEVEL, acceptClaim, advance, MINI_FIRST_MS, setParty, hpKnownBefore, MONSTERS_BEFORE, moveLasts, moveSpecFor, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { MAX_LEVEL, acceptClaim, advance, MINI_FIRST_MS, setParty, hpKnownBefore, MONSTERS_BEFORE, moveLasts, moveSpecFor, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, levelToEnter, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_MIN_APP_VERSION, JOB_BASICS, rallyOf, starfallMarks } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
 import { mergeDelta, NO_KEYS, PROFILE_KEYS, type KnownFields } from "./plainsDelta";
 import { BROADCAST_EVERY, filterStateFor, isWhole, type WholeServerMessage, KEEP_LOST_MS, STALE_PRESS_MS, MAX_COPY, parseRoomPath, PlainsRoom, ROOM_CAP, seenMonster, roomPath, SAVE_TRIES, SILENT_MS, SKILLS_GAP_MS, withoutUltimates, type Claimed, type Joined, type ServerMessage, type SeenMonster } from "./plainsRoom";
+
+const shut = vi.hoisted(() => new Set<string>());
+vi.mock("./closedPlaces", async (original) => {
+  const real = await original<typeof import("./closedPlaces")>();
+  return { ...real, isClosed: (place: string) => shut.has(place) || real.isClosed(place) };
+});
+afterEach(() => shut.clear());
 
 type Conn = string;
 
@@ -166,11 +173,10 @@ describe("the map room", () => {
       }
     });
 
-    const MORE_MOVES_ROUNDS: Partial<Record<PlainsMap, number>> = { plains3: 1, forest3: 1, beach2: 1, highlands1: 1, highlands2: 1, highlands3: 1, ruins1: 1, ruins2: 1, ruins3: 1, mountains1: 1, mountains2: 1, mountains3: 1, desert3: 1, caverns1: 3, caverns2: 2, caverns4: 1, metro1: 1, metro2: 1, metro4: 1, terraces1: 2, terraces2: 2, terraces3: 2, terraces4: 2 };
+    const MORE_MOVES_ROUNDS: Partial<Record<PlainsMap, number>> = { plains3: 1, forest3: 1, beach2: 1, highlands1: 1, highlands2: 1, highlands3: 1, ruins1: 1, ruins2: 1, ruins3: 1, mountains1: 1, mountains2: 1, mountains3: 1, desert3: 1, caverns1: 3, caverns2: 2, caverns4: 1, metro1: 1, metro2: 1, metro4: 1, terraces1: 3, terraces2: 2, terraces3: 2, terraces4: 3 };
 
     test.each(Object.entries(MORE_MOVES_ROUNDS) as [PlainsMap, number][])("%s, whose monsters have moves an older app can't draw, tells an app with round %i to update, and takes one of today's", async (map, before) => {
-      // The Terraces aren't open yet: a room that lets a check in stands in for the day they are.
-      const made = setup({ map, opensClosed: true });
+      const made = setup({ map });
       await hello(made, "old", { layout: before });
       expect(made.sent).toEqual([{ conn: "old", message: { t: "outdated" } }]);
       expect(made.closed).toEqual([{ conn: "old", reason: "outdated" }]);
@@ -517,8 +523,23 @@ describe("the map room", () => {
     expect(field().fighters.a).toBeDefined();
   });
 
-  // Named here, not read from the list (shared/closedPlaces.ts), so emptying it by mistake fails these.
-  test.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s, not open yet: a teleport there is refused at the top level, and so is joining its room (Fable on #1090)", async (map) => {
+  test.each(["terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s, open: a teleport there is answered by your level, and its room takes anyone who walks in", async (map) => {
+    const trip = async (level: number) => {
+      const { room, join, to } = setup({ joined: () => ({ name: "A", look: LOOK, level, exp: 0, batch: 0, spoils: {} }) });
+      await join("a");
+      await room.message("a", JSON.stringify({ t: "teleport", to: map }));
+      return to("a").filter((m) => m.t === "teleport");
+    };
+    expect(await trip(levelToEnter(map))).toEqual([{ t: "teleport", to: map, ok: true }]);
+    expect(await trip(levelToEnter(map) - 1)).toEqual([{ t: "teleport", to: map, ok: false, why: "level" }]);
+    const inside = setup({ map });
+    await inside.join("a");
+    expect(inside.to("a")[0]).toMatchObject({ t: "welcome" });
+    expect(inside.closed).toEqual([]);
+  });
+
+  test.each(["terraces1", "terraces4"] as const)("%s, were it closed: a teleport there is refused at the top level, and so is joining its room (Fable on #1090)", async (map) => {
+    shut.add(map);
     const { room, join, to, closed } = setup({ joined: () => ({ name: "A", look: LOOK, level: MAX_LEVEL, exp: 0, batch: 0, spoils: {} }) });
     await join("a");
     await room.message("a", JSON.stringify({ t: "teleport", to: map }));
