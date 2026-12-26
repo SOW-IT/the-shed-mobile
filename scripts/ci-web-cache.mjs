@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { packagesKey } from "./lib/webBuildCache.mjs";
+import { installedKey, packagesKey } from "./lib/webBuildCache.mjs";
 
 const mode = process.argv[2];
 if (mode === "key") {
@@ -16,7 +16,7 @@ if (mode === "key") {
   console.log(out);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, out);
 } else if (mode === "packages") {
-  const key = `node-modules-${process.platform}-${process.arch}-node${process.versions.modules}-${packagesKey(readFileSync("package-lock.json", "utf8"), "")}`;
+  const key = `node-modules-v1-${process.platform}-${process.arch}-node${process.versions.modules}-${installedKey(readFileSync("package-lock.json", "utf8"), readFileSync("package.json", "utf8"))}`;
   console.log(key);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `key=${key}\n`);
 } else if (mode === "fill") {
