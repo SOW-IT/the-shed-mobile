@@ -3646,3 +3646,10 @@ Plains 1 to 3 are the first after The Mountains 3.
   peach and rose over the sand. Both are day: names and levels have no plate behind them.
 - **Air** is sea spray, small pale motes blowing in off the water.
 - **Warnings** keep 3 to 1 on both grounds, and neither map has a bird (`moodLight.test.ts`).
+
+## The Highlands' light as built (27 Dec 2026, `feat/plains-light-highlands`)
+
+- **One look**, `highlandMorning`, graded per map: a clear morning on The Highlands 1, cooler and hazier on The Highlands 2,
+  and amber over the dry grass of The Highlands 3. All day: names and levels have no plate behind them.
+- **Air** is mist, thin and pale, drifting across the hills.
+- **Warnings** keep 3 to 1 on all three grounds (`moodLight.test.ts`).
