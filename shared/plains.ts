@@ -72,6 +72,7 @@ import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain"
 
 export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry", "terraces1", "terraces2", "terraces3", "terraces4"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
+export const areaOf = (map: PlainsMap) => map.replace(/\d+$/, "");
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
 export { FENCE_Z, FIELD_TOP };
@@ -2461,16 +2462,16 @@ const TEMPLE_GROUND: DungeonGround = {
 /** Stone lanterns, solid as a trunk is. */
 const fieldLanterns = (map: PlainsMap, spots: readonly (readonly [number, number])[]): FieldTree[] => spots.map(([x, z], i) => ({ id: `${map}-lantern-${i}`, kind: "lantern", x, z }));
 /** The Blossom Terraces 1: one low wall across the hill with a wide stair through it. */
-const FIRST_STEPS = drawnLayout({ round: 3, w: 30, d: 17.5, crowd: 1.2, boxes: [[0, 8, 11, 1.5], [18, 8, 12, 1.5]] });
+const FIRST_STEPS = drawnLayout({ round: 4, w: 30, d: 17.5, crowd: 1.2, boxes: [[0, 8, 11, 1.5], [18, 8, 12, 1.5]] });
 /** One wall in the middle of the hill, a stair at each end. */
-const TWIN_FALLS = drawnLayout({ round: 3, w: 32, d: 18, crowd: 1.2, boxes: [[9, 8.5, 14, 1.5]] });
+const TWIN_FALLS = drawnLayout({ round: 4, w: 32, d: 18, crowd: 1.2, boxes: [[9, 8.5, 14, 1.5]] });
 /** Three steps up the hill, back and forth. */
-const LANTERN_WALK = drawnLayout({ round: 3, w: 22, d: 27, crowd: 1.2, boxes: [[8, 8, 14, 1.5], [0, 17.5, 14, 1.5]] });
+const LANTERN_WALK = drawnLayout({ round: 4, w: 22, d: 27, crowd: 1.2, boxes: [[8, 8, 14, 1.5], [0, 17.5, 14, 1.5]] });
 /** A stream from the fence to the bottom of a map, its west bank `x` along the drawing. */
 const STREAM_WIDE = 2.2;
 const streamDown = ({ layout, at }: ReturnType<typeof drawnLayout>, x: number): MapBox => ({ minX: at(x, 0).x, maxX: at(x + STREAM_WIDE, 0).x, minZ: layout.edges.minZ, maxZ: layout.edges.maxZ });
 /** A round festival ground: the oldest tree at its back, its two near corners cut off by the hill. */
-const FESTIVAL_GROUND = drawnLayout({ round: 3, w: 28, d: 20, crowd: 1.6, ovals: [[14, 0, 5, 3.6], [0, 20, 6, 5], [28, 20, 6, 5]] });
+const FESTIVAL_GROUND = drawnLayout({ round: 4, w: 28, d: 20, crowd: 1.6, ovals: [[14, 0, 5, 3.6], [0, 20, 6, 5], [28, 20, 6, 5]] });
 const TREES_TERRACES1 = [[3.6, -4.2], [11.5, -3.6], [-10.6, 5.7], [-5.6, 6]] as const;
 const TREES_TERRACES2 = [[0, -3.8], [9.6, -4], [12.5, 0.4], [-12.5, 6.5]] as const;
 const TREES_TERRACES3 = [[4.4, -4], [-7.5, 6], [-7, 14.6], [-1.7, 15.5]] as const;
@@ -2725,6 +2726,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [
       { to: "mountains1", ...HORSESHOE.at(4, 0.6), side: "N", title: "The Mountains 1" },
       { to: "mountains3", ...HORSESHOE.at(24, 0.6), side: "N", title: "The Mountains 3" },
+      { to: "terraces4", ...HORSESHOE.at(0.8, 7.6), side: "W", title: "The Terraces 4" },
     ],
     signpost: { ...HORSESHOE.at(7, 3.4), quests: "mountains2" },
     trees: fieldTrees("mountains2", ["pine"], TREES_MOUNTAINS2),
@@ -2807,11 +2809,12 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     recommended: [30, null],
     monsters: [],
     start: OUTPOST.at(9.6, 5.4),
-    // In the middle of the three maps it joins (Daniel, 10 Dec): The Ruins 2 below, The Mountains 1 above, The Highlands 3 east.
+    // In the middle of the maps it joins (Daniel, 10 Dec): The Ruins 2 below, The Mountains 1 above, The Highlands 3 east.
     portals: [
       { to: "ruins2", ...OUTPOST.at(4, 12.2), side: "S", title: "The Ruins 2" },
       { to: "mountains1", ...OUTPOST.at(15, 0.6), side: "N", title: "The Mountains 1" },
       { to: "highlands3", ...OUTPOST.at(17.2, 6.5), side: "E", title: "The Highlands 3" },
+      { to: "terraces1", ...OUTPOST.at(0.8, 7.6), side: "W", title: "The Terraces 1" },
     ],
     trees: fieldTrees("outpost", ["pine", "round"], TREES_OUTPOST),
     maxKillsPerMinute: 0,
@@ -3045,16 +3048,18 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     maxKillsPerMinute: 60,
     dungeon: QUARRY_GROUND,
   },
-  // The Blossom Terraces (docs/plains/plans/new-area.md): no way in from another map, and off
-  // the World map, until its last PR. Its mini bosses and the Paper Dragon come in the PR between.
+  // The Blossom Terraces (docs/plains/plans/new-area.md).
   terraces1: {
     title: "The Terraces 1",
     layout: FIRST_STEPS.layout,
     recommended: [34, 36],
     monsters: ["blossom-hare", "blossom-hare", "stray-kite"],
     start: FIRST_STEPS.at(26.6, 13.5),
-    portals: [{ to: "terraces2", ...FIRST_STEPS.at(0.8, 4), side: "W", title: "The Terraces 2" }],
-    signpost: { ...FIRST_STEPS.at(28.6, 11.8), quests: "terraces1" },
+    portals: [
+      { to: "outpost", ...FIRST_STEPS.at(29.2, 13.5), side: "E", title: "The Outpost" },
+      { to: "terraces2", ...FIRST_STEPS.at(0.8, 4), side: "W", title: "The Terraces 2" },
+    ],
+    signpost: { ...FIRST_STEPS.at(26.6, 11), quests: "terraces1" },
     trees: fieldTrees("terraces1", ["blossom"], TREES_TERRACES1),
     streams: [streamDown(FIRST_STEPS, 22.5)],
     maxKillsPerMinute: 20,
@@ -3095,7 +3100,10 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     recommended: [40, 42],
     monsters: ["petal-mantis", "petal-mantis", "tile-gecko"],
     start: FESTIVAL_GROUND.at(14, 16.8),
-    portals: [{ to: "terraces3", ...FESTIVAL_GROUND.at(14, 19.2), side: "S", title: "The Terraces 3" }],
+    portals: [
+      { to: "terraces3", ...FESTIVAL_GROUND.at(14, 19.2), side: "S", title: "The Terraces 3" },
+      { to: "mountains2", ...FESTIVAL_GROUND.at(27.2, 10), side: "E", title: "The Mountains 2" },
+    ],
     boss: { kind: PAPER_DRAGON_KIND, banner: PAPER_DRAGON_BANNER, drops: PAPER_DRAGON_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 40, at: FESTIVAL_GROUND.at(14, 9.2) },
     signpost: { ...FESTIVAL_GROUND.at(16.6, 15.6), quests: "terraces4" },
     trees: [...fieldTrees("terraces4", ["blossom"], TREES_TERRACES4), ...fieldLanterns("terraces4", LANTERNS_TERRACES4)],

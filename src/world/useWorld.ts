@@ -353,7 +353,7 @@ export const useWorld = (
     lastAction.current = sentAt;
     const asked = arrivalRef.current;
     arrivalRef.current = undefined;
-    joinM({ ...asked, backyard: true })
+    joinM({ ...asked, backyard: true, terraces: true })
       .then((joined) => {
         if (cancelled) return;
         joining.current = false;
@@ -417,7 +417,7 @@ export const useWorld = (
       const lastMemberId = sessionRef.current?.memberId ?? forMemberId;
       stats.current.join++;
       lastAction.current = sentAt;
-      joinM({ backyard: true, ...(lastMemberId ? { rejoin: lastMemberId } : {}) })
+      joinM({ backyard: true, terraces: true, ...(lastMemberId ? { rejoin: lastMemberId } : {}) })
         .then((joined) => {
           if (sentIn !== visit.current) return;
           joining.current = false;

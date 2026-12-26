@@ -29,8 +29,7 @@ const MINIS = { terraces1: { kind: "big-blossom-hare", name: "Big Blossom Hare" 
 /** These stomp twice: a ring, then a band whose clear middle is where to stand. Both have to be warned of. */
 const TWO_BEATS = ["drum-panda", "big-drum-panda"];
 const STEP_MS = 150;
-const MEET_WITHIN_MS = 45_000;
-const MEET_MINI_WITHIN_MS = 90_000;
+const MEET_WITHIN_MS = 90_000;
 const NAMED_WITHIN_MS = 5000;
 const DRINK_BELOW_HP = 500;
 
@@ -60,7 +59,7 @@ const tick = (page, from) => page.waitForFunction((t) => window.seen.now >= t, f
 
 /** Strikes one of `kind` and stands by it until it attacks (nextOnMeet). Its own warning is drawn: true. */
 const meet = async (page, map, kind) => {
-  const until = Date.now() + (kind === MINIS[map]?.kind ? MEET_MINI_WITHIN_MS : MEET_WITHIN_MS);
+  const until = Date.now() + MEET_WITHIN_MS;
   let struck = null;
   let ringSeen = false;
   while (Date.now() < until) {

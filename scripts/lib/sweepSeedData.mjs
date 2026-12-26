@@ -471,14 +471,14 @@ export const METRO_FOUR_LEVEL = 74;
 export const METRO_FOUR_LAST = { lastPlace: "metro4", lastX: 14.5, lastZ: 2 };
 export const CLOUDTOP_PERSON = 480;
 export const CLOUDTOP_LAST = { lastPlace: "cloudtop", lastX: 0, lastZ: 8.5 };
-// The Terraces check's fighters (plains-terraces, web and iOS): Lv. 43 Warriors. No gate leads to The Blossom Terraces
-// yet and they aren't on the World map, so each was last in one of them and the World puts them back there. The web one
-// walks through all four from The Terraces 1; Maestro can't walk, so iOS has one in each map (TERRACES_IOS_PEOPLE).
+// The Terraces check's fighters (plains-terraces, web and iOS): Lv. 43 Warriors. Each was last in one of
+// the maps and the World puts them back there. The web one walks through all four, in from The Outpost and out to The
+// Mountains 2; Maestro can't walk, so iOS has one in each map (TERRACES_IOS_PEOPLE).
 export const TERRACES_PERSON = 600;
 export const TERRACES_IOS_PEOPLE = [601, 602, 603, 604];
 /** One in each map for the check that fights the monsters (plains-terraces-monsters), with elixirs to last it. */
 export const TERRACES_FIGHT_PEOPLE = [605, 606, 607, 608];
-/** The Paper Dragon check's (plains-paper-dragon), one a run: one that falls or leaves has no way back in yet. */
+/** The Paper Dragon check's (plains-paper-dragon), one a run. */
 export const TERRACES_DRAGON_PEOPLE = Array.from({ length: MAX_REPEAT }, (_, i) => 609 + i);
 export const TERRACES_LEVEL = 43;
 /** Each map's arrival spot (PLAINS.terraces1.start and on, which a test pins). */
