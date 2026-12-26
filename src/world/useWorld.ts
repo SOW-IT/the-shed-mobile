@@ -769,7 +769,8 @@ export const useWorld = (
       typingSentAt.current = null;
       const sentAt = Date.now();
       stats.current.say++;
-      setMySaid({ text: cleanLine(text), at: clock() });
+      const line = cleanLine(text);
+      setMySaid(line === null ? null : { text: line, at: clock() });
       try {
         const reply = await sayM({ text });
         heard(reply.serverNow, sentAt);
