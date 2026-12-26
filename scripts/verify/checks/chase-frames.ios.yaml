@@ -8,6 +8,7 @@ appId: au.org.sow.theshed
 # card's meter shows each part of the run's average, 95th percentile and
 # worst frame and the share dropped. Read them in the screenshots. A
 # simulator's numbers are its own: compare the two renderers, not a phone.
+- openLink: "theshedmobile://org"
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
     visible:

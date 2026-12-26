@@ -4,6 +4,7 @@ onFlowStart:
 onFlowComplete:
   - setOrientation: PORTRAIT
 ---
+- openLink: "theshedmobile://org"
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
     visible:

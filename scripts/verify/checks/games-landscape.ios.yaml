@@ -22,6 +22,7 @@ onFlowComplete:
 # apps (Safari included), so following a flipped phone, and ordinary screens
 # staying upright with the phone on its side, are checked on a phone.
 # Mystic Man.
+- openLink: "theshedmobile://org"
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
     visible:

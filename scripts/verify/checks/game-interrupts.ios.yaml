@@ -18,6 +18,7 @@ onFlowComplete:
 # that ends sooner is over before it can be covered.
 # From the Games list, settled and upright: opened straight from a sideways
 # game (this check's own end, when it repeats), the tap below once left Stack.
+- openLink: "theshedmobile://org"
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
     visible:

@@ -1,5 +1,6 @@
 appId: au.org.sow.theshed
 ---
+- openLink: "theshedmobile://org"
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
     visible:

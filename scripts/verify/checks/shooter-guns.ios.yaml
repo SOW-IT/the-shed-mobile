@@ -6,6 +6,7 @@ appId: au.org.sow.theshed
 # picture of each moment, and the frame times of a run from the tempest on
 # into the spray (?meter=1), to read in the last screenshot. A simulator's
 # numbers are its own, not a phone's.
+- openLink: "theshedmobile://org"
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
     visible:
