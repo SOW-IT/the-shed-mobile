@@ -1,6 +1,6 @@
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { Btn, Sheet, Txt } from "@/components/ui";
 import { spacing, typography, useAppTheme } from "@/theme";
@@ -115,13 +115,17 @@ export const DateInput = ({
 }) => {
   const t = useAppTheme();
   const [open, setOpen] = useState(false);
+  const wheelTurned = useRef(false);
   const current = parseDateInputValue(value);
   const minDate = min ? parseDateInputValue(min) ?? undefined : undefined;
   const maxDate = max ? parseDateInputValue(max) ?? undefined : undefined;
   const initial = clampDate(current ?? new Date(), minDate, maxDate);
-  // The wheel tells only of a turn, so Done on an empty date takes the day it opened on.
+  const openPicker = () => {
+    wheelTurned.current = false;
+    setOpen(true);
+  };
   const done = () => {
-    if (!current) onChange(toDateInputValue(initial));
+    if (!current && !wheelTurned.current) onChange(toDateInputValue(initial));
     setOpen(false);
   };
   return (
@@ -131,7 +135,7 @@ export const DateInput = ({
         icon={halfWidth ? null : "calendar-outline"}
         hasValue={current !== null}
         display={current ? formatDateDisplay(current, { withWeekday: !halfWidth }) : placeholder}
-        onOpen={() => setOpen(true)}
+        onOpen={openPicker}
         onClear={onClear ? () => onClear() : undefined}
         needed={needed}
       />
@@ -152,6 +156,7 @@ export const DateInput = ({
             maximumDate={maxDate}
             accentColor={t.primary}
             onValueChange={(_event, date) => {
+              wheelTurned.current = true;
               onChange(toDateInputValue(date));
               if (PICKER_IS_A_DIALOG) setOpen(false);
             }}
@@ -176,6 +181,7 @@ export const TimeInput = ({
 }) => {
   const t = useAppTheme();
   const [open, setOpen] = useState(false);
+  const wheelTurned = useRef(false);
   const current = inputToTime(value);
   const minTime = min ? inputToTime(min) ?? undefined : undefined;
   const initial = clampDate(current ?? new Date(), minTime);
@@ -183,8 +189,12 @@ export const TimeInput = ({
     if (min && value && value < min) onChange(min);
     setOpen(false);
   };
+  const openPicker = () => {
+    wheelTurned.current = false;
+    setOpen(true);
+  };
   const done = () => {
-    if (!current) onChange(toTimeInputValue(initial));
+    if (!current && !wheelTurned.current) onChange(toTimeInputValue(initial));
     close();
   };
   return (
@@ -194,7 +204,7 @@ export const TimeInput = ({
         icon="time-outline"
         hasValue={current !== null}
         display={current ? formatTimeDisplay(current) : "Select time"}
-        onOpen={() => setOpen(true)}
+        onOpen={openPicker}
       />
       <Sheet
         visible={open}
@@ -212,6 +222,7 @@ export const TimeInput = ({
             minimumDate={minTime}
             accentColor={t.primary}
             onValueChange={(_event, date) => {
+              wheelTurned.current = true;
               const chosen = toTimeInputValue(date);
               onChange(min && chosen < min ? min : chosen);
               if (PICKER_IS_A_DIALOG) setOpen(false);
