@@ -30,7 +30,7 @@ import { reservePorts } from "./lib/verifyPorts.mjs";
 import { checkSwaps } from "./serve-web.mjs";
 import { forgetAppConfig } from "./lib/webBuildCache.mjs";
 import { runOrder, splitLanes } from "./lib/verifyCi.mjs";
-import { classify, isVersionOnlyDiff, planRun, planVerification, readFeatureMap, resolveRoutes, routeSlug, touchesNativeCode, VERSION_FILES } from "./lib/verifyPlan.mjs";
+import { deletedUnmapped, isVersionOnlyDiff, planRun, planVerification, readFeatureMap, resolveRoutes, routeSlug, touchesNativeCode, VERSION_FILES } from "./lib/verifyPlan.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "");
 const STATE = join(ROOT, ".verify");
@@ -301,12 +301,12 @@ const changedFiles = (base) => {
   const mergeBase = git("merge-base", base, "HEAD");
   // A deleted file still counts when a map rule covers its path (a deleted
   // route or screen). One whose rule went with it is left out: the files that
-  // imported it changed too, and they decide the tier.
+  // imported it changed too, and they decide the tier (Convex's own excepted:
+  // deletedUnmapped, verifyPlan.mjs).
   // --no-renames, as CI's plans do (scripts/lib/diffFiles.mjs): a file moved
   // from one area to another counts under both paths, so both areas run.
-  const deleted = git("diff", "--name-only", "--no-renames", "--diff-filter=D", mergeBase)
-    .split("\n")
-    .filter((file) => file && classify(file, MAP).kind === "unmapped");
+  const { left: deleted, convex } = deletedUnmapped(git("diff", "--name-only", "--no-renames", "--diff-filter=D", mergeBase).split("\n").filter(Boolean), MAP);
+  MAP.core.push(...convex);
   const all = [
     ...git("diff", "--name-only", "--no-renames", mergeBase).split("\n").filter((file) => !deleted.includes(file)),
     ...git("ls-files", "--others", "--exclude-standard").split("\n"),
