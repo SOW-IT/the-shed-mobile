@@ -127,10 +127,11 @@ a map room can still send it these kills:
 2. Close the area (put its four maps back on the list) with the newer Convex still running, and wait until nobody is on
    its maps.
 3. Put the older map rooms back, if they are to go back.
-4. Keep the newer Convex for 31 minutes more. A map room goes on trying a save that failed for 30 minutes after its player
-   leaves (`KEEP_DEPARTED_MS`) and never longer, then drops it. If Convex was down for any of that time, some saves may have
-   been dropped: the wait makes it safe to go back, it doesn't prove that every save landed. Nobody can read how many are
-   waiting (`waitingSaves`), which is only in the room's memory.
+4. Keep the newer Convex for 35 minutes more. A map room goes on trying a save that failed for 30 minutes after its player
+   leaves (`KEEP_DEPARTED_MS`), then drops it. A save's three tries can take over half a minute, both before those 30 minutes
+   start and after they end, and the rest is to spare. If Convex was down for any of that time, some saves may have been
+   dropped: the wait makes it safe to go back, it doesn't prove that every save landed. Nobody can read how many are waiting
+   (`waitingSaves`), which is only in the room's memory.
 5. Then put the older Convex back. One older than PR 2 doesn't know the Terraces' spoils, so nobody can sell them until the
    newer one returns.
 
