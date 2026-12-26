@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "./lib/pinnedBrowser.mjs";
 import { frameJudge } from "./lib/stableFrames.mjs";
-import { parseShard, shardScreens } from "./lib/sweepShards.mjs";
+import { parseShard, shardScreens, worldChunk } from "./lib/sweepShards.mjs";
 import { AUDIT_VIEWPORT, checkAllowList, describeTarget, findSmallTargets, judgeTargets, MIN_TARGET } from "./lib/tapTargets.mjs";
 import { allRoutes, resolveRoutes, routeSlug } from "./lib/verifyPlan.mjs";
 
@@ -199,15 +199,15 @@ const signInUrl = (email) => `${BASE}/e2e-auth?email=${encodeURIComponent(email)
 // the World, build it now, with no clock running, in a context of its own
 // that's closed after, so the signed-out pass still starts signed out. A
 // failure here only leaves the World as it was.
-const WORLD_CHUNK = /\/WorldScreen\.bundle$/;
 const warmWorld = async (email) => {
   const warm = await browser.newContext({ ...PINNED, viewport: { width: 430, height: 900 } });
   const warmPage = await warm.newPage();
-  const built = warmPage.waitForResponse((response) => WORLD_CHUNK.test(new URL(response.url()).pathname), {
-    timeout: WARM_UP_TIMEOUT_MS,
-  });
-  built.catch(() => {});
   try {
+    const chunk = worldChunk(readFileSync(new URL("../src/app/world.tsx", import.meta.url), "utf8"));
+    const built = warmPage.waitForResponse((response) => chunk.test(new URL(response.url()).pathname), {
+      timeout: WARM_UP_TIMEOUT_MS,
+    });
+    built.catch(() => {});
     await warmPage.goto(signInUrl(email), { waitUntil: "domcontentloaded", timeout: WARM_UP_TIMEOUT_MS });
     await warmPage.waitForFunction(sessionIn, null, { timeout: WARM_UP_TIMEOUT_MS });
     await warmPage.goto(`${BASE}/world`, { waitUntil: "domcontentloaded", timeout: WARM_UP_TIMEOUT_MS });
