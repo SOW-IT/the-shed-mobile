@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 // Who can open People, Churches and someone else's profile. Signed out,
-// Churches and a person ask you to sign in, and People opens (people-signed-out). Signed in without a staff role, both lists open and
-// a person says "Staff only", with no Sign in; staff see the person. Your own
+// Churches and a person ask you to sign in, and People opens (people-signed-out). Signed in without a staff role, both lists open,
+// a name in them opens nothing, and a person's own address says "Staff only", with no Sign in; staff see the person. Your own
 // profile opens without a role.
-import { mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
@@ -21,6 +25,28 @@ const ADMIN = "sweep.admin@sow.org.au";
 const PROMPT = "Sign in to see this page";
 const STAFF_ONLY = "Staff only";
 const HISTORY = "Service history";
+const CHURCH = "Check Harbour Church";
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+const ENV_FILE = join(dirname(resolve(arg("seed") ?? "sweep-seed.json")), "env");
+
+const convex = (...args) => execFileSync("npx", ["convex", ...args, "--env-file", ENV_FILE], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).trim();
+const runAs = (subject, email, fn, args) =>
+  convex("run", fn, JSON.stringify(args), "--identity", JSON.stringify({ email, subject, issuer: "sweep" }));
+const staffId = () => {
+  const found = convex("data", "users", "--limit", "1000", "--format", "jsonLines").split("\n").map((line) => JSON.parse(line)).find((user) => user.email === STAFF);
+  if (!found) throw new Error(`no account for ${STAFF} to put in a church`);
+  return found._id;
+};
+const emptyChurches = () => {
+  const dir = mkdtempSync(join(tmpdir(), "profile-staff-only-"));
+  const file = join(dir, "churches.jsonl");
+  writeFileSync(file, "");
+  try {
+    convex("import", "--table", "churches", "--replace", "--yes", file);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -87,18 +113,32 @@ await run("signed-out", null, async ({ page, expect, shot, personShows, settled 
   await shot("person");
 });
 
+const staffUser = staffId();
+const churchId = JSON.parse(runAs(ADMIN, ADMIN, "churches:add", { name: CHURCH }));
+runAs(staffUser, STAFF, "profile:setChurch", { churchId });
+
 // A new account each run, so nothing has given it a role.
 const guest = `no.role.${Date.now()}@sow.org.au`;
 await run("no-role", guest, async ({ page, words, expect, shot, personShows, openFromPeople, settled }) => {
   await page.goto(`${BASE}/churches`);
-  await words("No churches yet").or(page.getByPlaceholder("Search churches or people")).first().waitFor();
+  await words(CHURCH).first().waitFor();
+  await words("1 person").first().waitFor();
   expect("Churches opens without the prompt", (await words(PROMPT).count()) === 0);
-  expect("People opens a person without their email in the address", !(await openFromPeople()).includes("@"));
-  await personShows("from People", STAFF_ONLY);
-  await settled(STAFF_ONLY);
-  await shot("from-people");
+  expect("Churches: no name opens a person", (await page.getByRole("button", { name: /^Open .+, / }).count()) === 0);
+  await page.goto(`${BASE}/org`);
+  const names = page.getByTestId("org-person").filter({ visible: true });
+  await names.first().waitFor();
+  const buttons = await names.evaluateAll((rows) => rows.filter((row) => row.getAttribute("role") === "button").length);
+  expect(`People: no name is a button (${buttons} are)`, buttons === 0);
+  await settled(await names.first().evaluate((row) => [...row.querySelectorAll("*")].find((el) => el.childElementCount === 0 && el.textContent.trim().length > 2).textContent));
+  await names.first().click();
+  const left = await page.waitForURL(/\/person\//, { timeout: 2000 }).then(() => true, () => false);
+  expect("People: tapping a name stays on People", !left);
+  await shot("people");
   await page.goto(`${BASE}/person/${ADMIN}`);
   await personShows("by email", STAFF_ONLY);
+  await settled(STAFF_ONLY);
+  await shot("by-email");
   await page.goto(`${BASE}/profile`);
   await words(guest).first().waitFor();
   await settled(guest);
@@ -106,6 +146,10 @@ await run("no-role", guest, async ({ page, words, expect, shot, personShows, ope
 });
 
 await run("staff", STAFF, async ({ page, words, expect, shot, personShows, openFromPeople, settled }) => {
+  await page.goto(`${BASE}/churches`);
+  await words(CHURCH).first().waitFor();
+  await words("1 person").first().waitFor();
+  expect("Churches: a name opens a person", (await page.getByRole("button", { name: /^Open .+, / }).count()) === 1);
   expect("People opens a person by their email", (await openFromPeople()).includes("@"));
   await personShows("from People", HISTORY);
   await page.goto(`${BASE}/person/${ADMIN}`);
@@ -116,11 +160,17 @@ await run("staff", STAFF, async ({ page, words, expect, shot, personShows, openF
 });
 
 await browser.close();
+try {
+  runAs(staffUser, STAFF, "profile:setChurch", { churchId: null });
+  emptyChurches();
+} catch (error) {
+  failures.push(`cleanup: ${failureLine(error)}`);
+}
 
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Signed out, Churches and a person ask you to sign in; without a staff role both lists open and a person says \"Staff only\"; staff see the person; your own profile opens without a role."
+    ? "Signed out, Churches and a person ask you to sign in; without a staff role both lists open, no name in them opens a person, and a person's address says \"Staff only\"; staff see the person; your own profile opens without a role."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);
