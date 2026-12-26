@@ -215,6 +215,25 @@ it("puts a lunge's cuts ahead of where the fighter stops, on the monster", () =>
   expect(cut?.x).toBeCloseTo(2.55, 6);
 });
 
+it.each([0, 1e-7, 0.02])("draws a stab whose lunge went only %d units the way the Rogue faces, yours and another's", (far) => {
+  for (const skill of ["twinstab", "triplestab", "flurry"] as const) for (const caster of ["me", "mate"]) for (const heading of [0, 0.7, Math.PI / 2, Math.PI, -Math.PI / 2, -2.4]) {
+    const to = { x: 4 - far, z: 3 };
+    const stab: Effect = { id: 5, kind: "trail", skill: "twinstab", from: { x: 4, z: 3 }, to, heading, at: NOW - 200, cast: skill, caster };
+    const items = grandOf(field([stab], { id: "me" }));
+    const cut = items.find((item) => item.key.endsWith("-cut0"));
+    expect(cut?.x, `${skill} ${heading}`).toBeCloseTo(to.x + 0.55 * Math.sin(heading), 6);
+    expect(cut?.z, `${skill} ${heading}`).toBeCloseTo(to.z + 0.55 * Math.cos(heading), 6);
+  }
+});
+
+it("draws a stab that went nowhere, and says no heading, where the Rogue stands", () => {
+  for (const [look, skill] of [["twinstab", "flurry"], ["blink", "backstab"]] as const) for (const far of [0, 0.02]) {
+    const stab: Effect = { id: 5, kind: "trail", skill: look, from: { x: 4, z: 3 }, to: { x: 4 - far, z: 3 }, at: NOW - 200, cast: skill, caster: "me" };
+    const cut = grandOf(field([stab], { id: "me" })).find((item) => item.key.endsWith("-cut0"));
+    expect([cut?.x, cut?.z], skill).toEqual([4 - far, 3]);
+  }
+});
+
 it("throws nothing past the edge of what a skill hits", () => {
   const wrong: string[] = [];
   const centred = JOB_SKILL_IDS.filter((skill) => !isOrb(skill) && !ON_ONE.includes(skill) && !["meteorshower", "starfall", "stormwall", "aftershock"].includes(skill));

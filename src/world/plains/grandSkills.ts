@@ -558,6 +558,13 @@ const blinked = (paint: Painter, cast: Cast, effect: Trail, tint: "arcane" | "st
 /** How many times each of the Rogue's stabs cuts. */
 const STABS: Partial<Record<GrandSkill, number>> = { twinstab: 2, triplestab: 3, flurry: 5, backstab: 1, assassinate: 2 };
 const STAB_AHEAD = 0.55;
+const NO_LUNGE = 0.1;
+const stabOf = ({ skill, from, to, heading: faced }: Trail): { at: Spot; heading: number } => {
+  const travelled = Math.atan2(to.x - from.x, to.z - from.z);
+  if (skill !== "blink" && faced !== undefined) return { at: ahead(to, faced, STAB_AHEAD), heading: faced };
+  if (Math.hypot(to.x - from.x, to.z - from.z) < NO_LUNGE) return { at: to, heading: travelled };
+  return { at: ahead(to, travelled, skill === "blink" ? -STAB_AHEAD : STAB_AHEAD), heading: travelled };
+};
 /** The Rogue's: smoke along the way, and then the cuts, or knives and shadows where a dodge ends. */
 const darted = (paint: Painter, cast: Cast, effect: Trail, skill: GrandSkill, t: number) => {
   const { from, to } = effect;
@@ -573,8 +580,7 @@ const darted = (paint: Painter, cast: Cast, effect: Trail, skill: GrandSkill, t:
   }
   if (cutsMade > 0) {
     const big = blink ? 1.4 : 1.3;
-    const heading = Math.atan2(to.x - from.x, to.z - from.z);
-    const at = ahead(to, heading, blink ? -STAB_AHEAD : STAB_AHEAD);
+    const { at, heading } = stabOf(effect);
     const hit = smaller(paint, SHARES.stab, at);
     struck(hit, cast, "end", at, end, "shadow", big);
     cuts(hit, cast, "cut", at, end, cutsMade, { big, gapMs: skill === "flurry" ? 60 : 80, from: skill === "backstab" ? -0.75 : 0 });
