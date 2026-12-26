@@ -8,6 +8,93 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.314] - 2026-12-26
+
+### Changed
+- **You can see this staff year's org chart without signing in.** People, where the app opens signed out, shows names, photos and roles, and you can search them. Opening someone's profile, Churches and other years still need you to sign in, and no emails are shown.
+
+## [2.17.313] - 2026-12-26
+
+### Fixed
+- **Bank details no longer get stuck.** If you were editing a bank account and it was deleted on another device, you couldn't edit or add any account until you left the page.
+
+## [2.17.312] - 2026-12-26
+
+### Added
+- **Keep or remove a new Director's stand-ins.** When an admin sets a new Director who already has stand-ins in Finance settings, they choose to keep or remove them before saving. Until an admin confirms them, those stand-ins are on hold, and Finance settings says so with a Confirm button.
+
+### Fixed
+- **Next year's Finance Head can get started early.** They can open and change next year's Finance settings before they're on staff this year. Before, the page was closed to them until the new staff year.
+- **Org Chart search opens on the person you picked.** Picking someone while the page is still loading now goes to them. Before, the choice could be lost.
+
+## [2.17.311] - 2026-12-26
+
+### Changed
+- **A pull request that changes the shared test data is checked in less
+  machine time.** Its screens open from a built copy of the app instead of the
+  development server.
+
+### Fixed
+- **Deleting a Convex file together with its rule in the feature map runs
+  every check.** It could leave nothing to run, though some checks call Convex
+  functions by name.
+
+## [2.17.310] - 2026-12-26
+
+### Fixed
+- Insights: picking another year or campus for a TWIG or PPN shows your choice and a loading sign straight away, instead of leaving the old numbers up.
+- Insights on the web: moving between the tabs no longer forgets the year, campus or term you picked.
+
+## [2.17.309] - 2026-12-26
+
+### Fixed
+- For developers: the tests that guard the CI setup run again. Vitest had been skipping their file.
+
+## [2.17.308] - 2026-12-26
+
+### Fixed
+- Insights: screen readers now read everything on a person's row, such as their campus, how often they came and any absence warning, not only their name.
+- Insights: a year with no campus leaders listed no longer says that every campus leader came to its TWIGs.
+- Insights: opening an earlier TWIG that everyone came to now says so.
+- Insights: the filter and sort buttons are easier to tap.
+
+## [2.17.307] - 2026-12-26
+
+### Fixed
+- For developers: the game-over check no longer fails now and then because the Games list moved while it was tapping a game.
+
+## [2.17.306] - 2026-12-26
+
+### Added
+- **Insights → TWIG lists upcoming approved leave**, by day, so you can see who won't be there before the night. The reasons stay with HR.
+
+### Removed
+- **TWIG no longer has a Needs follow-up list.** Follow-up is for weekly meetings, and stays under Weeklies.
+
+### Changed
+- **The latest TWIG shows who was on approved leave straight away**, without a tap.
+
+## [2.17.305] - 2026-12-26
+
+### Changed
+- **Smoother parties in The Plains.** Big fights with lots of players and damage numbers run more smoothly on phones. In a crowd, other players' arms and feet are drawn about 30 times a second.
+
+## [2.17.304] - 2026-12-26
+
+### Fixed
+- **The twice-daily check of every screen has time to finish.** On a slow
+  machine it was cut off a few minutes before the end.
+
+## [2.17.303] - 2026-12-26
+
+### Removed
+- **Insights → General drops four charts that repeated its cards:** staff and student leaders, retention, average years served, and served 2+ years. Each still shows this year's numbers and the change since last year.
+
+## [2.17.302] - 2026-12-26
+
+### Changed
+- For developers: each of `main`'s twice-daily screen test jobs is about 3 minutes shorter.
+
 ## [2.17.301] - 2026-12-26
 
 ### Fixed

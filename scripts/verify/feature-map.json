@@ -113,6 +113,7 @@
         "/review"
       ],
       "checks": [
+        "director-stand-ins",
         "finance-settings-delegate",
         "small-targets"
       ]
@@ -276,6 +277,7 @@
         "/org"
       ],
       "checks": [
+        "people-signed-out",
         "profile-staff-only"
       ]
     },
@@ -298,6 +300,7 @@
       "files": [
         "convex/{account,bankAccounts,avatars,photo}.ts",
         "src/app/(tabs)/profile.tsx",
+        "src/components/bankForm.ts",
         "src/components/{ProfileView,DeleteAccountCard,BankTab}.tsx",
         "src/hooks/useDeleteAccount.ts",
         "src/lib/shrinkPhotoForUpload.ts",
@@ -307,6 +310,7 @@
         "/profile"
       ],
       "checks": [
+        "bank-edit-deleted",
         "profile-staff-only",
         "small-targets"
       ]
@@ -323,6 +327,9 @@
         "/admin",
         "/admin?tab=system",
         "/admin?tab=teams"
+      ],
+      "checks": [
+        "director-stand-ins"
       ]
     },
     "mentoring": {
