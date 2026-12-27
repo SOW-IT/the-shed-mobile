@@ -80,7 +80,7 @@ import { Tree, treeFade, treeReach, treeTall } from "./Tree";
 import { Fence } from "./Fence";
 import { caveFieldOf } from "./caveLight";
 import { Crystals, DarkGround, useDark, type Dark } from "./Dark";
-import { MoodPools, MoodProvider, MoodAir, moodPicture, useDusk, useMapMood, useMood, type Mood } from "./Mood";
+import { MoodPools, MoodProvider, MoodAir, LitBody, moodArtOf, useDusk, useMapMood, useMood, type Mood } from "./Mood";
 import { UpdateToPlay } from "./UpdateToPlay";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
@@ -2196,9 +2196,17 @@ const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<E
   const width = art.width * cam.k;
   const height = width * art.aspect;
   const opacity = 1 - (age - knocked) / CORPSE_MS;
+  const lit = moodArtOf(mood, corpse.monster);
+  const lies = { position: "absolute", zIndex: depthOf(end.z), left: foot.x - width / 2, top: foot.y - height, width, height, opacity } as const;
   return (
     <>
-      <Image source={moodPicture(mood, corpse.monster, { right: false, flying: false, dying: true }) ?? art.dying} style={{ position: "absolute", zIndex: depthOf(end.z), left: foot.x - width / 2, top: foot.y - height, width, height, opacity }} testID="plains-corpse" />
+      {lit ? (
+        <View pointerEvents="none" style={[lies, styles.sheet]} testID="plains-corpse">
+          <LitBody art={lit} right={false} flying={false} dying />
+        </View>
+      ) : (
+        <Image source={art.dying} style={lies} testID="plains-corpse" />
+      )}
       {barShare > 0 ? (
         <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(end.z), opacity, transform: [{ translateX: foot.x }, { translateY: foot.y }] }]}>
           <HpBar k={cam.k} top={-height - 30 + LABEL_TO_HP_BAR} share={barShare} boss={isBossKind(corpse.monster)} mini={isMiniKind(corpse.monster)} still />
@@ -2907,6 +2915,7 @@ const textShadow = { textShadowColor: colours.textShadow, textShadowOffset: { wi
 
 const styles = StyleSheet.create({
   fill: { flex: 1, overflow: "hidden", backgroundColor: colours.fieldSpot },
+  sheet: { overflow: "hidden" },
   temple: { backgroundColor: colours.templeEdge },
   cellar: { backgroundColor: colours.cellarEdge },
   cloudtop: { backgroundColor: colours.cloudEdge },

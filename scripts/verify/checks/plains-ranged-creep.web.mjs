@@ -45,7 +45,7 @@ const sight = ({ tilt, target }) => {
     const at = node.getBoundingClientRect();
     const dx = (at.left - me.left) / k;
     const dz = (at.top - me.top) / (k * tilt);
-    const fill = node.querySelector('[style*="width: "][style*="%"]');
+    const fill = node.querySelector('[data-testid="plains-hp-fill"]');
     return { dx, dz, distance: Math.hypot(dx, dz), hp: fill ? parseFloat(fill.style.width) : null };
   };
   const monsters = [...document.querySelectorAll(`[data-testid="${target}"]`)].map(away).sort((a, b) => a.distance - b.distance);
@@ -61,7 +61,7 @@ const follow = ({ tilt }) => {
   if (!field || !me) return null;
   const k = window.plainsScale(field.width, field.height);
   const at = node.getBoundingClientRect();
-  const fill = node.querySelector('[style*="width: "][style*="%"]');
+  const fill = node.querySelector('[data-testid="plains-hp-fill"]');
   // Sample the markers on the very same locked node and frame as its HP loss.
   const visible = (id) => {
     const marker = node.querySelector(`[data-testid="${id}"]`);
