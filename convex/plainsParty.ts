@@ -183,7 +183,7 @@ export const partyGone = async (ctx: MutationCtx, email: string, now: number) =>
 
 export const partyBack = async (ctx: MutationCtx, email: string) => {
   const mine = await membershipOfCaller(ctx, email);
-  if (mine?.goneAt !== undefined) await ctx.db.patch("plainsPartyMembers", mine._id, { goneAt: undefined });
+  if (mine && (mine.goneAt !== undefined || mine.email !== email)) await ctx.db.patch("plainsPartyMembers", mine._id, { email, goneAt: undefined });
 };
 
 export const dropGone = internalMutation({

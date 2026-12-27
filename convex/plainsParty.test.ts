@@ -270,3 +270,15 @@ describe("two accounts on one address", () => {
     expect([await membersOf(t, "anna"), await membersOf(t, "ben")]).toEqual([null, null]);
   });
 });
+
+test("someone whose email changed while in a party still drops out of it after leaving the World", async () => {
+  const { t, ids } = await inThePlains(["anna"]);
+  const id = await t.run(async (ctx) => await ctx.db.insert("users", { email: "old@sow.org.au" }));
+  const cara = t.withIdentity({ subject: `${id}|session`, issuer: "test" });
+  await cara.mutation(api.world.join, {});
+  await t.mutation(internal.plainsParty.joinParty, { host: ids.anna, guest: id });
+  await t.run(async (ctx) => await ctx.db.patch("users", id, { email: emailOf("cara") }));
+  await cara.mutation(api.world.join, {});
+  await cara.mutation(api.world.leave, {});
+  expect((await membersOf(t, "anna"))?.members.find((m) => m.userId === id)).toMatchObject({ away: true });
+});
