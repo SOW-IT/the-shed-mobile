@@ -3544,6 +3544,72 @@ EXP is before `killExpShare`, as in `monsterExp`.
 - **Checks**: `shared/plainsMetroCloudtopLevels.test.ts`; the `plains-metro`, `plains-metro-2` and `plains-cloudtop` web
   checks allow the new kinds.
 
+## The Ruins' new monsters as built (27 Dec 2026, `feat/plains-ruins-monsters`)
+
+The eighth PR of the monsters for the levels below 75 that had none, after The Metro and The Cloudtop (#1221). Lv. 29, 31
+and 33 had no ordinary monster on any map's list (cairn 27, mummy 30, stone golem 34). Lv. 29 goes on The Ruins 2
+(27-31), Lv. 33 on The Ruins 3 (31-35), and Lv. 31, in both ranges, on The Ruins 2: that keeps every quest within 42%
+longer for one person, where Lv. 31 and 33 both on The Ruins 3 made its quests 39% to 45% longer. Lv. 28 and 32 stay
+empty.
+
+| Monster | Lv. | Map | HP (listed, in play) | Touch | EXP | Spoil (1 in 40) | Walk | Move |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Scarab | 29 | The Ruins 2 | 1,070, 4,538 | 63-72 | 122 | Scarab shell, 1 coin | `skitter` | `charge`, 31-35 |
+| Gargoyle | 31 | The Ruins 2 | 1,190, 4,990 | 67-77 | 141 | Stone horn, 1 coin | `flap` | `leap`, 76-86 |
+| Asp | 33 | The Ruins 3 | 1,300, 5,627 | 70-80 | 162 | Asp fang, 2 coins | `sidewind` | `lunge`, 82-93 |
+
+EXP is before `killExpShare`, as in `monsterExp`.
+
+- **Numbers**: each between the ordinary monsters a level or so below and above it on HP (listed and in play), touch and
+  EXP: the scarab between the cairn and the mummy, the gargoyle between the mummy and the asp, the asp between the
+  gargoyle and the stone golem. Spoils at their neighbours' chance, priced by their map as every spoil is: 1 coin on The
+  Ruins 2 (the old bone's), 2 on The Ruins 3. The gargoyle's is a coin under the mummy's, which is 2 because the mummy
+  lives on The Ruins 3 too. None chases faster than its faster neighbour, and each move hits within the moves of the
+  older monsters either side of it: the cairn's pebbles or the mummy's breath below, the mummy's breath or the stone
+  golem's slam above. The scarab's charge (31-35) hurts at most as much as the mummy's breath (30-35), well under its
+  touch, as the skeleton's and the mummy's moves are under theirs.
+- **Moves**: all existing kinds, none that another ordinary monster on its map has (The Ruins 2's skeleton throws and its
+  mummy breathes; The Ruins 3's mummy breathes and its stone golem slams). The scarab hunches for 0.95 s and runs at you
+  along a lane, 1 past where you stood, from 2 to 4.5 units off. The gargoyle springs onto where you stand (a ring of 1),
+  then crouches 0.8 s. The asp rears for 0.85 s and lunges 3 units at you. Walking aside as the mark shows dodges each one
+  (tested).
+- **Walks**, each new: the scarab skitters in four quick dashes low to the ground, leaning into each, then stops; the
+  gargoyle hops twice on its stubby wings, leaning forward as it springs and back as it lands, then crouches; the asp
+  sidewinds without stopping, surging twice for each sway from side to side. The scarab and the gargoyle lean the way they
+  go (`tiltsForward`) and stand still when idle; the gargoyle's hops are drawn with the same share of their lift as the
+  other hopping walks (the haggis's, for one). Each averages its own speed.
+- **Where**: The Ruins 2 lists four skeletons, two mummies and each new kind once; The Ruins 3 four mummies, two stone
+  golems and the asp, so the old kinds keep their weights to each other.
+- **For one person** (`alone`): The Ruins 2 holds 8 (was 6): 4 skeletons and 2 mummies as before, and two of the new
+  monster nearest your level, as #1211 and #1217 do: scarabs to Lv. 29, one of each at Lv. 30, gargoyles at Lv. 31. The
+  Ruins 3 holds 6 (was 5): 3 mummies, 2 stone golems and an asp. Two people and more get as many as before (10, 13, 17
+  and so on, and 9, 12, 15), each kind at its share.
+- **Quests**: none changed and none added. Minutes to finish each, one person beating whatever is near (the slowest
+  way), at the map's first level, was then is: Under wraps 3.3 to 4.7, Bare bones 6.7 to 9.3, Curse of the tomb 10.7 to
+  14.9, It's a wrap 12.0 to 16.8 (40% longer; 39% to 42% across the map's levels); Set in stone 3.4 to 4.1, Rock bottom
+  6.8 to 8.2, Heart of stone 10.8 to 13.2, Stone cold 12.2 to 14.8 (21%; 20% to 22%).
+- **Walking through** (a fighter at the map's first level with no armour walking gate to gate through whatever is there,
+  200 seeded runs each way; The Ruins 3 has one gate, so from it through the passage to the Golem King's hall, with no
+  Golem King, and back): nobody fell, before or after. HP lost on average, there then back, before then after: The Ruins 2
+  7% and 6% to 7% and 10% (73% at most, was 50%), The Ruins 3 10% and 11% to 11% and 11% (75% at most, was 52%).
+- **Pace** (`plainsPace.test.ts`): The Ruins' levels stay within the test's bounds: Lv. 27 1.3% longer than Lv. 26 (was
+  0.3%), Lv. 29 7.7% (was 9.0%), Lv. 31 2.2% quicker than Lv. 30 (was 0.5%), Lv. 33 3.7% longer (was 2.8%), the average
+  step 4.8% (was 5.0%); Lv. 30 to 35 takes 2.2 hours, as before, and Lv. 10 to 30 5.9.
+- **Older apps**: set 7 (`MONSTER_SET` 7). A phone that says 6 or less sees none of the three, and keeps a full room to
+  fight. Alone it gets the map's new number of the kinds it knows: 5 skeletons and 3 mummies on The Ruins 2, 4 mummies
+  and 2 stone golems on The Ruins 3. No layout round changes.
+- **Art**: Gemini (Neon, through agy) drew each monster, its beaten pose and its spoil, in the style of the skeleton,
+  mummy and stone golem, on a flat background keyed out. The lit pictures are baked by `scripts/plains-mood.mjs`
+  (`dustyEvening`): a body sheet and an edge for each, 6 lit files of the 15 new pictures, and the old ones came out the
+  same. Fable
+  critiqued two rounds on a contact sheet of each on its map, unlit and lit, at game size and full size: the scarab, olive
+  brown on the sand, was moved to yellow-gold; the asp, sandy on sand, was darkened toward ochre with darker bands; the
+  beaten asp, a thin line at game size, was drawn again as a slumped heap with its hood flat; the scarab shell was drawn
+  again as a whole domed shell with its sun disc; the stone horn was greyed to the gargoyle's stone; the asp fang was drawn
+  bigger with an outline as thick as the old bone's. Widths: scarab 1.05, gargoyle 1.2, asp 1.15 (skeleton 1.15, mummy
+  1.2, stone golem 1.55).
+- **Checks**: `shared/plainsRuinsLevels.test.ts`. No web check lists the kinds that may live on The Ruins 2 or 3.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.

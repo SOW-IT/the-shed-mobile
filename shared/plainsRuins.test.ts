@@ -15,6 +15,7 @@ import {
   levelToEnter,
   maxHp,
   MONSTERS,
+  monsterSetOf,
   MONSTERS_BEFORE,
   monsterExp,
   moveSpecOf,
@@ -117,10 +118,10 @@ describe("The Ruins 1 to 3 (guide #862, work item 2a)", () => {
 
   test("two of the easier monster spawn for each harder one: bats and skeletons, skeletons and mummies, mummies and stone golems (Q5)", () => {
     expect(PLAINS.ruins1.monsters).toEqual(["bat", "bat", "skeleton"]);
-    expect(PLAINS.ruins2.monsters).toEqual(["skeleton", "skeleton", "mummy"]);
-    expect(PLAINS.ruins3.monsters).toEqual(["mummy", "mummy", "stone-golem"]);
+    expect(PLAINS.ruins2.monsters).toEqual(["skeleton", "skeleton", "skeleton", "skeleton", "mummy", "mummy", "scarab", "gargoyle"]);
+    expect(PLAINS.ruins3.monsters).toEqual(["mummy", "mummy", "mummy", "mummy", "stone-golem", "stone-golem", "asp"]);
     for (const map of RUINS) {
-      const [easy, , hard] = PLAINS[map].monsters;
+      const [easy, hard] = [...new Set(PLAINS[map].monsters)];
       expect(MONSTERS[hard].level - MONSTERS[easy].level, map).toBeGreaterThanOrEqual(2);
       expect(MONSTERS[hard].level, map).toBeLessThanOrEqual(PLAINS[map].recommended[1] ?? 0);
     }
@@ -486,7 +487,7 @@ describe("Ruins quests and spoils", () => {
         expect(questExp(ids[i])).toBeGreaterThan(questExp(ids[i - 1]));
         for (const [kind, count] of questTargets(ids[i])) expect(count).toBeGreaterThan(questTargets(ids[i - 1]).find(([k]) => k === kind)?.[1] ?? Infinity);
       }
-      for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
+      for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters.filter((kind) => monsterSetOf(kind) === 0)));
     }
     expect(RUINS.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
       [0, 0, 0, 0],

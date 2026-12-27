@@ -54,6 +54,7 @@ const HP_ON_23_DEC: Partial<Record<Exclude<MonsterKind, MiniKind>, number>> = {
   thistle: 2040, haggis: 2886, cairn: 4237,
   tumbleweed: 21402, glowcap: 29944, "prickly-pear": 33490, "quartz-tortoise": 52074, "dust-devil": 64978, stalagmite: 80009,
   pigeon: 88012, "mop-bucket": 98533, "sky-jelly": 107938,
+  scarab: 4538, gargoyle: 4990, asp: 5627,
 };
 const fightHit = (level: number, build: Build) => basicHit(level, build) * treePower(level);
 
