@@ -10,7 +10,7 @@ export const readLitSheets = () => {
     if (!/-body\b/.test(picture)) return [];
     const sheet = image.parentElement;
     const frame = sheet.parentElement;
-    const cell = -matrixOf(sheet).e / (frame.clientWidth * 1.125);
+    const cell = -matrixOf(sheet).e / (parseFloat(getComputedStyle(frame).width) * 1.125);
     return [{ frame, picture, cell: Math.round(cell), offCell: Math.abs(cell - Math.round(cell)), clipped: getComputedStyle(frame).overflowX === "hidden", mirrored: matrixOf(frame).a < 0 }];
   });
 };

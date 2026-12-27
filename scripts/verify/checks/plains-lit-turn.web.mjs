@@ -45,7 +45,7 @@ try {
             const right = cells[now.cell] === "dying" || cells[now.cell] === (now.mirrored ? "sun-right" : "sun-left");
             was.wrongFor = right ? 0 : was.wrongFor + 1;
             if (was.wrongFor >= settled) return done({ wrong: `a monster facing ${now.mirrored ? "right" : "left"} keeps its ${cells[now.cell]} picture` });
-            if (right && now.mirrored !== was.mirrored) turned.add(now.frame);
+            if (right && cells[now.cell] !== "dying" && now.mirrored !== was.mirrored) turned.add(now.frame);
           }
           if (turned.size >= wanted) return done({ turns: turned.size });
           if (performance.now() - begin > limit) return done({ wrong: `${watched.size} lit monsters seen and ${turned.size} turned in ${limit / 1000} s, ${wanted} wanted` });
