@@ -4112,5 +4112,6 @@ With every area lit an Android update came to 978 files, over the 975 CI allows.
 - **A spell is a light in the dark.** The three brightest join the crystals, the carried lights and the puddles
   (`spellLightsOf`, `caveLight.ts`), so what stands near a Fireball shows, with its name. Only the drawing changes: the room
   decides who hits whom as before.
+- **The Lantern Camp is not dark** (its lanterns are painted), so there a spell only glows on the ground.
 - **Slow phones, the battery saver and reduced motion** go without the spells' light, and the dark is as it was. With nothing in the
   air there is no near layer to give up first.

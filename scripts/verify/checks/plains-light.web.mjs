@@ -134,7 +134,7 @@ const glowOnly = async ({ map, field, town = false }) => {
   const grounds = seen.pictures.filter((src) => src.includes(field));
   expect(`${map} keeps its own ground (${grounds})`, grounds.length > 0 && grounds.every((src) => !src.includes("/mood/")));
   expect(`${map}'s monsters catch the spells' light`, town || seen.lit > 0);
-  expect(`${map}'s spells light the dark round them (${seen.shining})`, seen.shining > 0);
+  expect(`${map}'s spells light the dark round them, or none where it is not dark (${seen.shining})`, town ? seen.shining === 0 : seen.shining > 0);
   expect(`${map} has nothing drifting (${seen.air})`, seen.air === 0);
   await context.close();
 };
