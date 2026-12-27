@@ -10,6 +10,7 @@ import { BUTTERFLY_BEAT_MS, BUTTERFLY_LAP_MS, BUTTERFLY_WING, butterfliesInSight
 import { Loop, useLoopClock, type LoopClock, type LoopTime } from "./Loop";
 import { loopSteps } from "./loopSteps";
 import { useDusk } from "./Mood";
+import { snowShare } from "./lighting";
 import { bakedPlant, plantsOn, type Plant as MeadowPlant } from "./meadow";
 
 const CLOUD = require("../../../assets/images/plains/lit/cloud.png") as ImageSourcePropType;
@@ -176,7 +177,7 @@ const SnowLayer = ({ k, height, time, count, near }: SnowProps & { near: boolean
   const steps = useMemo(() => loopSteps(1, (share) => ({ y: (share - 1) * tile })), [tile]);
   return (
     <Loop clock={across} steps={SNOW_BLOWS} style={[styles.abs, { left: -6, top: 0 }]}>
-      <Loop clock={down} steps={steps} style={{ width: tile * 2, height: rows * tile, opacity: Math.sqrt(count / 30) }}>
+      <Loop clock={down} steps={steps} style={{ width: tile * 2, height: rows * tile, opacity: snowShare(count) }}>
         {Array.from({ length: rows }, (_, i) => (
           <Image key={i} source={near ? NEAR : FAR} resizeMode="stretch" testID={near ? "plains-snow-near" : "plains-snow-far"} style={[styles.abs, { left: 0, top: i * tile, width: tile * 2, height: tile }]} />
         ))}
