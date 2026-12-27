@@ -193,6 +193,7 @@ const afterFallingBehind = async (air, gone, map = "plains1") => {
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.goto(`${BASE}/e2e-plains-dark?unlit=1&watch=1&air=${air}&scene=bench-spells-${map}`, { timeout: FIRST_LOAD_MS });
   await page.getByTestId("plains-mood-pool").first().waitFor({ state: "attached", timeout: FIRST_LOAD_MS });
+  if (gone === "plains-light-spell") await page.getByTestId(gone).first().waitFor({ state: "attached" });
   const left = await page.waitForFunction(({ id, goneMs }) => {
     const count = (testId) => document.querySelectorAll(`[data-testid="${testId}"]`).length;
     const seen = { pools: count("plains-mood-pool"), near: count("plains-air-near"), far: count("plains-air-far") };
