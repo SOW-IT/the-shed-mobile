@@ -180,14 +180,14 @@ describe("what must be read on a lit map", () => {
     }
   });
 
-  it.each(["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "ruins1", "ruins2", "ruins3", "terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s has no bird, whose plain red would be lost there", (map) => {
+  it.each(["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "ruins1", "ruins2", "ruins3", "mountains1", "desert1", "terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s has no bird, whose plain red would be lost there", (map) => {
     expect(warnersOn(map).filter(inPlainRed)).toEqual([]);
     const red = lightness(hex(colours.stompRing));
     expect(Math.min(...measured[groundOf(map)].darkToLight.map((ground) => against(red, lightness(ground))))).toBeLessThan(3);
   });
 
-  it.each(["highlands2", "highlands3"] as const)("%s has one bird, the hawk, whose lane keeps the plain red Daniel chose", (map) => {
-    expect([...new Set(warnersOn(map).filter(inPlainRed))]).toEqual(["hawk"]);
+  it.each([["highlands2", "hawk"], ["highlands3", "hawk"], ["mountains2", "eagle"], ["desert2", "vulture"], ["desert3", "vulture"]] as const)("%s has one bird, the %s, whose warning keeps the plain red Daniel chose", (map, bird) => {
+    expect([...new Set(warnersOn(map).filter(inPlainRed))]).toEqual([bird]);
   });
 
   it.each(["highlands1", "highlands2", "highlands3"] as const)("the mist in front of the fight on %s leaves an outlined warning 3 to 1", (map) => {
