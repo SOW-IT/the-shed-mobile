@@ -1,10 +1,10 @@
 import { memo, type ReactNode } from "react";
-import { Image, StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "react-native";
+import { StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "react-native";
 import Reanimated, { useAnimatedStyle, useDerivedValue, type AnimatedStyle } from "react-native-reanimated";
 import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompBandOf, stompOf, pulseRise, tiltsForward, topHp, type MoveKind, isMiniKind } from "@shared/plains";
 import type { SeenMonster } from "@shared/plainsRoom";
 import { garden, hud, plains as colours } from "../palette";
-import { MonsterLight, moodArtOf, moodPicture, useDusk, useLitBody, useMood } from "./Mood";
+import { LitBody, MonsterLight, moodArtOf, useDusk, useMood } from "./Mood";
 import { warned } from "./warned";
 import { FOOT_SHADE, MONSTER_ART as ART, type EyeSpot } from "./plainsArt";
 import { TILT } from "./plainsCamera";
@@ -191,7 +191,6 @@ const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, stompAgai
   const mood = useMood();
   const dusk = useDusk();
   const litArt = moodArtOf(mood, kind);
-  const source = useLitBody(litArt, moodPicture(mood, kind, { right, flying: winged, dying: state === "back" }) ?? (winged ? (art.flying ?? art.source) : stateArt(kind, state)));
   const boss = isBossKind(kind);
   const named = boss || isMiniKind(kind);
   const title = named ? `${spec.name} Lv. ${level ?? spec.level}` : `Lv. ${level ?? spec.level}`;
@@ -234,13 +233,13 @@ const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, stompAgai
       ) : null}
       {target}
       <Reanimated.Image testID="plains-monster-shadow" source={FOOT_SHADE} resizeMode="stretch" style={[styles.shadow, { left: -width * 0.59, top: -width * 0.14, width: width * 1.18, height: width * 0.28 }, pose.shadow]} />
-      {mood && id !== undefined && litArt ? (
-        <Reanimated.View shouldRasterizeIOS style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.frame]}>
-          <Image source={source} style={styles.fill} />
-          <MonsterLight mood={mood} id={id} art={litArt} right={right} flying={winged} />
+      {mood && litArt ? (
+        <Reanimated.View shouldRasterizeIOS style={[styles.sheet, { left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.frame]}>
+          <LitBody art={litArt} right={right} flying={winged} dying={state === "back"} />
+          {id === undefined ? null : <MonsterLight mood={mood} id={id} art={litArt} right={right} flying={winged} />}
         </Reanimated.View>
       ) : (
-        <Reanimated.Image source={source} style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.body]} />
+        <Reanimated.Image source={winged ? (art.flying ?? art.source) : stateArt(kind, state)} style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.body]} />
       )}
       {state === "asleep" ? (
         <Text style={[styles.sleep, pale && styles.pale, { left: width * 0.1, top: -height - 14 }]} testID="plains-monster-asleep">
@@ -264,7 +263,7 @@ const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, stompAgai
 };
 
 const styles = StyleSheet.create({
-  fill: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
+  sheet: { position: "absolute", overflow: "hidden" },
   stompRing: { position: "absolute", borderWidth: 2.5, borderColor: colours.stompRing, backgroundColor: colours.stompFill, alignItems: "center", justifyContent: "center" },
   stompFill: { backgroundColor: colours.stompFill },
   lockRing: { position: "absolute", borderWidth: 3.5, borderColor: colours.lock, backgroundColor: colours.lockGlow },
