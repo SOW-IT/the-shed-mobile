@@ -2,7 +2,7 @@ import { Btn, Card, Sheet } from "@/components/ui";
 import { releaseDateLabel, songServiceLabel } from "@shared/praiseList";
 import { openExternalLink } from "@/lib/openExternalLink";
 import { spokenState } from "@/components/ui/spokenState";
-import { radius, spacing, useAppTheme, fixedColours } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -93,11 +93,12 @@ export function FilterChips({
             onPress={() => onChange(option)}
             style={[
               styles.filterChip,
-              { backgroundColor: selected ? t.primary : t.inputBackground },
+              t.surfaceEdge,
+              selected ? { backgroundColor: t.primary, borderColor: t.primary } : { backgroundColor: t.card },
             ]}
           >
             <Text
-              style={[styles.filterText, { color: selected ? fixedColours.onColour : t.text }]}
+              style={[styles.filterText, { color: selected ? t.onPrimary : t.text }]}
             >
               {option === "ALL"
                 ? "All"
@@ -163,8 +164,12 @@ export function SongHeader({
         <Text style={{ color: t.faint, fontSize: 13 }} numberOfLines={2}>
           {request.artist}
         </Text>
+        {status ? (
+          <View style={styles.headingStatus}>
+            <StatusPill status={request.status} />
+          </View>
+        ) : null}
       </View>
-      {status ? <StatusPill status={request.status} /> : null}
     </View>
   );
 }
@@ -502,6 +507,7 @@ const styles = StyleSheet.create({
   requestCardContent: { gap: 12 },
   requestHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
   requestHeadingText: { flex: 1, gap: 4, minWidth: 0 },
+  headingStatus: { alignSelf: "flex-start", marginTop: 2 },
   requestSongTitle: { fontSize: 15, fontWeight: "800" },
   newStatusPill: {
     flexDirection: "row",

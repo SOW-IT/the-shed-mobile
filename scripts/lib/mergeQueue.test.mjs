@@ -50,6 +50,7 @@ describe("merge queue triggers", () => {
     expect(chained.map(({ name }) => name).sort()).toEqual([
       "convex-deploy-dev.yml",
       "deploy-web-dev.yml",
+      "deploy-web.yml",
       "eas-update-legacy.yml",
       "eas-update.yml",
     ]);

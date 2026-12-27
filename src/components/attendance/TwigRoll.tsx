@@ -132,10 +132,12 @@ function LatestTwig({
   return (
     <View style={[styles.card, { backgroundColor: t.card }, t.surfaceEdge]}>
       <View style={styles.row}>
-        <Text style={[typography.headline, { color: t.text, flexShrink: 1 }]} numberOfLines={1}>
-          {twig.name}
-        </Text>
-        <Text style={[typography.caption, { color: t.muted, flex: 1 }]}>{twig.date}</Text>
+        <View style={styles.latestName}>
+          <Text style={[typography.headline, { color: t.text }]} numberOfLines={2}>
+            {twig.name}
+          </Text>
+          <Text style={[typography.caption, { color: t.muted }]}>{twig.date}</Text>
+        </View>
         {onInfo ? (
           <Pressable
             accessibilityRole="button"
@@ -267,6 +269,7 @@ export function TwigRoll({
 const styles = StyleSheet.create({
   card: { borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  latestName: { flex: 1 },
   info: { width: 44, height: 44, margin: -12, alignItems: "center", justifyContent: "center" },
   count: { flexDirection: "row", alignItems: "baseline", gap: spacing.xs },
   came: { fontSize: 40, lineHeight: 46 },

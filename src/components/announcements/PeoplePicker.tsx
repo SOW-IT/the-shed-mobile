@@ -102,6 +102,7 @@ export const PeoplePicker = ({
             key={person.email}
             label={person.name}
             detail={person.detail || (person.name === person.email ? undefined : person.email)}
+            detailBelow
             selected={chosen.has(person.email)}
             multi
             onPress={() => toggle(person.email)}

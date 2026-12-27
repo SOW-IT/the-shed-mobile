@@ -50,12 +50,14 @@ export const ItemTile = ({ width, art, name, look = "plain", corner, badge, stat
 
 type Tone = "dark" | "gold" | "low" | "on";
 
-export const Pill = ({ icon, text, tone = "dark", testID }: { icon?: keyof typeof Ionicons.glyphMap; text: string; tone?: Tone; testID?: string }) => (
-  <View style={[styles.pill, tone === "gold" ? styles.pillGold : tone === "low" ? styles.pillLow : tone === "on" ? styles.pillOn : null]}>
+export const Pill = ({ icon, text, label, tone = "dark", testID }: { icon?: keyof typeof Ionicons.glyphMap; text?: string; label?: string; tone?: Tone; testID?: string }) => (
+  <View style={[styles.pill, tone === "gold" ? styles.pillGold : tone === "low" ? styles.pillLow : tone === "on" ? styles.pillOn : null]} accessible={label !== undefined} accessibilityRole={label ? "image" : undefined} accessibilityLabel={label}>
     {icon ? <Ionicons name={icon} size={10} color={tone === "gold" ? tiles.badge : tone === "low" ? tiles.down : tone === "on" ? tiles.on : hud.cream} /> : null}
-    <Text style={[styles.pillText, tone === "gold" ? styles.pillTextGold : tone === "low" ? styles.pillTextLow : null]} testID={testID}>
-      {text}
-    </Text>
+    {text ? (
+      <Text style={[styles.pillText, tone === "gold" ? styles.pillTextGold : tone === "low" ? styles.pillTextLow : null]} testID={testID}>
+        {text}
+      </Text>
+    ) : null}
   </View>
 );
 

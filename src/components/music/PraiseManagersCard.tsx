@@ -109,6 +109,7 @@ const PraiseManagersCard = ({
             key={person.email}
             label={person.name}
             detail={person.name === person.email ? undefined : person.email}
+            detailBelow
             selected={false}
             onPress={() => {
               closePicker();
