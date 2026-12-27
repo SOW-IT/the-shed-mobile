@@ -438,7 +438,7 @@ const styles = StyleSheet.create({
   list: { paddingVertical: spacing.xs, gap: 0 },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.sm },
   rank: { width: 30, height: 30, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
-  who: { flex: 1, gap: 2 },
+  who: { flex: 1, gap: 1 },
   me: { fontWeight: "700" },
   end: { textAlign: "center", paddingVertical: spacing.sm },
   device: { borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
