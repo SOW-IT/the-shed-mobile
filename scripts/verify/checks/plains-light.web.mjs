@@ -9,6 +9,7 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { CELLS, readLitSheets } from "../../lib/litSheetsOnPage.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -93,12 +94,14 @@ const minisOn = async (map, name) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 844, height: 390 }, reducedMotion: "no-preference" });
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
+  await page.addInitScript(`globalThis.readLitSheets = ${readLitSheets}`);
   await page.goto(`${BASE}/e2e-plains-dark?unlit=1&scene=bench-mini-${map}&at=${HELD_AT}`, { timeout: FIRST_LOAD_MS });
   await page.getByText(name).first().waitFor({ state: "attached", timeout: FIRST_LOAD_MS });
   await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="plains-world"] img')].every((image) => image.complete && image.naturalWidth > 0));
   await page.screenshot({ path: `${OUT}/mini-${map}.png` });
   const seen = await page.evaluate((called) => ({
     pictures: [...document.querySelectorAll('[data-testid="plains-world"] img')].map((image) => decodeURIComponent(image.src)),
+    sheets: globalThis.readLitSheets().map(({ picture, cell }) => ({ picture, cell })),
     names: [...document.querySelectorAll('[data-testid="plains-world"] *')].filter((node) => node.childElementCount === 0 && node.textContent.startsWith(called)).map((node) => ({ text: node.textContent, cut: node.scrollWidth > node.clientWidth })),
   }), name);
   await context.close();
@@ -106,9 +109,9 @@ const minisOn = async (map, name) => {
 };
 
 const litMinis = async ({ map, name, look, picture }) => {
-  const { pictures, names } = await minisOn(map, name);
+  const { pictures, sheets, names } = await minisOn(map, name);
   const drawn = pictures.filter((src) => src.includes(picture));
-  const lit = (of) => drawn.filter((src) => src.includes(`${look}-${picture}-${of}`)).length;
+  const lit = (of) => sheets.filter((sheet) => sheet.picture.includes(`${look}-${picture}-body`) && CELLS[sheet.cell].startsWith(of)).length;
   expect(`${map} shows ${name} standing and hit, by name (${names.map(({ text }) => text)})`, names.length === 2);
   expect(`${map}'s two mini bosses and their small one have the sun on them (${lit("sun")})`, lit("sun") === 3);
   expect(`${map}'s dying mini boss is lit (${lit("dying")})`, lit("dying") === 1);
