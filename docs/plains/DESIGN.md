@@ -3484,7 +3484,8 @@ The seventh PR of the monsters for the levels below 75 that had none, after The 
 drain eel is Lv. 69 but lives in The Metro 2 and 3's grates, not on a list). Each went to a map whose range holds it, one
 a map: Lv. 67 to The Metro 1 (65-67), Lv. 69 to The Metro 2 (67-70), Lv. 70 to The Cloudtop (70-75). One new kind a map
 keeps each map's quests quicker than two would (Lv. 67 and 69 both on The Metro 2 made its quests 41% to 47% longer,
-picking by level, against 14% to 16%), so no map needs `alone`'s picking by level, and no level is left empty.
+picking by level, against 14% to 16%), so no map needs `alone`'s picking by level, and every level from 65 to 75 has a
+monster (48, 60 and 64 stay empty).
 
 | Monster | Lv. | Map | HP (listed, in play) | Touch | EXP | Spoil (1 in 40, 2 coins) | Walk | Move |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
