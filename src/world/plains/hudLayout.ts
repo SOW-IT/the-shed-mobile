@@ -144,11 +144,13 @@ export const minimapLayout = (screenWidth: number, { left, top }: { left: number
   const large = besideLimit >= 184 ? Math.min(MINIMAP_WIDTH.big, besideLimit) : MINIMAP_WIDTH.big;
   const width = Math.max(0, Math.min(setting === "small" ? MINIMAP_WIDTH.small : large, right - left - MINIMAP_RIM));
   const height = width * (area.maxZ - area.minZ) * TILT / (area.maxX - area.minX);
-  const panel = { left: 0, top: 0, width: left + width + MINIMAP_RIM, height: top + height + MINIMAP_RIM };
+  const rimLeft = left > 0 ? MINIMAP_RIM : 0;
+  const rimTop = top > 0 ? MINIMAP_RIM : 0;
+  const panel = { left: left - rimLeft, top: top - rimTop, width: rimLeft + width + MINIMAP_RIM, height: rimTop + height + MINIMAP_RIM, rimLeft, rimTop };
   // The whole field picture at the board's scale, raised so its sky sits above the board's top edge, cut off.
   const k = width / (area.maxX - area.minX);
   const picture = { left: 0, top: (art.minZ - area.minZ) * k * TILT, width, height: (art.maxZ - art.minZ) * k * TILT };
-  const name = { left, top: panel.height + MINIMAP_GAP };
+  const name = { left, top: panel.top + panel.height + MINIMAP_GAP };
   const bottom = name.top + MAP_NAME_HEIGHT;
   const from = left + width + CHAT_GAP;
   const room = buttons.left - CHAT_GAP - from;
