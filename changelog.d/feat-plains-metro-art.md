@@ -1,0 +1,3 @@
+### Changed
+
+- **The Metro's older monsters are painted.** The tunnel rat, the lamp moth, the drain eel, the track cricket, the rust centipede, the clockwork porter, the fuse sprite and the Runaway Engine were flat stand-in drawings; now they match the pigeon and the mop bucket, standing and beaten. The drain eel's eyes glow out of the dark water in its grate. Their spoils (the Chewed ticket, Moth dust, Eel fin, Cricket wing, Rusty segment, Brass cog, Spark coil and Engine whistle) are painted too, and so are three Caverns spoils: the Newt tail, the Crystal shard and the Bug plate. The quartz tortoise loses a faint cyan fringe round its outline. Their numbers and moves are unchanged.
