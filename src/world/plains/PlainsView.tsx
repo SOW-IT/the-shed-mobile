@@ -29,6 +29,7 @@ import { FIREBALL_BURST_MS, FIREBALL_FLIGHT_MS, isGroundZone, zoneLasts } from "
 import { BANNER_MS, usePlainsRoom, type Effect, type FieldView } from "./usePlainsRoom";
 import { keysAimNow } from "./groundAim";
 import { aimsLine, lineHeld } from "./lineAim";
+import { snowShare } from "./lighting";
 import { Birds, birdsFlying, Butterflies, Ground, Plants, Snowfall } from "./Scenery";
 import { WorldMapCard, type Teleport } from "./WorldMapCard";
 import { QuestCard, QuestsTab } from "./QuestCard";
@@ -1729,7 +1730,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
           )}
         </>
         {mood ? <MoodPools cam={flat} mood={mood} depth={GROUND_DEPTH + 1} /> : null}
-        {mood?.art.air ? <MoodAir air={mood.art.air} shift={shift} time={time} width={size.width} height={size.height} near={false} depth={GROUND_DEPTH + 1} /> : null}
+        {mood?.art.air ? <MoodAir air={mood.art.air} share={snowShare(PLAINS[map].snowfall)} shift={shift} time={time} width={size.width} height={size.height} near={false} depth={GROUND_DEPTH + 1} /> : null}
         {/* Before the warnings, and no deeper: they, and everyone, are drawn over it. */}
         <GrandFx frames={frames} cam={flat} sight={sight} depth={GROUND_DEPTH + 1} calm={calm} watch={watchPace} />
         <LiveMoves frames={frames} flat={flat} map={map} />
@@ -1754,7 +1755,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
         <FieldTooLow frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
         <FieldShutNote frames={frames} size={size} bottomClear={bottomClear} map={map} buttons={buttons} />
         {calm || dark || !hasSky(map) ? null : <FieldBirds frames={frames} size={size} now={artNow} />}
-        {mood ? mood.art.air && mood.nearAir ? <MoodAir air={mood.art.air} shift={shift} time={time} width={size.width} height={size.height} near /> : null : PLAINS[map].snowfall ? <Snowfall k={flat.k} height={size.height} time={time} count={PLAINS[map].snowfall} /> : null}
+        {mood ? mood.art.air && mood.nearAir ? <MoodAir air={mood.art.air} share={snowShare(PLAINS[map].snowfall)} shift={shift} time={time} width={size.width} height={size.height} near /> : null : PLAINS[map].snowfall ? <Snowfall k={flat.k} height={size.height} time={time} count={PLAINS[map].snowfall} /> : null}
       </>
     </View>
   );

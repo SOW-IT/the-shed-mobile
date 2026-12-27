@@ -129,6 +129,21 @@ export const LOOKS = {
     air: "dust",
     mote: ["#fff0cc", "#ffcf8c"], many: 1.4, wide: 0.9,
   },
+  lateSnow: {
+    prefix: "alpine-",
+    fields: {
+      "field-mountains-1": {},
+      "field-mountains-2": { own: false, grade: 0.5, dim: 0.95, haze: 0.55, air: "#d2cdf0", ramp: ["#3450a0", "#8caae4", "#fff2ea"], sunny: ["rgba(255,204,146,0.62)", "rgba(26,36,120,0.5)"] },
+    },
+    glowOwn: 0.5,
+    ground: { grade: 0.32, dim: 0.96, quiet: 0.3, haze: 0.36, ramp: ["#3c5a9c", "#9fbfe8", "#fffaf0"], air: "#ffe9d2", warm: "#ffc266", keep: 0.25, warmFrom: 0, gateFrom: 205, ice: 0.7, own: true, from: 0.3, bend: 1.6, rich: 1.15, sunny: ["rgba(255,220,164,0.6)", "rgba(50,70,170,0.4)"] },
+    sprite: { rim: 0.88, cool: 0.22, shade: "#5470b0", sun: "#ffe8bc" },
+    standing: ["mountain-goat", "wolf", "eagle", "eagle-flying"],
+    dying: ["mountain-goat-dying", "wolf-dying", "eagle-dying"],
+    trees: ["tree-pine"],
+    treeCool: 0.32,
+    air: "snow",
+  },
   lanternEvening: {
     prefix: "outpost-",
     fields: { "field-outpost": {} },

@@ -17,7 +17,7 @@ vi.hoisted(() => {
 vi.mock("@shared/plains", () => import("../../../shared/plains"));
 
 const { litMonster, MAP_MOODS } = await import("./mapMoods");
-const { lightingOf } = await import("./lighting");
+const { lightingOf, snowShare } = await import("./lighting");
 const { FIELD_ART, MONSTER_ART, TREE_ART } = await import("./plainsArt");
 
 type Baked = Record<string, { prefix: string; fields: object; standing: string[]; dying: string[]; trees: string[]; air: string | null }>;
@@ -91,9 +91,17 @@ const bakedBy = (looks: Baked) =>
 const edgesBy = (looks: Baked) => [...new Set(Object.values(looks).flatMap(monstersOf))].map((name) => `${basename(name)}-edge`);
 const twice = (names: string[]) => names.filter((name, n) => names.indexOf(name) !== n);
 
+it("keeps the snow Daniel asked for: light on The Mountains 1, thickest on The Mountains 3, and other air whole", () => {
+  const [one, two, three] = (["mountains1", "mountains2", "mountains3"] as const).map((map) => snowShare(PLAINS[map].snowfall));
+  expect(one).toBeCloseTo(0.58, 2);
+  expect(two).toBeCloseTo(0.77, 2);
+  expect(three).toBe(1);
+  expect(snowShare(PLAINS.beach1.snowfall)).toBe(1);
+});
+
 it("leaves these maps unlit", () => {
   const unlit = PLAINS_MAPS.filter((map) => MAP_MOODS[map] === undefined);
-  expect(unlit).toEqual(["mountains1", "mountains2", "desert1", "desert2", "desert3", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry"]);
+  expect(unlit).toEqual(["desert1", "desert2", "desert3", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry"]);
 });
 
 it("lights three maps as dusk and the rest as day", () => {
