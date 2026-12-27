@@ -6,7 +6,7 @@ import { DevotionalSync } from "@/components/devotionals/DevotionalSync";
 import { GameScoreSync } from "@/components/games/GameScoreSync";
 import { GolfRoundSync } from "@/components/games/GolfRoundSync";
 import { useHomeOrientation } from "@/components/games/landscape";
-import { isSidewaysGame } from "@/components/games/sidewaysGames";
+import { isSidewaysGame, turnsWithoutSlide } from "@/components/games/sidewaysGames";
 import { AppPresence } from "@/hooks/useAppPresence";
 import { LazyOfflineGames, usePreloadOfflineGames } from "@/components/games/LazyOfflineGames";
 import { OfflineScreen } from "@/components/games/OfflineScreen";
@@ -31,6 +31,7 @@ import {
   Stack,
   ThemeProvider,
   usePathname,
+  useRootNavigationState,
 } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { StatusBar } from "expo-status-bar";
@@ -133,18 +134,19 @@ const RootStack = () => {
   const offline = useOffline();
   const [playingOffline, setPlayingOffline] = useState(false);
   const offlineBack = useRef<() => boolean>(null);
+  const rootState = useRootNavigationState();
   return (
     <NavDrawerProvider>
       <View style={rootStackStyles.row}>
         {wide && !fullScreen ? <AppSidebar /> : null}
         <View style={rootStackStyles.screens}>
           <Stack
-            screenOptions={{
+            screenOptions={({ route }) => ({
               headerShown: false,
-              animation: "slide_from_right",
+              animation: Platform.OS === "ios" && turnsWithoutSlide(route, rootState) ? "none" : "slide_from_right",
               animationDuration: durations.screen,
               gestureEnabled: true,
-            }}
+            })}
           >
             <Stack.Screen name="(tabs)" options={{ gestureEnabled: false }} />
             <Stack.Screen name="notifications" />
