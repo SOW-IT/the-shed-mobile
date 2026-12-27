@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.361] - 2026-12-28
+
+### Changed
+- **Spells light up The Metro 1 to 4.** A spell now glows on the platforms and tracks and catches the edge of the monsters, the mini bosses and the Runaway Engine. With no spell about, the maps look as they did.
+
 ## [2.17.360] - 2026-12-28
 
 ### Changed
