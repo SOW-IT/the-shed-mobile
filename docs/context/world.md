@@ -298,9 +298,10 @@ _Avoid_: hills
 **The Ruins**:
 The fourth field on the main road, for levels 23 to 35, through The Highlands
 2's branch gate: The Ruins 1 (Lv. 23-27, bats that dart in and out and
-skeletons that throw bones), The Ruins 2 (Lv. 27-31, skeletons and mummies that
-breathe grave dust) and The Ruins 3 (Lv. 31-35, mummies and stone golems that slam), each reached through the far
-portal of the one before. The Golem King is The Ruins 3's boss.
+skeletons that throw bones), The Ruins 2 (Lv. 27-31, skeletons, mummies that
+breathe grave dust, scarabs that run at you and gargoyles that leap onto where
+you stand) and The Ruins 3 (Lv. 31-35, mummies, stone golems that slam and asps
+that lunge), each reached through the far portal of the one before. The Golem King is The Ruins 3's boss.
 _Avoid_: dungeon, temple, tomb
 
 **The Mountains**:
@@ -630,8 +631,8 @@ Dec 2026), set 2 the pinecone and tree frog (28 Dec 2026), set 3 the paper
 parasol, dango, snow penguin and snowman (27 Dec 2026), set 4 the thistle,
 haggis and cairn (27 Dec 2026), set 5 the tumbleweed, glowcap, prickly pear,
 quartz tortoise, dust devil and stalagmite (27 Dec 2026), set 6 the pigeon,
-mop bucket and sky jelly (27 Dec 2026). Unlike a layout's round, it never keeps
-a phone off a map.
+mop bucket and sky jelly (27 Dec 2026), set 7 the scarab, gargoyle and asp (27
+Dec 2026). Unlike a layout's round, it never keeps a phone off a map.
 _Avoid_: round (that is a layout's), version
 
 **Block**:
