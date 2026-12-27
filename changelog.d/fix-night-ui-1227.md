@@ -24,3 +24,4 @@
 - **Grievances**: the button says "Raise a grievance", like the page it opens.
 - **Attendance**: the guest row's Add button stays inside its box on a narrow
   phone browser.
+- **The side menu on a computer** shows "Design Requests" in full beside its number.

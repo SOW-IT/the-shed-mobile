@@ -565,7 +565,7 @@ const styles = StyleSheet.create({
   },
   labelSelected: { fontWeight: "800" },
   nestedDrawer: { paddingLeft: spacing.sm + spacing.xl },
-  nestedSidebar: { paddingLeft: spacing.sm + spacing.lg },
+  nestedSidebar: { paddingLeft: spacing.xl, gap: spacing.sm },
   chevron: { marginLeft: "auto" },
   countBadge: {
     minWidth: 22,
