@@ -103,7 +103,7 @@ it("keeps the snow Daniel asked for: light on The Mountains 1, thickest on The M
 
 it("leaves these maps unlit", () => {
   const unlit = PLAINS_MAPS.filter((map) => MAP_MOODS[map] === undefined);
-  expect(unlit).toEqual(["metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry"]);
+  expect(unlit).toEqual(["cloudtop", "temple", "cellar", "quarry"]);
 });
 
 it("lights four maps as dusk and the rest as day", () => {
@@ -130,7 +130,7 @@ it("lets a gate light who stands by it only where its glow is painted on the gro
     const view = { ...fight, effects: [], monsters: [{ ...fight.monsters[0], kind: mapMonsterKinds(map)[0], x: x + 0.5, z }] };
     return [false, true].map((calm) => lightingOf(map, mood, view, calm).monsters.get(view.monsters[0].id));
   };
-  for (const map of ["caverns1", "caverns2", "caverns3", "caverns4"] as const) expect(byGate(map), map).toEqual([null, null]);
+  for (const map of ["caverns1", "caverns2", "caverns3", "caverns4", "metro1", "metro2", "metro3", "metro4"] as const) expect(byGate(map), map).toEqual([null, null]);
   for (const glow of byGate("desert1")) expect(glow).not.toBeNull();
 });
 
