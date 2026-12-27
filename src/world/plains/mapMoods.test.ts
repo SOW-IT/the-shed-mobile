@@ -1,10 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, parse } from "node:path";
+import { LoadSkiaWeb } from "@shopify/react-native-skia/lib/commonjs/web/LoadSkiaWeb";
 import { describe, expect, it, test, vi } from "vitest";
 import { LOOKS } from "../../../scripts/lib/plainsMoods.mjs";
 import { mapMonsterKinds, PLAINS, PLAINS_MAPS, type MonsterKind, type PlainsMap, type TreeKind } from "../../../shared/plains";
 import { crowdView } from "./crowdBench";
-import { BODY_CELLS, CELL_GAP, cellsFor, EDGE_CELLS } from "./litSheets";
+import { plains } from "../palette";
+import { BODY_CELLS, CELL_GAP, cellsFor, EDGE_CELLS, GLOW_CELLS, GLOW_SIZE } from "./litSheets";
 import type { MapMood } from "./mapMoods";
 
 // Metro turns a required picture into a number; here it is its own name, and one that isn't there still throws.
@@ -17,7 +19,7 @@ vi.hoisted(() => {
 vi.mock("@shared/plains", () => import("../../../shared/plains"));
 
 const { litMonster, MAP_MOODS } = await import("./mapMoods");
-const { lightingOf } = await import("./lighting");
+const { lightingOf, snowShare } = await import("./lighting");
 const { FIELD_ART, MONSTER_ART, TREE_ART } = await import("./plainsArt");
 
 type Baked = Record<string, { prefix: string; fields: object; standing: string[]; dying: string[]; trees: string[]; air: string | null }>;
@@ -27,7 +29,6 @@ const lit = (Object.keys(MAP_MOODS) as PlainsMap[]).map((map) => {
   if (!mood) throw new Error(`${map} has no mood`);
   return { map, mood };
 });
-const TINTS = ["ember", "arcane", "holy", "frost", "heal"] as const;
 
 /** A picture's name on an unlit map: what its baked ones are named after. */
 const plainName = (picture: unknown) => parse(String(picture)).name;
@@ -52,7 +53,7 @@ const keysOf = <K extends string>(record: Partial<Record<K, unknown>>) => Object
 /** Every slot of a map's entry, and the picture in it: a monster's as the game finds them, for each one that can be there. */
 const slotsOf = (map: PlainsMap, mood: MapMood) => {
   const slots: Record<string, string> = { field: shown(mood.field) };
-  for (const tint of TINTS) slots[`glow ${tint}`] = shown(mood.glows[tint]);
+  slots.glows = shown(mood.glows);
   for (const kind of keysOf(mood.trees)) slots[kind] = shown(mood.trees[kind]);
   if (mood.air) for (const layer of ["near", "far"] as const) slots[`air ${layer}`] = shown(mood.air[layer].picture);
   for (const kind of new Set<MonsterKind>([...mapMonsterKinds(map), ...keysOf(mood.monsters)])) {
@@ -70,7 +71,7 @@ const slotsWanted = (map: PlainsMap, mood: MapMood, looks: Baked = LOOKS) => {
   const look = Object.values(looks).find(({ fields }) => field in fields);
   if (!look) throw new Error(`no look in plainsMoods.mjs bakes ${field}`);
   const wanted: Record<string, string> = { field };
-  for (const tint of TINTS) wanted[`glow ${tint}`] = `${look.prefix}glow-${tint}`;
+  wanted.glows = `${look.prefix}glows`;
   for (const kind of new Set([...treesOn(map), ...keysOf(mood.trees)])) wanted[kind] = look.prefix + plainName(TREE_ART[kind].source);
   if (look.air) for (const layer of ["near", "far"]) wanted[`air ${layer}`] = `${look.prefix}${look.air}-${layer}`;
   for (const kind of new Set<MonsterKind>([...mapMonsterKinds(map), ...keysOf(mood.monsters)])) {
@@ -86,14 +87,22 @@ const monstersOf = ({ standing }: Pick<Baked[string], "standing">) => standing.f
 const bakedBy = (looks: Baked) =>
   Object.values(looks).flatMap((look) => [
     ...Object.keys(look.fields),
-    ...[...monstersOf(look).map((name) => `${basename(name)}-body`), ...look.trees, ...(look.air ? [`${look.air}-near`, `${look.air}-far`] : []), ...TINTS.map((tint) => `glow-${tint}`)].map((name) => look.prefix + name),
+    ...[...monstersOf(look).map((name) => `${basename(name)}-body`), ...look.trees, ...(look.air ? [`${look.air}-near`, `${look.air}-far`] : []), "glows"].map((name) => look.prefix + name),
   ]);
 const edgesBy = (looks: Baked) => [...new Set(Object.values(looks).flatMap(monstersOf))].map((name) => `${basename(name)}-edge`);
 const twice = (names: string[]) => names.filter((name, n) => names.indexOf(name) !== n);
 
+it("keeps the snow Daniel asked for: light on The Mountains 1, thickest on The Mountains 3, and other air whole", () => {
+  const [one, two, three] = (["mountains1", "mountains2", "mountains3"] as const).map((map) => snowShare(PLAINS[map].snowfall));
+  expect(one).toBeCloseTo(0.58, 2);
+  expect(two).toBeCloseTo(0.77, 2);
+  expect(three).toBe(1);
+  expect(snowShare(PLAINS.beach1.snowfall)).toBe(1);
+});
+
 it("leaves these maps unlit", () => {
   const unlit = PLAINS_MAPS.filter((map) => MAP_MOODS[map] === undefined);
-  expect(unlit).toEqual(["mountains1", "mountains2", "desert1", "desert2", "desert3", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry"]);
+  expect(unlit).toEqual(["desert1", "desert2", "desert3", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry"]);
 });
 
 it("lights three maps as dusk and the rest as day", () => {
@@ -153,6 +162,25 @@ it("has every monster's cells on its sheets, each sheet small enough for an iPho
         expect(Number.isInteger(cell) && Number.isInteger((cell * CELL_GAP) / 2), `${plainName(picture)} is ${width} wide`).toBe(true);
         expect(width * height * 4, plainName(picture)).toBeLessThanOrEqual(LARGEST_PICTURE_REACT_NATIVE_CACHES);
       }
+});
+
+it("has a glow in each light's colour on each look's one picture of them", () => {
+  expect([...GLOW_CELLS].sort()).toEqual(Object.keys(plains.moodTints).sort());
+  for (const { mood } of lit) expect(sizeOf(mood.glows), plainName(mood.glows)).toEqual({ width: GLOW_SIZE * GLOW_CELLS.length, height: GLOW_SIZE });
+});
+
+it("has each glow's colour in that glow's own place, on every look's picture of them", async () => {
+  await LoadSkiaWeb();
+  const kit = globalThis.CanvasKit;
+  const tints = GLOW_CELLS.map((name) => [1, 3, 5].map((at) => parseInt(plains.moodTints[name].slice(at, at + 2), 16)));
+  const apart = (a: ArrayLike<number>, b: ArrayLike<number>) => [0, 1, 2].reduce((sum, n) => sum + (a[n] - b[n]) ** 2, 0);
+  for (const sheet of new Set<unknown>(lit.map(({ mood }) => mood.glows))) {
+    const picture = kit.MakeImageFromEncoded(readFileSync(String(sheet)));
+    const middles = GLOW_CELLS.map((_, n) => picture?.readPixels((n + 0.5) * GLOW_SIZE, GLOW_SIZE / 2, { width: 1, height: 1, colorType: kit.ColorType.RGBA_8888, alphaType: kit.AlphaType.Unpremul, colorSpace: kit.ColorSpace.SRGB }) ?? []);
+    for (const [n, name] of GLOW_CELLS.entries())
+      for (const [m, other] of GLOW_CELLS.entries())
+        if (n < m) expect(apart(middles[n], tints[n]) + apart(middles[m], tints[m]), `${plainName(sheet)}: ${name} and ${other} are the right way round`).toBeLessThan(apart(middles[n], tints[m]) + apart(middles[m], tints[n]));
+  }
 });
 
 describe("a picture in the wrong place is caught", () => {

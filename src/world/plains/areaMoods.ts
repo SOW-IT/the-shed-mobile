@@ -7,13 +7,7 @@ const FOREST: Look = {
   ...colours.moods.forestLight,
   hazeMost: 0.24,
   dusk: false,
-  glows: {
-    ember: require("../../../assets/images/plains/mood/forest-glow-ember.webp") as ImageSourcePropType,
-    arcane: require("../../../assets/images/plains/mood/forest-glow-arcane.webp") as ImageSourcePropType,
-    holy: require("../../../assets/images/plains/mood/forest-glow-holy.webp") as ImageSourcePropType,
-    frost: require("../../../assets/images/plains/mood/forest-glow-frost.webp") as ImageSourcePropType,
-    heal: require("../../../assets/images/plains/mood/forest-glow-heal.webp") as ImageSourcePropType,
-  },
+  glows: require("../../../assets/images/plains/mood/forest-glows.webp") as ImageSourcePropType,
   trees: {
     pine: require("../../../assets/images/plains/mood/forest-tree-pine.webp") as ImageSourcePropType,
     round: require("../../../assets/images/plains/mood/forest-tree-round.webp") as ImageSourcePropType,
@@ -42,13 +36,7 @@ const SEA_NOON: Look = {
   ...colours.moods.seaNoon,
   hazeMost: 0.12,
   dusk: false,
-  glows: {
-    ember: require("../../../assets/images/plains/mood/beach1-glow-ember.webp") as ImageSourcePropType,
-    arcane: require("../../../assets/images/plains/mood/beach1-glow-arcane.webp") as ImageSourcePropType,
-    holy: require("../../../assets/images/plains/mood/beach1-glow-holy.webp") as ImageSourcePropType,
-    frost: require("../../../assets/images/plains/mood/beach1-glow-frost.webp") as ImageSourcePropType,
-    heal: require("../../../assets/images/plains/mood/beach1-glow-heal.webp") as ImageSourcePropType,
-  },
+  glows: require("../../../assets/images/plains/mood/beach1-glows.webp") as ImageSourcePropType,
   trees: {
     palm: require("../../../assets/images/plains/mood/beach1-tree-palm.webp") as ImageSourcePropType,
   },
@@ -68,13 +56,7 @@ const SEA_SUNSET: Look = {
   ...colours.moods.seaSunset,
   hazeMost: 0.26,
   dusk: false,
-  glows: {
-    ember: require("../../../assets/images/plains/mood/beach2-glow-ember.webp") as ImageSourcePropType,
-    arcane: require("../../../assets/images/plains/mood/beach2-glow-arcane.webp") as ImageSourcePropType,
-    holy: require("../../../assets/images/plains/mood/beach2-glow-holy.webp") as ImageSourcePropType,
-    frost: require("../../../assets/images/plains/mood/beach2-glow-frost.webp") as ImageSourcePropType,
-    heal: require("../../../assets/images/plains/mood/beach2-glow-heal.webp") as ImageSourcePropType,
-  },
+  glows: require("../../../assets/images/plains/mood/beach2-glows.webp") as ImageSourcePropType,
   trees: {
     palm: require("../../../assets/images/plains/mood/beach2-tree-palm.webp") as ImageSourcePropType,
   },
@@ -94,13 +76,7 @@ const HIGHLAND: Look = {
   ...colours.moods.highlandMorning,
   hazeMost: 0.24,
   dusk: false,
-  glows: {
-    ember: require("../../../assets/images/plains/mood/highlands-glow-ember.webp") as ImageSourcePropType,
-    arcane: require("../../../assets/images/plains/mood/highlands-glow-arcane.webp") as ImageSourcePropType,
-    holy: require("../../../assets/images/plains/mood/highlands-glow-holy.webp") as ImageSourcePropType,
-    frost: require("../../../assets/images/plains/mood/highlands-glow-frost.webp") as ImageSourcePropType,
-    heal: require("../../../assets/images/plains/mood/highlands-glow-heal.webp") as ImageSourcePropType,
-  },
+  glows: require("../../../assets/images/plains/mood/highlands-glows.webp") as ImageSourcePropType,
   trees: {
     pine: require("../../../assets/images/plains/mood/highlands-tree-pine.webp") as ImageSourcePropType,
     round: require("../../../assets/images/plains/mood/highlands-tree-round.webp") as ImageSourcePropType,
@@ -127,13 +103,7 @@ const RUINS: Look = {
   ...colours.moods.dustyEvening,
   hazeMost: 0.3,
   dusk: false,
-  glows: {
-    ember: require("../../../assets/images/plains/mood/ruins-glow-ember.webp") as ImageSourcePropType,
-    arcane: require("../../../assets/images/plains/mood/ruins-glow-arcane.webp") as ImageSourcePropType,
-    holy: require("../../../assets/images/plains/mood/ruins-glow-holy.webp") as ImageSourcePropType,
-    frost: require("../../../assets/images/plains/mood/ruins-glow-frost.webp") as ImageSourcePropType,
-    heal: require("../../../assets/images/plains/mood/ruins-glow-heal.webp") as ImageSourcePropType,
-  },
+  glows: require("../../../assets/images/plains/mood/ruins-glows.webp") as ImageSourcePropType,
   trees: {
     pine: require("../../../assets/images/plains/mood/ruins-tree-pine.webp") as ImageSourcePropType,
     round: require("../../../assets/images/plains/mood/ruins-tree-round.webp") as ImageSourcePropType,
@@ -156,17 +126,32 @@ const RUINS_MONSTERS: MapMood["monsters"] = {
   asp: { body: require("../../../assets/images/plains/mood/ruins-asp-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/asp-edge.webp") as ImageSourcePropType },
 };
 
+const LATE_SNOW: Look = {
+  ...colours.moods.lateSnow,
+  hazeMost: 0.3,
+  dusk: false,
+  glows: require("../../../assets/images/plains/mood/alpine-glows.webp") as ImageSourcePropType,
+  trees: {
+    pine: require("../../../assets/images/plains/mood/alpine-tree-pine.webp") as ImageSourcePropType,
+  },
+  air: {
+    name: "snow",
+    near: { picture: require("../../../assets/images/plains/mood/alpine-snow-near.webp") as ImageSourcePropType, wind: { x: 40, y: 52, sway: 16 } },
+    far: { picture: require("../../../assets/images/plains/mood/alpine-snow-far.webp") as ImageSourcePropType, wind: { x: 14, y: 20, sway: 7 } },
+  },
+};
+
+const LATE_SNOW_MONSTERS: MapMood["monsters"] = {
+  "mountain-goat": { body: require("../../../assets/images/plains/mood/alpine-mountain-goat-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/mountain-goat-edge.webp") as ImageSourcePropType },
+  wolf: { body: require("../../../assets/images/plains/mood/alpine-wolf-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/wolf-edge.webp") as ImageSourcePropType },
+  eagle: { body: require("../../../assets/images/plains/mood/alpine-eagle-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/eagle-edge.webp") as ImageSourcePropType, flies: true },
+};
+
 const OUTPOST: Look = {
   ...colours.moods.lanternEvening,
   hazeMost: 0.4,
   dusk: true,
-  glows: {
-    ember: require("../../../assets/images/plains/mood/outpost-glow-ember.webp") as ImageSourcePropType,
-    arcane: require("../../../assets/images/plains/mood/outpost-glow-arcane.webp") as ImageSourcePropType,
-    holy: require("../../../assets/images/plains/mood/outpost-glow-holy.webp") as ImageSourcePropType,
-    frost: require("../../../assets/images/plains/mood/outpost-glow-frost.webp") as ImageSourcePropType,
-    heal: require("../../../assets/images/plains/mood/outpost-glow-heal.webp") as ImageSourcePropType,
-  },
+  glows: require("../../../assets/images/plains/mood/outpost-glows.webp") as ImageSourcePropType,
   trees: {
     pine: require("../../../assets/images/plains/mood/outpost-tree-pine.webp") as ImageSourcePropType,
   },
@@ -189,5 +174,7 @@ export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {
   ruins1: { ...RUINS, field: require("../../../assets/images/plains/mood/field-ruins-1.webp") as ImageSourcePropType, monsters: RUINS_MONSTERS },
   ruins2: { ...RUINS, field: require("../../../assets/images/plains/mood/field-ruins-2.webp") as ImageSourcePropType, monsters: RUINS_MONSTERS },
   ruins3: { ...RUINS, field: require("../../../assets/images/plains/mood/field-ruins-3.webp") as ImageSourcePropType, monsters: RUINS_MONSTERS },
+  mountains1: { ...LATE_SNOW, field: require("../../../assets/images/plains/mood/field-mountains-1.webp") as ImageSourcePropType, monsters: LATE_SNOW_MONSTERS },
+  mountains2: { ...LATE_SNOW, field: require("../../../assets/images/plains/mood/field-mountains-2.webp") as ImageSourcePropType, monsters: LATE_SNOW_MONSTERS },
   outpost: { ...OUTPOST, field: require("../../../assets/images/plains/mood/field-outpost.webp") as ImageSourcePropType, monsters: {} },
 };
