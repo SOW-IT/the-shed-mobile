@@ -3840,7 +3840,7 @@ Plains 1 to 3 are the first after The Mountains 3.
 
 ## The Outpost's light as built (27 Dec 2026, `feat/plains-light-outpost`)
 
-- **One look**, `lanternEvening`: blue evening ground with a rose haze, an orange pool round the campfire, a small one at the hut
+- **One look**, `lanternEvening`: clear blue evening ground with a violet haze, a wide orange pool round the campfire, a small one at the hut
   and a gold one at each gate. It is dusk: names and levels get the dark plate behind them, as on The Mountains 3 and The Terraces 4.
 - **The campfire keeps its own colours**: `unlit` on a pool puts the unlit painting back in its middle, so the fire is not tinted blue.
 - **Air** is embers, few and slow. There are no monsters here, so there are no monster pictures and no warnings to read.
