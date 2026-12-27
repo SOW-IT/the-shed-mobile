@@ -8,8 +8,10 @@ const share = (value: unknown) => Number(String(value).replace("%", "")) / 100;
 /** The part of a sheet a style shows in its box, in cells and the gaps between them. */
 const shownBy = (sheet: keyof typeof SHEETS, flies: boolean, style: ReturnType<typeof sheetStyle>) => {
   const cells = cellsFor(SHEETS[sheet], flies);
-  const at = -share(style.left) / (1 + CELL_GAP);
-  expect(share(style.width)).toBeCloseTo(cells.length + (cells.length - 1) * CELL_GAP, 9);
+  const width = share(style.width);
+  expect(width).toBeCloseTo(cells.length + (cells.length - 1) * CELL_GAP, 9);
+  const [{ translateX }] = style.transform as [{ translateX: string }];
+  const at = (-share(translateX) * width) / (1 + CELL_GAP);
   expect(at).toBeCloseTo(Math.round(at), 9);
   return cells[Math.round(at)];
 };

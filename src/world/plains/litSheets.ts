@@ -23,7 +23,8 @@ const STEP = 1 + CELL_GAP;
 /** Where a sheet lies in a box the size of one cell, which has to cut off the rest, for that cell to fill it. */
 const placed = (cells: readonly Cell[], flies: boolean) => {
   const held = cellsFor(cells, flies);
-  return held.map((cell, n) => ({ ...cell, style: { position: "absolute", left: `${-100 * STEP * n}%`, top: 0, width: `${100 * (STEP * held.length - CELL_GAP)}%`, height: "100%" } satisfies ImageStyle }));
+  const wide = STEP * held.length - CELL_GAP;
+  return held.map((cell, n) => ({ ...cell, style: { position: "absolute", left: 0, top: 0, width: `${100 * wide}%`, height: "100%", transform: [{ translateX: `${(-100 * STEP * n) / wide}%` }] } satisfies ImageStyle }));
 };
 const SHEETS = { body: { still: placed(BODY_CELLS, false), winged: placed(BODY_CELLS, true) }, edge: { still: placed(EDGE_CELLS, false), winged: placed(EDGE_CELLS, true) } };
 
