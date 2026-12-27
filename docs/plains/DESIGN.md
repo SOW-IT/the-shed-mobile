@@ -4088,7 +4088,8 @@ at five a monster and nine a bird.
 With every area lit an Android update came to 978 files, over the 975 CI allows. 85 of them were spell glows, five a look.
 
 - **`<look>-glows.webp`** has the five side by side, 192 px each, in the order of `GLOW_CELLS` (`litSheets.ts`), and
-  `mapMoods.test.ts` keeps that the same as the palette's `moodTints`. The colours are within 2 of 255 of the old files'.
+  `mapMoods.test.ts` reads each picture to see that every colour is in its own place. On the ground they are within 4 of
+  255 of the old files'.
 - **Drawn** as a monster's sheet is: a view the size of one glow cuts off the rest. The glow's brightness is on the picture
   and not on that view, which would have the phone draw the view on its own first and then fade it.
 - **No gap** between them: each has faded to nothing before its edge.

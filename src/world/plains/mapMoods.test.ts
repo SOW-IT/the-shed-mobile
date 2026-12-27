@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, parse } from "node:path";
+import { LoadSkiaWeb } from "@shopify/react-native-skia/lib/commonjs/web/LoadSkiaWeb";
 import { describe, expect, it, test, vi } from "vitest";
 import { LOOKS } from "../../../scripts/lib/plainsMoods.mjs";
 import { mapMonsterKinds, PLAINS, PLAINS_MAPS, type MonsterKind, type PlainsMap, type TreeKind } from "../../../shared/plains";
@@ -166,6 +167,20 @@ it("has every monster's cells on its sheets, each sheet small enough for an iPho
 it("has a glow in each light's colour on each look's one picture of them", () => {
   expect([...GLOW_CELLS].sort()).toEqual(Object.keys(plains.moodTints).sort());
   for (const { mood } of lit) expect(sizeOf(mood.glows), plainName(mood.glows)).toEqual({ width: GLOW_SIZE * GLOW_CELLS.length, height: GLOW_SIZE });
+});
+
+it("has each glow's colour in that glow's own place, on every look's picture of them", async () => {
+  await LoadSkiaWeb();
+  const kit = globalThis.CanvasKit;
+  const tints = GLOW_CELLS.map((name) => [1, 3, 5].map((at) => parseInt(plains.moodTints[name].slice(at, at + 2), 16)));
+  const apart = (a: ArrayLike<number>, b: ArrayLike<number>) => [0, 1, 2].reduce((sum, n) => sum + (a[n] - b[n]) ** 2, 0);
+  for (const sheet of new Set<unknown>(lit.map(({ mood }) => mood.glows))) {
+    const picture = kit.MakeImageFromEncoded(readFileSync(String(sheet)));
+    const middles = GLOW_CELLS.map((_, n) => picture?.readPixels((n + 0.5) * GLOW_SIZE, GLOW_SIZE / 2, { width: 1, height: 1, colorType: kit.ColorType.RGBA_8888, alphaType: kit.AlphaType.Unpremul, colorSpace: kit.ColorSpace.SRGB }) ?? []);
+    for (const [n, name] of GLOW_CELLS.entries())
+      for (const [m, other] of GLOW_CELLS.entries())
+        if (n < m) expect(apart(middles[n], tints[n]) + apart(middles[m], tints[m]), `${plainName(sheet)}: ${name} and ${other} are the right way round`).toBeLessThan(apart(middles[n], tints[m]) + apart(middles[m], tints[n]));
+  }
 });
 
 describe("a picture in the wrong place is caught", () => {
