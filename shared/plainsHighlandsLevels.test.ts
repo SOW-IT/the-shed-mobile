@@ -229,10 +229,10 @@ describe("phones from before them", () => {
   const listed = (kind: MonsterKind) => !isBossKind(kind) && !isMiniKind(kind);
 
   test("the three are set 4: a phone on set 3 or less never sees them, and today's sees them all", () => {
-    expect(MONSTER_SET).toBe(4);
+    expect(MONSTER_SET).toBeGreaterThanOrEqual(4);
     expect(NEW.map(({ kind }) => monsterSetOf(kind))).toEqual([4, 4, 4]);
     for (const set of [0, 1, 2, 3]) expect(unseenBy(OLD, true, true, set)).toEqual(expect.arrayContaining(NEW.map(({ kind }) => kind)));
-    expect(unseenBy(OLD, true, true, 3)).toEqual(NEW.map(({ kind }) => kind));
+    expect(unseenBy(OLD, true, true, 3).filter((kind) => monsterSetOf(kind) <= 4)).toEqual(NEW.map(({ kind }) => kind));
     expect(unseenBy(OLD, true, true, MONSTER_SET)).toEqual([]);
   });
 

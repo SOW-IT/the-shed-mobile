@@ -2305,7 +2305,7 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number, dar
   const foot = cam.project([monster.x, 0, monster.z]);
   const tick = stepped(view.now, ART_STEP_MS);
   const born = Math.max(0, Math.min(1, (tick - monster.bornAt) / SPAWN_MS));
-  const stillWhenIdle = spec.gait === "hop" || spec.gait === "leap" || spec.gait === "bound" || spec.gait === "trot" || spec.gait === "wiggle" || spec.gait === "inch" || spec.gait === "clatter" || spec.gait === "toddle" || spec.gait === "patter" || spec.gait === "bustle" || spec.gait === "gust" || spec.gait === "tumble" || spec.gait === "spring" || spec.gait === "twirl" || spec.gait === "pogo" || spec.gait === "slide" || spec.gait === "heave" || spec.gait === "bristle" || spec.gait === "lollop" || spec.gait === "totter";
+  const stillWhenIdle = spec.gait === "hop" || spec.gait === "leap" || spec.gait === "bound" || spec.gait === "trot" || spec.gait === "wiggle" || spec.gait === "inch" || spec.gait === "clatter" || spec.gait === "toddle" || spec.gait === "patter" || spec.gait === "bustle" || spec.gait === "gust" || spec.gait === "tumble" || spec.gait === "spring" || spec.gait === "twirl" || spec.gait === "pogo" || spec.gait === "slide" || spec.gait === "heave" || spec.gait === "bristle" || spec.gait === "lollop" || spec.gait === "totter" || spec.gait === "drift" || spec.gait === "bob" || spec.gait === "plod" || spec.gait === "trundle" || spec.gait === "creep";
   const aloft = flightOf(monster.kind) !== undefined && hawkHeight(monster, tick) > 0;
   const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (view.now - monster.stompAt) / stompWindupOf(monster.kind, monster.stompAgain))) : null;
   const clock = monster.move ? poseClock(monster.kind, monster.move, view.now) : null;
@@ -2313,7 +2313,7 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number, dar
   const flown = clock ? (clock.kind === "throw" && clock.flown * clock.flightMs >= THROW_FOLLOW_MS ? 1 : clock.flown) : null;
   const posing = stomp !== null || (windup !== null && (windup < 1 || (flown !== null && flown < 1)));
   const lift = aloft || posing || (stillWhenIdle && !monster.moving) ? 0 : gaitLift(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS));
-  const tilt = !posing && monster.moving ? gaitTilt(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS)) : 0;
+  const tilt = !posing && (monster.moving || spec.gait === "whirl") ? gaitTilt(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS)) : 0;
   const glide = !posing && (spec.gait === "glide" || spec.gait === "slither") && monster.moving ? Math.abs(Math.sin(tick / (spec.gait === "slither" ? 90 : 140) + monster.id)) * 0.04 : 0;
   const ring = view.me.lockedOn === monster.id ? 1 + Math.sin(tick / 160) * 0.04 : 1;
   const windingUp = monster.move !== undefined && monster.move !== null && windup !== null && windup < 1;

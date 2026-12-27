@@ -52,6 +52,7 @@ const HP_ON_23_DEC: Partial<Record<Exclude<MonsterKind, MiniKind>, number>> = {
   "blossom-hare": 7485, "stray-kite": 7958, "lantern-keeper": 8484, "drum-panda": 9124, "tile-gecko": 10209, "petal-mantis": 12225, "paper-dragon": 84995,
   "paper-parasol": 9851, dango: 11138, "snow-penguin": 13269, snowman: 16185,
   thistle: 2040, haggis: 2886, cairn: 4237,
+  tumbleweed: 21402, glowcap: 29944, "prickly-pear": 33490, "quartz-tortoise": 52074, "dust-devil": 64978, stalagmite: 80009,
 };
 const fightHit = (level: number, build: Build) => basicHit(level, build) * treePower(level);
 
@@ -97,8 +98,8 @@ describe("basic hits to kill a monster around your level", () => {
     expect(WEAPONS_BEFORE.map(({ from }) => from)).toEqual([...new Set(tiers)]);
   });
 
-  test("the yardstick: a Lv. 47 player fights the scorpion, a Lv. 50 one the glow-worm (The Caverns 1), a Lv. 35 one the blossom hare, with the Lv. 40, 50 and 30 weapons; from Lv. 52 the sand worm, The Caverns' pale newt at 53 and crystal crab at 56, the vulture at 57, the boulder bug from 58, the cave wisp at 61 and the spiderling from 63, with the Lv. 60 weapon from 60; The Metro 1's tunnel rat from 66, The Metro 2's lamp moth at 68 and drain eel from 69, with the Lv. 70 weapon from 70; The Metro 3's track cricket at 71 and rust centipede from 72; The Metro 4's suitcase mimic at 73", () => {
-    expect([5, 15, 25, 35, 47, 50, 52, 53, 56, 57, 58, 61, 63, 65, 66, 67, 68, 69, 70, 71, 72, 73].map(foeOf)).toEqual(["red-snail", "ribboned-pig", "haggis", "blossom-hare", "scorpion", "glow-worm", "sand-worm", "pale-newt", "crystal-crab", "vulture", "boulder-bug", "cave-wisp", "spiderling", "spiderling", "tunnel-rat", "tunnel-rat", "lamp-moth", "drain-eel", "drain-eel", "track-cricket", "rust-centipede", "suitcase-mimic"]);
+  test("the yardstick: a Lv. 47 player fights the scorpion, a Lv. 50 one the tumbleweed (The Desert 1), a Lv. 35 one the blossom hare, with the Lv. 40, 50 and 30 weapons; from Lv. 52 the sand worm, The Caverns' pale newt at 53 and crystal crab at 56, the vulture at 57, the boulder bug from 58, the cave wisp at 61, the spiderling from 63 and the stalagmite at 65, with the Lv. 60 weapon from 60; The Metro 1's tunnel rat from 66, The Metro 2's lamp moth at 68 and drain eel from 69, with the Lv. 70 weapon from 70; The Metro 3's track cricket at 71 and rust centipede from 72; The Metro 4's suitcase mimic at 73", () => {
+    expect([5, 15, 25, 35, 47, 50, 52, 53, 56, 57, 58, 61, 63, 65, 66, 67, 68, 69, 70, 71, 72, 73].map(foeOf)).toEqual(["red-snail", "ribboned-pig", "haggis", "blossom-hare", "scorpion", "tumbleweed", "sand-worm", "pale-newt", "crystal-crab", "vulture", "boulder-bug", "cave-wisp", "spiderling", "stalagmite", "tunnel-rat", "tunnel-rat", "lamp-moth", "drain-eel", "drain-eel", "track-cricket", "rust-centipede", "suitcase-mimic"]);
     expect([5, 15, 35, 47, 50, 59, 60, 69, 70].map((level) => bestWeapon(level, level < JOB_MIN_LEVEL ? "beginner" : "warrior"))).toEqual(["bronze-sword", "apprentice-greatsword", "champion-greatsword", "warlord-greatsword", "dragonslayer-greatsword", "dragonslayer-greatsword", "sunforged-greatsword", "sunforged-greatsword", "railsteel-greatsword"]);
   });
 
