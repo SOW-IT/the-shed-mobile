@@ -75,6 +75,7 @@ const MIN_LEG = 0.35;
 const TAKEOFF_MS = 400;
 // A take-off this much later than the last one seen is another flight. The page's own delay moves the same one a little.
 const NEW_FLIGHT_MS = 1_000;
+const DRAWN_WELL_MS = 200;
 
 const BIRDS = [
   // The bat: a zig-zag round you (shared/plains.ts weave: back the other way every 1050 ms), near (its orbit 2.4,
@@ -334,7 +335,9 @@ const watchCircling = async (page, id, { settleMs, outAt, nearest, circleMs, tur
     window.turnsInRoom = 0;
   });
   let told = 0;
+  let states = 0;
   onRoomState = (state) => {
+    states++;
     const turns = turnsSeen(state);
     if (turns === told) return;
     told = turns;
@@ -342,11 +345,15 @@ const watchCircling = async (page, id, { settleMs, outAt, nearest, circleMs, tur
       window.turnsInRoom = turns;
     }, turns).catch(() => {});
   };
-  return page.evaluate(
-    ({ id, circleMs, turnsWanted, longestMs, waitMs, settleMs, outAt, nearest, takeoffMs, newFlightMs }) =>
+  const watched = await page.evaluate(
+    ({ id, circleMs, turnsWanted, longestMs, waitMs, minLeg, drawnWellMs, settleMs, outAt, nearest, takeoffMs, newFlightMs }) =>
       new Promise((done) => {
         const started = performance.now();
         let last = null;
+        let lastWay = 0;
+        let leg = 0;
+        let drawnTurns = 0;
+        let frames = 0;
         let watched = 0;
         let settled = 0;
         let path = 0;
@@ -370,13 +377,27 @@ const watchCircling = async (page, id, { settleMs, outAt, nearest, circleMs, tur
             last = null;
             out = false;
             close = 0;
+            lastWay = 0;
+            leg = 0;
           }
           if (flying) {
+            const angle = Math.atan2(bird.x - me.x, bird.z - me.z);
             const gap = Math.hypot(bird.x - me.x, bird.z - me.z);
             // A late update from the room holds every monster where it was drawn while the clock runs on. Time held so
             // isn't time the bird spent there (Fable on #1150).
             const drawn = window.seen.others.map((m) => `${m.x},${m.z}`).join(" ");
             if (last && at > last.at) {
+              frames++;
+              const swept = Math.atan2(Math.sin(angle - last.angle), Math.cos(angle - last.angle));
+              if (swept !== 0) {
+                const way = Math.sign(swept);
+                if (lastWay !== 0 && way !== lastWay) {
+                  if (Math.abs(leg) >= minLeg) drawnTurns++;
+                  leg = 0;
+                }
+                lastWay = way;
+                leg += swept;
+              }
               watched += at - last.at;
               if (at - bird.aloftSince >= settleMs) {
                 settled += at - last.at;
@@ -390,17 +411,19 @@ const watchCircling = async (page, id, { settleMs, outAt, nearest, circleMs, tur
               out ||= gap >= outAt;
               if (out) outGaps.push(gap);
             }
-            last = { at, gap, drawn, aloftSince: bird.aloftSince, x: bird.x, z: bird.z };
+            last = { angle, at, gap, drawn, aloftSince: bird.aloftSince, x: bird.x, z: bird.z };
           }
-          if ((watched >= circleMs && turns >= turnsWanted) || watched >= longestMs || performance.now() - started > waitMs) return done({ gone: false, turns, gaps, outGaps, closeMs, watched, settled, path });
+          const drawnWell = watched / Math.max(1, frames) <= drawnWellMs;
+          if ((watched >= circleMs && turns >= turnsWanted && (!drawnWell || drawnTurns >= turnsWanted)) || watched >= longestMs || performance.now() - started > waitMs) return done({ gone: false, turns, drawnTurns, drawnWell, gaps, outGaps, closeMs, watched, settled, path });
           requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
       }),
-    { id, circleMs, turnsWanted, longestMs, waitMs: turnsWanted ? BAT_CIRCLE_WAIT_MS : CIRCLE_WAIT_MS, settleMs, outAt, nearest, takeoffMs: TAKEOFF_MS, newFlightMs: NEW_FLIGHT_MS },
+    { id, circleMs, turnsWanted, longestMs, waitMs: turnsWanted ? BAT_CIRCLE_WAIT_MS : CIRCLE_WAIT_MS, minLeg: MIN_LEG, drawnWellMs: DRAWN_WELL_MS, settleMs, outAt, nearest, takeoffMs: TAKEOFF_MS, newFlightMs: NEW_FLIGHT_MS },
   ).finally(() => {
     onRoomState = () => {};
   });
+  return { ...watched, states };
 };
 
 try {
@@ -489,9 +512,11 @@ try {
     const middle = [...circling.gaps].sort((a, b) => a - b)[Math.floor(circling.gaps.length / 2)] ?? 0;
     const far = Math.max(...circling.gaps);
     if (circling.gone) console.log(`${bird.kind}: stopped watching: ${circling.gone}`);
-    console.log(`${bird.kind}: watched ${circling.watched} ms circling, ${circling.turns} turns back, ${circling.outGaps.length > 0 ? near.toFixed(2) : "never out"} to ${far.toFixed(2)} off (${Math.min(...circling.gaps).toFixed(2)} on its way out, under ${bird.nearest} for ${Math.round(circling.closeMs)} ms of a flight, mostly ${middle.toFixed(2)}), ${(circling.path / Math.max(circling.settled / 1000, 0.001)).toFixed(2)} a second once settled`);
+    console.log(`${bird.kind}: watched ${circling.watched} ms circling, ${circling.turns} turns back (${circling.drawnTurns} drawn), ${circling.outGaps.length > 0 ? near.toFixed(2) : "never out"} to ${far.toFixed(2)} off (${Math.min(...circling.gaps).toFixed(2)} on its way out, under ${bird.nearest} for ${Math.round(circling.closeMs)} ms of a flight, mostly ${middle.toFixed(2)}), ${(circling.path / Math.max(circling.settled / 1000, 0.001)).toFixed(2)} a second once settled`);
     await page.screenshot({ path: `${OUT}/plains-flyers-${bird.kind}-circling.png` });
     await expect(page, `the ${bird.kind} circled long enough to judge (${Math.round(circling.watched)} of ${bird.circleMs} ms${circling.gone ? `; ${circling.gone}` : ""})`, !circling.gone && circling.watched >= bird.circleMs);
+    await expect(page, `the room's messages about the ${bird.kind} were read`, circling.states > 0);
+    if (bird.weaves && circling.drawnWell) await expect(page, `the bat is drawn turning back at least ${bird.turnsWanted} times (got ${circling.drawnTurns})`, circling.drawnTurns >= bird.turnsWanted);
     if (bird.weaves) await expect(page, `the bat zig-zags: it turned back round the Warrior at least ${bird.turnsWanted} times in ${Math.round(circling.watched)} ms (got ${circling.turns})`, circling.turns >= bird.turnsWanted);
     else await expect(page, `the eagle circles steadily one way round (turned back ${circling.turns} times)`, circling.turns <= bird.turnsAtMost);
     if (circling.outGaps.length > 0) await expect(page, `the ${bird.kind} never sits on the Warrior: ${bird.nearest} or more off once it is out on its circle (nearest ${near.toFixed(2)})`, near >= bird.nearest);
