@@ -55,7 +55,11 @@ const UNDERGROUND = [
   { map: "caverns2", field: "field-caverns-2", hides: true },
   { map: "caverns3", field: "field-caverns-3", hides: true },
   { map: "caverns4", field: "field-caverns-4" },
-  { map: "cavecamp", field: "field-cave-camp", town: true },
+  { map: "cavecamp", field: "field-cave-camp", dark: false, empty: true },
+  { map: "metro1", field: "field-metro-1", dark: false },
+  { map: "metro2", field: "field-metro-2", dark: false },
+  { map: "metro3", field: "field-metro-3", dark: false },
+  { map: "metro4", field: "field-metro-4", dark: false },
 ];
 
 /** Each lit map's mini boss, by its monster's pictures: The Plains 3 and The Mountains 3 have none. */
@@ -118,7 +122,7 @@ const look = async ({ map, field, dusk }) => {
 
 const hiddenOn = (page) => page.evaluate(() => [...document.querySelectorAll('[data-testid="plains-dark-eyes"]')].filter((eyes) => Number(getComputedStyle(eyes).opacity) > 0.5).length);
 
-const glowOnly = async ({ map, field, town = false, hides = false }) => {
+const glowOnly = async ({ map, field, dark = true, empty = false, hides = false }) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 844, height: 390 }, reducedMotion: "no-preference" });
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
@@ -135,16 +139,16 @@ const glowOnly = async ({ map, field, town = false, hides = false }) => {
   }));
   const grounds = seen.pictures.filter((src) => src.includes(field));
   expect(`${map} keeps its own ground (${grounds})`, grounds.length > 0 && grounds.every((src) => !src.includes("/mood/")));
-  expect(`${map}'s monsters catch the spells' light`, town || seen.lit > 0);
-  expect(`${map}'s spells light the dark round them, or none where it is not dark (${seen.shining})`, town ? seen.shining === 0 : seen.shining > 0);
+  expect(`${map}'s monsters catch the spells' light`, empty || seen.lit > 0);
+  expect(`${map}'s spells light the dark round them, or none where it is not dark (${seen.shining})`, dark ? seen.shining > 0 : seen.shining === 0);
   expect(`${map} has nothing drifting (${seen.air})`, seen.air === 0);
   if (hides) {
     const shown = await hiddenOn(page);
     await page.goto(`${BASE}/e2e-plains-dark?unlit=1&scene=bench-spells-${map}&at=${HELD_AT}&mood=off`, { timeout: FIRST_LOAD_MS });
     await page.getByTestId("plains-dark-eyes").first().waitFor({ state: "attached", timeout: FIRST_LOAD_MS });
     await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="plains-world"] img')].every((image) => image.complete && image.naturalWidth > 0));
-    const dark = await hiddenOn(page);
-    expect(`${map}'s spells show monsters the dark hides (${dark} hidden without their light, ${shown} with it)`, shown < dark);
+    const unlit = await hiddenOn(page);
+    expect(`${map}'s spells show monsters the dark hides (${unlit} hidden without their light, ${shown} with it)`, shown < unlit);
   }
   await context.close();
 };

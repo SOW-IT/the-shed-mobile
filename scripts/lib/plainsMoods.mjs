@@ -198,6 +198,16 @@ export const LOOKS = {
     trees: [],
     air: null,
   },
+  metroSpells: {
+    prefix: "metro-",
+    fields: {},
+    unpainted: ["field-metro-1", "field-metro-2", "field-metro-3", "field-metro-4"],
+    glowOwn: 0.45,
+    standing: ["tunnel-rat", "pigeon", "mop-bucket", "lamp-moth", "drain-eel", "track-cricket", "rust-centipede", "suitcase-mimic", "clockwork-porter", "fuse-sprite", "runaway-engine"],
+    dying: [],
+    trees: [],
+    air: null,
+  },
   // The Blossom Terraces, a time of day each.
   springMorning: {
     prefix: "terraces1-",

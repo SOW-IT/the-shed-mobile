@@ -4119,3 +4119,10 @@ With every area lit an Android update came to 978 files, over the 975 CI allows.
 - **The Lantern Camp is not dark** (its lanterns are painted), so there a spell only glows on the ground.
 - **Slow phones, the battery saver and reduced motion** go without the spells' light, and the dark is as it was. With nothing in the
   air there is no near layer to give up first.
+
+## The Metro's light as built (28 Dec 2026, `feat/plains-light-metro`)
+
+- **One look, `metroSpells`**, for The Metro 1 to 4, made as The Caverns' is: the maps keep their own ground and monsters, and only
+  the spells' glows and the monsters' edges are baked, 12 pictures. No sun, no haze and nothing in the air.
+- **The Metro is not a dark map** (`cave` in `shared/plains.ts`), so a spell glows on the ground and on the monsters, and uncovers
+  nothing.
