@@ -204,7 +204,7 @@ export const TabBar = ({
               </Text>
               {segment.badge ? (
                 <View style={[styles.segmentBadge, { backgroundColor: t.warning }]}>
-                  <Text maxFontSizeMultiplier={BADGE_MAX_FONT_SCALE} style={styles.segmentBadgeText}>{segment.badge}</Text>
+                  <Text maxFontSizeMultiplier={BADGE_MAX_FONT_SCALE} style={[styles.segmentBadgeText, { color: t.onAccent }]}>{segment.badge}</Text>
                 </View>
               ) : null}
               {segment.messageBadge ? (

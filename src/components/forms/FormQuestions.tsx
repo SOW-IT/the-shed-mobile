@@ -43,7 +43,7 @@ const Question = ({
       <Text style={[typography.headline, { color: t.text }]}>
         {number !== undefined ? `${number}. ` : ""}
         {field.label}
-        {field.required ? <Text style={{ color: t.danger }}> *</Text> : null}
+        {field.required ? <Text style={{ color: t.danger }}>{"\u00a0*"}</Text> : null}
       </Text>
       {field.hint ? <Muted>{field.hint}</Muted> : null}
       {children}

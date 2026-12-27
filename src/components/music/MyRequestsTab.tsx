@@ -27,13 +27,13 @@ function PraiseManagersLine({
   const t = useAppTheme();
   if (!managers) return null;
   return (
-    <View style={[styles.managersBox, { backgroundColor: t.inputBackground }]}>
+    <View style={[styles.managersBox, t.surfaceEdge, { backgroundColor: t.card }]}>
       <Ionicons name="people-outline" size={18} color={t.primary} />
       <View style={styles.textColumn}>
         <Text style={{ color: t.text, fontSize: 13, fontWeight: "700" }}>
           Praise Managers
         </Text>
-        <Text style={{ color: t.faint, fontSize: 13 }}>
+        <Text style={{ color: t.muted, fontSize: 13 }}>
           {managers.length
             ? `${managers.map((manager) => manager.name).join(", ")} review your requests.`
             : "None this year yet. Requests wait until an admin picks one."}

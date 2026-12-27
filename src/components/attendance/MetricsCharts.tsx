@@ -62,6 +62,7 @@ const ChartSelectionContext = createContext<ChartSelection>({
 });
 const useChartSelection = (): ChartSelection => useContext(ChartSelectionContext);
 
+const LEGEND_BESIDE_MIN = 600;
 const LINE_STROKE = 2.5;
 const LINE_DOT = 6;
 
@@ -433,6 +434,7 @@ function FullscreenChartModal({
   const rotate = Platform.OS !== "web" && sh > sw;
   const panelW = rotate ? sh : sw;
   const panelH = rotate ? sw : sh;
+  const legendBeside = panelW >= LEGEND_BESIDE_MIN;
   return (
     <Modal
       visible={visible}
@@ -472,7 +474,7 @@ function FullscreenChartModal({
                 </Text>
               ) : null}
             </View>
-            {legend ? (
+            {legend && legendBeside ? (
               <View style={styles.fullscreenLegend}>{legend}</View>
             ) : null}
             <Pressable
@@ -487,6 +489,7 @@ function FullscreenChartModal({
               <Ionicons name="close" size={22} color={t.text} />
             </Pressable>
           </View>
+          {legend && !legendBeside ? <View style={styles.legendBelow}>{legend}</View> : null}
           <View style={styles.fullscreenBody}>{children}</View>
         </View>
       </View>
@@ -1160,6 +1163,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "flex-end",
   },
+  legendBelow: { paddingHorizontal: spacing.sm },
   fullscreenBody: {
     flex: 1,
     justifyContent: "center",
@@ -1167,6 +1171,7 @@ const styles = StyleSheet.create({
   },
   closeBtn: {
     padding: 6,
+    marginLeft: "auto",
     marginTop: -4,
   },
   tooltip: {
