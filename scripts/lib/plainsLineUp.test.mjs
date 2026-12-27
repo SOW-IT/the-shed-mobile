@@ -57,6 +57,48 @@ describe("lineUp's `still`, for a check that must not be hurt by a throw already
   });
 });
 
+describe("lineUp's `leadMs`, for a check whose skill lands a while after the press", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const LEAD_MS = 900;
+  const pageWithAWanderer = ({ restsAt }) => {
+    const seen = { me: { x: 3, z: 5, heading: Math.PI / 2 }, now: 10_000, monsters: [{ id: 1, x: 5, z: 5.1, bornAt: 0 }] };
+    const step = () => {
+      seen.now += 50;
+      const [golem] = seen.monsters;
+      if (golem.z < restsAt) seen.monsters = [{ ...golem, z: golem.z + 0.04 }];
+    };
+    vi.stubGlobal("window", { seen });
+    const waitForFunction = async (ready, given) => {
+      while (!ready(given)) step();
+    };
+    const down = async (key) => void (seen.me.z += key === "ArrowUp" ? -0.25 : key === "ArrowDown" ? 0.25 : 0);
+    return { seen, step, page: { evaluate: async (fn, given) => fn(given), waitForFunction, keyboard: { down, up: async () => {} } } };
+  };
+  const asked = { side: 0.3, ahead: { min: 1.5, max: 2.8 }, spawnMs: 1000 };
+  const offLineAfter = async (more) => {
+    const { seen, step, page } = pageWithAWanderer({ restsAt: 7 });
+    expect(await lineUp(page, "plains1", { ...asked, ...more })).toBe("ArrowRight");
+    for (const until = seen.now + LEAD_MS; seen.now < until; ) step();
+    return Math.abs(seen.monsters[0].z - seen.me.z);
+  };
+
+  test("one strolling across the line is passed over until it stops", async () => {
+    expect(await offLineAfter({ leadMs: LEAD_MS })).toBeLessThanOrEqual(asked.side);
+  });
+
+  test("without it, it is lined up on and has walked out of the beam by then", async () => {
+    expect(await offLineAfter({})).toBeGreaterThan(0.6);
+  });
+});
+
+test("a fighter that is defeated stops the check at once, and the failure says so", async () => {
+  vi.stubGlobal("window", { seen: { me: { x: 3, z: 5, heading: 0, hp: 0, dead: { at: 1 } }, now: 10_000, monsters: [] } });
+  const page = { evaluate: async (fn, given) => fn(given), waitForFunction: async () => { throw new Error("timed out"); }, keyboard: { down: async () => {}, up: async () => {}, press: async () => {} } };
+  await expect(lineUp(page, "ruins2", { side: 0.35, ahead: { min: 2.1, max: 2.45 }, spawnMs: 1000 })).rejects.toThrow("the fighter was defeated");
+  vi.unstubAllGlobals();
+});
+
 describe("lineUp's `room`, for a check that pushes its monster back", () => {
   afterEach(() => vi.unstubAllGlobals());
 

@@ -296,6 +296,12 @@ levels (the last is Deploy web and EAS Update (older builds)), the most GitHub a
 EAS Update is cancelled by hand for the newest commit on `main`, run it from
 `main` by hand.
 
+An update can't hold more than 1,000 files for one platform, or Expo refuses
+to publish it and phones get no release (2.17.350). `ci` fails a pull request
+that takes either platform over 975 (`scripts/lib/updateAssets.test.mjs`), and
+[assets/README.md](assets/README.md) says how the files are counted and how to
+stay under.
+
 Both manual EAS workflows take a **platform** input (`both` / `ios` / `android`,
 default `both`) and are never triggered by a PR or a merge. Before building,
 they compare the commit's native fingerprint (`eas fingerprint:generate` for

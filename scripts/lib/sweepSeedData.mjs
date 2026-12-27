@@ -721,7 +721,7 @@ const plainsRows = (now) => [
   plainsRow(person(MOUNTAINS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, level: 43, jobSince: now - DAY }),
   plainsRow(person(MOUNTAINS_IOS_PERSON).email, now, { kills: 900, ...RUINS_LEVEL, level: 43, jobSince: now - DAY }),
   plainsRow(person(BOSS_YETI_FIGHTER).email, now, { kills: 900, ...GOLEM_FIGHTER_ROW, ...BOSS_FIGHTER_POTIONS, jobSkills: WARRIOR_MAXED, jobSince: now - DAY }),
-  ...CHARGE_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobSince: now - DAY })),
+  ...CHARGE_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 30, ...WARRIOR_KIT, ...BOSS_FIGHTER_POTIONS, jobSkills: WARRIOR_MAXED, jobSince: now - DAY })),
   ...AWAKENING_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 30, hp: 250, ...WARRIOR_KIT, ...AWAKENING_POTIONS, jobSkills: WARRIOR_MAXED, jobSince: now - DAY, combat: { ult: 1 } })),
   ...BONFIRE_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 30, hp: 250, ...WARRIOR_KIT, jobSince: now - DAY })),
   ...BEAM_PEOPLE.map((i) => plainsRow(person(i).email, now, { level: 35, ...MAGE_KIT, ...BOSS_FIGHTER_POTIONS, jobSince: now - DAY, combat: { ult: 1 } })),
