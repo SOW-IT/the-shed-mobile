@@ -123,6 +123,36 @@ const HIGHLAND_MONSTERS: MapMood["monsters"] = {
   cairn: { body: require("../../../assets/images/plains/mood/highlands-cairn-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/cairn-edge.webp") as ImageSourcePropType },
 };
 
+const RUINS: Look = {
+  ...colours.moods.dustyEvening,
+  hazeMost: 0.3,
+  dusk: false,
+  glows: {
+    ember: require("../../../assets/images/plains/mood/ruins-glow-ember.webp") as ImageSourcePropType,
+    arcane: require("../../../assets/images/plains/mood/ruins-glow-arcane.webp") as ImageSourcePropType,
+    holy: require("../../../assets/images/plains/mood/ruins-glow-holy.webp") as ImageSourcePropType,
+    frost: require("../../../assets/images/plains/mood/ruins-glow-frost.webp") as ImageSourcePropType,
+    heal: require("../../../assets/images/plains/mood/ruins-glow-heal.webp") as ImageSourcePropType,
+  },
+  trees: {
+    pine: require("../../../assets/images/plains/mood/ruins-tree-pine.webp") as ImageSourcePropType,
+    round: require("../../../assets/images/plains/mood/ruins-tree-round.webp") as ImageSourcePropType,
+  },
+  air: {
+    name: "dust",
+    near: { picture: require("../../../assets/images/plains/mood/ruins-dust-near.webp") as ImageSourcePropType, wind: { x: 40, y: 8, sway: 12 } },
+    far: { picture: require("../../../assets/images/plains/mood/ruins-dust-far.webp") as ImageSourcePropType, wind: { x: 18, y: 5, sway: 8 } },
+  },
+};
+
+const RUINS_MONSTERS: MapMood["monsters"] = {
+  bat: { body: require("../../../assets/images/plains/mood/ruins-bat-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/bat-edge.webp") as ImageSourcePropType, flies: true },
+  skeleton: { body: require("../../../assets/images/plains/mood/ruins-skeleton-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/skeleton-edge.webp") as ImageSourcePropType },
+  mummy: { body: require("../../../assets/images/plains/mood/ruins-mummy-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/mummy-edge.webp") as ImageSourcePropType },
+  "stone-golem": { body: require("../../../assets/images/plains/mood/ruins-stone-golem-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/stone-golem-edge.webp") as ImageSourcePropType },
+  "golem-king": { body: require("../../../assets/images/plains/mood/ruins-golem-king-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/golem-king-edge.webp") as ImageSourcePropType },
+};
+
 export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {
   forest1: { ...FOREST, field: require("../../../assets/images/plains/mood/field-forest-1.webp") as ImageSourcePropType, monsters: FOREST_MONSTERS },
   forest2: { ...FOREST, field: require("../../../assets/images/plains/mood/field-forest-2.webp") as ImageSourcePropType, monsters: FOREST_MONSTERS },
@@ -132,4 +162,7 @@ export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {
   highlands1: { ...HIGHLAND, field: require("../../../assets/images/plains/mood/field-highlands-1.webp") as ImageSourcePropType, monsters: HIGHLAND_MONSTERS },
   highlands2: { ...HIGHLAND, field: require("../../../assets/images/plains/mood/field-highlands-2.webp") as ImageSourcePropType, monsters: HIGHLAND_MONSTERS },
   highlands3: { ...HIGHLAND, field: require("../../../assets/images/plains/mood/field-highlands-3.webp") as ImageSourcePropType, monsters: HIGHLAND_MONSTERS },
+  ruins1: { ...RUINS, field: require("../../../assets/images/plains/mood/field-ruins-1.webp") as ImageSourcePropType, monsters: RUINS_MONSTERS },
+  ruins2: { ...RUINS, field: require("../../../assets/images/plains/mood/field-ruins-2.webp") as ImageSourcePropType, monsters: RUINS_MONSTERS },
+  ruins3: { ...RUINS, field: require("../../../assets/images/plains/mood/field-ruins-3.webp") as ImageSourcePropType, monsters: RUINS_MONSTERS },
 };
