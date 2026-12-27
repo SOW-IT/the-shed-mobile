@@ -1,4 +1,4 @@
-import { PLAINS, type PlainsMap } from "@shared/plains";
+import { DIMMED_SHARE, PLAINS, type PlainsMap } from "@shared/plains";
 import { litMonster, type MapMood } from "./mapMoods";
 import { CROWNS, lightsOn, litBy, moodLights, poolsOf, type Lit, type MoodLight } from "./moodLight";
 import type { FieldView } from "./usePlainsRoom";
@@ -11,7 +11,10 @@ export const snowShare = (count: number | undefined) => (count === undefined ? 1
 
 export const mapLights = (map: PlainsMap, art: Pick<MapMood, "field" | "lamps">, view: FieldView, calm: boolean): readonly MoodLight[] => {
   const lights = moodLights(map, view, calm, art.lamps);
-  return art.field === undefined ? lights.filter((light) => !light.painted) : lights;
+  if (art.field !== undefined) return lights;
+  const { dimmedUntil } = view.me;
+  const share = dimmedUntil !== undefined && view.now < dimmedUntil ? DIMMED_SHARE : 1;
+  return lights.filter((light) => !light.painted).map((light) => ({ ...light, reach: light.reach * share }));
 };
 
 export const lightingOf = (map: PlainsMap, art: Pick<MapMood, "field" | "monsters" | "lamps">, view: FieldView, calm: boolean, lights = mapLights(map, art, view, calm)): Lighting => {

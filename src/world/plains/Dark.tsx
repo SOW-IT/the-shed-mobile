@@ -4,7 +4,7 @@ import Reanimated, { useAnimatedStyle, type SharedValue } from "react-native-rea
 import { artOf, CAVE_REACH, MONSTERS, type MonsterKind, type PlainsMap } from "@shared/plains";
 import { plains as colours } from "../palette";
 import { useWorldSetting } from "../settings";
-import { CAVE_LIGHT, castOpacity, lampGlow, lightAt, lightsOf, nameOpacity, puddleGlow, spellLightsOf, type DarkField, type Lamp, type Light } from "./caveLight";
+import { CAVE_LIGHT, castOpacity, lampGlow, lightAt, lightsOf, nameOpacity, puddleGlow, SPELL_LIGHTS, spellLightsOf, type DarkField, type Lamp, type Light } from "./caveLight";
 import { useDrawn, useEasedFrame, useTicked } from "./drawn";
 import { perFrame, sameList, useFrame, type Frames } from "./frames";
 import type { Mood } from "./Mood";
@@ -24,7 +24,7 @@ export type Dark = {
   calm: boolean;
   /** Whether lights fade out at their edges. Without it each is a plain oval, which is cheaper to draw. */
   soft: boolean;
-  spells: (view: FieldView) => readonly Light[];
+  spells: ((view: FieldView) => readonly Light[]) | null;
   /** Whether a monster in the dark is faint enough to need its eyes drawn over it. */
   eyes: boolean;
   /** `kind`: a monster's, for one that glows (the glow-worm), which is seen anywhere. */
@@ -37,15 +37,15 @@ const glows = (monster: MonsterKind | undefined) => monster !== undefined && (MO
 
 const CALM_CHECK_MS = 100;
 const FAINT = 0.5;
-const NO_LIGHTS: readonly Light[] = [];
+const SPELL_SLOTS = Array.from({ length: SPELL_LIGHTS }, (_, n) => n);
 
 export const useDark = (field: DarkField | null, calm: boolean, soft = !calm, mood: Pick<Mood, "calm" | "lights"> | null = null): Dark | null => {
   const [caveLight] = useWorldSetting("plainsCaveLight");
   return useMemo(() => {
     if (!field) return null;
     const { ground, cast, reach } = CAVE_LIGHT[caveLight];
-    const spells = mood && !mood.calm ? perFrame((view: FieldView) => spellLightsOf(mood.lights(view), view)) : () => NO_LIGHTS;
-    const fresh = perFrame((view: FieldView) => lightsOf(field, view, reach, calm, spells(view)));
+    const spells = mood && !mood.calm ? perFrame((view: FieldView) => spellLightsOf(mood.lights(view))) : null;
+    const fresh = perFrame((view: FieldView) => lightsOf(field, view, reach, calm, spells?.(view)));
     let held: { step: number; lights: Light[] } | null = null;
     const lights = (view: FieldView) => {
       if (!calm) return fresh(view);
@@ -166,7 +166,7 @@ const SPELL_REACH = 4;
 
 const SpellLight = ({ frames, cam, dark, n }: { frames: Frames<FieldView>; cam: PlainsCamera; dark: Dark; n: number }) => {
   const find = (view: FieldView): Shining | null => {
-    const light = dark.spells(view)[n];
+    const light = dark.spells?.(view)[n];
     return light ? { x: light.x, z: light.z, glow: light.glow, size: light.reach / SPELL_REACH } : null;
   };
   return <MovingLight frames={frames} cam={cam} dark={dark} reach={SPELL_REACH} find={find} testID="plains-light-spell" />;
@@ -204,7 +204,6 @@ export const DarkGround = ({ frames, cam, sight, dark, depth }: { frames: Frames
     sameList
   );
   const puddles = useFrame(frames, (view) => (view ? view.effects.flatMap((effect) => (effect.kind === "puddle" ? [effect.id] : [])) : []), sameList);
-  const spells = useFrame(frames, (view) => (view ? dark.spells(view).map((_, n) => n) : []), sameList);
   const LampView = dark.calm ? SteadyLamp : FadingLamp;
   const box = pictureBox(cam, dark.field.map);
   const past = PAST_THE_EDGE * cam.k;
@@ -222,9 +221,7 @@ export const DarkGround = ({ frames, cam, sight, dark, depth }: { frames: Frames
       {puddles.map((id) => (
         <PuddleLight key={id} frames={frames} cam={cam} dark={dark} id={id} />
       ))}
-      {spells.map((n) => (
-        <SpellLight key={n} frames={frames} cam={cam} dark={dark} n={n} />
-      ))}
+      {dark.spells ? SPELL_SLOTS.map((n) => <SpellLight key={n} frames={frames} cam={cam} dark={dark} n={n} />) : null}
     </View>
   );
 };
