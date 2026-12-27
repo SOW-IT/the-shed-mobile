@@ -1825,7 +1825,7 @@ exports[`web-release failed > matches its snapshot 1`] = `
               "widgets": [
                 {
                   "decoratedText": {
-                    "text": "<font color="#d93025"><b>Website not updated</b></font> · phones have the new release and the website is still on an older one. The run says why. The next release tries again, or run Deploy web from main",
+                    "text": "<font color="#d93025"><b>Website update failed</b></font> · the run says why, and whether the website changed. The next release tries again, or run Deploy web from main",
                     "wrapText": true,
                   },
                 },
@@ -1861,7 +1861,7 @@ exports[`web-release failed > matches its snapshot 1`] = `
         "cardId": "web-release",
       },
     ],
-    "fallbackText": "❌ The SHED Website not updated: phones have the new release and the website is still on an older one. The run says why. The next release tries again, or run Deploy web from main",
+    "fallbackText": "❌ The SHED Website update failed: the run says why, and whether the website changed. The next release tries again, or run Deploy web from main",
   },
   "threadKey": undefined,
 }

@@ -11,10 +11,6 @@ permissions:
   contents: read
   actions: read
 
-concurrency:
-  group: deploy-web
-  cancel-in-progress: false
-
 jobs:
   deploy:
     name: Deploy the website
@@ -22,6 +18,9 @@ jobs:
       ${{ github.ref == 'refs/heads/main' &&
       (github.event_name != 'workflow_run' ||
       contains(fromJSON('["success", "failure", "timed_out", "cancelled"]'), github.event.workflow_run.conclusion)) }}
+    concurrency:
+      group: deploy-web
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
