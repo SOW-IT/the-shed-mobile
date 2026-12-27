@@ -8,7 +8,7 @@ import { plains as colours } from "../palette";
 import { gatedFrames, newFrames, perFrame, sameEntries, useFrame, type Frames } from "./frames";
 import { Loop, useLoopClock, type LoopTime } from "./Loop";
 import { loopSteps } from "./loopSteps";
-import { lightingOf, type Lighting } from "./lighting";
+import { lightingOf, mapLights, type Lighting } from "./lighting";
 import { GLOW_SIZE, GLOW_STYLES, sheetStyle } from "./litSheets";
 import { litMonster, MAP_MOODS, type MapMood, type MoodArt } from "./mapMoods";
 import { hazeAt, leftAfter, litBy, mostCut, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, steadyEdge, type Cut, type LitEdge, type MoodTint } from "./moodLight";
@@ -16,7 +16,7 @@ import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";
 
 /** How a map with a mood is lit just now. Null on every other map, which are drawn as they always were. `frames` come 20 times a second and `slowFrames` 10, for what React draws: each of its commits has every moving view on the field placed again. */
-export type Mood = { map: PlainsMap; art: MapMood; calm: boolean; /** Whether the battery saver or reduced motion is on, as against a phone falling behind. */ asked: boolean; /** What drifts in the air there: "snow". */ air: string | null; /** Whether it drifts in front of the fight as well as behind it. */ nearAir: boolean; /** What this phone goes without to keep up, and whether it ever has on this visit. */ cut: Cut; everCut: boolean; frames: Frames<FieldView>; slowFrames: Frames<FieldView>; lighting: (view: FieldView) => Lighting; haze: (z: number) => number };
+export type Mood = { map: PlainsMap; art: MapMood; calm: boolean; /** Whether the battery saver or reduced motion is on, as against a phone falling behind. */ asked: boolean; /** What drifts in the air there: "snow". */ air: string | null; /** Whether it drifts in front of the fight as well as behind it. */ nearAir: boolean; /** What this phone goes without to keep up, and whether it ever has on this visit. */ cut: Cut; everCut: boolean; frames: Frames<FieldView>; slowFrames: Frames<FieldView>; lights: (view: FieldView) => Lighting["lights"]; lighting: (view: FieldView) => Lighting; haze: (z: number) => number };
 
 const LIGHT_STEP_MS = 50;
 const EDGE_STEP_MS = 100;
@@ -62,7 +62,8 @@ export const useMapMood = (map: PlainsMap, frames: Frames<FieldView>, calm: bool
     slower.gate(LIGHT_STEP_MS);
     const slowest = gatedFrames(frames);
     slowest.gate(EDGE_STEP_MS);
-    return { map, art, air, calm: quiet, frames: slower.frames, slowFrames: slowest.frames, lighting: perFrame((view: FieldView) => lightingOf(map, art, view, quiet)), haze: (z: number) => hazeAt(z, artOf(map), art.hazeMost) };
+    const lit = perFrame((view: FieldView) => mapLights(map, art, view, quiet));
+    return { map, art, air, calm: quiet, lights: lit, frames: slower.frames, slowFrames: slowest.frames, lighting: perFrame((view: FieldView) => lightingOf(map, art, view, quiet, lit(view))), haze: (z: number) => hazeAt(z, artOf(map), art.hazeMost) };
   }, [art, map, calm, cut, air, frames]);
   return useMemo(() => lights && { ...lights, asked: calm, nearAir: !calm && leftAfter(cut, lights.air).nearAir, cut, everCut }, [lights, calm, cut, everCut]);
 };
@@ -100,9 +101,12 @@ export const moodArtOf = (mood: Mood | null, kind: MonsterKind) => (mood ? litMo
 
 type Seen = { right: boolean; flying: boolean; dying?: boolean };
 
-export const LitBody = ({ art, right, flying, dying = false }: Seen & { art: MoodArt }) => (
-  <Image source={art.body} resizeMode="stretch" style={sheetStyle("body", art.flies ?? false, { pose: dying ? "dying" : flying ? "flying" : "standing", side: pictureSide(-1, right) })} />
-);
+type LitBodyProps = Seen & { art: MoodArt; own: ImageSourcePropType };
+
+export const LitBody = ({ art, own, right, flying, dying = false }: LitBodyProps) => {
+  if (!art.body) return <Image source={own} style={styles.whole} />;
+  return <Image source={art.body} resizeMode="stretch" style={sheetStyle("body", art.flies ?? false, { pose: dying ? "dying" : flying ? "flying" : "standing", side: pictureSide(-1, right) })} />;
+};
 
 const EDGE_GLOW = 0.85;
 
@@ -134,9 +138,10 @@ type Rim = LitEdge | { side: -1; tint: "sun" };
 const SUN: Rim = { side: -1, tint: "sun" };
 
 /** A hard shadow in the light's colour, a step towards it. Android has no shadow that follows an outline, and draws none. */
-const rimStyle = (rim: Rim, k: number, sun: string): ViewStyle | null => {
+const rimStyle = (rim: Rim, k: number, sun: string | null): ViewStyle | null => {
   if (Platform.OS === "android") return null;
   const colour = rim.tint === "sun" ? sun : colours.moodTints[rim.tint];
+  if (colour === null) return null;
   const x = rim.side * Math.max(1.2, 0.036 * k);
   const y = -Math.max(0.8, 0.022 * k);
   if (Platform.OS === "web") return { filter: `drop-shadow(${x}px ${y}px 0px ${colour})` };
@@ -158,7 +163,7 @@ export const EdgeLit = ({ mood, who, k, style, testID, children }: Edged) => {
     (view) => {
       if (!view || !mood) return SUN;
       const stands = typeof who !== "string" ? who : view.me.id === who ? view.me : view.others.find((other) => other.id === who);
-      return steady(stands ? litBy(mood.lighting(view).lights, stands) : null, view.now) ?? SUN;
+      return steady(stands ? litBy(mood.lights(view), stands) : null, view.now) ?? SUN;
     },
     sameEntries,
   );
@@ -221,6 +226,7 @@ const styles = StyleSheet.create({
   lit: { opacity: EDGE_GLOW },
   unlit: { opacity: 0 },
   over: { position: "absolute", left: 0, top: 0 },
+  whole: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
   // The bake has worked out how its light adds to the ground (scripts/plains-mood.mjs), so it needs no blending.
   pool: { position: "absolute", left: -GLOW_SIZE / 2, top: -GLOW_SIZE / 2, width: GLOW_SIZE, height: GLOW_SIZE, overflow: "hidden" },
 });

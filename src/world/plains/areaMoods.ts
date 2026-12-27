@@ -3,6 +3,8 @@ import type { PlainsMap } from "../../../shared/plains";
 import { plains as colours } from "../palette";
 import type { Look, MapMood } from "./mapMoods";
 
+const UNDERGROUND = { ...colours.moods.underground, sun: null, ground: null, hazeMost: 0, dusk: false, trees: {} } satisfies Omit<Look, "glows">;
+
 const FOREST: Look = {
   ...colours.moods.forestLight,
   hazeMost: 0.24,
@@ -209,6 +211,25 @@ const OUTPOST: Look = {
   },
 };
 
+const CAVERNS: Look = {
+  ...UNDERGROUND,
+  glows: require("../../../assets/images/plains/mood/caverns-glows.webp") as ImageSourcePropType,
+};
+
+const CAVERNS_MONSTERS: MapMood["monsters"] = {
+  "glow-worm": { edge: require("../../../assets/images/plains/mood/glow-worm-edge.webp") as ImageSourcePropType },
+  mole: { edge: require("../../../assets/images/plains/mood/mole-edge.webp") as ImageSourcePropType },
+  "pale-newt": { edge: require("../../../assets/images/plains/mood/pale-newt-edge.webp") as ImageSourcePropType },
+  "crystal-crab": { edge: require("../../../assets/images/plains/mood/crystal-crab-edge.webp") as ImageSourcePropType },
+  "boulder-bug": { edge: require("../../../assets/images/plains/mood/boulder-bug-edge.webp") as ImageSourcePropType },
+  "cave-wisp": { edge: require("../../../assets/images/plains/mood/cave-wisp-edge.webp") as ImageSourcePropType },
+  spiderling: { edge: require("../../../assets/images/plains/mood/spiderling-edge.webp") as ImageSourcePropType },
+  glowcap: { edge: require("../../../assets/images/plains/mood/glowcap-edge.webp") as ImageSourcePropType },
+  "quartz-tortoise": { edge: require("../../../assets/images/plains/mood/quartz-tortoise-edge.webp") as ImageSourcePropType },
+  stalagmite: { edge: require("../../../assets/images/plains/mood/stalagmite-edge.webp") as ImageSourcePropType },
+  "crystal-spider": { edge: require("../../../assets/images/plains/mood/crystal-spider-edge.webp") as ImageSourcePropType },
+};
+
 export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {
   forest1: { ...FOREST, field: require("../../../assets/images/plains/mood/field-forest-1.webp") as ImageSourcePropType, monsters: FOREST_MONSTERS },
   forest2: { ...FOREST, field: require("../../../assets/images/plains/mood/field-forest-2.webp") as ImageSourcePropType, monsters: FOREST_MONSTERS },
@@ -227,4 +248,9 @@ export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {
   desert2: { ...DESERT, field: require("../../../assets/images/plains/mood/field-desert-2.webp") as ImageSourcePropType, monsters: DESERT_MONSTERS },
   desert3: { ...DESERT_DUSK, field: require("../../../assets/images/plains/mood/field-desert-3.webp") as ImageSourcePropType, monsters: DESERT_DUSK_MONSTERS },
   outpost: { ...OUTPOST, field: require("../../../assets/images/plains/mood/field-outpost.webp") as ImageSourcePropType, monsters: {} },
+  caverns1: { ...CAVERNS, monsters: CAVERNS_MONSTERS },
+  caverns2: { ...CAVERNS, monsters: CAVERNS_MONSTERS },
+  caverns3: { ...CAVERNS, monsters: CAVERNS_MONSTERS },
+  caverns4: { ...CAVERNS, monsters: CAVERNS_MONSTERS },
+  cavecamp: { ...CAVERNS, monsters: {} },
 };

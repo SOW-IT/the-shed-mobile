@@ -392,7 +392,7 @@ const placed = ({ PLAINS, edgesOf }, field, { gates = 0, lamps = [], spots = [] 
   return { pools, horizon: (edgesOf(map).minZ - FENCE_DEPTH - art.minZ) / deep };
 };
 
-for (const [name, { ground, fields }] of looks)
+for (const [name, { ground = {}, fields }] of looks)
   for (const { sunny } of [ground, ...Object.values(fields)])
     if (sunny && !sunny.every((colour) => /^rgba\(\d+,\d+,\d+,[\d.]+\)$/.test(colour))) throw new Error(`${name}: sunny is two colours written rgba(r,g,b,a)`);
 
@@ -410,7 +410,7 @@ try {
     return data.length;
   };
   const sizes = [];
-  for (const [, { prefix, fields, ground, sprite, standing, dying, big = {}, trees, treeCool, air, petal, sparks, mote, many, wide, pools, glowOwn }] of looks) {
+  for (const [, { prefix, fields, ground, sprite, standing, dying, big = {}, trees, treeCool, air, petal, sparks, mote, many, wide, pools, glowOwn, unpainted }] of looks) {
     for (const [name, over] of Object.entries(fields)) {
       sizes.push(await save(name, page.evaluate(paintGround, { src: uri(`lit/${name}.jpg`), ...ground, ...over, ...placed(plainsMaps, name, pools) })));
       const picture = readFileSync(join(out, `${name}.webp`));
@@ -420,7 +420,7 @@ try {
       const flies = standing.includes(name + FLYING);
       const pictures = { standing: name, flying: name + FLYING, dying: dying.find((one) => basename(one) === `${basename(name)}-dying`) };
       const cellsOf = (cells) => cellsFor(cells, flies).map(({ pose, side }) => ({ src: uri(`${pictures[pose]}.png`), side: side === "left" ? -1 : 1 }));
-      sizes.push(await save(`${prefix}${basename(name)}-body`, page.evaluate(paintSheet, { painter: "sprite", cells: cellsOf(BODY_CELLS).map((cell) => ({ ...cell, size: big[basename(name)] ?? 256, ...sprite })), gap: CELL_GAP, quality: 0.88 })));
+      if (!unpainted) sizes.push(await save(`${prefix}${basename(name)}-body`, page.evaluate(paintSheet, { painter: "sprite", cells: cellsOf(BODY_CELLS).map((cell) => ({ ...cell, size: big[basename(name)] ?? 256, ...sprite })), gap: CELL_GAP, quality: 0.88 })));
       sizes.push(await save(`${basename(name)}-edge`, page.evaluate(paintSheet, { painter: "mask", cells: cellsOf(EDGE_CELLS).map((cell) => ({ ...cell, size: 128 })), gap: CELL_GAP, quality: 0.8 })));
     }
     for (const name of trees) sizes.push(await save(prefix + name, page.evaluate(paintSheet, { painter: "sprite", cells: [{ src: uri(existsSync(join(ART, "lit", `${name}.png`)) ? `lit/${name}.png` : `${name}.png`), side: -1, size: 640, ...sprite, cool: treeCool }], quality: 0.88 })));
@@ -429,7 +429,7 @@ try {
       const picture = readFileSync(join(out, `${prefix}mist-near.webp`));
       tones[`${prefix}mist-near`] = { picture: createHash("sha256").update(picture).digest("hex"), thickest: await page.evaluate(readThickest, `data:image/webp;base64,${picture.toString("base64")}`) };
     }
-    const under = `data:image/webp;base64,${readFileSync(join(out, `${Object.keys(fields)[0]}.webp`)).toString("base64")}`;
+    const under = unpainted ? uri(`lit/${unpainted[0]}.jpg`) : `data:image/webp;base64,${readFileSync(join(out, `${Object.keys(fields)[0]}.webp`)).toString("base64")}`;
     sizes.push(await save(`${prefix}glows`, page.evaluate(paintGlows, { colours: GLOW_CELLS.map((tint) => TINTS[tint]), ground: under, size: GLOW_SIZE, own: glowOwn })));
   }
   if (out === join(ART, "mood")) writeFileSync(TONES, `{\n${Object.keys(tones).sort().map((name) => `  "${name}": ${JSON.stringify(tones[name])}`).join(",\n")}\n}\n`);

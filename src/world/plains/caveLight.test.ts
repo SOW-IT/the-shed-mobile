@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { CAVE_REACH, PUDDLE_MS } from "../../../shared/plains";
-import { CAVE_LIGHT, caveFieldOf, castOpacity, lampGlow, lightAt, lightsOf, litShare, nameOpacity, puddleGlow } from "./caveLight";
+import { CAVE_LIGHT, caveFieldOf, castOpacity, lampGlow, lightAt, lightsOf, litShare, nameOpacity, puddleGlow, spellLightsOf } from "./caveLight";
 import { darkSceneOf, darkTestField, darkTestView } from "./darkTest";
 
 const NOW = 1_000_000;
@@ -101,4 +101,15 @@ test("a beaten glow-worm's puddle lights 2.5 units for 8 seconds, going out as a
   expect(puddles(NOW + 1000)).toEqual([{ x: 4, z: 1, reach: CAVE_REACH.puddle, glow: 1 }]);
   expect(puddleGlow(puddle, NOW + PUDDLE_MS - 1000, false)).toBeLessThan(1);
   expect(puddles(NOW + PUDDLE_MS)).toEqual([]);
+});
+
+const spell = (x: number, glow: number) => ({ ...lit(x, 0, glow), tint: "ember" as const });
+
+test("the six brightest spells light the dark, never past full, and a light painted on the ground adds none", () => {
+  const view = { ...darkTestView("alone", NOW, false), effects: [] };
+  const spells = spellLightsOf([spell(19, 1.4), { ...spell(5, 0.9), painted: true as const }, ...[0.8, 0.7, 0.6, 0.5, 0.4, 0.3].map((glow, n) => spell(n, glow))]);
+  expect(spells).toEqual([lit(19, 0), ...[0.8, 0.7, 0.6, 0.5, 0.4].map((glow, n) => lit(n, 0, glow))]);
+  const field = darkTestField("alone", 0);
+  expect(lightAt(lightsOf(field, view, REACH, false), { x: 19, z: 0 })).toBe(0);
+  expect(lightAt(lightsOf(field, view, REACH, false, spells), { x: 19, z: 0 })).toBe(1);
 });

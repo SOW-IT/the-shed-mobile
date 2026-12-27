@@ -1,6 +1,7 @@
 import type { ImageSourcePropType } from "react-native";
 import { CAVE_REACH, caveOf, MONSTERS, ownLightShare, PLAINS, PUDDLE_MS, type PlainsMap, type treesOf } from "../../../shared/plains";
 import type { WorldSettingValue } from "../settings";
+import type { MoodLight } from "./moodLight";
 import type { FieldView } from "./usePlainsRoom";
 
 type Spot = { x: number; z: number };
@@ -60,7 +61,7 @@ export const puddleGlow = (puddle: { at: number }, now: number, calm: boolean) =
  * in a Crystal helmet, halved by the Crystal Spider's lights out), the puddles beaten glow-worms leave, and the cave
  * wisps, which are lights themselves.
  */
-export const lightsOf = (field: DarkField, view: FieldView, reach: number, calm: boolean): Light[] => {
+export const lightsOf = (field: DarkField, view: FieldView, reach: number, calm: boolean, spells: readonly Light[] = []): Light[] => {
   const until = field.litUntil(view);
   return [
     ...field.lamps.map((lamp, n) => ({ x: lamp.x, z: lamp.z, reach: lamp.reach, glow: lampGlow(until[n] ?? 0, view.now, calm) })),
@@ -69,9 +70,13 @@ export const lightsOf = (field: DarkField, view: FieldView, reach: number, calm:
       const light = MONSTERS[monster.kind].light;
       return light === undefined ? [] : [{ x: monster.x, z: monster.z, reach: light, glow: 1 }];
     }),
+    ...spells,
     ...view.effects.flatMap((effect) => (effect.kind === "puddle" ? [{ x: effect.x, z: effect.z, reach: CAVE_REACH.puddle, glow: puddleGlow(effect, view.now, calm) }] : [])),
   ].filter((light) => light.glow > 0);
 };
+
+export const SPELL_LIGHTS = 6;
+export const spellLightsOf = (lights: readonly MoodLight[]): Light[] => lights.filter((light) => !light.painted).slice(0, SPELL_LIGHTS).map(({ x, z, reach, glow }) => ({ x, z, reach, glow: Math.min(1, glow) }));
 
 const ALWAYS = Number.POSITIVE_INFINITY;
 

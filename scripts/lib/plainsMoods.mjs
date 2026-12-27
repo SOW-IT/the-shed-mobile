@@ -188,6 +188,16 @@ export const LOOKS = {
     air: "embers",
     mote: ["#ffe9b0", "#ff8a30"], many: 0.6, wide: 1.2,
   },
+  cavernSpells: {
+    prefix: "caverns-",
+    fields: {},
+    unpainted: ["field-caverns-1", "field-caverns-2", "field-caverns-3", "field-caverns-4", "field-cave-camp"],
+    glowOwn: 0.45,
+    standing: ["glow-worm", "mole", "pale-newt", "crystal-crab", "boulder-bug", "cave-wisp", "spiderling", "glowcap", "quartz-tortoise", "stalagmite", "crystal-spider"],
+    dying: [],
+    trees: [],
+    air: null,
+  },
   // The Blossom Terraces, a time of day each.
   springMorning: {
     prefix: "terraces1-",

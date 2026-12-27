@@ -66,7 +66,7 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
     return lit && airless ? { ...lit, air: undefined } : lit;
   }, [map, airless]);
   const mood = useMapMood(map, frames, calm, watch, art);
-  const dark = useDark(field, calm, !calm && !hard);
+  const dark = useDark(field, calm, !calm && !hard, bench && !plain ? mood : null);
   // The UI thread's frames while the sample runs: it can fall behind when JS doesn't, and the other way round.
   const ui = useSharedValue(uiSample());
   // Handed to JS once, whole: JS isn't told of what `modify` does quietly, and would go on reading its first copy.

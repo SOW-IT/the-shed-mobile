@@ -190,7 +190,11 @@ const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, stompAgai
   const winged = flyingArt(kind, flying);
   const mood = useMood();
   const dusk = useDusk();
-  const litArt = moodArtOf(mood, kind);
+  const posed = stateArt(kind, state);
+  const lit = moodArtOf(mood, kind);
+  const upright = posed === art.source;
+  const litArt = upright || state === "back" || !lit?.body ? lit : undefined;
+  const picture = winged ? (art.flying ?? art.source) : posed;
   const boss = isBossKind(kind);
   const named = boss || isMiniKind(kind);
   const title = named ? `${spec.name} Lv. ${level ?? spec.level}` : `Lv. ${level ?? spec.level}`;
@@ -235,11 +239,11 @@ const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, stompAgai
       <Reanimated.Image testID="plains-monster-shadow" source={FOOT_SHADE} resizeMode="stretch" style={[styles.shadow, { left: -width * 0.59, top: -width * 0.14, width: width * 1.18, height: width * 0.28 }, pose.shadow]} />
       {mood && litArt ? (
         <Reanimated.View shouldRasterizeIOS style={[styles.sheet, { left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.frame]}>
-          <LitBody art={litArt} right={right} flying={winged} dying={state === "back"} />
-          {id === undefined ? null : <MonsterLight mood={mood} id={id} art={litArt} right={right} flying={winged} />}
+          <LitBody art={litArt} own={picture} right={right} flying={winged} dying={state === "back"} />
+          {id === undefined || !upright ? null : <MonsterLight mood={mood} id={id} art={litArt} right={right} flying={winged} />}
         </Reanimated.View>
       ) : (
-        <Reanimated.Image source={winged ? (art.flying ?? art.source) : stateArt(kind, state)} style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.body]} />
+        <Reanimated.Image source={picture} style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.body]} />
       )}
       {state === "asleep" ? (
         <Text style={[styles.sleep, pale && styles.pale, { left: width * 0.1, top: -height - 14 }]} testID="plains-monster-asleep">

@@ -19,10 +19,10 @@ vi.hoisted(() => {
 vi.mock("@shared/plains", () => import("../../../shared/plains"));
 
 const { litMonster, MAP_MOODS } = await import("./mapMoods");
-const { lightingOf, snowShare } = await import("./lighting");
+const { lightingOf, mapLights, snowShare } = await import("./lighting");
 const { FIELD_ART, MONSTER_ART, TREE_ART } = await import("./plainsArt");
 
-type Baked = Record<string, { prefix: string; fields: object; standing: string[]; dying: string[]; trees: string[]; air: string | null }>;
+type Baked = Record<string, { prefix: string; fields: object; unpainted?: string[]; standing: string[]; dying: string[]; trees: string[]; air: string | null }>;
 
 const lit = (Object.keys(MAP_MOODS) as PlainsMap[]).map((map) => {
   const mood = MAP_MOODS[map];
@@ -52,14 +52,15 @@ const keysOf = <K extends string>(record: Partial<Record<K, unknown>>) => Object
 
 /** Every slot of a map's entry, and the picture in it: a monster's as the game finds them, for each one that can be there. */
 const slotsOf = (map: PlainsMap, mood: MapMood) => {
-  const slots: Record<string, string> = { field: shown(mood.field) };
+  const slots: Record<string, string> = mood.field === undefined ? {} : { field: shown(mood.field) };
   slots.glows = shown(mood.glows);
   for (const kind of keysOf(mood.trees)) slots[kind] = shown(mood.trees[kind]);
   if (mood.air) for (const layer of ["near", "far"] as const) slots[`air ${layer}`] = shown(mood.air[layer].picture);
   for (const kind of new Set<MonsterKind>([...mapMonsterKinds(map), ...keysOf(mood.monsters)])) {
     const art = litMonster(mood, kind);
     if (!art) continue;
-    for (const sheet of ["body", "edge"] as const) slots[`${kind} ${sheet}`] = shown(art[sheet]);
+    if (art.body !== undefined) slots[`${kind} body`] = shown(art.body);
+    slots[`${kind} edge`] = shown(art.edge);
     slots[`${kind} flies`] = String(art.flies ?? false);
   }
   return slots;
@@ -68,15 +69,15 @@ const slotsOf = (map: PlainsMap, mood: MapMood) => {
 /** What each slot must hold: this map's own ground, and the pictures its own look is baked into. */
 const slotsWanted = (map: PlainsMap, mood: MapMood, looks: Baked = LOOKS) => {
   const field = plainName(FIELD_ART[map]);
-  const look = Object.values(looks).find(({ fields }) => field in fields);
+  const look = Object.values(looks).find(({ fields, unpainted }) => field in fields || unpainted?.includes(field));
   if (!look) throw new Error(`no look in plainsMoods.mjs bakes ${field}`);
-  const wanted: Record<string, string> = { field };
+  const wanted: Record<string, string> = look.unpainted ? {} : { field };
   wanted.glows = `${look.prefix}glows`;
-  for (const kind of new Set([...treesOn(map), ...keysOf(mood.trees)])) wanted[kind] = look.prefix + plainName(TREE_ART[kind].source);
+  for (const kind of new Set([...(look.unpainted ? [] : treesOn(map)), ...keysOf(mood.trees)])) wanted[kind] = look.prefix + plainName(TREE_ART[kind].source);
   if (look.air) for (const layer of ["near", "far"]) wanted[`air ${layer}`] = `${look.prefix}${look.air}-${layer}`;
   for (const kind of new Set<MonsterKind>([...mapMonsterKinds(map), ...keysOf(mood.monsters)])) {
     const { source, flying } = MONSTER_ART[kind];
-    wanted[`${kind} body`] = `${look.prefix}${plainName(source)}-body`;
+    if (!look.unpainted) wanted[`${kind} body`] = `${look.prefix}${plainName(source)}-body`;
     wanted[`${kind} edge`] = `${plainName(source)}-edge`;
     wanted[`${kind} flies`] = String(flying !== undefined);
   }
@@ -87,7 +88,7 @@ const monstersOf = ({ standing }: Pick<Baked[string], "standing">) => standing.f
 const bakedBy = (looks: Baked) =>
   Object.values(looks).flatMap((look) => [
     ...Object.keys(look.fields),
-    ...[...monstersOf(look).map((name) => `${basename(name)}-body`), ...look.trees, ...(look.air ? [`${look.air}-near`, `${look.air}-far`] : []), "glows"].map((name) => look.prefix + name),
+    ...[...(look.unpainted ? [] : monstersOf(look).map((name) => `${basename(name)}-body`)), ...look.trees, ...(look.air ? [`${look.air}-near`, `${look.air}-far`] : []), "glows"].map((name) => look.prefix + name),
   ]);
 const edgesBy = (looks: Baked) => [...new Set(Object.values(looks).flatMap(monstersOf))].map((name) => `${basename(name)}-edge`);
 const twice = (names: string[]) => names.filter((name, n) => names.indexOf(name) !== n);
@@ -102,7 +103,7 @@ it("keeps the snow Daniel asked for: light on The Mountains 1, thickest on The M
 
 it("leaves these maps unlit", () => {
   const unlit = PLAINS_MAPS.filter((map) => MAP_MOODS[map] === undefined);
-  expect(unlit).toEqual(["caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry"]);
+  expect(unlit).toEqual(["metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry"]);
 });
 
 it("lights four maps as dusk and the rest as day", () => {
@@ -118,6 +119,34 @@ it("draws a mini boss from its monster's lit pictures", () => {
   if (!snail) throw new Error("The Mountains 3 has lost its yeti");
   expect(litMonster({ monsters: { "green-snail": snail } }, "big-green-snail")).toBe(snail);
   expect(litMonster({ monsters: { "green-snail": snail } }, "big-blue-snail")).toBeUndefined();
+});
+
+it("lets a gate light who stands by it only where its glow is painted on the ground", () => {
+  const byGate = (map: PlainsMap) => {
+    const mood = MAP_MOODS[map];
+    if (!mood) throw new Error(`${map} has lost its light`);
+    const fight = crowdView(3700, true, map);
+    const { x, z } = PLAINS[map].portals[0];
+    const view = { ...fight, effects: [], monsters: [{ ...fight.monsters[0], kind: mapMonsterKinds(map)[0], x: x + 0.5, z }] };
+    return [false, true].map((calm) => lightingOf(map, mood, view, calm).monsters.get(view.monsters[0].id));
+  };
+  for (const map of ["caverns1", "caverns2", "caverns3", "caverns4"] as const) expect(byGate(map), map).toEqual([null, null]);
+  for (const glow of byGate("desert1")) expect(glow).not.toBeNull();
+});
+
+it("halves how far every spell lights while the Crystal Spider's lights out dims you, on the ground, on the monsters and in the dark", () => {
+  const mood = MAP_MOODS.caverns4;
+  if (!mood) throw new Error("The Caverns 4 has lost its light");
+  const fight = crowdView(3700, true, "caverns4", true);
+  const dimmed = (dimmedUntil: number | undefined) => ({ ...fight, me: { ...fight.me, dimmedUntil } });
+  const reaches = (view: typeof fight) => mapLights("caverns4", mood, view, false).map((light) => light.reach);
+  const full = reaches(dimmed(undefined));
+  expect(full.length).toBeGreaterThan(0);
+  expect(reaches(dimmed(fight.now + 1))).toEqual(full.map((reach) => reach / 2));
+  expect(reaches(dimmed(fight.now))).toEqual(full);
+  const { lights, pools } = lightingOf("caverns4", mood, dimmed(fight.now + 1), false);
+  expect(lights.map((light) => light.reach)).toEqual(full.map((reach) => reach / 2));
+  expect(pools.flatMap((pool) => (pool ? [pool.reach] : [])).every((reach) => full.includes(reach * 2))).toBe(true);
 });
 
 it("lights a mini boss's edge as it does its monster's", () => {
@@ -138,7 +167,7 @@ test.each(lit)("$map's air always blows right and down, which its tiles need to 
 });
 
 /** A picture's own path under the plains' art, as the bake's table names it. */
-const artPath = (picture: unknown) => String(picture).split("/images/plains/")[1].replace(/\.png$/, "");
+const artPath = (picture: unknown) => shown(picture).split("/images/plains/")[1].replace(/\.png$/, "");
 
 it("bakes each monster from the picture the unlit map draws", () => {
   const sources = new Set(Object.values(MONSTER_ART).flatMap(({ source, flying, dying }) => [source, dying, ...(flying ? [flying] : [])]).map(artPath));
@@ -156,7 +185,7 @@ it("draws just what the bake makes, each picture made once", () => {
 it("has every monster's cells on its sheets, each sheet small enough for an iPhone to keep once it is read", () => {
   for (const { mood } of lit)
     for (const { body, edge, flies = false } of Object.values(mood.monsters))
-      for (const [picture, cells] of [[body, cellsFor(BODY_CELLS, flies)], [edge, cellsFor(EDGE_CELLS, flies)]] as const) {
+      for (const [picture, cells] of [...(body === undefined ? [] : [[body, cellsFor(BODY_CELLS, flies)] as const]), [edge, cellsFor(EDGE_CELLS, flies)] as const]) {
         const { width, height } = sizeOf(picture);
         const cell = width / (cells.length * (1 + CELL_GAP) - CELL_GAP);
         expect(Number.isInteger(cell) && Number.isInteger((cell * CELL_GAP) / 2), `${plainName(picture)} is ${width} wide`).toBe(true);
