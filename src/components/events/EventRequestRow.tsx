@@ -91,7 +91,7 @@ export const EventRequestRow = ({
           </View>
         </View>
         <Text numberOfLines={2} style={[typography.caption, { color: t.muted }]}>
-          {formatDateTimeRange(event.startsAt, event.endsAt)}
+          {formatDateTimeRange(event.startsAt, event.endsAt).replace(/ (?=[ap]m)/g, "\u00a0")}
         </Text>
         <Facts parts={[event.location, `${who} (${event.department})`]} numberOfLines={1} />
         <FormSteps forms={event.forms} />
