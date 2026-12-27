@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.354] - 2026-12-27
+
+### Fixed
+- **The Plains' mini map ends where the map does.** On a phone with a camera cutout, a plain green strip filled the gap beside it. Now you see the field there.
+
 ## [2.17.353] - 2026-12-27
 
 ### Added
