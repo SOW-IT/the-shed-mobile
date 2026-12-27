@@ -363,14 +363,14 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     dying: require("../../../assets/images/plains/pale-newt-dying.png") as ImageSourcePropType,
     aspect: 1,
     width: 1.3,
-    eyes: { x: 0.23, y: 0.58, gap: 0 },
+    eyes: { x: 0.18, y: 0.68, gap: 0 },
   },
   "crystal-crab": {
     source: require("../../../assets/images/plains/crystal-crab.png") as ImageSourcePropType,
     dying: require("../../../assets/images/plains/crystal-crab-dying.png") as ImageSourcePropType,
     aspect: 1,
     width: 1.3,
-    eyes: { x: 0.5, y: 0.27, gap: 0.09 },
+    eyes: { x: 0.5, y: 0.5, gap: 0.09 },
   },
   "boulder-bug": {
     source: require("../../../assets/images/plains/boulder-bug.png") as ImageSourcePropType,
@@ -378,6 +378,7 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     curled: require("../../../assets/images/plains/boulder-bug-curled.png") as ImageSourcePropType,
     aspect: 1,
     width: 1.5,
+    eyes: { x: 0.5, y: 0.74, gap: 0.07 },
   },
   "cave-wisp": {
     source: require("../../../assets/images/plains/cave-wisp.png") as ImageSourcePropType,
