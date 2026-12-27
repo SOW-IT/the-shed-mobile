@@ -392,9 +392,11 @@ _Avoid_: rest stop, base, town (as its name)
 **The Metro**:
 The underground railway under The Desert, for levels 65 to 75, reached down
 **stairs** at The Desert 3's north-west into The Metro 1 (Lv. 65-67, tunnel
-rats). Its maps are station platforms with a **line** across them that
-**trains** run along. The Metro 2 (Lv. 67-70, "The Junction") has two lines
-crossing, whose trains take turns, and **drain grates**. The Metro 3 (Lv. 70-73,
+rats and pigeons that run at you). Its maps are station platforms with a **line**
+across them that **trains** run along. The Metro 2 (Lv. 67-70, "The Junction")
+has two lines crossing, whose trains take turns, and **drain grates**, with
+tunnel rats, lamp moths and mop buckets that splash water along four lines.
+The Metro 3 (Lv. 70-73,
 "The Depot") has one line and a **siding** either side of it, with track
 crickets and rust centipedes. The Metro 4 and its boss, the Runaway Engine, come
 later (docs/plains/plans/metro.md). Not on the World map yet.
@@ -402,10 +404,11 @@ _Avoid_: subway, underground, tube (as its name)
 
 **The Cloudtop**:
 The cloud island above The Mountains, for levels 70 to 75, reached up The
-Mountains 1's north gate. **Cloud lambs**, **sky rays** and **thunderheads**
-live on it, with a Big Cloud Lamb for its mini boss and no final boss. Its two
-holes and its corners are open sky, which nobody walks into, and its **soft
-cloud** slows you as **deep snow** does.
+Mountains 1's north gate. **Cloud lambs**, **sky rays**, **thunderheads** and
+**sky jellies** (which drop onto where you stand) live on it, with a Big Cloud
+Lamb for its mini boss and no final boss. Its two holes and its corners are
+open sky, which nobody walks into, and its **soft cloud** slows you as **deep
+snow** does.
 _Avoid_: the sky, heaven, the clouds (as its name)
 
 **Train**:
@@ -626,8 +629,9 @@ usual number to fight. Set 1 is the sprout, ladybug, hedgehog and leaf pile (27
 Dec 2026), set 2 the pinecone and tree frog (28 Dec 2026), set 3 the paper
 parasol, dango, snow penguin and snowman (27 Dec 2026), set 4 the thistle,
 haggis and cairn (27 Dec 2026), set 5 the tumbleweed, glowcap, prickly pear,
-quartz tortoise, dust devil and stalagmite (27 Dec 2026). Unlike a layout's
-round, it never keeps a phone off a map.
+quartz tortoise, dust devil and stalagmite (27 Dec 2026), set 6 the pigeon,
+mop bucket and sky jelly (27 Dec 2026). Unlike a layout's round, it never keeps
+a phone off a map.
 _Avoid_: round (that is a layout's), version
 
 **Block**:
