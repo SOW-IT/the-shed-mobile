@@ -4103,3 +4103,14 @@ With every area lit an Android update came to 978 files, over the 975 CI allows.
 - **Outlined warnings** keep 3 to 1 on all three grounds (`moodLight.test.ts`). The vulture keeps the plain red Daniel chose on
   The Desert 2, at 2.2 against the middle of the ground's tones, a little clearer than on the unlit ground (2.0). On The Desert 3 it
   gets dusk's brighter, filled circle, whose rim is 3 to 1 against its own inside on all but the lightest spot.
+
+## The Caverns' light as built (28 Dec 2026, `feat/plains-light-caverns`)
+
+- **One look, `cavernSpells`**, for The Caverns 1 to 4 and The Lantern Camp. No sun, no haze and nothing in the air, and the
+  ground and the monsters keep their own pictures: only the spells' glows and the monsters' edges are baked (`unpainted` in
+  `plainsMoods.mjs`), 12 pictures for five maps.
+- **A spell is a light in the dark.** The three brightest join the crystals, the carried lights and the puddles
+  (`spellLightsOf`, `caveLight.ts`), so what stands near a Fireball shows, with its name. Only the drawing changes: the room
+  decides who hits whom as before.
+- **Slow phones, the battery saver and reduced motion** go without the spells' light, and the dark is as it was. With nothing in the
+  air there is no near layer to give up first.

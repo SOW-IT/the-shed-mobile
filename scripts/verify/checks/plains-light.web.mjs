@@ -129,10 +129,12 @@ const glowOnly = async ({ map, field, town = false }) => {
     pictures: [...document.querySelectorAll('[data-testid="plains-world"] img')].map((image) => decodeURIComponent(image.src)),
     air: document.querySelectorAll('[data-testid^="plains-air-"]').length,
     lit: document.querySelectorAll('[data-testid="plains-mood-lit"]').length,
+    shining: [...document.querySelectorAll('[data-testid="plains-light-spell"]')].filter((light) => Number(getComputedStyle(light).opacity) > 0).length,
   }));
   const grounds = seen.pictures.filter((src) => src.includes(field));
   expect(`${map} keeps its own ground (${grounds})`, grounds.length > 0 && grounds.every((src) => !src.includes("/mood/")));
   expect(`${map}'s monsters catch the spells' light`, town || seen.lit > 0);
+  expect(`${map}'s spells light the dark round them (${seen.shining})`, seen.shining > 0);
   expect(`${map} has nothing drifting (${seen.air})`, seen.air === 0);
   await context.close();
 };
