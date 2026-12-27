@@ -263,6 +263,16 @@ describe("the deploy chain's workflows", () => {
     expect(workflow("convex-deploy.yml")).not.toMatch(/workflow_run/);
   });
 
+  test("the website deploys once a release, after phones have it, and never from a push", () => {
+    const web = workflow("deploy-web.yml");
+    expect(web).toMatch(/^on:\n {2}workflow_run:\n {4}workflows: \["EAS Update"\]\n {4}types: \[completed\]\n {4}branches: \[main\]\n {2}workflow_dispatch:\n/m);
+    expect(web).toContain('select(.name == "Publish to the production channel" and .conclusion == "success")');
+    expect(web).toMatch(/if \[ "\$main_sha" != "\$DEPLOYED_SHA" \]; then\n\s+echo "deploy=false"/);
+    expect(web).toMatch(/if \[ "\$published" -eq 0 \]; then\n\s+echo "deploy=false"/);
+    expect(web).toMatch(/if: steps\.current\.outputs\.deploy == 'true'\n {8}env:\n {10}VERCEL_TOKEN: .*\n {8}run: node scripts\/deploy-web-release\.mjs\n/);
+    expect(JSON.parse(readFileSync(new URL("../../vercel.json", import.meta.url), "utf8")).git).toEqual({ deploymentEnabled: false });
+  });
+
   test("the older builds get an update only after main's own was published", () => {
     expect(workflow("eas-update-legacy.yml")).toContain('select(.name == "Publish to the production channel" and .conclusion == "success")');
   });

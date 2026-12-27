@@ -1,0 +1,68 @@
+name: Deploy web
+
+on:
+  workflow_run:
+    workflows: ["EAS Update"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+env:
+  DEPLOYED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  deploy:
+    name: Deploy the website
+    if: >-
+      ${{ github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+      contains(fromJSON('["success", "failure", "timed_out"]'), github.event.workflow_run.conclusion)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Skip a commit main has moved past, or one phones didn't get
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
+          if [ "$main_sha" != "$DEPLOYED_SHA" ]; then
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::main is now ${main_sha}, so the run for main's tip deploys the website."
+            exit 0
+          fi
+          published=0
+          for run in $(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/eas-update.yml/runs?head_sha=${DEPLOYED_SHA}&branch=main&per_page=20" --jq '.workflow_runs[].id'); do
+            steps="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run}/jobs?filter=all&per_page=100" \
+              --jq '[.jobs[].steps[]? | select(.name == "Publish to the production channel" and .conclusion == "success")] | length')"
+            published=$((published + steps))
+          done
+          if [ "$published" -eq 0 ]; then
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Phones didn't get ${DEPLOYED_SHA:0:7}, so the website stays with them on the last release."
+            exit 0
+          fi
+          echo "deploy=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.current.outputs.deploy == 'true'
+        with:
+          persist-credentials: false
+          ref: ${{ env.DEPLOYED_SHA }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.current.outputs.deploy == 'true'
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Deploy the released commit
+        if: steps.current.outputs.deploy == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: node scripts/deploy-web-release.mjs
