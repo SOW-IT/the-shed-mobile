@@ -146,45 +146,11 @@ const RUINS: Look = {
 };
 
 const RUINS_MONSTERS: MapMood["monsters"] = {
-  bat: {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/ruins-bat-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/ruins-bat-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/ruins-bat-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/ruins-bat-lit-right.webp") as ImageSourcePropType },
-    },
-    flying: {
-      sun: { left: require("../../../assets/images/plains/mood/ruins-bat-flying-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/ruins-bat-flying-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/ruins-bat-flying-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/ruins-bat-flying-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/ruins-bat-dying.webp") as ImageSourcePropType,
-  },
-  skeleton: {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/ruins-skeleton-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/ruins-skeleton-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/ruins-skeleton-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/ruins-skeleton-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/ruins-skeleton-dying.webp") as ImageSourcePropType,
-  },
-  mummy: {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/ruins-mummy-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/ruins-mummy-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/ruins-mummy-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/ruins-mummy-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/ruins-mummy-dying.webp") as ImageSourcePropType,
-  },
-  "stone-golem": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/ruins-stone-golem-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/ruins-stone-golem-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/ruins-stone-golem-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/ruins-stone-golem-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/ruins-stone-golem-dying.webp") as ImageSourcePropType,
-  },
-  "golem-king": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/ruins-golem-king-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/ruins-golem-king-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/ruins-golem-king-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/ruins-golem-king-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/ruins-golem-king-dying.webp") as ImageSourcePropType,
-  },
+  bat: { body: require("../../../assets/images/plains/mood/ruins-bat-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/bat-edge.webp") as ImageSourcePropType, flies: true },
+  skeleton: { body: require("../../../assets/images/plains/mood/ruins-skeleton-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/skeleton-edge.webp") as ImageSourcePropType },
+  mummy: { body: require("../../../assets/images/plains/mood/ruins-mummy-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/mummy-edge.webp") as ImageSourcePropType },
+  "stone-golem": { body: require("../../../assets/images/plains/mood/ruins-stone-golem-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/stone-golem-edge.webp") as ImageSourcePropType },
+  "golem-king": { body: require("../../../assets/images/plains/mood/ruins-golem-king-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/golem-king-edge.webp") as ImageSourcePropType },
 };
 
 export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {
