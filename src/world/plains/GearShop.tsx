@@ -28,6 +28,7 @@ import { playEffect } from "../effects";
 type GearShopTab = "swords" | "armour" | "potions" | "sell";
 
 const BUY_PACKS = [1, 5] as const;
+const OWNED_WORD_MIN = 124;
 const EFFECT_TEXT = { hp: "HP", mp: "MP" } as const;
 
 
@@ -348,7 +349,7 @@ export const GearShop = ({ keeper, tab, balance, itemStyle, onDone }: { keeper: 
                         name={spec.name}
                         lines={2}
                         corner={<Pill text={`Lv. ${spec.level}`} tone={level < spec.level ? "low" : "dark"} />}
-                        badge={spec.job ? <JobBadge job={spec.job} size={18} /> : has && !wearing ? <Pill icon="checkmark" text="Owned" tone="on" /> : null}
+                        badge={spec.job ? <JobBadge job={spec.job} size={18} /> : has && !wearing ? <Pill icon="checkmark" text={width >= OWNED_WORD_MIN ? "Owned" : undefined} tone="on" /> : null}
                         stat={<StatChip icon={statIcon(spec.slot === "sword")} value={statValue(id)} trend={compareToWorn(id, worn)} />}
                         footer={action(id)}
                       />
@@ -442,7 +443,7 @@ const styles = StyleSheet.create({
   buyPack: { height: 44, minWidth: 54, paddingHorizontal: 8, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
   packPrice: { flexDirection: "row", alignItems: "center", gap: 3 },
   packPriceText: { color: hud.onAccent, fontWeight: "800", fontSize: 11 },
-  locked: { flexDirection: "row", gap: 3, alignItems: "center", justifyContent: "center", height: 30, marginVertical: 7, paddingHorizontal: 4, borderRadius: 15, backgroundColor: tiles.badge, borderWidth: 1, borderColor: tiles.line },
+  locked: { flexDirection: "row", gap: 3, alignItems: "center", justifyContent: "center", height: 30, marginVertical: 7, borderRadius: 15, backgroundColor: tiles.badge, borderWidth: 1, borderColor: tiles.line },
   lockedText: { flexShrink: 1, color: glass.muted, fontWeight: "800", fontSize: 10 },
   buySmall: { height: 34, paddingHorizontal: 14, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: hud.accent },
   bar: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12, borderTopWidth: 1, borderTopColor: glass.edge },
