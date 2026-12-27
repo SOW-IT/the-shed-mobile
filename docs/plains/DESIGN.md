@@ -4132,3 +4132,10 @@ at five a monster and nine a bird.
   and a deep orange evening with violet shade on The Ruins 3. All still day: names and levels have no plate behind them.
 - **Air** is dust, small warm motes.
 - **Outlined warnings** keep 3 to 1 on all three grounds, and no map has a bird (`moodLight.test.ts`).
+
+## The Outpost's light as built (27 Dec 2026, `feat/plains-light-outpost`)
+
+- **One look**, `lanternEvening`: clear blue evening ground with a violet haze, a wide orange pool round the campfire, a small one at the hut
+  and a gold one at each gate. It is dusk: names and levels get the dark plate behind them, as on The Mountains 3 and The Terraces 4.
+- **The campfire keeps its own colours**: `unlit` on a pool puts the unlit painting back in its middle, so the fire is not tinted blue.
+- **Air** is embers, few and slow. There are no monsters here, so there are no monster pictures and no warnings to read.

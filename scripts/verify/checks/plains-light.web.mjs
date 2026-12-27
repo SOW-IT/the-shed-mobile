@@ -42,6 +42,7 @@ const MAPS = [
   { map: "ruins1", field: "field-ruins-1", dusk: false },
   { map: "ruins2", field: "field-ruins-2", dusk: false },
   { map: "ruins3", field: "field-ruins-3", dusk: false },
+  { map: "outpost", field: "field-outpost", dusk: true },
 ];
 
 /** Each lit map's mini boss, by its monster's pictures: The Plains 3 and The Mountains 3 have none. */
@@ -67,6 +68,8 @@ const expect = (what, ok) => {
   if (!ok) failures.push(what);
 };
 
+const ARCANE = "rgb(181, 131, 255)";
+
 const look = async ({ map, field, dusk }) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 844, height: 390 }, reducedMotion: "no-preference" });
   const page = await context.newPage();
@@ -85,10 +88,12 @@ const look = async ({ map, field, dusk }) => {
     field: document.querySelector('[data-testid="plains-field-art"] img').src,
     plates: [...document.querySelectorAll('[data-testid="plains-world"] *')].filter((node) => node.childElementCount === 0 && /^Lv\. \d+$/.test(node.textContent)).map((node) => getComputedStyle(node).backgroundColor),
     air: ["near", "far"].map((layer) => document.querySelectorAll(`[data-testid="plains-air-${layer}"]`).length),
+    keepers: [...document.querySelectorAll('[data-testid^="plains-keeper-"]:not([data-testid^="plains-keeper-body-"])')].map((keeper) => [...keeper.children].map((part) => getComputedStyle(part).filter).find((filter) => filter.startsWith("drop-shadow")) ?? "none"),
   }));
   expect(`${map} is drawn on its lit ground (${seen.field})`, seen.field.includes(field) && seen.field.includes(".webp"));
   expect(`${map} shows its monsters' levels`, seen.plates.length > 0);
   expect(`${map}'s levels have ${dusk ? "a plate" : "no plate"} behind them (${[...new Set(seen.plates)]})`, seen.plates.every((plate) => (plate !== NO_PLATE) === dusk));
+  if (map === "outpost") expect(`its shop keeper has the light of the Arcane Orb beside them on their edge (${seen.keepers})`, seen.keepers.length === 1 && seen.keepers[0].includes(ARCANE));
   expect(`${map} has something in its air behind and in front of the fight (${seen.air})`, seen.air.every((layers) => layers === 1));
   expect(`${map}'s far air is as deep as the light on its ground, under the attack warnings (${seen.depths})`, seen.depths[0] < 0 && seen.depths[0] === seen.depths[1]);
   await context.close();
