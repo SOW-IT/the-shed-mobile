@@ -1171,6 +1171,7 @@ const styles = StyleSheet.create({
   },
   closeBtn: {
     padding: 6,
+    marginLeft: "auto",
     marginTop: -4,
   },
   tooltip: {
