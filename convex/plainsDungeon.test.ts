@@ -664,6 +664,17 @@ test("in the room: someone back a while after the win has time to see what they 
   expect((run.until ?? 0) - Date.now()).toBeGreaterThan(5_000);
 });
 
+test("two accounts on one address in a party count as one person in a run, and the run starts", async () => {
+  const { t, ids, as, seen, set } = await atTheOutpost();
+  const second = await t.run(async (ctx) => await ctx.db.insert("users", { email: emailOf("anna") }));
+  await t.mutation(internal.plainsParty.joinParty, { host: ids.ben, guest: second });
+  await set();
+  const { run } = await seen("anna");
+  expect(run).toMatchObject({ status: "running", me: ids.anna });
+  expect(run?.members.map((m) => m.userId).sort()).toEqual([ids.anna, ids.ben].sort());
+  expect(await as.anna.mutation(api.world.travel, { to: "temple" })).toMatchObject({ ok: true, place: "temple" });
+});
+
 describe("The Café Cellar", () => {
   const atTheCafe = async (levels: Partial<Record<Person, number>> = { anna: 10, ben: 20 }) => {
     const t = newConvex();

@@ -7,7 +7,7 @@
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { failureLine } from "./checkError.mjs";
-import { drinkIfHurt } from "./plainsFighter.mjs";
+import { drinkIfHurt, failIfDown } from "./plainsFighter.mjs";
 import { plainsGround } from "./plainsWalkToGate.mjs";
 import { PINNED } from "./pinnedBrowser.mjs";
 import { person } from "./sweepSeedData.mjs";
@@ -288,6 +288,7 @@ export const upIsMinusZ = async (page) => {
   const said = { true: 0, false: 0 };
   let stuck = 0;
   for (let key = "ArrowUp"; stuck < 2; key = key === "ArrowUp" ? "ArrowDown" : "ArrowUp") {
+    await failIfDown(page);
     const before = await page.evaluate(() => window.seen.me.z);
     await page.keyboard.down(key);
     const moved = await page.waitForFunction((z) => Math.abs(window.seen.me.z - z) > 0.2, before, { timeout: 5000 }).then(() => true, () => false);
@@ -298,6 +299,7 @@ export const upIsMinusZ = async (page) => {
     if (++said[up] === 2) return up;
     await page.waitForFunction((at) => window.seen.now >= at, (await page.evaluate(() => window.seen.now)) + KNOCK_OVER_MS);
   }
+  await failIfDown(page);
   throw new Error("neither ArrowUp nor ArrowDown walks the fighter");
 };
 

@@ -143,7 +143,7 @@ const rimStyle = (rim: Rim, k: number, sun: string): ViewStyle | null => {
   return { shadowColor: colour, shadowOffset: { width: x, height: y }, shadowOpacity: 1, shadowRadius: 0.4 };
 };
 
-type Edged = { mood: Mood | null; id: string; k: number; style: StyleProp<ViewStyle>; testID?: string; children: ReactNode };
+type Edged = { mood: Mood | null; who: string | { x: number; z: number }; k: number; style: StyleProp<ViewStyle>; testID?: string; children: ReactNode };
 
 const NO_FRAMES = newFrames<FieldView>();
 
@@ -151,14 +151,14 @@ const NO_FRAMES = newFrames<FieldView>();
  * The view round a fighter's figure, with a thin edge of light following their outline on a map with a mood. Fighters
  * are drawn from views, so theirs can't be baked as a monster's is. A change of light redraws this view alone.
  */
-export const EdgeLit = ({ mood, id, k, style, testID, children }: Edged) => {
+export const EdgeLit = ({ mood, who, k, style, testID, children }: Edged) => {
   const steady = useMemo(() => steadyEdge(), []);
   const rim = useFrame<FieldView, Rim>(
     mood?.slowFrames ?? NO_FRAMES,
     (view) => {
       if (!view || !mood) return SUN;
-      const fighter = view.me.id === id ? view.me : view.others.find((other) => other.id === id);
-      return steady(fighter ? litBy(mood.lighting(view).lights, fighter) : null, view.now) ?? SUN;
+      const stands = typeof who !== "string" ? who : view.me.id === who ? view.me : view.others.find((other) => other.id === who);
+      return steady(stands ? litBy(mood.lighting(view).lights, stands) : null, view.now) ?? SUN;
     },
     sameEntries,
   );
