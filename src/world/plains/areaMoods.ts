@@ -5,7 +5,6 @@ import type { Look, MapMood } from "./mapMoods";
 
 const UNDERGROUND = { ...colours.moods.underground, sun: null, ground: null, hazeMost: 0, dusk: false, trees: {} } satisfies Omit<Look, "glows">;
 
-
 const FOREST: Look = {
   ...colours.moods.forestLight,
   hazeMost: 0.24,
@@ -228,23 +227,6 @@ const CAVERNS_MONSTERS: MapMood["monsters"] = {
   "crystal-spider": { edge: require("../../../assets/images/plains/mood/crystal-spider-edge.webp") as ImageSourcePropType },
 };
 
-const METRO: Look = {
-  ...UNDERGROUND,
-  glows: require("../../../assets/images/plains/mood/metro-glows.webp") as ImageSourcePropType,
-};
-
-const METRO_MONSTERS: MapMood["monsters"] = {
-  "tunnel-rat": { edge: require("../../../assets/images/plains/mood/tunnel-rat-edge.webp") as ImageSourcePropType },
-  "lamp-moth": { edge: require("../../../assets/images/plains/mood/lamp-moth-edge.webp") as ImageSourcePropType },
-  "drain-eel": { edge: require("../../../assets/images/plains/mood/drain-eel-edge.webp") as ImageSourcePropType },
-  "track-cricket": { edge: require("../../../assets/images/plains/mood/track-cricket-edge.webp") as ImageSourcePropType },
-  "rust-centipede": { edge: require("../../../assets/images/plains/mood/rust-centipede-edge.webp") as ImageSourcePropType },
-  "suitcase-mimic": { edge: require("../../../assets/images/plains/mood/suitcase-mimic-edge.webp") as ImageSourcePropType },
-  "clockwork-porter": { edge: require("../../../assets/images/plains/mood/clockwork-porter-edge.webp") as ImageSourcePropType },
-  "fuse-sprite": { edge: require("../../../assets/images/plains/mood/fuse-sprite-edge.webp") as ImageSourcePropType },
-  "runaway-engine": { edge: require("../../../assets/images/plains/mood/runaway-engine-edge.webp") as ImageSourcePropType },
-};
-
 export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {
   forest1: { ...FOREST, field: require("../../../assets/images/plains/mood/field-forest-1.webp") as ImageSourcePropType, monsters: FOREST_MONSTERS },
   forest2: { ...FOREST, field: require("../../../assets/images/plains/mood/field-forest-2.webp") as ImageSourcePropType, monsters: FOREST_MONSTERS },
@@ -268,8 +250,4 @@ export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {
   caverns3: { ...CAVERNS, monsters: CAVERNS_MONSTERS },
   caverns4: { ...CAVERNS, monsters: CAVERNS_MONSTERS },
   cavecamp: { ...CAVERNS, monsters: {} },
-  metro1: { ...METRO, monsters: METRO_MONSTERS },
-  metro2: { ...METRO, monsters: METRO_MONSTERS },
-  metro3: { ...METRO, monsters: METRO_MONSTERS },
-  metro4: { ...METRO, monsters: METRO_MONSTERS },
 };

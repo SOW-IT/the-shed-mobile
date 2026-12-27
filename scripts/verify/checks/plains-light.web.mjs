@@ -56,10 +56,6 @@ const UNDERGROUND = [
   { map: "caverns3", field: "field-caverns-3" },
   { map: "caverns4", field: "field-caverns-4" },
   { map: "cavecamp", field: "field-cave-camp", town: true },
-  { map: "metro1", field: "field-metro-1" },
-  { map: "metro2", field: "field-metro-2" },
-  { map: "metro3", field: "field-metro-3" },
-  { map: "metro4", field: "field-metro-4" },
 ];
 
 /** Each lit map's mini boss, by its monster's pictures: The Plains 3 and The Mountains 3 have none. */
