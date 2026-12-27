@@ -1,3 +1,13 @@
+export const PUBLISH_STEP = "Publish to the production channel";
+
+const publishedBy = (jobs) => jobs.some((job) => (job.steps ?? []).some((step) => step.name === PUBLISH_STEP && step.conclusion === "success"));
+
+export const commitForTheWebsite = async ({ runs, jobsOf, upstream }) => {
+  if (upstream && !publishedBy(await jobsOf(upstream))) return null;
+  for (const run of runs) if (publishedBy(await jobsOf(run.id))) return run.head_sha;
+  throw new Error("None of the latest EAS Update runs published to phones, so there is no release to deploy.");
+};
+
 const DONE = new Set(["ERROR", "CANCELED", "BLOCKED"]);
 
 export const releaseRequest = ({ sha, repo, project }) => {

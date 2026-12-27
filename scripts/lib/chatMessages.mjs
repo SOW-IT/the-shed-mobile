@@ -227,6 +227,17 @@ export const mainSweepMessage = ({ sha, commitUrl, runUrl }) =>
     buttons: [{ text: "Open run", url: runUrl }],
   });
 
+export const webReleaseMessage = ({ sha, commitUrl, runUrl }) =>
+  chatCard({
+    id: "web-release",
+    subtitle: "theshed.sow.org.au",
+    status: "failure",
+    label: "Website not updated",
+    detail: "phones have the new release and the website is still on an older one. The run says why. The next release tries again, or run Deploy web from main",
+    facts: [commitFact(sha, commitUrl)],
+    buttons: [{ text: "Open run", url: runUrl }],
+  });
+
 export const mainChecksMessage = ({ sha, commitUrl, runUrl }) =>
   chatCard({
     id: "main-checks",

@@ -1806,3 +1806,63 @@ exports[`warehouse checks, problems > matches its snapshot 1`] = `
   "threadKey": undefined,
 }
 `;
+
+exports[`web-release failed > matches its snapshot 1`] = `
+{
+  "message": {
+    "cardsV2": [
+      {
+        "card": {
+          "header": {
+            "imageAltText": "failure",
+            "imageType": "CIRCLE",
+            "imageUrl": "https://www.gstatic.com/images/icons/material/system/2x/error_red_48dp.png",
+            "subtitle": "theshed.sow.org.au",
+            "title": "The SHED",
+          },
+          "sections": [
+            {
+              "widgets": [
+                {
+                  "decoratedText": {
+                    "text": "<font color="#d93025"><b>Website not updated</b></font> · phones have the new release and the website is still on an older one. The run says why. The next release tries again, or run Deploy web from main",
+                    "wrapText": true,
+                  },
+                },
+                {
+                  "decoratedText": {
+                    "text": "<a href="https://github.com/SOW-IT/the-shed-mobile/commit/e5ad3c9a11223344556677889900aabbccddeeff">e5ad3c9</a>",
+                    "topLabel": "Commit",
+                    "wrapText": true,
+                  },
+                },
+              ],
+            },
+            {
+              "widgets": [
+                {
+                  "buttonList": {
+                    "buttons": [
+                      {
+                        "onClick": {
+                          "openLink": {
+                            "url": "https://github.com/SOW-IT/the-shed-mobile/actions/runs/1234567890",
+                          },
+                        },
+                        "text": "Open run",
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        "cardId": "web-release",
+      },
+    ],
+    "fallbackText": "❌ The SHED Website not updated: phones have the new release and the website is still on an older one. The run says why. The next release tries again, or run Deploy web from main",
+  },
+  "threadKey": undefined,
+}
+`;

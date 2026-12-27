@@ -1,11 +1,37 @@
 import { describe, expect, test, vi } from "vitest";
-import { deployRelease, refusal, releaseRequest } from "./vercelRelease.mjs";
+import { commitForTheWebsite, deployRelease, PUBLISH_STEP, refusal, releaseRequest } from "./vercelRelease.mjs";
 
 const request = releaseRequest({ sha: "abc123", repo: "SOW-IT/the-shed-mobile", project: "prj_1" });
 const answers = (...list) => vi.fn(async () => list.shift());
 const run = (call, tries = 5) => deployRelease({ request, call, wait: async () => undefined, tries });
 const made = { status: 200, body: { id: "dpl_1", readyState: "QUEUED" } };
 const state = (readyState, more = {}) => ({ status: 200, body: { readyState, ...more } });
+
+describe("the commit the website gets", () => {
+  const did = (conclusion) => [{ steps: [{ name: "Set up", conclusion: "success" }, { name: PUBLISH_STEP, conclusion }] }];
+  const JOBS = { 40: [{ steps: [] }], 30: did("success"), 20: did("failure"), 10: did("success") };
+  const runs = [40, 30, 20, 10].map((id) => ({ id, head_sha: `sha${id}` }));
+  const pick = (upstream, list = runs) => commitForTheWebsite({ runs: list, jobsOf: async (id) => JOBS[Number(id)], upstream });
+
+  test("is the newest one phones got, whatever has merged or failed since", async () => {
+    expect(await pick("30")).toBe("sha30");
+    expect(await pick(undefined)).toBe("sha30");
+  });
+
+  test("an older run finishing late, or run again, can't take the website back", async () => {
+    expect(await pick("10")).toBe("sha30");
+  });
+
+  test("a run that published nothing deploys nothing", async () => {
+    expect(await pick("40")).toBeNull();
+    expect(await pick("20")).toBeNull();
+  });
+
+  test("no answer is a failure, not a quiet skip", async () => {
+    await expect(pick(undefined, [])).rejects.toThrow("no release to deploy");
+    await expect(commitForTheWebsite({ runs, jobsOf: async () => Promise.reject(new Error("gh: HTTP 502")), upstream: "30" })).rejects.toThrow("502");
+  });
+});
 
 describe("the website's release", () => {
   test("asks for a production build of exactly the released commit", () => {
