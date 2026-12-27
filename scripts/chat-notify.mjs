@@ -113,7 +113,7 @@ const mainSweep = () => ({
 });
 
 const webRelease = () => ({
-  post: webReleaseMessage({ sha: env.WEB_SHA || env.GITHUB_SHA, commitUrl: env.COMMIT_URL, runUrl: env.RUN_URL }),
+  post: webReleaseMessage({ sha: env.WEB_SHA, commitUrl: env.COMMIT_URL, runUrl: env.RUN_URL }),
   what: "the website's failed deploy",
 });
 

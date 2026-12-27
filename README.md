@@ -321,9 +321,9 @@ phones: **Deploy web** (`deploy-web.yml`) asks Vercel to build the newest commit
 phones have from git, with the project's own settings (`scripts/deploy-web-release.mjs`).
 Vercel doesn't deploy on pushes (`git.deploymentEnabled` in `vercel.json`): each
 merge cost two or more of the 100 deployments a day its free plan allows, and on
-27 Dec 2026 the site fell behind phones. If a deploy fails, it posts to Google Chat
-and the site stays on the last release until the next one, or until you run
-**Deploy web** from `main`.
+27 Dec 2026 the site fell behind phones. If it can't, it posts to Google Chat: the next
+release tries again, or run **Deploy web** from `main`. When Vercel took a
+deployment but didn't say it was live in time, look at it there first.
 The dev web app is a build of its own, because the Convex URL is inlined at build
 time. A separate backend means a separate build, not a re-pointed domain.
 

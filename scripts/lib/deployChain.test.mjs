@@ -268,6 +268,7 @@ describe("the deploy chain's workflows", () => {
     const web = workflow("deploy-web.yml");
     expect(web).toMatch(/^on:\n {2}workflow_run:\n {4}workflows: \["EAS Update"\]\n {4}types: \[completed\]\n {4}branches: \[main\]\n {2}workflow_dispatch:\n/m);
     expect(web).toContain("          UPSTREAM_RUN: ${{ github.event.workflow_run.id }}\n          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}\n        run: node scripts/deploy-web-release.mjs\n");
+    expect(workflow("eas-update.yml")).toMatch(/^name: EAS Update\n/);
     expect(workflow("eas-update.yml")).toContain(`- name: ${PUBLISH_STEP}\n`);
     expect(web).toMatch(/if: failure\(\)\n[^]*run: node scripts\/chat-notify\.mjs web-release\n/);
     expect(JSON.parse(readFileSync(new URL("../../vercel.json", import.meta.url), "utf8")).git).toEqual({ deploymentEnabled: false });

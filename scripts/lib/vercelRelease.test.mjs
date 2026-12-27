@@ -3,8 +3,11 @@ import { commitForTheWebsite, deployRelease, PUBLISH_STEP, refusal, releaseReque
 
 const request = releaseRequest({ sha: "abc123", repo: "SOW-IT/the-shed-mobile", project: "prj_1" });
 const answers = (...list) => vi.fn(async () => list.shift());
-const run = (call, tries = 5) => deployRelease({ request, call, wait: async () => undefined, tries });
-const made = { status: 200, body: { id: "dpl_1", readyState: "QUEUED" } };
+const run = (call, looks = 5) => {
+  let looked = 0;
+  return deployRelease({ request, call, wait: async () => undefined, outOfTime: () => looked++ >= looks });
+};
+const made = { status: 200, body: { id: "dpl_1", readyState: "QUEUED", inspectorUrl: "https://vercel.com/x" } };
 const state = (readyState, more = {}) => ({ status: 200, body: { readyState, ...more } });
 
 describe("the commit the website gets", () => {
@@ -25,6 +28,18 @@ describe("the commit the website gets", () => {
   test("a run that published nothing deploys nothing", async () => {
     expect(await pick("40")).toBeNull();
     expect(await pick("20")).toBeNull();
+  });
+
+  test("is found however many runs without a release came after it, reading no further than it needs", async () => {
+    let read = 0;
+    const many = async function* () {
+      for (let id = 500; id > 0; id -= 1) {
+        read += 1;
+        yield { id, head_sha: `sha${id}` };
+      }
+    };
+    expect(await commitForTheWebsite({ runs: many(), jobsOf: async (id) => did(id === 380 ? "success" : "skipped") })).toBe("sha380");
+    expect(read).toBe(121);
   });
 
   test("no answer is a failure, not a quiet skip", async () => {
@@ -51,12 +66,14 @@ describe("the website's release", () => {
   });
 
   test.each(["ERROR", "CANCELED", "BLOCKED"])("fails when the build ends as %s", async (ended) => {
-    expect(await run(answers(made, state(ended, { inspectorUrl: "https://vercel.com/x" })))).toEqual({ ok: false, why: `The website's build ended as ${ended}: https://vercel.com/x` });
+    expect(await run(answers(made, state(ended)))).toEqual({ ok: false, why: `The website's build ended as ${ended}: https://vercel.com/x. theshed.sow.org.au stays on the release it had.` });
   });
 
-  test("a look that fails is taken again, and a build that never ends fails", async () => {
+  test("a look that fails is taken again, and running out of time doesn't claim the site is unchanged", async () => {
     expect((await run(answers(made, { status: 502, body: null }, state("READY", { aliasAssigned: 1 })))).ok).toBe(true);
-    expect(await run(answers(made, state("BUILDING"), state("BUILDING")), 2)).toMatchObject({ ok: false, why: expect.stringContaining("didn't finish in time") });
+    const slow = await run(answers(made, state("BUILDING"), { status: 0, body: null }), 2);
+    expect(slow).toMatchObject({ ok: false, why: expect.stringContaining("may still finish: look at https://vercel.com/x") });
+    expect(slow.why).not.toContain("stays on");
   });
 
   test("a refusal says what to do, and asks once", async () => {
@@ -65,6 +82,8 @@ describe("the website's release", () => {
     expect((await run(call)).why).toContain("limit on deployments a day");
     expect(call).toHaveBeenCalledTimes(1);
     expect(refusal(403, {})).toContain("VERCEL_TOKEN");
+    expect(refusal(403, { error: { message: "limited to one project" } })).toContain("VERCEL_TOKEN");
+    expect(refusal(429, { error: { code: "rate_limited", message: "Too many requests" } })).toBe("Vercel answered 429: Too many requests.");
     expect(refusal(400, { error: { message: "bad ref" } })).toBe("Vercel answered 400: bad ref.");
     expect(refusal(500, null)).toBe("Vercel answered 500: no reason given.");
   });

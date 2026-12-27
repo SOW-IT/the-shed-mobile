@@ -43,5 +43,6 @@ jobs:
         env:
           GOOGLE_CHAT_WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_WEBHOOK_URL }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ env.WEB_SHA || github.sha }}
+          WEB_SHA: ${{ env.WEB_SHA || github.event.workflow_run.head_sha }}
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ env.WEB_SHA || github.event.workflow_run.head_sha }}
         run: node scripts/chat-notify.mjs web-release
