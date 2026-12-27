@@ -44,7 +44,7 @@ const roomBehind = ({ PLAINS, clearWay }, map, me, monster, room) => {
 const headingTo = (m) => (m.dx > 0 ? Math.PI / 2 : -Math.PI / 2);
 const facesIt = (heading, m) => turnFrom(heading, headingTo(m)) < FACING;
 
-export const staysInLine = (before, seen, monster, { side, leadMs }) => {
+const staysInLine = (before, seen, monster, { side, leadMs }) => {
   const was = before?.near.find((m) => m.id === monster.id);
   if (!was || seen.now <= before.now) return false;
   const pace = (monster.z - was.z) / (seen.now - before.now);
