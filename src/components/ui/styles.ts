@@ -1,6 +1,6 @@
 import { Platform, StyleSheet } from "react-native";
 import { FOOTER_GAP } from "@/lib/footerClearance";
-import { radius, spacing, fixedColours } from "@/theme";
+import { radius, spacing } from "@/theme";
 import { SEGMENT_FONT } from "./segmentFont";
 
 // A count in a fixed-size badge grows with Dynamic Type only this far; past
@@ -154,7 +154,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  iconBadgeText: { color: fixedColours.onColour, fontSize: 10, fontWeight: "800" },
+  iconBadgeText: { fontSize: 10, fontWeight: "800" },
   field: { gap: 6 },
   input: {
     borderRadius: radius.md,
@@ -333,7 +333,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  segmentBadgeText: { color: fixedColours.onColour, fontSize: 11, fontWeight: "800" },
+  segmentBadgeText: { fontSize: 11, fontWeight: "800" },
   dialogOuter: {
     flex: 1,
     justifyContent: "center",

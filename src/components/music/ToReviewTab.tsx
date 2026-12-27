@@ -12,7 +12,7 @@ import {
   SheetCloseBtn,
 } from "@/components/ui";
 import { usePagedQuery } from "@/hooks/usePagedQuery";
-import { radius, spacing, useAppTheme, fixedColours } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useMutation } from "convex/react";
 import type { MutableRefObject, ReactNode } from "react";
@@ -88,7 +88,7 @@ export const ToReviewTab = ({
         <LoadingState />
       ) : visibleRequests.length === 0 ? (
         <View
-          style={[styles.emptyReview, { backgroundColor: t.inputBackground }]}
+          style={[styles.emptyReview, t.surfaceEdge, { backgroundColor: t.card }]}
         >
           <Ionicons
             name={
@@ -333,8 +333,8 @@ function ReviewCard({
                 { backgroundColor: t.success, opacity: busy ? 0.5 : 1 },
               ]}
             >
-              <Ionicons name="checkmark" size={18} color={fixedColours.onColour} />
-              <Text style={styles.reviewActionText}>Approve</Text>
+              <Ionicons name="checkmark" size={18} color={t.onAccent} />
+              <Text style={[styles.reviewActionText, { color: t.onAccent }]}>Approve</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -346,8 +346,8 @@ function ReviewCard({
                 { backgroundColor: t.danger, opacity: busy ? 0.5 : 1 },
               ]}
             >
-              <Ionicons name="close" size={18} color={fixedColours.onColour} />
-              <Text style={styles.reviewActionText}>Decline</Text>
+              <Ionicons name="close" size={18} color={t.onAccent} />
+              <Text style={[styles.reviewActionText, { color: t.onAccent }]}>Decline</Text>
             </Pressable>
           </View>
         )}
@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingVertical: 12,
   },
-  reviewActionText: { color: fixedColours.onColour, fontWeight: "800", fontSize: 13 },
+  reviewActionText: { fontWeight: "800", fontSize: 13 },
   emptyReview: {
     alignItems: "center",
     gap: 8,

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { earlierDone, onceSummary, replayChains, startsChain, HELD_STEP, heldForTests, testsVerdict, upstreamVerdict, WAIT_STEP } from "./deployChain.mjs";
+import { PUBLISH_STEP } from "./vercelRelease.mjs";
 
 const workflow = (name) => readFileSync(new URL(`../../.github/workflows/${name}`, import.meta.url), "utf8");
 const sha = (c) => c.repeat(40);
@@ -261,6 +262,16 @@ describe("the deploy chain's workflows", () => {
     // convex-deploy.yml is called, not chained, so nothing else starts a prod deploy.
     expect(workflow("convex-deploy.yml")).toMatch(/^ {2}workflow_call:\n/m);
     expect(workflow("convex-deploy.yml")).not.toMatch(/workflow_run/);
+  });
+
+  test("the website deploys once a release, after phones have it, and never from a push", () => {
+    const web = workflow("deploy-web.yml");
+    expect(web).toMatch(/^on:\n {2}workflow_run:\n {4}workflows: \["EAS Update"\]\n {4}types: \[completed\]\n {4}branches: \[main\]\n {2}workflow_dispatch:\n/m);
+    expect(web).toContain("          UPSTREAM_RUN: ${{ github.event.workflow_run.id }}\n          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}\n        run: node scripts/deploy-web-release.mjs\n");
+    expect(workflow("eas-update.yml")).toMatch(/^name: EAS Update\n/);
+    expect(workflow("eas-update.yml")).toContain(`- name: ${PUBLISH_STEP}\n`);
+    expect(web).toMatch(/if: failure\(\)\n[^]*run: node scripts\/chat-notify\.mjs web-release\n/);
+    expect(JSON.parse(readFileSync(new URL("../../vercel.json", import.meta.url), "utf8")).git).toEqual({ deploymentEnabled: false });
   });
 
   test("the older builds get an update only after main's own was published", () => {
