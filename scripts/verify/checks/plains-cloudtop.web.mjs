@@ -23,7 +23,7 @@ const ATTACK_KEY = "Space";
 const ROOMY = { width: 900, height: 700 };
 const PORTRAIT = { width: 390, height: 844 };
 const LANDSCAPE = { width: 844, height: 390 };
-const KINDS = ["cloud-lamb", "sky-ray", "thunderhead"];
+const KINDS = ["cloud-lamb", "sky-ray", "thunderhead", "sky-jelly"];
 const MINI = "big-cloud-lamb";
 
 mkdirSync(OUT, { recursive: true });
@@ -111,7 +111,7 @@ try {
   const minusZ = await upIsMinusZ(page);
   await page.waitForFunction((kinds) => kinds.every((kind) => window.seen.kinds.includes(kind)), KINDS).catch(() => {});
   const { kinds, me: arrived } = await seen(page);
-  await expect(page, `lambs, rays and thunderheads live on The Cloudtop, and its mini boss, nothing else (${kinds.join(", ")})`, KINDS.every((kind) => kinds.includes(kind)) && kinds.every((kind) => [...KINDS, MINI].includes(kind)));
+  await expect(page, `lambs, rays, thunderheads and sky jellies live on The Cloudtop, and its mini boss, nothing else (${kinds.join(", ")})`, KINDS.every((kind) => kinds.includes(kind)) && kinds.every((kind) => [...KINDS, MINI].includes(kind)));
   await page.screenshot({ path: `${OUT}/plains-cloudtop.png` });
 
   await expect(page, "walked to the middle of the cloud", walkTo(page, { x: 0, z: -1 }, minusZ));
@@ -141,5 +141,5 @@ try {
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains cloudtop: lambs, rays and thunderheads live on the cloud, and its gate goes down to The Mountains 1 and back up." : `${failures.length} check(s) failed.`);
+console.log(failures.length === 0 ? "Plains cloudtop: lambs, rays, thunderheads and sky jellies live on the cloud, and its gate goes down to The Mountains 1 and back up." : `${failures.length} check(s) failed.`);
 process.exit(failures.length === 0 ? 0 : 1);

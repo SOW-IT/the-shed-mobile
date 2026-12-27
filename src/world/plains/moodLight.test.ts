@@ -163,6 +163,10 @@ describe("what must be read on a lit map", () => {
   const readAgain = "run `node scripts/plains-mood.mjs` and commit scripts/lib/plainsMoodGrounds.json";
   const measured = JSON.parse(readFileSync(new URL("../../../scripts/lib/plainsMoodGrounds.json", import.meta.url), "utf8")) as Record<string, { picture: string; darkToLight: number[][]; thickest?: number }>;
 
+  it.each(Object.keys(measured))("what was measured of %s is of the picture there now", (name) => {
+    expect(createHash("sha256").update(readFileSync(new URL(`../../../assets/images/plains/mood/${name}.webp`, import.meta.url))).digest("hex"), readAgain).toBe(measured[name].picture);
+  });
+
   const warnersOn = (map: PlainsMap) => mapMonsterKinds(map).filter((kind) => MONSTERS[kind].move !== undefined || MONSTERS[kind].moves !== undefined);
   const outlinedOn = (map: PlainsMap) => warnersOn(map).filter((kind) => !inPlainRed(kind));
   const groundOf = (map: PlainsMap) => `field-${map.replace(/(\d)$/, "-$1")}`;
