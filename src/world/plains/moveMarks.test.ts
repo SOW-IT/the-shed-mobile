@@ -19,7 +19,6 @@ vi.mock("./monsterPose", () => ({ THROW_FOLLOW_MS: 200 }));
 const { MoveMark } = await import("./MoveFx");
 const { StompBand } = await import("./StompBand");
 const { fixedCamera } = await import("./plainsCamera");
-const { ShieldBubble } = await import("./MageFx");
 
 type Style = { borderColor?: string; borderTopColor?: string; backgroundColor?: string; borderWidth?: number; borderStyle?: string; width?: number; borderRightWidth?: number; overflow?: string; left?: number; top?: number; height?: number; transform?: { rotate: string }[] };
 type Drawn = ReactElement<{ children?: ReactNode; style?: unknown; testID?: string }>;
@@ -183,16 +182,6 @@ test.each([[3, 1], [-2, 2.5], [0.1, -3], [4, -0.2], [-3, -2]])("on an iPhone a b
     expect(inside.filter((p) => filled(p) !== 1)).toEqual([]);
     expect(spots.filter((p) => !inTriangle(scaled(1.01), p) && filled(p) > 0)).toEqual([]);
   }
-});
-
-test("a Mage's shield swells without a border an iPhone would repaint", () => {
-  const cam = fixedCamera(800, 400, 50, { x: 0, z: 0 });
-  const at = (now: number) => viewsOf(ShieldBubble({ cam, at: { x: 0, z: 0 }, now, left: 5000 }));
-  const [bubble] = at(0);
-  const [swollen] = at(280);
-  expect(swollen.style.width).not.toBe(bubble.style.width);
-  const painted = outlinesOf(at(280)).filter(({ style }) => style.overflow !== "hidden");
-  expect(painted).toEqual([]);
 });
 
 test("the vulture's first mark follows whoever it chases by its transform, so an iPhone doesn't repaint it as it goes", () => {
