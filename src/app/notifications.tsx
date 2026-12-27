@@ -140,7 +140,7 @@ export default function NotificationsScreen() {
           <Txt style={{ fontWeight: isUnread ? "800" : "600" }}>{n.title}</Txt>
           {n.body ? (
             <Text numberOfLines={2} style={[typography.caption, { color: t.muted }]}>
-              {n.body}
+              {n.body.replace(/\s+/g, " ")}
             </Text>
           ) : null}
           <Text style={[typography.caption, { color: t.faint }]}>{compactAgo(n.at)}</Text>
