@@ -192,5 +192,10 @@ test("the vulture's first mark follows whoever it chases by its transform, so an
   };
   const [{ transform: before, ...still }, { transform: after, ...same }] = [markAt(0), markAt(1)];
   expect(same).toEqual(still);
-  expect(after).not.toEqual(before);
+  const cornerAt = (x: number) => {
+    const middle = cam.project([x, 0, 1]);
+    return [{ translateX: middle.x - (still.width ?? 0) / 2 }, { translateY: middle.y - (still.height ?? 0) / 2 }];
+  };
+  expect(before).toEqual(cornerAt(0));
+  expect(after).toEqual(cornerAt(1));
 });
