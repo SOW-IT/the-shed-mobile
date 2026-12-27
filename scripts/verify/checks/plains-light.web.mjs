@@ -86,10 +86,12 @@ const look = async ({ map, field, dusk }) => {
     field: document.querySelector('[data-testid="plains-field-art"] img').src,
     plates: [...document.querySelectorAll('[data-testid="plains-world"] *')].filter((node) => node.childElementCount === 0 && /^Lv\. \d+$/.test(node.textContent)).map((node) => getComputedStyle(node).backgroundColor),
     air: ["near", "far"].map((layer) => document.querySelectorAll(`[data-testid="plains-air-${layer}"]`).length),
+    keepers: [...document.querySelectorAll('[data-testid^="plains-keeper-"]:not([data-testid^="plains-keeper-body-"])')].map((keeper) => [...keeper.children].some((part) => getComputedStyle(part).filter.startsWith("drop-shadow"))),
   }));
   expect(`${map} is drawn on its lit ground (${seen.field})`, seen.field.includes(field) && seen.field.includes(".webp"));
   expect(`${map} shows its monsters' levels`, seen.plates.length > 0);
   expect(`${map}'s levels have ${dusk ? "a plate" : "no plate"} behind them (${[...new Set(seen.plates)]})`, seen.plates.every((plate) => (plate !== NO_PLATE) === dusk));
+  expect(`${map}'s shop keeper has the light on their edge`, seen.keepers.every(Boolean) && (map !== "outpost" || seen.keepers.length === 1));
   expect(`${map} has something in its air behind and in front of the fight (${seen.air})`, seen.air.every((layers) => layers === 1));
   expect(`${map}'s far air is as deep as the light on its ground, under the attack warnings (${seen.depths})`, seen.depths[0] < 0 && seen.depths[0] === seen.depths[1]);
   await context.close();
