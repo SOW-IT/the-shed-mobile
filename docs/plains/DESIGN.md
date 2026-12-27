@@ -4178,8 +4178,8 @@ With every area lit an Android update came to 978 files, over the 975 CI allows.
 - **A spell is a light in the dark.** The six brightest join the crystals, the carried lights and the puddles
   (`spellLightsOf`, `caveLight.ts`), so what stands near a Fireball shows, with its name. Only the drawing changes: the room
   decides who hits whom as before.
-- **The Crystal Spider's lights out** halves how far spells light the dark, as it does the light you carry (`DIMMED_SHARE`), or an
-  ultimate would undo it.
+- **The Crystal Spider's lights out** halves how far spells light the ground, the monsters and the dark, as it does the light you carry
+  (`DIMMED_SHARE`, in `mapLights`), or an ultimate would undo it.
 - **A gate lights nobody here.** On the other lit maps its glow is painted on the ground, and it lights who stands by it. These grounds
   have no such glow (`mapLights`, `lighting.ts`).
 - **The Lantern Camp is not dark** (its lanterns are painted), so there a spell only glows on the ground.

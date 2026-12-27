@@ -44,7 +44,7 @@ export const useDark = (field: DarkField | null, calm: boolean, soft = !calm, mo
   return useMemo(() => {
     if (!field) return null;
     const { ground, cast, reach } = CAVE_LIGHT[caveLight];
-    const spells = mood && !mood.calm ? perFrame((view: FieldView) => spellLightsOf(mood.lights(view), view)) : null;
+    const spells = mood && !mood.calm ? perFrame((view: FieldView) => spellLightsOf(mood.lights(view))) : null;
     const fresh = perFrame((view: FieldView) => lightsOf(field, view, reach, calm, spells?.(view)));
     let held: { step: number; lights: Light[] } | null = null;
     const lights = (view: FieldView) => {

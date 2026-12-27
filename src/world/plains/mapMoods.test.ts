@@ -19,7 +19,7 @@ vi.hoisted(() => {
 vi.mock("@shared/plains", () => import("../../../shared/plains"));
 
 const { litMonster, MAP_MOODS } = await import("./mapMoods");
-const { lightingOf, snowShare } = await import("./lighting");
+const { lightingOf, mapLights, snowShare } = await import("./lighting");
 const { FIELD_ART, MONSTER_ART, TREE_ART } = await import("./plainsArt");
 
 type Baked = Record<string, { prefix: string; fields: object; unpainted?: string[]; standing: string[]; dying: string[]; trees: string[]; air: string | null }>;
@@ -132,6 +132,21 @@ it("lets a gate light who stands by it only where its glow is painted on the gro
   };
   for (const map of ["caverns1", "caverns2", "caverns3", "caverns4"] as const) expect(byGate(map), map).toEqual([null, null]);
   for (const glow of byGate("desert1")) expect(glow).not.toBeNull();
+});
+
+it("halves how far every spell lights while the Crystal Spider's lights out dims you, on the ground, on the monsters and in the dark", () => {
+  const mood = MAP_MOODS.caverns4;
+  if (!mood) throw new Error("The Caverns 4 has lost its light");
+  const fight = crowdView(3700, true, "caverns4", true);
+  const dimmed = (dimmedUntil: number | undefined) => ({ ...fight, me: { ...fight.me, dimmedUntil } });
+  const reaches = (view: typeof fight) => mapLights("caverns4", mood, view, false).map((light) => light.reach);
+  const full = reaches(dimmed(undefined));
+  expect(full.length).toBeGreaterThan(0);
+  expect(reaches(dimmed(fight.now + 1))).toEqual(full.map((reach) => reach / 2));
+  expect(reaches(dimmed(fight.now))).toEqual(full);
+  const { lights, pools } = lightingOf("caverns4", mood, dimmed(fight.now + 1), false);
+  expect(lights.map((light) => light.reach)).toEqual(full.map((reach) => reach / 2));
+  expect(pools.flatMap((pool) => (pool ? [pool.reach] : [])).every((reach) => full.includes(reach * 2))).toBe(true);
 });
 
 it("lights a mini boss's edge as it does its monster's", () => {

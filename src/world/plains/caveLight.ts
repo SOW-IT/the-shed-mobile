@@ -1,5 +1,5 @@
 import type { ImageSourcePropType } from "react-native";
-import { CAVE_REACH, caveOf, DIMMED_SHARE, MONSTERS, ownLightShare, PLAINS, PUDDLE_MS, type PlainsMap, type treesOf } from "../../../shared/plains";
+import { CAVE_REACH, caveOf, MONSTERS, ownLightShare, PLAINS, PUDDLE_MS, type PlainsMap, type treesOf } from "../../../shared/plains";
 import type { WorldSettingValue } from "../settings";
 import type { MoodLight } from "./moodLight";
 import type { FieldView } from "./usePlainsRoom";
@@ -76,10 +76,7 @@ export const lightsOf = (field: DarkField, view: FieldView, reach: number, calm:
 };
 
 export const SPELL_LIGHTS = 6;
-export const spellLightsOf = (lights: readonly MoodLight[], { me, now }: Pick<FieldView, "me" | "now">): Light[] => {
-  const share = me.dimmedUntil !== undefined && now < me.dimmedUntil ? DIMMED_SHARE : 1;
-  return lights.filter((light) => !light.painted).slice(0, SPELL_LIGHTS).map(({ x, z, reach, glow }) => ({ x, z, reach: reach * share, glow: Math.min(1, glow) }));
-};
+export const spellLightsOf = (lights: readonly MoodLight[]): Light[] => lights.filter((light) => !light.painted).slice(0, SPELL_LIGHTS).map(({ x, z, reach, glow }) => ({ x, z, reach, glow: Math.min(1, glow) }));
 
 const ALWAYS = Number.POSITIVE_INFINITY;
 
