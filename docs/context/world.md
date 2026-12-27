@@ -348,8 +348,8 @@ Mountains 3's far gate (into The Desert 1's branch gate): The Desert
 1 (Lv. 47-52, scorpions whose sting poisons, sand worms that burrow and
 tumbleweeds that roll at you), The Desert 2 (Lv. 52-57, sand worms, vultures
 that circle and dive, and prickly pears that throw their fruit) and The Desert 3
-(Lv. 57-62, vultures, sand worms and dust devils that dart at you), each reached through the far
-portal of the one before. The Sand Wyrm is The Desert 3's boss. Cacti stand
+(Lv. 57-62, vultures, sand worms and dust devils that dart at you), each reached
+through the far portal of the one before. The Sand Wyrm is The Desert 3's boss. Cacti stand
 where other fields have trees.
 _Avoid_: dunes, wasteland, sands
 

@@ -94,7 +94,7 @@ describe("a monster for Lv. 50, 54, 55, 59, 62 and 65", () => {
     const gaits = NEW.map(({ kind }) => MONSTERS[kind].gait);
     expect(new Set(gaits).size).toBe(NEW.length);
     for (const [kind, spec] of Object.entries(MONSTERS)) if (!NEW.some((one) => one.kind === kind)) expect(gaits).not.toContain(spec.gait);
-    expect(gaits.map(tiltsForward)).toEqual([true, false, false, false, false, true]);
+    expect(gaits.map(tiltsForward)).toEqual([true, false, true, false, false, true]);
     for (const { kind } of NEW) {
       const samples = Array.from({ length: (PERIODS[kind] ?? 0) * 4 }, (_, i) => gaitPace(kind, 0, i));
       expect(samples.reduce((a, b) => a + b, 0) / samples.length, kind).toBeCloseTo(1, 2);
@@ -112,7 +112,7 @@ describe("a monster for Lv. 50, 54, 55, 59, 62 and 65", () => {
     expect([gaitPace("tumbleweed", 0, at(1600, 0.8)), gaitLift("tumbleweed", 0, at(1600, 0.8)), gaitTilt("tumbleweed", 0, at(1600, 0.8))]).toEqual([0, 0, 0]);
   });
 
-  test("the glowcap glides with its cap bobbing twice, swaying back and then forward, then stands", () => {
+  test("the glowcap glides with its cap bobbing twice, swaying one way and then the other, then stands", () => {
     const lifts = range("glowcap", 2000, 0, 0.5, gaitLift);
     const peaks = lifts.filter((lift, i) => i > 0 && i < lifts.length - 1 && lift > 0.6 && lift >= lifts[i - 1] && lift > lifts[i + 1]);
     expect(peaks).toHaveLength(2);
@@ -291,8 +291,10 @@ describe("how many there are", () => {
     for (const level of [firstLevel(map), PLAINS[map].recommended[1] ?? 0]) expect(sharesFor(map, [level])).toEqual(mix);
   });
 
-  test("one person gets at most two more than before, The Desert 2 and The Caverns 3 none", () => {
+  test("one person gets one more than before on four maps, and as many on The Desert 2 and The Caverns 3", () => {
+    const before = [8, 7, 7, 6, 6, 7];
     expect(MAPS.map((map) => monstersFor(map, 1))).toEqual([9, 8, 7, 6, 7, 8]);
+    expect(MAPS.map((map, i) => monstersFor(map, 1) - before[i])).toEqual([1, 1, 0, 0, 1, 1]);
     expect(MAPS.map((map) => PLAINS[map].alone)).toEqual([9, 8, undefined, undefined, 7, 8]);
   });
 

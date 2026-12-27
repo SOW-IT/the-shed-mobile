@@ -2313,7 +2313,7 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number, dar
   const flown = clock ? (clock.kind === "throw" && clock.flown * clock.flightMs >= THROW_FOLLOW_MS ? 1 : clock.flown) : null;
   const posing = stomp !== null || (windup !== null && (windup < 1 || (flown !== null && flown < 1)));
   const lift = aloft || posing || (stillWhenIdle && !monster.moving) ? 0 : gaitLift(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS));
-  const tilt = !posing && monster.moving ? gaitTilt(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS)) : 0;
+  const tilt = !posing && (monster.moving || spec.gait === "whirl") ? gaitTilt(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS)) : 0;
   const glide = !posing && (spec.gait === "glide" || spec.gait === "slither") && monster.moving ? Math.abs(Math.sin(tick / (spec.gait === "slither" ? 90 : 140) + monster.id)) * 0.04 : 0;
   const ring = view.me.lockedOn === monster.id ? 1 + Math.sin(tick / 160) * 0.04 : 1;
   const windingUp = monster.move !== undefined && monster.move !== null && windup !== null && windup < 1;

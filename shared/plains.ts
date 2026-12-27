@@ -2574,7 +2574,7 @@ export const gaitTilt = (kind: MonsterKind, id: number, now: number) => {
 export const facesCamera = (kind: MonsterKind) => MONSTERS[kind].gait === "scuttle";
 export const tiltsForward = (gait: string) => {
   "worklet";
-  return gait === "tumble" || gait === "spring" || gait === "pogo" || gait === "slide" || gait === "heave" || gait === "lollop" || gait === "totter" || gait === "drift" || gait === "creep";
+  return gait === "tumble" || gait === "spring" || gait === "pogo" || gait === "slide" || gait === "heave" || gait === "lollop" || gait === "totter" || gait === "drift" || gait === "creep" || gait === "plod";
 };
 
 export const SPOILS: Record<SpoilId, { name: string }> = {

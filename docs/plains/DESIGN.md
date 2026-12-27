@@ -3426,11 +3426,11 @@ EXP is before `killExpShare`, as in `monsterExp`.
   you. The stalagmite springs onto where you stand (a ring of 1), then stands 1 s. Walking aside as the mark shows dodges
   each one (tested).
 - **Walks**, each new: the tumbleweed rolls on in two bounces, leaning into them, then rests; the glowcap glides with its
-  cap bobbing twice, swaying back and forward, then stands; the prickly pear heaves itself up slowly leaning back, drops
+  cap bobbing twice, swaying one way and the other, then stands; the prickly pear heaves itself up slowly leaning back, drops
   and shudders; the quartz tortoise trundles on four short steps, rocking side to side; the dust devil sways and hovers
   without stopping, as fast standing as moving (it is the one of the six that doesn't stand still when idle); the
-  stalagmite scrapes forward in four little shuffles. The tumbleweed and the stalagmite lean the way they go
-  (`tiltsForward`). Each averages its own speed.
+  stalagmite scrapes forward in four little shuffles. The tumbleweed and the stalagmite lean the way they go,
+  and the prickly pear leans back from it (`tiltsForward`). Each averages its own speed.
 - **Where**: the old kinds are listed as they were (four and two, or three, two and one), the new one once, so the old
   kinds keep their weights to each other.
 - **For one person** (`alone`, as #1211 and #1217): The Desert 1 holds 9 (was 8): 5 scorpions and 3 sand worms as

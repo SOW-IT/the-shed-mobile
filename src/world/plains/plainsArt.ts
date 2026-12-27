@@ -246,6 +246,7 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     dying: require("../../../assets/images/plains/glowcap-dying.png") as ImageSourcePropType,
     aspect: 1,
     width: 1.2,
+    eyes: { x: 0.35, y: 0.62, gap: 0.08 },
   },
   "prickly-pear": {
     source: require("../../../assets/images/plains/prickly-pear.png") as ImageSourcePropType,
@@ -258,6 +259,7 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     dying: require("../../../assets/images/plains/quartz-tortoise-dying.png") as ImageSourcePropType,
     aspect: 1,
     width: 1.35,
+    eyes: { x: 0.16, y: 0.51, gap: 0.087 },
   },
   "dust-devil": {
     source: require("../../../assets/images/plains/dust-devil.png") as ImageSourcePropType,
@@ -270,6 +272,7 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     dying: require("../../../assets/images/plains/stalagmite-dying.png") as ImageSourcePropType,
     aspect: 1,
     width: 1.3,
+    eyes: { x: 0.435, y: 0.49, gap: 0.075 },
   },
   thistle: {
     source: require("../../../assets/images/plains/thistle.png") as ImageSourcePropType,
