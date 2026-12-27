@@ -232,7 +232,7 @@ describe("phones from before them", () => {
     expect(MONSTER_SET).toBeGreaterThanOrEqual(4);
     expect(NEW.map(({ kind }) => monsterSetOf(kind))).toEqual([4, 4, 4]);
     for (const set of [0, 1, 2, 3]) expect(unseenBy(OLD, true, true, set)).toEqual(expect.arrayContaining(NEW.map(({ kind }) => kind)));
-    expect(unseenBy(OLD, true, true, 3).filter((kind) => monsterSetOf(kind) === 4)).toEqual(NEW.map(({ kind }) => kind));
+    expect(unseenBy(OLD, true, true, 3).filter((kind) => monsterSetOf(kind) <= 4)).toEqual(NEW.map(({ kind }) => kind));
     expect(unseenBy(OLD, true, true, MONSTER_SET)).toEqual([]);
   });
 
