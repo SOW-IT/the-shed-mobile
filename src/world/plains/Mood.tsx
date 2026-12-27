@@ -9,7 +9,7 @@ import { gatedFrames, newFrames, perFrame, sameEntries, useFrame, type Frames } 
 import { Loop, useLoopClock, type LoopTime } from "./Loop";
 import { loopSteps } from "./loopSteps";
 import { lightingOf, type Lighting } from "./lighting";
-import { drawnBody, lastCome, pictureLoader, picturesOf } from "./litBodies";
+import { sheetStyle } from "./litSheets";
 import { litMonster, MAP_MOODS, type MapMood, type MoodArt } from "./mapMoods";
 import { hazeAt, leftAfter, litBy, mostCut, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, steadyEdge, type Cut, type LitEdge, type MoodTint } from "./moodLight";
 import { TILT, type PlainsCamera } from "./plainsCamera";
@@ -97,49 +97,12 @@ const SLOTS = POOL_TINTS.map((_, n) => n);
 /** A monster's own pictures on a lit map, or undefined for one drawn as on any map. */
 export const moodArtOf = (mood: Mood | null, kind: MonsterKind) => (mood ? litMonster(mood.art, kind) : undefined);
 
-/** A monster's picture with the low sun on its edge, or null for one drawn as on any map. */
-export const moodPicture = (mood: Mood | null, kind: MonsterKind, { right, flying, dying }: { right: boolean; flying: boolean; dying: boolean }) => {
-  const art = moodArtOf(mood, kind);
-  if (!art) return null;
-  if (dying) return art.dying;
-  return ((flying ? art.flying : undefined) ?? art.standing).sun[pictureSide(-1, right)];
-};
+type Seen = { right: boolean; flying: boolean; dying?: boolean };
 
-/** Kept, so the browser doesn't drop one before it is first drawn. */
-const heldPictures: HTMLImageElement[] = [];
-const bodies = pictureLoader((picture: ImageSourcePropType) => {
-  const image = new window.Image();
-  heldPictures.push(image);
-  image.src = Asset.fromModule(picture as number).uri;
-  return image.decode();
-});
-
-/**
- * A monster's body on a lit map, whose two sides are two pictures. The web's `Image` draws nothing while a new picture
- * loads, so a monster was gone for a moment the first time it turned round. There, all of a monster's pictures are asked
- * for as it appears, and it keeps the last one until the next has come. An iPhone's `Image` keeps the last one by itself.
- */
-export const useLitBody = (art: MoodArt | undefined, wanted: ImageSourcePropType) => {
-  const [last, setLast] = useState(wanted);
-  const waits = Platform.OS === "web" && art !== undefined;
-  // Followed at each change, not only when one loads: a bird that turned and then took off kept the side from before it turned.
-  const shown = waits ? lastCome(wanted, last, bodies.has) : last;
-  if (shown !== last) setLast(shown);
-  useEffect(() => {
-    if (waits) for (const picture of picturesOf(art)) void bodies.load(picture);
-  }, [waits, art]);
-  useEffect(() => {
-    if (!waits || shown === wanted) return;
-    let here = true;
-    void bodies.load(wanted).then(() => {
-      if (here) setLast(wanted);
-    });
-    return () => {
-      here = false;
-    };
-  }, [waits, wanted, shown]);
-  return waits ? drawnBody(wanted, shown, bodies.has) : wanted;
-};
+/** A monster's body with the low sun on its edge, in a view its size that cuts off the rest of its sheet. */
+export const LitBody = ({ art, right, flying, dying = false }: Seen & { art: MoodArt }) => (
+  <Image source={art.body} resizeMode="stretch" style={sheetStyle("body", art.flies ?? false, { pose: dying ? "dying" : flying ? "flying" : "standing", side: pictureSide(-1, right) })} />
+);
 
 const EDGE_GLOW = 0.85;
 
@@ -148,24 +111,16 @@ const EDGE_GLOW = 0.85;
  * picture either on or off: moving one of its own for each of a crowd took 6 frames a second off an iPhone, and fading
  * one 2.
  */
-export const MonsterLight = memo(function MonsterLight({ mood, id, art, right, flying }: { mood: Mood; id: number; art: MoodArt; right: boolean; flying: boolean }) {
+export const MonsterLight = memo(function MonsterLight({ mood, id, art, right, flying }: Omit<Seen, "dying"> & { mood: Mood; id: number; art: MoodArt }) {
   const steady = useMemo(() => steadyEdge(), []);
   const lit = useFrame<FieldView, LitEdge | null>(mood.slowFrames, (view) => (view ? steady(mood.lighting(view).monsters.get(id) ?? null, view.now) : null));
   const [tint, setTint] = useState<MoodTint | null>(null);
   if (lit && lit.tint !== tint) setTint(lit.tint);
   if (tint === null) return null;
-  const masks = ((flying ? art.flying : undefined) ?? art.standing).lit;
-  const shown = lit ? pictureSide(lit.side, right) : null;
-  return (
-    <>
-      {SIDES.map((side) => (
-        <Silhouette key={side} source={masks[side]} colour={colours.moodTints[tint]} style={[styles.fill, side === shown ? styles.lit : styles.unlit]} testID={side === shown ? "plains-mood-lit" : undefined} />
-      ))}
-    </>
-  );
+  const { flies = false, edge } = art;
+  const place = sheetStyle("edge", flies, { pose: flying ? "flying" : "standing", side: pictureSide(lit?.side ?? -1, right) });
+  return <Silhouette source={edge} colour={colours.moodTints[tint]} style={[place, lit ? styles.lit : styles.unlit]} testID={lit ? "plains-mood-lit" : undefined} />;
 });
-
-const SIDES = ["left", "right"] as const;
 
 /** A picture's shape in one colour. The web's `Image` loads each new picture through a few renders and colours it with a filter, painted again whenever anything moves over it, so there it is a plain box cut to the shape. */
 const Silhouette = ({ source, colour, style, testID }: { source: ImageSourcePropType; colour: string; style: StyleProp<ImageStyle>; testID?: string }) => {
@@ -263,7 +218,6 @@ export const MoodAir = memo(function MoodAir({ air, shift, time, width, height, 
 
 const styles = StyleSheet.create({
   at: { position: "absolute" },
-  fill: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
   lit: { opacity: EDGE_GLOW },
   unlit: { opacity: 0 },
   over: { position: "absolute", left: 0, top: 0 },

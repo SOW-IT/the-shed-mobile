@@ -6,10 +6,8 @@ import { AREA_MOODS } from "./areaMoods";
 import type { MoodTint } from "./moodLight";
 
 type Picture = ImageSourcePropType;
-type Sides = { left: Picture; right: Picture };
-/** `sun`: the picture with the map's sun on that side of it. `lit`: a white mask of where a light on that side falls. */
-type MoodPose = { sun: Sides; lit: Sides };
-export type MoodArt = { standing: MoodPose; flying?: MoodPose; dying: Picture };
+/** A monster's two sheets (`litSheets.ts`): its body with the map's sun on it, and white shapes of where a light falls. `flies`: whether they hold it in the air too. */
+export type MoodArt = { body: Picture; edge: Picture; flies?: boolean };
 
 /** How fast a layer of the air blows right and down, in px a second (both above 0), and how far it sways as it goes. */
 type Wind = { x: number; y: number; sway: number };
@@ -65,45 +63,11 @@ const SNOWY_DUSK: Look = {
 };
 
 const MOUNTAIN_MONSTERS: MapMood["monsters"] = {
-  eagle: {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/eagle-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/eagle-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/eagle-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/eagle-lit-right.webp") as ImageSourcePropType },
-    },
-    flying: {
-      sun: { left: require("../../../assets/images/plains/mood/eagle-flying-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/eagle-flying-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/eagle-flying-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/eagle-flying-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/eagle-dying.webp") as ImageSourcePropType,
-  },
-  yeti: {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/yeti-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/yeti-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/yeti-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/yeti-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/yeti-dying.webp") as ImageSourcePropType,
-  },
-  "great-yeti": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/great-yeti-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/great-yeti-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/great-yeti-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/great-yeti-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/great-yeti-dying.webp") as ImageSourcePropType,
-  },
-  "snow-penguin": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/snow-penguin-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/snow-penguin-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/snow-penguin-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/snow-penguin-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/snow-penguin-dying.webp") as ImageSourcePropType,
-  },
-  snowman: {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/snowman-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/snowman-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/snowman-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/snowman-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/snowman-dying.webp") as ImageSourcePropType,
-  },
+  eagle: { body: require("../../../assets/images/plains/mood/eagle-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/eagle-edge.webp") as ImageSourcePropType, flies: true },
+  yeti: { body: require("../../../assets/images/plains/mood/yeti-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/yeti-edge.webp") as ImageSourcePropType },
+  "great-yeti": { body: require("../../../assets/images/plains/mood/great-yeti-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/great-yeti-edge.webp") as ImageSourcePropType },
+  "snow-penguin": { body: require("../../../assets/images/plains/mood/snow-penguin-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/snow-penguin-edge.webp") as ImageSourcePropType },
+  snowman: { body: require("../../../assets/images/plains/mood/snowman-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/snowman-edge.webp") as ImageSourcePropType },
 };
 
 const GOLDEN_AFTERNOON: Look = {
@@ -126,69 +90,15 @@ const GOLDEN_AFTERNOON: Look = {
 };
 
 const PLAINS_MONSTERS: MapMood["monsters"] = {
-  "green-snail": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/golden-green-snail-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/golden-green-snail-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/golden-green-snail-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/golden-green-snail-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/golden-green-snail-dying.webp") as ImageSourcePropType,
-  },
-  "blue-snail": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/golden-blue-snail-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/golden-blue-snail-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/golden-blue-snail-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/golden-blue-snail-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/golden-blue-snail-dying.webp") as ImageSourcePropType,
-  },
-  "red-snail": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/golden-red-snail-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/golden-red-snail-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/golden-red-snail-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/golden-red-snail-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/golden-red-snail-dying.webp") as ImageSourcePropType,
-  },
-  stump: {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/golden-stump-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/golden-stump-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/golden-stump-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/golden-stump-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/golden-stump-dying.webp") as ImageSourcePropType,
-  },
-  "giant-snail": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/golden-giant-snail-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/golden-giant-snail-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/golden-giant-snail-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/golden-giant-snail-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/golden-giant-snail-dying.webp") as ImageSourcePropType,
-  },
-  sprout: {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/golden-sprout-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/golden-sprout-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/golden-sprout-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/golden-sprout-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/golden-sprout-dying.webp") as ImageSourcePropType,
-  },
-  ladybug: {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/golden-ladybug-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/golden-ladybug-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/golden-ladybug-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/golden-ladybug-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/golden-ladybug-dying.webp") as ImageSourcePropType,
-  },
-  hedgehog: {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/golden-hedgehog-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/golden-hedgehog-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/golden-hedgehog-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/golden-hedgehog-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/golden-hedgehog-dying.webp") as ImageSourcePropType,
-  },
-  "leaf-pile": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/golden-leaf-pile-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/golden-leaf-pile-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/golden-leaf-pile-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/golden-leaf-pile-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/golden-leaf-pile-dying.webp") as ImageSourcePropType,
-  },
+  "green-snail": { body: require("../../../assets/images/plains/mood/golden-green-snail-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/green-snail-edge.webp") as ImageSourcePropType },
+  "blue-snail": { body: require("../../../assets/images/plains/mood/golden-blue-snail-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/blue-snail-edge.webp") as ImageSourcePropType },
+  "red-snail": { body: require("../../../assets/images/plains/mood/golden-red-snail-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/red-snail-edge.webp") as ImageSourcePropType },
+  stump: { body: require("../../../assets/images/plains/mood/golden-stump-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/stump-edge.webp") as ImageSourcePropType },
+  "giant-snail": { body: require("../../../assets/images/plains/mood/golden-giant-snail-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/giant-snail-edge.webp") as ImageSourcePropType },
+  sprout: { body: require("../../../assets/images/plains/mood/golden-sprout-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/sprout-edge.webp") as ImageSourcePropType },
+  ladybug: { body: require("../../../assets/images/plains/mood/golden-ladybug-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/ladybug-edge.webp") as ImageSourcePropType },
+  hedgehog: { body: require("../../../assets/images/plains/mood/golden-hedgehog-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/hedgehog-edge.webp") as ImageSourcePropType },
+  "leaf-pile": { body: require("../../../assets/images/plains/mood/golden-leaf-pile-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/leaf-pile-edge.webp") as ImageSourcePropType },
 };
 
 // The Blossom Terraces: morning, afternoon, evening and night as you climb.
@@ -280,99 +190,27 @@ const LANTERN_NIGHT: Look = {
 };
 
 const SPRING_MONSTERS: MapMood["monsters"] = {
-  "blossom-hare": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/terraces1-blossom-hare-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces1-blossom-hare-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/terraces1-blossom-hare-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces1-blossom-hare-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/terraces1-blossom-hare-dying.webp") as ImageSourcePropType,
-  },
-  "stray-kite": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/terraces1-stray-kite-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces1-stray-kite-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/terraces1-stray-kite-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces1-stray-kite-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/terraces1-stray-kite-dying.webp") as ImageSourcePropType,
-  },
+  "blossom-hare": { body: require("../../../assets/images/plains/mood/terraces1-blossom-hare-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/blossom-hare-edge.webp") as ImageSourcePropType },
+  "stray-kite": { body: require("../../../assets/images/plains/mood/terraces1-stray-kite-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/stray-kite-edge.webp") as ImageSourcePropType },
 };
 
 const AFTERNOON_MONSTERS: MapMood["monsters"] = {
-  "lantern-keeper": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/terraces2-lantern-keeper-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces2-lantern-keeper-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/terraces2-lantern-keeper-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces2-lantern-keeper-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/terraces2-lantern-keeper-dying.webp") as ImageSourcePropType,
-  },
-  "stray-kite": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/terraces2-stray-kite-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces2-stray-kite-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/terraces2-stray-kite-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces2-stray-kite-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/terraces2-stray-kite-dying.webp") as ImageSourcePropType,
-  },
-  "drum-panda": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/terraces2-drum-panda-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces2-drum-panda-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/terraces2-drum-panda-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces2-drum-panda-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/terraces2-drum-panda-dying.webp") as ImageSourcePropType,
-  },
+  "lantern-keeper": { body: require("../../../assets/images/plains/mood/terraces2-lantern-keeper-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/lantern-keeper-edge.webp") as ImageSourcePropType },
+  "stray-kite": { body: require("../../../assets/images/plains/mood/terraces2-stray-kite-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/stray-kite-edge.webp") as ImageSourcePropType },
+  "drum-panda": { body: require("../../../assets/images/plains/mood/terraces2-drum-panda-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/drum-panda-edge.webp") as ImageSourcePropType },
 };
 
 const EVENING_MONSTERS: MapMood["monsters"] = {
-  "drum-panda": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/terraces3-drum-panda-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces3-drum-panda-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/terraces3-drum-panda-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces3-drum-panda-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/terraces3-drum-panda-dying.webp") as ImageSourcePropType,
-  },
-  "tile-gecko": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/terraces3-tile-gecko-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces3-tile-gecko-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/terraces3-tile-gecko-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces3-tile-gecko-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/terraces3-tile-gecko-dying.webp") as ImageSourcePropType,
-  },
-  "paper-parasol": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/terraces3-paper-parasol-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces3-paper-parasol-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/terraces3-paper-parasol-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces3-paper-parasol-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/terraces3-paper-parasol-dying.webp") as ImageSourcePropType,
-  },
+  "drum-panda": { body: require("../../../assets/images/plains/mood/terraces3-drum-panda-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/drum-panda-edge.webp") as ImageSourcePropType },
+  "tile-gecko": { body: require("../../../assets/images/plains/mood/terraces3-tile-gecko-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/tile-gecko-edge.webp") as ImageSourcePropType },
+  "paper-parasol": { body: require("../../../assets/images/plains/mood/terraces3-paper-parasol-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/paper-parasol-edge.webp") as ImageSourcePropType },
 };
 
 const NIGHT_MONSTERS: MapMood["monsters"] = {
-  "petal-mantis": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/terraces4-petal-mantis-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces4-petal-mantis-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/terraces4-petal-mantis-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces4-petal-mantis-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/terraces4-petal-mantis-dying.webp") as ImageSourcePropType,
-  },
-  "tile-gecko": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/terraces4-tile-gecko-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces4-tile-gecko-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/terraces4-tile-gecko-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces4-tile-gecko-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/terraces4-tile-gecko-dying.webp") as ImageSourcePropType,
-  },
-  "paper-dragon": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/terraces4-paper-dragon-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces4-paper-dragon-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/terraces4-paper-dragon-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces4-paper-dragon-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/terraces4-paper-dragon-dying.webp") as ImageSourcePropType,
-  },
-  dango: {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/terraces4-dango-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces4-dango-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/terraces4-dango-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/terraces4-dango-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/terraces4-dango-dying.webp") as ImageSourcePropType,
-  },
+  "petal-mantis": { body: require("../../../assets/images/plains/mood/terraces4-petal-mantis-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/petal-mantis-edge.webp") as ImageSourcePropType },
+  "tile-gecko": { body: require("../../../assets/images/plains/mood/terraces4-tile-gecko-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/tile-gecko-edge.webp") as ImageSourcePropType },
+  "paper-dragon": { body: require("../../../assets/images/plains/mood/terraces4-paper-dragon-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/paper-dragon-edge.webp") as ImageSourcePropType },
+  dango: { body: require("../../../assets/images/plains/mood/terraces4-dango-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/dango-edge.webp") as ImageSourcePropType },
 };
 
 /** The maps that are lit. To light another: bake its pictures, and add it here. */
