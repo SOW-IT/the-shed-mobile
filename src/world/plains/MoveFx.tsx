@@ -142,15 +142,17 @@ const FlyerWarning = ({ kind, r, k, fill }: { kind: MonsterKind; r: number; k: n
 /** The rim of a bird's circle at dusk (`dusk` in mapMoods.ts): thicker than the 2.5 it has elsewhere. */
 const DUSK_RIM = 4;
 
-const Ring = ({ cam, at: spot, radius, fill, owner, kind, plain = false, dusk = false }: { kind?: MonsterKind; /** Red alone: a bird's. */ plain?: boolean; /** At dusk, where a bird's red is brighter. */ dusk?: boolean; cam: PlainsCamera; at: Spot; radius: number; fill: number; owner: number }) => {
+const Ring = ({ cam, at: spot, radius, fill, owner, kind, plain = false, dusk = false, follows = false }: { kind?: MonsterKind; /** Red alone: a bird's. */ plain?: boolean; /** At dusk, where a bird's red is brighter. */ dusk?: boolean; follows?: boolean; cam: PlainsCamera; at: Spot; radius: number; fill: number; owner: number }) => {
   const at = cam.project([spot.x, 0, spot.z]);
   const width = radius * 2 * cam.k;
   const height = width * TILT;
   const dark = plain && dusk;
   // Within the rim, so a full circle's fill doesn't dull it.
   const rim = dark ? DUSK_RIM * 2 : 0;
+  const corner = { x: at.x - width / 2, y: at.y - height / 2 };
+  const place = follows ? { left: 0, top: 0, transform: [{ translateX: corner.x }, { translateY: corner.y }] } : { left: corner.x, top: corner.y };
   return (
-    <View pointerEvents="none" style={[styles.ring, plain ? null : warned.edge, dark ? styles.dusk : null, { left: at.x - width / 2, top: at.y - height / 2, width, height, borderRadius: width / 2 }]} testID={markId(owner)}>
+    <View pointerEvents="none" style={[styles.ring, plain ? null : warned.edge, dark ? styles.dusk : null, place, { width, height, borderRadius: width / 2 }]} testID={markId(owner)}>
       <View style={{ width: (width - rim) * fill, height: (height - rim) * fill, borderRadius: width / 2, backgroundColor: dark ? colours.duskFill : plain ? colours.stompFill : colours.warnFill }} />
       {plain ? null : <View style={[warned.line, { borderRadius: width / 2 }]} />}
       {kind ? <FlyerWarning kind={kind} r={width / 2} k={cam.k} fill={fill} /> : null}
@@ -176,7 +178,7 @@ export const MoveMark = ({ cam, map, kind, move, now, owner, dusk = false }: { d
     // A flier's (the vulture's) first bone is marked from the start of its wind-up, where it will fall: the mark follows
     // whoever it chases until the bone is let go (Fable on #984).
     if (flying.length === 0 && flightOf(kind) === spec && !move.shots?.length && now < shotAt(spec, move, 0)) {
-      return <Ring cam={cam} at={move.to} radius={spec.radius} fill={Math.max(0.12, Math.min(1, (now - move.at) / spec.windupMs))} owner={owner} plain={plain} dusk={dusk} />;
+      return <Ring cam={cam} at={move.to} radius={spec.radius} fill={Math.max(0.12, Math.min(1, (now - move.at) / spec.windupMs))} owner={owner} plain={plain} dusk={dusk} follows />;
     }
     return flying.length === 0 ? null : (
       <>

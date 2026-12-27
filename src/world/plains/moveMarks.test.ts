@@ -194,3 +194,14 @@ test("a Mage's shield swells without a border an iPhone would repaint", () => {
   const painted = outlinesOf(at(280)).filter(({ style }) => style.overflow !== "hidden");
   expect(painted).toEqual([]);
 });
+
+test("the vulture's first mark follows whoever it chases by its transform, so an iPhone doesn't repaint it as it goes", () => {
+  const cam = fixedCamera(800, 400, 50, { x: 0, z: 0 });
+  const markAt = (x: number) => {
+    const move: Move = { kind: "barrage", at: 1000, from: { x: 2.4, z: 0 }, to: { x, z: 1 }, flyers: true };
+    return viewsOf(MoveMark({ cam, map: "desert2", kind: "vulture", move, now: 1300, owner: 7 }))[0].style;
+  };
+  const [{ transform: before, ...still }, { transform: after, ...same }] = [markAt(0), markAt(1)];
+  expect(same).toEqual(still);
+  expect(after).not.toEqual(before);
+});
