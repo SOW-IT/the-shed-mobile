@@ -211,7 +211,7 @@ export default function GrievancesScreen() {
         header={{ title: "Grievances", icon: "shield-checkmark-outline" }}
         footer={
           <FooterAction
-            title="+ Raise a Grievance"
+            title="+ Raise a grievance"
             onPress={() => router.push("/grievances/new")}
             onInfo={() => setGuideOpen(true)}
           />
