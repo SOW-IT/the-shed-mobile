@@ -4,9 +4,6 @@ onFlowStart:
 onFlowComplete:
   - setOrientation: PORTRAIT
 ---
-- openLink: "theshedmobile://org"
-- waitForAnimationToEnd:
-    timeout: 3000
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
     visible:
