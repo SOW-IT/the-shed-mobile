@@ -8,6 +8,41 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.350] - 2026-12-27
+
+### Added
+- **Six new monsters, so Lv. 50, 54, 55, 59, 62 and 65 have one of their own.** Each shows a red mark first, so stepping aside is enough. Their spoils sell for 2 coins each, like every other spoil in The Desert and The Caverns.
+  - **Tumbleweed**, Lv. 50, The Desert 1: rolls on in two bounces, then rests. It rolls straight at you. Drops Dry twig.
+  - **Glowcap**, Lv. 54, The Caverns 2: glides along with its cap bobbing, then stands. It puffs three spore clouds, each at where you stand. Drops Glow spores.
+  - **Prickly pear**, Lv. 55, The Desert 2: heaves itself up, drops with a thud and shudders. It throws its fruit at where you stand. Drops Cactus fruit.
+  - **Quartz tortoise**, Lv. 59, The Caverns 3: trundles on four short steps, rocking side to side. Its shell flings amethyst shards along five lines, one of them at you; between the lines is safe. Drops Amethyst.
+  - **Dust devil**, Lv. 62, The Desert 3: never stops swaying, even standing. It darts at you. Drops Desert glass.
+  - **Stalagmite**, Lv. 65, The Caverns 4: scrapes forward in four little shuffles. It springs up and comes down where you stand. Drops Cave pearl.
+- **An app that hasn't updated yet still plays these maps.** It doesn't see the new monsters, they don't chase or hurt it, and it can't hit them. Alone, or with other apps that haven't updated, it has the map's full number of monsters to fight, all of kinds it knows.
+
+### Changed
+- **More monsters when you're alone on four maps.** Alone you now meet 9 in The Desert 1 (was 8), 7 in The Desert 3 (was 6), 8 in The Caverns 2 (was 7) and 8 in The Caverns 4 (was 7): the monsters you met before and one new one. The Desert 2 and The Caverns 3 keep 7 and 6, one of them now the new monster: a sand worm fewer in The Desert 2, a boulder bug fewer in The Caverns 3. With two players or more there are as many monsters as before, some of them the new ones.
+- **No quest changes.** Every quest on these maps asks for the same monsters and gives the same EXP and coins, and none asks for a new monster. Alone, for someone who beats everything nearby, they take about 1% to 26% longer, since the new monsters are beaten too.
+
+## [2.17.349] - 2026-12-27
+
+### Added
+- **Three new monsters, so Lv. 22, 25 and 27 have one of their own.** Each shows a red mark first, so stepping aside is enough. Their spoils sell for 1 coin each, like every Highlands spoil.
+  - **Thistle**, Lv. 22, The Highlands 2: shuffles a little one way, then the other, then stops and shakes. It throws a burr at where you stand. Drops Thistle burr.
+  - **Haggis**, Lv. 25, The Highlands 3: lollops along on its uneven legs, then stops. Now and then it bounds onto where you stand. Drops Oatcake.
+  - **Cairn**, Lv. 27, The Highlands 3: totters forward two steps, rocking back between them. It throws three pebbles, each at where you stand. Drops Mossy pebble.
+- **An app that hasn't updated yet still plays both maps.** It doesn't see the new monsters, they don't chase or hurt it, and it can't hit them. Alone, or with other apps that haven't updated, it has the map's full number of monsters to fight, all of kinds it knows.
+
+### Changed
+- **More monsters when you're alone.** Alone in The Highlands 2 you now meet 6 monsters (was 5): 3 boars and 2 hawks as before, and a thistle. Alone in The Highlands 3 you meet 7 (was 5): 3 hawks and 2 bulls as before, and two of the new monster nearest your level: haggises up to Lv. 25, one of each at Lv. 26 and cairns from Lv. 27. With two players or more there are as many monsters as before, some of them the new ones.
+- **No quest changes.** Every quest on these maps asks for the same monsters and gives the same EXP, and none asks for a new monster. Alone, for someone who beats everything nearby, they take about 20% longer in The Highlands 2 and 43% longer in The Highlands 3, since the new monsters are beaten too.
+
+## [2.17.348] - 2026-12-27
+
+### Fixed
+- **Bosses' breath attacks no longer slow the game down on iPhone.** The phone was repainting the whole red cone every
+  frame as it filled, or as it swept round. The vulture's first bone mark had the same problem.
+
 ## [2.17.347] - 2026-12-27
 
 ### Changed
