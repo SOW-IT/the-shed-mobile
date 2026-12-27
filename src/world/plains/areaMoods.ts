@@ -144,6 +144,53 @@ const LATE_SNOW_MONSTERS: MapMood["monsters"] = {
   eagle: { body: require("../../../assets/images/plains/mood/alpine-eagle-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/eagle-edge.webp") as ImageSourcePropType, flies: true },
 };
 
+const DESERT: Look = {
+  ...colours.moods.desertHeat,
+  hazeMost: 0.32,
+  dusk: false,
+  glows: require("../../../assets/images/plains/mood/desert-glows.webp") as ImageSourcePropType,
+  trees: {
+    cactus: require("../../../assets/images/plains/mood/desert-tree-cactus.webp") as ImageSourcePropType,
+    palm: require("../../../assets/images/plains/mood/desert-tree-palm.webp") as ImageSourcePropType,
+  },
+  air: {
+    name: "dust",
+    near: { picture: require("../../../assets/images/plains/mood/desert-dust-near.webp") as ImageSourcePropType, wind: { x: 40, y: 8, sway: 12 } },
+    far: { picture: require("../../../assets/images/plains/mood/desert-dust-far.webp") as ImageSourcePropType, wind: { x: 18, y: 5, sway: 8 } },
+  },
+};
+
+const DESERT_MONSTERS: MapMood["monsters"] = {
+  scorpion: { body: require("../../../assets/images/plains/mood/desert-scorpion-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/scorpion-edge.webp") as ImageSourcePropType },
+  "sand-worm": { body: require("../../../assets/images/plains/mood/desert-sand-worm-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/sand-worm-edge.webp") as ImageSourcePropType },
+  vulture: { body: require("../../../assets/images/plains/mood/desert-vulture-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/vulture-edge.webp") as ImageSourcePropType, flies: true },
+  tumbleweed: { body: require("../../../assets/images/plains/mood/desert-tumbleweed-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/tumbleweed-edge.webp") as ImageSourcePropType },
+  "prickly-pear": { body: require("../../../assets/images/plains/mood/desert-prickly-pear-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/prickly-pear-edge.webp") as ImageSourcePropType },
+};
+
+const DESERT_DUSK: Look = {
+  ...colours.moods.desertDusk,
+  hazeMost: 0.4,
+  dusk: true,
+  glows: require("../../../assets/images/plains/mood/desert3-glows.webp") as ImageSourcePropType,
+  trees: {
+    cactus: require("../../../assets/images/plains/mood/desert3-tree-cactus.webp") as ImageSourcePropType,
+    palm: require("../../../assets/images/plains/mood/desert3-tree-palm.webp") as ImageSourcePropType,
+  },
+  air: {
+    name: "dust",
+    near: { picture: require("../../../assets/images/plains/mood/desert3-dust-near.webp") as ImageSourcePropType, wind: { x: 40, y: 8, sway: 12 } },
+    far: { picture: require("../../../assets/images/plains/mood/desert3-dust-far.webp") as ImageSourcePropType, wind: { x: 18, y: 5, sway: 8 } },
+  },
+};
+
+const DESERT_DUSK_MONSTERS: MapMood["monsters"] = {
+  "sand-worm": { body: require("../../../assets/images/plains/mood/desert3-sand-worm-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/sand-worm-edge.webp") as ImageSourcePropType },
+  vulture: { body: require("../../../assets/images/plains/mood/desert3-vulture-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/vulture-edge.webp") as ImageSourcePropType, flies: true },
+  "dust-devil": { body: require("../../../assets/images/plains/mood/desert3-dust-devil-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/dust-devil-edge.webp") as ImageSourcePropType },
+  "sand-wyrm": { body: require("../../../assets/images/plains/mood/desert3-sand-wyrm-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/sand-wyrm-edge.webp") as ImageSourcePropType },
+};
+
 const OUTPOST: Look = {
   ...colours.moods.lanternEvening,
   hazeMost: 0.4,
@@ -173,5 +220,8 @@ export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {
   ruins3: { ...RUINS, field: require("../../../assets/images/plains/mood/field-ruins-3.webp") as ImageSourcePropType, monsters: RUINS_MONSTERS },
   mountains1: { ...LATE_SNOW, field: require("../../../assets/images/plains/mood/field-mountains-1.webp") as ImageSourcePropType, monsters: LATE_SNOW_MONSTERS },
   mountains2: { ...LATE_SNOW, field: require("../../../assets/images/plains/mood/field-mountains-2.webp") as ImageSourcePropType, monsters: LATE_SNOW_MONSTERS },
+  desert1: { ...DESERT, field: require("../../../assets/images/plains/mood/field-desert-1.webp") as ImageSourcePropType, monsters: DESERT_MONSTERS },
+  desert2: { ...DESERT, field: require("../../../assets/images/plains/mood/field-desert-2.webp") as ImageSourcePropType, monsters: DESERT_MONSTERS },
+  desert3: { ...DESERT_DUSK, field: require("../../../assets/images/plains/mood/field-desert-3.webp") as ImageSourcePropType, monsters: DESERT_DUSK_MONSTERS },
   outpost: { ...OUTPOST, field: require("../../../assets/images/plains/mood/field-outpost.webp") as ImageSourcePropType, monsters: {} },
 };
