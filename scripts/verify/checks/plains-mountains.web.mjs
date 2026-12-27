@@ -208,22 +208,25 @@ const insideWindow = (page) =>
     return !!box && box.top >= 0 && box.left >= 0 && box.bottom <= height && box.right <= width;
   }, SMALL_PHONE);
 
-const snowSeen = {};
+const snowSeen = { near: {}, far: {} };
 // The lit map's snow is one repeated picture a layer. Each slides by up to two of its tiles, so it must cover the screen from wherever it is.
 const snowBlows = async (page, map) => {
   for (const layer of ["near", "far"]) {
     const snow = page.getByTestId("plains-air-" + layer);
-    const covered = await snow.evaluate(async (tiles) => {
+    const { covered, moved } = await snow.evaluate(async (tiles) => {
+      const places = new Set();
       for (let frame = 0; frame < 90; frame++) {
         const box = tiles.getBoundingClientRect();
         const screen = document.querySelector('[data-testid="plains"]').getBoundingClientRect();
-        if (box.left > screen.left || box.top > screen.top || box.right < screen.right || box.bottom < screen.bottom) return false;
+        if (box.left > screen.left || box.top > screen.top || box.right < screen.right || box.bottom < screen.bottom) return { covered: false, moved: places.size > 1 };
+        places.add(`${box.left},${box.top}`);
         await new Promise((next) => requestAnimationFrame(next));
       }
-      return true;
+      return { covered: true, moved: places.size > 1 };
     });
-    await expect(page, `${layer} snow covers the whole screen of ${map} as it blows`, covered);
-    snowSeen[map] = await snow.evaluate((tiles) => Number(getComputedStyle(tiles).opacity));
+    await expect(page, `${layer} snow covers the whole screen of ${map}`, covered);
+    await expect(page, `${layer} snow blows across ${map}`, moved);
+    snowSeen[layer][map] = await snow.evaluate((tiles) => Number(getComputedStyle(tiles).opacity));
   }
 };
 
@@ -286,7 +289,7 @@ try {
   await snowBlows(page, "mountains1");
   await expect(page, "a monster of The Mountains 1 comes into view", monsterInView(page, "mountains1"));
   await page.screenshot({ path: `${OUT}/plains-mountains-1.png` });
-  await expect(page, `the snow is thicker the higher the map (${JSON.stringify(snowSeen)})`, snowSeen.mountains1 < snowSeen.mountains2 && snowSeen.mountains2 < snowSeen.mountains3 && snowSeen.mountains3 === 1);
+  await expect(page, `the snow is thicker the higher the map (${JSON.stringify(snowSeen)})`, Object.values(snowSeen).every((layer) => layer.mountains1 < layer.mountains2 && layer.mountains2 < layer.mountains3 && layer.mountains3 === 1));
   await page.setViewportSize(SMALL_PHONE);
   await quiet(page);
   await page.screenshot({ path: `${OUT}/plains-mountains-1-667.png` });
