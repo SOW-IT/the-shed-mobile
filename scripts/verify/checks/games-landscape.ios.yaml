@@ -23,6 +23,8 @@ onFlowComplete:
 # staying upright with the phone on its side, are checked on a phone.
 # Mystic Man.
 - openLink: "theshedmobile://org"
+- waitForAnimationToEnd:
+    timeout: 3000
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
     visible:

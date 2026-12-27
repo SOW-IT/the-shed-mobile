@@ -7,6 +7,8 @@ appId: au.org.sow.theshed
 # into the spray (?meter=1), to read in the last screenshot. A simulator's
 # numbers are its own, not a phone's.
 - openLink: "theshedmobile://org"
+- waitForAnimationToEnd:
+    timeout: 3000
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
     visible:

@@ -1,6 +1,8 @@
 appId: au.org.sow.theshed
 ---
 - openLink: "theshedmobile://org"
+- waitForAnimationToEnd:
+    timeout: 3000
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
     visible:

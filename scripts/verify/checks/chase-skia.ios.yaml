@@ -8,6 +8,8 @@ appId: au.org.sow.theshed
 # look the same: read the screenshots side by side. The Skia board waits
 # for chase-skia: until the figures are snapshotted it is the views.
 - openLink: "theshedmobile://org"
+- waitForAnimationToEnd:
+    timeout: 3000
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
     visible:

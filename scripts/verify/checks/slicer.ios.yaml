@@ -14,6 +14,8 @@ onFlowComplete:
 # Read the screenshots: the garden, the produce, the cut halves and juice,
 # the blade's trail, the wilted leaves and the card.
 - openLink: "theshedmobile://org"
+- waitForAnimationToEnd:
+    timeout: 3000
 - openLink: "theshedmobile://games"
 # The screen, not Slicer's tile: just after the sideways screenshots, iOS can
 # list only the tiles in the top 402 points, a sideways phone's height, though

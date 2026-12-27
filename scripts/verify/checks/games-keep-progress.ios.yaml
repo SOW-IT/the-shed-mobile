@@ -5,6 +5,8 @@ appId: au.org.sow.theshed
 # paused. Café Games against Bot: the board opens with both moves and Bot.
 # Each is left at the end, so nothing is kept for the next check.
 - openLink: "theshedmobile://org"
+- waitForAnimationToEnd:
+    timeout: 3000
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:
     visible:
