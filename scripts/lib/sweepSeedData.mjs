@@ -602,6 +602,16 @@ const UPGRADE_STABBER_ROW = { level: 30, ...ROGUE_KIT, jobSkills: ROGUE_MAXED, j
 const UPGRADE_BACKSTABBER_ROW = { level: 30, ...ROGUE_KIT, jobSkills: ROGUE_MAXED, jobUpgrades: [{ id: "backstab", level: 2 }, { id: "smokebomb", level: 2 }, { id: "daggervolley", level: 2 }] };
 const WARRIOR_KIT = { job: "warrior", gear: { "apprentice-greatsword": 1 }, equipped: { sword: "apprentice-greatsword" }, classQuest: { doneAt: 0 } };
 const WARRIOR_MAXED = [{ id: "cleave", level: 5 }, { id: "rush", level: 5 }, { id: "ironwall", level: 5 }];
+const RAILSTEEL_WARRIOR = {
+  kills: 1000,
+  ...BOSS_FIGHTER_POTIONS,
+  level: METRO_THREE_LEVEL,
+  job: "warrior",
+  gear: { "railsteel-greatsword": 1, "railsteel-helmet": 1, "railsteel-plate": 1 },
+  equipped: { sword: "railsteel-greatsword", helmet: "railsteel-helmet", body: "railsteel-plate" },
+  jobSkills: WARRIOR_MAXED,
+  classQuest: { doneAt: 0 },
+};
 const UPGRADE_CRUSHER_ROW = { level: 30, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobUpgrades: [{ id: "crushingblow", level: 2 }, { id: "stunningcharge", level: 2 }, { id: "fortress", level: 2 }] };
 const MAGE_WITH_ORB = [...MAGE_MAXED, { id: "arcaneorb", level: 5 }];
 const FOURTH_METEOR_ROW = { level: 45, ...MAGE_KIT, jobSkills: MAGE_WITH_ORB, jobUpgrades: [{ id: "meteororb", level: 5 }, { id: "meteorshower", level: 2 }] };
@@ -733,8 +743,8 @@ const plainsRows = (now) => [
   ...[METRO_TWO_PERSON, METRO_TWO_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: METRO_TWO_LEVEL, job: "warrior", gear: { "sunforged-greatsword": 1, "crystal-helmet": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", helmet: "crystal-helmet", body: "sunforged-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[...RANKS_BACK_PEOPLE, ...RANKS_BACK_IOS_PEOPLE].map((i) => plainsRow(person(i).email, now, { level: 30, ...WARRIOR_KIT, oldRanks: true, jobSkills: [{ id: "cleave", level: 10 }, { id: "rush", level: 10 }, { id: "ironwall", level: 6 }], jobSince: now - DAY })),
   ...[METRO_FOUR_PERSON, METRO_FOUR_IOS_PERSON, MINI_BOSS_PERSON, CLOUDTOP_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 1000, ...BOSS_FIGHTER_POTIONS, level: METRO_FOUR_LEVEL, job: "warrior", gear: { "railsteel-greatsword": 1, "railsteel-helmet": 1, "railsteel-plate": 1 }, equipped: { sword: "railsteel-greatsword", helmet: "railsteel-helmet", body: "railsteel-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
-  ...TERRACES_FIGHTERS.map(({ i }) => plainsRow(person(i).email, now, { kills: 600, ...BOSS_FIGHTER_POTIONS, level: TERRACES_LEVEL, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED, jobSince: now - DAY })),
-  ...[METRO_THREE_PERSON, METRO_THREE_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 1000, ...BOSS_FIGHTER_POTIONS, level: METRO_THREE_LEVEL, job: "warrior", gear: { "railsteel-greatsword": 1, "railsteel-helmet": 1, "railsteel-plate": 1 }, equipped: { sword: "railsteel-greatsword", helmet: "railsteel-helmet", body: "railsteel-plate" }, jobSkills: WARRIOR_MAXED, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
+  ...TERRACES_FIGHTERS.map(({ i }) => plainsRow(person(i).email, now, { ...(i === TERRACES_PERSON ? RAILSTEEL_WARRIOR : { kills: 600, ...BOSS_FIGHTER_POTIONS, level: TERRACES_LEVEL, ...WARRIOR_KIT, jobSkills: WARRIOR_MAXED }), jobSince: now - DAY })),
+  ...[METRO_THREE_PERSON, METRO_THREE_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { ...RAILSTEEL_WARRIOR, jobSince: now - DAY })),
   ...[CAVE_CAMP_PERSON, CAVE_CAMP_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: 60, job: "warrior", gear: { "sunforged-greatsword": 1, "sunforged-plate": 1 }, equipped: { sword: "sunforged-greatsword", body: "sunforged-plate" }, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   ...[CAVERNS_DEEP_PERSON, CAVERNS_DEEP_IOS_PERSON].map((i) => plainsRow(person(i).email, now, { kills: 900, ...BOSS_FIGHTER_POTIONS, level: CAVERNS_DEEP_LEVEL, job: "warrior", ...CAVERNS_DEEP_KIT, classQuest: { doneAt: 0 }, jobSince: now - DAY })),
   plainsRow(person(OUTPOST_BUYER).email, now, { kills: 900, ...OUTPOST_LEVEL, jobSince: now - DAY }),

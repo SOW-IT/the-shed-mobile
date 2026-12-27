@@ -123,6 +123,9 @@ const RUINS_MONSTERS: MapMood["monsters"] = {
   mummy: { body: require("../../../assets/images/plains/mood/ruins-mummy-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/mummy-edge.webp") as ImageSourcePropType },
   "stone-golem": { body: require("../../../assets/images/plains/mood/ruins-stone-golem-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/stone-golem-edge.webp") as ImageSourcePropType },
   "golem-king": { body: require("../../../assets/images/plains/mood/ruins-golem-king-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/golem-king-edge.webp") as ImageSourcePropType },
+  scarab: { body: require("../../../assets/images/plains/mood/ruins-scarab-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/scarab-edge.webp") as ImageSourcePropType },
+  gargoyle: { body: require("../../../assets/images/plains/mood/ruins-gargoyle-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/gargoyle-edge.webp") as ImageSourcePropType },
+  asp: { body: require("../../../assets/images/plains/mood/ruins-asp-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/asp-edge.webp") as ImageSourcePropType },
 };
 
 const LATE_SNOW: Look = {
