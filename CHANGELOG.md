@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.355] - 2026-12-27
+
+### Changed
+- **The Outpost is lit.** It is evening there now: the campfire and the gates glow, embers drift through the air, and names have a dark plate behind them so they stay easy to read.
+
 ## [2.17.354] - 2026-12-27
 
 ### Fixed
