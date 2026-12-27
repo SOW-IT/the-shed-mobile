@@ -17,7 +17,7 @@ import { useReimbursementsBadge } from "@/hooks/useReimbursementsBadge";
 import { useStaffWaitingBadge } from "@/hooks/useStaffWaitingBadge";
 import { badgeText } from "@/lib/navMenu";
 import { titleInsets } from "@/lib/screenHeader";
-import { radius, spacing, typography, useAppTheme, fixedColours } from "@/theme";
+import { radius, spacing, typography, useAppTheme } from "@/theme";
 
 const EDGE_CONTROLS_WIDTH = 60;
 
@@ -93,7 +93,7 @@ export const TopBar = ({
                 <Avatar photo={photo} name={name} size={40} />
                 {badge > 0 ? (
                   <View style={[styles.badge, { backgroundColor: t.warning }]}>
-                    <Text style={styles.badgeText}>{badgeText(badge)}</Text>
+                    <Text style={[styles.badgeText, { color: t.onAccent }]}>{badgeText(badge)}</Text>
                   </View>
                 ) : null}
               </View>
@@ -169,7 +169,7 @@ export const TopBar = ({
                 />
                 {unread > 0 ? (
                   <View style={[styles.badge, { backgroundColor: t.accent }]}>
-                    <Text style={styles.badgeText}>{badgeText(unread)}</Text>
+                    <Text style={[styles.badgeText, { color: t.onAccent }]}>{badgeText(unread)}</Text>
                   </View>
                 ) : null}
               </View>
@@ -244,5 +244,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  badgeText: { color: fixedColours.onColour, fontSize: 10, fontWeight: "800" },
+  badgeText: { fontSize: 10, fontWeight: "800" },
 });

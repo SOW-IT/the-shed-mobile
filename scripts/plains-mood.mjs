@@ -159,7 +159,7 @@ const paintSprite = async ({ src, side, rim, cool, size, shade: shadeHex, sun: s
       for (let j = 0; j < 3; j++) data[i + j] = mix(mix(data[i + j], (data[i + j] * shade[j]) / 190, shaded), sun[j], lit);
     }
   c.putImageData(pixels, 0, 0);
-  return canvas.toDataURL("image/webp", 0.88);
+  return canvas;
 };
 
 /** White where a light on that side falls: its outline, and a softer wash a third of the way in. Tinted as it's drawn. */
@@ -188,7 +188,26 @@ const paintMask = async ({ src, side, size }) => {
       data[i + 3] = 255 * solid[y * w + x] * Math.min(1, 0.95 * near + 0.6 * (open / wide));
     }
   c.putImageData(pixels, 0, 0);
-  return canvas.toDataURL("image/webp", 0.8);
+  return canvas;
+};
+
+const paintSheet = async ({ painter, cells, gap, quality }) => {
+  const { sheet, painters } = globalThis.kit;
+  const painted = [];
+  for (const cell of cells) painted.push(await painters[painter](cell));
+  if (painted.length === 1) return painted[0].toDataURL("image/webp", quality);
+  const [{ width: w, height: h }] = painted;
+  if (painted.some(({ width, height }) => width !== w || height !== h)) throw new Error(`${cells.length} pictures of one monster aren't one size`);
+  const between = w * gap;
+  if (between % 2 !== 0) throw new Error(`a picture ${w} px wide has no even gap`);
+  const [canvas, c] = sheet(w * painted.length + between * (painted.length - 1), h);
+  painted.forEach((picture, n) => {
+    const x = n * (w + between);
+    if (n > 0) c.drawImage(picture, 0, 0, 1, h, x - between / 2, 0, between / 2, h);
+    if (n < painted.length - 1) c.drawImage(picture, w - 1, 0, 1, h, x + w, 0, between / 2, h);
+    c.drawImage(picture, x, 0);
+  });
+  return canvas.toDataURL("image/webp", quality);
 };
 
 /** A tile of snow that repeats every way. `near`: fewer, bigger and out of focus, as things close to the eye are. */
@@ -335,6 +354,7 @@ const readThickest = async (src) => {
   return Number((alphas.reduce((most, alpha) => Math.max(most, alpha), 0) / 255).toFixed(3));
 };
 
+const FLYING = "-flying";
 const AIR = { snow: paintSnow, pollen: paintPollen, fireflies: paintPollen, spray: paintPollen, dust: paintPollen, embers: paintPollen, mist: paintMist, petals: paintPetals };
 /** The back fence stands this far behind where anyone can walk, and the sky starts at it. */
 const FENCE_DEPTH = 0.8;
@@ -356,11 +376,13 @@ for (const [name, { ground, fields }] of looks)
   for (const { sunny } of [ground, ...Object.values(fields)])
     if (sunny && !sunny.every((colour) => /^rgba\(\d+,\d+,\d+,[\d.]+\)$/.test(colour))) throw new Error(`${name}: sunny is two colours written rgba(r,g,b,a)`);
 
-const plainsMaps = (await runnerImport(fileURLToPath(new URL("../shared/plains.ts", import.meta.url)), { configFile: false, logLevel: "silent" })).module;
+const game = async (path) => (await runnerImport(fileURLToPath(new URL(`../${path}`, import.meta.url)), { configFile: false, logLevel: "silent" })).module;
+const [plainsMaps, { BODY_CELLS, EDGE_CELLS, CELL_GAP, cellsFor }] = await Promise.all([game("shared/plains.ts"), game("src/world/plains/litSheets.ts")]);
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ ...PINNED });
   await page.evaluate(kit);
+  await page.evaluate(`globalThis.kit.painters = { sprite: ${paintSprite}, mask: ${paintMask} }`);
   mkdirSync(out, { recursive: true });
   const save = async (name, painted) => {
     const data = Buffer.from((await painted).split(",")[1], "base64");
@@ -369,19 +391,19 @@ try {
   };
   const sizes = [];
   for (const [, { prefix, fields, ground, sprite, standing, dying, big = {}, trees, treeCool, air, petal, sparks, mote, many, wide, pools, glowOwn }] of looks) {
-    const sizeOf = (name) => big[basename(name)] ?? 256;
     for (const [name, over] of Object.entries(fields)) {
       sizes.push(await save(name, page.evaluate(paintGround, { src: uri(`lit/${name}.jpg`), ...ground, ...over, ...placed(plainsMaps, name, pools) })));
       const picture = readFileSync(join(out, `${name}.webp`));
       tones[name] = { picture: createHash("sha256").update(picture).digest("hex"), darkToLight: await page.evaluate(readTones, `data:image/webp;base64,${picture.toString("base64")}`) };
     }
-    for (const name of standing)
-      for (const [end, side] of [["left", -1], ["right", 1]]) {
-        sizes.push(await save(`${prefix}${basename(name)}-sun-${end}`, page.evaluate(paintSprite, { src: uri(`${name}.png`), side, size: sizeOf(name), ...sprite })));
-        sizes.push(await save(`${prefix}${basename(name)}-lit-${end}`, page.evaluate(paintMask, { src: uri(`${name}.png`), side, size: 128 })));
-      }
-    for (const name of dying) sizes.push(await save(prefix + basename(name), page.evaluate(paintSprite, { src: uri(`${name}.png`), side: -1, size: sizeOf(name), ...sprite })));
-    for (const name of trees) sizes.push(await save(prefix + name, page.evaluate(paintSprite, { src: uri(existsSync(join(ART, "lit", `${name}.png`)) ? `lit/${name}.png` : `${name}.png`), side: -1, size: 640, ...sprite, cool: treeCool })));
+    for (const name of standing.filter((one) => !one.endsWith(FLYING))) {
+      const flies = standing.includes(name + FLYING);
+      const pictures = { standing: name, flying: name + FLYING, dying: dying.find((one) => basename(one) === `${basename(name)}-dying`) };
+      const cellsOf = (cells) => cellsFor(cells, flies).map(({ pose, side }) => ({ src: uri(`${pictures[pose]}.png`), side: side === "left" ? -1 : 1 }));
+      sizes.push(await save(`${prefix}${basename(name)}-body`, page.evaluate(paintSheet, { painter: "sprite", cells: cellsOf(BODY_CELLS).map((cell) => ({ ...cell, size: big[basename(name)] ?? 256, ...sprite })), gap: CELL_GAP, quality: 0.88 })));
+      sizes.push(await save(`${basename(name)}-edge`, page.evaluate(paintSheet, { painter: "mask", cells: cellsOf(EDGE_CELLS).map((cell) => ({ ...cell, size: 128 })), gap: CELL_GAP, quality: 0.8 })));
+    }
+    for (const name of trees) sizes.push(await save(prefix + name, page.evaluate(paintSheet, { painter: "sprite", cells: [{ src: uri(existsSync(join(ART, "lit", `${name}.png`)) ? `lit/${name}.png` : `${name}.png`), side: -1, size: 640, ...sprite, cool: treeCool }], quality: 0.88 })));
     for (const near of air ? [true, false] : []) sizes.push(await save(`${prefix}${air}-${near ? "near" : "far"}`, page.evaluate(AIR[air], { near, petal, sparks, mote, many, wide })));
     if (air === "mist") {
       const picture = readFileSync(join(out, `${prefix}mist-near.webp`));

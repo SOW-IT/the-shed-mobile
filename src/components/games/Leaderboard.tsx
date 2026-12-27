@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
   device: { borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   hubRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm + 2, minHeight: 64, paddingVertical: spacing.sm + 2 },
   hubIcon: { width: 38, height: 38, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
-  hubTitle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
+  hubTitle: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: spacing.sm, rowGap: 2 },
   hubLine: { flexDirection: "row", alignItems: "center", gap: 4 },
   hubLineText: { flexShrink: 1 },
   hubScore: { marginLeft: 4, fontWeight: "700", fontVariant: ["tabular-nums"] },

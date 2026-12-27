@@ -65,6 +65,7 @@ export interface AppTheme {
   primarySoft: string;
   accent: string;
   accentSoft: string;
+  onAccent: string;
   success: string;
   successSoft: string;
   danger: string;
@@ -134,6 +135,7 @@ const light: AppTheme = {
   primarySoft: "#DCE8E0",
   accent: "#C9603A",
   accentSoft: "#F6E3D8",
+  onAccent: "#FFFFFF",
   success: "#356B48",
   successSoft: "#DDEED6",
   danger: "#B03E37",
@@ -188,6 +190,7 @@ const dark: AppTheme = {
   primarySoft: "#1F3E37",
   accent: "#E5AD66",
   accentSoft: "#3C3122",
+  onAccent: "#0B1D1B",
   success: "#6FA983",
   successSoft: "#1E4634",
   danger: "#E08A63",

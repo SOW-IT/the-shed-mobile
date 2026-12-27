@@ -12,6 +12,7 @@ import {
   isBossKind,
   levelToEnter,
   monstersFor,
+  monsterSetOf,
   arrivalSpot,
   MAX_LEVEL,
   maxHp,
@@ -119,9 +120,9 @@ describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highland
   });
 
   test("two of the easier monster for each harder one in The Desert 1 and 2; The Desert 3 is the vultures', with a sand worm for each two", () => {
-    expect(PLAINS.desert1.monsters).toEqual(["scorpion", "scorpion", "sand-worm"]);
-    expect(PLAINS.desert2.monsters).toEqual(["sand-worm", "sand-worm", "vulture"]);
-    expect(PLAINS.desert3.monsters).toEqual(["vulture", "vulture", "sand-worm"]);
+    expect(PLAINS.desert1.monsters).toEqual(["scorpion", "scorpion", "scorpion", "scorpion", "sand-worm", "sand-worm", "tumbleweed"]);
+    expect(PLAINS.desert2.monsters).toEqual(["sand-worm", "sand-worm", "sand-worm", "sand-worm", "vulture", "vulture", "prickly-pear"]);
+    expect(PLAINS.desert3.monsters).toEqual(["vulture", "vulture", "vulture", "vulture", "sand-worm", "sand-worm", "dust-devil"]);
     for (const map of DESERT) {
       for (const kind of PLAINS[map].monsters) expect(MONSTERS[kind].level, `${map} ${kind}`).toBeLessThanOrEqual(PLAINS[map].recommended[1] ?? 0);
       expect(MONSTERS[PLAINS[map].monsters[0]].level, map).toBeGreaterThanOrEqual(PLAINS[map].recommended[0]);
@@ -226,12 +227,12 @@ describe("the scorpion's poison (\"a hit leaves a short damage-over-time\")", ()
 
 describe("how many monsters The Desert holds (map-layouts.md: 1.5 times the monsters at most, and never above the cap)", () => {
   test.each([
-    ["desert1", [8, 12, 21, 24]],
+    ["desert1", [9, 12, 21, 24]],
     ["desert2", [7, 12, 21, 24]],
-    ["desert3", [6, 10, 17, 24]],
+    ["desert3", [7, 10, 17, 24]],
   ] as const)("%s with 1, 2, 4 and 7 people", (map, counts) => {
     expect([1, 2, 4, 7].map((people) => monstersFor(map, people))).toEqual(counts);
-    for (const [i, people] of [1, 2, 4, 7].entries()) expect(counts[i]).toBeLessThanOrEqual(Math.ceil(monstersFor("plains1", people) * 1.55));
+    for (const [i, people] of [1, 2, 4, 7].entries()) expect(counts[i]).toBeLessThanOrEqual(Math.max(people === 1 ? (PLAINS[map].alone ?? 0) : 0, Math.ceil(monstersFor("plains1", people) * 1.55)));
   });
 });
 
@@ -538,7 +539,7 @@ describe("Desert quests and spoils", () => {
         expect(questExp(ids[i])).toBeGreaterThan(questExp(ids[i - 1]));
         for (const [kind, count] of questTargets(ids[i])) expect(count).toBeGreaterThan(questTargets(ids[i - 1]).find(([k]) => k === kind)?.[1] ?? Infinity);
       }
-      for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
+      for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters.filter((kind) => monsterSetOf(kind) === 0)));
     }
     expect(DESERT.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
       [1, 1, 1, 1, 1],

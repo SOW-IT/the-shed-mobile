@@ -14,7 +14,7 @@ export const LabelledField = ({
     <View style={{ gap: 6 }}>
       <Text style={[typography.label, { color: t.muted }]}>
         {label}
-        {required ? <Text style={{ color: t.danger }}> *</Text> : null}
+        {required ? <Text style={{ color: t.danger }}>{"\u00a0*"}</Text> : null}
       </Text>
       <Field
         {...field}

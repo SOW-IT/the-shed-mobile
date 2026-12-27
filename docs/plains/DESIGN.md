@@ -3188,9 +3188,9 @@ everyone starts. Lv. 2, 4, 6 and 8 had no monster anywhere (green snail 1, blue 
   green snails and a sprout (with the old minimum it would be three and two). No map had such a kind before, so no other
   map's mix changes. One person gets five monsters, so on The Plains 3 a new kind still costs an old one a place: two red
   snails, two stumps and a leaf pile (was two and three).
-- **The Plains 2 holds six for one person** (`alone`; Daniel, 28 Dec, yes to one more place there), so its quests keep
-  two red snails: two blue snails, a ladybug, two red snails and a hedgehog (was three blue and two red of five). With five
-  it would have been one red snail at a time. Two people and more get what they did (8, 10 and so on); The Plains 1 and 3
+- **The Plains 2 holds seven for one person** (`alone`; Daniel, 27 Dec; six at first), so its quests keep the three blue
+  snails and two red they had when it held five. The other two are new monsters. With five it would have been one red
+  snail at a time. Two people and more get what they did (8, 10 and so on); The Plains 1 and 3
   keep five.
 - **Quests**: none changed and none added (each map spans three levels and has three). Their EXP is as it was
   (`questKillExp` doesn't move it: each map's are at the floor), and since #1201 they pay no coins, as every quest
@@ -3203,7 +3203,11 @@ everyone starts. Lv. 2, 4, 6 and 8 had no monster anywhere (green snail 1, blue 
     6 rather than 2 of 5). Someone who beats only snails needs the same kills as before the new monsters, with 4 snails
     on the map where there were 5.
   - The Plains 3: Stumped 2.1 to 3.3, Still stumped 4.2 to 6.6, Stumped for good 6.4 to 8.3.
-  Seven places on The Plains 2 (three blue snails and two red) would make Deep blue 8.8 minutes this way; Daniel chose six.
+  The Plains 2 now has seven places for one person (Daniel, 27 Dec: "7 is fine, just spawn ones that are closer to the
+  player's level"): three blue snails, two red and two of the new monster nearest their level. That is ladybugs up to
+  Lv. 4, one of each at Lv. 5 and hedgehogs from Lv. 6 (`sharesHere`). In the same model Deep blue takes 8.8 minutes.
+  It follows your level as monsters come back, so nothing on the field changes in front of you, and a second person
+  brings back the shares above.
 - **Pace** (`plainsPace.test.ts`): Lv. 1 to 9 hunting takes 32.0 minutes (was 32.3), Lv. 1 to 10 40.9 (was 41.1); every
   level below 11 still takes 10% to 30% longer than the one before (Lv. 2 12.6%, was 11.8%).
 - **Gear**: a Lv. 6 monster drops gear from Lv. 3 to 9 (`gearDropsAt`), so steel gear now drops on The Plains 2, from its
@@ -3226,7 +3230,7 @@ everyone starts. Lv. 2, 4, 6 and 8 had no monster anywhere (green snail 1, blue 
     nothing goes and nothing extra comes. With every fighter able to fight every kind (any updated room, and every other
     map) the rule changes nothing, and The Plains 1's seeded replays come out the same. Mini bosses are left as they
     were: they are on top of the count, so they never starve anyone.
-  - An older phone alone on The Plains 2 has six to fight, four blue snails and two red ones (it had five before the new
+  - An older phone alone on The Plains 2 has seven to fight, five blue snails and two red ones (it had five before the new
     monsters). Beside updated phones an older one sees the kinds it knows at their shares: alone with one updated phone
     on The Plains 1 or 2 it sees 6 of the 8.
 - **Convex**: a claim that names no kinds counted as The Plains 1's only kind; with two kinds it counts none, as on every
@@ -3327,6 +3331,151 @@ EXP is before `killExpShare`, as in `monsterExp`.
 - **Art**: Gemini (Neon, through agy) drew each monster, its beaten pose, its spoil, the raindrop and the snowball; the lit
   pictures are baked by `scripts/plains-mood.mjs`. Fable critiqued two rounds.
 - **Checks**: `shared/plainsHighLevels.test.ts`.
+
+## The Highlands' new monsters as built (27 Dec 2026, `feat/plains-highlands-monsters`)
+
+The fifth PR of the monsters for the levels below 75 that had none, after Lv. 39 to 45 (#1209). Lv. 22, 25 and 27 had no
+monster anywhere (boar 21, hawk 23, bat 24, bull and skeleton 26, mummy 30). Each goes on the Highlands map whose range holds
+its level: Lv. 22 on The Highlands 2 (21-24), Lv. 25 and 27 on The Highlands 3 (24-27).
+
+| Monster | Lv. | Map | HP (listed, in play) | Touch | EXP | Spoil (1 in 40, 1 coin) | Walk | Move |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Thistle | 22 | The Highlands 2 | 520, 2,040 | 50-57 | 75 | Thistle burr | `bristle` | `throw`, 60-67 |
+| Haggis | 25 | The Highlands 3 | 720, 2,886 | 55-62 | 92 | Oatcake | `lollop` | `leap`, 66-75 |
+| Cairn | 27 | The Highlands 3 | 1,040, 4,237 | 60-69 | 106 | Mossy pebble | `totter` | `barrage`, three of 25-28 |
+
+- **Numbers**: each between the monsters a level or so below and above on HP (listed and in play), touch and EXP: the
+  thistle between the boar and the hawk, the haggis between the bat and the skeleton, the cairn between the bull and the
+  mummy. Spoils at their neighbours' chance, 1 coin as every Highlands spoil. None chases faster than its faster neighbour.
+- **Moves**: all existing kinds, none that another ordinary monster on its map has (the boar, hawk and bull all charge).
+  The thistle throws one burr at where you stand, from 2.5 to 5 units off, after a 0.8 s mark. The haggis bounds onto where
+  you stand (0.95 s mark, a ring of 1), then sits 0.8 s. The cairn throws three pebbles 0.7 s apart, each at where you stand
+  then; all three do no more than one bull charge. Walking aside as the mark shows dodges each one (tested).
+- **Walks**, each new: the thistle shuffles a little way leaning one way, then a little way leaning the other, then stops
+  and shakes; the haggis lollops along in three bounds, leaning to its short legs, then stops; the cairn totters forward
+  two steps, rocking back between them, then wobbles still. The haggis and the cairn lean the way they go (`tiltsForward`).
+  Each averages its own speed and stands still when idle.
+- **Where**: the old kinds are listed four and two, the new ones once each, so the old kinds keep their weights to each
+  other.
+- **More for one person** (`alone`): with a new kind, five places would have cost the quests' kinds a place each, and
+  more on The Highlands 3, where each of the two new kinds takes at least one (two hawks and a bull). The Highlands 2 now
+  holds six for one person (was five): three boars and two hawks as before, and a thistle. The Highlands 3 holds seven
+  (was five): three hawks and two bulls as before, and two of the new monster nearest your level, as The Plains 2 does
+  (#1211): haggises to Lv. 25, one of each at Lv. 26, cairns from Lv. 27. Six there would have been worse than five (two
+  hawks of six). Two people and more get as many as before (8, 11, 14 and so on, and 9, 12, 15), each kind at its share,
+  so the new kinds take some of them: two people on The Highlands 3 meet 5 hawks, 2 bulls, a haggis and a cairn (was 6 and
+  3), four 7, 4, 2 and 2 (was 10 and 5).
+- **Quests**: none changed and none added. Minutes to finish each, one person beating whatever is near (the slowest way),
+  was then is: Boar hunt 3.4 to 4.1, Hawkeye 6.8 to 8.1, Eyes on the skies
+  10.8 to 13.0 (20% longer); Seeing red 3.4 to 4.8, By the horns 6.8 to 9.7, Top of the world 10.8 to 15.5 (43% longer,
+  at Lv. 24, with two haggises). With five places on The Highlands 3 they would be 62% longer, with six 104%. Eight
+  places (four hawks, two bulls, two new) would make them 18% longer, and only the haggis there (Lv. 27 left a gap, six
+  places) 21%: Daniel can pick either later.
+- **Walking through** (a Lv. 24 fighter with no armour walking The Highlands 3 from its near gate to The Outpost's, 40
+  seeded runs): no run fell either way; it lost 15% of its HP on average with five monsters
+  (49% at most) and 19% with seven (70% at most), 0.6 and 0.8 hits a walk.
+- **Pace** (`plainsPace.test.ts`): Lv. 21 on The Highlands 2 takes 16.5 minutes (was 16.6), Lv. 22 18.05 (was 18.1);
+  The Highlands 3 stays within the test's 15% of the main road (Lv. 24 to 27 at 96%, 100%, 96% and 98% of it, was 92%, 96%,
+  93% and 95%), each level no quicker than the one before. Lv. 10 to 30 takes 5.9 hours, as before.
+- **Older apps**: set 4 (`MONSTER_SET` 4). A phone that says 3 or less sees none of the three, and keeps a full room to
+  fight. Alone it gets the map's new number of the kinds it knows, as on The Plains 2: 4 boars and 2 hawks (was 3 and 2),
+  5 hawks and 2 bulls (was 3 and 2). Beside an updated phone it sees the kinds it knows at their shares. No layout round
+  changes.
+- **Art**: Gemini (Neon, through agy) drew each monster, its beaten pose and its spoil, in the style of the deer, boar,
+  hawk and bull; the burr and the pebble are also what the thistle and the cairn throw. The lit pictures are baked by
+  `scripts/plains-mood.mjs` (`highlandMorning`); the old ones came out the same. Fable critiqued two rounds on a contact sheet of each on its map, unlit and lit,
+  at game size and full size: the thistle's body was darkened off the grass and its cyan fringe cleaned, the burr took the
+  thistle's own green and purple, the cairn's stone was greyed and its heather moved from lavender to pink, the beaten cairn
+  was redrawn and drawn a fifth bigger so its stones are as big as when it stands, and the pebble was redrawn as a flat
+  stone. Widths: thistle 1.15, haggis 1.1, cairn 1.1 (boar 1.15, bull 1.5).
+- **Checks**: `shared/plainsHighlandsLevels.test.ts`.
+
+## The Desert and The Caverns' new monsters as built (27 Dec 2026, `feat/plains-desert-caverns-monsters`)
+
+The sixth PR of the monsters for the levels below 75 that had none, after The Highlands (#1217). Lv. 50, 54, 55, 59, 62
+and 65 had no ordinary monster anywhere (glow-worm 49, mole 51, sand worm 52, pale newt 53, crystal crab 56, vulture 57,
+boulder bug 58, cave wisp 61, spiderling 63, tunnel rat 66; the temple's idols at 50 and the quarry's lanterns at 60 are
+a dungeon's). Their levels fall in more than one map's range, so each went to a different map: one new kind a map keeps
+each map's quests quicker than two would, and no map needs `alone`'s picking by level. Lv. 48, 60 and 64 stay gaps.
+
+| Monster | Lv. | Map | HP (listed, in play) | Touch | EXP | Spoil (1 in 40, 2 coins) | Walk | Move |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Tumbleweed | 50 | The Desert 1 | 4,450, 21,402 | 105-118 | 539 | Dry twig | `drift` | `charge`, 105-119 |
+| Glowcap | 54 | The Caverns 2 | 6,100, 29,944 | 113-127 | 715 | Glow spores | `bob` | `barrage`, three of 44-50 |
+| Prickly pear | 55 | The Desert 2 | 6,800, 33,490 | 115-129 | 768 | Cactus fruit | `plod` | `throw`, 130-146 |
+| Quartz tortoise | 59 | The Caverns 3 | 10,300, 52,074 | 123-138 | 1,018 | Amethyst | `trundle` | `star`, 141-157 |
+| Dust devil | 62 | The Desert 3 | 13,100, 64,978 | 128-144 | 1,259 | Desert glass | `whirl` | `lunge`, 141-157 |
+| Stalagmite | 65 | The Caverns 4 | 16,000, 80,009 | 132-148 | 1,556 | Cave pearl | `creep` | `leap`, 143-158 |
+
+EXP is before `killExpShare`, as in `monsterExp`.
+
+- **Numbers**: each between the ordinary monsters a level or so below and above it on HP (listed and in play), touch and
+  EXP: the tumbleweed between the glow-worm and the mole, the glowcap and the prickly pear between the pale newt and the
+  crystal crab (the prickly pear above the glowcap), the quartz tortoise between the boulder bug and the cave wisp, the
+  dust devil between the cave wisp and the spiderling, the stalagmite between the spiderling and the tunnel rat. Spoils
+  at their neighbours' chance and 2 coins, as every Desert and Caverns spoil. None chases faster than its faster
+  neighbour. The tumbleweed's HP is 4,450, near the mole's 4,500: at 4,300 Lv. 47, the first on The Desert 1, came 7.4%
+  quicker than Lv. 46, past the pace test's 7%. The stalagmite's is 16,000: at 15,500 Lv. 62, the first on The Caverns
+  4's main road, came 1.1% quicker than Lv. 61, past its 1%.
+- **Moves**: all existing kinds, none that another ordinary monster on its map has (The Desert 1 burrows; The Desert 2
+  burrows and barrages; The Desert 3 too; The Caverns 2 throws and burrows; The Caverns 3 lunges and charges; The Caverns
+  4 charges, throws and lunges). The tumbleweed rolls along a lane at you, 1.5 past, after a 0.9 s mark. The glowcap
+  puffs three spore clouds 0.7 s apart, each at where you stand then; all three do no more than one crystal crab snap.
+  The prickly pear throws its fruit at where you stand from 2.5 to 5.5 units off. The quartz tortoise flings shards along
+  five lines, two rings on each, the first line at you, as the paper parasol's rain. The dust devil darts 3.2 units at
+  you. The stalagmite springs onto where you stand (a ring of 1), then stands 1 s. Walking aside as the mark shows dodges
+  each one (tested).
+- **Walks**, each new: the tumbleweed rolls on in two bounces, leaning into them, then rests; the glowcap glides with its
+  cap bobbing twice, swaying one way and the other, then stands; the prickly pear heaves itself up slowly leaning back,
+  drops and shudders; the quartz tortoise trundles on four short steps, rocking side to side; the dust devil sways and
+  hovers without stopping, as fast standing as moving (it is the one of the six that doesn't stand still when idle); the
+  stalagmite scrapes forward in four little shuffles. The tumbleweed and the stalagmite lean the way they go, and the
+  prickly pear leans back from it (`tiltsForward`). Each averages its own speed.
+- **Where**: the old kinds are listed as they were (four and two, or three, two and one), the new one once, so the old
+  kinds keep their weights to each other.
+- **For one person** (`alone`, as #1211 and #1217): The Desert 1 holds 9 (was 8): 5 scorpions and 3 sand worms as
+  before, and a tumbleweed. The Caverns 2 holds 8 (was 7): 3 glow-worms, 2 moles and 2 pale newts, and a glowcap. The
+  Desert 3 holds 7 (was 6): 4 vultures and 2 sand worms, and a dust devil. The Caverns 4 holds 8 (was 7): 3 boulder
+  bugs, 2 cave wisps and 2 spiderlings, and a stalagmite. The Desert 2 and The Caverns 3 keep 7 and 6, which already
+  keep their quests within 4% and 1%: one person meets 4 sand worms, 2 vultures and a prickly pear (was 5 and 2), and 2
+  pale newts, 2 crystal crabs, a boulder bug and a quartz tortoise (was 2, 2 and 2). An eighth place on The Desert 2 or a
+  seventh on The Caverns 3 would make their quests slower (16% and 21%), as the quests' scarcest kind would be a smaller
+  share. Two people and more get as many as before, each kind at its share.
+- **Quests**: none changed and none added. Minutes to finish each, one person beating whatever is near (the slowest way),
+  at the map's first level, was then is: Sting operation 3.7 to 4.1, Shifting sands 7.3 to 8.3, A sting in the tail
+  11.7 to 13.2, Sand in your boots 13.2 to 14.9, Desert storm 16.1 to 18.2 (13% longer); Molehills 3.4 to 4.0, Under
+  your feet 6.3 to 7.5, The Burrows 10.1 to 12.0, Tunnel vision 11.4 to 13.5, Down the hole 13.9 to 16.5 (18%); Can of
+  worms 3.4 to 3.5, Circling overhead 6.8 to 7.1, Dust to dust 10.9 to 11.3, The worm turns 12.3 to 12.8, Bone yard
+  15.0 to 15.6 (4%); Pale and blind 5.1, Hard shells 9.5 to 9.6, The crystal ring 15.2 to 15.4, Crystal clear 17.1 to
+  17.3, Shell shock 20.9 to 21.2 (1%); Picked clean 2.9 to 3.7, High noon 5.8 to 7.3, Lord of the dunes 9.3 to 11.7,
+  Heat wave 10.5 to 13.2, Mirage 12.8 to 16.1 (26%); Rolling stones 4.0 to 4.7, Will o' the wisp 7.4 to 8.8, The
+  spider's hollow 11.9 to 14.0, Tangled web 13.3 to 15.8, Into the web 16.3 to 19.2 (18%).
+- **Walking through** (a fighter at the map's first level with no armour walking gate to gate, through whatever is
+  there, 40 seeded runs each way; The Caverns 4 has one gate, so from it to the Crystal Spider's hollow): nobody fell on
+  The Desert 1 to 3, The Caverns 3 or 4. HP lost on average, both ways, before then after: The Desert 1 3% to 2%, The
+  Desert 2 12% to 13%, The Desert 3 4% to 3%, The Caverns 2 18% to 23%, The Caverns 3 24% to 16%, The Caverns 4 3% to 6%.
+  The Caverns 2
+  was already the hardest walk: over 200 runs each way a Lv. 50 fighter fell once before and three times after (0.25%
+  and 0.75% of walks), losing 17% and 19% on average.
+- **Pace** (`plainsPace.test.ts`): Lv. 47 is 6.5% quicker than Lv. 46 (was 5.9%, within the test's 7%), Lv. 62 0.1%
+  longer than Lv. 61 (was 0.3% quicker); every Desert level stays within its bounds, and Lv. 50 to 65 takes 10.2 hours
+  (was 10.3). The branches (The Caverns 2 to 4) stay within 15% of the main road.
+- **Older apps**: set 5 (`MONSTER_SET` 5). A phone that says 4 or less sees none of the six, and keeps a full room to
+  fight. Alone it gets the map's new number of the kinds it knows: 6 scorpions and 3 sand worms on The Desert 1, 3
+  glow-worms, 3 moles and 2 pale newts on The Caverns 2, 5 vultures and 2 sand worms on The Desert 3, 3 boulder bugs, 3
+  cave wisps and 2 spiderlings on The Caverns 4; on The Desert 2 and The Caverns 3 what it had. No layout round changes.
+- **Art**: Gemini (Neon, through agy) drew each monster, its beaten pose and its spoil, in the style of the scorpion,
+  sand worm, mole, glow-worm, cave wisp and spiderling, with the desert's teal outline or the caverns' violet one. The
+  glow spores, cactus fruit and amethyst are also what the glowcap, prickly pear and quartz tortoise throw. No lit
+  pictures: neither The Desert nor The Caverns has a mood yet. Fable critiqued two rounds on a contact sheet of each on
+  its map (the caverns dimmed), at game size and full size: the tumbleweed read as a bush, so its gaps were filled dark,
+  its twigs darkened and a stroke drawn round it; magenta and cyan fringes were cleaned off the glowcap and the prickly
+  pear and a stray speck off the beaten tortoise; the dust devil, the colour of The Desert 3's sand, was paled and
+  desaturated; the stalagmite, the colour of The Caverns 4's floor, was lightened (its beaten pose again, more smoothly,
+  in round 2) and its face enlarged; the twig, the desert glass and the amethyst were drawn again as one forked twig, an
+  angular shard and a single crystal; the icons were drawn about 15% bigger. Widths: tumbleweed 1.2, glowcap 1.2, prickly
+  pear 1.25, quartz tortoise 1.35, dust devil 1.3, stalagmite 1.3 (scorpion 1.3, mole 1.2, spiderling 1.4).
+- **Checks**: `shared/plainsDesertCavernsLevels.test.ts`.
 
 ## Next agent: start here
 
@@ -3803,6 +3952,23 @@ Plains 1 to 3 are the first after The Mountains 3.
   map a name's plate is 212 px wide, which holds the longest, "Big Horned Mushroom Lv. 12".
 - **Checks:** `plains-light` (web) holds each lit map at one moment on `/e2e-plains-dark`. `scene=bench-mini-<map>` there
   stands a map's mini boss up, hit and dying.
+
+## A lit monster's pictures are two files (27 Dec 2026, `perf/plains-monster-sheets`)
+
+An Expo update holds at most 1,000 files, and release 2.17.350 failed with 1,013 on iOS. 243 of those were lit monsters',
+at five a monster and nine a bird.
+
+- **`<look>-<monster>-body.webp`** has the body with the sun on its left, on its right, and falling, then the two in the air
+  for a bird. **`<monster>-edge.webp`** has the white shapes a light falls on. They are the same at any time of day, so
+  every look shares them. 345 mood pictures became 193.
+- **Drawn** by `litSheets.ts`: the sheet lies in a view the size of one picture that cuts off the rest, and turning round
+  moves it. Nothing is swapped, so the web no longer has to wait for the other side to load. The two edges, one of them
+  always hidden, are now one that moves.
+- **The gap** between two pictures is an eighth of one, with each picture's edge drawn on into it, so a sheet made smaller
+  shows no line of the next one. A sheet is at most 2 MB once read: past that, React Native reads it again for every
+  monster (`mapMoods.test.ts`).
+- One file for both was turned down: the edges are half the body's size, so the whole sheet would have to be drawn twice
+  as big again for them.
 
 ## The Forest's light as built (27 Dec 2026, `feat/plains-light-forest`)
 

@@ -378,9 +378,9 @@ export const ProfileView = ({
           <Text
             style={[typography.title, { color: t.text, textAlign: "center" }]}
           >
-            {profile.name ?? profile.email}
+            {profile.name || profile.email}
           </Text>
-          {profile.email ? (
+          {profile.name && profile.name !== profile.email && profile.email ? (
             <Text style={[typography.caption, { color: t.muted }]}>
               {profile.email}
             </Text>

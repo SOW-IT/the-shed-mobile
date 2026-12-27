@@ -1620,7 +1620,7 @@ const styles = StyleSheet.create({
     paddingRight: spacing.sm,
     paddingVertical: spacing.xs,
   },
-  guestInput: { flex: 1, paddingVertical: spacing.sm },
+  guestInput: { flex: 1, minWidth: 0, paddingVertical: spacing.sm },
   guestAdd: {
     borderRadius: radius.full,
     paddingHorizontal: 14,

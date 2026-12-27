@@ -106,7 +106,7 @@ describe("The Caverns 4 (docs/plains/plans/caverns.md, build plan, 4)", () => {
   });
 
   test("three of the easiest, two of the middle, one of the hardest; five quests on their counts (it spans 5 levels, 15 Dec), paying 1 coin each", () => {
-    expect(PLAINS.caverns4.monsters).toEqual(["boulder-bug", "boulder-bug", "boulder-bug", "cave-wisp", "cave-wisp", "spiderling"]);
+    expect(PLAINS.caverns4.monsters).toEqual(["boulder-bug", "boulder-bug", "boulder-bug", "cave-wisp", "cave-wisp", "spiderling", "stalagmite"]);
     expect(questsOn("caverns4").map((id) => [QUESTS[id].goal, QUESTS[id].coins])).toEqual([
       [{ "boulder-bug": 8, "cave-wisp": 5, spiderling: 2 }, 1],
       [{ "boulder-bug": 15, "cave-wisp": 10, spiderling: 5 }, 1],

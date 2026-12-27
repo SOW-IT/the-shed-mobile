@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { expect, test, vi } from "vitest";
 import { plains as colours } from "../palette";
-import { flightOf, type MonsterKind, type Move, type Shot } from "../../../shared/plains";
+import { breathMarkCorners, flightOf, moveSpecFor, type MonsterKind, type Move, type Shot } from "../../../shared/plains";
 
 // Metro turns a required picture into a number; Node would try to run it.
 vi.hoisted(() => {
@@ -11,7 +11,8 @@ vi.hoisted(() => {
 });
 // The app's own path alias, which vitest does not know.
 vi.mock("@shared/plains", () => import("../../../shared/plains"));
-vi.mock("react-native", () => ({ Image: "Image", View: "View", StyleSheet: { create: <T,>(styles: T) => styles } }));
+const platform = vi.hoisted(() => ({ OS: "web" }));
+vi.mock("react-native", () => ({ Image: "Image", Platform: platform, View: "View", StyleSheet: { create: <T,>(styles: T) => styles } }));
 vi.mock("./plainsArt", () => ({ MONSTER_ART: { monkey: { width: 1 } }, SPOIL_ART: {}, SUGAR_CUBE: 0, LIT_LAMP: 0 }));
 vi.mock("./monsterPose", () => ({ THROW_FOLLOW_MS: 200 }));
 
@@ -19,7 +20,7 @@ const { MoveMark } = await import("./MoveFx");
 const { StompBand } = await import("./StompBand");
 const { fixedCamera } = await import("./plainsCamera");
 
-type Style = { borderColor?: string; borderTopColor?: string; backgroundColor?: string; borderWidth?: number; borderStyle?: string; width?: number; borderRightWidth?: number; overflow?: string; };
+type Style = { borderColor?: string; borderTopColor?: string; backgroundColor?: string; borderWidth?: number; borderStyle?: string; width?: number; borderRightWidth?: number; overflow?: string; left?: number; top?: number; height?: number; transform?: { rotate: string }[] };
 type Drawn = ReactElement<{ children?: ReactNode; style?: unknown; testID?: string }>;
 
 /** Every View `node` draws, its components run, with its styles as one. */
@@ -136,4 +137,65 @@ test("at dusk the hawk's strip and arrows change in nothing but their red", () =
   const now = 1000 + spec.windupMs / 2;
   const redder = at(now).map(({ style, testID }) => ({ testID, style: style.borderColor === colours.stompRing ? { ...style, borderColor: colours.duskRing } : style }));
   expect(at(now, true)).toEqual(redder);
+});
+
+type Box = { left: number; top: number; width: number; height: number; transform: { rotate: string }[] };
+const boxOf = ({ left = 0, top = 0, width = 0, height = 0, transform = [] }: Style): Box => ({ left, top, width, height, transform });
+const within = (box: Box, p: { x: number; y: number }) => {
+  const turn = -Number.parseFloat(box.transform[0].rotate);
+  const [dx, dy] = [p.x - box.left - box.width / 2, p.y - box.top - box.height / 2];
+  const own = { x: dx * Math.cos(turn) - dy * Math.sin(turn) + box.width / 2, y: dx * Math.sin(turn) + dy * Math.cos(turn) + box.height / 2 };
+  return own.x >= 0 && own.x <= box.width && own.y >= 0 && own.y <= box.height ? own : null;
+};
+const inTriangle = (corners: readonly { x: number; y: number }[], p: { x: number; y: number }) => {
+  const turns = corners.map((a, i) => {
+    const b = corners[(i + 1) % 3];
+    return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+  });
+  return turns.every((turn) => turn >= 0) || turns.every((turn) => turn <= 0);
+};
+
+test.each([[3, 1], [-2, 2.5], [0.1, -3], [4, -0.2], [-3, -2]])("on an iPhone a breath toward (%s, %s) fills the same triangle with no border for it to repaint", (x, z) => {
+  platform.OS = "ios";
+  const cam = fixedCamera(800, 400, 50, { x: 0, z: 0 });
+  const move: Move = { kind: "breath", at: 1000, from: { x: 0, z: 0 }, to: { x, z } };
+  const views = viewsOf(MoveMark({ cam, map: "mountains3", kind: "great-yeti", move, now: 1000, owner: 7 }));
+  platform.OS = "web";
+  expect(outlinesOf(views)).toEqual([]);
+  const clips = views.flatMap(({ style }, i) => (style.overflow === "hidden" ? [[boxOf(style), boxOf(views[i + 1].style)] as const] : []));
+  expect(clips).toHaveLength(4);
+  const spec = moveSpecFor("great-yeti", move);
+  if (!spec) throw new Error("expected the Great Yeti to breathe");
+  for (const [share, halves] of [[1, clips.slice(0, 2)], [0.12, clips.slice(2)]] as const) {
+    const corners = breathMarkCorners(move, spec, share).map((p) => cam.project([p.x, 0, p.z]));
+    const middle = { x: (corners[0].x + corners[1].x + corners[2].x) / 3, y: (corners[0].y + corners[1].y + corners[2].y) / 3 };
+    const scaled = (by: number) => corners.map((c) => ({ x: middle.x + (c.x - middle.x) * by, y: middle.y + (c.y - middle.y) * by }));
+    const apart = 10.13 * share;
+    const spots = Array.from({ length: 80 * 80 }, (_, n) => ({ x: middle.x + ((n % 80) - 40) * apart, y: middle.y + (Math.floor(n / 80) - 40) * apart }));
+    const filled = (p: { x: number; y: number }) =>
+      halves.filter(([clip, fill]) => {
+        const own = within(clip, p);
+        return own !== null && within(fill, own) !== null;
+      }).length;
+    const inside = spots.filter((p) => inTriangle(scaled(0.99), p));
+    expect(inside.length).toBeGreaterThan(50);
+    expect(inside.filter((p) => filled(p) !== 1)).toEqual([]);
+    expect(spots.filter((p) => !inTriangle(scaled(1.01), p) && filled(p) > 0)).toEqual([]);
+  }
+});
+
+test("the vulture's first mark follows whoever it chases by its transform, so an iPhone doesn't repaint it as it goes", () => {
+  const cam = fixedCamera(800, 400, 50, { x: 0, z: 0 });
+  const markAt = (x: number) => {
+    const move: Move = { kind: "barrage", at: 1000, from: { x: 2.4, z: 0 }, to: { x, z: 1 }, flyers: true };
+    return viewsOf(MoveMark({ cam, map: "desert2", kind: "vulture", move, now: 1300, owner: 7 }))[0].style;
+  };
+  const [{ transform: before, ...still }, { transform: after, ...same }] = [markAt(0), markAt(1)];
+  expect(same).toEqual(still);
+  const cornerAt = (x: number) => {
+    const middle = cam.project([x, 0, 1]);
+    return [{ translateX: middle.x - (still.width ?? 0) / 2 }, { translateY: middle.y - (still.height ?? 0) / 2 }];
+  };
+  expect(before).toEqual(cornerAt(0));
+  expect(after).toEqual(cornerAt(1));
 });
