@@ -36,6 +36,7 @@ const SIDE = 0.3;
 const ROOM = 1;
 // A monster in its first second (SPAWN_MS in shared/plains.ts) can't be hit.
 const SPAWN_MS = 1000;
+const FIRST_TICKS_MS = 900;
 /** The Mage drinks one of the seed's Grand elixirs under this much HP while lining up. */
 const DRINK_BELOW = 200;
 // Over any WINDOW_MS, a monster the beam held may come no nearer than a walking one can, with room to spare: the
@@ -111,7 +112,7 @@ try {
   await intoRuins3(page);
   await page.getByTestId("plains-ultimate-full").waitFor({ state: "attached" });
   await expect(page, "the Ultimate button names the Arcane Beam, ready", page.getByLabel("Arcane Beam, ready", { exact: true }).count().then((n) => n === 1));
-  await expect(page, "a monster to burn comes in line", lineUp(page, "ruins3", { side: SIDE, ahead: AHEAD, spawnMs: SPAWN_MS, drinkBelow: DRINK_BELOW, room: ROOM }).then((way) => way !== null));
+  await expect(page, "a monster to burn comes in line", lineUp(page, "ruins3", { side: SIDE, ahead: AHEAD, spawnMs: SPAWN_MS, drinkBelow: DRINK_BELOW, room: ROOM, leadMs: FIRST_TICKS_MS }).then((way) => way !== null));
   await page.evaluate(() => {
     window.tape = [];
     window.taping = true;

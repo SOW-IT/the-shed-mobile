@@ -347,12 +347,12 @@ describe("the Plains checks' fighters", () => {
     for (const i of LAYER3_CLAWS) expect(wallets.find((row) => row.email === person(i).email)?.balance, `person ${i}`).toBe(LAYER3_COINS);
   });
 
-  test("the Charge check has a fresh fighter for every run verify can make of it, at full HP and none on a leaderboard", () => {
+  test("the Charge check has a fresh fighter for every run verify can make of it, at full HP with potions, and none on a leaderboard", () => {
     expect(CHARGE_PEOPLE.length).toBe(MAX_REPEAT);
     const chargers = rows().plainsProfiles.filter((profile) => CHARGE_PEOPLE.some((i) => person(i).email === profile.email));
     expect(chargers).toHaveLength(CHARGE_PEOPLE.length);
     for (const row of chargers) {
-      expect(row).toMatchObject({ level: 30, job: "warrior", kills: 0, deaths: 0 });
+      expect(row).toMatchObject({ level: 30, job: "warrior", kills: 0, deaths: 0, potions: { "grand-elixir": 100 }, potionSlot: "grand-elixir" });
       expect(row.hp).toBeUndefined();
     }
   });

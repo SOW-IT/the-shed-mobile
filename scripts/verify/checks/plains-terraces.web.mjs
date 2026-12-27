@@ -7,7 +7,7 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
-import { keysToward, plainsGround, traceWalker, walkToGate, wayThroughAll } from "../../lib/plainsWalkToGate.mjs";
+import { keysToward, plainsGround, traceWalker, walkThroughGate, wayThroughAll } from "../../lib/plainsWalkToGate.mjs";
 import { person, TERRACES_PERSON } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -156,12 +156,8 @@ try {
     if (n === way.indexOf("terraces1")) await onTheWorldMap(page);
     const next = way[n + 1];
     if (!next) break;
-    if (!(await walkToGate(page, map, next, "plains-portal-timer", { drinkBelow: DRINK_BELOW_HP }))) {
-      await expect(page, `walked to ${PLAINS[map].title}'s gate to ${PLAINS[next].title}`, false);
-      break;
-    }
-    const arrived = await arriveIn(page, next);
-    await expect(page, `the gate led to ${PLAINS[next].title}`, arrived);
+    const arrived = (await walkThroughGate(page, map, next, PLAINS[next].title, { drinkBelow: DRINK_BELOW_HP })) && (await arriveIn(page, next));
+    await expect(page, `walked to ${PLAINS[map].title}'s gate to ${PLAINS[next].title}, and it led there`, arrived);
     if (!arrived) break;
   }
 } catch (error) {

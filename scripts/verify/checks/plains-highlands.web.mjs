@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { monsterInView } from "../../lib/plainsFighter.mjs";
-import { traceWalker, walkToGate } from "../../lib/plainsWalkToGate.mjs";
+import { traceWalker, walkThroughGate } from "../../lib/plainsWalkToGate.mjs";
 import { HIGHLANDS_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -16,8 +16,6 @@ const OUT = arg("out") ?? "check-plains-highlands";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const MAX_TELEPORT_TRIES = 4;
-const MAX_WALK_TRIES = 3;
-const ARRIVE_MS = 12_000;
 const LEAVE_TRY_MS = 10_000;
 const MAX_PANS = 12;
 const PAN_STEP_PX = 200;
@@ -57,16 +55,6 @@ const arriveIn = async (page, title) => {
   await page.getByTestId("plains-me").waitFor({ state: "attached" });
   await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor();
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
-};
-
-// By the room's route finder (walkToGate): the walk up to a monster leaves the Warrior anywhere on the map, and a
-// straight walk back can stop against a rock. A try ends only when the next map's title shows.
-const walkThrough = async (page, map, to, title) => {
-  for (let attempt = 1; attempt <= MAX_WALK_TRIES; attempt++) {
-    if (!(await walkToGate(page, map, to, "plains-portal-timer"))) continue;
-    if (await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor({ timeout: ARRIVE_MS }).then(() => true, () => false)) return true;
-  }
-  return false;
 };
 
 const teleportFromGarden = async (page, map, title) => {
@@ -161,7 +149,7 @@ try {
   await page.getByTestId("plains-minimap-portal-forest3").waitFor({ state: "attached" });
   await expect(page, "a monster of The Highlands 1 comes into view", monsterInView(page, "highlands1"));
   await page.screenshot({ path: `${OUT}/plains-highlands-1.png` });
-  await expect(page, "walked onto The Highlands 1's gate back to The Forest 3", walkThrough(page, "highlands1", "forest3", "The Forest 3"));
+  await expect(page, "walked onto The Highlands 1's gate back to The Forest 3", walkThroughGate(page, "highlands1", "forest3", "The Forest 3"));
   await arriveIn(page, "The Forest 3");
   await page.getByTestId("plains-minimap-portal-highlands1").waitFor({ state: "attached" });
   await page.getByTestId("plains-portal-highlands1").waitFor({ state: "attached" });
