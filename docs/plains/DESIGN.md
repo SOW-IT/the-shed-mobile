@@ -3829,7 +3829,7 @@ Plains 1 to 3 are the first after The Mountains 3.
 
 ## The Ruins' light as built (27 Dec 2026, `feat/plains-light-ruins`)
 
-- **One look**, `dustyEvening`, stronger on each map: late sun over the sand on The Ruins 1, warmer and hazier on The Ruins 2,
+- **One look**, `dustyEvening`, stronger on each map: late sun over the ground on The Ruins 1, warmer and hazier on The Ruins 2,
   and a deep orange evening with violet shade on The Ruins 3. All still day: names and levels have no plate behind them.
 - **Air** is dust, small warm motes.
 - **Outlined warnings** keep 3 to 1 on all three grounds, and no map has a bird (`moodLight.test.ts`).

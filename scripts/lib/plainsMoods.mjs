@@ -124,7 +124,6 @@ export const LOOKS = {
     sprite: { rim: 0.92, cool: 0.26, shade: "#6a5478", sun: "#ffd490" },
     standing: ["bat", "bat-flying", "skeleton", "mummy", "stone-golem", "golem-king"],
     dying: ["bat-dying", "skeleton-dying", "mummy-dying", "lit/stone-golem-dying", "golem-king-dying"],
-    big: { "golem-king": 384, "golem-king-dying": 384 },
     trees: ["tree-pine", "tree-round"],
     treeCool: 0.32,
     air: "dust",
