@@ -13,6 +13,7 @@ import {
   monsterSetOf,
   monstersFor,
   MONSTERS,
+  pulseRise,
   newField,
   newFighter,
   PLAINS,
@@ -133,6 +134,12 @@ describe("a monster for Lv. 67, 69 and 70", () => {
     expect(gaitPace("sky-jelly", 0, at(1600, 0.5))).toBeLessThan(0.2);
     expect(gaitTilt("sky-jelly", 0, at(1600, 0))).toBeGreaterThan(5);
     expect(gaitTilt("sky-jelly", 0, at(1600, 0.5))).toBeLessThan(-5);
+  });
+
+  test("the sky jelly's bell squeezes by how far it has risen: fully at its highest, wide open at its lowest, as it was at its middle height", () => {
+    expect(pulseRise(gaitLift("sky-jelly", 0, at(1600, 0.25)))).toBeCloseTo(1, 5);
+    expect(pulseRise(gaitLift("sky-jelly", 0, at(1600, 0.75)))).toBeCloseTo(-1, 5);
+    expect(pulseRise(gaitLift("sky-jelly", 0, at(1600, 0)))).toBeCloseTo(0, 5);
   });
 
   test("a tilt or a lift never jumps as one step runs into the next", () => {
