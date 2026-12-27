@@ -2313,7 +2313,7 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number, dar
   const foot = cam.project([monster.x, 0, monster.z]);
   const tick = stepped(view.now, ART_STEP_MS);
   const born = Math.max(0, Math.min(1, (tick - monster.bornAt) / SPAWN_MS));
-  const stillWhenIdle = spec.gait === "hop" || spec.gait === "leap" || spec.gait === "bound" || spec.gait === "trot" || spec.gait === "wiggle" || spec.gait === "inch" || spec.gait === "clatter" || spec.gait === "toddle" || spec.gait === "patter" || spec.gait === "bustle" || spec.gait === "gust" || spec.gait === "tumble" || spec.gait === "spring" || spec.gait === "twirl" || spec.gait === "pogo" || spec.gait === "slide" || spec.gait === "heave" || spec.gait === "bristle" || spec.gait === "lollop" || spec.gait === "totter" || spec.gait === "drift" || spec.gait === "bob" || spec.gait === "plod" || spec.gait === "trundle" || spec.gait === "creep";
+  const stillWhenIdle = spec.gait === "hop" || spec.gait === "leap" || spec.gait === "bound" || spec.gait === "trot" || spec.gait === "wiggle" || spec.gait === "inch" || spec.gait === "clatter" || spec.gait === "toddle" || spec.gait === "patter" || spec.gait === "bustle" || spec.gait === "gust" || spec.gait === "tumble" || spec.gait === "spring" || spec.gait === "twirl" || spec.gait === "pogo" || spec.gait === "slide" || spec.gait === "heave" || spec.gait === "bristle" || spec.gait === "lollop" || spec.gait === "totter" || spec.gait === "drift" || spec.gait === "bob" || spec.gait === "plod" || spec.gait === "trundle" || spec.gait === "creep" || spec.gait === "strut" || spec.gait === "slosh";
   const aloft = flightOf(monster.kind) !== undefined && hawkHeight(monster, tick) > 0;
   const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (view.now - monster.stompAt) / stompWindupOf(monster.kind, monster.stompAgain))) : null;
   const clock = monster.move ? poseClock(monster.kind, monster.move, view.now) : null;
@@ -2862,7 +2862,8 @@ const Minimap = ({ frames, stage, bottomClear, map, at, onPress }: { frames: Fra
   const roster = useFrame(frames, minimapRosterOf, sameMinimapRoster);
   const dots = useDrawn(frames, (view) => minimapDotsOf(camFor(stage, view, bottomClear), view, board, area), sameMinimapDots);
   const k = minimapScale(board.width, area);
-  const fadeAt = useMemo(() => minimapFade(stage, bottomClear, { left: 0, top: 0, width: panel.width, height: name.top + MAP_NAME_HEIGHT }), [stage, bottomClear, panel.width, name.top]);
+  const right = panel.left + panel.width;
+  const fadeAt = useMemo(() => minimapFade(stage, bottomClear, { left: 0, top: 0, width: right, height: name.top + MAP_NAME_HEIGHT }), [stage, bottomClear, right, name.top]);
   const opacity = useEasedFrame(frames, fadeAt);
   const faded = useAnimatedStyle(() => ({ opacity: opacity.value }));
   const sight = useAnimatedStyle(() => dots.value.sight);
@@ -2870,10 +2871,10 @@ const Minimap = ({ frames, stage, bottomClear, map, at, onPress }: { frames: Fra
   const shutDot = shut ? boardDot(k, area, board, shut.x, shut.z) : null;
   if (!joined) return null;
   return (
-    <Reanimated.View pointerEvents="box-none" style={[styles.minimapRow, { width: panel.width, height: name.top + MAP_NAME_HEIGHT }, faded]} testID="plains-minimap">
+    <Reanimated.View pointerEvents="box-none" style={[styles.minimapRow, { width: right, height: name.top + MAP_NAME_HEIGHT }, faded]} testID="plains-minimap">
       {/* The backing runs from the screen's corner; the board (drawing, camera, dots and tap target) sits in the safe area. */}
-      <View pointerEvents="box-none" style={[styles.minimapPanel, { width: panel.width, height: panel.height }]} testID="plains-minimap-panel">
-        <Pressable style={[styles.minimap, { left: board.left, top: board.top, width: board.width, height: board.height }]} accessibilityRole="button" accessibilityLabel="World map" onPress={onPress} testID="plains-minimap-board">
+      <View pointerEvents="box-none" style={[styles.minimapPanel, { left: panel.left, top: panel.top, width: panel.width, height: panel.height, borderLeftWidth: panel.rimLeft, borderTopWidth: panel.rimTop }]} testID="plains-minimap-panel">
+        <Pressable style={[styles.minimap, { left: 0, top: 0, width: board.width, height: board.height }]} accessibilityRole="button" accessibilityLabel="World map" onPress={onPress} testID="plains-minimap-board">
           <Image source={FIELD_ART[map]} style={[styles.minimapArt, picture]} testID="plains-minimap-art" />
           <Reanimated.View style={[styles.minimapView, sight]} testID="plains-minimap-sight" />
           {PLAINS[map].portals.map((p) => {
@@ -3037,7 +3038,7 @@ const styles = StyleSheet.create({
   expGain: { position: "absolute", width: 120, textAlign: "right", color: colours.exp, fontSize: 13, fontWeight: "800", ...textShadow },
   gold: { color: colours.exp, fontSize: 14 },
   minimapRow: { position: "absolute", left: 0, top: 0 },
-  minimapPanel: { position: "absolute", left: 0, top: 0, borderRightWidth: MINIMAP_RIM, borderBottomWidth: MINIMAP_RIM, borderBottomRightRadius: MINIMAP_CORNER + MINIMAP_RIM, borderColor: colours.rim, backgroundColor: colours.fieldSpot },
+  minimapPanel: { position: "absolute", borderRightWidth: MINIMAP_RIM, borderBottomWidth: MINIMAP_RIM, borderBottomRightRadius: MINIMAP_CORNER + MINIMAP_RIM, borderColor: colours.rim, backgroundColor: colours.fieldSpot },
   minimap: { position: "absolute", overflow: "hidden", borderBottomRightRadius: MINIMAP_CORNER, backgroundColor: colours.fieldSpot },
   minimapArt: { position: "absolute" },
   minimapView: { position: "absolute", borderWidth: 1, borderColor: colours.ring, borderRadius: 2 },

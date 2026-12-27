@@ -1,5 +1,5 @@
-import { describe, expect, test, vi } from "vitest";
-import { keysToward, nextStop, plainsGround, walkToGate, wayThroughAll } from "./plainsWalkToGate.mjs";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { keysToward, nextStop, plainsGround, walkThroughGate, walkToGate, wayThroughAll } from "./plainsWalkToGate.mjs";
 
 const { runnerImport } = await import("vite");
 const { moveTo, PLAINS } = (await runnerImport(new URL("../../shared/plains.ts", import.meta.url).pathname, { configFile: false, logLevel: "silent" })).module;
@@ -95,6 +95,54 @@ describe("walkToGate, once the fighter is off the map", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     expect(await walkToGate(leftPage(false), "plains1", "garden", "world-title")).toBe(false);
     expect(log).toHaveBeenCalledWith(expect.stringContaining("walkToGate: off plains1"));
+    log.mockRestore();
+  });
+});
+
+describe("walkThroughGate, with a monster beside the gate that keeps its wait from ending", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const gate = PLAINS.ruins2.portals.find((portal) => portal.to === "ruins3");
+  const pageWithMonster = (swingsToBeat) => {
+    const world = { swings: 0, arrived: false };
+    const beaten = () => world.swings >= swingsToBeat;
+    vi.stubGlobal("window", {
+      walkMe: { x: gate.x, z: gate.z, hp: 500 },
+      get walkMonsters() {
+        return beaten() ? [] : [{ x: gate.x + 1, z: gate.z }];
+      },
+    });
+    const title = {
+      count: async () => Number(world.arrived),
+      waitFor: async () => {
+        if (!beaten()) throw new Error("timed out");
+        world.arrived = true;
+      },
+    };
+    const counts = { "plains-me": 1, "plains-portal-timer": 1 };
+    return {
+      world,
+      page: {
+        keyboard: { down: async (key) => void (key === "Space" && world.swings++), up: async () => {}, press: async () => {} },
+        evaluate: async (fn, given) => fn(given),
+        waitForTimeout: async () => {},
+        getByTestId: (id) => ({ count: async () => counts[id] ?? 0, waitFor: title.waitFor, getByText: () => title }),
+      },
+    };
+  };
+
+  test("beats the monster, then goes through", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { page, world } = pageWithMonster(4);
+    expect(await walkThroughGate(page, "ruins2", "ruins3", "The Ruins 3")).toBe(true);
+    expect(world.swings).toBe(4);
+    log.mockRestore();
+  });
+
+  test("a gate that never opens is still a failure", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { page } = pageWithMonster(Infinity);
+    expect(await walkThroughGate(page, "ruins2", "ruins3", "The Ruins 3", { tries: 2 })).toBe(false);
     log.mockRestore();
   });
 });

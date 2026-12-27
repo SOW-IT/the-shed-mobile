@@ -4,6 +4,7 @@ import { DUNGEON_COPY } from "@shared/plainsDungeonCopy";
 import { dungeonFrom, type Look } from "@shared/world";
 import { Avatar, figureFor } from "../Person";
 import { garden, plains as colours } from "../palette";
+import { EdgeLit, useMood } from "./Mood";
 import { depthOf, type PlainsCamera } from "./plainsCamera";
 
 type Keeper = { id: string; name: string; place: string; x: number; z: number; heading: number; look: Look };
@@ -13,6 +14,7 @@ const STILL = { stridePhase: 0, strideAmp: 0 };
 export const KEEPER_TAP = 0.9;
 
 export const KeeperArt = memo(function KeeperArt({ cam, keeper }: { cam: PlainsCamera; keeper: Keeper }) {
+  const mood = useMood();
   const dungeon = dungeonFrom(keeper.place);
   const pose = { x: keeper.x, z: keeper.z, heading: keeper.heading, walking: false, arrivesAt: 0 };
   const figure = figureFor(cam, { ...pose, ...STILL });
@@ -20,7 +22,9 @@ export const KeeperArt = memo(function KeeperArt({ cam, keeper }: { cam: PlainsC
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(keeper.z) }]} testID={`plains-keeper-${keeper.id.replace("npc:", "")}`}>
       <View style={[styles.shadow, { left: figure.foot.x - 0.32 * k, top: figure.foot.y - 0.07 * k, width: 0.64 * k, height: 0.14 * k, borderRadius: k }]} />
-      <Avatar figure={figure} pose={pose} look={keeper.look} t={0} seed={1} stride={STILL} doing={null} />
+      <EdgeLit mood={mood} who={keeper} k={k} style={styles.origin}>
+        <Avatar figure={figure} pose={pose} look={keeper.look} t={0} seed={1} stride={STILL} doing={null} />
+      </EdgeLit>
       <View style={[styles.body, { left: figure.foot.x - 1, top: figure.foot.y - 0.75 * k - 1 }]} testID={`plains-keeper-body-${keeper.id.replace("npc:", "")}`} />
       <View style={[styles.tag, { left: figure.foot.x - 80, top: figure.foot.y - 2.05 * k }]}>
         <Text style={styles.tagText} numberOfLines={1}>

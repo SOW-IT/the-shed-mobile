@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { monsterInView } from "../../lib/plainsFighter.mjs";
-import { traceWalker, walkToGate } from "../../lib/plainsWalkToGate.mjs";
+import { traceWalker, walkThroughGate } from "../../lib/plainsWalkToGate.mjs";
 import { RUINS_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -16,8 +16,6 @@ const OUT = arg("out") ?? "check-plains-ruins";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const MAX_TELEPORT_TRIES = 4;
-const MAX_WALK_TRIES = 3;
-const ARRIVE_MS = 12_000;
 const LEAVE_TRY_MS = 10_000;
 const LEAVE_TRIES = 4;
 const MAX_PANS = 12;
@@ -65,14 +63,6 @@ const arriveIn = async (page, title) => {
   await page.getByTestId("plains-me").waitFor({ state: "attached" });
   await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor();
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
-};
-
-const walkThrough = async (page, map, to, title) => {
-  for (let attempt = 1; attempt <= MAX_WALK_TRIES; attempt++) {
-    if (!(await walkToGate(page, map, to, "plains-portal-timer"))) continue;
-    if (await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor({ timeout: ARRIVE_MS }).then(() => true, () => false)) return true;
-  }
-  return false;
 };
 
 const teleportFromGarden = async (page, map, title) => {
@@ -157,7 +147,7 @@ try {
 
   await toGarden(page);
   await teleportFromGarden(page, "highlands2", "The Highlands 2");
-  await expect(page, "walked through The Highlands 2's branch gate into The Ruins 1", walkThrough(page, "highlands2", "ruins1", "The Ruins 1"));
+  await expect(page, "walked through The Highlands 2's branch gate into The Ruins 1", walkThroughGate(page, "highlands2", "ruins1", "The Ruins 1"));
   await arriveIn(page, "The Ruins 1");
   await page.getByTestId("plains-minimap-portal-highlands2").waitFor({ state: "attached" });
   await expect(page, "a monster of The Ruins 1 comes into view", monsterInView(page, "ruins1"));
