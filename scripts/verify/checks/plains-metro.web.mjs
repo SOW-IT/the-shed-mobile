@@ -147,7 +147,7 @@ try {
   await expect(page, "The Metro 1 has one line", ground.tracks.length === 1);
   await page.getByTestId("plains-signal-0-start-green").or(page.getByTestId("plains-signal-0-start-red")).waitFor({ state: "attached" });
   await page.waitForFunction(() => window.seen.kinds.length > 0);
-  await expect(page, "only tunnel rats live in The Metro 1, its mini boss a big one", (await seen(page)).kinds.every((kind) => kind === "tunnel-rat" || kind === "big-tunnel-rat"));
+  await expect(page, "only tunnel rats and pigeons live in The Metro 1, its mini boss a big rat", (await seen(page)).kinds.every((kind) => kind === "tunnel-rat" || kind === "pigeon" || kind === "big-tunnel-rat"));
   await page.screenshot({ path: `${OUT}/plains-metro-1.png` });
 
   // Onto the line, in the middle, to wait for the next train. If one is already coming, wait for it to pass first.

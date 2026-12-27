@@ -8,6 +8,46 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.356] - 2026-12-28
+
+### Changed
+- **The Mountains 1 and 2 are lit.** Pale sun catches the edge of everyone, the monsters and the trees, and spells and orbs light the ground. The snow now blows across. It is still lightest on The Mountains 1 and thickest on The Mountains 3. The shade is bluest on The Mountains 2.
+
+## [2.17.355] - 2026-12-27
+
+### Changed
+- **The Outpost is lit.** It is evening there now: the campfire and the gates glow, embers drift through the air, and names have a dark plate behind them so they stay easy to read.
+
+## [2.17.354] - 2026-12-27
+
+### Fixed
+- **The Plains' mini map ends where the map does.** On a phone with a camera cutout, a plain green strip filled the gap beside it. Now you see the field there.
+
+## [2.17.353] - 2026-12-27
+
+### Added
+- **Three new monsters, so Lv. 67, 69 and 70 have one of their own.** Each shows a red mark first, so stepping aside is enough. Their spoils sell for 2 coins each, like every other spoil in The Metro and The Cloudtop.
+  - **Pigeon**, Lv. 67, The Metro 1: struts in quick little steps, nodding its head. It puffs up and runs straight at you. Drops Grey feather.
+  - **Mop bucket**, Lv. 69, The Metro 2: rolls along on its wheels, then brakes and rocks. It spins its mop and splashes water along four lines, one of them at you; between the lines is safe. Drops Mop head.
+  - **Sky jelly**, Lv. 70, The Cloudtop: floats in pulses, rising and sinking. It drops down onto where you stand. Drops Jelly tendril.
+- **An app that hasn't updated yet still plays these maps.** It doesn't see the new monsters, they don't chase or hurt it, and it can't hit them. Alone, or with other apps that haven't updated, it has the map's full number of monsters to fight, all of kinds it knows.
+
+### Changed
+- **The pale newt, the crystal crab and the boulder bug are painted.** They were the last Caverns monsters still drawn as flat stand-ins; now they match the glowcap, the quartz tortoise and the stalagmite. The newt is a little axolotl with pink gills, the crab carries a crown of ice-blue crystals, and the boulder bug is a stone pill bug that peers out from under its shell, rolls up into a ball to roll at you, and lies on its back when it's dazed or beaten. In the dark, their glowing eyes sit on their new faces. Their numbers and moves are unchanged.
+- **The Ruins are lit.** Low evening sun catches the edge of everyone, the monsters and the trees, spells and orbs light the ground, and dust drifts through the air. It is latest and warmest on The Ruins 3.
+- **More monsters when you're alone in The Metro 1.** Alone you now meet 7 there (was 5): 6 tunnel rats and a pigeon. The Metro 2 and The Cloudtop keep 8, one of them now the new monster: a tunnel rat fewer in The Metro 2, a sky ray fewer on The Cloudtop. With two players or more there are as many monsters as before, some of them the new ones.
+- **No quest changes.** Every quest on these maps asks for the same monsters and gives the same EXP and coins, and none asks for a new monster. Alone, for someone who beats everything nearby, The Metro 1's take about 17% longer and The Metro 2's about 14% to 16%; The Cloudtop's are about 2% quicker.
+
+### Fixed
+- **Plains parties with two accounts on one email address.** If both accounts were in a party, the party list stopped loading and neither could leave the party or the World. Each account now has its own place in a party, and in a dungeon run they count as one person.
+- **A party member whose email changes** is shown as away again when they leave the World, and drops out if they stay away, like anyone else.
+- **The arcade leaderboard on small iPhones.** A third row fits without being cut off.
+
+## [2.17.352] - 2026-12-27
+
+### Fixed
+- **A pull request that would make the over-the-air update too big now fails before it merges.** Expo refuses an update with more than 1,000 files for one platform, which stopped 2.17.350 reaching phones. `ci` now counts each platform's files and fails above 975, saying how to get back under; `assets/README.md` explains the count.
+
 ## [2.17.351] - 2026-12-27
 
 ### Fixed

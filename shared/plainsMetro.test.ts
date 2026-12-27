@@ -134,8 +134,8 @@ describe("The Metro 1 (docs/plains/plans/metro.md, build plan, 2)", () => {
     for (let x = edges.minX; x <= edges.maxX; x += 0.5) expect(isBlocked(PLAINS.metro1.layout, { x, z: ON_LINE.z })).toBe(false);
   });
 
-  test("one kind of monster, the tunnel rat (Lv. 66), which scurries in short dashes; three quests at its signpost", () => {
-    expect(PLAINS.metro1.monsters).toEqual(["tunnel-rat"]);
+  test("the tunnel rat (Lv. 66), which scurries in short dashes, six to each pigeon; three quests at its signpost", () => {
+    expect(PLAINS.metro1.monsters).toEqual(["tunnel-rat", "tunnel-rat", "tunnel-rat", "tunnel-rat", "tunnel-rat", "tunnel-rat", "pigeon"]);
     expect(MONSTERS["tunnel-rat"]).toMatchObject({ level: 66, gait: "scurry", spoil: { id: "chewed-ticket" } });
     // Two dashes and a stop to sniff, at the same pace on average as a walk.
     const paces = Array.from({ length: 1500 }, (_, ms) => gaitPace("tunnel-rat", 0, ms));

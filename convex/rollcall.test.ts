@@ -438,9 +438,15 @@ describe("events + roll-call", () => {
   test("listBySubgroup reaches matches after a long non-matching prefix", async () => {
     const leader = asUser(t, LEADER);
     const base = Date.now();
-    for (let i = 0; i < 1_001; i++) {
-      await createEvent(leader, { name: `Other ${i}`, dateStart: base - i, subgroups: [MACQ] });
-    }
+    const created = await createEvent(leader, { name: "Other 0", dateStart: base, subgroups: [MACQ] });
+    await t.run(async (ctx) => {
+      const other = await ctx.db.get("events", created);
+      if (!other) throw new Error("the first event wasn't created");
+      const { _id, _creationTime, ...fields } = other;
+      for (let i = 1; i < 1_001; i++) {
+        await ctx.db.insert("events", { ...fields, name: `Other ${i}`, dateStart: base - i, dateEnd: fields.dateEnd - i });
+      }
+    });
     const match = await createEvent(leader, { name: "Eventually matching", dateStart: base - 120_000 });
 
     const first = await leader.query(api.events.listBySubgroup, {

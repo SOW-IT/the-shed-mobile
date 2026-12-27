@@ -147,7 +147,7 @@ const rimStyle = (rim: Rim, k: number, sun: string | null): ViewStyle | null => 
   return { shadowColor: colour, shadowOffset: { width: x, height: y }, shadowOpacity: 1, shadowRadius: 0.4 };
 };
 
-type Edged = { mood: Mood | null; id: string; k: number; style: StyleProp<ViewStyle>; testID?: string; children: ReactNode };
+type Edged = { mood: Mood | null; who: string | { x: number; z: number }; k: number; style: StyleProp<ViewStyle>; testID?: string; children: ReactNode };
 
 const NO_FRAMES = newFrames<FieldView>();
 
@@ -155,14 +155,14 @@ const NO_FRAMES = newFrames<FieldView>();
  * The view round a fighter's figure, with a thin edge of light following their outline on a map with a mood. Fighters
  * are drawn from views, so theirs can't be baked as a monster's is. A change of light redraws this view alone.
  */
-export const EdgeLit = ({ mood, id, k, style, testID, children }: Edged) => {
+export const EdgeLit = ({ mood, who, k, style, testID, children }: Edged) => {
   const steady = useMemo(() => steadyEdge(), []);
   const rim = useFrame<FieldView, Rim>(
     mood?.slowFrames ?? NO_FRAMES,
     (view) => {
       if (!view || !mood) return SUN;
-      const fighter = view.me.id === id ? view.me : view.others.find((other) => other.id === id);
-      return steady(fighter ? litBy(mood.lighting(view).lights, fighter) : null, view.now) ?? SUN;
+      const stands = typeof who !== "string" ? who : view.me.id === who ? view.me : view.others.find((other) => other.id === who);
+      return steady(stands ? litBy(mood.lighting(view).lights, stands) : null, view.now) ?? SUN;
     },
     sameEntries,
   );
@@ -190,7 +190,7 @@ const wrap = (value: number) => {
   return ((value % TILE) + TILE) % TILE;
 };
 
-type AirProps = { air: NonNullable<MapMood["air"]>; shift: SharedValue<{ x: number; y: number }>; time: LoopTime; width: number; height: number };
+type AirProps = { air: NonNullable<MapMood["air"]>; share: number; shift: SharedValue<{ x: number; y: number }>; time: LoopTime; width: number; height: number };
 
 const GUST_STEPS = 24;
 
@@ -198,7 +198,7 @@ const GUST_STEPS = 24;
  * What drifts in the air (snow) at one depth: the far layer lies on the field behind the fighters, the near one in front of them, and it
  * slides faster than the field as you walk. The wind is in the two loops; the layer round them moves only with the camera.
  */
-export const MoodAir = memo(function MoodAir({ air, shift, time, width, height, near, depth }: AirProps & { near: boolean; depth?: number }) {
+export const MoodAir = memo(function MoodAir({ air, share, shift, time, width, height, near, depth }: AirProps & { near: boolean; depth?: number }) {
   const { picture, wind } = air[near ? "near" : "far"];
   const across = useLoopClock((TILE / wind.x) * 1000, time);
   const down = useLoopClock((TILE / wind.y) * 1000, time);
@@ -213,7 +213,7 @@ export const MoodAir = memo(function MoodAir({ air, shift, time, width, height, 
     <Reanimated.View pointerEvents="none" style={[styles.over, depth === undefined ? null : { zIndex: depth }, style]}>
       <Loop clock={across} steps={gusts}>
         <Loop clock={down} steps={falls}>
-          <Image source={picture} resizeMode="repeat" style={{ width: width + TILES_PAST * TILE, height: height + TILES_PAST * TILE }} testID={near ? "plains-air-near" : "plains-air-far"} />
+          <Image source={picture} resizeMode="repeat" style={{ width: width + TILES_PAST * TILE, height: height + TILES_PAST * TILE, opacity: share }} testID={near ? "plains-air-near" : "plains-air-far"} />
         </Loop>
       </Loop>
     </Reanimated.View>

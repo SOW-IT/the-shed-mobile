@@ -161,7 +161,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
       {shadows !== null && doing !== null ? <Shadows cam={cam} shadows={shadows} now={now} figure={figure} pose={pose} look={look} stride={stride} doing={doing} /> : null}
       <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }, { translateY: drop + lift }] }]}>
         <View pointerEvents="none" style={[styles.origin, { transform: body }]}>
-          <EdgeLit mood={mood} id={fighter.id} k={cam.k} style={[styles.origin, awake ? { transformOrigin: `${figure.foot.x}px ${figure.foot.y}px`, transform: [{ scale: AWAKE_SCALE }] } : null]} testID={awake ? "plains-awakened" : undefined}>
+          <EdgeLit mood={mood} who={fighter.id} k={cam.k} style={[styles.origin, awake ? { transformOrigin: `${figure.foot.x}px ${figure.foot.y}px`, transform: [{ scale: AWAKE_SCALE }] } : null]} testID={awake ? "plains-awakened" : undefined}>
             {towardCamera ? null : sword}
             {doing !== null && SPLIT_HOLD ? <HoldAvatar figure={figure} pose={pose} look={look} stride={stride} doing={doing} capColour={capColour} /> : <Avatar figure={figure} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} />}
             {towardCamera ? sword : null}

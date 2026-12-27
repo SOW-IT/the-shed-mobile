@@ -29,7 +29,7 @@ import { isBlocked } from "./plainsGround";
 
 const T0 = 50_000;
 const HERE = PLAINS.cloudtop;
-const KINDS = ["cloud-lamb", "sky-ray", "thunderhead"] as const;
+const KINDS = ["cloud-lamb", "sky-ray", "thunderhead", "sky-jelly"] as const;
 
 describe("The Cloudtop (docs/plains/plans/cloudtop.md)", () => {
   test("is up The Mountains 1's north gate and back, for Lv. 70 to the cap, with no final boss of its own", () => {
@@ -48,10 +48,10 @@ describe("The Cloudtop (docs/plains/plans/cloudtop.md)", () => {
     expect([hasFence("cloudtop"), hasMeadow("cloudtop"), HERE.trees.length]).toEqual([false, false, 0]);
   });
 
-  test("has lambs, rays and thunderheads and nothing else, each with its own spoil and own move, inside the map's levels", () => {
+  test("has lambs, rays, thunderheads and sky jellies and nothing else, each with its own spoil and own move, inside the map's levels", () => {
     expect(new Set(HERE.monsters)).toEqual(new Set(KINDS));
     expect(new Set(KINDS.map((kind) => MONSTERS[kind].spoil.id)).size).toBe(KINDS.length);
-    expect(KINDS.map((kind) => MONSTERS[kind].move?.kind)).toEqual(["charge", "throw", "star"]);
+    expect(KINDS.map((kind) => MONSTERS[kind].move?.kind)).toEqual(["charge", "throw", "star", "leap"]);
     for (const kind of KINDS) {
       expect(isBossKind(kind)).toBe(false);
       expect(MONSTERS[kind].level).toBeGreaterThanOrEqual(HERE.recommended[0]);

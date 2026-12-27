@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { monsterInView } from "../../lib/plainsFighter.mjs";
-import { traceWalker, walkToGate } from "../../lib/plainsWalkToGate.mjs";
+import { traceWalker, walkThroughGate } from "../../lib/plainsWalkToGate.mjs";
 import { DESERT_PERSON, person } from "../../lib/sweepSeedData.mjs";
 
 const arg = (name) => {
@@ -16,8 +16,6 @@ const OUT = arg("out") ?? "check-plains-desert";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const MAX_TELEPORT_TRIES = 4;
-const MAX_WALK_TRIES = 3;
-const ARRIVE_MS = 12_000;
 const LEAVE_TRY_MS = 10_000;
 const LEAVE_TRIES = 4;
 const MAX_PANS = 12;
@@ -66,17 +64,6 @@ const arriveIn = async (page, title) => {
   await page.getByTestId("plains-me").waitFor({ state: "attached" });
   await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor();
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
-};
-
-// By the room's route finder (walkToGate), not straight at the gate's dot on the minimap: The Desert 1's road bends
-// round its oasis, and a straight walk can stop against the water. A try ends only when the next map's title shows, as
-// a monster can push the walker off the gate during its countdown.
-const walkThrough = async (page, map, to, title) => {
-  for (let attempt = 1; attempt <= MAX_WALK_TRIES; attempt++) {
-    if (!(await walkToGate(page, map, to, "plains-portal-timer"))) continue;
-    if (await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor({ timeout: ARRIVE_MS }).then(() => true, () => false)) return true;
-  }
-  return false;
 };
 
 const teleportFromGarden = async (page, map, title) => {
@@ -164,7 +151,7 @@ try {
   await expect(page, "a monster of The Desert 1 comes into view", monsterInView(page, "desert1"));
   await expect(page, "a Lv. 50 player has an EXP bar to fill, not the cap's Top", (await page.getByTestId("plains-level").textContent()) === "Lv. 50" && (await page.getByTestId("plains-bars").getByText("Top", { exact: true }).count()) === 0 && (await page.getByTestId("plains-bars").getByText(/^\d+%$/).count()) === 1);
   await page.screenshot({ path: `${OUT}/plains-desert-1.png` });
-  await expect(page, "walked through The Desert 1's far gate into The Desert 2, above the Lv. 50 player's teleport level", walkThrough(page, "desert1", "desert2", "The Desert 2"));
+  await expect(page, "walked through The Desert 1's far gate into The Desert 2, above the Lv. 50 player's teleport level", walkThroughGate(page, "desert1", "desert2", "The Desert 2"));
   await arriveIn(page, "The Desert 2");
   await page.getByTestId("plains-minimap-portal-desert3").waitFor({ state: "attached" });
   await expect(page, "a monster of The Desert 2 comes into view", monsterInView(page, "desert2"));

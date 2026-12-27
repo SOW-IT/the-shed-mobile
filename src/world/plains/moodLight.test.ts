@@ -163,6 +163,10 @@ describe("what must be read on a lit map", () => {
   const readAgain = "run `node scripts/plains-mood.mjs` and commit scripts/lib/plainsMoodGrounds.json";
   const measured = JSON.parse(readFileSync(new URL("../../../scripts/lib/plainsMoodGrounds.json", import.meta.url), "utf8")) as Record<string, { picture: string; darkToLight: number[][]; thickest?: number }>;
 
+  it.each(Object.keys(measured))("what was measured of %s is of the picture there now", (name) => {
+    expect(createHash("sha256").update(readFileSync(new URL(`../../../assets/images/plains/mood/${name}.webp`, import.meta.url))).digest("hex"), readAgain).toBe(measured[name].picture);
+  });
+
   const warnersOn = (map: PlainsMap) => mapMonsterKinds(map).filter((kind) => MONSTERS[kind].move !== undefined || MONSTERS[kind].moves !== undefined);
   const outlinedOn = (map: PlainsMap) => warnersOn(map).filter((kind) => !inPlainRed(kind));
   const groundOf = (map: PlainsMap) => `field-${map.replace(/(\d)$/, "-$1")}`;
@@ -186,7 +190,7 @@ describe("what must be read on a lit map", () => {
     expect(Math.min(...measured[groundOf(map)].darkToLight.map((ground) => against(red, lightness(ground))))).toBeLessThan(3);
   });
 
-  it.each([["highlands2", "hawk"], ["highlands3", "hawk"], ["mountains2", "eagle"], ["desert2", "vulture"], ["desert3", "vulture"]] as const)("%s has one bird, the %s, whose warning keeps the plain red Daniel chose", (map, bird) => {
+  it.each([["highlands2", "hawk"], ["highlands3", "hawk"], ["mountains2", "eagle"], ["desert2", "vulture"]] as const)("%s has one bird, the %s, whose warning keeps the plain red Daniel chose", (map, bird) => {
     expect([...new Set(warnersOn(map).filter(inPlainRed))]).toEqual([bird]);
   });
 
@@ -206,6 +210,14 @@ describe("what must be read on a lit map", () => {
     for (let ground = 0; ground <= 153; ground += 3) {
       const disc = over(colours.duskDisc, [ground, ground, ground]);
       for (const inside of [disc, over(colours.duskFill, disc)]) expect(against(lightness(hex(colours.duskRing)), lightness(inside))).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("the rim of the vulture's one red circle on The Desert 3, lit as dusk, is 3 to 1 against its own inside on all but the lightest spot of the ground there", () => {
+    expect([...new Set(warnersOn("desert3").filter(inPlainRed))]).toEqual(["vulture"]);
+    for (const ground of measured["field-desert-3"].darkToLight.slice(0, -1)) {
+      const disc = over(colours.duskDisc, ground);
+      for (const inside of [disc, over(colours.duskFill, disc)]) expect(against(lightness(hex(colours.duskRing)), lightness(inside)), `on ${ground.join()}`).toBeGreaterThanOrEqual(3);
     }
   });
 
