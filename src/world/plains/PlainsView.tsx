@@ -80,7 +80,7 @@ import { Tree, treeFade, treeReach, treeTall } from "./Tree";
 import { Fence } from "./Fence";
 import { caveFieldOf } from "./caveLight";
 import { Crystals, DarkGround, useDark, type Dark } from "./Dark";
-import { MoodPools, MoodProvider, MoodAir, moodPicture, useDusk, useMapMood, useMood, type Mood } from "./Mood";
+import { MoodPools, MoodProvider, MoodAir, LitBody, moodArtOf, useDusk, useMapMood, useMood, type Mood } from "./Mood";
 import { UpdateToPlay } from "./UpdateToPlay";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
@@ -2196,9 +2196,17 @@ const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<E
   const width = art.width * cam.k;
   const height = width * art.aspect;
   const opacity = 1 - (age - knocked) / CORPSE_MS;
+  const lit = moodArtOf(mood, corpse.monster);
+  const lies = { position: "absolute", zIndex: depthOf(end.z), left: foot.x - width / 2, top: foot.y - height, width, height, opacity } as const;
   return (
     <>
-      <Image source={moodPicture(mood, corpse.monster, { right: false, flying: false, dying: true }) ?? art.dying} style={{ position: "absolute", zIndex: depthOf(end.z), left: foot.x - width / 2, top: foot.y - height, width, height, opacity }} testID="plains-corpse" />
+      {lit ? (
+        <View pointerEvents="none" style={[lies, styles.sheet]} testID="plains-corpse">
+          <LitBody art={lit} own={art.dying} right={false} flying={false} dying />
+        </View>
+      ) : (
+        <Image source={art.dying} style={lies} testID="plains-corpse" />
+      )}
       {barShare > 0 ? (
         <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(end.z), opacity, transform: [{ translateX: foot.x }, { translateY: foot.y }] }]}>
           <HpBar k={cam.k} top={-height - 30 + LABEL_TO_HP_BAR} share={barShare} boss={isBossKind(corpse.monster)} mini={isMiniKind(corpse.monster)} still />
@@ -2305,7 +2313,7 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number, dar
   const foot = cam.project([monster.x, 0, monster.z]);
   const tick = stepped(view.now, ART_STEP_MS);
   const born = Math.max(0, Math.min(1, (tick - monster.bornAt) / SPAWN_MS));
-  const stillWhenIdle = spec.gait === "hop" || spec.gait === "leap" || spec.gait === "bound" || spec.gait === "trot" || spec.gait === "wiggle" || spec.gait === "inch" || spec.gait === "clatter" || spec.gait === "toddle" || spec.gait === "patter" || spec.gait === "bustle" || spec.gait === "gust" || spec.gait === "tumble" || spec.gait === "spring" || spec.gait === "twirl" || spec.gait === "pogo" || spec.gait === "slide" || spec.gait === "heave";
+  const stillWhenIdle = spec.gait === "hop" || spec.gait === "leap" || spec.gait === "bound" || spec.gait === "trot" || spec.gait === "wiggle" || spec.gait === "inch" || spec.gait === "clatter" || spec.gait === "toddle" || spec.gait === "patter" || spec.gait === "bustle" || spec.gait === "gust" || spec.gait === "tumble" || spec.gait === "spring" || spec.gait === "twirl" || spec.gait === "pogo" || spec.gait === "slide" || spec.gait === "heave" || spec.gait === "bristle" || spec.gait === "lollop" || spec.gait === "totter" || spec.gait === "drift" || spec.gait === "bob" || spec.gait === "plod" || spec.gait === "trundle" || spec.gait === "creep";
   const aloft = flightOf(monster.kind) !== undefined && hawkHeight(monster, tick) > 0;
   const stomp = monster.stompAt !== undefined && monster.stompAt !== null ? Math.max(0, Math.min(1, (view.now - monster.stompAt) / stompWindupOf(monster.kind, monster.stompAgain))) : null;
   const clock = monster.move ? poseClock(monster.kind, monster.move, view.now) : null;
@@ -2313,7 +2321,7 @@ const monsterPlace = (cam: PlainsCamera, view: FieldView | null, id: number, dar
   const flown = clock ? (clock.kind === "throw" && clock.flown * clock.flightMs >= THROW_FOLLOW_MS ? 1 : clock.flown) : null;
   const posing = stomp !== null || (windup !== null && (windup < 1 || (flown !== null && flown < 1)));
   const lift = aloft || posing || (stillWhenIdle && !monster.moving) ? 0 : gaitLift(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS));
-  const tilt = !posing && monster.moving ? gaitTilt(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS)) : 0;
+  const tilt = !posing && (monster.moving || spec.gait === "whirl") ? gaitTilt(monster.kind, monster.id, stepped(view.shownAt, ART_STEP_MS)) : 0;
   const glide = !posing && (spec.gait === "glide" || spec.gait === "slither") && monster.moving ? Math.abs(Math.sin(tick / (spec.gait === "slither" ? 90 : 140) + monster.id)) * 0.04 : 0;
   const ring = view.me.lockedOn === monster.id ? 1 + Math.sin(tick / 160) * 0.04 : 1;
   const windingUp = monster.move !== undefined && monster.move !== null && windup !== null && windup < 1;
@@ -2907,6 +2915,7 @@ const textShadow = { textShadowColor: colours.textShadow, textShadowOffset: { wi
 
 const styles = StyleSheet.create({
   fill: { flex: 1, overflow: "hidden", backgroundColor: colours.fieldSpot },
+  sheet: { overflow: "hidden" },
   temple: { backgroundColor: colours.templeEdge },
   cellar: { backgroundColor: colours.cellarEdge },
   cloudtop: { backgroundColor: colours.cloudEdge },

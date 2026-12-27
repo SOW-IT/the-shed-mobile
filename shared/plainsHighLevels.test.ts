@@ -185,7 +185,7 @@ describe("phones from before them", () => {
   test("the four are set 3: a phone on set 2 or less never sees them, and today's sees them all", () => {
     expect(NEW.map(({ kind }) => monsterSetOf(kind))).toEqual([3, 3, 3, 3]);
     for (const set of [0, 1, 2]) expect(unseenBy(OLD, true, true, set)).toEqual(expect.arrayContaining(NEW.map(({ kind }) => kind)));
-    expect(unseenBy(OLD, true, true, 2)).toHaveLength(4);
+    expect(unseenBy(OLD, true, true, 2).filter((kind) => monsterSetOf(kind) === 3)).toHaveLength(4);
     expect(unseenBy(OLD, true, true, MONSTER_SET)).toEqual([]);
   });
 

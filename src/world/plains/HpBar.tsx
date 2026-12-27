@@ -51,7 +51,7 @@ export const HpBar = memo(function HpBar({ k, x = 0, top, share, boss = false, m
   }, [monster, driver]);
   return (
     <View style={[styles.track, { left: x - width / 2, top, width }]} testID={testID}>
-      <Reanimated.View style={[styles.fill, fill]} />
+      <Reanimated.View style={[styles.fill, fill]} testID="plains-hp-fill" />
     </View>
   );
 });
