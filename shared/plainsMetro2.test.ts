@@ -125,8 +125,8 @@ describe("The Metro 2, \"The Junction\" (docs/plains/plans/metro.md, build plan,
     for (let i = 1; i < arrivals.length; i++) expect(arrivals[i].at - arrivals[i - 1].at).toBeGreaterThan(TRAIN_PASS_MS * 5);
   });
 
-  test("three rats to two lamp moths, by its ground, with an eel in each of three drain grates besides; three quests at its signpost", () => {
-    expect(PLAINS.metro2.monsters).toEqual(["tunnel-rat", "tunnel-rat", "tunnel-rat", "lamp-moth", "lamp-moth"]);
+  test("three rats to two lamp moths and a mop bucket, by its ground, with an eel in each of three drain grates besides; three quests at its signpost", () => {
+    expect(PLAINS.metro2.monsters).toEqual(["tunnel-rat", "tunnel-rat", "tunnel-rat", "lamp-moth", "lamp-moth", "mop-bucket"]);
     expect(DRAINS).toHaveLength(3);
     for (const drain of DRAINS) expect([isBlocked(PLAINS.metro2.layout, drain), inAnyLane(drain)]).toEqual([false, false]);
     const field = newField("metro2", START, 3);
