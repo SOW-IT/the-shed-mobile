@@ -33,6 +33,8 @@ const SHOT_ART: Partial<Record<MonsterKind, ShotArt>> = {
   "tile-gecko": { source: SPOIL_ART["roof-tile"], size: 0.5, leaf: false },
   "paper-parasol": { source: RAINDROP, size: 0.42, leaf: false },
   snowman: { source: SNOWBALL, size: 0.46, leaf: false },
+  thistle: { source: SPOIL_ART["thistle-burr"], size: 0.4, leaf: false },
+  cairn: { source: SPOIL_ART["mossy-pebble"], size: 0.42, leaf: false },
   "idol-fire": { source: SPOIL_ART["wisp-ember"], size: 0.6, leaf: false },
   "temple-idol": { source: BOULDER, size: 0.62, leaf: false },
   "cellar-kettle": { source: SUGAR_CUBE, size: 0.42, leaf: false },

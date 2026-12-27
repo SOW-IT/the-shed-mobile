@@ -3332,6 +3332,56 @@ EXP is before `killExpShare`, as in `monsterExp`.
   pictures are baked by `scripts/plains-mood.mjs`. Fable critiqued two rounds.
 - **Checks**: `shared/plainsHighLevels.test.ts`.
 
+## The Highlands' new monsters as built (27 Dec 2026, `feat/plains-highlands-monsters`)
+
+The fifth PR of the monsters for the levels below 75 that had none, after Lv. 39 to 45 (#1209). Lv. 22, 25 and 27 had no
+monster anywhere (boar 21, hawk 23, bat 24, bull and skeleton 26, mummy 30). Each goes on the Highlands map whose range holds
+its level: Lv. 22 on The Highlands 2 (21-24), Lv. 25 and 27 on The Highlands 3 (24-27).
+
+| Monster | Lv. | Map | HP (listed, in play) | Touch | EXP | Spoil (1 in 40, 1 coin) | Walk | Move |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Thistle | 22 | The Highlands 2 | 520, 2,040 | 50-57 | 75 | Thistle burr | `bristle` | `throw`, 60-67 |
+| Haggis | 25 | The Highlands 3 | 720, 2,886 | 55-62 | 92 | Oatcake | `lollop` | `leap`, 66-75 |
+| Cairn | 27 | The Highlands 3 | 1,040, 4,237 | 60-69 | 106 | Mossy pebble | `totter` | `barrage`, three of 25-28 |
+
+- **Numbers**: each between the monsters a level or so below and above on HP (listed and in play), touch and EXP: the
+  thistle between the boar and the hawk, the haggis between the bat and the skeleton, the cairn between the bull and the
+  mummy. Spoils at their neighbours' chance, 1 coin as every Highlands spoil. None chases faster than its faster neighbour.
+- **Moves**: all existing kinds, none that another ordinary monster on its map has (the boar, hawk and bull all charge).
+  The thistle throws one burr at where you stand, from 2.5 to 5 units off, after a 0.8 s mark. The haggis bounds onto where
+  you stand (0.95 s mark, a ring of 1), then sits 0.8 s. The cairn throws three pebbles 0.7 s apart, each at where you stand
+  then; all three do no more than one bull charge. Walking aside as the mark shows dodges each one (tested).
+- **Walks**, each new: the thistle shuffles a little way leaning one way, then a little way leaning the other, then stops
+  and shakes; the haggis lollops along in three bounds, leaning to its short legs, then stops; the cairn totters forward
+  two steps, rocking back between them, then wobbles still. The haggis and the cairn lean the way they go (`tiltsForward`).
+  Each averages its own speed and stands still when idle.
+- **Where**: the old kinds are listed four and two, the new ones once each, so the old kinds keep their weights to each
+  other.
+- **More for one person** (`alone`): with a new kind, five places would have cost the quests' kinds a place each, and
+  more on The Highlands 3, where each of the two new kinds takes at least one (two hawks and a bull). The Highlands 2 now
+  holds six for one person (was five): three boars and two hawks as before, and a thistle. The Highlands 3 holds seven
+  (was five): three hawks and two bulls as before, and two of the new monster nearest your level, as The Plains 2 does
+  (#1211): haggises to Lv. 25, one of each at Lv. 26, cairns from Lv. 27. Six there would have been worse than five (two
+  hawks of six). Two people and more get as many as before (8, 11, 14 and so on, and 9, 12, 15), each kind at its share.
+- **Quests**: none changed and none added. Minutes to finish each, one person beating whatever is near (the slowest way),
+  was then is: Boar hunt 3.4 to 4.1, Hawkeye 6.8 to 8.1, Eyes on the skies
+  10.8 to 13.0 (20% longer); Seeing red 3.4 to 4.8, By the horns 6.8 to 9.7, Top of the world 10.8 to 15.5 (43% longer,
+  at Lv. 24, with two haggises). With five places on The Highlands 3 they would be 62% longer, with six 104%. Eight
+  places (four hawks, two bulls, two new) would make them 18% longer, and only the haggis there (Lv. 27 left a gap, six
+  places) 21%: Daniel can pick either later.
+- **Walking through** (a Lv. 24 fighter with no armour walking The Highlands 3 from its near gate to The Outpost's, 40
+  seeded runs): no run fell either way; it lost 15% of its HP on average with five monsters
+  (49% at most) and 19% with seven (70% at most), 0.6 and 0.8 hits a walk.
+- **Pace** (`plainsPace.test.ts`): Lv. 21 on The Highlands 2 takes 16.5 minutes (was 16.6), Lv. 22 18.05 (was 18.1);
+  The Highlands 3 stays within the test's 15% of the main road (Lv. 24 to 27 at 96%, 100%, 96% and 98% of it, was 92%, 96%,
+  93% and 95%), each level no quicker than the one before. Lv. 10 to 30 takes 5.9 hours, as before.
+- **Older apps**: set 4 (`MONSTER_SET` 4). A phone that says 3 or less sees none of the three, and keeps a full room to
+  fight. No layout round changes.
+- **Art**: Gemini (Neon, through agy) drew each monster, its beaten pose and its spoil, in the style of the deer, boar,
+  hawk and bull; the burr and the pebble are also what the thistle and the cairn throw. The lit pictures are baked by
+  `scripts/plains-mood.mjs` (`highlandMorning`); the old ones came out the same. ART_LINE
+- **Checks**: `shared/plainsHighlandsLevels.test.ts`.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
