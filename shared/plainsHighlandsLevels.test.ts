@@ -104,8 +104,13 @@ describe("a monster for Lv. 22, 25 and 27", () => {
     expect(gaitPace("cairn", 0, at(2000, 0.75))).toBe(0);
   });
 
-  test("a tilt never jumps as one step runs into the next", () => {
-    for (const { kind } of NEW) for (let t = 0; t < 12_000; t += 10) expect(Math.abs(gaitTilt(kind, 0, T0 + t + 10) - gaitTilt(kind, 0, T0 + t)), `${kind} ${t}`).toBeLessThan(6);
+  test("a tilt or a lift never jumps as one step runs into the next", () => {
+    for (const { kind } of NEW) {
+      for (let t = 0; t < 2 * (PERIODS[kind] ?? 0); t++) {
+        expect(Math.abs(gaitTilt(kind, 0, T0 + t + 1) - gaitTilt(kind, 0, T0 + t)), `${kind} tilt ${t}`).toBeLessThan(0.6);
+        expect(Math.abs(gaitLift(kind, 0, T0 + t + 1) - gaitLift(kind, 0, T0 + t)), `${kind} lift ${t}`).toBeLessThan(0.02);
+      }
+    }
   });
 });
 
@@ -155,11 +160,14 @@ describe("their moves", () => {
     expect(fight(kind, map, off, "aside")).toBe(0);
   });
 
-  test("three pebbles together do no more than the bull's charge, and the burr and the haggis's landing no more than the hardest move of the monster a level or two above", () => {
+  test("three pebbles together do no more than the bull's charge; the burr hits between the hawk's strafe and the boar's charge, and the haggis's landing between the hawk's strafe and the bull's charge", () => {
     const pebbles = MONSTERS.cairn.move;
     expect((pebbles?.shots?.count ?? 0) * (pebbles?.damage.max ?? 0)).toBeLessThanOrEqual(MONSTERS.bull.move?.damage.max ?? 0);
-    expect(MONSTERS.thistle.move?.damage.max ?? 0).toBeLessThanOrEqual(MONSTERS.boar.move?.damage.max ?? 0);
-    expect(MONSTERS.haggis.move?.damage.max ?? 0).toBeLessThanOrEqual(MONSTERS.bull.move?.damage.max ?? 0);
+    const hit = (kind: MonsterKind) => MONSTERS[kind].move?.damage ?? { min: 0, max: 0 };
+    expect(hit("thistle").min).toBeGreaterThanOrEqual(hit("hawk").min);
+    expect(hit("thistle").max).toBeLessThanOrEqual(hit("boar").max);
+    expect(hit("haggis").min).toBeGreaterThan(hit("hawk").min);
+    expect(hit("haggis").max).toBeLessThan(hit("bull").max);
   });
 });
 
@@ -177,9 +185,9 @@ describe("the quests of The Highlands 2 and 3", () => {
 });
 
 describe("how many there are", () => {
-  const sharesFor = (map: PlainsMap, levels: readonly number[]) => {
+  const sharesFor = (map: PlainsMap, levels: readonly number[], older = 0) => {
     const field = newField(map, T0, 7);
-    levels.forEach((level, i) => addFighter(field, newFighter(`p${i}`, { level, exp: 0 }, PLAINS[map].start, T0)));
+    levels.forEach((level, i) => addFighter(field, Object.assign(newFighter(`p${i}`, { level, exp: 0 }, PLAINS[map].start, T0), i < older ? { unseen: unseenBy(OLD, true, true, 3) } : {})));
     return Object.fromEntries([...sharesHere(field)].filter(([, n]) => n > 0));
   };
 
@@ -196,10 +204,19 @@ describe("how many there are", () => {
     expect(sharesFor("highlands3", [27])).toEqual({ hawk: 3, bull: 2, cairn: 2 });
   });
 
-  test("two people or more get as many as before, each kind at its share", () => {
+  test("two people or more get as many as before, the new kinds taking a share of them (was 5 boars and 3 hawks, 9 and 5, 14 and 7; 6 hawks and 3 bulls, 10 and 5, 14 and 7)", () => {
     expect([2, 3, 4, 5, 6, 7, 8].map((people) => monstersFor("highlands2", people))).toEqual([8, 11, 14, 16, 19, 21, 21]);
     expect([2, 3, 4, 5, 6, 7, 8].map((people) => monstersFor("highlands3", people))).toEqual([9, 12, 15, 17, 19, 21, 21]);
-    expect(sharesFor("highlands3", [24, 24])).toEqual({ hawk: 5, bull: 2, haggis: 1, cairn: 1 });
+    const levels = (people: number) => Array.from({ length: people }, () => 24);
+    expect([2, 4, 8].map((people) => sharesFor("highlands2", levels(people)))).toEqual([{ boar: 5, hawk: 2, thistle: 1 }, { boar: 8, hawk: 4, thistle: 2 }, { boar: 12, hawk: 6, thistle: 3 }]);
+    expect([2, 4, 8].map((people) => sharesFor("highlands3", levels(people)))).toEqual([{ hawk: 5, bull: 2, haggis: 1, cairn: 1 }, { hawk: 7, bull: 4, haggis: 2, cairn: 2 }, { hawk: 10, bull: 5, haggis: 3, cairn: 3 }]);
+  });
+
+  test("a phone from before alone gets the map's six or seven of the kinds it knows, and beside an updated phone the kinds it knows at their shares", () => {
+    expect(sharesFor("highlands2", [24], 1)).toEqual({ boar: 4, hawk: 2 });
+    expect(sharesFor("highlands3", [24], 1)).toEqual({ hawk: 5, bull: 2 });
+    expect(sharesFor("highlands3", [24, 24], 2)).toEqual({ hawk: 6, bull: 3 });
+    expect(sharesFor("highlands3", [24, 24], 1)).toEqual({ hawk: 5, bull: 2, haggis: 1, cairn: 1 });
   });
 });
 

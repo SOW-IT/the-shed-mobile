@@ -3362,7 +3362,9 @@ its level: Lv. 22 on The Highlands 2 (21-24), Lv. 25 and 27 on The Highlands 3 (
   holds six for one person (was five): three boars and two hawks as before, and a thistle. The Highlands 3 holds seven
   (was five): three hawks and two bulls as before, and two of the new monster nearest your level, as The Plains 2 does
   (#1211): haggises to Lv. 25, one of each at Lv. 26, cairns from Lv. 27. Six there would have been worse than five (two
-  hawks of six). Two people and more get as many as before (8, 11, 14 and so on, and 9, 12, 15), each kind at its share.
+  hawks of six). Two people and more get as many as before (8, 11, 14 and so on, and 9, 12, 15), each kind at its share,
+  so the new kinds take some of them: two people on The Highlands 3 meet 5 hawks, 2 bulls, a haggis and a cairn (was 6 and
+  3), four 7, 4, 2 and 2 (was 10 and 5).
 - **Quests**: none changed and none added. Minutes to finish each, one person beating whatever is near (the slowest way),
   was then is: Boar hunt 3.4 to 4.1, Hawkeye 6.8 to 8.1, Eyes on the skies
   10.8 to 13.0 (20% longer); Seeing red 3.4 to 4.8, By the horns 6.8 to 9.7, Top of the world 10.8 to 15.5 (43% longer,
@@ -3376,10 +3378,16 @@ its level: Lv. 22 on The Highlands 2 (21-24), Lv. 25 and 27 on The Highlands 3 (
   The Highlands 3 stays within the test's 15% of the main road (Lv. 24 to 27 at 96%, 100%, 96% and 98% of it, was 92%, 96%,
   93% and 95%), each level no quicker than the one before. Lv. 10 to 30 takes 5.9 hours, as before.
 - **Older apps**: set 4 (`MONSTER_SET` 4). A phone that says 3 or less sees none of the three, and keeps a full room to
-  fight. No layout round changes.
+  fight. Alone it gets the map's new number of the kinds it knows, as on The Plains 2: 4 boars and 2 hawks (was 3 and 2),
+  5 hawks and 2 bulls (was 3 and 2). Beside an updated phone it sees the kinds it knows at their shares. No layout round
+  changes.
 - **Art**: Gemini (Neon, through agy) drew each monster, its beaten pose and its spoil, in the style of the deer, boar,
   hawk and bull; the burr and the pebble are also what the thistle and the cairn throw. The lit pictures are baked by
-  `scripts/plains-mood.mjs` (`highlandMorning`); the old ones came out the same. ART_LINE
+  `scripts/plains-mood.mjs` (`highlandMorning`); the old ones came out the same. Fable critiqued two rounds on a contact sheet of each on its map, unlit and lit,
+  at game size and full size: the thistle's body was darkened off the grass and its cyan fringe cleaned, the burr took the
+  thistle's own green and purple, the cairn's stone was greyed and its heather moved from lavender to pink, the beaten cairn
+  was redrawn and drawn a fifth bigger so its stones are as big as when it stands, and the pebble was redrawn as a flat
+  stone. Widths: thistle 1.15, haggis 1.1, cairn 1.1 (boar 1.15, bull 1.5).
 - **Checks**: `shared/plainsHighlandsLevels.test.ts`.
 
 ## Next agent: start here
