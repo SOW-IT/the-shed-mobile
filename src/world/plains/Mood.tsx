@@ -186,7 +186,7 @@ const wrap = (value: number) => {
   return ((value % TILE) + TILE) % TILE;
 };
 
-type AirProps = { air: NonNullable<MapMood["air"]>; shift: SharedValue<{ x: number; y: number }>; time: LoopTime; width: number; height: number };
+type AirProps = { air: NonNullable<MapMood["air"]>; share: number; shift: SharedValue<{ x: number; y: number }>; time: LoopTime; width: number; height: number };
 
 const GUST_STEPS = 24;
 
@@ -194,7 +194,7 @@ const GUST_STEPS = 24;
  * What drifts in the air (snow) at one depth: the far layer lies on the field behind the fighters, the near one in front of them, and it
  * slides faster than the field as you walk. The wind is in the two loops; the layer round them moves only with the camera.
  */
-export const MoodAir = memo(function MoodAir({ air, shift, time, width, height, near, depth }: AirProps & { near: boolean; depth?: number }) {
+export const MoodAir = memo(function MoodAir({ air, share, shift, time, width, height, near, depth }: AirProps & { near: boolean; depth?: number }) {
   const { picture, wind } = air[near ? "near" : "far"];
   const across = useLoopClock((TILE / wind.x) * 1000, time);
   const down = useLoopClock((TILE / wind.y) * 1000, time);
@@ -209,7 +209,7 @@ export const MoodAir = memo(function MoodAir({ air, shift, time, width, height, 
     <Reanimated.View pointerEvents="none" style={[styles.over, depth === undefined ? null : { zIndex: depth }, style]}>
       <Loop clock={across} steps={gusts}>
         <Loop clock={down} steps={falls}>
-          <Image source={picture} resizeMode="repeat" style={{ width: width + TILES_PAST * TILE, height: height + TILES_PAST * TILE }} testID={near ? "plains-air-near" : "plains-air-far"} />
+          <Image source={picture} resizeMode="repeat" style={{ width: width + TILES_PAST * TILE, height: height + TILES_PAST * TILE, opacity: share }} testID={near ? "plains-air-near" : "plains-air-far"} />
         </Loop>
       </Loop>
     </Reanimated.View>
