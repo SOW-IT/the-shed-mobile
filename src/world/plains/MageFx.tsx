@@ -8,6 +8,7 @@ type Spot = { x: number; z: number };
 const easeOut2 = (t: number) => 1 - (1 - t) * (1 - t);
 const wrap = (n: number) => ((n % 1) + 1) % 1;
 
+const BUBBLE_EDGE = 2;
 const SHIELD_MOTES = [
   { phase: 0.2, speed: 780, size: 0.11 },
   { phase: 2.3, speed: 940, size: 0.09 },
@@ -25,15 +26,16 @@ export const ShieldBubble = ({ cam, at, now, left }: { cam: PlainsCamera; at: Sp
   const shine = 0.34 * cam.k;
   return (
     <View pointerEvents="none" testID="plains-shield" style={[styles.bubble, { left: centre.x - width / 2, top: centre.y - height / 2, width, height, borderRadius: width / 2, opacity: ending }]}>
-      <View style={[styles.shieldAura, { left: -width * 0.07, top: -height * 0.05, width: width * 1.14, height: height * 1.1, borderRadius: (width * 1.14) / 2 }]} />
-      <View style={[styles.shieldInner, { left: 2, top: 2, width: width - 4, height: height - 4, borderRadius: (width - 4) / 2 }]} />
-      <View style={[styles.shine, { left: width * 0.16, top: height * 0.1, width: shine, height: shine * 1.7, borderRadius: shine / 2 }]} />
-      <View style={[styles.shieldGleam, { left: width * 0.34, top: height * 0.07, width: shine * 0.48, height: shine * 0.48, borderRadius: shine * 0.24 }]} />
-      <View style={[styles.shine, { left: width * 0.72, top: height * 0.72, width: shine * 0.55, height: shine * 0.9, borderRadius: shine * 0.28, opacity: 0.45 }]} />
+      <View style={[styles.bubbleEdge, { width, height, borderRadius: width / 2 }]} />
+      <View style={[styles.shieldAura, { left: BUBBLE_EDGE - width * 0.07, top: BUBBLE_EDGE - height * 0.05, width: width * 1.14, height: height * 1.1, borderRadius: (width * 1.14) / 2 }]} />
+      <View style={[styles.shieldInner, { left: 2 * BUBBLE_EDGE, top: 2 * BUBBLE_EDGE, width: width - 4, height: height - 4, borderRadius: (width - 4) / 2 }]} />
+      <View style={[styles.shine, { left: BUBBLE_EDGE + width * 0.16, top: BUBBLE_EDGE + height * 0.1, width: shine, height: shine * 1.7, borderRadius: shine / 2 }]} />
+      <View style={[styles.shieldGleam, { left: BUBBLE_EDGE + width * 0.34, top: BUBBLE_EDGE + height * 0.07, width: shine * 0.48, height: shine * 0.48, borderRadius: shine * 0.24 }]} />
+      <View style={[styles.shine, { left: BUBBLE_EDGE + width * 0.72, top: BUBBLE_EDGE + height * 0.72, width: shine * 0.55, height: shine * 0.9, borderRadius: shine * 0.28, opacity: 0.45 }]} />
       {SHIELD_MOTES.map((m) => {
         const theta = m.phase + now / m.speed;
-        const mx = width * 0.5 + Math.cos(theta) * width * 0.42;
-        const my = height * 0.5 + Math.sin(theta * 1.3) * height * 0.36;
+        const mx = BUBBLE_EDGE + width * 0.5 + Math.cos(theta) * width * 0.42;
+        const my = BUBBLE_EDGE + height * 0.5 + Math.sin(theta * 1.3) * height * 0.36;
         const moteSize = m.size * cam.k;
         return (
           <View
@@ -85,7 +87,8 @@ export const SanctuaryAim = ({ cam, at, radius, now }: { cam: PlainsCamera; at: 
 };
 
 const styles = StyleSheet.create({
-  bubble: { position: "absolute", borderWidth: 2, borderColor: colours.shieldEdge, backgroundColor: colours.shieldGlow },
+  bubble: { position: "absolute", backgroundColor: colours.shieldGlow },
+  bubbleEdge: { ...EDGE_ONLY, position: "absolute", left: 0, top: 0, borderWidth: BUBBLE_EDGE, borderColor: colours.shieldEdge },
   shieldAura: { position: "absolute", backgroundColor: colours.shieldGlow, opacity: 0.55 },
   shieldInner: { ...EDGE_ONLY, position: "absolute", borderWidth: 1, borderColor: colours.burstCore, opacity: 0.45 },
   shine: { position: "absolute", backgroundColor: colours.shieldShine, transform: [{ rotate: "24deg" }] },
