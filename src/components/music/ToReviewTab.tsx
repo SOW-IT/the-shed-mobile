@@ -88,7 +88,7 @@ export const ToReviewTab = ({
         <LoadingState />
       ) : visibleRequests.length === 0 ? (
         <View
-          style={[styles.emptyReview, { backgroundColor: t.inputBackground }]}
+          style={[styles.emptyReview, t.surfaceEdge, { backgroundColor: t.card }]}
         >
           <Ionicons
             name={

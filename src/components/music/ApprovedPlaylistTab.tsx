@@ -4,7 +4,7 @@ import {
   usePagerFooterClearance,
   usePagerTopBarInset,
 } from "@/components/PagerScreen";
-import { EmptyState, LoadingState } from "@/components/ui";
+import { EmptyState, LoadingState, SearchField } from "@/components/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePagedQuery } from "@/hooks/usePagedQuery";
 import { spokenState } from "@/components/ui/spokenState";
@@ -17,7 +17,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { api } from "../../../convex/_generated/api";
@@ -57,7 +56,7 @@ const songKey = (song: MusicRequest) => song._id;
 // moves its window.
 const SongDivider = memo(function SongDivider() {
   const t = useAppTheme();
-  return <View style={[styles.musicDivider, { backgroundColor: t.inputBackground }]} />;
+  return <View style={[styles.musicDivider, { backgroundColor: t.separator }]} />;
 });
 
 // One approved song. Memoised: the list redraws a row only when its song or
@@ -168,41 +167,19 @@ export const ApprovedPlaylistTab = ({
         ]}
       >
         <View style={styles.musicSearchRow}>
-          <View
-            style={[
-              styles.search,
-              styles.musicSearchField,
-              { backgroundColor: t.inputBackground },
-            ]}
-          >
-            <Ionicons name="search-outline" size={18} color={t.faint} />
-
-            <TextInput
-              style={[styles.searchInput, { color: t.text }]}
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Search songs or artists"
-              placeholderTextColor={t.faint}
-              accessibilityLabel="Search approved songs"
-            />
-
-            {!!search && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Clear search"
-                onPress={() => setSearch("")}
-              >
-                <Ionicons name="close-circle" size={19} color={t.faint} />
-              </Pressable>
-            )}
-          </View>
+          <SearchField
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search songs or artists"
+            style={styles.fill}
+          />
 
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Sort approved songs"
             {...spokenState({ expanded: sortOpen })}
             onPress={() => setSortOpen((value) => !value)}
-            style={[styles.sortButton, { backgroundColor: t.inputBackground }]}
+            style={[styles.sortButton, t.surfaceEdge, { backgroundColor: t.card }]}
           >
             <Ionicons name="options-outline" size={21} color={t.text} />
           </Pressable>
@@ -210,7 +187,7 @@ export const ApprovedPlaylistTab = ({
 
         {sortOpen && (
           <View
-            style={[styles.sortMenu, { backgroundColor: t.inputBackground }]}
+            style={[styles.sortMenu, t.surfaceEdge, { backgroundColor: t.card }]}
           >
             <Text style={[styles.sortHeading, { color: t.text }]}>Sort by</Text>
 
@@ -295,10 +272,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.sm,
   },
-  musicSearchField: { flex: 1, marginTop: 0, marginBottom: 0 },
   sortButton: {
-    height: 44,
-    width: 44,
+    height: 46,
+    width: 46,
     borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",
@@ -328,18 +304,6 @@ const styles = StyleSheet.create({
   musicSongDetails: { flex: 1, gap: 3 },
   musicSongTitle: { fontSize: 14, fontWeight: "600" },
   musicDivider: { height: StyleSheet.hairlineWidth },
-  search: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    borderRadius: radius.md,
-    paddingHorizontal: 12,
-    minHeight: 44,
-    marginTop: spacing.xs,
-    marginBottom: spacing.sm,
-  },
-  // The bar's full height, so the whole bar takes the tap (the text alone was 18pt).
-  searchInput: { flex: 1, alignSelf: "stretch", fontSize: 15 },
   fill: { flex: 1 },
   // The pager's other tabs sit in its readable column; this one scrolls
   // itself, so it takes the same width (PagerScreen, styles.page).

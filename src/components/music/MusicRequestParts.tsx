@@ -93,7 +93,8 @@ export function FilterChips({
             onPress={() => onChange(option)}
             style={[
               styles.filterChip,
-              { backgroundColor: selected ? t.primary : t.inputBackground },
+              t.surfaceEdge,
+              selected ? { backgroundColor: t.primary, borderColor: t.primary } : { backgroundColor: t.card },
             ]}
           >
             <Text
