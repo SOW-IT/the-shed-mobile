@@ -3953,6 +3953,23 @@ Plains 1 to 3 are the first after The Mountains 3.
 - **Checks:** `plains-light` (web) holds each lit map at one moment on `/e2e-plains-dark`. `scene=bench-mini-<map>` there
   stands a map's mini boss up, hit and dying.
 
+## A lit monster's pictures are two files (27 Dec 2026, `perf/plains-monster-sheets`)
+
+An Expo update holds at most 1,000 files, and release 2.17.350 failed with 1,013 on iOS. 243 of those were lit monsters',
+at five a monster and nine a bird.
+
+- **`<look>-<monster>-body.webp`** has the body with the sun on its left, on its right, and falling, then the two in the air
+  for a bird. **`<monster>-edge.webp`** has the white shapes a light falls on. They are the same at any time of day, so
+  every look shares them. 345 mood pictures became 193.
+- **Drawn** by `litSheets.ts`: the sheet lies in a view the size of one picture that cuts off the rest, and turning round
+  moves it. Nothing is swapped, so the web no longer has to wait for the other side to load. The two edges, one of them
+  always hidden, are now one that moves.
+- **The gap** between two pictures is an eighth of one, with each picture's edge drawn on into it, so a sheet made smaller
+  shows no line of the next one. A sheet is at most 2 MB once read: past that, React Native reads it again for every
+  monster (`mapMoods.test.ts`).
+- One file for both was turned down: the edges are half the body's size, so the whole sheet would have to be drawn twice
+  as big again for them.
+
 ## The Forest's light as built (27 Dec 2026, `feat/plains-light-forest`)
 
 - **The look** is `forestLight` in `scripts/lib/plainsMoods.mjs` (what is baked) and `areaMoods.ts` (what is drawn): sun

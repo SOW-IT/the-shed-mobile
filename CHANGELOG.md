@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.351] - 2026-12-27
+
+### Fixed
+- **App updates fit on phones again.** The lit monsters on The Plains are packed into fewer picture files, so an update stays under the limit of 1,000 files. They look the same.
+
 ## [2.17.350] - 2026-12-27
 
 ### Added
