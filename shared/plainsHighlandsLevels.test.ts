@@ -136,17 +136,22 @@ describe("their moves", () => {
     const field = alone(map, at);
     const m = put(field, kind, { x: at.x - off, z: at.z });
     const me = field.fighters.me;
+    const spec = MONSTERS[kind].move;
+    if (!spec) throw new Error(`expected a move for the ${kind}`);
     let started: number | null = null;
+    let marked = false;
     const events: FieldEvent[] = [];
     for (let t = 0; t < 6000; t += STEP_MS) {
       if (m.move) started ??= t;
       if (started !== null && !m.move) break;
-      if (started !== null && walk === "aside") me.z += (WALK_SPEED * STEP_MS) / 1000;
+      if (m.move && (!spec.shots || m.move.shots?.length)) marked = true;
+      if (marked && walk === "aside") me.z += (WALK_SPEED * STEP_MS) / 1000;
       me.hp = maxHp(27);
       field.monsters = [m];
       events.push(...advance(field, field.now + STEP_MS));
     }
     expect(started).not.toBeNull();
+    expect(marked).toBe(true);
     return events.filter((e) => e.kind === "hurt" && e.fighter === "me").length;
   };
 
