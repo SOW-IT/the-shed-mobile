@@ -75,7 +75,7 @@ export const lightsOf = (field: DarkField, view: FieldView, reach: number, calm:
   ].filter((light) => light.glow > 0);
 };
 
-const SPELL_LIGHTS = 6;
+export const SPELL_LIGHTS = 6;
 export const spellLightsOf = (lights: readonly MoodLight[], { me, now }: Pick<FieldView, "me" | "now">): Light[] => {
   const share = me.dimmedUntil !== undefined && now < me.dimmedUntil ? DIMMED_SHARE : 1;
   return lights.filter((light) => !light.painted).slice(0, SPELL_LIGHTS).map(({ x, z, reach, glow }) => ({ x, z, reach: reach * share, glow: Math.min(1, glow) }));
