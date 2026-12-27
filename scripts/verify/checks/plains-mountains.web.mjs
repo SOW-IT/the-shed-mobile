@@ -210,24 +210,32 @@ const insideWindow = (page) =>
 
 const snowSeen = { near: {}, far: {} };
 // The lit map's snow is one repeated picture a layer. Each slides by up to two of its tiles, so it must cover the screen from wherever it is.
-const snowBlows = async (page, map) => {
-  for (const layer of ["near", "far"]) {
-    const snow = page.getByTestId("plains-air-" + layer);
-    const { covered, moved } = await snow.evaluate(async (tiles) => {
-      const places = new Set();
-      for (let frame = 0; frame < 90; frame++) {
-        const box = tiles.getBoundingClientRect();
-        const screen = document.querySelector('[data-testid="plains"]').getBoundingClientRect();
-        if (box.left > screen.left || box.top > screen.top || box.right < screen.right || box.bottom < screen.bottom) return { covered: false, moved: places.size > 1 };
-        places.add(`${box.left},${box.top}`);
-        await new Promise((next) => requestAnimationFrame(next));
-      }
-      return { covered: true, moved: places.size > 1 };
-    });
-    await expect(page, `${layer} snow covers the whole screen of ${map}`, covered);
-    await expect(page, `${layer} snow blows across ${map}`, moved);
-    snowSeen[layer][map] = await snow.evaluate((tiles) => Number(getComputedStyle(tiles).opacity));
+const snowBlows = async (page, map, layer) => {
+  const snow = page.getByTestId("plains-air-" + layer);
+  const { covered, moved } = await snow.evaluate(async (tiles) => {
+    const places = new Set();
+    for (let frame = 0; frame < 90; frame++) {
+      const box = tiles.getBoundingClientRect();
+      const screen = document.querySelector('[data-testid="plains"], [data-testid="plains-dark-test"]').getBoundingClientRect();
+      if (box.left > screen.left || box.top > screen.top || box.right < screen.right || box.bottom < screen.bottom) return { covered: false, moved: places.size > 1 };
+      places.add(`${box.left},${box.top}`);
+      await new Promise((next) => requestAnimationFrame(next));
+    }
+    return { covered: true, moved: places.size > 1 };
+  });
+  await expect(page, `${layer} snow covers the whole screen of ${map}`, covered);
+  await expect(page, `${layer} snow blows across ${map}`, moved);
+  snowSeen[layer][map] = await snow.evaluate((tiles) => Number(getComputedStyle(tiles).opacity));
+};
+
+const nearSnowBlowsOnTestPageAtAnySpeed = async () => {
+  const page = await (await browser.newContext({ ...PINNED, viewport: ROOMY, reducedMotion: "no-preference" })).newPage();
+  page.setDefaultTimeout(TIMEOUT_MS);
+  for (const map of ["mountains1", "mountains2", "mountains3"]) {
+    await page.goto(`${BASE}/e2e-plains-dark?unlit=1&scene=bench-walk-${map}`);
+    await snowBlows(page, map, "near");
   }
+  await page.context().close();
 };
 
 try {
@@ -254,7 +262,7 @@ try {
   await page.setViewportSize(ROOMY);
   await teleportFromGarden(page, "mountains2", "The Mountains 2");
   await page.getByTestId("plains-minimap-portal-mountains3").waitFor({ state: "attached" });
-  await snowBlows(page, "mountains2");
+  await snowBlows(page, "mountains2", "far");
   await expect(page, "a monster of The Mountains 2 comes into view", monsterInView(page, "mountains2"));
   await page.screenshot({ path: `${OUT}/plains-mountains-2.png` });
 
@@ -276,7 +284,7 @@ try {
     return [-5.4, 7.4].map((z) => red(z - 0.3) - red(z + 1.26));
   });
   await expect(page, "both Great Yeti shelf drifts have a bright crest above their blue lip", drifts.every((contrast) => contrast > 35));
-  await snowBlows(page, "mountains3");
+  await snowBlows(page, "mountains3", "far");
   await expect(page, "a monster of The Mountains 3 comes into view", monsterInView(page, "mountains3"));
   await page.screenshot({ path: `${OUT}/plains-mountains-3.png` });
 
@@ -286,9 +294,10 @@ try {
   await arriveIn(page, "The Mountains 1");
   await page.getByTestId("plains-minimap-portal-outpost").waitFor({ state: "attached" });
   await expect(page, "The Mountains 1 has no gate back to The Ruins 3", (await page.getByTestId("plains-minimap-portal-ruins3").count()) === 0);
-  await snowBlows(page, "mountains1");
+  await snowBlows(page, "mountains1", "far");
   await expect(page, "a monster of The Mountains 1 comes into view", monsterInView(page, "mountains1"));
   await page.screenshot({ path: `${OUT}/plains-mountains-1.png` });
+  await nearSnowBlowsOnTestPageAtAnySpeed();
   await expect(page, `the snow is thicker the higher the map (${JSON.stringify(snowSeen)})`, Object.values(snowSeen).every((layer) => layer.mountains1 < layer.mountains2 && layer.mountains2 < layer.mountains3 && layer.mountains3 === 1));
   await page.setViewportSize(SMALL_PHONE);
   await quiet(page);
