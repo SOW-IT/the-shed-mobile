@@ -5,7 +5,6 @@ const SHEETS = { body: BODY_CELLS, edge: EDGE_CELLS };
 const SIDES: Side[] = ["left", "right"];
 const share = (value: unknown) => Number(String(value).replace("%", "")) / 100;
 
-/** The part of a sheet a style shows in its box, in cells and the gaps between them. */
 const shownBy = (sheet: keyof typeof SHEETS, flies: boolean, style: ReturnType<typeof sheetStyle>) => {
   const cells = cellsFor(SHEETS[sheet], flies);
   const width = share(style.width);

@@ -191,7 +191,6 @@ const paintMask = async ({ src, side, size }) => {
   return canvas;
 };
 
-/** One picture, or several of a size in a row. The gap after each is drawn on from the edges beside it, so that a picture made smaller never takes in a line of its neighbour. */
 const paintSheet = async ({ painter, cells, gap, quality }) => {
   const { sheet, painters } = globalThis.kit;
   const painted = [];

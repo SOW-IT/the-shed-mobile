@@ -6,7 +6,6 @@ import { AREA_MOODS } from "./areaMoods";
 import type { MoodTint } from "./moodLight";
 
 type Picture = ImageSourcePropType;
-/** A monster's two sheets (`litSheets.ts`): its body with the map's sun on it, and white shapes of where a light falls. `flies`: whether they hold it in the air too. */
 export type MoodArt = { body: Picture; edge: Picture; flies?: boolean };
 
 /** How fast a layer of the air blows right and down, in px a second (both above 0), and how far it sways as it goes. */

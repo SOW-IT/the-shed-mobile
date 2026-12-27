@@ -99,7 +99,6 @@ export const moodArtOf = (mood: Mood | null, kind: MonsterKind) => (mood ? litMo
 
 type Seen = { right: boolean; flying: boolean; dying?: boolean };
 
-/** A monster's body with the low sun on its edge, in a view its size that cuts off the rest of its sheet. */
 export const LitBody = ({ art, right, flying, dying = false }: Seen & { art: MoodArt }) => (
   <Image source={art.body} resizeMode="stretch" style={sheetStyle("body", art.flies ?? false, { pose: dying ? "dying" : flying ? "flying" : "standing", side: pictureSide(-1, right) })} />
 );

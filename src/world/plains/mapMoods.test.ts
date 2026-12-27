@@ -38,9 +38,7 @@ const shown = (picture: unknown) => {
 };
 
 const MOOD_FILES = new URL("../../../assets/images/plains/mood/", import.meta.url);
-/** React Native keeps a read picture for the next monster only up to this many bytes (`RCTImageCache`). */
-const MOST_KEPT = 2 * 1024 * 1024;
-/** A WebP's size, from its header: one with clear parts has it in a VP8X chunk. */
+const LARGEST_PICTURE_REACT_NATIVE_CACHES = 2 * 1024 * 1024;
 const sizeOf = (picture: unknown) => {
   const path = String(picture);
   const head = readFileSync(path).subarray(0, 30);
@@ -84,15 +82,12 @@ const slotsWanted = (map: PlainsMap, mood: MapMood, looks: Baked = LOOKS) => {
   return wanted;
 };
 
-/** The monsters a look bakes: one that flies has its picture in the air on the same sheet. */
 const monstersOf = ({ standing }: Pick<Baked[string], "standing">) => standing.filter((name) => !name.endsWith("-flying"));
-/** Every picture a look has to itself, as often as the bake makes it. */
 const bakedBy = (looks: Baked) =>
   Object.values(looks).flatMap((look) => [
     ...Object.keys(look.fields),
     ...[...monstersOf(look).map((name) => `${basename(name)}-body`), ...look.trees, ...(look.air ? [`${look.air}-near`, `${look.air}-far`] : []), ...TINTS.map((tint) => `glow-${tint}`)].map((name) => look.prefix + name),
   ]);
-/** The shapes a light falls on, which the looks share. */
 const edgesBy = (looks: Baked) => [...new Set(Object.values(looks).flatMap(monstersOf))].map((name) => `${basename(name)}-edge`);
 const twice = (names: string[]) => names.filter((name, n) => names.indexOf(name) !== n);
 
@@ -156,7 +151,7 @@ it("has every monster's cells on its sheets, each sheet small enough for an iPho
         const { width, height } = sizeOf(picture);
         const cell = width / (cells.length * (1 + CELL_GAP) - CELL_GAP);
         expect(Number.isInteger(cell) && Number.isInteger((cell * CELL_GAP) / 2), `${plainName(picture)} is ${width} wide`).toBe(true);
-        expect(width * height * 4, plainName(picture)).toBeLessThanOrEqual(MOST_KEPT);
+        expect(width * height * 4, plainName(picture)).toBeLessThanOrEqual(LARGEST_PICTURE_REACT_NATIVE_CACHES);
       }
 });
 
