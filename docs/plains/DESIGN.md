@@ -3564,8 +3564,10 @@ EXP is before `killExpShare`, as in `monsterExp`.
   EXP: the scarab between the cairn and the mummy, the gargoyle between the mummy and the asp, the asp between the
   gargoyle and the stone golem. Spoils at their neighbours' chance, priced by their map as every spoil is: 1 coin on The
   Ruins 2 (the old bone's), 2 on The Ruins 3. The gargoyle's is a coin under the mummy's, which is 2 because the mummy
-  lives on The Ruins 3 too. None chases faster than its faster neighbour, and each move hits within its neighbours' moves
-  and the stone golem's slam.
+  lives on The Ruins 3 too. None chases faster than its faster neighbour, and each move hits within the moves of the
+  older monsters either side of it: the cairn's pebbles or the mummy's breath below, the mummy's breath or the stone
+  golem's slam above. The scarab's charge hurts as much as the mummy's breath (31-35), well under its touch, as the
+  skeleton's and the mummy's moves are under theirs.
 - **Moves**: all existing kinds, none that another ordinary monster on its map has (The Ruins 2's skeleton throws and its
   mummy breathes; The Ruins 3's mummy breathes and its stone golem slams). The scarab hunches for 0.95 s and runs at you
   along a lane, 1 past where you stood, from 2 to 4.5 units off. The gargoyle springs onto where you stand (a ring of 1),
@@ -3574,8 +3576,8 @@ EXP is before `killExpShare`, as in `monsterExp`.
 - **Walks**, each new: the scarab skitters in four quick dashes low to the ground, leaning into each, then stops; the
   gargoyle hops twice on its stubby wings, leaning forward as it springs and back as it lands, then crouches; the asp
   sidewinds without stopping, surging twice for each sway from side to side. The scarab and the gargoyle lean the way they
-  go (`tiltsForward`) and stand still when idle; the gargoyle's hops are drawn as high as the haggis's. Each averages its
-  own speed.
+  go (`tiltsForward`) and stand still when idle; the gargoyle's hops are drawn with the same share of their lift as the
+  other hopping walks (the haggis's, for one). Each averages its own speed.
 - **Where**: The Ruins 2 lists four skeletons, two mummies and each new kind once; The Ruins 3 four mummies, two stone
   golems and the asp, so the old kinds keep their weights to each other.
 - **For one person** (`alone`): The Ruins 2 holds 8 (was 6): 4 skeletons and 2 mummies as before, and two of the new
@@ -3598,7 +3600,8 @@ EXP is before `killExpShare`, as in `monsterExp`.
   and 2 stone golems on The Ruins 3. No layout round changes.
 - **Art**: Gemini (Neon, through agy) drew each monster, its beaten pose and its spoil, in the style of the skeleton,
   mummy and stone golem, on a flat background keyed out. The lit pictures are baked by `scripts/plains-mood.mjs`
-  (`dustyEvening`): a body sheet and an edge for each, 15 new files in all, and the old ones came out the same. Fable
+  (`dustyEvening`): a body sheet and an edge for each, 6 lit files of the 15 new pictures, and the old ones came out the
+  same. Fable
   critiqued two rounds on a contact sheet of each on its map, unlit and lit, at game size and full size: the scarab, olive
   brown on the sand, was moved to yellow-gold; the asp, sandy on sand, was darkened toward ochre with darker bands; the
   beaten asp, a thin line at game size, was drawn again as a slumped heap with its hood flat; the scarab shell was drawn

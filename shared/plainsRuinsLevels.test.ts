@@ -195,12 +195,19 @@ describe("their moves", () => {
     expect(fight(kind, map, off, "aside")).toBe(0);
   });
 
-  test("each move hits within its neighbours' moves and slams", () => {
+  test("each move hits within its neighbours' moves and slams, a new neighbour counted as the mummy below it or the stone golem above it", () => {
     const hit = (kind: MonsterKind) => MONSTERS[kind].move?.damage ?? MONSTERS[kind].stomp?.damage ?? { min: 0, max: 0 };
+    const older = (kind: MonsterKind, instead: MonsterKind): MonsterKind => (NEW.some((one) => one.kind === kind) ? instead : kind);
     for (const { kind, below, above } of NEW) {
-      expect(hit(kind).min, kind).toBeGreaterThanOrEqual(Math.min(hit(below).min, hit(above).min));
-      expect(hit(kind).max, kind).toBeLessThanOrEqual(Math.max(hit(below).max, hit(above).max));
+      const [low, high] = [older(below, "mummy"), older(above, "stone-golem")];
+      expect(hit(kind).min, kind).toBeGreaterThanOrEqual(Math.min(hit(low).min, hit(high).min));
+      expect(hit(kind).max, kind).toBeLessThanOrEqual(Math.max(hit(low).max, hit(high).max));
     }
+    expect(NEW.map(({ kind }) => hit(kind))).toEqual([
+      { min: 31, max: 35 },
+      { min: 76, max: 86 },
+      { min: 82, max: 93 },
+    ]);
   });
 });
 
