@@ -169,7 +169,6 @@ export const LOOKS = {
     sprite: { rim: 0.95, cool: 0.32, shade: "#5a3a86", sun: "#ffc490" },
     standing: ["sand-worm", "vulture", "vulture-flying", "sand-wyrm"],
     dying: ["sand-worm-dying", "vulture-dying", "sand-wyrm-dying"],
-    big: { "sand-wyrm": 384, "sand-wyrm-dying": 384 },
     trees: ["tree-cactus", "tree-palm"],
     treeCool: 0.42,
     air: "dust",
