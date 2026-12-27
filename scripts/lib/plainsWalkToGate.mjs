@@ -131,6 +131,47 @@ export const walkToGate = async (page, map, to, arrived, { steps = 400, stepMs =
   }
 };
 
+const TAKEN_MS = 6_000;
+const AT_THE_GATE = 3;
+const FIGHT_MS = 12_000;
+const SWING_MS = 700;
+
+const nearestBeside = (page) =>
+  page.evaluate((within) => {
+    const me = window.walkMe;
+    const off = (m) => Math.hypot(m.x - me.x, m.z - me.z);
+    const near = me ? (window.walkMonsters ?? []).filter((m) => off(m) <= within).sort((a, b) => off(a) - off(b))[0] : null;
+    return near ? { me, monster: near } : null;
+  }, AT_THE_GATE);
+
+const beatMonstersBeside = async (page, drinkBelow, done) => {
+  for (let spent = 0; spent < FIGHT_MS; spent += SWING_MS) {
+    const beside = await nearestBeside(page);
+    if (!beside || (await done()) || (await page.getByTestId("plains-defeated").count()) > 0) return;
+    const { me, monster } = beside;
+    if (me.hp < drinkBelow) await page.keyboard.press(POTION_KEY);
+    const across = Math.abs(monster.x - me.x) >= Math.abs(monster.z - me.z);
+    await page.keyboard.press(across ? (monster.x > me.x ? "ArrowRight" : "ArrowLeft") : monster.z > me.z ? "ArrowDown" : "ArrowUp", { delay: 60 });
+    await page.keyboard.down("Space");
+    await page.waitForTimeout(SWING_MS);
+    await page.keyboard.up("Space");
+  }
+};
+
+export const walkThroughGate = async (page, map, to, title, { tries = 5, drinkBelow = 0 } = {}) => {
+  const there = page.getByTestId("plains-minimap").getByText(title, { exact: true });
+  const arrived = async () => (await there.count()) > 0;
+  for (let attempt = 1; attempt <= tries; attempt++) {
+    if (await arrived()) return true;
+    if (!(await walkToGate(page, map, to, "plains-portal-timer", { drinkBelow }))) continue;
+    if (await there.waitFor({ timeout: TAKEN_MS }).then(() => true, () => false)) return true;
+    if ((await page.getByTestId("plains-me").count()) === 0) return await there.waitFor({ timeout: ARRIVE_MS }).then(() => true, () => false);
+    console.log(`walkThroughGate: ${map}'s gate to ${to} didn't open on try ${attempt}${(await nearestBeside(page)) ? "; beating the monster beside it first" : ""}`);
+    await beatMonstersBeside(page, drinkBelow, arrived);
+  }
+  return await arrived();
+};
+
 /** The walk through every map of a row, each one's gate leading to the next, from the map at `first`: straight down from the top, else down to the bottom and then up. */
 export const wayThroughAll = (maps, first) => {
   const down = maps.slice(0, first + 1).reverse();
