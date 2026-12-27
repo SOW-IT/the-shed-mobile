@@ -75,7 +75,7 @@ const MIN_LEG = 0.35;
 const TAKEOFF_MS = 400;
 // A take-off this much later than the last one seen is another flight. The page's own delay moves the same one a little.
 const NEW_FLIGHT_MS = 1_000;
-const DRAWN_WELL_MS = 200;
+const DRAWN_WELL_MS = 250;
 
 const BIRDS = [
   // The bat: a zig-zag round you (shared/plains.ts weave: back the other way every 1050 ms), near (its orbit 2.4,
