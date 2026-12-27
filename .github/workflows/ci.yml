@@ -75,17 +75,10 @@ jobs:
           RELEASE_CONFIGURED: ${{ secrets.RELEASE_DEPLOY_KEY != '' || secrets.RELEASE_PUSH_TOKEN != '' }}
         run: node scripts/ci-main-gate.mjs
 
-  # Lint, Expo versions, knip, typecheck and every unit test, with the
-  # coverage thresholds (all but the game simulations), in one job. They were
-  # seven (Lint; Typecheck, knip and Expo versions; four test shards; and this
-  # one waiting on them), each paying for its own runner, checkout and
-  # `npm ci`: about 1.7 min of tests a shard, against the org's 20 jobs at
-  # once that six open PRs queued behind (30 Nov). Every check runs even when one before it failed, so one run
-  # reports them all; the job fails if any did.
-  #
   # A PR's next run waits for the one it replaces to end, so this stops with it. Under always() it went on, or waited
   # for a machine first: 90 of 400 PR runs were replaced, and held the next one up 7 min on average (25 Dec 2026).
-  ci:
+  checks:
+    name: Lint, types and the other unit tests
     needs: [main-gate]
     if: ${{ !(cancelled() && github.event_name != 'push') && needs.main-gate.outputs.run != 'false' }}
     runs-on: ubuntu-latest
@@ -161,10 +154,6 @@ jobs:
       # test time of a PR that touched no game (25 Dec 2026). main runs all.
       # A suite that outgrows a limit stops CI and gets looked at, as #1041's
       # nearly did at 12 minutes.
-      - name: Unit tests, with the coverage thresholds
-        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.units.outputs.backend != 'false' }}
-        run: npx vitest run --coverage --tagsFilter='!simulation' --exclude 'src/**' --exclude 'scripts/**'
-        timeout-minutes: 8
       - name: Unit tests, without coverage
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/ci-units.mjs test
@@ -187,6 +176,65 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/ci-alongside.mjs wait
         timeout-minutes: 10
+
+  backend-tests:
+    name: Backend tests, with the coverage thresholds
+    needs: [main-gate]
+    if: ${{ !(cancelled() && github.event_name != 'push') && needs.main-gate.outputs.run != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # The commit before a pull request's merge.
+      BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The commit before a PR's merge, for the tests it can change.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Name the installed packages' cache
+        id: packages
+        run: node scripts/ci-web-cache.mjs packages
+      - name: Restore the installed packages
+        id: packages-cache
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules
+          key: ${{ steps.packages.outputs.key }}
+      - id: install
+        name: Install the packages
+        env:
+          RESTORED: ${{ steps.packages-cache.outputs.cache-hit }}
+        run: '[ "$RESTORED" = true ] || npm ci'
+        timeout-minutes: 4
+      - name: Plan the unit tests
+        id: units
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node scripts/ci-units.mjs plan
+      - name: Unit tests, with the coverage thresholds
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.units.outputs.backend != 'false' }}
+        run: npx vitest run --coverage --tagsFilter='!simulation' --exclude 'src/**' --exclude 'scripts/**'
+        timeout-minutes: 8
+
+  ci:
+    needs: [main-gate, checks, backend-tests]
+    if: ${{ !(cancelled() && github.event_name != 'push') && needs.main-gate.outputs.run != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: The checks and the backend tests passed
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          BACKEND: ${{ needs.backend-tests.result }}
+        run: |
+          echo "checks: $CHECKS, backend tests: $BACKEND"
+          [ "$CHECKS" = "success" ] && [ "$BACKEND" = "success" ]
 
   # What the web jobs below run for this commit, in one job (it was two):
   # the Web sweep's routes and shards (scripts/sweep-plan.mjs) and, on a pull

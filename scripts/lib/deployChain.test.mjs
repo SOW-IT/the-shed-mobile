@@ -226,7 +226,7 @@ describe("the deploy chain's workflows", () => {
     expect(text).toMatch(/skip_checks:\n\s+description: .*\n\s+type: boolean\n\s+default: false\n/);
     expect(text).toContain("SKIP_CHECKS: ${{ inputs.skip_checks }}");
     // The job the script looks for, in the workflow it looks in.
-    expect(workflow("ci.yml")).toMatch(/^ {2}ci:\n {4}needs: \[main-gate\]\n/m);
+    expect(workflow("ci.yml")).toMatch(/^ {2}ci:\n {4}needs: \[main-gate, checks, backend-tests\]\n/m);
   });
 
   test("a merge's dev Convex and dev web deploys wait for its tests too, and fail when they don't pass", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, areaOf, arrivalSpot, BOSS_FIRST_MAX_MS, GATE_SPOTS, inBounds, isBossKind, lockOn, newField, newFighter, PLAINS, PLAINS_MAPS, steer, walkStep, type PlainsMap } from "./plains";
+import { addFighter, advance, areaOf, arrivalSpot, BOSS_FIRST_MAX_MS, GATE_SPOTS, inBounds, isBossKind, lockOn, newField, newFighter, PLAINS, PLAINS_MAPS, steer, walkStep, type MonsterKind, type PlainsMap } from "./plains";
 import { isBlocked } from "./plainsGround";
 
 const T0 = 1_000_000;
@@ -47,10 +47,17 @@ const replay = (map: PlainsMap) => {
 const BEFORE: Partial<Record<PlainsMap, string>> = {
   plains1: "fd98e038",
 };
+const MONSTERS_THEN: Partial<Record<PlainsMap, MonsterKind[]>> = { plains1: ["green-snail"] };
 
 describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
-  test.each(Object.entries(BEFORE) as [PlainsMap, string][])("%s plays as it did before maps had layouts: a seeded hunt, to the last decimal", (map, before) => {
-    expect(replay(map)).toBe(before);
+  test.each(Object.entries(BEFORE) as [PlainsMap, string][])("%s plays as it did before maps had layouts: a seeded hunt, to the last decimal, with the monsters it had then", (map, before) => {
+    const listed = PLAINS[map].monsters;
+    PLAINS[map].monsters = MONSTERS_THEN[map] ?? listed;
+    try {
+      expect(replay(map)).toBe(before);
+    } finally {
+      PLAINS[map].monsters = listed;
+    }
   });
 
   // The Caverns 3's corners are rock, and The Caverns 4's hollow's (docs/plains/plans/caverns/layouts.mjs), and cliffs

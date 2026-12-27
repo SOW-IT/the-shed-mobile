@@ -54,8 +54,8 @@ const attack = (map: keyof typeof OPEN, kind: MonsterKind, aim: Spot, stand: Spo
 test("the four maps hold their kinds, two of the first to one of the last, and three quests each", () => {
   expect(PLAINS.terraces1.monsters).toEqual(["blossom-hare", "blossom-hare", "stray-kite"]);
   expect(PLAINS.terraces2.monsters).toEqual(["lantern-keeper", "stray-kite", "drum-panda"]);
-  expect(PLAINS.terraces3.monsters).toEqual(["drum-panda", "drum-panda", "tile-gecko"]);
-  expect(PLAINS.terraces4.monsters).toEqual(["petal-mantis", "petal-mantis", "tile-gecko"]);
+  expect(PLAINS.terraces3.monsters).toEqual(["drum-panda", "drum-panda", "drum-panda", "drum-panda", "tile-gecko", "tile-gecko", "paper-parasol"]);
+  expect(PLAINS.terraces4.monsters).toEqual(["petal-mantis", "petal-mantis", "petal-mantis", "petal-mantis", "tile-gecko", "tile-gecko", "dango"]);
   for (const map of ["terraces1", "terraces2", "terraces3", "terraces4"] as const) expect(questsOn(map)).toHaveLength(3);
 });
 

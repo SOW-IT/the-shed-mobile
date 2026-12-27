@@ -224,6 +224,7 @@ export const OptionSheet = ({
   children,
   contentStyle,
   footer,
+  accessibilityLabel,
 }: {
   visible: boolean;
   title: string;
@@ -231,6 +232,7 @@ export const OptionSheet = ({
   children: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
   footer?: ReactNode;
+  accessibilityLabel?: string;
 }) => {
   const t = useAppTheme();
   useRegisterModal(visible);
@@ -250,7 +252,7 @@ export const OptionSheet = ({
   const hasFooter = retainedFooter != null;
   const bodyStyle = [contentStyle ?? styles.optionList];
   return (
-    <FastModal visible={visible} onRequestClose={onClose}>
+    <FastModal visible={visible} onRequestClose={onClose} accessibilityLabel={accessibilityLabel}>
       <View style={{ flex: 1 }}>
         <Pressable
           style={[StyleSheet.absoluteFill, { backgroundColor: t.overlay }]}

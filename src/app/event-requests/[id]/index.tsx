@@ -25,6 +25,7 @@ import {
   ErrorBanner,
   FadeInView,
   Field,
+  isUnsaved,
   LoadingState,
   Muted,
   ReadableColumn,
@@ -33,6 +34,7 @@ import {
   Screen,
   SectionTitle,
   Sheet,
+  SheetCloseBtn,
 } from "@/components/ui";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import { backOr } from "@/lib/goBack";
@@ -300,6 +302,7 @@ export default function EventRequestScreen() {
         visible={cancelling}
         onClose={() => showCancelling(false)}
         title="Cancel this event?"
+        unsaved={!busy && isUnsaved(note, "")}
         footer={
           <View style={{ gap: spacing.sm }}>
             <Btn
@@ -313,7 +316,7 @@ export default function EventRequestScreen() {
                 )
               }
             />
-            <Btn title="Keep it" variant="ghost" onPress={() => showCancelling(false)} />
+            <SheetCloseBtn title="Keep it" />
           </View>
         }
       >

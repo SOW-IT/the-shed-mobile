@@ -26,11 +26,13 @@ import {
   ConfirmDialog,
   ErrorBanner,
   Field,
+  isUnsaved,
   Muted,
   runBusy,
   Segmented,
   Select,
   Sheet,
+  SheetCloseBtn,
 } from "@/components/ui";
 import { useWhileOpen } from "@/hooks/useWhileOpen";
 import { spacing } from "@/theme";
@@ -50,6 +52,63 @@ const KINDS = [
   { key: "deadline", label: "Deadline" },
 ];
 const DEFAULT_DUE_TIME = "09:00";
+
+const openingValues = ({
+  entry,
+  day,
+  time,
+  defaultSubgroup,
+}: {
+  entry?: EditableEntry;
+  day: string;
+  time?: string;
+  defaultSubgroup: string;
+}) => {
+  const picks = { where: defaultSubgroup, attendance: false };
+  if (!entry) {
+    return {
+      ...picks,
+      name: "",
+      dateStr: day,
+      endDateStr: day,
+      multiDay: false,
+      startTime: time ?? "17:00",
+      endTime: time ? hourAfter(time) : "19:00",
+      notes: "",
+      deadline: false,
+      allDay: true,
+      dueTime: time ?? DEFAULT_DUE_TIME,
+      colour: null as TagColourName | null,
+    };
+  }
+  const { date: start, time: startsAt } = eventInputsFromMs(entry.dateStart);
+  const { date: end, time: endsAt } = eventInputsFromMs(entry.dateEnd);
+  // A deadline has no length, so if it's switched to an event it runs an hour;
+  // one due at 11:59 pm becomes 11:00 to 11:59 pm.
+  const dueAt = entry.due === "day" ? DEFAULT_DUE_TIME : startsAt;
+  const fromTime = entry.due && hourAfter(dueAt) <= dueAt ? "23:00" : dueAt;
+  return {
+    ...picks,
+    name: entry.name,
+    dateStr: start,
+    endDateStr: end,
+    multiDay: start !== end,
+    startTime: entry.due ? fromTime : startsAt,
+    endTime: entry.due ? hourAfter(fromTime) : endsAt,
+    notes: entry.notes ?? "",
+    deadline: entry.due !== null,
+    allDay: entry.due !== "time",
+    dueTime: entry.due === "time" ? startsAt : DEFAULT_DUE_TIME,
+    colour: isTagColour(entry.colour) ? entry.colour : null,
+  };
+};
+
+const sent = (form: ReturnType<typeof openingValues>) => {
+  const { name, notes, colour, deadline, dateStr, allDay, dueTime, multiDay, endDateStr, startTime, endTime, attendance, where } = form;
+  const shared = { name, notes, colour, deadline, dateStr };
+  if (deadline) return { ...shared, dueTime: allDay ? null : dueTime };
+  return { ...shared, startTime, endTime, endDateStr: multiDay ? endDateStr : null, attendance, where: attendance ? where : null };
+};
 
 // Adds or edits a calendar entry: an event or a deadline, with no campus.
 // Ticking "Take attendance" picks where it's held and carries on in
@@ -96,43 +155,29 @@ export const CalendarEntrySheet = ({
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const whileOpen = useWhileOpen(visible);
+  const [opened, setOpened] = useState(() => openingValues({ entry, day, time, defaultSubgroup }));
+  const now = {
+    name, dateStr, endDateStr, multiDay, startTime, endTime, notes, deadline, allDay, dueTime, colour, where, attendance,
+  };
 
   useEffect(() => {
     if (!visible) return;
+    const from = openingValues({ entry, day, time, defaultSubgroup });
     /* eslint-disable react-hooks/set-state-in-effect -- load the entry, or start a new one on the picked day */
-    if (entry) {
-      const { date: start, time: startsAt } = eventInputsFromMs(entry.dateStart);
-      const { date: end, time: endsAt } = eventInputsFromMs(entry.dateEnd);
-      setName(entry.name);
-      setDateStr(start);
-      setEndDateStr(end);
-      setMultiDay(start !== end);
-      // A deadline has no length, so if it's switched to an event it runs an hour;
-      // one due at 11:59 pm becomes 11:00 to 11:59 pm.
-      const dueAt = entry.due === "day" ? DEFAULT_DUE_TIME : startsAt;
-      const fromTime = entry.due && hourAfter(dueAt) <= dueAt ? "23:00" : dueAt;
-      setStartTime(entry.due ? fromTime : startsAt);
-      setEndTime(entry.due ? hourAfter(fromTime) : endsAt);
-      setNotes(entry.notes ?? "");
-      setDeadline(entry.due !== null);
-      setAllDay(entry.due !== "time");
-      setDueTime(entry.due === "time" ? startsAt : DEFAULT_DUE_TIME);
-      setColour(isTagColour(entry.colour) ? entry.colour : null);
-    } else {
-      setName("");
-      setDateStr(day);
-      setEndDateStr(day);
-      setMultiDay(false);
-      setStartTime(time ?? "17:00");
-      setEndTime(time ? hourAfter(time) : "19:00");
-      setNotes("");
-      setDeadline(false);
-      setAllDay(true);
-      setDueTime(time ?? DEFAULT_DUE_TIME);
-      setColour(null);
-    }
-    setWhere(defaultSubgroup);
-    setAttendance(false);
+    setOpened(from);
+    setName(from.name);
+    setDateStr(from.dateStr);
+    setEndDateStr(from.endDateStr);
+    setMultiDay(from.multiDay);
+    setStartTime(from.startTime);
+    setEndTime(from.endTime);
+    setNotes(from.notes);
+    setDeadline(from.deadline);
+    setAllDay(from.allDay);
+    setDueTime(from.dueTime);
+    setColour(from.colour);
+    setWhere(from.where);
+    setAttendance(from.attendance);
     setError(null);
     setBusy(false);
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -202,6 +247,7 @@ export const CalendarEntrySheet = ({
       visible={visible}
       onClose={onClose}
       title={entry ? "Edit calendar entry" : "Add to the calendar"}
+      unsaved={!busy && isUnsaved(sent(now), sent(opened))}
       footer={
         <View style={{ gap: spacing.sm }}>
           <ErrorBanner message={error} />
@@ -215,7 +261,7 @@ export const CalendarEntrySheet = ({
                 onPress={() => setConfirmDelete(true)}
               />
             ) : (
-              <Btn title="Cancel" variant="ghost" onPress={onClose} />
+              <SheetCloseBtn title="Cancel" />
             )}
             <Btn
               title={takingAttendance ? "Next" : entry ? "Save" : "Add to Calendar"}

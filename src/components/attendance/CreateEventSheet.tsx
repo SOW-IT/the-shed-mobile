@@ -1,5 +1,6 @@
 import { AttendanceTagPill } from "@/components/attendance/AttendanceTagPill";
 import { DeleteImpact } from "@/components/attendance/DeleteImpact";
+import { newEventNameUnsaved } from "@/components/unsavedForms";
 import { CampusMark } from "@/components/CampusMark";
 import {
   Btn,
@@ -12,6 +13,7 @@ import {
   Segmented,
   Select,
   Sheet,
+  SheetCloseBtn,
   Txt,
 } from "@/components/ui";
 import { DateInput, TimeInput } from "@/components/DateInputs";
@@ -142,13 +144,13 @@ export function CreateEventSheet({
     api.events.deletePreview,
     deleteOpen && event ? { eventId: event._id } : "skip"
   );
-  const [confirmCancel, setConfirmCancel] = useState(false);
   const [initial, setInitial] = useState({
     name: "",
     tags: [] as Id<"attendanceTags">[],
     collaborators: [subgroup],
     ...opening,
   });
+  const openWith = (when: ReturnType<typeof nowWhen>) => setInitial((from) => ({ ...from, ...when }));
   const openedRef = useRef(false);
   const eventName = event?.name ?? "";
 
@@ -262,7 +264,6 @@ export function CreateEventSheet({
     setSubmitting(false);
     setDeleteOpen(false);
     setDeleteText("");
-    setConfirmCancel(false);
     setInitial(snapshot);
   }, [visible, ownerGroup, event, isEditing, draft, subgroup]);
 
@@ -289,6 +290,7 @@ export function CreateEventSheet({
       setMultiDay(next.startDate !== next.endDate);
       setStartTime(next.startTime);
       setEndTime(next.endTime);
+      openWith({ dateStr: next.startDate, endDateStr: next.endDate, startTime: next.startTime, endTime: next.endTime });
       setWhenFor("weekly");
       return;
     }
@@ -303,6 +305,7 @@ export function CreateEventSheet({
     setMultiDay(when.dateStr !== when.endDateStr);
     setStartTime(when.startTime);
     setEndTime(when.endTime);
+    openWith(when);
     setWhenFor("event");
   }, [visible, isEditing, draft, whenTouched, weekly, previous, whenFor]);
 
@@ -478,14 +481,21 @@ export function CreateEventSheet({
 
   const sameMembers = <T,>(a: readonly T[], b: readonly T[]) =>
     a.length === b.length && a.every((x) => b.includes(x));
+  const shownTerm = suggestion ? pickedTerm : term;
+  const openedMark = event?.weekly ?? suggestion?.suggested;
+  const openedCode =
+    weekly && suggestion ? weeklyName(suggestion.system, suggestion.suggested.slot, suggestion.suggested.week) : "";
+  const nameChanged = isEditing
+    ? nameValue.trim() !== initial.name.trim()
+    : newEventNameUnsaved(name, { name: initial.name, generated: openedCode });
   const dirty =
-    nameValue !== initial.name ||
+    nameChanged ||
     kind !== initialKind ||
     (weekly &&
-      (!event?.weekly ||
-        pickedTerm?.year !== event.weekly.year ||
-        pickedTerm?.slot !== event.weekly.slot ||
-        pickedWeek !== event.weekly.week)) ||
+      !!openedMark &&
+      (shownTerm?.year !== openedMark.year ||
+        shownTerm?.slot !== openedMark.slot ||
+        pickedWeek !== openedMark.week)) ||
     !sameMembers(selectedTags, initial.tags) ||
     !sameMembers(collaborators, initial.collaborators) ||
     dateStr !== initial.dateStr ||
@@ -493,11 +503,7 @@ export function CreateEventSheet({
     startTime !== initial.startTime ||
     endTime !== initial.endTime;
 
-  const requestClose = () => {
-    if (isEditing && dirty) {
-      setConfirmCancel(true);
-      return;
-    }
+  const close = () => {
     if (!isEditing) resetForm();
     onClose();
   };
@@ -509,8 +515,9 @@ export function CreateEventSheet({
   return (
     <Sheet
       visible={visible}
-      onClose={requestClose}
+      onClose={close}
       title={isEditing ? "Edit event" : weekly ? "New weekly" : "New event"}
+      unsaved={!submitting && (draft !== undefined || dirty)}
       headerRight={
         isEditing ? (
           <Pressable
@@ -536,7 +543,7 @@ export function CreateEventSheet({
       }
       footer={
         <View style={styles.footer}>
-          <Btn title="Cancel" variant="ghost" onPress={requestClose} />
+          <SheetCloseBtn title="Cancel" />
           <Btn
             title={isEditing ? "Save" : weekly ? "Create weekly" : "Create event"}
             onPress={onSave}
@@ -790,17 +797,6 @@ export function CreateEventSheet({
           )}
         </Sheet>
       ) : null}
-
-      <ConfirmDialog
-        visible={confirmCancel}
-        title="Discard changes?"
-        message="Your unsaved changes will be lost."
-        confirmLabel="Discard changes"
-        onConfirm={() => {
-          setTimeout(onClose, 0);
-        }}
-        onClose={() => setConfirmCancel(false)}
-      />
 
       <ConfirmDialog
         visible={confirmDuplicate}

@@ -21,6 +21,7 @@ import {
   errorMessage,
   Field,
   IconButton,
+  isUnsaved,
   Muted,
   Segmented,
   Sheet,
@@ -142,7 +143,7 @@ const AbsenceSheet = ({
   };
   if (!row) return null;
   return (
-    <Sheet visible={row !== null} onClose={close} title="TWIG absence">
+    <Sheet visible={row !== null} onClose={close} title="TWIG absence" unsaved={!busy && isUnsaved(note, "")}>
       <View style={{ gap: spacing.md }}>
         <View style={{ gap: 4 }}>
           <Txt style={typography.headline}>{row.dayLabel}</Txt>
