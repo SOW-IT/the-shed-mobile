@@ -3,7 +3,6 @@ import { plainKind } from "@shared/plains";
 import type { MonsterKind, PlainsMap, TreeKind } from "../../../shared/plains";
 import { plains as colours } from "../palette";
 import { AREA_MOODS } from "./areaMoods";
-import type { MoodTint } from "./moodLight";
 
 type Picture = ImageSourcePropType;
 export type MoodArt = { body?: Picture; edge: Picture; flies?: boolean };
@@ -26,7 +25,7 @@ export type Look = {
   /** A ground too dark or too blue for plain red: a bird's circle is filled and brighter, names are white, names and levels have a navy plate, and flowers are toned down. Never in daylight, where all four are as on an unlit map: a bird has its one red circle (Daniel, 23 Dec 2026). */
   dusk: boolean;
   /** One for each light, already in its colour: the web draws `tintColor` as a filter, which cost a crowded fight several frames a second. */
-  glows: Record<MoodTint, Picture>;
+  glows: Picture;
   /** Trees with the sun on them. One left out is drawn as on any map, under the haze. */
   trees: Partial<Record<TreeKind, Picture>>;
   /** What drifts in the air, 512 px tiles behind and in front of the fight; left out, nothing does. `name` is for the staging app's switch. */
@@ -46,13 +45,7 @@ const SNOWY_DUSK: Look = {
   ...colours.moods.snowyDusk,
   hazeMost: 0.5,
   dusk: true,
-  glows: {
-    ember: require("../../../assets/images/plains/mood/glow-ember.webp") as ImageSourcePropType,
-    arcane: require("../../../assets/images/plains/mood/glow-arcane.webp") as ImageSourcePropType,
-    holy: require("../../../assets/images/plains/mood/glow-holy.webp") as ImageSourcePropType,
-    frost: require("../../../assets/images/plains/mood/glow-frost.webp") as ImageSourcePropType,
-    heal: require("../../../assets/images/plains/mood/glow-heal.webp") as ImageSourcePropType,
-  },
+  glows: require("../../../assets/images/plains/mood/glows.webp") as ImageSourcePropType,
   trees: { pine: require("../../../assets/images/plains/mood/tree-pine.webp") as ImageSourcePropType },
   air: {
     name: "snow",
@@ -73,13 +66,7 @@ const GOLDEN_AFTERNOON: Look = {
   ...colours.moods.goldenAfternoon,
   hazeMost: 0.2,
   dusk: false,
-  glows: {
-    ember: require("../../../assets/images/plains/mood/golden-glow-ember.webp") as ImageSourcePropType,
-    arcane: require("../../../assets/images/plains/mood/golden-glow-arcane.webp") as ImageSourcePropType,
-    holy: require("../../../assets/images/plains/mood/golden-glow-holy.webp") as ImageSourcePropType,
-    frost: require("../../../assets/images/plains/mood/golden-glow-frost.webp") as ImageSourcePropType,
-    heal: require("../../../assets/images/plains/mood/golden-glow-heal.webp") as ImageSourcePropType,
-  },
+  glows: require("../../../assets/images/plains/mood/golden-glows.webp") as ImageSourcePropType,
   trees: { round: require("../../../assets/images/plains/mood/golden-tree-round.webp") as ImageSourcePropType, autumn: require("../../../assets/images/plains/mood/golden-tree-autumn.webp") as ImageSourcePropType },
   air: {
     name: "pollen",
@@ -108,13 +95,7 @@ const SPRING_MORNING: Look = {
   ...colours.moods.springMorning,
   hazeMost: 0.5,
   dusk: false,
-  glows: {
-    ember: require("../../../assets/images/plains/mood/terraces1-glow-ember.webp") as ImageSourcePropType,
-    arcane: require("../../../assets/images/plains/mood/terraces1-glow-arcane.webp") as ImageSourcePropType,
-    holy: require("../../../assets/images/plains/mood/terraces1-glow-holy.webp") as ImageSourcePropType,
-    frost: require("../../../assets/images/plains/mood/terraces1-glow-frost.webp") as ImageSourcePropType,
-    heal: require("../../../assets/images/plains/mood/terraces1-glow-heal.webp") as ImageSourcePropType,
-  },
+  glows: require("../../../assets/images/plains/mood/terraces1-glows.webp") as ImageSourcePropType,
   trees: { blossom: require("../../../assets/images/plains/mood/terraces1-tree-blossom.webp") as ImageSourcePropType },
   air: {
     name: "blossom",
@@ -127,13 +108,7 @@ const PETAL_AFTERNOON: Look = {
   ...colours.moods.petalAfternoon,
   hazeMost: 0.5,
   dusk: false,
-  glows: {
-    ember: require("../../../assets/images/plains/mood/terraces2-glow-ember.webp") as ImageSourcePropType,
-    arcane: require("../../../assets/images/plains/mood/terraces2-glow-arcane.webp") as ImageSourcePropType,
-    holy: require("../../../assets/images/plains/mood/terraces2-glow-holy.webp") as ImageSourcePropType,
-    frost: require("../../../assets/images/plains/mood/terraces2-glow-frost.webp") as ImageSourcePropType,
-    heal: require("../../../assets/images/plains/mood/terraces2-glow-heal.webp") as ImageSourcePropType,
-  },
+  glows: require("../../../assets/images/plains/mood/terraces2-glows.webp") as ImageSourcePropType,
   trees: { blossom: require("../../../assets/images/plains/mood/terraces2-tree-blossom.webp") as ImageSourcePropType },
   air: {
     name: "blossom",
@@ -146,13 +121,7 @@ const GOLDEN_EVENING: Look = {
   ...colours.moods.goldenEvening,
   hazeMost: 0.5,
   dusk: false,
-  glows: {
-    ember: require("../../../assets/images/plains/mood/terraces3-glow-ember.webp") as ImageSourcePropType,
-    arcane: require("../../../assets/images/plains/mood/terraces3-glow-arcane.webp") as ImageSourcePropType,
-    holy: require("../../../assets/images/plains/mood/terraces3-glow-holy.webp") as ImageSourcePropType,
-    frost: require("../../../assets/images/plains/mood/terraces3-glow-frost.webp") as ImageSourcePropType,
-    heal: require("../../../assets/images/plains/mood/terraces3-glow-heal.webp") as ImageSourcePropType,
-  },
+  glows: require("../../../assets/images/plains/mood/terraces3-glows.webp") as ImageSourcePropType,
   trees: {
     blossom: require("../../../assets/images/plains/mood/terraces3-tree-blossom.webp") as ImageSourcePropType,
     lantern: require("../../../assets/images/plains/mood/terraces3-stone-lantern.webp") as ImageSourcePropType,
@@ -169,13 +138,7 @@ const LANTERN_NIGHT: Look = {
   ...colours.moods.lanternNight,
   hazeMost: 0.5,
   dusk: true,
-  glows: {
-    ember: require("../../../assets/images/plains/mood/terraces4-glow-ember.webp") as ImageSourcePropType,
-    arcane: require("../../../assets/images/plains/mood/terraces4-glow-arcane.webp") as ImageSourcePropType,
-    holy: require("../../../assets/images/plains/mood/terraces4-glow-holy.webp") as ImageSourcePropType,
-    frost: require("../../../assets/images/plains/mood/terraces4-glow-frost.webp") as ImageSourcePropType,
-    heal: require("../../../assets/images/plains/mood/terraces4-glow-heal.webp") as ImageSourcePropType,
-  },
+  glows: require("../../../assets/images/plains/mood/terraces4-glows.webp") as ImageSourcePropType,
   trees: {
     blossom: require("../../../assets/images/plains/mood/terraces4-tree-blossom.webp") as ImageSourcePropType,
     lantern: require("../../../assets/images/plains/mood/terraces4-stone-lantern.webp") as ImageSourcePropType,

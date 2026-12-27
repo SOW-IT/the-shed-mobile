@@ -9,7 +9,7 @@ import { gatedFrames, newFrames, perFrame, sameEntries, useFrame, type Frames } 
 import { Loop, useLoopClock, type LoopTime } from "./Loop";
 import { loopSteps } from "./loopSteps";
 import { lightingOf, type Lighting } from "./lighting";
-import { sheetStyle } from "./litSheets";
+import { GLOW_SIZE, GLOW_STYLES, sheetStyle } from "./litSheets";
 import { litMonster, MAP_MOODS, type MapMood, type MoodArt } from "./mapMoods";
 import { hazeAt, leftAfter, litBy, mostCut, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, steadyEdge, type Cut, type LitEdge, type MoodTint } from "./moodLight";
 import { TILT, type PlainsCamera } from "./plainsCamera";
@@ -67,9 +67,6 @@ export const useMapMood = (map: PlainsMap, frames: Frames<FieldView>, calm: bool
   return useMemo(() => lights && { ...lights, asked: calm, nearAir: !calm && leftAfter(cut, lights.air).nearAir, cut, everCut }, [lights, calm, cut, everCut]);
 };
 
-/** A pool's picture is this wide, and drawn bigger or smaller by its transform alone. */
-const POOL_SIZE = 192;
-
 const samePools = (a: Lighting["pools"], b: Lighting["pools"]) => a.length === b.length && a.every((light, n) => sameEntries(light, b[n]));
 
 /**
@@ -85,8 +82,12 @@ export const MoodPools = ({ cam, mood, depth }: { cam: PlainsCamera; mood: Mood;
         const light = pools[n];
         if (!light) return null;
         const { x, y } = cam.project([light.x, 0, light.z]);
-        const scale = (2 * light.reach * cam.k) / POOL_SIZE;
-        return <Image key={n} source={mood.art.glows[POOL_TINTS[n]]} style={[styles.pool, { zIndex: depth, opacity: light.glow, transform: [{ translateX: x }, { translateY: y }, { scaleX: scale }, { scaleY: scale * TILT }] }]} testID="plains-mood-pool" />;
+        const scale = (2 * light.reach * cam.k) / GLOW_SIZE;
+        return (
+          <View key={n} style={[styles.pool, { zIndex: depth, transform: [{ translateX: x }, { translateY: y }, { scaleX: scale }, { scaleY: scale * TILT }] }]} testID="plains-mood-pool">
+            <Image source={mood.art.glows} resizeMode="stretch" style={[GLOW_STYLES[POOL_TINTS[n]], { opacity: light.glow }]} />
+          </View>
+        );
       })}
     </>
   );
@@ -226,5 +227,5 @@ const styles = StyleSheet.create({
   over: { position: "absolute", left: 0, top: 0 },
   whole: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
   // The bake has worked out how its light adds to the ground (scripts/plains-mood.mjs), so it needs no blending.
-  pool: { position: "absolute", left: -POOL_SIZE / 2, top: -POOL_SIZE / 2, width: POOL_SIZE, height: POOL_SIZE },
+  pool: { position: "absolute", left: -GLOW_SIZE / 2, top: -GLOW_SIZE / 2, width: GLOW_SIZE, height: GLOW_SIZE, overflow: "hidden" },
 });

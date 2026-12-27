@@ -4,7 +4,8 @@ import { describe, expect, it, test, vi } from "vitest";
 import { LOOKS } from "../../../scripts/lib/plainsMoods.mjs";
 import { mapMonsterKinds, PLAINS, PLAINS_MAPS, type MonsterKind, type PlainsMap, type TreeKind } from "../../../shared/plains";
 import { crowdView } from "./crowdBench";
-import { BODY_CELLS, CELL_GAP, cellsFor, EDGE_CELLS } from "./litSheets";
+import { plains } from "../palette";
+import { BODY_CELLS, CELL_GAP, cellsFor, EDGE_CELLS, GLOW_CELLS, GLOW_SIZE } from "./litSheets";
 import type { MapMood } from "./mapMoods";
 
 // Metro turns a required picture into a number; here it is its own name, and one that isn't there still throws.
@@ -27,7 +28,6 @@ const lit = (Object.keys(MAP_MOODS) as PlainsMap[]).map((map) => {
   if (!mood) throw new Error(`${map} has no mood`);
   return { map, mood };
 });
-const TINTS = ["ember", "arcane", "holy", "frost", "heal"] as const;
 
 /** A picture's name on an unlit map: what its baked ones are named after. */
 const plainName = (picture: unknown) => parse(String(picture)).name;
@@ -52,7 +52,7 @@ const keysOf = <K extends string>(record: Partial<Record<K, unknown>>) => Object
 /** Every slot of a map's entry, and the picture in it: a monster's as the game finds them, for each one that can be there. */
 const slotsOf = (map: PlainsMap, mood: MapMood) => {
   const slots: Record<string, string> = mood.field === undefined ? {} : { field: shown(mood.field) };
-  for (const tint of TINTS) slots[`glow ${tint}`] = shown(mood.glows[tint]);
+  slots.glows = shown(mood.glows);
   for (const kind of keysOf(mood.trees)) slots[kind] = shown(mood.trees[kind]);
   if (mood.air) for (const layer of ["near", "far"] as const) slots[`air ${layer}`] = shown(mood.air[layer].picture);
   for (const kind of new Set<MonsterKind>([...mapMonsterKinds(map), ...keysOf(mood.monsters)])) {
@@ -71,7 +71,7 @@ const slotsWanted = (map: PlainsMap, mood: MapMood, looks: Baked = LOOKS) => {
   const look = Object.values(looks).find(({ fields, unpainted }) => field in fields || unpainted?.includes(field));
   if (!look) throw new Error(`no look in plainsMoods.mjs bakes ${field}`);
   const wanted: Record<string, string> = look.unpainted ? {} : { field };
-  for (const tint of TINTS) wanted[`glow ${tint}`] = `${look.prefix}glow-${tint}`;
+  wanted.glows = `${look.prefix}glows`;
   for (const kind of new Set([...(look.unpainted ? [] : treesOn(map)), ...keysOf(mood.trees)])) wanted[kind] = look.prefix + plainName(TREE_ART[kind].source);
   if (look.air) for (const layer of ["near", "far"]) wanted[`air ${layer}`] = `${look.prefix}${look.air}-${layer}`;
   for (const kind of new Set<MonsterKind>([...mapMonsterKinds(map), ...keysOf(mood.monsters)])) {
@@ -87,7 +87,7 @@ const monstersOf = ({ standing }: Pick<Baked[string], "standing">) => standing.f
 const bakedBy = (looks: Baked) =>
   Object.values(looks).flatMap((look) => [
     ...Object.keys(look.fields),
-    ...[...(look.unpainted ? [] : monstersOf(look).map((name) => `${basename(name)}-body`)), ...look.trees, ...(look.air ? [`${look.air}-near`, `${look.air}-far`] : []), ...TINTS.map((tint) => `glow-${tint}`)].map((name) => look.prefix + name),
+    ...[...(look.unpainted ? [] : monstersOf(look).map((name) => `${basename(name)}-body`)), ...look.trees, ...(look.air ? [`${look.air}-near`, `${look.air}-far`] : []), "glows"].map((name) => look.prefix + name),
   ]);
 const edgesBy = (looks: Baked) => [...new Set(Object.values(looks).flatMap(monstersOf))].map((name) => `${basename(name)}-edge`);
 const twice = (names: string[]) => names.filter((name, n) => names.indexOf(name) !== n);
@@ -154,6 +154,11 @@ it("has every monster's cells on its sheets, each sheet small enough for an iPho
         expect(Number.isInteger(cell) && Number.isInteger((cell * CELL_GAP) / 2), `${plainName(picture)} is ${width} wide`).toBe(true);
         expect(width * height * 4, plainName(picture)).toBeLessThanOrEqual(LARGEST_PICTURE_REACT_NATIVE_CACHES);
       }
+});
+
+it("has a glow in each light's colour on each look's one picture of them", () => {
+  expect([...GLOW_CELLS].sort()).toEqual(Object.keys(plains.moodTints).sort());
+  for (const { mood } of lit) expect(sizeOf(mood.glows), plainName(mood.glows)).toEqual({ width: GLOW_SIZE * GLOW_CELLS.length, height: GLOW_SIZE });
 });
 
 describe("a picture in the wrong place is caught", () => {
