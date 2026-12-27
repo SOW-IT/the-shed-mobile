@@ -151,7 +151,8 @@ const EventRow = ({ event, onPress }: { event: CalendarEvent; onPress?: () => vo
   // Calendar entries have no campus; attendance events always do.
   const where = event.subgroups.map(subgroupLabel).join(", ");
   const multiDay = daysOf(event.dateStart, event.dateEnd).length > 1;
-  const at = (ms: number) => (multiDay ? `${shortDay(ms)}, ${sydneyTime(ms)}` : sydneyTime(ms));
+  const clock = (ms: number) => sydneyTime(ms).replace(" ", "\u00a0");
+  const at = (ms: number) => (multiDay ? `${shortDay(ms)}, ${clock(ms)}` : clock(ms));
   const when =
     event.due === "day"
       ? "Due all day"
