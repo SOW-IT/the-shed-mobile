@@ -175,31 +175,9 @@ const LATE_SNOW: Look = {
 };
 
 const LATE_SNOW_MONSTERS: MapMood["monsters"] = {
-  "mountain-goat": {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/alpine-mountain-goat-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/alpine-mountain-goat-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/alpine-mountain-goat-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/alpine-mountain-goat-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/alpine-mountain-goat-dying.webp") as ImageSourcePropType,
-  },
-  wolf: {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/alpine-wolf-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/alpine-wolf-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/alpine-wolf-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/alpine-wolf-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/alpine-wolf-dying.webp") as ImageSourcePropType,
-  },
-  eagle: {
-    standing: {
-      sun: { left: require("../../../assets/images/plains/mood/alpine-eagle-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/alpine-eagle-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/alpine-eagle-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/alpine-eagle-lit-right.webp") as ImageSourcePropType },
-    },
-    flying: {
-      sun: { left: require("../../../assets/images/plains/mood/alpine-eagle-flying-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/alpine-eagle-flying-sun-right.webp") as ImageSourcePropType },
-      lit: { left: require("../../../assets/images/plains/mood/alpine-eagle-flying-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/alpine-eagle-flying-lit-right.webp") as ImageSourcePropType },
-    },
-    dying: require("../../../assets/images/plains/mood/alpine-eagle-dying.webp") as ImageSourcePropType,
-  },
+  "mountain-goat": { body: require("../../../assets/images/plains/mood/alpine-mountain-goat-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/mountain-goat-edge.webp") as ImageSourcePropType },
+  wolf: { body: require("../../../assets/images/plains/mood/alpine-wolf-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/wolf-edge.webp") as ImageSourcePropType },
+  eagle: { body: require("../../../assets/images/plains/mood/alpine-eagle-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/eagle-edge.webp") as ImageSourcePropType, flies: true },
 };
 
 const OUTPOST: Look = {
