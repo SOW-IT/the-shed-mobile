@@ -424,7 +424,7 @@ const LISTED_ART: Record<ListedKind, MonsterArt> = {
     dying: require("../../../assets/images/plains/tunnel-rat-dying.png") as ImageSourcePropType,
     aspect: 1,
     width: 1.3,
-    eyes: { x: 0.19, y: 0.57, gap: 0 },
+    eyes: { x: 0.27, y: 0.66, gap: 0 },
   },
   "lamp-moth": {
     source: require("../../../assets/images/plains/lamp-moth.png") as ImageSourcePropType,

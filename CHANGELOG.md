@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.358] - 2026-12-28
+
+### Changed
+- **The Desert 1 to 3 are lit.** The Desert 1 has a hot, bright midday, The Desert 2 is redder and hazier, and The Desert 3 is a violet dusk, where names have a dark plate behind them. Sand drifts through the air, the sun catches the edge of everyone, the monsters and the trees, and spells light the ground.
+- **The Metro's older monsters are painted.** The tunnel rat, the lamp moth, the drain eel, the track cricket, the rust centipede, the clockwork porter, the fuse sprite and the Runaway Engine were flat stand-in drawings; now they match the pigeon and the mop bucket, standing and beaten. The drain eel's eyes glow out of the dark water in its grate. Their spoils (the Chewed ticket, Moth dust, Eel fin, Cricket wing, Rusty segment, Brass cog, Spark coil and Engine whistle) are painted too, and so are three Caverns spoils: the Newt tail, the Crystal shard and the Bug plate. The quartz tortoise loses a faint cyan fringe round its outline. Their numbers and moves are unchanged.
+
 ## [2.17.357] - 2026-12-28
 
 ### Fixed
