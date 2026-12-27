@@ -230,6 +230,27 @@ const HIGHLAND_MONSTERS: MapMood["monsters"] = {
     },
     dying: require("../../../assets/images/plains/mood/highlands-giant-bull-dying.webp") as ImageSourcePropType,
   },
+  thistle: {
+    standing: {
+      sun: { left: require("../../../assets/images/plains/mood/highlands-thistle-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/highlands-thistle-sun-right.webp") as ImageSourcePropType },
+      lit: { left: require("../../../assets/images/plains/mood/highlands-thistle-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/highlands-thistle-lit-right.webp") as ImageSourcePropType },
+    },
+    dying: require("../../../assets/images/plains/mood/highlands-thistle-dying.webp") as ImageSourcePropType,
+  },
+  haggis: {
+    standing: {
+      sun: { left: require("../../../assets/images/plains/mood/highlands-haggis-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/highlands-haggis-sun-right.webp") as ImageSourcePropType },
+      lit: { left: require("../../../assets/images/plains/mood/highlands-haggis-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/highlands-haggis-lit-right.webp") as ImageSourcePropType },
+    },
+    dying: require("../../../assets/images/plains/mood/highlands-haggis-dying.webp") as ImageSourcePropType,
+  },
+  cairn: {
+    standing: {
+      sun: { left: require("../../../assets/images/plains/mood/highlands-cairn-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/highlands-cairn-sun-right.webp") as ImageSourcePropType },
+      lit: { left: require("../../../assets/images/plains/mood/highlands-cairn-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/highlands-cairn-lit-right.webp") as ImageSourcePropType },
+    },
+    dying: require("../../../assets/images/plains/mood/highlands-cairn-dying.webp") as ImageSourcePropType,
+  },
 };
 
 export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {

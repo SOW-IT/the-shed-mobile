@@ -287,8 +287,10 @@ _Avoid_: Beach (alone, for these maps), coast
 **The Highlands**:
 The third field on the main road, for levels 18 to 27, after The Forest 3: The
 Highlands 1 (Lv. 18-21, deer that bound and boars that charge), The Highlands 2
-(Lv. 21-24, boars and hawks that dive) and The Highlands 3 (Lv. 24-27, hawks and
-bulls that charge), each reached through the far portal of the one before.
+(Lv. 21-24, boars, hawks that dive and thistles that throw burrs) and The
+Highlands 3 (Lv. 24-27, hawks, bulls that charge, haggises that bound onto you
+and cairns that throw three pebbles), each reached through the far portal of the
+one before.
 Since the Ruins opened, The Highlands 3 is off the main road; its far gate
 leads on to The Desert.
 _Avoid_: hills
@@ -620,8 +622,9 @@ count toward the map's number, and new ones come only of kinds someone there
 can fight, so a phone alone or with other older phones always has the map's
 usual number to fight. Set 1 is the sprout, ladybug, hedgehog and leaf pile (27
 Dec 2026), set 2 the pinecone and tree frog (28 Dec 2026), set 3 the paper
-parasol, dango, snow penguin and snowman (27 Dec 2026). Unlike a layout's round,
-it never keeps a phone off a map.
+parasol, dango, snow penguin and snowman (27 Dec 2026), set 4 the thistle,
+haggis and cairn (27 Dec 2026). Unlike a layout's round, it never keeps a phone
+off a map.
 _Avoid_: round (that is a layout's), version
 
 **Block**:
