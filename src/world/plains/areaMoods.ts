@@ -296,6 +296,55 @@ const RUINS_MONSTERS: MapMood["monsters"] = {
   },
 };
 
+const LATE_SNOW: Look = {
+  ...colours.moods.lateSnow,
+  hazeMost: 0.3,
+  dusk: false,
+  glows: {
+    ember: require("../../../assets/images/plains/mood/alpine-glow-ember.webp") as ImageSourcePropType,
+    arcane: require("../../../assets/images/plains/mood/alpine-glow-arcane.webp") as ImageSourcePropType,
+    holy: require("../../../assets/images/plains/mood/alpine-glow-holy.webp") as ImageSourcePropType,
+    frost: require("../../../assets/images/plains/mood/alpine-glow-frost.webp") as ImageSourcePropType,
+    heal: require("../../../assets/images/plains/mood/alpine-glow-heal.webp") as ImageSourcePropType,
+  },
+  trees: {
+    pine: require("../../../assets/images/plains/mood/alpine-tree-pine.webp") as ImageSourcePropType,
+  },
+  air: {
+    name: "snow",
+    near: { picture: require("../../../assets/images/plains/mood/alpine-snow-near.webp") as ImageSourcePropType, wind: { x: 40, y: 52, sway: 16 } },
+    far: { picture: require("../../../assets/images/plains/mood/alpine-snow-far.webp") as ImageSourcePropType, wind: { x: 14, y: 20, sway: 7 } },
+  },
+};
+
+const LATE_SNOW_MONSTERS: MapMood["monsters"] = {
+  "mountain-goat": {
+    standing: {
+      sun: { left: require("../../../assets/images/plains/mood/alpine-mountain-goat-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/alpine-mountain-goat-sun-right.webp") as ImageSourcePropType },
+      lit: { left: require("../../../assets/images/plains/mood/alpine-mountain-goat-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/alpine-mountain-goat-lit-right.webp") as ImageSourcePropType },
+    },
+    dying: require("../../../assets/images/plains/mood/alpine-mountain-goat-dying.webp") as ImageSourcePropType,
+  },
+  wolf: {
+    standing: {
+      sun: { left: require("../../../assets/images/plains/mood/alpine-wolf-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/alpine-wolf-sun-right.webp") as ImageSourcePropType },
+      lit: { left: require("../../../assets/images/plains/mood/alpine-wolf-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/alpine-wolf-lit-right.webp") as ImageSourcePropType },
+    },
+    dying: require("../../../assets/images/plains/mood/alpine-wolf-dying.webp") as ImageSourcePropType,
+  },
+  eagle: {
+    standing: {
+      sun: { left: require("../../../assets/images/plains/mood/alpine-eagle-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/alpine-eagle-sun-right.webp") as ImageSourcePropType },
+      lit: { left: require("../../../assets/images/plains/mood/alpine-eagle-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/alpine-eagle-lit-right.webp") as ImageSourcePropType },
+    },
+    flying: {
+      sun: { left: require("../../../assets/images/plains/mood/alpine-eagle-flying-sun-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/alpine-eagle-flying-sun-right.webp") as ImageSourcePropType },
+      lit: { left: require("../../../assets/images/plains/mood/alpine-eagle-flying-lit-left.webp") as ImageSourcePropType, right: require("../../../assets/images/plains/mood/alpine-eagle-flying-lit-right.webp") as ImageSourcePropType },
+    },
+    dying: require("../../../assets/images/plains/mood/alpine-eagle-dying.webp") as ImageSourcePropType,
+  },
+};
+
 const OUTPOST: Look = {
   ...colours.moods.lanternEvening,
   hazeMost: 0.4,
@@ -329,5 +378,7 @@ export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {
   ruins1: { ...RUINS, field: require("../../../assets/images/plains/mood/field-ruins-1.webp") as ImageSourcePropType, monsters: RUINS_MONSTERS },
   ruins2: { ...RUINS, field: require("../../../assets/images/plains/mood/field-ruins-2.webp") as ImageSourcePropType, monsters: RUINS_MONSTERS },
   ruins3: { ...RUINS, field: require("../../../assets/images/plains/mood/field-ruins-3.webp") as ImageSourcePropType, monsters: RUINS_MONSTERS },
+  mountains1: { ...LATE_SNOW, field: require("../../../assets/images/plains/mood/field-mountains-1.webp") as ImageSourcePropType, monsters: LATE_SNOW_MONSTERS },
+  mountains2: { ...LATE_SNOW, field: require("../../../assets/images/plains/mood/field-mountains-2.webp") as ImageSourcePropType, monsters: LATE_SNOW_MONSTERS },
   outpost: { ...OUTPOST, field: require("../../../assets/images/plains/mood/field-outpost.webp") as ImageSourcePropType, monsters: {} },
 };

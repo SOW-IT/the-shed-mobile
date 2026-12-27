@@ -3844,3 +3844,11 @@ Plains 1 to 3 are the first after The Mountains 3.
   and a gold one at each gate. It is dusk: names and levels get the dark plate behind them, as on The Mountains 3 and The Terraces 4.
 - **The campfire keeps its own colours**: `unlit` on a pool puts the unlit painting back in its middle, so the fire is not tinted blue.
 - **Air** is embers, few and slow. There are no monsters here, so there are no monster pictures and no warnings to read.
+
+## The Mountains 1 and 2's light as built (27 Dec 2026, `feat/plains-light-mountains`)
+
+- **One look**, `lateSnow`, graded per map: pale sun on the snow of The Mountains 1, and bluer shade with more haze on The
+  Mountains 2. Both day: names and levels have no plate behind them. The Mountains 3 keeps its own dusk, `snowyDusk`.
+- **Air** is snow, blowing right and down, over the snowfall the maps already had.
+- **Outlined warnings** keep 3 to 1 on both grounds (`moodLight.test.ts`). The eagle on The Mountains 2 keeps the plain red
+  Daniel chose, which does not: 2.1 against the middle of the ground's tones, a little less than on the unlit ground (2.4).

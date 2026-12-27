@@ -81,7 +81,7 @@ const twice = (names: string[]) => names.filter((name, n) => names.indexOf(name)
 
 it("leaves these maps unlit", () => {
   const unlit = PLAINS_MAPS.filter((map) => MAP_MOODS[map] === undefined);
-  expect(unlit).toEqual(["mountains1", "mountains2", "desert1", "desert2", "desert3", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry"]);
+  expect(unlit).toEqual(["desert1", "desert2", "desert3", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry"]);
 });
 
 it("lights three maps as dusk and the rest as day", () => {
