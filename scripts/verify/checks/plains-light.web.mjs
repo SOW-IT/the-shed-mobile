@@ -52,8 +52,8 @@ const MAPS = [
 
 const UNDERGROUND = [
   { map: "caverns1", field: "field-caverns-1" },
-  { map: "caverns2", field: "field-caverns-2" },
-  { map: "caverns3", field: "field-caverns-3" },
+  { map: "caverns2", field: "field-caverns-2", hides: true },
+  { map: "caverns3", field: "field-caverns-3", hides: true },
   { map: "caverns4", field: "field-caverns-4" },
   { map: "cavecamp", field: "field-cave-camp", town: true },
 ];
@@ -116,7 +116,9 @@ const look = async ({ map, field, dusk }) => {
   await context.close();
 };
 
-const glowOnly = async ({ map, field, town = false }) => {
+const hiddenOn = (page) => page.evaluate(() => [...document.querySelectorAll('[data-testid="plains-dark-eyes"]')].filter((eyes) => Number(getComputedStyle(eyes).opacity) > 0.5).length);
+
+const glowOnly = async ({ map, field, town = false, hides = false }) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 844, height: 390 }, reducedMotion: "no-preference" });
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
@@ -136,6 +138,14 @@ const glowOnly = async ({ map, field, town = false }) => {
   expect(`${map}'s monsters catch the spells' light`, town || seen.lit > 0);
   expect(`${map}'s spells light the dark round them, or none where it is not dark (${seen.shining})`, town ? seen.shining === 0 : seen.shining > 0);
   expect(`${map} has nothing drifting (${seen.air})`, seen.air === 0);
+  if (hides) {
+    const shown = await hiddenOn(page);
+    await page.goto(`${BASE}/e2e-plains-dark?unlit=1&scene=bench-spells-${map}&at=${HELD_AT}&mood=off`, { timeout: FIRST_LOAD_MS });
+    await page.getByTestId("plains-dark-eyes").first().waitFor({ state: "attached", timeout: FIRST_LOAD_MS });
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="plains-world"] img')].every((image) => image.complete && image.naturalWidth > 0));
+    const dark = await hiddenOn(page);
+    expect(`${map}'s spells show monsters the dark hides (${dark} hidden without their light, ${shown} with it)`, shown < dark);
+  }
   await context.close();
 };
 
@@ -173,7 +183,7 @@ const litMinis = async ({ map, name, look, picture }) => {
  * has been missing for `GONE_MS`. Slowed by its frames alone, so a busy machine changes nothing. The fight runs: held at
  * one moment, nothing works the light on the ground out again.
  */
-const afterFallingBehind = async (air, gone) => {
+const afterFallingBehind = async (air, gone, map = "plains1") => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 844, height: 390 }, reducedMotion: "no-preference" });
   await context.addInitScript((every) => {
     window.requestAnimationFrame = (draw) => window.setTimeout(() => draw(performance.now()), every);
@@ -181,7 +191,7 @@ const afterFallingBehind = async (air, gone) => {
   }, SLOW_FRAME_MS);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-plains-dark?unlit=1&watch=1&air=${air}&scene=bench-spells-plains1`, { timeout: FIRST_LOAD_MS });
+  await page.goto(`${BASE}/e2e-plains-dark?unlit=1&watch=1&air=${air}&scene=bench-spells-${map}`, { timeout: FIRST_LOAD_MS });
   await page.getByTestId("plains-mood-pool").first().waitFor({ state: "attached", timeout: FIRST_LOAD_MS });
   const left = await page.waitForFunction(({ id, goneMs }) => {
     const count = (testId) => document.querySelectorAll(`[data-testid="${testId}"]`).length;
@@ -209,6 +219,8 @@ try {
   expect(`a slow phone gives up the near air before the spells' light (${JSON.stringify(airy)})`, airy.pools > 0 && airy.far === 1);
   const airless = await afterFallingBehind("off", "plains-mood-pool");
   expect(`where nothing drifts, a slow phone gives up the spells' light (${JSON.stringify(airless)})`, airless.near === 0 && airless.far === 0);
+  const underground = await afterFallingBehind("on", "plains-light-spell", "caverns2");
+  expect(`in the dark, a slow phone gives up the light spells cast on it (${JSON.stringify(underground)})`, underground.near === 0 && underground.far === 0);
 } catch (error) {
   failures.push(failureLine(error));
 } finally {

@@ -9,8 +9,12 @@ export type Lighting = { lights: readonly MoodLight[]; pools: readonly (MoodLigh
 const THICKEST_SNOWFALL = PLAINS.mountains3.snowfall ?? 1;
 export const snowShare = (count: number | undefined) => (count === undefined ? 1 : Math.sqrt(count / THICKEST_SNOWFALL));
 
-export const lightingOf = (map: PlainsMap, art: Pick<MapMood, "monsters" | "lamps">, view: FieldView, calm: boolean): Lighting => {
+export const mapLights = (map: PlainsMap, art: Pick<MapMood, "field" | "lamps">, view: FieldView, calm: boolean): readonly MoodLight[] => {
   const lights = moodLights(map, view, calm, art.lamps);
+  return art.field === undefined ? lights.filter((light) => !light.painted) : lights;
+};
+
+export const lightingOf = (map: PlainsMap, art: Pick<MapMood, "field" | "monsters" | "lamps">, view: FieldView, calm: boolean, lights = mapLights(map, art, view, calm)): Lighting => {
   const monsters = new Map<number, Lit | null>();
   for (const monster of view.monsters) {
     if (!litMonster(art, monster.kind)) continue;

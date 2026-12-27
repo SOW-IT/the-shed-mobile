@@ -121,6 +121,19 @@ it("draws a mini boss from its monster's lit pictures", () => {
   expect(litMonster({ monsters: { "green-snail": snail } }, "big-blue-snail")).toBeUndefined();
 });
 
+it("lets a gate light who stands by it only where its glow is painted on the ground", () => {
+  const byGate = (map: PlainsMap) => {
+    const mood = MAP_MOODS[map];
+    if (!mood) throw new Error(`${map} has lost its light`);
+    const fight = crowdView(3700, true, map);
+    const { x, z } = PLAINS[map].portals[0];
+    const view = { ...fight, effects: [], monsters: [{ ...fight.monsters[0], kind: mapMonsterKinds(map)[0], x: x + 0.5, z }] };
+    return [false, true].map((calm) => lightingOf(map, mood, view, calm).monsters.get(view.monsters[0].id));
+  };
+  for (const map of ["caverns1", "caverns2", "caverns3", "caverns4"] as const) expect(byGate(map), map).toEqual([null, null]);
+  for (const glow of byGate("desert1")) expect(glow).not.toBeNull();
+});
+
 it("lights a mini boss's edge as it does its monster's", () => {
   const snail = MAP_MOODS.mountains3?.monsters.yeti;
   if (!snail) throw new Error("The Mountains 3 has lost its yeti");

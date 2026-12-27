@@ -8,7 +8,7 @@ import { plains as colours } from "../palette";
 import { gatedFrames, newFrames, perFrame, sameEntries, useFrame, type Frames } from "./frames";
 import { Loop, useLoopClock, type LoopTime } from "./Loop";
 import { loopSteps } from "./loopSteps";
-import { lightingOf, type Lighting } from "./lighting";
+import { lightingOf, mapLights, type Lighting } from "./lighting";
 import { GLOW_SIZE, GLOW_STYLES, sheetStyle } from "./litSheets";
 import { litMonster, MAP_MOODS, type MapMood, type MoodArt } from "./mapMoods";
 import { hazeAt, leftAfter, litBy, mostCut, pictureSide, PACE_AT_START, paceAfter, POOL_TINTS, steadyEdge, type Cut, type LitEdge, type MoodTint } from "./moodLight";
@@ -16,7 +16,7 @@ import { TILT, type PlainsCamera } from "./plainsCamera";
 import type { FieldView } from "./usePlainsRoom";
 
 /** How a map with a mood is lit just now. Null on every other map, which are drawn as they always were. `frames` come 20 times a second and `slowFrames` 10, for what React draws: each of its commits has every moving view on the field placed again. */
-export type Mood = { map: PlainsMap; art: MapMood; calm: boolean; /** Whether the battery saver or reduced motion is on, as against a phone falling behind. */ asked: boolean; /** What drifts in the air there: "snow". */ air: string | null; /** Whether it drifts in front of the fight as well as behind it. */ nearAir: boolean; /** What this phone goes without to keep up, and whether it ever has on this visit. */ cut: Cut; everCut: boolean; frames: Frames<FieldView>; slowFrames: Frames<FieldView>; lighting: (view: FieldView) => Lighting; haze: (z: number) => number };
+export type Mood = { map: PlainsMap; art: MapMood; calm: boolean; /** Whether the battery saver or reduced motion is on, as against a phone falling behind. */ asked: boolean; /** What drifts in the air there: "snow". */ air: string | null; /** Whether it drifts in front of the fight as well as behind it. */ nearAir: boolean; /** What this phone goes without to keep up, and whether it ever has on this visit. */ cut: Cut; everCut: boolean; frames: Frames<FieldView>; slowFrames: Frames<FieldView>; lights: (view: FieldView) => Lighting["lights"]; lighting: (view: FieldView) => Lighting; haze: (z: number) => number };
 
 const LIGHT_STEP_MS = 50;
 const EDGE_STEP_MS = 100;
@@ -62,7 +62,8 @@ export const useMapMood = (map: PlainsMap, frames: Frames<FieldView>, calm: bool
     slower.gate(LIGHT_STEP_MS);
     const slowest = gatedFrames(frames);
     slowest.gate(EDGE_STEP_MS);
-    return { map, art, air, calm: quiet, frames: slower.frames, slowFrames: slowest.frames, lighting: perFrame((view: FieldView) => lightingOf(map, art, view, quiet)), haze: (z: number) => hazeAt(z, artOf(map), art.hazeMost) };
+    const lit = perFrame((view: FieldView) => mapLights(map, art, view, quiet));
+    return { map, art, air, calm: quiet, lights: lit, frames: slower.frames, slowFrames: slowest.frames, lighting: perFrame((view: FieldView) => lightingOf(map, art, view, quiet, lit(view))), haze: (z: number) => hazeAt(z, artOf(map), art.hazeMost) };
   }, [art, map, calm, cut, air, frames]);
   return useMemo(() => lights && { ...lights, asked: calm, nearAir: !calm && leftAfter(cut, lights.air).nearAir, cut, everCut }, [lights, calm, cut, everCut]);
 };
@@ -162,7 +163,7 @@ export const EdgeLit = ({ mood, who, k, style, testID, children }: Edged) => {
     (view) => {
       if (!view || !mood) return SUN;
       const stands = typeof who !== "string" ? who : view.me.id === who ? view.me : view.others.find((other) => other.id === who);
-      return steady(stands ? litBy(mood.lighting(view).lights, stands) : null, view.now) ?? SUN;
+      return steady(stands ? litBy(mood.lights(view), stands) : null, view.now) ?? SUN;
     },
     sameEntries,
   );

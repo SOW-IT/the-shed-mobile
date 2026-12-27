@@ -39,12 +39,12 @@ const CALM_CHECK_MS = 100;
 const FAINT = 0.5;
 const NO_LIGHTS: readonly Light[] = [];
 
-export const useDark = (field: DarkField | null, calm: boolean, soft = !calm, mood: Pick<Mood, "calm" | "lighting"> | null = null): Dark | null => {
+export const useDark = (field: DarkField | null, calm: boolean, soft = !calm, mood: Pick<Mood, "calm" | "lights"> | null = null): Dark | null => {
   const [caveLight] = useWorldSetting("plainsCaveLight");
   return useMemo(() => {
     if (!field) return null;
     const { ground, cast, reach } = CAVE_LIGHT[caveLight];
-    const spells = mood && !mood.calm ? perFrame((view: FieldView) => spellLightsOf(mood.lighting(view).lights)) : () => NO_LIGHTS;
+    const spells = mood && !mood.calm ? perFrame((view: FieldView) => spellLightsOf(mood.lights(view), view)) : () => NO_LIGHTS;
     const fresh = perFrame((view: FieldView) => lightsOf(field, view, reach, calm, spells(view)));
     let held: { step: number; lights: Light[] } | null = null;
     const lights = (view: FieldView) => {

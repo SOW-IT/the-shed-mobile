@@ -103,12 +103,19 @@ test("a beaten glow-worm's puddle lights 2.5 units for 8 seconds, going out as a
   expect(puddles(NOW + PUDDLE_MS)).toEqual([]);
 });
 
-test("the three brightest spells light the dark, never past full, and a light painted on the ground adds none", () => {
-  const spell = (x: number, glow: number) => ({ ...lit(x, 0, glow), tint: "ember" as const });
-  const spells = spellLightsOf([spell(9, 1.4), { ...spell(5, 0.9), painted: true as const }, spell(7, 0.8), spell(3, 0.6), spell(1, 0.4)]);
-  expect(spells).toEqual([lit(9, 0), lit(7, 0, 0.8), lit(3, 0, 0.6)]);
+const spell = (x: number, glow: number) => ({ ...lit(x, 0, glow), tint: "ember" as const });
+
+test("the six brightest spells light the dark, never past full, and a light painted on the ground adds none", () => {
   const view = { ...darkTestView("alone", NOW, false), effects: [] };
+  const spells = spellLightsOf([spell(19, 1.4), { ...spell(5, 0.9), painted: true as const }, ...[0.8, 0.7, 0.6, 0.5, 0.4, 0.3].map((glow, n) => spell(n, glow))], view);
+  expect(spells).toEqual([lit(19, 0), ...[0.8, 0.7, 0.6, 0.5, 0.4].map((glow, n) => lit(n, 0, glow))]);
   const field = darkTestField("alone", 0);
-  expect(lightAt(lightsOf(field, view, REACH, false), { x: 9, z: 0 })).toBe(0);
-  expect(lightAt(lightsOf(field, view, REACH, false, spells), { x: 9, z: 0 })).toBe(1);
+  expect(lightAt(lightsOf(field, view, REACH, false), { x: 19, z: 0 })).toBe(0);
+  expect(lightAt(lightsOf(field, view, REACH, false, spells), { x: 19, z: 0 })).toBe(1);
+});
+
+test("the Crystal Spider's lights out halves how far a spell lights the dark, as it does your own light, until it is over", () => {
+  const view = darkTestView("alone", NOW, false);
+  const reachIn = (dimmedUntil: number | undefined) => spellLightsOf([spell(0, 1)], { me: { ...view.me, dimmedUntil }, now: NOW })[0].reach;
+  expect([undefined, NOW + 1, NOW].map(reachIn)).toEqual([4, 2, 4]);
 });

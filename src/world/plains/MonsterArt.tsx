@@ -191,7 +191,9 @@ const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, stompAgai
   const mood = useMood();
   const dusk = useDusk();
   const posed = stateArt(kind, state);
-  const litArt = state === "back" || posed === art.source ? moodArtOf(mood, kind) : undefined;
+  const lit = moodArtOf(mood, kind);
+  const upright = posed === art.source;
+  const litArt = upright || state === "back" || !lit?.body ? lit : undefined;
   const picture = winged ? (art.flying ?? art.source) : posed;
   const boss = isBossKind(kind);
   const named = boss || isMiniKind(kind);
@@ -238,7 +240,7 @@ const MonsterBody = ({ k, kind, level, right, id, hit, hp, top, stomp, stompAgai
       {mood && litArt ? (
         <Reanimated.View shouldRasterizeIOS style={[styles.sheet, { left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.frame]}>
           <LitBody art={litArt} own={picture} right={right} flying={winged} dying={state === "back"} />
-          {id === undefined || state === "back" ? null : <MonsterLight mood={mood} id={id} art={litArt} right={right} flying={winged} />}
+          {id === undefined || !upright ? null : <MonsterLight mood={mood} id={id} art={litArt} right={right} flying={winged} />}
         </Reanimated.View>
       ) : (
         <Reanimated.Image source={picture} style={[{ position: "absolute", left: -width / 2, top: -height, width, height, opacity: hit ? HIT_OPACITY : 1 }, pose.body]} />
