@@ -297,12 +297,12 @@ try {
   await snowBlows(page, "mountains1", "far");
   await expect(page, "a monster of The Mountains 1 comes into view", monsterInView(page, "mountains1"));
   await page.screenshot({ path: `${OUT}/plains-mountains-1.png` });
-  await nearSnowBlowsOnTestPageAtAnySpeed();
-  await expect(page, `the snow is thicker the higher the map (${JSON.stringify(snowSeen)})`, Object.values(snowSeen).every((layer) => layer.mountains1 < layer.mountains2 && layer.mountains2 < layer.mountains3 && layer.mountains3 === 1));
   await page.setViewportSize(SMALL_PHONE);
   await quiet(page);
   await page.screenshot({ path: `${OUT}/plains-mountains-1-667.png` });
   await toGarden(page);
+  await nearSnowBlowsOnTestPageAtAnySpeed();
+  await expect(page, `the snow is thicker the higher the map (${JSON.stringify(snowSeen)})`, Object.values(snowSeen).every((layer) => layer.mountains1 < layer.mountains2 && layer.mountains2 < layer.mountains3 && layer.mountains3 === 1));
 } catch (error) {
   failures.push(failureLine(error));
   for (const [i, context] of browser.contexts().entries())
