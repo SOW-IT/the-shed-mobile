@@ -164,8 +164,12 @@ export function SongHeader({
         <Text style={{ color: t.faint, fontSize: 13 }} numberOfLines={2}>
           {request.artist}
         </Text>
+        {status ? (
+          <View style={styles.headingStatus}>
+            <StatusPill status={request.status} />
+          </View>
+        ) : null}
       </View>
-      {status ? <StatusPill status={request.status} /> : null}
     </View>
   );
 }
@@ -503,6 +507,7 @@ const styles = StyleSheet.create({
   requestCardContent: { gap: 12 },
   requestHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
   requestHeadingText: { flex: 1, gap: 4, minWidth: 0 },
+  headingStatus: { alignSelf: "flex-start", marginTop: 2 },
   requestSongTitle: { fontSize: 15, fontWeight: "800" },
   newStatusPill: {
     flexDirection: "row",
