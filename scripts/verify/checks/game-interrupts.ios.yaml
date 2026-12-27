@@ -139,6 +139,15 @@ onFlowComplete:
 - setOrientation: PORTRAIT
 - waitForAnimationToEnd:
     timeout: 5000
+- openLink: "theshedmobile://games/glider"
+- waitForAnimationToEnd:
+    timeout: 5000
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible: "Hold to start"
+    timeout: 30000
+- assertNotVisible: "Game paused"
+- setOrientation: PORTRAIT
 # End upright on the Games list, for the next check (see arcade-podium).
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:

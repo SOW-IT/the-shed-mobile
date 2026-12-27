@@ -37,6 +37,11 @@ test("from the room's messages, ten a second, a bat always turns back twice in 1
   expect(Math.min(...turns)).toBeGreaterThanOrEqual(4);
 });
 
+test("a page that draws the bat at least every 200 ms sees it turn back twice too, so the check can ask that of it", () => {
+  const turns = Array.from({ length: 40 }, (_, seed) => turnsIn("bat", "ruins1", seed, 200));
+  expect(Math.min(...turns)).toBeGreaterThanOrEqual(2);
+});
+
 test("a page drawing one frame in 700 ms misses most of them", () => {
   const turns = Array.from({ length: 40 }, (_, seed) => turnsIn("bat", "ruins1", seed, 700));
   expect(turns.filter((n) => n < 2).length).toBeGreaterThan(0);
