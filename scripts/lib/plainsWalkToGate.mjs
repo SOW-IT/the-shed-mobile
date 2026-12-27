@@ -131,7 +131,7 @@ export const walkToGate = async (page, map, to, arrived, { steps = 400, stepMs =
   }
 };
 
-const TAKEN_MS = 6_000;
+const TAKEN_MS = 12_000;
 const AT_THE_GATE = 3;
 const FIGHT_MS = 12_000;
 const SWING_MS = 700;
