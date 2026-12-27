@@ -335,19 +335,21 @@ describe("phones from before them", () => {
     const me = field.fighters.old;
     const seen = () => field.monsters.filter((m) => listed(m.kind) && m.kind !== "drain-eel" && !me.unseen?.includes(m.kind)).length;
     const counts: number[] = [];
+    let kills = 0;
     for (let t = 0; t < 6 * 60_000; t += 3000) {
       Object.assign(me, { x: start.x, z: start.z, heading: 0, hp: maxHp(70), dead: false, lockedOn: null });
       const target = field.monsters.find((m) => listed(m.kind) && m.kind !== "drain-eel" && !me.unseen?.includes(m.kind));
       if (target) {
         Object.assign(target, { x: start.x, z: start.z + 1, hp: 1, bornAt: -Infinity, restUntil: Infinity, chasing: null, push: null, stunUntil: 0, moving: false, wanderTo: null, move: null });
         me.input.attack = true;
-        advance(field, field.now + HIT_AT_MS + STEP_MS);
+        kills += advance(field, field.now + HIT_AT_MS + STEP_MS).filter((e) => e.kind === "kill").length;
         me.input.attack = false;
       }
       advance(field, field.now + 3000 - HIT_AT_MS - STEP_MS);
       counts.push(seen());
     }
     const want = monstersFor(map, 1);
+    expect(kills).toBeGreaterThan(100);
     expect(Math.min(...counts)).toBeGreaterThanOrEqual(want - 2);
     advance(field, field.now + RESPAWN_MS + STEP_MS);
     expect(seen()).toBe(want);

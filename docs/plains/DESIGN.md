@@ -3566,8 +3566,8 @@ EXP is before `killExpShare`, as in `monsterExp`.
   Ruins 2 (the old bone's), 2 on The Ruins 3. The gargoyle's is a coin under the mummy's, which is 2 because the mummy
   lives on The Ruins 3 too. None chases faster than its faster neighbour, and each move hits within the moves of the
   older monsters either side of it: the cairn's pebbles or the mummy's breath below, the mummy's breath or the stone
-  golem's slam above. The scarab's charge hurts as much as the mummy's breath (31-35), well under its touch, as the
-  skeleton's and the mummy's moves are under theirs.
+  golem's slam above. The scarab's charge (31-35) hurts at most as much as the mummy's breath (30-35), well under its
+  touch, as the skeleton's and the mummy's moves are under theirs.
 - **Moves**: all existing kinds, none that another ordinary monster on its map has (The Ruins 2's skeleton throws and its
   mummy breathes; The Ruins 3's mummy breathes and its stone golem slams). The scarab hunches for 0.95 s and runs at you
   along a lane, 1 past where you stood, from 2 to 4.5 units off. The gargoyle springs onto where you stand (a ring of 1),
