@@ -97,7 +97,7 @@ jobs:
   bigquery:
     needs: backup
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       GCP_PROJECT: ${{ vars.GCP_PROJECT || 'theshedsow' }}
       BQ_DATASET: ${{ vars.BQ_DATASET || 'convex_production' }}
