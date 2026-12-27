@@ -29,7 +29,7 @@ import {
   roleLine,
   sidebarItems,
 } from "@/lib/navMenu";
-import { radius, spacing, typography, useAppTheme, fixedColours } from "@/theme";
+import { radius, spacing, typography, useAppTheme } from "@/theme";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useConvexAuth, useQuery } from "convex/react";
 import { type Href, usePathname, useRouter } from "expo-router";
@@ -109,7 +109,7 @@ const CountBadge = ({ count }: { count: number }) => {
   const t = useAppTheme();
   return count > 0 ? (
     <View style={[styles.countBadge, { backgroundColor: t.warning }]}>
-      <Text style={styles.badgeText}>{badgeText(count)}</Text>
+      <Text style={[styles.badgeText, { color: t.onAccent }]}>{badgeText(count)}</Text>
     </View>
   ) : null;
 };
@@ -353,7 +353,7 @@ export const NavMenu = ({
             />
             {unread > 0 ? (
               <View style={[styles.bellBadge, { backgroundColor: t.accent }]}>
-                <Text style={styles.badgeText}>{badgeText(unread)}</Text>
+                <Text style={[styles.badgeText, { color: t.onAccent }]}>{badgeText(unread)}</Text>
               </View>
             ) : null}
           </Pressable>
@@ -575,7 +575,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  badgeText: { color: fixedColours.onColour, fontSize: 11, fontWeight: "800" },
+  badgeText: { fontSize: 11, fontWeight: "800" },
   note: { marginLeft: "auto", fontSize: 13, fontWeight: "600" },
   divider: {
     height: StyleSheet.hairlineWidth,

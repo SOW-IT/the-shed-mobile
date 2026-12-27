@@ -540,7 +540,7 @@ export const IconButton = ({
           ) : null}
           {badge != null && badge > 0 ? (
             <View style={[styles.iconBadge, { backgroundColor: badgeColor ?? t.accent }]}>
-              <Text maxFontSizeMultiplier={BADGE_MAX_FONT_SCALE} style={[styles.iconBadgeText, badgeTextColor ? { color: badgeTextColor } : null]}>
+              <Text maxFontSizeMultiplier={BADGE_MAX_FONT_SCALE} style={[styles.iconBadgeText, { color: badgeTextColor ?? t.onAccent }]}>
                 {badge > 99 ? "99+" : badge}
               </Text>
             </View>
