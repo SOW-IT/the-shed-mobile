@@ -349,7 +349,7 @@ export const GearShop = ({ keeper, tab, balance, itemStyle, onDone }: { keeper: 
                         name={spec.name}
                         lines={2}
                         corner={<Pill text={`Lv. ${spec.level}`} tone={level < spec.level ? "low" : "dark"} />}
-                        badge={spec.job ? <JobBadge job={spec.job} size={18} /> : has && !wearing ? <Pill icon="checkmark" text={width >= OWNED_WORD_MIN ? "Owned" : undefined} tone="on" /> : null}
+                        badge={spec.job ? <JobBadge job={spec.job} size={18} /> : has && !wearing ? <Pill icon="checkmark" text={width >= OWNED_WORD_MIN ? "Owned" : undefined} label="Owned" tone="on" /> : null}
                         stat={<StatChip icon={statIcon(spec.slot === "sword")} value={statValue(id)} trend={compareToWorn(id, worn)} />}
                         footer={action(id)}
                       />
