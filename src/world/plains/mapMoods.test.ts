@@ -93,11 +93,11 @@ const twice = (names: string[]) => names.filter((name, n) => names.indexOf(name)
 
 it("leaves these maps unlit", () => {
   const unlit = PLAINS_MAPS.filter((map) => MAP_MOODS[map] === undefined);
-  expect(unlit).toEqual(["mountains1", "mountains2", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry"]);
+  expect(unlit).toEqual(["mountains1", "mountains2", "desert1", "desert2", "desert3", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry"]);
 });
 
-it("lights two maps as dusk and the rest as day", () => {
-  expect(lit.filter(({ mood }) => mood.dusk).map(({ map }) => map).sort()).toEqual(["mountains3", "terraces4"]);
+it("lights three maps as dusk and the rest as day", () => {
+  expect(lit.filter(({ mood }) => mood.dusk).map(({ map }) => map).sort()).toEqual(["mountains3", "outpost", "terraces4"]);
 });
 
 test.each(lit)("$map holds its own picture in every slot, for each monster, its boss and each kind of tree there", ({ map, mood }) => {

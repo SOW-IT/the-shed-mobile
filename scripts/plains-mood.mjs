@@ -122,6 +122,23 @@ const paintGround = async ({ src, grade, dim, quiet, haze, ramp, air, warm: embe
     c.fillRect(-1, -1, 2, 2);
     c.restore();
   }
+  c.globalCompositeOperation = "source-over";
+  for (const { x, y, rx, ry, unlit } of pools.filter((pool) => pool.unlit > 0)) {
+    const [asPainted, p] = sheet(w, h);
+    p.drawImage(art, 0, 0);
+    p.globalCompositeOperation = "destination-in";
+    p.translate(x * w, y * h);
+    p.scale(rx * w, ry * h);
+    const mask = p.createRadialGradient(0, 0, 0, 0, 0, 1);
+    mask.addColorStop(0, "#000000");
+    mask.addColorStop(unlit * 0.75, "#000000");
+    mask.addColorStop(unlit, "#00000000");
+    p.fillStyle = mask;
+    p.fillRect(-w, -h, 2 * w, 2 * h);
+    c.globalAlpha = 0.9;
+    c.drawImage(asPainted, 0, 0);
+    c.globalAlpha = 1;
+  }
   return canvas.toDataURL("image/webp", 0.86);
 };
 
@@ -363,7 +380,7 @@ const placed = ({ PLAINS, edgesOf }, field, { gates = 0, lamps = [], spots = [] 
   const map = field.replace("field-", "").replaceAll("-", "");
   const { portals, trees, layout: { art } } = PLAINS[map];
   const [wide, deep] = [art.maxX - art.minX, art.maxZ - art.minZ];
-  const pool = ({ x, z }, { reach, colour, share }) => ({ x: (x - art.minX) / wide, y: (z - art.minZ) / deep, rx: reach / wide, ry: reach / deep, colour, share });
+  const pool = ({ x, z }, { reach, colour, share, unlit = 0 }) => ({ x: (x - art.minX) / wide, y: (z - art.minZ) / deep, rx: reach / wide, ry: reach / deep, colour, share, unlit });
   const pools = [
     ...trees.filter((tree) => tree.kind === "lantern").flatMap(({ x, z }) => lamps.map((lamp) => pool({ x, z: z + 0.2 }, lamp))),
     ...(gates > 0 ? portals.map((gate) => pool(gate, { reach: 2.6, colour: "#ffb347", share: gates })) : []),
