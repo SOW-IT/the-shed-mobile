@@ -18,6 +18,7 @@ import {
   levelToEnter,
   maxHp,
   MONSTERS,
+  monsterSetOf,
   MOVE_WINDUP_MS,
   newField,
   newFighter,
@@ -119,10 +120,10 @@ describe("The Highlands 1 to 3 (round 11's PR 4)", () => {
 
   test("two of the easier monster spawn for each harder one: deer and boars, boars and hawks, hawks and bulls", () => {
     expect(PLAINS.highlands1.monsters).toEqual(["deer", "deer", "boar"]);
-    expect(PLAINS.highlands2.monsters).toEqual(["boar", "boar", "hawk"]);
-    expect(PLAINS.highlands3.monsters).toEqual(["hawk", "hawk", "bull"]);
+    expect(PLAINS.highlands2.monsters).toEqual(["boar", "boar", "boar", "boar", "hawk", "hawk", "thistle"]);
+    expect(PLAINS.highlands3.monsters).toEqual(["hawk", "hawk", "hawk", "hawk", "bull", "bull", "haggis", "cairn"]);
     for (const map of HIGHLANDS) {
-      const [easy, , hard] = PLAINS[map].monsters;
+      const [easy, hard] = [...new Set(PLAINS[map].monsters)];
       expect(MONSTERS[hard].level - MONSTERS[easy].level, map).toBeGreaterThanOrEqual(2);
       expect(MONSTERS[hard].level, map).toBeLessThanOrEqual(PLAINS[map].recommended[1] ?? 0);
     }
@@ -806,7 +807,7 @@ describe("Highlands quests and spoils", () => {
         expect(questExp(ids[i])).toBeGreaterThan(questExp(ids[i - 1]));
         for (const [kind, count] of questTargets(ids[i])) expect(count).toBeGreaterThan(questTargets(ids[i - 1]).find(([k]) => k === kind)?.[1] ?? Infinity);
       }
-      for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
+      for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters.filter((kind) => monsterSetOf(kind) === 0)));
     }
     expect(HIGHLANDS.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
       [0, 0, 0],
