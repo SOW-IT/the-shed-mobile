@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.363] - 2026-12-28
+
+### Changed
+- ci: the weekly BigQuery load has an hour, not 30 minutes (#1234)
+
 ## [2.17.362] - 2026-12-28
 
 ### Fixed
