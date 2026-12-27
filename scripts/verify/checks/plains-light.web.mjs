@@ -41,6 +41,7 @@ const MAPS = [
   { map: "ruins1", field: "field-ruins-1", dusk: false },
   { map: "ruins2", field: "field-ruins-2", dusk: false },
   { map: "ruins3", field: "field-ruins-3", dusk: false },
+  { map: "outpost", field: "field-outpost", dusk: true },
 ];
 
 /** Each lit map's mini boss, by its monster's pictures: The Plains 3 and The Mountains 3 have none. */

@@ -129,6 +129,20 @@ export const LOOKS = {
     air: "dust",
     mote: ["#fff0cc", "#ffcf8c"], many: 1.4, wide: 0.9,
   },
+  lanternEvening: {
+    prefix: "outpost-",
+    fields: { "field-outpost": {} },
+    glowOwn: 0.2,
+    ground: { grade: 0.72, dim: 0.8, quiet: 0.35, haze: 0.45, ramp: ["#141c48", "#3f6a7c", "#d8d0c0"], air: "#c78a9a", warm: "#ffb45c", keep: 0.25, warmFrom: 30, gateFrom: 205, ice: 0, from: 0.16, bend: 1.3, rich: 1.15, sunny: ["rgba(255,170,110,0.45)", "rgba(10,10,60,0.55)"] },
+    pools: { gates: 0.5, spots: [{ x: 2.99, z: 1.5, reach: 5.2, colour: "#ff8a1c", share: 0.55 }, { x: 2.99, z: 1.53, reach: 1.7, colour: "#ffc45c", share: 0.7, unlit: 0.4 }, { x: -3.5, z: -3.3, reach: 3, colour: "#ffa03c", share: 0.45 }] },
+    sprite: { rim: 0.85, cool: 0.36, shade: "#2c3f80", sun: "#ffc79a" },
+    standing: [],
+    dying: [],
+    trees: ["tree-pine"],
+    treeCool: 0.5,
+    air: "embers",
+    mote: ["#ffe9b0", "#ff8a30"], many: 0.6, wide: 1.2,
+  },
   // The Blossom Terraces, a time of day each.
   springMorning: {
     prefix: "terraces1-",

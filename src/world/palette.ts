@@ -896,6 +896,7 @@ export const plains = {
     seaSunset: { sun: "#FFCF94", haze: "#FFC3A0", ground: "#E0A48C" },
     highlandMorning: { sun: "#FFF0B8", haze: "#EAF5DC", ground: "#A3BC66" },
     dustyEvening: { sun: "#FFD490", haze: "#FFCF9C", ground: "#A88E60" },
+    lanternEvening: { sun: "#FFC79A", haze: "#C78A9A", ground: "#2E4C60" },
     springMorning: { sun: "#FFF6CF", haze: "#D9F0F6", ground: "#8FBF8A" },
     petalAfternoon: { sun: "#FFE7A0", haze: "#FFE9BD", ground: "#A9B45E" },
     goldenEvening: { sun: "#FFC46E", haze: "#F2A583", ground: "#8A7A4C" },
