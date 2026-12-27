@@ -3188,9 +3188,9 @@ everyone starts. Lv. 2, 4, 6 and 8 had no monster anywhere (green snail 1, blue 
   green snails and a sprout (with the old minimum it would be three and two). No map had such a kind before, so no other
   map's mix changes. One person gets five monsters, so on The Plains 3 a new kind still costs an old one a place: two red
   snails, two stumps and a leaf pile (was two and three).
-- **The Plains 2 holds six for one person** (`alone`; Daniel, 28 Dec, yes to one more place there), so its quests keep
-  two red snails: two blue snails, a ladybug, two red snails and a hedgehog (was three blue and two red of five). With five
-  it would have been one red snail at a time. Two people and more get what they did (8, 10 and so on); The Plains 1 and 3
+- **The Plains 2 holds seven for one person** (`alone`; Daniel, 27 Dec; six at first), so its quests keep the three blue
+  snails and two red they had when it held five. The other two are new monsters. With five it would have been one red
+  snail at a time. Two people and more get what they did (8, 10 and so on); The Plains 1 and 3
   keep five.
 - **Quests**: none changed and none added (each map spans three levels and has three). Their EXP is as it was
   (`questKillExp` doesn't move it: each map's are at the floor), and since #1201 they pay no coins, as every quest
@@ -3203,7 +3203,11 @@ everyone starts. Lv. 2, 4, 6 and 8 had no monster anywhere (green snail 1, blue 
     6 rather than 2 of 5). Someone who beats only snails needs the same kills as before the new monsters, with 4 snails
     on the map where there were 5.
   - The Plains 3: Stumped 2.1 to 3.3, Still stumped 4.2 to 6.6, Stumped for good 6.4 to 8.3.
-  Seven places on The Plains 2 (three blue snails and two red) would make Deep blue 8.8 minutes this way; Daniel chose six.
+  The Plains 2 now has seven places for one person (Daniel, 27 Dec: "7 is fine, just spawn ones that are closer to the
+  player's level"): three blue snails, two red and two of the new monster nearest their level. That is ladybugs up to
+  Lv. 4, one of each at Lv. 5 and hedgehogs from Lv. 6 (`sharesHere`). In the same model Deep blue takes 8.8 minutes.
+  It follows your level as monsters come back, so nothing on the field changes in front of you, and a second person
+  brings back the shares above.
 - **Pace** (`plainsPace.test.ts`): Lv. 1 to 9 hunting takes 32.0 minutes (was 32.3), Lv. 1 to 10 40.9 (was 41.1); every
   level below 11 still takes 10% to 30% longer than the one before (Lv. 2 12.6%, was 11.8%).
 - **Gear**: a Lv. 6 monster drops gear from Lv. 3 to 9 (`gearDropsAt`), so steel gear now drops on The Plains 2, from its
@@ -3226,7 +3230,7 @@ everyone starts. Lv. 2, 4, 6 and 8 had no monster anywhere (green snail 1, blue 
     nothing goes and nothing extra comes. With every fighter able to fight every kind (any updated room, and every other
     map) the rule changes nothing, and The Plains 1's seeded replays come out the same. Mini bosses are left as they
     were: they are on top of the count, so they never starve anyone.
-  - An older phone alone on The Plains 2 has six to fight, four blue snails and two red ones (it had five before the new
+  - An older phone alone on The Plains 2 has seven to fight, five blue snails and two red ones (it had five before the new
     monsters). Beside updated phones an older one sees the kinds it knows at their shares: alone with one updated phone
     on The Plains 1 or 2 it sees 6 of the 8.
 - **Convex**: a claim that names no kinds counted as The Plains 1's only kind; with two kinds it counts none, as on every
