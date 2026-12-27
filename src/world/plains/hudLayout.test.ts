@@ -116,14 +116,16 @@ describe("the minimap and chat", () => {
         const { panel, mapBox: board, picture, name } = minimapLayout(width, insets, buttons(width, insets.right), setting, artOf(map));
         const where = `${map}, ${setting}`;
         // The backing meets the screen's own corner, and its rim lies outside the board.
-        expect({ left: panel.left, top: panel.top }, where).toEqual({ left: 0, top: 0 });
-        expect(board.left + board.width + MINIMAP_RIM, where).toBeCloseTo(panel.width, 6);
-        expect(board.top + board.height + MINIMAP_RIM, where).toBeCloseTo(panel.height, 6);
+        const rims = { left: insets.left > 0 ? MINIMAP_RIM : 0, top: insets.top > 0 ? MINIMAP_RIM : 0 };
+        expect({ left: panel.rimLeft, top: panel.rimTop }, where).toEqual(rims);
+        expect({ left: panel.left, top: panel.top }, where).toEqual({ left: insets.left - rims.left, top: insets.top - rims.top });
+        expect(board.left + board.width + MINIMAP_RIM, where).toBeCloseTo(panel.left + panel.width, 6);
+        expect(board.top + board.height + MINIMAP_RIM, where).toBeCloseTo(panel.top + panel.height, 6);
         // Everything drawn is inside the safe area: clear of the island and the status bar.
         expect(board.left, where).toBeGreaterThanOrEqual(insets.left);
         expect(board.top, where).toBeGreaterThanOrEqual(insets.top);
         expect(name.left, where).toBeGreaterThanOrEqual(insets.left);
-        expect(name.top, where).toBeGreaterThanOrEqual(panel.height);
+        expect(name.top, where).toBeGreaterThanOrEqual(panel.top + panel.height);
         // The picture covers the whole board, with nothing above the fence strip showing and nothing cut at the bottom.
         const area = minimapArea(artOf(map));
         const k = board.width / (area.maxX - area.minX);

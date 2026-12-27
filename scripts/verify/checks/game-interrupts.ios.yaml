@@ -124,6 +124,30 @@ onFlowComplete:
     notVisible: "Game paused"
     timeout: 5000
 - takeScreenshot: "${OUT}/check-swoop-continued"
+- tapOn:
+    text: "Back to the games"
+    waitToSettleTimeoutMs: 300
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow:
+    when:
+      visible: "Leave this game?"
+    commands:
+      - tapOn:
+          text: "Leave game"
+          retryTapIfNoChange: false
+- setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
+- openLink: "theshedmobile://games/glider"
+- waitForAnimationToEnd:
+    timeout: 5000
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible: "Hold to start"
+    timeout: 30000
+- assertNotVisible: "Game paused"
+- setOrientation: PORTRAIT
 # End upright on the Games list, for the next check (see arcade-podium).
 - openLink: "theshedmobile://games"
 - extendedWaitUntil:

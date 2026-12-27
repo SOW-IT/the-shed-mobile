@@ -1,7 +1,7 @@
 import { memo, type ReactNode } from "react";
 import { StyleSheet, Text, View, type ImageStyle, type ViewStyle } from "react-native";
 import Reanimated, { useAnimatedStyle, useDerivedValue, type AnimatedStyle } from "react-native-reanimated";
-import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompBandOf, stompOf, tiltsForward, topHp, type MoveKind, isMiniKind } from "@shared/plains";
+import { HAWK_HIGH, isBossKind, MONSTERS, STOMP_RADIUS, stompBandOf, stompOf, pulseRise, tiltsForward, topHp, type MoveKind, isMiniKind } from "@shared/plains";
 import type { SeenMonster } from "@shared/plainsRoom";
 import { garden, hud, plains as colours } from "../palette";
 import { LitBody, MonsterLight, moodArtOf, useDusk, useMood } from "./Mood";
@@ -31,6 +31,7 @@ const HIT_OPACITY = 0.55;
 const INCH_STRETCH = 0.2;
 const INCH_SQUASH = 0.12;
 const TWIRL_NARROW = 0.5;
+const PULSE_SQUEEZE = 0.07;
 const SLIDE_CENTRE = 0.3;
 
 const flyingArt = (kind: SeenMonster["kind"], flying: boolean) => flying && ART[kind].flying !== undefined;
@@ -63,8 +64,9 @@ const poseOf = (gait: Gait, moveKind: MoveKind | null, flightMs: number, k: numb
   const flapScale = flying && !diving ? motion.flap : 1;
   // An inch: long and low as it reaches forward, back to its own shape as it pulls its tail up.
   const twirling = gait === "twirl" ? 1 - TWIRL_NARROW * gaitLiftNow : 1;
-  const sx = (1 + bounce) * twirling * (inching ? 1 + INCH_STRETCH * gaitLiftNow : 1) * move.sx;
-  const sy = (1 - bounce) * (inching ? 1 - INCH_SQUASH * gaitLiftNow : 1) * move.sy * flapScale;
+  const squeeze = gait === "pulse" && !posing && gaitLiftNow > 0 ? PULSE_SQUEEZE * pulseRise(gaitLiftNow) : 0;
+  const sx = (1 + bounce) * twirling * (1 - squeeze) * (inching ? 1 + INCH_STRETCH * gaitLiftNow : 1) * move.sx;
+  const sy = (1 - bounce) * (1 + squeeze) * (inching ? 1 - INCH_SQUASH * gaitLiftNow : 1) * move.sy * flapScale;
   const angle = (posing ? 0 : tiltsForward(gait) ? face * motion.tilt : motion.tilt) + face * move.lean;
   const rad = (angle * Math.PI) / 180;
   const pivotX = (height / 2) * sy * Math.sin(rad);

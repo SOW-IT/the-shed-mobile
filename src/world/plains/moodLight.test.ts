@@ -163,11 +163,15 @@ describe("what must be read on a lit map", () => {
   const readAgain = "run `node scripts/plains-mood.mjs` and commit scripts/lib/plainsMoodGrounds.json";
   const measured = JSON.parse(readFileSync(new URL("../../../scripts/lib/plainsMoodGrounds.json", import.meta.url), "utf8")) as Record<string, { picture: string; darkToLight: number[][]; thickest?: number }>;
 
+  it.each(Object.keys(measured))("what was measured of %s is of the picture there now", (name) => {
+    expect(createHash("sha256").update(readFileSync(new URL(`../../../assets/images/plains/mood/${name}.webp`, import.meta.url))).digest("hex"), readAgain).toBe(measured[name].picture);
+  });
+
   const warnersOn = (map: PlainsMap) => mapMonsterKinds(map).filter((kind) => MONSTERS[kind].move !== undefined || MONSTERS[kind].moves !== undefined);
   const outlinedOn = (map: PlainsMap) => warnersOn(map).filter((kind) => !inPlainRed(kind));
   const groundOf = (map: PlainsMap) => `field-${map.replace(/(\d)$/, "-$1")}`;
 
-  it.each(["plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "terraces1", "terraces2", "terraces3", "terraces4"] as const)("every outlined warning on %s is 3 to 1 against its ground from its darkest spot to its lightest, empty or filling", (map) => {
+  it.each(["plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "terraces1", "terraces2", "terraces3", "terraces4"] as const)("every outlined warning on %s is 3 to 1 against its ground from its darkest spot to its lightest, empty or filling", (map) => {
     const field = groundOf(map);
     const { picture, darkToLight } = measured[field];
     expect(createHash("sha256").update(readFileSync(new URL(`../../../assets/images/plains/mood/${field}.webp`, import.meta.url))).digest("hex"), readAgain).toBe(picture);
@@ -180,7 +184,7 @@ describe("what must be read on a lit map", () => {
     }
   });
 
-  it.each(["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s has no bird, whose plain red would be lost there", (map) => {
+  it.each(["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "ruins1", "ruins2", "ruins3", "terraces1", "terraces2", "terraces3", "terraces4"] as const)("%s has no bird, whose plain red would be lost there", (map) => {
     expect(warnersOn(map).filter(inPlainRed)).toEqual([]);
     const red = lightness(hex(colours.stompRing));
     expect(Math.min(...measured[groundOf(map)].darkToLight.map((ground) => against(red, lightness(ground))))).toBeLessThan(3);

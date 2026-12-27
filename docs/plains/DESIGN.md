@@ -3477,6 +3477,73 @@ EXP is before `killExpShare`, as in `monsterExp`.
   pear 1.25, quartz tortoise 1.35, dust devil 1.3, stalagmite 1.3 (scorpion 1.3, mole 1.2, spiderling 1.4).
 - **Checks**: `shared/plainsDesertCavernsLevels.test.ts`.
 
+## The Metro and The Cloudtop's new monsters as built (27 Dec 2026, `feat/plains-metro-cloudtop-monsters`)
+
+The seventh PR of the monsters for the levels below 75 that had none, after The Desert and The Caverns (#1218). Lv. 67,
+69 and 70 had no ordinary monster on any map's list (tunnel rat 66, lamp moth 68, track cricket and cloud lamb 71; the
+drain eel is Lv. 69 but lives in The Metro 2 and 3's grates, not on a list). Each went to a map whose range holds it, one
+a map: Lv. 67 to The Metro 1 (65-67), Lv. 69 to The Metro 2 (67-70), Lv. 70 to The Cloudtop (70-75). One new kind a map
+keeps each map's quests quicker than two would (Lv. 67 and 69 both on The Metro 2 made its quests 41% to 47% longer,
+picking by level, against 14% to 16%), so no map needs `alone`'s picking by level, and every level from 65 to 75 has a
+monster (48, 60 and 64 stay empty).
+
+| Monster | Lv. | Map | HP (listed, in play) | Touch | EXP | Spoil (1 in 40, 2 coins) | Walk | Move |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Pigeon | 67 | The Metro 1 | 17,500, 88,012 | 137-153 | 1,792 | Grey feather | `strut` | `charge`, 138-154 |
+| Mop bucket | 69 | The Metro 2 | 19,500, 98,533 | 141-157 | 2,064 | Mop head | `slosh` | `star`, 148-165 |
+| Sky jelly | 70 | The Cloudtop | 22,000, 107,938 | 143-159 | 2,215 | Jelly tendril | `pulse` | `leap`, 162-180 |
+
+EXP is before `killExpShare`, as in `monsterExp`.
+
+- **Numbers**: each between the ordinary monsters a level or so below and above it on HP (listed and in play), touch and
+  EXP: the pigeon between the tunnel rat and the lamp moth, the mop bucket between the lamp moth and the track cricket
+  (the drain eel's touch and EXP, its HP 500 more), the sky jelly between the mop bucket and the cloud lamb. Spoils at
+  their neighbours' chance and 2 coins. None chases faster than its faster neighbour, and each move hits within its
+  neighbours' moves.
+- **Moves**: all existing kinds, none that another ordinary monster on its map has (The Metro 1's rat lunges; The Metro
+  2's rat and eel lunge and its moth throws; The Cloudtop's lamb charges, its ray throws and its thunderhead stars). The
+  pigeon puffs up for 0.9 s and runs at you along a lane, 1 past where you stood, from 2 to 4.5 units off. The mop
+  bucket spins its mop and splashes water along four lines, two splashes on each (1.4 and 2.6 out), the first line at
+  you; between the lines is safe, and the splashes are drawn with the paper parasol's raindrop. The sky jelly drops onto
+  where you stand (a ring of 1), then sits 0.9 s. Walking aside as the mark shows dodges each one (tested).
+- **Walks**, each new: the pigeon struts in five quick steps, nodding forward and back on each, then stops; the mop
+  bucket rolls on its castors with a small wobble, then brakes, tipping forward and rocking back; the sky jelly never
+  touches the ground and moves in pulses, surging forward leaning in, then rising, and slowing leaning back as it sinks,
+  its bell narrowing as it rises and widening as it sinks (`pulseRise`). All three lean the way they go
+  (`tiltsForward`); the pigeon and the mop bucket stand still when idle, and the sky jelly keeps bobbing. Each averages
+  its own speed.
+- **Where**: The Metro 1 lists six rats and the pigeon; The Metro 2 and The Cloudtop list their old kinds as before and
+  the new one once, so the old kinds keep their weights to each other.
+- **For one person**: The Metro 1 holds 7 (`alone`, was 5): 6 tunnel rats and a pigeon, so its rat quests are 17% longer
+  (6 places would make them 20%). The Metro 2 and The Cloudtop keep 8: 4 rats, 3 lamp moths and a mop bucket (was 5 and
+  3), and 3 lambs, 2 rays, 2 thunderheads and a sky jelly (was 3, 3 and 2). A ninth place would make The Metro 2's
+  quests 13% longer instead of 14% to 16%, and The Cloudtop's 11% longer instead of 2% quicker. Two people and more get
+  as many as before, each kind at its share.
+- **Quests**: none changed and none added. Minutes to finish each, one person beating whatever is near (the slowest
+  way), at the map's first level, was then is: Mind the gap 3.5 to 4.1, Rat run 7.0 to 8.2, End of the line 11.2 to 13.1
+  (17% longer); Moths to the lamp 3.5 to 3.9, Change here 6.9 to 7.9 (14%), All change 11.0 to 12.7 (16%); Counting
+  sheep 6.2 to 6.1, Head in the clouds 11.1 to 10.9, Silver lining 14.8 to 14.5, Storm in a teacup 16.6 to 16.4, Steal
+  their thunder 20.4 to 20.0 (2% quicker).
+- **Walking through** (a fighter at the map's first level with no armour walking gate to gate through whatever is there,
+  trains too, 200 seeded runs each way; The Cloudtop has one gate, so from it to the far side and back): nobody fell
+  either way, before or after. HP lost on average, there then back, before then after: The Metro 1 7% and 7% to 11% and
+  11%, The Metro 2 21% and 12% to 23% and 12% (96% at most, was 73%), The Cloudtop 6% and 6% to 6% and 8%.
+- **Pace** (`plainsPace.test.ts`): Lv. 65, the first on The Metro 1, is 1.9% quicker than Lv. 64 (was 0.9%, the test
+  allows 3%), Lv. 67 2.3% longer than Lv. 66 (was 2.7%), Lv. 69 6.1% (was 5.5%), Lv. 70 with its weapon 9% quicker (was
+  10%); Lv. 65 to 75 takes 8.8 hours (was 8.8), Lv. 60 to 70 8.2 (was 8.3). The Cloudtop stays within 15% of the main
+  road (96% to 105%, was 95% to 104%).
+- **Older apps**: set 6 (`MONSTER_SET` 6). A phone that says 5 or less sees none of the three, and keeps a full room to
+  fight. Alone it gets the map's new number of the kinds it knows: 7 tunnel rats on The Metro 1, 5 rats and 3 moths on
+  The Metro 2, 3 lambs, 3 rays and 2 thunderheads on The Cloudtop. No layout round changes.
+- **Art**: Gemini (Neon, through agy) drew each monster, its beaten pose and its spoil: the pigeon and the mop bucket in
+  The Metro's flat style (the suitcase mimic's), the sky jelly in The Cloudtop's painted one (the cloud lamb's). Nine
+  new pictures, no lit ones: neither The Metro nor The Cloudtop has a mood. Fable critiqued them on a contact sheet of
+  each on its map, at game size and full size: the beaten mop bucket stood on its end, as tall as standing, so it was
+  drawn again tipped flat on its side, and drawn 15% bigger so its bucket is as big as when it stands. Widths: pigeon
+  1.15, mop bucket 1.45, sky jelly 1.5 (tunnel rat 1.3, lamp moth 1.4, cloud lamb 1.7).
+- **Checks**: `shared/plainsMetroCloudtopLevels.test.ts`; the `plains-metro`, `plains-metro-2` and `plains-cloudtop` web
+  checks allow the new kinds.
+
 ## Next agent: start here
 
 1. **PR 1 and PR 2 are fully decided** (rounds 1 to 4, 3 Dec 2026). Build from the statuses above, not the recommendations: where they differ, the status wins.
@@ -3992,3 +4059,17 @@ at five a monster and nine a bird.
   over them, and the mist in front of the fight is at most 4.3% white, as just over 5% would take a warning under 3 to 1.
 - **Outlined warnings** keep 3 to 1 on all three grounds, through the mist too (`moodLight.test.ts`). The hawk's lane keeps the
   plain red Daniel chose, which does not: 1.6 to 1.8 against the middle of each ground's tones, a little more than on the unlit ground (1.4 to 1.7).
+
+## The Ruins' light as built (27 Dec 2026, `feat/plains-light-ruins`)
+
+- **One look**, `dustyEvening`, stronger on each map: late sun over the ground on The Ruins 1, warmer and hazier on The Ruins 2,
+  and a deep orange evening with violet shade on The Ruins 3. All still day: names and levels have no plate behind them.
+- **Air** is dust, small warm motes.
+- **Outlined warnings** keep 3 to 1 on all three grounds, and no map has a bird (`moodLight.test.ts`).
+
+## The Outpost's light as built (27 Dec 2026, `feat/plains-light-outpost`)
+
+- **One look**, `lanternEvening`: clear blue evening ground with a violet haze, a wide orange pool round the campfire, a small one at the hut
+  and a gold one at each gate. It is dusk: names and levels get the dark plate behind them, as on The Mountains 3 and The Terraces 4.
+- **The campfire keeps its own colours**: `unlit` on a pool puts the unlit painting back in its middle, so the fire is not tinted blue.
+- **Air** is embers, few and slow. There are no monsters here, so there are no monster pictures and no warnings to read.
