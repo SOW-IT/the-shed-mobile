@@ -897,6 +897,8 @@ export const plains = {
     highlandMorning: { sun: "#FFF0B8", haze: "#EAF5DC", ground: "#A3BC66" },
     dustyEvening: { sun: "#FFD490", haze: "#FFCF9C", ground: "#A88E60" },
     lateSnow: { sun: "#FFE8BC", haze: "#FFE9D2", ground: "#BFCDEA" },
+    desertHeat: { sun: "#FFF0B4", haze: "#FFF4D4", ground: "#E0AC62" },
+    desertDusk: { sun: "#FFC490", haze: "#C98AB8", ground: "#7A4A78" },
     lanternEvening: { sun: "#FFC79A", haze: "#9A78C0", ground: "#3E5A8C" },
     springMorning: { sun: "#FFF6CF", haze: "#D9F0F6", ground: "#8FBF8A" },
     petalAfternoon: { sun: "#FFE7A0", haze: "#FFE9BD", ground: "#A9B45E" },

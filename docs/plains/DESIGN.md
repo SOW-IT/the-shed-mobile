@@ -4093,3 +4093,13 @@ With every area lit an Android update came to 978 files, over the 975 CI allows.
 - **Drawn** as a monster's sheet is: a view the size of one glow cuts off the rest. The glow's brightness is on the picture
   and not on that view, which would have the phone draw the view on its own first and then fade it.
 - **No gap** between them: each has faded to nothing before its edge.
+
+## The Desert's light as built (27 Dec 2026, `feat/plains-light-desert`)
+
+- **Two looks**: `desertHeat`, a hot midday on The Desert 1, graded redder with more haze on The Desert 2; and `desertDusk`, violet
+  ground under an orange sun, on The Desert 3, the way down to The Metro. The first two are day. The third is dusk: names and
+  levels get the dark plate behind them, as on The Mountains 3, The Terraces 4 and The Outpost.
+- **Air** is dust, small warm motes, paler and pinker at dusk.
+- **Outlined warnings** keep 3 to 1 on all three grounds (`moodLight.test.ts`). The vulture keeps the plain red Daniel chose on
+  The Desert 2, at 2.2 against the middle of the ground's tones, a little clearer than on the unlit ground (2.0). On The Desert 3 it
+  gets dusk's brighter, filled circle, whose rim is 3 to 1 against its own inside on all but the lightest spot.
