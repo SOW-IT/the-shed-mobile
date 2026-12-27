@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.348] - 2026-12-27
+
+### Fixed
+- **Bosses' breath attacks no longer slow the game down on iPhone.** The phone was repainting the whole red cone every
+  frame as it filled, or as it swept round. The vulture's first bone mark had the same problem.
+
 ## [2.17.347] - 2026-12-27
 
 ### Changed
