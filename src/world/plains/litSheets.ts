@@ -1,4 +1,5 @@
 import type { ImageStyle } from "react-native";
+import type { MoodTint } from "./moodLight";
 
 export type Side = "left" | "right";
 type Cell = { pose: "standing" | "flying" | "dying"; side: Side };
@@ -29,3 +30,9 @@ export const sheetStyle = (sheet: keyof typeof SHEETS, flies: boolean, { pose, s
   const cell = cells.find((one) => one.pose === pose && (pose === "dying" || one.side === side)) ?? cells.find((one) => one.side === side);
   return (cell ?? cells[0]).style;
 };
+
+export const GLOW_CELLS: readonly MoodTint[] = ["ember", "arcane", "holy", "frost", "heal"];
+export const GLOW_SIZE = 192;
+
+const glowPlace = (tint: MoodTint) => ({ position: "absolute", left: 0, top: 0, width: GLOW_SIZE * GLOW_CELLS.length, height: GLOW_SIZE, transform: [{ translateX: -GLOW_SIZE * GLOW_CELLS.indexOf(tint) }] }) satisfies ImageStyle;
+export const GLOW_STYLES: Record<MoodTint, ImageStyle> = { ember: glowPlace("ember"), arcane: glowPlace("arcane"), holy: glowPlace("holy"), frost: glowPlace("frost"), heal: glowPlace("heal") };
