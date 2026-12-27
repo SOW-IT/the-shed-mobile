@@ -345,9 +345,10 @@ _Avoid_: group, party (a party is people)
 **The Desert**:
 The field for levels 47 to 62, through The Highlands 3's far gate or The
 Mountains 3's far gate (into The Desert 1's branch gate): The Desert
-1 (Lv. 47-52, scorpions whose sting poisons and sand worms that burrow), The
-Desert 2 (Lv. 52-57, sand worms and vultures that circle and dive) and The
-Desert 3 (Lv. 57-62, vultures and sand worms), each reached through the far
+1 (Lv. 47-52, scorpions whose sting poisons, sand worms that burrow and
+tumbleweeds that roll at you), The Desert 2 (Lv. 52-57, sand worms, vultures
+that circle and dive, and prickly pears that throw their fruit) and The Desert 3
+(Lv. 57-62, vultures, sand worms and dust devils that dart at you), each reached through the far
 portal of the one before. The Sand Wyrm is The Desert 3's boss. Cacti stand
 where other fields have trees.
 _Avoid_: dunes, wasteland, sands
@@ -369,10 +370,11 @@ _Avoid_: dig, tunnel
 The dark field under The Mountains, for levels 48 and up, reached through The
 Mountains 3's cave mouth (its west gate) into The Caverns 1 (Lv. 48-50,
 glow-worms), through **The Lantern Camp** to The Caverns 2 (Lv. 50-55,
-glow-worms, moles and pale newts), or down The Desert 2's **sinkhole** straight
-into The Caverns 2; The Caverns 3 (Lv. 55-60, pale newts,
-crystal crabs and boulder bugs) is beyond it, and The Caverns 4 (Lv. 60-65,
-boulder bugs, cave wisps and spiderlings, and the **Crystal Spider**) beyond
+glow-worms, moles, pale newts and glowcaps that puff spores), or down The Desert
+2's **sinkhole** straight into The Caverns 2; The Caverns 3 (Lv. 55-60, pale
+newts, crystal crabs, boulder bugs and quartz tortoises that fling shards) is
+beyond it, and The Caverns 4 (Lv. 60-65, boulder bugs, cave wisps, spiderlings,
+stalagmites that spring onto you, and the **Crystal Spider**) beyond
 that. Their maps are dark (see **The dark**). On the World map they sit in the **Underground** inset, joined to the
 island by dashed tunnels.
 _Avoid_: cave, dungeon, underground (as its name)
@@ -623,8 +625,9 @@ can fight, so a phone alone or with other older phones always has the map's
 usual number to fight. Set 1 is the sprout, ladybug, hedgehog and leaf pile (27
 Dec 2026), set 2 the pinecone and tree frog (28 Dec 2026), set 3 the paper
 parasol, dango, snow penguin and snowman (27 Dec 2026), set 4 the thistle,
-haggis and cairn (27 Dec 2026). Unlike a layout's round, it never keeps a phone
-off a map.
+haggis and cairn (27 Dec 2026), set 5 the tumbleweed, glowcap, prickly pear,
+quartz tortoise, dust devil and stalagmite (27 Dec 2026). Unlike a layout's
+round, it never keeps a phone off a map.
 _Avoid_: round (that is a layout's), version
 
 **Block**:
