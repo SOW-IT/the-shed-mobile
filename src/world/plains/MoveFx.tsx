@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
+import { Image, Platform, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { ribbonPath, crossLanes, fanMarks, sweepAim, avalancheLanes, BOULDER_RADIUS, flightOf, flyHigh, MOTH_DUST_CORE, breathMarkCorners, boulderZ, edgesOf, artOf, markShape, moveSpecFor, shotAt, starMarks, windupOf, type MonsterKind, type Move, type MoveKind, type MoveSpec, type PlainsMap, type Shot, isMiniKind, plainKind } from "@shared/plains";
 import { plains as colours } from "../palette";
 import { bandEdges, roundEnds } from "./bandEdges";
@@ -407,18 +407,26 @@ const RightTriangle = ({ corner, up, along, colour }: { corner: ScreenSpot; up: 
   const left = -cos * toAlong.x - sin * toAlong.y > 0;
   const offset = { x: left ? wide / 2 : -wide / 2, y: tall / 2 };
   const middle = { x: corner.x - (offset.x * cos - offset.y * sin), y: corner.y - (offset.x * sin + offset.y * cos) };
+  const box = { position: "absolute", left: middle.x - wide / 2, top: middle.y - tall / 2, transform: [{ rotate: `${angle}rad` }] } as const;
+  if (Platform.OS === "ios") {
+    const slope = Math.hypot(wide, tall);
+    const deep = (wide * tall) / slope + 1;
+    const inward = { x: ((left ? tall : -tall) / slope) * (deep / 2), y: (wide / slope) * (deep / 2) };
+    return (
+      <View style={{ ...box, width: wide, height: tall, overflow: "hidden" }}>
+        <View style={{ position: "absolute", left: wide / 2 + inward.x - slope / 2, top: tall / 2 + inward.y - deep / 2, width: slope, height: deep, backgroundColor: colour, transform: [{ rotate: `${Math.atan2(left ? -tall : tall, wide)}rad` }] }} />
+      </View>
+    );
+  }
   return (
     <View
       style={{
-        position: "absolute",
-        left: middle.x - wide / 2,
-        top: middle.y - tall / 2,
+        ...box,
         width: 0,
         height: 0,
         borderBottomWidth: tall,
         borderBottomColor: colour,
         ...(left ? { borderLeftWidth: wide, borderLeftColor: "transparent" } : { borderRightWidth: wide, borderRightColor: "transparent" }),
-        transform: [{ rotate: `${angle}rad` }],
       }}
     />
   );
