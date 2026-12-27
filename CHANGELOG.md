@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.345] - 2026-12-27
+
+### Changed
+- **The Highlands are lit.** Morning sun catches the edge of everyone, the monsters and the trees, spells and orbs light the grass, and thin mist drifts over the hills. The Highlands 2 is cooler and The Highlands 3 is golden.
+
 ## [2.17.344] - 2026-12-27
 
 ### Changed
