@@ -69,6 +69,9 @@ appId: au.org.sow.theshed
       id: world-map-window
     timeout: 15000
 - tapOn:
+    id: world-map-fit
+    waitToSettleTimeoutMs: 2000
+- tapOn:
     id: world-map-spot-plains1
     waitToSettleTimeoutMs: 2000
 - tapOn:
