@@ -70,8 +70,8 @@ How long a tap took, from the frame a gnome was first drawn to the moment the
 finger landed, by the touch's own clock, so a phone slow to handle the touch
 costs nothing. Within 250 ms is worth 100 points, slower is worth 100 × 250 ÷
 the tap time, down to 10. Under 120 ms is a **guess**: 10 points, and left out
-of the average and quickest tap on the results. A pause starts a gnome's time
-again from when it's drawn after. A sunflower costs 50, an empty hole 15, and
+of the average and quickest tap on the results. A pause holds a gnome's time:
+it carries on from where it stopped once the gnome is drawn again. A sunflower costs 50, an empty hole 15, and
 a tap just after a gnome ducks is "Too late", for nothing. The score never
 goes below 0.
 _Avoid_: reaction time (in copy), speed

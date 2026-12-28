@@ -124,6 +124,12 @@ const signIn = async (page, email) => {
 
 await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
   await signIn(page, seed.people.staff);
+  await page.goto(`${BASE}/games/leaderboard?game=gnome`);
+  const mineBefore = id(page, "leaderboard-mine-score");
+  const before = await Promise.race([
+    mineBefore.waitFor({ timeout: 30_000 }).then(async () => number(await mineBefore.textContent())),
+    page.getByText("No scores yet").first().waitFor({ timeout: 30_000 }).then(() => 0),
+  ]);
   await page.goto(`${BASE}/games`);
   await id(page, "games-open-gnome").click();
   await page.waitForURL(/\/games\/gnome/);
@@ -161,10 +167,14 @@ await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
   await expect(page, "the score drops by 50, never below nothing", (await score(page)) === Math.max(0, beforeSunflower - 50));
   await page.screenshot({ path: `${OUT}/gnome-sunflower.png` });
 
-  const empty = await emptyHole(page);
-  const beforeEmpty = await score(page);
-  await tapHole(page, empty);
-  const missed = await markAt(page, empty);
+  const tapEmpty = async () => {
+    const empty = await emptyHole(page);
+    const beforeEmpty = await score(page);
+    await tapHole(page, empty);
+    return { beforeEmpty, missed: await markAt(page, empty) };
+  };
+  const firstTry = await tapEmpty();
+  const { beforeEmpty, missed } = firstTry.missed?.points === "-15" ? firstTry : await tapEmpty();
   await expect(page, `an empty hole costs 15 (${JSON.stringify(missed)})`, missed?.points === "-15" && missed.word === "Missed");
   await expect(page, "the score drops by 15, never below nothing", (await score(page)) === Math.max(0, beforeEmpty - 15));
 
@@ -239,7 +249,7 @@ await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
   await id(page, "game-over").getByRole("button", { name: "Leaderboard" }).click();
   await id(page, "leaderboard-mine-score").waitFor({ timeout: 30_000 });
   const mine = number(await id(page, "leaderboard-mine-score").textContent());
-  await expect(page, `the leaderboard has the round (${mine} for ${final})`, mine >= final);
+  await expect(page, `the leaderboard has the round (${mine} for ${final}, best before ${before})`, mine === Math.max(before, final));
   await page.screenshot({ path: `${OUT}/gnome-leaderboard.png` });
 });
 

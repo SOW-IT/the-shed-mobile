@@ -204,8 +204,10 @@ const Bed = ({
               ))}
             {state.showing
               .filter((item) => cells[item.hole].row === row)
-              .map((item) => (
-                <Popper key={item.id} cell={cells[item.hole]} {...poppedOf(item, state.time, calm)} />
+              .map((item) => ({ item, popped: poppedOf(item, state.time, calm) }))
+              .filter(({ item, popped }) => popped.rise > 0 || state.time <= item.at)
+              .map(({ item, popped }) => (
+                <Popper key={item.id} cell={cells[item.hole]} {...popped} />
               ))}
             {cells
               .filter((cell) => cell.row === row)
@@ -304,19 +306,16 @@ export const GnomeGame = ({
   }, [running, setRun]);
 
   const heard = useRef(0);
-  const marked = run?.marked ?? 0;
-  const lastMark = run?.marks.at(-1) ?? null;
+  const marks = run?.marks;
   useEffect(() => {
-    if (marked <= heard.current) {
-      heard.current = marked;
-      return;
+    const fresh = (marks ?? []).filter((mark) => mark.id >= heard.current);
+    heard.current = marks?.length ? Math.max(heard.current, (marks.at(-1)?.id ?? -1) + 1) : 0;
+    for (const mark of fresh) {
+      const sound = soundFor(mark);
+      if (sound) void playSound(sound, { group: "game" });
     }
-    heard.current = marked;
-    if (!lastMark) return;
-    const sound = soundFor(lastMark);
-    if (sound) void playSound(sound, { group: "game" });
-    if (lastMark.points > 0) hapticSelect();
-  }, [marked, lastMark]);
+    if (fresh.some((mark) => mark.points > 0)) hapticSelect();
+  }, [marks]);
 
   const over = run?.over ?? false;
   useEffect(() => {

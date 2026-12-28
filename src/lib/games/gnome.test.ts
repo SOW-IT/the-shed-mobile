@@ -300,8 +300,11 @@ describe("tapping", () => {
 });
 
 describe("the clock", () => {
-  test("pausing holds the round, and a gnome still up is timed again from when it's drawn after", () => {
-    const { state, now } = runTo(newRound(42), GNOME.leadIn + 0.01, 10_000);
+  test("pausing holds the round, and a gnome's time carries on from where it was once it's drawn again", () => {
+    const { state, now } = runTo(newRound(42), GNOME.leadIn + 0.2, 10_000);
+    const before = firstUp(state, "gnome");
+    const seen = now - before.shownAt;
+    expect(seen).toBeGreaterThan(150);
     const held = holdClock(state);
     expect(held.frameAt).toBeNull();
     expect(held.showing.every((item) => item.shownAt === null)).toBe(true);
@@ -309,7 +312,24 @@ describe("the clock", () => {
     const gnome = firstUp(back, "gnome");
     expect(gnome.shownAt).toBe(now + 30_000);
     expect(back.time).toBe(state.time);
-    expect(tapHole(back, gnome.hole, now + 30_250).score).toBe(100);
+    expect(tapHole(back, gnome.hole, now + 30_100).marks.at(-1)?.points).toBe(pointsFor(Math.round(seen + 100)));
+  });
+
+  test("a pause doesn't buy a fresh start: a finger ready over a gnome scores no more than without the pause", () => {
+    const { state, now } = runTo(newRound(42), GNOME.leadIn + 0.25, 10_000);
+    const gnome = firstUp(state, "gnome");
+    const straight = tapHole(state, gnome.hole, now + 100).score;
+    const back = stepRound(holdClock(state), 0, now + 60_000);
+    expect(tapHole(back, gnome.hole, now + 60_100).score).toBeLessThanOrEqual(straight);
+  });
+
+  test("a tap in the moment after Continue, before the next frame, still hits a gnome that was showing", () => {
+    const { state, now } = runTo(newRound(42), GNOME.leadIn + 0.2, 10_000);
+    const gnome = firstUp(state, "gnome");
+    const held = holdClock(state);
+    const hit = tapHole(held, gnome.hole, now + 5_000);
+    expect(hit.hits).toBe(1);
+    expect(hit.strays).toBe(0);
   });
 
   test("a touch on another clock is taken as now", () => {
@@ -366,7 +386,7 @@ describe("the bed", () => {
 describe("drawing", () => {
   test("a gnome pops up quickly and ducks after its time, at once with less motion", () => {
     const [pop] = schedule(1);
-    const item = { ...pop, shownAt: 0, struck: null };
+    const item = { ...pop, shownAt: 0, seenMs: 0, struck: null };
     expect(lookOf(item, pop.at, false).rise).toBe(0);
     expect(lookOf(item, pop.at + GNOME.popSeconds, false).rise).toBe(1);
     expect(lookOf(item, pop.at + pop.up + GNOME.duckSeconds, false).rise).toBe(0);
@@ -376,13 +396,13 @@ describe("drawing", () => {
 
   test("a gnome hit just before it would duck stays up, bonked, as long as any other", () => {
     const [pop] = schedule(1);
-    const struck = { ...pop, shownAt: 0, struck: { at: pop.at + pop.up - 0.01, points: 30, word: "Slow", reaction: 800 } };
+    const struck = { ...pop, shownAt: 0, seenMs: 0, struck: { at: pop.at + pop.up - 0.01, points: 30, word: "Slow", reaction: 800 } };
     expect(lookOf(struck, pop.at + pop.up + 0.2, false).rise).toBe(1);
   });
 
   test("a bonked gnome sinks soon after", () => {
     const [pop] = schedule(1);
-    const struck = { ...pop, shownAt: 0, struck: { at: pop.at + 0.2, points: 100, word: "Fast!", reaction: 200 } };
+    const struck = { ...pop, shownAt: 0, seenMs: 0, struck: { at: pop.at + 0.2, points: 100, word: "Fast!", reaction: 200 } };
     expect(lookOf(struck, pop.at + 0.25, false)).toEqual({ rise: 1, struck: true, drooped: false });
     expect(lookOf(struck, pop.at + 0.2 + GNOME.sinkAfter + GNOME.duckSeconds, false).rise).toBeCloseTo(0);
   });

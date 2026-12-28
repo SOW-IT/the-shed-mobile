@@ -9,7 +9,7 @@ export type Pop = Slot & { id: number; hole: number };
 
 type Struck = { at: number; points: number; word: string; reaction: number | null };
 
-export type Showing = Pop & { shownAt: number | null; struck: Struck | null };
+export type Showing = Pop & { shownAt: number | null; seenMs: number; struck: Struck | null };
 
 export type Mark = { id: number; hole: number; at: number; points: number; word: string };
 
@@ -132,7 +132,7 @@ export const touchTime = (stamp: number, now: number): number => {
   return Number.isFinite(age) && age >= 0 && age <= SAME_CLOCK_MS ? stamp : now;
 };
 
-const goneAt = (item: Showing) => (item.struck ? item.struck.at + GNOME.sinkAfter + GNOME.duckSeconds : leavesAt(item));
+const goneAt = (item: Showing) => (item.struck ? item.struck.at + GNOME.sinkAfter + GNOME.duckSeconds : leavesAt(item) + GNOME.holeRest);
 
 export const stepRound = (state: GnomeState, dt: number, now: number): GnomeState => {
   if (state.over) return state;
@@ -140,7 +140,7 @@ export const stepRound = (state: GnomeState, dt: number, now: number): GnomeStat
   let next = state.next;
   const arrived: Showing[] = [];
   while (next < state.pops.length && state.pops[next].at <= time + SAME_MOMENT) {
-    arrived.push({ ...state.pops[next], shownAt: now, struck: null });
+    arrived.push({ ...state.pops[next], shownAt: now, seenMs: 0, struck: null });
     next++;
   }
   const showing = [...state.showing, ...arrived]
@@ -158,10 +158,12 @@ export const stepRound = (state: GnomeState, dt: number, now: number): GnomeStat
   };
 };
 
+const seenBy = (item: Showing, at: number) => item.seenMs + (item.shownAt === null ? 0 : Math.max(0, at - item.shownAt));
+
 export const holdClock = (state: GnomeState): GnomeState => ({
   ...state,
   frameAt: null,
-  showing: state.showing.map((item) => (item.struck ? item : { ...item, shownAt: null })),
+  showing: state.showing.map((item) => (item.struck ? item : { ...item, seenMs: seenBy(item, state.frameAt ?? item.shownAt ?? 0), shownAt: null })),
 });
 
 const roundTimeOf = (state: GnomeState, tapAt: number) =>
@@ -183,13 +185,13 @@ export const tapHole = (state: GnomeState, hole: number, tapAt: number): GnomeSt
   if (state.over || hole < 0 || hole >= HOLES) return state;
   const at = roundTimeOf(state, tapAt);
   const here = state.showing.filter((item) => item.hole === hole);
-  const target = here.find((item) => !item.struck && item.shownAt !== null && at >= item.at && at < item.at + item.up);
+  const target = here.find((item) => !item.struck && (item.shownAt !== null || item.seenMs > 0) && at >= item.at && at < item.at + item.up);
   if (target?.kind === "sunflower") {
     const hit = strike(state, target, { at: state.time, points: -GNOME.points.sunflower, word: GNOME.sunflowerWord, reaction: null });
     return { ...withMark(hit, hole, -GNOME.points.sunflower, GNOME.sunflowerWord), sunflowers: state.sunflowers + 1 };
   }
   if (target) {
-    const reaction = Math.max(0, Math.round(tapAt - (target.shownAt ?? tapAt)));
+    const reaction = Math.max(0, Math.round(target.seenMs + (target.shownAt === null ? 0 : tapAt - target.shownAt)));
     const guess = reaction < GNOME.reactionMs.guess;
     const points = pointsFor(reaction);
     const word = wordFor(reaction);

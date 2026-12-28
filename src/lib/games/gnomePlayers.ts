@@ -1,7 +1,6 @@
 import { HOLES, newRound, stepRound, tapHole, type GnomeState } from "./gnome";
 import { random } from "./random";
 
-
 export type Player = {
   reactionMs: number;
   spreadMs: number;

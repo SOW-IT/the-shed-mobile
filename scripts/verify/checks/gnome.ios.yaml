@@ -25,13 +25,13 @@ appId: au.org.sow.theshed
 - tapOn:
     id: "gnome-up-.*"
     waitToSettleTimeoutMs: 100
+- assertVisible:
+    id: "gnome-bonked-.*"
 - extendedWaitUntil:
     visible:
       id: gnome-mark-points
       text: "\\+[0-9]+"
     timeout: 5000
-- assertVisible:
-    id: "gnome-bonked-.*"
 - takeScreenshot: "${OUT}/check-gnome-hit"
 - extendedWaitUntil:
     visible:
@@ -40,11 +40,11 @@ appId: au.org.sow.theshed
 - tapOn:
     id: "gnome-sunflower-.*"
     waitToSettleTimeoutMs: 100
+- assertVisible:
+    id: "gnome-drooped-.*"
 - extendedWaitUntil:
     visible: "Sunflower!"
     timeout: 5000
-- assertVisible:
-    id: "gnome-drooped-.*"
 - takeScreenshot: "${OUT}/check-gnome-sunflower"
 - tapOn:
     text: "Back to the games"
@@ -55,9 +55,13 @@ appId: au.org.sow.theshed
 - copyTextFrom:
     id: gnome-time
 - takeScreenshot: "${OUT}/check-gnome-paused"
-- assertVisible:
-    id: gnome-time
-    text: "${maestro.copiedText}"
+- repeat:
+    times: 4
+    commands:
+      - takeScreenshot: "${OUT}/check-gnome-paused-still"
+      - assertVisible:
+          id: gnome-time
+          text: "${maestro.copiedText}"
 - tapOn:
     text: "Continue"
     waitToSettleTimeoutMs: 100
