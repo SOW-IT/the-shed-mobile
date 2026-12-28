@@ -6,7 +6,7 @@ afterEach(() => void vi.useRealTimers());
 
 test("a value that changes now and then shows at once", () => {
   const seen: number[] = [];
-  const { offer } = spacedOut((value: number) => seen.push(value), 100);
+  const { offer } = spacedOut(0, (value: number) => seen.push(value), 100);
   offer(1);
   expect(seen).toEqual([1]);
   vi.advanceTimersByTime(500);
@@ -14,9 +14,17 @@ test("a value that changes now and then shows at once", () => {
   expect(seen).toEqual([1, 2]);
 });
 
+test("a kept score put back just after the first one shows at once", () => {
+  const seen: number[] = [];
+  const { offer } = spacedOut(0, (value: number) => seen.push(value), 100);
+  offer(0);
+  offer(41);
+  expect(seen).toEqual([41]);
+});
+
 test("a value that changes every frame shows ten times a second, and always ends on the last one", () => {
   const seen: number[] = [];
-  const { offer } = spacedOut((value: number) => seen.push(value), 100);
+  const { offer } = spacedOut(0, (value: number) => seen.push(value), 100);
   for (let frame = 1; frame <= 60; frame++) {
     offer(frame);
     vi.advanceTimersByTime(1000 / 60);
@@ -29,7 +37,7 @@ test("a value that changes every frame shows ten times a second, and always ends
 
 test("nothing shows after it stops", () => {
   const seen: number[] = [];
-  const { offer, stop } = spacedOut((value: number) => seen.push(value), 100);
+  const { offer, stop } = spacedOut(0, (value: number) => seen.push(value), 100);
   offer(1);
   offer(2);
   stop();

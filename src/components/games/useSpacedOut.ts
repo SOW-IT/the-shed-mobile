@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
 
-export const spacedOut = <T>(show: (value: T) => void, everyMs: number) => {
-  let latest: T;
+export const spacedOut = (first: number, show: (value: number) => void, everyMs: number) => {
+  let latest = first;
+  let shown = first;
   let shownAt = -Infinity;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const showLatest = () => {
     timer = undefined;
+    if (latest === shown) return;
+    shown = latest;
     shownAt = performance.now();
     show(latest);
   };
   return {
-    offer: (value: T) => {
+    offer: (value: number) => {
       latest = value;
       if (timer !== undefined) return;
       const wait = shownAt + everyMs - performance.now();
@@ -26,7 +29,7 @@ export const spacedOut = <T>(show: (value: T) => void, everyMs: number) => {
 
 export const useSpacedOut = (value: number, everyMs: number) => {
   const [shown, setShown] = useState(value);
-  const [spacing] = useState(() => spacedOut(setShown, everyMs));
+  const [spacing] = useState(() => spacedOut(value, setShown, everyMs));
   useEffect(() => spacing.offer(value), [spacing, value]);
   useEffect(() => spacing.stop, [spacing]);
   return shown;
