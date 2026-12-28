@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.371] - 2026-12-28
+
+### Changed
+- **Reimbursements' Reviewed list and your account details load with less reading.** Reviewed used to read every step you had taken on a request to find your approvals; it now reads only the approvals. Finding the departments you head, and each year's approvers, no longer reads every department or the year's settings again for each request.
+
 ## [2.17.370] - 2026-12-28
 
 ### Added
