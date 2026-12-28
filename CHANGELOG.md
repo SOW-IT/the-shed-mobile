@@ -8,6 +8,14 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.365] - 2026-12-28
+
+### Added
+- **Frame rate in Settings.** Turn it on in the World's or The Plains' settings to see how smoothly your phone is running, on any screen. A share button sends the readings for each place you've been, with its worst five seconds. It's off unless you turn it on.
+
+### Changed
+- test: catch functions the React Compiler lifts out of a worklet (#1242)
+
 ## [2.17.364] - 2026-12-28
 
 ### Changed
