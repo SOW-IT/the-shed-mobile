@@ -21,6 +21,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { BeatSpeed } from "./BeatSpeed";
 import { BeatStage, LANE_KEYS } from "./BeatStage";
 import { BeatTiming } from "./BeatTiming";
+import { dimLane, dimLanes, lightLane, newLaneLight } from "./beatTouch";
 import { showSong, useShownSong } from "@/lib/games/songBoard";
 import { useBests } from "@/lib/games/gameStorage";
 import { songBoard, type BeatSongId } from "../../../shared/games";
@@ -113,6 +114,7 @@ export const BeatGame = ({
   const speed = useBeatSpeed();
   const [setting, setSetting] = useState<Setting | null>(null);
   const [playsItselfTo, setPlaysItselfTo] = useState<number | undefined>(undefined);
+  const [light] = useState(newLaneLight);
   const { width, height } = board ?? PHONE_BOARD;
   const preview = useMemo(() => ({ ...newBeat("beach"), time: PREVIEW_TIME }), []);
   const song = run?.song ?? null;
@@ -164,7 +166,7 @@ export const BeatGame = ({
   const start = (picked: BeatSongId) => {
     playerFor(picked);
     setPlaysItselfTo(autoplay);
-    session.begin(newBeat(picked), autoplay !== undefined);
+    session.begin(newBeat(picked, fallAt(speed)), autoplay !== undefined);
   };
 
   const tapLane = (lane: number, stamp: number) => {
@@ -176,10 +178,12 @@ export const BeatGame = ({
 
   useWebKeys(
     (key, down, event) => {
-      if (!down || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
       const lane = (LANE_KEYS as readonly string[]).indexOf(key.toLowerCase());
+      if (!down && lane >= 0) dimLane(light, `key-${lane}`);
+      if (!down || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
       if (phase === "playing" && lane >= 0) {
         event.preventDefault();
+        lightLane(light, `key-${lane}`, lane);
         const at = tappedAt(event.timeStamp, performance.now());
         if (at !== null) tapLane(lane, at);
       } else if (phase === "ready") {
@@ -192,7 +196,7 @@ export const BeatGame = ({
         session.restart();
       }
     },
-    undefined,
+    () => dimLanes(light),
     active && !session.paused && !setting
   );
 
@@ -229,7 +233,7 @@ export const BeatGame = ({
       guard={guard}
       onLeaderboard={onLeaderboard}
     >
-      <BeatStage state={run ?? preview} width={width} height={height} fall={fallAt(speed)} onLane={phase === "playing" ? tapLane : null} />
+      <BeatStage state={run ?? preview} width={width} height={height} fall={fallAt(speed)} onLane={phase === "playing" ? tapLane : null} light={light} />
     </GameFrame>
   );
 };

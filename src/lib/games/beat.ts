@@ -43,15 +43,19 @@ export type BeatState = {
   over: boolean;
 };
 
-export const newBeat = (song: BeatSongId): BeatState => ({
+const CLEAR_ROAD = 0.1;
+
+export const leadInFor = (song: BeatSongId, fall: number): number => Math.max(BEAT.leadIn, fall + CLEAR_ROAD - songOf(song).notes[0].at);
+
+export const newBeat = (song: BeatSongId, fall = 0): BeatState => ({
   song,
-  time: -BEAT.leadIn,
+  time: -leadInFor(song, fall),
   marks: songOf(song).notes.map(() => WAITING),
   perfects: 0,
   goods: 0,
   misses: 0,
   strays: 0,
-  reached: -BEAT.leadIn,
+  reached: -leadInFor(song, fall),
   breaks: [],
   combo: 0,
   bestCombo: 0,
@@ -155,7 +159,7 @@ export const autoPlay = (state: BeatState, time: number, target: number): BeatSt
   return next.score >= target ? { ...next, over: true } : next;
 };
 
-export const resumeAt = (time: number): number => Math.max(-BEAT.leadIn, time <= -BEAT.leadIn ? time : time - BEAT.rewind);
+export const resumeAt = (time: number): number => (time <= -BEAT.leadIn ? time : Math.max(-BEAT.leadIn, time - BEAT.rewind));
 
 export const overLine = (state: BeatState): string =>
   `${songOf(state.song).title}: ${state.perfects} perfect, ${state.goods} good, ${state.misses} missed${state.strays > 0 ? `, ${state.strays} off beat` : ""}. Longest combo ${state.bestCombo}.`;

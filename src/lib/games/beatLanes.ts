@@ -4,6 +4,7 @@ const OLDEST_TAP_MS = BEAT.grace * 1000;
 const SAME_CLOCK_MS = 5000;
 
 export const laneAt = (x: number, width: number): number | null => {
+  "worklet";
   const lane = Math.floor((x / width) * BEAT.lanes);
   return lane >= 0 && lane < BEAT.lanes ? lane : null;
 };

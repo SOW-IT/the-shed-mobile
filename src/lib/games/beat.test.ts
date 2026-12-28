@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { BEAT_SONG_IDS, SCORE_LIMITS, SONG_TITLES, songBoard } from "../../../shared/games";
-import { autoPlay, GOOD, hit, markLine, MISS, newBeat, notesInView, OFF_BEAT, overLine, PERFECT, playTo, resumeAt, scoreFor, songOf, SONGS, WAITING, type BeatState } from "./beat";
+import { autoPlay, GOOD, hit, leadInFor, markLine, MISS, newBeat, notesInView, OFF_BEAT, overLine, PERFECT, playTo, resumeAt, scoreFor, songOf, SONGS, WAITING, type BeatState } from "./beat";
 import { fallAt, NOTE_LENGTH, roadFor } from "./beatRoad";
 import { BEAT } from "./beatTuning";
 
@@ -168,8 +168,20 @@ describe("the speed", () => {
     expect(byEye("beach", BEAT.fastest, 0).score).toBe(10_000);
   });
 
-  test("at its slowest, no note is already part of the way down when a song starts", () => {
-    for (const { id } of SONGS) expect(notesInView(newBeat(id), fallAt(BEAT.slowest))).toEqual([]);
+  test("at every speed, no note is already part of the way down when a song starts", () => {
+    for (const { id } of SONGS) for (const speed of speeds) expect(notesInView(newBeat(id, fallAt(speed)), fallAt(speed))).toEqual([]);
+  });
+
+  test("waits longer before a song only when a note would otherwise start part of the way down", () => {
+    for (const { id } of SONGS) {
+      expect(leadInFor(id, fallAt(1))).toBe(BEAT.leadIn);
+      expect(newBeat(id, fallAt(1))).toEqual(newBeat(id));
+      expect(leadInFor(id, fallAt(BEAT.slowest))).toBeGreaterThan(BEAT.leadIn);
+    }
+    const long = newBeat("metro", fallAt(BEAT.slowest));
+    expect(long.reached).toBe(long.time);
+    expect(resumeAt(long.time)).toBe(long.time);
+    expect(resumeAt(long.time + 0.5)).toBe(long.time + 0.5);
   });
 
   test("at its slowest, notes in a lane still have room between them", () => {

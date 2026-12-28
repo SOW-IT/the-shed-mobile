@@ -107,12 +107,21 @@ appId: au.org.sow.theshed
       id: beat-note
     timeout: 10000
 - takeScreenshot: "${OUT}/check-beat-playing-fast"
+- assertVisible:
+    id: beat-lanes
+    text: "Lit 0 0 0 0"
 - repeat:
     times: 10
     commands:
       - tapOn:
           id: beat-lanes
+          retryTapIfNoChange: false
           waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    visible:
+      id: beat-lanes
+      text: "Lit (0 0 10 0|0 10 0 0)"
+    timeout: 5000
 - extendedWaitUntil:
     visible: "Garden Stroll: .*[1-9][0-9]* off beat.*"
     timeout: 90000

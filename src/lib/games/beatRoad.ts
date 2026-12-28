@@ -2,8 +2,10 @@ import type { BeatState } from "./beat";
 import { BEAT } from "./beatTuning";
 
 export const NOTE_LENGTH = 50;
-const TILT = 54;
-const FAR_SCALE = 0.32;
+const NOTE_SEEN_AT_LEAST = 5;
+const TILT = 60;
+const LINE_PACE = 1.5625;
+const FAR_SCALE = 1 / (LINE_PACE * BEAT.fall);
 const SIN = Math.sin((TILT * Math.PI) / 180);
 const COS = Math.cos((TILT * Math.PI) / 180);
 
@@ -20,6 +22,8 @@ export const seenAt = (road: Road, along: number): { rise: number; scale: number
   const scale = road.perspective / (road.perspective + up * SIN);
   return { rise: up * COS * scale, scale };
 };
+
+export const noteLengthAt = (road: Road, along: number): number => Math.max(NOTE_LENGTH, NOTE_SEEN_AT_LEAST / (COS * seenAt(road, along).scale ** 2));
 
 export const clampSpeed = (speed: number): number =>
   Number.isFinite(speed) && speed > 0 ? Math.max(BEAT.slowest, Math.min(BEAT.fastest, Math.round(speed / BEAT.speedStep) * BEAT.speedStep)) : 1;

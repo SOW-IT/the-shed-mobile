@@ -1,0 +1,3 @@
+### Changed
+- **Beat's road lies lower, so you see notes coming from further away.** At every speed a note is on the road half as long again before it reaches the line (three seconds at 1x instead of two), and it moves at the line as fast as before, so your speed setting feels the same where you tap. Far notes are drawn a little taller so their colour still shows on a small phone. At the slowest speeds a song waits a moment longer before its first note, so the road starts empty.
+- **Every tap in Beat lights its lane**, a note there or not, brightest at the line and for as long as your finger or key is down. A hit still flashes brighter on top. What counts as an off-beat tap, and the score, are unchanged.
