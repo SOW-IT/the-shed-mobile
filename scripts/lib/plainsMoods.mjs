@@ -198,6 +198,18 @@ export const LOOKS = {
     trees: [],
     air: null,
   },
+  cloudAfterglow: {
+    prefix: "cloudtop-",
+    fields: { "field-cloudtop": {} },
+    glowOwn: 0.45,
+    ground: { grade: 0.5, dim: 1, quiet: 0.15, haze: 0.22, ramp: ["#4a3f96", "#a994dc", "#fff6e6"], air: "#c9a4dc", warm: "#ffd98a", keep: 0.7, warmFrom: 0, gateFrom: 256, ice: 0.35, from: 0.35, bend: 2, rich: 1.25, sunny: ["rgba(255,178,120,0.8)", "rgba(50,30,150,0.5)"] },
+    sprite: { rim: 0.92, cool: 0.24, shade: "#6256a8", sun: "#ffd6b0" },
+    standing: ["cloud-lamb", "sky-ray", "thunderhead", "sky-jelly"],
+    dying: ["cloud-lamb-dying", "sky-ray-dying", "thunderhead-dying", "sky-jelly-dying"],
+    trees: [],
+    air: "stardust",
+    mote: ["#ffffff", "#ffe2c4"], many: 0.9, wide: 0.8,
+  },
   metroSpells: {
     prefix: "metro-",
     fields: {},

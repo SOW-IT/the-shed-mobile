@@ -375,7 +375,7 @@ const readThickest = async (src) => {
 };
 
 const FLYING = "-flying";
-const AIR = { snow: paintSnow, pollen: paintPollen, fireflies: paintPollen, spray: paintPollen, dust: paintPollen, embers: paintPollen, mist: paintMist, petals: paintPetals };
+const AIR = { snow: paintSnow, pollen: paintPollen, fireflies: paintPollen, spray: paintPollen, dust: paintPollen, embers: paintPollen, stardust: paintPollen, mist: paintMist, petals: paintPetals };
 /** The back fence stands this far behind where anyone can walk, and the sky starts at it. */
 const FENCE_DEPTH = 0.8;
 /** Where a look's pools fall on the ground's picture, and where its sky ends, both as shares of it. */
