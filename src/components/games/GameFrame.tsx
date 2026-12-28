@@ -59,7 +59,7 @@ const WIDE_MIN_WIDTH =
 
 /** Each game's Go back button. Crossing's, Snakes', Doubles' and Stack's colours are the World's (src/worldColours.ts). */
 const goBackTint = (game: GameId) =>
-  game === "crossing" || game === "snakes" || game === "doubles" || game === "stack" || game === "beat" ? worldColours[game].goBack : g[game].goBack;
+  game === "crossing" || game === "snakes" || game === "doubles" || game === "stack" || game === "beat" || game === "harvest" ? worldColours[game].goBack : g[game].goBack;
 
 type Phase = "ready" | "playing" | "over";
 

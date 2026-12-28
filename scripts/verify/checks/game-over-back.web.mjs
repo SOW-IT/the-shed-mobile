@@ -47,6 +47,7 @@ const GAMES = [
   // Left alone, Stack's bale slides for ever: this run stacks itself to 10
   // and then misses.
   { game: "stack", start: "?autoplay=10" },
+  { game: "harvest", start: "?drill=over&autoplay=1" },
   { game: "beat", start: "?autoplay=200", ready: /to start/, tapOn: "beat-song-garden" },
 ];
 

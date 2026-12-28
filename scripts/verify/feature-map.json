@@ -371,6 +371,7 @@
         "/games/glider",
         "/games/golf",
         "/games/guess",
+        "/games/harvest",
         "/games/hop",
         "/games/leaderboard",
         "/games/leaderboard?game=chase",
@@ -1021,6 +1022,28 @@
       ],
       "checks": [
         "update-blocker"
+      ]
+    },
+    "games-harvest": {
+      "narrows": [
+        "games"
+      ],
+      "files": [
+        "assets/games/harvest/**",
+        "src/components/games/{HarvestGame.tsx,harvestSounds.ts}",
+        "src/lib/games/{harvest,harvestBot,harvestPreview,harvestTuning}.ts"
+      ],
+      "routes": [
+        "/games/harvest",
+        "/games/harvest?preview=chain",
+        "/games/harvest?preview=full",
+        "/games/harvest?preview=golden",
+        "/games/harvest?preview=pile",
+        "/games/harvest?preview=warning",
+        "/games/leaderboard?game=harvest"
+      ],
+      "checks": [
+        "harvest"
       ]
     }
   },

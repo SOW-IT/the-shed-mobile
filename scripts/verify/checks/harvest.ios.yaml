@@ -1,0 +1,99 @@
+appId: au.org.sow.theshed
+---
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-harvest
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- openLink: "theshedmobile://games/harvest?drill=merge"
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 120000
+- takeScreenshot: "${OUT}/check-harvest-start"
+- tapOn:
+    point: "50%, 70%"
+    waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    visible:
+      id: harvest-held
+    timeout: 10000
+- assertNotVisible: "Tap to start"
+- tapOn:
+    point: "50%, 70%"
+    waitToSettleTimeoutMs: 100
+- tapOn:
+    point: "50%, 70%"
+    waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    visible:
+      id: game-score
+      text: "6"
+    timeout: 15000
+- takeScreenshot: "${OUT}/check-harvest-merged"
+- tapOn:
+    text: "Back to the games"
+    waitToSettleTimeoutMs: 300
+- extendedWaitUntil:
+    visible: "Leave this game?"
+    timeout: 10000
+- takeScreenshot: "${OUT}/check-harvest-paused"
+- tapOn:
+    point: "50%, 12%"
+- extendedWaitUntil:
+    notVisible: "Leave this game?"
+    timeout: 10000
+- tapOn:
+    point: "50%, 70%"
+    waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    visible:
+      id: harvest-held
+    timeout: 10000
+- tapOn:
+    text: "Back to the games"
+    waitToSettleTimeoutMs: 300
+- extendedWaitUntil:
+    visible: "Leave this game?"
+    timeout: 10000
+- tapOn: "Leave game"
+- extendedWaitUntil:
+    visible:
+      id: games-open-harvest
+    timeout: 30000
+- openLink: "theshedmobile://games/harvest?drill=over"
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 60000
+- tapOn:
+    point: "50%, 70%"
+    waitToSettleTimeoutMs: 100
+- repeat:
+    times: 80
+    while:
+      notVisible:
+        id: game-over-back
+    commands:
+      - tapOn:
+          point: "50%, 70%"
+          optional: true
+          waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    visible:
+      id: game-over-detail
+    timeout: 30000
+- assertVisible: "The crate overflowed.*"
+- takeScreenshot: "${OUT}/check-harvest-game-over"
+- tapOn: "Go back"
+- openLink: "theshedmobile://games/leaderboard?game=harvest"
+- extendedWaitUntil:
+    visible:
+      id: leaderboard-mine-score
+    timeout: 60000
+- takeScreenshot: "${OUT}/check-harvest-leaderboard"
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-open-harvest
+    timeout: 30000

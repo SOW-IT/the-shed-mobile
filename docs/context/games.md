@@ -12,7 +12,7 @@ new hole each day, a nine-hole course and its own results.
 
 **Arcade game**:
 One of the single-player games: Sky Shooter, Mystic Man, Flap, Swoop, Hop,
-Garden Dash, Crossing, Slicer, Snakes, Doubles, Stack and Beat. Each plays without
+Garden Dash, Crossing, Slicer, Snakes, Doubles, Stack, Harvest and Beat. Each plays without
 a connection or an account.
 _Avoid_: mini-game (in copy), level
 
@@ -54,6 +54,27 @@ _Avoid_: save, autosave, resume (in copy)
 A Stack bale dropped square on the one below, so nothing is cut off. It's
 worth twice a plain drop, and every third in a row makes the bale wider again.
 _Avoid_: bullseye, exact drop
+
+**Merge** (Harvest):
+Two pieces of the same produce touching in Harvest's crate become one of the
+next size: blueberry, strawberry, radish, tomato, beetroot, onion, capsicum,
+lettuce, watermelon, pumpkin. A merge is worth the new size's points. Two
+pumpkins make a golden pumpkin, which clears away for 250. Only the smallest
+five are dealt.
+_Avoid_: combine, fuse
+
+**Chain** (Harvest):
+Merges each within a second of the one before. A chain's second merge is
+worth half its points again, its third twice its points, and so on up to
+three times its points from the fifth on. Shown for a moment over the crate.
+_Avoid_: combo (that's Slicer's)
+
+**The line** (Harvest):
+The dashed line near the top of the crate. It turns amber when the pile comes
+near it and red, with the pieces over it ringed, when something rests above it;
+anything resting above it for two seconds ends the run. A piece still falling
+from its drop doesn't count.
+_Avoid_: limit, danger zone
 
 **Song**:
 In Beat, one of the World's own tracks with notes to tap, picked on the start
