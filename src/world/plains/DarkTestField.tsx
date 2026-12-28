@@ -22,6 +22,7 @@ import { STAND_IN_LOOK } from "./moveTimeline";
 import { FieldStage } from "./PlainsView";
 import { SettingsTab } from "./SettingsTab";
 import type { FieldView } from "./usePlainsRoom";
+import { dropFrame, nextFrame } from "@/lib/nextFrame";
 
 const BENCH_MAPS = PLAINS_MAPS.filter((map) => PLAINS[map].dungeon === undefined);
 const GROUND_ART = require("../../../assets/images/plains/dark-ground.jpg") as ImageSourcePropType;
@@ -130,11 +131,11 @@ export const DarkTestField = ({ asked, light, walking, unlit, hard, lampsOut, pl
         setDrawn(shown);
         if (bench) setResult("");
       }
-      next = requestAnimationFrame(tick);
+      next = nextFrame(tick);
     };
     show();
-    next = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(next);
+    next = nextFrame(tick);
+    return () => dropFrame(next);
   }, [frames, scene, walking, light, hard, bench, ready, map, at, warning, under, skill, ultimate, rank, part, ui, uiGaps]);
   return (
     <>

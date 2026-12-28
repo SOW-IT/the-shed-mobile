@@ -5,6 +5,7 @@ import { runOnJS, useFrameCallback, useSharedValue } from "react-native-reanimat
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useForeground } from "@/components/games/usePlayingNow";
 import { frameLog, framePlaceOf, useFrameRateShown, type LiveReading } from "@/lib/frameRate";
+import { dropFrame, nextFrame } from "@/lib/nextFrame";
 import { radius, spacing, useAppTheme } from "@/theme";
 
 const HANDED_OVER_MS = 250;
@@ -52,7 +53,7 @@ const Counting = () => {
       screenGaps.current = [];
     };
     const tick = () => {
-      frame = requestAnimationFrame(tick);
+      frame = nextFrame(tick);
       const at = performance.now();
       if (last === null) startSecond(at);
       else code.push(at - last);
@@ -73,10 +74,10 @@ const Counting = () => {
     };
     waiting.set({ gaps: [], ms: 0 });
     screen.setActive(true);
-    frame = requestAnimationFrame(tick);
+    frame = nextFrame(tick);
     return () => {
       stopped = true;
-      cancelAnimationFrame(frame);
+      dropFrame(frame);
       screen.setActive(false);
       frameLog.rest();
       setReading(null);
