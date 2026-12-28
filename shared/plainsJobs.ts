@@ -170,6 +170,7 @@ type JobSkillRow = {
   /** A monster a burst kills bursts again, once, at this share (Chain Reaction). */
   chain?: number;
   heal?: Scale;
+  steal?: number;
   radius?: Scale;
   reach?: Scale;
   distance?: Scale;
@@ -313,7 +314,7 @@ export const JOB_SKILL_TABLE = {
   // Archer's. Flurry's 6.1 s to 5.9 s and Smoke Screen's 8 s to 6 s are 4692.31 to 4538.46 and 6153.85 to 4615.38
   // before `longerCooldown`; the rest keep their upgrade's at rank 5. Twin Shadows' "+130% to +160%" is what each primed
   // stab adds to a critical hit's multiplier, as Shadow Step's `primed`.
-  flurry: { job: "rogue", name: "Flurry", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it five times.", from: "triplestab", set: 8, charge: true, cooldownMs: [4711.54, -19.231], lastsMs: 800, hitsAtMs: [140, 280, 420, 560], damage: [0.99125, 0.00875], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.15, stunMs: FLURRY_STUN_MS },
+  flurry: { job: "rogue", name: "Flurry", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it five times. Its stabs heal you for a share of the damage they deal.", from: "triplestab", steal: 0.12, set: 8, charge: true, cooldownMs: [4711.54, -19.231], lastsMs: 800, hitsAtMs: [140, 280, 420, 560], damage: [0.99125, 0.00875], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.15, stunMs: FLURRY_STUN_MS },
   assassinate: { job: "rogue", name: "Assassinate", blurb: "Vanish and reappear behind your locked or closest monster in reach for one deadly stab, most likely a critical hit. If it kills, Assassinate is ready again at once.", from: "backstab", set: 8, charge: false, cooldownMs: [5300, 0], lastsMs: 450, hitsAtMs: [200], damage: [3.25625, 0.04375], critChance: [0.7375, 0.0125], reach: [4, 0], moveMs: 50, safeMs: [450, 0], knockback: 0.6 },
   twinshadows: { job: "rogue", name: "Twin Shadows", blurb: "A quick sidestep that nothing can touch for a moment. Your next two stabs within a few seconds are sure critical hits, and hit harder still.", from: "shadowstep", set: 8, charge: false, cooldownMs: [1550, 0], lastsMs: 150, distance: [1.8, 0], safeMs: [687.5, 12.5], moveMs: 150, primeMs: [2150, 50], primed: [0.3875, 0.0125], primes: 2 },
   smokescreen: { job: "rogue", name: "Smoke Screen", blurb: "A quick sidestep into a big cloud of smoke that stays. Every player inside it is lost to the monsters chasing them. A boss is never fooled.", from: "smokebomb", set: 8, charge: false, cooldownMs: [6346.15, -192.31], lastsMs: 150, distance: [1.8, 0], safeMs: [700, 0], moveMs: 150, radius: [2.875, 0.125], cloudMs: [3750, 250] },
@@ -321,13 +322,13 @@ export const JOB_SKILL_TABLE = {
   barbedvolley: { job: "rogue", name: "Barbed Volley", blurb: "Throw a fan of barbed daggers far ahead of you. The next hit on each monster it struck, from anyone, tears the barb out for more.", from: "daggervolley", set: 8, charge: false, cooldownMs: [6300, 0], lastsMs: 450, hitsAtMs: [200], damage: [2.2625, 0.0375], reach: [5.5, 0], halfAngle: 0.6, knockback: 0.4, barb: [0.2, 0.05], barbMs: 5000 },
   // The Rogue's upgrades, the fourth round. Triple Stab's cooldown falls 0.1 s a rank from 7.4 s (5692.3 shows 7.4 s, 5000 6.5 s). The rest keep their skill's rank-10 cooldown: 5300 shows 6.89 s, 1550 2.015 s, 6300 8.19 s.
   // Shadow Step (Daniel, 9 Dec 2026) is the exception: its cooldown starts at Dodge's rank 5 (2.6 s) and falls to Dodge's rank 10 (2 s), and its primed window grows from 1.2 s to 2 s.
-  triplestab: { job: "rogue", name: "Triple Stab", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it three times.", from: "twinstab", set: 4, charge: true, cooldownMs: [5692.3, -76.92], lastsMs: 550, hitsAtMs: [150, 300], damage: [1.1, 0.064444], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.6, stunMs: MELEE_STUN_MS },
+  triplestab: { job: "rogue", name: "Triple Stab", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it three times. Its stabs heal you for a share of the damage they deal.", from: "twinstab", steal: 0.1, set: 4, charge: true, cooldownMs: [5692.3, -76.92], lastsMs: 550, hitsAtMs: [150, 300], damage: [1.1, 0.064444], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.6, stunMs: MELEE_STUN_MS },
   backstab: { job: "rogue", name: "Backstab", blurb: "Vanish and reappear behind your locked or closest monster in reach for one giant stab, far more likely than a stab to land as a critical hit.", from: "twinstab", set: 4, charge: false, cooldownMs: [5300, 0], lastsMs: 450, hitsAtMs: [200], damage: [2.8, 0.038889], critChance: [0.4, 0.033333], reach: [4, 0], moveMs: 50, safeMs: [450, 0], knockback: 0.6 },
   shadowstep: { job: "rogue", name: "Shadow Step", blurb: "A quick sidestep that nothing can touch for a moment. Your next stab within a second or two is a sure critical hit, and hits harder still.", from: "dodge", set: 4, charge: false, cooldownMs: [2000, -50], lastsMs: 150, distance: [1.8, 0], safeMs: [550, 16.6667], moveMs: 150, primeMs: [1200, 88.8889], primed: [0.5, 0.077778] },
   smokebomb: { job: "rogue", name: "Smoke Bomb", blurb: "A quick sidestep in a burst of smoke that nothing can touch for a moment. The monsters chasing you lose you until the smoke clears or you hit them. A boss is never fooled.", from: "dodge", set: 4, charge: false, cooldownMs: [1550, 0], lastsMs: 150, distance: [1.8, 0], safeMs: [550, 16.6667], moveMs: 150, lostMs: [1500, 166.6667] },
   bladestorm: { job: "rogue", name: "Blade Storm", blurb: "Spin with your knives out, hitting every monster all around you three times.", from: "fanofknives", set: 4, charge: false, cooldownMs: [6300, 0], lastsMs: 700, hitsAtMs: [150, 330, 510], damage: [0.6, 0.038889], radius: [3.1, 0.055556], knockback: 0.3, stunMs: MELEE_STUN_MS },
   daggervolley: { job: "rogue", name: "Dagger Volley", blurb: "Throw a fan of daggers far ahead of you, hitting every monster in it.", from: "fanofknives", set: 4, charge: false, cooldownMs: [6300, 0], lastsMs: 450, hitsAtMs: [200], damage: [1.4, 0.088889], reach: [4.5, 0.11111], halfAngle: 0.6, knockback: 0.4 },
-  twinstab: { job: "rogue", name: "Twin Stab", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it twice.", charge: true, cooldownMs: [8000, -300], lastsMs: 400, hitsAtMs: [150], damage: [0.9, 0.05], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.6, stunMs: MELEE_STUN_MS },
+  twinstab: { job: "rogue", name: "Twin Stab", blurb: "Hold briefly, let go to lunge into the first monster in your way and stab it twice. Its stabs heal you for a share of the damage they deal.", charge: true, steal: 0.08, cooldownMs: [8000, -300], lastsMs: 400, hitsAtMs: [150], damage: [0.9, 0.05], distance: [3, 0], fullMs: 350, minHoldMs: 350, moveMs: 200, knockback: 0.6, stunMs: MELEE_STUN_MS },
   // Dodge (Daniel, 9 Dec 2026: "dodge should start with more cooldown") stores 2307.6923 falling 85.4701 a rank: 3 s at rank 1, 0.11 s less a rank, 2 s at rank 10.
   dodge: { job: "rogue", name: "Dodge", blurb: "A quick sidestep that nothing can touch for a moment.", charge: false, cooldownMs: [2307.6923, -85.4701], lastsMs: 150, distance: [1.8, 0], safeMs: [400, 10], moveMs: 150 },
   fanofknives: { job: "rogue", name: "Fan of Knives", blurb: "Throw knives all around you, hitting every monster close by.", charge: false, cooldownMs: [9000, -300], lastsMs: 400, hitsAtMs: [150], damage: [0.8, 0.05], radius: [2.2, 0.1], knockback: 0.6 },
@@ -365,6 +366,8 @@ export type JobSkillId = keyof typeof JOB_SKILL_TABLE;
 export const JOB_SKILL_IDS = Object.keys(JOB_SKILL_TABLE) as JobSkillId[];
 export const isJobSkillId = (id: unknown): id is JobSkillId => typeof id === "string" && Object.hasOwn(JOB_SKILL_TABLE, id);
 export const jobSkillRow = (id: JobSkillId): JobSkillRow => JOB_SKILL_TABLE[id];
+export const STEAL_CAP = 0.04;
+export const stealOf = (skill: CastSkill | undefined) => (skill !== undefined && isJobSkillId(skill) ? (jobSkillRow(skill).steal ?? 0) : 0);
 
 /** The class skill an upgrade comes from, or undefined for a class skill itself. */
 export const upgradeFrom = (id: JobSkillId): JobSkillId | undefined => {
@@ -1251,8 +1254,9 @@ export const basicNumbers = (job: Job) => {
 };
 
 export const jobSkillNumbers = (id: JobSkillId, rank: number) => {
-  const cooldown = `${jobCooldownOf(id, rank) / 1000} s cooldown`;
   const percent = (share: number) => `${Math.round(share * 100)}%`;
+  const steals = stealOf(id) > 0 ? `heals you ${percent(stealOf(id))} of it, up to ${percent(STEAL_CAP)} of your max HP, ` : "";
+  const cooldown = `${steals}${jobCooldownOf(id, rank) / 1000} s cooldown`;
   if (id === "groupheal") {
     const full = healCircle(rank, Infinity);
     return `Heals you ${full.amount} HP and others ${full.others} HP in ${full.radius.toFixed(1)} units, ${cooldown}`;

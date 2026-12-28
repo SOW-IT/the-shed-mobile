@@ -57,7 +57,7 @@ import {
   type LearnedJobSkills,
 } from "./plainsJobs";
 import { LEECH_EVERY_MS, masteryLeech, masteryMend, masteryPower, MEND_EVERY_MS, MEND_RADIUS, type Mastered } from "./plainsMasteries";
-import { learnedCooldownOf, masteredOf, MELEE_STUN_MS, carryOf, heldPace, spinsWhileHeld, tempestOf, isWarCry, rallyOf, thornsOf, isGreatBlow, isStunRush, isTrampleRun, staggerOf, SURE_SWING_MS, stabCritOf, barbOf, castAs, castPace, CHARGE_BOSS_DAZE, isBackstab, isBladeRing, isDaggerFan, isPrimeSkill, smokeScreenOf, hushMsOf, isFanShot, isPierceSkill, isPinShot, isStarSkill, isTripleArrow, headingFromTo, nailOf, starfall, starfallMarks, stormWall, sureCritOf, chargeDazeMsOf, dazeMsOf, guardOf, heldSwing, isDodgeSkill, isGuardSkill, isHeldSwing, isLungeStab, isRushSkill, isTeleportSkill, jobSplashShare, RUSH_GRACE_MS, shadowStepOf, smokeMsOf } from "./plainsJobs";
+import { learnedCooldownOf, masteredOf, MELEE_STUN_MS, carryOf, heldPace, spinsWhileHeld, tempestOf, isWarCry, rallyOf, thornsOf, isGreatBlow, isStunRush, isTrampleRun, staggerOf, SURE_SWING_MS, stabCritOf, barbOf, castAs, castPace, CHARGE_BOSS_DAZE, isBackstab, isBladeRing, isDaggerFan, isPrimeSkill, smokeScreenOf, hushMsOf, isFanShot, isPierceSkill, isPinShot, isStarSkill, isTripleArrow, headingFromTo, nailOf, starfall, starfallMarks, stormWall, sureCritOf, chargeDazeMsOf, dazeMsOf, guardOf, heldSwing, isDodgeSkill, isGuardSkill, isHeldSwing, isLungeStab, isRushSkill, isTeleportSkill, jobSplashShare, RUSH_GRACE_MS, shadowStepOf, smokeMsOf, STEAL_CAP, stealOf } from "./plainsJobs";
 import { GROUND_AIM_DEAD_ZONE, groundAimOf, groundAimSpot } from "./plainsGroundAim";
 import { BEAM, beamShare, damageCut, GALE, galeShare, isUltimateId, METER_FILL_SECONDS, meterAfter, meterFull, RAGE, ULTIMATES, ultimateLastsMs, VEIL, type UltimateId } from "./plainsUltimates";
 import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Potions } from "./plainsPotions";
@@ -3982,6 +3982,7 @@ export type Fighter = {
   job?: Job;
   jobSkills?: LearnedJobSkills;
   leechedAt?: number;
+  stolen?: { at: number; healed: number };
   mendedAt?: number;
   readyAt: Partial<Record<CastSkill, number>>;
   cast: Cast | null;
@@ -5637,6 +5638,19 @@ const leechHit = (field: Field, f: Fighter, mastered: Mastered, events: FieldEve
   events.push({ kind: "heal", fighter: f.id, by: f.id, healed });
 };
 
+const stealHit = (f: Fighter, skill: CastSkill | undefined, dealt: number, events: FieldEvent[]) => {
+  const share = stealOf(skill);
+  const cast = f.cast;
+  if (share <= 0 || f.dead || cast === null || cast.skill !== skill) return;
+  const top = maxHp(f.level, f.job);
+  const spent = f.stolen?.at === cast.at ? f.stolen.healed : 0;
+  const healed = Math.min(Math.round(dealt * share), Math.round(top * STEAL_CAP) - spent, top - f.hp);
+  if (healed <= 0) return;
+  f.stolen = { at: cast.at, healed: spent + healed };
+  f.hp += healed;
+  events.push({ kind: "heal", fighter: f.id, by: f.id, healed });
+};
+
 const mendAround = (field: Field, f: Fighter, middle: Spot, mastered: Mastered | null, events: FieldEvent[]) => {
   const share = mastered ? masteryMend(mastered) : 0;
   if (share <= 0 || field.now < (f.mendedAt ?? -Infinity) + MEND_EVERY_MS) return;
@@ -5706,6 +5720,7 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
   }
   events.push({ kind: "hit", monster: target.id, by: f.id, damage, x: target.x, z: target.z, at: field.now, ...(skill ? { skill } : {}), left: Math.max(0, target.hp), ...(crit ? { crit: true } : {}), ...(armoured ? { shell: true } : {}), ...(from ? { from: { x: from.x, z: from.z } } : {}), ...(burn ? { burn: true as const } : {}), ...(torn ? { torn: true as const } : {}) });
   if (mastered && !burn && !torn) leechHit(field, f, mastered, events);
+  if (!burn && !torn) stealHit(f, skill, dealt, events);
   if (target.hp > 0) {
     // Any hit on a barbed monster, from anyone, tears Barbed Volley's barb out: once this fighter's own hit is done
     // (`tearBarbs`), so what their skill marks on its hit (Assassinate's `again`, a sure crit, a burst) marks that hit,

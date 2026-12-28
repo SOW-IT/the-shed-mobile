@@ -36,6 +36,13 @@ describe("the Skills card's stat chips", () => {
     expect(statsOf("pierce", 2).map((stat) => stat.kind)).toEqual(["damage", "distance", "cooldown"]);
   });
 
+  test("the Rogue's stab line shows the share of its damage that heals you", () => {
+    expect(statsOf("twinstab", 1)).toContainEqual({ kind: "heal", value: "8%" });
+    expect(statsOf("triplestab", 5)).toContainEqual({ kind: "heal", value: "10%" });
+    expect(statsOf("flurry", 5)).toContainEqual({ kind: "heal", value: "12%" });
+    expect(statsOf("backstab", 5).map((stat) => stat.kind)).not.toContain("heal");
+  });
+
   test("class skills show hits, areas, heals and guards in one chip each", () => {
     expect(statsOf("twinclaw", 1)[0]).toEqual({ kind: "damage", value: "2×105%" });
     expect(statsOf("arrowrain", 1)[0]).toEqual({ kind: "damage", value: "6×42%" });

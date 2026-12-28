@@ -1069,7 +1069,9 @@ One of a job's three skills, each with ranks 1 to 5 bought with class points
 (3 at Lv. 10, one a level after). Mage: Twin Claw, Blink, Group Heal. Archer:
 Double Shot, Roll Shot, Arrow Rain. Rogue: Twin Stab, Dodge, Fan of Knives.
 Warrior: Cleave, Charge, Iron Wall. Once you have a job, Heavy attack, Dash and
-Pierce no longer work.
+Pierce no longer work. Twin Stab, and Triple Stab and Flurry after it, heal the
+Rogue 8%, 10% and 12% of the damage their stabs deal, at most 4% of the Rogue's
+max HP a use (since 28 Dec 2026); Backstab and Assassinate don't.
 
 **Rank**:
 One step of a **Class skill** or an **Upgrade**, from 1 to 5. Rank 5 is the
