@@ -4146,8 +4146,9 @@ at five a monster and nine a bird.
   Mountains 2. Both day: names and levels have no plate behind them. The Mountains 3 keeps its own dusk, `snowyDusk`.
 - **Air** is the snow of The Mountains 3, blowing right and down, in place of the unlit snowfall. Each map's `snowfall` still
   sets how thick it is (`snowShare`): lightest on The Mountains 1, thickest on 3, as Daniel asked on 9 Dec.
-- **Outlined warnings** keep 3 to 1 on both grounds (`moodLight.test.ts`). The eagle on The Mountains 2 keeps the plain red
-  Daniel chose, which does not: 2.1 against the middle of the ground's tones, a little less than on the unlit ground (2.4).
+- **Outlined warnings** keep 3 to 1 on both grounds (`moodLight.test.ts`). The eagle on The Mountains 2 has the bold circle
+  birds get at dusk (`boldBirds`: a thicker, brighter rim on a dark red inside), as its plain red was only 2.1 against the middle of the
+  snow's tones. Daniel, 28 Dec 2026: yes to making it stronger. It is still one red circle, and other day maps keep the plain one.
 
 ## A look's five glows are one file (27 Dec 2026, `perf/plains-glow-sheets`)
 
@@ -4192,3 +4193,25 @@ With every area lit an Android update came to 978 files, over the 975 CI allows.
   the spells' glows and the monsters' edges are baked, 12 pictures. No sun, no haze and nothing in the air.
 - **The Metro is not a dark map** (`cave` in `shared/plains.ts`), so a spell glows on the ground and on the monsters, and uncovers
   nothing.
+
+## The dungeons' light as built (28 Dec 2026, `feat/plains-light-dungeons`)
+
+- **The Temple, The Cellar and The Quarry use The Caverns' look**, `cavernSpells`, with their own ground and monsters. No sun, no haze
+  and nothing in the air: spells glow on the floor in their own colours and catch the monsters' edges, the last bosses and the Idol's
+  arms too.
+- **They are not dark maps**, so nothing is hidden or uncovered, and the attack warnings and names are drawn as before.
+- **Some monsters share an edge**, where their outlines are the same: the angry Idol has the Idol's, the freezing and mending arms the
+  burning one's, and the blue lantern the lantern's (`sharesEdge` in `plainsMoods.mjs`).
+- **A last boss that is asleep or shut** has no light on its edge until it wakes or opens.
+- 7 pictures, 37 KB: every other monster's edge was already in the app.
+
+## The Cloudtop's light as built (28 Dec 2026, `feat/plains-light-cloudtop`)
+
+- **One look**, `cloudAfterglow`: the last peach light from the upper left on white cloud, and violet shade. It is day, not dusk: names, levels
+  and warnings are dressed as on an unlit map.
+- **No `own` sky.** The Cloudtop has no fence, and its cloud rises past the line where the baker takes a sky to start, so keeping
+  the painted sky left a hard line across the cloud.
+- **Air** is stardust, few and slow. The stepping stones keep most of their own gold.
+- **Outlined warnings** keep 3 to 1 on the ground, and the map has no bird (`moodLight.test.ts`).
+- **The two pits** are nearly as light as on the unlit map, so a level over one still reads (about 3.2 to 1, against 3.4).
+- 12 pictures, 297 KB.

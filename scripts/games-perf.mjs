@@ -79,6 +79,7 @@ const GAMES = [
   ARCADE("stack", "?autoplay=100000"),
   ARCADE("harvest", "?autoplay=100000"),
   ARCADE("beat", "?autoplay=10000"),
+  { ...ARCADE("gnome", "?autoplay=100000"), ready: "gnome-ready" },
   ARCADE("hop", "?autoplay=100000"),
   ARCADE("chase", "?autoplay=100000"),
   ARCADE("crossing", "?autoplay=100000"),

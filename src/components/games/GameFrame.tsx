@@ -59,7 +59,7 @@ const WIDE_MIN_WIDTH =
 
 /** Each game's Go back button. Crossing's, Snakes', Doubles' and Stack's colours are the World's (src/worldColours.ts). */
 const goBackTint = (game: GameId) =>
-  game === "crossing" || game === "snakes" || game === "doubles" || game === "stack" || game === "beat" || game === "harvest" ? worldColours[game].goBack : g[game].goBack;
+  game === "crossing" || game === "snakes" || game === "doubles" || game === "stack" || game === "beat" || game === "harvest" || game === "gnome" ? worldColours[game].goBack : g[game].goBack;
 
 type Phase = "ready" | "playing" | "over";
 
@@ -312,6 +312,7 @@ export const GameFrame = ({
   hideStartCard = false,
   startExtra = null,
   overDetail = null,
+  overExtra = null,
   statusBar = "auto",
   titleExtra = null,
   underBar = null,
@@ -348,6 +349,7 @@ export const GameFrame = ({
   startExtra?: ReactNode;
   /** A line on the game-over card about how the run ended. */
   overDetail?: string | null;
+  overExtra?: ReactNode;
   /** The status bar's content, for a scene whose sky turns dark. */
   statusBar?: "auto" | "light" | "dark";
   titleExtra?: ReactNode;
@@ -460,6 +462,7 @@ export const GameFrame = ({
             {overDetail}
           </Text>
         ) : null}
+        {overExtra}
         <Text style={[styles.bigScore, wide && styles.bigScoreWide]} testID="game-final-score">
           {result.score.toLocaleString()}
         </Text>

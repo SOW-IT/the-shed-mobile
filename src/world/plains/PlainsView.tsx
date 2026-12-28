@@ -82,6 +82,7 @@ import { Fence } from "./Fence";
 import { caveFieldOf } from "./caveLight";
 import { Crystals, DarkGround, useDark, type Dark } from "./Dark";
 import { MoodPools, MoodProvider, MoodAir, LitBody, moodArtOf, useDusk, useMapMood, useMood, type Mood } from "./Mood";
+import { birdsStandOut } from "./plainRed";
 import { UpdateToPlay } from "./UpdateToPlay";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
@@ -1961,7 +1962,8 @@ const LiveMoves = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: Pla
 };
 
 const LiveMovesNow = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: PlainsCamera; map: PlainsMap }) => {
-  const dusk = useDusk();
+  const mood = useMood();
+  const boldBirds = mood !== null && birdsStandOut(mood.art);
   const view = useFrame(frames, (frame) => frame);
   if (!view) return null;
   const { now } = view;
@@ -1969,7 +1971,7 @@ const LiveMovesNow = ({ frames, flat, map }: { frames: Frames<FieldView>; flat: 
     <>
       <View pointerEvents="none" style={[styles.origin, { zIndex: GROUND_DEPTH + 2 }]}>
         {view.monsters.map((m) => (m.post ? <KiteString key={`string${m.id}`} cam={flat} post={m.post} kite={m} high={kiteHigh(m, now)} /> : null))}
-        {view.monsters.map((m) => (m.move ? <MoveMark key={`mark${m.id}`} cam={flat} map={map} kind={m.kind} move={m.move} now={now} owner={m.id} dusk={dusk} /> : null))}
+        {view.monsters.map((m) => (m.move ? <MoveMark key={`mark${m.id}`} cam={flat} map={map} kind={m.kind} move={m.move} now={now} owner={m.id} dusk={boldBirds} /> : null))}
       </View>
       {view.monsters.map((m) => (m.drained ? <Drained key={`drain${m.id}`} view={view} cam={flat} monster={m} drained={m.drained} now={now} shownAt={view.shownAt} /> : null))}
       {view.monsters.map((m) => (m.move ? <MoveShot key={`shot${m.id}`} cam={flat} map={map} kind={m.kind} move={m.move} now={now} /> : null))}

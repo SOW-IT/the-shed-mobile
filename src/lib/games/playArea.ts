@@ -23,6 +23,7 @@ export const GAME_VIEWS: Record<GameId, ViewRule> = {
   stack: { locked: "width", size: 390, aspects: [0.43, 0.5625] },
   beat: { locked: "width", size: 390, aspects: [0.43, 0.5625] },
   harvest: { locked: "width", size: 390, aspects: [0.43, 0.5625] },
+  gnome: { locked: "width", size: 390, aspects: [0.43, 0.5625] },
 };
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));

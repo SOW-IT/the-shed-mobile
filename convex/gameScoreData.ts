@@ -13,7 +13,8 @@ export const gameIdValidator = v.union(
   v.literal("doubles"),
   v.literal("stack"),
   v.literal("beat"),
-  v.literal("harvest")
+  v.literal("harvest"),
+  v.literal("gnome")
 );
 
 export const scoreGameIdValidator = v.union(
@@ -31,7 +32,8 @@ export const scoreGameIdValidator = v.union(
   v.literal("beat-garden"),
   v.literal("beat-metro"),
   v.literal("beat-beach"),
-  v.literal("harvest")
+  v.literal("harvest"),
+  v.literal("gnome")
 );
 
 /**

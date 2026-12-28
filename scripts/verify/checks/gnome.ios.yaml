@@ -1,0 +1,105 @@
+appId: au.org.sow.theshed
+---
+- openLink: "theshedmobile://games"
+- extendedWaitUntil:
+    visible:
+      id: games-menu
+    timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: games-open-gnome
+    direction: DOWN
+    timeout: 20000
+- openLink: "theshedmobile://games/gnome?drill=slow"
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 120000
+- takeScreenshot: "${OUT}/check-gnome-start"
+- tapOn:
+    id: gnome-board
+    waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    visible:
+      id: "gnome-up-.*"
+    timeout: 15000
+- tapOn:
+    id: "gnome-up-.*"
+    waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    visible:
+      id: game-score
+      text: "[1-9][0-9]*"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-gnome-hit"
+- extendedWaitUntil:
+    visible:
+      id: "gnome-sunflower-.*"
+    timeout: 30000
+- copyTextFrom:
+    id: game-score
+- tapOn:
+    id: "gnome-sunflower-.*"
+    waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    notVisible:
+      id: game-score
+      text: "${maestro.copiedText}"
+    timeout: 5000
+- takeScreenshot: "${OUT}/check-gnome-sunflower"
+- copyTextFrom:
+    id: gnome-time
+- tapOn:
+    text: "Back to the games"
+    waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    visible: "Leave this game?"
+    timeout: 10000
+- takeScreenshot: "${OUT}/check-gnome-paused"
+- tapOn:
+    text: "Continue"
+    waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    notVisible: "Leave this game?"
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible:
+      id: gnome-time
+      text: "${maestro.copiedText}"
+    timeout: 10000
+- repeat:
+    while:
+      notVisible:
+        id: game-over
+    commands:
+      - tapOn:
+          id: "gnome-up-.*"
+          optional: true
+          waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    visible:
+      id: game-over
+    timeout: 150000
+- extendedWaitUntil:
+    visible:
+      id: gnome-stat-hit
+      text: "[0-9]+ of 112"
+    timeout: 5000
+- assertVisible:
+    id: gnome-stat-average
+    text: "[0-9]+ ms"
+- assertNotVisible: "Practice run. Not saved."
+- copyTextFrom:
+    id: game-final-score
+- takeScreenshot: "${OUT}/check-gnome-over"
+- tapOn: "Go back"
+- extendedWaitUntil:
+    visible:
+      id: games-menu
+    timeout: 20000
+- openLink: "theshedmobile://games/leaderboard?game=gnome"
+- extendedWaitUntil:
+    visible:
+      id: leaderboard-mine-score
+      text: "${maestro.copiedText}"
+    timeout: 30000
+- takeScreenshot: "${OUT}/check-gnome-leaderboard"

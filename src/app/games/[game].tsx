@@ -19,6 +19,7 @@ import {
   isSnakesPreview,
   practiceStart,
 } from "@/lib/games/previewNames";
+import { isGnomePreview } from "@/lib/games/gnome";
 import { isGameId } from "@shared/games";
 import { Redirect, useFocusEffect, useLocalSearchParams, useNavigation, useRouter, usePreventRemove } from "expo-router";
 import { useCallback, useRef, useState } from "react";
@@ -69,6 +70,8 @@ export default function GameScreen() {
   const harvestScene = testBuild && game === "harvest" && preview && isHarvestPreview(preview) ? preview : undefined;
   const harvestDrill = testBuild && game === "harvest" && drill && isHarvestDrill(drill) ? drill : undefined;
   const harvestMeter = testBuild && game === "harvest" && meter === "1";
+  const gnomeSlow = testBuild && game === "gnome" && drill === "slow";
+  const gnomeScene = testBuild && game === "gnome" && preview && isGnomePreview(preview) ? preview : undefined;
   const startScore = testBuild ? practiceStart(start) : undefined;
   // And Shooter, Hop, Garden Dash, Crossing, Slicer, Snakes or Stack on a practice run that plays itself and ends (?autoplay=600), for checks.
   const autoplayTo = testBuild ? practiceStart(autoplay) : undefined;
@@ -161,6 +164,8 @@ export default function GameScreen() {
       chaseRenderer={chaseRenderer}
       chaseSpeed={chaseSpeed}
       chaseCalm={chaseCalm}
+      slow={gnomeSlow}
+      gnomeScene={gnomeScene}
       startScore={startScore}
       guard={{ onPlayingChange: setPlaying, leaveAsks, onStay }}
       onExit={exit}

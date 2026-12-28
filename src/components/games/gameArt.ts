@@ -1,4 +1,5 @@
 import { prefetchHarvestArt } from "./harvestArt";
+import { prefetchGnomeArt } from "./gnomeArt";
 
 /**
  * The drawing some games fetch when they're opened: Snakes, Crossing, Dash and Slicer can't start without theirs, and
@@ -17,4 +18,5 @@ const ART: (() => Promise<unknown>)[] = [
 export const preloadGameArt = () => {
   for (const load of ART) load().catch(() => undefined);
   prefetchHarvestArt().catch(() => undefined);
+  prefetchGnomeArt().catch(() => undefined);
 };

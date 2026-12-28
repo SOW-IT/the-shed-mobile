@@ -1,7 +1,7 @@
 // The offline mini-games' ids, score limits and the queue of scores waiting
 // to go on the leaderboard. The app and the backend both read these, so a
 // score the app saves is one the server accepts.
-export const GAME_IDS = ["shooter", "runner", "flappy", "glider", "hop", "chase", "crossing", "slicer", "snakes", "doubles", "stack", "harvest", "beat"] as const;
+export const GAME_IDS = ["shooter", "runner", "flappy", "glider", "hop", "chase", "crossing", "slicer", "snakes", "doubles", "stack", "harvest", "beat", "gnome"] as const;
 export type GameId = (typeof GAME_IDS)[number];
 
 export const isGameId = (value: string): value is GameId =>
@@ -93,6 +93,10 @@ export const GAME_INFO: Record<GameId, { title: string; blurb: string }> = {
     title: "Harvest",
     blurb: "Drag to aim and let go to drop. Two the same that touch grow into the next size, and two pumpkins make a golden one. Keep everything below the line.",
   },
+  gnome: {
+    title: "Whack-a-Gnome",
+    blurb: "Josh K.'s gnomes pop up all over the garden bed. Tap each one before it ducks: the quicker your tap, the more it's worth. A sunflower costs 50 points and an empty hole 15, so mashing doesn't pay. One minute, busier and faster as it goes.",
+  },
 };
 
 export const boardTitle = (board: ScoreGameId): string => {
@@ -131,6 +135,7 @@ export const CURRENT_GAME_VERSION: Record<ScoreGameId, GameVersion> = {
   "beat-metro": 2,
   "beat-beach": 2,
   harvest: 2,
+  gnome: 2,
 };
 
 /** Leaderboard tabs shown for each game: current version first, previous legacy board second. */
@@ -148,6 +153,7 @@ export const BOARD_VERSIONS: Record<ScoreGameId, readonly GameVersion[]> = {
   stack: [2],
   ...onEverySong<readonly GameVersion[]>([2]),
   harvest: [2],
+  gnome: [2],
 };
 
 /**
@@ -208,6 +214,7 @@ export const SCORE_LIMITS: Record<GameVersion, Record<ScoreGameId, { perSecond: 
     stack: { perSecond: 0, max: 0 },
     ...onEverySong({ perSecond: 0, max: 0 }),
     harvest: { perSecond: 0, max: 0 },
+    gnome: { perSecond: 0, max: 0 },
   },
   2: {
     shooter: { perSecond: 1000, max: 5_000_000 },
@@ -247,6 +254,7 @@ export const SCORE_LIMITS: Record<GameVersion, Record<ScoreGameId, { perSecond: 
     stack: { perSecond: 14, max: 300_000 },
     ...onEverySong({ perSecond: 210, max: 10_000 }),
     harvest: { perSecond: 170, max: 3_500_000 },
+    gnome: { perSecond: 190, max: 11_200 },
   },
   3: {
     shooter: { perSecond: 1000, max: 5_000_000 },
@@ -271,6 +279,7 @@ export const SCORE_LIMITS: Record<GameVersion, Record<ScoreGameId, { perSecond: 
     stack: { perSecond: 0, max: 0 },
     ...onEverySong({ perSecond: 0, max: 0 }),
     harvest: { perSecond: 0, max: 0 },
+    gnome: { perSecond: 0, max: 0 },
   },
   4: {
     // Swoop v4 is v3's bird and scoring on harder late days (shorter days and
@@ -289,6 +298,7 @@ export const SCORE_LIMITS: Record<GameVersion, Record<ScoreGameId, { perSecond: 
     stack: { perSecond: 0, max: 0 },
     ...onEverySong({ perSecond: 0, max: 0 }),
     harvest: { perSecond: 0, max: 0 },
+    gnome: { perSecond: 0, max: 0 },
   },
 };
 
@@ -424,7 +434,7 @@ export const parseQueue = (saved: string): QueuedScore[] => {
 
 export type LocalBests = Record<ScoreGameId, number>;
 
-export const NO_BESTS: LocalBests = { shooter: 0, runner: 0, flappy: 0, glider: 0, hop: 0, chase: 0, crossing: 0, slicer: 0, snakes: 0, doubles: 0, stack: 0, ...onEverySong(0), harvest: 0 };
+export const NO_BESTS: LocalBests = { shooter: 0, runner: 0, flappy: 0, glider: 0, hop: 0, chase: 0, crossing: 0, slicer: 0, snakes: 0, doubles: 0, stack: 0, ...onEverySong(0), harvest: 0, gnome: 0 };
 
 /**
  * Saves bests with the reset and version each was made under, so a later reset
@@ -453,7 +463,7 @@ export const parseBests = (saved: string): LocalBests => {
       if (savedVersion !== CURRENT_GAME_VERSION[game]) return 0;
       return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
     };
-    return { shooter: best("shooter"), runner: best("runner"), flappy: best("flappy"), glider: best("glider"), hop: best("hop"), chase: best("chase"), crossing: best("crossing"), slicer: best("slicer"), snakes: best("snakes"), doubles: best("doubles"), stack: best("stack"), "beat-garden": best("beat-garden"), "beat-metro": best("beat-metro"), "beat-beach": best("beat-beach"), harvest: best("harvest") };
+    return { shooter: best("shooter"), runner: best("runner"), flappy: best("flappy"), glider: best("glider"), hop: best("hop"), chase: best("chase"), crossing: best("crossing"), slicer: best("slicer"), snakes: best("snakes"), doubles: best("doubles"), stack: best("stack"), "beat-garden": best("beat-garden"), "beat-metro": best("beat-metro"), "beat-beach": best("beat-beach"), harvest: best("harvest"), gnome: best("gnome") };
   } catch {
     return { ...NO_BESTS };
   }

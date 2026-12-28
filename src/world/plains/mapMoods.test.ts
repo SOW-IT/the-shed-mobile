@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, parse } from "node:path";
 import { LoadSkiaWeb } from "@shopify/react-native-skia/lib/commonjs/web/LoadSkiaWeb";
+import { PNG } from "pngjs";
 import { describe, expect, it, test, vi } from "vitest";
 import { LOOKS } from "../../../scripts/lib/plainsMoods.mjs";
 import { mapMonsterKinds, PLAINS, PLAINS_MAPS, type MonsterKind, type PlainsMap, type TreeKind } from "../../../shared/plains";
@@ -19,10 +20,11 @@ vi.hoisted(() => {
 vi.mock("@shared/plains", () => import("../../../shared/plains"));
 
 const { litMonster, MAP_MOODS } = await import("./mapMoods");
+const { birdsStandOut } = await import("./plainRed");
 const { lightingOf, mapLights, snowShare } = await import("./lighting");
 const { FIELD_ART, MONSTER_ART, TREE_ART } = await import("./plainsArt");
 
-type Baked = Record<string, { prefix: string; fields: object; unpainted?: string[]; standing: string[]; dying: string[]; trees: string[]; air: string | null }>;
+type Baked = Record<string, { prefix: string; fields: object; unpainted?: string[]; sharesEdge?: Record<string, string>; standing: string[]; dying: string[]; trees: string[]; air: string | null }>;
 
 const lit = (Object.keys(MAP_MOODS) as PlainsMap[]).map((map) => {
   const mood = MAP_MOODS[map];
@@ -78,7 +80,8 @@ const slotsWanted = (map: PlainsMap, mood: MapMood, looks: Baked = LOOKS) => {
   for (const kind of new Set<MonsterKind>([...mapMonsterKinds(map), ...keysOf(mood.monsters)])) {
     const { source, flying } = MONSTER_ART[kind];
     if (!look.unpainted) wanted[`${kind} body`] = `${look.prefix}${plainName(source)}-body`;
-    wanted[`${kind} edge`] = `${plainName(source)}-edge`;
+    const name = plainName(source);
+    wanted[`${kind} edge`] = `${look.sharesEdge?.[name] ?? name}-edge`;
     wanted[`${kind} flies`] = String(flying !== undefined);
   }
   return wanted;
@@ -101,9 +104,8 @@ it("keeps the snow Daniel asked for: light on The Mountains 1, thickest on The M
   expect(snowShare(PLAINS.beach1.snowfall)).toBe(1);
 });
 
-it("leaves these maps unlit", () => {
-  const unlit = PLAINS_MAPS.filter((map) => MAP_MOODS[map] === undefined);
-  expect(unlit).toEqual(["cloudtop", "temple", "cellar", "quarry"]);
+it("lights every map", () => {
+  expect(PLAINS_MAPS.filter((map) => MAP_MOODS[map] === undefined)).toEqual([]);
 });
 
 it("lights four maps as dusk and the rest as day", () => {
@@ -172,6 +174,22 @@ const artPath = (picture: unknown) => shown(picture).split("/images/plains/")[1]
 it("bakes each monster from the picture the unlit map draws", () => {
   const sources = new Set(Object.values(MONSTER_ART).flatMap(({ source, flying, dying }) => [source, dying, ...(flying ? [flying] : [])]).map(artPath));
   for (const { standing, dying } of Object.values(LOOKS)) for (const name of [...standing, ...dying]) expect(sources, name).toContain(name);
+});
+
+it("shares an edge only between monsters of the same outline", () => {
+  const outline = (name: string) => {
+    const { width, height, data } = PNG.sync.read(readFileSync(new URL(`../../../assets/images/plains/${name}.png`, import.meta.url)));
+    return { width, height, solid: Array.from({ length: width * height }, (_, n) => data[4 * n + 3] > 127) };
+  };
+  const shared = Object.values<Baked[string]>(LOOKS).flatMap(({ sharesEdge = {} }) => Object.entries(sharesEdge));
+  expect(shared).not.toEqual([]);
+  for (const [name, other] of shared) {
+    const [a, b] = [outline(name), outline(other)];
+    expect([a.width, a.height], name).toEqual([b.width, b.height]);
+    const both = a.solid.filter((solid, n) => solid && b.solid[n]).length;
+    const either = a.solid.filter((solid, n) => solid || b.solid[n]).length;
+    expect(both / either, name).toBeGreaterThan(0.97);
+  }
 });
 
 it("draws just what the bake makes, each picture made once", () => {
@@ -249,13 +267,17 @@ describe("a picture in the wrong place is caught", () => {
   });
 
   it("a dungeon lit with none of its monsters", () => {
-    const { mood } = mountains();
-    mood.monsters = {};
-    const looks: Baked = { ...LOOKS, temple: { ...LOOKS.snowyDusk, prefix: "temple-", fields: { [plainName(FIELD_ART.temple)]: {} } } };
-    expect(wrong(mood, "temple", looks)).toEqual(expect.arrayContaining(["crab body", "bat flies", "idol-slam body", "temple-idol-angry edge"]));
+    if (!MAP_MOODS.temple) throw new Error("The Temple has lost its light");
+    expect(wrong({ ...MAP_MOODS.temple, monsters: {} }, "temple")).toEqual(expect.arrayContaining(["crab edge", "bat flies", "idol-slam edge", "temple-idol-angry edge"]));
   });
 
   it("two looks with one prefix, which write over each other's", () => {
     expect(twice(bakedBy({ ...LOOKS, day: { ...LOOKS.snowyDusk, fields: { "field-highlands-1": {} } } }))).toContain("eagle-body");
   });
+});
+
+it("of the maps lit as day, only The Mountains 2 has a bold circle for its bird", () => {
+  const moods = Object.entries(MAP_MOODS).filter(([, mood]) => mood);
+  expect(moods.filter(([, mood]) => !mood.dusk && birdsStandOut(mood)).map(([map]) => map)).toEqual(["mountains2"]);
+  expect(MAP_MOODS.mountains3).toSatisfy(birdsStandOut);
 });
