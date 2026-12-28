@@ -46,6 +46,8 @@ import {
 } from "./_generated/server";
 import {
   actAsEmails,
+  approversIn,
+  approverYear,
   type Approvers,
   type CallerContext,
   Ctx,
@@ -86,6 +88,37 @@ const REQUEST_EVENTS_LIMIT = 200;
 const AUTO_APPROVED = "auto-approved";
 const APPROVAL_ACTIONS = new Set(["approved", "declined", AUTO_APPROVED]);
 const isApprovalAction = (action: string): boolean => APPROVAL_ACTIONS.has(action);
+const newestFirst = (a: Doc<"requestEvents">, b: Doc<"requestEvents">) =>
+  b._creationTime - a._creationTime || (a._id < b._id ? 1 : a._id > b._id ? -1 : 0);
+
+export async function* approvalEventsBy(ctx: QueryCtx, email: string): AsyncGenerator<Doc<"requestEvents">> {
+  const streams = await Promise.all(
+    [...APPROVAL_ACTIONS].map(async (action) => {
+      const rows = ctx.db
+        .query("requestEvents")
+        .withIndex("by_actor_and_action", (q) => q.eq("actorEmail", email).eq("action", action))
+        .order("desc")
+        [Symbol.asyncIterator]();
+      const first = await rows.next();
+      return { rows, head: first.done ? null : first.value };
+    })
+  );
+  try {
+    for (;;) {
+      let newest: (typeof streams)[number] | null = null;
+      for (const stream of streams) {
+        if (stream.head && (!newest?.head || newestFirst(stream.head, newest.head) < 0)) newest = stream;
+      }
+      if (!newest?.head) return;
+      yield newest.head;
+      const after = await newest.rows.next();
+      newest.head = after.done ? null : after.value;
+    }
+  } finally {
+    await Promise.all(streams.flatMap((stream) => (stream.rows.return ? [stream.rows.return()] : [])));
+  }
+}
+
 const autoApproverOf = (event: Doc<"requestEvents"> | undefined): string | null =>
   event?.action === AUTO_APPROVED ? event.actorEmail : null;
 
@@ -599,8 +632,12 @@ export const unpaidRequestsAcrossYears = async (
   year: number
 ) => [...(await unpaidYearRequests(ctx, year)), ...(await carriedOverRequests(ctx, year))];
 
-export const makeApproverResolver = (ctx: Ctx) =>
-  memoAsync((year: number, department: string) => getApprovers(ctx, year, department));
+export const makeApproverResolver = (ctx: Ctx) => {
+  const yearApprovers = memoAsync((year: number) => approverYear(ctx, year));
+  return memoAsync(async (year: number, department: string) =>
+    approversIn(ctx, year, department, await yearApprovers(year))
+  );
+};
 
 const makeActAsResolver = (ctx: Ctx, email: string) =>
   memoAsync((year: number) => actAsEmails(ctx, year, email));
@@ -1059,11 +1096,7 @@ export const reviewed = query({
       Object.values(queues).flatMap((rows) => rows.filter((r) => r.canAct).map((r) => r._id))
     );
     const reviewedIds: Id<"requests">[] = [];
-    for await (const event of ctx.db
-      .query("requestEvents")
-      .withIndex("by_actor", (q) => q.eq("actorEmail", caller.email))
-      .order("desc")) {
-      if (!isApprovalAction(event.action)) continue;
+    for await (const event of approvalEventsBy(ctx, caller.email)) {
       if (seen.has(event.requestId)) continue;
       seen.add(event.requestId);
       reviewedIds.push(event.requestId);

@@ -568,12 +568,14 @@ export async function financeApprovers(ctx: Ctx, year: number): Promise<Approver
   return await getApprovers(ctx, year, (await teamsFor(ctx, year)).finance);
 }
 
-export async function getApprovers(
-  ctx: Ctx,
-  year: number,
-  departmentName: string
-): Promise<Approvers> {
-  const department = await getDepartment(ctx, year, departmentName);
+export type ApproverYear = {
+  financeDepartment: string;
+  financeHeadEmail?: string;
+  budgetManagerEmail?: string;
+  directorEmail?: string;
+};
+
+export async function approverYear(ctx: Ctx, year: number): Promise<ApproverYear> {
   const financeDepartment = (await teamsFor(ctx, year)).finance;
   const finance = await getDepartment(ctx, year, financeDepartment);
   const settings = await getYearSettings(ctx, year);
@@ -593,11 +595,34 @@ export async function getApprovers(
   }
   return {
     financeDepartment,
-    hodEmail: department?.headEmail,
-    budgetManagerEmail: settings?.budgetManagerEmail,
     financeHeadEmail: finance?.headEmail,
+    budgetManagerEmail: settings?.budgetManagerEmail,
     directorEmail,
   };
+}
+
+export async function approversIn(
+  ctx: Ctx,
+  year: number,
+  departmentName: string,
+  yearApprovers: ApproverYear
+): Promise<Approvers> {
+  const department = await getDepartment(ctx, year, departmentName);
+  return {
+    financeDepartment: yearApprovers.financeDepartment,
+    hodEmail: department?.headEmail,
+    budgetManagerEmail: yearApprovers.budgetManagerEmail,
+    financeHeadEmail: yearApprovers.financeHeadEmail,
+    directorEmail: yearApprovers.directorEmail,
+  };
+}
+
+export async function getApprovers(
+  ctx: Ctx,
+  year: number,
+  departmentName: string
+): Promise<Approvers> {
+  return await approversIn(ctx, year, departmentName, await approverYear(ctx, year));
 }
 
 export async function departmentsHeadedBy(
@@ -607,7 +632,7 @@ export async function departmentsHeadedBy(
 ): Promise<Doc<"departments">[]> {
   const departments = await ctx.db
     .query("departments")
-    .withIndex("by_year_and_name", (q) => q.eq("year", year))
+    .withIndex("by_year_and_headEmail", (q) => q.eq("year", year).eq("headEmail", email))
     .take(200);
-  return departments.filter((d) => d.headEmail === email);
+  return departments.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
