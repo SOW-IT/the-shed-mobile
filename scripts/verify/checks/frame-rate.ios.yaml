@@ -7,8 +7,6 @@ appId: au.org.sow.theshed
     timeout: 60000
 - waitForAnimationToEnd:
     timeout: 5000
-- assertNotVisible:
-    id: frame-rate-screen-fps
 - runFlow: flows/open-world-menu.yaml
 - tapOn:
     id: world-menu-settings
@@ -17,6 +15,21 @@ appId: au.org.sow.theshed
     element:
       id: world-setting-frame-rate
     timeout: 20000
+- runFlow:
+    when:
+      visible:
+        id: world-setting-frame-rate
+        checked: true
+    commands:
+      - tapOn:
+          id: world-setting-frame-rate
+          retryTapIfNoChange: false
+          waitToSettleTimeoutMs: 2000
+- assertVisible:
+    id: world-setting-frame-rate
+    checked: false
+- assertNotVisible:
+    id: frame-rate-screen-fps
 - tapOn:
     id: world-setting-frame-rate
     retryTapIfNoChange: false
