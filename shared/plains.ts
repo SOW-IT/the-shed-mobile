@@ -4905,7 +4905,7 @@ export const sharesHere = (field: Field): Map<MonsterKind, number> => {
 const LEAN = 1.5;
 export type Lean = { level: number; fights: (kind: MonsterKind) => boolean; near: Spot };
 export const nearestKinds = (kinds: readonly MonsterKind[], level: number, fights: (kind: MonsterKind) => boolean = () => true): MonsterKind[] => {
-  const fought = kinds.filter(fights);
+  const fought = kinds.filter((kind) => fights(kind) && MONSTERS[kind].pack === undefined);
   if (fought.length === 0) return [];
   const away = (kind: MonsterKind) => Math.abs(MONSTERS[kind].level - level);
   const least = Math.min(...fought.map(away));
@@ -4919,7 +4919,7 @@ export const leanedShares = (shares: Map<MonsterKind, number>, level: number, fi
   const nearNow = () => near.reduce((sum, kind) => sum + (leaned.get(kind) ?? 0), 0);
   const goal = Math.max(nearNow() + 1, Math.round(Math.max(1, nearNow()) * lean));
   for (let turn = 0; nearNow() < goal; turn++) {
-    const from = [...leaned].filter(([kind, places]) => !near.includes(kind) && places > floorOf(kind, shares.get(kind) ?? 0)).sort((x, y) => y[1] - x[1])[0];
+    const from = [...leaned].filter(([kind, places]) => !near.includes(kind) && MONSTERS[kind].pack === undefined && places > floorOf(kind, shares.get(kind) ?? 0)).sort((x, y) => y[1] - x[1])[0];
     if (!from) break;
     leaned.set(from[0], from[1] - 1);
     const to = near[turn % near.length];

@@ -3,6 +3,7 @@ import {
   addFighter,
   advance,
   arrivalSpot,
+  MONSTERS,
   newField,
   newFighter,
   PLAINS,
@@ -32,7 +33,7 @@ const gateOf = (map: PlainsMap, to: string) => {
 const arrived = (map: PlainsMap, from: string) => {
   const field = newField(map, T0, 7);
   addFighter(field, newFighter("me", { level: 50, exp: 0 }, arrivalSpot(map, from), T0));
-  field.monsters = field.monsters.slice(0, 1);
+  field.monsters = field.monsters.slice(0, 1).map((m) => ({ ...m, kind: PLAINS[map].monsters[0], hp: MONSTERS[PLAINS[map].monsters[0]].hp }));
   field.respawns = Array.from({ length: 20 }, () => Infinity);
   if (field.bossAt !== undefined) field.bossAt = Infinity;
   const spare = field.monsters[0];

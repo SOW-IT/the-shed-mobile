@@ -161,12 +161,13 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
   // Not the plan's rule (Fable on #955): its wolves spawn in packs, so its nearest monster was already further off than in
   // The Plains 1 before it was redrawn. 1.28 is that figure, measured with this test's meanNearest on its first shape
   // (main at 2053ba91, before #955); the redraw keeps it within 15%, with `crowd` 1.1.
-  test("mountains2: a monster is as near you as on its first shape, within 15%, with its usual mix of wolves and eagles (wolf packs; not the plan's rule)", () => {
+  test("mountains2: a monster is as near you as on its first shape, within 15%, whether you come in at the wolves' level or the eagles' (wolf packs; not the plan's rule)", () => {
     const seeds = 200;
-    const ratio = meanNearest("mountains2", 2, seeds, (MONSTERS.wolf.level + MONSTERS.eagle.level) / 2) / meanNearest("plains1", 2, seeds) / 1.28;
-    expect(ratio).toBeGreaterThan(0.85);
-    expect(ratio).toBeLessThan(1.15);
-    expect(ratio).toBeLessThan(1.15);
+    for (const level of [MONSTERS.wolf.level, MONSTERS.eagle.level]) {
+      const ratio = meanNearest("mountains2", 2, seeds, level) / meanNearest("plains1", 2, seeds) / 1.28;
+      expect(ratio, `Lv. ${level}`).toBeGreaterThan(0.85);
+      expect(ratio, `Lv. ${level}`).toBeLessThan(1.15);
+    }
   });
 });
 
