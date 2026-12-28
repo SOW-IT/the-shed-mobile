@@ -4902,7 +4902,7 @@ export const sharesHere = (field: Field): Map<MonsterKind, number> => {
   return PLAINS[field.map].alone !== undefined && people.length === 1 ? levelledFor(field.map, shares, people[0].level) : shares;
 };
 
-const LEAN = 2;
+const LEAN = 1.5;
 export type Lean = { level: number; fights: (kind: MonsterKind) => boolean; near: Spot };
 export const nearestKinds = (kinds: readonly MonsterKind[], level: number, fights: (kind: MonsterKind) => boolean = () => true): MonsterKind[] => {
   const fought = kinds.filter(fights);

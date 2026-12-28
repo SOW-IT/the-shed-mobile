@@ -31,9 +31,9 @@ const killAll = (field: Field, times: number) => {
 const MAPS = HUNTING_MAPS.filter((map) => !PLAINS[map].dungeon && new Set(PLAINS[map].monsters).size > 1);
 
 describe("the lean", () => {
-  test("moves places from the far kinds with the most to the nearest, never taking a far kind below one, up to twice the nearest's places", () => {
+  test("moves places from the far kinds with the most to the nearest, never taking a far kind below one, to half as many again as the nearest had, and at least one more", () => {
     const shares = new Map<MonsterKind, number>([["green-snail", 6], ["blue-snail", 3], ["red-snail", 3]]);
-    expect(leanedShares(shares, MONSTERS["red-snail"].level)).toEqual(new Map([["green-snail", 3], ["blue-snail", 3], ["red-snail", 6]]));
+    expect(leanedShares(shares, MONSTERS["red-snail"].level)).toEqual(new Map([["green-snail", 4], ["blue-snail", 3], ["red-snail", 5]]));
     expect(leanedShares(new Map([["green-snail", 4], ["sprout", 1]]), MONSTERS.sprout.level)).toEqual(new Map([["green-snail", 3], ["sprout", 2]]));
     expect(leanedShares(new Map([["green-snail", 1], ["sprout", 1]]), MONSTERS.sprout.level)).toEqual(new Map([["green-snail", 1], ["sprout", 1]]));
     expect(leanedShares(new Map([["green-snail", 5]]), 40)).toEqual(new Map([["green-snail", 5]]));
