@@ -10,7 +10,7 @@ import { newSeed } from "@/lib/games/random";
 import type { Size } from "@/lib/games/fit";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Image, PanResponder, StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from "react-native-reanimated";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
@@ -150,7 +150,7 @@ const Held = ({ state, crate, waiting }: { state: HarvestState; crate: Crate; wa
   const shown = ready ? 1 : Math.max(0.15, 1 - (state.readyAt - state.time) / HARVEST.cooldown);
   return (
     <>
-      {ready && !waiting ? <View pointerEvents="none" style={[styles.guide, { left: x - 1, top: y + radiusOf(state.hold) * crate.s, height: Math.max(0, lands - y) }]} /> : null}
+      {ready && !waiting ? <View testID="harvest-guide" pointerEvents="none" style={[styles.guide, { left: x - 1, top: y + radiusOf(state.hold) * crate.s, height: Math.max(0, lands - y) }]} /> : null}
       <View testID="harvest-held" pointerEvents="none" style={[styles.piece, { width: size, height: size, opacity: shown, transform: [{ translateX: x - size / 2 }, { translateY: y - size / 2 }] }]}>
         <Sprite kind={state.hold} size={size} />
       </View>
@@ -197,7 +197,7 @@ const Overflow = ({ state, crate, calm }: { state: HarvestState; crate: Crate; c
           );
         })}
       <View style={[styles.tooFullRow, { top: crate.floor - WALL_TOP * crate.s - 30 }]} pointerEvents="none">
-        <Text testID="harvest-too-full" maxFontSizeMultiplier={1.3} style={styles.tooFull}>
+        <Text testID="harvest-too-full" accessibilityRole="alert" accessibilityLiveRegion="assertive" maxFontSizeMultiplier={1.3} style={styles.tooFull}>
           Too full!
         </Text>
       </View>
@@ -239,7 +239,7 @@ const ChainBadge = ({ state, crate }: { state: HarvestState; crate: Crate }) => 
   if (!chain) return null;
   return (
     <View style={[styles.chainRow, { top: crate.floor - (HARVEST.crate.line - 40) * crate.s - 14 }]} pointerEvents="none">
-      <Text testID="harvest-chain" maxFontSizeMultiplier={1.3} style={styles.chainText}>
+      <Text testID="harvest-chain" accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.3} style={styles.chainText}>
         Chain ×{chain.chain}
       </Text>
     </View>
@@ -323,9 +323,9 @@ export const HarvestGame = ({
   const scene = run ?? opening;
   const step = useMemo(() => (autoplay ? autoStep(autoplay) : stepHarvest), [autoplay]);
   const crate = useMemo(() => crateOn(shownBoard), [shownBoard]);
-  const spots = useSharedValue<Spots>(spotsOf(scene, crate));
+  const spots = useSharedValue<Spots>({});
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     spots.value = spotsOf(scene, crate);
   }, [scene, crate, spots]);
 
@@ -334,10 +334,12 @@ export const HarvestGame = ({
   const drops = run?.drops ?? 0;
   const merges = run?.merges ?? 0;
   const goldens = run?.goldens ?? 0;
-  const heard = useRef({ drops, merges, goldens });
+  const live = run !== null;
+  const heard = useRef<{ drops: number; merges: number; goldens: number } | null>(null);
   useEffect(() => {
     const last = heard.current;
-    heard.current = { drops, merges, goldens };
+    heard.current = live ? { drops, merges, goldens } : null;
+    if (!last) return;
     if (goldens > last.goldens) {
       harvestSound("golden");
       hapticSelect();
@@ -345,14 +347,14 @@ export const HarvestGame = ({
       harvestSound("merge", Math.min(1, 0.6 + 0.1 * (merges - last.merges)));
       hapticSelect();
     } else if (drops > last.drops) harvestSound("drop", 0.7);
-  }, [drops, merges, goldens]);
+  }, [live, drops, merges, goldens]);
 
-  const latest = useLatest({ session, scale, crate, autoplay, harvestDrill, still: !!harvestScene });
+  const latest = useLatest({ session, scale, crate, autoplay, harvestDrill, opening, still: !!harvestScene });
 
   const start = () => {
-    const { session: current, autoplay: auto, harvestDrill: drill, still } = latest.current;
+    const { session: current, autoplay: auto, harvestDrill: drill, opening: shown, still } = latest.current;
     if (still) return;
-    current.begin(drill ? drillHarvest(drill) : newHarvest(newSeed()), auto !== undefined || drill === "full");
+    current.begin(drill ? drillHarvest(drill) : { ...newHarvest(newSeed()), hold: shown.hold, next: shown.next }, auto !== undefined || drill === "full");
   };
 
   const [responder] = useState(() => {
@@ -363,6 +365,7 @@ export const HarvestGame = ({
       onPanResponderGrant: () => {
         const { session: current } = latest.current;
         drag.from = current.run?.aim ?? HARVEST.crate.width / 2;
+        current.setRun((state) => (state?.dropAsked ? { ...state, dropAsked: false } : state));
       },
       onPanResponderMove: (_event, gesture) => {
         const { session: current, scale: s, crate: box, autoplay: auto } = latest.current;
@@ -380,15 +383,18 @@ export const HarvestGame = ({
     });
   });
 
+  const arrows = useRef({ left: false, right: false });
   useWebKeys(
     (key, down, event) => {
       const current = latest.current.session;
       const playing = current.phase === "playing" && latest.current.autoplay === undefined;
       if (LEFT_KEYS.has(key) || RIGHT_KEYS.has(key)) {
         event.preventDefault();
+        if (LEFT_KEYS.has(key)) arrows.current.left = down;
+        else arrows.current.right = down;
         if (!playing) return;
-        const dir = LEFT_KEYS.has(key) ? -1 : 1;
-        current.setRun((state) => state && (down ? steerTo(state, dir) : state.steer === dir ? steerTo(state, 0) : state));
+        const dir = (arrows.current.right ? 1 : 0) - (arrows.current.left ? 1 : 0);
+        current.setRun((state) => state && steerTo(state, dir));
         return;
       }
       if (!DROP_KEYS.has(key)) return;
@@ -399,7 +405,10 @@ export const HarvestGame = ({
         if (key === " " && current.canRestartByKey()) current.restart();
       } else if (playing) current.setRun((state) => state && askDrop(state));
     },
-    () => latest.current.session.setRun((state) => state && steerTo(state, 0)),
+    () => {
+      arrows.current = { left: false, right: false };
+      latest.current.session.setRun((state) => state && steerTo(state, 0));
+    },
     active && !session.paused
   );
 

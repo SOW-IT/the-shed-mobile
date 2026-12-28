@@ -17,7 +17,8 @@ appId: au.org.sow.theshed
     waitToSettleTimeoutMs: 100
 - extendedWaitUntil:
     visible:
-      id: harvest-held
+      id: harvest-piece
+      index: 1
     timeout: 10000
 - assertNotVisible: "Tap to start"
 - tapOn:
@@ -69,27 +70,31 @@ appId: au.org.sow.theshed
 - tapOn:
     point: "50%, 70%"
     waitToSettleTimeoutMs: 100
-- repeat:
-    times: 80
-    while:
-      notVisible:
-        id: game-over-back
-    commands:
-      - tapOn:
-          point: "50%, 70%"
-          optional: true
-          waitToSettleTimeoutMs: 100
+- tapOn:
+    point: "50%, 70%"
+    waitToSettleTimeoutMs: 100
+- tapOn:
+    point: "50%, 70%"
+    waitToSettleTimeoutMs: 100
+- extendedWaitUntil:
+    visible:
+      id: harvest-too-full
+    timeout: 15000
+- takeScreenshot: "${OUT}/check-harvest-too-full"
 - extendedWaitUntil:
     visible:
       id: game-over-detail
     timeout: 30000
 - assertVisible: "The crate overflowed.*"
 - takeScreenshot: "${OUT}/check-harvest-game-over"
+- copyTextFrom:
+    id: game-final-score
 - tapOn: "Go back"
 - openLink: "theshedmobile://games/leaderboard?game=harvest"
 - extendedWaitUntil:
     visible:
       id: leaderboard-mine-score
+      text: ${maestro.copiedText}
     timeout: 60000
 - takeScreenshot: "${OUT}/check-harvest-leaderboard"
 - openLink: "theshedmobile://games"

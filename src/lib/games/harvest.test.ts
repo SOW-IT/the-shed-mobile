@@ -357,6 +357,22 @@ describe("previews and drills", () => {
     expect(later.merges).toBe(0);
   });
 
+  test("the over drill ends after two drops in the middle, with the point of their merge", () => {
+    let s = drillHarvest("over");
+    s = askDrop(s);
+    s = askDrop(s);
+    s = run(s, 4);
+    expect(s.over).toBe(true);
+    expect(s.score).toBe(1);
+    expect(s.score).toBeLessThanOrEqual(100 + SCORE_LIMITS[2].harvest.perSecond * s.time);
+  });
+
+  test("the ladder lights the five that are dealt, and a size once it's grown", () => {
+    expect(newHarvest(1).biggest).toBe(HARVEST.deal.length - 1);
+    const grown = run(withPieces([piece(1, 4, 100, 39), piece(2, 4, 178.5, 39)]), 1);
+    expect(grown.biggest).toBe(5);
+  });
+
   test("the merge drill deals two radishes, and every preview is a still moment", () => {
     expect(drillHarvest("merge")).toMatchObject({ hold: 2, next: 2, pieces: [] });
     expect(drillHarvest("full").pieces.length).toBeGreaterThanOrEqual(50);

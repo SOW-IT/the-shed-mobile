@@ -88,7 +88,7 @@ export const newHarvest = (seed: number): HarvestState => {
     dropped: 0,
     merges: 0,
     goldens: 0,
-    biggest: Math.max(hold, next),
+    biggest: HARVEST.deal.length - 1,
   };
 };
 
@@ -112,7 +112,6 @@ const dropNow = (state: HarvestState) => {
   state.hold = state.next;
   state.next = deal(rng);
   state.seed = rng.seed;
-  state.biggest = Math.max(state.biggest, state.next);
   state.aim = clampAim(state.aim, state.hold);
   state.readyAt = state.time + HARVEST.cooldown;
   state.dropAsked = false;

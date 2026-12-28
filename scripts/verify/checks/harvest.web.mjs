@@ -94,17 +94,18 @@ await run("play", { viewport: { width: 390, height: 844 } }, async (page) => {
   await page.keyboard.down("ArrowRight");
   await until(async () => (await heldX(page)) > stopped + 80, 3000);
   await page.keyboard.up("ArrowRight");
+  await until(async () => (await id(page, "harvest-guide").count()) > 0, 3000);
   await page.keyboard.press(" ");
   await until(async () => (await pieces(page)) === 2, 3000);
   await page.getByRole("button", { name: "Back to the games" }).click();
   await expect(page, "leaving a run asks first", seen(page.getByText("Leave this game?").first()));
   const held = await pieceSpots(page);
-  await pause(700);
-  await expect(page, "the crate holds still while the dialog is up", JSON.stringify(await pieceSpots(page)) === JSON.stringify(held));
+  await pause(500);
+  await expect(page, "a falling piece hangs still while the dialog is up", JSON.stringify(await pieceSpots(page)) === JSON.stringify(held));
   await page.screenshot({ path: `${OUT}/harvest-paused.png` });
   await page.getByText("Continue", { exact: true }).first().click();
   await page.getByText("Leave this game?").first().waitFor({ state: "hidden" });
-  await expect(page, "the run carries on after Continue", until(async () => (await pieces(page)) === 2, 3000));
+  await expect(page, "it falls on after Continue", until(async () => JSON.stringify(await pieceSpots(page)) !== JSON.stringify(held), 3000));
 
   const area = await id(page, "game-play-area").boundingBox();
   await page.mouse.move(area.x + area.width / 2, area.y + area.height * 0.7);
@@ -136,14 +137,14 @@ await run("over", { viewport: { width: 390, height: 844 } }, async (page) => {
   await startByKey(page);
   let warned = false;
   let tooFull = false;
-  for (let i = 0; i < 80 && !(await id(page, "game-over").isVisible()); i++) {
-    await page.keyboard.press(" ");
-    const deadline = Date.now() + 600;
-    while (Date.now() < deadline && !(await id(page, "game-over").isVisible())) {
-      warned ||= await id(page, "harvest-line-danger").isVisible();
-      tooFull ||= (await id(page, "harvest-too-full").isVisible()) && (await id(page, "harvest-overflowing").isVisible());
-      await pause(40);
-    }
+  await page.keyboard.press(" ");
+  await page.keyboard.press(" ");
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline && !(await id(page, "game-over").isVisible())) {
+    warned ||= await id(page, "harvest-line-danger").isVisible();
+    tooFull ||= (await id(page, "harvest-too-full").isVisible()) && (await id(page, "harvest-overflowing").isVisible());
+    if (warned && tooFull) break;
+    await pause(40);
   }
   await id(page, "game-over").waitFor({ timeout: TIMEOUT_MS });
   await expect(page, "the line turned red before the run ended", warned);
@@ -154,11 +155,11 @@ await run("over", { viewport: { width: 390, height: 844 } }, async (page) => {
   await expect(page, `the card says the crate overflowed (${detail})`, /^The crate overflowed\. (Your biggest was an? [a-z ]+|You made .+)\.$/.test(detail ?? ""));
   const final = Number((await id(page, "game-final-score").textContent()).replace(/,/g, ""));
   await expect(page, "the final score is the run's", final === (await score(page)));
-  await expect(page, `the run scored (${final})`, final > 0);
+  await expect(page, `two blueberries on top merged for the run's one point (${final})`, final === 1);
   await id(page, "game-over-back").getByRole("button", { name: "Go back" }).click();
   await page.goto(`${BASE}/games/leaderboard?game=harvest`);
   const mine = id(page, "leaderboard-mine-score");
-  await expect(page, "the score reached the leaderboard", until(async () => (await mine.isVisible()) && Number((await mine.textContent()).replace(/,/g, "")) >= final, 30_000));
+  await expect(page, "the score reached the leaderboard", until(async () => (await mine.isVisible()) && Number((await mine.textContent()).replace(/,/g, "")) === final, 30_000));
   await page.screenshot({ path: `${OUT}/harvest-leaderboard.png` });
 });
 

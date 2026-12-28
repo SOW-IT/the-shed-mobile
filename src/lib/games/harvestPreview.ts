@@ -47,41 +47,17 @@ const fullCrate = (count: number, seed: number, top = HARVEST.crate.line - 30): 
   return settle(pieces, 1).filter((p) => p.y + p.r <= top);
 };
 
-const LADDER_PILE: readonly (readonly [number, number])[] = [
-  [9, 80],
-  [8, 269],
-  [7, 175],
-  [6, 62],
-  [5, 290],
-  [4, 160],
-  [3, 230],
-  [2, 110],
-  [1, 300],
-  [0, 40],
-  [4, 300],
-  [3, 60],
-  [2, 250],
-  [1, 130],
-  [0, 200],
-  [3, 170],
-  [1, 30],
-  [2, 320],
-  [4, 90],
-  [0, 280],
-  [3, 310],
-  [1, 200],
-  [0, 120],
-];
+const COLUMN = [7, 6, 5, 4];
 
-const ladderPile = (): Piece[] => {
-  let pieces: Piece[] = [];
-  for (const [kind, x] of LADDER_PILE) {
-    const y = pieces.reduce((high, p) => Math.max(high, p.y + p.r), 0) + radiusOf(kind) + 2;
-    pieces = settle([...pieces, { id: pieces.length + 1, kind, x, y, vx: 0, vy: 0, r: radiusOf(kind), angle: 0, spin: 0, landed: true }], 1.5);
-    const last = pieces.length - 1;
-    if (touchingKinds(pieces, last).has(kind)) pieces = settle(pieces.slice(0, last), 1);
-  }
-  return pieces;
+const column = (): Piece[] => {
+  let floor = 0;
+  return COLUMN.map((kind, i) => {
+    const r = radiusOf(kind);
+    floor += r;
+    const piece = { id: i + 1, kind, x: W / 2, y: floor, vx: 0, vy: 0, r, angle: 0, spin: 0, landed: true };
+    floor += r;
+    return piece;
+  });
 };
 
 const playedFor = (seed: number, seconds: number) => {
@@ -117,5 +93,5 @@ export const previewHarvest = (name: HarvestPreview): HarvestState => {
 export const drillHarvest = (name: HarvestDrill): HarvestState => {
   if (name === "merge") return { ...newHarvest(21), hold: 2, next: 2 };
   if (name === "full") return withPile(fullCrate(72, 9), { hold: 2, next: 0 });
-  return withPile(ladderPile(), { hold: 3, next: 3 });
+  return withPile(column(), { hold: 0, next: 0 });
 };
