@@ -9,7 +9,7 @@
 // the whole of the Plains' rules into the file every web page loads first.
 import { FIELD_PLACES, OBSTACLES, PORTAL_RADIUS, PORTALS, SEATS, SIGNPOST, type Place } from "../../shared/world";
 import { FOUNTAIN } from "../../shared/plainsFountain";
-import type { Camera, Vec3 } from "./camera";
+import type { Camera, ScreenPoint, Vec3 } from "./camera";
 import { garden, places, shade } from "./palette";
 
 type Pt = { x: number; y: number };
@@ -150,11 +150,19 @@ export class Builder {
   }
 
   face(corners: Vec3[], fill: string) {
-    this.prims.push({ kind: "quad", key: this.key(), pts: corners.map((corner) => this.cam.project(corner)), fill });
+    this.seenFace(corners.map((corner) => this.cam.project(corner)), fill);
+  }
+
+  seenFace(pts: ScreenPoint[], fill: string) {
+    this.prims.push({ kind: "quad", key: this.key(), pts, fill });
   }
 
   line(a: Vec3, b: Vec3, width: number, colour: string) {
-    this.prims.push({ kind: "line", key: this.key(), a: this.cam.project(a), b: this.cam.project(b), width, colour });
+    this.seenLine(this.cam.project(a), this.cam.project(b), width, colour);
+  }
+
+  seenLine(a: ScreenPoint, b: ScreenPoint, width: number, colour: string) {
+    this.prims.push({ kind: "line", key: this.key(), a, b, width, colour });
   }
 
   /**

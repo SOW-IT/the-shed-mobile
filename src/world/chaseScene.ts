@@ -7,7 +7,7 @@
 // run's state; anything nearer the camera than NEAR is cut off rather than
 // drawn inside out.
 
-import type { Camera, Vec3 } from "./camera";
+import type { Camera, ScreenPoint, Vec3 } from "./camera";
 import { Builder, type Prim } from "./gardenScene";
 import { chase as cc, garden, mix, shade } from "./palette";
 import {
@@ -71,7 +71,6 @@ type ChaseCamera = Camera & { forward: Vec3; right: Vec3 };
 type Frame = Pick<Segment, "x" | "z" | "heading">;
 
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (a: Vec3): Vec3 => {
   const l = Math.hypot(a[0], a[1], a[2]);
@@ -85,22 +84,27 @@ export const lookAt = (width: number, height: number, eye: Vec3, target: Vec3, f
   const forward = norm(sub(target, eye));
   const right = norm(cross(forward, [0, 1, 0]));
   const up = cross(right, forward);
+  const eyeX = eye[0], eyeY = eye[1], eyeZ = eye[2];
+  const forwardX = forward[0], forwardY = forward[1], forwardZ = forward[2];
+  const rightX = right[0], rightY = right[1], rightZ = right[2];
+  const upX = up[0], upY = up[1], upZ = up[2];
+  const middleX = width / 2, middleY = height / 2;
   const project = (p: Vec3) => {
-    const x = p[0] - eye[0];
-    const y = p[1] - eye[1];
-    const z = p[2] - eye[2];
-    const depth = x * forward[0] + y * forward[1] + z * forward[2];
-    const scale = focal / Math.max(1e-3, depth);
-    return { x: width / 2 + (x * right[0] + y * right[1] + z * right[2]) * scale, y: height / 2 - (x * up[0] + y * up[1] + z * up[2]) * scale, depth, scale };
+    const x = p[0] - eyeX;
+    const y = p[1] - eyeY;
+    const z = p[2] - eyeZ;
+    const depth = x * forwardX + y * forwardY + z * forwardZ;
+    const scale = focal / (depth > 1e-3 ? depth : 1e-3);
+    return { x: middleX + (x * rightX + y * rightY + z * rightZ) * scale, y: middleY - (x * upX + y * upY + z * upZ) * scale, depth, scale };
   };
   return { width, height, eye, forward, right, project, ground: () => null };
 };
 
 /** A point on a frame: `s` along it, `lat` to its right, `y` up. */
 const at = (frame: Frame, s: number, lat: number, y = 0): Vec3 => {
-  const [dx, dz] = headingDir(frame.heading);
-  const [rx, rz] = headingRight(frame.heading);
-  return [frame.x + dx * s + rx * lat, y, frame.z + dz * s + rz * lat];
+  const dir = headingDir(frame.heading);
+  const right = headingRight(frame.heading);
+  return [frame.x + dir[0] * s + right[0] * lat, y, frame.z + dir[1] * s + right[1] * lat];
 };
 
 type Pt2 = { x: number; y: number };
@@ -124,19 +128,18 @@ const lapOver = (a: Pt2, c: Pt2, away: Pt2): [Pt2, Pt2] => {
  * shape; it goes on the board as quads (the only flat shape there is), the
  * later one lapping a pixel over the first so no seam shows between them.
  */
-const clippedFace = (b: Builder, cam: ChaseCamera, points: Vec3[], fill: string) => {
-  const depth = (p: Vec3) => dot(sub(p, cam.eye), cam.forward);
+const clippedFace = (b: Builder, cam: ChaseCamera, points: Vec3[], fill: string, seen: ScreenPoint[] = points.map((p) => cam.project(p))) => {
   // Most faces lie entirely in front. Skip the clipping list and its
   // intersections in that case, and keep the original vertex order.
-  if (points.every((p) => depth(p) >= NEAR)) {
-    b.face(points, fill);
+  if (seen.every((p) => p.depth >= NEAR)) {
+    b.seenFace(seen, fill);
     return;
   }
   const kept: Vec3[] = [];
   points.forEach((p, i) => {
     const q = points[(i + 1) % points.length];
-    const dp = depth(p) - NEAR;
-    const dq = depth(q) - NEAR;
+    const dp = seen[i].depth - NEAR;
+    const dq = seen[(i + 1) % points.length].depth - NEAR;
     if (dp >= 0) kept.push(p);
     if (dp >= 0 !== dq >= 0) {
       const t = dp / (dp - dq);
@@ -173,8 +176,9 @@ const patch = (b: Builder, cam: ChaseCamera, points: Vec3[], fill: string) => cl
 
 /** A line between two points, drawn only when both are in front of the camera. */
 const stroke = (b: Builder, cam: ChaseCamera, a: Vec3, c: Vec3, units: number, colour: string) => {
-  if (!inFront(cam, [a, c])) return;
-  b.line(a, c, Math.min(MAX_INK + 1, Math.max(1, units * cam.project(a).scale)), colour);
+  const from = cam.project(a);
+  const to = cam.project(c);
+  if (from.depth > NEAR && to.depth > NEAR) b.seenLine(from, to, Math.min(MAX_INK + 1, Math.max(1, units * from.scale)), colour);
 };
 
 /** How high the thing you slide under stands: far above any jump (CHASE.jumpSpeed), so the only way is under. */
@@ -223,16 +227,19 @@ const prism = (
   const lo = s0;
   const hi = s1;
   // A box shares one basis and eight corners across its sides and lid.
-  const [dx, dz] = headingDir(frame.heading);
-  const [rx, rz] = headingRight(frame.heading);
+  const dir = headingDir(frame.heading);
+  const right = headingRight(frame.heading);
+  const dx = dir[0], dz = dir[1], rx = right[0], rz = right[1];
   const p = (s: number, lat: number, y: number): Vec3 =>
     [frame.x + dx * s + rx * lat, y, frame.z + dz * s + rz * lat];
   const top = [p(lo, lat0, y1), p(hi, lat0, y1), p(hi, lat1, y1), p(lo, lat1, y1)];
   const base = [p(lo, lat0, y0), p(hi, lat0, y0), p(hi, lat1, y0), p(lo, lat1, y0)];
-  const behind = (v: Vec3) => dot(sub(v, cam.eye), cam.forward) < NEAR;
-  if (top.every(behind) && base.every(behind)) return;
+  const seenTop = top.map((v) => cam.project(v));
+  const seenBase = base.map((v) => cam.project(v));
+  const behind = (v: ScreenPoint) => v.depth < NEAR;
+  if (seenTop.every(behind) && seenBase.every(behind)) return;
   const side = (i: number, j: number, tone: number) =>
-    clippedFace(b, cam, [top[i], top[j], base[j], base[i]], shade(fill, tone));
+    clippedFace(b, cam, [top[i], top[j], base[j], base[i]], shade(fill, tone), [seenTop[i], seenTop[j], seenBase[j], seenBase[i]]);
   const along = (v: Vec3) => dx * (cam.eye[0] - v[0]) + dz * (cam.eye[2] - v[2]);
   const across = (v: Vec3) => rx * (cam.eye[0] - v[0]) + rz * (cam.eye[2] - v[2]);
   if (capLo && along(top[0]) < 0) side(0, 3, 0);
@@ -240,10 +247,10 @@ const prism = (
   if (across(top[2]) > 0) side(3, 2, -0.08);
   if (across(top[0]) < 0) side(1, 0, -0.14);
   if (cam.eye[1] > y1) {
-    clippedFace(b, cam, top, shade(fill, 0.18));
-    if (ink > 0 && inFront(cam, top)) {
+    clippedFace(b, cam, top, shade(fill, 0.18), seenTop);
+    if (ink > 0 && seenTop.every((v) => v.depth > NEAR)) {
       const width = Math.min(MAX_INK, Math.max(1, ink * cam.project(p((lo + hi) / 2, (lat0 + lat1) / 2, y1)).scale));
-      for (let i = 0; i < 4; i++) b.line(top[i], top[(i + 1) % 4], width, garden.ink);
+      for (let i = 0; i < 4; i++) b.seenLine(seenTop[i], seenTop[(i + 1) % 4], width, garden.ink);
     }
   }
 };
