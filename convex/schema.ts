@@ -137,7 +137,9 @@ export default defineSchema({
     division: v.string(),
     headEmail: v.optional(v.string()),
     colour: v.optional(v.string()),
-  }).index("by_year_and_name", ["year", "name"]),
+  })
+    .index("by_year_and_name", ["year", "name"])
+    .index("by_year_and_headEmail", ["year", "headEmail"]),
 
   universities: defineTable({
     year: v.number(),
@@ -1086,7 +1088,9 @@ export default defineSchema({
     detail: v.optional(v.string()),
   })
     .index("by_request", ["requestId"])
-    .index("by_actor", ["actorEmail"]),
+    // eslint-disable-next-line @convex-dev/no-duplicate-indexes -- reviewedHistory pages and the year probe range by_actor in creation order; by_actor_and_action orders by action first
+    .index("by_actor", ["actorEmail"])
+    .index("by_actor_and_action", ["actorEmail", "action"]),
 
   requests: defineTable({
     requesterEmail: v.string(),
