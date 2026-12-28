@@ -17,8 +17,7 @@ appId: au.org.sow.theshed
     waitToSettleTimeoutMs: 100
 - extendedWaitUntil:
     visible:
-      id: harvest-piece
-      index: 1
+      id: harvest-held
     timeout: 10000
 - assertNotVisible: "Tap to start"
 - tapOn:
@@ -50,7 +49,8 @@ appId: au.org.sow.theshed
     waitToSettleTimeoutMs: 100
 - extendedWaitUntil:
     visible:
-      id: harvest-held
+      id: harvest-piece
+      index: 1
     timeout: 10000
 - tapOn:
     text: "Back to the games"
