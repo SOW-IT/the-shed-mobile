@@ -51,13 +51,14 @@ const COLUMN = [7, 6, 5, 4];
 
 const column = (): Piece[] => {
   let floor = 0;
-  return COLUMN.map((kind, i) => {
+  const pieces = COLUMN.map((kind, i) => {
     const r = radiusOf(kind);
     floor += r;
     const piece = { id: i + 1, kind, x: W / 2, y: floor, vx: 0, vy: 0, r, angle: 0, spin: 0, landed: true };
     floor += r;
     return piece;
   });
+  return [...pieces, { id: pieces.length + 1, kind: 0, x: W / 2, y: floor + radiusOf(0) + 2, vx: 0, vy: 0, r: radiusOf(0), angle: 0, spin: 0, landed: false }];
 };
 
 const playedFor = (seed: number, seconds: number) => {

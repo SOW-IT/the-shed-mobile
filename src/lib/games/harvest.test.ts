@@ -342,7 +342,7 @@ describe("score limits", () => {
 });
 
 describe("previews and drills", () => {
-  test("the over drill starts on a tall pile with nothing that can merge and nothing over the line", () => {
+  test("the over drill is a column where nothing can merge, with a blueberry about to land on top, so it ends by itself", () => {
     const s = drillHarvest("over");
     const { pieces } = s;
     for (let i = 0; i < pieces.length; i++) {
@@ -352,9 +352,10 @@ describe("previews and drills", () => {
       }
     }
     expect(warning(s)).toBe("near");
-    const later = run(s, 3);
-    expect(later.over).toBe(false);
-    expect(later.merges).toBe(0);
+    const alone = run(s, 3);
+    expect(alone.over).toBe(true);
+    expect(alone.merges).toBe(0);
+    expect(alone.score).toBe(0);
   });
 
   test("the over drill ends after two drops in the middle, with the point of their merge", () => {
