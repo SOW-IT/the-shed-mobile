@@ -10,6 +10,8 @@ import {
   isDoublesDrill,
   isFlappyPreview,
   isGliderPreview,
+  isHarvestDrill,
+  isHarvestPreview,
   isHopPreview,
   isPatternKind,
   isShooterPreview,
@@ -65,6 +67,9 @@ export default function GameScreen() {
   // And Snakes (?preview=long).
   const snakesScene = testBuild && game === "snakes" && preview && isSnakesPreview(preview) ? preview : undefined;
   const doublesDrill = testBuild && game === "doubles" && drill && isDoublesDrill(drill) ? drill : undefined;
+  const harvestScene = testBuild && game === "harvest" && preview && isHarvestPreview(preview) ? preview : undefined;
+  const harvestDrill = testBuild && game === "harvest" && drill && isHarvestDrill(drill) ? drill : undefined;
+  const harvestMeter = testBuild && game === "harvest" && meter === "1";
   const gnomeSlow = testBuild && game === "gnome" && drill === "slow";
   const gnomeScene = testBuild && game === "gnome" && preview && isGnomePreview(preview) ? preview : undefined;
   const startScore = testBuild ? practiceStart(start) : undefined;
@@ -150,6 +155,9 @@ export default function GameScreen() {
       slicerWave={slicerWave}
       snakesScene={snakesScene}
       doublesDrill={doublesDrill}
+      harvestScene={harvestScene}
+      harvestDrill={harvestDrill}
+      harvestMeter={harvestMeter}
       autoplay={autoplayTo}
       chaseDrill={chaseDrill}
       chaseMeter={chaseMeter}

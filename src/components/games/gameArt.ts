@@ -1,3 +1,4 @@
+import { prefetchHarvestArt } from "./harvestArt";
 import { prefetchGnomeArt } from "./gnomeArt";
 
 /**
@@ -16,5 +17,6 @@ const ART: (() => Promise<unknown>)[] = [
 /** Starts loading it all. Nothing waits for it, and one that fails is asked for again when its game opens. */
 export const preloadGameArt = () => {
   for (const load of ART) load().catch(() => undefined);
+  prefetchHarvestArt().catch(() => undefined);
   prefetchGnomeArt().catch(() => undefined);
 };

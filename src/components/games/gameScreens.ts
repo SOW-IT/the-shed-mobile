@@ -6,7 +6,7 @@ import type { GliderPreview } from "@/lib/games/glider";
 import type { HopPreview } from "@/lib/games/hop";
 import type { ChasePreview } from "@/lib/games/chase";
 import type { CrossingPreview } from "@/lib/games/crossing";
-import type { FlappyPreview, ShooterPreview } from "@/lib/games/previewNames";
+import type { FlappyPreview, HarvestDrill, HarvestPreview, ShooterPreview } from "@/lib/games/previewNames";
 import type { SlicerPreview } from "@/lib/games/slicer";
 import type { SnakesPreview } from "@/lib/games/snakes";
 import type { DoublesDrill } from "@/lib/games/doubles";
@@ -18,6 +18,7 @@ import { DoublesGame } from "./DoublesGame";
 import { FlappyGame } from "./FlappyGame";
 import { GnomeGame } from "./GnomeGame";
 import { GliderGame } from "./GliderGame";
+import { HarvestGame } from "./HarvestGame";
 import { HopGame } from "./HopGame";
 import { RunnerGame } from "./RunnerGame";
 import { ShooterGame } from "./ShooterGame";
@@ -58,6 +59,9 @@ type GameScreenProps = {
   /** Test builds only: a still moment of a Snakes run. */
   snakesScene?: SnakesPreview;
   doublesDrill?: DoublesDrill;
+  harvestScene?: HarvestPreview;
+  harvestDrill?: HarvestDrill;
+  harvestMeter?: boolean;
   /** Test builds only: a practice run that plays itself to this score, then ends (Shooter, Hop, Garden Dash, Crossing, Slicer, Snakes and Stack). */
   autoplay?: number;
   /**
@@ -91,5 +95,6 @@ export const GAME_SCREENS: Record<GameId, ComponentType<GameScreenProps>> = {
   doubles: DoublesGame,
   stack: StackGame,
   beat: BeatGame,
+  harvest: HarvestGame,
   gnome: GnomeGame,
 };
