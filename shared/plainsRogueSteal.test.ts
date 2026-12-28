@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { addFighter, advance, askCast, maxHp, newField, newFighter, type Field, type FieldEvent } from "./plains";
-import { castAs, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobSkillNumbers, jobSkillRow, STEAL_CAP, stealOf, type JobSkillId, type LearnedJobSkills } from "./plainsJobs";
+import { castAs, JOB_SKILL_MAX, JOB_SKILL_TABLE, jobSkillNumbers, jobSkillRow, stealCapOf, stealOf, type JobSkillId, type LearnedJobSkills } from "./plainsJobs";
 import { MASTERIES } from "./plainsMasteries";
 
 const T0 = 1_000_000;
@@ -27,23 +27,24 @@ const lunge = (field: Field) => {
 };
 
 describe("the Rogue's stab line heals", () => {
-  test("Twin Stab, Triple Stab and Flurry heal 8%, 10% and 12% of what they deal, and nothing else of the Rogue's does", () => {
+  test("Twin Stab, Triple Stab and Flurry heal 8%, 10% and 12% of what they deal, up to 3%, 3.5% and 4% of max HP a use, and nothing else of the Rogue's does", () => {
     expect([stealOf("twinstab"), stealOf("triplestab"), stealOf("flurry")]).toEqual([0.08, 0.1, 0.12]);
-    expect(STEAL_CAP).toBe(0.04);
+    expect([stealCapOf("twinstab"), stealCapOf("triplestab"), stealCapOf("flurry")]).toEqual([0.03, 0.035, 0.04]);
     const others = (Object.keys(JOB_SKILL_TABLE) as JobSkillId[]).filter((id) => !["twinstab", "triplestab", "flurry"].includes(id));
-    for (const id of others) expect(stealOf(id), id).toBe(0);
-    expect(stealOf(undefined)).toBe(0);
+    for (const id of others) expect([stealOf(id), stealCapOf(id)], id).toEqual([0, 0]);
+    expect([stealOf(undefined), stealCapOf(undefined)]).toEqual([0, 0]);
     expect(stealOf("pierce")).toBe(0);
   });
 
   test("each says so: its blurb, and its line on the Moves card", () => {
     for (const id of ["twinstab", "triplestab", "flurry"] as const) expect(jobSkillRow(id).blurb).toContain("Its stabs heal you for a share of the damage they deal.");
-    expect(jobSkillNumbers("twinstab", 1)).toMatch(/^2 x \d+% damage, heals you 8% of it, up to 4% of your max HP, [\d.]+ s cooldown$/);
-    expect(jobSkillNumbers("flurry", 5)).toMatch(/^5 x \d+% damage, heals you 12% of it, up to 4% of your max HP, [\d.]+ s cooldown$/);
+    expect(jobSkillNumbers("twinstab", 1)).toMatch(/^2 x \d+% damage, heals you 8% of it, up to 3% of your max HP a use, [\d.]+ s cooldown$/);
+    expect(jobSkillNumbers("triplestab", 1)).toMatch(/heals you 10% of it, up to 3\.5% of your max HP a use, /);
+    expect(jobSkillNumbers("flurry", 5)).toMatch(/^5 x \d+% damage, heals you 12% of it, up to 4% of your max HP a use, [\d.]+ s cooldown$/);
     expect(jobSkillNumbers("backstab", 5)).not.toContain("heals");
   });
 
-  test("a Flurry heals as it lands, up to 4% of the Rogue's max HP a use, each heal shown as any heal is", () => {
+  test("a Flurry heals as it lands, up to its cap of the Rogue's max HP a use, each heal shown as any heal is", () => {
     const field = rogue(FLURRY);
     field.fighters.me.hp = 1;
     expect(castAs(field.fighters.me, "twinstab")).toBe("flurry");
@@ -53,8 +54,8 @@ describe("the Rogue's stab line heals", () => {
     expect(events.filter((e) => e.kind === "hit" && e.skill === "flurry").length).toBeGreaterThan(1);
     expect(healed.length).toBeGreaterThan(0);
     expect(healed.every((e) => e.by === "me" && e.rest === undefined)).toBe(true);
-    expect(healed.reduce((sum, e) => sum + e.healed, 0)).toBe(Math.round(top * STEAL_CAP));
-    expect(field.fighters.me.hp).toBe(1 + Math.round(top * STEAL_CAP));
+    expect(healed.reduce((sum, e) => sum + e.healed, 0)).toBe(Math.round(top * stealCapOf("flurry")));
+    expect(field.fighters.me.hp).toBe(1 + Math.round(top * stealCapOf("flurry")));
   });
 
   test("the next use has a cap of its own", () => {
@@ -64,7 +65,7 @@ describe("the Rogue's stab line heals", () => {
     field.fighters.me.readyAt = {};
     run(field, 1000);
     const second = heals(lunge(field));
-    const cap = Math.round(maxHp(75, "rogue") * STEAL_CAP);
+    const cap = Math.round(maxHp(75, "rogue") * stealCapOf("flurry"));
     expect(first.reduce((sum, e) => sum + e.healed, 0)).toBe(cap);
     expect(second.reduce((sum, e) => sum + e.healed, 0)).toBe(cap);
   });
@@ -109,25 +110,31 @@ describe("the Rogue's stab line heals", () => {
     expect(spin.some((e) => e.kind === "hit" && e.skill === "flurry")).toBe(false);
     field.fighters.me.readyAt = {};
     const stabbed = heals(lunge(field));
-    expect(stabbed.reduce((sum, e) => sum + e.healed, 0)).toBe(Math.round(maxHp(75, "rogue") * STEAL_CAP));
+    expect(stabbed.reduce((sum, e) => sum + e.healed, 0)).toBe(Math.round(maxHp(75, "rogue") * stealCapOf("flurry")));
   });
 
   test("a shadow's copy of a stab heals no one", () => {
     const stab = (shadows: boolean) => {
-      const field = rogue([{ id: "twinstab", level: 1 }, ...(shadows ? [{ id: "shadowclone", level: JOB_SKILL_MAX }] : [])], 10);
+      const field = rogue([{ id: "twinstab", level: 1 }, ...(shadows ? ["shadowclone", "twinfang", "shadowdance"].map((id) => ({ id, level: JOB_SKILL_MAX })) : [])], 10);
       field.fighters.me.hp = 1;
       if (shadows) {
         askCast(field, "me", "shadowclone", "cast", null);
-        run(field, 600);
+        run(field, 5000);
         field.fighters.me.readyAt = {};
       }
       return lunge(field);
     };
     const shadowed = stab(true);
     const alone = stab(false);
-    const cap = Math.round(maxHp(10, "rogue") * STEAL_CAP);
-    expect(shadowed.some((e) => e.kind === "hit" && e.skill === "shadowclone")).toBe(true);
+    const cap = Math.round(maxHp(10, "rogue") * stealCapOf("twinstab"));
+    const copies = shadowed.flatMap((e) => (e.kind === "hit" && e.skill === "shadowdance" ? [e.damage] : []));
+    expect(copies.length).toBeGreaterThan(0);
+    expect(Math.round(Math.max(...copies) * stealOf("twinstab"))).toBeGreaterThan(0);
     expect(heals(alone)[0].healed).toBeLessThan(cap);
     expect(heals(shadowed).map((e) => e.healed)).toEqual(heals(alone).map((e) => e.healed));
+    const mine = shadowed.filter((e) => (e.kind === "hit" && e.by === "me") || (e.kind === "heal" && e.fighter === "me"));
+    const healedAfter = mine.flatMap((e, n) => (e.kind === "heal" ? [mine[n - 1]] : []));
+    expect(healedAfter.length).toBeGreaterThan(0);
+    for (const before of healedAfter) expect(before.kind === "hit" ? before.skill : before.kind).toBe("twinstab");
   });
 });

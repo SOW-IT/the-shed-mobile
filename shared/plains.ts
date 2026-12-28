@@ -57,7 +57,7 @@ import {
   type LearnedJobSkills,
 } from "./plainsJobs";
 import { LEECH_EVERY_MS, masteryLeech, masteryMend, masteryPower, MEND_EVERY_MS, MEND_RADIUS, type Mastered } from "./plainsMasteries";
-import { learnedCooldownOf, masteredOf, MELEE_STUN_MS, carryOf, heldPace, spinsWhileHeld, tempestOf, isWarCry, rallyOf, thornsOf, isGreatBlow, isStunRush, isTrampleRun, staggerOf, SURE_SWING_MS, stabCritOf, barbOf, castAs, castPace, CHARGE_BOSS_DAZE, isBackstab, isBladeRing, isDaggerFan, isPrimeSkill, smokeScreenOf, hushMsOf, isFanShot, isPierceSkill, isPinShot, isStarSkill, isTripleArrow, headingFromTo, nailOf, starfall, starfallMarks, stormWall, sureCritOf, chargeDazeMsOf, dazeMsOf, guardOf, heldSwing, isDodgeSkill, isGuardSkill, isHeldSwing, isLungeStab, isRushSkill, isTeleportSkill, jobSplashShare, RUSH_GRACE_MS, shadowStepOf, smokeMsOf, STEAL_CAP, stealOf } from "./plainsJobs";
+import { learnedCooldownOf, masteredOf, MELEE_STUN_MS, carryOf, heldPace, spinsWhileHeld, tempestOf, isWarCry, rallyOf, thornsOf, isGreatBlow, isStunRush, isTrampleRun, staggerOf, SURE_SWING_MS, stabCritOf, barbOf, castAs, castPace, CHARGE_BOSS_DAZE, isBackstab, isBladeRing, isDaggerFan, isPrimeSkill, smokeScreenOf, hushMsOf, isFanShot, isPierceSkill, isPinShot, isStarSkill, isTripleArrow, headingFromTo, nailOf, starfall, starfallMarks, stormWall, sureCritOf, chargeDazeMsOf, dazeMsOf, guardOf, heldSwing, isDodgeSkill, isGuardSkill, isHeldSwing, isLungeStab, isRushSkill, isTeleportSkill, jobSplashShare, RUSH_GRACE_MS, shadowStepOf, smokeMsOf, stealCapOf, stealOf } from "./plainsJobs";
 import { GROUND_AIM_DEAD_ZONE, groundAimOf, groundAimSpot } from "./plainsGroundAim";
 import { BEAM, beamShare, damageCut, GALE, galeShare, isUltimateId, METER_FILL_SECONDS, meterAfter, meterFull, RAGE, ULTIMATES, ultimateLastsMs, VEIL, type UltimateId } from "./plainsUltimates";
 import { afterDrinking, DRINK_GAP_MS, POTIONS, potionsOf, type PotionId, type Potions } from "./plainsPotions";
@@ -5644,7 +5644,7 @@ const stealHit = (f: Fighter, skill: CastSkill | undefined, dealt: number, event
   if (share <= 0 || f.dead || cast === null) return;
   const top = maxHp(f.level, f.job);
   const spent = f.stolen?.at === cast.at ? f.stolen.healed : 0;
-  const healed = Math.min(Math.round(dealt * share), Math.round(top * STEAL_CAP) - spent, top - f.hp);
+  const healed = Math.min(Math.round(dealt * share), Math.round(top * stealCapOf(skill)) - spent, top - f.hp);
   if (healed <= 0) return;
   f.stolen = { at: cast.at, healed: spent + healed };
   f.hp += healed;

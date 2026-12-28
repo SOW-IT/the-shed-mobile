@@ -116,8 +116,8 @@ describe("the numbers Daniel decided (8 Dec; his rank 1 is old rank 1, before ra
     expect(jobSkillRow("triplestab").damage).toEqual([1.1, 0.064444]);
     expect([1, 2, 3, 4, 5].map((rank) => jobDamageShare("triplestab", rank))).toEqual([1.2808, 1.4226, 1.5644, 1.7062, 1.848]);
     expect([1, 2, 3, 4, 5].map((rank) => jobCooldownOf("triplestab", rank))).toEqual([6600, 6400, 6200, 6000, 5900]);
-    expect(jobSkillNumbers("triplestab", 1)).toBe("3 x 128% damage, heals you 10% of it, up to 4% of your max HP, 6.6 s cooldown");
-    expect(jobSkillNumbers("triplestab", 5)).toBe("3 x 185% damage, heals you 10% of it, up to 4% of your max HP, 5.9 s cooldown");
+    expect(jobSkillNumbers("triplestab", 1)).toBe("3 x 128% damage, heals you 10% of it, up to 3.5% of your max HP a use, 6.6 s cooldown");
+    expect(jobSkillNumbers("triplestab", 5)).toBe("3 x 185% damage, heals you 10% of it, up to 3.5% of your max HP a use, 5.9 s cooldown");
   });
 
   test("Backstab: 312% with a 43% critical chance at rank 1 (old rank 2's 284%, with an upgrade's 10%), to 347% and 70% at rank 5, at Twin Stab's rank-5 cooldown", () => {

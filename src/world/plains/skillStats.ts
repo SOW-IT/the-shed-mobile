@@ -64,6 +64,8 @@ import {
   type Job,
   type JobSkillId, learnedCooldownOf, type LearnedJobSkills,
   stealOf,
+  stealCapOf,
+  capPercent,
 } from "../../../shared/plainsJobs";
 import { BEAM, BEAM_TICKS, beamShare, GALE, galeShare, isUltimateId, RAGE, VEIL, type UltimateId } from "../../../shared/plainsUltimates";
 
@@ -226,7 +228,7 @@ const TWO_HITS: readonly JobSkillId[] = ["twinclaw", "doubleshot", "twinstab"];
 const jobSkillStats = (id: JobSkillId, rank: number): Stat[] => {
   const cooldown: Stat = { kind: "cooldown", value: seconds(jobCooldownOf(id, rank)) };
   const reach: Stat[] = jobSkillRow(id).reach && id !== "cleave" ? [{ kind: "reach", value: units(jobReach(id, rank)) }] : [];
-  const steals: Stat[] = stealOf(id) > 0 ? [{ kind: "heal", value: percent(stealOf(id)) }] : [];
+  const steals: Stat[] = stealOf(id) > 0 ? [{ kind: "heal", value: `${capPercent(stealCapOf(id))} HP` }] : [];
   if (id === "groupheal") {
     const full = healCircle(rank, Infinity);
     return [{ kind: "heal", value: `+${full.amount}` }, { kind: "healOthers", value: `+${full.others}` }, { kind: "area", value: units(full.radius) }, cooldown];
