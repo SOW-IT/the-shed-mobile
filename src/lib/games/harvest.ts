@@ -1,5 +1,5 @@
 import { random } from "./random";
-import { chainBonus, GOLDEN, HARVEST, PUMPKIN } from "./harvestTuning";
+import { chainBonus, GOLDEN, HARVEST, PRODUCE, PRODUCE_NAMES, PUMPKIN } from "./harvestTuning";
 
 export type Piece = {
   id: number;
@@ -369,6 +369,14 @@ const topOfPile = (state: HarvestState) => {
 
 export const warning = (state: HarvestState): "calm" | "near" | "danger" =>
   state.danger > 0 ? "danger" : topOfPile(state) > HARVEST.crate.line - HARVEST.danger.warn ? "near" : "calm";
+
+const withArticle = (name: string) => `${/^[AEIOU]/i.test(name) ? "an" : "a"} ${name.toLowerCase()}`;
+
+export const overflowLine = (state: HarvestState) => {
+  if (state.goldens > 0) return `The crate overflowed. You made ${state.goldens === 1 ? "a golden pumpkin" : `${state.goldens} golden pumpkins`}.`;
+  const biggest = state.pieces.reduce((most, p) => Math.max(most, p.kind), 0);
+  return `The crate overflowed. The biggest in it was ${withArticle(PRODUCE_NAMES[PRODUCE[biggest]])}.`;
+};
 
 export const dangerShare = (state: HarvestState) => Math.min(1, state.danger / HARVEST.danger.hold);
 

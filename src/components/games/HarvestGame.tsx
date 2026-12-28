@@ -1,6 +1,6 @@
 import { hapticSelect } from "@/components/ui";
 import { advance, useGameLoop, useWebKeys } from "@/components/games/useGameLoop";
-import { aimAt, askDrop, canDrop, dangerShare, landingY, latestChain, newHarvest, overflowing, radiusOf, stepHarvest, steerTo, warning, type HarvestState, type Pop } from "@/lib/games/harvest";
+import { aimAt, askDrop, canDrop, dangerShare, landingY, latestChain, newHarvest, overflowLine, overflowing, radiusOf, stepHarvest, steerTo, warning, type HarvestState, type Pop } from "@/lib/games/harvest";
 import { autoStep } from "@/lib/games/harvestBot";
 import { drillHarvest, previewHarvest } from "@/lib/games/harvestPreview";
 import { GOLDEN, HARVEST, PRODUCE, PRODUCE_NAMES } from "@/lib/games/harvestTuning";
@@ -289,14 +289,6 @@ const Scene = ({ state, board, waiting, spots }: { state: HarvestState; board: S
   );
 };
 
-const article = (name: string) => (/^[AEIOU]/i.test(name) ? `an ${name.toLowerCase()}` : `a ${name.toLowerCase()}`);
-
-const overLine = (state: HarvestState) => {
-  const biggest = state.pieces.reduce((most, p) => Math.max(most, p.kind), 0);
-  const grew = state.goldens > 0 ? `You made ${state.goldens === 1 ? "a golden pumpkin" : `${state.goldens} golden pumpkins`}.` : `The biggest in it was ${article(PRODUCE_NAMES[PRODUCE[biggest]])}.`;
-  return `The crate overflowed. ${grew}`;
-};
-
 const carryOn = (kept: HarvestState): HarvestState => ({ ...kept, steer: 0, dropAsked: false });
 
 export const HarvestGame = ({
@@ -439,7 +431,7 @@ export const HarvestGame = ({
       stageHandlers={responder.panHandlers}
       startHint={startHintFor("Tap", "press space")}
       hideStartCard={!!harvestScene}
-      overDetail={run?.over ? overLine(run) : null}
+      overDetail={run?.over ? overflowLine(run) : null}
       onExit={onExit}
       guard={guard}
       onLeaderboard={onLeaderboard}

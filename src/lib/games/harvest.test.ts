@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SCORE_LIMITS } from "../../../shared/games";
-import { aimAt, askDrop, canDrop, dangerShare, latestChain, newHarvest, overflowing, radiusOf, settleStep, stepHarvest, steerTo, warning, type HarvestState, type Piece } from "./harvest";
+import { aimAt, askDrop, canDrop, dangerShare, latestChain, newHarvest, overflowLine, overflowing, radiusOf, settleStep, stepHarvest, steerTo, warning, type HarvestState, type Piece } from "./harvest";
 import { drillHarvest, previewHarvest } from "./harvestPreview";
 import { random } from "./random";
 import { chainBonus, GOLDEN, HARVEST, maxHarvestPerSecond, maxHarvestScore, maxPointsPerDrop, PRODUCE, PUMPKIN } from "./harvestTuning";
@@ -365,6 +365,18 @@ describe("previews and drills", () => {
     expect(s.over).toBe(true);
     expect(s.score).toBe(1);
     expect(s.score).toBeLessThanOrEqual(100 + SCORE_LIMITS[2].harvest.perSecond * s.time);
+  });
+
+  test("the game-over line names the biggest piece in the crate, not one that was only dealt, on a drill's pile and on a restored run", () => {
+    const over = run(askDrop(askDrop(drillHarvest("over"))), 4);
+    expect(over.over).toBe(true);
+    expect(overflowLine(over)).toBe("The crate overflowed. The biggest in it was a lettuce.");
+    const small = run(askDrop(aimAt({ ...newHarvest(3), hold: 0 }, 100)), 1);
+    expect(overflowLine(small)).toBe("The crate overflowed. The biggest in it was a blueberry.");
+    const restored = JSON.parse(JSON.stringify(withPieces([piece(1, 1, 60, 20), piece(2, 5, 200, 47), piece(3, 3, 300, 32)]))) as HarvestState;
+    expect(overflowLine(restored)).toBe("The crate overflowed. The biggest in it was an onion.");
+    expect(overflowLine({ ...restored, goldens: 1 })).toBe("The crate overflowed. You made a golden pumpkin.");
+    expect(overflowLine({ ...restored, goldens: 2 })).toBe("The crate overflowed. You made 2 golden pumpkins.");
   });
 
   test("the ladder lights the five that are dealt, and a size once it's grown", () => {
