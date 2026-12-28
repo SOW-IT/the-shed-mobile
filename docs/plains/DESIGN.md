@@ -4193,3 +4193,14 @@ With every area lit an Android update came to 978 files, over the 975 CI allows.
   the spells' glows and the monsters' edges are baked, 12 pictures. No sun, no haze and nothing in the air.
 - **The Metro is not a dark map** (`cave` in `shared/plains.ts`), so a spell glows on the ground and on the monsters, and uncovers
   nothing.
+
+## The Cloudtop's light as built (28 Dec 2026, `feat/plains-light-cloudtop`)
+
+- **One look**, `cloudAfterglow`: the last peach light from the upper left on white cloud, and violet shade. It is day, not dusk: names, levels
+  and warnings are dressed as on an unlit map.
+- **No `own` sky.** The Cloudtop has no fence, and its cloud rises past the line where the baker takes a sky to start, so keeping
+  the painted sky left a hard line across the cloud.
+- **Air** is stardust, few and slow. The stepping stones keep most of their own gold.
+- **Outlined warnings** keep 3 to 1 on the ground, and the map has no bird (`moodLight.test.ts`).
+- **The two pits** are nearly as light as on the unlit map, so a level over one still reads (about 3.2 to 1, against 3.4).
+- 12 pictures, 297 KB.

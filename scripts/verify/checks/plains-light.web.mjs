@@ -48,6 +48,7 @@ const MAPS = [
   { map: "desert2", field: "field-desert-2", dusk: false },
   { map: "desert3", field: "field-desert-3", dusk: true },
   { map: "outpost", field: "field-outpost", dusk: true },
+  { map: "cloudtop", field: "field-cloudtop", dusk: false },
 ];
 
 const UNDERGROUND = [
@@ -78,6 +79,7 @@ const MINIS = [
   { map: "mountains2", name: "Big Wolf", look: "alpine", picture: "wolf" },
   { map: "desert1", name: "Big Scorpion", look: "desert", picture: "scorpion" },
   { map: "desert2", name: "Big Vulture", look: "desert", picture: "vulture" },
+  { map: "cloudtop", name: "Big Cloud Lamb", look: "cloudtop", picture: "cloud-lamb" },
 ];
 /** Shown on a dusk map that has no mini boss of its own (`miniView` in crowdBench.ts). */
 const LONGEST = "Big Horned Mushroom";
