@@ -221,7 +221,7 @@ const eagleCircle = async ({ map, bold }) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 844, height: 390 }, reducedMotion: "no-preference" });
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-plains-dark?unlit=1&scene=bench-dive-${map}&at=600`, { timeout: FIRST_LOAD_MS });
+  await page.goto(`${BASE}/e2e-plains-dark?unlit=1&scene=bench-dive-${map}&at=3600`, { timeout: FIRST_LOAD_MS });
   const circle = page.getByTestId("plains-move-mark-3");
   await circle.waitFor({ state: "attached", timeout: FIRST_LOAD_MS });
   const drawn = await circle.evaluate((ring) => ({ rim: parseFloat(getComputedStyle(ring).borderTopWidth), inside: getComputedStyle(ring).backgroundColor }));
