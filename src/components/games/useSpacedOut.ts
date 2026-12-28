@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 
 export const spacedOut = (first: number, show: (value: number) => void, everyMs: number) => {
   let latest = first;
@@ -30,7 +30,7 @@ export const spacedOut = (first: number, show: (value: number) => void, everyMs:
 export const useSpacedOut = (value: number, everyMs: number) => {
   const [shown, setShown] = useState(value);
   const [spacing] = useState(() => spacedOut(value, setShown, everyMs));
-  useEffect(() => spacing.offer(value), [spacing, value]);
+  useLayoutEffect(() => spacing.offer(value), [spacing, value]);
   useEffect(() => spacing.stop, [spacing]);
   return shown;
 };
