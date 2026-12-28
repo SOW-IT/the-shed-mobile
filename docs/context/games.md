@@ -12,7 +12,7 @@ new hole each day, a nine-hole course and its own results.
 
 **Arcade game**:
 One of the single-player games: Sky Shooter, Mystic Man, Flap, Swoop, Hop,
-Garden Dash, Crossing, Slicer, Snakes, Doubles, Stack and Beat. Each plays without
+Garden Dash, Crossing, Slicer, Snakes, Doubles, Stack, Beat and Whack-a-Gnome. Each plays without
 a connection or an account.
 _Avoid_: mini-game (in copy), level
 
@@ -22,7 +22,8 @@ The cabinet in the World, and the list in Games, that opens the arcade games.
 **Run**:
 One play of an arcade game, from start to game over, ending with a score.
 It pauses when the app stops being in front, and stays paused until the player
-presses Continue; a Doubles run has nothing to pause.
+presses Continue; a Doubles run has nothing to pause. In Whack-a-Gnome a run is
+a **round**, one minute long.
 _Avoid_: game, round, attempt
 
 **Saved board**:
@@ -54,6 +55,26 @@ _Avoid_: save, autosave, resume (in copy)
 A Stack bale dropped square on the one below, so nothing is cut off. It's
 worth twice a plain drop, and every third in a row makes the bale wider again.
 _Avoid_: bullseye, exact drop
+
+**Whack-a-Gnome**:
+The arcade game where Josh K.'s gnomes pop up from twelve holes and pots in a
+garden bed, 3 across and 4 down, for a one-minute round that gets busier and
+faster. `gnome` in ids. Every round has the same pops at the same moments
+(`TIMELINE` in `src/lib/games/gnome.ts`); its seed only picks the holes, so
+every round has the same top score. Like a Beat song, a round isn't kept: it's
+a minute.
+_Avoid_: whack-a-mole (another game's name), level
+
+**Tap time** (Whack-a-Gnome):
+How long a tap took, from the frame a gnome was first drawn to the moment the
+finger landed, by the touch's own clock, so a phone slow to handle the touch
+costs nothing. Within 250 ms is worth 100 points, slower is worth 100 × 250 ÷
+the tap time, down to 10. Under 120 ms is a **guess**: 10 points, and left out
+of the average and quickest tap on the results. A pause starts a gnome's time
+again from when it's drawn after. A sunflower costs 50, an empty hole 15, and
+a tap just after a gnome ducks is "Too late", for nothing. The score never
+goes below 0.
+_Avoid_: reaction time (in copy), speed
 
 **Song**:
 In Beat, one of the World's own tracks with notes to tap, picked on the start

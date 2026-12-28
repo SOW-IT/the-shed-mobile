@@ -369,6 +369,7 @@
         "/games/doubles",
         "/games/flappy",
         "/games/glider",
+        "/games/gnome",
         "/games/golf",
         "/games/guess",
         "/games/hop",
@@ -879,6 +880,7 @@
         "/games/doubles",
         "/games/flappy",
         "/games/glider",
+        "/games/gnome",
         "/games/hop",
         "/games/runner",
         "/games/slicer",
@@ -1021,6 +1023,26 @@
       ],
       "checks": [
         "update-blocker"
+      ]
+    },
+    "games-gnome": {
+      "narrows": [
+        "games"
+      ],
+      "files": [
+        "assets/images/arcade/gnome-*",
+        "src/components/games/GnomeGame.tsx",
+        "src/lib/games/{gnome,gnomePlayers,gnomeTuning}.ts"
+      ],
+      "routes": [
+        "/games/gnome",
+        "/games/gnome?autoplay=600",
+        "/games/gnome?preview=busy",
+        "/games/gnome?preview=start",
+        "/games/leaderboard?game=gnome"
+      ],
+      "checks": [
+        "gnome"
       ]
     }
   },
