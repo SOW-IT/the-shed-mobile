@@ -247,6 +247,7 @@ const Stats = ({ state }: { state: GnomeState }) => {
     { id: "hit", label: "Gnomes hit", value: `${stats.hit} of ${stats.shown}` },
     { id: "average", label: "Average tap", value: msLine(stats.averageMs) },
     { id: "best", label: "Quickest tap", value: msLine(stats.bestMs) },
+    ...(stats.guesses > 0 ? [{ id: "guesses", label: "Guesses, 10 each", value: `${stats.guesses}` }] : []),
   ];
   return (
     <View style={styles.stats}>
@@ -376,7 +377,7 @@ export const GnomeGame = ({
       onLeaderboard={onLeaderboard}
     >
       <Bed state={scene} width={width} height={height} keys={keys && Platform.OS === "web"} onHole={onHole} />
-      {sheet.onLoad ? <Image source={SHEET} fadeDuration={0} onLoad={sheet.onLoad} style={styles.unseen} /> : null}
+      {sheet.onLoad ? <Image source={SHEET} fadeDuration={0} onLoad={sheet.onLoad} style={styles.unseen} /> : <View testID="gnome-ready" pointerEvents="none" style={styles.unseen} />}
     </GameFrame>
   );
 };

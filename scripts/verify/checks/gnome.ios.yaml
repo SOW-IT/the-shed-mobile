@@ -90,6 +90,8 @@ appId: au.org.sow.theshed
     id: gnome-stat-average
     text: "[0-9]+ ms"
 - assertNotVisible: "Practice run. Not saved."
+- copyTextFrom:
+    id: game-final-score
 - takeScreenshot: "${OUT}/check-gnome-over"
 - tapOn: "Go back"
 - extendedWaitUntil:
@@ -100,5 +102,6 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible:
       id: leaderboard-mine-score
+      text: "${maestro.copiedText}"
     timeout: 30000
 - takeScreenshot: "${OUT}/check-gnome-leaderboard"

@@ -210,7 +210,7 @@ describe("tapping", () => {
     const hit = tapHole(state, gnome.hole, gnome.shownAt + 300);
     expect(hit.score).toBe(83);
     expect(hit.marks.at(-1)).toMatchObject({ hole: gnome.hole, points: 83, word: "Quick" });
-    expect(roundStats(hit)).toEqual({ hit: 1, shown: 1, averageMs: 300, bestMs: 300 });
+    expect(roundStats(hit)).toEqual({ hit: 1, shown: 1, guesses: 0, averageMs: 300, bestMs: 300 });
   });
 
   test("a touch handled late still counts from when the finger landed", () => {
@@ -234,7 +234,16 @@ describe("tapping", () => {
     const gnome = firstUp(state, "gnome");
     const guessed = tapHole(state, gnome.hole, gnome.shownAt + 40);
     expect(guessed.score).toBe(GNOME.points.guess);
-    expect(roundStats(guessed)).toEqual({ hit: 1, shown: 1, averageMs: null, bestMs: null });
+    expect(roundStats(guessed)).toEqual({ hit: 1, shown: 1, guesses: 1, averageMs: null, bestMs: null });
+  });
+
+  test("the score adds up: a guess is 10, a timed tap is worth its time, and only timed taps make the average", () => {
+    const crowd = TIMELINE.findIndex((slot, i) => i > 0 && TIMELINE[i - 1].at === slot.at && slot.kind === "gnome" && TIMELINE[i - 1].kind === "gnome");
+    const { state } = runTo(newRound(5), TIMELINE[crowd].at + 0.01);
+    const [fast, slow] = state.showing.filter((item) => item.kind === "gnome" && item.at === TIMELINE[crowd].at).map(drawnAt);
+    const both = tapHole(tapHole({ ...state, score: 0 }, fast.hole, fast.shownAt + 60), slow.hole, slow.shownAt + 290);
+    expect(both.score).toBe(GNOME.points.guess + pointsFor(290));
+    expect(roundStats(both)).toMatchObject({ guesses: 1, averageMs: 290, bestMs: 290 });
   });
 
   test("a gnome can be hit once", () => {
@@ -321,6 +330,14 @@ describe("the clock", () => {
     const straight = tapHole(state, gnome.hole, now + 100).score;
     const back = stepRound(holdClock(state), 0, now + 60_000);
     expect(tapHole(back, gnome.hole, now + 60_100).score).toBeLessThanOrEqual(straight);
+  });
+
+  test("a tap handled after the first frame back, but made before it, keeps the time seen before the pause", () => {
+    const { state, now } = runTo(newRound(42), GNOME.leadIn + 0.2, 10_000);
+    const gnome = firstUp(state, "gnome");
+    const seen = Math.round(now - gnome.shownAt);
+    const back = stepRound(holdClock(state), 0, now + 5_000);
+    expect(tapHole(back, gnome.hole, now + 4_990).marks.at(-1)?.points).toBe(pointsFor(seen));
   });
 
   test("a tap in the moment after Continue, before the next frame, still hits a gnome that was showing", () => {

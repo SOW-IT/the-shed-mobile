@@ -100,6 +100,27 @@ const upFor = (page, holes, ms) =>
     { wanted: holes, after: ms },
     { timeout: 5000, polling: 16 }
   );
+const ripe = (page, after, count = 1, timeout = 20_000) =>
+  page
+    .waitForFunction(
+      ({ age, wanted }) => {
+        const seen = (window.gnomeCheckRipe ??= new WeakMap());
+        const now = performance.now();
+        const up = [...document.querySelectorAll('[data-testid^="gnome-up-"]')].map((el) => {
+          if (!seen.has(el)) seen.set(el, now);
+          return { hole: Number(el.dataset.testid.slice("gnome-up-".length)), since: seen.get(el) };
+        });
+        const aged = up.filter((gnome) => now - gnome.since >= age && now - gnome.since < age + 250);
+        for (const gnome of aged) {
+          const together = aged.filter((other) => Math.abs(other.since - gnome.since) < 20);
+          if (together.length >= wanted) return together.slice(0, wanted).map((other) => other.hole);
+        }
+        return null;
+      },
+      { age: after, wanted: count },
+      { timeout, polling: 16 }
+    )
+    .then((handle) => handle.jsonValue());
 const clockHolds = (page, ms) =>
   page
     .waitForFunction(
@@ -140,8 +161,7 @@ await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
   await page.keyboard.press(" ");
   await expect(page, "space starts the round and its clock", page.waitForFunction(() => document.querySelector('[data-testid="gnome-time"]')?.textContent === "0:59", undefined, { timeout: 5000 }).then(() => true, () => false));
 
-  const [first] = await waitFor(page, "gnome-up-");
-  await upFor(page, [first], 150);
+  const [first] = await ripe(page, 150);
   await tapHole(page, first);
   const hit = await markAt(page, first);
   await expect(page, `a tapped gnome shows its points and a word (${JSON.stringify(hit)})`, hit !== null && /^\+\d+$/.test(hit.points) && number(hit.points) >= 10 && number(hit.points) <= 100 && WORDS.has(hit.word));
@@ -150,9 +170,8 @@ await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
   await page.screenshot({ path: `${OUT}/gnome-hit.png` });
 
   await page.waitForFunction(() => !document.querySelector('[data-testid^="gnome-up-"]'), undefined, { timeout: 5000 }).catch(() => {});
-  const [keyed] = await waitFor(page, "gnome-up-");
   const beforeKey = await score(page);
-  await upFor(page, [keyed], 150);
+  const [keyed] = await ripe(page, 150);
   await page.keyboard.press(HOLE_KEYS[keyed]);
   const keyHit = await markAt(page, keyed);
   await expect(page, `a key hits the gnome in its hole (${JSON.stringify(keyHit)})`, keyHit !== null && /^\+\d+$/.test(keyHit.points));
@@ -187,21 +206,8 @@ await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
   await page.getByText("Leave this game?").first().waitFor({ state: "hidden" });
   await expect(page, "the clock runs again after Continue", page.waitForFunction((was) => document.querySelector('[data-testid="gnome-time"]')?.textContent !== was, held, { timeout: 3000 }).then(() => true, () => false));
 
-  const pair = await page
-    .waitForFunction(
-      () => {
-        const up = [...document.querySelectorAll('[data-testid^="gnome-up-"]')].map((el) => el.dataset.testid);
-        const before = window.gnomeCheckSeen ?? [];
-        window.gnomeCheckSeen = up;
-        const fresh = up.filter((tid) => !before.includes(tid));
-        return fresh.length >= 2 ? fresh.map((tid) => Number(tid.slice("gnome-up-".length))) : null;
-      },
-      undefined,
-      { timeout: 45_000, polling: 16 }
-    )
-    .then((handle) => handle.jsonValue());
   const beforePair = await score(page);
-  await upFor(page, pair.slice(0, 2), 130);
+  const pair = await ripe(page, 130, 2, 45_000);
   const points = await Promise.all(pair.slice(0, 2).map((hole) => holeCentre(page, hole)));
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
@@ -227,9 +233,12 @@ await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
       )
       .then((handle) => handle.jsonValue());
     tapped.clear();
-    for (const tid of next) {
-      tapped.add(tid);
-      await tapHole(page, Number(tid.slice("gnome-up-".length)));
+    const holes = next.map((tid) => Number(tid.slice("gnome-up-".length)));
+    await upFor(page, holes, 280).catch(() => {});
+    const still = new Set(await holding(page, "gnome-up-"));
+    for (const hole of holes) {
+      tapped.add(`gnome-up-${hole}`);
+      if (still.has(hole)) await tapHole(page, hole);
     }
   }
   await id(page, "game-over").waitFor({ timeout: ROUND_MS });
@@ -241,6 +250,7 @@ await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
   await expect(page, `the card counts the gnomes hit (${hitLine})`, /^\d+ of 112$/.test(hitLine ?? "") && number(hitLine.split(" ")[0]) >= 5);
   await expect(page, "the card has the average tap", /^\d+ ms$/.test((await id(page, "gnome-stat-average").textContent()) ?? ""));
   await expect(page, "the card has the quickest tap", /^\d+ ms$/.test((await id(page, "gnome-stat-best").textContent()) ?? ""));
+  await expect(page, "taps after a person's reaction time leave no guesses on the card", !(await id(page, "gnome-stat-guesses").isVisible()));
   const final = number(await id(page, "game-final-score").textContent());
   await expect(page, "the final score is the round's", final === (await score(page)) && final > 0);
   await expect(page, "the round is saved, not a practice", !(await page.getByText("Practice run. Not saved.").first().isVisible()));
@@ -248,6 +258,9 @@ await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
   await expect(page, "the card says the round went on the leaderboard", page.getByText("Saved to the leaderboard.").first().isVisible());
   await id(page, "game-over").getByRole("button", { name: "Leaderboard" }).click();
   await id(page, "leaderboard-mine-score").waitFor({ timeout: 30_000 });
+  await page
+    .waitForFunction((wanted) => Number(document.querySelector('[data-testid="leaderboard-mine-score"]')?.textContent?.replace(/,/g, "")) === wanted, Math.max(before, final), { timeout: 30_000 })
+    .catch(() => {});
   const mine = number(await id(page, "leaderboard-mine-score").textContent());
   await expect(page, `the leaderboard has the round (${mine} for ${final}, best before ${before})`, mine === Math.max(before, final));
   await page.screenshot({ path: `${OUT}/gnome-leaderboard.png` });
@@ -263,8 +276,7 @@ await run("small-dark", { viewport: { width: 375, height: 667 }, colorScheme: "d
   await page.screenshot({ path: `${OUT}/gnome-small-dark-start.png` });
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.press(" ");
-  const [shown] = await waitFor(page, "gnome-up-");
-  await upFor(page, [shown], 120);
+  await ripe(page, 120);
   await page.screenshot({ path: `${OUT}/gnome-small-dark-playing.png` });
 });
 

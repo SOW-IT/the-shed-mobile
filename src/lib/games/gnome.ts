@@ -191,7 +191,7 @@ export const tapHole = (state: GnomeState, hole: number, tapAt: number): GnomeSt
     return { ...withMark(hit, hole, -GNOME.points.sunflower, GNOME.sunflowerWord), sunflowers: state.sunflowers + 1 };
   }
   if (target) {
-    const reaction = Math.max(0, Math.round(target.seenMs + (target.shownAt === null ? 0 : tapAt - target.shownAt)));
+    const reaction = Math.round(target.seenMs + (target.shownAt === null ? 0 : Math.max(0, tapAt - target.shownAt)));
     const guess = reaction < GNOME.reactionMs.guess;
     const points = pointsFor(reaction);
     const word = wordFor(reaction);
@@ -221,11 +221,12 @@ export const autoStep = (target: number) => (state: GnomeState, dt: number, now:
   return next.score >= target ? { ...next, over: true } : next;
 };
 
-type RoundStats = { hit: number; shown: number; averageMs: number | null; bestMs: number | null };
+type RoundStats = { hit: number; shown: number; guesses: number; averageMs: number | null; bestMs: number | null };
 
 export const roundStats = (state: GnomeState): RoundStats => ({
   hit: state.hits,
   shown: state.shown,
+  guesses: state.hits - state.timed,
   averageMs: state.timed > 0 ? Math.round(state.reactionTotal / state.timed) : null,
   bestMs: state.best,
 });
