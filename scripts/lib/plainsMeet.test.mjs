@@ -3,7 +3,20 @@ import { nextOnMeet } from "./plainsMeet.mjs";
 
 const { runnerImport } = await import("vite");
 const { addFighter, advance, newField, newFighter, STEP_MS } = (await runnerImport(new URL("../../shared/plains.ts", import.meta.url).pathname, { configFile: false, logLevel: "silent" })).module;
+const { isBlocked } = (await runnerImport(new URL("../../shared/plainsGround.ts", import.meta.url).pathname, { configFile: false, logLevel: "silent" })).module;
+const { PLAINS } = (await runnerImport(new URL("../../shared/plains.ts", import.meta.url).pathname, { configFile: false, logLevel: "silent" })).module;
 const WALK = 2.2 * (STEP_MS / 1000);
+const openNear = (map, at) => {
+  const layout = PLAINS[map].layout;
+  if (!isBlocked(layout, at)) return at;
+  for (let r = 0.25; r <= 4; r += 0.25) {
+    for (let a = 0; a < 16; a++) {
+      const spot = { x: at.x + r * Math.cos((a * Math.PI) / 8), z: at.z + r * Math.sin((a * Math.PI) / 8) };
+      if (!isBlocked(layout, spot)) return spot;
+    }
+  }
+  return at;
+};
 
 /** Meets one of `kind` in the room's own field, whose monsters start hurt and chasing nobody if `leftHurt`: how many strikes it took, or null if none attacked in 45 s. */
 const meet = (map, kind, seed, leftHurt) => {
@@ -22,7 +35,8 @@ const meet = (map, kind, seed, leftHurt) => {
       const off = Math.hypot(next.near.x - me.x, next.near.z - me.z);
       me.x += ((next.near.x - me.x) / off) * WALK;
       me.z += ((next.near.z - me.z) / off) * WALK;
-    } else if (next?.act === "strike") {
+    } else if (next) Object.assign(me, openNear(map, me));
+    if (next?.act === "strike") {
       Object.assign(next.near, { hp: next.near.hp - 100, chasing: "me", damage: { me: 100 } });
       struck = { id: next.near.id, at: field.now };
       strikes++;
