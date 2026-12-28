@@ -190,7 +190,7 @@ describe("what must be read on a lit map", () => {
     expect(Math.min(...measured[groundOf(map)].darkToLight.map((ground) => against(red, lightness(ground))))).toBeLessThan(3);
   });
 
-  it.each([["highlands2", "hawk"], ["highlands3", "hawk"], ["mountains2", "eagle"], ["desert2", "vulture"]] as const)("%s has one bird, the %s, whose warning keeps the plain red Daniel chose", (map, bird) => {
+  it.each([["highlands2", "hawk"], ["highlands3", "hawk"], ["desert2", "vulture"]] as const)("%s has one bird, the %s, whose warning keeps the plain red Daniel chose", (map, bird) => {
     expect([...new Set(warnersOn(map).filter(inPlainRed))]).toEqual([bird]);
   });
 
@@ -218,6 +218,17 @@ describe("what must be read on a lit map", () => {
     for (const ground of measured["field-desert-3"].darkToLight.slice(0, -1)) {
       const disc = over(colours.duskDisc, ground);
       for (const inside of [disc, over(colours.duskFill, disc)]) expect(against(lightness(hex(colours.duskRing)), lightness(inside)), `on ${ground.join()}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("the eagle's one red circle on The Mountains 2 is 3 to 1 on every tone of the snow, by its dark inside or by its rim, empty or full", () => {
+    expect([...new Set(warnersOn("mountains2").filter(inPlainRed))]).toEqual(["eagle"]);
+    for (const ground of measured["field-mountains-2"].darkToLight) {
+      const disc = over(colours.duskDisc, ground);
+      for (const inside of [disc, over(colours.duskFill, disc)]) {
+        const shows = [against(lightness(inside), lightness(ground)), against(lightness(hex(colours.duskRing)), lightness(inside))];
+        expect(Math.max(...shows), `on ${ground.join()}`).toBeGreaterThanOrEqual(3);
+      }
     }
   });
 
