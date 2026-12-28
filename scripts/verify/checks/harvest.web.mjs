@@ -152,7 +152,7 @@ await run("over", { viewport: { width: 390, height: 844 } }, async (page) => {
   await id(page, "game-over-detail").waitFor();
   await page.screenshot({ path: `${OUT}/harvest-game-over.png` });
   const detail = await id(page, "game-over-detail").textContent();
-  await expect(page, `the card says the crate overflowed (${detail})`, /^The crate overflowed\. (Your biggest was an? [a-z ]+|You made .+)\.$/.test(detail ?? ""));
+  await expect(page, `the card says the crate overflowed (${detail})`, /^The crate overflowed\. (The biggest in it was an? [a-z ]+|You made .+)\.$/.test(detail ?? ""));
   const final = Number((await id(page, "game-final-score").textContent()).replace(/,/g, ""));
   await expect(page, "the final score is the run's", final === (await score(page)));
   await expect(page, `two blueberries on top merged for the run's one point (${final})`, final === 1);
