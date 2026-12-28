@@ -4902,7 +4902,7 @@ export const sharesHere = (field: Field): Map<MonsterKind, number> => {
   return PLAINS[field.map].alone !== undefined && people.length === 1 ? levelledFor(field.map, shares, people[0].level) : shares;
 };
 
-const LEAN = 2;
+const LEAN = 1.5;
 export const leanedShares = (shares: Map<MonsterKind, number>, level: number): Map<MonsterKind, number> => {
   const all = [...shares.keys()];
   if (all.length < 2) return shares;
