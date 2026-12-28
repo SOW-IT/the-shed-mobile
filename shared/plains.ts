@@ -9798,7 +9798,7 @@ export const QUESTS = {
   "stone-cold": { title: "Stone cold", map: "ruins3", goal: { mummy: 15, asp: 10, "stone-golem": 25 }, before: { mummy: 36, "stone-golem": 18 }, coins: 0, after: "heart-of-stone" },
   "lone-wolf": { title: "Lone wolf", map: "mountains1", goal: { "mountain-goat": 36, wolf: 18 }, coins: 0, after: "leader-of-the-pack" },
   "talons-out": { title: "Talons out", map: "mountains2", goal: { wolf: 36, eagle: 18 }, coins: 0, after: "birds-of-prey" },
-  abominable: { title: "Abominable", map: "mountains3", goal: { "snow-penguin": 12, snowman: 12, yeti: 24 }, before: { eagle: 36, yeti: 18 }, coins: 0, after: "peak-season" },
+  abominable: { title: "Abominable", map: "mountains3", goal: { "snow-penguin": 12, snowman: 12, yeti: 25 }, before: { eagle: 36, yeti: 18 }, coins: 0, after: "peak-season" },
   "sand-in-your-boots": { title: "Sand in your boots", map: "desert1", goal: { scorpion: 20, tumbleweed: 15, "sand-worm": 20 }, before: { scorpion: 36, "sand-worm": 18 }, coins: 1, after: "a-sting-in-the-tail" },
   "desert-storm": { title: "Desert storm", map: "desert1", goal: { scorpion: 24, tumbleweed: 18, "sand-worm": 24 }, before: { scorpion: 44, "sand-worm": 22 }, coins: 1, after: "sand-in-your-boots" },
   "the-worm-turns": { title: "The worm turns", map: "desert2", goal: { "sand-worm": 24, "prickly-pear": 10, vulture: 18 }, before: { "sand-worm": 36, vulture: 18 }, coins: 1, after: "dust-to-dust" },
