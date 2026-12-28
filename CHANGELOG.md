@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.366] - 2026-12-28
+
+### Changed
+- **The Cloudtop is lit by the last of the sunset.** Peach light falls across the clouds from the left, with violet shade and slow stardust, and the monsters have the light on them. Spells glow on the clouds in their own colours. The battery saver, reduced motion and a phone that falls behind go without the spells' light and the nearest stardust.
+
 ## [2.17.365] - 2026-12-28
 
 ### Added
