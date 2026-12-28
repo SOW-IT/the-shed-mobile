@@ -1,0 +1,2 @@
+### Changed
+- **Quests climb through each map's monsters.** On maps with newer monsters, each follow-up quest now asks for the next of them as well, so every level has something new to hunt, and a quest asks for at most three kinds. Each quest takes about as long as before and pays the same. A quest you've already taken keeps its goal, and a phone that can't show the newest monsters yet is given the goal it can finish.

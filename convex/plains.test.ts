@@ -20,6 +20,7 @@ import {
   questCount,
   questExp,
   saveDue,
+  MONSTER_SET,
   MONSTERS,
   settledProgress,
   STEP_MS,
@@ -1308,6 +1309,19 @@ describe("The Plains 2 and 3", () => {
 });
 
 describe("quests", () => {
+  test("a quest keeps the monster set of the phone that accepted it, when that is a whole number from 0 to the newest set; anything else is kept as nothing", async () => {
+    const said = async (monsterSet: number | undefined) => {
+      const { anna } = await inThePlains();
+      const taken = await anna.mutation(api.plains.acceptQuest, { quest: "snail-trouble", ...(monsterSet === undefined ? {} : { monsterSet }) });
+      const saved = (await anna.query(api.plains.mine, {}))?.quests["snail-trouble"];
+      expect(saved?.set).toBe(taken?.set);
+      return taken?.set;
+    };
+    expect(await said(MONSTER_SET)).toBe(MONSTER_SET);
+    expect(await said(0)).toBe(0);
+    for (const odd of [undefined, -1, MONSTER_SET + 1, 2.5]) expect(await said(odd), String(odd)).toBeUndefined();
+  });
+
   test("Snail trouble: kills cap at the goal and make the quest ready; claiming pays once, and no coins since 10 Dec (1 coin, cut by 30% and rounded down)", async () => {
     const { t, anna, userId, save } = await inThePlains();
     await expect(t.mutation(api.plains.acceptQuest, { quest: "snail-trouble" })).rejects.toThrow(/sign in/);

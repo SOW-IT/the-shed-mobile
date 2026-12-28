@@ -855,7 +855,13 @@ Terraces, pay none. Reaching the kill goal
 makes the quest ready; stand at that map's signpost and claim it to receive its
 EXP, and any SOW coins, once. A claimed quest's row in the Quests list shows each
 monster it took and the total ("12 defeated"): the kills a quest counts stop at
-its goal, so that is the goal's numbers.
+its goal, so that is the goal's numbers. Since 28 Dec 2026 a map's follow-ups
+climb through its monsters by level, each adding the next of its newer monsters
+(at most three kinds a quest, the one its title names the most asked for). A
+quest's goal is fixed when it is accepted: a phone says the newest monster set
+it can draw, and a quest taken on a phone that can't fight every monster in the
+new goal, or taken before that day, keeps its old goal, with the same EXP and
+coins.
 _Avoid_: mission, task (in copy)
 
 **Signpost**:
