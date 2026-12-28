@@ -6,7 +6,7 @@ import { BEAT } from "@/lib/games/beatTuning";
 import { fonts } from "@/theme";
 import { E2E_BUILD } from "@/env";
 import { worldColours } from "@/worldColours";
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
 import { runOnJS, useAnimatedReaction, useReducedMotion } from "react-native-reanimated";
@@ -84,19 +84,17 @@ const Combo = ({ state, calm }: { state: BeatState; calm: boolean }) => {
 
 const useLightCount = (light: LaneLight): readonly number[] => {
   const [counts, setCounts] = useState<readonly number[]>(() => LANES.map(() => 0));
-  const countUp = useCallback((lane: number) => setCounts((now) => now.map((count, i) => (i === lane ? count + 1 : count))), []);
   useAnimatedReaction(
     () => {
       if (!COUNTS_LIGHTS) return null;
-      const lit: boolean[] = [];
-      for (const level of light.levels) lit.push(level.value >= 1);
+      const lit: number[] = [];
+      for (const times of light.lit) lit.push(times.value);
       return lit;
     },
     (lit, was) => {
-      if (!lit || !was) return;
-      for (let lane = 0; lane < lit.length; lane++) if (lit[lane] && !was[lane]) runOnJS(countUp)(lane);
+      if (lit && was && lit.join() !== was.join()) runOnJS(setCounts)(lit);
     },
-    [light, countUp]
+    [light]
   );
   return counts;
 };

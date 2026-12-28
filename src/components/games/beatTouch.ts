@@ -7,10 +7,11 @@ import { webStyle } from "@/lib/webOnly";
 
 const LIGHT_FADE_MS = 140;
 
-export type LaneLight = { levels: readonly SharedValue<number>[]; fingers: SharedValue<HeldLanes> };
+export type LaneLight = { levels: readonly SharedValue<number>[]; lit: readonly SharedValue<number>[]; fingers: SharedValue<HeldLanes> };
 
 export const newLaneLight = (): LaneLight => ({
   levels: Array.from({ length: BEAT.lanes }, () => makeMutable(0)),
+  lit: Array.from({ length: BEAT.lanes }, () => makeMutable(0)),
   fingers: makeMutable<HeldLanes>({}),
 });
 
@@ -24,6 +25,7 @@ export const lightLane = (light: LaneLight, finger: string, lane: number) => {
   const { held, fade } = holdLane(light.fingers.value, finger, lane);
   light.fingers.value = held;
   light.levels[lane].value = 1;
+  light.lit[lane].value += 1;
   if (fade !== null) fadeLane(light, fade);
 };
 
