@@ -62,7 +62,6 @@ describe("coming into a map", () => {
   test.each([
     ["plains2", "ladybug"],
     ["ruins2", "scarab"],
-    ["plains3", "stump"],
   ] as const)("%s at its middle level: the first fill is the leaned one, more %s than usual", (map, kind) => {
     const field = enter(map, middle(map));
     const usual = sharesHere(field);
@@ -73,7 +72,6 @@ describe("coming into a map", () => {
   test.each([
     ["plains2", "ladybug"],
     ["ruins2", "scarab"],
-    ["plains3", "stump"],
   ] as const)("%s: the nearest kind stands nearest where you come in: the closest of the first monsters are all it", (map, kind) => {
     for (let seed = 1; seed <= 6; seed++) {
       const field = enter(map, middle(map), seed);

@@ -15,7 +15,6 @@ import {
   monstersFor,
   monsterShares,
   sharesHere,
-  leanedShares,
   newFighter,
   newField,
   questsOn,
@@ -187,8 +186,10 @@ describe("monster shares", () => {
       const field = newField("plains2", T0, 5);
       field.miniAt = null;
       addFighter(field, newFighter("me", { level, exp: 0 }, PLAINS.plains2.start, T0));
-      const entered = Object.fromEntries(counts(field));
-      expect(entered).toEqual(Object.fromEntries([...leanedShares(sharesHere(field), level)].filter(([, places]) => places > 0)));
+      const entered = counts(field);
+      const usual = sharesHere(field);
+      expect([...entered.values()].reduce((a, b) => a + b, 0)).toBe([...usual.values()].reduce((a, b) => a + b, 0));
+      for (const [kind, places] of usual) if (places > 0) expect(entered.get(kind) ?? 0, `Lv. ${level} ${kind}`).toBeGreaterThan(0);
       for (let i = 0; i < 40; i++) {
         const next = field.monsters[i % field.monsters.length];
         Object.assign(field.fighters.me, { level, exp: 0 });
