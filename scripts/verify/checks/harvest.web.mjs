@@ -24,6 +24,8 @@ const run = async (label, options, steps) => {
   const context = await browser.newContext({ ...PINNED, ...options });
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
+  const throttle = Number(process.env.VERIFY_CPU_THROTTLE ?? 1);
+  if (throttle > 1) await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: throttle });
   page.on("pageerror", (error) => pageErrors.push(`${label}: ${failureLine(error)}`));
   try {
     await steps(page, context);
@@ -55,10 +57,20 @@ const until = async (ok, ms = 8000) => {
 const seen = (locator, timeout = 10_000) => locator.waitFor({ timeout }).then(() => true, () => false);
 const ready = (page) => page.getByText(/press space, to start/).first().waitFor({ timeout: 120_000 });
 const score = async (page) => Number((await id(page, "game-score").textContent()).replace(/,/g, ""));
-const pieces = (page) => page.getByTestId("harvest-piece").count();
+const pieces = (page) => page.evaluate(() => [...document.querySelectorAll('[data-testid="harvest-piece"]')].filter((el) => getComputedStyle(el).opacity !== "0").length);
 const heldX = async (page) => (await id(page, "harvest-held").boundingBox())?.x ?? NaN;
 const pieceSpots = (page) =>
-  page.evaluate(() => [...document.querySelectorAll('[data-testid="harvest-piece"]')].map((el) => Math.round(el.getBoundingClientRect().top)));
+  page.evaluate(() => [...document.querySelectorAll('[data-testid="harvest-piece"]')].map((el) => `${getComputedStyle(el).opacity}@${Math.round(el.getBoundingClientRect().top)}`).join(" "));
+const steadySpots = async (page) => {
+  let last = await pieceSpots(page);
+  for (let i = 0; i < 30; i++) {
+    await pause(100);
+    const now = await pieceSpots(page);
+    if (now === last) return now;
+    last = now;
+  }
+  return null;
+};
 const startByKey = async (page) => {
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.press(" ");
@@ -103,13 +115,14 @@ await run("play", { viewport: { width: 390, height: 844 } }, async (page) => {
   });
   await expect(page, "leaving a run asks first", seen(page.getByText("Leave this game?").first()));
   await expect(page, "the piece dropped as the dialog opened is in the crate", until(async () => (await pieces(page)) === 2, 3000));
-  const held = await pieceSpots(page);
+  const held = await steadySpots(page);
+  await expect(page, "the paused crate is drawn and settles on one picture", held !== null);
   await pause(500);
-  await expect(page, "a falling piece hangs still while the dialog is up", JSON.stringify(await pieceSpots(page)) === JSON.stringify(held));
+  await expect(page, "a falling piece hangs still while the dialog is up", (await pieceSpots(page)) === held);
   await page.screenshot({ path: `${OUT}/harvest-paused.png` });
   await page.getByText("Continue", { exact: true }).first().click();
   await page.getByText("Leave this game?").first().waitFor({ state: "hidden" });
-  await expect(page, "it falls on after Continue", until(async () => JSON.stringify(await pieceSpots(page)) !== JSON.stringify(held), 3000));
+  await expect(page, "it falls on after Continue", until(async () => (await pieceSpots(page)) !== held, 3000));
 
   const area = await id(page, "game-play-area").boundingBox();
   await page.mouse.move(area.x + area.width / 2, area.y + area.height * 0.7);
