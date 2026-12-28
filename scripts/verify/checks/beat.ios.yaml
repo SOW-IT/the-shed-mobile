@@ -109,7 +109,7 @@ appId: au.org.sow.theshed
 - takeScreenshot: "${OUT}/check-beat-playing-fast"
 - assertVisible:
     id: beat-lanes
-    text: "Lit 0 0 0 0"
+    text: "Lit 0 0 0 0 touches 0 starts 0"
 - repeat:
     times: 10
     commands:
@@ -120,7 +120,7 @@ appId: au.org.sow.theshed
 - extendedWaitUntil:
     visible:
       id: beat-lanes
-      text: "Lit (0 0 10 0|0 10 0 0)"
+      text: "Lit (0 0 10 0|0 10 0 0) touches 10 starts 10"
     timeout: 5000
 - extendedWaitUntil:
     visible: "Garden Stroll: .*[1-9][0-9]* off beat.*"

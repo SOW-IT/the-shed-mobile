@@ -83,12 +83,13 @@ const Combo = ({ state, calm }: { state: BeatState; calm: boolean }) => {
 };
 
 const useLightCount = (light: LaneLight): readonly number[] => {
-  const [counts, setCounts] = useState<readonly number[]>(() => LANES.map(() => 0));
+  const [counts, setCounts] = useState<readonly number[]>(() => [...LANES.map(() => 0), 0, 0]);
   useAnimatedReaction(
     () => {
       if (!COUNTS_LIGHTS) return null;
       const lit: number[] = [];
       for (const times of light.lit) lit.push(times.value);
+      lit.push(light.touches.value, light.starts.value);
       return lit;
     },
     (lit, was) => {
@@ -109,7 +110,7 @@ const LaneTouch = memo(function LaneTouch({ width, bottom, light, onLane }: { wi
     <GestureDetector gesture={touched}>
       <View
         testID="beat-lanes"
-        accessibilityLabel={COUNTS_LIGHTS ? `Lit ${lit.join(" ")}` : undefined}
+        accessibilityLabel={COUNTS_LIGHTS ? `Lit ${lit.slice(0, BEAT.lanes).join(" ")} touches ${lit[BEAT.lanes]} starts ${lit[BEAT.lanes + 1]}` : undefined}
         {...handlers}
         style={[styles.touch, NO_TOUCH_ACTIONS, { width, bottom }]}
       />

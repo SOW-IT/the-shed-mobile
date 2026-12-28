@@ -7,11 +7,19 @@ import { webStyle } from "@/lib/webOnly";
 
 const LIGHT_FADE_MS = 140;
 
-export type LaneLight = { levels: readonly SharedValue<number>[]; lit: readonly SharedValue<number>[]; fingers: SharedValue<HeldLanes> };
+export type LaneLight = {
+  levels: readonly SharedValue<number>[];
+  lit: readonly SharedValue<number>[];
+  touches: SharedValue<number>;
+  starts: SharedValue<number>;
+  fingers: SharedValue<HeldLanes>;
+};
 
 export const newLaneLight = (): LaneLight => ({
   levels: Array.from({ length: BEAT.lanes }, () => makeMutable(0)),
   lit: Array.from({ length: BEAT.lanes }, () => makeMutable(0)),
+  touches: makeMutable(0),
+  starts: makeMutable(0),
   fingers: makeMutable<HeldLanes>({}),
 });
 
@@ -49,6 +57,7 @@ export const laneLightGesture = (light: LaneLight, width: number, enabled: boole
     .enabled(enabled)
     .onTouchesDown((event) => {
       for (const touch of event.changedTouches) {
+        light.touches.value += 1;
         const lane = laneAt(touch.x, width);
         if (lane !== null) lightLane(light, String(touch.id), lane);
       }
@@ -78,7 +87,14 @@ export const onLaneDown = (width: number, down: (lane: number, at: number) => vo
     const at = tappedAt(stamp, performance.now());
     if (lane !== null && at !== null) down(lane, at);
   };
-  if (Platform.OS !== "web") return { onTouchStart: ({ nativeEvent }) => nativeEvent.changedTouches.forEach((touch) => land(touch.locationX, touch.timestamp)) };
+  if (Platform.OS !== "web")
+    return {
+      onTouchStart: ({ nativeEvent }) =>
+        nativeEvent.changedTouches.forEach((touch) => {
+          light.starts.value += 1;
+          land(touch.locationX, touch.timestamp);
+        }),
+    };
   const lift: LaneHandlers["onPointerUp"] = ({ nativeEvent }) => dimLane(light, String(nativeEvent.pointerId));
   return {
     onPointerDown: ({ nativeEvent, timeStamp }) => {
