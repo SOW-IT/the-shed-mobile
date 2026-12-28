@@ -4902,36 +4902,42 @@ export const sharesHere = (field: Field): Map<MonsterKind, number> => {
   return PLAINS[field.map].alone !== undefined && people.length === 1 ? levelledFor(field.map, shares, people[0].level) : shares;
 };
 
-const LEAN = 1.5;
-export const leanedShares = (shares: Map<MonsterKind, number>, level: number): Map<MonsterKind, number> => {
-  const all = [...shares.keys()];
-  if (all.length < 2) return shares;
+const LEAN = 2;
+export type Lean = { level: number; fights: (kind: MonsterKind) => boolean; near: Spot };
+export const nearestKinds = (kinds: readonly MonsterKind[], level: number, fights: (kind: MonsterKind) => boolean = () => true): MonsterKind[] => {
+  const fought = kinds.filter(fights);
+  if (fought.length === 0) return [];
   const away = (kind: MonsterKind) => Math.abs(MONSTERS[kind].level - level);
-  const least = Math.min(...all.map(away));
-  const near = (kind: MonsterKind) => away(kind) === least;
-  const kinds = all.filter((kind) => (shares.get(kind) ?? 0) > 0 || near(kind));
-  const want = all.reduce((sum, kind) => sum + (shares.get(kind) ?? 0), 0);
-  if (want < kinds.length) return shares;
-  const weight = (kind: MonsterKind) => (near(kind) ? Math.max(1, shares.get(kind) ?? 0) * LEAN : (shares.get(kind) ?? 0));
-  const total = kinds.reduce((sum, kind) => sum + weight(kind), 0);
-  const leaned = new Map<MonsterKind, number>(kinds.map((kind) => [kind, 1]));
-  let left = want - kinds.length;
-  const exact = kinds.map((kind, order) => ({ kind, order, exact: (left * weight(kind)) / total }));
-  for (const { kind, exact: e } of exact) leaned.set(kind, (leaned.get(kind) ?? 0) + Math.floor(e));
-  left -= exact.reduce((sum, { exact: e }) => sum + Math.floor(e), 0);
-  for (const { kind } of exact.sort((a, b) => b.exact - Math.floor(b.exact) - (a.exact - Math.floor(a.exact)) || a.order - b.order)) {
-    if (left <= 0) break;
-    leaned.set(kind, (leaned.get(kind) ?? 0) + 1);
-    left--;
+  const least = Math.min(...fought.map(away));
+  return fought.filter((kind) => away(kind) === least);
+};
+export const leanedShares = (shares: Map<MonsterKind, number>, level: number, fights: (kind: MonsterKind) => boolean = () => true, lean = LEAN): Map<MonsterKind, number> => {
+  const near = nearestKinds([...shares.keys()], level, fights);
+  if (near.length === 0 || near.length === shares.size) return shares;
+  const leaned = new Map(shares);
+  const nearNow = () => near.reduce((sum, kind) => sum + (leaned.get(kind) ?? 0), 0);
+  const goal = Math.max(nearNow() + 1, Math.round(Math.max(1, nearNow()) * lean));
+  for (let turn = 0; nearNow() < goal; turn++) {
+    const from = [...leaned].filter(([kind, places]) => !near.includes(kind) && places > 1).sort((x, y) => y[1] - x[1])[0];
+    if (!from) break;
+    leaned.set(from[0], from[1] - 1);
+    const to = near[turn % near.length];
+    leaned.set(to, (leaned.get(to) ?? 0) + 1);
   }
   return leaned;
 };
 
-const leanLevel = (field: Field, id: string) => Math.min(...[id, ...matesIn(field, id)].map((one) => field.fighters[one]?.level ?? Infinity));
+const leanFor = (field: Field, id: string): Lean => {
+  const party = [id, ...matesIn(field, id)].flatMap((one) => field.fighters[one] ?? []);
+  const level = Math.min(...party.map((f) => f.level));
+  const f = field.fighters[id];
+  const here = Object.values(field.fighters);
+  return { level, fights: (kind) => here.every((one) => fightsWith(one, { kind })), near: { x: f.x, z: f.z } };
+};
 
-const kindToSpawn = (field: Field, owed: MonsterKind | undefined, lean?: number): MonsterKind => {
+const kindToSpawn = (field: Field, owed: MonsterKind | undefined, lean?: Lean): MonsterKind => {
   const listed = PLAINS[field.map].monsters;
-  const shares = lean === undefined ? sharesHere(field) : leanedShares(sharesHere(field), lean);
+  const shares = lean === undefined ? sharesHere(field) : leanedShares(sharesHere(field), lean.level, lean.fights);
   const held = kindsHeld(field);
   if (owed !== undefined && (held.get(owed) ?? 0) < (shares.get(owed) ?? 0)) return owed;
   let best = [...shares.keys()][0] ?? listed[0];
@@ -4947,7 +4953,7 @@ const kindToSpawn = (field: Field, owed: MonsterKind | undefined, lean?: number)
 };
 
 /** `back`: `owed` itself, on a map still over its count since people left. */
-const spawn = (field: Field, owed?: MonsterKind, back = false, lean?: number) => {
+const spawn = (field: Field, owed?: MonsterKind, back = false, lean?: Lean) => {
   const kind = back && owed !== undefined ? owed : kindToSpawn(field, owed, lean);
   // The draw that used to pick the kind, kept so spots, headings and every pinned replay stay as they were.
   random(field);
@@ -5103,7 +5109,7 @@ export const addFighter = (field: Field, fighter: Fighter) => {
   field.fighters[fighter.id] = fighter;
   if (field.dungeon) delete field.dungeon.gone[fighter.id];
   if (field.dungeon?.down[fighter.id]) fallDown(fighter, field.now);
-  fillMonsters(field, leanLevel(field, fighter.id));
+  fillMonsters(field, leanFor(field, fighter.id));
 };
 
 /** `stale`: this message sat in a stalled link, so a press in it is old news and isn't kept (what is held now still counts). */
@@ -5261,9 +5267,26 @@ const regularMonsterCount = (field: Field) => {
   return field.monsters.filter((m) => listedKind(m.kind) && fought(m.kind)).length;
 };
 
-const fillMonsters = (field: Field, lean?: number) => {
+const fillMonsters = (field: Field, lean?: Lean) => {
   const want = monstersWanted(field);
-  while (regularMonsterCount(field) + field.respawns.length < want) spawn(field, undefined, false, lean);
+  const shares = lean === undefined ? undefined : sharesHere(field);
+  const near = lean === undefined || shares === undefined ? [] : nearestKinds([...shares.keys()], lean.level, lean.fights);
+  const leaning = near.length > 0 && near.length < (shares?.size ?? 0) ? lean : undefined;
+  const before = field.monsters.length;
+  while (regularMonsterCount(field) + field.respawns.length < want) spawn(field, undefined, false, leaning);
+  if (leaning) nearestFirst(field.monsters.slice(before), near, leaning.near);
+};
+
+const nearestFirst = (born: Monster[], near: readonly MonsterKind[], at: Spot) => {
+  const movable = born.filter((m) => MONSTERS[m.kind].pack === undefined && !isBossKind(m.kind));
+  const ours = movable.filter((m) => near.includes(m.kind)).map((m) => m.kind);
+  const others = movable.filter((m) => !near.includes(m.kind)).map((m) => m.kind);
+  const byGap = [...movable].sort((x, y) => Math.hypot(x.x - at.x, x.z - at.z) - Math.hypot(y.x - at.x, y.z - at.z));
+  byGap.forEach((m, n) => {
+    const kind = n < ours.length ? ours[n] : others[n - ours.length];
+    m.kind = kind;
+    m.hp = MONSTERS[kind].hp;
+  });
 };
 
 const stopChasing = (m: Monster) => {

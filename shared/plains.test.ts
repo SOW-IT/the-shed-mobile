@@ -129,7 +129,7 @@ const fieldWith = (people: string[] = ["me"], seed = 7) => {
 };
 
 const only = (field: Field, at: { x: number; z: number }, patch: Partial<Monster> = {}) => {
-  field.monsters = [{ ...field.monsters[0], x: at.x, z: at.z, hp: MONSTERS["green-snail"].hp, chasing: null, farSince: null, wanderTo: null, restUntil: Infinity, damage: {}, bornAt: -Infinity, ...patch }];
+  field.monsters = [{ ...field.monsters[0], kind: "green-snail", x: at.x, z: at.z, hp: MONSTERS["green-snail"].hp, chasing: null, farSince: null, wanderTo: null, restUntil: Infinity, damage: {}, bornAt: -Infinity, ...patch }];
   field.respawns = [Infinity, ...Array.from({ length: 20 }, () => Infinity)];
   return field.monsters[0];
 };

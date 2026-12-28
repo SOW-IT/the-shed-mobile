@@ -200,7 +200,7 @@ describe("a phone from before them is never left short of monsters it can fight"
     const total = () => field.monsters.filter((m) => listed(m.kind)).length;
     expect(total()).toBe(monstersFor("plains1", 2));
     const sprouts = field.monsters.filter((m) => m.kind === "sprout").length;
-    expect(sprouts).toBeGreaterThanOrEqual(2);
+    expect(sprouts).toBe(1);
     const there = field.monsters.map((m) => m.id);
     removeFighter(field, "p1");
     advance(field, field.now + 1000);

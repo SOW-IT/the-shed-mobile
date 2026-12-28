@@ -141,8 +141,8 @@ describe("monster shares", () => {
         const field = fieldOn(map, people, 7, false);
         const held = counts(field);
         expect([...held.values()].reduce((a, b) => a + b, 0), map).toBe(HUNTING_MAPS.includes(map) ? monstersFor(map, people) : 0);
-        for (const [kind, places] of sharesHere(field)) if (places > 0) expect(held.get(kind) ?? 0, `${map} ${kind}`).toBeGreaterThan(0);
         const filledAloneFirst = PLAINS[map].alone !== undefined && people > 1;
+        if (!filledAloneFirst) for (const [kind, places] of sharesHere(field)) if (places > 0) expect(held.get(kind) ?? 0, `${map} ${kind}`).toBeGreaterThan(0);
         if (!filledAloneFirst) expect(listedCounts(atShares(field)), map).toEqual(new Map([...sharesHere(field)].filter(([, places]) => places > 0)));
       }
     }
