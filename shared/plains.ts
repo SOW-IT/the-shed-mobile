@@ -9769,7 +9769,7 @@ export const QUESTS = {
   "blown-fuse": { title: "Blown fuse", map: "metro4", goal: { "rust-centipede": 20, "clockwork-porter": 12, "fuse-sprite": 6 }, coins: 4, after: "lost-luggage" },
   "end-of-the-road": { title: "End of the road", map: "metro4", goal: { "rust-centipede": 32, "clockwork-porter": 20, "fuse-sprite": 10 }, coins: 4, after: "blown-fuse" },
   "counting-sheep": { title: "Counting sheep", map: "cloudtop", goal: { "cloud-lamb": 10, "sky-ray": 6, thunderhead: 3 }, coins: 2 },
-  "head-in-the-clouds": { title: "Head in the clouds", map: "cloudtop", goal: { "sky-jelly": 8, "sky-ray": 12, thunderhead: 15 }, before: { "cloud-lamb": 18, "sky-ray": 12, thunderhead: 6 }, coins: 2, after: "counting-sheep" },
+  "head-in-the-clouds": { title: "Head in the clouds", map: "cloudtop", goal: { "cloud-lamb": 15, "sky-jelly": 8, "sky-ray": 15 }, before: { "cloud-lamb": 18, "sky-ray": 12, thunderhead: 6 }, coins: 2, after: "counting-sheep" },
   "silver-lining": { title: "Silver lining", map: "cloudtop", goal: { "cloud-lamb": 24, "sky-ray": 16, thunderhead: 8 }, coins: 2, after: "head-in-the-clouds" },
   "storm-in-a-teacup": { title: "Storm in a teacup", map: "cloudtop", goal: { "cloud-lamb": 27, "sky-ray": 18, thunderhead: 9 }, coins: 2, after: "silver-lining" },
   "steal-their-thunder": { title: "Steal their thunder", map: "cloudtop", goal: { "cloud-lamb": 33, "sky-ray": 22, thunderhead: 11 }, coins: 2, after: "storm-in-a-teacup" },
