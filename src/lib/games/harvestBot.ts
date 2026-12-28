@@ -73,7 +73,7 @@ const triedSpot = (state: HarvestState) => {
     const x = r + ((W - 2 * r) * i) / (TRIES - 1);
     let tried = askDrop(aimAt({ ...state, readyAt: state.time }, x));
     tried = stepHarvest(tried, LOOK);
-    const value = (tried.score - state.score) * 4 - pileAfter(tried) - tried.pieces.length * 3 - (tried.over ? 1e6 : 0);
+    const value = (tried.merges - state.merges) * 40 - pileAfter(tried) - tried.pieces.length * 3 - (tried.over ? 1e6 : 0);
     if (value > bestWorth) {
       bestWorth = value;
       best = x;
