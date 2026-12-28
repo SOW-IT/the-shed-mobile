@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
-import { dropFrame, nextFrame } from "@/lib/nextFrame";
+import { dropFrame, nextFrame } from "../../lib/nextFrame";
 
 /** Physics steps are at most this long, so fast things can't skip a hit. */
 const MAX_STEP = 1 / 60;
