@@ -32,7 +32,7 @@ export const questsThisKillCounts = (map: PlainsMap, quests: Quests | undefined,
   questsOn(map).filter((id) => {
     const saved = quests?.[id];
     if (!saved || saved.doneAt !== undefined) return false;
-    return questTargets(id).some(([kind, count]) => {
+    return questTargets(id, saved).some(([kind, count]) => {
       const killed = kills.lastBatch[kind] ?? 0;
       if (killed === 0) return false;
       const before = questProgress(id, saved, { ...kills.unsavedBy, [kind]: Math.max(0, (kills.unsavedBy[kind] ?? 0) - killed) });
@@ -40,12 +40,12 @@ export const questsThisKillCounts = (map: PlainsMap, quests: Quests | undefined,
     });
   });
 
-type TrackedQuest = { id: QuestId; kills: Kills; ready: boolean };
+type TrackedQuest = { id: QuestId; kills: Kills; ready: boolean; set?: number };
 
 export const trackedQuests = (ids: readonly QuestId[], quests: Quests | undefined, unsaved: Kills): TrackedQuest[] =>
   ids.flatMap((id) => {
     const saved = quests?.[id];
     const progress = saved?.doneAt === undefined ? questProgress(id, saved, unsaved) : null;
     if (!progress) return [];
-    return [{ id, kills: progress, ready: questTargets(id).every(([kind, count]) => (progress[kind] ?? 0) >= count) }];
+    return [{ id, kills: progress, ready: questTargets(id, saved).every(([kind, count]) => (progress[kind] ?? 0) >= count), ...(saved?.set === undefined ? {} : { set: saved.set }) }];
   });

@@ -4822,7 +4822,7 @@ const packSpot = (field: Field, kind: MonsterKind): Spot | null => {
   return near.every((p) => Math.hypot(p.x - spot.x, p.z - spot.z) >= SPAWN_CLEAR) ? spot : null;
 };
 
-const questKinds = (map: PlainsMap) => new Set(questsOn(map).flatMap((id) => questTargets(id).map(([kind]) => kind)));
+const questKinds = (map: PlainsMap) => new Set(questsOn(map).flatMap((id) => [...questTargets(id), ...questTargets(id, {})].map(([kind]) => kind)));
 
 /** As many of its rarest kind as a map had for one person before 23 Dec 2026, if there is room: quests ask for them. */
 const LEAST_OF_A_KIND = 2;
@@ -9685,7 +9685,7 @@ export const saveDue = (pending: Pending, lastSaveAt: number, now: number) =>
  * by 30%"), so More snail trouble keeps its 1; on 23 Dec to 70% of what each then paid, by the same rule (Daniel:
  * "reduce all quests coins by 30% again"). `questCoinCut` in shared/plainsCoins.test.ts pins the rule.
  */
-type QuestSpec = { title: string; map: PlainsMap; goal: Kills; coins: number; after?: string };
+type QuestSpec = { title: string; map: PlainsMap; goal: Kills; before?: Kills; coins: number; after?: string };
 
 export const QUESTS = {
   "snail-trouble": { title: "Snail trouble", map: "plains1", goal: { "green-snail": 12 }, coins: 0 },
@@ -9828,7 +9828,8 @@ export const QUESTS = {
 export type QuestId = keyof typeof QUESTS;
 export const QUEST_IDS = Object.keys(QUESTS) as QuestId[];
 export const isQuestId = (id: unknown): id is QuestId => typeof id === "string" && Object.hasOwn(QUESTS, id);
-export type QuestState = { kills: number; killsBy?: Kills; acceptedAt: number; doneAt?: number };
+export type QuestState = { kills: number; killsBy?: Kills; acceptedAt: number; doneAt?: number; set?: number };
+type Taken = Pick<QuestState, "set"> | null | undefined;
 type Quests = Partial<Record<QuestId, QuestState>>;
 
 const specOf = (id: QuestId): QuestSpec => QUESTS[id];
@@ -9837,8 +9838,17 @@ export const questBefore = (id: QuestId): QuestId | null => {
   return isQuestId(after) ? after : null;
 };
 
-export const questTargets = (id: QuestId) => Object.entries(specOf(id).goal).filter((entry): entry is [MonsterKind, number] => isMonsterKind(entry[0]) && (entry[1] ?? 0) > 0);
-export const questCount = (id: QuestId) => questTargets(id).reduce((sum, [, count]) => sum + count, 0);
+const targetsIn = (goal: Kills) => Object.entries(goal).filter((entry): entry is [MonsterKind, number] => isMonsterKind(entry[0]) && (entry[1] ?? 0) > 0);
+export const fightsGoal = (id: QuestId, set: number) => targetsIn(specOf(id).goal).every(([kind]) => monsterSetOf(kind) <= set);
+export const questGoalOf = (id: QuestId, quest?: Taken): Kills => {
+  const { goal, before } = specOf(id);
+  if (before === undefined) return goal;
+  const set = quest === undefined || quest === null ? MONSTER_SET : quest.set;
+  return set !== undefined && fightsGoal(id, set) ? goal : before;
+};
+export const questTargets = (id: QuestId, quest?: Taken) => targetsIn(questGoalOf(id, quest));
+export const questCount = (id: QuestId, quest?: Taken) => questTargets(id, quest).reduce((sum, [, count]) => sum + count, 0);
+export const questSetSaid = (said: unknown) => (typeof said === "number" && Number.isInteger(said) && said >= 0 && said <= MONSTER_SET ? said : undefined);
 
 export const questLevel = (map: PlainsMap) => {
   const [low, high] = PLAINS[map].recommended;
@@ -9885,7 +9895,7 @@ export const questExp = (id: QuestId) => {
 
 const listed = (parts: string[]) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`);
 
-export const questGoal = (id: QuestId) => `Beat ${listed(questTargets(id).map(([kind, count]) => `${count} ${MONSTERS[kind].plural}`))} in ${PLAINS[QUESTS[id].map].title}`;
+export const questGoal = (id: QuestId, quest?: Taken) => `Beat ${listed(questTargets(id, quest).map(([kind, count]) => `${count} ${MONSTERS[kind].plural}`))} in ${PLAINS[QUESTS[id].map].title}`;
 
 export const questsOn = (map: PlainsMap) => QUEST_IDS.filter((id) => QUESTS[id].map === map);
 
@@ -9899,7 +9909,7 @@ export type QuestMark = "gold" | "ready" | "grey" | null;
 export const questReady = (id: QuestId, saved: QuestState | undefined, unsaved: Kills = {}) => {
   if (!saved || saved.doneAt !== undefined) return false;
   const progress = questProgress(id, saved, unsaved);
-  return progress !== null && questTargets(id).every(([kind, count]) => (progress[kind] ?? 0) >= count);
+  return progress !== null && questTargets(id, saved).every(([kind, count]) => (progress[kind] ?? 0) >= count);
 };
 
 export const questMark = (quests: Quests, map: PlainsMap, unsaved: Kills = {}): QuestMark => {
@@ -9912,8 +9922,8 @@ export const questMark = (quests: Quests, map: PlainsMap, unsaved: Kills = {}): 
   return null;
 };
 
-const questKillsOf = (id: QuestId, quest: Pick<QuestState, "kills" | "killsBy">): Kills => {
-  const targets = questTargets(id);
+const questKillsOf = (id: QuestId, quest: Pick<QuestState, "kills" | "killsBy" | "set">): Kills => {
+  const targets = questTargets(id, quest);
   if (quest.killsBy) return quest.killsBy;
   return targets.length === 0 ? {} : { [targets[0][0]]: Math.min(quest.kills, targets[0][1]) };
 };
@@ -9922,14 +9932,14 @@ export const questProgress = (id: QuestId, saved: QuestState | undefined, unsave
   if (!saved) return null;
   const had = questKillsOf(id, saved);
   const progress: Kills = {};
-  for (const [kind, count] of questTargets(id)) progress[kind] = saved.doneAt !== undefined ? count : Math.min(count, (had[kind] ?? 0) + (unsaved[kind] ?? 0));
+  for (const [kind, count] of questTargets(id, saved)) progress[kind] = saved.doneAt !== undefined ? count : Math.min(count, (had[kind] ?? 0) + (unsaved[kind] ?? 0));
   return progress;
 };
 
 export const progressTotal = (progress: Kills) => Object.values(progress).reduce((sum: number, n) => sum + (n ?? 0), 0);
 
-export const questProgressText = (id: QuestId, progress: Kills) =>
-  questTargets(id)
+export const questProgressText = (id: QuestId, progress: Kills, quest?: Taken) =>
+  questTargets(id, quest)
     .map(([kind, count]) => `${progress[kind] ?? 0} / ${count} ${MONSTERS[kind].plural}`)
     .join(", ");
 
@@ -9943,7 +9953,7 @@ export const questsAfterKills = (quests: Quests, killsBy: Kills, killedAt?: Kill
   const ready: QuestId[] = [];
   for (const id of QUEST_IDS) {
     const quest = next[id];
-    const targets = questTargets(id);
+    const targets = questTargets(id, quest ?? null);
     if (!quest || quest.doneAt !== undefined || questReady(id, quest) || (map !== undefined && QUESTS[id].map !== map)) continue;
     const since = quest.acceptedAt;
     const counts = (kind: MonsterKind) => {

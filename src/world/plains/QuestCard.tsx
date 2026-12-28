@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { GoldCoin } from "@/components/games/GoldCoin";
-import { levelToEnter, MONSTERS, PLAINS, progressTotal, questCount, questExp, questGoal, questOpen, questProgress, questProgressText, questReady, QUESTS, questsOn, questTargets, recommendedLabel, settledProgress, type Kills, type MonsterKind, type PlainsMap, type QuestId, type QuestState } from "@shared/plains";
+import { levelToEnter, MONSTER_SET, MONSTERS, PLAINS, progressTotal, questCount, questExp, questGoal, questOpen, questProgress, questProgressText, questReady, QUESTS, questsOn, questTargets, recommendedLabel, settledProgress, type Kills, type MonsterKind, type PlainsMap, type QuestId, type QuestState } from "@shared/plains";
 import { garden, glass, hud, menu, plains as colours } from "../palette";
 import { FloatNote } from "./FloatNote";
 import { PanelFrame, PanelTitle } from "./MenuPanel";
@@ -39,7 +39,7 @@ const useQuestActions = (onClaim: Claim, onClose: () => void) => {
   const [claiming, setClaiming] = useState<QuestId | null>(null);
   const take = (quest: QuestId) => {
     setProblem(null);
-    accept({ quest })
+    accept({ quest, monsterSet: MONSTER_SET })
       .then(() => playEffect("quest-accept"))
       .catch(() => setProblem("Couldn't accept that quest. Try again."));
   };
@@ -253,12 +253,12 @@ type RowProps = {
 const QuestRow = ({ id, saved, unsaved, ready, here, grouped, canClaim, claiming, onAccept, onClaim }: RowProps) => {
   const quest = QUESTS[id];
   const progress = questProgress(id, saved, unsaved);
-  const count = questCount(id);
+  const count = questCount(id, saved);
   const done = saved?.doneAt !== undefined;
   const readyToClaim = questReady(id, saved, unsaved);
-  const targets = questTargets(id);
+  const targets = questTargets(id, saved);
   const hasActions = readyToClaim || (!done && progress !== null && targets.length > 1);
-  const goalLabel = `${questGoal(id)}. ${progress === null ? "" : `${questProgressText(id, progress)}.`}`.trim();
+  const goalLabel = `${questGoal(id, saved)}. ${progress === null ? "" : `${questProgressText(id, progress, saved)}.`}`.trim();
   const defeated = saved && done ? questDefeated(id, saved) : null;
   return (
     <View style={[styles.quest, readyToClaim ? styles.questReady : done ? styles.questDone : null, grouped ? styles.questFlat : null]} testID={`quest-${id}`}>
