@@ -26,7 +26,7 @@ const Counting = () => {
   const waiting = useSharedValue<{ gaps: number[]; ms: number }>({ gaps: [], ms: 0 });
   const screen = useFrameCallback(({ timeSincePreviousFrame: gap }) => {
     "worklet";
-    if (gap === null) return;
+    if (!gap) return;
     const held = waiting.get();
     const gaps = [...held.gaps, gap];
     const ms = held.ms + gap;
@@ -45,6 +45,9 @@ const Counting = () => {
     let work: number[] = [];
     let busy: { from: number; frames: number } | null = null;
     let stopped = false;
+    const share = (spell: { from: number }, until: number, frames: number) => {
+      for (let counted = 0; counted < frames; counted += 1) work.push((until - spell.from) / frames);
+    };
     const startSecond = (at: number) => {
       since = at;
       code = [];
@@ -64,10 +67,15 @@ const Counting = () => {
         requestIdleCallback(() => {
           if (stopped) return;
           busy = null;
-          work.push((performance.now() - spell.from) / spell.frames);
+          share(spell, performance.now(), spell.frames);
         });
       }
       if (at - since < SECOND_MS) return;
+      if (busy !== null && busy.frames > 1) {
+        share(busy, at, busy.frames - 1);
+        busy.from = at;
+        busy.frames = 1;
+      }
       setReading(frameLog.second(framePlaceOf(latestPath.current), { screen: screenGaps.current, code, work }));
       startSecond(at);
     };
