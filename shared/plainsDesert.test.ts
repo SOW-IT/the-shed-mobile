@@ -537,9 +537,9 @@ describe("Desert quests and spoils", () => {
         expect(questBefore(ids[i])).toBe(ids[i - 1]);
         expect(QUESTS[ids[i]].coins).toBeGreaterThanOrEqual(QUESTS[ids[i - 1]].coins);
         expect(questExp(ids[i])).toBeGreaterThan(questExp(ids[i - 1]));
-        for (const [kind, count] of questTargets(ids[i])) expect(count).toBeGreaterThan(questTargets(ids[i - 1]).find(([k]) => k === kind)?.[1] ?? Infinity);
+        for (const [kind, count] of questTargets(ids[i], {})) expect(count).toBeGreaterThan(questTargets(ids[i - 1], {}).find(([k]) => k === kind)?.[1] ?? Infinity);
       }
-      for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters.filter((kind) => monsterSetOf(kind) === 0)));
+      for (const id of ids) expect(new Set(questTargets(id, {}).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters.filter((kind) => monsterSetOf(kind) === 0)));
     }
     expect(DESERT.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
       [1, 1, 1, 1, 1],

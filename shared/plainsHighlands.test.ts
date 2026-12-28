@@ -805,9 +805,9 @@ describe("Highlands quests and spoils", () => {
       for (let i = 1; i < ids.length; i++) {
         expect(questBefore(ids[i])).toBe(ids[i - 1]);
         expect(questExp(ids[i])).toBeGreaterThan(questExp(ids[i - 1]));
-        for (const [kind, count] of questTargets(ids[i])) expect(count).toBeGreaterThan(questTargets(ids[i - 1]).find(([k]) => k === kind)?.[1] ?? Infinity);
+        for (const [kind, count] of questTargets(ids[i], {})) expect(count).toBeGreaterThan(questTargets(ids[i - 1], {}).find(([k]) => k === kind)?.[1] ?? Infinity);
       }
-      for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters.filter((kind) => monsterSetOf(kind) === 0)));
+      for (const id of ids) expect(new Set(questTargets(id, {}).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters.filter((kind) => monsterSetOf(kind) === 0)));
     }
     expect(HIGHLANDS.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
       [0, 0, 0],
@@ -818,7 +818,8 @@ describe("Highlands quests and spoils", () => {
     expect(questExp("boar-hunt")).toBeGreaterThan(questExp("oh-deer"));
     expect(questExp("seeing-red")).toBeGreaterThan(questExp("boar-hunt"));
     expect(questGoal("oh-deer")).toBe("Beat 10 deer and 5 boars in The Highlands 1");
-    expect(questGoal("top-of-the-world")).toBe("Beat 32 hawks and 16 bulls in The Highlands 3");
+    expect(questGoal("top-of-the-world")).toBe("Beat 10 haggises, 15 bulls and 10 cairns in The Highlands 3");
+    expect(questGoal("top-of-the-world", {})).toBe("Beat 32 hawks and 16 bulls in The Highlands 3");
   });
 
   test("a quest counts only kills saved in its own map", () => {

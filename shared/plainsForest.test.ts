@@ -107,11 +107,11 @@ describe("The Forest 2 and 3 (Daniel, 6 Dec)", () => {
     for (const kind of ["horned-mushroom", "blue-slime"] as const) expect(MONSTERS[kind].move).toBeUndefined();
   });
 
-  test("three quests on each new signpost, two kinds each, a follow-up after the one before", () => {
+  test("three quests on each new signpost, a follow-up after the one before", () => {
     expect(questsOn("forest2")).toEqual(["horns-and-goo", "more-horns-and-goo", "the-dark-woods"]);
     expect(questsOn("forest3")).toEqual(["monkey-business", "snakes-in-the-grass", "king-of-the-jungle"]);
     expect(QUESTS["more-horns-and-goo"].after).toBe("horns-and-goo");
-    expect(QUESTS["king-of-the-jungle"]).toMatchObject({ goal: { monkey: 32, snake: 16 }, after: "snakes-in-the-grass" });
+    expect(QUESTS["king-of-the-jungle"]).toMatchObject({ goal: { monkey: 20, "tree-frog": 12, snake: 15 }, before: { monkey: 32, snake: 16 }, after: "snakes-in-the-grass" });
   });
 });
 

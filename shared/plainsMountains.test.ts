@@ -689,8 +689,10 @@ describe("Mountains quests and spoils", () => {
     }
     expect(questExp("old-goats")).toBeGreaterThan(questExp("set-in-stone"));
     expect(questGoal("old-goats")).toBe("Beat 10 mountain goats and 5 wolves in The Mountains 1");
-    expect(questGoal("peak-season")).toBe("Beat 32 eagles and 16 yetis in The Mountains 3");
-    expect(questGoal("abominable")).toBe("Beat 36 eagles and 18 yetis in The Mountains 3");
+    expect(questGoal("peak-season")).toBe("Beat 12 snow penguins, 12 snowmen and 20 yetis in The Mountains 3");
+    expect(questGoal("abominable")).toBe("Beat 12 snow penguins, 12 snowmen and 25 yetis in The Mountains 3");
+    expect(questGoal("peak-season", {})).toBe("Beat 32 eagles and 16 yetis in The Mountains 3");
+    expect(questGoal("abominable", {})).toBe("Beat 36 eagles and 18 yetis in The Mountains 3");
   });
 
   test("a quest counts only kills saved in its own map", () => {

@@ -31,6 +31,7 @@ import {
   type Monster,
   type MonsterKind,
   type PlainsMap,
+  questGoalOf,
 } from "./plains";
 import { clearWay, isBlocked } from "./plainsGround";
 import { seenMonster } from "./plainsRoom";
@@ -105,9 +106,9 @@ describe("The Caverns 4 (docs/plains/plans/caverns.md, build plan, 4)", () => {
     }
   });
 
-  test("three of the easiest, two of the middle, one of the hardest; five quests on their counts (it spans 5 levels, 15 Dec), paying 1 coin each", () => {
+  test("three of the easiest, two of the middle, one of the hardest; five quests on their counts (it spans 5 levels, 15 Dec), paying 1 coin each, still the goals an older phone gets", () => {
     expect(PLAINS.caverns4.monsters).toEqual(["boulder-bug", "boulder-bug", "boulder-bug", "cave-wisp", "cave-wisp", "spiderling", "stalagmite"]);
-    expect(questsOn("caverns4").map((id) => [QUESTS[id].goal, QUESTS[id].coins])).toEqual([
+    expect(questsOn("caverns4").map((id) => [questGoalOf(id, {}), QUESTS[id].coins])).toEqual([
       [{ "boulder-bug": 8, "cave-wisp": 5, spiderling: 2 }, 1],
       [{ "boulder-bug": 15, "cave-wisp": 10, spiderling: 5 }, 1],
       [{ "boulder-bug": 24, "cave-wisp": 16, spiderling: 8 }, 1],

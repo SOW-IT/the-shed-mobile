@@ -485,9 +485,9 @@ describe("Ruins quests and spoils", () => {
       for (let i = 1; i < ids.length; i++) {
         expect(questBefore(ids[i])).toBe(ids[i - 1]);
         expect(questExp(ids[i])).toBeGreaterThan(questExp(ids[i - 1]));
-        for (const [kind, count] of questTargets(ids[i])) expect(count).toBeGreaterThan(questTargets(ids[i - 1]).find(([k]) => k === kind)?.[1] ?? Infinity);
+        for (const [kind, count] of questTargets(ids[i], {})) expect(count).toBeGreaterThan(questTargets(ids[i - 1], {}).find(([k]) => k === kind)?.[1] ?? Infinity);
       }
-      for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters.filter((kind) => monsterSetOf(kind) === 0)));
+      for (const id of ids) expect(new Set(questTargets(id, {}).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters.filter((kind) => monsterSetOf(kind) === 0)));
     }
     expect(RUINS.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
       [0, 0, 0, 0],
@@ -501,8 +501,10 @@ describe("Ruins quests and spoils", () => {
     ]);
     expect(questExp("bats-in-the-belfry")).toBeGreaterThan(questExp("seeing-red"));
     expect(questGoal("bats-in-the-belfry")).toBe("Beat 10 bats and 5 skeletons in The Ruins 1");
-    expect(questGoal("heart-of-stone")).toBe("Beat 32 mummies and 16 stone golems in The Ruins 3");
-    expect(questGoal("stone-cold")).toBe("Beat 36 mummies and 18 stone golems in The Ruins 3");
+    expect(questGoal("heart-of-stone")).toBe("Beat 15 mummies, 10 asps and 20 stone golems in The Ruins 3");
+    expect(questGoal("stone-cold")).toBe("Beat 15 mummies, 10 asps and 25 stone golems in The Ruins 3");
+    expect(questGoal("heart-of-stone", {})).toBe("Beat 32 mummies and 16 stone golems in The Ruins 3");
+    expect(questGoal("stone-cold", {})).toBe("Beat 36 mummies and 18 stone golems in The Ruins 3");
   });
 
   test("a quest counts only kills saved in its own map", () => {
