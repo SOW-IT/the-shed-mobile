@@ -12,7 +12,7 @@ export const PLATFORMS = ["ios", "android"];
 export const PACKAGE_ASSETS = {
   ios: 24,
   android: 27,
-  measuredWith: { "expo-router": "58.0.33", "@expo/vector-icons": "15.1.1" },
+  measuredWith: { "expo-router": "58.1.2", "@expo/vector-icons": "15.1.1" },
 };
 
 const SOURCE_FOLDERS = ["src", "shared"];
