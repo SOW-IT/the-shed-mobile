@@ -52,6 +52,8 @@ appId: au.org.sow.theshed
       id: frame-rate-game-fps
       text: "[1-9][0-9]*"
     timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 6000
 - takeScreenshot: "${OUT}/check-frame-rate-garden"
 - openLink: "theshedmobile://games/crossing?autoplay=1000000"
 - extendedWaitUntil:
@@ -68,6 +70,8 @@ appId: au.org.sow.theshed
 - assertVisible:
     id: frame-rate-game-fps
     text: "[1-9][0-9]*"
+- waitForAnimationToEnd:
+    timeout: 6000
 - takeScreenshot: "${OUT}/check-frame-rate-crossing"
 - openLink: "theshedmobile://world"
 - extendedWaitUntil:
@@ -100,6 +104,8 @@ appId: au.org.sow.theshed
 - assertVisible:
     id: frame-rate-screen-fps
     text: "[1-9][0-9]*"
+- waitForAnimationToEnd:
+    timeout: 6000
 - takeScreenshot: "${OUT}/check-frame-rate-plains"
 - tapOn:
     point: "91%, 89%"
@@ -128,7 +134,7 @@ appId: au.org.sow.theshed
     timeout: 20000
 - takeScreenshot: "${OUT}/check-frame-rate-share"
 - tapOn:
-    point: "50%, 8%"
+    text: "Copy"
     retryTapIfNoChange: false
 - extendedWaitUntil:
     notVisible: "Copy"
