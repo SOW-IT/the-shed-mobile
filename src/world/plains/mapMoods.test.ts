@@ -19,6 +19,7 @@ vi.hoisted(() => {
 vi.mock("@shared/plains", () => import("../../../shared/plains"));
 
 const { litMonster, MAP_MOODS } = await import("./mapMoods");
+const { birdsStandOut } = await import("./plainRed");
 const { lightingOf, mapLights, snowShare } = await import("./lighting");
 const { FIELD_ART, MONSTER_ART, TREE_ART } = await import("./plainsArt");
 
@@ -103,7 +104,7 @@ it("keeps the snow Daniel asked for: light on The Mountains 1, thickest on The M
 
 it("leaves these maps unlit", () => {
   const unlit = PLAINS_MAPS.filter((map) => MAP_MOODS[map] === undefined);
-  expect(unlit).toEqual(["cloudtop", "temple", "cellar", "quarry"]);
+  expect(unlit).toEqual(["temple", "cellar", "quarry"]);
 });
 
 it("lights four maps as dusk and the rest as day", () => {
@@ -258,4 +259,10 @@ describe("a picture in the wrong place is caught", () => {
   it("two looks with one prefix, which write over each other's", () => {
     expect(twice(bakedBy({ ...LOOKS, day: { ...LOOKS.snowyDusk, fields: { "field-highlands-1": {} } } }))).toContain("eagle-body");
   });
+});
+
+it("of the maps lit as day, only The Mountains 2 has a bold circle for its bird", () => {
+  const moods = Object.entries(MAP_MOODS).filter(([, mood]) => mood);
+  expect(moods.filter(([, mood]) => !mood.dusk && birdsStandOut(mood)).map(([map]) => map)).toEqual(["mountains2"]);
+  expect(MAP_MOODS.mountains3).toSatisfy(birdsStandOut);
 });

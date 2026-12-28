@@ -48,6 +48,7 @@ const MAPS = [
   { map: "desert2", field: "field-desert-2", dusk: false },
   { map: "desert3", field: "field-desert-3", dusk: true },
   { map: "outpost", field: "field-outpost", dusk: true },
+  { map: "cloudtop", field: "field-cloudtop", dusk: false },
 ];
 
 const UNDERGROUND = [
@@ -78,6 +79,7 @@ const MINIS = [
   { map: "mountains2", name: "Big Wolf", look: "alpine", picture: "wolf" },
   { map: "desert1", name: "Big Scorpion", look: "desert", picture: "scorpion" },
   { map: "desert2", name: "Big Vulture", look: "desert", picture: "vulture" },
+  { map: "cloudtop", name: "Big Cloud Lamb", look: "cloudtop", picture: "cloud-lamb" },
 ];
 /** Shown on a dusk map that has no mini boss of its own (`miniView` in crowdBench.ts). */
 const LONGEST = "Big Horned Mushroom";
@@ -211,12 +213,32 @@ const afterFallingBehind = async (air, gone, map = "plains1") => {
   return seen;
 };
 
+const EAGLE_CIRCLES = [
+  { map: "mountains1", bold: false },
+  { map: "mountains2", bold: true },
+  { map: "mountains3", bold: true },
+];
+
+const eagleCircle = async ({ map, bold }) => {
+  const context = await browser.newContext({ ...PINNED, viewport: { width: 844, height: 390 }, reducedMotion: "no-preference" });
+  const page = await context.newPage();
+  page.setDefaultTimeout(TIMEOUT_MS);
+  await page.goto(`${BASE}/e2e-plains-dark?unlit=1&scene=bench-dive-${map}&at=3600`, { timeout: FIRST_LOAD_MS });
+  const circle = page.getByTestId("plains-move-mark-3");
+  await circle.waitFor({ state: "attached", timeout: FIRST_LOAD_MS });
+  const drawn = await circle.evaluate((ring) => ({ rim: parseFloat(getComputedStyle(ring).borderTopWidth), inside: getComputedStyle(ring).backgroundColor }));
+  await page.screenshot({ path: `${OUT}/eagle-${map}.png` });
+  expect(`the eagle's circle on ${map} has ${bold ? "a thick rim on a filled inside" : "a thin rim and no filling"} (${JSON.stringify(drawn)})`, (bold ? drawn.rim === 4 : drawn.rim < 3) && (drawn.inside !== NO_PLATE) === bold);
+  await context.close();
+};
+
 try {
   const looks = [...MAPS.map((lit) => () => look(lit)), ...UNDERGROUND.map((lit) => () => glowOnly(lit))];
   const lookOn = async () => {
     for (let next = looks.shift(); next; next = looks.shift()) await next();
   };
   await Promise.all([lookOn(), lookOn(), lookOn()]);
+  await Promise.all(EAGLE_CIRCLES.map(eagleCircle));
   for (const mini of MINIS) await litMinis(mini);
   const { names } = await minisOn("mountains3", LONGEST);
   expect(`the longest name is whole on its plate at dusk (${JSON.stringify(names)})`, names.length === 2 && names.every(({ cut }) => !cut));

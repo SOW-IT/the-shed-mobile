@@ -249,6 +249,26 @@ const METRO_MONSTERS: MapMood["monsters"] = {
   "runaway-engine": { edge: require("../../../assets/images/plains/mood/runaway-engine-edge.webp") as ImageSourcePropType },
 };
 
+const CLOUD_AFTERGLOW: Look = {
+  ...colours.moods.cloudAfterglow,
+  hazeMost: 0.3,
+  dusk: false,
+  glows: require("../../../assets/images/plains/mood/cloudtop-glows.webp") as ImageSourcePropType,
+  trees: {},
+  air: {
+    name: "stardust",
+    near: { picture: require("../../../assets/images/plains/mood/cloudtop-stardust-near.webp") as ImageSourcePropType, wind: { x: 14, y: 8, sway: 20 } },
+    far: { picture: require("../../../assets/images/plains/mood/cloudtop-stardust-far.webp") as ImageSourcePropType, wind: { x: 6, y: 4, sway: 12 } },
+  },
+};
+
+const CLOUDTOP_MONSTERS: MapMood["monsters"] = {
+  "cloud-lamb": { body: require("../../../assets/images/plains/mood/cloudtop-cloud-lamb-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/cloud-lamb-edge.webp") as ImageSourcePropType },
+  "sky-ray": { body: require("../../../assets/images/plains/mood/cloudtop-sky-ray-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/sky-ray-edge.webp") as ImageSourcePropType },
+  thunderhead: { body: require("../../../assets/images/plains/mood/cloudtop-thunderhead-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/thunderhead-edge.webp") as ImageSourcePropType },
+  "sky-jelly": { body: require("../../../assets/images/plains/mood/cloudtop-sky-jelly-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/sky-jelly-edge.webp") as ImageSourcePropType },
+};
+
 export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {
   forest1: { ...FOREST, field: require("../../../assets/images/plains/mood/field-forest-1.webp") as ImageSourcePropType, monsters: FOREST_MONSTERS },
   forest2: { ...FOREST, field: require("../../../assets/images/plains/mood/field-forest-2.webp") as ImageSourcePropType, monsters: FOREST_MONSTERS },
@@ -262,7 +282,7 @@ export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {
   ruins2: { ...RUINS, field: require("../../../assets/images/plains/mood/field-ruins-2.webp") as ImageSourcePropType, monsters: RUINS_MONSTERS },
   ruins3: { ...RUINS, field: require("../../../assets/images/plains/mood/field-ruins-3.webp") as ImageSourcePropType, monsters: RUINS_MONSTERS },
   mountains1: { ...LATE_SNOW, field: require("../../../assets/images/plains/mood/field-mountains-1.webp") as ImageSourcePropType, monsters: LATE_SNOW_MONSTERS },
-  mountains2: { ...LATE_SNOW, field: require("../../../assets/images/plains/mood/field-mountains-2.webp") as ImageSourcePropType, monsters: LATE_SNOW_MONSTERS },
+  mountains2: { ...LATE_SNOW, boldBirds: true, field: require("../../../assets/images/plains/mood/field-mountains-2.webp") as ImageSourcePropType, monsters: LATE_SNOW_MONSTERS },
   desert1: { ...DESERT, field: require("../../../assets/images/plains/mood/field-desert-1.webp") as ImageSourcePropType, monsters: DESERT_MONSTERS },
   desert2: { ...DESERT, field: require("../../../assets/images/plains/mood/field-desert-2.webp") as ImageSourcePropType, monsters: DESERT_MONSTERS },
   desert3: { ...DESERT_DUSK, field: require("../../../assets/images/plains/mood/field-desert-3.webp") as ImageSourcePropType, monsters: DESERT_DUSK_MONSTERS },
@@ -276,4 +296,5 @@ export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {
   metro2: { ...METRO, monsters: METRO_MONSTERS },
   metro3: { ...METRO, monsters: METRO_MONSTERS },
   metro4: { ...METRO, monsters: METRO_MONSTERS },
+  cloudtop: { ...CLOUD_AFTERGLOW, field: require("../../../assets/images/plains/mood/field-cloudtop.webp") as ImageSourcePropType, monsters: CLOUDTOP_MONSTERS },
 };

@@ -7,8 +7,6 @@ appId: au.org.sow.theshed
     timeout: 60000
 - waitForAnimationToEnd:
     timeout: 5000
-- assertNotVisible:
-    id: frame-rate-screen-fps
 - runFlow: flows/open-world-menu.yaml
 - tapOn:
     id: world-menu-settings
@@ -17,6 +15,21 @@ appId: au.org.sow.theshed
     element:
       id: world-setting-frame-rate
     timeout: 20000
+- runFlow:
+    when:
+      visible:
+        id: world-setting-frame-rate
+        checked: true
+    commands:
+      - tapOn:
+          id: world-setting-frame-rate
+          retryTapIfNoChange: false
+          waitToSettleTimeoutMs: 2000
+- assertVisible:
+    id: world-setting-frame-rate
+    checked: false
+- assertNotVisible:
+    id: frame-rate-screen-fps
 - tapOn:
     id: world-setting-frame-rate
     retryTapIfNoChange: false
@@ -39,6 +52,8 @@ appId: au.org.sow.theshed
       id: frame-rate-game-fps
       text: "[1-9][0-9]*"
     timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 6000
 - takeScreenshot: "${OUT}/check-frame-rate-garden"
 - openLink: "theshedmobile://games/crossing?autoplay=1000000"
 - extendedWaitUntil:
@@ -49,12 +64,14 @@ appId: au.org.sow.theshed
     retryTapIfNoChange: false
     waitToSettleTimeoutMs: 300
 - extendedWaitUntil:
-    visible: "No screen says this"
-    timeout: 12000
-    optional: true
+    visible:
+      id: "frame-rate-at Game: crossing"
+    timeout: 30000
 - assertVisible:
     id: frame-rate-game-fps
     text: "[1-9][0-9]*"
+- waitForAnimationToEnd:
+    timeout: 6000
 - takeScreenshot: "${OUT}/check-frame-rate-crossing"
 - openLink: "theshedmobile://world"
 - extendedWaitUntil:
@@ -69,6 +86,9 @@ appId: au.org.sow.theshed
       id: world-map-window
     timeout: 15000
 - tapOn:
+    id: world-map-fit
+    waitToSettleTimeoutMs: 2000
+- tapOn:
     id: world-map-spot-plains1
     waitToSettleTimeoutMs: 2000
 - tapOn:
@@ -78,12 +98,14 @@ appId: au.org.sow.theshed
       id: teleport-yes
     timeout: 30000
 - extendedWaitUntil:
-    visible: "No screen says this"
-    timeout: 60000
-    optional: true
+    visible:
+      id: "frame-rate-at The Plains 1"
+    timeout: 90000
 - assertVisible:
     id: frame-rate-screen-fps
     text: "[1-9][0-9]*"
+- waitForAnimationToEnd:
+    timeout: 6000
 - takeScreenshot: "${OUT}/check-frame-rate-plains"
 - tapOn:
     point: "91%, 89%"
@@ -112,7 +134,7 @@ appId: au.org.sow.theshed
     timeout: 20000
 - takeScreenshot: "${OUT}/check-frame-rate-share"
 - tapOn:
-    point: "50%, 8%"
+    text: "Copy"
     retryTapIfNoChange: false
 - extendedWaitUntil:
     notVisible: "Copy"
