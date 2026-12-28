@@ -77,17 +77,7 @@ appId: au.org.sow.theshed
 - tapOn:
     point: "50%, 70%"
     waitToSettleTimeoutMs: 100
-- tapOn:
-    point: "50%, 70%"
-    waitToSettleTimeoutMs: 100
-- tapOn:
-    point: "50%, 70%"
-    waitToSettleTimeoutMs: 100
-- extendedWaitUntil:
-    visible:
-      id: harvest-too-full
-    timeout: 15000
-- takeScreenshot: "${OUT}/check-harvest-too-full"
+- takeScreenshot: "${OUT}/check-harvest-over-drill"
 - extendedWaitUntil:
     visible:
       id: game-over-detail

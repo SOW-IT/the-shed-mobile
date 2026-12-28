@@ -154,8 +154,6 @@ await run("over", { viewport: { width: 390, height: 844 } }, async (page) => {
   await startByKey(page);
   let warned = false;
   let tooFull = false;
-  await page.keyboard.press(" ");
-  await page.keyboard.press(" ");
   const deadline = Date.now() + 20_000;
   while (Date.now() < deadline && !(await id(page, "game-over").isVisible())) {
     warned ||= await id(page, "harvest-line-danger").isVisible();
@@ -172,7 +170,7 @@ await run("over", { viewport: { width: 390, height: 844 } }, async (page) => {
   await expect(page, `the card says the crate overflowed (${detail})`, /^The crate overflowed\. (The biggest in it was an? [a-z ]+|You made .+)\.$/.test(detail ?? ""));
   const final = Number((await id(page, "game-final-score").textContent()).replace(/,/g, ""));
   await expect(page, "the final score is the run's", final === (await score(page)));
-  await expect(page, `two blueberries on top merged for the run's one point (${final})`, final === 1);
+  await expect(page, `the two blueberries on top merged for the run's one point (${final})`, final === 1);
   await id(page, "game-over-back").getByRole("button", { name: "Go back" }).click();
   await page.goto(`${BASE}/games/leaderboard?game=harvest`);
   const mine = id(page, "leaderboard-mine-score");

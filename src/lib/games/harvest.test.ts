@@ -342,34 +342,22 @@ describe("score limits", () => {
 });
 
 describe("previews and drills", () => {
-  test("the over drill is a column where nothing can merge, with a blueberry about to land on top, so it ends by itself", () => {
+  test("the over drill is a column where nothing can merge, with two blueberries about to land on top, so it ends by itself with their point", () => {
     const s = drillHarvest("over");
     const { pieces } = s;
-    for (let i = 0; i < pieces.length; i++) {
-      for (let j = i + 1; j < pieces.length; j++) {
-        const [a, b] = [pieces[i], pieces[j]];
-        if (a.kind === b.kind) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(a.r + b.r + HARVEST.touch);
-      }
-    }
+    const column = pieces.filter((p) => p.landed);
+    expect(new Set(column.map((p) => p.kind)).size).toBe(column.length);
+    expect(pieces.filter((p) => !p.landed).map((p) => p.kind)).toEqual([0, 0]);
     expect(warning(s)).toBe("near");
     const alone = run(s, 3);
     expect(alone.over).toBe(true);
-    expect(alone.merges).toBe(0);
-    expect(alone.score).toBe(0);
-  });
-
-  test("the over drill ends after two drops in the middle, with the point of their merge", () => {
-    let s = drillHarvest("over");
-    s = askDrop(s);
-    s = askDrop(s);
-    s = run(s, 4);
-    expect(s.over).toBe(true);
-    expect(s.score).toBe(1);
-    expect(s.score).toBeLessThanOrEqual(100 + SCORE_LIMITS[2].harvest.perSecond * s.time);
+    expect(alone.merges).toBe(1);
+    expect(alone.score).toBe(1);
+    expect(alone.score).toBeLessThanOrEqual(100 + SCORE_LIMITS[2].harvest.perSecond * alone.time);
   });
 
   test("the game-over line names the biggest piece in the crate, not one that was only dealt, on a drill's pile and on a restored run", () => {
-    const over = run(askDrop(askDrop(drillHarvest("over"))), 4);
+    const over = run(drillHarvest("over"), 4);
     expect(over.over).toBe(true);
     expect(overflowLine(over)).toBe("The crate overflowed. The biggest in it was a lettuce.");
     const small = run(askDrop(aimAt({ ...newHarvest(3), hold: 0 }, 100)), 1);

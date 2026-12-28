@@ -58,7 +58,8 @@ const column = (): Piece[] => {
     floor += r;
     return piece;
   });
-  return [...pieces, { id: pieces.length + 1, kind: 0, x: W / 2, y: floor + radiusOf(0) + 2, vx: 0, vy: 0, r: radiusOf(0), angle: 0, spin: 0, landed: false }];
+  const berry = (id: number, y: number): Piece => ({ id, kind: 0, x: W / 2, y, vx: 0, vy: 0, r: radiusOf(0), angle: 0, spin: 0, landed: false });
+  return [...pieces, berry(pieces.length + 1, floor + radiusOf(0) + 2), berry(pieces.length + 2, floor + radiusOf(0) * 3 + 4)];
 };
 
 const playedFor = (seed: number, seconds: number) => {
