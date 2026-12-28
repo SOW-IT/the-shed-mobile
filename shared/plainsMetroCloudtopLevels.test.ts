@@ -222,17 +222,17 @@ describe("their moves", () => {
 });
 
 describe("the quests of The Metro 1 and 2 and The Cloudtop", () => {
-  test("keep their goals, EXP and coins: none asks for a new monster, and none is added", () => {
-    const now = Object.fromEntries(MAPS.flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, exp: questExp(id), coins: QUESTS[id].coins }]));
+  test("keep their EXP and coins; the follow-ups climb through the new monsters, each keeping its old goal for older phones (28 Dec)", () => {
+    const now = Object.fromEntries(MAPS.flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, ...("before" in QUESTS[id] ? { before: QUESTS[id].before } : {}), exp: questExp(id), coins: QUESTS[id].coins }]));
     expect(now).toEqual({
       "mind-the-gap": { goal: { "tunnel-rat": 15 }, exp: 128010, coins: 2 },
-      "rat-run": { goal: { "tunnel-rat": 30 }, exp: 153615, coins: 3 },
-      "end-of-the-line": { goal: { "tunnel-rat": 48 }, exp: 184340, coins: 3 },
+      "rat-run": { goal: { "tunnel-rat": 20, pigeon: 10 }, before: { "tunnel-rat": 30 }, exp: 153615, coins: 3 },
+      "end-of-the-line": { goal: { "tunnel-rat": 30, pigeon: 18 }, before: { "tunnel-rat": 48 }, exp: 184340, coins: 3 },
       "moths-to-the-lamp": { goal: { "tunnel-rat": 9, "lamp-moth": 6 }, exp: 152090, coins: 3 },
-      "change-here": { goal: { "tunnel-rat": 18, "lamp-moth": 12 }, exp: 182510, coins: 3 },
-      "all-change": { goal: { "tunnel-rat": 29, "lamp-moth": 19 }, exp: 219010, coins: 3 },
+      "change-here": { goal: { "tunnel-rat": 12, "lamp-moth": 10, "mop-bucket": 8 }, before: { "tunnel-rat": 18, "lamp-moth": 12 }, exp: 182510, coins: 3 },
+      "all-change": { goal: { "tunnel-rat": 18, "lamp-moth": 18, "mop-bucket": 12 }, before: { "tunnel-rat": 29, "lamp-moth": 19 }, exp: 219010, coins: 3 },
       "counting-sheep": { goal: { "cloud-lamb": 10, "sky-ray": 6, thunderhead: 3 }, exp: 214690, coins: 2 },
-      "head-in-the-clouds": { goal: { "cloud-lamb": 18, "sky-ray": 12, thunderhead: 6 }, exp: 257630, coins: 2 },
+      "head-in-the-clouds": { goal: { "cloud-lamb": 15, "sky-jelly": 8, "sky-ray": 15 }, before: { "cloud-lamb": 18, "sky-ray": 12, thunderhead: 6 }, exp: 257630, coins: 2 },
       "silver-lining": { goal: { "cloud-lamb": 24, "sky-ray": 16, thunderhead: 8 }, exp: 309155, coins: 2 },
       "storm-in-a-teacup": { goal: { "cloud-lamb": 27, "sky-ray": 18, thunderhead: 9 }, exp: 370985, coins: 2 },
       "steal-their-thunder": { goal: { "cloud-lamb": 33, "sky-ray": 22, thunderhead: 11 }, exp: 445180, coins: 2 },

@@ -163,18 +163,18 @@ describe("their moves", () => {
 });
 
 describe("the quests of The Terraces 3 and 4 and The Mountains 3", () => {
-  test("keep their goals and EXP: none asks for a new monster, and none is added", () => {
-    expect(Object.fromEntries((["terraces3", "terraces4", "mountains3"] as const).flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, exp: questExp(id) }]))).toEqual({
+  test("keep their EXP; the follow-ups climb through the new monsters, each keeping its old goal for older phones (28 Dec)", () => {
+    expect(Object.fromEntries((["terraces3", "terraces4", "mountains3"] as const).flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, ...("before" in QUESTS[id] ? { before: QUESTS[id].before } : {}), exp: questExp(id) }]))).toEqual({
       "drum-roll": { goal: { "drum-panda": 10, "tile-gecko": 5 }, exp: 12620 },
-      "on-the-tiles": { goal: { "drum-panda": 20, "tile-gecko": 10 }, exp: 15140 },
-      "beat-the-drum": { goal: { "drum-panda": 32, "tile-gecko": 16 }, exp: 18170 },
+      "on-the-tiles": { goal: { "drum-panda": 8, "paper-parasol": 6, "tile-gecko": 15 }, before: { "drum-panda": 20, "tile-gecko": 10 }, exp: 15140 },
+      "beat-the-drum": { goal: { "drum-panda": 20, "paper-parasol": 12, "tile-gecko": 15 }, before: { "drum-panda": 32, "tile-gecko": 16 }, exp: 18170 },
       "cut-flowers": { goal: { "petal-mantis": 10, "tile-gecko": 5 }, exp: 15255 },
-      "praying-for-rain": { goal: { "petal-mantis": 20, "tile-gecko": 10 }, exp: 18305 },
-      "festival-night": { goal: { "petal-mantis": 32, "tile-gecko": 16 }, exp: 21965 },
+      "praying-for-rain": { goal: { "tile-gecko": 10, dango: 6, "petal-mantis": 15 }, before: { "petal-mantis": 20, "tile-gecko": 10 }, exp: 18305 },
+      "festival-night": { goal: { "tile-gecko": 20, dango: 12, "petal-mantis": 18 }, before: { "petal-mantis": 32, "tile-gecko": 16 }, exp: 21965 },
       "snow-blind": { goal: { eagle: 10, yeti: 5 }, exp: 20955 },
-      "big-foot": { goal: { eagle: 20, yeti: 10 }, exp: 25145 },
-      "peak-season": { goal: { eagle: 32, yeti: 16 }, exp: 30175 },
-      abominable: { goal: { eagle: 36, yeti: 18 }, exp: 36210 },
+      "big-foot": { goal: { eagle: 8, "snow-penguin": 5, yeti: 15 }, before: { eagle: 20, yeti: 10 }, exp: 25145 },
+      "peak-season": { goal: { "snow-penguin": 12, snowman: 12, yeti: 20 }, before: { eagle: 32, yeti: 16 }, exp: 30175 },
+      abominable: { goal: { "snow-penguin": 12, snowman: 12, yeti: 25 }, before: { eagle: 36, yeti: 18 }, exp: 36210 },
     });
   });
 });

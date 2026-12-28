@@ -40,7 +40,6 @@ import {
   questsOn,
   QUESTS,
   QUEST_IDS,
-  SET_KINDS,
   SPOILS,
   spoilPrice,
   expToNext,
@@ -1217,14 +1216,17 @@ describe("quests", () => {
     expect(questsAfterKills(quests, { "red-snail": 2 }).quests["still-feeling-blue"]).toMatchObject({ kills: 2 });
   });
 
-  test("every map has three quests; follow-ups mix both monsters where a map has two, grow, and pay no coins", () => {
+  test("every map has three quests; follow-ups mix its monsters, at most three kinds, grow, and pay no coins", () => {
     for (const map of ["plains1", "plains2", "plains3", "forest1"] as const) {
       const [first, next, last] = questsOn(map);
       expect(questsOn(map)).toHaveLength(3);
       expect(questBefore(next)).toBe(first);
       expect(questBefore(last)).toBe(next);
-      const kinds = new Set(PLAINS[map].monsters.filter((kind) => !SET_KINDS.includes(kind)));
-      for (const id of [next, last]) expect(questTargets(id)).toHaveLength(Math.min(2, kinds.size));
+      const kinds = new Set(PLAINS[map].monsters);
+      for (const id of [next, last]) {
+        expect(questTargets(id).length).toBeGreaterThanOrEqual(Math.min(2, kinds.size));
+        expect(questTargets(id).length).toBeLessThanOrEqual(3);
+      }
       expect(questCount(next)).toBeGreaterThan(questCount(first));
       expect(questCount(last)).toBeGreaterThan(questCount(next));
       for (const id of questsOn(map)) {
@@ -1232,11 +1234,13 @@ describe("quests", () => {
         for (const [kind] of questTargets(id)) expect(PLAINS[map].monsters).toContain(kind);
       }
     }
-    expect(QUESTS["more-snail-trouble"]).toMatchObject({ goal: { "green-snail": 24 }, coins: 0 });
-    expect(QUESTS["still-feeling-blue"]).toMatchObject({ goal: { "blue-snail": 20, "red-snail": 10 } });
-    expect(QUESTS["stumped-for-good"]).toMatchObject({ goal: { stump: 25, "red-snail": 20 } });
-    expect(questGoal("more-snail-trouble")).toBe("Beat 24 green snails in The Plains 1");
-    expect(questGoal("still-stumped")).toBe("Beat 20 stumps and 10 red snails in The Plains 3");
+    expect(QUESTS["more-snail-trouble"]).toMatchObject({ goal: { "green-snail": 15, sprout: 8 }, before: { "green-snail": 24 }, coins: 0 });
+    expect(QUESTS["still-feeling-blue"]).toMatchObject({ goal: { "blue-snail": 15, ladybug: 5, "red-snail": 10 }, before: { "blue-snail": 20, "red-snail": 10 } });
+    expect(QUESTS["stumped-for-good"]).toMatchObject({ goal: { "red-snail": 12, stump: 18, "leaf-pile": 10 }, before: { stump: 25, "red-snail": 20 } });
+    expect(questGoal("more-snail-trouble")).toBe("Beat 15 green snails and 8 sprouts in The Plains 1");
+    expect(questGoal("more-snail-trouble", {})).toBe("Beat 24 green snails in The Plains 1");
+    expect(questGoal("still-stumped")).toBe("Beat 8 red snails, 12 stumps and 8 leaf piles in The Plains 3");
+    expect(questGoal("still-stumped", {})).toBe("Beat 20 stumps and 10 red snails in The Plains 3");
   });
 
   test("a quest saved before it mixed in a second monster keeps its kills for its first monster, capped at that goal", () => {
@@ -1688,7 +1692,7 @@ describe("The Forest 1", () => {
     expect(questGoal("into-the-woods")).toBe("Beat 10 mushrooms and 5 slimes in The Forest 1");
     expect(questCount("into-the-woods")).toBe(15);
     expect(QUESTS["into-the-woods"].coins).toBe(0);
-    expect(QUESTS["deeper-into-the-woods"]).toMatchObject({ goal: { mushroom: 20, slime: 10 }, coins: 0 });
+    expect(QUESTS["deeper-into-the-woods"]).toMatchObject({ goal: { mushroom: 10, pinecone: 8, slime: 10 }, before: { mushroom: 20, slime: 10 }, coins: 0 });
     const started = { "into-the-woods": { kills: 0, acceptedAt: 1 } };
     const some = questsAfterKills(started, { mushroom: 14, slime: 2, "green-snail": 3 });
     expect(some).toEqual({ quests: { "into-the-woods": { kills: 12, killsBy: { mushroom: 10, slime: 2 }, acceptedAt: 1 } }, ready: [] });

@@ -212,17 +212,17 @@ describe("their moves", () => {
 });
 
 describe("the quests of The Ruins 2 and 3", () => {
-  test("keep their goals, EXP and coins: none asks for a new monster, and none is added", () => {
-    const now = Object.fromEntries(MAPS.flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, exp: questExp(id), coins: QUESTS[id].coins }]));
+  test("keep their EXP and coins; the follow-ups climb through the new monsters, each keeping its old goal for older phones (28 Dec)", () => {
+    const now = Object.fromEntries(MAPS.flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, ...("before" in QUESTS[id] ? { before: QUESTS[id].before } : {}), exp: questExp(id), coins: QUESTS[id].coins }]));
     expect(now).toEqual({
       "under-wraps": { goal: { skeleton: 10, mummy: 5 }, exp: 5705, coins: 0 },
-      "bare-bones": { goal: { skeleton: 20, mummy: 10 }, exp: 6845, coins: 0 },
-      "curse-of-the-tomb": { goal: { skeleton: 32, mummy: 16 }, exp: 8210, coins: 0 },
-      "its-a-wrap": { goal: { skeleton: 36, mummy: 18 }, exp: 9855, coins: 0 },
+      "bare-bones": { goal: { skeleton: 12, scarab: 6, mummy: 10 }, before: { skeleton: 20, mummy: 10 }, exp: 6845, coins: 0 },
+      "curse-of-the-tomb": { goal: { scarab: 10, mummy: 20, gargoyle: 10 }, before: { skeleton: 32, mummy: 16 }, exp: 8210, coins: 0 },
+      "its-a-wrap": { goal: { scarab: 12, mummy: 24, gargoyle: 10 }, before: { skeleton: 36, mummy: 18 }, exp: 9855, coins: 0 },
       "set-in-stone": { goal: { mummy: 10, "stone-golem": 5 }, exp: 7555, coins: 0 },
-      "rock-bottom": { goal: { mummy: 20, "stone-golem": 10 }, exp: 9070, coins: 0 },
-      "heart-of-stone": { goal: { mummy: 32, "stone-golem": 16 }, exp: 10885, coins: 0 },
-      "stone-cold": { goal: { mummy: 36, "stone-golem": 18 }, exp: 13060, coins: 0 },
+      "rock-bottom": { goal: { mummy: 10, asp: 6, "stone-golem": 12 }, before: { mummy: 20, "stone-golem": 10 }, exp: 9070, coins: 0 },
+      "heart-of-stone": { goal: { mummy: 15, asp: 10, "stone-golem": 20 }, before: { mummy: 32, "stone-golem": 16 }, exp: 10885, coins: 0 },
+      "stone-cold": { goal: { mummy: 15, asp: 10, "stone-golem": 25 }, before: { mummy: 36, "stone-golem": 18 }, exp: 13060, coins: 0 },
     });
   });
 });

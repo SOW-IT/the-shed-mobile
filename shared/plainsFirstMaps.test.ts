@@ -100,17 +100,17 @@ describe("a monster for every level of The Plains 1 to 3", () => {
 });
 
 describe("the quests of The Plains 1 to 3", () => {
-  test("keep their goals and EXP and pay no coins: none asks for a new monster, and none is added", () => {
-    expect(Object.fromEntries((["plains1", "plains2", "plains3"] as const).flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, coins: QUESTS[id].coins, exp: questExp(id) }]))).toEqual({
+  test("keep their EXP and pay no coins; the follow-ups climb through the new monsters, each keeping its old goal for older phones (28 Dec)", () => {
+    expect(Object.fromEntries((["plains1", "plains2", "plains3"] as const).flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, ...("before" in QUESTS[id] ? { before: QUESTS[id].before } : {}), coins: QUESTS[id].coins, exp: questExp(id) }]))).toEqual({
       "snail-trouble": { goal: { "green-snail": 12 }, coins: 0, exp: 95 },
-      "more-snail-trouble": { goal: { "green-snail": 24 }, coins: 0, exp: 95 },
-      "snail-season": { goal: { "green-snail": 40 }, coins: 0, exp: 95 },
+      "more-snail-trouble": { goal: { "green-snail": 15, sprout: 8 }, before: { "green-snail": 24 }, coins: 0, exp: 95 },
+      "snail-season": { goal: { "green-snail": 24, sprout: 12 }, before: { "green-snail": 40 }, coins: 0, exp: 95 },
       "feeling-blue": { goal: { "blue-snail": 12 }, coins: 0, exp: 190 },
-      "still-feeling-blue": { goal: { "blue-snail": 20, "red-snail": 10 }, coins: 0, exp: 210 },
-      "deep-blue": { goal: { "blue-snail": 30, "red-snail": 20 }, coins: 0, exp: 210 },
+      "still-feeling-blue": { goal: { "blue-snail": 15, ladybug: 5, "red-snail": 10 }, before: { "blue-snail": 20, "red-snail": 10 }, coins: 0, exp: 210 },
+      "deep-blue": { goal: { "blue-snail": 20, "red-snail": 15, hedgehog: 10 }, before: { "blue-snail": 30, "red-snail": 20 }, coins: 0, exp: 210 },
       stumped: { goal: { stump: 10 }, coins: 0, exp: 470 },
-      "still-stumped": { goal: { stump: 20, "red-snail": 10 }, coins: 0, exp: 560 },
-      "stumped-for-good": { goal: { stump: 25, "red-snail": 20 }, coins: 0, exp: 599 },
+      "still-stumped": { goal: { "red-snail": 8, stump: 12, "leaf-pile": 8 }, before: { stump: 20, "red-snail": 10 }, coins: 0, exp: 560 },
+      "stumped-for-good": { goal: { "red-snail": 12, stump: 18, "leaf-pile": 10 }, before: { stump: 25, "red-snail": 20 }, coins: 0, exp: 599 },
     });
   });
 });

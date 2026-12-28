@@ -164,14 +164,14 @@ describe("the tree frog and a phone from before it", () => {
 });
 
 describe("The Forest's quests", () => {
-  test("keep their goals and EXP and pay no coins: none asks for a new monster, and none is added", () => {
-    expect(Object.fromEntries((["forest1", "forest3"] as const).flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, coins: QUESTS[id].coins, exp: questExp(id) }]))).toEqual({
+  test("keep their EXP and pay no coins; the follow-ups climb through the new monsters, each keeping its old goal for older phones (28 Dec)", () => {
+    expect(Object.fromEntries((["forest1", "forest3"] as const).flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, ...("before" in QUESTS[id] ? { before: QUESTS[id].before } : {}), coins: QUESTS[id].coins, exp: questExp(id) }]))).toEqual({
       "into-the-woods": { goal: { mushroom: 10, slime: 5 }, coins: 0, exp: 1180 },
-      "deeper-into-the-woods": { goal: { mushroom: 20, slime: 10 }, coins: 0, exp: 1415 },
-      "lost-in-the-woods": { goal: { mushroom: 32, slime: 16 }, coins: 0, exp: 1695 },
+      "deeper-into-the-woods": { goal: { mushroom: 10, pinecone: 8, slime: 10 }, before: { mushroom: 20, slime: 10 }, coins: 0, exp: 1415 },
+      "lost-in-the-woods": { goal: { mushroom: 18, pinecone: 10, slime: 18 }, before: { mushroom: 32, slime: 16 }, coins: 0, exp: 1695 },
       "monkey-business": { goal: { monkey: 10, snake: 5 }, coins: 0, exp: 2130 },
-      "snakes-in-the-grass": { goal: { monkey: 20, snake: 10 }, coins: 0, exp: 2560 },
-      "king-of-the-jungle": { goal: { monkey: 32, snake: 16 }, coins: 0, exp: 3070 },
+      "snakes-in-the-grass": { goal: { monkey: 8, "tree-frog": 8, snake: 12 }, before: { monkey: 20, snake: 10 }, coins: 0, exp: 2560 },
+      "king-of-the-jungle": { goal: { monkey: 20, "tree-frog": 12, snake: 15 }, before: { monkey: 32, snake: 16 }, coins: 0, exp: 3070 },
     });
   });
 });

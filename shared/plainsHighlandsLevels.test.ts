@@ -177,14 +177,14 @@ describe("their moves", () => {
 });
 
 describe("the quests of The Highlands 2 and 3", () => {
-  test("keep their goals and EXP: none asks for a new monster, and none is added", () => {
-    expect(Object.fromEntries((["highlands2", "highlands3"] as const).flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, exp: questExp(id), coins: QUESTS[id].coins }]))).toEqual({
+  test("keep their EXP; the follow-ups climb through the new monsters, each keeping its old goal for older phones (28 Dec)", () => {
+    expect(Object.fromEntries((["highlands2", "highlands3"] as const).flatMap(questsOn).map((id) => [id, { goal: QUESTS[id].goal, ...("before" in QUESTS[id] ? { before: QUESTS[id].before } : {}), exp: questExp(id), coins: QUESTS[id].coins }]))).toEqual({
       "boar-hunt": { goal: { boar: 10, hawk: 5 }, exp: 3815, coins: 0 },
-      hawkeye: { goal: { boar: 20, hawk: 10 }, exp: 4575, coins: 0 },
-      "eyes-on-the-skies": { goal: { boar: 32, hawk: 16 }, exp: 5490, coins: 0 },
+      hawkeye: { goal: { boar: 10, thistle: 6, hawk: 15 }, before: { boar: 20, hawk: 10 }, exp: 4575, coins: 0 },
+      "eyes-on-the-skies": { goal: { boar: 15, thistle: 12, hawk: 24 }, before: { boar: 32, hawk: 16 }, exp: 5490, coins: 0 },
       "seeing-red": { goal: { hawk: 10, bull: 5 }, exp: 4490, coins: 0 },
-      "by-the-horns": { goal: { hawk: 20, bull: 10 }, exp: 5385, coins: 0 },
-      "top-of-the-world": { goal: { hawk: 32, bull: 16 }, exp: 6465, coins: 0 },
+      "by-the-horns": { goal: { hawk: 8, haggis: 6, bull: 12 }, before: { hawk: 20, bull: 10 }, exp: 5385, coins: 0 },
+      "top-of-the-world": { goal: { haggis: 10, bull: 15, cairn: 10 }, before: { hawk: 32, bull: 16 }, exp: 6465, coins: 0 },
     });
   });
 });
