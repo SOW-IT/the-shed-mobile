@@ -3,6 +3,19 @@
 Target: about 120 frames a second (8.3 ms a frame) in ordinary play, and 80 to 100 (10 to 12.5 ms) at worst in a big
 fight, on both the JS and the UI thread, without losing much of the animation. It is a target, not a promise.
 
+## Reading it on a real phone (28 Dec 2026)
+
+Settings, in the World or The Plains, has **Frame rate**, off unless turned on (`FrameRateReadout.tsx`, `src/lib/frameRate.ts`).
+It shows on every screen, and **Share** sends one line for each place visited since the app opened.
+
+- **Screen** is the UI thread, which puts frames up. **Game** is JS, which works out what is in them. Either can fall behind alone.
+- **Slowest 5%** is the frame time that one frame in twenty is slower than.
+- **Work** is how long JS is busy in a frame, from the readout's own turn in it until JS is idle. A phone can reach 120 only with
+  this under 8.3 ms. What runs before that turn isn't counted, so restart the app after turning it on: the readout then goes first.
+- **The worst five seconds** in a place is by whichever thread was slower. The first three seconds in a place aren't counted: it is
+  still loading.
+- A game in the offline screen has no readout: that screen is a window of its own.
+
 ## What each thing costs (25 Dec 2026)
 
 A party of ten walking and swinging among 16 monsters, with two fireballs, an arcane orb and a sanctuary. Each row is the

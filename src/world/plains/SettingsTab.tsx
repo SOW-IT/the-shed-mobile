@@ -1,6 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { frameRateShown, useFrameRateShown } from "@/lib/frameRate";
+import { shareFrameRates } from "@/lib/shareFrameRates";
 import { menu } from "../palette";
 import { useWorldSetting } from "../settings";
 import { usePanelSize } from "./MenuPanel";
@@ -42,6 +44,7 @@ export const SettingsTab = ({ onEditHud, caves = false, lit = null }: { /** This
   const [caveLight, setCaveLight] = useWorldSetting("plainsCaveLight");
   const [reach, setReach] = useWorldSetting("plainsReach");
   const [light, setLight] = useWorldSetting("plainsLight");
+  const frameRate = useFrameRateShown();
   const { wide } = usePanelSize();
   return (
     <ScrollView contentContainerStyle={[styles.body, wide ? styles.bodyWide : null]}>
@@ -55,6 +58,14 @@ export const SettingsTab = ({ onEditHud, caves = false, lit = null }: { /** This
         </Text>
       ) : null}
       {caves ? <SwitchCard icon="flashlight-outline" on={caveLight === "bright"} label="Bright caves" hint="Lifts the dark on a cave map" onChange={(on) => setCaveLight(on ? "bright" : "normal")} testID="plains-setting-cave-light" /> : null}
+      <SwitchCard icon="speedometer-outline" on={frameRate} label="Frame rate" hint="Shows how smoothly the app is running" onChange={frameRateShown.set} testID="plains-setting-frame-rate" />
+      {frameRate ? (
+        <Pressable onPress={shareFrameRates} accessibilityRole="button" accessibilityLabel="Share frame rates" testID="plains-frame-rate-share" style={({ pressed }) => [styles.card, pressed ? styles.pressed : null]}>
+          <Row icon="share-outline" title="Share frame rates">
+            <Ionicons name="chevron-forward" size={16} color={menu.muted} />
+          </Row>
+        </Pressable>
+      ) : null}
       <Pressable onPress={onEditHud} accessibilityRole="button" accessibilityLabel="Edit HUD" testID="plains-setting-edit-hud" style={({ pressed }) => [styles.card, pressed ? styles.pressed : null]}>
         <Row icon="grid-outline" title="Edit HUD">
           <Ionicons name="chevron-forward" size={16} color={menu.muted} />
