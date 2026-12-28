@@ -1030,7 +1030,7 @@
       ],
       "files": [
         "assets/games/harvest/**",
-        "src/components/games/{HarvestGame.tsx,harvestSounds.ts}",
+        "src/components/games/{HarvestGame.tsx,harvestArt.ts,harvestSounds.ts}",
         "src/lib/games/{harvest,harvestBot,harvestPreview,harvestTuning}.ts"
       ],
       "routes": [

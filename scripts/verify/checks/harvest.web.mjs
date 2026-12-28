@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { offlineGamesLoaded } from "../../lib/offlineGames.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -95,10 +96,13 @@ await run("play", { viewport: { width: 390, height: 844 } }, async (page) => {
   await until(async () => (await heldX(page)) > stopped + 80, 3000);
   await page.keyboard.up("ArrowRight");
   await until(async () => (await id(page, "harvest-guide").count()) > 0, 3000);
-  await page.keyboard.press(" ");
-  await until(async () => (await pieces(page)) === 2, 3000);
-  await page.getByRole("button", { name: "Back to the games" }).click();
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: " " }));
+    window.dispatchEvent(new KeyboardEvent("keyup", { key: " " }));
+    document.querySelector('[aria-label="Back to the games"]').click();
+  });
   await expect(page, "leaving a run asks first", seen(page.getByText("Leave this game?").first()));
+  await expect(page, "the piece dropped as the dialog opened is in the crate", until(async () => (await pieces(page)) === 2, 3000));
   const held = await pieceSpots(page);
   await pause(500);
   await expect(page, "a falling piece hangs still while the dialog is up", JSON.stringify(await pieceSpots(page)) === JSON.stringify(held));
@@ -130,7 +134,7 @@ await run("merge", { viewport: { width: 390, height: 844 } }, async (page) => {
 });
 
 await run("over", { viewport: { width: 390, height: 844 } }, async (page) => {
-  await signIn(page, seed.people.staff);
+  await signIn(page, `harvest.check${Date.now()}@sow.org.au`);
   await page.goto(`${BASE}/games/harvest?drill=over`);
   await ready(page);
   await id(page, "harvest-line-near").waitFor();
@@ -159,17 +163,25 @@ await run("over", { viewport: { width: 390, height: 844 } }, async (page) => {
   await id(page, "game-over-back").getByRole("button", { name: "Go back" }).click();
   await page.goto(`${BASE}/games/leaderboard?game=harvest`);
   const mine = id(page, "leaderboard-mine-score");
-  await expect(page, "the score reached the leaderboard", until(async () => (await mine.isVisible()) && Number((await mine.textContent()).replace(/,/g, "")) === final, 30_000));
+  await expect(page, "this run's score reached the leaderboard of someone who had none", until(async () => (await mine.isVisible()) && Number((await mine.textContent()).replace(/,/g, "")) === final, 30_000));
   await page.screenshot({ path: `${OUT}/harvest-leaderboard.png` });
 });
 
 await run("guest-offline", { viewport: { width: 390, height: 844 } }, async (page, context) => {
-  await page.goto(`${BASE}/games/harvest`);
-  await ready(page);
+  const gamesLoaded = offlineGamesLoaded(page);
+  const art = (name) => page.waitForResponse((response) => response.url().includes(name) && response.ok(), { timeout: 120_000 });
+  const pictures = Promise.all([art("produce"), art("garden")]);
+  await page.goto(`${BASE}/`);
+  await gamesLoaded;
+  await expect(page, "the produce and the garden come with the offline games", pictures.then(() => true, () => false));
   await context.setOffline(true);
+  await id(page, "offline-pill").click();
+  await id(page, "games-open-harvest").click();
+  await ready(page);
   await startByKey(page);
   await page.keyboard.press(" ");
-  await expect(page, "signed out and offline, a drop still lands", until(async () => (await pieces(page)) === 1, 3000));
+  await expect(page, "signed out and offline from the start, a drop still lands", until(async () => (await pieces(page)) === 1, 3000));
+  await page.screenshot({ path: `${OUT}/harvest-offline.png` });
   await context.setOffline(false);
 });
 

@@ -16,11 +16,10 @@ import { Image, PanResponder, StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from "react-native-reanimated";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
 import { useBoardReach } from "./boardReach";
+import { HARVEST_GARDEN as GARDEN, HARVEST_SHEET as SHEET } from "./harvestArt";
 import { harvestSound } from "./harvestSounds";
 
 const c = worldColours.harvest;
-const SHEET = require("../../../assets/games/harvest/produce.png") as number;
-const GARDEN = require("../../../assets/games/harvest/garden.jpg") as number;
 const COLS = 4;
 const ROWS = 3;
 const BODY = 246 / 384;
@@ -310,7 +309,8 @@ export const HarvestGame = ({
   harvestDrill?: HarvestDrill;
   harvestMeter?: boolean;
 }) => {
-  const session = useGameSession<HarvestState>("harvest", { fresh: FRESH, carryOn });
+  const testRun = harvestScene !== undefined || harvestDrill !== undefined || autoplay !== undefined || harvestMeter;
+  const session = useGameSession<HarvestState>("harvest", { fresh: testRun ? undefined : FRESH, carryOn });
   const { run, setRun, phase } = session;
   const [board, setBoard] = useState<Size | null>(null);
   const [scale, setScale] = useState(1);

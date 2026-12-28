@@ -63,6 +63,13 @@ appId: au.org.sow.theshed
     visible:
       id: games-open-harvest
     timeout: 30000
+- openLink: "theshedmobile://e2e-auth?email=harvest.check${ATTEMPT}%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 15000
 - openLink: "theshedmobile://games/harvest?drill=over"
 - extendedWaitUntil:
     visible: "Tap to start"
