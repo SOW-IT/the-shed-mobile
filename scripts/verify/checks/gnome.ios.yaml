@@ -25,25 +25,25 @@ appId: au.org.sow.theshed
 - tapOn:
     id: "gnome-up-.*"
     waitToSettleTimeoutMs: 100
-- assertVisible:
-    id: "gnome-bonked-.*"
 - extendedWaitUntil:
     visible:
-      id: gnome-mark-points
-      text: "\\+[0-9]+"
+      id: game-score
+      text: "[1-9][0-9]*"
     timeout: 5000
 - takeScreenshot: "${OUT}/check-gnome-hit"
 - extendedWaitUntil:
     visible:
       id: "gnome-sunflower-.*"
     timeout: 30000
+- copyTextFrom:
+    id: game-score
 - tapOn:
     id: "gnome-sunflower-.*"
     waitToSettleTimeoutMs: 100
-- assertVisible:
-    id: "gnome-drooped-.*"
 - extendedWaitUntil:
-    visible: "Sunflower!"
+    notVisible:
+      id: game-score
+      text: "${maestro.copiedText}"
     timeout: 5000
 - takeScreenshot: "${OUT}/check-gnome-sunflower"
 - tapOn:

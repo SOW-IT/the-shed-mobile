@@ -137,7 +137,7 @@ const clockHolds = (page, ms) =>
     )
     .then((handle) => handle.jsonValue());
 const emptyHole = async (page) => {
-  const taken = new Set([...(await holding(page, "gnome-up-")), ...(await holding(page, "gnome-sunflower-")), ...(await holding(page, "gnome-bonked-")), ...(await holding(page, "gnome-drooped-"))]);
+  const taken = new Set([...(await holding(page, "gnome-up-")), ...(await holding(page, "gnome-sunflower-")), ...(await holding(page, "gnome-bonked-")), ...(await holding(page, "gnome-drooped-")), ...(await holding(page, "gnome-ducking-"))]);
   return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].find((hole) => !taken.has(hole));
 };
 const signIn = async (page, email) => {

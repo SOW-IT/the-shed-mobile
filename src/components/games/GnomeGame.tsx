@@ -155,9 +155,10 @@ const poppedOf = (item: Showing, time: number, calm: boolean): Popped => {
   const burst = look.struck && item.struck !== null && time - item.struck.at < BURST_SECONDS;
   const rise = Math.round(look.rise * 100) / 100;
   if (item.kind === "sunflower") {
-    return { picture: look.drooped ? PICTURE.drooped : PICTURE.sunflower, rise, testID: look.drooped ? `gnome-drooped-${item.hole}` : `gnome-sunflower-${item.hole}`, burst: false };
+    return { picture: look.drooped ? PICTURE.drooped : PICTURE.sunflower, rise, testID: look.drooped ? `gnome-drooped-${item.hole}` : time >= item.at + item.up ? `gnome-ducking-${item.hole}` : `gnome-sunflower-${item.hole}`, burst: false };
   }
-  return { picture: look.struck ? PICTURE.bonked : PICTURE.gnome, rise, testID: look.struck ? `gnome-bonked-${item.hole}` : `gnome-up-${item.hole}`, burst };
+  const ducking = time >= item.at + item.up;
+  return { picture: look.struck ? PICTURE.bonked : PICTURE.gnome, rise, testID: look.struck ? `gnome-bonked-${item.hole}` : ducking ? `gnome-ducking-${item.hole}` : `gnome-up-${item.hole}`, burst };
 };
 
 const Popper = memo(function Popper({ cell, picture, rise, testID, burst }: { cell: BedCell } & Popped) {
