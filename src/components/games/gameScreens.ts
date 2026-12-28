@@ -10,11 +10,13 @@ import type { FlappyPreview, ShooterPreview } from "@/lib/games/previewNames";
 import type { SlicerPreview } from "@/lib/games/slicer";
 import type { SnakesPreview } from "@/lib/games/snakes";
 import type { DoublesDrill } from "@/lib/games/doubles";
+import type { GnomePreview } from "@/lib/games/gnome";
 import { BeatGame } from "./BeatGame";
 import { ChaseGame } from "./ChaseGame";
 import { CrossingGame } from "./CrossingGame";
 import { DoublesGame } from "./DoublesGame";
 import { FlappyGame } from "./FlappyGame";
+import { GnomeGame } from "./GnomeGame";
 import { GliderGame } from "./GliderGame";
 import { HopGame } from "./HopGame";
 import { RunnerGame } from "./RunnerGame";
@@ -72,6 +74,8 @@ type GameScreenProps = {
   chaseSpeed?: number;
   /** Test builds only: Garden Dash's less-animation scene, whatever the setting. */
   chaseCalm?: boolean;
+  slow?: boolean;
+  gnomeScene?: GnomePreview;
 };
 
 export const GAME_SCREENS: Record<GameId, ComponentType<GameScreenProps>> = {
@@ -87,4 +91,5 @@ export const GAME_SCREENS: Record<GameId, ComponentType<GameScreenProps>> = {
   doubles: DoublesGame,
   stack: StackGame,
   beat: BeatGame,
+  gnome: GnomeGame,
 };

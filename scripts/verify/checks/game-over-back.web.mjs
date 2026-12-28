@@ -48,6 +48,7 @@ const GAMES = [
   // and then misses.
   { game: "stack", start: "?autoplay=10" },
   { game: "beat", start: "?autoplay=200", ready: /to start/, tapOn: "beat-song-garden" },
+  { game: "gnome", start: "?autoplay=10", ready: /to start/ },
 ];
 
 mkdirSync(OUT, { recursive: true });
@@ -118,7 +119,7 @@ try {
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Game over, Go back: Flap, Mystic Man, Sky Shooter, Swoop, Hop, Garden Dash, Crossing, Slicer, Snakes, Stack and Beat each end, show a Go back button on the card, and come back to the Games list."
+    ? "Game over, Go back: Flap, Mystic Man, Sky Shooter, Swoop, Hop, Garden Dash, Crossing, Slicer, Snakes, Stack, Beat and Whack-a-Gnome each end, show a Go back button on the card, and come back to the Games list."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);
