@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.369] - 2026-12-28
+
+### Changed
+- **The Rogue's stabs heal.** Each use of Twin Stab heals you up to 3% of your max HP, Triple Stab up to 3.5% and Flurry up to 4%: 8%, 10% and 12% of the damage their stabs deal, until that limit. The heal floats up in green, like other heals, and each skill's numbers say how much. Backstab and Assassinate don't heal, so taking them over Triple Stab is a choice of damage over staying alive.
+
 ## [2.17.368] - 2026-12-28
 
 ### Added
