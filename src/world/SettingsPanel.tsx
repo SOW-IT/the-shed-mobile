@@ -193,7 +193,7 @@ export const SettingsPanel = ({
                 <Ionicons name="share-outline" size={16} color={menu.ink} />
               </TapBox>
             ) : null}
-            <Toggle on={frameRate} label="Frame rate" hint="Shows how smoothly the app is running" onChange={frameRateShown.set} testID="world-setting-frame-rate" />
+            <Toggle on={frameRate} label="Frame rate" hint="Shows how smoothly the app is running. Low Power Mode holds an iPhone at 60." onChange={frameRateShown.set} testID="world-setting-frame-rate" />
           </Row>
           <Row icon="battery-half-outline" title="Battery saver" note={motion === "auto" && systemReduce ? "On with Reduce Motion" : undefined} style={itemStyle(overlay, 5)}>
             <Toggle on={saver} label="Battery saver" hint="Fewer animations" onChange={(on) => setMotion(on ? "saver" : "full")} testID="world-setting-motion" />

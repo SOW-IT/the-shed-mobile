@@ -29,7 +29,8 @@ export const framePlaceOf = (pathname: string, inWorld = worldPlace) => {
 
 type FrameSecond = { screen: readonly number[]; code: readonly number[]; work: readonly number[] };
 type Reading = { fps: number; slowMs: number };
-export type FrameReading = { screen: Reading | null; code: Reading | null; workMs: number | null };
+type FrameReading = { screen: Reading | null; code: Reading | null; workMs: number | null };
+export type LiveReading = FrameReading & { place: string; topRate: number | null };
 
 const BUCKET_MS = 0.5;
 const SETTLE_SECONDS = 3;
@@ -78,14 +79,27 @@ const slowerFps = ({ screen, code }: FrameReading) => Math.min(screen?.fps ?? In
 const words = (name: string, reading: Reading | null) => (reading ? `${name} ${Math.round(reading.fps)} fps, slowest 5% ${reading.slowMs} ms` : `${name} not read`);
 const timeWords = (seconds: number) => (seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`);
 
+const SCREEN_RATES = [
+  { hz: 120, slowestMs: 9.5 },
+  { hz: 90, slowestMs: 12.5 },
+  { hz: 60, slowestMs: 18 },
+] as const;
+const screenRateOf = (gaps: readonly number[]) => {
+  const quick = [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 4)];
+  return quick === undefined ? 0 : (SCREEN_RATES.find(({ slowestMs }) => quick <= slowestMs)?.hz ?? 0);
+};
+
 export const newFrameLog = () => {
+  let topRate = 0;
   const places = new Map<string, { seconds: number; all: Tallies; worst: FrameReading | null }>();
   let here: { place: string; settling: number; recent: FrameSecond[] } | null = null;
   return {
     rest: () => {
       here = null;
     },
-    second: (place: string, second: FrameSecond): FrameReading | null => {
+    topRate: () => (topRate === 0 ? null : topRate),
+    second: (place: string, second: FrameSecond): LiveReading | null => {
+      topRate = Math.max(topRate, screenRateOf(second.screen));
       if (here?.place !== place) here = { place, settling: SETTLE_SECONDS, recent: [] };
       if (here.settling > 0) {
         here.settling -= 1;
@@ -100,7 +114,7 @@ export const newFrameLog = () => {
         if (kept.worst === null || slowerFps(reading) < slowerFps(kept.worst)) kept.worst = reading;
       }
       places.set(place, kept);
-      return readSeconds(here.recent.slice(-LIVE_SECONDS));
+      return { ...readSeconds(here.recent.slice(-LIVE_SECONDS)), place, topRate: topRate === 0 ? null : topRate };
     },
     report: (): string[] =>
       [...places].map(([place, { seconds, all, worst }]) => {

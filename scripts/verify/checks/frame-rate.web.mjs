@@ -15,7 +15,7 @@ const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
-const context = await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2 });
+const context = await browser.newContext({ ...PINNED, viewport: { width: 900, height: 430 }, deviceScaleFactor: 2, permissions: ["clipboard-read", "clipboard-write"] });
 const page = await context.newPage();
 page.setDefaultTimeout(60_000);
 const failures = [];
@@ -28,8 +28,8 @@ const inPlains = async () => {
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('[data-testid="world-veil"]') ?? document.body).opacity) === (document.querySelector('[data-testid="world-veil"]') ? 0 : 1));
 };
-const reads = async (where) => {
-  await page.waitForFunction(() => ["frame-rate-screen-fps", "frame-rate-game-fps"].every((id) => Number(document.querySelector(`[data-testid="${id}"]`)?.textContent) > 0));
+const reads = async (where, place) => {
+  await page.waitForFunction((place) => document.querySelector('[data-testid="frame-rate"]')?.getAttribute("aria-label") === place && ["frame-rate-screen-fps", "frame-rate-game-fps"].every((id) => Number(document.querySelector(`[data-testid="${id}"]`)?.textContent) > 0), place);
   const [screen, game] = await Promise.all(["frame-rate-screen-fps", "frame-rate-game-fps"].map((id) => page.getByTestId(id).textContent()));
   console.log(`${where}: screen ${screen} fps, game ${game} fps`);
   await shoot(where);
@@ -52,20 +52,27 @@ try {
   await page.getByTestId("world-frame-rate-share").waitFor();
   await shoot("world-setting");
   await page.getByTestId("world-settings-x").click();
-  await reads("garden");
+  await reads("garden", "The Garden");
 
   await page.getByTestId("world-map-open").click();
   await page.getByTestId("world-map-spot-plains1").click();
   await page.getByTestId("teleport-yes").click();
   await inPlains();
-  await reads("plains");
+  await reads("plains", "The Plains 1");
   await page.reload();
   await inPlains();
-  await reads("plains-after-reload");
+  await reads("plains-after-reload", "The Plains 1");
 
   await page.getByTestId("plains-settings").click();
   await page.getByTestId("plains-frame-rate-share").scrollIntoViewIfNeeded();
   await shoot("plains-setting");
+  const said = page.waitForEvent("dialog");
+  await page.getByTestId("plains-frame-rate-share").click();
+  const dialog = await said;
+  expect(`sharing says the readings were copied (${dialog.message()})`, dialog.message().startsWith("Frame rates copied"));
+  await dialog.accept();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(`the readings name each place (${copied})`, copied.includes("web, SHED ") && copied.includes("The Plains 1 ("));
   await switchTo("plains-setting-frame-rate", false);
   await page.getByTestId("frame-rate").waitFor({ state: "detached" });
   expect("with it off there is nothing to share", (await page.getByTestId("plains-frame-rate-share").count()) === 0);

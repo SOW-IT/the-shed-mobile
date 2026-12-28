@@ -58,7 +58,7 @@ export const SettingsTab = ({ onEditHud, caves = false, lit = null }: { /** This
         </Text>
       ) : null}
       {caves ? <SwitchCard icon="flashlight-outline" on={caveLight === "bright"} label="Bright caves" hint="Lifts the dark on a cave map" onChange={(on) => setCaveLight(on ? "bright" : "normal")} testID="plains-setting-cave-light" /> : null}
-      <SwitchCard icon="speedometer-outline" on={frameRate} label="Frame rate" hint="Shows how smoothly the app is running" onChange={frameRateShown.set} testID="plains-setting-frame-rate" />
+      <SwitchCard icon="speedometer-outline" on={frameRate} label="Frame rate" hint="Shows how smoothly the app is running. Low Power Mode holds an iPhone at 60." onChange={frameRateShown.set} testID="plains-setting-frame-rate" />
       {frameRate ? (
         <Pressable onPress={shareFrameRates} accessibilityRole="button" accessibilityLabel="Share frame rates" testID="plains-frame-rate-share" style={({ pressed }) => [styles.card, pressed ? styles.pressed : null]}>
           <Row icon="share-outline" title="Share frame rates">

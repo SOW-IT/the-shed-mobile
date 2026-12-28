@@ -25,7 +25,7 @@ describe("the frame log", () => {
     expect(log.second("A", { screen, code: [], work: [] })?.screen?.slowMs).toBe(40);
     const rarer = newFrameLog();
     play(rarer, "A", Array.from({ length: 3 }, () => second(60, 60)));
-    expect(rarer.second("A", { screen: [...screen.slice(2), 10, 10, 10].sort((a, b) => a - b).slice(0, 96), code: [], work: [] })?.screen?.slowMs).toBe(10);
+    expect(rarer.second("A", { screen: [...Array.from({ length: 95 }, () => 10), ...Array.from({ length: 5 }, () => 40)], code: [], work: [] })?.screen?.slowMs).toBe(10);
   });
 
   it("keeps the worst five seconds of a place whole, by whichever thread was slower", () => {
@@ -33,6 +33,18 @@ describe("the frame log", () => {
     const seconds = [...Array.from({ length: 13 }, () => second(60, 60)), ...Array.from({ length: 5 }, () => second(60, 20)), ...Array.from({ length: 10 }, () => second(60, 60))];
     play(log, "The Mountains 3", seconds);
     expect(log.report()).toEqual(["The Mountains 3 (25 s): screen 60 fps, slowest 5% 16.5 ms; game 52 fps, slowest 5% 50 ms. Worst 5 s: screen 60 fps, slowest 5% 16.5 ms; game 20 fps, slowest 5% 50 ms."]);
+  });
+
+  it("remembers the fastest rate the screen reached, from the first second and in any place", () => {
+    const log = newFrameLog();
+    expect(log.topRate()).toBeNull();
+    play(log, "Menu", [second(120, 60)]);
+    expect(log.topRate()).toBe(120);
+    expect(play(log, "Busy", Array.from({ length: 4 }, () => second(35, 35)))[3]?.topRate).toBe(120);
+    const capped = newFrameLog();
+    expect(play(capped, "A", Array.from({ length: 4 }, () => second(60, 60)))[3]?.topRate).toBe(60);
+    const slow = newFrameLog();
+    expect(play(slow, "A", Array.from({ length: 4 }, () => second(30, 30)))[3]?.topRate).toBeNull();
   });
 
   it("settles again after a new place or a rest, and adds a place's visits together", () => {
