@@ -47,7 +47,7 @@ describe("the first monsters on a map lean to the kinds nearest your level", () 
       const counts = countOf(field);
       const usual = sharesHere(field);
       expect(regular(field).length, `${map} Lv. ${level}`).toBe([...usual.values()].reduce((a, b) => a + b, 0));
-      for (const kind of usual.keys()) expect(counts.get(kind) ?? 0, `${map} Lv. ${level} ${kind}`).toBeGreaterThanOrEqual(1);
+      for (const [kind, share] of usual) if (share > 0) expect(counts.get(kind) ?? 0, `${map} Lv. ${level} ${kind}`).toBeGreaterThanOrEqual(1);
       const near = nearest(map, level);
       const nearNow = near.reduce((sum, kind) => sum + (counts.get(kind) ?? 0), 0);
       const nearUsual = near.reduce((sum, kind) => sum + (usual.get(kind) ?? 0), 0);
@@ -59,7 +59,7 @@ describe("the first monsters on a map lean to the kinds nearest your level", () 
     for (const level of [1, 75]) {
       const field = enter(map, level);
       expect(regular(field).length).toBe([...sharesHere(field).values()].reduce((a, b) => a + b, 0));
-      expect(new Set(regular(field).map((m) => m.kind)).size).toBe(new Set(PLAINS[map].monsters).size);
+      for (const [kind, share] of sharesHere(field)) if (share > 0) expect(regular(field).some((m) => m.kind === kind), `${map} Lv. ${level} ${kind}`).toBe(true);
     }
   });
 

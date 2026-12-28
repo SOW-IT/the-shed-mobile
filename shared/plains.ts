@@ -4904,12 +4904,15 @@ export const sharesHere = (field: Field): Map<MonsterKind, number> => {
 
 const LEAN = 2;
 export const leanedShares = (shares: Map<MonsterKind, number>, level: number): Map<MonsterKind, number> => {
-  const kinds = [...shares.keys()].filter((kind) => (shares.get(kind) ?? 0) > 0);
-  if (kinds.length < 2) return shares;
+  const all = [...shares.keys()];
+  if (all.length < 2) return shares;
   const away = (kind: MonsterKind) => Math.abs(MONSTERS[kind].level - level);
-  const least = Math.min(...kinds.map(away));
-  const want = kinds.reduce((sum, kind) => sum + (shares.get(kind) ?? 0), 0);
-  const weight = (kind: MonsterKind) => (shares.get(kind) ?? 0) * (away(kind) === least ? LEAN : 1);
+  const least = Math.min(...all.map(away));
+  const near = (kind: MonsterKind) => away(kind) === least;
+  const kinds = all.filter((kind) => (shares.get(kind) ?? 0) > 0 || near(kind));
+  const want = all.reduce((sum, kind) => sum + (shares.get(kind) ?? 0), 0);
+  if (want < kinds.length) return shares;
+  const weight = (kind: MonsterKind) => (near(kind) ? Math.max(1, shares.get(kind) ?? 0) * LEAN : (shares.get(kind) ?? 0));
   const total = kinds.reduce((sum, kind) => sum + weight(kind), 0);
   const leaned = new Map<MonsterKind, number>(kinds.map((kind) => [kind, 1]));
   let left = want - kinds.length;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, areaOf, arrivalSpot, BOSS_FIRST_MAX_MS, GATE_SPOTS, inBounds, isBossKind, lockOn, newField, newFighter, PLAINS, PLAINS_MAPS, steer, walkStep, type MonsterKind, type PlainsMap } from "./plains";
+import { addFighter, advance, areaOf, arrivalSpot, BOSS_FIRST_MAX_MS, GATE_SPOTS, inBounds, isBossKind, lockOn, MONSTERS, newField, newFighter, PLAINS, PLAINS_MAPS, steer, walkStep, type MonsterKind, type PlainsMap } from "./plains";
 import { isBlocked } from "./plainsGround";
 
 const T0 = 1_000_000;
@@ -130,7 +130,7 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
    * seeds. For two people by default, who get what one did until 23 Dec 2026 (8 on the first layout). A map of another size or with blocks has as many monsters to its ground (`monsterCount`),
    * so this holds the hunting pace the pacing tests assume (plainsPace.test.ts).
    */
-  const meanNearest = (map: PlainsMap, people = 2, seeds = 20) => {
+  const meanNearest = (map: PlainsMap, people = 2, seeds = 20, level = 10) => {
     const { layout } = PLAINS[map];
     const { edges } = layout;
     const probes: { x: number; z: number }[] = [];
@@ -138,7 +138,7 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
     let sum = 0;
     for (let seed = 1; seed <= seeds; seed++) {
       const field = newField(map, T0, seed);
-      for (let i = 0; i < people; i++) addFighter(field, newFighter(`p${i}`, { level: 10, exp: 0 }, arrivalSpot(map, PLAINS[map].portals[0].to), T0));
+      for (let i = 0; i < people; i++) addFighter(field, newFighter(`p${i}`, { level, exp: 0 }, arrivalSpot(map, PLAINS[map].portals[0].to), T0));
       const monsters = field.monsters.filter((m) => !isBossKind(m.kind));
       for (const p of probes) sum += Math.min(...monsters.map((m) => Math.hypot(m.x - p.x, m.z - p.z)));
     }
@@ -161,9 +161,9 @@ describe("a map's own layout (docs/plains/plans/map-layouts.md)", () => {
   // Not the plan's rule (Fable on #955): its wolves spawn in packs, so its nearest monster was already further off than in
   // The Plains 1 before it was redrawn. 1.28 is that figure, measured with this test's meanNearest on its first shape
   // (main at 2053ba91, before #955); the redraw keeps it within 15%, with `crowd` 1.1.
-  test("mountains2: a monster is as near you as on its first shape, within 15% (wolf packs; not the plan's rule)", () => {
+  test("mountains2: a monster is as near you as on its first shape, within 15%, with its usual mix of wolves and eagles (wolf packs; not the plan's rule)", () => {
     const seeds = 200;
-    const ratio = meanNearest("mountains2", 2, seeds) / meanNearest("plains1", 2, seeds) / 1.28;
+    const ratio = meanNearest("mountains2", 2, seeds, (MONSTERS.wolf.level + MONSTERS.eagle.level) / 2) / meanNearest("plains1", 2, seeds) / 1.28;
     expect(ratio).toBeGreaterThan(0.85);
     expect(ratio).toBeLessThan(1.15);
     expect(ratio).toBeLessThan(1.15);
