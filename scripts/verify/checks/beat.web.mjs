@@ -336,7 +336,7 @@ const tapAround = (page, empties) =>
           const spot = { clientX: x, clientY: line + 20, bubbles: true, pointerId: ++id, pointerType: "touch", isPrimary: true };
           const target = document.elementFromPoint(x, line + 20);
           target?.dispatchEvent(new PointerEvent("pointerdown", spot));
-          return (how = "pointerup") => target?.dispatchEvent(new PointerEvent(how, spot));
+          return (how = "pointerup") => target?.dispatchEvent(new PointerEvent(how, how === "pointerout" ? { ...spot, relatedTarget: document.body } : spot));
         };
         const watch = (lane, frames) => {
           if (performance.now() - frames.from < 350) {
@@ -387,7 +387,7 @@ const tapAround = (page, empties) =>
                   until: performance.now() + 250,
                   then: () => {
                     const held = glows()[free];
-                    const how = shown.empties.length === count - 1 ? "pointerleave" : "pointerup";
+                    const how = shown.empties.length === count - 1 ? "pointerout" : "pointerup";
                     lift(how);
                     const frames = { from: performance.now(), seen: [] };
                     step = { until: -1 };
@@ -455,7 +455,7 @@ const lightsRun = (label, calm) =>
       await expect(page, `${label}: empty tap ${i + 1} lights its lane on the next frame (${tap.first[tap.lane]})`, tap.first[tap.lane] > 0.99);
       await expect(page, `${label}: empty tap ${i + 1} lights no other lane (${others})`, others.every((glow) => glow < 0.01));
       await expect(page, `${label}: empty tap ${i + 1} stays lit while the finger is down (${tap.held})`, tap.held > 0.99);
-      await expect(page, `${label}: empty tap ${i + 1} fades after its ${tap.how} rather than going out at once (${JSON.stringify(tap.fade.slice(0, 6))})`, midway !== undefined);
+      await expect(page, `${label}: empty tap ${i + 1} fades after its ${tap.how === "pointerout" ? "finger slides off" : "lift"} rather than going out at once (${JSON.stringify(tap.fade.slice(0, 6))})`, midway !== undefined);
       await expect(page, `${label}: empty tap ${i + 1} ${calm ? "fades in place" : "sinks to the line as it fades"} (${midway?.sink})`, midway !== undefined && (calm ? midway.sink === 1 : midway.sink < 0.98));
       await expect(page, `${label}: empty tap ${i + 1} is out once it has faded (${tap.after})`, tap.after < 0.01);
       await expect(page, `${label}: empty tap ${i + 1} draws no hit beam (${tap.beams})`, tap.beams === 0);
