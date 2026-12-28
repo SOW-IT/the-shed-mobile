@@ -1,7 +1,7 @@
 import { hapticSelect } from "@/components/ui";
 import { useGameLoop, useWebKeys } from "@/components/games/useGameLoop";
 import { audioOut } from "@/lib/audioOut";
-import { autoPlay, hit, newBeat, overLine, playTo, resumeAt, SONGS, type BeatState } from "@/lib/games/beat";
+import { autoPlay, hit, leadInFor, newBeat, overLine, playTo, resumeAt, SONGS, type BeatState } from "@/lib/games/beat";
 import { tappedAt } from "@/lib/games/beatLanes";
 import { useBeatOffset } from "@/lib/games/beatOffset";
 import { fallAt, speedLabel } from "@/lib/games/beatRoad";
@@ -16,12 +16,12 @@ import { setSoundSettings, soundSettingsStore, useSoundSettings } from "@/lib/so
 import { fonts, radius, spacing } from "@/theme";
 import { worldColours } from "@/worldColours";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { BeatSpeed } from "./BeatSpeed";
 import { BeatStage, LANE_KEYS } from "./BeatStage";
 import { BeatTiming } from "./BeatTiming";
-import { dimLane, dimLanes, lightLane, newLaneLight } from "./beatTouch";
+import { clearLanes, dimLane, lightLane, newLaneLight } from "./beatTouch";
 import { showSong, useShownSong } from "@/lib/games/songBoard";
 import { useBests } from "@/lib/games/gameStorage";
 import { songBoard, type BeatSongId } from "../../../shared/games";
@@ -133,7 +133,7 @@ export const BeatGame = ({
     }
     return player.current.plays;
   };
-  const latest = useLatest({ session, offset, run, playerFor });
+  const latest = useLatest({ session, offset, run, playerFor, speed });
 
   useEffect(
     () => () => {
@@ -147,7 +147,7 @@ export const BeatGame = ({
     if (!running || song === null) return;
     const now = latest.current;
     const plays = now.playerFor(song);
-    plays.begin(audioAt(resumeAt(now.run?.time ?? -BEAT.leadIn), now.offset), performance.now());
+    plays.begin(audioAt(resumeAt(now.run?.time ?? -BEAT.leadIn, leadInFor(song, fallAt(now.speed))), now.offset), performance.now());
     return () => plays.pause(performance.now());
   }, [running, song, latest]);
 
@@ -176,6 +176,9 @@ export const BeatGame = ({
     setRun((state) => state && hit(state, lane, at));
   };
 
+  const tapLatest = useLatest(tapLane);
+  const onLane = useCallback((lane: number, stamp: number) => tapLatest.current(lane, stamp), [tapLatest]);
+
   useWebKeys(
     (key, down, event) => {
       const lane = (LANE_KEYS as readonly string[]).indexOf(key.toLowerCase());
@@ -196,7 +199,7 @@ export const BeatGame = ({
         session.restart();
       }
     },
-    () => dimLanes(light),
+    () => clearLanes(light),
     active && !session.paused && !setting
   );
 
@@ -233,7 +236,7 @@ export const BeatGame = ({
       guard={guard}
       onLeaderboard={onLeaderboard}
     >
-      <BeatStage state={run ?? preview} width={width} height={height} fall={fallAt(speed)} onLane={phase === "playing" ? tapLane : null} light={light} />
+      <BeatStage state={run ?? preview} width={width} height={height} fall={fallAt(speed)} onLane={phase === "playing" ? onLane : null} light={light} />
     </GameFrame>
   );
 };

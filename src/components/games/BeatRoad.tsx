@@ -137,10 +137,8 @@ export const BeatRoad = ({
               width: laneWidth - NOTE_INSET * 2,
               backgroundColor: c.lanes[note.lane],
               borderBottomColor: c.lanesDark[note.lane],
-              top: (NOTE_LENGTH - noteLengthAt(road, note.along)) / 2,
-              height: noteLengthAt(road, note.along),
               opacity: Math.min(1, note.along / FADE_IN),
-              transform: [{ translateY: placed(note.along, NOTE_LENGTH) }],
+              transform: [{ translateY: placed(note.along, NOTE_LENGTH) }, { scaleY: noteLengthAt(road, note.along) / NOTE_LENGTH }],
             },
           ]}
         >
@@ -167,6 +165,6 @@ const styles = StyleSheet.create({
   wave: { position: "absolute", top: 0, left: 0, right: 0, height: 60, borderRadius: 30 },
   line: { position: "absolute", left: 0, right: 0, height: 6, backgroundColor: c.line },
   rail: { position: "absolute", top: 0, bottom: 0, width: 6 },
-  note: { position: "absolute", borderRadius: 16, borderBottomWidth: 9 },
+  note: { position: "absolute", top: 0, height: NOTE_LENGTH, borderRadius: 16, borderBottomWidth: 9 },
   shine: { position: "absolute", left: 10, right: 10, top: 6, height: 8, borderRadius: 4, backgroundColor: c.line, opacity: 0.65 },
 });

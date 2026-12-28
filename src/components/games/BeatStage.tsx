@@ -6,12 +6,12 @@ import { BEAT } from "@/lib/games/beatTuning";
 import { fonts } from "@/theme";
 import { E2E_BUILD } from "@/env";
 import { worldColours } from "@/worldColours";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
 import { runOnJS, useAnimatedReaction, useReducedMotion } from "react-native-reanimated";
 import { BeatRoad, isLanded, TIER_COLOURS } from "./BeatRoad";
-import { dimLanes, laneLightGesture, NO_TOUCH_ACTIONS, onLaneDown, type LaneLight } from "./beatTouch";
+import { clearLanes, laneLightGesture, NO_TOUCH_ACTIONS, onLaneDown, type LaneLight } from "./beatTouch";
 
 const c = worldColours.beat;
 const LANES = Array.from({ length: BEAT.lanes }, (_, lane) => lane);
@@ -86,16 +86,46 @@ const useLightCount = (light: LaneLight): readonly number[] => {
   const [counts, setCounts] = useState<readonly number[]>(() => LANES.map(() => 0));
   const countUp = useCallback((lane: number) => setCounts((now) => now.map((count, i) => (i === lane ? count + 1 : count))), []);
   useAnimatedReaction(
-    () => (COUNTS_LIGHTS ? light.levels.map((level) => level.value >= 1) : null),
+    () => {
+      if (!COUNTS_LIGHTS) return null;
+      const lit: boolean[] = [];
+      for (const level of light.levels) lit.push(level.value >= 1);
+      return lit;
+    },
     (lit, was) => {
       if (!lit || !was) return;
-      lit.forEach((on, lane) => {
-        if (on && !was[lane]) runOnJS(countUp)(lane);
-      });
+      for (let lane = 0; lane < lit.length; lane++) if (lit[lane] && !was[lane]) runOnJS(countUp)(lane);
     },
     [light, countUp]
   );
   return counts;
+};
+
+const LaneTouch = memo(function LaneTouch({ width, bottom, light, onLane }: { width: number; bottom: number; light: LaneLight; onLane: BeatStageProps["onLane"] }) {
+  const playing = onLane !== null;
+  const touched = useMemo(() => laneLightGesture(light, width, playing && Platform.OS !== "web"), [light, width, playing]);
+  const handlers = useMemo(() => (onLane ? onLaneDown(width, onLane, light) : null), [onLane, width, light]);
+  const lit = useLightCount(light);
+  useEffect(() => clearLanes(light), [playing, light]);
+  return (
+    <GestureDetector gesture={touched}>
+      <View
+        testID="beat-lanes"
+        accessibilityLabel={COUNTS_LIGHTS ? `Lit ${lit.join(" ")}` : undefined}
+        {...handlers}
+        style={[styles.touch, NO_TOUCH_ACTIONS, { width, bottom }]}
+      />
+    </GestureDetector>
+  );
+});
+
+type BeatStageProps = {
+  state: BeatState;
+  width: number;
+  height: number;
+  fall: number;
+  onLane: ((lane: number, at: number) => void) | null;
+  light: LaneLight;
 };
 
 export const BeatStage = ({
@@ -105,22 +135,9 @@ export const BeatStage = ({
   fall,
   onLane,
   light,
-}: {
-  state: BeatState;
-  width: number;
-  height: number;
-  fall: number;
-  onLane: ((lane: number, at: number) => void) | null;
-  light: LaneLight;
-}) => {
+}: BeatStageProps) => {
   const reach = useBoardReach();
   const calm = useReducedMotion();
-  const playing = onLane !== null;
-  const touched = useMemo(() => laneLightGesture(light, width, playing && Platform.OS !== "web"), [light, width, playing]);
-  const lit = useLightCount(light);
-  useEffect(() => {
-    if (!playing) dimLanes(light);
-  }, [playing, light]);
   const song = songOf(state.song);
   const { time } = state;
   const laneWidth = width / BEAT.lanes;
@@ -140,14 +157,7 @@ export const BeatStage = ({
         ))}
         <BeatRoad state={state} road={road} width={width} left={reach.left} lineY={lineY} fall={fall} pulse={pulse} calm={calm} light={light} />
       </View>
-      <GestureDetector gesture={touched}>
-        <View
-          testID="beat-lanes"
-          accessibilityLabel={COUNTS_LIGHTS ? `Lit ${lit.join(" ")}` : undefined}
-          {...(onLane ? onLaneDown(width, onLane, light) : null)}
-          style={[styles.touch, NO_TOUCH_ACTIONS, { width, bottom: -reach.bottom }]}
-        />
-      </GestureDetector>
+      <LaneTouch width={width} bottom={-reach.bottom} light={light} onLane={onLane} />
       {Platform.OS === "web"
         ? LANES.map((lane) => (
             <Text key={lane} style={[styles.key, { left: lane * laneWidth, width: laneWidth, top: lineY + 40, color: c.lanes[lane] }]}>

@@ -75,8 +75,8 @@ _Avoid_: calibration, latency, offset (in copy)
 How fast Beat's notes come down the road, from 0.5x to 3x, saved on the phone.
 It changes only what's drawn: notes are due, judged and scored the same at
 every speed. 1x is three seconds from the top to the line, and a speed moves
-notes at the line as fast as it did when 1x was two seconds. At the slowest
-speeds a song waits longer before its first note, so the road starts empty.
+notes at the line as fast as it did when 1x was two seconds. At 0.5x a song
+waits longer before its first note, so the road starts empty.
 _Avoid_: scroll speed, tempo (in copy)
 
 **Guess!**:

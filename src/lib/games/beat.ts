@@ -159,7 +159,7 @@ export const autoPlay = (state: BeatState, time: number, target: number): BeatSt
   return next.score >= target ? { ...next, over: true } : next;
 };
 
-export const resumeAt = (time: number): number => (time <= -BEAT.leadIn ? time : Math.max(-BEAT.leadIn, time - BEAT.rewind));
+export const resumeAt = (time: number, leadIn: number = BEAT.leadIn): number => (time < 0 ? -leadIn : time - BEAT.rewind);
 
 export const overLine = (state: BeatState): string =>
   `${songOf(state.song).title}: ${state.perfects} perfect, ${state.goods} good, ${state.misses} missed${state.strays > 0 ? `, ${state.strays} off beat` : ""}. Longest combo ${state.bestCombo}.`;

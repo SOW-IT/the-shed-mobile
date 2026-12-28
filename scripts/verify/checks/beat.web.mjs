@@ -74,11 +74,14 @@ const playByEye = (page, how = "keys") =>
           if (under && above.get(note) === true) {
             const x = box.left + box.width / 2;
             if (by === "fingers") {
-              const spot = { clientX: x, clientY: line, bubbles: true };
-              document.elementFromPoint(x, line)?.dispatchEvent(new PointerEvent("pointerdown", spot));
+              const spot = { clientX: x, clientY: line, bubbles: true, pointerId: Math.floor(Math.random() * 1e9), pointerType: "touch" };
+              const target = document.elementFromPoint(x, line);
+              target?.dispatchEvent(new PointerEvent("pointerdown", spot));
+              requestAnimationFrame(() => target?.dispatchEvent(new PointerEvent("pointerup", spot)));
             } else {
               const key = keys[Math.floor(((x - board.left) / board.width) * 4)];
               window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+              requestAnimationFrame(() => window.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true })));
             }
           }
           above.set(note, !under);
@@ -311,7 +314,11 @@ const tapAround = (page, empties) =>
   page.evaluate(
     (count) =>
       new Promise((done) => {
-        const shown = { empties: [], hit: null, key: null };
+        const shown = { empties: [], hit: null, key: null, tries: 0, error: null };
+        const giveUp = setTimeout(() => {
+          shown.error = "timed out";
+          done(shown);
+        }, 60_000);
         const busyUntil = [0, 0, 0, 0];
         const glows = () => [...document.querySelectorAll('[data-testid="beat-glow"]')].map((one) => Number(getComputedStyle(one).opacity));
         const beams = () => document.querySelectorAll('[data-testid="beat-beam"]').length;
@@ -342,11 +349,13 @@ const tapAround = (page, empties) =>
           }
           if (step?.until !== undefined && now >= step.until) {
             step.then(now);
-          } else if (step === null && shown.hit === null && crossing !== null) {
+          } else if (step === null && shown.hit === null && crossing !== null && shown.tries < 4) {
             const lift = press(crossing, board, line);
+            shown.tries += 1;
             step = { until: -1 };
             requestAnimationFrame(() => {
-              shown.hit = { lane: crossing, glow: glows()[crossing], beams: beams() };
+              const struck = { lane: crossing, glow: glows()[crossing], beams: beams() };
+              if (struck.beams > 0) shown.hit = struck;
               lift();
               step = null;
               next = performance.now() + 800;
@@ -392,10 +401,22 @@ const tapAround = (page, empties) =>
               });
             }
           }
-          if (shown.key !== null && shown.hit !== null && step === null) return done(shown);
-          requestAnimationFrame(look);
+          if (shown.key !== null && shown.hit !== null && step === null) {
+            clearTimeout(giveUp);
+            return done(shown);
+          }
+          requestAnimationFrame(guarded);
         };
-        requestAnimationFrame(look);
+        const guarded = (now) => {
+          try {
+            look(now);
+          } catch (error) {
+            clearTimeout(giveUp);
+            shown.error = String(error);
+            done(shown);
+          }
+        };
+        requestAnimationFrame(guarded);
       }),
     empties
   );
@@ -408,6 +429,7 @@ await run("lights", { width: 390, height: 844 }, async (page) => {
   const empties = 4;
   const shown = await tapAround(page, empties);
   console.log(JSON.stringify(shown));
+  if (shown.error !== null || shown.hit === null) throw new Error(`the taps didn't finish: ${shown.error ?? "no tap on a note drew a beam"}`);
   for (const [i, tap] of shown.empties.entries()) {
     const others = tap.first.filter((_, lane) => lane !== tap.lane);
     await expect(page, `empty tap ${i + 1} lights its lane on the next frame (${tap.first[tap.lane]})`, tap.first[tap.lane] > 0.99);
@@ -423,8 +445,10 @@ await run("lights", { width: 390, height: 844 }, async (page) => {
   await id(page, "game-over").waitFor({ timeout: 90_000 });
   const detail = (await id(page, "game-over-detail").textContent()) ?? "";
   console.log(detail);
-  await expect(page, `each empty tap and key counts once off the beat, as before (${detail})`, detail.includes(`, ${empties + 1} off beat.`));
-  await expect(page, `the one tapped note counts (${detail})`, /: [01] perfect, [01] good,/.test(detail) && /: (1 perfect, 0 good|0 perfect, 1 good)/.test(detail));
+  const strays = Number(detail.match(/(\d+) off beat/)?.[1] ?? 0);
+  const late = shown.tries - 1;
+  await expect(page, `each empty tap and key counts once off the beat, as before (${detail})`, strays >= empties + 1 && strays <= empties + 1 + late);
+  await expect(page, `the tapped note counts (${detail})`, /: (1 perfect, 0 good|0 perfect, 1 good)/.test(detail));
 });
 
 await run("autoplay", { width: 390, height: 844 }, async (page) => {

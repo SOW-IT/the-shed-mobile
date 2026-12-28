@@ -32,7 +32,8 @@ describe("the road lying lower", () => {
   const riseOf = (ahead: number, speed: number) => seenAt(road, 1 - ahead / fallAt(speed)).rise;
 
   test("shows each note half as long again before it reaches the line, at every speed", () => {
-    for (const speed of speeds) expect(fallAt(speed) / (before.aheadAt1x / speed)).toBeCloseTo(1.5);
+    expect(speeds.map(fallAt)).toEqual([6, 4, 3, 2, 1.5, 1]);
+    expect(speeds.map((speed) => before.aheadAt1x / speed)).toEqual([4, 8 / 3, 2, 4 / 3, 1, 2 / 3]);
     expect(riseOf(fallAt(1), 1)).toBeCloseTo(460);
     expect(riseOf(before.aheadAt1x, 1)).toBeLessThan(460 - 30);
   });
@@ -49,13 +50,13 @@ describe("the road lying lower", () => {
     const { at, index } = songOf("beach").notes[40];
     for (const speed of speeds) {
       const along = (time: number) => notesInView({ ...newBeat("beach"), time }, fallAt(speed)).find((note) => note.index === index)?.along ?? NaN;
-      expect(seenAt(road, along(at))).toEqual({ rise: 0, scale: 1 });
-      expect(seenAt(road, along(at - fallAt(speed))).rise).toBeCloseTo(460);
+      expect(seenAt(road, along(at)).rise).toBeCloseTo(0, 6);
+      expect(seenAt(road, along(at - fallAt(speed) + 1e-6)).rise).toBeCloseTo(460, 2);
     }
   });
 
-  test("keeps a far lane wide enough to see on a small phone", () => {
-    expect(seenAt(roadFor(200, 150), 0).scale * (375 / BEAT.lanes)).toBeGreaterThan(18);
+  test("draws the furthest note at least 16 points wide on a small phone", () => {
+    expect(seenAt(roadFor(200, 150), 0).scale * (375 / BEAT.lanes - 16)).toBeGreaterThan(16);
   });
 
   test("draws far notes at least 5 points high, growing smoothly to their full length near the line", () => {

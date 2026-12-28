@@ -1,40 +1,46 @@
 import { Platform, type ViewProps } from "react-native";
 import { Gesture } from "react-native-gesture-handler";
-import { makeMutable, withTiming, type SharedValue } from "react-native-reanimated";
-import { laneAt, tappedAt } from "@/lib/games/beatLanes";
+import { makeMutable, runOnUI, withTiming, type SharedValue } from "react-native-reanimated";
+import { holdLane, laneAt, liftFinger, tappedAt, type HeldLanes } from "@/lib/games/beatLanes";
 import { BEAT } from "@/lib/games/beatTuning";
 import { webStyle } from "@/lib/webOnly";
 
 const LIGHT_FADE_MS = 140;
 
-export type LaneLight = { levels: readonly SharedValue<number>[]; fingers: SharedValue<Record<string, number>> };
+export type LaneLight = { levels: readonly SharedValue<number>[]; fingers: SharedValue<HeldLanes> };
 
 export const newLaneLight = (): LaneLight => ({
   levels: Array.from({ length: BEAT.lanes }, () => makeMutable(0)),
-  fingers: makeMutable<Record<string, number>>({}),
+  fingers: makeMutable<HeldLanes>({}),
 });
+
+const fadeLane = (light: LaneLight, lane: number) => {
+  "worklet";
+  light.levels[lane].value = withTiming(0, { duration: LIGHT_FADE_MS });
+};
 
 export const lightLane = (light: LaneLight, finger: string, lane: number) => {
   "worklet";
-  light.fingers.value = { ...light.fingers.value, [finger]: lane };
+  const { held, fade } = holdLane(light.fingers.value, finger, lane);
+  light.fingers.value = held;
   light.levels[lane].value = 1;
+  if (fade !== null) fadeLane(light, fade);
 };
 
 export const dimLane = (light: LaneLight, finger: string) => {
   "worklet";
-  const held = light.fingers.value;
-  const lane = held[finger];
-  if (lane === undefined) return;
-  const rest: Record<string, number> = {};
-  for (const key of Object.keys(held)) if (key !== finger) rest[key] = held[key];
-  light.fingers.value = rest;
-  if (!Object.values(rest).includes(lane)) light.levels[lane].value = withTiming(0, { duration: LIGHT_FADE_MS });
+  const { held, fade } = liftFinger(light.fingers.value, finger);
+  light.fingers.value = held;
+  if (fade !== null) fadeLane(light, fade);
 };
 
-export const dimLanes = (light: LaneLight) => {
+const dimLanes = (light: LaneLight) => {
   "worklet";
-  for (const finger of Object.keys(light.fingers.value)) dimLane(light, finger);
+  light.fingers.value = {};
+  for (let lane = 0; lane < light.levels.length; lane++) fadeLane(light, lane);
 };
+
+export const clearLanes = (light: LaneLight) => runOnUI(dimLanes)(light);
 
 export const laneLightGesture = (light: LaneLight, width: number, enabled: boolean) =>
   Gesture.Manual()

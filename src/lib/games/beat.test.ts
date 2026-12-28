@@ -180,8 +180,21 @@ describe("the speed", () => {
     }
     const long = newBeat("metro", fallAt(BEAT.slowest));
     expect(long.reached).toBe(long.time);
-    expect(resumeAt(long.time)).toBe(long.time);
-    expect(resumeAt(long.time + 0.5)).toBe(long.time + 0.5);
+  });
+
+  test("a pause before the song starts begins the wait again at the speed it carries on at", () => {
+    for (const { id } of SONGS) {
+      for (const [before, after] of [
+        [1, BEAT.slowest],
+        [BEAT.slowest, BEAT.fastest],
+      ]) {
+        const paused = playTo(newBeat(id, fallAt(before)), -0.5);
+        const resumed = playTo(paused, resumeAt(paused.time, leadInFor(id, fallAt(after))));
+        expect(resumed.time).toBe(-leadInFor(id, fallAt(after)));
+        expect(notesInView(resumed, fallAt(after))).toEqual([]);
+      }
+    }
+    expect(resumeAt(20, leadInFor("metro", fallAt(BEAT.slowest)))).toBe(20 - BEAT.rewind);
   });
 
   test("at its slowest, notes in a lane still have room between them", () => {
