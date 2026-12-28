@@ -249,6 +249,42 @@ const METRO_MONSTERS: MapMood["monsters"] = {
   "runaway-engine": { edge: require("../../../assets/images/plains/mood/runaway-engine-edge.webp") as ImageSourcePropType },
 };
 
+const TEMPLE_MONSTERS: MapMood["monsters"] = {
+  crab: { edge: require("../../../assets/images/plains/mood/crab-edge.webp") as ImageSourcePropType },
+  snake: { edge: require("../../../assets/images/plains/mood/snake-edge.webp") as ImageSourcePropType },
+  skeleton: { edge: require("../../../assets/images/plains/mood/skeleton-edge.webp") as ImageSourcePropType },
+  mummy: { edge: require("../../../assets/images/plains/mood/mummy-edge.webp") as ImageSourcePropType },
+  "stone-golem": { edge: require("../../../assets/images/plains/mood/stone-golem-edge.webp") as ImageSourcePropType },
+  bat: { edge: require("../../../assets/images/plains/mood/bat-edge.webp") as ImageSourcePropType, flies: true },
+  "idol-slam": { edge: require("../../../assets/images/plains/mood/idol-slam-edge.webp") as ImageSourcePropType },
+  "idol-sweep": { edge: require("../../../assets/images/plains/mood/idol-sweep-edge.webp") as ImageSourcePropType },
+  "idol-fire": { edge: require("../../../assets/images/plains/mood/idol-fire-edge.webp") as ImageSourcePropType },
+  "idol-frost": { edge: require("../../../assets/images/plains/mood/idol-fire-edge.webp") as ImageSourcePropType },
+  "idol-mend": { edge: require("../../../assets/images/plains/mood/idol-fire-edge.webp") as ImageSourcePropType },
+  "idol-call": { edge: require("../../../assets/images/plains/mood/idol-call-edge.webp") as ImageSourcePropType },
+  "temple-idol": { edge: require("../../../assets/images/plains/mood/temple-idol-edge.webp") as ImageSourcePropType },
+  "temple-idol-angry": { edge: require("../../../assets/images/plains/mood/temple-idol-edge.webp") as ImageSourcePropType },
+};
+
+const CELLAR_MONSTERS: MapMood["monsters"] = {
+  mushroom: { edge: require("../../../assets/images/plains/mood/mushroom-edge.webp") as ImageSourcePropType },
+  slime: { edge: require("../../../assets/images/plains/mood/slime-edge.webp") as ImageSourcePropType },
+  "horned-mushroom": { edge: require("../../../assets/images/plains/mood/horned-mushroom-edge.webp") as ImageSourcePropType },
+  "blue-slime": { edge: require("../../../assets/images/plains/mood/blue-slime-edge.webp") as ImageSourcePropType },
+  "cellar-kettle": { edge: require("../../../assets/images/plains/mood/cellar-kettle-edge.webp") as ImageSourcePropType },
+};
+
+const QUARRY_MONSTERS: MapMood["monsters"] = {
+  "glow-worm": { edge: require("../../../assets/images/plains/mood/glow-worm-edge.webp") as ImageSourcePropType },
+  "pale-newt": { edge: require("../../../assets/images/plains/mood/pale-newt-edge.webp") as ImageSourcePropType },
+  "crystal-crab": { edge: require("../../../assets/images/plains/mood/crystal-crab-edge.webp") as ImageSourcePropType },
+  "boulder-bug": { edge: require("../../../assets/images/plains/mood/boulder-bug-edge.webp") as ImageSourcePropType },
+  "cave-wisp": { edge: require("../../../assets/images/plains/mood/cave-wisp-edge.webp") as ImageSourcePropType },
+  spiderling: { edge: require("../../../assets/images/plains/mood/spiderling-edge.webp") as ImageSourcePropType },
+  "quarry-lantern": { edge: require("../../../assets/images/plains/mood/quarry-lantern-edge.webp") as ImageSourcePropType },
+  "quarry-lantern-blue": { edge: require("../../../assets/images/plains/mood/quarry-lantern-edge.webp") as ImageSourcePropType },
+};
+
 const CLOUD_AFTERGLOW: Look = {
   ...colours.moods.cloudAfterglow,
   hazeMost: 0.3,
@@ -292,6 +328,9 @@ export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {
   caverns3: { ...CAVERNS, monsters: CAVERNS_MONSTERS },
   caverns4: { ...CAVERNS, monsters: CAVERNS_MONSTERS },
   cavecamp: { ...CAVERNS, monsters: {} },
+  temple: { ...CAVERNS, monsters: TEMPLE_MONSTERS },
+  cellar: { ...CAVERNS, monsters: CELLAR_MONSTERS },
+  quarry: { ...CAVERNS, monsters: QUARRY_MONSTERS },
   metro1: { ...METRO, monsters: METRO_MONSTERS },
   metro2: { ...METRO, monsters: METRO_MONSTERS },
   metro3: { ...METRO, monsters: METRO_MONSTERS },

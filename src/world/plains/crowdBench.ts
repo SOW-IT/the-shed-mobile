@@ -1,6 +1,8 @@
 import { HIT_AT_MS, miniOn, MONSTERS, PLAINS, plainKind, SWING_MS, TRAIN_PASS_MS, TRAIN_WARN_MS, type PlainsMap } from "../../../shared/plains";
 import { ULTIMATES, type UltimateId } from "../../../shared/plainsUltimates";
 import { isHawkSkill, JOB_SKILL_IDS, JOB_SKILL_TABLE, jobRadius, starfall, stormWall, type Job, type JobSkillId } from "../../../shared/plainsJobs";
+import { DUNGEON_SPECS, dungeonKinds, isLastBoss } from "../../../shared/plainsDungeon";
+import { isDungeonPlace } from "../../../shared/world";
 import { darkTestView } from "./darkTest";
 import { previewFrame, previewLoopMs } from "./moveTimeline";
 import type { SeenFighter, SeenMonster } from "../../../shared/plainsRoom";
@@ -47,6 +49,11 @@ const monsterSpot = (elapsed: number, i: number) => {
   return { x: x + Math.sin(angle) * radius, z: z + Math.cos(angle) * radius, heading: angle + Math.PI };
 };
 
+const ownMonsters = (map: PlainsMap) => {
+  if (!isDungeonPlace(map)) return { kinds: PLAINS[map].monsters, boss: PLAINS[map].boss?.kind };
+  return { kinds: dungeonKinds(map).filter((kind) => !isLastBoss(kind)), boss: DUNGEON_SPECS[map].boss };
+};
+
 /** `spells`: the fight with the map's own monsters, its boss among them, and spells. */
 export const crowdView = (elapsed: number, fight: boolean, map: PlainsMap = "ruins3", spells = false): FieldView => {
   const now = EPOCH + elapsed;
@@ -63,8 +70,8 @@ export const crowdView = (elapsed: number, fight: boolean, map: PlainsMap = "rui
     ...(map === "metro1" ? { trains: trainAt(elapsed) } : {}),
     me: { ...view.me, walking: true, x, z, heading, swingAt: fight ? swing : null, lockedOn: fight ? target : null },
     monsters: fight ? Array.from({ length: 16 }, (_, i) => {
-      const kinds = PLAINS[map].monsters;
-      const kind = (i === 12 ? PLAINS[map].boss?.kind : undefined) ?? kinds[i % kinds.length];
+      const { kinds, boss } = ownMonsters(map);
+      const kind = (i === 12 ? boss : undefined) ?? kinds[i % kinds.length];
       const base = spells && kind ? { ...view.monsters[i % 4], kind } : view.monsters[i % 4];
       const hp = MONSTERS[base.kind].hp;
       return {
@@ -146,7 +153,7 @@ const played = (job: Job, skill: JobSkillId, elapsed: number, rank: number, at: 
 export const skillView = (elapsed: number, map: PlainsMap, skill: JobSkillId, rank: number): FieldView => {
   const view = darkTestView("alone", EPOCH + elapsed, false);
   const { caster, snails, aim, effects } = played(JOB_SKILL_TABLE[skill].job, skill, elapsed, rank, { x: view.me.x - 1.4, z: view.me.z }, "me", 1);
-  const kinds = PLAINS[map].monsters;
+  const { kinds } = ownMonsters(map);
   return {
     ...view,
     me: { ...view.me, ...caster, look: view.me.look },
@@ -168,7 +175,7 @@ export const ultimateView = (elapsed: number, map: PlainsMap, skill: UltimateId)
   const view = darkTestView("alone", now, false);
   const [x, z] = [view.me.x - 1.4, view.me.z];
   const heading = Math.PI / 2;
-  const kinds = PLAINS[map].monsters;
+  const { kinds } = ownMonsters(map);
   return {
     ...view,
     me: { ...view.me, x, z, heading, job: ULTIMATES[skill].job, ...(t >= ULT_AT_MS && t < ULT_LAP_MS - ULT_AT_MS ? { ultimate: { skill, at, until: at + ULT_LAP_MS - 2 * ULT_AT_MS } } : {}) },

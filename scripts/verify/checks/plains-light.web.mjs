@@ -61,6 +61,9 @@ const UNDERGROUND = [
   { map: "metro2", field: "field-metro-2", dark: false },
   { map: "metro3", field: "field-metro-3", dark: false },
   { map: "metro4", field: "field-metro-4", dark: false },
+  { map: "temple", field: "field-temple", dark: false },
+  { map: "cellar", field: "field-cellar", dark: false },
+  { map: "quarry", field: "field-quarry", dark: false },
 ];
 
 /** Each lit map's mini boss, by its monster's pictures: The Plains 3 and The Mountains 3 have none. */

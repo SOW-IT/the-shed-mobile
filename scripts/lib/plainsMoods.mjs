@@ -191,9 +191,10 @@ export const LOOKS = {
   cavernSpells: {
     prefix: "caverns-",
     fields: {},
-    unpainted: ["field-caverns-1", "field-caverns-2", "field-caverns-3", "field-caverns-4", "field-cave-camp"],
+    unpainted: ["field-caverns-1", "field-caverns-2", "field-caverns-3", "field-caverns-4", "field-cave-camp", "field-temple", "field-cellar", "field-quarry"],
     glowOwn: 0.45,
-    standing: ["glow-worm", "mole", "pale-newt", "crystal-crab", "boulder-bug", "cave-wisp", "spiderling", "glowcap", "quartz-tortoise", "stalagmite", "crystal-spider"],
+    standing: ["glow-worm", "mole", "pale-newt", "crystal-crab", "boulder-bug", "cave-wisp", "spiderling", "glowcap", "quartz-tortoise", "stalagmite", "crystal-spider", "temple-idol", "idol-slam", "idol-sweep", "idol-fire", "idol-call", "cellar-kettle", "quarry-lantern"],
+    sharesEdge: { "temple-idol-angry": "temple-idol", "idol-frost": "idol-fire", "idol-mend": "idol-fire", "quarry-lantern-blue": "quarry-lantern" },
     dying: [],
     trees: [],
     air: null,
