@@ -113,7 +113,21 @@ describe("the Rogue's stab line heals", () => {
   });
 
   test("a shadow's copy of a stab heals no one", () => {
-    expect(stealOf("shadowclone")).toBe(0);
-    expect(stealOf("shadowarmy")).toBe(0);
+    const stab = (shadows: boolean) => {
+      const field = rogue([{ id: "twinstab", level: 1 }, ...(shadows ? [{ id: "shadowclone", level: JOB_SKILL_MAX }] : [])], 10);
+      field.fighters.me.hp = 1;
+      if (shadows) {
+        askCast(field, "me", "shadowclone", "cast", null);
+        run(field, 600);
+        field.fighters.me.readyAt = {};
+      }
+      return lunge(field);
+    };
+    const shadowed = stab(true);
+    const alone = stab(false);
+    const cap = Math.round(maxHp(10, "rogue") * STEAL_CAP);
+    expect(shadowed.some((e) => e.kind === "hit" && e.skill === "shadowclone")).toBe(true);
+    expect(heals(alone)[0].healed).toBeLessThan(cap);
+    expect(heals(shadowed).map((e) => e.healed)).toEqual(heals(alone).map((e) => e.healed));
   });
 });

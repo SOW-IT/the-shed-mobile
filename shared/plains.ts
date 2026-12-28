@@ -5641,7 +5641,7 @@ const leechHit = (field: Field, f: Fighter, mastered: Mastered, events: FieldEve
 const stealHit = (f: Fighter, skill: CastSkill | undefined, dealt: number, events: FieldEvent[]) => {
   const share = stealOf(skill);
   const cast = f.cast;
-  if (share <= 0 || f.dead || cast === null || cast.skill !== skill) return;
+  if (share <= 0 || f.dead || cast === null) return;
   const top = maxHp(f.level, f.job);
   const spent = f.stolen?.at === cast.at ? f.stolen.healed : 0;
   const healed = Math.min(Math.round(dealt * share), Math.round(top * STEAL_CAP) - spent, top - f.hp);
