@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { offlineGamesLoaded } from "../../lib/offlineGames.mjs";
 
 const arg = (name) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -23,16 +24,17 @@ const failures = [];
 const pageErrors = [];
 
 const run = async (label, options, steps) => {
-  const page = await browser.newPage({ ...PINNED, ...options });
+  const context = await browser.newContext({ ...PINNED, ...options });
+  const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   page.on("pageerror", (error) => pageErrors.push(`${label}: ${failureLine(error)}`));
   try {
-    await steps(page);
+    await steps(page, context);
   } catch (error) {
     failures.push(`${label}: ${failureLine(error)}`);
     await page.screenshot({ path: `${OUT}/failed-${label}.png` }).catch(() => {});
   } finally {
-    await page.close();
+    await context.close();
   }
 };
 
@@ -266,6 +268,42 @@ await run("round", { viewport: { width: 390, height: 844 } }, async (page) => {
   await page.screenshot({ path: `${OUT}/gnome-leaderboard.png` });
 });
 
+const firstHit = async (page) => {
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press(" ");
+  const [hole] = await ripe(page, 150);
+  await tapHole(page, hole);
+  return markAt(page, hole);
+};
+
+await run("guest-offline", { viewport: { width: 390, height: 844 } }, async (page, context) => {
+  const gamesLoaded = offlineGamesLoaded(page);
+  const picture = (name) => page.waitForResponse((response) => response.url().includes(name) && response.ok(), { timeout: 120_000 });
+  const pictures = Promise.all([picture("gnome-sheet"), picture("gnome-garden")]);
+  await page.goto(`${BASE}/`);
+  await gamesLoaded;
+  await expect(page, "the gnomes and the garden come with the offline games", pictures.then(() => true, () => false));
+  await context.setOffline(true);
+  await id(page, "offline-pill").click();
+  await id(page, "games-open-gnome").click();
+  await ready(page);
+  await expect(page, "offline, the gnomes are drawn from their pictures", id(page, "gnome-ready").waitFor({ timeout: 10_000 }).then(() => true, () => false));
+  const hit = await firstHit(page);
+  await expect(page, `signed out and offline from the start, a gnome still scores (${JSON.stringify(hit)})`, hit !== null && /^\+\d+$/.test(hit.points));
+  await page.screenshot({ path: `${OUT}/gnome-offline.png` });
+  await context.setOffline(false);
+});
+
+await run("no-pictures", { viewport: { width: 390, height: 844 } }, async (page) => {
+  await page.route((url) => url.href.includes("gnome-sheet"), (route) => route.abort());
+  await page.goto(`${BASE}/games/gnome`);
+  await ready(page);
+  await expect(page, "a sheet that can't load gives plain gnomes, not a round that never starts", id(page, "gnome-ready-plain").waitFor({ timeout: 10_000 }).then(() => true, () => false));
+  const hit = await firstHit(page);
+  await expect(page, `a plain gnome scores like a drawn one (${JSON.stringify(hit)})`, hit !== null && /^\+\d+$/.test(hit.points));
+  await page.screenshot({ path: `${OUT}/gnome-plain.png` });
+});
+
 await run("small-dark", { viewport: { width: 375, height: 667 }, colorScheme: "dark" }, async (page) => {
   await page.goto(`${BASE}/games/gnome`);
   await ready(page);
@@ -302,7 +340,7 @@ for (const error of pageErrors) failures.push(`page error: ${error}`);
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Whack-a-Gnome: space starts the round, a tap and a key score a gnome by how fast, a sunflower and an empty hole cost points, the clock holds while paused, two fingers hit two gnomes, the round ends with its stats and goes on the leaderboard."
+    ? "Whack-a-Gnome: space starts the round, a tap and a key score a gnome by how fast, a sunflower and an empty hole cost points, the clock holds while paused, two fingers hit two gnomes, the round ends with its stats and goes on the leaderboard, it plays offline from a first open, and plain gnomes stand in for a sheet that can't load."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

@@ -29,7 +29,7 @@ import { playSound } from "@/lib/sound";
 import { webStyle } from "@/lib/webOnly";
 import { fixedColours, fonts, spacing, typography } from "@/theme";
 import { worldColours } from "@/worldColours";
-import { Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, Fragment, memo, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Image, Platform, StyleSheet, Text, View, type ViewProps } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
@@ -69,10 +69,67 @@ const sheetOffset = (picture: number, size: number) => ({
   top: -Math.floor(picture / SHEET_COLUMNS) * size,
 });
 
+const PlainPieces = createContext(false);
+
+const box = (size: number, width: number, height: number, bottom: number, colour: string, round = 0.5) => ({
+  position: "absolute" as const,
+  left: Math.round((size * (1 - width)) / 2),
+  bottom: Math.round(size * bottom),
+  width: Math.round(size * width),
+  height: Math.round(size * height),
+  borderRadius: Math.round(size * Math.min(width, height) * round),
+  backgroundColor: colour,
+});
+
+const PlainPiece = ({ picture, size }: { picture: number; size: number }) => {
+  const p = c.plain;
+  switch (picture) {
+    case PICTURE.gnome:
+    case PICTURE.bonked:
+      return (
+        <>
+          <View style={box(size, 0.66, 0.3, 0.05, p.coat, 0.4)} />
+          <View style={box(size, 0.5, 0.32, 0.2, p.beard)} />
+          <View style={box(size, 0.36, 0.2, 0.44, p.face)} />
+          <View style={box(size, 0.42, 0.36, 0.58, picture === PICTURE.gnome ? p.hat : p.hatBonked, 0.3)} />
+        </>
+      );
+    case PICTURE.sunflower:
+    case PICTURE.drooped:
+      return (
+        <>
+          <View style={box(size, 0.08, 0.5, 0.05, p.stem, 0.5)} />
+          <View style={box(size, picture === PICTURE.sunflower ? 0.7 : 0.5, picture === PICTURE.sunflower ? 0.7 : 0.5, picture === PICTURE.sunflower ? 0.28 : 0.18, picture === PICTURE.sunflower ? p.petal : p.petalDull)} />
+          <View style={box(size, 0.3, 0.3, picture === PICTURE.sunflower ? 0.48 : 0.28, p.seeds)} />
+        </>
+      );
+    case PICTURE.holeBack:
+      return <View style={box(size, 0.86, 0.31, 0.1, p.hole)} />;
+    case PICTURE.holeFront:
+      return <View style={box(size, 0.92, 0.16, 0.03, p.lip, 0.4)} />;
+    case PICTURE.pot:
+      return (
+        <>
+          <View style={box(size, 0.76, 0.4, 0.03, p.pot, 0.15)} />
+          <View style={box(size, 0.9, 0.1, 0.43, p.rim, 0.3)} />
+        </>
+      );
+    default:
+      return <View style={box(size, 0.6, 0.6, 0.2, p.burst)} />;
+  }
+};
+
+const SheetCell = ({ picture, size, tint }: { picture: number; size: number; tint?: string }) =>
+  useContext(PlainPieces) ? (
+    <PlainPiece picture={picture} size={size} />
+  ) : (
+    <Image source={SHEET} fadeDuration={0} style={[styles.sheet, sheetOffset(picture, size), tint ? { tintColor: tint } : null]} />
+  );
+
 const Picture = memo(function Picture({ picture, left, top, size, tint, testID }: { picture: number; left: number; top: number; size: number; tint?: string; testID?: string }) {
   return (
     <View pointerEvents="none" testID={testID} style={[styles.picture, { left: Math.round(left), top: Math.round(top), width: size, height: size }]}>
-      <Image source={SHEET} fadeDuration={0} style={[styles.sheet, sheetOffset(picture, size), tint ? { tintColor: tint } : null]} />
+      <SheetCell picture={picture} size={size} tint={tint} />
     </View>
   );
 });
@@ -112,7 +169,7 @@ const Popper = memo(function Popper({ cell, picture, rise, testID, burst }: { ce
       {burst ? <Picture picture={PICTURE.burst} left={pieceLeft(cell)} top={bottom - size * 1.05} size={size} /> : null}
       <View pointerEvents="none" style={[styles.clip, { left: Math.round(pieceLeft(cell)), top: bottom - size, width: size, height: size }]}>
         <View testID={testID} style={[styles.picture, { left: 0, top: size - shown, width: size, height: size }]}>
-          <Image source={SHEET} fadeDuration={0} style={[styles.sheet, sheetOffset(picture, size)]} />
+          <SheetCell picture={picture} size={size} />
         </View>
       </View>
     </>
@@ -297,6 +354,9 @@ export const GnomeGame = ({
   const running = phase === "playing" && active && !session.paused;
   const step = useMemo(() => (autoplay ? autoStep(autoplay) : stepRound), [autoplay]);
   const sheet = usePicture(SHEET);
+  const [sheetFailed, setSheetFailed] = useState(false);
+  const plain = !sheet.ready && sheetFailed;
+  const canStart = sheet.ready || sheetFailed;
 
   useGameLoop(running, (dt) => {
     const now = performance.now();
@@ -324,7 +384,7 @@ export const GnomeGame = ({
     if (over) void playSound(END_SOUND, { group: "game" });
   }, [over]);
 
-  const latest = useLatest({ session, autoplay, slow, ready: sheet.ready && !gnomeScene });
+  const latest = useLatest({ session, autoplay, slow, ready: canStart && !gnomeScene });
 
   const begin = () => {
     const { session: current, autoplay: auto, slow: drill, ready } = latest.current;
@@ -369,7 +429,7 @@ export const GnomeGame = ({
       score={scene.score}
       world={board}
       onBoard={setBoard}
-      startHint={sheet.ready ? startHintFor("Tap", "press space") : "Getting the garden ready…"}
+      startHint={canStart ? startHintFor("Tap", "press space") : "Getting the garden ready…"}
       hideStartCard={!!gnomeScene}
       overDetail={run?.over ? "Time's up." : null}
       overExtra={run?.over ? <Stats state={run} /> : null}
@@ -377,8 +437,11 @@ export const GnomeGame = ({
       guard={guard}
       onLeaderboard={onLeaderboard}
     >
-      <Bed state={scene} width={width} height={height} keys={keys && Platform.OS === "web"} onHole={onHole} />
-      {sheet.onLoad ? <Image source={SHEET} fadeDuration={0} onLoad={sheet.onLoad} style={styles.unseen} /> : <View testID="gnome-ready" pointerEvents="none" style={styles.unseen} />}
+      <PlainPieces.Provider value={plain}>
+        <Bed state={scene} width={width} height={height} keys={keys && Platform.OS === "web"} onHole={onHole} />
+      </PlainPieces.Provider>
+      {sheet.onLoad ? <Image source={SHEET} fadeDuration={0} onLoad={sheet.onLoad} onError={() => setSheetFailed(true)} style={styles.unseen} /> : null}
+      {canStart ? <View testID={plain ? "gnome-ready-plain" : "gnome-ready"} pointerEvents="none" style={styles.unseen} /> : null}
     </GameFrame>
   );
 };
