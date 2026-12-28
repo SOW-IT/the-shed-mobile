@@ -4,14 +4,13 @@ import { markLine, PERFECT, songOf, type BeatState } from "@/lib/games/beat";
 import { comboTier, easeOut, progressOf, roadFor, sparksAt, starsAt } from "@/lib/games/beatRoad";
 import { BEAT } from "@/lib/games/beatTuning";
 import { fonts } from "@/theme";
-import { E2E_BUILD } from "@/env";
 import { worldColours } from "@/worldColours";
 import { memo, useEffect, useMemo, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
 import { runOnJS, useAnimatedReaction, useReducedMotion } from "react-native-reanimated";
 import { BeatRoad, isLanded, TIER_COLOURS } from "./BeatRoad";
-import { clearLanes, laneLightGesture, NO_TOUCH_ACTIONS, onLaneDown, type LaneLight } from "./beatTouch";
+import { clearLanes, COUNTS_LIGHTS, laneLightGesture, NO_TOUCH_ACTIONS, onLaneDown, type LaneLight } from "./beatTouch";
 
 const c = worldColours.beat;
 const LANES = Array.from({ length: BEAT.lanes }, (_, lane) => lane);
@@ -27,7 +26,6 @@ const STAR = 4;
 const RING = 84;
 const GLOW = 190;
 const CORE = 72;
-const COUNTS_LIGHTS = __DEV__ || E2E_BUILD;
 const softly = (colour: string) => gradientStyle(`radial-gradient(circle at center, ${colour} 0%, ${colour}88 25%, ${colour}00 70%)`);
 
 const Ring = ({ through, colour }: { through: number; colour: string }) => (
@@ -93,7 +91,7 @@ const useLightCount = (light: LaneLight): readonly number[] => {
       return lit;
     },
     (lit, was) => {
-      if (lit && was && lit.join() !== was.join()) runOnJS(setCounts)(lit);
+      if (lit && lit.join() !== was?.join()) runOnJS(setCounts)(lit);
     },
     [light]
   );

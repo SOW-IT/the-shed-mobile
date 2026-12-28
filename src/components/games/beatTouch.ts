@@ -1,11 +1,19 @@
 import { Platform, type ViewProps } from "react-native";
 import { Gesture } from "react-native-gesture-handler";
-import { makeMutable, runOnUI, withTiming, type SharedValue } from "react-native-reanimated";
+import { makeMutable, ReduceMotion, runOnUI, withTiming, type SharedValue } from "react-native-reanimated";
 import { holdLane, laneAt, liftFinger, tappedAt, type HeldLanes } from "@/lib/games/beatLanes";
 import { BEAT } from "@/lib/games/beatTuning";
 import { webStyle } from "@/lib/webOnly";
+import { E2E_BUILD } from "@/env";
 
 const LIGHT_FADE_MS = 140;
+
+export const COUNTS_LIGHTS = __DEV__ || E2E_BUILD;
+
+const countUp = (count: SharedValue<number>) => {
+  "worklet";
+  count.value += 1;
+};
 
 export type LaneLight = {
   levels: readonly SharedValue<number>[];
@@ -25,7 +33,7 @@ export const newLaneLight = (): LaneLight => ({
 
 const fadeLane = (light: LaneLight, lane: number) => {
   "worklet";
-  light.levels[lane].value = withTiming(0, { duration: LIGHT_FADE_MS });
+  light.levels[lane].value = withTiming(0, { duration: LIGHT_FADE_MS, reduceMotion: ReduceMotion.Never });
 };
 
 export const lightLane = (light: LaneLight, finger: string, lane: number) => {
@@ -33,7 +41,7 @@ export const lightLane = (light: LaneLight, finger: string, lane: number) => {
   const { held, fade } = holdLane(light.fingers.value, finger, lane);
   light.fingers.value = held;
   light.levels[lane].value = 1;
-  light.lit[lane].value += 1;
+  if (COUNTS_LIGHTS) countUp(light.lit[lane]);
   if (fade !== null) fadeLane(light, fade);
 };
 
@@ -57,7 +65,7 @@ export const laneLightGesture = (light: LaneLight, width: number, enabled: boole
     .enabled(enabled)
     .onTouchesDown((event) => {
       for (const touch of event.changedTouches) {
-        light.touches.value += 1;
+        if (COUNTS_LIGHTS) countUp(light.touches);
         const lane = laneAt(touch.x, width);
         if (lane !== null) lightLane(light, String(touch.id), lane);
       }
@@ -91,8 +99,8 @@ export const onLaneDown = (width: number, down: (lane: number, at: number) => vo
     return {
       onTouchStart: ({ nativeEvent }) =>
         nativeEvent.changedTouches.forEach((touch) => {
-          light.starts.value += 1;
           land(touch.locationX, touch.timestamp);
+          if (COUNTS_LIGHTS) runOnUI(countUp)(light.starts);
         }),
     };
   const lift: LaneHandlers["onPointerUp"] = ({ nativeEvent }) => dimLane(light, String(nativeEvent.pointerId));
