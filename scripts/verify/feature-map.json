@@ -1032,6 +1032,7 @@
       "files": [
         "assets/images/arcade/gnome-*",
         "src/components/games/GnomeGame.tsx",
+        "src/components/games/gnomeArt.ts",
         "src/lib/games/{gnome,gnomePlayers,gnomeTuning}.ts"
       ],
       "routes": [

@@ -1,3 +1,5 @@
+import { prefetchGnomeArt } from "./gnomeArt";
+
 /**
  * The drawing some games fetch when they're opened: Snakes, Crossing, Dash and Slicer can't start without theirs, and
  * the character games show plainer faces. On the web each is a file of its own, which can't be fetched once the
@@ -14,4 +16,5 @@ const ART: (() => Promise<unknown>)[] = [
 /** Starts loading it all. Nothing waits for it, and one that fails is asked for again when its game opens. */
 export const preloadGameArt = () => {
   for (const load of ART) load().catch(() => undefined);
+  prefetchGnomeArt().catch(() => undefined);
 };

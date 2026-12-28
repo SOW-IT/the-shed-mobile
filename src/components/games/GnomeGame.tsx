@@ -35,12 +35,13 @@ import { useReducedMotion } from "react-native-reanimated";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
 import { useBoardReach } from "./boardReach";
 import { usePicture } from "./Sprite";
+import { GNOME_GARDEN, GNOME_SHEET } from "./gnomeArt";
 
 const c = worldColours.gnome;
 const cardText = fixedColours.games.text;
 const PHONE_BOARD = { width: GAME_VIEWS.gnome.size, height: 700 };
-const SHEET = require("../../../assets/images/arcade/gnome-sheet.png") as number;
-const GARDEN = require("../../../assets/images/arcade/gnome-garden.jpg") as number;
+const SHEET = GNOME_SHEET;
+const GARDEN = GNOME_GARDEN;
 const HIT_SOUND = require("../../../assets/sounds/effects/hit.wav") as number;
 const FAST_SOUND = require("../../../assets/sounds/effects/crit.wav") as number;
 const SUNFLOWER_SOUND = require("../../../assets/games/guess/pass.wav") as number;
