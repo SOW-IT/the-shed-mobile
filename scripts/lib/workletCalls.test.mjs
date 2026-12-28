@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 import { afterAll, describe, expect, test } from "vitest";
-import { blockedWorkletCalls } from "./workletCalls.mjs";
+import { blockedWorkletCalls, liftedOutOfWorklets } from "./workletCalls.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "worklet-calls-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -53,14 +53,54 @@ describe("blockedWorkletCalls", () => {
   });
 });
 
-test("nothing the app runs on the phone's animation thread calls a function that can't run there", () => {
+const JSX_OPTIONS = { ...OPTIONS, jsx: ts.JsxEmit.Preserve };
+const lifted = (name, text) => {
+  writeFileSync(join(dir, name), text);
+  return liftedOutOfWorklets({ files: [join(dir, name)], options: JSX_OPTIONS, root: dir }).map((line) => line.split(" ")[0]);
+};
+const HOOKS = 'import { useAnimatedReaction, useAnimatedStyle, withTiming } from "react-native-reanimated";\nimport { Gesture } from "react-native-gesture-handler";\n';
+
+describe("liftedOutOfWorklets", () => {
+  test("a function inside a component's worklet that uses nothing around it is lifted out, as the crash in #1240 was", () => {
+    const source = `${HOOKS}export function useLit(levels: { value: number }[]) {\n  useAnimatedReaction(() => levels.map((level) => level.value >= 1), () => undefined);\n  useAnimatedReaction(() => levels.map((level) => {\n    "worklet";\n    return level.value >= 1;\n  }), () => undefined);\n  useAnimatedReaction(() => {\n    const least = levels.length;\n    return levels.map((level) => level.value >= least);\n  }, () => undefined);\n}\n`;
+    expect(lifted("lit.tsx", source)).toEqual(["lit.tsx:4"]);
+  });
+
+  test("a helper inside a hook's worklet is lifted too, but not one in a worklet outside any component", () => {
+    const source = `${HOOKS}export const useWide = () => useAnimatedStyle(() => {\n  const inside = () => 2;\n  return { width: inside() };\n});\nexport const wide = () => {\n  "worklet";\n  const inside = () => 2;\n  return inside();\n};\n`;
+    expect(lifted("wide.tsx", source)).toEqual(["wide.tsx:4"]);
+  });
+
+  test("a component's own value keeps a function in place, unless it is a constant the compiler writes in", () => {
+    const source = `${HOOKS}export const Card = ({ size }: { size: number }) => {\n  const LIMIT = 4;\n  const a = useAnimatedStyle(() => ({ width: [1].map((x) => x * size)[0] }));\n  const b = useAnimatedStyle(() => ({ width: [1].map((x) => x * LIMIT)[0] }));\n  return [a, b];\n};\n`;
+    expect(lifted("card.tsx", source)).toEqual(["card.tsx:6"]);
+  });
+
+  test("a gesture's step inside a component counts as a worklet unless it runs on JS, and an animation's end is a worklet itself", () => {
+    const source = `${HOOKS}export const Pad = () => {\n  const on = Gesture.Manual().onTouchesDown((event: any) => event.changedTouches.forEach((touch: any) => console.log(touch.x)));\n  const js = Gesture.Manual().runOnJS(true).onTouchesDown((event: any) => event.changedTouches.forEach((touch: any) => console.log(touch.x)));\n  const style = useAnimatedStyle(() => ({ width: withTiming(1, {}, (finished: boolean) => console.log(finished)) }));\n  return [on, js, style];\n};\n`;
+    expect(lifted("pad.tsx", source)).toEqual(["pad.tsx:4"]);
+  });
+});
+
+const appFiles = () => {
   const root = resolve(import.meta.dirname, "../..");
   const config = ts.getParsedCommandLineOfConfigFile(join(root, "tsconfig.json"), { noEmit: true }, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => undefined });
   const files = execFileSync("git", ["ls-files", "src", "shared"], { cwd: root, encoding: "utf8" })
     .split("\n")
     .filter((file) => /\.tsx?$/.test(file) && !file.includes(".test."))
     .map((file) => join(root, file))
-    .filter((file) => /"worklet"|useAnimated|useDerivedValue|useFrameCallback|Gesture\.|with(Timing|Spring|Decay|Repeat)\(/.test(readFileSync(file, "utf8")));
-  expect(files.length).toBeGreaterThan(30);
-  expect(blockedWorkletCalls({ files, options: config.options, root })).toEqual([]);
+    .filter((file) => /"worklet"|useAnimated|useDerivedValue|useFrameCallback|Gesture\.|with(Timing|Spring|Decay|Repeat)\(|runOnUI|scheduleOnUI/.test(readFileSync(file, "utf8")));
+  return { root, files, options: config.options };
+};
+
+test("nothing the app runs on the phone's animation thread calls a function that can't run there", () => {
+  const app = appFiles();
+  expect(app.files.length).toBeGreaterThan(30);
+  expect(blockedWorkletCalls(app)).toEqual([]);
+}, 60_000);
+
+test("no function in a component's worklet is lifted out of it by the React Compiler", () => {
+  const app = appFiles();
+  expect(app.files.length).toBeGreaterThan(30);
+  expect(liftedOutOfWorklets(app)).toEqual([]);
 }, 60_000);
