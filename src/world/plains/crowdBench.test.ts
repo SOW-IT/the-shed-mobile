@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { PLAINS } from "../../../shared/plains";
-import { crowdView, frameSample, rotaView, uiFrame, uiRead, uiSample, withParty, workSample } from "./crowdBench";
+import { DUNGEON_SPECS, dungeonKinds, isLastBoss } from "../../../shared/plainsDungeon";
+import { crowdView, frameSample, rotaView, uiFrame, uiRead, uiSample, WARNINGS, warnView, withParty, workSample } from "./crowdBench";
 
 test("a fixed crowd moves, swings, lands hits and switches targets without despawning", () => {
   const start = crowdView(0, true);
@@ -32,6 +33,15 @@ test("a fight with spells has only the map's own monsters, with or without a bos
   expect(PLAINS.plains1.boss).toBeUndefined();
   for (const kind of kindsIn("plains1")) expect(PLAINS.plains1.monsters).toContain(kind);
   expect(kindsIn("mountains3")[12]).toBe(PLAINS.mountains3.boss?.kind);
+});
+
+test("a dungeon's fight has every monster of its rooms and its last boss once", () => {
+  for (const map of ["temple", "cellar", "quarry"] as const) {
+    const shown = crowdView(0, true, map, true).monsters.map((m) => m.kind);
+    expect(shown.filter(isLastBoss), map).toEqual([DUNGEON_SPECS[map].boss]);
+    expect(shown, map).toEqual(expect.arrayContaining(dungeonKinds(map).filter((kind) => !isLastBoss(kind))));
+    for (const warning of WARNINGS) expect(warnView(3400, map, warning).monsters[0].kind, `${map} ${warning}`).toBe(DUNGEON_SPECS[map].boss);
+  }
 });
 
 test("the UI thread times its own window, and is waited for", () => {

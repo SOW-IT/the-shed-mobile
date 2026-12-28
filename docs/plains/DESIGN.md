@@ -4194,6 +4194,17 @@ With every area lit an Android update came to 978 files, over the 975 CI allows.
 - **The Metro is not a dark map** (`cave` in `shared/plains.ts`), so a spell glows on the ground and on the monsters, and uncovers
   nothing.
 
+## The dungeons' light as built (28 Dec 2026, `feat/plains-light-dungeons`)
+
+- **The Temple, The Cellar and The Quarry use The Caverns' look**, `cavernSpells`, with their own ground and monsters. No sun, no haze
+  and nothing in the air: spells glow on the floor in their own colours and catch the monsters' edges, the last bosses and the Idol's
+  arms too.
+- **They are not dark maps**, so nothing is hidden or uncovered, and the attack warnings and names are drawn as before.
+- **Some monsters share an edge**, where their outlines are the same: the angry Idol has the Idol's, the freezing and mending arms the
+  burning one's, and the blue lantern the lantern's (`sharesEdge` in `plainsMoods.mjs`).
+- **A last boss that is asleep or shut** has no light on its edge until it wakes or opens.
+- 7 pictures, 37 KB: every other monster's edge was already in the app.
+
 ## The Cloudtop's light as built (28 Dec 2026, `feat/plains-light-cloudtop`)
 
 - **One look**, `cloudAfterglow`: the last peach light from the upper left on white cloud, and violet shade. It is day, not dusk: names, levels
