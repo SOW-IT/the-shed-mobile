@@ -66,11 +66,10 @@ try {
   await page.getByTestId("plains-settings").click();
   await page.getByTestId("plains-frame-rate-share").scrollIntoViewIfNeeded();
   await shoot("plains-setting");
-  const said = page.waitForEvent("dialog");
+  const said = new Promise((resolve) => page.once("dialog", (dialog) => dialog.accept().then(() => resolve(dialog.message()))));
   await page.getByTestId("plains-frame-rate-share").click();
-  const dialog = await said;
-  expect(`sharing says the readings were copied (${dialog.message()})`, dialog.message().startsWith("Frame rates copied"));
-  await dialog.accept();
+  const message = await said;
+  expect(`sharing says the readings were copied (${message})`, message.startsWith("Frame rates copied"));
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(`the readings name each place (${copied})`, copied.includes("web, SHED ") && copied.includes("The Plains 1 ("));
   await switchTo("plains-setting-frame-rate", false);
