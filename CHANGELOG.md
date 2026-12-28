@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.364] - 2026-12-28
+
+### Changed
+- **The eagle's red circle on The Mountains 2 is easier to see on the snow.** It now has a thicker, brighter rim on a dark red inside, as birds' circles have on the maps lit as dusk. Where it lands, and when, is the same.
+
 ## [2.17.363] - 2026-12-28
 
 ### Changed
