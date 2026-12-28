@@ -5,7 +5,7 @@ import type { QueryCtx } from "./_generated/server";
 import { approvalEventsBy, makeApproverResolver } from "./requests";
 import { departmentsHeadedBy, getApprovers } from "./model";
 import { type T, YEAR, asUser, newConvex, pinClock } from "../test/convexFixture";
-import { BELLA, HENRY, RACHEL, reimbursementSetup } from "../test/requestFlows";
+import { BELLA, DAN, HENRY, RACHEL, reimbursementSetup } from "../test/requestFlows";
 
 pinClock();
 
@@ -103,6 +103,28 @@ describe("makeApproverResolver", () => {
     });
     expect(resolved).toEqual(single);
     expect(used.filter((index) => index === "yearSettings.by_year")).toHaveLength(1);
+  });
+
+  test("looks for the Director among the year's staff once when no Director is stored", async () => {
+    const t = await reimbursementSetup(undefined, { director: true });
+    await t.run(async (ctx) => {
+      for (const settings of await ctx.db.query("yearSettings").collect()) {
+        await ctx.db.patch("yearSettings", settings._id, { directorEmail: undefined });
+      }
+    });
+    const departments = ["Marketing", "Finance", "Events"];
+    const { resolved, single, used } = await t.run(async (raw) => {
+      const { ctx, used } = recordingIndexes(raw);
+      const resolve = makeApproverResolver(ctx);
+      const resolved = [];
+      for (const department of departments) resolved.push(await resolve(YEAR, department));
+      const single = [];
+      for (const department of departments) single.push(await getApprovers(raw, YEAR, department));
+      return { resolved, single, used };
+    });
+    expect(resolved).toEqual(single);
+    expect(resolved[0].directorEmail).toBe(DAN);
+    expect(used.filter((index) => index === "staffProfiles.by_year")).toHaveLength(1);
   });
 });
 

@@ -103,15 +103,19 @@ export async function* approvalEventsBy(ctx: QueryCtx, email: string): AsyncGene
       return { rows, head: first.done ? null : first.value };
     })
   );
-  for (;;) {
-    let newest: (typeof streams)[number] | null = null;
-    for (const stream of streams) {
-      if (stream.head && (!newest?.head || newestFirst(stream.head, newest.head) < 0)) newest = stream;
+  try {
+    for (;;) {
+      let newest: (typeof streams)[number] | null = null;
+      for (const stream of streams) {
+        if (stream.head && (!newest?.head || newestFirst(stream.head, newest.head) < 0)) newest = stream;
+      }
+      if (!newest?.head) return;
+      yield newest.head;
+      const after = await newest.rows.next();
+      newest.head = after.done ? null : after.value;
     }
-    if (!newest?.head) return;
-    yield newest.head;
-    const after = await newest.rows.next();
-    newest.head = after.done ? null : after.value;
+  } finally {
+    await Promise.all(streams.flatMap((stream) => (stream.rows.return ? [stream.rows.return()] : [])));
   }
 }
 
