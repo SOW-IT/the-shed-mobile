@@ -4201,4 +4201,5 @@ With every area lit an Android update came to 978 files, over the 975 CI allows.
   the painted sky left a hard line across the cloud.
 - **Air** is stardust, few and slow. The stepping stones keep most of their own gold.
 - **Outlined warnings** keep 3 to 1 on the ground, and the map has no bird (`moodLight.test.ts`).
-- 12 pictures, 303 KB.
+- **The two pits** are nearly as light as on the unlit map, so a level over one still reads (about 3.2 to 1, against 3.4).
+- 12 pictures, 297 KB.
