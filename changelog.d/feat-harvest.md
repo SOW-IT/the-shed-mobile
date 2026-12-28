@@ -1,3 +1,0 @@
-### Added
-
-- **Harvest, a new arcade game.** Drag to aim and let go to drop produce into a wooden crate in the Garden (arrow keys and space on the web). Two the same that touch grow into the next size, from a blueberry up to a pumpkin, and two pumpkins make a golden pumpkin that clears away for a big score. Merges close together are a chain, worth more. The next piece is shown, and a strip along the top shows every size, lit once you've grown it. The line near the top of the crate turns amber when the pile gets close and red when something rests above it; if anything stays above it for two seconds, the run ends. It has its own leaderboard, with coins for the top 3 once 10 people have a score, and plays offline and signed out like the other games.
