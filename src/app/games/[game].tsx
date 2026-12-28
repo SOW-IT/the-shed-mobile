@@ -68,6 +68,7 @@ export default function GameScreen() {
   const doublesDrill = testBuild && game === "doubles" && drill && isDoublesDrill(drill) ? drill : undefined;
   const harvestScene = testBuild && game === "harvest" && preview && isHarvestPreview(preview) ? preview : undefined;
   const harvestDrill = testBuild && game === "harvest" && drill && isHarvestDrill(drill) ? drill : undefined;
+  const harvestMeter = testBuild && game === "harvest" && meter === "1";
   const startScore = testBuild ? practiceStart(start) : undefined;
   // And Shooter, Hop, Garden Dash, Crossing, Slicer, Snakes or Stack on a practice run that plays itself and ends (?autoplay=600), for checks.
   const autoplayTo = testBuild ? practiceStart(autoplay) : undefined;
@@ -153,6 +154,7 @@ export default function GameScreen() {
       doublesDrill={doublesDrill}
       harvestScene={harvestScene}
       harvestDrill={harvestDrill}
+      harvestMeter={harvestMeter}
       autoplay={autoplayTo}
       chaseDrill={chaseDrill}
       chaseMeter={chaseMeter}

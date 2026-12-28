@@ -59,6 +59,7 @@ type GameScreenProps = {
   doublesDrill?: DoublesDrill;
   harvestScene?: HarvestPreview;
   harvestDrill?: HarvestDrill;
+  harvestMeter?: boolean;
   /** Test builds only: a practice run that plays itself to this score, then ends (Shooter, Hop, Garden Dash, Crossing, Slicer, Snakes and Stack). */
   autoplay?: number;
   /**

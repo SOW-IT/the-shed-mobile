@@ -4,6 +4,7 @@ import { aimAt, askDrop, canDrop, dangerShare, landingY, latestChain, newHarvest
 import { autoStep } from "@/lib/games/harvestBot";
 import { drillHarvest, previewHarvest } from "@/lib/games/harvestPreview";
 import { GOLDEN, HARVEST, PRODUCE, PRODUCE_NAMES } from "@/lib/games/harvestTuning";
+import { frameLines, newFrameMeter, noteFrame, pauseMeter, resetMeter } from "@/lib/games/frameMeter";
 import { GAME_VIEWS } from "@/lib/games/playArea";
 import type { HarvestDrill, HarvestPreview } from "@/lib/games/previewNames";
 import { newSeed } from "@/lib/games/random";
@@ -305,6 +306,7 @@ export const HarvestGame = ({
   autoplay,
   harvestScene,
   harvestDrill,
+  harvestMeter = false,
 }: {
   onExit: () => void;
   onLeaderboard?: () => void;
@@ -313,6 +315,7 @@ export const HarvestGame = ({
   autoplay?: number;
   harvestScene?: HarvestPreview;
   harvestDrill?: HarvestDrill;
+  harvestMeter?: boolean;
 }) => {
   const session = useGameSession<HarvestState>("harvest", { fresh: FRESH, carryOn });
   const { run, setRun, phase } = session;
@@ -329,7 +332,15 @@ export const HarvestGame = ({
     spots.value = spotsOf(scene, crate);
   }, [scene, crate, spots]);
 
-  useGameLoop(phase === "playing" && active && !session.paused, (dt) => setRun((state) => state && advance(state, dt, step)));
+  const running = phase === "playing" && active && !session.paused;
+  const [meter] = useState(newFrameMeter);
+  useEffect(() => {
+    if (!running) pauseMeter(meter);
+  }, [running, meter]);
+  useGameLoop(running, (dt) => {
+    if (harvestMeter && run) noteFrame(meter, performance.now(), [run.pieces.length >= 50 ? "50+" : run.pieces.length >= 30 ? "30-49" : "under 30"]);
+    setRun((state) => state && advance(state, dt, step));
+  });
 
   const drops = run?.drops ?? 0;
   const merges = run?.merges ?? 0;
@@ -349,11 +360,12 @@ export const HarvestGame = ({
     } else if (drops > last.drops) harvestSound("drop", 0.7);
   }, [live, drops, merges, goldens]);
 
-  const latest = useLatest({ session, scale, crate, autoplay, harvestDrill, opening, still: !!harvestScene });
+  const latest = useLatest({ session, scale, crate, autoplay, harvestDrill, opening, meter, still: !!harvestScene });
 
   const start = () => {
     const { session: current, autoplay: auto, harvestDrill: drill, opening: shown, still } = latest.current;
     if (still) return;
+    resetMeter(latest.current.meter);
     current.begin(drill ? drillHarvest(drill) : { ...newHarvest(newSeed()), hold: shown.hold, next: shown.next }, auto !== undefined || drill === "full");
   };
 
@@ -432,6 +444,11 @@ export const HarvestGame = ({
       onLeaderboard={onLeaderboard}
     >
       <Scene state={scene} board={shownBoard} waiting={phase !== "playing"} spots={spots} />
+      {harvestMeter && run?.over ? (
+        <Text testID="harvest-meter" style={styles.meter}>
+          {frameLines(meter).join("\n")}
+        </Text>
+      ) : null}
     </GameFrame>
   );
 };
@@ -465,4 +482,5 @@ const styles = StyleSheet.create({
   tooFull: { fontFamily: fonts.display, fontSize: 16, color: c.badgeText, backgroundColor: c.danger, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 12, overflow: "hidden" },
   chainText: { fontFamily: fonts.display, fontSize: 18, color: c.badgeText, backgroundColor: c.badge, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 14, overflow: "hidden" },
   goldText: { color: c.gold },
+  meter: { position: "absolute", left: 4, right: 4, top: 70, padding: 4, fontSize: 11, lineHeight: 14, color: c.badgeText, backgroundColor: c.badge },
 });
