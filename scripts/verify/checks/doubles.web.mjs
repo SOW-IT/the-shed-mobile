@@ -83,6 +83,7 @@ const savedMoves = (page) =>
     const saved = localStorage.getItem(key);
     return saved ? JSON.parse(saved).moves : null;
   }, SAVED_KEY);
+const savedScore = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)).score, SAVED_KEY);
 const forget = (page) => page.evaluate((key) => localStorage.removeItem(key), SAVED_KEY);
 const blur = (page) => page.evaluate(() => document.activeElement?.blur());
 
@@ -237,7 +238,8 @@ await run("resume", { width: 390, height: 844 }, async (page) => {
   }
   const moves = await savedMoves(page);
   const board = await cells(page);
-  const points = await score(page);
+  const points = await savedScore(page);
+  await expect(page, `the bar shows the saved score (${points})`, until(async () => (await score(page)) === points, 1500));
 
   await page.getByRole("button", { name: "Back to the games" }).click();
   await expect(page, "leaving a saved run doesn't ask", seen(id(page, "games-open-doubles"), 10_000));

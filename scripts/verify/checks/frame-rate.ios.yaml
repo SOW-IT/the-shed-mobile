@@ -1,0 +1,154 @@
+appId: au.org.sow.theshed
+---
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow: flows/open-world-menu.yaml
+- tapOn:
+    id: world-menu-settings
+    waitToSettleTimeoutMs: 2000
+- scrollUntilVisible:
+    element:
+      id: world-setting-frame-rate
+    timeout: 20000
+- runFlow:
+    when:
+      visible:
+        id: world-setting-frame-rate
+        checked: true
+    commands:
+      - tapOn:
+          id: world-setting-frame-rate
+          retryTapIfNoChange: false
+          waitToSettleTimeoutMs: 2000
+- assertVisible:
+    id: world-setting-frame-rate
+    checked: false
+- assertNotVisible:
+    id: frame-rate-screen-fps
+- tapOn:
+    id: world-setting-frame-rate
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- assertVisible:
+    id: world-setting-frame-rate
+    checked: true
+- takeScreenshot: "${OUT}/check-frame-rate-setting"
+- tapOn:
+    id: world-settings-x
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: frame-rate-screen-fps
+      text: "[1-9][0-9]*"
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: frame-rate-game-fps
+      text: "[1-9][0-9]*"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: "${OUT}/check-frame-rate-garden"
+- openLink: "theshedmobile://games/crossing?autoplay=1000000"
+- extendedWaitUntil:
+    visible: "Tap to start"
+    timeout: 120000
+- tapOn:
+    point: "50%, 90%"
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 300
+- extendedWaitUntil:
+    visible:
+      id: "frame-rate-at Game: crossing"
+    timeout: 30000
+- assertVisible:
+    id: frame-rate-game-fps
+    text: "[1-9][0-9]*"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: "${OUT}/check-frame-rate-crossing"
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000
+- tapOn:
+    id: world-map-open
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible:
+      id: world-map-window
+    timeout: 15000
+- tapOn:
+    id: world-map-fit
+    waitToSettleTimeoutMs: 2000
+- tapOn:
+    id: world-map-spot-plains1
+    waitToSettleTimeoutMs: 2000
+- tapOn:
+    id: teleport-yes
+- extendedWaitUntil:
+    notVisible:
+      id: teleport-yes
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: "frame-rate-at The Plains 1"
+    timeout: 90000
+- assertVisible:
+    id: frame-rate-screen-fps
+    text: "[1-9][0-9]*"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: "${OUT}/check-frame-rate-plains"
+- tapOn:
+    point: "91%, 89%"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    point: "56%, 50%"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 30000
+- runFlow: flows/open-world-menu.yaml
+- tapOn:
+    id: world-menu-settings
+    waitToSettleTimeoutMs: 2000
+- scrollUntilVisible:
+    element:
+      id: world-frame-rate-share
+    timeout: 20000
+- tapOn:
+    id: world-frame-rate-share
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- extendedWaitUntil:
+    visible: "Copy"
+    timeout: 20000
+- takeScreenshot: "${OUT}/check-frame-rate-share"
+- tapOn:
+    text: "Copy"
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    notVisible: "Copy"
+    timeout: 10000
+- tapOn:
+    id: world-setting-frame-rate
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000
+- assertVisible:
+    id: world-setting-frame-rate
+    checked: false
+- assertNotVisible:
+    id: frame-rate-screen-fps
+- tapOn:
+    id: world-settings-x
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 2000

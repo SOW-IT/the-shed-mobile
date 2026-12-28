@@ -96,6 +96,14 @@ export const DOUBLES_DRILL_NAMES = ["merge", "last", "milestone", "tiles"] as co
 export type DoublesDrill = (typeof DOUBLES_DRILL_NAMES)[number];
 export const isDoublesDrill = (value: string): value is DoublesDrill => (DOUBLES_DRILL_NAMES as readonly string[]).includes(value);
 
+export const HARVEST_PREVIEWS = ["start", "pile", "chain", "golden", "warning", "full"] as const;
+export type HarvestPreview = (typeof HARVEST_PREVIEWS)[number];
+export const isHarvestPreview = (value: string): value is HarvestPreview => (HARVEST_PREVIEWS as readonly string[]).includes(value);
+
+export const HARVEST_DRILLS = ["merge", "over", "full"] as const;
+export type HarvestDrill = (typeof HARVEST_DRILLS)[number];
+export const isHarvestDrill = (value: string): value is HarvestDrill => (HARVEST_DRILLS as readonly string[]).includes(value);
+
 export const PATTERN_KINDS = ["rock", "tall", "wide", "double", "triple", "stair", "beam", "bar", "hang", "twin"] as const;
 export type PatternKind = (typeof PATTERN_KINDS)[number];
 export const isPatternKind = (value: string): value is PatternKind => (PATTERN_KINDS as readonly string[]).includes(value);

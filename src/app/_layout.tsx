@@ -1,6 +1,7 @@
 import { AppUpdatePrompt } from "@/components/AppUpdatePrompt";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ErrorReporter } from "@/components/ErrorReporter";
+import { FrameRateReadout } from "@/components/FrameRateReadout";
 import { OtaAutoUpdate } from "@/components/OtaAutoUpdate";
 import { DevotionalSync } from "@/components/devotionals/DevotionalSync";
 import { GameScoreSync } from "@/components/games/GameScoreSync";
@@ -222,6 +223,7 @@ const RootStack = () => {
           <LazyOfflineGames online={!offline} onLeave={() => setPlayingOffline(false)} canClose backRef={offlineBack} />
         </SafeAreaProvider>
       </Modal>
+      <FrameRateReadout />
     </NavDrawerProvider>
   );
 };

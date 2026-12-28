@@ -8,6 +8,58 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.372] - 2026-12-28
+
+### Changed
+- **Arcade games keep a steadier frame rate while the score climbs.** The score on the bar repaints up to 20 times a second instead of on every frame. A single point still shows straight away, and a run still ends on its exact score.
+
+## [2.17.371] - 2026-12-28
+
+### Changed
+- **Reimbursements' Reviewed list and your account details load with less reading.** Reviewed used to read every step you had taken on a request to find your approvals; it now reads only the approvals. Finding the departments you head, and each year's approvers, no longer reads every department or the year's settings again for each request.
+
+## [2.17.370] - 2026-12-28
+
+### Added
+- **Harvest, a new arcade game.** Drag to aim and let go to drop produce into a wooden crate in the Garden (arrow keys and space on the web). Two the same that touch grow into the next size, from a blueberry up to a pumpkin, and two pumpkins make a golden pumpkin that clears away for a big score. Merges close together are a chain, worth more. The next piece is shown, and a strip along the top shows every size, lit once you've grown it. The line near the top of the crate turns amber when the pile gets close and red when something rests above it; if anything stays above it for two seconds, the run ends. It has its own leaderboard, with coins for the top 3 once 10 people have a score, and plays offline and signed out like the other games.
+
+## [2.17.369] - 2026-12-28
+
+### Changed
+- **The Rogue's stabs heal.** Each use of Twin Stab heals you up to 3% of your max HP, Triple Stab up to 3.5% and Flurry up to 4%: 8%, 10% and 12% of the damage their stabs deal, until that limit. The heal floats up in green, like other heals, and each skill's numbers say how much. Backstab and Assassinate don't heal, so taking them over Triple Stab is a choice of damage over staying alive.
+
+## [2.17.368] - 2026-12-28
+
+### Added
+- **Whack-a-Gnome, a new arcade game.** Josh K.'s gnomes pop up from holes and pots in a garden bed. Tap each one before it ducks: the quicker your tap, the more it's worth, up to 100 for a tap within a quarter of a second, with "Fast!", "Quick", "Good" or "Slow" where you hit it. A tap faster than anyone could react counts as a guess. Tapping a sunflower costs 50 and an empty hole 15, so mashing doesn't pay. A round is one minute and gets busier and faster, with up to three gnomes at once to hit with several fingers. At the end you see the gnomes you hit, your average tap and your quickest. Every round has the same gnomes at the same moments, only in other holes, so everyone has the same chance at the top score. It has its own leaderboard, and coins for the top 3 once 10 people have a score. On the web, the keys 1 2 3, Q W E, A S D and Z X C hit the holes.
+
+### Changed
+- **Beat's road lies lower, so you see notes coming from further away.** At every speed a note is on the road half as long again before it reaches the line (three seconds at 1x instead of two), and it moves at the line as fast as before, so your speed setting feels the same where you tap. Far notes are drawn a little taller so their colour still shows on a small phone. At 0.5x a song waits a moment longer before its first note, so the road starts empty.
+- **Every tap in Beat lights its lane**, a note there or not, brightest at the line and for as long as your finger or key is down. A hit still flashes brighter on top. What counts as an off-beat tap, and the score, are unchanged.
+
+## [2.17.367] - 2026-12-28
+
+### Changed
+- **Spells light up the three dungeons.** In The Temple, The Cellar and The Quarry a spell now glows on the floor and catches the edge of the monsters, the last bosses and the Idol's arms. With no spell about, the dungeons look as they did, and the fights are unchanged.
+
+## [2.17.366] - 2026-12-28
+
+### Changed
+- **The Cloudtop is lit by the last of the sunset.** Peach light falls across the clouds from the left, with violet shade and slow stardust, and the monsters have the light on them. Spells glow on the clouds in their own colours. The battery saver, reduced motion and a phone that falls behind go without the spells' light and the nearest stardust.
+
+## [2.17.365] - 2026-12-28
+
+### Added
+- **Frame rate in Settings.** Turn it on in the World's or The Plains' settings to see how smoothly your phone is running, on any screen. A share button sends the readings for each place you've been, with its worst five seconds. It's off unless you turn it on.
+
+### Changed
+- test: catch functions the React Compiler lifts out of a worklet (#1242)
+
+## [2.17.364] - 2026-12-28
+
+### Changed
+- **The eagle's red circle on The Mountains 2 is easier to see on the snow.** It now has a thicker, brighter rim on a dark red inside, as birds' circles have on the maps lit as dusk. Where it lands, and when, is the same.
+
 ## [2.17.363] - 2026-12-28
 
 ### Changed

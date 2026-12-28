@@ -9,6 +9,7 @@ import {
   OBSTACLES,
   SIGNPOST,
   PLACE_OBSTACLES,
+  PLACE_TITLES,
   placeName,
   standIn,
   pingBars,
@@ -37,6 +38,7 @@ import { Animated, Easing, Keyboard, PixelRatio, Platform, Pressable, StyleSheet
 import Reanimated, { useAnimatedStyle, useDerivedValue, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { keyboardLift } from "@/hooks/keyboardOverlap";
+import { useWorldFramePlace } from "@/lib/frameRate";
 import { useKeyboardHeight } from "@/hooks/useKeyboardInset";
 import { useOffline } from "@/hooks/useOffline";
 import { announce } from "./announce";
@@ -384,6 +386,7 @@ export const WorldScreen = ({
   const foreground = useForeground();
   const away = awayKind !== null;
   const world = useWorld(active, awayKind === "arcade", arrival, awayKind === "devotional");
+  useWorldFramePlace(PLACE_TITLES[world.place]);
   const wallet = useCoins();
   const cafe = useCafe(world);
   // A game at a café table is the server's: what's kept on the phone is only

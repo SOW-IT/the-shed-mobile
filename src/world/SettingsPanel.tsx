@@ -8,6 +8,8 @@ import { blurBehind, itemStyle, popStyle, scrimStyle, useOverlayClock, WifiBars 
 import { glass, gold, menu } from "./palette";
 import { TapBox } from "./plains/TapBox";
 import { saverOn, useWorldSetting, type WorldSettingKey, type WorldSettingValue } from "./settings";
+import { frameRateShown, useFrameRateShown } from "@/lib/frameRate";
+import { shareFrameRates } from "@/lib/shareFrameRates";
 import { playSound, soundAvailable } from "@/lib/sound";
 import { saveSoundSettingsNow, setSoundSettings, useSoundSettings } from "@/lib/soundSettings";
 import { VolumeSlider } from "./VolumeSlider";
@@ -122,6 +124,7 @@ export const SettingsPanel = ({
   const [motion, setMotion] = useWorldSetting("motion");
   const systemReduce = useReducedMotion();
   const sound = useSoundSettings();
+  const frameRate = useFrameRateShown();
   if (!overlay.mounted) return null;
   const saver = saverOn(motion, systemReduce);
   const name = myName || "Your Name";
@@ -183,6 +186,14 @@ export const SettingsPanel = ({
               <WifiBars bars={4} size={18} off={glass.row} />
             </View>
             <Toggle on={ping === "on"} label="Show ping in milliseconds" onChange={(on) => setPing(on ? "on" : "off")} testID="world-setting-pingMs" />
+          </Row>
+          <Row icon="speedometer-outline" title="Frame rate" style={itemStyle(overlay, 4)}>
+            {frameRate ? (
+              <TapBox onPress={shareFrameRates} accessibilityRole="button" accessibilityLabel="Share frame rates" look={styles.close} box={styles.closeTap} testID="world-frame-rate-share">
+                <Ionicons name="share-outline" size={16} color={menu.ink} />
+              </TapBox>
+            ) : null}
+            <Toggle on={frameRate} label="Frame rate" hint="Shows how smoothly the app is running. Low Power Mode holds an iPhone at 60." onChange={frameRateShown.set} testID="world-setting-frame-rate" />
           </Row>
           <Row icon="battery-half-outline" title="Battery saver" note={motion === "auto" && systemReduce ? "On with Reduce Motion" : undefined} style={itemStyle(overlay, 5)}>
             <Toggle on={saver} label="Battery saver" hint="Fewer animations" onChange={(on) => setMotion(on ? "saver" : "full")} testID="world-setting-motion" />

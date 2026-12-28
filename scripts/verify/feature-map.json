@@ -369,8 +369,10 @@
         "/games/doubles",
         "/games/flappy",
         "/games/glider",
+        "/games/gnome",
         "/games/golf",
         "/games/guess",
+        "/games/harvest",
         "/games/hop",
         "/games/leaderboard",
         "/games/leaderboard?game=chase",
@@ -865,9 +867,11 @@
         "src/app/world-devotionals.tsx",
         "src/app/world-praise.tsx",
         "src/app/world.tsx",
+        "src/components/FrameRateReadout.tsx",
         "src/components/games/{GamesMenu,CoinCounter}.tsx",
         "src/hooks/useNoSwipeBack.ts",
         "src/hooks/useWorldOnline.ts",
+        "src/lib/{frameRate,shareFrameRates}.ts",
         "src/world/**",
         "src/worldColours.ts"
       ],
@@ -879,6 +883,7 @@
         "/games/doubles",
         "/games/flappy",
         "/games/glider",
+        "/games/gnome",
         "/games/hop",
         "/games/runner",
         "/games/slicer",
@@ -910,6 +915,7 @@
         "farm-chat-over-prices",
         "farm-help-notices",
         "fountain-aura",
+        "frame-rate",
         "garden-chairs",
         "home-furniture",
         "mahjong",
@@ -1021,6 +1027,49 @@
       ],
       "checks": [
         "update-blocker"
+      ]
+    },
+    "games-gnome": {
+      "narrows": [
+        "games"
+      ],
+      "files": [
+        "assets/images/arcade/gnome-*",
+        "src/components/games/GnomeGame.tsx",
+        "src/components/games/gnomeArt.ts",
+        "src/lib/games/{gnome,gnomePlayers,gnomeTuning}.ts"
+      ],
+      "routes": [
+        "/games/gnome",
+        "/games/gnome?autoplay=600",
+        "/games/gnome?preview=busy",
+        "/games/gnome?preview=start",
+        "/games/leaderboard?game=gnome"
+      ],
+      "checks": [
+        "gnome"
+      ]
+    },
+    "games-harvest": {
+      "narrows": [
+        "games"
+      ],
+      "files": [
+        "assets/games/harvest/**",
+        "src/components/games/{HarvestGame.tsx,harvestArt.ts,harvestSounds.ts}",
+        "src/lib/games/{harvest,harvestBot,harvestPreview,harvestTuning}.ts"
+      ],
+      "routes": [
+        "/games/harvest",
+        "/games/harvest?preview=chain",
+        "/games/harvest?preview=full",
+        "/games/harvest?preview=golden",
+        "/games/harvest?preview=pile",
+        "/games/harvest?preview=warning",
+        "/games/leaderboard?game=harvest"
+      ],
+      "checks": [
+        "harvest"
       ]
     }
   },

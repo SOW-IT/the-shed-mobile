@@ -27,6 +27,7 @@ import { newShooter, stepShooter } from "./shooter";
 import { newSlicer, stepSlicer } from "./slicer";
 import { advanceTo, newSnakes } from "./snakes";
 import { newStack, stepStack } from "./stack";
+import { askDrop, newHarvest, stepHarvest } from "./harvest";
 
 const kept = <T>(kind: KeptKind, state: T, savedAt = 1000): Kept<T> => ({ format: 1, kind, version: keptVersion(kind), owner: null, savedAt, state });
 
@@ -64,6 +65,7 @@ const RUNS: [KeptKind, () => void][] = [
   ["slicer", checkRun("slicer", () => newSlicer(760, 400, 1), () => play(newSlicer(760, 400, 7), stepSlicer), (s) => play(s, stepSlicer))],
   ["snakes", checkRun("snakes", () => newSnakes(1), () => advanceTo(newSnakes(7), 0.5), (s) => advanceTo(s, s.time + 2))],
   ["stack", checkRun("stack", () => newStack(400, 700), () => play(newStack(400, 700), stepStack, 90), (s) => play(s, stepStack, 90))],
+  ["harvest", checkRun("harvest", () => newHarvest(1), () => play(askDrop(play(askDrop(newHarvest(7)), stepHarvest, 60)), stepHarvest, 30), (s) => play(s, stepHarvest, 90))],
 ];
 
 describe("a kept game", () => {
