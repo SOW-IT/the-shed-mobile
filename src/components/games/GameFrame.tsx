@@ -243,8 +243,9 @@ const STAT_REPAINT_MS = 50;
 // The score bar's parts are memoized: the game around them redraws every
 // frame, and without it both buttons and both numbers (toLocaleString is
 // slow) were drawn again each time.
-const Stat = memo(function Stat({ label, value, ink }: { label: string; value: number; ink: string }) {
-  const shown = useSpacedOut(value, STAT_REPAINT_MS);
+const Stat = memo(function Stat({ label, value, ink, live = false }: { label: string; value: number; ink: string; live?: boolean }) {
+  const spaced = useSpacedOut(value, STAT_REPAINT_MS);
+  const shown = live ? spaced : value;
   return (
     <View style={styles.stat}>
       <Text style={[styles.statLabel, { color: ink }]}>{label}</Text>
@@ -517,7 +518,7 @@ export const GameFrame = ({
           </Text>
           {titleExtra}
         </View>
-        <Stat label="Score" value={score} ink={ink} />
+        <Stat label="Score" value={score} ink={ink} live={phase === "playing" && !session.paused} />
         <Stat label="Best" value={result?.practice ? best : Math.max(best, result?.score ?? 0)} ink={ink} />
         {peek ? <BarButton onPress={onOpenBoard} label="Open the leaderboard" icon="trophy" size={19} testID="game-leaderboard" target={barTarget} /> : null}
       </View>
