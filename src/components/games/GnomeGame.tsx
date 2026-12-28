@@ -400,6 +400,6 @@ const styles = StyleSheet.create({
   fill: { height: 8, borderRadius: 4 },
   stats: { alignSelf: "stretch", gap: 4 },
   statRow: { flexDirection: "row", justifyContent: "space-between", gap: spacing.md },
-  statLabel: { ...typography.body, color: cardText, opacity: 0.8 },
-  statValue: { ...typography.body, fontWeight: "700", color: cardText },
+  statLabel: { ...typography.body, flexShrink: 1, color: cardText, opacity: 0.8 },
+  statValue: { ...typography.body, fontWeight: "700", textAlign: "right", color: cardText },
 });

@@ -1,7 +1,7 @@
 import { random } from "./random";
 import { GNOME } from "./gnomeTuning";
 
-export type Kind = "gnome" | "sunflower";
+type Kind = "gnome" | "sunflower";
 
 type Slot = { at: number; up: number; kind: Kind };
 
@@ -221,7 +221,7 @@ export const autoStep = (target: number) => (state: GnomeState, dt: number, now:
   return next.score >= target ? { ...next, over: true } : next;
 };
 
-export type RoundStats = { hit: number; shown: number; averageMs: number | null; bestMs: number | null };
+type RoundStats = { hit: number; shown: number; averageMs: number | null; bestMs: number | null };
 
 export const roundStats = (state: GnomeState): RoundStats => ({
   hit: state.hits,
@@ -249,7 +249,7 @@ export const markLift = (mark: Mark, time: number, calm: boolean) => (calm ? 0 :
 
 export type BedCell = { hole: number; row: number; x: number; y: number; width: number; height: number; ground: number; pot: boolean; sprite: number };
 
-export const isPot = (hole: number) => (Math.floor(hole / GNOME.columns) + (hole % GNOME.columns)) % 2 === 1;
+const isPot = (hole: number) => (Math.floor(hole / GNOME.columns) + (hole % GNOME.columns)) % 2 === 1;
 
 const rowHeight = (height: number) => Math.max(1, (height - GNOME.bed.top - GNOME.bed.bottom) / GNOME.rows);
 
