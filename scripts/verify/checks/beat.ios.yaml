@@ -114,13 +114,13 @@ appId: au.org.sow.theshed
     times: 10
     commands:
       - tapOn:
-          id: beat-lanes
+          point: "62%, 70%"
           retryTapIfNoChange: false
           waitToSettleTimeoutMs: 100
 - extendedWaitUntil:
     visible:
       id: beat-lanes
-      text: "Lit (0 0 10 0|0 10 0 0) touches 10 starts 10"
+      text: "Lit 0 0 10 0 touches 10 starts 10"
     timeout: 5000
 - extendedWaitUntil:
     visible: "Garden Stroll: .*[1-9][0-9]* off beat.*"
