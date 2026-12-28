@@ -314,7 +314,7 @@ const tapAround = (page, empties) =>
   page.evaluate(
     (count) =>
       new Promise((done) => {
-        const shown = { empties: [], hit: null, key: null, tries: 0, error: null };
+        const shown = { empties: [], hit: null, key: null, tries: 0, retried: 0, error: null };
         const giveUp = setTimeout(() => {
           shown.error = "timed out";
           done(shown);
@@ -340,7 +340,7 @@ const tapAround = (page, empties) =>
         };
         const watch = (lane, frames) => {
           if (performance.now() - frames.from < 350) {
-            frames.seen.push({ glow: glows()[lane], sink: sinkOf(lane) });
+            frames.seen.push({ glow: glows()[lane], sink: sinkOf(lane), after: performance.now() - frames.from });
             return false;
           }
           return true;
@@ -393,6 +393,13 @@ const tapAround = (page, empties) =>
                     step = { until: -1 };
                     const fading = () => {
                       if (!watch(free, frames)) return requestAnimationFrame(fading);
+                      const judged = frames.seen.filter(({ after }) => after < 120).length >= 3;
+                      if (!judged && shown.retried < 3) {
+                        shown.retried += 1;
+                        step = null;
+                        next = performance.now() + 900;
+                        return;
+                      }
                       shown.empties.push({ lane: free, first, held, beams: beamsAt, how, fade: frames.seen, after: glows()[free] });
                       step = null;
                       next = performance.now() + 900;
@@ -469,7 +476,8 @@ const lightsRun = (label, calm) =>
     console.log(detail);
     const strays = Number(detail.match(/(\d+) off beat/)?.[1] ?? 0);
     const late = shown.tries - 1;
-    await expect(page, `${label}: each empty tap and key counts once off the beat, as before (${detail})`, strays >= empties + 1 && strays <= empties + 1 + late);
+    const tapped = empties + 1 + shown.retried;
+    await expect(page, `${label}: each empty tap and key counts once off the beat, as before (${detail})`, strays >= tapped && strays <= tapped + late);
     await expect(page, `${label}: the tapped note counts (${detail})`, /: (1 perfect, 0 good|0 perfect, 1 good)/.test(detail));
   });
 
