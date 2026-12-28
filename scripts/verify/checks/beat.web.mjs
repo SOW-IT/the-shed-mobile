@@ -359,7 +359,7 @@ const tapAround = (page, empties) =>
             if (under && above.get(note) === true && crossing === null) crossing = lane;
             above.set(note, !under);
           }
-          if (step?.until !== undefined && now >= step.until) {
+          if (step?.then !== undefined && now >= step.until) {
             step.then(now);
           } else if (step === null && shown.hit === null && crossing !== null && shown.tries < 4) {
             const lift = press(crossing, board, line);
