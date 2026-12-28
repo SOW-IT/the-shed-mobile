@@ -81,6 +81,7 @@ const id = (page, testId) => page.getByTestId(testId).first();
 // leave dialog (1 of 20 runs on main, 1 Dec), and a late wave got less than
 // the 4 s of play it was given.
 const FRAME_MS = 16;
+const SCORE_SHOWN_FRAMES = 4;
 /** The screen showing what the game has stepped to: React draws in a message task, so one posted after it runs once it has. */
 const drawn = (page) =>
   page.evaluate(() => new Promise((done) => {
@@ -213,6 +214,7 @@ await run("hang", async (page) => {
   await frames(page, 1);
   await expect(page, `one swipe slices all three tomatoes (${await pieces(page)} left)`, (await pieces(page)) === 0);
   await expect(page, "three in one swipe is a combo", id(page, "slicer-callout-combo").isVisible());
+  await frames(page, SCORE_SHOWN_FRAMES);
   const after = await score(page);
   await expect(page, `three tomatoes and the combo score 6 (${after})`, after === 6);
   await page.clock.resume();
@@ -252,6 +254,7 @@ await run(
     await frames(page, 1);
     await expect(page, `turned, one swipe down the screen slices all three (${await pieces(page)} left)`, (await pieces(page)) === 0);
     await page.screenshot({ path: `${OUT}/slicer-turned-sliced.png` });
+    await frames(page, SCORE_SHOWN_FRAMES);
     const after = await score(page);
     await expect(page, `turned, three tomatoes and the combo score 6 (${after})`, after === 6);
     await page.clock.resume();
