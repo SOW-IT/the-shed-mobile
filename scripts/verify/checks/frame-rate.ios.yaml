@@ -49,9 +49,9 @@ appId: au.org.sow.theshed
     retryTapIfNoChange: false
     waitToSettleTimeoutMs: 300
 - extendedWaitUntil:
-    visible: "No screen says this"
-    timeout: 12000
-    optional: true
+    visible:
+      id: "frame-rate-at Game: crossing"
+    timeout: 30000
 - assertVisible:
     id: frame-rate-game-fps
     text: "[1-9][0-9]*"
@@ -81,9 +81,9 @@ appId: au.org.sow.theshed
       id: teleport-yes
     timeout: 30000
 - extendedWaitUntil:
-    visible: "No screen says this"
-    timeout: 60000
-    optional: true
+    visible:
+      id: "frame-rate-at The Plains 1"
+    timeout: 90000
 - assertVisible:
     id: frame-rate-screen-fps
     text: "[1-9][0-9]*"

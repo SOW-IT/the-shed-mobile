@@ -100,7 +100,7 @@ const Counting = () => {
   ];
   return (
     <View pointerEvents="none" style={[styles.wrap, { top: insets.top + spacing.xs }]} testID="frame-rate" accessibilityLabel={reading?.place}>
-      <View style={[styles.pill, { backgroundColor: t.card, borderColor: t.border }]}>
+      <View testID={reading ? `frame-rate-at ${reading.place}` : undefined} style={[styles.pill, { backgroundColor: t.card, borderColor: t.border }]}>
         {columns.map(({ name, screen, code }) => (
           <View key={name}>
             <Text style={[styles.text, { color: t.muted }]}>{name}</Text>
