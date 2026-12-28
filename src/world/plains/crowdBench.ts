@@ -63,6 +63,7 @@ export const crowdView = (elapsed: number, fight: boolean, map: PlainsMap = "rui
   const swing = now - elapsed % SWING_MS;
   const hit = swing + HIT_AT_MS - (now < swing + HIT_AT_MS ? SWING_MS : 0);
   const target = 1 + Math.floor(elapsed / 2400) % 4;
+  const { kinds, boss } = ownMonsters(map);
   const heading = fight ? target * Math.PI / 2 : Math.atan2(2 * Math.cos(turn), -Math.sin(turn));
   return {
     ...view,
@@ -70,7 +71,6 @@ export const crowdView = (elapsed: number, fight: boolean, map: PlainsMap = "rui
     ...(map === "metro1" ? { trains: trainAt(elapsed) } : {}),
     me: { ...view.me, walking: true, x, z, heading, swingAt: fight ? swing : null, lockedOn: fight ? target : null },
     monsters: fight ? Array.from({ length: 16 }, (_, i) => {
-      const { kinds, boss } = ownMonsters(map);
       const kind = (i === 12 ? boss : undefined) ?? kinds[i % kinds.length];
       const base = spells && kind ? { ...view.monsters[i % 4], kind } : view.monsters[i % 4];
       const hp = MONSTERS[base.kind].hp;
@@ -253,8 +253,8 @@ export const warnView = (elapsed: number, map: PlainsMap, warning: Warning, unde
   const now = EPOCH + elapsed;
   const at = EPOCH + WARN_AT;
   const view = darkTestView("alone", now, false);
-  const boss = PLAINS[map].boss?.kind ?? "great-yeti";
-  const gate = PLAINS[map].portals[0];
+  const boss = ownMonsters(map).boss ?? "great-yeti";
+  const gate = PLAINS[map].portals[0] ?? { x: 0, z: 0 };
   const me = { ...view.me, ...(warning === "gate" ? { x: gate.x * 0.8, z: gate.z * 0.8 } : { x: 1.6, z: 1.2 }) };
   const from = { x: 5, z: 0.4 };
   const monster = (id: number, kind: SeenMonster["kind"], spot: { x: number; z: number }, over: Partial<SeenMonster> = {}): SeenMonster => ({ ...view.monsters[0], id, kind, ...spot, hp: MONSTERS[kind].hp, stompAt: undefined, ...over });

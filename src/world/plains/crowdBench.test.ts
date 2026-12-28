@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { PLAINS } from "../../../shared/plains";
 import { DUNGEON_SPECS, dungeonKinds, isLastBoss } from "../../../shared/plainsDungeon";
-import { crowdView, frameSample, rotaView, uiFrame, uiRead, uiSample, withParty, workSample } from "./crowdBench";
+import { crowdView, frameSample, rotaView, uiFrame, uiRead, uiSample, WARNINGS, warnView, withParty, workSample } from "./crowdBench";
 
 test("a fixed crowd moves, swings, lands hits and switches targets without despawning", () => {
   const start = crowdView(0, true);
@@ -40,6 +40,7 @@ test("a dungeon's fight has every monster of its rooms and its last boss once", 
     const shown = crowdView(0, true, map, true).monsters.map((m) => m.kind);
     expect(shown.filter(isLastBoss), map).toEqual([DUNGEON_SPECS[map].boss]);
     expect(shown, map).toEqual(expect.arrayContaining(dungeonKinds(map).filter((kind) => !isLastBoss(kind))));
+    for (const warning of WARNINGS) expect(warnView(3400, map, warning).monsters[0].kind, `${map} ${warning}`).toBe(DUNGEON_SPECS[map].boss);
   }
 });
 
