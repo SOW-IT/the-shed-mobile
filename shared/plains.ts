@@ -4902,9 +4902,33 @@ export const sharesHere = (field: Field): Map<MonsterKind, number> => {
   return PLAINS[field.map].alone !== undefined && people.length === 1 ? levelledFor(field.map, shares, people[0].level) : shares;
 };
 
-const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind => {
+const LEAN = 2;
+export const leanedShares = (shares: Map<MonsterKind, number>, level: number): Map<MonsterKind, number> => {
+  const kinds = [...shares.keys()].filter((kind) => (shares.get(kind) ?? 0) > 0);
+  if (kinds.length < 2) return shares;
+  const away = (kind: MonsterKind) => Math.abs(MONSTERS[kind].level - level);
+  const least = Math.min(...kinds.map(away));
+  const want = kinds.reduce((sum, kind) => sum + (shares.get(kind) ?? 0), 0);
+  const weight = (kind: MonsterKind) => (shares.get(kind) ?? 0) * (away(kind) === least ? LEAN : 1);
+  const total = kinds.reduce((sum, kind) => sum + weight(kind), 0);
+  const leaned = new Map<MonsterKind, number>(kinds.map((kind) => [kind, 1]));
+  let left = want - kinds.length;
+  const exact = kinds.map((kind, order) => ({ kind, order, exact: (left * weight(kind)) / total }));
+  for (const { kind, exact: e } of exact) leaned.set(kind, (leaned.get(kind) ?? 0) + Math.floor(e));
+  left -= exact.reduce((sum, { exact: e }) => sum + Math.floor(e), 0);
+  for (const { kind } of exact.sort((a, b) => b.exact - Math.floor(b.exact) - (a.exact - Math.floor(a.exact)) || a.order - b.order)) {
+    if (left <= 0) break;
+    leaned.set(kind, (leaned.get(kind) ?? 0) + 1);
+    left--;
+  }
+  return leaned;
+};
+
+const leanLevel = (field: Field, id: string) => Math.min(...[id, ...matesIn(field, id)].map((one) => field.fighters[one]?.level ?? Infinity));
+
+const kindToSpawn = (field: Field, owed: MonsterKind | undefined, lean?: number): MonsterKind => {
   const listed = PLAINS[field.map].monsters;
-  const shares = sharesHere(field);
+  const shares = lean === undefined ? sharesHere(field) : leanedShares(sharesHere(field), lean);
   const held = kindsHeld(field);
   if (owed !== undefined && (held.get(owed) ?? 0) < (shares.get(owed) ?? 0)) return owed;
   let best = [...shares.keys()][0] ?? listed[0];
@@ -4920,8 +4944,8 @@ const kindToSpawn = (field: Field, owed: MonsterKind | undefined): MonsterKind =
 };
 
 /** `back`: `owed` itself, on a map still over its count since people left. */
-const spawn = (field: Field, owed?: MonsterKind, back = false) => {
-  const kind = back && owed !== undefined ? owed : kindToSpawn(field, owed);
+const spawn = (field: Field, owed?: MonsterKind, back = false, lean?: number) => {
+  const kind = back && owed !== undefined ? owed : kindToSpawn(field, owed, lean);
   // The draw that used to pick the kind, kept so spots, headings and every pinned replay stay as they were.
   random(field);
   const at = packSpot(field, kind) ?? spawnSpot(field);
@@ -5076,7 +5100,7 @@ export const addFighter = (field: Field, fighter: Fighter) => {
   field.fighters[fighter.id] = fighter;
   if (field.dungeon) delete field.dungeon.gone[fighter.id];
   if (field.dungeon?.down[fighter.id]) fallDown(fighter, field.now);
-  fillMonsters(field);
+  fillMonsters(field, leanLevel(field, fighter.id));
 };
 
 /** `stale`: this message sat in a stalled link, so a press in it is old news and isn't kept (what is held now still counts). */
@@ -5234,9 +5258,9 @@ const regularMonsterCount = (field: Field) => {
   return field.monsters.filter((m) => listedKind(m.kind) && fought(m.kind)).length;
 };
 
-const fillMonsters = (field: Field) => {
+const fillMonsters = (field: Field, lean?: number) => {
   const want = monstersWanted(field);
-  while (regularMonsterCount(field) + field.respawns.length < want) spawn(field);
+  while (regularMonsterCount(field) + field.respawns.length < want) spawn(field, undefined, false, lean);
 };
 
 const stopChasing = (m: Monster) => {

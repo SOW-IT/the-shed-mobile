@@ -608,7 +608,10 @@ map's teleport is locked below that level. Each map has its own trees, with trun
 round, scattered through the middle of the map and kept well clear of every
 edge (since 8 Dec; they used to line the side edges, where monsters got
 stuck), and a wooden **fence** along its top (since 7 Dec) that nobody,
-monster or person, gets past into the sky.
+monster or person, gets past into the sky. The monsters added when someone
+comes into a map lean to the kinds nearest their level, or their party's lowest
+level: those kinds count double, and every kind keeps at least one. Monsters
+that come back after a kill keep the map's usual mix (since 28 Dec 2026).
 _Avoid_: level, stage, zone
 
 **Layout**:
