@@ -5,10 +5,12 @@ import { comboTier, easeOut, progressOf, roadFor, sparksAt, starsAt } from "@/li
 import { BEAT } from "@/lib/games/beatTuning";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
+import { memo, useEffect, useMemo, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
-import { useReducedMotion } from "react-native-reanimated";
+import { GestureDetector } from "react-native-gesture-handler";
+import { runOnJS, useAnimatedReaction, useReducedMotion } from "react-native-reanimated";
 import { BeatRoad, isLanded, TIER_COLOURS } from "./BeatRoad";
-import { NO_TOUCH_ACTIONS, onLaneDown } from "./beatTouch";
+import { clearLanes, COUNTS_LIGHTS, laneLightGesture, NO_TOUCH_ACTIONS, onLaneDown, type LaneLight } from "./beatTouch";
 
 const c = worldColours.beat;
 const LANES = Array.from({ length: BEAT.lanes }, (_, lane) => lane);
@@ -78,19 +80,59 @@ const Combo = ({ state, calm }: { state: BeatState; calm: boolean }) => {
   );
 };
 
+const useLightCount = (light: LaneLight): readonly number[] => {
+  const [counts, setCounts] = useState<readonly number[]>(() => [...LANES.map(() => 0), 0, 0]);
+  useAnimatedReaction(
+    () => {
+      if (!COUNTS_LIGHTS) return null;
+      const lit: number[] = [];
+      for (const times of light.lit) lit.push(times.value);
+      lit.push(light.touches.value, light.starts.value);
+      return lit;
+    },
+    (lit, was) => {
+      if (lit && lit.join() !== was?.join()) runOnJS(setCounts)(lit);
+    },
+    [light]
+  );
+  return counts;
+};
+
+const LaneTouch = memo(function LaneTouch({ width, bottom, light, onLane }: { width: number; bottom: number; light: LaneLight; onLane: BeatStageProps["onLane"] }) {
+  const playing = onLane !== null;
+  const touched = useMemo(() => laneLightGesture(light, width, playing && Platform.OS !== "web"), [light, width, playing]);
+  const handlers = useMemo(() => (onLane ? onLaneDown(width, onLane, light) : null), [onLane, width, light]);
+  const lit = useLightCount(light);
+  useEffect(() => clearLanes(light), [playing, light]);
+  return (
+    <GestureDetector gesture={touched}>
+      <View
+        testID="beat-lanes"
+        accessibilityLabel={COUNTS_LIGHTS ? `Lit ${lit.slice(0, BEAT.lanes).join(" ")} touches ${lit[BEAT.lanes]} starts ${lit[BEAT.lanes + 1]}` : undefined}
+        {...handlers}
+        style={[styles.touch, NO_TOUCH_ACTIONS, { width, bottom }]}
+      />
+    </GestureDetector>
+  );
+});
+
+type BeatStageProps = {
+  state: BeatState;
+  width: number;
+  height: number;
+  fall: number;
+  onLane: ((lane: number, at: number) => void) | null;
+  light: LaneLight;
+};
+
 export const BeatStage = ({
   state,
   width,
   height,
   fall,
   onLane,
-}: {
-  state: BeatState;
-  width: number;
-  height: number;
-  fall: number;
-  onLane: ((lane: number, at: number) => void) | null;
-}) => {
+  light,
+}: BeatStageProps) => {
   const reach = useBoardReach();
   const calm = useReducedMotion();
   const song = songOf(state.song);
@@ -110,9 +152,9 @@ export const BeatStage = ({
         {starsAt(STARS, calm ? 0 : time, width + reach.left + reach.right, height).map((star) => (
           <View key={star.id} style={[styles.star, { opacity: star.shine, transform: [{ translateX: star.x }, { translateY: star.y }, { scale: star.size / STAR }] }]} />
         ))}
-        <BeatRoad state={state} road={road} width={width} left={reach.left} lineY={lineY} fall={fall} pulse={pulse} calm={calm} />
+        <BeatRoad state={state} road={road} width={width} left={reach.left} lineY={lineY} fall={fall} pulse={pulse} calm={calm} light={light} />
       </View>
-      <View testID="beat-lanes" {...(onLane ? onLaneDown(width, onLane) : null)} style={[styles.touch, NO_TOUCH_ACTIONS, { width, bottom: -reach.bottom }]} />
+      <LaneTouch width={width} bottom={-reach.bottom} light={light} onLane={onLane} />
       {Platform.OS === "web"
         ? LANES.map((lane) => (
             <Text key={lane} style={[styles.key, { left: lane * laneWidth, width: laneWidth, top: lineY + 40, color: c.lanes[lane] }]}>
