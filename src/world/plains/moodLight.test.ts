@@ -171,7 +171,7 @@ describe("what must be read on a lit map", () => {
   const outlinedOn = (map: PlainsMap) => warnersOn(map).filter((kind) => !inPlainRed(kind));
   const groundOf = (map: PlainsMap) => `field-${map.replace(/(\d)$/, "-$1")}`;
 
-  it.each(["plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "desert1", "desert2", "desert3", "terraces1", "terraces2", "terraces3", "terraces4"] as const)("every outlined warning on %s is 3 to 1 against its ground from its darkest spot to its lightest, empty or filling", (map) => {
+  it.each(["plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "desert1", "desert2", "desert3", "terraces1", "terraces2", "terraces3", "terraces4", "cloudtop"] as const)("every outlined warning on %s is 3 to 1 against its ground from its darkest spot to its lightest, empty or filling", (map) => {
     const field = groundOf(map);
     const { picture, darkToLight } = measured[field];
     expect(createHash("sha256").update(readFileSync(new URL(`../../../assets/images/plains/mood/${field}.webp`, import.meta.url))).digest("hex"), readAgain).toBe(picture);
