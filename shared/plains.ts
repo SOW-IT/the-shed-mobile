@@ -4911,14 +4911,15 @@ export const nearestKinds = (kinds: readonly MonsterKind[], level: number, fight
   const least = Math.min(...fought.map(away));
   return fought.filter((kind) => away(kind) === least);
 };
-export const leanedShares = (shares: Map<MonsterKind, number>, level: number, fights: (kind: MonsterKind) => boolean = () => true, lean = LEAN): Map<MonsterKind, number> => {
+export const leanedShares = (shares: Map<MonsterKind, number>, level: number, fights: (kind: MonsterKind) => boolean = () => true, lean = LEAN, asked: ReadonlySet<MonsterKind> = new Set()): Map<MonsterKind, number> => {
+  const floorOf = (kind: MonsterKind, places: number) => Math.max(1, Math.ceil(places / 2), asked.has(kind) ? Math.min(places, LEAST_OF_A_KIND) : 0);
   const near = nearestKinds([...shares.keys()], level, fights);
   if (near.length === 0 || near.length === shares.size) return shares;
   const leaned = new Map(shares);
   const nearNow = () => near.reduce((sum, kind) => sum + (leaned.get(kind) ?? 0), 0);
   const goal = Math.max(nearNow() + 1, Math.round(Math.max(1, nearNow()) * lean));
   for (let turn = 0; nearNow() < goal; turn++) {
-    const from = [...leaned].filter(([kind, places]) => !near.includes(kind) && places > 1).sort((x, y) => y[1] - x[1])[0];
+    const from = [...leaned].filter(([kind, places]) => !near.includes(kind) && places > floorOf(kind, shares.get(kind) ?? 0)).sort((x, y) => y[1] - x[1])[0];
     if (!from) break;
     leaned.set(from[0], from[1] - 1);
     const to = near[turn % near.length];
@@ -4932,13 +4933,18 @@ const leanFor = (field: Field, id: string): Lean => {
   const level = Math.min(...party.map((f) => f.level));
   const f = field.fighters[id];
   const here = Object.values(field.fighters);
-  return { level, fights: (kind) => here.every((one) => fightsWith(one, { kind })), near: { x: f.x, z: f.z } };
+  const ours = (kind: MonsterKind) => party.every((one) => fightsWith(one, { kind }));
+  const near = nearestKinds(PLAINS[field.map].monsters, level, ours);
+  const shared = near.every((kind) => here.every((one) => fightsWith(one, { kind })));
+  return { level, fights: (kind) => shared && ours(kind), near: { x: f.x, z: f.z } };
 };
 
 const kindToSpawn = (field: Field, owed: MonsterKind | undefined, lean?: Lean): MonsterKind => {
   const listed = PLAINS[field.map].monsters;
-  const shares = lean === undefined ? sharesHere(field) : leanedShares(sharesHere(field), lean.level, lean.fights);
+  const shares = lean === undefined ? sharesHere(field) : leanedShares(sharesHere(field), lean.level, lean.fights, LEAN, questKinds(field.map));
   const held = kindsHeld(field);
+  const missing = lean === undefined ? undefined : [...shares].find(([kind, places]) => places > 0 && (held.get(kind) ?? 0) === 0);
+  if (missing) return missing[0];
   if (owed !== undefined && (held.get(owed) ?? 0) < (shares.get(owed) ?? 0)) return owed;
   let best = [...shares.keys()][0] ?? listed[0];
   let bestShort = -Infinity;

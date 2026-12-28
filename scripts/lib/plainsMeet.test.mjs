@@ -2,13 +2,13 @@ import { describe, expect, test } from "vitest";
 import { nextOnMeet } from "./plainsMeet.mjs";
 
 const { runnerImport } = await import("vite");
-const { addFighter, advance, MONSTERS, newField, newFighter, STEP_MS } = (await runnerImport(new URL("../../shared/plains.ts", import.meta.url).pathname, { configFile: false, logLevel: "silent" })).module;
+const { addFighter, advance, newField, newFighter, STEP_MS } = (await runnerImport(new URL("../../shared/plains.ts", import.meta.url).pathname, { configFile: false, logLevel: "silent" })).module;
 const WALK = 2.2 * (STEP_MS / 1000);
 
 /** Meets one of `kind` in the room's own field, whose monsters start hurt and chasing nobody if `leftHurt`: how many strikes it took, or null if none attacked in 45 s. */
 const meet = (map, kind, seed, leftHurt) => {
   const field = newField(map, 1_000_000, seed);
-  addFighter(field, newFighter("me", { level: MONSTERS[kind].level, exp: 0 }, { x: 0, z: 0 }, field.now));
+  addFighter(field, newFighter("me", { level: 43, exp: 0 }, { x: 0, z: 0 }, field.now));
   for (let t = 0; t < 1500; t += STEP_MS) advance(field, field.now + STEP_MS);
   const me = field.fighters.me;
   if (leftHurt) for (const m of field.monsters) m.hp -= 100;
