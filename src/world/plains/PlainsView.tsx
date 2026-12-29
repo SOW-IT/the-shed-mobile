@@ -1592,14 +1592,16 @@ const SignpostView = memo(function SignpostView({ cam, sign, mark, now }: { cam:
   const foot = cam.project([sign.x, 0, sign.z]);
   const k = cam.k;
   const post = { width: 0.12 * k, height: 1.1 * k };
-  const board = { width: 1.5 * k, height: 0.42 * k };
+  const { title } = PLAINS[sign.quests];
+  const fontSize = Math.max(8, 0.15 * k);
+  const board = { width: Math.max(1.5 * k, title.length * fontSize * 0.62 + 12), height: 0.42 * k };
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(sign.z) }]} testID={`plains-signpost-${sign.quests}`}>
       <Image source={FOOT_SHADE} resizeMode="stretch" style={{ position: "absolute", left: foot.x - 0.58 * k, top: foot.y - 0.14 * k, width: 1.1 * k, height: 0.28 * k }} />
       <View style={[styles.signPost, { left: foot.x - post.width / 2, top: foot.y - post.height, width: post.width, height: post.height }]} />
       <View style={[styles.signBoard, { left: foot.x - board.width / 2, top: foot.y - post.height - 0.1 * k, width: board.width, height: board.height, borderRadius: 0.06 * k }]}>
-        <Text style={[styles.signText, { fontSize: Math.max(8, 0.15 * k) }]} numberOfLines={1}>
-          {PLAINS[sign.quests].title}
+        <Text style={[styles.signText, { fontSize }]} numberOfLines={1}>
+          {title}
         </Text>
       </View>
       {mark ? <BobbingSignpostMark mark={mark} now={now} left={foot.x} bottom={foot.y - post.height - 0.18 * k} size={0.42 * k} /> : null}
