@@ -21,5 +21,5 @@ const PERSON_WIDE = 0.78;
 
 export const PersonShade = ({ k, x, y, share = 1 }: { k: number; x: number; y: number; share?: number }) => {
   const { source, under } = useFootShade();
-  return <Image source={source} resizeMode="stretch" style={[under(PERSON_WIDE * share * k), { transform: [{ translateX: x }, { translateY: y }] }]} testID="plains-person-shadow" />;
+  return <Image source={source} resizeMode="stretch" style={[under(PERSON_WIDE * k), { transform: [{ translateX: x }, { translateY: y }, { scale: share }] }]} testID="plains-person-shadow" />;
 };
