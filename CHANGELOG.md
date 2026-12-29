@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.379] - 2026-12-29
+
+### Added
+- **Mini Golf is on the Leaderboard list** with the other games: Today's Hole, 9 Holes and 18 Holes.
+
 ## [2.17.378] - 2026-12-29
 
 ### Added
