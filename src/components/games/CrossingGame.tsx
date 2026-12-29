@@ -59,7 +59,7 @@ const endLine = (state: CrossingState, end: CrossingEnd | null) => {
   const row = rowAt(state, end.row);
   switch (end.kind) {
     case "hit":
-      return `Bump! You hopped into the way of ${row?.kind === "road" ? VEHICLE_NAMES[row.vehicle] : "something"}.`;
+      return `Bump! You hopped in front of ${row?.kind === "road" ? VEHICLE_NAMES[row.vehicle] : "something"}.`;
     case "train":
       return "Toot toot! The garden train came through.";
     case "splash":

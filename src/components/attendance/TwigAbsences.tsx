@@ -195,7 +195,7 @@ const AbsenceSheet = ({
           <Muted>
             {row.replaced
               ? "They asked again for this day. Decide the newer request."
-              : "This decision is final. If they ask again after a decline, the new request comes here to decide."}
+              : "This decision is final. If they ask again after a decline, the new request comes here to be decided."}
           </Muted>
         ) : row.status === "PENDING" ? (
           <>

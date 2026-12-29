@@ -512,7 +512,7 @@ const assertNotPureRoleReduction = (
     currentRoles.some((r) => !submittedRoles.includes(r));
   if (isPureReduction) {
     throw new ConvexError(
-      "Roles can only be removed from people who are a Head of Department or Head of Division.",
+      "Roles can only be removed from people who are Head of Department or Head of Division.",
     );
   }
 };
@@ -2276,7 +2276,7 @@ const prefillNextStaffYearHandler = async (ctx: MutationCtx) => {
     `  Budget manager: ${counts.budgetManagers === 1 ? "yes" : "none"}`,
     `  Director threshold: ${counts.directorThresholds === 1 ? "yes" : "none"}`,
     "",
-    `${to} is now ready to configure in The SHED as next staff year after ${from}.`,
+    `${to} is now ready to configure in The SHED as the next staff year after ${from}.`,
     "",
     `Deployment: ${siteUrl}`,
   ].join("\n");

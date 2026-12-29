@@ -178,24 +178,37 @@ const touching = (a: Piece, b: Piece) => {
   return dx * dx + dy * dy <= reach * reach;
 };
 
+const ROLL_SHARE = 3;
+
 const rub = (a: Piece, b: Piece) => {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const d = Math.sqrt(dx * dx + dy * dy) || 1;
-  const nx = dx / d;
-  const ny = dy / d;
-  const rx = b.vx - a.vx;
-  const ry = b.vy - a.vy;
-  const along = rx * nx + ry * ny;
-  const tx = rx - along * nx;
-  const ty = ry - along * ny;
+  const tx = -dy / d;
+  const ty = dx / d;
+  const slip = (b.vx - a.vx) * tx + (b.vy - a.vy) * ty + a.spin * a.r + b.spin * b.r;
   const ma = a.r * a.r;
   const mb = b.r * b.r;
-  const f = HARVEST.friction;
-  a.vx += tx * f * (mb / (ma + mb));
-  a.vy += ty * f * (mb / (ma + mb));
-  b.vx -= tx * f * (ma / (ma + mb));
-  b.vy -= ty * f * (ma / (ma + mb));
+  const push = (-slip * HARVEST.grip) / (ROLL_SHARE * (1 / ma + 1 / mb));
+  a.vx -= (push / ma) * tx;
+  a.vy -= (push / ma) * ty;
+  b.vx += (push / mb) * tx;
+  b.vy += (push / mb) * ty;
+  a.spin += (2 * push) / (ma * a.r);
+  b.spin += (2 * push) / (mb * b.r);
+};
+
+const rollOnFloor = (p: Piece) => {
+  const slip = (p.vx - p.spin * p.r) * HARVEST.floorGrip;
+  p.vx -= slip / ROLL_SHARE;
+  p.spin += (2 * slip) / (ROLL_SHARE * p.r);
+  p.vx *= 1 - HARVEST.rollDrag;
+};
+
+const rollOnWall = (p: Piece, side: 1 | -1) => {
+  const slip = (p.vy - side * p.spin * p.r) * HARVEST.wallGrip;
+  p.vy -= slip / ROLL_SHARE;
+  p.spin += (side * 2 * slip) / (ROLL_SHARE * p.r);
 };
 
 const speedOf = (piece: Piece) => Math.sqrt(piece.vx * piece.vx + piece.vy * piece.vy);
@@ -268,10 +281,11 @@ const physics = (pieces: Piece[]): Pair[] => {
     }
     if (p.y - p.r < 0.5) {
       onGround[i] = 1;
-      p.vx *= 1 - HARVEST.floorFriction;
+      rollOnFloor(p);
       p.landed = true;
     }
-    if (p.x - p.r < 0.5 || p.x + p.r > W - 0.5) p.vy *= 1 - HARVEST.wallFriction;
+    if (p.x - p.r < 0.5) rollOnWall(p, -1);
+    if (p.x + p.r > W - 0.5) rollOnWall(p, 1);
   }
 
   const contact = new Uint8Array(count);
@@ -294,7 +308,7 @@ const physics = (pieces: Piece[]): Pair[] => {
       p.vx = 0;
       p.vy = 0;
     }
-    if (onGround[i] || contact[i]) p.spin = p.vx / p.r;
+    if (onGround[i] || contact[i]) p.spin = Math.abs(p.spin * p.r) < HARVEST.still ? 0 : p.spin * (1 - HARVEST.spinDrag);
     p.angle = (p.angle + p.spin * h) % TURN;
   }
   return pairs;
@@ -348,17 +362,6 @@ export const stepHarvest = (state: HarvestState, dt: number): HarvestState => {
   }
   if (next.carry < 0) next.carry = 0;
   return next;
-};
-
-export const landingY = (state: HarvestState, kind: number, x: number) => {
-  const r = radiusOf(kind);
-  let y: number = r;
-  for (const p of state.pieces) {
-    const dx = Math.abs(p.x - x);
-    const reach = r + p.r;
-    if (dx < reach) y = Math.max(y, p.y + Math.sqrt(reach * reach - dx * dx));
-  }
-  return y;
 };
 
 const topOfPile = (state: HarvestState) => {

@@ -37,7 +37,7 @@ describe("the Rogue's stab line heals", () => {
   });
 
   test("each says so: its blurb, and its line on the Moves card", () => {
-    for (const id of ["twinstab", "triplestab", "flurry"] as const) expect(jobSkillRow(id).blurb).toContain("Its stabs heal you for a share of the damage they deal.");
+    for (const id of ["twinstab", "triplestab", "flurry"] as const) expect(jobSkillRow(id).blurb).toContain("The stabs heal you for a share of the damage they deal.");
     expect(jobSkillNumbers("twinstab", 1)).toMatch(/^2 x \d+% damage, heals you 8% of it, up to 3% of your max HP a use, [\d.]+ s cooldown$/);
     expect(jobSkillNumbers("triplestab", 1)).toMatch(/heals you 10% of it, up to 3\.5% of your max HP a use, /);
     expect(jobSkillNumbers("flurry", 5)).toMatch(/^5 x \d+% damage, heals you 12% of it, up to 4% of your max HP a use, [\d.]+ s cooldown$/);

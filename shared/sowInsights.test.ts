@@ -120,7 +120,7 @@ describe("TWIG", () => {
       "people",
     ]);
     const cards = pick(blocks, "cards")[0].cards;
-    expect(cards[0].info?.body).toContain("Compared with staff year 2026, to 20 Nov 2025: the same point in last staff year.");
+    expect(cards[0].info?.body).toContain("Compared with staff year 2026, to 20 Nov 2025: the same point last staff year.");
     expect(cards.map((c) => [c.label, c.hint])).toEqual([["Average attendance", "vs 0"], ["Regulars", "vs 0"]]);
     const [chart] = pick(blocks, "multiBars");
     expect(chart.points.map((p) => p.label)).toEqual(["5 Oct", "12 Oct", "19 Oct", "26 Oct"]);

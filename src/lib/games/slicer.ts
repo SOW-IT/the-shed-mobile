@@ -8,6 +8,7 @@
 // made once per run, so a frame allocates nothing. Every step is a function
 // of the state and its seed, so tests can replay a run.
 
+import { evenFall } from "./evenFall";
 import { SLICER_PREVIEWS, type SlicerPreview } from "./previewNames";
 import { random } from "./random";
 
@@ -903,7 +904,7 @@ export const stepSlicer = (state: SlicerState, dt: number): SlicerState => {
     }
     item.vy += g * gdt;
     item.x += item.vx * gdt;
-    item.y += item.vy * gdt;
+    item.y += (item.vy + evenFall(g, gdt, gdt / dt / 60)) * gdt;
     item.angle += item.spin * gdt;
     if (item.vy > 0 && item.y > state.height + item.r) {
       item.active = false;

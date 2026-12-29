@@ -225,7 +225,7 @@ export const GroupSettingsSheet = ({
         <ConfirmDialog
           visible={confirmDelete}
           title="Delete group?"
-          message="It goes for everyone in it. Everyone keeps their own devotionals."
+          message="It's deleted for everyone in it. Everyone keeps their own devotionals."
           confirmLabel="Delete group"
           onConfirm={() => {
             void onDeleteGroup().catch((e: unknown) => setError(errorMessage(e)));
