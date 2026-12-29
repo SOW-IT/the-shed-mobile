@@ -700,7 +700,7 @@ describe("playing for coins", () => {
     expect((await wallet(t, BEN))!.balance).toBe(START_COINS - 2);
     await setWallet(t, BEN, { balance: 5 });
     expect(await anna.who.mutation(api.mahjong.again, {})).toEqual({ ok: true });
-    expect(await ben.who.mutation(api.mahjong.again, {})).toEqual({ ok: false, reason: expect.stringContaining("hasn't the 8 coins") });
+    expect(await ben.who.mutation(api.mahjong.again, {})).toEqual({ ok: false, reason: expect.stringContaining("needs 8 coins") });
     expect((await tableRows(t))[0]).toMatchObject({ phase: "lobby", settings: FOR_COINS });
     expect(await anna.who.mutation(api.mahjong.setSettings, { settings: { ...FOR_COINS, maxFaan: 6 } })).toEqual({ ok: true });
     await deal(t, anna.who);
