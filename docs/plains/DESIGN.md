@@ -4286,3 +4286,17 @@ Daniel, 29 Dec: "also fix clouudtop map, it should be 3-4 areas and accessible f
   map's two kinds and mini boss, strikes a thunderhead, and walks back down. `plains-cloudtop` (iOS) photographs each map
   with its own seeded fighter. `plains-metro-3` sees the stairs, `plains-mountains` that the gate up is gone,
   `plains-light` lights the new fields and mini bosses, `plains-quest-maps` lists them from The Cloudtop 3 down.
+
+## Shadows as built (30 Dec 2026, `feat/plains-shadows`)
+
+Daniel, 30 Dec: "lighting/design to be more realistic".
+
+- **One sun.** It is in the upper left on every outdoor map, so every shadow falls to the lower right. How long, how dark
+  and what colour is `SUNS` in `scripts/lib/shadowArt.mjs`, one line a map: short on The Beach 1, long in the evening.
+- **Painted in the ground, so they cost nothing to draw.** A tree's shadow is its own picture laid on the ground, thicker at
+  the crown, with gaps for the sun. Walls throw one as tall as `WALLS` says; water throws none. Shadows that meet don't
+  get darker. A tree's size is in `treeSize.ts` for both the game and the bake.
+- **Indoors** (The Caverns, The Metro, the dungeons) there is no sun: the floor darkens along the walls, and people and
+  monsters keep the round shade under them (`foot-shade.png`).
+- **People, keepers, signposts and monsters** outdoors have `sun-shade.png` (`FootShade.tsx`): darkest where they touch the
+  ground, soft to the lower right. One picture each, as before. A leaping Warrior's stays on the ground.
