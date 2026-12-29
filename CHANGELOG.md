@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.376] - 2026-12-29
+
+### Changed
+- For developers: the app knows the store builds of 2.17.374, iOS 66 and Android 60, so either can be made the oldest build allowed.
+
 ## [2.17.375] - 2026-12-29
 
 ### Added
