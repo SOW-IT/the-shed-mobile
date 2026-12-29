@@ -227,11 +227,11 @@ const Editor = ({ opened, live, onSaved, onLeave }: { opened: Study; live: Study
   const changePart = (partId: string, next: (part: StudyPart) => StudyPart) =>
     change(({ parts }) => ({ parts: parts.map((part) => (part.id === partId ? next(part) : part)) }));
 
-  const attach = async (partId: string) => {
+  const attach = (partId: string) => withRestartHeld(async () => {
     setError(null);
     setAttachingTo(partId);
     try {
-      const result = await withRestartHeld(() => DocumentPicker.getDocumentAsync({ type: "application/pdf", copyToCacheDirectory: true }));
+      const result = await DocumentPicker.getDocumentAsync({ type: "application/pdf", copyToCacheDirectory: true });
       if (result.canceled) return;
       const [picked] = result.assets;
       if ((await getLocalFileSizeBytes(picked.uri)) > STUDY_LIMITS.fileBytes) {
@@ -256,7 +256,7 @@ const Editor = ({ opened, live, onSaved, onLeave }: { opened: Study; live: Study
     } finally {
       setAttachingTo(null);
     }
-  };
+  });
 
   const saveOver = async (baseRevision: number) => {
     Keyboard.dismiss();

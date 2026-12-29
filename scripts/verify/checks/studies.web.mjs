@@ -138,7 +138,9 @@ try {
   await shot(page, "saved-by-other");
   await button(page, "Save").click();
   await button(page, "Replace").click();
+  await page.goBack().catch(() => {});
   await page.waitForURL(/\/reap\/study\//);
+  expect("back while it saves doesn't offer to discard", (await page.getByText("Discard changes?").filter({ visible: true }).count()) === 0);
   await words(page, `${TITLE} changed`).waitFor();
   await button(page, "Edit").click();
   await page.waitForURL(/\/reap\/edit\//);

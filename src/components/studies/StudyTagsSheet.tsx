@@ -73,7 +73,9 @@ export const StudyTagsSheet = ({ visible, tags, onClose }: { visible: boolean; t
         <Field
           label={renaming ? `Rename ${renaming.name}` : "New tag"}
           value={name}
-          onChangeText={setName}
+          onChangeText={(typed) => {
+            if (!busy) setName(typed);
+          }}
           autoCapitalize="sentences"
           maxLength={STUDY_LIMITS.tagName}
           testID="study-tag-name"
