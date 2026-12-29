@@ -1019,6 +1019,24 @@
         "passage-picker-close"
       ]
     },
+    "studies": {
+      "files": [
+        "convex/{studies,studyData}.ts",
+        "shared/studies.ts",
+        "src/app/(tabs)/reap.tsx",
+        "src/app/reap/**",
+        "src/components/studies/**",
+        "src/lib/newId.ts"
+      ],
+      "routes": [
+        "/reap",
+        "/reap/edit/{studyId}",
+        "/reap/study/{studyId}"
+      ],
+      "checks": [
+        "studies"
+      ]
+    },
     "schedules": {
       "files": [
         "convex/crons.ts"

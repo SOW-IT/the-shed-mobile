@@ -129,6 +129,8 @@ import type * as staffMembers from "../staffMembers.js";
 import type * as staffYear from "../staffYear.js";
 import type * as stepTiming from "../stepTiming.js";
 import type * as storageBackup from "../storageBackup.js";
+import type * as studies from "../studies.js";
+import type * as studyData from "../studyData.js";
 import type * as teamJobs from "../teamJobs.js";
 import type * as teams from "../teams.js";
 import type * as twigAbsences from "../twigAbsences.js";
@@ -271,6 +273,8 @@ declare const fullApi: ApiFromModules<{
   staffYear: typeof staffYear;
   stepTiming: typeof stepTiming;
   storageBackup: typeof storageBackup;
+  studies: typeof studies;
+  studyData: typeof studyData;
   teamJobs: typeof teamJobs;
   teams: typeof teams;
   twigAbsences: typeof twigAbsences;

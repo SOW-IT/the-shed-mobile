@@ -48,6 +48,7 @@ import {
   weeklySettingsFields,
 } from "./weeklyInsightsData";
 import { plainsHudValidator } from "./plainsHudData";
+import { studyPartValidator, studyStatusValidator } from "./studyData";
 import { plainsCombatValidator } from "./plainsCombatData";
 
 export const approvalStatus = v.union(
@@ -1578,6 +1579,38 @@ export default defineSchema({
     .index("by_raisedBy_and_accountEmail", ["raisedBy", "accountEmail"])
     .index("by_raisedBy_and_keptUpdates", ["raisedBy", "keptUpdates"])
     .index("by_assigneeEmail_and_status", ["assigneeEmail", "status"]),
+
+  studies: defineTable({
+    title: v.string(),
+    summary: v.string(),
+    status: studyStatusValidator,
+    tagIds: v.array(v.id("studyTags")),
+    partCount: v.number(),
+    questionCount: v.number(),
+    revision: v.number(),
+    publishedAt: v.optional(v.number()),
+    updatedBy: v.string(),
+    updatedAt: v.number(),
+  }).index("by_status", ["status"]),
+
+  studyContents: defineTable({
+    studyId: v.id("studies"),
+    parts: v.array(studyPartValidator),
+  }).index("by_studyId", ["studyId"]),
+
+  studyFiles: defineTable({
+    studyId: v.id("studies"),
+    storageId: v.id("_storage"),
+    saved: v.boolean(),
+  })
+    .index("by_studyId_and_saved", ["studyId", "saved"])
+    .index("by_saved", ["saved"])
+    .index("by_storageId", ["storageId"]),
+
+  studyTags: defineTable({
+    name: v.string(),
+    nameKey: v.string(),
+  }).index("by_nameKey", ["nameKey"]),
 
   teamJobs: defineTable({
     year: v.number(),
