@@ -168,10 +168,11 @@ const burstOver = ({ id, nearK }) => {
   if (!field || !fighter) return null;
   const k = window.plainsScale(field.width, field.height);
   const labels = [...document.querySelectorAll('[data-testid="plains-level-up"]')]
-    .flatMap((burst) => [...burst.querySelectorAll("*")].filter((el) => el.children.length === 0 && el.textContent === "Level up!"))
-    .map((el) => el.getBoundingClientRect());
-  const over = labels.find((label) => Math.abs(label.x + label.width / 2 - (fighter.x + fighter.width / 2)) <= nearK * k && label.y < fighter.y + fighter.height);
-  return over ? { dx: Math.round(over.x + over.width / 2 - (fighter.x + fighter.width / 2)) } : null;
+    .flatMap((burst) => [...burst.querySelectorAll("*")].filter((el) => el.children.length === 0 && el.textContent === "Level up!").map((el) => ({ label: el.getBoundingClientRect(), burst })));
+  const over = labels.find(({ label }) => Math.abs(label.x + label.width / 2 - (fighter.x + fighter.width / 2)) <= nearK * k && label.y < fighter.y + fighter.height);
+  if (!over) return null;
+  const named = [...over.burst.querySelectorAll("*")].find((el) => el.children.length === 0 && /^Lv\. \d+$/.test(el.textContent ?? ""));
+  return { dx: Math.round(over.label.x + over.label.width / 2 - (fighter.x + fighter.width / 2)), level: named?.textContent ?? null };
 };
 
 try {
@@ -197,24 +198,20 @@ try {
   await quietAtJoin(watching, id, "a player already in the room when you join");
   await watching.screenshot({ path: `${OUT}/plains-others-level-up-0-joined.png` });
 
+  const burstSeen = watching.waitForFunction(burstOver, { id, nearK: NEAR_K }, { timeout: FIGHT_MS + TIMEOUT_MS }).then(
+    (handle) => handle.jsonValue(),
+    () => null
+  );
   await fightUntilLevelUp(levelling);
   const now = await levelling.evaluate(() => window.levelSeen.me.level);
   console.log(`${id} reached Lv. ${now}`);
   await levelling.getByTestId("plains-level-up").first().waitFor({ state: "attached" });
 
-  const over = await watching.waitForFunction(burstOver, { id, nearK: NEAR_K }).then(
-    (handle) => handle.jsonValue(),
-    () => null
-  );
+  const over = await burstSeen;
   await watching.screenshot({ path: `${OUT}/plains-others-level-up-1-burst.png` });
   await expect(watching, "the watcher sees \"Level up!\" over the player who levelled", over !== null);
   if (over) console.log(`the watcher's "Level up!" sits ${over.dx}px from the other player's middle`);
-  const shownLevel = await watching.waitForFunction(
-    () => [...document.querySelectorAll('[data-testid="plains-level-up"] *')].find((el) => el.children.length === 0 && /^Lv\. \d+$/.test(el.textContent ?? ""))?.textContent ?? null
-  ).then(
-    (handle) => handle.jsonValue(),
-    () => null
-  );
+  const shownLevel = over?.level ?? null;
   await expect(watching, `the burst names the new level, Lv. ${now} (got ${shownLevel})`, shownLevel === `Lv. ${now}`);
   await watching.waitForFunction(() => document.querySelectorAll('[data-testid="plains-level-up"]').length === 0);
   const bursts = await watching.evaluate((id) => window.levelSeen.bursts.filter((b) => b.fighter === id), id);

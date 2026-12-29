@@ -77,7 +77,7 @@ export const GUESS_DECKS = [
   {
     id: "animals",
     title: "Animals",
-    blurb: "Act them, make the noise, describe them.",
+    blurb: "Act them out, make the noise, describe them.",
     words: [
       "Elephant", "Giraffe", "Kangaroo", "Koala", "Platypus", "Wombat", "Emu", "Kookaburra", "Crocodile", "Penguin",
       "Dolphin", "Shark", "Octopus", "Jellyfish", "Lion", "Tiger", "Zebra", "Monkey", "Gorilla", "Sloth",

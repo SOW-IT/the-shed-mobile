@@ -382,7 +382,7 @@ describe("Warp in a map", () => {
     expect(field.fighters.me.volley).toBeNull();
   });
 
-  test("each pulse drags the monsters on it toward its middle, never past it, and its hit says where to", () => {
+  test("each pulse drags the monsters on it towards its middle, never past it, and its hit says where to", () => {
     const field = mage(taking("warp"));
     const [far, near] = monsters(field, [{ x: 1.5, z: 0 }, { x: 0.3, z: 0 }]);
     press(field, "warp");

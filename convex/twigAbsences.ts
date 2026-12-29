@@ -386,7 +386,7 @@ export const submit = mutation({
     // from Insights.
     const newest = await newestFor(ctx, caller.email, day);
     if (newest?.status === "PENDING") {
-      throw new ConvexError(`You've already asked to miss the TWIG on ${absenceDayLabel(day)}. HR hasn't decided it yet.`);
+      throw new ConvexError(`You've already asked to miss the TWIG on ${absenceDayLabel(day)}. HR hasn't decided yet.`);
     }
     if (newest?.status === "APPROVED") {
       throw new ConvexError(`HR has already approved your absence from the TWIG on ${absenceDayLabel(day)}.`);
@@ -408,7 +408,7 @@ export const submit = mutation({
         subject: `TWIG absence request from ${name}${newest ? " (asked again)" : ""}`,
         pushTitle: "TWIG absence request",
         body: newest
-          ? `${name} asked again to miss the TWIG on ${absenceDayLabel(day)}, after HR declined it, with a new reason. Approve or decline it in The SHED.`
+          ? `${name} asked again, with a new reason, to miss the TWIG on ${absenceDayLabel(day)}. HR declined it before. Approve or decline it in The SHED.`
           : `${name} can't come to the TWIG on ${absenceDayLabel(day)}. Approve or decline it in The SHED.`,
         url: `${ABSENCES_URL}?tab=review`,
         email: false,

@@ -398,7 +398,7 @@ export function MergeMemberSheet({
           </Txt>
           {ready.keep.kind === "staff" ? (
             <Txt style={[typography.caption, { color: t.muted }]}>
-              Name, staff email, campus and role stay from the staff profile.
+              Name, staff email, campus and role come from the staff profile.
               {ready.keep.personalEmail
                 ? ` Personal email: ${ready.keep.personalEmail}.`
                 : ""}

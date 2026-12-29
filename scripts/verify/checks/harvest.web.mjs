@@ -107,7 +107,9 @@ await run("play", { viewport: { width: 390, height: 844 } }, async (page) => {
   await page.keyboard.down("ArrowRight");
   await until(async () => (await heldX(page)) > stopped + 80, 3000);
   await page.keyboard.up("ArrowRight");
-  await until(async () => (await id(page, "harvest-guide").count()) > 0, 3000);
+  await expect(page, "the next piece is ready to drop", until(() => id(page, "harvest-held").evaluate((el) => getComputedStyle(el).opacity === "1"), 5000));
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+  await expect(page, "no line shows where it will land", (await page.getByTestId("harvest-guide").count()) === 0);
   await page.evaluate(() => {
     window.dispatchEvent(new KeyboardEvent("keydown", { key: " " }));
     window.dispatchEvent(new KeyboardEvent("keyup", { key: " " }));
@@ -125,11 +127,17 @@ await run("play", { viewport: { width: 390, height: 844 } }, async (page) => {
   await expect(page, "it falls on after Continue", until(async () => (await pieceSpots(page)) !== held, 3000));
 
   const area = await id(page, "game-play-area").boundingBox();
-  await page.mouse.move(area.x + area.width / 2, area.y + area.height * 0.7);
+  const heldAt = async () => {
+    const box = await id(page, "harvest-held").boundingBox();
+    return box ? box.x + box.width / 2 : NaN;
+  };
+  const over = async (x) => Math.abs((await heldAt()) - x) < 3;
+  const [left, right] = [area.x + area.width * 0.3, area.x + area.width * 0.65];
+  await page.mouse.move(left, area.y + area.height * 0.7);
   await page.mouse.down();
-  const before = await heldX(page);
-  await page.mouse.move(area.x + area.width / 2 - 90, area.y + area.height * 0.7, { steps: 6 });
-  await expect(page, "dragging moves the piece the same way", until(async () => (await heldX(page)) < before - 40, 2000));
+  await expect(page, "the piece comes over a finger as soon as it touches", until(() => over(left), 2000));
+  await page.mouse.move(right, area.y + area.height * 0.4, { steps: 6 });
+  await expect(page, "and stays over it as it moves", until(() => over(right), 2000));
   await page.mouse.up();
   await expect(page, "letting go drops it", until(async () => (await pieces(page)) >= 3, 3000));
 });

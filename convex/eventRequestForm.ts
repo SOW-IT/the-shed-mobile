@@ -50,7 +50,7 @@ export const EVENT_FIELDS: FormField[] = [
   {
     key: "location",
     kind: "text",
-    label: "Where is the location of the event?",
+    label: "What is the location of the event?",
     shortLabel: "Location",
     required: true,
     maxLength: 300,

@@ -73,7 +73,7 @@ function twigCards(result: TwigResult, missesForFollowUp: number): ViewCard[] {
   const vs = (value: string) => `vs ${value}`;
   const compare = last
     ? result.running
-      ? ` Compared with ${lastLabel}: the same point in last staff year.`
+      ? ` Compared with ${lastLabel}: the same point last staff year.`
       : ` Compared with ${lastLabel}.`
     : "";
   return [

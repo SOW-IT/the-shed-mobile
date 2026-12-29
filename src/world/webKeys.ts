@@ -22,7 +22,7 @@ const ROWS: readonly RowSpec[] = [
   ...SKILL_ACTIONS.map((action, i) => ({ action, does: `Skill in slot ${i + 1}`, where: PLAINS_ONLY })),
   { action: "ultimate", does: "Use your Ultimate", where: PLAINS_ONLY },
   { action: "potion", does: "Drink a potion", where: PLAINS_ONLY },
-  { action: "chat", does: "Chat. Again sends, or closes an empty chat", where: BOTH, shortcut: "chat" },
+  { action: "chat", does: "Chat. Press again to send, or to close an empty chat", where: BOTH, shortcut: "chat" },
   { action: "map", does: "World map", where: BOTH, shortcut: "map" },
   { action: "bag", does: "Bag", where: BOTH, shortcut: "bag" },
   { action: "skills", does: "Skills", where: BOTH, shortcut: "skills" },
