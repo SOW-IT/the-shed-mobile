@@ -26,6 +26,7 @@ import { MergeMemberSheet } from "@/components/attendance/MergeMemberSheet";
 import { ChurchSelect } from "@/components/ChurchPicker";
 import {
   Btn,
+  DiscardDialog,
   dismissKeyboard,
   ErrorBanner,
   errorMessage,
@@ -111,6 +112,7 @@ export function EditMemberSheet({
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [leavingToProfile, setLeavingToProfile] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteText, setDeleteText] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -327,6 +329,12 @@ export function EditMemberSheet({
   const loading = Boolean(memberId && row === undefined);
   const gone = Boolean(memberId) && row === null;
 
+  const openProfile = () => {
+    if (!memberId) return;
+    onClose();
+    router.push({ pathname: "/member/[id]", params: { id: memberId } });
+  };
+
   const sheet = (
     <Sheet
       visible={visible}
@@ -340,10 +348,7 @@ export function EditMemberSheet({
               accessibilityRole="link"
               accessibilityLabel="Member profile"
               hitSlop={8}
-              onPress={() => {
-                onClose();
-                router.push({ pathname: "/member/[id]", params: { id: memberId } });
-              }}
+              onPress={() => (unsaved ? setLeavingToProfile(true) : openProfile())}
               style={({ pressed }) => [
                 styles.headerButton,
                 { backgroundColor: t.ghost },
@@ -732,6 +737,14 @@ export function EditMemberSheet({
           </Sheet>
         </>
       )}
+      <DiscardDialog
+        visible={leavingToProfile && visible}
+        onDiscard={() => {
+          setLeavingToProfile(false);
+          openProfile();
+        }}
+        onKeep={() => setLeavingToProfile(false)}
+      />
     </Sheet>
   );
 

@@ -29,6 +29,7 @@ type Done = {
   status: "pending" | "confirmed";
   automatic?: boolean;
   alreadySignedIn?: boolean;
+  canUndo?: boolean;
   undone?: boolean;
 };
 
@@ -144,9 +145,13 @@ function CheckInBody({ token }: { token: string | undefined }) {
           : null;
 
   const accountSignIn = async (via: "leader" | "member") => {
+    if (!token) return;
     try {
-      const result = await (via === "leader" ? signInLeader : signInMyself)({ token: token! });
-      setDone({ name: result.name, via, status: "confirmed", alreadySignedIn: result.alreadySignedIn });
+      const result =
+        via === "leader"
+          ? await signInLeader({ token }).then((signedIn) => ({ ...signedIn, canUndo: !signedIn.alreadySignedIn }))
+          : await signInMyself({ token });
+      setDone({ ...result, via, status: "confirmed" });
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -262,7 +267,8 @@ function CheckInBody({ token }: { token: string | undefined }) {
   };
   const status = done && byAccount(done) ? "confirmed" : (liveStatus ?? done?.status);
   const canUndo =
-    status === "confirmed" && !!done && (byAccount(done) ? !done.alreadySignedIn : !!done.automatic);
+    status === "confirmed" && !!done && (byAccount(done) ? !!done.canUndo : !!done.automatic);
+  const signedOut = !!done && (done.undone || (byAccount(done) && page.viewer?.signedIn === false));
 
   const undo = async () => {
     if (!done || !token) return;
@@ -293,7 +299,7 @@ function CheckInBody({ token }: { token: string | undefined }) {
 
   const doneCard = done ? (
     <Card>
-      {done.undone ? (
+      {signedOut ? (
         <>
           <Text style={[typography.headline, { color: t.text }]}>
             {byAccount(done) ? "You're not signed in." : `${done.name} isn't signed in.`}

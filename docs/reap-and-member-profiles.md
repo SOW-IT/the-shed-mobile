@@ -8,11 +8,14 @@ this order, each useful by itself.
 
 ## 1. Member profiles
 
-- Any Google account can sign in, as a Guest with no staff access.
+- Any Google account with a verified email can sign in, as a Guest with no staff
+  access, once the Google sign-in is open to people outside SOW. Accounts on
+  SOW's old domain still can't.
 - An account is matched to the Member with its verified email. Signing in never
   makes a new Member; joining a REAP group does, in part 3.
 - A matched account is signed straight in at an event's check-in code.
-- A leader's own account and their `sow.org.au` one open the same profile.
+- A leader's own account and their `sow.org.au` one open the same profile, when
+  the own account's email is on the Member and on no other.
 - The profile shows weeklies, events, and roles over the years: Member, Student
   Leader, Staff, Alumni. Marking someone as Alumni saves the year.
 - Any Leader can see a profile, and so can the person, without Other Information
