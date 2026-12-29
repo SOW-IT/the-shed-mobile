@@ -37,6 +37,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
+import { AssignedPassage } from "./AssignedPassage";
+import { GroupPassageSheet } from "./GroupPassageSheet";
 import { GroupFormSheet, type GroupFormValues } from "./GroupFormSheet";
 import { GroupSettingsSheet } from "./GroupSettingsSheet";
 import { InviteMembersSheet } from "./InviteMembersSheet";
@@ -113,6 +115,7 @@ export const DevotionalGroupScreen = ({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [pokeOpen, setPokeOpen] = useState(false);
+  const [passageDay, setPassageDay] = useState<string | null>(null);
   const [sharingClosed, setSharingClosed] = useState(!openSharing);
   const [now, setNow] = useState(() => Date.now());
   const [responding, setResponding] = useState(false);
@@ -123,6 +126,7 @@ export const DevotionalGroupScreen = ({
   const agreeToSharing = useMutation(api.devotionalGroups.agreeToSharingLevel);
   const updateGroup = useMutation(api.devotionalGroups.update);
   const removeMember = useMutation(api.devotionalGroups.removeMember);
+  const setPassage = useMutation(api.devotionalGroupPassages.set);
   const removeGroup = useMutation(api.devotionalGroups.removeGroup);
   const leaveGroup = useMutation(api.devotionalGroups.leave);
   const pokeGroup = useMutation(api.devotionalGroups.poke);
@@ -185,8 +189,7 @@ export const DevotionalGroupScreen = ({
   const selectedDay =
     selectedDayOverride &&
     isMember &&
-    isDateInRange(selectedDayOverride, group.startDate, group.endDate) &&
-    !isFutureDevotionalDate(selectedDayOverride, today)
+    isDateInRange(selectedDayOverride, group.startDate, group.endDate)
       ? selectedDayOverride
       : defaultSelectedDay;
 
@@ -199,8 +202,24 @@ export const DevotionalGroupScreen = ({
 
   const day = useQuery(
     api.devotionalGroups.dayDetail,
-    isAuthenticated && isMember && selectedDay ? { groupId, date: selectedDay } : "skip"
+    isAuthenticated && isMember && selectedDay && !isFutureDevotionalDate(selectedDay, today) ? { groupId, date: selectedDay } : "skip"
   );
+
+  const [thisYear, thisMonth] = today.split("-").map(Number);
+  const passagesThisMonth = useQuery(
+    api.devotionalGroupPassages.month,
+    isAuthenticated && isMember ? { groupId, year: thisYear, month: thisMonth } : "skip"
+  );
+  const passagesShown = useQuery(
+    api.devotionalGroupPassages.month,
+    isAuthenticated && isMember ? { groupId, year: activePeriod.year, month: activePeriod.month } : "skip"
+  );
+  const [selectedYear, selectedMonth] = (selectedDay ?? today).split("-").map(Number);
+  const passagesSelected = useQuery(
+    api.devotionalGroupPassages.month,
+    isAuthenticated && isMember ? { groupId, year: selectedYear, month: selectedMonth } : "skip"
+  );
+  const passageOn = (date: string) => (date === selectedDay ? passagesSelected : passagesThisMonth)?.[date];
 
   if (isLoading) {
     return (
@@ -435,7 +454,22 @@ export const DevotionalGroupScreen = ({
           </View>
         )}
 
+        {todayInRange && passagesThisMonth?.[today] ? (
+          <AssignedPassage passage={passagesThisMonth[today]} title="Today's passage" testID="group-today-passage" />
+        ) : null}
+
         <View style={styles.todayActions}>
+          {group.isOwner && today < group.startDate ? (
+            <Btn title="Change dates" variant="tonal" icon="calendar-outline" onPress={() => setEditOpen(true)} />
+          ) : null}
+          {group.isOwner && todayInRange && passagesThisMonth ? (
+            <Btn
+              title={passagesThisMonth[today] ? "Change passage" : "Choose today's passage"}
+              variant="tonal"
+              icon="bookmark-outline"
+              onPress={() => setPassageDay(today)}
+            />
+          ) : null}
           {todayInRange ? (
             group.meDoneToday ? (
               <View style={[styles.meDoneRow, { backgroundColor: t.successSoft }]}>
@@ -517,7 +551,8 @@ export const DevotionalGroupScreen = ({
                 const isToday = cell.key === today;
                 const isSelected = cell.key === selectedDay;
                 const isFull = inRange && !future && tier === "full";
-                const tappable = inRange && !future;
+                const assigned = inRange ? passagesShown?.[cell.key] : undefined;
+                const tappable = inRange && (!future || group.isOwner || assigned !== undefined);
 
                 const glowStyle = isFull
                   ? Platform.OS === "web"
@@ -539,11 +574,11 @@ export const DevotionalGroupScreen = ({
                     accessibilityRole="button"
                     {...spokenState({ disabled: !tappable, pressed: isSelected })}
                     accessibilityLabel={
-                      inRange
+                      (inRange
                         ? future
                           ? `${fullDateLabel(cell.key)}, upcoming`
                           : `${fullDateLabel(cell.key)}, ${done} of ${total} done`
-                        : fullDateLabel(cell.key)
+                        : fullDateLabel(cell.key)) + (assigned ? `, passage ${assigned}` : "")
                     }
                     testID={`group-day-${cell.key}`}
                     style={styles.dayHit}
@@ -596,7 +631,9 @@ export const DevotionalGroupScreen = ({
                             {done}/{total}
                           </Text>
                         ) : (
-                          <View style={styles.ratioPlaceholder} />
+                          <View style={styles.ratioPlaceholder}>
+                            {assigned ? <Ionicons name="bookmark" size={10} color={palette.text} /> : null}
+                          </View>
                     )}
                   </View>
                     )}
@@ -634,7 +671,19 @@ export const DevotionalGroupScreen = ({
             ) : null}
           </View>
 
-          {day === undefined ? (
+          {passageOn(selectedDay) ? (
+            <AssignedPassage passage={passageOn(selectedDay) ?? ""} title="The group's passage" testID="group-day-passage" />
+          ) : null}
+          {group.isOwner && selectedDay > today && passagesSelected ? (
+            <Btn
+              title={passageOn(selectedDay) ? "Change passage" : "Choose the passage"}
+              variant="tonal"
+              icon="bookmark-outline"
+              onPress={() => setPassageDay(selectedDay)}
+            />
+          ) : null}
+
+          {isFutureDevotionalDate(selectedDay, today) ? null : day === undefined ? (
             <Muted>Loading…</Muted>
           ) : day === null ? (
             <Muted>Select a day in the group range.</Muted>
@@ -734,6 +783,17 @@ export const DevotionalGroupScreen = ({
         groupId={groupId}
         groupName={group.name}
         onClose={() => setInviteOpen(false)}
+      />
+
+      <GroupPassageSheet
+        date={passageDay}
+        heading={passageDay ? dayHeading(passageDay, today) : ""}
+        passage={(passageDay && passageOn(passageDay)) || ""}
+        onSave={async (date, passage) => {
+          await setPassage({ groupId, date, passage });
+          setToast({ text: passage ? "Passage saved" : "Passage removed" });
+        }}
+        onClose={() => setPassageDay(null)}
       />
 
       <GroupSettingsSheet

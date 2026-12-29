@@ -27,6 +27,21 @@ export const passageEditFits = (next: string, current: string): boolean =>
 
 export const PASSAGE_TOO_LONG_TEXT = `That would make the passage longer than ${MAX_PASSAGE_LENGTH} characters. Choose a shorter one, or remove a passage.`;
 
+const passagesIn = (passage: string): string[] => {
+  const parsed = parseBibleReference(passage);
+  return (parsed.ok ? parsed.formatted : passage).split(";").map((one) => one.trim()).filter(Boolean);
+};
+
+export const coversPassage = (own: string, assigned: string): boolean => {
+  const read = new Set(passagesIn(own));
+  return passagesIn(assigned).every((one) => read.has(one));
+};
+
+export const addPassage = (own: string, assigned: string): string => {
+  const read = passagesIn(own);
+  return [...read, ...passagesIn(assigned).filter((one) => !read.includes(one))].join("; ");
+};
+
 export type DevotionalContent = {
   passage: string;
   notes: string;

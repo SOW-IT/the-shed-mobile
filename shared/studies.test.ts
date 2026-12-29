@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Id } from "../convex/_generated/dataModel";
 import {
-  bibleGatewayUrl,
   cleanStudyParts,
   cleanStudySummary,
   cleanStudyTag,
@@ -83,10 +82,6 @@ describe("a study", () => {
     expect(studyShapeLine(studyShape([part("a", [question("1")])]))).toBe("1 part, 1 question");
     expect(studyShapeLine(studyShape([]))).toBe("0 parts");
     expect([partName({ title: "Vine" }, 0), partName({ title: "" }, 1)]).toEqual(["Part 1: Vine", "Part 2"]);
-  });
-
-  it("opens a passage to read", () => {
-    expect(bibleGatewayUrl("John 15:1-17; Psalm 23")).toBe("https://www.biblegateway.com/passage/?search=John%2015%3A1-17%3B%20Psalm%2023&version=ESV");
   });
 
   it("is found by any of its words, and by tag", () => {
