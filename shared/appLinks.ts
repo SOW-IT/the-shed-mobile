@@ -100,6 +100,7 @@ export const updateStatusArgs = (
 export const IOS_STORE_BUILDS: Readonly<Record<number, string>> = {
   64: "2.11.10",
   65: "2.14.90",
+  66: "2.17.374",
 };
 
 /**
@@ -117,6 +118,7 @@ export const ANDROID_BUILDS_BY_RUNTIME: Readonly<Record<string, number>> = {
   "4f94dbc2d3d5f80a1b70b69ceaf259df590ebd0e": 54,
   ff959e96ad34947a1d94fc4014d4d61227cb222b: 55,
   ee1e99f527486634ce7ba97de9ccd9877f5f23bf: 59,
+  cb4a45a5f2f968fb95bb3d779a1cb1067fc434dc: 60,
 };
 
 /** The newest Android build the table above knows. */

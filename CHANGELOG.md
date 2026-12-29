@@ -8,6 +8,21 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.376] - 2026-12-29
+
+### Changed
+- For developers: the app knows the store builds of 2.17.374, iOS 66 and Android 60, so either can be made the oldest build allowed.
+
+## [2.17.375] - 2026-12-29
+
+### Added
+- **Monsters look hurt when they're hit in The Plains.** They flush red and flinch, and snails, slimes, mushrooms and more pull a pained face. They used to turn half see-through.
+- **The edge of the screen glows red when you take damage in The Plains**, and fades in under a second. Poison glows more softly.
+
+### Changed
+- **Characters and monsters in The Plains no longer have a bright line of light round them.** Spells still light up the ground.
+- **Trees in The Plains are in full colour, and solid until you walk behind one.** They used to be misty at the back of a map and turn see-through when a monster came near.
+
 ## [2.17.374] - 2026-12-29
 
 ### Fixed
