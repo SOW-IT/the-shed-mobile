@@ -5,6 +5,7 @@
   // tools and CI, not imported.
   "entry": [
     "src/**/*.{native,web}.tsx",
+    "src/**/*.ios.ts",
     "scripts/*.{mjs,sh}",
     "scripts/verify/checks/*.mjs",
     "docs/plains/plans/*/draw.mjs",
