@@ -149,7 +149,7 @@ const ON_ACCOUNT_DELETION = {
   studies: stays("the email of who last changed it"),
   studyContents: none(),
   studyTags: none(),
-  studyUploads: none(),
+  studyFiles: none(),
   requests: stays("the requester's email"),
   requestComments: stays("the author's email"),
   commentReactions: stays("the email"),

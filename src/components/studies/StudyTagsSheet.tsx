@@ -27,12 +27,23 @@ export const StudyTagsSheet = ({ visible, tags, onClose }: { visible: boolean; t
     setError(null);
     try {
       await change();
-      setName("");
-      setRenaming(null);
     } catch (e) {
       setError(errorMessage(e));
     }
   };
+  const saveName = () =>
+    run(async () => {
+      await saveTag({ name, ...(renaming ? { tagId: renaming._id } : {}) });
+      setName("");
+      setRenaming(null);
+    });
+  const removeOne = ({ _id }: Tag) =>
+    run(async () => {
+      await removeTag({ tagId: _id });
+      if (renaming?._id !== _id) return;
+      setName("");
+      setRenaming(null);
+    });
   return (
     <Sheet visible={visible} title="Tags" onClose={close} unsaved={name.trim() !== (renaming?.name ?? "")}>
       <View style={styles.sheet}>
@@ -64,7 +75,7 @@ export const StudyTagsSheet = ({ visible, tags, onClose }: { visible: boolean; t
           title={renaming ? "Save name" : "Add tag"}
           variant="tonal"
           disabled={!name.trim()}
-          onPress={() => void run(() => saveTag({ name, ...(renaming ? { tagId: renaming._id } : {}) }))}
+          onPress={() => void saveName()}
         />
       </View>
       <ConfirmDialog
@@ -73,7 +84,7 @@ export const StudyTagsSheet = ({ visible, tags, onClose }: { visible: boolean; t
         message="It comes off every study that has it. The studies stay."
         confirmLabel="Remove tag"
         onConfirm={() => {
-          if (removing) void run(() => removeTag({ tagId: removing._id }));
+          if (removing) void removeOne(removing);
           setRemoving(null);
         }}
         onClose={() => setRemoving(null)}

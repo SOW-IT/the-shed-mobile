@@ -13,7 +13,7 @@ import {
   sidebarItems,
 } from "./navMenu";
 
-const staffProfile = { roles: ["Staff"], assignments: [] };
+const staffProfile = { roles: ["Staff"], assignments: [{ role: "Staff" }] };
 
 const signedOut = navViewer(false, undefined);
 const guest = navViewer(true, { profile: null });
@@ -39,6 +39,7 @@ describe("navViewer", () => {
     expect(signedOut).toEqual({
       signedIn: false,
       isStaff: false,
+      isLeader: false,
       isCampusLeader: false,
       canAdmin: false,
       canAnnounce: false,
@@ -57,6 +58,7 @@ describe("navViewer", () => {
     expect(guest).toEqual({
       signedIn: true,
       isStaff: false,
+      isLeader: false,
       isCampusLeader: false,
       canAdmin: false,
       canAnnounce: false,
@@ -181,10 +183,13 @@ describe("Devotionals and People", () => {
       expect(drawerItems(viewer)).not.toContain("devotionals");
       const sidebar = sidebarItems(viewer);
       expect(sidebar.indexOf("devotionals")).toBeLessThan(sidebar.indexOf("org"));
-      const next = viewer.isStaff ? ["reap", "churches"] : ["churches"];
+      const next = viewer.isLeader ? ["reap", "churches"] : ["churches"];
       expect(sidebar.slice(sidebar.indexOf("devotionals") + 1).slice(0, next.length)).toEqual(next);
-      expect(drawerItems(viewer).includes("reap")).toBe(viewer.isStaff);
+      expect(drawerItems(viewer).includes("reap")).toBe(viewer.isLeader);
     }
+    const noRole = { profile: { assignments: [] } };
+    expect(drawerItems(navViewer(true, noRole))).not.toContain("reap");
+    expect(drawerItems(navViewer(true, { ...noRole, isAdmin: true }))).toContain("reap");
   });
 
   test("signed out, People stays where it was, since there's no drawer and no Devotionals", () => {

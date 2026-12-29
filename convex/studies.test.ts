@@ -61,6 +61,16 @@ describe("who can do what with studies", () => {
     }
   });
 
+  test("there's a most there can be, so the library always shows them all", async () => {
+    const { t, writer } = await setup();
+    await t.run(async (ctx) => {
+      for (let n = 0; n < STUDY_LIMITS.studies; n++) {
+        await ctx.db.insert("studies", { title: `Study ${n}`, summary: "", status: "draft", tagIds: [], partCount: 0, questionCount: 0, revision: 1, updatedBy: WRITER, updatedAt: 0 });
+      }
+    });
+    await expect(writer.mutation(api.studies.create, { title: "One more" })).rejects.toThrow(/at most 500 studies/);
+  });
+
   test("the library is in order of title", async () => {
     const { t, writer } = await setup();
     for (const title of ["Mark", "Acts", "John"]) await written(t, title);
@@ -144,21 +154,36 @@ describe("a study's PDFs", () => {
     expect([await kept(t, second), await kept(t, unsaved)]).toEqual([false, false]);
   });
 
-  test("must be PDFs, just uploaded, and once", async () => {
+  test("must be PDFs for a study that's still there, and are deleted when they aren't", async () => {
     const { t, writer } = await setup();
-    const studyId = await written(t);
-    const add = (storageId: Id<"_storage">) => writer.mutation(api.studies.addUpload, { studyId, storageId });
-    await expect(add(await upload(t, "image/png"))).rejects.toThrow(/Only PDFs/);
+    const [studyId, gone] = [await written(t), await written(t, "Gone")];
+    await writer.mutation(api.studies.remove, { studyId: gone });
+    const refused = async (storageId: Id<"_storage">, to = studyId) => {
+      const added = await writer.mutation(api.studies.addUpload, { studyId: to, storageId });
+      expect(await kept(t, storageId)).toBe(false);
+      return added;
+    };
+    const why = (text: RegExp) => ({ attached: false, why: expect.stringMatching(text) as string });
+    expect(await refused(await upload(t, "image/png"))).toEqual(why(/Only PDFs/));
+    expect(await refused(await upload(t), gone)).toEqual(why(/was deleted/));
     const big = await t.run((ctx) =>
       ctx.storage.store(new Blob([new Uint8Array(STUDY_LIMITS.fileBytes + 1)], { type: "application/pdf" }))
     );
-    await expect(add(big)).rejects.toThrow(/at most/);
-    const handout = await upload(t);
-    expect(await add(handout)).toEqual(expect.any(String));
-    await expect(add(handout)).rejects.toThrow(/didn't upload/);
+    expect(await refused(big)).toEqual(why(/at most/));
+    for (let n = 0; n < STUDY_LIMITS.unsavedFiles; n++) await attached(t, studyId);
+    expect(await refused(await upload(t))).toEqual(why(/Save the study/));
+  });
+
+  test("are attached once, just after uploading, so a saved one can't be taken by another study", async () => {
+    const { t, writer } = await setup();
+    const [studyId, other] = [await written(t), await written(t, "Mark")];
+    const handout = await attached(t, studyId);
+    await writer.mutation(api.studies.save, { studyId, title: "Abide", summary: "", tagIds: [], parts: [withFile(handout)], baseRevision: 2 });
+    await expect(writer.mutation(api.studies.addUpload, { studyId: other, storageId: handout })).rejects.toThrow(/didn't upload/);
     const older = await upload(t);
     vi.setSystemTime(Date.now() + 2 * HOUR);
-    await expect(add(older)).rejects.toThrow(/didn't upload/);
+    await expect(writer.mutation(api.studies.addUpload, { studyId, storageId: older })).rejects.toThrow(/didn't upload/);
+    expect([await kept(t, handout), await kept(t, older)]).toEqual([true, true]);
   });
 
   test("can only be ones attached to this study", async () => {
@@ -184,6 +209,17 @@ describe("a study's PDFs", () => {
     vi.setSystemTime(Date.now() + 49 * HOUR);
     await t.mutation(internal.studies.clearOldUploads, {});
     expect(await left()).toEqual([true, false, true, false]);
+  });
+
+  test("forgotten ones are all cleared, however many there are", async () => {
+    vi.useFakeTimers();
+    const { t } = await setup();
+    const ids = [await written(t), await written(t, "Mark"), await written(t, "Luke")];
+    for (let n = 0; n < 120; n++) await attached(t, ids[n % 3]);
+    vi.setSystemTime(Date.now() + 49 * HOUR);
+    await t.mutation(internal.studies.clearOldUploads, {});
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await t.run((ctx) => ctx.db.query("studyFiles").collect())).toEqual([]);
   });
 
   test("give an address to upload to", async () => {

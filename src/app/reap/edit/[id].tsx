@@ -215,9 +215,11 @@ const Editor = ({ opened, live, onSaved, onLeave }: { opened: Study; live: Study
   }, [discardUploads]);
 
   const canSave = live?.canEdit === true;
+  const { tagChoices } = canSave ? live : opened;
   const savedByOther = canSave && live.revision !== opened.revision;
 
   const change = (patch: (draft: Draft) => Partial<Draft>) => {
+    if (saving) return;
     setDraft((before) => ({ ...before, ...patch(before) }));
     setDirty(true);
   };
@@ -236,13 +238,17 @@ const Editor = ({ opened, live, onSaved, onLeave }: { opened: Study; live: Study
         return;
       }
       const storageId = await uploadLocalFileToUrl(await generateUploadUrl({}), { uri: picked.uri, mimeType: "application/pdf" });
-      const url = await addUpload({ studyId: opened._id, storageId });
+      const added = await addUpload({ studyId: opened._id, storageId });
+      if (!added.attached) {
+        setError(added.why);
+        return;
+      }
       if (closed.current) {
         await discardUploads({ files: [storageId] });
         return;
       }
       uploaded.current.push(storageId);
-      setUploadUrls((before) => new Map(before).set(storageId, url));
+      setUploadUrls((before) => new Map(before).set(storageId, added.url));
       changePart(partId, (part) => ({ ...part, files: [...part.files, { storageId, name: picked.name.slice(0, STUDY_LIMITS.fileName) }] }));
     } catch (e) {
       setError(errorMessage(e));
@@ -328,11 +334,11 @@ const Editor = ({ opened, live, onSaved, onLeave }: { opened: Study; live: Study
           <>
             <Field label="Title" value={draft.title} autoCapitalize="sentences" maxLength={STUDY_LIMITS.title} onChangeText={(title) => change(() => ({ title }))} testID="study-title" />
             <Field label="Summary (optional)" value={draft.summary} autoCapitalize="sentences" multiline maxLength={STUDY_LIMITS.summary} onChangeText={(summary) => change(() => ({ summary }))} testID="study-summary" />
-            {opened.tagChoices.length > 0 ? (
+            {tagChoices.length > 0 ? (
               <MultiSelect
                 label="Tags"
                 values={draft.tagIds}
-                options={(live ?? opened).tagChoices.map((tag) => ({ label: tag.name, value: tag._id }))}
+                options={tagChoices.map((tag) => ({ label: tag.name, value: tag._id }))}
                 placeholder="None"
                 onSelect={(tagIds) => change(() => ({ tagIds: tagIds as Id<"studyTags">[] }))}
               />
@@ -351,7 +357,7 @@ const Editor = ({ opened, live, onSaved, onLeave }: { opened: Study; live: Study
                   onChange={(next) => changePart(part.id, () => next)}
                   onAttach={() => void attach(part.id)}
                   attaching={attachingTo === part.id}
-                  canAttach={attachingTo === null}
+                  canAttach={attachingTo === null && !saving}
                 />
               </View>
             ))}

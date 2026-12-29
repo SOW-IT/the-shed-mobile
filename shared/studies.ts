@@ -29,6 +29,8 @@ export const STUDY_LIMITS = {
   passage: 200,
   question: 1000,
   files: 5,
+  unsavedFiles: 50,
+  studies: 500,
   fileName: 120,
   fileBytes: 20 * 1024 * 1024,
   tags: 60,

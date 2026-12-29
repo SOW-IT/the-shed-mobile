@@ -1598,11 +1598,13 @@ export default defineSchema({
     parts: v.array(studyPartValidator),
   }).index("by_studyId", ["studyId"]),
 
-  studyUploads: defineTable({
+  studyFiles: defineTable({
     studyId: v.id("studies"),
     storageId: v.id("_storage"),
+    saved: v.boolean(),
   })
-    .index("by_studyId", ["studyId"])
+    .index("by_studyId_and_saved", ["studyId", "saved"])
+    .index("by_saved", ["saved"])
     .index("by_storageId", ["storageId"]),
 
   studyTags: defineTable({
