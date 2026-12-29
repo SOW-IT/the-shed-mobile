@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.380] - 2026-12-30
+
+### Changed
+- **The World, The Plains and the arcade games can run above 60 frames a second** on an iPhone with a 120 Hz screen. They play at the same speed as before.
+
 ## [2.17.379] - 2026-12-29
 
 ### Added
