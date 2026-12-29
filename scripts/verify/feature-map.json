@@ -304,19 +304,19 @@
     "profile": {
       "files": [
         "convex/{account,bankAccounts,avatars,photo}.ts",
-        "src/app/(tabs)/profile.tsx",
-        "src/components/bankForm.ts",
-        "src/components/{ProfileView,DeleteAccountCard,BankTab,MemberAttendanceCard}.tsx",
-        "src/app/member/**",
         "convex/{memberAccounts,memberProfile,googleIdentity}.ts",
         "shared/memberJourney.ts",
+        "src/app/(tabs)/profile.tsx",
+        "src/app/member/**",
+        "src/components/bankForm.ts",
+        "src/components/{ProfileView,DeleteAccountCard,BankTab,MemberAttendanceCard}.tsx",
         "src/hooks/useDeleteAccount.ts",
         "src/lib/shrinkPhotoForUpload.ts",
         "src/lib/staging.ts"
       ],
       "routes": [
-        "/profile",
-        "/member/me"
+        "/member/me",
+        "/profile"
       ],
       "checks": [
         "bank-edit-deleted",

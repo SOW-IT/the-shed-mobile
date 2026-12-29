@@ -181,6 +181,7 @@ describe("account.get", () => {
     expect(await as(t, nameless.userId, nameless.sessionId).query(api.account.get, {})).toEqual({
       name: "DELETE",
       kind: "sow",
+      personal: true,
     });
 
     await t.run(async (ctx) => ctx.db.delete("users", staff.userId));

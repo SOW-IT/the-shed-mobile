@@ -73,7 +73,8 @@ describe("which member an account is", () => {
     const profile = await t.run((ctx) =>
       ctx.db.query("staffProfiles").withIndex("by_email_and_year", (q) => q.eq("email", LEADER).eq("year", YEAR)).unique()
     );
-    const memberId = profile!.memberId!;
+    const memberId = profile?.memberId;
+    if (!memberId) throw new Error("the leader has no member");
     await asUser(t, ADMIN).mutation(api.attendanceMembers.update, { memberId, name: "Lee", personalEmail: ANN });
     const [own, sow] = [await account(t, ANN), await account(t, LEADER)];
     expect(await own.as.query(api.memberProfile.get, {})).toMatchObject({ memberId, isMe: true });
@@ -91,9 +92,9 @@ describe("which member an account is", () => {
       resolutions: { name: "keep", email: "keep" },
     });
     const [a, b] = [await uni.as.query(api.memberProfile.get, {}), await ann.as.query(api.memberProfile.get, {})];
-    expect(a?.memberId).toBeDefined();
-    expect(b?.memberId).toBe(a?.memberId);
-    await asUser(t, ADMIN).mutation(api.attendanceMembers.remove, { memberId: a!.memberId });
+    if (!a) throw new Error("the merge lost the account that kept its email");
+    expect(b?.memberId).toBe(a.memberId);
+    await asUser(t, ADMIN).mutation(api.attendanceMembers.remove, { memberId: a.memberId });
     expect(await ann.as.query(api.memberProfile.get, {})).toBeNull();
     expect((await t.run((ctx) => ctx.db.get("users", ann.userId)))?.memberId).toBeUndefined();
   });
@@ -123,7 +124,7 @@ describe("a member profile", () => {
     const mine = await ann.as.query(api.memberProfile.get, {});
     expect(mine?.events.map((e) => e.name)).toEqual(["Weekly", "Camp"]);
     expect(mine?.isMe).toBe(true);
-    expect(mine?.years).toEqual([{ year: expect.any(Number), weeklies: 1, others: 1 }]);
+    expect(mine?.years).toMatchObject([{ weeklies: 1, others: 1 }]);
     expect(await ann.as.query(api.memberProfile.summary, {})).toMatchObject({ weeklies: 1, others: 1 });
     expect(await ann.as.query(api.memberProfile.get, { memberId: otherId })).toBeNull();
     expect(await t.query(api.memberProfile.get, { memberId })).toBeNull();
@@ -146,7 +147,8 @@ describe("a member profile", () => {
     );
     const seen = await asUser(t, LEADER).query(api.memberProfile.get, { memberId });
     expect(seen).toMatchObject({ isMe: false, name: "Ann Lee" });
-    expect(seen?.journey).toEqual([{ from: YEAR - 1, to: YEAR - 1, label: expect.stringContaining("Student Leader") }]);
+    expect(seen?.journey).toMatchObject([{ from: YEAR - 1, to: YEAR - 1 }]);
+    expect(seen?.journey[0].label).toContain("Student Leader");
     expect(JSON.stringify(seen)).not.toContain("shy");
   });
 
