@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { googleEmail } from "./googleIdentity";
@@ -105,6 +105,42 @@ describe("which member an account is", () => {
     expect((await t.run((ctx) => ctx.db.get("users", ann.userId)))?.memberId).toBeUndefined();
   });
 
+  test("lets go of an account a merge kept, once a leader changes the member's email", async () => {
+    const t = await campusSetup();
+    const keepId = await member(t, "Ann Lee", "ann.uni@gmail.com");
+    const removeId = await member(t, "Annie Lee", ANN);
+    const [uni, stranger] = [await account(t, "ann.uni@gmail.com"), await account(t, ANN)];
+    await asUser(t, ADMIN).mutation(api.attendanceMembers.merge, {
+      removeId,
+      keep: { memberId: keepId },
+      resolutions: { name: "keep", email: "keep" },
+    });
+    const merged = await stranger.as.query(api.memberProfile.get, {});
+    if (!merged) throw new Error("the merge didn't keep the account");
+    const { memberId } = merged;
+    await asUser(t, ADMIN).mutation(api.attendanceMembers.update, { memberId, name: "Ann Lee", email: "ann.home@gmail.com" });
+    expect(await stranger.as.query(api.memberProfile.get, {})).toBeNull();
+    expect(await uni.as.query(api.memberProfile.get, {})).toBeNull();
+    const home = await account(t, "ann.home@gmail.com");
+    expect(await home.as.query(api.memberProfile.get, {})).toMatchObject({ memberId });
+  });
+
+  test("isn't whoever holds a staff profile's address outside SOW", async () => {
+    const t = await campusSetup();
+    const memberId = await member(t, "Old Lee");
+    await t.run((ctx) => ctx.db.insert("staffProfiles", { email: "lee@sowaustralia.com", year: YEAR - 5, memberId }));
+    const legacy = await account(t, "lee@sowaustralia.com");
+    expect(await legacy.as.query(api.memberProfile.get, {})).toBeNull();
+  });
+
+  test("is found for an Apple account whose email was filled in before its check was kept", async () => {
+    const t = await campusSetup();
+    const memberId = await member(t, "Ann Lee", ANN);
+    const ann = await account(t, ANN, { verified: false });
+    await t.mutation(internal.account.fillFromApple, { userId: ann.userId, email: ANN, name: null });
+    expect(await ann.as.query(api.memberProfile.get, {})).toMatchObject({ memberId });
+  });
+
   test("deleting the account keeps the member and what they came to", async () => {
     const t = await campusSetup();
     const memberId = await member(t, "Ann Lee", ANN);
@@ -133,6 +169,9 @@ describe("a member profile", () => {
     expect(mine?.years).toMatchObject([{ weeklies: 1, others: 1 }]);
     expect(await ann.as.query(api.memberProfile.summary, {})).toMatchObject({ weeklies: 1, others: 1 });
     expect(await ann.as.query(api.memberProfile.get, { memberId: otherId })).toBeNull();
+    for (const notAMember of ["nope", weekly.eventId, "undefined"]) {
+      expect(await asUser(t, ADMIN).query(api.memberProfile.get, { memberId: notAMember })).toBeNull();
+    }
     expect(await t.query(api.memberProfile.get, { memberId })).toBeNull();
     expect(await t.query(api.memberProfile.summary, {})).toBeNull();
     expect(await ann.as.query(api.memberProfile.summary, { email: LEADER })).toBeNull();
@@ -165,8 +204,14 @@ describe("a member profile", () => {
     const admin = asUser(t, ADMIN);
     const alumniSteps = async () =>
       (await admin.query(api.memberProfile.get, { memberId }))?.journey.filter((step) => step.label === "Alumni");
+    const now = Date.now();
+    vi.setSystemTime(now - 110 * 24 * HOUR);
     await admin.mutation(api.attendanceMembers.update, { memberId, name: "Ann Lee", metadata: { [role]: "2" } });
     const year = new Date(Date.now()).getFullYear();
+    expect(await alumniSteps()).toEqual([{ from: year, to: null, label: "Alumni" }]);
+    vi.setSystemTime(now);
+    expect(new Date(Date.now()).getFullYear()).toBe(year + 1);
+    await admin.mutation(api.attendanceMembers.update, { memberId, name: "Ann M Lee", metadata: { [role]: "2" } });
     expect(await alumniSteps()).toEqual([{ from: year, to: null, label: "Alumni" }]);
     await admin.mutation(api.attendanceMembers.update, { memberId, name: "Ann Lee", metadata: {} });
     expect(await alumniSteps()).toEqual([]);
@@ -191,6 +236,19 @@ describe("checking in with an account", () => {
     expect(await ann.as.query(api.memberProfile.get, {})).toMatchObject({ memberId, events: [{ _id: eventId }] });
     expect(await ann.as.mutation(api.checkIn.signMyselfOut, { token })).toBe(true);
     expect(await ann.as.mutation(api.checkIn.signMyselfOut, { token })).toBe(false);
+  });
+
+  test("can't undo a sign-in a leader made, and says which account did what", async () => {
+    const t = await campusSetup();
+    const memberId = await member(t, "Ann Lee", ANN);
+    const { eventId, token } = await event(t);
+    const ann = await account(t, ANN);
+    await cameTo(t, eventId, memberId);
+    expect(await ann.as.mutation(api.checkIn.signMyselfOut, { token })).toBe(false);
+    const other = await event(t, "Camp");
+    await ann.as.mutation(api.checkIn.signInMyself, { token: other.token });
+    const audit = await t.run((ctx) => ctx.db.query("attendanceAuditLog").collect());
+    expect(audit.filter((row) => row.action === "attendance.signIn").map((row) => row.actorEmail)).toEqual([ANN]);
   });
 
   test("leaves everyone else to the form, and a closed event alone", async () => {

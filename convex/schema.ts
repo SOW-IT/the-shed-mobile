@@ -1536,6 +1536,7 @@ export default defineSchema({
     signInTime: v.number(),
     addedAt: v.optional(v.number()),
     notes: v.optional(v.string()),
+    selfCheckIn: v.optional(v.boolean()),
   })
     // eslint-disable-next-line @convex-dev/no-duplicate-indexes -- the Insights builds take the first 2,000 and 5,000 sign-ins in creation order; the longer index would pick by member once it hits the cap
     .index("by_event", ["eventId"])

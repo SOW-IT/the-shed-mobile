@@ -417,8 +417,11 @@ export const fillFromApple = internalMutation({
         patch.emailVerificationTime = Date.now();
       }
     }
+    if (email && user.email?.toLowerCase() === email.toLowerCase() && user.emailVerificationTime === undefined) {
+      patch.emailVerificationTime = Date.now();
+    }
     if (name && (!user.name || user.name === APPLE_FALLBACK_NAME)) patch.name = name;
-    if (patch.email !== undefined || patch.name !== undefined) {
+    if (Object.keys(patch).length > 0) {
       await ctx.db.patch("users", userId, patch);
     }
     return null;

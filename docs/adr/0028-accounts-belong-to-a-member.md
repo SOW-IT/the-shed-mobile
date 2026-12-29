@@ -12,7 +12,7 @@ An account is matched by itself only when its verified email is on exactly one
 Member, or is the SOW email of their staff profile. The match is worked out each
 time, not saved, so it starts as soon as a leader adds the email and ends as soon
 as they correct it. Only a merge saves it, because it can drop the email that
-made the match. A matching name never links anyone: names clash, and a wrong
+made the match, and changing the Member's email lets go of what was saved. A matching name never links anyone: names clash, and a wrong
 link shows one person another's history.
 
 Signing in never makes a Member, or everyone who plays a game as a Guest would

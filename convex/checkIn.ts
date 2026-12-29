@@ -327,9 +327,10 @@ export const signOutLeader = mutation({
 });
 
 const requireOwnMember = async (ctx: MutationCtx) => {
-  const member = await memberOfUser(ctx, await optionalUser(ctx));
+  const user = await optionalUser(ctx);
+  const member = await memberOfUser(ctx, user);
   if (!member) throw new ConvexError("We couldn't match your account to a member. Fill in the form instead.");
-  return member;
+  return { member, actor: user?.email?.toLowerCase() ?? SELF_CHECK_IN_ACTOR };
 };
 
 export const signInMyself = mutation({
@@ -337,10 +338,11 @@ export const signInMyself = mutation({
   returns: v.object({ name: v.string(), alreadySignedIn: v.boolean() }),
   handler: async (ctx, args) => {
     const event = await openEventForToken(ctx, args.token);
-    const member = await requireOwnMember(ctx);
-    const already = (await attendanceOf(ctx, event._id, member._id)) !== null;
-    if (!already) await signInMember(ctx, event, member._id, SELF_CHECK_IN_ACTOR);
-    return { name: member.name, alreadySignedIn: already };
+    const { member, actor } = await requireOwnMember(ctx);
+    if (await attendanceOf(ctx, event._id, member._id)) return { name: member.name, alreadySignedIn: true };
+    const attendanceId = await signInMember(ctx, event, member._id, actor);
+    await ctx.db.patch("attendance", attendanceId, { selfCheckIn: true });
+    return { name: member.name, alreadySignedIn: false };
   },
 });
 
@@ -349,8 +351,10 @@ export const signMyselfOut = mutation({
   returns: v.boolean(),
   handler: async (ctx, args) => {
     const event = await openEventForToken(ctx, args.token);
-    const member = await requireOwnMember(ctx);
-    return await signOutMember(ctx, event._id, event, member._id, SELF_CHECK_IN_ACTOR);
+    const { member, actor } = await requireOwnMember(ctx);
+    const signedIn = await attendanceOf(ctx, event._id, member._id);
+    if (!signedIn?.selfCheckIn) return false;
+    return await signOutMember(ctx, event._id, event, member._id, actor);
   },
 });
 

@@ -1,6 +1,6 @@
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import type { Ctx } from "./model";
+import { type Ctx, isOrgEmail } from "./model";
 import { knownMemberId } from "./staffMembers";
 
 type User = Doc<"users">;
@@ -32,7 +32,8 @@ export async function memberOfUser(ctx: Ctx, user: User | null): Promise<Member 
   if (kept) return kept;
   const email = user.email?.trim().toLowerCase();
   if (!email || user.emailVerificationTime === undefined) return null;
-  return (await memberOfStaffEmail(ctx, email)) ?? (await memberWithEmail(ctx, email));
+  const onStaff = isOrgEmail(email) ? await memberOfStaffEmail(ctx, email) : null;
+  return onStaff ?? (await memberWithEmail(ctx, email));
 }
 
 const accountsKeptOn = (ctx: Ctx, memberId: Id<"attendanceMembers">) =>

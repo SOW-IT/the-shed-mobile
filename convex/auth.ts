@@ -84,12 +84,13 @@ const AppleLogin = ConvexCredentials<DataModel>({
         ? credentials.fullName.trim()
         : null;
 
-    const { sub, email, emailVerified } = await verifyAppleIdentityToken(
+    const { sub, email: appleEmail, emailVerified } = await verifyAppleIdentityToken(
       identityToken,
       rawNonce,
       APPLE_AUDIENCES,
       verifyAppleJwt
     );
+    const email = appleEmail?.toLowerCase() ?? null;
     assertNotOrgEmail(email, allowedDomain);
 
     const existing = await retrieveAccount(ctx, {
@@ -99,7 +100,7 @@ const AppleLogin = ConvexCredentials<DataModel>({
     if (existing) {
       await ctx.runMutation(internal.account.fillFromApple, {
         userId: existing.user._id,
-        email: emailVerified ? email : null,
+        email: emailVerified && email ? email : null,
         name: fullName,
       });
       return { userId: existing.user._id };

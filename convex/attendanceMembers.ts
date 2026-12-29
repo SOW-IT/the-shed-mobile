@@ -699,6 +699,7 @@ export const update = mutation({
       ) {
         return;
       }
+      if (personal !== row.email) await letGoOfAccounts(ctx, memberId);
       await ctx.db.patch("attendanceMembers", memberId, {
         name: staffName,
         email: personal,
@@ -740,6 +741,7 @@ export const update = mutation({
     ) {
       return;
     }
+    if (ownEmail !== row.email) await letGoOfAccounts(ctx, memberId);
     await ctx.db.patch("attendanceMembers", memberId, {
       name: trimmed,
       email: ownEmail,

@@ -3,7 +3,6 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { api } from "@convex/_generated/api";
-import type { Id } from "@convex/_generated/dataModel";
 import { sydneyDay } from "@/lib/sydneyTime";
 import { attendanceLine, journeyYears } from "@shared/memberJourney";
 import { SignInPrompt } from "@/components/SignInPrompt";
@@ -32,7 +31,7 @@ export default function MemberProfileScreen() {
   const [shown, setShown] = useState(EVENTS_AT_ONCE);
   const me = useQuery(api.directory.me);
   const own = !id || id === "me";
-  const profile = useQuery(api.memberProfile.get, own ? {} : { memberId: id as Id<"attendanceMembers"> });
+  const profile = useQuery(api.memberProfile.get, own ? {} : { memberId: String(id) });
   const back = () => backOr(router, "/profile");
 
   if (profile === undefined || me === undefined) return <LoadingState />;
@@ -47,7 +46,7 @@ export default function MemberProfileScreen() {
             title={own ? "Nothing to show yet" : "You can't open this profile"}
             message={
               own
-                ? "What you've been to shows here once your account's email is in your details. Ask a leader to add it."
+                ? "What you've been to shows here after your first event. Been to one already? Ask a leader to match your account."
                 : "Only leaders can see someone else's."
             }
           />

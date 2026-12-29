@@ -36,10 +36,11 @@ const eventsOf = async (ctx: Ctx, memberId: Id<"attendanceMembers">) => {
 
 const ownMember = async (ctx: Ctx) => await memberOfUser(ctx, await optionalUser(ctx));
 
-const visibleMember = async (ctx: Ctx, memberId: Id<"attendanceMembers"> | undefined) => {
+const visibleMember = async (ctx: Ctx, asked: string | undefined) => {
   const own = await ownMember(ctx);
-  if (memberId === undefined || own?._id === memberId) return own && { member: own, isMe: true };
-  if (!(await optionalProfile(ctx))) return null;
+  if (asked === undefined || own?._id === asked) return own && { member: own, isMe: true };
+  const memberId = ctx.db.normalizeId("attendanceMembers", asked);
+  if (!memberId || !(await optionalProfile(ctx))) return null;
   const member = await ctx.db.get("attendanceMembers", memberId);
   return member && { member, isMe: false };
 };
@@ -88,7 +89,7 @@ export const summary = query({
 });
 
 export const get = query({
-  args: { memberId: v.optional(v.id("attendanceMembers")) },
+  args: { memberId: v.optional(v.string()) },
   returns: v.union(
     v.null(),
     v.object({
