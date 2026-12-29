@@ -123,14 +123,14 @@ export const GolfBoards = ({ today, from, bottom = 0 }: { today: string; from: G
               {day === today ? "Today" : shortDay(day)}
             </Text>
             <Text style={[typography.caption, { color: t.muted }]}>{mine ? toPar(mine.hits, par) : `Par ${par}`}</Text>
-            {day === today ? (
-              <Text style={[typography.caption, { color: t.muted }]} testID="golf-prize">
-                {`Fewest hits wins ${coinCount(GOLF_DAY_COINS)}, first in on a tie`}
-              </Text>
-            ) : null}
           </View>
           <DayButton day={later} today={today} side="forward" onPress={setDay} />
         </View>
+      ) : null}
+      {tab === "daily" && day === today ? (
+        <Text style={[typography.caption, styles.prize, { color: t.muted }]} testID="golf-prize">
+          {`Fewest hits wins ${coinCount(GOLF_DAY_COINS)}, first in on a tie`}
+        </Text>
       ) : null}
       <SharpScrollView contentContainerStyle={[styles.scroll, { paddingBottom: bottom + spacing.xl }]}>
         {tab !== "daily" ? (
@@ -172,6 +172,7 @@ const styles = StyleSheet.create({
   days: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md, width: "100%", maxWidth: 640, alignSelf: "center" },
   dayButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, minWidth: 104, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: 22 },
   dayTitle: { flex: 1, alignItems: "center" },
+  prize: { textAlign: "center", paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   off: { opacity: 0.35 },
   pressed: { opacity: 0.7 },
   scroll: { paddingHorizontal: spacing.lg, width: "100%", maxWidth: 640, alignSelf: "center" },

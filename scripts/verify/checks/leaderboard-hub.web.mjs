@@ -117,11 +117,16 @@ for (const size of SIZES) {
     await shot("golf-row");
     await id("leaderboard-hub-golf").click();
     await expect("Mini Golf's row opens its boards in the panel", seen("golf-results-day"));
+    await expect("today's hole says how to win it", seen("golf-prize"));
+    await settle();
+    await shot("golf-today");
     await expect("with the title in the panel", text("leaderboard-title").then((t) => t === "Mini Golf"));
     await expect("and Play for it", id("leaderboard-play").getAttribute("aria-label").then((name) => name === "Play Mini Golf"));
     await page.getByText("18 Holes", { exact: true }).first().click();
     await expect("each course has its board", id("golf-results-day").waitFor({ state: "hidden", timeout: 5_000 }).then(() => true, () => false));
     await expect("the panel with golf's boards fits the screen", fits());
+    await expect("golf's empty board says so", page.getByTestId("world-arcade-leaderboard").getByText("No scores yet").last().waitFor({ timeout: 10_000 }).then(() => true, () => false));
+    await settle();
     await shot("golf-board");
     await id("world-arcade-leaderboard").waitFor();
     await page.getByRole("button", { name: "Back to the leaderboard" }).first().click();
