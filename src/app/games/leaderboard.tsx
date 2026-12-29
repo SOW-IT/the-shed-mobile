@@ -29,7 +29,7 @@ export default function LeaderboardRoute() {
   // beat you" push, or a row tapped on the hub) is that game's board. A link
   // while the screen is open changes only the param, and the board follows.
   // The same menu as the arcade's, on a screen of its own.
-  const open = game && isGameId(game) ? game : null;
+  const open = game === "golf" ? "golf" : game && isGameId(game) ? game : null;
   // Signed out there's no hub behind a board, only the same Sign in: back leaves.
   const toHub = open !== null && !signedOut;
   return (
@@ -39,6 +39,7 @@ export default function LeaderboardRoute() {
       onBack={toHub ? () => router.setParams({ game: undefined, song: undefined }) : () => backOr(router, "/games")}
       backLabel={toHub ? "Back to the leaderboard" : "Go back"}
       onPlay={play}
+      onPlayGolf={() => play("golf")}
     />
   );
 }
