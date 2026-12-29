@@ -11,11 +11,6 @@ export const WORLD_PLACE = "garden";
 export const ROOM_CAP = 20;
 /** Walking speed, in world units a second. */
 export const WALK_SPEED = 2.2;
-/**
- * How far a voice carries. People further away still see a faded bubble.
- * Was 5 in the first build; Daniel asked for about half as far again.
- */
-export const HEAR_RADIUS = 7.5;
 /** How close two people must be for a high five or another mutual action. */
 export const INTERACT_RADIUS = 2.5;
 /** How long an ask ("High five?") waits for an answer before it lapses. */
@@ -401,9 +396,6 @@ export const posAt = (walk: Walk, now: number): Pose => {
 
 export const distance = (a: { x: number; z: number }, b: { x: number; z: number }) =>
   Math.hypot(a.x - b.x, a.z - b.z);
-
-export const canHear = (a: { x: number; z: number }, b: { x: number; z: number }) =>
-  distance(a, b) <= HEAR_RADIUS;
 
 /**
  * The courtyard between the hedges. Anything outside is scenery. It narrows
@@ -822,11 +814,11 @@ export type Seat = { id: string; x: number; z: number; heading: number; height: 
 
 export const SEAT_TURN = Math.PI / 6;
 
-export const towardCamera = (heading: number, x: number, turn = SEAT_TURN) => {
+export const towardCamera = (heading: number, x: number) => {
   const h = Math.atan2(Math.sin(heading), Math.cos(heading));
-  if (Math.abs(h) <= turn) return h;
+  if (Math.abs(h) <= SEAT_TURN) return h;
   const sign = Math.abs(Math.abs(h) - Math.PI) < 1e-9 ? (x > 0 ? -1 : 1) : Math.sign(h);
-  return sign * (Math.abs(h) - turn);
+  return sign * (Math.abs(h) - SEAT_TURN);
 };
 
 const faceTheCamera = (seats: Seat[]): readonly Seat[] => seats.map((seat) => ({ ...seat, heading: towardCamera(seat.heading, seat.x) }));

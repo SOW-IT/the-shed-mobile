@@ -774,9 +774,6 @@ export const depthsFor = (cam: GolfCamera, stack: Stack, hole: Hole, ball: { x: 
   return at;
 };
 
-export const ballDepth = (cam: GolfCamera, hole: Hole, scene: GolfScene, ball: { x: number; y: number; z: number }, tick: number): number =>
-  depthsFor(cam.drawn, buildGolfScene(cam.drawn, hole, scene).stack, hole, ball, movingSolids(hole, tick))(BALL);
-
 export const isHidden = (cam: GolfCamera, hole: Hole, { x, y, z }: { x: number; y: number; z: number }): boolean => {
   const from = y + BALL_R;
   const under = (area: { x0: number; x1: number; z0: number; z1: number }, top: number) => {

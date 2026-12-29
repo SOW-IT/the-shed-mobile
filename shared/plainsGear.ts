@@ -149,8 +149,8 @@ export const equippedFor = (
 
 const specOf = (id: GearId): GearSpec => GEAR[id];
 
-export const weaponKindOf = (id: unknown, catalogue: GearCatalogue = GEAR): WeaponKind | "sword" => {
-  const job = specIn(catalogue, id)?.job;
+export const weaponKindOf = (id: unknown): WeaponKind | "sword" => {
+  const job = specIn(GEAR, id)?.job;
   return job ? JOBS[job].weapon : "sword";
 };
 

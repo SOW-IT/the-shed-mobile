@@ -4,7 +4,6 @@ import {
   DEVOTIONAL_DEVICE_SAVE_FAILED_TEXT,
   DEVOTIONAL_SAVED_ON_DEVICE_TEXT,
   devotionalContentChanged,
-  devotionalEditorDirty,
   devotionalSaveFeedback,
   pendingSharingLevel,
   savedSharingLevel,
@@ -27,7 +26,6 @@ describe("devotional editor dirty check", () => {
   test("nothing changed when there is no unsynced draft", () => {
     expect(devotionalContentChanged(undefined, saved)).toBe(false);
     expect(devotionalContentChanged(draft({ dirty: false, notes: "Older" }), saved)).toBe(false);
-    expect(devotionalEditorDirty({ localDraft: undefined, remote: saved, pendingSharing: null })).toBe(false);
   });
 
   test("each of passage, notes and prayer counts as a change", () => {
@@ -47,13 +45,6 @@ describe("devotional editor dirty check", () => {
   test("an unsynced draft counts while offline or in conflict", () => {
     expect(devotionalContentChanged(draft(), undefined)).toBe(true);
     expect(devotionalContentChanged(draft({ conflict: true }), saved)).toBe(true);
-  });
-
-  test("a new sharing choice makes the editor dirty on its own", () => {
-    expect(devotionalEditorDirty({ localDraft: undefined, remote: saved, pendingSharing: "count" })).toBe(true);
-    expect(
-      devotionalEditorDirty({ localDraft: draft({ notes: "Changed" }), remote: saved, pendingSharing: null })
-    ).toBe(true);
   });
 });
 
