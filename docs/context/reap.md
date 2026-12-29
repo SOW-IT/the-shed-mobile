@@ -1,0 +1,44 @@
+# REAP
+
+Small groups that read a study together: Reading, Encouragement,
+Accountability and Prayer. This context owns Studies, REAP groups, their
+meetings and what people write in them. Who someone is comes from
+[Attendance](./attendance.md)'s Members, and who may lead comes from
+[Org](./org.md).
+
+## Language
+
+**Study**:
+Written material for a REAP group to work through: Bible passages, text and
+questions. Each has tags, such as a topic or apologetics.
+_Avoid_: REAP study (alone, which could mean the group or the meeting), module,
+resource, lesson
+
+**Study team**:
+The department that writes and publishes Studies, chosen as a
+[Team job](./org.md#structure).
+_Avoid_: HR (which is a whole division), authors
+
+**REAP group**:
+The people who read a Study together, started by any Leader. Separate from a
+[Devotional group](./devotionals.md), which shares private daily reading.
+_Avoid_: small group, cell, REAP (alone), class
+
+**Group leader**:
+A Leader who runs a REAP group. A group can have more than one.
+_Avoid_: host, owner, facilitator
+
+**REAP meeting**:
+One gathering of a REAP group, with who came. It counts on a Member's profile
+and never in Insights, so it makes nobody a Regular.
+_Avoid_: session, event, weekly
+
+**Study note**:
+What a person writes beside a question. Only they can see it, unless they share
+that answer with their REAP group. Admins never see one.
+_Avoid_: comment, response, devotional
+
+**Group link**:
+A link that puts whoever opens it, once signed in, straight into a REAP group.
+A group leader can turn it off.
+_Avoid_: invite code, check-in link

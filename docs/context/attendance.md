@@ -56,6 +56,13 @@ one-off night. They count in that event's headcount but are not a Member, so
 they appear in no member list, merge or Insights built from people.
 _Avoid_: guest (alone), temporary member, Visitor
 
+**Member profile**:
+One person's page: what they have come to and led, across the whole of their
+time at SOW, whatever their Role was then. It is the Member, seen over time,
+and never a second record.
+_Avoid_: staff profile (that's one staff year, in [Org](./org.md)), account,
+member page
+
 ## Merging
 
 **Merge**:
