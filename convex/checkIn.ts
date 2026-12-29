@@ -10,6 +10,7 @@ import { signInMember, signOutMember } from "./attendance";
 import { logAttendanceAction } from "./attendanceAudit";
 import { withMarkedRole } from "../shared/memberRole";
 import { allMetadataFields, staffDisplayName } from "./attendanceMembers";
+import { memberOfUser } from "./memberAccounts";
 import { insertMember } from "./memberCount";
 import { Ctx, optionalEmail, optionalProfile, optionalUser, requireEmail, requireProfile } from "./model";
 import { assignedProfileForEmail, knownMemberId, personName, staffMemberForEmail } from "./staffMembers";
@@ -85,11 +86,21 @@ const viewerFor = async (ctx: QueryCtx, event: Doc<"events">) => {
   const user = await optionalUser(ctx);
   if (!email && !user) return null;
   const profile = email ? await assignedProfileForEmail(ctx, email, eventStaffYear(event.dateStart)) : null;
-  if (!profile) return { leader: false, eventId: null, name: personName(user?.name), signedIn: false };
+  if (!profile) {
+    const own = await memberOfUser(ctx, user);
+    return {
+      leader: false,
+      member: own !== null,
+      eventId: null,
+      name: own?.name ?? personName(user?.name),
+      signedIn: own !== null && (await attendanceOf(ctx, event._id, own._id)) !== null,
+    };
+  }
   const memberId = await knownMemberId(ctx, profile);
   const member = memberId ? await ctx.db.get("attendanceMembers", memberId) : null;
   return {
     leader: true,
+    member: false,
     eventId: event._id,
     name: staffDisplayName(profile, member?.name),
     signedIn: memberId ? (await attendanceOf(ctx, event._id, memberId)) !== null : false,
@@ -312,6 +323,39 @@ export const signOutLeader = mutation({
     const memberId = profile ? await knownMemberId(ctx, profile) : null;
     if (!memberId) return false;
     return await signOutMember(ctx, event._id, event, memberId, email);
+  },
+});
+
+const requireOwnMember = async (ctx: MutationCtx) => {
+  const user = await optionalUser(ctx);
+  const member = await memberOfUser(ctx, user);
+  if (!member) throw new ConvexError("We couldn't match your account to a member. Fill in the form instead.");
+  return { member, actor: user?.email?.toLowerCase() ?? SELF_CHECK_IN_ACTOR };
+};
+
+export const signInMyself = mutation({
+  args: { token: v.string() },
+  returns: v.object({ name: v.string(), alreadySignedIn: v.boolean(), canUndo: v.boolean() }),
+  handler: async (ctx, args) => {
+    const event = await openEventForToken(ctx, args.token);
+    const { member, actor } = await requireOwnMember(ctx);
+    const already = await attendanceOf(ctx, event._id, member._id);
+    if (already) return { name: member.name, alreadySignedIn: true, canUndo: already.selfCheckIn === true };
+    const attendanceId = await signInMember(ctx, event, member._id, actor);
+    await ctx.db.patch("attendance", attendanceId, { selfCheckIn: true });
+    return { name: member.name, alreadySignedIn: false, canUndo: true };
+  },
+});
+
+export const signMyselfOut = mutation({
+  args: { token: v.string() },
+  returns: v.boolean(),
+  handler: async (ctx, args) => {
+    const event = await openEventForToken(ctx, args.token);
+    const { member, actor } = await requireOwnMember(ctx);
+    const signedIn = await attendanceOf(ctx, event._id, member._id);
+    if (!signedIn?.selfCheckIn) return false;
+    return await signOutMember(ctx, event._id, event, member._id, actor);
   },
 });
 

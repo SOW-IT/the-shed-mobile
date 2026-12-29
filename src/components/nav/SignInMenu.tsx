@@ -9,16 +9,9 @@ import {
 import { type SignInOutcome, useGoogleSignIn } from "@/hooks/useGoogleSignIn";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import { notify } from "@/lib/notify";
+import { alertGoogleRejected } from "@/lib/signInAlerts";
 
 type SignInMenuAnchor = { top: number; left: number };
-
-export const alertSowAccountRequired = (appleAvailable: boolean) =>
-  notify(
-    "SOW account required",
-    appleAvailable
-      ? "Only SOW organisation accounts can sign in here. Try again with your SOW Google account, or tap “Sign in with Apple” to browse as a guest."
-      : "Only SOW organisation accounts can sign in here. Try again with your SOW Google account."
-  );
 
 export const SignInMenu = ({
   anchor,
@@ -60,11 +53,11 @@ export const SignInMenu = ({
     if (outcome === "rejected") {
       if (kind === "apple") {
         notify(
-          "Use your SOW account",
-          "That looks like a SOW organisation account. Tap “Sign in with your SOW account” instead."
+          "Use Google instead",
+          "That looks like a SOW organisation account. Tap “Sign in with Google” instead."
         );
       } else {
-        alertSowAccountRequired(appleAvailable);
+        alertGoogleRejected();
       }
     } else if (outcome === "error") {
       notify("Sign-in didn't finish", "Try again, and check your connection if it keeps happening.");
@@ -97,7 +90,7 @@ export const SignInMenu = ({
               disabled={busy}
               onPress={() => void signInAndClose(sow.signInWithGoogle, "sow")}
               accessibilityRole="button"
-              accessibilityLabel="Sign in with your SOW account"
+              accessibilityLabel="Sign in with Google"
               style={({ pressed }) => [styles.item, pressed && { opacity: 0.6 }]}
             >
               {sow.busy ? (
@@ -106,7 +99,7 @@ export const SignInMenu = ({
                 <Ionicons name="logo-google" size={18} color={t.text} />
               )}
               <Text style={[typography.headline, { color: t.text }]}>
-                Sign in with your SOW account
+                Sign in with Google
               </Text>
             </Pressable>
             {appleAvailable ? (

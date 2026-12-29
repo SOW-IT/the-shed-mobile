@@ -12,6 +12,7 @@ import {
   assertNotOrgEmail,
   verifyAppleIdentityToken,
 } from "./appleIdentity";
+import { googleEmail } from "./googleIdentity";
 import { allowedDomain as resolveAllowedDomain } from "./model";
 import { linkUserProfiles } from "./userLink";
 import { env } from "./environment";
@@ -83,12 +84,13 @@ const AppleLogin = ConvexCredentials<DataModel>({
         ? credentials.fullName.trim()
         : null;
 
-    const { sub, email, emailVerified } = await verifyAppleIdentityToken(
+    const { sub, email: appleEmail, emailVerified } = await verifyAppleIdentityToken(
       identityToken,
       rawNonce,
       APPLE_AUDIENCES,
       verifyAppleJwt
     );
+    const email = appleEmail?.toLowerCase() ?? null;
     assertNotOrgEmail(email, allowedDomain);
 
     const existing = await retrieveAccount(ctx, {
@@ -98,7 +100,7 @@ const AppleLogin = ConvexCredentials<DataModel>({
     if (existing) {
       await ctx.runMutation(internal.account.fillFromApple, {
         userId: existing.user._id,
-        email: emailVerified ? email : null,
+        email: emailVerified && email ? email : null,
         name: fullName,
       });
       return { userId: existing.user._id };
@@ -127,12 +129,9 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
   },
   providers: [
     Google<GoogleProfile>({
-      authorization: { params: { hd: allowedDomain, prompt: "select_account" } },
+      authorization: { params: { prompt: "select_account" } },
       profile(profile) {
-        const email = (profile.email ?? "").toLowerCase();
-        if (!email.endsWith(`@${allowedDomain}`)) {
-          throw new Error(`Only ${allowedDomain} Google accounts can sign in`);
-        }
+        const email = googleEmail(profile, allowedDomain);
         return {
           id: profile.sub,
           name: profile.name,
