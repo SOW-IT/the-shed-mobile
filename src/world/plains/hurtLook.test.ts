@@ -24,6 +24,12 @@ describe("the hurt that lights the screen's edge", () => {
     expect(latestHurt([hit(100), hit(200, { poison: true })], 210)).toEqual({ at: 200, gentle: true });
   });
 
+  it("is as strong as the hit when poison ticks with it, whichever comes first", () => {
+    const [tick, blow] = [hit(100, { poison: true }), hit(100)];
+    expect(latestHurt([tick, blow], 110)).toEqual({ at: 100, gentle: false });
+    expect(latestHurt([blow, tick], 110)).toEqual({ at: 100, gentle: false });
+  });
+
   it("is one hurt until another lands", () => {
     expect(sameHurt({ at: 1, gentle: false }, { at: 1, gentle: false })).toBe(true);
     expect(sameHurt({ at: 1, gentle: false }, { at: 2, gentle: false })).toBe(false);

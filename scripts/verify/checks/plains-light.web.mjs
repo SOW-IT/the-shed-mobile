@@ -154,11 +154,15 @@ const glowOnly = async ({ map, field, dark = true, hides = false }) => {
 };
 
 const watchEdge = () => {
+  globalThis.isRed = (paint) => {
+    const [red, green, blue, alpha = 1] = (/rgba?\(([^)]*)\)/.exec(paint)?.[1] ?? "0, 0, 0, 0").split(",").map(Number);
+    return alpha > 0.3 && red > 150 && red > 2 * green && red > 2 * blue;
+  };
   globalThis.brightestEdge = 0;
   const look = () => {
     const edge = document.querySelector('[data-testid="plains-hurt-edge"]');
     const style = edge && getComputedStyle(edge);
-    if (style && style.boxShadow.includes("inset")) globalThis.brightestEdge = Math.max(globalThis.brightestEdge, Number(style.opacity));
+    if (style && style.boxShadow.includes("inset") && globalThis.isRed(style.boxShadow)) globalThis.brightestEdge = Math.max(globalThis.brightestEdge, Number(style.opacity));
     requestAnimationFrame(look);
   };
   look();
@@ -179,7 +183,7 @@ const minisOn = async (map, name) => {
   const seen = await page.evaluate((called) => ({
     pictures: [...document.querySelectorAll('[data-testid="plains-world"] img')].map((image) => decodeURIComponent(image.src)),
     sheets: globalThis.readLitSheets().map(({ picture, cell }) => ({ picture, cell })),
-    hurt: document.querySelectorAll('[data-testid="plains-monster-hurt"]').length,
+    hurt: [...document.querySelectorAll('[data-testid="plains-monster-hurt"]')].map((flush) => getComputedStyle(flush)).filter((style) => globalThis.isRed(style.backgroundColor) && Number(style.opacity) > 0.3 && (style.maskImage || style.webkitMaskImage).startsWith("url(")).length,
     edge: globalThis.brightestEdge,
     names: [...document.querySelectorAll('[data-testid="plains-world"] *')].filter((node) => node.childElementCount === 0 && node.textContent.startsWith(called)).map((node) => ({ text: node.textContent, cut: node.scrollWidth > node.clientWidth })),
   }), name);

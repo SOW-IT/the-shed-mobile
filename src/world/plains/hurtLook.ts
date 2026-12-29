@@ -20,7 +20,8 @@ export const latestHurt = (effects: readonly Loss[], now: number): Hurt | null =
   let latest: Hurt | null = null;
   for (const { kind, at, mine, poison, blocked } of effects) {
     if (kind !== "damage" || mine !== true || blocked || at === undefined || at > now || now - at > EDGE_RISE_MS + EDGE_FADE_MS) continue;
-    if (latest === null || at > latest.at) latest = { at, gentle: poison === true };
+    const gentle = poison === true;
+    if (latest === null || at > latest.at || (at === latest.at && !gentle)) latest = { at, gentle };
   }
   return latest;
 };
