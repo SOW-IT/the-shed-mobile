@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addFighter, advance, askCast, lockOn, maxHp, newField, newFighter, setJob, type Field, type FieldEvent, type MonsterKind } from "./plains";
+import { addFighter, advance, askCast, lockOn, maxHp, newField, newFighter, setJob, type Field, type FieldEvent, type Monster, type MonsterKind } from "./plains";
 import {
   canRaiseMastery,
   classLearnedOf,
@@ -168,6 +168,26 @@ describe("what it does in the room", () => {
     expect(gone.fighters.me.embers).toEqual([]);
   });
 
+  test("a burn keeps to its three seconds while the monster is out of reach", () => {
+    const field = at("emberclaws", 5);
+    field.fighters.me.embers = [{ monster: 100, next: T0, left: 3, damage: 10 }];
+    field.monsters[0].sealed = true;
+    expect(hits(advance(field, T0 + 4000))).toEqual([]);
+    expect(field.fighters.me.embers).toEqual([]);
+  });
+
+  test("a burn and a splash neither fill the ultimate meter nor tear a barb out", () => {
+    const field = at("shrapnel", 5);
+    const near = beside(field, 200, 2);
+    for (const m of field.monsters) m.barb = { by: "me", until: Infinity, more: 1 } as Monster["barb"];
+    field.fighters.me.embers = [{ monster: 200, next: T0, left: 3, damage: 10 }];
+    advance(field, T0 + 3500);
+    expect(field.fighters.me.ult ?? 0).toBe(0);
+    const landed = hits(cast(field, "shrapnel"));
+    expect(landed.filter((e) => e.monster === 200).every((e) => e.burn === true)).toBe(true);
+    expect(near.barb).toBeDefined();
+  });
+
   test("a splash hurts what stands beside the monster, and nothing further", () => {
     const field = at("shrapnel", 5);
     beside(field, 200, 2);
@@ -182,9 +202,15 @@ describe("what it does in the room", () => {
   test("a marked monster takes more from everyone for a while", () => {
     const field = at("huntersmark", 5);
     cast(field, "huntersmark", 400);
-    const mark = field.monsters[0].spotted;
-    expect(mark).toMatchObject({ by: "me", more: 0.08 });
-    expect((mark?.until ?? 0) - field.now).toBeLessThanOrEqual(EXPOSE_MS);
+    const [target] = field.monsters;
+    expect(target.exposed?.more).toBeCloseTo(0.08);
+    expect((target.exposed?.until ?? 0) - field.now).toBeLessThanOrEqual(EXPOSE_MS);
+    const swing = (marked: boolean) => {
+      const plain = at("huntersmark", 0);
+      if (marked) plain.monsters[0].exposed = { until: Infinity, more: 0.5 };
+      return hits(cast(plain, "huntersmark"))[0].damage;
+    };
+    expect(swing(true) / swing(false)).toBeCloseTo(1.5, 2);
   });
 
   test("a kill with it heals", () => {

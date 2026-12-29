@@ -4206,6 +4206,7 @@ export type Monster = {
   nailed?: { by: string; until: number; more: number };
   /** Scout Hawk's or Eagle Eye's mark: until then it takes `more` more from everyone's hits. */
   spotted?: { by: string; until: number; more: number };
+  exposed?: { until: number; more: number };
   /** Barbed Volley's barb, thrown by `by`: the next hit on it tears it out for `more` of their weapon hit (`tearBarb`). */
   barb?: Barb;
   /** Until when a Suppressing Fire arrow keeps it from starting a move. Never a boss. */
@@ -5696,21 +5697,23 @@ const burnEmbers = (field: Field, f: Fighter, events: FieldEvent[]) => {
   for (const ember of f.embers) {
     const target = field.monsters.find((m) => m.id === ember.monster && m.hp > 0);
     if (!target) ember.left = 0;
-    else if (field.now >= ember.next && hittable(field, f, target)) {
+    else if (field.now >= ember.next) {
       ember.next += EMBER_EVERY_MS;
       ember.left -= 1;
-      strike(field, f, target, Math.max(1, Math.round(ember.damage)), STILL, events, undefined, false, undefined, field.now, true);
+      if (hittable(field, f, target)) strike(field, f, target, Math.max(1, Math.round(ember.damage)), STILL, events, undefined, false, undefined, field.now, true);
     }
   }
   f.embers = f.embers.filter(({ left }) => left > 0);
 };
+
+const exposedMore = (m: Monster, now: number) => (m.exposed && now < m.exposed.until ? m.exposed.more : 0);
 
 const masteredHit = (field: Field, f: Fighter, target: Monster, mastered: Mastered, own: number, events: FieldEvent[]) => {
   leechHit(field, f, mastered, events);
   const burn = perkOf(mastered, "burn");
   if (burn > 0 && target.hp > 0) lightEmber(field, f, target, own * burn);
   const expose = perkOf(mastered, "expose");
-  if (expose > 0) markSpotted(target, f.id, expose, field.now + EXPOSE_MS);
+  if (expose > 0) target.exposed = { until: field.now + EXPOSE_MS, more: Math.max(expose, exposedMore(target, field.now)) };
   const splash = perkOf(mastered, "splash");
   if (splash > 0)
     for (const m of monstersBeside(field, target)) if (hittable(field, f, m)) strike(field, f, m, Math.max(1, Math.round(own * splash)), STILL, events, undefined, false, undefined, field.now, true);
@@ -5753,7 +5756,8 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
   const own = mastered ? Math.max(1, Math.round(struck * masteryPower(mastered, { health: target.hp / topHp(target.kind, target.top), boss: isBossKind(target.kind), beside: monstersBeside(field, target).length }))) : struck;
   const nailedHit = nail > 0 ? Math.max(1, Math.round(own * (1 + nail))) : own;
   // Marked by a hawk (Scout Hawk, Eagle Eye): everyone's hits on it do more while it lasts.
-  const spot = target.spotted !== undefined && field.now < target.spotted.until ? target.spotted.more : 0;
+  const spot = (target.spotted !== undefined && field.now < target.spotted.until ? target.spotted.more : 0) + exposedMore(target, field.now);
+  const echo = burn && skill === undefined;
   const spottedHit = spot > 0 ? Math.max(1, Math.round(nailedHit * (1 + spot))) : nailedHit;
   const shelled = shell ? Math.max(1, Math.round(spottedHit * (1 - SHELL_TAKES))) : spottedHit;
   // The Runaway Engine running takes a quarter, standing all, dazed at a buffer twice (`engineTakes`); drawn as a shell's while it runs.
@@ -5765,7 +5769,7 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
   const stomping = (target.stompAt !== undefined && target.stompAt !== null) || moving(target) || spec.steady === true;
   // What the hit took off, after the shell and no more than it had left: Awakening's lifesteal heals from this.
   const dealt = Math.min(damage, Math.max(0, target.hp));
-  if (skill === undefined || !isUltimateId(skill)) fillMeter(field, f, dealt);
+  if (!echo && (skill === undefined || !isUltimateId(skill))) fillMeter(field, f, dealt);
   target.hp -= damage;
   target.hitAt = field.now;
   if (!burn) target.struck = { by: f.id, at: field.now };
@@ -5813,7 +5817,7 @@ const strike = (field: Field, f: Fighter, target: Monster, struck: number, aimed
     // A shadow's copy doesn't tear it: with shadows out, the copy of the very hit that planted it would (Fable on #1028).
     // The barb it had when hit: one this hit's volley then plants in its place stays in for the next, and the old
     // one's tear doesn't tear that.
-    if (target.barb && !torn && !isCloneSkill(skill)) (field.tears ??= []).push({ target, barb: target.barb });
+    if (target.barb && !torn && !echo && !isCloneSkill(skill)) (field.tears ??= []).push({ target, barb: target.barb });
     // Not a burn's tick or a torn barb either: struck as the Rogue's own hit, a copy of a tear would turn the monster on
     // them and find them in the smoke, as the tear itself doesn't (Fable on #1028).
     if (!peck && !burn && !torn && f.shadows && field.now < f.shadows.until) {
