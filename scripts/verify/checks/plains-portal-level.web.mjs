@@ -112,7 +112,7 @@ const travelThrough = async (page, to, title) => {
   return await onField(page, title);
 };
 
-const beaten = (page) => page.getByRole("button", { name: "Back to the Garden" });
+const beaten = (page) => page.getByTestId("plains-defeated").getByRole("button", { name: "Back to the Garden" });
 const tripToPlains2 = async (page) => {
   await page.getByTestId("world-map-spot-plains1").click();
   await page.getByTestId("teleport-yes").click();

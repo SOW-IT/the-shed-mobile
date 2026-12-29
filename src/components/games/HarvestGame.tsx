@@ -324,16 +324,18 @@ export const HarvestGame = ({
   const boardView = useRef<ViewInstance>(null);
   const boardOnScreen = useRef<{ x: number; width: number } | null>(null);
   const finger = useRef<number | null>(null);
-  const findBoard = () =>
+  const findBoard = (found?: () => void) =>
     boardView.current?.measureInWindow((x, _y, width) => {
       if (width > 0) boardOnScreen.current = { x, width };
+      found?.();
     });
-  useLayoutEffect(findBoard, [shownBoard, scale]);
-  const underFinger = (state: HarvestState): HarvestState => {
+  useLayoutEffect(() => findBoard(), [shownBoard, scale]);
+  const aimUnder = (state: HarvestState, x: number | null): HarvestState => {
     const box = boardOnScreen.current;
-    if (finger.current === null || !box || autoplay !== undefined) return state;
-    return aimAt(state, (((finger.current - box.x) / box.width) * shownBoard.width - crate.left) / crate.s);
+    if (x === null || !box || autoplay !== undefined) return state;
+    return aimAt(state, (((x - box.x) / box.width) * shownBoard.width - crate.left) / crate.s);
   };
+  const underFinger = (state: HarvestState) => aimUnder(state, finger.current);
 
   const holdAt = (x: number) => {
     finger.current = x;
@@ -342,6 +344,7 @@ export const HarvestGame = ({
   const letGo = () => {
     finger.current = null;
   };
+  const dropAt = (x: number) => findBoard(() => setRun((state) => state && askDrop(aimUnder(state, x))));
 
   const running = phase === "playing" && active && !session.paused;
   const [meter] = useState(newFrameMeter);
@@ -371,7 +374,7 @@ export const HarvestGame = ({
     } else if (drops > last.drops) harvestSound("drop", 0.7);
   }, [live, drops, merges, goldens]);
 
-  const latest = useLatest({ session, holdAt, letGo, findBoard, autoplay, harvestDrill, opening, meter, still: !!harvestScene });
+  const latest = useLatest({ session, holdAt, letGo, dropAt, findBoard, autoplay, harvestDrill, opening, meter, still: !!harvestScene });
 
   const start = () => {
     const { session: current, autoplay: auto, harvestDrill: drill, opening: shown, still } = latest.current;
@@ -392,12 +395,12 @@ export const HarvestGame = ({
         latest.current.findBoard();
         if (latest.current.session.phase === "playing") latest.current.holdAt(nativeEvent.pageX);
       },
-      onPanResponderRelease: () => {
+      onPanResponderRelease: ({ nativeEvent }) => {
         const { session: current, autoplay: auto } = latest.current;
         latest.current.letGo();
         if (current.phase === "ready") return start();
         if (current.phase !== "playing" || auto !== undefined) return;
-        current.setRun((state) => state && askDrop(state));
+        latest.current.dropAt(nativeEvent.pageX);
       },
       onPanResponderTerminate: () => latest.current.letGo(),
     })

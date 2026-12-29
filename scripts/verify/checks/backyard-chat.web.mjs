@@ -15,7 +15,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
-import { CHAT_COMINGS_PEOPLE } from "../../lib/sweepSeedData.mjs";
+import { CHAT_COMINGS_PEOPLE, CHAT_VISITOR, person as sweepPerson } from "../../lib/sweepSeedData.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 
 const arg = (name) => {
@@ -176,7 +176,7 @@ try {
   // Someone comes into the World and goes while the neighbour is there: a
   // join line now, and a left line a minute on (by the time the log is paged back).
   const before = await comings(neighbour);
-  const visitor = await person("sweep.person36@sow.org.au", "visitor");
+  const visitor = await person(sweepPerson(CHAT_VISITOR).email, "visitor");
   // Their name as the neighbour's log shows it, from the join line that just
   // came in: one more of it than before (a rerun on the same backend has the last run's).
   const visitorJoin = await neighbour.page
