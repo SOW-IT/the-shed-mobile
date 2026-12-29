@@ -1,3 +1,4 @@
+import { GOLF_TITLE } from "@/lib/games/leaderboardMenu";
 import { useOffline } from "@/hooks/useOffline";
 import { PagerCarousel } from "@/components/PagerCarousel";
 import type { PagerTab } from "@/components/PagerScreen";
@@ -211,7 +212,9 @@ const GamePage = ({ game }: { game: GameId }) => {
  * The rows only, so the screen and the World's arcade panel each scroll them
  * their own way. Built from GAME_IDS, so a new game is a new row.
  */
-export const LeaderboardHub = ({ onGame }: { onGame: (game: GameId) => void }) => {
+const GOLF_BOARDS = "Today's Hole, 9 Holes, 18 Holes";
+
+export const LeaderboardHub = ({ onGame }: { onGame: (game: GameId | "golf") => void }) => {
   const t = useAppTheme();
   const { isAuthenticated } = useConvexAuth();
   const offline = useOffline();
@@ -297,6 +300,30 @@ export const LeaderboardHub = ({ onGame }: { onGame: (game: GameId) => void }) =
             </Pressable>
           );
         })}
+        <Pressable
+          onPress={() => onGame("golf")}
+          accessibilityRole="button"
+          accessibilityLabel={`${GOLF_TITLE}. ${GOLF_BOARDS}`}
+          testID="leaderboard-hub-golf"
+          style={({ pressed }) => [styles.hubRow, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.separator }, pressed && styles.pressed]}
+        >
+          <View style={[styles.hubIcon, { backgroundColor: t.accentSoft }]}>
+            <Ionicons name="golf" size={19} color={t.accent} />
+          </View>
+          <View style={styles.who}>
+            <View style={styles.hubTitle}>
+              <Text style={[typography.headline, styles.hubLineText, { color: t.text }]} numberOfLines={1}>
+                {GOLF_TITLE}
+              </Text>
+            </View>
+            <View style={styles.hubLine}>
+              <Text style={[typography.caption, styles.hubLineText, { color: t.muted }]} numberOfLines={1}>
+                {GOLF_BOARDS}
+              </Text>
+            </View>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={t.faint} />
+        </Pressable>
       </Card>
     </View>
   );
@@ -372,16 +399,16 @@ const GameLogos = ({ game, onGame }: { game: GameId; onGame: (game: GameId) => v
  * the board itself. A 44pt target around a smaller pill, pulled in so the
  * title bar keeps its height. `glassy` is the World's dark glass panel.
  */
-export const PlayButton = ({ game, onPlay, glassy = false }: { game: GameId; onPlay: (game: GameId) => void; glassy?: boolean }) => {
+export const PlayButton = ({ title, onPlay, glassy = false }: { title: string; onPlay: () => void; glassy?: boolean }) => {
   const t = useAppTheme();
   // On the World's glass, the arcade's own orange; on the screen, the theme's primary button.
   const fill = glassy ? hud.accent : t.primary;
   const ink = glassy ? hud.onAccent : t.onPrimary;
   return (
     <Pressable
-      onPress={() => onPlay(game)}
+      onPress={onPlay}
       accessibilityRole="button"
-      accessibilityLabel={`Play ${GAME_INFO[game].title}`}
+      accessibilityLabel={`Play ${title}`}
       testID="leaderboard-play"
       style={({ pressed }) => [styles.playTarget, pressed && styles.pressed]}
     >

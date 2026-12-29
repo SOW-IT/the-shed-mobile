@@ -52,7 +52,7 @@ export const useInGameLeaderboard = (
       view={board}
       // Only a board's logos change it here: back is for leaving, so there's no hub.
       onView={(view) => {
-        if (view !== "hub") setBoard(view);
+        if (view !== "hub" && view !== "golf") setBoard(view);
       }}
       onBack={() => {
         setBoard(null);

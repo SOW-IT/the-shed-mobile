@@ -5,7 +5,7 @@ import { onlineNow, useWorldOnline } from "@/hooks/useWorldOnline";
 import { useBests, useScoreQueue } from "@/lib/games/gameStorage";
 import { bestFigures } from "@/lib/games/leaderboardHub";
 import { cardPlayingLines, fittingLine } from "@/lib/games/playingCard";
-import { menuBack, type LeaderboardView } from "@/lib/games/leaderboardMenu";
+import { GOLF_TITLE, menuBack, type LeaderboardView } from "@/lib/games/leaderboardMenu";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -421,7 +421,7 @@ export const GameRows = ({
     cards.push({
       key: "golf",
       icon: "golf",
-      title: "Mini Golf",
+      title: GOLF_TITLE,
       figures: golfRound ? { best: String(golfRound.hits), place: golfRound.rank ? ordinal(golfRound.rank) : null } : null,
       onPress: onGolf,
       testID: "games-open-golf",
@@ -535,6 +535,7 @@ export const GamesMenu = ({
         }}
         backLabel={board === "hub" ? "Back to the Games list" : "Back to the leaderboard"}
         onPlay={onOpen}
+        onPlayGolf={() => onOpen("golf")}
       />
     );
   }

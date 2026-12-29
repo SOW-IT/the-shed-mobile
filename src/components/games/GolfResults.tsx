@@ -102,16 +102,53 @@ const TABS = [
   { key: "eighteen", label: "18 Holes" },
 ];
 
-export const GolfResults = ({ today, from, onClose }: { today: string; from: GolfTab; onClose: () => void }) => {
+export const GolfBoards = ({ today, from, bottom = 0 }: { today: string; from: GolfTab; bottom?: number }) => {
   const t = useAppTheme();
-  const insets = useSafeAreaInsets();
-  const signedOut = useSignedOut();
   const [tab, setTab] = useState<string>(from);
   const [day, setDay] = useState(today);
   const around = useQuery(api.golf.daysAround, { day });
   const later = day === today ? null : around?.later && around.later < today ? around.later : today;
   const par = useMemo(() => courseFor(day).par, [day]);
   const mine = useQuery(api.golf.myRound, { course: day });
+  return (
+    <>
+      <View style={styles.tabs}>
+        <Segmented segments={TABS} active={tab} onChange={setTab} />
+      </View>
+      {tab === "daily" ? (
+        <View style={styles.days}>
+          <DayButton day={around?.earlier ?? null} today={today} side="back" onPress={setDay} />
+          <View style={styles.dayTitle}>
+            <Text style={[typography.headline, { color: t.text }]} testID="golf-results-day">
+              {day === today ? "Today" : shortDay(day)}
+            </Text>
+            <Text style={[typography.caption, { color: t.muted }]}>{mine ? toPar(mine.hits, par) : `Par ${par}`}</Text>
+          </View>
+          <DayButton day={later} today={today} side="forward" onPress={setDay} />
+        </View>
+      ) : null}
+      {tab === "daily" && day === today ? (
+        <Text style={[typography.caption, styles.prize, { color: t.muted }]} testID="golf-prize">
+          {`Fewest hits wins ${coinCount(GOLF_DAY_COINS)}, first in on a tie`}
+        </Text>
+      ) : null}
+      <SharpScrollView contentContainerStyle={[styles.scroll, { paddingBottom: bottom + spacing.xl }]}>
+        {tab !== "daily" ? (
+          <CourseBoard key={tab} course={tab === "nine" ? NINE : EIGHTEEN} title="No scores yet" />
+        ) : day === today ? (
+          <CourseBoard key={day} course={day} title="No scores yet" />
+        ) : (
+          <CourseBoard key={day} course={day} title="No scores" />
+        )}
+      </SharpScrollView>
+    </>
+  );
+};
+
+export const GolfResults = ({ today, from, onClose }: { today: string; from: GolfTab; onClose: () => void }) => {
+  const t = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const signedOut = useSignedOut();
   return (
     <View style={[styles.screen, { backgroundColor: t.background, paddingTop: insets.top + spacing.sm }]} testID="golf-results">
       <View style={styles.header}>
@@ -122,41 +159,7 @@ export const GolfResults = ({ today, from, onClose }: { today: string; from: Gol
           Golf results
         </Text>
       </View>
-      {signedOut ? (
-        <GuestBoard game={null} />
-      ) : (
-        <>
-          <View style={styles.tabs}>
-            <Segmented segments={TABS} active={tab} onChange={setTab} />
-          </View>
-          {tab === "daily" ? (
-            <View style={styles.days}>
-              <DayButton day={around?.earlier ?? null} today={today} side="back" onPress={setDay} />
-              <View style={styles.dayTitle}>
-                <Text style={[typography.headline, { color: t.text }]} testID="golf-results-day">
-                  {day === today ? "Today" : shortDay(day)}
-                </Text>
-                <Text style={[typography.caption, { color: t.muted }]}>{mine ? toPar(mine.hits, par) : `Par ${par}`}</Text>
-                {day === today ? (
-                  <Text style={[typography.caption, { color: t.muted }]} testID="golf-prize">
-                    {`Fewest hits wins ${coinCount(GOLF_DAY_COINS)}, first in on a tie`}
-                  </Text>
-                ) : null}
-              </View>
-              <DayButton day={later} today={today} side="forward" onPress={setDay} />
-            </View>
-          ) : null}
-          <SharpScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + spacing.xl }]}>
-            {tab !== "daily" ? (
-              <CourseBoard key={tab} course={tab === "nine" ? NINE : EIGHTEEN} title="No scores yet" />
-            ) : day === today ? (
-              <CourseBoard key={day} course={day} title="No scores yet" />
-            ) : (
-              <CourseBoard key={day} course={day} title="No scores" />
-            )}
-          </SharpScrollView>
-        </>
-      )}
+      {signedOut ? <GuestBoard game={null} /> : <GolfBoards today={today} from={from} bottom={insets.bottom} />}
     </View>
   );
 };
@@ -169,6 +172,7 @@ const styles = StyleSheet.create({
   days: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md, width: "100%", maxWidth: 640, alignSelf: "center" },
   dayButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, minWidth: 104, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: 22 },
   dayTitle: { flex: 1, alignItems: "center" },
+  prize: { textAlign: "center", paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   off: { opacity: 0.35 },
   pressed: { opacity: 0.7 },
   scroll: { paddingHorizontal: spacing.lg, width: "100%", maxWidth: 640, alignSelf: "center" },
