@@ -110,10 +110,11 @@ try {
   const visit = async ({ map, title, kinds: own, mini }, from) => {
     await inRoom(page, title);
     await page.waitForFunction((back) => window.seen.ground?.art && document.querySelector(`[data-testid="plains-portal-${back}"]`), from);
+    const residents = [...own, mini];
     await page.evaluate(() => (window.seen.kinds = []));
-    await page.waitForFunction((want) => want.every((kind) => window.seen.kinds.includes(kind)), own).catch(() => {});
+    await page.waitForFunction((want) => want.every((kind) => window.seen.kinds.includes(kind)), residents).catch(() => {});
     const { kinds } = await seen(page);
-    await expect(page, `${title} has ${own.join(" and ")}, its mini boss and nothing else (${kinds.join(", ")})`, own.every((kind) => kinds.includes(kind)) && kinds.every((kind) => [...own, mini].includes(kind)));
+    await expect(page, `${title} has ${own.join(" and ")}, its mini boss and nothing else (${kinds.join(", ")})`, residents.every((kind) => kinds.includes(kind)) && kinds.every((kind) => residents.includes(kind)));
     await page.screenshot({ path: `${OUT}/plains-${map}.png` });
   };
   const through = async (map, to, arrived) => expect(page, `walked from ${map} through its gate to ${to}`, walkToGate(page, map, to, arrived, { drinkBelow: DRINK_BELOW }));

@@ -76,8 +76,9 @@ const inView = (page, testId, viewport) =>
   page
     .waitForFunction(
       ({ id, height }) => {
-        const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
-        return box !== undefined && box.top >= 0 && box.bottom <= height;
+        const header = document.querySelector(`[data-testid="${id}"]`);
+        const box = header?.getBoundingClientRect();
+        return box !== undefined && header.checkVisibility({ visibilityProperty: true }) && box.width > 0 && box.height > 0 && box.top >= 0 && box.bottom <= height;
       },
       { id: testId, height: viewport.height },
       { timeout: SCROLLED_WITHIN_MS },
