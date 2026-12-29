@@ -4,7 +4,7 @@ import type { FunctionReturnType } from "convex/server";
 import * as DocumentPicker from "expo-document-picker";
 import { useLocalSearchParams, useNavigation, usePreventRemove, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import {
@@ -197,10 +197,11 @@ const Editor = ({ opened, live, onSaved, onLeave }: { opened: Study; live: Study
   const [leaving, setLeaving] = useState(false);
   const [overwriting, setOverwriting] = useState(false);
   const [removingPart, setRemovingPart] = useState<string | null>(null);
-  useRestartHold(dirty);
+  useRestartHold(dirty || saving || attachingTo !== null);
 
   const heldAction = useRef<Parameters<typeof navigation.dispatch>[0] | null>(null);
   const letGo = usePreventRemove(dirty, ({ data }) => {
+    if (saving) return;
     heldAction.current = data.action;
     setLeaving(true);
   });
@@ -258,6 +259,7 @@ const Editor = ({ opened, live, onSaved, onLeave }: { opened: Study; live: Study
   };
 
   const saveOver = async (baseRevision: number) => {
+    Keyboard.dismiss();
     setSaving(true);
     setError(null);
     try {
@@ -271,6 +273,7 @@ const Editor = ({ opened, live, onSaved, onLeave }: { opened: Study; live: Study
   };
   const onSave = () => (savedByOther ? setOverwriting(true) : void saveOver(opened.revision));
   const leave = () => {
+    if (saving) return;
     heldAction.current = null;
     if (dirty) setLeaving(true);
     else onLeave();
@@ -299,7 +302,11 @@ const Editor = ({ opened, live, onSaved, onLeave }: { opened: Study; live: Study
         />
       }
     >
-      <View style={styles.page}>
+      <View
+        style={[styles.page, saving && styles.locked]}
+        pointerEvents={saving ? "none" : "auto"}
+        aria-busy={saving}
+      >
         {opened.status === "draft" ? null : <Muted>Every group using this study sees your changes as soon as you save.</Muted>}
         <WarningBanner
           message={
@@ -415,6 +422,7 @@ export default function EditStudyScreen() {
 
 const styles = StyleSheet.create({
   page: { gap: spacing.md },
+  locked: { opacity: 0.5 },
   part: { gap: spacing.md },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   mover: { flexDirection: "row", alignItems: "center" },

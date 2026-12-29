@@ -154,13 +154,13 @@ describe("a study's PDFs", () => {
     expect([await kept(t, second), await kept(t, unsaved)]).toEqual([false, false]);
   });
 
-  test("must be PDFs for a study that's still there, and are deleted when they aren't", async () => {
+  test("must be PDFs for a study that's still there, and a refused file is left alone", async () => {
     const { t, writer } = await setup();
     const [studyId, gone] = [await written(t), await written(t, "Gone")];
     await writer.mutation(api.studies.remove, { studyId: gone });
     const refused = async (storageId: Id<"_storage">, to = studyId) => {
       const added = await writer.mutation(api.studies.addUpload, { studyId: to, storageId });
-      expect(await kept(t, storageId)).toBe(false);
+      expect(await kept(t, storageId)).toBe(true);
       return added;
     };
     const why = (text: RegExp) => ({ attached: false, why: expect.stringMatching(text) as string });

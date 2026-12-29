@@ -337,10 +337,7 @@ export const addUpload = mutation({
       throw new ConvexError("The PDF didn't upload. Try again.");
     }
     const why = await whyNotAttach(ctx, studyId, file);
-    if (why) {
-      await ctx.storage.delete(storageId);
-      return { attached: false as const, why };
-    }
+    if (why) return { attached: false as const, why };
     await ctx.db.insert("studyFiles", { studyId, storageId, saved: false });
     return { attached: true as const, url: await ctx.storage.getUrl(storageId) };
   },
