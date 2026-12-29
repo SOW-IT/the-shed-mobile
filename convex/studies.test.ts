@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import type { StudyPart } from "../shared/studies";
+import { STUDY_LIMITS, type StudyPart } from "../shared/studies";
 import { ADMIN, asUser, campusSetup, LEADER, MINUTE, pinClock, STAFF, type T, YEAR } from "../test/convexFixture";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -49,10 +49,17 @@ describe("who can do what with studies", () => {
     await writer.mutation(api.studies.setStatus, { studyId, status: "published" });
     expect(await leader.query(api.studies.library, {})).toMatchObject({ studies: [{ title: "Abide" }] });
     expect(await leader.query(api.studies.get, { studyId })).toMatchObject({ parts: [vine], canEdit: false, canDelete: false, savedBy: null });
-    for (const guest of [t, asUser(t, "guest@gmail.com")]) {
+    await t.run((ctx) => ctx.db.insert("staffProfiles", { email: "gone@sow.org.au", year: YEAR, assignments: [] }));
+    for (const guest of [t, asUser(t, "guest@gmail.com"), asUser(t, "gone@sow.org.au")]) {
       expect(await guest.query(api.studies.library, {})).toBeNull();
       expect(await guest.query(api.studies.get, { studyId })).toBeNull();
     }
+  });
+
+  test("the library is in order of title", async () => {
+    const { t, writer } = await setup();
+    for (const title of ["Mark", "Acts", "John"]) await written(t, title);
+    expect((await writer.query(api.studies.library, {}))?.studies.map((study) => study.title)).toEqual(["Acts", "John", "Mark"]);
   });
 
   test("every change is refused to a leader outside the team, and to a guest", async () => {
@@ -137,6 +144,10 @@ describe("a study's PDFs", () => {
       writer.mutation(api.studies.save, { studyId, title: "Abide", summary: "", tagIds: [], parts: [withFile(storageId)], baseRevision: 2 });
     await expect(save(older)).rejects.toThrow(/didn't upload/);
     await expect(save(await upload(t, "image/png"))).rejects.toThrow(/Only PDFs/);
+    const big = await t.run((ctx) =>
+      ctx.storage.store(new Blob([new Uint8Array(STUDY_LIMITS.fileBytes + 1)], { type: "application/pdf" }))
+    );
+    await expect(save(big)).rejects.toThrow(/at most/);
   });
 
   test("uploaded and never saved are cleared, and a saved one is left", async () => {
@@ -166,6 +177,7 @@ describe("tags", () => {
     expect(await writer.mutation(api.studies.saveTag, { tagId, name: "Defending the faith" })).toBe(tagId);
     await writer.mutation(api.studies.save, { studyId, title: "Abide", summary: "", tagIds: [tagId, tagId, other], parts: [vine], baseRevision: 2 });
     expect((await writer.query(api.studies.get, { studyId }))?.tags.map((tag) => tag.name)).toEqual(["Defending the faith", "Gospel"]);
+    expect((await writer.query(api.studies.library, {}))?.studies[0].tags).toHaveLength(2);
     await writer.mutation(api.studies.removeTag, { tagId });
     await writer.mutation(api.studies.removeTag, { tagId });
     expect(await writer.query(api.studies.get, { studyId })).toMatchObject({ tagIds: [other] });

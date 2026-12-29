@@ -13,7 +13,8 @@ import {
 } from "../shared/studies";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, type MutationCtx, query } from "./_generated/server";
-import { type CallerContext, type Ctx, displayName, isAdminProfile, optionalProfile } from "./model";
+import { type CallerContext, type Ctx, displayName, isAdminProfile } from "./model";
+import { optionalLeader } from "./staffMembers";
 import { studyFileValidator, studyPartValidator, studyStatusValidator } from "./studyData";
 import { teamsFor } from "./teamJobs";
 
@@ -26,7 +27,7 @@ const isEditor = async (ctx: Ctx, caller: CallerContext) =>
   canEditStudies(caller.profile, await isAdminProfile(ctx, caller.profile), (await teamsFor(ctx, caller.year)).studies);
 
 const requireEditor = async (ctx: MutationCtx): Promise<CallerContext> => {
-  const caller = await optionalProfile(ctx);
+  const caller = await optionalLeader(ctx);
   if (!caller) throw new ConvexError("Please sign in as a leader to do this.");
   if (!(await isEditor(ctx, caller))) {
     throw new ConvexError(`Only admins and ${(await teamsFor(ctx, caller.year)).studies} can write studies.`);
@@ -94,7 +95,7 @@ export const library = query({
     })
   ),
   handler: async (ctx) => {
-    const caller = await optionalProfile(ctx);
+    const caller = await optionalLeader(ctx);
     if (!caller) return null;
     const canEdit = await isEditor(ctx, caller);
     const tags = (await allTags(ctx)).map(({ _id, name }) => ({ _id, name }));
@@ -142,7 +143,7 @@ export const get = query({
     })
   ),
   handler: async (ctx, { studyId }) => {
-    const caller = await optionalProfile(ctx);
+    const caller = await optionalLeader(ctx);
     const id = ctx.db.normalizeId("studies", studyId);
     if (!caller || !id) return null;
     const [study, content] = [await ctx.db.get("studies", id), await contentOf(ctx, id)];
