@@ -108,7 +108,7 @@ await run("play", { viewport: { width: 390, height: 844 } }, async (page) => {
   await until(async () => (await heldX(page)) > stopped + 80, 3000);
   await page.keyboard.up("ArrowRight");
   await expect(page, "no line shows where it will land", (await page.getByTestId("harvest-guide").count()) === 0);
-  await pause(600);
+  await expect(page, "the next piece is ready to drop", until(() => id(page, "harvest-held").evaluate((el) => getComputedStyle(el).opacity === "1"), 5000));
   await page.evaluate(() => {
     window.dispatchEvent(new KeyboardEvent("keydown", { key: " " }));
     window.dispatchEvent(new KeyboardEvent("keyup", { key: " " }));

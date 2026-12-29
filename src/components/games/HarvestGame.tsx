@@ -389,6 +389,7 @@ export const HarvestGame = ({
         if (latest.current.session.phase === "playing") latest.current.holdAt(nativeEvent.pageX);
       },
       onPanResponderMove: ({ nativeEvent }) => {
+        latest.current.findBoard();
         if (latest.current.session.phase === "playing") latest.current.holdAt(nativeEvent.pageX);
       },
       onPanResponderRelease: () => {
