@@ -16,6 +16,13 @@ describe("gameIds", () => {
 describe("smokeFlow", () => {
   const flow = smokeFlow({ games: ["hop", "glider"], secret: "s3cret", missing: { glider: { notVisible: ["Tilt to steer", "id:glider-skia"] } } });
 
+  test("knows the Games list by any of its games, as it opens where it was last scrolled to", () => {
+    const lists = flow.split('- openLink: "theshedmobile://games"').slice(1);
+    expect(lists).toHaveLength(3);
+    for (const list of lists) expect(list).toContain('id: "games-open-(hop|glider)"\n');
+    expect(lists[1].slice(0, lists[1].indexOf("scrollUntilVisible"))).not.toContain('"games-open-hop"');
+  });
+
   test("starts, signs in, opens Home, the World and each game, and leaves each", () => {
     expect(flow).toMatch(/^appId: au\.org\.sow\.theshed\n---\n- launchApp:/);
     expect(flow).toContain('- openLink: "theshedmobile://e2e-auth?email=sweep.admin%40sow.org.au&secret=s3cret"');
