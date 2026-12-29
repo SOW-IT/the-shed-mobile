@@ -15,9 +15,10 @@ try {
       const canvas = document.createElement("canvas");
       const outdoor = Array.isArray(palette);
       const halo = palette === "halo";
+      const sunny = palette === "sun";
       const indoor = palette === "station" || palette === "junction" || palette === "depot" || palette === "terminus";
-      canvas.width = outdoor ? 384 : indoor ? 768 : 128;
-      canvas.height = outdoor ? 215 : palette === "station" ? 429 : palette === "junction" || palette === "depot" || palette === "terminus" ? 452 : 48;
+      canvas.width = outdoor ? 384 : indoor ? 768 : sunny ? 192 : 128;
+      canvas.height = outdoor ? 215 : palette === "station" ? 429 : palette === "junction" || palette === "depot" || palette === "terminus" ? 452 : sunny ? 72 : 48;
       const c = canvas.getContext("2d");
       let seed = 385;
       const random = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296);
@@ -37,6 +38,12 @@ try {
       if (halo) {
         wash(64, 24, 64, 24, "#7FF0D8", 0.38);
         wash(64, 24, 40, 13, "#7FF0D8", 0.4);
+      } else if (sunny) {
+        c.filter = "blur(2.5px)";
+        wash(106, 38, 78, 25, "#1B3350", 0.46);
+        c.filter = "none";
+        wash(74, 24, 56, 18, "#122A3C", 0.4);
+        wash(74, 23, 44, 12, "#0C202E", 0.6);
       } else if (!palette) {
         wash(64, 24, 64, 24, "#0B3541", 0.38);
         wash(64, 24, 40, 13, "#112C37", 0.4);
@@ -149,6 +156,7 @@ try {
   await draw("depot-light", "depot");
   await draw("terminus-light", "terminus");
   await draw("foot-shade", null);
+  await draw("sun-shade", "sun");
   await draw("meadow-light", ["#006C68", "#FFEB87", "#FFFFD8", 0.21]);
   await draw("forest-light", ["#063E56", "#CCF883", "#F4FFAC", 0.25]);
   await draw("frost-light", ["#4458A2", "#D8FFFF", "#FFFFFF", 0.13]);

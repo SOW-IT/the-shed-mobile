@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { installTrailArt, trailSites } from "./trailArt.mjs";
 import { installAreaArt } from "./areaArt.mjs";
+import { installShadowArt, shadowsOn } from "./shadowArt.mjs";
 import { PNG } from "pngjs";
 import { runnerImport } from "vite";
 
@@ -34,6 +35,12 @@ async function fieldHashes(page) {
   const { HEALING_SPOTS } = await load("shared/plainsFountain.ts");
   const { signalFoot } = await load("src/world/plains/signalFoot.ts");
   const { bakedPlant, plantsOn } = await load("src/world/plains/meadow.ts");
+  const { TREE_HALF } = await load("src/world/plains/treeSize.ts");
+  const silhouette = (kind) => {
+    const name = { lantern: "stone-lantern.png", stalagmite: "dark-stalagmite.png" }[kind] ?? `tree-${kind}.png`;
+    const { width, height } = PNG.sync.read(readFileSync(asset(name)));
+    return { half: TREE_HALF[kind], tall: (2 * TREE_HALF[kind] * height) / width, src: url(name) };
+  };
   for (const [map, field] of Object.entries(PLAINS)) {
     const region = map.replace(/\d+$/, "");
     const name = "field-" + (map === "cavecamp" ? "cave-camp" : map.replace(/(\d+)$/, "-$1")) + ".jpg";
@@ -54,6 +61,7 @@ async function fieldHashes(page) {
       floor: field.cave && { edges: field.layout.edges, blocks: field.layout.blocks },
       cave: field.cave, levers: field.engine?.levers, drains: field.drains,
       map, region, grade, art, plants, base: url(name), light: mask && url(mask + "-light.png"),
+      shadows: { ...shadowsOn(map), edges: field.layout.edges, blocks: field.layout.blocks, silhouettes: Object.fromEntries([...new Set(field.trees.map(({ kind }) => kind))].map((kind) => [kind, silhouette(kind)])) },
       portals: field.portals, trees: field.trees, snow: map.startsWith("cloudtop") ? [] : (field.snow ?? []), fire,
     };
     if (page) save("lit/" + name, await page.evaluate(paint, input));
@@ -79,7 +87,7 @@ export async function bakeHashes(page) {
   const pngHashes = (names, dir) => Object.fromEntries(names.map((name) => [name, digest(readFileSync(asset(dir + name + ".png")))]));
   return {
     ...fields,
-    recipe: digest(Buffer.concat(["plainsBake.mjs", "areaArt.mjs", "trailArt.mjs"].map((file) => readFileSync(new URL(file, import.meta.url))))),
+    recipe: digest(Buffer.concat(["plainsBake.mjs", "areaArt.mjs", "trailArt.mjs", "shadowArt.mjs"].map((file) => readFileSync(new URL(file, import.meta.url))))),
     sources: pngHashes([...sprites, ...mountainAndRuinsPoses], ""),
     scenery: pngHashes(outputs, "lit/"),
   };
@@ -106,6 +114,7 @@ function warmStone() {
 export async function bake(page) {
   await page.evaluate(installAreaArt);
   await page.evaluate(installTrailArt);
+  await page.evaluate(installShadowArt);
   mkdirSync(asset("lit"), { recursive: true });
   warmStone();
   for (const name of sprites) {
@@ -118,7 +127,7 @@ export async function bake(page) {
   writeFileSync(new URL("./plainsBake.json", import.meta.url), JSON.stringify(hashes, null, 2) + "\n");
 }
 
-async function paint({ trails, relief, signals, rails, floor, cave, levers, drains, map, region, grade, art, plants, base, light, portals, trees, snow, fire }) {
+async function paint({ trails, relief, signals, rails, floor, cave, levers, drains, map, region, grade, art, plants, base, light, shadows, portals, trees, snow, fire }) {
   const image = async (src) => {
     const img = new Image();
     img.src = src;
@@ -326,20 +335,7 @@ async function paint({ trails, relief, signals, rails, floor, cave, levers, drai
   }
   if (trails) globalThis.paintTrails({ c, region, map, ...trails, x, y, unit, deep, oval, pool });
   if (relief) globalThis.paintLandmarks({ c, w, region, map, ...relief, x, y, unit, deep });
-  for (const tree of trees) {
-    const a = x(tree.x);
-    const b = y(tree.z);
-    if (tree.kind === "lantern") {
-      pool(a + unit * 0.2, b + deep * 0.15, unit * 0.6, deep * 0.4, "#22376270", 0.43);
-      continue;
-    }
-    const size = tree.kind === "pine" ? 1.6 : 1.15;
-    pool(a + unit * 0.62, b + deep * 0.52, unit * size, deep * 1.07, "#22376270", 0.43);
-    pool(a, b, unit * 0.97, deep * 0.48, "#0e343b9c");
-    for (let i = 0; i < 12; i++) {
-      pool(a + unit * (0.6 + random()), b + deep * random(), unit * 0.42, deep * 0.35, "#27346517");
-    }
-  }
+  await globalThis.paintShadows({ c, w, h, x, y, unit, deep, trees, ...shadows });
   for (const patch of snow) {
     // Clip to the precise ellipse the room uses to slow a walker.
     c.save();

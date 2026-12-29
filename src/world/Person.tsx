@@ -2188,7 +2188,7 @@ export const sameAvatar = (a: AvatarProps, b: AvatarProps) =>
 
 export const Avatar = memo(AvatarView, sameAvatar);
 
-type HeldAvatar = Pick<AvatarProps, "figure" | "pose" | "look" | "t" | "seed" | "stride" | "capColour" | "layer"> & { doing: Extract<Doing, { kind: "hold" }> };
+type HeldAvatar = Pick<AvatarProps, "figure" | "pose" | "look" | "t" | "seed" | "stride" | "capColour" | "layer" | "shadow"> & { doing: Extract<Doing, { kind: "hold" }> };
 
 /** Whether a step swings part of the body or head (a scarf's tail, a ponytail), so it isn't only moved up and down. */
 export const stepSwings = (look: Look) => look.accessory === 3 || look.hair === 7;
@@ -2199,11 +2199,11 @@ export const stepSwings = (look: Look) => look.accessory === 3 || look.hair === 
  * layers from one build: one build per layer cost a walking fighter four a
  * frame (Greptile on #767).
  */
-export const useAvatarLayers = ({ figure, pose, look, t, seed, stride, capColour, doing, layer }: HeldAvatar) =>
+export const useAvatarLayers = ({ figure, pose, look, t, seed, stride, capColour, doing, layer, shadow }: HeldAvatar) =>
   useMemo(
-    () => avatarLayers({ figure, pose, look, t, seed, stride, capColour, doing, layer }),
+    () => avatarLayers({ figure, pose, look, t, seed, stride, capColour, doing, layer, shadow }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the numbers sameAvatar compares: figure, pose, stride and doing are new objects every frame.
-    [figure.foot.x, figure.foot.y, figure.s, figure.up, figure.bob, pose.heading, pose.walking, look, t, seed, stride?.stridePhase, stride?.strideAmp, capColour, doing.hand, doing.at[0], doing.at[1], doing.front, doing.lean, layer],
+    [figure.foot.x, figure.foot.y, figure.s, figure.up, figure.bob, pose.heading, pose.walking, look, t, seed, stride?.stridePhase, stride?.strideAmp, capColour, doing.hand, doing.at[0], doing.at[1], doing.front, doing.lean, layer, shadow],
   );
 
 const TYPING_DOTS = [0, 1, 2];
