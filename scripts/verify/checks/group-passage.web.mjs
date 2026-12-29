@@ -1,5 +1,8 @@
 #!/usr/bin/env node
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
@@ -11,7 +14,25 @@ const arg = (name) => {
 const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
 const OUT = arg("out") ?? "check-group-passage";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+const SEED_FILE = resolve(arg("seed") ?? "sweep-seed.json");
+const ENV_FILE = join(dirname(SEED_FILE), "env");
+const seed = JSON.parse(readFileSync(SEED_FILE, "utf8"));
+const MEMBER = seed.people.staff;
+
+const asMember = (fn, args) =>
+  JSON.parse(
+    execFileSync("npx", ["convex", "run", fn, JSON.stringify(args), "--identity", JSON.stringify({ email: MEMBER, subject: MEMBER, issuer: "sweep" }), "--env-file", ENV_FILE], {
+      cwd: ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "inherit"],
+    }).trim() || "null"
+  );
+const clearMembersDay = () => {
+  const date = new Date().toLocaleDateString("en-CA", { timeZone: PINNED.timezoneId });
+  const entry = asMember("devotionals:byDate", { date });
+  if (entry) asMember("devotionals:save", { date, passage: "", notes: "", prayerPoints: "", base: entry.updatedAt });
+};
 
 mkdirSync(OUT, { recursive: true });
 const failures = [];
@@ -35,6 +56,7 @@ const choose = async (page, search, name, chapter) => {
   await page.getByTestId(`passage-chapter-${chapter}`).click();
 };
 
+clearMembersDay();
 const owner = await signedIn(seed.people.admin);
 try {
   const group = `${BASE}/devotionals/groups/${seed.devotionalGroupId}`;
@@ -52,7 +74,7 @@ try {
   await owner.getByTestId("group-today-passage").getByText("Psalm 23").waitFor();
   await owner.screenshot({ path: `${OUT}/group-passage-owner.png`, fullPage: true });
 
-  const member = await signedIn(seed.people.staff);
+  const member = await signedIn(MEMBER);
   await member.goto(group);
   await member.getByTestId("group-today-passage").getByText("Psalm 23").waitFor();
   expect("a member can't choose the passage", (await member.getByRole("button", { name: /passage$/ }).count()) === 0);
@@ -75,6 +97,11 @@ try {
   for (const [index, context] of browser.contexts().entries()) for (const page of context.pages()) await page.screenshot({ path: `${OUT}/failed-${index}.png` }).catch(() => {});
 } finally {
   await browser.close();
+}
+try {
+  clearMembersDay();
+} catch (error) {
+  failures.push(`cleanup: ${failureLine(error)}`);
 }
 
 for (const failure of failures) console.log(`✘ ${failure}`);

@@ -26,10 +26,10 @@ appId: au.org.sow.theshed
 - tapOn:
     id: devotional-passage-book
 - extendedWaitUntil:
-    visible: "Genesis"
+    visible: "Genesis.*"
     timeout: 15000
 - waitForAnimationToEnd
-- tapOn: "Genesis"
+- tapOn: "Genesis.*"
 - extendedWaitUntil:
     visible:
       id: passage-chapter-1
