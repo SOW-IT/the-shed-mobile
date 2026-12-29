@@ -21,7 +21,7 @@ import { TapBox } from "./plains/TapBox";
  * The World keeps which page it's on and how far the games are scrolled: it
  * draws nothing while a game covers it, so the panel is new when you're back.
  */
-export type ArcadeView = "games" | "hub" | GameId;
+export type ArcadeView = "games" | "hub" | "golf" | GameId;
 
 export const ArcadePanel = ({
   open,
@@ -127,6 +127,7 @@ export const ArcadePanel = ({
             }}
             backLabel={board ? "Back to the leaderboard" : "Back to the arcade"}
             onPlay={onOpen}
+            onPlayGolf={() => onOpen("golf")}
             extra={close}
             sheetTestID="world-arcade-leaderboard"
           />

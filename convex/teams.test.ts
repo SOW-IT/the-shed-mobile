@@ -76,6 +76,7 @@ describe("teams.view and teams.set", () => {
       ["marketingForm", "Marketing"],
       ["riskForm", "Compliance"],
       ["financeForm", "Finance"],
+      ["studies", "Training and Development"],
       ["admin", "Data and IT"],
     ]);
     expect(view.departments).toContain("Alumni");

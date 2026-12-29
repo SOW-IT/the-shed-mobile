@@ -296,6 +296,10 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="reap"
+        options={{ title: "REAP", ...sideMenuOnly }}
+      />
+      <Tabs.Screen
         name="mentoring"
         options={{ title: "Mentoring", ...sideMenuOnly }}
       />

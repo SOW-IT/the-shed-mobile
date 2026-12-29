@@ -164,6 +164,8 @@ const RootStack = () => {
             <Stack.Screen name="attendance/event/[eventId]" />
             <Stack.Screen name="attendance/member/[key]" />
             <Stack.Screen name="member/[id]" />
+            <Stack.Screen name="reap/study/[id]" />
+            <Stack.Screen name="reap/edit/[id]" />
             <Stack.Screen name="review" />
             <Stack.Screen name="calendar-history" />
             <Stack.Screen name="edit-home" />

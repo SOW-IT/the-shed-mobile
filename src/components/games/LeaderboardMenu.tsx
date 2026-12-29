@@ -4,11 +4,13 @@ import type { ReactNode } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { LeaderboardView } from "@/lib/games/leaderboardMenu";
+import { useSydneyToday } from "@/hooks/useMinuteTick";
+import { GOLF_TITLE, type LeaderboardView } from "@/lib/games/leaderboardMenu";
 import { GAME_INFO, type GameId } from "../../../shared/games";
 import { FocusedStatusBar } from "./FocusedStatusBar";
 import { GamesPanelHeader } from "./GamesMenu";
 import { useSignedOut } from "@/hooks/useSignedOut";
+import { GolfBoards } from "./GolfResults";
 import { GuestBoard } from "./GuestSignIn";
 import { LeaderboardBoards, LeaderboardHub, PlayButton } from "./Leaderboard";
 import { OnlineBanner } from "./OnlineBanner";
@@ -34,6 +36,7 @@ export const LeaderboardMenu = ({
   onBack,
   backLabel,
   onPlay,
+  onPlayGolf,
   extra = null,
   sheetTestID = "leaderboard-menu",
   backTestID,
@@ -43,23 +46,33 @@ export const LeaderboardMenu = ({
   onBack: () => void;
   backLabel: string;
   onPlay: (game: GameId) => void;
+  onPlayGolf?: () => void;
   extra?: ReactNode;
   sheetTestID?: string;
   backTestID?: string;
 }) => {
   const t = useAppTheme();
   const signedOut = useSignedOut();
+  const today = useSydneyToday();
   const board = view !== "hub";
   return (
     <>
-      <GamesPanelHeader title={board ? GAME_INFO[view].title : "Leaderboard"} onBack={onBack} backLabel={backLabel} titleTestID="leaderboard-title" backTestID={backTestID}>
-        {board ? <PlayButton game={view} onPlay={onPlay} glassy /> : null}
+      <GamesPanelHeader title={view === "golf" ? GOLF_TITLE : board ? GAME_INFO[view].title : "Leaderboard"} onBack={onBack} backLabel={backLabel} titleTestID="leaderboard-title" backTestID={backTestID}>
+        {view === "golf" ? (
+          onPlayGolf ? <PlayButton title={GOLF_TITLE} onPlay={onPlayGolf} glassy /> : null
+        ) : board ? (
+          <PlayButton title={GAME_INFO[view].title} onPlay={() => onPlay(view)} glassy />
+        ) : null}
         {extra}
       </GamesPanelHeader>
       {/* The leaderboard is drawn in the app's theme, so it sits on a sheet of the app's background inside the glass. */}
       <View style={[styles.sheet, { backgroundColor: t.background }, board && !signedOut && styles.fill]} testID={sheetTestID}>
         {signedOut ? (
-          <GuestBoard game={board ? view : null} />
+          <GuestBoard game={board && view !== "golf" ? view : null} />
+        ) : view === "golf" ? (
+          <View style={styles.golf}>
+            <GolfBoards today={today} from="daily" />
+          </View>
         ) : board ? (
           <LeaderboardBoards game={view} onGame={onView} />
         ) : (
@@ -103,4 +116,5 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 0 },
   sheet: { flexShrink: 1, marginHorizontal: 8, marginBottom: 8, borderRadius: 18, overflow: "hidden" },
   hub: { padding: 12 },
+  golf: { flex: 1, paddingTop: 12 },
 });
