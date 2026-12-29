@@ -73,6 +73,8 @@ try {
   await page.goto(`${BASE}/checkin/${token}`);
   await words(page, `You're signed in, ${MEMBER}.`).waitFor();
   await page.screenshot({ path: `${OUT}/member-profile-checked-in.png` });
+  await page.reload();
+  await words(page, `You're already signed in, ${MEMBER}.`).waitFor();
   await page.getByRole("button", { name: "Undo" }).click();
   await words(page, "You're not signed in.").waitFor();
   await page.getByRole("button", { name: "Sign me in again" }).click();

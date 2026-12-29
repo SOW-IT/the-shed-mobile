@@ -51,6 +51,23 @@ describe("which member an account is", () => {
     expect(await staff.as.query(api.memberProfile.summary, {})).toBeNull();
   });
 
+  test("stays for every account through merge after merge, however many there are", async () => {
+    const t = await campusSetup();
+    const [from, into] = [await member(t, "Ann Lee"), await member(t, "Anne Lee")];
+    await cameTo(t, (await event(t)).eventId, into);
+    await t.run(async (ctx) => {
+      for (let n = 0; n < 45; n++) await ctx.db.insert("users", { email: `ann${n}@gmail.com`, memberId: from });
+    });
+    await asUser(t, ADMIN).mutation(api.attendanceMembers.merge, {
+      removeId: from,
+      keep: { memberId: into },
+      resolutions: { name: "keep" },
+    });
+    const links = await t.run(async (ctx) => (await ctx.db.query("users").collect()).flatMap((user) => (user.memberId ? [user.memberId] : [])));
+    expect(links).toHaveLength(45);
+    expect(new Set(links)).toEqual(new Set([into]));
+  });
+
   test("nobody on a name alone, an unverified email, or an email two members share", async () => {
     const t = await campusSetup();
     await member(t, "Ann Lee");
@@ -232,6 +249,18 @@ describe("a member profile", () => {
   });
 });
 
+describe("someone whose staff profile has no roles", () => {
+  test("can't open another member's profile, by member or by staff email", async () => {
+    const t = await campusSetup();
+    const memberId = await member(t, "Ann Lee", ANN);
+    await t.run((ctx) => ctx.db.insert("staffProfiles", { email: "gone@sow.org.au", year: YEAR, assignments: [] }));
+    const gone = asUser(t, "gone@sow.org.au");
+    expect(await gone.query(api.memberProfile.get, { memberId })).toBeNull();
+    expect(await gone.query(api.memberProfile.summary, { email: LEADER })).toBeNull();
+    expect(await asUser(t, LEADER).query(api.memberProfile.get, { memberId })).not.toBeNull();
+  });
+});
+
 describe("checking in with an account", () => {
   test("signs a matched member straight in, once, and lets them undo it", async () => {
     const t = await campusSetup();
@@ -245,8 +274,8 @@ describe("checking in with an account", () => {
       name: "Ann Lee",
       signedIn: false,
     });
-    expect(await ann.as.mutation(api.checkIn.signInMyself, { token })).toEqual({ name: "Ann Lee", alreadySignedIn: false });
-    expect(await ann.as.mutation(api.checkIn.signInMyself, { token })).toEqual({ name: "Ann Lee", alreadySignedIn: true });
+    expect(await ann.as.mutation(api.checkIn.signInMyself, { token })).toEqual({ name: "Ann Lee", alreadySignedIn: false, canUndo: true });
+    expect(await ann.as.mutation(api.checkIn.signInMyself, { token })).toEqual({ name: "Ann Lee", alreadySignedIn: true, canUndo: true });
     expect(await ann.as.query(api.memberProfile.get, {})).toMatchObject({ memberId, events: [{ _id: eventId }] });
     expect(await ann.as.mutation(api.checkIn.signMyselfOut, { token })).toBe(true);
     expect(await ann.as.mutation(api.checkIn.signMyselfOut, { token })).toBe(false);
@@ -263,6 +292,19 @@ describe("checking in with an account", () => {
     await ann.as.mutation(api.checkIn.signInMyself, { token: other.token });
     const audit = await t.run((ctx) => ctx.db.query("attendanceAuditLog").collect());
     expect(audit.filter((row) => row.action === "attendance.signIn").map((row) => row.actorEmail)).toEqual([ANN]);
+  });
+
+  test("can't undo it once a merge combines it with a sign-in a leader made", async () => {
+    const t = await campusSetup();
+    const [own, double] = [await member(t, "Ann Lee", ANN), await member(t, "Anne Lee")];
+    const { eventId, token } = await event(t);
+    const ann = await account(t, ANN);
+    await cameTo(t, (await event(t, "Camp")).eventId, own);
+    await ann.as.mutation(api.checkIn.signInMyself, { token });
+    await cameTo(t, eventId, double);
+    await asUser(t, ADMIN).mutation(api.attendanceMembers.merge, { removeId: double, keep: { memberId: own }, resolutions: { name: "keep" } });
+    expect(await ann.as.mutation(api.checkIn.signInMyself, { token })).toEqual({ name: "Ann Lee", alreadySignedIn: true, canUndo: false });
+    expect(await ann.as.mutation(api.checkIn.signMyselfOut, { token })).toBe(false);
   });
 
   test("leaves everyone else to the form, and a closed event alone", async () => {

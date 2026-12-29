@@ -51,7 +51,8 @@ _Avoid_: session, event, weekly
 
 **Study note**:
 What a person writes beside a question. Only they can see it, unless they share
-that answer with their REAP group. Admins never see one.
+that answer with their REAP group. An admin sees a shared answer only as someone
+in that group, and never a private one.
 _Avoid_: comment, response, devotional
 
 **Group link**:

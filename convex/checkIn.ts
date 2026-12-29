@@ -335,14 +335,15 @@ const requireOwnMember = async (ctx: MutationCtx) => {
 
 export const signInMyself = mutation({
   args: { token: v.string() },
-  returns: v.object({ name: v.string(), alreadySignedIn: v.boolean() }),
+  returns: v.object({ name: v.string(), alreadySignedIn: v.boolean(), canUndo: v.boolean() }),
   handler: async (ctx, args) => {
     const event = await openEventForToken(ctx, args.token);
     const { member, actor } = await requireOwnMember(ctx);
-    if (await attendanceOf(ctx, event._id, member._id)) return { name: member.name, alreadySignedIn: true };
+    const already = await attendanceOf(ctx, event._id, member._id);
+    if (already) return { name: member.name, alreadySignedIn: true, canUndo: already.selfCheckIn === true };
     const attendanceId = await signInMember(ctx, event, member._id, actor);
     await ctx.db.patch("attendance", attendanceId, { selfCheckIn: true });
-    return { name: member.name, alreadySignedIn: false };
+    return { name: member.name, alreadySignedIn: false, canUndo: true };
   },
 });
 

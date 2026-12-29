@@ -35,7 +35,7 @@ import {
 } from "./attendanceAudit";
 import { recountEventAttendance } from "./attendanceCounts";
 import { Doc, Id } from "./_generated/dataModel";
-import { accountsOfMember, keepAccountsOn, letGoOfAccounts } from "./memberAccounts";
+import { accountsOfMember, keepAccountsOn, letGoOfAccounts, moveKeptAccounts } from "./memberAccounts";
 import { deleteMember, insertMember, memberCount } from "./memberCount";
 import { memberRoleResolver, memberRolesFor } from "./memberRoles";
 import { photoFor } from "./photo";
@@ -1171,6 +1171,7 @@ export const merge = mutation({
         markedRoleIn(fields, mergedFields.metadata) === ALUMNI ? (keep.row.alumniYear ?? remove.alumniYear) : undefined,
     });
     await keepAccountsOn(ctx, accounts, survivor.row._id);
+    await moveKeptAccounts(ctx, victim.row._id, survivor.row._id);
     await deleteMember(ctx, victim.row._id);
 
     await logAttendanceAction(ctx, {

@@ -807,7 +807,7 @@
   },
   "src/app/checkin/[token].tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/event-requests/[id]/[form].tsx": {

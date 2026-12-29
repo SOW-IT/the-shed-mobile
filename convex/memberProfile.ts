@@ -8,8 +8,8 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { query } from "./_generated/server";
 import { allMetadataFields, staffDisplayName } from "./attendanceMembers";
 import { memberOfStaffEmail, memberOfUser } from "./memberAccounts";
-import { type Ctx, currentStaffYear, isOrgEmail, optionalProfile, optionalUser, roleTitlesForYear } from "./model";
-import { isAssigned, profilesOfMember } from "./staffMembers";
+import { type Ctx, currentStaffYear, isOrgEmail, optionalUser, roleTitlesForYear } from "./model";
+import { isAssigned, optionalLeader, profilesOfMember } from "./staffMembers";
 
 const MAX_EVENTS = 1000;
 
@@ -40,7 +40,7 @@ const visibleMember = async (ctx: Ctx, asked: string | undefined) => {
   const own = await ownMember(ctx);
   if (asked === undefined || own?._id === asked) return own && { member: own, isMe: true };
   const memberId = ctx.db.normalizeId("attendanceMembers", asked);
-  if (!memberId || !(await optionalProfile(ctx))) return null;
+  if (!memberId || !(await optionalLeader(ctx))) return null;
   const member = await ctx.db.get("attendanceMembers", memberId);
   return member && { member, isMe: false };
 };
@@ -73,7 +73,7 @@ export const summary = query({
     const user = await optionalUser(ctx);
     if (!user) return null;
     const own = email === undefined || email.trim().toLowerCase() === user.email?.toLowerCase();
-    if (!own && !(await optionalProfile(ctx))) return null;
+    if (!own && !(await optionalLeader(ctx))) return null;
     const member = own ? await memberOfUser(ctx, user) : await memberOfStaffEmail(ctx, email.trim().toLowerCase());
     if (!member) return own && !isOrgEmail(user.email) ? { matched: false as const, email: user.email ?? null } : null;
     const events = await eventsOf(ctx, member._id);

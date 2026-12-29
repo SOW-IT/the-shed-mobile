@@ -64,10 +64,16 @@ export async function keepAccountsOn(ctx: MutationCtx, accounts: readonly User[]
   }
 }
 
-export async function letGoOfAccounts(ctx: MutationCtx, memberId: Id<"attendanceMembers">) {
+async function repointAccounts(ctx: MutationCtx, from: Id<"attendanceMembers">, memberId: Id<"attendanceMembers"> | undefined) {
   for (;;) {
-    const accounts = await accountsKeptOn(ctx, memberId);
-    for (const user of accounts) await ctx.db.patch("users", user._id, { memberId: undefined });
+    const accounts = await accountsKeptOn(ctx, from);
+    for (const user of accounts) await ctx.db.patch("users", user._id, { memberId });
     if (accounts.length < ACCOUNTS_MAX) return;
   }
 }
+
+export const moveKeptAccounts = (ctx: MutationCtx, from: Id<"attendanceMembers">, into: Id<"attendanceMembers">) =>
+  repointAccounts(ctx, from, into);
+
+export const letGoOfAccounts = (ctx: MutationCtx, memberId: Id<"attendanceMembers">) =>
+  repointAccounts(ctx, memberId, undefined);

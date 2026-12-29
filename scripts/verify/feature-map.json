@@ -203,6 +203,7 @@
         "/checkin/{checkInToken}"
       ],
       "checks": [
+        "member-profile",
         "merge-suggestions",
         "small-targets",
         "twig-absence"
