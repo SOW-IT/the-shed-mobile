@@ -54,6 +54,17 @@ describe("a group's passage for a day", () => {
     expect(await ben.query(api.devotionalGroupPassages.forMe, { date: "2026-12-01" })).toEqual([]);
   });
 
+  test("shows for a member with more ended groups than are read at once", async () => {
+    const { t, ben, groupId, set } = await setup();
+    await set(TODAY, "Psalm 23");
+    await t.run(async (ctx) => {
+      for (let n = 0; n < 120; n++) {
+        await ctx.db.insert("devotionalGroupMembers", { groupId, email: BEN, status: "member", invitedAt: 0, groupEndDate: "2026-01-01" });
+      }
+    });
+    expect(await ben.query(api.devotionalGroupPassages.forMe, { date: TODAY })).toHaveLength(1);
+  });
+
   test("goes with the group", async () => {
     const { t, anna, groupId, set } = await setup();
     await set(TODAY, "Psalm 23");

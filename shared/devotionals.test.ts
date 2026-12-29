@@ -273,5 +273,8 @@ describe("a group's passage beside your own", () => {
     expect(both).toBe("Genesis 1; Psalm 23; John 15:1-17");
     expect(coversPassage(both, "John 15:1-17; Genesis 1")).toBe(true);
     expect(coversPassage(both, "John 15")).toBe(false);
+    expect(coversPassage("ps 23", "Psalm 23")).toBe(true);
+    expect(addPassage("ps 23", "Psalm 23; John 1")).toBe("Psalm 23; John 1");
+    expect(addPassage("Hezekiah 3", "Psalm 23")).toBe("Hezekiah 3; Psalm 23");
   });
 });

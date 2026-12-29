@@ -5,6 +5,9 @@ appId: au.org.sow.theshed
     visible:
       id: group-today-progress
     timeout: 60000
+- extendedWaitUntil:
+    visible: "Choose today's passage|Change passage"
+    timeout: 30000
 - runFlow:
     when:
       visible: "Change passage"

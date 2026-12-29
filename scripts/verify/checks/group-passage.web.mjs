@@ -61,7 +61,7 @@ const owner = await signedIn(seed.people.admin);
 try {
   const group = `${BASE}/devotionals/groups/${seed.devotionalGroupId}`;
   await owner.goto(group);
-  await owner.getByTestId("group-today-progress").waitFor();
+  await owner.getByRole("button", { name: /^(Choose today's|Change) passage$/ }).first().waitFor();
   if (await button(owner, "Change passage").isVisible().catch(() => false)) {
     await button(owner, "Change passage").click();
     await button(owner, "Remove passage").click();

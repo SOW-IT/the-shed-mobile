@@ -31,7 +31,7 @@ import { photoFor } from "./photo";
 import { appUrl } from "./requests";
 
 const MEMBER_LIMIT = 200;
-export const GROUP_LIMIT = 100;
+const GROUP_LIMIT = 100;
 const INVITABLE_SCAN_LIMIT = 1000;
 const INVITABLE_RESULT_LIMIT = 60;
 const NAME_SEARCH_RESULT_LIMIT = 10;
@@ -188,7 +188,7 @@ export const purgeGroupNotifications = internalMutation({
   },
 });
 
-const myCurrentMemberships = async (ctx: Ctx, email: string, today: string | null) => {
+export const myCurrentMemberships = async (ctx: Ctx, email: string, today: string | null) => {
   if (!today) {
     return await ctx.db
       .query("devotionalGroupMembers")

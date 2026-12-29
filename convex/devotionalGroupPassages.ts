@@ -4,7 +4,7 @@ import { isDateInRange } from "../shared/devotionalGroups";
 import { earliestTodayDevotionalDate, monthBounds, validateDevotionalInput, validateDevotionalMonth } from "../shared/devotionals";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
-import { GROUP_LIMIT, membershipOf } from "./devotionalGroups";
+import { membershipOf, myCurrentMemberships } from "./devotionalGroups";
 import { type Ctx, requireEmail } from "./model";
 
 const passageOn = (ctx: Ctx, groupId: Id<"devotionalGroups">, date: string) =>
@@ -64,12 +64,8 @@ export const forMe = query({
     const email = await requireEmail(ctx);
     const date = parseDayKey(args.date);
     if (!date) return [];
-    const memberships = await ctx.db
-      .query("devotionalGroupMembers")
-      .withIndex("by_email_and_status_and_groupEndDate", (q) => q.eq("email", email).eq("status", "member"))
-      .take(GROUP_LIMIT);
     const passages = [];
-    for (const { groupId } of memberships) {
+    for (const { groupId } of await myCurrentMemberships(ctx, email, date)) {
       const row = await passageOn(ctx, groupId, date);
       const group = row && (await ctx.db.get("devotionalGroups", groupId));
       if (group && isDateInRange(date, group.startDate, group.endDate)) passages.push({ groupId, groupName: group.name, passage: row.passage });

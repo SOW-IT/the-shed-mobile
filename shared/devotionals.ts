@@ -27,7 +27,10 @@ export const passageEditFits = (next: string, current: string): boolean =>
 
 export const PASSAGE_TOO_LONG_TEXT = `That would make the passage longer than ${MAX_PASSAGE_LENGTH} characters. Choose a shorter one, or remove a passage.`;
 
-const passagesIn = (passage: string): string[] => passage.split(";").map((one) => one.trim()).filter(Boolean);
+const passagesIn = (passage: string): string[] => {
+  const parsed = parseBibleReference(passage);
+  return (parsed.ok ? parsed.formatted : passage).split(";").map((one) => one.trim()).filter(Boolean);
+};
 
 export const coversPassage = (own: string, assigned: string): boolean => {
   const read = new Set(passagesIn(own));

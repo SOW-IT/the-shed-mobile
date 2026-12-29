@@ -37,8 +37,6 @@ import {
   coversPassage,
   MAX_NOTES_LENGTH,
   MAX_PRAYER_LENGTH,
-  passageEditFits,
-  PASSAGE_TOO_LONG_TEXT,
   pickDisplayDevotional,
   sameDevotionalContent,
   todayDevotionalDate,
@@ -174,9 +172,9 @@ export const DevotionalEditor = ({ date, onBack }: { date: string; onBack: () =>
   };
 
   const markRead = (groupPassage: string) => {
-    const next = addPassage(passage, groupPassage);
-    if (!passageEditFits(next, passage)) return setError(PASSAGE_TOO_LONG_TEXT);
-    updateContent({ passage: next, notes, prayerPoints });
+    const next = validateDevotionalInput({ passage: addPassage(passage, groupPassage), notes, prayerPoints });
+    if (!next.ok) return setError(next.error);
+    updateContent(next.normalized);
   };
 
   const syncContent = useCallback(async (): Promise<DevotionalSaveOutcome> => {

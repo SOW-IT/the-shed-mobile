@@ -214,7 +214,12 @@ export const DevotionalGroupScreen = ({
     api.devotionalGroupPassages.month,
     isAuthenticated && isMember ? { groupId, year: activePeriod.year, month: activePeriod.month } : "skip"
   );
-  const passageOn = (date: string) => passagesShown?.[date] ?? passagesThisMonth?.[date];
+  const [selectedYear, selectedMonth] = (selectedDay ?? today).split("-").map(Number);
+  const passagesSelected = useQuery(
+    api.devotionalGroupPassages.month,
+    isAuthenticated && isMember ? { groupId, year: selectedYear, month: selectedMonth } : "skip"
+  );
+  const passageOn = (date: string) => (date === selectedDay ? passagesSelected : passagesThisMonth)?.[date];
 
   if (isLoading) {
     return (
@@ -457,9 +462,9 @@ export const DevotionalGroupScreen = ({
           {group.isOwner && today < group.startDate ? (
             <Btn title="Change dates" variant="tonal" icon="calendar-outline" onPress={() => setEditOpen(true)} />
           ) : null}
-          {group.isOwner && todayInRange ? (
+          {group.isOwner && todayInRange && passagesThisMonth ? (
             <Btn
-              title={passagesThisMonth?.[today] ? "Change passage" : "Choose today's passage"}
+              title={passagesThisMonth[today] ? "Change passage" : "Choose today's passage"}
               variant="tonal"
               icon="bookmark-outline"
               onPress={() => setPassageDay(today)}
@@ -669,7 +674,7 @@ export const DevotionalGroupScreen = ({
           {passageOn(selectedDay) ? (
             <AssignedPassage passage={passageOn(selectedDay) ?? ""} title="The group's passage" testID="group-day-passage" />
           ) : null}
-          {group.isOwner && selectedDay > today ? (
+          {group.isOwner && selectedDay > today && passagesSelected ? (
             <Btn
               title={passageOn(selectedDay) ? "Change passage" : "Choose the passage"}
               variant="tonal"

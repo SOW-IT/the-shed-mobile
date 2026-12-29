@@ -6,9 +6,22 @@ import { PassagePicker } from "./PassagePicker";
 
 type Save = (date: string, passage: string) => Promise<void>;
 
-const Body = ({ date, passage, onSave, onClose }: { date: string; passage: string; onSave: Save; onClose: () => void }) => {
+const Body = ({
+  date,
+  passage,
+  saving,
+  setSaving,
+  onSave,
+  onClose,
+}: {
+  date: string;
+  passage: string;
+  saving: boolean;
+  setSaving: (saving: boolean) => void;
+  onSave: Save;
+  onClose: () => void;
+}) => {
   const [chosen, setChosen] = useState(passage);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useUnsavedInSheet(!saving && chosen !== passage);
 
@@ -20,6 +33,7 @@ const Body = ({ date, passage, onSave, onClose }: { date: string; passage: strin
       onClose();
     } catch (e) {
       setError(errorMessage(e));
+    } finally {
       setSaving(false);
     }
   };
@@ -46,10 +60,13 @@ export const GroupPassageSheet = ({
   passage: string;
   onSave: Save;
   onClose: () => void;
-}) => (
-  <Sheet visible={date !== null} title={`Passage for ${heading}`} onClose={onClose}>
-    {date ? <Body key={date} date={date} passage={passage} onSave={onSave} onClose={onClose} /> : null}
-  </Sheet>
-);
+}) => {
+  const [saving, setSaving] = useState(false);
+  return (
+    <Sheet visible={date !== null} title={`Passage for ${heading}`} onClose={() => (saving ? undefined : onClose())}>
+      {date ? <Body key={date} date={date} passage={passage} saving={saving} setSaving={setSaving} onSave={onSave} onClose={onClose} /> : null}
+    </Sheet>
+  );
+};
 
 const styles = StyleSheet.create({ body: { gap: spacing.md } });
