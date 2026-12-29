@@ -49,6 +49,8 @@ const MAPS = [
   { map: "desert3", field: "field-desert-3", dusk: true },
   { map: "outpost", field: "field-outpost", dusk: true },
   { map: "cloudtop", field: "field-cloudtop", dusk: false },
+  { map: "cloudtop2", field: "field-cloudtop-2", dusk: false },
+  { map: "cloudtop3", field: "field-cloudtop-3", dusk: false },
 ];
 
 const UNDERGROUND = [
@@ -83,6 +85,8 @@ const MINIS = [
   { map: "desert1", name: "Big Scorpion", look: "desert", picture: "scorpion" },
   { map: "desert2", name: "Big Vulture", look: "desert", picture: "vulture" },
   { map: "cloudtop", name: "Big Cloud Lamb", look: "cloudtop", picture: "cloud-lamb" },
+  { map: "cloudtop2", name: "Big Sky Ray", look: "cloudtop", picture: "sky-ray" },
+  { map: "cloudtop3", name: "Big Thunderhead", look: "cloudtop", picture: "thunderhead" },
 ];
 const PAINED = ["green-snail", "blue-snail", "slime", "horned-mushroom", "cloud-lamb"];
 /** Shown on a dusk map that has no mini boss of its own (`miniView` in crowdBench.ts). */

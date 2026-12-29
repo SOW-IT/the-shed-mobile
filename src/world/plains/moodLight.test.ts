@@ -149,7 +149,7 @@ describe("what must be read on a lit map", () => {
   const outlinedOn = (map: PlainsMap) => warnersOn(map).filter((kind) => !inPlainRed(kind));
   const groundOf = (map: PlainsMap) => `field-${map.replace(/(\d)$/, "-$1")}`;
 
-  it.each(["plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "desert1", "desert2", "desert3", "terraces1", "terraces2", "terraces3", "terraces4", "cloudtop"] as const)("every outlined warning on %s is 3 to 1 against its ground from its darkest spot to its lightest, empty or filling", (map) => {
+  it.each(["plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "desert1", "desert2", "desert3", "terraces1", "terraces2", "terraces3", "terraces4", "cloudtop", "cloudtop2", "cloudtop3"] as const)("every outlined warning on %s is 3 to 1 against its ground from its darkest spot to its lightest, empty or filling", (map) => {
     const field = groundOf(map);
     const { picture, darkToLight } = measured[field];
     expect(createHash("sha256").update(readFileSync(new URL(`../../../assets/images/plains/mood/${field}.webp`, import.meta.url))).digest("hex"), readAgain).toBe(picture);
@@ -162,7 +162,7 @@ describe("what must be read on a lit map", () => {
     }
   });
 
-  it.each(["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "ruins1", "ruins2", "ruins3", "mountains1", "desert1", "terraces1", "terraces2", "terraces3", "terraces4", "cloudtop"] as const)("%s has no bird, whose plain red would be lost there", (map) => {
+  it.each(["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "ruins1", "ruins2", "ruins3", "mountains1", "desert1", "terraces1", "terraces2", "terraces3", "terraces4", "cloudtop", "cloudtop2", "cloudtop3"] as const)("%s has no bird, whose plain red would be lost there", (map) => {
     expect(warnersOn(map).filter(inPlainRed)).toEqual([]);
     const red = lightness(hex(colours.stompRing));
     expect(Math.min(...measured[groundOf(map)].darkToLight.map((ground) => against(red, lightness(ground))))).toBeLessThan(3);

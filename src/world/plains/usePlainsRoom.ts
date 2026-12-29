@@ -84,7 +84,7 @@ import { effectsOf, flightMs, keptFor, trailOf } from "./fieldEffects";
 import { cuesOf, FIELD_EFFECTS, loosedCuesOf, SKILL_SOUND, swingOf } from "./fieldSounds";
 import { timeShots, type ShotTime, type Volleys } from "./shotTiming";
 import { afterStall, firstCopy, linkStalled, newKnownState, retryWait, roomStalled, STALL_MS, wholeState, withProfiles } from "./roomWire";
-import { dropFrame, nextFrame } from "../../lib/nextFrame";
+import { dropFrame, nextFrame, startFreshPace } from "../../lib/nextFrame";
 
 /** What the room says this class learned, in ranks 1 to 5: `classRanks`, or from a room before ranks went to 5, its old ranks halved. */
 const learnedSent = (message: { jobSkills?: LearnedJobSkills; jobUpgrades?: LearnedJobSkills; classRanks?: LearnedJobSkills }): LearnedJobSkills =>
@@ -1079,6 +1079,7 @@ export const usePlainsRoom = (map: PlainsMap, onPortal: (to: string) => void, au
       };
     };
 
+    startFreshPace();
     raf = nextFrame(draw);
     connectRef.current = () => {
       if (socket.current || closed) return;

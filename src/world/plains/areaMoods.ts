@@ -262,4 +262,6 @@ export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {
   metro3: { ...METRO, monsters: {} },
   metro4: { ...METRO, monsters: {} },
   cloudtop: { ...CLOUD_AFTERGLOW, field: require("../../../assets/images/plains/mood/field-cloudtop.webp") as ImageSourcePropType, monsters: CLOUDTOP_MONSTERS },
+  cloudtop2: { ...CLOUD_AFTERGLOW, field: require("../../../assets/images/plains/mood/field-cloudtop-2.webp") as ImageSourcePropType, monsters: CLOUDTOP_MONSTERS },
+  cloudtop3: { ...CLOUD_AFTERGLOW, field: require("../../../assets/images/plains/mood/field-cloudtop-3.webp") as ImageSourcePropType, monsters: CLOUDTOP_MONSTERS },
 };

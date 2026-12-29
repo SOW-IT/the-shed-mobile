@@ -15,7 +15,7 @@ const OUT = arg("out") ?? "check-plains-quest-maps";
 const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
 const TIMEOUT_MS = 60_000;
 const HERE = "forest1";
-const TOP_DOWN = ["cloudtop", "metro4", "metro3", "metro2", "metro1", "caverns4", "caverns3", "caverns2", "caverns1", "desert3", "desert2", "desert1", "mountains3", "mountains2", "mountains1", "terraces4", "terraces3", "terraces2", "terraces1", "ruins3", "ruins2", "ruins1", "highlands3", "highlands2", "highlands1", "beach2", "beach1", "forest3", "forest2", "forest1", "plains3", "plains2", "plains1"];
+const TOP_DOWN = ["cloudtop3", "cloudtop2", "cloudtop", "metro4", "metro3", "metro2", "metro1", "caverns4", "caverns3", "caverns2", "caverns1", "desert3", "desert2", "desert1", "mountains3", "mountains2", "mountains1", "terraces4", "terraces3", "terraces2", "terraces1", "ruins3", "ruins2", "ruins1", "highlands3", "highlands2", "highlands1", "beach2", "beach1", "forest3", "forest2", "forest1", "plains3", "plains2", "plains1"];
 const PORTRAIT = { width: 390, height: 844 };
 const LANDSCAPE = { width: 844, height: 390 };
 
@@ -71,10 +71,19 @@ const fits = (page, id) =>
     });
     return title !== null && title.scrollWidth <= title.clientWidth && inside;
   }, id);
-const inView = async (page, testId, viewport) => {
-  const box = await page.getByTestId(testId).boundingBox();
-  return box !== null && box.y >= 0 && box.y + box.height <= viewport.height;
-};
+const SCROLLED_WITHIN_MS = 3000;
+const inView = (page, testId, viewport) =>
+  page
+    .waitForFunction(
+      ({ id, height }) => {
+        const header = document.querySelector(`[data-testid="${id}"]`);
+        const box = header?.getBoundingClientRect();
+        return box !== undefined && header.checkVisibility({ visibilityProperty: true }) && box.width > 0 && box.height > 0 && box.top >= 0 && box.bottom <= height;
+      },
+      { id: testId, height: viewport.height },
+      { timeout: SCROLLED_WITHIN_MS },
+    )
+    .then(() => true, () => false);
 
 try {
   const page = await intoForest(PORTRAIT);

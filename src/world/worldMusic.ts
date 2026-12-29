@@ -60,6 +60,8 @@ export const PLACE_TRACK: Record<Place, AreaTrack> = {
   terraces2: "highlands",
   terraces3: "highlands",
   terraces4: "highlands",
+  cloudtop2: "mountains",
+  cloudtop3: "mountains",
 };
 
 /** The boss fight's track of each area that has a boss: its own theme made tense. */

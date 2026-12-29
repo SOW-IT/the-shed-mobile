@@ -294,14 +294,16 @@ export const homeBackTo = async (ctx: Ctx, email: string): Promise<Place> => {
 
 type Arrival = { place: Place; owner?: string; roomId?: Id<"worldRooms">; spot: { x: number; z: number } };
 
-type KnownPlaces = { backyard: boolean; terraces: boolean };
+type KnownPlaces = { backyard: boolean; terraces: boolean; cloudtops: boolean };
 
-const unknownTerraces = (place: Place, known: KnownPlaces) => place.startsWith("terraces") && !known.terraces;
+const LATER_CLOUDTOPS: readonly Place[] = ["cloudtop2", "cloudtop3"];
+
+const unknownPlace = (place: Place, known: KnownPlaces) => (place.startsWith("terraces") && !known.terraces) || (LATER_CLOUDTOPS.includes(place) && !known.cloudtops);
 
 const gardenFor = (email: string): Arrival => ({ place: WORLD_PLACE, spot: spawnFor(email) });
 
 const whereKnown = (arrival: Arrival, known: KnownPlaces, email: string): Arrival => {
-  if (unknownTerraces(arrival.place, known)) return gardenFor(email);
+  if (unknownPlace(arrival.place, known)) return gardenFor(email);
   return arrival.place === BACKYARD && !known.backyard ? { place: HOME, owner: arrival.owner, spot: { ...HOME_ARRIVAL } } : arrival;
 };
 
@@ -666,7 +668,7 @@ const FRESH_IN_ROOM = {
 };
 
 export const join = mutation({
-  args: { poke: v.optional(v.string()), invite: v.optional(v.string()), backyard: v.optional(v.boolean()), terraces: v.optional(v.boolean()), rejoin: v.optional(v.id("worldMembers")) },
+  args: { poke: v.optional(v.string()), invite: v.optional(v.string()), backyard: v.optional(v.boolean()), terraces: v.optional(v.boolean()), cloudtops: v.optional(v.boolean()), rejoin: v.optional(v.id("worldMembers")) },
   returns: v.object({
     roomId: v.id("worldRooms"),
     memberId: v.id("worldMembers"),
@@ -677,7 +679,7 @@ export const join = mutation({
   handler: async (ctx, args) => {
     const email = await requireEmail(ctx);
     const now = Date.now();
-    const known = { backyard: args.backyard === true, terraces: args.terraces === true };
+    const known = { backyard: args.backyard === true, terraces: args.terraces === true, cloudtops: args.cloudtops === true };
     const lastVisit = await visitorOf(ctx, email);
     const quietReturn = backWithinGrace(lastVisit, now);
     // Back within the grace, it's the same visit: it keeps its arrival.
@@ -746,7 +748,7 @@ export const join = mutation({
       // Still in a place that has closed since: out to The Garden, as a new visit would be.
       const wanted = await askedFor();
       const wantedRoom = wanted && (await arrivalRoom(ctx, wanted, room));
-      const mustLeave = shutTo(placeOf(member)) || unknownTerraces(placeOf(member), known);
+      const mustLeave = shutTo(placeOf(member)) || unknownPlace(placeOf(member), known);
       const asked = wantedRoom ? wanted : mustLeave ? gardenFor(email) : null;
       const there = wantedRoom ?? (asked && (await arrivalRoom(ctx, asked, room)));
       if (asked && there) {
