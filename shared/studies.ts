@@ -7,10 +7,7 @@ export type StudyBlockType = StudyBlock["type"];
 export type StudyFile = Infer<typeof studyFileValidator>;
 export type StudyPart = Infer<typeof studyPartValidator>;
 
-export const STUDY_STATUSES = ["draft", "published", "retired"] as const;
-export type StudyStatus = (typeof STUDY_STATUSES)[number];
-
-export const STUDY_STATUS_LABELS: Record<StudyStatus, string> = {
+export const STUDY_STATUS_LABELS: Record<"draft" | "published" | "retired", string> = {
   draft: "Draft",
   published: "Published",
   retired: "Retired",
