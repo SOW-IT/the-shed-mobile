@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.374] - 2026-12-29
+
+### Fixed
+- For developers: the test that lets updates reach phones on an older store build no longer fails when the Games list opens scrolled down.
+
 ## [2.17.373] - 2026-12-29
 
 ### Changed
