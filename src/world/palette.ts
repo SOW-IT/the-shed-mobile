@@ -928,6 +928,7 @@ export const plains = {
   templeEdge: "#698E8E",
   cellarEdge: "#8A6A54",
   quarryEdge: "#3F4660",
+  metroEdge: "#3C525F",
   lampCoat: "#C9823A",
   tooLow: "#E0514F",
   tuft: "#5E9E4E",
