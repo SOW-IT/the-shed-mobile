@@ -164,12 +164,14 @@ describe("account.get", () => {
     expect(await as(t, staff.userId, staff.sessionId).query(api.account.get, {})).toEqual({
       name: "Sam Smith",
       kind: "sow",
+      personal: false,
     });
 
     const guest = await seedAccount(t, { email: GUEST, provider: "apple", providerAccountId: APPLE_SUB });
     expect(await as(t, guest.userId, guest.sessionId).query(api.account.get, {})).toEqual({
       name: GUEST,
       kind: "apple",
+      personal: true,
     });
 
     const nameless = await t.run(async (ctx) => {
@@ -179,6 +181,7 @@ describe("account.get", () => {
     expect(await as(t, nameless.userId, nameless.sessionId).query(api.account.get, {})).toEqual({
       name: "DELETE",
       kind: "sow",
+      personal: true,
     });
 
     await t.run(async (ctx) => ctx.db.delete("users", staff.userId));

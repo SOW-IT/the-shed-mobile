@@ -548,12 +548,14 @@ describe("a leader opening the link", () => {
     const visitor = t.withIdentity({ subject: `${userId}|s`, issuer: "test" });
     expect((await visitor.query(api.checkIn.page, { token }))?.viewer).toEqual({
       leader: false,
+      member: false,
       eventId: null,
       name: "Ann Lee",
       signedIn: false,
     });
     expect((await asUser(t, "nobody@gmail.com").query(api.checkIn.page, { token }))?.viewer).toEqual({
       leader: false,
+      member: false,
       eventId: null,
       name: null,
       signedIn: false,

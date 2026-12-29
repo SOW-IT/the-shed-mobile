@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
+import { useRouter } from "expo-router";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
@@ -25,6 +26,7 @@ import { MergeMemberSheet } from "@/components/attendance/MergeMemberSheet";
 import { ChurchSelect } from "@/components/ChurchPicker";
 import {
   Btn,
+  DiscardDialog,
   dismissKeyboard,
   ErrorBanner,
   errorMessage,
@@ -86,6 +88,7 @@ export function EditMemberSheet({
   onCreated?: (memberId: Id<"attendanceMembers">) => void;
 }) {
   const t = useAppTheme();
+  const router = useRouter();
   const row = useQuery(
     api.attendanceMembers.get,
     visible && memberId ? { memberId, staffYear } : "skip"
@@ -109,6 +112,7 @@ export function EditMemberSheet({
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [leavingToProfile, setLeavingToProfile] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteText, setDeleteText] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -325,6 +329,12 @@ export function EditMemberSheet({
   const loading = Boolean(memberId && row === undefined);
   const gone = Boolean(memberId) && row === null;
 
+  const openProfile = () => {
+    if (!memberId) return;
+    onClose();
+    router.push({ pathname: "/member/[id]", params: { id: memberId } });
+  };
+
   const sheet = (
     <Sheet
       visible={visible}
@@ -334,6 +344,19 @@ export function EditMemberSheet({
       headerRight={
         memberId && !loading && !gone ? (
           <View style={styles.headerActions}>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="Member profile"
+              hitSlop={8}
+              onPress={() => (unsaved ? setLeavingToProfile(true) : openProfile())}
+              style={({ pressed }) => [
+                styles.headerButton,
+                { backgroundColor: t.ghost },
+                pressed && { opacity: 0.7 },
+              ]}
+            >
+              <Ionicons name="person-outline" size={18} color={t.ghostText} />
+            </Pressable>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Merge duplicate"
@@ -714,6 +737,14 @@ export function EditMemberSheet({
           </Sheet>
         </>
       )}
+      <DiscardDialog
+        visible={leavingToProfile && visible}
+        onDiscard={() => {
+          setLeavingToProfile(false);
+          openProfile();
+        }}
+        onKeep={() => setLeavingToProfile(false)}
+      />
     </Sheet>
   );
 

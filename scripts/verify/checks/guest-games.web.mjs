@@ -92,7 +92,7 @@ await run("phone", { viewport: SE, colorScheme: "light" }, async (on) => {
   await fits("the list");
   await shot("2-list");
   await id("guest-sign-in").click();
-  const signIn = button("Sign in with your SOW account");
+  const signIn = button("Sign in with Google");
   await expect("Sign in opens the sign-in menu", shows(signIn));
   const menu = await signIn.boundingBox();
   await expect("the sign-in menu is on the screen", Promise.resolve(menu !== null && menu.x >= 0 && menu.x + menu.width <= SE.width && menu.y + menu.height <= SE.height));
@@ -102,7 +102,7 @@ await run("phone", { viewport: SE, colorScheme: "light" }, async (on) => {
     let opacity = el ? 1 : 0;
     for (; el; el = el.parentElement) opacity *= Number(getComputedStyle(el).opacity);
     return opacity > 0.99;
-  }, "Sign in with your SOW account");
+  }, "Sign in with Google");
   await shot("3-sign-in-menu");
   await page.mouse.click(SE.width / 2, SE.height - 20);
   await expect("a tap outside closes it", signIn.waitFor({ state: "hidden" }).then(() => true, () => false));
