@@ -34,6 +34,7 @@ const tile = (i) => page.getByTestId(`world-editor-eyes-${i}`);
 // isn't in the DOM. The picked tile is the one with the tick, an icon glyph
 // and the only text inside a tile.
 const picked = async (i) => (await tile(i).innerText()).trim().length > 0;
+const becomesPicked = (i) => tile(i).filter({ hasText: /\S/ }).waitFor({ timeout: 10_000 }).then(() => true, () => false);
 const openEyes = async () => {
   await page.getByTestId("world-editor").waitFor();
   await page.getByTestId("world-editor-tab-eyes").click();
@@ -57,7 +58,7 @@ const restore = async () => {
   await save();
   await page.goto(`${BASE}/world?sheet=character`);
   await openEyes();
-  if (!(await picked(original))) throw new Error(`tile ${original} wasn't picked when the editor opened again`);
+  if (!(await becomesPicked(original))) throw new Error(`tile ${original} wasn't picked when the editor opened again`);
 };
 
 try {
@@ -83,7 +84,7 @@ try {
   await page.goto(`${BASE}/world?sheet=character`);
   await openEyes();
   await tile(last).scrollIntoViewIfNeeded();
-  if (!(await picked(last))) failures.push(`the saved shape (tile ${last}) wasn't picked when the editor opened again`);
+  if (!(await becomesPicked(last))) failures.push(`the saved shape (tile ${last}) wasn't picked when the editor opened again`);
   await page.screenshot({ path: `${OUT}/eyes-saved-reopened.png` });
   console.log(`${count} eye shapes shot.`);
 } catch (error) {

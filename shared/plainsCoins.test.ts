@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { MONSTERS, PLAINS, PLAINS_MAPS, QUEST_IDS, QUESTS, questsOn, spoilPrice, type PlainsMap, type QuestId } from "./plains";
+import { isCloudtop, MONSTERS, PLAINS, PLAINS_MAPS, QUEST_IDS, QUESTS, questsOn, spoilPrice, type PlainsMap, type QuestId } from "./plains";
 import { CLASS_QUEST_COINS } from "./plainsJobs";
 
 /**
@@ -39,6 +39,8 @@ const AREA_DROP: Record<PlainsMap, 1 | 2 | null> = {
   metro3: 2,
   metro4: 2,
   cloudtop: 2,
+  cloudtop2: 2,
+  cloudtop3: 2,
   temple: null,
   cellar: null,
   quarry: null,
@@ -186,6 +188,10 @@ const QUEST_COINS: Record<string, readonly [before10Dec: number, before15Dec: nu
   "silver-lining": [34, 23, 16],
   "storm-in-a-teacup": [35, 24, 16],
   "steal-their-thunder": [36, 25, 17],
+  "eye-of-the-storm": [37, 25, 17],
+  "jelly-legs": [33, 23, 16],
+  "walking-on-air": [33, 23, 16],
+  "cloud-nine": [33, 23, 16],
   // The Blossom Terraces, the same way: The Ruins 3's ladder, then a step up it at each map.
   "spring-in-its-step": [15, 10, 7],
   "no-strings-attached": [16, 11, 7],
@@ -254,16 +260,16 @@ describe("Plains coins (Daniel, 10, 15, 23 and 27 Dec 2026)", () => {
     }
     const total = (at: 1 | 2) => QUEST_IDS.reduce((sum, id) => sum + QUEST_COINS[id][at], 0);
     // 684 and 446 at the cut (#971), with The Metro 1's three since (52 and 35), 15 Dec's eighteen fourth and fifth
-    // quests (304 and 205), The Metro 2's three (55 and 37), The Metro 3's (62 and 42), The Metro 4's (66 and 45), The Cloudtop's five (118 and 81) and The Terraces' twelve (150 and 100).
-    expect([total(1), total(2)]).toEqual([684 + 52 + 304 + 55 + 62 + 66 + 118 + 150, 446 + 35 + 205 + 37 + 42 + 45 + 81 + 100]);
-    // Paid until 23 Dec: the 446 + 35 + 37 + 42 + 45 + 48 + 100 of the first three on every signpost, less the 27 the spread rounds away. More quests,
+    // quests (304 and 205), The Metro 2's three (55 and 37), The Metro 3's (62 and 42), The Metro 4's (66 and 45), The Cloudtop's nine (212 and 146) and The Terraces' twelve (150 and 100).
+    expect([total(1), total(2)]).toEqual([684 + 52 + 304 + 55 + 62 + 66 + 212 + 150, 446 + 35 + 205 + 37 + 42 + 45 + 146 + 100]);
+    // Paid until 23 Dec: the 446 + 35 + 37 + 42 + 45 + 146 + 100 of the first three on every signpost, less the 25 the spread rounds away. More quests,
     // no more coins.
-    expect(QUEST_IDS.reduce((sum, id) => sum + questCoinSpread(id), 0)).toBe(446 + 35 + 37 + 42 + 45 + 48 + 100 - 27);
+    expect(QUEST_IDS.reduce((sum, id) => sum + questCoinSpread(id), 0)).toBe(446 + 35 + 37 + 42 + 45 + 146 + 100 - 25);
     expect(questCoinCut(17)).toBe(11);
   });
 
   test("23 Dec: every quest paid 70% of what it paid after 15 Dec, rounded down, at least 1, and the class quest too", () => {
-    expect(QUEST_IDS.reduce((sum, id) => sum + paidAfter23Dec(id), 0)).toBe(461);
+    expect(QUEST_IDS.reduce((sum, id) => sum + paidAfter23Dec(id), 0)).toBe(529);
     expect(questCoinCut(11)).toBe(7);
   });
 
@@ -274,13 +280,23 @@ describe("Plains coins (Daniel, 10, 15, 23 and 27 Dec 2026)", () => {
       "plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3",
       "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "terraces1", "terraces2", "terraces3", "terraces4",
     ]);
-    for (const id of QUEST_IDS) {
+    for (const id of QUEST_IDS.filter((quest) => !isCloudtop(QUESTS[quest].map))) {
       const expected = freeMaps.includes(QUESTS[id].map) ? 0 : Math.floor((4 * paidAfter23Dec(id)) / 10);
       expect(QUESTS[id].coins, id).toBe(expected);
       if (!freeMaps.includes(QUESTS[id].map)) expect(QUESTS[id].coins, id).toBeGreaterThan(0);
     }
-    expect(QUEST_IDS.reduce((sum, id) => sum + QUESTS[id].coins, 0)).toBe(84);
+    expect(QUEST_IDS.reduce((sum, id) => sum + QUESTS[id].coins, 0)).toBe(83);
     expect(CLASS_QUEST_COINS).toBe(Math.floor(7 * 0.4));
     expect(CLASS_QUEST_COINS).toBe(2);
+  });
+
+  test("29 Dec: The Cloudtop's nine quests, over its three maps, pay no more all told than its five did on one map (10), and at least 1 each", () => {
+    const area = QUEST_IDS.filter((id) => isCloudtop(QUESTS[id].map));
+    expect(area).toHaveLength(9);
+    const fiveOnOneMap = 5 * 2;
+    const paid = area.reduce((sum, id) => sum + QUESTS[id].coins, 0);
+    expect(paid).toBeLessThanOrEqual(fiveOnOneMap);
+    expect(paid).toBeGreaterThanOrEqual(fiveOnOneMap - 1);
+    for (const id of area) expect(QUESTS[id].coins, id).toBeGreaterThanOrEqual(1);
   });
 });

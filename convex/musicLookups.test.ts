@@ -163,7 +163,7 @@ describe("spotify.searchTracks", () => {
     fetchMock.mockResolvedValueOnce(json({ access_token: "token" })).mockResolvedValueOnce(json({}));
     expect(await t.action(api.spotify.searchTracks, { query: "nothing here" })).toEqual([]);
     await expect(t.action(api.spotify.searchTracks, { query: "x".repeat(101) })).rejects.toThrow(
-      "Search for 100 characters or fewer.",
+      "Keep your search to 100 characters or fewer.",
     );
     await expect(
       newConvex().action(api.spotify.searchTracks, { query: "morning" }),

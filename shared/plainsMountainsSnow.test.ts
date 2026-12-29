@@ -75,14 +75,14 @@ const specOf = (kind: MoveKind) => {
 describe("deep snow (Daniel, 9 Dec 5:31pm: deep snow slows you, packed paths don't)", () => {
   test("each Mountains map has deep snow where its drawing puts it, and no other map has any but The Cloudtop, whose soft cloud is the same wade", () => {
     expect(MOUNTAINS.map((map) => PLAINS[map].snow?.length)).toEqual([2, 1, 2]);
-    for (const map of Object.keys(PLAINS) as PlainsMap[]) if (!map.startsWith("mountains") && map !== "cloudtop") expect(PLAINS[map].snow).toBeUndefined();
-    expect(PLAINS.cloudtop.snow).toHaveLength(3);
+    for (const map of Object.keys(PLAINS) as PlainsMap[]) if (!map.startsWith("mountains") && !map.startsWith("cloudtop")) expect(PLAINS[map].snow).toBeUndefined();
+    expect([PLAINS.cloudtop.snow?.length, PLAINS.cloudtop2.snow?.length, PLAINS.cloudtop3.snow?.length]).toEqual([3, 2, 2]);
   });
 
   // The painted road is kept off it by hand, as the plan says: scripts/lib/plainsFieldGuide.test.mjs checks the drawings'
   // roads against it. The room's shortest way may wade through: cutting a corner is what the snow is there to slow.
   test("the start, the signpost and every gate stay clear of it", () => {
-    for (const map of [...MOUNTAINS, "cloudtop"] as const) {
+    for (const map of [...MOUNTAINS, "cloudtop", "cloudtop2", "cloudtop3"] as const) {
       const spec = PLAINS[map];
       for (const patch of spec.snow ?? []) {
         const edge = Math.max(patch.rx, patch.rz);

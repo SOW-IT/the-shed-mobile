@@ -171,7 +171,7 @@ const HOW_TO: readonly { id: string; kind: StoneKind; words: string }[] = [
   { id: "first", kind: "flat", words: "On your very first go, place one of the other player's stones, flat, on any empty square. After that, you play your own." },
   { id: "kinds", kind: "standing", words: "On your go, place one piece. A flat stone is part of your path. A standing stone isn't, but it blocks the way." },
   { id: "cap", kind: "cap", words: "Your one capstone is part of your path too, and nothing can go on top of it. Moving by itself, it can flatten a standing stone." },
-  { id: "move", kind: "flat", words: "Or move a stack with your piece on top. Pick up to five, go in a straight line, and drop at least one on each square. The bottom ones drop first." },
+  { id: "move", kind: "flat", words: "Or move a stack with your piece on top. Take up to five, go in a straight line, and drop at least one on each square. The bottom ones drop first." },
   { id: "end", kind: "flat", words: "If the board fills up, or someone has placed every piece, the most flat stones on top wins." },
 ];
 

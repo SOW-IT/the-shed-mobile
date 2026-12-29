@@ -79,7 +79,7 @@ export const GAME_INFO: Record<GameId, { title: string; blurb: string }> = {
   },
   doubles: {
     title: "Doubles",
-    blurb: "Swipe to slide every tile that way. Two the same that meet become one, worth double. Make 2048, then keep going for more. The run ends when nothing can move.",
+    blurb: "Swipe to slide every tile that way. Two of the same that meet become one, worth double. Make 2048, then keep going for more. The run ends when nothing can move.",
   },
   stack: {
     title: "Stack",
@@ -91,7 +91,7 @@ export const GAME_INFO: Record<GameId, { title: string; blurb: string }> = {
   },
   harvest: {
     title: "Harvest",
-    blurb: "Drag to aim and let go to drop. Two the same that touch grow into the next size, and two pumpkins make a golden one. Keep everything below the line.",
+    blurb: "Hold and slide to aim, then let go to drop. Two of the same that touch grow into the next size, and two pumpkins make a golden one. Keep everything below the line.",
   },
   gnome: {
     title: "Whack-a-Gnome",

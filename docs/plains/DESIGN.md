@@ -4224,3 +4224,65 @@ Daniel, 29 Dec: "when monsters are hit, a hurt look", "a dim red outline of the 
 - **Your own hurt** glows red round the edge of the field, under the HUD (`HurtEdge.tsx`): up in 70 ms, gone in 650. Poison is half as strong, and a hit a shield took whole shows none. A hit during the glow brings it back up from where it is, so quick hits don't strobe.
 - **No light on an outline.** The hard line of sun or spell light round fighters, keepers and monsters is gone, with its 94 pictures and its work each tenth of a second. A lit map's monsters keep soft shading from its sun, which leaves their ink outline alone. Spells light the ground as before.
 - **Trees** have no haze over them, stronger colour, and fade only with you behind them. A monster behind a tree is hidden by it.
+
+## The Cloudtop 1 to 3 as built (29 Dec 2026, `feat/cloudtop-areas`)
+
+Daniel, 29 Dec: "also fix clouudtop map, it should be 3-4 areas and accessible from metro, not from mountains".
+`docs/plains/plans/cloudtop.md`, "Three maps, up from The Metro", has the table.
+
+- **The maps**: `cloudtop` keeps its id, shape (round 1) and soft cloud, and is "The Cloudtop 1", Lv. 70-72: 2 cloud lambs
+  to each sky jelly. `cloudtop2`, "The Cloudtop 2", Lv. 71-73 (`CLOUD_RING`, 32 by 20, `crowd` 1.5): a ring round one
+  great hole, a bay of sky in each side and small corners cut off, 3 cloud lambs to 2 sky rays. `cloudtop3`, "The
+  Cloudtop 3", Lv. 73-75 (`STORM_STEPS`, 30 by 22, `crowd` 1.4): three small holes in a triangle and its corners cut
+  off, 2 sky rays to each thunderhead. Each new map has two patches of soft cloud. Ground is 1.35, 1.25 and 1.43 times
+  The Plains 1's. No two holes, or a hole and an edge, are under 5 units apart (`plainsCloudtop.test.ts`).
+- **The line**: The Metro 3's south stairs (between its rows of carriages, `side: "S"`, drawn by `plains-metro-art.mjs`
+  as Metro 1's are) lead to The Cloudtop 1's old gate at the bottom of the cloud, which led to The Mountains 1. Its new
+  north gate goes to The Cloudtop 2, and The Cloudtop 2's north gate to The Cloudtop 3, a dead end. The Mountains 1
+  has no gate up. Travel between The Mountains 1 and The Cloudtop 1 is still taken (`OLD_WAYS`), for a room whose
+  deploy lags Convex's.
+- **Mini bosses**: the Big Sky Ray on 2 and the Big Thunderhead on 3. The Big Thunderhead has a star of its own (six
+  bolts at 2.6 and 4.4, a mark of 0.9): grown as the others are, its inner bolts had no room between them.
+- **Quests**: three a map, chained on their own map. The five old ids keep their names, and each asks for its old count
+  of the two kinds on its new map: Counting sheep, Head in the clouds and Silver lining on 2 (lambs and rays), Storm in a
+  teacup and Steal their thunder on 3 (rays and thunderheads). New: Jelly legs, Walking on air and Cloud nine on 1, Eye
+  of the storm on 3. Each pays 1 coin, 9 in all (the five paid 2 each, 10). A quest that was ready still is, and one
+  half done keeps the kills of the two kinds left; only kills on its new map count, and it is claimed there.
+
+  | Quest | Map | Kills | EXP before | EXP now |
+  | --- | --- | --- | --- | --- |
+  | Jelly legs | 1 | 5 jellies, 10 lambs | | 196,965 |
+  | Walking on air | 1 | 10, 20 | | 236,355 |
+  | Cloud nine | 1 | 16, 32 | | 283,625 |
+  | Counting sheep | 2 | 10 lambs, 6 rays | 214,690 | 214,690 |
+  | Head in the clouds | 2 | 18, 12 | 257,630 | 257,630 |
+  | Silver lining | 2 | 24, 16 | 309,155 | 309,155 |
+  | Storm in a teacup | 3 | 18 rays, 9 thunderheads | 370,985 | 255,075 |
+  | Steal their thunder | 3 | 22, 11 | 445,180 | 306,085 |
+  | Eye of the storm | 3 | 32, 16 | | 367,305 |
+
+  Storm in a teacup and Steal their thunder pay less: they are now the first two on their map's ladder, and ask for
+  half the kills (no lambs).
+- **Pace** (`plainsPace.test.ts`, each a branch): against the main road, The Cloudtop 1 is 99.6%, 99.2% and 99.2% at
+  Lv. 70 to 72, The Cloudtop 2 97%, 97% and 107% at 71 to 73, The Cloudtop 3 96% and 98% at 73 and 74.
+- **World map**: the three clouds float in a row in the sea under The Caverns' panel (`SPOTS`), The Cloudtop 1 in the
+  east, joined by puffs of cloud, with "The Cloudtop" under them. A stair of cloud comes down from below The Metro 3's
+  name in its panel to The Cloudtop 1 (`cloudStairOf`); the one up from The Mountains 1 is gone, and so are the two
+  small clouds that stood where the bank is.
+- **Pictures**: `plains-cloudtop-art.mjs` draws all three fields from their layouts; The Cloudtop 3's sky is a little
+  darker. The shared bake (`plains-light.mjs`) changed The Cloudtop 1 (its new gate), The Mountains 1 (no gate glow),
+  The Metro 3 (the stairs' glow) and the two new fields; the mood bake added the two to `cloudAfterglow`. Four new files
+  in an update: 870 on iOS and 873 on Android, of 975.
+- **Older apps**: rounds stay as they were, as a new gate has never raised one. On The Metro 3 a released app doesn't
+  draw the stairs and stands on them for nothing, as at the Terraces' gates. On The Cloudtop 1 the gate it calls "The
+  Mountains 1" takes it down to The Metro 3, which it knows, and the north gate is nowhere for it. On The Mountains 1
+  it still draws the old gate, and standing on it goes nowhere (`olderApp.test.ts`). It doesn't say `cloudtops` when it
+  joins, so Convex puts it in The Garden if its saved place, a poke or where it still is would be The Cloudtop 2 or 3,
+  and a friend there shows as "Elsewhere". It shows the five old quests with their old goals on The Cloudtop 1's signpost, but
+  none of them moves on for it until it updates: they count kills and are claimed only on The Cloudtop 2 and 3, which
+  it can't reach.
+- **Schema**: none. `join` takes an optional `cloudtops`.
+- **Checks**: `plains-cloudtop` (web) walks a Lv. 74 Warrior from The Metro 3 up through The Cloudtop 1 to 3, sees each
+  map's two kinds and mini boss, strikes a thunderhead, and walks back down. `plains-cloudtop` (iOS) photographs each map
+  with its own seeded fighter. `plains-metro-3` sees the stairs, `plains-mountains` that the gate up is gone,
+  `plains-light` lights the new fields and mini bosses, `plains-quest-maps` lists them from The Cloudtop 3 down.

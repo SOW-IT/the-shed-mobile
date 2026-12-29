@@ -508,9 +508,6 @@ export const CLOUDS: readonly (P & { size: number })[] = [
   { x: 74, y: 690, size: 1.1 },
   { x: 745 + ISLAND_RIGHT, y: 430, size: 1.4 },
   { x: 440 + ISLAND_RIGHT, y: 858, size: 1.2 },
-  // Over the sea the island left when it moved down, between the two panels and the coast.
-  { x: 300 + ISLAND_RIGHT, y: 196, size: 1.3 },
-  { x: 180 + ISLAND_RIGHT, y: 250, size: 1.1 },
 ];
 
 /** A bezier from `from` to `to` with set controls, as a road. */
@@ -609,15 +606,21 @@ const metroPanel = () => {
   ].join("");
 };
 
-const cloudStairOf = (): Road => {
-  const [from, to] = [SPOTS.mountains1, SPOTS.cloudtop];
-  return curve(from, { x: from.x - 6, y: from.y - 50 }, { x: to.x + 14, y: to.y + 74 }, { x: to.x + 6, y: to.y + 38 });
+export const cloudStairOf = (): Road => {
+  const [from, to] = [SPOTS.metro3, SPOTS.cloudtop];
+  return curve({ x: from.x, y: from.y + 54 }, { x: from.x - 10, y: METRO_PANEL.bottom - 4 }, { x: METRO_PANEL.left + 20, y: METRO_PANEL.bottom - 8 }, { x: to.x + 52, y: to.y - 2 });
 };
 
+const CLOUD_PUFFS: readonly (readonly [number, number, number])[] = [[-40, 8, 17], [-22, -12, 21], [4, -20, 23], [28, -9, 20], [42, 9, 16], [20, 20, 19], [-6, 23, 20], [-28, 19, 17], [0, 2, 30]];
+
 const cloudIsland = () => {
-  const { x, y } = SPOTS.cloudtop;
-  const puffs: [number, number, number][] = [[-40, 8, 17], [-22, -12, 21], [4, -20, 23], [28, -9, 20], [42, 9, 16], [20, 20, 19], [-6, 23, 20], [-28, 19, 17], [0, 2, 30]];
-  const drawn = (grow: number, colour: string, dy = 0) => puffs.map(([dx, dz, r]) => circle(x + dx, y + dz + dy, r + grow, colour)).join("");
+  const aloft = REGIONS.filter((region) => region.ground === "sky").flatMap((region) => region.places.map((place) => SPOTS[place]));
+  const bridges = aloft.slice(1).flatMap((at, i) => {
+    const before = aloft[i];
+    return [0.35, 0.65].map((t): [number, number, number] => [before.x + (at.x - before.x) * t, before.y + (at.y - before.y) * t + 6, 22]);
+  });
+  const puffs = [...aloft.flatMap(({ x, y }) => CLOUD_PUFFS.map(([dx, dz, r]): [number, number, number] => [x + dx, y + dz, r])), ...bridges];
+  const drawn = (grow: number, colour: string, dy = 0) => puffs.map(([x, y, r]) => circle(x, y + dy, r + grow, colour)).join("");
   return drawn(1, c.seaDeep, 6) + drawn(1.6, c.ink) + drawn(0, c.skyShade) + drawn(-3, c.sky, -2);
 };
 

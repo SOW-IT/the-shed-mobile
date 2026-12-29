@@ -48,7 +48,7 @@ export const GrievanceGuideSheet = ({
         icon: "eye-outline",
         title: "Following along",
         detail:
-          "Signed in, it's under Mine with each step and when it happened. If you weren't signed in, updates come by email.",
+          "If you were signed in, it's under Mine with each step and when it happened. If you weren't signed in, updates come by email.",
       },
       {
         icon: "warning-outline",

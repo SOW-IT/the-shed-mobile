@@ -33,6 +33,8 @@ import {
   type DevotionalSharingLevel,
 } from "@shared/devotionalGroups";
 import {
+  addPassage,
+  coversPassage,
   MAX_NOTES_LENGTH,
   MAX_PRAYER_LENGTH,
   pickDisplayDevotional,
@@ -48,6 +50,7 @@ import { type ComponentProps, useCallback, useEffect, useRef, useState } from "r
 import { AppState, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../../../convex/_generated/api";
+import { AssignedPassage } from "./AssignedPassage";
 import { PassagePicker } from "./PassagePicker";
 
 const PASSAGE_CONTAINER_HEIGHT = 128;
@@ -100,6 +103,7 @@ export const DevotionalEditor = ({ date, onBack }: { date: string; onBack: () =>
     api.devotionalGroups.mySharingContext,
     isAuthenticated && validDate ? { date: validDate } : "skip"
   );
+  const assigned = useQuery(api.devotionalGroupPassages.forMe, isAuthenticated && validDate ? { date: validDate } : "skip") ?? [];
   const drafts = useLocalDevotionals(email);
   const localDraft = validDate ? drafts[validDate] : undefined;
   const saveOnline = useMutation(api.devotionals.save);
@@ -165,6 +169,12 @@ export const DevotionalEditor = ({ date, onBack }: { date: string; onBack: () =>
     setTyped(next);
     latestRef.current = { ...latestRef.current, ...next };
     autosave.edit({ email, date: validDate, content: next, base: baseIfNew });
+  };
+
+  const markRead = (groupPassage: string) => {
+    const next = validateDevotionalInput({ passage: addPassage(passage, groupPassage), notes, prayerPoints });
+    if (!next.ok) return setError(next.error);
+    updateContent(next.normalized);
   };
 
   const syncContent = useCallback(async (): Promise<DevotionalSaveOutcome> => {
@@ -475,8 +485,22 @@ export const DevotionalEditor = ({ date, onBack }: { date: string; onBack: () =>
           </Card>
         ) : null}
 
+        {assigned.map((one) => (
+          <Card key={one.groupId} style={styles.sectionCard}>
+            <AssignedPassage passage={one.passage} title={`From ${one.groupName}`} testID="devotional-group-passage" />
+            {coversPassage(passage, one.passage) ? (
+              <View style={styles.readRow}>
+                <Ionicons name="checkmark-circle" size={18} color={t.success} />
+                <Text style={[typography.label, { color: t.success }]}>Read</Text>
+              </View>
+            ) : (
+              <Btn title="I've read it" icon="checkmark" disabled={!canEdit} onPress={() => markRead(one.passage)} />
+            )}
+          </Card>
+        ))}
+
         <Card style={styles.sectionCard}>
-          <SectionHeading icon="book-outline" title="Passage" />
+          <SectionHeading icon="book-outline" title={assigned.length > 0 ? "What you read" : "Passage"} />
           <PassagePicker
             passage={passage}
             onChange={(value) => updateContent({ passage: value, notes, prayerPoints })}
@@ -603,6 +627,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxxl,
   },
   sectionCard: { gap: spacing.sm },
+  readRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs, minHeight: 44 },
   sharingCard: { gap: spacing.xs, paddingVertical: spacing.md },
   sharingHeader: {
     flexDirection: "row",

@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   addFighter,
   advance,
+  arrivalSpot,
   DEEP_SNOW_PACE,
   hasFence,
   hasMeadow,
@@ -10,13 +11,17 @@ import {
   isMiniKind,
   levelToEnter,
   MAX_LEVEL,
+  MINI_BOSSES,
   miniOn,
   MONSTERS,
   monstersFor,
   newField,
   newFighter,
   PLAINS,
+  questReady,
+  questsAfterKills,
   questsOn,
+  questTargets,
   recommendedLabel,
   snowPace,
   STEP_MS,
@@ -24,59 +29,125 @@ import {
   walkStep,
   type Field,
   type MonsterKind,
+  type QuestId,
 } from "./plains";
 import { isBlocked } from "./plainsGround";
+import type { Block } from "./plainsLayout";
 
 const T0 = 50_000;
-const HERE = PLAINS.cloudtop;
+const LINE = ["cloudtop", "cloudtop2", "cloudtop3"] as const;
 const KINDS = ["cloud-lamb", "sky-ray", "thunderhead", "sky-jelly"] as const;
+const OWN: Record<(typeof LINE)[number], readonly MonsterKind[]> = { cloudtop: ["sky-jelly", "cloud-lamb"], cloudtop2: ["cloud-lamb", "sky-ray"], cloudtop3: ["sky-ray", "thunderhead"] };
+const OLD_GOALS: Record<string, Partial<Record<MonsterKind, number>>> = {
+  "counting-sheep": { "cloud-lamb": 10, "sky-ray": 6, thunderhead: 3 },
+  "head-in-the-clouds": { "cloud-lamb": 18, "sky-ray": 12, thunderhead: 6 },
+  "silver-lining": { "cloud-lamb": 24, "sky-ray": 16, thunderhead: 8 },
+  "storm-in-a-teacup": { "cloud-lamb": 27, "sky-ray": 18, thunderhead: 9 },
+  "steal-their-thunder": { "cloud-lamb": 33, "sky-ray": 22, thunderhead: 11 },
+};
 
-describe("The Cloudtop (docs/plains/plans/cloudtop.md)", () => {
-  test("is up The Mountains 1's north gate and back, for Lv. 70 to the cap, with no final boss of its own", () => {
-    expect(PLAINS.mountains1.portals.find((p) => p.to === "cloudtop")).toMatchObject({ side: "N", title: "The Cloudtop" });
-    expect(HERE.portals).toEqual([expect.objectContaining({ to: "mountains1", side: "S", title: "The Mountains 1" })]);
-    expect(recommendedLabel("cloudtop")).toBe("Lv. 70-75");
-    expect(HERE.recommended[1]).toBe(MAX_LEVEL);
-    expect(levelToEnter("cloudtop")).toBe(70);
-    expect([tooLowFor(69, "cloudtop"), tooLowFor(70, "cloudtop")]).toEqual([true, false]);
-    expect(HUNTING_MAPS).toContain("cloudtop");
-    expect(HERE.boss).toBeUndefined();
-    expect(miniOn("cloudtop")).toBe("big-cloud-lamb");
-  });
+const edgePoints = (block: Block, w: number) => {
+  if (block.shape === "box") return [];
+  return Array.from({ length: 360 }, (_, i) => ({ x: block.x + Math.cos((i / 180) * Math.PI) * block.rx, z: block.z + Math.sin((i / 180) * Math.PI) * block.rz })).filter((p) => Math.abs(p.x) <= w);
+};
 
-  test("is open sky: no fence along the top, no grass, no trees", () => {
-    expect([hasFence("cloudtop"), hasMeadow("cloudtop"), HERE.trees.length]).toEqual([false, false, 0]);
-  });
-
-  test("has lambs, rays, thunderheads and sky jellies and nothing else, each with its own spoil and own move, inside the map's levels", () => {
-    expect(new Set(HERE.monsters)).toEqual(new Set(KINDS));
-    expect(new Set(KINDS.map((kind) => MONSTERS[kind].spoil.id)).size).toBe(KINDS.length);
-    expect(KINDS.map((kind) => MONSTERS[kind].move?.kind)).toEqual(["charge", "throw", "star", "leap"]);
-    for (const kind of KINDS) {
-      expect(isBossKind(kind)).toBe(false);
-      expect(MONSTERS[kind].level).toBeGreaterThanOrEqual(HERE.recommended[0]);
-      expect(MONSTERS[kind].level).toBeLessThanOrEqual(MAX_LEVEL);
+describe("The Cloudtop 1 to 3 (docs/plains/plans/cloudtop.md)", () => {
+  test("a line up from The Metro 3's south stairs: The Cloudtop 1, 2 and 3, each gate both ways, and none from The Mountains 1", () => {
+    expect(PLAINS.metro3.portals.find((p) => p.to === "cloudtop")).toMatchObject({ side: "S", title: "The Cloudtop 1" });
+    expect(PLAINS.mountains1.portals.some((p) => p.to === "cloudtop")).toBe(false);
+    expect(PLAINS.cloudtop.portals.map((p) => [p.to, p.side])).toEqual([["metro3", "S"], ["cloudtop2", "N"]]);
+    expect(PLAINS.cloudtop2.portals.map((p) => [p.to, p.side])).toEqual([["cloudtop", "S"], ["cloudtop3", "N"]]);
+    expect(PLAINS.cloudtop3.portals.map((p) => [p.to, p.side])).toEqual([["cloudtop2", "S"]]);
+    expect(LINE.map((map) => PLAINS[map].title)).toEqual(["The Cloudtop 1", "The Cloudtop 2", "The Cloudtop 3"]);
+    for (const map of LINE) {
+      for (const gate of PLAINS[map].portals) {
+        const spot = arrivalSpot(map, gate.to);
+        expect(isBlocked(PLAINS[map].layout, spot), `${map} from ${gate.to}`).toBe(false);
+        expect(Math.hypot(spot.x - gate.x, spot.z - gate.z), `${map} from ${gate.to}`).toBeGreaterThan(1);
+      }
     }
   });
 
-  test("its five quests ask for all three kinds, so none is left alone", () => {
-    expect(questsOn("cloudtop")).toEqual(["counting-sheep", "head-in-the-clouds", "silver-lining", "storm-in-a-teacup", "steal-their-thunder"]);
+  test("Lv. 70-72, 71-73 and 73-75, a teleport away from each's first level, with no final boss, and a mini boss of each map's own", () => {
+    expect(LINE.map(recommendedLabel)).toEqual(["Lv. 70-72", "Lv. 71-73", "Lv. 73-75"]);
+    expect(LINE.map(levelToEnter)).toEqual([70, 71, 73]);
+    expect(PLAINS.cloudtop3.recommended[1]).toBe(MAX_LEVEL);
+    for (const map of LINE) {
+      expect([tooLowFor(levelToEnter(map) - 1, map), tooLowFor(levelToEnter(map), map)], map).toEqual([true, false]);
+      expect(HUNTING_MAPS).toContain(map);
+      expect(PLAINS[map].boss, map).toBeUndefined();
+    }
+    expect(LINE.map(miniOn)).toEqual(["big-cloud-lamb", "big-sky-ray", "big-thunderhead"]);
+    expect(new Set(LINE.map((map) => MINI_BOSSES[miniOn(map)?.replace("big-", "") as keyof typeof MINI_BOSSES].name))).toEqual(new Set(["Big Cloud Lamb", "Big Sky Ray", "Big Thunderhead"]));
   });
 
-  test("a walk through soft cloud is a wade, and firm cloud isn't", () => {
-    const patch = (HERE.snow ?? [])[0];
-    expect(snowPace("cloudtop", patch)).toBe(DEEP_SNOW_PACE);
-    expect(snowPace("cloudtop", HERE.start)).toBe(1);
+  test.each(LINE)("%s is open sky: no fence along the top, no grass, no trees", (map) => {
+    expect([hasFence(map), hasMeadow(map), PLAINS[map].trees.length]).toEqual([false, false, 0]);
   });
 
-  test("nobody walks off the cloud, whichever way they go", () => {
-    const { edges } = HERE.layout;
+  test("each map has two of the four kinds, a step up the levels from the one before, each kind inside its map's levels with its own spoil and move", () => {
+    for (const map of LINE) {
+      expect(new Set(PLAINS[map].monsters), map).toEqual(new Set(OWN[map]));
+      for (const kind of PLAINS[map].monsters) {
+        expect(MONSTERS[kind].level, `${map} ${kind}`).toBeGreaterThanOrEqual(PLAINS[map].recommended[0]);
+        expect(MONSTERS[kind].level, `${map} ${kind}`).toBeLessThanOrEqual(PLAINS[map].recommended[1] ?? MAX_LEVEL);
+      }
+    }
+    expect(new Set(LINE.flatMap((map) => PLAINS[map].monsters))).toEqual(new Set(KINDS));
+    expect(new Set(KINDS.map((kind) => MONSTERS[kind].spoil.id)).size).toBe(KINDS.length);
+    expect(KINDS.map((kind) => MONSTERS[kind].move?.kind)).toEqual(["charge", "throw", "star", "leap"]);
+    for (const kind of KINDS) expect(isBossKind(kind)).toBe(false);
+  });
+
+  test("three quests a map, every one of them for the map's own two kinds", () => {
+    expect(LINE.map(questsOn)).toEqual([
+      ["jelly-legs", "walking-on-air", "cloud-nine"],
+      ["counting-sheep", "head-in-the-clouds", "silver-lining"],
+      ["storm-in-a-teacup", "steal-their-thunder", "eye-of-the-storm"],
+    ]);
+    for (const map of LINE) for (const id of questsOn(map)) expect(questTargets(id).map(([kind]) => kind).sort(), id).toEqual([...OWN[map]].sort());
+  });
+
+  test("the five quests from when it was one map keep their ids, and ask for none of a kind they didn't and no more of one, so a quest that was ready still is", () => {
+    for (const [id, old] of Object.entries(OLD_GOALS) as [QuestId, Partial<Record<MonsterKind, number>>][]) {
+      for (const [kind, count] of questTargets(id)) expect(count, `${id} ${kind}`).toBe(old[kind]);
+      expect(questTargets(id).length, id).toBe(2);
+      expect(questReady(id, { kills: 0, killsBy: old, acceptedAt: T0 }), id).toBe(true);
+    }
+  });
+
+  test("a quest taken when it was one map, half done, is finished on its new map, and kills on another map don't count", () => {
+    for (const [id, old] of Object.entries(OLD_GOALS) as [QuestId, Partial<Record<MonsterKind, number>>][]) {
+      const half = Object.fromEntries(Object.entries(old).map(([kind, count]) => [kind, Math.floor((count ?? 0) / 2)]));
+      const saved = { [id]: { kills: Object.values(half).reduce((a, b) => a + b, 0), killsBy: half, acceptedAt: T0 } };
+      const map = LINE.find((one) => questsOn(one).includes(id));
+      if (!map) throw new Error(`${id} is on no Cloudtop map`);
+      const enough = Object.fromEntries(questTargets(id).map(([kind, count]) => [kind, count]));
+      const elsewhere = LINE.find((one) => one !== map) ?? "cloudtop";
+      expect(questsAfterKills(saved, enough, undefined, elsewhere).ready, id).toEqual([]);
+      const once = questsAfterKills(saved, { [questTargets(id)[0][0]]: 1 }, undefined, map);
+      expect(once.ready, id).toEqual([]);
+      const twice = questsAfterKills(once.quests, enough, undefined, map);
+      expect(twice.ready, id).toEqual([id]);
+      expect(questReady(id, twice.quests[id]), id).toBe(true);
+    }
+  });
+
+  test.each(LINE)("%s: a walk through soft cloud is a wade, and firm cloud isn't", (map) => {
+    const patch = (PLAINS[map].snow ?? [])[0];
+    expect(snowPace(map, patch)).toBe(DEEP_SNOW_PACE);
+    expect(snowPace(map, PLAINS[map].start)).toBe(1);
+  });
+
+  test.each(LINE)("%s: nobody walks off the cloud, whichever way they go", (map) => {
+    const here = PLAINS[map];
+    const { edges } = here.layout;
     for (let i = 0; i < 16; i++) {
       const dir = { x: Math.cos((i * Math.PI) / 8), z: Math.sin((i * Math.PI) / 8) };
-      let at: { x: number; z: number } = HERE.start;
+      let at: { x: number; z: number } = here.start;
       for (let step = 0; step < 300; step++) {
-        at = walkStep(at, dir, 0.2, "cloudtop") ?? at;
-        expect(isBlocked(HERE.layout, at)).toBe(false);
+        at = walkStep(at, dir, 0.2, map) ?? at;
+        expect(isBlocked(here.layout, at)).toBe(false);
       }
       expect(at.x).toBeGreaterThanOrEqual(edges.minX);
       expect(at.x).toBeLessThanOrEqual(edges.maxX);
@@ -85,12 +156,47 @@ describe("The Cloudtop (docs/plains/plans/cloudtop.md)", () => {
     }
   });
 
-  test("its two holes and four corners are open sky", () => {
-    expect(HERE.layout.blocks).toHaveLength(6);
-    for (const x of [-6.5, 6.5]) expect(isBlocked(HERE.layout, { x, z: 1.6 })).toBe(true);
-    const { minX, maxX, minZ, maxZ } = HERE.layout.edges;
-    for (const x of [minX, maxX]) for (const z of [minZ, maxZ]) expect(isBlocked(HERE.layout, { x, z })).toBe(true);
-    expect(isBlocked(HERE.layout, { x: 0, z: 1.6 })).toBe(false);
+  test("The Cloudtop 1 keeps its figure of eight round two holes, its corners cut off by sky", () => {
+    const { layout } = PLAINS.cloudtop;
+    expect(layout.blocks).toHaveLength(6);
+    for (const x of [-6.5, 6.5]) expect(isBlocked(layout, { x, z: 1.6 })).toBe(true);
+    const { minX, maxX, minZ, maxZ } = layout.edges;
+    for (const x of [minX, maxX]) for (const z of [minZ, maxZ]) expect(isBlocked(layout, { x, z })).toBe(true);
+    expect(isBlocked(layout, { x: 0, z: 1.6 })).toBe(false);
+  });
+
+  test("The Cloudtop 2 is a ring round one great hole, bitten into from both sides; The Cloudtop 3 steps between three small holes", () => {
+    const ring = PLAINS.cloudtop2.layout;
+    expect(ring.blocks).toHaveLength(7);
+    expect([isBlocked(ring, { x: 0, z: 2 }), isBlocked(ring, { x: -15.5, z: 2 }), isBlocked(ring, { x: 15.5, z: 2 })]).toEqual([true, true, true]);
+    expect([isBlocked(ring, { x: 0, z: -5.5 }), isBlocked(ring, { x: 0, z: 9.5 }), isBlocked(ring, { x: -9.4, z: 2 }), isBlocked(ring, { x: 9.4, z: 2 })]).toEqual([false, false, false, false]);
+    const steps = PLAINS.cloudtop3.layout;
+    expect(steps.blocks).toHaveLength(7);
+    expect([isBlocked(steps, { x: -7, z: 6.8 }), isBlocked(steps, { x: 7, z: 6.8 }), isBlocked(steps, { x: 0, z: -0.7 })]).toEqual([true, true, true]);
+    expect([isBlocked(steps, { x: 0, z: 6.8 }), isBlocked(steps, { x: -7, z: -0.7 }), isBlocked(steps, { x: 7, z: -0.7 })]).toEqual([false, false, false]);
+  });
+
+  test.each(LINE)("%s: no way through is narrower than 5 units, between two holes or a hole and the edge (map-layouts.md)", (map) => {
+    const { blocks, edges } = PLAINS[map].layout;
+    const w = Math.max(-edges.minX, edges.maxX);
+    const inside = (block: Block, p: { x: number; z: number }) => block.shape === "oval" && ((p.x - block.x) / block.rx) ** 2 + ((p.z - block.z) / block.rz) ** 2 < 1;
+    const onGround = (p: { x: number; z: number }) => p.x >= edges.minX && p.x <= edges.maxX && p.z >= edges.minZ && p.z <= edges.maxZ;
+    const rims = blocks.map((block) => edgePoints(block, w).filter(onGround));
+    for (let a = 0; a < blocks.length; a++) {
+      for (let b = a + 1; b < blocks.length; b++) {
+        if (rims[a].some((p) => inside(blocks[b], p))) continue;
+        const gap = rims[a].reduce((least, p) => rims[b].reduce((near, q) => Math.min(near, Math.hypot(p.x - q.x, p.z - q.z)), least), Infinity);
+        expect(gap, `${map} holes ${a} and ${b}`).toBeGreaterThanOrEqual(5);
+      }
+      for (const gap of [Math.min(...rims[a].map((p) => p.x - edges.minX)), Math.min(...rims[a].map((p) => edges.maxX - p.x)), Math.min(...rims[a].map((p) => p.z - edges.minZ)), Math.min(...rims[a].map((p) => edges.maxZ - p.z))]) {
+        if (gap > 0.05) expect(gap, `${map} hole ${a} and its edge`).toBeGreaterThanOrEqual(5);
+      }
+    }
+  });
+
+  test.each(LINE)("%s: its start, signpost and gates stand on open cloud, clear of the holes", (map) => {
+    const here = PLAINS[map];
+    for (const spot of [here.start, ...here.portals, ...(here.signpost ? [here.signpost] : [])]) expect(isBlocked(here.layout, spot), `${map} ${JSON.stringify(spot)}`).toBe(false);
   });
 
   const facing = (kind: MonsterKind, me: { x: number; z: number }, at: { x: number; z: number }) => {
@@ -126,18 +232,19 @@ describe("The Cloudtop (docs/plains/plans/cloudtop.md)", () => {
     expect(hurts).toEqual([]);
   });
 
-  test("a thunderhead's bolts leave room between them", () => {
-    const move = MONSTERS.thunderhead.move;
-    const rays = move?.rays ?? { count: 0, at: [] };
-    expect(rays.at).toHaveLength(2);
-    for (const at of rays.at) expect(2 * at * Math.sin(Math.PI / rays.count)).toBeGreaterThan(2 * (move?.radius ?? 0) + 0.4);
+  test("a thunderhead's bolts leave room between them, the Big Thunderhead's too", () => {
+    for (const move of [MONSTERS.thunderhead.move, MONSTERS["big-thunderhead"].move]) {
+      const rays = move?.rays ?? { count: 0, at: [] };
+      expect(rays.at).toHaveLength(2);
+      for (const at of rays.at) expect(2 * at * Math.sin(Math.PI / rays.count)).toBeGreaterThan(2 * (move?.radius ?? 0) + 0.4);
+    }
   });
 
-  test("a room of its own fills up with every kind and keeps them there", () => {
-    const field = newField("cloudtop", T0, 7);
-    addFighter(field, newFighter("a", { level: 75, exp: 0 }, HERE.start, T0));
+  test.each(LINE)("%s: a room of its own fills up with both its kinds and keeps them there", (map) => {
+    const field = newField(map, T0, 7);
+    addFighter(field, newFighter("a", { level: 75, exp: 0 }, PLAINS[map].start, T0));
     while (field.now < T0 + 30_000) advance(field, field.now + STEP_MS);
-    expect(new Set(field.monsters.map((m) => m.kind).filter((kind) => !isMiniKind(kind)))).toEqual(new Set(KINDS));
-    expect(field.monsters.length).toBeGreaterThanOrEqual(monstersFor("cloudtop", 1));
+    expect(new Set(field.monsters.map((m) => m.kind).filter((kind) => !isMiniKind(kind)))).toEqual(new Set(OWN[map]));
+    expect(field.monsters.length).toBeGreaterThanOrEqual(monstersFor(map, 1));
   });
 });

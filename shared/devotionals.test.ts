@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
+  addPassage,
+  coversPassage,
   canAddPassage,
   passageEditFits,
   earliestTodayDevotionalDate,
@@ -260,5 +262,19 @@ describe("devotional validation and merging", () => {
     expect(loaded.has("2026-11-18")).toBe(false);
     const notLoaded = mergeMonthDevotionals(undefined, { "2026-11-18": deletedElsewhere }, 2026, 11);
     expect(notLoaded.get("2026-11-18")?.notes).toBe("old");
+  });
+});
+
+describe("a group's passage beside your own", () => {
+  test("is read once every part of it is in your devotional, and is added once", () => {
+    expect(coversPassage("", "Psalm 23")).toBe(false);
+    expect(addPassage("", "Psalm 23")).toBe("Psalm 23");
+    const both = addPassage("Genesis 1; Psalm 23", "Psalm 23; John 15:1-17");
+    expect(both).toBe("Genesis 1; Psalm 23; John 15:1-17");
+    expect(coversPassage(both, "John 15:1-17; Genesis 1")).toBe(true);
+    expect(coversPassage(both, "John 15")).toBe(false);
+    expect(coversPassage("ps 23", "Psalm 23")).toBe(true);
+    expect(addPassage("ps 23", "Psalm 23; John 1")).toBe("Psalm 23; John 1");
+    expect(addPassage("Hezekiah 3", "Psalm 23")).toBe("Hezekiah 3; Psalm 23");
   });
 });

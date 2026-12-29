@@ -1298,7 +1298,7 @@ export const decline = mutation({
     const caller = await requireProfile(ctx);
     const reason = args.reason.trim();
     if (!reason) {
-      throw new ConvexError("Give a reason for declining. The requester will be told it.");
+      throw new ConvexError("Give a reason for declining. The requester will see it.");
     }
     const { request, approvers } = await authorizeStep(
       ctx,

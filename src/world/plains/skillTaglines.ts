@@ -62,7 +62,7 @@ export const SKILL_TAGLINES: Record<CastSkill, string> = {
   tempest: "Hold to spin as you walk.",
   juggernaut: "Rush, stun: next swing crits.",
   batteringram: "Rush and carry them along.",
-  thornwall: "Biggest guard. Hurts back.",
+  thornwall: "Biggest guard. Hits back.",
   rallyingcry: "Guard all near. They hit harder.",
   arcaneorb: "An orb that hits all it passes.",
   meteororb: "Hold and aim: a burning star.",

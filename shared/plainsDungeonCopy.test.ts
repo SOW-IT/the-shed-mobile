@@ -32,7 +32,7 @@ test("a win says how much EXP it paid and whether it was the day's full reward",
 
 test("the counter numbers the rooms and names who to help", () => {
   expect([roomBanner(2, "temple"), roomBanner(2, "cellar")]).toEqual(["Room 2 of 3", "Room 2 of 2"]);
-  expect(reviveHint("Bo")).toBe("Stand next to Bo for 3 seconds to revive.");
+  expect(reviveHint("Bo")).toBe("Stand next to Bo for 3 seconds to revive them.");
 });
 
 test("nothing it says has a long dash", () => {

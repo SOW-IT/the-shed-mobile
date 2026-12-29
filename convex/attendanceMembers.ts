@@ -923,7 +923,7 @@ const resolveMergePair = async (
   if (!remove) return { blocked: "That member no longer exists." };
   if (await staffProfileOfMember(ctx, remove._id, profileYear)) {
     return {
-      blocked: `${remove.name} is staff, so can't be merged away. Merge the member into them instead.`,
+      blocked: `${remove.name} is staff, so they can't be merged away. Merge the member into them instead.`,
     };
   }
 

@@ -1180,19 +1180,22 @@ describe("The Plains 2 and 3", () => {
     expect(await anna.mutation(api.world.travel, { to: "mountains3", teleport: true })).toMatchObject({ ok: true, place: "mountains3" });
   });
 
-  test("The Cloudtop is up The Mountains 1's north gate at any level, and a teleport away from Lv. 70", async () => {
+  test("The Cloudtop 1 is up The Metro 3's south stairs at any level, and on to 2 and 3; the World map takes you to each from Lv. 70, 71 and 73", async () => {
     const { t, anna } = await inThePlains();
-    await reachLevel(t, ANNA, 35);
-    expect(await anna.mutation(api.world.travel, { to: "mountains1", teleport: true })).toMatchObject({ ok: true, place: "mountains1" });
-    later(10_000);
-    expect(await anna.mutation(api.world.travel, { to: "cloudtop" })).toMatchObject({ ok: true, place: "cloudtop" });
-    later(10_000);
-    expect(await anna.mutation(api.world.travel, { to: "mountains1" })).toMatchObject({ ok: true, place: "mountains1" });
-    later(10_000);
-    await reachLevel(t, ANNA, 69);
-    await expect(anna.mutation(api.world.travel, { to: "cloudtop", teleport: true })).rejects.toThrow("Reach Lv. 70 to go to The Cloudtop.");
     await reachLevel(t, ANNA, 70);
-    expect(await anna.mutation(api.world.travel, { to: "cloudtop", teleport: true })).toMatchObject({ ok: true, place: "cloudtop" });
+    expect(await anna.mutation(api.world.travel, { to: "metro3", teleport: true })).toMatchObject({ ok: true, place: "metro3" });
+    await reachLevel(t, ANNA, 35);
+    for (const to of ["cloudtop", "cloudtop2", "cloudtop3", "cloudtop2", "cloudtop", "metro3"] as const) {
+      later(10_000);
+      expect(await anna.mutation(api.world.travel, { to }), to).toMatchObject({ ok: true, place: to });
+    }
+    for (const [to, level, title] of [["cloudtop", 70, "The Cloudtop 1"], ["cloudtop2", 71, "The Cloudtop 2"], ["cloudtop3", 73, "The Cloudtop 3"]] as const) {
+      later(10_000);
+      await reachLevel(t, ANNA, level - 1);
+      await expect(anna.mutation(api.world.travel, { to, teleport: true })).rejects.toThrow(`Reach Lv. ${level} to go to ${title}.`);
+      await reachLevel(t, ANNA, level);
+      expect(await anna.mutation(api.world.travel, { to, teleport: true })).toMatchObject({ ok: true, place: to });
+    }
   });
 
   test("The Mountains 3's far gate walks to The Desert 1, and on through 2 and 3, and The Highlands 3's old way there is kept only for a room still on the old gates (Daniel, 11 Dec); the World map takes you to The Desert 1 from Lv. 47 and to 2 and 3 from Lv. 52 and 57 (the cap was 50 until 13 Dec)", async () => {

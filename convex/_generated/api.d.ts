@@ -52,6 +52,7 @@ import type * as designRequestData from "../designRequestData.js";
 import type * as designRequestForm from "../designRequestForm.js";
 import type * as designRequests from "../designRequests.js";
 import type * as devotionalGroupData from "../devotionalGroupData.js";
+import type * as devotionalGroupPassages from "../devotionalGroupPassages.js";
 import type * as devotionalGroups from "../devotionalGroups.js";
 import type * as devotionals from "../devotionals.js";
 import type * as directory from "../directory.js";
@@ -196,6 +197,7 @@ declare const fullApi: ApiFromModules<{
   designRequestForm: typeof designRequestForm;
   designRequests: typeof designRequests;
   devotionalGroupData: typeof devotionalGroupData;
+  devotionalGroupPassages: typeof devotionalGroupPassages;
   devotionalGroups: typeof devotionalGroups;
   devotionals: typeof devotionals;
   directory: typeof directory;

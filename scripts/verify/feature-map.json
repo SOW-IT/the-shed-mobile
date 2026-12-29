@@ -998,7 +998,7 @@
     },
     "devotionals": {
       "files": [
-        "convex/{devotionals,devotionalGroups,devotionalGroupData}.ts",
+        "convex/{devotionals,devotionalGroups,devotionalGroupData,devotionalGroupPassages}.ts",
         "shared/{bible,devotionals,devotionalStore,devotionalGroups,devotionalEditor,devotionalAutosave}.ts",
         "src/app/(tabs)/devotionals.tsx",
         "src/app/devotionals/**",
@@ -1015,6 +1015,7 @@
       ],
       "checks": [
         "devotional-invite",
+        "group-passage",
         "passage-multi",
         "passage-picker-close"
       ]
