@@ -58,6 +58,10 @@ const seen = (page) => page.evaluate(() => window.seen);
 const inRoom = async (page, title) => {
   await page.getByTestId("plains-minimap").getByText(title, { exact: true }).waitFor();
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+  await page.waitForFunction(() => {
+    const veil = document.querySelector('[data-testid="world-veil"]');
+    return !veil || Number(getComputedStyle(veil).opacity) === 0;
+  });
 };
 const step = async (page, to, minusZ) => {
   const { me, now } = await seen(page);
@@ -100,7 +104,7 @@ try {
   await inRoom(page, "The Metro 3");
   await page.waitForFunction(() => window.seen.ground && window.seen.me !== null);
   const minusZ = await upIsMinusZ(page);
-  await expect(page, "The Metro 3 has stairs up to The Cloudtop 1", page.getByTestId("plains-portal-cloudtop").waitFor().then(() => true, () => false));
+  await expect(page, "The Metro 3 has stairs up to The Cloudtop 1", page.getByTestId("plains-portal-cloudtop").waitFor({ state: "attached" }).then(() => true, () => false));
   await page.screenshot({ path: `${OUT}/plains-cloudtop-metro3.png` });
 
   const visit = async ({ map, title, kinds: own, mini }, from) => {

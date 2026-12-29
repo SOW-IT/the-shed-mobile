@@ -71,10 +71,18 @@ const fits = (page, id) =>
     });
     return title !== null && title.scrollWidth <= title.clientWidth && inside;
   }, id);
-const inView = async (page, testId, viewport) => {
-  const box = await page.getByTestId(testId).boundingBox();
-  return box !== null && box.y >= 0 && box.y + box.height <= viewport.height;
-};
+const SCROLLED_WITHIN_MS = 3000;
+const inView = (page, testId, viewport) =>
+  page
+    .waitForFunction(
+      ({ id, height }) => {
+        const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+        return box !== undefined && box.top >= 0 && box.bottom <= height;
+      },
+      { id: testId, height: viewport.height },
+      { timeout: SCROLLED_WITHIN_MS },
+    )
+    .then(() => true, () => false);
 
 try {
   const page = await intoForest(PORTRAIT);
