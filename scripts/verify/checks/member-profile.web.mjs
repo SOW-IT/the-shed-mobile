@@ -60,9 +60,9 @@ const words = (page, text) => page.getByText(text, { exact: true }).filter({ vis
 
 try {
   const page = await signedIn(ACCOUNT);
+  await page.goto(`${BASE}/member/me`);
+  await words(page, "Nothing to show yet").waitFor();
   await page.goto(`${BASE}/profile`);
-  await page.getByText(`ask a leader to add ${ACCOUNT}`).waitFor();
-  await page.screenshot({ path: `${OUT}/member-profile-unmatched.png` });
 
   addMembers([{ name: MEMBER, email: ACCOUNT }, { name: OTHER }]);
   await page.getByTestId("attendance-card").waitFor();
@@ -94,8 +94,6 @@ try {
   await leader.goto(`${BASE}/member/${memberIdOf(MEMBER)}`);
   await words(leader, "Their time at SOW").waitFor();
   await words(leader, EVENT).waitFor();
-  await leader.goto(`${BASE}/member/me`);
-  await words(leader, "Attendance").waitFor();
   await leader.screenshot({ path: `${OUT}/member-profile-leader.png` });
 } catch (error) {
   failures.push(failureLine(error));

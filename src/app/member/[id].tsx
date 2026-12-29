@@ -31,10 +31,8 @@ export default function MemberProfileScreen() {
   const router = useRouter();
   const [shown, setShown] = useState(EVENTS_AT_ONCE);
   const me = useQuery(api.directory.me);
-  const profile = useQuery(
-    api.memberProfile.get,
-    !id || id === "me" ? {} : { memberId: id as Id<"attendanceMembers"> }
-  );
+  const own = !id || id === "me";
+  const profile = useQuery(api.memberProfile.get, own ? {} : { memberId: id as Id<"attendanceMembers"> });
   const back = () => backOr(router, "/profile");
 
   if (profile === undefined || me === undefined) return <LoadingState />;
@@ -45,9 +43,13 @@ export default function MemberProfileScreen() {
           <SignInPrompt what="page" />
         ) : (
           <EmptyState
-            icon="lock-closed-outline"
-            title="You can't open this profile"
-            message="You can see your own, once your account's email is in your details. Leaders can see everyone's."
+            icon={own ? "calendar-outline" : "lock-closed-outline"}
+            title={own ? "Nothing to show yet" : "You can't open this profile"}
+            message={
+              own
+                ? "What you've been to shows here once your account's email is in your details. Ask a leader to add it."
+                : "Only leaders can see someone else's."
+            }
           />
         )}
       </Screen>

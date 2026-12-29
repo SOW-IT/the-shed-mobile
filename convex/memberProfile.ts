@@ -8,7 +8,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { query } from "./_generated/server";
 import { allMetadataFields, staffDisplayName } from "./attendanceMembers";
 import { memberOfStaffEmail, memberOfUser } from "./memberAccounts";
-import { type Ctx, currentStaffYear, optionalProfile, optionalUser, roleTitlesForYear } from "./model";
+import { type Ctx, currentStaffYear, isOrgEmail, optionalProfile, optionalUser, roleTitlesForYear } from "./model";
 import { isAssigned, profilesOfMember } from "./staffMembers";
 
 const MAX_EVENTS = 1000;
@@ -74,7 +74,7 @@ export const summary = query({
     const own = email === undefined || email.trim().toLowerCase() === user.email?.toLowerCase();
     if (!own && !(await optionalProfile(ctx))) return null;
     const member = own ? await memberOfUser(ctx, user) : await memberOfStaffEmail(ctx, email.trim().toLowerCase());
-    if (!member) return own ? { matched: false as const, email: user.email ?? null } : null;
+    if (!member) return own && !isOrgEmail(user.email) ? { matched: false as const, email: user.email ?? null } : null;
     const events = await eventsOf(ctx, member._id);
     const weeklies = events.filter((event) => event.weekly).length;
     return {

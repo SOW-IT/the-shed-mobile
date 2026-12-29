@@ -45,6 +45,12 @@ describe("which member an account is", () => {
     expect(await ann.as.query(api.memberProfile.summary, {})).toMatchObject({ matched: true, memberId });
   });
 
+  test("isn't asked of staff who haven't been to anything, whose SOW email can't go in their details", async () => {
+    const t = await campusSetup();
+    const staff = await account(t, "new.staff@sow.org.au");
+    expect(await staff.as.query(api.memberProfile.summary, {})).toBeNull();
+  });
+
   test("nobody on a name alone, an unverified email, or an email two members share", async () => {
     const t = await campusSetup();
     await member(t, "Ann Lee");

@@ -548,7 +548,9 @@ export const ProfileView = ({
         </FadeInView>
       ) : null}
 
-      <MemberAttendanceCard email={profile.email} isMe={profile.isMe} />
+      <FadeInView delay={stagger(2)}>
+        <MemberAttendanceCard email={profile.email} isMe={profile.isMe} />
+      </FadeInView>
 
       {neverStaff ? null : <SectionTitle>Service history</SectionTitle>}
       {neverStaff ? null : (
