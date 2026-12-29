@@ -84,6 +84,7 @@ const MINIS = [
   { map: "desert2", name: "Big Vulture", look: "desert", picture: "vulture" },
   { map: "cloudtop", name: "Big Cloud Lamb", look: "cloudtop", picture: "cloud-lamb" },
 ];
+const PAINED = ["green-snail", "blue-snail", "slime", "horned-mushroom", "cloud-lamb"];
 /** Shown on a dusk map that has no mini boss of its own (`miniView` in crowdBench.ts). */
 const LONGEST = "Big Horned Mushroom";
 
@@ -152,21 +153,34 @@ const glowOnly = async ({ map, field, dark = true, hides = false }) => {
   await context.close();
 };
 
+const watchEdge = () => {
+  globalThis.brightestEdge = 0;
+  const look = () => {
+    const edge = document.querySelector('[data-testid="plains-hurt-edge"]');
+    const style = edge && getComputedStyle(edge);
+    if (style && style.boxShadow.includes("inset")) globalThis.brightestEdge = Math.max(globalThis.brightestEdge, Number(style.opacity));
+    requestAnimationFrame(look);
+  };
+  look();
+};
+
 /** The mini-boss scene of a map, its pictures loaded: what each picture of a monster there is, and the mini bosses' names. */
 const minisOn = async (map, name) => {
   const context = await browser.newContext({ ...PINNED, viewport: { width: 844, height: 390 }, reducedMotion: "no-preference" });
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
   await page.addInitScript(`globalThis.readLitSheets = ${readLitSheets}`);
+  await page.addInitScript(watchEdge);
   await page.goto(`${BASE}/e2e-plains-dark?unlit=1&scene=bench-mini-${map}&at=${HELD_AT}`, { timeout: FIRST_LOAD_MS });
   await page.getByText(name).first().waitFor({ state: "attached", timeout: FIRST_LOAD_MS });
   await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="plains-world"] img')].every((image) => image.complete && image.naturalWidth > 0));
+  await page.waitForFunction(() => globalThis.brightestEdge > 0.9);
   await page.screenshot({ path: `${OUT}/mini-${map}.png` });
   const seen = await page.evaluate((called) => ({
     pictures: [...document.querySelectorAll('[data-testid="plains-world"] img')].map((image) => decodeURIComponent(image.src)),
     sheets: globalThis.readLitSheets().map(({ picture, cell }) => ({ picture, cell })),
     hurt: document.querySelectorAll('[data-testid="plains-monster-hurt"]').length,
-    edges: document.querySelectorAll('[data-testid="plains-hurt-edge"]').length,
+    edge: globalThis.brightestEdge,
     names: [...document.querySelectorAll('[data-testid="plains-world"] *')].filter((node) => node.childElementCount === 0 && node.textContent.startsWith(called)).map((node) => ({ text: node.textContent, cut: node.scrollWidth > node.clientWidth })),
   }), name);
   await context.close();
@@ -174,13 +188,14 @@ const minisOn = async (map, name) => {
 };
 
 const litMinis = async ({ map, name, look, picture }) => {
-  const { pictures, sheets, names, hurt, edges } = await minisOn(map, name);
+  const { pictures, sheets, names, hurt, edge } = await minisOn(map, name);
   const drawn = pictures.filter((src) => src.includes(picture));
   const lit = (of) => sheets.filter((sheet) => sheet.picture.includes(`${look}-${picture}-body`) && CELLS[sheet.cell].startsWith(of)).length;
   expect(`${map} shows ${name} standing and hit, by name (${names.map(({ text }) => text)})`, names.length === 2);
-  expect(`${map}'s mini bosses and their small one are all lit (${lit("sun")} standing, ${lit("dying")} pained or dying)`, lit("sun") + lit("dying") === 4 && lit("sun") >= 2 && lit("dying") >= 1);
+  const beaten = PAINED.includes(picture) ? 2 : 1;
+  expect(`${map}'s mini bosses and their small one are lit (${lit("sun")} standing, ${lit("dying")} pained or dying, ${beaten} wanted)`, lit("sun") === 4 - beaten && lit("dying") === beaten);
   expect(`${map} flushes only the one that was just hit (${hurt})`, hurt === 1);
-  expect(`${map} has one red edge for your own hurt (${edges})`, edges === 1);
+  expect(`${map}'s edge glows red for your own hurt (${edge})`, edge > 0.9);
   expect(`${map} draws none of them unlit (${drawn.filter((src) => !src.includes(`${look}-`))})`, drawn.every((src) => src.includes(`${look}-`)));
 };
 

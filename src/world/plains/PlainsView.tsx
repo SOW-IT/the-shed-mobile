@@ -2185,7 +2185,7 @@ const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<E
     const foot = cam.project([x, 0, z]);
     return (
       <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(z), transform: [{ translateX: foot.x }, { translateY: foot.y }] }]} testID="plains-corpse-knocked">
-        <MonsterArt k={cam.k} kind={corpse.monster} level={corpse.level} right={!facesCamera(corpse.monster) && corpse.to.x < corpse.x} hit lift={0} glide={0} hp={barShare} top={1} barStill ring={null} stomp={null} />
+        <MonsterArt k={cam.k} kind={corpse.monster} level={corpse.level} right={!facesCamera(corpse.monster) && corpse.to.x < corpse.x} hit={age >= wait} lift={0} glide={0} hp={barShare} top={1} barStill ring={null} stomp={null} />
       </View>
     );
   }
@@ -2377,7 +2377,7 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const [pecker, second] = peckersOf(view, id, tick);
   const hawkSkill = pecker?.skill ?? null;
   const hawk2Skill = second?.skill ?? null;
-  return { k, kind: monster.kind, level: monster.level, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, spotHigh, hawkSkill, hawk2Skill, barKey: id, right, hit: view.now - monster.hitAt < HURT_MS, stompAgain: monster.stompAgain === true, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
+  return { k, kind: monster.kind, level: monster.level, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, spotHigh, hawkSkill, hawk2Skill, barKey: id, right, hit: view.now - monster.hitAt < HURT_MS, acting: stomp !== null || clock !== null, stompAgain: monster.stompAgain === true, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
 };
 
 const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));
@@ -2740,7 +2740,6 @@ const Effects = ({ frames, stage, bottomClear, cam, view, bagAt }: { frames: Fra
 
 type Box = { left: number; top: number; width: number; height: number };
 
-/** You and the snails, as points on screen (feet, middle, head), for fading what's over them. */
 // Chat and the map share the fighter projection. A resize can change the camera within a frame.
 // Only chat needs monster positions, so reading the fighter alone never projects a crowd.
 const fighterPoints = perFrame((view: FieldView) => {

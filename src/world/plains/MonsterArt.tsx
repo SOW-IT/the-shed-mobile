@@ -20,7 +20,7 @@ type Gait = (typeof MONSTERS)[keyof typeof MONSTERS]["gait"];
 export type MonsterMotion = { lift: number; glide: number; tilt: number; ring: number; high: number; flap: number; /** On a dark map: how solid its body is drawn, and its level and HP bar. */ seen?: number; named?: number; stomp?: number | null; windup?: number | null; flown?: number | null };
 
 /** `moveKind` and `flightMs`: the pose of the move it is making, when that isn't its one move (a boss's, or a star's throw). */
-type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; hp: number; /** Its top HP as the room sent it (`topHp` reads a room that sent none). */ top?: number; stomp: number | null; /** Its second beat in a row. */ stompAgain?: boolean; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean; /** Its level in light letters, for a dark map. */ pale?: boolean; moveKind?: MoveKind; flightMs?: number; /** Drawn otherwise than standing (The Caverns' monsters). */ state?: MonsterState | null; /** Its id: its HP bar lends what it shows to its corpse's. */ barKey?: number; level?: number; /** A corpse's: `hp` is the share its bar shows this frame, drawn as given. */ barStill?: boolean };
+type MonsterStill = { k: number; kind: SeenMonster["kind"]; right: boolean; hit: boolean; acting?: boolean; hp: number; /** Its top HP as the room sent it (`topHp` reads a room that sent none). */ top?: number; stomp: number | null; /** Its second beat in a row. */ stompAgain?: boolean; windup?: number | null; flown?: number | null; bare?: boolean; flying?: boolean; /** Its level in light letters, for a dark map. */ pale?: boolean; moveKind?: MoveKind; flightMs?: number; /** Drawn otherwise than standing (The Caverns' monsters). */ state?: MonsterState | null; /** Its id: its HP bar lends what it shows to its corpse's. */ barKey?: number; level?: number; /** A corpse's: `hp` is the share its bar shows this frame, drawn as given. */ barStill?: boolean };
 
 /**
  * "buried": a mole under ground, drawn as its mound with no level or HP bar; "curled": a boulder bug rolled up for its
@@ -186,7 +186,7 @@ const stateArt = (kind: SeenMonster["kind"], state: MonsterState | null) => {
   return state === "back" ? art.dying : art.source;
 };
 
-const MonsterBody = ({ k, kind, level, right, hit, hp, top, stomp, stompAgain = false, bare = false, flying = false, pale = false, state = null, barKey, barStill = false, target, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { target: ReactNode; pose: Moved }) => {
+const MonsterBody = ({ k, kind, level, right, hit, acting = false, hp, top, stomp, stompAgain = false, bare = false, flying = false, pale = false, state = null, barKey, barStill = false, target, pose }: Omit<MonsterStill, "moveKind" | "flightMs"> & { target: ReactNode; pose: Moved }) => {
   const spec = MONSTERS[kind];
   const art = ART[kind];
   const winged = flyingArt(kind, flying);
@@ -195,8 +195,8 @@ const MonsterBody = ({ k, kind, level, right, hit, hp, top, stomp, stompAgain = 
   const posed = stateArt(kind, state);
   const upright = posed === art.source;
   const lit = upright || state === "back" ? moodArtOf(mood, kind) : undefined;
-  const pained = hit && upright && !winged && showsPain(kind);
-  const picture = winged ? (art.flying ?? art.source) : pained ? art.dying : posed;
+  const pained = hit && !acting && lit !== undefined && upright && !winged && showsPain(kind);
+  const picture = winged ? (art.flying ?? art.source) : posed;
   const seen = { right, flying: winged, dying: pained || state === "back" };
   const boss = isBossKind(kind);
   const named = boss || isMiniKind(kind);
