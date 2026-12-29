@@ -54,6 +54,7 @@ const NAV_ICONS: Record<NavKey, { outline: AppIconName; filled: AppIconName }> =
     home: { outline: "home-outline", filled: "home" },
     music: { outline: "musical-notes-outline", filled: "musical-notes" },
     devotionals: { outline: "book-outline", filled: "book" },
+    reap: { outline: "reader-outline", filled: "reader" },
     reimbursements: { outline: "receipt-outline", filled: "receipt" },
     designRequests: {
       outline: "color-palette-outline",
@@ -81,6 +82,7 @@ const TAB_KEYS: ReadonlySet<NavKey> = new Set<NavKey>([
   "home",
   "music",
   "devotionals",
+  "reap",
   "reimbursements",
   "designRequests",
   "eventRequests",

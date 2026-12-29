@@ -1,0 +1,88 @@
+import { useMutation } from "convex/react";
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { api } from "@convex/_generated/api";
+import type { Id } from "@convex/_generated/dataModel";
+import { STUDY_LIMITS } from "@shared/studies";
+import { Btn, ConfirmDialog, ErrorBanner, errorMessage, Field, Muted, Sheet, Txt } from "@/components/ui";
+import { spacing } from "@/theme";
+
+type Tag = { _id: Id<"studyTags">; name: string };
+
+export const StudyTagsSheet = ({ visible, tags, onClose }: { visible: boolean; tags: readonly Tag[]; onClose: () => void }) => {
+  const saveTag = useMutation(api.studies.saveTag);
+  const removeTag = useMutation(api.studies.removeTag);
+  const [name, setName] = useState("");
+  const [renaming, setRenaming] = useState<Tag | null>(null);
+  const [removing, setRemoving] = useState<Tag | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const close = () => {
+    setName("");
+    setRenaming(null);
+    setError(null);
+    onClose();
+  };
+  const run = async (change: () => Promise<unknown>) => {
+    setError(null);
+    try {
+      await change();
+      setName("");
+      setRenaming(null);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+  return (
+    <Sheet visible={visible} title="Tags" onClose={close} unsaved={name.trim() !== (renaming?.name ?? "")}>
+      <View style={styles.sheet}>
+        <ErrorBanner message={error} />
+        {tags.length === 0 ? <Muted>No tags yet. Try a topic, or apologetics.</Muted> : null}
+        {tags.map((tag) => (
+          <View key={tag._id} style={styles.row}>
+            <Txt style={{ flex: 1 }}>{tag.name}</Txt>
+            <Btn
+              title="Rename"
+              variant="ghost"
+              onPress={() => {
+                setRenaming(tag);
+                setName(tag.name);
+              }}
+            />
+            <Btn title="Remove" variant="ghost" onPress={() => setRemoving(tag)} />
+          </View>
+        ))}
+        <Field
+          label={renaming ? `Rename ${renaming.name}` : "New tag"}
+          value={name}
+          onChangeText={setName}
+          autoCapitalize="sentences"
+          maxLength={STUDY_LIMITS.tagName}
+          testID="study-tag-name"
+        />
+        <Btn
+          title={renaming ? "Save name" : "Add tag"}
+          variant="tonal"
+          disabled={!name.trim()}
+          onPress={() => void run(() => saveTag({ name, ...(renaming ? { tagId: renaming._id } : {}) }))}
+        />
+      </View>
+      <ConfirmDialog
+        visible={removing !== null}
+        title={`Remove ${removing?.name ?? "this tag"}?`}
+        message="It comes off every study that has it. The studies stay."
+        confirmLabel="Remove tag"
+        onConfirm={() => {
+          if (removing) void run(() => removeTag({ tagId: removing._id }));
+          setRemoving(null);
+        }}
+        onClose={() => setRemoving(null)}
+      />
+    </Sheet>
+  );
+};
+
+const styles = StyleSheet.create({
+  sheet: { gap: spacing.md },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+});

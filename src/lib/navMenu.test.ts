@@ -181,7 +181,9 @@ describe("Devotionals and People", () => {
       expect(drawerItems(viewer)).not.toContain("devotionals");
       const sidebar = sidebarItems(viewer);
       expect(sidebar.indexOf("devotionals")).toBeLessThan(sidebar.indexOf("org"));
-      expect(sidebar[sidebar.indexOf("devotionals") + 1]).toBe("churches");
+      const next = viewer.isStaff ? ["reap", "churches"] : ["churches"];
+      expect(sidebar.slice(sidebar.indexOf("devotionals") + 1).slice(0, next.length)).toEqual(next);
+      expect(drawerItems(viewer).includes("reap")).toBe(viewer.isStaff);
     }
   });
 
@@ -244,6 +246,7 @@ describe("Insights in the menus", () => {
 describe("navEntries", () => {
   test("folds the three request pages into one Requests group where the first sat", () => {
     expect(navEntries(drawerItems(admin))).toEqual([
+      { kind: "item", key: "reap" },
       { kind: "item", key: "churches" },
       { kind: "item", key: "music" },
       { kind: "item", key: "org" },
@@ -275,6 +278,7 @@ describe("navEntries", () => {
 
   test("no group when there are no request pages", () => {
     expect(navEntries(drawerItems(campusLeader))).toEqual([
+      { kind: "item", key: "reap" },
       { kind: "item", key: "churches" },
       { kind: "item", key: "music" },
       { kind: "item", key: "org" },
@@ -294,6 +298,7 @@ describe("activeNavKey", () => {
 
   test("screens opened from a section highlight that section", () => {
     expect(activeNavKey("/request/abc123")).toBe("reimbursements");
+    expect(activeNavKey("/reap/study/abc123")).toBe("reap");
     expect(activeNavKey("/review")).toBe("reimbursements");
     expect(activeNavKey("/calendar")).toBe("calendar");
     expect(activeNavKey("/all")).toBe("reimbursements");

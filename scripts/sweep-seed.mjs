@@ -187,6 +187,39 @@ if (hasTable("devotionalGroups")) {
   for (const email of DEVOTIONAL_GROUP.invited) await run("devotionalGroups:invite", { groupId: devotionalGroupId, email }, admin);
 }
 
+let studyId;
+if (hasTable("studies")) {
+  studyId = await run("studies:create", { title: "Sweep John 15" }, admin);
+  const tagId = await run("studies:saveTag", { name: "Sweep Gospels" }, admin);
+  await run(
+    "studies:save",
+    {
+      studyId,
+      title: "Sweep John 15",
+      summary: "Two weeks on the vine and the branches.",
+      tagIds: [tagId],
+      baseRevision: 1,
+      parts: [
+        {
+          id: "part-1",
+          title: "Remaining",
+          files: [],
+          blocks: [
+            { id: "b1", type: "heading", text: "Read together" },
+            { id: "b2", type: "passage", reference: "John 15:1-17" },
+            { id: "b3", type: "text", text: "Jesus says this on the night before he dies." },
+            { id: "b4", type: "question", text: "What does it mean to remain in the vine?" },
+            { id: "b5", type: "question", text: "Where do you find that hard?" },
+          ],
+        },
+        { id: "part-2", title: "", files: [], blocks: [{ id: "b6", type: "question", text: "What fruit have you seen this week?" }] },
+      ],
+    },
+    admin
+  );
+  await run("studies:setStatus", { studyId, status: "published" }, admin);
+}
+
 // A week of the World's chat, for the log's older pages. Its lines need a
 // real room and member, so someone comes into the World and goes; the lines
 // then replace the ones their visit wrote.
@@ -215,6 +248,7 @@ const seeded = {
   devotionalEmptyDate,
   devotionalMultiDate: sydneyDay(now, DEVOTIONAL_DAYS.multi),
   ...(devotionalGroupId ? { devotionalGroupId } : {}),
+  ...(studyId ? { studyId } : {}),
   people: SWEEP_PEOPLE,
 };
 writeFileSync(process.env.SWEEP_SEED_OUT ?? "sweep-seed.json", JSON.stringify(seeded, null, 2));

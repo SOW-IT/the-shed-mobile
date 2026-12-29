@@ -10,6 +10,7 @@ export type NavKey =
   | "home"
   | "music"
   | "devotionals"
+  | "reap"
   | "reimbursements"
   | "designRequests"
   | "eventRequests"
@@ -30,6 +31,7 @@ export const NAV_HREFS = {
   home: "/home",
   music: "/music",
   devotionals: "/devotionals",
+  reap: "/reap",
   reimbursements: "/",
   designRequests: "/design-requests",
   eventRequests: "/event-requests",
@@ -54,6 +56,7 @@ export const NAV_LABELS: Record<NavKey, string> = {
   eventRequests: "Event Requests",
   music: "Praise List",
   devotionals: "Devotionals",
+  reap: "REAP",
   attendance: "Attendance",
   calendar: "Calendar",
   insights: "Insights",
@@ -136,7 +139,7 @@ export const showsReimbursements = (viewer: NavViewer) =>
 export const drawerItems = (viewer: NavViewer): NavKey[] => {
   if (!viewer.signedIn) return [];
   const items: NavKey[] = [];
-  if (viewer.isStaff) items.push("churches", "music");
+  if (viewer.isStaff) items.push("reap", "churches", "music");
   items.push("org");
   if (showsReimbursements(viewer)) items.push(...REQUEST_KEYS);
   if (viewer.canMentoring) items.push("mentoring");
@@ -152,7 +155,9 @@ export const sidebarItems = (viewer: NavViewer, homeShown = HOME_TAB_SHOWN): Nav
   const items: NavKey[] = homeShown ? ["home"] : [];
   if (showsReimbursements(viewer)) items.push(...REQUEST_KEYS);
   if (viewer.isStaff) items.push("attendance", "calendar");
-  items.push(viewer.signedIn ? "devotionals" : "org", "churches");
+  items.push(viewer.signedIn ? "devotionals" : "org");
+  if (viewer.isStaff) items.push("reap");
+  items.push("churches");
   if (viewer.isStaff) items.push("music");
   if (viewer.signedIn) items.push("org");
   items.push("grievances");
@@ -205,6 +210,7 @@ export const activeNavKey = (pathname: string): NavKey | null => {
   if (pathname === "/music" || pathname.startsWith("/music/")) {
     return "music";
   }
+  if (pathname === "/reap" || pathname.startsWith("/reap/")) return "reap";
   if (pathname === "/devotionals" || pathname.startsWith("/devotionals/")) {
     return "devotionals";
   }
