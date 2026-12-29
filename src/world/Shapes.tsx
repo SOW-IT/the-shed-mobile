@@ -1,5 +1,5 @@
 import { Fragment, memo } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { Image, Platform, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { QUAD_SIZE, quadMatrix } from "./camera";
 import { flatPieces, parallelogramWarp } from "./flatQuad";
 import type { Prim } from "./gardenScene";
@@ -17,6 +17,8 @@ export const quadTransform = (q: readonly { x: number; y: number }[]) => {
   // react-native-web reads the key; React Native's types only know `matrix`.
   return Platform.OS === "web" ? [webMatrix3d(matrix)] : [{ matrix }];
 };
+
+const LEAVES = require("../../assets/images/world/leaves.png") as ImageSourcePropType;
 
 const HIDDEN = [{ scale: 0 }];
 
@@ -55,6 +57,7 @@ export const flatQuad = (pts: readonly { x: number; y: number }[], fill: string,
 /** One flat shape of the scene. Nothing in the scene takes touches itself. */
 export const Shape = memo(function Shape({ prim }: { prim: Prim }) {
   if (prim.kind === "quad" && Platform.OS === "android" && !prim.border) return <FlatQuad pts={prim.pts} fill={prim.fill} radius={prim.radius} />;
+  if (prim.kind === "quad" && prim.leafy) return <Image source={LEAVES} resizeMode="stretch" style={[styles.quad, { backgroundColor: prim.fill, transform: quadTransform(prim.pts) }]} />;
   if (prim.kind === "quad") {
     return (
       <View

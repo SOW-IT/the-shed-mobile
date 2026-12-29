@@ -152,6 +152,7 @@ const GARDEN_CHAIR_SIDES: Record<string, string> = {
 
 const INTERACTIVE_PROPS = new Set<string>(["arcade", "noticeboard", "notices", "piano", "lectern", "signpost"]);
 const PORTAL_ART = require("../../assets/images/plains/lit/portal.png") as ImageSourcePropType;
+const TREE_ART = require("../../assets/images/plains/mood/golden-tree-round.webp") as ImageSourcePropType;
 const PORTAL_ART_ASPECT = 223 / 320;
 const PORTAL_ART_WIDTH = 2.2;
 const isInteractiveProp = (value: string | undefined): value is InteractivePropId =>
@@ -1379,6 +1380,7 @@ export const Garden = ({
         <PaintedGround place={place} cam={cam} />
         <Layer prims={scene.ground} />
         {place === "garden" && cam && <PondLight cam={cam} clock={swayClock} />}
+        {scene.trees?.map(({ key, ...box }) => <Image key={key} source={TREE_ART} resizeMode="stretch" style={[styles.gardenTree, box]} />)}
         <Layer prims={scene.backdrop} />
         {cam
           ? PORTALS[place]
@@ -1737,6 +1739,7 @@ const promptOffset = (
 const notDrawn = Platform.OS === "web" ? webStyle({ visibility: "hidden" }) : null;
 
 const styles = StyleSheet.create({
+  gardenTree: { position: "absolute", transform: [{ scaleX: -1 }] },
   fill: { flex: 1, overflow: "hidden" },
   away: { opacity: 0.45 },
   padLabel: { position: "absolute", width: PAD_LABEL_WIDTH, alignItems: "center" },

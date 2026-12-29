@@ -4,6 +4,7 @@ import { Platform, StyleSheet, Text, View } from "react-native";
 import Animated, { type SharedValue, useAnimatedStyle, useFrameCallback, useSharedValue } from "react-native-reanimated";
 import { QUAD_SIZE, type Camera, type ScreenPoint } from "./camera";
 import { favouriteColour, garden, hud, isLight, pantsColour, people, plains, shade, shirtColour } from "./palette";
+import { GroundShade } from "./GroundShade";
 import { popShadow } from "./popShadow";
 import { Ellipse, flatQuad, quadTransform } from "./Shapes";
 import {
@@ -762,7 +763,7 @@ const drawAvatar = ({
 
   if (shadow && !swim && !(sit !== undefined && sit > 0)) {
     parts.push(
-      <Ellipse key="shadow" cx={foot.x - 0.08 * s} cy={foot.y - 0.04 * s} rx={0.4 * s} ry={0.2 * s} fill={garden.shadow} />
+      <GroundShade key="shadow" x={foot.x} y={foot.y} s={s} />
     );
   }
   const seated = sit !== undefined;
