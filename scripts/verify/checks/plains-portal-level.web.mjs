@@ -19,6 +19,7 @@ const LEVEL_TWO_PERSON = 9;
 const DEAD_ZONE_PX = 1.5;
 const TRAVEL_TRIES = 5;
 const ARRIVE_MS = 10_000;
+const LIVES = 4;
 
 mkdirSync(OUT, { recursive: true });
 const email = person(LEVEL_TWO_PERSON).email;
@@ -111,6 +112,25 @@ const travelThrough = async (page, to, title) => {
   return await onField(page, title);
 };
 
+const beaten = (page) => page.getByRole("button", { name: "Back to the Garden" });
+const tripToPlains2 = async (page) => {
+  await page.getByTestId("world-map-spot-plains1").click();
+  await page.getByTestId("teleport-yes").click();
+  await page.getByTestId("plains-me").waitFor({ state: "attached" });
+  await page.getByTestId("world-me").waitFor({ state: "detached" });
+  await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
+  await page.getByTestId("plains-minimap").getByText("The Plains 1", { exact: true }).waitFor();
+
+  await expect(page, "walked onto The Plains 1's portal to The Plains 2", walkOntoPortal(page, "plains2"));
+  const warning = (await page.getByTestId("plains-too-low").textContent()) ?? "";
+  await expect(page, `the portal warns "Your level is too low for this area" (got "${warning}")`, warning === "Your level is too low for this area");
+  await page.screenshot({ path: `${OUT}/plains-portal-level-warning.png` });
+
+  const through = await travelThrough(page, "plains2", "The Plains 2");
+  if (!through && (await beaten(page).isVisible())) throw new Error("beaten on the way");
+  await expect(page, "stood on the portal until it took the fighter to The Plains 2", through);
+};
+
 try {
   const page = await (await browser.newContext({ ...PINNED, viewport: { width: 900, height: 700 }, deviceScaleFactor: 1 })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
@@ -128,19 +148,18 @@ try {
   await page.getByTestId("world-map-open").click();
   await page.getByTestId("world-map").waitFor();
   await expect(page, "The Plains 2 (Lv. 3) is locked on the World map for a Lv. 2 player", (await page.getByTestId("world-map-locked-plains2").count()) === 1);
-  await page.getByTestId("world-map-spot-plains1").click();
-  await page.getByTestId("teleport-yes").click();
-  await page.getByTestId("plains-me").waitFor({ state: "attached" });
-  await page.getByTestId("world-me").waitFor({ state: "detached" });
-  await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
-  await page.getByTestId("plains-minimap").getByText("The Plains 1", { exact: true }).waitFor();
-
-  await expect(page, "walked onto The Plains 1's portal to The Plains 2", walkOntoPortal(page, "plains2"));
-  const warning = (await page.getByTestId("plains-too-low").textContent()) ?? "";
-  await expect(page, `the portal warns "Your level is too low for this area" (got "${warning}")`, warning === "Your level is too low for this area");
-  await page.screenshot({ path: `${OUT}/plains-portal-level-warning.png` });
-
-  await expect(page, "stood on the portal until it took the fighter to The Plains 2", travelThrough(page, "plains2", "The Plains 2"));
+  for (let life = 1; ; life++) {
+    try {
+      await tripToPlains2(page);
+      break;
+    } catch (error) {
+      if (life === LIVES || !(await beaten(page).isVisible())) throw error;
+      await beaten(page).click();
+      await page.getByTestId("world-me").waitFor({ state: "attached" });
+      await page.getByTestId("world-map-open").click();
+      await page.getByTestId("world-map").waitFor();
+    }
+  }
   await page.getByTestId("plains-minimap").getByText("The Plains 2", { exact: true }).waitFor();
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
   await page.screenshot({ path: `${OUT}/plains-portal-level-plains2.png` });
