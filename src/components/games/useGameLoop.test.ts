@@ -29,7 +29,7 @@ const games: Record<string, (fps: number) => number> = {
   "Crossing's clock": after(() => newCrossing(SEED), stepCrossing, 5, (run) => run.time),
   "Sky Shooter's score": after(() => newShooter(400, 800, SEED), stepShooter, 5, (run) => run.score),
   "Slicer's clock": after(() => newSlicer(800, 400, SEED), stepSlicer, 3, (run) => run.time),
-  "Stack's clock": after(() => newStack(400, 800), stepStack, 1.3, (run) => run.time),
+  "Stack's bale": after(() => newStack(400, 800), stepStack, 0.5, (run) => run.moving?.x ?? 0),
 };
 
 describe("a game's speed", () => {

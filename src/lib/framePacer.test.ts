@@ -93,6 +93,19 @@ describe("a steady 60 when 120 is out of reach", () => {
     expect(asked.indexOf(2, back)).toBeGreaterThan(back);
   });
 
+  it("doesn't drop to 30 when the screen itself slows to 60 meanwhile", () => {
+    const keeper = newPaceKeeper();
+    const { at } = waits(keeper, 14, 1000);
+    expect(keeper.screensToWait(at)).toBe(2);
+    const asked: number[] = [];
+    let now = at;
+    for (let n = 0; n < 200; n++) {
+      now += (asked.at(-1) ?? 2) * (1000 / 60);
+      asked.push(keeper.screensToWait(now));
+    }
+    expect(asked.lastIndexOf(2)).toBeLessThan(10);
+  });
+
   it("tries less often while it stays slow, and forgets that once a game keeps up", () => {
     const keeper = newPaceKeeper();
     const slow = waits(keeper, 14, 60_000);
@@ -109,6 +122,9 @@ describe("a steady 60 when 120 is out of reach", () => {
     expect(waits(keeper, 14, 300).twos).toBe(0);
     keeper.rest();
     expect(waits(keeper, 14, 300, 10_000).twos).toBe(0);
+    expect(waits(keeper, 14, 600, 20_000).twos).toBeGreaterThan(0);
+    keeper.rest();
+    expect(keeper.screensToWait(20_700)).toBe(1);
     expect(keeper.screensToWait(60_000)).toBe(1);
   });
 });

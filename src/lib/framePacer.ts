@@ -1,9 +1,11 @@
 type Frame = (at: number) => void;
 
 const WINDOW = 30;
+const STEADY_WINDOW = 10;
 const IDLE_GAP_MS = 100;
 const TOO_SLOW_MS = 1000 / 80;
 const ALREADY_SIXTY_MS = 1000 / 65;
+const BELOW_SIXTY_MS = 1000 / 50;
 const FIRST_REST_MS = 5000;
 const LONGEST_REST_MS = 40_000;
 
@@ -20,24 +22,29 @@ export const newPaceKeeper = () => {
   return {
     rest: () => {
       last = null;
+      restMs = FIRST_REST_MS;
+      steadyUntil = 0;
       startWindow();
     },
     screensToWait: (at: number): 1 | 2 => {
       const gap = last === null ? null : at - last;
       last = at;
-      if (at < steadyUntil) {
-        startWindow();
-        return 2;
-      }
+      const steady = at < steadyUntil;
+      const wait = steady ? 2 : 1;
       if (gap === null || gap > IDLE_GAP_MS) {
         startWindow();
-        return 1;
+        return wait;
       }
       gaps += 1;
       total += gap;
-      if (gaps < WINDOW) return 1;
+      if (gaps < (steady ? STEADY_WINDOW : WINDOW)) return wait;
       const mean = total / gaps;
       startWindow();
+      if (steady) {
+        if (mean < BELOW_SIXTY_MS) return 2;
+        steadyUntil = 0;
+        return 1;
+      }
       if (mean > TOO_SLOW_MS && mean < ALREADY_SIXTY_MS) {
         steadyUntil = at + restMs;
         restMs = Math.min(LONGEST_REST_MS, restMs * 2);
