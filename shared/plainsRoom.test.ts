@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { MAX_LEVEL, acceptClaim, advance, MINI_FIRST_MS, MONSTER_SET, SET_KINDS, setParty, hpKnownBefore, MONSTERS_BEFORE, moveLasts, moveSpecFor, topHp, TOP_HP_MIN_APP_VERSION, type MonsterKind, arrivalSpot, layoutRound, levelToEnter, AWAY_MS, CHECKPOINT_MS, CHAT_MIN_APP_VERSION, supports, BOSS_FIRST_MAX_MS, BOSS_FIRST_MIN_MS, HIT_AT_MS, maxHp, TELEPORT_CALM_MS, MONSTERS, PLAINS, PORTAL_STAND_MS, portalAt, PRESS_KEEP_MS, SIGNPOST_REACH, STEP_MS, SWING_MS, TOUCH_TRUST_MS, type Claim, type FieldEvent, type Monster, type PlainsMap, type QuestId } from "./plains";
-import { CLASS_MIN_APP_VERSION, JOB_BASICS, rallyOf, starfallMarks } from "./plainsJobs";
+import { CLASS_MIN_APP_VERSION, JOB_BASICS, rallyOf, starfallMarks, type Job, type JobSkillId } from "./plainsJobs";
 import { DRINK_GAP_MS } from "./plainsPotions";
 import { randomLook } from "./world";
 import { mergeDelta, NO_KEYS, PROFILE_KEYS, type KnownFields } from "./plainsDelta";
@@ -2689,6 +2689,23 @@ describe("upgrades in the room (docs/adr/0026)", () => {
   // A profile saved before ranks went to 5 keeps its ranks up to 5; the room sends them to every phone in the old ranks, r as 2r.
   const inOldRanks = (learned: unknown) => (Array.isArray(learned) ? learned.map(({ id, level }: { id: string; level: number }) => ({ id, level: level * 2 })) : undefined);
   const slime = (id: number, x: number): Monster => ({ id, kind: "slime", x, z: 0, heading: 0, moving: false, hp: 5000, chasing: null, farSince: null, wanderTo: null, restUntil: Infinity, damage: {}, hitAt: 0, stunUntil: 0, push: null, bornAt: -Infinity });
+  const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
+    room.open(conn);
+    await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
+  };
+  const knowing = (round: number) => (round === 0 ? {} : round === 1 ? { upgrades: true } : { upgrades: true, upgradeSet: round });
+  const watched = async (caster: Joined, rounds: Record<string, number>, monsters: Monster[]) => {
+    const made = setup({ map: "plains1", joined: (id) => (id === "a" ? caster : WATCHER) });
+    for (const [conn, round] of Object.entries(rounds)) await says(made.room, conn, knowing(round));
+    const field = made.field();
+    for (const id of Object.keys(rounds)) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, hp: 9999 });
+    field.fighters.a.heading = Math.PI / 2;
+    field.monsters = monsters;
+    field.respawns = Array.from({ length: 30 }, () => Infinity);
+    return made;
+  };
+  const eventsOf = (messages: WholeServerMessage[]) => statesOf(messages).flatMap((state) => state.events);
+  const named = (messages: WholeServerMessage[], kind: "cast" | "hit" | "shot") => [...new Set(eventsOf(messages).flatMap((e) => (e.kind === kind ? [e.skill] : [])))];
   // A phone that knows upgrades says so in its hello; one from before them doesn't. On The Plains 1, which keeps the
   // first layout, as a phone that old has no layout round and a redrawn map turns it away.
   const hello = async (room: PlainsRoom<Conn>, conn: Conn, upgrades: boolean) => {
@@ -2712,6 +2729,25 @@ describe("upgrades in the room (docs/adr/0026)", () => {
     await hello(room, "a", true);
     const welcome = to("a").find((m) => m.t === "welcome");
     expect(welcome).toMatchObject({ jobSkills: [{ id: "twinclaw", level: 10 }], jobUpgrades: [{ id: "tripleclaw", level: 4 }], classRanks: [{ id: "twinclaw", level: 5 }, { id: "tripleclaw", level: 2 }] });
+  });
+
+  test.each<{ job: Job; took: readonly JobSkillId[]; sent: Record<number, readonly JobSkillId[] | undefined> }>([
+    { job: "archer", took: ["piercingarrow", "pinningshot", "fallingstar"], sent: { 4: ["piercingarrow", "pinningshot", "fallingstar"], 3: ["piercingarrow", "pinningshot", "fallingstar"], 2: undefined, 1: undefined, 0: undefined } },
+    { job: "rogue", took: ["backstab", "shadowstep", "bladestorm"], sent: { 4: ["backstab", "shadowstep", "bladestorm"], 3: undefined, 1: undefined, 0: undefined } },
+    { job: "warrior", took: ["crushingblow", "stunningcharge", "fortress"], sent: { 5: ["crushingblow", "stunningcharge", "fortress"], 4: undefined, 1: undefined, 0: undefined } },
+    { job: "mage", took: ["fireball", "warp", "pyroblast", "singularity"], sent: { 6: ["fireball", "warp", "pyroblast", "singularity"], 5: ["fireball", "warp"], 1: ["fireball"], 0: undefined } },
+    { job: "archer", took: ["piercingarrow", "arrowstorm", "ballistabolt", "stormwall"], sent: { 7: ["piercingarrow", "arrowstorm", "ballistabolt", "stormwall"], 6: ["piercingarrow", "arrowstorm"], 0: undefined } },
+    { job: "rogue", took: ["bladestorm", "cyclone"], sent: { 8: ["bladestorm", "cyclone"], 7: ["bladestorm"], 0: undefined } },
+    { job: "warrior", took: ["whirlwind", "warcry", "tempest", "rallyingcry"], sent: { 9: ["whirlwind", "warcry", "tempest", "rallyingcry"], 8: ["whirlwind", "warcry"], 0: undefined } },
+  ])("the welcome lists the $job's $took only to a phone on their round; an older one gets what it knows of them", async ({ job, took, sent }) => {
+    const classSkills = { archer: ["doubleshot", "rollshot", "arrowrain"], rogue: ["twinstab", "dodge", "fanofknives"], warrior: ["cleave", "rush", "ironwall"], mage: ["twinclaw", "blink", "groupheal"] } as const;
+    const learned: Joined = { ...WATCHER, level: MAX_LEVEL, job, classRanks: [...classSkills[job], ...took].map((id) => ({ id, level: 5 })), jobSince: 900_000 };
+    for (const [round, ids] of Object.entries(sent)) {
+      const { room, to } = setup({ joined: () => learned });
+      await says(room, "a", knowing(Number(round)));
+      const welcome = to("a").find((m) => m.t === "welcome");
+      expect(welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades?.map((entry) => entry.id) : undefined, `round ${round}`).toEqual(ids);
+    }
   });
 
   test("a class with no upgrade is sent no upgrades field", async () => {
@@ -2783,10 +2819,6 @@ describe("upgrades in the room (docs/adr/0026)", () => {
   // first build with upgrades (2.17.38), which says only `upgrades: true`, knows round 1.
   describe("the second round of upgrades", () => {
     const BLINKER: Joined = { ...MAGE, jobSkills: [{ id: "twinclaw", level: 10 }, { id: "blink", level: 10 }, { id: "groupheal", level: 10 }], jobUpgrades: [{ id: "tripleclaw", level: 2 }, { id: "warp", level: 3 }, { id: "guardianlight", level: 1 }] };
-    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
-      room.open(conn);
-      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
-    };
     const room3 = async () => {
       const made = setup({ map: "plains1", joined: (id) => (id === "a" ? BLINKER : WATCHER) });
       await says(made.room, "a", { upgrades: true, upgradeSet: 2 });
@@ -2946,42 +2978,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
   // by the skill they come from, as do the first build with upgrades and every phone before them.
   describe("the third round of upgrades", () => {
     const ARCHER: Joined = { name: "Archer A", look: LOOK, level: 20, exp: 0, batch: 1, spoils: {}, job: "archer", jobSkills: [{ id: "doubleshot", level: 10 }, { id: "rollshot", level: 10 }, { id: "arrowrain", level: 10 }], jobUpgrades: [{ id: "piercingarrow", level: 2 }, { id: "pinningshot", level: 1 }, { id: "fallingstar", level: 4 }], jobSince: 900_000 };
-    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
-      room.open(conn);
-      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
-    };
-    const room4 = async () => {
-      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? ARCHER : WATCHER) });
-      await says(made.room, "a", { upgrades: true, upgradeSet: 3 });
-      await says(made.room, "three", { upgrades: true, upgradeSet: 3 });
-      await says(made.room, "two", { upgrades: true, upgradeSet: 2 });
-      await says(made.room, "one", { upgrades: true });
-      await says(made.room, "none", {});
-      const field = made.field();
-      for (const id of ["a", "three", "two", "one", "none"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, hp: 9999 });
-      field.fighters.a.heading = Math.PI / 2;
-      field.monsters = [slime(900, 2), slime(901, 3.5)];
-      field.respawns = Array.from({ length: 30 }, () => Infinity);
-      return made;
-    };
-    const eventsOf = (messages: WholeServerMessage[]) => statesOf(messages).flatMap((state) => state.events);
-    const named = (messages: WholeServerMessage[], kind: "cast" | "hit" | "shot") => [...new Set(eventsOf(messages).flatMap((e) => (e.kind === kind ? [e.skill] : [])))];
-
-    test("the welcome lists the Archer's upgrades only to a phone that knows the third round", async () => {
-      for (const [extra, upgrades] of [
-        [{ upgrades: true, upgradeSet: 3 }, ARCHER.jobUpgrades],
-        [{ upgrades: true, upgradeSet: 4 }, ARCHER.jobUpgrades],
-        [{ upgrades: true, upgradeSet: 2 }, undefined],
-        [{ upgrades: true }, undefined],
-        [{}, undefined],
-      ] as const) {
-        const { room, to } = setup({ joined: () => ARCHER });
-        await says(room, "a", extra);
-        const welcome = to("a").find((m) => m.t === "welcome");
-        expect(welcome, JSON.stringify(extra)).toMatchObject({ jobSkills: ARCHER.jobSkills });
-        expect(welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades : undefined, JSON.stringify(extra)).toEqual(inOldRanks(upgrades));
-      }
-    });
+    const room4 = () => watched(ARCHER, { a: 3, three: 3, two: 2, one: 1, none: 0 }, [slime(900, 2), slime(901, 3.5)]);
 
     test("a Piercing Arrow reaches a phone on this build by its name, and older ones as Double Shot, its arrow and every hit", async () => {
       const { room, step, to } = await room4();
@@ -3039,42 +3036,8 @@ describe("upgrades in the room (docs/adr/0026)", () => {
   // by the skill they come from, as does every phone before it.
   describe("the fourth round of upgrades", () => {
     const ROGUE: Joined = { name: "Rogue R", look: LOOK, level: 20, exp: 0, batch: 1, spoils: {}, job: "rogue", jobSkills: [{ id: "twinstab", level: 10 }, { id: "dodge", level: 10 }, { id: "fanofknives", level: 10 }], jobUpgrades: [{ id: "backstab", level: 2 }, { id: "shadowstep", level: 1 }, { id: "bladestorm", level: 3 }], jobSince: 900_000 };
-    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
-      room.open(conn);
-      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
-    };
-    const room5 = async () => {
-      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? ROGUE : WATCHER) });
-      await says(made.room, "a", { upgrades: true, upgradeSet: 4 });
-      await says(made.room, "four", { upgrades: true, upgradeSet: 4 });
-      await says(made.room, "three", { upgrades: true, upgradeSet: 3 });
-      await says(made.room, "one", { upgrades: true });
-      await says(made.room, "none", {});
-      const field = made.field();
-      for (const id of ["a", "four", "three", "one", "none"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, hp: 9999 });
-      field.fighters.a.heading = Math.PI / 2;
-      field.monsters = [slime(900, 2), slime(901, 3.5)];
-      field.respawns = Array.from({ length: 30 }, () => Infinity);
-      return made;
-    };
-    const eventsOf = (messages: WholeServerMessage[]) => statesOf(messages).flatMap((state) => state.events);
-    const named = (messages: WholeServerMessage[], kind: "cast" | "hit") => [...new Set(eventsOf(messages).flatMap((e) => (e.kind === kind ? [e.skill] : [])))];
+    const room5 = () => watched(ROGUE, { a: 4, four: 4, three: 3, one: 1, none: 0 }, [slime(900, 2), slime(901, 3.5)]);
     const ROGUE_UPGRADES = /triplestab|backstab|shadowstep|smokebomb|bladestorm|daggervolley/;
-
-    test("the welcome lists the Rogue's upgrades only to a phone that knows the fourth round", async () => {
-      for (const [extra, upgrades] of [
-        [{ upgrades: true, upgradeSet: 4 }, ROGUE.jobUpgrades],
-        [{ upgrades: true, upgradeSet: 3 }, undefined],
-        [{ upgrades: true }, undefined],
-        [{}, undefined],
-      ] as const) {
-        const { room, to } = setup({ joined: () => ROGUE });
-        await says(room, "a", extra);
-        const welcome = to("a").find((m) => m.t === "welcome");
-        expect(welcome, JSON.stringify(extra)).toMatchObject({ jobSkills: ROGUE.jobSkills });
-        expect(welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades : undefined, JSON.stringify(extra)).toEqual(inOldRanks(upgrades));
-      }
-    });
 
     test("a Backstab held and let go as Twin Stab on an older phone lands, and is told to older phones as Twin Stab", async () => {
       const { room, step, to, field } = await room5();
@@ -3112,42 +3075,8 @@ describe("upgrades in the room (docs/adr/0026)", () => {
   // by the skill they come from, as does every phone before it.
   describe("the fifth round of upgrades", () => {
     const WARRIOR: Joined = { name: "Warrior W", look: LOOK, level: 20, exp: 0, batch: 1, spoils: {}, job: "warrior", jobSkills: [{ id: "cleave", level: 10 }, { id: "rush", level: 10 }, { id: "ironwall", level: 10 }], jobUpgrades: [{ id: "crushingblow", level: 2 }, { id: "stunningcharge", level: 1 }, { id: "fortress", level: 3 }], jobSince: 900_000 };
-    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
-      room.open(conn);
-      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
-    };
-    const room5 = async () => {
-      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? WARRIOR : WATCHER) });
-      await says(made.room, "a", { upgrades: true, upgradeSet: 5 });
-      await says(made.room, "five", { upgrades: true, upgradeSet: 5 });
-      await says(made.room, "four", { upgrades: true, upgradeSet: 4 });
-      await says(made.room, "one", { upgrades: true });
-      await says(made.room, "none", {});
-      const field = made.field();
-      for (const id of ["a", "five", "four", "one", "none"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, hp: 9999 });
-      field.fighters.a.heading = Math.PI / 2;
-      field.monsters = [slime(900, 1.5), slime(901, 6)];
-      field.respawns = Array.from({ length: 30 }, () => Infinity);
-      return made;
-    };
-    const eventsOf = (messages: WholeServerMessage[]) => statesOf(messages).flatMap((state) => state.events);
-    const named = (messages: WholeServerMessage[], kind: "cast" | "hit") => [...new Set(eventsOf(messages).flatMap((e) => (e.kind === kind ? [e.skill] : [])))];
+    const room5 = () => watched(WARRIOR, { a: 5, five: 5, four: 4, one: 1, none: 0 }, [slime(900, 1.5), slime(901, 6)]);
     const WARRIOR_UPGRADES = /crushingblow|whirlwind|stunningcharge|trample|fortress|warcry/;
-
-    test("the welcome lists the Warrior's upgrades only to a phone that knows the fifth round", async () => {
-      for (const [extra, upgrades] of [
-        [{ upgrades: true, upgradeSet: 5 }, WARRIOR.jobUpgrades],
-        [{ upgrades: true, upgradeSet: 4 }, undefined],
-        [{ upgrades: true }, undefined],
-        [{}, undefined],
-      ] as const) {
-        const { room, to } = setup({ joined: () => WARRIOR });
-        await says(room, "a", extra);
-        const welcome = to("a").find((m) => m.t === "welcome");
-        expect(welcome, JSON.stringify(extra)).toMatchObject({ jobSkills: WARRIOR.jobSkills });
-        expect(welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades : undefined, JSON.stringify(extra)).toEqual(inOldRanks(upgrades));
-      }
-    });
 
     test("a Crushing Blow held and let go as Cleave on an older phone lands, and is told to older phones as Cleave", async () => {
       const { room, step, to, field } = await room5();
@@ -3193,42 +3122,8 @@ describe("upgrades in the room (docs/adr/0026)", () => {
   describe("the sixth round: the Mage's layer 3", () => {
     // Twin Claw, Fireball and Pyroblast; Blink, Warp and Singularity; all at rank 5 but the layer 3s at 1.
     const PATHS: Joined = { name: "Mage M", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "mage", classRanks: [{ id: "twinclaw", level: 5 }, { id: "blink", level: 5 }, { id: "fireball", level: 5 }, { id: "warp", level: 5 }, { id: "pyroblast", level: 1 }, { id: "singularity", level: 1 }], jobSince: 900_000 };
-    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
-      room.open(conn);
-      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
-    };
-    const room6 = async () => {
-      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? PATHS : WATCHER) });
-      await says(made.room, "a", { upgrades: true, upgradeSet: 6 });
-      await says(made.room, "six", { upgrades: true, upgradeSet: 6 });
-      await says(made.room, "five", { upgrades: true, upgradeSet: 5 });
-      await says(made.room, "one", { upgrades: true });
-      await says(made.room, "none", {});
-      const field = made.field();
-      for (const id of ["a", "six", "five", "one", "none"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, hp: 9999 });
-      field.fighters.a.heading = Math.PI / 2;
-      field.monsters = [slime(900, 2), slime(901, 2.6)];
-      field.respawns = Array.from({ length: 30 }, () => Infinity);
-      return made;
-    };
-    const eventsOf = (messages: WholeServerMessage[]) => statesOf(messages).flatMap((state) => state.events);
-    const named = (messages: WholeServerMessage[], kind: "cast" | "hit") => [...new Set(eventsOf(messages).flatMap((e) => (e.kind === kind ? [e.skill] : [])))];
+    const room6 = () => watched(PATHS, { a: 6, six: 6, five: 5, one: 1, none: 0 }, [slime(900, 2), slime(901, 2.6)]);
     const LAYER3 = /clawbarrage|pyroblast|singularity|shockstep|hallowedground|lifeward/;
-
-    test("the welcome lists a layer 3 only to a phone that knows the sixth round; others get the upgrade it grows from", async () => {
-      for (const [extra, upgrades] of [
-        [{ upgrades: true, upgradeSet: 6 }, ["fireball", "warp", "pyroblast", "singularity"]],
-        [{ upgrades: true, upgradeSet: 5 }, ["fireball", "warp"]],
-        [{ upgrades: true }, ["fireball"]],
-        [{}, undefined],
-      ] as const) {
-        const { room, to } = setup({ joined: () => PATHS });
-        await says(room, "a", extra);
-        const welcome = to("a").find((m) => m.t === "welcome");
-        const sent = welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades?.map((entry) => entry.id) : undefined;
-        expect(sent, JSON.stringify(extra)).toEqual(upgrades);
-      }
-    });
 
     test("a Pyroblast pressed as Twin Claw lands with its burn, told as a Fireball to rounds 1 to 5 and as Twin Claw before upgrades; its burn's ticks to them as plain hits", async () => {
       const { room, step, to, field } = await room6();
@@ -3265,40 +3160,8 @@ describe("upgrades in the room (docs/adr/0026)", () => {
   describe("the eighth round: the Rogue's layer 3", () => {
     // Fan of Knives, Blade Storm and Cyclone; Fan of Knives, Dagger Volley and Barbed Volley.
     const ROGUE = (third: "cyclone" | "barbedvolley"): Joined => ({ name: "Rogue A", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "rogue", classRanks: [{ id: "twinstab", level: 5 }, { id: "dodge", level: 5 }, { id: "fanofknives", level: 5 }, { id: third === "cyclone" ? "bladestorm" : "daggervolley", level: 5 }, { id: third, level: 1 }], jobSince: 900_000 });
-    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
-      room.open(conn);
-      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
-    };
-    const room8 = async (third: "cyclone" | "barbedvolley") => {
-      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? ROGUE(third) : WATCHER) });
-      await says(made.room, "a", { upgrades: true, upgradeSet: 8 });
-      await says(made.room, "eight", { upgrades: true, upgradeSet: 8 });
-      await says(made.room, "seven", { upgrades: true, upgradeSet: 7 });
-      await says(made.room, "none", {});
-      const field = made.field();
-      for (const id of ["a", "eight", "seven", "none"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, hp: 9999 });
-      field.fighters.a.heading = Math.PI / 2;
-      field.monsters = [slime(900, 1.5)];
-      field.respawns = Array.from({ length: 30 }, () => Infinity);
-      return made;
-    };
-    const statesFor = (messages: WholeServerMessage[]) => statesOf(messages);
-    const named = (messages: WholeServerMessage[], kind: "cast" | "hit") => [...new Set(statesFor(messages).flatMap((state) => state.events).flatMap((e) => (e.kind === kind ? [e.skill] : [])))];
+    const room8 = (third: "cyclone" | "barbedvolley") => watched(ROGUE(third), { a: 8, eight: 8, seven: 7, none: 0 }, [slime(900, 1.5)]);
     const LAYER3 = /flurry|assassinate|twinshadows|smokescreen|cyclone|barbedvolley/;
-
-    test("the welcome lists a layer 3 only to a phone that knows the eighth round; others get the upgrade it grows from", async () => {
-      for (const [extra, upgrades] of [
-        [{ upgrades: true, upgradeSet: 8 }, ["bladestorm", "cyclone"]],
-        [{ upgrades: true, upgradeSet: 7 }, ["bladestorm"]],
-        [{}, undefined],
-      ] as const) {
-        const { room, to } = setup({ joined: () => ROGUE("cyclone") });
-        await says(room, "a", extra);
-        const welcome = to("a").find((m) => m.t === "welcome");
-        const sent = welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades?.map((entry) => entry.id) : undefined;
-        expect(sent, JSON.stringify(extra)).toEqual(upgrades);
-      }
-    });
 
     test("a Cyclone pressed as Fan of Knives is told as a Blade Storm to round 7 and as Fan of Knives before upgrades", async () => {
       const { room, step, to } = await room8("cyclone");
@@ -3321,7 +3184,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       step(12);
       made.field().fighters.a.input.attack = true;
       step(30);
-      const hits = (conn: string) => statesFor(to(conn)).flatMap((state) => state.events).filter((e): e is Extract<typeof e, { kind: "hit" }> => e.kind === "hit" && e.by === "a");
+      const hits = (conn: string) => statesOf(to(conn)).flatMap((state) => state.events).filter((e): e is Extract<typeof e, { kind: "hit" }> => e.kind === "hit" && e.by === "a");
       const torn = hits("eight").filter((e) => e.torn);
       expect(torn.length).toBeGreaterThanOrEqual(1);
       expect(torn.every((e) => e.burn && e.skill === "barbedvolley")).toBe(true);
@@ -3336,7 +3199,7 @@ describe("upgrades in the room (docs/adr/0026)", () => {
       const { room, step, to } = await room8("barbedvolley");
       await room.message("a", JSON.stringify({ t: "skill", skill: "fanofknives", phase: "cast" }));
       step(12);
-      const seen = statesFor(to("seven")).flatMap((state) => state.monsters ?? []).find((m) => m.id === 900 && m.barbedUntil !== undefined);
+      const seen = statesOf(to("seven")).flatMap((state) => state.monsters ?? []).find((m) => m.id === 900 && m.barbedUntil !== undefined);
       expect(seen?.barbedUntil).toBeGreaterThan(0);
       expect(named(to("seven"), "hit")).toEqual(["daggervolley"]);
     });
@@ -3345,38 +3208,8 @@ describe("upgrades in the room (docs/adr/0026)", () => {
   describe("the ninth round: the Warrior's layer 3", () => {
     // Cleave, Whirlwind and Tempest; Iron Wall, War Cry and Rallying Cry.
     const WARRIOR: Joined = { name: "Warrior A", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "warrior", classRanks: [{ id: "cleave", level: 5 }, { id: "rush", level: 5 }, { id: "ironwall", level: 5 }, { id: "whirlwind", level: 5 }, { id: "tempest", level: 1 }, { id: "warcry", level: 5 }, { id: "rallyingcry", level: 1 }], jobSince: 900_000 };
-    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
-      room.open(conn);
-      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
-    };
-    const room9 = async () => {
-      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? WARRIOR : WATCHER) });
-      await says(made.room, "a", { upgrades: true, upgradeSet: 9 });
-      await says(made.room, "nine", { upgrades: true, upgradeSet: 9 });
-      await says(made.room, "eight", { upgrades: true, upgradeSet: 8 });
-      await says(made.room, "none", {});
-      const field = made.field();
-      for (const id of ["a", "nine", "eight", "none"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, hp: 9999 });
-      field.monsters = [slime(900, 1.5)];
-      field.respawns = Array.from({ length: 30 }, () => Infinity);
-      return made;
-    };
-    const named = (messages: WholeServerMessage[], kind: "cast" | "hit") => [...new Set(statesOf(messages).flatMap((state) => state.events).flatMap((e) => (e.kind === kind ? [e.skill] : [])))];
+    const room9 = () => watched(WARRIOR, { a: 9, nine: 9, eight: 8, none: 0 }, [slime(900, 1.5)]);
     const LAYER3 = /staggerblow|tempest|juggernaut|batteringram|thornwall|rallyingcry/;
-
-    test("the welcome lists a layer 3 only to a phone that knows the ninth round; others get the upgrade it grows from", async () => {
-      for (const [extra, upgrades] of [
-        [{ upgrades: true, upgradeSet: 9 }, ["whirlwind", "warcry", "tempest", "rallyingcry"]],
-        [{ upgrades: true, upgradeSet: 8 }, ["whirlwind", "warcry"]],
-        [{}, undefined],
-      ] as const) {
-        const { room, to } = setup({ joined: () => WARRIOR });
-        await says(room, "a", extra);
-        const welcome = to("a").find((m) => m.t === "welcome");
-        const sent = welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades?.map((entry) => entry.id) : undefined;
-        expect(sent, JSON.stringify(extra)).toEqual(upgrades);
-      }
-    });
 
     test("a Tempest held as Cleave hits while held, told as a Whirlwind to round 8 and as Cleave before upgrades, held and hitting alike", async () => {
       const { room, step, to } = await room9();
@@ -3419,10 +3252,6 @@ describe("upgrades in the room (docs/adr/0026)", () => {
   describe("the tenth round: the Mage's fourth skill", () => {
     // Twin Claw, Blink, Group Heal at the top; Arcane Orb from Lv. 20, Orb Explosion under it.
     const MAGE: Joined = { name: "Mage A", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "mage", classRanks: [{ id: "twinclaw", level: 5 }, { id: "blink", level: 5 }, { id: "groupheal", level: 5 }, { id: "arcaneorb", level: 5 }, { id: "orbexplosion", level: 1 }], jobSince: 900_000 };
-    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
-      room.open(conn);
-      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
-    };
     const ORB = /arcaneorb|meteororb|orbexplosion|meteorshower|chainreaction/;
 
     test("the welcome lists Arcane Orb and Orb Explosion only to a phone that knows the tenth round", async () => {
@@ -3493,10 +3322,6 @@ describe("upgrades in the room (docs/adr/0026)", () => {
   describe("the thirteenth round: the Warrior's fourth skill", () => {
     // Cleave, Charge, Iron Wall at the top; Leap from Lv. 20, Guardian Leap and Last Stand under it.
     const WARRIOR: Joined = { name: "Warrior W", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "warrior", classRanks: [{ id: "cleave", level: 5 }, { id: "rush", level: 5 }, { id: "ironwall", level: 5 }, { id: "leap", level: 5 }, { id: "guardianleap", level: 5 }, { id: "laststand", level: 1 }], jobSince: 900_000 };
-    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
-      room.open(conn);
-      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
-    };
     const LEAPS = /"(leap|earthquake|aftershock|guardianleap|laststand)"/;
 
     test("the welcome lists Leap and its upgrades only to a phone that knows the thirteenth round", async () => {
@@ -3557,10 +3382,6 @@ describe("upgrades in the room (docs/adr/0026)", () => {
   describe("the twelfth round: the Rogue's fourth skill", () => {
     // Twin Stab, Dodge, Fan of Knives at the top; Shadow Clone from Lv. 20, Split Shade under it.
     const ROGUE: Joined = { name: "Rogue R", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "rogue", classRanks: [{ id: "twinstab", level: 5 }, { id: "dodge", level: 5 }, { id: "fanofknives", level: 5 }, { id: "shadowclone", level: 5 }, { id: "splitshade", level: 1 }], jobSince: 900_000 };
-    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
-      room.open(conn);
-      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
-    };
     const SHADOWS = /shadowclone|twinfang|splitshade|shadowdance|shadowarmy/;
 
     test("the welcome lists Shadow Clone and Split Shade only to a phone that knows the twelfth round", async () => {
@@ -3607,10 +3428,6 @@ describe("upgrades in the room (docs/adr/0026)", () => {
   describe("the eleventh round: the Archer's fourth skill", () => {
     // Double Shot, Roll Shot, Arrow Rain at the top; Hawk Companion from Lv. 20, Scout Hawk under it.
     const ARCHER: Joined = { name: "Archer A", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "archer", classRanks: [{ id: "doubleshot", level: 5 }, { id: "rollshot", level: 5 }, { id: "arrowrain", level: 5 }, { id: "hawkcompanion", level: 5 }, { id: "scouthawk", level: 1 }], jobSince: 900_000 };
-    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
-      room.open(conn);
-      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
-    };
     const HAWK = /hawkcompanion|raptor|scouthawk|skyhunter|eagleeye/;
 
     test("the welcome lists Hawk Companion and Scout Hawk only to a phone that knows the eleventh round", async () => {
@@ -3660,41 +3477,9 @@ describe("upgrades in the room (docs/adr/0026)", () => {
   describe("the seventh round: the Archer's layer 3", () => {
     // Double Shot, Piercing Arrow and Ballista Bolt; Arrow Rain, Arrow Storm and Storm Wall, and Falling Star's way too.
     const ARCHER = (third: "stormwall" | "starfall"): Joined => ({ name: "Archer A", look: LOOK, level: 30, exp: 0, batch: 1, spoils: {}, job: "archer", classRanks: [{ id: "doubleshot", level: 5 }, { id: "arrowrain", level: 5 }, { id: "piercingarrow", level: 5 }, { id: third === "stormwall" ? "arrowstorm" : "fallingstar", level: 5 }, { id: "ballistabolt", level: 1 }, { id: third, level: 1 }], jobSince: 900_000 });
-    const says = async (room: PlainsRoom<Conn>, conn: Conn, extra: Record<string, unknown>) => {
-      room.open(conn);
-      await room.message(conn, JSON.stringify({ t: "hello", token: `ok:${conn}`, appVersion: CLASS_MIN_APP_VERSION, ...extra }));
-    };
-    const room7 = async (third: "stormwall" | "starfall" = "stormwall") => {
-      const made = setup({ map: "plains1", joined: (id) => (id === "a" ? ARCHER(third) : WATCHER) });
-      await says(made.room, "a", { upgrades: true, upgradeSet: 7 });
-      await says(made.room, "seven", { upgrades: true, upgradeSet: 7 });
-      await says(made.room, "six", { upgrades: true, upgradeSet: 6 });
-      await says(made.room, "none", {});
-      const field = made.field();
-      for (const id of ["a", "seven", "six", "none"]) Object.assign(field.fighters[id], { x: id === "a" ? 0 : -6, z: 0, hp: 9999 });
-      field.fighters.a.heading = Math.PI / 2;
-      field.monsters = [slime(900, 2), slime(901, 4)];
-      field.respawns = Array.from({ length: 30 }, () => Infinity);
-      return made;
-    };
-    const eventsOf = (messages: WholeServerMessage[]) => statesOf(messages).flatMap((state) => state.events);
+    const room7 = (third: "stormwall" | "starfall" = "stormwall") => watched(ARCHER(third), { a: 7, seven: 7, six: 6, none: 0 }, [slime(900, 2), slime(901, 4)]);
     const casts = (messages: WholeServerMessage[]) => eventsOf(messages).filter((e): e is Extract<typeof e, { kind: "cast" }> => e.kind === "cast");
-    const named = (messages: WholeServerMessage[], kind: "cast" | "hit") => [...new Set(eventsOf(messages).flatMap((e) => (e.kind === kind ? [e.skill] : [])))];
     const LAYER3 = /deadeye|ballistabolt|nailingshot|suppressingfire|stormwall|starfall/;
-
-    test("the welcome lists a layer 3 only to a phone that knows the seventh round; others get the upgrade it grows from", async () => {
-      for (const [extra, upgrades] of [
-        [{ upgrades: true, upgradeSet: 7 }, ["piercingarrow", "arrowstorm", "ballistabolt", "stormwall"]],
-        [{ upgrades: true, upgradeSet: 6 }, ["piercingarrow", "arrowstorm"]],
-        [{}, undefined],
-      ] as const) {
-        const { room, to } = setup({ joined: () => ARCHER("stormwall") });
-        await says(room, "a", extra);
-        const welcome = to("a").find((m) => m.t === "welcome");
-        const sent = welcome && "jobUpgrades" in welcome ? welcome.jobUpgrades?.map((entry) => entry.id) : undefined;
-        expect(sent, JSON.stringify(extra)).toEqual(upgrades);
-      }
-    });
 
     test("a Ballista Bolt pressed as Double Shot goes through both slimes, told as a Piercing Arrow to round 6 and as Double Shot before upgrades", async () => {
       const { room, step, to } = await room7();

@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
   addFighter,
-  advance,
   arrivalSpot,
   HUNTING_MAPS,
   inBounds,
@@ -16,22 +15,13 @@ import {
   questsOn,
   recommendedLabel,
   removeFighter,
-  STEP_MS,
   tooLowFor,
   walksInAtAnyLevel,
-  type Field,
-  type FieldEvent,
 } from "./plains";
 import { DANIEL_KIM, isDungeonPlace, PORTALS } from "./world";
+import { START, stepTo } from "../test/plainsField";
 
-const START = 50_000;
 const BACK = "ruins2" as const;
-
-const stepTo = (field: Field, until: number) => {
-  const events: FieldEvent[] = [];
-  while (field.now + STEP_MS <= until) events.push(...advance(field, field.now + STEP_MS));
-  return events;
-};
 
 const outpostWith = (people: number, level = 30) => {
   const field = newField("outpost", START, 3);

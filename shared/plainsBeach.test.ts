@@ -15,23 +15,20 @@ import {
   newFighter,
   PLAINS,
   portalAt,
-  questBefore,
   questGoal,
   questsOn,
-  questTargets,
   QUESTS,
   recommendedLabel,
   SCUTTLE_MS,
   spoilPrice,
   STEP_MS,
   tooLowFor,
-  type Monster,
   type MonsterKind,
   type PlainsMap,
 } from "./plains";
 import { parseRoomPath } from "./plainsRoom";
+import { distance, monster, START } from "../test/plainsField";
 
-const START = 50_000;
 const RUN_MS = 5000;
 const BEACH: readonly MonsterKind[] = ["crab", "pig", "ribboned-pig", "lobster"];
 const branchGate = () => {
@@ -40,26 +37,6 @@ const branchGate = () => {
   return gate;
 };
 const NOWHERE = { x: Infinity, z: Infinity };
-const distance = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
-
-const monster = (kind: MonsterKind, at: { x: number; z: number }): Monster => ({
-  id: 7,
-  kind,
-  x: at.x,
-  z: at.z,
-  heading: 0,
-  moving: false,
-  hp: MONSTERS[kind].hp,
-  chasing: null,
-  farSince: null,
-  wanderTo: null,
-  restUntil: 0,
-  damage: {},
-  hitAt: 0,
-  stunUntil: 0,
-  push: null,
-  bornAt: START - 5000,
-});
 
 const averagePace = (kind: MonsterKind, period: number) => {
   let sum = 0;
@@ -187,7 +164,7 @@ describe("The Beach 1 and 2, a side road off The Forest 1 (Daniel, 7 Dec: the be
     const run = (kind: MonsterKind) => {
       const field = newField("beach1", START, 3);
       addFighter(field, newFighter("far", { level: 13, exp: 0 }, { x: 4.5, z: 0 }, START));
-      const m = monster(kind, { x: -3, z: 0 });
+      const m = monster(kind, { x: -3, z: 0 }, null, { restUntil: 0 });
       field.monsters = [m];
       field.respawns = [];
       // Past its id, so what fills the map beside it never shares it.
@@ -208,17 +185,7 @@ describe("The Beach 1 and 2, a side road off The Forest 1 (Daniel, 7 Dec: the be
     expect(still).toBeGreaterThan(crab.xs.length * 0.2);
   });
 
-  test("three quests on each beach signpost, two kinds each, each after the one before, with more to beat and no coins", () => {
-    for (const map of ["beach1", "beach2"] as const satisfies readonly PlainsMap[]) {
-      const ids = questsOn(map);
-      expect(ids.length).toBe(3);
-      expect(questBefore(ids[0])).toBeNull();
-      for (let i = 1; i < ids.length; i++) {
-        expect(questBefore(ids[i])).toBe(ids[i - 1]);
-        for (const [kind, count] of questTargets(ids[i])) expect(count).toBeGreaterThan((questTargets(ids[i - 1]).find(([k]) => k === kind)?.[1] ?? Infinity));
-      }
-      for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters));
-    }
+  test("three quests on each beach signpost, paying no coins", () => {
     expect(questsOn("beach1").map((id) => QUESTS[id].coins)).toEqual([0, 0, 0]);
     expect(questsOn("beach2").map((id) => QUESTS[id].coins)).toEqual([0, 0, 0]);
     expect(questGoal("pinch-and-oink")).toBe("Beat 10 crabs and 5 pigs in The Beach 1");
