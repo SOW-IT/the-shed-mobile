@@ -7,6 +7,7 @@
 // here is pure: a step takes a state and returns the next, so the tests can
 // replay a run.
 
+import { evenFall } from "./evenFall";
 import { CHASE_PREVIEWS, isChasePreview, type ChasePreview } from "./previewNames";
 import { LOOK_VERSION, type Look } from "../../../shared/world";
 import { between, random } from "./random";
@@ -834,7 +835,7 @@ const stepOnce = (state: ChaseState, dt: number): ChaseState => {
   let vy = state.vy;
   if (y > 0 || vy > 0) {
     vy -= CHASE.gravity * dt;
-    y += vy * dt;
+    y += (vy - evenFall(CHASE.gravity, dt)) * dt;
     if (y <= 0) {
       y = 0;
       vy = 0;
