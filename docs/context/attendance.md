@@ -59,7 +59,9 @@ _Avoid_: guest (alone), temporary member, Visitor
 **Member profile**:
 One person's page: what they have come to and led, across the whole of their
 time at SOW, whatever their Role was then. It is the Member, seen over time,
-and never a second record.
+and never a second record. Any Leader can see it, and so can the person, without
+Other Information or how regular Insights calls them. See
+[ADR 0028](../adr/0028-accounts-belong-to-a-member.md).
 _Avoid_: staff profile (that's one staff year, in [Org](./org.md)), account,
 member page
 

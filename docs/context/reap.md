@@ -19,8 +19,15 @@ The department that writes and publishes Studies, chosen as a
 [Team job](./org.md#structure).
 _Avoid_: HR (which is a whole division), authors
 
+**Part**:
+One sitting's worth of a Study. A Study has one or more, and a REAP meeting
+covers one.
+_Avoid_: session, week, chapter, lesson
+
 **REAP group**:
-The people who read a Study together, started by any Leader. Separate from a
+The people who read a Study together, started by any Leader, at one
+Campus or none. It can go on to another Study, and once a group leader **ends**
+it, it can only be read. Separate from a
 [Devotional group](./devotionals.md), which shares private daily reading.
 _Avoid_: small group, cell, REAP (alone), class
 
@@ -29,7 +36,8 @@ A Leader who runs a REAP group. A group can have more than one.
 _Avoid_: host, owner, facilitator
 
 **REAP meeting**:
-One gathering of a REAP group, with who came. It counts on a Member's profile
+One gathering of a REAP group, with who came, ticked off by a group leader. It
+isn't on the [Calendar](./calendar.md). It counts on a Member's profile
 and never in Insights, so it makes nobody a Regular.
 _Avoid_: session, event, weekly
 
