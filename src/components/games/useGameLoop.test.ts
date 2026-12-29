@@ -22,7 +22,7 @@ const after = <S extends { over: boolean }>(start: () => S, step: (state: S, dt:
 
 const games: Record<string, (fps: number) => number> = {
   "Mystic Man's run": after(() => newRunner(800, SEED), stepRunner, 1.5, (run) => run.distance),
-  "Flap's rise": after(() => flap(newFlappy(400, 800, SEED)), stepFlappy, 0.4, (run) => run.y),
+  "Flap's rise": after(() => flap(newFlappy(400, 800, SEED)), stepFlappy, 0.4, (run) => 336 - run.y),
   "Hop's climb": after(() => newHop(400, 800, SEED), stepHop, 0.4, (run) => run.score),
   "Swoop's glide": after(() => newGlider(SEED), stepGlider, 5, (run) => run.x),
   "Garden Dash's run": after(() => newChase(SEED), autoStepTo(1_000_000), 20, (run) => run.distance),

@@ -61,7 +61,7 @@ export default function E2eAuthScreen() {
         }
       }
       if (asked.current === link && navigation.isFocused()) router.replace("/");
-    });
+    }).catch((e: unknown) => console.warn("[e2e-auth] link failed", e));
   }, [email, secret, signout, table, signIn, signOut, router, navigation]);
 
   // The smoke run waits for this to go (scripts/lib/legacySmoke.mjs): the

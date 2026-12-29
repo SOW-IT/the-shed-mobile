@@ -13,3 +13,4 @@ const pacer = newFramePacer((flush, screens) => scheduleOnUI(askScreen, flush, s
 
 export const nextFrame = pacer.next;
 export const dropFrame = pacer.drop;
+export const startFreshPace = pacer.startFresh;

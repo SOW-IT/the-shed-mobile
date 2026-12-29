@@ -33,6 +33,26 @@ describe("frames paced by the screen", () => {
     }
   });
 
+  it("starts fresh for a new game while something else still draws", () => {
+    let now = 0;
+    const asks: { flush: () => void; screens: number }[] = [];
+    const pacer = newFramePacer((flush, screens) => asks.push({ flush, screens }), () => now);
+    const loop = () => void pacer.next(loop);
+    pacer.next(loop);
+    const play = (ms: number) => {
+      for (const until = now + ms; now < until; ) {
+        const ask = asks.shift();
+        now += ask?.screens === 2 ? 1000 / 60 : 14;
+        ask?.flush();
+      }
+    };
+    play(1000);
+    expect(asks[0].screens).toBe(2);
+    pacer.startFresh();
+    asks.shift()?.flush();
+    expect(asks[0].screens).toBe(1);
+  });
+
   it("stops asking once nothing waits, and starts again when something does", () => {
     const { pacer, asks, frame } = screen();
     pacer.next(() => {});
@@ -115,6 +135,12 @@ describe("a steady 60 when 120 is out of reach", () => {
     expect(quick.asked.slice(-300)).not.toContain(2);
     const again = waits(keeper, 14, 6000, quick.at).asked;
     expect(again.lastIndexOf(1)).toBeGreaterThan(again.indexOf(2));
+  });
+
+  it("keeps trying less often when frames shown at a steady 60 come just before a try", () => {
+    const keeper = newPaceKeeper();
+    const { asked } = waits(keeper, 15, 60_000);
+    expect(asked.filter((screens, n) => screens === 1 && asked[n - 1] === 2).length).toBeLessThanOrEqual(4);
   });
 
   it("doesn't count time spent in the background or with nothing to draw", () => {

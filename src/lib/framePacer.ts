@@ -14,6 +14,7 @@ export const newPaceKeeper = () => {
   let total = 0;
   let restMs = FIRST_REST_MS;
   let steadyUntil = 0;
+  let wasSteady = false;
   let last: number | null = null;
   const startWindow = () => {
     gaps = 0;
@@ -30,6 +31,11 @@ export const newPaceKeeper = () => {
       const gap = last === null ? null : at - last;
       last = at;
       const steady = at < steadyUntil;
+      if (wasSteady !== steady) {
+        wasSteady = steady;
+        startWindow();
+        return steady ? 2 : 1;
+      }
       const wait = steady ? 2 : 1;
       if (gap === null || gap > IDLE_GAP_MS) {
         startWindow();
@@ -61,7 +67,7 @@ export const newFramePacer = (askScreen: (flush: () => void, screens: 1 | 2) => 
   let asked = false;
   let waiting = new Map<number, Frame>();
   let due = new Map<number, Frame>();
-  const pace = newPaceKeeper();
+  let pace = newPaceKeeper();
   const ask = (screens: 1 | 2) => {
     asked = true;
     askScreen(flush, screens);
@@ -90,6 +96,9 @@ export const newFramePacer = (askScreen: (flush: () => void, screens: 1 | 2) => 
       waiting.set(lastId, run);
       if (!asked) ask(1);
       return lastId;
+    },
+    startFresh: () => {
+      pace = newPaceKeeper();
     },
     drop: (id: number) => {
       waiting.delete(id);
