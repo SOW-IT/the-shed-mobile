@@ -10,7 +10,9 @@ meetings and what people write in them. Who someone is comes from
 
 **Study**:
 Written material for a REAP group to work through: Bible passages, text and
-questions. Each has tags, such as a topic or apologetics.
+questions, or attached PDFs. Its tags, such as a topic or apologetics, come from
+a list the Study team keeps. Any Leader can browse Studies; a Member sees only
+their REAP groups'.
 _Avoid_: REAP study (alone, which could mean the group or the meeting), module,
 resource, lesson
 
@@ -18,6 +20,12 @@ resource, lesson
 The department that writes and publishes Studies, chosen as a
 [Team job](./org.md#structure).
 _Avoid_: HR (which is a whole division), authors
+
+**Draft** / **Published** / **Retired**:
+Only a published Study can be picked by a REAP group. A retired one can't be
+picked any more, and groups already using it keep it. An edit to a published
+Study reaches every group at once.
+_Avoid_: archived, deleted, version
 
 **Part**:
 One sitting's worth of a Study. A Study has one or more, and a REAP meeting
