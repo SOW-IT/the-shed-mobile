@@ -878,7 +878,7 @@
         "src/components/games/{GamesMenu,CoinCounter}.tsx",
         "src/hooks/useNoSwipeBack.ts",
         "src/hooks/useWorldOnline.ts",
-        "src/lib/{frameRate,shareFrameRates}.ts",
+        "src/lib/{framePacer,frameRate,nextFrame,nextFrame.ios,shareFrameRates}.ts",
         "src/world/**",
         "src/worldColours.ts"
       ],
@@ -1017,6 +1017,24 @@
         "devotional-invite",
         "passage-multi",
         "passage-picker-close"
+      ]
+    },
+    "studies": {
+      "files": [
+        "convex/{studies,studyData}.ts",
+        "shared/studies.ts",
+        "src/app/(tabs)/reap.tsx",
+        "src/app/reap/**",
+        "src/components/studies/**",
+        "src/lib/newId.ts"
+      ],
+      "routes": [
+        "/reap",
+        "/reap/edit/{studyId}",
+        "/reap/study/{studyId}"
+      ],
+      "checks": [
+        "studies"
       ]
     },
     "schedules": {

@@ -7,6 +7,7 @@ import type { Hole } from "../../../shared/golf/physics";
 import type { Vec3 } from "../camera";
 import { GolfButton } from "./GolfButton";
 import { orbitCamera, shownThrough, type Room } from "./golfCamera";
+import { dropFrame, nextFrame } from "@/lib/nextFrame";
 
 type Size = { width: number; height: number };
 type Pt = { x: number; y: number };
@@ -49,23 +50,23 @@ export const useGolfView = ({ hole, ball, size, top, bottom, on, aiming, onPull,
   const settle = () => {
     if (!due.current) return;
     const { act, frame } = due.current;
-    cancelAnimationFrame(frame);
+    dropFrame(frame);
     due.current = null;
     act();
   };
   const drop = () => {
-    if (due.current) cancelAnimationFrame(due.current.frame);
+    if (due.current) dropFrame(due.current.frame);
     due.current = null;
   };
   const settling = useLatest(settle);
   const later = (act: () => void) => {
-    due.current = { act, frame: due.current?.frame ?? requestAnimationFrame(() => settling.current()) };
+    due.current = { act, frame: due.current?.frame ?? nextFrame(() => settling.current()) };
   };
 
   useEffect(
     () => () => {
-      cancelAnimationFrame(gliding.current);
-      if (due.current) cancelAnimationFrame(due.current.frame);
+      dropFrame(gliding.current);
+      if (due.current) dropFrame(due.current.frame);
     },
     []
   );
@@ -74,33 +75,33 @@ export const useGolfView = ({ hole, ball, size, top, bottom, on, aiming, onPull,
   const place = (next: Look, to: Pt) => setView(pinned(next, ballIn(next), to));
 
   const hold = (on: boolean) => {
-    if (on) cancelAnimationFrame(gliding.current);
+    if (on) dropFrame(gliding.current);
     handling.current = on;
   };
 
   const coast = (from: Look, to: Pt, vx: number, vy: number, began: number) => {
-    cancelAnimationFrame(gliding.current);
+    dropFrame(gliding.current);
     const step = (time: number) => {
       const age = Math.max(0, time - began);
       const gone = COAST_MS * (1 - Math.exp(-age / COAST_MS));
       placing.current.place(draggedBy(from, vx * gone, vy * gone), to);
-      if (age < COAST_MS * 5) gliding.current = requestAnimationFrame(step);
+      if (age < COAST_MS * 5) gliding.current = nextFrame(step);
     };
-    gliding.current = requestAnimationFrame(step);
+    gliding.current = nextFrame(step);
   };
   const placing = useLatest({ place, hold, later, settle, drop, coast });
 
   const glide = (to: Look, around?: Pt) => {
-    cancelAnimationFrame(gliding.current);
+    dropFrame(gliding.current);
     const from = view;
     const began = performance.now();
     const step = (time: number) => {
       const share = Math.min(1, Math.max(0, (time - began) / GLIDE_MS));
       const now = between(from, to, 1 - (1 - share) ** 3);
       setView(around ? pinned(now, ballIn(now), around) : now);
-      if (share < 1) gliding.current = requestAnimationFrame(step);
+      if (share < 1) gliding.current = nextFrame(step);
     };
-    gliding.current = requestAnimationFrame(step);
+    gliding.current = nextFrame(step);
   };
 
   const [responder] = useState(() => {
@@ -204,7 +205,7 @@ export const useGolfView = ({ hole, ball, size, top, bottom, on, aiming, onPull,
     cam,
     touch: responder.panHandlers,
     openAt: (start: { hole: Hole; ball: Vec3 } | null) => {
-      cancelAnimationFrame(gliding.current);
+      dropFrame(gliding.current);
       setView(start && room.width > 0 ? openOn(orbitCamera(start.hole, room, FIT.turn, FIT.tilt).project(start.ball), size) : FIT);
     },
     settle,

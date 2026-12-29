@@ -1,0 +1,44 @@
+appId: au.org.sow.theshed
+---
+- openLink: "theshedmobile://reap/study/${STUDY_ID}"
+- extendedWaitUntil:
+    visible: "What does it mean to remain in the vine\\?"
+    timeout: 60000
+- takeScreenshot: "${OUT}/studies-reader"
+- tapOn: "Edit"
+- extendedWaitUntil:
+    visible:
+      id: study-title
+    timeout: 20000
+- takeScreenshot: "${OUT}/studies-editor"
+- tapOn: "Preview"
+- assertVisible: "Two weeks on the vine and the branches."
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Retire"
+    timeout: 15000
+- openLink: "theshedmobile://reap"
+- extendedWaitUntil:
+    visible: "New study"
+    timeout: 20000
+- tapOn: "Tags"
+- extendedWaitUntil:
+    visible:
+      id: study-tag-name
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: "${OUT}/studies-tags"
+- tapOn: "Remove"
+- extendedWaitUntil:
+    visible: "Remove Sweep Gospels\\?"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: "${OUT}/studies-remove-tag"
+- tapOn:
+    text: "Cancel"
+- waitForAnimationToEnd
+- tapOn:
+    id: sheet-close
+- extendedWaitUntil:
+    visible: "New study"
+    timeout: 10000

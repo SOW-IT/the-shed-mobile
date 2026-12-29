@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { dropFrame, nextFrame } from "../lib/nextFrame";
 
 export const SAVER_FRAME_MS = 1000 / 30;
 export const AMBIENT_FRAME_MS = 1000 / 15;
@@ -50,6 +51,8 @@ export const useFrameTicks = (plan: ClockPlan, serverNow: () => number, setNow: 
   const wakeAt = plan.kind === "wake" ? plan.at : -1;
   useEffect(() => {
     if (frameMs >= 0) {
+      const next = frameMs > 0 ? requestAnimationFrame : nextFrame;
+      const drop = frameMs > 0 ? cancelAnimationFrame : dropFrame;
       let frame = 0;
       let last = 0;
       const tick = (at: number) => {
@@ -57,10 +60,10 @@ export const useFrameTicks = (plan: ClockPlan, serverNow: () => number, setNow: 
           last = at;
           setNow(serverNow());
         }
-        frame = requestAnimationFrame(tick);
+        frame = next(tick);
       };
-      frame = requestAnimationFrame(tick);
-      return () => cancelAnimationFrame(frame);
+      frame = next(tick);
+      return () => drop(frame);
     }
     if (wakeAt < 0) return;
     let id: ReturnType<typeof setTimeout>;

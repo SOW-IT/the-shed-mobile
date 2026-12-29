@@ -1,3 +1,4 @@
+import { dropFrame, nextFrame } from "@/lib/nextFrame";
 import { Btn, ConfirmDialog, FastModal } from "@/components/ui";
 import { SharpScrollView } from "@/components/ui/SharpScrollView";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -279,7 +280,7 @@ const Preview = ({ look, active, height, shot }: { look: Look; active: boolean; 
           : { heading: d.heading, s: glide.now.s, y: glide.now.y }
       );
       if (previewNeedsFrame({ glide, spin: d, target, closeUp: closeUpNow.current, now })) {
-        rafId = requestAnimationFrame(tick);
+        rafId = nextFrame(tick);
       } else {
         scheduleAuto(now);
       }
@@ -289,7 +290,7 @@ const Preview = ({ look, active, height, shot }: { look: Look; active: boolean; 
       if (rafId !== 0) return;
       clearAuto();
       prev = Date.now();
-      rafId = requestAnimationFrame(tick);
+      rafId = nextFrame(tick);
     };
 
     wakeRef.current = schedule;
@@ -297,7 +298,7 @@ const Preview = ({ look, active, height, shot }: { look: Look; active: boolean; 
 
     return () => {
       wakeRef.current = () => undefined;
-      if (rafId !== 0) cancelAnimationFrame(rafId);
+      if (rafId !== 0) dropFrame(rafId);
       clearAuto();
     };
   }, [running]);
