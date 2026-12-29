@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newFramePacer } from "./framePacer";
+import { newFramePacer, newPaceKeeper } from "./framePacer";
 
 const screen = () => {
   const asks: (() => void)[] = [];
@@ -69,5 +69,46 @@ describe("frames paced by the screen", () => {
     pacer.next(() => (ran = true));
     frame();
     expect(ran).toBe(true);
+  });
+});
+
+describe("a steady 60 when 120 is out of reach", () => {
+  const waits = (keeper: ReturnType<typeof newPaceKeeper>, gapMs: number, ms: number, from = 0) => {
+    const asked: number[] = [];
+    let at = from;
+    for (; at < from + ms; at += asked.at(-1) === 2 ? 1000 / 60 : gapMs) asked.push(keeper.screensToWait(at));
+    return { asked, at, twos: asked.filter((screens) => screens === 2).length };
+  };
+
+  it("leaves a game alone that keeps up, that holds 80 or more, or whose screen is at 60", () => {
+    for (const gap of [1000 / 120, 1000 / 90, 1000 / 60, 40]) expect(waits(newPaceKeeper(), gap, 3000).twos).toBe(0);
+  });
+
+  it("waits two screens a frame once a game can't hold 80, then tries again", () => {
+    const { asked } = waits(newPaceKeeper(), 14, 7000);
+    const first = asked.indexOf(2);
+    expect(first).toBe(30);
+    const back = asked.indexOf(1, first);
+    expect(back - first).toBeGreaterThan(290);
+    expect(asked.indexOf(2, back)).toBeGreaterThan(back);
+  });
+
+  it("tries less often while it stays slow, and forgets that once a game keeps up", () => {
+    const keeper = newPaceKeeper();
+    const slow = waits(keeper, 14, 60_000);
+    const tries = slow.asked.filter((screens, n) => screens === 1 && slow.asked[n - 1] === 2).length;
+    expect(tries).toBeLessThanOrEqual(4);
+    const quick = waits(keeper, 1000 / 120, 60_000, slow.at);
+    expect(quick.asked.slice(-300)).not.toContain(2);
+    const again = waits(keeper, 14, 6000, quick.at).asked;
+    expect(again.lastIndexOf(1)).toBeGreaterThan(again.indexOf(2));
+  });
+
+  it("doesn't count time spent in the background or with nothing to draw", () => {
+    const keeper = newPaceKeeper();
+    expect(waits(keeper, 14, 300).twos).toBe(0);
+    keeper.rest();
+    expect(waits(keeper, 14, 300, 10_000).twos).toBe(0);
+    expect(keeper.screensToWait(60_000)).toBe(1);
   });
 });

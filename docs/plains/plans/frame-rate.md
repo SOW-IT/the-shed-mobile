@@ -15,7 +15,8 @@ It shows on every screen, and **Share** sends one line for each place visited si
 - **Game takes its beat from the screen on an iPhone** (`src/lib/nextFrame.ios.ts`). React Native's own frame loop doesn't ask iOS
   for a rate, and others measured 60 on an iPhone 14 Pro with no work at all (react-native issue #60216). Reanimated's loop asks
   for 120, so each frame is asked for on the UI thread and then run on JS, one at a time. So Game can't go faster than
-  Screen, and both fall to 60 together under Reanimated's rule above. Not yet read on a real iPhone. Android and the web use React Native's loop.
+  Screen. When Game can't hold 80, it takes every second screen, a steady 60, and tries again after 5 seconds, then less often
+  (`src/lib/framePacer.ts`). Not yet read on a real iPhone. Android and the web use React Native's loop.
 - **Slowest 5%** is the frame time that one frame in twenty is slower than.
 - **Work** is how long JS is busy in a frame, from the readout's own turn in it until JS is idle. A phone can reach 120 only with
   this under 8.3 ms. When JS isn't idle before the next frame, the busy time is shared over the frames it ran through. What runs before that turn isn't counted, so restart the app after turning it on: the readout then goes first.

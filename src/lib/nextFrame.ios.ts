@@ -1,14 +1,15 @@
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import { newFramePacer } from "./framePacer";
 
-const askScreen = (flush: () => void) => {
+const askScreen = (flush: () => void, screens: 1 | 2) => {
   "worklet";
   requestAnimationFrame(() => {
-    scheduleOnRN(flush);
+    if (screens === 1) scheduleOnRN(flush);
+    else requestAnimationFrame(() => scheduleOnRN(flush));
   });
 };
 
-const pacer = newFramePacer((flush) => scheduleOnUI(askScreen, flush));
+const pacer = newFramePacer((flush, screens) => scheduleOnUI(askScreen, flush, screens));
 
 export const nextFrame = pacer.next;
 export const dropFrame = pacer.drop;

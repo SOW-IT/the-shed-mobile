@@ -6,7 +6,6 @@ import { useBatterySaver } from "../settings";
 import { useForeground } from "../useForeground";
 import { MovePreview } from "./MovePreview";
 import { PREVIEW_HEIGHT, PREVIEW_REST_MS, PREVIEW_WIDTH, previewLoopMs, stillAt, type MoveId } from "./moveTimeline";
-import { dropFrame, nextFrame } from "@/lib/nextFrame";
 
 const CLOCK_STEP_MS = 50;
 const BOX_EDGE = 2;
@@ -28,10 +27,10 @@ export const usePreviewClock = (running: boolean) => {
     let frame = 0;
     const tick = () => {
       setNow(stepped(Date.now()));
-      frame = nextFrame(tick);
+      frame = requestAnimationFrame(tick);
     };
-    frame = nextFrame(tick);
-    return () => dropFrame(frame);
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
   }, [running]);
   return now;
 };
