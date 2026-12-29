@@ -821,6 +821,12 @@ export default defineSchema({
     .index("by_groupId_and_status", ["groupId", "status"])
     .index("by_email_and_status_and_groupEndDate", ["email", "status", "groupEndDate"]),
 
+  devotionalGroupPassages: defineTable({
+    groupId: v.id("devotionalGroups"),
+    date: v.string(),
+    passage: v.string(),
+  }).index("by_groupId_and_date", ["groupId", "date"]),
+
   devotionalSharingSettings: defineTable({
     email: v.string(),
     level: devotionalSharingLevelValidator,

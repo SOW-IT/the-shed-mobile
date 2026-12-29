@@ -26,6 +26,12 @@ A named group of people with a start and end date who see each other's
 progress while it is **active**. Its owner invites and removes members.
 _Avoid_: small group, team, circle
 
+**Group passage**:
+The passage a group's owner chooses for one day of the group, for everyone in
+it to read. A member's own devotional takes it only when they say they've read
+it.
+_Avoid_: assignment, reading plan
+
 **Sharing level**:
 How much of your devotional a group sees: **Count only** (that you've done
 it), **Passage**, or **Everything** (notes and prayer too). Each group has

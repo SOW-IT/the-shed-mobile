@@ -123,6 +123,7 @@ const ON_ACCOUNT_DELETION = {
   devotionals: wiped(),
   devotionalGroups: wiped("the groups they own, with everything in them (deleteGroupData)"),
   devotionalGroupMembers: wiped(),
+  devotionalGroupPassages: none(),
   devotionalSharingSettings: wiped(),
   devotionalReminderLogs: wiped(),
 

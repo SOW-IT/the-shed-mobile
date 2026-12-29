@@ -31,7 +31,7 @@ import { photoFor } from "./photo";
 import { appUrl } from "./requests";
 
 const MEMBER_LIMIT = 200;
-const GROUP_LIMIT = 100;
+export const GROUP_LIMIT = 100;
 const INVITABLE_SCAN_LIMIT = 1000;
 const INVITABLE_RESULT_LIMIT = 60;
 const NAME_SEARCH_RESULT_LIMIT = 10;
@@ -85,7 +85,7 @@ const personalLevelOf = async (
   return setting?.level ?? null;
 };
 
-const membershipOf = (ctx: Ctx, groupId: Id<"devotionalGroups">, email: string) =>
+export const membershipOf = (ctx: Ctx, groupId: Id<"devotionalGroups">, email: string) =>
   ctx.db
     .query("devotionalGroupMembers")
     .withIndex("by_groupId_and_email", (q) => q.eq("groupId", groupId).eq("email", email))
@@ -165,6 +165,14 @@ export const deleteGroupData = async (
     for (const row of batch) {
       await ctx.db.delete("devotionalGroupMembers", row._id);
     }
+  }
+  for (;;) {
+    const passages = await ctx.db
+      .query("devotionalGroupPassages")
+      .withIndex("by_groupId_and_date", (q) => q.eq("groupId", group._id))
+      .take(MEMBER_LIMIT);
+    for (const row of passages) await ctx.db.delete("devotionalGroupPassages", row._id);
+    if (passages.length < MEMBER_LIMIT) break;
   }
   await ctx.db.delete("devotionalGroups", group._id);
   if (notifications === "now") await purgeGroupNotificationsBatch(ctx, group._id);

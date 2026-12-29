@@ -1,0 +1,61 @@
+appId: au.org.sow.theshed
+---
+- openLink: "theshedmobile://devotionals/groups/${DEVOTIONAL_GROUP_ID}"
+- extendedWaitUntil:
+    visible:
+      id: group-today-progress
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Change passage"
+    commands:
+      - tapOn: "Change passage"
+      - extendedWaitUntil:
+          visible: "Remove passage"
+          timeout: 15000
+      - waitForAnimationToEnd
+      - tapOn: "Remove passage"
+- extendedWaitUntil:
+    visible: "Choose today's passage"
+    timeout: 15000
+- tapOn: "Choose today's passage"
+- extendedWaitUntil:
+    visible: "Save passage"
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn:
+    id: devotional-passage-book
+- extendedWaitUntil:
+    visible: "Genesis"
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "Genesis"
+- extendedWaitUntil:
+    visible:
+      id: passage-chapter-1
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn:
+    id: passage-chapter-1
+- extendedWaitUntil:
+    notVisible:
+      id: passage-chapter-1
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: "${OUT}/group-passage-sheet"
+- tapOn: "Save passage"
+- extendedWaitUntil:
+    visible:
+      id: group-today-passage
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: "${OUT}/group-passage-owner"
+- tapOn: "Change passage"
+- extendedWaitUntil:
+    visible: "Remove passage"
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "Remove passage"
+- extendedWaitUntil:
+    visible: "Choose today's passage"
+    timeout: 15000
