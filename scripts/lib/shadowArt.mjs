@@ -77,8 +77,8 @@ export function installShadowArt() {
         c.translate(x(at) + wide * 0.12, y(z));
         c.scale(wide, wide * (deep / unit) * 0.62);
         const foot = c.createRadialGradient(0, 0, 0.15, 0, 0, 1);
-        foot.addColorStop(0, ink + "e0");
-        foot.addColorStop(0.5, ink + "80");
+        foot.addColorStop(0, ink + "a8");
+        foot.addColorStop(0.5, ink + "58");
         foot.addColorStop(1, ink + "00");
         c.fillStyle = foot;
         c.fillRect(-1, -1, 2, 2);
@@ -128,7 +128,7 @@ export function installShadowArt() {
         to.drawImage(image, 0, 0, image.width, rows, 0, 0, image.width, rows);
       };
       for (const to of [s, f]) {
-        draw(to, 1, 0, image.height);
+        for (let n = -2; n <= 2; n++) draw(to, 1, n * 0.055, image.height);
         for (let n = -8; n <= 8; n++) draw(to, Math.sqrt(1 - (n / 8.5) ** 2), (n / 8.5) * half * thick, Math.round(image.height * share));
       }
     }
