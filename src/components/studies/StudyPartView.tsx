@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { bibleGatewayUrl, type StudyBlock, type StudyPart } from "@shared/studies";
+import { bibleGatewayUrl } from "@shared/bible";
+import { type StudyBlock, type StudyPart } from "@shared/studies";
 import { Card, Muted, Txt } from "@/components/ui";
 import { openExternalLink } from "@/lib/openExternalLink";
 import { radius, spacing, typography, useAppTheme } from "@/theme";

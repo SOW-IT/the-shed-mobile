@@ -144,6 +144,3 @@ export const studyMatches = (study: Listed, search: string, tagId: string | null
   const text = [study.title, study.summary, ...study.tags.map((tag) => tag.name)].join(" ").toLowerCase();
   return words.every((word) => text.includes(word));
 };
-
-export const bibleGatewayUrl = (reference: string): string =>
-  `https://www.biblegateway.com/passage/?search=${encodeURIComponent(reference)}&version=ESV`;
