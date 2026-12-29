@@ -16,6 +16,7 @@ import {
   studyShape,
   studyShapeLine,
   whyNotPublish,
+  whyNotSave,
 } from "./studies";
 
 const file = (name: string) => ({ storageId: "file" as Id<"_storage">, name });
@@ -64,6 +65,17 @@ describe("a study", () => {
     expect(whyNotPublish([])).toMatch(/Add a part/);
     expect(whyNotPublish([part("a", [question("1")]), part("b", [])])).toMatch(/Part 2 has nothing/);
     expect(whyNotPublish([part("a", [question("1")]), part("b", [], { files: [file("a.pdf")] })])).toBeNull();
+  });
+
+  it("can't be emptied once groups may have it", () => {
+    expect(whyNotSave([])).toMatch(/at least one part/);
+    expect(whyNotSave([part("a", [question("1")]), part("b", [])])).toMatch(/Part 2 has nothing in it. Groups/);
+    expect(whyNotSave([part("a", [question("1")])])).toBeNull();
+  });
+
+  it("can't be longer than one saved record holds", () => {
+    const long = Array.from({ length: 40 }, (_, n): StudyBlock => ({ type: "text", id: `t${n}`, text: "\u201c".repeat(8000) }));
+    expect(() => cleanStudyParts([part("a", long)])).toThrow(/too long to save/);
   });
 
   it("says how long it is", () => {

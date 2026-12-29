@@ -35,6 +35,12 @@ const asAdmin = (fn, args) =>
     }).trim() || "null"
   );
 
+const draftNow = () => {
+  const { _id } = asAdmin("studies:library", {}).studies.find((study) => study.title.startsWith(TITLE));
+  const { title, tagIds, parts, revision } = asAdmin("studies:get", { studyId: _id });
+  return { studyId: _id, title, tagIds, parts, baseRevision: revision };
+};
+
 mkdirSync(OUT, { recursive: true });
 const failures = [];
 const expect = (what, ok) => {
@@ -124,10 +130,23 @@ try {
   await button(page, "Edit").click();
   await page.waitForURL(/\/reap\/edit\//);
   await field(page, "study-title").fill(`${TITLE} changed`);
+  await page.goBack();
+  await button(page, "Keep editing").click();
+  expect("the browser's back keeps the edits when asked to", (await field(page, "study-title").inputValue()) === `${TITLE} changed`);
+  asAdmin("studies:save", { ...draftNow(), summary: "Saved by someone else." });
+  await page.getByText(/while you were editing/).filter({ visible: true }).first().waitFor();
+  await shot(page, "saved-by-other");
+  await button(page, "Save").click();
+  await button(page, "Replace").click();
+  await page.waitForURL(/\/reap\/study\//);
+  await words(page, `${TITLE} changed`).waitFor();
+  await button(page, "Edit").click();
+  await page.waitForURL(/\/reap\/edit\//);
+  await field(page, "study-title").fill(`${TITLE} again`);
   await button(page, "Cancel").click();
   await button(page, "Discard").click();
   await page.waitForURL(/\/reap\/study\//);
-  await words(page, TITLE).waitFor();
+  await words(page, `${TITLE} changed`).waitFor();
   await button(page, "Delete").click();
   await button(page, "Delete draft").click();
   await page.waitForURL(/\/reap$/);
@@ -136,7 +155,7 @@ try {
 
   await page.goto(`${BASE}/reap/study/${seed.studyId}`);
   await button(page, "Retire").click();
-  await button(page, "Retire").waitFor();
+  await words(page, "Retire this study?").waitFor();
   await page.getByRole("button", { name: "Retire", exact: true }).last().click();
   await button(page, "Publish").click();
   await words(page, "Publish this study?").waitFor();

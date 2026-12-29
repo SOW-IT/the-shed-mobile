@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { STUDY_LIMITS, type StudyPart } from "../shared/studies";
-import { ADMIN, asUser, campusSetup, LEADER, MINUTE, pinClock, STAFF, type T, YEAR } from "../test/convexFixture";
-import { api } from "./_generated/api";
+import { ADMIN, asUser, campusSetup, HOUR, LEADER, pinClock, STAFF, type T, YEAR } from "../test/convexFixture";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 
 pinClock();
@@ -35,6 +35,11 @@ const written = async (t: T, title = "Abide", parts: StudyPart[] = [vine]) => {
 };
 
 const upload = (t: T, type = "application/pdf") => t.run((ctx) => ctx.storage.store(new Blob(["%PDF"], { type })));
+const attached = async (t: T, studyId: Id<"studies">) => {
+  const storageId = await upload(t);
+  await asUser(t, WRITER).mutation(api.studies.addUpload, { studyId, storageId });
+  return storageId;
+};
 const kept = (t: T, storageId: Id<"_storage">) => t.run(async (ctx) => (await ctx.db.system.get("_storage", storageId)) !== null);
 const withFile = (storageId: Id<"_storage">): StudyPart => ({ ...vine, files: [{ storageId, name: "Handout.pdf" }] });
 
@@ -72,6 +77,8 @@ describe("who can do what with studies", () => {
       await expect(other.mutation(api.studies.setStatus, { studyId, status: "published" })).rejects.toThrow(/Only admins/);
       await expect(other.mutation(api.studies.remove, { studyId })).rejects.toThrow(/Only admins/);
       await expect(other.mutation(api.studies.generateUploadUrl, {})).rejects.toThrow(/Only admins/);
+      await expect(other.mutation(api.studies.addUpload, { studyId, storageId: await upload(t) })).rejects.toThrow(/Only admins/);
+      await expect(other.mutation(api.studies.discardUploads, { files: [] })).rejects.toThrow(/Only admins/);
       await expect(other.mutation(api.studies.saveTag, { name: "x" })).rejects.toThrow(/Only admins/);
     }
     await expect(asUser(t, "guest@gmail.com").mutation(api.studies.create, { title: "Mine" })).rejects.toThrow(/sign in as a leader/);
@@ -105,7 +112,9 @@ describe("writing a study", () => {
     await writer.mutation(api.studies.save, { studyId, title: "Full", summary: "", tagIds: [], parts: [vine], baseRevision: 2 });
     await writer.mutation(api.studies.setStatus, { studyId, status: "published" });
     await writer.mutation(api.studies.setStatus, { studyId, status: "published" });
-    await expect(writer.mutation(api.studies.save, { studyId, title: "Full", summary: "", tagIds: [], parts: [], baseRevision: 3 })).rejects.toThrow(/Add a part/);
+    await expect(writer.mutation(api.studies.save, { studyId, title: "Full", summary: "", tagIds: [], parts: [], baseRevision: 3 })).rejects.toThrow(/at least one part/);
+    await writer.mutation(api.studies.setStatus, { studyId, status: "retired" });
+    await expect(writer.mutation(api.studies.save, { studyId, title: "Full", summary: "", tagIds: [], parts: [], baseRevision: 3 })).rejects.toThrow(/at least one part/);
   });
 
   test("one that was ever published is retired, not deleted, and leaves the library but still opens", async () => {
@@ -124,7 +133,7 @@ describe("a study's PDFs", () => {
   test("open from the study, and go when they're taken off it or it's deleted", async () => {
     const { t, writer } = await setup();
     const studyId = await written(t);
-    const [first, second] = [await upload(t), await upload(t)];
+    const [first, second, unsaved] = [await attached(t, studyId), await attached(t, studyId), await attached(t, studyId)];
     const save = (parts: StudyPart[], baseRevision: number) =>
       writer.mutation(api.studies.save, { studyId, title: "Abide", summary: "", tagIds: [], parts, baseRevision });
     await save([withFile(first)], 2);
@@ -132,32 +141,49 @@ describe("a study's PDFs", () => {
     await save([withFile(second)], 3);
     expect([await kept(t, first), await kept(t, second)]).toEqual([false, true]);
     await writer.mutation(api.studies.remove, { studyId });
-    expect(await kept(t, second)).toBe(false);
+    expect([await kept(t, second), await kept(t, unsaved)]).toEqual([false, false]);
   });
 
-  test("must be PDFs, uploaded for this study", async () => {
+  test("must be PDFs, just uploaded, and once", async () => {
     const { t, writer } = await setup();
-    const older = await upload(t);
-    vi.setSystemTime(Date.now() + MINUTE);
     const studyId = await written(t);
-    const save = (storageId: Id<"_storage">) =>
-      writer.mutation(api.studies.save, { studyId, title: "Abide", summary: "", tagIds: [], parts: [withFile(storageId)], baseRevision: 2 });
-    await expect(save(older)).rejects.toThrow(/didn't upload/);
-    await expect(save(await upload(t, "image/png"))).rejects.toThrow(/Only PDFs/);
+    const add = (storageId: Id<"_storage">) => writer.mutation(api.studies.addUpload, { studyId, storageId });
+    await expect(add(await upload(t, "image/png"))).rejects.toThrow(/Only PDFs/);
     const big = await t.run((ctx) =>
       ctx.storage.store(new Blob([new Uint8Array(STUDY_LIMITS.fileBytes + 1)], { type: "application/pdf" }))
     );
-    await expect(save(big)).rejects.toThrow(/at most/);
+    await expect(add(big)).rejects.toThrow(/at most/);
+    const handout = await upload(t);
+    expect(await add(handout)).toEqual(expect.any(String));
+    await expect(add(handout)).rejects.toThrow(/didn't upload/);
+    const older = await upload(t);
+    vi.setSystemTime(Date.now() + 2 * HOUR);
+    await expect(add(older)).rejects.toThrow(/didn't upload/);
   });
 
-  test("uploaded and never saved are cleared, and a saved one is left", async () => {
+  test("can only be ones attached to this study", async () => {
+    const { t, writer } = await setup();
+    const [studyId, other] = [await written(t), await written(t, "Mark")];
+    for (const storageId of [await upload(t), await attached(t, other)]) {
+      await expect(
+        writer.mutation(api.studies.save, { studyId, title: "Abide", summary: "", tagIds: [], parts: [withFile(storageId)], baseRevision: 2 })
+      ).rejects.toThrow(/no longer here/);
+    }
+  });
+
+  test("attached and never saved are cleared, by the editor or after two days, and nothing else is", async () => {
     const { t, writer } = await setup();
     const studyId = await written(t);
-    const [saved, unsaved, picture] = [await upload(t), await upload(t), await upload(t, "image/png")];
+    const [saved, unsaved, forgotten] = [await attached(t, studyId), await attached(t, studyId), await attached(t, studyId)];
+    const elsewhere = await upload(t);
     await writer.mutation(api.studies.save, { studyId, title: "Abide", summary: "", tagIds: [], parts: [withFile(saved)], baseRevision: 2 });
-    const files = [saved, unsaved, picture].map((storageId) => ({ storageId, name: "x" }));
-    await writer.mutation(api.studies.discardUploads, { studyId, files });
-    expect([await kept(t, saved), await kept(t, unsaved), await kept(t, picture)]).toEqual([true, false, true]);
+    await writer.mutation(api.studies.discardUploads, { files: [saved, unsaved, elsewhere] });
+    const left = async () => [await kept(t, saved), await kept(t, unsaved), await kept(t, elsewhere), await kept(t, forgotten)];
+    await t.mutation(internal.studies.clearOldUploads, {});
+    expect(await left()).toEqual([true, false, true, true]);
+    vi.setSystemTime(Date.now() + 49 * HOUR);
+    await t.mutation(internal.studies.clearOldUploads, {});
+    expect(await left()).toEqual([true, false, true, false]);
   });
 
   test("give an address to upload to", async () => {

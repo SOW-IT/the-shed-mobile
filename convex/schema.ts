@@ -1589,7 +1589,6 @@ export default defineSchema({
     questionCount: v.number(),
     revision: v.number(),
     publishedAt: v.optional(v.number()),
-    createdBy: v.string(),
     updatedBy: v.string(),
     updatedAt: v.number(),
   }).index("by_status", ["status"]),
@@ -1598,6 +1597,13 @@ export default defineSchema({
     studyId: v.id("studies"),
     parts: v.array(studyPartValidator),
   }).index("by_studyId", ["studyId"]),
+
+  studyUploads: defineTable({
+    studyId: v.id("studies"),
+    storageId: v.id("_storage"),
+  })
+    .index("by_studyId", ["studyId"])
+    .index("by_storageId", ["storageId"]),
 
   studyTags: defineTable({
     name: v.string(),

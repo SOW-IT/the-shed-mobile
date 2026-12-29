@@ -23,7 +23,7 @@ const LinkRow = ({ icon, label, hint, onPress }: { icon: "book-outline" | "docum
 
 const Block = ({ block, number }: { block: StudyBlock; number: number }) => {
   const t = useAppTheme();
-  if (block.type === "heading") return <Text style={[typography.section, { color: t.text }]}>{block.text}</Text>;
+  if (block.type === "heading") return <Text accessibilityRole="header" style={[typography.section, { color: t.text }]}>{block.text}</Text>;
   if (block.type === "text") return <Txt selectable>{block.text}</Txt>;
   if (block.type === "passage") {
     return (
@@ -56,7 +56,7 @@ export const StudyPartView = ({ part, urlOf }: { part: StudyPart; urlOf: (storag
         return url ? (
           <LinkRow key={file.storageId} icon="document-text-outline" label={file.name} hint="Open the PDF" onPress={() => void openExternalLink(url)} />
         ) : (
-          <Muted key={file.storageId}>{`${file.name} opens once you've saved.`}</Muted>
+          <Muted key={file.storageId}>{`${file.name} can't be opened.`}</Muted>
         );
       })}
     </View>

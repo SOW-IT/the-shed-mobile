@@ -10,16 +10,19 @@ import {
   type StudyPart,
   studyShape,
   whyNotPublish,
+  whyNotSave,
 } from "../shared/studies";
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation, type MutationCtx, query } from "./_generated/server";
+import { internalMutation, mutation, type MutationCtx, query } from "./_generated/server";
 import { type CallerContext, type Ctx, displayName, isAdminProfile } from "./model";
 import { optionalLeader } from "./staffMembers";
-import { studyFileValidator, studyPartValidator, studyStatusValidator } from "./studyData";
+import { studyPartValidator, studyStatusValidator } from "./studyData";
 import { teamsFor } from "./teamJobs";
 
 const LIBRARY_MAX = 500;
 const PDF = "application/pdf";
+const HOUR_MS = 60 * 60 * 1000;
+const KEEP_UPLOADS_MS = 48 * HOUR_MS;
 
 const tagValidator = v.object({ _id: v.id("studyTags"), name: v.string() });
 
@@ -59,16 +62,25 @@ const requireStudy = async (ctx: MutationCtx, studyId: Id<"studies">) => {
 
 const filesIn = (parts: readonly StudyPart[]) => parts.flatMap((part) => part.files.map((file) => file.storageId));
 
-const checkNewFiles = async (ctx: MutationCtx, study: Doc<"studies">, files: readonly Id<"_storage">[]) => {
+const uploadOf = (ctx: Ctx, storageId: Id<"_storage">) =>
+  ctx.db
+    .query("studyUploads")
+    .withIndex("by_storageId", (q) => q.eq("storageId", storageId))
+    .unique();
+
+const uploadsFor = (ctx: Ctx, studyId: Id<"studies">) =>
+  ctx.db.query("studyUploads").withIndex("by_studyId", (q) => q.eq("studyId", studyId));
+
+const dropUpload = async (ctx: MutationCtx, upload: Doc<"studyUploads">) => {
+  await ctx.storage.delete(upload.storageId);
+  await ctx.db.delete("studyUploads", upload._id);
+};
+
+const takeUploads = async (ctx: MutationCtx, studyId: Id<"studies">, files: readonly Id<"_storage">[]) => {
   for (const storageId of files) {
-    const file = await ctx.db.system.get("_storage", storageId);
-    if (!file || file._creationTime < study._creationTime) {
-      throw new ConvexError("A PDF didn't upload. Remove it and attach it again.");
-    }
-    if (file.contentType !== PDF) throw new ConvexError("Only PDFs can be attached. Export slides to PDF first.");
-    if (file.size > STUDY_LIMITS.fileBytes) {
-      throw new ConvexError(`A PDF can be at most ${STUDY_LIMITS.fileBytes / (1024 * 1024)} MB.`);
-    }
+    const upload = await uploadOf(ctx, storageId);
+    if (upload?.studyId !== studyId) throw new ConvexError("One of the PDFs is no longer here. Remove it and attach it again.");
+    await ctx.db.delete("studyUploads", upload._id);
   }
 };
 
@@ -137,6 +149,7 @@ export const get = query({
       fileUrls: v.array(v.object({ storageId: v.id("_storage"), url: v.union(v.string(), v.null()) })),
       revision: v.number(),
       canEdit: v.boolean(),
+      tagChoices: v.array(tagValidator),
       canDelete: v.boolean(),
       savedAt: v.number(),
       savedBy: v.union(v.string(), v.null()),
@@ -150,14 +163,15 @@ export const get = query({
     if (!study || !content) return null;
     const canEdit = await isEditor(ctx, caller);
     if (study.status === "draft" && !canEdit) return null;
-    const tags = (await allTags(ctx)).filter((tag) => study.tagIds.includes(tag._id));
+    const tags = (await allTags(ctx)).map(({ _id, name }) => ({ _id, name }));
     return {
       _id: study._id,
       title: study.title,
       summary: study.summary,
       status: study.status,
       tagIds: study.tagIds,
-      tags: tags.map(({ _id, name }) => ({ _id, name })),
+      tags: tags.filter((tag) => study.tagIds.includes(tag._id)),
+      tagChoices: canEdit ? tags : [],
       parts: content.parts,
       fileUrls: await Promise.all(
         filesIn(content.parts).map(async (storageId) => ({ storageId, url: await ctx.storage.getUrl(storageId) }))
@@ -184,7 +198,6 @@ export const create = mutation({
       tagIds: [],
       ...studyShape([]),
       revision: 1,
-      createdBy: email,
       updatedBy: email,
       updatedAt: Date.now(),
     });
@@ -208,7 +221,7 @@ export const save = mutation({
     const { study, content } = await requireStudy(ctx, args.studyId);
     if (study.revision !== args.baseRevision) {
       throw new ConvexError(
-        "Someone else saved this study while you were editing. Close the editor and open it again to see their changes."
+        "Someone else saved this study while you were editing. Save again to replace their changes, or close the editor to keep them."
       );
     }
     const { title, summary, parts } = checked(() => ({
@@ -216,7 +229,7 @@ export const save = mutation({
       summary: cleanStudySummary(args.summary),
       parts: cleanStudyParts(args.parts),
     }));
-    const problem = study.status === "published" ? whyNotPublish(parts) : null;
+    const problem = study.status === "draft" ? null : whyNotSave(parts);
     if (problem) throw new ConvexError(problem);
     const known = new Set((await allTags(ctx)).map((tag) => tag._id));
     const tagIds = [...new Set(args.tagIds)].filter((tagId) => known.has(tagId));
@@ -224,7 +237,7 @@ export const save = mutation({
       throw new ConvexError(`A study can have at most ${STUDY_LIMITS.tagsOnOne} tags.`);
     }
     const [before, after] = [new Set(filesIn(content.parts)), new Set(filesIn(parts))];
-    await checkNewFiles(ctx, study, [...after].filter((file) => !before.has(file)));
+    await takeUploads(ctx, study._id, [...after].filter((file) => !before.has(file)));
     for (const file of before) if (!after.has(file)) await ctx.storage.delete(file);
     await ctx.db.patch("studyContents", content._id, { parts });
     const revision = study.revision + 1;
@@ -274,6 +287,7 @@ export const remove = mutation({
       throw new ConvexError("This study has been published, so groups may be using it. Retire it instead.");
     }
     for (const file of new Set(filesIn(content.parts))) await ctx.storage.delete(file);
+    for (const upload of await uploadsFor(ctx, studyId).collect()) await dropUpload(ctx, upload);
     await ctx.db.delete("studyContents", content._id);
     await ctx.db.delete("studies", studyId);
     return null;
@@ -289,18 +303,47 @@ export const generateUploadUrl = mutation({
   },
 });
 
-export const discardUploads = mutation({
-  args: { studyId: v.id("studies"), files: v.array(studyFileValidator) },
-  returns: v.null(),
-  handler: async (ctx, { studyId, files }) => {
+export const addUpload = mutation({
+  args: { studyId: v.id("studies"), storageId: v.id("_storage") },
+  returns: v.union(v.string(), v.null()),
+  handler: async (ctx, { studyId, storageId }) => {
     await requireEditor(ctx);
-    const { study, content } = await requireStudy(ctx, studyId);
-    const saved = new Set(filesIn(content.parts));
-    const unused = [...new Set(files.map((file) => file.storageId))].filter((file) => !saved.has(file));
-    for (const storageId of unused) {
-      const file = await ctx.db.system.get("_storage", storageId);
-      if (file && file.contentType === PDF && file._creationTime >= study._creationTime) await ctx.storage.delete(storageId);
+    await requireStudy(ctx, studyId);
+    const file = await ctx.db.system.get("_storage", storageId);
+    if (!file || Date.now() - file._creationTime > HOUR_MS || (await uploadOf(ctx, storageId))) {
+      throw new ConvexError("The PDF didn't upload. Try again.");
     }
+    if (file.contentType !== PDF) throw new ConvexError("Only PDFs can be attached. Export slides to PDF first.");
+    if (file.size > STUDY_LIMITS.fileBytes) {
+      throw new ConvexError(`A PDF can be at most ${STUDY_LIMITS.fileBytes / (1024 * 1024)} MB.`);
+    }
+    await ctx.db.insert("studyUploads", { studyId, storageId });
+    return await ctx.storage.getUrl(storageId);
+  },
+});
+
+export const discardUploads = mutation({
+  args: { files: v.array(v.id("_storage")) },
+  returns: v.null(),
+  handler: async (ctx, { files }) => {
+    await requireEditor(ctx);
+    for (const storageId of files) {
+      const upload = await uploadOf(ctx, storageId);
+      if (upload) await dropUpload(ctx, upload);
+    }
+    return null;
+  },
+});
+
+export const clearOldUploads = internalMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const old = await ctx.db
+      .query("studyUploads")
+      .withIndex("by_creation_time", (q) => q.lt("_creationTime", Date.now() - KEEP_UPLOADS_MS))
+      .take(100);
+    for (const upload of old) await dropUpload(ctx, upload);
     return null;
   },
 });

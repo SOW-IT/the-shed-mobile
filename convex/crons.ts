@@ -7,6 +7,8 @@ const crons = cronJobs();
 
 crons.cron("stale request reminders", "7 22 * * *", internal.reminders.remindStale, {});
 
+crons.cron("clear study uploads nobody saved", "20 15 * * *", internal.studies.clearOldUploads, {});
+
 crons.cron("google directory sync", "11 21 * * 1", internal.directorySync.run, {});
 
 crons.cron("staff year prefill", "3 11 30 9 *", internal.admin.prefillNextStaffYear, {});

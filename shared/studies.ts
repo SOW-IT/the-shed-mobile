@@ -1,10 +1,9 @@
 import type { Infer } from "convex/values";
-import type { studyBlockValidator, studyFileValidator, studyPartValidator } from "../convex/studyData";
+import type { studyBlockValidator, studyPartValidator } from "../convex/studyData";
 import { isMemberOfDepartment, type ProfileLike } from "./flow";
 
 export type StudyBlock = Infer<typeof studyBlockValidator>;
 export type StudyBlockType = StudyBlock["type"];
-export type StudyFile = Infer<typeof studyFileValidator>;
 export type StudyPart = Infer<typeof studyPartValidator>;
 
 export const STUDY_STATUS_LABELS: Record<"draft" | "published" | "retired", string> = {
@@ -35,6 +34,7 @@ export const STUDY_LIMITS = {
   tags: 60,
   tagName: 40,
   tagsOnOne: 8,
+  bytes: 800_000,
 } as const;
 
 export class StudyError extends Error {}
@@ -101,18 +101,27 @@ export const cleanStudyParts = (parts: readonly StudyPart[]): StudyPart[] => {
   });
   assertOwnIds(cleaned.map((part) => part.id));
   assertOwnIds(cleaned.flatMap((part) => part.blocks.map((block) => block.id)));
+  if (new TextEncoder().encode(JSON.stringify(cleaned)).length > STUDY_LIMITS.bytes) {
+    throw new StudyError("This study is too long to save. Split it into two studies, or attach some of it as a PDF.");
+  }
   return cleaned;
 };
 
 export const partName = (part: Pick<StudyPart, "title">, index: number): string =>
   part.title ? `Part ${index + 1}: ${part.title}` : `Part ${index + 1}`;
 
-const isEmptyPart = (part: StudyPart): boolean => part.blocks.length === 0 && part.files.length === 0;
+export const isEmptyPart = (part: StudyPart): boolean => part.blocks.length === 0 && part.files.length === 0;
 
 export const whyNotPublish = (parts: readonly StudyPart[]): string | null => {
   if (parts.length === 0) return "Add a part before you publish this study.";
   const empty = parts.findIndex(isEmptyPart);
   return empty === -1 ? null : `Part ${empty + 1} has nothing in it. Add to it or remove it before you publish.`;
+};
+
+export const whyNotSave = (parts: readonly StudyPart[]): string | null => {
+  if (parts.length === 0) return "Groups may be using this study, so it needs at least one part.";
+  const empty = parts.findIndex(isEmptyPart);
+  return empty === -1 ? null : `Part ${empty + 1} has nothing in it. Groups may be using this study, so add to it or remove it.`;
 };
 
 export const studyShape = (parts: readonly StudyPart[]) => ({
