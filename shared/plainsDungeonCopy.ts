@@ -122,6 +122,6 @@ export const offCopy = ({ why, name }: { why: "calledOff" | "timedOut"; name: st
 export const roomBanner = (n: number, dungeon: DungeonPlace) => `Room ${n} of ${DUNGEON_COPY[dungeon].rooms}`;
 export const roomClearedTitle = (n: number) => `Room ${n} cleared`;
 export const waveCount = (wave: number, waves: number, left: number) => `Wave ${wave} of ${waves}, ${left} left`;
-export const reviveHint = (name: string) => `Stand next to ${name} for 3 seconds to revive.`;
+export const reviveHint = (name: string) => `Stand next to ${name} for 3 seconds to revive them.`;
 export const wonCopy = (exp: number, first: boolean) =>
   first ? `Today's full reward is yours. You earned ${exp.toLocaleString("en-AU")} EXP.` : `You earned ${exp.toLocaleString("en-AU")} EXP, a smaller reward since you already claimed today's first win.`;

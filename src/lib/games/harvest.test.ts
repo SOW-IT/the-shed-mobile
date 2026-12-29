@@ -113,6 +113,17 @@ describe("aiming and dropping", () => {
     expect(run(asked, HARVEST.cooldown + 0.05).pieces).toHaveLength(2);
   });
 
+  test("a piece dropped on another's side rolls off it and across the floor, turning the way it goes", () => {
+    const start = withPieces([piece(1, 9, 90, 80)]);
+    const s = run(dropAt(start, 130, 1), 1.2);
+    const rolled = s.pieces.find((p) => p.id !== 1);
+    if (!rolled) throw new Error("the dropped piece is gone");
+    expect(rolled.x).toBeGreaterThan(220);
+    const turning = run(dropAt(start, 130, 1), 0.75).pieces.find((p) => p.id !== 1);
+    expect(turning?.vx).toBeGreaterThan(40);
+    expect(turning?.spin).toBeGreaterThan(0);
+  });
+
   test("a dropped piece falls, lands on the floor and lies still", () => {
     const s = run(dropAt(newHarvest(9), 170, 2), 3);
     const [p] = s.pieces;

@@ -1,6 +1,6 @@
 import { hapticSelect } from "@/components/ui";
 import { advance, useGameLoop, useWebKeys } from "@/components/games/useGameLoop";
-import { aimAt, askDrop, canDrop, dangerShare, landingY, latestChain, newHarvest, overflowLine, overflowing, radiusOf, stepHarvest, steerTo, warning, type HarvestState, type Pop } from "@/lib/games/harvest";
+import { aimAt, askDrop, canDrop, dangerShare, latestChain, newHarvest, overflowLine, overflowing, radiusOf, stepHarvest, steerTo, warning, type HarvestState, type Pop } from "@/lib/games/harvest";
 import { autoStep } from "@/lib/games/harvestBot";
 import { drillHarvest, previewHarvest } from "@/lib/games/harvestPreview";
 import { GOLDEN, HARVEST, PRODUCE, PRODUCE_NAMES } from "@/lib/games/harvestTuning";
@@ -11,8 +11,8 @@ import { newSeed } from "@/lib/games/random";
 import type { Size } from "@/lib/games/fit";
 import { fonts } from "@/theme";
 import { worldColours } from "@/worldColours";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Image, PanResponder, StyleSheet, Text, View } from "react-native";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
+import { Image, PanResponder, StyleSheet, Text, View, type ViewInstance } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from "react-native-reanimated";
 import { GameFrame, startHintFor, useGameSession, useLatest, type LeaveGuard } from "./GameFrame";
 import { useBoardReach } from "./boardReach";
@@ -141,20 +141,16 @@ const DangerLine = ({ state, crate, calm }: { state: HarvestState; crate: Crate;
   );
 };
 
-const Held = ({ state, crate, waiting }: { state: HarvestState; crate: Crate; waiting: boolean }) => {
+const Held = ({ state, crate }: { state: HarvestState; crate: Crate }) => {
   const size = cellFor(state.hold, crate.s);
   const x = crate.left + state.aim * crate.s;
   const y = crate.floor - HARVEST.crate.drop * crate.s;
   const ready = canDrop(state);
-  const lands = crate.floor - landingY(state, state.hold, state.aim) * crate.s;
   const shown = ready ? 1 : Math.max(0.15, 1 - (state.readyAt - state.time) / HARVEST.cooldown);
   return (
-    <>
-      {ready && !waiting ? <View testID="harvest-guide" pointerEvents="none" style={[styles.guide, { left: x - 1, top: y + radiusOf(state.hold) * crate.s, height: Math.max(0, lands - y) }]} /> : null}
-      <View testID="harvest-held" pointerEvents="none" style={[styles.piece, { width: size, height: size, opacity: shown, transform: [{ translateX: x - size / 2 }, { translateY: y - size / 2 }] }]}>
-        <Sprite kind={state.hold} size={size} />
-      </View>
-    </>
+    <View testID="harvest-held" pointerEvents="none" style={[styles.piece, { width: size, height: size, opacity: shown, transform: [{ translateX: x - size / 2 }, { translateY: y - size / 2 }] }]}>
+      <Sprite kind={state.hold} size={size} />
+    </View>
   );
 };
 
@@ -264,18 +260,18 @@ const spotsOf = (state: HarvestState, crate: Crate): Spots => {
   return spots;
 };
 
-const Scene = ({ state, board, waiting, spots }: { state: HarvestState; board: Size; waiting: boolean; spots: SharedValue<Spots> }) => {
+const Scene = ({ state, board, spots, view }: { state: HarvestState; board: Size; spots: SharedValue<Spots>; view: Ref<ViewInstance> }) => {
   const calm = useReducedMotion();
   const crate = useMemo(() => crateOn(board), [board]);
   const list = state.pieces.map((p) => `${p.id}:${p.kind}`).join(",");
   return (
-    <View testID="harvest-board" pointerEvents="none" style={[styles.board, { width: board.width, height: board.height }]}>
+    <View ref={view} testID="harvest-board" pointerEvents="none" style={[styles.board, { width: board.width, height: board.height }]}>
       <Garden width={board.width} height={board.height} />
       <CrateBack crate={crate} />
       <Pieces list={list} s={crate.s} spots={spots} />
       <CrateFront crate={crate} />
       <DangerLine state={state} crate={crate} calm={calm} />
-      {state.over ? null : <Held state={state} crate={crate} waiting={waiting} />}
+      {state.over ? null : <Held state={state} crate={crate} />}
       {state.pops.map((pop) => (
         <PopView key={pop.id} pop={pop} time={state.time} crate={crate} calm={calm} />
       ))}
@@ -325,6 +321,28 @@ export const HarvestGame = ({
     spots.value = spotsOf(scene, crate);
   }, [scene, crate, spots]);
 
+  const boardView = useRef<ViewInstance>(null);
+  const boardOnScreen = useRef<{ x: number; width: number } | null>(null);
+  const finger = useRef<number | null>(null);
+  const findBoard = () =>
+    boardView.current?.measureInWindow((x, _y, width) => {
+      if (width > 0) boardOnScreen.current = { x, width };
+    });
+  useLayoutEffect(findBoard, [shownBoard, scale]);
+  const underFinger = (state: HarvestState): HarvestState => {
+    const box = boardOnScreen.current;
+    if (finger.current === null || !box || autoplay !== undefined) return state;
+    return aimAt(state, (((finger.current - box.x) / box.width) * shownBoard.width - crate.left) / crate.s);
+  };
+
+  const holdAt = (x: number) => {
+    finger.current = x;
+    setRun((state) => state && underFinger(state.dropAsked ? { ...state, dropAsked: false } : state));
+  };
+  const letGo = () => {
+    finger.current = null;
+  };
+
   const running = phase === "playing" && active && !session.paused;
   const [meter] = useState(newFrameMeter);
   useEffect(() => {
@@ -332,7 +350,7 @@ export const HarvestGame = ({
   }, [running, meter]);
   useGameLoop(running, (dt) => {
     if (harvestMeter && run) noteFrame(meter, performance.now(), [run.pieces.length >= 50 ? "50+" : run.pieces.length >= 30 ? "30-49" : "under 30"]);
-    setRun((state) => state && advance(state, dt, step));
+    setRun((state) => state && advance(underFinger(state), dt, step));
   });
 
   const drops = run?.drops ?? 0;
@@ -353,7 +371,7 @@ export const HarvestGame = ({
     } else if (drops > last.drops) harvestSound("drop", 0.7);
   }, [live, drops, merges, goldens]);
 
-  const latest = useLatest({ session, scale, crate, autoplay, harvestDrill, opening, meter, still: !!harvestScene });
+  const latest = useLatest({ session, holdAt, letGo, findBoard, autoplay, harvestDrill, opening, meter, still: !!harvestScene });
 
   const start = () => {
     const { session: current, autoplay: auto, harvestDrill: drill, opening: shown, still } = latest.current;
@@ -362,31 +380,27 @@ export const HarvestGame = ({
     current.begin(drill ? drillHarvest(drill) : { ...newHarvest(newSeed()), hold: shown.hold, next: shown.next }, auto !== undefined || drill === "full");
   };
 
-  const [responder] = useState(() => {
-    const drag = { from: 0 };
-    return PanResponder.create({
+  const [responder] = useState(() =>
+    PanResponder.create({
       onStartShouldSetPanResponder: () => latest.current.session.phase !== "over",
       onMoveShouldSetPanResponder: () => latest.current.session.phase !== "over",
-      onPanResponderGrant: () => {
-        const { session: current } = latest.current;
-        drag.from = current.run?.aim ?? HARVEST.crate.width / 2;
-        current.setRun((state) => (state?.dropAsked ? { ...state, dropAsked: false } : state));
+      onPanResponderGrant: ({ nativeEvent }) => {
+        latest.current.findBoard();
+        if (latest.current.session.phase === "playing") latest.current.holdAt(nativeEvent.pageX);
       },
-      onPanResponderMove: (_event, gesture) => {
-        const { session: current, scale: s, crate: box, autoplay: auto } = latest.current;
-        if (current.phase !== "playing" || auto !== undefined) return;
-        const to = drag.from + gesture.dx / Math.max(0.01, s) / box.s;
-        current.setRun((state) => state && aimAt(state, to));
+      onPanResponderMove: ({ nativeEvent }) => {
+        if (latest.current.session.phase === "playing") latest.current.holdAt(nativeEvent.pageX);
       },
       onPanResponderRelease: () => {
         const { session: current, autoplay: auto } = latest.current;
+        latest.current.letGo();
         if (current.phase === "ready") return start();
         if (current.phase !== "playing" || auto !== undefined) return;
         current.setRun((state) => state && askDrop(state));
       },
-      onPanResponderTerminate: () => undefined,
-    });
-  });
+      onPanResponderTerminate: () => latest.current.letGo(),
+    })
+  );
 
   const arrows = useRef({ left: false, right: false });
   useWebKeys(
@@ -436,7 +450,7 @@ export const HarvestGame = ({
       guard={guard}
       onLeaderboard={onLeaderboard}
     >
-      <Scene state={scene} board={shownBoard} waiting={phase !== "playing"} spots={spots} />
+      <Scene state={scene} board={shownBoard} spots={spots} view={boardView} />
       {harvestMeter && run?.over ? (
         <Text testID="harvest-meter" style={styles.meter}>
           {frameLines(meter).join("\n")}
@@ -460,7 +474,6 @@ const styles = StyleSheet.create({
   line: { position: "absolute", height: 4, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   dash: { width: 12, borderRadius: 2 },
   fill: { position: "absolute", left: 0, top: 0, height: 4, backgroundColor: c.danger, borderRadius: 2 },
-  guide: { position: "absolute", width: 2, backgroundColor: c.guide, borderRadius: 1 },
   next: { position: "absolute", right: 10, top: 8, flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 10, paddingRight: 6, paddingVertical: 4, borderRadius: 16, backgroundColor: c.badge },
   nextText: { fontFamily: fonts.display, fontSize: 14, color: c.badgeText },
   ring: { position: "absolute", borderWidth: 3, borderColor: c.ring },

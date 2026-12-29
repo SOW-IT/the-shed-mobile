@@ -75,11 +75,11 @@ const seatLines = (seat: MahjongSeatView, index: number, hostSeat: number): stri
 const RemoveConfirm = ({ name, onRemove, onKeep }: { name: string; onRemove: () => void; onKeep: () => void }) => (
   <View style={styles.confirmWrap} testID="mahjong-remove-confirm" accessibilityViewIsModal>
     <View style={styles.confirm}>
-      <Text style={styles.confirmTitle} accessibilityRole="header">{`Take ${name} off the table?`}</Text>
+      <Text style={styles.confirmTitle} accessibilityRole="header">{`Remove ${name} from the table?`}</Text>
       <Text style={styles.note}>Their seat frees up, and they get up from the table. They can sit down again.</Text>
       <View style={styles.confirmButtons}>
         <Pill label="Keep them" onPress={onKeep} testID="mahjong-remove-keep" />
-        <Pill label="Take off" primary onPress={onRemove} testID="mahjong-remove-go" a11y={`Take ${name} off the table`} />
+        <Pill label="Remove" primary onPress={onRemove} testID="mahjong-remove-go" a11y={`Remove ${name} from the table`} />
       </View>
     </View>
   </View>
@@ -161,7 +161,7 @@ export const MahjongLobby = ({
         ) : t.isHost && seat.kind === "bot" ? (
           <Pill label="Remove" onPress={() => onRemoveBot(i)} testID={`mahjong-remove-bot-${i}`} a11y={`Take the bot out of the ${seatPlace(i)} seat`} />
         ) : t.isHost && seat.kind === "human" && !seat.isMe && !counting ? (
-          <Pressable onPress={() => setRemoving({ seat: i, member: seat.member, name: seat.name })} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Take ${nameOf(seat.name)} off the table`} testID={`mahjong-remove-player-${i}`} style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
+          <Pressable onPress={() => setRemoving({ seat: i, member: seat.member, name: seat.name })} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Remove ${nameOf(seat.name)} from the table`} testID={`mahjong-remove-player-${i}`} style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
             <Ionicons name="close" size={16} color={glass.text} />
           </Pressable>
         ) : i === t.hostSeat ? (
@@ -217,7 +217,7 @@ export const MahjongLobby = ({
             <>
               <Pill label={waiting.length > 0 ? "Start anyway" : "Start game"} primary disabled={!t.full || short.length > 0} onPress={() => onStart(waiting.length > 0)} testID="mahjong-start" a11y={waiting.length > 0 ? "Start anyway, in 10 seconds" : "Start game"} />
               {t.full ? null : <Text style={styles.note}>Fill every seat to start: add bots, or wait for people to sit down.</Text>}
-              {t.full && waiting.length > 0 ? <Text style={styles.note} testID="mahjong-not-ready">{`${waiting.join(" and ")} ${waiting.length === 1 ? "isn't" : "aren't"} ready. Start anyway (a 10 second countdown), or take them off with ✕.`}</Text> : null}
+              {t.full && waiting.length > 0 ? <Text style={styles.note} testID="mahjong-not-ready">{`${waiting.join(" and ")} ${waiting.length === 1 ? "isn't" : "aren't"} ready. Start anyway (a 10-second countdown), or remove them with ✕.`}</Text> : null}
               {short.length > 0 ? <Text style={[styles.note, styles.coinsNote]}>{`${short.join(", ")} ${short.length === 1 && short[0] !== "You" ? "hasn't" : "haven't"} enough coins. Turn coins off, lower the faan cap or the stake, or wait for them to get up.`}</Text> : null}
             </>
           ) : (
