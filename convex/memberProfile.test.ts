@@ -181,20 +181,34 @@ describe("a member profile", () => {
     const t = await campusSetup();
     const notes = await t.run((ctx) => ctx.db.insert("attendanceMetadata", { key: "Other Information", type: "input", order: 9 }));
     const memberId = await asUser(t, ADMIN).mutation(api.attendanceMembers.create, { name: "Ann Lee", metadata: { [notes]: "shy" } });
-    await t.run((ctx) =>
-      ctx.db.insert("staffProfiles", {
-        email: "ann@sow.org.au",
-        year: YEAR - 1,
-        name: "Ann Lee",
-        memberId,
-        assignments: [{ role: "Student Leader", university: USYD }],
-      })
-    );
+    await t.run(async (ctx) => {
+      const served = { email: "ann@sow.org.au", name: "Ann Lee", memberId };
+      await ctx.db.insert("staffProfiles", { ...served, year: YEAR - 1, assignments: [{ role: "Student Leader", university: USYD }] });
+      await ctx.db.insert("staffProfiles", { ...served, year: YEAR - 2, assignments: [{ role: "President", university: USYD }] });
+      await ctx.db.insert("staffProfiles", { ...served, year: YEAR - 3 });
+    });
     const seen = await asUser(t, LEADER).query(api.memberProfile.get, { memberId });
     expect(seen).toMatchObject({ isMe: false, name: "Ann Lee" });
-    expect(seen?.journey).toMatchObject([{ from: YEAR - 1, to: YEAR - 1 }]);
-    expect(seen?.journey[0].label).toContain("Student Leader");
+    expect(seen?.journey).toMatchObject([{ from: YEAR - 2, to: YEAR - 2 }, { from: YEAR - 1, to: YEAR - 1 }]);
+    expect(seen?.journey[1].label).toContain("Student Leader");
     expect(JSON.stringify(seen)).not.toContain("shy");
+  });
+
+  test("shows a leader another's attendance from their staff email, and where each of them serves or studies", async () => {
+    const t = await campusSetup();
+    const campus = await t.run((ctx) =>
+      ctx.db.insert("attendanceMetadata", { key: "Campus", type: "select", order: 1, values: { "1": USYD } })
+    );
+    const admin = asUser(t, ADMIN);
+    const staff = await account(t, "someone@sow.org.au");
+    await admin.mutation(api.admin.setStaffProfile, { email: "someone@sow.org.au", year: YEAR, roles: ["Staff"], department: "Missions" });
+    expect(await staff.as.query(api.memberProfile.summary, { email: LEADER })).toMatchObject({ matched: true, weeklies: 0, others: 0, since: null });
+    expect(await staff.as.query(api.memberProfile.summary, { email: "nobody@sow.org.au" })).toBeNull();
+    const student = await admin.mutation(api.attendanceMembers.create, { name: "Ann Lee", metadata: { [campus]: "1" } });
+    expect(await admin.query(api.memberProfile.get, { memberId: student })).toMatchObject({ campus: "USYD" });
+    const led = await staff.as.query(api.memberProfile.summary, { email: LEADER });
+    if (!led?.matched) throw new Error("the leader has no member");
+    expect(await admin.query(api.memberProfile.get, { memberId: led.memberId })).toMatchObject({ campus: "USYD" });
   });
 
   test("keeps the year someone was marked as alumni, until they aren't", async () => {
