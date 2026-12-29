@@ -4215,3 +4215,12 @@ With every area lit an Android update came to 978 files, over the 975 CI allows.
 - **Outlined warnings** keep 3 to 1 on the ground, and the map has no bird (`moodLight.test.ts`).
 - **The two pits** are nearly as light as on the unlit map, so a level over one still reads (about 3.2 to 1, against 3.4).
 - 12 pictures, 297 KB.
+
+## Hurt looks, and light without outlines, as built (29 Dec 2026, `feat/plains-hit-looks`)
+
+Daniel, 29 Dec: "when monsters are hit, a hurt look", "a dim red outline of the screen red flash", "fix the lighting on the character looking very 2d/fake, by not having the lighting on them in the first place or making it look better. On monsters as well", and trees "not faded until I go behind it".
+
+- **A hit monster** flushes red and flinches back for 200 ms (`HURT_MS`), and those in `PAINED_WHERE_THEY_STAND` (`hurtLook.ts`) show their beaten face: only the ones whose beaten picture stands as the live one does. The rest lie down or turn over in theirs. One that is winding up or making a move keeps its own face and doesn't flinch, so its warning still reads. In the dungeons, whose monsters have no lit pictures, they only flush and flinch. A monster an arrow kills flushes as the arrow lands.
+- **Your own hurt** glows red round the edge of the field, under the HUD (`HurtEdge.tsx`): up in 70 ms, gone in 650. Poison is half as strong, and a hit a shield took whole shows none. A hit during the glow brings it back up from where it is, so quick hits don't strobe.
+- **No light on an outline.** The hard line of sun or spell light round fighters, keepers and monsters is gone, with its 94 pictures and its work each tenth of a second. A lit map's monsters keep soft shading from its sun, which leaves their ink outline alone. Spells light the ground as before.
+- **Trees** have no haze over them, stronger colour, and fade only with you behind them. A monster behind a tree is hidden by it.

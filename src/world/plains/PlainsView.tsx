@@ -18,6 +18,8 @@ import { circlingOf, hawkFlight, NO_FLIGHT, peckersOf } from "./hawks";
 import { DUNGEON_DOOR, dungeonFrom, isDungeonPlace, type DungeonDoor, type DungeonPlace, type EmoteId, type Look } from "@shared/world";
 import { garden, gold, hud, plains as colours, tiles } from "../palette";
 import { HpBar, LABEL_TO_HP_BAR, useHpDrain } from "./HpBar";
+import { HurtEdge } from "./HurtEdge";
+import { HURT_MS } from "./hurtLook";
 import { corpseShare, hurtShown, ownDrop, takeShare } from "./hpDrain";
 import { hpShare } from "./overheadHp";
 import { depthOf, inView, originCamera, plainsCamera, plainsSight, sightAround, sightCell, sightOf, TILT, type PlainsCamera } from "./plainsCamera";
@@ -1432,6 +1434,7 @@ const FieldShown = ({ frames, size, bottomClear, bagX, map, look, mark, buttons,
     <>
       <Scene frames={frames} size={size} bottomClear={bottomClear} map={map} look={look} mark={mark} buttons={buttons} calm={calm} dark={dark} watchPace={watchPace} />
       {restSpotIn(map) ? <FieldRest frames={frames} size={size} bottomClear={bottomClear} map={map} /> : null}
+      <HurtEdge frames={frames} />
       <FieldEffects frames={frames} size={size} bottomClear={bottomClear} bagX={bagX} />
     </>
   );
@@ -1681,13 +1684,6 @@ const cellKey = (cam: PlainsCamera | null) => {
   return `${cell.x},${cell.z}`;
 };
 
-const nearPointsOn = (flat: PlainsCamera) => {
-  const made = perFrame((view: FieldView) => fieldPoints(flat, view));
-  return (view: FieldView | null) => (view ? made(view) : NO_POINTS);
-};
-
-const NO_POINTS: ReturnType<typeof fieldPoints> = [];
-
 /** The room's clock for what drifts by itself (Loop.tsx): read once, as its loop begins. */
 const useLoopTime = (frames: Frames<FieldView>, calm: boolean) => useMemo(() => (calm ? null : () => frames.get()?.now ?? 0), [frames, calm]);
 
@@ -1708,7 +1704,6 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
   const sliding = useAnimatedStyle(() => ({ transform: [{ translateX: shift.value.x }, { translateY: shift.value.y }] }));
   const artNow = useTicked(frames, (view) => (calm ? 0 : stepped(view?.now ?? 0, ART_STEP_MS)));
   const time = useLoopTime(frames, calm);
-  const nearOf = useMemo(() => nearPointsOn(flat), [flat]);
   const art = artOf(map);
   const sign = PLAINS[map].signpost;
   const keeper = keeperIn(map);
@@ -1746,7 +1741,7 @@ const Scene = ({ frames, size, bottomClear, map, look, mark, buttons, calm, dark
           {sign ? <SignpostView cam={flat} sign={sign} mark={mark} now={artNow} /> : null}
           {keeper ? <KeeperArt cam={flat} keeper={keeper} /> : null}
           {restSpot ? <RestRing frames={frames} flat={flat} map={map} spot={restSpot} /> : null}
-          <FieldTrees frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} nearOf={nearOf} dark={dark} />
+          <FieldTrees frames={frames} size={size} bottomClear={bottomClear} flat={flat} map={map} dark={dark} />
           {dark ? <Crystals frames={frames} cam={flat} dark={dark} /> : null}
           {hasMeadow(map) && !dark ? <FieldPlants frames={frames} size={size} bottomClear={bottomClear} flat={flat} calm={calm} /> : null}
         </>
@@ -1842,7 +1837,7 @@ const FieldShutNote = ({ frames, size, bottomClear, map, buttons }: { frames: Fr
 
 const NO_LABEL: { left: number | null; top: number | null } = { left: null, top: null };
 
-const FieldTrees = ({ frames, size, bottomClear, flat, map, nearOf, dark }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; map: PlainsMap; nearOf: (view: FieldView | null) => readonly { x: number; y: number }[]; dark: Dark | null }) => {
+const FieldTrees = ({ frames, size, bottomClear, flat, map, dark }: { frames: Frames<FieldView>; size: Stage; bottomClear: number; flat: PlainsCamera; map: PlainsMap; dark: Dark | null }) => {
   const trees = dark ? dark.field.trees : treesOf(map);
   const shown = useFrame(
     frames,
@@ -1855,7 +1850,7 @@ const FieldTrees = ({ frames, size, bottomClear, flat, map, nearOf, dark }: { fr
   return (
     <>
       {shown.map((tree) => (
-        <FieldTree key={tree.id} frames={frames} flat={flat} tree={tree} nearOf={nearOf} dark={dark} />
+        <FieldTree key={tree.id} frames={frames} flat={flat} tree={tree} dark={dark} />
       ))}
     </>
   );
@@ -1864,8 +1859,8 @@ const FieldTrees = ({ frames, size, bottomClear, flat, map, nearOf, dark }: { fr
 type PlacedTree = ReturnType<typeof treesOf>[number];
 const NO_TREES: PlacedTree[] = [];
 
-const FieldTree = ({ frames, flat, tree, nearOf, dark }: { frames: Frames<FieldView>; flat: PlainsCamera; tree: PlacedTree; nearOf: (view: FieldView | null) => readonly { x: number; y: number }[]; dark: Dark | null }) => {
-  const opacity = useEasedFrame(frames, (view) => treeFade(flat, tree, nearOf(view), tree.kind) * (dark && view ? dark.seen(view, tree) : 1));
+const FieldTree = ({ frames, flat, tree, dark }: { frames: Frames<FieldView>; flat: PlainsCamera; tree: PlacedTree; dark: Dark | null }) => {
+  const opacity = useEasedFrame(frames, (view) => treeFade(flat, tree, view && view.me, tree.kind) * (dark && view ? dark.seen(view, tree) : 1));
   return <Tree cam={flat} at={tree} kind={tree.kind} opacity={opacity} />;
 };
 
@@ -2205,7 +2200,7 @@ const CorpseView = ({ cam, corpse, now }: { cam: PlainsCamera; corpse: Extract<E
     <>
       {lit ? (
         <View pointerEvents="none" style={[lies, styles.sheet]} testID="plains-corpse">
-          <LitBody art={lit} own={art.dying} right={false} flying={false} dying />
+          <LitBody art={lit} right={false} flying={false} dying />
         </View>
       ) : (
         <Image source={art.dying} style={lies} testID="plains-corpse" />
@@ -2382,7 +2377,7 @@ const monsterLook = (k: number, view: FieldView | null, id: number) => {
   const [pecker, second] = peckersOf(view, id, tick);
   const hawkSkill = pecker?.skill ?? null;
   const hawk2Skill = second?.skill ?? null;
-  return { k, kind: monster.kind, level: monster.level, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, spotHigh, hawkSkill, hawk2Skill, barKey: id, right, hit: view.now - monster.hitAt < 160, stompAgain: monster.stompAgain === true, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
+  return { k, kind: monster.kind, level: monster.level, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, spotHigh, hawkSkill, hawk2Skill, barKey: id, right, hit: view.now - monster.hitAt < HURT_MS, acting: stomp !== null || clock !== null, stompAgain: monster.stompAgain === true, hp: monster.hp, top: monster.top, stomp, state: monsterState(monster, tick, dazeLeft !== null), ...(clock ? { moveKind: clock.kind, flightMs: clock.flightMs } : {}), flying, dust, pinLeft: pinnedFor?.left ?? null, pinAge: pinnedFor?.age ?? null, dazeLeft, dazeAt: dazeLeft === null ? 0 : tick, dazeHigh, locked: view.me.lockedOn === monster.id };
 };
 
 const sameLook = <T extends object>(a: T | null, b: T | null) => (a === null || b === null ? a === b : sameEntries(a, b));
@@ -2406,7 +2401,7 @@ const FieldMonster = ({ frames, flat, id, dark }: { frames: Frames<FieldView>; f
   const { dust, pinLeft, pinAge, dazeLeft, dazeAt, dazeHigh, nailLeft, hushLeft, hushHigh, barbLeft, barbHigh, spotLeft, spotHigh, hawkSkill, hawk2Skill, ...still } = art;
   return (
     <Reanimated.View pointerEvents="none" style={[styles.origin, style]} testID={art.locked ? "plains-monster-locked" : art.state === "buried" ? "plains-monster-buried" : "plains-monster"}>
-      <MovingMonsterArt {...still} pale={dusk || dark !== null} eyes={dark?.eyes ?? false} motion={motion} id={id} />
+      <MovingMonsterArt {...still} pale={dusk || dark !== null} eyes={dark?.eyes ?? false} motion={motion} />
       {dust !== null ? <StompDust cam={flat} at={FOOT} age={dust} front /> : null}
       {pinLeft !== null && pinAge !== null ? <PinMark cam={flat} at={FOOT} left={pinLeft} age={pinAge} /> : null}
       {dazeLeft !== null ? <DazedStars cam={flat} at={FOOT} left={dazeLeft} now={dazeAt} height={dazeHigh} /> : null}
@@ -2744,13 +2739,6 @@ const Effects = ({ frames, stage, bottomClear, cam, view, bagAt }: { frames: Fra
 };
 
 type Box = { left: number; top: number; width: number; height: number };
-
-/** You and the snails, as points on screen (feet, middle, head), for fading what's over them. */
-const fieldPoints = (cam: PlainsCamera, view: FieldView) =>
-  [view.me, ...view.monsters].flatMap((thing) => {
-    const raised = "kind" in thing ? hawkHeight(thing, view.now) : 0;
-    return [0, 0.8, 1.5].map((y) => cam.project([thing.x, y + raised, thing.z]));
-  });
 
 // Chat and the map share the fighter projection. A resize can change the camera within a frame.
 // Only chat needs monster positions, so reading the fighter alone never projects a crowd.

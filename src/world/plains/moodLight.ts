@@ -10,14 +10,14 @@ type Spot = { x: number; z: number };
 export type MoodTint = "ember" | "arcane" | "holy" | "frost" | "heal";
 
 /** A light on the ground of a map with a mood. `glow`: how bright, 0 to 1. `painted`: its pool is in the ground's picture already. */
-export type MoodLight = Spot & { reach: number; tint: MoodTint; glow: number; painted?: true; /** The monster whose crown it is. */ crownOf?: number };
+export type MoodLight = Spot & { reach: number; tint: MoodTint; glow: number; painted?: true };
 
 /** The pools that can be drawn at once, each always in its own colour: two Fireballs, and one of the rest with another frost for the boss. */
 export const POOL_TINTS: readonly MoodTint[] = ["ember", "ember", "arcane", "holy", "heal", "frost", "frost"];
 
 const GATE = { reach: 2.6, glow: 0.7 };
 /** The monsters that give off light. `busy`: how bright while it breathes or stomps. */
-export const CROWNS: Partial<Record<MonsterKind, { tint: MoodTint; reach: number; glow: number; busy: number }>> = { "great-yeti": { tint: "frost", reach: 4.2, glow: 0.62, busy: 0.85 } };
+const CROWNS: Partial<Record<MonsterKind, { tint: MoodTint; reach: number; glow: number; busy: number }>> = { "great-yeti": { tint: "frost", reach: 4.2, glow: 0.62, busy: 0.85 } };
 const FADE_IN_MS = 120;
 
 const ZONE_TINTS: Partial<Record<ZoneSkill, MoodTint>> = {
@@ -103,7 +103,7 @@ export const moodLights = (map: PlainsMap, view: FieldView, calm: boolean, lampT
     const crown = CROWNS[monster.kind];
     if (!crown) return [];
     const busy = monster.move?.kind === "breath" || monster.stompAt !== undefined && monster.stompAt !== null;
-    return [{ x: monster.x, z: monster.z, crownOf: monster.id, reach: crown.reach, tint: crown.tint, glow: busy ? crown.busy : crown.glow + (calm ? 0 : 0.06 * Math.sin(view.now / 620)) }];
+    return [{ x: monster.x, z: monster.z, reach: crown.reach, tint: crown.tint, glow: busy ? crown.busy : crown.glow + (calm ? 0 : 0.06 * Math.sin(view.now / 620)) }];
   });
   const moving = calm ? [] : [...view.effects.map((effect) => effectLight(effect, view)), ...[view.me, ...view.others].map((fighter) => fighterLight(fighter, view.now))];
   return [...gates, ...lamps, ...crowns, ...moving.filter((light): light is MoodLight => light !== null)].filter((light) => light.glow > 0.02).sort((a, b) => b.glow - a.glow);
@@ -113,28 +113,8 @@ export const moodLights = (map: PlainsMap, view: FieldView, calm: boolean, lampT
 export const poolsOf = (lights: readonly MoodLight[]): (MoodLight | undefined)[] =>
   POOL_TINTS.map((tint, n) => lights.filter((light) => light.tint === tint && !light.painted)[POOL_TINTS.slice(0, n).filter((before) => before === tint).length]);
 
-/** How a light falls on someone: from which side of the screen (-1 left), its colour, and how brightly in steps of a tenth. */
-export type Lit = { side: -1 | 1; tint: MoodTint; glow: number };
-
-/** The light that falls most on someone standing at `at`, or null with none near. Someone on top of a light is lit from the left, where the sun is. */
-export const litBy = (lights: readonly MoodLight[], at: Spot): Lit | null => {
-  let best: Lit | null = null;
-  for (const light of lights) {
-    const near = share(1 - Math.hypot(at.x - light.x, at.z - light.z) / (light.reach * 1.15));
-    const glow = Math.round(10 * light.glow * Math.min(1, near * 1.7)) / 10;
-    if (glow > (best?.glow ?? 0.1)) best = { side: light.x > at.x + 0.05 ? 1 : -1, tint: light.tint, glow };
-  }
-  return best;
-};
-
-/** The lights that fall on a monster: all of them but its own crown. */
-export const lightsOn = (lights: readonly MoodLight[], monster: { id: number }) => lights.filter((light) => light.crownOf !== monster.id);
-
 /** Which side of its picture something on that side of the screen is: a monster looking right is drawn mirrored. */
 export const pictureSide = (side: -1 | 1, mirrored: boolean) => ((side === -1) === mirrored ? "right" : "left");
-
-/** How much haze lies over something standing at `z`, on a map from `minZ` to `maxZ`: `most` at the back, none in the front half. */
-export const hazeAt = (z: number, { minZ, maxZ }: { minZ: number; maxZ: number }, most: number) => most * share(1 - (z - minZ) / (0.55 * (maxZ - minZ)));
 
 /** What a phone falling behind does without, in turn: nothing, the near layer of the air, then the spells' light too. Where nothing drifts, the spells' light goes first. */
 export type Cut = 0 | 1 | 2;
@@ -169,27 +149,6 @@ export const paceAfter = (pace: Pace, gap: number, most: Cut = 2): Pace => {
   if (behind > BEHIND_FOR_MS && pace.cut < most) return { mean, behind: 0, well: 0, wait: pace.back ? Math.min(LONGEST_WAIT_MS, pace.wait * 2) : pace.wait, cut: (pace.cut + 1) as Cut, back: false };
   if (well > pace.wait && pace.cut > 0) return { mean, behind: 0, well: 0, wait: pace.wait, cut: (pace.cut - 1) as Cut, back: true };
   return { ...pace, mean, behind, well };
-};
-
-/** The light on someone's edge: always at one strength, on one side or the other. */
-export type LitEdge = Pick<Lit, "side" | "tint">;
-
-/** How bright a light must be to come on along an edge, how dim it goes before it leaves, and how long an edge keeps one light before another may take its place. */
-const EDGE = { from: 0.35, until: 0.2, holdMs: 400 };
-
-/** The light to show on one edge as what falls on it changes. It holds, so an edge between two spells doesn't flicker from one to the other, and the crowd isn't drawn again for it. */
-export const steadyEdge = () => {
-  let shown: LitEdge | null = null;
-  let since = 0;
-  return (falling: Lit | null, now: number): LitEdge | null => {
-    const same = falling !== null && shown !== null && falling.side === shown.side && falling.tint === shown.tint;
-    if (same && falling.glow > EDGE.until) return shown;
-    if (shown && now >= since && now - since < EDGE.holdMs) return shown;
-    const next = falling && falling.glow > EDGE.from ? { side: falling.side, tint: falling.tint } : null;
-    if (next || shown) since = now;
-    shown = next;
-    return shown;
-  };
 };
 
 /** What the switch's lighting is doing on this phone just now, so whoever compares knows which they are looking at. */

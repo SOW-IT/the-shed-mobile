@@ -15,7 +15,7 @@
 //   own (left out: false): the sky past the back fence is painted at this hour already, and it and pink blossom keep their
 //   colours.
 // pools (left out: none): light painted on the ground, each `share` bright: on every gate, round every lantern, and at spots.
-// sprite.rim: how bright the sun's edge is, in the colour sun. cool: how far a monster's shaded side goes to shade.
+// sprite.rim: how strongly the sun warms the side it falls on, in the colour sun. cool: how far a monster's shaded side goes to shade.
 // standing, dying: the monsters' pictures as the game draws them on an unlit map, those in lit/ with it. big (left out: none): the
 //   ones baked bigger than 256 px.
 // treeCool: the same for a tree. air: what drifts there, one of the painters of plains-mood.mjs, or null.
@@ -193,10 +193,6 @@ export const LOOKS = {
     fields: {},
     unpainted: ["field-caverns-1", "field-caverns-2", "field-caverns-3", "field-caverns-4", "field-cave-camp", "field-temple", "field-cellar", "field-quarry"],
     glowOwn: 0.45,
-    standing: ["glow-worm", "mole", "pale-newt", "crystal-crab", "boulder-bug", "cave-wisp", "spiderling", "glowcap", "quartz-tortoise", "stalagmite", "crystal-spider", "temple-idol", "idol-slam", "idol-sweep", "idol-fire", "idol-call", "cellar-kettle", "quarry-lantern"],
-    sharesEdge: { "temple-idol-angry": "temple-idol", "idol-frost": "idol-fire", "idol-mend": "idol-fire", "quarry-lantern-blue": "quarry-lantern" },
-    dying: [],
-    trees: [],
     air: null,
   },
   cloudAfterglow: {
@@ -216,9 +212,6 @@ export const LOOKS = {
     fields: {},
     unpainted: ["field-metro-1", "field-metro-2", "field-metro-3", "field-metro-4"],
     glowOwn: 0.45,
-    standing: ["tunnel-rat", "pigeon", "mop-bucket", "lamp-moth", "drain-eel", "track-cricket", "rust-centipede", "suitcase-mimic", "clockwork-porter", "fuse-sprite", "runaway-engine"],
-    dying: [],
-    trees: [],
     air: null,
   },
   // The Blossom Terraces, a time of day each.

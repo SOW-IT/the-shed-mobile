@@ -299,7 +299,7 @@ export const miniView = (elapsed: number, map: PlainsMap): FieldView => {
     ...view,
     me: { ...view.me, x: 0, z: 2.6, walking: false },
     monsters: [monster(1, kind, -4.6), monster(2, kind, 0, { hp: Math.ceil(MONSTERS[kind].hp / 2), hitAt: now - 40 }), monster(3, plainKind(kind), 2.4)],
-    effects: [{ id: 1, kind: "corpse", monster: kind, x: 5, z: 0.6, at: now - 150 }],
+    effects: [{ id: 1, kind: "corpse", monster: kind, x: 5, z: 0.6, at: now - 150 }, { id: 2, kind: "damage", x: 0, z: 2.6, text: "38", at: now - 90, mine: true }],
   };
 };
 
