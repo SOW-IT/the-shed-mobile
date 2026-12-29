@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.378] - 2026-12-29
+
+### Added
+- **Studies for REAP groups**, on the new REAP page in the menu. Leaders can search them, filter by tag and read each part, its questions and its PDFs.
+- **Admins and the study team write them in the app**, on a phone or the web: Bible passages, questions, text, headings and PDFs, with a preview before publishing. The team is Training and Development unless an admin picks another.
+
 ## [2.17.377] - 2026-12-29
 
 ### Added
