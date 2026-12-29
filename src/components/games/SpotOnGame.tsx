@@ -304,8 +304,8 @@ export const SpotOnGame = ({ onExit, guard, preview }: { onExit: () => void; gua
         message={
           stage.kind === "turn"
             ? stage.step === "reveal"
-              ? "Start carries on the lap from the next clue."
-              : "This turn won't count. Start carries on the lap from it."
+              ? "Start continues the lap from the next clue."
+              : "This turn won't count. Start continues the lap from it."
             : stage.kind === "setup" && scored
               ? "The scores start again when you come back."
               : undefined

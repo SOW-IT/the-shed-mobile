@@ -439,7 +439,7 @@ export const report = mutation({
     const email = await requireEmail(ctx);
     const reason = tidy(args.reason);
     if (!reason) throw new ConvexError("Say what's wrong with the deck.");
-    if (reason.length > REPORT_REASON_MAX) throw new ConvexError(`Keep the reason to ${REPORT_REASON_MAX} letters.`);
+    if (reason.length > REPORT_REASON_MAX) throw new ConvexError(`Keep the reason to ${REPORT_REASON_MAX} characters.`);
     const found = await ctx.db.get("guessDecks", args.id);
     if (!found || found.status === "takenDown" || found.ownerLeft) throw new ConvexError("That deck isn't shared any more.");
     if (found.ownerEmail === email) throw new ConvexError("You can't report your own deck. Change it or make it private instead.");

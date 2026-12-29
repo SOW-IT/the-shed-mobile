@@ -86,7 +86,7 @@ export const NoticeBoardPanel = ({
   const unread = mine.filter((n) => !n.read).length;
 
   const openNotification = (n: Notification) => {
-    if (!n.read) void markRead({ id: n.id }).catch((error: unknown) => onNote(problemOf(error, "That notification didn't mark as read. Tap it again.")));
+    if (!n.read) void markRead({ id: n.id }).catch((error: unknown) => onNote(problemOf(error, "That notification wasn't marked as read. Tap it again.")));
     if (!n.url) return;
     reopen.current += 1;
     const separator = n.url.includes("?") ? "&" : "?";
