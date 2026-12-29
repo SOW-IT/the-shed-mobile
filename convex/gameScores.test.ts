@@ -191,6 +191,34 @@ describe("Stack", () => {
   });
 });
 
+describe("Whack-a-Gnome", () => {
+  test("its v2 board takes a minute's round up to a perfect score, turns away more, and pays the podium", async () => {
+    const t = newConvex();
+    expect((await reader(t).query(api.gameScores.leaderboard, { game: "gnome", version: 2 })).top).toEqual([]);
+    const anna = asUser(t, ANNA);
+    const result = await anna.mutation(api.gameScores.submitScores, {
+      scores: [
+        v2("run-anna-gnome", 6_400, "gnome"),
+        { ...run("run-anna-gnome1", 600, "gnome"), version: 1 },
+        v2("run-anna-gnomeover", 11_201, "gnome"),
+        { ...v2("run-anna-gnomefast", 9_000, "gnome"), durationMs: 30_000 },
+      ],
+    });
+    expect(result.accepted).toEqual(["run-anna-gnome"]);
+    expect(result.rejected).toEqual([
+      { runId: "run-anna-gnome1", reason: "That score is over the game's limit." },
+      { runId: "run-anna-gnomeover", reason: "That score is over the game's limit." },
+      { runId: "run-anna-gnomefast", reason: "That score is too high for how long the run lasted." },
+    ]);
+    expect(await anna.query(api.gameScores.myLeaderboardPlace, { game: "gnome", version: 2 })).toEqual({ score: 6_400, rank: 1 });
+    for (let i = 0; i < PAYOUT_MIN_ENTRIES; i++) {
+      await asUser(t, player(i)).mutation(api.gameScores.submitScores, { scores: [v2(`run-gnome-player${i}`, 1_000 + i, "gnome")] });
+    }
+    const perfect = await asUser(t, BEN).mutation(api.gameScores.submitScores, { scores: [v2("run-ben-gnome", 11_200, "gnome")] });
+    expect(perfect.coins).toMatchObject([{ coins: 30, place: 1 }]);
+  });
+});
+
 describe("Beat", () => {
   test("each song keeps its own board, out of 10,000, and turns away a run too quick to be real", async () => {
     const t = newConvex();
@@ -227,6 +255,24 @@ describe("Beat", () => {
     expect(await win("stack")).toMatchObject([{ coins: 30, place: 1 }]);
     const waiting = (await asUser(t, ANNA).query(api.gameScores.hub, {})).filter(({ game }) => game.startsWith("beat-")).map(({ needed }) => needed);
     expect(waiting).toEqual([0, 0, 0]);
+  });
+});
+
+describe("Harvest", () => {
+  test("its v2 board takes scores and turns away a v1 run or one too quick to be real", async () => {
+    const t = newConvex();
+    expect((await reader(t).query(api.gameScores.leaderboard, { game: "harvest", version: 2 })).top).toEqual([]);
+    const anna = asUser(t, ANNA);
+    const result = await anna.mutation(api.gameScores.submitScores, {
+      scores: [v2("run-anna-harvest", 1_800, "harvest"), { ...run("run-anna-harvest1", 1_800, "harvest"), version: 1 }, v2("run-anna-harvestfast", 90_000, "harvest")],
+    });
+    expect(result.accepted).toEqual(["run-anna-harvest"]);
+    expect(result.rejected).toEqual([
+      { runId: "run-anna-harvest1", reason: "That score is over the game's limit." },
+      { runId: "run-anna-harvestfast", reason: "That score is too high for how long the run lasted." },
+    ]);
+    expect(await anna.query(api.gameScores.myLeaderboardPlace, { game: "harvest", version: 2 })).toEqual({ score: 1_800, rank: 1 });
+    expect((await reader(t).query(api.gameScores.hub, {})).find((row) => row.game === "harvest")).toMatchObject({ leader: { score: 1_800 } });
   });
 });
 

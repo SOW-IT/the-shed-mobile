@@ -3,11 +3,10 @@ import type { PlainsMap } from "../../../shared/plains";
 import { plains as colours } from "../palette";
 import type { Look, MapMood } from "./mapMoods";
 
-const UNDERGROUND = { ...colours.moods.underground, sun: null, ground: null, hazeMost: 0, dusk: false, trees: {} } satisfies Omit<Look, "glows">;
+const UNDERGROUND = { ground: null, dusk: false, trees: {} } satisfies Omit<Look, "glows">;
 
 const FOREST: Look = {
   ...colours.moods.forestLight,
-  hazeMost: 0.24,
   dusk: false,
   glows: require("../../../assets/images/plains/mood/forest-glows.webp") as ImageSourcePropType,
   trees: {
@@ -23,20 +22,19 @@ const FOREST: Look = {
 };
 
 const FOREST_MONSTERS: MapMood["monsters"] = {
-  mushroom: { body: require("../../../assets/images/plains/mood/forest-mushroom-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/mushroom-edge.webp") as ImageSourcePropType },
-  slime: { body: require("../../../assets/images/plains/mood/forest-slime-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/slime-edge.webp") as ImageSourcePropType },
-  "horned-mushroom": { body: require("../../../assets/images/plains/mood/forest-horned-mushroom-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/horned-mushroom-edge.webp") as ImageSourcePropType },
-  "blue-slime": { body: require("../../../assets/images/plains/mood/forest-blue-slime-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/blue-slime-edge.webp") as ImageSourcePropType },
-  monkey: { body: require("../../../assets/images/plains/mood/forest-monkey-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/monkey-edge.webp") as ImageSourcePropType },
-  snake: { body: require("../../../assets/images/plains/mood/forest-snake-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/snake-edge.webp") as ImageSourcePropType },
-  "giant-monkey": { body: require("../../../assets/images/plains/mood/forest-giant-monkey-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/giant-monkey-edge.webp") as ImageSourcePropType },
-  pinecone: { body: require("../../../assets/images/plains/mood/forest-pinecone-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/pinecone-edge.webp") as ImageSourcePropType },
-  "tree-frog": { body: require("../../../assets/images/plains/mood/forest-tree-frog-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/tree-frog-edge.webp") as ImageSourcePropType },
+  mushroom: { body: require("../../../assets/images/plains/mood/forest-mushroom-body.webp") as ImageSourcePropType },
+  slime: { body: require("../../../assets/images/plains/mood/forest-slime-body.webp") as ImageSourcePropType },
+  "horned-mushroom": { body: require("../../../assets/images/plains/mood/forest-horned-mushroom-body.webp") as ImageSourcePropType },
+  "blue-slime": { body: require("../../../assets/images/plains/mood/forest-blue-slime-body.webp") as ImageSourcePropType },
+  monkey: { body: require("../../../assets/images/plains/mood/forest-monkey-body.webp") as ImageSourcePropType },
+  snake: { body: require("../../../assets/images/plains/mood/forest-snake-body.webp") as ImageSourcePropType },
+  "giant-monkey": { body: require("../../../assets/images/plains/mood/forest-giant-monkey-body.webp") as ImageSourcePropType },
+  pinecone: { body: require("../../../assets/images/plains/mood/forest-pinecone-body.webp") as ImageSourcePropType },
+  "tree-frog": { body: require("../../../assets/images/plains/mood/forest-tree-frog-body.webp") as ImageSourcePropType },
 };
 
 const SEA_NOON: Look = {
   ...colours.moods.seaNoon,
-  hazeMost: 0.12,
   dusk: false,
   glows: require("../../../assets/images/plains/mood/beach1-glows.webp") as ImageSourcePropType,
   trees: {
@@ -50,13 +48,12 @@ const SEA_NOON: Look = {
 };
 
 const SEA_NOON_MONSTERS: MapMood["monsters"] = {
-  crab: { body: require("../../../assets/images/plains/mood/beach1-crab-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/crab-edge.webp") as ImageSourcePropType },
-  pig: { body: require("../../../assets/images/plains/mood/beach1-pig-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/pig-edge.webp") as ImageSourcePropType },
+  crab: { body: require("../../../assets/images/plains/mood/beach1-crab-body.webp") as ImageSourcePropType },
+  pig: { body: require("../../../assets/images/plains/mood/beach1-pig-body.webp") as ImageSourcePropType },
 };
 
 const SEA_SUNSET: Look = {
   ...colours.moods.seaSunset,
-  hazeMost: 0.26,
   dusk: false,
   glows: require("../../../assets/images/plains/mood/beach2-glows.webp") as ImageSourcePropType,
   trees: {
@@ -70,13 +67,12 @@ const SEA_SUNSET: Look = {
 };
 
 const SEA_SUNSET_MONSTERS: MapMood["monsters"] = {
-  "ribboned-pig": { body: require("../../../assets/images/plains/mood/beach2-ribboned-pig-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/ribboned-pig-edge.webp") as ImageSourcePropType },
-  lobster: { body: require("../../../assets/images/plains/mood/beach2-lobster-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/lobster-edge.webp") as ImageSourcePropType },
+  "ribboned-pig": { body: require("../../../assets/images/plains/mood/beach2-ribboned-pig-body.webp") as ImageSourcePropType },
+  lobster: { body: require("../../../assets/images/plains/mood/beach2-lobster-body.webp") as ImageSourcePropType },
 };
 
 const HIGHLAND: Look = {
   ...colours.moods.highlandMorning,
-  hazeMost: 0.24,
   dusk: false,
   glows: require("../../../assets/images/plains/mood/highlands-glows.webp") as ImageSourcePropType,
   trees: {
@@ -91,19 +87,18 @@ const HIGHLAND: Look = {
 };
 
 const HIGHLAND_MONSTERS: MapMood["monsters"] = {
-  deer: { body: require("../../../assets/images/plains/mood/highlands-deer-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/deer-edge.webp") as ImageSourcePropType },
-  boar: { body: require("../../../assets/images/plains/mood/highlands-boar-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/boar-edge.webp") as ImageSourcePropType },
-  hawk: { body: require("../../../assets/images/plains/mood/highlands-hawk-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/hawk-edge.webp") as ImageSourcePropType, flies: true },
-  bull: { body: require("../../../assets/images/plains/mood/highlands-bull-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/bull-edge.webp") as ImageSourcePropType },
-  "giant-bull": { body: require("../../../assets/images/plains/mood/highlands-giant-bull-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/giant-bull-edge.webp") as ImageSourcePropType },
-  thistle: { body: require("../../../assets/images/plains/mood/highlands-thistle-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/thistle-edge.webp") as ImageSourcePropType },
-  haggis: { body: require("../../../assets/images/plains/mood/highlands-haggis-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/haggis-edge.webp") as ImageSourcePropType },
-  cairn: { body: require("../../../assets/images/plains/mood/highlands-cairn-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/cairn-edge.webp") as ImageSourcePropType },
+  deer: { body: require("../../../assets/images/plains/mood/highlands-deer-body.webp") as ImageSourcePropType },
+  boar: { body: require("../../../assets/images/plains/mood/highlands-boar-body.webp") as ImageSourcePropType },
+  hawk: { body: require("../../../assets/images/plains/mood/highlands-hawk-body.webp") as ImageSourcePropType, flies: true },
+  bull: { body: require("../../../assets/images/plains/mood/highlands-bull-body.webp") as ImageSourcePropType },
+  "giant-bull": { body: require("../../../assets/images/plains/mood/highlands-giant-bull-body.webp") as ImageSourcePropType },
+  thistle: { body: require("../../../assets/images/plains/mood/highlands-thistle-body.webp") as ImageSourcePropType },
+  haggis: { body: require("../../../assets/images/plains/mood/highlands-haggis-body.webp") as ImageSourcePropType },
+  cairn: { body: require("../../../assets/images/plains/mood/highlands-cairn-body.webp") as ImageSourcePropType },
 };
 
 const RUINS: Look = {
   ...colours.moods.dustyEvening,
-  hazeMost: 0.3,
   dusk: false,
   glows: require("../../../assets/images/plains/mood/ruins-glows.webp") as ImageSourcePropType,
   trees: {
@@ -118,19 +113,18 @@ const RUINS: Look = {
 };
 
 const RUINS_MONSTERS: MapMood["monsters"] = {
-  bat: { body: require("../../../assets/images/plains/mood/ruins-bat-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/bat-edge.webp") as ImageSourcePropType, flies: true },
-  skeleton: { body: require("../../../assets/images/plains/mood/ruins-skeleton-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/skeleton-edge.webp") as ImageSourcePropType },
-  mummy: { body: require("../../../assets/images/plains/mood/ruins-mummy-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/mummy-edge.webp") as ImageSourcePropType },
-  "stone-golem": { body: require("../../../assets/images/plains/mood/ruins-stone-golem-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/stone-golem-edge.webp") as ImageSourcePropType },
-  "golem-king": { body: require("../../../assets/images/plains/mood/ruins-golem-king-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/golem-king-edge.webp") as ImageSourcePropType },
-  scarab: { body: require("../../../assets/images/plains/mood/ruins-scarab-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/scarab-edge.webp") as ImageSourcePropType },
-  gargoyle: { body: require("../../../assets/images/plains/mood/ruins-gargoyle-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/gargoyle-edge.webp") as ImageSourcePropType },
-  asp: { body: require("../../../assets/images/plains/mood/ruins-asp-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/asp-edge.webp") as ImageSourcePropType },
+  bat: { body: require("../../../assets/images/plains/mood/ruins-bat-body.webp") as ImageSourcePropType, flies: true },
+  skeleton: { body: require("../../../assets/images/plains/mood/ruins-skeleton-body.webp") as ImageSourcePropType },
+  mummy: { body: require("../../../assets/images/plains/mood/ruins-mummy-body.webp") as ImageSourcePropType },
+  "stone-golem": { body: require("../../../assets/images/plains/mood/ruins-stone-golem-body.webp") as ImageSourcePropType },
+  "golem-king": { body: require("../../../assets/images/plains/mood/ruins-golem-king-body.webp") as ImageSourcePropType },
+  scarab: { body: require("../../../assets/images/plains/mood/ruins-scarab-body.webp") as ImageSourcePropType },
+  gargoyle: { body: require("../../../assets/images/plains/mood/ruins-gargoyle-body.webp") as ImageSourcePropType },
+  asp: { body: require("../../../assets/images/plains/mood/ruins-asp-body.webp") as ImageSourcePropType },
 };
 
 const LATE_SNOW: Look = {
   ...colours.moods.lateSnow,
-  hazeMost: 0.3,
   dusk: false,
   glows: require("../../../assets/images/plains/mood/alpine-glows.webp") as ImageSourcePropType,
   trees: {
@@ -144,14 +138,13 @@ const LATE_SNOW: Look = {
 };
 
 const LATE_SNOW_MONSTERS: MapMood["monsters"] = {
-  "mountain-goat": { body: require("../../../assets/images/plains/mood/alpine-mountain-goat-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/mountain-goat-edge.webp") as ImageSourcePropType },
-  wolf: { body: require("../../../assets/images/plains/mood/alpine-wolf-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/wolf-edge.webp") as ImageSourcePropType },
-  eagle: { body: require("../../../assets/images/plains/mood/alpine-eagle-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/eagle-edge.webp") as ImageSourcePropType, flies: true },
+  "mountain-goat": { body: require("../../../assets/images/plains/mood/alpine-mountain-goat-body.webp") as ImageSourcePropType },
+  wolf: { body: require("../../../assets/images/plains/mood/alpine-wolf-body.webp") as ImageSourcePropType },
+  eagle: { body: require("../../../assets/images/plains/mood/alpine-eagle-body.webp") as ImageSourcePropType, flies: true },
 };
 
 const DESERT: Look = {
   ...colours.moods.desertHeat,
-  hazeMost: 0.32,
   dusk: false,
   glows: require("../../../assets/images/plains/mood/desert-glows.webp") as ImageSourcePropType,
   trees: {
@@ -166,16 +159,15 @@ const DESERT: Look = {
 };
 
 const DESERT_MONSTERS: MapMood["monsters"] = {
-  scorpion: { body: require("../../../assets/images/plains/mood/desert-scorpion-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/scorpion-edge.webp") as ImageSourcePropType },
-  "sand-worm": { body: require("../../../assets/images/plains/mood/desert-sand-worm-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/sand-worm-edge.webp") as ImageSourcePropType },
-  vulture: { body: require("../../../assets/images/plains/mood/desert-vulture-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/vulture-edge.webp") as ImageSourcePropType, flies: true },
-  tumbleweed: { body: require("../../../assets/images/plains/mood/desert-tumbleweed-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/tumbleweed-edge.webp") as ImageSourcePropType },
-  "prickly-pear": { body: require("../../../assets/images/plains/mood/desert-prickly-pear-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/prickly-pear-edge.webp") as ImageSourcePropType },
+  scorpion: { body: require("../../../assets/images/plains/mood/desert-scorpion-body.webp") as ImageSourcePropType },
+  "sand-worm": { body: require("../../../assets/images/plains/mood/desert-sand-worm-body.webp") as ImageSourcePropType },
+  vulture: { body: require("../../../assets/images/plains/mood/desert-vulture-body.webp") as ImageSourcePropType, flies: true },
+  tumbleweed: { body: require("../../../assets/images/plains/mood/desert-tumbleweed-body.webp") as ImageSourcePropType },
+  "prickly-pear": { body: require("../../../assets/images/plains/mood/desert-prickly-pear-body.webp") as ImageSourcePropType },
 };
 
 const DESERT_DUSK: Look = {
   ...colours.moods.desertDusk,
-  hazeMost: 0.4,
   dusk: true,
   glows: require("../../../assets/images/plains/mood/desert3-glows.webp") as ImageSourcePropType,
   trees: {
@@ -190,15 +182,14 @@ const DESERT_DUSK: Look = {
 };
 
 const DESERT_DUSK_MONSTERS: MapMood["monsters"] = {
-  "sand-worm": { body: require("../../../assets/images/plains/mood/desert3-sand-worm-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/sand-worm-edge.webp") as ImageSourcePropType },
-  vulture: { body: require("../../../assets/images/plains/mood/desert3-vulture-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/vulture-edge.webp") as ImageSourcePropType, flies: true },
-  "dust-devil": { body: require("../../../assets/images/plains/mood/desert3-dust-devil-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/dust-devil-edge.webp") as ImageSourcePropType },
-  "sand-wyrm": { body: require("../../../assets/images/plains/mood/desert3-sand-wyrm-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/sand-wyrm-edge.webp") as ImageSourcePropType },
+  "sand-worm": { body: require("../../../assets/images/plains/mood/desert3-sand-worm-body.webp") as ImageSourcePropType },
+  vulture: { body: require("../../../assets/images/plains/mood/desert3-vulture-body.webp") as ImageSourcePropType, flies: true },
+  "dust-devil": { body: require("../../../assets/images/plains/mood/desert3-dust-devil-body.webp") as ImageSourcePropType },
+  "sand-wyrm": { body: require("../../../assets/images/plains/mood/desert3-sand-wyrm-body.webp") as ImageSourcePropType },
 };
 
 const OUTPOST: Look = {
   ...colours.moods.lanternEvening,
-  hazeMost: 0.4,
   dusk: true,
   glows: require("../../../assets/images/plains/mood/outpost-glows.webp") as ImageSourcePropType,
   trees: {
@@ -216,42 +207,13 @@ const CAVERNS: Look = {
   glows: require("../../../assets/images/plains/mood/caverns-glows.webp") as ImageSourcePropType,
 };
 
-const CAVERNS_MONSTERS: MapMood["monsters"] = {
-  "glow-worm": { edge: require("../../../assets/images/plains/mood/glow-worm-edge.webp") as ImageSourcePropType },
-  mole: { edge: require("../../../assets/images/plains/mood/mole-edge.webp") as ImageSourcePropType },
-  "pale-newt": { edge: require("../../../assets/images/plains/mood/pale-newt-edge.webp") as ImageSourcePropType },
-  "crystal-crab": { edge: require("../../../assets/images/plains/mood/crystal-crab-edge.webp") as ImageSourcePropType },
-  "boulder-bug": { edge: require("../../../assets/images/plains/mood/boulder-bug-edge.webp") as ImageSourcePropType },
-  "cave-wisp": { edge: require("../../../assets/images/plains/mood/cave-wisp-edge.webp") as ImageSourcePropType },
-  spiderling: { edge: require("../../../assets/images/plains/mood/spiderling-edge.webp") as ImageSourcePropType },
-  glowcap: { edge: require("../../../assets/images/plains/mood/glowcap-edge.webp") as ImageSourcePropType },
-  "quartz-tortoise": { edge: require("../../../assets/images/plains/mood/quartz-tortoise-edge.webp") as ImageSourcePropType },
-  stalagmite: { edge: require("../../../assets/images/plains/mood/stalagmite-edge.webp") as ImageSourcePropType },
-  "crystal-spider": { edge: require("../../../assets/images/plains/mood/crystal-spider-edge.webp") as ImageSourcePropType },
-};
-
 const METRO: Look = {
   ...UNDERGROUND,
   glows: require("../../../assets/images/plains/mood/metro-glows.webp") as ImageSourcePropType,
 };
 
-const METRO_MONSTERS: MapMood["monsters"] = {
-  "tunnel-rat": { edge: require("../../../assets/images/plains/mood/tunnel-rat-edge.webp") as ImageSourcePropType },
-  pigeon: { edge: require("../../../assets/images/plains/mood/pigeon-edge.webp") as ImageSourcePropType },
-  "mop-bucket": { edge: require("../../../assets/images/plains/mood/mop-bucket-edge.webp") as ImageSourcePropType },
-  "lamp-moth": { edge: require("../../../assets/images/plains/mood/lamp-moth-edge.webp") as ImageSourcePropType },
-  "drain-eel": { edge: require("../../../assets/images/plains/mood/drain-eel-edge.webp") as ImageSourcePropType },
-  "track-cricket": { edge: require("../../../assets/images/plains/mood/track-cricket-edge.webp") as ImageSourcePropType },
-  "rust-centipede": { edge: require("../../../assets/images/plains/mood/rust-centipede-edge.webp") as ImageSourcePropType },
-  "suitcase-mimic": { edge: require("../../../assets/images/plains/mood/suitcase-mimic-edge.webp") as ImageSourcePropType },
-  "clockwork-porter": { edge: require("../../../assets/images/plains/mood/clockwork-porter-edge.webp") as ImageSourcePropType },
-  "fuse-sprite": { edge: require("../../../assets/images/plains/mood/fuse-sprite-edge.webp") as ImageSourcePropType },
-  "runaway-engine": { edge: require("../../../assets/images/plains/mood/runaway-engine-edge.webp") as ImageSourcePropType },
-};
-
 const CLOUD_AFTERGLOW: Look = {
   ...colours.moods.cloudAfterglow,
-  hazeMost: 0.3,
   dusk: false,
   glows: require("../../../assets/images/plains/mood/cloudtop-glows.webp") as ImageSourcePropType,
   trees: {},
@@ -263,10 +225,10 @@ const CLOUD_AFTERGLOW: Look = {
 };
 
 const CLOUDTOP_MONSTERS: MapMood["monsters"] = {
-  "cloud-lamb": { body: require("../../../assets/images/plains/mood/cloudtop-cloud-lamb-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/cloud-lamb-edge.webp") as ImageSourcePropType },
-  "sky-ray": { body: require("../../../assets/images/plains/mood/cloudtop-sky-ray-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/sky-ray-edge.webp") as ImageSourcePropType },
-  thunderhead: { body: require("../../../assets/images/plains/mood/cloudtop-thunderhead-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/thunderhead-edge.webp") as ImageSourcePropType },
-  "sky-jelly": { body: require("../../../assets/images/plains/mood/cloudtop-sky-jelly-body.webp") as ImageSourcePropType, edge: require("../../../assets/images/plains/mood/sky-jelly-edge.webp") as ImageSourcePropType },
+  "cloud-lamb": { body: require("../../../assets/images/plains/mood/cloudtop-cloud-lamb-body.webp") as ImageSourcePropType },
+  "sky-ray": { body: require("../../../assets/images/plains/mood/cloudtop-sky-ray-body.webp") as ImageSourcePropType },
+  thunderhead: { body: require("../../../assets/images/plains/mood/cloudtop-thunderhead-body.webp") as ImageSourcePropType },
+  "sky-jelly": { body: require("../../../assets/images/plains/mood/cloudtop-sky-jelly-body.webp") as ImageSourcePropType },
 };
 
 export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {
@@ -287,14 +249,17 @@ export const AREA_MOODS: Partial<Record<PlainsMap, MapMood>> = {
   desert2: { ...DESERT, field: require("../../../assets/images/plains/mood/field-desert-2.webp") as ImageSourcePropType, monsters: DESERT_MONSTERS },
   desert3: { ...DESERT_DUSK, field: require("../../../assets/images/plains/mood/field-desert-3.webp") as ImageSourcePropType, monsters: DESERT_DUSK_MONSTERS },
   outpost: { ...OUTPOST, field: require("../../../assets/images/plains/mood/field-outpost.webp") as ImageSourcePropType, monsters: {} },
-  caverns1: { ...CAVERNS, monsters: CAVERNS_MONSTERS },
-  caverns2: { ...CAVERNS, monsters: CAVERNS_MONSTERS },
-  caverns3: { ...CAVERNS, monsters: CAVERNS_MONSTERS },
-  caverns4: { ...CAVERNS, monsters: CAVERNS_MONSTERS },
+  caverns1: { ...CAVERNS, monsters: {} },
+  caverns2: { ...CAVERNS, monsters: {} },
+  caverns3: { ...CAVERNS, monsters: {} },
+  caverns4: { ...CAVERNS, monsters: {} },
   cavecamp: { ...CAVERNS, monsters: {} },
-  metro1: { ...METRO, monsters: METRO_MONSTERS },
-  metro2: { ...METRO, monsters: METRO_MONSTERS },
-  metro3: { ...METRO, monsters: METRO_MONSTERS },
-  metro4: { ...METRO, monsters: METRO_MONSTERS },
+  temple: { ...CAVERNS, monsters: {} },
+  cellar: { ...CAVERNS, monsters: {} },
+  quarry: { ...CAVERNS, monsters: {} },
+  metro1: { ...METRO, monsters: {} },
+  metro2: { ...METRO, monsters: {} },
+  metro3: { ...METRO, monsters: {} },
+  metro4: { ...METRO, monsters: {} },
   cloudtop: { ...CLOUD_AFTERGLOW, field: require("../../../assets/images/plains/mood/field-cloudtop.webp") as ImageSourcePropType, monsters: CLOUDTOP_MONSTERS },
 };

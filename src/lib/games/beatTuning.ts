@@ -2,7 +2,7 @@ export const BEAT = {
   lanes: 4,
   leadIn: 2.4,
   rewind: 2,
-  fall: 2,
+  fall: 3,
   slowest: 0.5,
   fastest: 3,
   speedStep: 0.25,

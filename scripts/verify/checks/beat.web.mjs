@@ -74,11 +74,14 @@ const playByEye = (page, how = "keys") =>
           if (under && above.get(note) === true) {
             const x = box.left + box.width / 2;
             if (by === "fingers") {
-              const spot = { clientX: x, clientY: line, bubbles: true };
-              document.elementFromPoint(x, line)?.dispatchEvent(new PointerEvent("pointerdown", spot));
+              const spot = { clientX: x, clientY: line, bubbles: true, pointerId: Math.floor(Math.random() * 1e9), pointerType: "touch" };
+              const target = document.elementFromPoint(x, line);
+              target?.dispatchEvent(new PointerEvent("pointerdown", spot));
+              requestAnimationFrame(() => target?.dispatchEvent(new PointerEvent("pointerup", spot)));
             } else {
               const key = keys[Math.floor(((x - board.left) / board.width) * 4)];
               window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+              requestAnimationFrame(() => window.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true })));
             }
           }
           above.set(note, !under);
@@ -307,6 +310,180 @@ await run("misses", { width: 390, height: 844 }, async (page) => {
   await expect(page, `misses light no column (${lit} lit over ${missed} frames of misses)`, missed > 0 && lit === 0);
 });
 
+const tapAround = (page, empties) =>
+  page.evaluate(
+    (count) =>
+      new Promise((done) => {
+        const shown = { empties: [], hit: null, key: null, tries: 0, retried: 0, error: null };
+        const giveUp = setTimeout(() => {
+          shown.error = "timed out";
+          done(shown);
+        }, 60_000);
+        const busyUntil = [0, 0, 0, 0];
+        const glowViews = () => [...document.querySelectorAll('[data-testid="beat-glow"]')];
+        const glows = () => glowViews().map((one) => Number(getComputedStyle(one).opacity));
+        const sinkOf = (lane) => {
+          const matrix = getComputedStyle(glowViews()[lane]).transform;
+          return matrix === "none" ? 1 : Number(matrix.match(/matrix\(([^)]+)\)/)?.[1].split(",")[3]);
+        };
+        const beams = () => document.querySelectorAll('[data-testid="beat-beam"]').length;
+        const above = new Map();
+        let next = performance.now() + 1500;
+        let step = null;
+        let id = 20;
+        const press = (lane, board, line) => {
+          const x = board.left + ((lane + 0.5) * board.width) / 4;
+          const spot = { clientX: x, clientY: line + 20, bubbles: true, pointerId: ++id, pointerType: "touch", isPrimary: true };
+          const target = document.elementFromPoint(x, line + 20);
+          target?.dispatchEvent(new PointerEvent("pointerdown", spot));
+          return (how = "pointerup") => target?.dispatchEvent(new PointerEvent(how, how === "pointerout" ? { ...spot, relatedTarget: document.body } : spot));
+        };
+        const watch = (lane, frames) => {
+          if (performance.now() - frames.from < 350) {
+            frames.seen.push({ glow: glows()[lane], sink: sinkOf(lane), after: performance.now() - frames.from });
+            return false;
+          }
+          return true;
+        };
+        const look = (now) => {
+          const board = document.querySelector('[data-testid="beat-board"]').getBoundingClientRect();
+          const across = document.querySelector('[data-testid="beat-line"]').getBoundingClientRect();
+          const line = across.top + across.height / 2;
+          let crossing = null;
+          for (const note of document.querySelectorAll('[data-testid="beat-note"]')) {
+            const box = note.getBoundingClientRect();
+            const middle = box.top + box.height / 2;
+            const lane = Math.floor(((box.left + box.width / 2 - board.left) / board.width) * 4);
+            if (Math.abs(middle - line) < 320) busyUntil[lane] = now + 450;
+            const under = middle >= line - 6;
+            if (under && above.get(note) === true && crossing === null) crossing = lane;
+            above.set(note, !under);
+          }
+          if (step?.then !== undefined && now >= step.until) {
+            step.then(now);
+          } else if (step === null && shown.hit === null && crossing !== null && shown.tries < 4) {
+            const lift = press(crossing, board, line);
+            shown.tries += 1;
+            step = { until: -1 };
+            let waited = 0;
+            const struck = () => {
+              const seen = { lane: crossing, glow: glows()[crossing], beams: beams() };
+              if (seen.beams === 0 && ++waited < 4) return requestAnimationFrame(struck);
+              if (seen.beams > 0) shown.hit = seen;
+              lift();
+              step = null;
+              next = performance.now() + 800;
+            };
+            requestAnimationFrame(struck);
+          } else if (step === null && shown.hit !== null && now >= next) {
+            const free = [3, 0, 2, 1].find((lane) => now > busyUntil[lane]);
+            if (free !== undefined && shown.empties.length < count) {
+              const lift = press(free, board, line);
+              step = { until: -1 };
+              requestAnimationFrame(() => {
+                const first = glows();
+                const beamsAt = beams();
+                step = {
+                  until: performance.now() + 250,
+                  then: () => {
+                    const held = glows()[free];
+                    const how = shown.empties.length === count - 1 ? "pointerout" : "pointerup";
+                    lift(how);
+                    const frames = { from: performance.now(), seen: [] };
+                    step = { until: -1 };
+                    const fading = () => {
+                      if (!watch(free, frames)) return requestAnimationFrame(fading);
+                      const judged = frames.seen.filter(({ after }) => after < 120).length >= 3;
+                      if (!judged && shown.retried < 3) {
+                        shown.retried += 1;
+                        step = null;
+                        next = performance.now() + 900;
+                        return;
+                      }
+                      shown.empties.push({ lane: free, first, held, beams: beamsAt, how, fade: frames.seen, after: glows()[free] });
+                      step = null;
+                      next = performance.now() + 900;
+                    };
+                    requestAnimationFrame(fading);
+                  },
+                };
+              });
+            } else if (free !== undefined && shown.key === null && shown.empties.length === count) {
+              const key = ["d", "f", "j", "k"][free];
+              window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+              step = { until: -1 };
+              requestAnimationFrame(() => {
+                const first = glows();
+                window.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true, cancelable: true }));
+                step = {
+                  until: performance.now() + 350,
+                  then: () => {
+                    shown.key = { lane: free, first, after: glows()[free] };
+                    step = null;
+                  },
+                };
+              });
+            }
+          }
+          if (shown.key !== null && shown.hit !== null && step === null) {
+            clearTimeout(giveUp);
+            return done(shown);
+          }
+          requestAnimationFrame(guarded);
+        };
+        const guarded = (now) => {
+          try {
+            look(now);
+          } catch (error) {
+            clearTimeout(giveUp);
+            shown.error = String(error);
+            done(shown);
+          }
+        };
+        requestAnimationFrame(guarded);
+      }),
+    empties
+  );
+
+const lightsRun = (label, calm) =>
+  run(label, { width: 390, height: 844 }, async (page) => {
+    if (calm) await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`${BASE}/games/beat`);
+    await ready(page);
+    await id(page, "beat-song-beach").click();
+    await id(page, "beat-note").waitFor({ timeout: 20_000 });
+    const empties = 4;
+    const shown = await tapAround(page, empties);
+    console.log(JSON.stringify({ ...shown, empties: shown.empties.map(({ fade, ...tap }) => ({ ...tap, fade: fade.length })) }));
+    if (shown.error !== null || shown.hit === null) throw new Error(`the taps didn't finish: ${shown.error ?? "no tap on a note drew a beam"}`);
+    for (const [i, tap] of shown.empties.entries()) {
+      const others = tap.first.filter((_, lane) => lane !== tap.lane);
+      const midway = tap.fade.find(({ glow }) => glow > 0.05 && glow < 0.9);
+      await expect(page, `${label}: empty tap ${i + 1} lights its lane on the next frame (${tap.first[tap.lane]})`, tap.first[tap.lane] > 0.99);
+      await expect(page, `${label}: empty tap ${i + 1} lights no other lane (${others})`, others.every((glow) => glow < 0.01));
+      await expect(page, `${label}: empty tap ${i + 1} stays lit while the finger is down (${tap.held})`, tap.held > 0.99);
+      await expect(page, `${label}: empty tap ${i + 1} fades after its ${tap.how === "pointerout" ? "finger slides off" : "lift"} rather than going out at once (${JSON.stringify(tap.fade.slice(0, 6))})`, midway !== undefined);
+      await expect(page, `${label}: empty tap ${i + 1} ${calm ? "fades in place" : "sinks to the line as it fades"} (${midway?.sink})`, midway !== undefined && (calm ? midway.sink === 1 : midway.sink < 0.98));
+      await expect(page, `${label}: empty tap ${i + 1} is out once it has faded (${tap.after})`, tap.after < 0.01);
+      await expect(page, `${label}: empty tap ${i + 1} draws no hit beam (${tap.beams})`, tap.beams === 0);
+    }
+    await expect(page, `${label}: a lane's key lights it too (${shown.key.first[shown.key.lane]})`, shown.key.first[shown.key.lane] > 0.99);
+    await expect(page, `${label}: and its light goes when the key comes up (${shown.key.after})`, shown.key.after < 0.01);
+    await expect(page, `${label}: a hit lights its lane and draws its own beam on top (${JSON.stringify(shown.hit)})`, shown.hit.glow > 0.99 && shown.hit.beams > 0);
+    await page.screenshot({ path: `${OUT}/beat-${label}.png` });
+    await id(page, "game-over").waitFor({ timeout: 90_000 });
+    const detail = (await id(page, "game-over-detail").textContent()) ?? "";
+    console.log(detail);
+    const strays = Number(detail.match(/(\d+) off beat/)?.[1] ?? 0);
+    const late = shown.tries - 1;
+    const tapped = empties + 1 + shown.retried;
+    await expect(page, `${label}: each empty tap and key counts once off the beat, as before (${detail})`, strays >= tapped && strays <= tapped + late);
+    await expect(page, `${label}: the tapped note counts (${detail})`, /: (1 perfect, 0 good|0 perfect, 1 good)/.test(detail));
+  });
+
+await lightsRun("lights", false);
+await lightsRun("lights-calm", true);
+
 await run("autoplay", { width: 390, height: 844 }, async (page) => {
   await page.goto(`${BASE}/games/beat?autoplay=2000`);
   await ready(page);
@@ -363,7 +540,7 @@ for (const error of pageErrors) failures.push(`page error: ${error}`);
 for (const failure of failures) console.log(`✘ ${failure}`);
 console.log(
   failures.length === 0
-    ? "Beat: notes tapped on the line score, the pause holds the song, it ends with Go back, each song has its leaderboard tab, tapping along sets the timing, the speed changes only how fast notes come down, and it plays without sound."
+    ? "Beat: notes tapped on the line score, the pause holds the song, it ends with Go back, each song has its leaderboard tab, tapping along sets the timing, the speed changes only how fast notes come down, every tap lights its lane without changing what counts, and it plays without sound."
     : `${failures.length} check(s) failed.`
 );
 process.exit(failures.length === 0 ? 0 : 1);

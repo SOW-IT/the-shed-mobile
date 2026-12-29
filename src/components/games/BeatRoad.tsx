@@ -1,10 +1,12 @@
 import { gradientStyle } from "@/components/ui/gradient";
 import { GOOD, notesInView, PERFECT, songOf, type BeatState } from "@/lib/games/beat";
-import { barsInView, comboTier, easeOut, milestoneOf, NOTE_LENGTH, progressOf, type Road } from "@/lib/games/beatRoad";
+import { barsInView, comboTier, easeOut, milestoneOf, NOTE_LENGTH, noteLengthAt, progressOf, type Road } from "@/lib/games/beatRoad";
 import { BEAT } from "@/lib/games/beatTuning";
 import { worldColours } from "@/worldColours";
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
+import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import type { LaneLight } from "./beatTouch";
 
 const c = worldColours.beat;
 const LANES = Array.from({ length: BEAT.lanes }, (_, lane) => lane);
@@ -13,6 +15,9 @@ const NOTE_INSET = 8;
 const FADE_IN = 0.12;
 const BEAM_SECONDS = 0.32;
 const WAVE_SECONDS = 0.8;
+const GLOW = 0.5;
+const GLOW_PAD = 0.55;
+const GLOW_SINK = 0.5;
 export const TIER_COLOURS = [c.text, c.good, c.perfect, c.lanes[2]] as const;
 
 export const isLanded = ({ mark }: BeatState["struck"][number]) => mark === PERFECT || mark === GOOD;
@@ -34,6 +39,30 @@ const Floor = memo(function Floor({ road, laneWidth }: { road: Road; laneWidth: 
   );
 });
 
+const LaneGlow = ({ level, lane, laneWidth, length, still }: { level: SharedValue<number>; lane: number; laneWidth: number; length: number; still: boolean }) => {
+  const lit = useAnimatedStyle(() => ({ opacity: level.value, transform: [{ scaleY: still ? 1 : GLOW_SINK + (1 - GLOW_SINK) * level.value }] }));
+  return (
+    <Animated.View
+      testID="beat-glow"
+      pointerEvents="none"
+      style={[styles.glow, { left: lane * laneWidth, width: laneWidth, height: length + SLOT_LENGTH / 2, transformOrigin: `50% ${length}px` }, lit]}
+    >
+      <View style={[styles.glowRoad, { height: length }, gradientStyle(`linear-gradient(to top, ${c.lanes[lane]}, ${c.lanes[lane]}59 40%, ${c.lanes[lane]}1a)`)]} />
+      <View style={[styles.glowPad, { width: laneWidth - 10, top: length - SLOT_LENGTH / 2, backgroundColor: c.lanes[lane] }]} />
+    </Animated.View>
+  );
+};
+
+const LaneGlows = memo(function LaneGlows({ light, laneWidth, length, still }: { light: LaneLight; laneWidth: number; length: number; still: boolean }) {
+  return (
+    <>
+      {LANES.map((lane) => (
+        <LaneGlow key={lane} level={light.levels[lane]} lane={lane} laneWidth={laneWidth} length={length} still={still} />
+      ))}
+    </>
+  );
+});
+
 export const BeatRoad = ({
   state,
   road,
@@ -43,6 +72,7 @@ export const BeatRoad = ({
   fall,
   pulse,
   calm,
+  light,
 }: {
   state: BeatState;
   road: Road;
@@ -52,6 +82,7 @@ export const BeatRoad = ({
   fall: number;
   pulse: number;
   calm: boolean;
+  light?: LaneLight;
 }) => {
   const { time } = state;
   const laneWidth = width / BEAT.lanes;
@@ -77,6 +108,7 @@ export const BeatRoad = ({
       {barsInView(time, songOf(state.song).bpm, fall).map((bar) => (
         <View key={bar.beat} style={[styles.bar, { height: bar.strong ? 6 : 3, opacity: (bar.strong ? 0.34 : 0.14) * bar.along, transform: [{ translateY: placed(bar.along, 4) }] }]} />
       ))}
+      {light ? <LaneGlows light={light} laneWidth={laneWidth} length={road.length} still={calm} /> : null}
       {LANES.map((lane) => {
         const strike = state.struck.findLast((one) => one.lane === lane && isLanded(one));
         const beam = strike ? progressOf(time, strike.at, BEAM_SECONDS) : null;
@@ -106,7 +138,7 @@ export const BeatRoad = ({
               backgroundColor: c.lanes[note.lane],
               borderBottomColor: c.lanesDark[note.lane],
               opacity: Math.min(1, note.along / FADE_IN),
-              transform: [{ translateY: placed(note.along, NOTE_LENGTH) }],
+              transform: [{ translateY: placed(note.along, NOTE_LENGTH) }, { scaleY: noteLengthAt(road, note.along) / NOTE_LENGTH }],
             },
           ]}
         >
@@ -127,6 +159,9 @@ const styles = StyleSheet.create({
   fog: { position: "absolute", left: -8, right: -8, top: 0, ...gradientStyle(`linear-gradient(to bottom, ${c.horizon}, ${c.horizon}00)`) },
   bar: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: c.line },
   beam: { position: "absolute", top: 0 },
+  glow: { position: "absolute", top: 0 },
+  glowRoad: { position: "absolute", top: 0, left: 0, right: 0, opacity: GLOW },
+  glowPad: { position: "absolute", left: 5, height: SLOT_LENGTH, borderRadius: 18, opacity: GLOW_PAD },
   wave: { position: "absolute", top: 0, left: 0, right: 0, height: 60, borderRadius: 30 },
   line: { position: "absolute", left: 0, right: 0, height: 6, backgroundColor: c.line },
   rail: { position: "absolute", top: 0, bottom: 0, width: 6 },

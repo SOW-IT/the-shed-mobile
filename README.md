@@ -47,7 +47,7 @@ Each area's rules and vocabulary are in [CONTEXT-MAP.md](CONTEXT-MAP.md) and
 - **Accounts**: Google and Apple sign-in through Convex Auth, delete account
   from Profile, push notifications and the in-app bell.
 - **Games** (`src/components/games/`, `convex/gameScores.ts`, rules in
-  `shared/games.ts`): twelve arcade games that work offline and signed out
+  `shared/games.ts`): fourteen arcade games that work offline and signed out
   (`GAME_IDS`), opened from the offline screen, Games (in the top bar or the
   sidebar signed out), the World's arcade or three taps on the version at the
   foot of Profile, each with a leaderboard, for people signed in, whose top
@@ -565,13 +565,13 @@ Run these from a checkout of `main` (they're production commands):
 # an app too old to say). The ones below the minimum are the phones it blocks.
 npx convex run --prod appInstalls:installsByBuild
 
-# iOS: send everything older than build 65 to the App Store, from when 2.14.90
+# iOS: send everything older than build 66 to the App Store, from when 2.17.374
 # is live there (safe to run before then).
-npx convex run --prod appInstalls:setUpdatePolicy '{"platform":"ios","minimumBuild":65}'
+npx convex run --prod appInstalls:setUpdatePolicy '{"platform":"ios","minimumBuild":66}'
 
-# Android: send everything older than build 59 to Google Play. Only once 59 is
+# Android: send everything older than build 60 to Google Play. Only once 60 is
 # live for everyone on Play.
-npx convex run --prod appInstalls:setUpdatePolicy '{"platform":"android","minimumBuild":59}'
+npx convex run --prod appInstalls:setUpdatePolicy '{"platform":"android","minimumBuild":60}'
 
 # Lift it (open phones lose the blocker within seconds).
 npx convex run --prod appInstalls:setUpdatePolicy '{"platform":"ios","minimumBuild":null}'

@@ -2397,7 +2397,7 @@ iOS Simulator, standing in The Plains 1, app CPU: 39.1% before, 38.9% after (no 
 
 **Left for later (needs a store build).**
 
-- Reanimated's `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS` (and `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS`) static flags apply transform and opacity straight to the native views without a shadow-tree commit. That is most of the UI thread's work standing in a field. They are native flags (`package.json` → `reanimated.staticFeatureFlags`). `@expo/fingerprint` hashes only `package.json`'s scripts, so `fingerprint.config.js` hashes the flags as an extra source: turning one on changes the fingerprint, and over-the-air updates stop until a store build has it. #890 turned the iOS flag on and merged ahead of a store build, which stopped 2.17.74's update; #894 took it back out. Turn it on in the PR that goes with the next store build, after trying it on a staging build.
+- Reanimated's `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS` (and `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS`) static flags apply transform and opacity straight to the native views without a shadow-tree commit. That is most of the UI thread's work standing in a field. They are native flags (`package.json` → `reanimated.staticFeatureFlags`). `@expo/fingerprint` hashes only `package.json`'s scripts, so `fingerprint.config.js` hashes the flags as an extra source: turning one on changes the fingerprint, and over-the-air updates stop until a store build has it. #890 turned the iOS flag on and merged ahead of a store build, which stopped 2.17.74's update; #894 took it back out. It was timed in a build of its own on 26 Dec 2026 and made no difference (`docs/plains/plans/frame-rate.md`), so it stays off in the next store build.
 - The Simulator's numbers need a Release native build to be trusted; the dev client is a debug build.
 
 ## Obsidian and Dragonscale armour, Lv. 40 and 50 weapons (10 Dec 2026, `feat/plains-gear-40-50`)
@@ -4194,6 +4194,17 @@ With every area lit an Android update came to 978 files, over the 975 CI allows.
 - **The Metro is not a dark map** (`cave` in `shared/plains.ts`), so a spell glows on the ground and on the monsters, and uncovers
   nothing.
 
+## The dungeons' light as built (28 Dec 2026, `feat/plains-light-dungeons`)
+
+- **The Temple, The Cellar and The Quarry use The Caverns' look**, `cavernSpells`, with their own ground and monsters. No sun, no haze
+  and nothing in the air: spells glow on the floor in their own colours and catch the monsters' edges, the last bosses and the Idol's
+  arms too.
+- **They are not dark maps**, so nothing is hidden or uncovered, and the attack warnings and names are drawn as before.
+- **Some monsters share an edge**, where their outlines are the same: the angry Idol has the Idol's, the freezing and mending arms the
+  burning one's, and the blue lantern the lantern's (`sharesEdge` in `plainsMoods.mjs`).
+- **A last boss that is asleep or shut** has no light on its edge until it wakes or opens.
+- 7 pictures, 37 KB: every other monster's edge was already in the app.
+
 ## The Cloudtop's light as built (28 Dec 2026, `feat/plains-light-cloudtop`)
 
 - **One look**, `cloudAfterglow`: the last peach light from the upper left on white cloud, and violet shade. It is day, not dusk: names, levels
@@ -4204,3 +4215,12 @@ With every area lit an Android update came to 978 files, over the 975 CI allows.
 - **Outlined warnings** keep 3 to 1 on the ground, and the map has no bird (`moodLight.test.ts`).
 - **The two pits** are nearly as light as on the unlit map, so a level over one still reads (about 3.2 to 1, against 3.4).
 - 12 pictures, 297 KB.
+
+## Hurt looks, and light without outlines, as built (29 Dec 2026, `feat/plains-hit-looks`)
+
+Daniel, 29 Dec: "when monsters are hit, a hurt look", "a dim red outline of the screen red flash", "fix the lighting on the character looking very 2d/fake, by not having the lighting on them in the first place or making it look better. On monsters as well", and trees "not faded until I go behind it".
+
+- **A hit monster** flushes red and flinches back for 200 ms (`HURT_MS`), and those in `PAINED_WHERE_THEY_STAND` (`hurtLook.ts`) show their beaten face: only the ones whose beaten picture stands as the live one does. The rest lie down or turn over in theirs. One that is winding up or making a move keeps its own face and doesn't flinch, so its warning still reads. In the dungeons, whose monsters have no lit pictures, they only flush and flinch. A monster an arrow kills flushes as the arrow lands.
+- **Your own hurt** glows red round the edge of the field, under the HUD (`HurtEdge.tsx`): up in 70 ms, gone in 650. Poison is half as strong, and a hit a shield took whole shows none. A hit during the glow brings it back up from where it is, so quick hits don't strobe.
+- **No light on an outline.** The hard line of sun or spell light round fighters, keepers and monsters is gone, with its 94 pictures and its work each tenth of a second. A lit map's monsters keep soft shading from its sun, which leaves their ink outline alone. Spells light the ground as before.
+- **Trees** have no haze over them, stronger colour, and fade only with you behind them. A monster behind a tree is hidden by it.
