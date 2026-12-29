@@ -1,5 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQuery } from "convex/react";
+import { useRouter } from "expo-router";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
@@ -86,6 +87,7 @@ export function EditMemberSheet({
   onCreated?: (memberId: Id<"attendanceMembers">) => void;
 }) {
   const t = useAppTheme();
+  const router = useRouter();
   const row = useQuery(
     api.attendanceMembers.get,
     visible && memberId ? { memberId, staffYear } : "skip"
@@ -334,6 +336,22 @@ export function EditMemberSheet({
       headerRight={
         memberId && !loading && !gone ? (
           <View style={styles.headerActions}>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="Member profile"
+              hitSlop={8}
+              onPress={() => {
+                onClose();
+                router.push({ pathname: "/member/[id]", params: { id: memberId } });
+              }}
+              style={({ pressed }) => [
+                styles.headerButton,
+                { backgroundColor: t.ghost },
+                pressed && { opacity: 0.7 },
+              ]}
+            >
+              <Ionicons name="person-outline" size={18} color={t.ghostText} />
+            </Pressable>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Merge duplicate"

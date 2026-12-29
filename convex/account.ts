@@ -43,17 +43,18 @@ async function describe(ctx: QueryCtx, userId: Id<"users">) {
   return {
     name: user.name?.trim() || user.email || "DELETE",
     kind: apple ? ("apple" as const) : ("sow" as const),
+    personal: !isOrgEmail(user.email),
     appleSubject: apple?.providerAccountId ?? null,
   };
 }
 
 export const get = query({
   args: {},
-  returns: v.union(v.null(), v.object({ name: v.string(), kind: accountKind })),
+  returns: v.union(v.null(), v.object({ name: v.string(), kind: accountKind, personal: v.boolean() })),
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     const account = userId === null ? null : await describe(ctx, userId);
-    return account && { name: account.name, kind: account.kind };
+    return account && { name: account.name, kind: account.kind, personal: account.personal };
   },
 });
 
@@ -61,7 +62,7 @@ export const forDeletion = internalQuery({
   args: { userId: v.id("users") },
   returns: v.union(
     v.null(),
-    v.object({ name: v.string(), kind: accountKind, appleSubject: v.union(v.string(), v.null()) })
+    v.object({ name: v.string(), kind: accountKind, personal: v.boolean(), appleSubject: v.union(v.string(), v.null()) })
   ),
   handler: async (ctx, { userId }) => await describe(ctx, userId),
 });
@@ -405,13 +406,16 @@ export const fillFromApple = internalMutation({
   handler: async (ctx, { userId, email, name }) => {
     const user = await ctx.db.get("users", userId);
     if (!user) return null;
-    const patch: { email?: string; name?: string } = {};
+    const patch: { email?: string; emailVerificationTime?: number; name?: string } = {};
     if (email && !user.email) {
       const taken = await ctx.db
         .query("users")
         .withIndex("email", (q) => q.eq("email", email))
         .first();
-      if (!taken) patch.email = email;
+      if (!taken) {
+        patch.email = email;
+        patch.emailVerificationTime = Date.now();
+      }
     }
     if (name && (!user.name || user.name === APPLE_FALLBACK_NAME)) patch.name = name;
     if (patch.email !== undefined || patch.name !== undefined) {

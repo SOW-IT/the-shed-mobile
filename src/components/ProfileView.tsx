@@ -24,6 +24,7 @@ import { ChromeScreen } from "./ChromeScreen";
 import { ChurchDetails, ChurchPicker } from "./ChurchPicker";
 import { DeleteAccountCard } from "./DeleteAccountCard";
 import { useSpotifyPlaylist } from "./music/useSpotifyPlaylist";
+import { MemberAttendanceCard } from "./MemberAttendanceCard";
 import { SignInPrompt } from "./SignInPrompt";
 import {
   Avatar,
@@ -546,6 +547,8 @@ export const ProfileView = ({
           </Pressable>
         </FadeInView>
       ) : null}
+
+      <MemberAttendanceCard email={profile.email} isMe={profile.isMe} />
 
       {neverStaff ? null : <SectionTitle>Service history</SectionTitle>}
       {neverStaff ? null : (

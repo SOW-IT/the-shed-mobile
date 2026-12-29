@@ -9,8 +9,9 @@ this order, each useful by itself.
 ## 1. Member profiles
 
 - Any Google account can sign in, as a Guest with no staff access.
-- An account links to a Member by its verified email, else becomes a new Member.
-  One that looks like somebody already there shows on Possible duplicates.
+- An account is matched to the Member with its verified email. Signing in never
+  makes a new Member; joining a REAP group does, in part 3.
+- A matched account is signed straight in at an event's check-in code.
 - A leader's own account and their `sow.org.au` one open the same profile.
 - The profile shows weeklies, events, and roles over the years: Member, Student
   Leader, Staff, Alumni. Marking someone as Alumni saves the year.
@@ -33,7 +34,9 @@ this order, each useful by itself.
 
 - Any Leader can start one, at one Campus or none, with more than one group
   leader if they like, and pick a published Study.
-- People join by invitation or by the group link. A leader can also add a Member
+- People join by invitation or by the group link, and become a new Member if
+  their account matches nobody. One that looks like somebody already there shows
+  on Possible duplicates. A leader can also add a Member
   who has no account.
 - Members read each part in the app and write notes beside the questions. Notes
   are private, and an answer can be shared with the group.

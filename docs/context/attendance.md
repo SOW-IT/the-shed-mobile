@@ -122,7 +122,8 @@ _Avoid_: badge (that's the campus pill)
 **Self check-in**:
 An event's QR code that lets a person sign themselves in by name. Each one
 becomes a **check-in request** that a leader confirms against a Member or
-dismisses. See [ADR 0012](../adr/0012-check-in-links-open-the-app.md).
+dismisses, except from someone signed in to the app whose account is matched to
+a Member: they are signed straight in. See [ADR 0012](../adr/0012-check-in-links-open-the-app.md).
 _Avoid_: self sign-in, kiosk
 
 **Known phone**:

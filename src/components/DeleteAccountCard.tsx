@@ -15,6 +15,9 @@ const WHAT_HAPPENS = {
     "Your SOW Google account is unlinked from The SHED and every device is signed out. " +
     "Your photo, church and saved bank accounts here are deleted and push notifications stop. " +
     "Your staff profile and service history stay with SOW, and you can sign in again later.",
+  personal:
+    "Your SHED account is deleted for good: your name, email, photo, church, notifications " +
+    "and sign-in. SOW keeps the record of events you came to.",
   apple:
     "Your SHED account is deleted for good: your name, email, photo, church, notifications " +
     "and sign-in. Apple will ask for your Apple ID so The SHED's access to it is revoked too.",
@@ -50,7 +53,7 @@ export const DeleteAccountCard = () => {
         <Text style={[typography.section, { color: t.onDanger }]}>Delete account</Text>
       </View>
       <Text style={[typography.body, styles.body, { color: t.onDanger }]}>
-        {WHAT_HAPPENS[account.kind]}
+        {WHAT_HAPPENS[account.kind === "sow" && account.personal ? "personal" : account.kind]}
       </Text>
       <ErrorBanner message={error} />
       <Btn

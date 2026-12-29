@@ -1,0 +1,217 @@
+import { describe, expect, test } from "vitest";
+import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { googleEmail } from "./googleIdentity";
+import { ADMIN, asUser, campusSetup, HOUR, LEADER, pinClock, type T, USYD, YEAR } from "../test/convexFixture";
+
+pinClock();
+
+const ANN = "ann@gmail.com";
+
+const account = async (t: T, email: string, { verified = true }: { verified?: boolean } = {}) => {
+  const userId = await t.run((ctx) =>
+    ctx.db.insert("users", { email, name: "Ann Lee", ...(verified ? { emailVerificationTime: 1 } : {}) })
+  );
+  return { userId, as: t.withIdentity({ subject: `${userId}|session`, issuer: "test" }) };
+};
+
+const member = (t: T, name: string, email?: string) =>
+  asUser(t, ADMIN).mutation(api.attendanceMembers.create, { name, email });
+
+const event = async (t: T, name = "Weekly", at = Date.now()) => {
+  const eventId = await asUser(t, ADMIN).mutation(api.events.create, {
+    name,
+    dateStart: at,
+    dateEnd: at + 2 * HOUR,
+    subgroups: [USYD],
+  });
+  return { eventId, token: await asUser(t, ADMIN).mutation(api.checkIn.enable, { eventId }) };
+};
+
+const cameTo = (t: T, eventId: Id<"events">, memberId: Id<"attendanceMembers">) =>
+  t.run((ctx) => ctx.db.insert("attendance", { eventId, memberId, signInTime: Date.now() }));
+
+const roleField = (t: T) =>
+  t.run((ctx) =>
+    ctx.db.insert("attendanceMetadata", { key: "Role", type: "select", order: 2, values: { "1": "Visitor", "2": "Alumni" } })
+  );
+
+describe("which member an account is", () => {
+  test("the one with its verified email, however long ago it signed in", async () => {
+    const t = await campusSetup();
+    const ann = await account(t, "Ann@Gmail.com");
+    expect(await ann.as.query(api.memberProfile.summary, {})).toEqual({ matched: false, email: "Ann@Gmail.com" });
+    const memberId = await member(t, "Ann Lee", ANN);
+    expect(await ann.as.query(api.memberProfile.summary, {})).toMatchObject({ matched: true, memberId });
+  });
+
+  test("nobody on a name alone, an unverified email, or an email two members share", async () => {
+    const t = await campusSetup();
+    await member(t, "Ann Lee");
+    const ann = await account(t, ANN);
+    expect(await ann.as.query(api.memberProfile.get, {})).toBeNull();
+    await member(t, "Bo Lee", "bo@gmail.com");
+    const unverified = await account(t, "bo@gmail.com", { verified: false });
+    expect(await unverified.as.query(api.memberProfile.get, {})).toBeNull();
+    await member(t, "Cy One", "cy@gmail.com");
+    await member(t, "Cy Two", "cy@gmail.com");
+    const shared = await account(t, "cy@gmail.com");
+    expect(await shared.as.query(api.memberProfile.get, {})).toBeNull();
+  });
+
+  test("no longer, once a leader corrects the email", async () => {
+    const t = await campusSetup();
+    const memberId = await member(t, "Ann Lee", ANN);
+    const ann = await account(t, ANN);
+    expect(await ann.as.query(api.memberProfile.get, {})).toMatchObject({ memberId });
+    await asUser(t, ADMIN).mutation(api.attendanceMembers.update, { memberId, name: "Ann Lee", email: "other@gmail.com" });
+    expect(await ann.as.query(api.memberProfile.get, {})).toBeNull();
+  });
+
+  test("a leader's own account and their SOW one are the same member", async () => {
+    const t = await campusSetup();
+    const profile = await t.run((ctx) =>
+      ctx.db.query("staffProfiles").withIndex("by_email_and_year", (q) => q.eq("email", LEADER).eq("year", YEAR)).unique()
+    );
+    const memberId = profile!.memberId!;
+    await asUser(t, ADMIN).mutation(api.attendanceMembers.update, { memberId, name: "Lee", personalEmail: ANN });
+    const [own, sow] = [await account(t, ANN), await account(t, LEADER)];
+    expect(await own.as.query(api.memberProfile.get, {})).toMatchObject({ memberId, isMe: true });
+    expect(await sow.as.query(api.memberProfile.get, {})).toMatchObject({ memberId, isMe: true });
+  });
+
+  test("stays through a merge that drops its email, and is let go when the member is deleted", async () => {
+    const t = await campusSetup();
+    const keepId = await member(t, "Ann Lee", "ann.uni@gmail.com");
+    const removeId = await member(t, "Annie Lee", ANN);
+    const [uni, ann] = [await account(t, "ann.uni@gmail.com"), await account(t, ANN)];
+    await asUser(t, ADMIN).mutation(api.attendanceMembers.merge, {
+      removeId,
+      keep: { memberId: keepId },
+      resolutions: { name: "keep", email: "keep" },
+    });
+    const [a, b] = [await uni.as.query(api.memberProfile.get, {}), await ann.as.query(api.memberProfile.get, {})];
+    expect(a?.memberId).toBeDefined();
+    expect(b?.memberId).toBe(a?.memberId);
+    await asUser(t, ADMIN).mutation(api.attendanceMembers.remove, { memberId: a!.memberId });
+    expect(await ann.as.query(api.memberProfile.get, {})).toBeNull();
+    expect((await t.run((ctx) => ctx.db.get("users", ann.userId)))?.memberId).toBeUndefined();
+  });
+
+  test("deleting the account keeps the member and what they came to", async () => {
+    const t = await campusSetup();
+    const memberId = await member(t, "Ann Lee", ANN);
+    const { eventId } = await event(t);
+    await cameTo(t, eventId, memberId);
+    const ann = await account(t, ANN);
+    await t.mutation(internal.account.wipe, { userId: ann.userId });
+    expect(await t.run((ctx) => ctx.db.get("attendanceMembers", memberId))).not.toBeNull();
+    expect(await asUser(t, ADMIN).query(api.memberProfile.get, { memberId })).toMatchObject({ events: [{ _id: eventId }] });
+  });
+});
+
+describe("a member profile", () => {
+  test("shows a member their own attendance, and nobody else's", async () => {
+    const t = await campusSetup();
+    const memberId = await member(t, "Ann Lee", ANN);
+    const otherId = await member(t, "Bo Lee");
+    const [weekly, camp] = [await event(t, "Weekly"), await event(t, "Camp", Date.now() - HOUR)];
+    await t.run((ctx) => ctx.db.patch("events", weekly.eventId, { weekly: { year: YEAR, slot: 1, week: 1 } }));
+    await cameTo(t, weekly.eventId, memberId);
+    await cameTo(t, camp.eventId, memberId);
+    const ann = await account(t, ANN);
+    const mine = await ann.as.query(api.memberProfile.get, {});
+    expect(mine?.events.map((e) => e.name)).toEqual(["Weekly", "Camp"]);
+    expect(mine?.isMe).toBe(true);
+    expect(mine?.years).toEqual([{ year: expect.any(Number), weeklies: 1, others: 1 }]);
+    expect(await ann.as.query(api.memberProfile.summary, {})).toMatchObject({ weeklies: 1, others: 1 });
+    expect(await ann.as.query(api.memberProfile.get, { memberId: otherId })).toBeNull();
+    expect(await t.query(api.memberProfile.get, { memberId })).toBeNull();
+    expect(await t.query(api.memberProfile.summary, {})).toBeNull();
+    expect(await ann.as.query(api.memberProfile.summary, { email: LEADER })).toBeNull();
+  });
+
+  test("opens for any leader, with roles over the years and no private notes", async () => {
+    const t = await campusSetup();
+    const notes = await t.run((ctx) => ctx.db.insert("attendanceMetadata", { key: "Other Information", type: "input", order: 9 }));
+    const memberId = await asUser(t, ADMIN).mutation(api.attendanceMembers.create, { name: "Ann Lee", metadata: { [notes]: "shy" } });
+    await t.run((ctx) =>
+      ctx.db.insert("staffProfiles", {
+        email: "ann@sow.org.au",
+        year: YEAR - 1,
+        name: "Ann Lee",
+        memberId,
+        assignments: [{ role: "Student Leader", university: USYD }],
+      })
+    );
+    const seen = await asUser(t, LEADER).query(api.memberProfile.get, { memberId });
+    expect(seen).toMatchObject({ isMe: false, name: "Ann Lee" });
+    expect(seen?.journey).toEqual([{ from: YEAR - 1, to: YEAR - 1, label: expect.stringContaining("Student Leader") }]);
+    expect(JSON.stringify(seen)).not.toContain("shy");
+  });
+
+  test("keeps the year someone was marked as alumni, until they aren't", async () => {
+    const t = await campusSetup();
+    const role = await roleField(t);
+    const memberId = await member(t, "Ann Lee");
+    const admin = asUser(t, ADMIN);
+    const alumniSteps = async () =>
+      (await admin.query(api.memberProfile.get, { memberId }))?.journey.filter((step) => step.label === "Alumni");
+    await admin.mutation(api.attendanceMembers.update, { memberId, name: "Ann Lee", metadata: { [role]: "2" } });
+    const year = new Date(Date.now()).getFullYear();
+    expect(await alumniSteps()).toEqual([{ from: year, to: null, label: "Alumni" }]);
+    await admin.mutation(api.attendanceMembers.update, { memberId, name: "Ann Lee", metadata: {} });
+    expect(await alumniSteps()).toEqual([]);
+  });
+});
+
+describe("checking in with an account", () => {
+  test("signs a matched member straight in, once, and lets them undo it", async () => {
+    const t = await campusSetup();
+    const memberId = await member(t, "Ann Lee", ANN);
+    const { eventId, token } = await event(t);
+    const ann = await account(t, ANN);
+    expect((await ann.as.query(api.checkIn.page, { token }))?.viewer).toEqual({
+      leader: false,
+      member: true,
+      eventId: null,
+      name: "Ann Lee",
+      signedIn: false,
+    });
+    expect(await ann.as.mutation(api.checkIn.signInMyself, { token })).toEqual({ name: "Ann Lee", alreadySignedIn: false });
+    expect(await ann.as.mutation(api.checkIn.signInMyself, { token })).toEqual({ name: "Ann Lee", alreadySignedIn: true });
+    expect(await ann.as.query(api.memberProfile.get, {})).toMatchObject({ memberId, events: [{ _id: eventId }] });
+    expect(await ann.as.mutation(api.checkIn.signMyselfOut, { token })).toBe(true);
+    expect(await ann.as.mutation(api.checkIn.signMyselfOut, { token })).toBe(false);
+  });
+
+  test("leaves everyone else to the form, and a closed event alone", async () => {
+    const t = await campusSetup();
+    await member(t, "Ann Lee", ANN);
+    const { token } = await event(t);
+    const stranger = await account(t, "stranger@gmail.com");
+    expect((await stranger.as.query(api.checkIn.page, { token }))?.viewer).toMatchObject({ member: false });
+    await expect(stranger.as.mutation(api.checkIn.signInMyself, { token })).rejects.toThrow(/couldn't match/);
+    await expect(t.mutation(api.checkIn.signInMyself, { token })).rejects.toThrow(/couldn't match/);
+    const past = await event(t, "Old", Date.now() - 48 * HOUR);
+    const ann = await account(t, ANN);
+    await expect(ann.as.mutation(api.checkIn.signInMyself, { token: past.token })).rejects.toThrow(/closed/);
+    await expect(ann.as.mutation(api.checkIn.signMyselfOut, { token: past.token })).rejects.toThrow(/closed/);
+  });
+});
+
+describe("which Google accounts can sign in", () => {
+  const domain = "sow.org.au";
+
+  test("any verified one", () => {
+    expect(googleEmail({ email: "Ann@Gmail.com", email_verified: true }, domain)).toBe(ANN);
+    expect(googleEmail({ email: "lee@sow.org.au", email_verified: true }, domain)).toBe("lee@sow.org.au");
+  });
+
+  test("none that is unverified, has no email, or is on SOW's old domain", () => {
+    expect(() => googleEmail({ email: ANN, email_verified: false }, domain)).toThrow(/verified/);
+    expect(() => googleEmail({ email: ANN }, domain)).toThrow(/verified/);
+    expect(() => googleEmail({ email_verified: true }, domain)).toThrow(/verified/);
+    expect(() => googleEmail({ email: "lee@sowaustralia.com", email_verified: true }, domain)).toThrow(/sow\.org\.au/);
+  });
+});

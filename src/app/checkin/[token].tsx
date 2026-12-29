@@ -25,7 +25,7 @@ type Device = { clientKey: string; details: CheckInDetails | null };
 
 type Done = {
   name: string;
-  via: "leader" | "phone" | "form";
+  via: "leader" | "member" | "phone" | "form";
   status: "pending" | "confirmed";
   automatic?: boolean;
   alreadySignedIn?: boolean;
@@ -33,6 +33,8 @@ type Done = {
 };
 
 type FormValues = { name: string; campus: string | null; level: CheckInYearLevel | null };
+
+const byAccount = (done: Done) => done.via === "leader" || done.via === "member";
 
 const BLANK: FormValues = { name: "", campus: null, level: null };
 
@@ -114,11 +116,13 @@ function CheckInBody({ token }: { token: string | undefined }) {
   );
   const liveStatus = useQuery(
     api.checkIn.mine,
-    token && device && done && done.via !== "leader" ? { token, clientKey: device.clientKey, name: done.name } : "skip"
+    token && device && done && !byAccount(done) ? { token, clientKey: device.clientKey, name: done.name } : "skip"
   );
   const submit = useMutation(api.checkIn.submit);
   const signInLeader = useMutation(api.checkIn.signInLeader);
   const signOutLeader = useMutation(api.checkIn.signOutLeader);
+  const signInMyself = useMutation(api.checkIn.signInMyself);
+  const signMyselfOut = useMutation(api.checkIn.signMyselfOut);
   const undoMine = useMutation(api.checkIn.undoMine);
   const [form, setForm] = useState<FormValues | null>(null);
   const [sending, setSending] = useState(false);
@@ -127,19 +131,22 @@ function CheckInBody({ token }: { token: string | undefined }) {
 
   const phase = page ? phaseBetween(page) : null;
   const leader = page?.viewer?.leader ? page.viewer : null;
-  const autoMode: "leader" | "phone" | null =
+  const member = page?.viewer?.member === true;
+  const autoMode: "leader" | "member" | "phone" | null =
     !page || !device || phase !== "open" || done || forSomeoneElse || autoSettled
       ? null
       : leader
         ? "leader"
-        : remembered && returning !== false
+        : member
+          ? "member"
+          : remembered && returning !== false
           ? "phone"
           : null;
 
-  const leaderSignIn = async () => {
+  const accountSignIn = async (via: "leader" | "member") => {
     try {
-      const result = await signInLeader({ token: token! });
-      setDone({ name: result.name, via: "leader", status: "confirmed", alreadySignedIn: result.alreadySignedIn });
+      const result = await (via === "leader" ? signInLeader : signInMyself)({ token: token! });
+      setDone({ name: result.name, via, status: "confirmed", alreadySignedIn: result.alreadySignedIn });
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -194,7 +201,7 @@ function CheckInBody({ token }: { token: string | undefined }) {
     await run();
     setSending(false);
   };
-  const signInAsLeader = () => withSpinner(leaderSignIn);
+  const signInAgain = (via: "leader" | "member") => withSpinner(() => accountSignIn(via));
   const sendDetails = (values: FormValues, via: "phone" | "form", remember: boolean) =>
     withSpinner(() => submitDetails(values, via, remember));
 
@@ -214,7 +221,7 @@ function CheckInBody({ token }: { token: string | undefined }) {
     if (autoMode === "phone" && returning !== true) return;
     autoTried.current = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the automatic sign-in runs once per visit (autoTried) and sets state when it finishes
-    if (autoMode === "leader") void leaderSignIn();
+    if (autoMode !== "phone") void accountSignIn(autoMode);
     else void submitDetails(rememberedValues(), "phone", true);
   });
 
@@ -253,9 +260,9 @@ function CheckInBody({ token }: { token: string | undefined }) {
     setError(null);
     setForm(BLANK);
   };
-  const status = done?.via === "leader" ? "confirmed" : (liveStatus ?? done?.status);
+  const status = done && byAccount(done) ? "confirmed" : (liveStatus ?? done?.status);
   const canUndo =
-    status === "confirmed" && !!done && (done.via === "leader" ? !done.alreadySignedIn : !!done.automatic);
+    status === "confirmed" && !!done && (byAccount(done) ? !done.alreadySignedIn : !!done.automatic);
 
   const undo = async () => {
     if (!done || !token) return;
@@ -265,11 +272,13 @@ function CheckInBody({ token }: { token: string | undefined }) {
       const undone =
         done.via === "leader"
           ? await signOutLeader({ token })
-          : await undoMine({ token, clientKey: device.clientKey, name: done.name });
+          : done.via === "member"
+            ? await signMyselfOut({ token })
+            : await undoMine({ token, clientKey: device.clientKey, name: done.name });
       if (!undone) {
         setError("That sign-in can't be undone here. Please see a leader.");
       } else {
-        if (done.via !== "leader") {
+        if (!byAccount(done)) {
           void forgetCheckInDetails();
           setDevice({ clientKey: device.clientKey, details: null });
         }
@@ -287,13 +296,13 @@ function CheckInBody({ token }: { token: string | undefined }) {
       {done.undone ? (
         <>
           <Text style={[typography.headline, { color: t.text }]}>
-            {done.via === "leader" ? "You're not signed in." : `${done.name} isn't signed in.`}
+            {byAccount(done) ? "You're not signed in." : `${done.name} isn't signed in.`}
           </Text>
           <Btn
-            title={done.via === "leader" ? "Sign me in again" : "Check in with my name"}
+            title={byAccount(done) ? "Sign me in again" : "Check in with my name"}
             icon="log-in-outline"
             loading={sending}
-            onPress={() => (done.via === "leader" ? void signInAsLeader() : checkInAsMe())}
+            onPress={() => (done.via === "leader" || done.via === "member" ? void signInAgain(done.via) : checkInAsMe())}
           />
         </>
       ) : (
@@ -329,7 +338,7 @@ function CheckInBody({ token }: { token: string | undefined }) {
           ) : null}
           {canUndo ? (
             <Btn
-              title={done.via === "leader" ? "Undo" : `Not ${done.name}? Undo`}
+              title={byAccount(done) ? "Undo" : `Not ${done.name}? Undo`}
               variant="ghost"
               loading={sending}
               onPress={() => void undo()}

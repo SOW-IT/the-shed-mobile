@@ -1,0 +1,72 @@
+import type { Doc, Id } from "./_generated/dataModel";
+import type { MutationCtx } from "./_generated/server";
+import type { Ctx } from "./model";
+import { knownMemberId } from "./staffMembers";
+
+type User = Doc<"users">;
+type Member = Doc<"attendanceMembers">;
+
+const ACCOUNTS_MAX = 20;
+
+const memberWithEmail = async (ctx: Ctx, email: string): Promise<Member | null> => {
+  const rows = await ctx.db
+    .query("attendanceMembers")
+    .withIndex("by_email", (q) => q.eq("email", email))
+    .take(2);
+  return rows.length === 1 ? rows[0] : null;
+};
+
+export async function memberOfStaffEmail(ctx: Ctx, email: string): Promise<Member | null> {
+  const profile = await ctx.db
+    .query("staffProfiles")
+    .withIndex("by_email_and_year", (q) => q.eq("email", email))
+    .order("desc")
+    .first();
+  const memberId = profile ? await knownMemberId(ctx, profile) : null;
+  return memberId ? await ctx.db.get("attendanceMembers", memberId) : null;
+}
+
+export async function memberOfUser(ctx: Ctx, user: User | null): Promise<Member | null> {
+  if (!user) return null;
+  const kept = user.memberId ? await ctx.db.get("attendanceMembers", user.memberId) : null;
+  if (kept) return kept;
+  const email = user.email?.trim().toLowerCase();
+  if (!email || user.emailVerificationTime === undefined) return null;
+  return (await memberOfStaffEmail(ctx, email)) ?? (await memberWithEmail(ctx, email));
+}
+
+const accountsKeptOn = (ctx: Ctx, memberId: Id<"attendanceMembers">) =>
+  ctx.db
+    .query("users")
+    .withIndex("by_memberId", (q) => q.eq("memberId", memberId))
+    .take(ACCOUNTS_MAX);
+
+export async function accountsOfMember(ctx: Ctx, member: Member): Promise<User[]> {
+  const email = member.email;
+  const withEmail = email
+    ? await ctx.db
+        .query("users")
+        .withIndex("email", (q) => q.eq("email", email))
+        .take(ACCOUNTS_MAX)
+    : [];
+  const candidates = new Map([...(await accountsKeptOn(ctx, member._id)), ...withEmail].map((user) => [user._id, user]));
+  const accounts: User[] = [];
+  for (const user of candidates.values()) {
+    if ((await memberOfUser(ctx, user))?._id === member._id) accounts.push(user);
+  }
+  return accounts;
+}
+
+export async function keepAccountsOn(ctx: MutationCtx, accounts: readonly User[], memberId: Id<"attendanceMembers">) {
+  for (const user of accounts) {
+    if (user.memberId !== memberId) await ctx.db.patch("users", user._id, { memberId });
+  }
+}
+
+export async function letGoOfAccounts(ctx: MutationCtx, memberId: Id<"attendanceMembers">) {
+  for (;;) {
+    const accounts = await accountsKeptOn(ctx, memberId);
+    for (const user of accounts) await ctx.db.patch("users", user._id, { memberId: undefined });
+    if (accounts.length < ACCOUNTS_MAX) return;
+  }
+}

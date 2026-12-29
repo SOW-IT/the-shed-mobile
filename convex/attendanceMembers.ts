@@ -16,7 +16,7 @@ import {
   yearMetadataSortKey,
   yearOptionIdForStoredValue,
 } from "../shared/attendanceMemberMeta";
-import { markedRoleOf, memberRole, ROLE_FILTER_LABELS, withMarkedRole } from "../shared/memberRole";
+import { ALUMNI, markedRoleIn, markedRoleOf, memberRole, ROLE_FILTER_LABELS, withMarkedRole } from "../shared/memberRole";
 import { capitalizeMemberName, personDisplayName } from "../shared/rollcall";
 import { canonicalEmailKey, isSowStaffAddress, staffEmailCandidates } from "../shared/rollcallImport";
 import {
@@ -35,6 +35,7 @@ import {
 } from "./attendanceAudit";
 import { recountEventAttendance } from "./attendanceCounts";
 import { Doc, Id } from "./_generated/dataModel";
+import { accountsOfMember, keepAccountsOn, letGoOfAccounts } from "./memberAccounts";
 import { deleteMember, insertMember, memberCount } from "./memberCount";
 import { memberRoleResolver, memberRolesFor } from "./memberRoles";
 import { photoFor } from "./photo";
@@ -616,6 +617,16 @@ async function checkedChurch(ctx: Ctx, churchId: Id<"churches"> | null | undefin
   return churchId;
 }
 
+const alumniYearAfter = (
+  fields: MetadataField[],
+  metadata: Record<string, string> | undefined,
+  before: Pick<Doc<"attendanceMembers">, "metadata" | "alumniYear"> | undefined
+): number | undefined => {
+  if (markedRoleIn(fields, metadata) !== ALUMNI) return undefined;
+  const already = markedRoleIn(fields, before?.metadata) === ALUMNI;
+  return already ? before?.alumniYear : sydneyCalendarYear(new Date());
+};
+
 export const create = mutation({
   args: {
     name: v.string(),
@@ -636,10 +647,13 @@ export const create = mutation({
       }
       if (isSowStaffAddress(email)) throw new ConvexError(NOT_PERSONAL(email!.trim().toLowerCase()));
     }
+    const fields = await allMetadataFields(ctx);
+    const markedMetadata = metadata && withMarkedRole(fields, metadata, undefined);
     const memberId = await insertMember(ctx, {
       name: trimmed,
       email: email?.trim().toLowerCase() || undefined,
-      metadata: metadata && withMarkedRole(await allMetadataFields(ctx), metadata, undefined),
+      metadata: markedMetadata,
+      alumniYear: alumniYearAfter(fields, markedMetadata, undefined),
       churchId: (await checkedChurch(ctx, churchId)) ?? undefined,
     });
     await logAttendanceAction(ctx, {
@@ -730,6 +744,7 @@ export const update = mutation({
       name: trimmed,
       email: ownEmail,
       metadata: nextMetadata,
+      alumniYear: alumniYearAfter(fields, nextMetadata, row),
       ...(churchId === undefined ? {} : { churchId: nextChurch }),
     });
     await logAttendanceAction(ctx, {
@@ -783,6 +798,7 @@ export const remove = mutation({
     for (const profile of await profilesOfMember(ctx, memberId)) {
       await ctx.db.patch("staffProfiles", profile._id, { memberId: undefined });
     }
+    await letGoOfAccounts(ctx, memberId);
     await deleteMember(ctx, memberId);
     await logAttendanceAction(ctx, {
       actorEmail,
@@ -1143,11 +1159,16 @@ export const merge = mutation({
       { row: keep.row, records: await recordsOf(ctx, keep.row._id) },
       { row: remove, records: await recordsOf(ctx, remove._id) }
     );
+    const accounts = [...(await accountsOfMember(ctx, keep.row)), ...(await accountsOfMember(ctx, remove))];
     const { moved, combined } = await moveAttendance(ctx, victim.row._id, survivor.row._id);
+    const mergedFields = await fieldsFor();
     await ctx.db.patch("attendanceMembers", survivor.row._id, {
-      ...(await fieldsFor()),
+      ...mergedFields,
       churchId: keep.row.churchId ?? remove.churchId,
+      alumniYear:
+        markedRoleIn(fields, mergedFields.metadata) === ALUMNI ? (keep.row.alumniYear ?? remove.alumniYear) : undefined,
     });
+    await keepAccountsOn(ctx, accounts, survivor.row._id);
     await deleteMember(ctx, victim.row._id);
 
     await logAttendanceAction(ctx, {
