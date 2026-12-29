@@ -198,14 +198,14 @@ describe("a member profile", () => {
   });
 
   test("keeps the year someone was marked as alumni, until they aren't", async () => {
+    const now = Date.now();
+    vi.setSystemTime(now - 110 * 24 * HOUR);
     const t = await campusSetup();
     const role = await roleField(t);
     const memberId = await member(t, "Ann Lee");
     const admin = asUser(t, ADMIN);
     const alumniSteps = async () =>
       (await admin.query(api.memberProfile.get, { memberId }))?.journey.filter((step) => step.label === "Alumni");
-    const now = Date.now();
-    vi.setSystemTime(now - 110 * 24 * HOUR);
     await admin.mutation(api.attendanceMembers.update, { memberId, name: "Ann Lee", metadata: { [role]: "2" } });
     const year = new Date(Date.now()).getFullYear();
     expect(await alumniSteps()).toEqual([{ from: year, to: null, label: "Alumni" }]);
