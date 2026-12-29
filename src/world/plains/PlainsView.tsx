@@ -3049,4 +3049,4 @@ const LABELS = {
   gold: [styles.floatLabel, styles.gold, styles.labelAt],
 };
 
-const EDGE: Record<DungeonPlace, ViewStyle> & Partial<Record<PlainsMap, ViewStyle>> = { temple: styles.temple, cellar: styles.cellar, quarry: styles.quarry, cloudtop: styles.cloudtop };
+const EDGE: Record<DungeonPlace, ViewStyle> & Partial<Record<PlainsMap, ViewStyle>> = { temple: styles.temple, cellar: styles.cellar, quarry: styles.quarry, cloudtop: styles.cloudtop, cloudtop2: styles.cloudtop, cloudtop3: styles.cloudtop };

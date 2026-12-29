@@ -13,14 +13,15 @@ const STONE = ["#f3e6c4", "#ecdcb4", "#f8eed3"];
 const STONE_LINE = "#c9b27f";
 const SOFT = "#eef3ff";
 
-const { layout, snow, portals, signpost } = PLAINS.cloudtop;
+const fieldOf = ({ map, name, seed, sky: tones, around, approach }) => {
+const { layout, snow, portals, signpost } = PLAINS[map];
 const { art, edges, blocks } = layout;
 const { across, down } = PICTURE_SCALE;
 const width = Math.round((art.maxX - art.minX) * across);
 const height = Math.round((art.maxZ - art.minZ) * down);
 const px = (x) => (x - art.minX) * across;
 const pz = (z) => (z - art.minZ) * down;
-const random = seeded(7075);
+const random = seeded(seed);
 const pick = (from) => from[Math.floor(random() * from.length)];
 const FLAT = down / across;
 
@@ -63,9 +64,9 @@ const loop = (hole) => Array.from({ length: 25 }, (_, i) => {
   const turn = (i / 25) * Math.PI * 2;
   return { x: hole.x + Math.cos(turn) * (hole.rx + 2.3), z: hole.z + Math.sin(turn) * (hole.rz + 2.2) };
 });
-const [gate] = portals;
-const middle = holes.filter((hole) => Math.abs(hole.x) < 8);
-const way = [...middle.flatMap(loop), ...Array.from({ length: 4 }, (_, i) => ({ x: gate.x, z: gate.z - 0.2 - i * 0.95 }))];
+const inward = { N: { x: 0, z: 1 }, S: { x: 0, z: -1 }, W: { x: 1, z: 0 }, E: { x: -1, z: 0 } };
+const steps = (gate) => Array.from({ length: approach }, (_, i) => ({ x: gate.x + inward[gate.side].x * (0.2 + i * 0.95), z: gate.z + inward[gate.side].z * (0.2 + i * 0.95) }));
+const way = [...holes.filter(around).flatMap(loop), ...portals.flatMap(steps)];
 const stones = [];
 for (const at of way) if (open(at.x, at.z) && stones.every((other) => Math.hypot(other.x - at.x, other.z - at.z) > 0.85) && Math.hypot(at.x - signpost.x, at.z - signpost.z) > 0.8) stones.push(at);
 const path = stones.map(({ x, z }) => {
@@ -82,6 +83,14 @@ const drifts = snow.map((patch) => {
   return `<ellipse cx="${px(patch.x)}" cy="${pz(patch.z) + 6}" rx="${patch.rx * across}" ry="${patch.rz * down}" fill="${SHADE}" opacity="0.6"/><ellipse cx="${px(patch.x)}" cy="${pz(patch.z)}" rx="${patch.rx * across}" ry="${patch.rz * down}" fill="#d5dff8"/>${puffs(lumps, 0.42, "#c9d5f4", 5)}${puffs(lumps, 0.38, SOFT)}`;
 }).join("");
 
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="display:block"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4d62ad"/><stop offset="0.3" stop-color="#5579cc"/><stop offset="1" stop-color="#5f9be0"/></linearGradient><mask id="land" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}">${land}</mask></defs>${sky}${stars}${puffs(shore, 0.92, INK, 13)}${puffs(shore, 0.86, SHADE, 13)}${puffs(shore, 0.9, INK)}${puffs(shore, 0.82, RIM)}<g mask="url(#land)"><rect width="${width}" height="${height}" fill="${GROUND}"/>${swells}${puffs(shore, 0.72, RIM)}${puffs(shore, 0.42, "#edf2ff", -4)}</g>${curls}${path}${drifts}</svg>`;
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" style="display:block"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tones[0]}"/><stop offset="0.3" stop-color="${tones[1]}"/><stop offset="1" stop-color="${tones[2]}"/></linearGradient><mask id="land" maskUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}">${land}</mask></defs>${sky}${stars}${puffs(shore, 0.92, INK, 13)}${puffs(shore, 0.86, SHADE, 13)}${puffs(shore, 0.9, INK)}${puffs(shore, 0.82, RIM)}<g mask="url(#land)"><rect width="${width}" height="${height}" fill="${GROUND}"/>${swells}${puffs(shore, 0.72, RIM)}${puffs(shore, 0.42, "#edf2ff", -4)}</g>${curls}${path}${drifts}</svg>`;
+return { name, svg, width, height };
+};
 
-await drawPictures([{ name: "field-cloudtop.jpg", svg, width, height }]);
+const DUSK = ["#4d62ad", "#5579cc", "#5f9be0"];
+const STORM = ["#3f4f9c", "#4a68bd", "#5a8fd6"];
+await drawPictures([
+  fieldOf({ map: "cloudtop", name: "field-cloudtop.jpg", seed: 7075, sky: DUSK, around: (hole) => Math.abs(hole.x) < 8, approach: 4 }),
+  fieldOf({ map: "cloudtop2", name: "field-cloudtop-2.jpg", seed: 7076, sky: DUSK, around: (hole) => Math.abs(hole.x) < 8, approach: 4 }),
+  fieldOf({ map: "cloudtop3", name: "field-cloudtop-3.jpg", seed: 7077, sky: STORM, around: (hole) => Math.abs(hole.x) < 1, approach: 9 }),
+]);
