@@ -85,7 +85,7 @@ const personalLevelOf = async (
   return setting?.level ?? null;
 };
 
-const membershipOf = (ctx: Ctx, groupId: Id<"devotionalGroups">, email: string) =>
+export const membershipOf = (ctx: Ctx, groupId: Id<"devotionalGroups">, email: string) =>
   ctx.db
     .query("devotionalGroupMembers")
     .withIndex("by_groupId_and_email", (q) => q.eq("groupId", groupId).eq("email", email))
@@ -166,6 +166,14 @@ export const deleteGroupData = async (
       await ctx.db.delete("devotionalGroupMembers", row._id);
     }
   }
+  for (;;) {
+    const passages = await ctx.db
+      .query("devotionalGroupPassages")
+      .withIndex("by_groupId_and_date", (q) => q.eq("groupId", group._id))
+      .take(MEMBER_LIMIT);
+    for (const row of passages) await ctx.db.delete("devotionalGroupPassages", row._id);
+    if (passages.length < MEMBER_LIMIT) break;
+  }
   await ctx.db.delete("devotionalGroups", group._id);
   if (notifications === "now") await purgeGroupNotificationsBatch(ctx, group._id);
   else await ctx.scheduler.runAfter(0, internal.devotionalGroups.purgeGroupNotifications, { groupId: group._id });
@@ -180,7 +188,7 @@ export const purgeGroupNotifications = internalMutation({
   },
 });
 
-const myCurrentMemberships = async (ctx: Ctx, email: string, today: string | null) => {
+export const myCurrentMemberships = async (ctx: Ctx, email: string, today: string | null) => {
   if (!today) {
     return await ctx.db
       .query("devotionalGroupMembers")

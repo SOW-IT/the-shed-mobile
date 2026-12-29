@@ -17,8 +17,9 @@ describe("the Quests tab's map groups", () => {
     const groups = questMaps({}, 100, "plains1", {});
     const maps = groups.map((group) => group.map);
     expect(maps.slice(maps.indexOf("mountains1"), maps.indexOf("ruins3") + 1)).toEqual(["mountains1", "terraces4", "terraces3", "terraces2", "terraces1", "ruins3"]);
-    expect(groups[0]?.map).toBe("cloudtop");
-    expect(openQuestMap(groups, null)).toBe("cloudtop");
+    expect(maps.slice(0, 3)).toEqual(["cloudtop3", "cloudtop2", "cloudtop"]);
+    expect(openQuestMap(groups, null)).toBe("cloudtop3");
+    expect(openQuestMap(questMaps({}, 71, null, {}), null)).toBe("cloudtop2");
     expect(openQuestMap(questMaps({}, 34, null, {}), null)).toBe("terraces1");
     expect(openQuestMap(questMaps({}, 40, null, {}), null)).toBe("mountains2");
   });

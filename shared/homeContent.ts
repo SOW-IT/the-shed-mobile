@@ -268,7 +268,7 @@ export const DEFAULT_HOME_BLOCKS: Record<HomeTabKey, HomeBlock[]> = {
     card(
       "",
       "Each campus holds a Weekly Meeting where we come together to learn and " +
-        "discuss from God’s word and have fellowship with one another. Throughout " +
+        "discuss God’s word and have fellowship with one another. Throughout " +
         "the week, we also hold small groups and do life together!"
     ),
     { type: "heading", text: "REAP" },

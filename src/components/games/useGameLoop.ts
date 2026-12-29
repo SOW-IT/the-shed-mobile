@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
+import { dropFrame, nextFrame, startFreshPace } from "../../lib/nextFrame";
 
 /** Physics steps are at most this long, so fast things can't skip a hit. */
 const MAX_STEP = 1 / 60;
@@ -26,15 +27,16 @@ export const useGameLoop = (running: boolean, onFrame: (dt: number) => void) => 
   });
   useEffect(() => {
     if (!running) return;
+    startFreshPace();
     let frame = 0;
     let last: number | null = null;
     const loop = (now: number) => {
       if (last !== null) onFrameRef.current(Math.min(MAX_FRAME, Math.max(0, (now - last) / 1000)));
       last = now;
-      frame = requestAnimationFrame(loop);
+      frame = nextFrame(loop);
     };
-    frame = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(frame);
+    frame = nextFrame(loop);
+    return () => dropFrame(frame);
   }, [running]);
 };
 

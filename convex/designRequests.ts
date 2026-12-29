@@ -678,7 +678,7 @@ export const decline = mutation({
     const reason = args.reason.trim();
     if (!reason) {
       throw new ConvexError(
-        "Give a reason for declining. The requester will be told it."
+        "Give a reason for declining. The requester will see it."
       );
     }
     if (reason.length > MAX_ANSWER_LENGTH) {

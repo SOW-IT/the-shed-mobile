@@ -56,7 +56,7 @@ const notSameMessage = (target: NotSameTarget): string =>
   target.kind === "staff"
     ? `The member "${target.candidate.name}"${
         target.candidate.campus ? ` (${target.candidate.campus})` : ""
-      } won't be suggested for staff ${target.staffName} again. Their attendance stays as it is.`
+      } won't be suggested for staff member ${target.staffName} again. Their attendance stays as it is.`
     : `"${target.pair.a.name}" and "${target.pair.b.name}" won't be suggested as the same person again. Their attendance stays as it is.`;
 
 export function SuggestedMerges({

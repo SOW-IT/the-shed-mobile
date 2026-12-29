@@ -247,11 +247,12 @@ describe("the store build", () => {
     expect(storeBuildFor(ios)).toBe(64);
     expect(storeBuildFor(android)).toBe(55);
     expect(storeBuildFor({ ...android, runtimeVersion: "ee1e99f527486634ce7ba97de9ccd9877f5f23bf" })).toBe(59);
+    expect(storeBuildFor({ ...android, runtimeVersion: "cb4a45a5f2f968fb95bb3d779a1cb1067fc434dc" })).toBe(60);
   });
 
   test("builds 58 and 59 share a runtime, which counts as 59 so a phone is never taken for older than it is", () => {
     expect(ANDROID_BUILDS_BY_RUNTIME.ee1e99f527486634ce7ba97de9ccd9877f5f23bf).toBe(59);
-    expect(newestKnownAndroidBuild()).toBe(59);
+    expect(newestKnownAndroidBuild()).toBe(60);
   });
 
   test("unknown when it can't tell, and never for web, dev, staging or preview builds", () => {

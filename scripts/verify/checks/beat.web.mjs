@@ -186,17 +186,24 @@ const pace = (page, road) =>
         const notes = () => [...document.querySelectorAll(`[data-testid="${within}"] [data-testid="beat-note"]`)];
         const down = (note) => Number(note.style.transform.match(/translateY\((-?[\d.]+)px\)/)?.[1]);
         const was = new Map();
-        const paces = [];
+        let moved = 0;
+        let over = 0;
+        let watched = 0;
         let last = null;
         const look = (now) => {
           if (last !== null && now - last < 100) {
-            for (const note of notes()) if (was.has(note)) paces.push((down(note) - was.get(note)) / (now - last));
+            for (const note of notes()) {
+              if (!was.has(note)) continue;
+              moved += down(note) - was.get(note);
+              over += now - last;
+            }
+            watched += now - last;
           }
           was.clear();
           for (const note of notes()) was.set(note, down(note));
           last = now;
-          if (paces.length < 40) requestAnimationFrame(look);
-          else done(paces.sort((a, b) => a - b)[20]);
+          if (watched < 2000 || over < 2000) requestAnimationFrame(look);
+          else done(moved / over);
         };
         requestAnimationFrame(look);
       }),

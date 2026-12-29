@@ -12,9 +12,11 @@ It shows on every screen, and **Share** sends one line for each place visited si
   Frames iOS drops while painting, after both are done, aren't seen: if the numbers are good and it still stutters, that is why.
 - **Screen falls in steps.** Reanimated asks iOS for 120, but only for 60 while its own work averages 8 ms a frame or more, and for 30
   from 16 ms (`IOS_DYNAMIC_FRAMERATE_ENABLED`). So 60 can mean just over 8 ms, not 16.
-- **Game probably stops at 60** even on a 120 Hz iPhone: React Native's frame loop doesn't ask iOS for a rate, and others measured 60
-  on an iPhone 14 Pro with no work at all (react-native issue #60216). If a quiet screen reads 120 and 60, that is why, and only
-  **work** then tells how much room is left.
+- **Game takes its beat from the screen on an iPhone** (`src/lib/nextFrame.ios.ts`). React Native's own frame loop doesn't ask iOS
+  for a rate, and others measured 60 on an iPhone 14 Pro with no work at all (react-native issue #60216). Reanimated's loop asks
+  for 120, so each frame is asked for on the UI thread and then run on JS, one at a time. So Game can't go faster than
+  Screen. When Game can't hold 80, it takes every second screen, a steady 60, and tries again after 5 seconds, then less often
+  (`src/lib/framePacer.ts`). Not yet read on a real iPhone. Android and the web use React Native's loop.
 - **Slowest 5%** is the frame time that one frame in twenty is slower than.
 - **Work** is how long JS is busy in a frame, from the readout's own turn in it until JS is idle. A phone can reach 120 only with
   this under 8.3 ms. When JS isn't idle before the next frame, the busy time is shared over the frames it ran through. What runs before that turn isn't counted, so restart the app after turning it on: the readout then goes first.

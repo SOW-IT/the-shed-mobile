@@ -70,9 +70,10 @@ import { canWalk, clampToBox, clearWay, glide, groundShare, isBlocked, isClearBy
 import { DUNGEON_SPECS, dungeonHits, dungeonKinds, isIdolArm, isLastBoss, lastBossKinds, levelStrength, mobExp, paidLevel, payOwed, runDungeon, startDungeon, winDungeon, type DungeonEvent, type DungeonGround, type DungeonKit, type DungeonReward, type DungeonRun, type DungeonStart } from "./plainsDungeon";
 import { FOUNTAIN_EVERY_MS, healingSpotAt, healPerTick } from "./plainsFountain";
 
-export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry", "terraces1", "terraces2", "terraces3", "terraces4"] as const;
+export const PLAINS_MAPS = ["plains1", "plains2", "plains3", "forest1", "forest2", "forest3", "beach1", "beach2", "highlands1", "highlands2", "highlands3", "ruins1", "ruins2", "ruins3", "mountains1", "mountains2", "mountains3", "desert1", "desert2", "desert3", "outpost", "caverns1", "caverns2", "caverns3", "caverns4", "cavecamp", "metro1", "metro2", "metro3", "metro4", "cloudtop", "temple", "cellar", "quarry", "terraces1", "terraces2", "terraces3", "terraces4", "cloudtop2", "cloudtop3"] as const;
 export type PlainsMap = (typeof PLAINS_MAPS)[number];
 export const areaOf = (map: PlainsMap) => map.replace(/\d+$/, "");
+export const isCloudtop = (map: PlainsMap) => areaOf(map) === "cloudtop";
 export const isPlainsMap = (place: unknown): place is PlainsMap => (PLAINS_MAPS as readonly unknown[]).includes(place);
 
 export { FENCE_Z, FIELD_TOP };
@@ -203,7 +204,7 @@ export const monsterCount = (people: number, ground = 1) => {
 
 type ListedKind = "scarab" | "gargoyle" | "asp" | "pigeon" | "mop-bucket" | "sky-jelly" | "tumbleweed" | "glowcap" | "prickly-pear" | "quartz-tortoise" | "dust-devil" | "stalagmite" | "thistle" | "haggis" | "cairn" | "paper-parasol" | "dango" | "snow-penguin" | "snowman" | "pinecone" | "tree-frog" | "green-snail" | "sprout" | "blue-snail" | "ladybug" | "red-snail" | "hedgehog" | "stump" | "leaf-pile" | "mushroom" | "slime" | "giant-snail" | "horned-mushroom" | "blue-slime" | "monkey" | "snake" | "crab" | "pig" | "ribboned-pig" | "lobster" | "deer" | "boar" | "hawk" | "bull" | "giant-monkey" | "giant-bull" | "bat" | "skeleton" | "mummy" | "stone-golem" | "golem-king" | "mountain-goat" | "wolf" | "eagle" | "yeti" | "great-yeti" | "scorpion" | "sand-worm" | "vulture" | "sand-wyrm" | "glow-worm" | "mole" | "pale-newt" | "crystal-crab" | "boulder-bug" | "cave-wisp" | "spiderling" | "crystal-spider" | "tunnel-rat" | "lamp-moth" | "drain-eel" | "track-cricket" | "rust-centipede" | "suitcase-mimic" | "clockwork-porter" | "fuse-sprite" | "cloud-lamb" | "sky-ray" | "thunderhead" | "runaway-engine" | "idol-slam" | "idol-sweep" | "idol-fire" | "idol-frost" | "idol-mend" | "idol-call" | "temple-idol" | "temple-idol-angry" | "cellar-kettle" | "quarry-lantern" | "quarry-lantern-blue" | "blossom-hare" | "stray-kite" | "lantern-keeper" | "drum-panda" | "tile-gecko" | "petal-mantis" | "paper-dragon";
 /** Every ordinary monster a mini boss is a big version of (`MINI_BOSSES`), one for each map. */
-type MiniOf = "green-snail" | "blue-snail" | "slime" | "horned-mushroom" | "pig" | "lobster" | "deer" | "boar" | "skeleton" | "mummy" | "mountain-goat" | "wolf" | "scorpion" | "vulture" | "glow-worm" | "pale-newt" | "boulder-bug" | "tunnel-rat" | "lamp-moth" | "track-cricket" | "cloud-lamb" | "blossom-hare" | "lantern-keeper" | "drum-panda";
+type MiniOf = "green-snail" | "blue-snail" | "slime" | "horned-mushroom" | "pig" | "lobster" | "deer" | "boar" | "skeleton" | "mummy" | "mountain-goat" | "wolf" | "scorpion" | "vulture" | "glow-worm" | "pale-newt" | "boulder-bug" | "tunnel-rat" | "lamp-moth" | "track-cricket" | "cloud-lamb" | "sky-ray" | "thunderhead" | "blossom-hare" | "lantern-keeper" | "drum-panda";
 export type MiniKind = `big-${MiniOf}`;
 export type MonsterKind = ListedKind | MiniKind;
 export const GIANT_SNAIL_KIND: MonsterKind = "giant-snail";
@@ -2066,6 +2067,14 @@ export const MINI_BOSSES: Record<MiniOf, MiniSpec> = {
   "lamp-moth": { map: "metro2", name: "Big Lamp Moth", times: 2.25, pays: 2 },
   "track-cricket": { map: "metro3", name: "Big Track Cricket", times: 2.25, pays: 2.1 },
   "cloud-lamb": { map: "cloudtop", name: "Big Cloud Lamb", times: 2.25, pays: 2.1 },
+  "sky-ray": { map: "cloudtop2", name: "Big Sky Ray", times: 2.25, pays: 2.1 },
+  thunderhead: {
+    map: "cloudtop3",
+    name: "Big Thunderhead",
+    times: 2.25,
+    pays: 2.1,
+    move: { kind: "star", windupMs: 1350, flightMs: 350, gapMs: { min: 5000, max: 7500 }, triggerRange: 4.25, reach: 4.4, radius: 0.9, damage: { min: 216, max: 239 }, knockback: 1.3, rays: { count: 6, at: [2.6, 4.4] } },
+  },
 };
 const MINI_OF = Object.keys(MINI_BOSSES) as MiniOf[];
 const PLAIN_OF = new Map<MonsterKind, MiniOf>(MINI_OF.map((of) => [`big-${of}`, of]));
@@ -2807,8 +2816,8 @@ const PLAINS_REGIONS = ["plains", "forest", "beach", "highlands", "ruins", "moun
 type PlainsRegion = (typeof PLAINS_REGIONS)[number];
 const regionOf = (map: PlainsMap): PlainsRegion => PLAINS_REGIONS.find((region) => map.startsWith(region)) ?? "plains";
 /** Whether the phone draws grass tufts, flowers and butterflies on a map: not on The Desert's sand, nor The Metro's tiles, nor The Cloudtop. */
-export const hasMeadow = (map: PlainsMap) => regionOf(map) !== "desert" && !map.startsWith("metro") && map !== "cloudtop" && !isDungeon(map);
-export const hasFence = (map: PlainsMap) => map !== "cloudtop" && !isDungeon(map);
+export const hasMeadow = (map: PlainsMap) => regionOf(map) !== "desert" && !map.startsWith("metro") && !isCloudtop(map) && !isDungeon(map);
+export const hasFence = (map: PlainsMap) => !isCloudtop(map) && !isDungeon(map);
 /** Whether birds fly over a map: not over The Metro, under ground. (The Caverns have none as they are dark.) */
 export const hasSky = (map: PlainsMap) => !map.startsWith("metro") && !isDungeon(map);
 /**
@@ -3133,6 +3142,8 @@ const TREES_OUTPOST = [[-0.6, 1.4]] as const;
 /** A switchback: three ledges, one above the next, joined at alternate ends by gaps in two long rock bands. */
 const PASS_ROAD = drawnLayout({ round: 2, w: 24, d: 20, crowd: 1.5, boxes: [[0, 5.5, 17, 2], [7, 12.5, 17, 2]] });
 const CLOUDTOP = drawnLayout({ round: 1, w: 34, d: 20, crowd: 1.95, ovals: [[10.5, 9.6, 3.8, 3.2], [23.5, 9.6, 3.8, 3.2], [0, 0, 5, 3.6], [34, 0, 5, 3.6], [0, 20, 6, 4.4], [34, 20, 6, 4.4]] });
+const CLOUD_RING = drawnLayout({ round: 1, w: 32, d: 20, crowd: 1.5, ovals: [[16, 10, 6.6, 4.4], [0, 10, 3.8, 2.8], [32, 10, 3.8, 2.8], [0, 0, 3.6, 2], [32, 0, 3.6, 2], [0, 20, 3.6, 2], [32, 20, 3.6, 2]] });
+const STORM_STEPS = drawnLayout({ round: 1, w: 30, d: 22, crowd: 1.4, ovals: [[8, 14.8, 2.7, 2.2], [22, 14.8, 2.7, 2.2], [15, 7.3, 2.9, 2.2], [0, 0, 4.6, 3.4], [30, 0, 4.6, 3.4], [0, 22, 3.4, 2.4], [30, 22, 3.4, 2.4]] });
 /** Down one side of a rock spur from the north edge and back up the other. */
 const HORSESHOE = drawnLayout({ round: 2, w: 28, d: 16, crowd: 1.1, boxes: [[11, 0, 6, 10]] });
 /** The pass up the west side and, through a gap in its cliff, the Great Yeti's shelf, open fence to bottom for its avalanche. */
@@ -3422,7 +3433,6 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [
       { to: "outpost", ...PASS_ROAD.at(0.8, 2.8), side: "W", title: "The Outpost" },
       { to: "mountains2", ...PASS_ROAD.at(21, 19.2), side: "S", title: "The Mountains 2" },
-      { to: "cloudtop", ...PASS_ROAD.at(18, 0.6), side: "N", title: "The Cloudtop" },
     ],
     signpost: { ...PASS_ROAD.at(3.6, 4.5), quests: "mountains1" },
     trees: [],
@@ -3698,6 +3708,7 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     portals: [
       { to: "metro2", ...METRO_3.at(0.8, 2.5), side: "W", title: "The Metro 2" },
       { to: "metro4", ...METRO_3.at(33.2, 17.5), side: "E", title: "The Metro 4" },
+      { to: "cloudtop", ...METRO_3.at(16.5, 19.2), side: "S", title: "The Cloudtop 1" },
     ],
     signpost: { ...METRO_3.at(5, 3.2), quests: "metro3" },
     trees: [],
@@ -3723,12 +3734,15 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     boss: { kind: RUNAWAY_ENGINE_KIND, banner: RUNAWAY_ENGINE_BANNER, drops: RUNAWAY_ENGINE_DROPS, dropChance: BOSS_DROP_CHANCE, weaponLevel: 70, at: METRO_4.at(15.5, 4.75), prize: ENGINEERS_PLATE_PRIZE },
   },
   cloudtop: {
-    title: "The Cloudtop",
+    title: "The Cloudtop 1",
     layout: CLOUDTOP.layout,
-    recommended: [70, 75],
-    monsters: ["cloud-lamb", "cloud-lamb", "cloud-lamb", "sky-ray", "sky-ray", "thunderhead", "sky-jelly"],
+    recommended: [70, 72],
+    monsters: ["cloud-lamb", "cloud-lamb", "sky-jelly"],
     start: CLOUDTOP.at(17, 16.5),
-    portals: [{ to: "mountains1", ...CLOUDTOP.at(17, 19.2), side: "S", title: "The Mountains 1" }],
+    portals: [
+      { to: "metro3", ...CLOUDTOP.at(17, 19.2), side: "S", title: "The Metro 3" },
+      { to: "cloudtop2", ...CLOUDTOP.at(24.5, 0.6), side: "N", title: "The Cloudtop 2" },
+    ],
     signpost: { ...CLOUDTOP.at(20.4, 16.6), quests: "cloudtop" },
     trees: [],
     snow: snowPatches([[0, -5.2, 3.2, 1.2], [-15.2, 1.6, 1.4, 2], [15.2, 1.6, 1.4, 2]]),
@@ -3766,6 +3780,33 @@ export const PLAINS: Record<PlainsMap, MapSpec> = {
     trees: [],
     maxKillsPerMinute: 60,
     dungeon: QUARRY_GROUND,
+  },
+  cloudtop2: {
+    title: "The Cloudtop 2",
+    layout: CLOUD_RING.layout,
+    recommended: [71, 73],
+    monsters: ["cloud-lamb", "cloud-lamb", "cloud-lamb", "sky-ray", "sky-ray"],
+    start: CLOUD_RING.at(16, 16.6),
+    portals: [
+      { to: "cloudtop", ...CLOUD_RING.at(16, 19.2), side: "S", title: "The Cloudtop 1" },
+      { to: "cloudtop3", ...CLOUD_RING.at(16, 0.6), side: "N", title: "The Cloudtop 3" },
+    ],
+    signpost: { ...CLOUD_RING.at(19.4, 16.8), quests: "cloudtop2" },
+    trees: [],
+    snow: snowPatches([[-8.8, -5, 1.8, 1], [8.8, 9, 1.8, 1]]),
+    maxKillsPerMinute: 20,
+  },
+  cloudtop3: {
+    title: "The Cloudtop 3",
+    layout: STORM_STEPS.layout,
+    recommended: [73, 75],
+    monsters: ["sky-ray", "sky-ray", "thunderhead"],
+    start: STORM_STEPS.at(15, 18.5),
+    portals: [{ to: "cloudtop2", ...STORM_STEPS.at(15, 21.2), side: "S", title: "The Cloudtop 2" }],
+    signpost: { ...STORM_STEPS.at(18.4, 18.6), quests: "cloudtop3" },
+    trees: [],
+    snow: snowPatches([[0, 4.3, 1.9, 1.1], [0, -5.5, 2.4, 0.9]]),
+    maxKillsPerMinute: 20,
   },
   // The Blossom Terraces (docs/plains/plans/new-area.md).
   terraces1: {
@@ -9783,11 +9824,15 @@ export const QUESTS = {
   "lost-luggage": { title: "Lost luggage", map: "metro4", goal: { "rust-centipede": 8, "suitcase-mimic": 6, "clockwork-porter": 5 }, coins: 4 },
   "blown-fuse": { title: "Blown fuse", map: "metro4", goal: { "rust-centipede": 20, "clockwork-porter": 12, "fuse-sprite": 6 }, coins: 4, after: "lost-luggage" },
   "end-of-the-road": { title: "End of the road", map: "metro4", goal: { "rust-centipede": 32, "clockwork-porter": 20, "fuse-sprite": 10 }, coins: 4, after: "blown-fuse" },
-  "counting-sheep": { title: "Counting sheep", map: "cloudtop", goal: { "cloud-lamb": 10, "sky-ray": 6, thunderhead: 3 }, coins: 2 },
-  "head-in-the-clouds": { title: "Head in the clouds", map: "cloudtop", goal: { "cloud-lamb": 18, "sky-ray": 12, thunderhead: 6 }, coins: 2, after: "counting-sheep" },
-  "silver-lining": { title: "Silver lining", map: "cloudtop", goal: { "cloud-lamb": 24, "sky-ray": 16, thunderhead: 8 }, coins: 2, after: "head-in-the-clouds" },
-  "storm-in-a-teacup": { title: "Storm in a teacup", map: "cloudtop", goal: { "cloud-lamb": 27, "sky-ray": 18, thunderhead: 9 }, coins: 2, after: "silver-lining" },
-  "steal-their-thunder": { title: "Steal their thunder", map: "cloudtop", goal: { "cloud-lamb": 33, "sky-ray": 22, thunderhead: 11 }, coins: 2, after: "storm-in-a-teacup" },
+  "counting-sheep": { title: "Counting sheep", map: "cloudtop2", goal: { "cloud-lamb": 10, "sky-ray": 6 }, coins: 1 },
+  "head-in-the-clouds": { title: "Head in the clouds", map: "cloudtop2", goal: { "cloud-lamb": 18, "sky-ray": 12 }, coins: 1, after: "counting-sheep" },
+  "silver-lining": { title: "Silver lining", map: "cloudtop2", goal: { "cloud-lamb": 24, "sky-ray": 16 }, coins: 1, after: "head-in-the-clouds" },
+  "storm-in-a-teacup": { title: "Storm in a teacup", map: "cloudtop3", goal: { "sky-ray": 18, thunderhead: 9 }, coins: 1 },
+  "steal-their-thunder": { title: "Steal their thunder", map: "cloudtop3", goal: { "sky-ray": 22, thunderhead: 11 }, coins: 1, after: "storm-in-a-teacup" },
+  "eye-of-the-storm": { title: "Eye of the storm", map: "cloudtop3", goal: { "sky-ray": 32, thunderhead: 16 }, coins: 1, after: "steal-their-thunder" },
+  "jelly-legs": { title: "Jelly legs", map: "cloudtop", goal: { "sky-jelly": 5, "cloud-lamb": 10 }, coins: 1 },
+  "walking-on-air": { title: "Walking on air", map: "cloudtop", goal: { "sky-jelly": 10, "cloud-lamb": 20 }, coins: 1, after: "jelly-legs" },
+  "cloud-nine": { title: "Cloud nine", map: "cloudtop", goal: { "sky-jelly": 16, "cloud-lamb": 32 }, coins: 1, after: "walking-on-air" },
   // Three kinds: today's totals (15, 30, 48) in the map's own mix, three of the easiest to one of the hardest; the
   // coins are The Desert 2's and 3's beside them (docs/plains/plans/caverns.md, "What you win").
   molehills: { title: "Molehills", map: "caverns2", goal: { "glow-worm": 8, mole: 5, "pale-newt": 2 }, coins: 1 },

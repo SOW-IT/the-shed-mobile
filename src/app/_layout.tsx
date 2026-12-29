@@ -43,6 +43,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { CONVEX_URL } from "@/env";
 import { notify } from "@/lib/notify";
 import { ReconnectingConvexClient } from "@/lib/reconnectingClient";
+import { alertGoogleRejected } from "@/lib/signInAlerts";
 
 const DevMenuPreferences = requireOptionalNativeModule<{
   setPreferencesAsync(preferences: { showFloatingActionButton: boolean }): Promise<void>;
@@ -107,7 +108,7 @@ const AuthGate = () => {
   }, [error, clearError]);
   useEffect(() => {
     if (!rejected || typeof window === "undefined") return;
-    notify("SOW account required", "Only SOW organisation accounts can sign in here. Try again with your SOW Google account.");
+    alertGoogleRejected();
     clearRejected();
   }, [rejected, clearRejected]);
   // Allow Spotify OAuth callbacks to render immediately.
@@ -162,6 +163,9 @@ const RootStack = () => {
             <Stack.Screen name="event-requests/[id]/[form]" />
             <Stack.Screen name="attendance/event/[eventId]" />
             <Stack.Screen name="attendance/member/[key]" />
+            <Stack.Screen name="member/[id]" />
+            <Stack.Screen name="reap/study/[id]" />
+            <Stack.Screen name="reap/edit/[id]" />
             <Stack.Screen name="review" />
             <Stack.Screen name="calendar-history" />
             <Stack.Screen name="edit-home" />

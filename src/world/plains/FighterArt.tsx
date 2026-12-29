@@ -19,7 +19,7 @@ import { PrimedGlow } from "./RogueFx";
 import { RallyBanner, SureSwingGlow, TempestRings, ThornSpikes } from "./WarriorLayer3Fx";
 import { ShadowFigure, shadowLook, shadowSpots } from "./RogueFourthFx";
 import { FortressGlow, WhirlCharge } from "./WarriorFx";
-import { EdgeLit, useDusk, useMood } from "./Mood";
+import { useDusk } from "./Mood";
 import { AT_REST, bowPose, mixPose, motionOf, stompDrop, stompSquash, type BowDraw, type Pose } from "./classPoses";
 import { HpBar, LABEL_TO_HP_BAR } from "./HpBar";
 import { fighterHpShare } from "./overheadHp";
@@ -73,7 +73,6 @@ export const sameFighterArt = (a: FighterArtProps, b: FighterArtProps) =>
   a.fighter.cast?.moveMs === b.fighter.cast?.moveMs;
 
 export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLook, now, name, rank: myRank, aim, bare = false, mate = false, pale = false }: FighterArtProps) {
-  const mood = useMood();
   const dusk = useDusk();
   const rank = myRank ?? (fighter.chargedRank === undefined ? 1 : rankFromOld(fighter.chargedRank));
   const gear = gearSeen(fighter.gear);
@@ -161,13 +160,13 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
       {shadows !== null && doing !== null ? <Shadows cam={cam} shadows={shadows} now={now} figure={figure} pose={pose} look={look} stride={stride} doing={doing} /> : null}
       <View pointerEvents="none" style={[styles.origin, { transform: [{ translateX: lunge }, { translateY: drop + lift }] }]}>
         <View pointerEvents="none" style={[styles.origin, { transform: body }]}>
-          <EdgeLit mood={mood} who={fighter.id} k={cam.k} style={[styles.origin, awake ? { transformOrigin: `${figure.foot.x}px ${figure.foot.y}px`, transform: [{ scale: AWAKE_SCALE }] } : null]} testID={awake ? "plains-awakened" : undefined}>
+          <View pointerEvents="none" style={[styles.origin, awake ? { transformOrigin: `${figure.foot.x}px ${figure.foot.y}px`, transform: [{ scale: AWAKE_SCALE }] } : null]} testID={awake ? "plains-awakened" : undefined}>
             {towardCamera ? null : sword}
             {doing !== null && SPLIT_HOLD ? <HoldAvatar figure={figure} pose={pose} look={look} stride={stride} doing={doing} capColour={capColour} /> : <Avatar figure={figure} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} />}
             {towardCamera ? sword : null}
             {primed !== null ? <PrimedGlow cam={cam} hand={hand} now={now} left={primed} stabs={fighter.primedStabs ?? 1} /> : null}
             {sure !== null ? <SureSwingGlow cam={cam} hand={hand} now={now} left={sure} /> : null}
-          </EdgeLit>
+          </View>
         </View>
         {!bare && name ? (
           <NameTag x={figure.foot.x} y={figure.foot.y - 1.9 * cam.k} name={name} mate={mate} pale={pale} plated={dusk} />

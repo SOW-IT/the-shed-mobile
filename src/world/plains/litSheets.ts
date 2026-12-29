@@ -11,7 +11,6 @@ export const BODY_CELLS: readonly Cell[] = [
   { pose: "flying", side: "left" },
   { pose: "flying", side: "right" },
 ];
-export const EDGE_CELLS: readonly Cell[] = BODY_CELLS.filter(({ pose }) => pose !== "dying");
 
 export const cellsFor = (cells: readonly Cell[], flies: boolean) => cells.filter(({ pose }) => flies || pose !== "flying");
 
@@ -23,10 +22,10 @@ const placed = (cells: readonly Cell[], flies: boolean) => {
   const wide = STEP * held.length - CELL_GAP;
   return held.map((cell, n) => ({ ...cell, style: { position: "absolute", left: 0, top: 0, width: `${100 * wide}%`, height: "100%", transform: [{ translateX: `${(-100 * STEP * n) / wide}%` }] } satisfies ImageStyle }));
 };
-const SHEETS = { body: { still: placed(BODY_CELLS, false), winged: placed(BODY_CELLS, true) }, edge: { still: placed(EDGE_CELLS, false), winged: placed(EDGE_CELLS, true) } };
+const SHEET = { still: placed(BODY_CELLS, false), winged: placed(BODY_CELLS, true) };
 
-export const sheetStyle = (sheet: keyof typeof SHEETS, flies: boolean, { pose, side }: Cell): ImageStyle => {
-  const cells = SHEETS[sheet][flies ? "winged" : "still"];
+export const sheetStyle = (flies: boolean, { pose, side }: Cell): ImageStyle => {
+  const cells = SHEET[flies ? "winged" : "still"];
   const cell = cells.find((one) => one.pose === pose && (pose === "dying" || one.side === side)) ?? cells.find((one) => one.side === side);
   return (cell ?? cells[0]).style;
 };

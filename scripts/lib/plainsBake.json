@@ -56,8 +56,8 @@
     "image": "b7a1b22c770715934e89edf40f7edac13546877f18005dc838417f275b3505ee"
   },
   "mountains1": {
-    "input": "8127f52c3bc60e68428f7f19d199a91c30160685b0a6711cd9da27be6847cd4c",
-    "image": "c6383be205dc44c6b9848dd2aa39f25a0a3f141e8443983b590e143ed557233b"
+    "input": "2936afe3b8c63b7ae0baf86d7cb9b0c410b3da9dc68e8fcf4008072f65a30d7f",
+    "image": "880168b179636b5cccfb74e0adbe890928c7bec881dce5c6bc7b59cf5e7d02df"
   },
   "mountains2": {
     "input": "a7ce81ef6a1ed7941f230be0ff0fa30c434211952efcb0bcfe6fd6f16a125b51",
@@ -112,16 +112,16 @@
     "image": "a37009bbb0666f0458554727179bcdbd4bc70152cc5901709b5e1a2dcc9b1679"
   },
   "metro3": {
-    "input": "3e064ae06a94007b01fa65f557e8134f07bd917bed15ad12351c71ff5f4e4e7a",
-    "image": "dfabbf625a9857a7852855c7dbe8a3154b1dc93b3f932714093ce82ffdd18ecd"
+    "input": "6d6642c75f5f6206277416e12dff89de15d8d09b6687866a85b967272fca12fc",
+    "image": "e468bd6e5a81fe9d7f7787942569da044eeb998e8f69567c1aa163f3d9dd04ff"
   },
   "metro4": {
     "input": "7b44dd0dbca2488b8bfbb279a9bbb85891366a8e2ff2994cd58592aee0d0ad5e",
     "image": "d7d353db9ebe29a0baefc0281ad212c937a2e59d23ba8462125344f33f8973b1"
   },
   "cloudtop": {
-    "input": "0d16ed1fe3b0b57f53abdf8ea703550b15cec88774f1cbaa88e6587fb89bfa90",
-    "image": "12fe0c14f7332bf6b5d8ad915214e8a464d84895bdc721bbf4fb5dbaf0348e62"
+    "input": "54087da8b0d2f98c5c8c01e6829bfa47e02b1865238fd8a71363473e69c664f0",
+    "image": "00b77db350c360742002d7e3b6e88debf43a77083c6017a1672f31acf56dfc79"
   },
   "temple": {
     "input": "bff430589eb6d1b3587b157337ef45a3beefa8df83b5441b3e1f57e8c35ad901",
@@ -134,6 +134,14 @@
   "quarry": {
     "input": "ec801837206714ad4e94348ac43dc994977eed34d5ba13d621645d3b40c6f28b",
     "image": "af84ff481ee78dfbc87941c8cd9d242ded5e29f0284ded1fac77b4374079c962"
+  },
+  "cloudtop2": {
+    "input": "2674831c5d27bb8bab2d6512d300176ff37c5360167d0567300414de53f9e32c",
+    "image": "f74d80defabdd6d0625003f92c5b1c9b114881e635c2200de09eebfd1e35346f"
+  },
+  "cloudtop3": {
+    "input": "c69bc149de578eb1e00ae966a23ad74c9574c7f0bba22786c212a3ed60aab47c",
+    "image": "814048a43e9c41087d2be2549e40fbee50e9cdb20978fbd7a8b82fad1cde8a0d"
   },
   "terraces1": {
     "input": "d7b2642a2f4fbe266e6f7231522b58b97d045d8a6e4c5a9f56da1cef0e8d71d8",
@@ -151,7 +159,7 @@
     "input": "dd2b75f3df14fe302ddcd1bc19da3542c7e50883599aaca37892cf32bb412b38",
     "image": "c60454d16c6db16fa1f33aa42ccce8dcad1532d6a2bee37f07a3735af5d16888"
   },
-  "recipe": "895393261439dd7f816a984927cff6adb802a8a0bf58a8446e77829b9acbb5a5",
+  "recipe": "32033ff0916beeecd9ce56b98315be74a56efc984914419d36b62e3c32ee8018",
   "sources": {
     "green-snail": "07b04a8e80e2f9d5bf41a13260d960576ca3a6b5620d031d4a9fd818beb9d786",
     "green-snail-dying": "c73bc3b3063b27e43ee65e95212831d0c2cfee29de5e6331b46d53cd4595c5a9",

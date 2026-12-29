@@ -1,0 +1,150 @@
+appId: au.org.sow.theshed
+---
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Sign in"
+    commands:
+      - openLink: "theshedmobile://e2e-auth?signout=1"
+      - waitForAnimationToEnd:
+          timeout: 8000
+      - openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://e2e-auth?email=sweep.person629%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 15000
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 15000
+    optional: true
+- assertNotVisible:
+    id: "world-title|world-editor-close|world-between|plains-connecting|plains-outdated|plains-denied|plains-unavailable|plains-replaced"
+- takeScreenshot: "${OUT}/check-plains-cloudtop-1"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 2500
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-cloudtop-1-025"
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Sign in"
+    commands:
+      - openLink: "theshedmobile://e2e-auth?signout=1"
+      - waitForAnimationToEnd:
+          timeout: 8000
+      - openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://e2e-auth?email=sweep.person630%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 15000
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 15000
+    optional: true
+- assertNotVisible:
+    id: "world-title|world-editor-close|world-between|plains-connecting|plains-outdated|plains-denied|plains-unavailable|plains-replaced"
+- takeScreenshot: "${OUT}/check-plains-cloudtop-2"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 2500
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-cloudtop-2-025"
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Sign in"
+    commands:
+      - openLink: "theshedmobile://e2e-auth?signout=1"
+      - waitForAnimationToEnd:
+          timeout: 8000
+      - openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://e2e-auth?email=sweep.person631%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 15000
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 15000
+    optional: true
+- assertNotVisible:
+    id: "world-title|world-editor-close|world-between|plains-connecting|plains-outdated|plains-denied|plains-unavailable|plains-replaced"
+- takeScreenshot: "${OUT}/check-plains-cloudtop-3"
+- extendedWaitUntil:
+    visible: "No screen says this"
+    timeout: 2500
+    optional: true
+- takeScreenshot: "${OUT}/check-plains-cloudtop-3-025"
+- openLink: "theshedmobile://e2e-auth?signout=1"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Sign in"
+    commands:
+      - openLink: "theshedmobile://e2e-auth?signout=1"
+      - waitForAnimationToEnd:
+          timeout: 8000
+      - openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://e2e-auth?email=sweep.admin%40sow.org.au&secret=verify-only-secret"
+- waitForAnimationToEnd:
+    timeout: 8000
+- openLink: "theshedmobile://org"
+- extendedWaitUntil:
+    notVisible: "Sign in"
+    timeout: 30000
+- openLink: "theshedmobile://world"
+- extendedWaitUntil:
+    visible:
+      id: world-title
+    timeout: 60000

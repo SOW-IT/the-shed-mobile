@@ -127,7 +127,7 @@ export const MyRequestsTab = ({
           <EmptyState
             icon="musical-notes-outline"
             title="No song requests yet"
-            message="Songs you request show here, and whether each one is approved."
+            message="The songs you request show here, with whether each one is approved."
           />
         ) : (
           <EmptyState

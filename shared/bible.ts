@@ -383,3 +383,6 @@ export const versesInChapter = (pick: PassagePick): number =>
  */
 export const toEndsChapters = (pick: PassagePick): boolean =>
   pick.fromVerse === null && pick.chapter !== null && pick.chapter < pick.book.chapters.length;
+
+export const bibleGatewayUrl = (reference: string): string =>
+  `https://www.biblegateway.com/passage/?search=${encodeURIComponent(reference)}&version=ESV`;

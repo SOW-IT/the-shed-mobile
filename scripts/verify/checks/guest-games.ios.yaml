@@ -40,13 +40,13 @@ onFlowComplete:
 - takeScreenshot: "${OUT}/check-guest-games-list"
 - tapOn: "Sign in"
 - extendedWaitUntil:
-    visible: "Sign in with your SOW account"
+    visible: "Sign in with Google"
     timeout: 5000
 - takeScreenshot: "${OUT}/check-guest-games-sign-in"
 - tapOn:
     point: "50%, 95%"
 - extendedWaitUntil:
-    notVisible: "Sign in with your SOW account"
+    notVisible: "Sign in with Google"
     timeout: 5000
 - tapOn:
     id: games-open-flappy

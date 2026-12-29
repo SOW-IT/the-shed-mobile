@@ -1,6 +1,6 @@
 # Context Map
 
-THE SHED is one Expo + Convex codebase holding eleven bounded contexts. They
+THE SHED is one Expo + Convex codebase holding twelve bounded contexts. They
 share a deployment, a sign-in and a notification feed, and little else: the
 approval chain's words (Budget Manager, receipt, Director threshold) never
 appear in Attendance, and Attendance's words (Member, Sub-group, roll-call,
@@ -34,6 +34,8 @@ hold code for all of them), so each glossary lives under `docs/context/`.
   offline, and their leaderboards.
 - [Devotionals](./docs/context/devotionals.md): each person's private daily
   Bible reading, and the groups that share their progress.
+- [REAP](./docs/context/reap.md): the Studies small groups read together, the
+  groups themselves, and who came. Agreed on 29 December 2026, not built yet.
 
 ## Shared language
 
@@ -106,6 +108,10 @@ _Avoid_: to-do, tasks
   contexts' screens. The World owns none of what they show.
 - **Games and World → SOW coins**: Games pays coins for podium places; the
   World pays and spends them everywhere else.
+- **Attendance and Org → REAP**: a REAP group's people are Members, its group
+  leaders are that staff year's Leaders, and the Study team is a team job.
+- **REAP → Attendance**: a Member's profile shows their REAP groups and
+  meetings beside their weeklies and events. Insights never counts them.
 - **Org → World and Devotionals**: almost nothing. Both need only a signed-in
   account; the World reads names and who is Staff (for pokes), and
   Devotionals reads nobody's role.

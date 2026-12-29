@@ -1472,6 +1472,6 @@ describe("connecting someone to an old staff profile", () => {
         keep: { staffEmail: OLD },
         staffYear: YEAR - 2,
       })
-    ).toEqual({ blocked: expect.stringContaining("is staff, so can't be merged away") });
+    ).toEqual({ blocked: expect.stringContaining("is staff, so they can't be merged away") });
   });
 });

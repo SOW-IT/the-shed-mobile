@@ -137,6 +137,7 @@ try {
   const carriages = ground.blocks.filter((block) => block.shape === "box");
   await expect(page, `four parked carriages, none on the line (${carriages.length})`, carriages.length === 4 && carriages.every((c) => c.maxZ < line.minZ || c.minZ > line.maxZ));
   await expect(page, `The Metro 3 has four drain grates (${ground.drains.length})`, ground.drains.length === 4);
+  await expect(page, "The Metro 3 has stairs up to The Cloudtop 1 on its south platform", await page.getByTestId("plains-minimap-portal-cloudtop").waitFor({ state: "attached" }).then(() => ground.gates.some((gate) => gate.to === "cloudtop" && gate.side === "S"), () => false));
   await page.waitForFunction((kinds) => kinds.every((kind) => window.seen.kinds.includes(kind)), KINDS, { timeout: TIMEOUT_MS }).catch(() => {});
   const { kinds, monsters } = await seen(page);
   await expect(page, `crickets, centipedes and drain eels live in The Metro 3, and its mini boss, nothing else (${kinds.join(", ")})`, KINDS.every((kind) => kinds.includes(kind)) && kinds.every((kind) => kind === "big-track-cricket" || KINDS.includes(kind)));

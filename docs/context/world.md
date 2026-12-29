@@ -404,12 +404,14 @@ later (docs/plains/plans/metro.md). Not on the World map yet.
 _Avoid_: subway, underground, tube (as its name)
 
 **The Cloudtop**:
-The cloud island above The Mountains, for levels 70 to 75, reached up The
-Mountains 1's north gate. **Cloud lambs**, **sky rays**, **thunderheads** and
-**sky jellies** (which drop onto where you stand) live on it, with a Big Cloud
-Lamb for its mini boss and no final boss. Its two holes and its corners are
-open sky, which nobody walks into, and its **soft cloud** slows you as **deep
-snow** does.
+Three maps of cloud in a line, for levels 70 to 75, reached up the stairs on
+The Metro 3's south platform. The Cloudtop 1 (Lv. 70-72) has **sky jellies**
+(which drop onto where you stand) and **cloud lambs**, with a Big Cloud Lamb
+for its mini boss; The Cloudtop 2 (Lv. 71-73) cloud lambs and **sky rays**, with
+a Big Sky Ray; The Cloudtop 3 (Lv. 73-75), the end of the line, sky rays and
+**thunderheads**, with a Big Thunderhead. None has a final boss. Their holes
+and corners are open sky, which nobody walks into, and their **soft cloud**
+slows you as **deep snow** does.
 _Avoid_: the sky, heaven, the clouds (as its name)
 
 **Train**:

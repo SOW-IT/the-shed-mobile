@@ -68,7 +68,7 @@ const run = async (label, email, steps) => {
     for (const text of [PROMPT, STAFF_ONLY, HISTORY]) {
       expect(`${where}: ${text === expected ? "shows" : "doesn't show"} "${text}"`, ((await words(text).count()) > 0) === (text === expected));
     }
-    const signIn = await page.getByRole("button", { name: "Sign in with your SOW account" }).filter({ visible: true }).count();
+    const signIn = await page.getByRole("button", { name: "Sign in with Google" }).filter({ visible: true }).count();
     expect(`${where}: the sign-in button is there only with the prompt`, signIn > 0 === (expected === PROMPT));
   };
   /** Waits until nothing around the text is still fading in. */

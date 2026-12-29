@@ -286,7 +286,7 @@ export default function GrievanceScreen() {
         <Muted>
           {resolving
             ? `${g.name} will be emailed this outcome.`
-            : `${g.name} will be emailed that it won't be taken further, with this reason.`}
+            : `${g.name} will be told by email that it won't be taken further, with this reason.`}
         </Muted>
         <LabelledField
           label={resolving ? "Outcome" : "Reason"}
