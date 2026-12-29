@@ -1,5 +1,5 @@
 import { convexTest, type TestConvex } from "convex-test";
-import type { FunctionArgs } from "convex/server";
+import type { FunctionArgs, FunctionReference } from "convex/server";
 import { afterEach, beforeEach, vi } from "vitest";
 import { staffYearForDate, staffYearStartMs } from "../shared/flow";
 import { api, internal } from "../convex/_generated/api";
@@ -109,3 +109,48 @@ export const storedReceipt = async (t: T) => ({
   storageId: await t.run((ctx) => ctx.storage.store(new Blob(["receipt"], { type: "application/pdf" }))),
   name: "receipt.pdf",
 });
+
+export const clearOutbox = (t: T) =>
+  t.run(async (ctx) => {
+    for (const n of await ctx.db.query("notifications").collect()) {
+      await ctx.db.delete("notifications", n._id);
+    }
+    // Only pending jobs: cancelling one convex-test has already started fails it.
+    for (const f of await ctx.db.system.query("_scheduled_functions").collect()) {
+      if (f.state.kind === "pending") await ctx.scheduler.cancel(f._id);
+    }
+  });
+
+export const readCost = (t: T, email: string, query: FunctionReference<"query">, args: Record<string, unknown>) =>
+  asUser(t, email).run(async (ctx) => {
+    const before = await ctx.meta.getTransactionMetrics();
+    const value: unknown = await ctx.runQuery(query, args);
+    const after = await ctx.meta.getTransactionMetrics();
+    return {
+      value,
+      queries: after.databaseQueries.used - before.databaseQueries.used,
+      documentsRead: after.documentsRead.used - before.documentsRead.used,
+    };
+  });
+
+export const storedCount = (t: T, eventId: Id<"events">) =>
+  t.run(
+    async (ctx) =>
+      (
+        await ctx.db
+          .query("eventAttendanceCounts")
+          .withIndex("by_eventId", (q) => q.eq("eventId", eventId))
+          .unique()
+      )?.count ?? null
+  );
+
+export const listedCount = async (t: T, eventId: Id<"events">) => {
+  const list = await asUser(t, ADMIN).query(api.events.listBySubgroup, { subgroup: USYD });
+  return list.events.find((e) => e._id === eventId)?.attendanceCount;
+};
+
+export async function campusWithDefaults() {
+  const t = await campusSetup();
+  await asUser(t, LEADER).mutation(api.attendanceMetadata.ensureDefaults, {});
+  return t;
+}

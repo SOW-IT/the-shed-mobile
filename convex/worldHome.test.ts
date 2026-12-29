@@ -7,6 +7,7 @@ import { removeFromWorld } from "./world";
 import { START_COINS } from "../shared/coins";
 import { BACK_DOOR, DOOR_CLEAR, FURNITURE, HOME_CAP, HOME_DOOR, footprint, placementProblem } from "../shared/home";
 import { ARRIVE_APART, BUCKETS, HOME_ARRIVAL, INVITE_MS, KNOCK_AGAIN_MS, KNOCK_MS, NPC, POKE_EVERY_MS, POKE_ARRIVAL_MS, ROOM_CAP, WALK_BOUNDS, distance, posAt } from "../shared/world";
+import { later, memberOf } from "../test/worldPlayers";
 
 const ANNA = "anna@sow.org.au";
 const BEN = "ben@sow.org.au";
@@ -19,19 +20,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
-
-const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
-
-const memberOf = (t: T, email: string) =>
-  t.run(async (ctx) => {
-    const member = await ctx.db
-      .query("worldMembers")
-      .withIndex("by_email", (q) => q.eq("email", email))
-      .first();
-    const room = member && (await ctx.db.get("worldRooms", member.roomId));
-    const state = member && (await ctx.db.query("worldState").withIndex("by_memberId", (q) => q.eq("memberId", member._id)).unique());
-    return { member, room, state };
-  });
 
 const goTo = async (t: T, email: string, to: string) => {
   const reply = await asUser(t, email).mutation(api.world.travel, { to });

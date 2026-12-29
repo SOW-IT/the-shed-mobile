@@ -15,6 +15,7 @@ import {
   pinClock,
   notificationsFor,
   storedReceipt,
+  clearOutbox,
 } from "../test/convexFixture";
 import {
   HENRY,
@@ -58,17 +59,6 @@ const emails = (t: T) =>
       .filter((a) => a.subject !== undefined && a.body !== undefined)
   );
 const emailsTo = async (t: T, to: string) => (await emails(t)).filter((e) => e.to === to);
-
-const clearOutbox = (t: T) =>
-  t.run(async (ctx) => {
-    for (const n of await ctx.db.query("notifications").collect()) {
-      await ctx.db.delete("notifications", n._id);
-    }
-    // Only pending jobs: cancelling one convex-test has already started fails it.
-    for (const f of await ctx.db.system.query("_scheduled_functions").collect()) {
-      if (f.state.kind === "pending") await ctx.scheduler.cancel(f._id);
-    }
-  });
 
 const designRow = (t: T, id: Id<"designRequests">) =>
   t.run(async (ctx) => (await ctx.db.get("designRequests", id))!);

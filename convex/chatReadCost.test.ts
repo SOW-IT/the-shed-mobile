@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import type { FunctionReference } from "convex/server";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { asUser, newConvex, PINNED_NOW, type T } from "../test/convexFixture";
+import { asUser, newConvex, PINNED_NOW, readCost } from "../test/convexFixture";
 import { CHAT_PAGE } from "../shared/world";
 
 // The World's chat keeps a week. Database bandwidth is billed per byte read,
@@ -24,18 +23,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
-
-const readCost = (t: T, email: string, query: FunctionReference<"query">, args: Record<string, unknown>) =>
-  asUser(t, email).run(async (ctx) => {
-    const before = await ctx.meta.getTransactionMetrics();
-    const value: unknown = await ctx.runQuery(query, args);
-    const after = await ctx.meta.getTransactionMetrics();
-    return {
-      value,
-      queries: after.databaseQueries.used - before.databaseQueries.used,
-      documentsRead: after.documentsRead.used - before.documentsRead.used,
-    };
-  });
 
 type Line = { id: Id<"worldChat">; at: number };
 
