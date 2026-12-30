@@ -22,7 +22,7 @@ const run = (commands) => {
   process.exitCode = failed.length === 0 ? 0 : 1;
 };
 
-const LINT_HEAP = "--max-old-space-size=6144";
+const LINT_HEAP = "--max-old-space-size=6144 --max-semi-space-size=64";
 const runTogether = async (commands) => {
   const results = await Promise.all(
     commands.map(async (args) => {
