@@ -458,9 +458,10 @@ jobs:
 
       - name: Wait until EAS Update has published this commit
         id: update
-        if: steps.gate.outputs.result == 'success' && github.event_name == 'workflow_run'
+        if: github.event_name == 'workflow_run'
         env:
           GH_TOKEN: ${{ github.token }}
+          GATE_RESULT: ${{ steps.gate.outputs.result }}
         run: node scripts/legacy-wait-update.mjs
 
   publish:
@@ -470,7 +471,7 @@ jobs:
     # nothing then.
     if: >-
       ${{ !cancelled() && needs.released.result == 'success' &&
-      (github.event_name != 'workflow_run' || needs.released.outputs.gate != 'success' || needs.released.outputs.outcome == 'published') }}
+      (github.event_name != 'workflow_run' || contains(fromJSON('["published", "gate-failed"]'), needs.released.outputs.outcome)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     concurrency:

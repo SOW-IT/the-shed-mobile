@@ -13,7 +13,8 @@ const { appendFileSync } = require("node:fs");
 const args = process.argv.slice(2);
 if (args.includes("POST")) return appendFileSync(${JSON.stringify(join(dir, "posted"))}, args.at(-1));
 const answers = ${JSON.stringify(answers)};
-console.log(JSON.stringify(Object.entries(answers).find(([part]) => args.at(-1).includes(part))[1]));
+const answer = Object.entries(answers).find(([part]) => args.at(-1).includes(part))[1];
+console.log(JSON.stringify(args.includes("--slurp") ? [].concat(answer) : answer));
 `;
   writeFileSync(join(dir, "gh"), gh);
   chmodSync(join(dir, "gh"), 0o755);
@@ -27,15 +28,15 @@ console.log(JSON.stringify(Object.entries(answers).find(([part]) => args.at(-1).
 };
 
 describe("legacy-wait-update.mjs", () => {
-  const wait = (conclusion, mainSha = SHA) =>
+  const wait = (conclusion, mainSha = SHA, gate = "success") =>
     withGitHub(
       "scripts/legacy-wait-update.mjs",
       {
         "commits/main": { sha: mainSha },
         "workflows/eas-update.yml/runs": { workflow_runs: [{ id: 7, head_sha: SHA, head_branch: "main" }] },
-        "runs/7/jobs": { jobs: [{ steps: [{ name: "Publish to the production channel", conclusion }] }] },
+        "runs/7/jobs": [{ jobs: [] }, { jobs: [{ steps: [{ name: "Publish to the production channel", conclusion }] }] }],
       },
-      { DEPLOYED_SHA: SHA, WAIT_MINUTES: "0" }
+      { DEPLOYED_SHA: SHA, WAIT_MINUTES: "0", GATE_RESULT: gate }
     );
 
   test("passes once EAS Update has published the commit, and fails when it never does", () => {
@@ -46,14 +47,19 @@ describe("legacy-wait-update.mjs", () => {
   test("stands aside when main has moved on", () => {
     expect(wait("success", "newer")).toMatchObject({ status: 0, output: "outcome=superseded" });
   });
+
+  test("a failed check is reported without waiting, unless main has moved on", () => {
+    expect(wait(null, SHA, "smoke run failure")).toMatchObject({ status: 0, output: "outcome=gate-failed" });
+    expect(wait(null, "newer", "smoke run failure")).toMatchObject({ status: 0, output: "outcome=superseded" });
+  });
 });
 
 describe("legacy-retry.mjs", () => {
-  const retry = (smoke) =>
+  const retry = (...later) =>
     withGitHub(
       "scripts/legacy-retry.mjs",
       {
-        "runs/9/jobs": { jobs: [{ conclusion: "success", runner_id: 3, steps: [{}] }, smoke] },
+        "runs/9/jobs": [{ jobs: [{ conclusion: "success", runner_id: 3, steps: [{}] }] }, { jobs: later }],
         "runs/9": { conclusion: "failure", run_attempt: 1, head_sha: SHA },
         "commits/main": { sha: SHA },
       },
@@ -63,5 +69,6 @@ describe("legacy-retry.mjs", () => {
   test("runs the unfinished jobs again only when GitHub had no runner", () => {
     expect(retry({ conclusion: "cancelled", runner_id: 0, steps: [] })).toMatchObject({ status: 0, posted: "repos/o/r/actions/runs/9/rerun-failed-jobs" });
     expect(retry({ conclusion: "failure", runner_id: 4, steps: [{}] })).toMatchObject({ status: 0, posted: "" });
+    expect(retry({ conclusion: "cancelled", runner_id: 0, steps: [] }, { conclusion: "failure", runner_id: 4, steps: [{}] })).toMatchObject({ status: 0, posted: "" });
   });
 });

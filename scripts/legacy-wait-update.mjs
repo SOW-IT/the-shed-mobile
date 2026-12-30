@@ -11,15 +11,18 @@ const LOOK_EVERY_MS = 30_000;
 const sha = process.env.DEPLOYED_SHA;
 const repo = process.env.GITHUB_REPOSITORY;
 const output = process.env.GITHUB_OUTPUT;
+const gatePassed = process.env.GATE_RESULT === "success";
 if (!sha || !repo) throw new Error("DEPLOYED_SHA and GITHUB_REPOSITORY must be set");
 
-const gh = (path) => JSON.parse(execFileSync("gh", ["api", path], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 20_000 }));
+const gh = (...args) => JSON.parse(execFileSync("gh", ["api", ...args], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 20_000 }));
+const everyPage = (path, key) => gh("--paginate", "--slurp", path).flatMap((page) => page[key]);
 
 const look = () => {
   const mainSha = gh(`repos/${repo}/commits/main`).sha;
   if (mainSha !== sha) return updateVerdict({ sha, mainSha, runs: [], jobsByRun: {} });
-  const runs = gh(`repos/${repo}/actions/workflows/eas-update.yml/runs?head_sha=${sha}&branch=main&per_page=100`).workflow_runs;
-  const jobsByRun = Object.fromEntries(runs.map(({ id }) => [id, gh(`repos/${repo}/actions/runs/${id}/jobs?filter=all&per_page=100`).jobs]));
+  if (!gatePassed) return "gate-failed";
+  const runs = everyPage(`repos/${repo}/actions/workflows/eas-update.yml/runs?head_sha=${sha}&branch=main&per_page=100`, "workflow_runs");
+  const jobsByRun = Object.fromEntries(runs.map(({ id }) => [id, everyPage(`repos/${repo}/actions/runs/${id}/jobs?filter=all&per_page=100`, "jobs")]));
   return updateVerdict({ sha, mainSha, runs, jobsByRun, step: PUBLISH_STEP });
 };
 
@@ -38,6 +41,7 @@ const wait = async () => {
 };
 
 const SAYS = {
+  "gate-failed": `::notice::The compatibility check didn't pass for ${sha.slice(0, 7)}, so there is no update to wait for.`,
   published: `::notice::EAS Update published ${sha.slice(0, 7)}, so prod Convex has it and the older builds can get it.`,
   superseded: `::notice::main moved past ${sha.slice(0, 7)}, so the run for main's tip publishes for the older builds.`,
   unknown: `::error title=Older builds held back::EAS Update hasn't published ${sha.slice(0, 7)} after ${WAIT_MINUTES} minutes, so the older builds don't get it. Once it has, choose Re-run failed jobs here.`,

@@ -318,9 +318,9 @@ describe("the deploy chain's workflows", () => {
   test("the older builds get an update only after main's own was published", () => {
     const text = workflow("eas-update-legacy.yml");
     expect(text).toMatch(/^ {2}released:\n.*\n {4}needs: \[plan, imports, smoke\]\n/m);
-    expect(text).toMatch(/if: steps\.gate\.outputs\.result == 'success' && github\.event_name == 'workflow_run'\n {8}env:\n.*\n {8}run: node scripts\/legacy-wait-update\.mjs\n/);
+    expect(text).toMatch(/if: github\.event_name == 'workflow_run'\n {8}env:\n.*\n {10}GATE_RESULT: \$\{\{ steps\.gate\.outputs\.result \}\}\n {8}run: node scripts\/legacy-wait-update\.mjs\n/);
     expect(text).toMatch(/^ {2}publish:\n.*\n {4}needs: \[plan, released\]\n/m);
-    expect(text).toContain("!cancelled() && needs.released.result == 'success' &&\n      (github.event_name != 'workflow_run' || needs.released.outputs.gate != 'success' || needs.released.outputs.outcome == 'published') }}");
+    expect(text).toContain("!cancelled() && needs.released.result == 'success' &&\n      (github.event_name != 'workflow_run' || contains(fromJSON('[\"published\", \"gate-failed\"]'), needs.released.outputs.outcome)) }}");
     expect(text).toContain("GATE_RESULT: ${{ needs.released.outputs.gate }}\n");
     expect(text.match(/eas-update-legacy\.mjs publish/g)).toHaveLength(1);
   });
