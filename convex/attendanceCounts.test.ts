@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
-import { type T, YEAR, ADMIN, USYD, asUser, pinClock, seeded } from "../test/convexFixture";
+import { type T, YEAR, ADMIN, USYD, asUser, pinClock, seeded, storedCount, listedCount } from "../test/convexFixture";
 
 pinClock();
 
@@ -26,17 +26,6 @@ const addMembers = (t: T, names: string[]) =>
     return ids;
   });
 
-const storedCount = (t: T, eventId: Id<"events">) =>
-  t.run(
-    async (ctx) =>
-      (
-        await ctx.db
-          .query("eventAttendanceCounts")
-          .withIndex("by_eventId", (q) => q.eq("eventId", eventId))
-          .unique()
-      )?.count ?? null
-  );
-
 const setStoredCount = (t: T, eventId: Id<"events">, count: number) =>
   t.run(async (ctx) => {
     const row = await ctx.db
@@ -54,11 +43,6 @@ const dropStoredCount = (t: T, eventId: Id<"events">) =>
       .unique();
     if (row) await ctx.db.delete("eventAttendanceCounts", row._id);
   });
-
-const listedCount = async (t: T, eventId: Id<"events">) => {
-  const list = await asUser(t, ADMIN).query(api.events.listBySubgroup, { subgroup: USYD });
-  return list.events.find((e) => e._id === eventId)?.attendanceCount;
-};
 
 describe("event attendance counts", () => {
   test("signing in and out keeps the count beside the event", async () => {

@@ -40,110 +40,45 @@ const paidRows = (t: T) =>
       .map((row) => [row.email, row.delta, row.place, row.board])
   );
 
-describe("Garden Dash", () => {
-  test("its v2 board takes scores and pays nothing until 10 people have a score", async () => {
+describe("each game's v2 board", () => {
+  test.each<{ game: ScoreGameId; score: number; tooQuick?: number; before?: number }>([
+    { game: "chase", score: 900 },
+    { game: "slicer", score: 240, tooQuick: 9_000 },
+    { game: "crossing", score: 180, tooQuick: 9_000 },
+    { game: "snakes", score: 240, tooQuick: 14_000 },
+    { game: "doubles", score: 20_000, tooQuick: 90_000, before: 2_000 },
+    { game: "stack", score: 500, tooQuick: 2_000 },
+    { game: "harvest", score: 1_800, tooQuick: 90_000 },
+  ])("$game's takes scores, turns away a v1 run or one too quick to be real, and pays nothing yet", async ({ game, score, tooQuick, before = score }) => {
     const t = newConvex();
-    expect(await t.query(api.gameScores.myLeaderboardPlace, { game: "chase", version: 2 })).toBeNull();
-    expect((await reader(t).query(api.gameScores.leaderboard, { game: "chase", version: 2 })).top).toEqual([]);
+    const top = async () => (await reader(t).query(api.gameScores.leaderboard, { game, version: 2 })).top.map((row) => row.score);
+    expect(await t.query(api.gameScores.myLeaderboardPlace, { game, version: 2 })).toBeNull();
+    expect(await top()).toEqual([]);
     const anna = asUser(t, ANNA);
     const result = await anna.mutation(api.gameScores.submitScores, {
-      scores: [v2("run-anna-dash", 900, "chase"), { ...run("run-anna-dash1", 900, "chase"), version: 1 }],
+      scores: [v2("run-anna-new", score, game), { ...run("run-anna-v1", before, game), version: 1 }, ...(tooQuick ? [v2("run-anna-fast", tooQuick, game)] : [])],
     });
-    expect(result.accepted).toEqual(["run-anna-dash"]);
-    expect(result.rejected.map((r) => r.runId)).toEqual(["run-anna-dash1"]);
-    expect(result.coins).toEqual([]);
-    expect(await anna.query(api.gameScores.myLeaderboardPlace, { game: "chase", version: 2 })).toEqual({ score: 900, rank: 1 });
-    expect((await reader(t).query(api.gameScores.leaderboard, { game: "chase", version: 2 })).top.map((row) => row.score)).toEqual([900]);
-  });
-});
-
-describe("Slicer", () => {
-  test("its v2 board takes scores, turns away a v1 run and one too quick to be real, and pays nothing until 10 people have a score", async () => {
-    const t = newConvex();
-    expect(await t.query(api.gameScores.myLeaderboardPlace, { game: "slicer", version: 2 })).toBeNull();
-    expect((await reader(t).query(api.gameScores.leaderboard, { game: "slicer", version: 2 })).top).toEqual([]);
-    const anna = asUser(t, ANNA);
-    const result = await anna.mutation(api.gameScores.submitScores, {
-      scores: [v2("run-anna-slicer", 240, "slicer"), { ...run("run-anna-slicer1", 240, "slicer"), version: 1 }, v2("run-anna-slicerfast", 9_000, "slicer")],
-    });
-    expect(result.accepted).toEqual(["run-anna-slicer"]);
+    expect(result.accepted).toEqual(["run-anna-new"]);
     expect(result.rejected).toEqual([
-      { runId: "run-anna-slicer1", reason: "That score is over the game's limit." },
-      { runId: "run-anna-slicerfast", reason: "That score is too high for how long the run lasted." },
+      { runId: "run-anna-v1", reason: "That score is over the game's limit." },
+      ...(tooQuick ? [{ runId: "run-anna-fast", reason: "That score is too high for how long the run lasted." }] : []),
     ]);
     expect(result.coins).toEqual([]);
-    expect(await anna.query(api.gameScores.myLeaderboardPlace, { game: "slicer", version: 2 })).toEqual({ score: 240, rank: 1 });
-    expect((await reader(t).query(api.gameScores.leaderboard, { game: "slicer", version: 2 })).top.map((row) => row.score)).toEqual([240]);
-  });
-});
-
-describe("Crossing", () => {
-  test("its v2 board takes scores and turns away a v1 run or one too quick to be real", async () => {
-    const t = newConvex();
-    expect((await reader(t).query(api.gameScores.leaderboard, { game: "crossing", version: 2 })).top).toEqual([]);
-    const anna = asUser(t, ANNA);
-    const result = await anna.mutation(api.gameScores.submitScores, {
-      scores: [v2("run-anna-cross", 180, "crossing"), { ...run("run-anna-cross1", 180, "crossing"), version: 1 }, v2("run-anna-crossfast", 9_000, "crossing")],
-    });
-    expect(result.accepted).toEqual(["run-anna-cross"]);
-    expect(result.rejected).toEqual([
-      { runId: "run-anna-cross1", reason: "That score is over the game's limit." },
-      { runId: "run-anna-crossfast", reason: "That score is too high for how long the run lasted." },
-    ]);
-    expect(result.coins).toEqual([]);
-    expect(await anna.query(api.gameScores.myLeaderboardPlace, { game: "crossing", version: 2 })).toEqual({ score: 180, rank: 1 });
+    expect(await anna.query(api.gameScores.myLeaderboardPlace, { game, version: 2 })).toEqual({ score, rank: 1 });
+    expect(await top()).toEqual([score]);
+    expect((await reader(t).query(api.gameScores.hub, {})).find((row) => row.game === game)).toMatchObject({ leader: { score } });
   });
 
-  test(`its board pays the top 3 only once ${PAYOUT_MIN_ENTRIES} people have a score, and winning 1st back pays the bonus`, async () => {
+  test.each(["crossing", "snakes"] as const)(`%s's pays the top 3 only once ${PAYOUT_MIN_ENTRIES} people have a score, and winning 1st back pays the bonus`, async (game) => {
     const t = newConvex();
     const send = async (email: string, runId: string, score: number) =>
-      (await asUser(t, email).mutation(api.gameScores.submitScores, { scores: [v2(runId, score, "crossing")] })).coins;
-    expect(await send(ANNA, "run-anna-a", 120)).toEqual([]);
-    expect(await send(BEN, "run-ben-a", 150)).toEqual([]);
-    for (let i = 1; i < PAYOUT_MIN_ENTRIES - 2; i++) expect(await send(player(i), `run-player-${i}`, i)).toEqual([]);
-    expect(await paidRows(t)).toEqual([]);
-    // The 10th person: the top 3 are paid then.
-    await send(player(9), "run-player-9", 9);
-    const board = boardOf("crossing", 2);
-    expect((await paidRows(t)).sort()).toEqual(
-      [
-        [BEN, 30, 1, board],
-        [ANNA, 20, 2, board],
-        [player(9), 10, 3, board],
-      ].sort()
-    );
-    expect(await send(ANNA, "run-anna-b", 200)).toEqual([{ runId: "run-anna-b", coins: 10, place: 1 }]);
-    expect(await send(BEN, "run-ben-b", 260)).toEqual([{ runId: "run-ben-b", coins: 25, place: 1, again: true }]);
-  });
-});
-
-describe("Snakes", () => {
-  test("its v2 board takes scores and turns away a v1 run or one too quick to be real", async () => {
-    const t = newConvex();
-    expect((await reader(t).query(api.gameScores.leaderboard, { game: "snakes", version: 2 })).top).toEqual([]);
-    const anna = asUser(t, ANNA);
-    const result = await anna.mutation(api.gameScores.submitScores, {
-      scores: [v2("run-anna-snakes", 240, "snakes"), { ...run("run-anna-snakes1", 240, "snakes"), version: 1 }, v2("run-anna-snakesfast", 14_000, "snakes")],
-    });
-    expect(result.accepted).toEqual(["run-anna-snakes"]);
-    expect(result.rejected).toEqual([
-      { runId: "run-anna-snakes1", reason: "That score is over the game's limit." },
-      { runId: "run-anna-snakesfast", reason: "That score is too high for how long the run lasted." },
-    ]);
-    expect(result.coins).toEqual([]);
-    expect(await anna.query(api.gameScores.myLeaderboardPlace, { game: "snakes", version: 2 })).toEqual({ score: 240, rank: 1 });
-  });
-
-  test(`its board pays the top 3 only once ${PAYOUT_MIN_ENTRIES} people have a score, and winning 1st back pays the bonus`, async () => {
-    const t = newConvex();
-    const send = async (email: string, runId: string, score: number) =>
-      (await asUser(t, email).mutation(api.gameScores.submitScores, { scores: [v2(runId, score, "snakes")] })).coins;
+      (await asUser(t, email).mutation(api.gameScores.submitScores, { scores: [v2(runId, score, game)] })).coins;
     expect(await send(ANNA, "run-anna-a", 120)).toEqual([]);
     expect(await send(BEN, "run-ben-a", 150)).toEqual([]);
     for (let i = 1; i < PAYOUT_MIN_ENTRIES - 2; i++) expect(await send(player(i), `run-player-${i}`, i * 10)).toEqual([]);
     expect(await paidRows(t)).toEqual([]);
     await send(player(9), "run-player-9", 95);
-    const board = boardOf("snakes", 2);
+    const board = boardOf(game, 2);
     expect((await paidRows(t)).sort()).toEqual(
       [
         [BEN, 30, 1, board],
@@ -153,41 +88,6 @@ describe("Snakes", () => {
     );
     expect(await send(ANNA, "run-anna-b", 200)).toEqual([{ runId: "run-anna-b", coins: 10, place: 1 }]);
     expect(await send(BEN, "run-ben-b", 260)).toEqual([{ runId: "run-ben-b", coins: 25, place: 1, again: true }]);
-  });
-});
-
-describe("Doubles", () => {
-  test("its v2 board takes scores and turns away a v1 run or one too quick to be real", async () => {
-    const t = newConvex();
-    expect((await reader(t).query(api.gameScores.leaderboard, { game: "doubles", version: 2 })).top).toEqual([]);
-    const anna = asUser(t, ANNA);
-    const result = await anna.mutation(api.gameScores.submitScores, {
-      scores: [v2("run-anna-doubles", 20_000, "doubles"), { ...run("run-anna-doubles1", 2_000, "doubles"), version: 1 }, v2("run-anna-doublesfast", 90_000, "doubles")],
-    });
-    expect(result.accepted).toEqual(["run-anna-doubles"]);
-    expect(result.rejected).toEqual([
-      { runId: "run-anna-doubles1", reason: "That score is over the game's limit." },
-      { runId: "run-anna-doublesfast", reason: "That score is too high for how long the run lasted." },
-    ]);
-    expect(await anna.query(api.gameScores.myLeaderboardPlace, { game: "doubles", version: 2 })).toEqual({ score: 20_000, rank: 1 });
-    expect((await reader(t).query(api.gameScores.hub, {})).find((row) => row.game === "doubles")).toMatchObject({ leader: { score: 20_000 } });
-  });
-});
-
-describe("Stack", () => {
-  test("its v2 board takes scores and turns away a v1 run or one too quick to be real", async () => {
-    const t = newConvex();
-    expect((await reader(t).query(api.gameScores.leaderboard, { game: "stack", version: 2 })).top).toEqual([]);
-    const anna = asUser(t, ANNA);
-    const result = await anna.mutation(api.gameScores.submitScores, {
-      scores: [v2("run-anna-stack", 500, "stack"), { ...run("run-anna-stack1", 500, "stack"), version: 1 }, v2("run-anna-stackfast", 2_000, "stack")],
-    });
-    expect(result.accepted).toEqual(["run-anna-stack"]);
-    expect(result.rejected).toEqual([
-      { runId: "run-anna-stack1", reason: "That score is over the game's limit." },
-      { runId: "run-anna-stackfast", reason: "That score is too high for how long the run lasted." },
-    ]);
-    expect(await anna.query(api.gameScores.myLeaderboardPlace, { game: "stack", version: 2 })).toEqual({ score: 500, rank: 1 });
   });
 });
 
@@ -255,24 +155,6 @@ describe("Beat", () => {
     expect(await win("stack")).toMatchObject([{ coins: 30, place: 1 }]);
     const waiting = (await asUser(t, ANNA).query(api.gameScores.hub, {})).filter(({ game }) => game.startsWith("beat-")).map(({ needed }) => needed);
     expect(waiting).toEqual([0, 0, 0]);
-  });
-});
-
-describe("Harvest", () => {
-  test("its v2 board takes scores and turns away a v1 run or one too quick to be real", async () => {
-    const t = newConvex();
-    expect((await reader(t).query(api.gameScores.leaderboard, { game: "harvest", version: 2 })).top).toEqual([]);
-    const anna = asUser(t, ANNA);
-    const result = await anna.mutation(api.gameScores.submitScores, {
-      scores: [v2("run-anna-harvest", 1_800, "harvest"), { ...run("run-anna-harvest1", 1_800, "harvest"), version: 1 }, v2("run-anna-harvestfast", 90_000, "harvest")],
-    });
-    expect(result.accepted).toEqual(["run-anna-harvest"]);
-    expect(result.rejected).toEqual([
-      { runId: "run-anna-harvest1", reason: "That score is over the game's limit." },
-      { runId: "run-anna-harvestfast", reason: "That score is too high for how long the run lasted." },
-    ]);
-    expect(await anna.query(api.gameScores.myLeaderboardPlace, { game: "harvest", version: 2 })).toEqual({ score: 1_800, rank: 1 });
-    expect((await reader(t).query(api.gameScores.hub, {})).find((row) => row.game === "harvest")).toMatchObject({ leader: { score: 1_800 } });
   });
 });
 

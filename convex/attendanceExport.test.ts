@@ -14,6 +14,7 @@ import {
   campusSetup,
   memberOf,
   createEvent,
+  eventWindow,
 } from "../test/convexFixture";
 
 pinClock();
@@ -26,11 +27,6 @@ async function setup() {
   return { t, leader };
 }
 
-const window = (offsetDays = 0) => {
-  const dateStart = Date.now() - offsetDays * DAY;
-  return { dateStart, dateEnd: dateStart + 2 * 60 * 60 * 1000 };
-};
-
 describe("attendanceExport", () => {
   test("returns null when not signed in", async () => {
     const { t } = await setup();
@@ -41,7 +37,7 @@ describe("attendanceExport", () => {
 
   test("exports events for a sub-group with resolved staff + member metadata", async () => {
     const { t, leader } = await setup();
-    const eventId = await createEvent(leader, { name: "Weekly Meeting", ...window() });
+    const eventId = await createEvent(leader, { name: "Weekly Meeting", ...eventWindow() });
 
     await leader.mutation(api.attendanceMembers.ensureForStaff, {
       staffEmail: LEADER,
@@ -93,7 +89,7 @@ describe("attendanceExport", () => {
 
   test("a staff attendee exports Campus and Role from their profile, not their member row", async () => {
     const { t, leader } = await setup();
-    const eventId = await createEvent(leader, { name: "Locked", ...window() });
+    const eventId = await createEvent(leader, { name: "Locked", ...eventWindow() });
     await leader.mutation(api.attendance.signIn, { eventId, email: LEADER });
     const data = await leader.query(api.attendanceExport.eventForExport, { eventId, subgroup: USYD });
     const row = data!.event.rows[0];
@@ -104,7 +100,7 @@ describe("attendanceExport", () => {
 
   test("a member linked to an assigned profile exports as staff; an email alone does not make staff", async () => {
     const { t, leader } = await setup();
-    const eventId = await createEvent(leader, { name: "Mixed", ...window() });
+    const eventId = await createEvent(leader, { name: "Mixed", ...eventWindow() });
     const staffMemberId = await memberOf(t, STAFF);
     const { lookalike, unassigned } = await t.run(async (ctx) => {
       await ctx.db.patch("attendanceMembers", staffMemberId, { name: "Member Row Name", email: "personal@example.com" });
@@ -162,7 +158,7 @@ describe("attendanceExport", () => {
       await ctx.db.insert("attendance", { eventId: earlier, memberId, signInTime: earlierStart });
       return memberId;
     });
-    const later = await createEvent(leader, { name: "Later", ...window() });
+    const later = await createEvent(leader, { name: "Later", ...eventWindow() });
     await leader.mutation(api.attendance.signIn, { eventId: later, memberId });
 
     const data = await leader.query(api.attendanceExport.eventsForExport, { subgroup: USYD });
@@ -174,7 +170,7 @@ describe("attendanceExport", () => {
 
   test("a row whose member was deleted exports as Unknown on its own line", async () => {
     const { t, leader } = await setup();
-    const eventId = await createEvent(leader, { name: "Gone", ...window() });
+    const eventId = await createEvent(leader, { name: "Gone", ...eventWindow() });
     const rowIds = await t.run(async (ctx) => {
       const gone = await ctx.db.insert("attendanceMembers", { name: "Gone" });
       await ctx.db.delete("attendanceMembers", gone);
@@ -199,14 +195,14 @@ describe("attendanceExport", () => {
     const tags = await leader.query(api.attendanceTags.list, {});
     const weekly = tags.find((t) => t.name === "Weekly")!._id;
 
-    const recent = await createEvent(leader, { name: "Recent Tagged", ...window(0), tagIds: [weekly] });
+    const recent = await createEvent(leader, { name: "Recent Tagged", ...eventWindow(0), tagIds: [weekly] });
     await leader.mutation(api.attendance.signIn, {
       eventId: recent,
       email: LEADER,
     });
-    const old = await createEvent(leader, { name: "Old Untagged", ...window(10) });
+    const old = await createEvent(leader, { name: "Old Untagged", ...eventWindow(10) });
     await leader.mutation(api.attendance.signIn, { eventId: old, email: STAFF });
-    await createEvent(leader, { name: "Collab", ...window(1), subgroups: [USYD, MACQ] });
+    await createEvent(leader, { name: "Collab", ...eventWindow(1), subgroups: [USYD, MACQ] });
 
     const all = await leader.query(api.attendanceExport.eventsForExport, {
       subgroup: USYD,
@@ -281,12 +277,12 @@ describe("attendanceExport", () => {
       metadata: { [house._id]: "1" },
     });
 
-    const usydEvent = await createEvent(leader, { name: "USYD Night", ...window() });
+    const usydEvent = await createEvent(leader, { name: "USYD Night", ...eventWindow() });
     await leader.mutation(api.attendance.signIn, {
       eventId: usydEvent,
       memberId,
     });
-    const macqEvent = await createEvent(leader, { name: "MACQ Night", ...window(), subgroups: [MACQ] });
+    const macqEvent = await createEvent(leader, { name: "MACQ Night", ...eventWindow(), subgroups: [MACQ] });
     await leader.mutation(api.attendance.signIn, {
       eventId: macqEvent,
       memberId,
@@ -305,7 +301,7 @@ describe("attendanceExport", () => {
 
   test("eventForExport: single event, missing event, and empty-subgroup fallback", async () => {
     const { t, leader } = await setup();
-    const someEvent = await createEvent(leader, { name: "Solo", ...window() });
+    const someEvent = await createEvent(leader, { name: "Solo", ...eventWindow() });
     expect(
       await t.query(api.attendanceExport.eventForExport, { eventId: someEvent })
     ).toBeNull();
@@ -353,7 +349,7 @@ describe("attendanceExport", () => {
 describe("attendanceExport de-duplication", () => {
   test("a person signed in by both email and memberId exports as one row", async () => {
     const { leader } = await setup();
-    const eventId = await createEvent(leader, { name: "Weekly Meeting", ...window() });
+    const eventId = await createEvent(leader, { name: "Weekly Meeting", ...eventWindow() });
     const memberId = await leader.mutation(api.attendanceMembers.ensureForStaff, {
       staffEmail: LEADER,
     });
@@ -371,7 +367,7 @@ describe("attendanceExport de-duplication", () => {
 
   test("merging two rows for one person keeps the earliest sign-in", async () => {
     const { t, leader } = await setup();
-    const eventId = await createEvent(leader, { name: "Weekly Meeting", ...window() });
+    const eventId = await createEvent(leader, { name: "Weekly Meeting", ...eventWindow() });
     const memberId = await memberOf(t, LEADER);
     await t.run(async (ctx) => {
       await ctx.db.insert("attendance", { eventId, memberId, signInTime: 2000, notes: "later" });
