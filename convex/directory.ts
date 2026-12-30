@@ -46,6 +46,9 @@ import {
   roleTitlesForYear,
   roleTitlesFrom,
   staffLinkId,
+  getYearSettings,
+  userByEmail,
+  directoryUserByEmail,
 } from "./model";
 import { canEditFinanceSettings } from "./admin";
 import { orgChartProfiles } from "./orgSearch";
@@ -72,25 +75,16 @@ export const me = query({
       };
     }
     const year = caller?.year ?? staffYear;
-    const settings = await ctx.db
-      .query("yearSettings")
-      .withIndex("by_year", (q) => q.eq("year", year))
-      .first();
+    const settings = await getYearSettings(ctx, year);
 
     const isPraiseManager =
       caller?.profile.year === staffYear &&
       (settings?.praiseManagerEmails ?? []).some(
         (managerEmail) => managerEmail.toLowerCase() === email.toLowerCase(),
       );
-    const user = await ctx.db
-      .query("users")
-      .withIndex("email", (q) => q.eq("email", email))
-      .first();
+    const user = await userByEmail(ctx, email);
     const profile = caller?.profile ?? null;
-    const dirUser = await ctx.db
-      .query("directoryUsers")
-      .withIndex("by_email", (q) => q.eq("email", email))
-      .first();
+    const dirUser = await directoryUserByEmail(ctx, email);
     const photo = await photoUrl(ctx, user, dirUser);
     const name = user?.name ?? dirUser?.name ?? profile?.name ?? null;
     if (!profile) {
@@ -205,10 +199,7 @@ export const nameForEmail = query({
     const year = args.year ?? currentStaffYear();
     const profile = await getProfile(ctx, args.email, year);
     if (profile?.name) return profile.name;
-    const dirUser = await ctx.db
-      .query("directoryUsers")
-      .withIndex("by_email", (q) => q.eq("email", args.email))
-      .first();
+    const dirUser = await directoryUserByEmail(ctx, args.email);
     return dirUser?.name ?? null;
   },
 });
@@ -304,14 +295,8 @@ export const orgChart = query({
     const photoByEmail: Record<string, string | null> = {};
     const accountIdByEmail = new Map<string, string | undefined>();
     for (const profile of profiles) {
-      const user = await ctx.db
-        .query("users")
-        .withIndex("email", (q) => q.eq("email", profile.email))
-        .first();
-      const dir = await ctx.db
-        .query("directoryUsers")
-        .withIndex("by_email", (q) => q.eq("email", profile.email))
-        .first();
+      const user = await userByEmail(ctx, profile.email);
+      const dir = await directoryUserByEmail(ctx, profile.email);
       accountIdByEmail.set(profile.email, user?._id ?? dir?._id);
       nameByEmail[profile.email] =
         user?.name ?? dir?.name ?? profile.name ?? null;
@@ -497,10 +482,7 @@ export const yearStructure = query({
       .withIndex("by_year_and_name", (q) => q.eq("year", args.year))
       .take(200);
     const settings = seesSettings
-      ? await ctx.db
-          .query("yearSettings")
-          .withIndex("by_year", (q) => q.eq("year", args.year))
-          .first()
+      ? await getYearSettings(ctx, args.year)
       : null;
     return {
       divisions: divisions.map((d) => ({

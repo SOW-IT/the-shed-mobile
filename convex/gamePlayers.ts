@@ -5,8 +5,7 @@ import { internalMutation, mutation, query, type MutationCtx } from "./_generate
 import { PLAYING_BEAT_MS, PLAYING_READ_LIMIT, PLAYING_SCAN, PLAYING_SHOWN, PLAYING_TTL_MS, GAME_IDS } from "../shared/games";
 import { withHeight } from "../shared/world";
 import { gameIdValidator } from "./gameScoreData";
-import { nameFor } from "./gameScores";
-import { optionalEmail, requireEmail } from "./model";
+import { optionalEmail, requireEmail, nameFor } from "./model";
 import { loadBlockFilter } from "./world";
 import { worldLookValidator } from "./worldData";
 

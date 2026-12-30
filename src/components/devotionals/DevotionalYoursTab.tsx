@@ -16,36 +16,12 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
-
-const WEEKDAYS = [
-  { key: "mon", label: "M" },
-  { key: "tue", label: "T" },
-  { key: "wed", label: "W" },
-  { key: "thu", label: "T" },
-  { key: "fri", label: "F" },
-  { key: "sat", label: "S" },
-  { key: "sun", label: "S" },
-] as const;
+import { dayLabel, monthLabel, WEEKDAYS } from "./dayNames";
 
 const VIEWS = [
   { key: "month", label: "Month" },
   { key: "week", label: "Week" },
 ];
-
-const monthLabel = (year: number, month: number) =>
-  new Intl.DateTimeFormat("en-AU", { month: "long", year: "numeric", timeZone: "UTC" }).format(
-    new Date(Date.UTC(year, month - 1, 1))
-  );
-
-const dayLabel = (key: string) => {
-  const [y, m, d] = key.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-AU", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(y, m - 1, d)));
-};
 
 const weekHeading = (week: readonly string[]) => `${dayLabel(week[0])} - ${dayLabel(week[6])}`;
 

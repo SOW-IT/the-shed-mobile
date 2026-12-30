@@ -18,8 +18,8 @@ import {
 } from "../shared/home";
 import { fullBucket, takeToken, NPC } from "../shared/world";
 import { ensureWallet, walletOf } from "./coins";
-import { optionalEmail } from "./model";
-import { homeBackTo, homeOf, homeRowOf, memberByEmail, nameFor, requireMe, placeOf } from "./world";
+import { optionalEmail, nameFor } from "./model";
+import { homeBackTo, homeOf, homeRowOf, memberByEmail, requireMe, placeOf } from "./world";
 import { worldPlacedValidator } from "./worldData";
 
 const homeRow = homeRowOf;
