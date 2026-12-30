@@ -151,7 +151,7 @@ describe("gatedFrames", () => {
     expect(oneSecondAt(120)).toEqual({ places: 120, art: 60 });
   });
 
-  test("a monster gone, no field at all or a clock set back is drawn at once, not a frame late", () => {
+  test("a monster gone, no field at all or a clock held or set back is drawn at once, not a frame late", () => {
     const { source, art, stop } = listening();
     source.set({ now: 5000, monsters: 2 });
     source.set({ now: 5008, monsters: 1 });
@@ -159,9 +159,10 @@ describe("gatedFrames", () => {
     source.set(null);
     source.set({ now: 5020, monsters: 1 });
     source.set({ now: 4990, monsters: 1 });
-    expect(art).toEqual([5000, 5008, null, 5020, 4990]);
+    source.set({ now: 4990, monsters: 1 });
+    expect(art).toEqual([5000, 5008, null, 5020, 4990, 4990]);
     stop?.();
     source.set({ now: 6000, monsters: 1 });
-    expect(art).toHaveLength(5);
+    expect(art).toHaveLength(6);
   });
 });

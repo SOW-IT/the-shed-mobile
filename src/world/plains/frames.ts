@@ -24,7 +24,7 @@ export const newFrames = <T,>(): Frames<T> => {
 };
 
 const nothingNew = () => false;
-const tooSoon = (shown: { now: number }, next: { now: number }) => next.now >= shown.now && next.now - shown.now < ART_GAP_MS;
+const tooSoon = (shown: { now: number }, next: { now: number }) => next.now > shown.now && next.now - shown.now < ART_GAP_MS;
 
 export const gatedFrames = <T extends { now: number }>(source: Frames<T>, hasNews: (shown: T, next: T) => boolean = nothingNew) => {
   const hearers = new Set<() => void>();
