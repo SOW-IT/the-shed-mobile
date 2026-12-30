@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.400] - 2026-12-31
+
+### Changed
+- **Developers: The Plains' area tests share one set of helpers, and the rules every map keeps are tested once for every map.** Trees clear of gates, quests in order and boss kills had a copy in each area's file. Nothing changes in the app.
+
 ## [2.17.399] - 2026-12-31
 
 ### Changed
