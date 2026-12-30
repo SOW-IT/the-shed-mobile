@@ -1,0 +1,176 @@
+{
+  "shared/animals.ts": [
+    "paybackDays"
+  ],
+  "shared/attendanceMetricsView.ts": [
+    "resolveRangeWeeks"
+  ],
+  "shared/bible.ts": [
+    "toEndsChapters"
+  ],
+  "shared/cafeBots/fourInARow.ts": [
+    "fourColumnScores"
+  ],
+  "shared/cafeStones.ts": [
+    "stonePath"
+  ],
+  "shared/devotionalEditor.ts": [
+    "devotionalEditorDirty"
+  ],
+  "shared/farm.ts": [
+    "plotAt"
+  ],
+  "shared/gameCharacters.ts": [
+    "isCharacterGame"
+  ],
+  "shared/home.ts": [
+    "isSittable"
+  ],
+  "shared/mahjong/game.ts": [
+    "TURN_MS"
+  ],
+  "shared/mahjong/hand.ts": [
+    "waitsOf"
+  ],
+  "shared/mahjong/tiles.ts": [
+    "tileFace"
+  ],
+  "shared/nap.ts": [
+    "isNapping"
+  ],
+  "shared/plains.ts": [
+    "GATE_SPOTS",
+    "HUNTING_MAPS",
+    "TREE_EDGE_CLEAR",
+    "jobSkillRoll",
+    "skillRoll",
+    "swordRoll"
+  ],
+  "shared/plainsGroundAim.ts": [
+    "isGroundAimed"
+  ],
+  "shared/plainsJobs.ts": [
+    "sustainedDps"
+  ],
+  "shared/plainsRoom.ts": [
+    "isWhole"
+  ],
+  "shared/plainsSkills.ts": [
+    "skillNumbers"
+  ],
+  "shared/world.ts": [
+    "canHear"
+  ],
+  "src/lib/games/cafeLocal.ts": [
+    "CAFE_PREVIEWS"
+  ],
+  "src/lib/games/chase.ts": [
+    "airTime",
+    "autoStepEarly",
+    "driftStep",
+    "mostScoreBy"
+  ],
+  "src/lib/games/crossing.ts": [
+    "maxPointsPerSecond"
+  ],
+  "src/lib/games/doubles.ts": [
+    "spawn"
+  ],
+  "src/lib/games/doublesTuning.ts": [
+    "maxDoublesPerSecond",
+    "maxDoublesScore"
+  ],
+  "src/lib/games/fit.ts": [
+    "fitBoard",
+    "fitScale",
+    "groundLine"
+  ],
+  "src/lib/games/glider.ts": [
+    "FIRST_WORLD",
+    "highestFlight",
+    "lowestGround",
+    "maxGliderScore",
+    "resize",
+    "worldShapes"
+  ],
+  "src/lib/games/gnome.ts": [
+    "maxGnomeScore"
+  ],
+  "src/lib/games/guessDecks.ts": [
+    "isGuessDeckId"
+  ],
+  "src/lib/games/harvestBot.ts": [
+    "ORDINARY",
+    "playOut"
+  ],
+  "src/lib/games/harvestTuning.ts": [
+    "maxHarvestPerSecond",
+    "maxHarvestScore"
+  ],
+  "src/lib/games/hop.ts": [
+    "DASH_CONTRAST_FLOOR",
+    "layRoute"
+  ],
+  "src/lib/games/keptGame.ts": [
+    "isKeptKind"
+  ],
+  "src/lib/games/runner.ts": [
+    "TRIPLE_FROM_SCORE"
+  ],
+  "src/lib/games/shooter.ts": [
+    "patternsAt"
+  ],
+  "src/lib/games/slicer.ts": [
+    "visibleSeconds"
+  ],
+  "src/lib/games/snakes.ts": [
+    "paceStep"
+  ],
+  "src/lib/games/snakesTuning.ts": [
+    "maxSnakesPerSecond",
+    "maxSnakesScore"
+  ],
+  "src/lib/games/stackTuning.ts": [
+    "maxStackScore"
+  ],
+  "src/world/chaseScene.ts": [
+    "segmentsInView"
+  ],
+  "src/world/golf/golfCamera.ts": [
+    "golfCamera"
+  ],
+  "src/world/golf/golfScene.ts": [
+    "ballDepth"
+  ],
+  "src/world/groundFrame.ts": [
+    "EDGE_FADE"
+  ],
+  "src/world/mahjong/sat.ts": [
+    "satIn"
+  ],
+  "src/world/mahjong/tableWords.ts": [
+    "seatAt",
+    "sideOf"
+  ],
+  "src/world/plains/lean.ts": [
+    "leant"
+  ],
+  "src/world/plains/skillStats.ts": [
+    "statLabel"
+  ],
+  "src/world/plains/worldMapLayout.ts": [
+    "METRO_PANEL",
+    "ROADS",
+    "SPOT_ABOVE",
+    "SPOT_BELOW",
+    "SPOT_HALF_WIDTH",
+    "UNDERGROUND",
+    "isAloft",
+    "isUnderground"
+  ],
+  "src/world/plains/worldMapView.ts": [
+    "fingersCamera",
+    "pinchCamera",
+    "regionTitleBox"
+  ]
+}

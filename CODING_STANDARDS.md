@@ -77,7 +77,8 @@ end (#725).
 
 `sleep-budget.json`, `eslint-suppressions.json` and its ceilings in
 `scripts/lib/eslintSuppressions.test.mjs`, `tap-targets-allow.json`,
-`visual-noise.json` and `quarantine.json` only shrink. A PR that raises one
+`visual-noise.json`, `quarantine.json`, `test-only-exports.json` and the numbers
+in `copiedFunctions.test.mjs` only shrink. A PR that raises one
 says why in its body, and review refuses it otherwise (#701 gave a new check
 a fixed-wait budget of 4).
 
