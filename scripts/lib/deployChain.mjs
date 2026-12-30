@@ -1,6 +1,7 @@
 // The deploy chain's decisions, kept here so they can be tested:
 //   Release version → Convex Deploy (dev) → EAS Update (prod Convex, then the
-//   publish) and Deploy web (dev) → EAS Update (older builds).
+//   publish) and Deploy web (dev). EAS Update (older builds) starts beside them
+//   and waits for the publish.
 //
 // A workflow_run-triggered run's own head_sha (github.sha) is main's tip when
 // it was created, not the commit of the run that triggered it

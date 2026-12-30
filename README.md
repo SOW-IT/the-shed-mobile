@@ -234,7 +234,7 @@ npx convex run churches:locateAll '{}'
 
 ## CI/CD
 
-Fifteen workflows, in `.github/workflows/`:
+Sixteen workflows, in `.github/workflows/`:
 
 | Workflow | File | Trigger |
 | --- | --- | --- |
@@ -257,8 +257,9 @@ Fifteen workflows, in `.github/workflows/`:
 
 A merge to `main` therefore runs **Release version** → **Convex Deploy
 (dev)** → **EAS Update**, each starting when the one before finishes, with
-**Deploy web (dev)** also following the dev deploy, and **Deploy web** and **EAS Update (older
-builds)** following EAS Update. EAS Update is the release: once the commit has
+**Deploy web (dev)** also following the dev deploy, and **Deploy web** following EAS
+Update. **EAS Update (older builds)** starts beside Convex Deploy (dev) and publishes only once EAS
+Update has published the same commit. EAS Update is the release: once the commit has
 passed `ci` on `main`, it deploys prod Convex and exports the update side by
 side, then publishes the update once the deploy has succeeded, so phones never run code that calls functions prod
 doesn't have, and a backend change ships in the same PR as the app code
@@ -293,7 +294,7 @@ Otherwise merge the fix. (EAS Update's exports are kept for 3 days: to retry
 an older run, rerun all of its jobs, not only the failed ones.) To release anyway, run EAS Update from `main` by hand with
 **skip_checks** ticked.
 After the push that starts it, the chain is three `workflow_run`
-levels (the last is Deploy web and EAS Update (older builds)), the most GitHub allows. If
+levels (the last is Deploy web), the most GitHub allows. If
 EAS Update is cancelled by hand for the newest commit on `main`, run it from
 `main` by hand.
 

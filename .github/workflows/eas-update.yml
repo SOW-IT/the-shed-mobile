@@ -31,7 +31,7 @@ name: EAS Update
 # deploy's Chat post says so. Backend and app changes ship in one pull
 # request. If the publish fails after a good deploy, prod is a release ahead
 # of the phones, which a Convex change must already allow (AGENTS.md, "Old
-# apps keep working"). EAS Update (older builds) follows this run.
+# apps keep working"). EAS Update (older builds) waits for this publish.
 #
 # Once per commit: a run for a commit an earlier run already published stops
 # at the check and posts nothing (scripts/deploy-once.mjs). A run by hand
