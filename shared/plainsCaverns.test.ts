@@ -25,13 +25,11 @@ import {
   TREE_TRUNK,
   walkStep,
   type Field,
-  type Monster,
-  type MonsterKind,
 } from "./plains";
 import { isBlocked } from "./plainsGround";
 import { cleaveArea, JOB_BASICS } from "./plainsJobs";
+import { distance, monster, START } from "../test/plainsField";
 
-const START = 50_000;
 const LEVEL = 49;
 const CAVE = (() => {
   const cave = PLAINS.caverns1.cave;
@@ -41,8 +39,6 @@ const CAVE = (() => {
 const [CRYSTAL, IN_THE_DARK] = CAVE.crystals;
 const EAST = Math.PI / 2;
 const WEST = -Math.PI / 2;
-
-const distance = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 const quiet = () => {
   const field = newField("caverns1", START, 3);
@@ -62,25 +58,6 @@ const swing = (field: Field, id = "me") => {
   advance(field, field.now + 700);
   field.fighters[id].input.attack = false;
 };
-
-const monster = (kind: MonsterKind, at: { x: number; z: number }, id = 7): Monster => ({
-  id,
-  kind,
-  x: at.x,
-  z: at.z,
-  heading: 0,
-  moving: false,
-  hp: MONSTERS[kind].hp,
-  chasing: null,
-  farSince: null,
-  wanderTo: null,
-  restUntil: Number.POSITIVE_INFINITY,
-  damage: {},
-  hitAt: 0,
-  stunUntil: 0,
-  push: null,
-  bornAt: START - 5000,
-});
 
 describe("The Caverns 1 (docs/plains/plans/caverns.md, build plan, 2)", () => {
   test("a gate on The Mountains 3's west side leads in, on The Caverns 1's east, and back; Lv. 48-50, teleport from Lv. 48", () => {
@@ -257,7 +234,7 @@ describe("what you can see in the dark, as the room reckons it for auto-lock", (
       // A friend beside it lights it with their own light.
       if (friendNear) addFighter(field, newFighter("friend", { level: LEVEL, exp: 0 }, { x: at.x + 1, z: at.z + 1 }, field.now));
       field.fighters.me.heading = EAST;
-      field.monsters = [monster("scorpion", at)];
+      field.monsters = [monster("scorpion", at, null, { restUntil: Infinity })];
       lockOn(field, "me", null);
       field.fighters.me.input.attack = true;
       advance(field, field.now + 1600);

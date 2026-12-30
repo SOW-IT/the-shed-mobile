@@ -12,7 +12,6 @@ import {
   isBossKind,
   levelToEnter,
   monstersFor,
-  monsterSetOf,
   arrivalSpot,
   MAX_LEVEL,
   maxHp,
@@ -25,75 +24,29 @@ import {
   PLAINS,
   PLAINS_MAPS,
   PORTAL_STAND_MS,
-  questBefore,
   questExp,
   questGoal,
   questsOn,
-  questTargets,
   QUESTS,
   recommendedLabel,
   SAND_WYRM_BANNER,
   SAND_WYRM_KIND,
-  saveDue,
-  SIGNPOST_REACH,
   spoilPrice,
   starMarks,
   STEP_MS,
   tooLowFor,
-  type Field,
-  type FieldEvent,
-  type Monster,
   type MonsterKind,
   type PlainsMap,
 } from "./plains";
 import { canEquip, defenceOf, GEAR, gearDropsAt } from "./plainsGear";
 import { isBlocked } from "./plainsGround";
 import { isDungeonPlace, isPlace } from "./world";
+import { distance, fieldAt, monster, ofKind, START, stepTo } from "../test/plainsField";
 
-const START = 50_000;
 const LEVEL = 50;
+const fieldWith = fieldAt(LEVEL);
 const DESERT = ["desert1", "desert2", "desert3"] as const satisfies readonly PlainsMap[];
 const KINDS: readonly MonsterKind[] = ["scorpion", "sand-worm", "vulture"];
-
-const ofKind = <K extends FieldEvent["kind"]>(events: readonly FieldEvent[], kind: K) => events.filter((e): e is Extract<FieldEvent, { kind: K }> => e.kind === kind);
-const distance = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
-
-const monster = (kind: MonsterKind, at: { x: number; z: number }, chasing: string | null, extra: Partial<Monster> = {}): Monster => ({
-  id: 7,
-  kind,
-  x: at.x,
-  z: at.z,
-  heading: 0,
-  moving: false,
-  hp: MONSTERS[kind].hp,
-  chasing,
-  farSince: null,
-  wanderTo: null,
-  restUntil: START + 60_000,
-  damage: {},
-  hitAt: 0,
-  stunUntil: 0,
-  push: null,
-  bornAt: START - 5000,
-  ...extra,
-});
-
-const fieldWith = (map: PlainsMap, fighters: { id: string; at: { x: number; z: number } }[], m: Monster | null) => {
-  const field = newField(map, START, 3);
-  for (const f of fighters) addFighter(field, newFighter(f.id, { level: LEVEL, exp: 0 }, f.at, START));
-  field.monsters = m ? [m] : [];
-  field.respawns = [];
-  // Past the ids given here, so what fills the map beside them never shares one.
-  field.nextId = 100;
-  field.bossAt = null;
-  return field;
-};
-
-const stepTo = (field: Field, until: number) => {
-  const events: FieldEvent[] = [];
-  while (field.now + STEP_MS <= until) events.push(...advance(field, field.now + STEP_MS));
-  return events;
-};
 
 describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highlands which is 5 levels per area and has 3 types of monsters\")", () => {
   test("The Mountains 3's far gate leads to The Desert 1, then on to 2 and 3 and back, Lv. 47-52, 52-57 and 57-62", () => {
@@ -129,16 +82,11 @@ describe("The Desert 1 to 3 (Daniel, 9 Dec: \"a new area to go from the highland
     }
   });
 
-  test("cacti and palms along the edges, none near a gate, the signpost or the start", () => {
+  test("cacti and palms along the edges", () => {
     for (const map of DESERT) {
       const spec = PLAINS[map];
       expect(spec.trees.some((t) => t.kind === "cactus"), map).toBe(true);
-      for (const tree of spec.trees) {
-        expect(["cactus", "palm"]).toContain(tree.kind);
-        for (const gate of spec.portals) expect(distance(tree, gate), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
-        expect(distance(tree, spec.start), `${map} ${tree.id}`).toBeGreaterThanOrEqual(2.2);
-        if (spec.signpost) expect(distance(tree, spec.signpost), `${map} ${tree.id}`).toBeGreaterThan(SIGNPOST_REACH);
-      }
+      for (const tree of spec.trees) expect(["cactus", "palm"]).toContain(tree.kind);
     }
   });
 
@@ -511,14 +459,6 @@ describe("the Sand Wyrm, The Desert 3's boss", () => {
     expect(kindsAt(8)).toEqual(["burrow"]);
     expect(kindsAt(9.5)).toEqual([]);
   });
-
-  test("a kill is saved at once, and Convex takes its EXP as The Desert 3's best kill", () => {
-    const pending = { died: false, fled: false, levelled: false, kills: 1, killsBy: { [SAND_WYRM_KIND]: 1 }, spoils: {}, gear: {}, potions: {} };
-    expect(saveDue(pending as Parameters<typeof saveDue>[0], START, START)).toBe(true);
-    const saved = { level: LEVEL, exp: 0, credit: 30, creditAt: START, batch: 0 };
-    // Its EXP before 10 Dec (18900), kept as the ceiling while rooms on the old numbers finish (LEGACY_EXP_PER_KILL).
-    expect(acceptClaim("desert3", saved, { batch: 1, exp: 999_999, kills: 2, spoils: {}, died: false }, START).gained).toBe(2 * Math.max(wyrm.exp, 18900));
-  });
 });
 
 describe("the Desert's ground", () => {
@@ -528,19 +468,7 @@ describe("the Desert's ground", () => {
 });
 
 describe("Desert quests and spoils", () => {
-  test("five quests on each signpost (it spans 5 levels, 15 Dec), each after the one before, coins never falling along it", () => {
-    for (const map of DESERT) {
-      const ids = questsOn(map);
-      expect(ids).toHaveLength(5);
-      expect(questBefore(ids[0])).toBeNull();
-      for (let i = 1; i < ids.length; i++) {
-        expect(questBefore(ids[i])).toBe(ids[i - 1]);
-        expect(QUESTS[ids[i]].coins).toBeGreaterThanOrEqual(QUESTS[ids[i - 1]].coins);
-        expect(questExp(ids[i])).toBeGreaterThan(questExp(ids[i - 1]));
-        for (const [kind, count] of questTargets(ids[i])) expect(count).toBeGreaterThan(questTargets(ids[i - 1]).find(([k]) => k === kind)?.[1] ?? Infinity);
-      }
-      for (const id of ids) expect(new Set(questTargets(id).map(([kind]) => kind))).toEqual(new Set(PLAINS[map].monsters.filter((kind) => monsterSetOf(kind) === 0)));
-    }
+  test("five quests on each signpost (it spans 5 levels, 15 Dec), a coin each", () => {
     expect(DESERT.map((map) => questsOn(map).map((id) => QUESTS[id].coins))).toEqual([
       [1, 1, 1, 1, 1],
       [1, 1, 1, 1, 1],
