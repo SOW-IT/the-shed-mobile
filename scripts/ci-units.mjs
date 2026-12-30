@@ -5,9 +5,9 @@
 //   BASE=HEAD^1 node scripts/ci-units.mjs plan   prints the plan, and writes `backend` for the coverage step to read
 //   BASE=HEAD^1 node scripts/ci-units.mjs test   the tests that need no coverage
 //   BASE=HEAD^1 node scripts/ci-units.mjs lint
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
-import { lintCommand, planUnits, READS_FILES, unitCommands } from "./lib/ciUnits.mjs";
+import { lintCommands, planUnits, READS_FILES, unitCommands } from "./lib/ciUnits.mjs";
 
 const base = process.env.BASE ?? "";
 const lines = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).split("\n").filter(Boolean);
@@ -22,6 +22,21 @@ const run = (commands) => {
   process.exitCode = failed.length === 0 ? 0 : 1;
 };
 
+const LINT_HEAP = "--max-old-space-size=6144 --max-semi-space-size=64";
+const runTogether = async (commands) => {
+  const results = await Promise.all(
+    commands.map(async (args) => {
+      const child = spawn("npx", args, { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, NODE_OPTIONS: LINT_HEAP } });
+      let output = "";
+      for (const stream of [child.stdout, child.stderr]) stream.on("data", (chunk) => (output += chunk));
+      const status = await new Promise((resolve) => child.on("error", () => resolve(1)).on("close", resolve));
+      console.log(`$ npx ${args.join(" ")}\n${output}`);
+      return status;
+    })
+  );
+  process.exitCode = results.every((status) => status === 0) ? 0 : 1;
+};
+
 const mode = process.argv[2];
 if (mode === "plan") {
   console.log(
@@ -34,7 +49,7 @@ if (mode === "plan") {
   const readers = lines("ls-files", "convex/*.test.*", "shared/*.test.*", "src/*.test.*").filter((file) => READS_FILES.test(readFileSync(file, "utf8")));
   run(unitCommands(plan, readers, base));
 } else if (mode === "lint") {
-  run([lintCommand(plan)]);
+  await runTogether(lintCommands(plan));
 } else {
   throw new Error("ci-units.mjs plan | test | lint");
 }

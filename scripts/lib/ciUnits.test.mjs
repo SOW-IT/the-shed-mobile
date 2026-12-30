@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { BACKEND_TEST_HELPERS, lintCommand, planUnits, READS_FILES, unitCommands } from "./ciUnits.mjs";
+import { BACKEND_TEST_HELPERS, lintCommands, planUnits, READS_FILES, unitCommands } from "./ciUnits.mjs";
 
 const files = (...paths) => execFileSync("git", ["ls-files", ...paths], { encoding: "utf8" }).split("\n").filter(Boolean);
 const read = (file) => readFileSync(file, "utf8");
@@ -33,7 +33,10 @@ describe("the commands", () => {
 
   test("everything: all but what the coverage step runs", () => {
     expect(unitCommands({ all: true, backend: true }, readers, "")).toEqual([["vitest", "run", "--tagsFilter=!simulation", "--exclude", "convex/**", "--exclude", "shared/**"]]);
-    expect(lintCommand({ backend: true })).toEqual(["eslint", ".", "--max-warnings", "0", "--concurrency", "auto"]);
+    expect(lintCommands({ backend: true }).map((args) => args.join(" "))).toEqual([
+      "eslint src --max-warnings 0 --concurrency off",
+      "eslint . --max-warnings 0 --concurrency off --ignore-pattern src/**",
+    ]);
   });
 
   test("a change to the backend: the scripts' tests, those that read files, and those it can reach in src/", () => {
@@ -48,7 +51,10 @@ describe("the commands", () => {
       ["vitest", "run", "--tagsFilter=!simulation", "scripts/", "convex/a.test.ts", "src/b.test.ts"],
       ["vitest", "run", "--tagsFilter=!simulation", "--changed=HEAD^1", "--exclude", "scripts/**"],
     ]);
-    expect(lintCommand({ backend: false }).join(" ")).toBe("eslint . --max-warnings 0 --concurrency auto --ignore-pattern convex/** --ignore-pattern shared/**");
+    expect(lintCommands({ backend: false }).map((args) => args.join(" "))).toEqual([
+      "eslint src --max-warnings 0 --concurrency off",
+      "eslint . --max-warnings 0 --concurrency off --ignore-pattern src/** --ignore-pattern convex/** --ignore-pattern shared/**",
+    ]);
   });
 });
 

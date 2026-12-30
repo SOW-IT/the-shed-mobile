@@ -43,6 +43,7 @@ const jobsText = ci.slice(ci.indexOf("\njobs:\n"));
 const jobs = Object.fromEntries(
   [...jobsText.matchAll(/^ {2}([a-z-]+):\n((?: {4}.*\n|[ \t]*\n| {2}#.*\n)*)/gm)].map(([, id, body]) => [id, body])
 );
+const TESTED = ["checks", "unit-tests", "backend-tests"];
 const GATE = "needs.main-gate.outputs.run != 'false'";
 
 describe("ci.yml and the main gate", () => {
@@ -57,9 +58,9 @@ describe("ci.yml and the main gate", () => {
   });
 
   test("the two required checks are skipped, not failed, when the gate hands over", () => {
-    expect(jobs.ci).toMatch(/^ {4}needs: \[main-gate, checks, backend-tests\]$/m);
+    expect(jobs.ci).toMatch(/^ {4}needs: \[main-gate, checks, unit-tests, backend-tests\]$/m);
     expect(jobs["web-sweep"]).toMatch(/^ {4}needs: \[main-gate, /m);
-    for (const id of ["ci", "checks", "backend-tests"]) expect(jobs[id], id).toContain(`\n    if: \${{ !(cancelled() && github.event_name != 'push') && ${GATE} }}\n`);
+    for (const id of ["ci", ...TESTED]) expect(jobs[id], id).toContain(`\n    if: \${{ !(cancelled() && github.event_name != 'push') && ${GATE} }}\n`);
   });
 
   // A PR's next run waits for the replaced one's jobs to end, so only one of them goes on after a cancel. That one has
@@ -72,43 +73,47 @@ describe("ci.yml and the main gate", () => {
     expect(jobs["web-sweep"]).toContain("if: needs.ci.result == 'cancelled' || needs.ci.result == 'skipped'\n");
   });
 
-  test("ci passes only when the checks and the backend tests both did, so a release that waits for ci waits for both", () => {
-    for (const id of ["checks", "backend-tests"]) {
+  test("ci passes only when the checks and every test did, so a release that waits for ci waits for them all", () => {
+    for (const id of TESTED) {
       expect(jobs[id]).toMatch(/^ {4}needs: \[main-gate\]$/m);
       expect(jobs[id]).not.toMatch(/^ {4}continue-on-error:/m);
     }
     const script = jobs.ci.slice(jobs.ci.indexOf("run: |\n") + "run: |\n".length);
     expect(jobs.ci).toContain("CHECKS: ${{ needs.checks.result }}\n");
+    expect(jobs.ci).toContain("UNITS: ${{ needs.unit-tests.result }}\n");
     expect(jobs.ci).toContain("BACKEND: ${{ needs.backend-tests.result }}\n");
     const results = ["success", "failure", "cancelled", "skipped", ""];
-    const passes = results.flatMap((CHECKS) => results.map((BACKEND) => ({ CHECKS, BACKEND }))).filter((env) => spawnSync("bash", ["-e", "-c", script], { env: { ...process.env, ...env } }).status === 0);
-    expect(passes).toEqual([{ CHECKS: "success", BACKEND: "success" }]);
+    const passes = results.flatMap((CHECKS) => results.flatMap((UNITS) => results.map((BACKEND) => ({ CHECKS, UNITS, BACKEND })))).filter((env) => spawnSync("bash", ["-e", "-c", script], { env: { ...process.env, ...env } }).status === 0);
+    expect(passes).toEqual([{ CHECKS: "success", UNITS: "success", BACKEND: "success" }]);
   });
 
   test("each check runs after a failed one, so one run reports them all", () => {
-    for (const command of ["node scripts/ci-units.mjs lint", "npx expo install --check", "npx knip", "npx tsc --noEmit"]) {
-      expect(jobs.checks).toContain(command);
-    }
-    // Lint, Expo versions, knip and typecheck start in the background, the
+    expect(jobs.checks).toContain("run: node scripts/ci-units.mjs lint\n");
+    for (const command of ["npx expo install --check", "npx knip", "npx tsc --noEmit"]) expect(jobs["unit-tests"]).toContain(command);
+    // Expo versions, knip and typecheck start in the background, the
     // unit tests run, then their output is collected (scripts/ci-alongside.mjs,
     // which runs each command after a failed one).
-    expect(jobs.checks.match(/if: \$\{\{ !cancelled\(\) && steps\.install\.outcome == 'success' \}\}/g)).toHaveLength(5);
+    const steps = (id) => jobs[id].match(/if: \$\{\{ !cancelled\(\) && steps\.install\.outcome == 'success' \}\}/g);
+    expect(steps("checks")).toHaveLength(1);
+    expect(steps("unit-tests")).toHaveLength(3);
+    expect(steps("backend-tests")).toHaveLength(2);
     // This one runs unless the plan says it can't matter: with no plan, it runs.
     expect(jobs["backend-tests"]).toContain("if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.units.outputs.backend != 'false' }}\n        run: npx vitest run --coverage");
-    const start = jobs.checks.indexOf("node scripts/ci-alongside.mjs start");
-    const uncovered = jobs.checks.indexOf("node scripts/ci-units.mjs test\n");
-    const games = jobs.checks.indexOf("npx vitest run --tagsFilter=simulation $CHANGED $files\n");
-    const wait = jobs.checks.indexOf("node scripts/ci-alongside.mjs wait");
+    const start = jobs["unit-tests"].indexOf("node scripts/ci-alongside.mjs start");
+    const uncovered = jobs["unit-tests"].indexOf("run: node scripts/ci-units.mjs test\n");
+    const wait = jobs["unit-tests"].indexOf("node scripts/ci-alongside.mjs wait");
     expect(start).toBeGreaterThan(-1);
-    expect(start < uncovered && uncovered < games && games < wait).toBe(true);
+    expect(start < uncovered && uncovered < wait).toBe(true);
+    const games = jobs["backend-tests"].indexOf("npx vitest run --tagsFilter=simulation $CHANGED $files\n");
+    expect(games).toBeGreaterThan(jobs["backend-tests"].indexOf("npx vitest run --coverage"));
     // Tests outside what coverage measures run without it, in a step of their own, which leaves out only what the
     // coverage step runs (ciUnits.test.mjs). What they leave out by tag, the third runs: all of it off a PR.
-    for (const id of ["checks", "backend-tests"]) expect(jobs[id]).toContain("BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}\n");
+    for (const id of TESTED) expect(jobs[id]).toContain("BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}\n");
     expect(jobs["backend-tests"]).toContain("npx vitest run --coverage --tagsFilter='!simulation' --exclude 'src/**' --exclude 'scripts/**'\n");
-    expect(jobs.checks).toContain(`files="$(grep -rlE --include='*.test.*' '^// @module-tag${" "}simulation$|tags: \\["simulation"\\]' convex shared src scripts)"\n`);
-    expect(jobs.checks).toContain("CHANGED: ${{ github.event_name == 'pull_request' && '--changed=HEAD^1' || '' }}\n");
-    for (const id of ["checks", "backend-tests"]) expect(jobs[id]).toContain("fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}\n");
-    for (const id of ["checks", "backend-tests"]) expect(jobs[id].match(/npx vitest run/g)).toHaveLength(1);
+    expect(jobs["backend-tests"]).toContain(`files="$(grep -rlE --include='*.test.*' '^// @module-tag${" "}simulation$|tags: \\["simulation"\\]' convex shared src scripts)"\n`);
+    expect(jobs["backend-tests"]).toContain("CHANGED: ${{ github.event_name == 'pull_request' && '--changed=HEAD^1' || '' }}\n");
+    for (const id of TESTED) expect(jobs[id]).toContain("fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}\n");
+    expect(TESTED.map((id) => (jobs[id].match(/npx vitest run/g) ?? []).length)).toEqual([0, 0, 2]);
     // Coverage thresholds are checked here, on the whole suite.
     expect(jobs["backend-tests"]).not.toContain("COVERAGE_THRESHOLDS");
   });
