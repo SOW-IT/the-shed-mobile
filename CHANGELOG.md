@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.397] - 2026-12-31
+
+### Changed
+- **Developers: the checks on a pull request finish about a minute sooner.** The jobs that open the app in a browser share the work evenly again, from how long each check takes now.
+
 ## [2.17.396] - 2026-12-31
 
 ### Changed
