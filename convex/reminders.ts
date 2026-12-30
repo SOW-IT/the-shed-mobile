@@ -51,6 +51,7 @@ import {
   profileForCurrentYear,
   withDelegatesForYear,
   type CallerContext,
+  userByEmail,
 } from "./model";
 import {
   appUrl,
@@ -506,10 +507,7 @@ const countsByKind = (items: Item[]): Partial<Record<ReminderKind, number>> => {
 const wantsReminderEmails = async (ctx: MutationCtx, email: string) => {
   const candidates = staffEmailCandidates(email);
   for (const candidate of candidates.length > 0 ? candidates : [email]) {
-    const user = await ctx.db
-      .query("users")
-      .withIndex("email", (q) => q.eq("email", candidate))
-      .first();
+    const user = await userByEmail(ctx, candidate);
     if (user?.reminderEmails === false) return false;
   }
   return true;

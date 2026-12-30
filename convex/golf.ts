@@ -7,8 +7,8 @@ import { sydneyMidnight } from "../shared/farm";
 import { addDays } from "../shared/twigAbsence";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { awardGolfDay } from "./coins";
-import { MAX_PAGE_SIZE, nameFor, RANK_LIMIT } from "./gameScores";
-import { Ctx, optionalEmail, requireEmail } from "./model";
+import { MAX_PAGE_SIZE, RANK_LIMIT } from "./gameScores";
+import { Ctx, optionalEmail, requireEmail, nameFor } from "./model";
 
 const AFTER_DAYS = ":";
 

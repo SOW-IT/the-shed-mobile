@@ -97,7 +97,7 @@ import { NAP_AFTER_MS } from "../shared/nap";
 import { isGameId, type GameId } from "../shared/games";
 import { gameIdValidator } from "./gameScoreData";
 import { worldAskValidator, worldLookValidator, worldReplyValidator, worldWalkFields, worldWaypointValidator } from "./worldData";
-import { Ctx, currentStaffYear, getProfile, optionalEmail, requireEmail, resolveName } from "./model";
+import { Ctx, currentStaffYear, getProfile, optionalEmail, nameFor, requireEmail } from "./model";
 import { CAFE_PLACE } from "../shared/cafeGames";
 import { cafeMoved, cafeSat, dropStaleWatches, dropWatchesOf } from "./cafeGames";
 import { handOnIn, heldRoomOf, mahjongMoved, mahjongSit, mahjongStood } from "./mahjong";
@@ -116,16 +116,6 @@ import { restAt, profileOf } from "./plainsRest";
 const ROOM_SCAN = 50;
 /** Rows the sweeper deletes of each kind per run. */
 const SWEEP_BATCH = 50;
-
-export const nameFor = async (ctx: Ctx, email: string): Promise<string> => {
-  const resolved = await resolveName(ctx, email, currentStaffYear());
-  if (resolved) return resolved;
-  const user = await ctx.db
-    .query("users")
-    .withIndex("email", (q) => q.eq("email", email))
-    .first();
-  return accountName(user?.name, email);
-};
 
 const savedLook = (ctx: Ctx, email: string) =>
   ctx.db

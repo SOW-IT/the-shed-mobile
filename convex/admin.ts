@@ -66,6 +66,7 @@ import {
   resolveStaffIdentity,
   rolesOf,
   takeStandInOffHold,
+  userByEmail,
 } from "./model";
 import { staffSearchText, yearSearchContext } from "./orgSearch";
 import { hasSignedIn } from "./presence";
@@ -908,10 +909,7 @@ export const listLeavers = query({
     const leavers: { email: string; name: string | null }[] = [];
     for (const row of rows) {
       if (await getProfile(ctx, row.email, args.year)) continue;
-      const user = await ctx.db
-        .query("users")
-        .withIndex("email", (q) => q.eq("email", row.email))
-        .first();
+      const user = await userByEmail(ctx, row.email);
       leavers.push({
         email: row.email,
         name: user?.name ?? directoryNameByEmail.get(row.email) ?? null,

@@ -37,6 +37,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
+import { dayLabel, monthLabel, WEEKDAYS } from "./dayNames";
 import { AssignedPassage } from "./AssignedPassage";
 import { GroupPassageSheet } from "./GroupPassageSheet";
 import { GroupFormSheet, type GroupFormValues } from "./GroupFormSheet";
@@ -45,31 +46,7 @@ import { InviteMembersSheet } from "./InviteMembersSheet";
 import { PokeGroupSheet } from "./PokeGroupSheet";
 import { SharingSettingsSheet } from "./SharingSettingsSheet";
 
-const WEEKDAYS = [
-  { key: "mon", label: "M" },
-  { key: "tue", label: "T" },
-  { key: "wed", label: "W" },
-  { key: "thu", label: "T" },
-  { key: "fri", label: "F" },
-  { key: "sat", label: "S" },
-  { key: "sun", label: "S" },
-] as const;
-
-const monthLabel = (year: number, month: number) =>
-  new Intl.DateTimeFormat("en-AU", { month: "long", year: "numeric", timeZone: "UTC" }).format(
-    new Date(Date.UTC(year, month - 1, 1))
-  );
-
-const dayHeading = (key: string, today: string) => {
-  const [y, m, d] = key.split("-").map(Number);
-  const label = new Intl.DateTimeFormat("en-AU", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(y, m - 1, d)));
-  return key === today ? `Today, ${label}` : label;
-};
+const dayHeading = (key: string, today: string) => (key === today ? `Today, ${dayLabel(key)}` : dayLabel(key));
 
 const fullDateLabel = (key: string) => {
   const [y, m, d] = key.split("-").map(Number);

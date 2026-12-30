@@ -36,6 +36,7 @@ import {
   requireProfile,
   rolesOf,
   staffLinkId,
+  userByEmail,
 } from "./model";
 import { isAssigned, staffProfileOfMember } from "./staffMembers";
 import { env } from "./environment";
@@ -205,10 +206,7 @@ async function currentProfile(ctx: QueryCtx, email: string | undefined) {
 
 async function signedInUser(ctx: QueryCtx, email: string | undefined) {
   for (const candidate of staffEmailCandidates(email)) {
-    const user = await ctx.db
-      .query("users")
-      .withIndex("email", (q) => q.eq("email", candidate))
-      .first();
+    const user = await userByEmail(ctx, candidate);
     if (user) return user;
   }
   return null;
