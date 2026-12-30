@@ -8,6 +8,12 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.385] - 2026-12-30
+
+### Changed
+- **The Plains: everything casts a shadow away from the sun.** A tree's falls from its trunk to its crown: leaves with specks of sun between them, a pine's branches or a palm's fronds. Walls, hedges, cliffs and ruins throw one too. They are longer in the evening and short on the beach at noon. In The Caverns, The Metro and the dungeons the floor darkens along the walls instead.
+- **You, the shopkeepers, the signposts and the monsters stand on the ground.** Each has a dark spot where they touch it and a soft shadow on the side the trees' shadows fall. Yours used to fall on the wrong side. When a Warrior leaps, it stays on the ground and shrinks.
+
 ## [2.17.384] - 2026-12-30
 
 ### Changed
