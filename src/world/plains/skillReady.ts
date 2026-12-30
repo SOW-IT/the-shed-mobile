@@ -8,7 +8,7 @@ const HOLD_SHARE = 150 / FLASH_MS;
 
 type FlashLook = { icon: number; halo: number; haloOpacity: number; gold: number };
 
-export const cooldownLeft = (readyAt: number | undefined, now: number, step = COOLDOWN_STEP_MS) => Math.max(0, Math.ceil(((readyAt ?? 0) - now) / step) * step);
+export const cooldownLeft = (readyAt: number | undefined, now: number) => Math.max(0, Math.ceil(((readyAt ?? 0) - now) / COOLDOWN_STEP_MS) * COOLDOWN_STEP_MS);
 
 export const flashes = (was: boolean, now: boolean, reconnected: boolean) => was && !now && !reconnected;
 

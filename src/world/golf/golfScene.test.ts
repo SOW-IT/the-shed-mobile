@@ -9,7 +9,7 @@ import { FIT, STEEPEST, FLATTEST } from "../../lib/golf/golfView";
 import { boundsOf, golfCamera, orbitCamera, shownThrough } from "./golfCamera";
 import { inFront, orderOf, stackOf } from "./golfDrawOrder";
 import { cutTo, inPlayOf, outlineOf } from "./golfDrawTurf";
-import { ballDepth, buildGolfScene, depthsFor, drawSolid, isHidden, movingSolids, sceneFor } from "./golfScene";
+import { buildGolfScene, depthsFor, drawSolid, isHidden, movingSolids, sceneFor } from "./golfScene";
 import { VIEW_HOLES } from "./golfViewHoles";
 
 const SCENE = sceneFor("2026-12-23");
@@ -143,7 +143,6 @@ describe("what covers what", () => {
       const at = depthsFor(cam, buildGolfScene(cam, hole, SCENE).stack, hole, { ...hole.cup, y: -0.25 }, []);
       expect(at("ball")).toBeGreaterThan(at("cup"));
       expect(at("ball")).toBeLessThan(at("flag"));
-      expect(ballDepth(cam, hole, SCENE, { ...hole.cup, y: -0.25 }, 0)).toBe(at("ball"));
     });
   });
 

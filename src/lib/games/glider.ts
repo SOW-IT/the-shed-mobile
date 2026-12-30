@@ -846,10 +846,6 @@ export const newGlider = (seed: number, aspect = 2, world = 1): GliderState => {
 export const hold = (state: GliderState, heavy: boolean): GliderState =>
   state.over || state.heavy === heavy ? state : { ...state, heavy };
 
-/** A finished run stays the very same state, so it's never taken for a new finished run. */
-export const resize = (state: GliderState, aspect: number): GliderState =>
-  !state.over && aspect > 0 && Math.abs(state.aspect - aspect) > 1e-3 ? { ...state, aspect } : state;
-
 /** How far through the day it is, from 0 at sunrise to 1 at nightfall. */
 export const dayProgress = (state: Pick<GliderState, "daylight" | "world">) =>
   Math.max(0, Math.min(1, 1 - state.daylight / worldRules(state.world).day));

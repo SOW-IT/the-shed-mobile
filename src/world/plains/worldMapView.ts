@@ -53,12 +53,6 @@ export const zoomAt = (camera: Camera, scale: number, focal: Point, window: Size
   return clampCamera({ scale: next, x: focal.x - (focal.x - camera.x) * grow, y: focal.y - (focal.y - camera.y) * grow }, window);
 };
 
-export const pinchCamera = (start: Camera, factor: number, startFocal: Point, focal: Point, window: Size, range: ZoomRange): Camera => {
-  const next = clamp(start.scale * factor, range.least, range.most);
-  const grow = next / start.scale;
-  return clampCamera({ scale: next, x: focal.x - (startFocal.x - start.x) * grow, y: focal.y - (startFocal.y - start.y) * grow }, window);
-};
-
 export const panCamera = (start: Camera, dx: number, dy: number, window: Size): Camera => clampCamera({ ...start, x: start.x + dx, y: start.y + dy }, window);
 
 /** A finger on the map, where the map's own top-left corner is 0, 0 (turned with the map when it is drawn turned). */
@@ -223,7 +217,7 @@ export const markScale = (scale: number) => (detailAt(scale) === "compact" ? COM
 /** A spot's name zoomed far out: its last word, so "3" for The Plains 3 and "Camp" for The Lantern Camp. */
 export const shortName = (title: string) => title.split(" ").at(-1) ?? title;
 
-const box = (half: number, top: number, bottom: number, shift = 0): Box => ({ left: shift - half, right: shift + half, top, bottom });
+const box = (half: number, top: number, bottom: number): Box => ({ left: -half, right: half, top, bottom });
 
 export const DOT = 28;
 export const HERE_RING = 4;

@@ -2,7 +2,6 @@ import { describe, expect, test } from "vitest";
 import {
   characterLook,
   DEFAULT_CHARACTERS,
-  isCharacterGame,
   parseCharacters,
   withCharacter,
   type CharacterChoices,
@@ -64,17 +63,6 @@ describe("saved character choices", () => {
 
   test("choosing what's already chosen changes nothing", () => {
     expect(withCharacter(DEFAULT_CHARACTERS, "runner", "mine")).toBe(DEFAULT_CHARACTERS);
-  });
-
-  test("only Mystic Man, Flap, Swoop and Hop have a character to choose", () => {
-    expect(isCharacterGame("runner")).toBe(true);
-    expect(isCharacterGame("flappy")).toBe(true);
-    expect(isCharacterGame("glider")).toBe(true);
-    expect(isCharacterGame("hop")).toBe(true);
-    expect(isCharacterGame("chase")).toBe(true);
-    expect(isCharacterGame("crossing")).toBe(true);
-    expect(isCharacterGame("snakes")).toBe(true);
-    expect(isCharacterGame("shooter")).toBe(false);
   });
 });
 

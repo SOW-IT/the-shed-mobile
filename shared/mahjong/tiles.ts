@@ -16,7 +16,6 @@ export const kindOf = (tile: number) => tile >> 2;
 
 export type Suit = 0 | 1 | 2;
 const SUIT_NAMES = ["Dots", "Bamboo", "Characters"] as const;
-const SUIT_CHARS = ["筒", "索", "萬"] as const;
 
 export const isSuited = (kind: number) => kind < SUITED;
 export const isHonour = (kind: number) => kind >= SUITED && kind < KINDS;
@@ -31,7 +30,6 @@ export const windKind = (wind: number) => 27 + wind;
 export const WIND_NAMES = ["East", "South", "West", "North"] as const;
 export const WIND_CHARS = ["東", "南", "西", "北"] as const;
 const DRAGON_NAMES = ["Red Dragon", "Green Dragon", "White Dragon"] as const;
-const DRAGON_CHARS = ["中", "發", "白"] as const;
 
 export const THIRTEEN_ORPHANS = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33] as const;
 
@@ -40,13 +38,6 @@ export const tileName = (kind: number) => {
   if (isSuited(kind)) return `${rankOf(kind)} ${SUIT_NAMES[suitOf(kind)]}`;
   if (isWind(kind)) return `${WIND_NAMES[kind - 27]} Wind`;
   return DRAGON_NAMES[kind - 31];
-};
-
-/** The face's characters, for drawing it: a rank over its suit, or one character. */
-export const tileFace = (kind: number): { top: string; bottom?: string } => {
-  if (isSuited(kind)) return { top: String(rankOf(kind)), bottom: SUIT_CHARS[suitOf(kind)] };
-  if (isWind(kind)) return { top: WIND_CHARS[kind - 27] };
-  return { top: DRAGON_CHARS[kind - 31] };
 };
 
 export const allTiles = () => Array.from({ length: TILE_COUNT }, (_, i) => i);

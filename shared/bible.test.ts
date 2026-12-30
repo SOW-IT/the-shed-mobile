@@ -15,7 +15,6 @@ import {
   passageFromPicks,
   picksFromPassage,
   searchBibleBooks,
-  toEndsChapters,
   versesInChapter,
 } from "./bible";
 
@@ -376,15 +375,6 @@ describe("picker steps", () => {
     expect(versesInChapter(at("John", null))).toBe(0);
     expect(versesInChapter(at("John", 3))).toBe(36);
     expect(versesInChapter(at("Psalms", 119))).toBe(176);
-  });
-
-  test("the To box ends a run of chapters only while no start verse is chosen", () => {
-    expect(toEndsChapters(at("Genesis", 1))).toBe(true);
-    expect(toEndsChapters(at("Genesis", 1, null, null, 3))).toBe(true);
-    expect(toEndsChapters(at("Genesis", 1, 5))).toBe(false);
-    expect(toEndsChapters(at("Genesis", 50))).toBe(false);
-    expect(toEndsChapters(at("Genesis", null))).toBe(false);
-    expect(toEndsChapters(at("Jude", 1))).toBe(false);
   });
 });
 

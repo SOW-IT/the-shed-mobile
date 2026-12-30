@@ -37,7 +37,6 @@ import {
   WIDEST_BOARD,
   newGlider,
   previewGlider,
-  resize,
   stepGlider,
   viewSize,
   VIEW,
@@ -1026,16 +1025,6 @@ describe("controls", () => {
     const over = { ...state, over: true };
     expect(hold(over, true)).toBe(over);
     expect(stepGlider(over, FRAME)).toBe(over);
-  });
-
-  test("a new board shape changes the camera's shape, not the run", () => {
-    const state = newGlider(1, 2);
-    expect(resize(state, 2)).toBe(state);
-    expect(resize(state, 0)).toBe(state);
-    expect(resize(state, 0.6).aspect).toBe(0.6);
-    // A finished run is never remade, or it would be recorded twice.
-    const over = { ...state, over: true };
-    expect(resize(over, 0.6)).toBe(over);
   });
 
   test("a long frame is split, so it lands the same as short ones", () => {

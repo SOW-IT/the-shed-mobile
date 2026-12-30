@@ -28,7 +28,6 @@ import {
   gripCamera,
   gripOf,
   type Finger,
-  pinchCamera,
   revealHere,
   revealSpot,
   REGION_TITLE_FONT,
@@ -87,17 +86,6 @@ describe("the World map's camera", () => {
     expect(zoomed.scale).toBe(2);
     expect(onScreen(zoomed, SPOTS.plains3).x).toBeCloseTo(focal.x, 5);
     expect(onScreen(zoomed, SPOTS.plains3).y).toBeCloseTo(focal.y, 5);
-  });
-
-  test("a pinch follows its fingers as they move, from where it started", () => {
-    const range = zoomRange(PHONE, 1);
-    const start = openingCamera(1.5, SPOTS.plains2, PHONE);
-    const startFocal = onScreen(start, SPOTS.plains2);
-    const moved = { x: startFocal.x + 20, y: startFocal.y - 10 };
-    const pinched = pinchCamera(start, 1.2, startFocal, moved, PHONE, range);
-    expect(pinched.scale).toBeCloseTo(1.8, 5);
-    expect(onScreen(pinched, SPOTS.plains2).x).toBeCloseTo(moved.x, 5);
-    expect(onScreen(pinched, SPOTS.plains2).y).toBeCloseTo(moved.y, 5);
   });
 
   test("zoom stays between the whole board fitting the window and the most zoom, and never below today's framing's own floor", () => {

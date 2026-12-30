@@ -81,8 +81,8 @@ export const CHASE_TILT_EDGE = 8;
  * far right), in proportion to the lean from true level, capped at the
  * edges. No reading yet (null) holds the middle.
  */
-export const positionOf = (roll: number | null, edge = CHASE_TILT_EDGE): number =>
-  roll === null || !Number.isFinite(roll) ? 0 : Math.max(-1, Math.min(1, roll / edge));
+export const positionOf = (roll: number | null): number =>
+  roll === null || !Number.isFinite(roll) ? 0 : Math.max(-1, Math.min(1, roll / CHASE_TILT_EDGE));
 
 /**
  * How hard the tilt steers, -1 to 1: nothing inside the dead zone, then in

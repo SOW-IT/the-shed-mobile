@@ -13,7 +13,7 @@ import {
   stepFlappy,
   type FlappyState,
 } from "./flappy";
-import { cardFitScale, fitBoard, fitScale, groundLine } from "./fit";
+import { cardFitScale, fitScale, groundLine } from "./fit";
 import { atSwipeEdge, needsLeaveConfirm, SWIPE_EDGE } from "./leave";
 import { between, random } from "./random";
 import {
@@ -487,11 +487,6 @@ describe("fitting the start card", () => {
 });
 
 describe("fitting the board", () => {
-  test("the board is the stage, up to the game's largest size", () => {
-    expect(fitBoard({ width: 390.6, height: 700 }, { width: 720, height: 1400 })).toEqual({ width: 390, height: 700 });
-    expect(fitBoard({ width: 1400, height: 900 }, { width: 1200, height: 400 })).toEqual({ width: 1200, height: 400 });
-  });
-
   test("the ground line is found from the stage, the centred board and the scale", () => {
     expect(groundLine({ y: 60, height: 700 }, 700, 644, 1)).toBe(704);
     expect(groundLine({ y: 60, height: 800 }, 600, 644, 0.5)).toBe(60 + 100 + 322);

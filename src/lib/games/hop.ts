@@ -104,7 +104,8 @@ export const SPRING_RISE = riseOf(HOP.springSpeed);
 export const MAX_ROUTE_GAP = JUMP_RISE - HOP.landingMargin;
 
 /** Seconds from a bounce until you come down past a top dy above it, or null when it's out of reach. */
-export const landingTime = (dy: number, speed: number = HOP.jumpSpeed) => {
+export const landingTime = (dy: number) => {
+  const speed = HOP.jumpSpeed;
   const disc = speed * speed - 2 * g * dy;
   return disc < 0 ? null : (speed + Math.sqrt(disc)) / g;
 };
