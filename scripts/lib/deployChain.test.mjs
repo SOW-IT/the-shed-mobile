@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { earlierDone, onceSummary, replayChains, startsChain, HELD_STEP, heldForTests, testsVerdict, upstreamVerdict, WAIT_STEP } from "./deployChain.mjs";
+import { earlierDone, onceSummary, replayChains, retriesUnstarted, startsChain, HELD_STEP, heldForTests, testsVerdict, updateVerdict, upstreamVerdict, WAIT_STEP } from "./deployChain.mjs";
 import { PUBLISH_STEP } from "./vercelRelease.mjs";
 
 const workflow = (name) => readFileSync(new URL(`../../.github/workflows/${name}`, import.meta.url), "utf8");
@@ -181,18 +181,59 @@ describe("heldForTests", () => {
   });
 });
 
+describe("updateVerdict", () => {
+  const verdict = (conclusion, mainSha = RELEASE, over = {}) => updateVerdict({ runs: [run(1, over)], jobsByRun: { 1: jobs(STEP, conclusion) }, sha: RELEASE, mainSha, step: STEP });
+
+  test("only a publish that succeeded lets the older builds have the commit", () => {
+    expect(verdict("success")).toBe("published");
+    for (const conclusion of ["failure", "cancelled", "skipped", null]) expect(verdict(conclusion)).toBe("waiting");
+    expect(updateVerdict({ runs: [], jobsByRun: {}, sha: RELEASE, mainSha: RELEASE, step: STEP })).toBe("waiting");
+  });
+
+  test("another commit's publish, or a branch's, doesn't count", () => {
+    expect(verdict("success", RELEASE, { head_sha: MERGE })).toBe("waiting");
+    expect(verdict("success", RELEASE, { head_branch: "feat/x" })).toBe("waiting");
+  });
+
+  test("a commit main has moved past stands aside, published or not", () => {
+    for (const conclusion of ["success", null]) expect(verdict(conclusion, RELEASE2)).toBe("superseded");
+  });
+});
+
+describe("retriesUnstarted", () => {
+  const job = (conclusion, over = {}) => ({ conclusion, runner_id: 7, steps: [{ name: "Set up job", conclusion }], ...over });
+  const unstarted = job("cancelled", { runner_id: 0, steps: [] });
+  const retries = (list, over = {}) => retriesUnstarted({ run: { conclusion: "failure", run_attempt: 1, head_sha: RELEASE, ...over }, jobs: list, mainSha: RELEASE });
+
+  test("a run whose only trouble was a job with no runner goes again (30 Dec 2026, run 52708323499)", () => {
+    expect(retries([job("success"), unstarted, job("skipped")])).toBe(true);
+  });
+
+  test("a check that ran and failed, or was stopped, is left alone", () => {
+    expect(retries([job("success"), job("failure")])).toBe(false);
+    expect(retries([job("failure"), unstarted])).toBe(false);
+    expect(retries([job("cancelled")])).toBe(false);
+  });
+
+  test("once only, for main's tip only, and never a run someone cancelled", () => {
+    expect(retries([unstarted], { run_attempt: 2 })).toBe(false);
+    expect(retries([unstarted], { head_sha: MERGE })).toBe(false);
+    expect(retries([unstarted], { conclusion: "cancelled" })).toBe(false);
+  });
+});
+
 // The workflows must say what the functions above say.
 describe("the deploy chain's workflows", () => {
-  test("Convex Deploy (dev) starts only for main's tip", () => {
-    expect(workflow("convex-deploy-dev.yml")).toMatch(
-      /github\.event\.workflow_run\.event == 'push' &&\n\s+github\.event\.workflow_run\.conclusion == 'success' &&\n\s+github\.event\.workflow_run\.head_sha == github\.sha\) \}\}/
+  test.each(["convex-deploy-dev.yml", "eas-update-legacy.yml"])("%s starts only for main's tip", (name) => {
+    expect(workflow(name)).toMatch(
+      /github\.event\.workflow_run\.event == 'push' &&\n\s+github\.event\.workflow_run\.conclusion == 'success' &&\n\s+github\.event\.workflow_run\.head_sha == github\.sha\)\)? \}\}/
     );
+    expect(workflow(name)).toMatch(/^ {2}workflow_run:\n {4}workflows: \["Release version"\]\n {4}types: \[completed\]\n {4}branches: \[main\]\n/m);
   });
 
   test("nothing follows a skipped run", () => {
     expect(workflow("eas-update.yml")).toMatch(/github\.event\.workflow_run\.conclusion != 'skipped'/);
     expect(workflow("deploy-web-dev.yml")).toMatch(/!contains\(fromJSON\('\["cancelled", "skipped"\]'\), github\.event\.workflow_run\.conclusion\)/);
-    expect(workflow("eas-update-legacy.yml")).toMatch(/contains\(fromJSON\('\["success", "failure", "timed_out"\]'\), github\.event\.workflow_run\.conclusion\)/);
   });
 
   test("a push deploys the shared dev room only from the Plains stack's top branch", () => {
@@ -275,6 +316,18 @@ describe("the deploy chain's workflows", () => {
   });
 
   test("the older builds get an update only after main's own was published", () => {
-    expect(workflow("eas-update-legacy.yml")).toContain('select(.name == "Publish to the production channel" and .conclusion == "success")');
+    const text = workflow("eas-update-legacy.yml");
+    expect(text).toMatch(/^ {2}released:\n.*\n {4}needs: \[plan, imports, smoke\]\n/m);
+    expect(text).toMatch(/if: github\.event_name == 'workflow_run'\n {8}env:\n.*\n {10}GATE_RESULT: \$\{\{ steps\.gate\.outputs\.result \}\}\n {8}run: node scripts\/legacy-wait-update\.mjs\n/);
+    expect(text).toMatch(/^ {2}publish:\n.*\n {4}needs: \[plan, released\]\n/m);
+    expect(text).toContain("!cancelled() && needs.released.result == 'success' &&\n      (github.event_name != 'workflow_run' || contains(fromJSON('[\"published\", \"gate-failed\"]'), needs.released.outputs.outcome)) }}");
+    expect(text).toContain("GATE_RESULT: ${{ needs.released.outputs.gate }}\n");
+    expect(text.match(/eas-update-legacy\.mjs publish/g)).toHaveLength(1);
+  });
+
+  test("older builds are published for one release at a time, and a newer release's checks don't wait for an older one's", () => {
+    const text = workflow("eas-update-legacy.yml");
+    expect(text.match(/^ *concurrency:/gm)).toEqual(["    concurrency:"]);
+    expect(text.indexOf("    concurrency:\n      group: eas-update-legacy-${{ github.event_name }}\n      cancel-in-progress: false\n")).toBeGreaterThan(text.indexOf("\n  publish:\n"));
   });
 });
