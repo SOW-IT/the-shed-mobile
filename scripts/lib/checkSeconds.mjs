@@ -28,7 +28,7 @@ export const checkMedians = (reports, { minRows = 3, recent = 10 } = {}) => {
 };
 
 /** The checks worth listing: those `off` seconds or more from the usual, slowest first (ties by name). */
-export const tableEntries = (medians, { usual, off = 15 }) =>
+export const tableEntries = (medians, { usual, off = 5 }) =>
   Object.entries(medians)
     .filter(([, seconds]) => Math.abs(seconds - usual) >= off)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));

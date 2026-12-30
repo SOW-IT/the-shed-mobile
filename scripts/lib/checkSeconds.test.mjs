@@ -38,8 +38,8 @@ test("median takes the upper middle of an even count", () => {
   expect(median([4, 1, 3, 2])).toBe(3);
 });
 
-test("tableEntries lists only checks well off the usual, slowest first", () => {
-  expect(tableEntries({ a: 30, b: 44, c: 45, d: 15, e: 200 }, { usual: 30 })).toEqual([["e", 200], ["c", 45], ["d", 15]]);
+test("tableEntries leaves out only checks close to the usual, slowest first", () => {
+  expect(tableEntries({ a: 30, b: 34, c: 35, d: 25, e: 200 }, { usual: 30 })).toEqual([["e", 200], ["c", 35], ["d", 25]]);
 });
 
 describe("formatTable and replaceTable", () => {
