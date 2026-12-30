@@ -1,19 +1,14 @@
 #!/usr/bin/env node
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { pauseClock } from "../../lib/pageClock.mjs";
 import { compareImages } from "../../lib/imageDiff.mjs";
+import { BASE, finish, outFolder, readSeed, signInAs } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-class-moves";
-const seed = JSON.parse(readFileSync(arg("seed") ?? "sweep-seed.json", "utf8"));
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-class-moves");
+const seed = readSeed();
 const TIMEOUT_MS = 60_000;
 const MOVES = ["basic", "doubleshot", "rollshot", "arrowrain"];
 const PAUSE_AHEAD_MS = 200;
@@ -32,7 +27,6 @@ const RANK_ONE = {
   arrowrain: /42% damage a volley, up to 6, 5\.5 units away, 17\.6 s cooldown/,
 };
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const expect = (what, ok) => {
@@ -77,8 +71,7 @@ const toGarden = async (page) => {
 
 const signIn = async (page) => {
   const id = (testId) => page.getByTestId(testId);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(seed.people.admin)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, seed.people.admin);
   await page.goto(`${BASE}/world`);
   await id("world-me").or(id("plains-me")).first().waitFor({ state: "attached" });
   if ((await id("plains-me").count()) > 0) {
@@ -241,10 +234,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(
-  failures.length === 0
-    ? "Plains class moves: Josh's Class tab lists the Archer's basic attack and three skills with their rank-1 numbers, a tapped row is the one preview playing, and Reduce Motion keeps every preview still."
-    : `${failures.length} step(s) failed.`
-);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains class moves: Josh's Class tab lists the Archer's basic attack and three skills with their rank-1 numbers, a tapped row is the one preview playing, and Reduce Motion keeps every preview still.");

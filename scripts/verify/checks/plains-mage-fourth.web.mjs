@@ -8,19 +8,14 @@
 //  - A Lv. 45 Mage on the Orb Explosion path: holding the fourth key draws Chain Reaction's lane with no charge, the
 //    arrow keys turn it, and letting go rolls the orb along it; a quick press then rolls one at once, as before.
 // Nothing is learned and nothing is left behind, so one of each serves every run.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { FOURTH_CHAIN, FOURTH_METEOR, FOURTH_SHUT, person } from "../../lib/sweepSeedData.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
+import { backToGarden, drew, intoPlains, labelOf, openSkills, ringKey } from "../../lib/plainsSteps.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-mage-fourth";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-mage-fourth");
 const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
 const SMALL = { width: 667, height: 375 };
@@ -30,15 +25,9 @@ const UPGRADES = ["tripleclaw", "fireball", "warp", "novastep", "sanctuary", "gu
 // Long enough past Meteor Shower's least hold (300 ms) that letting go casts.
 const HOLD_MS = 500;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 // Keeps what each frame drew: every zone, how many meteors were ever falling at once, and which test ids were ever in
 // the page (a held aim is gone again once the key is up).
@@ -68,27 +57,11 @@ const signIn = async (who, viewport = WIDE) => {
   await context.addInitScript(traceFrames);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(who).email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, person(who).email);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   if ((await page.getByTestId("plains-me").count()) > 0) await backToGarden(page);
   return page;
-};
-const backToGarden = async (page) => {
-  await page.getByTestId("plains-leave").click();
-  await page.getByTestId("plains-leave-garden").click();
-  await page.getByTestId("world-me").waitFor({ state: "attached" });
-};
-const openSkills = async (page) => {
-  await page.getByTestId("world-title").click();
-  await page.getByTestId("world-menu").waitFor();
-  await page.getByTestId("world-menu-skills").click();
-  await page.getByTestId("plains-skill-board").waitFor();
-};
-const labelOf = async (page, skill) => {
-  const node = page.getByTestId(`plains-skill-row-${skill}`);
-  return (await node.waitFor({ timeout: 10_000 }).then(() => true, () => false)) ? node.getAttribute("aria-label") : null;
 };
 /** Whether the element with `id` lies wholly inside `viewport`. */
 const inView = async (page, id, viewport) => {
@@ -96,27 +69,12 @@ const inView = async (page, id, viewport) => {
   return box !== null && box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1;
 };
 const closeSkills = (page) => page.getByTestId("plains-skills-close").click();
-const intoPlains = async (page) => {
-  await page.getByTestId("world-map-open").click();
-  await page.getByTestId("world-map-spot-plains1").click();
-  await page.getByTestId("teleport-yes").click();
-  await page.getByTestId("plains-me").waitFor({ state: "attached" });
-  await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
-  await page.waitForFunction(() => window.seen.me !== null);
-};
-/** The key of the ring that holds `name`, once it is ready. */
-const ringKey = (page, name) =>
-  page.waitForFunction((label) => {
-    const ring = [...document.querySelectorAll('[data-testid^="plains-skill-"]')].find((el) => el.getAttribute("aria-label") === label);
-    return ring ? ring.getAttribute("data-testid").replace("plains-skill-", "") : null;
-  }, `${name}, ready`, { timeout: 30_000 }).then((handle) => handle.jsonValue());
 /** The first zone of `skill` drawn after the `skip` already counted. */
 const zoneOf = (page, skill, skip = 0) => page.waitForFunction(({ skill, skip }) => window.seen.zones.filter((zone) => zone.skill === skill)[skip] ?? null, { skill, skip }, { timeout: 10_000 }).then((zone) => zone.jsonValue(), () => null);
 /** How far apart two headings are, in radians, the short way round. */
 const turnBetween = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 /** Waits until `ms` of the room's clock have passed since `zone` was cast. */
 const zoneAged = (page, zone, ms) => page.waitForFunction(({ at, ms }) => window.seen.now - at >= ms, { at: zone.at, ms }, { timeout: 10_000, polling: 30 });
-const drew = (page, id) => page.waitForFunction((id) => window.seen.ids[id] === true, id, { timeout: 10_000 }).then(() => true, () => false);
 
 try {
   // 1. The Lv. 19 Mage, on a small landscape phone: Arcane Orb is shut until Lv. 20, and the four columns fit.
@@ -258,6 +216,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains Mage fourth skill: Arcane Orb is shut until Lv. 20 and fits the tree, Meteor Shower casts in The Plains 1, and Chain Reaction's held lane turns with the keys and rolls its orb along it." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains Mage fourth skill: Arcane Orb is shut until Lv. 20 and fits the tree, Meteor Shower casts in The Plains 1, and Chain Reaction's held lane turns with the keys and rolls its orb along it.");

@@ -7,35 +7,21 @@
 //  - In The Plains 1: holding Starfall shows its three numbered marks, and letting go drops three stars on them;
 //    holding Storm Wall shows the lane, and letting go rains on it. Neither leaves anything behind, so one pair serves
 //    every run.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
-import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { LAYER3_DEADEYE, LAYER3_WALLER, person } from "../../lib/sweepSeedData.mjs";
+import { finish, outFolder, stepExpect } from "../../lib/webCheck.mjs";
+import { backToGarden, drew, intoPlains, ringKey, signIntoWorld, zoneOf } from "../../lib/plainsSteps.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-archer-layer3";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
-const TIMEOUT_MS = 60_000;
-const WIDE = { width: 900, height: 430 };
+const OUT = outFolder("check-plains-archer-layer3");
 // Starfall's stars, one on each mark (its row's `pulses`).
 const STARS = 3;
 // Long enough past Starfall's and Storm Wall's least hold (300 ms) that letting go casts.
 const HOLD_MS = 500;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 // Keeps what each frame drew: where the Archer stands, every zone, the most star numbers drawn at once, and which test
 // ids were ever in the page (a held aim is gone again once the key is up).
@@ -54,23 +40,7 @@ const traceFrames = () => {
   };
 };
 
-const signIn = async (who) => {
-  const context = await browser.newContext({ ...PINNED, viewport: WIDE, deviceScaleFactor: 2 });
-  await context.addInitScript(traceFrames);
-  const page = await context.newPage();
-  page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(who).email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
-  await page.goto(`${BASE}/world`);
-  await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
-  if ((await page.getByTestId("plains-me").count()) > 0) await backToGarden(page);
-  return page;
-};
-const backToGarden = async (page) => {
-  await page.getByTestId("plains-leave").click();
-  await page.getByTestId("plains-leave-garden").click();
-  await page.getByTestId("world-me").waitFor({ state: "attached" });
-};
+const signIn = (who) => signIntoWorld(browser, person(who).email, traceFrames);
 /** Each upgrade and the layer 3 under it. */
 const UNDER = { tripleshot: "deadeye", piercingarrow: "ballistabolt", pinningshot: "nailingshot", scattershot: "suppressingfire", arrowstorm: "stormwall", fallingstar: "starfall" };
 /** The layer 3 node under an upgrade in the tree, shown without tapping anything: what it says, or null when there is none. */
@@ -105,22 +75,6 @@ const previewDraws = async (page, upgrade, drawn) => {
   }
 };
 const closeSkills = (page) => page.getByTestId("plains-skills-close").click();
-const intoPlains = async (page) => {
-  await page.getByTestId("world-map-open").click();
-  await page.getByTestId("world-map-spot-plains1").click();
-  await page.getByTestId("teleport-yes").click();
-  await page.getByTestId("plains-me").waitFor({ state: "attached" });
-  await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
-  await page.waitForFunction(() => window.seen.me !== null);
-};
-/** The key of the ring that holds `name`, once it is ready. */
-const ringKey = (page, name) =>
-  page.waitForFunction((label) => {
-    const ring = [...document.querySelectorAll('[data-testid^="plains-skill-"]')].find((el) => el.getAttribute("aria-label") === label);
-    return ring ? ring.getAttribute("data-testid").replace("plains-skill-", "") : null;
-  }, `${name}, ready`, { timeout: 30_000 }).then((handle) => handle.jsonValue());
-const zoneOf = (page, skill) => page.waitForFunction((skill) => window.seen.zones.find((zone) => zone.skill === skill) ?? null, skill, { timeout: 10_000 }).then((zone) => zone.jsonValue(), () => null);
-const drew = (page, id) => page.waitForFunction((id) => window.seen.ids[id] === true, id, { timeout: 10_000 }).then(() => true, () => false);
 /** Holds `name`'s key until the aim has shown for `HOLD_MS`, screenshots it as `shot`, and lets go. */
 const holdAndLetGo = async (page, name, aim, shot) => {
   const key = await ringKey(page, name);
@@ -178,6 +132,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains Archer layer 3: each hangs under its upgrade in the Skills window with its preview, and Starfall and Storm Wall aim and cast in The Plains 1." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains Archer layer 3: each hangs under its upgrade in the Skills window with its preview, and Starfall and Storm Wall aim and cast in The Plains 1.");

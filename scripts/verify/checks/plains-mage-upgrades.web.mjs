@@ -9,19 +9,14 @@
 //  - Sanctuary: holding shows the aim ring on the Mage (stick at rest),
 //    letting go lays the circle there, and it heals 15 HP a second.
 // The Skills window shows each Mage's three pairs: one taken, one not chosen.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person, UPGRADE_NOVA, UPGRADE_WARPER } from "../../lib/sweepSeedData.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
+import { backToGarden, drew, hpText, ringKey, zoneOf } from "../../lib/plainsSteps.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-mage-upgrades";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-mage-upgrades");
 const TIMEOUT_MS = 60_000;
 const WIDE = { width: 900, height: 430 };
 // Rank 2 of each (JOB_SKILL_TABLE in shared/plainsJobs.ts), with the 10% an upgrade carries on its heals.
@@ -33,15 +28,9 @@ const LIGHT_HEAL = 75;
 const SANCTUARY_HEAL = 18;
 const SHIELD_MS = 5000;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 // Keeps what each frame drew: where the Mage stands, every zone and heal by its id, and which test ids were ever
 // in the page (a burst is gone again in under half a second).
@@ -63,20 +52,13 @@ const traceFrames = (jump) => {
     for (const id of ["plains-zone-warp", "plains-zone-novastep", "plains-zone-sanctuary", "plains-zone-guardianlight", "plains-shield", "plains-sanctuary-aim"]) if (document.querySelector(`[data-testid="${id}"]`)) seen.ids[id] = true;
   };
 };
-const hpText = () => {
-  const bars = document.querySelector('[data-testid="plains-bars"]');
-  const label = [...(bars?.querySelectorAll("*") ?? [])].find((el) => /^\d+ \/ \d+$/.test(el.textContent ?? ""));
-  const match = /^(\d+) \/ (\d+)$/.exec(label?.textContent ?? "");
-  return match ? { hp: Number(match[1]), top: Number(match[2]) } : null;
-};
 
 const signIn = async (who) => {
   const context = await browser.newContext({ ...PINNED, viewport: WIDE, deviceScaleFactor: 2 });
   await context.addInitScript(traceFrames, JUMP_UNITS);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(person(who).email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, person(who).email);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
   if ((await page.getByTestId("plains-me").count()) > 0) {
@@ -124,19 +106,6 @@ const walkEast = async (page) => {
     return was !== undefined && was.x === window.seen.me.x && was.z === window.seen.me.z;
   }, undefined, { polling: 100 });
 };
-const backToGarden = async (page) => {
-  await page.getByTestId("plains-leave").click();
-  await page.getByTestId("plains-leave-garden").click();
-  await page.getByTestId("world-me").waitFor({ state: "attached" });
-};
-/** The key of the ring that holds `name`, once it is ready. */
-const ringKey = (page, name) =>
-  page.waitForFunction((label) => {
-    const ring = [...document.querySelectorAll('[data-testid^="plains-skill-"]')].find((el) => el.getAttribute("aria-label") === label);
-    return ring ? ring.getAttribute("data-testid").replace("plains-skill-", "") : null;
-  }, `${name}, ready`, { timeout: 30_000 }).then((handle) => handle.jsonValue());
-const zoneOf = (page, skill) => page.waitForFunction((skill) => window.seen.zones.find((zone) => zone.skill === skill) ?? null, skill, { timeout: 10_000 }).then((zone) => zone.jsonValue(), () => null);
-const drew = (page, id) => page.waitForFunction((id) => window.seen.ids[id] === true, id, { timeout: 10_000 }).then(() => true, () => false);
 /** Where the Mage stands, with any earlier jump forgotten: read just before a blink's press. */
 const readyToBlink = (page) => page.evaluate(() => {
   window.seen.landed = null;
@@ -238,6 +207,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains Mage upgrades: a Warp and its wormhole, Guardian Light's heal and 5 s shield, a Nova Step's burst where the Mage lands, and a Sanctuary laid on the Mage that heals each second." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains Mage upgrades: a Warp and its wormhole, Guardian Light's heal and 5 s shield, a Nova Step's burst where the Mage lands, and a Sanctuary laid on the Mage that heals each second.");

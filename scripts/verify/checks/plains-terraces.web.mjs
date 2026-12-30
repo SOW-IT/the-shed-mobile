@@ -3,20 +3,14 @@
 // the area. It stands in a stream, which carries it downhill and lets it walk out, and walks through every gate: in from
 // The Outpost, up to The Terraces 4 and out to The Mountains 2, back down when the last run on this backend ended there,
 // or down first and then up when it stopped part way.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysToward, plainsGround, traceWalker, walkThroughGate, wayThroughAll } from "../../lib/plainsWalkToGate.mjs";
 import { person, TERRACES_PERSON } from "../../lib/sweepSeedData.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-terraces";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-terraces");
 const TIMEOUT_MS = 60_000;
 const ARRIVE_MS = 15_000;
 const PHONE = { width: 874, height: 402 };
@@ -34,7 +28,6 @@ const WADES = 5;
 /** How far the stream must carry someone holding no key: at 0.7 units a second, 1.5 s, and in no less than half that. */
 const DRIFT = { far: 1, sideways: 0.3, leastMs: 750, roomBelow: 3 };
 
-mkdirSync(OUT, { recursive: true });
 const email = person(TERRACES_PERSON).email;
 console.log(`signed in as ${email}`);
 const { PLAINS, wayRound } = await plainsGround();
@@ -42,12 +35,7 @@ const ON_THE_WAY = new RegExp(`^(${UP.map((map) => PLAINS[map].title).join("|")}
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 /** Waits until the map's ground has loaded and is drawn. */
 const waitForPicture = (page, id) =>
   page.waitForFunction((key) => {
@@ -141,8 +129,7 @@ try {
   await context.addInitScript(traceWalker);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("plains-minimap").getByText(ON_THE_WAY).waitFor();
   await page.getByTestId("plains-connecting").waitFor({ state: "detached" });
@@ -168,6 +155,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? `Plains terraces: walked gate to gate through ${UP.map((map) => PLAINS[map].title).join(", ")}; the stream carries you downhill, and you can walk up it and out of it.` : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, `Plains terraces: walked gate to gate through ${UP.map((map) => PLAINS[map].title).join(", ")}; the stream carries you downhill, and you can walk up it and out of it.`);

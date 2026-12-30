@@ -1,17 +1,12 @@
 #!/usr/bin/env node
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { person } from "../../lib/sweepSeedData.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
+import { centreOf } from "../../lib/plainsSteps.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-portal-level";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-portal-level");
 const TIMEOUT_MS = 60_000;
 const STEP_TIMEOUT_MS = 4000;
 const MAX_STEPS = 400;
@@ -21,24 +16,12 @@ const TRAVEL_TRIES = 5;
 const ARRIVE_MS = 10_000;
 const LIVES = 4;
 
-mkdirSync(OUT, { recursive: true });
 const email = person(LEVEL_TWO_PERSON).email;
 console.log(`signed in as ${email}`);
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
-
-const centreOf = (page, testId) =>
-  page.evaluate((id) => {
-    const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
-    return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : null;
-  }, testId);
+const expect = stepExpect(failures, OUT);
 
 const walkOntoPortal = async (page, to) => {
   const held = new Set();
@@ -134,8 +117,7 @@ const tripToPlains2 = async (page) => {
 try {
   const page = await (await browser.newContext({ ...PINNED, viewport: { width: 900, height: 700 }, deviceScaleFactor: 1 })).newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
 
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
@@ -171,6 +153,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains portal level: a Lv. 2 player can't teleport to The Plains 2 but walks there through The Plains 1's portal, with the red warning." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains portal level: a Lv. 2 player can't teleport to The Plains 2 but walks there through The Plains 1's portal, with the red warning.");

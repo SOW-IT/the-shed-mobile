@@ -2,7 +2,6 @@
 // Mini bosses (docs/plains/DESIGN.md, "Mini bosses"): on each map visited one comes about 20 s after the room opens, big,
 // with its name over it and no banner, and is photographed beside an ordinary one of its kind at the same scale. CI visits
 // MAPS; `--maps all` visits every map that has one, for a PR's pictures. shared/plainsMinis.test.ts tests the rules.
-import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import { runnerImport } from "vite";
@@ -10,14 +9,9 @@ import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysToward } from "../../lib/plainsWalkToGate.mjs";
 import { MINI_BOSS_PERSON, person } from "../../lib/sweepSeedData.mjs";
+import { BASE, arg, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-minis";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-minis");
 const TIMEOUT_MS = 60_000;
 /** One from the first area, one that leaps, one with its own move grown. */
 const MAPS = ["plains1", "forest1", "mountains1"];
@@ -35,7 +29,6 @@ const ONE_LINE_PX = 20;
 /** How big a picture of each is cut from the screen, in units across and up. */
 const CUT = { across: 6, up: 5 };
 
-mkdirSync(OUT, { recursive: true });
 const load = async (file) => (await runnerImport(join(import.meta.dirname, "../../../shared", file), { configFile: false, logLevel: "silent" })).module;
 const [{ PLAINS, PLAINS_MAPS, MONSTERS, miniOn, plainKind }, { wayRound }] = await Promise.all([load("plains.ts"), load("plainsGround.ts")]);
 const asked = arg("maps");
@@ -45,12 +38,7 @@ console.log(`signed in as ${email}`);
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const toGarden = async (page) => {
   await page.goto(`${BASE}/world`);
@@ -155,8 +143,7 @@ try {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
 
   for (const map of maps) {
     const { title } = PLAINS[map];
@@ -199,6 +186,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? `Plains mini bosses: one came, named and without a banner, on ${maps.map((map) => PLAINS[map].title).join(", ")}.` : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, `Plains mini bosses: one came, named and without a banner, on ${maps.map((map) => PLAINS[map]?.title).join(", ")}.`);

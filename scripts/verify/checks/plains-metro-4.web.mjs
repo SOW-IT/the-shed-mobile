@@ -5,20 +5,14 @@
 // with its banner and laps the loop, its red lane ahead of it. The Warrior throws the north lever as the engine stands
 // at the loop's north-west corner, so the points are set as it passes, and the engine runs out along the spur into its
 // buffer stop. The run ends in The Metro 4, so the World keeps the fighter there for the next.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { keysFor, upIsMinusZ } from "../../lib/plainsBossCheck.mjs";
 import { METRO_FOUR_PERSON, person } from "../../lib/sweepSeedData.mjs";
+import { BASE, finish, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-metro-4";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-plains-metro-4");
 const TIMEOUT_MS = 60_000;
 const ROOMY = { width: 900, height: 700 };
 const STEP_MS = 150;
@@ -45,7 +39,6 @@ const ENGINE = "runaway-engine";
 const BANNER = "A whistle echoes down the tunnels of The Metro 4...";
 const NORTH_SPUR = 1;
 
-mkdirSync(OUT, { recursive: true });
 const email = person(METRO_FOUR_PERSON).email;
 console.log(`signed in as ${email}`);
 
@@ -65,12 +58,7 @@ const traceFrames = () => {
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 const seen = (page) => page.evaluate(() => window.seen);
 
@@ -111,8 +99,7 @@ try {
   await context.addInitScript(traceFrames);
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, email);
   // The World puts the Warrior back in The Metro 4, where the seed (first run) or the last run (every run after) left it.
   await page.goto(`${BASE}/world`);
   await page.getByTestId("plains-minimap").getByText("The Metro 4", { exact: true }).waitFor();
@@ -184,6 +171,4 @@ try {
   await browser.close();
 }
 
-for (const failure of failures) console.log(`✘ ${failure}`);
-console.log(failures.length === 0 ? "Plains metro 4: The Metro 4 has the engine's loop, two spurs with a lever by each, centipedes, porters and a fuse sprite; the Runaway Engine comes and laps it, and thrown, the north lever sends it into its buffer stop." : `${failures.length} check(s) failed.`);
-process.exit(failures.length === 0 ? 0 : 1);
+finish(failures, "Plains metro 4: The Metro 4 has the engine's loop, two spurs with a lever by each, centipedes, porters and a fuse sprite; the Runaway Engine comes and laps it, and thrown, the north lever sends it into its buffer stop.");

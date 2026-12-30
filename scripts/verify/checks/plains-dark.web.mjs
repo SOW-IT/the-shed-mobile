@@ -4,17 +4,12 @@
 // faint with bright eyes, a move's red mark is never dimmed, "Bright cave light" lifts the dark and is kept, the
 // battery saver drops the soft edges, standing still writes nothing and walking moves your light with two styles.
 // The scenes are scripted, so nothing here depends on a room.
-import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
+import { BASE, outFolder } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-plains-dark";
+const OUT = outFolder("check-plains-dark");
 const TIMEOUT_MS = 60_000;
 const FIRST_LOAD_MS = 180_000;
 const SMALL_PHONE = { width: 667, height: 375 };
@@ -24,7 +19,6 @@ const WRITES_TO_WALK = 2;
 const PATCH_PX = 6;
 const NO_DARKER = 6;
 
-mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const failures = [];
 const expect = (what, ok) => {

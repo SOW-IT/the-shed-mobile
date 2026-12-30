@@ -4,21 +4,16 @@
 // zoom round the point between them and pan together, a second finger joining a drag moves nothing, a zoom button
 // tapped mid-drag sticks, and a double tap zooms in; and a mouse drag on a computer moves it as far as the mouse. Once from the Garden, where the map is drawn as it is, and once from The Plains, where a phone held upright
 // draws it turned a quarter turn: there a drag used to move the map along the other axis.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { PINNED } from "../../lib/pinnedBrowser.mjs";
 import { failureLine } from "../../lib/checkError.mjs";
 import { settledTop } from "../../lib/settledTop.mjs";
 import { teleport, toGarden } from "../../lib/plainsBossCheck.mjs";
 import { MAP_ZOOM_PERSON, person } from "../../lib/sweepSeedData.mjs";
+import { BASE, outFolder, signInAs, stepExpect } from "../../lib/webCheck.mjs";
 
-const arg = (name) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index === -1 ? undefined : process.argv[index + 1];
-};
-const BASE = (arg("base") ?? "http://localhost:8082").replace(/\/+$/, "");
-const OUT = arg("out") ?? "check-world-map-gestures";
-const SECRET = process.env.SWEEP_E2E_SECRET ?? "sweep-only-secret";
+const OUT = outFolder("check-world-map-gestures");
 const TIMEOUT_MS = 60_000;
 const PHONE = { width: 390, height: 844 };
 const DRAG = 60;
@@ -30,18 +25,12 @@ const QUIET_FRAMES = 6;
 const ZOOM_STEP = 1.5;
 const PINCH = 1.3;
 
-mkdirSync(OUT, { recursive: true });
 const fighter = person(MAP_ZOOM_PERSON);
 console.log(`${fighter.email} drags, pinches and double-taps the World map on a 390x844 touch screen, in the Garden and in The Plains`);
 
 const browser = await chromium.launch();
 const failures = [];
-const expect = async (page, what, ok) => {
-  if (!(await ok)) {
-    failures.push(what);
-    await page.screenshot({ path: `${OUT}/failed-${failures.length}.png` });
-  }
-};
+const expect = stepExpect(failures, OUT);
 
 // Until the board has stood still for QUIET_FRAMES frames running: the state a gesture leaves, however slow the runner.
 const quiet = (page) =>
@@ -277,8 +266,7 @@ try {
   page.setDefaultTimeout(TIMEOUT_MS);
   // A touch screen on a Mac reads as an iPad to +html.tsx, which then sends the tab to the App Store once a session.
   await page.addInitScript(() => sessionStorage.setItem("shedAppBounce", "1"));
-  await page.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(fighter.email)}&secret=${encodeURIComponent(SECRET)}`);
-  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(page, fighter.email);
   await page.goto(`${BASE}/world`);
   await toGarden(page);
 
@@ -316,8 +304,7 @@ try {
   // A computer: no touch, a mouse.
   const desk = await (await browser.newContext({ ...PINNED, viewport: { width: 1024, height: 700 } })).newPage();
   desk.setDefaultTimeout(TIMEOUT_MS);
-  await desk.goto(`${BASE}/e2e-auth?email=${encodeURIComponent(fighter.email)}&secret=${encodeURIComponent(SECRET)}`);
-  await desk.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("__convexAuthJWT_")));
+  await signInAs(desk, fighter.email);
   await desk.goto(`${BASE}/world`);
   await desk.getByTestId("world-me").waitFor({ state: "attached" });
   await desk.getByTestId("world-map-open").click();
