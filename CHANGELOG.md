@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.390] - 2026-12-30
+
+### Changed
+- **The Backyard matches the Garden.** It has the same sky, hills and line of trees behind it, painted trees, and patches of sun on the grass. The trees, the back fence, the barrel, the plots, the coop and the barn throw shadows the same way.
+
 ## [2.17.389] - 2026-12-30
 
 ### Changed
