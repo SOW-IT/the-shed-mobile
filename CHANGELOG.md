@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.394] - 2026-12-31
+
+### Changed
+- **Garden Dash runs a little lighter at top speed.** Each corner of the scene is worked out once a frame, not two or three times. The course, its looks and its difficulty are the same.
+
 ## [2.17.393] - 2026-12-30
 
 ### Changed
