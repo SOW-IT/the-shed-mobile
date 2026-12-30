@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.403] - 2026-12-31
+
+### Changed
+- **The games and the World work just as they did before.** For developers: loading a game's drawing, asking before you leave a game, the arrow keys, and the farmer's two offers are now written once, and a place in the World lists only what it has.
+
 ## [2.17.402] - 2026-12-31
 
 ### Changed
