@@ -63,7 +63,7 @@ const readTones = async (src) => {
   return Array.from({ length: 21 }, (_, n) => seen[Math.round((n / 20) * (seen.length - 1))].slice(1));
 };
 
-const paintGround = async ({ src, grade, dim, quiet, haze, ramp, air, warm: ember, keep, warmFrom, gateFrom, ice: shine, from, bend, sunny, own = false, horizon = 0, rich = 1, pools = [] }) => {
+const paintGround = async ({ src, grade, dim, quiet, haze, ramp, air, warm: ember, keep, warmFrom, gateFrom, ice: shine, from, bend, sunny, own = false, horizon = 0, veil = 0.26, rich = 1, pools = [] }) => {
   const { load, sheet, rgb, mix } = globalThis.kit;
   const art = await load(src);
   const { width: w, height: h } = art;
@@ -89,7 +89,8 @@ const paintGround = async ({ src, grade, dim, quiet, haze, ramp, air, warm: embe
     const kept = !own ? 0 : y < horizon ? 0.9 : 0.75 * Math.min(1, Math.max(0, (data[i] - data[i + 1] - 14) / 34)) * Math.min(1, Math.max(0, (data[i + 2] - data[i + 1] + 12) / 16));
     const ice = shine * Math.min(1, Math.max(0, (data[i + 2] - data[i] - 34) / 50));
     const t = Math.min(1, Math.max(0, (tone - from) / (1 - from))) ** bend;
-    const thick = haze * Math.max(0, 1 - y / 0.62) ** 1.5;
+    const back = horizon <= 0 ? 0 : y < horizon ? Math.exp(-(horizon - y) / 0.05) : Math.exp(-(y - horizon) / 0.085);
+    const thick = Math.min(0.85, haze * Math.max(0, 1 - y / 0.62) ** 1.5 + veil * back);
     for (let j = 0; j < 3; j++) {
       const cold = t < 0.5 ? mix(dark[j], middle[j], t * 2) : mix(middle[j], bright[j], t * 2 - 1);
       const graded = mix(mix(data[i + j], cold, grade) * dim, fire[j], warm * (pool ? 0.8 : keep) * grade);

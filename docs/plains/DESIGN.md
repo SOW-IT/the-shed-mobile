@@ -4301,3 +4301,13 @@ Daniel, 30 Dec: "lighting/design to be more realistic".
   monsters keep the round shade under them (`foot-shade.png`).
 - **People, keepers, signposts and monsters** outdoors have `sun-shade.png` (`FootShade.tsx`): darkest where they touch the
   ground, soft to the lower right. One picture each, as before. A leaping Warrior's stays on the ground.
+
+## Ground, haze and water as built (30 Dec 2026, `feat/plains-ground`)
+
+- **No stripes.** The painted fields have two flat colours in bands. `paintGround` in `scripts/lib/groundArt.mjs` finds the
+  two, brings each row to their mean, and lays warm and cool patches, a fine grain, and blades, ripples or drifts over
+  it (`GROUNDS`, one entry an area). It goes by colour: paths, walls and water keep theirs, but for a pixel that is nearly
+  the ground's own. The Cloudtop has no bands and isn't touched.
+- **Haze.** `plains-mood.mjs` thickens the air round the line where the ground ends (`veil`), in the look's own `air`.
+- **Water.** Ponds (`PONDS`) are dark under the near bank, lighter where they show the sky, with glints; so is the sea.
+- Everything is in the pictures that were there already: no new file, nothing more to draw.
