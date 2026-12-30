@@ -1,5 +1,6 @@
 import type { ImageSourcePropType } from "react-native";
 import { areaOf, isMiniKind, MINI_BOSSES, PLAINS, PLAINS_MAPS, type MiniKind, type MonsterKind, type PlainsMap, type SpoilId, type TreeKind } from "@shared/plains";
+import { TREE_HALF } from "./treeSize";
 
 /**
  * Where a monster's eyes are in its picture, for a dark map's glowing eyes (Dark.tsx): their middle as shares of the
@@ -749,6 +750,7 @@ export const SUGAR_CUBE = require("../../../assets/images/plains/cellar-sugar.pn
 export const LIT_LAMP = require("../../../assets/images/plains/quarry-lamp.png") as ImageSourcePropType;
 
 export const FOOT_SHADE = require("../../../assets/images/plains/foot-shade.png") as ImageSourcePropType;
+export const SUN_SHADE = require("../../../assets/images/plains/sun-shade.png") as ImageSourcePropType;
 
 export const FIELD_ART: Record<PlainsMap, ImageSourcePropType> = {
   plains1: require("../../../assets/images/plains/lit/field-plains-1.jpg") as ImageSourcePropType,
@@ -798,13 +800,13 @@ const CACTUS_ASPECT = 384 / 560;
 type TreeArt = { source: ImageSourcePropType; half: number; aspect: number };
 
 export const TREE_ART: Record<TreeKind, TreeArt> = {
-  round: { source: require("../../../assets/images/plains/lit/tree-round.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 507 },
-  autumn: { source: require("../../../assets/images/plains/lit/tree-autumn.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 537 },
-  pine: { source: require("../../../assets/images/plains/lit/tree-pine.png") as ImageSourcePropType, half: 1, aspect: 384 / 993 },
-  palm: { source: require("../../../assets/images/plains/lit/tree-palm.png") as ImageSourcePropType, half: 1.3, aspect: 384 / 680 },
-  cactus: { source: require("../../../assets/images/plains/lit/tree-cactus.png") as ImageSourcePropType, half: 0.9, aspect: CACTUS_ASPECT },
-  stalagmite: { source: require("../../../assets/images/plains/dark-stalagmite.png") as ImageSourcePropType, half: 0.8, aspect: 300 / 384 },
+  round: { source: require("../../../assets/images/plains/lit/tree-round.png") as ImageSourcePropType, half: TREE_HALF.round, aspect: 384 / 507 },
+  autumn: { source: require("../../../assets/images/plains/lit/tree-autumn.png") as ImageSourcePropType, half: TREE_HALF.autumn, aspect: 384 / 537 },
+  pine: { source: require("../../../assets/images/plains/lit/tree-pine.png") as ImageSourcePropType, half: TREE_HALF.pine, aspect: 384 / 993 },
+  palm: { source: require("../../../assets/images/plains/lit/tree-palm.png") as ImageSourcePropType, half: TREE_HALF.palm, aspect: 384 / 680 },
+  cactus: { source: require("../../../assets/images/plains/lit/tree-cactus.png") as ImageSourcePropType, half: TREE_HALF.cactus, aspect: CACTUS_ASPECT },
+  stalagmite: { source: require("../../../assets/images/plains/dark-stalagmite.png") as ImageSourcePropType, half: TREE_HALF.stalagmite, aspect: 300 / 384 },
   // A stand-in: the round tree recoloured, its lit copy the same file. The painted one, with its own light, replaces both.
-  blossom: { source: require("../../../assets/images/plains/lit/tree-blossom.png") as ImageSourcePropType, half: 1.25, aspect: 384 / 507 },
-  lantern: { source: require("../../../assets/images/plains/stone-lantern.png") as ImageSourcePropType, half: 0.5, aspect: 192 / 384 },
+  blossom: { source: require("../../../assets/images/plains/lit/tree-blossom.png") as ImageSourcePropType, half: TREE_HALF.blossom, aspect: 384 / 507 },
+  lantern: { source: require("../../../assets/images/plains/stone-lantern.png") as ImageSourcePropType, half: TREE_HALF.lantern, aspect: 192 / 384 },
 };

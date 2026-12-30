@@ -91,7 +91,7 @@ import { api } from "../../../convex/_generated/api";
 
 import { GrandFx } from "./GrandFx";
 import { shakeOf } from "./grand";
-import { FIELD_ART, FOOT_SHADE, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
+import { FIELD_ART, MONSTER_ART as ART, SPOIL_ART, SPOIL_ASPECT } from "./plainsArt";
 import { KiteString, moveAim, MoveMark, MoveShot, poseClock } from "./MoveFx";
 import { Trains } from "./Trains";
 import { EngineRails } from "./EngineRails";
@@ -115,6 +115,7 @@ import { COOLING_ICON_OPACITY, cooldownLeft } from "./skillReady";
 import { ReadyBorder, ReadyHalo, ReadyIcon, useReadyFlash } from "./ReadyFlash";
 import { touchOf, unturnedTouches } from "./touches";
 import { BODY_REACH, bodyGap, fieldTap, onBody, unmodified } from "./fieldTap";
+import { PersonShade } from "./FootShade";
 import { KEEPER_TAP, KeeperArt } from "./KeeperArt";
 import { FountainHeal, FountainHp } from "./FountainHp";
 import { HEALING_SPOTS, healingSpotAt } from "@shared/plainsFountain";
@@ -1597,7 +1598,7 @@ const SignpostView = memo(function SignpostView({ cam, sign, mark, now }: { cam:
   const board = { width: Math.max(1.5 * k, title.length * fontSize * 0.62 + 12), height: 0.42 * k };
   return (
     <View pointerEvents="none" style={[styles.origin, { zIndex: depthOf(sign.z) }]} testID={`plains-signpost-${sign.quests}`}>
-      <Image source={FOOT_SHADE} resizeMode="stretch" style={{ position: "absolute", left: foot.x - 0.58 * k, top: foot.y - 0.14 * k, width: 1.1 * k, height: 0.28 * k }} />
+      <PersonShade k={k} x={foot.x} y={foot.y} share={0.8} />
       <View style={[styles.signPost, { left: foot.x - post.width / 2, top: foot.y - post.height, width: post.width, height: post.height }]} />
       <View style={[styles.signBoard, { left: foot.x - board.width / 2, top: foot.y - post.height - 0.1 * k, width: board.width, height: board.height, borderRadius: 0.06 * k }]}>
         <Text style={[styles.signText, { fontSize }]} numberOfLines={1}>

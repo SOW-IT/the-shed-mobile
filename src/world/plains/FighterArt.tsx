@@ -17,6 +17,7 @@ import { ShieldBubble } from "./MageFx";
 import { WardWings } from "./MageLayer3Fx";
 import { PrimedGlow } from "./RogueFx";
 import { RallyBanner, SureSwingGlow, TempestRings, ThornSpikes } from "./WarriorLayer3Fx";
+import { PersonShade } from "./FootShade";
 import { ShadowFigure, shadowLook, shadowSpots } from "./RogueFourthFx";
 import { FortressGlow, WhirlCharge } from "./WarriorFx";
 import { useDusk } from "./Mood";
@@ -133,6 +134,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
   const leaping = !fighter.dead && fighter.cast && isLeapSkill(fighter.cast.skill) && now >= fighter.cast.at && now < fighter.cast.at + castLasts(fighter.cast.skill) ? (now - fighter.cast.at) / castLasts(fighter.cast.skill) : null;
   const lift = leaping === null ? 0 : -Math.sin(Math.PI * leaping) * LEAP_LIFT * cam.k;
   const stomp = swinging?.stomp ? { age: now - swinging.at, hitMs: swinging.hitShare * swinging.ms } : null;
+  const aloft = leaping === null ? 0 : Math.sin(Math.PI * leaping);
   const squash = stomp ? stompSquash(stomp.age, stomp.hitMs) : 0;
   const body = roll ? [{ translateY: -ROLL_HIP * cam.k }, { rotate: `${-side * 360 * roll.spin}deg` }, { scaleY: 1 - ROLL_SQUASH * roll.tuck }, { translateY: ROLL_HIP * cam.k }] : squash > 0 ? [{ scaleX: 1 + STOMP_WIDEN * squash }, { scaleY: 1 - STOMP_SQUASH * squash }] : NO_TRANSFORM;
   const hpLeft = !bare && name ? fighterHpShare(fighter) : null;
@@ -140,6 +142,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
   const rush = rushing && now < rushing.at + castLasts(rushing.skill) ? (now - rushing.at) / castLasts(rushing.skill) : null;
   return (
     <View pointerEvents="none" style={[styles.origin, { opacity: (hurt ? 0.6 : 1) * (1 - fall * 0.6) * (ultimate === "shadowveil" ? VEIL_FADE : 1), transformOrigin: "0px 0px", transform: [{ rotate: `${fall * 90 * side}deg` }] }]}>
+      {fighter.dead ? null : <PersonShade k={cam.k} x={figure.foot.x + lunge} y={figure.foot.y} share={(awake ? AWAKE_SCALE : 1) * (1 - 0.35 * aloft)} />}
       {portal !== null ? <PortalAura cam={cam} since={portal} now={now} /> : null}
       {charging !== null && charged === "groupheal" ? <HealCharge cam={cam} at={HERE} radius={healCircle(rank, heldFor).radius} full={heldFor >= chargeFull} now={now} /> : null}
       {charging !== null && (charged === "cleave" || charged === "crushingblow" || charged === "staggerblow") ? <CleaveCharge cam={cam} at={HERE} heading={previewHeading} reach={heldSwing(charged, rank, heldFor).reach} /> : null}
@@ -162,7 +165,7 @@ export const FighterArt = memo(function FighterArt({ cam, fighter, look: plainLo
         <View pointerEvents="none" style={[styles.origin, { transform: body }]}>
           <View pointerEvents="none" style={[styles.origin, awake ? { transformOrigin: `${figure.foot.x}px ${figure.foot.y}px`, transform: [{ scale: AWAKE_SCALE }] } : null]} testID={awake ? "plains-awakened" : undefined}>
             {towardCamera ? null : sword}
-            {doing !== null && SPLIT_HOLD ? <HoldAvatar figure={figure} pose={pose} look={look} stride={stride} doing={doing} capColour={capColour} /> : <Avatar figure={figure} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} />}
+            {doing !== null && SPLIT_HOLD ? <HoldAvatar figure={figure} pose={pose} look={look} stride={stride} doing={doing} capColour={capColour} /> : <Avatar figure={figure} pose={pose} look={look} t={0} seed={1} stride={stride} doing={doing} capColour={capColour} shadow={false} />}
             {towardCamera ? sword : null}
             {primed !== null ? <PrimedGlow cam={cam} hand={hand} now={now} left={primed} stabs={fighter.primedStabs ?? 1} /> : null}
             {sure !== null ? <SureSwingGlow cam={cam} hand={hand} now={now} left={sure} /> : null}
@@ -219,14 +222,14 @@ type AvatarInputs = Parameters<typeof avatarLayers>[0];
 type HeldFigure = Pick<AvatarInputs, "figure" | "pose" | "look" | "stride" | "capColour"> & { doing: Extract<Doing, { kind: "hold" }> };
 
 /** Someone holding something, drawn in pieces: what `HoldAvatar` shows, once for a fighter or once for all their shadows. */
-const useHeldFigure = ({ figure, pose, look, stride, doing, capColour }: HeldFigure) => {
+const useHeldFigure = ({ figure, pose, look, stride, doing, capColour, shadow = false }: HeldFigure & { shadow?: boolean }) => {
   const same = { pose, look, t: 0, seed: 1, capColour };
   const level = { ...figure, bob: 0 };
   const shift = leanShift(level, look, doing.lean);
   const down = -figure.bob * figure.up;
   // The body and head are built once, upright and level, then leant and bobbed as they are; a step or a swing builds only the shadow, feet and arms.
   const body = useAvatarLayers({ ...same, figure: level, stride: stepSwings(look) ? stride : NO_STRIDE, doing: STILL_HOLD });
-  const limbs = useAvatarLayers({ ...same, figure, stride, doing, layer: "limbs" });
+  const limbs = useAvatarLayers({ ...same, figure, stride, doing, layer: "limbs", shadow });
   return (
     <>
       <View pointerEvents="none" style={[styles.origin, bodyLean(leanShift(figure, look, doing.lean))]}>
@@ -255,7 +258,7 @@ const HoldAvatar = (props: HeldFigure) => useHeldFigure(props);
 /** Their shadows (Shadow Clone or an upgrade), beside them, moving as they do: one figure built for all of them. */
 const Shadows = ({ cam, shadows, now, look, ...held }: Omit<HeldFigure, "capColour"> & { cam: PlainsCamera; shadows: NonNullable<SeenFighter["shadows"]>; now: number }) => {
   const dark = useMemo(() => shadowLook(look), [look]);
-  const drawn = useHeldFigure({ ...held, look: dark, capColour: colours.shadowSmudge });
+  const drawn = useHeldFigure({ ...held, look: dark, capColour: colours.shadowSmudge, shadow: true });
   return shadowSpots(cam, shadows.skill).map((spot) => (
     <ShadowFigure key={spot.key} spot={spot} foot={held.figure.foot} at={shadows.at} until={shadows.until} now={now}>
       {SPLIT_HOLD ? drawn : <Avatar {...held} look={dark} t={0} seed={1} capColour={colours.shadowSmudge} />}
