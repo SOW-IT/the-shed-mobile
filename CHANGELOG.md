@@ -8,6 +8,16 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.387] - 2026-12-30
+
+### Changed
+- **Garden Dash and the World draw their shapes with less work.** Each flat shape goes straight to the phone's own view. Nothing looks different.
+
+## [2.17.386] - 2026-12-30
+
+### Fixed
+- **The Plains no longer crawls on Android.** On maps with snow, pollen or petals in the air, the phone sent two very large pictures to the screen again on every frame. They are now made of small tiles. Flakes on Android are the same size as on iPhone.
+
 ## [2.17.385] - 2026-12-30
 
 ### Changed

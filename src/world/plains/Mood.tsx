@@ -5,6 +5,8 @@ import { Asset } from "expo-asset";
 import { webStyle } from "@/lib/webOnly";
 import { type MonsterKind, type PlainsMap } from "@shared/plains";
 import { plains as colours } from "../palette";
+import { AirPicture } from "./AirPicture";
+import { AIR_TILE } from "./airTiles";
 import { gatedFrames, perFrame, sameEntries, useFrame, type Frames } from "./frames";
 import { Loop, useLoopClock, type LoopTime } from "./Loop";
 import { loopSteps } from "./loopSteps";
@@ -116,7 +118,7 @@ export const HurtFlush = ({ source, lit, right, flying, dying = false }: Seen & 
 );
 
 /** The air tiles' own size, in points: they are drawn at it, repeated. */
-const TILE = 512;
+const TILE = AIR_TILE;
 /** Tiles past the screen: one for how far the camera has it across a tile, one for the wind. */
 const TILES_PAST = 2;
 const wrap = (value: number) => {
@@ -147,7 +149,7 @@ export const MoodAir = memo(function MoodAir({ air, share, shift, time, width, h
     <Reanimated.View pointerEvents="none" style={[styles.over, depth === undefined ? null : { zIndex: depth }, style]}>
       <Loop clock={across} steps={gusts}>
         <Loop clock={down} steps={falls}>
-          <Image source={picture} resizeMode="repeat" style={{ width: width + TILES_PAST * TILE, height: height + TILES_PAST * TILE, opacity: share }} testID={near ? "plains-air-near" : "plains-air-far"} />
+          <AirPicture picture={picture} width={width + TILES_PAST * TILE} height={height + TILES_PAST * TILE} opacity={share} testID={near ? "plains-air-near" : "plains-air-far"} />
         </Loop>
       </Loop>
     </Reanimated.View>
