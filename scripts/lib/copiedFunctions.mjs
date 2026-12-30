@@ -6,11 +6,15 @@ const KINDS = { ".mjs": ts.ScriptKind.JS, ".js": ts.ScriptKind.JS, ".ts": ts.Scr
 
 const isFunction = (node) => node && (ts.isArrowFunction(node) || ts.isFunctionExpression(node));
 
-const wordsOf = (text, variant) => {
-  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, variant, text);
-  const words = [];
-  for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) words.push(scanner.getTokenText());
-  return words.join(" ").replace(/ ,(?= [)\]}])/g, "");
+const isSpareComma = (child, index, list) =>
+  child.kind === ts.SyntaxKind.CommaToken && index === list.length - 1 && list[index - 1]?.kind !== ts.SyntaxKind.OmittedExpression;
+
+const wordsOf = (node, source) => {
+  if (ts.isJsxText(node)) return [node.getFullText(source).replace(/\s*\n\s*/g, "\n").replace(/^\n|\n$/g, "")];
+  const children = node.getChildren(source).filter((child) => !ts.isJSDoc(child));
+  if (children.length === 0) return [node.getText(source)];
+  const kept = node.kind === ts.SyntaxKind.SyntaxList ? children.filter((child, index) => !isSpareComma(child, index, children)) : children;
+  return kept.flatMap((child) => wordsOf(child, source));
 };
 
 const functionsIn = (name, text, minLines) => {
@@ -22,7 +26,7 @@ const functionsIn = (name, text, minLines) => {
       const from = node.getStart(source);
       const body = text.slice(from, node.end);
       const lines = body.split("\n").length;
-      if (lines >= minLines) found.push({ name: node.name.getText(source), lines, words: wordsOf(body, source.languageVariant), at: `${name}:${source.getLineAndCharacterOfPosition(from).line + 1}` });
+      if (lines >= minLines) found.push({ name: node.name.getText(source), lines, words: wordsOf(node, source).filter(Boolean).join(" "), at: `${name}:${source.getLineAndCharacterOfPosition(from).line + 1}` });
     }
     ts.forEachChild(node, visit);
   };
