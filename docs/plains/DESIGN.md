@@ -4300,3 +4300,13 @@ Daniel, 30 Dec: "lighting/design to be more realistic".
   monsters keep the round shade under them (`foot-shade.png`).
 - **People, keepers, signposts and monsters** outdoors have `sun-shade.png` (`FootShade.tsx`): darkest where they touch the
   ground, soft to the lower right. One picture each, as before. A leaping Warrior's stays on the ground.
+
+## The Garden's light as built (30 Dec 2026, `feat/garden-light`)
+
+- **One sun**, at the front right, as the props were already shaded: shadows fall to the back left. `worldGround.mjs` paints
+  them into `garden.jpg` from `gardenLayout.ts`, which the game draws the same hedges, trees and stones from.
+- **The distance** (tree line, two hills, sky) is painted by screen row, above `SKYLINE`, as the camera never sees a horizon.
+- **The trees** are The Plains' round tree, mirrored to face this sun: one picture each, where there were 13 shapes. The
+  pond is painted too. The hedges are the same quads with `leaves.png` over their colour (flat on Android).
+- **Everyone's shadow in the World** is `sun-shade.png` turned round (`GroundShade.tsx`). A walk moves it and doesn't draw it
+  again.
