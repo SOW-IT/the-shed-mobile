@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.406] - 2026-12-31
+
+### Changed
+- **The Plains works just as it did before.** For developers: its web checks now share one copy of the helpers they had each copied, for getting into and around The Plains and reading its skills and HP.
+
 ## [2.17.405] - 2026-12-31
 
 ### Changed
