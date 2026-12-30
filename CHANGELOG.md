@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.404] - 2026-12-31
+
+### Added
+- **Developers: two checks for code that shouldn't be written.** One fails when a function is copied instead of imported, the other when something ships that only its own tests call. `docs/retros/2026-12-30-slop.md` says what they came from. Nothing changes in the app.
+
 ## [2.17.403] - 2026-12-31
 
 ### Changed
