@@ -13,7 +13,7 @@
 import { execFile, execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { promisify } from "node:util";
-import { attemptsOf, failureOf, jobKind, minutesBetween, oncePerRun, renderCiReport } from "./lib/ciRetro.mjs";
+import { attemptsOf, daysSince, failureOf, jobKind, minutesBetween, oncePerRun, renderCiReport } from "./lib/ciRetro.mjs";
 import { retrying } from "./lib/reviewRetro.mjs";
 
 const usage = "usage: node scripts/ci-retro.mjs [--since YYYY-MM-DD | --days N] [--out report.md] [--json data.json] [--no-merges]";
@@ -52,14 +52,17 @@ const ghAll = async (calls) => {
 const repo = gh(["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"]).trim();
 // GitHub lists at most 1,000 runs for one query, and drops the oldest past that without saying so.
 const LIMIT = 1000;
-const listed = lines(
-  gh(["api", "-X", "GET", "--paginate", `repos/${repo}/actions/workflows/${WORKFLOW}/runs`, "-f", `created=>=${since}`, "-f", "per_page=100",
-    "--jq", ".workflow_runs[] | {id, status, event, branch: .head_branch, sha: .head_sha, attempts: .run_attempt, created: .created_at}"]),
-);
-if (listed.length >= LIMIT) {
-  console.error(`${LIMIT} or more runs since ${since}: GitHub lists no more than that, so the report would leave the oldest out. Use a later --since.`);
-  process.exit(2);
-}
+const listed = daysSince(since).flatMap((day) => {
+  const ofDay = lines(
+    gh(["api", "-X", "GET", "--paginate", `repos/${repo}/actions/workflows/${WORKFLOW}/runs`, "-f", `created=${day}`, "-f", "per_page=100",
+      "--jq", ".workflow_runs[] | {id, status, event, branch: .head_branch, sha: .head_sha, attempts: .run_attempt, created: .created_at}"]),
+  );
+  if (ofDay.length >= LIMIT) {
+    console.error(`${LIMIT} or more runs on ${day}: GitHub lists no more than that, so the report would leave some out.`);
+    process.exit(2);
+  }
+  return ofDay;
+});
 const runs = listed.filter((ciRun) => ciRun.status === "completed");
 console.error(`${runs.length} finished runs since ${since}; reading their jobs...`);
 

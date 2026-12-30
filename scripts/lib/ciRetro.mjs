@@ -11,6 +11,12 @@ export const jobKind = (name) =>
   : name.startsWith("Sweep screens") ? "Web sweep: screens"
   : name;
 
+export const daysSince = (since, now = Date.now()) => {
+  const days = [];
+  for (let at = Date.parse(since); at <= now; at += 86_400_000) days.push(new Date(at).toISOString().slice(0, 10));
+  return days;
+};
+
 /** Minutes between two ISO times, or null when either is missing. */
 export const minutesBetween = (from, to) => (from && to ? (Date.parse(to) - Date.parse(from)) / 60_000 : null);
 
