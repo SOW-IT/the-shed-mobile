@@ -1,4 +1,4 @@
-import { teleport } from "./plainsBossCheck.mjs";
+import { teleport, toGarden } from "./plainsBossCheck.mjs";
 import { PINNED } from "./pinnedBrowser.mjs";
 import { BASE, signInAs } from "./webCheck.mjs";
 
@@ -28,7 +28,7 @@ export const signIntoWorld = async (browser, email, trace) => {
   await signInAs(page, email);
   await page.goto(`${BASE}/world`);
   await page.getByTestId("world-me").or(page.getByTestId("plains-me")).first().waitFor({ state: "attached" });
-  if ((await page.getByTestId("plains-me").count()) > 0) await backToGarden(page);
+  await toGarden(page);
   return page;
 };
 

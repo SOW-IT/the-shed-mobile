@@ -38,7 +38,7 @@ try {
   await signInAs(page, seed.people.admin);
 
   await page.goto(`${BASE}/devotionals/${seed.devotionalEmptyDate}`);
-  await page.getByTestId("devotional-passage-book").waitFor();
+  await page.getByTestId("devotional-passage-book").click({ trial: true });
   const leftByAnEarlierRun = (await page.getByTestId("devotional-passage-book-2").count()) > 0;
   if (leftByAnEarlierRun) {
     await page.getByTestId("devotional-passage-type").click();

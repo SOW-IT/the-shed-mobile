@@ -275,4 +275,4 @@ if (MEASURE) {
 
 await browser.close();
 writeFileSync(`${OUT}/hop-scroll.json`, `${JSON.stringify(results, null, 2)}\n`);
-finish(failures, `Hop scroll: a frame that scrolls the page draws at most ${SCROLL_REDRAWS} platforms again (median ${results[0]?.redrawnWhenScrolled.median} of ${results[0]?.platformsDrawn}), and the ready card stays still.`);
+finish(failures, `Hop scroll: a frame that scrolls the page draws at most ${SCROLL_REDRAWS} platforms again (median ${results[0]?.redrawnWhenScrolled?.median} of ${results[0]?.platformsDrawn}), and the ready card stays still.`);
