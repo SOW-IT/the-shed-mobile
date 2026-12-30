@@ -1,5 +1,6 @@
 import { Fragment, memo } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { Platform, StyleSheet } from "react-native";
+import { BareView } from "./BareView";
 import { QUAD_SIZE, quadMatrix } from "./camera";
 import { flatPieces, parallelogramWarp } from "./flatQuad";
 import type { Prim } from "./gardenScene";
@@ -25,7 +26,7 @@ const FlatQuad = ({ pts, fill, radius = 0 }: { pts: readonly { x: number; y: num
     {flatPieces(pts, radius).map((piece) => {
       if (piece.kind === "dot") {
         return (
-          <View
+          <BareView
             key={piece.key}
             pointerEvents="none"
             style={[styles.abs, { left: piece.x - piece.r, top: piece.y - piece.r, width: piece.r * 2, height: piece.r * 2, borderRadius: piece.r, backgroundColor: fill }]}
@@ -33,10 +34,10 @@ const FlatQuad = ({ pts, fill, radius = 0 }: { pts: readonly { x: number; y: num
         );
       }
       if (piece.kind === "triangle") {
-        return <View key={piece.key} pointerEvents="none" style={[styles.triangle, { borderBottomColor: fill, transform: piece.transform }]} />;
+        return <BareView key={piece.key} pointerEvents="none" style={[styles.triangle, { borderBottomColor: fill, transform: piece.transform }]} />;
       }
       return (
-        <View
+        <BareView
           key={piece.key}
           pointerEvents="none"
           style={[styles.quad, { backgroundColor: fill, borderRadius: piece.kind === "rect" ? radius : 0, transform: piece.transform }]}
@@ -52,12 +53,12 @@ export const flatQuad = (pts: readonly { x: number; y: number }[], fill: string,
   </Fragment>
 );
 
-/** One flat shape of the scene. Nothing in the scene takes touches itself. */
-export const Shape = memo(function Shape({ prim }: { prim: Prim }) {
-  if (prim.kind === "quad" && Platform.OS === "android" && !prim.border) return <FlatQuad pts={prim.pts} fill={prim.fill} radius={prim.radius} />;
+export const drawShape = (prim: Prim, key?: string) => {
+  if (prim.kind === "quad" && Platform.OS === "android" && !prim.border) return <FlatQuad key={key} pts={prim.pts} fill={prim.fill} radius={prim.radius} />;
   if (prim.kind === "quad") {
     return (
-      <View
+      <BareView
+        key={key}
         pointerEvents="none"
         style={[
           styles.quad,
@@ -77,7 +78,8 @@ export const Shape = memo(function Shape({ prim }: { prim: Prim }) {
     const dy = prim.b.y - prim.a.y;
     const length = Math.hypot(dx, dy) + prim.width;
     return (
-      <View
+      <BareView
+        key={key}
         pointerEvents="none"
         style={[
           styles.abs,
@@ -94,26 +96,15 @@ export const Shape = memo(function Shape({ prim }: { prim: Prim }) {
       />
     );
   }
-  const { key: _key, kind: _kind, ...ellipse } = prim;
-  return <Ellipse {...ellipse} />;
+  return drawEllipse(prim, key);
+};
+
+/** One flat shape of the scene. Nothing in the scene takes touches itself. */
+export const Shape = memo(function Shape({ prim }: { prim: Prim }) {
+  return drawShape(prim);
 });
 
-/**
- * An ellipse, drawn as a circle squashed upright so it's an ellipse on every
- * platform. `ramp` adds the toon steps: a lighter ball toward the sun.
- */
-export const Ellipse = memo(function Ellipse({
-  cx,
-  cy,
-  rx,
-  ry,
-  fill,
-  ink,
-  inkColour,
-  dashed,
-  ramp,
-  opacity,
-}: {
+type EllipseShape = {
   cx: number;
   cy: number;
   rx: number;
@@ -124,7 +115,17 @@ export const Ellipse = memo(function Ellipse({
   dashed?: boolean;
   ramp?: boolean;
   opacity?: number;
-}) {
+};
+
+/**
+ * An ellipse, drawn as a circle squashed upright so it's an ellipse on every
+ * platform. `ramp` adds the toon steps: a lighter ball toward the sun.
+ */
+export const Ellipse = memo(function Ellipse(ellipse: EllipseShape) {
+  return drawEllipse(ellipse);
+});
+
+const drawEllipse = ({ cx, cy, rx, ry, fill, ink, inkColour, dashed, ramp, opacity }: EllipseShape, key?: string) => {
   if (rx <= 0 || ry <= 0) return null;
   const squash = ry / rx;
   // Ink is a circle behind the fill, not a border: on iOS a clipped child
@@ -134,7 +135,8 @@ export const Ellipse = memo(function Ellipse({
   const solidInk = ink && !ring ? ink : 0;
   const inner = rx - solidInk;
   return (
-    <View
+    <BareView
+      key={key}
       pointerEvents="none"
       style={[
         styles.abs,
@@ -154,7 +156,7 @@ export const Ellipse = memo(function Ellipse({
       ]}
     >
       {solidInk || ramp ? (
-        <View
+        <BareView
           style={[
             styles.abs,
             {
@@ -170,13 +172,13 @@ export const Ellipse = memo(function Ellipse({
         >
           {ramp ? (
             <>
-              <View
+              <BareView
                 style={[
                   styles.abs,
                   { left: inner * 0.12, top: -inner * 0.22, width: inner * 1.95, height: inner * 1.95, borderRadius: inner, backgroundColor: fill },
                 ]}
               />
-              <View
+              <BareView
                 style={[
                   styles.abs,
                   {
@@ -191,11 +193,11 @@ export const Ellipse = memo(function Ellipse({
               />
             </>
           ) : null}
-        </View>
+        </BareView>
       ) : null}
-    </View>
+    </BareView>
   );
-});
+};
 
 const styles = StyleSheet.create({
   abs: { position: "absolute" },
