@@ -108,7 +108,7 @@ const underOpenSky = async (page) => {
   const key = x > me.x ? "ArrowRight" : "ArrowLeft";
   await page.keyboard.down(key);
   try {
-    await page.waitForFunction((to) => Math.abs(window.seen.me.x - to) < 0.2 || (to > window.seen.me.x) !== (to > window.seen.was), x, { polling: "raf" });
+    await page.waitForFunction((to) => document.querySelector('[data-testid="plains-defeated"]') || Math.abs(window.seen.me.x - to) < 0.2 || (to > window.seen.me.x) !== (to > window.seen.was), x, { polling: "raf" });
   } finally {
     await page.keyboard.up(key);
   }
@@ -123,12 +123,12 @@ const walkUpToTheFence = async (page) => {
     await page.waitForFunction(
       ([was, far]) => {
         const top = document.querySelector('[data-testid="plains-minimap-me"]')?.getBoundingClientRect().top;
-        return top !== undefined && was !== null && was - top > far;
+        return document.querySelector('[data-testid="plains-defeated"]') !== null || (top !== undefined && was !== null && was - top > far);
       },
       [from, MOVED_PX],
       { polling: "raf" },
     );
-    return await settle(page, "plains-minimap-me");
+    return !(await defeated(page)) && (await settle(page, "plains-minimap-me"));
   } finally {
     await page.keyboard.up("ArrowUp");
   }
