@@ -51,6 +51,7 @@ describe("merge queue triggers", () => {
       "convex-deploy-dev.yml",
       "deploy-web-dev.yml",
       "deploy-web.yml",
+      "eas-update-legacy-retry.yml",
       "eas-update-legacy.yml",
       "eas-update.yml",
     ]);

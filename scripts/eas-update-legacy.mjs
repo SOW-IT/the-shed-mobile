@@ -170,7 +170,7 @@ const publish = () => {
   }
   if (process.env.GATE_RESULT !== "success") {
     console.log(
-      `::warning title=Older builds not updated::The compatibility check didn't pass (${process.env.GATE_RESULT || "not run"}), so this commit isn't published for the older builds. main's own runtime was published as usual; phones on the older build stay on the last update that passed.`
+      `::warning title=Older builds not updated::The compatibility check didn't pass (${process.env.GATE_RESULT || "not run"}), so this commit isn't published for the older builds. EAS Update publishes main's own runtime as usual; phones on the older build stay on the last update that passed.`
     );
     summary(planMarkdown({ targets, channel, gate: false }));
     return;

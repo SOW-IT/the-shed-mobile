@@ -103,3 +103,15 @@ export const heldForTests = (jobs) => {
 // while that run is being rerun (its new attempt's steps have no result yet,
 // and dev isn't deployed), or null when it doesn't stand in the way.
 export const upstreamVerdict = (run, jobs) => (run.status !== "completed" ? "waiting" : heldForTests(jobs) ? "held" : null);
+
+export const updateVerdict = ({ runs, jobsByRun, sha, mainSha, step }) =>
+  mainSha !== sha ? "superseded" : earlierDone({ runs, jobsByRun, sha, step }) ? "published" : "waiting";
+
+const gotNoRunner = (job) => job.conclusion === "cancelled" && !job.runner_id && (job.steps ?? []).length === 0;
+
+export const retriesUnstarted = ({ run, jobs, mainSha }) =>
+  run.conclusion === "failure" &&
+  run.run_attempt === 1 &&
+  run.head_sha === mainSha &&
+  jobs.some(gotNoRunner) &&
+  jobs.every((job) => gotNoRunner(job) || ["success", "skipped"].includes(job.conclusion));
