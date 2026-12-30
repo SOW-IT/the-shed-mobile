@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { attemptsOf, daysSince, failureOf, FIX_JOB_BRANCHES, flakeTable, jobKind, minutesBetween, oncePerRun, renderCiReport, spread } from "./ciRetro.mjs";
+import { attemptsOf, daysSince, failureOf, FIX_JOB_BRANCHES, flakeTable, isDay, jobKind, minutesBetween, oncePerRun, renderCiReport, spread } from "./ciRetro.mjs";
 import { describeChecks } from "./verifyChecks.mjs";
 
 const stamp = (line) => `2026-12-11T08:13:29.2735088Z ${line}`;
@@ -12,6 +12,10 @@ describe("jobKind", () => {
     expect(jobKind("Sweep screens (shard 2 of 6)")).toBe("Web sweep: screens");
     expect(jobKind("ci")).toBe("ci");
   });
+});
+
+test("isDay takes only a day that exists", () => {
+  expect(["2026-12-30", "2026-13-01", "2026-02-30", "30 Dec 2026", ""].filter(isDay)).toEqual(["2026-12-30"]);
 });
 
 test("daysSince lists every day up to now, each asked for alone as GitHub lists 1,000 runs at most", () => {

@@ -13,7 +13,7 @@
 import { execFile, execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { promisify } from "node:util";
-import { attemptsOf, daysSince, failureOf, jobKind, minutesBetween, oncePerRun, renderCiReport } from "./lib/ciRetro.mjs";
+import { attemptsOf, daysSince, failureOf, isDay, jobKind, minutesBetween, oncePerRun, renderCiReport } from "./lib/ciRetro.mjs";
 import { retrying } from "./lib/reviewRetro.mjs";
 
 const usage = "usage: node scripts/ci-retro.mjs [--since YYYY-MM-DD | --days N] [--out report.md] [--json data.json] [--no-merges]";
@@ -23,7 +23,7 @@ const arg = (name) => {
 };
 const days = Number(arg("--days") ?? 7);
 const since = arg("--since") ?? new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
-if (!/^\d{4}-\d{2}-\d{2}$/.test(since) || Number.isNaN(days)) {
+if (!isDay(since) || Number.isNaN(days)) {
   console.error(usage);
   process.exit(2);
 }
