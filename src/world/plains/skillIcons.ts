@@ -96,9 +96,17 @@ const PERK_ICONS: readonly [Exclude<PerkKind, "power">, keyof typeof Ionicons.gl
   ["finish", "skull"],
   ["opener", "flash"],
   ["bossbane", "trophy"],
+  ["lone", "locate"],
+  ["pack", "people"],
+  ["burn", "flame"],
+  ["splash", "aperture"],
+  ["expose", "eye"],
   ["leech", "heart"],
+  ["feast", "heart-circle"],
   ["mend", "medkit"],
+  ["shield", "shield"],
+  ["guard", "shield-half"],
   ["haste", "timer"],
 ];
 
-export const masteryIcon = (id: MasteryId) => PERK_ICONS.find(([kind]) => masteryRow(id).perks[kind] !== undefined)?.[1] ?? "star";
+export const masteryIcon = (id: MasteryId) => PERK_ICONS.find(([kind]) => masteryRow(id).perks.includes(kind))?.[1] ?? "star";

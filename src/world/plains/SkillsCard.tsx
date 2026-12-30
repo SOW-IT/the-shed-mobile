@@ -10,6 +10,7 @@ import {
   canRaiseJobSkill,
   canRaiseMastery,
   masteryState,
+  masteryTaken,
   classLearnedOf,
   isBlinkSkill,
   isJobSkillId,
@@ -31,7 +32,7 @@ import {
   type JobSkillId,
   type UpgradeState, type LearnedJobSkills,
 } from "@shared/plainsJobs";
-import { MASTERIES, masteryLines, masteryOver, masteryRow, isMasteryId, type MasteryId } from "@shared/plainsMasteries";
+import { MASTERIES, masteriesOver, masteryLines, masteryRow, isMasteryId, type MasteryId } from "@shared/plainsMasteries";
 import { slotsFor } from "@shared/plainsHud";
 import { settledProgress, wallsStopBlinks, type PlainsMap } from "@shared/plains";
 import { glass, gold, menu } from "../palette";
@@ -187,12 +188,14 @@ export const SkillsBody = ({ onLearned, map }: { onLearned?: (() => void) | unde
     return { id, name: row.name, blurb: row.blurb, at: jobSkillLevel(jobLearned, id), max: JOB_SKILL_MAX, open: mine !== undefined && canRaiseJobSkill(level, job, jobLearned, id), upgrade: { from: up.id, fromAt: up.at, state: upgradeState(jobLearned, id) ?? "locked", other: undefined, layer3: true } };
   };
   const thirds = pairs.flat().flatMap((up) => thirdOf(up) ?? []);
-  const masteries: Mastery[] = thirds.flatMap((third) => {
-    const id = masteryOver(third.id);
-    if (!id) return [];
-    const { name, from } = MASTERIES[id];
-    return [{ id, name, from, at: jobSkillLevel(jobLearned, id), state: masteryState(jobLearned, id), open: mine !== undefined && canRaiseMastery(level, job, jobLearned, id) }];
-  });
+  const masteries: Mastery[] = thirds.flatMap((third) =>
+    masteriesOver(third.id).map((id) => {
+      const { name, from } = MASTERIES[id];
+      return { id, name, from, at: jobSkillLevel(jobLearned, id), state: masteryState(jobLearned, id), open: mine !== undefined && canRaiseMastery(level, job, jobLearned, id) };
+    }),
+  );
+  const masteryPairOf = (from: string | undefined) => masteries.filter((mastery) => mastery.from === from);
+  const isShownPair = (from: string | undefined) => masteryPairOf(from).some(({ id }) => id === shown);
   // A short landscape phone has no room under the pair for names: the tiles alone, named in the detail beside them.
   // Each upgrade's layer 3 hangs under it, a size smaller, as the third tier of the tree. On a short landscape phone
   // the three tiers fit only a size smaller all through (`tight`): the board doesn't scroll there.
@@ -355,9 +358,9 @@ export const SkillsBody = ({ onLearned, map }: { onLearned?: (() => void) | unde
                             />
                             {named ? <PairName name={up.name} off={state === "closed"} /> : null}
                             {third ? <ThirdNode row={third} size={thirdSize} tight={tight} named={named} bubble={edgeOf(n * pair.length + k, rows.length * pair.length)} onHold={hold(third.id)} selected={shown === third.id} pop={pop.id === third.id ? pop.n : 0} onPress={() => pick(third.id)} /> : null}
-                            {masteries.filter(({ from }) => from === third?.id).map((mastery) => (
-                              <MasteryNode key={mastery.id} mastery={mastery} size={thirdSize} tight={tight} named={named} bubble={edgeOf(n * pair.length + k, rows.length * pair.length)} onHold={hold(mastery.id)} selected={shown === mastery.id} pop={pop.id === mastery.id ? pop.n : 0} onPress={() => pick(mastery.id)} />
-                            ))}
+                            {third && isJobSkillId(third.id) ? (
+                              <MasteryNode from={third.id} pair={masteryPairOf(third.id)} taken={masteryTaken(jobLearned, third.id)} size={thirdSize} tight={tight} named={named} bubble={edgeOf(n * pair.length + k, rows.length * pair.length)} onHold={hold} selected={isShownPair(third.id)} pop={pop} onPress={pick} />
+                            ) : null}
                           </View>
                         );
                       })}
@@ -386,7 +389,7 @@ export const SkillsBody = ({ onLearned, map }: { onLearned?: (() => void) | unde
           <StatChips stats={basicStats(job)} />
         </>
       ) : shownMastery && job ? (
-        <MasteryDetail mastery={shownMastery} job={job} wide={wide} asking={asking === shownMastery.id} busy={busy} problem={problem} onAsk={() => ask(shownMastery.id)} onCancel={close} onConfirm={confirm} />
+        <MasteryDetail mastery={shownMastery} pair={masteryPairOf(shownMastery.from)} onPick={pick} job={job} wide={wide} asking={asking === shownMastery.id} busy={busy} problem={problem} onAsk={() => ask(shownMastery.id)} onCancel={close} onConfirm={confirm} />
       ) : shownRow ? (
         <Detail
           map={map}
@@ -501,31 +504,36 @@ const ThirdNode = ({ row, size, tight, named, bubble, onHold, selected, pop, onP
 const masteryStanding = ({ at, state, open }: Mastery) =>
   state === "closed" ? "not on your path" : state === "locked" ? "locked" : at > 0 ? `rank ${at} of ${JOB_SKILL_MAX}` : open ? "ready to learn" : "needs a class point";
 
-const MasteryNode = ({ mastery, size, tight, named, bubble, onHold, selected, pop, onPress }: { mastery: Mastery; size: number; tight: boolean; named: boolean; bubble: "start" | "center" | "end"; onHold: (held: boolean) => void; selected: boolean; pop: number; onPress: () => void }) => {
-  const { id, name, from, at, state, open } = mastery;
+type MasteryNodeProps = { from: JobSkillId; pair: Mastery[]; taken: MasteryId | undefined; size: number; tight: boolean; named: boolean; bubble: "start" | "center" | "end"; onHold: (id: MasteryId) => (held: boolean) => void; selected: boolean; pop: { id: CastSkill | MasteryId | null; n: number }; onPress: (id: MasteryId) => void };
+
+const MasteryNode = ({ from, pair, taken, size, tight, named, bubble, onHold, selected, pop, onPress }: MasteryNodeProps) => {
+  const mastery = pair.find(({ id }) => id === taken) ?? pair[0];
+  const { id, at, state, open } = mastery;
   const reachable = state === "open" || state === "taken";
+  const name = taken ? mastery.name : "Pick 1 of 2";
+  const words = taken ? `${mastery.name}, mastery` : `${pair.map((one) => one.name).join(" or ")}, mastery`;
   return (
     <>
       <View style={[styles.thirdDrop, tight ? styles.thirdDropTight : null, reachable ? styles.lineOn : null]} pointerEvents="none" />
       <SkillTile
-        icon={masteryIcon(id)}
+        icon={taken ? masteryIcon(id) : "git-branch"}
         at={at}
         max={JOB_SKILL_MAX}
         state={at > 0 ? tileState(at, JOB_SKILL_MAX, open) : state === "closed" ? "closed" : reachable ? "learnable" : "locked"}
         size={size}
         selected={selected}
         slotKey={null}
-        pop={pop}
+        pop={pop.id === id ? pop.n : 0}
         ranked={at > 0}
         minBox={tight ? THIRD_BOX : 0}
-        label={`${name}, mastery, ${masteryStanding(mastery)}${state === "locked" ? `, max ${JOB_SKILL_TABLE[from].name} to open` : ""}`}
+        label={`${words}, ${masteryStanding(mastery)}${state === "locked" ? `, max ${JOB_SKILL_TABLE[from].name} to open` : ""}`}
         name={name}
         bubble={bubble}
-        onHold={onHold}
+        onHold={onHold(id)}
         ready={at > 0 && open}
-        onPress={onPress}
-        testID={`plains-skill-row-${id}`}
-        levelTestID={`plains-skill-level-${id}`}
+        onPress={() => onPress(id)}
+        testID={`plains-skill-row-mastery-${from}`}
+        levelTestID={`plains-skill-level-mastery-${from}`}
       />
       {named ? (
         <View style={styles.thirdName}>
@@ -536,18 +544,27 @@ const MasteryNode = ({ mastery, size, tight, named, bubble, onHold, selected, po
   );
 };
 
-type MasteryDetailProps = { mastery: Mastery; job: Job; wide: boolean; asking: boolean; busy: boolean; problem: string | null; onAsk: () => void; onCancel: () => void; onConfirm: () => void };
+type MasteryDetailProps = { mastery: Mastery; pair: Mastery[]; onPick: (id: MasteryId) => void; job: Job; wide: boolean; asking: boolean; busy: boolean; problem: string | null; onAsk: () => void; onCancel: () => void; onConfirm: () => void };
 
-const MasteryDetail = ({ mastery, job, wide, asking, busy, problem, onAsk, onCancel, onConfirm }: MasteryDetailProps) => {
+const MasteryDetail = ({ mastery, pair, onPick, job, wide, asking, busy, problem, onAsk, onCancel, onConfirm }: MasteryDetailProps) => {
   const { id, name, from, at, state, open } = mastery;
   const skill = JOB_SKILL_TABLE[from].name;
   const verb = at === 0 ? "Learn" : "Raise";
   const most = at >= JOB_SKILL_MAX;
   const tag = state === "closed" ? "Off path" : state === "locked" ? "Locked" : most ? "Max" : `${at} → ${at + 1}`;
   const next = Math.min(JOB_SKILL_MAX, at + 1);
-  const note = state === "closed" ? "Other path. Wilfred can switch it." : state === "locked" ? `Needs ${skill} ${JOB_SKILL_MAX}/${JOB_SKILL_MAX}.` : null;
+  const other = pair.find((one) => one.state === "taken");
+  const note = state === "closed" ? (other ? `You chose ${other.name}. Wilfred can switch it.` : "Other path. Wilfred can switch it.") : state === "locked" ? `Needs ${skill} ${JOB_SKILL_MAX}/${JOB_SKILL_MAX}.` : null;
   return (
     <>
+      <View style={styles.choices} accessibilityRole="tablist" testID="plains-mastery-choices">
+        {pair.map((one) => (
+          <TapBox key={one.id} box={styles.half} look={one.id === id ? styles.choiceOn : styles.choice} dim={one.state === "closed"} accessibilityRole="tab" accessibilityState={{ selected: one.id === id }} accessibilityLabel={`${one.name}, ${masteryStanding(one)}`} onPress={() => onPick(one.id)} testID={`plains-mastery-choice-${one.id}`}>
+            <Ionicons name={masteryIcon(one.id)} size={16} color={one.id === id ? menu.onGold : menu.muted} />
+            <Text style={one.id === id ? styles.choiceTextOn : styles.choiceText} numberOfLines={2}>{one.name}</Text>
+          </TapBox>
+        ))}
+      </View>
       <View style={styles.detailTop}>
         <Text style={styles.detailName}>{name}</Text>
         <Text style={styles.detailTag} accessibilityLabel={masteryStanding(mastery)} testID="plains-skill-detail-tag">{tag}</Text>
@@ -763,6 +780,11 @@ const styles = StyleSheet.create({
   pairName: { color: menu.ink, fontSize: PAIR_FONT, fontWeight: "600", textAlign: "center", alignSelf: "stretch" },
   pairNameBox: { alignSelf: "stretch", marginTop: 4, paddingHorizontal: PAIR_NAME_PAD },
   pairNameOff: { opacity: 0.5 },
+  choices: { flexDirection: "row", gap: 8, marginBottom: 8 },
+  choice: { alignSelf: "stretch", minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingHorizontal: 8, borderRadius: 12, borderWidth: 1, borderColor: menu.muted },
+  choiceOn: { alignSelf: "stretch", minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingHorizontal: 8, borderRadius: 12, backgroundColor: gold.light },
+  choiceText: { color: menu.ink, fontSize: 13, fontWeight: "700", flexShrink: 1 },
+  choiceTextOn: { color: menu.onGold, fontSize: 13, fontWeight: "800", flexShrink: 1 },
   masteryLine: { color: menu.ink, fontSize: 13, fontWeight: "700" },
   note: { color: menu.muted, fontSize: 12, fontWeight: "600" },
   unnamed: { height: 4 },
