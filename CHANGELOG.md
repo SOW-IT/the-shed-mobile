@@ -8,6 +8,11 @@ on, `main` is numbered after each merge from the notes in `changelog.d/`
 
 ## [Unreleased]
 
+## [2.17.387] - 2026-12-30
+
+### Changed
+- **Garden Dash and the World draw their shapes with less work.** Each flat shape goes straight to the phone's own view. Nothing looks different.
+
 ## [2.17.386] - 2026-12-30
 
 ### Fixed
